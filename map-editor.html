@@ -238,6 +238,26 @@
   .story-map-pin:active{cursor:grabbing}
   #editorCanvas.story-placing{cursor:crosshair}
   #editorCanvas.parking-placing{cursor:crosshair}
+  #parkingSpotsControls { position:fixed; inset:0; margin:auto; width:80vw; height:100vh; max-width:none; max-height:none;
+    background:#151d27; color:#eef2f6; border:1px solid #465568; border-radius:0; padding:0; overflow:hidden; }
+  #parkingSpotsControls[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+  #parkingSpotsControls::backdrop { background:#080d16b8; }
+  .parking-dialog-header { display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding:14px 20px; background:#1c2633; border-bottom:1px solid #38495b; }
+  .parking-dialog-header h2 { color:#f6c667; font-size:19px; }
+  #parkingTargetName { margin-top:4px; color:#bacee2; font-size:12px; overflow-wrap:anywhere; }
+  .parking-dialog-body { display:grid; grid-template-columns:minmax(210px, 1fr) minmax(0, 2fr); gap:14px;
+    align-items:start; padding:16px 20px; overflow:auto; overscroll-behavior:contain; }
+  .parking-dialog-card { background:#1b2531; border:1px solid #344557; border-radius:7px; padding:14px; min-width:0; }
+  .parking-dialog-card h3 { color:#f6c667; font-size:14px; margin-bottom:8px; }
+  #parkingEmpty { color:#bacee2; font-size:12px; line-height:1.5; }
+  #parkingSpotsControls .parking-spot-item { padding:8px; font-size:12px; }
+  #parkingSpotsControls .parking-chip-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 140px),1fr)); gap:6px; }
+  #parkingSaveState { padding:10px 20px; border-top:1px solid #38495b; font-size:12px; }
+  @media (max-width:720px) {
+    .parking-dialog-body { grid-template-columns:minmax(0,1fr); padding:10px; }
+    .parking-dialog-header { padding:10px; }
+  }
   .parking-spot-list{display:flex;flex-direction:column;gap:4px;margin:6px 0}
   .parking-spot-item{display:flex;align-items:center;gap:6px;width:100%;padding:5px 7px;text-align:left;background:#1e2734;border:1px solid #314155;border-radius:5px;color:#dbe7f5;font-size:11px;cursor:pointer}
   .parking-spot-item:hover{background:#293546}
@@ -316,6 +336,9 @@
   </button>
   <button id="randomBuilding" title="Randomize within category" aria-label="Randomize within category">
     <svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+  </button>
+  <button id="openParkingManager" type="button" title="Parking Spot Manager (P)" aria-label="Parking Spot Manager" aria-keyshortcuts="P" aria-haspopup="dialog" aria-controls="parkingSpotsControls" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>
   </button>
   <div class="panel" id="buildingMenu" hidden>
     <strong id="buildingMenuTitle">Architecture &amp; props</strong>
@@ -792,55 +815,6 @@
         </div>
       </div>
     </div>
-    <div id="parkingSpotsControls" hidden>
-      <div class="section-title">Parking Spots</div>
-      <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
-        <div class="parking-row" style="align-items:center;justify-content:space-between;margin-top:0">
-          <span id="parkingSourceBadge" style="font-size:10px;color:#9eb3c9">No spots</span>
-          <label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#a9bacd;cursor:pointer">
-            <input type="checkbox" id="chkShowAllParking" /> Show all on map
-          </label>
-        </div>
-        <div class="parking-row">
-          <select id="selParkingPreset" style="flex:1;min-width:110px"></select>
-          <button id="btnAddParkingSpot" type="button">+ Add Spot</button>
-        </div>
-        <div class="parking-row">
-          <button id="btnResetParkingDefaults" type="button" hidden style="flex:1">Reset to recipe defaults</button>
-          <button id="btnClearParkingSpots" type="button" class="danger" hidden>Clear all</button>
-        </div>
-        <div id="parkingSpotList" class="parking-spot-list"></div>
-        <div id="parkingSpotEditor" hidden style="border-top:1px solid #314155;padding-top:7px;margin-top:6px">
-          <div class="parking-row" style="margin-top:0">
-            <button id="btnPlaceParkingSpot" type="button" style="flex:1" title="Click on the map ground/apron to position this spot">Place on map</button>
-            <button id="btnDupParkingSpot" type="button">Duplicate</button>
-            <button id="btnDelParkingSpot" type="button" class="danger">Delete</button>
-          </div>
-          <div class="fields" style="margin:6px 0">
-            <label style="grid-column:1 / -1">Label <input type="text" id="inSpotLabel" maxlength="60" placeholder="Parking Bay" /></label>
-            <label>Local X (m) <input type="number" id="inSpotX" min="-80" max="80" step="0.1" /></label>
-            <label>Local Z (m) <input type="number" id="inSpotZ" min="-80" max="80" step="0.1" /></label>
-            <label>Heading (°) <input type="number" id="inSpotHeading" min="-360" max="360" step="5" /></label>
-            <label>Spawn % <input type="number" id="inSpotChance" min="0" max="100" step="5" /></label>
-            <label style="grid-column:1 / -1">Respawn delay (s, 0 = never) <input type="number" id="inSpotRespawn" min="0" max="600" step="5" /></label>
-          </div>
-          <div class="parking-group-label">Service &amp; Utility Categories</div>
-          <div id="parkingCatsService" class="parking-chip-grid"></div>
-          <div class="parking-group-label">General Vehicle Categories</div>
-          <div id="parkingCatsGeneral" class="parking-chip-grid"></div>
-          <div class="parking-group-label">Specific Vehicles (unioned with categories)</div>
-          <div id="parkingModelTags" class="parking-model-tags"></div>
-          <div class="parking-row">
-            <input type="text" id="inSpotModelSearch" placeholder="Filter vehicle…" style="flex:1;min-width:90px" list="parkingModelDatalist" />
-            <datalist id="parkingModelDatalist"></datalist>
-            <button id="btnAddSpotModel" type="button">+ Add</button>
-          </div>
-          <div id="parkingSpotSummary" style="font-size:11px;color:#b9d0e3;margin-top:6px"></div>
-          <div id="parkingPreviewState" style="font-size:11px;color:#b9d0e3;margin-top:4px"></div>
-        </div>
-        <div id="parkingSaveState" role="status" style="font-size:11px;margin-top:6px;border-top:1px solid #314155;padding-top:6px"></div>
-      </div>
-    </div>
     <p class="note">Drag the gizmo arrows to move (red X, green Y, blue Z), the ring to rotate. Shift while rotating snaps to 15°.</p>
     <div id="padPanel" hidden>
       <div class="section-title">Ground pad</div>
@@ -1104,6 +1078,68 @@ editorNotifications.addEventListener("toggle", () => {
 });
 void refreshEditorErrors();
 </script>
+<dialog id="parkingSpotsControls" aria-labelledby="parkingDialogTitle">
+  <header class="parking-dialog-header">
+    <div>
+      <h2 id="parkingDialogTitle">Parking Spot Manager</h2>
+      <p id="parkingTargetName"></p>
+    </div>
+    <button id="closeParkingManager" type="button" autofocus>Close (Esc)</button>
+  </header>
+  <div class="parking-dialog-body">
+    <section class="parking-dialog-card" aria-label="Parking spots">
+      <h3>Parking spots</h3>
+      <div class="parking-row" style="align-items:center;justify-content:space-between;margin-top:0">
+        <span id="parkingSourceBadge" style="font-size:10px;color:#9eb3c9">No spots</span>
+        <label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#a9bacd;cursor:pointer">
+          <input type="checkbox" id="chkShowAllParking" /> Show all on map
+        </label>
+      </div>
+      <div class="parking-row">
+        <select id="selParkingPreset" style="flex:1;min-width:110px"></select>
+        <button id="btnAddParkingSpot" type="button">+ Add Spot</button>
+      </div>
+      <div class="parking-row">
+        <button id="btnResetParkingDefaults" type="button" hidden style="flex:1">Reset to recipe defaults</button>
+        <button id="btnClearParkingSpots" type="button" class="danger" hidden>Clear all</button>
+      </div>
+      <div id="parkingSpotList" class="parking-spot-list"></div>
+    </section>
+    <section class="parking-dialog-card" aria-label="Spot settings">
+      <h3>Spot settings</h3>
+      <p id="parkingEmpty">Add a parking spot to configure its location and vehicles.</p>
+      <div id="parkingSpotEditor" hidden>
+        <div class="parking-row" style="margin-top:0">
+          <button id="btnPlaceParkingSpot" type="button" style="flex:1" title="Click on the map ground/apron to position this spot">Place on map</button>
+          <button id="btnDupParkingSpot" type="button">Duplicate</button>
+          <button id="btnDelParkingSpot" type="button" class="danger">Delete</button>
+        </div>
+        <div class="fields" style="margin:6px 0">
+          <label style="grid-column:1 / -1">Label <input type="text" id="inSpotLabel" maxlength="60" placeholder="Parking Bay" /></label>
+          <label>Local X (m) <input type="number" id="inSpotX" min="-80" max="80" step="0.1" /></label>
+          <label>Local Z (m) <input type="number" id="inSpotZ" min="-80" max="80" step="0.1" /></label>
+          <label>Heading (°) <input type="number" id="inSpotHeading" min="-360" max="360" step="5" /></label>
+          <label>Spawn % <input type="number" id="inSpotChance" min="0" max="100" step="5" /></label>
+          <label style="grid-column:1 / -1">Respawn delay (s, 0 = never) <input type="number" id="inSpotRespawn" min="0" max="600" step="5" /></label>
+        </div>
+        <div class="parking-group-label">Service &amp; Utility Categories</div>
+        <div id="parkingCatsService" class="parking-chip-grid"></div>
+        <div class="parking-group-label">General Vehicle Categories</div>
+        <div id="parkingCatsGeneral" class="parking-chip-grid"></div>
+        <div class="parking-group-label">Specific Vehicles (unioned with categories)</div>
+        <div id="parkingModelTags" class="parking-model-tags"></div>
+        <div class="parking-row">
+          <input type="text" id="inSpotModelSearch" placeholder="Filter vehicle…" style="flex:1;min-width:90px" list="parkingModelDatalist" />
+          <datalist id="parkingModelDatalist"></datalist>
+          <button id="btnAddSpotModel" type="button">+ Add</button>
+        </div>
+        <div id="parkingSpotSummary" style="font-size:11px;color:#b9d0e3;margin-top:6px"></div>
+        <div id="parkingPreviewState" style="font-size:11px;color:#b9d0e3;margin-top:4px"></div>
+      </div>
+    </section>
+  </div>
+  <footer id="parkingSaveState" role="status"></footer>
+</dialog>
 <script type="module">
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
@@ -2607,9 +2643,12 @@ function showBuildingMenu(open) {
   syncShopSignControls(rec);
   positionBuildingTools();
 }
-function refreshBuildingTools(rec) {
+function refreshBuildingTools(rec, parkingTarget) {
   if (rec !== toolBuilding) showBuildingMenu(false);
   toolBuilding = rec;
+  $("editBuilding").hidden = !rec;
+  $("randomBuilding").hidden = !rec;
+  $("openParkingManager").hidden = !parkingTarget;
   if (rec) {
     $("randomBuilding").disabled = !randomBuildingGroup(rec);
     if (!buildingMenu.hidden) showBuildingMenu(true);
@@ -2619,7 +2658,8 @@ function refreshBuildingTools(rec) {
 
 const toolPoint = new THREE.Vector3();
 function positionBuildingTools() {
-  const helper = toolBuilding && helpers.find(h => h.obj === toolBuilding.obj);
+  const anchor = toolBuilding || selectedParkingTarget();
+  const helper = anchor && helpers.find(h => h.obj === anchor.obj);
   if (!helper || editorMode !== "objects" || placing) { toolsBar.hidden = true; return; }
   // Use the upper-left projected corner of the oriented roof bounds.
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -2636,7 +2676,7 @@ function positionBuildingTools() {
   if (toolsBar.hidden) return;
   const minX = $("palette").offsetWidth + 6, maxX = w - $("right").offsetWidth - 6;
   const minY = $("topbar").getBoundingClientRect().bottom + 5;
-  x = Math.max(minX, Math.min(maxX - 70, x + Math.min(42, (right - left) * .06)));
+  x = Math.max(minX, Math.min(maxX - toolsBar.offsetWidth, x + Math.min(42, (right - left) * .06)));
   y = Math.max(minY, Math.min(h - 48, y - 42));
   toolsBar.style.left = Math.round(x) + "px";
   toolsBar.style.top = Math.round(y) + "px";
@@ -2814,10 +2854,10 @@ function refreshSelectionUI() {
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
   const interiorBuilding = selectedInteriorBuilding(recs);
   refreshBuildingInteriorUI(interiorBuilding);
-  refreshBuildingTools(interiorBuilding);
+  const parkingTarget = selectedParkingTarget();
+  refreshBuildingTools(interiorBuilding, parkingTarget);
   $("foundationControls").hidden = !building;
   $("garageControls").hidden = !building;
-  const parkingTarget = selectedParkingTarget(recs);
   refreshParkingSpotsUI(parkingTarget);
   if (building) {
     $("btnFoundationRaise").classList.toggle("active", recs[0].foundation !== "flatten");
@@ -5335,6 +5375,7 @@ const poleEditor = (() => {
 })();
 
 function setEditorMode(mode) {
+  if (mode !== "objects" && parkingPlacingSpot) setParkingPlaceMode(false);
   finishStroke();
   finishFoliageStroke();
   finishBeachPropStroke();
@@ -6978,15 +7019,39 @@ function refreshParkingPreviewState() {
     : spot.spawnChance === 0 ? "Empty · Spawning disabled"
     : "Empty in this layout · Check spawn chance and clearance";
 }
+const parkingDialog = $("parkingSpotsControls");
+let parkingPlaceTarget = null;
 let parkingPlacingSpot = false;
+
+function openParkingManager() {
+  const rec = selectedParkingTarget();
+  if (!rec || editorMode !== "objects" || placing || parkingDialog.open) return;
+  setParkingPlaceMode(false);
+  showBuildingMenu(false);
+  refreshParkingSpotsUI(rec);
+  keysDown.clear();
+  parkingDialog.showModal();
+}
+
+function finishParkingPlacement(message) {
+  const resume = parkingPlaceTarget && parkingPlaceTarget === selectedParkingTarget();
+  setParkingPlaceMode(false);
+  setStatus(message);
+  if (resume) openParkingManager();
+}
+
+$("openParkingManager").onclick = openParkingManager;
+$("closeParkingManager").onclick = () => parkingDialog.close();
 let showAllParkingSpots = false;
 const parkingOverlayGroup = new THREE.Group();
 parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
 
-function selectedParkingTarget(recs = selectedRecords()) {
-  if (recs.length !== 1) return null;
-  const r = recs[0];
+function selectedParkingTarget() {
+  // Child cars follow their lot for transforms, but do not count as a second selection here.
+  if (selection.size !== 1) return null;
+  const r = records.get(selection.values().next().value);
+  if (!r || r.deleted) return null;
   if (r.category === "building" || r.category === "flat" || r.obj?.userData?.isBuilding ||
       r.obj?.userData?.modelScale || r.assetType?.startsWith("house:")) {
     return r;
@@ -7095,7 +7160,8 @@ function refreshParkingOverlay() {
 }
 
 function setParkingPlaceMode(enabled) {
-  parkingPlacingSpot = Boolean(enabled);
+  parkingPlaceTarget = enabled ? selectedParkingTarget() : null;
+  parkingPlacingSpot = Boolean(parkingPlaceTarget);
   canvas.classList.toggle("parking-placing", parkingPlacingSpot);
   const btn = $("btnPlaceParkingSpot");
   if (btn) {
@@ -7109,7 +7175,7 @@ function setParkingPlaceMode(enabled) {
 
 function handleParkingSpotMapClick(e) {
   const rec = selectedParkingTarget();
-  if (!rec) { setParkingPlaceMode(false); return; }
+  if (!rec || rec !== parkingPlaceTarget) { setParkingPlaceMode(false); return; }
   const p = groundPoint(e);
   if (!p) return;
   const spots = ensureEditableParkingSpots(rec);
@@ -7128,10 +7194,8 @@ function handleParkingSpotMapClick(e) {
     Math.round(Math.max(-80, Math.min(80, lx)) * 100) / 100,
     Math.round(Math.max(-80, Math.min(80, lz)) * 100) / 100,
   ];
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
   pushHistory({ refreshGround: false });
-  setStatus(`Moved parking spot to local (${spot.offset[0].toFixed(2)}, ${spot.offset[1].toFixed(2)}).`);
+  finishParkingPlacement(`Moved parking spot to local (${spot.offset[0].toFixed(2)}, ${spot.offset[1].toFixed(2)}).`);
 }
 
 function buildParkingControlsOnce() {
@@ -7181,14 +7245,14 @@ function spotBadgeText(spot) {
 
 function refreshParkingSpotsUI(rec = selectedParkingTarget()) {
   buildParkingControlsOnce();
-  const panel = $("parkingSpotsControls");
   if (!rec) {
-    panel.hidden = true;
+    if (parkingDialog.open) parkingDialog.close();
     setParkingPlaceMode(false);
     refreshParkingOverlay();
     return;
   }
-  panel.hidden = false;
+  $("parkingTargetName").textContent = rec.name || rec.obj.name || rec.id;
+  if (parkingPlacingSpot && rec !== parkingPlaceTarget) setParkingPlaceMode(false);
   const hasDefaults = Boolean(getDefaultParkingSpotsForAssetType(rec.assetType));
   const isCustom = Array.isArray(rec.parkingSpots);
   const spots = effectiveSpotsForRecord(rec);
@@ -7228,6 +7292,7 @@ function refreshParkingSpotsUI(rec = selectedParkingTarget()) {
 
   const editor = $("parkingSpotEditor");
   const spot = spots[activeParkingSpotIndex];
+  $("parkingEmpty").hidden = Boolean(spot);
   if (!spot) {
     editor.hidden = true;
     setParkingPlaceMode(false);
@@ -7320,7 +7385,9 @@ $("chkShowAllParking").addEventListener("change", (e) => {
   refreshParkingOverlay();
 });
 $("btnPlaceParkingSpot").addEventListener("click", () => {
-  setParkingPlaceMode(!parkingPlacingSpot);
+  parkingDialog.close();
+  canvas.focus({ preventScroll: true });
+  setParkingPlaceMode(true);
 });
 $("btnAddParkingSpot").addEventListener("click", () => {
   const rec = selectedParkingTarget();
@@ -7660,14 +7727,21 @@ addEventListener("keydown", (e) => {
   if (typeof e.key !== "string" || e.isComposing) return;
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
-  if ((e.ctrlKey || e.metaKey) && key === "s" && $("parkingSpotsControls").contains(document.activeElement)) {
+  if ((e.ctrlKey || e.metaKey) && key === "s" && parkingDialog.open) {
     e.preventDefault();
     document.activeElement.blur();
     saveToServer();
     return;
   }
+  if (parkingDialog.open) {
+    if ((e.ctrlKey || e.metaKey) && !["INPUT", "SELECT", "TEXTAREA"].includes(tag) && (key === "z" || key === "y")) {
+      e.preventDefault();
+      key === "y" || e.shiftKey ? redo() : undo();
+    }
+    return;
+  }
   const modeKey = (key === "1" || key === "2" || key === "3" || key === "4") && !e.ctrlKey && !e.metaKey && !e.altKey;
-  if (key === "escape" && parkingPlacingSpot) { setParkingPlaceMode(false); setStatus("Cancelled parking spot placement."); e.preventDefault(); return; }
+  if (key === "escape" && parkingPlacingSpot) { finishParkingPlacement("Cancelled parking spot placement."); e.preventDefault(); return; }
   if (key === "escape" && editorMode === "story" && storyEditor.cancelPlacement()) { e.preventDefault(); return; }
   const activeType = document.activeElement?.type;
   const typing = tag === "TEXTAREA" || (tag === "INPUT" && ["text", "number", "search"].includes(activeType));
@@ -7679,6 +7753,11 @@ addEventListener("keydown", (e) => {
   }
   const brushSlider = document.activeElement === $("brushRadius") || document.activeElement === $("landBlend");
   if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && !brushSlider) return;
+  if (key === "p" && editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && selectedParkingTarget()) {
+    e.preventDefault();
+    if (!e.repeat) openParkingManager();
+    return;
+  }
   if (editorMode === "terrain" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (!e.repeat) {
       if (key === "c") { setEditorMode("terrain"); return; }
