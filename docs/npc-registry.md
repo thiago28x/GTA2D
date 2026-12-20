@@ -36,10 +36,12 @@ contacts, and later dating + LLM chat all read the same card.
   (`<npc_id_with_underscores>`, flagged `storyline: true` in
   `npcs3d/presets.js`, name = real character name, hair/skin/outfit/
   accessories config-matched to the portrait, distinct from every crowd
-  preset and from each other), a complete card, and is playable in
-  character select under their real name. Select order is the cast first
-  (Luana, Jake, Redban, then the rest in registry order), generic crowd
-  presets after (`data/player-meshes.js` order = select order).
+  preset and from each other) and a complete card. **Cast are NPC-only,
+  never playable**: the player is a separate person in their story (you
+  steal Jake's truck for Travis, you pick Luana up), so character select
+  offers only generic crowd/glam archetype looks (`data/player-meshes.js`
+  order = select order). Accounts saved with a cast body from before this
+  rule remap to the closest generic look via `LEGACY_CAST_MESH_REMAP`.
 
 Every one of the 76 cards is complete and load-validated: name, tier, role,
 existing `bodyPreset`, voice, home/work/spawn anchors that resolve, faction,
@@ -51,7 +53,7 @@ traits, likes, hates, perk, dating, and stranger/talking/friend dialogue
 The 24 storyline presets are **config-level placeholder bodies** built from
 the modular voxel system. Detail is intentionally not the point yet: Thiago
 will model the final meshes himself later. The seam for that swap is the
-preset id: cards, character select, missions and contacts all reference the
+preset id: cards, missions and contacts all reference the
 body only by `bodyPreset` / preset id, and the client builds the body from
 that id (`NpcRenderer` / `buildNpc` in `npcs3d/`). A modeled mesh later only
 needs to take over rendering for that preset id (or replace its config);

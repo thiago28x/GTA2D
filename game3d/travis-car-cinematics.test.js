@@ -89,7 +89,7 @@ test("the same authoritative car survives the scene and the shutter moves after 
     expect(control.hidesTravis).toBe(true);
     control.update(1800, { storyReaction: {
       id: "luana-response", line: "Fine. I saw nothing.",
-      speaker: { npcId: "luana-caminos", name: "Luana Caminos", portrait: "/luana-test.png" },
+      speaker: { npcId: "luana-caminos", name: "Luana Carrera", portrait: "/luana-test.png" },
     } });
     const reactionCard = document.body.children[1].children[0];
     expect(reactionCard.children[0].children[0].src).toBe("/luana-test.png");

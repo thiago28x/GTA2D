@@ -72,7 +72,7 @@ region taglines where they differ.
 | 1 | **Vice Key** | Really poor. Trailer homes, starting from scratch. The island that saved you. | Trailer lots, stilt houses, bait shacks, cheap sedans. Map still to be updated poorer. | Cash jobs, debt | **Courier / delivery tutorial** (Redban) | Mechanic intro (Bob), errands for locals | Survive. Pay Redban. Earn the right to leave. | Lv 1 | Trailer, first car, debt paid |
 | 2 | **Mangrove Bay** | Fishing map. Swamp, docks, people who work the water. | Muddy docks, boardwalk shacks, pickups, boats | Fish + quiet cargo | **Seaplane cargo drops** (Redban, visiting) | Fishing runs and boat work | Carl's conspiracy is partly true: someone set you up. | Story crossing | A boat; seaplane cargo work |
 | 3 | **Rust Harbor** | Big industrial port. Nuclear plants and a prison. Heavy, grey, dangerous. | Container yards, dry docks, cranes, cooling towers, prison walls, muscle cars | Industrial money, financed cars, bounties | **Repo** (Frank) | Tow truck, prison transport (Stephanie), getaway driving (Claudio), armored-truck event | Pick a side: Law (Stephanie) or Street (Frank/Lester). First big heist. | Lv 6 | Repo license, garage |
-| 4 | **Pelican Strip** | Beach tourism and neon. Motels, diners, nightlife, being seen. | Neon motels, midnight diners, coupes, clubs | Fame converts to cash | **Fame: promo stunts, livestreams, races** (Bobby Ice / Dre) | Club security (Lancelot), checkpoint races, getaway for influencers (Roxie) | You are somebody again. Fame also makes you a target. | Lv 10 | Followers, a coupe, club share |
+| 4 | **Pelican Strip** | Beach tourism and neon. Motels, diners, nightlife, being seen. | Neon motels, midnight diners, coupes, clubs | Fame converts to cash | **Fame: promo stunts, livestreams, races** (Bobby Coldchain / Dre) | Club security (Lancelot), checkpoint races, getaway for influencers (Roxie) | You are somebody again. Fame also makes you a target. | Lv 10 | Followers, a coupe, club share |
 | 5 | **Coral Heights** | Pastel suburbs. Property, families, quiet money with dirty roots. | Bungalows, palm boulevards, SUVs, HOA signs | Property: buy, flip, rent | **Property empire** (Mike) | Legal cleanups (Ken), neighborhood defense (Carlos), contested courier (Catarina) | Raul is buying up the islands. Vice Key is on the list. | Lv 15 | House, rental property, a business |
 | 6-10 | Neon Marina, Sunset Blvd, Starlight Isle, Emerald Keys, Miami Core | Parked. Clubs/yachts, film/heist prep, celebrity/cartel, gated rich, the city itself. | — | — | Club empire, heist board (Lester), cartel jobs, endgame | — | Truth, final choice, return. | placeholder | Mansion, crew, ending |
 
@@ -93,12 +93,12 @@ to one NPC on island 3.
 
 | NPC | Big role | Why here |
 |---|---|---|
-| Jake Duval | Crew: boat contact, resident cuck | Soft, loyal, pathetic. Luana's boyfriend on paper. Pays rent, food, repairs, bail, diapers, everything. Apologizes for existing. |
-| Luana Caminos | Crew: getaway mentor, dom boss of Jake | Hot, sharp, runs the comeback plan and runs Jake like a dog. Orders him around, controls his money, humiliates him in public. He loves it. Openly with Travis. |
+| Jake Driftwood | Crew: boat contact, resident cuck | Soft, loyal, pathetic. Luana's boyfriend on paper. Pays rent, food, repairs, bail, diapers, everything. Apologizes for existing. |
+| Luana Carrera | Crew: getaway mentor, dom boss of Jake | Hot, sharp, runs the comeback plan and runs Jake like a dog. Orders him around, controls his money, humiliates him in public. He loves it. Openly with Travis. |
 | Redban | Job boss: courier/boat tutorial | He fished you out. Debt + first jobs + `dockside_drop`. |
 | Bob the mechanic | Local heart, Trade unlock | Fixes your car, teaches mechanic work. |
 | Marta | Local heart, optional date | Adult Trailer Row neighbor who babysits Junior and works the hotel night shift. She flirts with the player, asks about them, and hints at a beach date. |
-| Nico Belic | **Vice Key Taxi Depot boss** | Reserves a yellow cab for Marta’s one-time night-shift trial. Her saved first clear unlocks **Phone → Taxi Jobs** via Nico’s SMS. Mrs. Alvarez’s diner run is the only repeatable fare at launch. Keep the assigned cab during the shift, earn a payout per completed fare, then end the shift to return it. |
+| Nico Jetlag | **Vice Key Taxi Depot boss** | Reserves a yellow cab for Marta’s one-time night-shift trial. Her saved first clear unlocks **Phone → Taxi Jobs** via Nico’s SMS. Mrs. Alvarez’s diner run is the only repeatable fare at launch. Keep the assigned cab during the shift, earn a payout per completed fare, then end the shift to return it. |
 | Rosa | Local heart | Diner. Gossip hub, dating pool later. |
 | Ray | Local heart | Lifeguard. Beach errands, island color. |
 
@@ -110,9 +110,9 @@ parole checks (story visits only), Raul's shadow.
 | NPC | Big role | Why here |
 |---|---|---|
 | Redban | Visiting cargo contact (Vice Key remains home) | Dispatches planned seaplane cargo drops over the grass-lined Mangrove Bay rivers and channels. The cargo is cocaine; dialogue can call it “the stuff.” |
-| Ramon Belic | Faction/side: Belic Cousins | Bowling, debt disasters and cousin chaos. No Mangrove taxi chapter. |
-| Carl Hampton | Story lead | Conspiracy radio over a fishing dock. He connects your fall to the bigger plot. |
-| Travis Philips | Crew chaos + antagonist pressure | Deranged but lovable maniac. Smuggling, chaos deliveries, illegal money. Lives with Luana in his messy Vice Key trailer and runs jobs out of Mangrove Bay. |
+| Ramon Bowling | Faction/side: The Cousins | Bowling, debt disasters and cousin chaos. No Mangrove taxi chapter. |
+| Carl Tinfoil | Story lead | Conspiracy radio over a fishing dock. He connects your fall to the bigger plot. |
+| Travis Hazmat | Crew chaos + antagonist pressure | Deranged but lovable maniac. Smuggling, chaos deliveries, illegal money. Lives with Luana in his messy Vice Key trailer and runs jobs out of Mangrove Bay. |
 | Kai | Local heart | Fisher. Fishing runs, water tutorial. |
 | Mrs. Alvarez | Local heart | Neighborhood memory and market errands; may be a passenger in a Vice Key fare. |
 
@@ -120,22 +120,22 @@ parole checks (story visits only), Raul's shadow.
 
 | NPC | Big role | Why here |
 |---|---|---|
-| Frank Clinton | **Job boss: ALL repo missions** | Repo is his trade. License, targets, garage. |
+| Frank Foreclosure | **Job boss: ALL repo missions** | Repo is his trade. License, targets, garage. |
 | Stephanie | Faction/side: Law, iconic woman #2 | Corrections dept. Prison, parole, the cop path. She raided you in the intro. Cold dom energy, uniform, handcuffs, zero patience for Jake-style men. |
-| Lester Crust | Story lead | Heist planner hiding in industrial sprawl. Plans the port score. |
-| Claudio Speed | Side: getaway driver | Silent crew. Getaway jobs and heist driving. |
-| Lamarr Davis | Side: street races / repo rival | Roast battles, races between container yards. |
-| Big Vape | Antagonist pressure | Crew muscle around the docks and prison economy. |
+| Lester Basement | Story lead | Heist planner hiding in industrial sprawl. Plans the port score. |
+| Claudio Getaway | Side: getaway driver | Silent crew. Getaway jobs and heist driving. |
+| Lamarr Roast | Side: street races / repo rival | Roast battles, races between container yards. |
+| Big Vape Nimbus | Antagonist pressure | Crew muscle around the docks and prison economy. |
 
 ### Island 4 — Pelican Strip (7): fame, music, nightlife
 
 | NPC | Big role | Why here |
 |---|---|---|
-| Bia Lux | Story lead, iconic woman #3 | Livestream fame arc. Your public comeback. Camera always on, turns your crimes into content. |
+| Bia Gloss | Story lead, iconic woman #3 | Livestream fame arc. Your public comeback. Camera always on, turns your crimes into content. |
 | Roxie | Story co-lead / getaway, iconic woman #4 | Brand deals and getaway driving. Fame with wheels. Luana's rival: same energy, better sponsors. |
-| Bobby Ice | **Job boss: promo stunts / club security** | Only Raw Records. Celebrity babysitting pays. |
-| Dre King | Job boss 2: viral shoots / races | Promo that turns into police chases. |
-| Lancelot Dance | Faction/side + antagonist pressure | Nightclub deals and double-crosses. |
+| Bobby Coldchain | **Job boss: promo stunts / club security** | Well Done Records. Celebrity babysitting pays. |
+| Dre Kingpin | Job boss 2: viral shoots / races | Promo that turns into police chases. |
+| Lancelot Backstab | Faction/side + antagonist pressure | Nightclub deals and double-crosses. |
 | Luna | Local heart | Barista. Daytime Strip, dating pool later. |
 | DJ Groove | Local heart | Clubs at night, race-night host. |
 
@@ -143,11 +143,11 @@ parole checks (story visits only), Raul's shadow.
 
 | NPC | Big role | Why here |
 |---|---|---|
-| Mike Townsend | **Job boss: property buy/flip/rent** | Family man with houses. Teaches the empire game. |
-| Carlos Johnson | Story lead | Neighborhood defense. His block is what Raul wants to buy. |
-| Raul Batista | Antagonist | The betrayer, now a "developer". Coral is his beachhead. |
+| Mike Midlife | **Job boss: property buy/flip/rent** | Family man with houses. Teaches the empire game. |
+| Carlos Culdesac | Story lead | Neighborhood defense. His block is what Raul wants to buy. |
+| Raul Blaze | Antagonist | The betrayer, now a "developer". Coral is his beachhead. |
 | Catarina | Antagonist pressure, iconic woman #5 | Cartel money laundered through suburb property. Elegant, terrifying, smiles while threatening your family. |
-| Ken Rosenburger | Side: legal cleanups | Lawyer. Clears records, fights Raul on paper. |
+| Ken Loophole | Side: legal cleanups | Lawyer. Clears records, fights Raul on paper. |
 | Tony Verano | Faction/side: old empire | Old-school turf and nightclub money retiring to the suburbs. |
 
 Count check: 7 + 6 + 6 + 7 + 6 = 32 = 24 storyline + 8 locals. Nobody
@@ -195,10 +195,10 @@ At least five women NPCs are story pillars, not decoration. Each has a
 look, a personality, a chapter, and a job/perk. All five are dateable
 under the dating rule below; dating never changes their story role.
 
-1. **Luana Caminos** (Vice Key): dom getaway queen, crew boss, triangle.
+1. **Luana Carrera** (Vice Key): dom getaway queen, crew boss, triangle.
 2. **Stephanie** (Rust Harbor): corrections dom, Law path, parole checks,
    prison. The woman who raided you and can still ruin your life legally.
-3. **Bia Lux** (Pelican Strip): livestream fame queen. Your comeback is
+3. **Bia Gloss** (Pelican Strip): livestream fame queen. Your comeback is
    her content; she can make you famous or cancel you.
 4. **Roxie** (Pelican Strip): brand-deal getaway driver, Luana's rival.
    Same dom energy, corporate sponsors, better car.
@@ -300,7 +300,7 @@ law**. NPCs read them. Endings read them.
 - **Ch.2 Mangrove Bay — "Low Water, High Cargo".** Planned: Redban calls in cocaine cargo drops by seaplane over the grass-lined mangrove rivers. Carl’s radio starts naming names from the Miami setup, while Kai’s fishing jobs still teach the water. No taxi license or fares gate this chapter.
 - **Ch.3 Rust Harbor — "Pick a Side".** Frank's repo license, Stephanie
   offers the Law path from inside the prison system, Lester plans a port
-  heist, Big Vape squeezes the docks. Flag: Law, Street, or double life.
+  heist, Big Vape Nimbus squeezes the docks. Flag: Law, Street, or double life.
 - **Ch.4 Pelican Strip — "Famous Again".** Bia/Roxie livestream comeback,
   Bobby/Dre promo money, Lancelot's club double-cross, fame draws Raul's
   attention back. Flag: fame for money or fame as a weapon (mercy).

@@ -2,6 +2,8 @@
 // Internal "user" shape: { id, username, email, level, avatar, playerMesh, role, banned,
 // banReason, money, createdAt, lastLoginAt }. Never contains password hashes.
 
+import { normalizePlayerMesh } from "../../data/player-meshes.js";
+
 const lc = (s) => String(s || "").toLowerCase();
 
 function publicFields(p, email) {
@@ -11,7 +13,7 @@ function publicFields(p, email) {
     email: email ?? null,
     level: p.level ?? 1,
     avatar: p.avatar ?? null,
-    playerMesh: p.playerMesh ?? null,
+    playerMesh: normalizePlayerMesh(p.playerMesh),
     role: p.role || "player",
     banned: !!p.banned,
     banReason: p.banReason ?? null,
@@ -279,7 +281,7 @@ function rowToUser(r) {
     email: r.email ?? null,
     level: Number(r.level),
     avatar: r.avatar,
-    playerMesh: r.player_mesh,
+    playerMesh: normalizePlayerMesh(r.player_mesh),
     role: r.role,
     banned: !!r.banned,
     banReason: r.ban_reason,

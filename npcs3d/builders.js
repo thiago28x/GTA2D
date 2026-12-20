@@ -137,6 +137,7 @@ export function buildNpc(configOrId = {}, options = {}) {
 
   // 1) Pelvis / Waist block
   const pelvisMesh = makeBox(arch.pelvis.w, arch.pelvis.h, arch.pelvis.d, pelvisMat);
+  pelvisMesh.userData.part = "bottom";
   pelvisMesh.position.set(0, arch.pelvis.h * 0.5, 0);
   bodyPivot.add(pelvisMesh);
 
@@ -157,6 +158,7 @@ export function buildNpc(configOrId = {}, options = {}) {
     skirtGeo.rotateY(Math.PI * 0.25);
     skirtGeo.scale(1.0, 1.0, arch.skirt.d / arch.skirt.bottomW);
     const skirtMesh = new THREE.Mesh(skirtGeo, getLimbMaterial(slots.pelvis));
+    skirtMesh.userData.part = "bottom";
     skirtMesh.position.set(0, arch.pelvis.h - skirtH * 0.5 + 0.02, 0);
     skirtMesh.castShadow = true;
     skirtMesh.receiveShadow = true;
@@ -169,6 +171,7 @@ export function buildNpc(configOrId = {}, options = {}) {
     const chestH = arch.torso.h * 0.6;
     const waistH = arch.torso.h * 0.44;
     const chestMesh = makeBox(arch.torso.w, chestH, arch.torso.d, torsoMats);
+    chestMesh.userData.part = "top";
     chestMesh.position.set(0, arch.pelvis.h + arch.torso.h - chestH * 0.5 - 0.01, 0);
     bodyPivot.add(chestMesh);
     const bareWaist = config.topStyle === "cropTop" || config.topStyle === "bikiniTop" ||
@@ -177,10 +180,12 @@ export function buildNpc(configOrId = {}, options = {}) {
       ? skinMat
       : createCachedSolidMaterial(debugPlaceholder ? PLACEHOLDER_COLORS.torsoBase : config.topColor);
     const waistMesh = makeBox(arch.waistW, waistH, arch.torso.d * 0.9, waistMat);
+    waistMesh.userData.part = "top";
     waistMesh.position.set(0, arch.pelvis.h + waistH * 0.5 - 0.02, 0);
     bodyPivot.add(waistMesh);
   } else {
     const torsoMesh = makeBox(arch.torso.w, arch.torso.h, arch.torso.d, torsoMats);
+    torsoMesh.userData.part = "top";
     torsoMesh.position.set(0, torsoY, 0);
     bodyPivot.add(torsoMesh);
   }
@@ -188,6 +193,7 @@ export function buildNpc(configOrId = {}, options = {}) {
   // 3) Neck + Head Pivot + Modular Accessories
   const shoulderTopY = arch.pelvis.h + arch.torso.h - 0.01;
   const neckMesh = makeBox(arch.head.w * 0.42, arch.neckH + 0.04, arch.head.d * 0.42, skinMat);
+  neckMesh.userData.part = "skin";
   neckMesh.position.set(0, shoulderTopY + arch.neckH * 0.5, 0);
   bodyPivot.add(neckMesh);
 
@@ -196,6 +202,7 @@ export function buildNpc(configOrId = {}, options = {}) {
   bodyPivot.add(headPivot);
 
   const headMesh = makeBox(arch.head.w, arch.head.h, arch.head.d, headMats);
+  headMesh.userData.part = "skin";
   headPivot.add(headMesh);
 
   // Attach Hair (skip bulky top hair conflict only slightly if needed; keep ponytail/long/bob visible under hats!)
@@ -216,6 +223,10 @@ export function buildNpc(configOrId = {}, options = {}) {
 
   const glamExtras = buildGlamExtras(config, arch.head, debugPlaceholder);
   if (glamExtras) headPivot.add(glamExtras);
+  // Tap targets for character customization (setup screen raycast).
+  for (const group of [hairGroup, hatGroup, glassesGroup, glamExtras]) {
+    group?.traverse((o) => { o.userData.part = "hair"; });
+  }
 
   // Optional joints keep the existing street/vehicle hierarchy intact.
   function hinge(pivot, name, y, children) {
@@ -241,17 +252,20 @@ export function buildNpc(configOrId = {}, options = {}) {
 
     // Upper arm (sleeve slot)
     const upper = makeBox(arch.arm.w, arch.arm.upperH, arch.arm.d, upperArmMat);
+    upper.userData.part = "top";
     upper.position.set(0, -arch.arm.upperH * 0.5 + 0.03, 0);
     pivot.add(upper);
 
     // Forearm (lower sleeve or skin slot)
     const lower = makeBox(arch.arm.w * 0.92, arch.arm.lowerH, arch.arm.d * 0.92, lowerArmMat);
+    lower.userData.part = "skin";
     lower.position.set(0, -(arch.arm.upperH + arch.arm.lowerH * 0.5) + 0.04, 0);
     pivot.add(lower);
 
     // Hand block at tip (always skin so long sleeves still show hands)
     const handY = -(arch.arm.upperH + arch.arm.lowerH + arch.arm.handH * 0.35) + 0.04;
     const hand = makeBox(arch.arm.w * 0.84, arch.arm.handH, arch.arm.d * 0.84, handMat);
+    hand.userData.part = "skin";
     hand.position.set(0, handY, 0);
     pivot.add(hand);
 
@@ -289,13 +303,16 @@ export function buildNpc(configOrId = {}, options = {}) {
     // Upper leg (shorts / pants slot); cuteShorts = short hem + bare thigh
     if (config.bottomStyle === "cuteShorts") {
       const hem = makeBox(arch.leg.w * 1.04, arch.leg.upperH * 0.52, arch.leg.d * 1.04, upperLegMat);
+      hem.userData.part = "bottom";
       hem.position.set(0, -arch.leg.upperH * 0.26, 0);
       pivot.add(hem);
       const thigh = makeBox(arch.leg.w * 0.94, arch.leg.upperH * 0.52, arch.leg.d * 0.94, skinMat);
+      thigh.userData.part = "skin";
       thigh.position.set(0, -arch.leg.upperH * 0.74, 0);
       pivot.add(thigh);
     } else {
       const upper = makeBox(arch.leg.w, arch.leg.upperH, arch.leg.d, upperLegMat);
+      upper.userData.part = "bottom";
       upper.position.set(0, -arch.leg.upperH * 0.5, 0);
       pivot.add(upper);
     }
@@ -303,6 +320,7 @@ export function buildNpc(configOrId = {}, options = {}) {
     const firstCalf = pivot.children.length;
     // Lower leg (calf / pants / sock stripe slot)
     const lower = makeBox(arch.leg.w * 0.92, arch.leg.lowerH, arch.leg.d * 0.92, lowerLegMat);
+    lower.userData.part = "bottom";
     lower.position.set(0, -(arch.leg.upperH + arch.leg.lowerH * 0.5) + 0.01, 0);
     pivot.add(lower);
 

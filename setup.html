@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Character Setup</title>
+  <title>Choose Your Look</title>
   <link rel="icon" type="image/webp" href="assets/brand/turbo-vice-logo.webp" />
   <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
   <meta property="og:image:type" content="image/webp">
@@ -27,38 +27,41 @@
       color: #eef2f6;
       font-family: system-ui, -apple-system, Segoe UI, sans-serif;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      padding: 20px;
+      padding: 20px 12px;
     }
     .card {
       width: 100%;
-      max-width: 920px;
+      max-width: 440px;
       background: rgba(15, 22, 30, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 14px;
       padding: 24px;
-      display: grid;
-      grid-template-columns: 320px 1fr;
-      gap: 24px;
+      display: block;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
     }
-    @media (max-width: 760px) {
-      .card { grid-template-columns: 1fr; }
-    }
-    .preview-col { display: flex; flex-direction: column; gap: 12px; }
+    .preview-col { display: flex; flex-direction: column; gap: 10px; }
     h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
     .sub { font-size: 13px; color: #9fb2c4; margin-top: 4px; }
     .stage {
       width: 100%;
-      height: 300px;
+      height: min(300px, 34vh);
+      position: sticky;
+      top: 12px;
+      z-index: 5;
       border-radius: 10px;
       overflow: hidden;
       background: linear-gradient(180deg, #2bb5b8 0%, #165963 72%, #d8c49a 100%);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      position: relative;
     }
-    #previewCanvas { width: 100%; height: 100%; display: block; }
+    #previewCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+    .stage-hint {
+      position: absolute; top: 8px; left: 8px; z-index: 2;
+      background: rgba(10, 15, 20, 0.62); color: #fff;
+      font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px;
+      pointer-events: none;
+    }
     .mesh-label {
       position: absolute;
       bottom: 8px;
@@ -103,86 +106,47 @@
       font: inherit;
       font-size: 14px;
     }
-    .right-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
-      gap: 8px;
-      max-height: 430px;
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-    @media (min-width: 761px) {
-      .right-col .grid {
-        flex: 1;
-        min-height: 0;
-        max-height: none;
-        grid-auto-rows: minmax(64px, 1fr);
-      }
-    }
-    .preset-btn {
-      text-align: left;
-      padding: 6px 8px;
-      min-height: 64px;
-      font-size: 13px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: rgba(255, 255, 255, 0.05);
-    }
-    .preset-btn.active {
-      border-color: #2eb8a6;
-      background: rgba(46, 184, 166, 0.22);
-      color: #fff;
-    }
-    .preset-avatar {
-      width: 48px;
-      height: 48px;
-      flex: 0 0 auto;
-      display: block;
-    }
-    .preset-avatar .npc-portrait {
-      width: 48px;
-      height: 48px;
-      display: block;
-      object-fit: cover;
-      border-radius: 4px;
-    }
-    .preset-avatar .npc-portrait-fallback {
-      display: grid;
-      place-items: center;
-      color: #fff;
-      font-weight: 900;
-      font-size: 16px;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-    }
-    .preset-name {
-      min-width: 0;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow-wrap: break-word;
-    }
-    .mesh-portrait {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      width: 56px;
-      height: 56px;
-    }
-    .mesh-portrait .npc-portrait {
-      width: 100%;
-      height: 100%;
-      display: block;
-      object-fit: cover;
-      border-radius: 6px;
-    }
-    @media (max-width: 480px) {
-      .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-    }
     .msg { min-height: 18px; font-size: 13px; color: #ff8e83; }
+    /* Mobile-first customization: 44px+ tap targets, sticky preview/save. */
+    .customize { display: flex; flex-direction: column; gap: 12px; }
+    .opt-label { margin-bottom: 6px; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+    body.th-setup button.swatch {
+      width: 42px; height: 42px; min-width: 42px;
+      padding: 0; border-radius: 50%; clip-path: none;
+      border: 3px solid rgba(20, 20, 43, 0.55);
+      box-shadow: 2px 2px 0 rgba(20, 20, 43, 0.55);
+    }
+    body.th-setup button.swatch:hover:not(:disabled) { transform: scale(1.08); }
+    body.th-setup button.swatch.active {
+      border-color: #14142b;
+      outline: 3px solid #f43f7f;
+      outline-offset: 2px;
+      transform: scale(1.08);
+    }
+    .stepper { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; align-items: stretch; }
+    .stepper button { min-height: 48px; font-size: 18px; }
+    .stepper .step-value {
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 15px; text-align: center;
+      border: 3px solid rgba(20, 20, 43, 0.35); padding: 8px 4px;
+    }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+    .tabs button { min-height: 48px; font-size: 14px; }
+    .panel { display: flex; flex-direction: column; gap: 12px; }
+    .panel[hidden] { display: none; }
+    #saveBtn {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      width: min(392px, calc(100% - 24px)); z-index: 10; min-height: 52px;
+    }
+    .card { padding-bottom: 84px; }
+    .stage-nav {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 48px; height: 72px; font-size: 20px; z-index: 2;
+    }
+    #prevBtn { left: 8px; }
+    #nextBtn { right: 8px; }
+    #randBtn { position: absolute; right: 8px; bottom: 8px; z-index: 2; min-height: 44px; }
   </style>
   <link rel="stylesheet" href="css/theme.css" />
 </head>
@@ -190,30 +154,23 @@
   <main class="card">
     <section class="preview-col">
       <div>
-        <h1>Choose Your Character</h1>
+        <h1>Choose Your Look</h1>
       </div>
       <div class="stage">
         <canvas id="previewCanvas"></canvas>
-        <div class="mesh-portrait" id="meshPortrait" hidden></div>
-        <div class="mesh-label" id="meshLabel">Loading...</div>
-      </div>
-      <div class="nav-row">
-        <button type="button" id="prevBtn">&larr; Prev</button>
+        <div class="stage-hint">Tap hair / skin / shirt / pants to recolor</div>
+        <button type="button" class="stage-nav" id="prevBtn" aria-label="Previous body">&#9664;</button>
+        <button type="button" class="stage-nav" id="nextBtn" aria-label="Next body">&#9654;</button>
+        <div class="mesh-label" id="lookCounter"></div>
         <button type="button" id="randBtn">Random</button>
-        <button type="button" id="nextBtn">Next &rarr;</button>
       </div>
       <div>
         <label for="usernameInput">Username (3-20 letters, numbers or _)</label>
         <input id="usernameInput" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required />
       </div>
+      <div class="customize" id="customize"></div>
       <div class="msg" id="setupMsg"></div>
       <button type="button" class="primary" id="saveBtn">Enter Game</button>
-    </section>
-    <section class="right-col">
-      <div>
-        <label>All Playable Characters</label>
-      </div>
-      <div class="grid" id="presetGrid"></div>
     </section>
   </main>
   <script type="module" src="./setup.js"></script>

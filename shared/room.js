@@ -1,4 +1,5 @@
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import { normalizePlayerMesh } from "../data/player-meshes.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
 import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
@@ -276,7 +277,7 @@ export class GameRoom {
       loadout: playerLoadout(inventory),
       level: levelFromPoints(crime.points),
       avatar: saved.avatar ?? profile.avatar ?? null,
-      playerMesh: saved.playerMesh ?? profile.playerMesh ?? null,
+      playerMesh: normalizePlayerMesh(saved.playerMesh ?? profile.playerMesh ?? null),
       isTest: !!profile.isTest,
       isImpersonation: !!profile.isImpersonation,
       mode: PLAYER_MODE.ON_FOOT,
