@@ -28,13 +28,14 @@ import {
 } from "./protocol.js";
 import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
-import { playerLoadout, WEAPONS_BY_ID } from "./weapons.js";
+import { grantWeapon, playerLoadout, WEAPONS_BY_ID } from "./weapons.js";
 import {
   COLLECTIBLE_MILESTONES,
   COLLECTIBLE_REWARD,
   PICKUP_CLAIM_RADIUS,
   PICKUP_CLAIM_TOLERANCE,
   PICKUP_TYPES,
+  POLICE_SIDEARM_DROP,
   deriveCollectibles,
   derivePickups,
 } from "./pickups.js";
@@ -817,7 +818,9 @@ export class GameRoom {
     if (String(pickupId || "").startsWith("collectible:")) {
       return this._handleCollectibleClaim(player, String(pickupId));
     }
-    const pickup = this.pickupsById.get(String(pickupId || ""));
+    const id = String(pickupId || "");
+    const sidearmDrop = this.police.sidearmDrops.get(id);
+    const pickup = sidearmDrop || this.pickupsById.get(id);
     const reply = (result) => {
       try {
         player?.sendFn(encodeMessage({
@@ -829,6 +832,7 @@ export class GameRoom {
           amount: result.amount ?? pickup?.amount ?? 0,
           weaponId: pickup?.weaponId ?? null,
           reserve: result.reserve ?? null,
+          ...(sidearmDrop && result.ok ? { mag: result.mag ?? null, grantedWeapon: result.grantedWeapon } : {}),
           respawnAt: result.respawnAt ?? null,
           money: player?.money,
           hp: player?.law.hp,
@@ -850,6 +854,33 @@ export class GameRoom {
     }
     const dist = Math.hypot(player.x - pickup.x, player.z - pickup.z);
     if (dist > PICKUP_CLAIM_RADIUS + PICKUP_CLAIM_TOLERANCE) return reply({ ok: false, code: "TOO_FAR" });
+    if (sidearmDrop) {
+      if (sidearmDrop.expiresTick <= this.tickCount) return reply({ ok: false, code: "EXPIRED" });
+      if (player.pendingRespawn || player.storyFreeze || !this.police.visible(player, pickup)) {
+        return reply({ ok: false, code: "UNAVAILABLE" });
+      }
+
+      const loadout = (player.loadout ??= playerLoadout());
+      const weaponId = POLICE_SIDEARM_DROP.weaponId;
+      const weapon = WEAPONS_BY_ID[weaponId];
+      const current = loadout.weapons[weaponId];
+      const amount = current ? Math.min(pickup.amount, weapon.reserveMax - current.reserve) : pickup.amount;
+      if (amount <= 0) return reply({ ok: false, code: "FULL_AMMO" });
+
+      // Consume synchronously before granting, so two overlapping players
+      // cannot both receive this temporary drop. No timed respawn or DB grant.
+      this.police.sidearmDrops.delete(id);
+      if (current) {
+        current.reserve += amount;
+        return reply({ ok: true, amount, reserve: current.reserve, grantedWeapon: false });
+      }
+      grantWeapon(loadout, weaponId);
+      const granted = loadout.weapons[weaponId];
+      granted.mag = Math.min(amount, weapon.magSize);
+      granted.reserve = 0;
+      return reply({ ok: true, amount, mag: granted.mag, reserve: 0, grantedWeapon: true });
+    }
+
     const state = this.pickupState.get(pickup.id) || { respawnAt: 0, epoch: 0 };
     if (state.respawnAt > now) return reply({ ok: false, code: "RESPAWNING", respawnAt: state.respawnAt });
 

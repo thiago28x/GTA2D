@@ -1,5 +1,7 @@
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { VEHICLE_STATE } from "./protocol.js";
+import { isPlayerInWater } from "./player-physics.js";
+import { POLICE_SIDEARM_DROP } from "./pickups.js";
 import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
@@ -157,6 +159,10 @@ export class Police {
     this.units = [];
     this.fallenResponders = []; // Officer bodies; abandoned cruisers live in the vehicle registry.
     this.random = Math.random;
+    this.sidearmDropRandom = Math.random;
+    this.sidearmDrops = new Map();
+    this.sidearmDropCooldowns = [];
+    this.sidearmDropSequence = 0;
     this.sequence = 0;
     this.budget = Math.max(10, room.maxPlayers * 2);
     this.graph = room.vehicles.trafficGraph ?? buildRoadLaneGraph(room.map, room.colliders);
@@ -234,6 +240,28 @@ export class Police {
       }
       this.room.respawn(p, spawn);
     }
+  }
+
+  maybeDropSidearm(officer, player) {
+    const { tickCount: tick, tickRate, map } = this.room;
+    const cfg = POLICE_SIDEARM_DROP;
+    if (officer.car || player.interior || this.sidearmDrops.size >= cfg.roomLimit) return;
+    const at = point(officer);
+    if (!Number.isFinite(at.x) || !Number.isFinite(at.z) ||
+        isPlayerInWater(at.x, at.z, undefined, map) || !this.valid(at, 0.26)) return;
+
+    // Nearby players share the same location cooldown. Rotating who lands the
+    // last hit at one spawn does not turn the response into an ammo source.
+    this.sidearmDropCooldowns = this.sidearmDropCooldowns.filter((entry) => entry.until > tick);
+    if (this.sidearmDropCooldowns.some((entry) =>
+      entry.playerId === player.id || distance(entry, at) < cfg.cooldownRadius)) return;
+    if (this.sidearmDropRandom() >= cfg.chance) return;
+    const id = "police-drop:" + ++this.sidearmDropSequence;
+    this.sidearmDrops.set(id, {
+      id, ...at, type: cfg.type, weaponId: cfg.weaponId, amount: cfg.amount,
+      expiresTick: tick + cfg.lifetimeSec * tickRate,
+    });
+    this.sidearmDropCooldowns.push({ ...at, playerId: player.id, until: tick + cfg.cooldownSec * tickRate });
   }
 
   discardUnclaimedCruiser(vehicleId) {
@@ -694,6 +722,7 @@ export class Police {
         this.report(p, 6);
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, "killPolice");
+        this.maybeDropSidearm(u, p);
         return;
       }
     }
@@ -740,7 +769,10 @@ export class Police {
   }
 
   step(dt) {
-    const { players, vehicles } = this.room;
+    const { players, vehicles, tickCount } = this.room;
+    for (const [id, drop] of this.sidearmDrops) {
+      if (drop.expiresTick <= tickCount) this.sidearmDrops.delete(id);
+    }
     if (this.fallenResponders.length) {
       this.fallenResponders = this.fallenResponders.filter((n) => {
         if ((n.remaining -= dt) > 0) return true;
@@ -759,6 +791,7 @@ export class Police {
         if (killed) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+          if (officer) this.maybeDropSidearm(npc, p);
         } else {
           this.room.awardCrime?.(p, "runOver");
         }
@@ -835,6 +868,15 @@ export class Police {
     const send = p.nextPoliceTick == null || this.room.tickCount >= p.nextPoliceTick;
     if (send) p.nextPoliceTick = this.room.tickCount + Math.ceil(this.room.tickRate / 10);
     const units = send ? this.units.filter(nearby) : [];
+    let sidearmDrops;
+    if (send && (this.sidearmDrops.size || p.sawSidearmDrops)) {
+      const nearDrops = [...this.sidearmDrops.values()].filter((drop) =>
+        drop.expiresTick > this.room.tickCount && nearby(drop));
+      if (nearDrops.length || p.sawSidearmDrops) {
+        sidearmDrops = nearDrops.map((drop) => [drop.id, round(drop.x), round(drop.z)]);
+      }
+      p.sawSidearmDrops = !!nearDrops.length;
+    }
     if (units.length > 12) {
       const priority = (u) => (u.owner === p.netId ? -1 : distance(p, u));
       units.sort((a, b) => priority(a) - priority(b));
@@ -852,6 +894,7 @@ export class Police {
       search: c.stars && c.unseen > 1 ? round(RESPONSE[c.stars - 1][3] - c.unseen) : 0,
       last: c.unseen > 1 ? c.last : null,
       units: send ? units.map(packUnit) : undefined,
+      sidearmDrops,
       people: send
         ? this.people.npcs.concat(this.fallenResponders)
             .filter((n) => !n.dispatched && nearby(n))

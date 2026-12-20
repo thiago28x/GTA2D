@@ -45,7 +45,7 @@ import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { PickupWorld } from "./pickup-world.js";
-import { deriveCollectibles, derivePickups } from "../shared/pickups.js";
+import { deriveCollectibles, derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 import { getPierDefs } from "../shared/island-math.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
@@ -577,7 +577,7 @@ const buildingAnchors = staticLayout.buildingAnchors || [];
 const interiorDoors = deriveDoors(buildingAnchors);
 const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors);
 const worldPickups = derivePickups(buildingAnchors);
-const pickupWorld = new PickupWorld(renderer.scene, worldPickups);
+const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
 const worldCollectibles = deriveCollectibles(buildingAnchors, getPierDefs(regionMap));
 const collectedFlamingos = new Set();
 function updateFlamingoHud() {
@@ -1035,6 +1035,7 @@ const net = new NetClient({
     }
     if (msg.respawnAt) pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
     const labels = {
+      [POLICE_SIDEARM_DROP.type]: msg.grantedWeapon ? "9mm Pistol picked up" : `+${msg.amount} 9mm rounds`,
       health: `+${msg.amount} Health`,
       armor: `+${msg.amount} Armor`,
       ammo: `+${msg.amount} ${String(msg.weaponId || "").toUpperCase()} ammo`,
@@ -1048,7 +1049,17 @@ const net = new NetClient({
       collectedFlamingos.add(msg.pickupId);
       updateFlamingoHud();
     }
-    if (msg.pickupType === "ammo" && msg.weaponId && loadout.weapons[msg.weaponId]) {
+    if (msg.pickupType === POLICE_SIDEARM_DROP.type) {
+      pickupWorld.markCollected(msg.pickupId);
+      if (msg.grantedWeapon) {
+        grantWeapon(loadout, msg.weaponId);
+        if (loadout.weapons[msg.weaponId] && Number.isFinite(msg.mag)) {
+          loadout.weapons[msg.weaponId].mag = msg.mag;
+        }
+      }
+    }
+    if ((msg.pickupType === "ammo" || msg.pickupType === POLICE_SIDEARM_DROP.type) &&
+        msg.weaponId && loadout.weapons[msg.weaponId]) {
       if (Number.isFinite(msg.reserve)) loadout.weapons[msg.weaponId].reserve = msg.reserve;
       updateWeaponHud();
     }
@@ -1100,6 +1111,7 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    pickupWorld.syncPoliceDrops([]);
     shopMenu.close();
     net.beginVisit(null);
     Object.assign(loadout,createLoadout({owned:msg.ownedWeapons ?? STARTER_WEAPONS}));
@@ -1169,6 +1181,7 @@ const net = new NetClient({
     // Private interior: street snapshots must not reconcile the local room.
     if (interiorState || pendingInteriorDoor) return;
     if (msg.police) {
+      if (msg.police.sidearmDrops) pickupWorld.syncPoliceDrops(msg.police.sidearmDrops);
       if (waitingForSpawn && !msg.police.respawning) {
         player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
       }
