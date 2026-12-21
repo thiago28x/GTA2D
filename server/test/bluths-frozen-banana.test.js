@@ -15,9 +15,9 @@ test("the Bluth kiosk belongs to Props and keeps its real footprint when scaled"
   const scaled = getAssetApproxSize(type, 18, placement.scale);
   expect(unit.w).toBeGreaterThan(unit.body.halfW * 2);
   expect(unit.d).toBeGreaterThan(unit.body.halfD * 2);
-  expect(unit.w).toBeCloseTo(3.0485);
-  expect(unit.body.halfW * 2).toBeCloseTo(1.7822);
-  expect(unit.shopDriveShape.offsetZ + unit.shopDriveShape.halfD).toBeCloseTo(1.0586);
+  expect(unit.w).toBeCloseTo(4.55 * recipe.modelScale);
+  expect(unit.body.halfW * 2).toBeCloseTo(2.66 * recipe.modelScale);
+  expect(unit.shopDriveShape.offsetZ + unit.shopDriveShape.halfD).toBeCloseTo(1.58 * recipe.modelScale);
   expect(scaled.body.halfW).toBeCloseTo(unit.body.halfW * placement.scale);
   expect(scaled.shopDriveShape.halfD).toBeCloseTo(unit.shopDriveShape.halfD * placement.scale);
 });

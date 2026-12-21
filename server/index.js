@@ -12,6 +12,7 @@ import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/w
 import { loadConfig } from "./config.js";
 import { createVersionRoute } from "./http/version-route.js";
 import { serveStaticAsset } from "./static-cache.js";
+import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
 import { createRemoteAdmin } from "./auth/remote-admin.js";
@@ -674,6 +675,13 @@ export async function createGameServer(overrides = {}) {
           (req.method === "GET" || req.method === "HEAD")) {
         const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
         return req.method === "HEAD" ? new Response(null, { headers }) : Response.json(reviewMap, { headers });
+      }
+
+      if (url.pathname === MODEL_SCALE_ROUTE) {
+        if (!localDev || !config.devMode || config.trustProxy || docksidePlaytest || reviewMap ||
+            !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+            !isDirectLocalRequest(req, srv)) return err(403, "forbidden", "Direct local editor only.", cors);
+        return handleBuildingModelScale(req, localDev.modelScalePath || resolve(ROOT, "buildings3d", "model-scales-data.js"));
       }
 
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {

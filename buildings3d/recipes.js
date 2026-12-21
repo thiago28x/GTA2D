@@ -1,4 +1,5 @@
 import { FOAM_SCALE } from "../shared/sudden-foam.js";
+import savedModelScales from "./model-scales-data.js";
 import { depotParking, depotSpots } from "../shared/taxi-depot.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
 
@@ -2245,6 +2246,28 @@ PRESETS.jake_blue_stilt = {
     ownerIds: Object.freeze(["jake-duval", "luana-caminos"]),
   }),
 };
+
+
+// Decorative building presets with a layout footprint that already follows modelScale.
+// Keep functional ramps, interactive interiors, garages and story landmarks out.
+const SCALABLE_MODELS = new Set([
+  "bluthsFrozenBanana", "badCoconut", "burnNotice", "lastResort",
+  "futureLuxuryCondos", "fishermansTrophyWall", "hurricanePrep", "flamingoTurf",
+]);
+export const MODEL_SCALE_MIN = 0.5;
+export const MODEL_SCALE_MAX = 2;
+const authoredModelScale = new Map([...SCALABLE_MODELS].map(key => [key, PRESETS[key].modelScale ?? 1]));
+const globalModelScales = new Map();
+export function supportsGlobalModelScale(key) { return SCALABLE_MODELS.has(key); }
+export function getGlobalModelScale(key) { return globalModelScales.get(key) ?? 1; }
+export function applyGlobalModelScale(key, scale) {
+  if (!supportsGlobalModelScale(key) || !Number.isFinite(scale) ||
+      scale < MODEL_SCALE_MIN || scale > MODEL_SCALE_MAX) return false;
+  globalModelScales.set(key, scale);
+  PRESETS[key].modelScale = authoredModelScale.get(key) * scale;
+  return true;
+}
+for (const [key, value] of Object.entries(savedModelScales)) applyGlobalModelScale(key, value);
 
 export function npcPropertyForAssetType(assetType) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) return null;

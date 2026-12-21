@@ -17,11 +17,12 @@ for (const key of keys) {
       const bounds = new THREE.Box3().setFromObject(model.group);
       const span = bounds.getSize(new THREE.Vector3());
       expect(bounds.min.y).toBeCloseTo(0, 2);
-      expect(span.y).toBeGreaterThan(1.8);
-      expect(span.y).toBeLessThan(3.0);
+      const modelScale = recipe.modelScale ?? 1;
+      expect(span.y / modelScale).toBeGreaterThan(1.8);
+      expect(span.y / modelScale).toBeLessThan(3.0);
       expect(span.x).toBeLessThanOrEqual(size.w + .015);
       expect(span.z).toBeLessThanOrEqual(size.d + .015);
-      expect(size.body.halfW * 2).toBeCloseTo(recipe.beachKiosk.bodyWidth);
+      expect(size.body.halfW * 2).toBeCloseTo(recipe.beachKiosk.bodyWidth * modelScale);
       expect(size.shopDriveShape).toEqual(size.body);
     } finally { model.dispose(); }
   });
