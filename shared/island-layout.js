@@ -99,6 +99,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   }[arch]];
   const factor = scale * (recipe?.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, z = 0;
+  if (arch === "bluthsFrozenBanana") ({ bodyWidth: w, bodyDepth: d } = recipe.dimensions);
   if (arch === "landmark" && recipe.landmark?.variant === "oceanView") [w,d] = [8.6,4.8];
   if (arch === "mansion") {
     const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
@@ -128,6 +129,15 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     halfD: d ? d*factor/2 : size.radiusZ,
     offsetZ: z*factor,
   };
+  if (arch === "bluthsFrozenBanana") {
+    // The sign and open menu shutters affect the editor bounds, not the drive lane.
+    const counterFront = 1.58;
+    size.shopDriveShape = {
+      halfW: size.body.halfW,
+      halfD: (d / 2 + counterFront) * factor / 2,
+      offsetZ: (counterFront - d / 2) * factor / 2,
+    };
+  }
   // Parking pads and decorative shop frontage are never solid parcel-sized obstacles.
   if (["ammuNation", "donutShop", "tikiBar", "neonBar", "fishBar", "midnightBar", "cluckTilDawn", "crustIssues", "threeSips", "brainFreezeBureau"].includes(arch)
       || arch === "roadsideStand" || (arch === "commercialHall" && cfg?.variant !== "boatShed")) {
@@ -395,7 +405,7 @@ function lotSize(recipe, scale) {
     const w = WAVE_MALL.width * effectiveScale, d = WAVE_MALL.depth * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
   }
-  if (arch === "travisMotorhome" || arch === "payNSpray") {
+  if (arch === "travisMotorhome" || arch === "payNSpray" || arch === "bluthsFrozenBanana") {
     const { width, depth, bayHalfWidth } = recipe.dimensions;
     const w = width * effectiveScale, d = depth * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2,
@@ -964,7 +974,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot). Curated district frontage stays car-free unless
       // parking is authored explicitly, so narrow verges remain clear.
-      if (entry.roadGen || entry.id?.startsWith("fd-") || map?.regionId === RUST_HARBOR_ID || getMangroveAsset(entry.assetType)) continue;
+      if (entry.roadGen || entry.id?.startsWith("fd-") || map?.regionId === RUST_HARBOR_ID
+          || sz.archetype === "bluthsFrozenBanana" || getMangroveAsset(entry.assetType)) continue;
 
       if (HOUSE_ARCHETYPES.has(sz.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);

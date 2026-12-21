@@ -1017,6 +1017,16 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  bluthsFrozenBanana: {
+    archetype: "bluthsFrozenBanana",
+    category: "props",
+    label: "Bluth's Frozen Banana",
+    signText: "BLUTH'S FROZEN BANANA",
+    seed: 92034,
+    palette: PALETTES.groceryFresh,
+    dimensions: { width: 4.55, depth: 3.20, bodyWidth: 2.66, bodyDepth: 2.33 },
+    features: { yardBase: false },
+  },
   wrongTrailerRamp: {
     archetype: "wrongTrailerRamp",
     category: "props",
