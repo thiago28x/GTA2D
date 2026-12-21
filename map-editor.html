@@ -4052,6 +4052,16 @@ function groundPoint(e) {
   return p;
 }
 function placementPoint(e) {
+  if (placing?.surface === "road") {
+    const p = groundPoint(e);
+    if (!p) return null;
+    const map = { terrain: currentTerrain, roads: currentRoads };
+    for (let i = 0; i < 4; i++) {
+      terrainPickPlane.constant = -surfaceHeight(p.x, p.z, map);
+      if (!raycaster.ray.intersectPlane(terrainPickPlane, p)) return null;
+    }
+    return p;
+  }
   if (placing?.surface !== "water") return groundPoint(e);
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   return raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
@@ -6392,6 +6402,10 @@ canvas.addEventListener("pointerdown", (e) => {
         setStatus("Water props can only be placed in open water.");
         return;
       }
+      if (placing.surface === "road" && !isOnLandOrBridge(x, z, 0, map)) {
+        setStatus("Place road-closure props on land or a bridge.");
+        return;
+      }
       if (placing.category === "beach" && !canPlaceBeachProp(x, z)) {
         setStatus("Beach props can only be placed on beach terrain.");
         return;
@@ -6542,8 +6556,11 @@ canvas.addEventListener("pointermove", (e) => {
       placingPreview.position.x = snapValue(p.x);
       placingPreview.position.z = snapValue(p.z);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
-      const blocked = placing.surface === "water"
-        ? isOnLandOrBridge(previewX, previewZ, 0, { terrain: currentTerrain, roads: currentRoads })
+      const map = { terrain: currentTerrain, roads: currentRoads };
+      const blocked = placing.surface === "road"
+        ? !isOnLandOrBridge(previewX, previewZ, 0, map)
+        : placing.surface === "water"
+        ? isOnLandOrBridge(previewX, previewZ, 0, map)
         : placing.category === "beach"
         ? !canPlaceBeachProp(previewX, previewZ)
         : placing.category === "foliage" && (
@@ -6551,7 +6568,8 @@ canvas.addEventListener("pointermove", (e) => {
           isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
           (isBeachPoint(previewX, previewZ) && !isPalmAsset(placing.type)));
       placingPreview.visible = !blocked;
-      if (!blocked && placing.category === "car") placingPreview.position.y = 0.06 + surfaceHeight(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads });
+      if (!blocked && (placing.category === "car" || placing.surface === "road"))
+        placingPreview.position.y = (placing.category === "car" ? .06 : 0) + surfaceHeight(previewX, previewZ, map);
       else if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
     } else {
       placingPreview.visible = false;
@@ -6883,6 +6901,7 @@ function refreshPlacingPreview(at) {
     placingPreview.position.x = anchor.x;
     placingPreview.position.z = anchor.z;
     placingPreview.visible = true;
+    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, { terrain: currentTerrain, roads: currentRoads });
   } else {
     placingPreview.visible = false;
   }
@@ -8541,14 +8560,16 @@ function frame(now) {
     const map = { terrain: currentTerrain, roads: currentRoads };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
-      if (assetByType.get(rec.assetType)?.surface === "water") continue;
-      if (rec.category !== "car" && !terrainIsGraded && !obj.userData.editorGrade) continue;
-      if (rec.category !== "car" && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
+      const surface = assetByType.get(rec.assetType)?.surface;
+      const useRoadSurface = rec.category === "car" || surface === "road";
+      if (surface === "water") continue;
+      if (!useRoadSurface && !terrainIsGraded && !obj.userData.editorGrade) continue;
+      if (!useRoadSurface && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
       if (rec.category !== "car" && obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
           obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
       const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
-      const grade = rec.category === "car" ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
+      const grade = useRoadSurface ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
         ? owner?.foundationHeight ?? fitHouseFoundation(obj,map)
         : fitHouseFoundation(obj,map);
       obj.userData.gradeYaw = obj.rotation.y;

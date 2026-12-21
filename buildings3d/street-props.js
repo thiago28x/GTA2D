@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { createBeachShower } from "./beach-shower.js";
 import { createWorldBox } from "./geometry.js";
 import { createManateeMailbox } from "./manatee-mailbox.js";
+import { ROAD_CLOSURE_MESHES } from "./road-closure-props.js";
 import { createFenderBenderBillboard } from "./fender-bender-billboard.js";
 import { createPixelMaterial, createSignTexture } from "./textures.js";
 import { createCanalGolfCart } from "./archetypes/canalGolfCart.js";
@@ -1267,6 +1268,7 @@ export const STREET_PROP_ROSTER = [
       { id: "oneWaySign", label: "One-way sign", make: createOneWaySign },
       { id: "noParkingSign", label: "No-parking sign", make: createNoParkingSign },
       { id: "schoolCrossingSign", label: "School crossing sign", make: createSchoolCrossingSign },
+      ...ROAD_CLOSURE_MESHES,
       { id: "trafficCones", label: "Traffic cones", make: createTrafficCones },
       { id: "roadWorkBarricade", label: "Road-work barricade", make: createRoadWorkBarricade },
       { id: "bollards", label: "Bollards", make: createBollards },
