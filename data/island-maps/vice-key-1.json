@@ -15651,10 +15651,6 @@
           [
             224.13,
             -56.42
-          ],
-          [
-            217.31,
-            -56.73
           ]
         ]
       },
@@ -15725,8 +15721,8 @@
             -61.07
           ],
           [
-            217.31,
-            -56.73
+            224.13,
+            -56.42
           ]
         ]
       },
@@ -17161,6 +17157,34 @@
       {
         "objectId": "added-3-house-neonBar",
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-jacaranda-ranch",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-cypress-screen-court",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-3-house-kingfisher-split",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-4-house-cypress-screen-court",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-6-house-kingfisher-split",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-7-house-buttonwood-bend",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-8-house-buttonwood-bend",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -17327,6 +17351,185 @@
         "b": [
           -165.5,
           -30.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          208,
+          -12.5
+        ],
+        "b": [
+          220.5,
+          -7
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          220.5,
+          -7
+        ],
+        "b": [
+          218.5,
+          17
+        ],
+        "kind": "box-hedge",
+        "color": "deep"
+      },
+      {
+        "a": [
+          218,
+          17
+        ],
+        "b": [
+          192,
+          14.5
+        ],
+        "kind": "box-hedge",
+        "color": "deep"
+      },
+      {
+        "a": [
+          211,
+          16.5
+        ],
+        "b": [
+          209,
+          37.5
+        ],
+        "kind": "box-hedge",
+        "color": "deep"
+      },
+      {
+        "a": [
+          218.5,
+          17
+        ],
+        "b": [
+          238.5,
+          17.5
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          220.5,
+          -7.5
+        ],
+        "b": [
+          239,
+          -7.5
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          238,
+          -30
+        ],
+        "b": [
+          221,
+          -28
+        ],
+        "kind": "wall"
+      },
+      {
+        "a": [
+          221,
+          -28
+        ],
+        "b": [
+          220.5,
+          -7.5
+        ],
+        "kind": "wall"
+      },
+      {
+        "a": [
+          183,
+          -52
+        ],
+        "b": [
+          210,
+          -37
+        ],
+        "kind": "bushy-hedge"
+      },
+      {
+        "a": [
+          206,
+          -58
+        ],
+        "b": [
+          200.5,
+          -62
+        ],
+        "kind": "bushy-hedge"
+      },
+      {
+        "a": [
+          200,
+          -62.5
+        ],
+        "b": [
+          193.5,
+          -65.5
+        ],
+        "kind": "bushy-hedge"
+      },
+      {
+        "a": [
+          187.5,
+          -65
+        ],
+        "b": [
+          193,
+          -65.5
+        ],
+        "kind": "bushy-hedge"
+      },
+      {
+        "a": [
+          186.5,
+          -64.5
+        ],
+        "b": [
+          184,
+          -52
+        ],
+        "kind": "bushy-hedge"
+      },
+      {
+        "a": [
+          178.5,
+          -20
+        ],
+        "b": [
+          191,
+          -19
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          181.5,
+          -36
+        ],
+        "b": [
+          178.5,
+          -19.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          191,
+          -19
+        ],
+        "b": [
+          199.5,
+          -15
         ],
         "kind": "hedge"
       }
@@ -17589,11 +17792,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -38,
+        72.5,
         0,
-        75
+        67
       ],
-      "rotY": -2.924,
+      "rotY": -3.573,
       "scale": 0.871,
       "pad": {
         "mode": "hidden",
@@ -18144,30 +18347,6 @@
       },
       "assetType": "house:detailed_ref3",
       "seed": 6260
-    },
-    {
-      "id": "vk-lot-66",
-      "source": "added",
-      "name": "Aster 137",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        205,
-        0,
-        -51
-      ],
-      "rotY": 1.109,
-      "scale": 1,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:coral_split_level",
-      "seed": 6266
     },
     {
       "id": "vk-lot-67",
@@ -19120,41 +19299,17 @@
       "seed": 6380
     },
     {
-      "id": "vk-lot-186",
-      "source": "added",
-      "name": "Seagrape 377",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        205.2,
-        0,
-        1.88
-      ],
-      "rotY": 1.22,
-      "scale": 0.884,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_ref4",
-      "seed": 6386
-    },
-    {
       "id": "vk-lot-191",
       "source": "added",
       "name": "Seagrape 387",
       "category": "building",
       "deleted": false,
       "pos": [
-        249,
+        249.5,
         0,
-        -41
+        -38.5
       ],
-      "rotY": -2.938,
+      "rotY": -1.401,
       "scale": 0.887,
       "pad": {
         "mode": "hidden",
@@ -19476,6 +19631,7 @@
       ],
       "rotY": -2.65,
       "scale": 0.844,
+      "accent": 6,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -20240,22 +20396,6 @@
       "seed": 7522
     },
     {
-      "id": "vk-green-713",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        234.841,
-        0,
-        -11.19
-      ],
-      "rotY": 2.162,
-      "scale": 0.864,
-      "assetType": "grass",
-      "seed": 7523
-    },
-    {
       "id": "vk-green-719",
       "source": "added",
       "name": "bush",
@@ -20782,22 +20922,6 @@
       "scale": 0.875,
       "assetType": "grass",
       "seed": 7594
-    },
-    {
-      "id": "vk-green-1372",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        211.25,
-        0,
-        -1.451
-      ],
-      "rotY": 6.06,
-      "scale": 1.074,
-      "assetType": "grass",
-      "seed": 7595
     },
     {
       "id": "vk-green-1392",
@@ -22582,11 +22706,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        126.812,
+        297.856,
         0,
-        -80.614
+        42.644
       ],
-      "rotY": -6.834,
+      "rotY": -7.483,
       "scale": 1,
       "assetType": "house:rh-guestpair",
       "seed": 11463,
@@ -22727,40 +22851,6 @@
       "assetType": "house:rh-porch-walk",
       "seed": 11480,
       "parentId": "vk-lot-52"
-    },
-    {
-      "id": "vk-street-drive-484",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        251.115,
-        0,
-        5.735
-      ],
-      "rotY": 0.018,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11483,
-      "parentId": "vk-lot-60"
-    },
-    {
-      "id": "vk-street-drive-487",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        212.488,
-        0,
-        -55.574
-      ],
-      "rotY": 2.595,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11486,
-      "parentId": "vk-lot-66"
     },
     {
       "id": "vk-street-drive-488",
@@ -23007,11 +23097,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        245.549,
+        256.15,
         0,
-        -34.23
+        -34.823
       ],
-      "rotY": 2.584,
+      "rotY": 4.121,
       "scale": 0.65,
       "assetType": "house:rh-porch-walk",
       "seed": 11518,
@@ -23035,23 +23125,6 @@
       "parentId": "vk-lot-291"
     },
     {
-      "id": "vk-street-drive-525",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        246.278,
-        0,
-        35.197
-      ],
-      "rotY": -0.447,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11524,
-      "parentId": "vk-lot-293"
-    },
-    {
       "id": "vk-street-drive-526",
       "source": "added",
       "name": "Empty private parking pad",
@@ -23067,23 +23140,6 @@
       "assetType": "house:rh-porch-walk",
       "seed": 11525,
       "parentId": "vk-lot-297"
-    },
-    {
-      "id": "vk-street-guest-528",
-      "source": "added",
-      "name": "Marked neighborhood parking",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        249.789,
-        0,
-        15.509
-      ],
-      "rotY": -1.189,
-      "scale": 1,
-      "assetType": "house:rh-guestpair",
-      "seed": 11527,
-      "parentId": "vk-lot-55"
     },
     {
       "id": "vk-street-road-green-529",
@@ -26811,34 +26867,17 @@
       "parentId": "vk-lot-180"
     },
     {
-      "id": "vk-home-pad-815",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        205.2,
-        0,
-        1.88
-      ],
-      "rotY": 1.22,
-      "scale": 0.952,
-      "assetType": "house:rh-homepad",
-      "seed": 26814,
-      "parentId": "vk-lot-186"
-    },
-    {
       "id": "vk-home-pad-816",
       "source": "added",
       "name": "Tan house foundation",
       "category": "flat",
       "deleted": false,
       "pos": [
-        249.147,
+        250.22,
         0,
-        -40.285
+        -38.623
       ],
-      "rotY": -2.938,
+      "rotY": -1.401,
       "scale": 0.716,
       "assetType": "house:rh-homepad",
       "seed": 26815,
@@ -27540,40 +27579,6 @@
       "assetType": "lawnChair",
       "seed": 26914,
       "parentId": "vk-lot-60"
-    },
-    {
-      "id": "vk-home-yard-923",
-      "source": "added",
-      "name": "lawnChair",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        203.419,
-        0,
-        -45.656
-      ],
-      "rotY": 1.181,
-      "scale": 1.08,
-      "assetType": "lawnChair",
-      "seed": 26922,
-      "parentId": "vk-lot-66"
-    },
-    {
-      "id": "vk-home-yard-924",
-      "source": "added",
-      "name": "barrel",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        204.628,
-        0,
-        -44.921
-      ],
-      "rotY": 1.028,
-      "scale": 0.879,
-      "assetType": "barrel",
-      "seed": 26923,
-      "parentId": "vk-lot-66"
     },
     {
       "id": "vk-home-yard-925",
@@ -28664,51 +28669,17 @@
       "parentId": "vk-lot-180"
     },
     {
-      "id": "vk-home-yard-1044",
-      "source": "added",
-      "name": "lawnChair",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        205.343,
-        0,
-        6.112
-      ],
-      "rotY": 1.409,
-      "scale": 1.015,
-      "assetType": "lawnChair",
-      "seed": 27043,
-      "parentId": "vk-lot-186"
-    },
-    {
-      "id": "vk-home-yard-1045",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        206.665,
-        0,
-        6.596
-      ],
-      "rotY": 1.002,
-      "scale": 1.061,
-      "assetType": "shrubPot",
-      "seed": 27044,
-      "parentId": "vk-lot-186"
-    },
-    {
       "id": "vk-home-yard-1046",
       "source": "added",
       "name": "mailbox",
       "category": "prop",
       "deleted": false,
       "pos": [
-        252.933,
+        249.226,
         0,
-        -41.406
+        -42.444
       ],
-      "rotY": -2.959,
+      "rotY": -1.422,
       "scale": 1.047,
       "assetType": "mailbox",
       "seed": 27045,
@@ -28721,11 +28692,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        244.087,
+        248.722,
         0,
-        -41.613
+        -33.61
       ],
-      "rotY": -3.02,
+      "rotY": -1.483,
       "scale": 0.918,
       "assetType": "trash",
       "seed": 27046,
@@ -31125,22 +31096,6 @@
       "scale": 1.07,
       "assetType": "leafy",
       "seed": 27306
-    },
-    {
-      "id": "vk-home-brush-1310",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        181.879,
-        0,
-        -13.603
-      ],
-      "rotY": 1.775,
-      "scale": 0.767,
-      "assetType": "bush",
-      "seed": 27309
     },
     {
       "id": "vk-home-brush-1311",
@@ -34577,38 +34532,6 @@
       "seed": 10411
     },
     {
-      "id": "added-27-foliage-palm-windward-low-lean",
-      "source": "added",
-      "name": "Windward • Storm Lean",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        232,
-        0,
-        -15
-      ],
-      "rotY": 5.794,
-      "scale": 1,
-      "assetType": "foliage:palm-windward-low-lean",
-      "seed": 60728
-    },
-    {
-      "id": "added-28-foliage-palm-poolside-pop",
-      "source": "added",
-      "name": "Poolside Pop",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        232,
-        0,
-        -8.5
-      ],
-      "rotY": 5.192,
-      "scale": 1,
-      "assetType": "foliage:palm-poolside-pop",
-      "seed": 46022
-    },
-    {
       "id": "added-29-foliage-palm-windward-surf",
       "source": "added",
       "name": "Windward Surf",
@@ -34767,22 +34690,6 @@
       "scale": 1,
       "assetType": "leafy",
       "seed": 70556
-    },
-    {
-      "id": "added-44-foliage-palm-retro-sunset",
-      "source": "added",
-      "name": "Retro Sunset",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        248.5,
-        0,
-        -36.5
-      ],
-      "rotY": 4.411,
-      "scale": 1,
-      "assetType": "foliage:palm-retro-sunset",
-      "seed": 23318
     },
     {
       "id": "added-45-foliage-palm-poolside-pop",
@@ -34945,22 +34852,6 @@
       "seed": 76990
     },
     {
-      "id": "added-64-mangrove-tree",
-      "source": "added",
-      "name": "Mangrove tree with exposed roots",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        196,
-        0,
-        -17
-      ],
-      "rotY": 2.681,
-      "scale": 1,
-      "assetType": "mangrove-tree",
-      "seed": 11834
-    },
-    {
       "id": "added-66-foliage-palm-vk-coconut",
       "source": "added",
       "name": "Vice Key Coconut",
@@ -35023,22 +34914,6 @@
       "scale": 1,
       "assetType": "foliage:palm-paper-lagoon",
       "seed": 67988
-    },
-    {
-      "id": "added-71-foliage-palm-windward-low-lean",
-      "source": "added",
-      "name": "Windward • Storm Lean",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        211.5,
-        0,
-        0
-      ],
-      "rotY": 4.38,
-      "scale": 1,
-      "assetType": "foliage:palm-windward-low-lean",
-      "seed": 89224
     },
     {
       "id": "added-72-foliage-palm-paper-lagoon",
@@ -35167,22 +35042,6 @@
       "scale": 1,
       "assetType": "rust-poplar",
       "seed": 53095
-    },
-    {
-      "id": "added-80-foliage-palm-poolside-pop",
-      "source": "added",
-      "name": "Poolside Pop",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        179,
-        0,
-        -14.5
-      ],
-      "rotY": 4.689,
-      "scale": 1,
-      "assetType": "foliage:palm-poolside-pop",
-      "seed": 29635
     },
     {
       "id": "added-81-foliage-palm-vk-coconut",
@@ -38511,11 +38370,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        201,
+        199,
         0,
-        -34
+        -26.5
       ],
-      "rotY": 1.119,
+      "rotY": 1.109,
       "scale": 1,
       "accent": 9,
       "assetType": "house:biscayne_l_wing",
@@ -39008,11 +38867,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        187.5,
+        183.5,
         0,
-        -32
+        -10.5
       ],
-      "rotY": 4.451,
+      "rotY": -1.652,
       "scale": 1,
       "accent": 8,
       "assetType": "house:coral_split_level",
@@ -39025,11 +38884,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        191.551,
+        188.5,
         0,
-        -51.937
+        -41.5
       ],
-      "rotY": -1.808,
+      "rotY": -1.716,
       "scale": 1,
       "assetType": "house:palm_bend_garage_house",
       "seed": 64837
@@ -39122,9 +38981,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        198,
+        196,
         0,
-        25.5
+        26.5
       ],
       "rotY": -1.12,
       "scale": 1,
@@ -39290,6 +39149,118 @@
       "scale": 1,
       "assetType": "house:neonBar",
       "seed": 8777
+    },
+    {
+      "id": "added-1-house-jacaranda-ranch",
+      "source": "added",
+      "name": "Jacaranda Ranch",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        230.5,
+        0,
+        -18
+      ],
+      "rotY": 1.602,
+      "scale": 1,
+      "assetType": "house:jacaranda_ranch",
+      "seed": 46924
+    },
+    {
+      "id": "added-2-house-cypress-screen-court",
+      "source": "added",
+      "name": "Cypress Screen Court",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        231,
+        0,
+        4
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "house:cypress_screen_court",
+      "seed": 71465
+    },
+    {
+      "id": "added-3-house-kingfisher-split",
+      "source": "added",
+      "name": "Kingfisher Split",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        226.5,
+        0,
+        25.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:kingfisher_split",
+      "seed": 9896
+    },
+    {
+      "id": "added-7-house-buttonwood-bend",
+      "source": "added",
+      "name": "Buttonwood Bend",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        210,
+        0,
+        0.5
+      ],
+      "rotY": -2.061,
+      "scale": 1,
+      "assetType": "house:buttonwood_bend",
+      "seed": 7014
+    },
+    {
+      "id": "added-8-house-buttonwood-bend",
+      "source": "added",
+      "name": "Buttonwood Bend",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        204,
+        0,
+        -49.5
+      ],
+      "rotY": 1.13,
+      "scale": 1,
+      "assetType": "house:buttonwood_bend",
+      "seed": 26707
+    },
+    {
+      "id": "added-9-prop-pool-frame",
+      "source": "added",
+      "name": "Pool — large above-ground frame",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        187.5,
+        0,
+        -31
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:pool-frame",
+      "seed": 5407
+    },
+    {
+      "id": "added-10-prop-pool-backyard",
+      "source": "added",
+      "name": "Pool — backyard in-ground",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        193,
+        0,
+        -56
+      ],
+      "rotY": 1.047,
+      "scale": 1,
+      "assetType": "prop:pool-backyard",
+      "seed": 91072
     }
   ],
   "pedestrians": {
