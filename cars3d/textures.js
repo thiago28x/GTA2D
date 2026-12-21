@@ -462,7 +462,7 @@ export function createCarWrapTexture(spec) {
   {
     const { y0, y1 } = WRAP_BANDS.rearWindow;
     const bh = y1 - y0;
-    ctx.fillStyle = features.blackCanopy ? "#1f232c" : body;
+    ctx.fillStyle = features.blackCanopy ? "#1f232c" : features.rearGlassRoofFrame ? roofColor : body;
     ctx.fillRect(0, y0, w, bh);
 
     if (features.engineLouvers) {
@@ -487,6 +487,10 @@ export function createCarWrapTexture(spec) {
       ctx.fillStyle = glassHi;
       ctx.fillRect(5, y0 + 3, 6, 1);
       ctx.fillRect(13, y0 + 5, 4, 1);
+      if (features.splitRearGlass) {
+        ctx.fillStyle = glassRim;
+        ctx.fillRect(w / 2 - 1, y0 + 1, 2, bh - 2);
+      }
     }
   }
 

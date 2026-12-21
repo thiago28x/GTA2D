@@ -70,7 +70,10 @@ function coupe({ hoodY = 0.66, roofY = 1.0, tailY = 0.68, xF = 1.8, xR = -1.8 } 
 }
 
 /** Boxy van / wagon / bus profile with a near-vertical nose. */
-function vanBox({ roofY = 1.42, noseY = 0.86, xF = 1.78, xR = -1.86, cabX = 0.72 } = {}) {
+function vanBox({ roofY = 1.42, noseY = 0.86, xF = 1.78, xR = -1.86, cabX = 0.72,
+                  rearGlass = true } = {}) {
+  const rearShoulderY = roofY - 0.06;
+  const sillY = noseY + 0.13;
   return {
     xFront: xF,
     xRear: xR,
@@ -79,8 +82,11 @@ function vanBox({ roofY = 1.42, noseY = 0.86, xF = 1.78, xR = -1.86, cabX = 0.72
       { x: xF - 0.02, y: noseY, tag: "hood" },
       { x: cabX + 0.34, y: noseY + 0.08, tag: "windshield" },
       { x: cabX, y: roofY, tag: "roof" },
-      { x: xR + 0.1, y: roofY, tag: "rearWindow" },
-      { x: xR, y: roofY - 0.06, tag: "rear" },
+      { x: xR + 0.1, y: roofY, tag: rearGlass ? "roof" : "rearWindow" },
+      { x: xR, y: rearShoulderY, tag: rearGlass ? "rearWindow" : "rear" },
+      // Follow the existing rear door plane, not the shallow roof lip.
+      ...(rearGlass ? [{ x: xR - 0.02 * (rearShoulderY - sillY) / (rearShoulderY - 0.28),
+                         y: sillY, tag: "rear" }] : []),
       { x: xR - 0.02, y: 0.28, tag: "rear" },
     ],
     sideWindows: [
@@ -150,7 +156,7 @@ export const FAMOUS_CAR_SPECS = {
     pillarsX: [0.14, -0.68],
     doorHandlesX: [0.42],
     shaping: { cabinTaper: 0.05, roofCrown: 0.05, noseTaper: 0.04, tailTaper: 0.03 },
-    features: { livery: "mystery", roundHeadlights: true, chromeBumperBars: true, mirrorX: 0.95 },
+    features: { livery: "mystery", roundHeadlights: true, chromeBumperBars: true, splitRearGlass: true, mirrorX: 0.95 },
   }),
 
   // 64. Ecto Wagon (white finned wagon, roof ghost gear, red fins)
@@ -232,7 +238,7 @@ export const FAMOUS_CAR_SPECS = {
     pillarsX: [0.14],
     doorHandlesX: [0.42],
     shaping: { cabinTaper: 0.04, roofCrown: 0.04, noseTaper: 0.03, tailTaper: 0.03 },
-    features: { famousGear: "ateam", livery: "ateam", mirrorX: 0.95 },
+    features: { famousGear: "ateam", livery: "ateam", splitRearGlass: true, mirrorX: 0.95 },
   }),
 
   // 69. Mach 5 (white wedge, red M, tail fins)
@@ -300,7 +306,7 @@ export const FAMOUS_CAR_SPECS = {
     pillarsX: [0.3, -0.55],
     doorHandlesX: [0.58],
     shaping: { cabinTaper: 0.06, roofCrown: 0.07, noseTaper: 0.06, tailTaper: 0.04 },
-    features: { famousGear: "hippie", livery: "hippie", roundHeadlights: true, chromeBumperBars: true, mirrorX: 1.05 },
+    features: { famousGear: "hippie", livery: "hippie", roundHeadlights: true, chromeBumperBars: true, rearGlassRoofFrame: true, mirrorX: 1.05 },
   }),
 
   // 73. Donk Caprice (candy paint, giant chrome wheels, lifted)
@@ -331,7 +337,7 @@ export const FAMOUS_CAR_SPECS = {
 
   // 75. Conch Train (locomotive + two open tour cars)
   conchTrain: famous("conchTrain", "Conch Train", 75, {
-    ...vanBox({ roofY: 1.28, noseY: 0.78, xF: 1.66, xR: -1.3, cabX: 0.1 }),
+    ...vanBox({ roofY: 1.28, noseY: 0.78, xF: 1.66, xR: -1.3, cabX: 0.1, rearGlass: false }),
     width: 1.44,
     wheels: [W(-0.82, 0.24), W(1.06, 0.24)],
     palette: pal("#c22a1c", "#f2c230", {

@@ -1805,7 +1805,7 @@ function buildRepoTruck(body, ctx) {
   }
 
   // Main square-body pickup silhouette (long flat hood, raked cab, utility bed)
-  profile(
+  const shell = profile(
     body,
     [
       [1.92, 0.4],
@@ -1823,7 +1823,7 @@ function buildRepoTruck(body, ctx) {
     { taper: 0.1, crown: 0.025 }
   );
 
-  // Dark tinted cab glass (windshield + side windows + rear window)
+  // The windshield and side glass use the original tinted cab insert.
   profile(
     body,
     [
@@ -1836,6 +1836,10 @@ function buildRepoTruck(body, ctx) {
     GLASS,
     { taper: 0.12, crown: 0.02 }
   );
+
+  addFittedCabGlass(body, "repoTruckRear", shell, [
+    { axis:"x", side:-1, lower:[-.60,.60,.98], upper:[-.57,.57,1.26] },
+  ]);
 
   // Front grille, horizontal bars, bowtie emblem, stacked headlights, chrome bumper
   box(body, 0.08, 0.32, 1.06, matteDark, 1.92, 0.6, 0);
@@ -2195,7 +2199,11 @@ function buildRvCamper(body, ctx) {
   const teal = "#17808a";
   carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.6, rearX: -1.45, z: 0.76, r: 0.34, width: 0.26, rim: "#cfd5dc" });
   // Integrated cab + living box silhouette
-  profile(body, [[2.3, 0.5], [2.22, 1.05], [1.85, 1.35], [1.7, 1.95], [-2.15, 1.98], [-2.28, 0.55], [0.8, 0.42]], 1.82, white, { taper: 0.07, crown: 0.02 });
+  const shell = profile(body, [[2.3, 0.5], [2.22, 1.05], [1.85, 1.35], [1.7, 1.95], [-2.15, 1.98], [-2.28, 0.55], [0.8, 0.42]], 1.82, white, { taper: 0.07, crown: 0.02 });
+  // The rear picture window sits beside the existing external ladder.
+  addFittedCabGlass(body, "rvCamperRear", shell, [
+    { axis:"x", side:-1, lower:[-.72,.20,1.34], upper:[-.70,.18,1.82] },
+  ]);
   profile(body, [[2.24, 1.02], [1.88, 1.32], [1.74, 1.9], [1.15, 1.9], [1.15, 1.05]], 1.86, GLASS, { taper: 0.08 });
   profile(body, [[2.26, 0.78], [0.8, 0.9], [-2.24, 0.9], [-2.26, 0.68], [1.2, 0.6]], 1.86, teal, { taper: 0.05, crown: 0 });
   box(body, 0.14, 0.4, 1.3, "#2b2f36", 2.3, 0.68, 0);
@@ -2230,7 +2238,10 @@ function buildMonsterTruck(body, ctx) {
   // Chunky tread blocks on the giant tires
   for (const w of ctx.wheels) addTreadBlocks(w.mesh, 10, w.radius, 0.22, 0.14, 0.58);
   // Lifted pickup body high above the axles
-  profile(body, [[1.95, 1.35], [1.9, 1.78], [1.15, 1.86], [0.78, 2.2], [-0.15, 2.22], [-0.3, 1.88], [-1.85, 1.88], [-1.92, 1.35], [0.6, 1.28]], 1.62, purple, { taper: 0.14, crown: 0.03 });
+  const shell = profile(body, [[1.95, 1.35], [1.9, 1.78], [1.15, 1.86], [0.78, 2.2], [-0.15, 2.22], [-0.3, 1.88], [-1.85, 1.88], [-1.92, 1.35], [0.6, 1.28]], 1.62, purple, { taper: 0.14, crown: 0.03 });
+  addFittedCabGlass(body, "monsterTruckRear", shell, [
+    { axis:"x", side:-1, lower:[-.64,.64,1.94], upper:[-.61,.61,2.16] },
+  ]);
   profile(body, [[1.25, 1.88], [0.82, 2.17], [-0.1, 2.19], [-0.2, 1.9]], 1.66, GLASS, { taper: 0.16 });
   profile(body, [[1.92, 1.5], [0.6, 1.62], [-1.9, 1.62], [-1.9, 1.42], [0.9, 1.36]], 1.66, "#f06414", { taper: 0.08, crown: 0 });
   box(body, 1.45, 0.08, 1.36, "#2b2f36", -1.1, 1.9, 0); // bed
@@ -2262,7 +2273,10 @@ function buildLowrider(body, ctx) {
       const ring = addMesh(w.pivot, new THREE.TorusGeometry(0.17, 0.035, 6, 16), mat("#f2efe6"), 0, 0, s * 0.1);
     }
   }
-  profile(body, [[1.92, 0.34], [1.86, 0.62], [1.15, 0.72], [0.68, 1.02], [-0.55, 1.04], [-1.25, 0.76], [-1.88, 0.7], [-1.92, 0.34], [0.6, 0.26]], 1.58, magenta, { taper: 0.18, crown: 0.04 });
+  const shell = profile(body, [[1.92, 0.34], [1.86, 0.62], [1.15, 0.72], [0.68, 1.02], [-0.55, 1.04], [-1.25, 0.76], [-1.88, 0.7], [-1.92, 0.34], [0.6, 0.26]], 1.58, magenta, { taper: 0.18, crown: 0.04 });
+  addFittedCabGlass(body, "lowriderRear", shell, [
+    { axis:"x", side:-1, lower:[-.60,.60,.80], upper:[-.54,.54,.97] },
+  ]);
   profile(body, [[0.72, 0.97], [0.6, 1.06], [-0.52, 1.07], [-0.72, 0.98]], 1.42, "#2b1420", { taper: 0.2, crown: 0.04 }); // vinyl roof cap
   profile(body, [[0.95, 0.76], [0.62, 0.98], [0.1, 0.99], [0.1, 0.76]], 1.64, GLASS, { taper: 0.18 });
   profile(body, [[-0.02, 0.76], [-0.02, 0.99], [-0.48, 1.0], [-0.92, 0.76]], 1.64, GLASS, { taper: 0.18 });
@@ -2293,6 +2307,7 @@ function buildHotRod(body, ctx) {
   const shell = profile(body, [[0.55, 0.42], [0.48, 1.05], [0.28, 1.42], [-0.62, 1.44], [-1.05, 1.05], [-1.35, 0.72], [-1.38, 0.42]], 1.28, red, { taper: 0.16, crown: 0.05 });
   addFittedCabGlass(body, "hotRod", shell, [
     { axis:"x", side:1, lower:[-.482,.482,1.097], upper:[-.461,.461,1.374] },
+    { axis:"x", side:-1, lower:[-.41,.41,1.165], upper:[-.38,.38,1.345] },
   ]);
   profile(body, [[0.42, 1.08], [0.24, 1.38], [-0.2, 1.39], [-0.2, 1.08]], 1.32, GLASS, { taper: 0.14 });
   profile(body, [[-0.32, 1.08], [-0.32, 1.39], [-0.58, 1.4], [-0.88, 1.08]], 1.32, GLASS, { taper: 0.14 });
