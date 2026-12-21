@@ -123,11 +123,12 @@ export function buildMotorYacht(body, ctx, yachtId) {
     quad(blue,L,T,U,R);
     quad(glare,[.69,1.52,-.38],[.45,1.89,-.325],[.45,1.89,-.17],[.69,1.52,-.19]);
     for(const [P,Q] of [[L,T],[T,U],[U,R]]) hose(cream,P,Q,.03);
-    for(const s of [-1,1]) hose(cream,[-1.51,1.11,s*.94],[-1.18,2.15,s*.83],.069);
-    cabin([[-1.43,2.118,2.18,.86,.82],[-1.10,2.13,2.267,.95,.876],[.07,2.141,2.25,.87,.79],[.55,2.12,2.19,.74,.63]]);
-    box(blue,-.43,2.254,0,.88,.018,.65);
-    box(chrome,-.83,2.276,0,.23,.032,.27);
-    hose(chrome,[-.84,2.275,.10],[-1.01,2.53,.10],.016);
+    const lift = .39; // Leave room for the seated avatar and its headwear.
+    for(const s of [-1,1]) hose(cream,[-1.51,1.11,s*.94],[-1.18,2.15+lift,s*.83],.069);
+    cabin([[-1.43,2.118,2.18,.86,.82],[-1.10,2.13,2.267,.95,.876],[.07,2.141,2.25,.87,.79],[.55,2.12,2.19,.74,.63]].map(([x,lo,hi,w,u])=>[x,lo+lift,hi+lift,w,u]));
+    box(blue,-.43,2.254+lift,0,.88,.018,.65);
+    box(chrome,-.83,2.276+lift,0,.23,.032,.27);
+    hose(chrome,[-.84,2.275+lift,.10],[-1.01,2.53+lift,.10],.016);
     seats(spec.seatLocal.y,spec.seatLocal.x,spec.seatLocal.z,.43);
     seats(1.31,-.22,.51,.44);
     wheel(.22,1.56,spec.seatLocal.z);
@@ -165,16 +166,17 @@ export function buildMotorYacht(body, ctx, yachtId) {
     wheel(.704,3.25,spec.seatLocal.z);
     box(foam,-1.97,3.10,0,.66,.27,1.83);
     box(creamShade,-2.25,3.245,0,.21,.41,1.83);
+    const lift = .37;
     for(const s of [-1,1]) {
-      hose(cream,[-2.20,2.76,s*1.18],[-1.93,3.73,s*1.12],.086);
-      hose(cream,[.31,2.97,s*1.1],[.18,3.72,s*1.10],.057);
+      hose(cream,[-2.20,2.76,s*1.18],[-1.93,3.73+lift,s*1.12],.086);
+      hose(cream,[.31,2.97,s*1.1],[.18,3.72+lift,s*1.10],.057);
     }
     cabin([[-2.23,3.70,3.79,1.13,1.08],[-1.87,3.72,3.86,1.23,1.19],
-      [.16,3.73,3.85,1.18,1.13],[.68,3.73,3.78,1.02,.97]]);
-    box(blue,-.86,3.856,0,1.22,.023,1.36);
-    box(chrome,-1.32,3.96,0,.17,.21,.17);
-    box(foam,-1.32,4.08,0,.20,.113,1.16);
-    for (const s of [-1,1]) hose(chrome,[-1.90,3.83,s*.68],[-2.21,4.40,s*.68],.02);
+      [.16,3.73,3.85,1.18,1.13],[.68,3.73,3.78,1.02,.97]].map(([x,lo,hi,w,u])=>[x,lo+lift,hi+lift,w,u]));
+    box(blue,-.86,3.856+lift,0,1.22,.023,1.36);
+    box(chrome,-1.32,3.96+lift,0,.17,.21,.17);
+    box(foam,-1.32,4.08+lift,0,.20,.113,1.16);
+    for (const s of [-1,1]) hose(chrome,[-1.90,3.83+lift,s*.68],[-2.21,4.40+lift,s*.68],.02);
     // Steps from the back deck to the upper helm; keep the bow clean.
     for(let i=0;i<6;i++) box(teak,-3.67+i*.17,1.48+i*.21,1.07,.21,.09,.45);
   }
