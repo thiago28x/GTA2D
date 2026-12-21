@@ -346,14 +346,16 @@ function syncExteriorMotion() {
   }, group.userData.previewMotionInterval ?? 50);
 }
 
-function showHouseView() {
+function showHouseView(keepView = false) {
   renderer.scene.add(currentBuild.group, scaleReferenceNpc.group);
   syncExteriorMotion();
   setVisible(els.scaleSection, true);
   const bounds = new THREE.Box3().setFromObject(currentBuild.group);
   placeScaleReference(bounds);
   bounds.union(new THREE.Box3().setFromObject(scaleReferenceNpc.group));
-  fitViewToBounds(bounds);
+  // Same-model edits (vary/palette/toggles) keep the user's zoom + angle;
+  // only switching models refits the camera.
+  if (!keepView) fitViewToBounds(bounds);
   parkingPreview.refresh();
 }
 
@@ -430,7 +432,7 @@ function clearProp() {
 
 let currentHarbor = null; // { prefix, id, spec, seed, label, build } spec-built asset
 
-function showHarbor(prefix, id, seed = 1) {
+function showHarbor(prefix, id, seed = 1, keepView = false) {
   const spec = prefix === "mb" ? MANGROVE_ASSETS[id] : HARBOR_ASSETS[id];
   if (!spec) return;
   currentHarbor = {
@@ -463,7 +465,7 @@ function showHarbor(prefix, id, seed = 1) {
   currentProp = display;
   parkingPreview.refresh();
   renderer.scene.add(display);
-  fitViewToBounds(new THREE.Box3().setFromObject(display));
+  if (!keepView) fitViewToBounds(new THREE.Box3().setFromObject(display));
   els.seedInput.value = seed;
   els.title.textContent = `${spec.name} — ${currentHarbor.label}`;
 }
@@ -571,7 +573,7 @@ els.propSelect.addEventListener("change", () => {
   }
 });
 
-function rebuildHouse() {
+function rebuildHouse(keepView = false) {
   clearProp();
   currentHarbor = null;
   els.paletteSelect.disabled = false;
@@ -581,7 +583,7 @@ function rebuildHouse() {
     currentBuild.dispose();
   }
   currentBuild = buildProceduralHouse({ ...currentRecipe, studioPreview: true });
-  showHouseView();
+  showHouseView(keepView);
 }
 
 // Event handlers
@@ -664,7 +666,7 @@ els.paletteSelect.addEventListener("change", () => {
   if (!selected) return;
   currentRecipe.palette = curatedHomePalettes(currentRecipe)
     ? { ...currentRecipe.palette, ...selected, roofTrim: selected.trim } : structuredClone(selected);
-  rebuildHouse();
+  rebuildHouse(true);
 });
 
 function stepPalette(direction) {
@@ -681,19 +683,24 @@ els.signTextInput.addEventListener("input", () => {
   if (currentHarbor) return;
   if (currentRecipe.stand) {
     currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
-    rebuildHouse();
+    rebuildHouse(true);
   } else if (currentRecipe.marina) {
     currentRecipe.marina.signText = els.signTextInput.value || "REDBAN";
-    rebuildHouse();
+    rebuildHouse(true);
   }
 });
 
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
-  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); saveLastModel(); return; }
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed, true); saveLastModel(); return; }
   if (els.presetSelect.value.startsWith("detailed:")) {
     els.seedInput.value = seed;
-    els.presetSelect.dispatchEvent(new Event("change"));
+    currentRecipe = detailHouseRecipe(
+      PRESETS[els.presetSelect.value.slice("detailed:".length)], seed);
+    syncUIFromRecipe(currentRecipe);
+    saveLastModel();
+    rebuildHouse(true);
+    els.title.textContent = `${currentRecipe.label} (detailed)`;
     return;
   }
   const modelScale = currentRecipe.modelScale ?? 1;
@@ -703,7 +710,7 @@ els.randomStyleBtn.addEventListener("click", () => {
     currentRecipe.modelScale = modelScale;
     syncUIFromRecipe(currentRecipe);
     saveLastModel();
-    rebuildHouse();
+    rebuildHouse(true);
     return;
   }
   if (currentRecipe.archetype === "cherryPoppers" || currentRecipe.archetype === "floridaSuburban" ||
@@ -711,14 +718,14 @@ els.randomStyleBtn.addEventListener("click", () => {
     currentRecipe.seed = seed;
     syncUIFromRecipe(currentRecipe);
     saveLastModel();
-    rebuildHouse();
+    rebuildHouse(true);
     return;
   }
   currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
   saveLastModel();
-  rebuildHouse();
+  rebuildHouse(true);
 });
 
 els.randomAnyBtn.addEventListener("click", () => {
@@ -733,7 +740,7 @@ els.randomAnyBtn.addEventListener("click", () => {
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
   saveLastModel();
-  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); saveLastModel(); return; }
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed, true); saveLastModel(); return; }
   if (els.presetSelect.value.startsWith("detailed:")) {
     els.presetSelect.dispatchEvent(new Event("change"));
     return;
@@ -765,7 +772,7 @@ for (const [checkbox, setter] of toggleMap) {
   checkbox.addEventListener("change", () => {
     if (currentHarbor) return;
     setter(checkbox.checked);
-    rebuildHouse();
+    rebuildHouse(true);
   });
 }
 
