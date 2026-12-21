@@ -902,12 +902,6 @@ body.th-game .npc-dialogue-name::before {
   height: 6px;
   background: var(--th-checker);
 }
-body.th-game .npc-dialogue-meta {
-  color: var(--th-pink);
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-}
 body.th-game .npc-dialogue-body p { line-height: 1.5; font-weight: 600; padding-right: 22px; }
 body.th-game .npc-dialogue-close {
   background: var(--th-ink);

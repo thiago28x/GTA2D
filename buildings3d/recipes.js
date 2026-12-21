@@ -2166,6 +2166,7 @@ PRESETS.travis_motorhome_70s = {
   label: "Travis's 70s Motorhome",
   seed: 6203,
   palette: { wall: "#dbc69c", roof: "#d0c8ad" },
+  modelScale: 0.7,
   dimensions: { width: 10.2, depth: 4.0 },
   npcProperty: Object.freeze({
     id: "vk-lot-3", regionId: "vice-key-1", ownerIds: Object.freeze(["travis-philips"]),
