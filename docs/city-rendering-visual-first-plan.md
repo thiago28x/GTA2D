@@ -1,124 +1,166 @@
-# Turbo Vice: visual-first rendering performance plan
+# Turbo Vice: Map 1 performance handoff for Lenovo
 
-**Goal:** improve sustained responsiveness on lower-spec hardware without making
-Turbo Vice look worse. The decision metric is the time of the slow frames on a
-repeatable drive, not draw-call count or benchmark FPS on hardware already at 60.
-This is a follow-up to the [city rendering plan](city-rendering-performance-plan.md)
-and [rollout notes](city-rendering-rollout.md), not a proposal to change engines.
+**Scope: Map 1 (Vice Key, `vice-key-1`) only.** Work on `dev`; do not change
+production, player defaults, or another map. The goal is smooth driving on
+lower-spec hardware with the current art intact. Start by capturing and explaining
+an actual slow frame on the Lenovo, not by cutting more draws on principle.
 
-## Art direction is a release gate
+**Bottom line:** no large, visually equivalent performance win has been demonstrated
+on Map 1 yet. The tests ruled out the obvious versions of the shadow cache,
+normals cut, terrain partition and exact cross-building merge as default changes.
+They did not rule out other bottlenecks or prove what limits the Lenovo. The
+earlier report of stable 60 FPS on the Lenovo is useful context, not a trace of a
+hitch or a measurement of headroom.
 
-- Keep pixel scale at the player's chosen value, and fix it at 2 px in comparisons.
-  Do not use reduced output resolution, harsher fog or a shorter visible range to
-  claim a rendering win. Existing explicit fallback options remain available.
-- Preserve close car and character silhouettes, rooflines, recognizable landmarks,
-  cars' paint, crisp readable signs, road markings, nearby foliage and silhouettes
-  against the sky. Keep daytime depth, sunset colors and streetlights at night.
-- Preserve the effect of long sun shadows in the quality mode being compared.
-  Contact-only shadows are already an optional fallback, not a like-for-like
-  visual improvement. Don't switch existing players to it silently.
-- No visible popping, shadow crawl/lag, far-LOD seams, exposed missing walls,
-  flickering outlines, or additional hitches when a cell first loads. Map editor,
-  overhead map, interiors, collision data, and placements must keep their behavior.
-- Match screenshots before/after, then review a moving camera at street level.
-  If a win noticeably worsens the look or trades smooth movement for cache spikes,
-  redesign it or leave it off. A numeric image diff cannot replace visual review.
+## What was already tested on Map 1
 
-## What the evidence says
+### Recent visual-first investigation
 
-| Observation | What to do with it |
+Measured at historical commit `a1040bf` (including the contact-shadow option),
+in hardware-accelerated Chrome 159 / ANGLE Metal on an Apple M5 on AC. Matched
+offline solo drives via `game.html`, Balanced, 2 px, 1440×810 viewport / 720×405
+scene buffers, Sun shadows, Auto Graphics and Auto Draw Distance off. Matched
+distance, camera route and haze within each pair. The 300 m test was a local
+benchmark override of Max (normally 265 m), **not** a settings change.
+Reported frame times are render-start intervals, a pacing proxy, not scanout.
+CPU submission and GPU are separate overlapping workloads; do not add them.
+
+**Shadow cache:** padded world-anchored static sun map plus a smaller directional
+map for nearby moving actors. The primary 135 m cohort was three alternating-order
+30 s pairs, with 17/17 waypoints, no damage, and at most 6 cm checkpoint drift.
+Other distances were single pairs. Times below are stock → candidate, in ms.
+
+| Distance / cohort | Frame p95 | Frame p99 | Median CPU submit | Median GPU |
+| --- | ---: | ---: | ---: | ---: |
+| 95 m | 17.3 → 17.3 | 17.7 → 17.6 | 4.9 → 4.8 | 4.99 → 4.96 |
+| 135 m | 17.4 → 17.8 | 17.7 → 18.0 | 6.2 → 5.9 | 5.37 → 5.31 |
+| 300 m stress | 18.2 → 18.3 | 18.6 → 18.6 | 9.7 → 9.3 | 6.47 → 6.99 |
+| 135 m, traffic and moving sun | 18.0 → 18.1 | 18.6 → 18.5 | 6.8 → 6.5 | 7.08 → 7.43 |
+
+- At 135 m it cut roughly **620 draws/frame** (2,110 → 1,489), yet two of three
+  pairs had worse p95. One candidate frame took 100.7 ms around a cell crossing.
+  Only 1.1 ms was inside the logged shadow update; the root cause is unproven.
+  At 300 m even a 91.3% cache hit rate did not improve driving frame times.
+- Contact-only actors lost long directional shadows. The dual-map variant still
+  showed boundary shadow shifts and higher first-use cost in several cohorts.
+  CPU throttling raised p99 from 33.6 to 35.6 ms; the mobile-viewport pair was
+  negligible. Neither was a physical low-end-device test. **Do not ship this cache.**
+
+| Other experiment | Map 1 result and disposition |
 | --- | --- |
-| At Medium (135 m), the recent matched Vice Key shadow experiment submitted about 2,220 draws per full frame with sun shadows and about 1,400 with actor contact shadows. Median whole-frame GPU time fell roughly 2.6 ms. | Shadow submission is a high-value target. Removal is a ceiling, not a prediction for an equivalent-looking cached version. |
-| A 1024 shadow map at unchanged coverage did not reliably speed up that comparison. Reducing coverage cut draws but saved only about 0.3 ms GPU in the paired runs. | Don't bet on resolution or draw-call counts by themselves. |
-| Tree batching removed about 7% of whole-frame draws on its paired route and improved CPU submission, but did not reliably improve GPU time. A garage pilot reduced one building from 48 meshes to 16 close without changing close triangles. | Look for dense architecture that still submits many compatible parts, but verify overdraw, total triangles, and frame times. |
-| The older Rust Harbor test still submitted around 2.14 million triangles in a fixed view after the Vice Key building changes. | Re-measure its geometry by category and pass. Do not infer that trees or the entire city are the bottleneck. |
+| Normals / outlines | Clipping the normal pass to 52 m cut 206 average draws in two 15 s driving pairs; median GPU was **5.85 → 5.94 ms**. Existing normal edges already fade to zero by 82 m. Global depth-only removed internal player and foliage edges. Don't shorten the pass or use depth-only as the default on this evidence. |
+| Exact opaque terrain in 64 m chunks | In a matched 135 m drive, submitted triangles fell **1.09M → 633k**, but GPU only **5.41 → 5.33 ms** (about 0.07 ms unrounded), CPU **6.0 → 6.3 ms**, and p95 **17.9 → 18.2 ms**. The Map 1 fixed view saved 0.53 ms GPU but added 159 draws. Runtime construction also has a cost. Don't prioritize terrain chunking for Map 1 without new device evidence. |
+| Exact cross-building batch | One eligible set remained in the densest sampled 40 m cell; it saved **one color draw** at 300 m, with no pixel changes. This very narrow exact merge is not worth pursuing. Far roof/wall shells were not tested; revisit only if a measured far archetype actually dominates and can be simplified invisibly. |
 
-These are prior, setup-specific measurements, not FPS forecasts for phones or
-low-end PCs. Raw workload and scene composition can change on newer dev commits.
-Record the tested commit, browser, actual GPU, viewport, render-buffer size,
-power mode, and graphics settings. A mobile viewport is not mobile hardware;
-software rendering is a stress test, not a prediction.
+A representative 11:00 fixed 135 m street frame had **1,089 color, 479 normal,
+and 788 shadow submissions**, plus post/copy and lettering. The shore frame
+had just **102 color and 64 normal**, but **583 shadow** submissions. These are
+scene-specific snapshots, not proof of the binding cost.
 
-## Phase 0: Pin the baseline and separate the passes
+### Earlier measurements
 
-1. Start on latest `dev`, retaining any local commits. Use the existing
-   [benchmark](../scripts/city-render-benchmark.mjs) through the real game entry
-   point in local solo mode. Inspect
-   [renderer.js](../game3d/renderer.js) and
-   [render-profile.js](../game3d/render-profile.js) before adding diagnostics.
-2. Capture actual color, normal/outline, directional shadow-refresh and post timing
-   or submission deltas. Keep counts by pass rather than guessing from total draws.
-   Also check CPU submission, total submitted triangles, GPU time where the timer
-   is valid, delivered frame p50/p95/p99, counts above 16.7/33.3 ms, worst hitches,
-   and load/first-use cost. CPU and GPU work overlap; don't sum their timings.
-3. Run matched 30-second drives, ideally at least three A/B pairs in alternating
-   order. Compare shared route checkpoints, collisions and damage; explain any
-   divergence before quoting whole-run FPS. First isolate moving traffic, then
-   repeat the winning change with normal traffic. Separate cold and warm runs.
-4. At minimum, use Vice Key dense street and shoreline at 95 m and 135 m, plus
-   an authored Rust Harbor view. Include noon, dusk and nighttime stills, and
-   turns through blocks during a drive. If actual lower-spec hardware is
-   unavailable, report it as open and use controlled emulation to rank options.
+- **Optional Contact shadows:** two paired 135 m drives showed about **2.6 ms
+  less median whole-frame GPU time** (about 2,220 → 1,400 draws, no measured FPS
+  gain there). It removes directional scenery shadows, so keep it opt-in.
+  Half-res 1024 at the same sun coverage did not reliably pay off; tighter
+  coverage cut draws but saved only about 0.3 ms GPU. These are not Lenovo data.
+- **Existing tree batching:** matched drive **2,241 → 2,077 draws, 6.3 → 5.8 ms
+  CPU submit**; FPS stayed at 60 and GPU time did not consistently improve.
+  Keep it; do not treat another broad tree pass as the first lead.
+- **Remote vehicle interpolation:** separately fixed speed pulsing in controlled
+  network-tick traces. That was not a local-driving FPS fix. If the car or camera
+  jerks while frame delivery is even, investigate motion rather than rendering.
 
-## Phase 1: Cheapest high-signal experiment: outline submission
+The [original Codex investigation](codex://threads/6b297b1b-8e9c-83e8-b1ee-347c2b8dc02b?hostId=durable)
+has the full report and prototype details. Its raw JSON, pass counts, route
+checks, stills and reproduction scripts were in the source checkout's ignored
+`logs/visual-a1040bf/`; they will **not** arrive via Git. This handoff has the
+relevant results, and the standard benchmark below does not require that folder.
 
-**Hypothesis:** most of the distant city can keep its inked silhouette from the
-existing depth buffer without being sent through a second geometry pass.
+## Lenovo: do this next, in order
 
-- Compare existing normals to existing depth-only at identical settings; this
-  isolates the upper bound. Then keep normal detail on nearby actors and key
-  objects, and omit distant scenery from the normals pass. The renderer already
-  limits normal detail by distance; measure the work still sent before changing it.
-- Avoid sharp rings where normal detail switches over. Verify car creases, roof
-  lines, thin poles, foliage and shoreline horizon in movement and at night.
-  Reject global depth-only as a default if it flattens the nearby art.
-- Use a local/offline switch. Measure real draws/triangles for that pass and
-  full-frame timing; report if the remaining upside is already small.
+1. **Reproduce first.** On current `dev`, play offline on Map 1 with the actual
+   settings where the hitch occurs. Record commit, Windows/browser versions, active
+   GPU and driver (check Chrome's GPU diagnostics, not just the CPU badge),
+   refresh rate, plugged/battery state, viewport and actual scene buffer size.
+   Run the same route with fixed Balanced, **2 px**, Sun and both automatic
+   graphics controls off as a control. Use 135 m as the first comparison and
+   95 m as a separate cohort; keep each cohort's haze and lighting unchanged.
+   Test a first traversal and the same traversal after warming it. Start on
+   the dense street, then include a turn into a new block and a shoreline
+   pass. If parked, moving, and traffic-heavy cases differ, keep them separate.
+2. **Capture the hitch in an actual trace.** Use an ordinary headed Chrome
+   session for a short Performance trace with a few seconds on either side of
+   the event. Separately collect low-overhead repeated runs without DevTools
+   recording. Record per-frame render-start intervals, p50/p95/p99, worst
+   interval, counts above 16.7 and 33.3 ms, CPU submission, and valid GPU
+   timer samples where available. Derive p99/threshold counts from raw
+   `results[].frames[].interval`; do not assume the CLI summary includes them.
+   In the trace, align the frame interval with **what ran before the miss**.
+   Report if GPU timings are unavailable, disjoint, or too sparse. Keep the
+   measurement from becoming the hitch: no per-frame logging, forced GPU sync
+   or screenshot capture during a timed run.
+3. **Follow the measured signature, not the draw count.**
+   - **Only cold blocks or first encounters hitch:** first look at
+     `WorldVehiclesManager.updateInterest` and newly built traffic meshes,
+     chunk/asset initialization, shader compilation and buffer uploads.
+     Correlate timings with spawn/cell/first-use events. Try moving evidenced
+     work out of the critical frame (prewarm, reuse, or limit work per frame);
+     measure load time and memory so the hitch isn't merely moved.
+   - **Warm traffic or dense scenes saturate the main thread:** compare clear
+     traffic to normal traffic on the same route, and attribute time to
+     traffic/NPC simulation, collision/physics, visibility work, GC, and CPU
+     render submission separately. Same visuals and simulation behavior for
+     a candidate; disabling traffic is a diagnostic, not a fix.
+   - **GPU-bound on warm runs:** use brief matching Sun versus Contact/Off
+     diagnostics and pass timing (color, normals, sun, post) to establish a
+     ceiling. Retest only a pass shown to matter on this GPU. Do not claim an
+     equivalent visual win from lowering pixel scale, changing haze, or
+     reducing view distance. The 300 m stress comparison is already done
+     on the previous GPU; it is not the first Lenovo test.
+   - **Frame delivery is even but the car jumps:** inspect local physics tick
+     to frame interpolation, chase-camera smoothing, and frame-by-frame car
+     displacement. Check solo first; isolate remote traffic and multiplayer
+     later. If stable 60 holds throughout, report that result and the frame
+     headroom instead of presenting a synthetic stress case as a real hitch.
+4. **Prove the fix before recommending it.** Run at least three matched 30 s
+   A/B pairs in alternating order, compare the same waypoints (route drift,
+   damage, stopped tail), and retest with normal traffic. Keep first-use and
+   warm results separate. Initial gate: **≥10% better p95** where delivery
+   actually misses its target, or **≥1 ms repeatable saving on the proven
+   bottleneck** without worse p99, worst hitches, startup, or an obvious
+   memory tradeoff. At capped 60, report savings as headroom, not FPS gains.
+   Verify stills and turns in daylight, dusk and night: retain silhouettes,
+   outlines, readable signs, player-selected pixel scale, haze, directional
+   shadows and the absence of popping. Report CPU/GPU evidence, raw artifact
+   locations and a short recommendation; phone performance is still unverified.
 
-## Phase 2: Best supported larger bet: cache static sun shadow work
+### Repeatable baseline (PowerShell, at repo root)
 
-**Hypothesis:** unchanged buildings and trees can keep casting long shadows without
-being resubmitted into a camera-following shadow map every frame.
+Node 22+ and a local Chrome install. Set the actual path if Chrome isn't there;
+choose a viewport that fits the display, then hold it constant. The harness
+launches its own temporary profile and uses the Map 1 offline route. The first
+command leaves normal traffic on. Do not pass `--software` or `--mobile` for
+the physical Lenovo baseline. Verify effective settings and hardware rendering.
 
-- Start with a one-neighborhood prototype. Use world-anchored coverage and a
-  predictable refresh policy. Separate static casters from moving actors. Test
-  static-cache + contact actors, and compare to a small dynamic near contribution
-  if losing a vehicle's directional shadow is visibly worse.
-- Profile incremental invalidation when the sun moves, when cells stream in, and
-  during fast camera motion. Check for baked or cached shadows on raised features,
-  crossings at chunk borders, low-angle sunset, and nighttime lighting. Don't
-  freeze the existing camera-following map as a final implementation: stale
-  transforms, snapped coverage, or lagging sun can be obvious.
-- Record temporary and steady memory, update frequency, cache hit rate, and both
-  steady and refresh-frame cost. Keep the current shadow mode as the fallback.
-  Use [Three.js shadow update controls](https://archive.threejs.org/docs/api/en/renderers/WebGLRenderer.html#shadowMap)
-  as a primitive, not as a promise of correct caching under movement.
+```powershell
+$chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+Test-Path $chrome
+node scripts/city-render-benchmark.mjs --browser "$chrome" --headed --gpu --region vice-key-1 --presets 2 --runs 3 --seconds 30 --viewport 1440x810 --quality balanced --power-mode plugged-in > lenovo-map1-135-traffic.json
+node scripts/city-render-benchmark.mjs --browser "$chrome" --headed --gpu --region vice-key-1 --presets 2 --runs 3 --seconds 30 --viewport 1440x810 --quality balanced --power-mode plugged-in --clear-traffic --prime-route > lenovo-map1-135-clear-warm.json
+```
 
-## Phase 3: Less work in the primary color scene
+The two example files are **not** an A/B pair (traffic and warmup both differ).
+For a traffic A/B, use identical priming on both; for a warm/cold A/B, leave
+traffic fixed. Use preset `1` for 95 m. Also explicitly verify 2 px and Sun;
+the CLI does not expose a pixel-scale or manual-shadow selector. If a fresh
+benchmark profile diverges from those settings, pin them in local benchmark
+instrumentation only and log the effective values. If the script cannot launch
+Chrome on Windows, capture the real headed game first rather than block on
+harness portability.
 
-- Start with an exact, material-compatible batch on a dense hand-picked block,
-  after existing per-building merges. Keep batches spatially small enough for
-  useful frustum culling. Preserve independent emissives, signage, window
-  materials, and moving geometry. Watch submitted triangle and memory growth.
-- If a census shows that small detail geometry remains a major cost in the far
-  band, test reversible runtime roof/wall shell LODs on a few dominant archetypes.
-  Preserve silhouettes, skyline landmarks and distinctive colors. Keep transitions
-  behind the existing narrow haze with hysteresis; if the switch is visible
-  before the haze, keep the original.
-- If Rust Harbor's load comes from large ground or landmark meshes instead,
-  split and cull that category by view. Don't solve a terrain problem by touching
-  more foliage. Do not deploy an island-wide merged mesh or baked single image.
-
-## Decision and handoff
-
-- Initial target for a meaningful win: at least 10% lower p95 delivered frame time
-  or at least 1 ms repeatable render-time savings on a relevant bottleneck, while
-  worst-frame spikes, cold load, and visuals stay within the baseline envelope.
-  A vsync-limited run can demonstrate headroom but not a real FPS gain.
-- Prioritize the fastest decisive probe, then investigate the strongest surviving
-  candidate deeply. Return ranked hypotheses, raw benchmark evidence or exact
-  reproduction commands, matched visuals, rejected paths and why, a suggested
-  production approach, and the specific hardware validation still missing.
-- Exploration first: local/offline diagnostic flags only. No gameplay/default
-  changes just to win a chart, no main or production, no irreversible changes.
-  Keep any worthwhile exploration diff reviewable and isolated from unrelated work.
+References: [city benchmark](../scripts/city-render-benchmark.mjs),
+[game loop](../game3d/main.js), [world vehicles](../game3d/world-vehicles.js),
+[renderer](../game3d/renderer.js), [render profiles](../game3d/render-profile.js),
+[original city plan](city-rendering-performance-plan.md),
+[rollout notes](city-rendering-rollout.md).
