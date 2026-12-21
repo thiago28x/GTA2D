@@ -28,6 +28,7 @@ import { resolveLookConfig } from "../shared/player-look.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
+import { GRAPHICS_SETTINGS_KEY, GraphicsQualityManager, loadGraphicsSettings, recommendedGraphics } from "./graphics-quality.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
@@ -205,6 +206,9 @@ const cameraSettingsOutputs = {
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
 const autoDrawDistance = document.getElementById("autoDrawDistance");
+const graphicsQualityInput = document.getElementById("graphicsQuality");
+const autoGraphicsQuality = document.getElementById("autoGraphicsQuality");
+const graphicsFrameTarget = document.getElementById("graphicsFrameTarget");
 const hudToggleInputs = {
   minimap: document.getElementById("hudToggleMinimap"),
   vehicle: document.getElementById("hudToggleVehicle"),
@@ -288,7 +292,13 @@ function markSpawnSettled(source = "offline") {
 // Initialize 3D Pixel-Art Game Renderer
 setLoadProgress(30, "Starting renderer...");
 await nextFrame();
-const renderer = new PixelGameRenderer(canvas);
+const suggestedGraphics = recommendedGraphics(isTouchDevice, navigator.deviceMemory);
+const conservativeGraphicsDefaults = suggestedGraphics.id === "performance";
+const graphicsDefaults = { limit: suggestedGraphics.id, auto: true, target: conservativeGraphicsDefaults ? 30 : 60 };
+let savedGraphics = graphicsDefaults;
+try { savedGraphics = loadGraphicsSettings(localStorage, graphicsDefaults); } catch { /* storage may be blocked */ }
+const graphicsQuality = new GraphicsQualityManager(savedGraphics.limit, savedGraphics.auto, savedGraphics.target);
+const renderer = new PixelGameRenderer(canvas, graphicsQuality.profile);
 const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
@@ -322,7 +332,7 @@ try {
   savedDrawDistance = localStorage.getItem("viceKeyDrawDistanceV1");
   savedAutoDistance = localStorage.getItem("viceKeyAutoDrawDistanceV1");
 } catch { /* keep default */ }
-const drawDistance = new DrawDistanceManager(savedDrawDistance);
+const drawDistance = new DrawDistanceManager(savedDrawDistance ?? (conservativeGraphicsDefaults ? 1 : 2));
 drawDistanceInput.value = String(drawDistance.limit.id);
 // The saved setting stays the ceiling. Automatic changes are session-only.
 autoDrawDistance.checked = savedAutoDistance !== "false";
@@ -344,6 +354,48 @@ function saveDrawDistance() {
 }
 drawDistanceInput.addEventListener("input", saveDrawDistance);
 autoDrawDistance.addEventListener("change", saveDrawDistance);
+
+let debugPixelScale = null;
+graphicsQualityInput.value = graphicsQuality.limit.id;
+autoGraphicsQuality.checked = graphicsQuality.auto;
+graphicsFrameTarget.value = String(graphicsQuality.target);
+function updateFrameTargetAvailability() {
+  graphicsFrameTarget.disabled = !autoGraphicsQuality.checked && !autoDrawDistance.checked;
+}
+updateFrameTargetAvailability();
+autoDrawDistance.addEventListener("change", updateFrameTargetAvailability);
+function applyGraphicsQuality() {
+  const { profile, limit, auto } = graphicsQuality;
+  renderer.setGraphicsQuality({
+    ...profile,
+    pixelScale: renderer.mode === "overview" ? 1 : (debugPixelScale ?? profile.pixelScale),
+  });
+  document.getElementById("graphicsQualityLabel").textContent = auto ? "Graphics quality limit" : "Graphics quality";
+  document.getElementById("graphicsQualityValue").value = profile.id === limit.id ? "" : `Currently ${profile.label}`;
+  document.getElementById("graphicsQualityHint").textContent = profile.description;
+  if (selPixel) selPixel.value = String(debugPixelScale ?? profile.pixelScale);
+}
+applyGraphicsQuality();
+function saveGraphicsQuality() {
+  debugPixelScale = null;
+  graphicsQuality.setSettings(graphicsQualityInput.value, autoGraphicsQuality.checked, graphicsFrameTarget.value);
+  updateFrameTargetAvailability();
+  applyGraphicsQuality();
+  try {
+    localStorage.setItem(GRAPHICS_SETTINGS_KEY, JSON.stringify({
+      limit: graphicsQuality.limit.id,
+      auto: graphicsQuality.auto,
+      target: graphicsQuality.target,
+    }));
+  } catch { /* keep session settings */ }
+}
+graphicsQualityInput.addEventListener("change", saveGraphicsQuality);
+autoGraphicsQuality.addEventListener("change", saveGraphicsQuality);
+graphicsFrameTarget.addEventListener("change", () => {
+  saveGraphicsQuality();
+  // New target, new evaluation window: avoid carrying old FPS evidence over.
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+});
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see updateVehicleHud.
 let interiorState = null;
@@ -3816,7 +3868,8 @@ if (btnFollow) btnFollow.addEventListener("click", () => setCameraMode("follow")
 if (btnOverview) btnOverview.addEventListener("click", () => islandMap.toggle());
 
 selPixel.addEventListener("change", () => {
-  renderer.setPixelScale(Number(selPixel.value));
+  debugPixelScale = Number(selPixel.value);
+  applyGraphicsQuality();
 });
 
 // Hand keyboard focus back to the game after using debugger controls,
@@ -4060,7 +4113,6 @@ drawStaticMinimap();
 // (orthographic overview camera), traffic/NPCs/vehicles hidden,
 // full-resolution rendering, name plates for missions / named NPCs / enterable
 // interiors. SFX pause while it is open.
-let mapPrevPixelScale = null;
 let mapWaypoint = null;
 const mapProjectedPoint = new THREE.Vector3();
 const islandMap = new IslandMap({
@@ -4126,9 +4178,8 @@ const islandMap = new IslandMap({
       input.up = input.down = input.left = input.right = false;
       input.brake = input.sprint = false;
       sfxHornStop();
-      mapPrevPixelScale = renderer.pixelScale;
-      renderer.setPixelScale(1); // no pixel downsampling on the full-screen map
       setCameraMode("overview");
+      applyGraphicsQuality(); // no pixel downsampling on the full-screen map
       island.ocean.visible = false;
       worldVehicles.group.visible = false; // no traffic
       npcRenderer.group.visible = false;
@@ -4140,7 +4191,7 @@ const islandMap = new IslandMap({
     } else {
       setCameraMode("thirdPerson");
       island.ocean.visible = true;
-      if (mapPrevPixelScale) renderer.setPixelScale(mapPrevPixelScale);
+      applyGraphicsQuality();
       worldVehicles.group.visible = !interiorState;
       npcRenderer.group.visible = !interiorState;
       remotePlayers.group.visible = !interiorState;
@@ -4299,6 +4350,8 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
 // Main game loop
 let lastTime = performance.now();
 let fpsFrameCount = 0;
+let longFrameCount = 0;
+let graphicsWindowInterrupted = true;
 let lastClockMinute = -1;
 let fpsLastUpdatedAt = lastTime;
 let lastDrawAt = 0;
@@ -4312,22 +4365,38 @@ function tick(now) {
     if (waitingForSpawn || now < captureUntil) return;
     hideCapture();
   }
+  const playing = !windowBlurred && !document.hidden && settingsOverlay.hidden && !islandMap.open &&
+    !interiorState && !paintGarage?.active && !wakeIntro?.playing && !missionState?.travisScene &&
+    spawnSettledAt && now - spawnSettledAt > 2000;
+  if (!playing) graphicsWindowInterrupted = true;
   const fpsElapsed = now - fpsLastUpdatedAt;
   if (fpsElapsed >= 500) {
     const fps = (fpsFrameCount * 1000) / fpsElapsed;
     fpsCounterEl.textContent = String(Math.round(fps));
-    if (autoDrawDistance.checked) {
-      const playing = !windowBlurred && !document.hidden && settingsOverlay.hidden && !islandMap.open &&
-        !interiorState && !paintGarage?.active && !wakeIntro?.playing && !missionState?.travisScene &&
-        spawnSettledAt && now - spawnSettledAt > 2000;
-      const changed = drawDistance.adjustForFps(fps, playing ? fpsElapsed : 0);
-      if (changed) applyDrawDistance(changed);
-    }
+    const validWindow = playing && !graphicsWindowInterrupted;
+    // Draw-distance thresholds were calibrated around a 60 FPS budget.
+    const distanceFps = fps * (60 / graphicsQuality.target);
+    const changedDistance = autoDrawDistance.checked
+      ? drawDistance.adjustForFps(distanceFps, validWindow ? fpsElapsed : 0)
+      : null;
+    if (changedDistance) applyDrawDistance(changedDistance);
+    const changedQuality = graphicsQuality.sample({
+      fps,
+      longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
+      elapsedMs: fpsElapsed,
+      playing: validWindow && !changedDistance && debugPixelScale === null,
+      // When distance sees acceptable average FPS, still let repeated hitches
+      // lower visual effects even if the distance has not reached Near.
+      allowReduction: !autoDrawDistance.checked || drawDistance.preset.id === 0 || distanceFps >= 50,
+    });
+    if (changedQuality) applyGraphicsQuality();
     if (measureMovement) {
       const calls = renderer.renderer.info.render.calls;
       movementStats.textContent = `${drawDistance.preset.buildingDist} m | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
     }
     fpsFrameCount = 0;
+    longFrameCount = 0;
+    graphicsWindowInterrupted = !playing;
     fpsLastUpdatedAt = now;
   }
 
@@ -4696,7 +4765,8 @@ function tick(now) {
   }
   updateMusicTrack(timeState.worldTime);
   updateMusicFade();
-  worldVehicles.updateCloseups(dt, player, player.isInVehicle ? player.vehicle : null, renderer.mode === "overview");
+  worldVehicles.updateCloseups(dt, player, activeVehicle,
+    renderer.mode === "overview" || !graphicsQuality.profile.stockCloseups);
   harborAfterDark?.update(dt,timeState.worldTime,renderer.target);
   harborAfterDark?.updateAudio(audioCtx,sfxMaster,player,timeState.worldTime);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
@@ -4739,6 +4809,7 @@ function tick(now) {
   // get no rAF at all from the browser.
   const skipDraw = windowBlurred && now - lastDrawAt < 100;
   if (!skipDraw) {
+    if (lastDrawAt && now - lastDrawAt > (graphicsQuality.target === 30 ? 1600 / 30 : 1000 / 30)) longFrameCount++;
     lastDrawAt = now;
     animateFerrisWheels(now, nightLights.lampFactor);
     if (measureMovement) renderer.renderer.info.reset();
