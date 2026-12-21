@@ -1295,6 +1295,7 @@ import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./s
 import * as THREE from "three";
 import { clearGroundCache, resolveMapGround } from "./shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
+import { cloneDrivewayMaterial, padTopUv } from "./game3d/driveway-surface.js";
 import { fitHouseFoundation } from "./game3d/terrain-grade.js";
 import { modelPadKey, originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { groundPadLabel, paintedPadAt, patchAt } from "./game3d/editor-pad-selection.js";
@@ -2652,14 +2653,20 @@ function rebuildGround(state) {
     return;
   }
   if (!reuse) {
-    derivedGround = createGroundLayer(state, ground, { editor: true });
+    derivedGround = createGroundLayer(state, ground, { editor: true, deferDriveways: true });
     view.scene.add(derivedGround.layer);
   }
   refreshAllPads();
-  rebuildDrivewayExtensions();
+  const drivewayPads = new Map();
   for (const rec of records.values()) {
     if (!rec.deleted && rec.source !== "default") rec.obj.visible = !derivedGround.replaced.has(rec.id);
+    const ownerId = ground.getSurface(rec.id)?.parentId ?? rec.lotId ?? rec.id;
+    if (rec.deleted || !rec.obj.visible || !rec.pads?.length || !ground.getOwner(ownerId)?.driveway) continue;
+    if (!drivewayPads.has(ownerId)) drivewayPads.set(ownerId, []);
+    drivewayPads.get(ownerId).push(...rec.pads);
   }
+  derivedGround.updateDriveways(drivewayPads,state);
+  rebuildDrivewayExtensions();
   const issues = ground.diagnostics.filter(d => records.has(d.objectId))
     .sort((a,b) => Number(b.severity === "warning") - Number(a.severity === "warning"));
   const button = $("groundIssues");
@@ -3808,24 +3815,6 @@ const drivewayExtensionLayer = new THREE.Group();
 drivewayExtensionLayer.name = "DrivewayExtensionLayer";
 view.scene.add(drivewayExtensionLayer);
 
-const padColorCache = new WeakMap();
-function samplePadColorHex(mat) {
-  if (!mat) return "#b8b3a5";
-  if (padColorCache.has(mat)) return padColorCache.get(mat);
-  let hex = mat.color ? `#${mat.color.getHexString()}` : "#b8b3a5";
-  const img = mat.map?.image;
-  if (img && hex === "#ffffff" && typeof img.getContext === "function") {
-    try {
-      const [r, g, b] = img.getContext("2d").getImageData(0, 0, 1, 1).data;
-      hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-    } catch { hex = "#b8b3a5"; }
-  } else if (img && hex === "#ffffff") {
-    hex = "#b8b3a5";
-  }
-  padColorCache.set(mat, hex);
-  return hex;
-}
-
 function rebuildDrivewayExtensions() {
   while (drivewayExtensionLayer.children.length) {
     const child = drivewayExtensionLayer.children[0];
@@ -3837,20 +3826,23 @@ function rebuildDrivewayExtensions() {
   if (!roads.length) { needsRender = true; return; }
   const map = { terrain: currentTerrain };
   const tmp = new THREE.Vector3();
-  const byColor = new Map();
-  const pushQuad = (hex, quad, topY, record, pad) => {
-    if (!byColor.has(hex)) byColor.set(hex, { vertices: [], quads: [] });
-    const { vertices: arr, quads } = byColor.get(hex);
+  const byMaterial = new Map();
+  const pushQuad = (material, project, quad, topY, record, pad) => {
+    if (!byMaterial.has(material)) byMaterial.set(material, { vertices: [], uv: [], quads: [] });
+    const { vertices, uv, quads } = byMaterial.get(material);
     quads.push({ record, pad });
-    const pts = quad.map(([x, z]) => [x, Math.max(topY, landHeight(x, z, map) + 0.025), z]);
-    const [a, b, c, d] = pts;
-    arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const [x,z] = quad[i];
+      vertices.push(x, Math.max(topY, landHeight(x, z, map) + 0.025), z);
+      uv.push(...project(x,z));
+    }
   };
   for (const rec of records.values()) {
-    if (rec.deleted || rec.category !== "building" || !rec.obj.visible) continue;
+    if (rec.deleted || rec.category !== "building" || !rec.obj.visible ||
+        siteGround?.getOwner(rec.id)?.override?.driveway === false) continue;
     rec.obj.updateMatrixWorld(true);
     rec.obj.traverse((m) => {
-      if (!m.isMesh || !m.visible) return;
+      if (!m.isMesh || !m.visible || !m.material?.isMaterial) return;
       const isDrive = Boolean(m.userData?.isDriveway);
       if (!isDrive) return;
       const gp = m.userData?.groundPad;
@@ -3872,7 +3864,8 @@ function rebuildDrivewayExtensions() {
         tmp.set(lx, yLocal, lz).applyMatrix4(m.matrixWorld);
         return [tmp.x, tmp.z, tmp.y];
       });
-      const colorHex = samplePadColorHex(m.material);
+      const project = padTopUv(m);
+      if (!project) return;
       // Check each edge of the slab; extend any edge facing a nearby road.
       for (let i = 0; i < 4; i++) {
         const a = corners[i];
@@ -3895,21 +3888,18 @@ function rebuildDrivewayExtensions() {
           overlap: 0.45,
         });
         if (!quad) continue;
-        pushQuad(colorHex, quad, (a[2] + b[2]) * 0.5, rec, m);
+        pushQuad(m.material, project, quad, (a[2] + b[2]) * 0.5, rec, m);
       }
     });
   }
-  for (const [hex, { vertices: verts, quads }] of byColor) {
+  for (const [source, { vertices, uv, quads }] of byMaterial) {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
-      color: hex,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -2,
-    }));
+    const material = cloneDrivewayMaterial(source);
+    material.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
     mesh.renderOrder = 2;
     mesh.userData.editorPadQuads = quads;

@@ -134,7 +134,7 @@ export function populateIslandWorld(
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
 ) {
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
-  const derived = ground ? createGroundLayer(map, ground) : applyMapObjects && standaloneTerraces(map);
+  const derived = ground ? createGroundLayer(map, ground, { deferDriveways: true }) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();
   root.name = "IslandBuildingsAndFoliage";
 
@@ -855,6 +855,7 @@ export function populateIslandWorld(
   if (applyMapObjects) {
     const land = ground ? null : padTerrain(map);
     const floors = [];
+    const drivewayPads = new Map();
     for (const obj of root.children) {
       if (!obj.userData.groundPad && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
       const foundationOwner = (ground || derived)?.getOwner(obj.userData.stableId);
@@ -870,7 +871,14 @@ export function populateIslandWorld(
       if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings, map);
       else updatePads(pads, land, settings, map, false, obj.userData.stableId);
       floors.push(...pads);
+      const id = obj.userData.stableId;
+      const ownerId = ground?.getSurface(id)?.parentId ?? obj.userData.lotId ?? id;
+      if (pads.length && obj.visible && !derived?.replaced?.has(id) && ground?.getOwner(ownerId)?.driveway) {
+        if (!drivewayPads.has(ownerId)) drivewayPads.set(ownerId, []);
+        drivewayPads.get(ownerId).push(...pads);
+      }
     }
+    derived?.updateDriveways?.(drivewayPads);
     indexPadFloors(map, [...floors, ...(derived?.floorMeshes || [])]);
     if (derived) root.add(derived.layer);
   }

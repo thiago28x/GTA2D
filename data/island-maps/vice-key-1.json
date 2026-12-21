@@ -16597,6 +16597,11 @@
         "objectId": "added-7-house-suncoast-lanai-court",
         "driveway": false,
         "autoFence": false
+      },
+      {
+        "objectId": "added-8-house-three-sips",
+        "driveway": false,
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -35818,22 +35823,6 @@
       "seed": 64478
     },
     {
-      "id": "added-91-mangrove-tree",
-      "source": "added",
-      "name": "Mangrove tree with exposed roots",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        1,
-        0,
-        6.5
-      ],
-      "rotY": 0.238,
-      "scale": 1,
-      "assetType": "mangrove-tree",
-      "seed": 63262
-    },
-    {
       "id": "added-92-foliage-palm-windward-low-lean",
       "source": "added",
       "name": "Windward • Storm Lean",
@@ -36184,11 +36173,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -23,
+        -35,
         0,
-        -4
+        0.5
       ],
-      "rotY": -2.68,
+      "rotY": -2.697,
       "scale": 1,
       "assetType": "house:gatorGals",
       "seed": 860
@@ -39065,11 +39054,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        121,
+        -9,
         0,
-        -17.5
+        -1
       ],
-      "rotY": 0,
+      "rotY": 0.278,
       "scale": 1,
       "assetType": "house:rh-taproom",
       "seed": 57742
@@ -39667,6 +39656,30 @@
       "scale": 1,
       "assetType": "house:suncoast_lanai_court",
       "seed": 82895
+    },
+    {
+      "id": "added-8-house-three-sips",
+      "source": "added",
+      "name": "Three Sips",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -16.5,
+        0,
+        -12
+      ],
+      "rotY": -2.862,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:three_sips",
+      "seed": 21626
     }
   ],
   "pedestrians": {

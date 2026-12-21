@@ -333,3 +333,41 @@ test("removing a generated surface does not delete its owner or alter adjacent a
   expect(result.validCarEntries).toEqual(base.validCarEntries);
   expect(result.parkingPolygons).toEqual(base.parkingPolygons);
 });
+
+test("driveway continues the rotated and resized pad's exact top UVs", async () => {
+  const { drivewaySource, applyPadTopUv, cloneDrivewayMaterial } = await import("../../game3d/driveway-surface.js");
+  const { root, pad } = yard();
+  const texture = new THREE.Texture();
+  pad.material = new THREE.MeshLambertMaterial({ map:texture, color:"#c4a88d" });
+  root.position.set(8,0,5);
+  root.rotation.y = .39;
+  root.scale.setScalar(1.3);
+  const land = [[square(0,0,40)]];
+  const settings = {width:1.2, depth:1.5, x:1, z:2, setback:0};
+  updatePads(padMeshes(root),land,settings,null);
+  const [origin, edge, road, from] = [[1,0,2],[1,0,11.79],[1,0,18],[1,0,13]].map(v => root.localToWorld(new THREE.Vector3(...v)));
+  // A smaller white prop merely touching the road is not the original pad.
+  const other = createGroundPad(.25,.15,2,new THREE.MeshLambertMaterial());
+  other.position.set(edge.x,.1,edge.z);
+  const patch = {port:[edge.x,edge.z],target:[road.x,road.z],width:3.2};
+  const source = drivewaySource(patch,[other,pad]);
+  expect(source.pad).toBe(pad);
+  const minUv = [settings.width * 10 / 4, settings.depth * 10 / 4];
+  const center = source.project(origin.x,origin.z);
+  expect(center[0]).toBeCloseTo(minUv[0],5);
+  expect(center[1]).toBeCloseTo(minUv[1],5);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute([origin.x,0,origin.z,from.x,0,from.z],3));
+  geo.setAttribute("uv",new THREE.Float32BufferAttribute([0,0,0,0],2));
+  applyPadTopUv(geo,source.project);
+  expect(geo.attributes.uv.getY(1)).toBeCloseTo(center[1] + (from.distanceTo(origin) / 1.3) / 2,5);
+  const mat = cloneDrivewayMaterial(source.material);
+  expect(mat.map).toBe(texture);
+  expect(mat.color.getHexString()).toBe("c4a88d");
+  pad.visible = false;
+  expect(drivewaySource(patch,[pad])).toBeNull();
+  pad.visible = true;
+  pad.position.set(25,0,0);
+  expect(drivewaySource(patch,[pad])).toBeNull();
+});
+
