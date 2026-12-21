@@ -1,13 +1,20 @@
 import { test, expect } from "bun:test";
 import { createGameServer } from "../index.js";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 test("remote console requires a verified Google challenge and only opens scoped admin operations", async () => {
   let providerReply;
   const clientId = "isolated-google-admin-test.apps.googleusercontent.com";
   const email = "approved.admin@gmail.com";
+  const scratch = mkdtempSync(join(tmpdir(), "turbo-admin-islands-"));
+  const regionStatusPath = join(scratch, "islands.json");
+  const island = "/admin/regions/mangrove-bay-2";
   const game = await createGameServer({
     host: "127.0.0.1", port: 0, apiUrl: "https://admin-test.example", serveStatic: true,
     trafficCount: 0, devMode: false, databaseUrl: "", adminEmails: [email], googleClientId: clientId,
+    regionStatusPath,
     verifyAdminGoogleToken: async (credential, audience) => {
       expect(audience).toBe(clientId);
       expect(credential).toBe("local-fake-oidc");
@@ -40,6 +47,7 @@ test("remote console requires a verified Google challenge and only opens scoped 
     for (const token of [adminRoleByPassword.token, player.token]) {
       expect((await req("/admin/users", "GET", { Authorization: "Bearer " + token })).status).toBe(403);
       expect((await req("/admin/session", "GET", { Authorization: "Bearer " + token })).status).toBe(401);
+      expect((await req(island, "PATCH", { Authorization: "Bearer " + token, Origin: origin }, { enabled: false })).status).toBe(403);
     }
     expect((await req("/admin/session/challenge", "POST", { Origin: "https://other.example" })).status).toBe(403);
     let [ck, nonce] = await challenge();
@@ -66,6 +74,17 @@ test("remote console requires a verified Google challenge and only opens scoped 
       expect(r.status).toBe(200);
       expect(r.headers.get("cache-control")).toBe("private, no-store");
     }
+    expect((await req(island, "PATCH", { Cookie: remote.Cookie }, { enabled: false })).status).toBe(403);
+    expect((await req(island, "PATCH", { ...remote, Origin: "https://other.example" }, { enabled: false })).status).toBe(403);
+    expect((await req(island, "PATCH", remote, { enabled: "false" })).status).toBe(400);
+    const disabled = await req(island, "PATCH", remote, { enabled: false });
+    expect(disabled.status).toBe(200);
+    expect((await disabled.json()).region.enabled).toBe(false);
+    expect(JSON.parse(readFileSync(regionStatusPath, "utf8"))["mangrove-bay-2"]).toBe(false);
+    const reenabled = await req(island, "PATCH", remote, { enabled: true });
+    expect(reenabled.status).toBe(200);
+    expect((await reenabled.json()).region.enabled).toBe(true);
+    expect(JSON.parse(readFileSync(regionStatusPath, "utf8"))["mangrove-bay-2"]).toBe(true);
     const health = await (await req("/health", "GET", remote)).json();
     expect(health.rooms).toBeArray();
     const id = player.user.id;
@@ -80,6 +99,9 @@ test("remote console requires a verified Google challenge and only opens scoped 
     expect((await req("/admin/users/"+id+"/logout", "POST", remote, {})).status).toBe(200);
     expect((await req("/admin/session", "DELETE", remote)).status).toBe(200);
     expect((await req("/admin/users", "GET", remote)).status).toBe(403);
-  } finally { await game.stop(); }
+  } finally {
+    await game.stop();
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });
 
