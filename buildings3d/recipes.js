@@ -672,6 +672,10 @@ export const PRESETS = {
       roofHeight: 1.48,
       porchDepth: 1.35,
     },
+    // Every copy gets a real rideable bike/BMX/Wespa parked by the side wall.
+    defaultParkingSpots: [
+      { id: "bike-spot", offset: [3.45, -1.0], headingOffset: Math.PI / 2, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+    ],
     roofStyle: "shingles",
     features: {
       doorAwning: true,

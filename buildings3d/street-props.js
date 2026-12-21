@@ -409,9 +409,9 @@ export function createParkingMeter() {
 }
 
 // --------------------------------------------------------------- sidewalk
-export function createParkBench() {
+export function createParkBench(woodColor = "#9a6538") {
   const group = new THREE.Group();
-  const wood = "#9a6538";
+  const wood = woodColor;
   for (const dz of [-0.16, 0.02, 0.2]) {
     box(group, 1.9, 0.07, 0.15, wood, 0, 0.48, dz);
   }
@@ -585,7 +585,7 @@ export function createVendingMachine() {
   return group;
 }
 
-export function createBikeRack() {
+export function createBikeRack(frameColor = "#e0345a") {
   const group = new THREE.Group();
   const steel = "#9aa5b0";
   for (const x of [-0.85, 0, 0.85]) {
@@ -606,7 +606,7 @@ export function createBikeRack() {
     bike.add(wheel);
     cyl(bike, 0.05, 0.05, 0.07, "#d8dde2", wx, 0.36, 0, 8, Math.PI / 2);
   }
-  const frameC = "#e0345a";
+  const frameC = frameColor;
   cyl(bike, 0.035, 0.035, 0.78, frameC, 0.02, 0.66, 0, 6, 0, 0, Math.PI / 2 - 0.12);
   cyl(bike, 0.035, 0.035, 0.62, frameC, -0.3, 0.58, 0, 6, 0, 0, 0.7);
   cyl(bike, 0.035, 0.035, 0.66, frameC, 0.34, 0.58, 0, 6, 0, 0, -0.55);

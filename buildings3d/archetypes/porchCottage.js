@@ -27,7 +27,8 @@ import {
   createClothesline,
 } from "../props.js";
 import { createLeafyTree, createHedge } from "../shop-exterior.js";
-import { createParkBench, createBikeRack, createPlanterBox } from "../street-props.js";
+import { createParkBench, createPlanterBox } from "../street-props.js";
+import { createVariationRng } from "../variations.js";
 
 /**
  * Archetype: Porch Cottage & Brick-Chimney Farmhouse (References #1 & #4)
@@ -254,27 +255,37 @@ export function buildPorchCottage(recipe, textures) {
     root.add(dish);
   }
 
-  // Yard base
-  if (f.yardBase) {
+  // Yard base (grass slab, driveway, fence, trees) is separate from the
+  // lived-in yard props: detailed placements get the props without the base.
+  if (f.yardBase || recipe.details?.yardProps) {
     const yardGroup = new THREE.Group();
-    const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
-    const driveTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
-    textures.push(grassTex, driveTex);
+    // Every copy rolls its own props: presence and colors vary by seed.
+    const rng = createVariationRng((recipe.seed || 1) * 7919 + 13);
+    const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+    const chance = (p) => rng() < p;
+    const propColors = ["#e0345a", "#1fa8b8", "#e0a81c", "#2e6b3e", "#6d3b8a", "#e4572e", "#2b4c7e", "#ef7aa8"];
+    const woodTones = ["#9a6538", "#7c4c2c", "#b07a45", "#6d452c", "#8a5a34"];
 
-    const grass = createGroundPad(15, 0.24, 14, createPixelMaterial(grassTex), 3.0);
-    grass.userData.lawn = true;
-    grass.position.set(0, -0.12, 0.4);
-    grass.castShadow = false;
-    yardGroup.add(grass);
+    if (f.yardBase) {
+      const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
+      const driveTex = createDrivewayTexture(pickDrivewayColor(recipe.seed), recipe.seed + 88);
+      textures.push(grassTex, driveTex);
 
-    // Side driveway strip
-    const drive = createGroundPad(3.4, 0.04, 11, createPixelMaterial(driveTex), 2.0);
-    drive.position.set(-w * 0.5 - 2.3, 0.015, 0.5);
-    drive.castShadow = false;
-    drive.userData.isDriveway = true;
-    yardGroup.add(drive);
+      const grass = createGroundPad(15, 0.24, 14, createPixelMaterial(grassTex), 3.0);
+      grass.userData.lawn = true;
+      grass.position.set(0, -0.12, 0.4);
+      grass.castShadow = false;
+      yardGroup.add(grass);
 
-    if (!isFarmhouse) {
+      // Side driveway strip
+      const drive = createGroundPad(3.4, 0.04, 11, createPixelMaterial(driveTex), 2.0);
+      drive.position.set(-w * 0.5 - 2.3, 0.015, 0.5);
+      drive.castShadow = false;
+      drive.userData.isDriveway = true;
+      yardGroup.add(drive);
+    }
+
+    if (f.yardBase && !isFarmhouse) {
       // Wooden picket fence with clean entrance gap & utility pole/streetlight (Ref #1)
       const fenceL = createPicketFence(1.7);
       fenceL.position.set(-w * 0.48, 0, d * 0.5 + pDepth + 1.85);
@@ -314,7 +325,7 @@ export function buildPorchCottage(recipe, textures) {
         g.add(bush);
         const flower = new THREE.Mesh(
           new THREE.SphereGeometry(0.09, 7, 6),
-          createPixelMaterial(flowerColors[(i + recipe.seed) % flowerColors.length])
+          createPixelMaterial(pick(flowerColors))
         );
         flower.position.set(x + 0.12, 0.48, 0.14);
         g.add(flower);
@@ -327,7 +338,7 @@ export function buildPorchCottage(recipe, textures) {
     bed(w * 0.5 + 0.42, -0.2, d * 0.72, Math.PI / 2);
 
     // Stepping-stone path from porch step to the fence gap.
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; f.yardBase && i < 4; i++) {
       const stone = createGroundPad(0.72, 0.05, 0.5, createPixelMaterial("#cfc6b4"));
       stone.position.set(-w * 0.26 + (i % 2 ? 0.09 : -0.09), 0.025, frontZ + 0.85 + i * 0.62);
       stone.castShadow = false;
@@ -338,6 +349,7 @@ export function buildPorchCottage(recipe, textures) {
     // Trees: front yard opposite the driveway (driveway strip on -X stays
     // clear), smaller one at the back corner. Seed jitters within the zone.
     const jitter = ((recipe.seed * 37) % 10) / 10 - 0.5;
+    if (f.yardBase) {
     const tree = createLeafyTree(1.05);
     tree.position.set(w * 0.5 + 2.7 + jitter * 0.7, 0, frontZ + 1.55 + jitter * 0.4);
     tree.userData.buildingProp = "tree";
@@ -352,20 +364,24 @@ export function buildPorchCottage(recipe, textures) {
     hedge.position.set(w * 0.5 + 2.9, 0, frontZ + 2.65);
     hedge.userData.buildingProp = "hedge";
     yardGroup.add(hedge);
+    }
 
     // Mailbox on the grass strip at the driveway mouth; bench + lawn chairs
     // spread across the front yard, clear of path, beds and hedge.
-    const mailbox = createMailbox();
+    const mailbox = createMailbox(pick(["#567064", "#2b4c7e", "#7e2a3c", "#3a3f44", "#17877b"]));
     mailbox.position.set(-w * 0.5 - 0.42, 0, frontZ + 2.7);
     mailbox.userData.buildingProp = "mailbox";
     yardGroup.add(mailbox);
-    const bench = createParkBench();
-    bench.position.set(w * 0.5 + 0.95, 0, frontZ + 1.25);
-    bench.rotation.y = jitter * 0.3;
-    bench.userData.buildingProp = "bench";
-    yardGroup.add(bench);
-    for (let i = 0; i < 2; i++) {
-      const chair = createLawnChair({ seatColor: i ? "#e8e3d8" : (pal.awning || "#7fc4c9") });
+    if (chance(0.75)) {
+      const bench = createParkBench(pick(woodTones));
+      bench.position.set(w * 0.5 + 0.95, 0, frontZ + 1.25);
+      bench.rotation.y = jitter * 0.3;
+      bench.userData.buildingProp = "bench";
+      yardGroup.add(bench);
+    }
+    const chairCount = chance(0.85) ? (chance(0.7) ? 2 : 1) : 0;
+    for (let i = 0; i < chairCount; i++) {
+      const chair = createLawnChair({ seatColor: pick(propColors) });
       chair.position.set(0.55 + i * 0.9, 0, frontZ + 1.3);
       chair.rotation.y = -0.18 + i * 0.3 + jitter * 0.2;
       chair.userData.buildingProp = "chair:" + i;
@@ -373,22 +389,26 @@ export function buildPorchCottage(recipe, textures) {
     }
 
     // Side-yard clutter: bins, barrel, planter by the porch steps.
-    const bin = createTrashCan(isFarmhouse ? "#4a5a48" : "#2e5c4e");
+    const bin = createTrashCan(pick(["#2e5c4e", "#4a5a48", "#3a3f44", "#2b4c7e", "#6d452c"]));
     bin.position.set(w * 0.5 + 0.72, 0, -d * 0.5 - 0.45);
     bin.userData.buildingProp = "bin";
     yardGroup.add(bin);
-    const barrel = createBarrel({ color: isFarmhouse ? "#7a4a2c" : "#2c7a73" });
+    const barrel = createBarrel({ color: pick(["#2c7a73", "#7a4a2c", "#b03030", "#2b4c7e", "#c98f10"]) });
     barrel.position.set(w * 0.5 + 1.45, 0, -d * 0.5 - 0.45);
     barrel.userData.buildingProp = "barrel";
     yardGroup.add(barrel);
-    const planter = createPlanterBox();
-    planter.position.set(-w * 0.26 + 1.05, 0, frontZ + 0.42);
-    planter.userData.buildingProp = "planter";
-    yardGroup.add(planter);
-    const shrub = createPottedShrub();
-    shrub.position.set(-w * 0.46, 0.18, frontZ - 0.35);
-    shrub.userData.buildingProp = "shrub";
-    yardGroup.add(shrub);
+    if (chance(0.8)) {
+      const planter = createPlanterBox();
+      planter.position.set(-w * 0.26 + 1.05, 0, frontZ + 0.42);
+      planter.userData.buildingProp = "planter";
+      yardGroup.add(planter);
+    }
+    if (chance(0.8)) {
+      const shrub = createPottedShrub();
+      shrub.position.set(-w * 0.46, 0.18, frontZ - 0.35);
+      shrub.userData.buildingProp = "shrub";
+      yardGroup.add(shrub);
+    }
 
     if (isFarmhouse) {
       // Vegetable garden patch + clothesline + wood pile by the chimney.
@@ -429,16 +449,14 @@ export function buildPorchCottage(recipe, textures) {
         }
       }
     } else {
-      // Bike rack by the driveway + crate stack at the side wall.
-      const bikes = createBikeRack();
-      bikes.position.set(w * 0.5 + 0.85, 0, -d * 0.5 + 0.75);
-      bikes.rotation.y = Math.PI / 2;
-      bikes.userData.buildingProp = "bikes";
-      yardGroup.add(bikes);
-      const crates = createCrateStack();
-      crates.position.set(w * 0.5 + 0.68, 0, d * 0.5 - 0.4);
-      crates.userData.buildingProp = "crates";
-      yardGroup.add(crates);
+      // Crate stack at the side wall. (The bike spot is a real parking
+      // spot on the recipe, so a rideable bike spawns there instead.)
+      if (chance(0.8)) {
+        const crates = createCrateStack({ colorA: pick(woodTones), colorB: pick(woodTones) });
+        crates.position.set(w * 0.5 + 0.68, 0, d * 0.5 - 0.4);
+        crates.userData.buildingProp = "crates";
+        yardGroup.add(crates);
+      }
     }
 
     yardGroup.userData.groundY = yardGroup.position.y;
