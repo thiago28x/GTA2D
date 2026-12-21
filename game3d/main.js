@@ -926,7 +926,12 @@ function nearestDoor() {
 function interiorPrompt() {
   if (!interiorState?.cast || shopMenu.open) return null;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
-  if (!prompt) return null;
+  if (!prompt) {
+    if (isBarInterior(interiorState.type) && !npcUi.conversation) {
+      return { kind: "rain", text: isTouchDevice ? "Make it rain!" : "E · Make it rain!" };
+    }
+    return null;
+  }
   const active = npcUi.conversation;
   if (active && prompt.actor === active.card) {
     const label = active.remaining?.length ? "Next" : "Close";
@@ -951,6 +956,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
       npcUi.hideDialogue();
       interiorWorld.people.respond(prompt.actor.id,player);
       shopMenu.show(interiorState.type,prompt.actor,interiorState);
+    } else if (prompt.kind === "rain") {
+      net.sendInteriorTransact("make_it_rain", crypto.randomUUID(), null);
     }
     return true;
   }
@@ -1967,7 +1974,7 @@ function updateControlsHud() {
   if (controlsHint) {
     controlsHint.textContent = interiorState
       ? (isBarInterior(interiorState.type)
-        ? "WASD: Move • E: Talk / Shop / Leave • Q: Make it rain ($5) • RMB Drag: Orbit"
+        ? "WASD: Move • E: Talk / Shop / Leave • E / Q: Make it rain ($5) • RMB Drag: Orbit"
         : "WASD: Move • E: Talk / Shop / Leave • RMB Drag: Orbit")
       : !player.isInVehicle
       ? FOOT_CONTROLS_HINT
@@ -4838,7 +4845,7 @@ function tick(now) {
     } else if (prompt) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
-        : prompt.kind === "exit" ? "LEAVE" : prompt.kind === "talk" ? "TALK" : "SHOP";
+        : prompt.kind === "exit" ? "LEAVE" : prompt.kind === "talk" ? "TALK" : prompt.kind === "rain" ? "RAIN" : "SHOP";
       if (!isTouchDevice && prompt.kind === "talk" && isSidePromptNpc(prompt.actor)) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
