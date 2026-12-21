@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {createPixelMaterial,createWoodPlankTexture} from "../textures.js";
+import {buildMangroveSign} from "../mangrove-signage.js";
 import {createSignLettering} from "../world-sign.js";
 import {createGableEndWalls} from "../geometry.js";
 
@@ -10,23 +11,6 @@ const timber=c=>{if(!wood.has(c))wood.set(c,createPixelMaterial(createWoodPlankT
 const neutral="#74634c", trim="#ded0a2", navy="#4a605f", dark="#3f4c47", tin="#738285";
 const quiet="#edba77";
 const roofMat=createPixelMaterial("#6f7770");
-function sign(text,bg) {
-  const cv=document.createElement("canvas");cv.width=512;cv.height=128;
-  const ctx=cv.getContext("2d");
-  ctx.fillStyle=bg;ctx.fillRect(0,0,512,128);
-  ctx.strokeStyle="#f2deb3";ctx.lineWidth=4;ctx.strokeRect(6,7,500,114);
-  // An old sign-painter's fish logo, enough contrast for the pixel camera.
-  ctx.fillStyle="#f3d49d";ctx.beginPath();ctx.ellipse(62,64,29,15,-.14,0,Math.PI*2);ctx.fill();
-  ctx.beginPath();ctx.moveTo(38,63);ctx.lineTo(18,50);ctx.lineTo(19,78);ctx.closePath();ctx.fill();
-  ctx.fillStyle=bg;ctx.fillRect(75,57,5,5);
-  const [title,sub]=text.split(" / ");ctx.fillStyle="#fff0c4";ctx.textBaseline="middle";ctx.textAlign="center";
-  ctx.font="900 53px sans-serif";ctx.fillText(title,294,49,395);
-  ctx.font="800 22px monospace";ctx.fillText(sub||"",294,96,393);
-  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.LinearFilter;map.anisotropy=4;
-  const mat=new THREE.MeshLambertMaterial({map,emissiveMap:map,emissive:"#fff0c6",emissiveIntensity:.15});
-  mat.userData.nightGlow={seed:31,intensity:.65,dayBase:.17,flicker:false};return mat;
-}
-
 export function buildMangroveAsset(spec,seed=1){
   const {w,d,h,kind}=spec,g=new THREE.Group();
   const yr=["#ad9f83","#89a49a","#9ea79a","#a7927d","#a58276"];
@@ -38,10 +22,6 @@ export function buildMangroveAsset(spec,seed=1){
   };
   const b=(x,y,z,a,yw,zw,col)=>add(box,col,x,y,z,a,yw,zw);
   const cy=(x,y,z,a,b,col)=>add(cylinder,col,x,y,z,a,b,a);
-  const putSign=(x,y,z,sw,sh)=>{
-    const a=new THREE.Mesh(new THREE.PlaneGeometry(sw,sh),sign(spec.sign,spec.band??spec.color));
-    a.position.set(x,y,z);g.add(a);
-  };
   if(["fishshop","bayhome","netshed"].includes(kind)){
     const home=kind==="bayhome",shed=kind==="netshed",floor=home?.72:.30;
     // Wall top meets the roof eave underside exactly for every footprint:
@@ -109,8 +89,11 @@ export function buildMangroveAsset(spec,seed=1){
       // Mount ahead of both the gabled eaves and the shop canopy, not through them.
       const z=face+(shed?d*.075+.10:1.78), y=shed?h-1.02:Math.max(3.18,h-1.48);
       const rear=face+.10;
-      for(const x of [-w*.36,w*.36])b(x,y-.23,(z+rear)/2,.13,.19,z-rear,neutral);
+      const brackets = (width) => {
+        for (const x of [-width,width]) b(x,y-.23,(z+rear)/2,.13,.19,z-rear,neutral);
+      };
       if (spec.signStyle === "mudlark") {
+        brackets(w*.36);
         // Two short lines with their own physical cap heights. No downsampled
         // canvas, fish badge or hairline border competing with the lettering.
         b(0,y,z+.045,w*.86,1.49,.15,spec.band);
@@ -127,8 +110,18 @@ export function buildMangroveAsset(spec,seed=1){
         service.position.set(0,y-.365,z+.137);
         g.add(name,service);
       } else {
-        b(0,y,z+.045,w*.86,1.10,.15,spec.band??navy);
-        putSign(0,y,z+.128,w*.84,1.06);
+        const sign = buildMangroveSign(spec);
+        // Preserve clearance ahead of the roof/canopy; the narrower boards
+        // read as a fascia, not an extra freestanding advertisement.
+        if (sign.userData.signMount === "plaque") {
+          // The smaller enamel plaque is attached against the existing
+          // trim, rather than suspended out over the porch.
+          sign.position.set(0,y,face+.47);
+        } else {
+          brackets(w*.25);
+          sign.position.set(0,y,z+.045);
+        }
+        g.add(sign);
       }
     }
     for(const s of [-1,1]){
@@ -156,7 +149,9 @@ export function buildMangroveAsset(spec,seed=1){
     }
   }else if(kind==="marker"){
     for(const x of [-w*.38,w*.38])b(x,1.42,0,.14,2.84,.16,neutral);
-    b(0,2.72,0,w+.08,.80,.20,neutral);putSign(0,2.72,.108,w*.96,.75);
+    const sign = buildMangroveSign(spec);
+    sign.position.y = 2.72;
+    g.add(sign);
   }else if(kind==="splitrail"){
     for(const x of [-w*.47,0,w*.47])b(x,.61,0,.17,1.22,.17,neutral);
     for(const y of [.39,.87])b(0,y,0,w,.16,.19,plank);
