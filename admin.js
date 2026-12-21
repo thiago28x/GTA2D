@@ -14,6 +14,23 @@
   function toLanding() { location.replace("landing.html"); }
   if (!token && !localAccess) return toLanding();
 
+  var versionEl = document.getElementById("server-version");
+  if (versionEl) {
+    fetch(API + "/version", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then(function (response) {
+      if (!response.ok) throw new Error("Version unavailable");
+      return response.json();
+    }).then(function (info) {
+      if (!/^[a-f0-9]{40}$/.test(info.commit || "")) throw new Error("Commit unknown");
+      var prefix = /^v[1-9][0-9]*$/.test(info.release || "") ? info.release : "unversioned";
+      versionEl.textContent = "Server " + prefix + " / " + info.commit.slice(0, 7);
+      versionEl.title = "Running commit: " + info.commit
+        + (typeof info.startedAt === "string" ? " | Started: " + info.startedAt : "");
+      versionEl.dataset.known = "true";
+    }).catch(function () {
+      versionEl.textContent = "Server version unavailable";
+    });
+  }
+
   function say(t, ok) { msgEl.textContent = t || ""; msgEl.className = ok ? "ok" : ""; }
   function api(method, path, body) {
     return fetch(API + path, {

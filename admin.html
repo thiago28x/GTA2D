@@ -70,6 +70,13 @@
     h1 .sub { color: var(--muted); font-size: 14px; font-weight: 600; margin-left: 8px; }
     h1 .dot { color: var(--pink); }
 
+    #server-version {
+      display: inline-flex; align-items: center; white-space: nowrap; padding: 5px 12px;
+      border: 1px solid var(--border); border-radius: 999px; background: var(--panel);
+      color: var(--muted); font: 600 13px ui-monospace, "SF Mono", Consolas, monospace;
+    }
+    #server-version[data-known="true"] { color: var(--accent); border-color: var(--accent); }
+
     #online {
       display: inline-flex;
       align-items: center;
@@ -392,6 +399,7 @@
   <header>
     <h1>Admin<span class="dot">.</span><span class="sub">Turbo Vice</span></h1>
     <span id="online">Online: …</span>
+    <span id="server-version" role="status">Server version: checking</span>
     <nav class="top-links">
       <a href="landing.html" target="_blank" rel="noopener">← Landing</a>
       <a href="map-editor.html" target="_blank" rel="noopener">Map editor</a>
