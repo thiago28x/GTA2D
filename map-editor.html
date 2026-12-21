@@ -288,7 +288,9 @@
   #editorCanvas.parking-dragging { cursor:grabbing; }
   #editorCanvas.parking-dragging.parking-carrying { cursor:crosshair; }
   #parkingQuickRemove { margin-left:auto; }
-  #addQuickParking[aria-pressed=true], #toggleQuickDriveway[aria-pressed=true] { background:#f6c667; color:#18202c; }
+  #addQuickParking[aria-pressed=true], #toggleQuickDriveway[aria-pressed=true],
+  #toggleQuickBasePad[aria-pressed=true] { background:#f6c667; color:#18202c; }
+  #toggleQuickBasePad[aria-pressed=true] .pad-hidden-mark { display:none; }
   #storyInspector .check{display:flex;gap:7px;align-items:center;margin-bottom:.7rem}
   .story-step-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
   .story-filters summary{cursor:pointer;color:#ccd6e5;font-size:12px;margin:9px 0}
@@ -370,6 +372,9 @@
   </button>
   <button id="toggleQuickDriveway" type="button" title="Connect driveway to street" aria-label="Connect driveway to street" aria-pressed="false" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M3 21h18M9 16V5h6v11M12 9v3"/></svg>
+  </button>
+  <button id="toggleQuickBasePad" type="button" title="Hide base pad" aria-label="Show base pad" aria-pressed="true" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 13 10-5 10 5-10 5zM2 17l10 5 10-5"/><path class="pad-hidden-mark" d="M4 3l16 18"/></svg>
   </button>
   <div class="panel" id="buildingMenu" hidden>
     <strong id="buildingMenuTitle">Architecture &amp; props</strong>
@@ -1365,7 +1370,7 @@ import {
   MAX_FLATTEN_ZONES,
   createDefaultIslandMap,
   fetchRegionMap,
-  normalizePad, normalizeIslandMap,
+  normalizePad, usesOriginalPadLayout, normalizeIslandMap,
   validateIslandMap,
 } from "./shared/island-map-schema.js";
 
@@ -2693,7 +2698,7 @@ function refreshAllPads() {
 }
 
 function drivewayControlOwner(rec) {
-  if (!rec || rec.pad?.mode === "original" || isPierParkingTarget(rec)) return null;
+  if (!rec || usesOriginalPadLayout(rec.pad) || isPierParkingTarget(rec)) return null;
   const owner = siteGround?.getOwner(rec.id);
   return owner?.type === "building" ? owner : null;
 }
@@ -2707,8 +2712,24 @@ function refreshQuickDriveway(rec) {
   button.title = enabled ? "Disconnect driveway from street" : "Connect driveway to street";
 }
 
+let quickBasePadTarget = null;
+function refreshQuickBasePad(target, members) {
+  const hasBase = target && !isPierParkingTarget(target) && members.some(rec =>
+    (!rec.pad || rec === target) && rec.pads.some(({userData: pad}) =>
+      !pad.keepPad && !pad.civicApron && !pad.parking && !pad.parkingPart &&
+      (!pad.lawn || usesOriginalPadLayout(target.pad))));
+  quickBasePadTarget = hasBase ? target : null;
+  const visible = target?.pad?.mode !== "hidden";
+  const button = $("toggleQuickBasePad");
+  button.hidden = !hasBase;
+  button.setAttribute("aria-pressed", String(visible));
+  button.title = visible ? "Hide base pad" : "Show base pad";
+}
+
 function refreshPadInspector(recs) {
-  refreshQuickDriveway(recs.length ? selectedParkingTarget() : null);
+  const quickTarget = recs.length ? selectedParkingTarget() : null;
+  refreshQuickDriveway(quickTarget);
+  refreshQuickBasePad(null, []);
   if (warningMesh) {
     view.scene.remove(warningMesh);
     warningMesh.geometry.dispose();
@@ -2724,6 +2745,7 @@ function refreshPadInspector(recs) {
   const members = target.source === "default" && target.obj.userData.isBuilding
     ? [...records.values()].filter(r => r.lotId === target.id && !r.deleted && r.pads?.length)
     : [target].filter(r => r.pads?.length);
+  if (target === quickTarget) refreshQuickBasePad(target, members);
   const water = unsupportedArea(target.obj, padLand);
   const owner = siteGround?.getOwner(target.id);
   const canConnect = Boolean(drivewayControlOwner(target));
@@ -2780,16 +2802,30 @@ $("toggleQuickDriveway").addEventListener("click", () => {
   if (owner) setDrivewayConnection(rec, owner.override?.driveway === false);
 });
 
+function setGroundPadSettings(target, settings) {
+  const restoreMode = usesOriginalPadLayout(target.pad) ? "original" : undefined;
+  target.pad = normalizePad({ ...settings, restoreMode });
+  for (const rec of records.values()) if (rec === target || rec.lotId === target.id) refreshPads(rec);
+  pushHistory();
+  refreshInspectorValues();
+}
+
 $("padFields").addEventListener("change", () => {
   if (!padTarget) return;
-  padTarget.pad = normalizePad({
+  setGroundPadSettings(padTarget, {
     mode: $("padMode").value, setback: $("padSetback").valueAsNumber,
     width: $("padWidth").valueAsNumber/100, depth: $("padDepth").valueAsNumber/100,
     x: $("padX").valueAsNumber, z: $("padZ").valueAsNumber,
   });
-  for (const r of records.values()) if (r.lotId === padTarget.id) refreshPads(r);
-  refreshInspectorValues();
-  pushHistory();
+});
+
+$("toggleQuickBasePad").addEventListener("click", () => {
+  const rec = quickBasePadTarget;
+  if (!rec || rec !== selectedParkingTarget()) return;
+  const current = normalizePad(rec.pad);
+  const hidden = current.mode === "hidden";
+  setGroundPadSettings(rec, { ...current, mode: hidden ? current.restoreMode ?? "auto" : "hidden" });
+  setStatus(hidden ? "Base pad shown." : "Base pad hidden.");
 });
 
 let toolBuilding = null;

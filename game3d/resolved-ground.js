@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { landHeight } from "../shared/island-math.js";
+import { usesOriginalPadLayout } from "../shared/island-map-schema.js";
 import { resolveGround, resolveStandaloneFences, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
 import { buildGradedCap } from "./terrain-grade.js";
 import { updatePads } from "./ground-pads.js";
@@ -11,7 +12,7 @@ export function fitSitePads(pads, ground, id, lotId, options, map) {
 
   const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true, id);
   if (owner?.type === "building") {
-    const automatic = options?.mode !== "original";
+    const automatic = !usesOriginalPadLayout(options);
     const yard = pads.find(pad => pad.userData.lawn)?.parent;
     for (const prop of yard?.children || []) {
       if (prop.userData.groundPad) continue;

@@ -371,3 +371,20 @@ test("driveway continues the rotated and resized pad's exact top UVs", async () 
   expect(drivewaySource(patch,[pad])).toBeNull();
 });
 
+
+test("hidden pad remembers Original across normalization without adding a connector", async () => {
+  const { resolveMapGround } = await import("../../shared/ground-resolver.js");
+  const map = await Bun.file(new URL("../../data/island-maps/vice-key-1.json", import.meta.url)).json();
+  const initial = resolveMapGround(map);
+  const drive = initial.driveways.find(p => map.objects.some(o => o.id === p.objectId));
+  const entry = map.objects.find(o => o.id === drive.objectId);
+  const settings = { mode:"hidden", width:1.3, x:.45, restoreMode:"original" };
+  const normalized = normalizeIslandMap({objects:[{id:"lot",source:"default",pad:settings}]});
+  expect(normalized.objects[0].pad).toMatchObject(settings);
+  entry.pad = normalized.objects[0].pad;
+  const hiddenOriginal = resolveMapGround(map);
+  expect(hiddenOriginal.getOwner(entry.id).driveway).toBeUndefined();
+  entry.pad = { ...entry.pad, restoreMode: undefined };
+  expect(resolveMapGround(map).getOwner(entry.id).driveway).toBeDefined();
+});
+

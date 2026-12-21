@@ -6,7 +6,7 @@ import { SOFA_KING_TIRED } from "./sofa-king-tired.js";
 import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
 import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
-import { landParts } from "./island-map-schema.js";
+import { landParts, usesOriginalPadLayout } from "./island-map-schema.js";
 import { bridgeHeight, landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { getSidewalkSpec } from "./road-network.js";
@@ -870,7 +870,7 @@ function computeSignature(map, extraSites, overrides, options) {
   const objects = (map?.objects || []).filter((o) => o && typeof o === "object").map((o) => [
     o.id, o.source, o.deleted, o.category, o.assetType, o.seed,
     o.pos?.[0], o.pos?.[1], o.pos?.[2], o.rotY, o.scale, o.parentId, o.foundation,
-    o.pad?.mode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
+    o.pad?.mode, o.pad?.restoreMode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
   ]);
   const extras = extraSites.map((s) => [s.id, s.x, s.z, s.rotY, s.halfW, s.halfD, s.assetType, s.scale]);
   return hashString(JSON.stringify([
@@ -1375,7 +1375,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   if (options.driveways !== false) {
     for (const owner of owners) {
       if (owner.type !== "building") continue;
-      if (!owner.lot?.length || owner.entry.pad?.mode === "original") continue;
+      if (!owner.lot?.length || usesOriginalPadLayout(owner.entry.pad)) continue;
       const override = owner.override;
       if (override?.driveway === false) {
         addDiagnostic({ severity: "info", objectId: owner.id, type: "driveway-suppressed", message: "Driveway suppressed by override." });
@@ -1722,7 +1722,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
     const autoFenceEdgeGrid = autoFenceMask === fenceMask ? fenceEdgeGrid : buildEdgeGrid(autoFenceMask);
     const edgeEntries = [];
     for (const owner of owners) {
-      if (owner.type !== "building" || !owner.autoFence || !owner.lot?.length || owner.entry.pad?.mode === "original") continue;
+      if (owner.type !== "building" || !owner.autoFence || !owner.lot?.length || usesOriginalPadLayout(owner.entry.pad)) continue;
       let hash = hashString(String(owner.id));
       const kindIndex = parseInt(hash.slice(0, 4), 36) % 4;
       const kind = ["picket", "hedge", "wall", "picket"][kindIndex];

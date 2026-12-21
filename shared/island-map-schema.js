@@ -199,12 +199,18 @@ export function normalizeGround(raw) {
 export function normalizePad(p = {}) {
   return {
     mode: ["original", "hidden"].includes(p.mode) ? p.mode : "auto",
+    ...(p.mode === "hidden" && p.restoreMode === "original" ? { restoreMode: "original" } : {}),
     setback: round3(clampNum(p.setback, 0.2, 0, 3)),
     width: round3(clampNum(p.width, 1, 0.1, 3)),
     depth: round3(clampNum(p.depth, 1, 0.1, 3)),
     x: round3(clampNum(p.x, 0, -30, 30)),
     z: round3(clampNum(p.z, 0, -30, 30)),
   };
+}
+
+// Hiding an Original pad should not add an automatic driveway or fence.
+export function usesOriginalPadLayout(pad) {
+  return pad?.mode === "original" || (pad?.mode === "hidden" && pad.restoreMode === "original");
 }
 
 function clampNum(value, fallback, min, max) {
