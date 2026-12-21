@@ -5,6 +5,7 @@ import { createWorldBox } from "./geometry.js";
 import { createManateeMailbox } from "./manatee-mailbox.js";
 import { ROAD_CLOSURE_MESHES } from "./road-closure-props.js";
 import { POOL_PROP_MESHES } from "./pool-props.js";
+import { FISHING_CAMP_MESHES } from "./fishing-camp-props.js";
 import { createFenderBenderBillboard } from "./fender-bender-billboard.js";
 import { createPixelMaterial, createSignTexture } from "./textures.js";
 import { createCanalGolfCart } from "./archetypes/canalGolfCart.js";
@@ -1322,6 +1323,7 @@ export const STREET_PROP_ROSTER = [
     ],
   },
   { category: "Pools", items: POOL_PROP_MESHES },
+  { category: "Fishing Camp", items: FISHING_CAMP_MESHES },
 ];
 
 export const streetPropById = new Map(

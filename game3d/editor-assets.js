@@ -43,6 +43,7 @@ import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 import { FENDER_BENDER_ASSET } from "../shared/fender-bender-billboard.js";
 import { ROAD_CLOSURE_MESHES } from "../buildings3d/road-closure-props.js";
 import { POOL_PROP_MESHES } from "../buildings3d/pool-props.js";
+import { FISHING_CAMP_MESHES } from "../buildings3d/fishing-camp-props.js";
 import { streetPropById } from "../buildings3d/street-props.js";
 import { MANATEE_MAILBOX_ASSET } from "../shared/manatee-mailbox.js";
 import { BEACH_SHOWER_ASSET } from "../shared/beach-shower.js";
@@ -228,6 +229,7 @@ export const ASSETS = [
       ...buildingPresetsForCategory("props"),
       ...ROAD_CLOSURE_MESHES.map(prop => ({ ...prop, category: "prop", surface: "road" })),
       ...POOL_PROP_MESHES.map(prop => ({ ...prop, category: "prop" })),
+      ...FISHING_CAMP_MESHES.map(prop => ({ ...prop, category: "prop" })),
       { type: "fence", label: "Picket fence", category: "fence", make: () => createPicketFence(3.2) },
       { type: "picnic", label: "Picnic table", category: "prop", make: () => createPicnicTable() },
       { type: "trash", label: "Trash can", category: "prop", make: () => createTrashCan() },
