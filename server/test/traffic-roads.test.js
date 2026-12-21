@@ -7,6 +7,20 @@ import { buildRoadLaneGraph, spawnTrafficFleet, stepTraffic } from "../../shared
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 
 describe("traffic road geometry adapter", () => {
+  test("excludes short dead-end sections without cutting off the through road", () => {
+    const paths = [
+      { id: "main", type: "local", points: [[-60, 0], [60, 0]] },
+      { id: "stub", type: "local", points: [[0, 0], [0, 20]] },
+      { id: "long", type: "local", points: [[40, 0], [40, 45]] },
+      { id: "isolated", type: "local", points: [[-50, 40], [-30, 40]] },
+    ];
+    const graph = buildRoadLaneGraph({ roads: { paths } });
+    expect(graph.lanes.some(lane => lane.corridor === "stub")).toBe(false);
+    expect(graph.lanes.some(lane => lane.corridor === "isolated")).toBe(false);
+    expect(graph.lanes.some(lane => lane.corridor === "main")).toBe(true);
+    expect(graph.lanes.some(lane => lane.corridor === "long")).toBe(true);
+  });
+
   test("every mixed road pair connects in both directions at crossings, curbside T joins and bends", () => {
     // Sand tracks are deliberately excluded from the traffic graph.
     const trafficTypes = ROAD_TYPE_LIST.filter(t => t.id !== "sand");

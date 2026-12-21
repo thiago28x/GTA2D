@@ -2285,6 +2285,9 @@ function selectionCenter() {
   for (const r of recs) c.add(r.obj.position);
   return c.multiplyScalar(1 / recs.length);
 }
+function selectionPivot() {
+  return helpers.length ? gizmoBoundsTop.clone() : selectionCenter();
+}
 
 // ---------- transform gizmo (move arrows + rotation ring) ----------
 const GIZMO_AXIS_DIR = {
@@ -3114,7 +3117,7 @@ function refreshList() {
 // ---------- transforms on selection ----------
 function rotateSelection(deg) {
   const recs = selectedRecords();
-  const center = selectionCenter();
+  const center = selectionPivot();
   if (!recs.length || !center) return false;
   const rad = THREE.MathUtils.degToRad(deg);
   const cos = Math.cos(rad), sin = Math.sin(rad);
@@ -6225,8 +6228,8 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "objects" && !gizmoAxis && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
       !document.body.classList.contains("ui-hidden") && startQuickParkingAt(e)) return;
   if (gizmoAxis) {
-    const center = selectionCenter();
-    const anchor = gizmo.position.clone(); // sample the handle, retain the original rotation pivot
+    const anchor = gizmo.position.clone(); // pivot around the gizmo's visual bounds axis
+    const center = anchor;
     drag = {
       mode: "gizmo", axis: gizmoAxis, center, anchor, moved: false,
       startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, anchor, GIZMO_AXIS_DIR[gizmoAxis]),
