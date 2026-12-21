@@ -1023,6 +1023,7 @@ export const PRESETS = {
     label: "Bluth's Frozen Banana",
     signText: "BLUTH'S FROZEN BANANA",
     seed: 92034,
+    modelScale: 0.67,
     palette: PALETTES.groceryFresh,
     dimensions: { width: 4.55, depth: 3.20, bodyWidth: 2.66, bodyDepth: 2.33 },
     features: { yardBase: false },
