@@ -209,3 +209,7 @@ Implemented in `shared/regions.js`, `server/services/system-monitor.js`, `server
   - `landing.html` and `setup.js` route authenticated players into `lobby.html`; `lobby.js` redirects admitted players to `game.html?ticket=...&roomId=...&regionId=...`; `game3d/net.js` redirects back to `lobby.html` on `ROOM_FULL`, `SERVER_BUSY`, `INVALID_TICKET`, or `LEVEL_LOCKED`.
 
 
+
+## Verify the running release
+
+Open [the live server version](https://turbovice.online/version) for the commit captured when the Bun process started and its UTC start time. This uncached endpoint does not change during a Git pull; it changes when the service restarts. A source archive without Git reports a null commit.
