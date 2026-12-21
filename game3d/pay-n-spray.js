@@ -31,7 +31,7 @@ export function isAtPayNSpray(vehicle, garage) {
 /** Quotes are bound to the server's driver and car. No client paint,
  * persistence or cash mutation happens before an authoritative receipt. */
 export function createPayNSpray({
-  sendQuote, sendConfirm, getVehicle, notify,
+  sendQuote, sendConfirm, getVehicle, getMoney, notify,
   onOpened, onClosed, onReceipt, mountMenu = mountPaintMenu, mountStage = null,
   doc = document, timeout = TIMEOUT,
 }) {
@@ -166,7 +166,7 @@ export function createPayNSpray({
         overlay.setAttribute?.("data-phase", "choosing");
         menu = mountMenu(host, {
           theme: "pay-n-spray", color: initialColor,
-          finish: initialFinish,
+          finish: initialFinish, balance: getMoney?.(),
           quote: { prices: msg.prices, story: msg.story },
           onPreview: (color, finish) => stage?.setColor(color, finish),
           onConfirm: confirm, onCancel: () => finishVisit(initialColor, initialFinish),
@@ -201,6 +201,7 @@ export function createPayNSpray({
   }
 
   function update({ storyEligible, storyPhase = null }) {
+    menu?.setBalance?.(getMoney?.());
     if (departing) {
       if (waitingForStoryExit && storyPhase === "spray_exit") playExit();
       return;

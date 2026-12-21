@@ -1581,6 +1581,7 @@ function getGarageVehicle() {
 const paintGarage = garageLocation ? createPayNSpray({
   mountStage: mountResprayStage,
   getVehicle: getGarageVehicle,
+  getMoney: () => profileMoney,
   sendQuote: () => net.sendResprayQuote(),
   sendConfirm: (quoteId, color) => net.sendResprayConfirm(quoteId, color),
   notify: showPickupToast,

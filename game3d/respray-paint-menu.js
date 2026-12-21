@@ -45,11 +45,11 @@ export function mountPaintMenu(root, options = {}) {
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-labelledby", id);
-  const sign = node(doc, "div", "mod-paint-eyebrow", "VICE KEY / BODYWORK");
   const title = node(doc, "h2", "mod-paint-title", options.title ?? "Pay 'n Spray");
   title.id = id;
-  const subtitle = node(doc, "p", "mod-paint-subtitle",
-    options.quote?.story ? "Travis covered this one. Pick any standard color." : "Fresh paint. No questions.");
+  const storyNote = options.quote?.story
+    ? node(doc, "p", "mod-paint-subtitle", "Travis covered this one. Pick any standard color.")
+    : null;
   const stock = node(doc, "div", "mod-paint-current");
   const chip = node(doc, "span", "mod-paint-current-chip");
   chip.setAttribute("aria-hidden", "true");
@@ -58,10 +58,15 @@ export function mountPaintMenu(root, options = {}) {
   const tiers = node(doc, "div", "mod-paint-tiers");
   // The custom mixer is not mounted in Pay 'N Spray. Afterhours still uses createPaintPicker.
   const cost = node(doc, "div", "mod-paint-cost");
+  const balanceRow = node(doc, "div", "mod-paint-cost-row");
+  const balanceValue = node(doc, "strong", "mod-paint-balance");
+  balanceRow.append(node(doc, "span", "", "Cash balance"), balanceValue);
+  const priceRow = node(doc, "div", "mod-paint-cost-row");
   const costLabel = node(doc, "span", "", "Paint job");
   const costValue = node(doc, "strong", "", "Select a paint");
-  cost.setAttribute("aria-live", "polite");
-  cost.append(costLabel, costValue);
+  priceRow.setAttribute("aria-live", "polite");
+  priceRow.append(costLabel, costValue);
+  cost.append(balanceRow, priceRow);
   const notice = node(doc, "p", "mod-paint-notice");
   notice.setAttribute("role", "status");
   notice.hidden = true;
@@ -73,7 +78,9 @@ export function mountPaintMenu(root, options = {}) {
   const shortcuts = node(doc, "p", "mod-paint-shortcuts");
   shortcuts.append(node(doc, "kbd", "", "Esc"), " Cancel ", node(doc, "kbd", "", "E"), " Confirm");
   actions.append(cancel, confirm);
-  panel.append(sign, title, subtitle, stock, tiers, cost, notice, actions, shortcuts);
+  panel.append(title);
+  if (storyNote) panel.append(storyNote);
+  panel.append(stock, tiers, cost, notice, actions, shortcuts);
   wrap.append(panel);
   const previousFocus = doc.activeElement;
   root.append(wrap);
@@ -86,6 +93,14 @@ export function mountPaintMenu(root, options = {}) {
   const availablePrice = id => Object.hasOwn(prices, id) && Number.isSafeInteger(prices[id]) && prices[id] >= 0 ? prices[id] : null;
   const cash = price => "$" + amount.format(price);
   const costText = price => price === 0 ? "Free" : cash(price);
+  let balance;
+  function setBalance(value) {
+    const next = Number.isFinite(value) ? value : null;
+    if (balance === next || destroyed) return;
+    balance = next;
+    balanceValue.textContent = balance === null ? "Unavailable" : cash(balance);
+  }
+  setBalance(options.balance);
   for (const tier of RESPRAY_TIERS) {
     const paints = RESPRAY_PAINTS.filter(paint => paint.tier === tier.id && availablePrice(paint.id) !== null);
     if (!paints.length) continue;
@@ -179,7 +194,7 @@ export function mountPaintMenu(root, options = {}) {
   });
   render();
   cancel.focus({preventScroll: true});
-  return { selectPaint: id => selectPaint(id, true), setError, cancel: close, confirm: apply, destroy() {
+  return { selectPaint: id => selectPaint(id, true), setBalance, setError, cancel: close, confirm: apply, destroy() {
     if (destroyed) return;
     destroyed = true;
     doc.defaultView?.removeEventListener("keydown", menuKeys);
