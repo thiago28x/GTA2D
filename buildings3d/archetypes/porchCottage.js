@@ -27,7 +27,7 @@ import {
   createClothesline,
 } from "../props.js";
 import { createLeafyTree, createHedge } from "../shop-exterior.js";
-import { createParkBench, createBikeRack, createPlanterBox } from "../street-props.js";
+import { createParkBench, createPlanterBox } from "../street-props.js";
 import { createVariationRng } from "../variations.js";
 
 /**
@@ -449,14 +449,8 @@ export function buildPorchCottage(recipe, textures) {
         }
       }
     } else {
-      // Bike rack by the driveway + crate stack at the side wall.
-      if (chance(0.8)) {
-        const bikes = createBikeRack(pick(propColors));
-        bikes.position.set(w * 0.5 + 0.85, 0, -d * 0.5 + 0.75);
-        bikes.rotation.y = Math.PI / 2;
-        bikes.userData.buildingProp = "bikes";
-        yardGroup.add(bikes);
-      }
+      // Crate stack at the side wall. (The bike spot is a real parking
+      // spot on the recipe, so a rideable bike spawns there instead.)
       if (chance(0.8)) {
         const crates = createCrateStack({ colorA: pick(woodTones), colorB: pick(woodTones) });
         crates.position.set(w * 0.5 + 0.68, 0, d * 0.5 - 0.4);
