@@ -25,7 +25,7 @@ export function detailHouseRecipe(base,seed=1) {
   }
   if(["porchCottage","stiltHouse","mobileHome","trailerHome"].includes(base.archetype)
     && (base.archetype!=="trailerHome"||seed%3!==0)){
-    recipe.details={roofAntenna:true,...(base.archetype==="porchCottage"?{yardProps:true}:{})};
+    recipe.details={roofAntenna:true,...(["porchCottage","stiltHouse"].includes(base.archetype)?{yardProps:true}:{})};
   }
   return recipe;
 }

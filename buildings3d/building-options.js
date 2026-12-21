@@ -32,7 +32,7 @@ export const HOME_ACCENT_COLORS = [
 ];
 
 export function accentAvailable(recipe) {
-  return recipe?.category === "family";
+  return recipe?.category === "family" || recipe?.category === "stilt";
 }
 
 export function normalizeAccent(value) {

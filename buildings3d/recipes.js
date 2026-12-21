@@ -674,7 +674,7 @@ export const PRESETS = {
     },
     // Every copy gets a real rideable bike/BMX/Wespa parked out back.
     defaultParkingSpots: [
-      { id: "bike-spot", offset: [0.6, -3.0], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
     ],
     roofStyle: "shingles",
     features: {
@@ -734,6 +734,10 @@ export const PRESETS = {
       roofVent: true,
       yardBase: true,
     },
+    // Every copy gets a real rideable bike/BMX/Wespa parked out back.
+    defaultParkingSpots: [
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+    ],
   },
 
   coastal_stilt: {
