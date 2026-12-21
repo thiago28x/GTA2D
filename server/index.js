@@ -756,15 +756,18 @@ export async function createGameServer(overrides = {}) {
         }
         const ip = resolveClientIp(req, srv, config.trustProxy);
         const publicOrigin = resolvePublicOrigin(req, url, config);
+        const isLocalRequest = isDirectLocalRequest(req, srv);
+        const needsAdmin = url.pathname.startsWith("/admin/") ||
+          url.pathname === "/api/shop/report" || url.pathname === "/api/shop/grant";
+        const verifiedAdmin = needsAdmin ? remoteAdmin.getAdmin(req, publicOrigin, req.method !== "GET") : null;
         const res =
           (await remoteAdmin.handle(req, url, publicOrigin)) ||
           (await authRoutes(req, url, cors, ip)) ||
-          (await adminRoutes(req, url, cors, isDirectLocalRequest(req, srv),
-            url.pathname.startsWith("/admin/") ? remoteAdmin.getAdmin(req, publicOrigin, req.method !== "GET") : null)) ||
+          (await adminRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
-          (await shopRoutes(req,url,cors,isDirectLocalRequest(req,srv))) ||
+          (await shopRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
           (await playerRoutes(req, url, cors));

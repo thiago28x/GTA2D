@@ -39,9 +39,18 @@ function validatePatch(b) {
   return { value: out };
 }
 
-const REMOTE_READS = new Set(["/admin/users", "/admin/analytics", "/admin/regions", "/admin/settings"]);
-const REMOTE_ISLAND_TOGGLE = /^\/admin\/regions\/[a-z0-9-]+$/;
-const REMOTE_MODERATION = /^\/admin\/users\/[^/]+\/(ban|unban|kick|logout)$/;
+// Shared dashboard operations are available with either existing direct
+// local authorization or the independent, verified remote admin session.
+const DASHBOARD_READS = new Set(["/admin/users", "/admin/analytics", "/admin/regions", "/admin/settings"]);
+const DASHBOARD_USER = /^\/admin\/users\/[^/]+$/;
+const DASHBOARD_ISLAND = /^\/admin\/regions\/[a-z0-9-]+$/;
+const DASHBOARD_USER_ACTION = /^\/admin\/users\/[^/]+\/(ban|unban|kick|logout|login-as)$/;
+function sharedDashboardOperation(method, pathname) {
+  if (method === "GET") return DASHBOARD_READS.has(pathname) || DASHBOARD_USER.test(pathname);
+  if (method === "PATCH") return pathname === "/admin/settings" || DASHBOARD_ISLAND.test(pathname) || DASHBOARD_USER.test(pathname);
+  if (method === "POST") return pathname === "/admin/users/test-user" || DASHBOARD_USER_ACTION.test(pathname);
+  return false;
+}
 
 /** Remote operations require a verified, independent Google admin session. */
 export function createAdminRoutes({
@@ -60,11 +69,8 @@ export function createAdminRoutes({
     cors = { ...cors, "Cache-Control": "private, no-store" };
     if (!isLocalRequest) {
       if (!remoteAdmin) return err(403, "google_admin_session_required", "Verify your Google admin session.", cors);
-      const read = req.method === "GET" && REMOTE_READS.has(url.pathname);
-      const moderate = req.method === "POST" && REMOTE_MODERATION.test(url.pathname);
-      const toggleIsland = req.method === "PATCH" && REMOTE_ISLAND_TOGGLE.test(url.pathname);
-      if (!read && !moderate && !toggleIsland) {
-        return err(403, "forbidden", "This action is only available locally.", cors);
+      if (!sharedDashboardOperation(req.method, url.pathname)) {
+        return err(403, "forbidden", "This development-only action is not available in the live console.", cors);
       }
     }
     const user = isLocalRequest ? await auth.authenticate(bearer(req)) : null;
@@ -95,7 +101,8 @@ export function createAdminRoutes({
         return err(400, "invalid_field", "MaxRooms must be an integer from 1 to 1000.", cors);
       }
       updateSettings({ maxPlayers: values.maxPlayers, maxRooms: values.maxRooms });
-      return json(getSettings(), 200, cors);
+      const { http, ws, ...status } = getSettings();
+      return json(isLocalRequest ? { ...status, http, ws } : status, 200, cors);
     }
     if (parts[1] === "regions") {
       if (parts.length === 2 && req.method === "GET") {
@@ -136,10 +143,10 @@ export function createAdminRoutes({
     if (!id) return err(404, "not_found", "Not found.", cors);
     const target = await store.getUserById(id);
     if (!target) return err(404, "not_found", "User not found.", cors);
-    if (!isLocalRequest && target.role !== "player") {
-      return err(403, "forbidden", "Remote moderation only applies to player accounts.", cors);
-    }
     const action = parts[3];
+    if (!isLocalRequest && action === "login-as" && target.role !== "player") {
+      return err(403, "forbidden", "The live console may only impersonate ordinary player accounts.", cors);
+    }
 
     if (!action && req.method === "GET") {
       return json({ user: { ...target, online: online.has(id) } }, 200, cors);

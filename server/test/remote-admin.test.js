@@ -88,11 +88,24 @@ test("remote console requires a verified Google challenge and only opens scoped 
     const health = await (await req("/health", "GET", remote)).json();
     expect(health.rooms).toBeArray();
     const id = player.user.id;
-    for (const [method, path] of [["POST","/admin/users/test-user"], ["POST","/admin/users/"+id+"/login-as"], ["PATCH","/admin/settings"], ["PATCH","/admin/users/"+id]]) {
-      expect((await req(path, method, remote, {})).status).toBe(403);
-    }
+    const testUser = await req("/admin/users/test-user", "POST", remote, {});
+    expect(testUser.status).toBe(200);
+    expect((await testUser.json()).user.isTest).toBe(true);
+    const edit = await req("/admin/users/"+id, "PATCH", remote, { username: "UpdatedDriver", level: 2, money: 200 });
+    expect(edit.status).toBe(200);
+    expect((await edit.json()).user).toMatchObject({ username: "UpdatedDriver", level: 2, money: 200 });
+    expect((await req("/admin/settings", "PATCH", remote, { maxPlayers: 32, maxRooms: 4 })).status).toBe(200);
+    expect((await (await req("/admin/settings", "GET", remote)).json()).maxPlayers).toBe(32);
+    expect((await req("/admin/settings", "PATCH", { Cookie: remote.Cookie }, { maxPlayers: 64, maxRooms: 4 })).status).toBe(403);
+    const impersonation = await req("/admin/users/"+id+"/login-as", "POST", remote, {});
+    expect(impersonation.status).toBe(200);
+    const { token: playerToken } = await impersonation.json();
+    const playerSession = { Authorization: "Bearer " + playerToken };
+    expect((await (await req("/me", "GET", playerSession)).json()).user.isImpersonation).toBe(true);
+    expect((await req("/admin/users", "GET", playerSession)).status).toBe(403);
+    expect((await req("/admin/users/"+adminRoleByPassword.user.id+"/login-as", "POST", remote, {})).status).toBe(403);
+    expect((await req("/admin/users/"+id+"/playtest-mission", "GET", remote)).status).toBe(403);
     expect((await req("/admin/users/"+id+"/ban", "POST", { Cookie: remote.Cookie }, {})).status).toBe(403);
-    expect((await req("/admin/users/"+adminRoleByPassword.user.id+"/ban", "POST", remote, {})).status).toBe(403);
     expect((await req("/admin/users/"+id+"/ban", "POST", remote, { reason: "isolated test" })).status).toBe(200);
     expect((await req("/admin/users/"+id+"/unban", "POST", remote, {})).status).toBe(200);
     expect((await req("/admin/users/"+id+"/kick", "POST", remote, {})).status).toBe(200);

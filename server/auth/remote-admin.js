@@ -48,7 +48,7 @@ export function createRemoteAdmin({ googleClientId, adminEmails, verify = verify
     }
     // A separately verified administrative principal. No player identity is
     // linked, elevated, or trusted based on a game session or database role.
-    return { id: "verified-google:" + session.sub, role: "admin" };
+    return { id: "verified-google:" + session.sub, username: "Google admin", role: "admin" };
   };
 
   async function handle(req, url, origin) {
