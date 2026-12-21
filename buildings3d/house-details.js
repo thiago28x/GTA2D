@@ -2,6 +2,7 @@
 // of a building that was already fitted to its lot.
 import {generateRecipeFromSeed} from "./recipes.js";
 import {varyPaletteAccents} from "./variations.js";
+import {bayouAdditionForSeed} from "../shared/stilt-house-layout.js";
 
 export const DETAILED_HOME_ARCHETYPES=new Set(["bungalow","porchCottage","stiltHouse","mobileHome","trailerHome","mansion"]);
 
@@ -25,7 +26,8 @@ export function detailHouseRecipe(base,seed=1) {
   }
   if(["porchCottage","stiltHouse","mobileHome","trailerHome"].includes(base.archetype)
     && (base.archetype!=="trailerHome"||seed%3!==0)){
-    recipe.details={roofAntenna:true,...(["porchCottage","stiltHouse"].includes(base.archetype)?{yardProps:true}:{})};
+    recipe.details={roofAntenna:true,...(["porchCottage","stiltHouse"].includes(base.archetype)?{yardProps:true}:{}),
+      ...(base.stilt?.variant==="bayouCabin"?{bayouAddition:bayouAdditionForSeed(seed)}:{})};
   }
   return recipe;
 }

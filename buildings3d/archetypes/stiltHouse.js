@@ -441,7 +441,9 @@ export function buildStiltHouse(recipe, textures) {
     mainRoof.position.set(0, floorY + wallH, 0);
     root.add(mainRoof);
 
-    // Secondary rusty-brown back-right addition (Ref #3)
+    // Secondary rusty-brown back-right addition (Ref #3) — random prop,
+    // present on ~60% of placed copies (see bayouAdditionForSeed).
+    if (recipe.details?.bayouAddition !== false) {
     const addW = 2.0;
     const addD = d - 0.5;
     const addWall = createWorldBox(addW, wallH - 0.12, addD, wallMat);
@@ -470,6 +472,7 @@ export function buildStiltHouse(recipe, textures) {
       const acWin = createWindow({ width: 0.68, height: 0.74, hasAC: true });
       acWin.position.set(w * 0.5 + addW * 0.5, floorY + 1.05, addD * 0.5 - 0.15);
       root.add(acWin);
+    }
     }
 
     // Wrap-around slatted wooden deck railing (front +Z and left -X)
