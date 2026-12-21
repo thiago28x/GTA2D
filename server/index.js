@@ -217,6 +217,8 @@ const SOCKET_STATE = {
 export async function createGameServer(overrides = {}) {
   const config = { ...loadConfig(), ...overrides };
   const localDev = overrides.localDev;
+  const gameAssetRoot = !localDev && !config.devMode && serverVersion.commit
+    ? "/game-ui/" + serverVersion.commit : null;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
   const serverInstanceId = `srv_${crypto.randomUUID()}`;
@@ -857,6 +859,20 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
+        // Bind game HTML and its relative import graph to the same running release.
+        if (relPath.startsWith("/game-ui/")) {
+          if (!gameAssetRoot || !relPath.startsWith(gameAssetRoot + "/")) {
+            return new Response("Not Found", { status: 404 });
+          }
+          if (req.method !== "GET" && req.method !== "HEAD") {
+            return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+          }
+          relPath = relPath.slice(gameAssetRoot.length);
+          const dir = relPath.split("/")[1];
+          if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs") {
+            return new Response("Forbidden", { status: 403 });
+          }
+        }
         // Keep older versioned clients on the regular static allowlist.
         if (/^\/v[234]\//.test(relPath)) relPath = relPath.slice(3);
         // The admin shell uses a release-specific path so browser and CDN
@@ -894,6 +910,14 @@ export async function createGameServer(overrides = {}) {
             let html = await file.text();
             if (relPath === "/admin.html" && serverVersion.commit) {
               html = html.replace('src="admin.js"', 'src="/admin-ui/' + serverVersion.commit + '/admin.js"');
+            }
+            if (relPath === "/game.html" && gameAssetRoot) {
+              // Both the unversioned source and old release templates resolve
+              // every game import through this release prefix, not a fixed /v4/.
+              html = html.replace(/(["'])(?:\/v4\/|\.\/)?(game3d|shared|css)\//g,
+                (_, quote, dir) => quote + gameAssetRoot + "/" + dir + "/");
+              html = html.replace('"/auto-shop/": "/customs/"',
+                `"/auto-shop/": "/customs/", "${gameAssetRoot}/auto-shop/": "${gameAssetRoot}/customs/"`);
             }
             const gameConfig = {
               version: config.gameVersion,
