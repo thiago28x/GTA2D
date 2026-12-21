@@ -109,11 +109,15 @@ export function buildFloridaSuburban(recipe, textures) {
     }
   }
 
+  const shutterMat=createPixelMaterial(p.door);
   for(const [i,x,y,w,h] of layout.windows){
     const room=layout.parts[i];
     const win=createWindow({width:w,height:h,frameColor:p.trim,glassColor:"#71a6b0",hasAC:false});
     win.position.set(x,y,room.d/2+.007);
     groups[i].add(win);
+    // Accent shutters flank each front window, matching the front door.
+    for(const side of [-1,1])
+      box(groups[i],.26,h*.94,.05,x+side*(w/2+.17),y,room.d/2+.03,shutterMat);
   }
   // Breezy windows on the side of the main living space.
   for(const side of [-1,1]){
