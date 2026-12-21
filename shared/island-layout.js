@@ -100,6 +100,7 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   const factor = scale * (recipe?.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, z = 0;
   if (arch === "bluthsFrozenBanana") ({ bodyWidth: w, bodyDepth: d } = recipe.dimensions);
+  if (recipe?.beachKiosk) ({ bodyWidth: w, bodyDepth: d, bodyOffsetZ: z } = recipe.beachKiosk);
   if (arch === "landmark" && recipe.landmark?.variant === "oceanView") [w,d] = [8.6,4.8];
   if (arch === "mansion") {
     const depth = { colonial:28, spanish:29, modern:30, mega:33 }[recipe.mansion?.variant] ?? 27;
@@ -129,6 +130,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     halfD: d ? d*factor/2 : size.radiusZ,
     offsetZ: z*factor,
   };
+  if (recipe?.beachKiosk) {
+    size.shopDriveShape = size.body;
+    size.skipLegacyParking = true;
+  }
   if (arch === "bluthsFrozenBanana") {
     // The sign and open menu shutters affect the editor bounds, not the drive lane.
     const counterFront = 1.58;
@@ -403,6 +408,10 @@ function lotSize(recipe, scale) {
   }
   if (arch === "waveMall") {
     const w = WAVE_MALL.width * effectiveScale, d = WAVE_MALL.depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  if (recipe?.beachKiosk) {
+    const w = recipe.beachKiosk.width * effectiveScale, d = recipe.beachKiosk.depth * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
   }
   if (arch === "travisMotorhome" || arch === "payNSpray" || arch === "bluthsFrozenBanana") {
@@ -975,7 +984,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       // parented to the lot). Curated district frontage stays car-free unless
       // parking is authored explicitly, so narrow verges remain clear.
       if (entry.roadGen || entry.id?.startsWith("fd-") || map?.regionId === RUST_HARBOR_ID
-          || sz.archetype === "bluthsFrozenBanana" || getMangroveAsset(entry.assetType)) continue;
+          || sz.skipLegacyParking || sz.archetype === "bluthsFrozenBanana" || getMangroveAsset(entry.assetType)) continue;
 
       if (HOUSE_ARCHETYPES.has(sz.archetype)) {
         addHouseBackyardSpot(x, z, rotY, sz);

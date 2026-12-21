@@ -441,6 +441,12 @@ function recipeFootprint(assetType, seed, scale) {
   const cfg = recipe[cfgKey];
   const factor = scale * (recipe.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, offsetZ = 0;
+  if (recipe.beachKiosk) {
+    const { width, depth, bodyWidth, bodyDepth, bodyOffsetZ } = recipe.beachKiosk;
+    return { w: width * factor, d: depth * factor, halfW: width * factor / 2,
+      halfD: depth * factor / 2, offsetZ: 0, arch, recipe, flat: false,
+      parts: [{ x: 0, z: bodyOffsetZ * factor, halfW: bodyWidth * factor / 2, halfD: bodyDepth * factor / 2 }] };
+  }
   if (arch === "landmark" && recipe.landmark?.variant === "oceanView") [w, d] = [8.6, 4.8];
   if (arch === "mansion") {
     const depth = { colonial: 28, spanish: 29, modern: 30, mega: 33 }[recipe.mansion?.variant] ?? 27;

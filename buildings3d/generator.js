@@ -36,6 +36,7 @@ import { buildFlamingoTurf } from "./archetypes/flamingoTurf.js";
 import { buildMidnightBar } from "./archetypes/midnightBar.js";
 import { buildParWars } from "./archetypes/parWars.js";
 import { buildPeelStop } from "./archetypes/peelStop.js";
+import { buildBadCoconut, buildBurnNotice, buildLastResort } from "./archetypes/beachKiosks.js";
 import { buildBluthsFrozenBanana } from "./archetypes/bluthsFrozenBanana.js";
 import { buildGatorCrossing } from "./archetypes/gatorCrossing.js";
 import { buildFloridaSuburban } from "./archetypes/floridaSuburban.js";
@@ -113,6 +114,9 @@ const ARCHETYPE_BUILDERS = {
   sunshineStuntLot: buildSunshineStuntLot,
   peelStop: buildPeelStop,
   bluthsFrozenBanana: buildBluthsFrozenBanana,
+  badCoconut: buildBadCoconut,
+  burnNotice: buildBurnNotice,
+  lastResort: buildLastResort,
   gatorCrossing: buildGatorCrossing,
   floridaSuburban: buildFloridaSuburban,
   gatorGals: buildGatorGals,
