@@ -627,6 +627,7 @@ export const PRESETS = {
   cypress_screen_court: floridaFamilyHome("cypressCourt", "Cypress Screen Court", 7612),
   kingfisher_split: floridaFamilyHome("kingfisherSplit", "Kingfisher Split", 7613),
   buttonwood_bend: floridaFamilyHome("buttonwoodBend", "Buttonwood Bend", 7614),
+  evergreen_family_house: floridaFamilyHome("evergreenFamilyHouse", "Evergreen Family House", 7615),
 
   ref6: {
     archetype: "bungalow",

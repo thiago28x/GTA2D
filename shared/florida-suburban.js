@@ -2,11 +2,12 @@ import { layout as jacarandaRanch } from "./jacaranda-ranch.js";
 import { layout as cypressCourt } from "./cypress-court.js";
 import { layout as kingfisherSplit } from "./kingfisher-split.js";
 import { layout as buttonwoodBend } from "./buttonwood-bend.js";
+import { layout as evergreenFamilyHouse } from "./evergreen-family-house.js";
 
 // Label and palette live in the building preset. Keep these dimensions shared
 // by the renderer, editor ground resolver and authoritative collision.
 export const FLORIDA_HOME_LAYOUTS = {
-  jacarandaRanch, cypressCourt, kingfisherSplit, buttonwoodBend,
+  jacarandaRanch, cypressCourt, kingfisherSplit, buttonwoodBend, evergreenFamilyHouse,
   biscayne: {
     lot: [14.8,13.1],
     parts: [
@@ -62,7 +63,7 @@ export function suburbanLayout(recipe) {
 }
 
 export function suburbanPartBoxes(layout, scale = 1) {
-  return layout.parts.map(({x,z,w,d,heading=0})=>({
+  return [...layout.parts, ...(layout.projections ?? [])].map(({x,z,w,d,heading=0})=>({
     x:x*scale,z:z*scale,halfW:w*scale/2,halfD:d*scale/2,heading,
   }));
 }
@@ -79,7 +80,7 @@ export function suburbanBodyBounds(layout) {
 
 // Keep the facade and the shared driveway resolver on the same garage spec.
 export function suburbanGarageBays(garage) {
-  if (garage.bays !== 2) return [{ x: 0, w: 2.69, h: 2.02 }];
+  if (garage.bays !== 2) return [{ x: 0, w: garage.doorW ?? 2.69, h: 2.02 }];
   const w = (garage.w - 1.02) / 2;
   const x = (w + .34) / 2;
   return [{ x: -x, w, h: 2.12 }, { x, w, h: 2.12 }];
@@ -91,7 +92,7 @@ export function suburbanDrive(layout) {
   const dx=Math.sin(heading),dz=Math.cos(heading);
   const near=garage.d/2+.015;
   // Leave a little space at the end so the angled driveway never paints a neighbour's lot.
-  const halfW = garage.bays === 2 ? garage.w / 2 - .22 : 1.56;
+  const halfW = garage.bays === 2 ? garage.w / 2 - .22 : Math.max(1.56, (garage.doorW ?? 0) / 2 + .10);
   let far = (layout.lot[1]/2-.56-garage.z)/dz;
   if (garage.bays === 2) {
     far -= Math.abs(dx) * halfW / dz;

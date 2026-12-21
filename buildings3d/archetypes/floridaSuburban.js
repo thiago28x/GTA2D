@@ -10,8 +10,9 @@ import { detail as jacarandaRanch } from "./jacarandaRanch.js";
 import { detail as cypressCourt } from "./cypressCourt.js";
 import { detail as kingfisherSplit } from "./kingfisherSplit.js";
 import { detail as buttonwoodBend } from "./buttonwoodBend.js";
+import { detail as evergreenFamilyHouse } from "./evergreenFamilyHouse.js";
 
-const NEW_HOMES = { jacarandaRanch, cypressCourt, kingfisherSplit, buttonwoodBend };
+const NEW_HOMES = { jacarandaRanch, cypressCourt, kingfisherSplit, buttonwoodBend, evergreenFamilyHouse };
 
 export function buildFloridaSuburban(recipe, textures) {
   const layout=suburbanLayout(recipe);
@@ -25,19 +26,21 @@ export function buildFloridaSuburban(recipe, textures) {
   const [lotW,lotD]=layout.lot;
   const slab=.14;
 
-  const tex=(create,tone,n)=>{
-    const t=create(tone,seed+n);
+  const tex=(create,tone,n,options)=>{
+    const t=create(tone,seed+n,options);
     textures.push(t);
     return createPixelMaterial(t);
   };
-  const wall=tex(createConcreteTexture,p.wall,11);
-  const wingWall=tex(createConcreteTexture,p.wing,12);
-  const shingle=tex(createShingleTexture,p.roof,23);
+  const wallFinish=layout.seamlessWalls ? { joints: false } : undefined;
+  const wall=tex(createConcreteTexture,p.wall,11,wallFinish);
+  const wingWall=tex(createConcreteTexture,p.wing,12,wallFinish);
+  const shingle=tex(createShingleTexture,p.roof,23,{ contrast: layout.shingleContrast });
   const slabMat=tex(createConcreteTexture,"#c0b5a2",32);
   const grass=tex(createGrassTexture,"#6caa49",35);
   const drive=tex(createDrivewayTexture,"#c8c1ad",36);
   const mat=createPixelMaterial;
   const trim=mat(p.trim);
+  const roofEdge=p.roofEdge ? mat(p.roofEdge) : trim;
   const doorSlats=createPixelMaterial(p.garage);
   const garageRim=createPixelMaterial("#5a6261");
   const screen=createPixelMaterial("#2f5c60");
@@ -81,7 +84,7 @@ export function buildFloridaSuburban(recipe, textures) {
     box(local,w+.095,slab,d+.09,0,slab/2,0,slabMat).userData.footing="slab";
     const side=role==="main"?wall:wingWall;
     if (role !== "lanai") box(local,w,h,d,0,slab+h/2,0,role==="screen"?darkScreen:side);
-    const options={width:w,depth:d,ridgeHeight:ridge,roofMaterial:shingle,trimMaterial:trim,tileWorldSize:1.6};
+    const options={width:w,depth:d,ridgeHeight:ridge,roofMaterial:shingle,trimMaterial:roofEdge,tileWorldSize:1.6};
     const shape=part.roof ?? (heading ? "gableZ" : "hip");
     const roof=shape==="shed"
       ? createLeanToRoof({...options,width:w+.46,depth:d+.46,slopeDrop:ridge,
@@ -122,18 +125,18 @@ export function buildFloridaSuburban(recipe, textures) {
         }
         continue;
       }
-      const doorW=2.69,doorH=2.02;
+      const { w: doorW, h: doorH }=suburbanGarageBays(part)[0];
       box(local,doorW+.2,doorH+.12,.10,0,slab+doorH/2+.055,front+.015,garageRim);
       const mainDoor=box(local,doorW,doorH,.075,0,slab+doorH/2,front+.073,doorSlats);
       mainDoor.name="Closed sectional garage door";
       for(let y=.38;y<1.88;y+=.33) box(local,doorW-.06,.025,.024,0,slab+y,front+.118,garageRim);
       const frontGlass=[-.92,-.46,0,.46,.92];
-      for(const wx of frontGlass){
+      if (!part.plainDoor) for(const wx of frontGlass){
         box(local,.35,.25,.024,wx,slab+1.74,front+.118,trim);
         box(local,.29,.192,.018,wx,slab+1.74,front+.132,glass);
       }
       box(local,.115,.045,.045,0,slab+.39,front+.144,garageRim);
-      for(const sx of [-1,1]) {
+      if (!part.plainDoor) for(const sx of [-1,1]) {
         box(local,.13,.23,.126,sx*1.57,1.93,front+.067,garageRim);
         box(local,.091,.13,.128,sx*1.57,1.91,front+.092,trim);
       }
@@ -177,25 +180,28 @@ export function buildFloridaSuburban(recipe, textures) {
     addViceKeyWallDetail(groups[i], recipe.exteriorLook, x, y - h * .5 - .29, layout.parts[i].d * .5, w * .78);
   }
 
-  const [entryX,entryZ,canopyY,canopyD,canopyShape]=layout.entry;
-  const door=createFrontDoor({width:1.04,height:1.99,doorColor:p.door,frameColor:p.trim,hasAwning:false});
-  door.position.set(entryX,slab,entryZ+.018);
-  root.add(door);
-  const canopyW=2.04;
-  if(canopyShape==="hip"){
-    const porch=createHipRoof({width:canopyW,depth:canopyD,ridgeHeight:.31,
-      overhang:.15,roofMaterial:shingle,trimMaterial:trim});
-    porch.position.set(entryX,canopyY,entryZ+canopyD*.46);
-    root.add(porch);
-  } else {
-    box(root,canopyW,.18,canopyD,entryX,canopyY,entryZ+canopyD*.47,trim);
-    box(root,canopyW-.06,.09,canopyD,entryX,canopyY+.09,entryZ+canopyD*.49,shingle);
-  }
-  for(const side of [-1,1]) box(root,.105,canopyY-.22,.105,entryX+side*.87,(canopyY+.14)/2,entryZ+canopyD*.87,trim);
+  const [entryX]=layout.entry;
+  if (!layout.customEntry) {
+    const [,entryZ,canopyY,canopyD,canopyShape]=layout.entry;
+    const door=createFrontDoor({width:1.04,height:1.99,doorColor:p.door,frameColor:p.trim,hasAwning:false});
+    door.position.set(entryX,slab,entryZ+.018);
+    root.add(door);
+    const canopyW=2.04;
+    if(canopyShape==="hip"){
+      const porch=createHipRoof({width:canopyW,depth:canopyD,ridgeHeight:.31,
+        overhang:.15,roofMaterial:shingle,trimMaterial:trim});
+      porch.position.set(entryX,canopyY,entryZ+canopyD*.46);
+      root.add(porch);
+    } else {
+      box(root,canopyW,.18,canopyD,entryX,canopyY,entryZ+canopyD*.47,trim);
+      box(root,canopyW-.06,.09,canopyD,entryX,canopyY+.09,entryZ+canopyD*.49,shingle);
+    }
+    for(const side of [-1,1]) box(root,.105,canopyY-.22,.105,entryX+side*.87,(canopyY+.14)/2,entryZ+canopyD*.87,trim);
 
-  // Entry paths do not meet or cross a garage lane; the U-plan retains its own court.
-  const walkLen=Math.min(3.02,lotD/2-entryZ-1.07);
-  if (walkLen > .1) ground(yard,1.07,.042,walkLen,entryX,.01,entryZ+walkLen/2+.26,slabMat).userData.keepPad=true;
+    // Entry paths do not meet or cross a garage lane; the U-plan retains its own court.
+    const walkLen=Math.min(3.02,lotD/2-entryZ-1.07);
+    if (walkLen > .1) ground(yard,1.07,.042,walkLen,entryX,.01,entryZ+walkLen/2+.26,slabMat).userData.keepPad=true;
+  }
   if(recipe.suburban==="suncoast"){
     ground(yard,2.76,.045,2.95,-.06,.012,.93,slabMat).userData.keepPad=true;
     const breeze=createPixelMaterial("#dddbc3");
