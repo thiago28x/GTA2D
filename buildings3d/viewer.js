@@ -330,7 +330,7 @@ function fitViewToBounds(bounds) {
   const center = bounds.getCenter(new THREE.Vector3());
   const radius = bounds.getSize(new THREE.Vector3()).length() / 2 + 0.6;
   const aspect = renderer.canvas.clientWidth / Math.max(1, renderer.canvas.clientHeight);
-  const zoom = Math.max(0.05, Math.min(2.4, (5.8 * Math.min(1, aspect)) / radius));
+  const zoom = Math.max(0.05, Math.min(2.8, (7.2 * Math.min(1, aspect)) / radius));
   renderer.setView(zoom, center.y, center.x, center.z);
 }
 
@@ -613,8 +613,19 @@ els.saveBuildingScaleBtn.addEventListener("click", () => {
   }
 });
 
+const LAST_MODEL_KEY = "buildings3d.lastModel";
+function saveLastModel() {
+  try {
+    window.localStorage.setItem(LAST_MODEL_KEY, JSON.stringify({
+      value: els.presetSelect.value,
+      seed: Math.max(1, parseInt(els.seedInput.value, 10) || 1),
+    }));
+  } catch { /* private mode */ }
+}
+
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
+  saveLastModel();
   if (key.startsWith("rh:") || key.startsWith("mb:")) {
     studioParkingPreset = null;
     syncBuildingMenuSelection(key);
@@ -679,7 +690,7 @@ els.signTextInput.addEventListener("input", () => {
 
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
-  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); return; }
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); saveLastModel(); return; }
   if (els.presetSelect.value.startsWith("detailed:")) {
     els.seedInput.value = seed;
     els.presetSelect.dispatchEvent(new Event("change"));
@@ -691,6 +702,7 @@ els.randomStyleBtn.addEventListener("click", () => {
     currentRecipe = seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed);
     currentRecipe.modelScale = modelScale;
     syncUIFromRecipe(currentRecipe);
+    saveLastModel();
     rebuildHouse();
     return;
   }
@@ -698,12 +710,14 @@ els.randomStyleBtn.addEventListener("click", () => {
       currentRecipe.burger?.format === "express") {
     currentRecipe.seed = seed;
     syncUIFromRecipe(currentRecipe);
+    saveLastModel();
     rebuildHouse();
     return;
   }
   currentRecipe = generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
+  saveLastModel();
   rebuildHouse();
 });
 
@@ -718,7 +732,8 @@ els.randomAnyBtn.addEventListener("click", () => {
 
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
-  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); return; }
+  saveLastModel();
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); saveLastModel(); return; }
   if (els.presetSelect.value.startsWith("detailed:")) {
     els.presetSelect.dispatchEvent(new Event("change"));
     return;
@@ -805,9 +820,21 @@ window.addEventListener("resize", () => {
   renderer.render();
 });
 
-// Initial build
-syncUIFromRecipe(currentRecipe);
-rebuildHouse();
+// Initial build: reopen the last viewed model when there is one.
+{
+  let last = null;
+  try { last = JSON.parse(window.localStorage.getItem(LAST_MODEL_KEY) || "null"); } catch { /* private mode */ }
+  const known = last && [...els.presetSelect.options].some((o) => o.value === last.value);
+  if (known && last.value !== els.presetSelect.value) {
+    if (Number.isFinite(last.seed)) els.seedInput.value = Math.max(1, last.seed);
+    els.presetSelect.value = last.value;
+    els.presetSelect.dispatchEvent(new Event("change"));
+  } else {
+    if (known && Number.isFinite(last.seed)) els.seedInput.value = Math.max(1, last.seed);
+    syncUIFromRecipe(currentRecipe);
+    rebuildHouse();
+  }
+}
 
 // Reuse the game room and keep the current exterior intact while browsing.
 const room = new InteriorWorld(renderer.scene);
