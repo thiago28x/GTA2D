@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
 import { routinePose } from "../shared/interior-life.js";
+import { applyDancePose, dancerTiming } from "./interior-dance.js";
 
 function handProp(built, routine) {
   if (routine !== "sip" && routine !== "pour") return null;
@@ -29,7 +30,8 @@ export class InteriorPeople {
       built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
       built.group.rotation.y = actor.heading;
       parent.add(built.group);
-      return {actor,built,prop:handProp(built,actor.routine),speakingUntil:0};
+      const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
+      return {actor,built,prop:handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0};
     });
   }
 
@@ -39,17 +41,27 @@ export class InteriorPeople {
     const {actor} = entry;
     const turn = Math.atan2(player.x-actor.x,player.z-actor.z)-actor.heading;
     entry.look = THREE.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-.97,.97);
+    if (this.time >= entry.speakingUntil) entry.speakingFrom = this.time;
     entry.speakingUntil = this.time+2.6;
   }
 
   tick(time) {
     this.time = time;
-    this.actors.forEach(({actor,built,look,speakingUntil},i) => {
+    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil},i) => {
       const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
       const p = built.parts;
       built.setPose("idle",time+i);
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
+      if (dance) {
+        const reply = responding ? Math.min(1,(time-speakingFrom)/.25,(speakingUntil-time)/.3) : 0;
+        applyDancePose(p,dance,time,1-reply,responding);
+        if (responding) {
+          p.leftArmPivot.rotation.x -= reply*(.7+.19*Math.sin(time*5));
+          p.leftElbow.rotation.x -= .32*reply;
+        }
+        return;
+      }
       if (seated) {
         p.bodyPivot.position.y = .083 + .012*Math.sin(time*2+i);
         p.leftLegPivot.rotation.x = p.rightLegPivot.rotation.x = -1.49;
