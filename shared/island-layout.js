@@ -23,6 +23,7 @@ import {
   pickVehicleForParkingSpot,
 } from "./parking-spots.js";
 import { addAuthoredPierParking } from "./pier-parking.js";
+import { faceBerthOffshore, pierSeawardSign } from "./pier-shore.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
@@ -1282,15 +1283,8 @@ function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
     const side = rng() < 0.5 ? -1 : 1;
     const jitter = (rng() - 0.5) * 0.14;
     if (authoredPierIds.has(pier.id)) continue;
-    // An authored pier can be rotated end-for-end. Probe beyond both deck
-    // ends (where the deck itself cannot count as land) for its shore end.
-    const shoreHits = sign => [1, 3, 5, 8, 11].reduce((hits, beyond) => {
-      const d = (pier.length / 2 + beyond) * sign;
-      return hits + Number(isOnLandOrBridge(pier.x + s * d, pier.zCenter + c * d, 0, map));
-    }, 0);
-    const out = shoreHits(1) > shoreHits(-1) ? -1 : 1;
+    const out = pierSeawardSign(pier, map);
     const yaw = pier.rotY + (out < 0 ? Math.PI : 0) + jitter;
-    const heading = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     // Put the berth toward the open-water end, parallel to the pier.
     let spot;
     for (const along of [pier.length * 0.15 + 1, pier.length * 0.42]) {
@@ -1301,6 +1295,7 @@ function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
         if (isOnLandOrBridge(x, z, 0, map)) continue;
         if (moorings.some(other => Math.hypot(other.x - x, other.z - z) <
           radius + (other.modelId === "seaplane" ? 3.2 : isSeaplaneParkingModel(getVehicleSpec(other.modelId)) ? 3.75 : getVehicleSpec(other.modelId).radius) + 0.3)) continue;
+        const { heading } = faceBerthOffshore({ x, z, heading: yaw }, map);
         spot = { modelId, colorHex: colorHex ?? null, x, z, heading: Math.round(heading * 1000) / 1000 };
         break;
       }

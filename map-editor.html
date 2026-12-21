@@ -1231,7 +1231,7 @@ void refreshEditorErrors();
   <div class="parking-dialog-body">
     <section class="parking-dialog-card" aria-label="Parking spots">
       <h3 id="parkingListTitle">Parking spots</h3>
-      <p id="parkingSurfaceNote" hidden>Boats and seaplanes only. Berths must be clear of land, bridges and the pier deck.</p>
+      <p id="parkingSurfaceNote" hidden>Boats and seaplanes face open water automatically. Keep their berths clear of land, bridges and the pier deck.</p>
       <p id="parkingFeedback" role="status" hidden></p>
       <div class="parking-row" style="align-items:center;justify-content:space-between;margin-top:0">
         <span id="parkingSourceBadge" style="font-size:10px;color:#9eb3c9">No spots</span>
@@ -1338,7 +1338,7 @@ import {
   seedRoadPathsFromLegacy,
 } from "./shared/road-network.js";
 import {
-  getIslandPolygon, onCustomLand,
+  getIslandPolygon, getPierDefs, PIER_PRESETS, onCustomLand,
   isPointInPolygon2D,
   distanceToPolygonEdges2D,
 } from "./shared/island-math.js";
@@ -1365,11 +1365,12 @@ import {
 } from "./shared/island-map-schema.js";
 
 import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
-import { isPierParkingClear, parkingFootprintsOverlap, pierParkingSize } from "./shared/pier-parking.js";
+import { facingPierBerth, isPierParkingClear, parkingFootprintsOverlap, pierParkingPose, pierParkingSize } from "./shared/pier-parking.js";
 import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
 import { createMapParkingMove, mapToParkingOffset } from "./game3d/editor-parking-move.js";
-import { makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
+import { alignNewPierToShore, pierSeawardSign } from "./shared/pier-shore.js";
+import { makePierDirectionArrow, makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
 
 const $ = (id) => document.getElementById(id);
 let parkingManager, parkingQuick, parkingMove;
@@ -4143,6 +4144,7 @@ function snapValue(v) {
 let placing = null;
 let placingPreview = null; // ghost mesh of the selected asset, following the cursor while placing
 let previewPads = [];
+let placingPierAnchor = null;
 let placingPreviewSeed = 1; // reused on click so the placed asset matches the preview
 let placingPreviewRotY = 0;
 let drag = null;
@@ -6486,8 +6488,8 @@ canvas.addEventListener("pointerdown", (e) => {
   if (placing && e.button === 0) {
     const p = placementPoint(e);
     if (p) {
-      const x = snapValue(p.x), z = snapValue(p.z);
-      const map = { terrain: currentTerrain, roads: currentRoads };
+      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const { x, z, rotY } = assetPlacementPose(p, map);
       if (placing.surface === "water" && isOnLandOrBridge(x, z, 0, map)) {
         setStatus("Water props can only be placed in open water.");
         return;
@@ -6543,7 +6545,7 @@ canvas.addEventListener("pointerdown", (e) => {
       } else rec = addAssetObject(placing.type, placingPreviewSeed, null);
       if (!rec) return;
       rec.obj.position.set(x, rec.obj.position.y, z);
-      rec.obj.rotation.y = placingPreviewRotY;
+      rec.obj.rotation.y = rotY;
       rec.original = snapshotTransform(rec.obj);
       selection.clear(); selection.add(rec.id);
       refreshList(); refreshSelectionUI(); pushHistory();
@@ -6643,10 +6645,9 @@ canvas.addEventListener("pointermove", (e) => {
   if (placing && placingPreview) {
     const p = placementPoint(e);
     if (p) {
-      placingPreview.position.x = snapValue(p.x);
-      placingPreview.position.z = snapValue(p.z);
+      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      applyAssetPlacementPreview(p, map);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
-      const map = { terrain: currentTerrain, roads: currentRoads };
       const blocked = placing.surface === "road"
         ? !isOnLandOrBridge(previewX, previewZ, 0, map)
         : placing.surface === "water"
@@ -6663,6 +6664,7 @@ canvas.addEventListener("pointermove", (e) => {
       else if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
     } else {
       placingPreview.visible = false;
+      placingPierArrow.visible = false;
     }
   }
   if (!drag) {
@@ -6940,6 +6942,8 @@ canvas.addEventListener("dblclick", (e) => {
 
 // ---------- palette ----------
 function clearPlacingPreview() {
+  placingPierArrow.visible = false;
+  placingPierAnchor = null;
   if (!placingPreview) return;
   placingPreview.traverse((node) => {
     if (!node.isMesh) return;
@@ -6956,6 +6960,26 @@ function fitPreviewPads() {
   if (placingPreview.userData.fitFoundation) placingPreview.position.y = fitHouseFoundation(placingPreview,map);
   else if (previewPads.some(p => p.userData.lawn)) placingPreview.position.y = landHeight(x,z,map);
   updatePads(previewPads, padLand, undefined, map);
+}
+
+function assetPlacementPose(point, map) {
+  const x = snapValue(point.x), z = snapValue(point.z);
+  const spec = PIER_PRESETS[placing?.type];
+  const aligned = spec && alignNewPierToShore(x, z, spec, map);
+  return aligned ? { ...aligned, rotY: aligned.rotY + placingPreviewRotY } : { x, z, rotY: placingPreviewRotY };
+}
+
+function applyAssetPlacementPreview(point, map) {
+  const pose = assetPlacementPose(point, map);
+  placingPreview.position.x = pose.x;
+  placingPreview.position.z = pose.z;
+  placingPreview.rotation.y = pose.rotY;
+  const spec = PIER_PRESETS[placing?.type];
+  if (spec) {
+    placingPierAnchor = point;
+    showPierArrow(placingPierArrow, { ...spec, x: pose.x, zCenter: pose.z, rotY: pose.rotY },
+      placingPreview.position.y, map);
+  }
 }
 
 function refreshPlacingPreview(at) {
@@ -6988,8 +7012,7 @@ function refreshPlacingPreview(at) {
   });
   const anchor = at || prevPos;
   if (anchor) {
-    placingPreview.position.x = anchor.x;
-    placingPreview.position.z = anchor.z;
+    applyAssetPlacementPreview(anchor, { regionId: activeMapId, terrain: currentTerrain });
     placingPreview.visible = true;
     if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, { terrain: currentTerrain, roads: currentRoads });
   } else {
@@ -7008,9 +7031,12 @@ function setPlacing(def, btn) {
   if (def) refreshPlacingPreview();
   else clearPlacingPreview();
   updateGizmo();
+  refreshParkingOverlay();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
   document.querySelectorAll("#paletteBody button, #foliagePaletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
-  if (def) setStatus(def.surface === "water"
+  if (def) setStatus(PIER_PRESETS[def.type]
+    ? `Placing: ${def.label}. Snaps to shore. Q/E adjusts the angle, Esc cancels.`
+    : def.surface === "water"
     ? `Placing: ${def.label}. Click open water. Shift+click = more, Esc = cancel.`
     : def.category === "beach"
     ? `Placing: ${def.label}. Beach terrain only. Shift+click = more, Esc = cancel.`
@@ -7545,7 +7571,7 @@ let parkingLayoutKey = "";
 // Editing a spot can change the seeded choices for later spots. Use the same
 // placement pass as loading the map, but only replace changed vehicle meshes.
 function parkingKey(map) {
-  const activeBerths = map.objects.some(o => !o.deleted && isPierParkingTarget(o) && o.parkingSpots?.length);
+  const activeBerths = map.objects.some(o => isPierParkingTarget(o));
   const entries = map.objects.filter(o =>
     o.parkingSpots || getPresetRecipeForAssetType(o.assetType)?.defaultParkingSpots || (activeBerths && isPierParkingTarget(o))
   ).map(o => [o.id, o.assetType, o.deleted, o.pos, o.rotY, o.scale, o.parkingSpots]);
@@ -7613,8 +7639,9 @@ function refreshParkingPreviewState() {
   const spot = effectiveSpotsForRecord(rec)[(parkingManager?.activeIndex ?? 0)];
   const line = $("parkingPreviewState");
   if (!spot) { line.textContent = ""; return; }
-  const pose = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
-  if (isPierParkingTarget(rec) && !isPierParkingClear(pose, pierParkingSize(spot), serializeState())) {
+  const water = isPierParkingTarget(rec), map = water ? serializeState() : null;
+  const pose = parkingSpotPose(rec, spot, map);
+  if (water && !isPierParkingClear(pose, pierParkingSize(spot), map)) {
     line.textContent = "Blocked or on dry ground. Reposition in open water.";
     return;
   }
@@ -7660,6 +7687,22 @@ function refreshParkingSpotsUI(rec) {
   parkingManager?.refresh(rec);
 }
 
+const placingPierArrow = makePierDirectionArrow();
+const selectedPierArrow = makePierDirectionArrow();
+view.scene.add(placingPierArrow, selectedPierArrow);
+
+function showPierArrow(arrow, pier, y, map) {
+  const heading = pier.rotY + (pierSeawardSign(pier, map) < 0 ? Math.PI : 0);
+  const nearTip = Math.max(0, pier.length / 2 - 1.5);
+  arrow.position.set(pier.x + Math.sin(heading) * nearTip, y + .34, pier.zCenter + Math.cos(heading) * nearTip);
+  arrow.rotation.y = heading;
+  arrow.visible = true;
+}
+
+function parkingSpotPose(rec, spot, map, transform = snapshotMapTransform(rec.obj)) {
+  return isPierParkingTarget(rec) ? pierParkingPose(transform, spot, map) : localOffsetToWorldSpot(transform, spot);
+}
+
 const parkingOverlayGroup = new THREE.Group();
 parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
@@ -7685,6 +7728,13 @@ function refreshParkingOverlay() {
   clearParkingSpotMeshes(parkingOverlayGroup);
   const selRec = selectedParkingTarget();
   const toDraw = parkingManager?.showAll ? [...records.values()] : selRec ? [selRec] : [];
+  const coast = { regionId: activeMapId, terrain: currentTerrain };
+  selectedPierArrow.visible = false;
+  if (!placing && editorMode === "objects" && isPierParkingTarget(selRec)) {
+    const entry = { ...selRec, ...snapshotMapTransform(selRec.obj) };
+    const pier = getPierDefs({ ...coast, objects: [entry] }, true).find(p => p.id === entry.id);
+    if (pier) showPierArrow(selectedPierArrow, pier, selRec.obj.position.y, coast);
+  }
   for (const rec of toDraw) {
     if (parkingManager?.showAll && selRec && isPierParkingTarget(rec) !== isPierParkingTarget(selRec)) continue;
     if (!rec || rec.deleted) continue;
@@ -7694,7 +7744,7 @@ function refreshParkingOverlay() {
     const entry = { pos: t.pos, rotY: t.rotY, scale: t.scale };
     const isSel = selRec && rec.id === selRec.id;
     for (let i = 0; i < spots.length; i++) {
-      const worldPose = localOffsetToWorldSpot(entry, spots[i]);
+      const worldPose = parkingSpotPose(rec, spots[i], coast, entry);
       const isActive = isSel && i === (parkingManager?.activeIndex ?? 0);
       const water = isPierParkingTarget(rec);
       const y = water ? OCEAN_SURFACE_Y : landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain });
@@ -7715,7 +7765,7 @@ function parkingPoint(e, water) {
 }
 
 function quickParkingClear(rec, spot, map, onRoad = null) {
-  const pose = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
+  const pose = parkingSpotPose(rec, spot, map);
   if (isPierParkingTarget(rec)) return isPierParkingClear(pose, pierParkingSize(spot), map);
   const { width, length } = parkingSpotStyle(spot);
   const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
@@ -7769,11 +7819,12 @@ function addQuickParkingAt(e) {
   let n = spots.length + 1;
   while (ids.has("spot-" + n)) n++;
   const nearest = spots.find(spot => spot.offset);
-  const headingOffset = nearest?.headingOffset ?? 0;
-  const spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
+  const headingOffset = water ? 0 : nearest?.headingOffset ?? 0;
+  let spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
     allowedCategories: [water ? "watercraft" : "commercial"], allowedModels: [],
     spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
   const map = serializeState();
+  if (water) spot = facingPierBerth(t, spot, map);
   if (offset.some(n => !Number.isFinite(n) || Math.abs(n) > 80) || !quickParkingClear(rec, spot, map)) {
     setStatus(water ? "A berth needs open water clear of land, bridges and the pier. Try another point." :
       "Choose clear ground off the road near this building.");
@@ -7843,15 +7894,16 @@ function parkingMoveContext(owner, spot) {
   return {
     map, transform, water, style: sizeFor(spot), onRoad: water ? null : createRoadPavementTest(map),
     others: effectiveSpotsForRecord(owner).filter(s => s.id !== spot.id).map(s => ({
-      pose: localOffsetToWorldSpot(transform, s), style: sizeFor(s),
+      pose: parkingSpotPose(owner, s, map, transform), style: sizeFor(s),
     })),
   };
 }
 
 function evaluateParkingMove(owner, original, x, z, ctx) {
   const offset = mapToParkingOffset(ctx.transform, x, z);
-  const spot = { ...original, offset };
-  const pose = localOffsetToWorldSpot(ctx.transform, spot);
+  const moved = { ...original, offset };
+  const spot = ctx.water ? facingPierBerth(ctx.transform, moved, ctx.map) : moved;
+  const pose = parkingSpotPose(owner, spot, ctx.map, ctx.transform);
   const y = ctx.water ? OCEAN_SURFACE_Y : landHeight(pose.x, pose.z, ctx.map);
   const inRange = offset.every(n => Number.isFinite(n) && Math.abs(n) <= 80);
   const blocked = inRange && ctx.others.some(other => parkingFootprintsOverlap(pose, ctx.style, other.pose, other.style, 0.15));
@@ -8212,7 +8264,8 @@ function applyKeyboardRotation(degrees, preview) {
   if (preview) {
     if (!placing || !placingPreview) return false;
     placingPreviewRotY -= THREE.MathUtils.degToRad(degrees);
-    placingPreview.rotation.y = placingPreviewRotY;
+    if (placingPierAnchor) applyAssetPlacementPreview(placingPierAnchor, { regionId: activeMapId, terrain: currentTerrain });
+    else placingPreview.rotation.y = placingPreviewRotY;
     if (previewPads.length || placingPreview.userData.fitFoundation) fitPreviewPads();
   } else if (!rotateSelection(degrees)) return false;
   updateGizmo();

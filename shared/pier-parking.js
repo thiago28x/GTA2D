@@ -5,6 +5,7 @@ import {
 } from "./parking-spots.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import { getYacht } from "./yachts.js";
+import { faceBerthOffshore, pierSeawardSign } from "./pier-shore.js";
 
 function boatSize(spec) {
   const yacht = getYacht(spec.id);
@@ -49,6 +50,15 @@ export function isPierParkingClear(pose, size, map) {
   return true;
 }
 
+export function pierParkingPose(entry, spot, map) {
+  return faceBerthOffshore(localOffsetToWorldSpot(entry, spot), map);
+}
+
+export function facingPierBerth(entry, spot, map) {
+  const yaw = pierParkingPose(entry, spot, map).heading - entry.rotY;
+  return { ...spot, headingOffset: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+}
+
 export function findOpenPierBerth(entry, spot, otherSpots, map) {
   const pier = getPierDefs(map, true).find(p => p.id === entry.id);
   if (!pier) return null;
@@ -57,14 +67,10 @@ export function findOpenPierBerth(entry, spot, otherSpots, map) {
   const c = Math.cos(entry.rotY), s = Math.sin(entry.rotY);
   const centerX = ((pier.x - entry.pos[0]) * c - (pier.zCenter - entry.pos[2]) * s) / scale;
   const centerZ = ((pier.x - entry.pos[0]) * s + (pier.zCenter - entry.pos[2]) * c) / scale;
-  const shoreHits = sign => [1, 3, 5, 8, 11].reduce((hits, beyond) => {
-    const d = (pier.length / 2 + beyond) * sign;
-    return hits + Number(isOnLandOrBridge(pier.x + s * d, pier.zCenter + c * d, 0, map));
-  }, 0);
-  const out = shoreHits(1) > shoreHits(-1) ? -1 : 1;
+  const out = pierSeawardSign(pier, map);
   const size = pierParkingSize(spot);
   const others = otherSpots.map(other => ({
-    ...localOffsetToWorldSpot(entry, other), size: pierParkingSize(other),
+    ...pierParkingPose(entry, other, map), size: pierParkingSize(other),
   }));
   const round = n => Math.round(n * 100) / 100;
   for (const extra of [0.5, 2, 5, 9]) {
@@ -72,7 +78,8 @@ export function findOpenPierBerth(entry, spot, otherSpots, map) {
       for (const side of [1, -1]) {
         const offset = [round(centerX + side * (width / 2 + (size.width / 2 + extra) / scale)), round(centerZ + along * out)];
         if (offset.some(n => Math.abs(n) > 80)) continue;
-        const headingOffset = out > 0 ? 0 : Math.PI;
+        const candidate = { offset, headingOffset: out > 0 ? 0 : Math.PI };
+        const { headingOffset } = facingPierBerth(entry, candidate, map);
         const pose = localOffsetToWorldSpot(entry, { offset, headingOffset });
         if (!isPierParkingClear(pose, size, map) || others.some(other =>
           parkingFootprintsOverlap(pose, size, other, other.size, 0.35))) continue;
@@ -103,7 +110,7 @@ export function addAuthoredPierParking(vehicles, map, rng) {
       const picked = pickVehicleForParkingSpot(rng, spot);
       if (!picked) continue;
       const spec = getVehicleSpec(picked.modelId);
-      const pose = localOffsetToWorldSpot(entry, spot);
+      const pose = pierParkingPose(entry, spot, map);
       const x = Math.round(pose.x * 100) / 100, z = Math.round(pose.z * 100) / 100;
       const heading = Math.round(pose.heading * 1000) / 1000;
       if (!isPierParkingClear({ x, z, heading }, boatSize(spec), map)) continue;
