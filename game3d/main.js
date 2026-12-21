@@ -1230,6 +1230,7 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    worldVehicles.motionClock.reset(msg.tickRate);
     pickupWorld.syncPoliceDrops([]);
     shopMenu.close();
     net.beginVisit(null);
@@ -1297,6 +1298,7 @@ const net = new NetClient({
     updateStatsHud();
   },
   onSnapshot(msg, pendingInputs) {
+    const receivedAt = performance.now();
     // Private interior: street snapshots must not reconcile the local room.
     if (interiorState || pendingInteriorDoor) return;
     if (msg.police) {
@@ -1400,7 +1402,7 @@ const net = new NetClient({
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders, regionMap, (v) => {
       damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
       playVehicleSound("splash", Math.max(0.8, Math.min(1.4, Math.abs(v.speed || 0) / 12)));
-    });
+    }, msg.tick, receivedAt);
     npcManager.syncDrivers(player.vehicle?.id);
     if (tracked && tracked === (player.vehicle ?? player)) {
       // Measure only the displacement applied by reconciliation, excluding
@@ -4352,7 +4354,7 @@ function tick(now) {
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
   const simVehicles = getAllSimulatedVehicles();
-  worldVehicles.updateRemote(dt, activeNetId);
+  worldVehicles.updateRemote(dt, activeNetId, now);
   if (activeVehicle) {
     const prevActivePlayerDriven = activeVehicle.isPlayerDriven;
     activeVehicle.isPlayerDriven = true;

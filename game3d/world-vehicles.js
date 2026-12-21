@@ -4,6 +4,7 @@ import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
 import { VehicleCloseups } from "./vehicle-closeups.js";
 import { replayDriving } from "./vehicle-prediction.js";
+import { RemoteVehicleClock, shortestAngleDiff, updateRemoteVehiclePose } from "./remote-vehicle-motion.js";
 import { canMoveTo, isTwoWheeler } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { createDamageState, repairVehicle } from "../shared/vehicle-damage.js";
@@ -12,10 +13,6 @@ import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { applyUpgradesToSpec } from "../shared/vehicle-registry.js";
 import { installedAfterhoursDecal } from "../shared/afterhours-decals.js";
 import { installedMoonlightWing } from "../shared/moonlight.js";
-
-function shortestAngleDiff(from, to) {
-  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
-}
 
 /**
  * Authoritative client-side replica of the server's VehicleRegistry.
@@ -33,6 +30,7 @@ export class WorldVehiclesManager {
     this.metadata = new Map();
     this.inactive = new Map();
     this.closeups = new VehicleCloseups();
+    this.motionClock = new RemoteVehicleClock();
     this.list = []; // cached array for physics/HUD iteration
   }
 
@@ -156,7 +154,8 @@ export class WorldVehiclesManager {
     if (changed) this._rebuildList();
   }
 
-  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null) {
+  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null, tick = null, receivedAt = performance.now()) {
+    const motionSampleAt = this.motionClock.observe(tick, receivedAt);
     let driven;
     for (let i = 0; i < vehiclesList.length; i++) {
       const sv = vehiclesList[i];
@@ -181,7 +180,7 @@ export class WorldVehiclesManager {
       v.targetBumpZ = sv.bz ?? 0;
       v.targetFallAngle = sv.fa ?? 0;
       v.targetBounceY = sv.by ?? 0;
-      v._extrapDt = 0;
+      v.motionSampleAt = motionSampleAt;
       v.contactTarget = null;
       if (sv.st === VEHICLE_STATE.SINKING && !v.sinking) {
         if (v.startSinking()) {
@@ -254,55 +253,21 @@ export class WorldVehiclesManager {
     v.syncTransform();
   }
 
-  updateRemote(dt, localDrivenNetId = 0) {
+  updateRemote(dt, localDrivenNetId = 0, now = performance.now()) {
     const alpha = 1 - Math.exp(-14 * dt);
     for (let i = 0; i < this.list.length; i++) {
       const v = this.list[i];
       if (v.netId === localDrivenNetId) continue;
 
-      const target = localDrivenNetId ? v.contactTarget : null;
-      const speed = target?.speed ?? v.targetSpeed;
-      v.bumpVx = target?.bumpVx ?? v.targetBumpX ?? 0;
-      v.bumpVz = target?.bumpVz ?? v.targetBumpZ ?? 0;
-      if (
-        !target &&
-        (v.netState === VEHICLE_STATE.TRAFFIC || v.netState === VEHICLE_STATE.DRIVEN) &&
-        !v.damage?.exploded &&
-        !v.sinking &&
-        (v.altitude || 0) < 0.1 &&
-        Math.abs(speed) > 0.2 &&
-        Math.hypot(v.bumpVx, v.bumpVz) < 0.5 &&
-        (v._extrapDt || 0) < 0.1
-      ) {
-        const stepDt = Math.min(dt, 0.1 - (v._extrapDt || 0));
-        v._extrapDt = (v._extrapDt || 0) + stepDt;
-        v.targetX += Math.sin(v.targetHeading || 0) * speed * stepDt;
-        v.targetZ += Math.cos(v.targetHeading || 0) * speed * stepDt;
-      }
-      const tx = target?.x ?? v.targetX;
-      const tz = target?.z ?? v.targetZ;
       const prevX = v.x;
       const prevZ = v.z;
       const prevAlt = v.altitude || 0;
       const prevFall = v.fallAngle || 0;
       const prevBounce = v.bounceY || 0;
+      updateRemoteVehiclePose(v, localDrivenNetId ? v.contactTarget : null, alpha, now);
       v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
       v.fallAngle = prevFall + ((v.targetFallAngle || 0) - prevFall) * alpha;
       v.bounceY = prevBounce + ((v.targetBounceY || 0) - prevBounce) * alpha;
-      const dist = Math.hypot(tx - v.x, tz - v.z);
-      if (dist > 14) {
-        v.x = tx;
-        v.z = tz;
-        v.heading = v.targetHeading;
-        v.speed = speed;
-      } else if (dist > 0.005 || Math.abs(shortestAngleDiff(v.heading, v.targetHeading)) > 0.002) {
-        v.x += (tx - v.x) * alpha;
-        v.z += (tz - v.z) * alpha;
-        v.heading += shortestAngleDiff(v.heading, v.targetHeading) * alpha;
-        v.speed += (speed - v.speed) * alpha;
-      } else {
-        v.speed = speed;
-      }
 
       if (v.rotors?.length > 0 && !v.damage?.exploded && (v.netState === VEHICLE_STATE.DRIVEN || Math.abs(v.speed) > 0.2)) {
         const spinScale = (v.altitude || 0) > 0.05 ? 1.0 : Math.min(1, 0.25 + Math.abs(v.speed) / 14);
