@@ -829,8 +829,10 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
-        if ((relPath === "/admin.html" || relPath === "/admin.js") && !isDirectLocalRequest(req, srv)) {
-          return new Response("Forbidden", { status: 403 });
+        // The remote shell contains no operational data and does not enable
+        // the local admin API. Only its static GET/HEAD files are public.
+        if ((relPath === "/admin.html" || relPath === "/admin.js") && req.method !== "GET" && req.method !== "HEAD") {
+          return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
         }
         const customs = relPath.startsWith("/customs/");
         if (customs) relPath = relPath.replace("/customs/", "/auto-shop/");
@@ -857,6 +859,7 @@ export async function createGameServer(overrides = {}) {
               devMode: config.devMode,
               apiUrl: resolvePublicOrigin(req, url, config),
               lang: acceptLanguage(req),
+              ...(relPath === "/admin.html" ? { localAdmin: isDirectLocalRequest(req, srv) } : {}),
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
               ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
