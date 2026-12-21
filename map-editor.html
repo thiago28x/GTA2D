@@ -288,7 +288,7 @@
   #editorCanvas.parking-dragging { cursor:grabbing; }
   #editorCanvas.parking-dragging.parking-carrying { cursor:crosshair; }
   #parkingQuickRemove { margin-left:auto; }
-  #addQuickParking[aria-pressed=true] { background:#f6c667; color:#18202c; }
+  #addQuickParking[aria-pressed=true], #toggleQuickDriveway[aria-pressed=true] { background:#f6c667; color:#18202c; }
   #storyInspector .check{display:flex;gap:7px;align-items:center;margin-bottom:.7rem}
   .story-step-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
   .story-filters summary{cursor:pointer;color:#ccd6e5;font-size:12px;margin:9px 0}
@@ -367,6 +367,9 @@
   </button>
   <button id="addQuickParking" type="button" title="Add parking spot" aria-label="Add parking spot" aria-pressed="false" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button id="toggleQuickDriveway" type="button" title="Connect driveway to street" aria-label="Connect driveway to street" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M3 21h18M9 16V5h6v11M12 9v3"/></svg>
   </button>
   <div class="panel" id="buildingMenu" hidden>
     <strong id="buildingMenuTitle">Architecture &amp; props</strong>
@@ -2689,7 +2692,23 @@ function refreshAllPads() {
   for (const rec of records.values()) if (rec.pads) refreshPads(rec);
 }
 
+function drivewayControlOwner(rec) {
+  if (!rec || rec.pad?.mode === "original" || isPierParkingTarget(rec)) return null;
+  const owner = siteGround?.getOwner(rec.id);
+  return owner?.type === "building" ? owner : null;
+}
+
+function refreshQuickDriveway(rec) {
+  const owner = drivewayControlOwner(rec);
+  const enabled = !!owner && owner.override?.driveway !== false;
+  const button = $("toggleQuickDriveway");
+  button.hidden = !owner;
+  button.setAttribute("aria-pressed", String(enabled));
+  button.title = enabled ? "Disconnect driveway from street" : "Connect driveway to street";
+}
+
 function refreshPadInspector(recs) {
+  refreshQuickDriveway(recs.length ? selectedParkingTarget() : null);
   if (warningMesh) {
     view.scene.remove(warningMesh);
     warningMesh.geometry.dispose();
@@ -2707,7 +2726,7 @@ function refreshPadInspector(recs) {
     : [target].filter(r => r.pads?.length);
   const water = unsupportedArea(target.obj, padLand);
   const owner = siteGround?.getOwner(target.id);
-  const canConnect = owner?.type === "building" && target.pad?.mode !== "original";
+  const canConnect = Boolean(drivewayControlOwner(target));
   if (!members.length && !water && !canConnect) return;
   $("drivewayField").hidden = !canConnect;
   $("autoDriveway").checked = owner?.override?.driveway !== false;
@@ -2736,19 +2755,29 @@ function refreshPadInspector(recs) {
   }
 }
 
-$("autoDriveway").addEventListener("change", () => {
-  if (!padTarget) return;
-  const objectId = padTarget.id;
+function setDrivewayConnection(rec, enabled) {
+  const owner = drivewayControlOwner(rec);
+  if (!owner || (owner.override?.driveway !== false) === enabled) return;
+  const objectId = rec.id;
   const overrides = [...(groundSettings?.overrides ?? [])];
   const index = overrides.findLastIndex(o => o.objectId === objectId);
   const next = {...overrides[index], objectId};
-  if ($("autoDriveway").checked) delete next.driveway;
+  if (enabled) delete next.driveway;
   else next.driveway = false;
   if (index >= 0) overrides.splice(index, 1);
   if (Object.keys(next).length > 1) overrides.push(next);
   groundSettings = {...groundSettings, overrides};
   pushHistory();
   refreshPadInspector(selectedRecords());
+  if (!enabled) setStatus("Driveway disconnected from street.");
+  else setStatus(siteGround?.getOwner(objectId)?.driveway ? "Driveway connected to street." : "Automatic driveway on; no clear connection to the street.");
+}
+
+$("autoDriveway").addEventListener("change", () => setDrivewayConnection(padTarget, $("autoDriveway").checked));
+$("toggleQuickDriveway").addEventListener("click", () => {
+  const rec = selectedParkingTarget();
+  const owner = drivewayControlOwner(rec);
+  if (owner) setDrivewayConnection(rec, owner.override?.driveway === false);
 });
 
 $("padFields").addEventListener("change", () => {
