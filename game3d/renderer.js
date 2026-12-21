@@ -109,17 +109,21 @@ const POST_FRAG = /* glsl */ `
     float viewDist = dC * uCameraFar;
     float haze = 0.0;
     if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
-      // Preserve the existing open-water look instead of rolling fog over
-      // the sea when a street setting changes. Water marks itself in alpha.
-      bool openWater = abs(sceneColor.a - 0.25) < 0.012;
-      if (uUseCoastalHaze && !openWater) {
-        // Match the culler's horizontal distance from the follow target,
-        // even at screen edges, with a tilted camera, or when orbiting.
+      haze = smoothstep(78.0, 145.0, viewDist) * 0.34;
+      if (uUseCoastalHaze) {
         vec2 ndc = vUv * 2.0 - 1.0;
-        vec2 worldOffset = uHazeOrigin + viewDist * (uHazeRayCenter + ndc.x * uHazeRayX + ndc.y * uHazeRayY);
-        haze = smoothstep(uHazeBand.x, uHazeBand.y, length(worldOffset)) * 0.68;
-      } else {
-        haze = smoothstep(78.0, 145.0, viewDist) * 0.34;
+        vec2 cameraOffset = viewDist * (uHazeRayCenter + ndc.x * uHazeRayX + ndc.y * uHazeRayY);
+        // Water marks itself in alpha. Keep surf and the near bay unchanged;
+        // only the open sea melts into the horizon, regardless of city settings.
+        bool openWater = abs(sceneColor.a - 0.25) < 0.012;
+        if (openWater) {
+          float seaMist = smoothstep(155.0, 390.0, length(cameraOffset));
+          haze = mix(haze, 0.73, seaMist);
+        } else {
+          // Match the culler's horizontal distance from the follow target,
+          // even at screen edges, with a tilted camera, or when orbiting.
+          haze = smoothstep(uHazeBand.x, uHazeBand.y, length(uHazeOrigin + cameraOffset)) * 0.68;
+        }
       }
       haze *= 1.0 - skyMask;
     }
