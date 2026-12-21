@@ -65,9 +65,9 @@ const residents = {
 // are off the route from the door to the counter and clear of the furniture.
 const dancers = {
   tikiBar: [
-    ["Miko","afro_groove","two-step",-.99,1.38,-.17,"They put this one on for me.","Hang around. The next one's even better."],
-    ["Nina","coral_breeze","hands-up",1.22,1.56,.52,"This is my favorite part.","Sunny, turn it up!"],
-    ["Coco","bikini_lilas","shoulder-roll",-1.36,2.88,2.48,"I came straight from the beach.","There's always room for one more."],
+    ["Miko","bikini_turquesa","two-step",-.99,1.38,-.17,"They put this one on for me.","Hang around. The next one's even better."],
+    ["Nina","bikini_coral","hands-up",1.22,1.56,.52,"This is my favorite part.","Sunny, turn it up!"],
+    ["Coco","bikini_vermelho","shoulder-roll",-1.36,2.88,2.48,"I came straight from the beach.","There's always room for one more."],
   ],
   neonBar: [
     ["Jules","neon_club","hands-up",-.35,-.43,-.34,"I spent my last quarter on this song.","Worth it."],

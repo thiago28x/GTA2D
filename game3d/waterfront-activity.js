@@ -76,8 +76,8 @@ function createPromenadeActivity(map) {
 
 const SALTY_PARROT_DANCERS = [
   { key:"coral", presetId:"bikini_coral", dance:"two-step", at:[6.35,2], direction:-.38 },
-  { key:"dj", presetId:"afro_groove", dance:"shuffle", at:[6.87,.56], direction:.38 },
-  { key:"lilac", presetId:"bikini_lilas", dance:"hands-up", at:[6.45,-1.42], direction:.91 },
+  { key:"dj", presetId:"bikini_turquesa", dance:"shuffle", at:[6.87,.56], direction:.38 },
+  { key:"lilac", presetId:"bikini_vermelho", dance:"hands-up", at:[6.45,-1.42], direction:.91 },
 ];
 
 function createSaltyParrotActivity(map, colliders) {
