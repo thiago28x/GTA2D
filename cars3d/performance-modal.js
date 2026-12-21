@@ -85,7 +85,7 @@ function renderRow(vehicle, edit, commit, reset) {
     slider.step = PERFORMANCE_STEP;
     slider.setAttribute("aria-label", vehicle.name + " " + name);
     slider.addEventListener("input", () => edit(vehicle, field, slider.valueAsNumber));
-    slider.addEventListener("change", () => commit(vehicle));
+    slider.addEventListener("change", () => commit(vehicle, slider));
   }
   const resetButton = row.querySelector("button");
   resetButton.setAttribute("aria-label", "Reset " + vehicle.name + " performance");
@@ -244,7 +244,8 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     schedulePersist(vehicle);
   }
 
-  function commit(vehicle) {
+  function commit(vehicle, slider) {
+    arrangeRows({ keepRow: vehicle.row, focusTarget: slider });
     void persistVehicle(vehicle);
   }
 
@@ -253,23 +254,38 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     refreshRow(vehicle);
     onTune?.(vehicle.id);
     showSaveStatus();
+    arrangeRows({ keepRow: vehicle.row, focusTarget: vehicle.speedSlider });
     void persistVehicle(vehicle, { isReset: true });
   }
 
-  function arrangeRows() {
+  function arrangeRows({ keepRow, focusTarget } = {}) {
     const key = sort.value;
     const visible = vehicles.filter(({ isAirSea }) => filter.value === "all" || isAirSea === (filter.value === "air-sea"));
     visible.sort((a, b) => {
       const byName = nameSort.compare(a.name, b.name);
       return key === "name" ? byName : (b[key] ?? -1) - (a[key] ?? -1) || byName;
     });
+    const activeTarget = focusTarget ?? (keepRow && keepRow.contains(document.activeElement) ? document.activeElement : null);
+    const beforeTop = keepRow ? keepRow.getBoundingClientRect().top : null;
+
     list.replaceChildren(...visible.map(({ row }) => row));
     count.textContent = visible.length + " vehicles";
-    scroll.scrollTop = 0;
+
+    if (keepRow && keepRow.isConnected) {
+      if (beforeTop !== null) {
+        const afterTop = keepRow.getBoundingClientRect().top;
+        scroll.scrollTop += afterTop - beforeTop;
+      }
+      if (activeTarget && keepRow.contains(activeTarget) && !activeTarget.disabled) {
+        activeTarget.focus({ preventScroll: true });
+      }
+    } else {
+      scroll.scrollTop = 0;
+    }
   }
 
-  sort.addEventListener("change", arrangeRows);
-  filter.addEventListener("change", arrangeRows);
+  sort.addEventListener("change", () => arrangeRows());
+  filter.addEventListener("change", () => arrangeRows());
   launch.addEventListener("click", () => {
     if (!vehicles) {
       vehicles = CAR_CATALOG.map((item) => {
@@ -285,8 +301,7 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
         observer.observe(vehicle.canvas);
       }
     }
-    // Don't move rows under the pointer while editing. Sort again on reopen
-    // (or when explicitly choosing a different sort or filter).
+    // Sort on open, after committing a slider edit, or when changing sort/filter.
     arrangeRows();
     showSaveStatus();
     onOpen?.();

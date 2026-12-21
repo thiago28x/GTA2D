@@ -97,6 +97,10 @@ button.performance-open:hover { background: #604e34; }
 #carPerformance thead th:first-child { width: 35%; }
 #carPerformance th, #carPerformance td { padding: 5px 22px; }
 #carPerformance tbody tr:nth-child(even) { background: #1d2533; }
+#carPerformance tbody tr:focus-within {
+  background: #27344a;
+  box-shadow: inset 3px 0 0 var(--perf-accel);
+}
 #carPerformance tbody :is(th, td) { border-bottom: 1px solid #2d384b; }
 .performance-vehicle { display: flex; align-items: center; gap: 12px; font-size: 12px; overflow-wrap: anywhere; }
 .performance-vehicle canvas {
