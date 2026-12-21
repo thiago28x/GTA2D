@@ -155,3 +155,33 @@ test("the detached auto shop is served only on the local dev origin", async () =
     await production?.stop();
   }
 });
+
+test("versioned game imports its public Customs assets without exposing the offline shop", async () => {
+  const production = await createGameServer({ host: "127.0.0.1", port: 0,
+    serveStatic: true, databaseUrl: "", trafficCount: 0, devMode: false });
+  try {
+    const page = new URL("/game.html", production.url);
+    const html = await (await fetch(page)).text();
+    const game = new URL("/v4/game3d/main.js", page);
+    expect(html).toContain('import("/v4/game3d/main.js")');
+    const { imports } = JSON.parse(html.split('<script type="importmap">')[1].split("</script>")[0]);
+    const carViewer = new URL("./vehicle-closeups.js", game);
+    const viewer = await fetch(carViewer);
+    expect(viewer.status).toBe(200);
+    expect(await viewer.text()).toContain('from "../auto-shop/garage.js"');
+    const raw = new URL("../auto-shop/garage.js", carViewer);
+    const shopPrefix = new URL("../auto-shop/", game).pathname;
+    expect(imports[shopPrefix]).toBe(new URL("../customs/", game).pathname);
+    const module = new URL(imports[shopPrefix] + raw.pathname.slice(shopPrefix.length), page);
+    for (const file of ["garage.js", "catalog.js", "el-camino-shop.js", "neon-preview.js"]) {
+      const asset = await fetch(new URL(file, module));
+      expect(asset.status, file).toBe(200);
+      expect(asset.headers.get("content-type")).toContain("javascript");
+      await asset.text();
+    }
+    expect((await fetch(raw)).status).toBe(403);
+    expect((await fetch(new URL("index.html", raw))).status).toBe(403);
+  } finally {
+    await production.stop();
+  }
+});
