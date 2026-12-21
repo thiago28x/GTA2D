@@ -28,6 +28,7 @@ import {
 } from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
 import { installPerformanceModal } from "./performance-modal.js";
+import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
@@ -1030,6 +1031,14 @@ const performanceModal = installPerformanceModal({
     if (entry) entry.spec = performanceTuning.spec(id, getVehicleSpec(id));
   },
 });
+const trafficPopulationModal = installTrafficPopulationModal({
+  onPick: (carId) => {
+    const idx = carEntries.findIndex((entry) => entry.carId === carId);
+    if (idx >= 0) focusTarget(String(idx));
+  },
+});
+document.getElementById("btnTrafficPopulation")
+  .addEventListener("click", () => trafficPopulationModal.open());
 
 window.addEventListener("keydown", (e) => {
   if (performanceModal.dialog.open) return;
