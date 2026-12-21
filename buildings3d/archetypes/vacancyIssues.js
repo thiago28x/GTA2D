@@ -45,8 +45,8 @@ export function buildVacancyIssues(recipe, textures) {
   // become an obstacle across the forecourt or disconnect the courtyard.
   root.userData.supportSize=[18.9,15.2,0,-2.2];
   const c=createPixelMaterial;
-  const dark=c("#29364a"), tar=c("#606573"), teal=c("#4c9492"), mint=c("#a9e0cd");
-  const cream=c("#fff0ce"), coral=c("#e9917e"), plum=c("#875664"), steel=c("#b9b8b1");
+  const dark=c("#29364a"), tar=c("#606573"), teal=c("#397b77"), mint=c("#a9d4b8");
+  const cream=c("#f8e3b6"), coral=c("#cc7566"), plum=c("#875664"), steel=c("#aaa7a2");
   const glass=c("#638995"), curtain=c("#c7957e"), tile=c("#407d88"), palm=c("#48765a");
   const water=new THREE.MeshBasicMaterial({color:"#4499b6"});
   const aqua=new THREE.MeshBasicMaterial({color:"#b7f5dd",toneMapped:false});
@@ -57,8 +57,8 @@ export function buildVacancyIssues(recipe, textures) {
     textures.push(tex);
     return c(tex);
   }
-  const exterior=concrete("#f1cbb0",1), pav=concrete("#686877",2);
-  const deck=concrete("#cf9a86",3), roof=concrete("#a58a80",4);
+  const exterior=concrete("#ebc699",1), pav=concrete("#74707a",2);
+  const deck=concrete("#c19d95",3), roof=concrete("#8a807b",4);
   function box(w,h,d,x,y,z,mat,name,parent=root) {
     const o=createWorldBox(w,h,d,mat);
     o.position.set(x,y,z);
@@ -109,6 +109,7 @@ export function buildVacancyIssues(recipe, textures) {
     B(wing.w,2.67,wing.d,0,1.335,0,exterior,"Angled guest wing");
     B(wing.w+.14,.14,wing.d+.15,0,2.65,0,teal,"Continuous teal eave");
     B(wing.w+.05,.075,wing.d+.08,0,2.77,0,cream,"Roof rim");
+    B(.14,.25,wing.d-.20,x+inward*.025,2.10,0,plum,"Glazed tile gallery frieze");
     B(wing.w-.22,.043,wing.d-.22,0,2.83,0,roof,"Flat weathered roof");
     B(.94,.11,wing.d-.3,x+inward*.37,.058,0,deck,"Room threshold strip");
     B(1.09,.147,wing.d-.22,x+inward*.42,2.48,0,teal,"Guest gallery awning");
@@ -123,9 +124,10 @@ export function buildVacancyIssues(recipe, textures) {
       B(.036,.96,.39,x+inward*.068,1.39,z+.28,curtain,"Curtain silhouette");
       B(.041,1.01,.038,x+inward*.069,1.39,z+.66,cream,"Sash");
       B(.23,.22,1.25,x+inward*.115,.67,z+.64,steel,"Window air conditioner");
-      for (let k=0;k<4;k++) B(.028,.08,.038,x+inward*.243,.67,z+.27+k*.23,dark,"AC slot");
+      for (const dy of [-.038,.038]) B(.028,.032,.78,x+inward*.243,.67+dy,z+.64,dark,"AC grille");
     }
     B(2.53,.31,.093,0,1.98,wing.d/2,coral,"Motor lodge end stripe");
+    B(2.53,.10,.094,0,1.76,wing.d/2,teal,"Motor lodge lower pinstripe");
     sign(side<0?"ROOMS 01-04":"ROOMS 05-08",2.81,.49,0,1.58,wing.d/2+.061,"#29364a","#ffdfad",g);
   }
 
@@ -137,6 +139,7 @@ export function buildVacancyIssues(recipe, textures) {
   box(.067,1.82,.084,0,1.035,lfront+.174,cream,"Lobby center stile");
   box(3.85,.125,.88,0,2.29,lfront+.31,cream,"Lobby awning");
   sign("OFFICE",2.84,.49,0,2.62,lfront+.093,"#29364a","#ffd9a5");
+  sign("NO REFUNDS",1.14,.25,1.74,1.51,lfront+.084,"#654251","#ffdfac");
   box(2.82,.033,.73,0,.047,lfront+.37,deck,"Lobby threshold");
 
   // Real non-rectangular pool: one lobe is bigger, and the far inside
@@ -185,10 +188,10 @@ export function buildVacancyIssues(recipe, textures) {
   box(.38,3.78,.40,pylon.x,1.89,pylon.z,teal,"Roadside neon pylon");
   box(.50,.16,.51,pylon.x,.084,pylon.z,dark,"Pylon shoe");
   box(3.23,1.73,.27,pylon.x+.72,4.57,pylon.z,dark,"Motel sign cabinet");
+  box(statusWidth,statusHeight,.08,pylon.x+.72,4.53,pylon.z,new THREE.MeshBasicMaterial({color:statusBackground,toneMapped:false}),"Status sign backing");
   for (const back of [false,true]) {
     const side=back?-1:1, z=pylon.z+side*.156, turn=back?Math.PI:0, x=pylon.x+.72;
     sign("VACANCY ISSUES",3.09,.47,x,5.17,z,"#2a273b","#ffe4b3",root,turn);
-    box(statusWidth,statusHeight,.08,x,4.53,z,new THREE.MeshBasicMaterial({color:statusBackground,toneMapped:false}),"Status sign backing");
     const status = motelStatus(back, startedAt, stagger);
     status.position.set(x,4.53,z);
     status.rotation.y = turn;

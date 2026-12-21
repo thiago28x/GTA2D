@@ -4,6 +4,7 @@ import { FERRIS_DECK, PIER_DECK_Y } from "../../shared/island-math.js";
 import * as THREE from "three";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
+import { createSignPanel } from "../world-sign.js";
 import { createGlowMaterial, createNeonMaterial, createBulbMaterial, addNeonStrip, addBulbRow } from "../props.js";
 
 /**
@@ -454,10 +455,14 @@ function buildArena(recipe, textures) {
 function buildOceanView(recipe, textures) {
   const root = new THREE.Group();
   const pal = recipe.palette;
+  const base = "#486464", highlight = "#f3d9a7", glass = "#305768";
+  const metal = M("#b9825c"), pane = M(glass);
+  let randomState = recipe.seed || 904;
+  const random = () => ((randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0) / 4294967296);
   const w = 8.6, d = 4.8, floors = 4, floorH = 1.5, h = floors * floorH;
   root.userData.supportSize = [w, d];
   // Sand pad: deep front strip (pool/palms), thin 0.8 back strip.
-  const sand = createGroundPad(w + 6, 0.12, d + 5.1, M("#eed9a4"));
+  const sand = createGroundPad(w + 6, 0.12, d + 5.1, M("#cfbca0"));
   sand.position.set(0, -0.06, 1.75);
   root.add(sand);
   // facade texture: cream stucco, pink bands, eyebrow windows
@@ -476,27 +481,33 @@ function buildOceanView(recipe, textures) {
   ectx.fillStyle = "#000000";
   ectx.fillRect(0, 0, 512, 512);
   const litWindow = (x, y, w, h, lobby = false) => {
-    if (Math.random() >= (lobby ? 0.7 : 0.3)) return;
-    ectx.fillStyle = lobby || Math.random() < 0.5 ? "#f0b868" : "#dce8ff";
+    if (random() >= (lobby ? 0.7 : 0.3)) return;
+    ectx.fillStyle = lobby || random() < 0.5 ? "#f0b868" : "#dce8ff";
     ectx.fillRect(x, y, w, h);
   };
   for (let f = 0; f < floors; f++) {
     const yTop = f * fh;
-    ctx.fillStyle = pal.roofTrim;
-    ctx.fillRect(0, yTop + fh - 8, 512, 8);
+    if (f === floors - 1) {
+      ctx.fillStyle = base;
+      ctx.fillRect(0, yTop, 512, fh);
+    }
+    ctx.fillStyle = highlight;
+    ctx.fillRect(0, yTop + fh - 5, 512, 5);
     for (let col = 0; col < cols; col++) {
       const cx = col * (512 / cols);
       if (f === floors - 1) {
-        ctx.fillStyle = "#2c5a6e";
+        ctx.fillStyle = glass;
         ctx.fillRect(cx + 12, yTop + fh * 0.22, 512 / cols - 24, fh * 0.7);
         litWindow(cx + 12, yTop + fh * 0.22, 512 / cols - 24, fh * 0.7, true);
       } else {
+        ctx.fillStyle = "#d2b69e";
+        ctx.fillRect(cx + 13, yTop + fh * .17, 512 / cols - 26, fh * .69);
         ctx.fillStyle = pal.roofTrim;
         ctx.fillRect(cx + 14, yTop + fh * 0.16, 512 / cols - 28, 9);
-        ctx.fillStyle = "#2c5a6e";
+        ctx.fillStyle = glass;
         ctx.fillRect(cx + 22, yTop + fh * 0.32, 512 / cols - 44, fh * 0.5);
         litWindow(cx + 22, yTop + fh * 0.32, 512 / cols - 44, fh * 0.5);
-        ctx.fillStyle = shadeHex("#2c5a6e", 0.18);
+        ctx.fillStyle = shadeHex(glass, 0.18);
         ctx.fillRect(cx + 22, yTop + fh * 0.32, 512 / cols - 44, 7);
       }
     }
@@ -515,17 +526,16 @@ function buildOceanView(recipe, textures) {
   });
   frontMat.userData.nightWindowGlow = true;
   const sideMat = M(shadeHex(pal.wall, -0.04));
-  const roofMat = M(shadeHex(pal.wall, -0.08));
+  const roofMat = M("#8c846f");
   const main = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
     [sideMat, sideMat, roofMat, roofMat, frontMat, frontMat]
   );
   main.position.y = h / 2;
-  main.castShadow = true;
+  main.castShadow = main.receiveShadow = true;
   root.add(main);
-  // Facade detail so the block is not a flat box: plinth, floor ledges,
-  // pilasters between window columns, eyebrow ledges, neon cornice.
-  const neonMat = createNeonMaterial("#ff2e88");
+  // Deep lobby skirt and rhythmic eyebrow ledges below the central lantern.
+  const neonMat = createNeonMaterial("#ffc396");
   const bulbMat = createBulbMaterial("#ffd9a0");
   const trimMat = M(pal.roofTrim);
   const detailWallMat = M(shadeHex(pal.wall, -0.045));
@@ -534,12 +544,10 @@ function buildOceanView(recipe, textures) {
     m.position.set(x, y, z);
     root.add(m);
   };
-  detailBox(w + 0.26, 0.34, d + 0.26, trimMat, 0, 0.17, 0);
+  detailBox(w + 0.26, 0.34, d + 0.26, M(base), 0, 0.17, 0);
   detailBox(w + 0.3, 0.18, d + 0.3, trimMat, 0, h + 0.04, 0);
   addNeonStrip(root, neonMat, w + 0.34, 0.055, 0.055, 0, h + 0.15, d / 2 + 0.16);
   addNeonStrip(root, neonMat, w + 0.34, 0.055, 0.055, 0, h + 0.15, -d / 2 - 0.16);
-  addNeonStrip(root, neonMat, 0.055, 0.055, d + 0.34, w / 2 + 0.16, h + 0.15, 0);
-  addNeonStrip(root, neonMat, 0.055, 0.055, d + 0.34, -w / 2 - 0.16, h + 0.15, 0);
   for (let f = 1; f < floors; f++) {
     const y = f * floorH;
     detailBox(w + 0.14, 0.07, 0.1, trimMat, 0, y, d / 2 + 0.03);
@@ -548,10 +556,14 @@ function buildOceanView(recipe, textures) {
     detailBox(0.1, 0.07, d + 0.14, trimMat, -w / 2 - 0.03, y, 0);
   }
   const colW = w / cols;
-  for (let i = 0; i <= cols; i++) {
-    const x = -w / 2 + i * colW;
-    detailBox(0.15, h, 0.09, detailWallMat, x, h / 2, d / 2 + 0.025);
-    detailBox(0.15, h, 0.09, detailWallMat, x, h / 2, -d / 2 - 0.025);
+  for (const side of [-1, 1]) {
+    detailBox(.23,h-.32,.065,detailWallMat,side*w*.34,h/2,d/2+.035);
+    // Deep blue side openings are grouped into pairs, not a blank tower wall.
+    for (const z of [-1.08,1.04]) for (let f=1; f<floors; f++) {
+      const y=f*floorH+.79;
+      detailBox(.045,.74,.93,detailWallMat,side*(w/2+.014),y,z);
+      detailBox(.050,.57,.69,pane,side*(w/2+.043),y,z);
+    }
   }
   for (let f = 1; f < floors; f++) {
     for (let col = 0; col < cols; col++) {
@@ -560,24 +572,19 @@ function buildOceanView(recipe, textures) {
   }
   // central stepped tower (the Ocean View silhouette)
   const towerW = 2.3;
-  const tower = new THREE.Mesh(
-    new THREE.BoxGeometry(towerW, h + 2.1, d * 0.72),
-    [sideMat, sideMat, roofMat, roofMat, frontMat, frontMat]
-  );
-  tower.position.set(0, (h + 2.1) / 2, 0.35);
-  tower.castShadow = true;
-  root.add(tower);
-  const towerCap = createWorldBox(towerW + 0.35, 0.4, d * 0.72 + 0.35, M(pal.roofTrim));
-  towerCap.position.set(0, h + 2.3, 0.35);
-  root.add(towerCap);
-  const towerTop = createWorldBox(1.2, 0.75, 1.2, M(pal.wall));
-  towerTop.position.set(0, h + 2.85, 0.35);
-  root.add(towerTop);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.9, 4), M(pal.roofTrim));
-  spire.rotation.y = Math.PI / 4;
-  spire.position.set(0, h + 3.65, 0.35);
+  detailBox(towerW, h+2.1, d*.72, detailWallMat,0,(h+2.1)/2,.35);
+  const towerFront=.35+d*.36;
+  detailBox(.79,1.52,.095,M(base),0,h+1.29,towerFront+.052);
+  detailBox(towerW+.33,.24,d*.72+.28,trimMat,0,h+2.17,.35);
+  detailBox(1.48,.82,1.36,M(pal.wall),0,h+2.70,.35);
+  detailBox(1.20,.50,.049,pane,0,h+2.70,1.055);
+  detailBox(.075,.53,.052,metal,0,h+2.70,1.086);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(1.05,.64,4),M(pal.roofTrim));
+  spire.rotation.y = Math.PI/4;
+  spire.position.set(0,h+3.43,.35);
   spire.castShadow = true;
   root.add(spire);
+  detailBox(.12,.29,.12,metal,0,h+3.86,.35);
   // parapet steps on the wings
   for (const side of [-1, 1]) {
     const step = createWorldBox(2.6, 0.42, d * 0.7, M(pal.wall));
@@ -591,20 +598,19 @@ function buildOceanView(recipe, textures) {
     pylonCap.position.set(side * (w / 2 - 0.25), h + 0.71, d / 2 - 0.25);
     root.add(pylonCap);
   }
-  // Neon sign (emissive twin) + entrance canopy with bulbs
-  const signTex = signTexture("OCEAN VIEW", pal.signBg, pal.signText, 1300, 180);
-  const signGlowTex = signTexture("OCEAN VIEW", "#000000", "#ff2e88", 1300, 180);
-  textures.push(signTex, signGlowTex);
-  const signFace = createGlowMaterial("#ffffff", {
-    map: signTex, emissiveMap: signGlowTex, emissive: "#ffffff", intensity: 1.6,
-  });
-  const sign = new THREE.Mesh(
-    new THREE.BoxGeometry(4.6, 0.64, 0.18),
-    [M(pal.signBg), M(pal.signBg), M(pal.signBg), M(pal.signBg), signFace, M(pal.signBg)]
-  );
-  sign.position.set(0, h + 1.15, 0.35 + d * 0.36 + 0.12);
-  root.add(sign);
-  addNeonStrip(root, neonMat, towerW + 0.42, 0.055, 0.055, 0, h + 2.52, 0.35 + d * 0.36 + 0.2);
+  // Dark enamel blade and a small lobby plaque; keep the silhouette readable
+  // without painting every cornice neon.
+  function panel(text,width,height,y,z) {
+    const board=createSignPanel(text,width,height,{bgColor:pal.signBg,textColor:pal.signText,depth:.10});
+    board.position.set(0,y,z);
+    root.add(board);
+  }
+  panel("OCEAN VIEW",4.6,.68,h+.76,towerFront+.19);
+  panel("ROOF LOUNGE",2.08,.30,h+1.50,towerFront+.115);
+  addNeonStrip(root,neonMat,towerW+.30,.047,.047,0,h+2.29,towerFront+.145);
+  detailBox(2.38,1.33,.10,M(base),0,.67,d/2+.055);
+  detailBox(1.88,1.16,.04,pane,0,.66,d/2+.124);
+  detailBox(.063,1.16,.047,metal,0,.66,d/2+.158);
   const canopy = createWorldBox(2.6, 0.16, 1.25, M(pal.roofTrim));
   canopy.position.set(0, floorH * 1.02, d / 2 + 0.62);
   root.add(canopy);
@@ -622,11 +628,11 @@ function buildOceanView(recipe, textures) {
   const poolWater = createWorldBox(4.6, 0.18, 2.0, createGlowMaterial("#25c2d8", { emissive: "#18b8d8", intensity: 0.55 }));
   poolWater.position.set(-1.2, 0.1, d / 2 + 2.5);
   root.add(poolWater);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     const chair = createWorldBox(0.42, 0.09, 0.95, M("#f2f0e8"));
     chair.position.set(-3.2 + i * 1.1, 0.22, d / 2 + 3.95);
     root.add(chair);
-    const umb = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.28, 8), M(i % 2 ? "#f27bb5" : "#2ec8c0"));
+    const umb = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.28, 8), M(i % 2 ? "#b16964" : "#e4cb99"));
     umb.position.set(-2.85 + i * 1.1, 1.05, d / 2 + 3.95);
     umb.castShadow = true;
     root.add(umb);
@@ -634,10 +640,7 @@ function buildOceanView(recipe, textures) {
     pole.position.set(-2.85 + i * 1.1, 0.6, d / 2 + 3.95);
     root.add(pole);
   }
-  const hedge = createWorldBox(w + 1.2, 0.55, 0.5, M("#2e7d46"));
-  hedge.position.set(0, 0.28, d / 2 + 1.55);
-  root.add(hedge);
-  for (const x of [-w / 2 - 0.8, -2.9, 3.1, w / 2 + 0.8]) {
+  for (const x of [-w / 2 - 0.8, w / 2 + 0.8]) {
     const p = palm(3.3, x < 0 ? 0.13 : -0.11);
     p.position.set(x, 0, d / 2 + 2.1);
     root.add(p);
