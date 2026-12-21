@@ -1619,7 +1619,7 @@ export const PRESETS = {
   vicePearlBakery: {
     archetype:"commercialHall", category:"shops", label:"Pearl Bakery & Coffee", seed:6515,
     palette:{...PALETTES.creamStucco,wall:"#f1d8c6",roof:"#627b83",roofTrim:"#48616b",awning:"#668384",signBg:"#f4e4c9",signText:"#3c5e64"},
-    commercial:{variant:"commercial",width:6.1,depth:4.4,wallHeight:2.85,roofHeight:.85,flatRoof:true,signText:"PEARL BAKERY",neon:"#e9c2aa",roofPretzel:true},
+    commercial:{variant:"commercial",width:6.1,depth:4.4,wallHeight:2.85,roofHeight:.85,flatRoof:true,signText:"PEARL BAKERY",neon:"#e9c2aa"},
     roofStyle:"corrugated",features:{yardBase:false},
   },
   viceLaurelBoutique: {

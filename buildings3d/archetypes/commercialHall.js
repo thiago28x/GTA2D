@@ -32,57 +32,6 @@ const SHOP_NEON = {
   HARDWARE: "#ff9e2e", MARINA: "#2dd4bf", BAIT: "#2dd4bf", MARKET: "#ffd34d",
 };
 
-/** Big rooftop pretzel sign: golden loop, crossed arms, salt flecks. */
-function createRoofPretzel() {
-  const group = new THREE.Group();
-  const dough = createPixelMaterial("#b96a2e");
-  const doughLight = createPixelMaterial("#d18a42");
-  const saltMat = createPixelMaterial("#fff6e8");
-  const postMat = createPixelMaterial("#3c5e64");
-
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.19, 10, 36), dough);
-  loop.scale.set(1, 1.08, 1);
-  group.add(loop);
-
-  // Crossed arms inside the loop.
-  for (const side of [-1, 1]) {
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(side * 0.62, -0.78, 0.02),
-      new THREE.Vector3(side * 0.1, -0.05, 0.1),
-      new THREE.Vector3(-side * 0.5, 0.52, 0.02),
-    );
-    const arm = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.16, 9), doughLight);
-    group.add(arm);
-  }
-
-  // Salt flecks on the front face of the loop and arms.
-  const rng = createVariationRng(6515);
-  for (let i = 0; i < 30; i++) {
-    const a = rng() * Math.PI * 2;
-    const salt = createWorldBox(0.09, 0.05, 0.05, saltMat);
-    salt.position.set(Math.cos(a) * 0.88, Math.sin(a) * 0.95, 0.17);
-    salt.rotation.z = rng() * Math.PI;
-    group.add(salt);
-  }
-  for (let i = 0; i < 10; i++) {
-    const side = i % 2 ? 1 : -1;
-    const t = rng();
-    const salt = createWorldBox(0.08, 0.05, 0.05, saltMat);
-    salt.position.set(side * (0.62 - t * 1.12), -0.78 + t * 1.3, 0.16);
-    salt.rotation.z = rng() * Math.PI;
-    group.add(salt);
-  }
-
-  // Support posts down to the roof.
-  for (const px of [-0.45, 0.45]) {
-    const post = createWorldBox(0.12, 0.85, 0.12, postMat);
-    post.position.set(px, -1.25, -0.05);
-    group.add(post);
-  }
-  group.userData.buildingProp = "roofPretzel";
-  return group;
-}
-
 /**
  * Archetype: Larger Commercial Store / Warehouse / Waterfront Boat-Shed
  * - variant "boatShed": Wide coastal marina / boat-shed with large bay doors,
@@ -548,12 +497,6 @@ export function buildCommercialHall(recipe, textures) {
     gableSign.group.position.set(-w * .5 - .17, slabH + wallH - 1.11, 0);
     gableSign.group.rotation.y = -Math.PI / 2;
     root.add(gableSign.group);
-  }
-
-  if (cfg.roofPretzel) {
-    const pretzel = createRoofPretzel();
-    pretzel.position.set(0, roofPeakY + 1.55, -d * 0.08);
-    root.add(pretzel);
   }
 
   // Roof vents (lightly varied position/count by seed)
