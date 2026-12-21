@@ -1087,7 +1087,7 @@ export function createCarSideTexture(spec, decalId = null) {
   }
 
   // Side windows (drawn as inset polygons with crisp dark window frames & pillars)
-  if (sideWindows && sideWindows.length > 0) {
+  if (features.famousGear !== "cyber" && sideWindows?.length > 0) {
     for (const winPoly of sideWindows) {
       ctx.fillStyle = glassRim;
       ctx.beginPath();
@@ -1125,12 +1125,6 @@ export function createCarSideTexture(spec, decalId = null) {
       ctx.fillStyle = glassHi;
       ctx.fillRect(Math.round(cx - 2), Math.round(cy - 1), 3, 1);
     }
-  }
-
-  if (features.livery === "cyber") {
-    // The narrow dark divider lives inside the continuous side glazing.
-    ctx.fillStyle = glassRim;
-    ctx.fillRect(Math.round(toPxX(-0.032)), toPxY(1.255), 1.25, toPxY(0.913) - toPxY(1.255));
   }
 
   // Crisp B-pillars / door vertical shutlines & handles

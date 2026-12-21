@@ -13,6 +13,51 @@ function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   return mesh;
 }
 
+/**
+ * Plain, flat truck doors allow true pane outlines rather than baking
+ * the long diagonal framing into the low-resolution side atlas.
+ */
+function addCyberSideGlazing(group, spec, halfW) {
+  const frame = spec.sideWindows[0].map(([x, y]) => new THREE.Vector2(x, y));
+  const center = frame.reduce((sum, p) => sum.add(p), new THREE.Vector2())
+    .multiplyScalar(1 / frame.length);
+  const pane = frame.map(p => new THREE.Vector2(
+    center.x + (p.x - center.x) * 0.962,
+    center.y + (p.y - center.y) * 0.884
+  ));
+  const vertices = [], colors = [];
+  function appendFace(points, tint, depth) {
+    const polygon = points.map(p => new THREE.Vector2(p.x ?? p[0], p.y ?? p[1]));
+    const faces = THREE.ShapeUtils.triangulateShape(polygon, []);
+    const shade = new THREE.Color(tint);
+    for (const side of [-1, 1]) {
+      for (const [a, b, c] of faces) {
+        for (const i of side > 0 ? [a, b, c] : [a, c, b]) {
+          const { x, y } = polygon[i];
+          vertices.push(x, y, side * (halfW + depth));
+          colors.push(shade.r, shade.g, shade.b);
+        }
+      }
+    }
+  }
+  appendFace(frame, "#181d25", 0.002);
+  appendFace(pane, spec.palette.glass, 0.0035);
+  appendFace([[-0.064, 0.911], [-0.011, 0.910], [-0.011, 1.246], [-0.064, 1.234]],
+    "#181d25", 0.005);
+  appendFace([[-0.23, 1.059], [-0.115, 1.059], [-0.115, 1.08], [-0.23, 1.08]],
+    spec.palette.glassHighlight, 0.005);
+  appendFace([[0.07, 1.059], [0.185, 1.059], [0.185, 1.08], [0.07, 1.08]],
+    spec.palette.glassHighlight, 0.005);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const glazing = new THREE.Mesh(geo, createPixelMaterial("#ffffff", { vertexColors: true }));
+  glazing.name = "CybertrukkSideGlazing";
+  glazing.receiveShadow = true;
+  group.add(glazing);
+}
+
 /** The fender lips follow the real cutouts, with a folded bevel back to the steel skin. */
 function addCyberFenders(group, spec, halfW) {
   const indices = [];
@@ -721,6 +766,7 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         break;
       }
       case "cyber": {
+        addCyberSideGlazing(bodyGroup, spec, halfW);
         addCyberFenders(bodyGroup, spec, halfW);
         const light = M("#f3f8ff", { emissive: "#c1d7e8" });
         const frontBar = addBox(bodyGroup, 0.016, 0.028, spec.width * 0.963, light,
