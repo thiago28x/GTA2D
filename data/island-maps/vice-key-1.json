@@ -1755,24 +1755,280 @@
         82.823
       ],
       [
-        66.355,
-        84.723
+        69.129,
+        83.052
       ],
       [
-        63.24,
-        85.698
+        68.603,
+        83.423
       ],
       [
-        60.111,
-        84.948
+        68.185,
+        83.844
       ],
       [
-        57.047,
-        82.497
+        67.897,
+        84.298
       ],
       [
-        50.84,
-        75.669
+        67.74,
+        84.785
+      ],
+      [
+        67.714,
+        85.305
+      ],
+      [
+        67.759,
+        85.546
+      ],
+      [
+        67.788,
+        85.616
+      ],
+      [
+        67.86,
+        86.16
+      ],
+      [
+        67.718,
+        87.234
+      ],
+      [
+        67.509,
+        87.74
+      ],
+      [
+        67.175,
+        88.175
+      ],
+      [
+        66.74,
+        88.509
+      ],
+      [
+        66.234,
+        88.718
+      ],
+      [
+        65.784,
+        88.898
+      ],
+      [
+        65.24,
+        88.97
+      ],
+      [
+        64.696,
+        88.898
+      ],
+      [
+        64.266,
+        88.808
+      ],
+      [
+        63.758,
+        88.616
+      ],
+      [
+        63.274,
+        88.44
+      ],
+      [
+        62.607,
+        88.315
+      ],
+      [
+        61.94,
+        88.269
+      ],
+      [
+        61.287,
+        88.304
+      ],
+      [
+        60.648,
+        88.419
+      ],
+      [
+        60.073,
+        88.6
+      ],
+      [
+        59.97,
+        88.679
+      ],
+      [
+        59.464,
+        88.888
+      ],
+      [
+        58.92,
+        88.96
+      ],
+      [
+        58.588,
+        88.916
+      ],
+      [
+        58.18,
+        88.87
+      ],
+      [
+        57.61,
+        88.8
+      ],
+      [
+        57.066,
+        88.728
+      ],
+      [
+        56.456,
+        88.608
+      ],
+      [
+        55.986,
+        88.468
+      ],
+      [
+        55.48,
+        88.259
+      ],
+      [
+        55.03,
+        88.059
+      ],
+      [
+        54.61,
+        87.809
+      ],
+      [
+        54.06,
+        87.459
+      ],
+      [
+        53.625,
+        87.125
+      ],
+      [
+        53.316,
+        86.722
+      ],
+      [
+        53.056,
+        86.688
+      ],
+      [
+        52.55,
+        86.479
+      ],
+      [
+        52.115,
+        86.145
+      ],
+      [
+        51.781,
+        85.71
+      ],
+      [
+        51.583,
+        85.23
+      ],
+      [
+        51.286,
+        84.786
+      ],
+      [
+        50.869,
+        84.309
+      ],
+      [
+        50.684,
+        84.146
+      ],
+      [
+        50.516,
+        84.118
+      ],
+      [
+        50.01,
+        83.909
+      ],
+      [
+        49.575,
+        83.575
+      ],
+      [
+        49.125,
+        83.085
+      ],
+      [
+        48.791,
+        82.65
+      ],
+      [
+        48.582,
+        82.144
+      ],
+      [
+        48.51,
+        81.6
+      ],
+      [
+        48.58,
+        81.04
+      ],
+      [
+        48.652,
+        80.496
+      ],
+      [
+        48.825,
+        80.077
+      ],
+      [
+        49.012,
+        79.526
+      ],
+      [
+        49.027,
+        79.49
+      ],
+      [
+        49.251,
+        78.827
+      ],
+      [
+        49.445,
+        78.132
+      ],
+      [
+        49.597,
+        77.435
+      ],
+      [
+        49.708,
+        76.736
+      ],
+      [
+        49.778,
+        76.035
+      ],
+      [
+        49.806,
+        75.336
+      ],
+      [
+        49.614,
+        74.94
+      ],
+      [
+        49.242,
+        74.458
+      ],
+      [
+        48.764,
+        74.017
       ],
       [
         48.203,
@@ -2297,6 +2553,36 @@
           -190.576,
           24.482
         ]
+      ],
+      [
+        [
+          54.31,
+          79.75
+        ],
+        [
+          54.849,
+          80.08
+        ],
+        [
+          54.716,
+          79.94
+        ],
+        [
+          54.6,
+          79.835
+        ],
+        [
+          54.502,
+          79.763
+        ],
+        [
+          54.42,
+          79.725
+        ],
+        [
+          54.357,
+          79.72
+        ]
       ]
     ],
     "islets": [
@@ -2477,10 +2763,6 @@
           [
             -251.064,
             161.557
-          ],
-          [
-            -252.925,
-            162.985
           ],
           [
             -254.81,
@@ -3391,10 +3673,6 @@
             261.601
           ],
           [
-            109.24,
-            259.075
-          ],
-          [
             110,
             254.785
           ],
@@ -3651,10 +3929,6 @@
             -120.783
           ],
           [
-            369.773,
-            -119.52
-          ],
-          [
             369.802,
             -119.48
           ],
@@ -3697,10 +3971,6 @@
           [
             377.477,
             -107.762
-          ],
-          [
-            377.513,
-            -107.68
           ],
           [
             378.413,
@@ -12960,6 +13230,270 @@
           48,
           -46.5
         ]
+      },
+      {
+        "radius": 2.1,
+        "erase": false,
+        "points": [
+          61.83,
+          86.01,
+          61.36,
+          85.82,
+          60.63,
+          85.45,
+          59.59,
+          84.97,
+          58.05,
+          84.2,
+          56.34,
+          83.3,
+          54.62,
+          82.4,
+          53.18,
+          81.52,
+          52.48,
+          81.09,
+          52.13,
+          80.75,
+          52.14,
+          80.31,
+          52.23,
+          79.59,
+          52.23,
+          79.11,
+          52.05,
+          78.66,
+          51.89,
+          78.09,
+          51.86,
+          77.67,
+          52.06,
+          77.29,
+          52.32,
+          77.09
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          66.666,
+          85.668,
+          63.863,
+          85.503,
+          63.539,
+          87.199
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          48.121,
+          74.781,
+          50.797,
+          75.635,
+          49.841,
+          77.108
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          54.109,
+          80.752,
+          54.33,
+          79.508,
+          54.31,
+          79.75
+        ]
+      },
+      {
+        "radius": 2.1,
+        "erase": false,
+        "points": [
+          62.42,
+          85.62,
+          62.87,
+          85.93,
+          63.48,
+          86.23,
+          64.2,
+          86.55,
+          64.81,
+          86.78,
+          65.24,
+          86.87,
+          65.69,
+          86.69,
+          65.76,
+          86.16,
+          65.71,
+          86.1
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          69.669,
+          83.892,
+          66.905,
+          84.392,
+          67.818,
+          85.859
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          59.673,
+          88.405,
+          62.392,
+          88.03,
+          64.038,
+          88.72
+        ]
+      },
+      {
+        "radius": 2.1,
+        "erase": false,
+        "points": [
+          51.72,
+          78.77,
+          51.47,
+          79.15,
+          51.24,
+          79.6,
+          51.04,
+          80.07,
+          50.85,
+          80.63,
+          50.68,
+          81.04,
+          50.61,
+          81.6,
+          51.06,
+          82.09,
+          51.42,
+          82.15
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          54.589,
+          85.878,
+          52.776,
+          83.734,
+          51.12,
+          84.208
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          48.806,
+          75.32,
+          49.777,
+          77.908,
+          49.017,
+          79.519
+        ]
+      },
+      {
+        "radius": 2.1,
+        "erase": false,
+        "points": [
+          55.5,
+          84.36,
+          55.06,
+          84.52,
+          54.57,
+          84.54,
+          54.15,
+          84.57,
+          53.73,
+          84.61,
+          53.6,
+          84.66
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          58.774,
+          87.996,
+          56.857,
+          85.944,
+          55.224,
+          86.596
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          48.852,
+          84.138,
+          51.557,
+          84.232,
+          51.939,
+          85.913
+        ]
+      },
+      {
+        "radius": 2.1,
+        "erase": false,
+        "points": [
+          55.11,
+          85.64,
+          55.66,
+          85.99,
+          56.08,
+          86.24,
+          56.53,
+          86.44,
+          57,
+          86.58,
+          57.61,
+          86.7,
+          58.18,
+          86.77,
+          58.8,
+          86.84,
+          58.92,
+          86.86
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          63.051,
+          89.414,
+          60.772,
+          87.83,
+          59.41,
+          88.893
+        ]
+      },
+      {
+        "radius": 1,
+        "erase": false,
+        "points": [
+          50.805,
+          85.806,
+          53.316,
+          86.722,
+          54.677,
+          87.847
+        ]
       }
     ],
     "heightEdits": {
@@ -16623,6 +17157,10 @@
         "objectId": "added-5-house-almost-new-auto",
         "driveway": false,
         "autoFence": false
+      },
+      {
+        "objectId": "added-3-house-neonBar",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -16812,7 +17350,8 @@
       "5r4v731syamud",
       "204ev61rla7h2",
       "nez5ixjkidcd",
-      "hl71sdu4rh4"
+      "hl71sdu4rh4",
+      "exi3eo1pv7d0m"
     ]
   },
   "objects": [
@@ -17138,30 +17677,6 @@
       },
       "assetType": "house:detailed_trailer_double_wide",
       "seed": 6203
-    },
-    {
-      "id": "vk-lot-5",
-      "source": "added",
-      "name": "Aster 15",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -208.248,
-        0,
-        -0.126
-      ],
-      "rotY": 2.643,
-      "scale": 0.82,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:suncoast_lanai_court",
-      "seed": 6205
     },
     {
       "id": "vk-lot-7",
@@ -18485,11 +19000,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        54.38,
+        88,
         0,
-        70.85
+        63.5
       ],
-      "rotY": 2.65,
+      "rotY": 3.044,
       "scale": 1.02,
       "pad": {
         "mode": "hidden",
@@ -19889,22 +20404,6 @@
       "scale": 1.066,
       "assetType": "grass",
       "seed": 7551
-    },
-    {
-      "id": "vk-green-963",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        66.489,
-        0,
-        72.391
-      ],
-      "rotY": 0.533,
-      "scale": 0.74,
-      "assetType": "bush",
-      "seed": 7552
     },
     {
       "id": "vk-green-966",
@@ -22432,11 +22931,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        62.228,
+        95.968,
         0,
-        72.728
+        62.221
       ],
-      "rotY": 4.207,
+      "rotY": 4.601,
       "scale": 0.65,
       "assetType": "house:rh-porch-walk",
       "seed": 11513,
@@ -25522,23 +26021,6 @@
       "parentId": "vk-lot-3"
     },
     {
-      "id": "vk-home-pad-727",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -208.248,
-        0,
-        -1.626
-      ],
-      "rotY": 2.59,
-      "scale": 0.928,
-      "assetType": "house:rh-homepad",
-      "seed": 26726,
-      "parentId": "vk-lot-5"
-    },
-    {
       "id": "vk-home-pad-728",
       "source": "added",
       "name": "Tan house foundation",
@@ -26225,11 +26707,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        54.38,
+        88,
         0,
-        70.85
+        63.5
       ],
-      "rotY": 2.65,
+      "rotY": 3.044,
       "scale": 1.076,
       "assetType": "house:rh-homepad",
       "seed": 26805,
@@ -26438,40 +26920,6 @@
       "assetType": "barrel",
       "seed": 26847,
       "parentId": "vk-lot-3"
-    },
-    {
-      "id": "vk-home-yard-849",
-      "source": "added",
-      "name": "trash",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -204.162,
-        0,
-        -0.92
-      ],
-      "rotY": 2.596,
-      "scale": 1.015,
-      "assetType": "trash",
-      "seed": 26848,
-      "parentId": "vk-lot-5"
-    },
-    {
-      "id": "vk-home-yard-850",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -203.447,
-        0,
-        -2.082
-      ],
-      "rotY": 2.427,
-      "scale": 0.911,
-      "assetType": "shrubPot",
-      "seed": 26849,
-      "parentId": "vk-lot-5"
     },
     {
       "id": "vk-home-yard-851",
@@ -28044,11 +28492,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        57.892,
+        92.776,
         0,
-        74.843
+        65.839
       ],
-      "rotY": 2.442,
+      "rotY": 2.836,
       "scale": 1.096,
       "assetType": "shrubPot",
       "seed": 27026,
@@ -30125,22 +30573,6 @@
       "seed": 27258
     },
     {
-      "id": "vk-home-brush-1260",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        68.276,
-        0,
-        77.641
-      ],
-      "rotY": 5.23,
-      "scale": 0.741,
-      "assetType": "grass",
-      "seed": 27259
-    },
-    {
       "id": "vk-home-brush-1261",
       "source": "added",
       "name": "Island foliage brush",
@@ -31231,86 +31663,6 @@
       "seed": 20843
     },
     {
-      "id": "vk-coastal-pass-beach-10",
-      "source": "added",
-      "name": "Tideworn limestone",
-      "category": "beach",
-      "deleted": false,
-      "pos": [
-        65.054,
-        0,
-        79.645
-      ],
-      "rotY": 4.03,
-      "scale": 1.1,
-      "assetType": "beach:limestone",
-      "seed": 20844
-    },
-    {
-      "id": "vk-coastal-pass-beach-11",
-      "source": "added",
-      "name": "Surf rack",
-      "category": "beach",
-      "deleted": false,
-      "pos": [
-        60.366,
-        0,
-        81.785
-      ],
-      "rotY": 4.36,
-      "scale": 0.92,
-      "assetType": "beach:surfboardRack",
-      "seed": 20845
-    },
-    {
-      "id": "vk-coastal-pass-beach-12",
-      "source": "added",
-      "name": "Beach palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        64.724,
-        0,
-        82.983
-      ],
-      "rotY": 2.864,
-      "scale": 0.9,
-      "assetType": "palm",
-      "seed": 20846
-    },
-    {
-      "id": "vk-coastal-pass-beach-13",
-      "source": "added",
-      "name": "Tideworn limestone",
-      "category": "beach",
-      "deleted": false,
-      "pos": [
-        71.32,
-        0,
-        77.721
-      ],
-      "rotY": 4.126,
-      "scale": 0.83,
-      "assetType": "beach:limestone",
-      "seed": 20847
-    },
-    {
-      "id": "vk-coastal-pass-beach-14",
-      "source": "added",
-      "name": "Beach palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        59.461,
-        0,
-        78.976
-      ],
-      "rotY": 1.818,
-      "scale": 0.9,
-      "assetType": "palm",
-      "seed": 20848
-    },
-    {
       "id": "vk-coastal-pass-beach-15",
       "source": "added",
       "name": "Beach umbrella and chairs",
@@ -31842,86 +32194,6 @@
       "scale": 0.818,
       "assetType": "poinciana",
       "seed": 3033
-    },
-    {
-      "id": "vk-waterfront-dressing-sundial-counter",
-      "source": "added",
-      "name": "Sundial surf rental counter",
-      "category": "beach",
-      "deleted": false,
-      "pos": [
-        62.6,
-        0,
-        76.8
-      ],
-      "rotY": -2.65,
-      "scale": 1,
-      "assetType": "beach:sundialSurfRental",
-      "seed": 22510
-    },
-    {
-      "id": "vk-waterfront-dressing-sundial-longboards",
-      "source": "added",
-      "name": "Sundial longboard rentals",
-      "category": "beach",
-      "deleted": false,
-      "pos": [
-        65.05,
-        0,
-        77.3
-      ],
-      "rotY": -2.9,
-      "scale": 0.9,
-      "assetType": "beach:surfboardRack",
-      "seed": 22511
-    },
-    {
-      "id": "vk-waterfront-dressing-sundial-shade",
-      "source": "added",
-      "name": "Sundial striped shade and towels",
-      "category": "beach",
-      "deleted": false,
-      "pos": [
-        63.25,
-        0,
-        81.4
-      ],
-      "rotY": 2.04,
-      "scale": 0.82,
-      "assetType": "beach:beachUmbrellaSet",
-      "seed": 22512
-    },
-    {
-      "id": "vk-waterfront-dressing-sundial-bench",
-      "source": "added",
-      "name": "Sundial surf school meetup",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        59.25,
-        0,
-        75.45
-      ],
-      "rotY": 0.22,
-      "scale": 0.8,
-      "assetType": "picnic",
-      "seed": 22513
-    },
-    {
-      "id": "vk-waterfront-dressing-sundial-bin",
-      "source": "added",
-      "name": "Sundial beach cleanup bin",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        64.33,
-        0,
-        76.17
-      ],
-      "rotY": -0.18,
-      "scale": 0.68,
-      "assetType": "trash",
-      "seed": 22514
     },
     {
       "id": "vk-waterfront-dressing-seagrape-bait",
@@ -33201,11 +33473,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        50.3,
+        35.493,
         0,
-        65.45
+        68.545
       ],
-      "rotY": -1.02,
+      "rotY": -1.549,
       "scale": 0.82,
       "assetType": "prop:beach-shower",
       "seed": 22662
@@ -35388,7 +35660,39 @@
       "rotY": 0,
       "scale": 1,
       "assetType": "pier:wide",
-      "seed": 22094
+      "seed": 22094,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            6.32,
+            -3.46
+          ],
+          "headingOffset": 3.142,
+          "label": "Boat Berth 1",
+          "allowedCategories": [],
+          "allowedModels": [
+            "seaplane"
+          ],
+          "spawnChance": 1,
+          "respawnDelay": 0
+        },
+        {
+          "id": "spot-2",
+          "offset": [
+            -4.7,
+            -8.06
+          ],
+          "headingOffset": -3.142,
+          "label": "Boat Berth 2",
+          "allowedCategories": [],
+          "allowedModels": [
+            "pierPressure"
+          ],
+          "spawnChance": 1,
+          "respawnDelay": 0
+        }
+      ]
     },
     {
       "id": "added-4-pier-short",
@@ -38928,6 +39232,22 @@
       },
       "assetType": "house:almost_new_auto",
       "seed": 16032
+    },
+    {
+      "id": "added-3-house-neonBar",
+      "source": "added",
+      "name": "Rusty Anchor Dive Bar",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        60.5,
+        0,
+        76.5
+      ],
+      "rotY": 2.644,
+      "scale": 1,
+      "assetType": "house:neonBar",
+      "seed": 8777
     }
   ],
   "pedestrians": {
