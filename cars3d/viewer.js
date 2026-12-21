@@ -990,7 +990,7 @@ const performanceModal = installPerformanceModal({
 });
 
 window.addEventListener("keydown", (e) => {
-  if (performanceModal.open) return;
+  if (performanceModal.dialog.open) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   if (e.key.toLowerCase() === "t" && !e.repeat) {
@@ -1004,6 +1004,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (!activeEntry) return;
+  if (e.key.toLowerCase() === "p" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    performanceModal.open(activeEntry.carId);
+    return;
+  }
   if (e.key.toLowerCase() === "f" && !e.repeat && activeEntry.doors?.length) {
     const target = activeEntry.doors[0].target > 0.5 ? 0 : 1;
     for (const door of activeEntry.doors) door.target = target;
@@ -1111,8 +1116,8 @@ function focusTarget(val) {
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
-        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Right-drag pan • Wheel zoom"
-        : "WASD / Arrows drive into brick wall • Space brake • R reset" +
+        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • P performance • T test track • Drag orbit • Right-drag pan • Wheel zoom"
+        : "WASD / Arrows drive into brick wall • Space brake • R reset • P performance" +
           (entry.doors?.length ? " • F doors" : "") +
           " • Drag orbit • Right-drag pan • Wheel zoom";
     }

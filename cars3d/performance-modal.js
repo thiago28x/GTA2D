@@ -284,9 +284,7 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     }
   }
 
-  sort.addEventListener("change", () => arrangeRows());
-  filter.addEventListener("change", () => arrangeRows());
-  launch.addEventListener("click", () => {
+  function openModal(focusCarId = null) {
     if (!vehicles) {
       vehicles = CAR_CATALOG.map((item) => {
         const spec = VEHICLE_SPECS[item.id];
@@ -301,11 +299,26 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
         observer.observe(vehicle.canvas);
       }
     }
+    const targetVehicle = focusCarId ? vehicles.find(({ id }) => id === focusCarId) : null;
+    if (targetVehicle && filter.value !== "all" && targetVehicle.isAirSea !== (filter.value === "air-sea")) {
+      filter.value = "all";
+    }
     // Sort on open, after committing a slider edit, or when changing sort/filter.
     arrangeRows();
     showSaveStatus();
     onOpen?.();
     dialog.showModal();
-  });
-  return dialog;
+    if (targetVehicle && targetVehicle.row.isConnected) {
+      targetVehicle.row.scrollIntoView({ block: "center" });
+      const slider = !targetVehicle.speedSlider.disabled
+        ? targetVehicle.speedSlider
+        : (!targetVehicle.accelSlider.disabled ? targetVehicle.accelSlider : null);
+      if (slider) slider.focus({ preventScroll: true });
+    }
+  }
+
+  sort.addEventListener("change", () => arrangeRows());
+  filter.addEventListener("change", () => arrangeRows());
+  launch.addEventListener("click", () => openModal());
+  return { dialog, open: openModal };
 }
