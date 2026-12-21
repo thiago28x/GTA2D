@@ -4802,6 +4802,10 @@ if (window.__turboDebug && urlParams.get("debug") === "1") {
     player,
     net,
     renderer,
+    async profileRender(rounds) {
+      const { profileRender } = await import("./render-profile.js");
+      return profileRender(island.ocean, world.cullables, rounds);
+    },
     doors: interiorDoors,
     pickups: worldPickups,
     collectibles: worldCollectibles,
