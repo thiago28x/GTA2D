@@ -17,6 +17,7 @@ import { CashRainFX, isBarInterior } from "./make-it-rain.js";
 // here is networked or shared with other players.
 
 const DOOR_COLOR = 0xffd166;
+const EXIT_RING_RADIUS = 1.05;
 const NIGHT_BAR_ATMOSPHERE = Object.freeze({ background: new THREE.Color("#17171d") });
 
 /** Simple, calm deep-purple vertical gradient backdrop for moody interiors. */
@@ -50,13 +51,13 @@ function box(w, h, d, color, x = 0, y = 0, z = 0) {
   return mesh;
 }
 
-function ring(radius, color, y = 0.06) {
+function ring(radius, color, y, { innerRatio = 0.82, opacity = 0.9 } = {}) {
   const mesh = new THREE.Mesh(
-    new THREE.RingGeometry(radius * 0.82, radius, 40),
+    new THREE.RingGeometry(radius * innerRatio, radius, 40),
     new THREE.MeshBasicMaterial({
       color,
       transparent: true,
-      opacity: 0.9,
+      opacity,
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
@@ -186,9 +187,11 @@ export class InteriorWorld {
       this._buildShop(type, placement);
     }
     const { exit } = plan ?? INTERIOR_ROOM;
-    this.exitRing = ring(1.05, 0x5bf4ed);
-    this.exitRing.position.set(exit.x, 0.06, exit.z);
-    this.group.add(this.exitRing);
+    const exitRing = ring(EXIT_RING_RADIUS, 0x72c3be, 0.06, { innerRatio: 0.92, opacity: 0.68 });
+    exitRing.name = "InteriorExitRing";
+    exitRing.position.x = exit.x;
+    exitRing.position.z = exit.z;
+    this.group.add(exitRing);
   }
 
   _buildShop(type, placement) {
@@ -227,9 +230,8 @@ export class InteriorWorld {
       box(depth, wallHeight, t, skin.wall, hw + t / 2, wallHeight / 2, 0),
     ];
     walls.forEach((wall, i) => wall && this.group.add(this.finish.wall(wall, i > 0)));
-    // Leave room for the exit ring at its widest pulse.
-    const exitRadius = 1.05;
-    const halfOpening = exitRadius + 0.15;
+    // Leave a little extra floor around the exit marker.
+    const halfOpening = EXIT_RING_RADIUS + 0.15;
     for (const side of [-1, 1]) {
       const edge = INTERIOR_ROOM.exit.x + side * halfOpening;
       const span = hw + t - side * edge;
@@ -607,10 +609,6 @@ export class InteriorWorld {
     }
     this.time += dt;
     this.bar?.animate?.(this.time);
-    if (this.exitRing) {
-      const s = 1 + Math.sin(this.time * 3.2) * 0.06;
-      this.exitRing.scale.set(s, s, 1);
-    }
     this.people?.tick(this.time);
     this.cashRain?.tick(dt, player);
   }
