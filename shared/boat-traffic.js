@@ -11,7 +11,8 @@ const path = (id, nodes, hulls) => ({ id, nodes, hulls: hulls.map(([model, speed
 // homing in on the player. Corners and the join are smoothed once at room boot.
 export const AMBIENT_BOAT_ROUTES = Object.freeze({
   "vice-key-1": [
-    path("aster-coast-run", [[-224,-81],[-185,-91],[-134,-84],[-111,-75],[-145,-72],[-182,-81]], [["speedboat",5.7],["jetSki",6.4],["speedboat",5.0]]),
+    // Give both legs of the loop room to clear the Aster pier and its berths.
+    path("aster-coast-run", [[-224,-88],[-185,-101],[-134,-84],[-111,-75],[-145,-72],[-182,-86]], [["speedboat",5.7],["jetSki",6.4],["speedboat",5.0]]),
     path("seagrape-coastal-pass", [[53,103],[91,106],[125,112],[156,113],[164,127],[128,134],[89,129],[54,118]], [["speedboat",5.5],["jetSki",6.5],["speedboat",5.2]]),
   ],
   "mangrove-bay-2": [
