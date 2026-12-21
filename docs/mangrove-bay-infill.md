@@ -12,6 +12,15 @@ This is the authored Map 2 pass in `data/island-maps/mangrove-bay-2.json`. The o
 
 Seven new building lots, two short footpaths and nineteen small finishing objects. New buildings have explicit empty parking lists to avoid perturbing ambient boat spawns, and no auto-generated fences. No new freestanding signs or new lights. The existing civic plots remain reserved; this pass doesn't pick or place full-size civic buildings. The new audited records have `zone-infill-` or `mb2-east-/mb2-west-` IDs; do not regenerate the old `mb-` dressing to edit them.
 
+## Second pass: build out the empty blocks
+
+The first pass was a start, not the target density. This pass increases enclosed buildings from **44 to 84**. It adds 14 commercial buildings to the western high street and its courts, 10 smaller Lowbank homes, 14 buildings across Hammock and Bayfront, and two civic buildings: Lowbank Police Post and Mangrove Bay Clinic. There are seven new public footpaths or shared courts; the road network is unchanged.
+
+- Cove/Main gets compact, sign-free craft bays in repeated rows rather than generic shops with oversized parking. The Net Mender, Cove Sailcloth and Reed & Paper models are narrow working storefronts with goods on view instead of more signboards.
+- Lowbank gets a mix of full cottages, pocket cottages, a trailer and stilt homes, with a few individual gravel entries instead of oversized car pads. Bayfront Heron Walk and Shell Hammock use shared car-free entries.
+- The mature groves, water access, turning heads and unbuildable shoreline remain open on purpose. The small channel-side civic reserve is not a dry fire station site; the new police and clinic have physical entrances, but no new dispatch mechanics.
+- Empty parking remains explicit on new buildings. Original vehicle and boat positions, existing driveways, dock approaches and the Chapter 2 clearance checks still pass.
+
 ## Chapter 2: planning reservations, not gameplay triggers
 
 Coordinates, clear radii and map-object references live in [`data/mangrove-mission-sites.json`](../data/mangrove-mission-sites.json). They do not create NPC spawns, unlocks, mission triggers or payouts. Future missions should bind stable anchors when authored. Do not move an existing mission or NPC on the strength of this file.

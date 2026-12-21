@@ -13,7 +13,7 @@ The high-end pocket is smaller and contiguous on every map, typically about elev
 
 Legacy family, trailer and stilt paint loads as Affordable Housing, rich paint loads as Rich Housing, small shops and marina paint load as Budget Commercial, and hotel and larger commercial paint load as High-End Commercial. Earlier civic, greenbelt and industrial cells keep their protection when a file is loaded. Hand-placed buildings are retained. Re-rolling one road use no longer deletes the other road use, and newly generated footprints do not cross a protected or incompatible district boundary.
 
-The civic checklist sets a fire, police and hospital coverage goal. Verify the hand-edited map before treating a checklist site as built: Mangrove Bay currently retains civic reserves, not three placed civic buildings. See the [island civic checklist](island-civic-checklist.md) for access and frontage requirements. These are navigable civic landmarks, not new dispatch or mission mechanics.
+The civic checklist sets a fire, police and hospital coverage goal. Verify the hand-edited map before treating a checklist site as built: Mangrove Bay now has a clinic and police post; its remaining civic reserve does not count as a fire station. See the [island civic checklist](island-civic-checklist.md) for access and frontage requirements. These are navigable civic landmarks, not new dispatch or mission mechanics.
 
 ## Examples at street level
 

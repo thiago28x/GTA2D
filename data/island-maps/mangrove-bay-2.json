@@ -5265,6 +5265,176 @@
             19.43
           ]
         ]
+      },
+      {
+        "id": "mbd-nw-mb-weaver-11-entry",
+        "name": "Cove Sailcloth entry",
+        "surface": "gravel",
+        "color": "Sand",
+        "width": 1.28,
+        "points": [
+          [
+            -38.773,
+            -26.076
+          ],
+          [
+            -40.439,
+            -29.04
+          ]
+        ]
+      },
+      {
+        "id": "mbd-nw-three-sips-14-entry",
+        "name": "Three Sips entry",
+        "surface": "gravel",
+        "color": "Sand",
+        "width": 1.28,
+        "points": [
+          [
+            -98.181,
+            -16.597
+          ],
+          [
+            -100,
+            -18
+          ],
+          [
+            -108,
+            -22
+          ],
+          [
+            -108,
+            -28
+          ],
+          [
+            -101.319,
+            -38.632
+          ]
+        ]
+      },
+      {
+        "id": "mbd-sw-06-walk",
+        "name": "Tea Olive Netter’s Stilt House Footpath",
+        "width": 1.2,
+        "surface": "gravel",
+        "points": [
+          [
+            -49.937,
+            48.11
+          ],
+          [
+            -48.741,
+            50.901
+          ]
+        ]
+      },
+      {
+        "id": "mbd-sw-08-walk",
+        "name": "Sprat Pocket House Footpath",
+        "width": 1.2,
+        "surface": "gravel",
+        "points": [
+          [
+            -67.98,
+            48.455
+          ],
+          [
+            -67.662,
+            55.323
+          ]
+        ]
+      },
+      {
+        "id": "mbd-sw-10-walk",
+        "name": "Copper Kettle Bungalow Footpath",
+        "width": 1.2,
+        "surface": "gravel",
+        "points": [
+          [
+            -110.108,
+            17.559
+          ],
+          [
+            -111.546,
+            8.159
+          ]
+        ]
+      },
+      {
+        "id": "mbd-east-shell-walk",
+        "name": "Shell Hammock Walk",
+        "width": 1.55,
+        "surface": "gravel",
+        "points": [
+          [
+            17,
+            -17
+          ],
+          [
+            8,
+            -19
+          ],
+          [
+            6.8,
+            -20.8
+          ],
+          [
+            2,
+            -29
+          ],
+          [
+            -2.2,
+            -36
+          ],
+          [
+            -4.6,
+            -42
+          ],
+          [
+            -4.6,
+            -51.5
+          ],
+          [
+            -2.8,
+            -56
+          ],
+          [
+            0.8,
+            -59.8
+          ]
+        ]
+      },
+      {
+        "id": "mbd-east-heron-walk",
+        "name": "Bayfront Heron Walk",
+        "width": 1.65,
+        "surface": "gravel",
+        "points": [
+          [
+            45.8,
+            19.1
+          ],
+          [
+            46.6,
+            27.8
+          ],
+          [
+            46,
+            39
+          ],
+          [
+            44.8,
+            44
+          ],
+          [
+            36,
+            46
+          ],
+          [
+            27.5,
+            47.5
+          ]
+        ]
       }
     ],
     "beachWidths": [
@@ -6901,6 +7071,166 @@
       },
       {
         "objectId": "zone-infill-07",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-civic-west",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-civic-east",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-vice-net-market-1",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-weaver-2",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-mender-3",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-bindery-4",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-couture-5",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-brain-freeze-bureau-6",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-vice-pearl-bakery-7",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-weaver-8",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-mender-9",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-bindery-10",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-weaver-11",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-mender-12",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-mb-mender-13",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-nw-three-sips-14",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-01",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-02",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-03",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-04",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-05",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-06",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-07",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-08",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-09",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-sw-10",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-01-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-02-home",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-03-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-04-ridge",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-05-stilt",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-06-ref4",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-07-couture",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-08-home",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-09-ref4",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-10-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-11-ref3",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-12-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-13-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "mbd-east-14-ref3",
         "autoFence": false
       }
     ]
@@ -16623,7 +16953,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -51.82,
         0,
@@ -16639,7 +16969,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -49.83,
         0,
@@ -16655,7 +16985,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -56.54,
         0,
@@ -16671,7 +17001,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -47.4,
         0,
@@ -16687,7 +17017,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -53.61,
         0,
@@ -16719,7 +17049,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -48.4,
         0,
@@ -16783,7 +17113,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -49.03,
         0,
@@ -17007,7 +17337,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -49,
         0,
@@ -17455,7 +17785,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         52.96,
         0,
@@ -17567,7 +17897,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         46.08,
         0,
@@ -18543,7 +18873,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -107.78,
         0,
@@ -18591,7 +18921,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -109.89,
         0,
@@ -18639,7 +18969,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -110.86,
         0,
@@ -18687,7 +19017,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -112.66,
         0,
@@ -18703,7 +19033,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         -92.38,
         0,
@@ -18751,7 +19081,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         32.45,
         0,
@@ -18767,7 +19097,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         35.51,
         0,
@@ -18783,7 +19113,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         38.44,
         0,
@@ -18959,7 +19289,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": false,
+      "deleted": true,
       "pos": [
         44.33,
         0,
@@ -23131,6 +23461,794 @@
       "rotY": -0.82,
       "scale": 1.39,
       "seed": 2439
+    },
+    {
+      "id": "foliage-shrub-42",
+      "source": "default",
+      "name": "Foliage 59",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -86.58595156669617,
+        0,
+        -15.363800159655511
+      ],
+      "rotY": 0,
+      "scale": 1.054520394676365
+    },
+    {
+      "id": "foliage-tuft-151",
+      "source": "default",
+      "name": "Foliage 158",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -96.82450766069815,
+        0,
+        -38.575928047299385
+      ],
+      "rotY": 2.995785526514837,
+      "scale": 1
+    },
+    {
+      "id": "mbd-civic-west",
+      "source": "added",
+      "name": "Lowbank Police Post",
+      "category": "building",
+      "assetType": "house:policeStation",
+      "pos": [
+        -65.59,
+        0,
+        13.1
+      ],
+      "rotY": -0.54,
+      "scale": 0.83,
+      "seed": 35100,
+      "pad": {
+        "mode": "auto"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-civic-east",
+      "source": "added",
+      "name": "Mangrove Bay Clinic",
+      "category": "building",
+      "assetType": "house:hospital",
+      "pos": [
+        40.54,
+        0,
+        0.8
+      ],
+      "rotY": -1.18,
+      "scale": 0.9,
+      "seed": 35101,
+      "pad": {
+        "mode": "auto"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-nw-vice-net-market-1",
+      "source": "added",
+      "name": "Dayboat Fish Market",
+      "category": "building",
+      "assetType": "house:viceNetMarket",
+      "seed": 50481,
+      "pos": [
+        -26.627,
+        0,
+        -19.254
+      ],
+      "rotY": 0.425,
+      "scale": 0.95,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-weaver-2",
+      "source": "added",
+      "name": "Cove Sailcloth",
+      "category": "building",
+      "assetType": "house:mb-weaver",
+      "seed": 50481,
+      "pos": [
+        -77.651,
+        0,
+        -21.949
+      ],
+      "rotY": -2.576,
+      "scale": 0.95,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-mender-3",
+      "source": "added",
+      "name": "Lowbank Net Mender",
+      "category": "building",
+      "assetType": "house:mb-mender",
+      "seed": 50481,
+      "pos": [
+        -34.584,
+        0,
+        -15.695
+      ],
+      "rotY": 0.419,
+      "scale": 0.95,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-bindery-4",
+      "source": "added",
+      "name": "Reed & Paper",
+      "category": "building",
+      "assetType": "house:mb-bindery",
+      "seed": 50481,
+      "pos": [
+        -49.764,
+        0,
+        -18.644
+      ],
+      "rotY": 1.23,
+      "scale": 0.8,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-couture-5",
+      "source": "added",
+      "name": "Lagoon Atelier",
+      "category": "building",
+      "assetType": "house:mb-couture",
+      "seed": 50481,
+      "pos": [
+        -19.133,
+        0,
+        -22.192
+      ],
+      "rotY": 0.308,
+      "scale": 0.86,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-brain-freeze-bureau-6",
+      "source": "added",
+      "name": "Brain Freeze Bureau",
+      "category": "building",
+      "assetType": "house:brain_freeze_bureau",
+      "seed": 50481,
+      "pos": [
+        -82.474,
+        0,
+        -17.402
+      ],
+      "rotY": -2.332,
+      "scale": 0.86,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-vice-pearl-bakery-7",
+      "source": "added",
+      "name": "Pearl Bakery & Coffee",
+      "category": "building",
+      "assetType": "house:vicePearlBakery",
+      "seed": 50481,
+      "pos": [
+        -59.892,
+        0,
+        -55.273
+      ],
+      "rotY": 0.354,
+      "scale": 0.8,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-weaver-8",
+      "source": "added",
+      "name": "Cove Sailcloth",
+      "category": "building",
+      "assetType": "house:mb-weaver",
+      "seed": 50482,
+      "pos": [
+        -74.303,
+        0,
+        -16.722
+      ],
+      "rotY": -0.087,
+      "scale": 0.95,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-mender-9",
+      "source": "added",
+      "name": "Lowbank Net Mender",
+      "category": "building",
+      "assetType": "house:mb-mender",
+      "seed": 50482,
+      "pos": [
+        -72.905,
+        0,
+        -25.152
+      ],
+      "rotY": -2.672,
+      "scale": 0.86,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-bindery-10",
+      "source": "added",
+      "name": "Reed & Paper",
+      "category": "building",
+      "assetType": "house:mb-bindery",
+      "seed": 50482,
+      "pos": [
+        -66.64,
+        0,
+        -50.289
+      ],
+      "rotY": 0.946,
+      "scale": 0.86,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-weaver-11",
+      "source": "added",
+      "name": "Cove Sailcloth",
+      "category": "building",
+      "assetType": "house:mb-weaver",
+      "seed": 50483,
+      "pos": [
+        -41.828,
+        0,
+        -31.512
+      ],
+      "rotY": 0.512,
+      "scale": 0.8,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-mender-12",
+      "source": "added",
+      "name": "Lowbank Net Mender",
+      "category": "building",
+      "assetType": "house:mb-mender",
+      "seed": 50483,
+      "pos": [
+        -29.684,
+        0,
+        -0.078
+      ],
+      "rotY": 1.579,
+      "scale": 0.8,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-mb-mender-13",
+      "source": "added",
+      "name": "Lowbank Net Mender",
+      "category": "building",
+      "assetType": "house:mb-mender",
+      "seed": 50484,
+      "pos": [
+        -86.988,
+        0,
+        -13.835
+      ],
+      "rotY": -2.224,
+      "scale": 0.8,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-nw-three-sips-14",
+      "source": "added",
+      "name": "Three Sips",
+      "category": "building",
+      "assetType": "house:three_sips",
+      "seed": 50481,
+      "pos": [
+        -98.15,
+        0,
+        -41.3
+      ],
+      "rotY": -0.871,
+      "scale": 0.82,
+      "parkingSpots": [],
+      "pad": {
+        "mode": "hidden"
+      }
+    },
+    {
+      "id": "mbd-sw-01",
+      "source": "added",
+      "name": "Button Shell Porch Cottage",
+      "category": "building",
+      "assetType": "house:ref1",
+      "seed": 44795,
+      "pos": [
+        -101.01,
+        0,
+        8.68
+      ],
+      "rotY": -2.735,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-02",
+      "source": "added",
+      "name": "Oyster Tin Pocket House",
+      "category": "building",
+      "assetType": "house:mb-pocket",
+      "seed": 44567,
+      "pos": [
+        -115.59,
+        0,
+        11.38
+      ],
+      "rotY": 2.726,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-03",
+      "source": "added",
+      "name": "Kingfisher Bungalow",
+      "category": "building",
+      "assetType": "house:ref6",
+      "seed": 44985,
+      "pos": [
+        -89.67,
+        0,
+        7.6
+      ],
+      "rotY": 1.465,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-04",
+      "source": "added",
+      "name": "Sandbar Porch Cottage",
+      "category": "building",
+      "assetType": "house:ref1",
+      "seed": 46468,
+      "pos": [
+        -27.57,
+        0,
+        35.68
+      ],
+      "rotY": -3.097,
+      "scale": 0.94,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-05",
+      "source": "added",
+      "name": "Milkglass Pocket House",
+      "category": "building",
+      "assetType": "house:mb-pocket",
+      "seed": 46112,
+      "pos": [
+        -48.09,
+        0,
+        36.76
+      ],
+      "rotY": 1.446,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-06",
+      "source": "added",
+      "name": "Tea Olive Netter’s Stilt House",
+      "category": "building",
+      "assetType": "house:ref3",
+      "seed": 46159,
+      "pos": [
+        -51.33,
+        0,
+        44.86
+      ],
+      "rotY": 0.405,
+      "scale": 0.85,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-07",
+      "source": "added",
+      "name": "Cattail Pocket House",
+      "category": "building",
+      "assetType": "house:mb-pocket",
+      "seed": 46263,
+      "pos": [
+        -29.19,
+        0,
+        22.18
+      ],
+      "rotY": 0.044,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-08",
+      "source": "added",
+      "name": "Sprat Pocket House",
+      "category": "building",
+      "assetType": "house:mb-pocket",
+      "seed": 45860,
+      "pos": [
+        -69.15,
+        0,
+        46.48
+      ],
+      "rotY": 0.165,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-09",
+      "source": "added",
+      "name": "Marsh Wren Single-Wide",
+      "category": "building",
+      "assetType": "house:randomTrailer",
+      "seed": 45717,
+      "pos": [
+        -51.33,
+        0,
+        10.84
+      ],
+      "rotY": 3.054,
+      "scale": 0.96,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-sw-10",
+      "source": "added",
+      "name": "Copper Kettle Bungalow",
+      "category": "building",
+      "assetType": "house:ref6",
+      "seed": 44794,
+      "pos": [
+        -109.65,
+        0,
+        20.56
+      ],
+      "rotY": -2.99,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-01-ref1",
+      "source": "added",
+      "category": "building",
+      "name": "Front Porch Cottage · Shell Hammock",
+      "assetType": "house:ref1",
+      "seed": 4203,
+      "pos": [
+        4.3,
+        0,
+        -58.05
+      ],
+      "rotY": -1.9,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-02-home",
+      "source": "added",
+      "category": "building",
+      "name": "Hammock Ridge Porch House · Shell Hammock",
+      "assetType": "house:mb-home",
+      "seed": 4274,
+      "pos": [
+        2.292,
+        0,
+        -47.937
+      ],
+      "rotY": -1.571,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-03-ref1",
+      "source": "added",
+      "category": "building",
+      "name": "Front Porch Cottage · Shell Hammock",
+      "assetType": "house:ref1",
+      "seed": 4345,
+      "pos": [
+        1.6,
+        0,
+        -38.25
+      ],
+      "rotY": -1.05,
+      "scale": 0.86,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-04-ridge",
+      "source": "added",
+      "category": "building",
+      "name": "Hammock Ridge Veranda Home · Mangrove Main",
+      "assetType": "house:mb-ridge",
+      "seed": 4416,
+      "pos": [
+        106.718,
+        0,
+        -25.197
+      ],
+      "rotY": -0.261,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-05-stilt",
+      "source": "added",
+      "category": "building",
+      "name": "Lowbank Raised Cottage · Heron Walk",
+      "assetType": "house:mb-stilt",
+      "seed": 4487,
+      "pos": [
+        28.383,
+        0,
+        41.218
+      ],
+      "rotY": 0.175,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-06-ref4",
+      "source": "added",
+      "category": "building",
+      "name": "Brick Chimney Cottage · Mangrove Main",
+      "assetType": "house:ref4",
+      "seed": 4558,
+      "pos": [
+        48.001,
+        0,
+        -12.717
+      ],
+      "rotY": -2.722,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-07-couture",
+      "source": "added",
+      "category": "building",
+      "name": "Lagoon Atelier · Bayfront Loop",
+      "assetType": "house:mb-couture",
+      "seed": 4629,
+      "pos": [
+        85.437,
+        0,
+        26.627
+      ],
+      "rotY": -2.567,
+      "scale": 0.89,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-08-home",
+      "source": "added",
+      "category": "building",
+      "name": "Hammock Ridge Porch House · Mangrove Main",
+      "assetType": "house:mb-home",
+      "seed": 4700,
+      "pos": [
+        88.894,
+        0,
+        -30.903
+      ],
+      "rotY": -0.206,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-09-ref4",
+      "source": "added",
+      "category": "building",
+      "name": "Brick Chimney Cottage · Mangrove Main",
+      "assetType": "house:ref4",
+      "seed": 4771,
+      "pos": [
+        75.45,
+        0,
+        -31.047
+      ],
+      "rotY": -0.199,
+      "scale": 0.97,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-10-ref1",
+      "source": "added",
+      "category": "building",
+      "name": "Front Porch Cottage · Heron Walk",
+      "assetType": "house:ref1",
+      "seed": 4842,
+      "pos": [
+        28.664,
+        0,
+        51.837
+      ],
+      "rotY": -2.967,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-11-ref3",
+      "source": "added",
+      "category": "building",
+      "name": "Bayou Cabin · Heron Walk",
+      "assetType": "house:ref3",
+      "seed": 4913,
+      "pos": [
+        45.805,
+        0,
+        50.271
+      ],
+      "rotY": -2.918,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-12-ref1",
+      "source": "added",
+      "category": "building",
+      "name": "Front Porch Cottage · Mangrove Main",
+      "assetType": "house:ref1",
+      "seed": 4984,
+      "pos": [
+        16.85,
+        0,
+        -3.836
+      ],
+      "rotY": 3.106,
+      "scale": 0.89,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-13-ref1",
+      "source": "added",
+      "category": "building",
+      "name": "Front Porch Cottage · Heron Walk",
+      "assetType": "house:ref1",
+      "seed": 5055,
+      "pos": [
+        36.209,
+        0,
+        41.365
+      ],
+      "rotY": 0.223,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mbd-east-14-ref3",
+      "source": "added",
+      "category": "building",
+      "name": "Bayou Cabin · Heron Walk",
+      "assetType": "house:ref3",
+      "seed": 5126,
+      "pos": [
+        54.452,
+        0,
+        45.939
+      ],
+      "rotY": -1.806,
+      "scale": 0.81,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
     }
   ]
 }

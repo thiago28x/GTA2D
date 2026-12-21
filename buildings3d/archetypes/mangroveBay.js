@@ -14,7 +14,13 @@ const roofMat=createPixelMaterial("#6f7770");
 export function buildMangroveAsset(spec,seed=1){
   const {w,d,h,kind}=spec,g=new THREE.Group();
   const yr=["#ad9f83","#89a49a","#9ea79a","#a7927d","#a58276"];
-  const color=kind==="bayhome"&&!spec.premium?yr[seed%yr.length]:spec.color;
+  const craftColors={
+    mender:["#a18864","#b29375","#92846a"],
+    weaver:["#8ca599","#a0b2a5","#a2a487"],
+    bindery:["#d1b78e","#c1ac8c","#c9b8a6"],
+  }[spec.compactShop];
+  const color=craftColors ? craftColors[(seed>>>0)%craftColors.length]
+    : kind==="bayhome"&&!spec.premium ? yr[seed%yr.length] : spec.color;
   const plank=timber(color);
   const add=(geo,material,x,y,z,a,b,c,receive=true,cast=true)=>{
     const o=new THREE.Mesh(geo,typeof material==="string"?painted(material):material);
@@ -23,7 +29,7 @@ export function buildMangroveAsset(spec,seed=1){
   const b=(x,y,z,a,yw,zw,col)=>add(box,col,x,y,z,a,yw,zw);
   const cy=(x,y,z,a,b,col)=>add(cylinder,col,x,y,z,a,b,a);
   if(["fishshop","bayhome","netshed"].includes(kind)){
-    const home=kind==="bayhome",shed=kind==="netshed",floor=home?.72:.30;
+    const home=kind==="bayhome",shed=kind==="netshed",floor=spec.compactHome ? .49 : home ? .72 : .30;
     // Wall top meets the roof eave underside exactly for every footprint:
     // bayhome used h-1.42 here, leaving its roof floating 0.28m up.
     const wall=h-.68-Math.sin(.24)*d*.29-floor;
@@ -47,7 +53,7 @@ export function buildMangroveAsset(spec,seed=1){
       const x=-w*.456+i*w*.151;
       for(const side of [-1,1]){const seam=b(x,h-.38,side*d*.269,.073,.16,d*.54,tin);seam.rotation.x=side*.24;}
     }
-    for(const x of [-w*.31,w*.31]){
+    for(const x of spec.compactShop||spec.compactHome?[-w*.26]:[-w*.31,w*.31]){
       b(x,2.03,face+.06,w*(spec.premium?.24:.18),spec.premium?1.46:.96,.16,trim);
       b(x,2.03,face+.16,w*(spec.premium?.207:.145),spec.premium?1.13:.68,.11,navy);
       b(x,2.03,face+.22,.068,.74,.05,trim);
@@ -60,18 +66,45 @@ export function buildMangroveAsset(spec,seed=1){
       for(const x of [-w*.38,w*.38])b(x,3.18,face+.24,.29,.20,.30,quiet);
       b(0,.11,face+.42,w+.18,.22,1.04,neutral);
     }else{
-      b(w*.20,1.54,face+.10,1.13,2.16,.24,dark);
-      b(w*.20,1.79,face+.233,.75,1.02,.05,navy);
-      const depth=home?1.23:1.68;
-      b(-w*.08,floor+.06,face+depth*.53,w*.87,.13,depth,plank);
-      for(const x of [-w*.42,w*.30])b(x,floor+1.17,face+depth*.87,.11,2.38,.11,neutral);
-      for(let j=0;j<9;j++){
-        const x=-w*.44+j*w*.093,o=b(x,floor+2.50,face+depth*.53,w*.093,.12,depth,j%3===0?trim:(spec.band??navy));
-        o.rotation.x=.11;
-      }
-      if(home){
-        for(let j=0;j<3;j++)b(w*.20,.12+j*.16,face+1.7-j*.18,1.78,.23,.61,neutral);
-        cy(-w*.32,floor+.35,face+1.12,.41,.57,"#9d6f55");
+      if(spec.compactHome){
+        b(w*.20,1.39,face+.085,.86,1.80,.17,dark);
+        b(w*.20,1.57,face+.181,.54,.75,.035,navy);
+        b(w*.20,.48,face+.25,1.02,.10,.48,plank);
+        b(w*.20,.14,face+.52,1.13,.19,.38,neutral);
+        b(w*.20,.32,face+.35,1.04,.15,.36,neutral);
+        const overhang=b(-.05,2.40,face+.22,w*.90,.105,.65,spec.band);
+        overhang.rotation.x=.12;
+        b(-w*.36,.52,face+.19,.30,.28,.28,"#9d7353");
+        cy(-w*.36,.72,face+.19,.27,.18,"#758351");
+      }else{
+        b(w*.20,1.54,face+.10,1.13,2.16,.24,dark);
+        b(w*.20,1.79,face+.233,.75,1.02,.05,navy);
+        // The inland shop bays are real narrow buildings, not miniature
+        // versions of the larger parking-lot shops. Keep their porch in bounds
+        // and let visible work goods identify them without new signboards.
+        if(spec.compactShop==="mender"){
+          b(-w*.25,1.38,face+.16,1.55,.11,.23,neutral);
+          for(const [i,pigment] of ["#4e6554","#899478","#b6a681"].entries())
+            cy(-w*.25+(i-1)*.42,1.59,face+.22,.33,.26,pigment);
+        }else if(spec.compactShop==="weaver"){
+          for(const [i,pigment] of ["#9d6e55","#dac59d","#739486"].entries())
+            b(-w*.25+(i-1)*.31,1.9,face+.22,.22,.48,.056,pigment);
+        }else if(spec.compactShop==="bindery"){
+          b(-w*.29,1.47,face+.17,1.43,.085,.22,neutral);
+          for(const [i,pigment] of ["#926758","#d2b97e","#638589"].entries())
+            b(-w*.29+(i-1)*.30,1.75,face+.216,.21,.36,.065,pigment);
+        }
+        const depth=home?1.23:1.68;
+        b(-w*.08,floor+.06,face+depth*.53,w*.87,.13,depth,plank);
+        for(const x of [-w*.42,w*.30])b(x,floor+1.17,face+depth*.87,.11,2.38,.11,neutral);
+        for(let j=0;j<9;j++){
+          const x=-w*.44+j*w*.093,o=b(x,floor+2.50,face+depth*.53,w*.093,.12,depth,j%3===0?trim:(spec.band??navy));
+          o.rotation.x=.11;
+        }
+        if(home){
+          for(let j=0;j<3;j++)b(w*.20,.12+j*.16,face+1.7-j*.18,1.78,.23,.61,neutral);
+          cy(-w*.32,floor+.35,face+1.12,.41,.57,"#9d6f55");
+        }
       }
     }
     if(spec.premium) {
