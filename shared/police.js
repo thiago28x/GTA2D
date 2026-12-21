@@ -18,12 +18,25 @@ const MAX_RESPONDER_BODIES = 24;
 
 export const RESPONSE = [
   // points, units, cruiser speed, seconds unseen
-  [4, 1, 12.5, 5],
-  [10, 2, 14.5, 7],
-  [18, 3, 16.5, 9],
-  [28, 4, 18.5, 12],
-  [40, 5, 21.0, 15],
+  [6, 1, 12.5, 5],
+  [16, 2, 14.5, 7],
+  [30, 3, 16.5, 9],
+  [48, 4, 18.5, 12],
+  [70, 5, 21.0, 15],
 ];
+
+export const WANTED_POINTS = {
+  pedHit: 0.5,
+  pedKill: 1,
+  carjack: 1,
+  vehicleCrash: 1,
+  explosion: 2,
+  officerHit: 6,
+  officerKill: 10,
+};
+
+const SUB_STAR_DECAY_DELAY = 12;
+const SUB_STAR_DECAY_RATE = 0.5;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const point = ({ x, z }) => ({ x, z });
@@ -177,7 +190,7 @@ export class Police {
       const targetStars = Math.min(p.law.stars + 2, RESPONSE.length);
       this.report(p, RESPONSE[targetStars - 1][0] - p.law.points);
     } else if (wasTraffic) {
-      this.report(p, 2);
+      this.report(p, WANTED_POINTS.carjack);
     }
     if (!wasTraffic) return;
     this.room.awardCrime?.(p, "carjack");
@@ -736,7 +749,7 @@ export class Police {
       if (!u.car) {
         u.hp = 0;
         u.killed = true;
-        this.report(p, 6);
+        this.report(p, WANTED_POINTS.officerKill);
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, "killPolice");
         this.maybeDropSidearm(u, p);
@@ -805,7 +818,12 @@ export class Police {
         const p = players.get(vehicle.driverId);
         if (!p) return;
         const officer = npc.routineId === "police_patrol";
-        this.report(p, officer ? 6 : 3);
+        this.report(
+          p,
+          officer
+            ? (killed ? WANTED_POINTS.officerKill : WANTED_POINTS.officerHit)
+            : (killed ? WANTED_POINTS.pedKill : WANTED_POINTS.pedHit),
+        );
         if (killed) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
@@ -830,6 +848,16 @@ export class Police {
       const c = p.law;
       for (const k of ["noise", "dispatch", "notice", "grace", "hitDelay"]) c[k] = Math.max(0, c[k] - dt);
       if (!c.stars) {
+        if (c.points > 0) {
+          c.unseen += dt;
+          if (c.unseen >= SUB_STAR_DECAY_DELAY) {
+            c.points = Math.max(0, c.points - dt * SUB_STAR_DECAY_RATE);
+            if (c.points === 0) {
+              c.unseen = 0;
+              c.last = null;
+            }
+          }
+        }
         if (c.hp <= 0) this.clear(p, "WASTED");
         continue;
       }
@@ -910,7 +938,7 @@ export class Police {
       respawns: c.respawns,
       arrest: round(c.arrest / 1.5),
       search: c.stars && c.unseen > 1 ? round(RESPONSE[c.stars - 1][3] - c.unseen) : 0,
-      last: c.unseen > 1 ? c.last : null,
+      last: c.stars && c.unseen > 1 ? c.last : null,
       units: send ? units.map(packUnit) : undefined,
       sidearmDrops,
       people: send

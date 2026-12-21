@@ -11,6 +11,7 @@ import { getSeatedVehicleConfig, isSeatedOpenVehicle } from "./rider-config.js";
 import { createEjection } from "./ejection.js";
 import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
+import { WANTED_POINTS } from "./police.js";
 
 export function responderTarget(u) {
   const shape = u.car ? { halfW: 1, halfD: 2.15, heading: u.heading } : { radius: 0.65 };
@@ -169,10 +170,18 @@ export class Combat {
       if (targetType === "rider") {
         if (!ref || ref.riderDead || ref.state !== VEHICLE_STATE.TRAFFIC) continue;
         const officer = /police/i.test(ref.modelId || "");
-        if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
-        damaged.add(ref);
         ref.riderHp = Math.max(0, (ref.riderHp ?? 100) - damage);
-        if (ref.riderHp === 0) {
+        const killed = ref.riderHp === 0;
+        if (!damaged.has(ref)) {
+          this.room.police.report(
+            p,
+            officer
+              ? (killed ? WANTED_POINTS.officerKill : WANTED_POINTS.officerHit)
+              : (killed ? WANTED_POINTS.pedKill : WANTED_POINTS.pedHit),
+          );
+        }
+        damaged.add(ref);
+        if (killed) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
           const body = this.fallOffRider(p, ref, gunshot, officer);
@@ -199,10 +208,18 @@ export class Combat {
       if (targetType !== "npc" && targetType !== "police") continue;
       if (ref.dead || ref.hp <= 0) continue;
       const officer = targetType === "police" || ref.routineId === "police_patrol";
-      if (!damaged.has(ref)) this.room.police.report(p, officer ? 6 : 3);
-      damaged.add(ref);
       ref.hp = gunshot && !officer ? 0 : Math.max(0, (ref.hp ?? 100) - damage);
-      if (ref.hp === 0) {
+      const killed = ref.hp === 0;
+      if (!damaged.has(ref)) {
+        this.room.police.report(
+          p,
+          officer
+            ? (killed ? WANTED_POINTS.officerKill : WANTED_POINTS.officerHit)
+            : (killed ? WANTED_POINTS.pedKill : WANTED_POINTS.pedHit),
+        );
+      }
+      damaged.add(ref);
+      if (killed) {
         if (targetType === "police") ref.killed = true;
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
@@ -240,7 +257,7 @@ export class Combat {
       r.range -= step;
       if (!impact && r.range > 0) return true;
       this.room.bumpStat?.(r.p, "explosionsCaused");
-      this.room.police.report(r.p, 3);
+      this.room.police.report(r.p, WANTED_POINTS.explosion);
       this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback));
       return false;
     });

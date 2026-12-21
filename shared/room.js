@@ -5,7 +5,7 @@ import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomTaxiDepot } from "./room-taxi-depot.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
-import { Police, newCase } from "./police.js";
+import { Police, WANTED_POINTS, newCase } from "./police.js";
 import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
 import { Combat } from "./combat.js";
 import { createPlayerInteractions } from "./player-interactions.js";
@@ -1206,7 +1206,7 @@ export class GameRoom {
           if (v.washLeft) input = { brake: true };
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
-            this.police.report(player, 2);
+            this.police.report(player, WANTED_POINTS.vehicleCrash);
             this.awardCrime(player, "destroyVehicle");
             this.vehicles.destroyVehicle(v, this.tickCount, this.players);
             resetMovement(player);

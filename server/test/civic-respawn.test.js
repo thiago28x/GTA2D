@@ -3,6 +3,7 @@ import { findCivicRespawn } from "../../shared/civic-respawn.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { canPlayerMoveTo, isPlayerInWater } from "../../shared/player-physics.js";
 import { NET_DEFAULTS, VEHICLE_STATE } from "../../shared/protocol.js";
+import { RESPONSE } from "../../shared/police.js";
 import { isRoadPavement } from "../../shared/road-furniture.js";
 import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
@@ -42,7 +43,7 @@ test("Wasted and Busted select safe public frontage and use the normal timed cap
   ]) {
     const before = { x: player.x, z: player.z };
     const priorCaptures = player.law.respawns;
-    room.police.report(player, 4);
+    room.police.report(player, RESPONSE[0][0]);
     room.police.clear(player, outcome);
     expect(player.law).toMatchObject({ outcome, hp: 100, stars: 0, respawns: priorCaptures + 1, grace: 3 });
     const { spawn, remaining } = player.pendingRespawn;

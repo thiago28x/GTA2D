@@ -1,6 +1,6 @@
 import { grantWeapon } from "../../shared/weapons.js";
 import { unpackPedestrian, unpackUnit } from "../../shared/police-wire.js";
-import { RESPONSE } from "../../shared/police.js";
+import { RESPONSE, WANTED_POINTS } from "../../shared/police.js";
 import { test, expect } from "bun:test";
 import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
@@ -41,7 +41,7 @@ test("solo loopback sends the same attacks and snapshots without an account", as
 test("gunfire is rate limited and the room determines all hits", async () => {
   const { room, p } = await setup();
   const n = room.police.people.spawnNpc({ x: 3, z: start.z, routineId: "stroll" });
-  p.law.points = RESPONSE[0][0] - 3;
+  p.law.points = RESPONSE[0][0] - WANTED_POINTS.pedKill;
   const shot = { weaponId: "pistol", heading: p.heading, stars: 5, damage: 5000 };
   expect(room.handleAttack(p.id, { ...shot, heading: NaN })).toBe(false);
   expect(room.handleAttack(p.id, shot)).toBe(true);
@@ -273,17 +273,48 @@ test("parked cars are free, traffic theft counts once, driver owns impacts", asy
   Object.assign(p, start);
   expect(room.handleVehicleEnter(p.id, 1).ok).toBe(true);
   expect(room.handleVehicleEnter(p.id, 1).ok).toBe(false);
-  expect(p.law.points).toBe(2);
+  expect(p.law.points).toBe(WANTED_POINTS.carjack);
   expect(room.police.people.npcs[0].ejection).toBeDefined();
   car.speed = 9;
   room.police.people.spawnNpc({ ...start, routineId: "stroll" });
   room.step(0.05);
-  expect(p.law.stars).toBe(2);
+  expect(p.law.points).toBe(WANTED_POINTS.carjack + WANTED_POINTS.pedKill);
+  expect(p.law.stars).toBe(0);
+});
+
+test("small crimes like running over peds scale leniently and cool off below one star", async () => {
+  const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "redHatchback" }] });
+  const car = room.vehicles.get(1);
+  expect(room.handleVehicleEnter(p.id, 1).ok).toBe(true);
+  car.speed = 9;
+
+  // Running over a couple of peds stays below 1 star.
+  for (let i = 0; i < 3; i++) {
+    car.speed = 9;
+    room.police.people.spawnNpc({ x: car.x, z: car.z, routineId: "stroll" });
+    room.step(0.05);
+  }
+  expect(p.law.stars).toBe(0);
+  expect(p.law.points).toBe(WANTED_POINTS.pedKill * 3);
+
+  // Staying out of trouble clears sub-star heat back to 0.
+  advance(room, 400); // 20s
+  expect(p.law.points).toBe(0);
+  expect(p.law.stars).toBe(0);
+
+  // Sustained spree eventually triggers 1 star, not 2+ right away.
+  const neededForOneStar = Math.ceil(RESPONSE[0][0] / WANTED_POINTS.pedKill);
+  for (let i = 0; i < neededForOneStar; i++) {
+    car.speed = 9;
+    room.police.people.spawnNpc({ x: car.x, z: car.z, routineId: "stroll" });
+    room.step(0.05);
+  }
+  expect(p.law.stars).toBe(1);
 });
 
 test("one star closes on a stationary suspect, arrests once and charges the ledger", async () => {
   const { room, p, store } = await setup();
-  room.police.report(p, 1);
+  room.police.report(p, RESPONSE[0][0]);
   advance(room, 180);
   await p.finePending;
   expect(p.law.outcome).toBe("BUSTED");
@@ -364,7 +395,7 @@ test("five stars are escapable, reacquisition restarts search and escape costs n
 
 test("buildings break sight and stop return fire", async () => {
   const { room, p } = await setup({ colliders: [{ x: 4, z: start.z, halfW: 1, halfD: 6 }] });
-  room.police.report(p, 12);
+  room.police.report(p, RESPONSE[1][0]);
   room.step(0.05);
   const u = room.police.units[0];
   Object.assign(u, { x: 9, z: p.z, car: false, cooldown: 0 });
@@ -381,7 +412,7 @@ test("shared responders only harm their suspect, release driven vehicle and cap 
   Object.assign(other, start);
   room.handleVehicleEnter(p.id, 1);
   p.money = store.players.get(p.id).money = 13;
-  room.police.report(p, 30);
+  room.police.report(p, RESPONSE[3][0]);
   advance(room, 2);
   expect(unpackUnit(room.buildSnapshotFor(other.id).snapshot.police.units[0]).owner).toBe(p.netId);
   p.law.hp = 0;
@@ -393,7 +424,7 @@ test("shared responders only harm their suspect, release driven vehicle and cap 
   expect(p.law.outcome).toBe("WASTED");
   expect(other.law.hp).toBe(100);
   expect(other.law.stars).toBe(0);
-  room.police.report(other, 1);
+  room.police.report(other, RESPONSE[0][0]);
   room.step(0.05);
   await room.removePlayer(other.id);
   expect(room.police.units.length).toBe(0);
@@ -409,7 +440,7 @@ test("assaulting a patrol escalates, the officer responds and can be defeated", 
   });
   room.handleAttack(p.id, { weaponId: "pistol", heading: p.heading });
   room.step(0.05);
-  expect(p.law.stars).toBe(2);
+  expect(p.law.stars).toBe(1);
   expect(officer.dispatched).toBe(true);
   expect(room.police.units[0].hp).toBe(74);
   grantWeapon(p.loadout, "sniper");
@@ -417,11 +448,12 @@ test("assaulting a patrol escalates, the officer responds and can be defeated", 
   room.step(0.05);
   expect(officer.dead).toBe(true);
   expect(p.kills).toBe(1);
+  expect(p.law.stars).toBe(2);
 });
 
 test("armed response deals damage, with recovery and one fine on death", async () => {
   const { room, p } = await setup();
-  room.police.report(p, 26);
+  room.police.report(p, RESPONSE[4][0]);
   room.step(0.05);
   const u = room.police.units[0];
   Object.assign(u, { x: 4, z: p.z, car: false, cooldown: 0 });
@@ -437,7 +469,7 @@ test("armed response deals damage, with recovery and one fine on death", async (
 test("a roadblock slows the suspect and a moving getaway cancels arrest", async () => {
   const { room, p } = await setup({ parkedVehicles: [{ ...start, modelId: "redHatchback" }] });
   room.handleVehicleEnter(p.id, 1);
-  room.police.report(p, 26);
+  room.police.report(p, RESPONSE[3][0]);
   for (let i = 0; i < 3; i++) room.police.dispatch(p, room.police.units);
   const block = room.police.units.find((u) => u.block);
   expect(block.heavy).toBe(true);
@@ -455,7 +487,7 @@ test("room snapshots prioritize own responders and omit distant units", async ()
   const { player: other } = await room.addPlayer({ id: "observer", username: "Observer" });
   other.x = p.x + 150;
   other.z = p.z;
-  room.police.report(p, 5);
+  room.police.report(p, RESPONSE[0][0]);
   advance(room, 1);
   expect(room.buildSnapshotFor(other.id).snapshot.police.units).toEqual([]);
   expect(room.buildSnapshotFor(p.id).snapshot.police.units).toHaveLength(1);
@@ -464,7 +496,7 @@ test("room snapshots prioritize own responders and omit distant units", async ()
 
 test("police cruisers separate from active and parked police cars without overlapping", async () => {
   const { room, p } = await setup();
-  room.police.report(p, 20);
+  room.police.report(p, RESPONSE[1][0]);
   room.police.dispatch(p, room.police.units);
   room.police.dispatch(p, room.police.units);
   const [a, b] = room.police.units;
@@ -486,7 +518,7 @@ test("police cruisers separate from active and parked police cars without overla
 
 test("police cruisers drive along their heading without sideways teleporting", async () => {
   const { room, p } = await setup();
-  room.police.report(p, 12);
+  room.police.report(p, RESPONSE[0][0]);
   room.step(0.05);
   const u = room.police.units[0];
   Object.assign(u, { x: p.x + 24, z: p.z, heading: -Math.PI / 2, speed: 6 });
@@ -514,7 +546,7 @@ test("police cruisers drive along their heading without sideways teleporting", a
 test("police cruisers collide and separate from world vehicles", async () => {
   const { room, p } = await setup({ parkedVehicles: [{ x: start.x + 12, z: start.z, modelId: "redHatchback" }] });
   const parked = room.vehicles.get(1);
-  room.police.report(p, 12);
+  room.police.report(p, RESPONSE[0][0]);
   room.step(0.05);
   const u = room.police.units[0];
   Object.assign(u, { x: parked.x + 0.5, z: parked.z, heading: -Math.PI / 2, speed: 8 });
