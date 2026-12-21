@@ -72,6 +72,7 @@ import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
 import { createNpcChat } from "./npc-chat.js";
+import { createNpcPortraits } from "./npc-portraits.js";
 import { npcLabelForPreset } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
@@ -1044,7 +1045,9 @@ function nearestNamedNpc(maxDist = 4) {
   }
   return best;
 }
-const npcChat = createNpcChat();
+const renderNpcPortrait = createNpcPortraits(renderer.renderer);
+const getStreetMeshPortrait = (id) => renderNpcPortrait(npcRenderer.entries.get(id)?.built);
+const npcChat = createNpcChat({ getMeshPortrait: getStreetMeshPortrait });
 const interactNpcWorldPos = new THREE.Vector3();
 const interactProj = new THREE.Vector3();
 const interactPlayerProj = new THREE.Vector3();
@@ -1335,7 +1338,11 @@ const net = new NetClient({
   },
   onNpcState(msg) {
     setWakeContacts(msg.contacts ?? []);
-    if (msg.talk) npcUi.showTalk(msg.talk);
+    if (msg.talk) {
+      const { talk } = msg;
+      const modelId = !interiorState && namedNpcBodies.find(body => body.npcId === talk.npcId)?.id;
+      npcUi.showTalk(talk, modelId ? () => getStreetMeshPortrait(modelId) : null);
+    }
   },
   onInteriorState(msg) {
     if (Number.isFinite(msg.money)) {
