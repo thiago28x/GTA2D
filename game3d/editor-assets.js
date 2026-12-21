@@ -93,7 +93,7 @@ function varyPresetRecipe(base, seed) {
 }
 
 function houseFactory(recipe) {
-  return { recipe, make: (seed, props, offsets, shopSignText) => buildProceduralHouse(withBuildingProps(recipe(seed), props, offsets, shopSignText)).group };
+  return { recipe, make: (seed, props, offsets, shopSignText, accent) => buildProceduralHouse(withBuildingProps(recipe(seed), props, offsets, shopSignText, accent)).group };
 }
 
 function buildingPresetsForCategory(catId) {
@@ -339,11 +339,11 @@ assetByType.set("house:randomAny", {
   ...houseFactory(seed => generateRecipeFromSeed(seed, null)),
 });
 
-export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText) {
+export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText, accent) {
   const def = assetByType.get(assetType);
   if (!def) return null;
   return {
     def,
-    obj: def.make(seed ?? 1, props, offsets, shopSignText),
+    obj: def.make(seed ?? 1, props, offsets, shopSignText, accent),
   };
 }

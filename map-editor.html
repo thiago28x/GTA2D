@@ -322,7 +322,7 @@
   #right .story-point-fields button{padding:5px 7px;font-size:11px;margin-bottom:4px}
 
   #buildingTools { display:flex; gap:3px; padding:3px; border-color:#edbd61; z-index:9; }
-  #buildingTools button { display:grid; place-items:center; width:29px; height:29px; padding:0; color:#ffcf70; }
+  #buildingTools button { position:relative; display:grid; place-items:center; width:29px; height:29px; padding:0; color:#ffcf70; }
   #buildingTools button:hover, #buildingTools button[aria-expanded=true] { background:#f6c667; color:#18202c; }
   #buildingTools svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2;
     stroke-linecap:round; stroke-linejoin:round; }
@@ -354,6 +354,10 @@
   </button>
   <button id="randomBuilding" title="Randomize within category" aria-label="Randomize within category">
     <svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+  </button>
+  <button id="cycleAccent" title="Cycle accent color (C)" aria-label="Cycle accent color" aria-keyshortcuts="C" hidden>
+    <svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.2 6 7.6 6 10.5a6 6 0 1 1-12 0C6 10.6 8.5 7.2 12 3z"/></svg>
+    <span id="accentDot" style="position:absolute;right:2px;bottom:2px;width:9px;height:9px;border-radius:50%;border:1px solid #18202c;background:transparent"></span>
   </button>
   <button id="btnScaleModelOpen" type="button" title="Scale this model on all maps" aria-label="Scale Model on all maps" aria-controls="modelScalePanel" aria-expanded="false" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7m0-7-8 8M3 14v7h7m-7 0 8-8"/><rect x="8.5" y="8.5" width="7" height="7" rx=".6"/></svg>
@@ -1088,7 +1092,7 @@
 
 <div id="statusbar" style="display: none;" class="panel">
   <span id="status">Loading…</span>
-  <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
+  <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · C: accent color · Arrows: nudge · F: focus</span>
 </div>
 <script>
 const editorErrors = new Map();
@@ -1296,7 +1300,7 @@ import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } fro
 import { buildIslandTerrain } from "./game3d/island.js";
 import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
-import { buildingOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
+import { accentAvailable, buildingOptions, HOME_ACCENT_COLORS, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
@@ -1782,7 +1786,7 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
 
 // ---------- state: serialize / apply / history / autosave ----------
 function isChanged(rec) {
-  if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.foundation === "flatten" || rec.interior) return true;
+  if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined || rec.foundation === "flatten" || rec.interior) return true;
   if (rec.garage?.enabled || rec.dealership?.enabled) return true;
   if (Array.isArray(rec.parkingSpots)) return true;
   if (rec.deleted || rec.pad) return true;
@@ -1817,6 +1821,7 @@ function serializeState() {
         ...(rec.propOffsets ? { propOffsets: rec.propOffsets } : {}),
         ...(rec.buildingProps ? { buildingProps: rec.buildingProps } : {}),
         ...(rec.shopSignText ? { shopSignText: rec.shopSignText } : {}),
+        ...(rec.accent !== undefined ? { accent: rec.accent } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
@@ -1834,6 +1839,7 @@ function serializeState() {
         ...(rec.propOffsets ? { propOffsets: rec.propOffsets } : {}),
         ...(rec.buildingProps ? { buildingProps: rec.buildingProps } : {}),
         ...(rec.shopSignText ? { shopSignText: rec.shopSignText } : {}),
+        ...(rec.accent !== undefined ? { accent: rec.accent } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
@@ -1923,7 +1929,7 @@ function applyState(state, changes = null) {
         disposeRecordBatch(rec.obj);
         records.delete(rec.id);
       } else {
-        if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText) replaceBuilding(rec, {});
+        if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined) replaceBuilding(rec, {});
         rec.pad = undefined;
         rec.interior = null;
         rec.garage = rec.dealership = null;
@@ -1964,8 +1970,8 @@ function applyState(state, changes = null) {
       rec.name = entry.name || rec.name;
       rec.parentId = entry.parentId;
     }
-    if (entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText ||
-        rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText) {
+    if (entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
+        rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined) {
       replaceBuilding(rec, entry);
     }
     rec.pad = entry.pad;
@@ -2966,6 +2972,14 @@ function refreshBuildingTools(rec, parkingTarget) {
   toolBuilding = rec;
   $("editBuilding").hidden = !rec;
   $("randomBuilding").hidden = !rec;
+  const accentBtn = $("cycleAccent");
+  const showAccent = !!rec && accentAvailable(selectedRecipe(rec));
+  accentBtn.hidden = !showAccent;
+  if (showAccent) {
+    const current = normalizeAccent(rec.accent);
+    $("accentDot").style.background = current === undefined ? "transparent" : HOME_ACCENT_COLORS[current].color;
+    accentBtn.title = `Cycle accent color (C) — ${current === undefined ? "original" : HOME_ACCENT_COLORS[current].name}`;
+  }
   const scaleButton = $("btnScaleModelOpen");
   scaleButton.hidden = !modelScaleAvailable || !modelScalePreset(rec) || selectedRecords().length !== 1;
   const parkingButton = $("openParkingManager");
@@ -3067,7 +3081,7 @@ $("randomBuilding").onclick = () => {
     break;
   }
   if (!found) return;
-  const settings = rec.source === "added" ? { assetType: randomAsset.type, seed } : { randomBuildingSeed: seed };
+  const settings = rec.source === "added" ? { assetType: randomAsset.type, seed, accent: rec.accent } : { randomBuildingSeed: seed, accent: rec.accent };
   const autoName = rec.name === assetByType.get(rec.assetType)?.label || rec.name === rec.obj.name;
   replaceBuilding(rec, settings);
   if (rec.source === "added" && autoName) rec.name = rec.obj.name;
@@ -3075,6 +3089,19 @@ $("randomBuilding").onclick = () => {
   refreshList();
   refreshSelectionUI();
 };
+function cycleAccent() {
+  const rec = toolBuilding;
+  if (!rec || !accentAvailable(selectedRecipe(rec))) return false;
+  const current = normalizeAccent(rec.accent);
+  const next = current === undefined ? 0
+    : current + 1 < HOME_ACCENT_COLORS.length ? current + 1 : undefined;
+  replaceBuilding(rec, { ...rec, accent: next });
+  pushHistory();
+  refreshSelectionUI();
+  setStatus(`Accent color: ${next === undefined ? "original" : HOME_ACCENT_COLORS[next].name} (C to cycle)`);
+  return true;
+}
+$("cycleAccent").onclick = () => cycleAccent();
 $("quickInterior").onchange = () => {
   $("chkBuildingInterior").checked = $("quickInterior").checked;
   updateSelectedInteriorFromUI();
@@ -3096,7 +3123,7 @@ window.addEventListener("keydown", e => {
 function selectedRecipe(rec, settings = rec) {
   if (rec.source === "added") {
     const base = assetByType.get(settings.assetType ?? rec.assetType)?.recipe?.(settings.seed ?? rec.seed ?? 1);
-    return base && withBuildingProps(base, settings.buildingProps, settings.propOffsets, settings.shopSignText);
+    return base && withBuildingProps(base, settings.buildingProps, settings.propOffsets, settings.shopSignText, settings.accent);
   }
   const base = baseBuildingRecipes.get(rec.cloneFrom || rec.id);
   return base && lotRecipe(base, settings);
@@ -3128,6 +3155,7 @@ function replaceBuilding(rec, settings) {
   rec.buildingProps = settings.buildingProps;
   rec.propOffsets = settings.propOffsets;
   rec.shopSignText = settings.shopSignText;
+  rec.accent = normalizeAccent(settings.accent);
   rec.randomBuildingSeed = settings.randomBuildingSeed;
   if (rec.source === "added") {
     rec.assetType = settings.assetType ?? rec.assetType;
@@ -4034,7 +4062,7 @@ function duplicateSelection() {
       : addCloneObject(r.source === "clone" ? r.cloneFrom : r.id, t, `${r.name} copy`, r.category);
     if (copy) {
       copy.pad = r.pad ?? records.get(r.lotId)?.pad;
-      if (r.buildingProps || r.propOffsets || r.randomBuildingSeed || r.shopSignText) replaceBuilding(copy, r);
+      if (r.buildingProps || r.propOffsets || r.randomBuildingSeed || r.shopSignText || r.accent !== undefined) replaceBuilding(copy, r);
       if (r.interior) copy.interior = { ...r.interior };
       newIds.push(copy.id);
     }
@@ -8253,6 +8281,9 @@ addEventListener("keydown", (e) => {
   if (key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && editorMode === "objects" && $("assetSearch").getClientRects().length) {
     e.preventDefault();
     $("assetSearch").focus();
+  }
+  if (key === "c" && editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+    if (!e.repeat && cycleAccent()) { e.preventDefault(); return; }
   }
   if (key === "p" && editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && selectedParkingTarget()) {
     e.preventDefault();

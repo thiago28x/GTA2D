@@ -1,6 +1,6 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
-import { normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
+import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
 import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
@@ -392,6 +392,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (normalized.category === "building") {
         const shopSignText = normalizeShopSignText(entry.shopSignText);
         if (shopSignText) normalized.shopSignText = shopSignText;
+        const accent = normalizeAccent(entry.accent);
+        if (accent !== undefined) normalized.accent = accent;
         const props = Object.entries(entry.buildingProps || {}).filter(([key, value]) =>
           Object.hasOwn(PROP_NAMES, key) && typeof value === "boolean");
         if (props.length) normalized.buildingProps = Object.fromEntries(props);

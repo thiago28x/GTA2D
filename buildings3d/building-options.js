@@ -11,6 +11,34 @@ export function normalizeShopSignText(value) {
   return text || undefined;
 }
 
+// Accent colors for middle-class homes: front door, shutters and awning.
+// Index is stored on the map entry as `accent`; absent = the preset's own.
+export const HOME_ACCENT_COLORS = [
+  { name: "Coral", color: "#e4572e" },
+  { name: "Teal", color: "#17877b" },
+  { name: "Navy", color: "#2b4c7e" },
+  { name: "Mustard", color: "#e0a81c" },
+  { name: "Sage", color: "#7d9b6a" },
+  { name: "Burgundy", color: "#7e2a3c" },
+  { name: "Turquoise", color: "#1fa8b8" },
+  { name: "Terracotta", color: "#c1663e" },
+  { name: "Plum", color: "#6d3b8a" },
+  { name: "Forest", color: "#2e6b3e" },
+  { name: "Sky", color: "#5b9bd5" },
+  { name: "Flamingo", color: "#ef7aa8" },
+  { name: "Charcoal", color: "#3a3f44" },
+  { name: "Crimson", color: "#b03030" },
+];
+
+export function accentAvailable(recipe) {
+  return recipe?.category === "family";
+}
+
+export function normalizeAccent(value) {
+  return Number.isInteger(value) && value >= 0 && value < HOME_ACCENT_COLORS.length
+    ? value : undefined;
+}
+
 export function randomBuildingSeed() {
   return Math.floor(1 + Math.random() * 99998);
 }
@@ -68,10 +96,16 @@ export function buildingOptions(recipe, trailerProps) {
 }
 
 // Keep overrides separate from the preset so neighboring instances stay independent.
-export function withBuildingProps(base, props, propOffsets, shopSignText) {
+export function withBuildingProps(base, props, propOffsets, shopSignText, accent) {
   const signText = normalizeShopSignText(shopSignText);
-  if (!props && !propOffsets && !signText) return base;
+  const accentIndex = accentAvailable(base) ? normalizeAccent(accent) : undefined;
+  if (!props && !propOffsets && !signText && accentIndex === undefined) return base;
   const recipe = structuredClone(base);
+  if (accentIndex !== undefined) {
+    const { color } = HOME_ACCENT_COLORS[accentIndex];
+    recipe.palette = { ...recipe.palette, door: color, shutter: color, awning: color };
+    recipe.accentColor = color;
+  }
   if (signText) recipe.shopSignText = signText;
   recipe.propOffsets = propOffsets;
   if (!props) return recipe;
@@ -93,5 +127,5 @@ export function lotRecipe(base, entry) {
     ? generateRecipeFromSeed(entry.randomBuildingSeed, null)
     : structuredClone(base);
   if (!entry?.randomBuildingSeed && recipe.features) recipe.features.yardBase = false;
-  return withBuildingProps(recipe, entry?.buildingProps, entry?.propOffsets, entry?.shopSignText);
+  return withBuildingProps(recipe, entry?.buildingProps, entry?.propOffsets, entry?.shopSignText, entry?.accent);
 }
