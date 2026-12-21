@@ -266,7 +266,7 @@
     td(String(r.playerCount || 0));
     td(el("span", { className: "badge " + (r.enabled ? "badge-ok" : "badge-off"), textContent: r.enabled ? "Enabled" : "Disabled" }));
     var actions = el("td");
-    if (localAccess) actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
+    actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
       return api("PATCH", "/admin/regions/" + encodeURIComponent(r.id), { enabled: !r.enabled }).then(function () {
         say((r.enabled ? "Disabled " : "Enabled ") + r.name + ".");
       });

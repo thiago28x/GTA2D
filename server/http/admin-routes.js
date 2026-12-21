@@ -40,6 +40,7 @@ function validatePatch(b) {
 }
 
 const REMOTE_READS = new Set(["/admin/users", "/admin/analytics", "/admin/regions", "/admin/settings"]);
+const REMOTE_ISLAND_TOGGLE = /^\/admin\/regions\/[a-z0-9-]+$/;
 const REMOTE_MODERATION = /^\/admin\/users\/[^/]+\/(ban|unban|kick|logout)$/;
 
 /** Remote operations require a verified, independent Google admin session. */
@@ -61,7 +62,10 @@ export function createAdminRoutes({
       if (!remoteAdmin) return err(403, "google_admin_session_required", "Verify your Google admin session.", cors);
       const read = req.method === "GET" && REMOTE_READS.has(url.pathname);
       const moderate = req.method === "POST" && REMOTE_MODERATION.test(url.pathname);
-      if (!read && !moderate) return err(403, "forbidden", "This action is only available locally.", cors);
+      const toggleIsland = req.method === "PATCH" && REMOTE_ISLAND_TOGGLE.test(url.pathname);
+      if (!read && !moderate && !toggleIsland) {
+        return err(403, "forbidden", "This action is only available locally.", cors);
+      }
     }
     const user = isLocalRequest ? await auth.authenticate(bearer(req)) : null;
     const admin = remoteAdmin && !isLocalRequest ? remoteAdmin : user
