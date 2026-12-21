@@ -10,6 +10,7 @@ import { viceKeyLocations } from "../shared/vice-key-locations.js";
 import { createStoryWorkshop } from "./services/story-workshop.js";
 import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
+import { createVersionRoute } from "./http/version-route.js";
 import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
@@ -53,6 +54,7 @@ const STORY_DEBT_MISSION = "pay_redban";
 const STORY_CROSSING_GUIDANCE = "Settle Redban's debt, finish Leave Vice Key, then use the story crossing.";
 
 const ROOT = resolve(import.meta.dir, "..");
+const serverVersion = createVersionRoute(ROOT);
 const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -709,6 +711,8 @@ export async function createGameServer(overrides = {}) {
           { headers: cors }
         );
       }
+
+      if (url.pathname === "/version") return serverVersion(req.method, cors);
 
       if (url.pathname === "/health") {
         const directIp = srv.requestIP(req)?.address || "";

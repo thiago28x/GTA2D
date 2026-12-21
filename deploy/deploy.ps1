@@ -74,15 +74,19 @@ try {
 
     $healthy = $false
     for ($attempt = 0; $attempt -lt 10; $attempt++) {
-        & ssh $server "curl --fail --silent http://127.0.0.1:3003/health"
-        if ($LASTEXITCODE -eq 0) {
-            $healthy = $true
-            break
+        $releaseJson = & ssh $server "curl --fail --silent --max-time 5 http://127.0.0.1:3003/health >/dev/null && curl --fail --silent --max-time 5 http://127.0.0.1:3003/version"
+        if ($LASTEXITCODE -eq 0 -and $releaseJson) {
+            $release = $null
+            try { $release = $releaseJson | ConvertFrom-Json } catch {}
+            if ($release.commit -eq $deployCommit) {
+                $healthy = $true
+                break
+            }
         }
         Start-Sleep -Seconds 2
     }
     if (-not $healthy) {
-        throw "The service restarted, but its health endpoint did not respond. Check journalctl -u turbovice."
+        throw "Production did not confirm a healthy running server at $deployCommit. Check /health, /version and journalctl -u turbovice."
     }
 
     Write-Host "Deployment complete. Commit $deployCommit is live."
