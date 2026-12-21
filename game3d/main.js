@@ -728,7 +728,7 @@ function hideCapture() {
 }
 let confirmedKills = 0;
 const npcRenderer = new NpcRenderer(renderer.scene, regionMap);
-const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap);
+const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap, world.colliders);
 npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
