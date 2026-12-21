@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 
+const NORMAL_FADE_END = 82;
+
 const POST_VERT = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -19,6 +21,7 @@ const POST_FRAG = /* glsl */ `
   uniform float uOutlineStrength;
   uniform float uDepthThreshold;
   uniform float uNormalThreshold;
+  uniform bool uNormalEdges;
   uniform float uIsPerspective;
   uniform float uCameraNear;
   uniform float uCameraFar;
@@ -120,11 +123,14 @@ const POST_FRAG = /* glsl */ `
       : uDepthThreshold;
     float depthEdge = step(adaptiveThreshold, depthDiff);
 
-    vec3 nC = readNormal(vUv);
-    vec3 nR = readNormal(vUv + vec2( uTexelSize.x, 0.0));
-    vec3 nU = readNormal(vUv + vec2(0.0,  uTexelSize.y));
-    float nDiff = max(length(nC - nR), length(nC - nU));
-    float normalEdge = step(uNormalThreshold, nDiff);
+    float normalEdge = 0.0;
+    if (uNormalEdges) {
+      vec3 nC = readNormal(vUv);
+      vec3 nR = readNormal(vUv + vec2( uTexelSize.x, 0.0));
+      vec3 nU = readNormal(vUv + vec2(0.0,  uTexelSize.y));
+      float nDiff = max(length(nC - nR), length(nC - nU));
+      normalEdge = step(uNormalThreshold, nDiff);
+    }
 
     // Distance-based outline softening: keep foreground (player, cars, nearby buildings)
     // crisp and punchy, while shifting distant outlines toward a dark tinted horizon color
@@ -133,7 +139,7 @@ const POST_FRAG = /* glsl */ `
       ? smoothstep(32.0, max(95.0, uFogEnd * uCameraFar * 0.85), viewDist)
       : 0.0;
     float normalDistFade = uIsPerspective > 0.5
-      ? (1.0 - smoothstep(26.0, 82.0, viewDist))
+      ? (1.0 - smoothstep(26.0, ${NORMAL_FADE_END.toFixed(1)}, viewDist))
       : 1.0;
 
     // Fade outlines on far grazing geometry (eliminates the dark outline bar along the distant ocean horizon)
@@ -230,14 +236,9 @@ export class PixelGameRenderer {
     this.sunLight = new THREE.DirectionalLight(0xfff1cf, 2.05);
     this.sunLight.position.set(-44, 72, 42);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 230;
-    const s = 68;
-    this.sunLight.shadow.camera.left = -s;
-    this.sunLight.shadow.camera.right = s;
-    this.sunLight.shadow.camera.top = s;
-    this.sunLight.shadow.camera.bottom = -s;
+    this._updateShadowCamera();
     this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.03;
     this.scene.add(this.sunLight);
@@ -248,6 +249,7 @@ export class PixelGameRenderer {
     // are never culled in the normal pass (which lets opposing tires/interiors
     // bleed outlines through windshields, roofs, and hoods).
     this.normalMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+    this.normalCamera = new THREE.PerspectiveCamera();
     this._worldSignBufferSize = new THREE.Vector2();
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -260,6 +262,7 @@ export class PixelGameRenderer {
       uOutlineStrength: { value: this.outlineStrength },
       uDepthThreshold: { value: 0.0014 },
       uNormalThreshold: { value: 0.72 },
+      uNormalEdges: { value: true },
       uIsPerspective: { value: 1.0 },
       uCameraNear: { value: 0.5 },
       uCameraFar: { value: 500.0 },
@@ -283,10 +286,27 @@ export class PixelGameRenderer {
       depthTest: false,
       depthWrite: false,
     });
-    this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+    const screenQuad = new THREE.PlaneGeometry(2, 2);
+    this.postScene.add(new THREE.Mesh(screenQuad, postMat));
+    // The post shader already outputs sRGB. Copy those pixels verbatim and
+    // leave the native drawing buffer available for sharp sign lettering.
+    this.copyScene = new THREE.Scene();
+    this.copyMaterial = new THREE.ShaderMaterial({
+      uniforms: { pixels: { value: null } },
+      vertexShader: POST_VERT,
+      fragmentShader: `
+        uniform sampler2D pixels;
+        varying vec2 vUv;
+        void main() { gl_FragColor = texture2D(pixels, vUv); }
+      `,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.copyScene.add(new THREE.Mesh(screenQuad, this.copyMaterial));
 
     this.colorTarget = null;
     this.normalTarget = null;
+    this.postTarget = null;
 
     this._setupPointerControls();
     this.resize();
@@ -382,13 +402,6 @@ export class PixelGameRenderer {
       this.postUniforms.uIsPerspective.value = 0.0;
       this.postUniforms.uCameraFar.value = this.orthoCamera.far;
       this.postUniforms.uDepthThreshold.value = 0.00036;
-      // Expand shadow frustum to cover the whole island in overview mode
-      const s = this.overviewOutline ? Math.max(this.overviewOutline.spanX, this.overviewOutline.spanZ) * 0.70 : 138;
-      this.sunLight.shadow.camera.left = -s;
-      this.sunLight.shadow.camera.right = s;
-      this.sunLight.shadow.camera.top = s;
-      this.sunLight.shadow.camera.bottom = -s;
-      this.sunLight.shadow.camera.updateProjectionMatrix();
     } else {
       this.camera = this.perspectiveCamera;
       this.elevation = THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
@@ -397,13 +410,30 @@ export class PixelGameRenderer {
       this.postUniforms.uCameraNear.value = this.perspectiveCamera.near;
       this.postUniforms.uCameraFar.value = this.perspectiveCamera.far;
       this.postUniforms.uDepthThreshold.value = 0.0014;
-      const s = 68;
-      this.sunLight.shadow.camera.left = -s;
-      this.sunLight.shadow.camera.right = s;
-      this.sunLight.shadow.camera.top = s;
-      this.sunLight.shadow.camera.bottom = -s;
-      this.sunLight.shadow.camera.updateProjectionMatrix();
     }
+    this._updateShadowCamera();
+  }
+
+  _updateShadowCamera() {
+    // Halving both the coverage and map dimensions preserves street-level
+    // shadow detail. Overview always covers the complete island.
+    const overview = this.mode === "overview";
+    const compact = !overview && this.shortShadows;
+    const shadow = this.sunLight.shadow;
+    const size = compact ? 1024 : 2048;
+    if (shadow.mapSize.x !== size) {
+      shadow.mapSize.setScalar(size);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    const outline = this.overviewOutline;
+    const extent = overview
+      ? (outline ? Math.max(outline.spanX, outline.spanZ) * 0.70 : 138)
+      : (compact ? 34 : 68);
+    shadow.camera.left = shadow.camera.bottom = -extent;
+    shadow.camera.right = shadow.camera.top = extent;
+    shadow.camera.updateProjectionMatrix();
+    this.requestShadowUpdate();
   }
 
   setPixelScale(scale) {
@@ -447,7 +477,10 @@ export class PixelGameRenderer {
     this.postUniforms.uHarborLook.value = enabled ? 1 : 0;
   }
 
-  setDrawDistanceFog(fogStartMeters, fogEndMeters) {
+  setDrawDistance({ fogStart: fogStartMeters, fogEnd: fogEndMeters, shortShadows = false, depthOnly = false }) {
+    this.shortShadows = shortShadows;
+    this.depthOnly = depthOnly;
+    this._updateShadowCamera();
     const far = Math.max(1, this.perspectiveCamera.far);
     const start = THREE.MathUtils.clamp(fogStartMeters / far, 0.05, 0.90);
     const end = THREE.MathUtils.clamp(Math.max(fogEndMeters, fogStartMeters + 12) / far, start + 0.02, 0.98);
@@ -487,6 +520,7 @@ export class PixelGameRenderer {
 
     if (this.colorTarget) this.colorTarget.dispose();
     if (this.normalTarget) this.normalTarget.dispose();
+    this.postTarget?.dispose();
 
     const depthTex = new THREE.DepthTexture(lowW, lowH);
     // WebGL2 DEPTH_COMPONENT24 keeps close ground layers distinct at map zoom.
@@ -506,6 +540,15 @@ export class PixelGameRenderer {
       magFilter: THREE.NearestFilter,
       format: THREE.RGBAFormat,
     });
+
+    // Shade each world pixel once, including bloom, depth edges and fog.
+    // At native resolution (including the map) skip the copy entirely.
+    this.postTarget = this.pixelScale > 1 ? new THREE.WebGLRenderTarget(lowW, lowH, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthBuffer: false,
+    }) : null;
+    this.copyMaterial.uniforms.pixels.value = this.postTarget?.texture ?? null;
 
     this.postUniforms.tColor.value = this.colorTarget.texture;
     this.postUniforms.tDepth.value = depthTex;
@@ -672,22 +715,38 @@ export class PixelGameRenderer {
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
-    if (this.outlineStrength > 0.001) {
-      this.camera.layers.disable(1);
+    // Near keeps the silhouette ink from the color pass's depth texture.
+    const normalEdges = this.outlineStrength > 0.001 && (!this.depthOnly || this.mode === "overview");
+    this.postUniforms.uNormalEdges.value = normalEdges;
+    if (normalEdges) {
+      // Beyond the normal fade only color and depth contribute to the
+      // image. Keep a small margin for the neighbouring texel samples.
+      const camera = this.camera.isPerspectiveCamera
+        ? this.normalCamera.copy(this.camera, false)
+        : this.camera;
+      if (camera === this.normalCamera) {
+        camera.far = Math.min(camera.far, NORMAL_FADE_END + 2);
+        camera.updateProjectionMatrix();
+      }
+      camera.layers.disable(1);
       this.scene.overrideMaterial = this.normalMaterial;
       this.renderer.setRenderTarget(this.normalTarget);
       // Reuse the color pass transforms for the identical scene.
       this.scene.matrixWorldAutoUpdate = false;
-      this.renderer.render(this.scene, this.camera);
+      this.renderer.render(this.scene, camera);
       this.scene.matrixWorldAutoUpdate = true;
       this.scene.overrideMaterial = null;
-      this.camera.layers.enable(1);
+      camera.layers.enable(1);
     }
 
     this.scene.background = worldBackground;
 
-    this.renderer.setRenderTarget(null);
+    this.renderer.setRenderTarget(this.postTarget);
     this.renderer.render(this.postScene, this.postCamera);
+    if (this.postTarget) {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.copyScene, this.postCamera);
+    }
 
     // The scene remains pixelated; only sign glyphs are sampled at native
     // resolution. They are still geometry, using this camera and world depth.

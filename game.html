@@ -2298,10 +2298,15 @@
             <label for="walkingCameraTilt">On-foot camera tilt <output id="walkingCameraTiltValue"></output></label>
             <input id="walkingCameraTilt" type="range" min="8" max="45" step="1" value="21" />
           </div>
+          <h4 class="settings-subheading">Graphics</h4>
           <div class="settings-control">
-            <label for="drawDistance">Draw distance <output id="drawDistanceValue"></output></label>
-            <input id="drawDistance" type="range" min="1" max="4" step="1" value="2" />
+            <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
+            <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />
           </div>
+          <label class="settings-toggle" for="autoDrawDistance">
+            <span>Auto-adjust draw distance <span id="autoDistanceStatus"></span></span>
+            <input id="autoDrawDistance" type="checkbox" />
+          </label>
           <h4 class="settings-subheading">HUD</h4>
           <label class="settings-toggle" for="hudToggleMinimap">
             <span>Show minimap</span>

@@ -203,6 +203,7 @@ const cameraSettingsOutputs = {
 };
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
+const autoDrawDistance = document.getElementById("autoDrawDistance");
 const hudToggleInputs = {
   minimap: document.getElementById("hudToggleMinimap"),
   vehicle: document.getElementById("hudToggleVehicle"),
@@ -314,26 +315,34 @@ for (const [key, control] of Object.entries(cameraSettingsInputs)) {
   });
 }
 
-let savedDrawDistance = 2;
+let savedDrawDistance = null;
+let savedAutoDistance = null;
 try {
-  const parsed = Number(localStorage.getItem("viceKeyDrawDistanceV1"));
-  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 4) savedDrawDistance = Math.round(parsed);
+  savedDrawDistance = localStorage.getItem("viceKeyDrawDistanceV1");
+  savedAutoDistance = localStorage.getItem("viceKeyAutoDrawDistanceV1");
 } catch { /* keep default */ }
 const drawDistance = new DrawDistanceManager(savedDrawDistance);
-function applyDrawDistanceLevel(level) {
-  const preset = drawDistance.setLevel(level);
-  renderer.setDrawDistanceFog(preset.fogStart, preset.fogEnd);
-  if (drawDistanceInput) drawDistanceInput.value = String(preset.id);
-  if (drawDistanceOutput) drawDistanceOutput.value = `${preset.label} (${preset.buildingDist} m)`;
+drawDistanceInput.value = String(drawDistance.limit.id);
+// The saved setting stays the ceiling. Automatic changes are session-only.
+autoDrawDistance.checked = savedAutoDistance !== "false";
+function applyDrawDistance(preset) {
+  renderer.setDrawDistance(preset);
+  const { limit } = drawDistance;
+  const auto = autoDrawDistance.checked;
+  document.getElementById("drawDistanceLabel").textContent = auto ? "Draw distance limit" : "Draw distance";
+  drawDistanceOutput.value = `${limit.label} (${limit.buildingDist} m)`;
+  document.getElementById("autoDistanceStatus").textContent = auto ? `(now ${preset.buildingDist} m)` : "";
 }
-applyDrawDistanceLevel(savedDrawDistance);
-if (drawDistanceInput) {
-  drawDistanceInput.addEventListener("input", () => {
-    const level = Number(drawDistanceInput.value);
-    applyDrawDistanceLevel(level);
-    try { localStorage.setItem("viceKeyDrawDistanceV1", String(level)); } catch {}
-  });
+applyDrawDistance(drawDistance.preset);
+function saveDrawDistance() {
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  try {
+    localStorage.setItem("viceKeyDrawDistanceV1", drawDistanceInput.value);
+    localStorage.setItem("viceKeyAutoDrawDistanceV1", String(autoDrawDistance.checked));
+  } catch { /* keep session settings */ }
 }
+drawDistanceInput.addEventListener("input", saveDrawDistance);
+autoDrawDistance.addEventListener("change", saveDrawDistance);
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see updateVehicleHud.
 let interiorState = null;
@@ -626,7 +635,7 @@ const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap);
 npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
-const nightLights = new NightLighting(renderer.scene, regionMap);
+const nightLights = new NightLighting(renderer.scene, regionMap, island.cullables);
 world.colliders.push(...nightLights.colliders);
 
 let initialWelcomeDone = false;
@@ -4300,13 +4309,20 @@ function tick(now) {
     if (waitingForSpawn || now < captureUntil) return;
     hideCapture();
   }
-  fpsFrameCount++;
   const fpsElapsed = now - fpsLastUpdatedAt;
   if (fpsElapsed >= 500) {
-    fpsCounterEl.textContent = String(Math.round((fpsFrameCount * 1000) / fpsElapsed));
+    const fps = (fpsFrameCount * 1000) / fpsElapsed;
+    fpsCounterEl.textContent = String(Math.round(fps));
+    if (autoDrawDistance.checked) {
+      const playing = !windowBlurred && !document.hidden && settingsOverlay.hidden && !islandMap.open &&
+        !interiorState && !paintGarage?.active && !wakeIntro?.playing && !missionState?.travisScene &&
+        spawnSettledAt && now - spawnSettledAt > 2000;
+      const changed = drawDistance.adjustForFps(fps, playing ? fpsElapsed : 0);
+      if (changed) applyDrawDistance(changed);
+    }
     if (measureMovement) {
       const calls = renderer.renderer.info.render.calls;
-      movementStats.textContent = `${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
+      movementStats.textContent = `${drawDistance.preset.buildingDist} m | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
     }
     fpsFrameCount = 0;
     fpsLastUpdatedAt = now;
@@ -4678,16 +4694,6 @@ function tick(now) {
   updateMusicTrack(timeState.worldTime);
   updateMusicFade();
   worldVehicles.updateCloseups(dt, player, player.isInVehicle ? player.vehicle : null, renderer.mode === "overview");
-  nightLights.update(dt, {
-    worldTime: timeState.worldTime,
-    camera: renderer.camera,
-    player,
-    input,
-    vehicles: worldVehicles.list,
-    isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
-    wantedStars: policeView.wantedStars,
-    extraSirenVehicles: policeView.getActiveSirenRigs(),
-  });
   harborAfterDark?.update(dt,timeState.worldTime,renderer.target);
   harborAfterDark?.updateAudio(audioCtx,sfxMaster,player,timeState.worldTime);
   const minutes = Math.floor(timeState.worldTime * 24 * 60) % (24 * 60);
@@ -4713,6 +4719,16 @@ function tick(now) {
     npcEntries: npcRenderer.entries,
     remotePlayers: remotePlayers.players,
   });
+  nightLights.update(dt, {
+    worldTime: timeState.worldTime,
+    camera: renderer.camera,
+    player,
+    input,
+    vehicles: worldVehicles.list,
+    isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
+    wantedStars: policeView.wantedStars,
+    extraSirenVehicles: policeView.getActiveSirenRigs(),
+  });
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
   island.water.update(dt, renderer.camera);
   // Visible but unfocused window: keep sim/network at full rate, draw at
@@ -4724,6 +4740,7 @@ function tick(now) {
     animateFerrisWheels(now, nightLights.lampFactor);
     if (measureMovement) renderer.renderer.info.reset();
     renderer.render();
+    fpsFrameCount++;
   }
   if (spawnSettledAt && !renderedAfterSpawn) {
     renderedAfterSpawn = true;
