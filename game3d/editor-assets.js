@@ -1,4 +1,4 @@
-import { withBuildingProps } from "../buildings3d/building-options.js";
+import { curatedHomePalettes, seedCuratedHome, withBuildingProps } from "../buildings3d/building-options.js";
 import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
@@ -58,6 +58,7 @@ const PALETTE_LIST = Object.values(PALETTES);
 function varyPresetRecipe(base, seed) {
   const recipe = structuredClone(base);
   if (base.npcProperty) return recipe;
+  if (curatedHomePalettes(base)) return seedCuratedHome({ ...recipe, features: { ...recipe.features, yardBase: false } }, seed ?? 1);
   if (base.category === "hotels") {
     // Hotels always pick a Miami pastel scheme from the placement seed
     // (even the default seed), so duplicates never populate in one color.

@@ -13,7 +13,7 @@ export const ASSET_SHELVES = [
   ["civic", "Civic", "cube"],
 ];
 
-const harborShelves = [
+export const HARBOR_SHELVES = [
   ["Shops & food", ["shop", "fuel", "kiosk", "stepshop", "bistro", "mascotdiner", "showroom", "atelier"]],
   ["Homes & neighborhood", ["duplex", "panel", "playcourt", "cornerhall", "rooftop"]],
   ["Docks, warehouses & industry", ["shed", "brick", "tank", "stack", "container", "gantry", "jib", "quay", "yard",
@@ -23,7 +23,11 @@ const harborShelves = [
     "glassrail", "lotpicket", "lotwire", "lothedge", "lotwall"]],
   ["Transport & security", ["prison", "watch", "depot", "shelter", "signalbox", "securitygate", "securitypanel", "securitylabel"]],
 ];
-const harborShelfByKind = new Map(harborShelves.flatMap(([label, kinds]) => kinds.map(kind => [kind, label])));
+const harborShelfByKind = new Map(HARBOR_SHELVES.flatMap(([label, kinds]) => kinds.map(kind => [kind, label])));
+
+export function harborShelfLabel(kind) {
+  return harborShelfByKind.get(kind) || "Signs & street details";
+}
 
 export function groupEditorAssets(sections) {
   return sections.flatMap(({ section, categoryId, items }) => {
@@ -42,7 +46,7 @@ export function groupEditorAssets(sections) {
       const buckets = new Map();
       for (const item of items) {
         const kind = HARBOR_ASSETS[item.type.slice("house:rh-".length)]?.kind;
-        const label = harborShelfByKind.get(kind) || "Signs & street details";
+        const label = harborShelfLabel(kind);
         if (!buckets.has(label)) buckets.set(label, []);
         buckets.get(label).push(item);
       }

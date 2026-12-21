@@ -4,7 +4,7 @@ A shop is a private room for one player. Its type determines the floor plan, cas
 
 ## Try a room
 
-Run `bun install` once and start the local server with `bun run dev`. On the origin printed in the terminal, open `/buildings3d/index.html`, select **Interiors**, choose a room, and click **Play in Game · Offline**. This opens `game.html` with the usual HUD, player, movement, inventory and a private $500 session. The cyan ring returns you to the outdoor spawn. Reload to start over. The model viewer has a separate preview wallet.
+Run `bun install` once and start the local server with `bun run dev`. On the origin printed in the terminal, open `/models.html`, select **Interiors**, choose a room, and click **Play in Game · Offline**. This opens `game.html` with the usual HUD, player, movement, inventory and a private $500 session. The cyan ring returns you to the outdoor spawn. Reload to start over. The model viewer has a separate preview wallet.
 
 To go straight to a room, append `/game.html?offline=1&interior=tikiBar` to the local server origin. Substitute any type below. This works even if the current map has no matching building.
 
@@ -41,7 +41,7 @@ Use **E** at the nearby prompt. At a counter, select with **Q** or the arrow key
 
 ### Grocery tile colors
 
-Each placed grocery picks its wall tiles from `GROCERY_TILE_COLORS` in [building variations](../buildings3d/variations.js). The editor seed and placement ID determine the choice. Moving a store keeps its color. Clones can differ even with the same seed. Reload `/buildings3d/index.html#grocery` to cycle through the palette in the viewer. This preview only affects the current tab.
+Each placed grocery picks its wall tiles from `GROCERY_TILE_COLORS` in [building variations](../buildings3d/variations.js). The editor seed and placement ID determine the choice. Moving a store keeps its color. Clones can differ even with the same seed. Reload `/models.html#grocery` to cycle through the palette in the viewer. This preview only affects the current tab.
 
 ### Cast and dialogue
 

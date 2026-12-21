@@ -569,7 +569,7 @@ function floridaFamilyHome(suburban, label, seed) {
   const colors = FLORIDA_HOME_LAYOUTS[suburban].palette;
   return {
     archetype: "floridaSuburban", category: "family", label, suburban, seed,
-    palette: { ...colors, name: label, roofTrim: colors.trim, foundation: "#c0b5a2" },
+    palette: { ...colors, name: colors.name ?? label, roofTrim: colors.trim, foundation: "#c0b5a2" },
     roofStyle: "shingles", features: { yardBase: true },
   };
 }
@@ -614,6 +614,10 @@ export const PRESETS = {
   coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
   suncoast_lanai_court: floridaFamilyHome("suncoast", "Suncoast Lanai Court", 7603),
   palm_bend_garage_house: floridaFamilyHome("palmBend", "Palm Bend Garage House", 7604),
+  jacaranda_ranch: floridaFamilyHome("jacarandaRanch", "Jacaranda Ranch", 7611),
+  cypress_screen_court: floridaFamilyHome("cypressCourt", "Cypress Screen Court", 7612),
+  kingfisher_split: floridaFamilyHome("kingfisherSplit", "Kingfisher Split", 7613),
+  buttonwood_bend: floridaFamilyHome("buttonwoodBend", "Buttonwood Bend", 7614),
 
   ref6: {
     archetype: "bungalow",
@@ -672,9 +676,9 @@ export const PRESETS = {
       roofHeight: 1.48,
       porchDepth: 1.35,
     },
-    // Every copy gets a real rideable bike/BMX/Wespa parked by the side wall.
+    // Every copy gets a real rideable bike/BMX/Wespa parked out back.
     defaultParkingSpots: [
-      { id: "bike-spot", offset: [3.45, -1.0], headingOffset: Math.PI / 2, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
     ],
     roofStyle: "shingles",
     features: {
@@ -734,6 +738,10 @@ export const PRESETS = {
       roofVent: true,
       yardBase: true,
     },
+    // Every copy gets a real rideable bike/BMX/Wespa parked out back.
+    defaultParkingSpots: [
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+    ],
   },
 
   coastal_stilt: {

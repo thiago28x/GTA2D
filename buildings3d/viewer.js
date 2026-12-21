@@ -9,7 +9,7 @@ import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
 import { interiorRoom, INTERIOR_TYPES } from "../shared/interiors.js";
 import { updateNameTags } from "../game3d/nametag.js";
-import { randomBuildingSeed } from "./building-options.js";
+import { curatedHomePalettes, randomBuildingSeed, seedCuratedHome } from "./building-options.js";
 import {
   PALETTES,
   PRESETS,
@@ -22,6 +22,16 @@ import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { BUILDING_CATALOG_CATEGORIES, buildingCatalogCategory } from "./recipes.js";
+import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { buildHarborAsset } from "./archetypes/rustHarbor.js";
+import { HARBOR_SHELVES, harborShelfLabel } from "../game3d/editor-menu-groups.js";
+import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
+import { buildMangroveAsset } from "./archetypes/mangroveBay.js";
+import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from "./house-details.js";
+import { PIER_PRESETS } from "../shared/island-math.js";
+import { createPierObject } from "../game3d/pier.js";
+import { createBoatRamp } from "../game3d/boat-ramp.js";
+import { createBoatHull } from "./archetypes/redbanMarina.js";
 import * as THREE from "three";
 
 const canvas = document.getElementById("viewport");
@@ -66,6 +76,7 @@ const els = {
   wrapChimney: document.getElementById("wrapChimney"),
   wrapAntenna: document.getElementById("wrapAntenna"),
   wrapTank: document.getElementById("wrapTank"),
+  wrapYard: document.getElementById("wrapYard"),
   rngPixel: document.getElementById("rngPixel"),
   valPixel: document.getElementById("valPixel"),
   rngOutline: document.getElementById("rngOutline"),
@@ -109,6 +120,92 @@ for (const cat of BUILDING_CATALOG_CATEGORIES) {
     els.buildingMenuList.appendChild(categoryEl);
   }
 }
+// Rust Harbor assets (docks/warehouses/industry etc.) are spec-built, not
+// recipes, so they were missing from this viewer while the map editor had
+// them. Same shelf grouping as the editor palette.
+{
+  const shelfOrder = [...HARBOR_SHELVES.map(([label]) => label), "Signs & street details"];
+  const buckets = new Map(shelfOrder.map((label) => [label, []]));
+  for (const [id, spec] of Object.entries(HARBOR_ASSETS)) {
+    buckets.get(harborShelfLabel(spec.kind)).push([id, spec]);
+  }
+  for (const label of shelfOrder) {
+    const items = buckets.get(label);
+    if (!items.length) continue;
+    const groupEl = document.createElement("optgroup");
+    groupEl.label = label;
+    const categoryEl = document.createElement("section");
+    categoryEl.className = "building-menu-category";
+    const headingEl = document.createElement("h3");
+    headingEl.textContent = `${label} (${items.length})`;
+    const listEl = document.createElement("div");
+    listEl.className = "building-menu-list";
+    categoryEl.append(headingEl, listEl);
+    for (const [id, spec] of items) {
+      const value = `rh:${id}`;
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = spec.name;
+      groupEl.appendChild(opt);
+      const buildingButton = document.createElement("button");
+      buildingButton.type = "button";
+      buildingButton.dataset.building = value;
+      buildingButton.textContent = spec.name;
+      buildingButton.addEventListener("click", () => {
+        els.presetSelect.value = value;
+        els.presetSelect.dispatchEvent(new Event("change"));
+      });
+      listEl.appendChild(buildingButton);
+    }
+    els.presetSelect.appendChild(groupEl);
+    els.buildingMenuList.appendChild(categoryEl);
+  }
+}
+// Remaining editor catalogs that were also missing here: Mangrove Bay,
+// detailed-home variants, and piers/docks.
+function addViewerGroup(label, items) {
+  if (!items.length) return;
+  const groupEl = document.createElement("optgroup");
+  groupEl.label = label;
+  const categoryEl = document.createElement("section");
+  categoryEl.className = "building-menu-category";
+  const headingEl = document.createElement("h3");
+  headingEl.textContent = `${label} (${items.length})`;
+  const listEl = document.createElement("div");
+  listEl.className = "building-menu-list";
+  categoryEl.append(headingEl, listEl);
+  for (const { value, text } of items) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = text;
+    groupEl.appendChild(opt);
+    const buildingButton = document.createElement("button");
+    buildingButton.type = "button";
+    buildingButton.dataset.building = value;
+    buildingButton.textContent = text;
+    buildingButton.addEventListener("click", () => {
+      els.presetSelect.value = value;
+      els.presetSelect.dispatchEvent(new Event("change"));
+    });
+    listEl.appendChild(buildingButton);
+  }
+  els.presetSelect.appendChild(groupEl);
+  els.buildingMenuList.appendChild(categoryEl);
+}
+addViewerGroup("Mangrove Bay",
+  Object.entries(MANGROVE_ASSETS).map(([id, spec]) => ({ value: `mb:${id}`, text: spec.name })));
+addViewerGroup("Detailed homes",
+  Object.entries(PRESETS)
+    .filter(([, base]) => DETAILED_HOME_ARCHETYPES.has(base.archetype))
+    .map(([key, base]) => ({
+      value: `detailed:${key}`,
+      text: base.label + (base.npcProperty ? " · NPC property" : " (detailed)"),
+    })));
+addViewerGroup("Piers & Docks", [
+  ...Object.entries(PIER_PRESETS).map(([type, spec]) => ({ value: type, text: spec.label })),
+  { value: "dock:boatRamp", text: "Concrete Boat Launch" },
+  { value: "dock:skiff", text: "Moored Fishing Skiff (decorative)" },
+]);
 els.presetSelect.value = "ref6";
 
 function setBuildingMenuOpen(isOpen) {
@@ -158,11 +255,9 @@ els.presetSelect.addEventListener("change", () => {
   filterBuildingMenu("");
 });
 
-for (const [key, pal] of Object.entries(PALETTES)) {
-  const opt = document.createElement("option");
-  opt.value = key;
-  opt.textContent = pal.name;
-  els.paletteSelect.appendChild(opt);
+function paletteChoices(recipe) {
+  const curated = curatedHomePalettes(recipe);
+  return curated ? curated.map((p, i) => [String(i), p]) : Object.entries(PALETTES);
 }
 
 // Street props roster, grouped by category; empty value = back to the house
@@ -308,9 +403,12 @@ function syncUIFromRecipe(recipe) {
   els.chkChimney.checked = Boolean(recipe.features?.chimney);
   els.chkAntenna.checked = Boolean(recipe.features?.tvAntenna);
   els.chkTank.checked = Boolean(recipe.features?.waterTank);
+  setVisible(els.wrapYard, true);
   els.chkYard.checked = Boolean(recipe.features?.yardBase);
 
-  const palEntry = Object.entries(PALETTES).find(([, p]) => p.name === recipe.palette.name);
+  const choices = paletteChoices(recipe);
+  els.paletteSelect.replaceChildren(...choices.map(([key, p]) => new Option(p.name, key)));
+  const palEntry = choices.find(([, p]) => p.name === recipe.palette.name);
   if (palEntry) els.paletteSelect.value = palEntry[0];
 }
 
@@ -328,6 +426,86 @@ function clearProp() {
     renderer.scene.remove(currentProp);
     currentProp = null;
   }
+}
+
+let currentHarbor = null; // { prefix, id, spec, seed, label, build } spec-built asset
+
+function showHarbor(prefix, id, seed = 1) {
+  const spec = prefix === "mb" ? MANGROVE_ASSETS[id] : HARBOR_ASSETS[id];
+  if (!spec) return;
+  currentHarbor = {
+    prefix, id, spec, seed,
+    label: prefix === "mb" ? "Mangrove Bay" : harborShelfLabel(spec.kind),
+    build: prefix === "mb" ? buildMangroveAsset : buildHarborAsset,
+  };
+  clearProp();
+  els.propSelect.value = "";
+  if (currentBuild) renderer.scene.remove(currentBuild.group);
+  syncExteriorMotion();
+  setVisible(els.scaleSection, false);
+  setVisible(els.signSection, false);
+  for (const wrap of [els.wrapSideWing, els.wrapCarport, els.wrapAwning, els.wrapShutters,
+    els.wrapAC, els.wrapSkylight, els.wrapChimney, els.wrapAntenna, els.wrapTank, els.wrapYard]) {
+    setVisible(wrap, false);
+  }
+  els.paletteSelect.disabled = true;
+
+  const display = new THREE.Group();
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(spec.w + 6, 0.14, spec.d + 6),
+    new THREE.MeshLambertMaterial({ color: "#9aa0a3" })
+  );
+  slab.position.y = -0.07;
+  slab.receiveShadow = true;
+  display.add(slab, currentHarbor.build(spec, seed));
+  display.add(scaleReferenceNpc.group);
+  scaleReferenceNpc.group.position.set(spec.w / 2 + 1.2, 0, spec.d / 2 + 1.2);
+  currentProp = display;
+  parkingPreview.refresh();
+  renderer.scene.add(display);
+  fitViewToBounds(new THREE.Box3().setFromObject(display));
+  els.seedInput.value = seed;
+  els.title.textContent = `${spec.name} — ${currentHarbor.label}`;
+}
+
+function showDock(value) {
+  currentHarbor = null;
+  clearProp();
+  els.propSelect.value = "";
+  if (currentBuild) renderer.scene.remove(currentBuild.group);
+  syncExteriorMotion();
+  setVisible(els.scaleSection, false);
+  setVisible(els.signSection, false);
+  els.paletteSelect.disabled = true;
+  const display = new THREE.Group();
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(34, 26),
+    new THREE.MeshLambertMaterial({ color: "#3a919c" }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -0.35;
+  water.receiveShadow = true;
+  display.add(water);
+  let label, model;
+  if (PIER_PRESETS[value]) {
+    const spec = PIER_PRESETS[value];
+    model = createPierObject(spec.length, spec.width);
+    label = spec.label;
+  } else if (value === "dock:boatRamp") {
+    model = createBoatRamp();
+    label = "Concrete Boat Launch";
+  } else {
+    model = createBoatHull({ length: 3.6, beam: 1.22, hullColor: "#ded9be",
+      trimColor: "#45796f", deckColor: "#9f8159" });
+    label = "Moored Fishing Skiff (decorative)";
+  }
+  display.add(model);
+  display.add(scaleReferenceNpc.group);
+  scaleReferenceNpc.group.position.set(3.2, 0, 3.2);
+  currentProp = display;
+  parkingPreview.refresh();
+  renderer.scene.add(display);
+  fitViewToBounds(new THREE.Box3().setFromObject(model)
+    .expandByVector(new THREE.Vector3(1.2, 0.2, 1.2)));
+  els.title.textContent = `${label} — Piers & Docks`;
 }
 
 function showProp(id) {
@@ -386,6 +564,8 @@ els.propSelect.addEventListener("change", () => {
     showProp(els.propSelect.value);
   } else {
     clearProp();
+    currentHarbor = null;
+    els.paletteSelect.disabled = false;
     if (currentBuild) showHouseView();
     els.title.textContent = currentRecipe.label;
   }
@@ -393,6 +573,8 @@ els.propSelect.addEventListener("change", () => {
 
 function rebuildHouse() {
   clearProp();
+  currentHarbor = null;
+  els.paletteSelect.disabled = false;
   els.propSelect.value = "";
   if (currentBuild) {
     renderer.scene.remove(currentBuild.group);
@@ -404,6 +586,7 @@ function rebuildHouse() {
 
 // Event handlers
 els.rngBuildingScale.addEventListener("input", () => {
+  if (currentHarbor) return;
   const percentage = Number(els.rngBuildingScale.value);
   const modelScale = percentage / 100;
   currentRecipe.modelScale = modelScale;
@@ -416,6 +599,7 @@ els.rngBuildingScale.addEventListener("input", () => {
 });
 
 els.saveBuildingScaleBtn.addEventListener("click", () => {
+  if (currentHarbor) return;
   try {
     const overrides = readBuildingScaleOverrides();
     const presetKey = els.presetSelect.value;
@@ -431,6 +615,30 @@ els.saveBuildingScaleBtn.addEventListener("click", () => {
 
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
+  if (key.startsWith("rh:") || key.startsWith("mb:")) {
+    studioParkingPreset = null;
+    syncBuildingMenuSelection(key);
+    showHarbor(key.slice(0, 2), key.slice(3), Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    return;
+  }
+  if (key.startsWith("pier:") || key.startsWith("dock:")) {
+    studioParkingPreset = null;
+    syncBuildingMenuSelection(key);
+    showDock(key);
+    return;
+  }
+  if (key.startsWith("detailed:")) {
+    const baseKey = key.slice("detailed:".length);
+    studioParkingPreset = baseKey;
+    currentRecipe = detailHouseRecipe(PRESETS[baseKey],
+      Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    loadSavedBuildingScale(currentRecipe, key);
+    syncBuildingMenuSelection(key);
+    syncUIFromRecipe(currentRecipe);
+    rebuildHouse();
+    els.title.textContent = `${currentRecipe.label} (detailed)`;
+    return;
+  }
   studioParkingPreset = key;
   currentRecipe = structuredClone(PRESETS[key]);
   loadSavedBuildingScale(currentRecipe, key);
@@ -440,7 +648,11 @@ els.presetSelect.addEventListener("change", () => {
 });
 
 els.paletteSelect.addEventListener("change", () => {
-  currentRecipe.palette = structuredClone(PALETTES[els.paletteSelect.value]);
+  if (currentHarbor) return;
+  const selected = paletteChoices(currentRecipe).find(([key]) => key === els.paletteSelect.value)?.[1];
+  if (!selected) return;
+  currentRecipe.palette = curatedHomePalettes(currentRecipe)
+    ? { ...currentRecipe.palette, ...selected, roofTrim: selected.trim } : structuredClone(selected);
   rebuildHouse();
 });
 
@@ -455,6 +667,7 @@ document.getElementById("palettePrevBtn").addEventListener("click", () => stepPa
 document.getElementById("paletteNextBtn").addEventListener("click", () => stepPalette(1));
 
 els.signTextInput.addEventListener("input", () => {
+  if (currentHarbor) return;
   if (currentRecipe.stand) {
     currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
     rebuildHouse();
@@ -466,7 +679,21 @@ els.signTextInput.addEventListener("input", () => {
 
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); return; }
+  if (els.presetSelect.value.startsWith("detailed:")) {
+    els.seedInput.value = seed;
+    els.presetSelect.dispatchEvent(new Event("change"));
+    return;
+  }
   const modelScale = currentRecipe.modelScale ?? 1;
+  const curated = curatedHomePalettes(currentRecipe);
+  if (curated) {
+    currentRecipe = seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed);
+    currentRecipe.modelScale = modelScale;
+    syncUIFromRecipe(currentRecipe);
+    rebuildHouse();
+    return;
+  }
   if (currentRecipe.archetype === "cherryPoppers" || currentRecipe.archetype === "floridaSuburban" ||
       currentRecipe.burger?.format === "express") {
     currentRecipe.seed = seed;
@@ -491,9 +718,16 @@ els.randomAnyBtn.addEventListener("click", () => {
 
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); return; }
+  if (els.presetSelect.value.startsWith("detailed:")) {
+    els.presetSelect.dispatchEvent(new Event("change"));
+    return;
+  }
   const modelScale = currentRecipe.modelScale ?? 1;
-  currentRecipe = currentRecipe.burger?.format === "express"
-    ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
+  currentRecipe = curatedHomePalettes(currentRecipe)
+    ? seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed)
+    : currentRecipe.burger?.format === "express" || currentRecipe.archetype === "floridaSuburban"
+      ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
@@ -514,6 +748,7 @@ const toggleMap = [
 
 for (const [checkbox, setter] of toggleMap) {
   checkbox.addEventListener("change", () => {
+    if (currentHarbor) return;
     setter(checkbox.checked);
     rebuildHouse();
   });
@@ -551,7 +786,9 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
 });
 
 els.copyJsonBtn.addEventListener("click", async () => {
-  const json = JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
+  const json = currentHarbor
+    ? JSON.stringify({ assetType: `house:${currentHarbor.prefix}-${currentHarbor.id}`, ...currentHarbor.spec }, null, 2)
+    : JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
   try {
     await navigator.clipboard.writeText(json);
     els.copyJsonBtn.textContent = "Copied!";

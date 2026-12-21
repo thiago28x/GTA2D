@@ -23,7 +23,7 @@ bun install        # once
 bun run dev        # launcher serves site + API + multiplayer on one port
 ```
 
-Open `http://localhost:5173/buildings3d/index.html` (or the port the launcher printed).
+Open `http://localhost:5173/models.html` (or the port the launcher printed).
 On Windows you can double-click `dev-servers.bat` instead.
 
 There is **no build step**, but there is also **no `file://` support**: the pages use
@@ -216,7 +216,7 @@ bun test server/test/buildings-and-parking.test.js
 
 When changing this pipeline:
 
-- [ ] Open `/buildings3d/index.html`, cycle presets, toggle every feature, try all palettes.
+- [ ] Open `/models.html`, cycle presets, toggle every feature, try all palettes.
 - [ ] Confirm `Copy Recipe JSON` produces valid JSON.
 - [ ] Load `game.html` and `map-editor.html` — same buildings must appear there.
 - [ ] If you touched the render target or camera, check outlines at pixel scales 1 and 6

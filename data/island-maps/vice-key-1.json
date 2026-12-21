@@ -18885,7 +18885,19 @@
         "z": 0
       },
       "assetType": "house:detailed_ref3",
-      "seed": 6497
+      "seed": 6497,
+      "parkingSpots": [
+        {
+          "id": "bike-spot",
+          "offset": [0, 6],
+          "headingOffset": 0,
+          "label": "Bike Spot",
+          "allowedCategories": [],
+          "allowedModels": ["bicycle", "bmxBike", "scooter"],
+          "spawnChance": 1,
+          "respawnDelay": 60
+        }
+      ]
     },
     {
       "id": "vk-lot-301",

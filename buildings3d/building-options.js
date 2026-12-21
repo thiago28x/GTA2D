@@ -1,4 +1,26 @@
 import { generateRecipeFromSeed } from "./recipes.js";
+import { createVariationRng } from "./variations.js";
+import { suburbanLayout } from "../shared/florida-suburban.js";
+
+export function curatedHomePalettes(recipe) {
+  return recipe?.archetype === "floridaSuburban" ? suburbanLayout(recipe)?.palettes : undefined;
+}
+
+function withHomePalette(recipe, palette) {
+  return { ...recipe, palette: { ...recipe.palette, ...palette, roofTrim: palette.trim } };
+}
+
+export function seedCuratedHome(recipe, seed) {
+  const palettes = curatedHomePalettes(recipe);
+  if (!palettes) return recipe;
+  const roll = createVariationRng((seed >>> 0) + (recipe.seed ?? 0));
+  const i = seed > 1 ? Math.floor(roll() * palettes.length) : 0;
+  return { ...withHomePalette(recipe, palettes[i]), seed };
+}
+
+export function homeAccentOptions(recipe) {
+  return curatedHomePalettes(recipe) ?? HOME_ACCENT_COLORS;
+}
 
 export const MAX_SHOP_SIGN_LENGTH = 24;
 
@@ -32,7 +54,7 @@ export const HOME_ACCENT_COLORS = [
 ];
 
 export function accentAvailable(recipe) {
-  return recipe?.category === "family";
+  return recipe?.category === "family" || recipe?.category === "stilt";
 }
 
 export function normalizeAccent(value) {
@@ -99,13 +121,19 @@ export function buildingOptions(recipe, trailerProps) {
 // Keep overrides separate from the preset so neighboring instances stay independent.
 export function withBuildingProps(base, props, propOffsets, shopSignText, accent) {
   const signText = normalizeShopSignText(shopSignText);
-  const accentIndex = accentAvailable(base) ? normalizeAccent(accent) : undefined;
+  const index = accentAvailable(base) ? normalizeAccent(accent) : undefined;
+  const accentIndex = index !== undefined && index < homeAccentOptions(base).length ? index : undefined;
   if (!props && !propOffsets && !signText && accentIndex === undefined) return base;
   const recipe = structuredClone(base);
   if (accentIndex !== undefined) {
-    const { wall, wing, color } = HOME_ACCENT_COLORS[accentIndex];
-    recipe.palette = { ...recipe.palette, wall, wing, door: color, shutter: color, awning: color };
-    recipe.accentColor = color;
+    const curated = curatedHomePalettes(base);
+    if (curated) {
+      recipe.palette = withHomePalette(recipe, curated[accentIndex]).palette;
+    } else {
+      const { wall, wing, color } = HOME_ACCENT_COLORS[accentIndex];
+      recipe.palette = { ...recipe.palette, wall, wing, door: color, shutter: color, awning: color };
+      recipe.accentColor = color;
+    }
   }
   if (signText) recipe.shopSignText = signText;
   recipe.propOffsets = propOffsets;

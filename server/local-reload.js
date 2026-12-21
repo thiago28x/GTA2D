@@ -11,7 +11,7 @@ function reloadScript(page) {
   return `<script>
   (() => {
     const page = ${JSON.stringify(page)};
-    const protectedPage = page === "/game.html" || page === "/map-editor.html" || page === "/cars3d/index.html" || page === "/cars3d/";
+    const protectedPage = page === "/game.html" || page === "/map-editor.html" || page === "/cars.html";
     const events = new EventSource("/__reload");
     let connected = false;
     function offerReload(message) {

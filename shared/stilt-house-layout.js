@@ -5,6 +5,14 @@
  * shared/player-physics.js).
  */
 
+/** Bayou addition wing is a random prop: ~60% of placed copies have it. */
+export function bayouAdditionForSeed(seed) {
+  let h = (Number(seed) || 1) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296 < 0.6;
+}
+
 export function getStiltHouseMetrics(cfg) {
   const isBayou = cfg.variant === "bayouCabin";
   const isJake = cfg.variant === "jakeBlue";
@@ -71,12 +79,14 @@ export function getStiltHouseMetrics(cfg) {
     const addD = d - 0.5;
     const addCenterX = w * 0.5 + addW * 0.5 - 0.15;
     const addCenterZ = -0.15;
-    deckObstacles.push({
-      minX: addCenterX - addW * 0.5,
-      maxX: addCenterX + addW * 0.5,
-      minZ: addCenterZ - addD * 0.5,
-      maxZ: addCenterZ + addD * 0.5,
-    });
+    if (cfg.bayouAddition !== false) {
+      deckObstacles.push({
+        minX: addCenterX - addW * 0.5,
+        maxX: addCenterX + addW * 0.5,
+        minZ: addCenterZ - addD * 0.5,
+        maxZ: addCenterZ + addD * 0.5,
+      });
+    }
 
     const stairW = 1.15;
     const stairDepth = stiltH * 0.95;
@@ -170,7 +180,7 @@ export function getStiltHouseMetrics(cfg) {
 export function buildStiltPlatform(recipe, scale = 1.0) {
   if (recipe?.archetype !== "stiltHouse" || !recipe.stilt) return null;
   const factor = scale * (recipe.modelScale ?? 1);
-  const m = getStiltHouseMetrics(recipe.stilt);
+  const m = getStiltHouseMetrics({ ...recipe.stilt, bayouAddition: recipe.details?.bayouAddition });
 
   const deck = {
     minX: m.xMin * factor,
