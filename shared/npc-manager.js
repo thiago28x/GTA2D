@@ -441,6 +441,8 @@ registerRoutine({
     const st = npc.routineState;
     if (npc.reaction) {
       // Turn away along the route instead of fleeing into water or yards.
+      st.talkTimer = 0;
+      st.talkTarget = null;
       const ahead = st.points[st.next];
       const { dirX, dirZ } = npc.reaction;
       if ((ahead.x - npc.x) * dirX + (ahead.z - npc.z) * dirZ < 0) {
@@ -449,6 +451,23 @@ registerRoutine({
       }
       st.running = st.jogger;
       npc.reaction = null;
+    }
+    if (st.talkTimer > 0) {
+      st.talkTimer -= dt;
+      if (st.talkTarget) {
+        const tx = st.talkTarget.x - npc.x;
+        const tz = st.talkTarget.z - npc.z;
+        if (Math.hypot(tx, tz) > 0.05) {
+          npc.heading = lerpAngle(npc.heading, Math.atan2(tx, tz), Math.min(1, dt * 8));
+        }
+      }
+      npc.pose = "idle";
+      npc.animPhase += dt * 1.4;
+      if (st.talkTimer <= 0) {
+        st.talkTimer = 0;
+        st.talkTarget = null;
+      }
+      return;
     }
     const target = st.points[st.next];
     const dx = target.x - npc.x, dz = target.z - npc.z;

@@ -1199,9 +1199,16 @@ function nearestAmbientNpc(maxDist = 3.4) {
   return best;
 }
 
+const BEACH_GIRL_PRESETS = new Set(["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"]);
+
 function talkToAmbientNpc() {
   const npc = nearestAmbientNpc();
   if (!npc) return false;
+  const live = npcManager.npcs.find((n) => n.id === npc.id);
+  if (live && live.routineId === "beach" && BEACH_GIRL_PRESETS.has(live.presetId) && live.routineState) {
+    live.routineState.talkTimer = 2.8;
+    live.routineState.talkTarget = { x: player.x, z: player.z };
+  }
   return npcChat.talkTo(npc);
 }
 
