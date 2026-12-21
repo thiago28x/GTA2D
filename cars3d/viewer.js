@@ -775,6 +775,11 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.kickstandT = 0;
   entry.suspension.wheelie = 0;
   entry.suspension.wheelieVel = 0;
+  entry.suspension.stoppie = 0;
+  entry.suspension.stoppieVel = 0;
+  entry.suspension.stoppieHoldTimer = 0;
+  entry.suspension._stoppiePeak = 0;
+  entry.suspension._stoppieArmed = false;
   entry.suspension.launchWheelieTimer = 0;
   entry.suspension._launchWheelieArmed = true;
   entry._exhaustLaunchArmed = true;
@@ -954,6 +959,7 @@ function stepStudioDrive(entry, dt) {
     brake: driveKeys.brake,
     wheelie,
     launchWheelie: hasLaunchWheelie(entry),
+    stoppie: canVehicleWheelie(entry),
   });
   if (isMotorbike(entry)) {
     const launchFx = detectMotorbikeLaunch(entry, {

@@ -144,3 +144,53 @@ test("motorbike launch exhaust triggers on sudden start from stop, not on slow a
   const secondLaunch = detectMotorbikeLaunch(fastBike, { speed: 0.3, prevSpeed: 0, throttle: 1, brake: false, dt: 1 / 60 });
   expect(secondLaunch).toBe("burst");
 });
+
+test("VehicleSuspension lifts rear axle in a stoppie on sudden stop, keeps front tire planted, then drops", () => {
+  const susp = new VehicleSuspension(VEHICLE_SPECS.sportBike.suspension);
+  const frontX = 0.82;
+  const frontR = 0.32;
+  susp.setWheeliePivotFromWheels([
+    { isFront: false, radius: 0.3, pivot: { position: { x: -0.78, y: 0.3, z: 0 } } },
+    { isFront: true, radius: frontR, pivot: { position: { x: frontX, y: frontR, z: 0 } } },
+  ]);
+
+  // Ride forward to arm stoppie
+  for (let i = 0; i < 20; i++) {
+    susp.update(1 / 60, { speed: 18, prevSpeed: 18, throttle: 1, stoppie: true });
+  }
+  expect(susp.stoppie).toBe(0);
+
+  // Slam brakes down to 0
+  let speed = 18;
+  let peakStoppie = 0;
+  for (let i = 0; i < 30; i++) {
+    const prevSpeed = speed;
+    speed = Math.max(0, speed - 58.9 / 60);
+    susp.update(1 / 60, { speed, prevSpeed, brake: true, stoppie: true });
+    if (susp.stoppie > peakStoppie) peakStoppie = susp.stoppie;
+  }
+  expect(peakStoppie).toBeGreaterThan(0.28);
+
+  // Check front tire bottom stays tangent to ground during stoppie
+  const peakSusp = new VehicleSuspension(VEHICLE_SPECS.sportBike.suspension);
+  peakSusp.setWheeliePivotFromWheels([
+    { isFront: false, radius: 0.3, pivot: { position: { x: -0.78, y: 0.3, z: 0 } } },
+    { isFront: true, radius: frontR, pivot: { position: { x: frontX, y: frontR, z: 0 } } },
+  ]);
+  peakSusp.stoppie = 0.35;
+  peakSusp.pitch = -0.35;
+  const mesh = { position: { y: 0 }, rotation: { x: 0, z: 0 } };
+  peakSusp.applyToMesh(mesh, "x");
+  const frontBottomY =
+    mesh.position.y - Math.max(-0.04, peakSusp.bounceY) +
+    frontX * Math.sin(-peakSusp.stoppie) +
+    frontR * Math.cos(-peakSusp.stoppie) -
+    frontR;
+  expect(Math.abs(frontBottomY)).toBeLessThan(1e-6);
+
+  // After holding briefly at stop, rear axle falls cleanly back down to 0
+  for (let i = 0; i < 40; i++) {
+    susp.update(1 / 60, { speed: 0, prevSpeed: 0, brake: true, stoppie: true });
+  }
+  expect(susp.stoppie).toBe(0);
+});
