@@ -620,11 +620,13 @@ export class PixelGameRenderer {
     this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
   }
 
-  updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0, targetY = 0) {
+  updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0, targetY = 0, cinematic = false) {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
 
+    const constrainCamera = this.mode !== "overview" && !this.interiorCamera && !cinematic;
+    if (!constrainCamera) this.cameraCollision?.reset();
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
       const outline = this.overviewOutline;
@@ -732,6 +734,9 @@ export class PixelGameRenderer {
         lookY + shakeY * 0.5,
         this.target.z - cosA * lookAhead + rightZ * shakeX * 0.5,
       );
+      if (constrainCamera) {
+        this.cameraCollision?.resolve(this.desiredTarget, this.perspectiveCamera.position, this.lookTarget, dt);
+      }
       this.perspectiveCamera.lookAt(this.lookTarget);
     }
 

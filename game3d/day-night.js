@@ -271,6 +271,7 @@ export class DayNightController {
     this.sunBaseIntensity = sunLight?.intensity ?? 1;
     this.ambientBaseIntensity = ambientLight?.intensity ?? 1;
     this.backgroundColor = new THREE.Color();
+    this.sceneSkyBackground = new THREE.Color();
     this.zenithColor = new THREE.Color();
     this.horizonColor = new THREE.Color();
     this.sunColor = new THREE.Color();
@@ -364,7 +365,7 @@ export class DayNightController {
     if (materials.length) this.lamps.add({ object: meshOrLight, materials, isLight: false });
   }
 
-  update(dt) {
+  update(dt, backgroundOverride = null) {
     const elapsed = Math.max(0, Number(dt) || 0);
     if (this.manualTime !== null) {
       this.worldTime = this.manualTime;
@@ -395,8 +396,9 @@ export class DayNightController {
     if (this.scene) {
       colorAt(SKY_KEYS, time, this.backgroundColor);
       if(harbor) this.backgroundColor.lerp(HARBOR_HAZE,coastalHaze*.74);
-      if (this.scene.background?.isColor) this.scene.background.copy(this.backgroundColor);
-      else this.scene.background = this.backgroundColor.clone();
+      // Never overwrite a room's backdrop with the outdoor clock color.
+      this.sceneSkyBackground.copy(this.backgroundColor);
+      this.scene.background = backgroundOverride ?? this.sceneSkyBackground;
     }
 
     if (this.skyWeather) {

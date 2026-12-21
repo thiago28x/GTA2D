@@ -18,6 +18,7 @@ import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
 import { batchStaticCity } from "./static-batches.js";
+import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage } from "./foliage-instances.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
@@ -523,6 +524,7 @@ const world = populateIslandWorld(island.poleColliders, {
   map: regionMap,
   cityDetail: { trim: cityEnabled("cityLod"), tinyShadows: cityEnabled("citySmallShadows") },
 });
+renderer.cameraCollision = new CameraCollision(world);
 const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
@@ -5028,10 +5030,10 @@ function tick(now) {
   }
   renderer.setShakeOffset(shake.offsetX + expX, shake.offsetY + expY);
 
-  const timeState = dayNight.update(dt);
-  const roomAtmos = interiorState ? interiorWorld.atmosphere : null;
-  if (roomAtmos) {
-    renderer.scene.background = roomAtmos.background;
+  // The shown room outlives its visit briefly during the exit fade.
+  const roomAtmos = interiorWorld.atmosphere;
+  const timeState = dayNight.update(dt, roomAtmos?.background);
+  if (roomAtmos?.sunIntensity !== undefined) {
     renderer.sunLight.color.setHex(roomAtmos.sunColor);
     renderer.sunLight.intensity = roomAtmos.sunIntensity;
     if (renderer.sunLight.shadow && "intensity" in renderer.sunLight.shadow) {
@@ -5054,7 +5056,8 @@ function tick(now) {
   const targetY = hasTerrainGrade(regionMap)
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
-  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY);
+  const cinematic = wakeIntro?.playing || travisCinematics?.playing;
+  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY, cinematic);
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
   if (wakeIntro?.finished && missionState?.run?.missionId === WAKE_UP_BROKE

@@ -17,6 +17,7 @@ import { CashRainFX, isBarInterior } from "./make-it-rain.js";
 // here is networked or shared with other players.
 
 const DOOR_COLOR = 0xffd166;
+const NIGHT_BAR_ATMOSPHERE = Object.freeze({ background: new THREE.Color("#17171d") });
 
 /** Simple, calm deep-purple vertical gradient backdrop for moody interiors. */
 export function createDeepPurpleBackdrop() {
@@ -135,7 +136,8 @@ export class InteriorWorld {
         sunColor: 0xb090cf,
         hemiIntensity: 0.0,
       }
-      : null;
+      // The seafood shack keeps its daytime atmosphere.
+      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null;
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
