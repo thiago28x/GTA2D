@@ -14,7 +14,7 @@ import { createGlowMaterial, createNeonMaterial, createBulbMaterial, addNeonStri
  * - tower: Collins Ave white balcony tower with crown fins + podium.
  */
 
-function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands = false, base = wall, sill = trim, service = false, seed = 1 }) {
+function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands = false, base = wall, sill = trim, service = false, windowFrames = false, seed = 1 }) {
   const W = 512, H = 512;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
@@ -75,6 +75,37 @@ function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands =
         ctx.fillRect(cx + colW * 0.14, yTop + floorH * 0.2, colW * 0.72, 8);
         ctx.fillStyle = trim;
         ctx.fillRect(cx + colW * 0.47, yTop + floorH * 0.2, 5, floorH * 0.72);
+      } else if (windowFrames) {
+        // Beacon's acute side angle used to make the softly shaded windows
+        // read like smudges. Use hard-edged casings and distinct paired panes.
+        const left = Math.round(cx + colW * .20);
+        const right = Math.round(cx + colW * .80);
+        const top = Math.round(yTop + floorH * .23);
+        const bottom = Math.round(yTop + floorH * .79);
+        const mid = Math.round((left + right) / 2);
+        const paneTop = top + 7, paneHeight = bottom - paneTop - 6;
+        const frameWidth = right - left;
+        ctx.fillStyle = "#34415a";
+        ctx.fillRect(left, top, frameWidth, bottom - top);
+        ctx.fillStyle = "#a9adbf";
+        ctx.fillRect(left - 3, bottom, frameWidth + 6, 7);
+        ctx.fillStyle = "#5c6f89";
+        ctx.fillRect(left - 3, top - 7, frameWidth + 6, 7);
+        ctx.fillStyle = "#a0a6bc";
+        ctx.fillRect(mid - 3, paneTop, 6, paneHeight);
+        const panes = [[left + 6, mid - 3], [mid + 3, right - 6]];
+        const lit = random() < .3;
+        const glow = lit && random() < .5 ? "#f0b868" : "#dce8ff";
+        for (const [i, [x0, x1]] of panes.entries()) {
+          ctx.fillStyle = i ? glass : shadeHex(glass, .07);
+          ctx.fillRect(x0, paneTop, x1 - x0, paneHeight);
+          ctx.fillStyle = "#7798ac";
+          ctx.fillRect(x0, paneTop, 4, paneHeight);
+          if (lit) {
+            ectx.fillStyle = glow;
+            ectx.fillRect(x0, paneTop, x1 - x0, paneHeight);
+          }
+        }
       } else {
         ctx.fillStyle = shadeHex(wall, -.08);
         ctx.fillRect(cx + colW * .18, yTop + floorH * .22, colW * .64, floorH * .64);
@@ -99,6 +130,10 @@ function facadeTexture({ wall, trim, glass, cols, floors, ground = true, bands =
   const emissiveMap = new THREE.CanvasTexture(ec);
   emissiveMap.colorSpace = THREE.SRGBColorSpace;
   emissiveMap.magFilter = THREE.NearestFilter;
+  if (windowFrames) {
+    // Keep mipmaps for distant views; don't blend adjacent frame/glass texels.
+    tex.minFilter = emissiveMap.minFilter = THREE.NearestMipmapLinearFilter;
+  }
   return { map: tex, emissiveMap };
 }
 
@@ -293,7 +328,7 @@ export function buildMiamiHotel(recipe, textures) {
   const frontCols = Math.max(3, Math.round(w / 1.35)), sideCols = Math.max(2, Math.round(d / 1.35));
   const frontMat = facade({ cols: frontCols, bands: variant === "curve", ground: variant !== "tower" });
   const sideMat = facade({ cols: sideCols, ground: variant !== "tower", service: true,
-    wall: "#" + new THREE.Color(shadeHex(pal.wall, -.04)).getHexString(), seed: (recipe.seed || 701) + 23 });
+    windowFrames: style === "beacon", wall: "#" + new THREE.Color(shadeHex(pal.wall, -.04)).getHexString(), seed: (recipe.seed || 701) + 23 });
 
   function body(name, width, height, depth, y) {
     const o = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),

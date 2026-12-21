@@ -1241,6 +1241,18 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  vacancy_issues_sunfaded: {
+    archetype: "vacancyIssues",
+    category: "hotels",
+    label: "Vacancy Issues (Sunfaded)",
+    motelColorway: "sunfaded",
+    signText: "VACANCY ISSUES",
+    seed: 7178,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   ocean_view_hotel: {
     archetype: "landmark",
     category: "hotels",

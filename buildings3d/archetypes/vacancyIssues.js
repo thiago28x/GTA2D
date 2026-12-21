@@ -11,6 +11,17 @@ const statusLabels = ["VACANCY", "ISSUES"];
 const statusInks = ["#afffdf", "#ff9ec2"];
 const statusWidth = 2.89, statusHeight = .78, letteringDepth = .047;
 
+const MOTEL_COLORS = {
+  classic: {
+    teal: "#4c9492", mint: "#a9e0cd", cream: "#fff0ce", coral: "#e9917e", steel: "#b9b8b1",
+    exterior: "#f1cbb0", pavement: "#686877", deck: "#cf9a86", roof: "#a58a80",
+  },
+  sunfaded: {
+    teal: "#397b77", mint: "#a9d4b8", cream: "#f8e3b6", coral: "#cc7566", steel: "#aaa7a2",
+    exterior: "#ebc699", pavement: "#74707a", deck: "#c19d95", roof: "#8a807b",
+  },
+};
+
 function motelStatus(back, startedAt, stagger) {
   const first = createSignLettering(statusLabels[0], statusWidth, statusHeight, {
     color: signInk(statusBackground, statusInks[0]), depth: letteringDepth,
@@ -45,8 +56,9 @@ export function buildVacancyIssues(recipe, textures) {
   // become an obstacle across the forecourt or disconnect the courtyard.
   root.userData.supportSize=[18.9,15.2,0,-2.2];
   const c=createPixelMaterial;
-  const dark=c("#29364a"), tar=c("#606573"), teal=c("#397b77"), mint=c("#a9d4b8");
-  const cream=c("#f8e3b6"), coral=c("#cc7566"), plum=c("#875664"), steel=c("#aaa7a2");
+  const colors=recipe.motelColorway === "sunfaded" ? MOTEL_COLORS.sunfaded : MOTEL_COLORS.classic;
+  const dark=c("#29364a"), tar=c("#606573"), teal=c(colors.teal), mint=c(colors.mint);
+  const cream=c(colors.cream), coral=c(colors.coral), plum=c("#875664"), steel=c(colors.steel);
   const glass=c("#638995"), curtain=c("#c7957e"), tile=c("#407d88"), palm=c("#48765a");
   const water=new THREE.MeshBasicMaterial({color:"#4499b6"});
   const aqua=new THREE.MeshBasicMaterial({color:"#b7f5dd",toneMapped:false});
@@ -57,8 +69,8 @@ export function buildVacancyIssues(recipe, textures) {
     textures.push(tex);
     return c(tex);
   }
-  const exterior=concrete("#ebc699",1), pav=concrete("#74707a",2);
-  const deck=concrete("#c19d95",3), roof=concrete("#8a807b",4);
+  const exterior=concrete(colors.exterior,1), pav=concrete(colors.pavement,2);
+  const deck=concrete(colors.deck,3), roof=concrete(colors.roof,4);
   function box(w,h,d,x,y,z,mat,name,parent=root) {
     const o=createWorldBox(w,h,d,mat);
     o.position.set(x,y,z);
