@@ -38,7 +38,7 @@ export function createVersionRoute(root) {
     release: checkoutRelease(root, commit),
     startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
   };
-  return (method, cors) => {
+  function handle(method, cors) {
     const headers = new Headers(cors);
     headers.set("Cache-Control", "no-store");
     if (method !== "GET" && method !== "HEAD") {
@@ -50,5 +50,6 @@ export function createVersionRoute(root) {
       return new Response(null, { headers });
     }
     return Response.json(version, { headers });
-  };
+  }
+  return Object.freeze(Object.assign(handle, { commit }));
 }
