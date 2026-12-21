@@ -1,7 +1,8 @@
 (function () {
-  var API = (window.__GAME_CONFIG__ && window.__GAME_CONFIG__.apiUrl) || (location.port !== "5173" && location.origin !== "null" ? location.origin : "http://localhost:3001");
+  var config = window.__GAME_CONFIG__ || {};
+  var localAccess = config.localAdmin === true;
+  var API = localAccess ? (config.apiUrl || location.origin) : location.origin;
   var token = localStorage.getItem("vk_token");
-  var localAccess = ["localhost", "127.0.0.1", "::1", "[::1]"].indexOf(location.hostname) !== -1;
   var rowsEl = document.getElementById("rows"), islandRowsEl = document.getElementById("island-rows"), msgEl = document.getElementById("msg");
   var qEl = document.getElementById("q");
   var settingsFields = {
@@ -12,7 +13,70 @@
   };
 
   function toLanding() { location.replace("landing.html"); }
-  if (!token && !localAccess) return toLanding();
+
+  var versionEl = document.getElementById("server-version");
+  if (versionEl) {
+    fetch(API + "/version", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then(function (response) {
+      if (!response.ok) throw new Error("Version unavailable");
+      return response.json();
+    }).then(function (info) {
+      if (!/^[a-f0-9]{40}$/.test(info.commit || "")) throw new Error("Commit unknown");
+      var prefix = /^v[1-9][0-9]*$/.test(info.release || "") ? info.release : "unversioned";
+      versionEl.textContent = "Server " + prefix + " / " + info.commit.slice(0, 7);
+      versionEl.title = "Running commit: " + info.commit
+        + (typeof info.startedAt === "string" ? " | Started: " + info.startedAt : "");
+      versionEl.dataset.known = "true";
+    }).catch(function () {
+      versionEl.textContent = "Server version unavailable";
+    });
+  }
+
+  if (!localAccess) {
+    var remotePanel = document.getElementById("remote-admin");
+    var remoteStatus = document.getElementById("remote-admin-status");
+    var remoteSignin = document.getElementById("remote-admin-signin");
+    var onlineBadge = document.getElementById("online");
+    remotePanel.hidden = false;
+    onlineBadge.hidden = true;
+    if (!token) {
+      remoteStatus.textContent = "Sign in with your admin account.";
+      remoteSignin.hidden = false;
+      return;
+    }
+    function refreshOverview() {
+      return fetch(API + "/health", { cache: "no-store" }).then(function (response) {
+        if (!response.ok) throw new Error("Server health unavailable");
+        return response.json();
+      }).then(function (status) {
+        if (!status.ok || !Number.isInteger(status.players)) throw new Error("Server health unavailable");
+        onlineBadge.textContent = "Online: " + status.players;
+        onlineBadge.hidden = false;
+        remoteStatus.textContent = "Server healthy. This view is read-only; management tools stay local.";
+      }).catch(function () {
+        onlineBadge.hidden = true;
+        remoteStatus.textContent = "Server status unavailable.";
+      });
+    }
+    // The public overview uses /me (the viewer's own session) and the
+    // already-public /health response. It never calls a private admin API.
+    fetch(API + "/me", { cache: "no-store", headers: { Authorization: "Bearer " + token } })
+      .then(function (response) {
+        if (!response.ok) throw new Error("Sign in with your admin account.");
+        return response.json();
+      }).then(function (profile) {
+        if (profile.user?.role !== "admin" || profile.user.isImpersonation || profile.user.isTest) {
+          throw new Error("Sign in with your admin account.");
+        }
+        refreshOverview();
+        setInterval(function () { if (!document.hidden) refreshOverview(); }, 5000);
+      }).catch(function (error) {
+        remoteStatus.textContent = error.message || "Sign in with your admin account.";
+        remoteSignin.hidden = false;
+      });
+    return;
+  }
+  document.getElementById("local-admin").hidden = false;
+  document.getElementById("local-admin-links").hidden = false;
 
   function say(t, ok) { msgEl.textContent = t || ""; msgEl.className = ok ? "ok" : ""; }
   function api(method, path, body) {

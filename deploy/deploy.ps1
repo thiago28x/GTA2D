@@ -44,6 +44,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Local dev does not include origin/dev. Push or reconcile dev before deploying."
 }
 
+$releaseHelper = Join-Path $repoRoot "deploy/prepare-release.js"
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("turbovice-deploy-" + [guid]::NewGuid().ToString("N"))
 $worktreeAdded = $false
 try {
@@ -51,8 +52,14 @@ try {
     $worktreeAdded = $true
     Set-Location $tempRoot
 
-    # dev is the source of truth: on overlap, keep dev's version of a file.
-    Invoke-Git -GitArguments @("merge", "--no-ff", "-X", "theirs", $devCommit, "-m", "Deploy dev to production")
+    $preparedJson = & bun $releaseHelper $devCommit
+    if ($LASTEXITCODE -ne 0) { throw "Could not prepare the numbered release." }
+    $prepared = $preparedJson | ConvertFrom-Json
+    $deployCommit = (& git rev-parse HEAD).Trim()
+    if ($prepared.commit -ne $deployCommit -or $prepared.release -notmatch "^v[1-9][0-9]*$") {
+        throw "The prepared release does not match the deployment checkout."
+    }
+    Write-Host "Prepared $($prepared.release) ($deployCommit)"
     if ($env:TURBOVICE_SKIP_TESTS -eq "1") {
         Write-Host "WARNING: skipping tests because TURBOVICE_SKIP_TESTS=1."
     } else {
@@ -66,8 +73,6 @@ try {
     }
 
     Invoke-Git -GitArguments @("push", "origin", "HEAD:main")
-    $deployCommit = (& git rev-parse HEAD).Trim()
-
     $server = if ($env:TURBOVICE_DEPLOY_HOST) { $env:TURBOVICE_DEPLOY_HOST } else { "root@209.145.62.86" }
     $remoteDeploy = "cd /var/www/turbovice && git pull --ff-only origin main && test `$(git rev-parse HEAD) = $deployCommit && bun install --production --frozen-lockfile && systemctl restart turbovice && systemctl is-active --quiet turbovice"
     Invoke-CheckedCommand -Command "ssh" -Arguments @($server, $remoteDeploy)
@@ -78,7 +83,7 @@ try {
         if ($LASTEXITCODE -eq 0 -and $releaseJson) {
             $release = $null
             try { $release = $releaseJson | ConvertFrom-Json } catch {}
-            if ($release.commit -eq $deployCommit) {
+            if ($release.commit -eq $deployCommit -and $release.release -eq $prepared.release) {
                 $healthy = $true
                 break
             }
@@ -86,10 +91,10 @@ try {
         Start-Sleep -Seconds 2
     }
     if (-not $healthy) {
-        throw "Production did not confirm a healthy running server at $deployCommit. Check /health, /version and journalctl -u turbovice."
+        throw "Production did not confirm a healthy running $($prepared.release) at $deployCommit. Check /health, /version and journalctl -u turbovice."
     }
 
-    Write-Host "Deployment complete. Commit $deployCommit is live."
+    Write-Host "Deployment complete. $($prepared.release) ($deployCommit) is live."
 }
 finally {
     Set-Location $repoRoot

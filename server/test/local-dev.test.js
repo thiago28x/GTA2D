@@ -31,12 +31,16 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     }
     expect((await fetch(`${game.url}/admin.html`)).status).toBe(200);
     expect((await fetch(`${game.url}/admin/users`)).status).toBe(200);
-    expect((await fetch(`${game.url}/admin.html`, {
+    const forwardedAdmin = await fetch(`${game.url}/admin.html`, {
       headers: { "X-Forwarded-For": "203.0.113.5" },
-    })).status).toBe(403);
+    });
+    expect(forwardedAdmin.status).toBe(200);
+    expect(forwardedAdmin.headers.get("cache-control")).toContain("no-store");
+    expect(forwardedAdmin.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    expect(await forwardedAdmin.text()).toContain('"localAdmin":false');
     expect((await fetch(`${game.url}/admin.html`, {
       headers: { "Sec-Fetch-Site": "cross-site" },
-    })).status).toBe(403);
+    })).status).toBe(200);
     expect((await fetch(`${game.url}/admin/users`, {
       headers: { "X-Forwarded-For": "203.0.113.5" },
     })).status).toBe(403);
@@ -45,7 +49,8 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     })).status).toBe(403);
     expect((await fetch(`${game.url}/admin.js`, {
       headers: { "X-Forwarded-For": "203.0.113.5" },
-    })).status).toBe(403);
+    })).status).toBe(200);
+    expect((await fetch(`${game.url}/admin.html`, { method: "POST" })).status).toBe(405);
     const adminPage = await fetch(`${game.url}/admin.html`);
     expect(adminPage.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     expect((await fetch(`${game.url}/me`)).status).toBe(401);

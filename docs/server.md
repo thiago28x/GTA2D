@@ -212,4 +212,4 @@ Implemented in `shared/regions.js`, `server/services/system-monitor.js`, `server
 
 ## Verify the running release
 
-Open [the live server version](https://turbovice.online/version) for the commit captured when the Bun process started and its UTC start time. This uncached endpoint does not change during a Git pull; it changes when the service restarts. A source archive without Git reports a null commit.
+Open [the live server version](https://turbovice.online/version), or check the badge in `admin.html`, for the loaded release (v1, v2, v3...), commit, and UTC start time. Each normal deployment with changed tracked content records the next number on production main. Restarting or retrying that same release keeps its number. The uncached endpoint takes a startup snapshot; a Git pull alone cannot change it. Before the first numbered deploy, the release is null; a source archive without Git also reports a null commit.
