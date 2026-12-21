@@ -1,8 +1,16 @@
 import { INTERIOR_TYPES, BARBER_LOOKS, interiorRoom, interiorColliders } from "./interiors.js";
+import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
 import { stepPlayerOnFoot } from "./player-physics.js";
 import { NET_DEFAULTS } from "./protocol.js";
+
+export const MAKE_IT_RAIN_ACTION = "make_it_rain";
+export const MAKE_IT_RAIN_COST = 5;
+
+function isBarVenue(type) {
+  return type === "bar" || Object.hasOwn(BAR_LAYOUTS, type);
+}
 
 export function createVisit(type, doorId) {
   const enteredAt = Date.now();
@@ -59,6 +67,31 @@ export async function interactInside(store, player, message) {
   if (!visit) return fail("NOT_INSIDE");
   if (message.visitId !== visit.visitId) return fail("STALE_VISIT");
   const {actorId, action, txId} = message;
+  if (action === MAKE_IT_RAIN_ACTION) {
+    if (!isBarVenue(visit.type)) return fail("UNKNOWN_TRANSACTION");
+    const now = Date.now();
+    if (visit.busy || now - (player.lastTransactAt || 0) < 350) return fail("RATE_LIMITED");
+    if (typeof txId !== "string" || !txId || txId.length > 64) return fail("INVALID_TRANSACTION");
+    player.lastTransactAt = now;
+    visit.busy = true;
+    try {
+      const receipt = await store.applyEconomyTx({
+        playerId: player.id,
+        idempotencyKey: "interior:" + player.id + ":" + txId,
+        reason: "interior_" + visit.type + "_make_it_rain",
+        deltaMoney: -MAKE_IT_RAIN_COST,
+        meta: { doorId: visit.doorId },
+      });
+      if (!receipt.ok) return fail(receipt.error || "TX_FAILED");
+      player.money = receipt.money;
+      return { ok: true, cost: MAKE_IT_RAIN_COST, idempotentReplay: Boolean(receipt.idempotentReplay) };
+    } catch (error) {
+      console.warn("Make it rain checkout failed", error);
+      return fail("TX_FAILED");
+    } finally {
+      visit.busy = false;
+    }
+  }
   const actor = visit.cast.find(a => a.id === actorId);
   if (!actor) return fail("UNKNOWN_ACTOR");
   const catalog = INTERIOR_TYPES[visit.type].transactions;

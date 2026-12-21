@@ -1472,6 +1472,18 @@ const net = new NetClient({
       updateWeaponHud();
     }
     applyServerLook(msg.playerMesh);
+    if (msg.action === "make_it_rain") {
+      if (msg.ok) {
+        if (!msg.idempotentReplay && interiorWorld.makeItRain(player)) {
+          player.makeItRain();
+          sfxTone({ type: "triangle", f0: 980, f1: 1480, dur: 0.08, vol: 0.045 });
+          showPickupToast(`Make it rain! -$${msg.cost ?? 5}`);
+        }
+      } else if (msg.code === "INSUFFICIENT_FUNDS") {
+        showPickupToast("Not enough cash ($5)");
+      }
+      return;
+    }
     if (msg.ok && msg.action !== "talk") {
       sfxTone({ type:"triangle", f0:660, f1:990, dur:.12, vol:.05 });
     }
@@ -1936,7 +1948,7 @@ function updateControlsHud() {
   if (controlsHint) {
     controlsHint.textContent = interiorState
       ? (isBarInterior(interiorState.type)
-        ? "WASD: Move • E: Talk / Shop / Leave • Q: Make it rain • RMB Drag: Orbit"
+        ? "WASD: Move • E: Talk / Shop / Leave • Q: Make it rain ($5) • RMB Drag: Orbit"
         : "WASD: Move • E: Talk / Shop / Leave • RMB Drag: Orbit")
       : !player.isInVehicle
       ? FOOT_CONTROLS_HINT
@@ -4144,7 +4156,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "q" && !e.repeat && interiorState && !shopMenu.open && !npcUi.conversation && isBarInterior(interiorState.type)) {
     e.preventDefault();
-    if (interiorWorld.makeItRain(player)) player.makeItRain();
+    net.sendInteriorTransact("make_it_rain", crypto.randomUUID(), null);
     return;
   }
   if (k === "shift") input.sprint = true;
