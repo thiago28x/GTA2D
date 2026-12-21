@@ -1,0 +1,15 @@
+{
+  "regionId": "mangrove-bay-2",
+  "status": "planning-only",
+  "sites": [
+    { "id": "carl-crooked-post", "npcId": "carl-hampton", "label": "Quiet radio apron", "position": [53.5, 110.4], "radius": 1.1, "surface": "land", "nearbyObjectId": "mb-sawgrass-crooked-pier", "reserve": "greenbelt" },
+    { "id": "kai-east-landing", "npcId": "kai", "label": "Public fishing deck", "position": [96, 48.2], "radius": 0.7, "surface": "pier", "nearbyObjectId": "mb-public-pier-3", "walkwayId": "lowbank-east" },
+    { "id": "travis-working-yard", "npcId": "travis-philips", "label": "Hand-load apron", "position": [-93.5, 51], "radius": 1.5, "surface": "land", "reserve": "industrial", "walkwayId": "lowbank-west" },
+    { "id": "alvarez-market", "npcId": "mrs-alvarez", "label": "Lower Cove market stop", "position": [-37, -29], "radius": 1.1, "surface": "land", "nearbyObjectId": "mb-ebb-tide" },
+    { "id": "ramon-roadside", "npcId": "ramon-belic", "label": "Flexible street-side meet", "position": [-51, -13], "radius": 1.4, "surface": "land", "nearbyObjectId": "added-3-house-donutShop" },
+    { "id": "redban-egret", "npcId": "redban", "label": "Egret Blind handoff", "position": [70, 72], "radius": 1.1, "surface": "land", "nearbyObjectId": "mb-sawgrass-egret-pier", "reserve": "greenbelt" },
+    { "id": "redban-sawgrass-hook", "npcId": "redban", "label": "Sawgrass Hook drop flat", "position": [84.4, 92.4], "radius": 1.1, "surface": "land", "reserve": "greenbelt" },
+    { "id": "redban-east-mouth", "npcId": "redban", "label": "East-mouth boat recovery", "position": [104, 101], "radius": 2, "surface": "water" }
+  ],
+  "seaplaneLane": { "minX": -22, "maxX": 160, "minZ": 122, "maxZ": 146, "centerZ": 134 }
+}

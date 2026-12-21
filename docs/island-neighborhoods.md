@@ -13,11 +13,11 @@ The high-end pocket is smaller and contiguous on every map, typically about elev
 
 Legacy family, trailer and stilt paint loads as Affordable Housing, rich paint loads as Rich Housing, small shops and marina paint load as Budget Commercial, and hotel and larger commercial paint load as High-End Commercial. Earlier civic, greenbelt and industrial cells keep their protection when a file is loaded. Hand-placed buildings are retained. Re-rolling one road use no longer deletes the other road use, and newly generated footprints do not cross a protected or incompatible district boundary.
 
-All ten islands retain at least one fire station, police station and hospital. See [island civic checklist](island-civic-checklist.md) for access and frontage requirements. These are navigable civic landmarks, not new dispatch or mission mechanics.
+The civic checklist sets a fire, police and hospital coverage goal. Verify the hand-edited map before treating a checklist site as built: Mangrove Bay currently retains civic reserves, not three placed civic buildings. See the [island civic checklist](island-civic-checklist.md) for access and frontage requirements. These are navigable civic landmarks, not new dispatch or mission mechanics.
 
 ## Examples at street level
 
-Mangrove Bay's working retail stays around Cove and Dock Row, with modest Lowbank homes inland. East Landing carries a smaller upscale retail pocket, and Hammock Ridge has verandas and larger homes. The working waterfront, wetlands and public docks remain distinct. On Pelican Strip the budget motor court, Lagoon Court housing, two small beach boutiques, and South Dune Villa show the same four uses in its own roadside-coastal style.
+Mangrove Bay's working retail stays around Cove and Dock Row, with modest Lowbank homes inland. East Landing carries a smaller upscale retail pocket, and Hammock Ridge has verandas and larger homes. The working waterfront, wetlands and public docks remain distinct. See the [authored Map 2 infill and Chapter 2 reservations](mangrove-bay-infill.md) before rebuilding Mangrove Bay. On Pelican Strip the budget motor court, Lagoon Court housing, two small beach boutiques, and South Dune Villa show the same four uses in its own roadside-coastal style.
 
 ## Rebuild the authored plan
 

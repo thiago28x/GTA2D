@@ -5231,6 +5231,40 @@
             19.591
           ]
         ]
+      },
+      {
+        "id": "mb2-west-heron-walk",
+        "name": "Heronbank arrival court walk",
+        "surface": "gravel",
+        "color": "Sand",
+        "width": 1.55,
+        "points": [
+          [
+            -57.37,
+            -45.25
+          ],
+          [
+            -55.6,
+            -43.2
+          ]
+        ]
+      },
+      {
+        "id": "mb2-west-lowbank-walk",
+        "name": "Lowbank cottage side walk",
+        "surface": "gravel",
+        "color": "Sand",
+        "width": 1.45,
+        "points": [
+          [
+            -21.96,
+            17.56
+          ],
+          [
+            -26.21,
+            19.43
+          ]
+        ]
       }
     ],
     "beachWidths": [
@@ -6440,7 +6474,11 @@
       "16,3": "greenbelt",
       "17,3": "greenbelt",
       "16,4": "greenbelt",
-      "17,4": "greenbelt"
+      "17,4": "greenbelt",
+      "6,13": "greenbelt",
+      "8,8": "greenbelt",
+      "8,9": "greenbelt",
+      "10,11": "greenbelt"
     }
   },
   "ground": {
@@ -6835,6 +6873,34 @@
       },
       {
         "objectId": "added-748-house-mobileHome",
+        "autoFence": false
+      },
+      {
+        "objectId": "zone-infill-01",
+        "autoFence": false
+      },
+      {
+        "objectId": "zone-infill-02",
+        "autoFence": false
+      },
+      {
+        "objectId": "zone-infill-03",
+        "autoFence": false
+      },
+      {
+        "objectId": "zone-infill-04",
+        "autoFence": false
+      },
+      {
+        "objectId": "zone-infill-05",
+        "autoFence": false
+      },
+      {
+        "objectId": "zone-infill-06",
+        "autoFence": false
+      },
+      {
+        "objectId": "zone-infill-07",
         "autoFence": false
       }
     ]
@@ -22647,6 +22713,424 @@
       "scale": 0.96,
       "assetType": "marsh-water-pads",
       "seed": 94894
+    },
+    {
+      "id": "zone-infill-01",
+      "source": "added",
+      "name": "Lowbank Wash House",
+      "category": "building",
+      "assetType": "house:mb-laundry",
+      "seed": 28100,
+      "pos": [
+        -102.3,
+        0,
+        -28.38
+      ],
+      "rotY": 0.92,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "zone-infill-02",
+      "source": "added",
+      "name": "Hammock Ridge Porch House",
+      "category": "building",
+      "assetType": "house:mb-home",
+      "seed": 28153,
+      "pos": [
+        13.74,
+        0,
+        -25.28
+      ],
+      "rotY": -0.11,
+      "scale": 0.96,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "zone-infill-03",
+      "source": "added",
+      "name": "Hammock Ridge Veranda Home",
+      "category": "building",
+      "assetType": "house:mb-ridge",
+      "seed": 28206,
+      "pos": [
+        28.24,
+        0,
+        -27.28
+      ],
+      "rotY": 0.38,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "zone-infill-04",
+      "source": "added",
+      "name": "Fish Shack",
+      "category": "building",
+      "assetType": "house:fishStand",
+      "seed": 28259,
+      "pos": [
+        -61.03,
+        0,
+        4.26
+      ],
+      "rotY": 2.92,
+      "scale": 0.98,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "zone-infill-05",
+      "source": "added",
+      "name": "Juice Bar Stand",
+      "category": "building",
+      "assetType": "house:juiceStand",
+      "seed": 28312,
+      "pos": [
+        -107.41,
+        0,
+        13.84
+      ],
+      "rotY": -2.78,
+      "scale": 0.91,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "zone-infill-06",
+      "source": "added",
+      "name": "Ref #1 — Front-Porch Cottage",
+      "category": "building",
+      "assetType": "house:ref1",
+      "seed": 28365,
+      "pos": [
+        -30.7,
+        0,
+        17.23
+      ],
+      "rotY": 0.04,
+      "scale": 0.96,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "zone-infill-07",
+      "source": "added",
+      "name": "Gulfstream Travel Trailer",
+      "category": "building",
+      "assetType": "house:trailer_gulfstream",
+      "seed": 28418,
+      "pos": [
+        -42.15,
+        0,
+        13.25
+      ],
+      "rotY": 0.04,
+      "scale": 0.88,
+      "pad": {
+        "mode": "hidden"
+      },
+      "parkingSpots": []
+    },
+    {
+      "id": "mb2-west-ebb-table",
+      "source": "added",
+      "name": "Ebb Tide side-yard picnic table",
+      "category": "prop",
+      "assetType": "picnic",
+      "seed": 30311,
+      "pos": [
+        -27.4,
+        0,
+        -35.3
+      ],
+      "rotY": -0.26,
+      "scale": 1.05
+    },
+    {
+      "id": "mb2-west-ebb-planter",
+      "source": "added",
+      "name": "Ebb Tide side-yard shrub pot",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "seed": 30382,
+      "pos": [
+        -25.9,
+        0,
+        -37
+      ],
+      "rotY": 0.12,
+      "scale": 1.28
+    },
+    {
+      "id": "mb2-west-ridge-wash-pot",
+      "source": "added",
+      "name": "Wash House porch planter",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "seed": 30453,
+      "pos": [
+        -99.1,
+        0,
+        -21.7
+      ],
+      "rotY": -0.36,
+      "scale": 1.35
+    },
+    {
+      "id": "mb2-west-ridge-supply-pot",
+      "source": "added",
+      "name": "Cove Supply porch planter",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "seed": 30524,
+      "pos": [
+        -85,
+        0,
+        -35
+      ],
+      "rotY": 0.17,
+      "scale": 1.2
+    },
+    {
+      "id": "mb2-west-heron-table",
+      "source": "added",
+      "name": "Heronbank arrival court picnic table",
+      "category": "prop",
+      "assetType": "picnic",
+      "seed": 30595,
+      "pos": [
+        -54.4,
+        0,
+        -42
+      ],
+      "rotY": -0.53,
+      "scale": 1.05
+    },
+    {
+      "id": "mb2-west-heron-planter",
+      "source": "added",
+      "name": "Heronbank court shrub pot",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "seed": 30666,
+      "pos": [
+        -55.8,
+        0,
+        -41
+      ],
+      "rotY": -0.39,
+      "scale": 1.24
+    },
+    {
+      "id": "mb2-west-dock-traps",
+      "source": "added",
+      "name": "Dock Row stacked crab pots",
+      "category": "prop",
+      "assetType": "prop:fishing-traps",
+      "seed": 30737,
+      "pos": [
+        -85.8,
+        0,
+        31.1
+      ],
+      "rotY": 1.05,
+      "scale": 1
+    },
+    {
+      "id": "mb2-west-dock-crates",
+      "source": "added",
+      "name": "Dock Row landing crates",
+      "category": "prop",
+      "assetType": "crates",
+      "seed": 30808,
+      "pos": [
+        -83.95,
+        0,
+        29.85
+      ],
+      "rotY": -0.54,
+      "scale": 1
+    },
+    {
+      "id": "mb2-west-lowbank-planter",
+      "source": "added",
+      "name": "Lowbank bend potted porch shrub",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "seed": 30879,
+      "pos": [
+        -26,
+        0,
+        17.2
+      ],
+      "rotY": 0.37,
+      "scale": 1.2
+    },
+    {
+      "id": "mb2-east-quietwater-line",
+      "name": "Clothesline",
+      "source": "added",
+      "category": "prop",
+      "assetType": "clothesline",
+      "pos": [
+        53.5,
+        0,
+        32
+      ],
+      "rotY": 0.4,
+      "scale": 0.97,
+      "seed": 2016
+    },
+    {
+      "id": "mb2-east-quietwater-chair",
+      "name": "Lawn chair",
+      "source": "added",
+      "category": "prop",
+      "assetType": "lawnChair",
+      "pos": [
+        55.5,
+        0,
+        31
+      ],
+      "rotY": 0.74,
+      "scale": 1.12,
+      "seed": 2063
+    },
+    {
+      "id": "mb2-east-bay-laurel-planter",
+      "name": "Potted shrub",
+      "source": "added",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "pos": [
+        54.5,
+        0,
+        -57
+      ],
+      "rotY": 2.15,
+      "scale": 1.18,
+      "seed": 2110
+    },
+    {
+      "id": "mb2-east-bay-laurel-blossom",
+      "name": "Bush",
+      "source": "added",
+      "category": "foliage",
+      "assetType": "bush",
+      "pos": [
+        46,
+        0,
+        -52.5
+      ],
+      "rotY": 1.15,
+      "scale": 1.52,
+      "seed": 2157
+    },
+    {
+      "id": "mb2-east-east-row-potted-porch",
+      "name": "Potted shrub",
+      "source": "added",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "pos": [
+        71.5,
+        0,
+        -45.5
+      ],
+      "rotY": -2.94,
+      "scale": 1.11,
+      "seed": 2204
+    },
+    {
+      "id": "mb2-east-buttonwood-upper-blossom",
+      "name": "Bush",
+      "source": "added",
+      "category": "foliage",
+      "assetType": "bush",
+      "pos": [
+        94.5,
+        0,
+        -31
+      ],
+      "rotY": 1.25,
+      "scale": 1.48,
+      "seed": 2251
+    },
+    {
+      "id": "mb2-east-buttonwood-lower-blossom",
+      "name": "Bush",
+      "source": "added",
+      "category": "foliage",
+      "assetType": "bush",
+      "pos": [
+        94,
+        0,
+        -35
+      ],
+      "rotY": 2.14,
+      "scale": 1.02,
+      "seed": 2298
+    },
+    {
+      "id": "mb2-east-bayfront-table",
+      "name": "Picnic table",
+      "source": "added",
+      "category": "prop",
+      "assetType": "picnic",
+      "pos": [
+        81.5,
+        0,
+        6.5
+      ],
+      "rotY": -0.13,
+      "scale": 1.03,
+      "seed": 2345
+    },
+    {
+      "id": "mb2-east-bayfront-clay-pot",
+      "name": "Potted shrub",
+      "source": "added",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "pos": [
+        81.5,
+        0,
+        3
+      ],
+      "rotY": 1.54,
+      "scale": 1.14,
+      "seed": 2392
+    },
+    {
+      "id": "mb2-east-gullhaven-planter",
+      "name": "Potted shrub",
+      "source": "added",
+      "category": "prop",
+      "assetType": "shrubPot",
+      "pos": [
+        95.5,
+        0,
+        16.5
+      ],
+      "rotY": -0.82,
+      "scale": 1.39,
+      "seed": 2439
     }
   ]
 }
