@@ -569,7 +569,7 @@ function floridaFamilyHome(suburban, label, seed) {
   const colors = FLORIDA_HOME_LAYOUTS[suburban].palette;
   return {
     archetype: "floridaSuburban", category: "family", label, suburban, seed,
-    palette: { ...colors, name: label, roofTrim: colors.trim, foundation: "#c0b5a2" },
+    palette: { ...colors, name: colors.name ?? label, roofTrim: colors.trim, foundation: "#c0b5a2" },
     roofStyle: "shingles", features: { yardBase: true },
   };
 }
@@ -614,6 +614,10 @@ export const PRESETS = {
   coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
   suncoast_lanai_court: floridaFamilyHome("suncoast", "Suncoast Lanai Court", 7603),
   palm_bend_garage_house: floridaFamilyHome("palmBend", "Palm Bend Garage House", 7604),
+  jacaranda_ranch: floridaFamilyHome("jacarandaRanch", "Jacaranda Ranch", 7611),
+  cypress_screen_court: floridaFamilyHome("cypressCourt", "Cypress Screen Court", 7612),
+  kingfisher_split: floridaFamilyHome("kingfisherSplit", "Kingfisher Split", 7613),
+  buttonwood_bend: floridaFamilyHome("buttonwoodBend", "Buttonwood Bend", 7614),
 
   ref6: {
     archetype: "bungalow",

@@ -9,7 +9,7 @@ import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
 import { interiorRoom, INTERIOR_TYPES } from "../shared/interiors.js";
 import { updateNameTags } from "../game3d/nametag.js";
-import { randomBuildingSeed } from "./building-options.js";
+import { curatedHomePalettes, randomBuildingSeed, seedCuratedHome } from "./building-options.js";
 import {
   PALETTES,
   PRESETS,
@@ -158,11 +158,9 @@ els.presetSelect.addEventListener("change", () => {
   filterBuildingMenu("");
 });
 
-for (const [key, pal] of Object.entries(PALETTES)) {
-  const opt = document.createElement("option");
-  opt.value = key;
-  opt.textContent = pal.name;
-  els.paletteSelect.appendChild(opt);
+function paletteChoices(recipe) {
+  const curated = curatedHomePalettes(recipe);
+  return curated ? curated.map((p, i) => [String(i), p]) : Object.entries(PALETTES);
 }
 
 // Street props roster, grouped by category; empty value = back to the house
@@ -310,7 +308,9 @@ function syncUIFromRecipe(recipe) {
   els.chkTank.checked = Boolean(recipe.features?.waterTank);
   els.chkYard.checked = Boolean(recipe.features?.yardBase);
 
-  const palEntry = Object.entries(PALETTES).find(([, p]) => p.name === recipe.palette.name);
+  const choices = paletteChoices(recipe);
+  els.paletteSelect.replaceChildren(...choices.map(([key, p]) => new Option(p.name, key)));
+  const palEntry = choices.find(([, p]) => p.name === recipe.palette.name);
   if (palEntry) els.paletteSelect.value = palEntry[0];
 }
 
@@ -440,7 +440,10 @@ els.presetSelect.addEventListener("change", () => {
 });
 
 els.paletteSelect.addEventListener("change", () => {
-  currentRecipe.palette = structuredClone(PALETTES[els.paletteSelect.value]);
+  const selected = paletteChoices(currentRecipe).find(([key]) => key === els.paletteSelect.value)?.[1];
+  if (!selected) return;
+  currentRecipe.palette = curatedHomePalettes(currentRecipe)
+    ? { ...currentRecipe.palette, ...selected, roofTrim: selected.trim } : structuredClone(selected);
   rebuildHouse();
 });
 
@@ -467,6 +470,14 @@ els.signTextInput.addEventListener("input", () => {
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
   const modelScale = currentRecipe.modelScale ?? 1;
+  const curated = curatedHomePalettes(currentRecipe);
+  if (curated) {
+    currentRecipe = seedCuratedHome(PRESETS[els.presetSelect.value], seed);
+    currentRecipe.modelScale = modelScale;
+    syncUIFromRecipe(currentRecipe);
+    rebuildHouse();
+    return;
+  }
   if (currentRecipe.archetype === "cherryPoppers" || currentRecipe.archetype === "floridaSuburban" ||
       currentRecipe.burger?.format === "express") {
     currentRecipe.seed = seed;
@@ -492,8 +503,10 @@ els.randomAnyBtn.addEventListener("click", () => {
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
   const modelScale = currentRecipe.modelScale ?? 1;
-  currentRecipe = currentRecipe.burger?.format === "express"
-    ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
+  currentRecipe = curatedHomePalettes(currentRecipe)
+    ? seedCuratedHome(PRESETS[els.presetSelect.value], seed)
+    : currentRecipe.burger?.format === "express" || currentRecipe.archetype === "floridaSuburban"
+      ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();

@@ -1302,7 +1302,7 @@ import { groundPadLabel, paintedPadAt, patchAt } from "./game3d/editor-pad-selec
 import { buildIslandTerrain } from "./game3d/island.js";
 import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
-import { accentAvailable, buildingOptions, HOME_ACCENT_COLORS, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
+import { accentAvailable, buildingOptions, homeAccentOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject } from "./game3d/editor-assets.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
@@ -3000,9 +3000,9 @@ function refreshBuildingTools(rec, parkingTarget) {
   const showAccent = !!rec && accentAvailable(selectedRecipe(rec));
   accentBtn.hidden = !showAccent;
   if (showAccent) {
-    const current = normalizeAccent(rec.accent);
-    $("accentDot").style.background = current === undefined ? "transparent" : HOME_ACCENT_COLORS[current].wall;
-    accentBtn.title = `Cycle accent color (C) — ${current === undefined ? "original" : HOME_ACCENT_COLORS[current].name}`;
+    const current = homeAccentOptions(selectedRecipe(rec))[normalizeAccent(rec.accent)];
+    $("accentDot").style.background = current?.wall ?? "transparent";
+    accentBtn.title = `Cycle accent color (C) — ${current?.name ?? "original"}`;
   }
   const scaleButton = $("btnScaleModelOpen");
   scaleButton.hidden = !modelScaleAvailable || !modelScalePreset(rec) || selectedRecords().length !== 1;
@@ -3116,13 +3116,14 @@ $("randomBuilding").onclick = () => {
 function cycleAccent() {
   const rec = toolBuilding;
   if (!rec || !accentAvailable(selectedRecipe(rec))) return false;
+  const colors = homeAccentOptions(selectedRecipe(rec));
   const current = normalizeAccent(rec.accent);
   const next = current === undefined ? 0
-    : current + 1 < HOME_ACCENT_COLORS.length ? current + 1 : undefined;
+    : current + 1 < colors.length ? current + 1 : undefined;
   replaceBuilding(rec, { ...rec, accent: next });
   pushHistory();
   refreshSelectionUI();
-  setStatus(`Accent color: ${next === undefined ? "original" : HOME_ACCENT_COLORS[next].name} (C to cycle)`);
+  setStatus(`Accent color: ${next === undefined ? "original" : colors[next].name} (C to cycle)`);
   return true;
 }
 $("cycleAccent").onclick = () => cycleAccent();
