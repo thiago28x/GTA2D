@@ -5,6 +5,7 @@ import { VEHICLE_STATE } from "./protocol.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { pickDriverPreset } from "./driver-profiles.js";
 import { createEjection } from "./ejection.js";
+import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import {
   getCrossStreetsX,
   getIslandHalfLen,
@@ -34,6 +35,24 @@ const POLICE_PRESET_IDS = ["police_officer", "police_sgt"];
 
 const BEACH_WALKERS = ["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"];
 const BEACH_JOGGERS = ["beach_surfer", "swimmer_max"];
+
+const SLOW_WALKER_PRESET_IDS = new Set([
+  "grandma_hat",
+  "mechanic_bob",
+  "beach_aunt",
+]);
+
+function isSlowWalkerPreset(presetId) {
+  if (SLOW_WALKER_PRESET_IDS.has(presetId)) return true;
+  return NPC_PRESETS_BY_ID[presetId]?.body === "heavy";
+}
+
+function pickNpcWalkSpeed(presetId, rng, baseSpeed = 2.2) {
+  const factor = isSlowWalkerPreset(presetId)
+    ? 0.52 + rng() * 0.14
+    : 0.90 + rng() * 0.22;
+  return baseSpeed * factor;
+}
 
 const CIVILIAN_PRESET_IDS = [
   "jason_coastal",
@@ -472,7 +491,7 @@ registerRoutine({
       chatPartnerId: null,
       chatCooldown: 4 + ctx.rng() * 8,
       lateralOffset: ctx.network.authored ? 0 : (ctx.rng() - 0.5) * 0.9,
-      walkSpeed: 1.9 + ctx.rng() * 0.65,
+      walkSpeed: pickNpcWalkSpeed(npc.presetId, ctx.rng, 2.2),
     };
     pickNextStrollNode(npc, ctx);
   },
@@ -588,7 +607,7 @@ registerRoutine({
       prevNodeId: -1,
       targetNodeId: nearest ? nearest.id : 0,
       pauseTimer: 0,
-      walkSpeed: 2.15,
+      walkSpeed: pickNpcWalkSpeed(npc.presetId, ctx.rng, 2.15),
     };
     pickNextPatrolNode(npc, ctx);
   },
@@ -673,7 +692,7 @@ registerRoutine({
       waitTimer: homePause ? 8 + ctx.rng() * 24 : 0,
       returningHome: false,
       stuckTimer: 0,
-      walkSpeed: 2.25,
+      walkSpeed: pickNpcWalkSpeed(npc.presetId, ctx.rng, 2.25),
     };
   },
   step(npc, dt, ctx) {
@@ -1022,7 +1041,7 @@ export class NpcManager {
     const npc = this.spawnNpc({ presetId, routineId: "beach", x, z });
     const next = index + direction;
     const jogger = BEACH_JOGGERS.includes(presetId);
-    npc.routineState = { points, next, direction, jogger, running: jogger, walkSpeed: 1 + this.rng() * .45 };
+    npc.routineState = { points, next, direction, jogger, running: jogger, walkSpeed: pickNpcWalkSpeed(presetId, this.rng, 1.25) };
     npc.heading = Math.atan2(points[next].x - x, points[next].z - z);
     npc.pose = jogger ? "run" : "walk";
   }

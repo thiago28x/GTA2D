@@ -901,7 +901,9 @@ export class GameRoom {
           amount: result.amount ?? pickup?.amount ?? 0,
           weaponId: pickup?.weaponId ?? null,
           reserve: result.reserve ?? null,
-          ...(sidearmDrop && result.ok ? { mag: result.mag ?? null, grantedWeapon: result.grantedWeapon } : {}),
+          ...(result.ok && (sidearmDrop || pickup?.type === "weapon")
+            ? { mag: result.mag ?? null, grantedWeapon: result.grantedWeapon }
+            : {}),
           respawnAt: result.respawnAt ?? null,
           money: player?.money,
           hp: player?.law.hp,
@@ -954,6 +956,8 @@ export class GameRoom {
     if (state.respawnAt > now) return reply({ ok: false, code: "RESPAWNING", respawnAt: state.respawnAt });
 
     let reserve = null;
+    let mag = null;
+    let grantedWeapon = false;
     if (pickup.type === "health" && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
     if (pickup.type === "armor" && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
     if (pickup.type === "ammo") {
@@ -962,6 +966,14 @@ export class GameRoom {
       const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
       if (!weaponState) return reply({ok:false,code:"NEED_WEAPON"});
       if (weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
+    }
+    if (pickup.type === "weapon") {
+      const loadout = (player.loadout ??= playerLoadout());
+      const weapon = WEAPONS_BY_ID[pickup.weaponId];
+      const weaponState = loadout.weapons[pickup.weaponId];
+      if (weaponState && weaponState.reserve >= (weapon?.reserveMax ?? Infinity)) {
+        return reply({ ok: false, code: "FULL_AMMO" });
+      }
     }
 
     if (pickup.type === "money") {
@@ -984,6 +996,22 @@ export class GameRoom {
       const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
       weaponState.reserve = Math.min(reserveMax, weaponState.reserve + pickup.amount);
       reserve = weaponState.reserve;
+    } else if (pickup.type === "weapon") {
+      const loadout = (player.loadout ??= playerLoadout());
+      const weapon = WEAPONS_BY_ID[pickup.weaponId];
+      const current = loadout.weapons[pickup.weaponId];
+      if (current) {
+        current.reserve = Math.min(weapon.reserveMax, current.reserve + pickup.amount);
+        reserve = current.reserve;
+      } else {
+        grantWeapon(loadout, pickup.weaponId);
+        const granted = loadout.weapons[pickup.weaponId];
+        granted.mag = Math.min(pickup.amount, weapon.magSize);
+        granted.reserve = Math.max(0, pickup.amount - granted.mag);
+        mag = granted.mag;
+        reserve = granted.reserve;
+        grantedWeapon = true;
+      }
     }
 
     this.bumpStat(player, "pickupsCollected");
@@ -1000,7 +1028,7 @@ export class GameRoom {
         other.sendFn(encodeMessage({ type: S2C.PICKUP_TAKEN, pickupId: pickup.id, respawnAt }));
       } catch {}
     }
-    return reply({ ok: true, respawnAt, reserve });
+    return reply({ ok: true, respawnAt, reserve, mag, grantedWeapon });
   }
 
   async _handleCollectibleClaim(player, collectibleId) {

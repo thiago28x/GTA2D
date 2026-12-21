@@ -26,6 +26,11 @@
     image-rendering: pixelated; cursor: grab; touch-action: none; }
   #editorCanvas.placing { cursor: crosshair; }
   #terrainOverlay, #fenceOverlay { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+  #roadLabels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  body.ui-hidden #roadLabels { display: none; }
+  .road-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    padding: 2px 5px; border: 1px solid #89b4c5; border-radius: 3px; background: #18242ae8;
+    color: #fff; font-size: 10px; font-weight: 700; box-shadow: 0 1px 3px #0008; }
   #zoneLabels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
   body.ui-hidden #zoneLabels { display: none; }
   .zone-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
@@ -397,6 +402,7 @@
 <div id="flowWarnings" hidden></div>
 <div id="storyOverlay" hidden></div>
 <div id="zoneLabels" hidden aria-hidden="true"></div>
+<div id="roadLabels" hidden aria-hidden="true"></div>
 <div id="selectionRect" aria-hidden="true"></div>
 <div id="loading">Loading island map…</div>
 
@@ -743,7 +749,7 @@
     </details>
     <p class="note" id="paletteNoResults" hidden>No matches in this category. Try All to search the full palette.</p>
     <div id="paletteBody"></div>
-    <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
+    <p class="note">Pick an asset, then click the ground to place it. Q/E rotates the preview (hold Shift for fine adjustment). Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
   </div>
   <div id="poleToolPanel" class="road-section" hidden>
@@ -1261,7 +1267,7 @@ import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
 
-import { hasTerrainGrade, landHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
+import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
 import * as THREE from "three";
 import { clearGroundCache, resolveMapGround } from "./shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
@@ -5074,6 +5080,52 @@ let zoneStroke = null;
 const zoneOverlay = new THREE.Group();
 zoneOverlay.name = "ZoneOverlay";
 view.scene.add(zoneOverlay);
+const roadLabelLayer = $("roadLabels");
+const roadLabelAim = new THREE.Vector3();
+let roadLabelKey = "";
+let roadLabels = [];
+
+function updateRoadLabels() {
+  if (roadLabelLayer.hidden) return;
+  const roads = currentRoads.paths || [];
+  const key = JSON.stringify(roads.map(road => [road.id, road.type, road.smooth, road.points]));
+  if (key !== roadLabelKey) {
+    roadLabelKey = key;
+    roadLabels = roads.filter(road => road.points?.length >= 2).map(road => {
+      const el = document.createElement("div");
+      el.className = "road-label";
+      el.textContent = getRoadTypeSpec(road.type).label;
+      return { el, samples: sampleRoadCurve(road.points, road.smooth, 12) };
+    });
+    roadLabelLayer.replaceChildren(...roadLabels.map(({ el }) => el));
+  }
+  const rect = canvas.getBoundingClientRect();
+  const map = { terrain: currentTerrain, roads: currentRoads };
+  const occupied = [];
+  for (const { el, samples } of roadLabels) {
+    const candidates = [];
+    for (const [x, z] of samples) {
+      roadLabelAim.set(x, 0, z).project(view.camera);
+      const p = roadLabelAim;
+      if (Math.abs(p.x) > .95 || Math.abs(p.y) > .93 || Math.abs(p.z) > 1) continue;
+      const px = rect.left + (p.x / 2 + .5) * rect.width;
+      const py = rect.top + (.5 - p.y / 2) * rect.height;
+      const overlap = occupied.some(other => Math.abs(other.x - px) < (other.width + el.textContent.length * 6 + 12) / 2 && Math.abs(other.y - py) < 20);
+      candidates.push({ x, z, px, py, overlap, distance: p.x * p.x + p.y * p.y });
+    }
+    candidates.sort((a, b) => Number(a.overlap) - Number(b.overlap) || a.distance - b.distance);
+    const chosen = candidates[0];
+    el.hidden = !chosen;
+    if (!chosen) continue;
+    roadLabelAim.set(chosen.x, surfaceHeight(chosen.x, chosen.z, map) + .3, chosen.z).project(view.camera);
+    const px = rect.left + (roadLabelAim.x / 2 + .5) * rect.width;
+    const py = rect.top + (.5 - roadLabelAim.y / 2) * rect.height;
+    el.style.left = px + "px";
+    el.style.top = py + "px";
+    occupied.push({ x: px, y: py, width: el.textContent.length * 6 + 12 });
+  }
+}
+
 const zoneLabelLayer = $("zoneLabels");
 const zoneLabelAim = new THREE.Vector3();
 let zoneLabelsDirty = true;
@@ -5781,6 +5833,8 @@ function setEditorMode(mode) {
   setPlacing(null);
   clearSelection();
   roadEditor.setActive(isRoads);
+  roadLabelLayer.hidden = !isRoads;
+  if (isRoads) roadLabelKey = "";
   terrainEditor.setActive(isTerrain && !brushing);
   $("btnModeObjects").classList.toggle("active", isObjects);
   $("btnModeFoliage").classList.toggle("active", isFoliage);
@@ -6496,7 +6550,8 @@ canvas.addEventListener("pointermove", (e) => {
           isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
           (isBeachPoint(previewX, previewZ) && !isPalmAsset(placing.type)));
       placingPreview.visible = !blocked;
-      if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
+      if (!blocked && placing.category === "car") placingPreview.position.y = 0.06 + surfaceHeight(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads });
+      else if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
     } else {
       placingPreview.visible = false;
     }
@@ -6804,7 +6859,8 @@ function refreshPlacingPreview(at) {
   placingPreview = created.obj;
   applyAssetWaterline(placingPreview, placing.type);
   previewPads = padMeshes(placingPreview);
-  placingPreviewRotY = ["foliage", "beach"].includes(placing.category) && !isPalmAsset(placing.type) ? Math.random() * Math.PI * 2 : 0;
+  placingPreviewRotY = at && placing.category === "building" ? placingPreviewRotY
+    : ["foliage", "beach"].includes(placing.category) && !isPalmAsset(placing.type) ? Math.random() * Math.PI * 2 : 0;
   placingPreview.rotation.y = placingPreviewRotY;
   placingPreview.traverse((node) => {
     if (!node.isMesh) return;
@@ -8006,6 +8062,22 @@ $("btnReset").addEventListener("click", () => {
 
 // ---------- keyboard ----------
 const keysDown = new Set();
+let keyboardRotation = null;
+function applyKeyboardRotation(degrees, preview) {
+  if (preview) {
+    if (!placing || !placingPreview) return false;
+    placingPreviewRotY -= THREE.MathUtils.degToRad(degrees);
+    placingPreview.rotation.y = placingPreviewRotY;
+    if (previewPads.length || placingPreview.userData.fitFoundation) fitPreviewPads();
+  } else if (!rotateSelection(degrees)) return false;
+  updateGizmo();
+  needsRender = true;
+  return true;
+}
+function finishKeyboardRotation() {
+  if (keyboardRotation?.changed && !keyboardRotation.preview) pushHistory();
+  keyboardRotation = null;
+}
 function toggleEditorUI() {
   parkingQuick?.close();
   parkingMove?.cancel();
@@ -8301,8 +8373,16 @@ addEventListener("keydown", (e) => {
     else deleteSelection();
     return;
   }
-  if (key === "q") { if (rotateSelection(e.shiftKey ? -1 : -15)) pushHistory(); return; }
-  if (key === "e") { if (rotateSelection(e.shiftKey ? 1 : 15)) pushHistory(); return; }
+  if ((key === "q" || key === "e") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    if (e.repeat) return;
+    finishKeyboardRotation();
+    const direction = key === "q" ? -1 : 1;
+    const preview = Boolean(placing && placingPreview);
+    const changed = applyKeyboardRotation(direction * (e.shiftKey ? 1 : 15), preview);
+    if (changed) keyboardRotation = { key, direction, preview, fine: e.shiftKey, changed, held: 0 };
+    return;
+  }
   if (key === "r") { if (rotateSelection(90)) pushHistory(); return; }
   if (key === "+" || key === "=") { if (scaleSelection(1.1)) pushHistory(); return; }
   if (key === "-") { if (scaleSelection(1 / 1.1)) pushHistory(); return; }
@@ -8315,9 +8395,13 @@ addEventListener("keydown", (e) => {
   keysDown.add(key);
 });
 addEventListener("keyup", (e) => {
-  if (typeof e.key === "string") keysDown.delete(e.key.toLowerCase());
+  if (typeof e.key !== "string") return;
+  const key = e.key.toLowerCase();
+  keysDown.delete(key);
+  if (keyboardRotation?.key === key) finishKeyboardRotation();
 });
 addEventListener("blur", () => {
+  finishKeyboardRotation();
   keysDown.clear();
   if (isCameraDrag()) drag = null;
   wheelPreviewUntil = dragPreviewUntil = 0;
@@ -8377,6 +8461,7 @@ function startFrameLoop() {
   frameRequest = requestAnimationFrame(frame);
 }
 function stopFrameLoop() {
+  finishKeyboardRotation();
   if (frameRequest) cancelAnimationFrame(frameRequest);
   frameRequest = 0;
   keysDown.clear();
@@ -8391,6 +8476,14 @@ function frame(now) {
   frameRequest = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+
+  if (keyboardRotation) {
+    keyboardRotation.held += dt;
+    if (keyboardRotation.held > 0.2) {
+      const degrees = keyboardRotation.direction * (keyboardRotation.fine ? 15 : 240) * dt;
+      if (!applyKeyboardRotation(degrees, keyboardRotation.preview)) finishKeyboardRotation();
+    }
+  }
 
   if (keysDown.size > 0) {
     const panSpeed = cam.halfH * 1.4 * dt;
@@ -8444,17 +8537,17 @@ function frame(now) {
   const terrainIsGraded = hasTerrainGrade(currentTerrain);
   if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
       (needsRender || camChanged || pendingPads.size)) {
-    const map = { terrain: currentTerrain };
+    const map = { terrain: currentTerrain, roads: currentRoads };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
       if (assetByType.get(rec.assetType)?.surface === "water") continue;
-      if (!terrainIsGraded && !obj.userData.editorGrade) continue;
-      if (rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
-      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&
+      if (rec.category !== "car" && !terrainIsGraded && !obj.userData.editorGrade) continue;
+      if (rec.category !== "car" && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
+      if (rec.category !== "car" && obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
           obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
       const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
-      const grade = rec.foundation === "flatten"
+      const grade = rec.category === "car" ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
         ? owner?.foundationHeight ?? fitHouseFoundation(obj,map)
         : fitHouseFoundation(obj,map);
       obj.userData.gradeYaw = obj.rotation.y;
@@ -8463,7 +8556,7 @@ function frame(now) {
       const prevGrade = obj.userData.editorGrade ?? 0;
       obj.position.y += grade - prevGrade;
       obj.userData.editorGrade = grade;
-      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain;
+      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain; obj._gradeRoads = currentRoads;
       if (Math.abs(grade - prevGrade) > 1e-4 && rec.pads?.length) pendingPads.add(rec);
     }
   }
@@ -8484,6 +8577,7 @@ function frame(now) {
       storyEditor.update(view.camera);
     }
     updateZoneLabels();
+    updateRoadLabels();
     if (editorMode === "fences") fenceEditor.render();
     updateSelectionBounds(); // foundation grading can move the building after input
     const drawStart = performance.now();

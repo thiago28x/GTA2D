@@ -4,6 +4,7 @@ import { resolveMapGround } from "./ground-resolver.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { getHarborAsset, RUST_HARBOR_ID } from "./rust-harbor.js";
 import {
+  bridgeHeight,
   getIslandBoundsZ,
   getMainRoadZ,
   getNorthRoadBaseZ,
@@ -1108,14 +1109,44 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     });
   }
 
+  const spawnZone = (x, z) => vehicleSpawnZoneAt(map?.zones, Math.round(x * 100) / 100, Math.round(z * 100) / 100);
+  function addEditorParkedCars() {
+    // Editor-added parked cars
+    for (const entry of addedObjects) {
+      if (!entry.assetType?.startsWith("car:")) continue;
+      if (ground && !ground.isCarAllowed(entry.id)) continue;
+      const modelId = entry.assetType.slice("car:".length);
+      const x = Number(entry.pos?.[0]) || 0;
+      const z = Number(entry.pos?.[2]) || 0;
+      const heading = Number(entry.rotY) || 0;
+      const spec = getVehicleSpec(modelId);
+      // Editor-generated driveway cars remain subject to zoning on reload;
+      // deliberate hand placements and authored service cars are not ambient.
+      if (entry.roadGen && !canVehicleSpawnInZone(spec, spawnZone(x, z))) continue;
+      if (
+        spec?.category !== "watercraft" && (entry.roadGen || bridgeHeight(x, z, map) <= 0) &&
+        !isVehicleFootprintClearOfRoads(
+          x, z, heading, (spec.radius || 1.44) * 1.5, (spec.radius || 1.44) * 0.7, sampledRoads
+        )
+      ) continue;
+      initialParkedVehicles.push({
+        modelId,
+        colorHex: null,
+        x: Math.round(x * 100) / 100,
+        z: Math.round(z * 100) / 100,
+        heading: Math.round(heading * 1000) / 1000,
+      });
+    }
+  }
+
   // Use a separate seeded stream so adding a berth doesn't reroll unrelated cars.
   const authoredPierIds = addAuthoredPierParking(initialParkedVehicles, map, makeRng((seed ^ 0xf13b3a51) >>> 0));
   if (map?.terrain?.noParkedVehicles) {
+    if (!opts.generatedLotsOnly) addEditorParkedCars();
     if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng, authoredPierIds);
     return { colliders, buildingAnchors, initialParkedVehicles, map };
   }
 
-  const spawnZone = (x, z) => vehicleSpawnZoneAt(map?.zones, Math.round(x * 100) / 100, Math.round(z * 100) / 100);
   function addParked(spot, jitter = 0.04, pool = "all", forcedModelId = null) {
     const zoneId = spawnZone(spot.x, spot.z);
     const picked = forcedModelId && canVehicleSpawnInZone(getVehicleSpec(forcedModelId), zoneId)
@@ -1208,33 +1239,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   if (opts.generatedLotsOnly) return { colliders, buildingAnchors, initialParkedVehicles, map };
 
-  // Editor-added parked cars
-  for (const entry of addedObjects) {
-    if (!entry.assetType?.startsWith("car:")) continue;
-    if (ground && !ground.isCarAllowed(entry.id)) continue;
-    const modelId = entry.assetType.slice("car:".length);
-    const x = Number(entry.pos?.[0]) || 0;
-    const z = Number(entry.pos?.[2]) || 0;
-    const heading = Number(entry.rotY) || 0;
-    const spec = getVehicleSpec(modelId);
-    // Editor-generated driveway cars remain subject to zoning on reload;
-    // deliberate hand placements and authored service cars are not ambient.
-    if (entry.roadGen && !canVehicleSpawnInZone(spec, spawnZone(x, z))) continue;
-    if (
-      spec?.category !== "watercraft" &&
-      !isVehicleFootprintClearOfRoads(
-        x, z, heading, (spec.radius || 1.44) * 1.5, (spec.radius || 1.44) * 0.7, sampledRoads
-      )
-    ) continue;
-    initialParkedVehicles.push({
-      modelId,
-      colorHex: null,
-      x: Math.round(x * 100) / 100,
-      z: Math.round(z * 100) / 100,
-      heading: Math.round(heading * 1000) / 1000,
-    });
-  }
-
+  addEditorParkedCars();
   const seaplaneSpawn = findMarinaPierSeaplaneSpawn(map);
 
   if (seaplaneSpawn && !authoredPierIds.has(seaplaneSpawn.pierId) &&

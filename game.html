@@ -1255,6 +1255,26 @@
       font-size: 15px;
     }
 
+    .profile-stat .profile-heat {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .profile-stat .profile-heat span {
+      display: inline;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .profile-stat .profile-heat strong {
+      display: inline;
+      margin-top: 0;
+      font-size: 13px;
+      color: #ffaf76;
+    }
+
     .mission-list,
     .people-list {
       display: grid;
@@ -2201,7 +2221,9 @@
           <div class="profile-stats">
             <div class="profile-stat profile-stat-identity"><span id="profileUsername"
                 class="profile-name">Player</span><strong>Level <span id="profileLevel">1</span></strong></div>
-            <div class="profile-stat"><span>Rank</span><strong id="profileTitle">Petty Thug</strong></div>
+            <div class="profile-stat"><span>Rank</span><strong id="profileTitle">Petty Thug</strong>
+              <div class="profile-heat" title="Heat coins balance"><span>Heat</span><strong id="profileHeat">—</strong></div>
+            </div>
             <div class="profile-stat"><span>Crime points</span><strong id="profilePoints">0</strong></div>
             <div class="profile-stat"><span>Money</span><strong id="profileMoney">$0</strong></div>
             <div class="profile-stat"><span>Kills</span><strong id="profileKills">0</strong></div>

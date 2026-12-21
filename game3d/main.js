@@ -568,6 +568,28 @@ function updateProfilePanel() {
 }
 updateProfilePanel();
 
+let heatFetchInFlight = false;
+async function refreshHeatBalance() {
+  const el = document.getElementById("profileHeat");
+  const token = getToken();
+  if (!el || !token || !authUser?.id || authUser.isImpersonation || heatFetchInFlight) return;
+  heatFetchInFlight = true;
+  try {
+    const res = await fetch(`${API_URL}/api/shop/wallet`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const balance = Number(data?.balance);
+    if (Number.isFinite(balance)) {
+      el.textContent = new Intl.NumberFormat("en-US").format(balance);
+    }
+  } catch {} finally {
+    heatFetchInFlight = false;
+  }
+}
+
 const friendsPanel = createFriendsPanel({ apiUrl: API_URL, getToken });
 
 async function refreshLifetimeStats() {
@@ -1023,6 +1045,113 @@ function nearestNamedNpc(maxDist = 4) {
   return best;
 }
 const npcChat = createNpcChat();
+const interactNpcWorldPos = new THREE.Vector3();
+const interactProj = new THREE.Vector3();
+const interactPlayerProj = new THREE.Vector3();
+
+function isFemaleNpcPreset(presetId) {
+  const preset = NPC_PRESETS_BY_ID[presetId];
+  return Boolean(preset && (preset.body === "woman" || preset.body === "glam" || preset.id === "beach_aunt"));
+}
+
+function isSidePromptNpc(npc) {
+  if (!npc) return false;
+  if (isFemaleNpcPreset(npc.presetId)) return true;
+  if (NPC_PRESETS_BY_ID[npc.presetId]?.storyline) return true;
+  if (npc.tier === 2) return true;
+  if (npc.npcId && missionState?.run?.objective?.npcId === npc.npcId) return true;
+  return false;
+}
+
+function getInteriorActorWorldPos(actor) {
+  const entry = interiorWorld?.people?.actors?.find((a) => a.actor === actor);
+  if (entry?.built?.group) {
+    entry.built.group.getWorldPosition(interactNpcWorldPos);
+    interactNpcWorldPos.y += 1.05;
+    return interactNpcWorldPos;
+  }
+  interactNpcWorldPos.set(actor.x, (actor.seat || 0.04) + 1.05, actor.z);
+  return interactNpcWorldPos;
+}
+
+function getOutdoorNpcWorldPos(npc) {
+  const entry = npcRenderer.entries.get(npc.id);
+  if (entry?.built?.group) {
+    entry.built.group.getWorldPosition(interactNpcWorldPos);
+    interactNpcWorldPos.y += 1.05;
+    return interactNpcWorldPos;
+  }
+  interactNpcWorldPos.set(npc.x, surfaceHeight(npc.x, npc.z, regionMap) + 1.05, npc.z);
+  return interactNpcWorldPos;
+}
+
+function renderInteractPrompt(el, text) {
+  if (el.dataset.promptText === text) return;
+  el.dataset.promptText = text;
+  el.replaceChildren();
+  const segments = text.split(" • ");
+  segments.forEach((seg, idx) => {
+    if (idx > 0) {
+      const sep = document.createElement("span");
+      sep.className = "interact-prompt-sep";
+      sep.textContent = "•";
+      el.append(sep);
+    }
+    const match = seg.match(/^(Press\s+)?([EF])(\s*[·:]\s*|\s+to\s+)(.+)$/);
+    if (match) {
+      const [, prefix, key, connector, rest] = match;
+      if (prefix) el.append(document.createTextNode(prefix));
+      const kbd = document.createElement("kbd");
+      kbd.textContent = key;
+      el.append(kbd);
+      const label = document.createElement("span");
+      label.textContent = connector.includes("to") ? `to ${rest}` : rest;
+      el.append(label);
+    } else {
+      const span = document.createElement("span");
+      span.textContent = seg;
+      el.append(span);
+    }
+  });
+}
+
+function positionInteractPromptBesideNpc(worldPos) {
+  const cam = renderer.camera;
+  if (!cam || !worldPos) return false;
+  interactProj.copy(worldPos).project(cam);
+  if (interactProj.z < -1 || interactProj.z > 1) return false;
+
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const sx = (interactProj.x * 0.5 + 0.5) * w;
+  const sy = (-interactProj.y * 0.5 + 0.5) * h;
+
+  let placeLeft = true;
+  if (player?.group) {
+    player.group.getWorldPosition(interactPlayerProj);
+    interactPlayerProj.y += 1.0;
+    interactPlayerProj.project(cam);
+    const px = (interactPlayerProj.x * 0.5 + 0.5) * w;
+    placeLeft = px >= sx;
+  }
+
+  const promptW = interactPrompt.offsetWidth || 170;
+  const promptH = interactPrompt.offsetHeight || 44;
+  const gap = 52;
+  const margin = 12;
+
+  let left = placeLeft ? sx - gap - promptW : sx + gap;
+  if (left < margin) left = sx + gap;
+  else if (left + promptW > w - margin) left = sx - gap - promptW;
+  left = Math.max(margin, Math.min(w - promptW - margin, left));
+
+  let top = sy - promptH * 0.5;
+  top = Math.max(56, Math.min(h - promptH - 16, top));
+
+  interactPrompt.classList.add("interact-prompt--floating");
+  interactPrompt.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+  return true;
+}
 
 /** Nearest ambient pedestrian (dating-system basis: anyone is talkable). */
 function nearestAmbientNpc(maxDist = 3.4) {
@@ -1251,6 +1380,7 @@ const net = new NetClient({
     if (msg.respawnAt) pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
     const labels = {
       [POLICE_SIDEARM_DROP.type]: msg.grantedWeapon ? "9mm Pistol picked up" : `+${msg.amount} 9mm rounds`,
+      weapon: msg.grantedWeapon ? "9mm Pistol picked up" : `+${msg.amount} 9mm rounds`,
       health: `+${msg.amount} Health`,
       armor: `+${msg.amount} Armor`,
       ammo: `+${msg.amount} ${String(msg.weaponId || "").toUpperCase()} ammo`,
@@ -1266,6 +1396,8 @@ const net = new NetClient({
     }
     if (msg.pickupType === POLICE_SIDEARM_DROP.type) {
       pickupWorld.markCollected(msg.pickupId);
+    }
+    if (msg.pickupType === POLICE_SIDEARM_DROP.type || msg.pickupType === "weapon") {
       if (msg.grantedWeapon) {
         grantWeapon(loadout, msg.weaponId);
         if (loadout.weapons[msg.weaponId] && Number.isFinite(msg.mag)) {
@@ -1273,7 +1405,7 @@ const net = new NetClient({
         }
       }
     }
-    if ((msg.pickupType === "ammo" || msg.pickupType === POLICE_SIDEARM_DROP.type) &&
+    if ((msg.pickupType === "ammo" || msg.pickupType === "weapon" || msg.pickupType === POLICE_SIDEARM_DROP.type) &&
         msg.weaponId && loadout.weapons[msg.weaponId]) {
       if (Number.isFinite(msg.reserve)) loadout.weapons[msg.weaponId].reserve = msg.reserve;
       updateWeaponHud();
@@ -1683,9 +1815,13 @@ function setSettingsOpen(open) {
   sfxTone({ type: "triangle", f0: open ? 520 : 760, f1: open ? 780 : 520, dur: 0.07, vol: 0.03 });
   if (open) {
     updatePeoplePanel();
+    const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true");
+    if (activeTab?.getAttribute("aria-controls") === "profilePanel") {
+      void refreshHeatBalance();
+    }
     if (isTouchDevice) clearTouchMovement();
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
-    settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.focus();
+    activeTab?.focus();
   } else {
     canvas.focus({ preventScroll: true });
   }
@@ -1712,6 +1848,7 @@ function activateSettingsTab(tab, focus = false) {
   }
   if (tab.getAttribute("aria-controls") === "profilePanel") {
     void refreshLifetimeStats();
+    void refreshHeatBalance();
   }
   if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
     loadLeaderboard(authUser?.username);
@@ -4623,6 +4760,7 @@ function tick(now) {
     let text = null;
     let mobileLabel = null;
     let vehicleEnterPrompt = false;
+    let sideNpcPos = null;
     if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
@@ -4636,6 +4774,9 @@ function tick(now) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
         : prompt.kind === "exit" ? "LEAVE" : prompt.kind === "talk" ? "TALK" : "SHOP";
+      if (!isTouchDevice && prompt.kind === "talk" && isSidePromptNpc(prompt.actor)) {
+        sideNpcPos = getInteriorActorWorldPos(prompt.actor);
+      }
     } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
       text = isTouchDevice ? authoredSpot.spot.label : player.isInVehicle
         ? `E: ${authoredSpot.spot.label} • F: Exit car`
@@ -4651,20 +4792,31 @@ function tick(now) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
         ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `E to talk: ${npc.name}`;
       mobileLabel = "TALK";
+      if (!isTouchDevice && isSidePromptNpc(npc)) {
+        sideNpcPos = getOutdoorNpcWorldPos(npc);
+      }
     } else if (ambient && !near && !authoredSpot) {
       text = isTouchDevice ? `TALK: ${npcLabelForPreset(ambient.presetId)}`
         : `E to talk: ${npcLabelForPreset(ambient.presetId)}`;
       mobileLabel = "TALK";
+      if (!isTouchDevice && isSidePromptNpc(ambient)) {
+        sideNpcPos = getOutdoorNpcWorldPos(ambient);
+      }
     }
     if (!isTouchDevice && !player.isInVehicle && !interiorState && nearby && (authoredSpot || near || npc)) {
       text += " • F: Enter " + getVehicleShortName(nearby);
     }
     if (text && !(isTouchDevice && vehicleEnterPrompt)) {
-      interactPrompt.textContent = text;
+      renderInteractPrompt(interactPrompt, text);
+      if (!sideNpcPos || !positionInteractPromptBesideNpc(sideNpcPos)) {
+        interactPrompt.classList.remove("interact-prompt--floating");
+        interactPrompt.style.transform = "";
+      }
       interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
     }
+    if (isTouchDevice) mobileActionButton.classList.toggle("vehicle-available", vehicleEnterPrompt);
     if (isTouchDevice && mobileLabel) {
       if (vehicleEnterPrompt) {
         if (!mobileActionButton.firstElementChild) {

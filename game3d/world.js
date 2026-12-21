@@ -8,7 +8,7 @@ import { lotRecipe } from "../buildings3d/building-options.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { resolveMapGround } from "../shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads } from "./resolved-ground.js";
-import { hasTerrainGrade, landHeight, OCEAN_SURFACE_Y } from "../shared/island-math.js";
+import { bridgeHeight, hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
@@ -694,7 +694,7 @@ export function populateIslandWorld(
         if (entry.assetType?.startsWith("car:")) {
           const modelId = entry.assetType.slice("car:".length);
           const spec = getVehicleSpec(modelId);
-          if (spec?.category !== "watercraft") {
+          if (spec?.category !== "watercraft" && (entry.roadGen || bridgeHeight(Number(pos[0]) || 0, Number(pos[2]) || 0, map) <= 0)) {
             const radius = spec?.radius || 1.44;
             if (!isVehicleFootprintClearOfRoads(
               Number(pos[0]) || 0, Number(pos[2]) || 0, rotY, radius * 1.5, radius * 0.7, sampledRoads
@@ -712,6 +712,8 @@ export function populateIslandWorld(
         obj.userData.stableId = entry.id;
         if (def.surface === "water") {
           obj.position.y += OCEAN_SURFACE_Y;
+        } else if (def.category === "car") {
+          obj.position.y += surfaceHeight(obj.position.x, obj.position.z, map);
         } else if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }

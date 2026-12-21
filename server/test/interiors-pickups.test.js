@@ -451,6 +451,30 @@ describe("pickups", () => {
     expect(player.money).toBe(before + money.amount);
   });
 
+  test("overworld weapon pickup spawns deterministically and grants pistol or ammo", async () => {
+    const layout = buildIslandStaticLayout({ map: null });
+    const worldWeapon = derivePickups(layout.buildingAnchors).find((p) => p.type === "weapon");
+    expect(worldWeapon).toBeTruthy();
+    expect(worldWeapon.weaponId).toBe("pistol");
+
+    const withShops = [
+      ...anchors,
+      anchor({ id: "shop1", presetKey: "shop", signText: "SHOP", category: "commercial", archetype: "commercialHall", x: 90, z: 0 }),
+      anchor({ id: "shop2", presetKey: "shop", signText: "SHOP", category: "commercial", archetype: "commercialHall", x: 120, z: 0 }),
+    ];
+    const derived = derivePickups(withShops);
+    const weapon = derived.find((p) => p.type === "weapon");
+    expect(weapon).toBeTruthy();
+    expect(weapon.weaponId).toBe("pistol");
+
+    const { room } = await makeRoom(withShops);
+    const { player } = await addPlayer(room, "gunner", { x: weapon.x, z: weapon.z });
+    delete player.loadout.weapons.pistol;
+    const got = await room.handlePickupClaim("gunner", weapon.id);
+    expect(got).toMatchObject({ ok: true, grantedWeapon: true, mag: 12, reserve: 0 });
+    expect(player.loadout.weapons.pistol).toMatchObject({ mag: 12, reserve: 0 });
+  });
+
   test("full hp claim is rejected and pickup stays available", async () => {
     const { room } = await makeRoom(anchors);
     const health = room.pickupsById.get("pickup:hosp:health");

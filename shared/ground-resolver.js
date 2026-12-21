@@ -7,7 +7,7 @@ import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
 import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
 import { landParts } from "./island-map-schema.js";
-import { landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
+import { bridgeHeight, landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { getSidewalkSpec } from "./road-network.js";
 import { sampleWalkway } from "./island-walks.js";
@@ -1493,6 +1493,11 @@ function computeGround(map, options, extraSites, overrides, signature) {
     const radius = spec?.radius || 1.44;
     if (spec?.category === "watercraft") {
       carResults.set(car.entry.id, { valid: true, reason: "watercraft" });
+      validCarEntries.push(car.entry);
+      continue;
+    }
+    if (!car.entry.roadGen && bridgeHeight(Number(car.entry.pos?.[0]) || 0, Number(car.entry.pos?.[2]) || 0, map) > 0) {
+      carResults.set(car.entry.id, { valid: true, reason: "bridge" });
       validCarEntries.push(car.entry);
       continue;
     }
