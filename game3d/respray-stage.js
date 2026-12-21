@@ -80,16 +80,16 @@ function concrete(doc, base, floor = false) {
   }
   for (let index = 0; index < 375; index++) {
     ctx.fillStyle = random() > 0.58 ? "rgba(225,207,174,.045)" : "rgba(24,19,13,.085)";
-    ctx.fillRect(Math.floor(random() * 128), Math.floor(random() * 128), 1 + Math.floor(random() * 16), 1 + Math.floor(random() * 4));
+    ctx.fillRect(Math.floor(random() * 128), Math.floor(random() * 128), 1 + Math.floor(random() * (floor ? 6 : 12)), 1 + Math.floor(random() * 4));
   }
   if (!floor) {
-    ctx.fillStyle = "rgba(33,29,23,.18)";
+    ctx.fillStyle = "rgba(30,34,33,.29)";
     for (let y = 15; y < 128; y += 16) {
       ctx.fillRect(0, y, 128, 1);
       for (let x = (y % 32 === 15 ? 16 : 0); x < 128; x += 32) ctx.fillRect(x, y - 15, 1, 15);
     }
   } else {
-    ctx.fillStyle = "rgba(26,20,16,.24)";
+    ctx.fillStyle = "rgba(24,25,23,.32)";
     ctx.fillRect(0, 0, 128, 1);
     ctx.fillRect(0, 0, 1, 128);
     ctx.fillStyle = "rgba(37,27,22,.10)";
@@ -108,16 +108,13 @@ function concrete(doc, base, floor = false) {
 }
 
 function buildShop(scene, doc) {
-  const standard = (color, extra = {}) => new THREE.MeshStandardMaterial({color, roughness: 0.89, ...extra});
-  const wall = standard("#ddd2ba", {map: concrete(doc, "#756c59")});
-  const floor = standard("#e6dcc2", {map: concrete(doc, "#565146", true)});
-  const rusty = standard("#783c27");
-  const framing = standard("#363a35");
-  const olive = standard("#54604e");
-  const warm = new THREE.MeshBasicMaterial({color: "#fce3a0"});
-  const paint = standard("#a88b52");
-  const roller = standard("#62554a");
-  const iron = standard("#37312e");
+  const standard = (color, extra = {}) => new THREE.MeshStandardMaterial({color, roughness: .88, ...extra});
+  const wall = standard("#b8b9af", {map: concrete(doc, "#81847d")});
+  const floor = standard("#c6bfaf", {map: concrete(doc, "#6a6963", true)});
+  const steel = standard("#3e4446");
+  const roller = standard("#656966");
+  const iron = standard("#303637");
+  const tube = new THREE.MeshBasicMaterial({color: "#e4faff"});
   function box(name, material, w,h,d,x,y,z, group = scene) {
     const item = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
     item.name = name;
@@ -125,57 +122,136 @@ function buildShop(scene, doc) {
     group.add(item);
     return item;
   }
+
+  // Like the grocery stockroom: batch the small fittings, and group stock
+  // around a workstation instead of scattering props into the driving lane.
+  const pieces = [];
+  const part = (w,h,d,color,x,y,z) => pieces.push({w,h,d,color,x,y,z});
+  const trim = "#313c3b", teal = "#3c5d56", gold = "#bd984c", rust = "#814338";
+  const paper = "#d1be92", silver = "#9baba7";
   box("Workshop concrete slab",floor,20,0.24,22,0,-0.12,-1.8);
   box("Back left cinderblock",wall,6.15,5.1,.32,-5.88,2.55,BACK);
   box("Back right cinderblock",wall,6.15,5.1,.32,5.88,2.55,BACK);
   box("Lintel",wall,5.6,1.1,.32,0,4.56,BACK);
   box("Left wall",wall,.32,5.1,16,-8.9,2.55,1.2);
-  box("Garage recess",framing,5.55,4,.2,0,2,-12.1);
-  for (const x of [-2.88,2.88]) {
-    box("Steel shutter rail",framing,.16,4.1,.18,x,2.05,BACK+.2);
+  box("Garage recess",steel,5.55,4,.2,0,2,-12.1);
+  for (const x of [-5.9,5.9]) {
+    part(6.1,.64,.045,teal,x,.32,BACK+.17);
+    part(6.1,.045,.05,silver,x,.65,BACK+.173);
   }
+  part(.045,.64,16,teal,-8.725,.32,1.2);
+  part(.05,.045,16,silver,-8.722,.65,1.2);
+  for (const x of [-2.88,2.88]) {
+    box("Steel shutter rail",steel,.16,4.1,.18,x,2.05,BACK+.2);
+    part(.055,3.95,.05,silver,x,2,BACK+.31);
+    for (let row=0;row<7;row++) {
+      part(.18,.135,.09,row%2?trim:gold,x,.09+row*.135,BACK+.34);
+    }
+  }
+  part(5.88,.37,.28,trim,0,4.11,BACK+.18);
   const shutter = new THREE.Group();
   shutter.name = "Interior roller shutter";
   shutter.position.z = BACK+.12;
   for (let row = 0; row < 17; row++) {
-    box("Roller",row % 3 === 0 ? iron : roller,5.5,.232,.12,0,.12+row*.231,0,shutter);
+    box("Roller",roller,5.5,.228,.12,0,.12+row*.231,0,shutter);
+    box("Roller seam",iron,5.46,.026,.021,0,.022+row*.231,.062,shutter);
   }
+  box("Shutter kick plate",steel,5.49,.22,.045,0,.115,.085,shutter);
   scene.add(shutter);
   for (const x of [-3.05,3.05]) {
-    for (const z of [-4.0,0.25,4.5]) box("Worn bay marking",paint,.077,.008,2.25,x,.016,z);
-    box("Door clearance",paint,.16,.012,1.6,x,.018,-5.4);
+    for (const z of [-4.0,.25,4.5]) part(.075,.008,2.25,gold,x,.016,z);
+    part(.16,.012,1.6,gold,x,.018,-5.4);
   }
-  for (const x of [-4.25, 4.25]) {
-    box("Wall lamp housing",framing,1.35,.21,.31,x,3.78,BACK+.30);
-    box("Warm work lamp",warm,1.13,.065,.19,x,3.65,BACK+.43);
-    box("Wall cable conduit",framing,.038,.86,.035,x+.54,4.3,BACK+.19);
+  for (const x of [-2,-1.19,-.38,.43,1.24,2.05]) part(.51,.009,.078,gold,x,.023,-4.42);
+  // A recessed grated drain and small patches of old paint by the bench.
+  part(2.05,.012,.24,trim,-4.25,.018,-1.95);
+  for (let i=0;i<15;i++) part(.04,.012,.195,"#717878",-5.19+.135*i,.027,-1.95);
+  for (let i=0;i<17;i++) {
+    const x=-5.87+(i*37%23)*.06, z=-4.28+(i*31%29)*.043;
+    part(.05+(i%5)*.034,.003,.055+(i%4)*.042,["#535954","#775449","#a69166"][i%3],x,.011,z);
   }
-  box("Workbench",rusty,2.25,.16,.73,-5.65,1.04,-5.65);
-  box("Workbench cabinet",olive,1.94,.9,.56,-5.65,.46,-5.66);
-  for (const y of [.35,.63,.89]) box("Drawer pull",framing,1.37,.06,.07,-5.65,y,-5.34);
-  box("Dirty compressor",rusty,.9,.62,.62,5.4,.34,-5.22);
-  for (const [index, x] of [-6.22,-5.83,-5.56,-5.23].entries()) {
-    box("Paint tin",index % 2 ? olive : framing,.25,.28,.19,x,1.28,-5.6);
-    box("Paint tin lid",index % 2 ? paint : iron,.27,.04,.21,x,1.41,-5.6);
+  // Cool caged fluorescents and a conduit run, as in the stockroom.
+  for (const [x,y] of [[-4.51,2.44],[4.47,2.44]]) {
+    part(2.07,.22,.28,trim,x,y,BACK+.28);
+    box("Frosted fluorescent",tube,1.8,.077,.10,x,y-.055,BACK+.44);
+    for (const dx of [-.88,-.45,0,.45,.88]) part(.037,.17,.14,silver,x+dx,y-.04,BACK+.46);
+    part(.063,.76,.07,trim,x+.65,y+.49,BACK+.2);
+    const spill = new THREE.PointLight("#c9eafa",3.5,4.3,2);
+    spill.position.set(x,y-.23,BACK+.77);
+    scene.add(spill);
   }
-  const poster = doc.createElement("canvas");
-  poster.width = 176;
-  poster.height = 56;
-  const brush = poster.getContext("2d");
-  brush.fillStyle = "#3b291f";
-  brush.fillRect(0,0,176,56);
-  brush.strokeStyle = "#a58853";
-  brush.lineWidth = 3;
-  brush.strokeRect(5,5,166,46);
-  brush.fillStyle = "#ecd9a2";
-  brush.font = "900 22px monospace";
-  brush.textAlign = "center";
-  brush.textBaseline = "middle";
-  brush.fillText("PAINT BAY",88,28);
-  const board = new THREE.CanvasTexture(poster);
-  board.colorSpace = THREE.SRGBColorSpace;
-  board.magFilter = THREE.NearestFilter;
-  box("Paint bay sign",new THREE.MeshBasicMaterial({map: board}),2.75,.85,.05,-5.36,3.28,BACK+.2);
+  for (const x of [-5.76,5.76]) part(5.3,.065,.09,trim,x,3.66,BACK+.215);
+  // Mixing bench: stacked tins with shop labels, a masked-off cabinet and cartons.
+  const bench = -4.66, z = -5.95;
+  part(2.35,.13,.78,"#705446",bench,1.02,z);
+  part(2.12,.84,.65,teal,bench,.54,z);
+  part(2.04,.13,.62,trim,bench,.071,z);
+  part(2.16,.008,.70,"#49473e",bench,.012,z+.03);
+  for (const y of [.32,.58,.82]) {
+    part(2.02,.025,.032,trim,bench,y-.10,z+.33);
+    part(1.38,.045,.083,silver,bench,y,z+.365);
+  }
+  for (const dx of [-.98,.98]) {
+    part(.105,1.99,.13,trim,bench+dx,1.71,BACK+.34);
+  }
+  const stock = [rust,"#577875","#aa8050","#d0b596"];
+  for (const [tier,y] of [1.37,1.86].entries()) {
+    part(2.1,.088,.43,trim,bench,y,BACK+.38);
+    part(2.12,.034,.05,silver,bench,y-.023,BACK+.61);
+    for (let i=0;i<5;i++) {
+      if ((tier+i*3)%7===0) continue;
+      const x=bench+(i-2)*.37, h=.215+(i%3)*.055;
+      part(.265,h,.27,stock[(tier+i)%4],x,y+.044+h/2,BACK+.39);
+      part(.282,.034,.287,silver,x,y+.04+h,BACK+.39);
+      part(.183,.082,.014,paper,x,y+.10,BACK+.531);
+      part(.104,.018,.018,trim,x,y+.11,BACK+.54);
+    }
+  }
+  for (const [i,x] of [-5.3,-4.83,-4.32].entries()) {
+    part(.29,.23,.25,stock[i],x,1.20,z+.05);
+    part(.31,.037,.27,silver,x,1.327,z+.05);
+    part(.17,.10,.015,paper,x,1.18,z+.183);
+  }
+  for (const [x,y,z] of [[-6.28,.225,-5.9],[-6.74,.205,-5.52],[-6.29,.65,-5.89]]) {
+    part(.48,.4,.52,"#8a7256",x,y,z);
+    part(.11,.014,.53,"#b9976b",x,y+.204,z);
+    part(.20,.092,.015,paper,x+.065,y-.045,z+.264);
+  }
+  // Old air compressor, twin wheels and hose reel.
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(.325,.325,1.12,10), standard(rust));
+  tank.rotation.z = Math.PI/2;
+  tank.position.set(4.31,.48,-5.76);
+  scene.add(tank);
+  for (const x of [3.93,4.7]) part(.2,.24,.46,trim,x,.14,-5.76);
+  part(.52,.30,.34,trim,4.32,.87,-5.76);
+  for (let i=0;i<5;i++) part(.045,.055,.23,silver,4.13+.088*i,1.04,-5.75);
+  const hose = new THREE.Mesh(new THREE.TorusGeometry(.27,.07,5,12),standard("#353239"));
+  hose.position.set(3.9,1.58,BACK+.29);
+  scene.add(hose);
+  part(.12,.44,.10,gold,4.13,1.25,BACK+.28);
+  const tile = doc.createElement("canvas");
+  tile.width=256; tile.height=52;
+  const g=tile.getContext("2d");
+  g.fillStyle="#273834"; g.fillRect(0,0,256,52);
+  g.fillStyle="#b99959"; g.fillRect(3,3,250,46);
+  g.fillStyle="#283935"; g.fillRect(6,6,244,40);
+  g.fillStyle="#f0d59b"; g.font="bold 20px monospace"; g.textAlign="center";
+  g.fillText("PAINT / MIXING",128,27);
+  g.font="bold 8px monospace"; g.fillText("MATCH BY CODE   •   KEEP LIDS CLOSED",128,39);
+  const sign = new THREE.CanvasTexture(tile);
+  sign.colorSpace=THREE.SRGBColorSpace;
+  sign.magFilter=THREE.NearestFilter;
+  box("Mixing station sign",new THREE.MeshBasicMaterial({map:sign}),2.15,.44,.035,bench,2.18,BACK+.65);
+
+  const details = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),standard("#ffffff"),pieces.length);
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+  pieces.forEach(({w,h,d,color,x,y,z},index) => {
+    dummy.position.set(x,y,z); dummy.scale.set(w,h,d); dummy.updateMatrix();
+    details.setMatrixAt(index,dummy.matrix); details.setColorAt(index,tint.set(color));
+  });
+  details.name = "Batched workshop fittings and stock";
+  scene.add(details);
   return shutter;
 }
 
