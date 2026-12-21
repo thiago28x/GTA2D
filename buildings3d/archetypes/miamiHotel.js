@@ -4,6 +4,20 @@ import { createPixelMaterial, shadeHex } from "../textures.js";
 import { createSignPanel } from "../world-sign.js";
 import { createGlowMaterial, createNeonMaterial, createBulbMaterial, addNeonStrip, addBulbRow } from "../props.js";
 
+import { buildColonyPolish } from "./hotelColonyPolish.js";
+import { buildBoulevardPolish } from "./hotelBoulevardPolish.js";
+import { buildBeaconPolish } from "./hotelBeaconPolish.js";
+import { buildFontainePolish } from "./hotelFontainePolish.js";
+import { buildCollinsPolish } from "./hotelCollinsPolish.js";
+
+const AUTHORED_HOTELS = new Map([
+  ["colony", buildColonyPolish],
+  ["boulevard", buildBoulevardPolish],
+  ["beacon", buildBeaconPolish],
+  ["fontaine", buildFontainePolish],
+  ["collins", buildCollinsPolish],
+]);
+
 /**
  * Miami shoreline hotels, from Ocean Drive / Collins Ave references:
  * - deco: 3-storey Art Deco (Colony/Boulevard/Beacon style) -- pastel
@@ -287,6 +301,9 @@ const HOTEL_DESIGN = {
 };
 
 export function buildMiamiHotel(recipe, textures) {
+  const authored = AUTHORED_HOTELS.get(recipe.hotel?.design);
+  if (authored) return authored(recipe, textures);
+  // Keep rendering older/custom procedural recipes that lack a design key.
   const root = new THREE.Group();
   const pal = recipe.palette;
   const cfg = recipe.hotel || {};

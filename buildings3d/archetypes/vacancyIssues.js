@@ -3,6 +3,7 @@ import { VACANCY_ISSUES } from "../../shared/vacancy-issues.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 import { createConcreteTexture, createPixelMaterial } from "../textures.js";
 import { createSignLettering, createSignPanel, signInk } from "../world-sign.js";
+import { createBulbMaterial } from "../props.js";
 import { signTrianglePositions } from "../sign-glyphs.js";
 
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -59,7 +60,8 @@ export function buildVacancyIssues(recipe, textures) {
   const colors=recipe.motelColorway === "sunfaded" ? MOTEL_COLORS.sunfaded : MOTEL_COLORS.classic;
   const dark=c("#29364a"), tar=c("#606573"), teal=c(colors.teal), mint=c(colors.mint);
   const cream=c(colors.cream), coral=c(colors.coral), plum=c("#875664"), steel=c(colors.steel);
-  const glass=c("#638995"), curtain=c("#c7957e"), tile=c("#407d88"), palm=c("#48765a");
+  const glass=c("#4e7589"), curtain=c("#c7957e"), tile=c("#407d88"), palm=c("#48765a");
+  const amber = createBulbMaterial("#ffd093");
   const water=new THREE.MeshBasicMaterial({color:"#4499b6"});
   const aqua=new THREE.MeshBasicMaterial({color:"#b7f5dd",toneMapped:false});
   const pink=new THREE.MeshBasicMaterial({color:"#ff94bd",toneMapped:false});
@@ -94,6 +96,19 @@ export function buildVacancyIssues(recipe, textures) {
     parent.add(o);
   }
 
+  // Extruded thin planes read as real motel roof construction. The end
+  // elevations have a deep eave and the rise stops well within the lot.
+  function canopySlab(w, d, x, z, low, high, left, right, name, parent = root) {
+    const mid = -.10 * w;
+    const span = (lo, hi, y0, y1, mat, label) => {
+      const grade = (y1-y0)/(hi-lo);
+      const roofPanel = box(Math.hypot(hi-lo,y1-y0), .132, d, x+(lo+hi)/2, (y0+y1)/2, z, mat, label, parent);
+      roofPanel.rotation.z = Math.atan(grade);
+    };
+    span(-w/2, mid, high, low, left, name);
+    span(mid, w/2, low, high-.16, right, name);
+  }
+
   const base=createGroundPad(lotW,.04,lotD,pav,3.2);
   base.position.y=-.009;
   base.userData.keepPad=true;
@@ -101,6 +116,12 @@ export function buildVacancyIssues(recipe, textures) {
   box(16.25,.052,10.3,0,.029,.46,deck,"Walkable central court deck");
   box(15.4,.045,1.42,0,.029,6.79,deck,"Flush roadside walk");
   box(2.2,.049,5.3,0,.029,10.05,deck,"Clear arrival path");
+  // Smooth inlaid chevrons lead from the parking apron to the courtyard.
+  for (const z of [6.43,7.14,7.85]) for (const side of [-1,1]) {
+    const inset = box(.11,.008,.83,side*.28,.061,z,side < 0 ? cream : mint,"Terrazzo arrival marker");
+    inset.rotation.y = side*.72;
+    inset.castShadow = false;
+  }
   for (const side of [-1,1]) {
     for (const x of [1.4,4.18,6.96,9.74])
       box(.063,.019,4.9,side*x,.026,10.3,cream,"Stall stripe");
@@ -119,39 +140,54 @@ export function buildVacancyIssues(recipe, textures) {
     const B=(w,h,d,x,y,z,mat,name)=>box(w,h,d,x,y,z,mat,name,g);
     const x=inward*wing.w/2;
     B(wing.w,2.67,wing.d,0,1.335,0,exterior,"Angled guest wing");
-    B(wing.w+.14,.14,wing.d+.15,0,2.65,0,teal,"Continuous teal eave");
-    B(wing.w+.05,.075,wing.d+.08,0,2.77,0,cream,"Roof rim");
+    B(wing.w+.21,.18,wing.d+.21,0,2.69,0,teal,"Continuous teal eave");
+    B(wing.w+.27,.055,wing.d+.27,0,2.79,0,cream,"Ceramic roof rim");
     B(.14,.25,wing.d-.20,x+inward*.025,2.10,0,plum,"Glazed tile gallery frieze");
     B(wing.w-.22,.043,wing.d-.22,0,2.83,0,roof,"Flat weathered roof");
     B(.94,.11,wing.d-.3,x+inward*.37,.058,0,deck,"Room threshold strip");
-    B(1.09,.147,wing.d-.22,x+inward*.42,2.48,0,teal,"Guest gallery awning");
-    B(.043,.045,wing.d-.31,x+inward*.87,2.446,0,aqua,"Gallery neon rail");
+    B(1.30,.145,wing.d-.22,x+inward*.49,2.48,0,teal,"Deep guest gallery awning");
+    B(.135,.19,wing.d-.24,x+inward*1.07,2.455,0,cream,"Striped gallery valance");
+    B(.035,.046,wing.d-.31,x+inward*1.145,2.45,0,aqua,"Gallery neon rail");
     for (const [i,z] of [-4.32,-1.47,1.38,4.23].entries()) {
       B(.08,1.82,.76,x,1.02,z-.53,dark,"Door casing");
       B(.065,1.62,.63,x+inward*.045,.98,z-.53,i%2?mint:coral,"Numbered room door");
       B(.048,.028,.049,x+inward*.091,.95,z-.75,steel,"Door knob");
       B(.035,.155,.23,x+inward*.049,1.83,z-.54,cream,"Room number plaque");
-      B(.074,1.18,1.34,x,1.39,z+.64,cream,"Picture window casing");
-      B(.041,1.0,1.18,x+inward*.044,1.39,z+.64,glass,"Picture window");
-      B(.036,.96,.39,x+inward*.068,1.39,z+.28,curtain,"Curtain silhouette");
-      B(.041,1.01,.038,x+inward*.069,1.39,z+.66,cream,"Sash");
+      B(.090,1.26,1.43,x,1.39,z+.64,dark,"Picture window shadow box");
+      B(.049,1.13,1.34,x+inward*.045,1.39,z+.64,cream,"Picture window casing");
+      B(.032,1.0,1.18,x+inward*.079,1.39,z+.64,glass,"Picture window");
+      B(.031,.96,.39,x+inward*.101,1.39,z+.28,curtain,"Curtain silhouette");
+      B(.037,1.01,.038,x+inward*.115,1.39,z+.66,cream,"Sash");
       B(.23,.22,1.25,x+inward*.115,.67,z+.64,steel,"Window air conditioner");
-      for (const dy of [-.038,.038]) B(.028,.032,.78,x+inward*.243,.67+dy,z+.64,dark,"AC grille");
+      B(.028,.096,.78,x+inward*.243,.67,z+.64,dark,"Single dark AC grille");
+      B(.059,.09,.185,x+inward*.044,2.18,z-.52,amber,"Porch light above room door");
     }
-    B(2.53,.31,.093,0,1.98,wing.d/2,coral,"Motor lodge end stripe");
+    B(2.62,.38,.095,0,2.21,wing.d/2,coral,"Motor lodge end stripe");
+    // Inset address board framed by two wide cream ceramic pilasters.
+    for (const side of [-1,1]) B(.20,2.20,.11,side*1.37,1.11,wing.d/2,cream,"Wing end tile pier");
     B(2.53,.10,.094,0,1.76,wing.d/2,teal,"Motor lodge lower pinstripe");
     sign(side<0?"ROOMS 01-04":"ROOMS 05-08",2.81,.49,0,1.58,wing.d/2+.061,"#29364a","#ffdfad",g);
   }
 
   box(lobby.w,2.95,lobby.d,lobby.x,1.475,lobby.z,exterior,"Shared registration lobby");
-  box(lobby.w+.22,.19,lobby.d+.23,0,2.93,lobby.z,teal,"Broad central roof cap");
+  box(lobby.w+.26,.24,lobby.d+.22,0,2.96,lobby.z,teal,"Butterfly roof spring line");
+  canopySlab(lobby.w+.74,lobby.d+.50,0,lobby.z,3.104,3.86,cream,teal,"Lobby butterfly roof");
   const lfront=lobby.z+lobby.d/2;
-  box(2.52,2.07,.122,0,1.044,lfront+.049,dark,"Registration glass frame");
+  box(3.1,2.24,.132,0,1.124,lfront+.052,dark,"Deep registration portal");
+  for (const side of [-1,1]) {
+    box(.26,2.29,.26,side*1.4,1.16,lfront+.122,plum,"Glazed lobby portal side");
+    box(1.20,.63,.078,side*2.13,1.55,lfront+.065,dark,"Office picture window casing");
+    box(1.07,.51,.04,side*2.13,1.57,lfront+.122,glass,"Office picture window");
+    box(1.22,.074,.13,side*2.13,1.20,lfront+.134,cream,"Office terrazzo sill");
+  }
   box(2.3,1.85,.07,0,1.036,lfront+.124,glass,"Lobby entrance");
   box(.067,1.82,.084,0,1.035,lfront+.174,cream,"Lobby center stile");
-  box(3.85,.125,.88,0,2.29,lfront+.31,cream,"Lobby awning");
-  sign("OFFICE",2.84,.49,0,2.62,lfront+.093,"#29364a","#ffd9a5");
-  sign("NO REFUNDS",1.14,.25,1.74,1.51,lfront+.084,"#654251","#ffdfac");
+  box(3.86,.175,1.06,0,2.31,lfront+.37,cream,"Terrazzo reception canopy");
+  box(3.78,.058,.052,0,2.28,lfront+.916,aqua,"Reception canopy glow");
+  sign("MOTOR COURT OFFICE",3.74,.41,0,2.65,lfront+.151,"#29364a","#ffd9a5");
+  sign("NO REFUNDS",1.14,.25,2.13,1.01,lfront+.084,"#654251","#ffdfac");
+  sign("ICE MACHINE",1.23,.24,-2.13,1.01,lfront+.084,"#29364a","#b7f5dd");
+  sign("OUT OF ORDER",1.23,.22,-2.13,.70,lfront+.084,"#654251","#ffdfac");
   box(2.82,.033,.73,0,.047,lfront+.37,deck,"Lobby threshold");
 
   // Real non-rectangular pool: one lobe is bigger, and the far inside
@@ -200,6 +236,20 @@ export function buildVacancyIssues(recipe, textures) {
   box(.38,3.78,.40,pylon.x,1.89,pylon.z,teal,"Roadside neon pylon");
   box(.50,.16,.51,pylon.x,.084,pylon.z,dark,"Pylon shoe");
   box(3.23,1.73,.27,pylon.x+.72,4.57,pylon.z,dark,"Motel sign cabinet");
+  // Roadside arrow points to the same open forecourt as the inlay.
+  const arrow = new THREE.Shape();
+  arrow.moveTo(-.77,-.08);
+  arrow.lineTo(.22,-.08);
+  arrow.lineTo(.22,-.24);
+  arrow.lineTo(.75,0);
+  arrow.lineTo(.22,.24);
+  arrow.lineTo(.22,.08);
+  arrow.lineTo(-.77,.08);
+  arrow.closePath();
+  const arrowMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(arrow,{depth:.075,bevelEnabled:false}), aqua);
+  arrowMesh.position.set(pylon.x+.86,3.52,pylon.z+.134);
+  arrowMesh.name = "Roadside direction arrow";
+  root.add(arrowMesh);
   box(statusWidth,statusHeight,.08,pylon.x+.72,4.53,pylon.z,new THREE.MeshBasicMaterial({color:statusBackground,toneMapped:false}),"Status sign backing");
   for (const back of [false,true]) {
     const side=back?-1:1, z=pylon.z+side*.156, turn=back?Math.PI:0, x=pylon.x+.72;
