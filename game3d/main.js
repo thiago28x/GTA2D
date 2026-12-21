@@ -65,6 +65,8 @@ import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
+import { createNpcChat } from "./npc-chat.js";
+import { npcLabelForPreset } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
@@ -914,9 +916,29 @@ function nearestNamedNpc(maxDist = 4) {
   }
   return best;
 }
+const npcChat = createNpcChat();
+
+/** Nearest ambient pedestrian (dating-system basis: anyone is talkable). */
+function nearestAmbientNpc(maxDist = 3.4) {
+  if (player.isInVehicle || interiorState) return null;
+  let best = null;
+  for (const npc of [...npcManager.npcs, ...policeView.people]) {
+    if (!npc.presetId || npc.dead || npc.inVehicle || npc.dispatched) continue;
+    const dist = Math.hypot(player.x - npc.x, player.z - npc.z);
+    if (dist <= maxDist && (!best || dist < best.dist)) best = { ...npc, dist };
+  }
+  return best;
+}
+
+function talkToAmbientNpc() {
+  const npc = nearestAmbientNpc();
+  if (!npc) return false;
+  return npcChat.talkTo(npc);
+}
+
 function talkToNearestNpc() {
   const npc = nearestNamedNpc();
-  if (!npc) return false;
+  if (!npc) return talkToAmbientNpc();
   if (inDocksidePlaytest && npc.npcId === DOCKSIDE_NPC
       && (!inWakeUpBroke || missionState?.wakeUpBroke?.completed)) {
     docksidePhone.show();
@@ -3657,8 +3679,7 @@ if (isTouchDevice) {
   mobileActionButton.addEventListener("click", () => {
     if (paintGarage?.active) return;
     if (toggleInteriorInteraction(true)) return;
-    if (!player.isInVehicle && !player.findNearbyVehicle(getAllEnterableVehicles())
-        && talkToNearestNpc()) return;
+    if (!player.isInVehicle && talkToNearestNpc()) return;
     toggleVehicleInteraction();
   });
   // The shared reload gate also permits supported drive-by weapons.
@@ -4475,6 +4496,7 @@ function tick(now) {
     const nearby = playerState.nearbyVehicle;
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
+    const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
     let text = null;
     let mobileLabel = null;
     if (player.isInVehicle && player.vehicle?.engineLocked) {
@@ -4503,6 +4525,10 @@ function tick(now) {
     } else if (npc) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
         ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `E to talk: ${npc.name}`;
+      mobileLabel = "TALK";
+    } else if (ambient && !near && !authoredSpot) {
+      text = isTouchDevice ? `TALK: ${npcLabelForPreset(ambient.presetId)}`
+        : `E to talk: ${npcLabelForPreset(ambient.presetId)}`;
       mobileLabel = "TALK";
     }
     if (!isTouchDevice && !player.isInVehicle && !interiorState && nearby && (authoredSpot || near || npc)) {

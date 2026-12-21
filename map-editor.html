@@ -16,6 +16,7 @@
 { "imports": { "three": "./game3d/vendor/three.module.min.js" } }
 </script>
 <link rel="stylesheet" href="./css/parking-spot-manager.css" />
+<link rel="stylesheet" href="./css/editor-vehicle-roster.css" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
@@ -441,6 +442,7 @@
     </details>
     <span class="tb-group"><span class="tb-label">Sim</span>
       <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
+      <button id="btnVehicleRoster" type="button" aria-haspopup="dialog" title="List parked, placed, and preview traffic vehicles on this map">Vehicle Roster</button>
       <button id="btnPeds" aria-pressed="false" aria-controls="pedPanel" title="Preview walkers and edit civilian density">Pedestrians</button>
       <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
@@ -455,6 +457,37 @@
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
   </div>
 </div>
+
+<dialog id="vehicleRoster" aria-labelledby="vehicleRosterTitle">
+  <div class="vehicle-roster-window">
+    <header class="vehicle-roster-header">
+      <div><p id="vehicleRosterMap"></p><h2 id="vehicleRosterTitle">Vehicle Roster</h2></div>
+      <form method="dialog"><button type="submit" aria-label="Close vehicle roster">×</button></form>
+    </header>
+    <div class="vehicle-roster-tools">
+      <label>Find <input id="vehicleRosterSearch" type="search" placeholder="Name or model ID" autofocus /></label>
+      <label>Show
+        <select id="vehicleRosterFilter">
+          <option value="all">All vehicles</option>
+          <option value="parked">Parked / placed</option>
+          <option value="traffic">Preview traffic</option>
+        </select>
+      </label>
+      <button type="button" id="vehicleRosterToggleTraffic">Start traffic preview</button>
+    </div>
+    <div class="vehicle-roster-note">
+      <output id="vehicleRosterCounts"></output>
+      <p>Counts the vehicles on this map, including parking spots and the current traffic preview.</p>
+    </div>
+    <div id="vehicleRosterScroll" tabindex="0" role="region" aria-label="Scrollable vehicle roster">
+      <table>
+        <thead><tr><th scope="col">Vehicle</th><th scope="col">Parked / placed</th><th scope="col">Traffic</th></tr></thead>
+        <tbody id="vehicleRosterRows"></tbody>
+      </table>
+      <p id="vehicleRosterEmpty" hidden></p>
+    </div>
+  </div>
+</dialog>
 
 <section id="trafficPanel" class="panel" hidden aria-label="Traffic simulation">
   <header><strong>Vehicle traffic</strong><button id="trafficClose" aria-label="Close traffic simulation">×</button></header>
@@ -1206,6 +1239,7 @@ import { INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorPedestrians } from "./game3d/editor-pedestrians.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
+import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
@@ -1331,10 +1365,21 @@ view.scene.add(grid);
 const flowWarnings = new EditorFlowWarnings($("flowWarnings"));
 const traffic = new EditorTraffic(view.scene, serializeState, (count, target) => {
   $("btnTraffic").textContent = count == null ? "Traffic (;)" : `Stop (${count}/${target}) (;)`;
+  vehicleRoster.refresh();
 }, setStatus, settings => {
   currentTraffic = settings;
   pushHistory({ refreshGround: false });
 }, () => { needsRender = true; });
+const vehicleRoster = createVehicleRoster({
+  read: () => ({
+    mapName: REGIONS_BY_ID[activeMapId]?.name || activeMapId,
+    records: records.values(),
+    fleet: traffic.fleet,
+    running: traffic.running,
+  }),
+  toggleTraffic: () => $("btnTraffic").click(),
+  onOpen: () => keysDown.clear(),
+});
 for (const [id, option] of [["btnTraffic", "running"], ["btnFlow", "showFlow"]]) {
   const button = $(id);
   button.addEventListener("click", () => {

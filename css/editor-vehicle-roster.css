@@ -1,0 +1,71 @@
+#vehicleRoster {
+  inset: 0;
+  margin: auto;
+  width: min(760px, calc(100vw - 24px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  color: #eef2f6;
+  background: #181f2c;
+  border: 1px solid #4b586c;
+  border-radius: 10px;
+  box-shadow: 0 20px 80px #000a;
+}
+#vehicleRoster::backdrop { background: #08111bc9; }
+.vehicle-roster-window {
+  display: flex;
+  flex-direction: column;
+  height: min(690px, 87dvh);
+  font-size: 12px;
+}
+.vehicle-roster-header, .vehicle-roster-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #364258;
+}
+.vehicle-roster-header { background: #222c3f; }
+.vehicle-roster-header p {
+  color: #f6c667;
+  margin-bottom: 4px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.vehicle-roster-header h2 { font-size: 22px; }
+#vehicleRoster form button { min-width: 34px; min-height: 34px; }
+.vehicle-roster-tools label { display: flex; align-items: center; gap: 6px; }
+#vehicleRosterSearch { min-width: 0; width: 100%; }
+.vehicle-roster-note {
+  display: grid;
+  gap: 4px;
+  padding: 9px 16px;
+  color: #bdc9db;
+  border-bottom: 1px solid #364258;
+}
+#vehicleRosterCounts { color: #70e6d0; font-weight: bold; }
+#vehicleRosterScroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+#vehicleRosterScroll:focus-visible { outline: 2px solid #f6c667; outline-offset: -2px; }
+#vehicleRoster table { width: 100%; border-spacing: 0; }
+#vehicleRoster th, #vehicleRoster td { padding: 8px 16px; text-align: left; }
+#vehicleRoster thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: #d2dcee;
+  background: #263146;
+  font-size: 11px;
+}
+#vehicleRoster :is(th, td):not(:first-child) { width: 23%; text-align: right; }
+#vehicleRoster tbody tr:nth-child(even) { background: #1f293a; }
+#vehicleRoster tbody :is(th, td) { border-bottom: 1px solid #2b3548; }
+#vehicleRoster th small { display: block; margin-top: 2px; color: #abbad0; font-weight: normal; overflow-wrap: anywhere; }
+#vehicleRosterEmpty { padding: 20px 16px; color: #bdc9db; }
+@media (max-width: 540px) {
+  .vehicle-roster-header, .vehicle-roster-tools, .vehicle-roster-note { padding-inline: 10px; }
+  #vehicleRoster th, #vehicleRoster td { padding-inline: 8px; }
+  #vehicleRoster :is(th, td):not(:first-child) { width: 19%; }
+}

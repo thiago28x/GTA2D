@@ -20,6 +20,8 @@ import {
   radialGlowTexture,
 } from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
+import { installPerformanceModal } from "./performance-modal.js";
+import { createPerformanceTuning } from "./performance-tuning.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
@@ -30,6 +32,7 @@ import {
   resolveWallCollision,
 } from "./deformations.js";
 
+const performanceTuning = createPerformanceTuning(() => window.localStorage);
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
   pixelScale: 2,
@@ -373,7 +376,7 @@ CAR_ORDER.forEach((carId, idx) => {
     built.group.add(detailed.group);
     doors = buildShowModelOpeningDoors(detailed.bodyGroup, carId);
   }
-  const spec = getVehicleSpec(carId);
+  const spec = performanceTuning.spec(carId, getVehicleSpec(carId));
   const homeHeading = Math.PI * 0.5;
   const entryObj = {
     ...built,
@@ -977,7 +980,17 @@ function setDriveKey(code, key, pressed) {
   return false;
 }
 
+const performanceModal = installPerformanceModal({
+  tuning: performanceTuning,
+  onOpen: clearDriveKeys,
+  onTune(id) {
+    const entry = carEntries.find(({ carId }) => carId === id);
+    if (entry) entry.spec = performanceTuning.spec(id, getVehicleSpec(id));
+  },
+});
+
 window.addEventListener("keydown", (e) => {
+  if (performanceModal.open) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   if (e.key.toLowerCase() === "t" && !e.repeat) {
@@ -1012,14 +1025,11 @@ window.addEventListener("keyup", (e) => {
   setDriveKey(e.code, e.key, false);
 });
 
-window.addEventListener("blur", () => {
-  driveKeys.up = false;
-  driveKeys.down = false;
-  driveKeys.left = false;
-  driveKeys.right = false;
-  driveKeys.brake = false;
-  driveKeys.sprint = false;
-});
+function clearDriveKeys() {
+  for (const key of Object.keys(driveKeys)) driveKeys[key] = false;
+}
+
+window.addEventListener("blur", clearDriveKeys);
 
 function frameLineupOverview() {
   // Frame the paint and labels as well as the vehicles.
@@ -1259,6 +1269,7 @@ function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
+  if (performanceModal.open) return;
 
   updateLotBadges();
   if (!activeEntry) return;
