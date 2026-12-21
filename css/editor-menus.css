@@ -142,7 +142,6 @@ body[data-editor-mode="story"], [data-tone="story"], [data-tone="civic"] { --edi
 #roadList { min-height: 36px; max-height: min(21dvh, 175px); }
 #listTools { grid-template-columns: minmax(0, 1fr) minmax(75px, 100px); }
 #listTools > * { min-width: 0; }
-#editorParkingFold #parkingSpotsControls > .section-title { display: none; }
 #garageOptionsBody label { min-width: 0; }
 #terrainToolPanel .row[data-tone] button { white-space: normal; }
 @media (max-width: 900px) {
