@@ -1,0 +1,157 @@
+/* Color follows the tool family; text and icons still carry the meaning. */
+body {
+  --editor-mode-accent: #c7afff;
+  --editor-toolbar: #18212e;
+}
+body[data-editor-mode="roads"], [data-tone="roads"], [data-tone="cars"] { --editor-accent: #73dcef; --editor-mode-accent: #73dcef; }
+body[data-editor-mode="terrain"], [data-tone="terrain"] { --editor-accent: #d4dc87; --editor-mode-accent: #d4dc87; }
+body[data-editor-mode="zones"], [data-tone="zones"], [data-tone="props"] { --editor-accent: #ff9a9f; --editor-mode-accent: #ff9a9f; }
+body[data-editor-mode="foliage"], [data-tone="foliage"], [data-tone="homes"] { --editor-accent: #85e4ab; --editor-mode-accent: #85e4ab; }
+body[data-editor-mode="fences"], [data-tone="fences"], [data-tone="coast"] { --editor-accent: #7ee6d0; --editor-mode-accent: #7ee6d0; }
+body[data-editor-mode="poles"], [data-tone="poles"], [data-tone="shops"] { --editor-accent: #ffc982; --editor-mode-accent: #ffc982; }
+body[data-editor-mode="story"], [data-tone="story"], [data-tone="civic"] { --editor-accent: #acbaff; --editor-mode-accent: #acbaff; }
+[data-tone="objects"] { --editor-accent: #c7afff; }
+[data-tone="harbor"] { --editor-accent: #edaa84; }
+[data-tone="all"] { --editor-accent: #e4e9f1; }
+
+[data-icon]::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1.13em;
+  height: 1.13em;
+  flex: 0 0 1.13em;
+  margin-inline-end: .38em;
+  vertical-align: -.2em;
+  background: var(--editor-accent, currentColor);
+  mask: var(--editor-icon) center / contain no-repeat;
+}
+[data-icon="anchor"] { --editor-icon: url("../assets/ui/phosphor/anchor.svg"); }
+[data-icon="bell"] { --editor-icon: url("../assets/ui/phosphor/bell.svg"); }
+[data-icon="book-open"] { --editor-icon: url("../assets/ui/phosphor/book-open.svg"); }
+[data-icon="buildings"] { --editor-icon: url("../assets/ui/phosphor/buildings.svg"); }
+[data-icon="car-profile"] { --editor-icon: url("../assets/ui/phosphor/car-profile.svg"); }
+[data-icon="cube"] { --editor-icon: url("../assets/ui/phosphor/cube.svg"); }
+[data-icon="floppy-disk"] { --editor-icon: url("../assets/ui/phosphor/floppy-disk.svg"); }
+[data-icon="folder-open"] { --editor-icon: url("../assets/ui/phosphor/folder-open.svg"); }
+[data-icon="house"] { --editor-icon: url("../assets/ui/phosphor/house.svg"); }
+[data-icon="lightbulb"] { --editor-icon: url("../assets/ui/phosphor/lightbulb.svg"); }
+[data-icon="list-bullets"] { --editor-icon: url("../assets/ui/phosphor/list-bullets.svg"); }
+[data-icon="magnifying-glass"] { --editor-icon: url("../assets/ui/phosphor/magnifying-glass.svg"); }
+[data-icon="mountains"] { --editor-icon: url("../assets/ui/phosphor/mountains.svg"); }
+[data-icon="path"] { --editor-icon: url("../assets/ui/phosphor/path.svg"); }
+[data-icon="road-horizon"] { --editor-icon: url("../assets/ui/phosphor/road-horizon.svg"); }
+[data-icon="shapes"] { --editor-icon: url("../assets/ui/phosphor/shapes.svg"); }
+[data-icon="sliders"] { --editor-icon: url("../assets/ui/phosphor/sliders.svg"); }
+[data-icon="squares-four"] { --editor-icon: url("../assets/ui/phosphor/squares-four.svg"); }
+[data-icon="storefront"] { --editor-icon: url("../assets/ui/phosphor/storefront.svg"); }
+[data-icon="tree"] { --editor-icon: url("../assets/ui/phosphor/tree.svg"); }
+
+#topbar .mode-group { flex-wrap: wrap; background: var(--editor-toolbar); }
+#topbar .mode-group button[data-tone] { color: #e9eff8; }
+#topbar .mode-group button[data-tone].active {
+  color: var(--editor-accent);
+  border-color: color-mix(in srgb, var(--editor-accent), transparent 40%);
+  background: color-mix(in srgb, var(--editor-accent) 20%, #17202d);
+}
+#topbar .mode-group button:not(.active):hover { background: #303d51; }
+#topbar #btnVehicleRoster::before, #topbar #btnTraffic::before, #topbar #btnPeds::before, #topbar #btnFlow::before { background: #73dcef; }
+#topbar #btnSaveProject::before, #topbar #editorMisc summary::before { background: #ffdb97; }
+#palette h2, #right h2 { color: var(--editor-mode-accent); }
+#palette [data-tone] > h2, #palette h2[data-tone] { color: var(--editor-accent); }
+#palette input[type="range"], #right input[type="range"] { accent-color: var(--editor-mode-accent); }
+#palette button.active:not(.danger):not(.dirty), #right button.active:not(.danger):not(.dirty),
+#right :is(#roadList, #objectList) .item.selected {
+  background: color-mix(in srgb, var(--editor-mode-accent) 19%, #17202d);
+  border-color: color-mix(in srgb, var(--editor-mode-accent), transparent 48%);
+  color: var(--editor-mode-accent);
+}
+
+.editor-asset-tools {
+  position: sticky;
+  z-index: 1;
+  top: -12px;
+  margin: -12px -12px 8px;
+  padding: 10px 12px 8px;
+  background: #181f2a;
+  border-bottom: 1px solid #36445a;
+}
+#palette .editor-asset-tools h2 { margin: 0 0 6px; }
+.editor-asset-search { display: flex; align-items: center; }
+.editor-asset-search::before { color: #c7afff; }
+#assetSearch { margin: 0; min-width: 0; }
+#assetShelves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+#assetShelves button { font-size: 11px; padding: 5px 2px; border-color: #39465b; }
+#assetShelves button[data-icon]::before { margin-inline-end: .24em; }
+#assetShelves button[aria-pressed="true"] {
+  border-color: var(--editor-accent);
+  color: var(--editor-accent);
+  background: color-mix(in srgb, var(--editor-accent) 15%, #17202d);
+}
+#assetMatches { display: block; color: #b3c0d2; font-size: 11px; margin-top: 7px; }
+#palette .grid button { white-space: normal; line-height: 1.35; }
+
+.editor-fold {
+  --fold-accent: var(--editor-accent, var(--editor-mode-accent));
+  margin-bottom: 8px;
+  padding: 0 8px;
+  background: #1b2532;
+  border: 1px solid #344158;
+  border-inline-start: 2px solid color-mix(in srgb, var(--fold-accent), transparent 35%);
+  border-radius: 6px;
+}
+.editor-fold[open] { padding-bottom: 6px; }
+#palette .editor-fold > summary, #right .editor-fold > summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 31px;
+  padding: 6px 13px 6px 0;
+  gap: 5px;
+  color: #eaf0f8;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.editor-fold > summary::-webkit-details-marker { display: none; }
+.editor-fold > summary[data-icon]::before { margin: 0; background: var(--fold-accent); }
+.editor-fold > summary::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 1px;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid var(--fold-accent);
+  border-bottom: 1px solid var(--fold-accent);
+  transform: rotate(-45deg);
+}
+.editor-fold[open] > summary::after { transform: rotate(45deg); }
+.editor-fold[open] > summary { margin-bottom: 3px; }
+.editor-count {
+  margin-inline-start: auto;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--fold-accent);
+}
+#right .editor-fold { flex: none; }
+#right .editor-fold .row button { white-space: normal; }
+#objectList { min-height: 36px; max-height: min(29dvh, 240px); }
+#roadList { min-height: 36px; max-height: min(21dvh, 175px); }
+#listTools { grid-template-columns: minmax(0, 1fr) minmax(75px, 100px); }
+#listTools > * { min-width: 0; }
+#editorParkingFold #parkingSpotsControls > .section-title { display: none; }
+#garageOptionsBody label { min-width: 0; }
+#terrainToolPanel .row[data-tone] button { white-space: normal; }
+@media (max-width: 900px) {
+  #topbar .mode-group { max-width: 100%; }
+}
+
+#topbar .mode-group button { padding-inline: 6px; }
+#topbar .mode-group [data-icon]::before { width: 1em; margin-inline-end: .3em; }
+#editorMisc .misc-section button.danger { color: #ffb9a8; border-color: #835657; background: #3a292e; }
+#editorMisc .misc-section button.danger:hover { background: #523338; }
+#roadTypeButtons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#roadTypeButtons button { white-space: normal; }
