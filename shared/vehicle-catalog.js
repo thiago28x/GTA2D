@@ -11,6 +11,7 @@
  */
 
 import { vehicleZoneWeight } from "./vehicle-zones.js";
+import { YACHTS } from "./yachts.js";
 
 export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
@@ -1689,6 +1690,22 @@ export const VEHICLE_SPECS = Object.freeze({
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.16, pitchGain: 0.14, stiffness: 22, damping: 5.5, bounceGain: 1.3 },
     palettes: [null],
+  },
+  slipHappens: {
+    id: "slipHappens", name: YACHTS.slipHappens.name, category: "watercraft",
+    price: 132000, rarityWeight: 1, pools: [], // Explicit yacht berths only.
+    maxSpeed: 20, reverseMax: -5, accel: 9.5, brakeDecel: 15.0, drag: 3.0,
+    turnRate: 1.59, radius: 1.66, mass: 2.6, maxHp: 1050, npcMaxHp: 590,
+    trafficCruiseSpeed: 0, palettes: [null],
+    suspension: { rollGain: .10, pitchGain: .083, stiffness: 21, damping: 6, bounceGain: .66 },
+  },
+  pierPressure: {
+    id: "pierPressure", name: YACHTS.pierPressure.name, category: "watercraft",
+    price: 420000, rarityWeight: 1, pools: [], // Explicit yacht berths only.
+    maxSpeed: 15, reverseMax: -3.65, accel: 7, brakeDecel: 11.2, drag: 2.5,
+    turnRate: 1.20, radius: 2.13, mass: 4.8, maxHp: 1550, npcMaxHp: 870,
+    trafficCruiseSpeed: 0, palettes: [null],
+    suspension: { rollGain: .063, pitchGain: .052, stiffness: 17, damping: 6, bounceGain: .48 },
   },
   sailboat: {
     id: "sailboat",

@@ -17,6 +17,8 @@ import {
 } from "../shared/vehicle-damage.js";
 import { VehicleSuspension } from "./suspension.js";
 import { vehicleWaterY } from "./vehicle-waterline.js";
+import { getYacht } from "../shared/yachts.js";
+import { createYachtWake } from "./yacht-wake.js";
 
 function computeOrientedAabb(x, z, heading, halfW, halfD) {
   const cosH = Math.abs(Math.cos(heading || 0));
@@ -128,6 +130,9 @@ export class DrivableVehicle {
     this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
 
     this.suspension = new VehicleSuspension(catalogSpec.suspension);
+    const yacht = getYacht(carId);
+    this.yachtWake = yacht ? createYachtWake(yacht) : null;
+    if (this.yachtWake) this.group.add(this.yachtWake.mesh);
     this.syncTransform();
   }
 
@@ -347,9 +352,11 @@ export class DrivableVehicle {
       }
       this.group.rotation.z = fallAngle + roll;
     }
+    this.yachtWake?.update(this);
   }
 
   dispose() {
+    this.yachtWake?.dispose();
     if (this._disposeModel) this._disposeModel();
   }
 }

@@ -1,4 +1,5 @@
 import { isOnLandOrBridge } from "./island-math.js";
+import { getYacht } from "./yachts.js";
 import { PLAYER_MODE } from "./protocol.js";
 import { isOffshoreDisplacementAllowed } from "./offshore-limit.js";
 
@@ -23,10 +24,11 @@ function shortestAngleDiff(from, to) {
 // Use the physics footprint on both peers, independent of the rendered model.
 export function vehicleObstacle(v) {
   const r = v.spec?.radius;
+  const yacht = getYacht(v.spec?.id ?? v.modelId ?? v.carId);
   return {
     id: v.netId, x: v.x, z: v.z, heading: v.heading || 0,
-    halfW: r ? r * 0.72 : v.halfW ?? 0.82,
-    halfD: r ? r * 1.48 : v.halfD ?? 1.62,
+    halfW: yacht ? yacht.width * .49 : r ? r * 0.72 : v.halfW ?? 0.82,
+    halfD: yacht ? yacht.length * .49 : r ? r * 1.48 : v.halfD ?? 1.62,
   };
 }
 

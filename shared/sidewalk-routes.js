@@ -1,3 +1,4 @@
+import { roadAIAccessRange } from "./road-ai-access.js";
 import { bridgeHeight, isOnLandOrBridge } from "./island-math.js";
 import { getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
 
@@ -8,11 +9,12 @@ export function sidewalkRoutes(map, colliders) {
   const obstacles = colliders.filter(c => c.halfW >= 1 || c.halfD >= 1);
   for (const road of map.roads.paths) {
     // Sand tracks carry no foot traffic either, even if given a sidewalk.
-    if (road.type === "sand") continue;
+    if (road.type === "sand" || road.allowPedestrians === false) continue;
     const walk = getSidewalkSpec(road.sidewalk).extraWidth / 2;
     if (!walk) continue;
     const width = getRoadTypeSpec(road.type).width;
-    const samples = sampleRoadCurve(road.points, road.smooth, 4.2);
+    const samples = roadAIAccessRange(road, sampleRoadCurve(road.points, road.smooth, 4.2)).samples;
+    if (samples.length < 2) continue;
     for (const side of [-1, 1]) {
       const offset = side * (width + walk) / 2;
       let points = [];

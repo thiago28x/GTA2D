@@ -3,6 +3,9 @@ import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
 import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
 import { beachShowerColliders } from "../shared/beach-shower.js";
+import { roadClosureCollider } from "../shared/road-closure-props.js";
+import { poolPropCollider } from "../shared/pool-props.js";
+import { fishingCampCollider } from "../shared/fishing-camp-props.js";
 import { fenderBenderColliders } from "../shared/fender-bender-billboard.js";
 import { lotRecipe } from "../buildings3d/building-options.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
@@ -712,7 +715,7 @@ export function populateIslandWorld(
         obj.userData.stableId = entry.id;
         if (def.surface === "water") {
           obj.position.y += OCEAN_SURFACE_Y;
-        } else if (def.category === "car") {
+        } else if (def.category === "car" || def.surface === "road") {
           obj.position.y += surfaceHeight(obj.position.x, obj.position.z, map);
         } else if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
@@ -741,6 +744,8 @@ export function populateIslandWorld(
         if (mailbox) colliders.push(mailbox);
         colliders.push(...beachShowerColliders(entry));
         colliders.push(...fenderBenderColliders(entry));
+        const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry);
+        if (propObstacle) colliders.push(propObstacle);
         if (entry.assetType?.startsWith("house:")) {
           colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)));
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
@@ -851,7 +856,7 @@ export function populateIslandWorld(
     const land = ground ? null : padTerrain(map);
     const floors = [];
     for (const obj of root.children) {
-      if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
+      if (!obj.userData.groundPad && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
       const foundationOwner = (ground || derived)?.getOwner(obj.userData.stableId);
       if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") &&
           hasTerrainGrade(map)) {

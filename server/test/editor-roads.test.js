@@ -24,6 +24,52 @@ function makeController(initialRoads) {
   return { ctrl, roads, commits, statuses };
 }
 
+test("road hover switches safely between a node, a section, and empty space", () => {
+  const road = createRoadPath({ id: "hover-road", type: "suburb", points: [[0, 0], [30, 0]] });
+  const { ctrl } = makeController([road]);
+  expect(() => ctrl.updatePickHover({ x: 0, z: 0 })).not.toThrow();
+  expect(ctrl.nodeHover.visible).toBe(true);
+  expect(() => ctrl.updatePickHover({ x: 15, z: 0 })).not.toThrow();
+  expect(ctrl.nodeHover.visible).toBe(false);
+  expect(ctrl.hoverSectionMesh.visible).toBe(true);
+  expect(() => ctrl.updatePickHover(null)).not.toThrow();
+  expect(ctrl.hoverSectionMesh.visible).toBe(false);
+});
+
+test("road overlay draws only closed stretches as grey dashed lines", () => {
+  const road = createRoadPath({ id: "bridge", type: "suburb", smooth: false, points: [[0, 0], [100, 0]] });
+  road.aiClosedStart = [20, 0];
+  road.aiClosedEnd = [80, 0];
+  const { ctrl } = makeController([road]);
+  const lines = ctrl.overlayGroup.children.filter(child => child.isLine);
+  const open = lines.filter(line => line.material === ctrl.matLineIdle);
+  const endpoints = line => {
+    const points = line.geometry.getAttribute("position");
+    return [points.getX(0), points.getX(points.count - 1)];
+  };
+  expect(open.map(endpoints)).toEqual([[20, 80]]);
+  expect(ctrl.closedPaths.map(path => [path[0][0], path.at(-1)[0]])).toEqual([[0, 20], [80, 100]]);
+  road.allowVehicles = road.allowPedestrians = false;
+  ctrl.rebuildOverlay();
+  const whole = ctrl.overlayGroup.children.filter(child => child.isLine);
+  expect(whole).toHaveLength(0);
+  expect(ctrl.closedPaths).toHaveLength(1);
+  expect(ctrl.closedPaths[0][0]).toEqual([0, 0]);
+  expect(ctrl.closedPaths[0].at(-1)).toEqual([100, 0]);
+});
+
+test("blocking the opposite end cannot erase the open city stretch", () => {
+  const road = createRoadPath({ id: "coast", points: [[0,0], [10,0], [70,0], [90,0], [100,0]] });
+  road.aiClosedEnd = [70, 0];
+  const { ctrl } = makeController([road]);
+  ctrl.selectRoad(road.id, 2);
+  expect(ctrl.canBlockTo("aiClosedStart")).toBe(false);
+  ctrl.selectRoad(road.id, 3);
+  expect(ctrl.canBlockTo("aiClosedStart")).toBe(false);
+  ctrl.selectRoad(road.id, 1);
+  expect(ctrl.canBlockTo("aiClosedStart")).toBe(true);
+});
+
 describe("RoadEditorController multi-vertex selection & fast deletion", () => {
   test("selects multiple vertices across multiple roads and deletes them in one commit", () => {
     const roadA = createRoadPath({

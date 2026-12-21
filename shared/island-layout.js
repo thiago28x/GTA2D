@@ -62,6 +62,9 @@ import { WHISPER_QUIET_AIRBOATS, whisperQuietAirboatsBodyParts } from "./whisper
 import { POND_HOPPER_AIR, pondHopperBodyParts } from "./pond-hopper-air.js";
 import { manateeMailboxCollider } from "./manatee-mailbox.js";
 import { beachShowerColliders } from "./beach-shower.js";
+import { roadClosureCollider } from "./road-closure-props.js";
+import { poolPropCollider } from "./pool-props.js";
+import { fishingCampCollider } from "./fishing-camp-props.js";
 import { fenderBenderColliders } from "./fender-bender-billboard.js";
 import { NO_QUESTIONS_STORAGE, noQuestionsStorageBodyParts } from "./no-questions-storage.js";
 import { SOFA_KING_TIRED, sofaKingTiredBodyParts } from "./sofa-king-tired.js";
@@ -942,6 +945,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     if (mailbox) colliders.push(mailbox);
     colliders.push(...beachShowerColliders(entry));
     colliders.push(...fenderBenderColliders(entry));
+    const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry);
+    if (propObstacle) colliders.push(propObstacle);
     if (entry.assetType?.startsWith("house:")) {
       const x = Number(entry.pos?.[0]) || 0;
       const z = Number(entry.pos?.[2]) || 0;

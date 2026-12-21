@@ -6,7 +6,7 @@ import { cleanAttribution } from "../db/analytics-store.js";
 import { isReservedUsername } from "../../shared/reserved-usernames.js";
 
 const DAY_MS = 24 * 3600 * 1000;
-const SESSION_TTL_MS = 90 * DAY_MS;
+export const SESSION_TTL_MS = 10 * 365 * DAY_MS;
 const SESSION_RENEW_WHEN_UNDER_MS = SESSION_TTL_MS - DAY_MS;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;

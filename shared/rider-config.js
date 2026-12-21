@@ -1,8 +1,13 @@
+import { YACHTS } from "./yachts.js";
+
 /**
  * Seat offsets (in vehicle.bodyGroup local space: +X forward, +Y up, +Z right)
  * and procedural pose names for open-top / straddle vehicles where the rider is visible.
  */
 export const SEATED_VEHICLE_CONFIGS = {
+  ...Object.fromEntries(Object.values(YACHTS).map(({ id, seatLocal }) => [id, {
+    seatLocal, poseActive: "sit_speedboat", poseIdle: "sit_speedboat_idle", tagOffsetY: seatLocal.y + .60,
+  }])),
   // Watercraft
   jetSki: {
     seatLocal: { x: -0.10, y: 0.72, z: 0 },

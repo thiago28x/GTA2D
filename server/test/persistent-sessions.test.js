@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { createGameServer } from "../index.js";
-import { hashToken } from "../auth/auth-service.js";
+import { hashToken, SESSION_TTL_MS } from "../auth/auth-service.js";
 import { ADMIN_SESSION_TTL_SECONDS } from "../auth/remote-admin.js";
 import { startDisposablePostgres } from "./helpers/disposable-postgres.js";
 
@@ -35,7 +35,7 @@ test("verified console and regular game sessions survive restart without renewin
     const gameHeaders = { Authorization: "Bearer " + player.token };
     const gameHash = await hashToken(player.token);
     let [gameSession] = await app.store.sql`SELECT expires_at FROM auth_sessions WHERE token_hash=${gameHash}`;
-    expect(new Date(gameSession.expires_at).getTime() - Date.now()).toBeGreaterThan(89 * 86400_000);
+    expect(new Date(gameSession.expires_at).getTime() - Date.now()).toBeGreaterThan(SESSION_TTL_MS - 86400_000);
     // Simulate an unexpired token from the previous seven-day release.
     await app.store.sql`UPDATE auth_sessions SET expires_at = NOW() + INTERVAL '1 day' WHERE token_hash = ${gameHash}`;
 
@@ -64,10 +64,10 @@ test("verified console and regular game sessions survive restart without renewin
     expect(reopened.headers.getSetCookie()[0]).toContain("Max-Age=" + ADMIN_SESSION_TTL_SECONDS);
     const [renewed] = await app.store.sql`
       SELECT expires_at FROM verified_admin_sessions WHERE token_hash = ${adminHash}`;
-    expect(new Date(renewed.expires_at).getTime() - Date.now()).toBeGreaterThan(29 * 86400_000);
+    expect(new Date(renewed.expires_at).getTime() - Date.now()).toBeGreaterThan((ADMIN_SESSION_TTL_SECONDS - 86400) * 1000);
     expect((await req("/me", "GET", gameHeaders)).status).toBe(200);
     [gameSession] = await app.store.sql`SELECT expires_at FROM auth_sessions WHERE token_hash = ${gameHash}`;
-    expect(new Date(gameSession.expires_at).getTime() - Date.now()).toBeGreaterThan(89 * 86400_000);
+    expect(new Date(gameSession.expires_at).getTime() - Date.now()).toBeGreaterThan(SESSION_TTL_MS - 86400_000);
 
     const impersonated = await req("/admin/users/"+player.user.id+"/login-as", "POST", adminHeaders);
     expect(impersonated.status).toBe(200);

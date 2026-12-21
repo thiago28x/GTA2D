@@ -362,6 +362,9 @@ export function normalizeRoadPath(raw, index = 0) {
     culDeSacEnd: Boolean(raw.culDeSacEnd ?? raw.culDeSac) && spec.surface === "asphalt",
     ...(raw.cutStart === true ? { cutStart: true } : {}),
     ...(raw.cutEnd === true ? { cutEnd: true } : {}),
+    ...Object.fromEntries(["aiClosedStart", "aiClosedEnd"].filter(key => Array.isArray(raw[key]) && raw[key].length >= 2 && raw[key].slice(0, 2).every(v => Number.isFinite(Number(v)))).map(key => [key, raw[key].slice(0, 2).map(clampCoord)])),
+    ...(raw.allowVehicles === false ? { allowVehicles: false } : {}),
+    ...(raw.allowPedestrians === false ? { allowPedestrians: false } : {}),
     skipSidewalkAtBridge: Boolean(raw.skipSidewalkAtBridge),
     bridgeStyle: ["coral", "teal"].includes(raw.bridgeStyle) ? raw.bridgeStyle : "concrete",
     bridgeHeight: Number.isFinite(Number(raw.bridgeHeight)) ? Math.max(0.25, Math.min(6, Number(raw.bridgeHeight))) : 0.85,
@@ -405,6 +408,12 @@ export function validateRoadPaths(paths) {
     }
     if (r.median !== undefined && !MEDIAN_STYLES[r.median]) {
       errors.push(`roads.paths[${i}].median '${r.median}' is not a valid median style.`);
+    }
+    for (const key of ["aiClosedStart", "aiClosedEnd"]) {
+      if (r[key] !== undefined && (!Array.isArray(r[key]) || r[key].length !== 2 || !r[key].every(v => Number.isFinite(Number(v))))) errors.push(`roads.paths[${i}].${key} must be an [x, z] point.`);
+    }
+    for (const key of ["allowVehicles", "allowPedestrians"]) {
+      if (r[key] !== undefined && typeof r[key] !== "boolean") errors.push(`roads.paths[${i}].${key} must be a boolean.`);
     }
     if (r.bridgeHeight !== undefined && (!Number.isFinite(Number(r.bridgeHeight)) ||
         Number(r.bridgeHeight) < 0.25 || Number(r.bridgeHeight) > 6)) {

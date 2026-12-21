@@ -14,6 +14,8 @@ import { addClassicBeetleCoachwork } from "./classic-beetle.js";
 import { addPityCruiserCoachwork, PITY_CRUISER_WHEELS } from "./archetypes/pity-cruiser.js";
 
 import { buildWakeComplaint } from "./archetypes/wake-complaint.js";
+import { buildMotorYacht } from "./archetypes/motor-yachts.js";
+import { YACHTS } from "../shared/yachts.js";
 
 /**
  * Hand-built special vehicles (roster #27-33): motorcycles, bicycle,
@@ -79,6 +81,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "goose", name: "Grumpman Goose", label: "65. Grumpman Goose", length: 4.3, width: 5.0, height: 1.85, color: "#f0ece2" },
   { id: "mustang", name: "Pea-51 Mustank", label: "66. Pea-51 Mustank", length: 4.0, width: 4.3, height: 1.55, color: "#c9ced6" },
   { id: "bonanza", name: "Beachcraft Banana", label: "67. Beachcraft Banana", length: 3.7, width: 4.2, height: 1.45, color: "#f0e6d2" },
+  ...Object.values(YACHTS).map(spec => ({ ...spec, label: spec.name })),
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -2385,6 +2388,8 @@ function buildTank(body, ctx) {
 // ------------------------------------------------------------------- entry
 
 const BUILDERS = {
+  slipHappens: (body,ctx) => buildMotorYacht(body,ctx,"slipHappens"),
+  pierPressure: (body,ctx) => buildMotorYacht(body,ctx,"pierPressure"),
   harleyCruiser: (body, ctx) => buildHarley(body, ctx.wheels, ctx),
   sportBike: (body, ctx) => buildSportBike(body, ctx.wheels, ctx),
   dirtBike: (body, ctx) => buildDirtBike(body, ctx.wheels),

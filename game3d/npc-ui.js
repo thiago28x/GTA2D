@@ -1,7 +1,7 @@
 /**
  * NPC dialogue box + phone contacts list. Both read the same registry card
  * summaries + per-player state the server sends (S2C.NPC_STATE / welcome).
- * Portrait falls back to an initials tile until art exists for a card.
+ * Street talks can render a model portrait when custom art is unavailable.
  */
 
 const STAGE_LABEL = { stranger: "Stranger", talking: "Talking", friend: "Friend" };
@@ -24,21 +24,32 @@ function initialsTile(card, sizeClass, fallbackColor) {
   return tile;
 }
 
-export function portraitElement(card, sizeClass = "", fallbackColor = null) {
+export function portraitElement(card, sizeClass = "", fallbackColor = null, getMeshPortrait = null) {
+  const fallback = () => {
+    let src;
+    try { src = getMeshPortrait?.(); } catch { /* The dialogue still works without WebGL. */ }
+    if (!src) return initialsTile(card, sizeClass, fallbackColor);
+    const img = document.createElement("img");
+    img.className = `npc-portrait npc-portrait-mesh ${sizeClass}`;
+    img.alt = card.name;
+    img.addEventListener("error", () => img.replaceWith(initialsTile(card, sizeClass, fallbackColor)), { once: true });
+    img.src = src;
+    return img;
+  };
   if (card?.portrait) {
     const img = document.createElement("img");
     img.className = `npc-portrait ${sizeClass}`;
     img.alt = card.name;
     img.loading = "lazy";
     img.decoding = "async";
-    // Never show a broken-image icon: swap in the initials tile instead.
+    // Try the street mesh before initials if custom art fails to load.
     img.addEventListener("error", () => {
-      img.replaceWith(initialsTile(card, sizeClass, fallbackColor));
+      if (img.parentNode) img.replaceWith(fallback());
     }, { once: true });
     img.src = card.portrait;
     return img;
   }
-  return initialsTile(card, sizeClass, fallbackColor);
+  return fallback();
 }
 
 export function prettyRole(role) {
@@ -77,9 +88,10 @@ export class NpcUI {
     this.box = box;
   }
 
-  showTalk(talk) {
+  showTalk(talk, getMeshPortrait = null) {
     if (!talk?.ok) return;
-    this.portraitSlot.replaceChildren(portraitElement(talk.card));
+    this.getMeshPortrait = getMeshPortrait;
+    this.portraitSlot.replaceChildren(portraitElement(talk.card, "", null, getMeshPortrait));
     this.nameEl.textContent = talk.card.name;
     this.lineEl.textContent = talk.line;
     this.storyOpen = Boolean(talk.story);
@@ -93,7 +105,7 @@ export class NpcUI {
     const talk = this.conversation;
     if (!talk) return false;
     const [line, ...remaining] = talk.remaining ?? [];
-    if (line) this.showTalk({...talk,line,remaining});
+    if (line) this.showTalk({...talk,line,remaining}, this.getMeshPortrait);
     else this.hideDialogue();
     return true;
   }
@@ -101,6 +113,7 @@ export class NpcUI {
   showRideLine({ speaker, line, startedAt, durationMs }) {
     if (!speaker || this.storyOpen) return;
     this.conversation = null;
+    this.getMeshPortrait = null;
     this.portraitSlot.replaceChildren(portraitElement(speaker));
     this.nameEl.textContent = speaker.name;
     this.lineEl.textContent = line;
@@ -111,6 +124,7 @@ export class NpcUI {
 
   hideDialogue() {
     this.conversation = null;
+    this.getMeshPortrait = null;
     const storyWasOpen = this.storyOpen;
     this.storyOpen = false;
     this.box.hidden = true;
