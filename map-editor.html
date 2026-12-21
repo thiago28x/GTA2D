@@ -2977,7 +2977,7 @@ function refreshBuildingTools(rec, parkingTarget) {
   accentBtn.hidden = !showAccent;
   if (showAccent) {
     const current = normalizeAccent(rec.accent);
-    $("accentDot").style.background = current === undefined ? "transparent" : HOME_ACCENT_COLORS[current].color;
+    $("accentDot").style.background = current === undefined ? "transparent" : HOME_ACCENT_COLORS[current].wall;
     accentBtn.title = `Cycle accent color (C) — ${current === undefined ? "original" : HOME_ACCENT_COLORS[current].name}`;
   }
   const scaleButton = $("btnScaleModelOpen");
