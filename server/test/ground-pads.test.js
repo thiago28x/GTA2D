@@ -345,7 +345,7 @@ test("driveway continues the rotated and resized pad's exact top UVs", async () 
   const land = [[square(0,0,40)]];
   const settings = {width:1.2, depth:1.5, x:1, z:2, setback:0};
   updatePads(padMeshes(root),land,settings,null);
-  const [origin, edge, road, from] = [[1,0,2],[1,0,11.79],[1,0,18],[1,0,13]].map(v => root.localToWorld(new THREE.Vector3(...v)));
+  const [origin, edge, road, from] = [[1/1.3,0,2/1.3],[1/1.3,0,9.59],[1/1.3,0,18],[1/1.3,0,13]].map(v => root.localToWorld(new THREE.Vector3(...v)));
   // A smaller white prop merely touching the road is not the original pad.
   const other = createGroundPad(.25,.15,2,new THREE.MeshLambertMaterial());
   other.position.set(edge.x,.1,edge.z);
