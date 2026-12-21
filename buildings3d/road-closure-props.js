@@ -67,7 +67,12 @@ export function createClosureCone() {
 function stands(g,lift,sides) {
   for (const x of sides) {
     for (const sign of [-1,1]) {
-      box(g,.072,lift,.067,feet,x,lift/2,sign*.16).rotation.x = sign*.30;
+      // Build upward from the spread shoes to the hinge behind the boards.
+      const foot = new THREE.Vector3(x,.057,sign*.33);
+      const hinge = new THREE.Vector3(x,lift,sign*.026);
+      const delta = hinge.clone().sub(foot);
+      const leg = box(g,.072,delta.length(),.067,feet,x,(foot.y+hinge.y)/2,(foot.z+hinge.z)/2);
+      leg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
       box(g,.132,.056,.19,rubber,x,.028,sign*.33);
     }
   }
