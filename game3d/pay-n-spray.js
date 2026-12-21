@@ -1,4 +1,4 @@
-import { mountPaintMenu } from "./respray-paint-menu.js";
+import { mountPaintMenu, normalizePaintHex } from "./respray-paint-menu.js";
 
 const TIMEOUT = 8_000;
 const FALLBACK = "The garage couldn’t complete that request. Try again.";
@@ -155,6 +155,7 @@ export function createPayNSpray({
       // never mutate paint or position on the driven world vehicle.
       try { stage = mountStage?.(overlay, { vehicle, modelId: vehicle.carId, color: msg.color }); }
       catch { stage = null; }
+      const initialColor = stage?.initialColor ?? normalizePaintHex(msg.color) ?? normalizePaintHex(vehicle.colorHex);
       overlay.append(host);
       onOpened?.();
       function showMenu() {
@@ -162,10 +163,10 @@ export function createPayNSpray({
         entering = false;
         overlay.setAttribute?.("data-phase", "choosing");
         menu = mountMenu(host, {
-          theme: "pay-n-spray", color: msg.color,
+          theme: "pay-n-spray", color: initialColor,
           quote: { price: msg.price, story: msg.story },
           onPreview: (color) => stage?.setColor(color),
-          onConfirm: confirm, onCancel: () => finishVisit(msg.color),
+          onConfirm: confirm, onCancel: () => finishVisit(initialColor),
         });
       }
       if (stage) {

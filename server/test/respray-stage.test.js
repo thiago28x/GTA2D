@@ -25,9 +25,20 @@ if (typeof globalThis.document === "undefined") {
 }
 
 const { PROFILES } = await import("../../cars3d/show-models/profiles.js");
-const { buildResprayVehicle } = await import("../../game3d/respray-stage.js");
+const { buildResprayVehicle, getResprayPaint } = await import("../../game3d/respray-stage.js");
 
 describe("Pay 'n Spray stage vehicle models", () => {
+  test("uses the actual factory color with no override and honors installed or explicit paint", () => {
+    expect(getResprayPaint({carId: "elCamino"}, null, null)).toBe("#f5a614");
+    expect(getResprayPaint({carId: "redHatchback"}, null, null)).toBe(PROFILES.redHatchback.paint);
+    expect(getResprayPaint({carId: "elCamino"}, null, "#098Fa1")).toBe("#098fa1");
+    expect(getResprayPaint({carId: "elCamino", colorHex: 0x102030})).toBe("#102030");
+    const car = { carId: "elCamino", upgrades: { build: { options: { paint: "custom" }, baseColor: "#669944" } } };
+    expect(getResprayPaint(car, null, "#ffffff")).toBe("#669944");
+    car.upgrades.build.options.paint = "coral";
+    expect(getResprayPaint(car, null, null)).toBe("#f24d62");
+  });
+
   test("every high-poly show-model vehicle renders as high-poly in Pay 'n Spray", () => {
     for (const carId of Object.keys(PROFILES)) {
       const built = buildResprayVehicle({ carId }, carId, "#e3dfd3");

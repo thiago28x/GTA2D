@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { buildRoadCustoms } from "../auto-shop/garage.js";
-import { buildCar, buildCarFromSpec } from "../cars3d/builders.js";
+import { getOption } from "../auto-shop/catalog.js";
+import { buildCar, buildCarFromSpec, CAR_SPECS } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 
@@ -47,6 +48,22 @@ const BAY = 0.35;
 const BACK = -6.6;
 const ANIMATION_MS = 1090;
 const colorValue = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value ?? "") ? value.toLowerCase() : fallback;
+// Match the road renderer: installed Afterhours paint, then an explicit
+// vehicle color, then the actual model's factory paint (not a universal swatch).
+export function getResprayPaint(vehicle, modelId, quotedColor) {
+  const id = vehicle?.carId || modelId;
+  const build = vehicle?.upgrades?.build;
+  const paint = build?.options?.paint;
+  const installed = paint === "custom" ? build.baseColor
+    : paint && paint !== "stock" ? getOption("paint", paint)?.color : null;
+  return colorValue(installed, null)
+    ?? colorValue(quotedColor, null)
+    ?? colorValue(vehicle?.colorHex, null)
+    ?? (Number.isInteger(vehicle?.colorHex) && vehicle.colorHex >= 0 && vehicle.colorHex <= 0xffffff
+      ? "#" + vehicle.colorHex.toString(16).padStart(6, "0") : null)
+    ?? (hasShowModel(id) ? PROFILES[id].paint : colorValue((id ? CAR_SPECS[id] : vehicle?.spec)?.palette?.body, null))
+    ?? PROFILES.redHatchback.paint;
+}
 const unit = (value) => Math.max(0, Math.min(1, value));
 const smooth = (value) => { const t = unit(value); return t * t * (3 - 2 * t); };
 
@@ -171,15 +188,16 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   host.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#3c362e";
   host.setAttribute("aria-hidden", "true");
   root.prepend(host);
+  const initialColor = getResprayPaint(vehicle, modelId, color);
   const still = win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  let shade = colorValue(color, colorValue(vehicle?.colorHex, "#6d675c"));
+  let shade = initialColor;
   host.dataset.color = shade;
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: "low-power"});
   } catch {
     host.remove();
-    return {setColor() {}, enter: async () => {}, exit: async () => {}, destroy() {}};
+    return {initialColor, setColor() {}, enter: async () => {}, exit: async () => {}, destroy() {}};
   }
   renderer.domElement.className = "respray-stage-canvas";
   renderer.domElement.style.cssText = "display:block;width:100%;height:100%;image-rendering:pixelated";
@@ -335,6 +353,7 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   replaceCar(shade);
   resize();
   return {
+    initialColor,
     setColor(hex) {
       const next = colorValue(hex, shade);
       if (dead || next === shade) return;
