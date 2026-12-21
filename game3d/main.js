@@ -159,7 +159,6 @@ const mobileStick = document.getElementById("mobileStick");
 const mobileStickKnob = document.getElementById("mobileStickKnob");
 const mobileFireButton = document.getElementById("mobileFire");
 const mobileActionButton = document.getElementById("mobileAction");
-const mobileReloadButton = document.getElementById("mobileReload");
 const mobileAscendButton = document.getElementById("mobileAscend");
 const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileHornButton = document.getElementById("mobileHorn");
@@ -1768,7 +1767,6 @@ function updateControlsHud() {
     mobileActionButton.textContent = inVehicle ? "EXIT" : "ENTER";
     mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
     mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
-    mobileReloadButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileAscendButton.hidden = !isHelicopter;
     if (!isHelicopter) touchHelicopterAscending = false;
     if (inVehicle) {
@@ -3771,8 +3769,6 @@ if (isTouchDevice) {
     if (!player.isInVehicle && talkToNearestNpc()) return;
     toggleVehicleInteraction();
   });
-  // The shared reload gate also permits supported drive-by weapons.
-  mobileReloadButton.addEventListener("click", () => startReload());
   document.getElementById("mobileMenu").addEventListener("click", () => setSettingsOpen(true));
   document.getElementById("mobileChat").addEventListener("click", () => chat.toggle());
 
@@ -4605,6 +4601,7 @@ function tick(now) {
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
     let text = null;
     let mobileLabel = null;
+    let vehicleEnterPrompt = false;
     if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
@@ -4627,7 +4624,8 @@ function tick(now) {
       mobileLabel = "ENTER";
     } else if (nearby && !npc) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
-      mobileLabel = "ENTER";
+      mobileLabel = `ENTER ${getVehicleShortName(nearby)}`;
+      vehicleEnterPrompt = true;
     } else if (npc) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
         ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `E to talk: ${npc.name}`;
@@ -4640,14 +4638,25 @@ function tick(now) {
     if (!isTouchDevice && !player.isInVehicle && !interiorState && nearby && (authoredSpot || near || npc)) {
       text += " • F: Enter " + getVehicleShortName(nearby);
     }
-    if (text) {
+    if (text && !(isTouchDevice && vehicleEnterPrompt)) {
       interactPrompt.textContent = text;
       interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
     }
     if (isTouchDevice && mobileLabel) {
-      mobileActionButton.textContent = mobileLabel;
+      if (vehicleEnterPrompt) {
+        if (!mobileActionButton.firstElementChild) {
+          const action = document.createElement("span");
+          const name = document.createElement("span");
+          action.textContent = "ENTER";
+          name.className = "mobile-action-vehicle-name";
+          mobileActionButton.replaceChildren(action, name);
+        }
+        mobileActionButton.lastElementChild.textContent = getVehicleShortName(nearby);
+      } else {
+        mobileActionButton.textContent = mobileLabel;
+      }
       mobileActionButton.setAttribute("aria-label", text);
     } else if (isTouchDevice) {
       mobileActionButton.textContent = player.isInVehicle ? "EXIT" : "ENTER";

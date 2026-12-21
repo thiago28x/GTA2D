@@ -743,12 +743,12 @@
         -48.47
       ],
       [
-        -10.806,
-        -45.889
+        -11,
+        -46.5
       ],
       [
-        -7.968,
-        -45.032
+        -8,
+        -46.5
       ],
       [
         -5.198,
@@ -10002,8 +10002,8 @@
         "surface": "promenade",
         "points": [
           [
-            -24,
-            75.1
+            -32,
+            61
           ],
           [
             -24,
@@ -10038,8 +10038,8 @@
             71.1
           ],
           [
-            15.1,
-            67.4
+            35.5,
+            68.5
           ]
         ]
       },
@@ -12933,6 +12933,10 @@
       {
         "objectId": "added-1-house-gatorGals",
         "autoFence": false
+      },
+      {
+        "objectId": "added-12-house-midnightBar",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -13106,10 +13110,25 @@
       "1gfvm71py7zpn",
       "1p3m0mak7o2mq",
       "kvpi5kanisr",
-      "59pmkkuzo7c0"
+      "59pmkkuzo7c0",
+      "1qplj72hkvtui"
     ]
   },
   "objects": [
+    {
+      "id": "parked-car-13",
+      "source": "default",
+      "name": "Sessna Caravan Seaplane",
+      "category": "car",
+      "deleted": true,
+      "pos": [
+        -200.5,
+        -1,
+        -74
+      ],
+      "rotY": 2.96,
+      "scale": 1
+    },
     {
       "id": "vk-dealership-1",
       "source": "added",
@@ -14985,38 +15004,6 @@
       "seed": 6349
     },
     {
-      "id": "vk-lot-151",
-      "source": "added",
-      "name": "Seagrape Fish Packing Shed",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -18.35,
-        0,
-        67.81
-      ],
-      "rotY": -2.803,
-      "scale": 0.95,
-      "assetType": "house:viceFishPacking",
-      "seed": 6351
-    },
-    {
-      "id": "vk-lot-154",
-      "source": "added",
-      "name": "Seagrape Fish Packing Shed",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -1.777,
-        0,
-        70.793
-      ],
-      "rotY": -2.924,
-      "scale": 0.95,
-      "assetType": "house:viceFishPacking",
-      "seed": 6354
-    },
-    {
       "id": "vk-lot-156",
       "source": "added",
       "name": "Aster Daily Catch",
@@ -16168,11 +16155,11 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        18.65,
+        19.5,
         0,
-        71.3
+        73
       ],
-      "rotY": 3.599,
+      "rotY": -0.22,
       "scale": 0.747,
       "assetType": "bush",
       "seed": 7499
@@ -17266,22 +17253,6 @@
       "seed": 7606
     },
     {
-      "id": "vk-green-1508",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -13.598,
-        0,
-        64.537
-      ],
-      "rotY": 1.61,
-      "scale": 0.748,
-      "assetType": "grass",
-      "seed": 7607
-    },
-    {
       "id": "vk-green-1526",
       "source": "added",
       "name": "bush",
@@ -17496,11 +17467,11 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        -82.945,
+        -84.5,
         0,
-        83.769
+        85
       ],
-      "rotY": 0.14,
+      "rotY": -0.082,
       "scale": 1.14,
       "assetType": "pier:short",
       "seed": 1
@@ -26769,22 +26740,6 @@
       "seed": 27139
     },
     {
-      "id": "vk-home-brush-1141",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        4.513,
-        0,
-        63.371
-      ],
-      "rotY": 5.193,
-      "scale": 0.805,
-      "assetType": "bush",
-      "seed": 27140
-    },
-    {
       "id": "vk-home-brush-1142",
       "source": "added",
       "name": "Island foliage brush",
@@ -28913,22 +28868,6 @@
       "seed": 27328
     },
     {
-      "id": "vk-home-brush-1330",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        4.246,
-        0,
-        67.439
-      ],
-      "rotY": 0.627,
-      "scale": 0.915,
-      "assetType": "bush",
-      "seed": 27329
-    },
-    {
       "id": "vk-home-brush-1331",
       "source": "added",
       "name": "Island foliage brush",
@@ -28959,22 +28898,6 @@
       "scale": 1.121,
       "assetType": "grass",
       "seed": 27331
-    },
-    {
-      "id": "vk-home-brush-1333",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        0.998,
-        0,
-        64.47
-      ],
-      "rotY": 6.235,
-      "scale": 1.147,
-      "assetType": "grass",
-      "seed": 27332
     },
     {
       "id": "vk-home-brush-1334",
@@ -29217,22 +29140,6 @@
       "scale": 0.77,
       "assetType": "house:mb-crate",
       "seed": 637
-    },
-    {
-      "id": "vk-redban-skiff",
-      "source": "added",
-      "name": "Redban moored fishing skiff",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -29.74,
-        -0.91,
-        -52
-      ],
-      "rotY": 1.571,
-      "scale": 1,
-      "assetType": "prop:moored-skiff",
-      "seed": 1
     },
     {
       "id": "vk-coastal-pass-beach-1",
@@ -29604,23 +29511,6 @@
       "seed": 20860
     },
     {
-      "id": "vk-coastal-pass-visitor-1",
-      "source": "added",
-      "name": "Seagrape Fish Packing Shed visitor bays",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -8.366,
-        0,
-        61.514
-      ],
-      "rotY": -2.879,
-      "scale": 1,
-      "assetType": "house:rh-guestpair",
-      "seed": 1,
-      "parentId": "vk-lot-154"
-    },
-    {
       "id": "vk-coastal-pass-visitor-2",
       "source": "added",
       "name": "Juniper Ice & Cold Storage visitor bays",
@@ -29704,23 +29594,6 @@
       "assetType": "house:mb-ramp",
       "seed": 1,
       "parentId": "added-1-house-redban"
-    },
-    {
-      "id": "vk-coastal-pass-visitor-1-access",
-      "source": "added",
-      "name": "Seagrape Fish Packing Shed visitor bays entrance",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -9.534,
-        0,
-        57.168
-      ],
-      "rotY": -2.879,
-      "scale": 0.76,
-      "assetType": "house:mb-ramp",
-      "seed": 1,
-      "parentId": "vk-lot-154"
     },
     {
       "id": "vk-coastal-pass-visitor-3-access",
@@ -29979,22 +29852,6 @@
       "scale": 1.026,
       "assetType": "leafy",
       "seed": 3022
-    },
-    {
-      "id": "vk-coastal-pass-infill-23",
-      "source": "added",
-      "name": "Coastal verge planting",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -16.987,
-        0,
-        73.489
-      ],
-      "rotY": 2.333,
-      "scale": 0.864,
-      "assetType": "poinciana",
-      "seed": 3023
     },
     {
       "id": "vk-coastal-pass-infill-25",
@@ -30778,7 +30635,7 @@
       "pos": [
         22,
         0,
-        70
+        73
       ],
       "rotY": 3.381,
       "scale": 1,
@@ -33799,18 +33656,180 @@
       "seed": 80107
     },
     {
-      "id": "parked-car-13",
-      "source": "default",
-      "name": "Car 13",
-      "category": "car",
-      "deleted": true,
+      "id": "added-1-pier-long",
+      "source": "added",
+      "name": "Long Pier (16m)",
+      "category": "pier",
+      "deleted": false,
       "pos": [
-        -200.5,
-        -1,
-        -74
+        -77.5,
+        0,
+        -42
       ],
-      "rotY": 2.96,
-      "scale": 1
+      "rotY": 0.024,
+      "scale": 1,
+      "assetType": "pier:long",
+      "seed": 34344
+    },
+    {
+      "id": "added-2-pier-wide",
+      "source": "added",
+      "name": "Wide Marina Pier",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -21.5,
+        0,
+        -56.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "pier:wide",
+      "seed": 22094
+    },
+    {
+      "id": "added-4-pier-short",
+      "source": "added",
+      "name": "Short Pier (8m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -114,
+        0,
+        -44.5
+      ],
+      "rotY": -0.641,
+      "scale": 1,
+      "assetType": "pier:short",
+      "seed": 32205
+    },
+    {
+      "id": "added-5-marsh-water-pads",
+      "source": "added",
+      "name": "Marsh drift pads",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -170,
+        0,
+        -63
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "marsh-water-pads",
+      "seed": 63225
+    },
+    {
+      "id": "added-6-prop-canal-golf-cart",
+      "source": "added",
+      "name": "Half-submerged Golf Cart",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -117.5,
+        0,
+        -47.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:canal-golf-cart",
+      "seed": 34196
+    },
+    {
+      "id": "added-7-prop-moored-skiff",
+      "source": "added",
+      "name": "Moored Fishing Skiff (decorative)",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -167,
+        0,
+        -59.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:moored-skiff",
+      "seed": 67305
+    },
+    {
+      "id": "added-8-prop-moored-skiff",
+      "source": "added",
+      "name": "Moored Fishing Skiff (decorative)",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -180.5,
+        0,
+        28
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:moored-skiff",
+      "seed": 41630
+    },
+    {
+      "id": "added-9-prop-canal-golf-cart",
+      "source": "added",
+      "name": "Half-submerged Golf Cart",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -201,
+        0,
+        23
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:canal-golf-cart",
+      "seed": 66010
+    },
+    {
+      "id": "added-10-pier-wide",
+      "source": "added",
+      "name": "Wide Marina Pier",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -38,
+        0,
+        101
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "pier:wide",
+      "seed": 19672
+    },
+    {
+      "id": "added-11-pier-short",
+      "source": "added",
+      "name": "Short Pier (8m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -226,
+        0,
+        -2.5
+      ],
+      "rotY": -1.017,
+      "scale": 1,
+      "assetType": "pier:short",
+      "seed": 66429
+    },
+    {
+      "id": "added-12-house-midnightBar",
+      "source": "added",
+      "name": "Midnight Bar",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -1,
+        0,
+        64
+      ],
+      "rotY": -2.947,
+      "scale": 1,
+      "assetType": "house:midnightBar",
+      "seed": 25526
     }
   ],
   "pedestrians": {
@@ -33935,8 +33954,8 @@
   },
   "storyAnchors": {
     "vicekey.jake_diner_back": {
-      "x": -182.015,
-      "z": 11.449
+      "x": -182.01,
+      "z": 11.45
     },
     "dockside.drop": {
       "x": 20,
