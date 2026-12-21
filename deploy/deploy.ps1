@@ -56,6 +56,12 @@ try {
     if ($env:TURBOVICE_SKIP_TESTS -eq "1") {
         Write-Host "WARNING: skipping tests because TURBOVICE_SKIP_TESTS=1."
     } else {
+        # A new worktree has no node_modules, even if the developer checkout does.
+        Invoke-CheckedCommand -Command "bun" -Arguments @("install", "--frozen-lockfile")
+        # accounts.test.js may wipe the opt-in test database. Never inherit it on deploy.
+        if ($env:TEST_DATABASE_URL) {
+            throw "Unset TEST_DATABASE_URL before deploying. Release tests must use isolated databases."
+        }
         Invoke-CheckedCommand -Command "bun" -Arguments @("test", "server/test")
     }
 
