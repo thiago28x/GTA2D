@@ -2,7 +2,7 @@
 // As on the rest of the map, +Z is the public-facing side of each model.
 export const MANGROVE_BAY_ID="mangrove-bay-2";
 export const MANGROVE_ASSETS=Object.freeze({
-  bait:{name:"Mudlark Bait & Ice",kind:"fishshop",w:10.2,d:6.6,h:4.9,color:"#6e9b8d",sign:"MUDLARK / BAIT & ICE",band:"#965f48"},
+  bait:{name:"Mudlark Bait & Ice",kind:"fishshop",w:10.2,d:6.6,h:4.9,color:"#6e9b8d",sign:"MUDLARK / BAIT & ICE",signStyle:"mudlark",band:"#965f48"},
   coop:{name:"Lowbank Fishermen's Co-op",kind:"netshed",w:13.2,d:8.1,h:5.6,color:"#a58060",sign:"LOWBANK / FISHERMEN’S CO-OP",band:"#526f6e"},
   outboard:{name:"Gull & Son Outboard Repair",kind:"netshed",w:10.9,d:7.8,h:5.3,color:"#648590",sign:"GULL & SON / OUTBOARD REPAIR",band:"#a07057"},
   chowder:{name:"Last Ferry Galley",kind:"fishshop",w:11.3,d:7.5,h:5.2,color:"#d3a178",sign:"LAST FERRY / FISH SANDWICHES",band:"#66807b"},

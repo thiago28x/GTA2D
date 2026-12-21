@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {createPixelMaterial,createWoodPlankTexture} from "../textures.js";
+import {createSignLettering} from "../world-sign.js";
 import {createGableEndWalls} from "../geometry.js";
 
 const box=new THREE.BoxGeometry(1,1,1), cylinder=new THREE.CylinderGeometry(.5,.5,1,9);
@@ -109,8 +110,26 @@ export function buildMangroveAsset(spec,seed=1){
       const z=face+(shed?d*.075+.10:1.78), y=shed?h-1.02:Math.max(3.18,h-1.48);
       const rear=face+.10;
       for(const x of [-w*.36,w*.36])b(x,y-.23,(z+rear)/2,.13,.19,z-rear,neutral);
-      b(0,y,z+.045,w*.86,1.10,.15,spec.band??navy);
-      putSign(0,y,z+.128,w*.84,1.06);
+      if (spec.signStyle === "mudlark") {
+        // Two short lines with their own physical cap heights. No downsampled
+        // canvas, fish badge or hairline border competing with the lettering.
+        b(0,y,z+.045,w*.86,1.49,.15,spec.band);
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(w*.83,1.38),
+          new THREE.MeshBasicMaterial({color:"#243733",toneMapped:false}));
+        face.position.set(0,y,z+.123);
+        g.add(face);
+        const [title, subtitle] = spec.sign.split(" / ");
+        const name = createSignLettering(title,w*.74,.85,{color:"#fff2c8",depth:0,compact:true});
+        const service = createSignLettering(subtitle,w*.68,.55,{color:"#f5c77e",depth:0,compact:true});
+        name.scale.x = 1.21;
+        service.scale.x = 1.2;
+        name.position.set(0,y+.285,z+.137);
+        service.position.set(0,y-.365,z+.137);
+        g.add(name,service);
+      } else {
+        b(0,y,z+.045,w*.86,1.10,.15,spec.band??navy);
+        putSign(0,y,z+.128,w*.84,1.06);
+      }
     }
     for(const s of [-1,1]){
       b(s*(w/2+.04),2.27,-d*.13,.15,1.08,2.0,trim);
