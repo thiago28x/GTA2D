@@ -113,6 +113,7 @@ function buildingPresetsForCategory(catId) {
 }
 
 const HARBOR_BAR_IDS = new Set(["club", "taproom"]);
+const VICE_KEY_BEACH_COLOR_PROPS = new Set(["beachUmbrellaSet", "dockBuoyRope", "fishCleaningTable"]);
 
 export const ASSETS = [
   {
@@ -302,7 +303,9 @@ export const ASSETS = [
         type: `beach:${id}`,
         label: prop.label,
         category: "beach",
-        make: prop.make,
+        ...(VICE_KEY_BEACH_COLOR_PROPS.has(id)
+          ? { make: () => prop.make(), makeColorVariant: prop.make }
+          : { make: prop.make }),
       };
     })],
   },
@@ -340,11 +343,17 @@ assetByType.set("house:randomAny", {
   ...houseFactory(seed => generateRecipeFromSeed(seed, null)),
 });
 
-export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText, accent) {
+export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText, accent, { regionId, stableId } = {}) {
   const def = assetByType.get(assetType);
   if (!def) return null;
-  return {
-    def,
-    obj: def.make(seed ?? 1, props, offsets, shopSignText, accent),
-  };
+  if (regionId === "vice-key-1" && def.makeColorVariant) {
+    let colorSeed = seed ?? 1;
+    // Old hand placements often saved the same default seed. Their IDs give
+    // them stable variety without rewriting or moving the map's objects.
+    if (colorSeed === 1 && stableId) {
+      for (const char of stableId) colorSeed = (Math.imul(colorSeed, 31) + char.charCodeAt(0)) | 0;
+    }
+    return { def, obj: def.makeColorVariant(colorSeed) };
+  }
+  return { def, obj: def.make(seed ?? 1, props, offsets, shopSignText, accent) };
 }

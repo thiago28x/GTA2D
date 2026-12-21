@@ -1690,7 +1690,8 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
     setStatus("NPC property: authored once on its home island.");
     return null;
   }
-  const created = createAssetObject(assetType, seed ?? 1);
+  const created = createAssetObject(assetType, seed ?? 1, undefined, undefined, undefined, undefined,
+    { regionId: activeMapId, stableId: savedId });
   if (!created) return null;
   return insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
 }
@@ -4599,7 +4600,9 @@ function paintBeachPropAt(point, force = false) {
   if (!canPlaceBeachProp(x, z)) return;
   const asset = beachPropBrushAssets[Math.floor(Math.random() * beachPropBrushAssets.length)];
   if (!asset) return;
-  const rec = addAssetObject(asset.type, 1);
+  const seed = activeMapId === "vice-key-1" && asset.makeColorVariant
+    ? Math.floor(Math.random() * 100000) + 2 : 1;
+  const rec = addAssetObject(asset.type, seed);
   if (!rec) return;
   rec.obj.position.x = x;
   rec.obj.position.z = z;
@@ -7172,8 +7175,11 @@ function refreshPlacingPreview(at) {
   const prevPos = placingPreview ? placingPreview.position.clone() : null;
   clearPlacingPreview();
   if (!placing) return;
-  placingPreviewSeed = placing.storySite?.seed ?? (Math.floor(Math.random() * 100000) + 1);
-  const created = createAssetObject(placing.type, placingPreviewSeed);
+  // Skip legacy seed 1 for these props so the ghost and placed colors match.
+  const firstSeed = activeMapId === "vice-key-1" && placing.makeColorVariant ? 2 : 1;
+  placingPreviewSeed = placing.storySite?.seed ?? (Math.floor(Math.random() * 100000) + firstSeed);
+  const created = createAssetObject(placing.type, placingPreviewSeed, undefined, undefined, undefined, undefined,
+    { regionId: activeMapId });
   if (!created) return;
   placingPreview = created.obj;
   applyAssetWaterline(placingPreview, placing.type);

@@ -9,6 +9,7 @@ import { FISHING_CAMP_MESHES } from "./fishing-camp-props.js";
 import { createFenderBenderBillboard } from "./fender-bender-billboard.js";
 import { createPixelMaterial, createSignTexture } from "./textures.js";
 import { createCanalGolfCart } from "./archetypes/canalGolfCart.js";
+import { createVariationRng } from "./variations.js";
 
 /**
  * Road, sidewalk and coastal street props.
@@ -904,16 +905,38 @@ export function createLifeguardStand() {
   return group;
 }
 
-export function createBeachUmbrellaSet() {
+// Canopy color, canopy trim, paired towel stripes, cooler, ball and ball stripe.
+const BEACH_UMBRELLA_PALETTES = [
+  ["#2ec8c0", "#ffffff", "#2ec8c0", "#f2c230", "#e03428", "#f2c230", "#e0345a"],
+  ["#ef665a", "#fff1d5", "#f46b8e", "#eb8b41", "#34a6ac", "#f4c34b", "#ed6659"],
+  ["#3c82c9", "#f4faff", "#61cce9", "#afd85c", "#e0a438", "#61cce9", "#3769b2"],
+  ["#f2ba42", "#fff7df", "#4ba88d", "#ed8458", "#db7261", "#f0b63d", "#4ba88d"],
+  ["#aa60b2", "#ffe9df", "#a790d8", "#f2759b", "#5279bc", "#f2a8ac", "#aa60b2"],
+  ["#349477", "#f2f4d8", "#69c6ad", "#769aeb", "#e78d4e", "#a9d565", "#428aab"],
+];
+const beachTowelTextures = new Map();
+
+function coastalPalette(palettes, seed, salt) {
+  if (seed == null) return palettes[0];
+  return palettes[Math.floor(createVariationRng(seed ^ salt)() * palettes.length)];
+}
+
+export function createBeachUmbrellaSet(seed) {
   const group = new THREE.Group();
-  // Striped towel
-  const towelTex = signFace((ctx) => {
-    const cols = ["#2ec8c0", "#ffffff", "#f2c230", "#ffffff"];
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = cols[i % 4];
-      ctx.fillRect(i * 32, 0, 32, 256);
-    }
-  });
+  const palette = coastalPalette(BEACH_UMBRELLA_PALETTES, seed, 0x5218524d);
+  const [canopy, trim, stripeA, stripeB, cooler, ballMain, ballStripe] = palette;
+  // All placements of each colorway share one striped texture.
+  let towelTex = beachTowelTextures.get(palette);
+  if (!towelTex) {
+    towelTex = signFace((ctx) => {
+      const cols = [stripeA, trim, stripeB, trim];
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = cols[i % 4];
+        ctx.fillRect(i * 32, 0, 32, 256);
+      }
+    });
+    beachTowelTextures.set(palette, towelTex);
+  }
   const towel = new THREE.Mesh(
     new THREE.BoxGeometry(0.85, 0.045, 1.9),
     createPixelMaterial(towelTex)
@@ -928,7 +951,7 @@ export function createBeachUmbrellaSet() {
   for (let i = 0; i < 8; i++) {
     const wedge = new THREE.Mesh(
       new THREE.ConeGeometry(1.15, 0.4, 3, 1, false, (i / 8) * Math.PI * 2, Math.PI / 4),
-      createPixelMaterial(i % 2 === 0 ? "#2ec8c0" : "#ffffff")
+      createPixelMaterial(i % 2 === 0 ? canopy : trim)
     );
     wedge.position.y = 2.02;
     wedge.castShadow = true;
@@ -938,10 +961,10 @@ export function createBeachUmbrellaSet() {
   umb.rotation.z = 0.22;
   group.add(umb);
   // Cooler + beach ball
-  box(group, 0.62, 0.44, 0.42, "#e03428", 0.95, 0.22, -0.3, 0, -0.2);
-  box(group, 0.66, 0.1, 0.46, "#ffffff", 0.95, 0.48, -0.3, 0, -0.2);
-  ball(group, 0.24, "#f2c230", -0.35, 0.24, 0.95);
-  ball(group, 0.245, "#e0345a", -0.35, 0.24, 0.95, 0.45, 1, 1);
+  box(group, 0.62, 0.44, 0.42, cooler, 0.95, 0.22, -0.3, 0, -0.2);
+  box(group, 0.66, 0.1, 0.46, trim, 0.95, 0.48, -0.3, 0, -0.2);
+  ball(group, 0.24, ballMain, -0.35, 0.24, 0.95);
+  ball(group, 0.245, ballStripe, -0.35, 0.24, 0.95, 0.45, 1, 1);
   return group;
 }
 
@@ -1200,8 +1223,16 @@ export function createPropaneTank() {
   return group;
 }
 
-export function createDockBuoyRope() {
+const DOCK_BUOY_PALETTES = [
+  ["#e03428", "#ffffff", "#f2c230", "#c9a86a", "#b8945a"],
+  ["#e77b32", "#fff1cc", "#f4c54a", "#d1b188", "#ac875d"],
+  ["#2f95a5", "#fff7dd", "#e89241", "#bdab89", "#9e8b68"],
+  ["#efba3a", "#ffeecc", "#d6533e", "#cda66f", "#a9824f"],
+];
+
+export function createDockBuoyRope(seed) {
   const group = new THREE.Group();
+  const [paint, band, cap, ropeLight, ropeDark] = coastalPalette(DOCK_BUOY_PALETTES, seed, 0x1fab0953);
   // Extend the weathered piling below the water without moving its cap.
   cyl(group, 0.17, 0.19, 3.245, "#7a5c3e", -0.62, -0.3775, -0.2, 9);
   addWaterContacts(group, [{ x: -.62, z: -.2, width: .38, depth: .38, top: 1.245, bottom: -2 }]);
@@ -1210,10 +1241,10 @@ export function createDockBuoyRope() {
   cyl(group, 0.185, 0.185, 0.16, "#4c6b5a", -0.62, 0.22, -0.2, 9);
   // Buoy leaning against it
   const buoy = new THREE.Group();
-  cyl(buoy, 0.2, 0.26, 0.72, "#e03428", 0, 0.36, 0, 12);
-  cyl(buoy, 0.235, 0.25, 0.2, "#ffffff", 0, 0.42, 0, 12);
-  cone(buoy, 0.2, 0.34, "#e03428", 0, 0.89, 0, 12);
-  ball(buoy, 0.07, "#f2c230", 0, 1.1, 0);
+  cyl(buoy, 0.2, 0.26, 0.72, paint, 0, 0.36, 0, 12);
+  cyl(buoy, 0.235, 0.25, 0.2, band, 0, 0.42, 0, 12);
+  cone(buoy, 0.2, 0.34, paint, 0, 0.89, 0, 12);
+  ball(buoy, 0.07, cap, 0, 1.1, 0);
   buoy.position.set(0.18, 0, 0.22);
   buoy.rotation.z = 0.1;
   group.add(buoy);
@@ -1221,7 +1252,7 @@ export function createDockBuoyRope() {
   for (let i = 0; i < 3; i++) {
     const coil = new THREE.Mesh(
       new THREE.TorusGeometry(0.3 - i * 0.045, 0.055, 7, 18),
-      createPixelMaterial(i % 2 === 0 ? "#c9a86a" : "#b8945a")
+      createPixelMaterial(i % 2 === 0 ? ropeLight : ropeDark)
     );
     coil.position.set(0.72, 0.07 + i * 0.1, -0.32);
     coil.rotation.x = Math.PI / 2;
@@ -1231,10 +1262,18 @@ export function createDockBuoyRope() {
   return group;
 }
 
-export function createFishCleaningTable() {
+const FISH_TABLE_PALETTES = [
+  ["#e8ebee", "#9aa5b0", "#2456a8", "#1d478c"],
+  ["#eae0cb", "#ac7d55", "#cf6a48", "#9c4637"],
+  ["#d9e9df", "#6fa496", "#438783", "#2f6866"],
+  ["#e3e9ec", "#849ebd", "#dbac54", "#a88237"],
+];
+
+export function createFishCleaningTable(seed) {
   const group = new THREE.Group();
-  box(group, 1.7, 0.09, 0.78, "#e8ebee", 0, 0.92, 0);
-  box(group, 0.62, 0.06, 0.5, "#9aa5b0", 0.42, 0.94, 0);
+  const [worktop, board, bucket, rim] = coastalPalette(FISH_TABLE_PALETTES, seed, 0x3fe2731d);
+  box(group, 1.7, 0.09, 0.78, worktop, 0, 0.92, 0);
+  box(group, 0.62, 0.06, 0.5, board, 0.42, 0.94, 0);
   for (const sx of [-0.76, 0.76]) {
     for (const sz of [-0.3, 0.3]) {
       box(group, 0.09, 0.9, 0.09, "#6d757f", sx, 0.45, sz);
@@ -1250,8 +1289,8 @@ export function createFishCleaningTable() {
   cone(group, 0.16, 0.3, "#5ea8bc", -0.92, 1.02, 0.05, 8, 0, 0, 1.85);
   ball(group, 0.04, "#1e2126", -0.12, 1.08, 0.16);
   // Bucket underneath
-  cyl(group, 0.24, 0.19, 0.42, "#2456a8", 0.45, 0.21, 0.42, 11);
-  cyl(group, 0.25, 0.25, 0.06, "#1d478c", 0.45, 0.44, 0.42, 11);
+  cyl(group, 0.24, 0.19, 0.42, bucket, 0.45, 0.21, 0.42, 11);
+  cyl(group, 0.25, 0.25, 0.06, rim, 0.45, 0.44, 0.42, 11);
   return group;
 }
 
