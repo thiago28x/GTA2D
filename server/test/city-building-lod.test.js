@@ -72,6 +72,11 @@ test("distance and tiny shadow thresholds are independent, hysteretic, and bypas
   expect(building.visible && shell.castShadow).toBe(true);
   cull.update(0, 0);
   expect(entry.buildingDetail.visible && trim.castShadow).toBe(true);
+  cull.update(49, 0); // 35 m: keep detail when opening and closing the map here.
+  cull.update(49, 0, { isOverview: true });
+  expect(entry.buildingDetail.visible).toBe(false);
+  cull.update(49, 0);
+  expect(entry.buildingDetail.visible).toBe(true);
 });
 
 test("tiny-shadow and detail switches can be run independently", () => {

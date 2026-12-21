@@ -63,7 +63,10 @@ function prepareEntry(entry) {
   if (entry.limitBuildingShadows) {
     entry.buildingDetail.traverse(obj => { if (obj.isMesh && obj.castShadow) detailCasters.push(obj); });
   }
-  return { ...entry, detailNear: detail, detailCasters, detailCasts: true };
+  return {
+    ...entry, detailNear: detail, detailCasters, detailCasts: true,
+    detailStreetVisible: entry.buildingDetail.visible, detailStreetCasts: true,
+  };
 }
 
 export function getDrawDistancePreset(level) {
@@ -230,10 +233,12 @@ export class DrawDistanceManager {
       if (e.buildingDetail) {
         const façadeSq = sqDistanceToBuilding(e.buildingBounds, refX, refZ);
         if (e.hideBuildingDetail) {
-          e.buildingDetail.visible = vis && inHysteresisBand(e.buildingDetail.visible, façadeSq, BUILDING_DETAIL_RANGE);
+          e.detailStreetVisible = vis && inHysteresisBand(e.detailStreetVisible, façadeSq, BUILDING_DETAIL_RANGE);
+          e.buildingDetail.visible = e.detailStreetVisible;
         }
         if (e.limitBuildingShadows) {
-          setDetailShadows(e, vis && inHysteresisBand(e.detailCasts, façadeSq, BUILDING_SHADOW_RANGE));
+          e.detailStreetCasts = vis && inHysteresisBand(e.detailStreetCasts, façadeSq, BUILDING_SHADOW_RANGE);
+          setDetailShadows(e, e.detailStreetCasts);
         }
       }
       if (vis && e.lodNear && e.lodFar) {
