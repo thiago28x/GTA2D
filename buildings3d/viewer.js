@@ -444,6 +444,16 @@ els.paletteSelect.addEventListener("change", () => {
   rebuildHouse();
 });
 
+function stepPalette(direction) {
+  const count = els.paletteSelect.options.length;
+  if (!count) return;
+  const next = (els.paletteSelect.selectedIndex + direction + count) % count;
+  els.paletteSelect.selectedIndex = next;
+  els.paletteSelect.dispatchEvent(new Event("change"));
+}
+document.getElementById("palettePrevBtn").addEventListener("click", () => stepPalette(-1));
+document.getElementById("paletteNextBtn").addEventListener("click", () => stepPalette(1));
+
 els.signTextInput.addEventListener("input", () => {
   if (currentRecipe.stand) {
     currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
