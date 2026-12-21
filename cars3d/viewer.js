@@ -4,8 +4,14 @@ import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec, isPremiumVehicle } f
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
+import { DamageVfxManager } from "../game3d/vfx-damage.js";
 import { stepHelicopter } from "../shared/helicopter-physics.js";
-import { canVehicleWheelie, hasLaunchWheelie } from "../shared/vehicle-physics.js";
+import {
+  canVehicleWheelie,
+  detectMotorbikeLaunch,
+  hasLaunchWheelie,
+  isMotorbike,
+} from "../shared/vehicle-physics.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
@@ -112,6 +118,7 @@ function buildCheckeredRoadPad() {
 
 const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
+const studioVfx = new DamageVfxManager(renderer.scene);
 
 // --- Super-simple test track: one flat oval loop east of the lineup --------
 // Dark asphalt ribbon with white edge lines, a dashed centre line and a
@@ -770,6 +777,9 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.wheelieVel = 0;
   entry.suspension.launchWheelieTimer = 0;
   entry.suspension._launchWheelieArmed = true;
+  entry._exhaustLaunchArmed = true;
+  entry._exhaustTrailTimer = 0;
+  entry._exhaustTrailTick = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   for (const door of entry.doors || []) {
     door.open = door.target = 0;
@@ -945,6 +955,20 @@ function stepStudioDrive(entry, dt) {
     wheelie,
     launchWheelie: hasLaunchWheelie(entry),
   });
+  if (isMotorbike(entry)) {
+    const launchFx = detectMotorbikeLaunch(entry, {
+      speed: entry.speed,
+      prevSpeed: entry.prevSpeed,
+      throttle,
+      brake: driveKeys.brake,
+      dt,
+    });
+    if (launchFx === "burst") {
+      studioVfx.triggerExhaustLaunch(entry, 6);
+    } else if (launchFx === "trail") {
+      studioVfx.triggerExhaustLaunch(entry, 2);
+    }
+  }
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   entry.suspension.animateWheels(entry.wheels, entry.speed, dt);
   entry.suspension.animateKickstand(entry.kickstand, entry.speed, dt);
@@ -1308,6 +1332,7 @@ function animateStudio(now) {
     if (door.doorway) door.doorway.visible = isOpen;
   }
   stepStudioDrive(activeEntry, dt);
+  studioVfx.update(dt);
   activeEntry.deformation?.update(dt);
   const detail = activeEntry.detailed;
   if (detail) {

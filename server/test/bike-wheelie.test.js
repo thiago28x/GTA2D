@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { VEHICLE_SPECS } from "../../shared/vehicle-catalog.js";
-import { canVehicleWheelie, hasLaunchWheelie } from "../../shared/vehicle-physics.js";
+import {
+  canVehicleWheelie,
+  detectMotorbikeLaunch,
+  hasLaunchWheelie,
+  isMotorbike,
+} from "../../shared/vehicle-physics.js";
 import { VehicleSuspension } from "../../game3d/suspension.js";
 
 test("canVehicleWheelie enables all bikes except Hardly-Davidson Cruiser", () => {
@@ -97,4 +102,45 @@ test("Ninja bike only pops a quick launch wheelie on sudden start, then releases
     held.update(1 / 60, { speed, prevSpeed, throttle: 1, wheelie: true, launchWheelie: true });
   }
   expect(held.wheelie).toBeGreaterThan(0.45);
+});
+
+test("motorbike launch exhaust triggers on sudden start from stop, not on slow acceleration or bicycles", () => {
+  const motorbikeIds = Object.values(VEHICLE_SPECS)
+    .filter((spec) => isMotorbike(spec))
+    .map((spec) => spec.id)
+    .sort();
+  expect(motorbikeIds).toEqual(["dirtBike", "harleyCruiser", "scooter", "sportBike"]);
+  expect(isMotorbike(VEHICLE_SPECS.bicycle)).toBe(false);
+  expect(isMotorbike(VEHICLE_SPECS.bmxBike)).toBe(false);
+
+  // Slow acceleration from stop should NOT trigger
+  const slowBike = {};
+  let slowSpeed = 0;
+  const slowEvents = [];
+  for (let i = 0; i < 60; i++) {
+    const prevSpeed = slowSpeed;
+    slowSpeed += 3.0 / 60; // gentle 3 m/s^2 acceleration
+    const ev = detectMotorbikeLaunch(slowBike, { speed: slowSpeed, prevSpeed, throttle: 1, brake: false, dt: 1 / 60 });
+    if (ev) slowEvents.push(ev);
+  }
+  expect(slowEvents).toEqual([]);
+
+  // Sudden launch from stop triggers one burst + brief trail, then stops until re-stopped
+  const fastBike = {};
+  let fastSpeed = 0;
+  const fastEvents = [];
+  for (let i = 0; i < 40; i++) {
+    const prevSpeed = fastSpeed;
+    fastSpeed += 18.0 / 60;
+    const ev = detectMotorbikeLaunch(fastBike, { speed: fastSpeed, prevSpeed, throttle: 1, brake: false, dt: 1 / 60 });
+    if (ev) fastEvents.push(ev);
+  }
+  expect(fastEvents[0]).toBe("burst");
+  expect(fastEvents.filter((e) => e === "burst").length).toBe(1);
+  expect(fastEvents.filter((e) => e === "trail").length).toBeGreaterThanOrEqual(2);
+
+  // Coming to a stop re-arms launch exhaust
+  detectMotorbikeLaunch(fastBike, { speed: 0, prevSpeed: 0, throttle: 0, brake: false, dt: 1 / 60 });
+  const secondLaunch = detectMotorbikeLaunch(fastBike, { speed: 0.3, prevSpeed: 0, throttle: 1, brake: false, dt: 1 / 60 });
+  expect(secondLaunch).toBe("burst");
 });
