@@ -103,6 +103,16 @@ It spent approximately 1.5 s there, 3.0 s at Near / Performance, and
 10.5 s at Near / Low (4×). This verifies the two independent levers take
 effect in-game without implying the VM met the target.
 
+## Shadow choices
+
+**Settings → Graphics → Shadows** is independent of pixel scale, distance and
+the other quality settings. **Follow graphics quality** preserves the old
+defaults. **Contact shadows** use one batched pass of small outdoor shadows under
+vehicles and people in place of sun shadows; buildings and trees do not cast those
+long shadows. Choose **Sun shadows** to keep them or **Off** to remove even the
+contacts. Without a real low-spec device run, don't infer an FPS gain from GPU
+timing or from a phone-sized desktop browser.
+
 ## Regression validation
 
 Chrome software WebGL exercised desktop and touch settings, persisted manual

@@ -2319,6 +2319,16 @@
             <input id="autoGraphicsQuality" type="checkbox" checked />
           </label>
           <div class="settings-control">
+            <label for="shadowMode">Shadows <output id="shadowModeValue" for="shadowMode"></output></label>
+            <select id="shadowMode" aria-describedby="shadowModeHint">
+              <option value="auto" selected>Follow graphics quality</option>
+              <option value="sun">Sun shadows</option>
+              <option value="contact">Contact shadows (lighter)</option>
+              <option value="off">Off</option>
+            </select>
+            <p class="settings-graphics-hint" id="shadowModeHint">Contact shadows keep cars and people grounded outdoors without the cost of long sun shadows.</p>
+          </div>
+          <div class="settings-control">
             <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />
           </div>

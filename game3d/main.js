@@ -30,9 +30,10 @@ import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
 import {
-  GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, GraphicsQualityManager,
-  loadGraphicsSettings, loadPixelScale, normalizePixelScale, recommendedGraphics,
+  GRAPHICS_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, GraphicsQualityManager,
+  loadGraphicsSettings, loadPixelScale, normalizePixelScale, recommendedGraphics, normalizeShadowMode, resolveShadowMode,
 } from "./graphics-quality.js";
+import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
@@ -212,6 +213,7 @@ const cameraSettingsOutputs = {
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
 const autoDrawDistance = document.getElementById("autoDrawDistance");
+const shadowModeInput = document.getElementById("shadowMode");
 const pixelScaleInput = document.getElementById("pixelScale");
 const pixelScaleOutput = document.getElementById("pixelScaleValue");
 const graphicsQualityInput = document.getElementById("graphicsQuality");
@@ -308,7 +310,11 @@ try { savedGraphics = loadGraphicsSettings(localStorage, graphicsDefaults); } ca
 const graphicsQuality = new GraphicsQualityManager(savedGraphics.limit, savedGraphics.auto, savedGraphics.target);
 let pixelScale = 2;
 try { pixelScale = loadPixelScale(localStorage); } catch { /* storage may be blocked */ }
-const renderer = new PixelGameRenderer(canvas, graphicsQuality.profile, pixelScale);
+let shadowMode = "auto";
+try { shadowMode = normalizeShadowMode(localStorage.getItem(SHADOW_MODE_SETTINGS_KEY)); } catch { /* storage may be blocked */ }
+let activeShadowMode = resolveShadowMode(shadowMode, graphicsQuality.profile);
+const renderer = new PixelGameRenderer(canvas, { ...graphicsQuality.profile, shadows: activeShadowMode === "sun" }, pixelScale);
+let contactShadows = null;
 const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
@@ -389,12 +395,23 @@ updateFrameTargetAvailability();
 autoDrawDistance.addEventListener("change", updateFrameTargetAvailability);
 function applyGraphicsQuality() {
   const { profile, limit, auto } = graphicsQuality;
-  renderer.setGraphicsQuality(profile);
+  activeShadowMode = resolveShadowMode(shadowMode, profile);
+  renderer.setGraphicsQuality({ ...profile, shadows: activeShadowMode === "sun" });
+  if (activeShadowMode === "contact") contactShadows ??= new ContactShadows(renderer.scene);
+  else contactShadows?.hide();
+  document.getElementById("shadowModeValue").value = shadowMode === "auto"
+    ? (activeShadowMode === "sun" ? "Currently sun shadows" : "Currently off") : "";
   document.getElementById("graphicsQualityLabel").textContent = auto ? "Graphics quality limit" : "Graphics quality";
   document.getElementById("graphicsQualityValue").value = profile.id === limit.id ? "" : `Currently ${profile.label}`;
   document.getElementById("graphicsQualityHint").textContent = profile.description;
 }
 applyGraphicsQuality();
+shadowModeInput.value = shadowMode;
+shadowModeInput.addEventListener("change", () => {
+  shadowMode = normalizeShadowMode(shadowModeInput.value);
+  applyGraphicsQuality();
+  try { localStorage.setItem(SHADOW_MODE_SETTINGS_KEY, shadowMode); } catch { /* keep session setting */ }
+});
 function saveGraphicsQuality() {
   graphicsQuality.setSettings(graphicsQualityInput.value, autoGraphicsQuality.checked, graphicsFrameTarget.value);
   updateFrameTargetAvailability();
@@ -523,6 +540,7 @@ window.addEventListener("pagehide", event => {
   if (!event.persisted) {
     for (const foliage of foliageBatches) foliage.dispose();
     disposeCityRenderBatches();
+    contactShadows?.dispose();
   }
 });
 renderer.scene.add(world.group);
@@ -5015,6 +5033,10 @@ function tick(now) {
     if (lastDrawAt && now - lastDrawAt > (graphicsQuality.target === 30 ? 1600 / 30 : 1000 / 30)) longFrameCount++;
     lastDrawAt = now;
     animateFerrisWheels(now, nightLights.lampFactor);
+    if (activeShadowMode === "contact") {
+      if (interiorState || renderer.mode === "overview") contactShadows.hide();
+      else contactShadows.update(renderer.target, player, worldVehicles.list, npcRenderer.entries);
+    }
     if (measureMovement) {
       const { info } = renderer.renderer;
       const autoReset = info.autoReset;
