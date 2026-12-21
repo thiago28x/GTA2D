@@ -10,6 +10,7 @@ import { buildMoonlightRoadBody } from "./show-models/coachwork.js";
 import { SCREAMIN_CHICKEN, buildScreaminChicken } from "./archetypes/screamin-chicken.js";
 import { TOWN_BARGE, buildTownBarge } from "./archetypes/town-barge.js";
 import { HOA_ENFORCER, buildHoaEnforcer } from "./archetypes/hoa-enforcer.js";
+import { LIMOUSINE, buildLimousine } from "./archetypes/limousine.js";
 import { addClassicBeetleCoachwork } from "./classic-beetle.js";
 import { addPityCruiserCoachwork, PITY_CRUISER_WHEELS } from "./archetypes/pity-cruiser.js";
 
@@ -57,7 +58,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "foodTruckSushi", name: "Sushi Surf Food Truck", label: "49. Sushi Surf Food Truck", length: 4.1, width: 1.8, height: 2.0, color: "#2b3a5e" },
   { id: "rvCamper", name: "Winnie-Bagel RV", label: "50. Winnie-Bagel RV", length: 4.6, width: 1.85, height: 2.05, color: "#f0ece2" },
   { id: "monsterTruck", name: "Grave Bigger Monster Truck", label: "51. Grave Bigger Monster Truck", length: 3.9, width: 2.7, height: 2.2, color: "#6a2a9e" },
-  { id: "limousine", name: "Stinkin' Lincoln Limo", label: "52. Stinkin' Lincoln Limo", length: 5.2, width: 1.6, height: 1.1, color: "#16181e" },
+  LIMOUSINE,
   { id: "lowrider", name: "Chevre Impaled '64 Lowrider", label: "53. Chevre Impaled '64 Lowrider", length: 3.8, width: 1.6, height: 0.95, color: "#8e1f6e" },
   { id: "hotRod", name: "Fjord Deuce Hot Rod", label: "54. Fjord Deuce Hot Rod", length: 3.4, width: 1.6, height: 1.25, color: "#c22222" },
   { id: "classicBeetle", name: "Folkswagen Bug", label: "55. Folkswagen Bug", length: 3.0, width: 1.5, height: 1.25, color: "#58b8c8" },
@@ -2252,26 +2253,6 @@ function buildMonsterTruck(body, ctx) {
   box(body, 0.7, 0.45, 0.8, "#3a4048", 0, 1.05, 0); // transfer case / engine block
 }
 
-function buildLimousine(body, ctx) {
-  const black = "#16181e";
-  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.95, rearX: -1.85, z: 0.68, r: 0.27, width: 0.2, rim: CHROME });
-  profile(body, [[2.62, 0.36], [2.56, 0.62], [1.85, 0.72], [1.35, 1.06], [-1.55, 1.08], [-2.25, 0.82], [-2.6, 0.72], [-2.62, 0.36], [0.8, 0.28]], 1.58, black, { taper: 0.16, crown: 0.04 });
-  // Long tinted window band with chrome pillars
-  profile(body, [[1.72, 0.76], [1.32, 1.03], [-1.5, 1.05], [-2.05, 0.8]], 1.62, GLASS, { taper: 0.14, crown: 0.02 });
-  for (const s of [-1, 1]) {
-    for (const px of [1.05, 0.35, -0.35, -1.05, -1.65]) box(body, 0.07, 0.3, 0.04, black, px, 0.9, s * 0.82);
-    box(body, 4.9, 0.045, 0.03, CHROME, -0.05, 0.66, s * 0.81); // chrome spear
-    box(body, 4.9, 0.04, 0.03, CHROME, -0.05, 0.4, s * 0.81);
-    for (const hx of [0.75, 0.05, -0.7, -1.4]) box(body, 0.18, 0.04, 0.04, CHROME, hx, 0.6, s * 0.82);
-    cylX(body, 0.085, 0.08, "#ffe9a8", 2.6, 0.56, s * 0.52, 10);
-    box(body, 0.06, 0.1, 0.34, "#e52b2b", -2.63, 0.58, s * 0.5);
-  }
-  box(body, 0.14, 0.34, 0.95, CHROME, 2.62, 0.5, 0); // grille
-  box(body, 0.16, 0.14, 1.62, CHROME, 2.6, 0.3, 0);
-  box(body, 0.16, 0.14, 1.62, CHROME, -2.62, 0.32, 0);
-  box(body, 0.9, 0.05, 1.2, "#2b2f36", -1.35, 1.12, 0); // landau roof panel
-}
-
 function buildLowrider(body, ctx) {
   const magenta = "#8e1f6e";
   carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.28, rearX: -1.28, z: 0.68, r: 0.25, width: 0.18, rim: "#e8b93c" });
@@ -2417,7 +2398,7 @@ const BUILDERS = {
   foodTruckSushi: (body, ctx) => buildFoodTruck(body, ctx, "sushi"),
   rvCamper: buildRvCamper,
   monsterTruck: buildMonsterTruck,
-  limousine: buildLimousine,
+  limousine: (body, ctx) => buildLimousine(body, ctx, carWheels),
   lowrider: buildLowrider,
   hotRod: buildHotRod,
   classicBeetle: buildClassicBeetle,
