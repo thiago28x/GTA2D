@@ -2,11 +2,12 @@ import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar } from "./bar-interiors.js";
+import { buildGatorGalsInterior } from "./gator-gals-interior.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
 import { InteriorFinishes } from "./interior-finishes.js";
 import { interiorFloor, shadeInteriorFloor } from "./interior-floor.js";
 import * as THREE from "three";
-import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES } from "../shared/interiors.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES, interiorRoom } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
 import { interiorCast } from "../shared/interior-life.js";
@@ -163,6 +164,9 @@ export class InteriorWorld {
     this.signTag?.userData.dispose?.();
     this.signTag = null;
     this.floorMap?.dispose();
+    this.floorMap = null;
+    this.gatorRoom?.dispose();
+    this.gatorRoom = null;
     this.bar?.dispose();
     this.bar = null;
     this.finish?.dispose();
@@ -181,13 +185,16 @@ export class InteriorWorld {
   _build(type, placement) {
     this._clear();
     const plan = BAR_LAYOUTS[type];
-    if (plan) {
+    if (type === "gatorGals") {
+      this.gatorRoom = buildGatorGalsInterior(interiorRoom(type), this.group);
+      this.floorMap = this.gatorRoom.map;
+    } else if (plan) {
       this.bar = buildBar(type, plan, this.group);
       this.floorMap = this.bar.map;
     } else {
       this._buildShop(type, placement);
     }
-    const { exit } = plan ?? INTERIOR_ROOM;
+    const { exit } = interiorRoom(type);
     this.exitRing = ring(EXIT_RING_RADIUS, 0x5bf4ed);
     this.exitRing.name = "InteriorExitRing";
     this.exitRing.position.set(exit.x, 0.06, exit.z);

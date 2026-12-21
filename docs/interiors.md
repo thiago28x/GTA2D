@@ -12,9 +12,12 @@ To go straight to a room, append `/game.html?offline=1&interior=tikiBar` to the 
 | --- | --- |
 | Salty Parrot, Rusty Anchor, Snapper Jack | `tikiBar`, `neonBar`, `fishBar` |
 | Ammu-Nation, barber, surf shop | `ammuNation`, `barber`, `surf` |
+| Gator Gal’s Drive-Thru (dine-in) | `gatorGals` |
 | Grocery, diner, donut shop, generic bar | `grocery`, `diner`, `donut`, `bar` |
 
 ### Quick checks
+
+- [Gator Gal’s](../game.html?offline=1&interior=gatorGals) — Order at the walk-up counter or talk to the booth guests. In Vice Key, use the full Drive-Thru building’s front dine-in door, not the car window. The smaller Express kiosk does not borrow this dining room.
 
 - [Ammu-Nation](../game.html?offline=1&interior=ammuNation) — Walk around the armor rack, talk to Gus, and buy a Heavy Magnum. Check that the balance falls to $320 and the item reads **Owned**. Leave, press **5**, and check that you can equip it.
 - [Barber](../game.html?offline=1&interior=barber) — Talk to the seated customers. Walk past them to Vic for a $25 appearance change.
@@ -60,6 +63,6 @@ Use a signed-in session and a real shop door to test account purchases. Rejoin w
 ## Adding a venue
 
 1. Register the type, counter coordinates, catalog, and door mapping in `shared/interiors.js`. Add the exterior to the intended map in the map editor.
-2. Match room geometry and collision footprints. The three custom bars use `shared/bar-layouts.js` and `game3d/bar-interiors.js`. Other shops use `game3d/interior-world.js` and `interiorColliders`.
+2. Match room geometry and collision footprints. The three custom bars use `shared/bar-layouts.js` and `game3d/bar-interiors.js`. Gator Gal’s uses `shared/gator-gals-room.js` and `game3d/gator-gals-interior.js`. Other shops use `game3d/interior-world.js` and `interiorColliders`.
 3. Add a host and a resident list in `shared/interior-life.js`. Match seat heights to the furniture. Use an existing crowd preset and check the aisle near each occupied seat.
 4. Run `bun test server/test/interior-service.test.js server/test/interiors-pickups.test.js`. The reachability test walks a grid from each entrance using the actual prompt selection rules. The economy test uses a disposable local PostgreSQL instance.

@@ -1,5 +1,6 @@
 import { WEAPONS_BY_ID } from "./weapons.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
+import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 
 // Private shops. The client predicts movement and the server replays batched inputs.
 //
@@ -60,6 +61,7 @@ const barMenu = Object.freeze({
 
 export function interiorRoom(type) {
   if (type === "grocery") return groceryRoom;
+  if (type === "gatorGals") return GATOR_GALS_ROOM;
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
@@ -78,6 +80,15 @@ export const INTERIOR_TYPES = Object.freeze({
       citrus: Object.freeze({ label: "Island orange", price: 4, heal: 12 }),
       soda: Object.freeze({ label: "Chilled guava soda", price: 7, heal: 20 }),
       loaf: Object.freeze({ label: "Fresh baked loaf", price: 16, heal: 50 }),
+    }),
+  }),
+  gatorGals: Object.freeze({
+    label: "Gator Gal’s",
+    counter: Object.freeze({ x: GATOR_GALS_ROOM.counter.x, z: -1.94, radius: 1.55 }),
+    transactions: Object.freeze({
+      swampStack: Object.freeze({ label:"Swamp Stack",price:18,heal:55,alwaysServe:true }),
+      bayouFries: Object.freeze({ label:"Bayou Fries",price:6,heal:16,alwaysServe:true }),
+      keyLimeShake: Object.freeze({ label:"Key Lime Shake",price:9,heal:26,alwaysServe:true }),
     }),
   }),
   diner: Object.freeze({
@@ -174,6 +185,7 @@ const PRESET_INTERIORS = Object.freeze({
   groceryStore: "grocery",
   sevenEleven: "grocery",
   diner: "diner",
+  gatorGals: "gatorGals",
   ammuNation: "ammuNation",
   donutShop: "donut",
   barberShop: "barber",
@@ -366,6 +378,7 @@ export function deriveDoors(buildingAnchors = []) {
  * game3d/interior-world.js exactly.
  */
 export function interiorColliders(type) {
+  if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
   const hw = width / 2;

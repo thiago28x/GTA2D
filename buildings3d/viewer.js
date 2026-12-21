@@ -1036,7 +1036,8 @@ document.getElementById("resetPlayer").onclick = () => {
 function frameInterior() {
   setFollow(false);
   renderer.azimuth = 0;
-  renderer.elevation = interiorRoom(room.type).outline ? .82 : Math.PI / 3;
+  const plan = interiorRoom(room.type);
+  renderer.elevation = plan.previewElevation ?? (plan.outline ? .82 : Math.PI / 3);
   fitRoom();
 }
 
