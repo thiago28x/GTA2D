@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { createGameServer } from "../index.js";
+import { ADMIN_SESSION_TTL_SECONDS } from "../auth/remote-admin.js";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,7 +67,7 @@ test("remote console requires a verified Google challenge and only opens scoped 
     expect(authenticated.status).toBe(200);
     const sessionCookie = authenticated.headers.getSetCookie().find(s => s.startsWith("__Host-tv-admin="));
     expect(sessionCookie).toContain("HttpOnly; Secure; SameSite=Strict");
-    expect(sessionCookie).toContain("Max-Age=1800");
+    expect(sessionCookie).toContain("Max-Age=" + ADMIN_SESSION_TTL_SECONDS);
     expect((await signIn(ck)).status).toBe(401);
     const remote = { Cookie: sessionCookie.split(";")[0], Origin: origin };
     for (const path of ["/admin/users", "/admin/settings", "/admin/analytics", "/admin/regions", "/admin/session"]) {

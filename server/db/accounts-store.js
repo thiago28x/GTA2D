@@ -43,6 +43,7 @@ export const memoryAccountMethods = {
     this.credentials = new Map(); // playerId -> { email, emailNorm, passwordHash }
     this.emailIndex = new Map(); // emailNorm -> playerId
     this.sessions = new Map(); // tokenHash -> { playerId, expiresAt, revoked }
+    this.verifiedAdminSessions = new Map();
   },
 
   _userOf(id) {
@@ -195,12 +196,41 @@ export const memoryAccountMethods = {
     });
   },
 
-  async getSessionUser(tokenHash) {
+  async getSessionUser(tokenHash, renewal) {
     const s = this.sessions.get(tokenHash);
     if (!s || s.revoked || s.expiresAt <= Date.now()) return null;
     const user = this._userOf(s.playerId);
-    if (user) user.isImpersonation = !!s.isImpersonation;
+    if (user) {
+      user.isImpersonation = !!s.isImpersonation;
+      if (!user.banned && !s.isImpersonation && renewal && s.expiresAt <= renewal.renewBefore) {
+        s.expiresAt = renewal.expiresAt.getTime();
+      }
+    }
     return user;
+  },
+
+  async createVerifiedAdminSession({ tokenHash, email, sub, audience, expiresAt }) {
+    const now = Date.now();
+    for (const [hash, session] of this.verifiedAdminSessions) {
+      if (session.expiresAt <= now) this.verifiedAdminSessions.delete(hash);
+    }
+    this.verifiedAdminSessions.set(tokenHash, { email, sub, audience, expiresAt: expiresAt.getTime() });
+  },
+
+  async getVerifiedAdminSession(tokenHash, now) {
+    const session = this.verifiedAdminSessions.get(tokenHash);
+    return session && session.expiresAt > now ? { ...session } : null;
+  },
+
+  async extendVerifiedAdminSession(tokenHash, now, expiresAt) {
+    const session = this.verifiedAdminSessions.get(tokenHash);
+    if (!session || session.expiresAt <= now) return false;
+    session.expiresAt = Math.max(session.expiresAt, expiresAt.getTime());
+    return true;
+  },
+
+  async removeVerifiedAdminSession(tokenHash) {
+    this.verifiedAdminSessions.delete(tokenHash);
   },
 
   async revokeSession(tokenHash) {
@@ -430,15 +460,60 @@ export const pgAccountMethods = {
     `;
   },
 
-  async getSessionUser(tokenHash) {
+  async getSessionUser(tokenHash, renewal) {
     const rows = await this.sql.unsafe(
-      `SELECT ${USER_COLS}, s.is_impersonation FROM auth_sessions s
+      `SELECT ${USER_COLS}, s.is_impersonation, s.expires_at AS session_expires_at FROM auth_sessions s
        JOIN players p ON p.id = s.player_id
        LEFT JOIN auth_credentials c ON c.player_id = p.id
        WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()`,
       [tokenHash]
     );
-    return rows.length ? rowToUser(rows[0]) : null;
+    if (!rows.length) return null;
+    const user = rowToUser(rows[0]);
+    if (!user.banned && !user.isImpersonation && renewal &&
+        new Date(rows[0].session_expires_at) <= renewal.renewBefore) {
+      const updated = await this.sql`
+        UPDATE auth_sessions SET expires_at = GREATEST(expires_at, ${renewal.expiresAt})
+        WHERE token_hash = ${tokenHash} AND revoked_at IS NULL AND NOT is_impersonation AND expires_at > NOW()
+        RETURNING token_hash
+      `;
+      if (!updated.length) return null;
+    }
+    return user;
+  },
+
+  async createVerifiedAdminSession({ tokenHash, email, sub, audience, expiresAt }) {
+    await this.sql.begin(async (tx) => {
+      await tx`DELETE FROM verified_admin_sessions WHERE expires_at <= NOW()`;
+      await tx`
+        INSERT INTO verified_admin_sessions (token_hash, google_email, google_subject, google_audience, expires_at)
+        VALUES (${tokenHash}, ${email}, ${sub}, ${audience}, ${expiresAt})
+      `;
+    });
+  },
+
+  async getVerifiedAdminSession(tokenHash, now) {
+    const [row] = await this.sql`
+      SELECT google_email, google_subject, google_audience, expires_at
+      FROM verified_admin_sessions WHERE token_hash = ${tokenHash} AND expires_at > ${now}
+    `;
+    return row ? {
+      email: row.google_email, sub: row.google_subject, audience: row.google_audience,
+      expiresAt: new Date(row.expires_at).getTime(),
+    } : null;
+  },
+
+  async extendVerifiedAdminSession(tokenHash, now, expiresAt) {
+    const rows = await this.sql`
+      UPDATE verified_admin_sessions SET expires_at = GREATEST(expires_at, ${expiresAt})
+      WHERE token_hash = ${tokenHash} AND expires_at > ${now} AND expires_at > NOW()
+      RETURNING token_hash
+    `;
+    return rows.length > 0;
+  },
+
+  async removeVerifiedAdminSession(tokenHash) {
+    await this.sql`DELETE FROM verified_admin_sessions WHERE token_hash = ${tokenHash}`;
   },
 
   async revokeSession(tokenHash) {

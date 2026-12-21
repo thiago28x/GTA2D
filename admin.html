@@ -79,7 +79,7 @@
 
     #online[hidden], #local-admin-links[hidden], #payments-tab[hidden],
     #create-test-user[hidden], #save-settings[hidden], #remote-admin-logout[hidden],
-    .setting[hidden], #remote-admin-note[hidden] { display: none; }
+    .top-links a[aria-disabled="true"] { opacity: .65; cursor: not-allowed; }
     #online {
       display: inline-flex;
       align-items: center;
@@ -401,17 +401,17 @@
 <body>
   <header>
     <h1>Admin<span class="dot">.</span><span class="sub">Turbo Vice</span></h1>
-    <span id="online">Online: …</span>
+    <span id="online" hidden>Online: …</span>
     <span id="server-version" role="status">Server version: checking</span>
     <button id="remote-admin-logout" type="button" hidden>Sign out of admin</button>
-    <nav class="top-links" id="local-admin-links" hidden>
+    <nav class="top-links" id="admin-links" hidden>
       <a href="landing.html" target="_blank" rel="noopener">← Landing</a>
-      <a href="map-editor.html" target="_blank" rel="noopener">Map editor</a>
+      <a id="map-editor-link" href="map-editor.html" target="_blank" rel="noopener">Map editor</a>
       <a href="npcs3d/index.html" target="_blank" rel="noopener">NPCs 3D</a>
       <a href="docs/npc-island-map.html" target="_blank" rel="noopener">NPC island map</a>
       <a href="cars3d/index.html" target="_blank" rel="noopener">Vehicles</a>
       <a href="/buildings3d/index.html" target="_blank" rel="noopener">Buildings editor</a>
-      <a href="/auto-shop/index.html" target="_blank" rel="noopener">Afterhours Mod Shop</a>
+      <a href="/customs/index.html" target="_blank" rel="noopener">Afterhours Mod Shop</a>
     </nav>
   </header>
   <section class="panel" id="remote-admin" hidden>
@@ -421,7 +421,6 @@
   </section>
   <main id="local-admin" hidden>
   <div id="msg"></div>
-  <p id="remote-admin-note" class="panel-desc" hidden>Manage players, islands, payments, and server capacity here. Live Login as applies to ordinary player accounts.</p>
   <nav class="tabs" role="tablist" aria-label="Admin sections">
     <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
     <button class="tab" id="payments-tab" role="tab" aria-controls="payments-panel" aria-selected="false">Payments</button>
@@ -567,8 +566,8 @@
           current room</small></label>
       <label class="setting">Colliders<input id="setting-colliders" placeholder="34" readonly><small>World colliders in
           the current room</small></label>
-      <label class="setting">HTTP<input id="setting-http" placeholder="http://127.0.0.1:3001" readonly></label>
-      <label class="setting">WS<input id="setting-ws" placeholder="ws://127.0.0.1:3001/ws" readonly></label>
+      <label class="setting">HTTP<input id="setting-http" readonly><small>Game HTTP endpoint</small></label>
+      <label class="setting">WS<input id="setting-ws" readonly><small>Game WebSocket endpoint</small></label>
     </div>
     <button id="save-settings" class="btn-primary" type="button">Save settings</button>
   </section>

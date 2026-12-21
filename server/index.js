@@ -479,7 +479,7 @@ export async function createGameServer(overrides = {}) {
     };
   }
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
-  const remoteAdmin = createRemoteAdmin({ googleClientId: config.googleClientId,
+  const remoteAdmin = createRemoteAdmin({ googleClientId: config.googleClientId, store,
     adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
@@ -713,7 +713,8 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/health") {
         const defaultStats = room.getStats();
         const totalPlayers = roomRegistry.getTotalPlayers();
-        const detailed = isDirectLocalRequest(req, srv) || Boolean(remoteAdmin.getAdmin(req, resolvePublicOrigin(req, url, config)));
+        const detailed = isDirectLocalRequest(req, srv) ||
+          Boolean(await remoteAdmin.getAdmin(req, resolvePublicOrigin(req, url, config)).catch(() => null));
         if (detailed) cors["Cache-Control"] = "private, no-store";
         if (!detailed) {
           return Response.json({ ok: true, players: totalPlayers }, { headers: cors });
@@ -757,9 +758,10 @@ export async function createGameServer(overrides = {}) {
         const ip = resolveClientIp(req, srv, config.trustProxy);
         const publicOrigin = resolvePublicOrigin(req, url, config);
         const isLocalRequest = isDirectLocalRequest(req, srv);
-        const needsAdmin = url.pathname.startsWith("/admin/") ||
+        const needsAdmin = (url.pathname.startsWith("/admin/") && !url.pathname.startsWith("/admin/session")) ||
           url.pathname === "/api/shop/report" || url.pathname === "/api/shop/grant";
-        const verifiedAdmin = needsAdmin ? remoteAdmin.getAdmin(req, publicOrigin, req.method !== "GET") : null;
+        const verifiedAdmin = !isLocalRequest && needsAdmin
+          ? await remoteAdmin.getAdmin(req, publicOrigin, req.method !== "GET") : null;
         const res =
           (await remoteAdmin.handle(req, url, publicOrigin)) ||
           (await authRoutes(req, url, cors, ip)) ||

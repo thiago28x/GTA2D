@@ -37,6 +37,22 @@
   var remoteLogout = document.getElementById("remote-admin-logout");
   var localAdmin = document.getElementById("local-admin");
   var onlineBadge = document.getElementById("online");
+  var adminLinks = document.getElementById("admin-links");
+  var editorLink = document.getElementById("map-editor-link");
+  if (!localAccess || config.localDev !== true) {
+    editorLink.removeAttribute("href");
+    editorLink.setAttribute("aria-disabled", "true");
+    editorLink.textContent = "Map editor (local editor only)";
+  }
+  function applySettings(values) {
+    var http = new URL(API);
+    var ws = new URL("/ws", http);
+    ws.protocol = http.protocol === "https:" ? "wss:" : "ws:";
+    Object.keys(settingsFields).forEach(function (k) {
+      var fallback = k === "http" ? http.origin : k === "ws" ? ws.href : "";
+      settingsFields[k].value = values[k] == null ? fallback : values[k];
+    });
+  }
   var gsi, openingGate = false;
   async function session(method, path, body) {
     return fetch(API + "/admin/session" + (path || ""), {
@@ -64,6 +80,7 @@
     window.__adminOk = false;
     gate.hidden = false;
     localAdmin.hidden = true;
+    adminLinks.hidden = true;
     remoteLogout.hidden = true;
     onlineBadge.hidden = true;
     rowsEl.replaceChildren();
@@ -96,15 +113,25 @@
     window.__adminOk = true;
     gate.hidden = true;
     localAdmin.hidden = false;
-    remoteLogout.hidden = localAccess;
+    remoteLogout.hidden = false;
+    remoteLogout.disabled = localAccess;
+    if (localAccess) remoteLogout.title = "Direct local admin does not use a sign-in session.";
     onlineBadge.hidden = false;
-    if (localAccess) document.getElementById("local-admin-links").hidden = false;
+    adminLinks.hidden = false;
     load();
     pollLoad();
   }
   if (!localAccess) {
-    ["http", "ws"].forEach(function (field) { settingsFields[field].closest("label").hidden = true; });
-    document.getElementById("remote-admin-note").hidden = false;
+    // The first visit and occasional checks while open roll the secure cookie
+    // forward; a failed network request never signs the browser out by itself.
+    function refreshAdminSession() {
+      if (!window.__adminOk || document.hidden) return;
+      session("GET", "").then(function (response) {
+        if (response.status === 401) showRemoteGate("Your admin session expired. Sign in again.");
+      }).catch(function () {});
+    }
+    setInterval(refreshAdminSession, 4 * 60 * 60 * 1000);
+    document.addEventListener("visibilitychange", refreshAdminSession);
     remoteLogout.onclick = async function () {
       try {
         var response = await session("DELETE", "");
@@ -152,13 +179,18 @@
     } });
   }
 
-  function missionPicker(u) {
+  function missionPicker(u, available) {
     var details = el("details", {}, [el("summary", { textContent: "Jump to mission" })]);
     var select = el("select", { ariaLabel: "Mission for " + u.username, disabled: true });
     var status = el("small", { textContent: "" });
     var path = "/admin/users/" + encodeURIComponent(u.id) + "/playtest-mission", choices;
     var button = el("button", { type: "button", textContent: "Start fresh", disabled: true });
     details.append(select, button, status);
+    if (!available) {
+      details.firstElementChild.textContent = "Jump to mission (local playtest only)";
+      status.textContent = "Start the local mission test server to use this tool. It does not change live story progress.";
+      return details;
+    }
     details.ontoggle = function () {
       if (!details.open) return;
       select.disabled = button.disabled = true;
@@ -219,7 +251,12 @@
         location.href = b.user && !b.user.onboarded ? "setup.html" : "lobby.html";
       }).catch(function (e) { say(e.message); loginAs.disabled = false; });
     } });
-    if (localAccess || u.role === "player") actions.appendChild(loginAs);
+    if (!localAccess && u.role !== "player") {
+      loginAs.disabled = true;
+      loginAs.title = "The live console can only log in as ordinary player accounts.";
+      loginAs.textContent = "Login as... (players only)";
+    }
+    actions.appendChild(loginAs);
     actions.appendChild(act("Save", function () {
       return api("PATCH", "/admin/users/" + u.id, {
         username: name.value.trim(), level: Number(level.value), avatar: avatar.value.trim(),
@@ -240,7 +277,7 @@
     }, "btn-danger"));
     actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
     actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
-    if (canJumpMissions) actions.appendChild(missionPicker(u));
+    actions.appendChild(missionPicker(u, canJumpMissions));
     tr.appendChild(actions);
     return tr;
   }
@@ -326,9 +363,7 @@
       return loadAnalytics();
     }).then(function () {
       return api("GET", "/admin/settings").then(function (settings) {
-        Object.keys(settingsFields).forEach(function (k) {
-          if (settingsFields[k]) settingsFields[k].value = settings[k] == null ? "" : settings[k];
-        });
+        applySettings(settings);
         document.getElementById("online").textContent = "Online: " + (settings.players != null ? settings.players : "?");
       });
     }).catch(function (e) { say(e.message); });

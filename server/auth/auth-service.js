@@ -5,7 +5,9 @@ import { verifyGoogleIdToken } from "./providers/google-oidc.js";
 import { cleanAttribution } from "../db/analytics-store.js";
 import { isReservedUsername } from "../../shared/reserved-usernames.js";
 
-const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
+const SESSION_TTL_MS = 90 * DAY_MS;
+const SESSION_RENEW_WHEN_UNDER_MS = SESSION_TTL_MS - DAY_MS;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
@@ -271,7 +273,11 @@ export function createAuthService({
     /** Returns the user for a valid, non-banned session token, else null. */
     async authenticate(token) {
       if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
-      const user = await store.getSessionUser(await hashToken(token));
+      const now = Date.now();
+      const user = await store.getSessionUser(await hashToken(token), {
+        renewBefore: new Date(now + SESSION_RENEW_WHEN_UNDER_MS),
+        expiresAt: new Date(now + SESSION_TTL_MS),
+      });
       if (!user || user.banned) return null;
       return user;
     },
