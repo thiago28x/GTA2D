@@ -25,6 +25,13 @@ import { BUILDING_CATALOG_CATEGORIES, buildingCatalogCategory } from "./recipes.
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
 import { buildHarborAsset } from "./archetypes/rustHarbor.js";
 import { HARBOR_SHELVES, harborShelfLabel } from "../game3d/editor-menu-groups.js";
+import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
+import { buildMangroveAsset } from "./archetypes/mangroveBay.js";
+import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from "./house-details.js";
+import { PIER_PRESETS } from "../shared/island-math.js";
+import { createPierObject } from "../game3d/pier.js";
+import { createBoatRamp } from "../game3d/boat-ramp.js";
+import { createBoatHull } from "./archetypes/redbanMarina.js";
 import * as THREE from "three";
 
 const canvas = document.getElementById("viewport");
@@ -154,6 +161,51 @@ for (const cat of BUILDING_CATALOG_CATEGORIES) {
     els.buildingMenuList.appendChild(categoryEl);
   }
 }
+// Remaining editor catalogs that were also missing here: Mangrove Bay,
+// detailed-home variants, and piers/docks.
+function addViewerGroup(label, items) {
+  if (!items.length) return;
+  const groupEl = document.createElement("optgroup");
+  groupEl.label = label;
+  const categoryEl = document.createElement("section");
+  categoryEl.className = "building-menu-category";
+  const headingEl = document.createElement("h3");
+  headingEl.textContent = `${label} (${items.length})`;
+  const listEl = document.createElement("div");
+  listEl.className = "building-menu-list";
+  categoryEl.append(headingEl, listEl);
+  for (const { value, text } of items) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = text;
+    groupEl.appendChild(opt);
+    const buildingButton = document.createElement("button");
+    buildingButton.type = "button";
+    buildingButton.dataset.building = value;
+    buildingButton.textContent = text;
+    buildingButton.addEventListener("click", () => {
+      els.presetSelect.value = value;
+      els.presetSelect.dispatchEvent(new Event("change"));
+    });
+    listEl.appendChild(buildingButton);
+  }
+  els.presetSelect.appendChild(groupEl);
+  els.buildingMenuList.appendChild(categoryEl);
+}
+addViewerGroup("Mangrove Bay",
+  Object.entries(MANGROVE_ASSETS).map(([id, spec]) => ({ value: `mb:${id}`, text: spec.name })));
+addViewerGroup("Detailed homes",
+  Object.entries(PRESETS)
+    .filter(([, base]) => DETAILED_HOME_ARCHETYPES.has(base.archetype))
+    .map(([key, base]) => ({
+      value: `detailed:${key}`,
+      text: base.label + (base.npcProperty ? " · NPC property" : " (detailed)"),
+    })));
+addViewerGroup("Piers & Docks", [
+  ...Object.entries(PIER_PRESETS).map(([type, spec]) => ({ value: type, text: spec.label })),
+  { value: "dock:boatRamp", text: "Concrete Boat Launch" },
+  { value: "dock:skiff", text: "Moored Fishing Skiff (decorative)" },
+]);
 els.presetSelect.value = "ref6";
 
 function setBuildingMenuOpen(isOpen) {
@@ -376,12 +428,16 @@ function clearProp() {
   }
 }
 
-let currentHarbor = null; // { id, spec, seed } while a Rust Harbor asset shows
+let currentHarbor = null; // { prefix, id, spec, seed, label, build } spec-built asset
 
-function showHarbor(id, seed = 1) {
-  const spec = HARBOR_ASSETS[id];
+function showHarbor(prefix, id, seed = 1) {
+  const spec = prefix === "mb" ? MANGROVE_ASSETS[id] : HARBOR_ASSETS[id];
   if (!spec) return;
-  currentHarbor = { id, spec, seed };
+  currentHarbor = {
+    prefix, id, spec, seed,
+    label: prefix === "mb" ? "Mangrove Bay" : harborShelfLabel(spec.kind),
+    build: prefix === "mb" ? buildMangroveAsset : buildHarborAsset,
+  };
   clearProp();
   els.propSelect.value = "";
   if (currentBuild) renderer.scene.remove(currentBuild.group);
@@ -401,7 +457,7 @@ function showHarbor(id, seed = 1) {
   );
   slab.position.y = -0.07;
   slab.receiveShadow = true;
-  display.add(slab, buildHarborAsset(spec, seed));
+  display.add(slab, currentHarbor.build(spec, seed));
   display.add(scaleReferenceNpc.group);
   scaleReferenceNpc.group.position.set(spec.w / 2 + 1.2, 0, spec.d / 2 + 1.2);
   currentProp = display;
@@ -409,7 +465,47 @@ function showHarbor(id, seed = 1) {
   renderer.scene.add(display);
   fitViewToBounds(new THREE.Box3().setFromObject(display));
   els.seedInput.value = seed;
-  els.title.textContent = `${spec.name} — ${harborShelfLabel(spec.kind)}`;
+  els.title.textContent = `${spec.name} — ${currentHarbor.label}`;
+}
+
+function showDock(value) {
+  currentHarbor = null;
+  clearProp();
+  els.propSelect.value = "";
+  if (currentBuild) renderer.scene.remove(currentBuild.group);
+  syncExteriorMotion();
+  setVisible(els.scaleSection, false);
+  setVisible(els.signSection, false);
+  els.paletteSelect.disabled = true;
+  const display = new THREE.Group();
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(34, 26),
+    new THREE.MeshLambertMaterial({ color: "#3a919c" }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -0.35;
+  water.receiveShadow = true;
+  display.add(water);
+  let label, model;
+  if (PIER_PRESETS[value]) {
+    const spec = PIER_PRESETS[value];
+    model = createPierObject(spec.length, spec.width);
+    label = spec.label;
+  } else if (value === "dock:boatRamp") {
+    model = createBoatRamp();
+    label = "Concrete Boat Launch";
+  } else {
+    model = createBoatHull({ length: 3.6, beam: 1.22, hullColor: "#ded9be",
+      trimColor: "#45796f", deckColor: "#9f8159" });
+    label = "Moored Fishing Skiff (decorative)";
+  }
+  display.add(model);
+  display.add(scaleReferenceNpc.group);
+  scaleReferenceNpc.group.position.set(3.2, 0, 3.2);
+  currentProp = display;
+  parkingPreview.refresh();
+  renderer.scene.add(display);
+  fitViewToBounds(new THREE.Box3().setFromObject(model)
+    .expandByVector(new THREE.Vector3(1.2, 0.2, 1.2)));
+  els.title.textContent = `${label} — Piers & Docks`;
 }
 
 function showProp(id) {
@@ -519,10 +615,28 @@ els.saveBuildingScaleBtn.addEventListener("click", () => {
 
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
-  if (key.startsWith("rh:")) {
+  if (key.startsWith("rh:") || key.startsWith("mb:")) {
     studioParkingPreset = null;
     syncBuildingMenuSelection(key);
-    showHarbor(key.slice(3), Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    showHarbor(key.slice(0, 2), key.slice(3), Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    return;
+  }
+  if (key.startsWith("pier:") || key.startsWith("dock:")) {
+    studioParkingPreset = null;
+    syncBuildingMenuSelection(key);
+    showDock(key);
+    return;
+  }
+  if (key.startsWith("detailed:")) {
+    const baseKey = key.slice("detailed:".length);
+    studioParkingPreset = baseKey;
+    currentRecipe = detailHouseRecipe(PRESETS[baseKey],
+      Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    loadSavedBuildingScale(currentRecipe, key);
+    syncBuildingMenuSelection(key);
+    syncUIFromRecipe(currentRecipe);
+    rebuildHouse();
+    els.title.textContent = `${currentRecipe.label} (detailed)`;
     return;
   }
   studioParkingPreset = key;
@@ -565,11 +679,16 @@ els.signTextInput.addEventListener("input", () => {
 
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
-  if (currentHarbor) { showHarbor(currentHarbor.id, seed); return; }
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); return; }
+  if (els.presetSelect.value.startsWith("detailed:")) {
+    els.seedInput.value = seed;
+    els.presetSelect.dispatchEvent(new Event("change"));
+    return;
+  }
   const modelScale = currentRecipe.modelScale ?? 1;
   const curated = curatedHomePalettes(currentRecipe);
   if (curated) {
-    currentRecipe = seedCuratedHome(PRESETS[els.presetSelect.value], seed);
+    currentRecipe = seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed);
     currentRecipe.modelScale = modelScale;
     syncUIFromRecipe(currentRecipe);
     rebuildHouse();
@@ -599,10 +718,14 @@ els.randomAnyBtn.addEventListener("click", () => {
 
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
-  if (currentHarbor) { showHarbor(currentHarbor.id, seed); return; }
+  if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed); return; }
+  if (els.presetSelect.value.startsWith("detailed:")) {
+    els.presetSelect.dispatchEvent(new Event("change"));
+    return;
+  }
   const modelScale = currentRecipe.modelScale ?? 1;
   currentRecipe = curatedHomePalettes(currentRecipe)
-    ? seedCuratedHome(PRESETS[els.presetSelect.value], seed)
+    ? seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed)
     : currentRecipe.burger?.format === "express" || currentRecipe.archetype === "floridaSuburban"
       ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
@@ -664,7 +787,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
 
 els.copyJsonBtn.addEventListener("click", async () => {
   const json = currentHarbor
-    ? JSON.stringify({ assetType: `house:rh-${currentHarbor.id}`, ...currentHarbor.spec }, null, 2)
+    ? JSON.stringify({ assetType: `house:${currentHarbor.prefix}-${currentHarbor.id}`, ...currentHarbor.spec }, null, 2)
     : JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
   try {
     await navigator.clipboard.writeText(json);
