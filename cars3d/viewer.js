@@ -5,6 +5,7 @@ import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
 import { stepHelicopter } from "../shared/helicopter-physics.js";
+import { canVehicleWheelie } from "../shared/vehicle-physics.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
@@ -406,6 +407,9 @@ CAR_ORDER.forEach((carId, idx) => {
     _heliPitch: 0,
     _heliRoll: 0,
   };
+  if (canVehicleWheelie(spec)) {
+    entryObj.suspension.setWheeliePivotFromWheels(built.wheels);
+  }
   entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
   const bikeSpec = BIKE_LIGHT_RIGS[carId];
   if (bikeSpec) {
@@ -762,6 +766,8 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.bounceVel = 0;
   entry.suspension.steerVisual = 0;
   entry.suspension.kickstandT = 0;
+  entry.suspension.wheelie = 0;
+  entry.suspension.wheelieVel = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   for (const door of entry.doors || []) {
     door.open = door.target = 0;
@@ -909,10 +915,12 @@ function stepStudioDrive(entry, dt) {
   }
 
   const absSpeed = Math.abs(entry.speed);
+  const wheelie = driveKeys.sprint && canVehicleWheelie(entry);
   if (steer !== 0 && absSpeed > 0.08) {
     const dir = entry.speed >= 0 ? 1 : -1;
     const speedFactor = Math.min(1, 0.35 + absSpeed / 8);
-    entry.heading += steer * turnRate * speedFactor * dir * dt;
+    const wheelieTurnScale = entry.suspension.wheelie > 0.15 ? 0.72 : 1;
+    entry.heading += steer * turnRate * speedFactor * wheelieTurnScale * dir * dt;
   }
 
   // Stay on the 680x640 lot (centred at x=19, z=0), with a small margin.
@@ -932,6 +940,7 @@ function stepStudioDrive(entry, dt) {
     steer,
     throttle,
     brake: driveKeys.brake,
+    wheelie,
   });
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   entry.suspension.animateWheels(entry.wheels, entry.speed, dt);
@@ -1117,7 +1126,9 @@ function focusTarget(val) {
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
         ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • P performance • T test track • Drag orbit • Right-drag pan • Wheel zoom"
-        : "WASD / Arrows drive into brick wall • Space brake • R reset • P performance" +
+        : "WASD / Arrows drive into brick wall • Space brake" +
+          (canVehicleWheelie(entry) ? " • Shift wheelie" : "") +
+          " • R reset • P performance" +
           (entry.doors?.length ? " • F doors" : "") +
           " • Drag orbit • Right-drag pan • Wheel zoom";
     }

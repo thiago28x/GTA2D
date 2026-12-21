@@ -26,6 +26,32 @@ export class VehicleSuspension {
     this.rumblePhase = Math.random() * Math.PI * 2;
     this.steerVisual = 0;
     this.kickstandT = 0;
+    this.wheelie = 0;
+    this.wheelieVel = 0;
+    this.wheeliePhase = 0;
+    this.wheeliePivot = opts.wheeliePivot ?? null;
+  }
+
+  /**
+   * Extracts rear wheel geometry `{ rearX, rearR }` from `cars3d` wheel entries
+   * so wheelie pitch keeps the rear tire planted tangent to the road.
+   */
+  setWheeliePivotFromWheels(wheels) {
+    if (!Array.isArray(wheels)) {
+      this.wheeliePivot = null;
+      return null;
+    }
+    const rear = wheels.find((w) => w && !w.isFront);
+    const pos = rear?.pivot?.position || rear?.mesh?.position;
+    if (!pos || !Number.isFinite(pos.x) || pos.x >= 0) {
+      this.wheeliePivot = null;
+      return null;
+    }
+    this.wheeliePivot = {
+      rearX: pos.x,
+      rearR: Math.max(0.12, Number(rear.radius) || Math.max(0.12, pos.y || 0.28)),
+    };
+    return this.wheeliePivot;
   }
 
   /**
@@ -45,10 +71,10 @@ export class VehicleSuspension {
    * - Positive `roll`  = body leans RIGHT (steering left)
    * - Negative `roll`  = body leans LEFT (steering right)
    */
-  update(dt, { speed = 0, prevSpeed = 0, steer = 0, throttle = 0, brake = false } = {}) {
+  update(dt, { speed = 0, prevSpeed = 0, steer = 0, throttle = 0, brake = false, wheelie = false } = {}) {
     const step = clamp(Number(dt) || 0, 0, 0.06);
     if (step === 0) {
-      return { pitch: this.pitch, roll: this.roll, bounceY: this.bounceY };
+      return { pitch: this.pitch, roll: this.roll, bounceY: this.bounceY, wheelie: this.wheelie };
     }
 
     const absSpeed = Math.abs(speed);
@@ -63,17 +89,37 @@ export class VehicleSuspension {
     }
     targetPitch = clamp(targetPitch, -0.22, 0.2);
 
+    // Target wheelie angle: nose-up ~32 deg when holding wheelie while moving forward
+    const wantWheelie = Boolean(wheelie) && !brake && speed > 1.0;
+    const wheelieSpeedScale = wantWheelie ? clamp((speed - 1.0) / 4.0, 0.35, 1.0) : 0;
+    this.wheeliePhase += step * 5.2;
+    const wheelieWobble = wantWheelie ? Math.sin(this.wheeliePhase) * 0.022 * wheelieSpeedScale : 0;
+    const targetWheelie = wantWheelie ? 0.56 * wheelieSpeedScale + wheelieWobble : 0;
+
     // Target roll: lean outward into corners proportional to steer & speed
     const speedNorm = Math.min(1.25, absSpeed / 16);
     const dir = speed >= -0.2 ? 1 : -1;
     const targetRoll = clamp(steer * speedNorm * dir * this.rollGain * (brake ? 1.25 : 1.0), -0.26, 0.26);
 
+    // Integrate base suspension pitch separately from wheelie pitch so normal bumps still work
+    let basePitch = this.pitch - this.wheelie;
+
     // Spring-damper integration (2 substeps for rock-solid stability)
     const subDt = step * 0.5;
+    const wStiff = targetWheelie > this.wheelie ? 34 : 42;
+    const wDamp = targetWheelie > this.wheelie ? 9.0 : 10.5;
     for (let i = 0; i < 2; i++) {
-      const pAcc = (targetPitch - this.pitch) * this.stiffness - this.pitchVel * this.damping;
+      const pAcc = (targetPitch - basePitch) * this.stiffness - this.pitchVel * this.damping;
       this.pitchVel += pAcc * subDt;
-      this.pitch += this.pitchVel * subDt;
+      basePitch += this.pitchVel * subDt;
+
+      const wAcc = (targetWheelie - this.wheelie) * wStiff - this.wheelieVel * wDamp;
+      this.wheelieVel += wAcc * subDt;
+      this.wheelie += this.wheelieVel * subDt;
+      if (this.wheelie < 0) {
+        this.wheelie = 0;
+        if (this.wheelieVel < 0) this.wheelieVel = 0;
+      }
 
       const rAcc = (targetRoll - this.roll) * this.stiffness - this.rollVel * this.damping;
       this.rollVel += rAcc * subDt;
@@ -84,7 +130,9 @@ export class VehicleSuspension {
       this.bounceY += this.bounceVel * subDt;
     }
 
-    this.pitch = clamp(this.pitch, -0.28, 0.28);
+    basePitch = clamp(basePitch, -0.28, 0.28);
+    this.wheelie = clamp(this.wheelie, 0, 0.68);
+    this.pitch = basePitch + this.wheelie;
     this.roll = clamp(this.roll, -0.32, 0.32);
     this.bounceY = clamp(this.bounceY, -0.06, 0.16);
 
@@ -99,7 +147,19 @@ export class VehicleSuspension {
       pitch: this.pitch,
       roll: this.roll,
       bounceY: this.bounceY + rumble,
+      wheelie: this.wheelie,
     };
+  }
+
+  /**
+   * Computes vertical lift needed so the rear wheel stays tangent to the ground
+   * when pitching nose-up around local origin during a wheelie.
+   */
+  getWheelieLiftY() {
+    if (this.wheelie <= 0.0005 || !this.wheeliePivot) return 0;
+    const { rearX, rearR } = this.wheeliePivot;
+    if (rearX >= 0) return 0;
+    return -rearX * Math.sin(this.wheelie) + rearR * (1 - Math.cos(this.wheelie));
   }
 
   /**
@@ -109,7 +169,7 @@ export class VehicleSuspension {
    */
   applyToMesh(meshGroup, localForwardAxis = "x") {
     if (!meshGroup) return;
-    const liftY = Math.max(-0.04, this.bounceY);
+    const liftY = Math.max(-0.04, this.bounceY) + this.getWheelieLiftY();
     meshGroup.position.y = liftY;
 
     if (localForwardAxis === "x") {
@@ -129,6 +189,7 @@ export class VehicleSuspension {
   animateWheels(wheels, speed, dt) {
     if (!wheels || wheels.length === 0) return;
     const step = clamp(Number(dt) || 0, 0, 0.06);
+    const airborneFront = this.wheelie > 0.12;
     for (let i = 0; i < wheels.length; i++) {
       const w = wheels[i];
       if (!w) continue;
@@ -137,7 +198,8 @@ export class VehicleSuspension {
       }
       if (w.mesh) {
         const r = Math.max(0.12, w.radius || 0.24);
-        w.mesh.rotation.z -= (speed * step) / r;
+        const wheelSpeed = w.isFront && airborneFront ? speed * 0.3 : speed;
+        w.mesh.rotation.z -= (wheelSpeed * step) / r;
       }
     }
   }

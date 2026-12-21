@@ -42,6 +42,17 @@ export function isTwoWheeler(vehicleOrSpec) {
 }
 
 /**
+ * Returns true if the vehicle is a two-wheeled bike that can perform a wheelie
+ * (all motorcycles and bicycles except the heavy Hardly-Davidson Cruiser).
+ */
+export function canVehicleWheelie(vehicleOrSpec) {
+  if (!vehicleOrSpec) return false;
+  const id = vehicleOrSpec.carId ?? vehicleOrSpec.spec?.id ?? vehicleOrSpec.id;
+  if (id === "harleyCruiser") return false;
+  return isTwoWheeler(vehicleOrSpec);
+}
+
+/**
  * Returns true if the vehicle is currently driven by a player.
  */
 export function isPlayerDrivenVehicle(vehicle) {
