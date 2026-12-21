@@ -1117,8 +1117,14 @@ function carFocusZoom(entry) {
   return size > 3.5 ? 1.8 : size > 2.4 ? 2.6 : 3.3;
 }
 
+const LAST_CAR_KEY = "cars3d.lastCar";
+
 function focusTarget(val) {
   els.focusSelect.value = val;
+  try {
+    window.localStorage.setItem(LAST_CAR_KEY,
+      val === "all" ? "all" : carEntries[Number(val)]?.carId ?? "all");
+  } catch { /* private mode */ }
   document.querySelectorAll(".car-chip").forEach((chip) => {
     const selected = chip.dataset.carIndex === val;
     chip.classList.toggle("active", selected);
@@ -1310,7 +1316,13 @@ window.addEventListener("resize", () => {
   else renderer.render();
 });
 
-focusTarget("all");
+{
+  let lastCar = null;
+  try { lastCar = window.localStorage.getItem(LAST_CAR_KEY); } catch { /* private mode */ }
+  const lastIdx = lastCar && lastCar !== "all"
+    ? carEntries.findIndex((e) => e.carId === lastCar) : -1;
+  focusTarget(lastIdx >= 0 ? String(lastIdx) : "all");
+}
 renderer.render();
 
 let lastFrameAt = performance.now();
