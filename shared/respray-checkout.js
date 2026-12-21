@@ -4,6 +4,7 @@ import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { isRoadMissionCar } from "./missions.js";
 import { resprayGarage } from "./pay-n-spray-location.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
+import { canBuyResprayPaint, getResprayPaintById, installedPaintFinish, resprayMenuPrices, withResprayFinish } from "./respray-paints.js";
 
 export const RESPRAY_PRICE = 100;
 export const RESPRAY_RADIUS = 4.2;
@@ -113,14 +114,13 @@ export function createResprayCheckout(room) {
       active.set(player.id, q);
     }
     return { ok: true, quoteId: q.id, vehicleId: q.car.netId, color: paintOverride(q.car),
-      price: check.story ? 0 : RESPRAY_PRICE, story: check.story };
+      finish: installedPaintFinish(q.car.upgrades), price: check.story ? 0 : RESPRAY_PRICE,
+      prices: resprayMenuPrices(check.story, q.car.modelId), story: check.story };
   }
 
   async function confirm(player, message) {
-    const quoteId = message?.quoteId, color = message?.color;
-    if (typeof quoteId !== "string" || !QUOTE_ID.test(quoteId) || typeof color !== "string" || !CSS_COLOR.test(color))
-      return failure("INVALID_SELECTION");
-    const normalized = color.toLowerCase();
+    const quoteId = message?.quoteId;
+    if (typeof quoteId !== "string" || !QUOTE_ID.test(quoteId)) return failure("INVALID_SELECTION");
     const q = active.get(player.id);
     if (!q || q.id !== quoteId) {
       if (Date.now() - (player.resprayReplayAt ?? 0) < 450) return failure("QUOTE_EXPIRED");
@@ -128,7 +128,7 @@ export function createResprayCheckout(room) {
       const meta = await room.store.getResprayReceipt?.(player.id, key(player, quoteId));
       // A durable replay only reports the old sale. It must never repaint
       // another vehicle, even if a later room happens to reuse a network ID.
-      return meta ? { ok: true, ...meta, price: RESPRAY_PRICE, story: false, quoteId, money: player.money, replay: true }
+      return meta ? { ok: true, price: RESPRAY_PRICE, finish: "stock", ...meta, story: false, quoteId, money: player.money, replay: true }
         : failure("QUOTE_EXPIRED");
     }
     if (q.receipt) return { ...q.receipt, money: player.money, replay: true };
@@ -138,13 +138,16 @@ export function createResprayCheckout(room) {
     if (!check.ok) return check;
     if (check.car !== q.car || check.run !== q.run) return failure("VEHICLE_CHANGED");
 
+    const paint = getResprayPaintById(message?.paintId);
+    if (!canBuyResprayPaint(paint, check.story, q.car.modelId)) return failure("INVALID_SELECTION");
     const vehicleId = q.car.netId;
-    const price = check.story ? 0 : RESPRAY_PRICE;
-    const receipt = { ok: true, quoteId, color: normalized, vehicleId, price, story: check.story };
+    const price = check.story ? 0 : paint.price;
+    const { color, finish } = paint;
+    const receipt = { ok: true, quoteId, paintId: paint.id, color, finish, vehicleId, price, story: check.story };
     if (check.story) {
       const sms = { id: "travis-respray:" + quoteId, npcId: "travis-philips", sender: "Travis", text: TRAVIS_SMS };
       restore(player, q.car, true);
-      check.run.travis.selectedPaint = normalized;
+      check.run.travis.selectedPaint = color;
       check.run.travis.respraySms = sms;
       q.receipt = { ...receipt, sms, money: player.money };
       room.missions?.publish(player);
@@ -157,13 +160,13 @@ export function createResprayCheckout(room) {
             playerId: player.id,
             vehicleId: car.ownedVehicleId,
             price,
-            color: normalized,
+            color, finish, paintId: paint.id,
             idempotencyKey: key(player, quoteId),
             netId: vehicleId,
           })
         : await room.store.applyEconomyTx({
             playerId: player.id, idempotencyKey: key(player, quoteId), deltaMoney: -price,
-            reason: "pay_n_spray", meta: { color: normalized, vehicleId },
+            reason: "pay_n_spray", meta: { color, finish, price, paintId: paint.id, vehicleId },
           });
       if (!tx.ok) return failure(tx.error ?? "PAYMENT_FAILED");
       player.money = tx.money;
@@ -171,8 +174,8 @@ export function createResprayCheckout(room) {
       if (connected) connected.money = tx.money;
       if (!tx.idempotentReplay) room.bumpStat?.(player, "resprays");
       if (!tx.idempotentReplay && room.vehicles.get(vehicleId) === car) {
-        car.colorHex = normalized;
-        if (car.upgrades?.build) car.upgrades.build.options.paint = "stock";
+        car.colorHex = color;
+        car.upgrades = withResprayFinish(car.upgrades, finish);
         if (!car.damage?.exploded) restore(player, car, true);
         for (const p of room.players.values()) {
           p.knownVehicleNetIds.delete(vehicleId);

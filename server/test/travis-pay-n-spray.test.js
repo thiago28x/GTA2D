@@ -22,7 +22,7 @@ import {
   withTravisOpeningAssets, travisOpeningLocations,
 } from "../../shared/travis-opening-layout.js";
 
-const CHOSEN = "#ad438e";
+const CHOSEN = "#f063b8";
 const send = (socket, packet) => socket.send(JSON.stringify(packet));
 
 function receive(socket, match, label, ms = 6500) {
@@ -211,7 +211,7 @@ test("only Jake's car can be repainted and handed off; Redban's offer survives t
     expect(await quoted).toMatchObject({ ok: true, price: 0, story: true, vehicleId: id });
     expect(phases).toHaveLength(0);
     const confirmed = receive(socket, p => p.type === S2C.RESPRAY_RESULT && p.phase === "confirm", "story paint confirmation");
-    send(socket, { type: C2S.RESPRAY_CONFIRM, quoteId, color: CHOSEN });
+    send(socket, { type: C2S.RESPRAY_CONFIRM, quoteId, paintId: "pink" });
     const respray = await confirmed;
     expect(respray).toMatchObject({ ok: true, price: 0, color: CHOSEN, vehicleId: id,
       sms: { sender: "Travis", text: "this guy owes me a favor, paint job is already paid" } });

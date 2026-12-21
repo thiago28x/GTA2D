@@ -3,6 +3,7 @@ import { buildShowModelOpeningDoors } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { selectCloseupVehicles } from "./closeup-vehicle-selection.js";
+import { installedPaintFinish } from "../shared/respray-paints.js";
 
 const supports = id => Object.hasOwn(PROFILES, id);
 const BUILD_INTERVAL = 0.11;
@@ -17,7 +18,7 @@ export class VehicleCloseups {
     const base = vehicle.bodyGroup?.parent;
     if (!base || base.parent !== vehicle.group) return false;
     const setup = vehicle.upgrades?.build;
-    const model = setup ? buildRoadCustoms(vehicle.carId,setup,vehicle.colorHex) : buildStockShowCar(vehicle.carId, { color: vehicle.colorHex, lights: false, decal: vehicle.appearanceDecal, wing: vehicle.appearanceWing });
+    const model = setup ? buildRoadCustoms(vehicle.carId,setup,vehicle.colorHex) : buildStockShowCar(vehicle.carId, { color: vehicle.colorHex, lights: false, decal: vehicle.appearanceDecal, wing: vehicle.appearanceWing, coating: installedPaintFinish(vehicle.upgrades) });
     if (!model) return false;
     model.group.name = "RemodeledVehicleCloseup";
     model.group.rotation.y = -Math.PI / 2;

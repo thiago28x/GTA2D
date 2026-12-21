@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { roadFinishSettings } from "./paint-finish.js";
 import { createElCaminoBody, createRallyWheelTexture } from "./el-camino.js";
 import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import {
@@ -735,10 +736,12 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   const wheels = [];
   const isCaminbro = spec.id === "elCamino";
   const isAirboat = spec.id === "airboat";
+  const finish = options.finish && options.finish !== "stock" ? roadFinishSettings(options.finish) : null;
+  const bodyMaterial = map => finish ? new THREE.MeshPhysicalMaterial({map, ...finish}) : createPixelMaterial(map);
 
   // 1. A real recessed cargo bed needs its own shell instead of a solid extrusion.
   if (isCaminbro) {
-    bodyGroup.add(createElCaminoBody(spec, textures, undefined, options.decal));
+    bodyGroup.add(createElCaminoBody(spec, textures, finish ? {finish} : undefined, options.decal));
   } else if (isAirboat) {
     buildEvergladesAirboat(bodyGroup, spec.palette.body);
   } else {
@@ -747,7 +750,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
     textures.push(sideTex, wrapTex);
     bodyGroup.add(createExtrudedCarBody(
       spec.profilePoints, spec.width,
-      createPixelMaterial(sideTex), createPixelMaterial(wrapTex), spec.shaping
+      bodyMaterial(sideTex), bodyMaterial(wrapTex), spec.shaping
     ));
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import map from "../../data/island-maps/vice-key-1.json" with { type: "json" };
 import { WAKE_CRASH_AT, WAKE_CRASH_SPEED, WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "../../game3d/wake-crash-stage.js";
 import { WAKE_TRAILER_ID, wakeUpBrokeLocations } from "../../shared/wake-up-broke.js";
+import { PRESETS } from "../../buildings3d/recipes.js";
 
 function verifyStrikesTrailer(region, { rearLocal = -3.12, halfWidth = 5.2 } = {}) {
   const trailer = region.objects.find(({ id }) => id === WAKE_TRAILER_ID);
@@ -26,7 +27,8 @@ describe("Wake Up Broke trailer staging", () => {
     const upgraded = structuredClone(map);
     const trailer = upgraded.objects.find(({ id }) => id === WAKE_TRAILER_ID);
     trailer.assetType = "house:travis_motorhome_70s";
-    verifyStrikesTrailer(upgraded, { rearLocal: -2.0, halfWidth: 4.3 });
+    const scale = PRESETS.travis_motorhome_70s.modelScale;
+    verifyStrikesTrailer(upgraded, { rearLocal: -2.0 * scale, halfWidth: 4.3 * scale });
   });
   test("the crash follows the trailer when its saved position, rotation and scale change", () => {
     const moved = structuredClone(map);

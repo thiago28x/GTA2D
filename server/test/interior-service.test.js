@@ -5,7 +5,7 @@ import { GameRoom } from "../../shared/room.js";
 import { getNpc, NPC_TIER } from "../../shared/npc-registry.js";
 import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
 import { INTERIOR_TYPES, interiorRoom, SHOP_COUNTER, STOCKROOM } from "../../shared/interiors.js";
-import { interactionAt, routinePose } from "../../shared/interior-life.js";
+import { guestLines, interactionAt, routinePose } from "../../shared/interior-life.js";
 import { createVisit } from "../../shared/interior-service.js";
 import { canPlayerMoveTo } from "../../shared/player-physics.js";
 import { selectWeapon } from "../../shared/weapons.js";
@@ -205,11 +205,34 @@ test("PostgreSQL serializes competing weapon purchases and saves a look with pay
 test("Salty Parrot uses four distinct bikini presets including the bartender", () => {
   const {cast} = createVisit("tikiBar","parrot");
   expect(cast[0].routine).toBe("pour");
-  expect(new Set(cast.map(actor => actor.presetId)).size).toBe(4);
-  for (const actor of cast) {
+  const originalCast = cast.filter(actor => actor.routine !== "dance");
+  expect(new Set(originalCast.map(actor => actor.presetId)).size).toBe(4);
+  for (const actor of originalCast) {
     expect(NPC_PRESETS_BY_ID[actor.presetId]).toMatchObject({
       body:"glam", topStyle:"bikiniTop", bottomStyle:"bikiniBottom",
     });
+  }
+});
+
+test("bar dance spots fit between furniture and preserve other interior routines", () => {
+  for (const type of Object.keys(INTERIOR_TYPES)) {
+    const {cast, position, obstacles} = createVisit(type,"shop");
+    const group = cast.filter(actor => actor.routine === "dance");
+    const bar = ["bar","tikiBar","neonBar","fishBar"].includes(type);
+    expect(group.length >= 2).toBe(bar);
+    if (!bar) continue;
+    expect(cast[0].routine).toBe("pour");
+    expect(cast.some(actor => actor.routine === "sip" && actor.seat > 0)).toBe(true);
+    expect(new Set(group.map(actor => actor.dance)).size).toBe(group.length);
+    expect(interactionAt(type,cast,position).kind).toBe("exit");
+    for (const actor of group) {
+      expect(actor).toMatchObject({vendor:false,seat:0});
+      const notSelf = obstacles.filter(o => !(o.x === actor.x && o.z === actor.z));
+      for (const [dx,dz] of [[0,0],[-.08,0],[.08,0],[0,-.08],[0,.08]]) {
+        expect(canPlayerMoveTo(actor.x+dx,actor.z+dz,notSelf,[],undefined,undefined,{interior:true})).toBe(true);
+      }
+      expect(guestLines(type,actor,0)).toHaveLength(2);
+    }
   }
 });
 

@@ -66,6 +66,41 @@ export class DamageVfxManager {
   }
 
   /**
+   * Spawns squared exhaust smoke puffs behind a motorbike on a sudden launch from a stop.
+   */
+  triggerExhaustLaunch(vehicle, count = 6) {
+    if (!vehicle) return;
+    const h = vehicle.heading || 0;
+    const fwdX = Math.sin(h);
+    const fwdZ = Math.cos(h);
+    const rightX = Math.cos(h);
+    const rightZ = -Math.sin(h);
+    const rearDist = 0.92;
+    const baseX = (vehicle.x || 0) - fwdX * rearDist + rightX * 0.14;
+    const baseY = (vehicle.groundY || 0) + 0.34;
+    const baseZ = (vehicle.z || 0) - fwdZ * rearDist + rightZ * 0.14;
+    const colors = [0xd0d7e0, 0xb4beca, 0x8f98a6];
+
+    for (let i = 0; i < count; i++) {
+      const kick = 1.6 + Math.random() * 2.1;
+      const spread = (Math.random() - 0.5) * 0.9;
+      this._spawnParticle({
+        x: baseX + (Math.random() - 0.5) * 0.16,
+        y: baseY + (Math.random() - 0.5) * 0.1,
+        z: baseZ + (Math.random() - 0.5) * 0.16,
+        vx: -fwdX * kick + rightX * spread,
+        vy: 0.65 + Math.random() * 0.85,
+        vz: -fwdZ * kick + rightZ * spread,
+        size: 0.15 + Math.random() * 0.09,
+        grow: 2.0,
+        color: colors[i % colors.length],
+        maxLife: 0.4 + Math.random() * 0.24,
+        minY: (vehicle.groundY || 0) + 0.08,
+      });
+    }
+  }
+
+  /**
    * Spawns a stylized water splash burst and expanding foam rings when a car hits the water.
    */
   triggerWaterSplash(x, z, intensity = 1.0) {

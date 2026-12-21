@@ -1,6 +1,9 @@
 import { FERRIS_DECK, PIER_DECK_Y, getPierDefs, isOnLandOrBridge, landHeight, onCustomLand } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID } from "../shared/regions.js";
 import { sampleWalkway } from "../shared/island-walks.js";
+import { getEffectiveParkingSpots, localOffsetToWorldSpot, parkingSpotStyle } from "../shared/parking-spots.js";
+import { canPlayerMoveTo } from "../shared/player-physics.js";
+import { createRoadPavementTest } from "../shared/road-furniture.js";
 
 // These are scenery actors, not room pedestrians or mission participants.
 // Offsets are local to the two authored piers; missing/deleted piers remove
@@ -71,10 +74,42 @@ function createPromenadeActivity(map) {
   };
 }
 
-export function createWaterfrontActivity(regionId, map) {
+const SALTY_PARROT_DANCERS = [
+  { key:"coral", presetId:"bikini_coral", dance:"two-step", at:[6.35,2], direction:-.38 },
+  { key:"dj", presetId:"afro_groove", dance:"shuffle", at:[6.87,.56], direction:.38 },
+  { key:"lilac", presetId:"bikini_lilas", dance:"hands-up", at:[6.45,-1.42], direction:.91 },
+];
+
+function createSaltyParrotActivity(map, colliders) {
+  const bar = map.objects.find(entry => entry.id === "added-2-house-tikiBar"
+    && entry.assetType === "house:tikiBar" && entry.deleted !== true);
+  if (!bar) return () => [];
+  const [cx,,cz] = bar.pos;
+  const road = createRoadPavementTest(map);
+  const spots = getEffectiveParkingSpots(bar).map(spot => {
+    const {x,z,heading} = localOffsetToWorldSpot(bar,spot);
+    const {width,length} = parkingSpotStyle(spot);
+    return {x,z,heading,halfW:width/2,halfD:length/2};
+  });
+  // Sand strip beside the hut, behind the painted parking bays. If a map
+  // edit puts it in the road or a bay, try the matching strip across the lot.
+  const crew = [1,-1].map(side => SALTY_PARROT_DANCERS.flatMap(actor => {
+    const {x,z,heading} = localOffsetToWorldSpot(bar,{
+      offset:[side*actor.at[0],actor.at[1]], headingOffset:side*actor.direction,
+    });
+    if (road(x,z,1.5) || !canPlayerMoveTo(x,z,colliders,spots,.65,.7,{map})) return [];
+    return [{id:"waterfront_salty-parrot_"+actor.key, presetId:actor.presetId, dance:actor.dance,
+      pose:"dance",x,z,heading}];
+  })).sort((a,b)=>b.length-a.length)[0];
+  return (playerX,playerZ,seconds) => crew.length >= 2 && Math.hypot(playerX-cx,playerZ-cz)<=47
+    ? crew.map(actor => ({...actor,animPhase:seconds})) : [];
+}
+
+export function createWaterfrontActivity(regionId, map, colliders = []) {
   if (!map?.objects?.length) return () => [];
   const local = regionId === DEFAULT_REGION_ID;
   const promenade = local ? createPromenadeActivity(map) : () => [];
+  const saltyParrot = local ? createSaltyParrotActivity(map,colliders) : () => [];
   const defs = getPierDefs(map);
   const scenes = (local ? SCENES : []).flatMap(({ pier: id, actors, range }) => {
     const pier = defs.find((obj) => obj.id === id);
@@ -142,6 +177,6 @@ export function createWaterfrontActivity(regionId, map) {
         };
       });
     });
-    return pierActors.concat(promenade(playerX, playerZ, nowMs));
+    return pierActors.concat(promenade(playerX, playerZ, nowMs),saltyParrot(playerX,playerZ,seconds));
   };
 }

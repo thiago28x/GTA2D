@@ -4,7 +4,14 @@ import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec, isPremiumVehicle } f
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
+import { DamageVfxManager } from "../game3d/vfx-damage.js";
 import { stepHelicopter } from "../shared/helicopter-physics.js";
+import {
+  canVehicleWheelie,
+  detectMotorbikeLaunch,
+  hasLaunchWheelie,
+  isMotorbike,
+} from "../shared/vehicle-physics.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
@@ -111,6 +118,7 @@ function buildCheckeredRoadPad() {
 
 const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
+const studioVfx = new DamageVfxManager(renderer.scene);
 
 // --- Super-simple test track: one flat oval loop east of the lineup --------
 // Dark asphalt ribbon with white edge lines, a dashed centre line and a
@@ -406,6 +414,9 @@ CAR_ORDER.forEach((carId, idx) => {
     _heliPitch: 0,
     _heliRoll: 0,
   };
+  if (canVehicleWheelie(spec)) {
+    entryObj.suspension.setWheeliePivotFromWheels(built.wheels);
+  }
   entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
   const bikeSpec = BIKE_LIGHT_RIGS[carId];
   if (bikeSpec) {
@@ -762,6 +773,18 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.bounceVel = 0;
   entry.suspension.steerVisual = 0;
   entry.suspension.kickstandT = 0;
+  entry.suspension.wheelie = 0;
+  entry.suspension.wheelieVel = 0;
+  entry.suspension.stoppie = 0;
+  entry.suspension.stoppieVel = 0;
+  entry.suspension.stoppieHoldTimer = 0;
+  entry.suspension._stoppiePeak = 0;
+  entry.suspension._stoppieArmed = false;
+  entry.suspension.launchWheelieTimer = 0;
+  entry.suspension._launchWheelieArmed = true;
+  entry._exhaustLaunchArmed = true;
+  entry._exhaustTrailTimer = 0;
+  entry._exhaustTrailTick = 0;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   for (const door of entry.doors || []) {
     door.open = door.target = 0;
@@ -909,10 +932,12 @@ function stepStudioDrive(entry, dt) {
   }
 
   const absSpeed = Math.abs(entry.speed);
+  const wheelie = driveKeys.sprint && canVehicleWheelie(entry);
   if (steer !== 0 && absSpeed > 0.08) {
     const dir = entry.speed >= 0 ? 1 : -1;
     const speedFactor = Math.min(1, 0.35 + absSpeed / 8);
-    entry.heading += steer * turnRate * speedFactor * dir * dt;
+    const wheelieTurnScale = entry.suspension.wheelie > 0.15 ? 0.72 : 1;
+    entry.heading += steer * turnRate * speedFactor * wheelieTurnScale * dir * dt;
   }
 
   // Stay on the 680x640 lot (centred at x=19, z=0), with a small margin.
@@ -932,7 +957,24 @@ function stepStudioDrive(entry, dt) {
     steer,
     throttle,
     brake: driveKeys.brake,
+    wheelie,
+    launchWheelie: hasLaunchWheelie(entry),
+    stoppie: canVehicleWheelie(entry),
   });
+  if (isMotorbike(entry)) {
+    const launchFx = detectMotorbikeLaunch(entry, {
+      speed: entry.speed,
+      prevSpeed: entry.prevSpeed,
+      throttle,
+      brake: driveKeys.brake,
+      dt,
+    });
+    if (launchFx === "burst") {
+      studioVfx.triggerExhaustLaunch(entry, 6);
+    } else if (launchFx === "trail") {
+      studioVfx.triggerExhaustLaunch(entry, 2);
+    }
+  }
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   entry.suspension.animateWheels(entry.wheels, entry.speed, dt);
   entry.suspension.animateKickstand(entry.kickstand, entry.speed, dt);
@@ -990,7 +1032,7 @@ const performanceModal = installPerformanceModal({
 });
 
 window.addEventListener("keydown", (e) => {
-  if (performanceModal.open) return;
+  if (performanceModal.dialog.open) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   if (e.key.toLowerCase() === "t" && !e.repeat) {
@@ -1004,6 +1046,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (!activeEntry) return;
+  if (e.key.toLowerCase() === "p" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    performanceModal.open(activeEntry.carId);
+    return;
+  }
   if (e.key.toLowerCase() === "f" && !e.repeat && activeEntry.doors?.length) {
     const target = activeEntry.doors[0].target > 0.5 ? 0 : 1;
     for (const door of activeEntry.doors) door.target = target;
@@ -1111,8 +1158,10 @@ function focusTarget(val) {
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
-        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Right-drag pan • Wheel zoom"
-        : "WASD / Arrows drive into brick wall • Space brake • R reset" +
+        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • P performance • T test track • Drag orbit • Right-drag pan • Wheel zoom"
+        : "WASD / Arrows drive into brick wall • Space brake" +
+          (canVehicleWheelie(entry) ? " • Shift wheelie" : "") +
+          " • R reset • P performance" +
           (entry.doors?.length ? " • F doors" : "") +
           " • Drag orbit • Right-drag pan • Wheel zoom";
     }
@@ -1269,7 +1318,7 @@ function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
-  if (performanceModal.open) return;
+  if (performanceModal.dialog.open) return;
 
   updateLotBadges();
   if (!activeEntry) return;
@@ -1289,6 +1338,7 @@ function animateStudio(now) {
     if (door.doorway) door.doorway.visible = isOpen;
   }
   stepStudioDrive(activeEntry, dt);
+  studioVfx.update(dt);
   activeEntry.deformation?.update(dt);
   const detail = activeEntry.detailed;
   if (detail) {

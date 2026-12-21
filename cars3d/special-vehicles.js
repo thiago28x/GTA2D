@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { roadFinishSettings } from "./paint-finish.js";
 import { ASTRO_NAH, buildAstroNah } from "./archetypes/astro-nah.js";
 import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import { createPixelMaterial, createWheelTexture } from "./textures.js";
@@ -2453,8 +2454,27 @@ export function buildSpecialVehicle(id, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, lights: null };
+  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, finish: options.finish, lights: null };
   BUILDERS[entry.id](bodyGroup, ctx);
+  if (ctx.color && ctx.finish && ctx.finish !== "stock" && entry.id !== "moonlight") {
+    // Recoat matching color patches on authored cars, leaving glass, lights,
+    // tires, and neutral trim alone. Meshes that already use a physical finish
+    // keep their own painted shell (e.g. the Moonlight).
+    const baseColor = new THREE.Color(ctx.color), coated = new Map();
+    bodyGroup.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const swap = mat => {
+        if (!mat?.color || mat.transparent || mat.map || mat.isMeshPhysicalMaterial
+            || mat.color.getHex() !== baseColor.getHex()) return mat;
+        if (!coated.has(mat)) coated.set(mat, new THREE.MeshPhysicalMaterial({
+          color: mat.color, side: mat.side, ...roadFinishSettings(ctx.finish),
+        }));
+        return coated.get(mat);
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    });
+    for (const mat of coated.keys()) if (!mat.userData?.shared) mat.dispose();
+  }
 
   const meta = { ...entry, wheelBase: 0, trackWidth: entry.width };
   if (ctx.wheels.length >= 2) {

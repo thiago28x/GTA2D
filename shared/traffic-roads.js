@@ -7,6 +7,9 @@ const JUNCTION_TRIM = 6.5;
 // the U-turn arc and the overhang of longer vehicles.
 const TERMINAL_TRIM = 10;
 const MIN_SEGMENT_LENGTH = 6;
+// Short dead ends do not have enough room for useful traffic and U-turns.
+// Measure before trimming so junction-to-junction connectors remain usable.
+const MIN_TERMINAL_SECTION_LENGTH = 25;
 const SAMPLE_STEP = 2.2;
 
 function buildArc(samples) {
@@ -215,6 +218,11 @@ export function trafficRoadSegments(map = null, colliders = [], diagnostics) {
       const left = unique[i];
       const right = unique[i + 1];
       const available = right.s - left.s;
+      if ((left.node.kind === "terminal" || right.node.kind === "terminal") &&
+          available < MIN_TERMINAL_SECTION_LENGTH) {
+        tooShort(left.s, right.s, available);
+        continue;
+      }
       // Leave extra length for the inside lane of curved connectors.
       const isolated = left.node.kind === "terminal" && right.node.kind === "terminal";
       const minCenter = isolated ? MIN_SEGMENT_LENGTH + 2 * laneOffset : 8;

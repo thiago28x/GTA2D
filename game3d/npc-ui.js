@@ -45,10 +45,6 @@ export function prettyRole(role) {
   return String(role ?? "").replaceAll("_", " ");
 }
 
-export function heartsText(hearts = 0) {
-  return "♥".repeat(hearts) + "♡".repeat(Math.max(0, 5 - hearts));
-}
-
 export class NpcUI {
   constructor({ contactsList, onStoryClosed = null }) {
     this.contactsList = contactsList;
@@ -68,10 +64,8 @@ export class NpcUI {
     body.className = "npc-dialogue-body";
     this.nameEl = document.createElement("strong");
     this.nameEl.className = "npc-dialogue-name";
-    this.metaEl = document.createElement("span");
-    this.metaEl.className = "npc-dialogue-meta";
     this.lineEl = document.createElement("p");
-    body.append(this.nameEl, this.metaEl, this.lineEl);
+    body.append(this.nameEl, this.lineEl);
     const close = document.createElement("button");
     close.type = "button";
     close.className = "npc-dialogue-close";
@@ -87,12 +81,7 @@ export class NpcUI {
     if (!talk?.ok) return;
     this.portraitSlot.replaceChildren(portraitElement(talk.card));
     this.nameEl.textContent = talk.card.name;
-    const stage = STAGE_LABEL[talk.stage] ?? talk.stage;
-    const gained = talk.counted ? " · +affection" : "";
-    this.metaEl.textContent = talk.venue
-      ? prettyRole(talk.card.role) + " · " + talk.venue
-      : `${prettyRole(talk.card.role)} · ${stage} · ${heartsText(talk.hearts)}${gained}`;
-    this.lineEl.textContent = `“${talk.line}”`;
+    this.lineEl.textContent = talk.line;
     this.storyOpen = Boolean(talk.story);
     this.conversation = this.storyOpen ? null : talk;
     this.box.hidden = false;
@@ -114,8 +103,7 @@ export class NpcUI {
     this.conversation = null;
     this.portraitSlot.replaceChildren(portraitElement(speaker));
     this.nameEl.textContent = speaker.name;
-    this.metaEl.textContent = "";
-    this.lineEl.textContent = "“" + line + "”";
+    this.lineEl.textContent = line;
     this.box.hidden = false;
     clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => this.hideDialogue(), Math.max(0, durationMs - (Date.now() - startedAt)));
@@ -150,7 +138,7 @@ export class NpcUI {
       title.textContent = contact.name;
       const meta = document.createElement("span");
       meta.textContent = contact.met
-        ? `${prettyRole(contact.role)} · ${STAGE_LABEL[contact.stage] ?? contact.stage} · ${heartsText(contact.hearts)}`
+        ? `${prettyRole(contact.role)} · ${STAGE_LABEL[contact.stage] ?? contact.stage}`
         : `${prettyRole(contact.role)} · not met yet`;
       body.append(title, meta);
       const detail = document.createElement("span");
@@ -158,7 +146,7 @@ export class NpcUI {
       detail.textContent = contact.lastMemory
         ? contact.lastMemory
         : contact.lastLine
-          ? `“${contact.lastLine}”`
+          ? contact.lastLine
           : contact.perk
             ? `Perk: ${contact.perk.replaceAll("_", " ")}`
             : contact.catchphrase ?? "";

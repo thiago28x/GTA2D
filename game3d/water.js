@@ -43,6 +43,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uNorthFactor;
   uniform float uSouthFactor;
   uniform float uMainCurveAmp;
+  uniform float uPostSceneAlpha;
   uniform float uMainCurveTilt;
   uniform float uMainCurveFreq;
   uniform int uPolyCount;
@@ -135,7 +136,7 @@ const OCEAN_FRAG = /* glsl */ `
         simpleWater = mix(simpleWater, vec3(0.091, 0.138, 0.080), marsh * 0.95);
       }
       simpleWater = mix(simpleWater, vec3(0.11, 0.24, 0.15), backwater * 0.82);
-      gl_FragColor = vec4(simpleWater, 1.0);
+      gl_FragColor = vec4(simpleWater, uPostSceneAlpha);
       return;
     }
     vec3 toCam = uCameraPos - vWorldPos;
@@ -258,7 +259,7 @@ const OCEAN_FRAG = /* glsl */ `
     float horizonFog = smoothstep(230.0, 485.0, dist);
     col = mix(col, uHorizonColor, horizonFog * 0.58);
 
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, uPostSceneAlpha);
   }
 `;
 
@@ -275,6 +276,7 @@ export class WaterSystem {
 
     this.sharedUniforms = {
       uTime: { value: 0 },
+      uPostSceneAlpha: { value: 1 },
       uMotionPreview: { value: false },
       uShallowColor: { value: new THREE.Color("#45d4cc") },
       uMidColor: { value: new THREE.Color("#20a8b5") },
@@ -319,6 +321,12 @@ export class WaterSystem {
       uniforms: this.sharedUniforms,
       fog: false,
     });
+  }
+
+  setCoastalHazeMask(enabled) {
+    // Ocean is opaque. The game post pass reads this marker from the existing
+    // color target to apply separate, fixed-distance sea mist without another pass.
+    this.sharedUniforms.uPostSceneAlpha.value = enabled ? 0.25 : 1;
   }
 
   setMotionPreview(active) {

@@ -18,6 +18,7 @@ import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
 import { batchStaticCity } from "./static-batches.js";
+import { batchFoliageInstances, batchSeededFoliage } from "./foliage-instances.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
@@ -28,7 +29,10 @@ import { resolveLookConfig } from "../shared/player-look.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
-import { GRAPHICS_SETTINGS_KEY, GraphicsQualityManager, loadGraphicsSettings, recommendedGraphics } from "./graphics-quality.js";
+import {
+  GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, GraphicsQualityManager,
+  loadGraphicsSettings, loadPixelScale, normalizePixelScale, recommendedGraphics,
+} from "./graphics-quality.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
@@ -125,6 +129,10 @@ const mmCtx = minimapCanvas.getContext("2d");
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
 const isLocalhost = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
 const isDevShortcutEnabled = isLocalhost && (window.__GAME_CONFIG__ ? Boolean(gameConfig.devMode) : true);
+// Suppress the browser menu over the live HUD without changing RMB gameplay input.
+if (!isLocalhost && !gameConfig.devMode && !gameConfig.localDev) {
+  document.addEventListener("contextmenu", event => event.preventDefault());
+}
 if (gameConfig.storyWorkshop) configureWakeText(gameConfig.wakeCopy);
 
 const branchCell = document.getElementById("branchCell");
@@ -140,7 +148,6 @@ const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
-const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
 const speedUnit = document.getElementById("speedUnit");
 const statsOut = document.getElementById("statsOut");
@@ -157,7 +164,6 @@ const mobileStick = document.getElementById("mobileStick");
 const mobileStickKnob = document.getElementById("mobileStickKnob");
 const mobileFireButton = document.getElementById("mobileFire");
 const mobileActionButton = document.getElementById("mobileAction");
-const mobileReloadButton = document.getElementById("mobileReload");
 const mobileAscendButton = document.getElementById("mobileAscend");
 const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileHornButton = document.getElementById("mobileHorn");
@@ -206,6 +212,8 @@ const cameraSettingsOutputs = {
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
 const autoDrawDistance = document.getElementById("autoDrawDistance");
+const pixelScaleInput = document.getElementById("pixelScale");
+const pixelScaleOutput = document.getElementById("pixelScaleValue");
 const graphicsQualityInput = document.getElementById("graphicsQuality");
 const autoGraphicsQuality = document.getElementById("autoGraphicsQuality");
 const graphicsFrameTarget = document.getElementById("graphicsFrameTarget");
@@ -298,7 +306,9 @@ const graphicsDefaults = { limit: suggestedGraphics.id, auto: true, target: cons
 let savedGraphics = graphicsDefaults;
 try { savedGraphics = loadGraphicsSettings(localStorage, graphicsDefaults); } catch { /* storage may be blocked */ }
 const graphicsQuality = new GraphicsQualityManager(savedGraphics.limit, savedGraphics.auto, savedGraphics.target);
-const renderer = new PixelGameRenderer(canvas, graphicsQuality.profile);
+let pixelScale = 2;
+try { pixelScale = loadPixelScale(localStorage); } catch { /* storage may be blocked */ }
+const renderer = new PixelGameRenderer(canvas, graphicsQuality.profile, pixelScale);
 const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
@@ -346,7 +356,7 @@ function applyDrawDistance(preset) {
 }
 applyDrawDistance(drawDistance.preset);
 function saveDrawDistance() {
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
   try {
     localStorage.setItem("viceKeyDrawDistanceV1", drawDistanceInput.value);
     localStorage.setItem("viceKeyAutoDrawDistanceV1", String(autoDrawDistance.checked));
@@ -355,7 +365,20 @@ function saveDrawDistance() {
 drawDistanceInput.addEventListener("input", saveDrawDistance);
 autoDrawDistance.addEventListener("change", saveDrawDistance);
 
-let debugPixelScale = null;
+function updatePixelScaleDisplay(scale) {
+  pixelScaleInput.value = String(scale);
+  pixelScaleOutput.value = `${scale} px`;
+  pixelScaleInput.setAttribute("aria-valuetext", `${scale} ${scale === 1 ? "pixel" : "pixels"}`);
+}
+updatePixelScaleDisplay(pixelScale);
+pixelScaleInput.addEventListener("input", () => {
+  const scale = normalizePixelScale(pixelScaleInput.value);
+  renderer.setPixelScale(scale);
+  updatePixelScaleDisplay(scale);
+  try { localStorage.setItem(PIXEL_SCALE_SETTINGS_KEY, String(scale)); }
+  catch { /* keep session setting */ }
+});
+
 graphicsQualityInput.value = graphicsQuality.limit.id;
 autoGraphicsQuality.checked = graphicsQuality.auto;
 graphicsFrameTarget.value = String(graphicsQuality.target);
@@ -366,18 +389,13 @@ updateFrameTargetAvailability();
 autoDrawDistance.addEventListener("change", updateFrameTargetAvailability);
 function applyGraphicsQuality() {
   const { profile, limit, auto } = graphicsQuality;
-  renderer.setGraphicsQuality({
-    ...profile,
-    pixelScale: renderer.mode === "overview" ? 1 : (debugPixelScale ?? profile.pixelScale),
-  });
+  renderer.setGraphicsQuality(profile);
   document.getElementById("graphicsQualityLabel").textContent = auto ? "Graphics quality limit" : "Graphics quality";
   document.getElementById("graphicsQualityValue").value = profile.id === limit.id ? "" : `Currently ${profile.label}`;
   document.getElementById("graphicsQualityHint").textContent = profile.description;
-  if (selPixel) selPixel.value = String(debugPixelScale ?? profile.pixelScale);
 }
 applyGraphicsQuality();
 function saveGraphicsQuality() {
-  debugPixelScale = null;
   graphicsQuality.setSettings(graphicsQualityInput.value, autoGraphicsQuality.checked, graphicsFrameTarget.value);
   updateFrameTargetAvailability();
   applyGraphicsQuality();
@@ -394,7 +412,7 @@ autoGraphicsQuality.addEventListener("change", saveGraphicsQuality);
 graphicsFrameTarget.addEventListener("change", () => {
   saveGraphicsQuality();
   // New target, new evaluation window: avoid carrying old FPS evidence over.
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
 });
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see updateVehicleHud.
@@ -468,6 +486,7 @@ if (settingsTitleEl) settingsTitleEl.textContent = mapName;
 setLoadProgress(42, `Building ${activeRegion.name}...`);
 await nextFrame();
 const island = buildIslandTerrain(regionMap);
+island.water.setCoastalHazeMask(true);
 renderer.scene.add(island.group);
 drawDistance.addMany(island.cullables);
 dayNight.setWaterSystem(island.water);
@@ -488,8 +507,23 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
 });
+const foliageBatches = [];
+const treeSources = world.cullables.filter(entry => entry.tier === "tree")
+  .map(entry => ({ entry, obj: entry.obj }));
+if (cityEnabled("cityFoliageInstances")) {
+  // Shared whole-model palms keep a single copy of their detailed geometry.
+  // Instancing individual low-poly parts before merging cost extra draw calls.
+  foliageBatches.push(batchFoliageInstances(world.group,
+    treeSources.filter(({ obj }) => obj.userData.palmVariant), { cellSize: 24 }));
+}
+if (cityEnabled("cityFoliageMerge")) {
+  foliageBatches.push(batchSeededFoliage(world.group, treeSources));
+}
 window.addEventListener("pagehide", event => {
-  if (!event.persisted) disposeCityRenderBatches();
+  if (!event.persisted) {
+    for (const foliage of foliageBatches) foliage.dispose();
+    disposeCityRenderBatches();
+  }
 });
 renderer.scene.add(world.group);
 const animateFerrisWheels = createFerrisAnimation(world.group);
@@ -694,7 +728,7 @@ function hideCapture() {
 }
 let confirmedKills = 0;
 const npcRenderer = new NpcRenderer(renderer.scene, regionMap);
-const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap);
+const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap, world.colliders);
 npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
@@ -1753,7 +1787,6 @@ function updateControlsHud() {
     mobileActionButton.textContent = inVehicle ? "EXIT" : "ENTER";
     mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
     mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
-    mobileReloadButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileAscendButton.hidden = !isHelicopter;
     if (!isHelicopter) touchHelicopterAscending = false;
     if (inVehicle) {
@@ -3758,8 +3791,6 @@ if (isTouchDevice) {
     if (!player.isInVehicle && talkToNearestNpc()) return;
     toggleVehicleInteraction();
   });
-  // The shared reload gate also permits supported drive-by weapons.
-  mobileReloadButton.addEventListener("click", () => startReload());
   document.getElementById("mobileMenu").addEventListener("click", () => setSettingsOpen(true));
   document.getElementById("mobileChat").addEventListener("click", () => chat.toggle());
 
@@ -3878,11 +3909,6 @@ if (btnMovementStats) btnMovementStats.addEventListener("click", () => {
 if (btnThirdPerson) btnThirdPerson.addEventListener("click", () => setCameraMode("thirdPerson"));
 if (btnFollow) btnFollow.addEventListener("click", () => setCameraMode("follow"));
 if (btnOverview) btnOverview.addEventListener("click", () => islandMap.toggle());
-
-selPixel.addEventListener("change", () => {
-  debugPixelScale = Number(selPixel.value);
-  applyGraphicsQuality();
-});
 
 // Hand keyboard focus back to the game after using debugger controls,
 // so WASD/space drive instead of re-triggering the focused button/select.
@@ -4191,7 +4217,6 @@ const islandMap = new IslandMap({
       input.brake = input.sprint = false;
       sfxHornStop();
       setCameraMode("overview");
-      applyGraphicsQuality(); // no pixel downsampling on the full-screen map
       island.ocean.visible = false;
       worldVehicles.group.visible = false; // no traffic
       npcRenderer.group.visible = false;
@@ -4203,7 +4228,6 @@ const islandMap = new IslandMap({
     } else {
       setCameraMode("thirdPerson");
       island.ocean.visible = true;
-      applyGraphicsQuality();
       worldVehicles.group.visible = !interiorState;
       npcRenderer.group.visible = !interiorState;
       remotePlayers.group.visible = !interiorState;
@@ -4391,12 +4415,12 @@ function tick(now) {
     const changedDistance = autoDrawDistance.checked
       ? drawDistance.adjustForFps(distanceFps, validWindow ? fpsElapsed : 0)
       : null;
-    if (changedDistance) applyDrawDistance(changedDistance);
+    if (changedDistance) applyDrawDistance(drawDistance.preset);
     const changedQuality = graphicsQuality.sample({
       fps,
       longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
       elapsedMs: fpsElapsed,
-      playing: validWindow && !changedDistance && debugPixelScale === null,
+      playing: validWindow && !changedDistance,
       // When distance sees acceptable average FPS, still let repeated hitches
       // lower visual effects even if the distance has not reached Near.
       allowReduction: !autoDrawDistance.checked || drawDistance.preset.id === 0 || distanceFps >= 50,
@@ -4599,6 +4623,7 @@ function tick(now) {
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
     let text = null;
     let mobileLabel = null;
+    let vehicleEnterPrompt = false;
     if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
@@ -4621,7 +4646,8 @@ function tick(now) {
       mobileLabel = "ENTER";
     } else if (nearby && !npc) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
-      mobileLabel = "ENTER";
+      mobileLabel = `ENTER ${getVehicleShortName(nearby)}`;
+      vehicleEnterPrompt = true;
     } else if (npc) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
         ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `E to talk: ${npc.name}`;
@@ -4634,14 +4660,25 @@ function tick(now) {
     if (!isTouchDevice && !player.isInVehicle && !interiorState && nearby && (authoredSpot || near || npc)) {
       text += " • F: Enter " + getVehicleShortName(nearby);
     }
-    if (text) {
+    if (text && !(isTouchDevice && vehicleEnterPrompt)) {
       interactPrompt.textContent = text;
       interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
     }
     if (isTouchDevice && mobileLabel) {
-      mobileActionButton.textContent = mobileLabel;
+      if (vehicleEnterPrompt) {
+        if (!mobileActionButton.firstElementChild) {
+          const action = document.createElement("span");
+          const name = document.createElement("span");
+          action.textContent = "ENTER";
+          name.className = "mobile-action-vehicle-name";
+          mobileActionButton.replaceChildren(action, name);
+        }
+        mobileActionButton.lastElementChild.textContent = getVehicleShortName(nearby);
+      } else {
+        mobileActionButton.textContent = mobileLabel;
+      }
       mobileActionButton.setAttribute("aria-label", text);
     } else if (isTouchDevice) {
       mobileActionButton.textContent = player.isInVehicle ? "EXIT" : "ENTER";
@@ -4797,6 +4834,8 @@ function tick(now) {
       && !missionState.wakeUpBroke?.completed && now - lastIntroAck >= 1200
       && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;
   travisCinematics?.update(now, missionState);
+  if (drawDistance.advanceHaze(dt)) applyDrawDistance(drawDistance.preset);
+  renderer.setCoastalHaze(drawDistance.hazeDistance);
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,
@@ -4804,6 +4843,7 @@ function tick(now) {
     npcEntries: npcRenderer.entries,
     remotePlayers: remotePlayers.players,
   });
+  for (const foliage of foliageBatches) foliage.flush();
   nightLights.update(dt, {
     worldTime: timeState.worldTime,
     camera: renderer.camera,
@@ -4906,7 +4946,7 @@ if (window.__turboDebug && urlParams.get("debug") === "1") {
     },
     async profileRender(rounds) {
       const { profileRender } = await import("./render-profile.js");
-      return profileRender(island.ocean, world.cullables, rounds);
+      return profileRender(island.ocean, world.cullables, rounds, foliageBatches);
     },
     doors: interiorDoors,
     pickups: worldPickups,

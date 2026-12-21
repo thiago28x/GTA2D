@@ -4,6 +4,8 @@ import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
 import { buildNpc } from "../npcs3d/builders.js";
+import { applyDancePose, dancerTiming } from "./interior-dance.js";
+import { padHeight } from "./ground-pads.js";
 import { batchNpcBody } from "./static-batches.js";
 import {
   computeSeatedRiderWorldTransform,
@@ -91,17 +93,20 @@ export class NpcRenderer {
       const npc = npcs[i];
       if (!npc) continue;
       seen.add(npc.id);
-      const floor = npc.floorY ?? surfaceHeight(npc.x, npc.z, this.map);
+      const floor = npc.floorY ?? Math.max(surfaceHeight(npc.x, npc.z, this.map),
+        npc.dance ? padHeight(this.map,npc.x,npc.z) : -Infinity);
 
       let entry = this.entries.get(npc.id);
       const newlySeen = !entry || entry.presetId !== npc.presetId;
       if (newlySeen) {
         if (entry) this._remove(entry);
-        const built = buildNpc(npc.presetId);
+        const dance = npc.dance ? dancerTiming(npc) : null;
+        const built = buildNpc(npc.presetId,dance ? {articulated:true} : undefined);
+        if (dance) built.group.name = npc.id;
         built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;
         this.group.add(built.group);
-        entry = { presetId: npc.presetId, built, disposeAtlas: batchNpcBody(built) };
+        entry = { presetId: npc.presetId, built, dance, disposeAtlas: batchNpcBody(built) };
         if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");
@@ -137,8 +142,13 @@ export class NpcRenderer {
         } else {
           entry.built.group.position.set(npc.x, floor + 0.04, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
-          entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
-            ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
+          if (entry.dance) {
+            entry.built.setPose("idle",npc.animPhase);
+            applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
+          } else {
+            entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
+              ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
+          }
         }
       }
     }

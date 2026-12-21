@@ -496,9 +496,9 @@ export class NetClient {
     return true;
   }
 
-  sendResprayConfirm(quoteId, color) {
+  sendResprayConfirm(quoteId, paintId) {
     if (!this.isOnline) return false;
-    this.ws.send(encodeMessage({ type: C2S.RESPRAY_CONFIRM, quoteId, color }));
+    this.ws.send(encodeMessage({ type: C2S.RESPRAY_CONFIRM, quoteId, paintId }));
     return true;
   }
 

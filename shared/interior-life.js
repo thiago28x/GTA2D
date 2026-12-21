@@ -61,6 +61,29 @@ const residents = {
   ammuNation: [["Lee","hiker_sam","browse",3.04,.51,Math.PI/2,0,"Gus sells armor at the register.","Your new gear shows up in the wheel outside."]],
 };
 
+// Name, body preset, dance, x, z, heading, and conversation. These pockets
+// are off the route from the door to the counter and clear of the furniture.
+const dancers = {
+  tikiBar: [
+    ["Miko","afro_groove","two-step",-.99,1.38,-.17,"They put this one on for me.","Hang around. The next one's even better."],
+    ["Nina","coral_breeze","hands-up",1.22,1.56,.52,"This is my favorite part.","Sunny, turn it up!"],
+    ["Coco","bikini_lilas","shoulder-roll",-1.36,2.88,2.48,"I came straight from the beach.","There's always room for one more."],
+  ],
+  neonBar: [
+    ["Jules","neon_club","hands-up",-.35,-.43,-.34,"I spent my last quarter on this song.","Worth it."],
+    ["Dex","retro_rocker","shuffle",1.35,-.95,1.12,"Bet you can't do the heel-toe.","It took me all summer to get it right."],
+    ["Tess","diva_noite","shoulder-roll",2.8,-1.96,-1.12,"Don't tell Val I danced through my turn.","I was going to miss that shot anyway."],
+  ],
+  bar: [
+    ["Gia","garota_cidade","shoulder-roll",-2.57,.19,.44,"This one's been on the jukebox forever.","I still know the whole thing."],
+    ["Rico","afro_groove","two-step",2.53,1.85,-.65,"Two steps, then start over.","Don't think about it too hard."],
+  ],
+  fishBar: [
+    ["Bree","sailor_girl","two-step",-.52,1.44,.44,"Couldn't sit still for this one.","Cap's got surprisingly good taste."],
+    ["Ollie","jason_coastal","shoulder-roll",.44,.24,-.94,"There's more room to move after dinner.","Just mind the tables."],
+  ],
+};
+
 function character(presetId) {
   const card = crowdNpcForBodyPreset(presetId);
   if (!card) throw new Error("Missing crowd NPC for " + presetId);
@@ -82,11 +105,16 @@ export function interiorCast(type) {
     routine:role === "Bartender" ? "pour" : "serve", seat:0 };
   return [staff, ...residents[type].map(([name,,routine,x,z,heading,seat], i) =>
     ({id:type+"/"+i,name,...character(looks[i+1]),routine,x,z,heading,seat,
-      vendor:false,role:routine === "cut" ? "Stylist" : "Guest"}))];
+      vendor:false,role:routine === "cut" ? "Stylist" : "Guest"})),
+    ...(dancers[type] ?? []).map(([name,presetId,dance,x,z,heading],i) =>
+      ({id:type+"/dancer/"+i,name,...character(presetId),routine:"dance",dance,x,z,heading,seat:0,
+        vendor:false,role:"Guest"}))];
 }
 
 export function guestLines(type, actor, count) {
-  const lines = residents[type].find(row => row[0] === actor.name).slice(7);
+  const lines = actor.routine === "dance"
+    ? dancers[type].find(row => row[0] === actor.name).slice(6)
+    : residents[type].find(row => row[0] === actor.name).slice(7);
   // Alternate a complete local exchange with a short registry greeting.
   return count % 2 === 0 ? lines : [npcDialogueLine(getNpc(actor.npcId),"stranger",Math.floor(count/2))];
 }

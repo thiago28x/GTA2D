@@ -902,12 +902,6 @@ body.th-game .npc-dialogue-name::before {
   height: 6px;
   background: var(--th-checker);
 }
-body.th-game .npc-dialogue-meta {
-  color: var(--th-pink);
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-}
 body.th-game .npc-dialogue-body p { line-height: 1.5; font-weight: 600; padding-right: 22px; }
 body.th-game .npc-dialogue-close {
   background: var(--th-ink);
@@ -1687,6 +1681,39 @@ body.th-game .mobile-stick.is-sprinting .mobile-stick-knob {
 }
 
 /* Touch HUD: fit the local map and mission tracker in non-overlapping columns. */
+body.th-game.touch-device .hud-flamingos,
+body.th-game.touch-device .hud-xp-label {
+  display: none;
+}
+body.th-game.touch-device .hud-money { font-size: 22px; }
+body.th-game.touch-device .hud-hp-track { width: 128px; height: 14px; }
+body.th-game.touch-device .hud-armor-track { width: 128px; }
+body.th-game.touch-device .mobile-tool-row {
+  top: max(6px, env(safe-area-inset-top));
+  right: calc(166px + env(safe-area-inset-right, 0px));
+}
+body.th-game.touch-device .hud-bottom-right,
+body.th-game.touch-device .hud-bottom-left {
+  border: 0;
+  box-shadow: none;
+}
+body.th-game.touch-device .hud-bottom-right::before { display: none; }
+body.th-game.touch-device #mobileAction {
+  box-sizing: border-box;
+  width: 74px;
+  height: 74px;
+  min-width: 74px;
+  min-height: 74px;
+  max-width: 74px;
+  max-height: 74px;
+  padding: 6px;
+}
+body.th-game.touch-device #mobileAction span { display: block; }
+body.th-game.touch-device .mobile-action-vehicle-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (orientation: landscape) and (pointer: coarse) {
   body.th-game.touch-device {
     --touch-map-width: clamp(168px, 26vw, 216px);

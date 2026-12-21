@@ -1,4 +1,4 @@
-import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
+import { PAINT_SWATCHES, installedPaintFinish } from "../shared/respray-paints.js";
 import { VEHICLE_SPECS, isPremiumVehicle } from "../shared/vehicle-catalog.js";
 import { MOONLIGHT, MOONLIGHT_WING } from "../shared/moonlight.js";
 import { AFTERHOURS_STREET_PARTS } from "../shared/afterhours-street-parts.js";
@@ -244,6 +244,7 @@ export function install(save, car, draft) {
 // Reconstruct a live build, including vehicles upgraded before full builds existed.
 export function liveRecord(car, vehicle, entitlements = []) {
   const installed = sanitize(car, vehicle.upgrades?.build);
+  installed.options.finish = installedPaintFinish(vehicle.upgrades);
   const owned = {};
   for (const {id, options} of SLOTS) {
     const legacy = vehicle.upgrades?.[id];

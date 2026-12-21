@@ -29,7 +29,7 @@ export function createNpcChat() {
     name.textContent = npcLabelForPreset(npc.presetId);
     const text = document.createElement("div");
     text.className = "npc-chat-line";
-    text.textContent = `“${line}”`;
+    text.textContent = line;
     bubble.append(name, text);
     bubble.hidden = false;
     clearTimeout(timer);

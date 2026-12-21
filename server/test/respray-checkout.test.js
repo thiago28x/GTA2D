@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createResprayCheckout, RESPRAY_PRICE } from "../../shared/respray-checkout.js";
+import { createResprayCheckout } from "../../shared/respray-checkout.js";
 import { resprayGarage } from "../../shared/pay-n-spray-location.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
 import { createStore } from "../db/store.js";
@@ -9,9 +9,9 @@ test("paid repaint changes the original car across observers, with an exactly-on
   const map = loadRegionMap("vice-key-1");
   const store = createStore();
   const driver = await store.loadOrCreatePlayer({
-    id: "garage-account", username: "Driver", spawn: { x: 0, z: 0, heading: 0 }, startingMoney: 500,
+    id: "garage-account", username: "Driver", spawn: { x: 0, z: 0, heading: 0 }, startingMoney: 3000,
   });
-  const money = driver.money;
+  const money = driver.money = store.players.get(driver.id).money = 3000;
   const first = { ...driver, vehicleId: 81, mode: PLAYER_MODE.IN_VEHICLE, knownVehicleNetIds: new Set([81]), parkedTicks: new Map([[81, 1]]) };
   const spectator = { id: "passenger", vehicleId: 81, mode: PLAYER_MODE.IN_VEHICLE, knownVehicleNetIds: new Set([81]), parkedTicks: new Map([[81, 1]]) };
   const car = { ...resprayGarage(map).apron, netId: 81, modelId: "elCamino", driverId: first.id, state: VEHICLE_STATE.DRIVEN, speed: 0, colorHex: "#ffc52e" };
@@ -28,27 +28,31 @@ test("paid repaint changes the original car across observers, with an exactly-on
   car.colorHex = null;
   expect(await service.handle(first.id, "quote")).toMatchObject({ ok: true, color: null });
   car.colorHex = "#ffc52e";
-  const { quoteId, color } = await service.handle(first.id, "quote");
+  const { quoteId, color, prices } = await service.handle(first.id, "quote");
+  expect(prices).toMatchObject({ gray: 100, coral: 350, "metallic-lagoon": 1500, "show-chrome": 3600 });
   expect(color).toBe("#ffc52e");
   expect((await service.handle(first.id, "quote")).quoteId).toBe(quoteId);
   expect(await service.handle(first.id, "confirm", { quoteId, color: "not a paint" })).toMatchObject({ ok: false, error: "INVALID_SELECTION" });
   expect(await service.handle(spectator.id, "confirm", { quoteId, color: "#99df25" })).toMatchObject({ ok: false });
+  expect(await service.handle(first.id, "confirm", { quoteId, paintId: "show-chrome", price: 0 })).toMatchObject({ ok: false, error: "INSUFFICIENT_FUNDS" });
+  expect(car.colorHex).toBe("#ffc52e");
   expect(store.ledger.size).toBe(0);
-  const paint = service.handle(first.id, "confirm", { quoteId, color: "#Ca34BA" });
-  const duplicate = service.handle(first.id, "confirm", { quoteId, color: "#ffffff" });
+  const paint = service.handle(first.id, "confirm", { quoteId, paintId: "metallic-lagoon", price: 1 });
+  const duplicate = service.handle(first.id, "confirm", { quoteId, paintId: "gray" });
   for (const receipt of await Promise.all([paint, duplicate])) {
-    expect(receipt).toMatchObject({ ok: true, color: "#ca34ba", price: RESPRAY_PRICE, story: false, vehicleId: 81,
-      money: money - RESPRAY_PRICE });
+    expect(receipt).toMatchObject({ ok: true, color: "#168a97", finish: "metallic", price: 1500, story: false, vehicleId: 81,
+      money: money - 1500 });
   }
   expect(cars.get(81)).toBe(car);
-  expect(car.colorHex).toBe("#ca34ba");
+  expect(car.colorHex).toBe("#168a97");
+  expect(car.upgrades).toMatchObject({ resprayFinish: "metallic" });
   expect(first.knownVehicleNetIds.has(81)).toBe(false);
   expect(spectator.knownVehicleNetIds.has(81)).toBe(false);
   expect(store.ledger.size).toBe(1);
   const rejoined = { ...first, vehicleId: null };
   room.players.set(first.id, rejoined);
-  const receipt = await createResprayCheckout(room).handle(first.id, "confirm", { quoteId, color: "#fd1880" });
-  expect(receipt).toMatchObject({ ok: true, color: "#ca34ba", replay: true, money: money - RESPRAY_PRICE });
+  const receipt = await createResprayCheckout(room).handle(first.id, "confirm", { quoteId, paintId: "red" });
+  expect(receipt).toMatchObject({ ok: true, color: "#168a97", finish: "metallic", price: 1500, replay: true, money: money - 1500 });
   expect(store.ledger.size).toBe(1);
 });
 
@@ -86,7 +90,7 @@ test("Sudden Foam charges once for repairs and only resprays clear one to three 
     player.law.stars = stars;
     car.damage.hp = 30;
     const { quoteId } = await checkout.handle(player.id, "quote");
-    const result = await checkout.handle(player.id, "confirm", { quoteId, color: "#009922" });
+    const result = await checkout.handle(player.id, "confirm", { quoteId, paintId: "gray" });
     expect(result.ok).toBe(true);
     expect(car.damage.hp).toBe(950);
     expect(player.law.stars).toBe(stars < 4 ? 0 : stars);

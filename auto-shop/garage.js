@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { buildShowCar } from "../cars3d/show-models/coachwork.js";
-import { getOption } from "./catalog.js";
+import { CARS, getOption } from "./catalog.js";
+import { paintFinishSettings, roadFinishSettings } from "../cars3d/paint-finish.js";
 import { buildCaminbroShopCar } from "./el-camino-shop.js";
 import { animatedNeonMaterial } from "./neon-preview.js";
 
@@ -283,14 +284,6 @@ function drawGraphic(ctx, kind, color, number, panel) {
   ctx.restore();
 }
 
-function finishSettings(finish, tint) {
-  if(finish==="matte")return {metalness:.05,roughness:.84,clearcoat:0,envMapIntensity:.35};
-  if(finish==="metallic")return {metalness:.60,roughness:.30,clearcoat:.55,clearcoatRoughness:.16,envMapIntensity:1.1};
-  if(finish==="pearl")return {metalness:.30,roughness:.34,clearcoat:1,clearcoatRoughness:.10,iridescence:1,
-    iridescenceIOR:1.7,iridescenceThicknessRange:[180,400],sheen:.65,sheenColor:new THREE.Color(tint),envMapIntensity:1.1};
-  if(finish==="chrome")return {metalness:.88,roughness:.17,clearcoat:1,clearcoatRoughness:.10,envMapIntensity:1.85};
-  return {metalness:.09,roughness:.54,clearcoat:.4,clearcoatRoughness:.26,envMapIntensity:.65};
-}
 function badgeTexture(text, palette){
   const c=makeCanvas(128,52),ctx=c.getContext("2d");
   ctx.fillStyle=palette[0];ctx.fillRect(0,0,128,52);
@@ -331,7 +324,7 @@ const ORBIT_VIEWS = {
   glow: { az: 1.12, el: .37, distance: 9.4 },
 };
 
-function buildCustomModel(car,setup){
+function buildCustomModel(car,setup,onRoad=false){
     const caminbro=car.id==="elCamino", o=setup.options;
     const p=caminbro?{paint:car.color,accent:car.stripeColor,rim:"#c9d3dc"}:PROFILES[car.id];
     const paint=o.paint==="custom"?setup.baseColor:partColor("paint",o.paint,car.livePaint??p.paint);
@@ -340,7 +333,7 @@ function buildCustomModel(car,setup){
     const rim=o.rimColor==="stock"?p.rim:partColor("rimColor",o.rimColor,"#d3d9df");
     const lens=partColor("headlights",o.headlights,"#fff1c8");
     const plate=badgeTexture(setup.plateText,({stock:["#eadab6","#253338"],night:["#19202e","#ffd671"],show:["#ef71b1","#104850"]})[o.plate]);
-    const styles={paint,accent,glass,rim,lens,finish:finishSettings(o.finish,accent)};
+    const styles={paint,accent,glass,rim,lens,finish:(onRoad ? roadFinishSettings : paintFinishSettings)(o.finish,accent)};
     const built=caminbro
       ? buildCaminbroShopCar(setup,styles,drawGraphic,plate)
       : buildShowCar(car.id,setup,styles,drawGraphic,plate);
@@ -348,7 +341,7 @@ function buildCustomModel(car,setup){
 }
 
 export function buildRoadCustoms(id,setup,color){
-  const {built}=buildCustomModel({id,livePaint:color},setup);
+  const {built}=buildCustomModel({...CARS.find(car => car.id === id),id,livePaint:color},setup,true);
   built.lights(true);
   built.ride={stock:0,sport:-.025,track:-.044,slam:-.075,lift:.105}[setup.options.suspension];
   const neon=getOption("neon",setup.options.neon);

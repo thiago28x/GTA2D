@@ -1,16 +1,31 @@
 // Profiles change rendering only: gameplay, simulation, and input are unaffected.
 export const GRAPHICS_PROFILES = Object.freeze([
-  Object.freeze({ id: "low", label: "Low", pixelScale: 4, maxBufferPixels: 540_000, normalOutlines: false, shadows: false, stockCloseups: false,
-    description: "Lowest resolution, simpler stock cars and outlines, no sun shadows." }),
-  Object.freeze({ id: "performance", label: "Performance", pixelScale: 3, maxBufferPixels: 1_050_000, normalOutlines: false, shadows: true, stockCloseups: false,
-    description: "Lower resolution, simpler stock cars and outlines. Keeps sun shadows." }),
-  Object.freeze({ id: "balanced", label: "Balanced", pixelScale: 2, maxBufferPixels: Infinity, normalOutlines: true, shadows: true, stockCloseups: true,
-    description: "Classic pixel-art resolution, detailed outlines and sun shadows." }),
-  Object.freeze({ id: "high", label: "High", pixelScale: 1, maxBufferPixels: Infinity, normalOutlines: true, shadows: true, stockCloseups: true,
-    description: "Full render resolution, detailed outlines and sun shadows." }),
+  Object.freeze({ id: "low", label: "Low", normalOutlines: false, shadows: false, stockCloseups: false,
+    description: "Simpler stock cars and outlines, no sun shadows." }),
+  Object.freeze({ id: "performance", label: "Performance", normalOutlines: false, shadows: true, stockCloseups: false,
+    description: "Simpler stock cars and outlines. Keeps sun shadows." }),
+  Object.freeze({ id: "balanced", label: "Balanced", normalOutlines: true, shadows: true, stockCloseups: true,
+    description: "Detailed stock cars and outlines, with sun shadows." }),
 ]);
 
 export const GRAPHICS_SETTINGS_KEY = "viceKeyGraphicsQualityV1";
+export const PIXEL_SCALE_SETTINGS_KEY = "viceKeyPixelScaleV1";
+
+export function normalizePixelScale(value) {
+  if (value === 1 || value === "1") return 1;
+  if (value === 3 || value === "3") return 3;
+  return 2;
+}
+
+export function loadPixelScale(storage) {
+  try { return normalizePixelScale(storage.getItem(PIXEL_SCALE_SETTINGS_KEY)); }
+  catch { return 2; }
+}
+
+function graphicsProfileIndex(limit) {
+  // High previously only differed from Balanced in pixel scale.
+  return GRAPHICS_PROFILES.findIndex(({ id }) => id === (limit === "high" ? "balanced" : limit));
+}
 
 export function recommendedGraphics(touchDevice = false, deviceMemory) {
   return (touchDevice || (Number.isFinite(deviceMemory) && deviceMemory > 0 && deviceMemory <= 4))
@@ -27,7 +42,7 @@ export function loadGraphicsSettings(storage, defaults) {
     const stored = JSON.parse(storage.getItem(GRAPHICS_SETTINGS_KEY));
     if (!stored) return { ...defaults };
     return {
-      limit: GRAPHICS_PROFILES.some(({ id }) => id === stored.limit) ? stored.limit : defaults.limit,
+      limit: GRAPHICS_PROFILES[graphicsProfileIndex(stored.limit)]?.id ?? defaults.limit,
       auto: typeof stored.auto === "boolean" ? stored.auto : defaults.auto,
       target: automaticGraphicsTarget(stored.target, defaults.target),
     };
@@ -36,18 +51,13 @@ export function loadGraphicsSettings(storage, defaults) {
   }
 }
 
-export function drawingBufferSize(width, height, maxPixels = Infinity) {
-  const factor = Math.min(1, Math.sqrt(maxPixels / (width * height)));
-  return { width: Math.max(1, Math.floor(width * factor)), height: Math.max(1, Math.floor(height * factor)) };
-}
-
 export class GraphicsQualityManager {
   constructor(limit = "balanced", auto = true, target = 60) {
     this.setSettings(limit, auto, target);
   }
 
   setSettings(limit, auto, target = this.target) {
-    let index = GRAPHICS_PROFILES.findIndex(profile => profile.id === limit);
+    let index = graphicsProfileIndex(limit);
     if (index < 0) index = 2;
     this.limit = GRAPHICS_PROFILES[index];
     this.limitIndex = this.activeIndex = index;

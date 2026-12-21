@@ -1,18 +1,7 @@
 import { routeMenuKey } from "./menu-keys.js";
 
-// Shared paint controls. The caller owns authorization, saving, preview and payment.
-export const PAINT_SWATCHES = Object.freeze([
-  ["petrol", "Petrol teal", 650, "Deep blue-green.", "#087c83"],
-  ["coral", "Vice coral", 650, "Late-night neon red.", "#f24d62"],
-  ["violet", "Ultraviolet", 900, "Saturated electric purple.", "#713be6"],
-  ["cream", "Bone white", 650, "Warm ivory.", "#f1dfb7"],
-  ["black", "Midnight ink", 650, "Blue-black.", "#151e30"],
-  ["yellow", "Mango", 800, "Bright sunset gold.", "#ffb21a"],
-  ["pink", "Bubblegum", 900, "Hot Miami pink.", "#f063b8"],
-].map(Object.freeze));
-const extras = [["Steel blue", "#51798c"], ["Cherry red", "#af433c"], ["Mud brown", "#76513a"],
-  ["Forest green", "#446348"], ["Concrete grey", "#8d8e85"]];
-const colors = [...PAINT_SWATCHES.map(([, label,,, color]) => [label, color]), ...extras];
+import { RESPRAY_PAINTS, RESPRAY_TIERS, getResprayPaintById } from "../shared/respray-paints.js";
+
 const amount = new Intl.NumberFormat("en-US");
 let instance = 0;
 const node = (doc, tag, name, content) => {
@@ -52,118 +41,120 @@ export function mountPaintMenu(root, options = {}) {
   addStyle(doc);
   const id = "mod-paint-" + ++instance;
   const wrap = node(doc, "div", "mod-paint-layer");
-  wrap.dataset.shop = options.theme === "afterhours" ? "afterhours" : "pay-n-spray";
   const panel = node(doc, "section", "mod-paint-panel");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-labelledby", id);
-  const sign = node(doc, "div", "mod-paint-eyebrow", "VICE KEY  •  BODYWORK");
-  const title = node(doc, "h2", "mod-paint-title", options.title ?? "Pay ’n Spray");
+  const sign = node(doc, "div", "mod-paint-eyebrow", "VICE KEY / BODYWORK");
+  const title = node(doc, "h2", "mod-paint-title", options.title ?? "Pay 'n Spray");
   title.id = id;
   const subtitle = node(doc, "p", "mod-paint-subtitle",
-    options.subtitle ?? "Fresh paint. No questions.");
-  const paletteTitle = node(doc, "p", "mod-paint-label", "Off-the-shelf colors");
-  const palette = node(doc, "div", "mod-paint-palette");
-  palette.setAttribute("role", "group");
-  palette.setAttribute("aria-label", "Off-the-shelf colors");
-  const custom = node(doc, "div", "mod-paint-custom");
-  const customTitle = node(doc, "span", "", "Mix any color");
-  const hex = node(doc, "input", "mod-paint-hex");
-  hex.type = "text";
-  hex.maxLength = 7;
-  hex.autocomplete = "off";
-  hex.spellcheck = false;
-  hex.setAttribute("aria-label", "Six-digit paint hex color");
-  const picker = createPaintPicker(doc, {color: options.color, onColor: next => change(next)});
+    options.quote?.story ? "Travis covered this one. Pick any standard color." : "Fresh paint. No questions.");
+  const stock = node(doc, "div", "mod-paint-current");
+  const chip = node(doc, "span", "mod-paint-current-chip");
+  chip.setAttribute("aria-hidden", "true");
+  const current = node(doc, "span", "mod-paint-current-label");
+  stock.append(chip, current);
+  const tiers = node(doc, "div", "mod-paint-tiers");
+  // The custom mixer is not mounted in Pay 'N Spray. Afterhours still uses createPaintPicker.
   const cost = node(doc, "div", "mod-paint-cost");
   const costLabel = node(doc, "span", "", "Paint job");
-  const costValue = node(doc, "strong", "", "Waiting for quote…");
+  const costValue = node(doc, "strong", "", "Select a paint");
+  cost.setAttribute("aria-live", "polite");
   cost.append(costLabel, costValue);
   const notice = node(doc, "p", "mod-paint-notice");
   notice.setAttribute("role", "status");
   notice.hidden = true;
   const actions = node(doc, "div", "mod-paint-actions");
   const cancel = button(doc, "mod-paint-cancel", "Cancel");
-  const confirm = button(doc, "mod-paint-confirm", "Confirm paint");
+  const confirm = button(doc, "mod-paint-confirm", "Choose a paint");
   cancel.setAttribute("aria-keyshortcuts", "Escape");
   confirm.setAttribute("aria-keyshortcuts", "E");
   const shortcuts = node(doc, "p", "mod-paint-shortcuts");
-  const escKey = node(doc, "kbd", "", "Esc");
-  const confirmKey = node(doc, "kbd", "", "E");
-  shortcuts.append(escKey, " Cancel ", confirmKey, " Confirm");
+  shortcuts.append(node(doc, "kbd", "", "Esc"), " Cancel ", node(doc, "kbd", "", "E"), " Confirm");
   actions.append(cancel, confirm);
-  custom.append(customTitle, picker, hex);
-  panel.append(sign, title, subtitle, paletteTitle, palette, custom, cost, notice, actions, shortcuts);
+  panel.append(sign, title, subtitle, stock, tiers, cost, notice, actions, shortcuts);
   wrap.append(panel);
-  root.append(wrap);
   const previousFocus = doc.activeElement;
-  let color = normalizePaintHex(options.color) ?? "#808080";
-  let quote = null, busy = false, destroyed = false, valid = true;
-  const swatches = colors.map(([name, value]) => {
-    const s = button(doc, "mod-paint-swatch");
-    s.style.setProperty("--swatch", value);
-    // The gameplay shell skins every button globally. Preserve the actual
-    // paint sample while that surrounding theme or our stylesheet loads.
-    s.style.setProperty("background-color", value, "important");
-    s.title = name;
-    s.setAttribute("aria-label", name);
-    s.addEventListener("click", () => change(value));
-    s.dataset.color = value;
-    palette.append(s);
-    return s;
-  });
-  function syncButton() {
-    confirm.disabled = busy || quote === null || !valid;
-    const name = colors.find(([, value]) => value === color)?.[0] ?? color.toUpperCase();
-    confirm.textContent = busy ? "Sending." : valid
-      ? "Confirm " + name + (quote ? " $" + amount.format(quote.price) : "")
-      : "Enter a valid color";
+  root.append(wrap);
+  const color = normalizePaintHex(options.color) ?? "#808080";
+  const finish = options.finish ?? "stock";
+  const original = RESPRAY_PAINTS.find(paint => paint.color === color && paint.finish === finish);
+  let selected = null, busy = false, destroyed = false;
+  const swatches = new Map();
+  const prices = options.quote?.prices ?? {};
+  const availablePrice = id => Object.hasOwn(prices, id) && Number.isSafeInteger(prices[id]) && prices[id] >= 0 ? prices[id] : null;
+  const cash = price => "$" + amount.format(price);
+  const costText = price => price === 0 ? "Free" : cash(price);
+  for (const tier of RESPRAY_TIERS) {
+    const paints = RESPRAY_PAINTS.filter(paint => paint.tier === tier.id && availablePrice(paint.id) !== null);
+    if (!paints.length) continue;
+    const group = node(doc, "section", "mod-paint-tier");
+    group.dataset.tier = tier.id;
+    const header = node(doc, "div", "mod-paint-tier-header");
+    const priceList = paints.map(paint => availablePrice(paint.id));
+    const min = Math.min(...priceList), max = Math.max(...priceList);
+    header.append(node(doc, "h3", "", tier.name),
+      node(doc, "span", "", min === max ? costText(min) : cash(min) + "–" + cash(max)));
+    const palette = node(doc, "div", "mod-paint-palette");
+    palette.setAttribute("role", "group");
+    palette.setAttribute("aria-label", tier.name);
+    for (const paint of paints) {
+      const s = button(doc, "mod-paint-swatch");
+      s.style.setProperty("--swatch", paint.color);
+      s.style.setProperty("background-color", paint.color, "important");
+      s.title = paint.name + " · " + costText(availablePrice(paint.id));
+      s.setAttribute("aria-label", s.title);
+      s.dataset.paintId = paint.id;
+      s.dataset.color = paint.color;
+      s.dataset.finish = paint.finish;
+      s.addEventListener("click", () => selectPaint(paint.id));
+      palette.append(s);
+      swatches.set(paint.id, s);
+    }
+    group.append(header, palette);
+    tiers.append(group);
   }
-  function setQuote(next) {
-    if (destroyed) return;
-    quote = typeof next?.price === "number" && Number.isSafeInteger(next.price) && next.price >= 0
-      ? {price: next.price, story: next.story === true} : null;
-    costValue.textContent = quote ? "$" + amount.format(quote.price) : "Waiting for quote…";
-    syncButton();
+  function render() {
+    const price = selected ? availablePrice(selected.id) : null;
+    confirm.disabled = busy || price === null;
+    stock.dataset.finish = selected?.finish ?? finish;
+    stock.style.setProperty("--swatch", selected?.color ?? color);
+    const coatingLabel = ({ matte: "Matte", metallic: "Metalflake", pearl: "Pearl", chrome: "Chrome" })[finish];
+    current.textContent = selected ? "Preview: " + selected.name
+      : "Current paint: " + (original?.name ?? color.toUpperCase() + (coatingLabel ? " / " + coatingLabel : ""));
+    costValue.textContent = price === null ? "Select a paint" : costText(price);
+    confirm.textContent = busy ? "Sending." : selected && price !== null
+      ? "Confirm " + selected.name + (price === 0 ? " (free)" : " " + cash(price)) : "Choose a paint";
+    for (const [paintId, swatch] of swatches) swatch.setAttribute("aria-pressed", String(paintId === selected?.id));
   }
   function setBusy(value) {
     if (destroyed) return;
     busy = Boolean(value);
     panel.setAttribute("aria-busy", String(busy));
-    for (const control of [hex, picker, cancel, ...swatches]) control.disabled = busy;
-    syncButton();
-  }
-  function setColor(next, {keepHex = false} = {}) {
-    if (destroyed) return;
-    const c = normalizePaintHex(next);
-    if (!c) return;
-    color = c;
-    valid = true;
-    hex.removeAttribute("aria-invalid");
-    picker.value = color;
-    if (!keepHex) hex.value = color.toUpperCase();
-    panel.style.setProperty("--chosen-paint", color);
-    for (const swatch of swatches) swatch.setAttribute("aria-pressed", String(swatch.dataset.color === color));
-    syncButton();
+    for (const control of [cancel, ...swatches.values()]) control.disabled = busy;
+    render();
   }
   function setError(message) {
     if (destroyed) return;
     notice.textContent = message || "";
     notice.hidden = !message;
   }
-  function change(next, keepHex = false) {
-    if (busy || destroyed) return;
-    setColor(next, {keepHex});
+  function selectPaint(paintId, force = false) {
+    if ((!force && busy) || destroyed || availablePrice(paintId) === null) return;
+    selected = getResprayPaintById(paintId);
+    if (!selected) return;
+    render();
     setError("");
-    options.onPreview?.(color);
+    options.onPreview?.(selected.color, selected.finish);
   }
   function close() { if (!busy && !destroyed) options.onCancel?.(); }
   async function apply() {
-    if (confirm.disabled || destroyed) return;
+    if (confirm.disabled || destroyed || !selected) return;
     setBusy(true);
     setError("");
     try {
-      const answer = await options.onConfirm?.(color);
+      const answer = await options.onConfirm?.(selected.id);
       if (answer === false || answer?.ok === false) setError(answer?.error || "The paint job could not be completed. Try again.");
     } catch (err) {
       setError(err?.message || "The paint job could not be completed. Try again.");
@@ -171,45 +162,24 @@ export function mountPaintMenu(root, options = {}) {
       setBusy(false);
     }
   }
-  picker.addEventListener("change", () => {
-    if (picker.value !== color) change(picker.value);
-  });
-  hex.addEventListener("input", () => {
-    if (busy) return;
-    const value = normalizePaintHex(hex.value);
-    if (value) change(value, true);
-    else {
-      valid = false;
-      hex.setAttribute("aria-invalid", "true");
-      syncButton();
-    }
-  });
-  hex.addEventListener("blur", () => {
-    if (valid) hex.value = color.toUpperCase();
-  });
   cancel.addEventListener("click", close);
   confirm.addEventListener("click", apply);
   const keyLayer = [{open: () => !destroyed, close, confirm: apply}];
   const menuKeys = event => routeMenuKey(event, keyLayer);
   doc.defaultView?.addEventListener("keydown", menuKeys);
   panel.addEventListener("keydown", event => {
-    if (event.key === "Enter" && event.target === hex) {
-      event.preventDefault();
-      if (valid && !event.repeat) apply();
-    } else if (event.key === "Tab") {
-      const controls = [...panel.querySelectorAll("button:not(:disabled), input:not(:disabled)")];
-      const first = controls[0], last = controls.at(-1);
-      if (event.shiftKey && doc.activeElement === first) {
-        event.preventDefault(); last?.focus();
-      } else if (!event.shiftKey && doc.activeElement === last) {
-        event.preventDefault(); first?.focus();
-      }
+    if (event.key !== "Tab") return;
+    const controls = [...panel.querySelectorAll("button:not(:disabled)")];
+    const first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && doc.activeElement === first) {
+      event.preventDefault(); last?.focus();
+    } else if (!event.shiftKey && doc.activeElement === last) {
+      event.preventDefault(); first?.focus();
     }
   });
-  setColor(color);
-  setQuote(options.quote);
-  confirm.focus({preventScroll: true});
-  return {setQuote, setColor, setError, setBusy, cancel: close, confirm: apply, destroy() {
+  render();
+  cancel.focus({preventScroll: true});
+  return { selectPaint: id => selectPaint(id, true), setError, cancel: close, confirm: apply, destroy() {
     if (destroyed) return;
     destroyed = true;
     doc.defaultView?.removeEventListener("keydown", menuKeys);

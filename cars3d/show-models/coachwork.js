@@ -1,6 +1,7 @@
 // The workshop gets a close-up mesh; traffic keeps its inexpensive native builder.
 // Each family uses its own sections, glass rails, wheels, fascias and light units.
 import * as THREE from "three";
+import { roadFinishSettings } from "../paint-finish.js";
 import { afterhoursDecalCanvas, paintAfterhoursDecal } from "../afterhours-decal-painter.js";
 import { PROFILES } from "./profiles.js";
 import { MOONLIGHT, MOONLIGHT_WING } from "../../shared/moonlight.js";
@@ -563,7 +564,9 @@ export function buildMoonlightRoadBody(body, ctx, carWheels) {
   const p=PROFILES.moonlight;
   const styles={paint:ctx.color??p.paint,accent:p.accent,glass:"#243847",lens:"#fff1c8"};
   const options={...STOCK_SHOW_SETUP.options,wing:ctx.wing};
-  const paint=color(styles.paint,{roughness:.52,metalness:.13});
+  const paint=ctx.finish && ctx.finish !== "stock"
+    ? new THREE.MeshPhysicalMaterial({color:styles.paint,side:THREE.DoubleSide,...roadFinishSettings(ctx.finish,p.accent)})
+    : color(styles.paint,{roughness:.52,metalness:.13});
   const accent=color(p.accent),chrome=color("#c6d0d3"),trim=color("#20272e");
   const rubber=color("#141923"),glass=color(styles.glass,{roughness:.27,metalness:.16});
   const shape={body,paint,accent,chrome,trim,rubber,glass};
@@ -578,7 +581,7 @@ export function buildMoonlightRoadBody(body, ctx, carWheels) {
     z:.709,r:p.axles[0][1],width:.194,rim:p.rim});
 }
 
-export function buildStockShowCar(id, { color = null, lights = true, decal = null, wing = "stock" } = {}) {
+export function buildStockShowCar(id, { color = null, lights = true, decal = null, wing = "stock", coating = "stock" } = {}) {
   if (!Object.hasOwn(PROFILES, id)) return null;
   const p = PROFILES[id];
   const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 48;
@@ -591,7 +594,7 @@ export function buildStockShowCar(id, { color = null, lights = true, decal = nul
   const car = buildShowCar(id, setup, {
     paint:typeof color === "string" && color ? color : p.paint,
     accent:p.accent, rim:p.rim, glass:"#182b43", lens:"#fff1c8",
-    finish:{metalness:.25,roughness:.43,clearcoat:.48,clearcoatRoughness:.30},
+    finish:coating === "stock" ? {metalness:.25,roughness:.43,clearcoat:.48,clearcoatRoughness:.30} : roadFinishSettings(coating,p.accent),
   }, () => {}, plate);
   car.lights(lights);
   return car;

@@ -82,6 +82,16 @@ describe("Pay 'n Spray stage vehicle models", () => {
     }
   });
 
+  test("specialty finishes are physical materials on both stock and show models", () => {
+    for (const carId of ["elCamino", "corsaWind", "redHatchback"]) {
+      const built = buildResprayVehicle({ carId }, carId, "#168a97", "metallic");
+      const materials = [];
+      built.bodyGroup.traverse(obj => { if (obj.isMesh) materials.push(...[obj.material].flat()); });
+      expect(materials.some(m => m.isMeshPhysicalMaterial && m.metalness === .60 && m.envMap)).toBe(true);
+      built.dispose?.();
+    }
+  });
+
   test("vehicles without a high-poly show model fall back to the standard car builder", () => {
     const built = buildResprayVehicle({ carId: "corsaWind" }, "corsaWind", "#3366cc");
     try {

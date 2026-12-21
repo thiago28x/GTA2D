@@ -491,7 +491,7 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
             send(socket, { type: C2S.RESPRAY_QUOTE });
             const { quoteId } = await quote;
             const confirm = receive(socket, p => p.type === S2C.RESPRAY_RESULT && p.phase === "confirm", "story respray receipt");
-            send(socket, { type: C2S.RESPRAY_CONFIRM, quoteId, color: "#30895d" });
+            send(socket, { type: C2S.RESPRAY_CONFIRM, quoteId, paintId: "green" });
             expect(await confirm).toMatchObject({ ok: true, story: true, price: 0 });
           }
           const expectedHeat = step.modifiers?.startWantedStars ?? (card.id === "pay_redban" && step.id === "delivery" && deliveryOption === "skim" ? 2 : 0);

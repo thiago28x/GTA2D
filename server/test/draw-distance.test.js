@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
-import { DrawDistanceManager, getDrawDistancePreset } from "../../game3d/culling.js";
+import { DrawDistanceManager, coastalHazeBand, getDrawDistancePreset } from "../../game3d/culling.js";
 import { getRoadLayout } from "../../shared/road-furniture.js";
 import map from "../../data/island-maps/vice-key-1.json";
 
@@ -55,11 +55,62 @@ test("adaptive distance ignores brief dips and interruptions, and recovers withi
   sample(35);
   expect(sample(40)?.id).toBe(0);
   expect(distance.limit.id).toBe(1);
+  expect(distance.preset.id).toBe(1);
+  distance.advanceHaze(0.5);
+  expect(distance.preset.id).toBe(0);
   for (let i = 0; i < 40; i++) expect(sample(30)).toBeNull();
   for (let i = 0; i < 29; i++) expect(sample(60)).toBeNull();
   expect(sample(60)?.id).toBe(1);
   for (let i = 0; i < 65; i++) expect(sample(60)).toBeNull();
   expect(distance.setLevel(4).buildingDist).toBe(265);
+});
+
+test("coastal haze peaks before the culling edge without changing the near street", () => {
+  for (const id of [0, 1, 2, 3, 4]) {
+    const { buildingDist } = getDrawDistancePreset(id);
+    const { start, end } = coastalHazeBand(buildingDist);
+    expect(start).toBeGreaterThanOrEqual(39);
+    expect(end).toBeGreaterThan(start);
+    expect(buildingDist - end).toBeGreaterThanOrEqual(10);
+  }
+});
+
+test("shortening a view rolls the haze inward before removing its buildings", () => {
+  const distance = new DrawDistanceManager(2);
+  const building = { parent: {} };
+  distance.add({ obj: building, tier: "building", x: 85, z: 0 });
+  distance.setLevel(0, { transition: true });
+  expect(distance.limit.id).toBe(0);
+  expect(distance.preset.id).toBe(2);
+  expect(distance.advanceHaze(0.22)).toBe(false);
+  expect(distance.hazeDistance).toBeGreaterThan(65);
+  expect(distance.hazeDistance).toBeLessThan(135);
+  distance.update(0, 0);
+  expect(building.visible).toBe(true);
+  expect(distance.advanceHaze(0.24)).toBe(true);
+  expect(distance.hazeDistance).toBe(65);
+  distance.update(0, 0);
+  expect(building.visible).toBe(false);
+});
+
+test("lengthening restores buildings before lifting haze and slider reversals don't jump", () => {
+  const distance = new DrawDistanceManager(0);
+  const building = { parent: {} };
+  distance.add({ obj: building, tier: "building", x: 85, z: 0 });
+  distance.setLevel(2, { transition: true });
+  distance.update(0, 0);
+  expect(building.visible).toBe(true);
+  expect(distance.hazeDistance).toBe(65);
+  distance.advanceHaze(0.25);
+  const middle = distance.hazeDistance;
+  distance.setLevel(0, { transition: true });
+  expect(distance.hazeDistance).toBe(middle);
+  expect(distance.preset.id).toBe(2);
+  distance.advanceHaze(0.2);
+  expect(distance.hazeDistance).toBeLessThan(middle);
+  distance.advanceHaze(0.3);
+  expect(distance.preset.id).toBe(0);
+  expect(distance.hazeDistance).toBe(65);
 });
 
 test("lamp heads, pools and halos follow culled poles and return in overview", () => {

@@ -42,6 +42,80 @@ export function isTwoWheeler(vehicleOrSpec) {
 }
 
 /**
+ * Returns true if the vehicle is a two-wheeled bike that can perform a wheelie
+ * (all motorcycles and bicycles except the heavy Hardly-Davidson Cruiser).
+ */
+export function canVehicleWheelie(vehicleOrSpec) {
+  if (!vehicleOrSpec) return false;
+  const id = vehicleOrSpec.carId ?? vehicleOrSpec.spec?.id ?? vehicleOrSpec.id;
+  if (id === "harleyCruiser") return false;
+  return isTwoWheeler(vehicleOrSpec);
+}
+
+/**
+ * Returns true if the vehicle pops an automatic quick wheelie on sudden launch
+ * acceleration (Kawasucky Ninja only).
+ */
+export function hasLaunchWheelie(vehicleOrSpec) {
+  if (!vehicleOrSpec) return false;
+  const id = vehicleOrSpec.carId ?? vehicleOrSpec.spec?.id ?? vehicleOrSpec.id;
+  return id === "sportBike";
+}
+
+/**
+ * Returns true if the vehicle is a motorized two-wheeled motorbike (excludes bicycles).
+ */
+export function isMotorbike(vehicleOrSpec) {
+  const cat = vehicleOrSpec?.spec?.category ?? vehicleOrSpec?.category;
+  return cat === "motorcycle";
+}
+
+/**
+ * Detects a sudden launch from a stop on a motorbike (ignores slow acceleration or cruising).
+ * Returns `"burst"` on the initial launch frame, `"trail"` for a brief pull-away plume, or `null`.
+ */
+export function detectMotorbikeLaunch(state, { speed = 0, prevSpeed = 0, throttle = 0, brake = false, dt = 1 / 60 } = {}) {
+  if (!state) return null;
+  if (state._exhaustLaunchArmed === undefined) state._exhaustLaunchArmed = true;
+  if (state._exhaustTrailTimer === undefined) state._exhaustTrailTimer = 0;
+  if (state._exhaustTrailTick === undefined) state._exhaustTrailTick = 0;
+
+  const step = Math.max(0.001, Math.min(0.06, Number(dt) || 1 / 60));
+  const absSpeed = Math.abs(speed);
+
+  if (absSpeed < 0.25 || (absSpeed < 0.45 && throttle <= 0)) {
+    state._exhaustLaunchArmed = true;
+  }
+
+  const accelEst = (speed - prevSpeed) / Math.max(0.008, step);
+  if (state._exhaustLaunchArmed && throttle > 0 && !brake && speed > 0.05 && speed < 4.5 && accelEst >= 8.0) {
+    state._exhaustLaunchArmed = false;
+    state._exhaustTrailTimer = 0.22;
+    state._exhaustTrailTick = 0.06;
+    return "burst";
+  }
+
+  if (speed >= 4.5) {
+    state._exhaustLaunchArmed = false;
+  }
+
+  if (state._exhaustTrailTimer > 0) {
+    if (throttle <= 0 || brake) {
+      state._exhaustTrailTimer = 0;
+      return null;
+    }
+    state._exhaustTrailTimer = Math.max(0, state._exhaustTrailTimer - step);
+    state._exhaustTrailTick -= step;
+    if (state._exhaustTrailTick <= 0) {
+      state._exhaustTrailTick = 0.065;
+      return "trail";
+    }
+  }
+
+  return null;
+}
+
+/**
  * Returns true if the vehicle is currently driven by a player.
  */
 export function isPlayerDrivenVehicle(vehicle) {

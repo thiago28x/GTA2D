@@ -9,7 +9,7 @@ const median = values => {
 
 let running = false;
 
-export async function profileRender(ocean, cullables, rounds = 12) {
+export async function profileRender(ocean, cullables, rounds = 12, foliageBatches = []) {
   const view = window.__TV_DEBUG__?.renderer;
   if (!view || !window.__TV_DEBUG__.net.soloRoom || running ||
       document.getElementById("autoDrawDistance").checked) {
@@ -21,6 +21,7 @@ export async function profileRender(ocean, cullables, rounds = 12) {
   const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
   if (!timer) throw new Error("GPU timer queries are unavailable in this browser.");
   const find = name => view.scene.getObjectByName(name);
+  const foliageVisibility = new Map(cullables.filter(e => e.setFoliageVisibility).map(e => [e.obj, e.setFoliageVisibility]));
   const tier = (...names) => cullables.filter(e => names.includes(e.tier)).map(e => e.obj);
   const cases = [
     ["Control (no change)", []],
@@ -54,13 +55,21 @@ export async function profileRender(ocean, cullables, rounds = 12) {
     const reset = info.autoReset;
     const calls = info.render.calls;
     info.autoReset = false;
-    for (const item of hidden) item.visible = false;
+    for (const item of hidden) {
+      item.visible = false;
+      foliageVisibility.get(item)?.(false);
+    }
+    for (const batch of foliageBatches) batch.flush();
     gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
     try {
       view.render({ skipShadowUpdate });
     } finally {
       gl.endQuery(timer.TIME_ELAPSED_EXT);
-      for (const item of hidden) item.visible = true;
+      for (const item of hidden) {
+        item.visible = true;
+        foliageVisibility.get(item)?.(true);
+      }
+      for (const batch of foliageBatches) batch.flush();
       info.autoReset = reset;
     }
     return { query, calls: info.render.calls - calls };

@@ -1,4 +1,5 @@
 import { prepareBuild } from "./customs.js";
+import { withResprayFinish } from "../../shared/respray-paints.js";
 import crypto from "crypto";
 import { canGarageStoreKind, getVehicleKind } from "../../shared/vehicle-ownership.js";
 
@@ -285,6 +286,8 @@ export const memoryVehicleMethods = {
     vehicleId,
     price,
     color,
+    finish = "stock",
+    paintId = null,
     idempotencyKey,
     netId = null,
   }) {
@@ -309,12 +312,13 @@ export const memoryVehicleMethods = {
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
     player.money -= cost;
     vehicle.paint = color;
+    vehicle.upgrades = withResprayFinish(vehicle.upgrades, finish);
     vehicle.updatedAt = new Date().toISOString();
     this.ledger.set(idempotencyKey, {
       playerId,
       deltaMoney: -cost,
       reason: "pay_n_spray",
-      meta: { color, vehicleId: netId, ownedVehicleId: vehicleId },
+      meta: { color, finish, price: cost, paintId, vehicleId: netId, ownedVehicleId: vehicleId },
     });
     return {
       ok: true,
@@ -756,6 +760,8 @@ export const pgVehicleMethods = {
     vehicleId,
     price,
     color,
+    finish = "stock",
+    paintId = null,
     idempotencyKey,
     netId = null,
   }) {
@@ -784,19 +790,21 @@ export const pgVehicleMethods = {
       if (Number(player.money) < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
       const nextMoney = Number(player.money) - cost;
+      const oldCustomization = parseJsonObj(vehicle.customization);
+      const upgrades = withResprayFinish(rowToPublicVehicle(vehicle).upgrades, finish);
+      const customization = oldCustomization.upgrades && typeof oldCustomization.upgrades === "object"
+        ? { ...oldCustomization, upgrades } : upgrades;
       await tx`UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}`;
       const [updated] = await tx`
         UPDATE owned_vehicles
-        SET color_hex = ${color},
-            customization = CASE WHEN customization #> '{upgrades,build}' IS NULL THEN customization
-              ELSE jsonb_set(customization,'{upgrades,build,options,paint}','"stock"') END,
+        SET color_hex = ${color}, customization = ${JSON.stringify(customization)}::jsonb,
             updated_at = NOW()
         WHERE id = ${vehicleId}::uuid
         RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
       `;
       await tx`
         INSERT INTO economy_ledger (idempotency_key, player_id, delta_money, reason, meta)
-        VALUES (${idempotencyKey}, ${playerId}, ${-cost}, 'pay_n_spray', ${JSON.stringify({ color, vehicleId: netId, ownedVehicleId: vehicleId })}::jsonb)
+        VALUES (${idempotencyKey}, ${playerId}, ${-cost}, 'pay_n_spray', ${JSON.stringify({ color, finish, price: cost, paintId, vehicleId: netId, ownedVehicleId: vehicleId })}::jsonb)
       `;
       return {
         ok: true,
