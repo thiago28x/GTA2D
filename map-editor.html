@@ -447,7 +447,7 @@
         <select id="selSnap"><option value="0">off</option><option value="0.5" selected>0.5m</option>
         <option value="1">1m</option><option value="2">2m</option></select>
       </label>
-      <label class="check" title="Selecting a house also selects its pad, driveway, fences and yard props (Objects mode: T)">
+      <label class="check" title="Select a house with its lot (T). Clicking a pad directly always selects only that pad.">
         <input type="checkbox" id="chkLot" checked /> Whole lot (T)</label>
       <label class="check" title="Automatically rotate dragged buildings parallel to the nearest road (hold Alt to temporarily bypass)">
         <input type="checkbox" id="chkAlignRoad" checked /> Align to road</label>
@@ -1296,7 +1296,8 @@ import * as THREE from "three";
 import { clearGroundCache, resolveMapGround } from "./shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
 import { fitHouseFoundation } from "./game3d/terrain-grade.js";
-import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
+import { modelPadKey, originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
+import { groundPadLabel, paintedPadAt, patchAt } from "./game3d/editor-pad-selection.js";
 import { buildIslandTerrain } from "./game3d/island.js";
 import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
@@ -2132,6 +2133,7 @@ function stepHistory(direction) {
   if (terrainStroke === "trimGrass" && !terrainPreviewActive && !changes.ids.size) {
     updateGrassCuts(state.terrain.grassCuts);
   } else if (terrainStroke === "surface" && !terrainPreviewActive && !changes.ids.size) {
+    clearSelection();
     currentTerrain = state.terrain;
     rebuildTerrainLive();
     needsRender = true;
@@ -2269,9 +2271,20 @@ function setView(name) {
 
 // ---------- selection ----------
 const selection = new Set();
+let selectedGroundPad = null;
+let padHighlight = null;
+const padLineMaterial = new THREE.LineBasicMaterial({ color: 0xffd365, depthTest: false, depthWrite: false });
 let helpers = [];
 const selectionBoundsMatrix = new THREE.Matrix4();
-function clearSelection() { selection.clear(); refreshSelectionUI(); }
+function clearGroundPadSelection() {
+  selectedGroundPad = null;
+  if (padHighlight) {
+    padHighlight.removeFromParent();
+    padHighlight.geometry.dispose();
+    padHighlight = null;
+  }
+}
+function clearSelection() { clearGroundPadSelection(); selection.clear(); refreshSelectionUI(); }
 function clearActiveSelection() {
   if (editorMode === "roads") roadEditor.clearSelection();
   else if (editorMode === "objects" || editorMode === "foliage") clearSelection();
@@ -2284,12 +2297,14 @@ function lotIdsFor(rec) {
 }
 function selectRecord(rec, { additive = false, lot = true } = {}) {
   if (editorMode === "foliage" && !isFoliageEditable(rec)) return;
-  const ids = lot && editorMode !== "foliage" ? lotIdsFor(rec) : [rec.id];
+  clearGroundPadSelection();
+  const ids = lot && rec.category !== "flat" && editorMode !== "foliage" ? lotIdsFor(rec) : [rec.id];
   if (!additive) selection.clear();
   for (const id of ids) selection.add(id);
   refreshSelectionUI();
 }
 function selectObjectsInScreenRect(rect, additive = true) {
+  clearGroundPadSelection();
   if (!additive) selection.clear();
   const p = new THREE.Vector3();
   for (const rec of records.values()) {
@@ -2615,9 +2630,10 @@ function refreshPads(rec) {
   if (!rec.pads?.length || rec.deleted || !rec.obj.parent) return;
   const owner = rec.source === "default" && records.get(rec.lotId);
   const options = rec.pad ?? owner?.pad;
+  const map = { terrain: currentTerrain, roads: currentRoads, ground: groundSettings };
   rec.trimmed = siteGround
-    ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options, {terrain: currentTerrain})
-    : updatePads(rec.pads, padLand, options, {terrain: currentTerrain, roads: currentRoads});
+    ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options, map)
+    : updatePads(rec.pads, padLand, options, map, false, rec.id);
 }
 
 function rebuildGround(state) {
@@ -2636,7 +2652,7 @@ function rebuildGround(state) {
     return;
   }
   if (!reuse) {
-    derivedGround = createGroundLayer(state, ground);
+    derivedGround = createGroundLayer(state, ground, { editor: true });
     view.scene.add(derivedGround.layer);
   }
   refreshAllPads();
@@ -3251,9 +3267,12 @@ function refreshSelectionUI() {
       cb.checked = kinds.includes(cb.value);
     });
   }
-  if (!recs.length) {
+  if (selectedGroundPad) {
+    $("selName").textContent = selectedGroundPad.label;
+    $("selMeta").textContent = "Single pad selected. Delete removes only this surface.";
+  } else if (!recs.length) {
     $("selName").textContent = "Nothing selected";
-    $("selMeta").textContent = editorMode === "foliage" ? "Click a plant to select it." : "Click a house, tree, car or prop.";
+    $("selMeta").textContent = editorMode === "foliage" ? "Click a plant to select it." : "Click a house, tree, car, prop or pad.";
     for (const id of ["inX", "inY", "inZ", "inRot", "inScale"]) $(id).value = "";
   } else {
     const primary = recs[0];
@@ -3265,7 +3284,7 @@ function refreshSelectionUI() {
     syncTransformInputs(true);
   }
   document.querySelectorAll("#objectList .item").forEach((el) => {
-    el.classList.toggle("selected", selection.has(el.dataset.id));
+    el.classList.toggle("selected", selection.has(el.dataset.id) || selectedGroundPad?.record?.id === el.dataset.id);
   });
 }
 function updateSelectionBounds() {
@@ -3407,6 +3426,7 @@ function buildingsRemovedBy(nextMap) {
 }
 
 function deleteSelection() {
+  if (selectedGroundPad) { deleteGroundPad(); return; }
   const recs = selectedRecords();
   if (!recs.length || !confirmMissionDeletion(recs, "Delete the selected objects")) return;
   for (const r of recs) { r.deleted = true; r.obj.visible = false; }
@@ -3818,9 +3838,10 @@ function rebuildDrivewayExtensions() {
   const map = { terrain: currentTerrain };
   const tmp = new THREE.Vector3();
   const byColor = new Map();
-  const pushQuad = (hex, quad, topY) => {
-    if (!byColor.has(hex)) byColor.set(hex, []);
-    const arr = byColor.get(hex);
+  const pushQuad = (hex, quad, topY, record, pad) => {
+    if (!byColor.has(hex)) byColor.set(hex, { vertices: [], quads: [] });
+    const { vertices: arr, quads } = byColor.get(hex);
+    quads.push({ record, pad });
     const pts = quad.map(([x, z]) => [x, Math.max(topY, landHeight(x, z, map) + 0.025), z]);
     const [a, b, c, d] = pts;
     arr.push(...a, ...b, ...c, ...a, ...c, ...d);
@@ -3874,11 +3895,11 @@ function rebuildDrivewayExtensions() {
           overlap: 0.45,
         });
         if (!quad) continue;
-        pushQuad(colorHex, quad, (a[2] + b[2]) * 0.5);
+        pushQuad(colorHex, quad, (a[2] + b[2]) * 0.5, rec, m);
       }
     });
   }
-  for (const [hex, verts] of byColor) {
+  for (const [hex, { vertices: verts, quads }] of byColor) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
     geo.computeVertexNormals();
@@ -3891,6 +3912,7 @@ function rebuildDrivewayExtensions() {
     }));
     mesh.receiveShadow = true;
     mesh.renderOrder = 2;
+    mesh.userData.editorPadQuads = quads;
     drivewayExtensionLayer.add(mesh);
   }
   needsRender = true;
@@ -4121,20 +4143,124 @@ function placementPoint(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   return raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
 }
-function pickRecord(e) {
+function modelPadTarget(record, mesh) {
+  const index = record.pads?.indexOf(mesh) ?? -1;
+  if (index < 0) return null;
+  const label = mesh.name || groundPadLabel(mesh.userData.isDriveway ? "driveway" :
+    mesh.userData.parking || mesh.userData.parkingPart ? "parking" : null);
+  return { pad: true, record, mesh, label, part: modelPadKey(mesh, index) };
+}
+
+function pickObjectTarget(e) {
   if (!editableRoot) return null;
   raycaster.setFromCamera(pointerNDC(e), view.camera);
-  const roots = editableRoot.children.filter((o) => o.visible);
-  const hits = raycaster.intersectObjects(roots, true);
-  for (const hit of hits) {
-    let node = hit.object;
-    while (node && node.parent !== editableRoot) node = node.parent;
-    if (node?.userData.editorId) {
-      const rec = records.get(node.userData.editorId);
-      if (rec && !rec.deleted && (editorMode !== "foliage" || isFoliageEditable(rec))) return rec;
+  const hasPads = editorMode === "objects";
+  const roots = editableRoot.children.filter(o => o.visible);
+  if (hasPads) roots.push(...(derivedGround?.patchMeshes || []), ...drivewayExtensionLayer.children);
+  for (const hit of raycaster.intersectObjects(roots, true)) {
+    const mesh = hit.object;
+    if (hasPads && mesh.userData.editorPatches) {
+      const patch = patchAt(mesh.userData.editorPatches, hit.point.x, hit.point.z);
+      if (!patch) continue;
+      const record = records.get(patch.objectId);
+      if (!record || record.deleted) continue;
+      const individual = patch.source === "surface";
+      return { pad: true, record, parts: patch.parts, lift: patch.height + 0.03,
+        label: individual ? record.name : "Auto " + groundPadLabel(patch.source).toLowerCase(),
+        ...(individual ? { standalone: true } : { part: patch.source }) };
     }
+    if (hasPads && mesh.userData.editorPadQuads) {
+      const quad = mesh.userData.editorPadQuads[Math.floor(hit.faceIndex / 2)];
+      const target = quad && modelPadTarget(quad.record, quad.pad);
+      if (target) return target;
+      continue;
+    }
+    let node = mesh, visible = true;
+    while (node && node !== editableRoot) {
+      if (!node.visible) { visible = false; break; }
+      if (node.parent === editableRoot) break;
+      node = node.parent;
+    }
+    if (!visible) continue;
+    const record = records.get(node?.userData.editorId);
+    if (!record || record.deleted || editorMode === "foliage" && !isFoliageEditable(record)) continue;
+    if (hasPads) {
+      const surface = siteGround?.getSurface(record.id);
+      if (surface || record.obj.userData.groundPad) {
+        return { pad: true, record, standalone: true, mesh: record.obj.userData.groundPad ? record.obj : mesh, label: record.name };
+      }
+      if (mesh.userData.groundPad) {
+        const target = modelPadTarget(record, mesh);
+        if (target) return target;
+      }
+    }
+    return { record };
   }
-  return null;
+  if (!hasPads) return null;
+  const p = groundPoint(e), map = { terrain: currentTerrain, roads: currentRoads };
+  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || isRoadPavement(p.x, p.z, map)) return null;
+  const paint = paintedPadAt(currentTerrain.beachStrokes, p.x, p.z);
+  return paint && { pad: true, paint, parts: [[paint.ring]], lift: 0.04,
+    label: paint.stroke.surface === "asphalt" ? "Painted asphalt pad" : "Painted concrete pad" };
+}
+
+function selectGroundPad(target) {
+  clearGroundPadSelection();
+  selection.clear();
+  selectedGroundPad = target;
+  if (target.parts) {
+    const vertices = [];
+    const map = { terrain: currentTerrain };
+    for (const part of target.parts) for (const ring of part) {
+      for (let i = 0; i < ring.length; i++) {
+        const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+        for (let j = 0; j < n; j++) for (const t of [j / n, (j + 1) / n]) {
+          const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+          vertices.push(x, landHeight(x, z, map) + target.lift, z);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    padHighlight = new THREE.LineSegments(geo, padLineMaterial);
+  } else if (target.mesh?.geometry) {
+    const mesh = target.mesh;
+    mesh.updateWorldMatrix(true, false);
+    padHighlight = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), padLineMaterial);
+    padHighlight.matrixAutoUpdate = false;
+    padHighlight.matrix.copy(mesh.matrixWorld);
+  }
+  if (padHighlight) {
+    padHighlight.name = "Selected ground pad";
+    padHighlight.renderOrder = 998;
+    view.scene.add(padHighlight);
+  }
+  refreshSelectionUI();
+  setStatus(target.label + " selected. Press Delete to remove only this pad.");
+}
+
+function deleteGroundPad() {
+  const target = selectedGroundPad;
+  if (!target) return;
+  if (target.paint) {
+    const strokes = currentTerrain.beachStrokes ?? [];
+    const index = strokes.indexOf(target.paint.stroke);
+    if (index < 0) { clearSelection(); return; }
+    currentTerrain = { ...currentTerrain, beachStrokes: strokes.filter((_, i) => i !== index) };
+    rebuildTerrainLive();
+  } else if (target.standalone) {
+    if (target.record.deleted) { clearSelection(); return; }
+    target.record.deleted = true;
+    target.record.obj.visible = false;
+  } else if (target.part) {
+    const hiddenPads = groundSettings?.hiddenPads ?? [];
+    groundSettings = { ...groundSettings, hiddenPads: [...hiddenPads, [target.record.id, target.part]] };
+  }
+  clearSelection();
+  if (target.standalone) refreshList();
+  pushHistory();
+  setStatus("Removed " + target.label + ". Undo brings it back.");
 }
 function snapValue(v) {
   const s = parseFloat($("selSnap").value);
@@ -6547,6 +6673,7 @@ canvas.addEventListener("pointerdown", (e) => {
       rec.obj.position.set(x, rec.obj.position.y, z);
       rec.obj.rotation.y = rotY;
       rec.original = snapshotTransform(rec.obj);
+      clearGroundPadSelection();
       selection.clear(); selection.add(rec.id);
       refreshList(); refreshSelectionUI(); pushHistory();
       setStatus(`Placed ${rec.name} at ${rec.obj.position.x.toFixed(1)}, ${rec.obj.position.z.toFixed(1)}.` +
@@ -6590,7 +6717,9 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
-  const rec = pickRecord(e);
+  const target = pickObjectTarget(e);
+  if (target?.pad) { selectGroundPad(target); return; }
+  const rec = target?.record;
   if (rec) {
     if (!selection.has(rec.id)) {
       selectRecord(rec);
@@ -6936,8 +7065,9 @@ canvas.addEventListener("dblclick", (e) => {
     }
     return;
   }
-  const rec = pickRecord(e);
-  if (rec) { selectRecord(rec); focusSelection(); }
+  const target = pickObjectTarget(e);
+  if (target?.pad) selectGroundPad(target);
+  else if (target?.record) { selectRecord(target.record); focusSelection(); }
 });
 
 // ---------- palette ----------

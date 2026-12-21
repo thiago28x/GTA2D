@@ -8,7 +8,7 @@ import { createGrassTexture, createHedgeTexture } from "../buildings3d/textures.
 export function fitSitePads(pads, ground, id, lotId, options, map) {
   const owner = ground.getOwner(id);
 
-  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true);
+  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true, id);
   if (owner?.type === "building") {
     const automatic = options?.mode !== "original";
     const yard = pads.find(pad => pad.userData.lawn)?.parent;
@@ -225,8 +225,9 @@ function fenceBoxes(layer, fences, map) {
 }
 
 // Keep intact authored models and their painted details wherever they fit.
-export function createGroundLayer(map, ground) {
+export function createGroundLayer(map, ground, { editor = false } = {}) {
   const layer = new THREE.Group();
+  const patchMeshes = [];
   const replaced = new Set(ground.diagnostics
     .filter(issue => issue.type === "override-suppress")
     .map(issue => issue.objectId));
@@ -252,6 +253,10 @@ export function createGroundLayer(map, ground) {
     const shapes = group.patches.flatMap(p => p.parts.map(polygonShape));
     const mesh = buildGradedCap(shapes,map,material);
     mesh.position.y = first.height + 0.025;
+    if (editor) {
+      mesh.userData.editorPatches = group.patches;
+      patchMeshes.push(mesh);
+    }
     layer.add(mesh);
   }
   const floorMeshes = addTerraces(layer,map,ground);
@@ -263,7 +268,7 @@ export function createGroundLayer(map, ground) {
   }
   fenceBoxes(layer,fences,map);
   for (const [id,car] of ground.carResults) if (!car.valid) replaced.add(id);
-  return {layer,replaced,floorMeshes};
+  return {layer,replaced,floorMeshes,patchMeshes};
 }
 
 export function disposeGroundLayer(layer) {

@@ -169,6 +169,21 @@ export function normalizeGround(raw) {
     const keys = raw.hiddenFences.filter(k => typeof k === "string" && /^[a-z0-9]{2,14}$/.test(k));
     if (keys.length) ground.hiddenFences = [...new Set(keys)];
   }
+  if (Array.isArray(raw.hiddenPads)) {
+    const seen = new Set();
+    const hiddenPads = [];
+    for (const pair of raw.hiddenPads.slice(0, 4000)) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [id, part] = pair;
+      if (typeof id !== "string" || !id.trim() || id.length > 160 ||
+          typeof part !== "string" || !/^(driveway|carPad|mesh:\d{1,4}:[a-z0-9]{1,8})$/.test(part)) continue;
+      const key = JSON.stringify(pair);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      hiddenPads.push([id, part]);
+    }
+    if (hiddenPads.length) ground.hiddenPads = hiddenPads;
+  }
   if (raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache)) {
     const cache = {};
     if (Number.isFinite(Number(raw.cache.version))) cache.version = Math.floor(Number(raw.cache.version));
@@ -177,7 +192,7 @@ export function normalizeGround(raw) {
     if (Number.isFinite(Number(raw.cache.diagnosticCount))) cache.diagnosticCount = Math.max(0, Math.floor(Number(raw.cache.diagnosticCount)));
     if (Object.keys(cache).length) ground.cache = cache;
   }
-  if (!overrides.length && !ground.cache && !ground.fenceLines && !ground.hiddenFences) return null;
+  if (!overrides.length && !ground.cache && !ground.fenceLines && !ground.hiddenFences && !ground.hiddenPads) return null;
   return ground;
 }
 

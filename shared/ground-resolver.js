@@ -875,9 +875,16 @@ function computeSignature(map, extraSites, overrides, options) {
   const extras = extraSites.map((s) => [s.id, s.x, s.z, s.rotY, s.halfW, s.halfD, s.assetType, s.scale]);
   return hashString(JSON.stringify([
     GROUND_RESOLVER_VERSION, terrain, roads, objects, extras, overrides,
-    map.regionId, map.mapScale, [...(options.ignoreBuildings || [])], options.roadLayout, options.lotPadding, options.maxLotRadius,
+    map.ground?.hiddenPads, map.regionId, map.mapScale, [...(options.ignoreBuildings || [])], options.roadLayout, options.lotPadding, options.maxLotRadius,
     options.roadMargin, options.maxDrivewayDistance, options.autoFence, options.driveways, options.drivewayWidth,
   ]));
+}
+
+export function visibleGroundPatches(patches, hiddenPads) {
+  if (!hiddenPads?.length) return patches;
+  const hidden = new Set(hiddenPads.map(([id, part]) => JSON.stringify([id, part])));
+  return patches.filter(p => (p.source !== "driveway" && p.source !== "carPad") ||
+    !hidden.has(JSON.stringify([p.objectId, p.source])));
 }
 
 function emptyResolver() {
@@ -1905,7 +1912,9 @@ function computeGround(map, options, extraSites, overrides, signature) {
     })),
     surfaces,
     surfaceById,
-    patches,
+    // Removing the surface finish must not remove its owner, invalidate a
+    // parked car or silently close the driveway's access through a fence.
+    patches: visibleGroundPatches(patches, map.ground?.hiddenPads),
     flattenedLots,
     driveways,
     carPads,
