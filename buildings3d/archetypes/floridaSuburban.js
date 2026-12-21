@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
 import { suburbanGarageBays, suburbanDrive, suburbanHasFence, suburbanLayout } from "../../shared/florida-suburban.js";
 import { createGableRoof, createGroundPad, createHipRoof, createLeanToRoof, createWorldBox } from "../geometry.js";
 import { createConcreteTexture, createDrivewayTexture, createGrassTexture, createShingleTexture, createPixelMaterial } from "../textures.js";
@@ -168,6 +169,12 @@ export function buildFloridaSuburban(recipe, textures) {
     win.rotation.y=side*Math.PI/2;
     win.position.set(side*(main.w/2+.011),main.h>4?3.55:1.44,-main.d*.22);
     groups[0].add(win);
+  }
+
+  if (recipe.exteriorLook && layout.windows.length) {
+    // Use the actual facade coordinates, not the separate garage or walkway.
+    const [i, x, y, w, h] = layout.windows.find(window => window[2] < 2) ?? layout.windows[0];
+    addViceKeyWallDetail(groups[i], recipe.exteriorLook, x, y - h * .5 - .29, layout.parts[i].d * .5, w * .78);
   }
 
   const [entryX,entryZ,canopyY,canopyD,canopyShape]=layout.entry;

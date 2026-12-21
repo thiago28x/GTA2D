@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
 import { getStiltHouseMetrics } from "../../shared/stilt-house-layout.js";
 import { createVariationRng } from "../variations.js";
 import {
@@ -85,6 +86,8 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   const metrics = getStiltHouseMetrics(cfg);
   const { deckW, deckD, deckOffX, deckOffZ, xMin, xMax, zMin, zMax, floorY } = metrics;
+  // Decor stays up on the facade, away from deck stairs and the ground parking.
+  if (isBayou || isJake) addViceKeyWallDetail(root, recipe.exteriorLook, -w * .26, floorY + .44, d * .5);
 
   const deckSlab = createWorldBox(deckW, 0.22, deckD, deckMat, 1.8);
   deckSlab.position.set(deckOffX, stiltH, deckOffZ);
@@ -270,12 +273,12 @@ export function buildStiltHouse(recipe, textures) {
     root.add(dish);
 
     // Front deck: one chair + cooler by the door
-    const frontChair = createLawnChair({ seatColor: "#3ec2b8", frameColor: "#e8e4da" });
+    const frontChair = createLawnChair({ seatColor: recipe.exteriorLook?.accent ?? "#3ec2b8", frameColor: "#e8e4da" });
     frontChair.position.set(xMin + 1.1, floorY, zMax - 0.85);
     frontChair.rotation.y = 0.4;
     frontChair.userData.buildingProp = "frontChair";
     root.add(frontChair);
-    const cooler = createWorldBox(0.62, 0.42, 0.4, createPixelMaterial("#e03428"));
+    const cooler = createWorldBox(0.62, 0.42, 0.4, createPixelMaterial(recipe.exteriorLook?.accent ?? "#e03428"));
     cooler.position.set(xMax - 0.7, floorY + 0.21, zMax - 0.6);
     cooler.userData.buildingProp = "cooler";
     root.add(cooler);

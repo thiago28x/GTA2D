@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addViceKeyWallDetail, viceKeyDockSupplies } from "../vice-key-building-looks.js";
 import {
   createSidingTexture,
   createCorrugatedTexture,
@@ -308,11 +309,12 @@ export function buildCommercialHall(recipe, textures) {
     }
 
     // Stacked crates, marine barrels & stylized moored skiff beside rack
-    const crates = createCrateStack();
+    const crates = viceKeyDockSupplies(recipe.exteriorLook);
     crates.position.set(w * 0.34, 0, d * 0.5 + 0.55);
+    if (recipe.exteriorLook) crates.userData.buildingProp = "viceKeyFrontage";
     root.add(crates);
 
-    const barrel = createBarrel({ color: "#2c7a73" });
+    const barrel = createBarrel({ color: recipe.exteriorLook?.accent ?? "#2c7a73" });
     barrel.position.set(-w * 0.5 - 0.65, 0, d * 0.35);
     root.add(barrel);
 
@@ -402,6 +404,9 @@ export function buildCommercialHall(recipe, textures) {
       win.position.set(wx, slabH + 1.32, d * 0.5);
       root.add(win);
     }
+
+    // Above sidewalk height; stays behind produce racks on grocery facades.
+    addViceKeyWallDetail(root, recipe.exteriorLook, w * .32, slabH + .57, d * .5, 1);
 
     // Side windows
     for (const sz of [-d * 0.2, d * 0.2]) {

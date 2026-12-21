@@ -9,6 +9,7 @@ import {
   createInflatableFlamingo, createTrashBags, createWheelieBins,
 } from "../street-props.js";
 import { getTrailerVariation } from "../variations.js";
+import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
 
 // Trailer-park homes: parked rigs on small lived-in lots.
 // Variants: singleWide, doubleWide, gulfstream, airstream, classC,
@@ -311,6 +312,7 @@ function doubleWide(g, detail, metal, prop, v) {
   wallVent(detail, 3.9, 0.4, 1.534);
   trailerDoor(g, detail, 0.4, 1.85, 1.53, v.door);
   for (const wx of [-4.2, -2.6, 2.6, 4.2]) trailerWindow(g, detail, wx, 2.2, 1.53, 1.0, 0.85);
+  addViceKeyWallDetail(g, v.frontage, -2.6, 1.57, 1.53, .77);
   trailerWindow(g, detail, -5.22, 2.2, -0.8, 0.9, 0.8, -Math.PI / 2);
   for (const wx of [-3.45, 0, 3.45]) trailerWindow(g, detail, wx, 2.15, -3.12, 1.13, 0.75, Math.PI);
   for (const px of [-2.15, 2.95]) {
@@ -620,7 +622,20 @@ export function buildTrailerHome(recipe, textures) {
   let seed = recipe.seed || 1;
   const metal = (paint, seam, opts) => paintedTrailerMetal(paint, seam, textures, { seed: seed++, ...opts });
   const variant = recipe.trailer?.variant || "singleWide";
-  const variation = getTrailerVariation(recipe.seed || 1, variant);
+  const native = getTrailerVariation(recipe.seed || 1, variant);
+  const look = recipe.exteriorLook;
+  // Fresh trim/accessories, not a new generated lot: keep original paths, sizes,
+  // and the on/off state of every drag-editable accessory.
+  const variation = !look ? native : {
+    ...native,
+    ...(variant === "doubleWide" ? { siding: look.trailer.siding, roof: look.trailer.roof, frontage: look } : {}),
+    stripe: look.accent,
+    door: variant === "airstream" ? native.door : look.accent,
+    awning: look.accent,
+    chair2: look.detail === 0 ? "#ece2c8" : look.detail === 1 ? look.accent : "#b28a68",
+    cooler: look.detail === 1 ? "#79504a" : look.accent,
+    rug: look.detail === 2 ? "#526b68" : look.accent,
+  };
   // Record even disabled props so the editor can offer them again.
   const props = group.userData.trailerProps = {};
   // Some props span both detail levels. All their pieces share one drag handle.

@@ -29,6 +29,7 @@ import {
 import { createLeafyTree, createHedge } from "../shop-exterior.js";
 import { createParkBench, createPlanterBox } from "../street-props.js";
 import { createVariationRng } from "../variations.js";
+import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
 
 /**
  * Archetype: Porch Cottage & Brick-Chimney Farmhouse (References #1 & #4)
@@ -168,6 +169,7 @@ export function buildPorchCottage(recipe, textures) {
   const porchWin = createWindow({ hasAC: false });
   porchWin.position.set(w * 0.22, slabH + 1.15, d * 0.5);
   root.add(porchWin);
+  addViceKeyWallDetail(root, recipe.exteriorLook, w * .22, slabH + .43, d * .5);
 
   // =========================================================
   // SIDE WALLS (+X right gable & -X left gable)

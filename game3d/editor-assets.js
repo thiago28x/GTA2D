@@ -48,6 +48,7 @@ import { streetPropById } from "../buildings3d/street-props.js";
 import { MANATEE_MAILBOX_ASSET } from "../shared/manatee-mailbox.js";
 import { BEACH_SHOWER_ASSET } from "../shared/beach-shower.js";
 import { createVariationRng, varyPaletteAccents } from "../buildings3d/variations.js";
+import { withViceKeyExterior } from "../buildings3d/vice-key-building-looks.js";
 
 export function rngFromSeed(seed) {
   return createVariationRng(seed);
@@ -95,6 +96,11 @@ function varyPresetRecipe(base, seed) {
 
 function houseFactory(recipe) {
   return { recipe, make: (seed, props, offsets, shopSignText, accent) => buildProceduralHouse(withBuildingProps(recipe(seed), props, offsets, shopSignText, accent)).group };
+}
+
+export function placedAssetRecipe(assetType, seed, props, offsets, shopSignText, accent, placement) {
+  const base = assetByType.get(assetType)?.recipe?.(seed ?? 1);
+  return base && withBuildingProps(withViceKeyExterior(base, assetType, placement, accent), props, offsets, shopSignText, accent);
 }
 
 function buildingPresetsForCategory(catId) {
@@ -355,5 +361,6 @@ export function createAssetObject(assetType, seed = 1, props, offsets, shopSignT
     }
     return { def, obj: def.makeColorVariant(colorSeed) };
   }
-  return { def, obj: def.make(seed ?? 1, props, offsets, shopSignText, accent) };
+  const recipe = placedAssetRecipe(assetType, seed, props, offsets, shopSignText, accent, { regionId, stableId });
+  return { def, obj: recipe ? buildProceduralHouse(recipe).group : def.make(seed ?? 1, props, offsets, shopSignText, accent) };
 }
