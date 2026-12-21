@@ -35,11 +35,38 @@ const BASE_FENCE_LOD_DIST = 38;
 // Close garnish is additive; keep its cutoff below the building draw distance.
 const TRAILER_DETAIL_ENTER_SQ = 32 ** 2;
 const TRAILER_DETAIL_EXIT_SQ = 38 ** 2;
+export const BUILDING_DETAIL_RANGE = { restore: 32, hide: 38 };
+export const BUILDING_SHADOW_RANGE = { restore: 20, hide: 26 };
+
+export function sqDistanceToBuilding(bounds, x, z) {
+  const dx = Math.max(bounds.minX - x, 0, x - bounds.maxX);
+  const dz = Math.max(bounds.minZ - z, 0, z - bounds.maxZ);
+  return dx * dx + dz * dz;
+}
+
+function inHysteresisBand(currentlyVisible, distanceSq, { restore, hide }) {
+  const edge = currentlyVisible ? hide : restore;
+  return distanceSq <= edge * edge;
+}
+
+function setDetailShadows(entry, visible) {
+  if (entry.detailCasts === visible) return;
+  entry.detailCasts = visible;
+  for (const mesh of entry.detailCasters) mesh.castShadow = visible;
+}
 
 function prepareEntry(entry) {
   if (!entry?.obj || entry.obj.userData?.deletedByMap) return null;
   const detail = entry.obj.children?.find(obj => obj.userData.trailerCloseDetail);
-  return detail ? { ...entry, detailNear: detail } : entry;
+  if (!entry.buildingDetail) return detail ? { ...entry, detailNear: detail } : entry;
+  const detailCasters = [];
+  if (entry.limitBuildingShadows) {
+    entry.buildingDetail.traverse(obj => { if (obj.isMesh && obj.castShadow) detailCasters.push(obj); });
+  }
+  return {
+    ...entry, detailNear: detail, detailCasters, detailCasts: true,
+    detailStreetVisible: entry.buildingDetail.visible, detailStreetCasts: true,
+  };
 }
 
 export function getDrawDistancePreset(level) {
@@ -152,6 +179,11 @@ export class DrawDistanceManager {
             e.lodFar.visible = true;
           }
           if (e.detailNear) e.detailNear.visible = false;
+          if (e.buildingDetail) {
+            e.buildingDetail.visible = !e.hideBuildingDetail;
+            // Preserve structural shadows; only tiny casters are suppressed.
+            if (e.limitBuildingShadows) setDetailShadows(e, false);
+          }
         }
         this._wasOverview = true;
       }
@@ -197,6 +229,17 @@ export class DrawDistanceManager {
       if (e.detailNear) {
         const threshold = e.detailNear.visible ? TRAILER_DETAIL_EXIT_SQ : TRAILER_DETAIL_ENTER_SQ;
         e.detailNear.visible = vis && dSq <= threshold;
+      }
+      if (e.buildingDetail) {
+        const façadeSq = sqDistanceToBuilding(e.buildingBounds, refX, refZ);
+        if (e.hideBuildingDetail) {
+          e.detailStreetVisible = vis && inHysteresisBand(e.detailStreetVisible, façadeSq, BUILDING_DETAIL_RANGE);
+          e.buildingDetail.visible = e.detailStreetVisible;
+        }
+        if (e.limitBuildingShadows) {
+          e.detailStreetCasts = vis && inHysteresisBand(e.detailStreetCasts, façadeSq, BUILDING_SHADOW_RANGE);
+          setDetailShadows(e, e.detailStreetCasts);
+        }
       }
       if (vis && e.lodNear && e.lodFar) {
         const useNear = dSq <= fenceLodSq;

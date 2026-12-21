@@ -99,10 +99,12 @@ export function createWindow({
   // Crisp cross mullions
   const vMullion = createWorldBox(0.065, height - frameT * 1.2, 0.05, mullionMat);
   vMullion.position.set(0, 0, 0.045);
+  vMullion.userData.cityFineDetail = true;
   group.add(vMullion);
 
   const hMullion = createWorldBox(width - frameT * 1.2, 0.065, 0.05, mullionMat);
   hMullion.position.set(0, 0.02, 0.045);
+  hMullion.userData.cityFineDetail = true;
   group.add(hMullion);
 
   // Optional window AC unit protruding from bottom half
@@ -150,10 +152,12 @@ export function createShutteredWindow({
   // Top & bottom trim rails
   const topTrim = createWorldBox(width + 0.1, 0.08, 0.14, frameMat);
   topTrim.position.set(0, height * 0.5, 0.06);
+  topTrim.userData.cityFineDetail = true;
   group.add(topTrim);
 
   const botTrim = createWorldBox(width + 0.1, 0.08, 0.15, frameMat);
   botTrim.position.set(0, -height * 0.5, 0.07);
+  botTrim.userData.cityFineDetail = true;
   group.add(botTrim);
 
   return group;

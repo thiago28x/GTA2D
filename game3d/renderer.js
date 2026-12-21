@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { drawingBufferSize } from "./graphics-quality.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 
 const NORMAL_FADE_END = 82;
@@ -166,9 +167,11 @@ const POST_FRAG = /* glsl */ `
 `;
 
 export class PixelGameRenderer {
-  constructor(canvas) {
+  constructor(canvas, quality = {}) {
     this.canvas = canvas;
-    this.pixelScale = 2;
+    this.pixelScale = quality.pixelScale ?? 2;
+    this.maxBufferPixels = quality.maxBufferPixels ?? Infinity;
+    this.normalOutlines = quality.normalOutlines ?? true;
     this.outlineStrength = 0.78;
     this.worldTime = 11 / 24;
     this.twilightAmount = 0;
@@ -203,7 +206,7 @@ export class PixelGameRenderer {
       powerPreference: "high-performance",
     });
     this.renderer.setPixelRatio(1);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = quality.shadows ?? true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -235,7 +238,7 @@ export class PixelGameRenderer {
 
     this.sunLight = new THREE.DirectionalLight(0xfff1cf, 2.05);
     this.sunLight.position.set(-44, 72, 42);
-    this.sunLight.castShadow = true;
+    this.sunLight.castShadow = this.renderer.shadowMap.enabled;
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 230;
     this._updateShadowCamera();
@@ -437,8 +440,31 @@ export class PixelGameRenderer {
   }
 
   setPixelScale(scale) {
-    this.pixelScale = Math.max(1, Math.min(5, Math.round(scale)));
+    const next = Math.max(1, Math.min(5, Math.round(scale)));
+    if (!Number.isFinite(next) || this.pixelScale === next) return;
+    this.pixelScale = next;
     this.resize();
+  }
+
+  setGraphicsQuality({ pixelScale, shadows, normalOutlines, maxBufferPixels }) {
+    const resize = this.pixelScale !== pixelScale || this.maxBufferPixels !== maxBufferPixels ||
+      this.normalOutlines !== normalOutlines;
+    if (this.renderer.shadowMap.enabled !== shadows) {
+      this.renderer.shadowMap.enabled = shadows;
+      // The changed light list also invalidates materials compiled with shadows.
+      this.sunLight.castShadow = shadows;
+      if (!shadows) {
+        // Release the old 1K/2K target when dropping to Low; it will be
+        // recreated by the next valid shadow refresh if the player upgrades.
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+      }
+      this.requestShadowUpdate();
+    }
+    this.normalOutlines = normalOutlines;
+    this.pixelScale = pixelScale;
+    this.maxBufferPixels = maxBufferPixels;
+    if (resize) this.resize();
   }
 
   setShakeOffset(offsetX = 0, offsetY = 0) {
@@ -511,12 +537,15 @@ export class PixelGameRenderer {
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    this.renderer.setSize(w, h, false);
+    // Preserve CSS size and field of view, but cap the expensive native output
+    // even on very high-resolution screens. World sign sampling follows this buffer.
+    const buffer = drawingBufferSize(w, h, this.maxBufferPixels);
+    this.renderer.setSize(buffer.width, buffer.height, false);
     this.perspectiveCamera.aspect = w / Math.max(1, h);
     this.perspectiveCamera.updateProjectionMatrix();
 
-    const lowW = Math.max(64, Math.floor(w / this.pixelScale));
-    const lowH = Math.max(64, Math.floor(h / this.pixelScale));
+    const lowW = Math.max(1, Math.floor(buffer.width / this.pixelScale));
+    const lowH = Math.max(1, Math.floor(buffer.height / this.pixelScale));
 
     if (this.colorTarget) this.colorTarget.dispose();
     if (this.normalTarget) this.normalTarget.dispose();
@@ -535,11 +564,11 @@ export class PixelGameRenderer {
       depthTexture: depthTex,
     });
 
-    this.normalTarget = new THREE.WebGLRenderTarget(lowW, lowH, {
+    this.normalTarget = this.normalOutlines ? new THREE.WebGLRenderTarget(lowW, lowH, {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
       format: THREE.RGBAFormat,
-    });
+    }) : null;
 
     // Shade each world pixel once, including bloom, depth edges and fog.
     // At native resolution (including the map) skip the copy entirely.
@@ -552,7 +581,7 @@ export class PixelGameRenderer {
 
     this.postUniforms.tColor.value = this.colorTarget.texture;
     this.postUniforms.tDepth.value = depthTex;
-    this.postUniforms.tNormal.value = this.normalTarget.texture;
+    this.postUniforms.tNormal.value = this.normalTarget?.texture ?? null;
     this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
   }
 
@@ -708,7 +737,7 @@ export class PixelGameRenderer {
     const worldBackground = this.scene.background;
     if (this.mode === "overview") this.scene.background = this.mapBackground;
     // Color and outline passes share the same geometry and sunlight.
-    if (!skipShadowUpdate && (this.autoUpdateShadows || this._shadowNeedsUpdate)) {
+    if (this.renderer.shadowMap.enabled && !skipShadowUpdate && (this.autoUpdateShadows || this._shadowNeedsUpdate)) {
       this.renderer.shadowMap.needsUpdate = true;
       this._shadowNeedsUpdate = false;
     }
@@ -716,7 +745,7 @@ export class PixelGameRenderer {
     this.renderer.render(this.scene, this.camera);
 
     // Near keeps the silhouette ink from the color pass's depth texture.
-    const normalEdges = this.outlineStrength > 0.001 && (!this.depthOnly || this.mode === "overview");
+    const normalEdges = this.normalOutlines && this.outlineStrength > 0.001 && (!this.depthOnly || this.mode === "overview");
     this.postUniforms.uNormalEdges.value = normalEdges;
     if (normalEdges) {
       // Beyond the normal fade only color and depth contribute to the

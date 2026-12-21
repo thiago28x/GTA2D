@@ -813,6 +813,24 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .settings-control select {
+      min-height: 44px;
+      width: 100%;
+      border: 1px solid #536075;
+      border-radius: 6px;
+      background: #283143;
+      color: #eef2f6;
+      padding: 6px 12px;
+      font: inherit;
+    }
+
+    .settings-graphics-hint {
+      color: #b8c5d6;
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 6px;
+    }
+
     .settings-control input {
       width: 100%;
       accent-color: #e87932;
@@ -2268,6 +2286,38 @@
         <section id="settingsPanel" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab" hidden>
           <h3>Settings</h3>
           <p>Adjust camera, graphics, and audio preferences.</p>
+          <h4 class="settings-subheading">Graphics</h4>
+          <div class="settings-control">
+            <label for="graphicsQuality"><span id="graphicsQualityLabel">Graphics quality</span> <output id="graphicsQualityValue" for="graphicsQuality"></output></label>
+            <select id="graphicsQuality" aria-describedby="graphicsQualityHint">
+              <option value="low">Low</option>
+              <option value="performance">Performance</option>
+              <option value="balanced" selected>Balanced</option>
+              <option value="high">High</option>
+            </select>
+            <p class="settings-graphics-hint" id="graphicsQualityHint"></p>
+          </div>
+          <label class="settings-toggle" for="autoGraphicsQuality">
+            <span>Auto-adjust graphics quality</span>
+            <input id="autoGraphicsQuality" type="checkbox" checked />
+          </label>
+          <div class="settings-control">
+            <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
+            <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />
+          </div>
+          <label class="settings-toggle" for="autoDrawDistance">
+            <span>Auto-adjust draw distance <span id="autoDistanceStatus"></span></span>
+            <input id="autoDrawDistance" type="checkbox" />
+          </label>
+          <div class="settings-control">
+            <label for="graphicsFrameTarget">Automatic FPS target</label>
+            <select id="graphicsFrameTarget" aria-describedby="graphicsFrameTargetHint">
+              <option value="30">30 FPS</option>
+              <option value="60" selected>60 FPS</option>
+            </select>
+            <p class="settings-graphics-hint" id="graphicsFrameTargetHint">Guides auto-adjustment; does not cap FPS. Try 30 on slower devices, or use Low quality and shorter draw distance manually.</p>
+          </div>
+          <h4 class="settings-subheading">Camera</h4>
           <div id="mobileCameraSettings" class="settings-control" hidden>
             <div class="mobile-camera-buttons">
               <button id="mobileGyro" type="button" aria-pressed="false"
@@ -2298,15 +2348,6 @@
             <label for="walkingCameraTilt">On-foot camera tilt <output id="walkingCameraTiltValue"></output></label>
             <input id="walkingCameraTilt" type="range" min="8" max="45" step="1" value="21" />
           </div>
-          <h4 class="settings-subheading">Graphics</h4>
-          <div class="settings-control">
-            <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
-            <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />
-          </div>
-          <label class="settings-toggle" for="autoDrawDistance">
-            <span>Auto-adjust draw distance <span id="autoDistanceStatus"></span></span>
-            <input id="autoDrawDistance" type="checkbox" />
-          </label>
           <h4 class="settings-subheading">HUD</h4>
           <label class="settings-toggle" for="hudToggleMinimap">
             <span>Show minimap</span>
