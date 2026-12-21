@@ -8,7 +8,7 @@ This is the implementation companion to [the city performance plan](city-renderi
 - **Pixel scale** defaults to **2 px**. Pick 1–3 px independently of graphics quality, draw distance, or the automatic FPS target. Try 3 px for less GPU pixel work. The former High preset had the same effects as Balanced and now maps to Balanced; choose 1 px separately for the old sharper look.
 - Try **Balanced** and a **60 FPS** tuning target if the device has headroom. The target does **not** cap frame rate. Turn off the automatic toggles to hold a fixed configuration for comparisons.
 - The room, vehicle handling, collisions and navigation do not depend on graphics settings. Lower profiles keep the silhouette outline and custom car appearances, but trade away the detailed normals pass, optional stock closeups and (on Low) the sun shadow map. Low releases the allocated shadow buffer when switched on.
-- Coastal haze only builds near the scenery cutoff; the map and interiors are unaffected. Shortening the view rolls haze in before culling, and lengthening restores buildings before clearing the haze. It does not change pixel scale.
+- Scenery haze only builds near the culling cutoff. Open-ocean mist builds much farther out, independently of draw distance; surf, the map and interiors are unaffected. Shortening the view rolls haze in before culling, and lengthening restores buildings before clearing the haze. It does not change pixel scale.
 - Reproduce any hitch twice (cold and warm) and separately in solo and multiplayer. Report the device, browser, settings, island, and whether the whole image paused or only another vehicle moved unevenly.
 
 ## Changes and rollback
@@ -17,11 +17,12 @@ This is the implementation companion to [the city performance plan](city-renderi
 | --- | --- |
 | Building detail | Runtime-only additive trim; leave the original roots, main window glass, doors, walls, roofs, collision data and signs in place. Keep detail inside 32 m of the façade and hide it past 38 m, using the last state between thresholds. Stock map editor and authoring studio do not apply gameplay LOD. |
 | Static submissions | Batch compatible opaque Lambert pieces and equivalent solid Standard garage parts within a visibility group. Different textures/samplers or render state, custom shaders, separately lit windows and signs stay independent. Do not merge two buildings into one LOD or visibility root. |
+| Foliage | Instance repeated whole-model palms. Pack small, opaque tree meshes with different shapes into 24 m cells by material state. Preserve transforms, vertex paint, shadow flags and exact per-placement distance visibility. Only changed cells upload index/matrix ranges. Nonmatching assets and editor selection keep their old paths. |
 | Shadows | Non-structural trim stops casting beyond 26 m and restores inside 20 m. Main static casters and all actor shadows follow the selected graphics profile. Low can turn off sun shadows entirely. No persistent shadow cache is introduced. |
 | Remote car pacing | Account for server tick spacing rather than treating a batch of low-frequency positions as if each was sampled at packet arrival. Prediction uses raw snapshot positions; the remote visual extrapolation cap remains 100 ms. This addresses motion pulses at steady render FPS, not low frame rate itself. |
 | Optional experiments | No substitute shell, static-shadow cache or occlusion system is enabled merely because it was listed in the plan. These require a measured residual bottleneck, visual review and stronger evidence on actual GPUs. |
 
-Use local **solo** debugging toggles (`?offline=1&debug=1`) to disable city changes independently: `cityLod=0`, `citySmallShadows=0`, and `cityMaterialBatching=0`. Automatic quality and distance can be toggled independently.
+Use local **solo** debugging toggles (`?offline=1&debug=1`) to disable city changes independently: `cityLod=0`, `citySmallShadows=0`, and `cityMaterialBatching=0`. Automatic quality and distance can be toggled independently. To compare the original foliage path at identical quality, use `cityFoliageInstances=0&cityFoliageMerge=0`. Instancing small primitives before the existing per-tree merge added draws in some Harbor views, so that variant is not enabled.
 
 ## Reproduce the measurements
 
@@ -119,6 +120,32 @@ hysteresis fix was being edited and a five-second Coral Heights timeout. The
 final overview regression passes in the focused run; the unchanged Coral
 Heights test passes on both versions in isolation. This is not a claim that
 the complete pre-existing suite is green.
+
+## Foliage optimization follow-up
+
+For a matched Vice Key drive with moving traffic removed:
+
+```sh
+node scripts/city-render-benchmark.mjs --browser /path/to/chromium \
+  --presets 2 --runs 2 --seconds 25 --viewport 1280x720 --clear-traffic --gpu \
+  --baseline-query 'cityFoliageInstances=0&cityFoliageMerge=0' > foliage-drive.json
+```
+
+Tests screened 16, 24, and 36 m cells, primitive-only instancing, and mesh merging.
+Instancing small primitives fragmented existing per-tree batches, especially in
+Rust Harbor. The combined approach keeps exact whole-model instances for the
+repeated palms, and uses compact indices to merge varied small opaque models.
+These cells preserve each source's distance visibility. Bounds of merged cells
+shrink when only part of a cell is visible, and fixed views do not re-upload buffers.
+
+At 24 m, a stationary Mac Chrome sweep at Low, Medium and Max on five poses
+cut **51–229 draws** on Vice Key and **41–103** on Rust Harbor before the final
+bounds tightening. Submitted triangles varied by less than **0.6%** across
+those fixed views. These are whole-frame deltas, not speedup percentages.
+Two 25-second Medium Vice Key drive pairs each finished all 17 waypoints with
+no damage and averaged roughly **2,240 → 2,076 draws**. CPU submission medians
+fell from **6.8–6.9 to 6.3–6.5 ms**; GPU timing was mixed and delivered FPS was
+already near 60. No phone or low-end GPU FPS claim follows from these results.
 
 ## Remaining hardware acceptance
 

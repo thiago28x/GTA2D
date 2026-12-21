@@ -325,7 +325,7 @@ export class WaterSystem {
 
   setCoastalHazeMask(enabled) {
     // Ocean is opaque. The game post pass reads this marker from the existing
-    // color target to keep culling haze off water, without a separate pass.
+    // color target to apply separate, fixed-distance sea mist without another pass.
     this.sharedUniforms.uPostSceneAlpha.value = enabled ? 0.25 : 1;
   }
 
