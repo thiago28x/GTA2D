@@ -27,8 +27,8 @@
     image-rendering: pixelated; cursor: grab; touch-action: none; }
   #editorCanvas.placing { cursor: crosshair; }
   #terrainOverlay, #fenceOverlay { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
-  #roadLabels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
-  body.ui-hidden #roadLabels { display: none; }
+  #roadLabels, #roadClosures { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  body.ui-hidden #roadLabels, body.ui-hidden #roadClosures { display: none; }
   .road-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
     padding: 2px 5px; border: 1px solid #89b4c5; border-radius: 3px; background: #18242ae8;
     color: #fff; font-size: 10px; font-weight: 700; box-shadow: 0 1px 3px #0008; }
@@ -403,7 +403,12 @@
 <div id="flowWarnings" hidden></div>
 <div id="storyOverlay" hidden></div>
 <div id="zoneLabels" hidden aria-hidden="true"></div>
-<div id="roadLabels" hidden aria-hidden="true"></div>
+<svg id="roadClosures" aria-hidden="true" width="100%" height="100%" fill="none" stroke-linejoin="round">
+  <defs><path id="closedRoadPath"/></defs>
+  <use href="#closedRoadPath" stroke="#252c32" stroke-width="5"/>
+  <use href="#closedRoadPath" stroke="#bec5ca" stroke-width="3" stroke-dasharray="10 7"/>
+</svg>
+<div id="roadLabels" aria-hidden="true"></div>
 <div id="selectionRect" aria-hidden="true"></div>
 <div id="loading">Loading island map…</div>
 
@@ -868,6 +873,10 @@
       </div>
       <button id="btnFlattenGrass" type="button" style="width:100%;margin:0 0 10px"
         title="Level the terrain under this building’s footprint">Flatten grass under building</button>
+      <label class="check" id="autoFenceField" style="display:flex;gap:7px;align-items:center;margin:0 0 4px;"
+        title="Automatically generate shared picket fences, hedges, or walls along this building's lot border">
+        <input type="checkbox" id="chkAutoFence" /> Auto fence / hedge
+      </label>
     </details>
     <details id="buildingInteriorControls" class="editor-fold" data-tone="objects" hidden>
       <summary data-icon="house">Building interior</summary>
@@ -941,6 +950,16 @@
     <div id="roadSelName" class="inspector-name">No road selected</div>
     <div id="roadSelMeta" class="inspector-meta">Click a road or start drawing.</div>
     <div id="roadInspectorControls" hidden>
+      <details class="editor-fold" data-tone="roads" open>
+        <summary data-icon="road-horizon">AI access</summary>
+        <label class="check"><input type="checkbox" id="chkRoadVehicles" /> Allow vehicles</label>
+        <label class="check"><input type="checkbox" id="chkRoadPedestrians" /> Allow pedestrians</label>
+        <p class="note">Checkboxes apply to the whole road. Select a vertex to close one end. Grey dashes show where both vehicles and pedestrians are blocked.</p>
+        <button id="btnBlockRoadStart" type="button">Block from vertex to first end</button>
+        <button id="btnBlockRoadEnd" type="button">Block from vertex to last end</button>
+        <button id="btnClearRoadBlocks" type="button">Clear bridge closures</button>
+        <p class="note" id="roadBlockHint"></p>
+      </details>
       <details class="editor-fold" data-tone="roads">
         <summary data-icon="road-horizon">Street type &amp; bridge</summary>
       <label class="road-field">Name
@@ -2222,6 +2241,8 @@ function updateCamera() {
     cam.target.z + dist * Math.cos(cam.elevation) * Math.cos(cam.azimuth)
   );
   c.lookAt(cam.target);
+  // Road overlays are projected before the renderer updates the camera.
+  c.updateMatrixWorld();
 }
 function updateEditorShadows() {
   view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
@@ -3175,6 +3196,11 @@ function refreshSelectionUI() {
   if (building) {
     $("btnFoundationRaise").classList.toggle("active", recs[0].foundation !== "flatten");
     $("btnFoundationFlatten").classList.toggle("active", recs[0].foundation === "flatten");
+    const owner = siteGround?.getOwner(recs[0].id);
+    const autoFenceOverride = groundSettings?.overrides?.findLast(o => o.objectId === recs[0].id);
+    $("chkAutoFence").checked = typeof autoFenceOverride?.autoFence === "boolean"
+      ? autoFenceOverride.autoFence
+      : Boolean(owner?.autoFence);
     const g = recs[0].garage;
     const enabled = Boolean(g?.enabled);
     $("chkGarageEnabled").checked = enabled;
@@ -5096,22 +5122,43 @@ const roadLabelAim = new THREE.Vector3();
 let roadLabelKey = "";
 let roadLabels = [];
 
-function updateRoadLabels() {
-  if (roadLabelLayer.hidden) return;
+let lastClosedPaths;
+function updateRoadLabels(cameraChanged) {
   const roads = currentRoads.paths || [];
-  const key = JSON.stringify(roads.map(road => [road.id, road.type, road.smooth, road.points]));
+  const key = JSON.stringify(roads.map(road => [road.id, road.type, road.smooth, road.points, road.allowVehicles, road.aiClosedStart, road.aiClosedEnd, currentTraffic?.roads?.[road.id], editorMode]));
   if (key !== roadLabelKey) {
     roadLabelKey = key;
-    roadLabels = roads.filter(road => road.points?.length >= 2).map(road => {
+    roadLabels = roads.filter(road => road.points?.length >= 2 && (editorMode === "roads" || road.allowVehicles === false || currentTraffic?.roads?.[road.id] === 0)).map(road => {
       const el = document.createElement("div");
       el.className = "road-label";
-      el.textContent = getRoadTypeSpec(road.type).label;
+      const noTraffic = road.allowVehicles === false || currentTraffic?.roads?.[road.id] === 0;
+      if (noTraffic) el.title = road.allowVehicles === false ? "Vehicle access disabled" : "Vehicle spawn density is zero";
+      el.textContent = (noTraffic ? "\u{1F6AB} " : "") + (editorMode === "roads" ? getRoadTypeSpec(road.type).label : "");
       return { el, samples: sampleRoadCurve(road.points, road.smooth, 12) };
     });
+    for (const road of roads) {
+      for (const point of [road.aiClosedStart, road.aiClosedEnd]) {
+        if (!point) continue;
+        const el = document.createElement("div");
+        el.className = "road-label";
+        el.textContent = "\u{1F6AB}";
+        roadLabels.push({ el, samples: [point] });
+      }
+    }
     roadLabelLayer.replaceChildren(...roadLabels.map(({ el }) => el));
   }
   const rect = canvas.getBoundingClientRect();
   const map = { terrain: currentTerrain, roads: currentRoads };
+  const closed = roadEditor.active ? roadEditor.closedPaths : null;
+  if (closed !== lastClosedPaths || cameraChanged) {
+    lastClosedPaths = closed;
+    const path = (closed ?? []).map(points => points.map(([x, z], i) => {
+      const p = roadLabelAim.set(x, surfaceHeight(x, z, map) + .3, z).project(view.camera);
+      return (i ? "L" : "M") + (rect.left + (p.x + 1) * rect.width / 2).toFixed(1) +
+        " " + (rect.top + (1 - p.y) * rect.height / 2).toFixed(1);
+    }).join("")).join("");
+    $("closedRoadPath").setAttribute("d", path);
+  }
   const occupied = [];
   for (const { el, samples } of roadLabels) {
     const candidates = [];
@@ -5844,7 +5891,7 @@ function setEditorMode(mode) {
   setPlacing(null);
   clearSelection();
   roadEditor.setActive(isRoads);
-  roadLabelLayer.hidden = !isRoads;
+  roadLabelLayer.hidden = false;
   if (isRoads) roadLabelKey = "";
   terrainEditor.setActive(isTerrain && !brushing);
   $("btnModeObjects").classList.toggle("active", isObjects);
@@ -6091,6 +6138,21 @@ function refreshRoadUI() {
     $("btnDeleteSection").disabled = !section || roadEditor.tool !== "select";
     $("roadInspectorControls").hidden = false;
     if (document.activeElement !== $("inRoadName")) $("inRoadName").value = road.name;
+    const last = road.points.length - 1;
+    $("btnBlockRoadStart").disabled = !roadEditor.canBlockTo("aiClosedStart");
+    $("btnBlockRoadEnd").disabled = !roadEditor.canBlockTo("aiClosedEnd");
+    $("btnBlockRoadStart").textContent = "Block toward vertex 1";
+    $("btnBlockRoadEnd").textContent = "Block toward vertex " + (last + 1);
+    $("btnClearRoadBlocks").disabled = !road.aiClosedStart && !road.aiClosedEnd;
+    const ranges = [];
+    for (const [point, end] of [[road.aiClosedStart, 1], [road.aiClosedEnd, last + 1]]) {
+      if (!point) continue;
+      const i = road.points.findIndex(([x, z]) => x === point[0] && z === point[1]);
+      ranges.push(i < 0 ? "toward vertex " + end : "vertices " + Math.min(i+1, end) + "–" + Math.max(i+1, end));
+    }
+    $("roadBlockHint").textContent = ranges.length ? "Blocked " + ranges.join(" and ") : "";
+    $("chkRoadVehicles").checked = road.allowVehicles !== false;
+    $("chkRoadPedestrians").checked = road.allowPedestrians !== false;
     $("selRoadSidewalk").value = road.sidewalk;
     $("inRoadPlanterDensity").value = road.planterDensity ?? 0;
     $("roadPlanterDensityVal").textContent = formatDensity(road.planterDensity ?? 0);
@@ -7187,6 +7249,28 @@ $("btnClearRoads").addEventListener("click", () => {
   setStatus("Cleared all roads. Use Draw Road or Undo.");
 });
 
+for (const [id, key] of [["btnBlockRoadStart", "aiClosedStart"], ["btnBlockRoadEnd", "aiClosedEnd"]]) {
+  $(id).addEventListener("click", () => {
+    const road = roadEditor.getSelectedRoad();
+    const node = roadEditor.selectedNodeIndex;
+    if (!roadEditor.canBlockTo(key)) return;
+    roadEditor.updateSelectedRoad({ [key]: road.points[node], allowVehicles: true, allowPedestrians: true }, { message: "Blocked AI traffic from this vertex to the road end." });
+    traffic.invalidate();
+    pedPreview.invalidate();
+  });
+}
+$("btnClearRoadBlocks").addEventListener("click", () => {
+  roadEditor.updateSelectedRoad({ aiClosedStart: null, aiClosedEnd: null }, { message: "Cleared bridge closures." });
+  traffic.invalidate();
+  pedPreview.invalidate();
+});
+for (const [id, key] of [["chkRoadVehicles", "allowVehicles"], ["chkRoadPedestrians", "allowPedestrians"]]) {
+  $(id).addEventListener("change", e => {
+    roadEditor.updateSelectedRoad({ [key]: e.currentTarget.checked }, { message: "Updated road AI access." });
+    traffic.invalidate();
+    pedPreview.invalidate();
+  });
+}
 $("inRoadName").addEventListener("change", (e) => {
   roadEditor.updateSelectedRoad({ name: e.currentTarget.value }, { message: `Renamed road to ${e.currentTarget.value}.` });
 });
@@ -7329,6 +7413,19 @@ function setSelectedFoundation(mode) {
 }
 $("btnFoundationRaise").addEventListener("click", () => setSelectedFoundation("raise"));
 $("btnFoundationFlatten").addEventListener("click", () => setSelectedFoundation("flatten"));
+$("chkAutoFence").addEventListener("change", () => {
+  const recs = selectedRecords();
+  if (recs.length !== 1 || !(recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale)) return;
+  const objectId = recs[0].id;
+  const overrides = [...(groundSettings?.overrides ?? [])];
+  const index = overrides.findLastIndex(o => o.objectId === objectId);
+  const next = { ...(index >= 0 ? overrides[index] : {}), objectId, autoFence: $("chkAutoFence").checked };
+  if (index >= 0) overrides.splice(index, 1);
+  overrides.push(next);
+  groundSettings = { ...groundSettings, overrides };
+  pushHistory();
+  refreshSelectionUI();
+});
 $("btnFlattenGrass").addEventListener("click", () => {
   const recs = selectedRecords();
   if (recs.length !== 1 || !(recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale)) return;
@@ -8599,7 +8696,7 @@ function frame(now) {
       storyEditor.update(view.camera);
     }
     updateZoneLabels();
-    updateRoadLabels();
+    updateRoadLabels(camChanged);
     if (editorMode === "fences") fenceEditor.render();
     updateSelectionBounds(); // foundation grading can move the building after input
     const drawStart = performance.now();

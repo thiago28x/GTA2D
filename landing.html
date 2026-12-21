@@ -1716,10 +1716,10 @@
             data-i18n-placeholder="authNamePlaceholder">
         </div>
         <label for="authEmail" data-i18n="authEmailLabel">Email</label>
-        <input id="authEmail" type="email" autocomplete="email" placeholder="you@email.com"
+        <input id="authEmail" name="email" type="email" autocomplete="username" placeholder="you@email.com"
           data-i18n-placeholder="authEmailPlaceholder" required>
         <label for="authPassword" data-i18n="authPasswordLabel">Password</label>
-        <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
+        <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
         <button class="btn play" type="submit" id="authSubmit" data-i18n="authSubmitLogin">Log in</button>
         <div class="msg" id="authMsg"></div>
       </form>
@@ -1737,13 +1737,33 @@
         tabLogin = document.getElementById('tabLogin'), tabSignup = document.getElementById('tabSignup'),
         nameField = document.getElementById('nameField'), title = document.getElementById('authTitle'),
         hint = document.getElementById('authHint'), submit = document.getElementById('authSubmit'),
-        msg = document.getElementById('authMsg'), mode = 'login', testBtn = null;
+        msg = document.getElementById('authMsg'),
+        emailInput = document.getElementById('authEmail'),
+        passwordInput = document.getElementById('authPassword'),
+        mode = 'login', testBtn = null;
+      var LAST_EMAIL_KEY = 'vk_last_email';
+      function loadLastEmail() {
+        try { return localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch (_) { return ''; }
+      }
+      function saveLastEmail(email) {
+        var clean = String(email || '').trim();
+        if (!clean || clean.toLowerCase().endsWith('@test.local')) return;
+        try { localStorage.setItem(LAST_EMAIL_KEY, clean); } catch (_) { }
+      }
+      function storeBrowserCredential(email, password) {
+        if (!email || !password || !window.PasswordCredential || !navigator.credentials || !navigator.credentials.store) return;
+        try {
+          navigator.credentials.store(new window.PasswordCredential({ id: email, password: password })).catch(function () { });
+        } catch (_) { }
+      }
       var I18N = window.TurboI18n || { t: function (k, f) { return f; }, rank: function (x) { return x; }, locale: 'en-US' };
       function setMode(m) {
         mode = m;
         tabLogin.classList.toggle('active', m === 'login');
         tabSignup.classList.toggle('active', m === 'signup');
         nameField.hidden = m === 'login';
+        emailInput.autocomplete = m === 'login' ? 'username' : 'email';
+        passwordInput.autocomplete = m === 'login' ? 'current-password' : 'new-password';
         title.textContent = m === 'login' ? I18N.t('authWelcome', 'Welcome back') : I18N.t('authJoin', 'Join Turbo Vice');
         hint.textContent = m === 'login' ? I18N.t('authHintLogin', 'Log in to save your cash, cars and chaos.')
           : I18N.t('authHintSignup', 'Free account. Save progress, cash and your garage.');
@@ -1752,8 +1772,13 @@
         msg.classList.remove('show');
       }
       function open(m) {
-        setMode(m || 'login'); modal.classList.add('open');
-        document.getElementById('authEmail').focus();
+        setMode(m || 'login');
+        if (mode === 'login' && !emailInput.value) {
+          var saved = loadLastEmail();
+          if (saved) emailInput.value = saved;
+        }
+        modal.classList.add('open');
+        (emailInput.value ? passwordInput : emailInput).focus();
       }
       function close() { modal.classList.remove('open'); }
       document.querySelectorAll('[data-open-auth]').forEach(function (el) {
@@ -1970,6 +1995,8 @@
           .then(function (b) {
             if (b.token) {
               localStorage.setItem(KEY, b.token);
+              saveLastEmail(email);
+              storeBrowserCredential(email, pw);
               if (mode === 'signup' && window.TurboAttribution) {
                 window.TurboAttribution.trackMetaOnce('vk_meta_registered', 'CompleteRegistration');
               }
@@ -2044,6 +2071,7 @@
           .then(function (b) {
             if (b.token) {
               localStorage.setItem(KEY, b.token);
+              if (b.user && b.user.email) saveLastEmail(b.user.email);
               if (window.TurboAttribution) {
                 window.TurboAttribution.trackMetaOnce('vk_meta_registered', 'CompleteRegistration');
               }

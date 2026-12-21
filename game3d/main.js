@@ -4768,6 +4768,7 @@ function tick(now) {
     let mobileLabel = null;
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
+    let sideNpcId = null;
     if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
@@ -4801,6 +4802,7 @@ function tick(now) {
       mobileLabel = "TALK";
       if (!isTouchDevice && isSidePromptNpc(npc)) {
         sideNpcPos = getOutdoorNpcWorldPos(npc);
+        sideNpcId = npc.id;
       }
     } else if (ambient && !near && !authoredSpot) {
       text = isTouchDevice ? `TALK: ${npcLabelForPreset(ambient.presetId)}`
@@ -4810,18 +4812,30 @@ function tick(now) {
         sideNpcPos = getOutdoorNpcWorldPos(ambient);
       }
     }
-    if (!isTouchDevice && !player.isInVehicle && !interiorState && nearby && (authoredSpot || near || npc)) {
+    const dialogueOpen = Boolean((npcUi?.box && !npcUi.box.hidden) || npcChat.visible);
+    if (sideNpcPos && dialogueOpen) {
+      text = null;
+      sideNpcPos = null;
+      sideNpcId = null;
+    }
+    if (text && !isTouchDevice && !player.isInVehicle && !interiorState && nearby && !sideNpcPos && (authoredSpot || near || npc)) {
       text += " • F: Enter " + getVehicleShortName(nearby);
     }
+    let activeSideNpcTagId = null;
     if (text && !(isTouchDevice && vehicleEnterPrompt)) {
       renderInteractPrompt(interactPrompt, text);
-      if (!sideNpcPos || !positionInteractPromptBesideNpc(sideNpcPos)) {
+      if (sideNpcPos && positionInteractPromptBesideNpc(sideNpcPos)) {
+        activeSideNpcTagId = sideNpcId;
+      } else {
         interactPrompt.classList.remove("interact-prompt--floating");
         interactPrompt.style.transform = "";
       }
       interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
+    }
+    for (const [id, tag] of namedNpcTags) {
+      tag.visible = id !== activeSideNpcTagId;
     }
     if (isTouchDevice) mobileActionButton.classList.toggle("vehicle-available", vehicleEnterPrompt);
     if (isTouchDevice && mobileLabel) {

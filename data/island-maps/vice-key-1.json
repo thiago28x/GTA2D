@@ -835,48 +835,112 @@
         -43.4
       ],
       [
-        41.735,
-        -43.91
+        41.128,
+        -44.45
       ],
       [
-        44.056,
-        -45.754
+        42.406,
+        -45.651
       ],
       [
-        46.497,
-        -48.149
+        43.512,
+        -47.003
       ],
       [
-        48.91,
-        -50.312
+        44.131,
+        -47.998
       ],
       [
-        51.15,
-        -51.46
+        45.275,
+        -49.519
       ],
       [
-        53.506,
-        -51.354
+        46.554,
+        -50.735
       ],
       [
-        58.28,
-        -49.6
+        46.73,
+        -50.847
       ],
       [
-        67.027,
-        -46.759
+        48.711,
+        -51.135
       ],
       [
-        70.167,
-        -45.866
+        50.698,
+        -51.274
       ],
       [
-        73.16,
-        -45.26
+        52.685,
+        -51.261
       ],
       [
-        76.312,
-        -45.081
+        54.674,
+        -51.097
+      ],
+      [
+        55.752,
+        -50.926
+      ],
+      [
+        56.811,
+        -50.488
+      ],
+      [
+        58.231,
+        -50.301
+      ],
+      [
+        59.301,
+        -49.858
+      ],
+      [
+        60.521,
+        -49.608
+      ],
+      [
+        62.1,
+        -49.4
+      ],
+      [
+        62.756,
+        -49.486
+      ],
+      [
+        63.703,
+        -49.515
+      ],
+      [
+        65.651,
+        -49.357
+      ],
+      [
+        67.545,
+        -48.979
+      ],
+      [
+        69.386,
+        -48.383
+      ],
+      [
+        71.172,
+        -47.567
+      ],
+      [
+        72.807,
+        -46.591
+      ],
+      [
+        73.303,
+        -46.283
+      ],
+      [
+        75.011,
+        -45.584
+      ],
+      [
+        76.926,
+        -45.114
       ],
       [
         82.455,
@@ -12697,6 +12761,205 @@
           -152.51,
           150.59
         ]
+      },
+      {
+        "radius": 6.1,
+        "erase": true,
+        "blend": true,
+        "points": [
+          55.9,
+          -49.09,
+          57.24,
+          -48.94,
+          58.64,
+          -48.61,
+          56.93,
+          -49.1,
+          55.34,
+          -49.27,
+          54.04,
+          -49.23,
+          52.68,
+          -49.02,
+          51.32,
+          -48.89,
+          51.05,
+          -48.87
+        ]
+      },
+      {
+        "radius": 1.952,
+        "erase": true,
+        "blend": true,
+        "points": [
+          38.633,
+          -45.047,
+          45.292,
+          -46.967,
+          45.803,
+          -51.964
+        ]
+      },
+      {
+        "radius": 1.952,
+        "erase": true,
+        "blend": true,
+        "points": [
+          72.463,
+          -47.386,
+          64.6,
+          -47.547,
+          63.356,
+          -52.395
+        ]
+      },
+      {
+        "radius": 6.1,
+        "erase": true,
+        "blend": true,
+        "points": [
+          63.61,
+          -47.95
+        ]
+      },
+      {
+        "radius": 1.952,
+        "erase": true,
+        "blend": true,
+        "points": [
+          54.891,
+          -57.251,
+          61.853,
+          -53.768,
+          66.829,
+          -53.101
+        ]
+      },
+      {
+        "radius": 1.952,
+        "erase": true,
+        "blend": true,
+        "points": [
+          77.272,
+          -47.035,
+          69.509,
+          -46.42,
+          68.613,
+          -51.362
+        ]
+      },
+      {
+        "radius": 6.1,
+        "erase": false,
+        "surface": "asphalt",
+        "points": [
+          43.19,
+          -42.63,
+          44.44,
+          -42.53,
+          45.85,
+          -42.29,
+          48.16,
+          -42.02,
+          49.8,
+          -41.9,
+          51.98,
+          -41.73,
+          54.25,
+          -41.56,
+          56.43,
+          -41.39,
+          58.65,
+          -41.04,
+          60.15,
+          -40.79,
+          61.39,
+          -40.6,
+          62.9,
+          -40.49,
+          64.58,
+          -40.86,
+          65.79,
+          -41.35,
+          65.83,
+          -41.35
+        ]
+      },
+      {
+        "radius": 6.1,
+        "erase": false,
+        "surface": "asphalt",
+        "points": [
+          51.3,
+          -46.86,
+          52.73,
+          -46.2,
+          53.91,
+          -45.8,
+          55.57,
+          -45.31,
+          57.64,
+          -44.88,
+          59.31,
+          -44.52,
+          60.64,
+          -44.24,
+          62.47,
+          -44.24,
+          63.17,
+          -45.22
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          42,
+          -27,
+          44,
+          -62.5,
+          81.5,
+          -60.5,
+          81.5,
+          -23
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          50,
+          -49,
+          65.5,
+          -38,
+          71.5,
+          -46.5,
+          68,
+          -53.5,
+          46.5,
+          -58.5,
+          46.5,
+          -53.5
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          36,
+          -48,
+          35.5,
+          -37,
+          43.5,
+          -33,
+          49.5,
+          -38,
+          48,
+          -46.5
+        ]
       }
     ],
     "heightEdits": {
@@ -13445,6 +13708,14 @@
         "culDeSac": false,
         "culDeSacStart": false,
         "culDeSacEnd": false,
+        "aiClosedStart": [
+          228.78,
+          -70.99
+        ],
+        "aiClosedEnd": [
+          228.78,
+          -70.99
+        ],
         "skipSidewalkAtBridge": true,
         "bridgeStyle": "teal",
         "bridgeHeight": 1.25,
@@ -14950,39 +15221,6 @@
         ]
       },
       {
-        "id": "blue-east-hook-cut-1",
-        "name": "Heron Hook B",
-        "type": "lane",
-        "sidewalk": "standard",
-        "median": "double_yellow",
-        "crosswalks": false,
-        "poles": false,
-        "smooth": false,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "cutStart": true,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 1.25,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 3.2,
-        "homeSpacing": 3.5,
-        "commerceSetback": 1.8,
-        "commerceSpacing": 2,
-        "points": [
-          [
-            198.71,
-            -60.76
-          ],
-          [
-            200.26,
-            -67.58
-          ]
-        ]
-      },
-      {
         "id": "blue-east-south-fork",
         "name": "Pearl Ridge Road",
         "type": "lane",
@@ -16337,6 +16575,26 @@
       {
         "objectId": "added-2-house-fishBar",
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-fishBar",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-16-house-rh-brightshade",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-8-house-rh-beacon",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-coral-split-level",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-palm-bend-garage-house",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -16863,30 +17121,6 @@
       },
       "assetType": "house:detailed_ref1",
       "seed": 6207
-    },
-    {
-      "id": "vk-lot-8",
-      "source": "added",
-      "name": "Aster 21",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -168.5,
-        0,
-        -29
-      ],
-      "rotY": -0.274,
-      "scale": 0.82,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:biscayne_l_wing",
-      "seed": 6209
     },
     {
       "id": "vk-lot-9",
@@ -17834,38 +18068,14 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        70,
+        70.091,
         0,
-        -8.5
+        -8.465
       ],
-      "rotY": -0.26,
-      "scale": 0.72,
+      "rotY": -0.481,
+      "scale": 0.9,
       "assetType": "house:refund_pelican",
       "seed": 6150
-    },
-    {
-      "id": "vk-lot-100",
-      "source": "added",
-      "name": "Juniper 205 · Streetfront",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        83.5,
-        0,
-        -38
-      ],
-      "rotY": 0.006,
-      "scale": 0.831,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:diner",
-      "seed": 6300
     },
     {
       "id": "vk-lot-108",
@@ -18594,11 +18804,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        67,
+        83,
         0,
-        -39
+        -38.5
       ],
-      "rotY": -0.064,
+      "rotY": 0.006,
       "scale": 0.91,
       "shopSignText": "SUNDIAL",
       "pad": {
@@ -20475,11 +20685,11 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        74,
+        70.5,
         0,
-        -49
+        -52
       ],
-      "rotY": 3.076,
+      "rotY": 2.804,
       "scale": 0.87,
       "assetType": "pier:short",
       "seed": 1
@@ -25706,23 +25916,6 @@
       "parentId": "vk-lot-7"
     },
     {
-      "id": "vk-home-pad-729",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -168.5,
-        0,
-        -29
-      ],
-      "rotY": -0.198,
-      "scale": 0.814,
-      "assetType": "house:rh-homepadsquare",
-      "seed": 26728,
-      "parentId": "vk-lot-8"
-    },
-    {
       "id": "vk-home-pad-730",
       "source": "added",
       "name": "Tan house foundation",
@@ -26792,57 +26985,6 @@
       "assetType": "shrubPot",
       "seed": 26851,
       "parentId": "vk-lot-7"
-    },
-    {
-      "id": "vk-home-yard-853",
-      "source": "added",
-      "name": "mailbox",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -173.473,
-        0,
-        -28.751
-      ],
-      "rotY": -0.254,
-      "scale": 1.002,
-      "assetType": "mailbox",
-      "seed": 26852,
-      "parentId": "vk-lot-8"
-    },
-    {
-      "id": "vk-home-yard-854",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -173.712,
-        0,
-        -27.562
-      ],
-      "rotY": 0.013,
-      "scale": 1.058,
-      "assetType": "shrubPot",
-      "seed": 26853,
-      "parentId": "vk-lot-8"
-    },
-    {
-      "id": "vk-home-yard-855",
-      "source": "added",
-      "name": "mailbox",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -173.136,
-        0,
-        -30.43
-      ],
-      "rotY": -0.173,
-      "scale": 0.928,
-      "assetType": "mailbox",
-      "seed": 26854,
-      "parentId": "vk-lot-8"
     },
     {
       "id": "vk-home-yard-856",
@@ -30715,22 +30857,6 @@
       "seed": 27248
     },
     {
-      "id": "vk-home-brush-1250",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        52.641,
-        0,
-        -36.209
-      ],
-      "rotY": 0.117,
-      "scale": 1.067,
-      "assetType": "grass",
-      "seed": 27249
-    },
-    {
       "id": "vk-home-brush-1251",
       "source": "added",
       "name": "Island foliage brush",
@@ -31553,11 +31679,11 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -225.366,
+        -226,
         0,
-        -59.34
+        -59.5
       ],
-      "rotY": 6.106,
+      "rotY": 6.005,
       "scale": 1.031,
       "assetType": "bush",
       "seed": 27326
@@ -35402,9 +35528,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        188,
+        191,
         0,
-        -54.5
+        -61
       ],
       "rotY": 6.162,
       "scale": 1,
@@ -38546,9 +38672,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -163,
+        -156,
         0,
-        -143
+        -134.5
       ],
       "rotY": 3.112,
       "scale": 1,
@@ -38562,9 +38688,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -166.5,
+        -158.5,
         0,
-        -139
+        -136.5
       ],
       "rotY": 4.312,
       "scale": 1,
@@ -38578,9 +38704,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -171,
+        -162,
         0,
-        -143
+        -132
       ],
       "rotY": 6.276,
       "scale": 1,
@@ -39084,20 +39210,452 @@
       "seed": 57742
     },
     {
-      "id": "added-2-house-fishBar",
+      "id": "added-1-house-fishBar",
       "source": "added",
       "name": "Snapper Jack Fish Shack Bar",
       "category": "building",
       "deleted": false,
       "pos": [
-        49.833,
+        56.5,
         0,
-        -42.535
+        -41.5
       ],
-      "rotY": 0.524,
+      "rotY": -0.129,
       "scale": 1,
       "assetType": "house:fishBar",
-      "seed": 8424
+      "seed": 89802
+    },
+    {
+      "id": "added-3-car-tank",
+      "source": "added",
+      "name": "M1 A-Brahms Tank",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        237.5,
+        0.06,
+        -92.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "car:tank",
+      "seed": 29904
+    },
+    {
+      "id": "added-2-prop-closure-kit",
+      "source": "added",
+      "name": "Full road closure (solid)",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        232.5,
+        0,
+        -80.5
+      ],
+      "rotY": -0.421,
+      "scale": 1,
+      "assetType": "prop:closure-kit",
+      "seed": 50729
+    },
+    {
+      "id": "added-4-prop-closure-kit",
+      "source": "added",
+      "name": "Full road closure (solid)",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -230,
+        0,
+        -44
+      ],
+      "rotY": 0.869,
+      "scale": 1,
+      "assetType": "prop:closure-kit",
+      "seed": 89043
+    },
+    {
+      "id": "added-3-lawnChair",
+      "source": "added",
+      "name": "Lawn chair",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -225,
+        0,
+        -57.5
+      ],
+      "rotY": 3.291,
+      "scale": 1,
+      "assetType": "lawnChair",
+      "seed": 22087
+    },
+    {
+      "id": "added-4-clothesline",
+      "source": "added",
+      "name": "Clothesline",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -218,
+        0,
+        -65.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "clothesline",
+      "seed": 42310
+    },
+    {
+      "id": "added-5-crates",
+      "source": "added",
+      "name": "Crates",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -217.5,
+        0,
+        -60
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "crates",
+      "seed": 33705
+    },
+    {
+      "id": "added-6-picnic",
+      "source": "added",
+      "name": "Picnic table",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -193,
+        0,
+        -63
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "picnic",
+      "seed": 97396
+    },
+    {
+      "id": "added-5-prop-moored-skiff",
+      "source": "added",
+      "name": "Moored Fishing Skiff (decorative)",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -163.522,
+        0,
+        -147.571
+      ],
+      "rotY": 0.607,
+      "scale": 1,
+      "assetType": "prop:moored-skiff",
+      "seed": 9192
+    },
+    {
+      "id": "added-6-pier-short",
+      "source": "added",
+      "name": "Short Pier (8m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -167,
+        0,
+        -154
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "pier:short",
+      "seed": 10166
+    },
+    {
+      "id": "added-7-marsh-water-rushes",
+      "source": "added",
+      "name": "Waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -116.5,
+        0,
+        -306
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "marsh-water-rushes",
+      "seed": 65404
+    },
+    {
+      "id": "added-8-marsh-water-rushes",
+      "source": "added",
+      "name": "Waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -106.5,
+        0,
+        -280
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "marsh-water-rushes",
+      "seed": 8400
+    },
+    {
+      "id": "added-9-marsh-water-pads",
+      "source": "added",
+      "name": "Marsh drift pads",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -114,
+        0,
+        -305.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "marsh-water-pads",
+      "seed": 43540
+    },
+    {
+      "id": "added-10-marsh-water-pads",
+      "source": "added",
+      "name": "Marsh drift pads",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -151.5,
+        0,
+        156
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "marsh-water-pads",
+      "seed": 95042
+    },
+    {
+      "id": "added-11-marsh-water-pads",
+      "source": "added",
+      "name": "Marsh drift pads",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -141.5,
+        0,
+        157
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "marsh-water-pads",
+      "seed": 22453
+    },
+    {
+      "id": "added-13-pier-short",
+      "source": "added",
+      "name": "Short Pier (8m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        -244.5,
+        0,
+        162
+      ],
+      "rotY": 0.605,
+      "scale": 1,
+      "assetType": "pier:short",
+      "seed": 5683
+    },
+    {
+      "id": "added-16-house-rh-brightshade",
+      "source": "added",
+      "name": "Striped Beach Umbrellas",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -80.544,
+        0,
+        -22.006
+      ],
+      "rotY": 0.976,
+      "scale": 1,
+      "assetType": "house:rh-brightshade",
+      "seed": 67386
+    },
+    {
+      "id": "added-3-prop-fishing-shack",
+      "source": "added",
+      "name": "Islet fishing shack",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -161.922,
+        0,
+        -136.316
+      ],
+      "rotY": -2.335,
+      "scale": 1,
+      "assetType": "prop:fishing-shack",
+      "seed": 38479
+    },
+    {
+      "id": "added-4-prop-fishing-gear-rail",
+      "source": "added",
+      "name": "Fishing rod & net rack",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -166.5,
+        0,
+        -136
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:fishing-gear-rail",
+      "seed": 10662
+    },
+    {
+      "id": "added-5-prop-fishing-traps",
+      "source": "added",
+      "name": "Stacked crab pots & buoy",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -161.5,
+        0,
+        -140
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:fishing-traps",
+      "seed": 62998
+    },
+    {
+      "id": "added-6-prop-fishing-skiff-skids",
+      "source": "added",
+      "name": "Skiff haul-out skids",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -161.5,
+        0,
+        -143
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:fishing-skiff-skids",
+      "seed": 54067
+    },
+    {
+      "id": "added-7-prop-fishing-gear-rail",
+      "source": "added",
+      "name": "Fishing rod & net rack",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        105,
+        0,
+        -285
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:fishing-gear-rail",
+      "seed": 41939
+    },
+    {
+      "id": "added-10-beach-limestone",
+      "source": "added",
+      "name": "Tideworn limestone",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -138,
+        0,
+        159.5
+      ],
+      "rotY": 2.377,
+      "scale": 1,
+      "assetType": "beach:limestone",
+      "seed": 983
+    },
+    {
+      "id": "added-11-beach-beachUmbrellaSet",
+      "source": "added",
+      "name": "Beach umbrella set",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -134.5,
+        0,
+        162
+      ],
+      "rotY": 0.69,
+      "scale": 1,
+      "assetType": "beach:beachUmbrellaSet",
+      "seed": 40748
+    },
+    {
+      "id": "added-12-beach-tikiTorches",
+      "source": "added",
+      "name": "Tiki torches",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -131,
+        0,
+        165.5
+      ],
+      "rotY": 4.344,
+      "scale": 1,
+      "assetType": "beach:tikiTorches",
+      "seed": 14801
+    },
+    {
+      "id": "added-14-beach-seagrapeBaitCrates",
+      "source": "added",
+      "name": "Seagrape bait crates",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -141.5,
+        0,
+        160
+      ],
+      "rotY": 0.69,
+      "scale": 1,
+      "assetType": "beach:seagrapeBaitCrates",
+      "seed": 43193
+    },
+    {
+      "id": "added-1-house-coral-split-level",
+      "source": "added",
+      "name": "Coral Split-Level",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        187.5,
+        0,
+        -32
+      ],
+      "rotY": 4.451,
+      "scale": 1,
+      "assetType": "house:coral_split_level",
+      "seed": 20554
+    },
+    {
+      "id": "added-2-house-palm-bend-garage-house",
+      "source": "added",
+      "name": "Palm Bend Garage House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        191.551,
+        0,
+        -51.937
+      ],
+      "rotY": -1.808,
+      "scale": 1,
+      "assetType": "house:palm_bend_garage_house",
+      "seed": 64837
     }
   ],
   "pedestrians": {

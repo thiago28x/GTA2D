@@ -1,3 +1,4 @@
+import { roadAIAccessRange } from "./road-ai-access.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { closestPointOnSegment2D, dividedRoadLayout } from "./road-network.js";
@@ -113,8 +114,12 @@ export function trafficRoadSegments(map = null, colliders = [], diagnostics) {
   // Beach sand tracks are scenery: no traffic may spawn on, turn onto, or
   // pass through them. Filtering here (rather than in getRoadLayout) keeps
   // the roads visible while removing them from every traffic graph.
-  const sampledRoads = allRoads.filter(entry => entry.type !== "sand");
-  const trafficIds = new Set(sampledRoads.map(entry => entry.id));
+  const sampledRoads = allRoads.filter(entry => entry.type !== "sand" && entry.road.allowVehicles !== false)
+    .map(entry => {
+      const access = roadAIAccessRange(entry.road, entry.samples);
+      return { ...entry, samples: access.samples, aiContains: access.contains };
+    }).filter(entry => entry.samples.length >= 2);
+  const trafficRoads = new Map(sampledRoads.map(entry => [entry.id, entry]));
   // The renderer may find both a T and a crossing inside one junction
   // pad. Merge them before splitting lanes so they share right of way.
   const junctions = [];
@@ -130,7 +135,7 @@ export function trafficRoadSegments(map = null, colliders = [], diagnostics) {
   // otherwise separate approach pads into a phantom intersection.
   for (let i = junctions.length - 1; i >= 0; i--) {
     const j = junctions[i];
-    j.arms = j.arms.filter(arm => trafficIds.has(arm.roadId));
+    j.arms = j.arms.filter(arm => trafficRoads.get(arm.roadId)?.aiContains(j.x, j.z));
     if (j.arms.length < 2) junctions.splice(i, 1);
   }
   // Snap T-junctions to their actual road endpoints. The visual pad

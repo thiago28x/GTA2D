@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { roadAIAccessRange } from "../shared/road-ai-access.js";
 import {
   ROAD_TYPE_LIST,
   ROAD_TYPES,
@@ -126,6 +127,7 @@ export class RoadEditorController {
     // Materials
     this.matLineIdle = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthTest: false });
     this.matLineSelected = new THREE.LineBasicMaterial({ color: 0xf6c667, depthTest: false });
+    this.closedPaths = [];
     this.matLineDraw = new THREE.LineBasicMaterial({ color: 0x34d399, depthTest: false });
 
     this.geoNodeBig = new THREE.CylinderGeometry(0.95, 0.95, 0.25, 16);
@@ -537,10 +539,10 @@ export class RoadEditorController {
 
   updatePickHover(groundPt, cameraHalfH = 50) {
     const node = groundPt && this.pickRoadNode(groundPt.x, groundPt.z, cameraHalfH);
-    const hit = !node && groundPt && this.pickRoadSection(groundPt.x, groundPt.z, cameraHalfH);
+    const hit = !node && groundPt ? this.pickRoadSection(groundPt.x, groundPt.z, cameraHalfH) : null;
     const changed = this.updateNodeHover(node, cameraHalfH);
-    const span = hit?.road.id === this.selectedRoadId && hit.span.from === this.selectedSectionIndex ? null : hit?.span || null;
-    return this.highlightSection(this.hoverSectionMesh, hit?.road.id, span) || changed;
+    const span = hit && hit.road.id === this.selectedRoadId && hit.span.from === this.selectedSectionIndex ? null : hit?.span || null;
+    return this.highlightSection(this.hoverSectionMesh, hit?.road?.id, span) || changed;
   }
 
   updateNodeHover(hit, cameraHalfH = 50) {
@@ -1045,6 +1047,15 @@ export class RoadEditorController {
   }
 
   // ---------- road editing operations ----------
+  canBlockTo(key) {
+    const road = this.getSelectedRoad();
+    const node = this.selectedNodeIndex;
+    if (!road || this.tool !== "select" || this.getSelectedNodeCount() !== 1 ||
+        node <= 0 || node >= road.points.length - 1) return false;
+    const samples = this.sectionPaths.get(road.id)?.points;
+    return !!samples && roadAIAccessRange({ ...road, [key]: road.points[node] }, samples).samples.length > 1;
+  }
+
   updateSelectedRoad(patch, { syncTypeDefaults = false, message = null } = {}) {
     const road = this.getSelectedRoad();
     if (!road) return false;
@@ -1065,6 +1076,16 @@ export class RoadEditorController {
     if (patch.bridgeStyle) road.bridgeStyle = patch.bridgeStyle;
     if (patch.bridgeHeight !== undefined && Number.isFinite(Number(patch.bridgeHeight))) {
       road.bridgeHeight = Math.max(0.25, Math.min(6, Number(patch.bridgeHeight)));
+    }
+    for (const key of ["allowVehicles", "allowPedestrians"]) {
+      if (patch[key] !== undefined) {
+        if (patch[key]) delete road[key];
+        else road[key] = false;
+      }
+    }
+    for (const key of ["aiClosedStart", "aiClosedEnd"]) {
+      if (patch[key] === null) delete road[key];
+      else if (Array.isArray(patch[key])) road[key] = [...patch[key]];
     }
     if (patch.crosswalks !== undefined) road.crosswalks = Boolean(patch.crosswalks);
     if (patch.poles !== undefined) road.poles = Boolean(patch.poles);
@@ -1301,6 +1322,7 @@ export class RoadEditorController {
     this.highlightSection(this.hoverSectionMesh, null, null);
     this.highlightSection(this.selectedSectionMesh, null, null);
     this.sectionPaths.clear();
+    this.closedPaths = [];
     while (this.overlayGroup.children.length > 0) {
       const child = this.overlayGroup.children[0];
       this.overlayGroup.remove(child);
@@ -1325,11 +1347,18 @@ export class RoadEditorController {
           bounds.minZ = Math.min(bounds.minZ, z); bounds.maxZ = Math.max(bounds.maxZ, z);
         }
         this.sectionPaths.set(road.id, { ...trace, bounds });
-        const verts = samples.map(([x, z]) => new THREE.Vector3(x, OVERLAY_Y + (isSel ? 0.04 : 0), z));
-        const lineGeo = new THREE.BufferGeometry().setFromPoints(verts);
-        const line = new THREE.Line(lineGeo, isSel ? this.matLineSelected : this.matLineIdle);
-        line.renderOrder = isSel ? 1000 : 995;
-        this.overlayGroup.add(line);
+        // Keep picking the whole road. The editor projects closed paths separately
+        // so the dash width and gaps stay readable at every zoom level.
+        const access = road.allowVehicles === false && road.allowPedestrians === false
+          ? { samples: [], closedSamples: [samples] }
+          : roadAIAccessRange(road, samples);
+        this.closedPaths.push(...access.closedSamples);
+        if (access.samples.length >= 2) {
+          const verts = access.samples.map(([x, z]) => new THREE.Vector3(x, OVERLAY_Y + (isSel ? 0.04 : 0), z));
+          const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(verts), isSel ? this.matLineSelected : this.matLineIdle);
+          line.renderOrder = isSel ? 1000 : 995;
+          this.overlayGroup.add(line);
+        }
       }
 
       if (isSel) {
