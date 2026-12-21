@@ -476,11 +476,21 @@ dayNight.setWaterSystem(island.water);
 // Parked cars + road traffic come from the authoritative server VehicleRegistry.
 setLoadProgress(56, "Populating the city...");
 await nextFrame();
+// Independent switches exist only for the local solo benchmark.
+const localCityDiagnostics = isLocalhost && urlParams.get("debug") === "1" && urlParams.get("offline") === "1";
+const cityEnabled = key => !localCityDiagnostics || urlParams.get(key) !== "0";
 const world = populateIslandWorld(island.poleColliders, {
   spawnLocalParkedCars: false,
   map: regionMap,
+  cityDetail: { trim: cityEnabled("cityLod"), tinyShadows: cityEnabled("citySmallShadows") },
 });
-batchStaticCity(island, world, { optimizeViceKey: activeRegionId === DOCKSIDE_REGION });
+const disposeCityRenderBatches = batchStaticCity(island, world, {
+  optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
+  cityMaterialBatching: cityEnabled("cityMaterialBatching"),
+});
+window.addEventListener("pagehide", event => {
+  if (!event.persisted) disposeCityRenderBatches();
+});
 renderer.scene.add(world.group);
 const animateFerrisWheels = createFerrisAnimation(world.group);
 drawDistance.addMany(world.cullables);
@@ -4812,8 +4822,20 @@ function tick(now) {
     if (lastDrawAt && now - lastDrawAt > (graphicsQuality.target === 30 ? 1600 / 30 : 1000 / 30)) longFrameCount++;
     lastDrawAt = now;
     animateFerrisWheels(now, nightLights.lampFactor);
-    if (measureMovement) renderer.renderer.info.reset();
-    renderer.render();
+    if (measureMovement) {
+      const { info } = renderer.renderer;
+      const autoReset = info.autoReset;
+      info.autoReset = false;
+      info.reset();
+      try {
+        renderer.render();
+      } finally {
+        // Report all passes, not just the last native-resolution sign pass.
+        info.autoReset = autoReset;
+      }
+    } else {
+      renderer.render();
+    }
     fpsFrameCount++;
   }
   if (spawnSettledAt && !renderedAfterSpawn) {
@@ -4875,6 +4897,11 @@ if (window.__turboDebug && urlParams.get("debug") === "1") {
     player,
     net,
     renderer,
+    async cityRenderCensus() {
+      if (!localCityDiagnostics) throw new Error("Use a local offline debug session.");
+      const { cityRenderCensus } = await import("./city-render-census.js");
+      return cityRenderCensus(renderer, world.cullables);
+    },
     async profileRender(rounds) {
       const { profileRender } = await import("./render-profile.js");
       return profileRender(island.ocean, world.cullables, rounds);

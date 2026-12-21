@@ -32,11 +32,13 @@ function addRollupDoor(group, x, y, z, w, h, doorColor = "#c8d0d8", frameColor =
   for (let i = 1; i < slatCount; i++) {
     const slat = box(w - 0.08, 0.04, 0.13, "#6d7682", 0.6, 0.35);
     slat.position.set(x, y - h / 2 + (h * i) / slatCount, z - 0.03);
+    slat.userData.cityFineDetail = true;
     group.add(slat);
   }
 
   const handle = box(0.55, 0.06, 0.16, "#22262b", 0.4, 0.6);
   handle.position.set(x, y - h / 2 + 0.35, z + 0.02);
+  handle.userData.cityFineDetail = true;
   group.add(handle);
 
   const lampHousing = box(0.5, 0.12, 0.22, "#2a3038", 0.4, 0.5);
