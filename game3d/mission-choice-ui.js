@@ -56,7 +56,7 @@ export function visibleMissionChoice(run, player) {
   return objective;
 }
 
-/** Nonmodal mission decisions. Intercepts input only on its own buttons. */
+/** Nonmodal mission decisions. Confirm requires an intentionally focused option. */
 export function createMissionChoiceUI({ send }) {
   const style = document.createElement("style");
   style.textContent = STYLE;
@@ -87,7 +87,7 @@ export function createMissionChoiceUI({ send }) {
   panel.append(head, actions, status);
   document.body.append(panel);
 
-  let rendered = "", current = null, pending = "", retryTimer, buttons = [];
+  let rendered = "", current = null, pending = "", dismissed = "", retryTimer, buttons = [];
   function allowRetry(message = "") {
     clearTimeout(retryTimer);
     pending = "";
@@ -113,6 +113,7 @@ export function createMissionChoiceUI({ send }) {
     const objective = visibleMissionChoice(run, player);
     if (!objective) {
       current = null;
+      dismissed = "";
       if (!panel.hidden && panel.contains(document.activeElement)) {
         document.getElementById("gameCanvas")?.focus({ preventScroll: true });
       }
@@ -123,8 +124,9 @@ export function createMissionChoiceUI({ send }) {
     const { stepId, label, options } = objective;
     const key = JSON.stringify([missionId, stepIndex, stepId, label, options, giver?.name, giver?.portrait]);
     current = { key, missionId, stepId };
-    panel.hidden = false;
+    panel.hidden = key === dismissed;
     if (key === rendered) return;
+    dismissed = "";
     rendered = key;
     allowRetry();
     kicker.textContent = giver?.name ? giver.name + " / Mission choice" : "Mission choice";
@@ -145,9 +147,23 @@ export function createMissionChoiceUI({ send }) {
     actions.replaceChildren(...buttons);
   }
 
-  return { update, destroy() {
-    clearTimeout(retryTimer);
-    panel.remove();
-    style.remove();
-  } };
+  return {
+    update,
+    get isOpen() { return !panel.hidden; },
+    close() {
+      if (!current || pending) return;
+      dismissed = current.key;
+      panel.hidden = true;
+      if (panel.contains(document.activeElement)) document.getElementById("gameCanvas")?.focus({ preventScroll: true });
+    },
+    confirmMenu() {
+      const focused = document.activeElement;
+      if (!panel.hidden && buttons.includes(focused) && !focused.disabled) focused.click();
+    },
+    destroy() {
+      clearTimeout(retryTimer);
+      panel.remove();
+      style.remove();
+    },
+  };
 }

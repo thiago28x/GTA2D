@@ -4,6 +4,7 @@ import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
 import { buildNpc } from "../npcs3d/builders.js";
+import { batchNpcBody } from "./static-batches.js";
 import {
   computeSeatedRiderWorldTransform,
   getSeatedRiderPose,
@@ -100,7 +101,7 @@ export class NpcRenderer {
         built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;
         this.group.add(built.group);
-        entry = { presetId: npc.presetId, built };
+        entry = { presetId: npc.presetId, built, disposeAtlas: batchNpcBody(built) };
         if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");
@@ -162,6 +163,7 @@ export class NpcRenderer {
       });
       entry.prop.removeFromParent();
     }
+    entry.disposeAtlas?.();
     entry.built.dispose();
   }
 

@@ -887,10 +887,9 @@
         </div>
       </div>
     </details>
-    <details id="editorParkingFold" class="editor-fold" data-tone="roads" hidden>
-      <summary data-icon="car-profile">Parking spots</summary>
-      <div id="parkingSpotsControls" hidden></div>
-    </details>
+    <div class="row" id="editorParkingAction" hidden>
+      <button id="openParkingFromInspector" type="button" data-icon="car-profile" data-tone="roads"
+        aria-haspopup="dialog" aria-controls="parkingSpotsControls">Parking spots (P)</button>
     </div>
     <p class="note">Drag the gizmo arrows to move (red X, green Y, blue Z), the ring to rotate. Shift while rotating snaps to 15°.</p>
     <details id="padPanel" class="editor-fold" data-tone="terrain" hidden>
@@ -7248,9 +7247,12 @@ function openParkingManager() {
   parkingDialog.showModal();
 }
 $("openParkingManager").onclick = openParkingManager;
+$("openParkingFromInspector").onclick = openParkingManager;
 $("closeParkingManager").onclick = () => parkingDialog.close();
 
 function refreshParkingSpotsUI(rec) {
+  $("editorParkingAction").hidden = !rec;
+  $("openParkingFromInspector").textContent = isPierParkingTarget(rec) ? "Pier parking (P)" : "Parking spots (P)";
   parkingManager?.refresh(rec);
 }
 
@@ -7302,16 +7304,6 @@ function refreshParkingOverlay() {
   needsRender = true;
 }
 
-parkingManager = createParkingSpotManager({
-  root: $("parkingSpotsControls"), canvas, selectedParkingTarget,
-  getTransform: (rec) => snapshotMapTransform(rec.obj),
-  onChange: () => pushHistory({ refreshGround: false }),
-  refreshParkingOverlay, refreshParkingPreviewState, setStatus,
-});
-function refreshParkingSpotsUI(rec) {
-  parkingManager?.refresh(rec);
-  $("editorParkingFold").hidden = $("parkingSpotsControls").hidden;
-}
 function parkingPoint(e, water) {
   if (!water) return groundPoint(e);
   raycaster.setFromCamera(pointerNDC(e), view.camera);

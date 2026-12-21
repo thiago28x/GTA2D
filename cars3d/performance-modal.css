@@ -24,6 +24,7 @@ button.performance-open:hover { background: #604e34; }
 }
 #carPerformance::backdrop { background: #09101bd9; }
 .performance-window {
+  position: relative;
   height: min(850px, 90dvh);
   display: flex;
   flex-direction: column;
@@ -96,6 +97,10 @@ button.performance-open:hover { background: #604e34; }
 #carPerformance thead th:first-child { width: 35%; }
 #carPerformance th, #carPerformance td { padding: 5px 22px; }
 #carPerformance tbody tr:nth-child(even) { background: #1d2533; }
+#carPerformance tbody tr:focus-within {
+  background: #27344a;
+  box-shadow: inset 3px 0 0 var(--perf-accel);
+}
 #carPerformance tbody :is(th, td) { border-bottom: 1px solid #2d384b; }
 .performance-vehicle { display: flex; align-items: center; gap: 12px; font-size: 12px; overflow-wrap: anywhere; }
 .performance-vehicle canvas {
@@ -171,7 +176,34 @@ button.performance-open:hover { background: #604e34; }
 }
 .performance-values span:nth-child(2) { color: var(--perf-accel); }
 button.performance-reset { padding: 1px 5px; font-size: 10px; }
+.performance-toast {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  z-index: 5;
+  max-width: min(460px, calc(100% - 32px));
+  padding: 9px 14px;
+  border: 1px solid #48b87a;
+  border-radius: 6px;
+  background: #143224ee;
+  color: #dcffe9;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 10px 28px #000a;
+  pointer-events: none;
+  animation: performanceToastIn 140ms ease-out;
+}
+.performance-toast.is-error {
+  border-color: #d6656c;
+  background: #3a1a1fee;
+  color: #ffdce0;
+}
+@keyframes performanceToastIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @media (max-width: 600px) {
+  .performance-toast { right: 10px; bottom: 10px; max-width: calc(100% - 20px); font-size: 11px; }
   #carPerformance { width: calc(100% - 16px); }
   .performance-header, .performance-toolbar { padding-inline: 10px; }
   .performance-window { height: 93dvh; }

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { buildRoadCustoms } from "../auto-shop/garage.js";
-import { buildCar, buildCarFromSpec } from "../cars3d/builders.js";
+import { getOption } from "../auto-shop/catalog.js";
+import { buildCar, buildCarFromSpec, CAR_SPECS } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 
@@ -47,6 +48,22 @@ const BAY = 0.35;
 const BACK = -6.6;
 const ANIMATION_MS = 1090;
 const colorValue = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value ?? "") ? value.toLowerCase() : fallback;
+// Match the road renderer: installed Afterhours paint, then an explicit
+// vehicle color, then the actual model's factory paint (not a universal swatch).
+export function getResprayPaint(vehicle, modelId, quotedColor) {
+  const id = vehicle?.carId || modelId;
+  const build = vehicle?.upgrades?.build;
+  const paint = build?.options?.paint;
+  const installed = paint === "custom" ? build.baseColor
+    : paint && paint !== "stock" ? getOption("paint", paint)?.color : null;
+  return colorValue(installed, null)
+    ?? colorValue(quotedColor, null)
+    ?? colorValue(vehicle?.colorHex, null)
+    ?? (Number.isInteger(vehicle?.colorHex) && vehicle.colorHex >= 0 && vehicle.colorHex <= 0xffffff
+      ? "#" + vehicle.colorHex.toString(16).padStart(6, "0") : null)
+    ?? (hasShowModel(id) ? PROFILES[id].paint : colorValue((id ? CAR_SPECS[id] : vehicle?.spec)?.palette?.body, null))
+    ?? PROFILES.redHatchback.paint;
+}
 const unit = (value) => Math.max(0, Math.min(1, value));
 const smooth = (value) => { const t = unit(value); return t * t * (3 - 2 * t); };
 
@@ -171,21 +188,25 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   host.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#3c362e";
   host.setAttribute("aria-hidden", "true");
   root.prepend(host);
+  const initialColor = getResprayPaint(vehicle, modelId, color);
   const still = win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  let shade = colorValue(color, colorValue(vehicle?.colorHex, "#6d675c"));
+  let shade = initialColor;
   host.dataset.color = shade;
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: "low-power"});
   } catch {
     host.remove();
-    return {setColor() {}, enter: async () => {}, exit: async () => {}, destroy() {}};
+    return {initialColor, setColor() {}, enter: async () => {}, exit: async () => {}, destroy() {}};
   }
   renderer.domElement.className = "respray-stage-canvas";
   renderer.domElement.style.cssText = "display:block;width:100%;height:100%;image-rendering:pixelated";
   renderer.setClearColor("#3d4035");
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  host.append(renderer.domElement);
+  const hint = doc.createElement("div");
+  hint.textContent = "Drag to rotate";
+  hint.style.cssText = "position:absolute;display:none;transform:translateX(-50%);white-space:nowrap;padding:6px 10px;border:1px solid #9d8052;background:#2b2723e8;color:#ffe7a6;font:800 11px/1.3 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase";
+  host.append(renderer.domElement, hint);
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog("#393830", 18, 42);
   const camera = new THREE.OrthographicCamera(-8,8,5,-5,.1,70);
@@ -206,14 +227,44 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   );
   shadow.rotation.x = -Math.PI/2;
   shadow.position.y = .02;
-  scene.add(shadow);
+  const turntable = new THREE.Group();
+  colorHolder.add(turntable);
+  turntable.add(shadow);
 
   let built, frame = 0, preview = 0, complete = null, dead = false;
+  let drag = null, turnRadius = 0;
+  function setAngle(angle) {
+    turntable.rotation.y = Math.atan2(Math.sin(angle), Math.cos(angle));
+  }
+  function onDragStart(event) {
+    if (host.dataset.phase !== "parked" || drag || event.button !== 0
+        || event.target.closest(".mod-paint-panel")) return;
+    root.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX };
+    root.style.cursor = "grabbing";
+  }
+  function onDragMove(event) {
+    if (event.pointerId !== drag?.id) return;
+    setAngle(turntable.rotation.y + (event.clientX - drag.x) * .012);
+    drag.x = event.clientX;
+    draw();
+  }
+  function endDrag(event) {
+    if (!drag || (event && event.pointerId !== drag.id)) return;
+    const {id} = drag;
+    drag = null;
+    if (root.hasPointerCapture(id)) root.releasePointerCapture(id);
+    root.style.cursor = host.dataset.phase === "parked" ? "grab" : "";
+  }
+  root.style.touchAction = "pan-y";
+  const dragEvents = {pointerdown: onDragStart, pointermove: onDragMove, pointerup: endDrag,
+    pointercancel: endDrag, lostpointercapture: endDrag};
+  for (const [type, listener] of Object.entries(dragEvents)) root.addEventListener(type, listener);
+
   function replaceCar(value) {
     const next = buildResprayVehicle(vehicle, modelId, value);
-    if (built) { colorHolder.remove(built.group); built.dispose?.(); }
+    if (built) { turntable.remove(built.group); built.dispose?.(); }
     built = next;
-    colorHolder.add(built.group);
     const bounds = new THREE.Box3();
     built.group.updateMatrixWorld(true);
     built.group.traverse((obj) => {
@@ -224,23 +275,29 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
     const size = bounds.getSize(new THREE.Vector3());
     const scale = Math.min(1, 5.65 / Math.max(size.z, 0.1), 3.55 / Math.max(size.x, 0.1));
     built.group.scale.setScalar(scale);
-    built.group.position.y = Math.max(0, -bounds.min.y * scale) + .065;
+    const center = bounds.getCenter(new THREE.Vector3());
+    built.group.position.set(-center.x * scale, Math.max(0, -bounds.min.y * scale) + .065, -center.z * scale);
+    turnRadius = Math.hypot(size.x, size.z) * scale / 2;
+    turntable.add(built.group);
     shadow.scale.set(Math.max(size.x * scale, 1) * .61, Math.max(size.z * scale, 1) * .56, 1);
   }
   function draw() {
     if (!dead) {
-      shadow.position.z = colorHolder.position.z;
       renderer.render(scene,camera);
     }
   }
   function resize() {
     const w = Math.max(host.clientWidth, 1), h = Math.max(host.clientHeight, 1);
     renderer.setSize(Math.round(w * .74), Math.round(h * .74), false);
-    const mobile = w < 620 || w/h < .9;
-    const halfH = mobile ? 6.5 : 3.68;
-    const halfW = Math.max(3, halfH*w/h);
-    const shift = mobile ? halfW * -.02 : halfW * .27;
-    const lift = mobile ? halfH*.46 : halfH*.05;
+    const stacked = w <= 550;
+    const panelWidth = stacked ? 0 : 350 + Math.min(72, Math.max(14, w * .05));
+    const previewWidth = w - panelWidth;
+    const halfH = Math.max(stacked ? 3.4 : 2.55, turnRadius * 1.14 * h / previewWidth);
+    const halfW = halfH * w / h;
+    const shift = halfW * panelWidth / w;
+    const lift = stacked ? halfH * .56 : halfH * .10;
+    hint.style.left = (50 * previewWidth / w) + "%";
+    hint.style.top = stacked ? "12px" : "84%";
     camera.left = -halfW + shift;
     camera.right = halfW + shift;
     camera.top = halfH - lift;
@@ -255,6 +312,10 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
     win.cancelAnimationFrame(frame);
     if (complete) complete();
     host.dataset.phase = leaving ? "exit" : "enter";
+    hint.style.display = "none";
+    endDrag();
+    root.style.cursor = "";
+    const fromAngle = turntable.rotation.y;
     const from = colorHolder.position.z;
     const to = leaving ? START : BAY;
     const start = win.performance.now();
@@ -262,7 +323,8 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
       complete = resolve;
       const step = (now) => {
         const t = still ? 1 : unit((now - start) / ANIMATION_MS);
-        const movement = leaving ? smooth((t-.13)/.83) : smooth((t-.12)/.83);
+        const movement = leaving ? smooth((t-.23)/.74) : smooth((t-.12)/.83);
+        if (leaving) setAngle(fromAngle * (1 - smooth(t/.24)));
         colorHolder.position.z = THREE.MathUtils.lerp(from, to, movement);
         shutter.position.y = 4.13 * (leaving ? smooth(t/.26) : (1 - smooth((t-.78)/.22)));
         shutter.visible = shutter.position.y < 4.11;
@@ -275,6 +337,10 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
         if (t < 1 && !dead) frame = win.requestAnimationFrame(step);
         else {
           host.dataset.phase = leaving ? "exited" : "parked";
+          if (!leaving && !dead) {
+            hint.style.display = "block";
+            root.style.cursor = "grab";
+          }
           complete = null;
           resolve();
         }
@@ -287,6 +353,7 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   replaceCar(shade);
   resize();
   return {
+    initialColor,
     setColor(hex) {
       const next = colorValue(hex, shade);
       if (dead || next === shade) return;
@@ -308,7 +375,11 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
       win.cancelAnimationFrame(frame);
       win.cancelAnimationFrame(preview);
       complete?.();
-      if (built) { colorHolder.remove(built.group); built.dispose?.(); }
+      endDrag();
+      root.style.cursor = "";
+      root.style.touchAction = "";
+      for (const [type, listener] of Object.entries(dragEvents)) root.removeEventListener(type, listener);
+      if (built) { turntable.remove(built.group); built.dispose?.(); }
       const disposed = new Set();
       scene.traverse((object) => {
         for (const resource of [object.geometry,object.material?.map,object.material]) {

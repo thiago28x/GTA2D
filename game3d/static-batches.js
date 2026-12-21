@@ -1,9 +1,37 @@
 import * as THREE from "three";
 import { optimizeViceKeyStaticRendering } from "./vice-key-static-render.js";
 
+// Distinct material objects are common in procedural buildings even when
+// they reference the same immutable paint/texture. Only coalesce a conservative
+// subset of ordinary opaque Lambert and solid Standard materials. The latter
+// matters for garage door slats and frames that were otherwise unbatched.
+export function equivalentStaticPaintKey(material) {
+  const pbr = material?.isMeshStandardMaterial && !material.isMeshPhysicalMaterial;
+  if ((!material?.isMeshLambertMaterial && !pbr) || !material.visible || material.transparent ||
+      material.opacity !== 1 || !material.depthWrite || !material.depthTest ||
+      !material.colorWrite || material.depthFunc !== THREE.LessEqualDepth ||
+      material.blending !== THREE.NormalBlending || material.alphaTest ||
+      material.alphaHash || material.alphaToCoverage || material.polygonOffset ||
+      material.stencilWrite || material.vertexColors || material.premultipliedAlpha ||
+      material.emissive.r || material.emissive.g || material.emissive.b ||
+      material.emissiveMap || material.aoMap ||
+      material.lightMap || material.normalMap || material.bumpMap || material.envMap ||
+      material.displacementMap || material.alphaMap || material.clippingPlanes?.length ||
+      Object.keys(material.userData).length ||
+      (material.defines && Object.keys(material.defines).some(key => !(pbr && key === "STANDARD" && material.defines[key] === ""))) ||
+      (pbr && (material.map || material.roughnessMap || material.metalnessMap)) ||
+      material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ||
+      material.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) return null;
+  const { color, map } = material;
+  return [pbr ? "standard" : "lambert", pbr && material.roughness, pbr && material.metalness,
+    color.r, color.g, color.b, map?.id ?? "", material.side, material.shadowSide,
+    material.flatShading, material.toneMapped, material.fog, material.precision,
+    material.dithering, material.forceSinglePass].join("/");
+}
+
 // Bake static geometry into the local space of its visibility/LOD group.
 // Copy attributes instead of modifying shared foliage and wire geometries.
-function mergeMeshes(root, meshes, owned) {
+function mergeMeshes(root, meshes, owned, vertexPaint) {
   let vertices = 0;
   let indices = 0;
   for (const { geometry: g } of meshes) {
@@ -12,7 +40,7 @@ function mergeMeshes(root, meshes, owned) {
   }
 
   const first = meshes[0];
-  const mixed = meshes.some(mesh => mesh.material !== first.material);
+  const mixed = vertexPaint && meshes.some(mesh => mesh.material !== first.material);
   const colors = mixed ? new Float32Array(vertices * 3) : null;
   const positions = new Float32Array(vertices * 3);
   const normals = new Float32Array(vertices * 3);
@@ -59,6 +87,7 @@ function mergeMeshes(root, meshes, owned) {
   merged.receiveShadow = first.receiveShadow;
   merged.layers.mask = first.layers.mask;
   merged.renderOrder = first.renderOrder;
+  merged.frustumCulled = first.frustumCulled;
   root.add(merged);
   if (owned) {
     owned.push(geo);
@@ -66,8 +95,14 @@ function mergeMeshes(root, meshes, owned) {
   }
 }
 
-function batchGroup(root, boundaries, spatial = false, owned = null) {
+function batchGroup(root, boundaries, spatial = false, owned = null, {
+  editable = false, equivalentMaterials = false, styleKeys = new WeakMap(),
+} = {}) {
   const batches = new Map();
+  const lookup = (material) => {
+    if (!styleKeys.has(material)) styleKeys.set(material, equivalentStaticPaintKey(material));
+    return styleKeys.get(material);
+  };
   function visit(obj) {
     if (boundaries.has(obj) || !obj.visible || obj.renderOrder !== 0) return;
     if (!obj.isMesh) {
@@ -76,17 +111,25 @@ function batchGroup(root, boundaries, spatial = false, owned = null) {
     }
     // NightLighting assigns individual window materials after world creation.
     const { material, geometry } = obj;
-    if ((obj.name === "WindowGlass" && !owned) || obj.children.length || obj.isInstancedMesh ||
-        !material?.isMeshLambertMaterial || material.transparent || material.vertexColors ||
-        !geometry.attributes.normal || !geometry.attributes.uv || obj.matrixWorld.determinant() <= 0) return;
+    if ((obj.name === "WindowGlass" && !editable) || obj.children.length || obj.isInstancedMesh ||
+        obj.isSkinnedMesh || obj.customDepthMaterial || obj.customDistanceMaterial || obj.morphTargetInfluences ||
+        (!material?.isMeshLambertMaterial && !(equivalentMaterials && material?.isMeshStandardMaterial)) ||
+        material.transparent || material.vertexColors ||
+        !geometry.attributes.normal || !geometry.attributes.uv ||
+        geometry.drawRange.start !== 0 || geometry.drawRange.count < (geometry.index?.count ?? geometry.attributes.position.count) ||
+        obj.matrixWorld.determinant() <= 0) return;
     // Store plain paint as linear RGB per vertex. Textures, emissive parts
     // and nonstandard shading still batch strictly by material identity.
-    const plain = !material.map && !material.emissive.getHex() && !material.emissiveMap &&
+    const plain = material.isMeshLambertMaterial && !material.map && !material.emissive.getHex() && !material.emissiveMap &&
       !material.normalMap && !material.bumpMap && !material.envMap && !material.lightMap &&
       !material.aoMap && !material.alphaMap && !material.alphaTest && !material.polygonOffset &&
       !material.flatShading && material.depthWrite && material.depthTest && material.fog &&
-      material.side === THREE.FrontSide && material.opacity === 1;
-    let key = [plain ? "paint" : material.id, obj.layers.mask, obj.castShadow, obj.receiveShadow].join("/");
+      material.side === THREE.FrontSide && material.opacity === 1 && lookup(material) !== null &&
+      material.shadowSide === null && material.toneMapped && !material.dithering && material.precision === null;
+    const equivalent = !plain && equivalentMaterials ? lookup(material) : null;
+    if (!material.isMeshLambertMaterial && equivalent === null) return;
+    const materialKey = plain ? "paint" : equivalent === null ? "material:" + material.id : "equivalent:" + equivalent;
+    let key = [materialKey, obj.layers.mask, obj.castShadow, obj.receiveShadow, obj.frustumCulled].join("/");
     // Keep long roads and ground decorations independently frustum-cullable.
     if (spatial) {
       const e = obj.matrixWorld.elements;
@@ -96,8 +139,8 @@ function batchGroup(root, boundaries, spatial = false, owned = null) {
     batches.get(key).push(obj);
   }
   for (const child of root.children) visit(child);
-  for (const meshes of batches.values()) {
-    if (meshes.length > 1) mergeMeshes(root, meshes, owned);
+  for (const [key, meshes] of batches) {
+    if (meshes.length > 1) mergeMeshes(root, meshes, owned, key.startsWith("paint/"));
   }
 }
 
@@ -113,17 +156,25 @@ export function batchEditableModel(root) {
     if (mesh !== root && (mesh.userData.groundPad || mesh.userData.picketFence || mesh.userData.editorId)) excluded.add(mesh);
   });
   const owned = [];
-  batchGroup(root, excluded, false, owned);
+  batchGroup(root, excluded, false, owned, { editable: true });
   return owned;
 }
 
 // Run once after authored map edits in gameplay.
-export function batchStaticCity(island, world, { optimizeViceKey = false } = {}) {
+export function batchStaticCity(island, world, { optimizeViceKey = false, cityMaterialBatching = false } = {}) {
+  const owned = [];
+  const styleKeys = new WeakMap();
   for (const { group, cullables } of [island, world]) {
     group.updateMatrixWorld(true);
     if (optimizeViceKey) optimizeViceKeyStaticRendering(group);
     const boundaries = new Set();
-    for (const { obj, lodNear, lodFar } of cullables) {
+    const eligible = new Set();
+    for (const { obj, lodNear, lodFar, buildingDetail, tier } of cullables) {
+      if (tier === "building") eligible.add(obj);
+      if (buildingDetail) {
+        boundaries.add(buildingDetail);
+        eligible.add(buildingDetail);
+      }
       boundaries.add(obj);
       if (lodNear) boundaries.add(lodNear);
       if (lodFar) boundaries.add(lodFar);
@@ -131,9 +182,11 @@ export function batchStaticCity(island, world, { optimizeViceKey = false } = {})
       if (trailerDetail) boundaries.add(trailerDetail);
     }
     for (const root of boundaries) {
-      if (root.parent && !root.userData.deletedByMap) batchGroup(root, boundaries);
+      if (root.parent && !root.userData.deletedByMap) {
+        batchGroup(root, boundaries, false, owned, { equivalentMaterials: cityMaterialBatching && eligible.has(root), styleKeys });
+      }
     }
-    batchGroup(group, boundaries, true);
+    batchGroup(group, boundaries, true, owned, { styleKeys });
     // Both render passes otherwise recompose every static transform each frame.
     group.updateMatrixWorld(true);
     group.traverse(obj => {
@@ -141,6 +194,83 @@ export function batchStaticCity(island, world, { optimizeViceKey = false } = {})
       obj.matrixWorldAutoUpdate = false;
     });
   }
+  return () => {
+    for (const resource of owned) resource.dispose();
+    owned.length = 0;
+  };
+}
+
+// Street NPCs have a rigid hierarchy. Pack the tiny face/clothing textures
+// and solid paints into one strip, then merge only within each animated joint.
+// Run before equipping props, so the hand mounts stay independent.
+export function batchNpcBody({ group, parts }) {
+  const meshes = [];
+  const tiles = new Map();
+  let width = 0, height = 1;
+  group.traverse(obj => {
+    if (!obj.isMesh) return;
+    meshes.push(obj);
+    for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+      if (tiles.has(mat)) continue;
+      const image = mat.map?.image;
+      const w = image?.width ?? 1, h = image?.height ?? 1;
+      tiles.set(mat, { x: width, w, h });
+      width += w;
+      height = Math.max(height, h);
+    }
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  for (const [mat, { x }] of tiles) {
+    if (mat.map) ctx.drawImage(mat.map.image, x, 0);
+    else {
+      ctx.fillStyle = mat.color.getStyle();
+      ctx.fillRect(x, 0, 1, 1);
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.minFilter = map.magFilter = THREE.NearestFilter;
+  map.generateMipmaps = false;
+  const material = new THREE.MeshLambertMaterial({ map });
+
+  function remap(uv, start, count, mat) {
+    const { x, w, h } = tiles.get(mat);
+    // Keep boundary samples inside their tile without shrinking pixel art.
+    const inset = 0.001;
+    for (let i = start; i < start + count; i++) {
+      const u = inset + uv.getX(i) * (w - 2 * inset);
+      const v = inset + (1 - uv.getY(i)) * (h - 2 * inset);
+      uv.setXY(i, (x + u) / width, 1 - v / height);
+    }
+  }
+  for (const mesh of meshes) {
+    // Head and shirt boxes have six separate material groups. Expand their
+    // indices so each face can have its own UV range.
+    if (Array.isArray(mesh.material)) {
+      const geo = mesh.geometry.toNonIndexed();
+      for (const face of geo.groups) {
+        remap(geo.attributes.uv, face.start, face.count, mesh.material[face.materialIndex]);
+      }
+      geo.clearGroups();
+      mesh.geometry = geo;
+    } else {
+      const uv = mesh.geometry.attributes.uv;
+      remap(uv, 0, uv.count, mesh.material);
+    }
+    mesh.material = material;
+  }
+  group.updateMatrixWorld(true);
+  const joints = new Set(Object.values(parts).filter(part => part?.isObject3D));
+  for (const joint of joints) batchGroup(joint, joints);
+  // buildNpc owns the geometries, but its usual materials are shared.
+  return () => {
+    material.dispose();
+    map.dispose();
+  };
 }
 
 // Only the rigid parts inside the sprung body can share its transform.

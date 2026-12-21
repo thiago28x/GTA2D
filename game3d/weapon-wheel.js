@@ -2,7 +2,7 @@ import { WEAPONS, WEAPONS_BY_ID } from "../shared/weapons.js";
 
 const STYLE_ID = "turbo-weapon-wheel-styles";
 
-const WEAPON_ICONS = {
+export const WEAPON_ICONS = {
   fists: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14V9a2 2 0 0 1 4 0v4m0-5a2 2 0 0 1 4 0v5m0-4a2 2 0 0 1 4 0v5m0-2a2 2 0 0 1 3 1.7V19a7 7 0 0 1-7 7h-3a6 6 0 0 1-6-6v-4a2 2 0 0 1 1-1.7z"/></svg>`,
   knife: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M26 6L12 20l-4-4L21 5c2-1 4-1 5 1z"/><path d="M12 20l-5 5-2-2 5-5"/><path d="M9 15l5 5"/></svg>`,
   bat: `<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 5c1.5 1.5 1.2 3.8-.5 5.5L13 22l-3-3L21.5 7.5C23.2 5.8 24 4 25 5z"/><path d="M10 19l-4 4 2 2 4-4"/><path d="M5 24l2 2"/></svg>`,

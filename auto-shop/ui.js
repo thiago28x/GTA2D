@@ -1,3 +1,4 @@
+import { activateMenuButton, routeMenuKey } from "../game3d/menu-keys.js";
 import { garageMessage } from "../shared/garage-messages.js";
 import { createPaintPicker } from "../game3d/respray-paint-menu.js";
 import { CAMINBRO_RECIPES, CARS as models, liveRecord, isNewItem, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
@@ -595,14 +596,26 @@ if(live){
   $("settings").textContent="×";$("settings").title="Exit shop";
   $("settings").setAttribute("aria-label","Exit shop");
   live.requestExit=requestExit;
-  window.addEventListener("keydown",e=>{
-    if(e.key==="Escape"&&!e.repeat&&!document.querySelector("dialog[open]")){
-      e.preventDefault();
-      requestExit();
-    }
-  });
   window.addEventListener("focus",refreshWallet);
 }
+// Native dialogs are top-layer surfaces. Only explicitly designated actions
+// can be confirmed with E; never choose a Heat pack or reset the garage.
+const dialogConfirm = {installDialog: "install", unlockDialog: "unlockItem", dynoDialog: "runDyno"};
+const dialogBusy = {installDialog: "install", unlockDialog: "unlockItem"};
+for (const [dialog, control] of Object.entries(dialogBusy)) {
+  $(dialog).addEventListener("cancel", event => { if ($(control).disabled) event.preventDefault(); });
+}
+window.addEventListener("keydown", event => {
+  if (!["e", "escape"].includes(event.key.toLowerCase())) return;
+  const activeDialog = document.activeElement?.closest("dialog[open]") ?? document.querySelector("dialog[open]");
+  const actionId = activeDialog ? dialogConfirm[activeDialog.id] : null;
+  const busyId = activeDialog ? dialogBusy[activeDialog.id] : null;
+  routeMenuKey(event, activeDialog ? [{
+    open: () => true,
+    close: () => { if (!busyId || !$(busyId).disabled) activeDialog.close(); },
+    confirm: () => { if (actionId) activateMenuButton($(actionId)); },
+  }] : [{open: () => Boolean(live), close: requestExit, confirm: () => activateMenuButton($("checkout"))}]);
+}, true);
 roster();browse();showRecipes();showParts(true);
 try {garage=new Garage($("garage"));updateAll();}
 catch(e){showRenderError(e);}

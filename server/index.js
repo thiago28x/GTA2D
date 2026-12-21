@@ -32,6 +32,7 @@ import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import { validateIslandMap } from "../shared/island-map-schema.js";
+import { saveVehiclePerformance } from "./vehicle-performance-store.js";
 import {
   DEFAULT_REGION_STATUS_PATH,
   clearMapCache,
@@ -713,6 +714,29 @@ export async function createGameServer(overrides = {}) {
           { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
           { headers: cors }
         );
+      }
+
+      if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {
+        if (!isDirectLocalRequest(req, srv)) {
+          return err(403, "forbidden", "Local loopback only.", cors);
+        }
+        let rawBody;
+        try {
+          rawBody = await req.json();
+        } catch {
+          return err(400, "bad_request", "Invalid JSON body.", cors);
+        }
+        const catalogPath = localDev?.vehicleCatalogPath || resolve(ROOT, "shared", "vehicle-catalog.js");
+        try {
+          const result = await saveVehiclePerformance(catalogPath, rawBody);
+          if (!result.ok) {
+            return err(400, "invalid_vehicle_performance", result.error, cors);
+          }
+          return Response.json(result, { headers: cors });
+        } catch (error) {
+          if (!localDev) throw error;
+          return err(500, "vehicle_catalog_write_failed", error.message, cors);
+        }
       }
 
       if (url.pathname === "/version") return serverVersion(req.method, cors);

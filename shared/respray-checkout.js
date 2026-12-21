@@ -12,11 +12,12 @@ const QUOTE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 const CSS_COLOR = /^#[0-9a-f]{6}$/i;
 const TRAVIS_SMS = "this guy owes me a favor, paint job is already paid";
 
-function currentColor(car) {
+function paintOverride(car) {
   if (typeof car.colorHex === "string" && CSS_COLOR.test(car.colorHex)) return car.colorHex.toLowerCase();
   if (Number.isInteger(car.colorHex) && car.colorHex >= 0 && car.colorHex <= 0xffffff)
     return "#" + car.colorHex.toString(16).padStart(6, "0");
-  return "#e3dfd3";
+  // No override: the client uses the displayed model’s factory shade.
+  return null;
 }
 
 export function createResprayCheckout(room) {
@@ -111,7 +112,7 @@ export function createResprayCheckout(room) {
       q = { id: crypto.randomUUID(), car: check.car, run: check.run, expires: timestamp + QUOTE_MS };
       active.set(player.id, q);
     }
-    return { ok: true, quoteId: q.id, vehicleId: q.car.netId, color: currentColor(q.car),
+    return { ok: true, quoteId: q.id, vehicleId: q.car.netId, color: paintOverride(q.car),
       price: check.story ? 0 : RESPRAY_PRICE, story: check.story };
   }
 

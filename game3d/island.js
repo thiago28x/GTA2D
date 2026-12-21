@@ -638,8 +638,9 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     ];
   }
 
+  // The full list also includes standalone poles placed in the editor.
+  for (const p of poles) addPoleAt(p.x, p.z, p.armRotY);
   for (const line of lines) {
-    for (const p of line) addPoleAt(p.x, p.z, p.armRotY);
     for (let i = 0; i < line.length - 1; i++) {
       if (Math.hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z) > 48) continue;
       const a = wirePointsForPole(line[i]);

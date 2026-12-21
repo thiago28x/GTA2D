@@ -25,7 +25,11 @@ test("paid repaint changes the original car across observers, with an exactly-on
   car.x = x; car.speed = 10;
   expect(await service.handle(first.id, "quote")).toMatchObject({ ok: false, error: "STOP_VEHICLE" });
   car.speed = 0;
-  const { quoteId } = await service.handle(first.id, "quote");
+  car.colorHex = null;
+  expect(await service.handle(first.id, "quote")).toMatchObject({ ok: true, color: null });
+  car.colorHex = "#ffc52e";
+  const { quoteId, color } = await service.handle(first.id, "quote");
+  expect(color).toBe("#ffc52e");
   expect((await service.handle(first.id, "quote")).quoteId).toBe(quoteId);
   expect(await service.handle(first.id, "confirm", { quoteId, color: "not a paint" })).toMatchObject({ ok: false, error: "INVALID_SELECTION" });
   expect(await service.handle(spectator.id, "confirm", { quoteId, color: "#99df25" })).toMatchObject({ ok: false });

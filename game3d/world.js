@@ -1,3 +1,4 @@
+import { prepareCityBuildingLod } from "./city-building-lod.js";
 import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
 import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
@@ -127,7 +128,7 @@ export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading },
 
 export function populateIslandWorld(
   poleColliders = [],
-  { spawnLocalParkedCars = true, map = null, applyMapObjects = true } = {}
+  { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
 ) {
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
   const derived = ground ? createGroundLayer(map, ground) : applyMapObjects && standaloneTerraces(map);
@@ -866,6 +867,8 @@ export function populateIslandWorld(
     indexPadFloors(map, [...floors, ...(derived?.floorMeshes || [])]);
     if (derived) root.add(derived.layer);
   }
+
+  if (applyMapObjects && cityDetail) prepareCityBuildingLod({ group: root, cullables }, cityDetail);
 
   return {
     group: root,

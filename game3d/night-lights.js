@@ -333,7 +333,7 @@ export function createMountedLightRig(vehicle, spec, { glowTex, beamTex, glowLay
 }
 
 export class NightLighting {
-  constructor(scene, map = null) {
+  constructor(scene, map = null, cullables = []) {
     this.scene = scene;
     this.map = map;
     this.group = new THREE.Group();
@@ -353,7 +353,7 @@ export class NightLighting {
     this.lightReassignTimer = 0;
     this.activeLampCount = 0;
 
-    this._buildStreetLamps();
+    this._buildStreetLamps(cullables);
 
     // Keep the number of real point lights bounded regardless of how many
     // sites are authored. Baked emissive signs still read from a distance.
@@ -395,8 +395,12 @@ export class NightLighting {
   // ---------------------------------------------------------------
   // Street lamps
   // ---------------------------------------------------------------
-  _buildStreetLamps() {
+  _buildStreetLamps(cullables) {
     const spots = getLampSpots(this.map);
+    const polesByPosition = new Map();
+    for (const { obj, tier, x, z } of cullables) {
+      if (tier === "pole") polesByPosition.set(`${x}/${z}`, obj);
+    }
     const mountedOnExistingPoles = spots.length > 0 && spots.every(spot => spot.onUtilityPole);
     const count = spots.length;
     const dummy = new THREE.Object3D();
@@ -443,7 +447,8 @@ export class NightLighting {
       const headZ = spot.z + spot.dirZ * 1.35;
       const base = landHeight(spot.x,spot.z,this.map);
       const ground = landHeight(headX,headZ,this.map);
-      this.lampPositions.push({ x: spot.x, z: spot.z, headX, headZ, base });
+      const pole = spot.onUtilityPole && polesByPosition.get(`${spot.x}/${spot.z}`);
+      this.lampPositions.push({ x: spot.x, z: spot.z, headX, headZ, base, pole, visible: true, index: i });
       if (!spot.onUtilityPole) this.colliders.push({ x: spot.x, z: spot.z, halfW: 0.22, halfD: 0.22 });
       const yaw = Math.atan2(spot.dirX, spot.dirZ);
 
@@ -486,7 +491,14 @@ export class NightLighting {
     for (const mesh of [poles, arms, heads, caps, bulbs, pools, this.halos]) {
       mesh.instanceMatrix.needsUpdate = true;
     }
-    this.lampCount = count;
+    this.visibleLamps = this.lampPositions.slice();
+    // Keep the original transforms so a changing subset can use the same
+    // instance buffers and still fit the original full-island bounds.
+    this.lampBatches = [arms, heads, caps, bulbs, pools].map(mesh => {
+      mesh.computeBoundingSphere();
+      return { mesh, poses: mesh.instanceMatrix.array.slice() };
+    });
+    this.halos.computeBoundingSphere();
 
     // One charmingly faulty lamp near spawn that flickers.
     const flickerSpot = this.lampPositions.reduce((best, lamp) => {
@@ -494,6 +506,7 @@ export class NightLighting {
       return !best || d < best.d ? { lamp, d } : best;
     }, null)?.lamp;
     if (flickerSpot) {
+      this.flickerSpot = flickerSpot;
       this.flickerHaloMat = this.haloMat.clone();
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), this.flickerHaloMat);
       halo.position.set(flickerSpot.headX, flickerSpot.base+4.36, flickerSpot.headZ);
@@ -502,6 +515,30 @@ export class NightLighting {
       this.group.add(halo);
       this.flickerHalo = halo;
     }
+  }
+
+  _syncStreetLamps() {
+    let changed = false;
+    for (const lamp of this.lampPositions) {
+      const visible = !lamp.pole || lamp.pole.visible;
+      if (lamp.visible !== visible) changed = true;
+      lamp.visible = visible;
+    }
+    if (!changed) return;
+    const lamps = this.visibleLamps;
+    lamps.length = 0;
+    for (const lamp of this.lampPositions) if (lamp.visible) lamps.push(lamp);
+    for (const { mesh, poses } of this.lampBatches) {
+      mesh.count = lamps.length;
+      for (let i = 0; i < lamps.length; i++) {
+        _lampDummy.matrix.fromArray(poses, lamps[i].index * 16);
+        mesh.setMatrixAt(i, _lampDummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.halos.count = lamps.length;
+    this._lastHaloQuat = null;
+    this.lightReassignTimer = 0;
   }
 
   // ---------------------------------------------------------------
@@ -729,11 +766,13 @@ export class NightLighting {
     const activeVehicle = player?.isInVehicle ? player.vehicle : null;
 
     // Street lamps (shared materials, one set of opacity writes).
+    this._syncStreetLamps();
     this.bulbMat.emissiveIntensity = lampFactor * 2.0;
     this.poolMat.opacity = lampFactor * 0.29;
     this.streetPools.visible = lampFactor > 0.01;
     this.haloMat.opacity = lampFactor * 0.35;
     if (this.flickerHalo) {
+      this.flickerHalo.visible = this.flickerSpot.visible && lampFactor > 0.01;
       const flicker = Math.random() > 0.12 ? 1 : 0.25 + Math.random() * 0.4;
       this.flickerHaloMat.opacity = lampFactor * 0.28 * flicker;
       if (camera) this.flickerHalo.quaternion.copy(camera.quaternion);
@@ -743,8 +782,8 @@ export class NightLighting {
       if (!this._lastHaloQuat) this._lastHaloQuat = new THREE.Quaternion(NaN, NaN, NaN, NaN);
       if (!this._lastHaloQuat.equals(camera.quaternion)) {
         this._lastHaloQuat.copy(camera.quaternion);
-        for (let i = 0; i < this.lampPositions.length; i++) {
-          const lamp = this.lampPositions[i];
+        for (let i = 0; i < this.visibleLamps.length; i++) {
+          const lamp = this.visibleLamps[i];
           _lampDummy.position.set(lamp.headX, lamp.base + 4.36, lamp.headZ);
           _lampDummy.quaternion.copy(camera.quaternion);
           _lampDummy.updateMatrix();
@@ -759,7 +798,7 @@ export class NightLighting {
     this.lightReassignTimer -= dt;
     if (player && lampFactor > 0.01 && this.lightReassignTimer <= 0) {
       this.lightReassignTimer = 0.5;
-      const nearest = this.lampPositions
+      const nearest = this.visibleLamps
         .map((lamp) => ({ lamp, d: Math.hypot(lamp.headX - player.x, lamp.headZ - player.z) }))
         .filter(({ d }) => d <= 54)
         .sort((a, b) => a.d - b.d)

@@ -1,3 +1,5 @@
+import { routeMenuKey } from "./menu-keys.js";
+
 // Shared paint controls. The caller owns authorization, saving, preview and payment.
 export const PAINT_SWATCHES = Object.freeze([
   ["petrol", "Petrol teal", 650, "Deep blue-green.", "#087c83"],
@@ -83,9 +85,15 @@ export function mountPaintMenu(root, options = {}) {
   const actions = node(doc, "div", "mod-paint-actions");
   const cancel = button(doc, "mod-paint-cancel", "Cancel");
   const confirm = button(doc, "mod-paint-confirm", "Confirm paint");
+  cancel.setAttribute("aria-keyshortcuts", "Escape");
+  confirm.setAttribute("aria-keyshortcuts", "E");
+  const shortcuts = node(doc, "p", "mod-paint-shortcuts");
+  const escKey = node(doc, "kbd", "", "Esc");
+  const confirmKey = node(doc, "kbd", "", "E");
+  shortcuts.append(escKey, " Cancel ", confirmKey, " Confirm");
   actions.append(cancel, confirm);
   custom.append(customTitle, picker, hex);
-  panel.append(sign, title, subtitle, paletteTitle, palette, custom, cost, notice, actions);
+  panel.append(sign, title, subtitle, paletteTitle, palette, custom, cost, notice, actions, shortcuts);
   wrap.append(panel);
   root.append(wrap);
   const previousFocus = doc.activeElement;
@@ -106,7 +114,10 @@ export function mountPaintMenu(root, options = {}) {
   });
   function syncButton() {
     confirm.disabled = busy || quote === null || !valid;
-    confirm.textContent = busy ? "Sending…" : quote?.price > 0 ? "Pay $" + amount.format(quote.price) : "Confirm paint";
+    const name = colors.find(([, value]) => value === color)?.[0] ?? color.toUpperCase();
+    confirm.textContent = busy ? "Sending." : valid
+      ? "Confirm " + name + (quote ? " $" + amount.format(quote.price) : "")
+      : "Enter a valid color";
   }
   function setQuote(next) {
     if (destroyed) return;
@@ -178,14 +189,13 @@ export function mountPaintMenu(root, options = {}) {
   });
   cancel.addEventListener("click", close);
   confirm.addEventListener("click", apply);
+  const keyLayer = [{open: () => !destroyed, close, confirm: apply}];
+  const menuKeys = event => routeMenuKey(event, keyLayer);
+  doc.defaultView?.addEventListener("keydown", menuKeys);
   panel.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
+    if (event.key === "Enter" && event.target === hex) {
       event.preventDefault();
-      event.stopPropagation();
-      close();
-    } else if (event.key === "Enter" && event.target === hex) {
-      event.preventDefault();
-      if (valid) apply();
+      if (valid && !event.repeat) apply();
     } else if (event.key === "Tab") {
       const controls = [...panel.querySelectorAll("button:not(:disabled), input:not(:disabled)")];
       const first = controls[0], last = controls.at(-1);
@@ -199,9 +209,10 @@ export function mountPaintMenu(root, options = {}) {
   setColor(color);
   setQuote(options.quote);
   confirm.focus({preventScroll: true});
-  return {setQuote, setColor, setError, setBusy, destroy() {
+  return {setQuote, setColor, setError, setBusy, cancel: close, confirm: apply, destroy() {
     if (destroyed) return;
     destroyed = true;
+    doc.defaultView?.removeEventListener("keydown", menuKeys);
     wrap.remove();
     if (previousFocus?.isConnected) previousFocus.focus({preventScroll: true});
   }};

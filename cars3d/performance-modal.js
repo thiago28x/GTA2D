@@ -60,7 +60,7 @@ function makeSideProfileRenderer() {
   };
 }
 
-function renderRow(vehicle, edit, reset) {
+function renderRow(vehicle, edit, commit, reset) {
   const row = document.createElement("tr");
   row.dataset.model = vehicle.id;
   row.innerHTML = `
@@ -85,6 +85,7 @@ function renderRow(vehicle, edit, reset) {
     slider.step = PERFORMANCE_STEP;
     slider.setAttribute("aria-label", vehicle.name + " " + name);
     slider.addEventListener("input", () => edit(vehicle, field, slider.valueAsNumber));
+    slider.addEventListener("change", () => commit(vehicle, slider));
   }
   const resetButton = row.querySelector("button");
   resetButton.setAttribute("aria-label", "Reset " + vehicle.name + " performance");
@@ -103,11 +104,16 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
   const filter = document.getElementById("performanceFilter");
   const count = document.getElementById("performanceCount");
   const saveStatus = document.getElementById("performanceSave");
+  const toast = document.getElementById("performanceToast");
   const scroll = dialog.querySelector(".performance-scroll");
   let vehicles;
   let drawProfile;
   let frame;
+  let toastTimer;
+  let serverSaveState = "idle";
   const pending = new Set();
+  const debounceTimers = new Map();
+  const lastPersisted = new Map();
 
   function drawNext() {
     frame = undefined;
@@ -154,11 +160,80 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     resetButton.hidden = !tuning.isTuned(vehicle.id);
   }
 
+  function showToast(message, isError = false) {
+    if (!toast) return;
+    clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.classList.toggle("is-error", isError);
+    toast.hidden = false;
+    toast.style.animation = "none";
+    void toast.offsetWidth;
+    toast.style.animation = "";
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+  }
+
   function showSaveStatus() {
-    const message = tuning.saved
-      ? "Edits autosave in this browser and apply to the test track."
-      : "Browser storage unavailable. Edits apply to the test track for this session only.";
+    let message;
+    if (serverSaveState === "error") {
+      message = tuning.saved
+        ? "Could not write game catalog. Edits saved in this browser for the test track only."
+        : "Could not write game catalog or browser storage. Edits apply for this session only.";
+    } else {
+      message = "Edits save to the game catalog (restart server to apply) and update the test track live.";
+    }
     if (saveStatus.textContent !== message) saveStatus.textContent = message;
+  }
+
+  async function persistVehicle(vehicle, { isReset = false } = {}) {
+    const timer = debounceTimers.get(vehicle.id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      debounceTimers.delete(vehicle.id);
+    }
+    const spec = tuning.spec(vehicle.id);
+    const payload = { id: vehicle.id };
+    if (Number.isFinite(spec?.maxSpeed)) payload.maxSpeed = spec.maxSpeed;
+    if (Number.isFinite(spec?.accel)) payload.accel = spec.accel;
+    if (payload.maxSpeed === undefined && payload.accel === undefined) return;
+
+    const signature = `${payload.maxSpeed}|${payload.accel}`;
+    if (!isReset && lastPersisted.get(vehicle.id) === signature) return;
+    lastPersisted.set(vehicle.id, signature);
+
+    try {
+      const response = await fetch("/__save-vehicle-performance", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.ok) {
+        throw new Error(body.error || `HTTP ${response.status}`);
+      }
+      serverSaveState = "saved";
+      showSaveStatus();
+      const speedText = label(payload.maxSpeed === undefined ? null : payload.maxSpeed * KMH_PER_MPS, "km/h");
+      const accelText = label(payload.accel ?? null, "m/s²");
+      showToast(
+        isReset
+          ? `Reset ${vehicle.name} in game catalog (restart server to apply)`
+          : `Saved ${vehicle.name} (${speedText} · ${accelText}) — restart server to apply`
+      );
+    } catch (error) {
+      lastPersisted.delete(vehicle.id);
+      serverSaveState = "error";
+      showSaveStatus();
+      showToast(`Failed to save ${vehicle.name} to game: ${error.message}`, true);
+    }
+  }
+
+  function schedulePersist(vehicle) {
+    const existing = debounceTimers.get(vehicle.id);
+    if (existing !== undefined) clearTimeout(existing);
+    debounceTimers.set(vehicle.id, setTimeout(() => {
+      debounceTimers.delete(vehicle.id);
+      void persistVehicle(vehicle);
+    }, 350));
   }
 
   function edit(vehicle, field, value) {
@@ -166,6 +241,12 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     refreshRow(vehicle);
     onTune?.(vehicle.id);
     showSaveStatus();
+    schedulePersist(vehicle);
+  }
+
+  function commit(vehicle, slider) {
+    arrangeRows({ keepRow: vehicle.row, focusTarget: slider });
+    void persistVehicle(vehicle);
   }
 
   function reset(vehicle) {
@@ -173,22 +254,38 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     refreshRow(vehicle);
     onTune?.(vehicle.id);
     showSaveStatus();
+    arrangeRows({ keepRow: vehicle.row, focusTarget: vehicle.speedSlider });
+    void persistVehicle(vehicle, { isReset: true });
   }
 
-  function arrangeRows() {
+  function arrangeRows({ keepRow, focusTarget } = {}) {
     const key = sort.value;
     const visible = vehicles.filter(({ isAirSea }) => filter.value === "all" || isAirSea === (filter.value === "air-sea"));
     visible.sort((a, b) => {
       const byName = nameSort.compare(a.name, b.name);
       return key === "name" ? byName : (b[key] ?? -1) - (a[key] ?? -1) || byName;
     });
+    const activeTarget = focusTarget ?? (keepRow && keepRow.contains(document.activeElement) ? document.activeElement : null);
+    const beforeTop = keepRow ? keepRow.getBoundingClientRect().top : null;
+
     list.replaceChildren(...visible.map(({ row }) => row));
     count.textContent = visible.length + " vehicles";
-    scroll.scrollTop = 0;
+
+    if (keepRow && keepRow.isConnected) {
+      if (beforeTop !== null) {
+        const afterTop = keepRow.getBoundingClientRect().top;
+        scroll.scrollTop += afterTop - beforeTop;
+      }
+      if (activeTarget && keepRow.contains(activeTarget) && !activeTarget.disabled) {
+        activeTarget.focus({ preventScroll: true });
+      }
+    } else {
+      scroll.scrollTop = 0;
+    }
   }
 
-  sort.addEventListener("change", arrangeRows);
-  filter.addEventListener("change", arrangeRows);
+  sort.addEventListener("change", () => arrangeRows());
+  filter.addEventListener("change", () => arrangeRows());
   launch.addEventListener("click", () => {
     if (!vehicles) {
       vehicles = CAR_CATALOG.map((item) => {
@@ -199,13 +296,12 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
         };
       });
       for (const vehicle of vehicles) {
-        Object.assign(vehicle, renderRow(vehicle, edit, reset));
+        Object.assign(vehicle, renderRow(vehicle, edit, commit, reset));
         refreshRow(vehicle);
         observer.observe(vehicle.canvas);
       }
     }
-    // Don't move rows under the pointer while editing. Sort again on reopen
-    // (or when explicitly choosing a different sort or filter).
+    // Sort on open, after committing a slider edit, or when changing sort/filter.
     arrangeRows();
     showSaveStatus();
     onOpen?.();

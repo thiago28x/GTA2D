@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { RESPONSE } from "../../shared/police.js";
 import {
   CRIME,
   applyCrime,
@@ -207,7 +208,7 @@ describe("crime leveling in the room (server-authoritative)", () => {
     expect(room.handleVehicleEnter(p.id, car.netId).ok).toBe(true);
     expect(p.crime.spree).toBe(1);
     expect(p.crime.counters.carsStolen).toBe(1);
-    room.police.report(p, 2);
+    room.police.report(p, RESPONSE[0][0] - p.law.points);
     room.police.clear(p, "ESCAPED");
     expect(p.crime.spree).toBe(0);
     expect(p.crime.points).toBe(1 + 1); // pool + 1 star escape bonus
@@ -223,7 +224,7 @@ describe("crime leveling in the room (server-authoritative)", () => {
     const { room, p } = await setup();
     p.crime.points = 14;
     p.crime.spree = 4;
-    room.police.report(p, 10);
+    room.police.report(p, RESPONSE[1][0]);
     room.police.clear(p, "BUSTED");
     expect(p.crime.points).toBe(16); // 14 + half of 4
     expect(p.level).toBe(2);
