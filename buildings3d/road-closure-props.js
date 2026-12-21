@@ -90,7 +90,9 @@ export function createClosureBarricade() {
 }
 export function createRoadClosedSign() {
   const g = new THREE.Group();
-  stands(g,1.13,[-.59,.59]);
+  // Keep both printed faces clear. The A-frame meets a rail under the panel.
+  stands(g,.69,[-.54,.54]);
+  box(g,1.18,.086,.093,feet,0,.709,0);
   board(g,1.53,.66,1.078,0,"sign");
   return g;
 }
