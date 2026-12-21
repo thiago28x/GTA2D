@@ -39,7 +39,10 @@ function validatePatch(b) {
   return { value: out };
 }
 
-/** Handles /admin/*. Direct loopback requests use a local admin; all others are denied. */
+const REMOTE_READS = new Set(["/admin/users", "/admin/analytics", "/admin/regions", "/admin/settings"]);
+const REMOTE_MODERATION = /^\/admin\/users\/[^/]+\/(ban|unban|kick|logout)$/;
+
+/** Remote operations require a verified, independent Google admin session. */
 export function createAdminRoutes({
   auth,
   store,
@@ -51,11 +54,17 @@ export function createAdminRoutes({
   setRegionEnabled,
   missionPlaytest,
 }) {
-  return async function handle(req, url, cors, isLocalRequest = false) {
+  return async function handle(req, url, cors, isLocalRequest = false, remoteAdmin = null) {
     if (!url.pathname.startsWith("/admin/")) return null;
-    if (!isLocalRequest) return err(403, "forbidden", "Localhost only.", cors);
-    const user = await auth.authenticate(bearer(req));
-    const admin = user
+    cors = { ...cors, "Cache-Control": "private, no-store" };
+    if (!isLocalRequest) {
+      if (!remoteAdmin) return err(403, "google_admin_session_required", "Verify your Google admin session.", cors);
+      const read = req.method === "GET" && REMOTE_READS.has(url.pathname);
+      const moderate = req.method === "POST" && REMOTE_MODERATION.test(url.pathname);
+      if (!read && !moderate) return err(403, "forbidden", "This action is only available locally.", cors);
+    }
+    const user = isLocalRequest ? await auth.authenticate(bearer(req)) : null;
+    const admin = remoteAdmin && !isLocalRequest ? remoteAdmin : user
       ? { ...user, role: "admin" }
       : { id: "localhost", username: "localhost", role: "admin" };
 
@@ -67,7 +76,10 @@ export function createAdminRoutes({
       return json(await store.getAnalyticsSummary({ days }), 200, cors);
     }
     if (parts[1] === "settings") {
-      if (req.method === "GET") return json(getSettings(), 200, cors);
+      if (req.method === "GET") {
+        const { http, ws, ...status } = getSettings();
+        return json(isLocalRequest ? { ...status, http, ws } : status, 200, cors);
+      }
       if (req.method !== "PATCH") return err(405, "method_not_allowed", "Method not allowed.", cors);
       const body = await readJson(req);
       if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
@@ -106,7 +118,7 @@ export function createAdminRoutes({
       const q = String(url.searchParams.get("q") || "").slice(0, 60);
       const { users, total } = await store.listUsers({ q, limit, offset });
       return json({ users: users.map((u) => ({ ...u, online: online.has(u.id) })), total,
-        ...(missionPlaytest ? { missionPlaytest: true } : {}),
+        ...(isLocalRequest && missionPlaytest ? { missionPlaytest: true } : {}),
       }, 200, cors);
     }
 
@@ -120,6 +132,9 @@ export function createAdminRoutes({
     if (!id) return err(404, "not_found", "Not found.", cors);
     const target = await store.getUserById(id);
     if (!target) return err(404, "not_found", "User not found.", cors);
+    if (!isLocalRequest && target.role !== "player") {
+      return err(403, "forbidden", "Remote moderation only applies to player accounts.", cors);
+    }
     const action = parts[3];
 
     if (!action && req.method === "GET") {

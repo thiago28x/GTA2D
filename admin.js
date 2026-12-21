@@ -31,62 +31,106 @@
     });
   }
 
-  if (!localAccess) {
-    var remotePanel = document.getElementById("remote-admin");
-    var remoteStatus = document.getElementById("remote-admin-status");
-    var remoteSignin = document.getElementById("remote-admin-signin");
-    var onlineBadge = document.getElementById("online");
-    remotePanel.hidden = false;
-    onlineBadge.hidden = true;
-    if (!token) {
-      remoteStatus.textContent = "Sign in with your admin account.";
-      remoteSignin.hidden = false;
-      return;
-    }
-    function refreshOverview() {
-      return fetch(API + "/health", { cache: "no-store" }).then(function (response) {
-        if (!response.ok) throw new Error("Server health unavailable");
-        return response.json();
-      }).then(function (status) {
-        if (!status.ok || !Number.isInteger(status.players)) throw new Error("Server health unavailable");
-        onlineBadge.textContent = "Online: " + status.players;
-        onlineBadge.hidden = false;
-        remoteStatus.textContent = "Server healthy. This view is read-only; management tools stay local.";
-      }).catch(function () {
-        onlineBadge.hidden = true;
-        remoteStatus.textContent = "Server status unavailable.";
-      });
-    }
-    // The public overview uses /me (the viewer's own session) and the
-    // already-public /health response. It never calls a private admin API.
-    fetch(API + "/me", { cache: "no-store", headers: { Authorization: "Bearer " + token } })
-      .then(function (response) {
-        if (!response.ok) throw new Error("Sign in with your admin account.");
-        return response.json();
-      }).then(function (profile) {
-        if (profile.user?.role !== "admin" || profile.user.isImpersonation || profile.user.isTest) {
-          throw new Error("Sign in with your admin account.");
-        }
-        refreshOverview();
-        setInterval(function () { if (!document.hidden) refreshOverview(); }, 5000);
-      }).catch(function (error) {
-        remoteStatus.textContent = error.message || "Sign in with your admin account.";
-        remoteSignin.hidden = false;
-      });
-    return;
+  var gate = document.getElementById("remote-admin");
+  var gateStatus = document.getElementById("remote-admin-status");
+  var googleButton = document.getElementById("remote-admin-google");
+  var remoteLogout = document.getElementById("remote-admin-logout");
+  var localAdmin = document.getElementById("local-admin");
+  var onlineBadge = document.getElementById("online");
+  var gsi, openingGate = false;
+  async function session(method, path, body) {
+    return fetch(API + "/admin/session" + (path || ""), {
+      method: method, cache: "no-store", credentials: "same-origin",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
   }
-  document.getElementById("local-admin").hidden = false;
-  document.getElementById("local-admin-links").hidden = false;
+  function loadGoogle() {
+    if (window.google?.accounts?.id) return Promise.resolve();
+    if (gsi) return gsi;
+    gsi = new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = function () { gsi = null; script.remove(); reject(new Error("Could not load Google sign-in.")); };
+      document.head.appendChild(script);
+    });
+    return gsi;
+  }
+  async function showRemoteGate(message) {
+    if (localAccess || openingGate) return;
+    openingGate = true;
+    window.__adminOk = false;
+    gate.hidden = false;
+    localAdmin.hidden = true;
+    remoteLogout.hidden = true;
+    onlineBadge.hidden = true;
+    rowsEl.replaceChildren();
+    islandRowsEl.replaceChildren();
+    googleButton.replaceChildren();
+    gateStatus.textContent = message || "Sign in with an approved Google account.";
+    try {
+      if (!config.googleClientId) throw new Error("Google admin sign-in is not configured.");
+      var challenge = await session("POST", "/challenge");
+      if (!challenge.ok) throw new Error("Could not start Google sign-in. Reload and try again.");
+      var body = await challenge.json();
+      await loadGoogle();
+      window.google.accounts.id.initialize({
+        client_id: config.googleClientId, nonce: body.nonce,
+        callback: async function (answer) {
+          try {
+            gateStatus.textContent = "Verifying your Google admin account.";
+            var verified = await session("POST", "/google", { credential: answer.credential });
+            if (!verified.ok) throw new Error("This Google account could not be verified for admin access.");
+            startDashboard();
+          } catch (error) { showRemoteGate(error.message); }
+        },
+      });
+      window.google.accounts.id.renderButton(googleButton, { theme: "outline", size: "large", text: "signin_with" });
+    } catch (error) {
+      gateStatus.textContent = error.message;
+    } finally { openingGate = false; }
+  }
+  function startDashboard() {
+    window.__adminOk = true;
+    gate.hidden = true;
+    localAdmin.hidden = false;
+    remoteLogout.hidden = localAccess;
+    onlineBadge.hidden = false;
+    if (localAccess) document.getElementById("local-admin-links").hidden = false;
+    load();
+    pollLoad();
+  }
+  if (!localAccess) {
+    ["payments-tab", "create-test-user", "save-settings"].forEach(function (id) {
+      document.getElementById(id).hidden = true;
+    });
+    ["maxPlayers", "maxRooms"].forEach(function (field) { settingsFields[field].readOnly = true; });
+    ["http", "ws"].forEach(function (field) { settingsFields[field].closest("label").hidden = true; });
+    document.getElementById("remote-admin-note").hidden = false;
+    remoteLogout.onclick = async function () {
+      try {
+        var response = await session("DELETE", "");
+        if (!response.ok) throw new Error("Could not sign out. Please try again.");
+        showRemoteGate("Signed out of admin.");
+      } catch (error) { say(error.message); }
+    };
+  }
 
   function say(t, ok) { msgEl.textContent = t || ""; msgEl.className = ok ? "ok" : ""; }
   function api(method, path, body) {
     return fetch(API + path, {
       method: method,
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      cache: "no-store",
+      headers: localAccess ? { Authorization: "Bearer " + token, "Content-Type": "application/json" }
+        : { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (b) {
-        if (r.status === 401 || r.status === 403) {
+        if (!localAccess && b.error === "google_admin_session_required") {
+          showRemoteGate("Your admin session expired. Sign in again.");
+        } else if (localAccess && (r.status === 401 || r.status === 403)) {
           if (r.status === 401) localStorage.removeItem("vk_token");
           if (!window.__adminOk) { toLanding(); return new Promise(function () {}); }
         }
@@ -170,6 +214,8 @@
     if (u.banned && u.banReason) statusTd.appendChild(el("span", { className: "ban-reason", textContent: u.banReason }));
     td(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "-");
     var actions = el("td", { className: "actions" });
+    if (!localAccess) [name, level, avatar, mesh, money, role].forEach(function (input) { input.disabled = true; });
+    if (localAccess) {
     var loginAs = el("button", { type: "button", textContent: "Login as...", className: "btn-primary", onclick: function () {
       if (!confirm("Login as " + u.username + "? This replaces your admin session in this browser.")) return;
       loginAs.disabled = true;
@@ -186,20 +232,23 @@
         playerMesh: mesh.value.trim(), money: Number(money.value), role: role.value
       });
     }));
-    if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }, "btn-good"));
-    else actions.appendChild(act("Ban", function () {
-      var reason = prompt("Ban reason for " + u.username + "?");
-      if (reason === null) return;
-      return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
-    }, "btn-danger"));
     actions.appendChild(act("Grant Heat", function () {
       var amount = Number(prompt("Heat to grant " + u.username + " (1–100000)"));
       if (!amount) return;
       return api("POST", "/api/shop/grant", {playerId:u.id, amount:amount, idempotencyKey:crypto.randomUUID()})
         .then(function (result) { alert("Balance: " + result.balance + " Heat"); });
     }));
-    actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
-    actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
+    }
+    if (localAccess || u.role === "player") {
+      if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }, "btn-good"));
+      else actions.appendChild(act("Ban", function () {
+        var reason = prompt("Ban reason for " + u.username + "?");
+        if (reason === null) return;
+        return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
+      }, "btn-danger"));
+      actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
+      actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
+    }
     if (canJumpMissions) actions.appendChild(missionPicker(u));
     tr.appendChild(actions);
     return tr;
@@ -217,7 +266,7 @@
     td(String(r.playerCount || 0));
     td(el("span", { className: "badge " + (r.enabled ? "badge-ok" : "badge-off"), textContent: r.enabled ? "Enabled" : "Disabled" }));
     var actions = el("td");
-    actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
+    if (localAccess) actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
       return api("PATCH", "/admin/regions/" + encodeURIComponent(r.id), { enabled: !r.enabled }).then(function () {
         say((r.enabled ? "Disabled " : "Enabled ") + r.name + ".");
       });
@@ -601,8 +650,11 @@
     }
   }
   function pollLoad() {
-    if (document.hidden) return;
-    api("GET", "/health").then(renderLoad).catch(function () { /* keep last values */ });
+    if (document.hidden || (!localAccess && !window.__adminOk)) return;
+    api("GET", "/health").then(function (data) {
+      if (!localAccess && !data.rooms) { showRemoteGate("Your admin session expired. Sign in again."); return; }
+      renderLoad(data);
+    }).catch(function () { /* keep last values */ });
   }
   pollLoad();
   setInterval(pollLoad, 2000);
@@ -625,5 +677,9 @@
     }).catch(function (e) { say(e.message); })
       .then(function () { createTestBtn.disabled = false; });
   });
-  load();
+  if (localAccess) startDashboard();
+  else session("GET", "").then(function (response) {
+    if (response.ok) startDashboard();
+    else showRemoteGate();
+  }).catch(function () { showRemoteGate(); });
 })();
