@@ -16833,7 +16833,7 @@
     {
       "id": "parked-car-14",
       "source": "default",
-      "name": "Schwin Bicycle",
+      "name": "Wespa Scooter",
       "category": "car",
       "deleted": false,
       "pos": [
@@ -18889,11 +18889,18 @@
       "parkingSpots": [
         {
           "id": "bike-spot",
-          "offset": [0, 6],
+          "offset": [
+            0,
+            6
+          ],
           "headingOffset": 0,
           "label": "Bike Spot",
           "allowedCategories": [],
-          "allowedModels": ["bicycle", "bmxBike", "scooter"],
+          "allowedModels": [
+            "bicycle",
+            "bmxBike",
+            "scooter"
+          ],
           "spawnChance": 1,
           "respawnDelay": 60
         }
