@@ -1,3 +1,5 @@
+import { luxuryEstateSpec } from "../../shared/luxury-estates.js";
+import { buildLuxuryEstate } from "./luxuryEstate.js";
 import * as THREE from "three";
 import { createGroundPad, createWorldBox, createHipRoof, createGableRoof } from "../geometry.js";
 import { createPixelMaterial, shadeHex } from "../textures.js";
@@ -326,6 +328,7 @@ const STYLES = {
 };
 
 export function buildMansion(recipe, textures) {
+  if (luxuryEstateSpec(recipe)) return buildLuxuryEstate(recipe, textures);
   const root = new THREE.Group();
   const variant = recipe.mansion?.variant || "mediterranean";
   const st = STYLES[variant] || STYLES.mediterranean;

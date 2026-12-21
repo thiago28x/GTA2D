@@ -54,6 +54,23 @@ export function createSignLettering(text, width, height, {
   color = "#fff5dc", depth = .09, twoSided = false, compact = false,
 } = {}) {
   const { label, verts } = signTrianglePositions(text, width, height, depth, twoSided, compact);
+  return makeSignMesh(label, verts, color);
+}
+
+/** Pack several lines into the same depth-tested lettering mesh. */
+export function createSignLetteringBlock(lines, { color = "#fff5dc", depth = .09, twoSided = false } = {}) {
+  const vertices = [], labels = [];
+  for (const { text, width, height, y, aspect = 1 } of lines) {
+    const { label, verts } = signTrianglePositions(text, width / aspect, height, depth, twoSided, true);
+    labels.push(label);
+    for (let i = 0; i < verts.length; i += 3) {
+      vertices.push(verts[i] * aspect, verts[i+1] + y, verts[i+2]);
+    }
+  }
+  return makeSignMesh(labels.join(" / "), vertices, color);
+}
+
+function makeSignMesh(label, verts, color) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, toneMapped: false }));

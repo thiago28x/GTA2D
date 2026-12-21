@@ -1,6 +1,7 @@
 import { FOAM_SCALE } from "../shared/sudden-foam.js";
 import savedModelScales from "./model-scales-data.js";
 import { depotParking, depotSpots } from "../shared/taxi-depot.js";
+import { luxuryEstateSpec } from "../shared/luxury-estates.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
 import { almostNewAutoSpots } from "../shared/almost-new-auto.js";
 
@@ -575,6 +576,13 @@ function floridaFamilyHome(suburban, label, seed) {
   };
 }
 
+
+function luxuryMansion(design, variant, label, seed) {
+  const recipe = { archetype: "mansion", category: "rich", label, seed,
+    mansion: { design, variant }, roofStyle: "flat", features: { yardBase: false } };
+  const { palettes } = luxuryEstateSpec(recipe);
+  return { ...recipe, palette: { ...palettes[0], roofTrim: palettes[0].trim } };
+}
 
 const GATOR_GALS_PALETTE = {
   ...PALETTES.policeCivic,
@@ -1333,6 +1341,11 @@ export const PRESETS = {
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
+  mansion_maravilla: luxuryMansion("maravilla", "mediterranean", "Maravilla Terrace", 7641),
+  mansion_magnolia: luxuryMansion("magnolia", "colonial", "Magnolia Landing", 7642),
+  mansion_azulejo: luxuryMansion("azulejo", "spanish", "Casa del Azulejo", 7643),
+  mansion_tidelens: luxuryMansion("tidelens", "modern", "Tidelens House", 7644),
+  mansion_aurelia: luxuryMansion("aurelia", "mega", "Aurelia Estate", 7645),
   trailer_single_wide: {
     archetype: "trailerHome",
     category: "trailer",

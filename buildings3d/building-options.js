@@ -1,9 +1,11 @@
 import { generateRecipeFromSeed } from "./recipes.js";
 import { createVariationRng } from "./variations.js";
+import { luxuryEstateSpec } from "../shared/luxury-estates.js";
 import { suburbanLayout } from "../shared/florida-suburban.js";
 
 export function curatedHomePalettes(recipe) {
-  return recipe?.archetype === "floridaSuburban" ? suburbanLayout(recipe)?.palettes : undefined;
+  return recipe?.archetype === "floridaSuburban"
+    ? suburbanLayout(recipe)?.palettes : luxuryEstateSpec(recipe)?.palettes;
 }
 
 function withHomePalette(recipe, palette) {
@@ -54,7 +56,7 @@ export const HOME_ACCENT_COLORS = [
 ];
 
 export function accentAvailable(recipe) {
-  return recipe?.category === "family" || recipe?.category === "stilt";
+  return recipe?.category === "family" || recipe?.category === "stilt" || Boolean(luxuryEstateSpec(recipe));
 }
 
 export function normalizeAccent(value) {

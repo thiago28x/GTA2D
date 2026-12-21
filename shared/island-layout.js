@@ -1,3 +1,4 @@
+import { luxuryEstateFootprint, luxuryEstateSpec } from "./luxury-estates.js";
 import { taxiDepotColliders } from "./taxi-depot.js";
 import { impoundColliders } from "./impound-yard.js";
 import { resolveMapGround } from "./ground-resolver.js";
@@ -167,6 +168,12 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
       ] };
     }
   }
+  const estate = luxuryEstateSpec(recipe);
+  if (estate) {
+    const { parts, halfW, halfD, offsetZ } = luxuryEstateFootprint(estate, factor);
+    size.bodyParts = parts;
+    size.body = { halfW, halfD, offsetZ };
+  }
   if (arch === "floridaSuburban") {
     const layout = suburbanLayout(recipe);
     size.bodyParts = suburbanPartBoxes(layout, factor);
@@ -280,6 +287,11 @@ function lotSize(recipe, scale) {
   }
   if (arch === "flamingoTurf") {
     const w = FLAMINGO_TURF.lotWidth * effectiveScale, d = FLAMINGO_TURF.lotDepth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+  }
+  const estate = luxuryEstateSpec(recipe);
+  if (estate) {
+    const [w, d] = estate.lot.map(n => n * effectiveScale);
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
   }
   if (arch === "floridaSuburban") {
