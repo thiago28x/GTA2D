@@ -99,6 +99,7 @@ export class UserPlayer {
     this.animPhase = 0;
     this.rainTimer = 0;
     this.rainPhase = 0;
+    this.rainPower = 1;
 
     this.eject = null;
     this.entering = null;
@@ -153,9 +154,10 @@ export class UserPlayer {
     return true;
   }
 
-  makeItRain(duration = 1.45) {
+  makeItRain(duration = 1.45, intensity = 1) {
     if (this.isInVehicle || this.isSwimming || this.eject) return false;
     this.rainTimer = Math.max(this.rainTimer, duration);
+    this.rainPower = Math.max(this.rainPower || 1, Math.min(2, intensity));
     return true;
   }
 
@@ -831,8 +833,10 @@ export class UserPlayer {
     });
     if (this.rainTimer > 0) {
       this.rainTimer = Math.max(0, this.rainTimer - dt);
-      this.rainPhase += dt;
+      const power = this.rainPower || 1;
+      this.rainPhase += dt * (1 + (power - 1) * 0.65);
       const env = Math.min(1, this.rainTimer / 0.25);
+      if (this.rainTimer === 0) this.rainPower = 1;
       const p = this.npc?.parts;
       if (p) {
         const flick = Math.sin(this.rainPhase * 18);
@@ -841,16 +845,16 @@ export class UserPlayer {
         p.leftArmPivot.rotation.x = THREE.MathUtils.lerp(p.leftArmPivot.rotation.x, -1.18 + sway * 0.06, env);
         p.leftArmPivot.rotation.y = THREE.MathUtils.lerp(p.leftArmPivot.rotation.y, 0.28, env);
         p.leftArmPivot.rotation.z = THREE.MathUtils.lerp(p.leftArmPivot.rotation.z, 0.14, env);
-        p.rightArmPivot.rotation.x = THREE.MathUtils.lerp(p.rightArmPivot.rotation.x, -1.58 - flick * 0.56, env);
-        p.rightArmPivot.rotation.y = THREE.MathUtils.lerp(p.rightArmPivot.rotation.y, -0.22 + flick * 0.22, env);
-        p.rightArmPivot.rotation.z = THREE.MathUtils.lerp(p.rightArmPivot.rotation.z, -0.18 - Math.abs(flick) * 0.18, env);
+        p.rightArmPivot.rotation.x = THREE.MathUtils.lerp(p.rightArmPivot.rotation.x, -1.58 - flick * (0.56 + 0.16 * (power - 1)), env);
+        p.rightArmPivot.rotation.y = THREE.MathUtils.lerp(p.rightArmPivot.rotation.y, -0.22 + flick * 0.24, env);
+        p.rightArmPivot.rotation.z = THREE.MathUtils.lerp(p.rightArmPivot.rotation.z, -0.18 - Math.abs(flick) * (0.18 + 0.08 * (power - 1)), env);
         if (p.rightElbow) p.rightElbow.rotation.x = THREE.MathUtils.lerp(p.rightElbow.rotation.x, -0.5 + flick * 0.42, env);
         if (p.leftElbow) p.leftElbow.rotation.x = THREE.MathUtils.lerp(p.leftElbow.rotation.x, -0.92, env);
-        p.bodyPivot.position.y += 0.028 * Math.abs(sway) * env;
+        p.bodyPivot.position.y += (0.028 + 0.022 * (power - 1)) * Math.abs(sway) * env;
         p.bodyPivot.rotation.x -= 0.08 * env;
-        p.bodyPivot.rotation.z += sway * 0.06 * env;
+        p.bodyPivot.rotation.z += sway * (0.06 + 0.03 * (power - 1)) * env;
         p.headPivot.rotation.x -= 0.1 * env;
-        p.headPivot.rotation.y += sway * 0.12 * env;
+        p.headPivot.rotation.y += sway * 0.14 * env;
       }
     }
     this.syncTransform();

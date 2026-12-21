@@ -56,6 +56,7 @@ import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { isBarInterior } from "./make-it-rain.js";
+import { MakeItRainHUD } from "./make-it-rain-hud.js";
 import { PickupWorld } from "./pickup-world.js";
 import { deriveCollectibles, derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 import { getPierDefs } from "../shared/island-math.js";
@@ -822,6 +823,7 @@ function updateArmorHud(armor) {
   if (fill && Number.isFinite(armor)) fill.style.width = `${Math.max(0, Math.min(100, armor))}%`;
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
+const rainHud = new MakeItRainHUD();
 const shopMenu = new InteriorMenu((action, actorId) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId));
 let pendingInteriorDoor = null;
 let pendingInteriorExit = false;
@@ -887,6 +889,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  rainHud.hide();
   npcUi.hideDialogue();
   shopMenu.close();
   net.beginVisit(null);
@@ -1474,13 +1477,27 @@ const net = new NetClient({
     applyServerLook(msg.playerMesh);
     if (msg.action === "make_it_rain") {
       if (msg.ok) {
-        if (!msg.idempotentReplay && interiorWorld.makeItRain(player)) {
-          player.makeItRain();
-          sfxTone({ type: "triangle", f0: 980, f1: 1480, dur: 0.08, vol: 0.045 });
-          showPickupToast(`Make it rain! -$${msg.cost ?? 5}`);
+        if (!msg.idempotentReplay) {
+          const mult = msg.multiplier ?? 1;
+          const intensity = mult >= 10 ? 2.0 : mult >= 5 ? 1.6 : mult >= 2 ? 1.25 : 1.0;
+          if (interiorWorld.makeItRain(player, mult)) {
+            player.makeItRain(mult >= 5 ? 1.65 : 1.45, intensity);
+            rainHud.showHit(msg);
+            if (mult >= 10) {
+              sfxTone({ type: "triangle", f0: 523, f1: 1046, dur: 0.14, vol: 0.05 });
+              setTimeout(() => sfxTone({ type: "triangle", f0: 784, f1: 1568, dur: 0.16, vol: 0.045 }), 65);
+            } else if (mult >= 5) {
+              sfxTone({ type: "triangle", f0: 660, f1: 1320, dur: 0.12, vol: 0.05 });
+            } else if (mult >= 2) {
+              sfxTone({ type: "triangle", f0: 780, f1: 1240, dur: 0.1, vol: 0.045 });
+            } else {
+              sfxTone({ type: "triangle", f0: 980, f1: 1480, dur: 0.08, vol: 0.04 });
+            }
+          }
         }
       } else if (msg.code === "INSUFFICIENT_FUNDS") {
-        showPickupToast("Not enough cash ($5)");
+        rainHud.showBroke(msg.cost ?? 5);
+        showPickupToast(`Not enough cash ($${msg.cost ?? 5})`);
       }
       return;
     }
