@@ -81,6 +81,18 @@ function pointToSegmentDistSq(px, py, ax, ay, bx, by) {
 }
 
 /**
+ * Folds the outer quarter of the nose back. The upper edge stays on the
+ * original hood plane, including where the light strip wraps the corners.
+ */
+export function frontCornerPoint(x, y, z, halfW, corner) {
+  const widthWeight = clamp((Math.abs(z) / halfW - 0.75) * 4, 0, 1);
+  const lengthWeight = clamp((x - corner.startX) / (corner.endX - corner.startX), 0, 1);
+  const shift = corner.depth * widthWeight * lengthWeight;
+  const deckWeight = clamp((y - corner.noseY + 0.085) / 0.085, 0, 1);
+  return [x - shift, y + shift * corner.deckSlope * deckWeight, z];
+}
+
+/**
  * Builds an extruded 2D side-profile car body using THREE.ExtrudeGeometry
  * with crisp planar UVs for the side caps (Group 0) and tagged-band UVs
  * for the extruded perimeter wrap (Group 1).
@@ -114,7 +126,7 @@ export function createExtrudedCarBody(
   let geo = new THREE.ExtrudeGeometry(shape, {
     depth: width,
     bevelEnabled: false,
-    steps: useMultiSlice ? 4 : 1,
+    steps: shaping.frontCorner ? 8 : useMultiSlice ? 4 : 1,
     curveSegments: 1,
   });
   geo.translate(0, 0, -width * 0.5);
@@ -278,6 +290,15 @@ export function createExtrudedCarBody(
       }
     }
 
+    if (shaping.frontCorner && x > shaping.frontCorner.startX) {
+      [x, y, z] = frontCornerPoint(x, y, z, halfW, shaping.frontCorner);
+      // Reproject moved side vertices so the front fold cannot stretch the
+      // planar artwork across untouched door and fender panels.
+      if (vertexTags[i] === "side") {
+        uv.setXY(i, clamp((x - bounds.xMin) / spanX, 0.002, 0.998),
+          clamp((y - bounds.yMin) / spanY, 0.002, 0.998));
+      }
+    }
     pos.setXYZ(i, x, y, z);
   }
 

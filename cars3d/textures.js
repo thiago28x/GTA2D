@@ -619,13 +619,13 @@ export function createCarWrapTexture(spec) {
     const fillBand = (band, color) => paintBand(band, color, 0, 0, w,
       WRAP_BANDS[band].y1 - WRAP_BANDS[band].y0);
     fillBand("front", body);
-    paintBand("front", bodyDark, 0, 0, w, 2);
-    paintBand("front", bodyLight, 2, 3, w - 4, 5);
-    paintBand("front", bumper, 0, 10, w, 4);
-    paintBand("front", "#13171c", 3, 12, w - 6, 2);
+    paintBand("front", shadeHex(body, -0.09), 0, 7, w, 2);
+    paintBand("front", bumper, 0, 9, w, 5);
+    paintBand("front", "#11161b", 4, 11, w - 8, 2);
+    paintBand("front", "#66727a", 3, 10, 4, 1);
+    paintBand("front", "#66727a", w - 7, 10, 4, 1);
     fillBand("hood", bodyLight);
-    paintBand("hood", body, 0, 0, 2, 16);
-    paintBand("hood", body, w - 2, 0, 2, 16);
+    paintBand("hood", shadeHex(bodyLight, -0.05), 0, 0, w, 1);
     fillBand("windshield", body);
     paintBand("windshield", glassRim, 1, 0, w - 2, 14);
     paintBand("windshield", glass, 2, 1, w - 4, 12);

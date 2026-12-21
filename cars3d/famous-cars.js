@@ -376,8 +376,14 @@ export const FAMOUS_CAR_SPECS = {
       glass: "#1a2d3f", glassHighlight: "#39566d", rim: "#454d54",
     }),
     doorHandlesX: [-0.86, -0.13],
-    shaping: { cabinTaper: 0, roofCrown: 0, hoodCrown: 0, noseTaper: 0, tailTaper: 0, noseRound: 0 },
-    features: { famousGear: "cyber", livery: "cyber", noFrontGrille: true, sideTrim: false, mirrorX: 0.82 },
+    shaping: {
+      cabinTaper: 0, roofCrown: 0, hoodCrown: 0, noseTaper: 0, tailTaper: 0, noseRound: 0,
+      frontCorner: { depth: 0.106, startX: 1.77, endX: 1.94, noseY: 0.73, deckSlope: 0.27 / 0.99 },
+    },
+    features: {
+      famousGear: "cyber", livery: "cyber", flushStockHood: true,
+      noFrontGrille: true, sideTrim: false, mirrorX: 0.82,
+    },
   }),
 
   // 77. Countach Wing (wedge, giant rear wing, scissor-door wedge)

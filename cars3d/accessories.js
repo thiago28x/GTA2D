@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createCarWheel, flatWheelArch } from "./geometry.js";
+import { createCarWheel, flatWheelArch, frontCornerPoint } from "./geometry.js";
 import { createPixelMaterial, createTaxiSignTexture, createWheelTexture } from "./textures.js";
 import { addCherryPoppersTruck } from "./cherry-poppers-truck.js";
 
@@ -56,6 +56,26 @@ function addCyberSideGlazing(group, spec, halfW) {
   glazing.name = "CybertrukkSideGlazing";
   glazing.receiveShadow = true;
   group.add(glazing);
+}
+
+/** One unbroken lens follows the center face and both return facets. */
+function addCyberNoseLight(group, spec, halfW) {
+  const vertices = [], indices = [];
+  const corner = spec.shaping.frontCorner;
+  for (const z of [-0.99, -0.75, 0.75, 0.99]) {
+    for (const y of [0.682, 0.707]) {
+      const [x, fitY, fitZ] = frontCornerPoint(corner.endX, y, z * halfW, halfW, corner);
+      vertices.push(x + 0.004, fitY, fitZ);
+    }
+  }
+  for (let i = 0; i < 6; i += 2) indices.push(i, i + 1, i + 3, i, i + 3, i + 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const lens = new THREE.Mesh(geo, createPixelMaterial("#f3f8ff", { emissive: "#c1d7e8" }));
+  lens.name = "CybertrukkWrapLight";
+  group.add(lens);
 }
 
 /** The fender lips follow the real cutouts, with a folded bevel back to the steel skin. */
@@ -768,15 +788,13 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
       case "cyber": {
         addCyberSideGlazing(bodyGroup, spec, halfW);
         addCyberFenders(bodyGroup, spec, halfW);
-        const light = M("#f3f8ff", { emissive: "#c1d7e8" });
-        const frontBar = addBox(bodyGroup, 0.016, 0.028, spec.width * 0.963, light,
-          b.xMax + 0.004, 0.701, 0);
+        addCyberNoseLight(bodyGroup, spec, halfW);
         // The tail plane slopes slightly inward, so tuck the lens into that face.
         const rearBar = addBox(bodyGroup, 0.018, 0.024, spec.width * 0.958, glowRed,
           b.xMin + 0.011, 0.896, 0);
         // Avoid tiny aliasing shadows from the inset luminous strips.
-        frontBar.castShadow = rearBar.castShadow = false;
-        frontBar.receiveShadow = rearBar.receiveShadow = false;
+        rearBar.castShadow = false;
+        rearBar.receiveShadow = false;
         for (const side of [-1, 1]) {
           addBox(bodyGroup, 1.46, 0.105, 0.052, darkMat, 0, 0.335, side * halfW);
         }
