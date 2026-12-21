@@ -228,7 +228,10 @@ export class DrawDistanceManager {
         for (let i = 0; i < entries.length; i++) {
           const e = entries[i];
           if (!e.obj.parent || e.obj.userData?.deletedByMap) continue;
-          e.obj.visible = true;
+          if (!e.obj.visible) {
+            e.obj.visible = true;
+            e.setFoliageVisibility?.(true);
+          }
           if (e.lodNear && e.lodFar) {
             e.lodNear.visible = false;
             e.lodFar.visible = true;
@@ -279,7 +282,10 @@ export class DrawDistanceManager {
         dSq = dx * dx + dz * dz;
         vis = dSq <= maxSq;
       }
-      if (e.obj.visible !== vis) e.obj.visible = vis;
+      if (e.obj.visible !== vis) {
+        e.obj.visible = vis;
+        e.setFoliageVisibility?.(vis);
+      }
 
       if (e.detailNear) {
         const threshold = e.detailNear.visible ? TRAILER_DETAIL_EXIT_SQ : TRAILER_DETAIL_ENTER_SQ;

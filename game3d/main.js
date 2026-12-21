@@ -18,6 +18,7 @@ import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
 import { batchStaticCity } from "./static-batches.js";
+import { batchFoliageInstances, batchSeededFoliage } from "./foliage-instances.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
@@ -503,8 +504,23 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
 });
+const foliageBatches = [];
+const treeSources = world.cullables.filter(entry => entry.tier === "tree")
+  .map(entry => ({ entry, obj: entry.obj }));
+if (cityEnabled("cityFoliageInstances")) {
+  // Shared whole-model palms keep a single copy of their detailed geometry.
+  // Instancing individual low-poly parts before merging cost extra draw calls.
+  foliageBatches.push(batchFoliageInstances(world.group,
+    treeSources.filter(({ obj }) => obj.userData.palmVariant), { cellSize: 24 }));
+}
+if (cityEnabled("cityFoliageMerge")) {
+  foliageBatches.push(batchSeededFoliage(world.group, treeSources));
+}
 window.addEventListener("pagehide", event => {
-  if (!event.persisted) disposeCityRenderBatches();
+  if (!event.persisted) {
+    for (const foliage of foliageBatches) foliage.dispose();
+    disposeCityRenderBatches();
+  }
 });
 renderer.scene.add(world.group);
 const animateFerrisWheels = createFerrisAnimation(world.group);
@@ -4812,6 +4828,7 @@ function tick(now) {
     npcEntries: npcRenderer.entries,
     remotePlayers: remotePlayers.players,
   });
+  for (const foliage of foliageBatches) foliage.flush();
   nightLights.update(dt, {
     worldTime: timeState.worldTime,
     camera: renderer.camera,
@@ -4914,7 +4931,7 @@ if (window.__turboDebug && urlParams.get("debug") === "1") {
     },
     async profileRender(rounds) {
       const { profileRender } = await import("./render-profile.js");
-      return profileRender(island.ocean, world.cullables, rounds);
+      return profileRender(island.ocean, world.cullables, rounds, foliageBatches);
     },
     doors: interiorDoors,
     pickups: worldPickups,
