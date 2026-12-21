@@ -155,7 +155,7 @@ export class InteriorMenu {
     this.element.setAttribute("aria-label","Shop counter");
     this.element.innerHTML = `
       <header><span></span><strong></strong><button type="button" aria-label="Close">×</button></header>
-      <h2></h2><p role="status"></p><aside class="shop-compare" hidden></aside><section></section>
+      <h2></h2><p role="status"></p><div class="shop-body"><aside class="shop-compare" hidden></aside><section></section></div>
       <footer>↑ ↓ or Q to browse · E to buy · Esc to close</footer>`;
     document.body.append(this.element);
     const style = document.createElement("style");
@@ -246,6 +246,13 @@ export class InteriorMenu {
         color: #ded3ea;
         font-size: 13px;
         min-height: 19px;
+      }
+
+      .shop-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
       }
 
       .shop-compare {
@@ -608,7 +615,57 @@ export class InteriorMenu {
         dialog.shop-menu { padding: 14px; }
         .shop-item-stats,
         .shop-compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .shop-compare-meta { white-space: normal; }
         .shop-compare-vs { display: none; }
+      }
+
+      @media (pointer: coarse) {
+        dialog.shop-menu footer { display: none; }
+        dialog.shop-menu.shop-menu header button {
+          width: 42px;
+          height: 40px;
+          font-size: 20px;
+        }
+      }
+
+      @media (max-height: 520px) and (min-width: 580px) {
+        dialog.shop-menu {
+          max-height: 94vh;
+          max-height: 94dvh;
+          padding: 10px 14px;
+        }
+        dialog.shop-menu[data-has-weapons="true"] {
+          width: min(780px, 96vw);
+          height: 94vh;
+          height: 94dvh;
+        }
+        dialog.shop-menu h2 { font-size: 16px; margin: 4px 0 1px; }
+        dialog.shop-menu p[role="status"] { font-size: 12px; margin-bottom: 6px; min-height: 16px; }
+        dialog.shop-menu[data-has-weapons="true"] .shop-body {
+          display: grid;
+          grid-template-columns: minmax(0, 1.45fr) minmax(220px, 0.95fr);
+          gap: 10px;
+          align-items: stretch;
+        }
+        dialog.shop-menu[data-has-weapons="true"] section { order: 1; }
+        dialog.shop-menu[data-has-weapons="true"] .shop-compare {
+          order: 2;
+          margin-bottom: 0;
+          min-height: 0;
+          justify-content: flex-start;
+          overflow-y: auto;
+        }
+        dialog.shop-menu[data-has-weapons="true"] .shop-compare-head { flex-wrap: wrap; }
+        dialog.shop-menu[data-has-weapons="true"] .shop-compare-meta { white-space: normal; }
+        dialog.shop-menu[data-has-weapons="true"] .shop-compare-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        dialog.shop-menu[data-has-weapons="true"] .shop-item-stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 4px 8px;
+        }
+        dialog.shop-menu footer { margin-top: 6px; padding-top: 5px; }
       }
     `;
     document.head.append(style);
