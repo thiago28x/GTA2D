@@ -2,6 +2,7 @@ import { FOAM_SCALE } from "../shared/sudden-foam.js";
 import savedModelScales from "./model-scales-data.js";
 import { depotParking, depotSpots } from "../shared/taxi-depot.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
+import { almostNewAutoSpots } from "../shared/almost-new-auto.js";
 
 function makeRng(seed) {
   let s = (Math.floor(Number(seed)) >>> 0) || 1;
@@ -1155,6 +1156,7 @@ export const PRESETS = {
     category: "commercial",
     label: "Almost New Auto",
     signText: "ALMOST NEW AUTO",
+    defaultParkingSpots: almostNewAutoSpots,
     seed: 6150,
     palette: { ...PALETTES.colonyDeco, wall: "#d9c8a4", roof: "#296d71" },
     roofStyle: "flat",

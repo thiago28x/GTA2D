@@ -13,6 +13,8 @@ export const GENERIC_PARKING_SPAWN_CHANCE = 0.35;
 export const SPECIAL_PARKING_RESPAWN_DELAY = 60;
 export const MAX_PARKING_SPOTS_PER_OBJECT = 32;
 
+const BEATER_IDS = new Set(["unoMille", "golQuadrado", "corsaWind", "brasilia", "chevette", "monza", "palio", "logan"]);
+
 // Identifies the mission pickup site. All depots use normal parking rules.
 export function isStoryTaxiDepot(map, entry) {
   return map?.regionId === STORY_REGION && entry?.id === STORY_TAXI_DEPOT_ID &&
@@ -51,6 +53,7 @@ export const PARKING_CATEGORIES = Object.freeze([
   Object.freeze({ id: "residential", label: "Residential Mix", group: "general", color: "#2dd4bf", sizeHint: [2.2, 4.6], match: (s) => s.pools?.includes("residential") }),
   Object.freeze({ id: "commercial", label: "Commercial Mix", group: "general", color: "#60a5fa", sizeHint: [2.2, 4.7], match: (s) => s.pools?.includes("commercial") }),
   Object.freeze({ id: "economy", label: "Economy", group: "general", color: "#94a3b8", sizeHint: [2.1, 4.2], match: (s) => s.category === "economy" }),
+  Object.freeze({ id: "beater", label: "Beaters", group: "general", color: "#d6ab75", sizeHint: [2.1, 4.2], match: (s) => BEATER_IDS.has(s.id) }),
   Object.freeze({ id: "sedan", label: "Sedans", group: "general", color: "#cbd5e1", sizeHint: [2.2, 4.6], match: (s) => s.category === "sedan" }),
   Object.freeze({ id: "utility", label: "SUV / Van / Utility", group: "general", color: "#34d399", sizeHint: [2.3, 5.1], match: (s) => s.category === "utility" }),
   Object.freeze({ id: "offroad", label: "Offroad", group: "general", color: "#d97706", sizeHint: [2.2, 4.6], match: (s) => s.category === "offroad" }),
