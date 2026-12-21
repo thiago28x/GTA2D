@@ -22,6 +22,9 @@ import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { BUILDING_CATALOG_CATEGORIES, buildingCatalogCategory } from "./recipes.js";
+import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { buildHarborAsset } from "./archetypes/rustHarbor.js";
+import { HARBOR_SHELVES, harborShelfLabel } from "../game3d/editor-menu-groups.js";
 import * as THREE from "three";
 
 const canvas = document.getElementById("viewport");
@@ -66,6 +69,7 @@ const els = {
   wrapChimney: document.getElementById("wrapChimney"),
   wrapAntenna: document.getElementById("wrapAntenna"),
   wrapTank: document.getElementById("wrapTank"),
+  wrapYard: document.getElementById("wrapYard"),
   rngPixel: document.getElementById("rngPixel"),
   valPixel: document.getElementById("valPixel"),
   rngOutline: document.getElementById("rngOutline"),
@@ -105,6 +109,47 @@ for (const cat of BUILDING_CATALOG_CATEGORIES) {
     listEl.appendChild(buildingButton);
   }
   if (groupEl.children.length > 0) {
+    els.presetSelect.appendChild(groupEl);
+    els.buildingMenuList.appendChild(categoryEl);
+  }
+}
+// Rust Harbor assets (docks/warehouses/industry etc.) are spec-built, not
+// recipes, so they were missing from this viewer while the map editor had
+// them. Same shelf grouping as the editor palette.
+{
+  const shelfOrder = [...HARBOR_SHELVES.map(([label]) => label), "Signs & street details"];
+  const buckets = new Map(shelfOrder.map((label) => [label, []]));
+  for (const [id, spec] of Object.entries(HARBOR_ASSETS)) {
+    buckets.get(harborShelfLabel(spec.kind)).push([id, spec]);
+  }
+  for (const label of shelfOrder) {
+    const items = buckets.get(label);
+    if (!items.length) continue;
+    const groupEl = document.createElement("optgroup");
+    groupEl.label = label;
+    const categoryEl = document.createElement("section");
+    categoryEl.className = "building-menu-category";
+    const headingEl = document.createElement("h3");
+    headingEl.textContent = `${label} (${items.length})`;
+    const listEl = document.createElement("div");
+    listEl.className = "building-menu-list";
+    categoryEl.append(headingEl, listEl);
+    for (const [id, spec] of items) {
+      const value = `rh:${id}`;
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = spec.name;
+      groupEl.appendChild(opt);
+      const buildingButton = document.createElement("button");
+      buildingButton.type = "button";
+      buildingButton.dataset.building = value;
+      buildingButton.textContent = spec.name;
+      buildingButton.addEventListener("click", () => {
+        els.presetSelect.value = value;
+        els.presetSelect.dispatchEvent(new Event("change"));
+      });
+      listEl.appendChild(buildingButton);
+    }
     els.presetSelect.appendChild(groupEl);
     els.buildingMenuList.appendChild(categoryEl);
   }
@@ -306,6 +351,7 @@ function syncUIFromRecipe(recipe) {
   els.chkChimney.checked = Boolean(recipe.features?.chimney);
   els.chkAntenna.checked = Boolean(recipe.features?.tvAntenna);
   els.chkTank.checked = Boolean(recipe.features?.waterTank);
+  setVisible(els.wrapYard, true);
   els.chkYard.checked = Boolean(recipe.features?.yardBase);
 
   const choices = paletteChoices(recipe);
@@ -328,6 +374,42 @@ function clearProp() {
     renderer.scene.remove(currentProp);
     currentProp = null;
   }
+}
+
+let currentHarbor = null; // { id, spec, seed } while a Rust Harbor asset shows
+
+function showHarbor(id, seed = 1) {
+  const spec = HARBOR_ASSETS[id];
+  if (!spec) return;
+  currentHarbor = { id, spec, seed };
+  clearProp();
+  els.propSelect.value = "";
+  if (currentBuild) renderer.scene.remove(currentBuild.group);
+  syncExteriorMotion();
+  setVisible(els.scaleSection, false);
+  setVisible(els.signSection, false);
+  for (const wrap of [els.wrapSideWing, els.wrapCarport, els.wrapAwning, els.wrapShutters,
+    els.wrapAC, els.wrapSkylight, els.wrapChimney, els.wrapAntenna, els.wrapTank, els.wrapYard]) {
+    setVisible(wrap, false);
+  }
+  els.paletteSelect.disabled = true;
+
+  const display = new THREE.Group();
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(spec.w + 6, 0.14, spec.d + 6),
+    new THREE.MeshLambertMaterial({ color: "#9aa0a3" })
+  );
+  slab.position.y = -0.07;
+  slab.receiveShadow = true;
+  display.add(slab, buildHarborAsset(spec, seed));
+  display.add(scaleReferenceNpc.group);
+  scaleReferenceNpc.group.position.set(spec.w / 2 + 1.2, 0, spec.d / 2 + 1.2);
+  currentProp = display;
+  parkingPreview.refresh();
+  renderer.scene.add(display);
+  fitViewToBounds(new THREE.Box3().setFromObject(display));
+  els.seedInput.value = seed;
+  els.title.textContent = `${spec.name} — ${harborShelfLabel(spec.kind)}`;
 }
 
 function showProp(id) {
@@ -386,6 +468,8 @@ els.propSelect.addEventListener("change", () => {
     showProp(els.propSelect.value);
   } else {
     clearProp();
+    currentHarbor = null;
+    els.paletteSelect.disabled = false;
     if (currentBuild) showHouseView();
     els.title.textContent = currentRecipe.label;
   }
@@ -393,6 +477,8 @@ els.propSelect.addEventListener("change", () => {
 
 function rebuildHouse() {
   clearProp();
+  currentHarbor = null;
+  els.paletteSelect.disabled = false;
   els.propSelect.value = "";
   if (currentBuild) {
     renderer.scene.remove(currentBuild.group);
@@ -404,6 +490,7 @@ function rebuildHouse() {
 
 // Event handlers
 els.rngBuildingScale.addEventListener("input", () => {
+  if (currentHarbor) return;
   const percentage = Number(els.rngBuildingScale.value);
   const modelScale = percentage / 100;
   currentRecipe.modelScale = modelScale;
@@ -416,6 +503,7 @@ els.rngBuildingScale.addEventListener("input", () => {
 });
 
 els.saveBuildingScaleBtn.addEventListener("click", () => {
+  if (currentHarbor) return;
   try {
     const overrides = readBuildingScaleOverrides();
     const presetKey = els.presetSelect.value;
@@ -431,6 +519,12 @@ els.saveBuildingScaleBtn.addEventListener("click", () => {
 
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
+  if (key.startsWith("rh:")) {
+    studioParkingPreset = null;
+    syncBuildingMenuSelection(key);
+    showHarbor(key.slice(3), Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    return;
+  }
   studioParkingPreset = key;
   currentRecipe = structuredClone(PRESETS[key]);
   loadSavedBuildingScale(currentRecipe, key);
@@ -440,6 +534,7 @@ els.presetSelect.addEventListener("change", () => {
 });
 
 els.paletteSelect.addEventListener("change", () => {
+  if (currentHarbor) return;
   const selected = paletteChoices(currentRecipe).find(([key]) => key === els.paletteSelect.value)?.[1];
   if (!selected) return;
   currentRecipe.palette = curatedHomePalettes(currentRecipe)
@@ -458,6 +553,7 @@ document.getElementById("palettePrevBtn").addEventListener("click", () => stepPa
 document.getElementById("paletteNextBtn").addEventListener("click", () => stepPalette(1));
 
 els.signTextInput.addEventListener("input", () => {
+  if (currentHarbor) return;
   if (currentRecipe.stand) {
     currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
     rebuildHouse();
@@ -469,6 +565,7 @@ els.signTextInput.addEventListener("input", () => {
 
 els.randomStyleBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
+  if (currentHarbor) { showHarbor(currentHarbor.id, seed); return; }
   const modelScale = currentRecipe.modelScale ?? 1;
   const curated = curatedHomePalettes(currentRecipe);
   if (curated) {
@@ -502,6 +599,7 @@ els.randomAnyBtn.addEventListener("click", () => {
 
 els.seedInput.addEventListener("change", () => {
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
+  if (currentHarbor) { showHarbor(currentHarbor.id, seed); return; }
   const modelScale = currentRecipe.modelScale ?? 1;
   currentRecipe = curatedHomePalettes(currentRecipe)
     ? seedCuratedHome(PRESETS[els.presetSelect.value], seed)
@@ -527,6 +625,7 @@ const toggleMap = [
 
 for (const [checkbox, setter] of toggleMap) {
   checkbox.addEventListener("change", () => {
+    if (currentHarbor) return;
     setter(checkbox.checked);
     rebuildHouse();
   });
@@ -564,7 +663,9 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
 });
 
 els.copyJsonBtn.addEventListener("click", async () => {
-  const json = JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
+  const json = currentHarbor
+    ? JSON.stringify({ assetType: `house:rh-${currentHarbor.id}`, ...currentHarbor.spec }, null, 2)
+    : JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
   try {
     await navigator.clipboard.writeText(json);
     els.copyJsonBtn.textContent = "Copied!";
