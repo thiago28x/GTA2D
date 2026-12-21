@@ -9,7 +9,7 @@ import { createRateLimiter } from "../realtime/rate-limiter.js";
 export function createShopRoutes({ auth, store, provider = paymentProvider() }) {
   const sql = store.sql;
   const limiter = createRateLimiter({ max: 12, windowMs: 60000 });
-  return async (req, url, cors, local) => {
+  return async (req, url, cors, local, verifiedAdmin = null) => {
     if (!url.pathname.startsWith("/api/shop/")) return null;
     const action = url.pathname.slice(10);
     const fail = (code, status = 400) => err(status, code, garageMessage(code), cors);
@@ -31,17 +31,24 @@ export function createShopRoutes({ auth, store, provider = paymentProvider() }) 
       await processEvent(sql, provider.stripe, event);
       return json({ received: true }, 200, cors);
     }
-    const user = await auth.authenticate(bearer(req));
+    const reportRequest = action === "report" && req.method === "GET";
+    const grantRequest = action === "grant" && req.method === "POST";
+    const remoteOperator = !local && (reportRequest || grantRequest) ? verifiedAdmin : null;
+    // The separate Google console session is not a player session. No wallet,
+    // checkout, purchase, receipt, or webhook route accepts it as a bearer.
+    const user = remoteOperator || await auth.authenticate(bearer(req));
     if (!user) return fail("UNAUTHORIZED", 401);
     if (user.isImpersonation) return fail("IMPERSONATION_FORBIDDEN", 403);
     const player = user.id;
+    const adminOperation = Boolean(remoteOperator || (local && user.role === "admin"));
+    if (reportRequest || grantRequest) cors = { ...cors, "Cache-Control": "private, no-store" };
     if (req.method === "GET" && (action === "payments" || action === "report")) {
       const params = url.searchParams;
       const page = Number(params.get("page"));
       const headers = { ...cors, "Cache-Control": "private, no-store" };
       if (!Number.isSafeInteger(page) || page < 0 || page > 1000000) return fail("BAD_REQUEST");
       if (action === "report") {
-        if (!local || user.role !== "admin") return fail("FORBIDDEN", 403);
+        if (!adminOperation) return fail("FORBIDDEN", 403);
         const days = Number(params.get("days"));
         const mode = params.get("mode") || "live";
         if (![0,7,30,90].includes(days) || !["live","test","legacy"].includes(mode)) return fail("BAD_REQUEST");
@@ -78,7 +85,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider() }) 
     } else if (typeof key !== "string" || !/^[\w-]{8,100}$/.test(key)) {
       return fail("IDEMPOTENCY_KEY_REQUIRED");
     } else if (action === "grant") {
-      if (!local || user.role !== "admin") return fail("FORBIDDEN", 403);
+      if (!adminOperation) return fail("FORBIDDEN", 403);
       if (
         typeof body.playerId !== "string" ||
         !Number.isInteger(body.amount) ||
@@ -86,7 +93,8 @@ export function createShopRoutes({ auth, store, provider = paymentProvider() }) 
         body.amount > 100000
       )
         return fail("INVALID_GRANT");
-      result = await grantHeat(sql, player, body.playerId, body.amount, key);
+      result = await grantHeat(sql, player, body.playerId, body.amount, key,
+        remoteOperator ? { verifiedPrincipal: remoteOperator.id } : undefined);
     } else if (action === "checkout") {
       if (!provider) return fail("CHECKOUT_DISABLED", 503);
       if (!limiter.check(player)) return fail("RATE_LIMITED", 429);

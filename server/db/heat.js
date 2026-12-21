@@ -9,10 +9,12 @@ export async function wallet(tx, player) {
   return { id: row.id, player, balance: Number(row.balance) };
 }
 
-export async function postHeat(tx, account, key, amount, reason, actor = account.player) {
+export async function postHeat(tx, account, key, amount, reason, actor = account.player, audit = null) {
   const [entry] = await tx`INSERT INTO economy_transactions
     (idempotency_key,actor_player_id,transaction_type,reason,metadata)
-    VALUES (${key},${actor},'heat',${reason},${JSON.stringify({ player: account.player, amount })}::jsonb)
+    VALUES (${key},${actor},'heat',${reason},
+      jsonb_strip_nulls(jsonb_build_object('player', ${account.player}::text, 'amount', ${amount}::int,
+        'verified_admin', ${audit}::text)))
     ON CONFLICT DO NOTHING RETURNING id`;
   if (!entry) return false;
   if (amount) {
@@ -50,16 +52,23 @@ export async function buyHeatItem(sql, player, item) {
   });
 }
 
-export async function grantHeat(sql, actor, player, amount, key) {
+export async function grantHeat(sql, actor, player, amount, key, { verifiedPrincipal = null } = {}) {
   return sql.begin(async (tx) => {
     const [target] = await tx`SELECT id FROM players WHERE id=${player}`;
     if (!target) return { error: "PLAYER_NOT_FOUND" };
     const account = await wallet(tx, player);
     const intent = `heat:grant:${actor}:${key}`;
-    if (!(await postHeat(tx, account, intent, amount, "admin_grant", actor))) {
-      const [same] = await tx`SELECT 1 FROM economy_transactions WHERE idempotency_key=${intent}
-        AND metadata->>'player'=${player} AND (metadata->>'amount')::int=${amount}`;
-      if (!same) return { error: "IDEMPOTENCY_CONFLICT" };
+    // A verified Google console principal is not a player row. Its stable
+    // identity is retained as audit metadata rather than as a player FK.
+    if (!(await postHeat(tx, account, intent, amount, "admin_grant",
+      verifiedPrincipal ? null : actor, verifiedPrincipal))) {
+      const [entry] = await tx`SELECT metadata FROM economy_transactions WHERE idempotency_key=${intent}`;
+      // Previous releases could serialize JSON as a JSON string.
+      let metadata = entry?.metadata;
+      if (typeof metadata === "string") {
+        try { metadata = JSON.parse(metadata); } catch { metadata = null; }
+      }
+      if (metadata?.player !== player || metadata?.amount !== amount) return { error: "IDEMPOTENCY_CONFLICT" };
     }
     return { balance: account.balance };
   });

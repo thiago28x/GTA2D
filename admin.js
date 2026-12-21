@@ -103,10 +103,6 @@
     pollLoad();
   }
   if (!localAccess) {
-    ["payments-tab", "create-test-user", "save-settings"].forEach(function (id) {
-      document.getElementById(id).hidden = true;
-    });
-    ["maxPlayers", "maxRooms"].forEach(function (field) { settingsFields[field].readOnly = true; });
     ["http", "ws"].forEach(function (field) { settingsFields[field].closest("label").hidden = true; });
     document.getElementById("remote-admin-note").hidden = false;
     remoteLogout.onclick = async function () {
@@ -214,10 +210,8 @@
     if (u.banned && u.banReason) statusTd.appendChild(el("span", { className: "ban-reason", textContent: u.banReason }));
     td(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "-");
     var actions = el("td", { className: "actions" });
-    if (!localAccess) [name, level, avatar, mesh, money, role].forEach(function (input) { input.disabled = true; });
-    if (localAccess) {
     var loginAs = el("button", { type: "button", textContent: "Login as...", className: "btn-primary", onclick: function () {
-      if (!confirm("Login as " + u.username + "? This replaces your admin session in this browser.")) return;
+      if (!confirm("Login as " + u.username + "? This replaces the active game session in this browser.")) return;
       loginAs.disabled = true;
       say("");
       api("POST", "/admin/users/" + u.id + "/login-as").then(function (b) {
@@ -225,7 +219,7 @@
         location.href = b.user && !b.user.onboarded ? "setup.html" : "lobby.html";
       }).catch(function (e) { say(e.message); loginAs.disabled = false; });
     } });
-    actions.appendChild(loginAs);
+    if (localAccess || u.role === "player") actions.appendChild(loginAs);
     actions.appendChild(act("Save", function () {
       return api("PATCH", "/admin/users/" + u.id, {
         username: name.value.trim(), level: Number(level.value), avatar: avatar.value.trim(),
@@ -238,17 +232,14 @@
       return api("POST", "/api/shop/grant", {playerId:u.id, amount:amount, idempotencyKey:crypto.randomUUID()})
         .then(function (result) { alert("Balance: " + result.balance + " Heat"); });
     }));
-    }
-    if (localAccess || u.role === "player") {
-      if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }, "btn-good"));
-      else actions.appendChild(act("Ban", function () {
-        var reason = prompt("Ban reason for " + u.username + "?");
-        if (reason === null) return;
-        return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
-      }, "btn-danger"));
-      actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
-      actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
-    }
+    if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }, "btn-good"));
+    else actions.appendChild(act("Ban", function () {
+      var reason = prompt("Ban reason for " + u.username + "?");
+      if (reason === null) return;
+      return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
+    }, "btn-danger"));
+    actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
+    actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
     if (canJumpMissions) actions.appendChild(missionPicker(u));
     tr.appendChild(actions);
     return tr;
@@ -377,7 +368,7 @@
       payment("prev").disabled = page === 0;
       payment("next").disabled = !more;
     } catch {
-      if (request === reportRequest) payment("summary").textContent = "Payments unavailable. Sign in locally with an admin account and check the database connection.";
+      if (request === reportRequest) payment("summary").textContent = "Payments unavailable. Verify your admin session and the database connection.";
     }
   }
   for (const key of ["view","days","mode"]) payment(key).onchange = () => loadPayments();
