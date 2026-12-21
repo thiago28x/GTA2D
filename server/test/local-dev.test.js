@@ -37,7 +37,19 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     expect(forwardedAdmin.status).toBe(200);
     expect(forwardedAdmin.headers.get("cache-control")).toContain("no-store");
     expect(forwardedAdmin.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
-    expect(await forwardedAdmin.text()).toContain('"localAdmin":false');
+    const forwardedHtml = await forwardedAdmin.text();
+    expect(forwardedHtml).toContain('"localAdmin":false');
+    const running = await (await fetch(game.url + "/version")).json();
+    if (running.commit) {
+      const scriptPath = "/admin-ui/" + running.commit + "/admin.js";
+      expect(forwardedHtml).toContain('src="' + scriptPath + '"');
+      const script = await fetch(game.url + scriptPath, {
+        headers: { "X-Forwarded-For": "203.0.113.5" },
+      });
+      expect(script.status).toBe(200);
+      expect(await script.text()).toContain("/admin/session");
+      expect((await fetch(game.url + "/admin-ui/" + "0".repeat(40) + "/admin.js")).status).toBe(404);
+    }
     expect((await fetch(`${game.url}/admin.html`, {
       headers: { "Sec-Fetch-Site": "cross-site" },
     })).status).toBe(200);

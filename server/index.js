@@ -837,6 +837,14 @@ export async function createGameServer(overrides = {}) {
         }
         // Keep older versioned clients on the regular static allowlist.
         if (/^\/v[234]\//.test(relPath)) relPath = relPath.slice(3);
+        // The admin shell uses a release-specific path so browser and CDN
+        // caches cannot reuse JavaScript from a previous running release.
+        if (relPath.startsWith("/admin-ui/")) {
+          if (!serverVersion.commit || relPath !== "/admin-ui/" + serverVersion.commit + "/admin.js") {
+            return new Response("Not Found", { status: 404 });
+          }
+          relPath = "/admin.js";
+        }
         // The remote shell contains no operational data and does not enable
         // the local admin API. Only its static GET/HEAD files are public.
         if ((relPath === "/admin.html" || relPath === "/admin.js") && req.method !== "GET" && req.method !== "HEAD") {
@@ -861,7 +869,10 @@ export async function createGameServer(overrides = {}) {
         const contentType = MIME[ext] || "application/octet-stream";
         if (localAutoShop || localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType);
         if (await file.exists()) {
-            const html = await file.text();
+            let html = await file.text();
+            if (relPath === "/admin.html" && serverVersion.commit) {
+              html = html.replace('src="admin.js"', 'src="/admin-ui/' + serverVersion.commit + '/admin.js"');
+            }
             const gameConfig = {
               version: config.gameVersion,
               devMode: config.devMode,
