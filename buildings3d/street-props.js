@@ -4,6 +4,7 @@ import { createBeachShower } from "./beach-shower.js";
 import { createWorldBox } from "./geometry.js";
 import { createManateeMailbox } from "./manatee-mailbox.js";
 import { ROAD_CLOSURE_MESHES } from "./road-closure-props.js";
+import { POOL_PROP_MESHES } from "./pool-props.js";
 import { createFenderBenderBillboard } from "./fender-bender-billboard.js";
 import { createPixelMaterial, createSignTexture } from "./textures.js";
 import { createCanalGolfCart } from "./archetypes/canalGolfCart.js";
@@ -1320,6 +1321,7 @@ export const STREET_PROP_ROSTER = [
       { id: "fishCleaningTable", label: "Fish-cleaning table", make: createFishCleaningTable },
     ],
   },
+  { category: "Pools", items: POOL_PROP_MESHES },
 ];
 
 export const streetPropById = new Map(
