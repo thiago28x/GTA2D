@@ -62,7 +62,7 @@ export const PARKING_CATEGORIES = Object.freeze([
   Object.freeze({ id: "heavy", label: "Heavy Trucks", group: "general", color: "#f59e0b", sizeHint: [2.5, 6.0], match: (s) => s.category === "heavy" }),
   Object.freeze({ id: "motorcycle", label: "Motorcycles", group: "general", color: "#22d3ee", sizeHint: [1.1, 2.3], match: (s) => s.category === "motorcycle" }),
   Object.freeze({ id: "bicycle", label: "Bicycles", group: "general", color: "#6ee7b7", sizeHint: [0.9, 1.9], match: (s) => s.category === "bicycle" }),
-  Object.freeze({ id: "watercraft", label: "Watercraft", group: "general", color: "#0ea5e9", sizeHint: [2.4, 5.5], match: (s) => s.category === "watercraft" }),
+  Object.freeze({ id: "watercraft", label: "Watercraft", group: "general", color: "#0ea5e9", sizeHint: [2.4, 5.5], match: (s) => s.category === "watercraft" && s.pools?.includes("water") }),
   Object.freeze({ id: "seaplane", label: "Seaplanes", group: "water", color: "#818cf8", sizeHint: [7.5, 7], match: isSeaplaneParkingModel }),
   Object.freeze({ id: "aircraft", label: "Aircraft", group: "general", color: "#818cf8", sizeHint: [3.2, 6.0], match: (s) => s.category === "aircraft" }),
   Object.freeze({ id: "any", label: "Any Land Vehicle", group: "general", color: "#9ca3af", sizeHint: [2.2, 4.7], match: (s) => s.pools?.includes("all") }),

@@ -4,8 +4,11 @@ import {
   localOffsetToWorldSpot, normalizeParkingSpots, pickVehicleForParkingSpot, pierParkingSpot,
 } from "./parking-spots.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
+import { getYacht } from "./yachts.js";
 
 function boatSize(spec) {
+  const yacht = getYacht(spec.id);
+  if (yacht) return { width: yacht.width + 0.20, length: yacht.length + 0.30 };
   if (isSeaplaneParkingModel(spec)) return { width: 7.5, length: 7 };
   const radius = spec.radius || 1.3;
   return { width: Math.max(1.8, radius * 1.6), length: Math.max(3.5, radius * 3) };
