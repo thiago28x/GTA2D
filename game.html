@@ -2288,12 +2288,16 @@
           <p>Adjust camera, graphics, and audio preferences.</p>
           <h4 class="settings-subheading">Graphics</h4>
           <div class="settings-control">
+            <label for="pixelScale">Pixel scale <output id="pixelScaleValue" for="pixelScale">2 px</output></label>
+            <input id="pixelScale" type="range" min="1" max="3" step="1" value="2" aria-describedby="pixelScaleHint" />
+            <p class="settings-graphics-hint" id="pixelScaleHint">1 px is sharpest; 3 px gives larger pixels. Auto-adjust never changes this.</p>
+          </div>
+          <div class="settings-control">
             <label for="graphicsQuality"><span id="graphicsQualityLabel">Graphics quality</span> <output id="graphicsQualityValue" for="graphicsQuality"></output></label>
             <select id="graphicsQuality" aria-describedby="graphicsQualityHint">
               <option value="low">Low</option>
               <option value="performance">Performance</option>
               <option value="balanced" selected>Balanced</option>
-              <option value="high">High</option>
             </select>
             <p class="settings-graphics-hint" id="graphicsQualityHint"></p>
           </div>
@@ -2411,16 +2415,6 @@
             <option value="0.8659722222">8:47 PM &middot; Sunset</option>
             <option value="0.875">9:00 PM</option>
             <option value="0.16875">4:03 AM &middot; Sunrise</option>
-          </select>
-        </div>
-        <div class="debugger-cell">
-          <span class="debugger-label">Pixel scale</span>
-          <select id="selPixel" aria-label="Pixel scale">
-            <option value="1">1x</option>
-            <option value="2" selected>2x</option>
-            <option value="3">3x</option>
-            <option value="4">4x</option>
-            <option value="5">5x</option>
           </select>
         </div>
         <div class="debugger-cell">

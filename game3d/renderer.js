@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { drawingBufferSize } from "./graphics-quality.js";
+import { normalizePixelScale } from "./graphics-quality.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 
 const NORMAL_FADE_END = 82;
@@ -167,10 +167,9 @@ const POST_FRAG = /* glsl */ `
 `;
 
 export class PixelGameRenderer {
-  constructor(canvas, quality = {}) {
+  constructor(canvas, quality = {}, pixelScale = 2) {
     this.canvas = canvas;
-    this.pixelScale = quality.pixelScale ?? 2;
-    this.maxBufferPixels = quality.maxBufferPixels ?? Infinity;
+    this.pixelScale = normalizePixelScale(pixelScale);
     this.normalOutlines = quality.normalOutlines ?? true;
     this.outlineStrength = 0.78;
     this.worldTime = 11 / 24;
@@ -440,15 +439,14 @@ export class PixelGameRenderer {
   }
 
   setPixelScale(scale) {
-    const next = Math.max(1, Math.min(5, Math.round(scale)));
-    if (!Number.isFinite(next) || this.pixelScale === next) return;
+    const next = normalizePixelScale(scale);
+    if (this.pixelScale === next) return;
     this.pixelScale = next;
     this.resize();
   }
 
-  setGraphicsQuality({ pixelScale, shadows, normalOutlines, maxBufferPixels }) {
-    const resize = this.pixelScale !== pixelScale || this.maxBufferPixels !== maxBufferPixels ||
-      this.normalOutlines !== normalOutlines;
+  setGraphicsQuality({ shadows, normalOutlines }) {
+    const resize = this.normalOutlines !== normalOutlines;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
       // The changed light list also invalidates materials compiled with shadows.
@@ -462,8 +460,6 @@ export class PixelGameRenderer {
       this.requestShadowUpdate();
     }
     this.normalOutlines = normalOutlines;
-    this.pixelScale = pixelScale;
-    this.maxBufferPixels = maxBufferPixels;
     if (resize) this.resize();
   }
 
@@ -537,15 +533,14 @@ export class PixelGameRenderer {
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    // Preserve CSS size and field of view, but cap the expensive native output
-    // even on very high-resolution screens. World sign sampling follows this buffer.
-    const buffer = drawingBufferSize(w, h, this.maxBufferPixels);
-    this.renderer.setSize(buffer.width, buffer.height, false);
+    // Keep the display buffer fixed across graphics quality changes. Only the
+    // player's pixel scale divides the scene and post-processing render targets.
+    this.renderer.setSize(w, h, false);
     this.perspectiveCamera.aspect = w / Math.max(1, h);
     this.perspectiveCamera.updateProjectionMatrix();
 
-    const lowW = Math.max(1, Math.floor(buffer.width / this.pixelScale));
-    const lowH = Math.max(1, Math.floor(buffer.height / this.pixelScale));
+    const lowW = Math.max(1, Math.floor(w / this.pixelScale));
+    const lowH = Math.max(1, Math.floor(h / this.pixelScale));
 
     if (this.colorTarget) this.colorTarget.dispose();
     if (this.normalTarget) this.normalTarget.dispose();
