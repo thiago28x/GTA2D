@@ -94,6 +94,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "features.html",
   "features.js",
   "models.html",
+  "cars.html",
 ]);
 
 // "/", "/index.html" and "/landing.html" all serve landing.html.
