@@ -119,6 +119,8 @@ const minimapCanvas = document.getElementById("minimap");
 const mmCtx = minimapCanvas.getContext("2d");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
+const isLocalhost = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
+const isDevShortcutEnabled = isLocalhost && (window.__GAME_CONFIG__ ? Boolean(gameConfig.devMode) : true);
 if (gameConfig.storyWorkshop) configureWakeText(gameConfig.wakeCopy);
 
 const branchCell = document.getElementById("branchCell");
@@ -3872,7 +3874,7 @@ window.addEventListener("keydown", (e) => {
     updateWeaponHud();
     return;
   }
-  if (k === "t" && !e.repeat && !inLocalStoryPlaytest) net.sendDevSpawnCar();
+  if (k === "t" && !e.repeat && isDevShortcutEnabled && !inLocalStoryPlaytest) net.sendDevSpawnCar();
   if (k === "p" && !e.repeat) openContacts();
   if (k === "j" && !e.repeat) {
     e.preventDefault();

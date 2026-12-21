@@ -85,6 +85,7 @@ export class TrafficRenderer {
         });
         entry.suspension.applyToMesh(entry.built.bodyGroup, "x");
         entry.suspension.animateWheels(entry.built.wheels, vehicle.speed || 0, step);
+        entry.suspension.animateKickstand(entry.built.kickstand, vehicle.speed || 0, step);
       }
 
       entry.prevSpeed = vehicle.speed || 0;

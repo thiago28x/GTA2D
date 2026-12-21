@@ -1,5 +1,46 @@
 import * as THREE from "three";
+import { buildRoadCustoms } from "../auto-shop/garage.js";
 import { buildCar, buildCarFromSpec } from "../cars3d/builders.js";
+import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
+import { PROFILES } from "../cars3d/show-models/profiles.js";
+
+const hasShowModel = (id) => Boolean(id && Object.hasOwn(PROFILES, id));
+
+export function buildResprayVehicle(vehicle, modelId, color) {
+  const carId = vehicle?.carId || modelId;
+  if (carId) {
+    const setup = vehicle?.upgrades?.build;
+    if (setup && (carId === "elCamino" || hasShowModel(carId))) {
+      const previewSetup = { ...setup, options: { ...setup.options, paint: "stock" } };
+      const custom = buildRoadCustoms(carId, previewSetup, color);
+      if (custom) {
+        custom.group.rotation.y = -Math.PI / 2;
+        if (custom.ride) custom.bodyGroup.position.y += custom.ride;
+        return custom;
+      }
+    }
+    const show = buildStockShowCar(carId, {
+      color,
+      lights: false,
+      decal: vehicle?.appearanceDecal,
+      wing: vehicle?.appearanceWing,
+    });
+    if (show) {
+      show.group.rotation.y = -Math.PI / 2;
+      return show;
+    }
+    return buildCar(carId, { forwardAxis: "z", color, decal: vehicle?.appearanceDecal });
+  }
+  if (vehicle?.spec) {
+    return buildCarFromSpec(vehicle.spec, { forwardAxis: "z", color });
+  }
+  const fallback = buildStockShowCar("redHatchback", { color, lights: false });
+  if (fallback) {
+    fallback.group.rotation.y = -Math.PI / 2;
+    return fallback;
+  }
+  return buildCar("redHatchback", { forwardAxis: "z", color });
+}
 
 const START = -10;
 const BAY = 0.35;
@@ -169,15 +210,17 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
 
   let built, frame = 0, preview = 0, complete = null, dead = false;
   function replaceCar(value) {
-    const next = vehicle?.carId || modelId
-      ? buildCar(vehicle?.carId || modelId, {forwardAxis: "z", color: value, decal: vehicle?.appearanceDecal})
-      : vehicle?.spec
-        ? buildCarFromSpec(vehicle.spec, {forwardAxis: "z", color: value})
-        : buildCar("redHatchback", {forwardAxis: "z", color: value});
+    const next = buildResprayVehicle(vehicle, modelId, value);
     if (built) { colorHolder.remove(built.group); built.dispose?.(); }
     built = next;
     colorHolder.add(built.group);
-    const bounds = new THREE.Box3().setFromObject(built.group);
+    const bounds = new THREE.Box3();
+    built.group.updateMatrixWorld(true);
+    built.group.traverse((obj) => {
+      if (!obj.isMesh || obj.material?.depthWrite === false) return;
+      bounds.expandByObject(obj);
+    });
+    if (bounds.isEmpty()) bounds.setFromObject(built.group);
     const size = bounds.getSize(new THREE.Vector3());
     const scale = Math.min(1, 5.65 / Math.max(size.z, 0.1), 3.55 / Math.max(size.x, 0.1));
     built.group.scale.setScalar(scale);
@@ -224,8 +267,9 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
         shutter.position.y = 4.13 * (leaving ? smooth(t/.26) : (1 - smooth((t-.78)/.22)));
         shutter.visible = shutter.position.y < 4.11;
         for (const wheel of built?.wheels ?? []) {
-          const mesh = wheel?.mesh || wheel?.pivot;
-          if (mesh) mesh.rotation.z = -colorHolder.position.z / Math.max(.12, wheel.radius || .24);
+          const mesh = wheel?.mesh || wheel?.pivot || wheel;
+          const radius = wheel?.radius || wheel?.position?.y || .24;
+          if (mesh?.rotation) mesh.rotation.z = -colorHolder.position.z / Math.max(.12, radius);
         }
         draw();
         if (t < 1 && !dead) frame = win.requestAnimationFrame(step);

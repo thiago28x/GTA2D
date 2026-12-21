@@ -312,6 +312,10 @@ export class WorldVehiclesManager {
         }
       }
 
+      if (v.kickstand) {
+        v.suspension.animateKickstand(v.kickstand, v.speed, dt);
+      }
+
       v.updateDoors?.(dt);
       v.updateDeformation?.(dt);
       if (v.sinking) {
