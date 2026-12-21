@@ -829,6 +829,8 @@ export async function createGameServer(overrides = {}) {
         } catch {
           return new Response("Bad Request", { status: 400 });
         }
+        // Keep older versioned clients on the regular static allowlist.
+        if (/^\/v[234]\//.test(relPath)) relPath = relPath.slice(3);
         // The remote shell contains no operational data and does not enable
         // the local admin API. Only its static GET/HEAD files are public.
         if ((relPath === "/admin.html" || relPath === "/admin.js") && req.method !== "GET" && req.method !== "HEAD") {
