@@ -16602,6 +16602,22 @@
         "objectId": "added-8-house-three-sips",
         "driveway": false,
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-detailed-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-3-house-detailed-ref1",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-4-house-detailed-ref1",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -16798,7 +16814,7 @@
     {
       "id": "parked-car-13",
       "source": "default",
-      "name": "Sessna Caravan Seaplane",
+      "name": "Schwin Bicycle",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -16812,7 +16828,7 @@
     {
       "id": "parked-car-14",
       "source": "default",
-      "name": "Pier Pressure Flybridge",
+      "name": "Schwin Bicycle",
       "category": "car",
       "deleted": false,
       "pos": [
@@ -16830,11 +16846,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        121.77,
+        121.5,
         0,
-        61.71
+        62.5
       ],
-      "rotY": -3.026,
+      "rotY": -3.087,
       "scale": 1,
       "assetType": "house:autoDealership",
       "seed": 6200,
@@ -19267,22 +19283,6 @@
       "seed": 7469
     },
     {
-      "id": "vk-green-163",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        173.426,
-        0,
-        63.312
-      ],
-      "rotY": 0.49,
-      "scale": 1.104,
-      "assetType": "grass",
-      "seed": 7470
-    },
-    {
       "id": "vk-green-180",
       "source": "added",
       "name": "leafy",
@@ -19521,22 +19521,6 @@
       "scale": 0.753,
       "assetType": "grass",
       "seed": 7490
-    },
-    {
-      "id": "vk-green-376",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        184.514,
-        0,
-        60.341
-      ],
-      "rotY": 0.647,
-      "scale": 0.924,
-      "assetType": "grass",
-      "seed": 7492
     },
     {
       "id": "vk-green-383",
@@ -20033,22 +20017,6 @@
       "scale": 1.009,
       "assetType": "bush",
       "seed": 7541
-    },
-    {
-      "id": "vk-green-881",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        159.644,
-        0,
-        57.147
-      ],
-      "rotY": 3.327,
-      "scale": 0.962,
-      "assetType": "grass",
-      "seed": 7542
     },
     {
       "id": "vk-green-946",
@@ -22161,22 +22129,6 @@
       "scale": 1.078,
       "assetType": "bush",
       "seed": 8647
-    },
-    {
-      "id": "vk-polish-district-greens-449",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        156.42,
-        0,
-        59.511
-      ],
-      "rotY": 12.566,
-      "scale": 0.814,
-      "assetType": "bush",
-      "seed": 8648
     },
     {
       "id": "vk-polish-district-greens-450",
@@ -29349,22 +29301,6 @@
       "seed": 27118
     },
     {
-      "id": "vk-home-brush-1120",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        117.662,
-        0,
-        62.873
-      ],
-      "rotY": 5.038,
-      "scale": 1.129,
-      "assetType": "bush",
-      "seed": 27119
-    },
-    {
       "id": "vk-home-brush-1121",
       "source": "added",
       "name": "Island foliage brush",
@@ -29539,22 +29475,6 @@
       "scale": 0.783,
       "assetType": "grass",
       "seed": 27138
-    },
-    {
-      "id": "vk-home-brush-1140",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        184.991,
-        0,
-        57.885
-      ],
-      "rotY": 4.204,
-      "scale": 0.742,
-      "assetType": "bush",
-      "seed": 27139
     },
     {
       "id": "vk-home-brush-1142",
@@ -29971,22 +29891,6 @@
       "scale": 0.89,
       "assetType": "palm",
       "seed": 27176
-    },
-    {
-      "id": "vk-home-brush-1178",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        180.333,
-        0,
-        52.134
-      ],
-      "rotY": 4.634,
-      "scale": 1.129,
-      "assetType": "leafy",
-      "seed": 27177
     },
     {
       "id": "vk-home-brush-1180",
@@ -30435,22 +30339,6 @@
       "scale": 0.974,
       "assetType": "grass",
       "seed": 27219
-    },
-    {
-      "id": "vk-home-brush-1221",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        167.707,
-        0,
-        64.902
-      ],
-      "rotY": 3.545,
-      "scale": 0.725,
-      "assetType": "grass",
-      "seed": 27220
     },
     {
       "id": "vk-home-brush-1222",
@@ -31315,22 +31203,6 @@
       "scale": 0.913,
       "assetType": "bush",
       "seed": 27295
-    },
-    {
-      "id": "vk-home-brush-1298",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        182.678,
-        0,
-        53.43
-      ],
-      "rotY": 2.284,
-      "scale": 0.847,
-      "assetType": "grass",
-      "seed": 27297
     },
     {
       "id": "vk-home-brush-1300",
@@ -35453,22 +35325,6 @@
       "scale": 1,
       "assetType": "mangrove-tree",
       "seed": 11834
-    },
-    {
-      "id": "added-65-rust-oak",
-      "source": "added",
-      "name": "Harbor oak",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        122.5,
-        0,
-        62.5
-      ],
-      "rotY": 5.297,
-      "scale": 1,
-      "assetType": "rust-oak",
-      "seed": 4691
     },
     {
       "id": "added-66-foliage-palm-vk-coconut",
@@ -39680,6 +39536,54 @@
       },
       "assetType": "house:three_sips",
       "seed": 21626
+    },
+    {
+      "id": "added-2-house-ref1",
+      "source": "added",
+      "name": "Front-Porch Cottage",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        178.5,
+        0,
+        58.5
+      ],
+      "rotY": 0.03,
+      "scale": 1,
+      "assetType": "house:ref1",
+      "seed": 61444
+    },
+    {
+      "id": "added-3-house-detailed-ref1",
+      "source": "added",
+      "name": "Ref #1 — Front-Porch Cottage (detailed)",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        168,
+        0,
+        59
+      ],
+      "rotY": 0.059,
+      "scale": 1,
+      "assetType": "house:detailed_ref1",
+      "seed": 91522
+    },
+    {
+      "id": "added-4-house-detailed-ref1",
+      "source": "added",
+      "name": "Ref #1 — Front-Porch Cottage (detailed) copy",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        158,
+        0,
+        60
+      ],
+      "rotY": 0.059,
+      "scale": 1,
+      "assetType": "house:detailed_ref1",
+      "seed": 91522
     }
   ],
   "pedestrians": {
