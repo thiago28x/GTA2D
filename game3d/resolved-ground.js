@@ -186,8 +186,9 @@ function fenceBoxes(layer, fences, map) {
     layer.userData.hedgeTextures = textures;
     let toneIdx = 0;
     for (const [tone, { buf, clumps }] of hedgeGroups) {
-      const hedgeTex = createHedgeTexture(HEDGE_TONE_HEX[tone], 707 + toneIdx * 31);
-      textures.push(hedgeTex);
+      // Headless geometry checks have no canvas; still construct the same meshes.
+      const hedgeTex = typeof document === "undefined" ? null : createHedgeTexture(HEDGE_TONE_HEX[tone], 707 + toneIdx * 31);
+      if (hedgeTex) textures.push(hedgeTex);
       toneIdx++;
 
       if (buf.pos.length) {
