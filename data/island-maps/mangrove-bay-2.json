@@ -21099,7 +21099,18 @@
       "rotY": 3.075,
       "scale": 1.12,
       "assetType": "pier:short",
-      "seed": 84799
+      "seed": 84799,
+      "parkingSpots": [
+        {
+          "label": "Egret Blind Airboat",
+          "offset": [-2.7, 2],
+          "headingOffset": 0,
+          "spawnChance": 1,
+          "respawnDelay": 0,
+          "allowedCategories": [],
+          "allowedModels": ["airboat"]
+        }
+      ]
     },
     {
       "id": "mb-sawgrass-crooked-pier",
