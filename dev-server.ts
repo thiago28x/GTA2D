@@ -4,6 +4,7 @@ import { REGIONS_BY_ID } from "./shared/regions.js";
 import { validateIslandMap } from "./shared/island-map-schema.js";
 import { createLocalReload } from "./server/local-reload.js";
 import { serveStaticAsset } from "./server/static-cache.js";
+import { saveVehiclePerformance } from "./server/vehicle-performance-store.js";
 
 const ROOT = resolve(import.meta.dir);
 const PORT = 5173;
@@ -47,6 +48,26 @@ Bun.serve({
       const targetFile = resolve(mapsDir, `${regionId}.json`);
       writeFileSync(targetFile, JSON.stringify(check.map, null, 2) + "\n", "utf8");
       return Response.json({ ok: true, regionId, path: `data/island-maps/${regionId}.json` });
+    }
+    if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {
+      let rawBody: unknown;
+      try {
+        rawBody = await req.json();
+      } catch {
+        return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
+      }
+      try {
+        const result = await saveVehiclePerformance(resolve(ROOT, "shared", "vehicle-catalog.js"), rawBody);
+        if (!result.ok) {
+          return Response.json(result, { status: 400 });
+        }
+        return Response.json(result);
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : String(error) },
+          { status: 500 }
+        );
+      }
     }
     if (url.pathname === "/__reload") {
       server.timeout(req, 0);

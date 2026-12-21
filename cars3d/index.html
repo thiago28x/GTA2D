@@ -366,7 +366,7 @@
             </select>
           </label>
         </div>
-        <p class="performance-save" id="performanceSave" role="status">Edits autosave in this browser and apply to the test track.</p>
+        <p class="performance-save" id="performanceSave" role="status">Edits save to the game catalog (restart server to apply) and update the test track live.</p>
       </div>
       <div class="performance-scroll" tabindex="0" role="region" aria-label="Scrollable vehicle performance table">
         <table aria-label="Studio performance tuning with fixed scales">
@@ -374,6 +374,7 @@
           <tbody id="performanceRows"></tbody>
         </table>
       </div>
+      <div class="performance-toast" id="performanceToast" role="status" aria-live="polite" hidden></div>
     </div>
   </dialog>
 
