@@ -23,7 +23,7 @@ function pal(body, accent, extra = {}) {
 
 const W = (x, r = 0.23) => ({ x, y: r, radius: r, archR: r + 0.05 });
 
-/** Low wedge coupe (DeLorean, KITT, Testarossa, Countach, Cybertruck...). */
+/** Low wedge coupe (DeLorean, KITT, Testarossa, Countach...). */
 function wedge({ noseY = 0.42, hoodY = 0.6, roofY = 0.92, tailY = 0.72, xF = 1.82, xR = -1.82 } = {}) {
   return {
     xFront: xF,
@@ -350,37 +350,34 @@ export const FAMOUS_CAR_SPECS = {
     features: { famousGear: "conch", livery: "conch", roundHeadlights: true, mirrorX: 0.42 },
   }),
 
-  // 76. Cybertruck (stainless wedge pickup, light bar)
+  // 76. Tesler Cybertrukk: folded stainless utility pickup.
   cybertruck: famous("cybertruck", "Tesler Cybertrukk", 76, {
     xFront: 1.92,
     xRear: -1.92,
     width: 1.66,
-    yBottom: 0.22,
-    wheels: [W(-1.18, 0.28), W(1.18, 0.28)],
+    yBottom: 0.28,
+    wheels: [-1.18, 1.18].map(x => ({
+      x, y: 0.32, radius: 0.32, archR: 0.408, flatArch: true,
+    })),
     upperPoints: [
-      { x: 1.94, y: 0.44, tag: "front" },
-      { x: 1.86, y: 0.62, tag: "hood" },
-      // Split the same sloping plane into hood and actual windshield.
-      { x: 0.96, y: 0.62 + 0.52 * (0.90 / 1.68), tag: "windshield" },
-      { x: 0.18, y: 1.14, tag: "roof" },
-      { x: -1.9, y: 0.86, tag: "trunk" },
-      { x: -1.92, y: 0.82, tag: "rear" },
-      { x: -1.94, y: 0.3, tag: "rear" },
+      { x: 1.94, y: 0.34, tag: "front" },
+      { x: 1.94, y: 0.73, tag: "hood" },
+      { x: 0.95, y: 1.00, tag: "windshield" },
+      { x: 0.12, y: 1.38, tag: "trunk" },
+      { x: -1.92, y: 0.92, tag: "rear" },
+      { x: -1.94, y: 0.34, tag: "rear" },
     ],
     sideWindows: [
-      [[0.06, 0.78], [0.92, 0.7], [0.2, 1.08], [0.06, 1.08]],
-      [[-0.78, 0.86], [-0.04, 0.8], [-0.04, 1.08], [-0.5, 0.98]],
+      [[-1.02, 0.93], [0.86, 0.89], [0.83, 0.997], [0.17, 1.303], [-0.895, 1.076]],
     ],
-    beltlineY: 0.72,
-    trimY: 0.44,
-    palette: pal("#aeb6bf", "#e8f4ff", {
-      bodyLight: "#c9d1da", bodyDark: "#7d8794", grille: "#3a404c",
-      bumper: "#2b2e35", glass: "#141c26", rim: "#2b2e35", headlight: "#e8f4ff",
+    beltlineY: 0.87,
+    palette: pal("#b4bbbf", "#eaf5ff", {
+      bodyLight: "#cbd2d5", bodyDark: "#828e95", bumper: "#222830",
+      glass: "#1a2d3f", glassHighlight: "#39566d", rim: "#454d54",
     }),
-    pillarsX: [0.01],
-    doorHandlesX: [],
-    shaping: { cabinTaper: 0.05, roofCrown: 0.005, hoodCrown: 0.005, noseTaper: 0.03, tailTaper: 0.02, noseRound: 0.01 },
-    features: { famousGear: "cyber", livery: "cyber", noFrontGrille: true, sideTrim: false, mirrorX: 0.72 },
+    doorHandlesX: [-0.86, -0.13],
+    shaping: { cabinTaper: 0, roofCrown: 0, hoodCrown: 0, noseTaper: 0, tailTaper: 0, noseRound: 0 },
+    features: { famousGear: "cyber", livery: "cyber", noFrontGrille: true, sideTrim: false, mirrorX: 0.82 },
   }),
 
   // 77. Countach Wing (wedge, giant rear wing, scissor-door wedge)

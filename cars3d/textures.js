@@ -610,6 +610,38 @@ export function createCarWrapTexture(spec) {
     }
   }
 
+  if (features.livery === "cyber") {
+    const paintBand = (band, color, left, top, width, height) => {
+      const { y0 } = WRAP_BANDS[band];
+      ctx.fillStyle = color;
+      ctx.fillRect(left, y0 + top, width, height);
+    };
+    const fillBand = (band, color) => paintBand(band, color, 0, 0, w,
+      WRAP_BANDS[band].y1 - WRAP_BANDS[band].y0);
+    fillBand("front", body);
+    paintBand("front", bodyDark, 0, 0, w, 2);
+    paintBand("front", bodyLight, 2, 3, w - 4, 5);
+    paintBand("front", bumper, 0, 10, w, 4);
+    paintBand("front", "#13171c", 3, 12, w - 6, 2);
+    fillBand("hood", bodyLight);
+    paintBand("hood", body, 0, 0, 2, 16);
+    paintBand("hood", body, w - 2, 0, 2, 16);
+    fillBand("windshield", body);
+    paintBand("windshield", glassRim, 1, 0, w - 2, 14);
+    paintBand("windshield", glass, 2, 1, w - 4, 12);
+    paintBand("windshield", glassHi, 3, 2, w - 6, 2);
+    paintBand("windshield", "#283f52", 3, 4, w - 9, 4);
+    // Real rear window sits behind the cabin beneath the solid bed cover.
+    fillBand("trunk", bodyLight);
+    paintBand("trunk", body, 3, 0, w - 6, 7);
+    paintBand("trunk", bodyDark, 3, 6, w - 6, 1);
+    for (const y of [1, 3, 5]) paintBand("trunk", shadeHex(body, -0.035), 3, y, w - 6, 1);
+    fillBand("rear", body);
+    paintBand("rear", bumper, 0, 0, w, 4);
+    paintBand("rear", "#171b21", 1, 0, w - 2, 2);
+    paintBand("rear", "#394149", 9, 6, 6, 2);
+  }
+
   return finalizePixelTexture(canvas, false);
 }
 
@@ -937,8 +969,21 @@ export function createCarSideTexture(spec, decalId = null) {
       band("#f2c230", 0.58, 2);
       upper("#f6e8c8", 1.06);
     } else if (L === "cyber") {
-      band("#7d8794", 0.5, 1);
-      lower("#2b2e35", 0.38);
+      lower(bumper, 0.4);
+      const facet = (color, points) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        points.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](toPxX(x), toPxY(y)));
+        ctx.closePath();
+        ctx.fill();
+      };
+      facet(bodyLight, [[-1.94, 0.82], [-0.02, 0.87], [1.94, 0.725],
+        [1.94, 0.70], [-0.02, 0.81], [-1.94, 0.78]]);
+      facet(bodyDark, [[-1.94, 0.82], [-1.01, 0.87], [-1.01, 0.84], [-1.94, 0.78]]);
+      for (const [x, top] of [[-1.01, 0.93], [-0.032, 0.9], [0.865, 0.86]]) {
+        ctx.fillStyle = shadeHex(body, -0.13);
+        ctx.fillRect(Math.round(toPxX(x)), toPxY(top), 1, toPxY(0.4) - toPxY(top));
+      }
     } else if (L === "countach") {
       lower("#14161c", 0.4);
     } else if (L === "gulf") {
@@ -1082,6 +1127,12 @@ export function createCarSideTexture(spec, decalId = null) {
     }
   }
 
+  if (features.livery === "cyber") {
+    // The narrow dark divider lives inside the continuous side glazing.
+    ctx.fillStyle = glassRim;
+    ctx.fillRect(Math.round(toPxX(-0.032)), toPxY(1.255), 1.25, toPxY(0.913) - toPxY(1.255));
+  }
+
   // Crisp B-pillars / door vertical shutlines & handles
   if (spec.pillarsX) {
     for (const pxWorld of spec.pillarsX) {
@@ -1105,7 +1156,7 @@ export function createCarSideTexture(spec, decalId = null) {
   }
 
   // Side corner lights (front amber, rear red)
-  if (features.livery !== "corsa") {
+  if (features.livery !== "corsa" && features.livery !== "cyber") {
     const lightY = Math.round(toPxY(bounds.yMin + 0.34));
     ctx.fillStyle = "#e03a2c";
     ctx.fillRect(0, lightY, 2, 2);
@@ -1115,6 +1166,7 @@ export function createCarSideTexture(spec, decalId = null) {
 
   // Dark wheel arch lip shading around each wheel cutout
   for (const wInfo of wheels) {
+    if (wInfo.flatArch) continue; // These arches have real external cladding.
     const wx = toPxX(wInfo.x);
     const wy = toPxY(wInfo.y);
     const r = (wInfo.archR / spanX) * texW;
@@ -1198,6 +1250,40 @@ export function createWheelTexture(rimColor = "#cfd5dc", stampedSteel = false) {
   ctx.fillStyle = "#59606c";
   ctx.fillRect(7, 7, 2, 2);
 
+  return finalizePixelTexture(canvas, false);
+}
+
+/** Faceted aero wheel cover over a rugged dark sidewall. */
+export function createCyberWheelTexture(rimColor) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 24;
+  const ctx = canvas.getContext("2d");
+  const size = canvas.width;
+  const center = size / 2;
+  const polygon = (color, points) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    points.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](x, y));
+    ctx.closePath();
+    ctx.fill();
+  };
+  const point = (r, i) => {
+    const angle = Math.PI * i / 3 + Math.PI / 6;
+    return [center + Math.cos(angle) * r, center + Math.sin(angle) * r];
+  };
+  ctx.fillStyle = "#17191f";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = point(10.1, i / 2);
+    ctx.fillStyle = "#343941";
+    ctx.fillRect(Math.round(x - 0.5), Math.round(y - 0.5), 1, 1);
+  }
+  polygon("#353a40", Array.from({ length: 6 }, (_, i) => point(8.7, i)));
+  for (let i = 0; i < 6; i++) {
+    polygon(shadeHex(rimColor, [0.15, 0.03, -0.16][i % 3]),
+      [point(8.05, i), point(8.05, i + 1), point(3.1, i + 1), point(3.1, i)]);
+  }
+  polygon("#242a30", Array.from({ length: 6 }, (_, i) => point(3.1, i)));
   return finalizePixelTexture(canvas, false);
 }
 

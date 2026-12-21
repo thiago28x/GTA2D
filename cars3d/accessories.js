@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createCarWheel } from "./geometry.js";
+import { createCarWheel, flatWheelArch } from "./geometry.js";
 import { createPixelMaterial, createTaxiSignTexture, createWheelTexture } from "./textures.js";
 import { addCherryPoppersTruck } from "./cherry-poppers-truck.js";
 
@@ -11,6 +11,42 @@ function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+/** The fender lips follow the real cutouts, with a folded bevel back to the steel skin. */
+function addCyberFenders(group, spec, halfW) {
+  const indices = [];
+  const vertices = [];
+  for (const side of [-1, 1]) {
+    for (const wheel of spec.wheels) {
+      const opening = flatWheelArch(wheel, spec.yBottom);
+      const outer = flatWheelArch({ ...wheel, archR: wheel.archR + 0.085 }, spec.yBottom);
+      const inner = opening.map(([x, y]) => [x, y, side * (halfW + 0.045)]);
+      const fold = outer.map(([x, y], i) => [
+        x + (opening[i][0] - x) * 0.27, y + (opening[i][1] - y) * 0.27,
+        side * (halfW + 0.061),
+      ]);
+      const outside = outer.map(([x, y]) => [x, y, side * (halfW - 0.003)]);
+      for (const [rowA, rowB] of [[inner, fold], [fold, outside]]) {
+        for (let i = 1; i < rowA.length; i++) {
+          const start = vertices.length / 3;
+          vertices.push(...rowA[i - 1], ...rowA[i], ...rowB[i], ...rowB[i - 1]);
+          indices.push(...(side > 0
+            ? [start, start + 1, start + 2, start, start + 2, start + 3]
+            : [start, start + 2, start + 1, start, start + 3, start + 2]));
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const fenders = new THREE.Mesh(geo, createPixelMaterial(spec.palette.bumper));
+  fenders.name = "FacetedWheelFlares";
+  fenders.castShadow = true;
+  fenders.receiveShadow = true;
+  group.add(fenders);
 }
 
 /**
@@ -685,8 +721,19 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         break;
       }
       case "cyber": {
-        addBox(bodyGroup, 0.05, 0.07, spec.width * 0.92, M("#e8f4ff", { emissive: "#4a5a66" }), b.xMax + 0.02, 0.58, 0);
-        addBox(bodyGroup, 0.05, 0.07, spec.width * 0.92, glowRed, b.xMin - 0.02, 0.8, 0);
+        addCyberFenders(bodyGroup, spec, halfW);
+        const light = M("#f3f8ff", { emissive: "#c1d7e8" });
+        const frontBar = addBox(bodyGroup, 0.016, 0.028, spec.width * 0.963, light,
+          b.xMax + 0.004, 0.701, 0);
+        // The tail plane slopes slightly inward, so tuck the lens into that face.
+        const rearBar = addBox(bodyGroup, 0.018, 0.024, spec.width * 0.958, glowRed,
+          b.xMin + 0.011, 0.896, 0);
+        // Avoid tiny aliasing shadows from the inset luminous strips.
+        frontBar.castShadow = rearBar.castShadow = false;
+        frontBar.receiveShadow = rearBar.receiveShadow = false;
+        for (const side of [-1, 1]) {
+          addBox(bodyGroup, 1.46, 0.105, 0.052, darkMat, 0, 0.335, side * halfW);
+        }
         break;
       }
       case "countach": {

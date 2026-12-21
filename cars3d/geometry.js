@@ -22,6 +22,10 @@ export function buildBottomProfilePoints({ xRear, xFront, yBottom, wheels }) {
     const r = w.archR;
     const archTop = w.y + r;
     const shoulder = w.y + r * 0.72;
+    if (w.flatArch) {
+      for (const [x, y] of flatWheelArch(w, yBottom)) pts.push({ x, y, tag: "underbody" });
+      continue;
+    }
     pts.push({ x: w.x - r, y: yBottom, tag: "underbody" });
     pts.push({ x: w.x - r * 0.74, y: shoulder, tag: "underbody" });
     pts.push({ x: w.x, y: archTop, tag: "underbody" });
@@ -31,6 +35,15 @@ export function buildBottomProfilePoints({ xRear, xFront, yBottom, wheels }) {
 
   pts.push({ x: xFront, y: yBottom, tag: "front" });
   return pts;
+}
+
+/** Flat-topped, faceted opening for angular truck fenders. */
+export function flatWheelArch({ x, y, archR: r }, bottomY) {
+  return [
+    [x - r, bottomY], [x - r * 0.91, y + r * 0.46],
+    [x - r * 0.60, y + r * 0.87], [x + r * 0.60, y + r * 0.87],
+    [x + r * 0.91, y + r * 0.46], [x + r, bottomY],
+  ];
 }
 
 /**
