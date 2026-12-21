@@ -254,7 +254,7 @@ export function createGroundLayer(map, ground, { editor = false, deferDriveways 
     return mesh;
   };
   const renderFlatPatchGroup = ({patches}) => {
-    const first = group.patches[0];
+    const first = patches[0];
     const material = new THREE.MeshLambertMaterial({
       color: first.color || "#aaa598",
       polygonOffset: true,
