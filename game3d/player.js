@@ -97,6 +97,8 @@ export class UserPlayer {
 
     this.animState = "idle";
     this.animPhase = 0;
+    this.rainTimer = 0;
+    this.rainPhase = 0;
 
     this.eject = null;
     this.entering = null;
@@ -148,6 +150,12 @@ export class UserPlayer {
     if (this.isInVehicle || this.isSwimming || this.isJumping || this.eject) return false;
     this.isJumping = true;
     this.jumpVy = 6.2;
+    return true;
+  }
+
+  makeItRain(duration = 1.45) {
+    if (this.isInVehicle || this.isSwimming || this.eject) return false;
+    this.rainTimer = Math.max(this.rainTimer, duration);
     return true;
   }
 
@@ -373,6 +381,7 @@ export class UserPlayer {
     this.heading = spot.heading;
     this.animState = inWater ? "swim_idle" : "idle";
     this.animPhase = 0;
+    this.rainTimer = 0;
     this.group.visible = true;
     this.npc.setPose(this.animState, 0);
     this.syncTransform();
@@ -740,6 +749,7 @@ export class UserPlayer {
     this.heading = spot.heading;
     this.animState = inWater ? "swim_idle" : "idle";
     this.animPhase = 0;
+    this.rainTimer = 0;
     this.group.visible = true;
     this.npc.setPose(this.animState, 0);
     if (!wasEntering || prevVehicle?.damage?.exploded) {
@@ -819,6 +829,30 @@ export class UserPlayer {
     this.npc.setPose(this.animState, this.animPhase, {
       weapon: this._buildWeaponPoseOpts(false),
     });
+    if (this.rainTimer > 0) {
+      this.rainTimer = Math.max(0, this.rainTimer - dt);
+      this.rainPhase += dt;
+      const env = Math.min(1, this.rainTimer / 0.25);
+      const p = this.npc?.parts;
+      if (p) {
+        const flick = Math.sin(this.rainPhase * 18);
+        const sway = Math.sin(this.rainPhase * 9);
+        // Left arm holds the stack steady; right arm rapidly flicks bills forward and up.
+        p.leftArmPivot.rotation.x = THREE.MathUtils.lerp(p.leftArmPivot.rotation.x, -1.18 + sway * 0.06, env);
+        p.leftArmPivot.rotation.y = THREE.MathUtils.lerp(p.leftArmPivot.rotation.y, 0.28, env);
+        p.leftArmPivot.rotation.z = THREE.MathUtils.lerp(p.leftArmPivot.rotation.z, 0.14, env);
+        p.rightArmPivot.rotation.x = THREE.MathUtils.lerp(p.rightArmPivot.rotation.x, -1.58 - flick * 0.56, env);
+        p.rightArmPivot.rotation.y = THREE.MathUtils.lerp(p.rightArmPivot.rotation.y, -0.22 + flick * 0.22, env);
+        p.rightArmPivot.rotation.z = THREE.MathUtils.lerp(p.rightArmPivot.rotation.z, -0.18 - Math.abs(flick) * 0.18, env);
+        if (p.rightElbow) p.rightElbow.rotation.x = THREE.MathUtils.lerp(p.rightElbow.rotation.x, -0.5 + flick * 0.42, env);
+        if (p.leftElbow) p.leftElbow.rotation.x = THREE.MathUtils.lerp(p.leftElbow.rotation.x, -0.92, env);
+        p.bodyPivot.position.y += 0.028 * Math.abs(sway) * env;
+        p.bodyPivot.rotation.x -= 0.08 * env;
+        p.bodyPivot.rotation.z += sway * 0.06 * env;
+        p.headPivot.rotation.x -= 0.1 * env;
+        p.headPivot.rotation.y += sway * 0.12 * env;
+      }
+    }
     this.syncTransform();
     if (this.eject) this._updateEject(dt);
 
@@ -856,6 +890,7 @@ export class UserPlayer {
     this.heading = heading;
     this.animState = inWater ? "swim_idle" : "idle";
     this.animPhase = 0;
+    this.rainTimer = 0;
     this.group.visible = true;
     this.npc?.setPose?.(this.animState, 0);
     this.syncTransform();

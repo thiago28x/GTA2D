@@ -10,6 +10,7 @@ import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES } from "../share
 import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
 import { interiorCast } from "../shared/interior-life.js";
+import { CashRainFX, isBarInterior } from "./make-it-rain.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
@@ -139,6 +140,7 @@ export class InteriorWorld {
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
     this.people = new InteriorPeople(this.group, cast);
+    this.cashRain = isBarInterior(type) ? new CashRainFX(this.group) : null;
     this.group.visible = true;
     this.tick(0);
   }
@@ -151,6 +153,8 @@ export class InteriorWorld {
 
   _clear() {
     this.partition = null;
+    this.cashRain?.dispose();
+    this.cashRain = null;
     this.people?.dispose();
     this.signTag?.userData.dispose?.();
     this.signTag = null;
@@ -583,6 +587,13 @@ export class InteriorWorld {
     }
   }
 
+  makeItRain(player) {
+    if (!this.group.visible || !this.cashRain || !isBarInterior(this.type)) return false;
+    this.cashRain.trigger(player);
+    this.people?.celebrateRain(player, 7.0, 3.2);
+    return true;
+  }
+
   tick(dt, player) {
     if (!this.group.visible) return;
     if (this.partition && player) {
@@ -596,5 +607,6 @@ export class InteriorWorld {
       this.exitRing.scale.set(s, s, 1);
     }
     this.people?.tick(this.time);
+    this.cashRain?.tick(dt, player);
   }
 }

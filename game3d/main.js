@@ -55,6 +55,7 @@ import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
+import { isBarInterior } from "./make-it-rain.js";
 import { PickupWorld } from "./pickup-world.js";
 import { deriveCollectibles, derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 import { getPierDefs } from "../shared/island-math.js";
@@ -1934,7 +1935,9 @@ function updateControlsHud() {
   const isHelicopter = player.isInVehicle && player.vehicle?.carId === "helicopter";
   if (controlsHint) {
     controlsHint.textContent = interiorState
-      ? "WASD: Move • E: Talk / Shop / Leave • RMB Drag: Orbit"
+      ? (isBarInterior(interiorState.type)
+        ? "WASD: Move • E: Talk / Shop / Leave • Q: Make it rain • RMB Drag: Orbit"
+        : "WASD: Move • E: Talk / Shop / Leave • RMB Drag: Orbit")
       : !player.isInVehicle
       ? FOOT_CONTROLS_HINT
       : isHelicopter
@@ -4138,6 +4141,11 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "r" && !e.repeat && (!player.isInVehicle || player.canDriveBy())) {
     startReload();
+  }
+  if (k === "q" && !e.repeat && interiorState && !shopMenu.open && !npcUi.conversation && isBarInterior(interiorState.type)) {
+    e.preventDefault();
+    if (interiorWorld.makeItRain(player)) player.makeItRain();
+    return;
   }
   if (k === "shift") input.sprint = true;
   if (k === "f" && !e.repeat) {

@@ -31,7 +31,7 @@ export class InteriorPeople {
       built.group.rotation.y = actor.heading;
       parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
-      return {actor,built,prop:handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0};
+      return {actor,built,prop:handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0};
     });
   }
 
@@ -45,15 +45,30 @@ export class InteriorPeople {
     entry.speakingUntil = this.time+2.6;
   }
 
+  celebrateRain(origin, radius = 7.0, duration = 3.2) {
+    const now = this.time ?? 0;
+    for (const entry of this.actors) {
+      const {actor} = entry;
+      const dist = Math.hypot(origin.x-actor.x, origin.z-actor.z);
+      if (dist > radius) continue;
+      const turn = Math.atan2(origin.x-actor.x, origin.z-actor.z)-actor.heading;
+      entry.rainLook = THREE.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-1.15,1.15);
+      if (now >= entry.rainUntil) entry.rainFrom = now;
+      entry.rainUntil = Math.max(entry.rainUntil, now + duration);
+    }
+  }
+
   tick(time) {
     this.time = time;
-    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil},i) => {
+    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook},i) => {
       const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
       const p = built.parts;
       built.setPose("idle",time+i);
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
-      if (dance) {
+      const raining = time < rainUntil;
+      const rainWeight = raining ? Math.min(1,(time-rainFrom)/.16,(rainUntil-time)/.35) : 0;
+      if (dance && !raining) {
         const reply = responding ? Math.min(1,(time-speakingFrom)/.25,(speakingUntil-time)/.3) : 0;
         applyDancePose(p,dance,time,1-reply,responding);
         if (responding) {
@@ -99,6 +114,35 @@ export class InteriorPeople {
         p.headPivot.rotation.x += .32*beat;
       }
       if (responding) p.leftArmPivot.rotation.x = -.7-.19*Math.sin(time*5);
+      if (rainWeight > 0) {
+        // Silly excited hands-up / grabbing falling cash reaction.
+        const t = time * 8.5 + i * 1.7;
+        const wave = Math.sin(t);
+        const scoop = 0.5 + 0.5 * Math.sin(t * 0.5 + 0.8);
+        const reachL = -2.75 + wave * 0.34;
+        const reachR = -2.75 - wave * 0.34;
+        p.leftArmPivot.rotation.x = THREE.MathUtils.lerp(p.leftArmPivot.rotation.x, reachL, rainWeight);
+        p.rightArmPivot.rotation.x = THREE.MathUtils.lerp(p.rightArmPivot.rotation.x, reachR, rainWeight);
+        p.leftArmPivot.rotation.z = THREE.MathUtils.lerp(p.leftArmPivot.rotation.z, 0.32 + wave * 0.16, rainWeight);
+        p.rightArmPivot.rotation.z = THREE.MathUtils.lerp(p.rightArmPivot.rotation.z, -(0.32 - wave * 0.16), rainWeight);
+        p.leftElbow.rotation.x = THREE.MathUtils.lerp(p.leftElbow.rotation.x, -0.35 - 0.32 * Math.max(0, wave), rainWeight);
+        p.rightElbow.rotation.x = THREE.MathUtils.lerp(p.rightElbow.rotation.x, -0.35 - 0.32 * Math.max(0, -wave), rainWeight);
+        p.rightHandMount.rotation.x *= (1 - rainWeight);
+        p.headPivot.rotation.y = THREE.MathUtils.lerp(p.headPivot.rotation.y, rainLook + wave * 0.16, rainWeight);
+        p.headPivot.rotation.x = THREE.MathUtils.lerp(p.headPivot.rotation.x, -0.26 + 0.14 * scoop, rainWeight);
+        if (!seated && !actor.vendor) {
+          const hop = Math.abs(Math.sin(t * 0.7)) * 0.09;
+          const crouch = 0.07 * scoop;
+          p.bodyPivot.position.y += (hop - crouch) * rainWeight;
+          p.bodyPivot.rotation.z = THREE.MathUtils.lerp(p.bodyPivot.rotation.z, wave * 0.09, rainWeight);
+          p.bodyPivot.rotation.x = THREE.MathUtils.lerp(p.bodyPivot.rotation.x, 0.12 * scoop, rainWeight);
+          p.leftKnee.rotation.x = THREE.MathUtils.lerp(p.leftKnee.rotation.x, 0.28 * scoop, rainWeight);
+          p.rightKnee.rotation.x = THREE.MathUtils.lerp(p.rightKnee.rotation.x, 0.28 * scoop, rainWeight);
+        } else {
+          p.bodyPivot.position.y += Math.abs(wave) * 0.035 * rainWeight;
+          p.bodyPivot.rotation.z = THREE.MathUtils.lerp(p.bodyPivot.rotation.z, wave * 0.06, rainWeight);
+        }
+      }
     });
   }
 
