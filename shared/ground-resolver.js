@@ -14,6 +14,7 @@ import { sampleWalkway } from "./island-walks.js";
 import { getHarborAsset } from "./rust-harbor.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
+import { withShopMassing } from "./shop-massing.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import { PARTIAL_OCEAN_VIEW, partialOceanViewBodyParts } from "./partial-ocean-view.js";
 import { VACANCY_ISSUES, vacancyIssuesBodyParts } from "./vacancy-issues.js";
@@ -423,14 +424,14 @@ function legacyLand(map) {
   return north.length >= 3 ? [[[...north, ...south.reverse()]]] : [];
 }
 
-function recipeFootprint(assetType, seed, scale) {
+function recipeFootprint(assetType, seed, scale, shopMassing) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) return null;
   const key = assetType.slice(6).replace(/^detailed_/, "");
   const randomType = {
     random: "bungalow", randomShop: "roadsideStand", randomCommercial: "commercialHall",
     randomStilt: "stiltHouse", randomTrailer: "mobileHome",
   }[key];
-  const recipe = PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType);
+  const recipe = withShopMassing(PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType), assetType, shopMassing);
   if (!recipe) return null;
   const arch = recipe.archetype || "bungalow";
   const cfgKey = {
@@ -576,7 +577,7 @@ function recipeFootprint(assetType, seed, scale) {
   } else if (arch === "stiltHouse") {
     w = 6.8; d = 5.6;
   } else if (arch === "roadsideStand") {
-    w = 4.6; d = 3.6;
+    w = 4.6 + (recipe.shopMassing ? cfg.width - recipe.shopMassing.originalWidth : 0); d = 3.6;
   } else if (!w || !d) {
     w = 5.8; d = 5.4;
   }
@@ -600,7 +601,7 @@ function footprintOfEntry(entry, extra) {
     };
   }
   if (typeof assetType === "string" && assetType.startsWith("house:")) {
-    const fp = recipeFootprint(assetType, entry.seed, scale);
+    const fp = recipeFootprint(assetType, entry.seed, scale, entry.shopMassing);
     if (fp) {
       const harborLike = false;
       return { ...fp, kind: fp.flat ? "parking" : "building", color: null, harbor: harborLike, spec: null };

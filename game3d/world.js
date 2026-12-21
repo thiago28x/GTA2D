@@ -706,7 +706,7 @@ export function populateIslandWorld(
         }
         const created = createAssetObject(
           entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets, entry.shopSignText, entry.accent,
-          { regionId: map.regionId, stableId: entry.id },
+          { regionId: map.regionId, stableId: entry.id, shopMassing: entry.shopMassing },
         );
         if (!created) continue;
         const { obj, def } = created;
@@ -751,7 +751,7 @@ export function populateIslandWorld(
         if (propObstacle) colliders.push(propObstacle);
         if (entry.assetType?.startsWith("house:")) {
           colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)));
-          const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
+          const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale, entry.shopMassing);
           const rotExt = getBuildingColliderExtents(sz, rotY);
           if (!sz.isFlat) {
             const walls = getBuildingPartColliders(sz, obj.position.x, obj.position.z, rotY);

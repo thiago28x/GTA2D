@@ -2,6 +2,7 @@ import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
 import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
 import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
+import { normalizeShopMassing } from "./shop-massing.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
@@ -457,6 +458,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       }
       if (source === "added") {
         normalized.assetType = typeof entry.assetType === "string" ? entry.assetType : null;
+        const shopMassing = normalizeShopMassing(normalized.assetType, entry.shopMassing);
+        if (shopMassing && normalized.category === "building") normalized.shopMassing = shopMassing;
         normalized.seed = Number.isFinite(Number(entry.seed)) ? Math.floor(Number(entry.seed)) : 1;
       } else if (source === "clone") {
         normalized.cloneFrom = typeof entry.cloneFrom === "string" ? entry.cloneFrom : null;

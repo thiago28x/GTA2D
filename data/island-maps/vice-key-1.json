@@ -17619,6 +17619,10 @@
       ],
       "rotY": -2.28,
       "scale": 0.83,
+      "shopMassing": {
+        "width": 0.88,
+        "roof": 0.36
+      },
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -17643,6 +17647,9 @@
       ],
       "rotY": 2.79,
       "scale": 0.87,
+      "shopMassing": {
+        "roof": -0.22
+      },
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -17987,6 +17994,10 @@
       ],
       "rotY": 5.63,
       "scale": 0.89,
+      "shopMassing": {
+        "width": 1.1,
+        "roof": -0.13
+      },
       "assetType": "house:viceLaurelBoutique",
       "seed": 6236
     },
@@ -18390,6 +18401,10 @@
       ],
       "rotY": -0.34,
       "scale": 0.946,
+      "shopMassing": {
+        "width": 1.09,
+        "roof": 0.12
+      },
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -18462,6 +18477,9 @@
       ],
       "rotY": 0.35,
       "scale": 0.88,
+      "shopMassing": {
+        "roof": 0.34
+      },
       "assetType": "house:viceIceHouse",
       "seed": 1
     },
@@ -18510,6 +18528,10 @@
       ],
       "rotY": 0.546,
       "scale": 0.88,
+      "shopMassing": {
+        "width": 0.9,
+        "roof": 0.37
+      },
       "assetType": "house:viceIceHouse",
       "seed": 6292
     },
@@ -18526,6 +18548,10 @@
       ],
       "rotY": 0.392,
       "scale": 0.96,
+      "shopMassing": {
+        "width": 1.06,
+        "roof": -0.21
+      },
       "assetType": "house:viceIceHouse",
       "seed": 6293
     },
@@ -18958,6 +18984,10 @@
       ],
       "rotY": 3.111,
       "scale": 0.97,
+      "shopMassing": {
+        "width": 0.94,
+        "roof": -0.15
+      },
       "assetType": "house:viceIceHouse",
       "seed": 6346
     },
@@ -19190,6 +19220,10 @@
       ],
       "rotY": -2.662,
       "scale": 0.81,
+      "shopMassing": {
+        "width": 0.9,
+        "roof": 0.44
+      },
       "assetType": "house:viceLaurelBoutique",
       "seed": 6418
     },
@@ -19206,6 +19240,10 @@
       ],
       "rotY": -2.81,
       "scale": 0.8,
+      "shopMassing": {
+        "width": 1.08,
+        "roof": 0.15
+      },
       "assetType": "house:viceIceHouse",
       "seed": 6422
     },
@@ -19247,6 +19285,10 @@
       ],
       "rotY": 2.447,
       "scale": 0.89,
+      "shopMassing": {
+        "width": 1.025,
+        "roof": 0.19
+      },
       "assetType": "house:viceLaurelBoutique",
       "seed": 6427
     },

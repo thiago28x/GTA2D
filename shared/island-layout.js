@@ -28,6 +28,7 @@ import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
+import { withShopMassing } from "./shop-massing.js";
 import { buildStiltPlatform } from "./stilt-house-layout.js";
 import { ENCLOSED_GARAGE_DIMS } from "./vehicle-ownership.js";
 import { PARTIAL_OCEAN_VIEW, partialOceanViewBodyParts } from "./partial-ocean-view.js";
@@ -507,7 +508,11 @@ function lotSize(recipe, scale) {
   }
   if (arch === "bungalow") return { w: 9.2 * effectiveScale, d: 6.2 * effectiveScale, radiusX: 4.5 * effectiveScale, radiusZ: 3.3 * effectiveScale };
   if (arch === "stiltHouse") return { w: 6.8 * effectiveScale, d: 5.6 * effectiveScale, radiusX: 3.5 * effectiveScale, radiusZ: 2.9 * effectiveScale };
-  if (arch === "roadsideStand") return { w: 4.6 * effectiveScale, d: 3.6 * effectiveScale, radiusX: 2.4 * effectiveScale, radiusZ: 1.9 * effectiveScale };
+  if (arch === "roadsideStand") {
+    const delta = recipe.shopMassing ? recipe.stand.width - recipe.shopMassing.originalWidth : 0;
+    return { w: (4.6 + delta) * effectiveScale, d: 3.6 * effectiveScale,
+      radiusX: (2.4 + delta / 2) * effectiveScale, radiusZ: 1.9 * effectiveScale };
+  }
   return { w: 5.8 * effectiveScale, d: 5.4 * effectiveScale, radiusX: 3.0 * effectiveScale, radiusZ: 2.8 * effectiveScale };
 }
 
@@ -670,7 +675,7 @@ function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz, interior
 }
 const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
 
-export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
+export function getAssetApproxSize(assetType, seed = 1, scale = 1.0, shopMassing) {
   const harbor = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
   if (harbor) {
     const w = harbor.w * scale, d = harbor.d * scale;
@@ -688,7 +693,7 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0) {
     random: "bungalow", randomShop: "roadsideStand", randomCommercial: "commercialHall",
     randomStilt: "stiltHouse", randomTrailer: "mobileHome",
   }[key];
-  const recipe = PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType);
+  const recipe = withShopMassing(PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType), assetType, shopMassing);
   const sz = getApproxBuildingSize(recipe, scale);
   return {
     ...sz,
@@ -954,7 +959,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const rotY = Number(entry.rotY) || 0;
       const scale = Number(entry.scale) || 1;
       colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)).map((c) => ({ ...c, ownerId: entry.id })));
-      const sz = getAssetApproxSize(entry.assetType, entry.seed, scale);
+      const sz = getAssetApproxSize(entry.assetType, entry.seed, scale, entry.shopMassing);
       const hasAuthoredSpots = Array.isArray(entry.parkingSpots);
       const queuedSpots = queueAuthoredSpots(entry);
       if (sz.isFlat) continue;

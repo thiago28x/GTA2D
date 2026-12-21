@@ -46,7 +46,7 @@ export function buildRoadsideStand(recipe, textures) {
   root.userData.fitFoundation = true;
   root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
-  const roofH = cfg.roofHeight;
+  const roofH = cfg.roofHeight + (recipe.shopMassing?.roof ?? 0);
   const slabH = 0.14;
 
   const wallTex = createSidingTexture(pal.wall, recipe.seed + 11);

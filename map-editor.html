@@ -1313,6 +1313,7 @@ import { PixelGameRenderer } from "./game3d/renderer.js";
 import { accentAvailable, buildingOptions, homeAccentOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
+import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
 import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-mission-deletion.js";
@@ -1693,16 +1694,18 @@ function claimObjectId(savedId, prefix, suffix) {
   return id;
 }
 
-function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null) {
+function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null, shopMassing) {
   const property = npcPropertyForAssetType(assetType);
   if (property && !savedId && (roadGen || activeMapId !== property.regionId || records.has(property.id))) {
     setStatus("NPC property: authored once on its home island.");
     return null;
   }
   const created = createAssetObject(assetType, seed ?? 1, undefined, undefined, undefined, undefined,
-    { regionId: activeMapId, stableId: savedId ?? property?.id ?? nextObjectId("added", addedAssetSuffix(assetType)).id });
+    { regionId: activeMapId, stableId: savedId ?? property?.id ?? nextObjectId("added", addedAssetSuffix(assetType)).id, shopMassing });
   if (!created) return null;
-  return insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
+  const rec = insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
+  if (rec) rec.shopMassing = shopMassing;
+  return rec;
 }
 
 function applyAssetWaterline(obj, assetType) {
@@ -1854,6 +1857,7 @@ function serializeState() {
       objects.push({
         id: rec.id, source: rec.source, name: rec.name, category: rec.category,
         assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
+        ...(rec.shopMassing ? { shopMassing: rec.shopMassing } : {}),
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
         ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
@@ -1982,7 +1986,7 @@ function applyState(state, changes = null) {
       rec.obj.rotation.y = t.rotY;
       rec.obj.scale.setScalar(t.scale * getObjectModelScale(rec.obj));
     } else if (entry.source === "added") {
-      rec = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id);
+      rec = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id, entry.shopMassing);
     } else if (entry.source === "clone") {
       rec = addCloneObject(entry.cloneFrom, t, entry.name, entry.category, entry.id);
     }
@@ -1991,7 +1995,8 @@ function applyState(state, changes = null) {
       rec.name = entry.name || rec.name;
       rec.parentId = entry.parentId;
     }
-    if (entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
+    const massingChanged = rec.shopMassing?.width !== entry.shopMassing?.width || rec.shopMassing?.roof !== entry.shopMassing?.roof;
+    if (massingChanged || entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
         rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined) {
       replaceBuilding(rec, entry);
     }
@@ -3224,7 +3229,7 @@ function selectedRecipe(rec, settings = rec) {
   if (rec.source === "added") {
     return placedAssetRecipe(settings.assetType ?? rec.assetType, settings.seed ?? rec.seed,
       settings.buildingProps, settings.propOffsets, settings.shopSignText, settings.accent,
-      { regionId: activeMapId, stableId: rec.id });
+      { regionId: activeMapId, stableId: rec.id, shopMassing: settings.shopMassing });
   }
   const base = baseBuildingRecipes.get(rec.cloneFrom || rec.id);
   return base && lotRecipe(base, settings);
@@ -3261,6 +3266,7 @@ function replaceBuilding(rec, settings) {
   if (rec.source === "added") {
     rec.assetType = settings.assetType ?? rec.assetType;
     rec.seed = settings.seed ?? rec.seed;
+    rec.shopMassing = normalizeShopMassing(rec.assetType, settings.shopMassing);
   }
   rec.pads = null;
   registerPads(rec);
@@ -3279,7 +3285,7 @@ function refreshBuildingInteriorUI(rec) {
   const base = baseBuildingRecipes.get(rec.cloneFrom || rec.id);
   const recipe = rec.randomBuildingSeed ? lotRecipe(base, rec) : base;
   const automatic = rec.source === "added"
-    ? interiorTypeForAnchor(getAssetApproxSize(rec.assetType, rec.seed))
+    ? interiorTypeForAnchor(getAssetApproxSize(rec.assetType, rec.seed, 1, rec.shopMassing))
     : recipe && interiorTypeForAnchor({
       presetKey: presetKeysByRecipe.get(recipe), category: recipe.category,
       archetype: recipe.archetype, signText: recipeSignText(recipe),
@@ -4148,7 +4154,7 @@ function duplicateSelection() {
     const t = snapshotMapTransform(r.obj);
     t.pos = [t.pos[0] + 2.5, t.pos[1], t.pos[2] + 2.5];
     const copy = r.source === "added"
-      ? addAssetObject(r.assetType, r.seed, t, `${r.name} copy`)
+      ? addAssetObject(r.assetType, r.seed, t, `${r.name} copy`, null, null, r.shopMassing)
       : addCloneObject(r.source === "clone" ? r.cloneFrom : r.id, t, `${r.name} copy`, r.category);
     if (copy) {
       copy.pad = r.pad ?? records.get(r.lotId)?.pad;

@@ -51,7 +51,9 @@ export function buildCommercialHall(recipe, textures) {
   const d = cfg.depth || (isBoatShed ? 6.2 : 5.6);
   root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight || (isBoatShed ? 3.2 : 2.95);
-  const roofH = cfg.roofHeight || (isBoatShed ? 1.75 : 1.35);
+  const roofRise = recipe.shopMassing?.roof ?? 0;
+  const roofH = (cfg.roofHeight || (isBoatShed ? 1.75 : 1.35)) + roofRise;
+  const parapetH = 0.38 + roofRise;
   const slabH = 0.16;
 
   if (isSevenEleven) {
@@ -334,17 +336,17 @@ export function buildCommercialHall(recipe, textures) {
     const roofType = cfg.flatRoof ? "flat" : "gable";
     if (roofType === "flat") {
       // Parapet commercial roof with rooftop HVAC units
-      const parapet = createWorldBox(w + 0.36, 0.38, d + 0.36, trimMat);
-      parapet.position.y = slabH + wallH + 0.19;
+      const parapet = createWorldBox(w + 0.36, parapetH, d + 0.36, trimMat);
+      parapet.position.y = slabH + wallH + parapetH * 0.5;
       root.add(parapet);
 
       const roofCap = createWorldBox(w + 0.08, 0.18, d + 0.08, roofMat);
-      roofCap.position.y = slabH + wallH + 0.26;
+      roofCap.position.y = slabH + wallH + parapetH - 0.12;
       root.add(roofCap);
 
       for (const hx of [-w * 0.24, w * 0.22]) {
         const hvac = createWorldBox(1.15, 0.62, 1.05, createPixelMaterial("#cfd6dc"));
-        hvac.position.set(hx, slabH + wallH + 0.62, -d * 0.12);
+        hvac.position.set(hx, slabH + wallH + parapetH + 0.24, -d * 0.12);
         hvac.userData.buildingProp = hx < 0 ? "hvac:0" : "hvac:1";
         root.add(hvac);
       }
@@ -396,7 +398,7 @@ export function buildCommercialHall(recipe, textures) {
       doorColor: pal.door || "#e06d26",
       hasAwning: false,
     });
-    door.position.set(-w * 0.22, slabH, d * 0.5);
+    door.position.set(-(recipe.shopMassing?.originalWidth ?? w) * 0.22, slabH, d * 0.5);
     root.add(door);
 
     for (const wx of [w * 0.08, w * 0.32]) {
@@ -469,7 +471,7 @@ export function buildCommercialHall(recipe, textures) {
   const labelBackground = isHarborLabel ? "#211f26" : pal.signBg || "#f2c144";
   const labelInk = isHarborLabel ? "#ffefcb" : pal.signText || "#241d29";
   const labelGlow = isHarborLabel ? (signWord === "NET & LINE" ? "#ffd28b" : "#bff9ee") : neonColor;
-  const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + 0.36 : slabH + wallH + roofH;
+  const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + parapetH - 0.02 : slabH + wallH + roofH;
   if (showSign && !isHarborLabel) {
     // Keep all venue, lighting and panel-size rules tied to the original sign.
     const text = recipe.shopSignText ?? signWord;
