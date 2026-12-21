@@ -11,6 +11,7 @@
  */
 
 import { vehicleZoneWeight } from "./vehicle-zones.js";
+import { trafficOverride } from "./vehicle-traffic-overrides.js";
 import { YACHTS } from "./yachts.js";
 
 export const VEHICLE_SPECS = Object.freeze({
@@ -2453,12 +2454,16 @@ export function pickWeightedVehicle(rng = Math.random, options = {}) {
 
   for (let i = 0; i < VEHICLE_IDS.length; i++) {
     const spec = VEHICLE_SPECS[VEHICLE_IDS[i]];
-    if (isPremiumVehicle(spec.id) || exclude?.has(spec.id)) continue;
+    // Population-editor overrides apply to ambient traffic only, never to
+    // parked/residential/commercial placement.
+    const override = pool === "traffic" ? trafficOverride(spec.id) : null;
+    if ((isPremiumVehicle(spec.id) && !override?.traffic) || exclude?.has(spec.id)) continue;
     if (category && spec.category !== category) continue;
-    if (pool && Array.isArray(spec.pools) && !spec.pools.includes(pool)) {
+    if (pool && Array.isArray(spec.pools) && !spec.pools.includes(pool) && !override?.traffic) {
       continue;
     }
-    const w = Math.max(0, Number(spec.rarityWeight) || 0) * vehicleZoneWeight(spec, zoneId);
+    const rarity = override ? Number(override.weight) || 0 : Number(spec.rarityWeight) || 0;
+    const w = Math.max(0, rarity) * vehicleZoneWeight(spec, zoneId);
     if (w <= 0) continue;
     candidates.push({ spec, weight: w });
     totalWeight += w;

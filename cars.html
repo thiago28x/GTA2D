@@ -289,14 +289,25 @@
       border-radius: 8px; padding: 7px; margin-left: 6px; }
     .tpm-chart { flex: 1; overflow-y: auto; padding: 0 22px 10px; }
     .tpm-row { display: grid; grid-template-columns: 34px minmax(180px, 300px) 1fr 64px; gap: 12px;
-      align-items: center; width: 100%; padding: 4px 8px; background: transparent; border: 0;
-      border-radius: 7px; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+      align-items: center; width: 100%; padding: 4px 8px; border-radius: 7px; }
     .tpm-row:hover { background: #1a2639; }
     .tpm-rank { color: #72829a; font-size: 12px; text-align: right; }
-    .tpm-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tpm-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left;
+      font: inherit; padding: 0; }
+    .tpm-name:hover { color: #f6c667; }
     .tpm-name small { color: #72829a; margin-left: 8px; font-size: 11px; }
-    .tpm-bar { height: 15px; background: #0b111c; border-radius: 4px; overflow: hidden; }
-    .tpm-bar > span { display: block; height: 100%; min-width: 0; border-radius: 4px; }
+    .tpm-bar { position: relative; height: 15px; background: #0b111c; border-radius: 4px; }
+    .tpm-bar > span { display: block; height: 100%; min-width: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); }
+    .tpm-draggable { cursor: ew-resize; touch-action: none; }
+    .tpm-draggable:hover { outline: 1px solid #3a4a63; }
+    .tpm-handle { position: absolute; top: 50%; width: 11px; height: 21px; margin-left: -5px;
+      transform: translateY(-50%); background: #e8eef7; border: 1px solid #0b111c;
+      border-radius: 4px; pointer-events: none; box-shadow: 0 1px 5px rgba(0,0,0,.55); }
+    .tpm-locked { opacity: .45; }
+    .tpm-reset { background: #1b2637; color: #e8eef7; border: 1px solid #3a4a63;
+      border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; }
+    .tpm-status { color: #8fd6a4; font-size: 12px; }
     .tpm-value { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
     .tpm-zero { opacity: .45; }
     .tpm-foot { padding: 8px 22px 16px; margin: 0; font-size: 11px; color: #72829a; line-height: 1.5; }

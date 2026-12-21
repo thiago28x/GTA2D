@@ -1,8 +1,10 @@
-// Map 1 (Vice Key) traffic population chart: expected share of every vehicle
-// in ambient traffic, per 100 cars. Computed from the real spawn rules —
-// lane-length-weighted spawn points on the actual map, zone at each point,
-// then rarityWeight x zone weight among traffic-pool, non-premium vehicles
-// (same math as pickWeightedVehicle in shared/vehicle-catalog.js).
+// Map 1 (Vice Key) traffic population chart + editor: expected share of every
+// vehicle in ambient traffic, per 100 cars, computed from the real spawn
+// rules on the actual map (lane-length spawn points, painted zones, rarity
+// weights). Dragging a bar sets that car's target share; the rarity weight is
+// reverse-solved and saved as a traffic override via the dev server.
+// Boats, planes and famous/movie cars are locked at 0 — only the allowlisted
+// fast cars (TRAFFIC_ENABLEABLE) can be dragged into the population.
 import { CAR_CATALOG } from "./builders.js";
 import {
   VEHICLE_IDS, VEHICLE_SPECS, isPremiumVehicle,
@@ -11,11 +13,18 @@ import { buildRoadLaneGraph, samplePathAt } from "../shared/traffic-ai.js";
 import { trafficPopulation, trafficSettings } from "../shared/traffic-settings.js";
 import { vehicleSpawnZoneAt, vehicleZoneWeight } from "../shared/vehicle-zones.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
+import {
+  TRAFFIC_ENABLEABLE, TRAFFIC_OVERRIDES,
+} from "../shared/vehicle-traffic-overrides.js";
+import {
+  computeTrafficShares, solveTrafficWeight,
+} from "../shared/traffic-population.js";
 
 const MAP_URL = "./data/island-maps/vice-key-1.json";
+const SAVE_URL = "/__save-traffic-population";
 const catalogById = new Map(CAR_CATALOG.map((car) => [car.id, car]));
 
-async function computePopulation() {
+async function loadMapBuckets() {
   const map = await (await fetch(MAP_URL)).json();
   const graph = buildRoadLaneGraph(map, []);
   const settings = trafficSettings(map.traffic, map.roads?.paths);
@@ -36,46 +45,19 @@ async function computePopulation() {
       totalWeight += weight / samples;
     }
   }
-
-  const share = new Map(VEHICLE_IDS.map((id) => [id, 0]));
-  for (const [zone, weight] of zoneWeight) {
-    const zoneId = zone === "unpainted" ? null : zone;
-    const candidates = [];
-    let candidateWeight = 0;
-    for (const id of VEHICLE_IDS) {
-      const spec = VEHICLE_SPECS[id];
-      if (isPremiumVehicle(id) || !spec.pools?.includes("traffic")) continue;
-      const w = Math.max(0, Number(spec.rarityWeight) || 0) * vehicleZoneWeight(spec, zoneId);
-      if (w > 0) { candidates.push([id, w]); candidateWeight += w; }
-    }
-    if (!candidateWeight) continue;
-    for (const [id, w] of candidates) {
-      share.set(id, share.get(id) + (weight / totalWeight) * (w / candidateWeight));
-    }
-  }
-
-  const rows = VEHICLE_IDS.map((id) => {
-    const spec = VEHICLE_SPECS[id];
-    const catalog = catalogById.get(id);
-    return {
-      id,
-      name: catalog?.label.replace(/^\d+\.\s*/, "") ?? spec.name,
-      category: spec.category,
-      color: catalog?.color ?? "#8fa3bf",
-      per100: (share.get(id) || 0) * 100,
-      premium: isPremiumVehicle(id),
-      inTrafficPool: Boolean(spec.pools?.includes("traffic")),
-    };
-  });
-  const zones = [...zoneWeight.entries()]
-    .map(([id, weight]) => ({
-      id,
-      label: ZONE_TYPES.find((zone) => zone.id === id)?.label ?? "Unpainted",
-      color: ZONE_TYPES.find((zone) => zone.id === id)?.color ?? "#5b6b82",
-      pct: (weight / totalWeight) * 100,
+  const buckets = [...zoneWeight.entries()].map(([zone, weight]) => ({
+    zoneId: zone === "unpainted" ? null : zone,
+    zone,
+    weight: weight / totalWeight,
+  }));
+  const zones = buckets
+    .map(({ zone, weight }) => ({
+      label: ZONE_TYPES.find((z) => z.id === zone)?.label ?? "Unpainted",
+      color: ZONE_TYPES.find((z) => z.id === zone)?.color ?? "#5b6b82",
+      pct: weight * 100,
     }))
     .sort((a, b) => b.pct - a.pct);
-  return { rows, zones, population, laneCount: graph.lanes.length };
+  return { buckets, zones, population };
 }
 
 export function installTrafficPopulationModal({ onPick } = {}) {
@@ -86,7 +68,9 @@ export function installTrafficPopulationModal({ onPick } = {}) {
       <div>
         <h2>Map 1 Traffic Population — Vice Key</h2>
         <p class="tpm-sub">Expected cars per 100 ambient traffic cars, from the real spawn
-        rules on the actual map (lane length, painted zones, rarity weights).</p>
+        rules on the actual map. <strong>Drag a bar</strong> to change a car's population —
+        others rescale live, and the change saves to the game. Fast cars at 0.00 can be
+        dragged in; boats, planes and famous cars stay out.</p>
       </div>
       <button type="button" class="tpm-close" aria-label="Close">✕</button>
     </div>
@@ -101,11 +85,13 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         </select>
       </label>
       <label class="tpm-check"><input type="checkbox" class="tpm-zeros" checked /> Show 0.00 cars</label>
+      <button type="button" class="tpm-reset">Reset all</button>
+      <span class="tpm-status" role="status"></span>
     </div>
     <div class="tpm-chart" role="list"></div>
-    <p class="tpm-foot">Traffic respawns keep their model, so spawn share = population share.
-    Premium, boat/air and parked-only vehicles never enter ambient traffic (0.00).
-    Spawn-gap spacing is ignored — it does not favor any model.</p>`;
+    <p class="tpm-foot">Edits apply to ambient traffic on every map (zones still filter where
+    each car can spawn); parked cars are untouched. Traffic respawns keep their model, so
+    spawn share = population share. Spawn-gap spacing is ignored — it favors no model.</p>`;
   document.body.appendChild(dialog);
 
   const metaEl = dialog.querySelector(".tpm-meta");
@@ -113,51 +99,168 @@ export function installTrafficPopulationModal({ onPick } = {}) {
   const searchEl = dialog.querySelector(".tpm-search");
   const sortEl = dialog.querySelector(".tpm-sort");
   const zerosEl = dialog.querySelector(".tpm-zeros");
-  let data = null;
+  const statusEl = dialog.querySelector(".tpm-status");
+  let mapData = null;
   let loading = null;
+  // Working copy of overrides; saved on drag end / reset.
+  let overrides = structuredClone(TRAFFIC_OVERRIDES);
+  let scaleMax = 10;
+  const rowEls = new Map();
+
+  const isEnableable = (id) => TRAFFIC_ENABLEABLE.includes(id);
+  const isEditable = (id) => {
+    const spec = VEHICLE_SPECS[id];
+    return isEnableable(id) || Boolean(overrides[id])
+      || (spec.pools?.includes("traffic") && !isPremiumVehicle(id));
+  };
+  // Spawn weight of a vehicle in a zone. trialWeight overrides its rarity
+  // weight (used by the drag solver); null means current effective weight.
+  function spawnWeight(id, trialWeight, zoneId) {
+    const spec = VEHICLE_SPECS[id];
+    const override = overrides[id];
+    const eligible = override?.traffic || isEnableable(id) && trialWeight !== null
+      || (spec.pools?.includes("traffic") && !isPremiumVehicle(id));
+    if (!eligible) return 0;
+    const rarity = trialWeight !== null && trialWeight !== undefined
+      ? trialWeight
+      : override ? Number(override.weight) || 0 : Number(spec.rarityWeight) || 0;
+    if (!(rarity > 0)) return 0;
+    // vehicleZoneWeight consults saved overrides for pool eligibility; an
+    // enableable car being dragged in is not saved yet, so mirror its
+    // category zone rule directly in that case.
+    const zoneMultiplier = override?.traffic || spec.pools?.includes("traffic")
+      ? vehicleZoneWeight(spec, zoneId)
+      : vehicleZoneWeight({ ...spec, pools: ["traffic"] }, zoneId);
+    return rarity * zoneMultiplier;
+  }
+  const currentShares = () => computeTrafficShares(
+    VEHICLE_IDS, mapData.buckets, (id, zoneId) => spawnWeight(id, null, zoneId));
+
+  function updateBars() {
+    const shares = currentShares();
+    for (const [id, els] of rowEls) {
+      const per100 = (shares.get(id) || 0) * 100;
+      const pct = Math.min(100, (per100 / scaleMax) * 100);
+      els.bar.style.width = `${pct}%`;
+      if (els.handle) els.handle.style.left = `${pct}%`;
+      els.value.textContent = per100.toFixed(2);
+      els.row.classList.toggle("tpm-zero", per100 === 0);
+    }
+    return shares;
+  }
 
   function render() {
-    if (!data) { chartEl.textContent = "Computing from map 1 roads and zones…"; return; }
+    rowEls.clear();
+    if (!mapData) { chartEl.textContent = "Computing from map 1 roads and zones…"; return; }
+    const shares = currentShares();
     const term = searchEl.value.trim().toLowerCase();
-    const rows = data.rows
-      .filter((row) => (zerosEl.checked || row.per100 > 0)
+    const rows = VEHICLE_IDS
+      .map((id) => ({
+        id,
+        name: catalogById.get(id)?.label.replace(/^\d+\.\s*/, "") ?? VEHICLE_SPECS[id].name,
+        category: VEHICLE_SPECS[id].category,
+        color: catalogById.get(id)?.color ?? "#8fa3bf",
+        per100: (shares.get(id) || 0) * 100,
+      }))
+      .filter((row) => (zerosEl.checked || row.per100 > 0 || isEnableable(row.id))
         && (!term || row.name.toLowerCase().includes(term)
           || row.category.toLowerCase().includes(term)))
       .sort((a, b) => sortEl.value === "name" ? a.name.localeCompare(b.name)
         : sortEl.value === "category"
           ? a.category.localeCompare(b.category) || b.per100 - a.per100
           : b.per100 - a.per100 || a.name.localeCompare(b.name));
-    const max = Math.max(...data.rows.map((row) => row.per100), 0.01);
     chartEl.replaceChildren(...rows.map((row, index) => {
-      const el = document.createElement("button");
-      el.type = "button";
-      el.className = "tpm-row" + (row.per100 === 0 ? " tpm-zero" : "");
-      el.title = `${row.name} — ${row.per100.toFixed(2)} per 100 traffic cars`
-        + (row.premium ? " (premium, never in traffic)"
-          : !row.inTrafficPool ? " (not in traffic pool)" : "");
+      const editable = isEditable(row.id);
+      const el = document.createElement("div");
+      el.className = "tpm-row" + (editable ? "" : " tpm-locked");
+      el.title = editable
+        ? `${row.name} — drag the bar to set its population`
+        : `${row.name} — locked out of ambient traffic`;
       el.innerHTML = `
         <span class="tpm-rank">${sortEl.value === "per100" ? index + 1 : ""}</span>
-        <span class="tpm-name">${row.name}<small>${row.category}</small></span>
-        <span class="tpm-bar"><span style="width:${(row.per100 / max) * 100}%;background:${row.color}"></span></span>
-        <span class="tpm-value">${row.per100.toFixed(2)}</span>`;
-      el.addEventListener("click", () => { dialog.close(); onPick?.(row.id); });
+        <button type="button" class="tpm-name" title="Focus ${row.name}">${row.name}<small>${row.category}</small></button>
+        <span class="tpm-bar${editable ? " tpm-draggable" : ""}"><span style="background:${row.color}"></span>${editable ? '<i class="tpm-handle"></i>' : ""}</span>
+        <span class="tpm-value"></span>`;
+      el.querySelector(".tpm-name").addEventListener("click", () => {
+        dialog.close();
+        onPick?.(row.id);
+      });
+      if (editable) attachDrag(el.querySelector(".tpm-bar"), row.id);
+      rowEls.set(row.id, {
+        row: el,
+        bar: el.querySelector(".tpm-bar > span"),
+        handle: el.querySelector(".tpm-handle"),
+        value: el.querySelector(".tpm-value"),
+      });
       return el;
     }));
     if (!rows.length) chartEl.textContent = "No cars match.";
+    updateBars();
+  }
+
+  function attachDrag(track, id) {
+    track.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      track.setPointerCapture(event.pointerId);
+      const apply = (clientX) => {
+        const rect = track.getBoundingClientRect();
+        const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const targetPer100 = fraction * scaleMax;
+        const weight = solveTrafficWeight(
+          VEHICLE_IDS, id, targetPer100 / 100, mapData.buckets,
+          (otherId, trialWeight, zoneId) => spawnWeight(otherId, trialWeight, zoneId));
+        if (weight <= 0) {
+          if (isEnableable(id)) delete overrides[id];
+          else overrides[id] = { weight: 0 };
+        } else {
+          overrides[id] = isEnableable(id) ? { weight, traffic: true } : { weight };
+        }
+        updateBars();
+      };
+      apply(event.clientX);
+      const move = (e) => apply(e.clientX);
+      const up = () => {
+        track.removeEventListener("pointermove", move);
+        track.removeEventListener("pointerup", up);
+        track.removeEventListener("pointercancel", up);
+        save();
+      };
+      track.addEventListener("pointermove", move);
+      track.addEventListener("pointerup", up);
+      track.addEventListener("pointercancel", up);
+    });
+  }
+
+  async function save() {
+    statusEl.textContent = "Saving…";
+    try {
+      const res = await fetch(SAVE_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ overrides }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      statusEl.textContent = "Saved ✓ applies to new traffic spawns";
+    } catch (error) {
+      statusEl.textContent = `Not saved (${error.message}) — needs the local dev server`;
+    }
   }
 
   async function open() {
     if (!dialog.open) dialog.showModal();
     render();
-    if (!data) {
-      loading ??= computePopulation();
+    if (!mapData) {
+      loading ??= loadMapBuckets();
       try {
-        data = await loading;
-        const inTraffic = data.rows.filter((row) => row.per100 > 0).length;
+        mapData = await loading;
+        const shares = currentShares();
+        scaleMax = Math.max(10, Math.max(...shares.values()) * 100 * 1.4);
+        const inTraffic = [...shares.values()].filter((v) => v > 0).length;
         metaEl.innerHTML = `
-          <span><strong>${data.population}</strong> traffic cars on map 1</span>
-          <span><strong>${inTraffic}</strong> of ${data.rows.length} vehicles appear</span>
-          <span class="tpm-zones">${data.zones.map((zone) =>
+          <span><strong>${mapData.population}</strong> traffic cars on map 1</span>
+          <span><strong>${inTraffic}</strong> of ${VEHICLE_IDS.length} vehicles appear</span>
+          <span class="tpm-zones">${mapData.zones.map((zone) =>
             `<span class="tpm-zone"><i style="background:${zone.color}"></i>${zone.label} ${zone.pct.toFixed(1)}%</span>`).join("")}</span>`;
       } catch (error) {
         chartEl.textContent = `Could not compute population: ${error.message}`;
@@ -171,6 +274,11 @@ export function installTrafficPopulationModal({ onPick } = {}) {
   dialog.querySelector(".tpm-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
+  });
+  dialog.querySelector(".tpm-reset").addEventListener("click", async () => {
+    overrides = {};
+    render();
+    await save();
   });
   searchEl.addEventListener("input", render);
   sortEl.addEventListener("change", render);
