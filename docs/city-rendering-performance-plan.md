@@ -1,5 +1,7 @@
 # Turbo Vice city rendering performance plan
 
+See the [implementation, benchmark commands, and validation results](city-rendering-rollout.md). The original device targets below still require physical-device measurements.
+
 **Goal** — Make traffic and pedestrians look smooth while driving through Vice Key at longer draw distances. Start with distant buildings. Keep the skyline, street-level detail, collision geometry and simulation unchanged.
 
 **First milestone** — On the Lenovo at 2181 × 766, aim for at least 50 FPS over a repeatable drive at fixed Low (95 m), with fewer frames longer than 33.3 ms. Then try to sustain that result at Medium (135 m). Use Max (265 m) as a stress test. The longer-term target is 60 FPS, or 16.7 ms per frame. These are proposed targets.
@@ -101,4 +103,6 @@ Use one row per build, route and preset. Link the raw timings, matching screensh
 
 | Commit / phase | Route / preset | FPS | p95 frame ms | Frames >33.3 ms | Draws / frame | GPU ms | Decision |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Baseline | Vice Key drive / Low | — | — | — | — | — | Pending 30-second route |
+| VM baseline, city optimizations off | Vice Key controlled / Low distance, Balanced | 5.10 | 415.5 | 141 | 1,572 | — | SwiftShader; both runs reached 14 checkpoints with no contacts |
+| VM candidate, city optimizations on | Vice Key controlled / Low distance, Balanced | 5.57 | 404.3 | 153 | 1,528 | — | About 91% above 33.3 ms in both; no hardware FPS conclusion |
+| Physical Lenovo baseline | Vice Key drive / Low | — | — | — | — | — | Pending physical hardware route |
