@@ -128,6 +128,10 @@ const mmCtx = minimapCanvas.getContext("2d");
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
 const isLocalhost = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
 const isDevShortcutEnabled = isLocalhost && (window.__GAME_CONFIG__ ? Boolean(gameConfig.devMode) : true);
+// Suppress the browser menu over the live HUD without changing RMB gameplay input.
+if (!isLocalhost && !gameConfig.devMode && !gameConfig.localDev) {
+  document.addEventListener("contextmenu", event => event.preventDefault());
+}
 if (gameConfig.storyWorkshop) configureWakeText(gameConfig.wakeCopy);
 
 const branchCell = document.getElementById("branchCell");
