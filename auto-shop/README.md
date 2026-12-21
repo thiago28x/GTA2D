@@ -1,12 +1,12 @@
 # Afterhours Customs
 
-A detached Turbo Vice mod-shop prototype served by the regular local dev server. It is not linked from the game or served in production. The shop does not call game APIs and uses no login, database, analytics, or external assets. Its one image asset is the transparent `itasha-ember-vinyl.webp` premium vinyl beside `garage.js`; the portable build inlines it.
+A detached Turbo Vice mod-shop prototype served by the regular local dev server. It is not linked from the game or served in production. The shop does not call game APIs and uses no login, database, analytics, or external assets. Its only image assets are the transparent premium vinyl WebPs beside `garage.js` (`itasha-ember-vinyl.webp`, `tora-tiger-vinyl.webp`, `plasma-surge-vinyl.webp`, `sakura-wink-vinyl.webp`, `teal-diva-vinyl.webp`, `ghost-maid-vinyl.webp`, `straw-captain-hood.webp`); the portable build inlines them. The offline lab and portable build use browser storage and play credits.
 
 **Portable build:** from the repository root, run `bun auto-shop/export-local.mjs`, then open `Afterhours-Customs.html` in a browser with WebGL. That single file also works offline; keep it in the same location to reuse its browser save, if your browser allows storage for local files.
 
 **Dev preview:** with the regular `bun run dev` server running, open `http://localhost:5173/auto-shop/index.html`. No second server is needed.
 
-- Eleven preview models of the native vehicles, separate installed builds, $260,000 of play credits for the garage, preview before buying, and free swaps back to owned parts.
+- Twelve preview models of the native vehicles, separate installed builds, $260,000 of play credits for the garage, preview before buying, and free swaps back to owned parts.
 - Powertrain, brakes, armor mass, tires, suspension, and aero affect a repeatable virtual dyno. Numbers are prototype estimates, not changes to GTA2D gameplay.
 - Body kits, spoilers, hood panels, vanity plates, camber, physical rim styles, tints, paint, vinyls and lighting render in the standalone bay. The Impaled ’64 has a compatible hydraulic setup.
 - Preview settings and the shop wallet use browser-local storage only. Gear → Reset garage restores factory parts and starting credits.
@@ -17,7 +17,7 @@ Run the model tests with `node --test auto-shop/shop.test.mjs`.
 
 The shop keeps the game catalog IDs and save format, but uses separate high-detail
 meshes so parked cars and traffic don't have to render these parts. The only
-runtime download is the local itasha vinyl webp above. The El Caminbro is the exception: it reuses the live car’s
+runtime downloads are the local image vinyl webps above. The El Caminbro is the exception: it reuses the live car’s
 body shell with workshop paint, rims and removable parts. Find its custom stripe
 picker in **Paint & vinyl → Stripe color**, its cover, liner or roll bar in
 **Body & lights → Cargo bed**, and its three quick previews beneath the car name. `profiles.js` describes body sections, glass rails and

@@ -405,6 +405,7 @@
   <div id="msg"></div>
   <nav class="tabs" role="tablist" aria-label="Admin sections">
     <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
+    <button class="tab" id="payments-tab" role="tab" aria-controls="payments-panel" aria-selected="false">Payments</button>
     <button class="tab" id="funnel-tab" role="tab" aria-controls="funnel-panel" aria-selected="false">Funnel</button>
     <button class="tab" id="islands-tab" role="tab" aria-controls="islands-panel" aria-selected="false">Islands</button>
     <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
@@ -436,6 +437,20 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
+  </section>
+  <section class="panel" id="payments-panel" role="tabpanel" aria-labelledby="payments-tab" hidden>
+    <h2>Heat payments</h2>
+    <p class="panel-desc">Confirmed purchases in USD by purchase date. Net spend deducts recorded refunds and lost disputes. Stripe fees are excluded. Daily rewards and grants don’t count.</p>
+    <div class="users-tools">
+      <select aria-label="Report" id="payment-view"><option value="players">Top spenders</option><option value="orders">All payments</option></select>
+      <select aria-label="Payment mode" id="payment-mode"><option value="live">Live</option><option value="test">Test</option><option value="legacy">Unclassified</option></select>
+      <select aria-label="Period" id="payment-days"><option value="0">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+      <input type="search" maxlength="100" id="payment-search" aria-label="Search payments" placeholder="Player or order ID">
+      <button id="payment-refresh">Refresh</button>
+    </div>
+    <p id="payment-summary" role="status"></p>
+    <div class="table-wrap"><table><thead id="payment-header"></thead><tbody id="payment-rows"></tbody></table></div>
+    <div class="users-tools"><button id="payment-prev">Previous</button><span id="payment-page"></span><button id="payment-next">Next</button></div>
   </section>
   <section class="panel" id="funnel-panel" role="tabpanel" aria-labelledby="funnel-tab" hidden>
     <h2>Ads funnel</h2>

@@ -117,6 +117,25 @@ export function buildEnclosedGarage(recipe = {}) {
   sideDoor.position.set(dims.w / 2 + 0.02, 0.24 + 1.05, 0);
   group.add(sideDoor);
 
+  if (recipe.afterhours && typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 160;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#111221";
+    ctx.fillRect(0,0,1024,160);
+    ctx.fillStyle = "#ff799f";
+    ctx.font = "italic 900 100px sans-serif";
+    ctx.fillText("AFTERHOURS",32,112,670);
+    ctx.font = "bold 56px monospace";
+    ctx.fillStyle = "#d6ff6f";
+    ctx.fillText("CUSTOMS",730,110);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(8,1.25),new THREE.MeshBasicMaterial({map}));
+    sign.position.set(0,dims.h+.86,frontZ+.28);
+    group.add(sign);
+  }
   if (variant === "helipadGarage") {
     const padY = 0.24 + dims.h + 0.34;
     const padCircle = new THREE.Mesh(

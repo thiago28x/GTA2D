@@ -4,6 +4,8 @@ import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
 import { createPixelMaterial, createWheelTexture } from "./textures.js";
 import { BARGE_3500, buildBarge3500 } from "./archetypes/barge-3500.js";
 import { VIRTUE_SIGNAL, buildVirtueSignal } from "./archetypes/virtue-signal.js";
+import { MOONLIGHT } from "../shared/moonlight.js";
+import { buildMoonlightRoadBody } from "./show-models/coachwork.js";
 import { SCREAMIN_CHICKEN, buildScreaminChicken } from "./archetypes/screamin-chicken.js";
 import { TOWN_BARGE, buildTownBarge } from "./archetypes/town-barge.js";
 import { HOA_ENFORCER, buildHoaEnforcer } from "./archetypes/hoa-enforcer.js";
@@ -64,10 +66,18 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "pityCruiser", name: "Pity Cruiser", label: "Pity Cruiser", length: 3.70, width: 1.78, height: 1.60, color: "#772a89" },
   ASTRO_NAH,
   VIRTUE_SIGNAL,
+  MOONLIGHT,
   SCREAMIN_CHICKEN,
   TOWN_BARGE,
   HOA_ENFORCER,
   { id: "wakeComplaint", name: "Wake Complaint", label: "60. Wake Complaint", length: 2.21, width: 0.87, height: 0.99, color: "#f62988" },
+  { id: "skyhawk", name: "Sessna Skyhog", label: "61. Sessna Skyhog", length: 3.7, width: 4.4, height: 1.55, color: "#f2f0e8" },
+  { id: "superCub", name: "Peeper Super Cub", label: "62. Peeper Super Cub", length: 3.3, width: 4.2, height: 1.6, color: "#f2b705" },
+  { id: "pitts", name: "Pits Special", label: "63. Pits Special", length: 3.0, width: 3.4, height: 1.6, color: "#c22222" },
+  { id: "cropDuster", name: "Krop Duster", label: "64. Krop Duster", length: 3.9, width: 4.6, height: 1.7, color: "#f2c018" },
+  { id: "goose", name: "Grumpman Goose", label: "65. Grumpman Goose", length: 4.3, width: 5.0, height: 1.85, color: "#f0ece2" },
+  { id: "mustang", name: "Pea-51 Mustank", label: "66. Pea-51 Mustank", length: 4.0, width: 4.3, height: 1.55, color: "#c9ced6" },
+  { id: "bonanza", name: "Beachcraft Banana", label: "67. Beachcraft Banana", length: 3.7, width: 4.2, height: 1.45, color: "#f0e6d2" },
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -374,113 +384,260 @@ function buildHarley(body, wheels, ctx) {
 
 function buildSportBike(body, wheels, ctx) {
   const red = "#d8232a";
-  const darkRed = "#9e141c";
-  const carbon = "#1c1f26";
-  // Wider rear tire, 5-spoke wheels with brake discs + red rim stripes.
-  wheels.push(bikeWheel(body, -0.78, 0.30, 0.30, { tireTube: 0.082, rim: "#23262e", spokes: 5, spokeW: 0.045 }));
-  wheels.push(bikeWheel(body, 0.80, 0.30, 0.30, { tireTube: 0.066, rim: "#23262e", spokes: 5, spokeW: 0.045, isFront: true }));
-  for (const [wx, discR] of [[0.80, 0.125], [-0.78, 0.105]]) {
-    for (const s of [-1, 1]) {
-      cylZ(body, discR, 0.018, "#7d858f", wx, 0.30, s * 0.075, 18);
-      cylZ(body, discR * 0.45, 0.024, "#3a4048", wx, 0.30, s * 0.075, 12);
+  const redHighlight = "#e84549";
+  const redShadow = "#9e1722";
+  const carbon = "#222731";
+  const steel = "#a9b2bc";
+
+  // Forward is +X. Closed contoured panels rather than one full-length slab.
+  // Rows are [x, crownY, crownWidth, shoulderY, shoulderWidth,
+  //             cheekY, cheekWidth, bellyY, bellyWidth].
+  function shell(name, rows, finishes) {
+    const rings = rows.map(([x, top, topW, shoulder, shoulderW, cheek, cheekW, bottom, bottomW]) => {
+      const yz = [[top-.012,topW],[shoulder,shoulderW],[cheek,cheekW],[bottom,bottomW]];
+      return [[x,top,0], ...yz.map(([y,z])=>[x,y,z]),
+        [x,bottom,0], ...[...yz].reverse().map(([y,z])=>[x,y,-z])];
+    });
+    return aircraftSkin(body, name, rings, (i,k)=>finishes(i,Math.min(k,9-k)));
+  }
+
+  function panel(parent, name, color, outline, wanted) {
+    const pos = [], normal = new THREE.Vector3(...wanted);
+    for (let i=1; i<outline.length-1; i++) {
+      const a=outline[0];
+      let b=outline[i], c=outline[i+1];
+      const va=new THREE.Vector3(...a);
+      const n=new THREE.Vector3(...b).sub(va).cross(new THREE.Vector3(...c).sub(va));
+      if (n.dot(normal)<0) [b,c]=[c,b];
+      pos.push(...a,...b,...c);
     }
-    const stripe = addMesh(body, new THREE.TorusGeometry(0.245, 0.014, 6, 28), mat(red), wx, 0.30, 0.085);
-    const stripe2 = addMesh(body, new THREE.TorusGeometry(0.245, 0.014, 6, 28), mat(red), wx, 0.30, -0.085);
-    stripe.castShadow = stripe2.castShadow = false;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    geo.computeVertexNormals();
+    const mesh=addMesh(parent,geo,mat(color));
+    mesh.name=name;
+    return mesh;
   }
 
-  // --- Layered fairing: sharp nose, sculpted mid panel, upswept tail ---
-  // Main upper fairing (nose -> tank -> tail spine), narrower than before.
-  profile(body, [
-    [1.10, 0.60], [1.02, 0.84], [0.72, 0.94], [0.30, 0.92], [-0.05, 0.86],
-    [-0.42, 0.92], [-0.98, 1.00], [-1.02, 0.90], [-0.55, 0.72], [-0.05, 0.62],
-    [0.55, 0.54], [0.98, 0.50],
-  ], 0.30, red, { taper: 0.28, crown: 0.035 });
-  // Side fairing panels (slightly proud of the spine) with a black vent slash.
-  for (const s of [-1, 1]) {
-    const panel = profile(body, [
-      [0.98, 0.52], [0.72, 0.80], [0.28, 0.84], [-0.18, 0.72], [0.05, 0.50], [0.62, 0.44],
-    ], 0.045, red, { taper: 0.1 });
-    panel.position.z = s * 0.155;
-    const vent = profile(body, [
-      [0.72, 0.62], [0.44, 0.72], [0.14, 0.66], [0.34, 0.57], [0.66, 0.56],
-    ], 0.02, carbon, { taper: 0.05 });
-    vent.position.z = s * 0.185;
-    // White slash + lime pinstripe (Ninja accent) low on the panel.
-    const slash = box(body, 0.68, 0.045, 0.02, "#f2f0ea", 0.42, 0.515, s * 0.19, 0, 0, 0.16);
-    slash.castShadow = false;
-    const pin = box(body, 0.68, 0.022, 0.02, "#7ee65a", 0.42, 0.56, s * 0.19, 0, 0, 0.16);
-    pin.castShadow = false;
-    // Aero winglet at the nose.
-    const wing = box(body, 0.34, 0.025, 0.20, carbon, 0.94, 0.62, s * 0.24, 0, s * -0.35, -0.12);
-    wing.castShadow = true;
-  }
-  // Dark belly pan + radiator shroud.
-  profile(body, [[0.82, 0.46], [0.25, 0.38], [-0.38, 0.44], [-0.22, 0.58], [0.62, 0.58]], 0.30, carbon, { taper: 0.18 });
-  box(body, 0.30, 0.34, 0.30, "#14171d", 0.62, 0.52, 0, 0, 0, -0.35);
-  // Tank with knee cutouts (darker side pads) + fuel cap.
-  profile(body, [[0.44, 0.86], [0.14, 0.97], [-0.26, 0.92], [-0.14, 0.80], [0.30, 0.79]], 0.32, red, { taper: 0.3, crown: 0.045 });
-  for (const s of [-1, 1]) {
-    const pad = profile(body, [[0.22, 0.82], [-0.05, 0.90], [-0.20, 0.84], [0.02, 0.78]], 0.03, carbon, { taper: 0.1 });
-    pad.position.z = s * 0.15;
-  }
-  addMesh(body, new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), mat("#2b2f36"), 0.16, 0.985, 0);
-  // Stepped seat + passenger cowl, tail hump.
-  profile(body, [[-0.18, 0.94], [-0.56, 0.95], [-0.58, 0.87], [-0.22, 0.85]], 0.25, "#171a20", { taper: 0.22 });
-  profile(body, [[-0.54, 0.97], [-0.94, 1.01], [-0.98, 0.92], [-0.60, 0.89]], 0.24, darkRed, { taper: 0.3, crown: 0.03 });
-  // Smoked windscreen, taller + raked.
-  profile(body, [[0.98, 0.84], [0.74, 1.10], [0.46, 1.02], [0.60, 0.82]], 0.24, GLASS, { taper: 0.35, crown: 0.02 });
-
-  // --- Chassis: gold inverted fork, frame spars, swingarm, engine ---
-  for (const s of [-1, 1]) {
-    tube(body, 0.66, 0.94, s * 0.075, 0.80, 0.30, s * 0.075, 0.038, "#c9962e"); // fork outer
-    tube(body, 0.75, 0.55, s * 0.075, 0.80, 0.30, s * 0.075, 0.028, "#e8e2d4"); // fork lower
-    tube(body, 0.58, 0.88, s * 0.10, -0.05, 0.62, s * 0.13, 0.042, "#3a4048"); // frame spar
-    tube(body, -0.78, 0.30, s * 0.085, -0.06, 0.46, s * 0.085, 0.05, "#2e333c"); // swingarm
-    tube(body, -0.45, 0.88, s * 0.07, -0.10, 0.55, s * 0.09, 0.028, "#3a4048"); // subframe
-    box(body, 0.17, 0.045, 0.06, DARK, -0.04, 0.38, s * 0.21); // rearsets
-    box(body, 0.10, 0.03, 0.05, "#9aa3ad", -0.04, 0.42, s * 0.21); // peg
-  }
-  fender(body, 0.80, 0.30, 0.37, red, { arc: 1.25, start: 0.95, tubeR: 0.032 });
-  fender(body, -0.78, 0.30, 0.375, carbon, { arc: 0.9, start: 1.15, tubeR: 0.028 }); // rear hugger
-  // Engine cases with cooling fins + round clutch cover.
-  box(body, 0.46, 0.32, 0.30, "#2e333c", 0.04, 0.42, 0);
-  for (let i = 0; i < 4; i++) box(body, 0.40, 0.025, 0.33, "#454c58", 0.04, 0.32 + i * 0.07, 0);
-  for (const s of [-1, 1]) cylZ(body, 0.11, 0.045, "#454c58", -0.02, 0.42, s * 0.165, 14);
-  // Chain run (left) + rear sprocket.
-  tube(body, -0.04, 0.44, -0.115, -0.78, 0.36, -0.115, 0.016, "#14171d");
-  tube(body, -0.04, 0.36, -0.115, -0.78, 0.25, -0.115, 0.016, "#14171d");
-  cylZ(body, 0.10, 0.02, "#9aa3ad", -0.78, 0.30, -0.115, 14);
-  // Upswept titanium exhaust, carbon tip.
-  tube(body, 0.30, 0.40, 0.15, -0.05, 0.32, 0.17, 0.038, "#8a929c");
-  taperedTube(body, -0.05, 0.34, 0.17, -0.88, 0.74, 0.15, 0.045, 0.068, "#b9c1ca", 12);
-  taperedTube(body, -0.88, 0.74, 0.15, -1.00, 0.80, 0.15, 0.068, 0.058, carbon, 12);
-
-  // --- Controls + lights ---
-  for (const s of [-1, 1]) {
-    tube(body, 0.60, 0.94, s * 0.06, 0.50, 0.92, s * 0.27, 0.024, DARK); // clip-on
-    tube(body, 0.52, 0.92, s * 0.24, 0.48, 0.92, s * 0.34, 0.032, "#171a20"); // grip
-    tube(body, 0.84, 0.92, s * 0.13, 0.88, 1.05, s * 0.30, 0.015, DARK); // mirror stalk
-    box(body, 0.16, 0.075, 0.045, carbon, 0.89, 1.07, s * 0.32, 0, s * 0.45, 0); // mirror
-    // Angular twin headlights: black housing wedge sunk into the nose,
-    // inset lens, twin projector dots, DRL brow strip on top.
-    box(body, 0.10, 0.13, 0.17, carbon, 1.035, 0.70, s * 0.095, 0, s * 0.42, -0.30);
-    box(body, 0.045, 0.10, 0.145, "#dfeaf2", 1.085, 0.70, s * 0.10, 0, s * 0.42, -0.30);
-    for (const dy of [-0.028, 0.028]) {
-      const proj = addMesh(body, new THREE.CylinderGeometry(0.024, 0.024, 0.02, 12), mat("#8fd8ff"),
-        1.105, 0.70 + dy, s * 0.10 + (dy > 0 ? s * 0.018 : -s * 0.018));
-      proj.rotation.set(0, s * 0.42, Math.PI / 2 - 0.30);
-      proj.castShadow = false;
+  // Same wheel/steer pivots, ground radius and tire profile. The rims, brake
+  // rotors and pinstripe now share the rotating part rather than the body.
+  for (const [x, tireTube, front, rotor] of [[-.78,.082,false,.111],[.80,.066,true,.154]]) {
+    const wheel=bikeWheel(body,x,.30,.30,{tireTube,rim:"#3a414a",spokes:0,isFront:front});
+    wheels.push(wheel);
+    const mesh=wheel.mesh;
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5+.28;
+      const spoke=box(mesh,.146,.022,.028,"#484f59",Math.cos(a)*.109,Math.sin(a)*.109,0,0,0,a+.20);
+      spoke.name="Cast wheel spoke";
     }
-    const drl = box(body, 0.035, 0.026, 0.16, "#9fe8ff", 1.055, 0.78, s * 0.10, 0, s * 0.42, -0.30);
-    drl.castShadow = false;
-    // Front turn signals on stalks.
-    tube(body, 0.92, 0.66, s * 0.16, 0.94, 0.66, s * 0.24, 0.014, DARK);
-    box(body, 0.05, 0.045, 0.07, "#ffb02a", 0.94, 0.66, s * 0.27);
+    for (const s of [-1,1]) {
+      const stripe=addMesh(mesh,new THREE.TorusGeometry(front ? .218 : .204,.007,4,18),mat(red),0,0,s*(front ? .067 : .084));
+      stripe.castShadow=false;
+      if(front || s<0){
+        const disc=addMesh(mesh,new THREE.RingGeometry(rotor*.64,rotor,18),mat(steel,{side:THREE.DoubleSide}),0,0,s*.083);
+        disc.name="Spinning brake rotor";
+        disc.castShadow=false;
+        cylZ(mesh,rotor*.6,.021,"#434b56",0,0,s*.071,10);
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3+.09;
+          cylZ(mesh,.009,.005,"#626e77",Math.cos(a)*rotor*.84,Math.sin(a)*rotor*.84,s*.085,5);
+        }
+      }
+    }
   }
-  box(body, 0.06, 0.07, 0.20, "#e52b2b", -1.01, 0.94, 0, 0, 0, 0.15); // tail light strip
-  box(body, 0.03, 0.16, 0.22, "#f2f0ea", -1.04, 0.72, 0, 0, 0, 0.25); // plate
-  kickstand(body, ctx, -0.1, 0.34, -0.12, -0.26, 0.02, -0.3, 0.02, STEEL);
+
+  const nose = shell("Tapered upper cowl and fairing", [
+    [1.113,.758,.031,.723,.100,.684,.092,.638,.039],
+    [1.053,.832,.112,.764,.174,.696,.161,.627,.082],
+    [.941,.867,.140,.794,.215,.711,.192,.623,.092],
+    [.742,.873,.142,.783,.220,.690,.207,.585,.120],
+    [.532,.846,.147,.745,.224,.636,.193,.503,.139],
+    [.347,.838,.141,.757,.222,.603,.189,.419,.132],
+    [.101,.802,.119,.711,.191,.557,.164,.374,.124],
+    [-.181,.726,.090,.654,.154,.503,.130,.386,.104],
+  ], (i,k)=>i>=5 && k>=3 ? carbon : k===0 ? redHighlight : k>=4 ? redShadow : red);
+
+  // Clip each lamp decal into the triangles that form the nose, then shift
+  // one thin layer forward. Flat wedges over a rounded cowl either float
+  // at the corners or disappear into the paint from a different angle.
+  function noseInset(name,color,outline,s,gap) {
+    const coords=nose.geometry.attributes.position, index=nose.geometry.index;
+    const edge=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+    function clip(points,a,b) {
+      const clipped=[];
+      for (let i=0;i<points.length;i++) {
+        const p=points[i],q=points[(i+1)%points.length];
+        const dp=edge(a,b,p),dq=edge(a,b,q);
+        if(dp>=0) clipped.push(p);
+        if((dp<0 && dq>0)||(dp>0 && dq<0)) {
+          const u=dp/(dp-dq);
+          clipped.push([p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u]);
+        }
+      }
+      return clipped;
+    }
+    for(let i=0;i<index.count;i+=3) {
+      const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];
+      const [a,b,c]=ids.map(j=>[coords.getY(j),coords.getZ(j)]);
+      const area=edge(a,b,c);
+      if(area<=1e-6) continue;
+      const clipped=clip(clip(clip(outline.map(([y,z])=>[y,s*z]),a,b),b,c),c,a);
+      if(clipped.length<3) continue;
+      const x=ids.map(j=>coords.getX(j));
+      const surface=clipped.map(p=>{
+        const u=edge(b,c,p)/area,v=edge(c,a,p)/area;
+        return [x[0]*u+x[1]*v+x[2]*(1-u-v)+gap,...p];
+      });
+      panel(body,name,color,surface,[1,0,0]).castShadow=false;
+    }
+  }
+
+  shell("Tucked carbon belly pan", [
+    [.538,.685,.079,.604,.123,.490,.133,.424,.103],
+    [.385,.660,.096,.575,.146,.458,.153,.356,.124],
+    [.063,.630,.110,.535,.151,.390,.155,.321,.119],
+    [-.257,.588,.111,.512,.142,.401,.141,.347,.109],
+    [-.405,.532,.082,.493,.102,.421,.10,.392,.080],
+  ], (_,k)=>k===0 ? "#424955" : k>=3 ? "#171b22" : carbon);
+
+  shell("Fuel tank with tapered knee pockets", [
+    [.574,.848,.060,.823,.079,.792,.082,.772,.070],
+    [.432,.928,.094,.889,.156,.831,.168,.798,.110],
+    [.215,.984,.118,.927,.177,.857,.185,.804,.114],
+    [.019,.972,.122,.909,.166,.841,.160,.800,.102],
+    [-.170,.913,.085,.872,.129,.826,.105,.805,.083],
+    [-.288,.861,.057,.844,.091,.822,.081,.809,.064],
+  ], (_,k)=>k===0 ? redHighlight : k>=3 ? redShadow : red);
+  addMesh(body,new THREE.CylinderGeometry(.044,.044,.015,9),mat(steel),.188,.987,0);
+
+  shell("Sculpted rider saddle", [
+    [-.156,.889,.049,.870,.080,.849,.087,.841,.061],
+    [-.243,.906,.057,.880,.104,.855,.107,.842,.080],
+    [-.414,.910,.061,.881,.109,.851,.110,.841,.080],
+    [-.580,.935,.049,.906,.087,.872,.099,.855,.062],
+  ], (_,k)=>k===0 ? "#414552" : "#252a33");
+
+  shell("Short pointed subframe and tail", [
+    [-.380,.850,.073,.825,.103,.782,.091,.731,.064],
+    [-.573,.916,.084,.890,.125,.828,.106,.774,.068],
+    [-.718,.953,.085,.923,.108,.875,.095,.812,.063],
+    [-.897,.966,.061,.936,.087,.903,.070,.854,.043],
+    [-1.005,.940,.043,.928,.062,.904,.049,.883,.033],
+  ], (_,k)=>k===0 ? redHighlight : k>=3 ? redShadow : red);
+
+  shell("Raked smoke windscreen", [
+    [.995,.837,.078,.827,.131,.810,.126,.790,.087],
+    [.880,.954,.081,.920,.131,.874,.134,.837,.092],
+    [.749,1.051,.076,1.027,.111,.977,.126,.885,.094],
+    [.625,1.068,.058,1.050,.091,1.008,.113,.907,.077],
+  ], (i,k)=>k===0 ? "#48677b" : i===0 && k===1 ? "#334d60" : "#25384a");
+
+  // Rake the visible fork into the upper triple clamp; floating calipers and
+  // face hardware do not alter the steering or ground contact.
+  for (const s of [-1,1]) {
+    taperedTube(body,.646,.905,s*.084,.735,.549,s*.088,.038,.033,"#c29646",8);
+    taperedTube(body,.733,.557,s*.088,.801,.315,s*.093,.026,.026,steel,8);
+    box(body,.096,.091,.057,"#5c503d",.688,.338,s*.096,0,0,-.20);
+    box(body,.058,.067,.041,"#9f8761",.701,.352,s*.123,0,0,-.16);
+    tube(body,.763,.514,s*.093,.692,.391,s*.103,.009,carbon,5);
+    tube(body,.589,.839,s*.137,-.092,.541,s*.152,.035,"#475461",6);
+    tube(body,-.764,.302,s*.100,-.123,.452,s*.105,.039,"#383e49",6);
+    tube(body,-.599,.806,s*.079,-.111,.531,s*.104,.024,"#515b65",6);
+    cylZ(body,.054,.047,steel,-.159,.456,s*.123,8);
+    cylZ(body,.086,.057,"#505a65",-.049,.442,s*.150,10);
+    cylZ(body,.047,.015,"#646f79",-.049,.444,s*.184,9);
+    box(body,.106,.032,.060,"#a1a9ae",-.216,.448,s*.216,0,0,.08);
+    box(body,.105,.027,.042,carbon,-.222,.458,s*.216);
+
+    tube(body,.596,.931,s*.066,.366,.996,s*.203,.020,carbon,7);
+    tube(body,.366,.996,s*.203,.198,1.016,s*.233,.015,carbon,7);
+    tube(body,.219,1.013,s*.221,.153,1.025,s*.293,.024,"#171b21",7);
+    tube(body,.236,1.009,s*.213,.214,1.017,s*.295,.009,steel,5);
+    tube(body,.835,.913,s*.122,.816,1.015,s*.277,.012,carbon,5);
+    box(body,.115,.051,.047,carbon,.801,1.036,s*.284,0,s*.37,.14);
+
+    // Side vents and livery hug the faceted nose rather than bolted-on wings.
+    panel(body,"Recessed radiator inlet",carbon,
+      [[.653,.704,s*.216],[.468,.721,s*.224],[.271,.668,s*.218],[.318,.589,s*.188],[.565,.626,s*.206]],[0,0,s]).castShadow=false;
+    panel(body,"Radiator inner facet","#414b58",
+      [[.606,.689,s*.220],[.478,.703,s*.228],[.396,.688,s*.224],[.482,.676,s*.220]],[0,0,s]).castShadow=false;
+    panel(body,"Fairing slash","#eee9df",
+      [[.605,.601,s*.203],[.307,.553,s*.194],[.196,.488,s*.171],[.381,.521,s*.187],[.569,.566,s*.201]],[0,0,s]).castShadow=false;
+    panel(body,"Lime fairing pinstripe","#80b64c",
+      [[.565,.563,s*.201],[.381,.518,s*.187],[.201,.483,s*.174],[.237,.473,s*.172],[.387,.502,s*.184]],[0,0,s]).castShadow=false;
+
+    noseInset("Cutback headlamp bezel","#303846",[[.736,.029],[.797,.193],[.763,.220],[.686,.164],[.663,.035]],s,.007);
+    noseInset("Inset headlamp lens","#d6e4eb",[[.728,.042],[.782,.189],[.755,.207],[.699,.157],[.679,.045]],s,.010);
+    noseInset("Headlamp eyebrow","#f4f0e5",[[.728,.043],[.785,.189],[.756,.209],[.765,.187],[.720,.045]],s,.014);
+    box(body,.036,.023,.06,"#efae55",.901,.696,s*.198,0,s*.31,-.15);
+  }
+
+  // Real gap above the tire, wrapped solid fender, not a second torus.
+  for (let i=0;i<8;i++){
+    const at = (j,s) => {
+      const a=.50+j*.205;
+      const w=.054+.043*Math.sin(j/8*Math.PI);
+      return [.80+Math.cos(a)*.329,.30+Math.sin(a)*.329,s*w];
+    };
+    panel(body,"Front fender",i>1&&i<6?redHighlight:red,[at(i,-1),at(i,1),at(i+1,1),at(i+1,-1)],[Math.cos(.50+i*.205),1,0]);
+  }
+  fender(body,-.78,.30,.322,carbon,{arc:1.06,start:.91,tubeR:.014,widthScale:4.4});
+  box(body,.235,.179,.24,"#353e48",-.048,.43,0);
+  for(let i=0;i<3;i++) box(body,.213,.017,.266,"#596270",-.050,.378+i*.048,0);
+  tube(body,-.058,.416,-.105,-.762,.355,-.105,.013,"#343e49",6);
+  tube(body,-.060,.350,-.105,-.766,.237,-.105,.013,"#343e49",6);
+  tube(body,.253,.394,.132,-.077,.311,.165,.026,"#8d7e66",7);
+  taperedTube(body,-.080,.339,.194,-.534,.477,.202,.034,.059,steel,9);
+  taperedTube(body,-.534,.477,.202,-.615,.503,.202,.059,.042,carbon,8);
+
+  // Lens finishes are also lit by the existing two-wheel night rig.
+  box(body,.028,.049,.113,"#ee5656",-1.010,.918,0,0,0,.12);
+  box(body,.022,.094,.155,"#353d47",-.975,.788,0,0,0,.28);
+  box(body,.013,.071,.133,"#e4e3d7",-.989,.786,0,0,0,.28);
+  for(const s of [-1,1]) box(body,.026,.022,.045,"#d2994c",-.976,.805,s*.095);
+  kickstand(body,ctx,-.1,.34,-.12,-.26,.02,-.3,.02,STEEL);
+
+  // Material colors are baked per vertex. Batch only rigid meshes inside
+  // each existing group, so the wheels and kickstand still animate normally.
+  function batchRigidParts(parent, name) {
+    const bins=new Map();
+    const pos=new THREE.Vector3(), n=new THREE.Vector3();
+    const tint=new THREE.Color(), normalFrame=new THREE.Matrix3();
+    const recycled=new Set();
+    for (const mesh of [...parent.children]) {
+      if (!mesh.isMesh || !mesh.visible || Array.isArray(mesh.material) || mesh.material.map) continue;
+      const material=mesh.material;
+      const key=[mesh.castShadow,mesh.receiveShadow,material.side].join();
+      if (!bins.has(key)) bins.set(key,{p:[],n:[],c:[],cast:mesh.castShadow,receive:mesh.receiveShadow,side:material.side});
+      const bin=bins.get(key), geom=mesh.geometry;
+      const verts=geom.attributes.position, normals=geom.attributes.normal, colors=geom.attributes.color;
+      const indices=geom.index;
+      const count=indices ? indices.count : verts.count;
+      mesh.updateMatrix(); normalFrame.getNormalMatrix(mesh.matrix);
+      for(let i=0;i<count;i++){
+        const id=indices ? indices.getX(i) : i;
+        pos.fromBufferAttribute(verts,id).applyMatrix4(mesh.matrix);
+        n.fromBufferAttribute(normals,id).applyNormalMatrix(normalFrame);
+        tint.copy(material.color);
+        if(material.vertexColors && colors) {
+          tint.r*=colors.getX(id);tint.g*=colors.getY(id);tint.b*=colors.getZ(id);
+        }
+        bin.p.push(pos.x,pos.y,pos.z);bin.n.push(n.x,n.y,n.z);bin.c.push(tint.r,tint.g,tint.b);
+      }
+      mesh.removeFromParent();geom.dispose();recycled.add(material);
+    }
+    for (const {p,n,c,cast,receive,side} of bins.values()) {
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
+      geo.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));
+      geo.setAttribute("color",new THREE.Float32BufferAttribute(c,3));
+      const mesh=addMesh(parent,geo,mat("#ffffff",{side,vertexColors:true}));
+      mesh.name=name;mesh.castShadow=cast;mesh.receiveShadow=receive;
+    }
+    for(const material of recycled) material.dispose();
+  }
+  batchRigidParts(body,"Ninja bodywork");
+  for(const wheel of wheels) batchRigidParts(wheel.mesh,"Ninja rotating wheel");
 }
 
 function buildDirtBike(body, wheels) {
@@ -791,6 +948,563 @@ function buildSeaplane(body, rotors) {
   }
 }
 
+// ------------------------------------------------------------ small planes
+// Landplanes + one amphibian, same chibi scale as the seaplane
+// (length ~3-4.3, span ~3.4-5.0). Propellers join ctx.rotors (axis "x").
+
+function planeProp(body, rotors, x, y, z, { r = 0.6, blades = 2, tip = "#f2b705", spinner = null } = {}) {
+  const prop = new THREE.Group();
+  prop.position.set(x, y, z);
+  body.add(prop);
+  for (let i = 0; i < blades; i++) {
+    const blade = new THREE.Group();
+    blade.rotation.x = (i / blades) * Math.PI * 2 + 0.5;
+    prop.add(blade);
+    box(blade, 0.035, r, 0.13, "#2b2f36", 0, r * 0.52, 0);
+    if (tip) box(blade, 0.04, r * 0.22, 0.135, tip, 0, r * 0.92, 0);
+  }
+  if (spinner) {
+    const geo = new THREE.ConeGeometry(0.11, 0.32, 10);
+    geo.rotateZ(-Math.PI / 2);
+    addMesh(prop, geo, mat(spinner), 0.1, 0, 0);
+  } else {
+    cylX(prop, 0.07, 0.12, STEEL, 0.02, 0, 0, 8);
+  }
+  rotors.push({ group: prop, axis: "x", speed: 30 });
+  return prop;
+}
+
+function planeWing(body, { x, y, span, chord, color, tip = null, dihedral = 0.05, thick = 0.08 }) {
+  for (const s of [-1, 1]) {
+    box(body, chord, thick, span / 2, color, x, y + Math.abs(dihedral) * span * 0.22, s * span / 4, s * -dihedral, 0, 0);
+    if (tip) {
+      box(body, chord * 0.98, thick * 1.05, 0.44, tip,
+        x, y + Math.abs(dihedral) * span * 0.44, s * (span / 2 - 0.22), s * -dihedral, 0, 0);
+    }
+    // aileron hint along the trailing edge
+    box(body, chord * 0.3, thick * 0.5, span * 0.34, color,
+      x - chord * 0.38, y + Math.abs(dihedral) * span * 0.3, s * span * 0.31, s * -dihedral, 0, 0);
+  }
+}
+
+function planeTail(body, { x, y, finH, finColor, rudder = null, stabSpan, stabColor, finChord = 0.58 }) {
+  profile(body, [
+    [x + finChord * 0.55, y - 0.04], [x + finChord * 0.05, y + finH],
+    [x - finChord * 0.5, y + finH * 0.94], [x - finChord * 0.52, y - 0.06],
+  ], 0.09, finColor, { taper: 0 });
+  if (rudder) {
+    profile(body, [
+      [x - finChord * 0.18, y + finH * 0.9], [x - finChord * 0.5, y + finH * 0.92],
+      [x - finChord * 0.52, y], [x - finChord * 0.2, y],
+    ], 0.11, rudder, { taper: 0 });
+  }
+  box(body, 0.44, 0.055, stabSpan, stabColor, x - 0.06, y + 0.03, 0);
+  for (const s of [-1, 1]) box(body, 0.44, 0.06, 0.26, finColor, x - 0.06, y + 0.03, s * (stabSpan / 2 - 0.13));
+}
+
+function planeWheel(body, ctx, x, z, r, width = 0.15) {
+  const tex = createWheelTexture("#565e68", true);
+  ctx.textures.push(tex);
+  const pivot = new THREE.Group();
+  pivot.position.set(x, r, z);
+  body.add(pivot);
+  const mesh = createCarWheel(r, width, mat("#17191f"), mat(tex));
+  pivot.add(mesh);
+  ctx.wheels.push({ pivot, mesh, isFront: false, radius: r });
+  return pivot;
+}
+
+/** Gear leg: strut from fuselage down to a wheel, optional wheel pant. */
+function gearLeg(body, ctx, { x, z, r, topX, topY, topZ, pant = null, width = 0.15 }) {
+  tube(body, topX, topY, topZ, x, r + 0.04, z, 0.032, STEEL);
+  planeWheel(body, ctx, x, z, r, width);
+  if (pant) {
+    profile(body, [
+      [x + r * 1.3, r + 0.02], [x + r * 0.65, r * 1.72], [x - r * 0.85, r * 1.66],
+      [x - r * 1.5, r + 0.05], [x - r * 0.4, r * 0.6],
+    ], width + 0.05, pant, { z, taper: 0.12 });
+  }
+}
+
+// Polish details shared by the small planes.
+function navLights(body, x, y, halfSpan) {
+  box(body, 0.09, 0.06, 0.07, "#d8232a", x, y, -halfSpan); // port red
+  box(body, 0.09, 0.06, 0.07, "#2ea84e", x, y, halfSpan); // starboard green
+}
+function antennaWire(body, mastX, mastY, finX, finY) {
+  tube(body, mastX, mastY, 0, mastX - 0.03, mastY + 0.16, 0, 0.011, DARK);
+  tube(body, mastX - 0.03, mastY + 0.16, 0, finX, finY, 0, 0.0045, DARK);
+}
+function doorOutline(body, x, y, w, h, z, color = "#4a5058") {
+  box(body, w, 0.014, 0.01, color, x, y + h / 2, z);
+  box(body, w, 0.014, 0.01, color, x, y - h / 2, z);
+  box(body, 0.014, h, 0.01, color, x - w / 2, y, z);
+  box(body, 0.014, h, 0.01, color, x + w / 2, y, z);
+  box(body, 0.1, 0.022, 0.02, color, x - w / 2 + 0.1, y + 0.02, z); // handle
+}
+
+function buildSkyhawk(body, ctx) {
+  const white = "#f2f0e8";
+  const blue = "#28518f";
+  profile(body, [
+    [1.72, 0.78], [1.66, 1.05], [1.15, 1.16], [0.72, 1.34], [-0.25, 1.34],
+    [-1.1, 1.18], [-1.88, 1.08], [-1.92, 0.92], [-1.0, 0.72], [0.4, 0.56], [1.45, 0.58],
+  ], 0.72, white, { taper: 0.18, crown: 0.05 });
+  profile(body, [[1.68, 0.82], [0.4, 0.9], [-1.86, 1.0], [-1.88, 0.9], [0.2, 0.76], [1.5, 0.72]], 0.75, blue, { taper: 0.12, crown: 0 });
+  profile(body, [[1.02, 1.14], [0.7, 1.33], [0.05, 1.33], [0.05, 1.1]], 0.76, GLASS, { taper: 0.2, crown: 0.03 });
+  for (const s of [-1, 1]) {
+    box(body, 0.4, 0.28, 0.03, GLASS, -0.32, 1.18, s * 0.37);
+    box(body, 0.3, 0.24, 0.03, GLASS, -0.78, 1.14, s * 0.35);
+  }
+  profile(body, [[1.74, 0.76], [1.68, 1.06], [1.3, 1.14], [1.3, 0.62]], 0.66, blue, { taper: 0.2, crown: 0.04 });
+  planeProp(body, ctx.rotors, 1.86, 0.92, 0, { r: 0.58, spinner: blue });
+  planeWing(body, { x: 0.28, y: 1.42, span: 4.4, chord: 0.78, color: white, tip: blue });
+  box(body, 0.82, 0.09, 0.78, white, 0.28, 1.44, 0);
+  for (const s of [-1, 1]) {
+    tube(body, 0.55, 0.66, s * 0.3, 0.42, 1.4, s * 1.35, 0.026, STEEL);
+    tube(body, -0.05, 0.66, s * 0.3, 0.1, 1.4, s * 1.35, 0.026, STEEL);
+  }
+  planeTail(body, { x: -1.78, y: 1.02, finH: 0.58, finColor: blue, rudder: white, stabSpan: 1.55, stabColor: white });
+  gearLeg(body, ctx, { x: 1.28, z: 0, r: 0.17, topX: 1.32, topY: 0.62, topZ: 0, pant: blue });
+  for (const s of [-1, 1]) {
+    gearLeg(body, ctx, { x: 0.02, z: s * 0.54, r: 0.21, topX: 0.1, topY: 0.62, topZ: s * 0.3, pant: blue });
+    doorOutline(body, 0.32, 1.0, 0.78, 0.72, s * 0.375);
+    box(body, 0.2, 0.035, 0.12, STEEL, -0.18, 0.6, s * 0.4); // cabin step
+  }
+  navLights(body, 0.28, 1.52, 2.18);
+  box(body, 0.05, 0.09, 0.3, "#ffe9a8", 0.68, 1.46, -0.85); // landing light
+  tube(body, 0.55, 1.38, -1.5, 0.72, 1.3, -1.5, 0.014, STEEL); // pitot
+  tube(body, 1.45, 0.66, 0.24, 1.3, 0.5, 0.3, 0.032, "#3a4048"); // exhaust
+  antennaWire(body, -0.35, 1.36, -1.82, 1.58);
+  box(body, 0.22, 0.06, 0.1, white, -1.82, 1.34, 0); // fin stripe
+}
+
+function buildSuperCub(body, ctx) {
+  const yellow = "#f2b705";
+  const black = "#1e2128";
+  // Taildragger stance: nose high, tail low.
+  profile(body, [
+    [1.62, 0.92], [1.56, 1.22], [1.05, 1.34], [0.6, 1.52], [-0.3, 1.44],
+    [-1.15, 1.05], [-1.72, 0.82], [-1.74, 0.66], [-0.9, 0.62], [0.5, 0.66], [1.4, 0.74],
+  ], 0.66, yellow, { taper: 0.18, crown: 0.05 });
+  profile(body, [[1.58, 0.98], [0.3, 1.06], [-1.66, 0.8], [-1.68, 0.7], [0.2, 0.88], [1.42, 0.86]], 0.69, black, { taper: 0.12, crown: 0 });
+  profile(body, [[0.95, 1.3], [0.58, 1.5], [-0.15, 1.44], [-0.15, 1.18]], 0.7, GLASS, { taper: 0.2, crown: 0.03 });
+  for (const s of [-1, 1]) box(body, 0.36, 0.3, 0.03, GLASS, -0.42, 1.28, s * 0.34);
+  profile(body, [[1.64, 0.9], [1.58, 1.24], [1.24, 1.3], [1.24, 0.76]], 0.6, yellow, { taper: 0.2, crown: 0.04 });
+  box(body, 0.3, 0.1, 0.4, black, 1.45, 1.3, 0); // anti-glare / cowl top
+  planeProp(body, ctx.rotors, 1.76, 1.06, 0, { r: 0.56 });
+  planeWing(body, { x: 0.3, y: 1.56, span: 4.2, chord: 0.8, color: yellow, tip: black });
+  box(body, 0.84, 0.09, 0.7, yellow, 0.3, 1.58, 0);
+  for (const s of [-1, 1]) {
+    tube(body, 0.6, 0.72, s * 0.28, 0.48, 1.52, s * 1.3, 0.026, black);
+    tube(body, -0.02, 0.72, s * 0.28, 0.12, 1.52, s * 1.3, 0.026, black);
+    // splayed bush gear with big tundra tires
+    tube(body, 0.72, 0.7, s * 0.26, 0.52, 0.34, s * 0.56, 0.034, yellow);
+    tube(body, 0.18, 0.68, s * 0.26, 0.52, 0.34, s * 0.56, 0.034, yellow);
+    planeWheel(body, ctx, 0.52, s * 0.58, 0.3, 0.26);
+  }
+  planeTail(body, { x: -1.6, y: 0.78, finH: 0.52, finColor: yellow, rudder: black, stabSpan: 1.45, stabColor: yellow });
+  tube(body, -1.58, 0.66, 0, -1.62, 0.12, 0, 0.026, STEEL);
+  planeWheel(body, ctx, -1.62, 0, 0.1, 0.09);
+  // lightning bolt cheatline, jury struts, door split, tail brace wires
+  for (const s of [-1, 1]) {
+    box(body, 0.8, 0.08, 0.02, black, 0.62, 0.96, s * 0.345, 0, 0, 0.16);
+    box(body, 0.65, 0.08, 0.02, black, -0.05, 0.9, s * 0.345, 0, 0, -0.1);
+    tube(body, 0.48, 1.52, s * 1.3, 0.4, 1.18, s * 0.82, 0.014, black);
+    tube(body, 0.12, 1.52, s * 1.3, 0.18, 1.18, s * 0.82, 0.014, black);
+    box(body, 0.03, 0.52, 0.02, black, 0.08, 1.3, s * 0.345); // door split
+    tube(body, -1.62, 1.24, 0, -1.68, 0.84, s * 0.66, 0.01, black);
+    box(body, 0.3, 0.16, 0.2, black, 0.45, 0.52, s * 0.48, 0, 0, 0.5); // bungee cover
+  }
+  navLights(body, 0.3, 1.66, 2.08);
+  antennaWire(body, -0.5, 1.42, -1.64, 1.28);
+}
+
+function buildPitts(body, ctx) {
+  const red = "#c22222";
+  const white = "#f6f2ea";
+  profile(body, [
+    [1.45, 0.72], [1.4, 1.02], [0.9, 1.12], [0.45, 1.2], [-0.35, 1.14],
+    [-1.25, 0.98], [-1.58, 0.9], [-1.6, 0.74], [-0.8, 0.6], [0.5, 0.52], [1.28, 0.56],
+  ], 0.62, red, { taper: 0.2, crown: 0.06 });
+  profile(body, [[1.42, 0.78], [0.2, 0.86], [-1.54, 0.92], [-1.56, 0.82], [0.1, 0.72], [1.3, 0.68]], 0.65, white, { taper: 0.12, crown: 0 });
+  // bubble canopy
+  profile(body, [[0.52, 1.12], [0.28, 1.38], [-0.42, 1.36], [-0.62, 1.1]], 0.52, GLASS, { taper: 0.3, crown: 0.08 });
+  profile(body, [[1.48, 0.7], [1.42, 1.04], [1.05, 1.1], [1.05, 0.58]], 0.58, red, { taper: 0.2, crown: 0.04 });
+  planeProp(body, ctx.rotors, 1.6, 0.88, 0, { r: 0.6, spinner: white });
+  // staggered biplane wings, white tips + red sunburst stripes
+  planeWing(body, { x: 0.48, y: 1.5, span: 3.4, chord: 0.62, color: red, tip: white, dihedral: 0.02 });
+  planeWing(body, { x: 0.24, y: 0.8, span: 3.2, chord: 0.62, color: red, tip: white, dihedral: 0.06 });
+  box(body, 0.66, 0.08, 0.62, red, 0.48, 1.52, 0);
+  for (const s of [-1, 1]) {
+    for (const z of [0.55, 1.25]) {
+      tube(body, 0.62, 0.86, s * z, 0.78, 1.46, s * z, 0.022, white);
+      tube(body, 0.02, 0.86, s * z, 0.2, 1.46, s * z, 0.022, white);
+      tube(body, 0.62, 0.86, s * z, 0.2, 1.46, s * z, 0.012, DARK); // flying wire
+    }
+    tube(body, 0.3, 1.18, s * 0.2, 0.55, 1.48, s * 0.3, 0.024, red); // cabane
+    gearLeg(body, ctx, { x: 0.55, z: s * 0.5, r: 0.22, topX: 0.45, topY: 0.62, topZ: s * 0.26, pant: red });
+  }
+  planeTail(body, { x: -1.48, y: 0.86, finH: 0.5, finColor: red, rudder: white, stabSpan: 1.3, stabColor: red });
+  tube(body, -1.5, 0.72, 0, -1.54, 0.1, 0, 0.024, STEEL);
+  planeWheel(body, ctx, -1.54, 0, 0.09, 0.08);
+  // sunburst stripes on the upper wing, checker rudder, canopy frame
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      box(body, 0.6, 0.02, 0.14, white, 0.48, 1.56, s * (0.55 + i * 0.42), 0, s * (0.35 - i * 0.12), 0);
+    }
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
+      if ((r + c) % 2) box(body, 0.11, 0.13, 0.02, red, -1.62 + c * 0.12, 1.02 + r * 0.14, s * 0.06);
+    }
+    tube(body, 1.25, 0.62, s * 0.24, 1.05, 0.48, s * 0.3, 0.03, "#3a4048"); // exhaust
+    box(body, 0.5, 0.07, 0.02, white, 0.55, 0.34, s * 0.6, 0, 0, 0.06); // pant stripe
+  }
+  box(body, 0.06, 0.05, 0.5, red, 0.3, 1.4, 0); // canopy frame
+  navLights(body, 0.48, 1.56, 1.68);
+}
+
+function buildCropDuster(body, ctx) {
+  const yellow = "#f2c018";
+  const blue = "#1d4e89";
+  profile(body, [
+    [1.85, 0.8], [1.78, 1.12], [1.2, 1.24], [0.55, 1.3], [0.1, 1.62],
+    [-0.55, 1.58], [-1.3, 1.2], [-1.95, 1.08], [-1.98, 0.9], [-1.0, 0.72], [0.6, 0.58], [1.6, 0.6],
+  ], 0.7, yellow, { taper: 0.16, crown: 0.05 });
+  profile(body, [[1.8, 0.84], [0.4, 0.92], [-1.92, 1.02], [-1.94, 0.9], [0.3, 0.78], [1.62, 0.74]], 0.73, blue, { taper: 0.12, crown: 0 });
+  // hopper ahead of the high cockpit
+  profile(body, [[0.95, 1.2], [0.62, 1.46], [0.18, 1.44], [0.18, 1.2]], 0.6, blue, { taper: 0.15, crown: 0.03 });
+  profile(body, [[0.14, 1.34], [-0.05, 1.6], [-0.52, 1.56], [-0.6, 1.3]], 0.58, GLASS, { taper: 0.22, crown: 0.04 });
+  profile(body, [[1.88, 0.78], [1.8, 1.14], [1.42, 1.22], [1.42, 0.64]], 0.64, yellow, { taper: 0.2, crown: 0.04 });
+  for (const s of [-1, 1]) {
+    tube(body, 1.55, 0.72, s * 0.3, 1.3, 0.58, s * 0.36, 0.035, "#3a4048"); // turboprop exhaust
+    box(body, 0.34, 0.26, 0.03, GLASS, -0.78, 1.32, s * 0.34);
+  }
+  planeProp(body, ctx.rotors, 2.0, 0.96, 0, { r: 0.66, blades: 3, spinner: blue });
+  planeWing(body, { x: 0.15, y: 0.74, span: 4.6, chord: 0.85, color: yellow, tip: blue, dihedral: 0.04 });
+  // spray boom behind the trailing edge with nozzle ticks
+  tube(body, -0.62, 0.6, -2.0, -0.62, 0.6, 2.0, 0.024, STEEL);
+  for (let i = 0; i < 11; i++) {
+    box(body, 0.05, 0.12, 0.04, blue, -0.62, 0.52, -1.9 + i * 0.38);
+  }
+  for (const s of [-1, 1]) {
+    tube(body, -0.3, 0.72, s * 0.3, -0.62, 0.62, s * 1.2, 0.02, STEEL);
+    gearLeg(body, ctx, { x: 0.62, z: s * 0.62, r: 0.28, topX: 0.5, topY: 0.66, topZ: s * 0.3, width: 0.2 });
+  }
+  planeTail(body, { x: -1.84, y: 1.0, finH: 0.66, finColor: blue, rudder: yellow, stabSpan: 1.6, stabColor: yellow });
+  tube(body, -1.86, 0.88, 0, -1.9, 0.12, 0, 0.026, STEEL);
+  planeWheel(body, ctx, -1.9, 0, 0.11, 0.09);
+  // hopper lid, pump windmill, beacon, GPS dome, wing walks
+  box(body, 0.5, 0.06, 0.44, yellow, 0.42, 1.47, 0);
+  cylZ(body, 0.09, 0.08, blue, 0.42, 1.52, 0, 10).rotation.x = Math.PI / 2;
+  const pump = new THREE.Group();
+  pump.position.set(-0.15, 0.42, 0);
+  body.add(pump);
+  for (let i = 0; i < 4; i++) box(pump, 0.03, 0.3, 0.09, STEEL, 0, 0, 0, (i / 4) * Math.PI * 2, 0, 0);
+  ctx.rotors.push({ group: pump, axis: "x", speed: 18 });
+  tube(body, -0.15, 0.58, 0, -0.15, 0.46, 0, 0.025, STEEL);
+  box(body, 0.09, 0.09, 0.09, "#d8232a", -1.88, 1.7, 0); // beacon
+  addMesh(body, new THREE.SphereGeometry(0.09, 10, 8), mat("#f6f2ea"), -0.85, 1.42, 0);
+  for (const s of [-1, 1]) {
+    box(body, 0.6, 0.02, 0.5, DARK, 0.12, 0.8, s * 0.62); // wing walk
+    doorOutline(body, -0.35, 1.26, 0.48, 0.54, s * 0.355);
+  }
+  navLights(body, 0.15, 0.86, 2.28);
+}
+
+/**
+ * Closed faceted skins for hand-shaped vehicles. Each station describes the
+ * actual cross section; paint bands share that skin, rather than sitting on
+ * oversized blocks that change the silhouette or obscure the glass.
+ */
+function aircraftSkin(parent, name, rings, paint, reverse = false) {
+  const vertices = [], rgb = [], indices = [];
+  const shadeCache = new Map();
+  const emit = (points, color) => {
+    if (!shadeCache.has(color)) shadeCache.set(color, new THREE.Color(color));
+    const c = shadeCache.get(color);
+    const base = vertices.length / 3;
+    for (const p of points) {
+      vertices.push(...p);
+      rgb.push(c.r, c.g, c.b);
+    }
+    for (let j = 1; j < points.length - 1; j++) {
+      if (reverse) indices.push(base, base + j + 1, base + j);
+      else indices.push(base, base + j, base + j + 1);
+    }
+  };
+  const end = rings.length - 1, size = rings[0].length;
+  for (let i = 0; i < end; i++) for (let k = 0; k < size; k++) {
+    const n = (k + 1) % size;
+    emit([rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n]], paint(i, k));
+  }
+  emit(rings[0], paint(0, 0));
+  emit([...rings[end]].reverse(), paint(end - 1, 0));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = addMesh(parent, geo, mat("#ffffff", { vertexColors: true }));
+  mesh.name = name;
+  return mesh;
+}
+
+// Edge profile travels from leading edge, over the upper airfoil, then back
+// under the tip. A single continuous mesh per wing carries the full livery.
+function heroAirfoil(parent, name, stations, side, paint, vertical = false) {
+  const rings = stations.map(([span, lead, trail, center, half]) => {
+    const chord = lead - trail;
+    return [[1,0],[0.77,1],[0.38,0.73],[0,0],[0.42,-0.52],[0.82,-0.7]].map(([u,v]) =>
+      vertical ? [trail + u * chord, span, center + half * v] :
+        [trail + u * chord, center + half * v, side * span]);
+  });
+  return aircraftSkin(parent, name, rings, paint, !vertical && side > 0);
+}
+
+function aircraftOval([x, mid, width, top, bottom], steps = 12) {
+  return Array.from({length: steps}, (_, k) => {
+    const angle = (k / steps) * Math.PI * 2;
+    const y = Math.cos(angle);
+    return [x, mid + y * (y > 0 ? top : bottom), width * Math.sin(angle)];
+  });
+}
+
+// Project windows and painted lettering onto the existing side panel. The
+// side coordinates are independent of viewing angle and never float.
+function aircraftSideDecal(parent, shell, side, texture, [left, right, bottom, top]) {
+  const caster = new THREE.Raycaster();
+  caster.ray.direction.set(0, 0, -side);
+  const pos = [], uv = [], index = [];
+  const columns = 10, rows = 5;
+  for (let row = 0; row <= rows; row++) for (let col = 0; col <= columns; col++) {
+    const u = col / columns, v = row / rows;
+    const x = THREE.MathUtils.lerp(left, right, u), y = THREE.MathUtils.lerp(bottom, top, v);
+    caster.ray.origin.set(x, y, 4 * side);
+    const hit = caster.intersectObject(shell, false)[0];
+    if (!hit) return;
+    pos.push(x, y, hit.point.z + side * 0.004);
+    uv.push(side > 0 ? u : 1 - u, v);
+    if (row && col) {
+      const a = row * (columns + 1) + col;
+      index.push(a, a - 1, a - columns - 2, a, a - columns - 2, a - columns - 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(side > 0 ? index : index.reverse());
+  geo.computeVertexNormals();
+  const graphic = addMesh(parent, geo, mat(texture, { alphaTest: 0.45, side: THREE.DoubleSide }));
+  graphic.castShadow = false;
+}
+
+function buildGoose(body, ctx) {
+  const cream = ctx.color || "#f0ece2";
+  const ink = "#14374a", teal = "#276773", orange = "#d97a39";
+  const sides = [
+    // x, half beam, crown, stripe crest, chine, keel. The jump between
+    // x=0.13 and x=0.08 models the actual bottom step of the flying boat.
+    [2.06,0.055,0.93,0.82,0.76,0.73], [1.91,0.24,1.04,0.89,0.72,0.58],
+    [1.54,0.385,1.14,0.94,0.65,0.46], [1.02,0.455,1.215,1.0,0.63,0.4],
+    [0.73,0.47,1.49,1.04,0.63,0.39], [0.34,0.47,1.53,1.05,0.63,0.39],
+    [0.13,0.465,1.525,1.05,0.63,0.39], [0.08,0.46,1.52,1.05,0.64,0.52],
+    [-0.51,0.44,1.48,1.08,0.73,0.6], [-0.98,0.34,1.395,1.095,0.8,0.72],
+    [-1.53,0.22,1.28,1.10,0.91,0.86], [-2.10,0.07,1.15,1.08,1.0,0.96],
+  ];
+  const rings = sides.map(([x,w,roof,stripe,chine,keel]) => {
+    const half = [[w*0.57,roof-0.025],[w*0.94,stripe+(roof-stripe)*0.37],
+      [w,stripe],[w*0.998,stripe-0.04],[w*0.9,chine]];
+    return [[x,roof,0], ...half.map(([z,y])=>[x,y,z]),
+      [x,keel,0], ...[...half].reverse().map(([z,y])=>[x,y,-z])];
+  });
+  const shell = aircraftSkin(body, "Stepped flying-boat hull", rings, (i,k) => {
+    const panel = Math.min(k, 11-k);
+    if (i === 3 && panel === 0) return "#436a7b"; // sloping windscreen
+    if (i === 3 && panel === 1) return "#284858";
+    if (i === 4 && panel === 1) return "#2b5163"; // pilot side windows
+    return [cream, cream, cream, orange, ink, teal][panel];
+  });
+  tube(body, 1.02,1.22,0, 0.73,1.50,0, 0.016, cream);
+  const titles = signTexture((c,w,h) => {
+    c.fillStyle = "#f6e9cd";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "bold 22px sans-serif";
+    c.fillText("MANGROVE", w/2, h*0.41);
+    c.fillStyle = "#edb981";
+    c.font = "bold 13px sans-serif";
+    c.fillText("AIR CHARTER", w/2, h*0.72);
+  });
+  ctx.textures.push(titles);
+  const wing = [
+    [0,0.82,-0.29,1.545,0.075], [1.62,0.80,-0.27,1.575,0.065],
+    [2.08,0.72,-0.20,1.597,0.058], [2.36,0.60,-0.12,1.609,0.047],
+    [2.48,0.51,0.02,1.61,0.027], [2.5,0.43,0.15,1.61,0.012],
+  ];
+  const stabilizer = [[0,-1.53,-2.12,1.18,0.045],[0.65,-1.6,-2.13,1.195,0.033],
+    [0.83,-1.69,-2.10,1.205,0.028],[0.9,-1.78,-2.03,1.205,0.014]];
+  for (const s of [-1, 1]) {
+    aircraftSideDecal(body, shell, s, titles, [-0.98,-0.19,0.843,1.007]);
+    for (const [x,z,y,r] of [[0.03,0.448,1.249,0.10],[-0.35,0.435,1.249,0.10],[-0.71,0.387,1.232,0.087]]) {
+      const bezel = cylZ(body, r, 0.028, "#abc2bf", x, y, s * z, 12);
+      const pane = cylZ(body, r * 0.78, 0.020, "#284858", x, y, s * (z+0.016), 12);
+      // Aft windows follow the tapered cabin, not a parallel slab.
+      if (x < -0.5) { bezel.rotation.y = -s * 0.20; pane.rotation.y = -s * 0.20; }
+    }
+    heroAirfoil(body, "Tapered high wing", wing, s, (i,k) => i >= 2 ? teal : k >= 3 ? "#cad7cc" : cream);
+    heroAirfoil(body, "Rounded tailplane", stabilizer, s, (i,k) => i > 0 ? teal : k < 3 ? cream : "#b4c5c4");
+    const z = s * 1.08;
+    // Concentric cowl and faired nacelle, recessed behind the rotating prop.
+    taperedTube(body, 0.86,1.57,z, 0.18,1.585,z, 0.274,0.172, cream, 12);
+    taperedTube(body, 0.18,1.585,z, -0.39,1.61,z, 0.172,0.048, cream, 12);
+    taperedTube(body, 1.12,1.57,z, 0.86,1.57,z, 0.261,0.279, orange, 12);
+    taperedTube(body, 1.17,1.57,z, 1.12,1.57,z, 0.217,0.261, orange, 12);
+    cylX(body, 0.211, 0.027, "#2e3941", 1.15,1.57,z, 12);
+    planeProp(body, ctx.rotors, 1.24,1.57,z, { r:0.56, blades:3, spinner:ink });
+    tube(body, 0.66,1.33,z, 0.48,1.26,z+s*0.10, 0.038,DARK,8);
+    const floatZ = s * 2.07;
+    const floatRings = [[0.99,0.80,0.03,0.05,0.04],[0.77,0.805,0.136,0.10,0.09],
+      [0.25,0.79,0.16,0.10,0.12],[-0.18,0.785,0.122,0.075,0.08],[-0.62,0.785,0.039,0.034,0.034]]
+      .map(station => aircraftOval(station, 8).map(([x,y,z]) => [x,y,z+floatZ]));
+    aircraftSkin(body, "Outrigger float", floatRings, (_,k) => k < 2 || k > 5 ? cream : teal);
+    tube(body,0.66,0.89,floatZ, 0.64,1.58,s*2.01, 0.033,ink);
+    tube(body,-0.11,0.85,floatZ, -0.06,1.58,s*2.01, 0.03,ink);
+    tube(body,0.58,0.90,floatZ, -0.06,1.57,s*2.01, 0.014,STEEL);
+    gearLeg(body, ctx, { x:0.55,z:s*0.56,r:0.2,topX:0.6,topY:0.62,topZ:s*0.38 });
+    box(body, 0.08,0.043,0.072, s<0 ? "#dc333a" : "#54bd77", 0.48,1.607,s*2.48);
+  }
+  heroAirfoil(body, "Swept flying-boat fin", [
+    [1.07,-1.17,-2.16,0,0.074], [1.39,-1.54,-2.18,0,0.065],
+    [1.76,-1.75,-2.17,0,0.045], [1.84,-1.87,-2.10,0,0.024],
+  ], 1, (i,k) => i===2 ? orange : k===2 || k===3 ? teal : cream, true);
+  box(body,0.20,0.045,0.07,STEEL, 1.74,1.085,0);
+  tube(body, -1.95,0.95,0, -1.98,0.12,0, 0.026,STEEL);
+  planeWheel(body, ctx, -1.98, 0, 0.11, 0.09);
+}
+
+function buildMustang(body, ctx) {
+  const silver = ctx.color || "#c9ced6";
+  const red = "#a92b29", ivory = "#f4ead4", charcoal = "#37404a";
+  const metal = "#a6aeb9";
+  const shape = [
+    [1.92,0.91,0.175,0.163,0.178], [1.76,0.91,0.247,0.229,0.253],
+    [1.62,0.9,0.286,0.254,0.292], [1.49,0.9,0.303,0.271,0.31],
+    [0.92,0.91,0.323,0.294,0.323], [0.42,0.92,0.329,0.31,0.337],
+    [-0.16,0.94,0.316,0.303,0.342], [-0.73,0.925,0.237,0.238,0.285],
+    [-1.26,0.932,0.147,0.151,0.195], [-1.68,0.925,0.094,0.121,0.118],
+    [-2.01,0.915,0.043,0.064,0.073],
+  ];
+  const shell = aircraftSkin(body, "Tapered aluminum monocoque", shape.map(q => aircraftOval(q)), (i,k) => {
+    if (i === 0) return red;
+    if (i === 1 || i === 2) return (i+k) % 2 === 0 ? red : ivory;
+    if (i < 5 && (k === 0 || k === 11)) return "#4d533e"; // anti-glare panel
+    return k >= 4 && k <= 7 ? metal : silver;
+  });
+  const canopy = [
+    [0.48,1.19,0.155,0.027,0.012], [0.26,1.227,0.198,0.178,0.042],
+    [0.06,1.24,0.229,0.252,0.065], [-0.26,1.219,0.222,0.257,0.057],
+    [-0.58,1.182,0.176,0.178,0.052], [-0.81,1.137,0.101,0.052,0.027],
+  ];
+  aircraftSkin(body, "Bubble canopy and fitted sill", canopy.map(q => aircraftOval(q)), (i,k) => {
+    if (k >= 4 && k <= 7) return silver;
+    if (i === 0) return "#2b495f"; // separate forward windshield
+    return ["#6993ad","#52748c","#395269","#24394d","#233449","#334b60"][Math.min(k,11-k)];
+  });
+  for (const s of [-1, 1]) {
+    const frame = [[0.26,1.402,0],[0.26,1.378,s*0.10],[0.26,1.317,s*0.172],[0.26,1.232,s*0.20]];
+    for (let i=0;i<frame.length-1;i++) tube(body,...frame[i],...frame[i+1],0.011,silver);
+    for (let i=0;i<6;i++) {
+      const x=1.405-i*0.115;
+      tube(body,x+0.03,1.014,s*0.278,x-0.072,0.979,s*(0.307+i*0.0023),0.025,DARK,7);
+    }
+  }
+  planeProp(body, ctx.rotors, 2.00,0.91,0, { r:0.72,blades:4,spinner:red });
+  const wing = [
+    [0,0.82,-0.98,0.737,0.079], [0.45,0.82,-0.80,0.748,0.073],
+    [1.10,0.71,-0.58,0.785,0.058], [1.26,0.67,-0.532,0.796,0.054],
+    [1.46,0.62,-0.474,0.808,0.048], [1.58,0.60,-0.437,0.815,0.043],
+    [1.90,0.52,-0.333,0.835,0.032], [2.08,0.43,-0.253,0.847,0.025],
+    [2.15,0.26,-0.143,0.852,0.014],
+  ];
+  const stabilizer = [[0,-1.25,-1.99,0.984,0.040],[0.57,-1.43,-2.03,0.995,0.027],
+    [0.73,-1.52,-1.98,0.999,0.022],[0.81,-1.62,-1.88,1.0,0.010]];
+  const graphic = signTexture((c,w,h) => {
+    c.fillStyle = "#5a2728";
+    c.fillRect(w*0.25,h*0.04,w*0.5,h*0.92);
+    c.fillStyle = ivory;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "italic bold 63px sans-serif";
+    c.fillText("51",w/2,h*0.53);
+  });
+  ctx.textures.push(graphic);
+  for (const s of [-1, 1]) {
+    heroAirfoil(body, "Tapered laminar wing", wing, s, (i,k) => {
+      if (i >= 6) return red;
+      if (i === 2 || i === 4) return ivory;
+      if (i === 3) return charcoal;
+      return k >= 3 ? metal : silver;
+    });
+    heroAirfoil(body, "Tapered elevator", stabilizer, s, (i,k) => i > 1 ? red : k<3 ? silver : metal);
+    aircraftSideDecal(body, shell, s, graphic, [-1.11,-0.60,0.867,1.068]);
+    gearLeg(body, ctx, { x:0.72,z:s*0.64,r:0.26,topX:0.55,topY:0.68,topZ:s*0.42,width:0.17 });
+    const door = [[0.823,0.68],[0.823,0.35],[0.593,0.31],[0.536,0.68]];
+    const doorMesh = profile(body, door, 0.035, metal, { z:s*0.52,taper:0,crown:0 });
+    doorMesh.rotation.x = s * -0.12;
+    box(body,0.065,0.039,0.052,s<0 ? "#e04342" : "#54bd77",0.27,0.856,s*2.14);
+  }
+  // Underbelly intake is a shaped fairing and a dark recessed mouth.
+  const scoop = [[0.04,0.515,0.14,0.11,0.07],[-0.15,0.505,0.206,0.142,0.146],
+    [-0.52,0.513,0.208,0.152,0.152],[-0.81,0.595,0.161,0.146,0.119],
+    [-1.18,0.706,0.078,0.092,0.071]];
+  aircraftSkin(body, "Chin radiator fairing", scoop.map(q => aircraftOval(q)), () => metal);
+  aircraftSkin(body, "Recessed radiator mouth",
+    [[0.047,0.495,0.111,0.037,0.045],[0.036,0.495,0.124,0.044,0.067]].map(q => aircraftOval(q)),
+    () => "#27313b");
+  heroAirfoil(body, "Swept red racer tail", [
+    [0.97,-0.98,-2.06,0,0.055],[1.18,-1.45,-2.10,0,0.051],
+    [1.47,-1.61,-2.10,0,0.041],[1.54,-1.75,-2.03,0,0.021],
+  ], 1, (i,k) => i===2 || k===2 || k===3 ? red : silver, true);
+  tube(body,-1.82,0.8,0,-1.86,0.12,0,0.026,STEEL);
+  planeWheel(body,ctx,-1.86,0,0.11,0.09);
+}
+
+function buildBonanza(body, ctx) {
+  const cream = "#f0e6d2";
+  const maroon = "#7a2436";
+  profile(body, [
+    [1.78, 0.72], [1.7, 1.02], [1.15, 1.14], [0.65, 1.3], [-0.3, 1.3],
+    [-1.2, 1.12], [-1.9, 1.02], [-1.94, 0.86], [-1.0, 0.66], [0.5, 0.52], [1.5, 0.54],
+  ], 0.7, cream, { taper: 0.18, crown: 0.05 });
+  profile(body, [[1.74, 0.76], [0.4, 0.84], [-1.88, 0.96], [-1.9, 0.86], [0.2, 0.7], [1.55, 0.66]], 0.73, maroon, { taper: 0.12, crown: 0 });
+  profile(body, [[1.05, 1.12], [0.66, 1.29], [-0.1, 1.29], [-0.1, 1.06]], 0.74, GLASS, { taper: 0.2, crown: 0.03 });
+  for (const s of [-1, 1]) box(body, 0.38, 0.26, 0.03, GLASS, -0.42, 1.14, s * 0.36);
+  profile(body, [[1.8, 0.7], [1.72, 1.04], [1.34, 1.12], [1.34, 0.58]], 0.64, maroon, { taper: 0.2, crown: 0.04 });
+  planeProp(body, ctx.rotors, 1.92, 0.88, 0, { r: 0.58, blades: 3, spinner: maroon });
+  planeWing(body, { x: 0.22, y: 0.66, span: 4.2, chord: 0.82, color: cream, tip: maroon, dihedral: 0.05 });
+  // signature V-tail: two angled surfaces, no fin/stabilizer
+  for (const s of [-1, 1]) {
+    const vGroup = new THREE.Group();
+    vGroup.position.set(-1.82, 0.98, 0);
+    vGroup.rotation.x = s * -0.68;
+    body.add(vGroup);
+    box(vGroup, 0.52, 0.06, 1.0, cream, 0, 0, s * 0.5);
+    box(vGroup, 0.52, 0.065, 0.28, maroon, 0, 0, s * 0.86);
+  }
+  gearLeg(body, ctx, { x: 1.3, z: 0, r: 0.16, topX: 1.34, topY: 0.58, topZ: 0 });
+  for (const s of [-1, 1]) {
+    gearLeg(body, ctx, { x: 0.05, z: s * 0.56, r: 0.2, topX: 0.12, topY: 0.6, topZ: s * 0.32 });
+    doorOutline(body, 0.28, 0.98, 0.8, 0.7, s * 0.365);
+    box(body, 0.55, 0.02, 0.45, DARK, 0.18, 0.72, s * 0.6); // wing walk
+    box(body, 0.03, 0.26, 0.02, cream, 0.62, 1.18, s * 0.37); // window divider
+  }
+  tube(body, 1.42, 0.6, 0.22, 1.28, 0.46, 0.28, 0.03, "#3a4048"); // exhaust
+  box(body, 0.2, 0.04, 0.09, STEEL, -0.3, 0.56, 0.42); // step
+  box(body, 0.07, 0.07, 0.07, "#f6f2ea", -1.96, 0.94, 0); // tail light
+  navLights(body, 0.22, 0.78, 2.08);
+  antennaWire(body, -0.45, 1.3, -1.72, 1.06);
+}
+
 // ------------------------------------------------------- water + small
 
 function sailTriangle(parent, pts, color, z = 0.02) {
@@ -808,8 +1522,9 @@ function sailTriangle(parent, pts, color, z = 0.02) {
   return mesh;
 }
 
-function buildJetSki(body) {
-  const cyan = "#18a8c8";
+function buildJetSki(body, ctx) {
+  const cyan = ctx?.color || "#18a8c8";
+  const hatch = { "#18a8c8": "#0f7d99", "#e8452c": "#b02e1c", "#f2b705": "#c78f04" }[cyan] || cyan;
   profile(body, [[1.05, 0.34], [0.92, 0.58], [0.4, 0.66], [-0.7, 0.6], [-1.02, 0.5], [-1.02, 0.26], [0.3, 0.16], [0.9, 0.2]], 0.78, cyan, { taper: 0.18, crown: 0.04 });
   profile(body, [[1.0, 0.42], [0.2, 0.52], [-0.98, 0.48], [-0.98, 0.38], [0.4, 0.34]], 0.81, "#f2efe6", { taper: 0.12, crown: 0 });
   // Long stepped saddle + footwells
@@ -823,7 +1538,7 @@ function buildJetSki(body) {
     tube(body, 0.42, 0.94, 0, 0.36, 0.96, s * 0.3, 0.026, DARK);
     tube(body, 0.36, 0.96, s * 0.26, 0.34, 0.96, s * 0.38, 0.036, DARK);
   }
-  profile(body, [[0.95, 0.56], [0.62, 0.68], [0.45, 0.6], [0.7, 0.5]], 0.5, "#0f7d99", { taper: 0.2 });
+  profile(body, [[0.95, 0.56], [0.62, 0.68], [0.45, 0.6], [0.7, 0.5]], 0.5, hatch, { taper: 0.2 });
 }
 
 function buildSpeedboat(body) {
@@ -1676,7 +2391,7 @@ const BUILDERS = {
   bicycle: (body, ctx) => buildBicycle(body, ctx.wheels, ctx),
   helicopter: (body, ctx) => buildHelicopter(body, ctx.rotors),
   seaplane: (body, ctx) => buildSeaplane(body, ctx.rotors),
-  jetSki: (body) => buildJetSki(body),
+  jetSki: buildJetSki,
   speedboat: (body) => buildSpeedboat(body),
   sailboat: (body) => buildSailboat(body),
   quadBike: buildQuad,
@@ -1706,10 +2421,18 @@ const BUILDERS = {
   pityCruiser: buildPityCruiser,
   astroNah: (body, ctx) => buildAstroNah(body, ctx, carWheels),
   virtueSignal: (body, ctx) => buildVirtueSignal(body, ctx, carWheels),
+  moonlight: (body, ctx) => buildMoonlightRoadBody(body, ctx, carWheels),
   screaminChicken: (body, ctx) => buildScreaminChicken(body, ctx, carWheels),
   townBarge: (body, ctx) => buildTownBarge(body, ctx, carWheels),
   hoaEnforcer: (body, ctx) => buildHoaEnforcer(body, ctx, carWheels),
   wakeComplaint: buildWakeComplaint,
+  skyhawk: buildSkyhawk,
+  superCub: buildSuperCub,
+  pitts: buildPitts,
+  cropDuster: buildCropDuster,
+  goose: buildGoose,
+  mustang: buildMustang,
+  bonanza: buildBonanza,
 };
 
 export function isSpecialVehicle(id) {
@@ -1730,7 +2453,7 @@ export function buildSpecialVehicle(id, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null };
+  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, lights: null };
   BUILDERS[entry.id](bodyGroup, ctx);
 
   const meta = { ...entry, wheelBase: 0, trackWidth: entry.width };
@@ -1750,6 +2473,7 @@ export function buildSpecialVehicle(id, options = {}) {
     wheels: ctx.wheels,
     rotors: ctx.rotors,
     kickstand: ctx.kickstand,
+    ...(ctx.lights ? { lights: ctx.lights } : {}),
     meta,
     dispose() {
       root.traverse((obj) => {

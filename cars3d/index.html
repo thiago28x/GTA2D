@@ -15,10 +15,11 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        "three": "../game3d/vendor/three.module.min.js"
       }
     }
   </script>
+  <link rel="stylesheet" href="./performance-modal.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -256,6 +257,14 @@
       border: 1px solid rgba(0, 0, 0, 0.45);
       flex-shrink: 0;
     }
+    .palette-dots { display: flex; align-items: center; gap: 3px; margin: 2px 0; }
+    .palette-dot {
+      width: 13px; height: 13px; border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.5); flex-shrink: 0; cursor: pointer;
+    }
+    .palette-dot:hover { outline: 2px solid #e5d6b3; }
+    .palette-dot.active { outline: 2px solid #fff; }
+    .palette-note { font-size: 9px; color: #72829a; }
   </style>
 </head>
 <body>
@@ -264,11 +273,12 @@
 
   <div class="hud-badge">
     <strong id="carTitle">Vehicle Lots</strong><br />
-    <span id="hudHint">Click a car to select &bull; Drag to orbit &bull; Shift-drag or trackpad scroll to pan &bull; Wheel or pinch to zoom &bull; T test track</span>
+    <span id="hudHint">Click a car to select &bull; Left-drag orbit &bull; Right/Middle/Shift-drag pan &bull; Wheel or pinch zoom &bull; T test track &bull; L day/night</span>
   </div>
 
   <aside class="panel">
     <h1>3D Pixel Cars</h1>
+    <button id="btnCarPerformance" class="performance-open" type="button" aria-haspopup="dialog">Compare Vehicle Performance</button>
 
     <div class="section">
       <div class="section-title">Vehicle Spawn Districts</div>
@@ -288,8 +298,8 @@
     <div class="section">
       <div class="section-title">Pixel-Art Render</div>
       <div class="row">
-        <span>Pixel Scale (<span id="valPixel">3</span>x)</span>
-        <input type="range" id="rngPixel" min="1" max="6" step="1" value="3" />
+        <span>Pixel Scale (<span id="valPixel">2</span>px)</span>
+        <input type="range" id="rngPixel" min="1" max="6" step="1" value="2" />
       </div>
       <div class="row">
         <span>Outline (<span id="valOutline">85</span>%)</span>
@@ -323,6 +333,49 @@
       </div>
     </div>
   </aside>
+
+  <dialog id="carPerformance" aria-labelledby="performanceTitle">
+    <div class="performance-window">
+      <header class="performance-header">
+        <div>
+          <p class="performance-eyebrow">Garage / <span id="performanceCount"></span></p>
+          <h2 id="performanceTitle">Vehicle Performance</h2>
+        </div>
+        <form method="dialog">
+          <button type="submit" aria-label="Close vehicle performance comparison" autofocus>✕</button>
+        </form>
+      </header>
+      <div class="performance-toolbar">
+        <p class="performance-legend">
+          <span class="performance-key speed">Drag blue · top speed</span>
+          <span class="performance-key accel">Drag gold · acceleration</span>
+        </p>
+        <div class="performance-controls">
+          <label>Show
+            <select id="performanceFilter">
+              <option value="road">Road vehicles</option>
+              <option value="all">All vehicles</option>
+              <option value="air-sea">Boats &amp; aircraft</option>
+            </select>
+          </label>
+          <label>Sort by
+            <select id="performanceSort">
+              <option value="speed">Top speed</option>
+              <option value="accel">Acceleration</option>
+              <option value="name">Vehicle name</option>
+            </select>
+          </label>
+        </div>
+        <p class="performance-save" id="performanceSave" role="status">Edits autosave in this browser and apply to the test track.</p>
+      </div>
+      <div class="performance-scroll" tabindex="0" role="region" aria-label="Scrollable vehicle performance table">
+        <table aria-label="Studio performance tuning with fixed scales">
+          <thead><tr><th scope="col">Vehicle</th><th scope="col">Performance tuning</th></tr></thead>
+          <tbody id="performanceRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="./viewer.js"></script>
 </body>

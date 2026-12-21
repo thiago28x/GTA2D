@@ -95,9 +95,24 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
       const blueMat = createPixelMaterial("#2274ff", { emissive: "#0b2255" });
       const whiteMat = createPixelMaterial("#f3f5f8");
       const segW = lbW * 0.38;
-      addBox(bodyGroup, 0.2, 0.11, segW, blueMat, lbX, lbY + 0.04, -lbW * 0.31);
+      const lensY = lbY + 0.04;
+      const blueZ = -lbW * 0.31;
+      const redZ = lbW * 0.31;
+      const blueMesh = addBox(bodyGroup, 0.2, 0.11, segW, blueMat, lbX, lensY, blueZ);
       addBox(bodyGroup, 0.18, 0.09, lbW * 0.24, whiteMat, lbX, lbY + 0.035, 0);
-      addBox(bodyGroup, 0.2, 0.11, segW, redMat, lbX, lbY + 0.04, lbW * 0.31);
+      const redMesh = addBox(bodyGroup, 0.2, 0.11, segW, redMat, lbX, lensY, redZ);
+      bodyGroup.userData.policeLightbar = {
+        blueMesh,
+        redMesh,
+        blueMat,
+        redMat,
+        x: lbX,
+        y: lensY,
+        blueZ,
+        redZ,
+        width: lbW,
+        segW,
+      };
     } else if (style === "fire") {
       const redMat = createPixelMaterial("#ef302c", { emissive: "#550c0b" });
       const whiteMat = createPixelMaterial("#f5f7fa");
@@ -637,28 +652,6 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         addBox(bodyGroup, 1.7, 0.03, 0.16, M("#e0345a"), -0.25, roofY + 0.2, 0);
         for (const sx of [-0.85, 0.35]) {
           addBox(bodyGroup, 0.08, 0.1, 0.9, steelMat, sx, roofY + 0.04, 0);
-        }
-        break;
-      }
-      case "airboat": {
-        // Engine block, fan cage with blades, twin rudders
-        addBox(bodyGroup, 0.5, 0.55, 0.8, darkMat, -1.28, 0.82, 0);
-        const cage = new THREE.Mesh(
-          new THREE.TorusGeometry(0.72, 0.045, 8, 24),
-          steelMat
-        );
-        cage.position.set(-1.52, 1.28, 0);
-        cage.rotation.y = Math.PI / 2;
-        cage.castShadow = true;
-        bodyGroup.add(cage);
-        for (let i = 0; i < 3; i++) {
-          const blade = addBox(bodyGroup, 0.04, 1.3, 0.17, M("#3a404c"), -1.52, 1.28, 0);
-          blade.rotation.x = (i / 3) * Math.PI;
-        }
-        ball(0.14, steelMat, -1.52, 1.28, 0);
-        for (const sz of [-0.42, 0.42]) {
-          addBox(bodyGroup, 0.34, 0.62, 0.05, M("#f2c230"), -1.86, 1.05, sz);
-          cyl(0.035, 0.035, 0.95, steelMat, -1.35, 0.85, sz, 6, 0, 0, 0.5);
         }
         break;
       }

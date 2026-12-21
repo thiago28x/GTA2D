@@ -1,3 +1,6 @@
+import { createRoomTaxiDepot } from "../../shared/room-taxi-depot.js";
+import { canMoveTo } from "../../shared/vehicle-physics.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import {
@@ -41,14 +44,14 @@ describe("Parking spots system", () => {
       .toEqual(new Set(["yellowTaxiCab", "iceCreamTruck"]));
   });
 
-  test("special building recipe defaults match 1-bay / 80% utility rules (3 marked stalls for taxi depot)", () => {
+  test("special building recipe defaults match 1-bay / 80% utility rules (6 marked stalls for taxi depot)", () => {
     for (const key of ["policeStation", "hospital", "fireStation", "cherry_poppers", "impoundYard"]) {
       const defaults = getDefaultParkingSpotsForAssetType(`house:${key}`);
       expect(defaults).toBeArrayOfSize(1);
       expect(defaults[0].spawnChance).toBe(SPECIAL_PARKING_SPAWN_CHANCE);
     }
     const taxi = getDefaultParkingSpotsForAssetType("house:taxiDepot");
-    expect(taxi).toBeArrayOfSize(3);
+    expect(taxi).toBeArrayOfSize(6);
     for (const s of taxi) {
       expect(s.allowedCategories).toEqual(["taxi"]);
       expect(s.spawnChance).toBe(SPECIAL_PARKING_SPAWN_CHANCE);
@@ -113,8 +116,8 @@ describe("Parking spots system", () => {
     expect(seenPolice.size).toBeGreaterThanOrEqual(2);
     expect(counts.iceCream).toBeGreaterThan(60);
     expect(counts.iceCream).toBeLessThan(98);
-    expect(counts.taxi).toBeGreaterThan(190); // 3 stalls * 100 * 0.8 = 240
-    expect(counts.taxi).toBeLessThan(285);
+    expect(counts.taxi).toBeGreaterThan(420); // 6 stalls * 100 * 0.8 = 480
+    expect(counts.taxi).toBeLessThan(540);
   });
 
   test("explicitly cleared parkingSpots: [] suppresses spawning for that instance", () => {
@@ -132,7 +135,7 @@ describe("Parking spots system", () => {
     }
   });
 
-  test("authored mission taxi bays stay empty without disabling another depot", () => {
+  test("story and public depots both honor guaranteed custom spawns", () => {
     const spot = { id: "active", offset: [0, -2.05], headingOffset: 0, allowedCategories: ["taxi"],
       allowedModels: [], spawnChance: 1, respawnDelay: 60 };
     const at = (id, x) => ({ id, source: "added", assetType: "house:taxiDepot", pos: [x, 0, 0],
@@ -142,7 +145,7 @@ describe("Parking spots system", () => {
       objects: [at("vk-taxi-depot", -30), at("public-depot", 30)] };
     expect(taxiDepotLocation(map).stalls[0]).toMatchObject({ x: -30, z: -2.05 });
     expect(buildIslandStaticLayout({ map }).initialParkedVehicles.filter(v => v.modelId === "yellowTaxiCab"))
-      .toEqual([expect.objectContaining({ x: 30, z: -2.05 })]);
+      .toEqual([expect.objectContaining({ x: -30, z: -2.05 }), expect.objectContaining({ x: 30, z: -2.05 })]);
   });
 
   test("taxiDepotLocation reads stalls directly from authored parkingSpots", () => {
@@ -191,6 +194,86 @@ describe("Parking spots system", () => {
     expect(fresh.damage.exploded).toBe(false);
   });
 
+  test("full Vice Key fleet supplies distinct mission cabs and refills vacated bays", () => {
+    const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
+    const lot = map.objects.find(o => o.id === "vk-taxi-depot");
+    lot.parkingSpots = getDefaultParkingSpotsForAssetType(lot.assetType);
+    const { stalls } = taxiDepotLocation(map);
+    function fleet(chance) {
+      for (const spot of lot.parkingSpots) spot.spawnChance = chance;
+      return buildIslandStaticLayout({ map }).initialParkedVehicles.filter(v =>
+        v.modelId === "yellowTaxiCab" && stalls.some(s => Math.hypot(v.x - s.x, v.z - s.z) < .1));
+    }
+    expect(fleet(0)).toHaveLength(0);
+    const parkedVehicles = fleet(1);
+    expect(parkedVehicles).toHaveLength(6);
+    const colliderGrid = { all: [], query: () => [] };
+    const vehicles = new VehicleRegistry({ colliderGrid, parkedVehicles, trafficCount: 0, map });
+    const depot = createRoomTaxiDepot({ map, vehicles, colliderGrid, tickCount: 1 });
+    const a = {}, b = {};
+    depot.step({ id: "a" }, a);
+    depot.step({ id: "b" }, b);
+    expect(vehicles.get(a.depotCabId).depotCabOwner).toBe("a");
+    expect(vehicles.get(b.depotCabId).depotCabOwner).toBe("b");
+    expect(vehicles.vehicles.size).toBe(6);
+    depot.cleanup({ id: "a" }, a);
+    vehicles.step(61, 2);
+    expect(vehicles.vehicles.size).toBe(6);
+    expect(vehicles.pendingRespawns).toHaveLength(1);
+  });
+
+  test("Jake Blue Stilt saves independent vehicle choices for each spot", () => {
+    const home = { id: "vk-jake-blue-stilt", assetType: "house:detailed_jake_blue_stilt",
+      source: "added", pos: [0, 0, 0] };
+    const [car] = getEffectiveParkingSpots(home);
+    const bike = { ...car, id: "spot-2", offset: [-4, -3], allowedCategories: ["bicycle"], allowedModels: [] };
+    home.parkingSpots = [car, bike];
+    const saved = normalizeIslandMap({ objects: [home] }).objects[0];
+    expect(getEffectiveParkingSpots(saved)).toEqual([car, bike]);
+    expect(getAllowedVehicleIdsForSpot(saved.parkingSpots[1]).length).toBeGreaterThan(0);
+    expect(getAllowedVehicleIdsForSpot(saved.parkingSpots[1])).not.toContain("elCamino");
+    saved.parkingSpots[0].allowedModels = ["monza"];
+    expect(getEffectiveParkingSpots(saved)[0].allowedModels).toEqual(["monza"]);
+  });
+
+  test("Jake's saved parking spot and editor default use the open right bay", () => {
+    const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
+    const home = map.objects.find(o => o.id === "vk-jake-blue-stilt");
+    const [bay] = getEffectiveParkingSpots(home);
+    expect(bay.offset).toEqual([3.3, 4.6]);
+    expect(getDefaultParkingSpotsForAssetType(home.assetType)[0].offset).toEqual(bay.offset);
+    const pose = localOffsetToWorldSpot(home, bay);
+    const old = localOffsetToWorldSpot(home, { offset: [0, 6] });
+    home.parkingSpots = [{ ...bay, spawnChance: 1 }];
+    const { colliders, initialParkedVehicles } = buildIslandStaticLayout({ map });
+    const at = p => v => Math.hypot(v.x - p.x, v.z - p.z) < 0.05;
+    expect(initialParkedVehicles.some(at(old))).toBe(false);
+    const [car] = initialParkedVehicles.filter(at(pose));
+    expect(car?.modelId).toBe("elCamino");
+    expect(car.heading).toBeCloseTo(home.rotY, 3);
+    const radius = getVehicleSpec(car.modelId).radius;
+    for (let d = 0; d <= 4; d += 0.25) {
+      const x = car.x + Math.sin(car.heading) * d;
+      const z = car.z + Math.cos(car.heading) * d;
+      expect(canMoveTo(x, z, colliders, radius, .15, map), 'distance ' + d).toBe(true);
+    }
+  });
+
+  test("all six Vice Key taxi bays and the driveway clear the rotated fence", () => {
+    const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
+    const { colliders } = buildIslandStaticLayout({ map });
+    const site = taxiDepotLocation(map);
+    const entry = map.objects.find(o => o.id === site.buildingId);
+    const radius = getVehicleSpec("yellowTaxiCab").radius;
+    const clear = ({ x, z }) => canMoveTo(x, z, colliders, radius, .15, map);
+    expect(site.stalls).toHaveLength(6);
+    for (const stall of site.stalls) expect(clear(stall)).toBe(true);
+    for (let z = 0; z <= 7; z++) {
+      expect(clear(localOffsetToWorldSpot(entry, { offset: [0, z] }))).toBe(true);
+    }
+    expect(clear(localOffsetToWorldSpot(entry, { offset: [0, -3] }))).toBe(false);
+  });
+
   test("real vice-key-1.json spawns special service vehicles cleanly without road conflicts", () => {
     const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
     const seen = new Set();
@@ -200,8 +283,6 @@ describe("Parking spots system", () => {
     }
     expect(seen.has("ambulance")).toBe(true);
     expect(seen.has("fireTruck")).toBe(true);
-    // The actual story depot reserves its bays; other taxi depots still spawn
-    // ambient cabs, covered by the special-building fixture above.
     expect(seen.has("policeCruiser") || seen.has("policeSUV") || seen.has("swatVan")).toBe(true);
   });
 });

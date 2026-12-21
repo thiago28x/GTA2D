@@ -1,13 +1,33 @@
 import { expect, test } from "bun:test";
-import { applyLandStroke, growLand } from "../../game3d/land-brush.js";
-import { createDefaultIslandMap, MAX_TERRAIN_POLYGON_VERTS, validateIslandMap } from "../../shared/island-map-schema.js";
-import { isOnLandOrBridge, onCustomLand } from "../../shared/island-math.js";
+import { applyLandStroke, carveWater, growLand } from "../../game3d/land-brush.js";
+import { coastlineVertexLimit, createDefaultIslandMap, landParts, MAX_COAST_EDGES, MAX_TERRAIN_POLYGON_VERTS, validateIslandMap } from "../../shared/island-map-schema.js";
+import { getIslandPolygon, isOnLandOrBridge, onCustomLand } from "../../shared/island-math.js";
 
 function fixture() {
   const map = createDefaultIslandMap("vice-key-1");
   map.terrain.polygon = [[-30, -30], [30, -30], [30, 30], [-30, 30]];
   return map;
 }
+
+test("blended land textures survive save and reload down to a 0.1 m radius", () => {
+  const map = fixture();
+  const dab = { radius: 0.1, points: [0, 0], blend: true, erase: false };
+  map.terrain.beachStrokes = [
+    dab, ...["turf-neat", "turf-worn", "turf-straw", "wet-sand", "concrete", "asphalt"]
+      .map(surface => ({ ...dab, surface, opacity: 0.35 })),
+    { ...dab, erase: true, opacity: 0.01 },
+  ];
+  const saved = validateIslandMap(JSON.parse(JSON.stringify(map)));
+  expect(saved.ok).toBe(true);
+  expect(saved.map.terrain.beachStrokes).toEqual(map.terrain.beachStrokes);
+  for (const invalid of [
+    { radius: 0.09 }, { blend: "true" }, { surface: "wet-sand", blend: undefined },
+    { opacity: 0 }, { opacity: 1.1 }, { opacity: "0.5" }, { opacity: 0.5, blend: undefined },
+  ]) {
+    map.terrain.beachStrokes = [{ ...dab, ...invalid }];
+    expect(validateIslandMap(map).ok).toBe(false);
+  }
+});
 
 test("detached beach persists and merges with the mainland across a single fast drag", () => {
   const map = fixture(), t = map.terrain;
@@ -63,6 +83,66 @@ test("a water cut and land extension still save on a densely sampled coast", () 
   expect(saved.map.terrain.polygon.length).toBeLessThanOrEqual(MAX_TERRAIN_POLYGON_VERTS);
   expect(onCustomLand(0, 90, 0, saved.map.terrain)).toBe(false);
   expect(onCustomLand(0, -112, 0, saved.map.terrain)).toBe(true);
+});
+
+test("water can cut the first vertex and promote a surviving islet", () => {
+  const map = fixture(), t = map.terrain;
+  Object.assign(t, growLand(t, [90, 0], [90, 0], 7));
+  Object.assign(t, carveWater(t, [-30, -30], [-20, -20], 6));
+  expect(onCustomLand(-30, -30, 0, t)).toBe(false);
+  expect(onCustomLand(0, 0, 0, t)).toBe(true);
+  expect(t.islets).toHaveLength(1);
+  Object.assign(t, carveWater(t, [0, 0], [0, 0], 50));
+  expect(t.islets).toHaveLength(0);
+  expect(onCustomLand(90, 0, 0, t)).toBe(true);
+  expect(validateIslandMap(map).ok).toBe(true);
+});
+
+test("an all-water map survives reload and accepts new beach at the map edge", () => {
+  const map = fixture();
+  Object.assign(map.terrain, carveWater(map.terrain, [0, 0], [0, 0], 50));
+  const saved = validateIslandMap(JSON.parse(JSON.stringify(map)));
+  expect(saved.ok).toBe(true);
+  const t = saved.map.terrain;
+  expect(getIslandPolygon(saved.map)).toEqual([]);
+  expect(landParts(t)).toEqual([]);
+  expect(isOnLandOrBridge(10, 10, 0, saved.map)).toBe(false);
+  expect(carveWater(t, [0, 0], [0, 0], 1)).toBeNull();
+  Object.assign(t, growLand(t, [490, -499], [500, -499], 6));
+  expect(onCustomLand(499, -499, 0, t)).toBe(true);
+  expect(t.polygon.flat().every(n => Math.abs(n) <= 500)).toBe(true);
+  expect(validateIslandMap(saved.map).ok).toBe(true);
+});
+
+test("a full coastline with no straight samples still accepts beach and water", () => {
+  const map = fixture(), t = map.terrain;
+  t.polygon = Array.from({ length: MAX_COAST_EDGES }, (_, i) => {
+    const angle = 2 * Math.PI * i / MAX_COAST_EDGES;
+    const r = 150 + (i % 2) * 0.2;
+    return [r * Math.cos(angle), r * Math.sin(angle)];
+  });
+  Object.assign(t, growLand(t, [145, 0], [165, 0], 8));
+  expect(onCustomLand(165, 0, 0, t)).toBe(true);
+  Object.assign(t, carveWater(t, [0, 0], [0, 0], 6));
+  Object.assign(t, growLand(t, [0, 0], [0, 0], 2));
+  expect(t.polygon.length).toBeLessThanOrEqual(coastlineVertexLimit(t));
+  const saved = validateIslandMap(map);
+  expect(saved.ok).toBe(true);
+  expect(onCustomLand(0, 0, 0, saved.map.terrain)).toBe(true);
+  expect(onCustomLand(4, 0, 0, saved.map.terrain)).toBe(false);
+  expect(onCustomLand(165, 0, 0, saved.map.terrain)).toBe(true);
+});
+
+test("many detached beaches share the edge budget without losing islands", () => {
+  const map = fixture(), t = map.terrain;
+  const dabs = Array.from({ length: 48 }, (_, i) => {
+    const a = [60 + 8 * i, 65];
+    return { a, b: a, radius: 3 };
+  });
+  Object.assign(t, applyLandStroke(t, dabs, false));
+  expect(t.islets).toHaveLength(dabs.length);
+  expect(dabs.every(({ a }) => onCustomLand(...a, 0, t))).toBe(true);
+  expect(validateIslandMap(map).ok).toBe(true);
 });
 
 test("both ends of a beach taper into the shore, with sand on the added land", () => {

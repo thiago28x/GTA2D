@@ -16,7 +16,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "/v4/game3d/vendor/three.module.min.js"
+        "three": "./game3d/vendor/three.module.min.js",
+        "/auto-shop/": "/customs/"
       }
     }
   </script>
@@ -2054,6 +2055,7 @@
     <div class="chat-header">
       <span>GLOBAL CHAT</span>
       <span class="chat-hint">C: show/hide &bull; Click to type &bull; Enter: send &bull; Esc: close</span>
+      <button id="chatClose" class="chat-close" type="button" aria-label="Close chat">&times;</button>
     </div>
     <div id="chatMessages" class="chat-messages" role="log" aria-live="polite"></div>
     <form id="chatForm" class="chat-form">
@@ -2175,6 +2177,8 @@
           aria-controls="missionsPanel" tabindex="-1">Missions</button>
         <button class="settings-tab" id="peopleTab" type="button" role="tab" aria-selected="false"
           aria-controls="peoplePanel" tabindex="-1">People</button>
+        <button class="settings-tab" id="friendsTab" type="button" role="tab" aria-selected="false"
+          aria-controls="friendsPanel" tabindex="-1">Friends</button>
         <button class="settings-tab" id="contactsTab" type="button" role="tab" aria-selected="false"
           aria-controls="contactsPanel" tabindex="-1">Contacts</button>
         <button class="settings-tab" id="leaderboardTab" type="button" role="tab" aria-selected="false"
@@ -2184,12 +2188,9 @@
       </div>
       <div class="settings-content">
         <section id="profilePanel" class="settings-panel" role="tabpanel" aria-labelledby="profileTab">
-          <div class="profile-card">
-            <div id="profileUsername" class="profile-name">Player</div>
-            <div id="profileRole" class="profile-role">Player account</div>
-          </div>
           <div class="profile-stats">
-            <div class="profile-stat"><span>Level</span><strong id="profileLevel">1</strong></div>
+            <div class="profile-stat profile-stat-identity"><span id="profileUsername"
+                class="profile-name">Player</span><strong>Level <span id="profileLevel">1</span></strong></div>
             <div class="profile-stat"><span>Rank</span><strong id="profileTitle">Petty Thug</strong></div>
             <div class="profile-stat"><span>Crime points</span><strong id="profilePoints">0</strong></div>
             <div class="profile-stat"><span>Money</span><strong id="profileMoney">$0</strong></div>
@@ -2200,6 +2201,8 @@
             <div class="profile-stat"><span>Escapes</span><strong id="profileEscapes">0</strong></div>
             <div class="profile-stat"><span>Arrests</span><strong id="profileArrests">0</strong></div>
           </div>
+          <h4 class="settings-subheading">Lifetime record</h4>
+          <div class="profile-stats" id="profileLifetimeStats"></div>
           <div class="profile-card">
             <span class="profile-next-label">Next level</span>
             <div class="hud-xp-track profile-xp-track">
@@ -2225,9 +2228,30 @@
             <div class="people-empty">No other players online.</div>
           </div>
         </section>
+        <section id="friendsPanel" class="settings-panel" role="tabpanel" aria-labelledby="friendsTab" hidden>
+          <h3>Friends</h3>
+          <p>See who's online and jump straight into their game.</p>
+          <form id="friendAddForm" class="friend-add-form">
+            <input id="friendAddInput" type="text" maxlength="24" placeholder="Add by username…"
+              autocomplete="off" aria-label="Friend username" />
+            <button type="submit">Add</button>
+          </form>
+          <div id="friendsStatus" class="friends-status" role="status" aria-live="polite"></div>
+          <div id="friendIncomingWrap" hidden>
+            <h4 class="settings-subheading">Requests</h4>
+            <div id="friendIncomingList" class="people-list"></div>
+          </div>
+          <div id="friendsList" class="people-list" aria-live="polite">
+            <div class="people-empty">Loading…</div>
+          </div>
+          <div id="friendOutgoingWrap" hidden>
+            <h4 class="settings-subheading">Sent</h4>
+            <div id="friendOutgoingList" class="people-list"></div>
+          </div>
+        </section>
         <section id="contactsPanel" class="settings-panel" role="tabpanel" aria-labelledby="contactsTab" hidden>
           <h3>Contacts</h3>
-          <p>Locals and storyline faces. Walk up and press F to talk. Relationships grow over real conversations.
+          <p>Locals and storyline faces. Walk up and press E to talk. Relationships grow over real conversations.
           </p>
           <div id="contactsList" class="contacts-list" aria-live="polite">
             <div class="people-empty">No contacts yet.</div>
@@ -2293,7 +2317,7 @@
           <h4 class="settings-subheading">Controls</h4>
           <div class="settings-controls-hint">
             <span id="controlsHint" class="keys">WASD: Move &bull; LMB / Space: Shoot &bull; R: Reload &bull; Tab / Q /
-              1-0: Weapons &bull; F / E: Car &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag:
+              1-0: Weapons &bull; F: Enter / Exit vehicle &bull; E: Interact &bull; C: Chat &bull; I: Toggle UI &bull; G: Debugger &bull; RMB Drag:
               Orbit &bull; Trackpad Scroll: Orbit &bull; Wheel / Pinch: Zoom</span>
           </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>

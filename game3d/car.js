@@ -1,6 +1,6 @@
 import { DOOR_SWING, buildCar } from "../cars3d/builders.js";
 import { attachVehicleDeformation, isHoodDeformableCar } from "../cars3d/deformations.js";
-import { OCEAN_SURFACE_Y, hasTerrainGrade, surfaceHeight } from "../shared/island-math.js";
+import { OCEAN_SURFACE_Y, hasTerrainGrade, isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
 import { getMainRoadZ } from "./island.js";
 import {
   DEFAULT_VEHICLE_SPEC,
@@ -16,9 +16,7 @@ import {
   getDamageSpeedMultiplier,
 } from "../shared/vehicle-damage.js";
 import { VehicleSuspension } from "./suspension.js";
-
-// Waterlines in each model's local Y: between the keel and the deck.
-const BOAT_WATERLINES = { jetSki: 0.30, wakeComplaint: 0.30, speedboat: 0.43, sailboat: 0.49, airboat: 0.24 };
+import { vehicleWaterY } from "./vehicle-waterline.js";
 
 function computeOrientedAabb(x, z, heading, halfW, halfD) {
   const cosH = Math.abs(Math.cos(heading || 0));
@@ -68,6 +66,8 @@ export class DrivableVehicle {
     this._driverDoorAutoCloseTimer = 0;
     this.rotors = model.rotors || model.group.userData?.rotors || [];
     this.kickstand = model.kickstand || model.group.userData?.kickstand || null;
+    this.policeLightbar = model.policeLightbar || model.group.userData?.policeLightbar || null;
+    this.modelLights = model.lights;
     this._disposeModel = model.dispose;
 
     this.x = x;
@@ -85,7 +85,7 @@ export class DrivableVehicle {
     // Boats stay on the ocean plane at rest and underway, regardless of
     // pier height or the ground clearance supplied for road vehicles.
     this.baseGroundY = catalogSpec.category === "watercraft"
-      ? OCEAN_SURFACE_Y - (BOAT_WATERLINES[carId] ?? 0.32)
+      ? vehicleWaterY(carId)
       : groundY;
     this.groundY = this.baseGroundY;
     this.map = map;
@@ -314,8 +314,14 @@ export class DrivableVehicle {
   }
 
   syncTransform() {
-    if (!this.sinking && !isWaterCapableVehicle(this.spec)) {
-      this.groundY = this.baseGroundY + surfaceHeight(this.x, this.z, this.map);
+    if (!this.sinking) {
+      if (this.spec.flight === "water" || this.spec.flight === "amphibian") {
+        this.groundY = isOnLandOrBridge(this.x, this.z, 0, this.map)
+          ? this.baseGroundY + surfaceHeight(this.x, this.z, this.map)
+          : vehicleWaterY(this.carId);
+      } else if (!isWaterCapableVehicle(this.spec)) {
+        this.groundY = this.baseGroundY + surfaceHeight(this.x, this.z, this.map);
+      }
     }
     const fallAngle = this.fallAngle || 0;
     const graded = hasTerrainGrade(this.map) &&

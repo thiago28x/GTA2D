@@ -1,5 +1,6 @@
 import { PAINT_SWATCHES } from "../game3d/respray-paint-menu.js";
-import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { VEHICLE_SPECS, isPremiumVehicle } from "../shared/vehicle-catalog.js";
+import { MOONLIGHT, MOONLIGHT_WING } from "../shared/moonlight.js";
 import { AFTERHOURS_STREET_PARTS } from "../shared/afterhours-street-parts.js";
 import { AFTERHOURS_DECALS, NO_AFTERHOURS_DECAL } from "../shared/afterhours-decals.js";
 
@@ -14,15 +15,24 @@ export const CARS = [
   ["bugattiHypercar", "Baguette Chirp", "Twin-turbo hypercar", "#7562ea", 109, 253, 1.06],
   ["gt40Gulf", "GT-40oz Gulf", "Endurance legend", "#78b9dc", 102, 192, 0.91],
   ["lowrider", "Impaled ’64", "Custom cruiser", "#a93377", 74, 108, 0.58],
+  ["redHatchback", "Folkswagen Gulf", "City hatchback", "#161922", 74, 102, .63],
   ["elCamino", "Chevre El Caminbro", "Muscle ute", "#f5a614", 83, 136, 0.74, "#c93318"],
+  [MOONLIGHT.id, MOONLIGHT.name, "90s tuner", MOONLIGHT.color, 92, 149, 0.86],
 ].map(([id, name, role, color, grip, roadSpeed, launch, stripeColor]) => ({
-  id, name, role, color, grip, roadSpeed, launch, stripeColor, base: VEHICLE_SPECS[id],
+  id, name, role, color, grip, roadSpeed, launch, stripeColor, base: VEHICLE_SPECS[id], premiumOnly:isPremiumVehicle(id),
 }));
 
 export const START_CASH = 260000;
 export const STORAGE_KEY = "turbo-vice:auto-shop-lab:v1";
 export const money = n => "$" + Math.round(n).toLocaleString("en-US");
 const items = rows => rows.map(([id, label, price, desc, color]) => ({ id, label, price, desc, color }));
+// UTC launch dates for the 30-day New badge. Any category can opt in.
+const releases = new Map(["plasma-surge","sakura-wink","teal-diva","ghost-maid","straw-captain"]
+  .map(id=>["vinyl:"+id, Date.UTC(2026,11,20)]));
+export function isNewItem(slot,id,now=Date.now()){
+  const released=releases.get(slot+":"+id);
+  return released!==undefined && now>=released && now-released<30*86400000;
+}
 const premiumVinyl = (id, label, desc, color, swatch) => ({
   id, label, price:0, desc, color, swatch, premium:true, previewOnly:true,
 });
@@ -63,6 +73,12 @@ export const DEPARTMENTS = [
         desc:"Blue-haired anime racer punching through orange tribal flames. Try it on silver paint.",
         color:"#f06423", swatch:"linear-gradient(115deg,#2b3a9e,#f06423,#fff3e0,#f06423)",
         premium:true, previewOnly:true},
+      premiumVinyl("tora-tiger","Tora Tiger","A roaring tiger leaping down the flank, kanji at the front door. Try it on silver paint.","#f07d18","linear-gradient(115deg,#1c140e,#f07d18,#fff3e0,#d96a12)"),
+      premiumVinyl("plasma-surge","Plasma Surge","A thick violet lightning band with white-hot forks. Try it on silver paint.","#6a2be2","linear-gradient(115deg,#221049,#6a2be2,#f2eaff,#6a2be2)"),
+      premiumVinyl("sakura-wink","Sakura Wink","Pink-haired itasha girl winking over star splashes. Try it on white paint.","#ff5fa2","linear-gradient(115deg,#ff5fa2,#ffd3e8,#29a7e8,#ff5fa2)"),
+      premiumVinyl("teal-diva","Teal Diva","Teal twin-tail virtual singer, number 39 and pink splashes. Try it on white paint.","#17b8ad","linear-gradient(115deg,#17b8ad,#d8fffa,#ff2e88,#17b8ad)"),
+      premiumVinyl("ghost-maid","Ghost Maid","Silver-haired maid with a katana over ink splashes. Try it on black paint.","#2e8b6e","linear-gradient(115deg,#1e2026,#2e8b6e,#eef2f2,#2e8b6e)"),
+      premiumVinyl("straw-captain","Straw Captain","HOOD vinyl: straw-hat pirate skull in the clouds. Try it on sky blue paint.","#5db9e8","linear-gradient(115deg,#5db9e8,#ffffff,#e8b13c,#d63c2e)"),
     ]},
     {id:"decal", name:"Pixel decals", options:[
       NO_AFTERHOURS_DECAL,
@@ -76,7 +92,7 @@ export const DEPARTMENTS = [
     {id:"hood", name:"Hood", options:items([
       ["stock","Factory hood",0,"Factory front deck."],["carbon","Carbon panel",2600,"Woven blackout hood skin."],["vents","Twin extractor",3800,"Recessed black extractor fins."],["scoop","Raised intake",4900,"Tall central intake on the hood."]])},
     {id:"wing", name:"Rear wing", options:items([
-      ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",2400,"Low ducktail with mild grip gain."],["gt","GT wing",6200,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",8900,"Two planes, most grip and more drag."]])},
+      ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",2400,"Low ducktail with mild grip gain."],["gt","GT wing",6200,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",8900,"Two planes, most grip and more drag."], MOONLIGHT_WING])},
     {id:"bed", name:"Cargo bed", options:items([
       ["stock","Open cargo bed",0,"Keep the original ribbed bed and chrome rails."],
       ["rollbar","Baja roll bar",2850,"Twin steel hoops with four amber rally lamps."],
@@ -122,8 +138,10 @@ export const SLOTS = DEPARTMENTS.flatMap(d => d.slots);
 export const slotById = Object.fromEntries(SLOTS.map(s => [s.id, s]));
 export const getOption = (slot, id) => slotById[slot]?.options.find(o => o.id === id);
 export const allowed = (car, slot, id) => Boolean(getOption(slot,id)) && (
-  id === "stock" || ((slot !== "hydraulics" || car.id === "lowrider") && (slot !== "bed" || car.id === "elCamino"))
+  id === "stock" || ((slot !== "hydraulics" || car.id === "lowrider") && (slot !== "bed" || car.id === "elCamino")
+    && (slot !== "wing" || (car.id === MOONLIGHT.id) === (id === MOONLIGHT_WING[0])))
 );
+export const visibleOption = (car, slot, id) => slot !== "wing" || allowed(car,slot,id);
 export const visibleSlot = (car, slot) => slot !== "bed" || car.id === "elCamino";
 export function slotName(car, slot) {
   if (car.id === "elCamino" && slot === "accent") return "Stripe color";
@@ -155,7 +173,7 @@ export const CAMINBRO_RECIPES = Object.freeze([
       bed:"liner",headlights:"mint",neon:"lime",plate:"night",rim:"five",rimColor:"black",diameter:"plus4",
       tires:"drag",suspension:"track",brakes:"race",engine:"race",gearbox:"sport",turbo:"sport"} },
 ]);
-export const normalHex = (v, fallback) => /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : fallback;
+export const normalHex = (v, fallback) => typeof v==="string" && /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : fallback;
 export const cleanPlate = value => String(value ?? "").toUpperCase().replace(/[^A-Z0-9 -]/g,"").slice(0,8);
 export const stock = car => ({ options: Object.fromEntries(SLOTS.map(s=>[s.id,"stock"])),
   baseColor: car.color, accentColor:car.stripeColor ?? "#ffe0a3", number: 86, plateText:car.id === "elCamino" ? "EL-59" : "VICE" });
@@ -183,12 +201,12 @@ export function loadSave(storage) {
   const cash=Number.isInteger(raw?.cash) && raw.cash >= 0 && raw.cash <= START_CASH ? raw.cash : START_CASH;
   const cars={};
   for(const car of CARS) {
-    const source=raw?.cars?.[car.id], installed=sanitize(car,source?.installed);
+    const source=raw?.cars?.[car.id], installed=car.premiumOnly?stock(car):sanitize(car,source?.installed);
     const owned={};
     for(const s of SLOTS) {
       if(getOption(s.id,installed.options[s.id])?.previewOnly) installed.options[s.id]="stock";
       owned[s.id]=[...new Set(
-        ["stock", installed.options[s.id], ...(Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
+        ["stock", installed.options[s.id], ...(!car.premiumOnly && Array.isArray(source?.owned?.[s.id]) ? source.owned[s.id] : [])]
           .filter(id=>allowed(car,s.id,id)&&!getOption(s.id,id)?.previewOnly)
       )];
     }
@@ -202,16 +220,18 @@ export function quote(car, record, setup) {
     const option=copy.options[id];
     if(option===record.installed.options[id]) continue;
     const part=displayOption(car,id,getOption(id,option));
-    changes.push({slot:id,name:slotName(car,id),label:part.label,price:record.owned[id].includes(option)?0:part.price});
+    const before=displayOption(car,id,getOption(id,record.installed.options[id])).label;
+    changes.push({slot:id,name:slotName(car,id),before,label:part.label,price:record.owned[id].includes(option)?0:part.price});
   }
   for(const [key,name] of [["baseColor","Custom paint mix"],["accentColor",car.id === "elCamino" ? "Custom stripe color" : "Custom accent"],["number","Vinyl number"],["plateText","Plate lettering"]]) {
-    if(copy[key]!==record.installed[key]) changes.push({name,label:String(copy[key]),price:0});
+    if(copy[key]!==record.installed[key]) changes.push({name,before:String(record.installed[key]),label:String(copy[key]),price:0});
   }
   return {setup:copy,changes,total:changes.reduce((sum,c)=>sum+c.price,0),
-    previewOnly:SLOTS.some(({id})=>getOption(id,copy.options[id])?.previewOnly)};
+    previewOnly:car.premiumOnly||SLOTS.some(({id})=>getOption(id,copy.options[id])?.previewOnly)};
 }
 export function install(save, car, draft) {
   const record=save.cars[car.id], order=quote(car,record,draft);
+  if(car.premiumOnly) return {ok:false,reason:"Premium car. Ownership checkout is not available in this preview."};
   if(order.previewOnly) return {ok:false,reason:"Premium parts are preview only."};
   if(!order.changes.length) return {ok:false,reason:"Nothing to install."};
   if(order.total>save.cash) return {ok:false,reason:"Not enough shop credits."};
@@ -219,4 +239,21 @@ export function install(save, car, draft) {
   record.installed=order.setup;
   for(const {id} of SLOTS) if(!record.owned[id].includes(order.setup.options[id])) record.owned[id].push(order.setup.options[id]);
   return {ok:true,...order};
+}
+
+// Reconstruct a live build, including vehicles upgraded before full builds existed.
+export function liveRecord(car, vehicle, entitlements = []) {
+  const installed = sanitize(car, vehicle.upgrades?.build);
+  const owned = {};
+  for (const {id, options} of SLOTS) {
+    const legacy = vehicle.upgrades?.[id];
+    if (typeof legacy === "string" && legacy.startsWith(id+":") && allowed(car,id,legacy.slice(id.length+1))) {
+      installed.options[id] = legacy.slice(id.length+1);
+    }
+    owned[id] = options.filter(o => o.premium
+      ? entitlements.includes(id+":"+o.id)
+      : o.id === "stock" || o.id === installed.options[id] || vehicle.parts?.[id]?.includes(o.id)
+    ).map(o => o.id);
+  }
+  return {installed,owned};
 }

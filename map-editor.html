@@ -15,6 +15,8 @@
 <script type="importmap">
 { "imports": { "three": "./game3d/vendor/three.module.min.js" } }
 </script>
+<link rel="stylesheet" href="./css/parking-spot-manager.css" />
+<link rel="stylesheet" href="./css/editor-vehicle-roster.css" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
@@ -30,9 +32,9 @@
     padding: 3px 7px; border: 1px solid; border-radius: 4px; background: #18242aee;
     color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 1px 4px #0008; }
   #fenceInfo { color: #f6c667; margin: 12px 0 6px; }
-  #pathColors, #pathPatterns { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
-  #pathColors button { display:flex; align-items:center; gap:7px; }
-  #pathColors span { width:14px; height:14px; border-radius:50%; border:1px solid #ffffff88; }
+  #pathColors, #pathPatterns, #hedgeColors { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  #pathColors button, #hedgeColors button { display:flex; align-items:center; gap:7px; }
+  #pathColors span, #hedgeColors span { width:14px; height:14px; border-radius:50%; border:1px solid #ffffff88; flex:0 0 auto; }
   #selectionRect { position: fixed; z-index: 5; border: 1px solid #79dcff; background: rgba(75,190,255,.14); pointer-events: none; display: none; }
   #editorCanvas:active { cursor: grabbing; }
   #flowWarnings { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
@@ -237,21 +239,50 @@
   .story-map-pin.selected{z-index:4;background:#ffd15d;color:#241d25;outline:1px solid #292241}
   .story-map-pin:active{cursor:grabbing}
   #editorCanvas.story-placing{cursor:crosshair}
-  #editorCanvas.parking-placing{cursor:crosshair}
-  .parking-spot-list{display:flex;flex-direction:column;gap:4px;margin:6px 0}
-  .parking-spot-item{display:flex;align-items:center;gap:6px;width:100%;padding:5px 7px;text-align:left;background:#1e2734;border:1px solid #314155;border-radius:5px;color:#dbe7f5;font-size:11px;cursor:pointer}
-  .parking-spot-item:hover{background:#293546}
-  .parking-spot-item.active{background:#2f3e52;border-color:#ffd15d;color:#fff}
-  .parking-spot-swatch{width:10px;height:10px;border-radius:2px;flex:none}
-  .parking-spot-item small{margin-left:auto;color:#9eb3c9;font-size:10px;white-space:nowrap}
-  .parking-chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;font-size:11px;margin:4px 0 8px}
-  .parking-chip-grid label{display:flex;gap:4px;align-items:center;color:#cfe0f2;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .parking-group-label{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#8fa6bf;margin:6px 0 2px}
-  .parking-model-tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
-  .parking-model-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:99px;background:#2d3b4e;border:1px solid #455a75;color:#e6eef8;font-size:11px}
-  .parking-model-tag button{padding:0 2px;border:0;background:transparent;color:#fca5a5;cursor:pointer;font-size:12px;line-height:1}
-  .parking-row{display:flex;gap:4px;margin:4px 0;flex-wrap:wrap}
-  .parking-row button,.parking-row select{font-size:11px;padding:4px 6px}
+  #parkingSpotsControls { position:fixed; inset:0; margin:auto; width:80vw; height:100vh; max-width:none; max-height:none;
+    background:#151d27; color:#eef2f6; border:1px solid #465568; border-radius:0; padding:0; overflow:hidden; }
+  #parkingSpotsControls[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+  #parkingSpotsControls::backdrop { background:#080d16b8; }
+  .parking-dialog-header { display:flex; justify-content:space-between; align-items:center; gap:12px;
+    padding:14px 20px; background:#1c2633; border-bottom:1px solid #38495b; }
+  .parking-dialog-header h2 { color:#f6c667; font-size:19px; }
+  #parkingTargetName { margin-top:4px; color:#bacee2; font-size:12px; overflow-wrap:anywhere; }
+  .parking-dialog-body { display:grid; grid-template-columns:minmax(210px, 1fr) minmax(0, 2fr); gap:14px;
+    align-items:start; padding:16px 20px; overflow:auto; overscroll-behavior:contain; }
+  .parking-dialog-card { background:#1b2531; border:1px solid #344557; border-radius:7px; padding:14px; min-width:0; }
+  .parking-dialog-card h3 { color:#f6c667; font-size:14px; margin-bottom:8px; }
+  #parkingEmpty { color:#bacee2; font-size:12px; line-height:1.5; }
+  #parkingSpotsControls .parking-spot-item { padding:8px; font-size:12px; }
+  #parkingSpotsControls .parking-chip-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 140px),1fr)); gap:6px; }
+  #parkingSaveState { padding:10px 20px; border-top:1px solid #38495b; font-size:12px; }
+  @media (max-width:720px) {
+    .parking-dialog-body { grid-template-columns:minmax(0,1fr); padding:10px; }
+    .parking-dialog-header { padding:10px; }
+  }
+  #parkingSurfaceNote,#parkingFeedback {margin:8px 0;color:#aacfe1;font-size:11px;line-height:1.45}
+  #parkingFeedback {color:#ffd180}
+  #parkingQuickPicker { z-index:25; width:min(292px,calc(100vw - 16px)); padding:10px;
+    background:#18232ff9; border-color:#9d804b; font-size:12px; }
+  #parkingQuickPicker header, #parkingQuickPicker footer { display:flex; align-items:center; gap:6px; }
+  #parkingQuickPicker header { justify-content:space-between; margin-bottom:7px; }
+  #parkingQuickPicker header div { min-width:0; }
+  #parkingQuickTitle { color:#ffd174; line-height:1.35; font-size:13px; }
+  #parkingQuickDetail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#a9c2da; }
+  #parkingQuickSearch { width:100%; margin-bottom:6px; }
+  #parkingQuickChoices { overflow:auto; max-height:min(138px,25vh); display:grid; gap:2px; margin:4px 0; }
+  #parkingQuickChoices button, #parkingQuickAuto { width:100%; overflow:hidden; text-overflow:ellipsis; text-align:left; padding:5px 7px; }
+  #parkingQuickPicker button[aria-pressed=true] { background:#493c29; border-color:#d4ad62; color:#ffdf99; }
+  #parkingQuickNote { display:block; margin:6px 0; min-height:1.2em; color:#a9c2da; }
+  #parkingQuickNote.warning { color:#ffcd7a; }
+  #parkingMoveHint { left:50%; bottom:16px; translate:-50% 0; z-index:21;
+    display:flex; align-items:center; gap:14px; padding:9px 12px; width:max-content; max-width:calc(100vw - 20px); }
+  #parkingMoveHint strong { display:block; color:#7ee8c5; font-size:12px; }
+  #parkingMoveHint[data-valid=false] strong { color:#ffac9f; }
+  #parkingMoveText { margin-top:3px; color:#bcd0e3; font-size:11px; line-height:1.4; }
+  #editorCanvas.parking-dragging { cursor:grabbing; }
+  #editorCanvas.parking-dragging.parking-carrying { cursor:crosshair; }
+  #parkingQuickRemove { margin-left:auto; }
+  #addQuickParking[aria-pressed=true] { background:#f6c667; color:#18202c; }
   #storyInspector .check{display:flex;gap:7px;align-items:center;margin-bottom:.7rem}
   .story-step-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
   .story-filters summary{cursor:pointer;color:#ccd6e5;font-size:12px;margin:9px 0}
@@ -316,6 +347,12 @@
   </button>
   <button id="randomBuilding" title="Randomize within category" aria-label="Randomize within category">
     <svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+  </button>
+  <button id="openParkingManager" type="button" title="Parking Spot Manager (P)" aria-label="Parking Spot Manager" aria-keyshortcuts="P" aria-haspopup="dialog" aria-controls="parkingSpotsControls" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>
+  </button>
+  <button id="addQuickParking" type="button" title="Add parking spot" aria-label="Add parking spot" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
   </button>
   <div class="panel" id="buildingMenu" hidden>
     <strong id="buildingMenuTitle">Architecture &amp; props</strong>
@@ -405,6 +442,7 @@
     </details>
     <span class="tb-group"><span class="tb-label">Sim</span>
       <button id="btnTraffic" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
+      <button id="btnVehicleRoster" type="button" aria-haspopup="dialog" title="List parked, placed, and preview traffic vehicles on this map">Vehicle Roster</button>
       <button id="btnPeds" aria-pressed="false" aria-controls="pedPanel" title="Preview walkers and edit civilian density">Pedestrians</button>
       <button id="btnFlow" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
@@ -419,6 +457,37 @@
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
   </div>
 </div>
+
+<dialog id="vehicleRoster" aria-labelledby="vehicleRosterTitle">
+  <div class="vehicle-roster-window">
+    <header class="vehicle-roster-header">
+      <div><p id="vehicleRosterMap"></p><h2 id="vehicleRosterTitle">Vehicle Roster</h2></div>
+      <form method="dialog"><button type="submit" aria-label="Close vehicle roster">×</button></form>
+    </header>
+    <div class="vehicle-roster-tools">
+      <label>Find <input id="vehicleRosterSearch" type="search" placeholder="Name or model ID" autofocus /></label>
+      <label>Show
+        <select id="vehicleRosterFilter">
+          <option value="all">All vehicles</option>
+          <option value="parked">Parked / placed</option>
+          <option value="traffic">Preview traffic</option>
+        </select>
+      </label>
+      <button type="button" id="vehicleRosterToggleTraffic">Start traffic preview</button>
+    </div>
+    <div class="vehicle-roster-note">
+      <output id="vehicleRosterCounts"></output>
+      <p>Counts the vehicles on this map, including parking spots and the current traffic preview.</p>
+    </div>
+    <div id="vehicleRosterScroll" tabindex="0" role="region" aria-label="Scrollable vehicle roster">
+      <table>
+        <thead><tr><th scope="col">Vehicle</th><th scope="col">Parked / placed</th><th scope="col">Traffic</th></tr></thead>
+        <tbody id="vehicleRosterRows"></tbody>
+      </table>
+      <p id="vehicleRosterEmpty" hidden></p>
+    </div>
+  </div>
+</dialog>
 
 <section id="trafficPanel" class="panel" hidden aria-label="Traffic simulation">
   <header><strong>Vehicle traffic</strong><button id="trafficClose" aria-label="Close traffic simulation">×</button></header>
@@ -444,7 +513,7 @@
   <select id="pedRoad" aria-label="Road to adjust"></select>
   <label>Road density (×) <input type="number" id="pedWeight" min="0" max="4" step="0.25" disabled /></label>
   <p class="note" id="pedHint"></p>
-  <p class="note">Density edits save with the map. Yellow dots show walkers. Cyan lines show usable sidewalks.</p>
+  <p class="note">Density settings apply to sidewalks and save with the map. Yellow dots show pedestrians. Cyan lines mark sidewalks. Pink lines follow ocean beaches automatically.</p>
   <footer>
     <label><input type="checkbox" id="pedLines" checked /> Routes</label>
     <select id="pedSpeed" aria-label="Preview speed"><option value="0">Pause</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
@@ -456,7 +525,7 @@
   <div id="terrainToolPanel" class="road-section" hidden>
     <div class="row">
       <button id="btnCoast" class="active" title="Coastline tool (C)">Coastline (C)</button>
-      <button id="btnLand" title="Grass / land brush (L)">Land (L)</button>
+      <button id="btnLand" title="Build land and blend ground textures (L)">Land (L)</button>
       <button id="btnBrush" title="Sand / beach brush (B)">Beach (B)</button>
       <button id="btnWater" title="Water brush (W)">Water (W)</button>
     </div>
@@ -494,8 +563,23 @@
       <button id="btnClearHeightEdits" class="danger" title="Remove all sculpted terrain height edits on this island" hidden>Reset Sculpt</button>
     </div>
     <div id="brushControls" hidden>
+      <div id="landControls" hidden>
+        <label for="landTexture">Land texture</label>
+        <select id="landTexture" style="width:100%">
+          <option value="grass" data-color="#7dc243">Bright green grass</option>
+          <option value="turf-neat" data-color="#609e35">Neat grass · deep green</option>
+          <option value="turf-worn" data-color="#929438">Worn grass · olive</option>
+          <option value="turf-straw" data-color="#976537">Straw · brown</option>
+          <option value="sand" data-color="#ffdf88">Dry sand</option>
+          <option value="wet-sand" data-color="#b79c68">Wet sand</option>
+          <option value="concrete" data-color="#d6dce2">Concrete</option>
+          <option value="asphalt" data-color="#7c8594">Asphalt</option>
+        </select>
+        <h2><label for="landBlend">Blend strength</label> <span class="badge" id="landBlendVal">100%</span></h2>
+        <input id="landBlend" type="range" min="1" max="100" value="100" style="width:100%">
+      </div>
       <h2><span id="brushLabel">Sand</span> <span class="badge" id="brushSize">12 m radius</span></h2>
-      <input id="brushRadius" type="range" min="1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
+      <input id="brushRadius" type="range" min="0.1" step="0.1" max="60" value="12" style="width:100%" aria-label="Brush radius in meters">
       <div id="sculptControls" hidden>
         <h2>Strength <span class="badge" id="sculptStrengthVal">50%</span></h2>
         <input id="sculptStrength" type="range" min="10" max="100" value="50" style="width:100%" aria-label="Sculpt brush strength">
@@ -506,7 +590,7 @@
           </div>
         </div>
       </div>
-      <p class="note"><span id="brushHint">Drag over water to build land. Shift + drag removes sand only.</span> [ / ] or Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
+      <p class="note"><span id="brushHint">Paint sand anywhere. Over water, Beach builds land. Shift + drag removes sand only.</span> [ / ] or Ctrl + scroll changes radius. Ctrl + Z undoes a stroke.</p>
     </div>
     <div id="coastControls">
     <h2>TERRAIN POLYGON <span id="terrainVertBadge" class="badge">0 verts</span></h2>
@@ -541,7 +625,7 @@
       <button id="btnZoneClear" class="danger" title="Remove all painted zones on this island">Clear All Zones</button>
     </div>
     <h2>Brush <span class="badge" id="zoneBrushSize">28 m radius</span></h2>
-    <input id="zoneBrushRadius" type="range" min="4" max="140" value="28" style="width:100%" aria-label="Zone brush radius in meters">
+    <input id="zoneBrushRadius" type="range" min="0.1" step="0.1" max="140" value="28" style="width:100%" aria-label="Zone brush radius in meters">
     <label class="check" style="margin-top:6px"><input type="checkbox" id="chkZoneOverlay" checked /> Show zone overlay</label>
     <p class="note" id="zoneCellCount">0 painted cells</p>
     <p class="note" id="zoneBreakdown" aria-label="District area totals"></p>
@@ -624,7 +708,7 @@
         <button id="btnBeachPropBrush" title="Scatter beach props on beach terrain only">Beach Prop Brush</button>
         <span class="badge" id="beachPropBrushSize">12 m radius</span>
       </div>
-      <input id="beachPropBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Beach prop brush radius in meters">
+      <input id="beachPropBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Beach prop brush radius in meters">
       <p class="note">Drag on beach only. Ctrl+scroll = radius.</p>
     </div>
     <input type="search" id="assetSearch" placeholder="Search models… (e.g. salty parrot)" aria-label="Search models" autocomplete="off" />
@@ -661,7 +745,7 @@
       </div>
       <label class="road-field">Palm Brush style <select id="selPalmBrushStyle" aria-label="Palm Brush style"><option value="">Mix palm styles</option></select></label>
       <span class="badge" id="foliageBrushSize">12 m radius</span>
-      <input id="foliageBrushRadius" type="range" min="2" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
+      <input id="foliageBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
       <p class="note">Click or drag to brush. Ctrl+scroll resizes. Esc stops. Undo restores a whole stroke.</p>
     </div>
     <h2 style="margin-top:10px">PLACE ONE</h2>
@@ -687,10 +771,16 @@
     </div>
     <div id="fenceStyles">
     <div class="section-title">Fence style</div>
-    <div class="row">
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr">
       <button data-fence="picket">Picket</button>
-      <button data-fence="hedge">Hedge</button>
       <button data-fence="wall">Wall</button>
+      <button data-fence="hedge">Hedge</button>
+      <button data-fence="box-hedge">Squared hedge</button>
+      <button data-fence="bushy-hedge" style="grid-column:span 2">Bushy hedge</button>
+    </div>
+    <div id="hedgeColorWrap" hidden>
+      <div class="section-title">Hedge color</div>
+      <div id="hedgeColors"></div>
     </div>
     </div>
     <div id="fenceInfo" class="inspector-name"></div>
@@ -768,53 +858,6 @@
             <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="helicopter" /> Helicopters (editor-only)</label>
             <label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" class="chk-garage-kind" value="seaplane" /> Seaplanes (editor-only)</label>
           </div>
-        </div>
-      </div>
-    </div>
-    <div id="parkingSpotsControls" hidden>
-      <div class="section-title">Parking Spots</div>
-      <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
-        <div class="parking-row" style="align-items:center;justify-content:space-between;margin-top:0">
-          <span id="parkingSourceBadge" style="font-size:10px;color:#9eb3c9">No spots</span>
-          <label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#a9bacd;cursor:pointer">
-            <input type="checkbox" id="chkShowAllParking" /> Show all on map
-          </label>
-        </div>
-        <div class="parking-row">
-          <select id="selParkingPreset" style="flex:1;min-width:110px"></select>
-          <button id="btnAddParkingSpot" type="button">+ Add Spot</button>
-        </div>
-        <div class="parking-row">
-          <button id="btnResetParkingDefaults" type="button" hidden style="flex:1">Reset to recipe defaults</button>
-          <button id="btnClearParkingSpots" type="button" class="danger" hidden>Clear all</button>
-        </div>
-        <div id="parkingSpotList" class="parking-spot-list"></div>
-        <div id="parkingSpotEditor" hidden style="border-top:1px solid #314155;padding-top:7px;margin-top:6px">
-          <div class="parking-row" style="margin-top:0">
-            <button id="btnPlaceParkingSpot" type="button" style="flex:1" title="Click on the map ground/apron to position this spot">Place on map</button>
-            <button id="btnDupParkingSpot" type="button">Duplicate</button>
-            <button id="btnDelParkingSpot" type="button" class="danger">Delete</button>
-          </div>
-          <div class="fields" style="margin:6px 0">
-            <label style="grid-column:1 / -1">Label <input type="text" id="inSpotLabel" maxlength="60" placeholder="Parking Bay" /></label>
-            <label>Local X (m) <input type="number" id="inSpotX" min="-80" max="80" step="0.1" /></label>
-            <label>Local Z (m) <input type="number" id="inSpotZ" min="-80" max="80" step="0.1" /></label>
-            <label>Heading (°) <input type="number" id="inSpotHeading" min="-360" max="360" step="5" /></label>
-            <label>Spawn % <input type="number" id="inSpotChance" min="0" max="100" step="5" /></label>
-            <label style="grid-column:1 / -1">Respawn delay (s, 0 = never) <input type="number" id="inSpotRespawn" min="0" max="600" step="5" /></label>
-          </div>
-          <div class="parking-group-label">Service &amp; Utility Categories</div>
-          <div id="parkingCatsService" class="parking-chip-grid"></div>
-          <div class="parking-group-label">General Vehicle Categories</div>
-          <div id="parkingCatsGeneral" class="parking-chip-grid"></div>
-          <div class="parking-group-label">Specific Vehicles (unioned with categories)</div>
-          <div id="parkingModelTags" class="parking-model-tags"></div>
-          <div class="parking-row">
-            <input type="text" id="inSpotModelSearch" placeholder="Filter vehicle…" style="flex:1;min-width:90px" list="parkingModelDatalist" />
-            <datalist id="parkingModelDatalist"></datalist>
-            <button id="btnAddSpotModel" type="button">+ Add</button>
-          </div>
-          <div id="parkingSpotSummary" style="font-size:10px;color:#9eb3c9;margin-top:4px"></div>
         </div>
       </div>
     </div>
@@ -1081,6 +1124,91 @@ editorNotifications.addEventListener("toggle", () => {
 });
 void refreshEditorErrors();
 </script>
+<section class="panel" id="parkingQuickPicker" role="dialog" aria-labelledby="parkingQuickTitle" hidden>
+  <header>
+    <div><h2 id="parkingQuickTitle">Parking spot</h2><p id="parkingQuickDetail"></p></div>
+    <button id="parkingQuickClose" type="button" aria-label="Close parking picker">Close</button>
+  </header>
+  <input id="parkingQuickSearch" type="search" autocomplete="off" aria-label="Find a parking vehicle">
+  <button id="parkingQuickAuto" type="button">Automatic</button>
+  <div id="parkingQuickChoices" role="group" aria-label="Matching vehicles"></div>
+  <small id="parkingQuickNote" role="status"></small>
+  <footer>
+    <button id="parkingQuickManager" type="button">Full manager</button>
+    <button id="parkingQuickRemove" type="button" class="danger">Remove spot</button>
+  </footer>
+</section>
+<div class="panel" id="parkingMoveHint" hidden>
+  <div role="status">
+    <strong id="parkingMoveTitle"></strong>
+    <p id="parkingMoveText"></p>
+  </div>
+  <button id="cancelParkingMove" type="button">Cancel (Esc)</button>
+</div>
+<dialog id="parkingSpotsControls" aria-labelledby="parkingDialogTitle">
+  <header class="parking-dialog-header">
+    <div>
+      <h2 id="parkingDialogTitle">Parking Spot Manager</h2>
+      <p id="parkingTargetName"></p>
+    </div>
+    <button id="closeParkingManager" type="button" autofocus>Close (Esc)</button>
+  </header>
+  <div class="parking-dialog-body">
+    <section class="parking-dialog-card" aria-label="Parking spots">
+      <h3 id="parkingListTitle">Parking spots</h3>
+      <p id="parkingSurfaceNote" hidden>Boats and seaplanes only. Berths must be clear of land, bridges and the pier deck.</p>
+      <p id="parkingFeedback" role="status" hidden></p>
+      <div class="parking-row" style="align-items:center;justify-content:space-between;margin-top:0">
+        <span id="parkingSourceBadge" style="font-size:10px;color:#9eb3c9">No spots</span>
+        <label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#a9bacd;cursor:pointer">
+          <input type="checkbox" id="chkShowAllParking" /> Show all on map
+        </label>
+      </div>
+      <div class="parking-row">
+        <select id="selParkingPreset" style="flex:1;min-width:110px"></select>
+        <button id="btnAddParkingSpot" type="button">+ Add Spot</button>
+      </div>
+      <div class="parking-row">
+        <button id="btnResetParkingDefaults" type="button" hidden style="flex:1">Reset to recipe defaults</button>
+        <button id="btnClearParkingSpots" type="button" class="danger" hidden>Clear all</button>
+      </div>
+      <div id="parkingSpotList" class="parking-spot-list"></div>
+    </section>
+    <section class="parking-dialog-card" aria-label="Spot settings">
+      <h3>Spot settings</h3>
+      <p id="parkingEmpty">Add a parking spot to configure its location and vehicles.</p>
+      <div id="parkingSpotEditor" hidden>
+        <div class="parking-row" style="margin-top:0">
+          <button id="btnPlaceParkingSpot" type="button" style="flex:1" title="Click on the map ground/apron to position this spot">Place on map</button>
+          <button id="btnDupParkingSpot" type="button">Duplicate</button>
+          <button id="btnDelParkingSpot" type="button" class="danger">Delete</button>
+        </div>
+        <div class="fields" style="margin:6px 0">
+          <label style="grid-column:1 / -1">Label <input type="text" id="inSpotLabel" maxlength="60" placeholder="Parking Bay" /></label>
+          <label>Local X (m) <input type="number" id="inSpotX" min="-80" max="80" step="0.1" /></label>
+          <label>Local Z (m) <input type="number" id="inSpotZ" min="-80" max="80" step="0.1" /></label>
+          <label>Heading (°) <input type="number" id="inSpotHeading" min="-360" max="360" step="5" /></label>
+          <label>Spawn % <input type="number" id="inSpotChance" min="0" max="100" step="5" /></label>
+          <label style="grid-column:1 / -1">Respawn delay (s, 0 = never) <input type="number" id="inSpotRespawn" min="0" max="600" step="5" /></label>
+        </div>
+        <div class="parking-group-label">Service &amp; Utility Categories</div>
+        <div id="parkingCatsService" class="parking-chip-grid"></div>
+        <div class="parking-group-label">General Vehicle Categories</div>
+        <div id="parkingCatsGeneral" class="parking-chip-grid"></div>
+        <div class="parking-group-label">Specific Vehicles (unioned with categories)</div>
+        <div id="parkingModelTags" class="parking-model-tags"></div>
+        <div class="parking-row">
+          <input type="text" id="inSpotModelSearch" placeholder="Filter vehicle…" style="flex:1;min-width:90px" list="parkingModelDatalist" />
+          <datalist id="parkingModelDatalist"></datalist>
+          <button id="btnAddSpotModel" type="button">+ Add</button>
+        </div>
+        <div id="parkingSpotSummary" style="font-size:11px;color:#b9d0e3;margin-top:6px"></div>
+        <div id="parkingPreviewState" style="font-size:11px;color:#b9d0e3;margin-top:4px"></div>
+      </div>
+    </section>
+  </div>
+  <footer id="parkingSaveState" role="status"></footer>
+</dialog>
 <script type="module">
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
@@ -1095,7 +1223,7 @@ import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer 
 import { fitHouseFoundation } from "./game3d/terrain-grade.js";
 import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
 import { buildIslandTerrain } from "./game3d/island.js";
-import { populateIslandWorld } from "./game3d/world.js";
+import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { buildingOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
@@ -1104,13 +1232,14 @@ import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
 import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-mission-deletion.js";
 import { createFenceEditor } from "./game3d/editor-fences.js";
-import { isOnLandOrBridge } from "./shared/island-math.js";
+import { isOnLandOrBridge, isOnPier } from "./shared/island-math.js";
 import { npcPropertyForAssetType, PRESETS } from "./buildings3d/recipes.js";
-import { getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
+import { buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
 import { INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorPedestrians } from "./game3d/editor-pedestrians.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
+import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
@@ -1119,7 +1248,6 @@ import { paintGrassCuts } from "./game3d/flatten-brush.js";
 import { applyHeightBrushDab, resolveSculptMode } from "./game3d/height-brush.js";
 import { findBlockAt } from "./game3d/block-fill.js";
 import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
-import { SWIM_WORLD_BOUNDS } from "./shared/player-physics.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import { closestPointOnSegment2D } from "./shared/road-network.js";
 import {
@@ -1143,18 +1271,11 @@ import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
 import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
-import { getVehicleSpec, pickWeightedVehicle, VEHICLE_IDS, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
+import { getVehicleSpec, pickWeightedVehicle, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
-  GENERIC_PARKING_SPAWN_CHANCE,
-  PARKING_CATEGORIES,
-  PARKING_CATEGORY_BY_ID,
-  PARKING_SPOT_PRESETS,
-  getAllowedVehicleIdsForSpot,
-  getDefaultParkingSpotsForAssetType,
   getEffectiveParkingSpots,
+  getPresetRecipeForAssetType,
   localOffsetToWorldSpot,
-  normalizeParkingSpots,
-  parkingSpotStyle,
 } from "./shared/parking-spots.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./shared/vehicle-zones.js";
 import {
@@ -1167,7 +1288,17 @@ import {
   validateIslandMap,
 } from "./shared/island-map-schema.js";
 
+import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
+import { isPierParkingClear, parkingFootprintsOverlap, pierParkingSize } from "./shared/pier-parking.js";
+import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
+import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
+import { createMapParkingMove, mapToParkingOffset } from "./game3d/editor-parking-move.js";
+import { makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
+
 const $ = (id) => document.getElementById(id);
+let parkingManager, parkingQuick, parkingMove;
+let quickParkingOwner = null;
+const parkingDialog = $("parkingSpotsControls");
 const presetKeysByRecipe = new Map(Object.entries(PRESETS).map(([id, recipe]) => [recipe, id]));
 const defaultInteriorType = Object.keys(INTERIOR_TYPES)[0];
 const baseBuildingRecipes = new Map();
@@ -1234,10 +1365,21 @@ view.scene.add(grid);
 const flowWarnings = new EditorFlowWarnings($("flowWarnings"));
 const traffic = new EditorTraffic(view.scene, serializeState, (count, target) => {
   $("btnTraffic").textContent = count == null ? "Traffic (;)" : `Stop (${count}/${target}) (;)`;
+  vehicleRoster.refresh();
 }, setStatus, settings => {
   currentTraffic = settings;
   pushHistory({ refreshGround: false });
 }, () => { needsRender = true; });
+const vehicleRoster = createVehicleRoster({
+  read: () => ({
+    mapName: REGIONS_BY_ID[activeMapId]?.name || activeMapId,
+    records: records.values(),
+    fleet: traffic.fleet,
+    running: traffic.running,
+  }),
+  toggleTraffic: () => $("btnTraffic").click(),
+  onOpen: () => keysDown.clear(),
+});
 for (const [id, option] of [["btnTraffic", "running"], ["btnFlow", "showFlow"]]) {
   const button = $(id);
   button.addEventListener("click", () => {
@@ -1335,6 +1477,7 @@ function rebuildBaseWorld(mapConfig) {
   }
   if (editableRoot) {
     view.scene.remove(editableRoot);
+    for (const car of world.parkedCars) car.dispose();
     pendingPads.clear();
     for (const rec of records.values()) disposeRecordBatch(rec.obj);
     for (const obj of defaultObjects.values()) disposeRecordBatch(obj);
@@ -1350,6 +1493,7 @@ function rebuildBaseWorld(mapConfig) {
     applyMapObjects: false,
   });
   editableRoot = world.group;
+  parkingLayoutKey = parkingKey(normalized);
   view.scene.add(editableRoot);
 
   records.clear();
@@ -1719,6 +1863,7 @@ function applyState(state, changes = null) {
     }
   }
 
+  syncParkingCars(normalized);
   let applied = 0, skipped = 0;
   for (const entry of normalized.objects) {
     if (changes && !changes.ids.has(entry.id)) continue;
@@ -1799,8 +1944,16 @@ function applyState(state, changes = null) {
 let pendingDraft = null;
 let hasUnsavedChanges = false;
 
+function showMapSaveState(message, color = "#ffd180") {
+  const status = $("parkingSaveState");
+  status.textContent = readOnlyMapPreview ? "Read-only preview" : message;
+  status.style.color = color;
+}
+
 function setDirty(flag) {
   hasUnsavedChanges = Boolean(flag);
+  if (hasUnsavedChanges) showMapSaveState("Unsaved map changes");
+  else showMapSaveState("Map file up to date", "#81e6be");
   const btn = $("btnSaveProject");
   btn.textContent = hasUnsavedChanges ? "Save File * (Ctrl+S)" : "Save File (Ctrl+S)";
   btn.classList.toggle("dirty", hasUnsavedChanges);
@@ -1862,6 +2015,7 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   const state = serializeState();
   updateStoryNotifications(state);
   const changes = historyIndex < 0 ? null : historyChanges(JSON.parse(history[historyIndex].json), state);
+  if (changes?.ground) syncParkingCars(state);
   if (!changes || changes.ground) {
     traffic.invalidate();
     if (refreshGround) rebuildGround(state);
@@ -1879,6 +2033,9 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   }
 }
 function stepHistory(direction) {
+  parkingQuick?.close();
+  parkingMove?.cancel();
+  if (quickParkingOwner) cancelQuickParking();
   finishStroke();
   finishFoliageStroke();
   finishBeachPropStroke();
@@ -1926,7 +2083,10 @@ function updateHistoryButtons() {
 function autosave(json) {
   try {
     localStorage.setItem(mapAutosaveKey(activeMapId), json);
-  } catch { /* storage full/blocked: export/save still works */ }
+    showMapSaveState($("chkAutoSave").checked ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
+  } catch {
+    showMapSaveState("Draft unavailable · Save File to apply", "#fca5a5");
+  }
 }
 
 // ---------- camera ----------
@@ -2570,9 +2730,24 @@ function showBuildingMenu(open) {
   syncShopSignControls(rec);
   positionBuildingTools();
 }
-function refreshBuildingTools(rec) {
+function refreshBuildingTools(rec, parkingTarget) {
   if (rec !== toolBuilding) showBuildingMenu(false);
   toolBuilding = rec;
+  $("editBuilding").hidden = !rec;
+  $("randomBuilding").hidden = !rec;
+  const parkingButton = $("openParkingManager");
+  parkingButton.hidden = !parkingTarget;
+  const add = $("addQuickParking");
+  add.hidden = !parkingTarget;
+  const addLabel = isPierParkingTarget(parkingTarget) ? "Add water berth" : "Add parking spot";
+  add.title = addLabel;
+  add.setAttribute("aria-label", addLabel);
+  if (parkingQuick?.isOpen && parkingTarget?.id !== parkingQuick.ownerId) parkingQuick.close();
+  if (quickParkingOwner && quickParkingOwner !== parkingTarget?.id) cancelQuickParking();
+  if (parkingMove?.ownerId && parkingMove.ownerId !== parkingTarget?.id) parkingMove.cancel();
+  const managerName = isPierParkingTarget(parkingTarget) ? "Pier Parking Manager" : "Parking Spot Manager";
+  parkingButton.title = managerName + " (P)";
+  parkingButton.setAttribute("aria-label", managerName);
   if (rec) {
     $("randomBuilding").disabled = !randomBuildingGroup(rec);
     if (!buildingMenu.hidden) showBuildingMenu(true);
@@ -2582,8 +2757,9 @@ function refreshBuildingTools(rec) {
 
 const toolPoint = new THREE.Vector3();
 function positionBuildingTools() {
-  const helper = toolBuilding && helpers.find(h => h.obj === toolBuilding.obj);
-  if (!helper || editorMode !== "objects" || placing) { toolsBar.hidden = true; return; }
+  const anchor = toolBuilding || selectedParkingTarget();
+  const helper = anchor && helpers.find(h => h.obj === anchor.obj);
+  if (!helper || editorMode !== "objects" || placing || quickParkingOwner || parkingMove?.isDragging || parkingMove?.isCarrying) { toolsBar.hidden = true; return; }
   // Use the upper-left projected corner of the oriented roof bounds.
   const w = canvas.clientWidth, h = canvas.clientHeight;
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
@@ -2599,8 +2775,8 @@ function positionBuildingTools() {
   if (toolsBar.hidden) return;
   const minX = $("palette").offsetWidth + 6, maxX = w - $("right").offsetWidth - 6;
   const minY = $("topbar").getBoundingClientRect().bottom + 5;
-  x = Math.max(minX, Math.min(maxX - 70, x + Math.min(42, (right - left) * .06)));
-  y = Math.max(minY, Math.min(h - 48, y - 42));
+  x = Math.max(minX, Math.min(maxX - toolsBar.offsetWidth, x + Math.min(42, (right - left) * .06)));
+  y = Math.max(minY, Math.min(h - 48, (isPierParkingTarget(anchor) ? top - 28 : y) - 42));
   toolsBar.style.left = Math.round(x) + "px";
   toolsBar.style.top = Math.round(y) + "px";
   if (!buildingMenu.hidden) {
@@ -2777,10 +2953,10 @@ function refreshSelectionUI() {
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
   const interiorBuilding = selectedInteriorBuilding(recs);
   refreshBuildingInteriorUI(interiorBuilding);
-  refreshBuildingTools(interiorBuilding);
+  const parkingTarget = selectedParkingTarget();
+  refreshBuildingTools(interiorBuilding, parkingTarget);
   $("foundationControls").hidden = !building;
   $("garageControls").hidden = !building;
-  const parkingTarget = selectedParkingTarget(recs);
   refreshParkingSpotsUI(parkingTarget);
   if (building) {
     $("btnFoundationRaise").classList.toggle("active", recs[0].foundation !== "flatten");
@@ -3698,11 +3874,13 @@ const fenceEditor = createFenceEditor({
   readGround: () => siteGround,
   commitPaths(walkways) {
     const needsCoast = !currentTerrain.polygon;
+    const publicWalks = walks => (walks || []).filter(w => w.surface === "promenade");
+    const rerouteFences = JSON.stringify(publicWalks(currentTerrain.walkways)) !== JSON.stringify(publicWalks(walkways));
     if (needsCoast) terrainEditor.ensurePolygon();
     if (walkways.length) currentTerrain.walkways = walkways;
     else delete currentTerrain.walkways;
     island.rebuildWalkways({terrain: currentTerrain});
-    pushHistory({refreshGround: needsCoast});
+    pushHistory({refreshGround: needsCoast || rerouteFences});
   },
   commit(ground, objectId) {
     if (objectId) {
@@ -3857,7 +4035,6 @@ function paintFoliageAt(point, force = false) {
   const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
   if (!onCustomLand(x, z, 0, currentTerrain)) return;
   const onBeach = isBeachPoint(x, z);
-  if (onBeach && currentTerrain.beachStrokes?.some(s => s.erase && s.points?.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= s.radius))) return;
   const created = createAssetObject(onBeach && !isPalmAsset(type)
     ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
   if (!created) return;
@@ -3889,8 +4066,10 @@ function isBeachPoint(x, z) {
       }
       return distance <= stroke.radius;
     };
-    let beach = false;
+    let beach;
     for (const stroke of terrain.beachStrokes) {
+      // Original lawn tints sit under sand. The Land brush also clears the sand above them.
+      if (!stroke.blend && stroke.surface?.startsWith("turf-")) continue;
       let inside = false;
       if (stroke.shape === "polygon") {
         const pts = stroke.points || [];
@@ -3903,9 +4082,9 @@ function isBeachPoint(x, z) {
         inside = radiusAt(x, z, stroke);
       }
       if (!inside) continue;
-      beach = !stroke.erase && (!stroke.surface || stroke.surface === "sand");
+      beach = !stroke.erase && (!stroke.surface || stroke.surface === "sand" || stroke.surface === "wet-sand");
     }
-    if (beach) return true;
+    if (beach !== undefined) return beach;
   }
   const poly = terrain.polygon;
   if (poly?.length >= 3 && terrain.beachWidths?.length === poly.length) {
@@ -4019,6 +4198,30 @@ function setBeachPropBrush(active) {
   }
 }
 
+for (const id of ["brushRadius", "zoneBrushRadius", "foliageBrushRadius", "beachPropBrushRadius", "landBlend"]) {
+  const slider = $(id);
+  const key = "turboHeatMapEditor." + id;
+  try {
+    const saved = Number(localStorage.getItem(key));
+    if (saved >= Number(slider.min) && saved <= Number(slider.max)) slider.valueAsNumber = saved;
+  } catch {}
+  slider.addEventListener("input", () => {
+    try { localStorage.setItem(key, slider.value); } catch {}
+  });
+}
+
+function syncLandBlend() {
+  $("landBlendVal").textContent = $("landBlend").value + "%";
+}
+$("landBlend").addEventListener("input", syncLandBlend);
+syncLandBlend();
+
+function adjustBrushRadius(slider, delta) {
+  // Range inputs clamp to their own bounds and snap to the nearest step.
+  slider.valueAsNumber += delta;
+  slider.dispatchEvent(new Event("input"));
+}
+
 function sizeFoliageBrush() {
   $("foliageBrushSize").textContent = `${$("foliageBrushRadius").value} m radius`;
   if (foliageBrushing && brushPreview.visible) brushPreview.scale.setScalar($("foliageBrushRadius").valueAsNumber);
@@ -4120,8 +4323,8 @@ const terrainEditor = new TerrainEditorController({
         });
       }
     }
-    if (poly && poly.length >= 3) currentTerrain.polygon = poly;
-    else delete currentTerrain.polygon;
+    currentTerrain.polygon = poly;
+    if (!poly.length) delete currentTerrain.beachWidths;
   },
   onTerrainLiveChange: () => rebuildTerrainLive(),
   onTerrainCommit: (msg) => {
@@ -4305,7 +4508,7 @@ function brushColor(shift) {
     return "#ff6378";
   }
   if (surfaceBrush) return shift ? "#ff6378" : surfaceBrush === "concrete" ? "#d6dce2" : "#7c8594";
-  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : trimGrassBrush ? "#c5a2ff" : grassBrush ? "#8df579" : "#ffdf88";
+  return waterBrush ? "#54c9ff" : shift ? "#ff6378" : trimGrassBrush ? "#c5a2ff" : grassBrush ? $("landTexture").selectedOptions[0].dataset.color : "#ffdf88";
 }
 function previewBrush(p, shift) {
   brushCursor = { p: p.clone(), shift };
@@ -4400,7 +4603,7 @@ function drawTerrainOverlay() {
   }
 
   if (!sculptMode) {
-    ink.globalAlpha = 0.65;
+    ink.globalAlpha = 0.65 * (grassBrush ? $("landBlend").valueAsNumber / 100 : 1);
     for (const { path, radius, shift } of stroke?.segments ?? []) {
       ink.beginPath();
       ink.moveTo(...screen(path[0]));
@@ -4470,9 +4673,9 @@ function paintPoint(p, shift, final = false) {
   if (!stroke) return;
   const x = Math.round(p.x * 100) / 100, z = Math.round(p.z * 100) / 100;
   const radius = $("brushRadius").valueAsNumber;
-  const maxX = (trimGrassBrush || sculptMode || surfaceBrush) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxX, currentTerrain.bridgeExtent + 105));
-  const maxZ = (trimGrassBrush || sculptMode || surfaceBrush) ? 500 : Math.min(500, Math.max(SWIM_WORLD_BOUNDS.maxZ, currentTerrain.halfWidth + 168));
-  if (Math.abs(x) + radius > maxX || Math.abs(z) + radius > maxZ) {
+  // Land and water strokes are clipped to the map, including at its edges.
+  const padding = (trimGrassBrush || sculptMode || surfaceBrush) ? radius : 0;
+  if (Math.abs(x) + padding > 500 || Math.abs(z) + padding > 500) {
     stroke.segment = stroke.last = null;
     setStatus("Keep the brush inside the playable world or reduce its radius.");
     return;
@@ -4581,7 +4784,19 @@ function finishStroke() {
     setStatus("Grass trim updated. Ctrl + Z undoes this stroke.");
     return;
   }
-  const dabs = [], sand = [], joins = [];
+  const dabs = [], paint = [], joins = [];
+  const texture = $("landTexture").value;
+  const opacity = $("landBlend").valueAsNumber / 100;
+  function addPaint(segment, shift) {
+    const erase = shift || (grassBrush && texture === "grass");
+    if (waterBrush || (erase && !paint.length && !currentTerrain.beachStrokes?.length && !currentTerrain.beachWidths)) return;
+    paint.push({
+      ...segment, erase,
+      ...(grassBrush ? { blend: true } : {}),
+      ...(grassBrush && opacity < 1 ? { opacity } : {}),
+      ...(grassBrush && !erase && texture !== "sand" ? { surface: texture } : {}),
+    });
+  }
   for (const { path, radius, shift } of segments) {
     const points = path.map(p => [p.x, p.z]);
     if (waterBrush || !shift) {
@@ -4589,24 +4804,22 @@ function finishStroke() {
         dabs.push({ a: points[i - 1] ?? points[i], b: points[i], radius });
       }
     }
-    const erase = shift || grassBrush;
-    if (!waterBrush && (!erase || sand.length || currentTerrain.beachStrokes?.length || currentTerrain.beachWidths)) {
-      sand.push({ radius, erase, points: points.flat() });
-    }
+    addPaint({ radius, points: points.flat() }, shift);
   }
   let result;
   try {
     result = applyLandStroke(currentTerrain, dabs, waterBrush, joins);
   } catch (error) {
+    setStatus(error.message);
     reportEditorError(error.message);
     return;
   }
-  if (!result && !sand.length) return;
+  if (!result && !paint.length) return;
   const hasBeachMask = currentTerrain.beachStrokes?.length || currentTerrain.beachWidths;
-  if (sand.length) {
-    for (const join of joins) sand.push({ ...join, erase: grassBrush });
+  if (paint.length) {
+    for (const join of joins) addPaint(join, false);
+    (currentTerrain.beachStrokes ??= []).push(...paint);
   }
-  if (sand.length) (currentTerrain.beachStrokes ??= []).push(...sand);
   if (result) {
     terrainEditor.setPolygon(result.polygon, true);
     terrainEditor.selectedIndex = -1;
@@ -4619,7 +4832,7 @@ function finishStroke() {
   if (result || !hasBeachMask) {
     rebuildTerrainLive({ brushPreview: true });
   } else {
-    for (const segment of sand) island.paintBeachStroke(segment);
+    for (const segment of paint) island.paintBeachStroke(segment);
   }
   pushHistory({ refreshGround: false, terrainStroke: true });
 }
@@ -5261,6 +5474,12 @@ const poleEditor = (() => {
 })();
 
 function setEditorMode(mode) {
+  if (mode !== "objects") {
+    if (parkingManager?.isPlacing) parkingManager.setPlaceMode(false);
+    if (quickParkingOwner) cancelQuickParking();
+    parkingMove?.cancel();
+    parkingQuick?.close();
+  }
   finishStroke();
   finishFoliageStroke();
   finishBeachPropStroke();
@@ -5299,6 +5518,7 @@ function setEditorMode(mode) {
   $("flattenTargetControls").hidden = sculptMode !== "flatten";
   $("sculptHeightReadout").hidden = !sculptMode;
   $("coastControls").hidden = brushing;
+  $("landControls").hidden = !grassBrush;
   $("brushLabel").textContent = sculptMode === "raise" ? "Raise Terrain"
     : sculptMode === "lower" ? "Lower Terrain"
     : sculptMode === "flatten" ? "Flatten Terrain"
@@ -5307,7 +5527,7 @@ function setEditorMode(mode) {
     : surfaceBrush === "asphalt" ? "Asphalt Lot"
     : trimGrassBrush ? "Trim Grass"
     : waterBrush ? "Water"
-    : grassBrush ? "Grass" : "Sand";
+    : grassBrush ? "Land" : "Sand";
   $("brushHint").textContent = sculptMode === "raise"
     ? "Drag to raise terrain height. Shift + drag lowers."
     : sculptMode === "lower"
@@ -5320,7 +5540,11 @@ function setEditorMode(mode) {
     ? `Drag over land to paint ${surfaceBrush} directly onto the terrain (zero grass clipping on hills). Shift + drag restores grass.`
     : trimGrassBrush
     ? "Paint over objects or pads to trim poking grass beneath them. Shift + drag restores."
-    : "Drag over water to build land. Shift + drag removes sand only.";
+    : grassBrush
+    ? "Lower strength for a lighter coat. Repeat strokes to build up color. Shift + drag restores grass. Land over water always builds at full size."
+    : waterBrush
+    ? "Drag to cut water through any terrain, including beaches and coastlines."
+    : "Paint sand anywhere. Over water, Beach builds land. Shift + drag removes sand only.";
   $("btnLand").classList.toggle("active", grassBrush);
   $("btnBrush").classList.toggle("active", brushing && !grassBrush && !waterBrush && !trimGrassBrush && !sculptMode && !surfaceBrush && !paveTool);
   $("btnConcrete").classList.toggle("active", surfaceBrush === "concrete");
@@ -5421,11 +5645,16 @@ function refreshTerrainUI() {
   $("terrainVertBadge").textContent = `${count} verts`;
   const idx = terrainEditor.selectedIndex;
   const hasVert = Boolean(poly && idx >= 0 && idx < poly.length);
+  $("btnTerrainAddVert").disabled = !count;
+  $("btnTerrainSubdivide").disabled = !count;
+  $("btnTerrainSmooth").disabled = count < 4;
   $("btnTerrainDelVert").disabled = !hasVert || count <= 3;
 
   if (!hasVert) {
     $("terrainSelName").textContent = "No vertex selected";
-    $("terrainSelMeta").textContent = `${count} coastline vertices · Drag a green handle or Shift+click edge to add.`;
+    $("terrainSelMeta").textContent = count
+      ? `${count} coastline vertices · Drag a green handle or Shift+click edge to add.`
+      : "Use Beach or Land to create a coastline.";
     $("terrainVertexControls").hidden = true;
   } else {
     const [vx, vz] = poly[idx];
@@ -5732,8 +5961,13 @@ canvas.addEventListener("pointerdown", (e) => {
   brushInput = null;
   canvas.focus({ preventScroll: true });
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
-  if (parkingPlacingSpot && e.button === 0) {
-    handleParkingSpotMapClick(e);
+  if (quickParkingOwner && e.button === 0) { addQuickParkingAt(e); return; }
+  if (e.button === 0 && parkingMove?.takePointer(e)) {
+    canvas.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (parkingManager?.isPlacing && e.button === 0) {
+    if (parkingManager.placeAt(parkingPoint(e, parkingManager.isPlacingWater))) openParkingManager();
     return;
   }
   canvas.setPointerCapture(e.pointerId);
@@ -5957,6 +6191,8 @@ canvas.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
 
   const gizmoAxis = pickGizmo(e);
+  if (editorMode === "objects" && !gizmoAxis && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      !document.body.classList.contains("ui-hidden") && startQuickParkingAt(e)) return;
   if (gizmoAxis) {
     const center = selectionCenter();
     const anchor = gizmo.position.clone(); // sample the handle, retain the original rotation pivot
@@ -5990,6 +6226,7 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
+  if ((!drag || parkingMove?.isDragging) && parkingMove?.move(e)) return;
   if (propDrag) { moveBuildingProp(e); return; }
   if (!drag && !buildingMenu.hidden && propParts.size) {
     const hit = pickBuildingProp(e);
@@ -6161,6 +6398,7 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (parkingMove?.finish(e)) return;
   if (propDrag?.pointerId === e.pointerId) {
     moveBuildingProp(e);
     finishPropDrag(true);
@@ -6243,27 +6481,37 @@ canvas.addEventListener("pointerup", (e) => {
   drag = null;
 }, { capture: true });
 
+// A release can emit a delayed lostpointercapture for the same mouse. Cancel
+// only on actual pointer cancellation or if the release happens off the canvas.
+canvas.addEventListener("pointercancel", e => parkingMove?.pointerLost(e.pointerId));
+window.addEventListener("pointerup", e => {
+  if (e.target !== canvas) parkingMove?.pointerLost(e.pointerId);
+}, true);
+window.addEventListener("pointermove", e => {
+  if (parkingMove?.isDragging && !(e.buttons & 1)) parkingMove.pointerLost(e.pointerId);
+}, true);
+window.addEventListener("blur", () => {
+  if (parkingMove?.isDragging) parkingMove.cancel("Parking move cancelled. Original spot kept.");
+});
+
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   e.stopPropagation();
   if (foliageBrushing && (e.ctrlKey || e.metaKey)) {
     if (!foliageStroke) {
-      $("foliageBrushRadius").valueAsNumber -= Math.sign(e.deltaY);
-      sizeFoliageBrush();
+      adjustBrushRadius($("foliageBrushRadius"), -Math.sign(e.deltaY));
     }
     return;
   }
   if (beachPropBrushing && (e.ctrlKey || e.metaKey)) {
     if (!beachPropStroke) {
-      $("beachPropBrushRadius").valueAsNumber -= Math.sign(e.deltaY);
-      sizeBeachPropBrush();
+      adjustBrushRadius($("beachPropBrushRadius"), -Math.sign(e.deltaY));
     }
     return;
   }
   if (brushing && (e.ctrlKey || e.metaKey)) {
     if (!stroke) {
-      $("brushRadius").valueAsNumber -= Math.sign(e.deltaY);
-      sizeBrush();
+      adjustBrushRadius($("brushRadius"), -Math.sign(e.deltaY));
     }
     return;
   }
@@ -6352,6 +6600,8 @@ function refreshPlacingPreview(at) {
 }
 
 function setPlacing(def, btn) {
+  if (def && quickParkingOwner) cancelQuickParking();
+  if (def) { parkingMove?.cancel(); parkingQuick?.close(); }
   placing = def;
   if (def && foliageBrushing) setFoliageBrush(null);
   if (def && beachPropBrushing) setBeachPropBrush(false);
@@ -6818,111 +7068,150 @@ document.querySelectorAll(".chk-garage-kind").forEach((cb) => {
 });
 
 // ---------- Parking spots editor & 3D bay gizmos ----------
-let activeParkingSpotIndex = 0;
-let parkingPlacingSpot = false;
-let showAllParkingSpots = false;
+let parkingLayoutKey = "";
+
+// Editing a spot can change the seeded choices for later spots. Use the same
+// placement pass as loading the map, but only replace changed vehicle meshes.
+function parkingKey(map) {
+  const activeBerths = map.objects.some(o => !o.deleted && isPierParkingTarget(o) && o.parkingSpots?.length);
+  const entries = map.objects.filter(o =>
+    o.parkingSpots || getPresetRecipeForAssetType(o.assetType)?.defaultParkingSpots || (activeBerths && isPierParkingTarget(o))
+  ).map(o => [o.id, o.assetType, o.deleted, o.pos, o.rotY, o.scale, o.parkingSpots]);
+  return JSON.stringify(activeBerths ? [entries, map.terrain, map.roads] : entries);
+}
+
+function syncParkingCars(map) {
+  const key = parkingKey(map);
+  if (key === parkingLayoutKey) return;
+  const { initialParkedVehicles: next } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
+  const cars = world.parkedCars;
+  const count = Math.max(cars.length, next.length);
+  let listChanged = false;
+  for (let i = 0; i < count; i++) {
+    const old = cars[i], spec = next[i];
+    if (old && spec && old.carId === spec.modelId && old.colorHex === spec.colorHex &&
+        old.x === spec.x && old.z === spec.z && old.heading === spec.heading) continue;
+    const id = `parked-car-${i + 1}`;
+    let rec = records.get(id);
+    const overridden = rec && isChanged(rec);
+    if (old) {
+      editableRoot.remove(old.group);
+      old.dispose();
+    }
+    if (!spec) {
+      records.delete(id);
+      defaultObjects.delete(id);
+      selection.delete(id);
+      const index = defaultOrder.indexOf(rec);
+      if (index !== -1) defaultOrder.splice(index, 1);
+      listChanged = true;
+      continue;
+    }
+    const car = buildLocalParkedCar(spec, i + 1, map);
+    cars[i] = car;
+    const obj = car.group;
+    obj.userData.editorId = id;
+    const original = snapshotTransform(obj);
+    if (!rec) {
+      rec = { id, name: `Car ${i + 1}`, category: "car", source: "default",
+        foundation: "raise", deleted: false, lotId: null };
+      records.set(id, rec);
+      defaultOrder.push(rec);
+      listChanged = true;
+    } else if (overridden) {
+      obj.position.copy(rec.obj.position);
+      obj.rotation.copy(rec.obj.rotation);
+      obj.scale.copy(rec.obj.scale);
+      obj.visible = !rec.deleted;
+    }
+    Object.assign(rec, { obj, original });
+    defaultObjects.set(id, obj);
+    editableRoot.add(obj);
+  }
+  cars.length = world.parkedCarCount = next.length;
+  parkingLayoutKey = key;
+  if (listChanged) refreshList();
+  refreshParkingPreviewState();
+  view.requestShadowUpdate();
+  needsRender = true;
+}
+
+function refreshParkingPreviewState() {
+  const rec = selectedParkingTarget();
+  const spot = effectiveSpotsForRecord(rec)[(parkingManager?.activeIndex ?? 0)];
+  const line = $("parkingPreviewState");
+  if (!spot) { line.textContent = ""; return; }
+  const pose = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
+  if (isPierParkingTarget(rec) && !isPierParkingClear(pose, pierParkingSize(spot), serializeState())) {
+    line.textContent = "Blocked or on dry ground. Reposition in open water.";
+    return;
+  }
+  const { x, z } = pose;
+  const allowed = getAllowedVehicleIdsForSpot(spot);
+  const car = world.parkedCars.find(({ group, carId }) => group.visible && allowed.includes(carId) &&
+    Math.hypot(group.position.x - x, group.position.z - z) < 0.03);
+  line.textContent = car ? `On map · ${VEHICLE_SPECS[car.carId]?.name || car.name}`
+    : spot.spawnChance === 0 ? "Empty · Spawning disabled"
+    : "Empty in this layout · Check spawn chance and clearance";
+}
+parkingManager = createParkingSpotManager({
+  root: parkingDialog, canvas, selectedParkingTarget,
+  useExistingMarkup: true,
+  getWaterMap: serializeState,
+  onPlaceModeChange: () => {
+    parkingDialog.close();
+    canvas.focus({ preventScroll: true });
+  },
+  getTransform: (rec) => snapshotMapTransform(rec.obj),
+  onChange: () => pushHistory({ refreshGround: false }),
+  refreshParkingOverlay, refreshParkingPreviewState, setStatus,
+});
+function openParkingManager() {
+  const target = selectedParkingTarget();
+  if (!target || editorMode !== "objects" || placing || parkingDialog.open) return;
+  parkingManager.setPlaceMode(false);
+  if (quickParkingOwner) cancelQuickParking();
+  parkingQuick?.close();
+  parkingMove?.cancel();
+  showBuildingMenu(false);
+  parkingManager.refresh(target);
+  keysDown.clear();
+  parkingDialog.showModal();
+}
+$("openParkingManager").onclick = openParkingManager;
+$("closeParkingManager").onclick = () => parkingDialog.close();
+
+function refreshParkingSpotsUI(rec) {
+  parkingManager?.refresh(rec);
+}
+
 const parkingOverlayGroup = new THREE.Group();
 parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
 
-function selectedParkingTarget(recs = selectedRecords()) {
-  if (recs.length !== 1) return null;
-  const r = recs[0];
-  if (r.category === "building" || r.category === "flat" || r.obj?.userData?.isBuilding ||
-      r.obj?.userData?.modelScale || r.assetType?.startsWith("house:")) {
-    return r;
-  }
-  return null;
+function selectedParkingTarget() {
+  const selected = [...selection].map(id => records.get(id)).filter(r => r && !r.deleted);
+  if (!selected.length) return null;
+  const owner = r => isPierParkingTarget(r) || r.category === "building" ||
+    r.obj?.userData?.isBuilding || r.obj?.userData?.modelScale || r.assetType?.startsWith("house:");
+  if (selected.length === 1) return owner(selected[0]) || selected[0].category === "flat" ? selected[0] : null;
+  // A normal canvas click can select the whole lot, including its pad, fence and props.
+  const owners = selected.filter(owner);
+  return owners.length === 1 && owners[0].lotId &&
+    selected.every(r => r.lotId === owners[0].lotId || r.parentId === owners[0].id) ? owners[0] : null;
 }
 
 function effectiveSpotsForRecord(rec) {
-  if (!rec || rec.deleted) return [];
-  if (Array.isArray(rec.parkingSpots)) return rec.parkingSpots;
-  const defaults = getDefaultParkingSpotsForAssetType(rec.assetType);
-  return defaults || [];
-}
-
-function ensureEditableParkingSpots(rec) {
-  if (!Array.isArray(rec.parkingSpots)) {
-    const defaults = getDefaultParkingSpotsForAssetType(rec.assetType);
-    rec.parkingSpots = defaults ? structuredClone(defaults) : [];
-  }
-  return rec.parkingSpots;
-}
-
-function makeSpotMeshGroup(worldPose, spot, isActive, isSelectedBuilding) {
-  const { color, width, length } = parkingSpotStyle(spot);
-  const group = new THREE.Group();
-  const y = landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain }) + 0.16;
-  group.position.set(worldPose.x, y, worldPose.z);
-  group.rotation.y = worldPose.heading;
-
-  const baseColor = new THREE.Color(color);
-  const fillOpacity = isActive ? 0.38 : isSelectedBuilding ? 0.22 : 0.11;
-  const lineColor = isActive ? 0xffd15d : baseColor;
-
-  const pad = new THREE.Mesh(
-    new THREE.PlaneGeometry(width, length),
-    new THREE.MeshBasicMaterial({
-      color: baseColor,
-      transparent: true,
-      opacity: fillOpacity,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  pad.rotation.x = -Math.PI / 2;
-  pad.renderOrder = 950;
-  group.add(pad);
-
-  const hw = width * 0.5, hl = length * 0.5;
-  const borderPts = [
-    new THREE.Vector3(-hw, 0.02, -hl),
-    new THREE.Vector3(hw, 0.02, -hl),
-    new THREE.Vector3(hw, 0.02, hl),
-    new THREE.Vector3(-hw, 0.02, hl),
-  ];
-  const border = new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(borderPts),
-    new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: isActive ? 1 : isSelectedBuilding ? 0.9 : 0.45, depthTest: !isActive })
-  );
-  border.renderOrder = 951;
-  group.add(border);
-
-  // Heading arrow pointing along local +Z (matches spawn heading convention)
-  const arrowY = isActive ? 0.12 : 0.06;
-  const arrowColor = isActive ? 0xffd15d : 0xff453a;
-  const arrowMat = new THREE.MeshBasicMaterial({ color: arrowColor, transparent: true, opacity: isSelectedBuilding ? 0.95 : 0.45, depthTest: !isActive });
-  const shaftLen = Math.max(1.2, length * 0.52);
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(isActive ? 0.18 : 0.12, 0.05, shaftLen), arrowMat);
-  shaft.position.set(0, arrowY, -length * 0.08);
-  shaft.renderOrder = 952;
-  group.add(shaft);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(isActive ? 0.42 : 0.3, isActive ? 0.85 : 0.65, 4), arrowMat);
-  cone.rotation.x = Math.PI / 2;
-  cone.rotation.y = Math.PI / 4;
-  cone.position.set(0, arrowY, shaftLen * 0.5 - length * 0.08 + 0.3);
-  cone.renderOrder = 952;
-  group.add(cone);
-
-  return group;
-}
-
-function clearParkingOverlay() {
-  while (parkingOverlayGroup.children.length) {
-    const child = parkingOverlayGroup.children.pop();
-    child.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) o.material.dispose();
-    });
-  }
+  const spots = getEffectiveParkingSpots(rec);
+  return isPierParkingTarget(rec) ? spots.map(pierParkingSpot) : spots;
 }
 
 function refreshParkingOverlay() {
-  clearParkingOverlay();
+  clearParkingSpotMeshes(parkingOverlayGroup);
   const selRec = selectedParkingTarget();
-  const toDraw = showAllParkingSpots ? [...records.values()] : selRec ? [selRec] : [];
+  const toDraw = parkingManager?.showAll ? [...records.values()] : selRec ? [selRec] : [];
   for (const rec of toDraw) {
+    if (parkingManager?.showAll && selRec && isPierParkingTarget(rec) !== isPierParkingTarget(selRec)) continue;
     if (!rec || rec.deleted) continue;
     const spots = effectiveSpotsForRecord(rec);
     if (!spots.length) continue;
@@ -6931,334 +7220,284 @@ function refreshParkingOverlay() {
     const isSel = selRec && rec.id === selRec.id;
     for (let i = 0; i < spots.length; i++) {
       const worldPose = localOffsetToWorldSpot(entry, spots[i]);
-      const isActive = isSel && i === activeParkingSpotIndex;
-      parkingOverlayGroup.add(makeSpotMeshGroup(worldPose, spots[i], isActive, isSel));
+      const isActive = isSel && i === (parkingManager?.activeIndex ?? 0);
+      const water = isPierParkingTarget(rec);
+      const y = water ? OCEAN_SURFACE_Y : landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain });
+      const style = water ? { ...parkingSpotStyle(spots[i]), ...pierParkingSize(spots[i]) } : undefined;
+      const marker = makeParkingSpotMesh(worldPose, spots[i], isActive, isSel, y, style);
+      marker.children[0].userData.parkingTarget = { ownerId: rec.id, spotId: spots[i].id, x: worldPose.x, z: worldPose.z };
+      marker.updateMatrixWorld(true);
+      parkingOverlayGroup.add(marker);
     }
   }
   needsRender = true;
 }
 
-function setParkingPlaceMode(enabled) {
-  parkingPlacingSpot = Boolean(enabled);
-  canvas.classList.toggle("parking-placing", parkingPlacingSpot);
-  const btn = $("btnPlaceParkingSpot");
-  if (btn) {
-    btn.classList.toggle("active", parkingPlacingSpot);
-    btn.textContent = parkingPlacingSpot ? "Click map… (Esc)" : "Place on map";
-  }
-  if (parkingPlacingSpot) {
-    setStatus("Click on the building apron or ground to position this parking spot. Press Esc to cancel.");
-  }
+function parkingPoint(e, water) {
+  if (!water) return groundPoint(e);
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  return raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
 }
 
-function handleParkingSpotMapClick(e) {
+function quickParkingClear(rec, spot, map, onRoad = null) {
+  const pose = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
+  if (isPierParkingTarget(rec)) return isPierParkingClear(pose, pierParkingSize(spot), map);
+  const { width, length } = parkingSpotStyle(spot);
+  const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
+  onRoad ||= createRoadPavementTest(map);
+  for (const u of [-width / 2, 0, width / 2]) for (const v of [-length / 2, 0, length / 2]) {
+    const x = pose.x + c * u + s * v, z = pose.z - s * u + c * v;
+    if (!isOnLandOrBridge(x, z, 0, map) || isOnPier(x, z, 0, map) || onRoad(x, z)) return false;
+  }
+  return true;
+}
+
+function cancelQuickParking(message) {
+  quickParkingOwner = null;
+  canvas.classList.remove("parking-placing");
+  $("addQuickParking").setAttribute("aria-pressed", "false");
+  positionBuildingTools();
+  if (message) setStatus(message);
+}
+
+$("addQuickParking").onclick = () => {
+  if (quickParkingOwner) { cancelQuickParking("Parking spot placement cancelled."); return; }
   const rec = selectedParkingTarget();
-  if (!rec) { setParkingPlaceMode(false); return; }
-  const p = groundPoint(e);
-  if (!p) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const spot = spots[activeParkingSpotIndex];
-  if (!spot) { setParkingPlaceMode(false); return; }
-  const t = snapshotMapTransform(rec.obj);
-  const dx = p.x - t.pos[0];
-  const dz = p.z - t.pos[2];
-  const cos = Math.cos(t.rotY), sin = Math.sin(t.rotY);
-  const scale = t.scale > 0 ? t.scale : 1;
-  // Inverse of localOffsetToWorldSpot:
-  // dx = (lx*cos + lz*sin)*scale, dz = (-lx*sin + lz*cos)*scale
-  const lx = (dx * cos - dz * sin) / scale;
-  const lz = (dx * sin + dz * cos) / scale;
-  spot.offset = [
-    Math.round(Math.max(-80, Math.min(80, lx)) * 100) / 100,
-    Math.round(Math.max(-80, Math.min(80, lz)) * 100) / 100,
-  ];
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-  setStatus(`Moved parking spot to local (${spot.offset[0].toFixed(2)}, ${spot.offset[1].toFixed(2)}).`);
-}
-
-function buildParkingControlsOnce() {
-  const presetSel = $("selParkingPreset");
-  if (!presetSel.options.length) {
-    presetSel.append(new Option("Generic Spot (35%)", "generic"));
-    for (const p of PARKING_SPOT_PRESETS) {
-      presetSel.append(new Option(p.label, p.id));
-    }
-  }
-  const svc = $("parkingCatsService");
-  const gen = $("parkingCatsGeneral");
-  if (!svc.children.length) {
-    for (const cat of PARKING_CATEGORIES) {
-      const lbl = document.createElement("label");
-      lbl.title = cat.label;
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.className = "chk-parking-cat";
-      cb.value = cat.id;
-      cb.addEventListener("change", updateActiveParkingSpotFromUI);
-      lbl.append(cb, ` ${cat.label}`);
-      (cat.group === "service" ? svc : gen).append(lbl);
-    }
-  }
-  const dl = $("parkingModelDatalist");
-  if (!dl.children.length) {
-    for (const id of VEHICLE_IDS) {
-      const spec = VEHICLE_SPECS[id];
-      const opt = document.createElement("option");
-      opt.value = id;
-      opt.label = spec.name;
-      dl.append(opt);
-    }
-  }
-}
-
-function spotBadgeText(spot) {
-  const cats = spot.allowedCategories || [];
-  const models = spot.allowedModels || [];
-  if (cats.length && models.length) return `${cats[0]}+${models.length}`;
-  if (cats.length) return cats.length === 1 ? cats[0] : `${cats.length} cats`;
-  if (models.length) return models.length === 1 ? (VEHICLE_SPECS[models[0]]?.name || models[0]) : `${models.length} models`;
-  return "empty";
-}
-
-function refreshParkingSpotsUI(rec = selectedParkingTarget()) {
-  buildParkingControlsOnce();
-  const panel = $("parkingSpotsControls");
-  if (!rec) {
-    panel.hidden = true;
-    setParkingPlaceMode(false);
-    refreshParkingOverlay();
+  if (!rec || editorMode !== "objects" || placing) return;
+  if (effectiveSpotsForRecord(rec).length >= MAX_PARKING_SPOTS_PER_OBJECT) {
+    setStatus("This location already has the maximum number of spots.");
     return;
   }
-  panel.hidden = false;
-  const hasDefaults = Boolean(getDefaultParkingSpotsForAssetType(rec.assetType));
-  const isCustom = Array.isArray(rec.parkingSpots);
+  parkingQuick.close();
+  parkingMove?.cancel();
+  parkingManager.setPlaceMode(false);
+  showBuildingMenu(false);
+  quickParkingOwner = rec.id;
+  positionBuildingTools();
+  $("addQuickParking").setAttribute("aria-pressed", "true");
+  canvas.classList.add("parking-placing");
+  canvas.focus({ preventScroll: true });
+  setStatus(isPierParkingTarget(rec) ? "Click clear water beside the pier to add a berth. Esc cancels." :
+    "Click clear ground off the road to add a parking spot. Esc cancels.");
+};
+
+function addQuickParkingAt(e) {
+  const rec = records.get(quickParkingOwner);
+  if (!rec || rec !== selectedParkingTarget()) { cancelQuickParking(); return; }
+  const water = isPierParkingTarget(rec), point = parkingPoint(e, water);
+  if (!point) return;
   const spots = effectiveSpotsForRecord(rec);
-  $("parkingSourceBadge").textContent = isCustom
-    ? `${spots.length} custom spot${spots.length === 1 ? "" : "s"}`
-    : spots.length
-      ? `${spots.length} recipe default${spots.length === 1 ? "" : "s"}`
-      : "No spots";
-  $("btnResetParkingDefaults").hidden = !hasDefaults || !isCustom;
-  $("btnClearParkingSpots").hidden = !spots.length;
-
-  if (activeParkingSpotIndex >= spots.length) activeParkingSpotIndex = Math.max(0, spots.length - 1);
-
-  const list = $("parkingSpotList");
-  list.innerHTML = "";
-  spots.forEach((spot, i) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "parking-spot-item" + (i === activeParkingSpotIndex ? " active" : "");
-    const swatch = document.createElement("span");
-    swatch.className = "parking-spot-swatch";
-    swatch.style.background = parkingSpotStyle(spot).color;
-    const title = document.createElement("span");
-    title.textContent = spot.label || `Spot ${i + 1}`;
-    title.style.overflow = "hidden";
-    title.style.textOverflow = "ellipsis";
-    title.style.whiteSpace = "nowrap";
-    const meta = document.createElement("small");
-    meta.textContent = `${spotBadgeText(spot)} · ${Math.round((spot.spawnChance ?? GENERIC_PARKING_SPAWN_CHANCE) * 100)}%`;
-    btn.append(swatch, title, meta);
-    btn.addEventListener("click", () => {
-      activeParkingSpotIndex = i;
-      refreshParkingSpotsUI(rec);
-    });
-    list.append(btn);
-  });
-
-  const editor = $("parkingSpotEditor");
-  const spot = spots[activeParkingSpotIndex];
-  if (!spot) {
-    editor.hidden = true;
-    setParkingPlaceMode(false);
-    refreshParkingOverlay();
+  if (spots.length >= MAX_PARKING_SPOTS_PER_OBJECT) { cancelQuickParking("This location already has the maximum number of spots."); return; }
+  const t = snapshotMapTransform(rec.obj);
+  const offset = mapToParkingOffset(t, point.x, point.z);
+  const ids = new Set(spots.map(spot => spot.id));
+  let n = spots.length + 1;
+  while (ids.has("spot-" + n)) n++;
+  const nearest = spots.find(spot => spot.offset);
+  const headingOffset = nearest?.headingOffset ?? 0;
+  const spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
+    allowedCategories: [water ? "watercraft" : "commercial"], allowedModels: [],
+    spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
+  const map = serializeState();
+  if (offset.some(n => !Number.isFinite(n) || Math.abs(n) > 80) || !quickParkingClear(rec, spot, map)) {
+    setStatus(water ? "A berth needs open water clear of land, bridges and the pier. Try another point." :
+      "Choose clear ground off the road near this building.");
     return;
   }
-  editor.hidden = false;
-  $("inSpotLabel").value = spot.label || "";
-  $("inSpotX").value = spot.offset[0];
-  $("inSpotZ").value = spot.offset[1];
-  $("inSpotHeading").value = Math.round(((spot.headingOffset || 0) * 180) / Math.PI);
-  $("inSpotChance").value = Math.round((spot.spawnChance ?? GENERIC_PARKING_SPAWN_CHANCE) * 100);
-  $("inSpotRespawn").value = spot.respawnDelay || 0;
-
-  const cats = new Set(spot.allowedCategories || []);
-  document.querySelectorAll(".chk-parking-cat").forEach((cb) => {
-    cb.checked = cats.has(cb.value);
-  });
-
-  const tags = $("parkingModelTags");
-  tags.innerHTML = "";
-  for (const modelId of spot.allowedModels || []) {
-    const tag = document.createElement("span");
-    tag.className = "parking-model-tag";
-    tag.textContent = VEHICLE_SPECS[modelId]?.name || modelId;
-    const rm = document.createElement("button");
-    rm.type = "button";
-    rm.textContent = "×";
-    rm.title = `Remove ${modelId}`;
-    rm.addEventListener("click", () => {
-      const listMut = ensureEditableParkingSpots(rec);
-      const cur = listMut[activeParkingSpotIndex];
-      if (!cur) return;
-      cur.allowedModels = (cur.allowedModels || []).filter((m) => m !== modelId);
-      refreshParkingSpotsUI(rec);
-      pushHistory({ refreshGround: false });
-    });
-    tag.append(rm);
-    tags.append(tag);
+  if (spots.some(other => Math.hypot(other.offset[0] - offset[0], other.offset[1] - offset[1]) * t.scale < 1)) {
+    setStatus("A spot is already at that point. Click a different location.");
+    return;
   }
-
-  const allowedIds = getAllowedVehicleIdsForSpot(spot);
-  $("parkingSpotSummary").textContent = allowedIds.length
-    ? `Matches ${allowedIds.length} vehicle${allowedIds.length === 1 ? "" : "s"}`
-    : "No vehicles allowed — select a category or add a model.";
-
-  refreshParkingOverlay();
-}
-
-function updateActiveParkingSpotFromUI() {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const spot = spots[activeParkingSpotIndex];
-  if (!spot) return;
-  const label = $("inSpotLabel").value.trim().slice(0, 60);
-  if (label) spot.label = label;
-  else delete spot.label;
-  const x = Number($("inSpotX").value);
-  const z = Number($("inSpotZ").value);
-  const headingDeg = Number($("inSpotHeading").value);
-  const chancePct = Number($("inSpotChance").value);
-  const respawn = Number($("inSpotRespawn").value);
-  spot.offset = [
-    Number.isFinite(x) ? Math.max(-80, Math.min(80, Math.round(x * 1000) / 1000)) : 0,
-    Number.isFinite(z) ? Math.max(-80, Math.min(80, Math.round(z * 1000) / 1000)) : 6,
-  ];
-  spot.headingOffset = Number.isFinite(headingDeg)
-    ? Math.round(((headingDeg * Math.PI) / 180) * 1000) / 1000
-    : 0;
-  spot.spawnChance = Number.isFinite(chancePct)
-    ? Math.max(0, Math.min(1, Math.round(chancePct) / 100))
-    : GENERIC_PARKING_SPAWN_CHANCE;
-  spot.respawnDelay = Number.isFinite(respawn)
-    ? Math.max(0, Math.min(600, Math.round(respawn)))
-    : 0;
-  spot.allowedCategories = Array.from(document.querySelectorAll(".chk-parking-cat"))
-    .filter((cb) => cb.checked)
-    .map((cb) => cb.value);
-  refreshParkingSpotsUI(rec);
+  rec.parkingSpots = [...structuredClone(spots), spot];
+  cancelQuickParking();
   pushHistory({ refreshGround: false });
+  parkingManager.selectSpot(rec, spot.id);
+  openQuickParkingPopup(rec, spot.id, e);
+  setStatus(water ? "Berth added. Pick a boat or seaplane." : "Spot added. Pick a vehicle.");
 }
 
-for (const id of ["inSpotLabel", "inSpotX", "inSpotZ", "inSpotHeading", "inSpotChance", "inSpotRespawn"]) {
-  $(id).addEventListener("change", updateActiveParkingSpotFromUI);
+function openQuickParkingPopup(owner, spotId, e) {
+  const bounds = canvas.getBoundingClientRect();
+  const ownerX = ((owner.obj.position.clone().project(view.camera).x + 1) * bounds.width) / 2 + bounds.left;
+  parkingQuick.open(owner.id, spotId, e.clientX, e.clientY, {
+    preferLeft: e.clientX < ownerX,
+    minX: $("palette").getBoundingClientRect().right + 8,
+    maxX: $("right").getBoundingClientRect().left - 8,
+  });
 }
-$("chkShowAllParking").addEventListener("change", (e) => {
-  showAllParkingSpots = e.currentTarget.checked;
-  refreshParkingOverlay();
-});
-$("btnPlaceParkingSpot").addEventListener("click", () => {
-  setParkingPlaceMode(!parkingPlacingSpot);
-});
-$("btnAddParkingSpot").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const presetId = $("selParkingPreset").value;
-  const preset = PARKING_SPOT_PRESETS.find((p) => p.id === presetId);
-  const nextNum = spots.length + 1;
-  const existing = new Set(spots.map((s) => s.id));
-  let sid = `spot-${nextNum}`;
-  while (existing.has(sid)) sid = `spot-${Math.floor(Math.random() * 9999)}`;
-  const newSpot = {
-    id: sid,
-    offset: [spots.length ? spots[spots.length - 1].offset[0] + 2.6 : 0, spots.length ? spots[spots.length - 1].offset[1] : 6],
-    headingOffset: 0,
-    label: preset ? preset.label.replace(/\s*\(\d+%\)$/, "") : `Parking Spot ${nextNum}`,
-    allowedCategories: preset ? [...preset.allowedCategories] : ["commercial"],
-    allowedModels: preset ? [...preset.allowedModels] : [],
-    spawnChance: preset ? preset.spawnChance : GENERIC_PARKING_SPAWN_CHANCE,
-    respawnDelay: preset ? preset.respawnDelay : 0,
+
+function startQuickParkingAt(e) {
+  const pads = parkingOverlayGroup.children.map(marker => marker.children[0]).filter(pad => pad?.userData.parkingTarget);
+  if (!pads.length) return false;
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  const hit = raycaster.intersectObjects(pads, false)[0];
+  let target = hit?.object.userData.parkingTarget;
+  // An occupied stall can also be picked by clicking the vehicle's actual mesh.
+  const selected = selectedParkingTarget();
+  if (selected) {
+    const nearby = pads.map(pad => pad.userData.parkingTarget).filter(spot => spot.ownerId === selected.id);
+    const carAtSpot = (car, spot) => Math.hypot(car.group.position.x - spot.x, car.group.position.z - spot.z) < .04;
+    const cars = world.parkedCars.filter(car => car.group.visible && nearby.some(spot => carAtSpot(car, spot)));
+    if (cars.length) {
+      const carHit = raycaster.intersectObjects(cars.map(car => car.group), true)[0];
+      if (carHit && (!hit || carHit.distance < hit.distance)) {
+        let object = carHit.object;
+        while (object && !cars.some(car => car.group === object)) object = object.parent;
+        const car = cars.find(car => car.group === object);
+        if (car) target = nearby.find(spot => carAtSpot(car, spot)) || target;
+      }
+    }
+  }
+  if (!target) return false;
+  const owner = records.get(target.ownerId);
+  if (!owner || owner.deleted) return false;
+  const spot = effectiveSpotsForRecord(owner).find(spot => spot.id === target.spotId);
+  if (!spot) return false;
+  if (selected !== owner) selectRecord(owner, { lot: false });
+  parkingManager.selectSpot(owner, spot.id);
+  return parkingMove.begin(owner, spot, snapshotMapTransform(owner.obj), e);
+}
+
+const parkingMovePreview = new THREE.Group();
+view.scene.add(parkingMovePreview);
+
+function parkingMoveContext(owner, spot) {
+  const map = serializeState(), transform = snapshotMapTransform(owner.obj);
+  const water = isPierParkingTarget(owner);
+  const sizeFor = s => water ? { ...parkingSpotStyle(s), ...pierParkingSize(s) } : parkingSpotStyle(s);
+  return {
+    map, transform, water, style: sizeFor(spot), onRoad: water ? null : createRoadPavementTest(map),
+    others: effectiveSpotsForRecord(owner).filter(s => s.id !== spot.id).map(s => ({
+      pose: localOffsetToWorldSpot(transform, s), style: sizeFor(s),
+    })),
   };
-  spots.push(newSpot);
-  activeParkingSpotIndex = spots.length - 1;
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
+}
+
+function evaluateParkingMove(owner, original, x, z, ctx) {
+  const offset = mapToParkingOffset(ctx.transform, x, z);
+  const spot = { ...original, offset };
+  const pose = localOffsetToWorldSpot(ctx.transform, spot);
+  const y = ctx.water ? OCEAN_SURFACE_Y : landHeight(pose.x, pose.z, ctx.map);
+  const inRange = offset.every(n => Number.isFinite(n) && Math.abs(n) <= 80);
+  const blocked = inRange && ctx.others.some(other => parkingFootprintsOverlap(pose, ctx.style, other.pose, other.style, 0.15));
+  const valid = inRange && !blocked && quickParkingClear(owner, spot, ctx.map, ctx.onRoad);
+  const reason = !inRange ? "Keep the spot near its building or pier." : blocked ? "This footprint overlaps another parking spot." :
+    ctx.water ? "This footprint needs open water, clear of shore and the pier." : "This footprint needs clear ground off the road.";
+  return { spot, pose, y, style: ctx.style, valid, reason };
+}
+
+let parkingGhostValid = null;
+parkingMove = createMapParkingMove({
+  startContext: parkingMoveContext,
+  pointAt: (e, owner) => parkingPoint(e, isPierParkingTarget(owner)),
+  evaluate: evaluateParkingMove,
+  paint(next, state) {
+    const color = next.valid ? 0x6affbd : 0xff7257;
+    let ghost = parkingMovePreview.children[0];
+    if (!ghost) {
+      ghost = makeParkingSpotMesh(next.pose, next.spot, true, true, next.y, next.style);
+      ghost.children[0].material.opacity = 0.26;
+      ghost.children.forEach(node => { node.renderOrder += 20; });
+      parkingMovePreview.add(ghost);
+    }
+    if (parkingGhostValid !== next.valid) {
+      for (const part of ghost.children) part.material.color.setHex(color);
+      parkingGhostValid = next.valid;
+    }
+    ghost.position.set(next.pose.x, next.y + 0.18, next.pose.z);
+    ghost.rotation.y = next.pose.heading;
+    canvas.classList.add("parking-dragging");
+    canvas.classList.toggle("parking-carrying", state.carrying);
+    const hint = $("parkingMoveHint"), title = $("parkingMoveTitle"), text = $("parkingMoveText");
+    hint.hidden = false;
+    hint.dataset.valid = String(next.valid);
+    const name = state.carrying ? VEHICLE_SPECS[next.spot.allowedModels?.[0]]?.name : null;
+    const titleText = (name ? name + " · " : "") + (next.valid ? "Clear to place" : "Cannot place here");
+    if (title.textContent !== titleText) title.textContent = titleText;
+    const detail = next.valid ? (state.carrying ? "Click or drag to place it. Esc keeps the original." :
+      "Release to move the spot. Esc keeps the original.") : next.reason + (state.carrying ? " Move the outline, then click or release." : "");
+    if (text.textContent !== detail) text.textContent = detail;
+    positionBuildingTools();
+    needsRender = true;
+  },
+  clearPaint() {
+    clearParkingSpotMeshes(parkingMovePreview);
+    parkingGhostValid = null;
+    $("parkingMoveHint").hidden = true;
+    canvas.classList.remove("parking-dragging", "parking-carrying");
+    positionBuildingTools();
+    needsRender = true;
+  },
+  showPicker: openQuickParkingPopup,
+  commit(owner, spot, carrying) {
+    if (selectedParkingTarget() !== owner || records.get(owner.id) !== owner) return;
+    const spots = structuredClone(effectiveSpotsForRecord(owner));
+    const i = spots.findIndex(other => other.id === spot.id);
+    if (i < 0 || JSON.stringify(spots[i]) === JSON.stringify(spot)) return;
+    spots[i] = spot;
+    owner.parkingSpots = spots;
+    pushHistory({ refreshGround: false });
+    parkingManager.selectSpot(owner, spot.id);
+    const model = carrying && VEHICLE_SPECS[spot.allowedModels?.[0]]?.name;
+    setStatus(model ? "Moved berth and assigned " + model + ". Undo restores the previous spot." :
+      "Parking spot moved. Undo restores its previous position.");
+  },
+  setStatus,
 });
-$("btnDupParkingSpot").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  const cur = spots[activeParkingSpotIndex];
-  if (!cur) return;
-  const copy = structuredClone(cur);
-  copy.id = `${cur.id}-copy-${Date.now() % 10000}`.slice(0, 64);
-  copy.offset = [Math.round((cur.offset[0] + 2.6) * 100) / 100, cur.offset[1]];
-  spots.push(copy);
-  activeParkingSpotIndex = spots.length - 1;
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
+$("cancelParkingMove").onclick = () => {
+  parkingMove.cancel("Parking move cancelled. Original spot kept.");
+  canvas.focus({ preventScroll: true });
+};
+
+parkingQuick = createQuickParkingPicker({
+  root: $("parkingQuickPicker"),
+  findOwner: id => records.get(id),
+  findSpot: (rec, id) => effectiveSpotsForRecord(rec).find(spot => spot.id === id),
+  focusCanvas: () => canvas.focus({ preventScroll: true }),
+  chooseModel(ownerId, spotId, modelId) {
+    const rec = selectedParkingTarget();
+    if (!rec || rec.id !== ownerId) return "Select this location again to edit it.";
+    const spots = structuredClone(effectiveSpotsForRecord(rec));
+    const i = spots.findIndex(spot => spot.id === spotId);
+    if (i < 0) return "This parking spot is no longer on the map.";
+    const choice = quickParkingModelChoice(rec, spots[i], modelId);
+    if (!choice) return "This vehicle cannot use this parking spot.";
+    const ctx = parkingMoveContext(rec, choice);
+    const current = localOffsetToWorldSpot(ctx.transform, choice);
+    if (!evaluateParkingMove(rec, choice, current.x, current.z, ctx).valid) {
+      parkingQuick.close(true);
+      keysDown.clear();
+      parkingMove.carry(rec, choice);
+      setStatus(isPierParkingTarget(rec) ? "Move the larger footprint to open water and click or release. Esc cancels." :
+        "Move this footprint to clear ground and click or release. Esc cancels.");
+      return "";
+    }
+    if (JSON.stringify(choice) !== JSON.stringify(spots[i])) {
+      spots[i] = choice;
+      rec.parkingSpots = spots;
+      pushHistory({ refreshGround: false });
+      parkingManager.selectSpot(rec, spotId);
+    }
+    return "";
+  },
+  removeSpot(ownerId, spotId) {
+    const rec = selectedParkingTarget();
+    if (!rec || rec.id !== ownerId) return;
+    const spots = effectiveSpotsForRecord(rec);
+    const next = spots.filter(spot => spot.id !== spotId);
+    if (next.length === spots.length) return;
+    rec.parkingSpots = structuredClone(next);
+    pushHistory({ refreshGround: false });
+    parkingManager.refresh(rec);
+    setStatus("Parking spot removed. Use Undo to bring it back.");
+  },
+  openManager(ownerId, spotId) {
+    const owner = selectedParkingTarget();
+    if (owner?.id !== ownerId || !parkingManager.selectSpot(owner, spotId)) return;
+    openParkingManager();
+  },
 });
-$("btnDelParkingSpot").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const spots = ensureEditableParkingSpots(rec);
-  if (!spots[activeParkingSpotIndex]) return;
-  spots.splice(activeParkingSpotIndex, 1);
-  activeParkingSpotIndex = Math.max(0, activeParkingSpotIndex - 1);
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnClearParkingSpots").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  rec.parkingSpots = [];
-  activeParkingSpotIndex = 0;
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnResetParkingDefaults").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  rec.parkingSpots = null;
-  activeParkingSpotIndex = 0;
-  setParkingPlaceMode(false);
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("btnAddSpotModel").addEventListener("click", () => {
-  const rec = selectedParkingTarget();
-  if (!rec) return;
-  const raw = $("inSpotModelSearch").value.trim();
-  if (!raw) return;
-  const match = Object.hasOwn(VEHICLE_SPECS, raw)
-    ? raw
-    : VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase() === raw.toLowerCase()) ||
-      VEHICLE_IDS.find((id) => VEHICLE_SPECS[id].name.toLowerCase().includes(raw.toLowerCase()) || id.toLowerCase().includes(raw.toLowerCase()));
-  if (!match) {
-    setStatus(`No vehicle found matching "${raw}".`);
-    return;
-  }
-  const spots = ensureEditableParkingSpots(rec);
-  const spot = spots[activeParkingSpotIndex];
-  if (!spot) return;
-  spot.allowedModels = [...new Set([...(spot.allowedModels || []), match])];
-  $("inSpotModelSearch").value = "";
-  refreshParkingSpotsUI(rec);
-  pushHistory({ refreshGround: false });
-});
-$("inSpotModelSearch").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    $("btnAddSpotModel").click();
-  }
-});
+
 $("inSearch").addEventListener("input", refreshList);
 $("selCategory").addEventListener("change", refreshList);
 
@@ -7381,7 +7620,10 @@ if (readOnlyMapPreview) {
 $("chkAutoSave").addEventListener("change", (e) => {
   try { localStorage.setItem("turboHeatMapEditor.autoSave", e.currentTarget.checked ? "1" : "0"); } catch {}
   if (e.currentTarget.checked && hasUnsavedChanges) setDirty(true);
-  else clearTimeout(autoSaveTimer);
+  else {
+    clearTimeout(autoSaveTimer);
+    if (hasUnsavedChanges) showMapSaveState("Unsaved map changes · Save File to apply");
+  }
 });
 
 async function saveToServer({ auto = false } = {}) {
@@ -7394,11 +7636,13 @@ async function saveToServer({ auto = false } = {}) {
   clearTimeout(autoSaveTimer);
   const savedMapId = activeMapId;
   const state = serializeState();
+  const json = JSON.stringify(state);
+  showMapSaveState("Saving map file…");
   try {
     const res = await fetch(`/__save-map/${encodeURIComponent(activeMapId)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(state),
+      body: json,
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.ok) {
@@ -7406,14 +7650,19 @@ async function saveToServer({ auto = false } = {}) {
     }
     void refreshEditorErrors();
     if (savedMapId !== activeMapId) return;
+    if (JSON.stringify(serializeState()) !== json) {
+      setDirty(true);
+      setStatus("Earlier map changes saved. Newer edits are still pending.");
+      return;
+    }
     clearStoredDraft(activeMapId);
     pendingDraft = null;
     $("btnRestoreDraft").hidden = true;
-    // If edits happened while the request was in flight, stay dirty and re-arm.
-    if (JSON.stringify(serializeState()) !== JSON.stringify(state)) setDirty(true);
-    else setDirty(false);
+    setDirty(false);
+    showMapSaveState(`Map file saved · ${new Date().toLocaleTimeString()}`, "#81e6be");
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
+    if (savedMapId === activeMapId) showMapSaveState("Map save failed · Retry Save File", "#fca5a5");
     reportEditorError(`${auto ? "Auto-save" : "Save"} failed for ${savedMapId}: ${err.message}. You can still use Export JSON.`);
   }
 }
@@ -7479,13 +7728,45 @@ $("btnReset").addEventListener("click", () => {
 // ---------- keyboard ----------
 const keysDown = new Set();
 function toggleEditorUI() {
+  parkingQuick?.close();
+  parkingMove?.cancel();
   document.body.classList.toggle("ui-hidden");
 }
 addEventListener("keydown", (e) => {
+  if (typeof e.key !== "string" || e.isComposing) return;
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
+  if (key === "escape" && parkingMove?.cancel("Parking move cancelled. Original spot kept.")) { e.preventDefault(); return; }
+  if (parkingMove?.ownerId) {
+    if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
+      parkingMove.cancel("Parking move cancelled. Original spot kept.");
+      e.preventDefault();
+    }
+    return;
+  }
+  if (key === "escape" && quickParkingOwner) { cancelQuickParking("Parking spot placement cancelled."); e.preventDefault(); return; }
+  if (key === "escape" && parkingQuick?.isOpen) { parkingQuick.close(true); e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && key === "s" && parkingDialog.open) {
+    e.preventDefault();
+    document.activeElement.blur();
+    saveToServer();
+    return;
+  }
+  if (parkingDialog.open) {
+    if ((e.ctrlKey || e.metaKey) && !["INPUT", "SELECT", "TEXTAREA"].includes(tag) && (key === "z" || key === "y")) {
+      e.preventDefault();
+      key === "y" || e.shiftKey ? redo() : undo();
+    }
+    return;
+  }
   const modeKey = (key === "1" || key === "2" || key === "3" || key === "4") && !e.ctrlKey && !e.metaKey && !e.altKey;
-  if (key === "escape" && parkingPlacingSpot) { setParkingPlaceMode(false); setStatus("Cancelled parking spot placement."); e.preventDefault(); return; }
+  if (key === "escape" && parkingManager?.isPlacing) {
+    parkingManager.setPlaceMode(false);
+    setStatus("Cancelled parking spot placement.");
+    openParkingManager();
+    e.preventDefault();
+    return;
+  }
   if (key === "escape" && editorMode === "story" && storyEditor.cancelPlacement()) { e.preventDefault(); return; }
   const activeType = document.activeElement?.type;
   const typing = tag === "TEXTAREA" || (tag === "INPUT" && ["text", "number", "search"].includes(activeType));
@@ -7495,7 +7776,13 @@ addEventListener("keydown", (e) => {
     setEditorMode(key === "1" ? "objects" : key === "2" ? "roads" : key === "3" ? "terrain" : "zones");
     return;
   }
-  if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && document.activeElement !== $("brushRadius")) return;
+  const brushSlider = document.activeElement === $("brushRadius") || document.activeElement === $("landBlend");
+  if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && !brushSlider) return;
+  if (key === "p" && editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && selectedParkingTarget()) {
+    e.preventDefault();
+    if (!e.repeat) openParkingManager();
+    return;
+  }
   if (editorMode === "terrain" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (!e.repeat) {
       if (key === "c") { setEditorMode("terrain"); return; }
@@ -7521,11 +7808,7 @@ addEventListener("keydown", (e) => {
     }
     if (brushing && (key === "[" || key === "]")) {
       e.preventDefault();
-      const radius = $("brushRadius");
-      const step = key === "[" ? -1 : 1;
-      radius.valueAsNumber = Math.max(radius.min ? Number(radius.min) : 1,
-        Math.min(radius.max ? Number(radius.max) : 60, radius.valueAsNumber + step));
-      sizeBrush();
+      adjustBrushRadius($("brushRadius"), key === "[" ? -1 : 1);
       return;
     }
   }
@@ -7544,9 +7827,7 @@ addEventListener("keydown", (e) => {
     if (key === "e" && !e.repeat) { selectedZone = selectedZone === null ? "housing-rich" : null; refreshZoneUI(); return; }
     if (key === "[" || key === "]") {
       e.preventDefault();
-      const radius = $("zoneBrushRadius");
-      radius.valueAsNumber = Math.max(4, Math.min(60, radius.valueAsNumber + (key === "[" ? -2 : 2)));
-      refreshZoneUI();
+      adjustBrushRadius($("zoneBrushRadius"), key === "[" ? -2 : 2);
       return;
     }
   }
@@ -7746,7 +8027,9 @@ addEventListener("keydown", (e) => {
   if (key === "arrowdown") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, step); else { nudgeSelection(0, step); pushHistory(); } return; }
   keysDown.add(key);
 });
-addEventListener("keyup", (e) => keysDown.delete(e.key.toLowerCase()));
+addEventListener("keyup", (e) => {
+  if (typeof e.key === "string") keysDown.delete(e.key.toLowerCase());
+});
 addEventListener("blur", () => {
   keysDown.clear();
   if (isCameraDrag()) drag = null;

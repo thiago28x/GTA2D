@@ -42,11 +42,11 @@ export function getSouthRoadZ(map = null) {
 
 /**
  * Returns the custom coastline polygon array `[[x, z], ...]` if defined on `map.terrain.polygon`,
- * otherwise null.
+ * [] for an all-water map, otherwise null.
  */
 export function getCustomIslandPolygon(map = null) {
   const poly = map?.terrain?.polygon;
-  return Array.isArray(poly) && poly.length >= 3 ? poly : null;
+  return Array.isArray(poly) && (poly.length === 0 || poly.length >= 3) ? poly : null;
 }
 
 /**
@@ -227,6 +227,11 @@ export function getNorthRoadZ(x, map = null) {
   return baseZ + 8;
 }
 
+export const PIER_DECK_Y = -.06;
+export const FERRIS_DECK = Object.freeze({
+  width: 26, length: 9, centerX: -2.6, wheelX: -9, footX: 3.6, footZ: 2.2,
+  fishingSpots: [[-2, 3.86], [4, 3.86]],
+});
 export const PIER_PRESETS = Object.freeze({
   "pier:short": { label: "Short Pier (8m)", length: 8.5, width: 2.5 },
   "pier:medium": { label: "Medium Pier (12m)", length: 11.5, width: 2.6 },
@@ -286,7 +291,7 @@ const PIER_CACHE = new WeakMap();
  * Returns the effective list of wooden boat docks / piers around the island,
  * applying any deleted, moved, rotated, scaled, cloned, or added piers from `map.objects`.
  */
-export function getPierDefs(map = null) {
+export function getPierDefs(map = null, includeLandmarks = false) {
   const hasObjects = Array.isArray(map?.objects) && map.objects.length > 0;
   if (map && typeof map === "object" && !hasObjects) {
     const cached = PIER_CACHE.get(map);
@@ -305,7 +310,15 @@ export function getPierDefs(map = null) {
 
   for (const entry of map.objects) {
     if (!entry || typeof entry !== "object") continue;
-    if (entry.source === "default" && baseById.has(entry.id)) {
+    if (includeLandmarks && !entry.deleted && entry.assetType === "house:ferris_pier") {
+      const scale = Number(entry.scale) > 0 ? Number(entry.scale) : 1;
+      addedPiers.push({
+        id: entry.id,
+        x: (Number(entry.pos?.[0]) || 0) + Math.cos(entry.rotY || 0) * FERRIS_DECK.centerX * scale,
+        zCenter: (Number(entry.pos?.[2]) || 0) - Math.sin(entry.rotY || 0) * FERRIS_DECK.centerX * scale,
+        rotY: Number(entry.rotY) || 0, width: FERRIS_DECK.width * scale, length: FERRIS_DECK.length * scale,
+      });
+    } else if (entry.source === "default" && baseById.has(entry.id)) {
       overridesById.set(entry.id, entry);
     } else if (!entry.deleted && entry.source === "added" && typeof entry.assetType === "string" && PIER_PRESETS[entry.assetType]) {
       const preset = PIER_PRESETS[entry.assetType];
@@ -389,7 +402,7 @@ export function getPierDefs(map = null) {
 const CACHED_PIERS = getPierDefs();
 
 export function isOnPier(x, z, margin = 0.4, map = null) {
-  const piers = map ? getPierDefs(map) : CACHED_PIERS;
+  const piers = map ? getPierDefs(map, true) : CACHED_PIERS;
   for (let i = 0; i < piers.length; i++) {
     const p = piers[i];
     const halfW = Math.max(0.25, p.width * 0.5 - margin * 0.25);
@@ -534,7 +547,7 @@ export function bridgeProfiles(map) {
   // Use the same convex deck outline for rendering and supporting vehicles.
   for (const entry of profiles.values()) {
     const { road, joins, heights, width } = entry;
-    if (!joins.length || getRoadTypeSpec(road.type).surface === "dirt") continue;
+    if (!joins.length || ["dirt", "sand"].includes(getRoadTypeSpec(road.type).surface)) continue;
     for (const start of [true, false]) {
       const height = start ? heights[0] : heights.at(-1);
       if (!height || !exposedRoadEnd(entry, start, profiles.values())) continue;
@@ -829,7 +842,7 @@ export function getRandomRoadsideSpawn(rng = Math.random, map = null) {
   }
   const fallback = { x: -6, z: getMainRoadZ(-6, map) + 5.2, heading: Math.PI * 0.5 };
   const polygon = getCustomIslandPolygon(map);
-  if (!polygon || isOnLandOrBridge(fallback.x, fallback.z, 2.2, map)) return fallback;
+  if (!polygon?.length || isOnLandOrBridge(fallback.x, fallback.z, 2.2, map)) return fallback;
 
   // Small or offset islands can miss every sample along the default roads.
   const xs = polygon.map(([x]) => x);

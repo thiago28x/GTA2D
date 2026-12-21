@@ -59,6 +59,8 @@ export class EditorPedestrians {
     const { colliders } = buildIslandStaticLayout({ map });
     const manager = this.manager = new NpcManager({ map, colliders });
     const people = manager.spawnDefaultPopulation({ drivers: 0 });
+    const streetCount = people.length;
+    const beaches = manager.spawnBeachPopulation();
     const { nodes, sidewalkLength, population } = manager.network;
     const settings = pedestrianSettings(map.pedestrians, map.roads.paths);
     if (document.activeElement !== el("pedSpacing")) el("pedSpacing").value = settings.spacing;
@@ -71,7 +73,8 @@ export class EditorPedestrians {
     }
     if (map.roads.paths?.some(r => r.id === previous)) road.value = previous;
     const count = people.filter(n => n.routineId === "stroll").length;
-    el("pedStats").textContent = count + " civilians · " + (people.length - count) + " patrols · " +
+    el("pedStats").textContent = count + " civilians · " + (streetCount - count) + " patrols · " +
+      (people.length - streetCount) + " beach · " +
       (sidewalkLength / 1000).toFixed(1) + " km" + (population === settings.limit ? " · At limit" : "");
 
     const vertices = [];
@@ -81,6 +84,12 @@ export class EditorPedestrians {
         if (to <= a.id) continue;
         for (const n of [a, nodes[to]]) vertices.push(n.x, surfaceHeight(n.x, n.z, map) + 0.15, n.z);
         this.segments.push(a.roadId);
+      }
+    }
+    for (const route of beaches) {
+      for (let i = 1; i < route.length; i++) {
+        for (const n of [route[i - 1], route[i]]) vertices.push(n.x, surfaceHeight(n.x, n.z, map) + 0.15, n.z);
+        this.segments.push(null);
       }
     }
     const geometry = new THREE.BufferGeometry();
@@ -106,7 +115,7 @@ export class EditorPedestrians {
     const colors = this.lines.geometry.attributes.color;
     const color = new THREE.Color();
     this.segments.forEach((road, i) => {
-      color.setHex(id && id === road ? 0xff784a : settings.roads[road] === 0 ? 0x89929c : 0x42ffe0);
+      color.setHex(road === null ? 0xff98c8 : id && id === road ? 0xff784a : settings.roads[road] === 0 ? 0x89929c : 0x42ffe0);
       for (const j of [2 * i, 2 * i + 1]) colors.setXYZ(j, color.r, color.g, color.b);
     });
     colors.needsUpdate = true;

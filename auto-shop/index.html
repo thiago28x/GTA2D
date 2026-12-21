@@ -69,6 +69,7 @@
       <div id="slots" aria-label="Part categories"></div>
       <div class="chooser-scroll" id="chooser"></div>
       <footer class="checkout">
+        <button id="compareBuild" class="outline" disabled>Compare builds</button>
         <button class="plain" id="discard" disabled>Discard preview</button>
         <div><small id="cartCount">NO CHANGES</small><strong id="total">$0</strong></div>
         <button id="checkout" disabled>Install build <span>➜</span></button>
@@ -76,6 +77,26 @@
     </aside>
   </main>
   <div class="toast" id="toast" hidden role="status"></div>
+  <dialog id="compareDialog" class="modal" aria-labelledby="compareTitle">
+    <form method="dialog"><header><div><small>BUILD COMPARISON</small><h2 id="compareTitle"></h2></div>
+      <button aria-label="Close comparison">×</button></header></form>
+    <div id="compareImages">
+      <figure><figcaption>Before · Installed</figcaption><canvas id="beforeCar"></canvas></figure>
+      <figure><figcaption>After · Preview</figcaption><canvas id="afterCar"></canvas></figure>
+    </div>
+    <div class="camera-bar" id="compareViews" aria-label="Comparison angle">
+      <button data-angle="wrap">Three-quarter</button><button data-angle="front">Front</button>
+      <button data-angle="side">Side</button><button data-angle="rear">Rear</button><button data-angle="glow">Glow</button>
+    </div>
+    <table><thead><tr><th>Build details</th><th>Installed</th><th>Preview</th></tr></thead><tbody id="differences"></tbody></table>
+    <footer><strong id="compareCost"></strong><button class="primary" id="backToBuild">Keep editing</button></footer>
+  </dialog>
+  <dialog id="leaveDialog" class="modal" aria-labelledby="leaveTitle">
+    <header><div><small>AFTERHOURS CUSTOMS</small><h2 id="leaveTitle">Discard this preview?</h2></div></header>
+    <p id="leaveSummary"></p>
+    <footer><button class="outline" id="leaveShop">Discard and exit</button>
+      <button class="primary" id="keepEditing" autofocus>Keep editing</button></footer>
+  </dialog>
   <dialog id="installDialog" class="modal">
     <form method="dialog">
       <header>
@@ -84,6 +105,7 @@
         </div><button value="cancel" aria-label="Close">×</button>
       </header>
     </form>
+    <p id="installScope"></p>
     <div id="order"></div>
     <footer><span>Total <strong id="orderTotal"></strong></span><button class="primary" id="install">Confirm
         install</button></footer>
@@ -103,6 +125,20 @@
     <div id="dynoRead"><b>0</b> MPH <span>0.00 s · GEAR 1</span></div>
     <div class="track"><i id="trackCar"></i><i id="stockCar"></i></div>
     <div id="dynoResults" aria-live="polite"></div>
+  </dialog>
+  <dialog id="unlockDialog" class="modal">
+    <form method="dialog"><header><div><small>PERMANENT UNLOCK</small>
+      <h2 id="unlockName"></h2></div><button aria-label="Cancel">×</button></header></form>
+    <p>Spend Heat once to own this cosmetic on every compatible car. Your car stays unchanged until you install the build.</p>
+    <footer><strong id="unlockCost"></strong><button class="primary" id="unlockItem">Unlock permanently</button></footer>
+  </dialog>
+  <dialog id="heatDialog" class="modal">
+    <form method="dialog"><header><div><small>AFTERHOURS • WALLET</small>
+      <h2 id="heatBalance"></h2></div><button aria-label="Close">×</button></header></form>
+    <p>Earn 10 Heat on your first login each day (UTC). Unlock cosmetics permanently for all compatible cars.</p>
+    <div id="packs"></div>
+    <p id="heatStatus" role="status"></p>
+    <a href="/payments.html" target="_blank" rel="noopener" style="color:inherit">View payment history ↗</a>
   </dialog>
   <dialog id="settingsDialog" class="modal">
     <form method="dialog">

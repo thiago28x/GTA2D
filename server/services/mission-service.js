@@ -227,7 +227,7 @@ export class MissionService {
       ...(this.docksidePlaytest ? { offer: this.offerFor(player) } : {}),
       ...(this.live && story && taxiUnlocked(player.missions) ? {
         taxiJobs: { onShift: !!player.missions.taxiShift },
-        taxiSms: { id: "nico-taxi-jobs-unlocked", sender: "Nico Belic",
+        taxiSms: { id: "nico-taxi-jobs-unlocked", sender: "Nico Jetlag",
           portrait: resolveMissionNpc({ npcId: "nico-belic" }).portrait, text: TAXI_NOTICE, app: "taxi" },
       } : {}),
       ...(runner.run?.travis?.scene ? { travisScene: runner.run.travis.scene } : {}),
@@ -467,6 +467,9 @@ export class MissionService {
     if (status === "failed" || status === "succeeded") {
       if (repeatable) this.retainTaxiCab(player, session.runner.run);
       else this.stepsAuthority?.cleanupDepotCab?.(player, session.runner.run);
+    }
+    if (status === "failed" && session.playtestRun !== session.runner.run) {
+      void this.store.bumpStats?.(player.id, { missionsFailed: 1 });
     }
     if (status === "failed") {
       this.stepsAuthority?.cleanupEscort?.(player, session.runner.run);

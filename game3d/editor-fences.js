@@ -7,11 +7,18 @@ import { sampleWalkway, validWalkway, MAX_WALKWAYS, WALK_SURFACES, WALK_COLORS }
 
 const length = ({a, b}) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const $ = id => document.getElementById(id);
+const isHedgeKind = k => k === "hedge" || k === "box-hedge" || k === "bushy-hedge";
+const HEDGE_COLORS = [
+  ["", "Natural", "#468234"],
+  ["deep", "Deep green", "#326129"],
+  ["dark", "Dark forest", "#264a22"],
+  ["olive", "Olive", "#4b6632"],
+];
 
 export function createFenceEditor({ canvas, camera, groundPoint, snapValue, records, readMap, readGround, commit, commitPaths }) {
   const overlay = $("fenceOverlay"), ctx = overlay.getContext("2d");
   const styles = $("fenceInspector").querySelectorAll("[data-fence]");
-  let active = false, drawing = false, kind = "picket";
+  let active = false, drawing = false, kind = "picket", hedgeColor = "";
   let path = false, surface = "brick", color = "", handle = null;
   let selected, hover, anchor, preview, press;
   let ground, runs, hits = [];
@@ -65,7 +72,9 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     $("fenceRedraw").disabled = $("fenceDelete").disabled = !selected;
     $("pathStyles").hidden = !path;
     $("fenceStyles").hidden = path;
+    $("hedgeColorWrap").hidden = path || !isHedgeKind(kind);
     for (const btn of styles) btn.classList.toggle("active", btn.dataset.fence === kind);
+    for (const btn of $("hedgeColors").children) btn.classList.toggle("active", btn.value === hedgeColor);
     for (const btn of $("pathPatterns").children) btn.classList.toggle("active", btn.value === surface);
     for (const btn of $("pathColors").children) btn.classList.toggle("active", btn.value === color);
     canvas.classList.toggle("placing", drawing);
@@ -77,7 +86,10 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     if (run?.walk) {
       surface = run.walk.surface;
       color = run.walk.color || "";
-    } else if (run) kind = run.kind;
+    } else if (run) {
+      kind = run.kind;
+      hedgeColor = run.color || "";
+    }
     drawing = draw;
     hover = anchor = preview = press = handle = null;
     canvas.style.cursor = "";
@@ -131,7 +143,9 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
       if (index >= MAX_FENCE_LINES) return update("Line limit reached. Delete a line before drawing another.");
       if (length(line) < .5 || !line.segments.length) return update("Draw at least 0.5 m on open land.");
       if ([...line.a, ...line.b].some(n => Math.abs(n) > 500)) return update("Keep both ends inside the map bounds.");
-      lines[index] = { a: line.a, b: line.b, kind };
+      const entry = { a: line.a, b: line.b, kind };
+      if (isHedgeKind(kind) && hedgeColor) entry.color = hedgeColor;
+      lines[index] = entry;
     } else if (selected?.index != null) lines.splice(index, 1);
     if (selected?.key) hidden.push(selected.key);
     commit({ ...settings, fenceLines: lines, hiddenFences: hidden }, selected?.objectId);
@@ -160,6 +174,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     btn.onclick = () => {
       if (btn.classList.contains("active")) return;
       if (group === "pathColors") color = value;
+      else if (group === "hedgeColors") hedgeColor = value;
       else surface = value;
       if (selected && !drawing) save(selected);
       else update();
@@ -169,6 +184,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
   for (const name of WALK_SURFACES) addOption("pathPatterns",name,name[0].toUpperCase()+name.slice(1));
   addOption("pathColors","","Natural");
   for (const [name,tint] of Object.entries(WALK_COLORS)) addOption("pathColors",name,name,tint);
+  for (const [val,label,tint] of HEDGE_COLORS) addOption("hedgeColors",val,label,tint);
   $("fenceRedraw").onclick = () => select(selected, true);
   $("fenceDelete").onclick = remove;
   for (const btn of styles) btn.onclick = () => {

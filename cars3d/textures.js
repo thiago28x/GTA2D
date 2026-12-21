@@ -1007,7 +1007,7 @@ export function createCarSideTexture(spec, decalId = null) {
   }
 
   // Side molding / chrome rub strip
-  if (features.sideTrim !== false) {
+  if (features.sideTrim !== false && wheels.length >= 2) {
     const stripY = Math.round(toPxY(spec.trimY ?? bounds.yMin + 0.25));
     const rearStop = Math.round(toPxX(wheels[0].x + wheels[0].archR + 0.04));
     const frontStart = Math.round(toPxX(wheels[1].x - wheels[1].archR - 0.04));
@@ -1143,7 +1143,7 @@ export function createCarSideTexture(spec, decalId = null) {
     const low=spec.yBottom+.105, high=(spec.beltlineY ?? .66)-.055;
     const height=Math.min(.34,high-low);
     const width=Math.min(.74,height*decal.width/decal.height);
-    const center=(wheels[0].x+wheels[1].x)/2;
+    const center = wheels.length >= 2 ? (wheels[0].x + wheels[1].x) / 2 : (bounds.xMin + bounds.xMax) / 2;
     paintAfterhoursDecal(ink,decalId,toPxX(center)*up,toPxY((low+high)/2)*up,
       width*up*texW/spanX,height*up*texH/spanY);
     const map=finalizePixelTexture(decorated,false);

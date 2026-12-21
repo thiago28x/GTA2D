@@ -103,9 +103,11 @@ export function buildStiltHouse(recipe, textures) {
   const braceAng = Math.atan2(stiltH * 0.85, spanX);
   for (let ix = 0; ix < cols - 1; ix++) {
     const cx = xMin + (ix + 0.5) * spanX;
+    // Move the parking bay's cross-brace to the matching rear posts.
+    const braceZ = recipe.npcProperty?.id === "vk-jake-blue-stilt" && ix === cols - 2 ? zMin : zMax;
     for (const dir of [-1, 1]) {
       const brace = createWorldBox(braceLen, 0.08, 0.08, stiltMat);
-      brace.position.set(cx, stiltH * 0.48, zMax);
+      brace.position.set(cx, stiltH * 0.48, braceZ);
       brace.rotation.z = dir * braceAng;
       root.add(brace);
     }
@@ -186,7 +188,7 @@ export function buildStiltHouse(recipe, textures) {
 
     // Wrap deck railing: front (gap at the stairs), left and right
     const [frontStair, backStair] = metrics.stairs;
-    const stairX = frontStair.x;
+    const stairX = frontStair.openingX;
     const stairGapHalf = frontStair.width * 0.5 + 0.08;
     const railSeg = (len, x, z, ry = 0) => {
       if (len < 0.3) return;
@@ -203,70 +205,54 @@ export function buildStiltHouse(recipe, textures) {
     railSeg(deckD - 0.2, xMax, deckOffZ, Math.PI / 2);
 
     // Back deck railing, gap at the second (back) staircase
-    const backStairX = backStair.x;
+    const backStairX = backStair.openingX;
     const backLeftLen = backStairX - stairGapHalf - xMin;
     railSeg(backLeftLen, xMin + backLeftLen * 0.5, zMin);
     const backRightLen = xMax - (backStairX + stairGapHalf);
     railSeg(backRightLen, backStairX + stairGapHalf + backRightLen * 0.5, zMin);
 
-    // External staircase down the front, with handrails
-    const stairDepth = frontStair.depth;
-    const handHalfW = frontStair.width * 0.5 + 0.04;
-    const stairs = createStairs({
-      width: frontStair.width,
-      height: stiltH,
-      depth: stairDepth,
-      steps: Math.max(8, Math.round(stiltH / 0.27)),
-      stepMaterial: deckMat,
-      stringerMaterial: stiltMat,
-    });
-    stairs.position.set(stairX, 0, frontStair.z);
-    root.add(stairs);
-    const handLen = Math.hypot(stiltH, stairDepth);
-    const handAng = Math.atan2(stiltH, stairDepth);
-    for (const side of [-1, 1]) {
-      const hand = createWorldBox(0.07, 0.09, handLen, railMat);
-      hand.position.set(stairX + side * handHalfW, stiltH * 0.5 + 0.82, frontStair.z + stairDepth * 0.5);
-      hand.rotation.x = handAng;
-      root.add(hand);
-      for (let i = 0; i <= 3; i++) {
-        const t = i / 3;
-        const post = createWorldBox(0.07, 0.82, 0.07, railMat);
-        post.position.set(
-          stairX + side * handHalfW,
-          stiltH * (1 - t) + 0.41,
-          frontStair.z + 0.1 + t * (stairDepth - 0.2)
-        );
-        root.add(post);
-      }
-    }
+    // Turn at each deck opening before descending alongside the railing.
+    for (const stair of metrics.stairs) {
+      const stairDepth = stair.depth;
+      const handHalfW = stair.width / 2 + 0.04;
+      const handLen = Math.hypot(stiltH, stairDepth);
+      const handAng = Math.atan2(stiltH, stairDepth);
+      const landingDepth = Math.abs(stair.outerZ - stair.edgeZ);
+      const landingZ = (stair.edgeZ + stair.outerZ) / 2;
+      const landing = createWorldBox(stair.width, 0.22, landingDepth, deckMat, 1.8);
+      landing.position.set(stair.openingX, stiltH, landingZ);
+      root.add(landing);
+      railSeg(stair.width, stair.openingX, stair.outerZ);
+      railSeg(landingDepth, stair.openingX - stair.dirX * stair.width / 2, landingZ, Math.PI / 2);
 
-    // Second staircase off the big back deck, descending to the yard
-    const backStairs = createStairs({
-      width: backStair.width,
-      height: stiltH,
-      depth: stairDepth,
-      steps: Math.max(8, Math.round(stiltH / 0.27)),
-      stepMaterial: deckMat,
-      stringerMaterial: stiltMat,
-    });
-    backStairs.rotation.y = backStair.rotY;
-    backStairs.position.set(backStairX, 0, backStair.z);
-    root.add(backStairs);
-    for (const side of [-1, 1]) {
-      const hand = createWorldBox(0.07, 0.09, handLen, railMat);
-      hand.position.set(backStairX + side * handHalfW, stiltH * 0.5 + 0.82, backStair.z - stairDepth * 0.5);
-      hand.rotation.x = -handAng;
-      root.add(hand);
-      for (let i = 0; i <= 3; i++) {
-        const t = i / 3;
-        const post = createWorldBox(0.07, 0.82, 0.07, railMat);
-        post.position.set(
-          backStairX + side * handHalfW,
-          stiltH * (1 - t) + 0.41,
-          backStair.z - 0.1 - t * (stairDepth - 0.2)
-        );
-        root.add(post);
+      const flight = new THREE.Group();
+      flight.rotation.y = stair.rotY;
+      flight.position.set(stair.x, 0, stair.z);
+      root.add(flight);
+      const steps = createStairs({
+        width: stair.width,
+        height: stiltH,
+        depth: stairDepth,
+        steps: Math.max(8, Math.round(stiltH / 0.27)),
+        stepMaterial: deckMat,
+        stringerMaterial: stiltMat,
+      });
+      flight.add(steps);
+      for (const side of [-1, 1]) {
+        const hand = createWorldBox(0.07, 0.09, handLen, railMat);
+        hand.position.set(side * handHalfW, stiltH * 0.5 + 0.82, stairDepth * 0.5);
+        hand.rotation.x = handAng;
+        flight.add(hand);
+        for (let i = 0; i <= 3; i++) {
+          const t = i / 3;
+          const post = createWorldBox(0.07, 0.82, 0.07, railMat);
+          post.position.set(
+            side * handHalfW,
+            stiltH * (1 - t) + 0.41,
+            0.1 + t * (stairDepth - 0.2)
+          );
+          flight.add(post);
+        }
       }
     }
 
@@ -418,9 +404,10 @@ export function buildStiltHouse(recipe, textures) {
       }
     }
 
-    // Basketball hoop mounted under the deck, right side
+    // Basketball hoop facing out from the left deck edge
     const hoop = createBasketballHoop();
-    hoop.position.set(xMax - 1.3, stiltH - 1.05, zMax - 0.5);
+    hoop.position.set(xMin - 0.125, stiltH - 1.05, (zMin + zMax) / 2);
+    hoop.rotation.y = -Math.PI / 2;
     hoop.userData.buildingProp = "hoop";
     root.add(hoop);
 

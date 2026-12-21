@@ -1,3 +1,5 @@
+import { atFoam, foamLocations, FOAM_PRICE, WASH_SECONDS } from "./sudden-foam.js";
+import { repairVehicle } from "./vehicle-damage.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { isRoadMissionCar } from "./missions.js";
 import { resprayGarage } from "./pay-n-spray-location.js";
@@ -24,6 +26,58 @@ export function createResprayCheckout(room) {
   const garage = resprayGarage(room.map);
   const failure = error => ({ ok: false, error });
   const key = (player, quoteId) => `respray:${player.id}:${quoteId}`;
+
+  const washes = foamLocations(room.map);
+  const repairing = new Set();
+  const washing = new Set();
+
+  function step(dt) {
+    for (const car of washing) {
+      car.washLeft -= dt;
+      if (car.washLeft <= 1e-6 || room.vehicles.get(car.netId) !== car || car.damage?.exploded) {
+        delete car.washLeft;
+        washing.delete(car);
+      }
+      car.dirtyTick = room.tickCount;
+    }
+  }
+
+  function restore(player, car, spray) {
+    repairVehicle(car);
+    car.repairVersion = (car.repairVersion ?? 0) + 1;
+    car.dirtyTick = room.tickCount;
+    if (spray && player.law?.stars > 0 && player.law.stars < 4) room.police.clear(player, "ESCAPED");
+  }
+
+  async function repair(player, message) {
+    const car = room.vehicles.get(player.vehicleId);
+    if (!car || car.netId !== message.vehicleId || player.mode !== PLAYER_MODE.IN_VEHICLE ||
+        car.driverId !== player.id || car.state !== VEHICLE_STATE.DRIVEN || car.damage?.exploded ||
+        player.storyFreeze || player.interior || car.engineLocked || !isRoadMissionCar(car.modelId) ||
+        !atFoam(car, washes)) return failure("DRIVER_REQUIRED");
+    if (Math.abs(car.speed) > 2.5) return failure("STOP_VEHICLE");
+    if (repairing.has(car) || washing.has(car)) return failure("CHECKOUT_PENDING");
+    // Hood and door damage can be client-only, even at full server HP.
+    if (!message.damaged && car.damage?.hp >= car.damage?.maxHp) return failure("INTACT");
+    repairing.add(car);
+    try {
+      const tx = await room.store.applyEconomyTx({
+        playerId: player.id, idempotencyKey: "foam:" + crypto.randomUUID(),
+        deltaMoney: -FOAM_PRICE, reason: "sudden_foam", meta: { vehicleId: car.netId },
+      });
+      if (!tx.ok) return failure(tx.error ?? "PAYMENT_FAILED");
+      player.money = tx.money;
+      if (room.vehicles.get(car.netId) === car && !car.damage?.exploded) {
+        restore(player, car, false);
+        car.washLeft = WASH_SECONDS;
+        car.speed = 0;
+        washing.add(car);
+      }
+      return { ok: true, money: tx.money, vehicleId: car.netId };
+    } finally {
+      repairing.delete(car);
+    }
+  }
 
   function eligibility(player) {
     if (!garage) return failure("GARAGE_UNAVAILABLE");
@@ -88,6 +142,7 @@ export function createResprayCheckout(room) {
     const receipt = { ok: true, quoteId, color: normalized, vehicleId, price, story: check.story };
     if (check.story) {
       const sms = { id: "travis-respray:" + quoteId, npcId: "travis-philips", sender: "Travis", text: TRAVIS_SMS };
+      restore(player, q.car, true);
       check.run.travis.selectedPaint = normalized;
       check.run.travis.respraySms = sms;
       q.receipt = { ...receipt, sms, money: player.money };
@@ -113,9 +168,11 @@ export function createResprayCheckout(room) {
       player.money = tx.money;
       const connected = room.players.get(player.id);
       if (connected) connected.money = tx.money;
+      if (!tx.idempotentReplay) room.bumpStat?.(player, "resprays");
       if (!tx.idempotentReplay && room.vehicles.get(vehicleId) === car) {
         car.colorHex = normalized;
-        car.dirtyTick = room.tickCount;
+        if (car.upgrades?.build) car.upgrades.build.options.paint = "stock";
+        if (!car.damage?.exploded) restore(player, car, true);
         for (const p of room.players.values()) {
           p.knownVehicleNetIds.delete(vehicleId);
           p.parkedTicks.delete(vehicleId);
@@ -131,11 +188,11 @@ export function createResprayCheckout(room) {
     const player = room.players.get(playerId);
     if (!player) return;
     let result;
-    try { result = phase === "quote" ? quote(player) : await confirm(player, message); }
+    try { result = phase === "repair" ? await repair(player, message) : phase === "quote" ? quote(player) : await confirm(player, message); }
     catch (error) { console.warn("[respray] checkout failed:", error.message); result = failure("PAYMENT_FAILED"); }
     const confirmedQuote = phase === "confirm" && typeof message?.quoteId === "string" && QUOTE_ID.test(message.quoteId)
       ? { quoteId: message.quoteId } : {};
     return { phase, ...confirmedQuote, ...result };
   }
-  return { handle };
+  return { handle, step };
 }

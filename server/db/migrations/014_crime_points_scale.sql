@@ -1,0 +1,4 @@
+-- Retired one-time Crime Points rescale; intentionally no-op on startup.
+-- The startup runner replays SQL files and did not record whether a database
+-- received the old rescale. Do not divide existing scores again or try to
+-- reverse it here. See docs/server.md before any manual data repair.

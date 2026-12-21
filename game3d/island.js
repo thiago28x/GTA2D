@@ -1,3 +1,4 @@
+import { addWaterContacts } from "../buildings3d/water-contact.js";
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
@@ -52,6 +53,10 @@ import {
 import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
 import { roadsidePlanterSpots } from "../shared/road-planters.js";
 import { buildRoadPlanters, disposeRoadPlanters } from "./road-planters.js";
+
+// Unpaved surfaces (dirt tracks and beach sand tracks) share junction,
+// sidewalk and rutted-marking behavior; paved streets do not.
+const isSoftSurface = (surface) => surface === "dirt" || surface === "sand";
 
 export {
   ISLAND_HALF_LEN,
@@ -169,6 +174,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
+  const supports = [];
   group.name = `Road:${road.id}`;
   group.userData.roadId = road.id;
 
@@ -181,9 +187,11 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   const surfaceMat =
     spec.surface === "dirt"
       ? mats.dirtMat
-      : spec.surface === "cobble"
-        ? mats.cobbleMat
-        : mats.roadMat;
+      : spec.surface === "sand"
+        ? mats.sandRoadMat
+        : spec.surface === "cobble"
+          ? mats.cobbleMat
+          : mats.roadMat;
   const sidewalkMat =
     swSpec.material === "wood"
       ? mats.woodMat
@@ -196,7 +204,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
 
   const divided = dividedRoadLayout(spec);
   // Raised ends have their own supported deck in bridgeProfiles.
-  const ends = layout.freeEnds.filter(start => spec.surface !== "dirt" &&
+  const ends = layout.freeEnds.filter(start => !isSoftSurface(spec.surface) &&
     !profile?.heights[start ? 0 : samples.length - 1]);
   const bulbs = ends.filter(start => start ? road.culDeSacStart : road.culDeSacEnd);
   const walkWidth = swSpec.extraWidth/2;
@@ -236,7 +244,9 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const onBridge = profile ? profile.wet[i] : road.skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3;
     const nearby = pavement.filter(s => s.road !== road && s.road !== layout.neighbors.get(i) &&
       Math.abs(midX-s.x) < s.range+width && Math.abs(midZ-s.z) < s.range+width);
-    const paved = spec.surface === "dirt" ? nearby.filter(s => s.road.type !== "dirt") : [];
+    const paved = isSoftSurface(spec.surface)
+      ? nearby.filter(s => !isSoftSurface(getRoadTypeSpec(s.road.type).surface))
+      : [];
     // Recess only the unpaved approach beneath the paved entrance. Use each
     // station's distance so adjacent spans meet at exactly the same height.
     const row = !paved.length ? path : path.map(([x,z,rx,rz,h]) => {
@@ -279,13 +289,15 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
             pier.position.set(midX + nx*off*0.72, -1.78 + (h0+h1)/4, midZ + nz*off*0.72);
             pier.rotation.y = angle;
             group.add(pier);
+            supports.push({ x: pier.position.x, z: pier.position.z, angle,
+              width: .85, depth: 1.1, top: -.38 + (h0+h1)/2, bottom: -3.18 });
           }
         }
       }
     }
 
     if (sidewalkMat && swSpec.extraWidth > 0 && !skipWalk) {
-      const entrances = nearby.filter(s => s.road.type === "dirt" && s.width < width);
+      const entrances = nearby.filter(s => isSoftSurface(getRoadTypeSpec(s.road.type).surface) && s.width < width);
       if (!graded && !entrances.length) {
         strip(0, deckWidth, sidewalkTopY, 0.06, sidewalkMat);
       } else {
@@ -323,7 +335,8 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       for (const side of [-1, 1]) {
         const offset = side * width * 0.24;
         for (const path of visibleMarking(row, offset, paved, true)) {
-          strip(offset, 0.55, asphaltTopY + 0.005, 0.014, mats.dirtRutMat, path);
+          const rutMat = spec.surface === "sand" ? mats.sandRutMat : mats.dirtRutMat;
+          strip(offset, 0.55, asphaltTopY + 0.005, 0.014, rutMat, path);
         }
       }
     } else if (divided && !turning && !isNearJunction(midX, midZ, junctions, 1.6)) {
@@ -468,6 +481,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     walkSpacing(treeSpacing, treeSpacing, placeTree);
   }
 
+  addWaterContacts(group, supports);
   return group;
 }
 
@@ -493,6 +507,7 @@ function addBridgeJoint(group, joint, mats) {
     addLayer(deck, -0.022, 0.061, walk.material === "wood" ? mats.woodMat : mats.sidewalkMat);
   }
   const surface = spec.surface === "dirt" ? mats.dirtMat :
+    spec.surface === "sand" ? mats.sandRoadMat :
     spec.surface === "cobble" ? mats.cobbleMat : mats.roadMat;
   addLayer(pavement, -0.022, spec.yOffset - 0.001, surface);
 }
@@ -506,7 +521,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
   // Only paved approaches count toward automatic crosswalks.
-  const paved = arm => arm.type !== "dirt" && arm.type !== "alley";
+  const paved = arm => !isSoftSurface(getRoadTypeSpec(arm.type).surface) && arm.type !== "alley";
   const crossings = junctions.filter(j => j.arms.filter(paved).length >= 3);
   const roadGroup = new THREE.Group();
   roadGroup.name = "RoadNetwork";
@@ -735,6 +750,29 @@ function addPowerWire(group, p1, p2, wireMat, sag = 0.28, segments = 4, cullable
   return spanGroup;
 }
 
+// Break the pale sand stripe where sheltered, brackish water meets the
+// bank. Paint the existing wall and rim vertices, rather than creating a
+// water shader pass, moving the coast, or changing the beach brush.
+function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
+  const [cx, cz, rx, rz] = tint;
+  const bright = new THREE.Color(rim ? "#968458" : "#94835a");
+  const wet = new THREE.Color(rim ? "#675d3d" : "#605940");
+  const out = new THREE.Color(), mud = new THREE.Color();
+  const points = geometry.attributes.position;
+  const colors = new Float32Array(points.count * 3);
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    const q = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2;
+    // Blend only inside the same footprint that tints the silty water.
+    const local = 1 - THREE.MathUtils.smoothstep(q, 0.46, 1);
+    const grain = Math.sin(x * .72 + z * .34) * .18 + Math.cos(x * .36 - z * .85) * .12;
+    const exposure = THREE.MathUtils.clamp((rim ? .50 : .60 + y * .38) + grain, 0, 1);
+    mud.copy(wet).lerp(bright, exposure);
+    out.copy(dryColor).lerp(mud, local).toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+}
+
 /**
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
@@ -752,13 +790,19 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   const harbor = map?.regionId === RUST_HARBOR_ID;
   const mangrove = map?.regionId === MANGROVE_BAY_ID;
+  // The beach brush and sand roads share the exact same grain pattern.
+  const beachSandColor = harbor ? "#ebd1a0" : mangrove ? "#dac292" : "#eedca8";
   const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
-  const sandTex = createDrivewayTexture(harbor?"#ebd1a0":mangrove?"#dac292":"#eedca8", 902);
+  const sandTex = createDrivewayTexture(beachSandColor, 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const plazaConcreteTex = createConcreteTexture(harbor ? "#989489" : "#c4c9ce", 905);
   const lotAsphaltTex = createDrivewayTexture(harbor ? "#62625e" : "#515762", 908);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
   const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
+  // Separate texture instance so its tiling cannot alter the beach brush.
+  // The beach shader samples at world/3; road UVs are world/4, so scale by 4/3.
+  const sandRoadTex = createDrivewayTexture(beachSandColor, 902);
+  sandRoadTex.repeat.set(4/3, 4/3);
   const cobbleTex = createConcreteTexture("#666c75", 907);
 
   const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#aaa77d",vertexColors:true}) : createPixelMaterial(grassTex);
@@ -766,6 +810,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   const sandMat = createPixelMaterial(sandTex);
   const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
   const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
+  const stainedBankMat = createPixelMaterial("#ffffff", { vertexColors: true });
   const water = new WaterSystem(map);
   const oceanMat = water.oceanMaterial;
   const surfaceBias = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
@@ -773,6 +818,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965",...surfaceBias}) : createPixelMaterial("#4d535e", surfaceBias);
   const dirtMat = createPixelMaterial(dirtTex, surfaceBias);
   const dirtRutMat = createPixelMaterial("#967145", surfaceBias);
+  const sandRoadMat = createPixelMaterial(sandRoadTex, surfaceBias);
+  const sandRutMat = createPixelMaterial("#cbb184", surfaceBias);
   const cobbleMat = createPixelMaterial(cobbleTex, surfaceBias);
   const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489",...surfaceBias}) : createPixelMaterial(sidewalkTex, surfaceBias);
   const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48", markingBias);
@@ -792,6 +839,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     roadMat,
     dirtMat,
     dirtRutMat,
+    sandRoadMat,
+    sandRutMat,
     cobbleMat,
     sidewalkMat,
     yellowLineMat,
@@ -881,6 +930,11 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     const activeScaleX = activeHalfLen / ISLAND_HALF_LEN;
     const activeNorthRoadBaseZ = getNorthRoadBaseZ(activeMap);
     const customPoly = getCustomIslandPolygon(activeMap);
+    if (customPoly?.length === 0) {
+      northPts = [];
+      southPts = [];
+      return grp;
+    }
 
     const islandShape = new THREE.Shape();
     const sandRimShape = new THREE.Shape();
@@ -945,7 +999,9 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     }
     const sandRimGeo = new THREE.ExtrudeGeometry(rims, { depth: 0.45, bevelEnabled: false });
     sandRimGeo.rotateX(Math.PI / 2);
-    const sandRimMesh = new THREE.Mesh(sandRimGeo, shoreSandMat);
+    const backwater = activeMap?.terrain?.backwaterTint;
+    if (backwater) stainBackwaterBank(sandRimGeo, shoreSandMat.color, backwater, true);
+    const sandRimMesh = new THREE.Mesh(sandRimGeo, backwater ? stainedBankMat : shoreSandMat);
     sandRimMesh.position.y = -0.22;
     sandRimMesh.receiveShadow = true;
     grp.add(sandRimMesh);
@@ -956,6 +1012,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       bevelEnabled: false,
     });
     islandGeo.rotateX(Math.PI / 2);
+    if (backwater) stainBackwaterBank(islandGeo, shoreWallMat.color, backwater);
 
     const uvAttr = islandGeo.attributes.uv;
     const posAttr = islandGeo.attributes.position;
@@ -989,7 +1046,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       }
       grp.add(gradedCap);
     }
-    const islandMesh = new THREE.Mesh(islandGeo, graded ? shoreWallMat : [surface, shoreWallMat]);
+    const wallMaterial = backwater ? stainedBankMat : shoreWallMat;
+    const islandMesh = new THREE.Mesh(islandGeo, graded ? wallMaterial : [surface, wallMaterial]);
     islandMesh.position.y = 0.0;
     islandMesh.receiveShadow = true;
     grp.add(islandMesh);
@@ -1098,13 +1156,16 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       root.add(rail);
     }
 
+    const supports = [];
     for (let px = Math.min(startX, endX) + 8; px < Math.max(startX, endX); px += 14) {
       for (const pz of [-4.2, 4.2]) {
         const pier = createWorldBox(1.2, 2.2, 1.2, bridgeRailMat, 2.0);
         pier.position.set(px, -1.2, bz + pz);
         root.add(pier);
+        supports.push({ x: px, z: bz + pz, width: 1.2, depth: 1.2, top: -.1, bottom: -2.3 });
       }
     }
+    addWaterContacts(root, supports);
   }
 
   // East Bridge Overhead Highway Gantry Sign
@@ -1185,6 +1246,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   return {
     group: root,
+    ocean,
     get roadGroup() { return roadGroup; },
     get walkways() { return walkways; },
     get poleGroup() { return poleGroup; },

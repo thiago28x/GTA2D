@@ -1,0 +1,95 @@
+// Custom player look: a generic preset body plus optional overrides
+// (skin, hair color/style, top style/color, bottom color), encoded as one
+// compact string so it fits the existing player_mesh TEXT column and the
+// wire protocol unchanged:
+//   "beach_surfer"                                  plain preset, no overrides
+//   "look1:beach_surfer:5:6:-:0:3:4"               preset + override indexes
+// Indexes point into the option lists below; "-" means preset default.
+// Server validates by decoding; clients resolve to a builder config.
+
+export const SKIN_TONES = ["#f5cba7", "#e8b48a", "#d69a6c", "#b87a50", "#8d5636", "#5e3824"];
+export const HAIR_COLORS = ["#241f29", "#5c3b24", "#9e6835", "#dec268", "#a8442a", "#c9ced6", "#d95b8f", "#2eb8a6"];
+export const TOP_COLORS = ["#f2f0e6", "#2eb8a6", "#e85d52", "#f2c144", "#4688d9", "#8e63c9", "#54a852", "#f28b50", "#e66ca4", "#3d4c66", "#23252d", "#f0644a"];
+export const BOTTOM_COLORS = ["#3f618c", "#d8c49a", "#2f3542", "#597ea8", "#b85c48", "#4e6e58", "#c79b6b", "#e66ca4", "#f2f0e6", "#23252d"];
+
+export const HAIR_STYLES = [
+  ["short", "Short"], ["parted", "Parted"], ["spiky", "Spiky"], ["afro", "Afro"],
+  ["bun", "Bun"], ["ponytail", "Ponytail"], ["long", "Long"], ["bob", "Bob"],
+  ["longWavy", "Wavy"], ["highPonytail", "High pony"], ["sidePartLong", "Side part"],
+  ["twinBraids", "Braids"], ["none", "Bald"],
+];
+export const TOP_STYLES = [
+  ["tshirt", "Tee"], ["tank", "Tank"], ["hawaiian", "Hawaiian"],
+  ["openShirt", "Open shirt"], ["longsleeve", "Long sleeve"], ["jacket", "Jacket"],
+  ["striped", "Striped"], ["dress", "Dress"], ["cropTop", "Crop top"],
+  ["sundress", "Sundress"], ["bikiniTop", "Bikini top"], ["shirtless", "Shirtless"],
+];
+
+const FIELDS = [
+  ["skin", SKIN_TONES],
+  ["hairColor", HAIR_COLORS],
+  ["topColor", TOP_COLORS],
+  ["bottomColor", BOTTOM_COLORS],
+  ["hair", HAIR_STYLES.map(([id]) => id)],
+  ["topStyle", TOP_STYLES.map(([id]) => id)],
+];
+
+const EMPTY = { skin: null, hairColor: null, topColor: null, bottomColor: null, hair: null, topStyle: null };
+
+export function encodePlayerLook(presetId, overrides = {}) {
+  const parts = FIELDS.map(([field, options]) => {
+    const value = overrides[field] ?? null;
+    const idx = value === null ? -1 : options.indexOf(value);
+    return idx < 0 ? "-" : String(idx);
+  });
+  if (parts.every((p) => p === "-")) return presetId;
+  return `look1:${presetId}:${parts.join(":")}`;
+}
+
+/** -> { presetId, skin, hairColor, topColor, bottomColor, hair, topStyle } or null if malformed. */
+export function decodePlayerLook(value) {
+  if (typeof value !== "string" || !value) return null;
+  if (!value.startsWith("look1:")) {
+    return /^[a-z0-9_]+$/.test(value) ? { presetId: value, ...EMPTY } : null;
+  }
+  const parts = value.split(":");
+  if (parts.length !== 2 + FIELDS.length) return null;
+  const presetId = parts[1];
+  if (!/^[a-z0-9_]+$/.test(presetId)) return null;
+  const out = { presetId, ...EMPTY };
+  for (let i = 0; i < FIELDS.length; i++) {
+    const raw = parts[2 + i];
+    if (raw === "-") continue;
+    const idx = Number(raw);
+    const [field, options] = FIELDS[i];
+    if (!Number.isInteger(idx) || idx < 0 || idx >= options.length) return null;
+    out[field] = options[idx];
+  }
+  return out;
+}
+
+export function lookPresetId(value) {
+  return decodePlayerLook(value)?.presetId ?? null;
+}
+
+/** Full builder config for a saved look value, or null if preset unknown. */
+export function resolveLookConfig(value, presetsById) {
+  const decoded = decodePlayerLook(value);
+  const preset = decoded && presetsById?.[decoded.presetId];
+  if (!preset) return null;
+  const config = { ...preset };
+  for (const [field] of FIELDS) {
+    if (decoded[field] !== null) config[field] = decoded[field];
+  }
+  // Pattern/undershirt follow an overridden top color so the change shows
+  // on hawaiian/striped/open shirts too.
+  if (decoded.topColor !== null) {
+    config.patternColor = decoded.topColor;
+    config.undershirtColor = decoded.topColor;
+  }
+  // Shirtless torso is painted with topColor: follow the skin tone.
+  if (config.topStyle === "shirtless" && decoded.topColor === null) {
+    config.topColor = config.skin;
+  }
+  return config;
+}

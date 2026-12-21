@@ -1,7 +1,9 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
+import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
 import { VEHICLE_STATE } from "./protocol.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
+import { pickDriverPreset } from "./driver-profiles.js";
 import { createEjection } from "./ejection.js";
 import {
   getCrossStreetsX,
@@ -29,6 +31,9 @@ const DODGE_CHANCE = 0.4;
 const DODGE_DELAY = 0.3;
 
 const POLICE_PRESET_IDS = ["police_officer", "police_sgt"];
+
+const BEACH_WALKERS = ["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"];
+const BEACH_JOGGERS = ["beach_surfer", "swimmer_max"];
 
 const CIVILIAN_PRESET_IDS = [
   "jason_coastal",
@@ -70,10 +75,7 @@ const CIVILIAN_PRESET_IDS = [
   "neon_club",
   "modelo_fashion",
   "shorts_casa",
-  "bikini_coral",
-  "bikini_turquesa",
-  "bikini_vermelho",
-  "bikini_lilas",
+  ...BEACH_WALKERS,
 ];
 
 const NON_DRIVING_VEHICLE_CATEGORIES = new Set(["aircraft", "watercraft"]);
@@ -411,6 +413,45 @@ export function registerRoutine(definition) {
   ROUTINE_REGISTRY.set(definition.id, definition);
   return definition;
 }
+
+registerRoutine({
+  id: "beach",
+  label: "Beach walk",
+  allowedPresets: [...BEACH_WALKERS, ...BEACH_JOGGERS],
+  step(npc, dt, ctx) {
+    const st = npc.routineState;
+    if (npc.reaction) {
+      // Turn away along the route instead of fleeing into water or yards.
+      const ahead = st.points[st.next];
+      const { dirX, dirZ } = npc.reaction;
+      if ((ahead.x - npc.x) * dirX + (ahead.z - npc.z) * dirZ < 0) {
+        st.direction *= -1;
+        st.next += st.direction;
+      }
+      st.running = st.jogger;
+      npc.reaction = null;
+    }
+    const target = st.points[st.next];
+    const dx = target.x - npc.x, dz = target.z - npc.z;
+    const distance = Math.hypot(dx, dz);
+    const speed = st.running ? 2.65 : st.walkSpeed;
+    const step = Math.min(distance, dt * speed);
+    if (distance > 0) {
+      npc.x += dx * step / distance;
+      npc.z += dz * step / distance;
+      npc.heading = lerpAngle(npc.heading, Math.atan2(dx, dz), dt * 12);
+    }
+    npc.pose = st.running ? "run" : "walk";
+    npc.animPhase += step * (st.running ? 5.9 : 5.3);
+    if (distance <= step) {
+      if (st.next === 0 || st.next === st.points.length - 1) {
+        st.direction *= -1;
+        if (st.jogger) st.running = ctx.rng() < .7;
+      }
+      st.next += st.direction;
+    }
+  },
+});
 
 // ---------------------------------------------------------------------------
 // ROUTINE 1: Sidewalk Stroll & Crosswalk Wander (with opportunistic Street Chat)
@@ -882,6 +923,7 @@ export class NpcManager {
     this.vehicleClaims = new Map(); // vehicleId -> npcId
     this.trafficDrivers = new Map();
     this.residentsSpawned = 0;
+    this.beachVacancies = [];
     this._seq = 0;
   }
 
@@ -910,8 +952,8 @@ export class NpcManager {
 
     // 2) Motorists who claim parked cars and drive to stores to buy things
     for (let i = 0; i < drivers; i++) {
-      const presetId = pickRandom(CIVILIAN_PRESET_IDS, this.rng);
       const veh = this._findNearestUnclaimedVehicle(0, 0, i);
+      const presetId = pickDriverPreset(veh, this.rng, CIVILIAN_PRESET_IDS);
       const spawnX = veh ? veh.x - Math.cos(veh.heading) * 2.2 : -6 + i * 6;
       const spawnZ = veh ? veh.z + Math.sin(veh.heading) * 2.2 : getMainRoadZ(0, this.map) + 5.3;
       this.spawnNpc({
@@ -947,6 +989,42 @@ export class NpcManager {
     }
 
     return this.npcs;
+  }
+
+  // Separate from the street budget: beaches can exist on roadless islands.
+  spawnBeachPopulation() {
+    const routes = beachRoutes(this.map, this.colliders);
+    let walkers = 0, joggers = 0;
+    for (const route of routes) {
+      const length = route.at(-1).distance;
+      const count = Math.max(2, Math.ceil(length / 9));
+      // Give each visitor a stretch of their own so passing traffic never
+      // stacks up at the ends. A pocket beach always gets walkers first.
+      let start = 0;
+      for (let i = 0; i < count; i++) {
+        let end = start;
+        while (end < route.length - 1 && route[end].distance < length * (i + 1) / count) end++;
+        const points = route.slice(start, end + 1);
+        start = end + 1;
+        const jogger = i % 4 === 2;
+        const presetId = jogger ? BEACH_JOGGERS[joggers++ % BEACH_JOGGERS.length]
+          : BEACH_WALKERS[walkers++ % BEACH_WALKERS.length];
+        this._spawnBeachVisitor(points, presetId);
+      }
+    }
+    return routes;
+  }
+
+  _spawnBeachVisitor(points, presetId) {
+    const index = 1 + Math.floor(this.rng() * (points.length - 2));
+    const direction = this.rng() < .5 ? -1 : 1;
+    const { x, z } = points[index];
+    const npc = this.spawnNpc({ presetId, routineId: "beach", x, z });
+    const next = index + direction;
+    const jogger = BEACH_JOGGERS.includes(presetId);
+    npc.routineState = { points, next, direction, jogger, running: jogger, walkSpeed: 1 + this.rng() * .45 };
+    npc.heading = Math.atan2(points[next].x - x, points[next].z - z);
+    npc.pose = jogger ? "run" : "walk";
   }
 
   spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null, allowWater = false } = {}) {
@@ -993,9 +1071,11 @@ export class NpcManager {
         vehicle.ownerEjectedAt = 0;
       }
       const isFallen = Math.abs(vehicle.fallAngle || 0) > 0.15 || Math.abs(vehicle.fallTarget || 0) > 0.15;
+      const waterPilot = (vehicle.spec?.category ?? vehicle.category) === "watercraft" &&
+        vehicle.netState === "traffic";
       if (vehicle.id === playerVehicleId || vehicle.driverNetId || vehicle.damage?.exploded ||
           vehicle.damage?.stage === "burning" || vehicle.netState === "wrecked" ||
-          isFallen || !isNpcDriveableVehicle(vehicle)) continue;
+          (waterPilot && vehicle.riderDead) || isFallen || (!waterPilot && !isNpcDriveableVehicle(vehicle))) continue;
 
       // Traffic already moves on the server. Its occupant only follows the seat.
       if (vehicle.netState === "traffic" && !vehicle.ownerEjected) {
@@ -1004,7 +1084,9 @@ export class NpcManager {
         if (!npc) {
           const police = isPoliceVehicle(vehicle.carId ?? vehicle.spec?.id ?? vehicle.modelId);
           npc = this.spawnNpc({
-            presetId: police ? pickRandom(POLICE_PRESET_IDS, this.rng) : undefined,
+            presetId: police
+              ? pickRandom(POLICE_PRESET_IDS, this.rng)
+              : pickDriverPreset(vehicle, this.rng, CIVILIAN_PRESET_IDS),
             routineId: "traffic_driver", x: vehicle.x, z: vehicle.z,
           });
           this.trafficDrivers.set(vehicle.id, npc);
@@ -1023,6 +1105,7 @@ export class NpcManager {
           this.vehicleClaims.has(vehicle.id) || !this.pois.some(p => p.kind === "store")) continue;
       this.residentsSpawned++;
       this.spawnNpc({
+        presetId: pickDriverPreset(vehicle, this.rng, CIVILIAN_PRESET_IDS),
         routineId: "drive_to_store",
         vehicleId: vehicle.id,
         x: vehicle.x - Math.cos(vehicle.heading) * 2.2,
@@ -1077,6 +1160,16 @@ export class NpcManager {
 
     const wasInVehicle = npc.inVehicle;
     const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
+    if ((vehicle?.spec?.category ?? vehicle?.category) === "watercraft" &&
+        this.trafficDrivers.get(vehicleId) === npc) {
+      // Cosmetic pilots do not turn into ordinary pedestrians out at sea.
+      this.trafficDrivers.delete(vehicleId);
+      this.vehicleClaims.delete(vehicleId);
+      this.npcById.delete(npc.id);
+      const index = this.npcs.indexOf(npc);
+      if (index !== -1) this.npcs.splice(index, 1);
+      return null;
+    }
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
     if (this.trafficDrivers.delete(vehicleId)) {
@@ -1194,6 +1287,14 @@ export class NpcManager {
     if (!dt || dt <= 0) return;
     const observers = Array.isArray(players) ? players : player ? [player] : [];
 
+    // Repopulate a vacated stretch once it is out of view for everyone.
+    for (let i = this.beachVacancies.length - 1; i >= 0; i--) {
+      const { points, presetId } = this.beachVacancies[i];
+      if (observers.some(p => points.some(q => dist2D(p.x, p.z, q.x, q.z) < 68))) continue;
+      this._spawnBeachVisitor(points, presetId);
+      this.beachVacancies.splice(i, 1);
+    }
+
     const movingVehicles = [];
     for (const v of this.drivableVehicles) {
       if (Math.abs(v.speed || 0) > 2.2) {
@@ -1232,6 +1333,9 @@ export class NpcManager {
           observers.length === 0 ||
           observers.every((obs) => Math.hypot(obs.x - npc.x, obs.z - npc.z) > 48);
         if ((npc.deadTimer >= 10 && farFromAll) || npc.deadTimer >= 28) {
+          if (npc.routineId === "beach") {
+            this.beachVacancies.push({ points: npc.routineState.points, presetId: npc.presetId });
+          }
           this.npcById.delete(npc.id);
           if (npc.vehicleId && this.vehicleClaims.get(npc.vehicleId) === npc.id) {
             this.vehicleClaims.delete(npc.vehicleId);
@@ -1263,8 +1367,8 @@ export class NpcManager {
         npc.dodgeAttempt = null;
       }
 
-      // 2) Active reaction overrides normal routine temporarily
-      if (npc.reaction) {
+      // Beach visitors handle threats along the shore in their routine.
+      if (npc.reaction && npc.routineId !== "beach") {
         this._stepReaction(npc, dt);
         continue;
       }

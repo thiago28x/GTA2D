@@ -7,6 +7,7 @@ import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
+import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
 
 class MemoryStore {
   constructor() {
@@ -23,6 +24,7 @@ class MemoryStore {
     this._initFeatureRequests();
     this._initVehicles();
     this._initChat();
+    this._initFriends();
   }
 
   async init() {}
@@ -39,6 +41,7 @@ class MemoryStore {
         level: 1,
         crimePoints: 0,
         crimeCounters: { kills: 0, missions: 0, fares: 0, arrests: 0, escapes: 0, carsStolen: 0 },
+        stats: {},
         vehicleModel,
         x: spawn.x,
         z: spawn.z,
@@ -139,6 +142,14 @@ class MemoryStore {
     }
 
     player.money = nextMoney;
+    if (deltaMoney > 0) {
+      player.stats = player.stats || {};
+      player.stats.cashEarned = (player.stats.cashEarned || 0) + deltaMoney;
+      player.stats.biggestPayout = Math.max(player.stats.biggestPayout || 0, deltaMoney);
+    } else if (deltaMoney < 0) {
+      player.stats = player.stats || {};
+      player.stats.cashSpent = (player.stats.cashSpent || 0) - deltaMoney;
+    }
     if (playerMesh) player.playerMesh = playerMesh;
     if (itemId) {
       if (nextQty === 0) inv.delete(itemId);
@@ -207,6 +218,23 @@ class MemoryStore {
     // or synthesize points/rank to retain it. Admin changes are separate.
     if (level) player.level = Math.max(player.level ?? 1, level);
     player.crimeCounters = { ...counters };
+  }
+
+  async getCrimeCounters(playerId) {
+    return { ...(this.players.get(playerId)?.crimeCounters ?? {}) };
+  }
+
+  async bumpStats(playerId, deltas) {
+    const player = this.players.get(playerId);
+    if (!player || !deltas) return;
+    player.stats = player.stats || {};
+    for (const [key, n] of Object.entries(deltas)) {
+      if (Number.isFinite(n) && n) player.stats[key] = (player.stats[key] || 0) + n;
+    }
+  }
+
+  async getStats(playerId) {
+    return { ...(this.players.get(playerId)?.stats ?? {}) };
   }
 
   async getLeaderboard(limit = 10) {
@@ -334,6 +362,43 @@ class PostgresStore {
     `;
   }
 
+  async getCrimeCounters(playerId) {
+    const rows = await this.sql`
+      SELECT crime_kills, crime_missions, crime_fares,
+             crime_arrests, crime_escapes, crime_cars_stolen
+      FROM players WHERE id = ${playerId}
+    `;
+    if (!rows.length) return {};
+    const r = rows[0];
+    return {
+      kills: Number(r.crime_kills), missions: Number(r.crime_missions),
+      fares: Number(r.crime_fares), arrests: Number(r.crime_arrests),
+      escapes: Number(r.crime_escapes), carsStolen: Number(r.crime_cars_stolen),
+    };
+  }
+
+  async bumpStats(playerId, deltas) {
+    const entries = Object.entries(deltas || {}).filter(([, n]) => Number.isFinite(n) && n);
+    if (!entries.length) return;
+    // One UPDATE merging every delta into the JSONB blob.
+    let expr = "stats";
+    const params = [];
+    for (const [key, n] of entries) {
+      params.push(key, n);
+      expr += ` || jsonb_build_object($${params.length - 1}::text, COALESCE((stats->>$${params.length - 1})::bigint, 0) + $${params.length}::bigint)`;
+    }
+    params.push(playerId);
+    await this.sql.unsafe(
+      `UPDATE players SET stats = ${expr}, updated_at = NOW() WHERE id = $${params.length}`,
+      params,
+    );
+  }
+
+  async getStats(playerId) {
+    const rows = await this.sql`SELECT stats FROM players WHERE id = ${playerId}`;
+    return rows.length ? (rows[0].stats ?? {}) : {};
+  }
+
   async savePlayerCheckpointsBatch(entries = []) {
     if (!entries.length) return;
     const params = [];
@@ -438,6 +503,14 @@ class PostgresStore {
 
       await tx`
         UPDATE players SET money = ${nextMoney}, player_mesh = COALESCE(${playerMesh}, player_mesh),
+          stats = CASE
+            WHEN ${deltaMoney} > 0 THEN stats
+              || jsonb_build_object('cashEarned', COALESCE((stats->>'cashEarned')::bigint, 0) + ${deltaMoney})
+              || jsonb_build_object('biggestPayout', GREATEST(COALESCE((stats->>'biggestPayout')::bigint, 0), ${deltaMoney}))
+            WHEN ${deltaMoney} < 0 THEN stats
+              || jsonb_build_object('cashSpent', COALESCE((stats->>'cashSpent')::bigint, 0) - ${deltaMoney})
+            ELSE stats
+          END,
           updated_at = NOW() WHERE id = ${playerId}
       `;
 
@@ -547,8 +620,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

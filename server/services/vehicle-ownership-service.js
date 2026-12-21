@@ -7,10 +7,12 @@ import {
   canGarageStoreKind,
   extractDealershipsFromMap,
   extractGaragesFromMap,
+  extractCustomsFromMap,
   isV1LiveVehicleKind,
 } from "../../shared/vehicle-ownership.js";
 import { VEHICLE_STATE } from "../../shared/protocol.js";
 import { supportsLiveAfterhoursDecal } from "../../shared/afterhours-decals.js";
+import { isPremiumVehicle } from "../../shared/vehicle-catalog.js";
 
 const VALID_CLIENT_KEY = /^[A-Za-z0-9:_-]{4,120}$/;
 
@@ -19,6 +21,7 @@ export function createVehicleOwnershipService({
   loadRegionMap,
   serverInstanceId,
   getLiveSession,
+  getRooms,
 }) {
   const locks = new Map();
   async function withLock(key, fn) {
@@ -67,13 +70,93 @@ export function createVehicleOwnershipService({
     }
   }
 
+  // Run under the owner's lock, including reads which can repair a checkout.
+  // An active database row alone doesn't mean there is still a car to drive.
+  async function reconcile(ctx, vehicle, recall = false) {
+    if (vehicle?.status !== "spawned") return vehicle;
+    const room = ctx.room.getOwnedVehicleEntity(vehicle.id) ? ctx.room
+      : getRooms?.().find(other => other !== ctx.room && other.getOwnedVehicleEntity(vehicle.id));
+    const car = room?.getOwnedVehicleEntity(vehicle.id);
+    const driver = car?.driverId == null ? null : room.players.get(car.driverId);
+    const occupied = driver && driver.vehicleId === car.netId;
+    if (occupied && car.driverId !== vehicle.ownerId) {
+      return { ...vehicle, garageState: "occupied" };
+    }
+    const wrecked = car && (car.state === VEHICLE_STATE.WRECKED ||
+      car.state === VEHICLE_STATE.SINKING || car.damage?.exploded);
+    const lostDriver = car?.driverId != null && !occupied;
+    if (car && !wrecked && !lostDriver && room === ctx.room && (!recall || occupied)) {
+      const home = extractGaragesFromMap(room.map).find(g => g.id === vehicle.garageId);
+      const nearHome = home && Math.hypot(car.x - home.x, car.z - home.z) <= GARAGE_STORE_VEHICLE_RADIUS;
+      return { ...vehicle, garageState: occupied ? "driving" : "parked", nearHome: !!nearHome };
+    }
+
+    // An abandoned car, a wreck, or an explicit recall goes back to the same
+    // reserved slot. Block entry until persistence succeeds or fails.
+    if (car) car.returningToGarage = true;
+    try {
+      const stored = await store.returnToReservedSlot({
+        playerId: vehicle.ownerId, vehicleId: vehicle.id, serverInstanceId,
+      });
+      if (stored) {
+        if (car) room.despawnOwnedVehicle(vehicle.id);
+        return stored;
+      }
+      const latest = await store.getOwnedVehicle(vehicle.id);
+      if (latest?.status === "stored") return latest;
+      return { ...vehicle, garageState: "syncing" };
+    } finally {
+      if (car) car.returningToGarage = false;
+    }
+  }
+
+  async function checkoutAndSpawn(ctx, playerId, vehicleId, garageId, location, offsets) {
+    const checkout = await store.checkoutOwnedVehicle({
+      playerId,
+      vehicleId,
+      garageId,
+      connectionId: ctx.connectionId,
+      roomId: ctx.roomId,
+      serverInstanceId,
+    });
+    if (!checkout.ok) return checkout;
+
+    let spawned;
+    try {
+      const current = resolveLiveContext(playerId);
+      if (!current.ok || current.connectionId !== ctx.connectionId || current.roomId !== ctx.roomId) {
+        return { ok: false, error: "SESSION_CLOSED" };
+      }
+      spawned = current.room.deliverOwnedVehicle(playerId, checkout.vehicle, location, offsets);
+      if (!spawned) return { ok: false, error: "SPAWN_BLOCKED" };
+      return {
+        ok: true, vehicle: checkout.vehicle, netId: spawned.netId,
+        spawn: { x: spawned.x, z: spawned.z, heading: spawned.heading },
+      };
+    } finally {
+      if (!spawned) {
+        ctx.room.despawnOwnedVehicle(vehicleId);
+        await store.rollbackCheckout({
+          playerId, vehicleId, connectionId: ctx.connectionId, roomId: ctx.roomId, serverInstanceId,
+        });
+      }
+    }
+  }
+
   return {
     serverInstanceId,
 
     async getPlayerGarageState(playerId, regionId = "vice-key-1") {
       const map = mapForState(playerId, regionId);
       const [vehicles, ownedGarages] = await Promise.all([
-        store.listOwnedVehicles(playerId),
+        withLock(`player:${playerId}`, async () => {
+          const list = await store.listOwnedVehicles(playerId);
+          const ctx = resolveLiveContext(playerId);
+          if (!ctx.ok) return list;
+          const result = [];
+          for (const vehicle of list) result.push(await reconcile(ctx, vehicle));
+          return result;
+        }),
         store.listPlayerGarages(playerId),
       ]);
       const garages = extractGaragesFromMap(map).map((g) => ({
@@ -84,13 +167,14 @@ export function createVehicleOwnershipService({
       return {
         regionId: map?.regionId || regionId,
         vehicles,
+        customsEnabled: !!store.sql,
         ownedGarages,
         garages,
         dealerships,
       };
     },
 
-    async buyFromDealership({ playerId, dealershipId, modelId, garageId, clientKey }) {
+    async buyFromDealership({ playerId, dealershipId, modelId, garageId, clientKey, paint, driveAway }) {
       if (!clientKey || typeof clientKey !== "string" || !VALID_CLIENT_KEY.test(clientKey)) {
         return { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" };
       }
@@ -106,7 +190,11 @@ export function createVehicleOwnershipService({
         return { ok: false, error: "TOO_FAR" };
       }
 
-      const entry = DEALERSHIP_BY_MODEL[modelId];
+      if (paint !== undefined && (typeof paint !== "string" || !/^#[a-f0-9]{6}$/i.test(paint))) {
+        return {ok:false,error:"INVALID_PAINT"};
+      }
+      if (isPremiumVehicle(modelId)) return { ok: false, error: "PREMIUM_VEHICLE_ONLY" };
+      const entry = Object.hasOwn(DEALERSHIP_BY_MODEL,modelId) && DEALERSHIP_BY_MODEL[modelId];
       if (!entry) return { ok: false, error: "INVALID_MODEL" };
       if (!isV1LiveVehicleKind(entry.kind)) {
         return { ok: false, error: "VEHICLE_KIND_EDITOR_ONLY", kind: entry.kind };
@@ -126,6 +214,7 @@ export function createVehicleOwnershipService({
 
       const requestFingerprint = JSON.stringify({
         dealershipId: dealership.id,
+        paint, driveAway,
         modelId: entry.modelId,
         garageId: targetGarage.id,
       });
@@ -135,7 +224,7 @@ export function createVehicleOwnershipService({
           playerId,
           modelId: entry.modelId,
           price: entry.price,
-          paint: entry.defaultPaint,
+          paint: paint ?? entry.defaultPaint,
           garageId: targetGarage.id,
           garageConfig: targetGarage.garage,
           clientKey,
@@ -144,7 +233,11 @@ export function createVehicleOwnershipService({
         if (res.ok && Number.isFinite(res.money)) {
           ctx.room.syncPlayerMoney(playerId, res.money);
         }
-        return res;
+        if (!res.ok || !driveAway || res.idempotentReplay) return res;
+        // The purchase already owns a garage space. A blocked forecourt or
+        // disconnect leaves the car there, with no second purchase needed.
+        const delivery = await checkoutAndSpawn(ctx, playerId, res.vehicle.id, targetGarage.id, dealership, [0, -4.5, 4.5]);
+        return delivery.ok ? { ...res, ...delivery } : { ...res, deliveryError: delivery.error };
       });
     },
 
@@ -180,17 +273,22 @@ export function createVehicleOwnershipService({
       });
     },
 
-    async installUpgrade({ playerId, vehicleId, garageId, upgradeId, clientKey }) {
+    async installUpgrade({ playerId, vehicleId, garageId, upgradeId, clientKey, build, expectedCash }) {
       if (!clientKey || typeof clientKey !== "string" || !VALID_CLIENT_KEY.test(clientKey)) {
         return { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" };
       }
       const ctx = resolveLiveContext(playerId);
       if (!ctx.ok) return ctx;
 
-      const garage = extractGaragesFromMap(ctx.room.map).find((g) => g.id === garageId);
+      const customs = build !== undefined;
+      if (customs && (!store.sql || typeof vehicleId !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(vehicleId) || !build?.options)) {
+        return {ok:false,error:"INVALID_BUILD"};
+      }
+      const shop = customs && extractCustomsFromMap(ctx.room.map).find(g=>g.id===garageId);
+      const garage = shop || extractGaragesFromMap(ctx.room.map).find((g) => g.id === garageId);
       if (!garage) return { ok: false, error: "GARAGE_NOT_FOUND" };
 
-      const hasAccess = await store.hasGarageAccess(playerId, garage.id, garage.garage);
+      const hasAccess = shop || await store.hasGarageAccess(playerId, garage.id, garage.garage);
       if (!hasAccess) return { ok: false, error: "GARAGE_NOT_OWNED" };
 
       const dist = Math.hypot(ctx.player.x - garage.x, ctx.player.z - garage.z);
@@ -198,19 +296,26 @@ export function createVehicleOwnershipService({
         return { ok: false, error: "TOO_FAR" };
       }
 
-      if (!Object.hasOwn(AFTERHOURS_UPGRADE_BY_ID, upgradeId)) return { ok: false, error: "INVALID_UPGRADE" };
-      const upgrade = AFTERHOURS_UPGRADE_BY_ID[upgradeId];
+      if (!customs && (typeof upgradeId !== "string" || !Object.hasOwn(AFTERHOURS_UPGRADE_BY_ID, upgradeId))) return { ok: false, error: "INVALID_UPGRADE" };
+      const upgrade = customs ? null : AFTERHOURS_UPGRADE_BY_ID[upgradeId];
 
       const requestFingerprint = JSON.stringify({
         vehicleId,
         garageId: garage.id,
-        upgradeId: upgrade.id,
+        upgradeId: upgrade?.id, build, expectedCash,
       });
 
       return withLock(`player:${playerId}`, async () => {
-        const vehicle = await store.getOwnedVehicle(vehicleId);
-        if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-        if (upgrade.slot === "decal" && !supportsLiveAfterhoursDecal(vehicle.modelId)) {
+        const record = await store.getOwnedVehicle(vehicleId);
+        if (!record || record.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+        const vehicle = await reconcile(ctx, record);
+        if (vehicle.garageState === "syncing") return { ok: false, error: "VEHICLE_SYNCING" };
+        if (vehicle.garageState === "occupied") return { ok: false, error: "VEHICLE_IN_USE" };
+        if (shop && vehicle.status !== "spawned") return {ok:false,error:"BRING_YOUR_CAR"};
+        if (upgrade?.modelId && vehicle.modelId !== upgrade.modelId) {
+          return { ok: false, error: "INCOMPATIBLE_UPGRADE" };
+        }
+        if (upgrade?.slot === "decal" && !supportsLiveAfterhoursDecal(vehicle.modelId)) {
           return { ok: false, error: "UNSUPPORTED_DECAL_VEHICLE" };
         }
         if (vehicle.status === "spawned") {
@@ -226,8 +331,8 @@ export function createVehicleOwnershipService({
         const res = await store.installOwnedUpgrade({
           playerId,
           vehicleId,
-          price: upgrade.price,
-          upgrade: { slot: upgrade.slot, id: upgrade.id },
+          price: upgrade?.price, build, expectedCash,
+          upgrade: upgrade && { slot: upgrade.slot, id: upgrade.id },
           clientKey,
           requestFingerprint,
         });
@@ -239,7 +344,7 @@ export function createVehicleOwnershipService({
       });
     },
 
-    async retrieveVehicle({ playerId, vehicleId, garageId }) {
+    async retrieveVehicle({ playerId, vehicleId, garageId, recall = false }) {
       const ctx = resolveLiveContext(playerId);
       if (!ctx.ok) return ctx;
 
@@ -260,7 +365,7 @@ export function createVehicleOwnershipService({
         heading: garage.spawnHeading,
       };
 
-      return withLock(`vehicle:${vehicleId}`, async () => {
+      return withLock(`player:${playerId}`, async () => {
         const vehicle = await store.getOwnedVehicle(vehicleId);
         if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
         if (!isV1LiveVehicleKind(vehicle.kind)) {
@@ -272,51 +377,17 @@ export function createVehicleOwnershipService({
         if (vehicle.garageId && vehicle.garageId !== garage.id) {
           return { ok: false, error: "WRONG_GARAGE", storedGarageId: vehicle.garageId };
         }
-        if (!ctx.room.canSpawnOwnedVehicle(vehicle.modelId, spawn)) {
-          return { ok: false, error: "SPAWN_BLOCKED" };
-        }
-
-        const checkout = await store.checkoutOwnedVehicle({
-          playerId,
-          vehicleId,
-          garageId: garage.id,
-          connectionId: ctx.connectionId,
-          roomId: ctx.roomId,
-          serverInstanceId,
-        });
-        if (!checkout.ok) return checkout;
-
-        // Re-verify live context after await and require a real world network entity.
         const current = resolveLiveContext(playerId);
-        if (!current.ok || current.connectionId !== ctx.connectionId || current.roomId !== ctx.roomId) {
-          await store.rollbackCheckout({
-            playerId,
-            vehicleId,
-            connectionId: ctx.connectionId,
-            roomId: ctx.roomId,
-            serverInstanceId,
-          });
-          return { ok: false, error: "SESSION_CLOSED" };
-        }
-
-        const spawned = current.room.spawnOwnedVehicle(playerId, checkout.vehicle, spawn);
-        if (!spawned) {
-          await store.rollbackCheckout({
-            playerId,
-            vehicleId,
-            connectionId: ctx.connectionId,
-            roomId: ctx.roomId,
-            serverInstanceId,
-          });
+        if (!current.ok || current.connectionId !== ctx.connectionId) return { ok: false, error: "SESSION_CLOSED" };
+        const ready = await reconcile(ctx, vehicle, recall);
+        if (ready.garageState === "occupied") return { ok: false, error: "VEHICLE_IN_USE" };
+        if (ready.garageState === "syncing") return { ok: false, error: "VEHICLE_SYNCING" };
+        if (ready.status !== "stored") return { ok: false, error: "VEHICLE_ALREADY_SPAWNED" };
+        if (!ctx.room.canSpawnOwnedVehicle(vehicle.modelId, spawn, playerId)) {
           return { ok: false, error: "SPAWN_BLOCKED" };
         }
 
-        return {
-          ok: true,
-          vehicle: checkout.vehicle,
-          netId: spawned.netId,
-          spawn,
-        };
+        return checkoutAndSpawn(ctx, playerId, vehicleId, garage.id, garage, [0]);
       });
     },
 
@@ -335,60 +406,60 @@ export function createVehicleOwnershipService({
         return { ok: false, error: "TOO_FAR" };
       }
 
-      return withLock(`player:${playerId}`, () =>
-        withLock(`vehicle:${vehicleId}`, async () => {
-          const vehicle = await store.getOwnedVehicle(vehicleId);
-          if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-          if (!isV1LiveVehicleKind(vehicle.kind)) {
-            return { ok: false, error: "VEHICLE_KIND_EDITOR_ONLY", kind: vehicle.kind };
-          }
-          if (!canGarageStoreKind(garage.garage, vehicle.kind)) {
-            return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind: vehicle.kind };
-          }
+      return withLock(`player:${playerId}`, async () => {
+        const vehicle = await store.getOwnedVehicle(vehicleId);
+        if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+        if (!isV1LiveVehicleKind(vehicle.kind)) {
+          return { ok: false, error: "VEHICLE_KIND_EDITOR_ONLY", kind: vehicle.kind };
+        }
+        if (!canGarageStoreKind(garage.garage, vehicle.kind)) {
+          return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind: vehicle.kind };
+        }
 
-          const entity = ctx.room.getOwnedVehicleEntity(vehicleId);
-          if (!entity) return { ok: false, error: "VEHICLE_NOT_ACTIVE_HERE" };
-          if (entity.driverId && entity.driverId !== playerId) {
-            return { ok: false, error: "VEHICLE_IN_USE" };
-          }
-          if (entity.state === VEHICLE_STATE.WRECKED || entity.state === VEHICLE_STATE.SINKING || entity.damage?.exploded) {
-            return { ok: false, error: "VEHICLE_WRECKED" };
-          }
-          if (Math.hypot(entity.x - garage.x, entity.z - garage.z) > GARAGE_STORE_VEHICLE_RADIUS) {
-            return { ok: false, error: "VEHICLE_TOO_FAR" };
-          }
+        const current = await reconcile(ctx, vehicle);
+        if (current.status === "stored") {
+          if (current.garageId !== garage.id) return { ok: false, error: "WRONG_GARAGE" };
+          return { ok: true, vehicle: current };
+        }
+        if (current.garageState === "occupied") return { ok: false, error: "VEHICLE_IN_USE" };
+        const entity = ctx.room.getOwnedVehicleEntity(vehicleId);
+        if (!entity) return { ok: false, error: "VEHICLE_SYNCING" };
+        if (entity.driverId && entity.driverId !== playerId) return { ok: false, error: "VEHICLE_IN_USE" };
+        if (Math.hypot(entity.x - garage.x, entity.z - garage.z) > GARAGE_STORE_VEHICLE_RADIUS) {
+          return { ok: false, error: "VEHICLE_TOO_FAR" };
+        }
 
+        entity.returningToGarage = true;
+        try {
+          // The home slot is already reserved, even if the player has
+          // reconnected since the car was taken out.
+          if (vehicle.garageId === garage.id) {
+            const saved = await store.returnToReservedSlot({ playerId, vehicleId, serverInstanceId });
+            if (!saved) return { ok: false, error: "VEHICLE_SYNCING" };
+            ctx.room.despawnOwnedVehicle(vehicleId);
+            return { ok: true, vehicle: saved };
+          }
           const stored = await store.storeOwnedVehicle({
-            playerId,
-            vehicleId,
-            garageId: garage.id,
-            garageConfig: garage.garage,
-            connectionId: ctx.connectionId,
-            roomId: ctx.roomId,
-            serverInstanceId,
+            playerId, vehicleId, garageId: garage.id, garageConfig: garage.garage,
+            connectionId: ctx.connectionId, roomId: ctx.roomId, serverInstanceId,
           });
-          if (!stored.ok) return stored;
-
-          ctx.room.despawnOwnedVehicle(vehicleId);
+          if (stored.ok) ctx.room.despawnOwnedVehicle(vehicleId);
           return stored;
-        })
-      );
+        } finally {
+          entity.returningToGarage = false;
+        }
+      });
     },
 
     async releaseConnection({ playerId, connectionId, roomId, room }) {
       if (!playerId || !connectionId || !roomId) return [];
-      const releasedIds = await store.releaseConnectionVehicles({
-        playerId,
-        connectionId,
-        roomId,
-        serverInstanceId,
+      return withLock(`player:${playerId}`, async () => {
+        const releasedIds = await store.releaseConnectionVehicles({
+          playerId, connectionId, roomId, serverInstanceId,
+        });
+        for (const id of releasedIds) room?.despawnOwnedVehicle(id);
+        return releasedIds;
       });
-      if (room && releasedIds?.length) {
-        for (const vid of releasedIds) {
-          room.despawnOwnedVehicle(vid);
-        }
-      }
-      return releasedIds || [];
     },
   };
 }

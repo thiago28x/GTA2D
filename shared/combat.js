@@ -28,6 +28,11 @@ export class Combat {
   targets(p) {
     const { police, vehicles, colliders } = this.room;
     const list = police.units.filter((u) => u.hp > 0).map(responderTarget);
+    // Opt-in PvP: only your active duel opponent is a player target.
+    const duelFoe = this.room.interactions?.duelOpponent(p);
+    if (duelFoe && !duelFoe.interior && !duelFoe.pendingRespawn) {
+      list.push({ id: duelFoe.id, type: "player", x: duelFoe.x, z: duelFoe.z, radius: 0.65, ref: duelFoe });
+    }
     for (const n of police.people.npcs) {
       if (!n.dead && !n.dispatched && !n.inVehicle)
         list.push({ id: n.id, type: "npc", x: n.x, z: n.z, radius: 0.65, ref: n });
@@ -148,6 +153,19 @@ export class Combat {
   apply(p, hits, gunshot = false) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
+      if (targetType === "player") {
+        // Duel hit: no wanted level, armor absorbs first.
+        if (!ref || ref.pendingRespawn) continue;
+        let dmg = damage;
+        if (ref.armor > 0) {
+          const absorbed = Math.min(ref.armor, dmg);
+          ref.armor -= absorbed;
+          dmg -= absorbed;
+        }
+        ref.law.hp = Math.max(0, ref.law.hp - dmg);
+        if (ref.law.hp <= 0) void this.room.interactions?.onDuelKill(p, ref);
+        continue;
+      }
       if (targetType === "rider") {
         if (!ref || ref.riderDead || ref.state !== VEHICLE_STATE.TRAFFIC) continue;
         const officer = /police/i.test(ref.modelId || "");
@@ -157,14 +175,19 @@ export class Combat {
         if (ref.riderHp === 0) {
           p.kills = (p.kills ?? 0) + 1;
           this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
-          this.fallOffRider(p, ref, gunshot, officer);
+          const body = this.fallOffRider(p, ref, gunshot, officer);
+          if (officer) this.room.police.maybeDropSidearm(body, p);
         }
         continue;
       }
       if (targetType === "vehicle") {
         if (!ref || ref.state === VEHICLE_STATE.WRECKED || ref.damage?.exploded) continue;
         if (ref.damage) {
+          const wasBurning = ref.damage.stage === "burning";
           applyDirectDamage(ref, damage);
+          if (!wasBurning && ref.damage.stage === "burning") {
+            this.room.bumpStat?.(p, "explosionsCaused");
+          }
           ref.speedMultiplier = getDamageSpeedMultiplier(ref.damage.stage);
           ref.dirtyTick = this.room.tickCount;
           if (ref.damage.hp <= 0 && ref.damage.stage === "burning") {
@@ -183,6 +206,7 @@ export class Combat {
         if (targetType === "police") ref.killed = true;
         p.kills = (p.kills ?? 0) + 1;
         this.room.awardCrime?.(p, officer ? "killPolice" : "killNpc");
+        if (officer) this.room.police.maybeDropSidearm(ref, p);
       }
       if (targetType === "npc") {
         const d = Math.hypot(ref.x - p.x, ref.z - p.z) || 1;
@@ -209,11 +233,13 @@ export class Combat {
           step = d;
           impact = true;
         }
+      // (explosion counted on impact below)
       }
       r.x += r.dir.x * step;
       r.z += r.dir.z * step;
       r.range -= step;
       if (!impact && r.range > 0) return true;
+      this.room.bumpStat?.(r.p, "explosionsCaused");
       this.room.police.report(r.p, 3);
       this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback));
       return false;

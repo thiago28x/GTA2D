@@ -9,7 +9,7 @@
 
 import { drawRoadApproach, drawRoadRoute, drawWaypointPin, hasRoadApproach, WAYPOINT_COLOR } from "./mission-nav.js";
 
-const FILTER_LABELS = { mission: "Missions", npc: "NPCs", shop: "Shops" };
+const FILTER_LABELS = { mission: "Missions", npc: "NPCs", shop: "Shops", civic: "Civic & Emergency" };
 const CLICK_SLOP = 6;
 const PIN_HIT_RADIUS = 11;
 
@@ -17,13 +17,14 @@ const PLATE_STYLES = {
   mission: { dot: "#f43f7f", bg: "rgba(67,10,32,0.92)", fg: "#ffd7e6", border: "#f43f7f" },
   npc: { dot: "#ffd166", bg: "rgba(46,36,8,0.92)", fg: "#ffe9b0", border: "#ffd166" },
   shop: { dot: "#4ade80", bg: "rgba(8,44,24,0.92)", fg: "#c8f7d8", border: "#4ade80" },
+  civic: { dot: "#60a5fa", bg: "rgba(9,31,62,0.92)", fg: "#dbeafe", border: "#60a5fa" },
 };
 
 export class IslandMap {
   /**
    * @param {object} opts
    * @param {string} opts.title island name
-   * @param {() => {missions:Array, npcs:Array, shops:Array, player:object}} opts.getMarkers
+   * @param {() => {missions:Array, npcs:Array, shops:Array, civic:Array, player:object}} opts.getMarkers
    * @param {(wx:number, wz:number) => [number, number]} opts.project world -> screen px
    * @param {() => number} opts.getZoom camera zoom (1 = whole island)
    * @param {(dx:number, dy:number) => void} opts.onPan drag delta in px
@@ -221,7 +222,7 @@ export class IslandMap {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    const { missions = [], npcs = [], shops = [], player } = this.getMarkers();
+    const { missions = [], npcs = [], shops = [], civic = [], player } = this.getMarkers();
     const zoom = this.getZoom();
     const { waypoint, objective, route } = this.getNavigation();
     const color = waypoint ? WAYPOINT_COLOR : undefined;
@@ -257,18 +258,74 @@ export class IslandMap {
     const plates = [
       ...missions.map((m) => ({ ...m, kind: "mission" })),
       ...shops.map((m) => ({ ...m, kind: "shop" })),
+      ...civic.map((m) => ({ ...m, kind: "civic" })),
       // NPC plates only when zoomed in enough to read them; dots always.
       ...npcs.map((m) => ({ ...m, kind: "npc", plate: zoom >= 1.6 })),
     ];
     ctx.font = "700 12px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const placed = [];
-    for (const plate of plates) {
-      if (!this.filters.has(plate.kind)) continue;
+    const visible = plates.filter((plate) => this.filters.has(plate.kind)).map((plate) => {
       const [sx, sy] = this.project(plate.x, plate.z);
-      if (sx < -80 || sy < -40 || sx > W + 80 || sy > H + 40) continue;
+      return { pin: plate, sx, sy, label: null };
+    }).filter(({ sx, sy }) => sx >= -80 && sy >= -40 && sx <= W + 80 && sy <= H + 40);
+    this._hits.push(...visible);
+    const placed = [];
+    for (const hit of visible) {
+      const { pin: plate, sx, sy } = hit;
+      if (plate.plate === false) continue;
       const style = PLATE_STYLES[plate.kind];
+      const textW = ctx.measureText(plate.name).width + 14;
+      const textH = 20;
+      let box = null;
+      for (let radius = 0; radius <= 10 && !box; radius++) {
+        for (let row = -radius; row <= radius && !box; row++) {
+          for (let column = -radius; column <= radius; column++) {
+            if (Math.max(Math.abs(row), Math.abs(column)) !== radius) continue;
+            const candidate = {
+              x: sx + column * (textW / 2 + 22) - textW / 2,
+              y: sy - 30 + row * 27,
+              w: textW, h: textH,
+            };
+            if (candidate.x < 8 || candidate.x + textW > W - 8 ||
+                candidate.y < 165 || candidate.y + textH > H - 38) continue;
+            if (placed.some((b) => candidate.x < b.x + b.w + 4 &&
+                candidate.x + textW + 4 > b.x && candidate.y < b.y + b.h + 4 &&
+                candidate.y + textH + 4 > b.y)) continue;
+            if (visible.some((other) =>
+                other.sx >= candidate.x - 9 && other.sx <= candidate.x + textW + 9 &&
+                other.sy >= candidate.y - 9 && other.sy <= candidate.y + textH + 9)) continue;
+            box = candidate;
+            break;
+          }
+        }
+      }
+      if (!box) continue;
+      placed.push(box);
+      hit.label = box;
+      const endX = Math.max(box.x, Math.min(sx, box.x + box.w));
+      const endY = Math.max(box.y, Math.min(sy, box.y + box.h));
+      const distance = Math.hypot(endX - sx, endY - sy);
+      if (distance > 9) {
+        ctx.strokeStyle = style.border;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx + (endX - sx) * 7 / distance, sy + (endY - sy) * 7 / distance);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+      }
+      ctx.fillStyle = style.bg;
+      ctx.strokeStyle = style.border;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(box.x, box.y, textW, textH, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = style.fg;
+      ctx.fillText(plate.name, box.x + textW / 2, box.y + textH / 2 + 0.5);
+    }
+    for (const { pin, sx, sy } of visible) {
+      const style = PLATE_STYLES[pin.kind];
       ctx.fillStyle = style.dot;
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 1.6;
@@ -276,38 +333,6 @@ export class IslandMap {
       ctx.arc(sx, sy, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      const hit = { pin: plate, sx, sy, label: null };
-      this._hits.push(hit);
-      if (plate.plate === false) continue;
-      const textW = ctx.measureText(plate.name).width + 14;
-      const textH = 20;
-      let py = sy - 20;
-      for (let tries = 0; tries < 7; tries++) {
-        const box = { x: sx - textW / 2, y: py - textH / 2, w: textW, h: textH };
-        const hit = placed.some((b) =>
-          box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y);
-        if (!hit) { placed.push(box); break; }
-        py -= textH + 3;
-        if (tries === 6) placed.push({ ...box, y: py - textH / 2 });
-      }
-      ctx.fillStyle = style.bg;
-      ctx.strokeStyle = style.border;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      hit.label = { x: sx - textW / 2, y: py - textH / 2, w: textW, h: textH };
-      ctx.roundRect(hit.label.x, hit.label.y, textW, textH, 6);
-      ctx.fill();
-      ctx.stroke();
-      if (py < sy - 26) {
-        ctx.strokeStyle = style.border;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(sx, py + textH / 2);
-        ctx.lineTo(sx, sy - 6);
-        ctx.stroke();
-      }
-      ctx.fillStyle = style.fg;
-      ctx.fillText(plate.name, sx, py + 0.5);
     }
     if (waypoint) drawWaypointPin(ctx, this.project, waypoint);
     else if (hasRoadApproach(route, objective)) drawWaypointPin(ctx, this.project, objective, 6, "#f43f7f");

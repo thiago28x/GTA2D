@@ -1,3 +1,4 @@
+import { addWaterContacts } from "./water-contact.js";
 import * as THREE from "three";
 import { createBeachShower } from "./beach-shower.js";
 import { createWorldBox } from "./geometry.js";
@@ -1198,8 +1199,9 @@ export function createPropaneTank() {
 
 export function createDockBuoyRope() {
   const group = new THREE.Group();
-  // Weathered piling
-  cyl(group, 0.17, 0.19, 1.25, "#7a5c3e", -0.62, 0.62, -0.2, 9);
+  // Extend the weathered piling below the water without moving its cap.
+  cyl(group, 0.17, 0.19, 3.245, "#7a5c3e", -0.62, -0.3775, -0.2, 9);
+  addWaterContacts(group, [{ x: -.62, z: -.2, width: .38, depth: .38, top: 1.245, bottom: -2 }]);
   cyl(group, 0.19, 0.19, 0.1, "#8a6a48", -0.62, 1.28, -0.2, 9);
   cyl(group, 0.2, 0.2, 0.14, "#c9a86a", -0.62, 1.08, -0.2, 9);
   cyl(group, 0.185, 0.185, 0.16, "#4c6b5a", -0.62, 0.22, -0.2, 9);

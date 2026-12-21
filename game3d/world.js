@@ -1,3 +1,4 @@
+import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
 import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
 import { beachShowerColliders } from "../shared/beach-shower.js";
@@ -45,6 +46,7 @@ import {
 } from "../shared/island-layout.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createAssetObject } from "./editor-assets.js";
+import { batchMarshWaterPlants } from "./marsh-water-plants.js";
 import {
   createPalmTree,
   createTreeCluster,
@@ -54,6 +56,8 @@ import {
 } from "./foliage.js";
 import { buildCar } from "../cars3d/builders.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { vehicleWaterY } from "./vehicle-waterline.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -108,6 +112,19 @@ function groundAuthoredObject(obj, assetType, scale, map) {
   }
 }
 
+export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading }, seq, map = null) {
+  const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
+  const y = isWaterCapableVehicle(getVehicleSpec(carId)) && !isOnLandOrBridge(x, z, 0, map) ? vehicleWaterY(carId) : 0.06;
+  built.group.position.set(x, y, z);
+  built.group.rotation.y = heading;
+  built.group.userData.stableId = `parked-car-${seq}`;
+  return {
+    id: `parked_${seq}_${carId}`,
+    carId, colorHex, name: built.meta.name, x, z, heading,
+    rotY: heading - Math.PI * 0.5, built, group: built.group, dispose: built.dispose,
+  };
+}
+
 export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true } = {}
@@ -129,6 +146,7 @@ export function populateIslandWorld(
   const parkedCars = [];
   const pois = []; // Points of interest for NPC routines (stores, homes, waterfronts)
   const cullables = []; // Distance-culled & LOD-managed static world entries
+  const marshWaterPlants = [];
   const lotEntriesById = new Map(); // lotId -> { lot, group, sz, colliderRef, footprintRef }
   const sampledRoads = spawnLocalParkedCars && applyMapObjects ? getRoadLayout(map).sampledRoads : [];
 
@@ -565,18 +583,10 @@ export function populateIslandWorld(
     // The editor creates its own authored objects below. Use the same
     // generated stalls, model selection and clearance as the server.
     const { initialParkedVehicles } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
-    for (const { modelId: carId, colorHex, x, z, heading } of initialParkedVehicles) {
-      const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
-      const seq = parkedCars.length + 1;
-      built.group.position.set(x, 0.06, z);
-      built.group.rotation.y = heading;
-      built.group.userData.stableId = `parked-car-${seq}`;
-      root.add(built.group);
-      parkedCars.push({
-        id: `parked_${seq}_${carId}`,
-        carId, colorHex, name: built.meta.name, x, z, heading,
-        rotY: heading - Math.PI * 0.5, built, group: built.group, dispose: built.dispose,
-      });
+    for (const vehicle of initialParkedVehicles) {
+      const car = buildLocalParkedCar(vehicle, parkedCars.length + 1, map);
+      root.add(car.group);
+      parkedCars.push(car);
     }
   }
 
@@ -704,6 +714,10 @@ export function populateIslandWorld(
         } else if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
+        if (!spawnLocalParkedCars && def.batch === "marsh-water") {
+          marshWaterPlants.push(obj);
+          continue;
+        }
         root.add(obj);
 
         const tier =
@@ -725,7 +739,7 @@ export function populateIslandWorld(
         colliders.push(...beachShowerColliders(entry));
         colliders.push(...fenderBenderColliders(entry));
         if (entry.assetType?.startsWith("house:")) {
-          colliders.push(...impoundColliders(entry));
+          colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)));
           const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
           const rotExt = getBuildingColliderExtents(sz, rotY);
           if (!sz.isFlat) {
@@ -800,6 +814,11 @@ export function populateIslandWorld(
           }
         }
       }
+    }
+
+    for (const batch of batchMarshWaterPlants(marshWaterPlants)) {
+      root.add(batch.obj);
+      cullables.push(batch);
     }
 
     if (removedObjects.size > 0) {

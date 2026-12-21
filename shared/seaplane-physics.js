@@ -1,4 +1,5 @@
 import { isOnLandOrBridge } from "./island-math.js";
+import { limitOffshoreMove } from "./offshore-limit.js";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -36,7 +37,13 @@ export const SEAPLANE_RESPAWN_DELAY = 20.0;
  * Returns true if the vehicle spec can float/operate on water without sinking.
  */
 export function isWaterCapableVehicle(spec) {
-  return spec?.category === "watercraft" || spec?.id === "seaplane";
+  return spec?.category === "watercraft" || spec?.id === "seaplane"
+    || spec?.flight === "water" || spec?.flight === "amphibian";
+}
+
+/** True for fixed-wing planes (not the helicopter). */
+export function isPlaneVehicle(spec) {
+  return spec?.category === "aircraft" && spec?.id !== "helicopter";
 }
 
 function checkBuildingCollision(x, z, radius, colliders) {
@@ -52,14 +59,19 @@ function checkBuildingCollision(x, z, radius, colliders) {
 }
 
 /**
- * Specialized driving/flight module for the Miami seaplane.
- * - On water: W/Up accelerates; reaching takeoff speed lifts off into the air.
- * - In air: maintains a steady cruising altitude (no ascend/descend controls);
- *   A/D (left/right) steers sideways.
- * - Landing: S/Down reduces speed until below landing threshold, then descends
- *   to water. Landing on water is safe; colliding with land crashes & explodes.
+ * Arcade fixed-wing flight for small planes. spec.flight picks the surface:
+ * "water" (seaplane), "land" (runway planes) or "amphibian" (both).
+ * - On the surface: W/Up accelerates; reaching takeoff speed lifts off.
+ * - In air: steady cruising altitude (no ascend/descend controls);
+ *   A/D (left/right) steers with banking.
+ * - Landing: S/Down slows below the landing threshold, then descends.
+ *   Touching down on the wrong surface (or a building while low) crashes.
+ * The surface phase keeps its legacy name "water" for every plane.
  */
-export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = null) {
+export function stepPlane(state, input, dt, colliders = [], spec = {}, map = null) {
+  const surface = spec.flight ?? (spec.id === "seaplane" ? "water" : "land");
+  const canUseSurface = (onLand) =>
+    surface === "amphibian" || (surface === "land") === onLand;
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   if (!Number.isFinite(state.altitude)) state.altitude = 0;
   if (!state.flightPhase) {
@@ -200,6 +212,15 @@ export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = 
   const prevZ = state.z;
   let nextX = prevX + vx * clampedDt;
   let nextZ = prevZ + vz * clampedDt;
+  const offshore = limitOffshoreMove(map, prevX, prevZ, nextX, nextZ);
+  if (offshore) {
+    nextX = offshore.x;
+    nextZ = offshore.z;
+    state.heading = offshore.heading;
+    state.speed = Math.abs(state.speed);
+    bumpVx = 0;
+    bumpVz = 0;
+  }
 
   let collided = false;
   let crashed = false;
@@ -223,7 +244,7 @@ export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = 
 
   if (!crashed && phase === "landing" && state.altitude <= 0) {
     state.altitude = 0;
-    if (isOnLandOrBridge(nextX, nextZ, radius * 0.65, map)) {
+    if (!canUseSurface(isOnLandOrBridge(nextX, nextZ, radius * 0.65, map))) {
       collided = true;
       crashed = true;
       impactSpeed = Math.abs(state.speed);
@@ -234,11 +255,11 @@ export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = 
       landed = true;
     }
   } else if (!crashed && phase === "water") {
-    const hitsLand = !isOnLandOrBridge(prevX, prevZ, radius * 0.75, map)
-      && isOnLandOrBridge(nextX, nextZ, radius * 0.75, map);
-    const alreadyOnLand = isOnLandOrBridge(nextX, nextZ, radius * 0.5, map);
+    const hitsWrongSurface = canUseSurface(isOnLandOrBridge(prevX, prevZ, radius * 0.75, map))
+      && !canUseSurface(isOnLandOrBridge(nextX, nextZ, radius * 0.75, map));
+    const alreadyWrongSurface = !canUseSurface(isOnLandOrBridge(nextX, nextZ, radius * 0.5, map));
 
-    if (hitsLand || (wasAirborne && alreadyOnLand)) {
+    if (hitsWrongSurface || (wasAirborne && alreadyWrongSurface)) {
       collided = true;
       const dx = prevX - nextX;
       const dz = prevZ - nextZ;
@@ -250,7 +271,7 @@ export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = 
       if (wasAirborne || impactSpeed >= SEAPLANE_LAND_CRASH_SPEED) {
         crashed = true;
       } else {
-        // Gentle taxi bump against pier/shore: deflect back into water
+        // Gentle taxi bump against pier/shore: deflect back to the surface
         nextX = prevX;
         nextZ = prevZ;
         bumpVx = hitNx * clamp(1.5 + impactSpeed * 0.25, 1.2, 4.0);
@@ -259,7 +280,7 @@ export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = 
       }
     }
   } else if (!crashed && phase === "takeoff" && state.altitude < 2.0) {
-    if (isOnLandOrBridge(nextX, nextZ, radius * 0.65, map)) {
+    if (!canUseSurface(isOnLandOrBridge(nextX, nextZ, radius * 0.65, map))) {
       collided = true;
       crashed = true;
       impactSpeed = Math.abs(state.speed);
@@ -293,3 +314,6 @@ export function stepSeaplane(state, input, dt, colliders = [], spec = {}, map = 
     glancing: false,
   };
 }
+
+/** Back-compat alias: the seaplane is just the water-surface plane. */
+export const stepSeaplane = stepPlane;

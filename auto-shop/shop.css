@@ -24,3 +24,35 @@
 .part .price.premium{display:inline-flex;align-items:center;gap:4px;color:#ffcf78;font-size:9px;white-space:nowrap}
 .premium-crown{width:15px;height:12px;flex:none}
 .part .part-title .effect-swatch{width:21px;height:11px}
+
+#heat { margin-left:auto; white-space:nowrap; color:#ffaf76; border-color:#ed865e; font:800 14px var(--mono); padding:10px; }
+#packs { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+#packs button { padding:16px 4px; color:#ffaf76; }
+@media(max-width:620px){.live .brand{display:none}#heat{font-size:12px}#packs{grid-template-columns:1fr}}
+
+.part .price.owned{color:#97ebb9}
+.badge-new,.badge-installed{display:inline-block;padding:2px 4px;border-radius:3px;margin-left:5px;font:900 9px var(--mono);vertical-align:middle;letter-spacing:.03em}
+.badge-new{background:#ff876d;color:#231621}
+.badge-installed{background:#183c40;color:#91e9df}
+.checkout #compareBuild{grid-column:1/-1;color:var(--acid);padding:8px}
+#compareDialog{width:min(960px,calc(100% - 20px));max-height:94dvh;overflow:auto}
+#compareImages:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 8px}
+#compareImages figure{margin:0;min-width:0;position:relative}
+#compareImages figcaption{position:absolute;top:6px;left:6px;background:#111720ed;padding:4px 7px;border-radius:4px;font:800 11px var(--mono)}
+#compareImages figure:last-child figcaption,#compareDialog td:last-child{color:var(--acid)}
+#compareImages canvas{display:block;width:100%;height:clamp(140px,32vh,310px);object-fit:contain;background:#121820;border-radius:5px}
+#compareViews:not([hidden]){justify-content:center;flex-wrap:wrap}
+#compareDialog table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px;table-layout:fixed;text-align:left}
+#compareDialog th,#compareDialog td{padding:6px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#compareDialog tbody th{font-weight:500;color:var(--mute)}
+#compareDialog tr.changed{background:#263233}
+#compareDialog footer,#unlockDialog footer,#leaveDialog footer{flex-wrap:wrap}
+#compareDialog footer{position:sticky;bottom:-16px;background:#1b232e;padding:10px 0}
+#leaveDialog p,#installScope{font-size:14px;line-height:1.55;margin:8px 0}
+#leaveShop{padding:11px;color:#ffafa1}
+@media(max-width:600px){
+  #compareImages:not([hidden]){grid-template-columns:1fr}
+  #compareImages canvas{height:24vh}
+  #compareDialog table{font-size:11px}
+  #compareViews button{padding:6px 4px}
+}

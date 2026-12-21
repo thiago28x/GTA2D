@@ -54,13 +54,17 @@ describe("accounts & auth", () => {
       expect(user.onboarded).toBe(false);
 
       expect((await post(srv, "/me/setup", { playerMesh: "not_a_mesh" }, token)).status).toBe(400);
+      // Storyline cast are NPC-only, never a selectable player look.
+      expect((await post(srv, "/me/setup", { playerMesh: "luana_caminos" }, token)).status).toBe(400);
+      // Cast-impersonating usernames are reserved.
+      expect((await post(srv, "/me/setup", { playerMesh: "beach_surfer", username: "Luana_Carrera" }, token)).status).toBe(400);
       const setupRes = await post(srv, "/me/setup", { playerMesh: "beach_surfer", username: "Alice_Setup" }, token);
       expect(setupRes.status).toBe(200);
       const setupBody = await setupRes.json();
       expect(setupBody.user.onboarded).toBe(true);
       expect(setupBody.user.playerMesh).toBe("beach_surfer");
       expect(setupBody.user.username).toBe("Alice_Setup");
-      expect(isOnLandOrBridge(setupBody.spawn.x, setupBody.spawn.z, 2.0)).toBe(true);
+      expect(isOnLandOrBridge(setupBody.spawn.x, setupBody.spawn.z, 2.0, srv.room.map)).toBe(true);
 
       const appearanceRes = await post(srv, "/me/setup", {
         playerMesh: "jason_coastal", username: "Alice_Setup",

@@ -1,3 +1,5 @@
+import { dailyHeat } from "./db/heat.js";
+import { createShopRoutes } from "./http/shop-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
 import { appendFileSync, mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
@@ -17,6 +19,8 @@ import { createLobbyRoutes } from "./http/lobby-routes.js";
 import { createLeaderboardRoutes } from "./http/leaderboard-routes.js";
 import { createFeatureRequestRoutes } from "./http/feature-request-routes.js";
 import { createGarageRoutes } from "./http/garage-routes.js";
+import { createFriendRoutes } from "./http/friend-routes.js";
+import { createPlayerRoutes } from "./http/player-routes.js";
 import { createVehicleOwnershipService } from "./services/vehicle-ownership-service.js";
 import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
@@ -74,6 +78,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "game.html",
   "landing.html",
   "lobby.html",
+  "payments.html",
   "lobby.js",
   "setup.html",
   "setup.js",
@@ -112,6 +117,13 @@ const AUTO_SHOP_FILES = new Set([
   "/auto-shop/garage.js",
   "/auto-shop/el-camino-shop.js",
   "/auto-shop/neon-preview.js",
+  "/auto-shop/itasha-ember-vinyl.webp",
+  "/auto-shop/tora-tiger-vinyl.webp",
+  "/auto-shop/plasma-surge-vinyl.webp",
+  "/auto-shop/sakura-wink-vinyl.webp",
+  "/auto-shop/teal-diva-vinyl.webp",
+  "/auto-shop/ghost-maid-vinyl.webp",
+  "/auto-shop/straw-captain-hood.webp",
 ]);
 
 const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
@@ -402,17 +414,17 @@ export async function createGameServer(overrides = {}) {
     const prev = pendingRemovals.get(playerId) || Promise.resolve();
     const p = prev
       .then(async () => {
-        if (connectionId) {
-          await vehicleService.releaseConnection({
-            playerId,
-            connectionId,
-            roomId: targetRoom?.roomId || roomId,
-            room: targetRoom,
-          });
+        try {
+          if (connectionId) {
+            await vehicleService.releaseConnection({
+              playerId, connectionId, roomId: targetRoom?.roomId || roomId, room: targetRoom,
+            });
+          }
+        } finally {
+          if (targetRoom) await targetRoom.removePlayer(playerId);
         }
-        if (targetRoom) await targetRoom.removePlayer(playerId);
       })
-      .catch(() => {})
+      .catch(error => console.error("[disconnect] Player cleanup failed", error))
       .finally(() => {
         if (pendingRemovals.get(playerId) === p) pendingRemovals.delete(playerId);
         roomRegistry.processQueue();
@@ -513,6 +525,7 @@ export async function createGameServer(overrides = {}) {
     store,
     loadRegionMap: readMap,
     serverInstanceId,
+    getRooms: () => Array.from(roomRegistry.rooms.values(), entry => entry.room),
     getLiveSession: (playerId) => {
       const entry = sockets.get(playerId);
       if (!entry || entry.ws?.data?.state !== SOCKET_STATE.ACTIVE) return null;
@@ -526,7 +539,26 @@ export async function createGameServer(overrides = {}) {
       };
     },
   });
-  const garageRoutes = createGarageRoutes({ auth, vehicleService });
+  const shopRoutes = createShopRoutes({auth,store});
+  const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
+  const getPresence = (playerId) => {
+    const entry = sockets.get(playerId);
+    if (entry?.roomId) {
+      const roomEntry = roomRegistry.getRoomEntry(entry.roomId);
+      return {
+        online: true,
+        inGame: true,
+        roomId: entry.roomId,
+        regionId: roomEntry?.regionId ?? null,
+      };
+    }
+    if (lobbySockets.has(playerId)) return { online: true, inGame: false, roomId: null, regionId: null };
+    return { online: false, inGame: false, roomId: null, regionId: null };
+  };
+  const friendRoutes = createFriendRoutes({
+    auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer,
+  });
+  const playerRoutes = createPlayerRoutes({ auth, store, getPresence });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
@@ -736,7 +768,10 @@ export async function createGameServer(overrides = {}) {
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
-          (await garageRoutes(req, url, cors));
+          (await shopRoutes(req,url,cors,isDirectLocalRequest(req,srv))) ||
+          (await garageRoutes(req, url, cors)) ||
+          (await friendRoutes(req, url, cors)) ||
+          (await playerRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
         console.error("[http] error", e);
@@ -763,6 +798,8 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/ws") {
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        // Returning sessions can enter the game without a new login.
+        if (!user.isImpersonation) await dailyHeat(store.sql,user.id);
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
         const workshopCrossing = storyWorkshop ? await hasWorkshopCrossing(user, req, srv) : false;
         const storyArrivalAccess = await getArrivalAccess(user);
@@ -801,8 +838,10 @@ export async function createGameServer(overrides = {}) {
         if ((relPath === "/admin.html" || relPath === "/admin.js") && !isDirectLocalRequest(req, srv)) {
           return new Response("Forbidden", { status: 403 });
         }
-        const localAutoShop = localDev && AUTO_SHOP_FILES.has(relPath) &&
-          isDirectLocalRequest(req, srv) &&
+        const customs = relPath.startsWith("/customs/");
+        if (customs) relPath = relPath.replace("/customs/", "/auto-shop/");
+        const localAutoShop = (customs || localDev) && AUTO_SHOP_FILES.has(relPath) &&
+          (customs || isDirectLocalRequest(req, srv)) &&
           (req.method === "GET" || req.method === "HEAD");
         const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
           && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
@@ -976,6 +1015,7 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, consumed.code, consumed.message, 4009);
               return;
             }
+            ws.data.spawnNearPlayerId = consumed.spawnNearPlayerId ?? null;
             targetRoom = roomRegistry.getRoom(consumed.roomId);
             if (!targetRoom) {
               sendWsErrorAndClose(ws, "INVALID_TICKET", "Target room is no longer active.", 4009);
@@ -1073,6 +1113,7 @@ export async function createGameServer(overrides = {}) {
             username: user.username,
             profile: user,
             playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
+            spawnNearPlayerId: ws.data.spawnNearPlayerId ?? null,
             sendFn: (payload) => ws.send(payload),
             closeFn: (code, reason) => ws.close(code, reason),
           });
@@ -1132,7 +1173,9 @@ export async function createGameServer(overrides = {}) {
         } else if (msg.type === C2S.VEHICLE_EXIT) {
           targetRoom.handleVehicleExit(playerId);
         } else if (msg.type === C2S.DEV_SPAWN_CAR) {
-          targetRoom.handleDevSpawnCar(playerId);
+          if (config.devMode) targetRoom.handleDevSpawnCar(playerId);
+        } else if (msg.type === C2S.FOAM_REPAIR) {
+          void targetRoom.handleRespray(playerId, "repair", msg);
         } else if (msg.type === C2S.RESPRAY_QUOTE || msg.type === C2S.RESPRAY_CONFIRM) {
           void targetRoom.handleRespray(playerId, msg.type === C2S.RESPRAY_QUOTE ? "quote" : "confirm", msg);
         } else if (msg.type === C2S.MISSION_ACTION) {
@@ -1149,6 +1192,8 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleInteriorTransact(playerId, msg);
         } else if (msg.type === C2S.PICKUP_CLAIM) {
           targetRoom.handlePickupClaim(playerId, msg.pickupId);
+        } else if (msg.type === C2S.PLAYER_ACTION) {
+          void targetRoom.interactions?.handleAction(playerId, msg);
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {

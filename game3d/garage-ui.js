@@ -6,6 +6,7 @@
  * - No duplicate paint menu (live repaint runs through the in-world Pay 'n Spray)
  */
 
+import { garageMessage } from "../shared/garage-messages.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { supportsLiveAfterhoursDecal } from "../shared/afterhours-decals.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
@@ -31,6 +32,7 @@ export function createGarageUI({
   apiUrl = "",
   getAuthToken,
   getRegionId,
+  getMoney,
   onMoneyChanged,
   onOpened,
   onClosed,
@@ -72,7 +74,7 @@ export function createGarageUI({
   let activeLocationId = null;
   let selectedVehicleId = null;
   let statusText = "";
-  let statusIsError = false;
+  let statusErrorCode = null;
   let busy = false;
   let inflightKeys = new Map(); // intentId -> idempotencyKey
 
@@ -95,20 +97,41 @@ export function createGarageUI({
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
-    const res = await fetch(`${apiUrl}${path}`, { ...options, headers });
-    const data = await res.json().catch(() => ({}));
+    let res, data;
+    try {
+      res = await fetch(`${apiUrl}${path}`, { ...options, headers });
+      data = await res.json();
+    } catch {
+      throw Object.assign(new Error(garageMessage("NETWORK")), { code: "NETWORK" });
+    }
     if (!res.ok) {
-      const err = new Error(data.message || data.error || `HTTP ${res.status}`);
-      err.code = data.error || `HTTP_${res.status}`;
-      err.status = res.status;
-      throw err;
+      const code = data?.error || (res.status === 401 ? "UNAUTHORIZED" : "UNKNOWN");
+      throw Object.assign(new Error(garageMessage(code)), { code, status: res.status });
     }
     return data;
   }
 
+  let syncTimer;
+  const waitingForReturn = v => v.garageState === "syncing" || v.garageState === "occupied";
+  function scheduleGarageCheck() {
+    clearTimeout(syncTimer);
+    if (root.hidden || activeMode !== "garage" || !state?.vehicles.some(waitingForReturn)) return;
+    syncTimer = setTimeout(() => {
+      if (busy || frame) return scheduleGarageCheck();
+      refresh().catch(scheduleGarageCheck);
+    }, 5000);
+  }
+
   async function refresh() {
     const regionId = getRegionId ? getRegionId() : "vice-key-1";
-    state = await api(`/api/vehicles?regionId=${encodeURIComponent(regionId)}`);
+    const next = await api(`/api/vehicles?regionId=${encodeURIComponent(regionId)}`);
+    if (root.hidden) return;
+    if ((statusErrorCode === "VEHICLE_SYNCING" && !next.vehicles.some(v => v.garageState === "syncing")) ||
+        (statusErrorCode === "VEHICLE_IN_USE" && !next.vehicles.some(v => v.garageState === "occupied"))) {
+      statusErrorCode = null;
+    }
+    state = next;
+    scheduleGarageCheck();
     if (!selectedVehicleId || !state.vehicles?.some((v) => v.id === selectedVehicleId)) {
       selectedVehicleId = state.vehicles?.[0]?.id || null;
     }
@@ -118,7 +141,8 @@ export function createGarageUI({
   async function runAction(intentId, fn) {
     if (busy) return;
     busy = true;
-    statusIsError = false;
+    statusText = "";
+    statusErrorCode = null;
     render();
     try {
       const res = await fn();
@@ -126,10 +150,12 @@ export function createGarageUI({
       if (res && Number.isFinite(res.money) && onMoneyChanged) {
         onMoneyChanged(res.money);
       }
-      await refresh();
+      if (!root.hidden) await refresh();
     } catch (err) {
-      statusIsError = true;
-      statusText = err.message || "Request failed";
+      statusErrorCode = err.code || "UNKNOWN";
+      if (activeMode === "garage" && !root.hidden && err.code !== "NETWORK") {
+        await refresh().catch(() => {});
+      }
       // Keep intent key on transient 5xx/network errors; rotate on definitive 4xx rejections.
       if (intentId && err.status && err.status >= 400 && err.status < 500 && err.code !== "CHECKOUT_PENDING") {
         clearIntentKey(intentId);
@@ -141,66 +167,100 @@ export function createGarageUI({
   }
 
   function renderStatusBanner() {
-    if (!statusText) return;
-    const banner = el("div", `vk-garage-status${statusIsError ? " is-error" : ""}`, statusText);
+    const message = statusErrorCode ? garageMessage(statusErrorCode) : statusText;
+    if (!message) return;
+    const banner = el("div", `vk-garage-status${statusErrorCode ? " is-error" : ""}`, message);
     banner.id = "vkGarageStatus";
     body.appendChild(banner);
   }
 
+  let preview, dealerChoice, dealerPaint;
   function renderDealership() {
-    const dealerships = state?.dealerships || [];
-    const loc = dealerships.find((d) => d.id === activeLocationId) || dealerships[0] || null;
-    eyebrow.textContent = "Dealership";
+    const loc = state?.dealerships?.find(d=>d.id===activeLocationId);
+    eyebrow.textContent = "Showroom  /  Vehicle sales";
     titleEl.textContent = loc?.label || "Vice Key Auto Sales";
     renderStatusBanner();
-
-    const catalog = state?.catalog || [];
-    const garages = state?.garages || [];
-    const defaultGarage = garages.find((g) => g.hasAccess) || garages[0] || null;
-
-    if (!catalog.length) {
-      body.appendChild(el("p", "vk-garage-note", "No dealership vehicles available right now."));
+    if (!state) return;
+    const garage = state.garages.find(g=>g.hasAccess && g.garage.allowedKinds.includes("car"));
+    if (!loc || !garage || !state.catalog.length) {
+      body.append(el("p","vk-garage-note","No cars or compatible storage available here."));
       return;
     }
+    const free = garage.garage.capacity-state.vehicles.filter(v=>v.garageId===garage.id).length;
+    const layout=el("div","sales-layout");
+    const stage=el("section","sales-stage");
+    const controls=el("section","sales-controls");
+    const name=el("h2","th-heading");
+    const canvas=el("canvas");
+    canvas.setAttribute("aria-label","Vehicle preview. Drag to rotate.");
+    const hint=el("span","sales-hint","Drag to rotate");
+    stage.append(name,canvas,hint);
+    layout.append(stage,controls);
+    body.append(layout);
+    import("./dealer-preview.js").then(({dealerPreview})=>{
+      if (!canvas.isConnected) return;
+      preview=dealerPreview(canvas);
+      preview.show(dealerChoice.modelId,dealerPaint);
+    }).catch(()=>{hint.textContent="3D preview unavailable";});
 
-    if (defaultGarage) {
-      body.appendChild(
-        el("p", "vk-garage-note", `New purchases are delivered to: ${defaultGarage.label}`)
-      );
+    const balance=getMoney?.();
+    const options=el("div","sales-list");
+    const description=el("p");
+    const palette=el("div","sales-paint");
+    const buy=el("button","vk-garage-btn is-primary");
+    const cash=n=>"$"+n.toLocaleString("en-US");
+    const paintLabel=el("strong");
+    function choose(item, color=item.defaultPaint){
+      dealerChoice=item;
+      dealerPaint=color;
+      name.textContent=item.name;
+      description.textContent=item.description;
+      paintLabel.textContent="Paint included  ·  "+color.toUpperCase();
+      buy.textContent=free<=0?"Garage full":busy?"Purchasing…":"Buy & drive  •  "+cash(item.price);
+      buy.disabled=busy || free<=0;
+      buy.dataset.buyModel=item.modelId;
+      for (const row of options.children) row.setAttribute("aria-pressed",String(row.dataset.model===item.modelId));
+      palette.replaceChildren();
+      for (const [label,hex] of [["Factory",item.defaultPaint],["Cream","#fff1d2"],["Midnight","#19172b"],
+          ["Cherry","#e12243"],["Lagoon","#03b6aa"],["Mango","#ffad21"],["Orchid","#9355ee"],["Pink","#ff5198"]]){
+        const swatch=el("button");
+        swatch.title=label;
+        swatch.setAttribute("aria-label",label);
+        swatch.setAttribute("aria-pressed",String(hex===color));
+        swatch.style.backgroundColor=hex;
+        swatch.disabled=busy;
+        swatch.onclick=()=>choose(item,hex);
+        palette.append(swatch);
+      }
+      preview?.show(item.modelId,color);
     }
-
-    for (const item of catalog) {
-      const card = el("div", "vk-garage-card");
-      const info = el("div", "vk-garage-card-info");
-      info.appendChild(el("div", "vk-garage-card-title", `${item.name} — $${item.price.toLocaleString()}`));
-      info.appendChild(el("div", "vk-garage-card-meta", item.description));
-
-      const btn = el("button", "vk-garage-btn is-primary", "Buy Car");
-      btn.type = "button";
-      btn.disabled = busy;
-      btn.dataset.buyModel = item.modelId;
-      btn.addEventListener("click", () => {
-        const intentId = `buy:${loc?.id || "dealer"}:${item.modelId}`;
-        runAction(intentId, async () => {
-          const res = await api("/api/dealership/buy", {
-            method: "POST",
-            body: JSON.stringify({
-              dealershipId: loc?.id,
-              modelId: item.modelId,
-              garageId: defaultGarage?.id,
-              idempotencyKey: getIntentKey(intentId),
-            }),
-          });
-          selectedVehicleId = res.vehicle?.id || selectedVehicleId;
-          statusIsError = false;
-          statusText = `Purchased ${item.name}! Stored at ${defaultGarage?.label || "your garage"}.`;
-          return res;
-        });
+    for(const item of state.catalog){
+      const row=el("button","sales-car");
+      row.dataset.model=item.modelId;
+      row.disabled=busy;
+      row.append(el("strong",null,item.name),el("b",null,cash(item.price)),
+        el("small",item.customizable?"supported":"",item.customizable?"✓ Afterhours compatible":"No Afterhours customization"));
+      row.onclick=()=>choose(item);
+      options.append(row);
+    }
+    controls.append(el("div","vk-garage-section-title",Number.isFinite(balance) ? "Choose your car  •  Cash "+cash(balance) : "Choose your car"),options,description,paintLabel,palette,
+      el("div","sales-storage",garage.label+" • "+Math.max(0,free)+" of "+garage.garage.capacity+" spaces free"),
+      el("p",null,"Drive away from Auto Sales. If the lot is full, your car will be waiting at the garage."),buy);
+    choose(state.catalog.find(c=>c.modelId===dealerChoice?.modelId) || state.catalog[0],dealerPaint);
+    buy.onclick=()=>{
+      const {modelId,name}=dealerChoice;
+      const paint=dealerPaint;
+      const intentId="buy:"+loc.id+":"+modelId+":"+paint;
+      runAction(intentId,async()=>{
+        const result=await api("/api/dealership/buy",{method:"POST",body:JSON.stringify({
+          dealershipId:loc.id,modelId,garageId:garage.id,paint,driveAway:true,idempotencyKey:getIntentKey(intentId)
+        })});
+        selectedVehicleId=result.vehicle.id;
+        if(result.vehicle.status==="spawned") close();
+        else statusText=name+" purchased. Pick it up at "+garage.label+".";
+        return result;
       });
-
-      card.append(info, btn);
-      body.appendChild(card);
-    }
+    };
   }
 
   function renderGarage() {
@@ -211,15 +271,13 @@ export function createGarageUI({
     renderStatusBanner();
 
     if (!garage) {
-      body.appendChild(el("p", "vk-garage-note", "No authored garage found at this location."));
+      if (!statusErrorCode) body.appendChild(el("p", "vk-garage-note", state ? "This garage is unavailable." : "Checking your cars…"));
       return;
     }
 
-    const summary = el(
-      "p",
-      "vk-garage-note",
-      `Capacity: ${garage.garage.capacity} slots · Allowed: ${garage.garage.allowedKinds.join(", ")}`
-    );
+    const reserved = state.vehicles.filter(v => v.garageId === garage.id).length;
+    const summary = el("p", "vk-garage-note",
+      `${reserved} of ${garage.garage.capacity} spaces reserved. Your cars keep their spaces while you drive. You can recall a parked car here for free.`);
     body.appendChild(summary);
 
     if (!garage.hasAccess && garage.garage.buyable) {
@@ -237,7 +295,7 @@ export function createGarageUI({
             method: "POST",
             body: JSON.stringify({ idempotencyKey: getIntentKey(intentId) }),
           });
-          statusIsError = false;
+          statusErrorCode = null;
           statusText = `Garage access unlocked for ${garage.label}!`;
           return res;
         });
@@ -268,34 +326,44 @@ export function createGarageUI({
       const info = el("div", "vk-garage-card-info");
       const title = el("div", "vk-garage-card-title", `${vehicleName(v.modelId)} (${v.kind})`);
       const meta = el("div", "vk-garage-card-meta");
-      meta.appendChild(el("span", null, `Status: ${v.status === "spawned" ? "Out in world" : "Stored"}`));
+      const home = garages.find(g => g.id === v.garageId);
+      const atHome = !v.garageId || v.garageId === garage.id;
+      const status = {
+        parked: v.nearHome ? "Parked nearby" : "Parked on the island", driving: "You’re driving this car",
+        occupied: "Another player is driving. Recall will be available when they get out.",
+        syncing: "Checking your previous session… This list updates automatically.",
+      }[v.garageState] || (v.status === "stored" ? "Stored" : "Out on the island");
+      meta.appendChild(el("span", null, atHome ? status : status+" • "+(home?.label || "Another garage")));
       const swatch = el("span", "vk-garage-swatch");
       swatch.style.backgroundColor = v.paint || "#888888";
       meta.appendChild(swatch);
-      const upgradeNames = Object.values(v.upgrades || {}).filter(id=>id!=="decal:stock")
-        .map(id=>state.upgrades?.find(u=>u.id===id)?.label || id);
-      meta.appendChild(el("span", null, `Upgrades: ${upgradeNames.length ? upgradeNames.join(", ") : "Stock"}`));
+      const upgradeNames = Object.values(v.upgrades || {}).filter(id=>typeof id==="string" && id!=="decal:stock")
+        .map(id=>state.upgrades?.find(u=>u.id===id)?.label).filter(Boolean);
+      const finish = v.upgrades?.build ? "Afterhours build" : "Stock";
+      meta.appendChild(el("span", null, `Upgrades: ${upgradeNames.length ? upgradeNames.join(", ") : finish}`));
       info.append(title, meta);
 
       const actions = el("div", "vk-garage-actions");
-      if (v.status === "stored") {
-        const retBtn = el("button", "vk-garage-btn is-teal", "Retrieve");
+      const out = v.status === "spawned";
+      const recall = out && v.garageState !== "driving";
+      if (atHome && (v.status === "stored" || recall)) {
+        const retBtn = el("button", "vk-garage-btn is-teal", recall ? "Recall & drive" : "Retrieve & drive");
         retBtn.type = "button";
-        retBtn.disabled = busy;
+        retBtn.disabled = busy || waitingForReturn(v);
         retBtn.dataset.retrieveId = v.id;
         retBtn.addEventListener("click", () => {
           runAction(null, async () => {
             const res = await api(`/api/garages/${encodeURIComponent(garage.id)}/retrieve`, {
               method: "POST",
-              body: JSON.stringify({ vehicleId: v.id }),
+              body: JSON.stringify({ vehicleId: v.id, recall }),
             });
-            statusIsError = false;
-            statusText = `Retrieved ${vehicleName(res.vehicle?.modelId || v.modelId)} outside ${garage.label}.`;
+            close();
             return res;
           });
         });
         actions.appendChild(retBtn);
-      } else {
+      }
+      if (out && !waitingForReturn(v) && (!atHome || v.nearHome !== false)) {
         const storeBtn = el("button", "vk-garage-btn", "Store");
         storeBtn.type = "button";
         storeBtn.disabled = busy;
@@ -306,7 +374,7 @@ export function createGarageUI({
               method: "POST",
               body: JSON.stringify({ vehicleId: v.id }),
             });
-            statusIsError = false;
+            statusErrorCode = null;
             statusText = `Stored ${vehicleName(res.vehicle?.modelId || v.modelId)} inside ${garage.label}.`;
             return res;
           });
@@ -319,7 +387,20 @@ export function createGarageUI({
     }
 
     const selected = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
-    const upgrades = (state?.upgrades || []).filter(u=>u.slot!=="decal" || supportsLiveAfterhoursDecal(selected?.modelId));
+    if (waitingForReturn(selected) || (selected.garageId === garage.id && selected.nearHome === false)) return;
+    if (selected && state.customsEnabled) {
+      const launch = el("button","vk-garage-btn is-primary","Afterhours Customs • "+vehicleName(selected.modelId));
+      if (!state.catalog.find(c=>c.modelId===selected.modelId)?.customizable) {
+        launch.disabled=true;
+        launch.textContent="Afterhours unavailable for this model";
+      }
+      launch.onclick = () => launchShop(selected);
+      body.append(launch);
+      return;
+    }
+    const upgrades = (state?.upgrades || []).filter(u=>
+      (!u.modelId || u.modelId === selected?.modelId) &&
+      (u.slot!=="decal" || supportsLiveAfterhoursDecal(selected?.modelId)));
     if (selected && upgrades.length) {
       body.appendChild(el("div", "vk-garage-section-title", `Afterhours Upgrades — ${vehicleName(selected.modelId)}`));
       let decalHeading = false;
@@ -328,7 +409,7 @@ export function createGarageUI({
           body.appendChild(el("div", "vk-garage-section-title", "Afterhours Pixel Decals"));
           decalHeading = true;
         }
-        const installed = selected.upgrades?.[u.slot] === u.id || (u.id==="decal:stock" && !selected.upgrades?.decal);
+        const installed = selected.upgrades?.[u.slot] === u.id || (u.tier==="stock" && !selected.upgrades?.[u.slot]);
         const uCard = el("div", "vk-garage-card");
         const uInfo = el("div", "vk-garage-card-info");
         uInfo.appendChild(el("div", "vk-garage-card-title", u.id==="decal:stock" ? "Remove pixel decal" : u.slot==="decal" ? u.label : `${u.label} — $${u.price.toLocaleString()}`));
@@ -348,7 +429,7 @@ export function createGarageUI({
                 idempotencyKey: getIntentKey(intentId),
               }),
             });
-            statusIsError = false;
+            statusErrorCode = null;
             statusText = u.id==="decal:stock" ? "Pixel decal removed." : `Installed ${u.label} on ${vehicleName(selected.modelId)}!`;
             return res;
           });
@@ -363,31 +444,126 @@ export function createGarageUI({
     }
   }
 
+  let frame;
+  async function launchShop(vehicle) {
+    if (busy || frame) return;
+    if (!state.catalog.find(c=>c.modelId===vehicle.modelId)?.customizable) {
+      statusErrorCode = "UNSUPPORTED_CUSTOMS";
+      render();
+      return;
+    }
+    const garageId = activeLocationId;
+    busy = true;
+    try {
+      const wallet = await api("/api/shop/wallet");
+      if (root.hidden || activeLocationId !== garageId) return;
+      frame = el("iframe","vk-customs");
+      frame.title = "Afterhours Customs";
+      // Same-origin frame keeps the game session connected during previews.
+      frame.shop = {
+        vehicle, wallet, close: finishClose, api,
+        install: async (build,expectedCash,key) => {
+          const result = await api("/api/vehicles/"+vehicle.id+"/upgrade",{
+            method:"POST",body:JSON.stringify({garageId,build,expectedCash,idempotencyKey:key})
+          });
+          onMoneyChanged?.(result.money);
+          return result;
+        }
+      };
+      frame.src = "/customs/index.html";
+      root.append(frame);
+      frame.focus();
+    } catch (error) {
+      statusErrorCode = error.code || "UNKNOWN";
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  let drivenVehicleId;
+  function renderCustoms() {
+    titleEl.textContent = "Afterhours Customs";
+    eyebrow.textContent = "Vehicle workshop";
+    renderStatusBanner();
+    if (!state) return;
+    const note = text => body.append(el("p", "vk-garage-note", text));
+    if (!state.customsEnabled) {
+      note("The live workshop is unavailable on this server.");
+      return;
+    }
+    const owned = state.vehicles || [];
+    const active = owned.filter(v => v.status === "spawned" &&
+      (drivenVehicleId === undefined || v.id === drivenVehicleId));
+    if (!active.length) {
+      body.append(el("strong", "vk-garage-card-title", drivenVehicleId === undefined
+        ? "Bring a car you own" : "This car isn’t registered to you"));
+      note("Afterhours only customizes cars you own. Picking up a car on the street doesn’t make it yours.");
+      if (!owned.length) {
+        const lowest = Math.min(...(state.catalog || []).map(item => item.price));
+        const price = Number.isFinite(lowest) ? " Cars start at $" + lowest.toLocaleString("en-US") + "." : "";
+        note("1. Buy a car at Vice Key Auto Sales with in-game cash." + price);
+        note("2. Drive your new car here from Auto Sales. If the lot was full, pick it up at the public garage.");
+      } else if (owned.some(v => v.status === "stored")) {
+        note("Select your car at the garage where it’s stored. Choose Afterhours Customs there, or retrieve it and drive back here.");
+      } else {
+        note("Drive your own car to the workshop and stop by the doors.");
+      }
+    }
+    note("Cash buys regular parts. Heat unlocks premium decals, neons and vinyls. Previews are free.");
+    for (const v of active) {
+      if (!state.catalog.find(c=>c.modelId===v.modelId)?.customizable) {
+        note(vehicleName(v.modelId)+" does not support Afterhours customization.");
+        continue;
+      }
+      const launch = el("button","vk-garage-btn is-primary","Customize "+vehicleName(v.modelId));
+      launch.onclick = () => launchShop(v);
+      body.append(launch);
+    }
+  }
+
   function render() {
     if (root.hidden) return;
+    preview?.dispose();
+    preview=null;
     body.replaceChildren();
-    if (activeMode === "dealership") renderDealership();
+    if (activeMode === "customs") renderCustoms();
+    else if (activeMode === "dealership") renderDealership();
     else renderGarage();
   }
 
-  function open({ mode = "garage", locationId = null } = {}) {
-    activeMode = mode === "dealership" ? "dealership" : "garage";
+  function open({ mode = "garage", locationId = null, drivenVehicleId: currentCar } = {}) {
+    dealerChoice=dealerPaint=undefined;
+    root.classList.toggle("sales",mode==="dealership");
+    drivenVehicleId = currentCar;
+    state = null;
+    activeMode = mode === "customs" ? mode : mode === "dealership" ? "dealership" : "garage";
     activeLocationId = locationId;
     statusText = "";
-    statusIsError = false;
+    statusErrorCode = null;
     root.hidden = false;
     onOpened?.();
     render();
     refresh().catch((err) => {
-      statusIsError = true;
-      statusText = err.message || "Could not load vehicle data.";
+      statusErrorCode = err.code || "UNKNOWN";
       render();
     });
   }
 
   function close() {
+    if (frame?.shop?.requestExit) return frame.shop.requestExit();
+    finishClose();
+  }
+
+  function finishClose() {
     if (root.hidden) return;
+    preview?.dispose();
+    preview=null;
+    body.replaceChildren();
+    frame?.remove();
+    frame = null;
     root.hidden = true;
+    clearTimeout(syncTimer);
     onClosed?.();
   }
 

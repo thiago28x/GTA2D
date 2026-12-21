@@ -198,6 +198,25 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
 
       const activeCheck = await srvB.store.getOwnedVehicle(bought.vehicle.id);
       expect(activeCheck.status).toBe("spawned");
+      const request = { playerId: acc.user.id, vehicleId: bought.vehicle.id, serverInstanceId: srvB.serverInstanceId };
+      expect(await srvB.store.returnToReservedSlot(request)).toBeNull();
+      expect(srvA.room.getOwnedVehicleEntity(bought.vehicle.id).driverId).toBe(acc.user.id);
+
+      // Simulate a crash so recent that startup cleanup would skip it.
+      srvA.room.despawnOwnedVehicle(bought.vehicle.id);
+      const db = srvA.store.sql;
+      await db`INSERT INTO server_instances (server_id, last_heartbeat) VALUES ('previous', NOW())`;
+      await db`UPDATE owned_vehicles SET active_server_id = 'previous' WHERE id = ${bought.vehicle.id}`;
+      const garageCar = async () => {
+        const res = await fetch(srvA.url + "/api/vehicles", {
+          headers: { Authorization: "Bearer " + acc.token },
+        });
+        return (await res.json()).vehicles.find(v => v.id === bought.vehicle.id);
+      };
+      expect((await garageCar()).garageState).toBe("syncing");
+      await db`UPDATE server_instances SET last_heartbeat = NOW() - INTERVAL '30 seconds' WHERE server_id = 'previous'`;
+      expect((await garageCar()).status).toBe("stored");
+      expect((await garageCar()).garageId).toBe(garage.id);
     } finally {
       try { wsA?.close(); } catch {}
       if (srvB) await srvB.stop();
@@ -266,10 +285,7 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
       const car = srv1.room.vehicles.get(retData.netId);
       expect(car).toBeTruthy();
 
-      p1.x = car.x;
-      p1.z = car.z;
-      ws1.send(JSON.stringify({ type: C2S.VEHICLE_ENTER, vehicleId: car.netId }));
-      await Bun.sleep(80);
+      expect(car.driverId).toBe(p1.id);
       expect(p1.vehicleId).toBe(car.netId);
 
       // 3. Repaint at existing Pay 'n Spray over real WS ($100)
@@ -388,8 +404,11 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
         cpuHardCapPct: 101,
       });
       // Give Public Garage a 1-slot capacity in room.map to test concurrent Postgres capacity
-      const gObj = srv.room.map.objects.find((o) => o.id === "vk-public-garage-1");
-      gObj.garage.capacity = 1;
+      srv.room.map = {
+        ...srv.room.map,
+        objects: srv.room.map.objects.map(o => o.id === "vk-public-garage-1"
+          ? { ...o, garage: { ...o.garage, capacity: 1 } } : o),
+      };
 
       const u = await signup(srv.url, "pg-cap@test.dev", "PgCap");
       const sql = new SQL(pg.databaseUrl);

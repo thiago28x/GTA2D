@@ -220,13 +220,15 @@ export class RoomRegistry {
     return this.getOccupiedCount(roomId, { excludePlayerId }) < entry.room.maxPlayers;
   }
 
-  findJoinableRoom(regionId, preferredRoomId = null, { excludePlayerId = null } = {}) {
+  findJoinableRoom(regionId, preferredRoomId = null, { excludePlayerId = null, strictPreferredRoom = false } = {}) {
     this.refreshEmptyRoomsForRegion(regionId);
     if (preferredRoomId) {
       const pref = this.rooms.get(preferredRoomId);
       if (pref && pref.regionId === regionId && this.hasRoomCapacity(preferredRoomId, { excludePlayerId })) {
         return pref;
       }
+      // Join-friend: that exact room or queue — never a different room.
+      if (strictPreferredRoom) return null;
     }
 
     let best = null;
@@ -244,16 +246,19 @@ export class RoomRegistry {
     return best;
   }
 
-  tryAllocateRoom(regionId, preferredRoomId = null, { excludePlayerId = null } = {}) {
+  tryAllocateRoom(regionId, preferredRoomId = null, { excludePlayerId = null, strictPreferredRoom = false } = {}) {
     const admit = this.systemMonitor.canAdmitPlayer();
     if (!admit.ok) {
       return { ok: false, code: "SERVER_BUSY", reason: admit.reason };
     }
 
-    const existing = this.findJoinableRoom(regionId, preferredRoomId, { excludePlayerId });
+    const existing = this.findJoinableRoom(regionId, preferredRoomId, { excludePlayerId, strictPreferredRoom });
     if (existing) {
       existing.emptySince = null;
       return { ok: true, roomEntry: existing };
+    }
+    if (strictPreferredRoom && preferredRoomId) {
+      return { ok: false, code: "ROOM_FULL", reason: "Your friend's room is full. You're in the queue for it." };
     }
 
     const spin = this.systemMonitor.canSpinRoom(this.rooms.size);
@@ -284,11 +289,11 @@ export class RoomRegistry {
     return t;
   }
 
-  issueTicket({ playerId, roomId, regionId }) {
+  issueTicket({ playerId, roomId, regionId, spawnNearPlayerId = null }) {
     this.revokePlayerTicket(playerId);
     const ticketId = crypto.randomBytes(18).toString("base64url");
     const expiresAt = Date.now() + this.ticketTtlMs;
-    const record = { ticketId, playerId, roomId, regionId, expiresAt };
+    const record = { ticketId, playerId, roomId, regionId, expiresAt, spawnNearPlayerId };
     this.tickets.set(ticketId, record);
     this.playerTickets.set(playerId, ticketId);
 
@@ -322,7 +327,7 @@ export class RoomRegistry {
       return { ok: false, code: "INVALID_TICKET", message: "Target room is no longer active." };
     }
     entry.emptySince = null;
-    return { ok: true, roomId: record.roomId, regionId: record.regionId };
+    return { ok: true, roomId: record.roomId, regionId: record.regionId, spawnNearPlayerId: record.spawnNearPlayerId ?? null };
   }
 
   sweepExpiredTickets() {
@@ -485,6 +490,8 @@ export class RoomRegistry {
     storyArrivalAccess,
     regionId = DEFAULT_REGION_ID,
     preferredRoomId = null,
+    spawnNearPlayerId = null,
+    strictPreferredRoom = false,
     notifyFn = null,
   }) {
     const targetRegionId = regionId || DEFAULT_REGION_ID;
@@ -537,7 +544,7 @@ export class RoomRegistry {
 
     let queueReason = "Waiting in queue behind earlier players.";
     if (!hasAheadForRegion) {
-      const alloc = this.tryAllocateRoom(targetRegionId, preferredRoomId, { excludePlayerId: playerId });
+      const alloc = this.tryAllocateRoom(targetRegionId, preferredRoomId, { excludePlayerId: playerId, strictPreferredRoom });
       if (alloc.ok) {
         if (existingIdx !== -1) {
           this.queue.splice(existingIdx, 1);
@@ -547,6 +554,7 @@ export class RoomRegistry {
           playerId,
           roomId: alloc.roomEntry.room.roomId,
           regionId: targetRegionId,
+          spawnNearPlayerId,
         });
         return {
           ok: true,
@@ -564,6 +572,8 @@ export class RoomRegistry {
       const item = this.queue[existingIdx];
       item.regionId = targetRegionId;
       item.preferredRoomId = preferredRoomId;
+      item.spawnNearPlayerId = spawnNearPlayerId;
+      item.strictPreferredRoom = strictPreferredRoom;
       item.level = level;
       item.username = username;
       if (notifyFn) item.notifyFn = notifyFn;
@@ -584,6 +594,8 @@ export class RoomRegistry {
       level,
       regionId: targetRegionId,
       preferredRoomId,
+      spawnNearPlayerId,
+      strictPreferredRoom,
       enqueuedAt: Date.now(),
       reason: queueReason,
       notifyFn: typeof notifyFn === "function" ? notifyFn : () => {},
@@ -644,6 +656,7 @@ export class RoomRegistry {
         }
         const alloc = this.tryAllocateRoom(entry.regionId, entry.preferredRoomId, {
           excludePlayerId: entry.playerId,
+          strictPreferredRoom: entry.strictPreferredRoom === true,
         });
         if (!alloc.ok) {
           entry.reason = alloc.reason || entry.reason;
@@ -657,6 +670,7 @@ export class RoomRegistry {
           playerId: entry.playerId,
           roomId: alloc.roomEntry.room.roomId,
           regionId: entry.regionId,
+          spawnNearPlayerId: entry.spawnNearPlayerId ?? null,
         });
         const payload = {
           type: "lobby_admitted",

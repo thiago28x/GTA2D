@@ -13,6 +13,10 @@ import { backPointForAnchor, doorPointForAnchor, interiorTypeForAnchor } from ".
 
 export const PICKUP_CLAIM_RADIUS = 1.9;
 export const PICKUP_CLAIM_TOLERANCE = 0.7;
+export const POLICE_SIDEARM_DROP = Object.freeze({
+  type: "sidearm_drop", weaponId: "pistol", amount: 6, color: 0xf2c144,
+  chance: 0.25, lifetimeSec: 30, cooldownSec: 45, cooldownRadius: 16, roomLimit: 12,
+});
 
 export const PICKUP_TYPES = Object.freeze({
   health: Object.freeze({ label: "Health", amount: 50, respawnMs: 60_000, color: 0xe03c3c }),

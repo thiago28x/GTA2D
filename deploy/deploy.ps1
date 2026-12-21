@@ -56,6 +56,12 @@ try {
     if ($env:TURBOVICE_SKIP_TESTS -eq "1") {
         Write-Host "WARNING: skipping tests because TURBOVICE_SKIP_TESTS=1."
     } else {
+        # A new worktree has no node_modules, even if the developer checkout does.
+        Invoke-CheckedCommand -Command "bun" -Arguments @("install", "--frozen-lockfile")
+        # accounts.test.js may wipe the opt-in test database. Never inherit it on deploy.
+        if ($env:TEST_DATABASE_URL) {
+            throw "Unset TEST_DATABASE_URL before deploying. Release tests must use isolated databases."
+        }
         Invoke-CheckedCommand -Command "bun" -Arguments @("test", "server/test")
     }
 
@@ -63,7 +69,7 @@ try {
     $deployCommit = (& git rev-parse HEAD).Trim()
 
     $server = if ($env:TURBOVICE_DEPLOY_HOST) { $env:TURBOVICE_DEPLOY_HOST } else { "root@209.145.62.86" }
-    $remoteDeploy = "cd /var/www/turbovice && git pull --ff-only origin main && test `$(git rev-parse HEAD) = $deployCommit && systemctl restart turbovice && systemctl is-active --quiet turbovice"
+    $remoteDeploy = "cd /var/www/turbovice && git pull --ff-only origin main && test `$(git rev-parse HEAD) = $deployCommit && bun install --production --frozen-lockfile && systemctl restart turbovice && systemctl is-active --quiet turbovice"
     Invoke-CheckedCommand -Command "ssh" -Arguments @($server, $remoteDeploy)
 
     $healthy = $false

@@ -32,7 +32,7 @@ function isObjectVisible(obj) {
  * Floating username tag rendered as a crisp HTML overlay element anchored to a THREE.Object3D.
  * Returns the anchor THREE.Object3D; call .userData.dispose() to remove the DOM element.
  */
-export function createNameTag(text, { level = null, title = null, y = 2.6, color = "#ffffff" } = {}) {
+export function createNameTag(text, { level = null, title = null, y = 2.6, color = "#ffffff", maxDist = null } = {}) {
   const container = ensureOverlay();
 
   const el = document.createElement("div");
@@ -77,7 +77,7 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
   const anchor = new THREE.Object3D();
   anchor.position.y = y;
 
-  const entry = { anchor, el };
+  const entry = { anchor, el, maxDist };
   activeTags.add(entry);
 
   anchor.userData.setLevelTitle = renderLevel;
@@ -90,18 +90,26 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
 }
 
 /** Projects all active name tags into screen space and updates their DOM positions. */
-export function updateNameTags(camera) {
+export function updateNameTags(camera, origin = null) {
   if (!camera || activeTags.size === 0) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
 
-  for (const { anchor, el } of activeTags) {
+  for (const { anchor, el, maxDist } of activeTags) {
     if (!anchor.parent || !isObjectVisible(anchor)) {
       if (el.style.display !== "none") el.style.display = "none";
       continue;
     }
 
     anchor.getWorldPosition(_tmpVec);
+    if (maxDist != null && origin) {
+      const dx = _tmpVec.x - origin.x;
+      const dz = _tmpVec.z - origin.z;
+      if (dx * dx + dz * dz > maxDist * maxDist) {
+        if (el.style.display !== "none") el.style.display = "none";
+        continue;
+      }
+    }
     _tmpVec.project(camera);
 
     if (_tmpVec.z < -1 || _tmpVec.z > 1) {

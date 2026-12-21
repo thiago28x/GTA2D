@@ -83,6 +83,7 @@ export class NetClient {
     onPickupTaken,
     onChat,
     onChatHistory,
+    onPlayerEvent,
     onStatusChange,
     onAuthClosed,
     onLobbyRedirect,
@@ -104,6 +105,7 @@ export class NetClient {
     this.onPickupTaken = onPickupTaken || (() => {});
     this.onChat = onChat || (() => {});
     this.onChatHistory = onChatHistory || (() => {});
+    this.onPlayerEvent = onPlayerEvent || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
     this.state = NET_STATE.DISCONNECTED;
@@ -273,6 +275,8 @@ export class NetClient {
         this.onChat(msg);
       } else if (msg.type === S2C.CHAT_HISTORY) {
         this.onChatHistory(msg.messages || []);
+      } else if (msg.type === S2C.PLAYER_EVENT) {
+        this.onPlayerEvent(msg);
       }
     });
 
@@ -424,6 +428,12 @@ export class NetClient {
     return true;
   }
 
+  sendPlayerAction(payload) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.PLAYER_ACTION, ...payload }));
+    return true;
+  }
+
   sendNpcAction(action, npcId) {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.NPC_ACTION, action, npcId }));
@@ -474,6 +484,10 @@ export class NetClient {
     this.flushInteriorInput();
     this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId, actorId, visitId:this.visitId }));
     return true;
+  }
+
+  sendFoamRepair(vehicleId, damaged) {
+    if (this.isOnline) this.ws.send(encodeMessage({ type: C2S.FOAM_REPAIR, vehicleId, damaged }));
   }
 
   sendResprayQuote() {

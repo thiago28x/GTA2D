@@ -1,3 +1,5 @@
+import { FOAM_SCALE } from "../shared/sudden-foam.js";
+import { depotParking, depotSpots } from "../shared/taxi-depot.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
 
 function makeRng(seed) {
@@ -1123,6 +1125,7 @@ export const PRESETS = {
 
   sudden_foam: {
     archetype: "suddenFoam",
+    modelScale: FOAM_SCALE,
     category: "commercial",
     label: "Sudden Foam",
     signText: "SUDDEN FOAM",
@@ -1774,6 +1777,11 @@ export const PRESETS = {
       doorOffset: [0, 5.8], spawnOffset: [0, 9.5], spawnHeadingOffset: 0,
     },
   },
+  afterhoursCustoms: {
+    archetype: "enclosedGarage", variant:"single", category:"commercial",
+    label:"Afterhours Customs", seed:6220, wallColor:"#242336", roofColor:"#121423",
+    doorColor:"#424357", accentColor:"#fa7194", features:{yardBase:false}, afterhours:true,
+  },
   enclosedGaragePublic: {
     archetype: "enclosedGarage",
     variant: "multiBay",
@@ -2120,13 +2128,9 @@ export const PRESETS = {
     label: "Vice Key Taxi Depot",
     seed: 9104,
     palette: PALETTES.policeCivic,
-    parking: { size: "medium", width: 9.8, depth: 9.6, stalls: 3, doubleRow: false, taxiSign: true },
+    parking: depotParking,
     features: { yardBase: false },
-    defaultParkingSpots: [
-      { id: "taxi-stall-1", offset: [0, -2.05], headingOffset: 0, label: "Taxi Stall 1", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
-      { id: "taxi-stall-2", offset: [-2.6, -2.05], headingOffset: 0, label: "Taxi Stall 2", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
-      { id: "taxi-stall-3", offset: [2.6, -2.05], headingOffset: 0, label: "Taxi Stall 3", allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.8, respawnDelay: 60 },
-    ],
+    defaultParkingSpots: depotSpots,
   },
 
   parkingBig: {
@@ -2186,6 +2190,12 @@ const BOATSHED_SIGNS = ["MARINA", "BOATS", "BAIT & DOCK", "CHARTERS"];
 PRESETS.jake_blue_stilt = {
   ...PRESETS.coastal_stilt,
   label: "Jake Blue Stilt",
+  defaultParkingSpots: [{
+    id: "spot-1", label: "Parking Spot 1",
+    offset: [3.3, 4.6], headingOffset: 0,
+    allowedCategories: [], allowedModels: ["elCamino"],
+    spawnChance: 0.35, respawnDelay: 0,
+  }],
   palette: { ...PALETTES.jakeBlue, wall: "#5196b0", door: "#456c81", shutter: "#adc1bb" },
   npcProperty: Object.freeze({
     id: "vk-jake-blue-stilt",

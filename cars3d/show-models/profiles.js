@@ -2,7 +2,35 @@
 // Stations run stern to nose: [x, half breadth, shoulder height, deck height].
 // Glazing rails: [x, roof height, roof half breadth], with a painted roof span.
 // The axle positions deliberately follow each silhouette, not a scaled generic coupe.
+import { MOONLIGHT } from "../../shared/moonlight.js";
+
 export const PROFILES = {
+  redHatchback: {
+    family:"gulf", paint:"#161922", accent:"#191b21", rim:"#c0c3c7", spokes:0,
+    axles:[[-.955,.245],[.96,.245]], radius:.065, lip:.14, flare:.018,
+    stations:[[-1.49,.62,.71,.73],[-1.38,.672,.743,.747],[-.95,.69,.726,.735],[.04,.681,.699,.715],[.94,.675,.675,.681],[1.52,.64,.634,.642]],
+    cab:[[-1.404,.745,.602],[-1.16,1.125,.55],[-1.04,1.19,.538],[-.23,1.2,.54],[.16,1.18,.54],[.72,.686,.596]],
+    roof:[2,4], pillar:-.51, door:[-.51,.61], wheelFace:.62, plate:.48,
+  },
+  moonlight: {
+    family:"moonlight", paint:MOONLIGHT.color, accent:"#1d2326", rim:"#cdd2cf", spokes:7,
+    axles:[[-1.13,.279],[1.114,.279]], radius:.209, lip:.152, flare:0,
+    // Scaled from the D30 hard points: 2.51 m wheelbase on a 4.38 m body.
+    // Preserve game axle locations; slim the shoulders above those axles.
+    stations:[
+      [-1.96,.642,.594,.611],[-1.870,.701,.627,.632],[-1.695,.748,.649,.654],
+      [-1.417,.769,.657,.648],[-1.128,.782,.652,.631],[-.823,.779,.642,.619],
+      [-.388,.766,.626,.603],[.133,.752,.603,.591],[.491,.752,.609,.608],
+      [.710,.758,.618,.613],[.914,.771,.630,.584],[1.114,.779,.626,.558],
+      [1.399,.767,.584,.512],[1.618,.738,.541,.479],[1.819,.696,.487,.449],[1.96,.650,.423,.428],
+    ],
+    cab:[
+      [-1.641,.661,.602],[-1.482,.705,.580],[-1.263,.779,.554],[-1.031,.890,.526],
+      [-.806,.994,.499],[-.580,1.076,.492],[-.404,1.115,.494],[-.167,1.133,.501],
+      [.037,1.119,.514],[.226,1.060,.537],[.401,.949,.566],[.570,.800,.600],[.710,.620,.631],
+    ],
+    roof:[5,9], pillar:-.556, door:[-.691,.644], wheelFace:.677, plate:.381,
+  },
   r34Skyline: {
     family:"skyline", paint:"#2057cc", accent:"#cbd6e6", rim:"#a5b6c8", spokes:6,
     axles:[[-1.085,.272],[1.045,.269]], radius:.085, lip:.155, flare:.025,
@@ -42,7 +70,8 @@ export const PROFILES = {
     family:"countash", paint:"#e52d26", accent:"#171d27", rim:"#cdd3d9", spokes:5,
     axles:[[-1.03,.291],[1.045,.264]], radius:.05, lip:.113, flare:.025,
     stations:[[-1.736,.715,.622,.627],[-1.66,.803,.68,.667],[-1.036,.844,.715,.679],[-.62,.775,.71,.653],[.29,.733,.622,.581],[1.07,.791,.605,.461],[1.368,.758,.521,.413],[1.736,.681,.359,.353]],
-    cab:[[-1.271,.674,.63],[-.633,.813,.568],[-.393,.895,.525],[.192,.889,.509],[.443,.815,.554],[1.118,.454,.633]],
+    cab:[[-1.271,.674,.63],[-.633,.813,.568],[-.393,.895,.525],[.192,.889,.509],[.8,.669,.635]],
+    cowlX:1.07,
     roof:[2,3], pillar:-.131, door:[-.519,.698], wheelFace:.632, plate:.356,
   },
   orangeSupercar: {

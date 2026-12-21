@@ -17,18 +17,19 @@ export function addSignature(shape,p,o,styles,plate,tools) {
   const path=(m,pts,r=.008,loop=false)=>trimLine(body,m,pts,r,loop);
   const face=(dir,u,y,d=.009)=>{
     const x=dir>0?nose:tail;
-    return [x+dir*(d-p.radius*Math.abs(u)**3.5),y,u*breadth(x)];
+    const px=p.family==="moonlight"?shape.longitudinal(x,u,y):x-dir*p.radius*Math.abs(u)**3.5;
+    return [px+dir*d,y,u*shape.endWidth(x,y)];
   };
   // Horizontal spans are normalized to the actual width of the end cap.
-  const panel=(dir,m,a,b,lo,hi,d=.009)=>surface(body,m,steps(a,b,Math.max(2,Math.ceil(Math.abs(a-b)*12))),[lo,hi],(u,y)=>face(dir,u,y,d));
-  const facet=(dir,m,pts,d=.012)=>polygon(body,m,pts,(u,y)=>face(dir,u,y,d));
+  const panel=(dir,m,a,b,lo,hi,d=.009)=>surface(body,m,steps(a,b,Math.max(2,Math.ceil(Math.abs(a-b)*12))),[lo,hi],(u,y)=>face(dir,u,y,d),undefined,(b-a)*dir>0);
+  const facet=(dir,m,pts,d=.012)=>polygon(body,m,pts,(u,y)=>face(dir,u,y,d),undefined,dir>0);
   const stripe=(dir,m,a,b,y,r=.009,d=.02)=>path(m,steps(a,b,16).map(u=>face(dir,u,y,d)),r);
   const sideLine=(s,m,pts,r=.008,d=.012)=>path(m,pts.map(([x,y])=>side(x,y,s,d)),r);
-  const sidePanel=(s,m,pts,d=.012)=>polygon(body,m,pts,(x,y)=>side(x,y,s,d));
+  const sidePanel=(s,m,pts,d=.012)=>polygon(body,m,pts,(x,y)=>side(x,y,s,d),undefined,s<0);
   const hoodLine=(s,m,pts,r=.007)=>path(m,pts.map(([x,u])=>deck(x,s*u,.009)),r);
   const deckStrip=(m,x,a,b,r=.009)=>path(m,steps(a,b,16).map(u=>deck(x,u,.012)),r);
   const louvres=(x0,x1,half,n)=>{
-    surface(body,trim,steps(x0,x1,10),steps(-half,half,8),(x,t)=>deck(x,t,.018));
+    surface(body,trim,steps(x0,x1,10),steps(-half,half,8),(x,t)=>deck(x,t,.018),undefined,true);
     for(const x of steps(x0+.024,x1-.024,n-1))path(rubber,steps(-half,half,10).map(u=>deck(x,u,.034)),.014);
   };
   // Local +X is the optical axis. Tip the whole bezel, lens and projector set
@@ -104,7 +105,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           const bar=box(beam,.013,.019,.044,.069,sy*.07,sz*.061,lens.g);bar.rotation.x=sz*sy*.13;
         }
         hoodLine(s,trim,[[.785,.615],[1.045,.555],[1.358,.512],[1.574,.496]],.0045);
-        surface(body,rubber,steps(1.294,1.376,5),[.071*s,.378*s],(k,t)=>deck(k,t,.009));
+        surface(body,rubber,steps(1.294,1.376,5),[.071*s,.378*s],(k,t)=>deck(k,t,.009),undefined,s>0);
         facet(1,trim,[[s*.49,.14],[s*.576,.304],[s*.942,.334],[s*.968,.141]],.021);
         panel(1,rubber,s*.649,s*.893,.197,.284,.029);
         stripe(1,silver,s*.6,s*.88,.312,.006,.034);
@@ -134,7 +135,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           const y=.321+j*.064;
           const finish=.199+.291*Math.sin(j*Math.PI/5);
           const span=steps(-.729,finish,10);
-          surface(body,paint,span,[0,1],(x,q)=>side(x,THREE.MathUtils.lerp(y,.438+j*.024,(x+.729)/(finish+.729))+.018*q,s,.043-.009*q));
+          surface(body,paint,span,[0,1],(x,q)=>side(x,THREE.MathUtils.lerp(y,.438+j*.024,(x+.729)/(finish+.729))+.018*q,s,.043-.009*q),undefined,s<0);
           sideLine(s,paint,span.map(x=>[x,THREE.MathUtils.lerp(y,.438+j*.024,(x+.729)/(finish+.729))+.009]),.009,.039);
         }
         sideLine(s,trim,[[.524,.422],[.639,.419]],.008);
@@ -180,7 +181,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         panel(1,rubber,.629*s,.94*s,.203,.341,.015);
         stripe(1,trim,.656*s,.924*s,.269,.01,.03);
         hoodLine(s,trim,[[.817,.7],[1.217,.623],[1.66,.493],[1.779,.439]],.005);
-        if(o.hood==="stock")surface(body,trim,steps(1.033,1.193,5),[s*.274,s*.427],(x,t)=>deck(x,t,.011));
+        if(o.hood==="stock")surface(body,trim,steps(1.033,1.193,5),[s*.274,s*.427],(x,t)=>deck(x,t,.011),undefined,s>0);
         sideLine(s,amber,[[1.373,.541],[1.441,.539]],.012);
         sideLine(s,trim,[[.699,.266],[.627,.294],[.595,.427]],.012);
         sideLine(s,paint,[[-.775,.24],[-.658,.275],[.317,.268],[.763,.213]],.02,.029);
@@ -197,6 +198,52 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       }
       bumper(1,trim,.165,.022);bumper(-1,paint,.423,.016);
       rearDiffuser();tube(.694,.211,.063);
+      break;
+    }
+    case "gulf":{
+      // Ribbed grille with a red surround and fixed main and driving lamps.
+      const red=ink("#df2436");
+      panel(1,black,-.975,.975,.385,.623,.012);
+      for(const y of [.43,.478,.526,.574])stripe(1,trim,-.94,.94,y,.012,.022);
+      for(const y of [.398,.611])stripe(1,red,-.949,.949,y,.006,.029);
+      const badge=pod(face(1,0,.505,.04));
+      badge.disc(trim,.061,.061,0);
+      badge.ring(optic,.054,.054,.006,.005);
+      panel(-1,trim,-.98,.98,.397,.628,.014);
+      for(const dir of sides){
+        panel(dir,trim,-.995,.995,.218,.36,.029);
+        for(const s of sides){
+          const corner=(v,y)=>v?side(dir>0?nose:tail,y,s,.009):face(dir,s*.995,y,.029);
+          surface(body,trim,[0,1],[.218,.36],corner);
+          for(const y of [.218,.358]){
+            path(trim,[face(dir,s*.975,y,.025),corner(1,y)],.019);
+          }
+        }
+        bumper(dir,trim,.358,.026);
+        bumper(dir,rubber,.218,.019);
+      }
+      panel(1,black,-.55,.55,.155,.218,.016);
+      for(const s of sides){
+        path(red,[.398,.611].map(y=>face(1,.949*s,y,.029)),.006);
+        round(1,.776*s,.504,.088,beam,.047);
+        round(1,.427*s,.504,.068,beam,.042);
+        panel(1,black,.648*s,.933*s,.255,.337,.035);
+        panel(1,amber,.666*s,.915*s,.265,.327,.04);
+        panel(-1,ruby,.35*s,.961*s,.423,.605,.025);
+        panel(-1,tailLight,.367*s,.941*s,.44,.509,.032);
+        panel(-1,silver,.367*s,.529*s,.52,.591,.032);
+        panel(-1,amber,.713*s,.941*s,.52,.591,.032);
+        hoodLine(s,trim,steps(glassEnd+.025,nose-.035,12).map(x=>[x,.71]),.004);
+        const [rear,front]=p.axles;
+        const a=rear[0]+rear[1]+.065,b=front[0]-front[1]-.065;
+        surface(body,trim,steps(a,b,16),[.346,.397],(x,y)=>side(x,y,s,.012));
+        sideLine(s,optic,steps(a,b,16).map(x=>[x,.39]),.004,.016);
+        sidePanel(s,amber,[[b-.075,.529],[b-.012,.529],[b-.012,.566],[b-.075,.566]]);
+        for(const [start,end] of [[tail,rear[0]-rear[1]-.065],[front[0]+front[1]+.065,nose]]){
+          surface(body,trim,steps(start,end,8),[.218,.36],(x,y)=>side(x,y,s,.009));
+        }
+      }
+      tube(.618,.185,.039);
       break;
     }
     case "tofu":{
@@ -244,7 +291,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         round(1,.678*s,.256,.042,amber,.028);
         hoodLine(s,trim,[[.582,.653],[1.18,.688],[1.654,.69],[1.886,.685]],.005);
         if(o.hood==="stock"){
-          surface(body,trim,steps(.812,1.107,7),[s*.151,s*.327],(x,t)=>deck(x,t,.012));
+          surface(body,trim,steps(.812,1.107,7),[s*.151,s*.327],(x,t)=>deck(x,t,.012),undefined,s>0);
           for(const x of steps(.82,1.073,5))deckStrip(chrome,x,s*.146,s*.334,.006);
         }
         sideLine(s,chrome,[[-.779,.276],[-.217,.261],[.339,.265],[.793,.282]],.009,.018);
@@ -267,6 +314,22 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       break;
     }
     case "countash":{
+      // A narrow smoked bridge opens into the two taller light housings.
+      const housing=[[0,.041],[.29,.041],[.437,.085],[.68,.081],[.83,.075],[.974,.062]];
+      const spans=[...housing.slice(1).reverse().map(([u,h])=>[-u,h]),...housing];
+      surface(body,darkGlass,spans,[-1,1],([u,h],v)=>face(-1,u,.52+v*h,.012),()=>[0,0]);
+      const core=lamp("#ff8539","#ec3440",true);
+      const hex=[[-1,0],[-.55,1],[.55,1],[1,0],[.55,-1],[-.55,-1],[-1,0]];
+      function rearRing(center){
+        // Bevel both edges of the red lens around a brighter, hollow hexagon.
+        const ring=(m,outer,inner)=>surface(body,m,hex,[outer,inner],
+          ([u,v],[w,h,d])=>face(-1,center+u*w,.52+v*h,d),()=>[0,0]);
+        const rim=[.1,.044,.015], shoulder=[.092,.039,.021];
+        const lip=[.074,.028,.021], inside=[.065,.023,.015];
+        ring(tailLight,rim,shoulder);
+        ring(core,shoulder,lip);
+        ring(tailLight,lip,inside);
+      }
       // Wedge: black triangular ducts in the doors and a second inlet above
       // each shoulder. The upper box rises off the deck behind the side glass.
       for(const s of sides){
@@ -287,12 +350,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         for(const x of steps(-1.13,-.659,6))box(trim,.025,.095,.017,x,.759,s*.741);
         sideLine(s,amber,[[1.47,.349],[1.59,.34]],.013);
         sideLine(s,ruby,[[-1.64,.488],[-1.51,.502]],.017);
-        const surround=[[.414,.398],[.38,.57],[.951,.618],[.984,.428],[.74,.389]];
-        facet(-1,trim,surround.map(([x,y])=>[x*s,y]),.029);
-        for(const [u,w,lens] of [[.43,.138,silver],[.584,.195,tailLight],[.799,.146,amber]]){
-          const hi=.526+u*.073;
-          facet(-1,lens,[[s*u,.431],[s*u,hi],[s*(u+w),hi+.01],[s*(u+w),.431]],.041);
-        }
+        for(const u of [.405,.63,.855])rearRing(s*u);
         panel(-1,rubber,s*.333,s*.79,.192,.296,.019);
         tube(.474*s,.225,.038);tube(.607*s,.225,.038);
         sideLine(s,trim,[[-.669,.214],[-.618,.264],[.585,.217],[.74,.232]],.019,.028);
@@ -314,7 +372,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           return deck(x,s*(center+t*spread),d);
         };
         const qs=steps(0,1,22);
-        surface(body,black,qs,steps(-1,1,9),(q,t)=>eye(q,t,.016));
+        surface(body,black,qs,steps(-1,1,9),(q,t)=>eye(q,t,.016),undefined,s>0);
         path(trim,qs.map(q=>eye(q,.96,.021)),.013);
         path(beam,qs.slice(1,-2).map(q=>eye(q,-.823,.03)),.012);
         path(beam,qs.slice(11,-2).map(q=>eye(q,.826,.03)),.008);
@@ -382,6 +440,44 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       rearDiffuser();louvres(-1.741,-1.544,.391,5);
       break;
     }
+    case "moonlight":{
+      // The lamps spread almost horizontally along the front shoulders.
+      // All the optics follow the same shell; no raised pods or hood bulges.
+      const intake=[[-.59,.178],[-.62,.212],[-.58,.295],[-.482,.311],
+        [.482,.311],[.58,.295],[.62,.212],[.59,.178]];
+      facet(1,trim,intake,.018);
+      facet(1,rubber,[[-.517,.198],[-.553,.220],[-.516,.286],[.516,.286],[.553,.220],[.517,.198]],.026);
+      for(const y of [.222,.246,.270])stripe(1,optic,-.478,.478,y,.004,.029);
+
+      const bar=[[-.967,.510],[-.926,.549],[-.795,.578],[-.628,.590],[.628,.590],
+        [.795,.578],[.926,.549],[.967,.510],[.801,.478],[-.801,.478]];
+      facet(-1,trim,bar,.015);
+      facet(-1,ruby,[[-.939,.512],[-.868,.552],[-.737,.574],[.737,.574],
+        [.868,.552],[.939,.512],[.775,.492],[-.775,.492]],.022);
+      panel(-1,tailLight,-.553,.553,.503,.562,.027);
+      stripe(-1,hot,-.535,.535,.552,.004,.034);
+      for(const s of sides){
+        const lens=(m,xy,lift)=>polygon(body,m,xy.map(([x,u])=>[x,u*s]),(x,u)=>deck(x,u,lift),undefined,true);
+        lens(trim,[[1.934,.412],[1.876,.428],[1.776,.568],[1.678,.77],[1.628,.923],
+          [1.693,.975],[1.803,.914],[1.907,.747],[1.951,.518]],.009);
+        lens(optic,[[1.926,.437],[1.858,.471],[1.762,.624],[1.673,.88],[1.7,.934],
+          [1.809,.881],[1.892,.712],[1.939,.528]],.014);
+        lens(beam,[[1.903,.483],[1.839,.532],[1.781,.624],[1.797,.719],
+          [1.877,.64],[1.924,.528]],.019);
+        lens(silver,[[1.807,.655],[1.752,.723],[1.704,.861],[1.735,.891],
+          [1.804,.82],[1.846,.734]],.018);
+        lens(amber,[[1.737,.818],[1.687,.856],[1.678,.898],[1.704,.931],[1.757,.899]],.020);
+        facet(1,darkGlass,[[s*.682,.203],[s*.700,.274],[s*.837,.270],[s*.886,.239],[s*.846,.202]],.025);
+        panel(1,optic,s*.754,s*.823,.225,.251,.030);
+        sidePanel(s,ruby,[[-1.84,.517],[-1.738,.522],[-1.671,.548],[-1.763,.570],[-1.886,.562]],.011);
+        facet(-1,tailLight,[[s*.572,.5],[s*.572,.568],[s*.752,.572],[s*.865,.548],[s*.92,.515],[s*.777,.498]],.034);
+        facet(-1,hot,[[s*.645,.509],[s*.645,.552],[s*.719,.554],[s*.745,.514]],.04);
+        panel(-1,silver,s*.551,s*.591,.509,.561,.038);
+        sideLine(s,paint,[[-.773,.226],[-.336,.219],[.155,.219],[.699,.230]],.008,.012);
+      }
+      tube(.538,.188,.039);
+      break;
+    }
     case "endurance":{
       // Recessed twin lamps under each swept racing cover. The clear protective
       // lens has its own lip, independent of both the beam colour and body paint.
@@ -398,7 +494,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         hoodLine(s,trim,[[.794,.646],[.936,.591],[1.334,.509],[1.559,.469],[1.637,.381]],.005);
         if(o.hood==="stock"){
           const vent=steps(.899,1.098,7);
-          surface(body,trim,vent,[.304,.504],(x,t)=>deck(x,s*t,.011));
+          surface(body,trim,vent,[.304,.504],(x,t)=>deck(x,s*t,.011),undefined,s>0);
           for(const k of steps(.92,1.085,3))deckStrip(black,k,s*.308,s*.504,.007);
         }
         panel(1,trim,s*.645,s*.962,.137,.284,.028);
@@ -466,7 +562,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
       break;
     }
   }
-  const plateMaterial=new THREE.MeshBasicMaterial({map:plate,toneMapped:false});
+  const plateMaterial=new THREE.MeshBasicMaterial({map:plate,color:plate?"#ffffff":"#d9d6b9",toneMapped:false});
   const plateX=tail-(p.family==="impaled"?.096:.047);
   const mount=add(body,new THREE.PlaneGeometry(.352,.139),plateMaterial,[plateX,p.plate,0]);
   mount.rotation.y=-Math.PI/2;

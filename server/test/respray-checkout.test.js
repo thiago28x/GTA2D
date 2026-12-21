@@ -47,3 +47,44 @@ test("paid repaint changes the original car across observers, with an exactly-on
   expect(receipt).toMatchObject({ ok: true, color: "#ca34ba", replay: true, money: money - RESPRAY_PRICE });
   expect(store.ledger.size).toBe(1);
 });
+
+test("Sudden Foam charges once for repairs and only resprays clear one to three stars", async () => {
+  const map = loadRegionMap("vice-key-1");
+  const wash = map.objects.find(o => o.assetType === "house:sudden_foam");
+  const player = { id: "driver", mode: PLAYER_MODE.IN_VEHICLE, vehicleId: 1, law: { stars: 3 },
+    knownVehicleNetIds: new Set(), parkedTicks: new Map(), money: 0 };
+  const car = { netId: 1, driverId: player.id, modelId: "elCamino", speed: 0, state: VEHICLE_STATE.DRIVEN,
+    x: wash.pos[0], z: wash.pos[2], damage: { maxHp: 950, hp: 25, stage: "burning" } };
+  const room = { map, players: new Map([[player.id, player]]), vehicles: new Map([[1, car]]),
+    police: { clear(p, outcome) { expect(outcome).toBe("ESCAPED"); p.law.stars = 0; } },
+    store: { async applyEconomyTx({ deltaMoney }) {
+      return player.money + deltaMoney < 0 ? { ok: false, error: "INSUFFICIENT_FUNDS" }
+        : { ok: true, money: player.money + deltaMoney };
+    } } };
+  const checkout = createResprayCheckout(room);
+  const repair = () => checkout.handle(player.id, "repair", { vehicleId: 1 });
+  expect(await repair()).toMatchObject({ error: "INSUFFICIENT_FUNDS" });
+  expect(car.damage.hp).toBe(25);
+  player.money = 500;
+  expect(await repair()).toMatchObject({ ok: true, money: 450 });
+  expect(car.damage).toMatchObject({ hp: 950, stage: "intact", burnTimer: 0 });
+  expect(player.law.stars).toBe(3);
+  expect(car.washLeft).toBe(3);
+  checkout.step(2.5);
+  expect(await repair()).toMatchObject({ error: "CHECKOUT_PENDING" });
+  checkout.step(.5);
+  expect(car.washLeft).toBeUndefined();
+  expect(await repair()).toMatchObject({ error: "INTACT" });
+  expect(player.money).toBe(450);
+  Object.assign(car, resprayGarage(map).apron);
+  expect((await repair()).ok).toBe(false);
+  for (const stars of [3, 4, 5]) {
+    player.law.stars = stars;
+    car.damage.hp = 30;
+    const { quoteId } = await checkout.handle(player.id, "quote");
+    const result = await checkout.handle(player.id, "confirm", { quoteId, color: "#009922" });
+    expect(result.ok).toBe(true);
+    expect(car.damage.hp).toBe(950);
+    expect(player.law.stars).toBe(stars < 4 ? 0 : stars);
+  }
+});

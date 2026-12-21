@@ -1,4 +1,5 @@
 import { isOnLandOrBridge } from "./island-math.js";
+import { limitOffshoreMove } from "./offshore-limit.js";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -107,6 +108,15 @@ export function stepWaterVehicle(state, input, dt, spec = {}, map = null) {
   const prevZ = state.z;
   let nextX = prevX + vx * clampedDt;
   let nextZ = prevZ + vz * clampedDt;
+  const offshore = limitOffshoreMove(map, prevX, prevZ, nextX, nextZ);
+  if (offshore) {
+    nextX = offshore.x;
+    nextZ = offshore.z;
+    state.heading = offshore.heading;
+    state.speed = Math.abs(state.speed);
+    bumpVx = 0;
+    bumpVz = 0;
+  }
   const radius = spec.radius ?? 1.4;
 
   let collided = false;

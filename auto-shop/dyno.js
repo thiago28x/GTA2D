@@ -5,7 +5,7 @@ const gripTire={stock:[1,1,1],sport:[1.12,1.08,1.12],track:[1.15,1.21,1.19],
   drag:[1.31,.91,1.01],drift:[.76,.75,.76],white:[.97,.96,.99]};
 const suspensionGrip={stock:1,sport:1.05,track:1.11,slam:.91,lift:.96};
 const camberGrip={stock:1,sport:1.03,track:1.035,show:.86};
-const wingGrip={stock:1,duck:1.035,gt:1.095,twin:1.15};
+const wingGrip={stock:1,duck:1.035,gt:1.095,twin:1.15,"moonlight-gt":1};
 const aeroGrip={stock:1,street:1.018,wide:1.045,track:1.09};
 const mph=mps=>mps*2.236936;
 const DT=.025;

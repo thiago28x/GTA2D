@@ -3,20 +3,12 @@ import { unpackPedestrian, unpackUnit } from "../shared/police-wire.js";
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
+import { createPoliceSirenRig } from "./police-siren-lights.js";
 
-function cruiser(scene, heavy) {
+function cruiser(scene, heavy, id) {
   const model = buildCar(heavy ? "policeSUV" : "policeCruiser", { forwardAxis: "z" });
   batchVehicleBody(model);
-  const roof = new THREE.Box3().setFromObject(model.group).max.y;
-  model.lights = [0xff2349, 0x318aff].map((color, i) => {
-    const lamp = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.1, 0.23),
-      new THREE.MeshBasicMaterial({ color, toneMapped: false }),
-    );
-    lamp.position.set(i ? 0.31 : -0.31, roof, 0.06);
-    model.group.add(lamp);
-    return lamp;
-  });
+  model.sirenRig = createPoliceSirenRig(model, { seed: id });
   scene.add(model.group);
   return model;
 }
@@ -28,12 +20,14 @@ export class PoliceView {
     this.entries = new Map();
     this.units = [];
     this.people = [];
+    this.wantedStars = 0;
     this.hud = document.getElementById("pursuit");
     this.stars = document.getElementById("wantedStars");
     this.health = document.getElementById("hudHpFill");
   }
 
   sync(state, onShot) {
+    this.wantedStars = Number(state.stars) || 0;
     this.hud.hidden = !state.stars;
     this.hud.classList.toggle("search", !!state.search);
     this.stars.textContent = state.stars
@@ -56,8 +50,8 @@ export class PoliceView {
       const a = entry.actor;
       entry.target = target;
       entry.sinceSync = 0;
-      if (target.dead && !target.parked && entry.model) this.dispose(entry);
-      if ((target.car || target.parked) && !entry.model) entry.model = cruiser(this.scene, target.heavy);
+      if (!target.car && !target.parked && entry.model) this.dispose(entry);
+      if ((target.car || target.parked) && !entry.model) entry.model = cruiser(this.scene, target.heavy, target.id);
 
       if (target.shot && a.shot !== target.shot) onShot(target);
       Object.assign(a, target, { x: a.x, z: a.z, heading: a.heading, speed: a.speed });
@@ -82,12 +76,24 @@ export class PoliceView {
 
   dispose(entry) {
     if (!entry.model) return;
+    entry.model.sirenRig?.dispose();
     this.scene.remove(entry.model.group);
     entry.model.dispose();
     entry.model = null;
   }
 
-  update(dt, now) {
+  getActiveSirenRigs() {
+    const out = [];
+    for (const entry of this.entries.values()) {
+      const rig = entry.model?.sirenRig;
+      if (!rig?.active) continue;
+      const car = entry.actor.parked || entry.actor;
+      out.push({ x: car.x, z: car.z, sirenRig: rig });
+    }
+    return out;
+  }
+
+  update(dt, now, camera = null, nightFactor = 0) {
     const step = Math.min(0.06, Math.max(0, dt || 0));
     const posAlpha = 1 - Math.exp(-step * 12);
     const rotAlpha = 1 - Math.exp(-step * 10);
@@ -129,8 +135,7 @@ export class PoliceView {
           if (w.mesh) w.mesh.rotation.z -= (wheelSpeed * step) / Math.max(0.12, w.radius || 0.24);
         }
       }
-      model.lights[0].visible = now % 320 < 160;
-      model.lights[1].visible = !model.lights[0].visible;
+      model.sirenRig?.update(true, now * 0.001, camera, nightFactor);
     }
   }
 }

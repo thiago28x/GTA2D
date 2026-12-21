@@ -391,9 +391,13 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
       nav.setMap(server.room.map, getRoadLayout(server.room.map).sampledRoads, server.room.colliders);
       if (live) {
         const depot = server.room.missions.taxiDepot;
-        expect(depot.stalls).toHaveLength(3);
-        expect([...server.room.vehicles.vehicles.values()].some(v =>
-          depot.stalls.some(stall => Math.hypot(v.x - stall.x, v.z - stall.z) < 3.2))).toBe(false);
+        const depotLot = server.room.map.objects.find((o) => o.id === depot.buildingId);
+        expect(depotLot?.parkingSpots?.length).toBeGreaterThan(0);
+        expect(depot.stalls).toHaveLength(depotLot.parkingSpots.length);
+        // Authored depot cabs are now intentionally parked and claimable by the mission.
+        const parkedAtDepot = [...server.room.vehicles.vehicles.values()].filter(v =>
+          depot.stalls.some(stall => Math.hypot(v.x - stall.x, v.z - stall.z) < 0.1));
+        expect(parkedAtDepot.every(v => v.modelId === "yellowTaxiCab")).toBe(true);
       }
       let activation = next("automatic first job", ({ run }) => run?.missionId === cards[0].id && run.status === "active");
       action("finish_intro", WAKE_UP_BROKE);

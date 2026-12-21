@@ -42,6 +42,14 @@ Transport handlers stay thin: authenticate, validate, call a domain service, ret
 
 Use PostgreSQL with ordered SQL migrations, applied once at startup/deploy by an explicit migration command, never ad hoc schema mutation per request. `server/db/schema.sql` is the fresh-install reference schema and migration source for this planning stage. Keep timestamps in UTC (`TIMESTAMPTZ`), stable opaque IDs, foreign keys, check constraints, unique constraints, and indexes for actual lookup paths. JSONB is for extensible metadata, not fields used for identity, uniqueness, or concurrency control.
 
+### Current migration behavior: startup replays SQL files
+
+The implementation in `PostgresStore.init()` runs the schema and every non-empty SQL migration at each server startup. It does **not** keep a record of applied migrations. The one-time migration runner described above is a design goal, not current behavior.
+
+- Keep startup migrations safe to rerun. Do not put an unguarded rescale, balance adjustment, reset, or other one-time data rewrite here.
+- For a new backfill, use an explicit, transactionally recorded one-time operation with a verified baseline. Test on disposable PostgreSQL: seed existing rows, start the store twice, and verify the second boot leaves them unchanged.
+- Migration 014 formerly divided saved Crime Points by ten on each boot. It is now retired. There is no reliable per-database record of whether it ran or how many times. Before any score recovery, check backups and deployment history; do not blindly multiply or divide current scores.
+
 ### Identity and player records
 
 - `players`: stable public player/profile ID; username, display preferences, lifecycle timestamps, existing money and position fields for compatibility. Add normalized unique username rules when product policy is decided. Email does not belong here.

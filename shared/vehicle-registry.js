@@ -1,4 +1,5 @@
 import { SpatialGrid } from "./spatial-grid.js";
+import { AmbientBoatTraffic } from "./boat-traffic.js";
 import { trafficPopulation } from "./traffic-settings.js";
 import {
   canMoveTo,
@@ -13,8 +14,35 @@ import { DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicle
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import { AFTERHOURS_UPGRADE_BY_ID } from "./vehicle-ownership.js";
 
+// Only cash performance slots affect simulation. Keep street tiers compatible
+// with the original garage. These factors are shared by server and prediction.
+function applyCustomParts(base, parts) {
+  const tier = {stock:0, street:1, sport:2, race:3};
+  const engine=tier[parts.engine], turbo=tier[parts.turbo], gear=tier[parts.gearbox];
+  const armor=tier[parts.armor], brakes=tier[parts.brakes];
+  const [launch,corner,stop]={
+    stock:[1,1,1], sport:[1.12,1.08,1.12], track:[1.15,1.21,1.19],
+    drag:[1.31,.91,1.01], drift:[.76,.75,.76], white:[.97,.96,.99],
+  }[parts.tires];
+  const wing={stock:1,duck:1.035,gt:1.095,twin:1.15}[parts.wing];
+  const aero={stock:1,street:1.018,wide:1.045,track:1.09}[parts.kit];
+  const suspension={stock:1,sport:1.05,track:1.11,slam:.91,lift:.96}[parts.suspension];
+  const camber={stock:1,sport:1.03,track:1.035,show:.86}[parts.camber];
+  const mass=base.mass+[0,.07,.155,.285][armor]+(parts.diameter==="plus4"?.025:0);
+  const weight=base.mass/mass;
+  return {
+    ...base,mass,maxHp:Math.round(base.maxHp*[1,1.25,1.55,2][armor]),
+    accel:base.accel*[1,1.12,1.26,1.44][engine]*[1,1.18,1.29,1.44][turbo]*[1,1.14,1.10,.99][gear]*launch*weight,
+    maxSpeed:base.maxSpeed*[1,1.08,1.10,1.12][engine]*[1,1.12,1.15,1.18][turbo]*[1,.961,1.01,1.065][gear]
+      *(1-.105*(wing-1))*(1-.036*(aero-1)),
+    turnRate:base.turnRate*corner*suspension*camber*wing*aero*Math.sqrt(weight),
+    brakeDecel:base.brakeDecel*[1,1.2,1.29,1.48][brakes]*stop*Math.sqrt(weight)*(parts.camber==="show"?.94:1),
+  };
+}
+
 export function applyUpgradesToSpec(baseSpec, upgrades) {
   if (!upgrades || typeof upgrades !== "object") return baseSpec;
+  if (upgrades.build?.options) return applyCustomParts(baseSpec,upgrades.build.options);
   let accelMult = 1;
   let maxSpeedMult = 1;
   let brakeMult = 1;
@@ -112,6 +140,10 @@ export class VehicleRegistry {
         });
       }
     }
+    this.boatTraffic = new AmbientBoatTraffic(this, {
+      map, parkedVehicles, colliders: colliderGrid?.all || [],
+      seed, enabled: trafficCount > 0,
+    });
   }
 
   spawnVehicle({
@@ -181,7 +213,7 @@ export class VehicleRegistry {
   }
 
   clearReservedVehicle(spec) {
-    const matches = (v) => v.modelId === spec.modelId && v.colorHex === spec.colorHex;
+    const matches = (v) => !v.ownedVehicleId && v.modelId === spec.modelId && v.colorHex === spec.colorHex;
     const existing = [...this.vehicles.values()].filter(matches);
     // Never move a vehicle with a live driver.
     if (existing.some((v) => v.driverId)) return false;
@@ -198,6 +230,19 @@ export class VehicleRegistry {
     // not a spot where a cross-room reload happened to resume the car.
     spawned.parkingSpot = { x: spec.x, z: spec.z, heading: spec.heading };
     return spawned;
+  }
+
+  // A mission takes ownership of this car, including its cleanup. Refill
+  // the original bay independently once the car has actually left it.
+  detachParkingSpot(v) {
+    if (v.parkingSpot && v.respawnDelay > 0) {
+      this.pendingRespawns.push({
+        ...v.parkingSpot, modelId: v.modelId, colorHex: v.colorHex,
+        respawnDelay: v.respawnDelay, timer: v.respawnDelay,
+      });
+    }
+    v.parkingSpot = null;
+    v.respawnDelay = 0;
   }
 
   removeVehicle(netId) {
@@ -374,7 +419,7 @@ export class VehicleRegistry {
     if (!v) return { ok: false, code: "VEHICLE_NOT_FOUND" };
     if (v.state === VEHICLE_STATE.WRECKED) return { ok: false, code: "VEHICLE_WRECKED" };
     if (v.state === VEHICLE_STATE.SINKING || v.sinking) return { ok: false, code: "VEHICLE_SINKING" };
-    if (v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
+    if (v.returningToGarage || v.driverId !== null) return { ok: false, code: "VEHICLE_OCCUPIED" };
 
     const dist = Math.hypot(player.x - v.x, player.z - v.z);
     const enterRadius = isWaterCapableVehicle(v.spec) ? WATER_VEHICLE_ENTER_RADIUS : DEFAULT_PLAYER_SPEC.enterVehicleRadius;
@@ -457,7 +502,7 @@ export class VehicleRegistry {
     return { ok: true, vehicle: v || null };
   }
 
-  isSpawnPointClear(x, z, radius = 1.44, playersMap = null) {
+  isSpawnPointClear(x, z, radius = 1.44, playersMap = null, enteringPlayerId = null) {
     const colliders = this.colliderGrid ? this.colliderGrid.query(x, z, radius + 12) : [];
     if (!canMoveTo(x, z, colliders, radius, 0.5, this.map)) return false;
     for (const id of this.grid.queryRadius(x, z, radius + 4.5)) {
@@ -468,7 +513,7 @@ export class VehicleRegistry {
     }
     if (playersMap) {
       for (const p of playersMap.values()) {
-        if (p.interior || p.mode === PLAYER_MODE.IN_VEHICLE) continue;
+        if (p.id === enteringPlayerId || p.interior || p.mode === PLAYER_MODE.IN_VEHICLE) continue;
         if (Math.hypot(p.x - x, p.z - z) < radius + 0.75) return false;
       }
     }
@@ -478,7 +523,7 @@ export class VehicleRegistry {
   // Reuse the existing vehicle slot. A recent driver can always get back
   // in. Relocation is allowed only outside every player's interest area.
   recoverAbandoned(v, tick, observers) {
-    if (v.ownedVehicleId || v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
+    if (v.pursuitCruiser || v.ownedVehicleId || v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
     const fallen = Math.abs(v.fallAngle || 0) > 0.1 || Math.abs(v.fallTarget || 0) > 0.1;
     const visible = point => observers.some(p =>
       Math.hypot(p.x - point.x, p.z - point.z) <= NET_DEFAULTS.INTEREST_RADIUS);
@@ -599,10 +644,17 @@ export class VehicleRegistry {
       }
     }
 
+    this.boatTraffic.step(this, dt, tick, observers);
+
     // 2. Step coasting, sinking, and garbage-collect wrecked vehicles when far from players
     const toRemove = [];
     for (const v of this.vehicles.values()) {
       if (v.storyScripted) continue;
+      if (v.pursuitCruiser === "taken" && v.abandoned &&
+          v.state === VEHICLE_STATE.PARKED && v.driverId == null && !isVisible(v)) {
+        toRemove.push(v.netId);
+        continue;
+      }
       if (v.state === VEHICLE_STATE.WRECKED) {
         v.speed = 0;
         v.trafficData = null;
@@ -695,7 +747,15 @@ export class VehicleRegistry {
         if (entry.timer <= 0) {
           // Wait rather than spawning on top of another vehicle occupying the bay.
           const blocked = this.getNearbyObstacles(entry.x, entry.z, 3.2, entry.replaceNetId || 0)
-            .some((obs) => Math.hypot(obs.x - entry.x, obs.z - entry.z) < 3.0);
+            .some((obs) => {
+              const dx = obs.x - entry.x, dz = obs.z - entry.z;
+              if (Math.hypot(dx, dz) >= 3) return false;
+              // Adjacent parallel stalls can be closer than the search radius.
+              const lateral = Math.abs(dx * Math.cos(entry.heading) - dz * Math.sin(entry.heading));
+              const angle = obs.heading - entry.heading;
+              const extent = obs.halfW * Math.abs(Math.cos(angle)) + obs.halfD * Math.abs(Math.sin(angle));
+              return lateral < getVehicleSpec(entry.modelId).radius * .72 + extent + .15;
+            });
           if (blocked) {
             entry.timer = 2;
             continue;
@@ -746,6 +806,8 @@ export class VehicleRegistry {
   serializeHot(v) {
     return {
       n: v.netId,
+      rv: v.repairVersion,
+      wash: v.washLeft ? round2(v.washLeft) : undefined,
       sm: v.storyScripted || undefined,
       x: round2(v.x),
       z: round2(v.z),

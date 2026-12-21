@@ -7,9 +7,10 @@ import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
 import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
 import { landParts } from "./island-map-schema.js";
-import { landHeight, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
+import { landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { getSidewalkSpec } from "./road-network.js";
+import { sampleWalkway } from "./island-walks.js";
 import { getHarborAsset } from "./rust-harbor.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
@@ -903,6 +904,7 @@ function splitFenceRuns(runs) {
         pieces.push({
           id: `fence:${pieces.length + 1}`, a: at(i / count), b: at((i + 1) / count),
           kind: run.kind, height: run.kind === "wall" ? .9 : 1.05,
+          ...(run.color ? { color: run.color } : {}),
           owners: run.owners, shared: !!run.key, seed: hashString(run.owners.join("|") + ":" + i),
         });
       }
@@ -922,7 +924,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   }
   const usedOverrides = new Set();
 
-  const land = map?.terrain?.polygon?.length >= 3 ? cleanParts(landParts(map.terrain)) : legacyLand(map);
+  const land = getCustomIslandPolygon(map) ? cleanParts(landParts(map.terrain)) : legacyLand(map);
   const roadLayout = options.roadLayout || getRoadLayout(map);
   const sampledRoads = roadLayout.sampledRoads || [];
   const roadMargin = Number.isFinite(options.roadMargin) ? options.roadMargin : 0.25;
@@ -1429,6 +1431,12 @@ function computeGround(map, options, extraSites, overrides, signature) {
 
   // ---- walkways / fence openings -----------------------------------------
   const openingPolygons = [];
+  // Public coastal walks are open passage, not part of private lot fences.
+  for (const walk of map.terrain?.walkways || []) {
+    if (walk.surface !== "promenade") continue;
+    const ribbon = roadRibbon(sampleWalkway(walk.points), walk.width / 2 + 0.24);
+    if (ribbon) openingPolygons.push([[ribbon]]);
+  }
   for (const surface of surfaces) {
     if (!surface.allowed?.length) continue;
     if (surface.role === "walkway" || /walk|drive|porch-walk|guestpair|lotwalk/i.test(String(surface.entry.id))) {

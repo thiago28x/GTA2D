@@ -1,7 +1,8 @@
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
-import { stepSeaplane } from "./seaplane-physics.js";
+import { isPlaneVehicle, stepPlane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
+import { canDisplaceOffshore } from "./offshore-limit.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
   maxSpeed: 26,
@@ -190,7 +191,8 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   // escape around the contact.
   const safe = (x, z, radius) => canMoveTo(x, z, colliders, radius, 0, map, { allowWater: true });
   const trySeparation = (ax, az, bx, bz) => {
-    if (!safe(ax, az, radA) || !safe(bx, bz, radB)) return false;
+    if (!canDisplaceOffshore(map, a, ax, az) || !canDisplaceOffshore(map, b, bx, bz) ||
+        !safe(ax, az, radA) || !safe(bx, bz, radB)) return false;
     a.x = ax;
     a.z = az;
     b.x = bx;
@@ -328,8 +330,8 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
  * Mutates state.x, state.z, state.heading, and state.speed in place.
  */
 export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC, map = null) {
-  if (spec?.id === "seaplane") {
-    return stepSeaplane(state, input, dt, colliders, spec, map);
+  if (isPlaneVehicle(spec)) {
+    return stepPlane(state, input, dt, colliders, spec, map);
   }
   if (spec?.id === "helicopter") {
     return stepHelicopter(state, input, dt, colliders, spec, map);

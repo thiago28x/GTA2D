@@ -266,6 +266,46 @@ export function createHedgeRow(length = 3.0) {
   return group;
 }
 
+const sawgrassMat = createPixelMaterial("#ffffff", { vertexColors: true, side: THREE.DoubleSide });
+const sawgrassLeaf = ["#465728", "#5d6c36", "#798346", "#8b8545", "#a29857"].map(hex => new THREE.Color(hex));
+
+// One mesh, 60 triangles, no texture, no shadow pass. Folded blades spread
+// visibly in plan view as well as at water level, unlike vertical reeds.
+export function createMarshSawgrass(seed = 1) {
+  let state = seed >>> 0;
+  const rand = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const points = [], colors = [], indices = [];
+  for (let i = 0; i < 15; i++) {
+    const phase = i * 2.399963 + rand() * 0.7;
+    const dx = Math.cos(phase), dz = Math.sin(phase);
+    const root = rand() * 0.56;
+    const bent = 0.46 + rand() * 0.94;
+    const height = 0.46 + rand() * 0.90;
+    const width = 0.04 + rand() * 0.085;
+    const color = sawgrassLeaf[Math.floor(rand() * sawgrassLeaf.length)];
+    const index = points.length / 3;
+    const vertex = (forward, y, cross, shade) => {
+      points.push(dx * forward - dz * cross, y, dz * forward + dx * cross);
+      colors.push(color.r * shade, color.g * shade, color.b * shade);
+    };
+    vertex(root, 0.015, 0, 0.63);
+    vertex(root + bent * 0.38, height * 0.70, -width, 0.87);
+    vertex(root + bent * 0.30, height * 0.76, 0, 1.04);
+    vertex(root + bent * 0.41, height * 0.68, width, 0.81);
+    vertex(root + bent, height, width * 0.25, 1.13);
+    indices.push(index, index + 1, index + 2, index, index + 2, index + 3,
+      index + 1, index + 4, index + 2, index + 2, index + 4, index + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const plant = new THREE.Mesh(geo, sawgrassMat);
+  plant.receiveShadow = true;
+  return plant;
+}
+
 let harborPlants;
 export function createHarborPlant(type, seed) {
   if(!harborPlants){

@@ -45,7 +45,7 @@ export class MissionMarker {
     if (this.passenger?.presetId === presetId && this.passenger?.name === name) return;
     this._removePassenger();
     const built = buildNpc(presetId);
-    const tag = createNameTag(name, { y: 2.05, color: "#ffc61a" });
+    const tag = createNameTag(name, { y: 2.05, color: "#ffc61a", maxDist: 16 });
     built.group.add(tag);
     built.group.visible = false;
     this.scene.add(built.group);

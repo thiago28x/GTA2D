@@ -3,7 +3,9 @@
 import * as THREE from "three";
 import { afterhoursDecalCanvas, paintAfterhoursDecal } from "../afterhours-decal-painter.js";
 import { PROFILES } from "./profiles.js";
+import { MOONLIGHT, MOONLIGHT_WING } from "../../shared/moonlight.js";
 import { addSignature } from "./signatures.js";
+import { addMoonlightHood, moonlightTopHeight, MOONLIGHT_HOOD_RAIL } from "./moonlight-deck.js";
 
 const {clamp,lerp}=THREE.MathUtils;
 const sample=(rows,x)=>{
@@ -21,11 +23,15 @@ const add=(group,geometry,material,pos=[0,0,0])=>{
   const obj=new THREE.Mesh(geometry,material);
   obj.position.set(...pos);group.add(obj);return obj;
 };
-function surface(group,material,us,vs,point,texture=(u,v)=>[u,v]){
+function surface(group,material,us,vs,point,texture=(u,v)=>[u,v],flip=false){
   const pos=[],uv=[],ix=[],nx=us.length;
   for(const [j,v] of vs.entries())for(const [i,u] of us.entries()){
     pos.push(...point(u,v));uv.push(...texture(u,v));
-    if(i&&j){const q=j*nx+i;ix.push(q-nx-1,q-nx,q,q-nx-1,q,q-1);}
+    if(i&&j){
+      const q=j*nx+i;
+      if(flip)ix.push(q-nx-1,q,q-nx,q-nx-1,q-1,q);
+      else ix.push(q-nx-1,q-nx,q,q-nx-1,q,q-1);
+    }
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
@@ -33,7 +39,7 @@ function surface(group,material,us,vs,point,texture=(u,v)=>[u,v]){
   g.setIndex(ix);g.computeVertexNormals();
   return add(group,g,material);
 }
-function polygon(group,material,coords,map) {
+function polygon(group,material,coords,map,maxSpan=.121,flip=false) {
   const shape=coords.map(([x,y])=>new THREE.Vector2(x,y));
   const geometry=new THREE.BufferGeometry();
   // A single chord across a curved bumper cuts through the outer skin.
@@ -41,8 +47,9 @@ function polygon(group,material,coords,map) {
   const points=[];
   const mid=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
   function face(a,b,c) {
-    if(Math.max(a[0],b[0],c[0])-Math.min(a[0],b[0],c[0])<.121){
-      points.push(...map(...a),...map(...b),...map(...c));
+    if(Math.max(a[0],b[0],c[0])-Math.min(a[0],b[0],c[0])<maxSpan){
+      if(flip)points.push(...map(...a),...map(...c),...map(...b));
+      else points.push(...map(...a),...map(...b),...map(...c));
       return;
     }
     const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
@@ -53,10 +60,12 @@ function polygon(group,material,coords,map) {
   geometry.computeVertexNormals();
   return add(group,geometry,material);
 }
-function trimLine(group,material,points,r=.008,loop=false){
+function trimLine(group,material,points,r=.008,loop=false,road=false){
   const path=new THREE.CatmullRomCurve3(points.map(x=>new THREE.Vector3(...x)),loop,"catmullrom",.08);
-  return add(group,new THREE.TubeGeometry(path,Math.max(4,points.length*2),r,6,loop),material);
+  return add(group,new THREE.TubeGeometry(path,Math.max(4,points.length*(road?1:2)),r,road?4:6,loop),material);
 }
+const roadLine=(group,material,points,r,loop)=>trimLine(group,material,points,r,loop,true);
+
 // Batch rigid parts with like materials; lamp materials remain individually switchable.
 // Never flatten a sprung group into the wheels or a pop-up lamp into the hood.
 function batch(group){
@@ -112,7 +121,7 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
   }[p.family];
   // Directional vinyls keep canvas-right at the nose on both flanks, so
   // bolts and the itasha racer face forward instead of mirroring to the tail.
-  const forwardBolt=o.vinyl==="arc-flash"||o.vinyl==="itasha-ember";
+  const forwardBolt=["arc-flash","itasha-ember","tora-tiger","plasma-surge","sakura-wink","teal-diva","ghost-maid","straw-captain"].includes(o.vinyl);
   const pairedSides=offsetBadge&&["afterhours","sunset","checker"].includes(o.vinyl)||forwardBolt&&Boolean(decal);
   const [badgeX,badgeY,badgeRadius]=offsetBadge??[0,(shoulder+rocker)/2,Math.min(.158,(shoulder-rocker)*.43)];
   const sidePanel={name:"side",width,length,
@@ -184,11 +193,12 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
     roof:deckPaint("roof",p.cab[p.roof[0]][0],p.cab[p.roof[1]][0])};
 }
 
-function makeBody(shape,p,o,materials){
+function makeBody(shape,p,o,materials,road=false){
   const {body,paint,trim,rubber,glass,chrome,accent}=shape;
   const {stations,cab}=p;
   const tail=stations[0][0], nose=stations.at(-1)[0], length=nose-tail;
   const section=x=>sample(stations,x), breadth=x=>section(x)[1];
+  const line=road?roadLine:trimLine;
   const arches=p.axles.map(([x,r])=>({x,y:r,r:r+.035,outer:r+.062}));
   const clearance=x=>{
     let base=p.lip;
@@ -199,9 +209,17 @@ function makeBody(shape,p,o,materials){
     return base;
   };
   // The end rounding is shared with the fascia coordinate system, including corner lights.
-  function longitudinal(x,t){
+  function longitudinal(x,t,y){
     const sign=Math.sign(x), fade=clamp((.42-(length/2-Math.abs(x)))/.42,0,1);
-    return x-sign*p.radius*Math.pow(Math.abs(t),3.5)*fade;
+    const corner=sign*p.radius*Math.pow(Math.abs(t),3.5)*fade;
+    // Pull the rocker below the nose and rear deck inward without cutting
+    // off the green bumper shoulders or changing the wheelbase.
+    let roll=0;
+    if(p.family==="moonlight"&&y!==undefined){
+      const lower=1-clamp((y-p.lip)/.222,0,1);
+      roll=sign*(sign>0?.114:.082)*lower*lower*fade;
+    }
+    return x-corner-roll;
   }
   function fender(x){
     return p.flare*Math.max(...arches.map(w=>Math.exp(-Math.pow((x-w.x)/.45,2))));
@@ -209,110 +227,144 @@ function makeBody(shape,p,o,materials){
   function side(x,y,s,offset=0){
     const [,w,h]=section(x), shoulder=Math.max(h,clearance(x)+.016);
     const bevel=clamp((.25-y)/.145,0,1);
-    return [longitudinal(x,1),y,s*(w-.027*bevel+.005*Math.sin(clamp(y/shoulder,0,1)*Math.PI)+offset)];
+    return [longitudinal(x,1,y),y,s*(w-.027*bevel+.005*Math.sin(clamp(y/shoulder,0,1)*Math.PI)+offset)];
   }
   function deck(x,t,offset=0){
     const [,w,h,center]=section(x), edge=Math.max(h,clearance(x)+.016);
+    if(p.family==="moonlight"&&x>=MOONLIGHT_HOOD_RAIL[0][0]){
+      const worldX=longitudinal(x,t);
+      return [worldX,moonlightTopHeight(x,worldX,t,w,edge)+offset,w*t];
+    }
     const a=Math.abs(t);
     const crest=Math.max(edge+.015,lerp(center,edge,.66)+.033)+fender(x);
     const height=sample([[0,center+.012],[.43,center+.006],[.68,lerp(center,crest,.68)],[.82,crest],[.936,lerp(crest,edge,.38)],[1,edge]],a)[1];
     return [longitudinal(x,t),height+offset,w*t];
   }
-  const xs=sorted([...stations.map(r=>r[0]),...steps(tail,nose,40),...arches.flatMap(w=>[
-    w.x-w.r-.001,w.x+w.r+.001,...steps(0,Math.PI,24).map(a=>w.x+w.r*Math.cos(a)),
-  ]),cab[0][0],cab.at(-1)[0]]);
+  const endWidth=(x,y)=>p.family==="moonlight"?side(x,y,1)[2]:breadth(x);
+  const glassStart=cab[0][0], cabEnd=cab.at(-1)[0], glassEnd=p.cowlX??cabEnd;
+  const xs=sorted([...stations.map(r=>r[0]),...steps(tail,nose,road?18:40),...arches.flatMap(w=>[
+    w.x-w.r-.001,w.x+w.r+.001,...steps(0,Math.PI,road?10:24).map(a=>w.x+w.r*Math.cos(a)),
+  ]),glassStart,cabEnd,glassEnd]);
   for(const s of [-1,1]){
     const farSide=s===-1&&materials.farSide;
-    surface(body,farSide||materials.side,xs,[0,.08,.41,.84,1],(x,t)=>{
+    surface(body,farSide||materials.side,xs,road?[0,.52,1]:[0,.08,.41,.84,1],(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1];
       return side(x,lerp(y0,top,t),s);
     },(x,t)=>{
       const y0=clearance(x),top=deck(x,s)[1], y=lerp(y0,top,t);
       const u=(x-tail)/length;return [s===1||farSide||materials.forwardBolt?u:1-u,(y-p.lip)/(.71-p.lip)];
-    });
+    },s<0);
     // A dark return around each cut-out makes the opening read as a recess, not a decal.
     for(const w of arches){
-      const angles=steps(0,Math.PI,24);
+      const angles=steps(0,Math.PI,road?10:24);
       const archPoint=(a,offset=0,dr=0)=>side(w.x+(w.r+dr)*Math.cos(a),w.y+(w.r+dr)*Math.sin(a),s,offset);
-      surface(body,rubber,angles,[0,1],(a,t)=>archPoint(a,-.236*t));
-      const wide=o.kit==="wide", lip=wide?.081:.016;
-      surface(body,wide?accent:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*(wide?.053:.019)));
-      trimLine(body,trim,angles.map(a=>archPoint(a,lip)),wide?.011:.006);
+      surface(body,rubber,angles,[0,1],(a,t)=>{
+        const point=archPoint(a,-.236*t);
+        // Tuck the front liner under Moonlight's low hood instead of
+        // stretching it horizontally into the stamping above the inner tire.
+        if(p.family==="moonlight"&&w.x>0)point[1]-=.108*t*Math.sin(a);
+        return point;
+      },undefined,s<0);
+      const wide=o.kit==="wide", gulf=p.family==="gulf";
+      const lip=wide?.081:gulf?.03:.016;
+      const width=wide?.053:gulf?.047:.019;
+      surface(body,wide?accent:gulf?trim:paint,angles,[0,.5,1],(a,t)=>archPoint(a,lerp(lip,.002,t),t*width),undefined,s>0);
+      if(!road)trimLine(body,trim,angles.map(a=>archPoint(a,lip)),wide?.011:.006);
       if(wide)for(const a of angles.filter((_,i)=>i%4===0)){
         const bolt=add(body,new THREE.SphereGeometry(.01,6,4),chrome,archPoint(a,lip+.003,.006));
         bolt.scale.z=.59;
       }
     }
   }
-  const ts=[-1,-.936,-.82,-.68,-.43,-.25,0,.25,.43,.68,.82,.936,1];
-  const glassStart=cab[0][0], glassEnd=cab.at(-1)[0];
+  const ts=road?[-1,-.82,-.43,0,.43,.82,1]:[-1,-.936,-.82,-.68,-.43,-.25,0,.25,.43,.68,.82,.936,1];
   for(const [a,b,surfacePaint] of [[tail,glassStart,materials.deck],[glassStart,glassEnd,paint],[glassEnd,nose,materials.hood]]){
     const slice=xs.filter(x=>x>=a-.00001&&x<=b+.00001);
-    surface(body,surfacePaint,slice,ts,(x,t)=>deck(x,t),(x,t)=>[(t+1)/2,(x-a)/(b-a)]);
+    const uv=(x,t)=>[(t+1)/2,(x-a)/(b-a)];
+    if(p.family==="moonlight"&&a===glassEnd){
+      const outer=sorted([...slice,...MOONLIGHT_HOOD_RAIL.map(([x])=>x)]);
+      addMoonlightHood(body,surfacePaint,trim,deck,surface,outer,uv);
+    } else {
+      surface(body,surfacePaint,slice,ts,deck,uv,true);
+    }
   }
   for(const s of [-1,1]){
     const x=s>0?nose:tail;
-    surface(body,paint,ts,[0,.25,.78,1],(t,v)=>{
-      const [px,top,pz]=deck(x,t);
-      return [px,lerp(p.lip,top,v),pz];
-    });
-    const lower=ts.map(t=>[longitudinal(x,t),p.lip,t*breadth(x)]);
-    trimLine(body,trim,lower,.016);
+    surface(body,paint,ts,p.family==="moonlight"?[0,.12,.32,.55,.76,.90,1]:[0,.25,.78,1],(t,v)=>{
+      const [,top]=deck(x,t);
+      const y=lerp(p.lip,top,v);
+      return [longitudinal(x,t,y),y,t*endWidth(x,y)];
+    },undefined,s>0);
+    const lower=ts.map(t=>[longitudinal(x,t,p.lip),p.lip,t*endWidth(x,p.lip)]);
+    line(body,trim,lower,p.family==="moonlight"?.009:.016);
   }
   add(body,new THREE.BoxGeometry(length-.1,.038,.89),rubber,[0,p.lip+.019,0]);
   const roofStart=cab[p.roof[0]][0], roofEnd=cab[p.roof[1]][0];
   const belt=(x)=>Math.max(section(x)[3],section(x)[2]-.015)+.007;
+  const canopyEdgeDrop=(x,h)=>p.family==="moonlight"?Math.min(.023,Math.max(0,h-belt(x))*.75):.025;
   const canopy=(x,t,rise=0)=>{
     const [,height,half]=sample(cab,x);
     const top=Math.max(height,belt(x)+.008);
-    return [x,top-.025*t*t+rise,t*half];
+    return [x,top-canopyEdgeDrop(x,height)*t*t+rise,t*half];
   };
   function windowPoint(x,q,s,offset=0){
     const [,h,w]=sample(cab,x);
-    const a=belt(x),b=Math.max(h,a+.008)-.025;
+    const a=belt(x),b=Math.max(h,a+.008)-canopyEdgeDrop(x,h);
     return [x,lerp(a,b,q),s*(lerp(breadth(x)*.874,w,q)+offset)];
   }
   for(const [a,b,m] of [[glassStart,roofStart,glass],[roofStart,roofEnd,materials.roof],[roofEnd,glassEnd,glass]]){
+    if(a===roofEnd && p.cowlX!=null){
+      // The Countash cowl dips between the fenders, ahead of the A-pillars.
+      const across=[-1,-.92,-.83,-.73,-.54,-.31,0,.31,.54,.73,.83,.92,1];
+      const base=t=>{
+        const x=lerp(glassEnd,cabEnd,Math.max(0,(Math.abs(t)-.54)/.46));
+        return deck(x,t*cab.at(-1)[2]/breadth(x),.003);
+      };
+      surface(body,glass,[0,1],across,(v,t)=>v?base(t):canopy(roofEnd,t),undefined,true);
+      line(body,trim,across.map(t=>canopy(roofEnd,t,.004)),.012);
+      line(body,trim,across.map(base),.007);
+      continue;
+    }
     const cx=sorted([...cab.map(r=>r[0]).filter(x=>x>=a&&x<=b),...steps(a,b,8)]);
-    surface(body,m,cx,[-1,-.73,-.31,0,.31,.73,1],(x,u)=>canopy(x,u),(x,t)=>[(t*sample(cab,x)[2]/breadth(x)+1)*.5,(x-a)/(b-a)]);
+    surface(body,m,cx,[-1,-.73,-.31,0,.31,.73,1],(x,u)=>canopy(x,u),(x,t)=>[(t*sample(cab,x)[2]/breadth(x)+1)*.5,(x-a)/(b-a)],true);
     if(m===glass){
-      for(const x of [a,b])trimLine(body,trim,steps(-1,1,10).map(t=>canopy(x,t,.004)),.012);
+      for(const x of [a,b])line(body,trim,steps(-1,1,10).map(t=>canopy(x,t,.004)),.012);
     }
   }
   for(const s of [-1,1]){
-    const cg=sorted([...cab.map(r=>r[0]),...steps(glassStart,glassEnd,22),p.pillar]);
-    surface(body,glass,cg,[0,.54,1],(x,q)=>windowPoint(x,q,s));
-    surface(body,paint,cg,[0,1],(x,q)=>q?windowPoint(x,0,s):deck(x,s*.93));
+    const cg=sorted([...cab.map(r=>r[0]),...steps(glassStart,cabEnd,22),p.pillar]);
+    surface(body,glass,cg,[0,.54,1],(x,q)=>windowPoint(x,q,s),undefined,s<0);
+    surface(body,paint,cg,[0,1],(x,q)=>q?windowPoint(x,0,s):deck(x,s*.93),undefined,s<0);
     const lower=cg.map(x=>windowPoint(x,0,s,.004));
     const rail=cg.map(x=>windowPoint(x,1,s,.003));
-    trimLine(body,trim,lower,.013);trimLine(body,paint,rail,.024);
+    line(body,trim,lower,p.family==="moonlight"?.009:.013);
+    line(body,paint,rail,p.family==="moonlight"?.016:.024);
     const blackRoof=["comet","chirp"].includes(p.family);
-    trimLine(body,blackRoof?trim:paint,cg.filter(x=>x<=roofStart).map(x=>windowPoint(x,.89,s,.004)),.031);
-    trimLine(body,trim,[windowPoint(p.pillar,0,s,.007),windowPoint(p.pillar+.028,1,s,.008)],p.family==="impaled"?.009:.017);
+    trimLine(body,blackRoof?trim:paint,cg.filter(x=>x<=roofStart).map(x=>windowPoint(x,.89,s,.004)),p.family==="moonlight"?.019:.031);
+    trimLine(body,trim,[windowPoint(p.pillar,0,s,.007),windowPoint(p.pillar+.028,1,s,.008)],p.family==="impaled"?.009:p.family==="gulf"?.036:.017);
     if(p.family==="impaled"||p.family==="muscle"){
-      trimLine(body,chrome,rail.map(([x,y,z])=>[x,y-.01,z+s*.016]),.009);
-      trimLine(body,chrome,lower,.009);
+      line(body,chrome,rail.map(([x,y,z])=>[x,y-.01,z+s*.016]),.009);
+      line(body,chrome,lower,.009);
     }
     const [d0,d1]=p.door;
     const y0=section(d0)[2]-.025, y1=section(d1)[2]-.019;
     const bottom=p.lip+.092;
-    trimLine(body,trim,[[d0,y0],[d0-.039,.437],[d0-.031,bottom+.072],[d0+.029,bottom],[d1-.12,bottom],[d1-.065,bottom+.04],[d1-.023,.444],[d1,y1]].map(([x,y])=>side(x,y,s,.006)),.004);
+    line(body,trim,[[d0,y0],[d0-.039,.437],[d0-.031,bottom+.072],[d0+.029,bottom],[d1-.12,bottom],[d1-.065,bottom+.04],[d1-.023,.444],[d1,y1]].map(([x,y])=>side(x,y,s,.006)),.004);
     const handle=side(d0+.129,y0-.071,s,.013);
     add(body,new THREE.BoxGeometry(.112,.021,.016),p.family==="impaled"?chrome:trim,handle);
     const mx=d1-.025, my=belt(mx)+.038,mz=s*(breadth(mx)+.057);
-    trimLine(body,trim,[[mx,my-.012,s*breadth(mx)*.855],[mx+.017,my+.026,mz]],.015);
+    line(body,trim,[[mx,my-.012,s*breadth(mx)*.855],[mx+.017,my+.026,mz]],.015);
     const shell=add(body,new THREE.SphereGeometry(1,10,6),["tofu","comet"].includes(p.family)?trim:paint,[mx,my+.035,mz]);
-    shell.scale.set(.057,.046,.083);
+    shell.scale.set(.057,p.family==="moonlight"?.036:.046,p.family==="moonlight"?.073:.083);
     const face=add(body,new THREE.SphereGeometry(1,12,6),chrome,[mx-.045,my+.035,mz]);
     face.scale.set(.011,.032,.064);
     const innerA=arches[0].x+arches[0].r,innerB=arches[1].x-arches[1].r;
     const rock=steps(innerA,innerB,10);
-    surface(body,trim,rock,[0,1],(x,v)=>side(x,p.lip+.012+v*.039,s,.008+v*.009));
+    surface(body,trim,rock,[0,1],(x,v)=>side(x,p.lip+.012+v*.039,s,.008+v*.009),undefined,s<0);
     if(o.accent!=="stock"||p.family==="comet"){
-      trimLine(body,accent,rock.map(x=>side(x,p.lip+.044,s,.021)),.009);
+      line(body,accent,rock.map(x=>side(x,p.lip+.044,s,.021)),.009);
     }
   }
-  Object.assign(shape,{tail,nose,deck,breadth,section,side,canopy,windowPoint,glassStart,glassEnd});
+  Object.assign(shape,{tail,nose,deck,breadth,section,side,canopy,windowPoint,glassStart,glassEnd,longitudinal,endWidth});
 }
 
 // Rounded tread, a recessed brake disc and a real spoke face replace the tiny
@@ -369,6 +421,27 @@ export function buildShowWheels(root,p,o,styles){
   return moving;
 }
 
+function addMoonlightWing(shape) {
+  const wing=new THREE.Group();
+  wing.name="Moonlight GT wing";
+  shape.body.add(wing);
+  const x=-1.746, wide=.744;
+  const deckY=shape.deck(x,.58)[1], y=deckY+.303;
+  const foil=color("#252e31",{roughness:.38,metalness:.36});
+  const alloy=color("#a1aaab",{roughness:.38,metalness:.62});
+  const dark=color("#1c2326",{roughness:.55});
+  const blade=add(wing,new THREE.BoxGeometry(.262,.039,wide*2),foil,[x-.027,y,0]);
+  blade.rotation.z=-.11;
+  add(wing,new THREE.BoxGeometry(.018,.018,wide*1.91),alloy,[x+.104,y+.002,0]);
+  for(const s of [-1,1]){
+    const z=s*.422;
+    add(wing,new THREE.BoxGeometry(.172,.025,.084),dark,[x,deckY+.005,z]);
+    trimLine(wing,alloy,[[x+.046,deckY+.013,z],[x-.064,y-.021,z]],.030);
+    trimLine(wing,alloy,[[x-.050,deckY+.013,z],[x+.042,y-.018,z]],.017);
+    polygon(wing,dark,[[-.169,-.058],[-.171,.044],[-.093,.073],[.123,.042],[.145,-.035],[.113,-.054]],
+      (u,v)=>[x+u,y+v,s*(wide+.006)],undefined,s<0);
+  }
+}
 function afterMarket(shape,p,o){
   const {body,deck,side,nose,tail,trim,paint,accent,breadth,glassEnd,glassStart}=shape;
   const sides=[-1,1];
@@ -381,9 +454,9 @@ function afterMarket(shape,p,o){
       const y=p.lip+.022;
       const tip=steps(-1,1,18).map(t=>[x+s*(splitter-p.radius*Math.abs(t)**3.5),y,width*t]);
       trimLine(body,accent,tip,.018);
-      surface(body,trim,steps(-1,1,18),[-.235,splitter],(t,u)=>[x+s*(u-p.radius*Math.abs(t)**3.5),y,width*t]);
+      surface(body,trim,steps(-1,1,18),[-.235,splitter],(t,u)=>[x+s*(u-p.radius*Math.abs(t)**3.5),y,width*t],undefined,s<0);
       const a=p.axles[0][0]+p.axles[0][1]+.028,b=p.axles[1][0]-p.axles[1][1]-.028;
-      surface(body,trim,steps(a,b,7),[0,1],(t,v)=>side(t,p.lip+v*.076,s,lerp(extra,.022,v)));
+      surface(body,trim,steps(a,b,7),[0,1],(t,v)=>side(t,p.lip+v*.076,s,lerp(extra,.022,v)),undefined,s<0);
       trimLine(body,accent,steps(a,b,7).map(t=>side(t,p.lip+.006,s,extra)),.011);
       if(o.kit==="track"){
         add(body,new THREE.BoxGeometry(.26,.123,.018),trim,[nose-.14,y+.056,s*width]);
@@ -395,7 +468,7 @@ function afterMarket(shape,p,o){
   if(o.hood==="vents"){
     for(const s of sides){
       const panel=(x,t,h)=>deck(x,s*t,h);
-      surface(body,trim,steps(hx-.15,hx+.15,6),[.18,.39],(x,t)=>panel(x,t,.016));
+      surface(body,trim,steps(hx-.15,hx+.15,6),[.18,.39],(x,t)=>panel(x,t,.016),undefined,s>0);
       for(const x of steps(hx-.117,hx+.117,4))trimLine(body,accent,[panel(x,.192,.026),panel(x,.377,.026)],.009);
     }
   }
@@ -403,8 +476,12 @@ function afterMarket(shape,p,o){
     const high=deck(hx-.19,0)[1]+.103;
     surface(body,accent,[hx-.204,hx+.17],[-1,-.873,.873,1],(x,t)=>[
       x,Math.abs(t)===1?deck(x,t*.22)[1]+.003:high+(x-hx)*.052,t*.197,
-    ]);
+    ],undefined,true);
     add(body,new THREE.BoxGeometry(.02,.074,.317),trim,[hx+.164,high-.039,0]);
+  }
+  if (p.family==="moonlight") {
+    if (o.wing===MOONLIGHT_WING[0]) addMoonlightWing(shape);
+    return;
   }
   const stock=o.wing==="stock",stockWing=["nine","skyline","countash"].includes(p.family);
   if(!stock||stockWing){
@@ -480,7 +557,28 @@ const STOCK_SHOW_SETUP = Object.freeze({ options: Object.freeze({
 }), number:"9" });
 
 // The Cars Viewer renders the same coachwork as a factory build in the shop.
-export function buildStockShowCar(id, { color = null, lights = true, decal = null } = {}) {
+// The road model shares the shop silhouette and lamp shapes but doesn't
+// build the canvas vinyl atlases, showroom wheels, or full tessellation.
+export function buildMoonlightRoadBody(body, ctx, carWheels) {
+  const p=PROFILES.moonlight;
+  const styles={paint:ctx.color??p.paint,accent:p.accent,glass:"#243847",lens:"#fff1c8"};
+  const options={...STOCK_SHOW_SETUP.options,wing:ctx.wing};
+  const paint=color(styles.paint,{roughness:.52,metalness:.13});
+  const accent=color(p.accent),chrome=color("#c6d0d3"),trim=color("#20272e");
+  const rubber=color("#141923"),glass=color(styles.glass,{roughness:.27,metalness:.16});
+  const shape={body,paint,accent,chrome,trim,rubber,glass};
+  makeBody(shape,p,options,{side:paint,roof:paint,hood:paint,deck:paint},true);
+    const facet=(group,material,coords,map,_maxSpan,flip)=>polygon(group,material,coords,map,.188,flip);
+  ctx.lights=addSignature(shape,p,options,styles,null,{add,ink,color,trimLine:roadLine,surface,polygon:facet,steps});
+  ctx.lights(false);
+  afterMarket(shape,p,options);
+  batch(body);
+  body.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
+  carWheels(body,ctx.wheels,ctx.textures,{rearX:p.axles[0][0],frontX:p.axles[1][0],
+    z:.709,r:p.axles[0][1],width:.194,rim:p.rim});
+}
+
+export function buildStockShowCar(id, { color = null, lights = true, decal = null, wing = "stock" } = {}) {
   if (!Object.hasOwn(PROFILES, id)) return null;
   const p = PROFILES[id];
   const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 48;
@@ -489,7 +587,7 @@ export function buildStockShowCar(id, { color = null, lights = true, decal = nul
   ctx.fillStyle = "#253338"; ctx.font = "bold 22px monospace"; ctx.textAlign = "center";
   ctx.fillText("VICE", 64, 32);
   const plate = new THREE.CanvasTexture(canvas); plate.colorSpace = THREE.SRGBColorSpace;
-  const setup=decal ? { ...STOCK_SHOW_SETUP, options:{...STOCK_SHOW_SETUP.options,decal} } : STOCK_SHOW_SETUP;
+  const setup={...STOCK_SHOW_SETUP, options:{...STOCK_SHOW_SETUP.options,decal,wing:id===MOONLIGHT.id&&wing===MOONLIGHT_WING[0]?wing:"stock"}};
   const car = buildShowCar(id, setup, {
     paint:typeof color === "string" && color ? color : p.paint,
     accent:p.accent, rim:p.rim, glass:"#182b43", lens:"#fff1c8",

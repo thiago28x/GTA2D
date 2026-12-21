@@ -2358,6 +2358,294 @@
             29.32
           ]
         ]
+      ],
+      [
+        [
+          [
+            49,
+            78
+          ],
+          [
+            52,
+            75
+          ],
+          [
+            56,
+            74
+          ],
+          [
+            60,
+            73
+          ],
+          [
+            63,
+            70
+          ],
+          [
+            67,
+            68
+          ],
+          [
+            71,
+            67.8
+          ],
+          [
+            75,
+            68.8
+          ],
+          [
+            79,
+            71
+          ],
+          [
+            85,
+            71.5
+          ],
+          [
+            89,
+            74
+          ],
+          [
+            89.5,
+            76.6
+          ],
+          [
+            86,
+            78.9
+          ],
+          [
+            81,
+            79.4
+          ],
+          [
+            76,
+            77.6
+          ],
+          [
+            71,
+            77.8
+          ],
+          [
+            66,
+            78.9
+          ],
+          [
+            60,
+            81
+          ],
+          [
+            55,
+            81.4
+          ],
+          [
+            51,
+            80.1
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            46.5,
+            92
+          ],
+          [
+            51,
+            90
+          ],
+          [
+            55,
+            88.3
+          ],
+          [
+            61,
+            88.8
+          ],
+          [
+            66,
+            90.2
+          ],
+          [
+            70,
+            90.4
+          ],
+          [
+            75,
+            88.5
+          ],
+          [
+            80,
+            87.9
+          ],
+          [
+            86,
+            88.5
+          ],
+          [
+            91,
+            89.8
+          ],
+          [
+            95.5,
+            92.4
+          ],
+          [
+            96.3,
+            95.5
+          ],
+          [
+            93,
+            97.7
+          ],
+          [
+            88.8,
+            98.6
+          ],
+          [
+            84,
+            97.2
+          ],
+          [
+            79.3,
+            95.8
+          ],
+          [
+            75,
+            96.1
+          ],
+          [
+            70,
+            98
+          ],
+          [
+            65,
+            99.5
+          ],
+          [
+            60,
+            98.3
+          ],
+          [
+            55,
+            97
+          ],
+          [
+            50,
+            96.2
+          ],
+          [
+            47.2,
+            94.5
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            47,
+            109
+          ],
+          [
+            50,
+            106.5
+          ],
+          [
+            54,
+            106
+          ],
+          [
+            58,
+            107.1
+          ],
+          [
+            62,
+            109.3
+          ],
+          [
+            66,
+            111.6
+          ],
+          [
+            71,
+            112.7
+          ],
+          [
+            75,
+            111.5
+          ],
+          [
+            80,
+            108.9
+          ],
+          [
+            85,
+            106.8
+          ],
+          [
+            91,
+            106.5
+          ],
+          [
+            96,
+            107.1
+          ],
+          [
+            100,
+            109.2
+          ],
+          [
+            101.5,
+            111.1
+          ],
+          [
+            99,
+            113.1
+          ],
+          [
+            95,
+            114.4
+          ],
+          [
+            90,
+            114
+          ],
+          [
+            86,
+            114.2
+          ],
+          [
+            81,
+            116.1
+          ],
+          [
+            76,
+            118.6
+          ],
+          [
+            71.4,
+            119.1
+          ],
+          [
+            67,
+            117.6
+          ],
+          [
+            62,
+            116
+          ],
+          [
+            58,
+            114.2
+          ],
+          [
+            53,
+            113.4
+          ],
+          [
+            49,
+            112.8
+          ]
+        ]
       ]
     ],
     "marshTint": [
@@ -2365,6 +2653,12 @@
       62,
       38,
       31
+    ],
+    "backwaterTint": [
+      73,
+      93,
+      35,
+      33
     ],
     "beachStrokes": [
       {
@@ -4596,6 +4890,68 @@
           -49.64,
           -36.972,
           -51.163
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "points": [
+          68.1,
+          68.7,
+          71.5,
+          68.3,
+          71.8,
+          70.3,
+          72.5,
+          73.2,
+          70.7,
+          74.4,
+          67.8,
+          73.95,
+          66.8,
+          72.9,
+          67.9,
+          71.3
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "points": [
+          81.3,
+          90.25,
+          85.9,
+          89.5,
+          89.4,
+          91.35,
+          89.1,
+          93.05,
+          86.1,
+          94.6,
+          81.3,
+          93.7,
+          79.9,
+          92.1
+        ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "points": [
+          48.8,
+          109.65,
+          51.7,
+          109.15,
+          54.35,
+          109.25,
+          55.8,
+          110.4,
+          54.8,
+          111.8,
+          52.5,
+          112.1,
+          49.35,
+          111.55
         ]
       }
     ],
@@ -7243,7 +7599,7 @@
     {
       "id": "lot-07-market-6101",
       "source": "default",
-      "name": "Boat Shed #6101",
+      "name": "Commercial #6101",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -7411,7 +7767,7 @@
     {
       "id": "lot-08-bait-3102",
       "source": "default",
-      "name": "Roadside \"BOATS\" #3102",
+      "name": "Roadside \"FRUIT\" #3102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -7789,7 +8145,7 @@
     {
       "id": "lot-11-tacos-3110",
       "source": "default",
-      "name": "Roadside \"BAIT\" #3110",
+      "name": "Roadside \"FISH\" #3110",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8363,7 +8719,7 @@
     {
       "id": "lot-16-diner-6102",
       "source": "default",
-      "name": "Boat Shed #6102",
+      "name": "Commercial #6102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8531,7 +8887,7 @@
     {
       "id": "lot-17-surf-6103",
       "source": "default",
-      "name": "Boat Shed #6103",
+      "name": "Commercial #6103",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8699,7 +9055,7 @@
     {
       "id": "lot-18-juice-4109",
       "source": "default",
-      "name": "Roadside \"CAFE\" #4109",
+      "name": "Roadside \"BOATS\" #4109",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -9357,7 +9713,7 @@
     {
       "id": "lot-23-cottage-2104",
       "source": "default",
-      "name": "Porch Cottage #2104",
+      "name": "Farmhouse #2104",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -9707,7 +10063,7 @@
     {
       "id": "lot-27-stilt-2106",
       "source": "default",
-      "name": "Coastal Stilt #2106",
+      "name": "Bayou Cabin #2106",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -9791,7 +10147,7 @@
     {
       "id": "lot-28-boats-6202",
       "source": "default",
-      "name": "Boat Shed #6202",
+      "name": "Commercial #6202",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10127,7 +10483,7 @@
     {
       "id": "lot-31-stilt-5102",
       "source": "default",
-      "name": "Coastal Stilt #5102",
+      "name": "Bayou Cabin #5102",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10211,7 +10567,7 @@
     {
       "id": "lot-32-cottage-5103",
       "source": "default",
-      "name": "Porch Cottage #5103",
+      "name": "Farmhouse #5103",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10309,7 +10665,7 @@
     {
       "id": "lot-33-stilt-5104",
       "source": "default",
-      "name": "Coastal Stilt #5104",
+      "name": "Bayou Cabin #5104",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10393,7 +10749,7 @@
     {
       "id": "lot-34-fish-5202",
       "source": "default",
-      "name": "Roadside \"HONEY\" #5202",
+      "name": "Roadside \"JUICE\" #5202",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -11107,8 +11463,8 @@
     {
       "id": "foliage-shrub-53",
       "source": "default",
-      "name": "Prop 4",
-      "category": "prop",
+      "name": "Foliage 67",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -81.633,
@@ -11121,8 +11477,8 @@
     {
       "id": "foliage-shrub-54",
       "source": "default",
-      "name": "Foliage 67",
-      "category": "foliage",
+      "name": "Prop 4",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -82.581,
@@ -11135,8 +11491,8 @@
     {
       "id": "foliage-shrub-55",
       "source": "default",
-      "name": "Prop 5",
-      "category": "prop",
+      "name": "Foliage 68",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         43.098,
@@ -11149,7 +11505,7 @@
     {
       "id": "foliage-shrub-56",
       "source": "default",
-      "name": "Prop 6",
+      "name": "Prop 5",
       "category": "prop",
       "deleted": true,
       "pos": [
@@ -11163,8 +11519,8 @@
     {
       "id": "foliage-shrub-57",
       "source": "default",
-      "name": "Foliage 68",
-      "category": "foliage",
+      "name": "Prop 6",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -66.916,
@@ -11219,8 +11575,8 @@
     {
       "id": "foliage-shrub-61",
       "source": "default",
-      "name": "Prop 7",
-      "category": "prop",
+      "name": "Foliage 72",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         82.243,
@@ -11233,8 +11589,8 @@
     {
       "id": "foliage-shrub-62",
       "source": "default",
-      "name": "Foliage 72",
-      "category": "foliage",
+      "name": "Prop 7",
+      "category": "prop",
       "deleted": true,
       "pos": [
         49.988,
@@ -11247,8 +11603,8 @@
     {
       "id": "foliage-shrub-63",
       "source": "default",
-      "name": "Prop 8",
-      "category": "prop",
+      "name": "Foliage 73",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -52.147,
@@ -11261,8 +11617,8 @@
     {
       "id": "foliage-shrub-64",
       "source": "default",
-      "name": "Foliage 73",
-      "category": "foliage",
+      "name": "Prop 8",
+      "category": "prop",
       "deleted": true,
       "pos": [
         86.907,
@@ -11289,8 +11645,8 @@
     {
       "id": "foliage-shrub-66",
       "source": "default",
-      "name": "Prop 9",
-      "category": "prop",
+      "name": "Foliage 75",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -32.217,
@@ -11303,8 +11659,8 @@
     {
       "id": "foliage-shrub-67",
       "source": "default",
-      "name": "Foliage 75",
-      "category": "foliage",
+      "name": "Prop 9",
+      "category": "prop",
       "deleted": true,
       "pos": [
         -55.896,
@@ -11317,8 +11673,8 @@
     {
       "id": "foliage-shrub-68",
       "source": "default",
-      "name": "Prop 10",
-      "category": "prop",
+      "name": "Foliage 76",
+      "category": "foliage",
       "deleted": true,
       "pos": [
         -51.647,
@@ -11331,8 +11687,8 @@
     {
       "id": "foliage-shrub-69",
       "source": "default",
-      "name": "Foliage 76",
-      "category": "foliage",
+      "name": "Prop 10",
+      "category": "prop",
       "deleted": true,
       "pos": [
         57.988,
@@ -11430,6 +11786,20 @@
       "id": "foliage-tuft-84",
       "source": "default",
       "name": "Foliage 91",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -63.264,
+        0,
+        -46.462
+      ],
+      "rotY": 5.684,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-85",
+      "source": "default",
+      "name": "Foliage 92",
       "category": "foliage",
       "deleted": true,
       "pos": [
@@ -19226,6 +19596,3057 @@
       "assetType": "house:mobileHome",
       "seed": 52288,
       "roadGen": "mb-lowbank-road|residential"
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-01",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        51.3,
+        0,
+        78.4
+      ],
+      "rotY": 0.475,
+      "scale": 1,
+      "assetType": "marsh-sawgrass",
+      "seed": 49390
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-02",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        54.3,
+        0,
+        76.9
+      ],
+      "rotY": -0.118,
+      "scale": 1.3,
+      "assetType": "marsh-sawgrass",
+      "seed": 75629
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-03",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        57,
+        0,
+        76.1
+      ],
+      "rotY": -0.532,
+      "scale": 1.24,
+      "assetType": "marsh-sawgrass",
+      "seed": 43579
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-04",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.7,
+        0,
+        75.5
+      ],
+      "rotY": 1.084,
+      "scale": 0.83,
+      "assetType": "marsh-sawgrass",
+      "seed": 35049
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-05",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.1,
+        0,
+        74.1
+      ],
+      "rotY": 0.868,
+      "scale": 0.95,
+      "assetType": "rust-reed",
+      "seed": 71255
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-06",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64.5,
+        0,
+        72.1
+      ],
+      "rotY": 2.372,
+      "scale": 1.22,
+      "assetType": "marsh-sawgrass",
+      "seed": 64167
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-07",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        66.1,
+        0,
+        70.1
+      ],
+      "rotY": 2.759,
+      "scale": 1.25,
+      "assetType": "marsh-sawgrass",
+      "seed": 71231
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-08",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.8,
+        0,
+        69.6
+      ],
+      "rotY": 1.879,
+      "scale": 1.13,
+      "assetType": "marsh-sawgrass",
+      "seed": 40384
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-09",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        75.2,
+        0,
+        71.1
+      ],
+      "rotY": -0.549,
+      "scale": 1.2,
+      "assetType": "marsh-sawgrass",
+      "seed": 37531
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-10",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        78.2,
+        0,
+        72.3
+      ],
+      "rotY": -0.534,
+      "scale": 1.06,
+      "assetType": "rust-reed",
+      "seed": 57971
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-11",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        81.2,
+        0,
+        73.2
+      ],
+      "rotY": 0.018,
+      "scale": 1.55,
+      "assetType": "marsh-sawgrass",
+      "seed": 17012
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-12",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84.5,
+        0,
+        73.7
+      ],
+      "rotY": 0.03,
+      "scale": 1.41,
+      "assetType": "marsh-sawgrass",
+      "seed": 32164
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-13",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        87.2,
+        0,
+        75.2
+      ],
+      "rotY": 0.499,
+      "scale": 1.63,
+      "assetType": "marsh-sawgrass",
+      "seed": 65995
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-14",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84.8,
+        0,
+        77.5
+      ],
+      "rotY": -0.068,
+      "scale": 1.53,
+      "assetType": "marsh-sawgrass",
+      "seed": 10281
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-15",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        81.9,
+        0,
+        77.9
+      ],
+      "rotY": 0.535,
+      "scale": 1.25,
+      "assetType": "rust-reed",
+      "seed": 42034
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-16",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        78.9,
+        0,
+        77
+      ],
+      "rotY": -2.778,
+      "scale": 1.33,
+      "assetType": "marsh-sawgrass",
+      "seed": 70803
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-17",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        74,
+        0,
+        76.3
+      ],
+      "rotY": -2.205,
+      "scale": 0.93,
+      "assetType": "marsh-sawgrass",
+      "seed": 51674
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-18",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        71.4,
+        0,
+        76.2
+      ],
+      "rotY": -2.432,
+      "scale": 1.65,
+      "assetType": "marsh-sawgrass",
+      "seed": 35255
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-19",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        66,
+        0,
+        77
+      ],
+      "rotY": 2.854,
+      "scale": 1.34,
+      "assetType": "marsh-sawgrass",
+      "seed": 35617
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-20",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.3,
+        0,
+        78.7
+      ],
+      "rotY": -1.455,
+      "scale": 1.06,
+      "assetType": "rust-reed",
+      "seed": 87737
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-21",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58.2,
+        0,
+        79.4
+      ],
+      "rotY": -3.011,
+      "scale": 1.19,
+      "assetType": "marsh-sawgrass",
+      "seed": 19106
+    },
+    {
+      "id": "mb-sawgrass-egret-reed-22",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55.7,
+        0,
+        79.6
+      ],
+      "rotY": -1.348,
+      "scale": 1.59,
+      "assetType": "marsh-sawgrass",
+      "seed": 52331
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-01",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56.5,
+        0,
+        77.7
+      ],
+      "rotY": -1.911,
+      "scale": 1.12,
+      "assetType": "rust-scrub",
+      "seed": 47707
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-02",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        73.2,
+        0,
+        73.4
+      ],
+      "rotY": 0.726,
+      "scale": 1.14,
+      "assetType": "rust-tuft",
+      "seed": 72959
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-03",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        82.9,
+        0,
+        75.3
+      ],
+      "rotY": 0.859,
+      "scale": 1.22,
+      "assetType": "grass",
+      "seed": 82892
+    },
+    {
+      "id": "mb-sawgrass-egret-scrub-04",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64,
+        0,
+        76
+      ],
+      "rotY": 1.584,
+      "scale": 1.07,
+      "assetType": "rust-scrub",
+      "seed": 56109
+    },
+    {
+      "id": "mb-sawgrass-egret-mangrove-01",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        61,
+        0,
+        76.2
+      ],
+      "rotY": -3.139,
+      "scale": 0.81,
+      "assetType": "mangrove-tree",
+      "seed": 70814
+    },
+    {
+      "id": "mb-sawgrass-egret-mangrove-02",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        79.9,
+        0,
+        75
+      ],
+      "rotY": 2.852,
+      "scale": 0.6,
+      "assetType": "mangrove-tree",
+      "seed": 56336
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-01",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        49.5,
+        0,
+        92.4
+      ],
+      "rotY": -2.881,
+      "scale": 1.51,
+      "assetType": "marsh-sawgrass",
+      "seed": 54394
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-02",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        53,
+        0,
+        91.8
+      ],
+      "rotY": -0.586,
+      "scale": 1.22,
+      "assetType": "marsh-sawgrass",
+      "seed": 61952
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-03",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56,
+        0,
+        90.1
+      ],
+      "rotY": -0.464,
+      "scale": 1.29,
+      "assetType": "marsh-sawgrass",
+      "seed": 41058
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-04",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.4,
+        0,
+        90.1
+      ],
+      "rotY": -1.582,
+      "scale": 1.11,
+      "assetType": "marsh-sawgrass",
+      "seed": 61264
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-05",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.7,
+        0,
+        90.6
+      ],
+      "rotY": -0.283,
+      "scale": 0.96,
+      "assetType": "rust-reed",
+      "seed": 79413
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-06",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        65.9,
+        0,
+        91.9
+      ],
+      "rotY": 2.88,
+      "scale": 1,
+      "assetType": "marsh-sawgrass",
+      "seed": 81874
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-07",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.5,
+        0,
+        92.1
+      ],
+      "rotY": 2.152,
+      "scale": 1.53,
+      "assetType": "marsh-sawgrass",
+      "seed": 33658
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-08",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        73.2,
+        0,
+        91.5
+      ],
+      "rotY": -0.662,
+      "scale": 1.41,
+      "assetType": "marsh-sawgrass",
+      "seed": 39312
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-09",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        77.3,
+        0,
+        90.1
+      ],
+      "rotY": -1.353,
+      "scale": 0.87,
+      "assetType": "marsh-sawgrass",
+      "seed": 15515
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-10",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        80,
+        0,
+        89.5
+      ],
+      "rotY": 1.741,
+      "scale": 1.2,
+      "assetType": "rust-reed",
+      "seed": 91359
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-11",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.5,
+        0,
+        91.1
+      ],
+      "rotY": 0.03,
+      "scale": 0.98,
+      "assetType": "marsh-sawgrass",
+      "seed": 32672
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-12",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92.8,
+        0,
+        92.8
+      ],
+      "rotY": -1.728,
+      "scale": 1.47,
+      "assetType": "marsh-sawgrass",
+      "seed": 55547
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-13",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        94.3,
+        0,
+        95
+      ],
+      "rotY": 0.748,
+      "scale": 1.36,
+      "assetType": "marsh-sawgrass",
+      "seed": 25412
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-14",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        91.2,
+        0,
+        96.5
+      ],
+      "rotY": -2.638,
+      "scale": 1.18,
+      "assetType": "marsh-sawgrass",
+      "seed": 56462
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-15",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        87.7,
+        0,
+        96.5
+      ],
+      "rotY": 0.917,
+      "scale": 1.19,
+      "assetType": "rust-reed",
+      "seed": 88927
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-16",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        82.3,
+        0,
+        95.1
+      ],
+      "rotY": -2.346,
+      "scale": 0.99,
+      "assetType": "marsh-sawgrass",
+      "seed": 39171
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-17",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        78.6,
+        0,
+        94.5
+      ],
+      "rotY": 2.461,
+      "scale": 1.52,
+      "assetType": "marsh-sawgrass",
+      "seed": 50885
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-18",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        73.9,
+        0,
+        95
+      ],
+      "rotY": -2.202,
+      "scale": 0.94,
+      "assetType": "marsh-sawgrass",
+      "seed": 11826
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-19",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        70.7,
+        0,
+        96.1
+      ],
+      "rotY": 1.897,
+      "scale": 0.88,
+      "assetType": "marsh-sawgrass",
+      "seed": 20377
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-20",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        67.1,
+        0,
+        97.6
+      ],
+      "rotY": -2.24,
+      "scale": 0.98,
+      "assetType": "rust-reed",
+      "seed": 29243
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-21",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        63.4,
+        0,
+        97.6
+      ],
+      "rotY": 1.947,
+      "scale": 1.35,
+      "assetType": "marsh-sawgrass",
+      "seed": 24411
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-22",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.6,
+        0,
+        96.7
+      ],
+      "rotY": -2.162,
+      "scale": 0.88,
+      "assetType": "marsh-sawgrass",
+      "seed": 76553
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-23",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55.7,
+        0,
+        95.4
+      ],
+      "rotY": -0.252,
+      "scale": 1.14,
+      "assetType": "marsh-sawgrass",
+      "seed": 26589
+    },
+    {
+      "id": "mb-sawgrass-hook-reed-24",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52,
+        0,
+        94.6
+      ],
+      "rotY": -0.913,
+      "scale": 1.02,
+      "assetType": "marsh-sawgrass",
+      "seed": 38029
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-01",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55.2,
+        0,
+        93.3
+      ],
+      "rotY": -2.869,
+      "scale": 0.84,
+      "assetType": "rust-scrub",
+      "seed": 29933
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-02",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.3,
+        0,
+        93.1
+      ],
+      "rotY": -0.775,
+      "scale": 0.89,
+      "assetType": "rust-tuft",
+      "seed": 46808
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-03",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.3,
+        0,
+        93.5
+      ],
+      "rotY": 0.88,
+      "scale": 1.16,
+      "assetType": "grass",
+      "seed": 39378
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-04",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.4,
+        0,
+        94.4
+      ],
+      "rotY": -1.826,
+      "scale": 1.22,
+      "assetType": "rust-scrub",
+      "seed": 69902
+    },
+    {
+      "id": "mb-sawgrass-hook-scrub-05",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84,
+        0,
+        96.2
+      ],
+      "rotY": 0.483,
+      "scale": 1.25,
+      "assetType": "rust-tuft",
+      "seed": 85283
+    },
+    {
+      "id": "mb-sawgrass-hook-mangrove-01",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        60.4,
+        0,
+        94.6
+      ],
+      "rotY": -2.436,
+      "scale": 0.66,
+      "assetType": "mangrove-tree",
+      "seed": 64036
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-01",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        48.8,
+        0,
+        109.4
+      ],
+      "rotY": -1.701,
+      "scale": 1.51,
+      "assetType": "marsh-sawgrass",
+      "seed": 80087
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-02",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52.1,
+        0,
+        108
+      ],
+      "rotY": 0.686,
+      "scale": 1.59,
+      "assetType": "marsh-sawgrass",
+      "seed": 94921
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-03",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55,
+        0,
+        108.4
+      ],
+      "rotY": -0.956,
+      "scale": 1.43,
+      "assetType": "marsh-sawgrass",
+      "seed": 87136
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-04",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58.8,
+        0,
+        110
+      ],
+      "rotY": 1.485,
+      "scale": 1.21,
+      "assetType": "marsh-sawgrass",
+      "seed": 60370
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-05",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        61.7,
+        0,
+        111.5
+      ],
+      "rotY": 0.075,
+      "scale": 1.47,
+      "assetType": "rust-reed",
+      "seed": 60699
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-06",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        65.1,
+        0,
+        113.2
+      ],
+      "rotY": -2.912,
+      "scale": 1.34,
+      "assetType": "marsh-sawgrass",
+      "seed": 82687
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-07",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        68.6,
+        0,
+        114
+      ],
+      "rotY": -2.33,
+      "scale": 1.61,
+      "assetType": "marsh-sawgrass",
+      "seed": 17810
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-08",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72,
+        0,
+        114.1
+      ],
+      "rotY": 1.418,
+      "scale": 1.53,
+      "assetType": "marsh-sawgrass",
+      "seed": 94700
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-09",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        75.8,
+        0,
+        113
+      ],
+      "rotY": -0.146,
+      "scale": 1.3,
+      "assetType": "marsh-sawgrass",
+      "seed": 90356
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-10",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        79.2,
+        0,
+        111.2
+      ],
+      "rotY": -0.71,
+      "scale": 1.55,
+      "assetType": "rust-reed",
+      "seed": 28276
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-11",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        82.3,
+        0,
+        109.2
+      ],
+      "rotY": 1.019,
+      "scale": 1.58,
+      "assetType": "marsh-sawgrass",
+      "seed": 76120
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-12",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        86.3,
+        0,
+        108.5
+      ],
+      "rotY": 0.297,
+      "scale": 1.06,
+      "assetType": "marsh-sawgrass",
+      "seed": 48972
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-13",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        89.7,
+        0,
+        108.1
+      ],
+      "rotY": -0.551,
+      "scale": 1.56,
+      "assetType": "marsh-sawgrass",
+      "seed": 27699
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-14",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        93.3,
+        0,
+        108.5
+      ],
+      "rotY": 1.917,
+      "scale": 0.99,
+      "assetType": "marsh-sawgrass",
+      "seed": 34065
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-15",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        96.4,
+        0,
+        109.1
+      ],
+      "rotY": -1.868,
+      "scale": 1.42,
+      "assetType": "rust-reed",
+      "seed": 17433
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-16",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        99.1,
+        0,
+        111
+      ],
+      "rotY": 0.787,
+      "scale": 1.28,
+      "assetType": "marsh-sawgrass",
+      "seed": 71989
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-17",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        95.9,
+        0,
+        112.7
+      ],
+      "rotY": 0.103,
+      "scale": 1.28,
+      "assetType": "marsh-sawgrass",
+      "seed": 29029
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-18",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        91.6,
+        0,
+        112.4
+      ],
+      "rotY": 1.506,
+      "scale": 1.18,
+      "assetType": "marsh-sawgrass",
+      "seed": 40048
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-19",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        87.8,
+        0,
+        112.4
+      ],
+      "rotY": -0.091,
+      "scale": 0.84,
+      "assetType": "marsh-sawgrass",
+      "seed": 11149
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-20",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        83.2,
+        0,
+        113.5
+      ],
+      "rotY": -1.064,
+      "scale": 1.1,
+      "assetType": "rust-reed",
+      "seed": 24529
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-21",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        80.8,
+        0,
+        114.5
+      ],
+      "rotY": 0.236,
+      "scale": 1.12,
+      "assetType": "marsh-sawgrass",
+      "seed": 83722
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-22",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76.5,
+        0,
+        116.8
+      ],
+      "rotY": 2.158,
+      "scale": 1.22,
+      "assetType": "marsh-sawgrass",
+      "seed": 46501
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-23",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.5,
+        0,
+        117.6
+      ],
+      "rotY": -1.237,
+      "scale": 1.06,
+      "assetType": "marsh-sawgrass",
+      "seed": 22764
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-24",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.4,
+        0,
+        117.1
+      ],
+      "rotY": -1.68,
+      "scale": 1.31,
+      "assetType": "marsh-sawgrass",
+      "seed": 22730
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-25",
+      "source": "added",
+      "name": "Sawgrass & sedge",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        64.7,
+        0,
+        115.5
+      ],
+      "rotY": 3.095,
+      "scale": 1.64,
+      "assetType": "rust-reed",
+      "seed": 24695
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-26",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.6,
+        0,
+        113.1
+      ],
+      "rotY": 3.066,
+      "scale": 1.25,
+      "assetType": "marsh-sawgrass",
+      "seed": 32679
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-27",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55,
+        0,
+        111.9
+      ],
+      "rotY": -2.488,
+      "scale": 1.3,
+      "assetType": "marsh-sawgrass",
+      "seed": 12996
+    },
+    {
+      "id": "mb-sawgrass-crooked-reed-28",
+      "source": "added",
+      "name": "Sawgrass fan",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        50.7,
+        0,
+        111.7
+      ],
+      "rotY": -1.648,
+      "scale": 1.61,
+      "assetType": "marsh-sawgrass",
+      "seed": 87744
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-01",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        54,
+        0,
+        110
+      ],
+      "rotY": -2.048,
+      "scale": 1.16,
+      "assetType": "rust-scrub",
+      "seed": 63345
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-02",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        65.4,
+        0,
+        114.8
+      ],
+      "rotY": -2.36,
+      "scale": 1.04,
+      "assetType": "rust-tuft",
+      "seed": 66965
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-03",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76,
+        0,
+        115.2
+      ],
+      "rotY": 0.509,
+      "scale": 0.82,
+      "assetType": "grass",
+      "seed": 53835
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-04",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84.6,
+        0,
+        111.7
+      ],
+      "rotY": -1.016,
+      "scale": 1.02,
+      "assetType": "rust-scrub",
+      "seed": 50876
+    },
+    {
+      "id": "mb-sawgrass-crooked-scrub-05",
+      "source": "added",
+      "name": "Salt-tolerant marsh scrub",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92.6,
+        0,
+        111.1
+      ],
+      "rotY": 3.128,
+      "scale": 1.08,
+      "assetType": "rust-tuft",
+      "seed": 49791
+    },
+    {
+      "id": "mb-sawgrass-crooked-mangrove-01",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69.8,
+        0,
+        115.1
+      ],
+      "rotY": -0.549,
+      "scale": 0.68,
+      "assetType": "mangrove-tree",
+      "seed": 22774
+    },
+    {
+      "id": "mb-sawgrass-crooked-mangrove-02",
+      "source": "added",
+      "name": "Dwarf red mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        88.4,
+        0,
+        110.4
+      ],
+      "rotY": 2.839,
+      "scale": 0.63,
+      "assetType": "mangrove-tree",
+      "seed": 76279
+    },
+    {
+      "id": "mb-sawgrass-egret-pier",
+      "source": "added",
+      "name": "Egret Blind Landing",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        69.75,
+        0,
+        65.6
+      ],
+      "rotY": 3.075,
+      "scale": 1.12,
+      "assetType": "pier:short",
+      "seed": 84799,
+      "parkingSpots": [
+        {
+          "label": "Egret Blind Airboat",
+          "offset": [-2.7, 2],
+          "headingOffset": 0,
+          "spawnChance": 1,
+          "respawnDelay": 0,
+          "allowedCategories": [],
+          "allowedModels": ["airboat"]
+        }
+      ]
+    },
+    {
+      "id": "mb-sawgrass-crooked-pier",
+      "source": "added",
+      "name": "Crooked Post Landing",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        47.35,
+        0,
+        110.4
+      ],
+      "rotY": -1.57,
+      "scale": 1.06,
+      "assetType": "pier:short",
+      "seed": 18525
+    },
+    {
+      "id": "mb-sawgrass-egret-rope",
+      "source": "added",
+      "name": "Egret Landing mooring gear",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        68.55,
+        0,
+        70.45
+      ],
+      "rotY": -1.31,
+      "scale": 0.72,
+      "assetType": "beach:dockBuoyRope",
+      "seed": 36751
+    },
+    {
+      "id": "mb-sawgrass-crooked-rope",
+      "source": "added",
+      "name": "Crooked Post mooring gear",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        51.9,
+        0,
+        110.53
+      ],
+      "rotY": 1.13,
+      "scale": 0.72,
+      "assetType": "beach:dockBuoyRope",
+      "seed": 86051
+    },
+    {
+      "id": "mb-sawgrass-egret-totes",
+      "source": "added",
+      "name": "Old field station totes",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        67.65,
+        0,
+        73.65
+      ],
+      "rotY": 0.55,
+      "scale": 0.68,
+      "assetType": "beach:seagrapeBaitCrates",
+      "seed": 78645
+    },
+    {
+      "id": "mb-sawgrass-hook-rocks",
+      "source": "added",
+      "name": "Oyster shell and limestone bank",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        90.5,
+        0,
+        95.5
+      ],
+      "rotY": -0.46,
+      "scale": 0.61,
+      "assetType": "beach:limestone",
+      "seed": 59209
+    },
+    {
+      "id": "mb-sawgrass-crooked-rocks",
+      "source": "added",
+      "name": "Oyster shell and limestone bank",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        94.7,
+        0,
+        110.3
+      ],
+      "rotY": 0.98,
+      "scale": 0.67,
+      "assetType": "beach:limestone",
+      "seed": 39366
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-01",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        49.405,
+        0,
+        77.325
+      ],
+      "rotY": 0.959,
+      "scale": 0.73,
+      "assetType": "marsh-water-rushes",
+      "seed": 46091
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-02",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        50.284,
+        0,
+        75.864
+      ],
+      "rotY": 0.652,
+      "scale": 1,
+      "assetType": "marsh-water-rushes",
+      "seed": 86495
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-03",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        51.404,
+        0,
+        74.764
+      ],
+      "rotY": 0.473,
+      "scale": 0.7,
+      "assetType": "marsh-water-rushes",
+      "seed": 50894
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-04",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        53.133,
+        0,
+        74.094
+      ],
+      "rotY": -0.193,
+      "scale": 0.88,
+      "assetType": "marsh-water-rushes",
+      "seed": 84235
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-05",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        54.962,
+        0,
+        73.929
+      ],
+      "rotY": 0.425,
+      "scale": 1.15,
+      "assetType": "marsh-water-rushes",
+      "seed": 54302
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-06",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        60.274,
+        0,
+        71.954
+      ],
+      "rotY": 1.001,
+      "scale": 0.94,
+      "assetType": "marsh-water-rushes",
+      "seed": 38897
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-07",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        61.532,
+        0,
+        70.812
+      ],
+      "rotY": 0.386,
+      "scale": 1.15,
+      "assetType": "marsh-water-rushes",
+      "seed": 43401
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-08",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        76.156,
+        0,
+        69.066
+      ],
+      "rotY": -0.073,
+      "scale": 0.7,
+      "assetType": "marsh-water-rushes",
+      "seed": 49425
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-09",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        78.082,
+        0,
+        70.016
+      ],
+      "rotY": -0.075,
+      "scale": 0.86,
+      "assetType": "marsh-water-rushes",
+      "seed": 45269
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-10",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        80.96,
+        0,
+        70.674
+      ],
+      "rotY": -0.297,
+      "scale": 0.9,
+      "assetType": "marsh-water-rushes",
+      "seed": 51644
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-11",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        84.298,
+        0,
+        71.225
+      ],
+      "rotY": -0.183,
+      "scale": 0.89,
+      "assetType": "marsh-water-rushes",
+      "seed": 49852
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-12",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        89.731,
+        0,
+        74.938
+      ],
+      "rotY": -1.663,
+      "scale": 0.83,
+      "assetType": "marsh-water-rushes",
+      "seed": 97182
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-13",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        84.966,
+        0,
+        79.666
+      ],
+      "rotY": -2.852,
+      "scale": 0.84,
+      "assetType": "marsh-water-rushes",
+      "seed": 34005
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-14",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        83.672,
+        0,
+        79.353
+      ],
+      "rotY": -3.143,
+      "scale": 0.86,
+      "assetType": "marsh-water-rushes",
+      "seed": 76438
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-15",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        81.504,
+        0,
+        79.899
+      ],
+      "rotY": -3.022,
+      "scale": 0.78,
+      "assetType": "marsh-water-rushes",
+      "seed": 25688
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-16",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        70.416,
+        0,
+        78.242
+      ],
+      "rotY": -2.778,
+      "scale": 0.71,
+      "assetType": "marsh-water-rushes",
+      "seed": 58466
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-17",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        68.257,
+        0,
+        78.915
+      ],
+      "rotY": -2.425,
+      "scale": 1.03,
+      "assetType": "marsh-water-rushes",
+      "seed": 97727
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-18",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        66.443,
+        0,
+        79.247
+      ],
+      "rotY": -3.325,
+      "scale": 0.94,
+      "assetType": "marsh-water-rushes",
+      "seed": 67460
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-19",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        64.794,
+        0,
+        79.687
+      ],
+      "rotY": -2.664,
+      "scale": 0.82,
+      "assetType": "marsh-water-rushes",
+      "seed": 85569
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-20",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        62.321,
+        0,
+        80.897
+      ],
+      "rotY": -3.06,
+      "scale": 1.17,
+      "assetType": "marsh-water-rushes",
+      "seed": 42452
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-21",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        52.918,
+        0,
+        81.411
+      ],
+      "rotY": 2.923,
+      "scale": 1.07,
+      "assetType": "marsh-water-rushes",
+      "seed": 28286
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-22",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        47.528,
+        0,
+        91.283
+      ],
+      "rotY": 0.208,
+      "scale": 0.69,
+      "assetType": "marsh-water-rushes",
+      "seed": 75777
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-23",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        48.987,
+        0,
+        90.2
+      ],
+      "rotY": 0.129,
+      "scale": 1.02,
+      "assetType": "marsh-water-rushes",
+      "seed": 85348
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-24",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        51.555,
+        0,
+        89.527
+      ],
+      "rotY": 0.528,
+      "scale": 0.91,
+      "assetType": "marsh-water-rushes",
+      "seed": 80592
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-25",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        53.705,
+        0,
+        88.254
+      ],
+      "rotY": 0.261,
+      "scale": 0.8,
+      "assetType": "marsh-water-rushes",
+      "seed": 63150
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-26",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        61.765,
+        0,
+        88.764
+      ],
+      "rotY": 0.04,
+      "scale": 0.92,
+      "assetType": "marsh-water-rushes",
+      "seed": 75096
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-27",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        64.107,
+        0,
+        89.451
+      ],
+      "rotY": -0.757,
+      "scale": 1.09,
+      "assetType": "marsh-water-rushes",
+      "seed": 90168
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-28",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        65.775,
+        0,
+        89.848
+      ],
+      "rotY": -0.251,
+      "scale": 0.86,
+      "assetType": "marsh-water-rushes",
+      "seed": 72253
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-29",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        71.291,
+        0,
+        89.279
+      ],
+      "rotY": 0.77,
+      "scale": 1,
+      "assetType": "marsh-water-rushes",
+      "seed": 67715
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-30",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        73.829,
+        0,
+        88.58
+      ],
+      "rotY": 0.803,
+      "scale": 1.03,
+      "assetType": "marsh-water-rushes",
+      "seed": 13324
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-31",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        75.894,
+        0,
+        87.916
+      ],
+      "rotY": -0.352,
+      "scale": 1.05,
+      "assetType": "marsh-water-rushes",
+      "seed": 84146
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-32",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        78.571,
+        0,
+        87.403
+      ],
+      "rotY": 0.423,
+      "scale": 0.96,
+      "assetType": "marsh-water-rushes",
+      "seed": 71807
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-33",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        79.889,
+        0,
+        87.402
+      ],
+      "rotY": 0.228,
+      "scale": 0.75,
+      "assetType": "marsh-water-rushes",
+      "seed": 66501
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-34",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        92.606,
+        0,
+        90.137
+      ],
+      "rotY": -0.525,
+      "scale": 1.13,
+      "assetType": "marsh-water-rushes",
+      "seed": 53713
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-35",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        94.341,
+        0,
+        91.082
+      ],
+      "rotY": -0.061,
+      "scale": 0.7,
+      "assetType": "marsh-water-rushes",
+      "seed": 27807
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-36",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        95.735,
+        0,
+        96.583
+      ],
+      "rotY": -2.09,
+      "scale": 0.72,
+      "assetType": "marsh-water-rushes",
+      "seed": 83944
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-37",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        94.513,
+        0,
+        97.467
+      ],
+      "rotY": -2.982,
+      "scale": 0.93,
+      "assetType": "marsh-water-rushes",
+      "seed": 96552
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-38",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        83.302,
+        0,
+        97.312
+      ],
+      "rotY": 2.946,
+      "scale": 0.81,
+      "assetType": "marsh-water-rushes",
+      "seed": 36136
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-39",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        81.086,
+        0,
+        96.677
+      ],
+      "rotY": 2.789,
+      "scale": 1.07,
+      "assetType": "marsh-water-rushes",
+      "seed": 83568
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-40",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        79.802,
+        0,
+        96.347
+      ],
+      "rotY": 3.245,
+      "scale": 0.75,
+      "assetType": "marsh-water-rushes",
+      "seed": 36153
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-41",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        68.975,
+        0,
+        98.58
+      ],
+      "rotY": -2.399,
+      "scale": 0.9,
+      "assetType": "marsh-water-rushes",
+      "seed": 54365
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-42",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        67.382,
+        0,
+        99.447
+      ],
+      "rotY": -2.519,
+      "scale": 1.1,
+      "assetType": "marsh-water-rushes",
+      "seed": 30636
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-43",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        65.687,
+        0,
+        99.972
+      ],
+      "rotY": -2.507,
+      "scale": 1.17,
+      "assetType": "marsh-water-rushes",
+      "seed": 71076
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-44",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        59.162,
+        0,
+        98.442
+      ],
+      "rotY": 3.034,
+      "scale": 1.1,
+      "assetType": "marsh-water-rushes",
+      "seed": 81919
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-45",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        57.217,
+        0,
+        97.918
+      ],
+      "rotY": 3.157,
+      "scale": 0.96,
+      "assetType": "marsh-water-rushes",
+      "seed": 35977
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-46",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        55.526,
+        0,
+        97.44
+      ],
+      "rotY": 2.421,
+      "scale": 1.14,
+      "assetType": "marsh-water-rushes",
+      "seed": 79578
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-47",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        52.427,
+        0,
+        97.059
+      ],
+      "rotY": 2.801,
+      "scale": 0.75,
+      "assetType": "marsh-water-rushes",
+      "seed": 49810
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-48",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        46.581,
+        0,
+        94.026
+      ],
+      "rotY": 1.748,
+      "scale": 0.78,
+      "assetType": "marsh-water-rushes",
+      "seed": 69604
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-49",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        46.252,
+        0,
+        93.04
+      ],
+      "rotY": 1.575,
+      "scale": 1.11,
+      "assetType": "marsh-water-rushes",
+      "seed": 65684
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-50",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        55.08,
+        0,
+        105.983
+      ],
+      "rotY": -0.101,
+      "scale": 0.78,
+      "assetType": "marsh-water-rushes",
+      "seed": 57161
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-51",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        57.451,
+        0,
+        106.279
+      ],
+      "rotY": -0.104,
+      "scale": 0.95,
+      "assetType": "marsh-water-rushes",
+      "seed": 38761
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-52",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        59.673,
+        0,
+        107.657
+      ],
+      "rotY": -0.371,
+      "scale": 1.05,
+      "assetType": "marsh-water-rushes",
+      "seed": 85416
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-53",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        60.849,
+        0,
+        108.362
+      ],
+      "rotY": -0.43,
+      "scale": 0.91,
+      "assetType": "marsh-water-rushes",
+      "seed": 76870
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-54",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        61.872,
+        0,
+        108.869
+      ],
+      "rotY": -0.429,
+      "scale": 0.93,
+      "assetType": "marsh-water-rushes",
+      "seed": 97194
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-55",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        66.961,
+        0,
+        111.521
+      ],
+      "rotY": -0.467,
+      "scale": 1.14,
+      "assetType": "marsh-water-rushes",
+      "seed": 81741
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-56",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        69.193,
+        0,
+        111.858
+      ],
+      "rotY": 0.022,
+      "scale": 1.17,
+      "assetType": "marsh-water-rushes",
+      "seed": 59502
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-57",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        70.753,
+        0,
+        112.392
+      ],
+      "rotY": -0.391,
+      "scale": 1.02,
+      "assetType": "marsh-water-rushes",
+      "seed": 48360
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-58",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        72.527,
+        0,
+        111.686
+      ],
+      "rotY": 0.065,
+      "scale": 1.03,
+      "assetType": "marsh-water-rushes",
+      "seed": 63502
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-59",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        74.497,
+        0,
+        111.421
+      ],
+      "rotY": 0.529,
+      "scale": 1.17,
+      "assetType": "marsh-water-rushes",
+      "seed": 76568
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-60",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        81.534,
+        0,
+        107.651
+      ],
+      "rotY": 0.548,
+      "scale": 1.09,
+      "assetType": "marsh-water-rushes",
+      "seed": 97045
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-61",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        82.892,
+        0,
+        107.102
+      ],
+      "rotY": 0.716,
+      "scale": 0.96,
+      "assetType": "marsh-water-rushes",
+      "seed": 81783
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-62",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        84.546,
+        0,
+        106.278
+      ],
+      "rotY": -0.077,
+      "scale": 1.05,
+      "assetType": "marsh-water-rushes",
+      "seed": 65010
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-63",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        86.009,
+        0,
+        106.538
+      ],
+      "rotY": 0.139,
+      "scale": 0.7,
+      "assetType": "marsh-water-rushes",
+      "seed": 18092
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-64",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        88.227,
+        0,
+        106.37
+      ],
+      "rotY": -0.147,
+      "scale": 0.76,
+      "assetType": "marsh-water-rushes",
+      "seed": 36785
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-65",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        89.407,
+        0,
+        105.925
+      ],
+      "rotY": 0.42,
+      "scale": 0.93,
+      "assetType": "marsh-water-rushes",
+      "seed": 72699
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-66",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        96.896,
+        0,
+        107.142
+      ],
+      "rotY": -0.181,
+      "scale": 1.04,
+      "assetType": "marsh-water-rushes",
+      "seed": 30376
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-67",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        98.488,
+        0,
+        108.192
+      ],
+      "rotY": -0.715,
+      "scale": 0.86,
+      "assetType": "marsh-water-rushes",
+      "seed": 54347
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-68",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        97.73,
+        0,
+        113.818
+      ],
+      "rotY": -3.167,
+      "scale": 1.18,
+      "assetType": "marsh-water-rushes",
+      "seed": 91654
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-69",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        95.846,
+        0,
+        114.555
+      ],
+      "rotY": -2.53,
+      "scale": 0.88,
+      "assetType": "marsh-water-rushes",
+      "seed": 51885
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-70",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        84.678,
+        0,
+        114.936
+      ],
+      "rotY": -2.567,
+      "scale": 0.8,
+      "assetType": "marsh-water-rushes",
+      "seed": 44128
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-71",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        82.851,
+        0,
+        115.852
+      ],
+      "rotY": -2.547,
+      "scale": 1.1,
+      "assetType": "marsh-water-rushes",
+      "seed": 81551
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-72",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        78.987,
+        0,
+        117.824
+      ],
+      "rotY": -2.51,
+      "scale": 1.18,
+      "assetType": "marsh-water-rushes",
+      "seed": 41919
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-73",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        76.806,
+        0,
+        118.712
+      ],
+      "rotY": -2.811,
+      "scale": 0.85,
+      "assetType": "marsh-water-rushes",
+      "seed": 82305
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-74",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        66.013,
+        0,
+        117.582
+      ],
+      "rotY": 3.023,
+      "scale": 0.97,
+      "assetType": "marsh-water-rushes",
+      "seed": 93347
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-75",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        63.537,
+        0,
+        116.709
+      ],
+      "rotY": 3.206,
+      "scale": 0.77,
+      "assetType": "marsh-water-rushes",
+      "seed": 38507
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-76",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        56.213,
+        0,
+        114.154
+      ],
+      "rotY": 2.643,
+      "scale": 1.14,
+      "assetType": "marsh-water-rushes",
+      "seed": 19829
+    },
+    {
+      "id": "mb-sawgrass-water-rushes-77",
+      "source": "added",
+      "name": "Emergent waterline rushes",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        54.017,
+        0,
+        114.096
+      ],
+      "rotY": 3.445,
+      "scale": 0.97,
+      "assetType": "marsh-water-rushes",
+      "seed": 64873
+    },
+    {
+      "id": "mb-sawgrass-water-pads-78",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        50.137,
+        0,
+        74.997
+      ],
+      "rotY": 1.589,
+      "scale": 1.14,
+      "assetType": "marsh-water-pads",
+      "seed": 55362
+    },
+    {
+      "id": "mb-sawgrass-water-pads-79",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        60.898,
+        0,
+        69.698
+      ],
+      "rotY": 0.701,
+      "scale": 1,
+      "assetType": "marsh-water-pads",
+      "seed": 34357
+    },
+    {
+      "id": "mb-sawgrass-water-pads-80",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        83.109,
+        0,
+        69.536
+      ],
+      "rotY": 0.231,
+      "scale": 1.04,
+      "assetType": "marsh-water-pads",
+      "seed": 68471
+    },
+    {
+      "id": "mb-sawgrass-water-pads-81",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        83.214,
+        0,
+        80.334
+      ],
+      "rotY": -3.234,
+      "scale": 1.15,
+      "assetType": "marsh-water-pads",
+      "seed": 75924
+    },
+    {
+      "id": "mb-sawgrass-water-pads-82",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        70.284,
+        0,
+        79.309
+      ],
+      "rotY": -3.79,
+      "scale": 0.91,
+      "assetType": "marsh-water-pads",
+      "seed": 77587
+    },
+    {
+      "id": "mb-sawgrass-water-pads-83",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        97.399,
+        0,
+        94.357
+      ],
+      "rotY": -0.477,
+      "scale": 1.11,
+      "assetType": "marsh-water-pads",
+      "seed": 55816
+    },
+    {
+      "id": "mb-sawgrass-water-pads-84",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        67.421,
+        0,
+        100.486
+      ],
+      "rotY": -2.469,
+      "scale": 0.78,
+      "assetType": "marsh-water-pads",
+      "seed": 30873
+    },
+    {
+      "id": "mb-sawgrass-water-pads-85",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        62.462,
+        0,
+        99.94
+      ],
+      "rotY": 3.408,
+      "scale": 0.89,
+      "assetType": "marsh-water-pads",
+      "seed": 90573
+    },
+    {
+      "id": "mb-sawgrass-water-pads-86",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        45.596,
+        0,
+        93.52
+      ],
+      "rotY": 2.699,
+      "scale": 0.82,
+      "assetType": "marsh-water-pads",
+      "seed": 36006
+    },
+    {
+      "id": "mb-sawgrass-water-pads-87",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        67.398,
+        0,
+        110.249
+      ],
+      "rotY": 0.307,
+      "scale": 0.88,
+      "assetType": "marsh-water-pads",
+      "seed": 80466
+    },
+    {
+      "id": "mb-sawgrass-water-pads-88",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        100.24,
+        0,
+        107.576
+      ],
+      "rotY": -1.276,
+      "scale": 0.95,
+      "assetType": "marsh-water-pads",
+      "seed": 75504
+    },
+    {
+      "id": "mb-sawgrass-water-pads-89",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        93.477,
+        0,
+        115.823
+      ],
+      "rotY": 3.165,
+      "scale": 1.19,
+      "assetType": "marsh-water-pads",
+      "seed": 20806
+    },
+    {
+      "id": "mb-sawgrass-water-pads-90",
+      "source": "added",
+      "name": "Floating marsh leaves",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        59.244,
+        0,
+        116.459
+      ],
+      "rotY": 2.62,
+      "scale": 0.96,
+      "assetType": "marsh-water-pads",
+      "seed": 94894
     }
   ]
 }

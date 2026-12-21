@@ -1,4 +1,5 @@
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
+import { MOONLIGHT, MOONLIGHT_WING, MOONLIGHT_WING_UPGRADE } from "./moonlight.js";
 import { AFTERHOURS_STREET_PARTS } from "./afterhours-street-parts.js";
 import { AFTERHOURS_DECALS, NO_AFTERHOURS_DECAL } from "./afterhours-decals.js";
 
@@ -141,7 +142,7 @@ export const DEALERSHIP_CATALOG = Object.freeze([
     modelId: "redHatchback",
     name: VEHICLE_SPECS.redHatchback?.name || "Folkswagen Gulf",
     price: 400,
-    defaultPaint: "#b84b38",
+    defaultPaint: "#161922",
     kind: "car",
     description: "Reliable Vice Key hatchback. Easy to park and cheap to insure.",
   }),
@@ -191,6 +192,10 @@ export const AFTERHOURS_LIVE_UPGRADES = Object.freeze(
     id:`decal:${item.id}`,slot:"decal",tier:item.id,label:item.label,price:0,
     description:item.description,sprite:item.id,
   })),
+  Object.freeze({id:MOONLIGHT_WING_UPGRADE,slot:"wing",tier:MOONLIGHT_WING[0],label:MOONLIGHT_WING[1],
+    price:MOONLIGHT_WING[2],description:MOONLIGHT_WING[3],modelId:MOONLIGHT.id}),
+  Object.freeze({id:"wing:stock",slot:"wing",tier:"stock",label:"Factory aero",
+    price:0,description:"Leave the original rear deck.",modelId:MOONLIGHT.id}),
   Object.freeze({id:"decal:stock",slot:"decal",tier:"stock",label:NO_AFTERHOURS_DECAL.label,price:0,
     description:NO_AFTERHOURS_DECAL.desc}),
   ]
@@ -212,6 +217,13 @@ function localOffsetToWorld(obj, [lx, lz]) {
     x: ox + sx * cos + sz * sin,
     z: oz - sx * sin + sz * cos,
   };
+}
+
+export function extractCustomsFromMap(map) {
+  return (map?.objects || []).filter(o=>!o.deleted && o.assetType==="house:afterhoursCustoms").map(o=>{
+    const {x,z}=localOffsetToWorld(o,[0,6]);
+    return {id:o.id,x,z,label:"Afterhours Customs",radius:GARAGE_INTERACT_RADIUS};
+  });
 }
 
 export function extractGaragesFromMap(map) {

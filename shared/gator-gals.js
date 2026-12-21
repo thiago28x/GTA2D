@@ -1,12 +1,12 @@
 // Shared parcel, solid obstacles and drive-thru path in local building coordinates.
 export const GATOR_GALS = Object.freeze({
-  lotW: 26.8,
-  lotD: 26.5,
+  lotW: 21.6,
+  lotD: 23.4,
   body: Object.freeze({ x:0, z:-1.25, w:10.7, d:8.0 }),
   window: Object.freeze({ x:-1.75, z:-5.72, w:3.6, d:.94 }),
   signFoot: Object.freeze({ x:-6.27, z:10.73, w:.82, d:.84 }),
   orderFoot: Object.freeze({ x:6.82, z:-1.22, w:.76, d:1.60 }),
-  lane: Object.freeze({ x:9.35, rearZ:-8.35, turn:3.60, width:4.24 }),
+  lane: Object.freeze({ x:8.80, rearZ:-7.85, turn:3.60, width:3.00 }),
 });
 
 const EXPRESS = Object.freeze({

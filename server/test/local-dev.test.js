@@ -101,6 +101,16 @@ test("the detached auto shop is served only on the local dev origin", async () =
     expect(css.headers.get("content-type")).toContain("text/css");
     expect((await fetch(production.url + "/auto-shop/shop.css")).status).toBe(403);
 
+    // Image assets are not JS imports, so the crawl below cannot see them;
+    // image vinyl webps must be allowlisted explicitly or they 403.
+    for (const name of ["itasha-ember-vinyl.webp", "tora-tiger-vinyl.webp", "plasma-surge-vinyl.webp", "sakura-wink-vinyl.webp", "teal-diva-vinyl.webp", "ghost-maid-vinyl.webp", "straw-captain-hood.webp"]) {
+      const vinyl = await fetch(dev.url + "/auto-shop/" + name);
+      expect(vinyl.status, name).toBe(200);
+      expect(vinyl.headers.get("content-type")).toContain("image/webp");
+      expect((await vinyl.arrayBuffer()).byteLength).toBeGreaterThan(0);
+      expect((await fetch(production.url + "/auto-shop/" + name)).status).toBe(403);
+    }
+
     // Loading the HTML alone is not enough: one missing import stops the shop boot.
     const pageUrl = new URL("/auto-shop/index.html", dev.url);
     const entry = entryHtml.match(/<script type="module" src="([^"]+)"/)[1];

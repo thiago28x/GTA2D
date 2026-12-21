@@ -27,6 +27,8 @@ const OCEAN_FRAG = /* glsl */ `
   uniform vec3 uCameraPos;
   uniform vec4 uMarshTint;
   uniform float uMarshEnabled;
+  uniform vec4 uBackwaterTint;
+  uniform bool uBackwaterEnabled;
   uniform float uSunIntensity;
   uniform float uTwilight;
   uniform float uNightAmount;
@@ -89,6 +91,7 @@ const OCEAN_FRAG = /* glsl */ `
 
   // Exact analytical distance (meters) from the island seawall contour (shared/island-math.js)
   float islandShoreDist(vec2 p) {
+    if (uPolyCount < 0) return 1e4;
     if (uPolyCount >= 3) {
       return polygonShoreDist(p);
     }
@@ -111,8 +114,17 @@ const OCEAN_FRAG = /* glsl */ `
     return sin(t * 3.14159265 * uMainCurveFreq) * uMainCurveAmp + t * uMainCurveTilt;
   }
 
+  // A second, independent wetland can make protected shallows look silty
+  // without changing the old Lowbank tint, shoreline geometry or water physics.
+  float backwaterAt(vec2 p) {
+    if (!uBackwaterEnabled) return 0.0;
+    vec2 offset = (p - uBackwaterTint.xy) / uBackwaterTint.zw;
+    return 1.0 - smoothstep(0.48, 1.0, dot(offset, offset));
+  }
+
   void main() {
     vec2 p = vWorldPos.xz;
+    float backwater = backwaterAt(p);
     // Keep the shore gradient while skipping animated water detail in editor motion.
     if (uMotionPreview) {
       float shore = islandShoreDist(p);
@@ -122,6 +134,7 @@ const OCEAN_FRAG = /* glsl */ `
         float marsh = 1.0 - smoothstep(0.64, 1.14, length((p - uMarshTint.xy) / uMarshTint.zw));
         simpleWater = mix(simpleWater, vec3(0.091, 0.138, 0.080), marsh * 0.95);
       }
+      simpleWater = mix(simpleWater, vec3(0.11, 0.24, 0.15), backwater * 0.82);
       gl_FragColor = vec4(simpleWater, 1.0);
       return;
     }
@@ -198,7 +211,7 @@ const OCEAN_FRAG = /* glsl */ `
       col += uSunColor * sheen * uSunIntensity * (0.65 + bandMidLight * 0.35);
     }
 
-    // 5. Bridge deck & seawall dark AO contact shadow + pulsing 1-2px shoreline/piling foam
+    // 5. Bridge deck & seawall dark AO contact shadow + pulsing 1-2px shoreline foam
     float side = p.x >= 0.0 ? 1.0 : -1.0;
     float bz = bridgeCenterZ(side);
     float bridgeStartX = max(10.0, uHalfLen - 5.0);
@@ -207,21 +220,9 @@ const OCEAN_FRAG = /* glsl */ `
     // Dark AO shadow directly under the bridge deck (width ~11m -> half-width 5.5m)
     float bridgeDeckAO = inBridgeX * (1.0 - smoothstep(4.8, 7.2, distBridgeZ));
 
-    // Bridge pilings every 14m along px at z = bz +/- 4.2m
-    float pilingDist = 99.0;
-    if (inBridgeX > 0.01 && distBridgeZ < 6.8) {
-      float localX = abs(p.x) - (bridgeStartX + 8.0);
-      float span = max(0.0, uBridgeExtent - bridgeStartX - 14.0);
-      float nearestPilingX = clamp(floor(localX / 14.0 + 0.5) * 14.0, 0.0, span);
-      float pdx = abs(localX - nearestPilingX);
-      float pdz = abs(distBridgeZ - 4.2);
-      pilingDist = max(pdx, pdz) - 0.6;
-    }
-
     // Seawall AO band directly hugging the coast
     float seawallAO = (1.0 - smoothstep(0.0, 1.05, shoreDist)) * (1.0 - inBridgeX * 0.7);
-    float pilingAO = 1.0 - smoothstep(0.0, 0.85, pilingDist);
-    float contactAO = clamp(max(max(seawallAO * 0.42, bridgeDeckAO * 0.46), pilingAO * 0.45), 0.0, 0.52);
+    float contactAO = clamp(max(seawallAO * 0.42, bridgeDeckAO * 0.46), 0.0, 0.52);
     col *= (1.0 - contactAO);
 
     // Animated 1-2px white/cyan shoreline foam pulsing inward & outward with sin(time + worldPos)
@@ -232,14 +233,16 @@ const OCEAN_FRAG = /* glsl */ `
                     * smoothstep(shoreFoamInner - 0.12, shoreFoamInner + 0.08, shoreDist);
     // Keep a crisp thin inner foam kiss right on the seawall too
     float seawallKiss = 1.0 - smoothstep(0.28, 0.55, shoreDist);
-    // Foam ring hugging bridge pilings
-    float pilingFoamOuter = 0.55 + foamPulse * 0.35;
-    float pilingFoam = (1.0 - smoothstep(pilingFoamOuter - 0.14, pilingFoamOuter, pilingDist))
-                     * step(-0.05, pilingDist);
-
-    float foamMask = clamp(max(max(shoreFoam, seawallKiss * 0.85), pilingFoam * 0.9), 0.0, 1.0);
+    float foamMask = clamp(max(shoreFoam, seawallKiss * 0.85), 0.0, 1.0);
     foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
-    col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35));
+    col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35) * (1.0 - backwater * 0.76));
+
+    if (backwater > 0.0) {
+      vec3 silt = mix(vec3(0.045, 0.126, 0.097), vec3(0.185, 0.249, 0.094),
+        clamp(0.40 + 0.24 * nB - shoreDist * 0.057, 0.0, 1.0));
+      silt *= 1.0 - uNightAmount * 0.60;
+      col = mix(col, silt, backwater * 0.82);
+    }
 
     // This small sheltered marsh traps sediment. Fade it into the open bay
     // over several metres rather than changing the ocean or the beaches.
@@ -285,6 +288,8 @@ export class WaterSystem {
       uCameraPos: { value: new THREE.Vector3() },
       uMarshEnabled: { value:tCfg.marshTint?.length===4?1:0 },
       uMarshTint: { value:new THREE.Vector4(...(tCfg.marshTint ?? [0,0,1,1])) },
+      uBackwaterEnabled: { value: false },
+      uBackwaterTint: { value: new THREE.Vector4(0, 0, 1, 1) },
       uSunIntensity: { value: 1.0 },
       uTwilight: { value: 0.0 },
       uNightAmount: { value: 0.0 },
@@ -326,6 +331,8 @@ export class WaterSystem {
     const u = this.sharedUniforms;
     u.uMarshEnabled.value=tCfg.marshTint?.length===4?1:0;
     u.uMarshTint.value.set(...(tCfg.marshTint ?? [0,0,1,1]));
+    u.uBackwaterEnabled.value = tCfg.backwaterTint?.length === 4;
+    u.uBackwaterTint.value.set(...(tCfg.backwaterTint ?? [0, 0, 1, 1]));
     u.uHalfLen.value = tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen;
     u.uBridgeExtent.value = Array.isArray(rCfg.paths) ? -2 : tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent;
     u.uHalfWidth.value = tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth;
@@ -355,7 +362,8 @@ export class WaterSystem {
         }
       }
     }
-    u.uPolyCount.value = count;
+    // Zero selects the analytical island. No coast at all means open ocean.
+    u.uPolyCount.value = tCfg.polygon?.length === 0 ? -1 : count;
     u.uEdges.value.needsUpdate = true;
   }
 

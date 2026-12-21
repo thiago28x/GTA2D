@@ -16,6 +16,7 @@ import {
   createHedgeRow,
   createHarborPlant,
   createMangroveTree,
+  createMarshSawgrass,
 } from "./foliage.js";
 import { createPalmMesh, PALM_FOLIAGE_PRESETS } from "./palm-foliage-presets.js";
 import {
@@ -35,6 +36,7 @@ import {
 import { CAR_CATALOG, buildCar } from "../cars3d/builders.js";
 import { PIER_PRESETS } from "../shared/island-math.js";
 import { createPierObject } from "./pier.js";
+import { createEmergentRushes, createMarshDriftPads } from "./marsh-water-plants.js";
 import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
 import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
@@ -199,6 +201,7 @@ export const ASSETS = [
       { type:"rust-oak", label:"Harbor oak", category:"foliage", make:s=>createHarborPlant("oak",s) },
       { type:"rust-poplar", label:"Harbor poplar", category:"foliage", make:s=>createHarborPlant("poplar",s) },
       { type:"rust-reed", label:"Salt marsh reeds", category:"foliage", make:s=>createHarborPlant("reed",s) },
+      { type: "marsh-sawgrass", label: "Sawgrass fan", category: "foliage", make: createMarshSawgrass },
       { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },
       { type:"rust-tuft", label:"Weeds in gravel", category:"foliage", make:s=>createHarborPlant("tuft",s) },
       { type: "palm", label: "Palm", category: "foliage", make: (s) => createPalmTree(1, rngFromSeed(s)() * 6.28) },
@@ -251,6 +254,8 @@ export const ASSETS = [
       {
         type: BOAT_RAMP_ASSET, label: "Concrete Boat Launch", category: "prop", make: createBoatRamp,
       },
+      { type: "marsh-water-rushes", label: "Waterline rushes", category: "prop", surface: "water", batch: "marsh-water", make: createEmergentRushes },
+      { type: "marsh-water-pads", label: "Marsh drift pads", category: "prop", surface: "water", batch: "marsh-water", make: createMarshDriftPads },
       {
         ...streetPropById.get("canalGolfCart"), type: "prop:canal-golf-cart", category: "prop",
       },

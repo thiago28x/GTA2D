@@ -1,3 +1,4 @@
+import { addWaterContacts } from "../water-contact.js";
 import * as THREE from "three";
 import { buildSpecialVehicle } from "../../cars3d/special-vehicles.js";
 import { POND_HOPPER_AIR, POND_HOPPER_HANGARS } from "../../shared/pond-hopper-air.js";
@@ -128,8 +129,10 @@ export function buildPondHopperAir(recipe) {
   for(let i=0;i<count;i++){
     trim(dw,.065,dd/count-.014,dx,-.093,dz-dd/2+(i+.5)*dd/count,i%3?boardA:boardB);
   }
+  const supports = [];
   for(const s of [-1,1])for(const z of [-2.52,-4.71,-6.86,-8.27]){
     const x=dx+s*(dw/2-.14);
+    supports.push({ x, z, width: .21, depth: .21, top: .155, bottom: -1.595 });
     box(.21,1.75,.21,x,-.72,z,wood,"Driven timber pile");
     box(.223,.18,.223,x,OCEAN_SURFACE_Y+.025,z,algae);
     if(z===-4.71||z===-8.27){
@@ -139,6 +142,7 @@ export function buildPondHopperAir(recipe) {
   }
   box(dw,.075,.86,dx,-.045,site.shoreZ+.19,boardA,"Flush access bridge");
   for(let i=0;i<4;i++)box(.18,.022,.23,dx-.42+i*.28,.014,site.shoreZ+.53,ochre);
+  addWaterContacts(root, supports);
   sign("FLOAT DOCK",2.08,.39,2.08,.79,-1.26,"#264e59","#fff0bc",true);
   box(.12,1.10,.12,2.07,.55,-1.17,wood);
 

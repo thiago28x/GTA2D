@@ -1,5 +1,5 @@
 import clip from "./vendor/polygon-clipping.js";
-import { landParts, MAX_COAST_EDGES, MAX_TERRAIN_POLYGON_VERTS } from "../shared/island-map-schema.js";
+import { landParts, MAX_COAST_EDGES } from "../shared/island-map-schema.js";
 import { distanceToPolygonEdges2D, isPointInPolygon2D, onCustomLand } from "../shared/island-math.js";
 import { closestPointOnSegment2D } from "../shared/road-network.js";
 
@@ -111,22 +111,48 @@ function blendJoins(parts, original, radius, water, joins) {
   return (water ? clip.difference : clip.union)(parts, patches);
 }
 
-// If a stroke would exceed the save limit, drop the straightest samples first.
-// Skip neighbors of removed points so the 5 cm tolerance cannot accumulate.
-function fitCoastline(ring, limit) {
-  if (ring.length <= limit) return ring;
-  const candidates = ring.map((p, i) => {
-    const prev = ring.at(i - 1), next = ring[(i + 1) % ring.length];
-    const { dist, t } = closestPointOnSegment2D(...p, ...prev, ...next);
-    return { i, dist, t };
-  }).filter(({ dist, t }) => dist <= 0.05 && t > 0 && t < 1);
-  const removed = new Set();
-  for (const { i } of candidates.sort((a, b) => a.dist - b.dist)) {
-    if (removed.has((i + ring.length - 1) % ring.length) || removed.has((i + 1) % ring.length)) continue;
-    removed.add(i);
-    if (ring.length - removed.size <= limit) break;
+function cross(a, b, p) {
+  return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+}
+
+// Replacing a corner with a chord must not cross another bank or swallow a pond.
+function clearCorner(a, b, c, rings) {
+  const sign = Math.sign(cross(a, b, c));
+  if (!sign) return true;
+  for (const ring of rings) for (const p of ring) {
+    if (p === a || p === b || p === c) continue;
+    if (sign * cross(a, b, p) >= 0 && sign * cross(b, c, p) >= 0 && sign * cross(c, a, p) >= 0) return false;
   }
-  return ring.filter((_, i) => !removed.has(i));
+  return true;
+}
+
+// Share the renderer's edge budget across all rings. Recompute costs after
+// each pass so adjacent samples aren't both removed using stale distances.
+function fitCoastline(rings) {
+  let excess = rings.reduce((n, ring) => n + ring.length, 0) - MAX_COAST_EDGES;
+  while (excess > 0) {
+    const candidates = [];
+    for (const ring of rings) {
+      if (ring.length <= 3) continue;
+      ring.forEach((p, i) => {
+        const a = ring.at(i - 1), b = ring[(i + 1) % ring.length];
+        const { dist } = closestPointOnSegment2D(...p, ...a, ...b);
+        candidates.push({ ring, p, a, b, dist });
+      });
+    }
+    const removed = new Set();
+    for (const { ring, p, a, b } of candidates.sort((u, v) => u.dist - v.dist)) {
+      if (ring.length <= 3 || removed.has(a) || removed.has(b) || !clearCorner(a, p, b, rings)) continue;
+      ring.splice(ring.indexOf(p), 1);
+      removed.add(p);
+      if (--excess === 0) return;
+    }
+    if (!removed.size) throw new Error("Too many separate shorelines. Join islands or fill a pond to free up edges.");
+  }
+}
+
+function area(ring) {
+  return Math.abs(ring.reduce((sum, p, i) => sum + cross(ring[0], ring.at(i - 1), p), 0)) / 2;
 }
 
 export function growLand(terrain, a, b, radius) {
@@ -147,22 +173,26 @@ export function applyLandStroke(terrain, dabs, water, joins = []) {
   }
   if (!sweep.length) return null;
   const original = landParts(terrain);
+  if (water && !original.length) return null;
   const painted = (water ? clip.difference : clip.union)(original, sweep);
-  const result = blendJoins(painted, original, dabs[0].radius, water, joins)
+  let parts = blendJoins(painted, original, dabs[0].radius, water, joins);
+  if (parts.some(part => part[0].some(([x, z]) => Math.abs(x) > 500 || Math.abs(z) > 500))) {
+    parts = clip.intersection(parts, [[[-500, -500], [500, -500], [500, 500], [-500, 500]]]);
+  }
+  const result = parts
     .map(part => part.map(cleanRing).filter(ring => ring.length >= 3))
     .filter(part => part.length);
-  // Keep the original island editable even when a new patch is farther west.
+  if (!result.length) return water ? { polygon: [], holes: [], islets: [] } : null;
+  // Keep the original island editable. If the brush cut away its first
+  // vertex, use the largest remaining land mass as the new coastline.
   const anchor = terrain.polygon[0];
-  const main = result.findIndex(([ring]) => isPointInPolygon2D(...anchor, ring) ||
-    distanceToPolygonEdges2D(...anchor, ring) < 0.002);
-  if (main < 0) throw new Error(water ? "Water brush would remove the whole island. Undo or use a smaller brush." :
-    "Could not resolve the coastline. Undo or try a shorter stroke.");
-  const [[outer, ...holes]] = result.splice(main, 1);
-  const otherEdges = [...holes, ...result.flat()].reduce((n, ring) => n + ring.length, 0);
-  const limit = Math.min(MAX_TERRAIN_POLYGON_VERTS, MAX_COAST_EDGES - otherEdges);
-  const polygon = fitCoastline(outer, limit);
-  if (polygon.length < 3 || polygon.length > limit) {
-    throw new Error("Coastline vertex limit reached. Undo or use a larger brush.");
+  let main = result.findIndex(([ring]) => anchor && (isPointInPolygon2D(...anchor, ring) ||
+    distanceToPolygonEdges2D(...anchor, ring) < 0.002));
+  if (main < 0) {
+    const areas = result.map(([ring, ...holes]) => area(ring) - holes.reduce((n, h) => n + area(h), 0));
+    main = areas.indexOf(Math.max(...areas));
   }
+  fitCoastline(result.flat());
+  const [[polygon, ...holes]] = result.splice(main, 1);
   return { polygon, holes, islets: result };
 }

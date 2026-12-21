@@ -19,6 +19,7 @@ const LANGUAGE_STORAGE_KEY = "turboViceLang.v2";
 const LOCALE = { en: "en", pt: "pt-BR", es: "es" };
 const COPY = {
   en: {
+    rewardAdded: "Daily reward added", nextReward: "Next reward at {time}", heatBalance: "Balance",
     title: "Turbo Vice — Island Lobby & Auto-Queue", language: "Language", feature: "💡 Feature requests", logout: "Logout",
     dismiss: "Dismiss", progression: "10-Island Progression", selectIsland: "Select Your Island", loading: "Loading islands…",
     loadingList: "Loading available islands…", autoQueue: "Live Auto-Queue", island: "Island", queued: "In Queue",
@@ -33,6 +34,7 @@ const COPY = {
     anotherTab: "Lobby was opened in another tab. Refresh this page to reconnect here.",
   },
   pt: {
+    rewardAdded: "Bônus diário recebido", nextReward: "Próximo bônus às {time}", heatBalance: "Saldo",
     title: "Turbo Vice — Lobby das ilhas e fila automática", language: "Idioma", feature: "💡 Sugerir recursos", logout: "Sair",
     dismiss: "Fechar", progression: "Progressão em 10 ilhas", selectIsland: "Escolha sua ilha", loading: "Carregando ilhas…",
     loadingList: "Carregando ilhas disponíveis…", autoQueue: "Fila automática ao vivo", island: "Ilha", queued: "Na fila",
@@ -47,6 +49,7 @@ const COPY = {
     anotherTab: "O lobby foi aberto em outra aba. Atualize esta página para reconectar aqui.",
   },
   es: {
+    rewardAdded: "Recompensa diaria recibida", nextReward: "Próxima recompensa a las {time}", heatBalance: "Saldo",
     title: "Turbo Vice — Sala de islas y cola automática", language: "Idioma", feature: "💡 Sugerir funciones", logout: "Cerrar sesión",
     dismiss: "Cerrar", progression: "Progresión de 10 islas", selectIsland: "Elige tu isla", loading: "Cargando islas…",
     loadingList: "Cargando islas disponibles…", autoQueue: "Cola automática en vivo", island: "Isla", queued: "En cola",
@@ -219,6 +222,30 @@ async function initLobby() {
   const initialBannerMsg = consumeRedirectMessage();
   if (initialBannerMsg) {
     showAlert(initialBannerMsg);
+  }
+
+  let heatWallet;
+  function renderHeat() {
+    if (!heatWallet) return;
+    const { dailyReward, balance } = heatWallet;
+    const locale = LOCALE[language];
+    const time = new Date(dailyReward.nextAt).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+    document.getElementById("heatAward").textContent = "+" + dailyReward.amount + " Heat";
+    document.getElementById("heatReset").textContent = t("nextReward", { time });
+    document.getElementById("heatTotal").textContent = t("heatBalance") + " · " + balance.toLocaleString(locale) + " Heat";
+    document.getElementById("heatHistory").textContent = ({pt:"Pagamentos",es:"Pagos"})[language] || "Payments";
+    document.getElementById("dailyHeat").hidden = false;
+  }
+
+  async function refreshHeat() {
+    try {
+      const { ok, data } = await apiJson("/api/shop/wallet");
+      if (!ok || !data.dailyReward) return;
+      heatWallet = data;
+      renderHeat();
+    } catch {
+      // The lobby remains playable if the wallet service is unavailable.
+    }
   }
 
   function renderPlayerInfo() {
@@ -587,6 +614,7 @@ async function initLobby() {
     url.searchParams.set("lang", LOCALE[next]);
     history.replaceState(history.state, "", url);
     renderStaticCopy();
+    renderHeat();
     renderPlayerInfo();
     renderServerHealth();
     renderIslandGrid();
@@ -608,10 +636,98 @@ async function initLobby() {
     }
   });
 
+  // --- Friends: presence + join straight from the lobby ---
+  const friendsListEl = document.getElementById("lobbyFriendsList");
+  async function refreshLobbyFriends() {
+    if (!friendsListEl || state.unloading) return;
+    try {
+      const res = await apiJson("/friends");
+      if (!res.ok) return;
+      const { friends = [], incoming = [] } = res.data;
+      const rows = [];
+      for (const person of incoming) {
+        const row = el("div", "lobby-friend-row");
+        const id = el("div", "lobby-friend-id");
+        id.append(el("b", "", person.username), el("span", "", "wants to be friends"));
+        const accept = el("button", "btn btn-pink lobby-friend-btn", "Accept");
+        accept.type = "button";
+        accept.addEventListener("click", async () => {
+          accept.disabled = true;
+          await apiJson("/friends/respond", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: person.userId, accept: true }),
+          });
+          refreshLobbyFriends();
+        });
+        row.append(id, accept);
+        rows.push(row);
+      }
+      for (const person of friends) {
+        const row = el("div", `lobby-friend-row${person.online ? " is-online" : ""}`);
+        const id = el("div", "lobby-friend-id");
+        const status = person.joinable
+          ? `In game · ${person.regionName || "online"}`
+          : person.online ? "Online · in lobby" : "Offline";
+        id.append(el("b", "", person.username), el("span", "", `Lv ${person.level} · ${status}`));
+        row.append(id);
+        if (person.joinable) {
+          const join = el("button", "btn btn-pink lobby-friend-btn", "Join");
+          join.type = "button";
+          join.addEventListener("click", async () => {
+            join.disabled = true;
+            const res = await apiJson("/friends/join", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: person.userId }),
+            });
+            if (res.ok && res.data.status === "admitted" && res.data.ticket) {
+              redirectToGame(res.data);
+              return;
+            }
+            showAlert(res.data?.message || res.data?.reason || "Could not join right now.");
+            join.disabled = false;
+          });
+          row.append(join);
+        }
+        rows.push(row);
+      }
+      friendsListEl.replaceChildren(...(rows.length
+        ? rows
+        : [el("div", "lobby-friend-empty", "No friends yet. Add someone by username.")]));
+    } catch {}
+  }
+  document.getElementById("lobbyFriendForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = document.getElementById("lobbyFriendInput");
+    const username = input.value.trim();
+    if (!username) return;
+    const res = await apiJson("/friends/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username }),
+    });
+    if (res.ok) {
+      input.value = "";
+      showAlert(res.data.status === "accepted"
+        ? `${res.data.username} is now your friend.`
+        : `Request sent to ${res.data.username}.`, { info: true });
+      refreshLobbyFriends();
+    } else {
+      showAlert(res.data?.message || "Could not send request.");
+    }
+  });
+  refreshLobbyFriends();
+  setInterval(refreshLobbyFriends, 15000);
+
   renderPlayerInfo();
   renderServerHealth();
   renderIslandGrid();
 
+  void refreshHeat();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void refreshHeat();
+  });
   await fetchInitialLobbyStatus();
 
   // Skip the island picker when the user already set up their 3D character,

@@ -194,3 +194,32 @@
 }
 
 .vk-garage-decal-thumb{width:42px;height:32px;object-fit:contain;image-rendering:pixelated;flex-shrink:0}
+.vk-customs { position: fixed; inset: 0; z-index: 5; width: 100%; height: 100%; border: 0; background: #141720; }
+
+#vkGarageOverlay.sales { padding:0; }
+.sales .vk-garage-panel { width:100%; height:100%; max-height:none; }
+.sales .vk-garage-body { flex:1; padding:0; gap:0; }
+.sales-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(360px,34vw,520px); flex:1; }
+.sales-stage { position:relative; min-height:350px; overflow:hidden; background:radial-gradient(ellipse 40% 8% at 50% 66%,#0c0920 0%,transparent 100%),linear-gradient(#221c40,#594072 48%,#bd6688 58%,#493357 59%,#211932); }
+.sales-stage canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+.sales-stage h2 { position:absolute; top:7%; left:6%; right:6%; margin:0; font-size:clamp(26px,4vw,70px); color:#fff6e5; line-height:1; }
+.sales-hint { position:absolute; bottom:6%; left:6%; color:white; font-size:14px; pointer-events:none; }
+.sales-controls { display:flex; flex-direction:column; gap:16px; padding:clamp(16px,2vw,38px); justify-content:center; }
+.sales-controls p { font-size:14px; margin:0; line-height:1.45; }
+.sales-list { display:grid; gap:10px; }
+.sales-car { display:grid; grid-template-columns:1fr auto; gap:6px; text-align:left; background:#fffdf7; border:2px solid #23203a; color:#23203a; padding:14px; font:inherit; cursor:pointer; }
+.sales-car[aria-pressed=true] { background:#ffe491; box-shadow:4px 4px 0 #23203a; }
+.sales-car small { grid-column:1/-1; font-weight:700; }
+.sales-car .supported { color:#00675e; }
+.sales-paint { display:flex; gap:8px; }
+.sales-paint button { flex:1; aspect-ratio:1; max-width:42px; cursor:pointer; border:2px solid #23203a; border-radius:50%; }
+.sales-paint [aria-pressed=true] { outline:2px solid #23203a; outline-offset:2px; }
+.sales-storage { border-top:2px dashed #23203a; padding-top:14px; font-size:14px; font-weight:bold; }
+.sales-controls .vk-garage-btn { padding:16px; font-size:18px; }
+@media(max-width:760px){
+  .sales-layout { display:flex; flex-direction:column; }
+  .sales-stage { min-height:clamp(245px,37vh,375px); }
+  .sales-controls { gap:12px; }
+  .sales-car { padding:9px; }
+  .sales .vk-garage-title { font-size:20px; }
+}

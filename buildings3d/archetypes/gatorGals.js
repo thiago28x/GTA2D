@@ -231,10 +231,11 @@ export function buildGatorGals(recipe,textures) {
     s.rotation.set(-Math.PI/2,0,rotation);
     s.position.set(x,.04,z);group.add(s);
   };
-  floorText("ENTER",lane.x,11.82,2.59,.70);
-  floorText("EXIT",-lane.x,11.82,2.34,.70);
-  pad(3.50,.008,.14,lane.x,.038,.45,line);
-  pad(.14,.009,3.45,-.22,.038,lane.rearZ,line);
+  const labelZ=lotD/2-.90, stripeLength=lane.width-.50;
+  floorText("ENTER",lane.x,labelZ,2.59,.70);
+  floorText("EXIT",-lane.x,labelZ,2.34,.70);
+  pad(stripeLength,.008,.14,lane.x,.038,.45,line);
+  pad(.14,.009,stripeLength,-.22,.038,lane.rearZ,line);
 
   box(body.w+.12,.14,body.d+.12,0,.07,body.z,concrete);
   box(body.w,h,body.d,0,.14+h/2,body.z,stucco,"Drive-thru restaurant body");

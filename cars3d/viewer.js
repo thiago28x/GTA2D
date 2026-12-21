@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CAR_CATALOG, CAR_ORDER, DOOR_SWING, buildCar, buildShowModelOpeningDoors } from "./builders.js";
-import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { VEHICLE_SPECS, formatVehiclePrice, getVehicleSpec, isPremiumVehicle } from "../shared/vehicle-catalog.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
@@ -13,11 +13,15 @@ import {
 import { buildNpc, generateRandomNpcConfig } from "../npcs3d/index.js";
 import {
   BIKE_LIGHT_RIGS,
+  MOUNTED_LIGHT_RIGS,
+  TRUCK_LAMPS,
   beamTexture,
-  createBikeLightRig,
+  createMountedLightRig,
   radialGlowTexture,
 } from "../game3d/night-lights.js";
 import { PixelCarRenderer } from "./renderer.js";
+import { installPerformanceModal } from "./performance-modal.js";
+import { createPerformanceTuning } from "./performance-tuning.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
@@ -28,9 +32,10 @@ import {
   resolveWallCollision,
 } from "./deformations.js";
 
+const performanceTuning = createPerformanceTuning(() => window.localStorage);
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
-  pixelScale: 3,
+  pixelScale: 2,
   outlineStrength: 0.85,
   frustumHalfH: 9.2,
   sunAngle: 120,
@@ -224,6 +229,122 @@ const bikeBeamTex = beamTexture();
 const bikeLightRigs = [];
 let bikeLightsOn = true;
 
+const DAY_BACKGROUND = "#76777a";
+const NIGHT_BACKGROUND = "#161e36";
+const DAY_LIGHT = {
+  hemiSky: 0xdce4ff, hemiGround: 0x675a8f, hemiIntensity: 0.98,
+  sunColor: 0xfff4de, sunIntensity: 1.6,
+};
+const NIGHT_LIGHT = {
+  hemiSky: 0x5c76b8, hemiGround: 0x263052, hemiIntensity: 0.72,
+  sunColor: 0xaab8e8, sunIntensity: 0.35,
+};
+let nightMode = false;
+let bikeLightsBeforeNight = bikeLightsOn;
+
+/** Adds glowing head/tail lamps + a road pool to a car that has no bike rig. */
+function createCarNightLights(entry) {
+  const group = new THREE.Group();
+  group.name = "NightCarLights";
+  group.visible = false;
+  const { length, width, height } = entry.meta;
+  const halfD = length * 0.5;
+  const lampY = Math.min(0.56, height * 0.46);
+
+  const [lampX, frontY, frontZ, rearY, rearZ] = TRUCK_LAMPS[entry.carId]
+    ?? [width * 0.3, lampY, halfD + 0.012, lampY, -halfD - 0.012];
+  const headLensMat = new THREE.MeshBasicMaterial({ color: "#fff3d2", toneMapped: false });
+  const tailLensMat = new THREE.MeshBasicMaterial({ color: "#ff3327", toneMapped: false });
+  const headGlowMat = new THREE.SpriteMaterial({
+    map: bikeGlowTex, color: "#ffdca8", transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+  const tailGlowMat = new THREE.SpriteMaterial({
+    map: bikeGlowTex, color: "#ff2a1a", transparent: true, opacity: 0.42,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: bikeGlowTex, color: "#ffdca8", transparent: true, opacity: 0.14,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+
+  const lensGeo = new THREE.BoxGeometry(0.17, 0.09, 0.03);
+  for (const side of [-1, 1]) {
+    const x = side * lampX;
+    const head = new THREE.Mesh(lensGeo, headLensMat);
+    head.position.set(x, frontY, frontZ);
+    group.add(head);
+    const tail = new THREE.Mesh(lensGeo, tailLensMat);
+    tail.position.set(x, rearY, rearZ);
+    group.add(tail);
+
+    const headGlow = new THREE.Sprite(headGlowMat);
+    headGlow.position.set(x, frontY, frontZ + 0.048);
+    headGlow.scale.set(0.62, 0.62, 1);
+    group.add(headGlow);
+    const tailGlow = new THREE.Sprite(tailGlowMat);
+    tailGlow.position.set(x, rearY, rearZ - 0.048);
+    tailGlow.scale.set(0.46, 0.46, 1);
+    group.add(tailGlow);
+  }
+
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), poolMat);
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.04, halfD + 2.6);
+  pool.scale.set(width * 1.4, Math.max(2.5, length * 0.7), 1);
+  group.add(pool);
+
+  entry.group.add(group);
+  entry.nightLights = group;
+}
+
+function attachNightLights(entry) {
+  const spec = MOUNTED_LIGHT_RIGS[entry.carId];
+  if (!spec) {
+    createCarNightLights(entry);
+    entry.nightLights.visible = nightMode;
+    return;
+  }
+  const lights = createMountedLightRig(entry, spec, {
+    glowTex: bikeGlowTex, beamTex: bikeBeamTex, glowLayer: 0,
+  });
+  lights.rig.visible = lights.bodyRig.visible = nightMode;
+  lights.lensMat.emissiveIntensity = 2.2;
+  lights.brakeMat.emissiveIntensity = 1.5;
+  lights.headGlowMat.opacity = 0.4;
+  lights.tailGlowMat.opacity = 0.28;
+  lights.beamMat.opacity = 0.18;
+  lights.poolMat.opacity = 0.16;
+  entry.mountedLights = lights;
+}
+
+function applyNightMode() {
+  const light = nightMode ? NIGHT_LIGHT : DAY_LIGHT;
+  renderer.scene.background.set(nightMode ? NIGHT_BACKGROUND : DAY_BACKGROUND);
+  renderer.hemiLight.color.setHex(light.hemiSky);
+  renderer.hemiLight.groundColor.setHex(light.hemiGround);
+  renderer.hemiLight.intensity = light.hemiIntensity;
+  renderer.sunLight.color.setHex(light.sunColor);
+  renderer.sunLight.intensity = light.sunIntensity;
+
+  if (nightMode) {
+    bikeLightsBeforeNight = bikeLightsOn;
+    bikeLightsOn = true;
+  } else {
+    bikeLightsOn = bikeLightsBeforeNight;
+  }
+  applyBikeLightsState();
+
+  for (const entry of carEntries) {
+    if (entry.mountedLights) {
+      entry.mountedLights.rig.visible = nightMode;
+      entry.mountedLights.bodyRig.visible = nightMode;
+    }
+    if (entry.nightLights) entry.nightLights.visible = nightMode;
+    if (entry.detailed?.lights) entry.detailed.lights(nightMode);
+  }
+}
+
 function applyBikeLightsState() {
   for (const rigEntry of bikeLightRigs) {
     rigEntry.rig.visible = bikeLightsOn;
@@ -247,7 +368,7 @@ els.btnBikeLights?.addEventListener("click", () => {
 
 CAR_ORDER.forEach((carId, idx) => {
   const built = buildCar(carId, { forwardAxis: "z" });
-  const detailed = buildStockShowCar(carId);
+  const detailed = buildStockShowCar(carId, { lights: false });
   let doors = built.doors;
   if (detailed) {
     detailed.group.rotation.y = -Math.PI / 2;
@@ -255,7 +376,7 @@ CAR_ORDER.forEach((carId, idx) => {
     built.group.add(detailed.group);
     doors = buildShowModelOpeningDoors(detailed.bodyGroup, carId);
   }
-  const spec = getVehicleSpec(carId);
+  const spec = performanceTuning.spec(carId, getVehicleSpec(carId));
   const homeHeading = Math.PI * 0.5;
   const entryObj = {
     ...built,
@@ -288,16 +409,19 @@ CAR_ORDER.forEach((carId, idx) => {
   entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
   const bikeSpec = BIKE_LIGHT_RIGS[carId];
   if (bikeSpec) {
-    const bikeRig = createBikeLightRig(entryObj, bikeSpec, {
+    const bikeRig = createMountedLightRig(entryObj, bikeSpec, {
       glowTex: bikeGlowTex,
       beamTex: bikeBeamTex,
       glowLayer: 0,
     });
     bikeLightRigs.push(bikeRig);
+  } else {
+    attachNightLights(entryObj);
   }
   carEntries.push(entryObj);
 });
 applyBikeLightsState();
+applyNightMode();
 
 const lots = buildShowroomLayout(carEntries);
 const lotPaint = new THREE.Group();
@@ -472,19 +596,56 @@ function rarityClass(weight) {
   return "rar-min";
 }
 
-function catalogStatsHtml(carId) {
-  const spec = VEHICLE_SPECS[carId];
-  if (!spec || spec.id !== carId) {
+function catalogStatsHtml(item) {
+  const spec = VEHICLE_SPECS[item.id];
+  if (!spec || spec.id !== item.id) {
     return `<span class="car-chip-stats tier-missing">NOT IN VEHICLE CATALOG</span>`;
   }
 
   const pools = Array.isArray(spec.pools) && spec.pools.length ? spec.pools.join(" / ") : "none";
+  // Palette dots: first dot is the builder default (null in the catalog),
+  // the rest are spawn alt colors. Clicking a dot recolors the car.
+  const palettes = spec.palettes?.length ? spec.palettes : [null];
+  const dots = palettes.map((color, i) => {
+    const hex = color || item.color;
+    const label = color ? `Alt color ${hex}` : `Default color ${hex}`;
+    return `<span class="palette-dot${i === 0 ? " active" : ""}" data-color="${color || ""}" title="${label} — click to preview" style="background:${hex}"></span>`;
+  }).join("");
+  const paletteRow = palettes.length > 1
+    ? `<span class="palette-dots">${dots}<span class="palette-note">${palettes.length} colors</span></span>`
+    : `<span class="palette-dots">${dots}<span class="palette-note">fixed color</span></span>`;
   return [
-    `<span class="car-chip-stats">${formatVehiclePrice(spec.price)}</span>`,
+    `<span class="car-chip-stats">${isPremiumVehicle(item.id) ? "👑 PREMIUM ONLY" : formatVehiclePrice(spec.price)}</span>`,
     `<span class="car-chip-stats ${rarityClass(spec.rarityWeight)}">rarity ${spec.rarityWeight}</span>`,
     `<span class="car-chip-stats">${spec.category} &middot; HP ${spec.maxHp} &middot; ${spec.mass}t</span>`,
+    paletteRow,
     `<span class="car-chip-pools">${pools}</span>`,
   ].join("");
+}
+
+/** Rebuild one roster car in a palette color (null = builder default). */
+function recolorCar(idx, color) {
+  const entry = carEntries[idx];
+  if (!entry) return;
+  const built = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
+  const detailed = buildStockShowCar(entry.carId, { color: color || null });
+  let doors = built.doors;
+  if (detailed) {
+    detailed.group.rotation.y = -Math.PI / 2;
+    built.group.children.forEach(child => { child.visible = false; });
+    built.group.add(detailed.group);
+    doors = buildShowModelOpeningDoors(detailed.bodyGroup, entry.carId, color || null);
+  }
+  built.group.position.copy(entry.group.position);
+  built.group.rotation.copy(entry.group.rotation);
+  built.group.visible = entry.group.visible;
+  renderer.scene.remove(entry.group);
+  entry.dispose?.();
+  Object.assign(entry, built, { doors, detailed });
+  entry.colorHex = color || null; // hood deformation rig paints from this
+  entry.deformation = attachVehicleDeformation(entry, renderer.scene);
+  if (MOUNTED_LIGHT_RIGS[entry.carId] || TRUCK_LAMPS[entry.carId]) attachNightLights(entry);
+  renderer.scene.add(entry.group);
 }
 
 for (const lot of lots) {
@@ -523,7 +684,7 @@ els.carSearch.addEventListener("input", () => {
 function addCarControls(item, idx, options, list) {
   const opt = document.createElement("option");
   opt.value = String(idx);
-  opt.textContent = `${item.label} — ${formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
+  opt.textContent = `${item.label} — ${isPremiumVehicle(item.id) ? "👑 Premium only" : formatVehiclePrice(VEHICLE_SPECS[item.id]?.price)}`;
   options.appendChild(opt);
 
   const btn = document.createElement("button");
@@ -534,7 +695,7 @@ function addCarControls(item, idx, options, list) {
     `<span class="swatch" style="background:${item.color}"></span>`,
     `<span class="car-chip-body">`,
     `<span class="car-chip-label">${item.label}</span>`,
-    catalogStatsHtml(item.id),
+    catalogStatsHtml(item),
     `</span>`,
   ].join("");
   const districts = vehicleDistricts(VEHICLE_SPECS[item.id]);
@@ -546,7 +707,12 @@ function addCarControls(item, idx, options, list) {
     swatches.append(...districts.map(makeZoneSquare));
     btn.querySelector(".car-chip-label").after(swatches);
   }
-  btn.addEventListener("click", () => {
+  btn.addEventListener("click", (event) => {
+    const dot = event.target.closest(".palette-dot");
+    if (dot) {
+      btn.querySelectorAll(".palette-dot").forEach(d => d.classList.toggle("active", d === dot));
+      recolorCar(idx, dot.dataset.color || null);
+    }
     btn.blur();
     focusTarget(String(idx));
   });
@@ -814,11 +980,27 @@ function setDriveKey(code, key, pressed) {
   return false;
 }
 
+const performanceModal = installPerformanceModal({
+  tuning: performanceTuning,
+  onOpen: clearDriveKeys,
+  onTune(id) {
+    const entry = carEntries.find(({ carId }) => carId === id);
+    if (entry) entry.spec = performanceTuning.spec(id, getVehicleSpec(id));
+  },
+});
+
 window.addEventListener("keydown", (e) => {
+  if (performanceModal.open) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   if (e.key.toLowerCase() === "t" && !e.repeat) {
     spawnOnTestTrack();
+    return;
+  }
+  if (e.key.toLowerCase() === "l" && !e.repeat) {
+    nightMode = !nightMode;
+    applyNightMode();
+    renderer.render();
     return;
   }
   if (!activeEntry) return;
@@ -843,14 +1025,11 @@ window.addEventListener("keyup", (e) => {
   setDriveKey(e.code, e.key, false);
 });
 
-window.addEventListener("blur", () => {
-  driveKeys.up = false;
-  driveKeys.down = false;
-  driveKeys.left = false;
-  driveKeys.right = false;
-  driveKeys.brake = false;
-  driveKeys.sprint = false;
-});
+function clearDriveKeys() {
+  for (const key of Object.keys(driveKeys)) driveKeys[key] = false;
+}
+
+window.addEventListener("blur", clearDriveKeys);
 
 function frameLineupOverview() {
   // Frame the paint and labels as well as the vehicles.
@@ -912,7 +1091,7 @@ function focusTarget(val) {
       e.group.visible = true;
     });
     els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
-    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Drag to orbit • Middle-drag to pan • Scroll to zoom • T test track";
+    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track";
     renderer.azimuth = Math.PI / 2;
     renderer.elevation = 1.28;
     frameLineupOverview();
@@ -932,10 +1111,10 @@ function focusTarget(val) {
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
-        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Scroll zoom"
+        ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • T test track • Drag orbit • Right-drag pan • Wheel zoom"
         : "WASD / Arrows drive into brick wall • Space brake • R reset" +
           (entry.doors?.length ? " • F doors" : "") +
-          " • Drag orbit • Scroll zoom";
+          " • Drag orbit • Right-drag pan • Wheel zoom";
     }
     renderer.setFocus(new THREE.Vector3(entry.x, Math.max(0.65, entry.meta.height * 0.45), entry.z), carFocusZoom(entry));
   }
@@ -1053,7 +1232,7 @@ els.focusSelect.addEventListener("change", () => {
 
 els.rngPixel.addEventListener("input", () => {
   const v = Number(els.rngPixel.value);
-  els.valPixel.textContent = v;
+  els.valPixel.textContent = v + "px";
   renderer.setPixelScale(v);
 });
 
@@ -1090,6 +1269,7 @@ function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
+  if (performanceModal.open) return;
 
   updateLotBadges();
   if (!activeEntry) return;

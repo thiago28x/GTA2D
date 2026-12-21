@@ -1,6 +1,7 @@
 
 import { DOCKSIDE_REGION, DOCKSIDE_NPC, dryMarinaNpcOrPark } from "./dockside-playtest.js";
 import { storyPoint } from "./story-anchors.js";
+import { getEffectiveParkingSpots, localOffsetToWorldSpot } from "./parking-spots.js";
 import { TALK_RANGE } from "./npc-relationship.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 
@@ -19,16 +20,32 @@ export const WAKE_STEPS = Object.freeze([
   Object.freeze({ id: "intro", kind: "intro", npcId: "travis-philips", label: "wake.intro.objective" }),
 ]);
 
+// Cue times leave room for each English voice line (see WAKE_INTRO_VOICE_EN
+// seconds) plus a short beat, so subtitles and speech never overlap.
 export const WAKE_INTRO_CUES = Object.freeze([
   [0.7, "travis-philips", "wake.intro.travis.drive"],
-  [2.8, "luana-caminos", "wake.intro.luana.crash"],
-  [5.7, "travis-philips", "wake.intro.travis.wall"],
-  [7.6, "luana-caminos", "wake.intro.luana.stuff"],
-  [10.5, "travis-philips", "wake.intro.travis.jake"],
-  [13.5, "luana-caminos", "wake.intro.luana.gta"],
-  [15.7, "travis-philips", "wake.intro.travis.worse"],
-  [18.8, "luana-caminos", "wake.intro.luana.job"],
+  [4.61, "luana-caminos", "wake.intro.luana.crash"],
+  [10.05, "travis-philips", "wake.intro.travis.wall"],
+  [13.09, "luana-caminos", "wake.intro.luana.stuff"],
+  [17.2, "travis-philips", "wake.intro.travis.jake"],
+  [22.99, "luana-caminos", "wake.intro.luana.gta"],
+  [25.78, "travis-philips", "wake.intro.travis.worse"],
+  [30.25, "luana-caminos", "wake.intro.luana.job"],
 ]);
+export const WAKE_INTRO_END = 37.4;
+// English voice for the crash intro only; other languages slot in beside
+// assets/voice/wake-intro/en/ later. Travis: loud raspy gravel, speed 115.
+// Luana: angry/bright, speed 112.
+export const WAKE_INTRO_VOICE_EN = Object.freeze({
+  "wake.intro.travis.drive": Object.freeze({ file: "travis-drive.mp3", seconds: 3.56 }),
+  "wake.intro.luana.crash": Object.freeze({ file: "luana-crash.mp3", seconds: 5.09 }),
+  "wake.intro.travis.wall": Object.freeze({ file: "travis-wall.mp3", seconds: 2.69 }),
+  "wake.intro.luana.stuff": Object.freeze({ file: "luana-stuff.mp3", seconds: 3.76 }),
+  "wake.intro.travis.jake": Object.freeze({ file: "travis-jake.mp3", seconds: 5.44 }),
+  "wake.intro.luana.gta": Object.freeze({ file: "luana-gta.mp3", seconds: 2.44 }),
+  "wake.intro.travis.worse": Object.freeze({ file: "travis-worse.mp3", seconds: 4.12 }),
+  "wake.intro.luana.job": Object.freeze({ file: "luana-job.mp3", seconds: 6.51 }),
+});
 
 export const WAKE_ENGLISH = Object.freeze({
   "wake.title": "Wake Up Broke",
@@ -45,7 +62,7 @@ export const WAKE_ENGLISH = Object.freeze({
   "wake.done": "Travis needs a replacement car.",
   "wake.car.dead": "Engine won't start · F to get out",
   "wake.car.deadTouch": "Engine won't start · Exit",
-  "wake.talk": "T to talk: ${name}",
+  "wake.talk": "E to talk: ${name}",
   "wake.story": "Story",
   "wake.inSequence": "Follow the next story objective",
   "wake.continue": "Continue",
@@ -84,6 +101,8 @@ function at(site, dx, dz, baseRotation) {
 export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
   if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Wake Up Broke only takes place on Vice Key");
   const home = landmark(map, WAKE_HOME_ID, allowUnplaced);
+  const bay = getEffectiveParkingSpots(home).find(s => s.allowedModels?.includes(WAKE_CAR_ID) && s.spawnChance !== 0);
+  const carPose = storyPoint(map, "wake.car", bay && localOffsetToWorldSpot(home, bay));
   const trailer = landmark(map, WAKE_TRAILER_ID, allowUnplaced);
   const byHome = (x, z) => home && at(home, x, z, Math.PI / 2);
   const byTrailer = (x, z) => trailer && at(trailer, x, z, -.648);
@@ -95,9 +114,7 @@ export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
     spawn: start && { ...start, heading: start.heading ?? (luana ? Math.atan2(luana.x - start.x, luana.z - start.z) : 0) },
     crash: impact,
     returnCar: returnCar && { ...returnCar, radius: 4 },
-    signatureCar: storyPoint(map, "wake.car", home && {
-      ...byHome(6.75, -5.1), heading: home.rotY - Math.PI / 2, modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT,
-    }),
+    signatureCar: carPose && { ...carPose, modelId: WAKE_CAR_ID, color: WAKE_CAR_PAINT },
     positions: {
       "jake-duval": storyPoint(map, "wake.jake", byHome(5.25, .825)),
       "luana-caminos": luana,
@@ -109,7 +126,7 @@ export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
 }
 
 export function wakeSignatureVehicle(layout, vehicle) {
-  return !!vehicle && vehicle.modelId === layout.signatureCar.modelId && vehicle.colorHex === layout.signatureCar.color;
+  return !!vehicle && !!layout.signatureCar && vehicle.modelId === layout.signatureCar.modelId && vehicle.colorHex === layout.signatureCar.color;
 }
 
 export function wakeUpBrokeRun(index, layout, copy) {

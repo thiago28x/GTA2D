@@ -1,7 +1,9 @@
+import { dailyHeat } from "../db/heat.js";
 import { PLAYER_MESH_IDS, DEFAULT_AVATARS, isValidMesh } from "../../data/player-meshes.js";
 import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
 import { verifyGoogleIdToken } from "./providers/google-oidc.js";
 import { cleanAttribution } from "../db/analytics-store.js";
+import { isReservedUsername } from "../../shared/reserved-usernames.js";
 
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
@@ -36,6 +38,7 @@ export function createAuthService({
   const admins = new Set(adminEmails.map(normalizeEmail));
 
   async function issueSession(user, ttlMs = SESSION_TTL_MS, opts = {}) {
+    if (!opts.isImpersonation) await dailyHeat(store.sql, user.id);
     const token = newToken();
     await store.createSession({
       playerId: user.id,
@@ -64,11 +67,15 @@ export function createAuthService({
       if (wantsName && !validUsername(username)) {
         return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
       }
+      if (wantsName && isReservedUsername(username)) {
+        return { ok: false, status: 400, error: "reserved_username", message: "That name belongs to a story character. Pick another username." };
+      }
 
       const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
       const id = crypto.randomUUID();
       const role = admins.has(emailNorm) ? "admin" : "player";
-      const base = wantsName ? username : derivedUsername(emailNorm);
+      let base = wantsName ? username : derivedUsername(emailNorm);
+      if (!wantsName && isReservedUsername(base)) base = "driver";
 
       let res;
       for (let attempt = 0; attempt < 6; attempt++) {
@@ -170,10 +177,14 @@ export function createAuthService({
       if (wantsName && !validUsername(username)) {
         return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
       }
+      if (wantsName && isReservedUsername(username)) {
+        return { ok: false, status: 400, error: "reserved_username", message: "That name belongs to a story character. Pick another username." };
+      }
 
       const id = crypto.randomUUID();
       const role = admins.has(emailNorm) ? "admin" : "player";
-      const base = wantsName ? username : derivedUsername(emailNorm);
+      let base = wantsName ? username : derivedUsername(emailNorm);
+      if (!wantsName && isReservedUsername(base)) base = "driver";
 
       let res;
       for (let attempt = 0; attempt < 6; attempt++) {
@@ -273,6 +284,9 @@ export function createAuthService({
       const cleanName = wantsName ? String(username).trim() : undefined;
       if (wantsName && !validUsername(cleanName)) {
         return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
+      }
+      if (wantsName && isReservedUsername(cleanName)) {
+        return { ok: false, status: 400, error: "reserved_username", message: "That name belongs to a story character. Pick another username." };
       }
       const spawn = user.onboarded ? null : viceKeyStorySpawn?.() ?? getRandomRoadsideSpawn();
       if (!user.onboarded && viceKeyStorySpawn) await store.setPlayerFlag(user.id, "story:vice-key-v1");

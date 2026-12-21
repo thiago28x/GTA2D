@@ -281,14 +281,13 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       expect(internalA.activeSessionId).not.toBe("spoofed-secret-token");
       expect(internalA.activeRoomId).toBe(srv.room.roomId);
 
-      // Real car entity exists in GameRoom; move A to car, enter via real WS C2S.VEHICLE_ENTER
+      // Retrieval seats the driver before the HTTP response, without another input.
       const liveCar = srv.room.vehicles.get(okRet.netId);
       expect(liveCar).toBeTruthy();
       expect(liveCar.ownedVehicleId).toBe(vehicleIdA);
-      playerA.x = liveCar.x;
-      playerA.z = liveCar.z;
-      wsA.send(JSON.stringify({ type: C2S.VEHICLE_ENTER, vehicleId: liveCar.netId }));
-      await new Promise((r) => setTimeout(r, 80));
+      expect(liveCar.driverId).toBe(playerA.id);
+      expect(playerA.x).toBe(liveCar.x);
+      expect(playerA.z).toBe(liveCar.z);
       expect(playerA.vehicleId).toBe(liveCar.netId);
 
       // Drive/position at existing Pay 'n Spray and perform real quote + confirm repaint
@@ -367,6 +366,13 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       });
       expect(inUseStore.status).toBe(409);
       expect((await inUseStore.json()).error).toBe("VEHICLE_IN_USE");
+
+      const recall = await postJson(srv, `/api/garages/${pubGarage.id}/retrieve`, a.token, {
+        vehicleId: vehicleIdA, recall: true,
+      });
+      expect(recall.status).toBe(409);
+      expect((await recall.json()).message).toContain("Another player");
+      expect(liveCar.driverId).toBe(b.user.id);
 
       // B exits -> A can now store cleanly
       wsB.send(JSON.stringify({ type: C2S.VEHICLE_EXIT }));
@@ -522,4 +528,183 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       await srv.stop();
     }
   });
+});
+
+test("dealership delivers chosen color once, seats driver and reserves storage even with a blocked lot", async () => {
+  const srv = await bootMemoryServer();
+  let ws;
+  try {
+    const a = await signup(srv,"buyer@test.dev","Buyer");
+    await srv.store.applyEconomyTx({playerId:a.user.id,deltaMoney:1000,idempotencyKey:"fund-buyer",reason:"test"});
+    ({ws}=await connectAndJoin(srv,a.token));
+    const p=srv.room.players.get(a.user.id);
+    const [dealer]=extractDealershipsFromMap(srv.room.map);
+    p.x=dealer.x; p.z=dealer.z;
+    const order={dealershipId:dealer.id,modelId:"redHatchback",driveAway:true,paint:"#03b6aa",idempotencyKey:"deliver-one"};
+    const buy=body=>postJson(srv,"/api/dealership/buy",a.token,body);
+    expect((await buy({...order,paint:"invalid"})).status).toBe(400);
+    const receipt=await (await buy(order)).json();
+    expect(receipt.vehicle.status).toBe("spawned");
+    expect(receipt.money).toBe(1100);
+    const car=srv.room.getOwnedVehicleEntity(receipt.vehicle.id);
+    expect(car.colorHex).toBe(order.paint);
+    expect(car.netId).toBe(p.vehicleId);
+    expect(car.driverId).toBe(a.user.id);
+    expect(car.x).toBeCloseTo(dealer.spawnX);
+    expect((await (await buy(order)).json()).idempotentReplay).toBe(true);
+    expect((await buy({...order,paint:"#ffffff"})).status).toBe(409);
+    expect((await srv.store.listOwnedVehicles(a.user.id)).length).toBe(1);
+    srv.room.canSpawnOwnedVehicle=()=>false;
+    const fallback=await (await buy({...order,idempotencyKey:"deliver-two"})).json();
+    expect(fallback.vehicle?.status,JSON.stringify(fallback)).toBe("stored");
+    expect(fallback.deliveryError).toBe("SPAWN_BLOCKED");
+    expect(p.vehicleId).toBe(car.netId);
+  } finally {
+    ws?.close();
+    await srv.stop();
+  }
+});
+
+test("garage repairs missing cars, recovers wrecks and recalls unattended cars without duplicates", async () => {
+  const srv = await bootMemoryServer();
+  let ws;
+  try {
+    const { user, token } = await signup(srv, "recover@test.dev", "Recover");
+    ({ ws } = await connectAndJoin(srv, token));
+    const { room, store } = srv;
+    const player = room.players.get(user.id);
+    const [dealer] = extractDealershipsFromMap(room.map);
+    const [garage] = extractGaragesFromMap(room.map);
+    player.x = dealer.x;
+    player.z = dealer.z;
+    const buy = await postJson(srv, "/api/dealership/buy", token, {
+      dealershipId: dealer.id, modelId: "redHatchback", paint: "#e12243", idempotencyKey: "recovery-car",
+    });
+    const { vehicle, money } = await buy.json();
+    const path = "/api/garages/" + garage.id;
+    const retrieve = (recall = false) => postJson(srv, path + "/retrieve", token, { vehicleId: vehicle.id, recall });
+    const list = async () => (await (await getJson(srv, "/api/vehicles", token)).json()).vehicles;
+    const live = () => [...room.vehicles.vehicles.values()].filter(v => v.ownedVehicleId === vehicle.id);
+    player.x = garage.x;
+    player.z = garage.z;
+    expect((await retrieve()).status).toBe(200);
+    const [original] = live();
+    room.ownedVehicleNetIds.clear();
+    expect((await list())[0].garageState).toBe("driving");
+    expect(room.getOwnedVehicleEntity(vehicle.id)).toBe(original);
+
+    room.handleVehicleExit(user.id);
+    room.vehicles.removeVehicle(original.netId);
+    expect((await list())[0].status).toBe("stored");
+    expect((await retrieve()).status).toBe(200);
+    const [replacement] = live();
+    expect(replacement.colorHex).toBe("#e12243");
+    expect(replacement.driverId).toBe(user.id);
+
+    room.vehicles.destroyVehicle(replacement, room.tickCount, room.players);
+    expect((await retrieve()).status).toBe(200);
+    expect(live()).toHaveLength(1);
+    const [parked] = live();
+    room.handleVehicleExit(user.id);
+    parked.x = dealer.x;
+    parked.z = dealer.z;
+    player.x = garage.x;
+    player.z = garage.z;
+    const responses = await Promise.all([retrieve(true), retrieve(true)]);
+    expect(responses.map(r => r.status).sort()).toEqual([200,409]);
+    expect(live()).toHaveLength(1);
+    expect(live()[0].driverId).toBe(user.id);
+    expect(live()[0].netId).not.toBe(parked.netId);
+    expect(player.money).toBe(money);
+    expect((await store.listOwnedVehicles(user.id))).toHaveLength(1);
+
+    room.handleVehicleExit(user.id);
+    live()[0].x = dealer.x;
+    live()[0].z = dealer.z;
+    const blocker = room.vehicles.spawnVehicle({
+      modelId: "redHatchback", x: garage.spawnX, z: garage.spawnZ, heading: 0, state: VEHICLE_STATE.PARKED,
+    });
+    const blocked = await retrieve(true);
+    expect(blocked.status).toBe(409);
+    expect((await blocked.json()).message).toContain("safely stored");
+    expect((await list())[0].status).toBe("stored");
+    expect(live()).toHaveLength(0);
+    room.vehicles.removeVehicle(blocker.netId);
+    expect((await retrieve()).status).toBe(200);
+
+    room.handleVehicleExit(user.id);
+    live()[0].driverId = "disconnected-driver";
+    expect((await list())[0].status).toBe("stored");
+    expect(live()).toHaveLength(0);
+    expect((await retrieve()).status).toBe(200);
+    room.despawnOwnedVehicle(vehicle.id);
+    const saved = await postJson(srv, path + "/store", token, {vehicleId:vehicle.id});
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).vehicle.status).toBe("stored");
+  } finally {
+    ws?.close();
+    await srv.stop();
+  }
+});
+
+test("Moonlight requires external premium ownership and its GT wing fits only that car", async () => {
+  const { isPremiumVehicle, pickWeightedVehicle }=await import("../../shared/vehicle-catalog.js");
+  const { getAllowedVehicleIdsForSpot, normalizeParkingSpot }=await import("../../shared/parking-spots.js");
+  const { MOONLIGHT, MOONLIGHT_WING_UPGRADE, installedMoonlightWing }=await import("../../shared/moonlight.js");
+  expect(isPremiumVehicle(MOONLIGHT.id)).toBe(true);
+  expect(getAllowedVehicleIdsForSpot({allowedModels:[MOONLIGHT.id],allowedCategories:["sports","special"]})).not.toContain(MOONLIGHT.id);
+  expect(normalizeParkingSpot({allowedModels:[MOONLIGHT.id]}).allowedModels).toEqual([]);
+  for(const pool of ["all","traffic","commercial","residential","roadside","special"]){
+    expect(pickWeightedVehicle(()=>.99999,{pool}).modelId).not.toBe(MOONLIGHT.id);
+  }
+  const srv=await bootMemoryServer();
+  let ws;
+  try {
+    const a=await signup(srv,"moonlight-owner@test.dev","Moonowner");
+    ({ws}=await connectAndJoin(srv,a.token));
+    const room=srv.room;
+    // Current saved maps do not need a dealership or public garage to test
+    // acquisition rules. Author this pair inside this fixture's room only.
+    room.map={...room.map,objects:[
+      {id:"vk-dealership-1",pos:[121.77,0,61.71],dealership:{enabled:true}},
+      {id:"vk-public-garage-1",pos:[146.52,0,56.49],garage:{enabled:true,buyable:false,capacity:4}},
+    ]};
+    const player=room.players.get(a.user.id);
+    const dealer=extractDealershipsFromMap(room.map).find(d=>d.id==="vk-dealership-1");
+    const garage=extractGaragesFromMap(room.map).find(g=>g.id==="vk-public-garage-1");
+    await srv.store.applyEconomyTx({playerId:a.user.id,idempotencyKey:"moon-test-cash",deltaMoney:10000,reason:"test"});
+    player.x=dealer.x;player.z=dealer.z;
+    const res=await postJson(srv,"/api/dealership/buy",a.token,{dealershipId:dealer.id,modelId:MOONLIGHT.id,
+      garageId:garage.id,idempotencyKey:"moon-cash-block"});
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({error:"PREMIUM_VEHICLE_ONLY"});
+    const state=await (await getJson(srv,"/api/vehicles",a.token)).json();
+    expect(state.catalog.some(item=>item.modelId===MOONLIGHT.id)).toBe(false);
+    expect(state.vehicles).toEqual([]);
+
+    // Test-only store seed stands in for a future receipt. No live dealership,
+    // free grant, or payment integration can create this owner's Moonlight.
+    const seed=async (modelId)=>await srv.store.buyVehicle({playerId:a.user.id,modelId,price:0,
+      paint:MOONLIGHT.color, garageId:garage.id,garageConfig:garage.garage,
+      clientKey:"moon-fixture-"+modelId,requestFingerprint:modelId});
+    const moon=(await seed(MOONLIGHT.id)).vehicle;
+    const other=(await seed("redHatchback")).vehicle;
+    player.x=garage.x;player.z=garage.z;
+    async function upgrade(vehicleId,upgradeId, idempotencyKey) {
+      return await postJson(srv,`/api/vehicles/${vehicleId}/upgrade`,a.token,{garageId:garage.id,upgradeId,idempotencyKey});
+    }
+    const wrong=await upgrade(other.id,MOONLIGHT_WING_UPGRADE,"moon-wing-wrong");
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({error:"INCOMPATIBLE_UPGRADE"});
+    const apply=await upgrade(moon.id,MOONLIGHT_WING_UPGRADE,"moon-wing-apply");
+    expect(apply.status).toBe(200);
+    const {vehicle}=await apply.json();
+    expect(installedMoonlightWing(MOONLIGHT.id,vehicle.upgrades)).toBe("moonlight-gt");
+    const remove=await upgrade(moon.id,"wing:stock","moon-wing-remove");
+    expect(remove.status).toBe(200);
+    expect(installedMoonlightWing(MOONLIGHT.id,(await remove.json()).vehicle.upgrades)).toBe("stock");
+  } finally {
+    ws?.close();
+    await srv.stop();
+  }
 });

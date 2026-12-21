@@ -18,28 +18,28 @@ import {
 } from "../../shared/crime-levels.js";
 
 describe("crime leveling curve", () => {
-  test("xp to next level follows 150 * level^1.45", () => {
-    expect(xpToNextLevel(1)).toBe(150);
-    expect(xpToNextLevel(2)).toBe(Math.round(150 * 2 ** 1.45));
-    expect(xpToNextLevel(10)).toBe(Math.round(150 * 10 ** 1.45));
+  test("xp to next level follows 15 * level^1.45 (10% scale)", () => {
+    expect(xpToNextLevel(1)).toBe(15);
+    expect(xpToNextLevel(2)).toBe(Math.round(15 * 2 ** 1.45));
+    expect(xpToNextLevel(10)).toBe(Math.round(15 * 10 ** 1.45));
     expect(xpToNextLevel(5)).toBeGreaterThan(xpToNextLevel(4));
   });
 
   test("level derives from banked points", () => {
     expect(levelFromPoints(0)).toBe(1);
-    expect(levelFromPoints(149)).toBe(1);
-    expect(levelFromPoints(150)).toBe(2);
+    expect(levelFromPoints(14)).toBe(1);
+    expect(levelFromPoints(15)).toBe(2);
     expect(levelFromPoints(totalXpForLevel(6))).toBe(6);
     expect(levelFromPoints(totalXpForLevel(15))).toBe(15);
     expect(levelFromPoints(-50)).toBe(1);
   });
 
   test("progress reports into/needed/fraction", () => {
-    const p = levelProgress(200);
+    const p = levelProgress(20);
     expect(p.level).toBe(2);
-    expect(p.into).toBe(50);
+    expect(p.into).toBe(5);
     expect(p.needed).toBe(xpToNextLevel(2));
-    expect(p.fraction).toBeCloseTo(50 / xpToNextLevel(2));
+    expect(p.fraction).toBeCloseTo(5 / xpToNextLevel(2));
   });
 
   test("rank titles unlock every ~5 levels", () => {
@@ -132,14 +132,14 @@ describe("jobs and level-ups", () => {
     const s = createCrimeState();
     applyJob(s, "mission", { now: 0 });
     applyJob(s, "fare", { now: 1 });
-    expect(s.points).toBe(35);
+    expect(s.points).toBe(4); // mission 3 + fare 1
     expect(s.spree).toBe(0);
     expect(s.counters.missions).toBe(1);
     expect(s.counters.fares).toBe(1);
   });
 
   test("level-up event carries cash bonus $100 x new level", () => {
-    const s = createCrimeState({ points: 130 });
+    const s = createCrimeState({ points: 13 });
     const events = applyJob(s, "mission", { now: 0 });
     const up = events.find((e) => e.kind === "levelUp");
     expect(up.level).toBe(2);
@@ -179,7 +179,7 @@ describe("crime leveling in the room (server-authoritative)", () => {
     expect(welcomePayload.crime.title).toBe("Petty Thug");
     room.awardJob(p, true);
     const snap = room.buildSnapshotFor(p.id).snapshot;
-    expect(snap.crime.points).toBe(10);
+    expect(snap.crime.points).toBe(1);
     expect(snap.crime.events[0].kind).toBe("fare");
     expect(room.buildSnapshotFor(p.id).snapshot.crime.events).toBeUndefined();
   });
@@ -210,22 +210,22 @@ describe("crime leveling in the room (server-authoritative)", () => {
     room.police.report(p, 2);
     room.police.clear(p, "ESCAPED");
     expect(p.crime.spree).toBe(0);
-    expect(p.crime.points).toBe(1 + 2); // pool + 1 star escape bonus
+    expect(p.crime.points).toBe(1 + 1); // pool + 1 star escape bonus
     await p.crimeSavePending;
     const saved = await store.loadOrCreatePlayer({
       id: "p", username: "Driver", spawn: { x: 0, z: 0, heading: 0 }, vehicleModel: "redHatchback",
     });
-    expect(saved.crime.points).toBe(3);
+    expect(saved.crime.points).toBe(2);
     expect(saved.crime.counters.escapes).toBe(1);
   });
 
   test("busted loses half the pool and pays level-up cash once", async () => {
     const { room, p } = await setup();
-    p.crime.points = 140;
-    p.crime.spree = 40;
+    p.crime.points = 14;
+    p.crime.spree = 4;
     room.police.report(p, 10);
     room.police.clear(p, "BUSTED");
-    expect(p.crime.points).toBe(160); // 140 + half of 40
+    expect(p.crime.points).toBe(16); // 14 + half of 4
     expect(p.level).toBe(2);
     await p.levelUpPending;
     await p.finePending;

@@ -40,12 +40,24 @@ export function createRoomTaxiDepot(room) {
     if ((run.depotCabRetryAt ?? 0) > room.tickCount) return null;
     run.depotCabRetryAt = room.tickCount + 30;
 
-    // One physical cab per attempt, reserved to that player. If someone is
-    // blocking all marked stalls, wait rather than spawning on top of them.
-    const pose = (run.depotCabPose && clearStall(run.depotCabPose) ? run.depotCabPose : null)
-      ?? site.stalls.find(clearStall);
-    if (!pose) return null;
-    car = room.vehicles.spawnVehicle({ modelId, colorHex, ...pose, tick: room.tickCount });
+    // Restore an interrupted trip first. Otherwise use an available fleet cab
+    // before creating a mission vehicle in a vacant bay.
+    const resume = run.depotCabPose && clearStall(run.depotCabPose);
+    if (!resume) {
+      car = [...room.vehicles.vehicles.values()].find(v =>
+        v.modelId === modelId && usable(v) && v.state === VEHICLE_STATE.PARKED &&
+        v.driverId == null && !v.depotCabOwner && !v.ownerId && !v.ownedVehicleId &&
+        !v.storyScripted && v.parkingSpot && site.stalls.some(s =>
+          Math.hypot(v.x - s.x, v.z - s.z) < .1 &&
+          Math.hypot(v.parkingSpot.x - s.x, v.parkingSpot.z - s.z) < .1));
+    }
+    if (car) {
+      room.vehicles.detachParkingSpot(car);
+    } else {
+      const spawn = resume ? run.depotCabPose : site.stalls.find(clearStall);
+      if (!spawn) return null;
+      car = room.vehicles.spawnVehicle({ modelId, colorHex, ...spawn, tick: room.tickCount });
+    }
     car.depotCabOwner = player.id;
     run.depotCabId = car.netId;
     run.depotCabPose = null;

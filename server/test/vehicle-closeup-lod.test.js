@@ -7,8 +7,8 @@ const car = (x, rest = {}) => ({ carId: "blueSportGT", x, z: 0, ...rest });
 const pick = (cars, driven = null, prior = []) =>
   selectCloseupVehicles(cars, { x: 0, z: 0 }, driven, id => Object.hasOwn(PROFILES, id), new Set(prior));
 
-test("all ten detailed bodies map to shared gameplay catalog IDs", () => {
-  expect(Object.keys(PROFILES)).toHaveLength(10);
+test("all eleven detailed bodies map to shared gameplay catalog IDs", () => {
+  expect(Object.keys(PROFILES)).toHaveLength(11);
   for (const id of Object.keys(PROFILES)) expect(VEHICLE_SPECS[id]).toBeDefined();
 });
 
@@ -27,6 +27,6 @@ test("distance hysteresis preserves a closeup only until the exit threshold", ()
 });
 
 test("unsupported, wrecked and sinking vehicles keep the original mesh", () => {
-  expect(pick([car(4, { carId: "redHatchback" }), car(5, { damage: { exploded: true } }),
+  expect(pick([car(4, { carId: "helicopter" }), car(5, { damage: { exploded: true } }),
     car(6, { sinking: true })])).toEqual([]);
 });

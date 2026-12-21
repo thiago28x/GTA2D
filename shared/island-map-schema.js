@@ -9,11 +9,11 @@ import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
 import { normalizeInteriorConfig } from "./interiors.js";
 import { normalizeDealershipConfig, normalizeGarageConfig } from "./vehicle-ownership.js";
-import { normalizeParkingSpots, validateParkingSpots } from "./parking-spots.js";
+import { isPierParkingTarget, normalizeParkingSpots, pierParkingSpot, validateParkingSpots } from "./parking-spots.js";
 
 export const MAP_SCHEMA_VERSION = 2;
-export const MAX_TERRAIN_POLYGON_VERTS = 512;
 export const MAX_COAST_EDGES = 1024;
+export const MAX_TERRAIN_POLYGON_VERTS = MAX_COAST_EDGES;
 export const MAX_ELEVATION_ZONES = 24;
 export const MAX_FLATTEN_ZONES = 128;
 
@@ -53,11 +53,19 @@ function validElevationZone(zone) {
 
 // Each part is an outer ring followed by any enclosed water rings.
 export function landParts(terrain) {
+  // An explicitly empty coastline is all water. An absent one uses the sliders.
+  if (terrain.polygon?.length === 0) return [];
   return [[terrain.polygon, ...(terrain.holes ?? [])], ...(terrain.islets ?? [])];
+}
+
+export function coastlineVertexLimit(terrain) {
+  const otherRings = [...(terrain.holes ?? []), ...(terrain.islets ?? []).flat()];
+  return MAX_COAST_EDGES - otherRings.reduce((n, ring) => n + ring.length, 0);
 }
 
 function validParts(t) {
   if (!Array.isArray(t.polygon) || !Array.isArray(t.holes ?? []) || !Array.isArray(t.islets ?? [])) return false;
+  if (!t.polygon.length) return !t.holes?.length && !t.islets?.length;
   let count = 0;
   return landParts(t).every(part => Array.isArray(part) && part.length > 0 &&
     part.every(ring => Array.isArray(ring) && ring.length >= 3 &&
@@ -72,14 +80,21 @@ function validMarshTint(p) {
     p[2]>=6 && p[2]<=130 && p[3]>=6 && p[3]<=130;
 }
 
+const TERRAIN_SURFACES = new Set([
+  "sand", "wet-sand", "concrete", "asphalt", "turf-worn", "turf-neat", "turf-straw",
+]);
+
 function validBeachStroke(s) {
   if (!s || typeof s.erase !== "boolean") return false;
-  if (s.surface !== undefined && s.surface !== "sand" && s.surface !== "concrete" && s.surface !== "asphalt") return false;
+  if (s.blend !== undefined && (s.blend !== true || s.shape !== undefined)) return false;
+  if (s.opacity !== undefined && (!s.blend || !Number.isFinite(s.opacity) || s.opacity < 0.01 || s.opacity > 1)) return false;
+  if (s.surface === "wet-sand" && !s.blend) return false;
+  if (s.surface !== undefined && !TERRAIN_SURFACES.has(s.surface)) return false;
   if (!Array.isArray(s.points) || s.points.length % 2 !== 0 || !s.points.every(Number.isFinite)) return false;
   if (s.shape === "polygon") {
     return s.points.length >= 6 && s.points.length <= 2048 && s.points.every(v => Math.abs(v) <= 500);
   }
-  return s.shape === undefined && Number.isFinite(s.radius) && s.radius >= 1 && s.radius <= 60 && s.points.length >= 2;
+  return s.shape === undefined && Number.isFinite(s.radius) && s.radius >= 0.1 && s.radius <= 60 && s.points.length >= 2;
 }
 
 export const DEFAULT_TERRAIN = Object.freeze({
@@ -137,10 +152,16 @@ export function normalizeGround(raw) {
     p.every(n => Number.isFinite(n) && Math.abs(n) <= 500);
   if (Array.isArray(raw.fenceLines)) {
     const lines = [];
+    const fenceKinds = ["hedge", "box-hedge", "bushy-hedge", "picket", "wall"];
+    const hedgeColors = ["deep", "dark", "olive"];
     for (const line of raw.fenceLines.slice(0, MAX_FENCE_LINES)) {
-      if (!validPoint(line?.a) || !validPoint(line.b) || !["hedge", "picket", "wall"].includes(line.kind)) continue;
+      if (!validPoint(line?.a) || !validPoint(line.b) || !fenceKinds.includes(line.kind)) continue;
       const a = line.a.map(round3), b = line.b.map(round3);
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= .5) lines.push({ a, b, kind: line.kind });
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= .5) {
+        const entry = { a, b, kind: line.kind };
+        if (hedgeColors.includes(line.color)) entry.color = line.color;
+        lines.push(entry);
+      }
     }
     if (lines.length) ground.fenceLines = lines;
   }
@@ -232,7 +253,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     if (rawTerrain[flag] === true) terrain[flag] = true;
   }
 
-  if (Array.isArray(rawTerrain.polygon) && rawTerrain.polygon.length >= 3) {
+  if (Array.isArray(rawTerrain.polygon)) {
     const poly = [];
     for (let i = 0; i < Math.min(rawTerrain.polygon.length, MAX_TERRAIN_POLYGON_VERTS); i++) {
       const pt = rawTerrain.polygon[i];
@@ -245,19 +266,22 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         round3(Math.max(-500, Math.min(500, pz))),
       ]);
     }
-    if (poly.length >= 3) {
+    if (poly.length >= 3 || rawTerrain.polygon.length === 0) {
       terrain.polygon = poly;
       if ((rawTerrain.holes || rawTerrain.islets) && validParts(rawTerrain)) {
         if (rawTerrain.holes?.length) terrain.holes = structuredClone(rawTerrain.holes);
         if (rawTerrain.islets?.length) terrain.islets = structuredClone(rawTerrain.islets);
       }
-      if(validMarshTint(rawTerrain.marshTint)) terrain.marshTint=rawTerrain.marshTint.map(round3);
+      if (validMarshTint(rawTerrain.marshTint)) terrain.marshTint = rawTerrain.marshTint.map(round3);
+      if (validMarshTint(rawTerrain.backwaterTint)) terrain.backwaterTint = rawTerrain.backwaterTint.map(round3);
       if (rawTerrain.beachStrokes?.length && Array.isArray(rawTerrain.beachStrokes)) {
         terrain.beachStrokes = rawTerrain.beachStrokes.filter(validBeachStroke)
-          .map(({ radius, erase, surface, shape, points }) => ({
+          .map(({ radius, erase, surface, shape, points, blend, opacity }) => ({
             ...(shape === "polygon" ? { shape: "polygon" } : { radius }),
             erase,
-            ...(surface === "concrete" || surface === "asphalt" ? { surface } : {}),
+            ...(blend ? { blend } : {}),
+            ...(opacity !== undefined ? { opacity } : {}),
+            ...(surface && surface !== "sand" ? { surface } : {}),
             points: points.slice(),
           }));
       }
@@ -414,7 +438,9 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (dealershipCfg) normalized.dealership = dealershipCfg;
       // Authored parking spots (undefined/null = inherit recipe defaults; [] = explicitly cleared).
       const parkingSpots = normalizeParkingSpots(entry.parkingSpots);
-      if (parkingSpots !== null) normalized.parkingSpots = parkingSpots;
+      if (parkingSpots !== null) {
+        normalized.parkingSpots = isPierParkingTarget(normalized) ? parkingSpots.map(pierParkingSpot) : parkingSpots;
+      }
       objects.push(normalized);
     }
   }
@@ -554,10 +580,13 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       if(raw.terrain.marshTint!==undefined && (!Array.isArray(raw.terrain.polygon)||!validMarshTint(raw.terrain.marshTint))){
         errors.push("Marsh tint requires a custom coastline, a center and two finite radii.");
       }
+      if (raw.terrain.backwaterTint !== undefined && (!Array.isArray(raw.terrain.polygon) || !validMarshTint(raw.terrain.backwaterTint))) {
+        errors.push("Backwater tint requires a custom coastline, a center and two finite radii.");
+      }
       const strokes = raw.terrain.beachStrokes;
       if (strokes !== undefined && (!Array.isArray(raw.terrain.polygon) ||
           !Array.isArray(strokes) || !strokes.every(validBeachStroke))) {
-        errors.push("Beach strokes require a coastline, radius from 1 to 60 m, erase flag and paired coordinates.");
+        errors.push("Beach strokes require a coastline, radius from 0.1 to 60 m, erase flag and paired coordinates.");
       }
       if (widths !== undefined && (!Array.isArray(widths) ||
           widths.length !== raw.terrain.polygon?.length ||
@@ -565,8 +594,8 @@ export function validateIslandMap(raw, expectedRegionId = null) {
         errors.push("terrain.beachWidths needs one width from 0 to 60 meters per coastline vertex.");
       }
       if (raw.terrain.polygon !== undefined && raw.terrain.polygon !== null) {
-        if (!Array.isArray(raw.terrain.polygon) || raw.terrain.polygon.length < 3) {
-          errors.push("terrain.polygon must be an array of at least 3 [x, z] points.");
+        if (!Array.isArray(raw.terrain.polygon) || (raw.terrain.polygon.length && raw.terrain.polygon.length < 3)) {
+          errors.push("terrain.polygon must be empty (all water) or have at least 3 [x, z] points.");
         } else if (raw.terrain.polygon.length > MAX_TERRAIN_POLYGON_VERTS) {
           errors.push(`terrain.polygon cannot exceed ${MAX_TERRAIN_POLYGON_VERTS} vertices.`);
         } else {

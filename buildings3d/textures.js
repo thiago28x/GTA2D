@@ -276,6 +276,68 @@ export function createGrassTexture(baseColor = "#7dc243", seed = 505) {
   return finalizeTexture(canvas, true);
 }
 
+/**
+ * Lush pixel-art grass & leafy foliage texture for hedges (seamless 64x64 tile)
+ */
+export function createHedgeTexture(baseColor = "#468234", seed = 707) {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(seed);
+
+  const fillWrapped = (x, y, w, h) => {
+    const wx = ((x % size) + size) % size;
+    const wy = ((y % size) + size) % size;
+    ctx.fillRect(wx, wy, w, h);
+    if (wx + w > size) ctx.fillRect(0, wy, wx + w - size, h);
+    if (wy + h > size) ctx.fillRect(wx, 0, w, wy + h - size);
+    if (wx + w > size && wy + h > size) ctx.fillRect(0, 0, wx + w - size, wy + h - size);
+  };
+
+  ctx.fillStyle = shadeHex(baseColor, 0);
+  ctx.fillRect(0, 0, size, size);
+
+  const deepShadow = shadeHex(baseColor, -0.15, 0.25);
+  const midDark = shadeHex(baseColor, -0.08, 0.14);
+  const midLight = shadeHex(baseColor, 0.06, -0.1);
+  const brightTip = shadeHex(baseColor, 0.12, -0.22);
+
+  // Soft foliage shadow pockets
+  for (let i = 0; i < 90; i++) {
+    const x = Math.floor(rng() * size);
+    const y = Math.floor(rng() * size);
+    ctx.fillStyle = rng() > 0.45 ? midDark : deepShadow;
+    fillWrapped(x, y, 2 + Math.floor(rng() * 3), 2 + Math.floor(rng() * 2));
+  }
+
+  // Overlapping leafy/grassy tufts
+  for (let i = 0; i < 150; i++) {
+    const x = Math.floor(rng() * size);
+    const y = Math.floor(rng() * size);
+    const r = rng();
+    ctx.fillStyle = r > 0.72 ? brightTip : r > 0.34 ? midLight : midDark;
+    const w = 1 + Math.floor(rng() * 2);
+    const h = 2 + Math.floor(rng() * 2);
+    fillWrapped(x, y, w, h);
+    if (r > 0.55) {
+      ctx.fillStyle = brightTip;
+      fillWrapped(x + (rng() > 0.5 ? 1 : -1), y - 1, 1, 1);
+    }
+  }
+
+  // Crisp sunlit grass blade accents
+  for (let i = 0; i < 75; i++) {
+    const x = Math.floor(rng() * size);
+    const y = Math.floor(rng() * size);
+    ctx.fillStyle = rng() > 0.35 ? brightTip : deepShadow;
+    fillWrapped(x, y, 1, 2);
+  }
+
+  return finalizeTexture(canvas, true);
+}
+
 const DRIVEWAY_COLORS = [
   "#c8be9f", // sandy tan
   "#b8b5ad", // concrete gray

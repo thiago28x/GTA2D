@@ -21,7 +21,7 @@ bun run deploy
 ```
 
 The command fetches GitHub, prepares a temporary worktree from the latest `main`,
-merges your local `dev` commit, runs the server tests, pushes the merge to
+merges your local `dev` commit, installs locked test dependencies, runs the server tests, pushes the merge to
 `main`, then pulls and restarts production. It checks the health endpoint before
 reporting success. Your current worktree stays on `dev`. Commit or stash local
 edits first. If local `dev` is missing commits from `origin/dev`, push or

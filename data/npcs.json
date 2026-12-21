@@ -4,7 +4,7 @@
   "npcs": [
     {
       "id": "jake-duval",
-      "name": "Jake Duval",
+      "name": "Jake Driftwood",
       "tier": 2,
       "role": "protagonist",
       "portrait": "assets/npcs/avatars/jake-duval.webp",
@@ -41,7 +41,6 @@
       "personality": "Calm ex-army drifter who fixes boats and breaks laws, in that order.",
       "questHook": "Boat runs for Redban that keep going wrong.",
       "catchphrase": "Easy life, easy money. Right?",
-      "parodyOf": "Jason Duval",
       "dialogue": {
         "stranger": [
           "Easy life, easy money. Right? Name's Jake. I fix boats, mostly.",
@@ -59,7 +58,7 @@
     },
     {
       "id": "luana-caminos",
-      "name": "Luana Caminos",
+      "name": "Luana Carrera",
       "tier": 2,
       "role": "protagonist",
       "portrait": "assets/npcs/avatars/luana-caminos.webp",
@@ -97,7 +96,6 @@
       "personality": "Fierce, funny, loyal. Fresh out of prison and already planning the next score.",
       "questHook": "Heists, escapes, and keeping Jake alive.",
       "catchphrase": "Trust me. I have a plan. Mostly.",
-      "parodyOf": "Lucia Caminos",
       "dialogue": {
         "stranger": [
           "Trust me. I have a plan. Mostly. I'm Luana.",
@@ -115,7 +113,7 @@
     },
     {
       "id": "redban",
-      "name": "Redban",
+      "name": "Redban Sunburn",
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/redban.webp",
@@ -155,7 +153,6 @@
       "personality": "Sunburnt boat-rental kingpin who thinks every felony is a tax deduction.",
       "questHook": "Shady deliveries by boat, no questions asked.",
       "catchphrase": "That boat was already like that!",
-      "parodyOf": "Brian Heder",
       "dialogue": {
         "stranger": [
           "That boat was already like that! Oh. You're not insurance. I'm Redban.",
@@ -173,7 +170,7 @@
     },
     {
       "id": "carl-hampton",
-      "name": "Carl Hampton",
+      "name": "Carl Tinfoil",
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/carl-hampton.webp",
@@ -211,7 +208,6 @@
       "personality": "Paranoid conspiracy podcaster. The government, the gators, and his ex are all listening.",
       "questHook": "Investigate 'evidence' that is 90% swamp gas.",
       "catchphrase": "Wake up! The alligators work for them!",
-      "parodyOf": "Cal Hampton",
       "dialogue": {
         "stranger": [
           "Wake up! The alligators work for them! Also, hi, I'm Carl.",
@@ -229,7 +225,7 @@
     },
     {
       "id": "bobby-ice",
-      "name": "Bobby Ice",
+      "name": "Bobby Coldchain",
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/bobby-ice.webp",
@@ -242,7 +238,7 @@
         3.2,
         0.0
       ],
-      "faction": "Only Raw Records (parody)",
+      "faction": "Well Done Records",
       "traits": [
         "flashy",
         "smooth",
@@ -266,10 +262,9 @@
       "personality": "Flashy music mogul and strip-club owner who calls everyone 'family' before billing them.",
       "questHook": "Promo stunts, club security, celebrity babysitting.",
       "catchphrase": "We are not criminals, we are a brand!",
-      "parodyOf": "Boobie Ike",
       "dialogue": {
         "stranger": [
-          "We are not criminals, we are a brand! Bobby Ice. Pleasure.",
+          "We are not criminals, we are a brand! Bobby Coldchain. Pleasure.",
           "You look like money. I can work with money."
         ],
         "talking": [
@@ -284,7 +279,7 @@
     },
     {
       "id": "dre-king",
-      "name": "Dre King",
+      "name": "Dre Kingpin",
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/dre-king.webp",
@@ -297,7 +292,7 @@
         3.2,
         0.0
       ],
-      "faction": "Only Raw Records (parody)",
+      "faction": "Well Done Records",
       "traits": [
         "hustler",
         "creative",
@@ -321,7 +316,6 @@
       "personality": "Young producer hustling viral hits and questionable investors.",
       "questHook": "Viral video shoots that turn into police chases.",
       "catchphrase": "This track is gonna blow up. Literally, maybe.",
-      "parodyOf": "Dre'Quan Priest",
       "dialogue": {
         "stranger": [
           "This track is gonna blow up. Literally, maybe. I'm Dre.",
@@ -339,7 +333,7 @@
     },
     {
       "id": "bia-lux",
-      "name": "Bia Lux",
+      "name": "Bia Gloss",
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/bia-lux.webp",
@@ -352,7 +346,7 @@
         -3.54,
         3.24
       ],
-      "faction": "Real Dimez (parody)",
+      "faction": "Gloss & Glitter",
       "traits": [
         "pretty",
         "famous",
@@ -376,7 +370,6 @@
       "personality": "Super pretty influencer rapper. Everything is content, including felonies.",
       "questHook": "Livestreamed stunts with Roxie for followers.",
       "catchphrase": "Say hi to the live, besties!",
-      "parodyOf": "Bae-Luxe (Real Dimez)",
       "dialogue": {
         "stranger": [
           "Say hi to the live, besties! Oh, you're not live. Hi anyway, I'm Bia.",
@@ -394,7 +387,7 @@
     },
     {
       "id": "roxie",
-      "name": "Roxie",
+      "name": "Roxie Glitter",
       "tier": 2,
       "role": "quest_giver",
       "portrait": "assets/npcs/avatars/roxie.webp",
@@ -407,7 +400,7 @@
         0.56,
         -6.38
       ],
-      "faction": "Real Dimez (parody)",
+      "faction": "Gloss & Glitter",
       "traits": [
         "pretty",
         "bold",
@@ -431,7 +424,6 @@
       "personality": "Super pretty influencer rapper, Bia's partner in rhyme and crime.",
       "questHook": "Dance challenges, brand deals, getaway driving.",
       "catchphrase": "Period. Now drive!",
-      "parodyOf": "Roxy (Real Dimez)",
       "dialogue": {
         "stranger": [
           "Period. Now drive! Kidding. Unless you have a car. I'm Roxie.",
@@ -449,7 +441,7 @@
     },
     {
       "id": "raul-batista",
-      "name": "Raul Batista",
+      "name": "Raul Blaze",
       "tier": 2,
       "role": "antagonist",
       "portrait": "assets/npcs/avatars/raul-batista.webp",
@@ -462,7 +454,7 @@
         3.2,
         0.0
       ],
-      "faction": "Batista Crew",
+      "faction": "Blaze Crew",
       "traits": [
         "slick",
         "cold",
@@ -485,10 +477,9 @@
       "personality": "Slick veteran bank robber who recruits talent and burns bridges, sometimes literally.",
       "questHook": "Big scores where Raul always takes the biggest cut.",
       "catchphrase": "One last job. For real this time.",
-      "parodyOf": "Raul Bautista",
       "dialogue": {
         "stranger": [
-          "One last job. For real this time. Raul Batista.",
+          "One last job. For real this time. Raul Blaze.",
           "I recruit talent. I also bury mistakes. Which are you?"
         ],
         "talking": [
@@ -503,7 +494,7 @@
     },
     {
       "id": "stephanie",
-      "name": "Stephanie",
+      "name": "Stephanie Miranda",
       "tier": 2,
       "role": "antagonist",
       "portrait": "assets/npcs/avatars/stephanie.webp",
@@ -540,7 +531,6 @@
       "personality": "Super pretty, ice-cold corrections officer who never forgets a face or a violation.",
       "questHook": "Parole checks, prison breaks, cat-and-mouse chases.",
       "catchphrase": "You look familiar. That is bad for you.",
-      "parodyOf": "Stefanie",
       "dialogue": {
         "stranger": [
           "You look familiar. That is bad for you. Officer Stephanie.",
@@ -595,7 +585,6 @@
       "personality": "1980s Miami crime boss, retired-ish, still dresses like a sunset.",
       "questHook": "Old-school turf wars and nightclub takeovers.",
       "catchphrase": "Say hello to my little business empire.",
-      "parodyOf": "Tommy Vercetti",
       "sourceGame": "GTA Vice City",
       "dialogue": {
         "stranger": [
@@ -614,7 +603,7 @@
     },
     {
       "id": "catarina",
-      "name": "Catarina",
+      "name": "Catarina Veneno",
       "tier": 2,
       "role": "legend_antagonist",
       "portrait": "assets/npcs/avatars/catarina.webp",
@@ -651,7 +640,6 @@
       "personality": "Super pretty, terrifying cartel queen. Romance and robbery are the same date night.",
       "questHook": "Betrayals, ambushes, impossible getaway jobs.",
       "catchphrase": "You love me? Then rob that bank.",
-      "parodyOf": "Catalina",
       "sourceGame": "GTA III / San Andreas",
       "dialogue": {
         "stranger": [
@@ -670,7 +658,7 @@
     },
     {
       "id": "carlos-johnson",
-      "name": "Carlos Johnson",
+      "name": "Carlos Culdesac",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/carlos-johnson.webp",
@@ -683,7 +671,7 @@
         -3.54,
         3.24
       ],
-      "faction": "Grove Street (parody)",
+      "faction": "Culdesac Crew",
       "traits": [
         "loyal",
         "tired",
@@ -707,7 +695,6 @@
       "personality": "Loyal street kid turned empire builder. Still cannot say no to family.",
       "questHook": "Neighborhood defense and family favors.",
       "catchphrase": "Ah shit, here we go again.",
-      "parodyOf": "Carl 'CJ' Johnson",
       "sourceGame": "GTA San Andreas",
       "dialogue": {
         "stranger": [
@@ -726,7 +713,7 @@
     },
     {
       "id": "nico-belic",
-      "name": "Nico Belic",
+      "name": "Nico Jetlag",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/nico-belic.webp",
@@ -739,7 +726,7 @@
         0.56,
         -6.38
       ],
-      "faction": "Belic Cousins",
+      "faction": "The Cousins",
       "traits": [
         "tired",
         "honest",
@@ -763,7 +750,6 @@
       "personality": "Tired war veteran chasing the American dream, one terrible cousin at a time.",
       "questHook": "Taxi jobs, debt collection, moral dilemmas.",
       "catchphrase": "I came for a better life. I got Ramon.",
-      "parodyOf": "Niko Bellic",
       "sourceGame": "GTA IV",
       "dialogue": {
         "stranger": [
@@ -782,7 +768,7 @@
     },
     {
       "id": "mike-townsend",
-      "name": "Mike Townsend",
+      "name": "Mike Midlife",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/mike-townsend.webp",
@@ -795,7 +781,7 @@
         -4.73,
         -0.84
       ],
-      "faction": "Townsend Family",
+      "faction": "Midlife Family",
       "traits": [
         "rich",
         "bored",
@@ -819,11 +805,10 @@
       "personality": "Rich retired robber in therapy, bored enough to rob again.",
       "questHook": "Midlife-crisis heists and family therapy sessions.",
       "catchphrase": "I am retired. This is a hobby.",
-      "parodyOf": "Michael De Santa",
       "sourceGame": "GTA V",
       "dialogue": {
         "stranger": [
-          "I am retired. This is a hobby. Mike Townsend.",
+          "I am retired. This is a hobby. Mike Midlife.",
           "Therapy says I rob banks because I'm bored. Therapy is expensive and right."
         ],
         "talking": [
@@ -838,7 +823,7 @@
     },
     {
       "id": "frank-clinton",
-      "name": "Frank Clinton",
+      "name": "Frank Foreclosure",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/frank-clinton.webp",
@@ -851,7 +836,7 @@
         0.56,
         -6.38
       ],
-      "faction": "Clinton Repos",
+      "faction": "Foreclosure Repos",
       "traits": [
         "smart",
         "ambitious",
@@ -875,11 +860,10 @@
       "personality": "Smart young hustler who wants out of the hood and into a mansion.",
       "questHook": "Repo jobs and luxury car 'deliveries'.",
       "catchphrase": "I just want a normal life, man.",
-      "parodyOf": "Franklin Clinton",
       "sourceGame": "GTA V",
       "dialogue": {
         "stranger": [
-          "I just want a normal life, man. Frank Clinton.",
+          "I just want a normal life, man. Frank Foreclosure.",
           "Repo jobs and luxury car deliveries. Normal is relative."
         ],
         "talking": [
@@ -894,7 +878,7 @@
     },
     {
       "id": "travis-philips",
-      "name": "Travis Philips",
+      "name": "Travis Hazmat",
       "tier": 2,
       "role": "legend_antagonist",
       "portrait": "assets/npcs/avatars/travis-philips.webp",
@@ -907,7 +891,7 @@
         -3.54,
         3.24
       ],
-      "faction": "Travis Philips Industries",
+      "faction": "Travis Hazmat Industries",
       "traits": [
         "unhinged",
         "efficient",
@@ -932,11 +916,10 @@
       "personality": "Unhinged desert entrepreneur. Do not ask what is in the trailer.",
       "questHook": "Chaos deliveries, rampages, questionable chemistry.",
       "catchphrase": "I am not crazy, I am efficient!",
-      "parodyOf": "Trevor Philips",
       "sourceGame": "GTA V",
       "dialogue": {
         "stranger": [
-          "I am not crazy, I am efficient! Travis Philips, entrepreneur.",
+          "I am not crazy, I am efficient! Travis Hazmat, entrepreneur.",
           "Do not ask what is in the trailer. Ask what it pays."
         ],
         "talking": [
@@ -951,7 +934,7 @@
     },
     {
       "id": "claudio-speed",
-      "name": "Claudio Speed",
+      "name": "Claudio Getaway",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/claudio-speed.webp",
@@ -988,7 +971,6 @@
       "personality": "The silent protagonist. Says nothing, drives everything.",
       "questHook": "Getaway driving, zero dialogue, maximum style.",
       "catchphrase": "...",
-      "parodyOf": "Claude Speed",
       "sourceGame": "GTA III",
       "dialogue": {
         "stranger": [
@@ -1007,7 +989,7 @@
     },
     {
       "id": "lancelot-dance",
-      "name": "Lancelot Dance",
+      "name": "Lancelot Backstab",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/lancelot-dance.webp",
@@ -1020,7 +1002,7 @@
         5.4,
         -3.44
       ],
-      "faction": "Dance Brothers",
+      "faction": "Backstab Brothers",
       "traits": [
         "smooth",
         "sly",
@@ -1043,11 +1025,10 @@
       "personality": "Smooth 1980s operator in a pink suit, always one betrayal ahead.",
       "questHook": "Nightclub deals and double-crosses.",
       "catchphrase": "Dance with me, or get danced on.",
-      "parodyOf": "Lance Vance",
       "sourceGame": "GTA Vice City",
       "dialogue": {
         "stranger": [
-          "Dance with me, or get danced on. Lancelot Dance.",
+          "Dance with me, or get danced on. Lancelot Backstab.",
           "Pink suit, clean hands, dirty deals. That's the brand."
         ],
         "talking": [
@@ -1062,7 +1043,7 @@
     },
     {
       "id": "ramon-belic",
-      "name": "Ramon Belic",
+      "name": "Ramon Bowling",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/ramon-belic.webp",
@@ -1075,7 +1056,7 @@
         1.95,
         2.54
       ],
-      "faction": "Belic Cousins",
+      "faction": "The Cousins",
       "traits": [
         "cheerful",
         "lying",
@@ -1098,7 +1079,6 @@
       "personality": "Cheerful taxi boss who lies about mansions and loves bowling.",
       "questHook": "Bowling, taxi chaos, debt disasters.",
       "catchphrase": "Cousin! Let's go bowling!",
-      "parodyOf": "Roman Bellic",
       "sourceGame": "GTA IV",
       "dialogue": {
         "stranger": [
@@ -1117,7 +1097,7 @@
     },
     {
       "id": "lester-crust",
-      "name": "Lester Crust",
+      "name": "Lester Basement",
       "tier": 2,
       "role": "legend_quest_giver",
       "portrait": "assets/npcs/avatars/lester-crust.webp",
@@ -1130,7 +1110,7 @@
         3.2,
         0.0
       ],
-      "faction": "Crust Planning",
+      "faction": "Basement Planning",
       "traits": [
         "nerdy",
         "sarcastic",
@@ -1155,11 +1135,10 @@
       "personality": "Nerdy heist planner who lives in a basement of monitors and grudges.",
       "questHook": "Heist planning, hacking, sarcastic briefings.",
       "catchphrase": "I planned this for months. Try not to die.",
-      "parodyOf": "Lester Crest",
       "sourceGame": "GTA V",
       "dialogue": {
         "stranger": [
-          "I planned this for months. Try not to die. Lester Crust.",
+          "I planned this for months. Try not to die. Lester Basement.",
           "Basement of monitors, head full of grudges. Ask me anything."
         ],
         "talking": [
@@ -1174,7 +1153,7 @@
     },
     {
       "id": "lamarr-davis",
-      "name": "Lamarr Davis",
+      "name": "Lamarr Roast",
       "tier": 2,
       "role": "legend",
       "portrait": "assets/npcs/avatars/lamarr-davis.webp",
@@ -1187,7 +1166,7 @@
         -3.54,
         3.24
       ],
-      "faction": "South LS Crew",
+      "faction": "South Vice Crew",
       "traits": [
         "funny",
         "loud",
@@ -1210,11 +1189,10 @@
       "personality": "Funny, loud, loyal. Roasts friends professionally, drives unprofessionally.",
       "questHook": "Street races and roast battles.",
       "catchphrase": "You look like a broke superhero, homie.",
-      "parodyOf": "Lamar Davis",
       "sourceGame": "GTA V",
       "dialogue": {
         "stranger": [
-          "You look like a broke superhero, homie. Lamarr Davis.",
+          "You look like a broke superhero, homie. Lamarr Roast.",
           "I roast friends professionally and drive unprofessionally."
         ],
         "talking": [
@@ -1229,7 +1207,7 @@
     },
     {
       "id": "big-vape",
-      "name": "Big Vape",
+      "name": "Big Vape Nimbus",
       "tier": 2,
       "role": "legend_antagonist",
       "portrait": "assets/npcs/avatars/big-vape.webp",
@@ -1265,11 +1243,10 @@
       "personality": "Jolly giant gangster with a huge appetite and bigger betrayals.",
       "questHook": "Fast-food runs that turn into shootouts.",
       "catchphrase": "I'll have two number 9s... and the money.",
-      "parodyOf": "Big Smoke",
       "sourceGame": "GTA San Andreas",
       "dialogue": {
         "stranger": [
-          "I'll have two number 9s... and the money. Big Vape, pleased to meet you.",
+          "I'll have two number 9s... and the money. Big Vape Nimbus, pleased to meet you.",
           "Appetite of a giant, heart of a giant, betrayals also giant-sized."
         ],
         "talking": [
@@ -1284,7 +1261,7 @@
     },
     {
       "id": "ken-rosenburger",
-      "name": "Ken Rosenburger",
+      "name": "Ken Loophole",
       "tier": 2,
       "role": "legend_quest_giver",
       "portrait": "assets/npcs/avatars/ken-rosenburger.webp",
@@ -1297,7 +1274,7 @@
         5.4,
         -3.44
       ],
-      "faction": "Rosenburger Law",
+      "faction": "Loophole Law",
       "traits": [
         "nervous",
         "sweaty",
@@ -1321,11 +1298,10 @@
       "personality": "Nervous lawyer, sweating through every suit and every alibi.",
       "questHook": "Legal cleanups, bribes, panicked phone calls.",
       "catchphrase": "I can explain this to a judge. Probably.",
-      "parodyOf": "Ken Rosenberg",
       "sourceGame": "GTA Vice City",
       "dialogue": {
         "stranger": [
-          "I can explain this to a judge. Probably. Ken Rosenburger, attorney.",
+          "I can explain this to a judge. Probably. Ken Loophole, attorney.",
           "Sweating through suits and alibis since 1986."
         ],
         "talking": [
@@ -1740,7 +1716,7 @@
         ],
         "talking": [
           "Marina set at sunset. Boats honk along. It's beautiful.",
-          "Dre King owes me a feature. Tell him Groove remembers."
+          "Dre Kingpin owes me a feature. Tell him Groove remembers."
         ],
         "friend": [
           "Your name's on every guest list I touch, family.",
@@ -1750,9 +1726,9 @@
     },
     {
       "id": "archetype-jason_coastal",
-      "name": "Jason (Tank Top)",
+      "name": "Coastal Tank Top",
       "tier": 0,
-      "role": "Jason (Tank Top)",
+      "role": "Coastal Tank Top",
       "portrait": null,
       "bodyPreset": "jason_coastal",
       "voice": "crowd_jason_coastal",
@@ -1848,9 +1824,9 @@
     },
     {
       "id": "archetype-lucia_casual",
-      "name": "Lucia (Beach)",
+      "name": "Beach Girl",
       "tier": 0,
-      "role": "Lucia (Beach)",
+      "role": "Beach Girl",
       "portrait": null,
       "bodyPreset": "lucia_casual",
       "voice": "crowd_lucia_casual",
