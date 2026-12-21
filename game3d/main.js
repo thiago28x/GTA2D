@@ -38,6 +38,7 @@ import { isRoadMissionCar } from "../shared/missions.js";
 import { resprayGarage } from "../shared/pay-n-spray-location.js";
 import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
 import { mountResprayStage } from "./respray-stage.js";
+import { isEditingMenuField, routeMenuKey } from "./menu-keys.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
@@ -3831,37 +3832,37 @@ worldTimeSelect.addEventListener("change", () => {
   else dayNight.setManualOverride(Number(selectedTime));
 });
 
+// Native counter/cutscene shortcuts run first. The selected overlay gets the
+// key before gameplay, even when a click leaves focus on the canvas.
+const menuLayers = [
+  { open: () => garageUI.isOpen(), close: garageUI.close, confirm: garageUI.confirmMenu },
+  { open: () => islandMap.open, close: () => islandMap.setOpen(false) },
+  { open: () => paintGarage?.active, close: () => paintGarage.cancelMenu(), confirm: () => paintGarage.confirmMenu() },
+  { open: () => !settingsOverlay.hidden, close: () => setSettingsOpen(false), confirm: () => setSettingsOpen(false) },
+  { open: () => chat.isVisible && isEditingMenuField(document.activeElement), close: () => chat.setVisible(false) },
+  { open: () => missionChoiceUI?.isOpen, close: () => missionChoiceUI.close(), confirm: () => missionChoiceUI.confirmMenu() },
+  { open: () => docksidePhone.isOpen, close: docksidePhone.close, confirm: docksidePhone.confirmMenu },
+  { open: () => weaponWheel.isOpen, close: () => weaponWheel.close(), confirm: () => {
+    if (weaponWheel.hovered && weaponWheel.select(weaponWheel.hovered)) weaponWheel.close();
+  } },
+  { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), confirm: () => {
+    if (!npcUi.advanceDialogue()) npcUi.hideDialogue();
+  } },
+];
+const closePassiveOverlayOrPause = () => {
+  if (!debuggerOverlay.hidden) debuggerOverlay.hidden = true;
+  else if (chat.isVisible) chat.setVisible(false);
+  else setSettingsOpen(true);
+};
 window.addEventListener("keydown", (e) => {
-  if (paintGarage?.active) return;
-  if (e.key === "Escape") {
-    e.preventDefault();
-    if (npcUi.conversation && settingsOverlay.hidden && !islandMap.open && !chat.isVisible) {
-      npcUi.hideDialogue();
-      return;
-    }
-    if (garageUI.isOpen()) {
-      garageUI.close();
-      return;
-    }
-    if (islandMap.open) {
-      islandMap.setOpen(false);
-      return;
-    }
-    if (!debuggerOverlay.hidden) {
-      debuggerOverlay.hidden = true;
-      return;
-    }
-    if (chat.isVisible) {
-      chat.setVisible(false);
-    } else {
-      setSettingsOpen(settingsOverlay.hidden);
-    }
-    return;
+  if (e.key === "Escape" || e.key.toLowerCase() === "e") {
+    routeMenuKey(e, menuLayers, closePassiveOverlayOrPause);
   }
+}, true);
+
+window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!settingsOverlay.hidden || garageUI.isOpen()) return;
-  const tag = e.target?.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
 
   const k = e.key.toLowerCase();
   if (islandMap.open && k !== "m") return;
@@ -3890,7 +3891,7 @@ window.addEventListener("keydown", (e) => {
     updateWeaponHud();
     return;
   }
-  if (k === "e" && !e.repeat) {
+  if (k === "e" && !e.repeat && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey) {
     const foamCar = getFoamVehicle();
     if (foamCar) return requestFoamRepair(foamCar);
     if (getGarageVehicle()) {

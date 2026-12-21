@@ -214,5 +214,14 @@ export function createPayNSpray({
     }
   }
 
-  return { open, receive, update, close, get active() { return Boolean(overlay); } };
+  return {
+    open, receive, update, close,
+    cancelMenu() {
+      if (pendingConfirm || departing) return;
+      if (entering) close();
+      else menu?.cancel?.();
+    },
+    confirmMenu: () => menu?.confirm?.(),
+    get active() { return Boolean(overlay); },
+  };
 }

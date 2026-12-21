@@ -6,6 +6,7 @@
  * - No duplicate paint menu (live repaint runs through the in-world Pay 'n Spray)
  */
 
+import { activateMenuButton } from "./menu-keys.js";
 import { garageMessage } from "../shared/garage-messages.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { supportsLiveAfterhoursDecal } from "../shared/afterhours-decals.js";
@@ -76,6 +77,8 @@ export function createGarageUI({
   let statusText = "";
   let statusErrorCode = null;
   let busy = false;
+  let writing = false;
+  let primaryAction = null;
   let inflightKeys = new Map(); // intentId -> idempotencyKey
 
   function getIntentKey(intentId) {
@@ -140,7 +143,7 @@ export function createGarageUI({
 
   async function runAction(intentId, fn) {
     if (busy) return;
-    busy = true;
+    busy = writing = true;
     statusText = "";
     statusErrorCode = null;
     render();
@@ -161,7 +164,7 @@ export function createGarageUI({
         clearIntentKey(intentId);
       }
     } finally {
-      busy = false;
+      busy = writing = false;
       render();
     }
   }
@@ -208,6 +211,7 @@ export function createGarageUI({
     const description=el("p");
     const palette=el("div","sales-paint");
     const buy=el("button","vk-garage-btn is-primary");
+    buy.setAttribute("aria-keyshortcuts", "E");
     const cash=n=>"$"+n.toLocaleString("en-US");
     const paintLabel=el("strong");
     function choose(item, color=item.defaultPaint){
@@ -240,7 +244,7 @@ export function createGarageUI({
       row.disabled=busy;
       row.append(el("strong",null,item.name),el("b",null,cash(item.price)),
         el("small",item.customizable?"supported":"",item.customizable?"✓ Afterhours compatible":"No Afterhours customization"));
-      row.onclick=()=>choose(item);
+      row.onclick=()=>{ choose(item); primaryAction = buy; };
       options.append(row);
     }
     controls.append(el("div","vk-garage-section-title",Number.isFinite(balance) ? "Choose your car  •  Cash "+cash(balance) : "Choose your car"),options,description,paintLabel,palette,
@@ -256,7 +260,7 @@ export function createGarageUI({
           dealershipId:loc.id,modelId,garageId:garage.id,paint,driveAway:true,idempotencyKey:getIntentKey(intentId)
         })});
         selectedVehicleId=result.vehicle.id;
-        if(result.vehicle.status==="spawned") close();
+        if(result.vehicle.status==="spawned") finishClose();
         else statusText=name+" purchased. Pick it up at "+garage.label+".";
         return result;
       });
@@ -287,6 +291,7 @@ export function createGarageUI({
       info.appendChild(el("div", "vk-garage-card-meta", "Buy private storage slots at this address."));
       const buyBtn = el("button", "vk-garage-btn is-primary", "Buy Garage");
       buyBtn.type = "button";
+      buyBtn.setAttribute("aria-keyshortcuts", "E");
       buyBtn.disabled = busy;
       buyBtn.addEventListener("click", () => {
         const intentId = `garage:${garage.id}`;
@@ -349,6 +354,8 @@ export function createGarageUI({
       if (atHome && (v.status === "stored" || recall)) {
         const retBtn = el("button", "vk-garage-btn is-teal", recall ? "Recall & drive" : "Retrieve & drive");
         retBtn.type = "button";
+        retBtn.setAttribute("aria-keyshortcuts", "E");
+        if (isSelected) primaryAction = retBtn;
         retBtn.disabled = busy || waitingForReturn(v);
         retBtn.dataset.retrieveId = v.id;
         retBtn.addEventListener("click", () => {
@@ -357,7 +364,7 @@ export function createGarageUI({
               method: "POST",
               body: JSON.stringify({ vehicleId: v.id, recall }),
             });
-            close();
+            finishClose();
             return res;
           });
         });
@@ -518,6 +525,8 @@ export function createGarageUI({
       }
       const launch = el("button","vk-garage-btn is-primary","Customize "+vehicleName(v.modelId));
       launch.onclick = () => launchShop(v);
+      launch.setAttribute("aria-keyshortcuts", "E");
+      if (active.length === 1) primaryAction = launch;
       body.append(launch);
     }
   }
@@ -527,6 +536,7 @@ export function createGarageUI({
     preview?.dispose();
     preview=null;
     body.replaceChildren();
+    primaryAction = null;
     if (activeMode === "customs") renderCustoms();
     else if (activeMode === "dealership") renderDealership();
     else renderGarage();
@@ -551,6 +561,7 @@ export function createGarageUI({
   }
 
   function close() {
+    if (writing) return;
     if (frame?.shop?.requestExit) return frame.shop.requestExit();
     finishClose();
   }
@@ -570,6 +581,14 @@ export function createGarageUI({
   return {
     open,
     close,
+    confirmMenu() {
+      if (busy || frame || root.hidden) return;
+      const focused = document.activeElement;
+      if (body.contains(focused) && focused.matches("button")) {
+        if (focused.getAttribute("aria-keyshortcuts") === "E") activateMenuButton(focused);
+        else if (focused.matches(".sales-car, .sales-paint button")) activateMenuButton(primaryAction);
+      } else activateMenuButton(primaryAction);
+    },
     refresh,
     isOpen: () => !root.hidden,
   };

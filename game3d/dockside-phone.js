@@ -153,6 +153,13 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     control.onclick = click;
     return control;
   }
+  function confirmMenu() {
+    if (!canUse() || stage === "closed") return;
+    if (stage === "incoming") return readIncoming();
+    const target = stage === "detail" ? body.querySelector(".dockside-actions .is-primary")
+      : document.activeElement?.closest(".dockside-list-row");
+    if (target && body.contains(target) && !target.disabled) target.click();
+  }
   function addActions(...buttons) {
     const actions = el("div", "dockside-actions");
     actions.append(...buttons);
@@ -425,12 +432,9 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       if (key !== "p" || !state?.ready || !canUse()) return;
       ownKey(event, key);
       if (!event.repeat) show();
-    } else if (key === "escape" || key === "p" || (key === "e" && stage === "detail")) {
+    } else if (key === "p" && canUse()) {
       ownKey(event, key);
       if (!event.repeat) close();
-    } else if (key === "e" && stage === "incoming") {
-      ownKey(event, key);
-      if (!event.repeat && canUse()) readIncoming();
     }
     // Movement, F, pointer input and unowned keys still go straight to gameplay.
   }, true);
@@ -439,7 +443,8 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   }, true);
   window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
-    show,
+    show, close, confirmMenu,
+    get isOpen() { return stage !== "closed"; },
     receiveText,
     refreshAvailability,
     resetPlaytest() {

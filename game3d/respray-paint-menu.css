@@ -26,3 +26,7 @@
 
 .mod-paint-layer .mod-paint-actions button.mod-paint-cancel{background:#30251d!important;color:#ffeebd!important}
 .mod-paint-layer .mod-paint-actions button.mod-paint-confirm{background:#e7be70!important;color:#231d17!important}
+
+.mod-paint-shortcuts{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:9px 0 0;color:#dbc7a1;font:600 11px/1.2 system-ui,sans-serif}
+.mod-paint-shortcuts kbd{border:1px solid #9d8052;padding:1px 4px;margin-left:6px;color:#ffe7a6}
+@media(pointer:coarse){.mod-paint-shortcuts{display:none}}

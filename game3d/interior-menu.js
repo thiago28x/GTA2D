@@ -1,3 +1,4 @@
+import { routeMenuKey } from "./menu-keys.js";
 import { INTERIOR_TYPES } from "../shared/interiors.js";
 import { blockedPurchase } from "../shared/interior-service.js";
 
@@ -44,25 +45,26 @@ export class InteriorMenu {
       .shop-menu footer{font:12px system-ui;margin-top:12px;color:#bcb0cf}
     `;
     document.head.append(style);
-    this.element.querySelector("header button").onclick = () => this.close();
+    this.element.querySelector("header button").onclick = () => this.cancel();
+    this.element.addEventListener("cancel", e => { if (this.pending) e.preventDefault(); });
     this.element.addEventListener("pointerdown", e => e.stopPropagation());
     this.element.addEventListener("click", e => {
       e.stopPropagation();
-      if (e.target === this.element && !this.element.matches(":hover")) this.close();
+      if (e.target === this.element && !this.element.matches(":hover")) this.cancel();
     });
+    const shortcuts = [{ open: () => this.open, close: () => this.cancel(), confirm: () => this.buy(this.index) }];
     window.addEventListener("keydown", e => {
-      if (!this.open) return;
+      if (!this.open || routeMenuKey(e, shortcuts)) return;
       e.stopImmediatePropagation();
       const key = e.key.toLowerCase();
-      if (!["q","arrowdown","arrowup","e","escape"].includes(key)) return;
+      if (!["q", "arrowdown", "arrowup"].includes(key)) return;
       e.preventDefault();
-      if (key === "escape") this.close();
-      else if (key === "e") { if (!e.repeat) this.buy(this.index); }
-      else this.select(this.index + (key === "arrowup" ? -1 : 1));
-    },true);
+      this.select(this.index + (key === "arrowup" ? -1 : 1));
+    }, true);
   }
 
   get open() { return this.element.open; }
+  cancel() { if (!this.pending) this.close(); }
   close() { this.element.close(); }
 
   show(type, actor, player, preview=false) {
