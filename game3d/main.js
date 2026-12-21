@@ -28,7 +28,10 @@ import { resolveLookConfig } from "../shared/player-look.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { PixelGameRenderer } from "./renderer.js";
 import { DrawDistanceManager } from "./culling.js";
-import { GRAPHICS_SETTINGS_KEY, GraphicsQualityManager, loadGraphicsSettings, recommendedGraphics } from "./graphics-quality.js";
+import {
+  GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, GraphicsQualityManager,
+  loadGraphicsSettings, loadPixelScale, normalizePixelScale, recommendedGraphics,
+} from "./graphics-quality.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
@@ -140,7 +143,6 @@ const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
-const selPixel = document.getElementById("selPixel");
 const speedOut = document.getElementById("speedOut");
 const speedUnit = document.getElementById("speedUnit");
 const statsOut = document.getElementById("statsOut");
@@ -206,6 +208,8 @@ const cameraSettingsOutputs = {
 const drawDistanceInput = document.getElementById("drawDistance");
 const drawDistanceOutput = document.getElementById("drawDistanceValue");
 const autoDrawDistance = document.getElementById("autoDrawDistance");
+const pixelScaleInput = document.getElementById("pixelScale");
+const pixelScaleOutput = document.getElementById("pixelScaleValue");
 const graphicsQualityInput = document.getElementById("graphicsQuality");
 const autoGraphicsQuality = document.getElementById("autoGraphicsQuality");
 const graphicsFrameTarget = document.getElementById("graphicsFrameTarget");
@@ -298,7 +302,9 @@ const graphicsDefaults = { limit: suggestedGraphics.id, auto: true, target: cons
 let savedGraphics = graphicsDefaults;
 try { savedGraphics = loadGraphicsSettings(localStorage, graphicsDefaults); } catch { /* storage may be blocked */ }
 const graphicsQuality = new GraphicsQualityManager(savedGraphics.limit, savedGraphics.auto, savedGraphics.target);
-const renderer = new PixelGameRenderer(canvas, graphicsQuality.profile);
+let pixelScale = 2;
+try { pixelScale = loadPixelScale(localStorage); } catch { /* storage may be blocked */ }
+const renderer = new PixelGameRenderer(canvas, graphicsQuality.profile, pixelScale);
 const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
@@ -346,7 +352,7 @@ function applyDrawDistance(preset) {
 }
 applyDrawDistance(drawDistance.preset);
 function saveDrawDistance() {
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
   try {
     localStorage.setItem("viceKeyDrawDistanceV1", drawDistanceInput.value);
     localStorage.setItem("viceKeyAutoDrawDistanceV1", String(autoDrawDistance.checked));
@@ -355,7 +361,20 @@ function saveDrawDistance() {
 drawDistanceInput.addEventListener("input", saveDrawDistance);
 autoDrawDistance.addEventListener("change", saveDrawDistance);
 
-let debugPixelScale = null;
+function updatePixelScaleDisplay(scale) {
+  pixelScaleInput.value = String(scale);
+  pixelScaleOutput.value = `${scale} px`;
+  pixelScaleInput.setAttribute("aria-valuetext", `${scale} ${scale === 1 ? "pixel" : "pixels"}`);
+}
+updatePixelScaleDisplay(pixelScale);
+pixelScaleInput.addEventListener("input", () => {
+  const scale = normalizePixelScale(pixelScaleInput.value);
+  renderer.setPixelScale(scale);
+  updatePixelScaleDisplay(scale);
+  try { localStorage.setItem(PIXEL_SCALE_SETTINGS_KEY, String(scale)); }
+  catch { /* keep session setting */ }
+});
+
 graphicsQualityInput.value = graphicsQuality.limit.id;
 autoGraphicsQuality.checked = graphicsQuality.auto;
 graphicsFrameTarget.value = String(graphicsQuality.target);
@@ -366,18 +385,13 @@ updateFrameTargetAvailability();
 autoDrawDistance.addEventListener("change", updateFrameTargetAvailability);
 function applyGraphicsQuality() {
   const { profile, limit, auto } = graphicsQuality;
-  renderer.setGraphicsQuality({
-    ...profile,
-    pixelScale: renderer.mode === "overview" ? 1 : (debugPixelScale ?? profile.pixelScale),
-  });
+  renderer.setGraphicsQuality(profile);
   document.getElementById("graphicsQualityLabel").textContent = auto ? "Graphics quality limit" : "Graphics quality";
   document.getElementById("graphicsQualityValue").value = profile.id === limit.id ? "" : `Currently ${profile.label}`;
   document.getElementById("graphicsQualityHint").textContent = profile.description;
-  if (selPixel) selPixel.value = String(debugPixelScale ?? profile.pixelScale);
 }
 applyGraphicsQuality();
 function saveGraphicsQuality() {
-  debugPixelScale = null;
   graphicsQuality.setSettings(graphicsQualityInput.value, autoGraphicsQuality.checked, graphicsFrameTarget.value);
   updateFrameTargetAvailability();
   applyGraphicsQuality();
@@ -394,7 +408,7 @@ autoGraphicsQuality.addEventListener("change", saveGraphicsQuality);
 graphicsFrameTarget.addEventListener("change", () => {
   saveGraphicsQuality();
   // New target, new evaluation window: avoid carrying old FPS evidence over.
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
 });
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see updateVehicleHud.
@@ -468,6 +482,7 @@ if (settingsTitleEl) settingsTitleEl.textContent = mapName;
 setLoadProgress(42, `Building ${activeRegion.name}...`);
 await nextFrame();
 const island = buildIslandTerrain(regionMap);
+island.water.setCoastalHazeMask(true);
 renderer.scene.add(island.group);
 drawDistance.addMany(island.cullables);
 dayNight.setWaterSystem(island.water);
@@ -3877,11 +3892,6 @@ if (btnThirdPerson) btnThirdPerson.addEventListener("click", () => setCameraMode
 if (btnFollow) btnFollow.addEventListener("click", () => setCameraMode("follow"));
 if (btnOverview) btnOverview.addEventListener("click", () => islandMap.toggle());
 
-selPixel.addEventListener("change", () => {
-  debugPixelScale = Number(selPixel.value);
-  applyGraphicsQuality();
-});
-
 // Hand keyboard focus back to the game after using debugger controls,
 // so WASD/space drive instead of re-triggering the focused button/select.
 debuggerOverlay.addEventListener("click", (e) => {
@@ -4189,7 +4199,6 @@ const islandMap = new IslandMap({
       input.brake = input.sprint = false;
       sfxHornStop();
       setCameraMode("overview");
-      applyGraphicsQuality(); // no pixel downsampling on the full-screen map
       island.ocean.visible = false;
       worldVehicles.group.visible = false; // no traffic
       npcRenderer.group.visible = false;
@@ -4201,7 +4210,6 @@ const islandMap = new IslandMap({
     } else {
       setCameraMode("thirdPerson");
       island.ocean.visible = true;
-      applyGraphicsQuality();
       worldVehicles.group.visible = !interiorState;
       npcRenderer.group.visible = !interiorState;
       remotePlayers.group.visible = !interiorState;
@@ -4389,12 +4397,12 @@ function tick(now) {
     const changedDistance = autoDrawDistance.checked
       ? drawDistance.adjustForFps(distanceFps, validWindow ? fpsElapsed : 0)
       : null;
-    if (changedDistance) applyDrawDistance(changedDistance);
+    if (changedDistance) applyDrawDistance(drawDistance.preset);
     const changedQuality = graphicsQuality.sample({
       fps,
       longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
       elapsedMs: fpsElapsed,
-      playing: validWindow && !changedDistance && debugPixelScale === null,
+      playing: validWindow && !changedDistance,
       // When distance sees acceptable average FPS, still let repeated hitches
       // lower visual effects even if the distance has not reached Near.
       allowReduction: !autoDrawDistance.checked || drawDistance.preset.id === 0 || distanceFps >= 50,
@@ -4795,6 +4803,8 @@ function tick(now) {
       && !missionState.wakeUpBroke?.completed && now - lastIntroAck >= 1200
       && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;
   travisCinematics?.update(now, missionState);
+  if (drawDistance.advanceHaze(dt)) applyDrawDistance(drawDistance.preset);
+  renderer.setCoastalHaze(drawDistance.hazeDistance);
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,

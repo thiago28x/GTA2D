@@ -8,11 +8,11 @@
  */
 
 export const DRAW_DISTANCE_PRESETS = [
-  { id: 0, label: "Near", scale: 65 / 135, buildingDist: 65, fogStart: 38, fogEnd: 70, shortShadows: true, depthOnly: true },
-  { id: 1, label: "Low", scale: 0.70, buildingDist: 95, fogStart: 56, fogEnd: 102, shortShadows: true },
-  { id: 2, label: "Medium", scale: 1.00, buildingDist: 135, fogStart: 78, fogEnd: 145 },
-  { id: 3, label: "High", scale: 1.35, buildingDist: 180, fogStart: 108, fogEnd: 192 },
-  { id: 4, label: "Max", scale: 2.00, buildingDist: 265, fogStart: 165, fogEnd: 280 },
+  { id: 0, label: "Near", scale: 65 / 135, buildingDist: 65, shortShadows: true, depthOnly: true },
+  { id: 1, label: "Low", scale: 0.70, buildingDist: 95, shortShadows: true },
+  { id: 2, label: "Medium", scale: 1.00, buildingDist: 135 },
+  { id: 3, label: "High", scale: 1.35, buildingDist: 180 },
+  { id: 4, label: "Max", scale: 2.00, buildingDist: 265 },
 ];
 
 // Base distances (meters) at Medium (scale = 1.0)
@@ -37,6 +37,17 @@ const TRAILER_DETAIL_ENTER_SQ = 32 ** 2;
 const TRAILER_DETAIL_EXIT_SQ = 38 ** 2;
 export const BUILDING_DETAIL_RANGE = { restore: 32, hide: 38 };
 export const BUILDING_SHADOW_RANGE = { restore: 20, hide: 26 };
+
+const HAZE_PULL_IN_SECONDS = 0.45;
+const HAZE_CLEAR_SECONDS = 0.65;
+
+// Keep the street clear. Reach peak haze a little before the center-based
+// culling edge, since the near sides of most buildings lie inside that edge.
+export function coastalHazeBand(buildingDist) {
+  const margin = Math.min(22, Math.max(10, buildingDist * 0.13));
+  const width = Math.min(42, Math.max(16, buildingDist * 0.17));
+  return { start: buildingDist - margin - width, end: buildingDist - margin };
+}
 
 export function sqDistanceToBuilding(bounds, x, z) {
   const dx = Math.max(bounds.minX - x, 0, x - bounds.maxX);
@@ -84,19 +95,63 @@ export class DrawDistanceManager {
     this.setLevel(initialLevel);
   }
 
-  setLevel(level) {
+  setLevel(level, { transition = false } = {}) {
     this.limit = getDrawDistancePreset(level);
-    this.preset = this.limit;
     this._slowMs = this._fastMs = 0;
     this._recoveryMs = 15000;
-    this._recomputeThresholds();
+    if (transition && this.preset) {
+      this._requestPreset(this.limit);
+    } else {
+      this._hazeTransition = null;
+      this.hazeDistance = this.limit.buildingDist;
+      this._setActivePreset(this.limit);
+    }
     return this.preset;
+  }
+
+  _setActivePreset(preset) {
+    this.preset = preset;
+    this._recomputeThresholds();
+  }
+
+  _requestPreset(preset) {
+    if (this._hazeTransition?.preset === preset) return;
+    const expanding = preset.buildingDist > this.preset.buildingDist;
+    // Draw the new scenery while the old haze still masks it. In the other
+    // direction leave scenery visible until the tighter haze is in place.
+    if (expanding) this._setActivePreset(preset);
+    if (this.hazeDistance === preset.buildingDist) {
+      this._hazeTransition = null;
+      if (this.preset !== preset) this._setActivePreset(preset);
+      return;
+    }
+    this._hazeTransition = {
+      preset, from: this.hazeDistance, elapsed: 0,
+      duration: preset.buildingDist < this.hazeDistance ? HAZE_PULL_IN_SECONDS : HAZE_CLEAR_SECONDS,
+    };
+  }
+
+  advanceHaze(dt) {
+    const transition = this._hazeTransition;
+    if (!transition) return false;
+    transition.elapsed += Math.max(0, dt);
+    const t = Math.min(1, transition.elapsed / transition.duration);
+    const eased = t * t * (3 - 2 * t);
+    this.hazeDistance = transition.from + (transition.preset.buildingDist - transition.from) * eased;
+    if (t === 1) {
+      this._hazeTransition = null;
+      if (this.preset !== transition.preset) {
+        this._setActivePreset(transition.preset);
+        return true;
+      }
+    }
+    return false;
   }
 
   // Sample foreground play in half-second windows. Step down quickly, then
   // wait for sustained headroom before trying a more expensive view again.
   adjustForFps(fps, elapsedMs) {
-    if (elapsedMs > 1000 || elapsedMs <= 0) {
+    if (this._hazeTransition || elapsedMs > 1000 || elapsedMs <= 0) {
       this._slowMs = this._fastMs = 0;
       return null;
     }
@@ -113,9 +168,9 @@ export class DrawDistanceManager {
       return null;
     }
     this._slowMs = this._fastMs = 0;
-    this.preset = getDrawDistancePreset(level);
-    this._recomputeThresholds();
-    return this.preset;
+    const next = getDrawDistancePreset(level);
+    this._requestPreset(next);
+    return next;
   }
 
   _recomputeThresholds() {

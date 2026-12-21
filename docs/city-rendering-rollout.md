@@ -5,8 +5,10 @@ This is the implementation companion to [the city performance plan](city-renderi
 ## What to try on a device
 
 - In **Settings → Graphics**, start a touch/low-memory device on **Performance**, **Low** draw distance, **30 FPS** automatic tuning. Those are fresh-install defaults; existing explicit preferences are kept. Try Low graphics or Near scenery if the drive still feels uneven.
+- **Pixel scale** defaults to **2 px**. Pick 1–3 px independently of graphics quality, draw distance, or the automatic FPS target. Try 3 px for less GPU pixel work. The former High preset had the same effects as Balanced and now maps to Balanced; choose 1 px separately for the old sharper look.
 - Try **Balanced** and a **60 FPS** tuning target if the device has headroom. The target does **not** cap frame rate. Turn off the automatic toggles to hold a fixed configuration for comparisons.
-- The room, vehicle handling, collisions and navigation do not depend on graphics settings. Lower profiles keep the silhouette outline and custom car appearances, but trade away the detailed normals pass, optional stock closeups, resolution and (on Low) the sun shadow map. Low releases the allocated shadow buffer when switched on.
+- The room, vehicle handling, collisions and navigation do not depend on graphics settings. Lower profiles keep the silhouette outline and custom car appearances, but trade away the detailed normals pass, optional stock closeups and (on Low) the sun shadow map. Low releases the allocated shadow buffer when switched on.
+- Coastal haze only builds near the scenery cutoff; the map and interiors are unaffected. Shortening the view rolls haze in before culling, and lengthening restores buildings before clearing the haze. It does not change pixel scale.
 - Reproduce any hitch twice (cold and warm) and separately in solo and multiplayer. Report the device, browser, settings, island, and whether the whole image paused or only another vehicle moved unevenly.
 
 ## Changes and rollback
@@ -85,7 +87,7 @@ of intervals above 33.3 ms. The 12.74 m maximum intermediate checkpoint gap
 and one software-rendered repetition make this a screening result, not a
 frame-rate acceptance test.
 
-**Graphics-profile comparison.** Keeping the city code and 95 m distance
+**Graphics-profile comparison (before the separate Pixel scale control).** Keeping the city code and 95 m distance
 fixed, Low graphics averaged about 60% fewer calls across 15 shared route
 stages than Balanced (1,588 → 639). In this software-rendered comparison
 the p95 interval improved from 395 to 128 ms and average FPS from 5.26
@@ -94,7 +96,7 @@ zero damage), so the time series is directional, not a matched hardware
 speedup or a stable 30 FPS result. The strongest measured lever was the
 quality profile, rather than the building-only change.
 
-**Automatic settings.** A 15-second mobile emulation run with both automatic
+**Automatic settings (before the separate Pixel scale control).** A 15-second mobile emulation run with both automatic
 toggles and a 30 FPS target started at Low distance / Performance (3×).
 It spent approximately 1.5 s there, 3.0 s at Near / Performance, and
 10.5 s at Near / Low (4×). This verifies the two independent levers take
