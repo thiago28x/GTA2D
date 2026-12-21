@@ -1,6 +1,6 @@
 import { garageMessage } from "../shared/garage-messages.js";
 import { createPaintPicker } from "../game3d/respray-paint-menu.js";
-import { CAMINBRO_RECIPES, CARS, CARS as models, liveRecord, isNewItem, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
+import { CAMINBRO_RECIPES, CARS as models, liveRecord, isNewItem, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
 import { Garage } from "./garage.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
