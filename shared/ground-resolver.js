@@ -1,3 +1,4 @@
+import { luxuryEstateFootprint, luxuryEstateSpec } from "./luxury-estates.js";
 import { NO_QUESTIONS_STORAGE } from "./no-questions-storage.js";
 import { HUMAN_TOAST } from "./human-toast.js";
 import { REFUND_PELICAN } from "./refund-pelican.js";
@@ -448,6 +449,11 @@ function recipeFootprint(assetType, seed, scale) {
       parts: [{ x: 0, z: bodyOffsetZ * factor, halfW: bodyWidth * factor / 2, halfD: bodyDepth * factor / 2 }] };
   }
   if (arch === "landmark" && recipe.landmark?.variant === "oceanView") [w, d] = [8.6, 4.8];
+  const estate = luxuryEstateSpec(recipe);
+  if (estate) {
+    const footprint = luxuryEstateFootprint(estate, factor);
+    return { ...footprint, w: footprint.halfW * 2, d: footprint.halfD * 2, arch, recipe, flat: false };
+  }
   if (arch === "mansion") {
     const depth = { colonial: 28, spanish: 29, modern: 30, mega: 33 }[recipe.mansion?.variant] ?? 27;
     [w, d, offsetZ] = [12, 8, 6.2 - depth / 2];
