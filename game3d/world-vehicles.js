@@ -13,6 +13,7 @@ import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { applyUpgradesToSpec } from "../shared/vehicle-registry.js";
 import { installedAfterhoursDecal } from "../shared/afterhours-decals.js";
 import { installedMoonlightWing } from "../shared/moonlight.js";
+import { installedPaintFinish } from "../shared/respray-paints.js";
 
 /**
  * Authoritative client-side replica of the server's VehicleRegistry.
@@ -49,15 +50,16 @@ export class WorldVehiclesManager {
     for (const m of metaList) {
       if (!m?.n) continue;
       const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
+      const finish = installedPaintFinish(m.upgrades);
       const decal = installedAfterhoursDecal(m.upgrades);
       const wing = installedMoonlightWing(m.model, m.upgrades);
       if (vehicle && JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
         this.closeups.remove(vehicle);
       }
-      if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing)) {
+      if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || installedPaintFinish(vehicle.upgrades) !== finish || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing)) {
         this.closeups.remove(vehicle);
         const color = m.color === undefined ? vehicle.colorHex : m.color;
-        const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal, wing });
+        const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal, wing, finish });
         batchVehicleBody(model);
         const prior = vehicle.group;
         const parent = prior.parent;
@@ -117,7 +119,7 @@ export class WorldVehiclesManager {
         v.riderDead = Boolean(sv.rd);
         v.syncTransform();
       } else {
-        const built = buildCar(m.model, { forwardAxis: "z", color: m.color, decal: installedAfterhoursDecal(m.upgrades), wing: installedMoonlightWing(m.model, m.upgrades) });
+        const built = buildCar(m.model, { forwardAxis: "z", color: m.color, decal: installedAfterhoursDecal(m.upgrades), wing: installedMoonlightWing(m.model, m.upgrades), finish: installedPaintFinish(m.upgrades) });
         batchVehicleBody(built);
         v = new DrivableVehicle({
           map: this.map,

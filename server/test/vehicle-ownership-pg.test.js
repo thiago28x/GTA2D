@@ -288,7 +288,7 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
       expect(car.driverId).toBe(p1.id);
       expect(p1.vehicleId).toBe(car.netId);
 
-      // 3. Repaint at existing Pay 'n Spray over real WS ($100)
+      // 3. Repaint at existing Pay 'n Spray over real WS (Metalflake, $1,500)
       const pns = resprayGarage(srv1.room.map);
       car.x = pns.apron.x;
       car.z = pns.apron.z;
@@ -302,11 +302,12 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
       expect(quoteMsg.ok).toBe(true);
 
       const cWait = waitForWsMessage(ws1, (m) => m.type === S2C.RESPRAY_RESULT && m.phase === "confirm");
-      ws1.send(JSON.stringify({ type: C2S.RESPRAY_CONFIRM, quoteId: quoteMsg.quoteId, color: "#12b5a5" }));
+      ws1.send(JSON.stringify({ type: C2S.RESPRAY_CONFIRM, quoteId: quoteMsg.quoteId, paintId: "metallic-lagoon" }));
       const confMsg = await cWait;
       expect(confMsg.ok).toBe(true);
-      expect(confMsg.money).toBe(5500);
-      expect(car.colorHex).toBe("#12b5a5");
+      expect(confMsg.money).toBe(4100);
+      expect(confMsg).toMatchObject({ price: 1500, finish: "metallic" });
+      expect(car.colorHex).toBe("#168a97");
 
       // 4. Return to Public Garage & fit real Afterhours upgrade ($3,400)
       car.x = garage.x;
@@ -324,7 +325,7 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
       });
       expect(upgRes.status).toBe(200);
       const upgData = await upgRes.json();
-      expect(upgData.money).toBe(2100);
+      expect(upgData.money).toBe(700);
       expect(upgData.vehicle.upgrades.engine).toBe("engine:street");
 
       // 5. Store car at Public Garage
@@ -371,13 +372,15 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
       if (ret2Res.status !== 200) throw new Error(`proc2 retrieve failed (${ret2Res.status}): ${JSON.stringify(ret2)}`);
       expect(ret2Res.status).toBe(200);
       expect(ret2.vehicle.id).toBe(vehicleId);
-      expect(ret2.vehicle.paint).toBe("#12b5a5");
+      expect(ret2.vehicle.paint).toBe("#168a97");
+      expect(ret2.vehicle.upgrades.resprayFinish).toBe("metallic");
       expect(ret2.vehicle.upgrades.engine).toBe("engine:street");
 
       const meta2 = await metaWait;
       const matchingVehicles = meta2.vehicles.filter((v) => v.ownedVehicleId === vehicleId);
       expect(matchingVehicles.length).toBe(1);
-      expect(matchingVehicles[0].color).toBe("#12b5a5");
+      expect(matchingVehicles[0].color).toBe("#168a97");
+      expect(matchingVehicles[0].upgrades.resprayFinish).toBe("metallic");
       expect(matchingVehicles[0].upgrades.engine).toBe("engine:street");
       expect(getVehicleSpec("redHatchback").accel).toBeLessThan(getVehicleSpec("redHatchback").accel * 1.12);
     } finally {

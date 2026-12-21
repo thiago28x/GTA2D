@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { resprayMenuPrices } from "../../shared/respray-paints.js";
 import { createPayNSpray, isAtPayNSpray } from "../../game3d/pay-n-spray.js";
 
 function setup(mountStage = () => null) {
@@ -22,7 +23,7 @@ function setup(mountStage = () => null) {
   });
   return { controller, trace, options: () => options, swap: (next) => { vehicle = next; },
     quote: (fields) => controller.receive({
-      phase: "quote", ok: true, quoteId: "abc", vehicleId: 17, price: 100, color: "#e3ee11", ...fields,
+      phase: "quote", ok: true, quoteId: "abc", vehicleId: 17, price: 100, color: "#e3ee11", prices: resprayMenuPrices(fields?.story === true), ...fields,
     }),
   };
 }
@@ -42,10 +43,11 @@ describe("Pay ’n Spray gameplay client", () => {
     c.update({ storyEligible: true });
     expect(trace).toEqual(["quote"]);
     quote({ price: 0, story: true });
-    expect(options().quote).toEqual({ price: 0, story: true });
+    expect(options().quote).toEqual({ prices: resprayMenuPrices(true), story: true });
+    expect(options().quote.prices["show-chrome"]).toBeUndefined();
     expect(options().color).toBe("#e3ee11");
-    const settle = options().onConfirm("#0123ab");
-    expect(trace.at(-1)).toEqual(["abc", "#0123ab"]);
+    const settle = options().onConfirm("gray");
+    expect(trace.at(-1)).toEqual(["abc", "gray"]);
     c.receive({ phase: "confirm", quoteId: "abc", ok: true, money: 200 });
     expect(await settle).toEqual({ ok: true });
     expect(c.active).toBe(false);
@@ -64,8 +66,8 @@ describe("Pay ’n Spray gameplay client", () => {
     const { controller: c, trace, quote, options } = setup();
     c.open();
     quote();
-    expect(options().quote.price).toBe(100);
-    const settle = options().onConfirm("#0123ab");
+    expect(options().quote.prices.gray).toBe(100);
+    const settle = options().onConfirm("gray");
     c.receive({ phase: "confirm", quoteId: "unrelated", ok: true, money: 10 });
     expect(trace).not.toContain(10);
     c.receive({ phase: "confirm", quoteId: "abc", ok: false, error: "INSUFFICIENT_FUNDS" });
@@ -73,7 +75,7 @@ describe("Pay ’n Spray gameplay client", () => {
     expect(c.active).toBe(true);
     options().onCancel();
     expect(c.active).toBe(false);
-    expect(trace).toEqual(["quote", ["abc", "#0123ab"], "closed", "removed"]);
+    expect(trace).toEqual(["quote", ["abc", "gray"], "closed", "removed"]);
   });
 
   test("solo responses can arrive synchronously during send", async () => {
@@ -95,7 +97,7 @@ describe("Pay ’n Spray gameplay client", () => {
     });
     expect(c.open()).toBe(true);
     expect(c.active).toBe(true);
-    expect(await options.onConfirm("#006611")).toEqual({ ok: true });
+    expect(await options.onConfirm("gray")).toEqual({ ok: true });
     expect(c.active).toBe(false);
   });
 
@@ -103,7 +105,7 @@ describe("Pay ’n Spray gameplay client", () => {
     const seen = [];
     let enter, leave;
     const a = setup((_host, config) => ({
-      setColor: color => seen.push(color),
+      setColor: (color, finish) => seen.push([color, finish]),
       enter: () => new Promise(resolve => { enter = resolve; }),
       exit: () => new Promise(resolve => { leave = resolve; }),
       destroy: () => seen.push("destroyed"),
@@ -115,10 +117,10 @@ describe("Pay ’n Spray gameplay client", () => {
     expect(a.options()).toBeUndefined();
     enter();
     await tick();
-    a.options().onPreview("#123abc");
+    a.options().onPreview("#087c83", "stock");
     expect(a.trace).toEqual(["quote"]);
-    const result = a.options().onConfirm("#123abc");
-    a.controller.receive({ phase: "confirm", quoteId: "abc", ok: true, color: "#123abc" });
+    const result = a.options().onConfirm("petrol");
+    a.controller.receive({ phase: "confirm", quoteId: "abc", ok: true, color: "#087c83", finish: "stock" });
     expect(await result).toEqual({ ok: true });
     a.swap(null);
     a.controller.update({ storyEligible: false, storyPhase: "spray_closed" });
@@ -129,20 +131,20 @@ describe("Pay ’n Spray gameplay client", () => {
     leave();
     await tick();
     expect(a.controller.active).toBe(false);
-    expect(seen).toEqual(["#123abc", "#123abc", "destroyed"]);
+    expect(seen).toEqual([["#087c83", "stock"], ["#087c83", "stock"], "destroyed"]);
   });
 
   test("cancel restores the current paint in the stage before leaving", async () => {
     const seen = [];
     const a = setup(() => ({ enter() {}, exit() { seen.push("exit"); }, destroy() {},
-      setColor: color => seen.push(color) }));
+      setColor: (color, finish) => seen.push([color, finish]) }));
     a.controller.open();
     a.quote();
     await new Promise(resolve => setTimeout(resolve, 0));
-    a.options().onPreview("#ff00ff");
+    a.options().onPreview("#c5d8e8", "chrome");
     a.options().onCancel();
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(seen).toEqual(["#ff00ff", "#e3ee11", "exit"]);
+    expect(seen).toEqual([["#c5d8e8", "chrome"], ["#e3ee11", "stock"], "exit"]);
     expect(a.trace.filter(Array.isArray)).toHaveLength(0);
     expect(a.controller.active).toBe(false);
   });

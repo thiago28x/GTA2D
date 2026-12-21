@@ -4,15 +4,16 @@ import { getOption } from "../auto-shop/catalog.js";
 import { buildCar, buildCarFromSpec, CAR_SPECS } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
+import { installedPaintFinish } from "../shared/respray-paints.js";
 
 const hasShowModel = (id) => Boolean(id && Object.hasOwn(PROFILES, id));
 
-export function buildResprayVehicle(vehicle, modelId, color) {
+export function buildResprayVehicle(vehicle, modelId, color, finish = installedPaintFinish(vehicle?.upgrades)) {
   const carId = vehicle?.carId || modelId;
   if (carId) {
     const setup = vehicle?.upgrades?.build;
     if (setup && (carId === "elCamino" || hasShowModel(carId))) {
-      const previewSetup = { ...setup, options: { ...setup.options, paint: "stock" } };
+      const previewSetup = { ...setup, options: { ...setup.options, paint: "stock", finish } };
       const custom = buildRoadCustoms(carId, previewSetup, color);
       if (custom) {
         custom.group.rotation.y = -Math.PI / 2;
@@ -25,22 +26,23 @@ export function buildResprayVehicle(vehicle, modelId, color) {
       lights: false,
       decal: vehicle?.appearanceDecal,
       wing: vehicle?.appearanceWing,
+      coating: finish,
     });
     if (show) {
       show.group.rotation.y = -Math.PI / 2;
       return show;
     }
-    return buildCar(carId, { forwardAxis: "z", color, decal: vehicle?.appearanceDecal });
+    return buildCar(carId, { forwardAxis: "z", color, decal: vehicle?.appearanceDecal, finish });
   }
   if (vehicle?.spec) {
-    return buildCarFromSpec(vehicle.spec, { forwardAxis: "z", color });
+    return buildCarFromSpec(vehicle.spec, { forwardAxis: "z", color, finish });
   }
-  const fallback = buildStockShowCar("redHatchback", { color, lights: false });
+  const fallback = buildStockShowCar("redHatchback", { color, lights: false, coating: finish });
   if (fallback) {
     fallback.group.rotation.y = -Math.PI / 2;
     return fallback;
   }
-  return buildCar("redHatchback", { forwardAxis: "z", color });
+  return buildCar("redHatchback", { forwardAxis: "z", color, finish });
 }
 
 const START = -10;
@@ -255,7 +257,7 @@ function buildShop(scene, doc) {
   return shutter;
 }
 
-export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
+export function mountResprayStage(root, {vehicle, modelId, color, finish = installedPaintFinish(vehicle?.upgrades)} = {}) {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const host = doc.createElement("div");
@@ -266,14 +268,15 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   root.prepend(host);
   const initialColor = getResprayPaint(vehicle, modelId, color);
   const still = win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  let shade = initialColor;
+  let shade = initialColor, coating = finish;
+  host.dataset.finish = coating;
   host.dataset.color = shade;
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: "low-power"});
   } catch {
     host.remove();
-    return {initialColor, setColor() {}, enter: async () => {}, exit: async () => {}, destroy() {}};
+    return {initialColor, initialFinish: finish, setColor() {}, enter: async () => {}, exit: async () => {}, destroy() {}};
   }
   renderer.domElement.className = "respray-stage-canvas";
   renderer.domElement.style.cssText = "display:block;width:100%;height:100%;image-rendering:pixelated";
@@ -338,7 +341,7 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   for (const [type, listener] of Object.entries(dragEvents)) root.addEventListener(type, listener);
 
   function replaceCar(value) {
-    const next = buildResprayVehicle(vehicle, modelId, value);
+    const next = buildResprayVehicle(vehicle, modelId, value, coating);
     if (built) { turntable.remove(built.group); built.dispose?.(); }
     built = next;
     const bounds = new THREE.Box3();
@@ -430,10 +433,13 @@ export function mountResprayStage(root, {vehicle, modelId, color} = {}) {
   resize();
   return {
     initialColor,
-    setColor(hex) {
+    initialFinish: finish,
+    setColor(hex, nextFinish = coating) {
       const next = colorValue(hex, shade);
-      if (dead || next === shade) return;
+      if (dead || (next === shade && nextFinish === coating)) return;
       shade = next;
+      coating = nextFinish;
+      host.dataset.finish = coating;
       host.dataset.color = shade;
       win.cancelAnimationFrame(preview);
       preview = win.requestAnimationFrame(() => {

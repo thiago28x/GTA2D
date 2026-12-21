@@ -305,13 +305,13 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       expect(quoteMsg.price).toBe(100);
 
       const confirmP = waitForWsMessage(wsA, (m) => m.type === S2C.RESPRAY_RESULT && m.phase === "confirm");
-      wsA.send(JSON.stringify({ type: C2S.RESPRAY_CONFIRM, quoteId: quoteMsg.quoteId, color: "#12b5a5" }));
+      wsA.send(JSON.stringify({ type: C2S.RESPRAY_CONFIRM, quoteId: quoteMsg.quoteId, paintId: "gray" }));
       const confirmMsg = await confirmP;
       expect(confirmMsg.ok).toBe(true);
-      expect(confirmMsg.color).toBe("#12b5a5");
+      expect(confirmMsg.color).toBe("#8d8e85");
       expect(confirmMsg.money).toBe(5000);
-      expect(liveCar.colorHex).toBe("#12b5a5");
-      expect((await srv.store.getOwnedVehicle(vehicleIdA)).paint).toBe("#12b5a5");
+      expect(liveCar.colorHex).toBe("#8d8e85");
+      expect((await srv.store.getOwnedVehicle(vehicleIdA)).paint).toBe("#8d8e85");
 
       // Drive back to Public Garage; install real Afterhours upgrade ($3,400 from auto-shop/catalog.js)
       liveCar.x = pubGarage.x;

@@ -1,4 +1,5 @@
 import { mountPaintMenu, normalizePaintHex } from "./respray-paint-menu.js";
+import { getResprayPaintById } from "../shared/respray-paints.js";
 
 const TIMEOUT = 8_000;
 const FALLBACK = "The garage couldn’t complete that request. Try again.";
@@ -7,7 +8,7 @@ const messages = {
   DRIVER_REQUIRED: "Pull into the garage in a road vehicle.",
   DRIVE_TO_APPROACH: "Stop on the garage apron to get a quote.",
   STOP_VEHICLE: "Stop on the garage apron before repainting.",
-  INVALID_SELECTION: "Use a six-digit paint color, like #6538a1.",
+  INVALID_SELECTION: "Choose one of the listed paint presets.",
   QUOTE_EXPIRED: "That quote expired. Close this menu and ask for a new one.",
   VEHICLE_CHANGED: "You changed vehicles. Ask for a new quote.",
   GARAGE_UNAVAILABLE: "The paint garage is unavailable right now.",
@@ -34,7 +35,7 @@ export function createPayNSpray({
   onOpened, onClosed, onReceipt, mountMenu = mountPaintMenu, mountStage = null,
   doc = document, timeout = TIMEOUT,
 }) {
-  let overlay, menu, quote, pendingQuote, pendingConfirm, attemptedColor;
+  let overlay, menu, quote, pendingQuote, pendingConfirm, attemptedPaintId;
   let storyVisit = false;
   let stage, entering = false, departing = false, waitingForStoryExit = false, storyExitTimer;
 
@@ -54,7 +55,7 @@ export function createPayNSpray({
     stage?.destroy();
     stage = null;
     overlay?.remove();
-    menu = overlay = quote = attemptedColor = null;
+    menu = overlay = quote = attemptedPaintId = null;
     if (wasOpen) onClosed?.();
     if (message) notify?.(message);
   }
@@ -70,11 +71,11 @@ export function createPayNSpray({
     });
   }
 
-  function finishVisit(color, { story = false } = {}) {
+  function finishVisit(color, finish, { story = false } = {}) {
     if (!stage) { close(); return; }
     if (departing) return;
     departing = true;
-    stage.setColor(color);
+    stage.setColor(color, finish);
     overlay.setAttribute?.("data-phase", "settling");
     menu?.destroy();
     menu = null;
@@ -105,16 +106,16 @@ export function createPayNSpray({
     return true;
   }
 
-  function confirm(color) {
+  function confirm(paintId) {
     if (!quote || pendingConfirm || entering || departing) return Promise.resolve({ ok: false, error: FALLBACK });
-    // An interrupted request must retry the exact same quote and color.
-    if (attemptedColor && color !== attemptedColor) {
-      menu?.setColor(attemptedColor);
+    // An interrupted request must retry the exact same quote and preset.
+    if (attemptedPaintId && paintId !== attemptedPaintId) {
+      menu?.selectPaint?.(attemptedPaintId);
       return Promise.resolve({ ok: false, error: "Retry the same color while the garage checks your last request." });
     }
     return new Promise(resolve => {
-      const previous = attemptedColor;
-      attemptedColor = color;
+      const previous = attemptedPaintId;
+      attemptedPaintId = paintId;
       pendingConfirm = {
         resolve,
         timer: setTimeout(() => {
@@ -122,10 +123,10 @@ export function createPayNSpray({
           resolve({ ok: false, error: "No receipt yet. Retry to check the same paint job; you won’t be charged twice." });
         }, timeout),
       };
-      if (!sendConfirm(quote.quoteId, color)) {
+      if (!sendConfirm(quote.quoteId, paintId)) {
         clearTimeout(pendingConfirm?.timer);
         pendingConfirm = null;
-        attemptedColor = previous;
+        attemptedPaintId = previous;
         resolve({ ok: false, error: "Reconnecting to the garage. Try again once you’re online." });
       }
     });
@@ -153,9 +154,10 @@ export function createPayNSpray({
       const activeOverlay = overlay;
       // The preview stage owns its separate vehicle and renderer. It may
       // never mutate paint or position on the driven world vehicle.
-      try { stage = mountStage?.(overlay, { vehicle, modelId: vehicle.carId, color: msg.color }); }
+      try { stage = mountStage?.(overlay, { vehicle, modelId: vehicle.carId, color: msg.color, finish: msg.finish }); }
       catch { stage = null; }
       const initialColor = stage?.initialColor ?? normalizePaintHex(msg.color) ?? normalizePaintHex(vehicle.colorHex);
+      const initialFinish = stage?.initialFinish ?? msg.finish ?? "stock";
       overlay.append(host);
       onOpened?.();
       function showMenu() {
@@ -164,9 +166,10 @@ export function createPayNSpray({
         overlay.setAttribute?.("data-phase", "choosing");
         menu = mountMenu(host, {
           theme: "pay-n-spray", color: initialColor,
-          quote: { price: msg.price, story: msg.story },
-          onPreview: (color) => stage?.setColor(color),
-          onConfirm: confirm, onCancel: () => finishVisit(initialColor),
+          finish: initialFinish,
+          quote: { prices: msg.prices, story: msg.story },
+          onPreview: (color, finish) => stage?.setColor(color, finish),
+          onConfirm: confirm, onCancel: () => finishVisit(initialColor, initialFinish),
         });
       }
       if (stage) {
@@ -187,9 +190,10 @@ export function createPayNSpray({
     pendingConfirm = null;
     if (msg.ok) {
       current?.resolve({ ok: true });
-      finishVisit(msg.color || attemptedColor || quote.color, { story: quote.story });
+      const paint = getResprayPaintById(attemptedPaintId);
+      finishVisit(msg.color ?? paint?.color ?? quote.color, msg.finish ?? paint?.finish ?? quote.finish, { story: quote.story });
     } else {
-      if (String(msg.error).toUpperCase() !== "CHECKOUT_PENDING") attemptedColor = null;
+      if (String(msg.error).toUpperCase() !== "CHECKOUT_PENDING") attemptedPaintId = null;
       const error = resultError(msg.error);
       current?.resolve({ ok: false, error });
       if (!current) menu?.setError(error);
