@@ -13709,8 +13709,8 @@
         "culDeSacStart": false,
         "culDeSacEnd": false,
         "aiClosedStart": [
-          228.78,
-          -70.99
+          -224.44,
+          -39.68
         ],
         "aiClosedEnd": [
           228.78,
@@ -15340,6 +15340,8 @@
         "culDeSac": false,
         "culDeSacStart": false,
         "culDeSacEnd": false,
+        "allowVehicles": false,
+        "allowPedestrians": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -15380,6 +15382,8 @@
         "culDeSac": false,
         "culDeSacStart": false,
         "culDeSacEnd": false,
+        "allowVehicles": false,
+        "allowPedestrians": false,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 0.85,
@@ -16595,6 +16599,10 @@
       {
         "objectId": "added-2-house-palm-bend-garage-house",
         "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-coral-split-level",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -16741,6 +16749,72 @@
           -48.5
         ],
         "kind": "bushy-hedge"
+      },
+      {
+        "a": [
+          219,
+          -61.5
+        ],
+        "b": [
+          226,
+          -79.5
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          226,
+          -79.5
+        ],
+        "b": [
+          216.5,
+          -86.5
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          211,
+          -64
+        ],
+        "b": [
+          219,
+          -61.5
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          200.5,
+          -71
+        ],
+        "b": [
+          205,
+          -78.5
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          205,
+          -78.5
+        ],
+        "b": [
+          211,
+          -82
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          217,
+          -86
+        ],
+        "b": [
+          214,
+          -83.5
+        ],
+        "kind": "box-hedge"
       }
     ],
     "hiddenFences": [
@@ -16777,6 +16851,20 @@
         -74
       ],
       "rotY": 2.96,
+      "scale": 1
+    },
+    {
+      "id": "parked-car-14",
+      "source": "default",
+      "name": "Pier Pressure Flybridge",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        204,
+        -1.43,
+        -90
+      ],
+      "rotY": 3.687,
       "scale": 1
     },
     {
@@ -25721,22 +25809,6 @@
       "seed": 11712
     },
     {
-      "id": "vk-street-road-green-714",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        208.252,
-        0,
-        -66.49
-      ],
-      "rotY": 2.457,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11713
-    },
-    {
       "id": "vk-street-road-green-715",
       "source": "added",
       "name": "Roadside planter",
@@ -29479,38 +29551,6 @@
       "scale": 1.009,
       "assetType": "grass",
       "seed": 27126
-    },
-    {
-      "id": "vk-home-brush-1128",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        207.931,
-        0,
-        -74.582
-      ],
-      "rotY": 5.607,
-      "scale": 0.754,
-      "assetType": "palm",
-      "seed": 27127
-    },
-    {
-      "id": "vk-home-brush-1129",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        210.982,
-        0,
-        -74.211
-      ],
-      "rotY": 2.969,
-      "scale": 0.797,
-      "assetType": "palm",
-      "seed": 27128
     },
     {
       "id": "vk-home-brush-1130",
@@ -34032,10 +34072,27 @@
         0,
         -90
       ],
-      "rotY": 0.57,
+      "rotY": 3.687,
       "scale": 1,
       "assetType": "pier:long",
-      "seed": 44526
+      "seed": 44526,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            6.13,
+            2.91
+          ],
+          "headingOffset": 0,
+          "label": "Boat Berth 1",
+          "allowedCategories": [],
+          "allowedModels": [
+            "pierPressure"
+          ],
+          "spawnChance": 1,
+          "respawnDelay": 0
+        }
+      ]
     },
     {
       "id": "vk-lot-198",
@@ -35488,22 +35545,6 @@
       "scale": 1,
       "assetType": "rust-poplar",
       "seed": 54874
-    },
-    {
-      "id": "added-59-foliage-palm-windward-s-bend",
-      "source": "added",
-      "name": "Windward • Tidal S-Bend",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        202.5,
-        0,
-        -72.5
-      ],
-      "rotY": 5.123,
-      "scale": 1,
-      "assetType": "foliage:palm-windward-s-bend",
-      "seed": 23243
     },
     {
       "id": "added-60-foliage-palm-retro-sunset",
@@ -39638,6 +39679,7 @@
       ],
       "rotY": 4.451,
       "scale": 1,
+      "accent": 8,
       "assetType": "house:coral_split_level",
       "seed": 20554
     },
@@ -39656,6 +39698,87 @@
       "scale": 1,
       "assetType": "house:palm_bend_garage_house",
       "seed": 64837
+    },
+    {
+      "id": "added-2-house-coral-split-level",
+      "source": "added",
+      "name": "Coral Split-Level",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        211.5,
+        0,
+        -73
+      ],
+      "rotY": -0.765,
+      "scale": 1,
+      "assetType": "house:coral_split_level",
+      "seed": 19014,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            3.2,
+            5.28
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 1",
+          "allowedCategories": [
+            "exotic"
+          ],
+          "allowedModels": [],
+          "spawnChance": 0.35,
+          "respawnDelay": 0
+        }
+      ]
+    },
+    {
+      "id": "added-3-prop-pool-backyard",
+      "source": "added",
+      "name": "Pool — backyard in-ground",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        220,
+        0,
+        -78.5
+      ],
+      "rotY": -0.577,
+      "scale": 1,
+      "assetType": "prop:pool-backyard",
+      "seed": 11412
+    },
+    {
+      "id": "added-2-pier-short",
+      "source": "added",
+      "name": "Short Pier (8m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        247.967,
+        0,
+        -67.565
+      ],
+      "rotY": 1.939,
+      "scale": 1,
+      "assetType": "pier:short",
+      "seed": 30217
+    },
+    {
+      "id": "added-3-pier-medium",
+      "source": "added",
+      "name": "Medium Pier (12m)",
+      "category": "pier",
+      "deleted": false,
+      "pos": [
+        256.711,
+        0,
+        -44.051
+      ],
+      "rotY": 1.815,
+      "scale": 1,
+      "assetType": "pier:medium",
+      "seed": 95224
     }
   ],
   "pedestrians": {

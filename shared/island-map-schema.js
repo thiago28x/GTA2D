@@ -218,6 +218,23 @@ export function createDefaultIslandMap(regionId = DEFAULT_REGION_ID) {
   };
 }
 
+// Old Vice Key drafts put BOTH closure markers on the eastern checkpoint.
+// An unrelated autosave from such a tab would close the city and reopen both
+// prop bridges. Migrate only that broken layout, leaving new edits alone.
+function migrateViceKeyBridgeClosures(paths) {
+  const coast = paths.find(road => road.id === "blue-spine");
+  const atEast = point => point?.[0] === 228.78 && point[1] === -70.99;
+  if (!atEast(coast?.aiClosedStart) || !atEast(coast.aiClosedEnd)) return;
+  const west = coast.points.find(([x, z]) => x === -224.44 && z === -39.68);
+  if (!west || !coast.points.some(atEast)) return;
+  coast.aiClosedStart = [...west];
+  for (const road of paths) {
+    if (road.id !== "road-suburb-mxxeaera-1" && road.id !== "road-suburb-mxxeb4zh-2") continue;
+    road.allowVehicles = false;
+    road.allowPedestrians = false;
+  }
+}
+
 export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
   const candidateId =
     typeof raw?.regionId === "string" && REGIONS_BY_ID[raw.regionId]
@@ -357,6 +374,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       const rp = normalizeRoadPath(rawRoads.paths[i], i);
       if (rp) normalizedPaths.push(rp);
     }
+    if (base.regionId === "vice-key-1") migrateViceKeyBridgeClosures(normalizedPaths);
     roads.paths = normalizedPaths;
   }
 
