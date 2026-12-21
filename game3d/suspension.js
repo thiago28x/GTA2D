@@ -30,6 +30,8 @@ export class VehicleSuspension {
     this.wheelieVel = 0;
     this.wheeliePhase = 0;
     this.wheeliePivot = opts.wheeliePivot ?? null;
+    this.launchWheelieTimer = 0;
+    this._launchWheelieArmed = true;
   }
 
   /**
@@ -71,7 +73,7 @@ export class VehicleSuspension {
    * - Positive `roll`  = body leans RIGHT (steering left)
    * - Negative `roll`  = body leans LEFT (steering right)
    */
-  update(dt, { speed = 0, prevSpeed = 0, steer = 0, throttle = 0, brake = false, wheelie = false } = {}) {
+  update(dt, { speed = 0, prevSpeed = 0, steer = 0, throttle = 0, brake = false, wheelie = false, launchWheelie = false } = {}) {
     const step = clamp(Number(dt) || 0, 0, 0.06);
     if (step === 0) {
       return { pitch: this.pitch, roll: this.roll, bounceY: this.bounceY, wheelie: this.wheelie };
@@ -89,12 +91,40 @@ export class VehicleSuspension {
     }
     targetPitch = clamp(targetPitch, -0.22, 0.2);
 
-    // Target wheelie angle: nose-up ~32 deg when holding wheelie while moving forward
-    const wantWheelie = Boolean(wheelie) && !brake && speed > 1.0;
-    const wheelieSpeedScale = wantWheelie ? clamp((speed - 1.0) / 4.0, 0.35, 1.0) : 0;
+    // Sudden-start launch wheelie (Ninja bike): pops nose up briefly off the line,
+    // then drops unless the player keeps holding Shift.
+    if (launchWheelie) {
+      if ((speed < 1.2 && throttle <= 0) || speed < 0.2) {
+        this._launchWheelieArmed = true;
+      }
+      if (this._launchWheelieArmed && throttle > 0 && !brake && speed >= 0 && speed < 4.5) {
+        this._launchWheelieArmed = false;
+        this.launchWheelieTimer = 0.42;
+      }
+      if (this.launchWheelieTimer > 0) {
+        if (throttle <= 0 || brake) {
+          this.launchWheelieTimer = 0;
+        } else {
+          this.launchWheelieTimer = Math.max(0, this.launchWheelieTimer - step);
+        }
+      }
+    } else {
+      this.launchWheelieTimer = 0;
+    }
+
+    // Target wheelie angle: nose-up ~32 deg when holding wheelie while moving forward,
+    // or a quick ~25 deg pop during a launch wheelie.
+    const manualWheelie = Boolean(wheelie) && !brake && speed > 1.0;
+    const autoLaunch = this.launchWheelieTimer > 0 && !brake && speed > 0.15;
+    const wantWheelie = manualWheelie || autoLaunch;
+    const wheelieSpeedScale = manualWheelie
+      ? clamp((speed - 1.0) / 4.0, 0.35, 1.0)
+      : (autoLaunch ? 1.0 : 0);
     this.wheeliePhase += step * 5.2;
-    const wheelieWobble = wantWheelie ? Math.sin(this.wheeliePhase) * 0.022 * wheelieSpeedScale : 0;
-    const targetWheelie = wantWheelie ? 0.56 * wheelieSpeedScale + wheelieWobble : 0;
+    const wheelieWobble = manualWheelie ? Math.sin(this.wheeliePhase) * 0.022 * wheelieSpeedScale : 0;
+    const targetWheelie = manualWheelie
+      ? 0.56 * wheelieSpeedScale + wheelieWobble
+      : (autoLaunch ? 0.44 : 0);
 
     // Target roll: lean outward into corners proportional to steer & speed
     const speedNorm = Math.min(1.25, absSpeed / 16);
@@ -106,19 +136,33 @@ export class VehicleSuspension {
 
     // Spring-damper integration (2 substeps for rock-solid stability)
     const subDt = step * 0.5;
-    const wStiff = targetWheelie > this.wheelie ? 34 : 42;
-    const wDamp = targetWheelie > this.wheelie ? 9.0 : 10.5;
+    const wStiff = autoLaunch && !manualWheelie ? 46 : (targetWheelie > this.wheelie ? 34 : 55);
+    const wDamp = autoLaunch && !manualWheelie ? 9.5 : (targetWheelie > this.wheelie ? 9.0 : 10.0);
+    const dropGravity = brake ? 24 : 15;
     for (let i = 0; i < 2; i++) {
       const pAcc = (targetPitch - basePitch) * this.stiffness - this.pitchVel * this.damping;
       this.pitchVel += pAcc * subDt;
       basePitch += this.pitchVel * subDt;
 
-      const wAcc = (targetWheelie - this.wheelie) * wStiff - this.wheelieVel * wDamp;
-      this.wheelieVel += wAcc * subDt;
-      this.wheelie += this.wheelieVel * subDt;
-      if (this.wheelie < 0) {
-        this.wheelie = 0;
-        if (this.wheelieVel < 0) this.wheelieVel = 0;
+      if (!wantWheelie && this.wheelie > 0) {
+        // Gravity-driven drop so the front wheel comes down fast and crisp
+        this.wheelieVel -= dropGravity * subDt;
+        this.wheelie += this.wheelieVel * subDt;
+        if (this.wheelie <= 0) {
+          if (this.wheelieVel < -0.6) {
+            this.pitchVel -= Math.min(0.65, -this.wheelieVel * 0.2);
+          }
+          this.wheelie = 0;
+          this.wheelieVel = 0;
+        }
+      } else {
+        const wAcc = (targetWheelie - this.wheelie) * wStiff - this.wheelieVel * wDamp;
+        this.wheelieVel += wAcc * subDt;
+        this.wheelie += this.wheelieVel * subDt;
+        if (this.wheelie < 0) {
+          this.wheelie = 0;
+          if (this.wheelieVel < 0) this.wheelieVel = 0;
+        }
       }
 
       const rAcc = (targetRoll - this.roll) * this.stiffness - this.rollVel * this.damping;

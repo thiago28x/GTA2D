@@ -5,7 +5,7 @@ import { ZONE_TYPES } from "../shared/island-zones.js";
 import { vehicleDistricts } from "../shared/vehicle-zones.js";
 import { VehicleSuspension } from "../game3d/suspension.js";
 import { stepHelicopter } from "../shared/helicopter-physics.js";
-import { canVehicleWheelie } from "../shared/vehicle-physics.js";
+import { canVehicleWheelie, hasLaunchWheelie } from "../shared/vehicle-physics.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
@@ -768,6 +768,8 @@ function resetEntryPose(entry, at = null) {
   entry.suspension.kickstandT = 0;
   entry.suspension.wheelie = 0;
   entry.suspension.wheelieVel = 0;
+  entry.suspension.launchWheelieTimer = 0;
+  entry.suspension._launchWheelieArmed = true;
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   for (const door of entry.doors || []) {
     door.open = door.target = 0;
@@ -941,6 +943,7 @@ function stepStudioDrive(entry, dt) {
     throttle,
     brake: driveKeys.brake,
     wheelie,
+    launchWheelie: hasLaunchWheelie(entry),
   });
   entry.suspension.applyToMesh(entry.bodyGroup, "x");
   entry.suspension.animateWheels(entry.wheels, entry.speed, dt);
@@ -1285,7 +1288,7 @@ function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
-  if (performanceModal.open) return;
+  if (performanceModal.dialog.open) return;
 
   updateLotBadges();
   if (!activeEntry) return;

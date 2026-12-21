@@ -53,6 +53,16 @@ export function canVehicleWheelie(vehicleOrSpec) {
 }
 
 /**
+ * Returns true if the vehicle pops an automatic quick wheelie on sudden launch
+ * acceleration (Kawasucky Ninja only).
+ */
+export function hasLaunchWheelie(vehicleOrSpec) {
+  if (!vehicleOrSpec) return false;
+  const id = vehicleOrSpec.carId ?? vehicleOrSpec.spec?.id ?? vehicleOrSpec.id;
+  return id === "sportBike";
+}
+
+/**
  * Returns true if the vehicle is currently driven by a player.
  */
 export function isPlayerDrivenVehicle(vehicle) {
