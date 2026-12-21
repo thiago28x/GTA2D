@@ -6,6 +6,7 @@ import { createLocalReload } from "./server/local-reload.js";
 import { serveStaticAsset } from "./server/static-cache.js";
 import { saveVehiclePerformance } from "./server/vehicle-performance-store.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./server/building-model-scale-store.js";
+import { handleTrafficPopulation, TRAFFIC_POPULATION_ROUTE } from "./server/traffic-population-store.js";
 
 const ROOT = resolve(import.meta.dir);
 const PORT = 5173;
@@ -40,6 +41,19 @@ Bun.serve({
         return Response.json({ error: "Direct local editor only." }, { status: 403 });
       }
       return handleBuildingModelScale(req, resolve(ROOT, "buildings3d", "model-scales-data.js"));
+    }
+
+    if (url.pathname === TRAFFIC_POPULATION_ROUTE) {
+      const ip = server.requestIP(req)?.address;
+      const origin = req.headers.get("origin");
+      if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip || "") ||
+          (origin && origin !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site" ||
+          ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "cf-connecting-ip"]
+            .some(header => req.headers.has(header))) {
+        return Response.json({ error: "Direct local editor only." }, { status: 403 });
+      }
+      return handleTrafficPopulation(req, resolve(ROOT, "shared", "vehicle-traffic-overrides-data.js"));
     }
 
     if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
