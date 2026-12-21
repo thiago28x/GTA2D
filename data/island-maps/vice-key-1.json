@@ -13213,38 +13213,6 @@
         ]
       },
       {
-        "id": "drive-vk-lot-176",
-        "name": "Private approach",
-        "width": 1.65,
-        "surface": "concrete",
-        "points": [
-          [
-            166.186,
-            65.698
-          ],
-          [
-            165.944,
-            61.272
-          ]
-        ]
-      },
-      {
-        "id": "drive-vk-lot-191",
-        "name": "Private approach",
-        "width": 1.65,
-        "surface": "concrete",
-        "points": [
-          [
-            230.048,
-            -19.38
-          ],
-          [
-            231.873,
-            -17.625
-          ]
-        ]
-      },
-      {
         "id": "drive-vk-lot-257",
         "name": "Private approach",
         "width": 1.65,
@@ -13257,26 +13225,6 @@
           [
             108.892,
             -1.774
-          ]
-        ]
-      },
-      {
-        "id": "vk-polish-crosscut-1",
-        "name": "Pearl Ridge Back Way",
-        "width": 1.55,
-        "surface": "gravel",
-        "points": [
-          [
-            198.176,
-            -13.531
-          ],
-          [
-            186.74,
-            -13.702
-          ],
-          [
-            176.791,
-            -8.061
           ]
         ]
       },
@@ -13321,66 +13269,6 @@
         ]
       },
       {
-        "id": "vk-polish-crosscut-4",
-        "name": "Pearl Ridge Passage",
-        "width": 1.55,
-        "surface": "gravel",
-        "points": [
-          [
-            233.453,
-            -29.543
-          ],
-          [
-            234.963,
-            -40.016
-          ],
-          [
-            230.536,
-            -49.628
-          ]
-        ]
-      },
-      {
-        "id": "vk-polish-crosscut-6",
-        "name": "Pearl Ridge Terrace Walk",
-        "width": 1.55,
-        "surface": "gravel",
-        "points": [
-          [
-            185.648,
-            64.419
-          ],
-          [
-            187.669,
-            55.214
-          ],
-          [
-            186.292,
-            45.891
-          ]
-        ]
-      },
-      {
-        "id": "vk-polish-crosscut-7",
-        "name": "Pearl Ridge Shortcut",
-        "width": 1.55,
-        "surface": "gravel",
-        "points": [
-          [
-            214.851,
-            18.399
-          ],
-          [
-            217.786,
-            28.656
-          ],
-          [
-            223.798,
-            37.468
-          ]
-        ]
-      },
-      {
         "id": "vk-polish-crosscut-8",
         "name": "Laurel Steps",
         "width": 1.55,
@@ -13397,27 +13285,6 @@
           [
             37.172,
             -12.542
-          ]
-        ]
-      },
-      {
-        "id": "vk-polish-crosscut-9",
-        "name": "Pearl Ridge Footway",
-        "width": 1.55,
-        "surface": "gravel",
-        "color": "Sand",
-        "points": [
-          [
-            182.477,
-            -50.896
-          ],
-          [
-            185,
-            -43
-          ],
-          [
-            193,
-            -38.5
           ]
         ]
       },
@@ -14149,10 +14016,11 @@
         "median": "double_yellow",
         "crosswalks": false,
         "poles": true,
-        "smooth": true,
+        "smooth": false,
         "culDeSac": false,
         "culDeSacStart": false,
         "culDeSacEnd": false,
+        "cutEnd": true,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 1.25,
@@ -14168,12 +14036,28 @@
             -8.37
           ],
           [
+            -192.72,
+            1.34
+          ],
+          [
             -189.41,
             5.58
           ],
           [
+            -187.27,
+            7.63
+          ],
+          [
+            -185.03,
+            9.42
+          ],
+          [
             -178.87,
             13.33
+          ],
+          [
+            -175.32,
+            15.08
           ],
           [
             -163.68,
@@ -14192,20 +14076,40 @@
             48.05
           ],
           [
+            -103.59,
+            54.35
+          ],
+          [
             -98.58,
             57.04
+          ],
+          [
+            -90.81,
+            60.11
           ],
           [
             -82.77,
             62.31
           ],
           [
+            -74.36,
+            63.66
+          ],
+          [
             -65.72,
             64.17
           ],
           [
+            -57.18,
+            63.85
+          ],
+          [
             -47.12,
             62.62
+          ],
+          [
+            -38.39,
+            60.87
           ],
           [
             -28.52,
@@ -14216,44 +14120,104 @@
             53.32
           ],
           [
+            -7.04,
+            51.58
+          ],
+          [
             -0.31,
             50.22
+          ],
+          [
+            9.25,
+            48.98
           ],
           [
             16.12,
             48.67
           ],
           [
+            23.48,
+            49.08
+          ],
+          [
             30.69,
             50.22
+          ],
+          [
+            37.33,
+            51.95
           ],
           [
             45.26,
             54.87
           ],
           [
+            50.25,
+            57.31
+          ],
+          [
             61.38,
             63.55
+          ],
+          [
+            69.26,
+            67.83
+          ],
+          [
+            71.91,
+            69.05
           ],
           [
             74.71,
             70.06
           ],
           [
+            77.4,
+            70.7
+          ],
+          [
+            80.21,
+            71.1
+          ],
+          [
             91.76,
             72.23
+          ],
+          [
+            103.25,
+            74.85
           ],
           [
             107.57,
             75.64
           ],
           [
+            116.31,
+            76.62
+          ],
+          [
+            120.72,
+            76.73
+          ],
+          [
             123.69,
             76.57
           ],
           [
+            129.12,
+            75.56
+          ],
+          [
+            137.35,
+            73.18
+          ],
+          [
             141.36,
             72.23
+          ],
+          [
+            148.19,
+            71.21
           ],
           [
             156.55,
@@ -14264,48 +14228,60 @@
             69.13
           ],
           [
+            185,
+            68.91
+          ],
+          [
             187.86,
             68.51
+          ],
+          [
+            191.97,
+            67.53
+          ],
+          [
+            194.77,
+            66.65
+          ],
+          [
+            197.48,
+            65.55
           ],
           [
             199.95,
             64.17
           ],
           [
+            202.19,
+            62.5
+          ],
+          [
+            204.28,
+            60.55
+          ],
+          [
+            206.19,
+            58.39
+          ],
+          [
             208.63,
             54.87
           ],
           [
+            209.88,
+            52.49
+          ],
+          [
+            211.39,
+            48.59
+          ],
+          [
+            212.17,
+            45.88
+          ],
+          [
             212.97,
             41.85
-          ],
-          [
-            212.66,
-            29.14
-          ],
-          [
-            210.18,
-            18.91
-          ],
-          [
-            214.83,
-            8.37
-          ],
-          [
-            219.79,
-            -5.89
-          ],
-          [
-            224.44,
-            -18.6
-          ],
-          [
-            231.57,
-            -25.42
-          ],
-          [
-            239.63,
-            -22.32
           ]
         ]
       },
@@ -16550,10 +16526,6 @@
         "autoFence": false
       },
       {
-        "objectId": "added-12-house-biscayne-l-wing",
-        "autoFence": false
-      },
-      {
         "objectId": "added-3-house-lastResort",
         "autoFence": false
       },
@@ -16593,15 +16565,37 @@
         "autoFence": false
       },
       {
+        "objectId": "added-4-house-biscayne-l-wing",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
         "objectId": "added-1-house-coral-split-level",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "added-12-house-biscayne-l-wing",
+        "driveway": false,
         "autoFence": false
       },
       {
         "objectId": "added-2-house-palm-bend-garage-house",
+        "driveway": false,
         "autoFence": false
       },
       {
+        "objectId": "vk-lot-66",
+        "driveway": false
+      },
+      {
         "objectId": "added-2-house-coral-split-level",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "added-7-house-suncoast-lanai-court",
+        "driveway": false,
         "autoFence": false
       }
     ],
@@ -16636,61 +16630,6 @@
         "b": [
           214.5,
           -54
-        ],
-        "kind": "picket"
-      },
-      {
-        "a": [
-          199.5,
-          -42.5
-        ],
-        "b": [
-          206.5,
-          -41.5
-        ],
-        "kind": "picket"
-      },
-      {
-        "a": [
-          211.417,
-          -40.465
-        ],
-        "b": [
-          206.5,
-          -41.5
-        ],
-        "kind": "hedge"
-      },
-      {
-        "a": [
-          -160.926,
-          -28.329
-        ],
-        "b": [
-          -163,
-          -33
-        ],
-        "kind": "wall"
-      },
-      {
-        "a": [
-          -171.088,
-          -34.745
-        ],
-        "b": [
-          -163,
-          -33
-        ],
-        "kind": "picket"
-      },
-      {
-        "a": [
-          -159.09,
-          -43.238
-        ],
-        "b": [
-          -163,
-          -33
         ],
         "kind": "picket"
       },
@@ -16815,6 +16754,17 @@
           -83.5
         ],
         "kind": "box-hedge"
+      },
+      {
+        "a": [
+          -171.05,
+          -33.586
+        ],
+        "b": [
+          -165.5,
+          -30.5
+        ],
+        "kind": "hedge"
       }
     ],
     "hiddenFences": [
@@ -16835,7 +16785,8 @@
       "1qplj72hkvtui",
       "5r4v731syamud",
       "204ev61rla7h2",
-      "nez5ixjkidcd"
+      "nez5ixjkidcd",
+      "hl71sdu4rh4"
     ]
   },
   "objects": [
@@ -18820,11 +18771,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -156.44,
+        -161,
         0,
-        -22.83
+        -24
       ],
-      "rotY": -0.5,
+      "rotY": -0.437,
       "scale": 0.815,
       "pad": {
         "mode": "hidden",
@@ -21663,22 +21614,6 @@
       "seed": 8581
     },
     {
-      "id": "vk-polish-ridge-lot-edge-383",
-      "source": "added",
-      "name": "ridge lot edge",
-      "category": "fence",
-      "deleted": false,
-      "pos": [
-        172.259,
-        0,
-        58.786
-      ],
-      "rotY": 0.05,
-      "scale": 0.84,
-      "assetType": "hedge",
-      "seed": 8582
-    },
-    {
       "id": "vk-polish-ridge-lot-edge-384",
       "source": "added",
       "name": "ridge lot edge",
@@ -21693,22 +21628,6 @@
       "scale": 0.84,
       "assetType": "hedge",
       "seed": 8583
-    },
-    {
-      "id": "vk-polish-ridge-lot-edge-385",
-      "source": "added",
-      "name": "ridge lot edge",
-      "category": "fence",
-      "deleted": false,
-      "pos": [
-        228.015,
-        0,
-        -11.791
-      ],
-      "rotY": -2.34,
-      "scale": 0.84,
-      "assetType": "hedge",
-      "seed": 8584
     },
     {
       "id": "vk-polish-shop-service-corner-387",
@@ -21757,22 +21676,6 @@
       "scale": 0.84,
       "assetType": "hedge",
       "seed": 8590
-    },
-    {
-      "id": "vk-polish-ridge-lot-edge-392",
-      "source": "added",
-      "name": "ridge lot edge",
-      "category": "fence",
-      "deleted": false,
-      "pos": [
-        191.152,
-        0,
-        -42.678
-      ],
-      "rotY": -1.69,
-      "scale": 0.84,
-      "assetType": "hedge",
-      "seed": 8591
     },
     {
       "id": "vk-polish-shop-service-corner-393",
@@ -26878,11 +26781,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -156.732,
+        -161.329,
         0,
-        -23.422
+        -24.572
       ],
-      "rotY": -0.5,
+      "rotY": -0.437,
       "scale": 1.27,
       "assetType": "house:rh-homepadlong",
       "seed": 26816,
@@ -29020,11 +28923,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -163.224,
+        -167.895,
         0,
-        -24.794
+        -25.53
       ],
-      "rotY": -0.622,
+      "rotY": -0.559,
       "scale": 1.035,
       "assetType": "barrel",
       "seed": 27047,
@@ -29037,11 +28940,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -164.016,
+        -168.593,
         0,
-        -23.343
+        -24.031
       ],
-      "rotY": -0.337,
+      "rotY": -0.274,
       "scale": 1.122,
       "assetType": "crates",
       "seed": 27048,
@@ -29054,11 +28957,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -162.105,
+        -166.908,
         0,
-        -26.842
+        -27.645
       ],
-      "rotY": -0.691,
+      "rotY": -0.628,
       "scale": 1.008,
       "assetType": "barrel",
       "seed": 27049,
@@ -29567,22 +29470,6 @@
       "scale": 0.815,
       "assetType": "rust-tuft",
       "seed": 27129
-    },
-    {
-      "id": "vk-home-brush-1133",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        194.27,
-        0,
-        18.965
-      ],
-      "rotY": 4.821,
-      "scale": 0.821,
-      "assetType": "bush",
-      "seed": 27132
     },
     {
       "id": "vk-home-brush-1135",
@@ -32760,22 +32647,6 @@
       "seed": 3033
     },
     {
-      "id": "vk-coastal-pass-infill-34",
-      "source": "added",
-      "name": "Coastal verge planting",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        199.812,
-        0,
-        17.854
-      ],
-      "rotY": 6.043,
-      "scale": 0.907,
-      "assetType": "bush",
-      "seed": 3034
-    },
-    {
       "id": "vk-waterfront-dressing-sundial-counter",
       "source": "added",
       "name": "Sundial surf rental counter",
@@ -35259,38 +35130,6 @@
       "seed": 61253
     },
     {
-      "id": "added-32-foliage-palm-poolside-pop",
-      "source": "added",
-      "name": "Poolside Pop",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        202,
-        0,
-        21
-      ],
-      "rotY": 3.032,
-      "scale": 1,
-      "assetType": "foliage:palm-poolside-pop",
-      "seed": 22287
-    },
-    {
-      "id": "added-33-rust-poplar",
-      "source": "added",
-      "name": "Harbor poplar",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        192.5,
-        0,
-        21
-      ],
-      "rotY": 5.842,
-      "scale": 1,
-      "assetType": "rust-poplar",
-      "seed": 43735
-    },
-    {
       "id": "added-34-foliage-palm-windward-low-lean",
       "source": "added",
       "name": "Windward • Storm Lean",
@@ -35657,22 +35496,6 @@
       "scale": 1,
       "assetType": "foliage:palm-windward-s-bend",
       "seed": 58620
-    },
-    {
-      "id": "added-68-leafy",
-      "source": "added",
-      "name": "Leafy tree",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        198.5,
-        0,
-        24
-      ],
-      "rotY": 2.812,
-      "scale": 1,
-      "assetType": "leafy",
-      "seed": 45678
     },
     {
       "id": "added-69-foliage-palm-windward-surf",
@@ -39183,6 +39006,7 @@
       ],
       "rotY": 1.119,
       "scale": 1,
+      "accent": 9,
       "assetType": "house:biscayne_l_wing",
       "seed": 64125
     },
@@ -39779,6 +39603,70 @@
       "scale": 1,
       "assetType": "pier:medium",
       "seed": 95224
+    },
+    {
+      "id": "added-4-house-biscayne-l-wing",
+      "source": "added",
+      "name": "Biscayne L-Wing Ranch",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        198,
+        0,
+        25.5
+      ],
+      "rotY": -1.12,
+      "scale": 1,
+      "assetType": "house:biscayne_l_wing",
+      "seed": 87158
+    },
+    {
+      "id": "added-5-shrubPot",
+      "source": "added",
+      "name": "Potted shrub",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        209,
+        0,
+        -72
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "shrubPot",
+      "seed": 71301
+    },
+    {
+      "id": "added-6-fence",
+      "source": "added",
+      "name": "Picket fence",
+      "category": "fence",
+      "deleted": false,
+      "pos": [
+        210,
+        0,
+        -79.5
+      ],
+      "rotY": -0.693,
+      "scale": 1,
+      "assetType": "fence",
+      "seed": 80336
+    },
+    {
+      "id": "added-7-house-suncoast-lanai-court",
+      "source": "added",
+      "name": "Suncoast Lanai Court",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        226.642,
+        0,
+        -38.033
+      ],
+      "rotY": 4.364,
+      "scale": 1,
+      "assetType": "house:suncoast_lanai_court",
+      "seed": 82895
     }
   ],
   "pedestrians": {
@@ -39798,8 +39686,8 @@
         13.89
       ],
       "103.3_23.6": [
-        95.65,
-        20.22
+        94,
+        19.43
       ],
       "-104.3_29.4": [
         -105.81,
@@ -39824,16 +39712,20 @@
       "57.3_0.4": [
         56.19,
         -0.6
+      ],
+      "244.6_-41.1": [
+        244.28,
+        -42.58
       ]
     },
     "addedPoles": [
       {
         "id": "pole-auto-mxtszcze-1",
-        "x": -188.92,
-        "z": -16.9,
-        "armRotY": 1.318,
-        "roadwardX": 0.25,
-        "roadwardZ": -0.968
+        "x": -195.12,
+        "z": -18.77,
+        "armRotY": 1.223,
+        "roadwardX": 0.341,
+        "roadwardZ": -0.94
       },
       {
         "id": "pole-auto-mxtszcze-2",
@@ -39898,6 +39790,46 @@
         "armRotY": 1.571,
         "roadwardX": 0,
         "roadwardZ": -1
+      },
+      {
+        "id": "pole-auto-mxxps8hw-1",
+        "x": -41.22,
+        "z": 33.4,
+        "armRotY": 1.943,
+        "roadwardX": -0.364,
+        "roadwardZ": -0.931
+      },
+      {
+        "id": "pole-auto-mxxps8hw-2",
+        "x": 107.68,
+        "z": 51.7,
+        "armRotY": 1.232,
+        "roadwardX": 0.332,
+        "roadwardZ": -0.943
+      },
+      {
+        "id": "pole-auto-mxxps8hw-3",
+        "x": 16.03,
+        "z": -21.66,
+        "armRotY": 1.904,
+        "roadwardX": -0.327,
+        "roadwardZ": -0.945
+      },
+      {
+        "id": "pole-auto-mxxps8hw-4",
+        "x": 83.96,
+        "z": -23.37,
+        "armRotY": 1.582,
+        "roadwardX": -0.011,
+        "roadwardZ": -1
+      },
+      {
+        "id": "pole-auto-mxxps8hw-5",
+        "x": -37.3,
+        "z": 65.18,
+        "armRotY": 1.807,
+        "roadwardX": -0.234,
+        "roadwardZ": -0.972
       }
     ]
   },
