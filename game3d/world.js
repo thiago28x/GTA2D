@@ -56,6 +56,8 @@ import {
 } from "./foliage.js";
 import { buildCar } from "../cars3d/builders.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { vehicleWaterY } from "./vehicle-waterline.js";
 
 function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -110,9 +112,10 @@ function groundAuthoredObject(obj, assetType, scale, map) {
   }
 }
 
-export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading }, seq) {
+export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading }, seq, map = null) {
   const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
-  built.group.position.set(x, 0.06, z);
+  const y = isWaterCapableVehicle(getVehicleSpec(carId)) && !isOnLandOrBridge(x, z, 0, map) ? vehicleWaterY(carId) : 0.06;
+  built.group.position.set(x, y, z);
   built.group.rotation.y = heading;
   built.group.userData.stableId = `parked-car-${seq}`;
   return {
@@ -581,7 +584,7 @@ export function populateIslandWorld(
     // generated stalls, model selection and clearance as the server.
     const { initialParkedVehicles } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
     for (const vehicle of initialParkedVehicles) {
-      const car = buildLocalParkedCar(vehicle, parkedCars.length + 1);
+      const car = buildLocalParkedCar(vehicle, parkedCars.length + 1, map);
       root.add(car.group);
       parkedCars.push(car);
     }

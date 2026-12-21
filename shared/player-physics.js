@@ -1,32 +1,8 @@
 import { isOnLandOrBridge } from "./island-math.js";
 import { PLAYER_MODE } from "./protocol.js";
+import { isOffshoreDisplacementAllowed } from "./offshore-limit.js";
 
 const deckCache = new WeakMap();
-
-export const SWIM_WORLD_BOUNDS = {
-  maxX: 280,
-  maxZ: 220,
-};
-
-const patrolBounds = new WeakMap();
-function movementBounds(map) {
-  const terrain=map?.terrain;
-  if(terrain && patrolBounds.has(terrain))return patrolBounds.get(terrain);
-  const bounds={
-    maxX:Math.max(SWIM_WORLD_BOUNDS.maxX,(terrain?.bridgeExtent ?? 175)+105),
-    maxZ:Math.max(SWIM_WORLD_BOUNDS.maxZ,(terrain?.halfWidth ?? 52)+168),
-  };
-  // Authored boroughs can extend past old analytic half-width / bridge
-  // presets. Keep a small water buffer around the real shoreline as well.
-  if(terrain?.polygon?.length)for(const ring of [terrain.polygon,...(terrain.islets??[]).map(([outer])=>outer)]){
-    for(const [x,z] of ring){
-      bounds.maxX=Math.max(bounds.maxX,Math.abs(x)+34);
-      bounds.maxZ=Math.max(bounds.maxZ,Math.abs(z)+34);
-    }
-  }
-  if(terrain)patrolBounds.set(terrain,bounds);
-  return bounds;
-}
 
 export const DEFAULT_PLAYER_SPEC = {
   walkSpeed: 5.6,
@@ -195,7 +171,7 @@ function tryPlayerMoveTo(
   vehicleObstacles = [],
   radius = DEFAULT_PLAYER_SPEC.radius,
   boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin,
-  { allowWater = false, map = null, interior = false, elevY = 0, jumpY = 0 } = {}
+  { allowWater = false, map = null, interior = false, elevY = 0, jumpY = 0, fromX, fromZ } = {}
 ) {
   const curElev = Number.isFinite(elevY) ? elevY : 0;
   const isElevated = curElev > PLATFORM_STEP_UP;
@@ -242,8 +218,8 @@ function tryPlayerMoveTo(
   } else if (nextElev > 0.05) {
     // Elevated deck/stairs keep the player above shoreline water.
   } else if (allowWater) {
-    const {maxX,maxZ}=movementBounds(map);
-    if (Math.abs(x) > maxX || Math.abs(z) > maxZ) {
+    // Match boats' playable water so their swimmers can still return or reboard.
+    if (!isOffshoreDisplacementAllowed(map, x, z, fromX, fromZ)) {
       return { ok: false, elevY: curElev };
     }
   } else if (isPlayerInWater(x, z, boundsMargin, map)) {
@@ -358,7 +334,7 @@ export function stepPlayerOnFoot(
   const nextX = state.x + state.vx * clampedDt + (startVx - state.vx) * rampTime * 0.5;
   const nextZ = state.z + state.vz * clampedDt + (startVz - state.vz) * rampTime * 0.5;
   const jumpY = state.jumpY || (input?.jump ? 0.5 : 0);
-  const moveOpts = { allowWater, map, interior, elevY: curElev, jumpY };
+  const moveOpts = { allowWater, map, interior, elevY: curElev, jumpY, fromX: state.x, fromZ: state.z };
   let collided = false;
 
   const fullMove = tryPlayerMoveTo(nextX, nextZ, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts);

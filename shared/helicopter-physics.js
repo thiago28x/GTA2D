@@ -1,4 +1,5 @@
 import { isOnLandOrBridge } from "./island-math.js";
+import { limitOffshoreMove } from "./offshore-limit.js";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -225,6 +226,17 @@ export function stepHelicopter(state, input, dt, colliders = [], spec = {}, map 
 
   let nextX = state.x + (state.velX + bumpVx) * clampedDt;
   let nextZ = state.z + (state.velZ + bumpVz) * clampedDt;
+  const offshore = limitOffshoreMove(map, state.x, state.z, nextX, nextZ);
+  if (offshore) {
+    const turnSpeed = Math.hypot(state.velX, state.velZ);
+    state.heading = offshore.heading;
+    state.velX = Math.sin(offshore.heading) * turnSpeed;
+    state.velZ = Math.cos(offshore.heading) * turnSpeed;
+    bumpVx = 0;
+    bumpVz = 0;
+    nextX = offshore.x;
+    nextZ = offshore.z;
+  }
 
   // 6. Buildings only matter low: fast rotor strike crashes, slow contact
   //    pushes out and kills velocity.
@@ -269,7 +281,7 @@ export function stepHelicopter(state, input, dt, colliders = [], spec = {}, map 
   state.bumpVz = clamp(bumpVz, -16, 16);
   state.flightPhase = state.altitude > 0 ? "airborne" : "grounded";
   // Forward component keeps speed-based systems (sync, SFX, damage) sane.
-  state.speed = state.velX * fwdX + state.velZ * fwdZ;
+  state.speed = state.velX * Math.sin(state.heading) + state.velZ * Math.cos(state.heading);
 
   return {
     collided: collided || crashed,

@@ -312,7 +312,7 @@ export function createVehicleOwnershipService({
         if (vehicle.garageState === "syncing") return { ok: false, error: "VEHICLE_SYNCING" };
         if (vehicle.garageState === "occupied") return { ok: false, error: "VEHICLE_IN_USE" };
         if (shop && vehicle.status !== "spawned") return {ok:false,error:"BRING_YOUR_CAR"};
-        if (upgrade.modelId && vehicle.modelId !== upgrade.modelId) {
+        if (upgrade?.modelId && vehicle.modelId !== upgrade.modelId) {
           return { ok: false, error: "INCOMPATIBLE_UPGRADE" };
         }
         if (upgrade?.slot === "decal" && !supportsLiveAfterhoursDecal(vehicle.modelId)) {

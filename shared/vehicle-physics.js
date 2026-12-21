@@ -2,6 +2,7 @@ import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
 import { isPlaneVehicle, stepPlane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
+import { canDisplaceOffshore } from "./offshore-limit.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
   maxSpeed: 26,
@@ -190,7 +191,8 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   // escape around the contact.
   const safe = (x, z, radius) => canMoveTo(x, z, colliders, radius, 0, map, { allowWater: true });
   const trySeparation = (ax, az, bx, bz) => {
-    if (!safe(ax, az, radA) || !safe(bx, bz, radB)) return false;
+    if (!canDisplaceOffshore(map, a, ax, az) || !canDisplaceOffshore(map, b, bx, bz) ||
+        !safe(ax, az, radA) || !safe(bx, bz, radB)) return false;
     a.x = ax;
     a.z = az;
     b.x = bx;

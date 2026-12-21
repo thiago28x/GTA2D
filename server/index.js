@@ -1163,7 +1163,7 @@ export async function createGameServer(overrides = {}) {
         } else if (msg.type === C2S.VEHICLE_EXIT) {
           targetRoom.handleVehicleExit(playerId);
         } else if (msg.type === C2S.DEV_SPAWN_CAR) {
-          targetRoom.handleDevSpawnCar(playerId);
+          if (config.devMode) targetRoom.handleDevSpawnCar(playerId);
         } else if (msg.type === C2S.FOAM_REPAIR) {
           void targetRoom.handleRespray(playerId, "repair", msg);
         } else if (msg.type === C2S.RESPRAY_QUOTE || msg.type === C2S.RESPRAY_CONFIRM) {

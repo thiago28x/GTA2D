@@ -63,6 +63,21 @@ describe("ambient coastal boats", () => {
     });
   }
 
+  test("Aster Coast stays clear of the pier and its moored craft across layout seeds",()=>{
+    const { map } = cases[0];
+    for (const seed of [42, 142, 2027, 7777]) {
+      const { initialParkedVehicles, colliders } = buildIslandStaticLayout({ map, seed });
+      const routes = buildAmbientBoatRoutes(map, initialParkedVehicles, colliders);
+      expect(routes.map(r => r.id)).toEqual(["aster-coast-run", "seagrape-coastal-pass"]);
+      const aster = routes[0];
+      const boats = initialParkedVehicles.filter(v => v.x > -225 && v.x < -185 && v.z < -65);
+      if (seed === 7777) expect(boats.some(v => v.modelId === "seaplane")).toBe(true);
+      for (const boat of boats) {
+        expect(Math.min(...aster.samples.map(p => dist(p, boat)))).toBeGreaterThan(8);
+      }
+    }
+  });
+
   test("the normal seed visibly matches all five island themes",()=>{
     for (const [i, representative] of ["speedboat","airboat","speedboat","jetSki","sailboat"].entries()) {
       expect(fleet(makeRegistry(cases[i])).some(v => v.modelId === representative)).toBe(true);

@@ -8,6 +8,7 @@ import { landParts, validateIslandMap } from "../../shared/island-map-schema.js"
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { isPierParkingClear, pierParkingSize } from "../../shared/pier-parking.js";
 
 const raw = JSON.parse(readFileSync(new URL("../../data/island-maps/mangrove-bay-2.json", import.meta.url)));
 const checked = validateIslandMap(raw, "mangrove-bay-2");
@@ -89,6 +90,29 @@ describe("Mangrove Bay's Sawgrass Cut", () => {
     }
     expect(layout.initialParkedVehicles.some(v => v.modelId === "airboat" && v.x > 68 && v.x < 76 && v.z > 60 && v.z < 68)).toBe(true);
     expect(layout.initialParkedVehicles.some(v => v.modelId === "seaplane")).toBe(false);
+  });
+
+  test("Egret Blind Landing keeps its exact airboat available at a clear, reachable berth", () => {
+    const pier = newPiers.find(p => p.id === "mb-sawgrass-egret-pier");
+    const [berth] = map.objects.find(o => o.id === pier.id).parkingSpots;
+    expect(berth.allowedModels).toEqual(["airboat"]);
+    expect(berth.allowedCategories).toEqual([]);
+    expect(berth.spawnChance).toBe(1);
+
+    const atLanding = v => Math.hypot(v.x - pier.x, v.z - pier.zCenter) < 5;
+    const [parked] = layout.initialParkedVehicles.filter(atLanding);
+    for (const seed of [7, 42, 9183]) {
+      expect(buildIslandStaticLayout({ map, seed }).initialParkedVehicles.filter(atLanding)).toEqual([parked]);
+    }
+    expect(isPierParkingClear(parked, pierParkingSize(berth), map)).toBe(true);
+    expect(Math.hypot(parked.x - pier.x, parked.z - pier.zCenter)).toBeLessThan(5.5);
+
+    const boat = { ...parked, speed: 0 };
+    const spec = getVehicleSpec(boat.modelId);
+    for (let i = 0; i < 50; i++) {
+      expect(stepVehicle(boat, { up: true }, 1 / 60, layout.colliders, spec, map).collided).toBeFalsy();
+    }
+    expect(Math.hypot(boat.x - parked.x, boat.z - parked.z)).toBeGreaterThan(4);
   });
 
   test("airboat and speedboat traverse the turns and both cuts with land, pier and prop clearance", () => {

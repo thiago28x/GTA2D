@@ -9,7 +9,7 @@ import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
 import { normalizeInteriorConfig } from "./interiors.js";
 import { normalizeDealershipConfig, normalizeGarageConfig } from "./vehicle-ownership.js";
-import { normalizeParkingSpots, validateParkingSpots } from "./parking-spots.js";
+import { isPierParkingTarget, normalizeParkingSpots, pierParkingSpot, validateParkingSpots } from "./parking-spots.js";
 
 export const MAP_SCHEMA_VERSION = 2;
 export const MAX_COAST_EDGES = 1024;
@@ -438,7 +438,9 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (dealershipCfg) normalized.dealership = dealershipCfg;
       // Authored parking spots (undefined/null = inherit recipe defaults; [] = explicitly cleared).
       const parkingSpots = normalizeParkingSpots(entry.parkingSpots);
-      if (parkingSpots !== null) normalized.parkingSpots = parkingSpots;
+      if (parkingSpots !== null) {
+        normalized.parkingSpots = isPierParkingTarget(normalized) ? parkingSpots.map(pierParkingSpot) : parkingSpots;
+      }
       objects.push(normalized);
     }
   }
