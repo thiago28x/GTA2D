@@ -122,7 +122,9 @@ export async function verifyGoogleIdToken(idToken, clientId) {
     ok: true,
     sub: payload.sub,
     email: payload.email,
-    emailVerified: Boolean(payload.email_verified),
+    emailVerified: payload.email_verified === true,
+    nonce: typeof payload.nonce === "string" ? payload.nonce : undefined,
+    hostedDomain: typeof payload.hd === "string" ? payload.hd : undefined,
     name: typeof payload.name === "string" ? payload.name : undefined,
     picture: typeof payload.picture === "string" ? payload.picture : undefined,
   };

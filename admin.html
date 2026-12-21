@@ -77,7 +77,9 @@
     }
     #server-version[data-known="true"] { color: var(--accent); border-color: var(--accent); }
 
-    #online[hidden], #local-admin-links[hidden] { display: none; }
+    #online[hidden], #local-admin-links[hidden], #payments-tab[hidden],
+    #create-test-user[hidden], #save-settings[hidden], #remote-admin-logout[hidden],
+    .setting[hidden], #remote-admin-note[hidden] { display: none; }
     #online {
       display: inline-flex;
       align-items: center;
@@ -401,6 +403,7 @@
     <h1>Admin<span class="dot">.</span><span class="sub">Turbo Vice</span></h1>
     <span id="online">Online: …</span>
     <span id="server-version" role="status">Server version: checking</span>
+    <button id="remote-admin-logout" type="button" hidden>Sign out of admin</button>
     <nav class="top-links" id="local-admin-links" hidden>
       <a href="landing.html" target="_blank" rel="noopener">← Landing</a>
       <a href="map-editor.html" target="_blank" rel="noopener">Map editor</a>
@@ -412,12 +415,13 @@
     </nav>
   </header>
   <section class="panel" id="remote-admin" hidden>
-    <h2>Production overview</h2>
+    <h2>Production admin</h2>
     <p id="remote-admin-status" class="panel-desc" role="status">Checking your session.</p>
-    <p id="remote-admin-signin" hidden><a href="landing.html">Sign in to Turbo Vice</a>, then return to this page.</p>
+    <div id="remote-admin-google"></div>
   </section>
   <main id="local-admin" hidden>
   <div id="msg"></div>
+  <p id="remote-admin-note" class="panel-desc" hidden>Player moderation is available here. Account edits, impersonation, payments, and server changes remain local.</p>
   <nav class="tabs" role="tablist" aria-label="Admin sections">
     <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
     <button class="tab" id="payments-tab" role="tab" aria-controls="payments-panel" aria-selected="false">Payments</button>

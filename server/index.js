@@ -14,6 +14,7 @@ import { createVersionRoute } from "./http/version-route.js";
 import { serveStaticAsset } from "./static-cache.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
+import { createRemoteAdmin } from "./auth/remote-admin.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { createLobbyRoutes } from "./http/lobby-routes.js";
@@ -478,6 +479,8 @@ export async function createGameServer(overrides = {}) {
     };
   }
   const authRoutes = createAuthRoutes({ auth, kickPlayer });
+  const remoteAdmin = createRemoteAdmin({ googleClientId: config.googleClientId,
+    adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
     missionPlaytest: missionJumps && {
@@ -715,17 +718,10 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/version") return serverVersion(req.method, cors);
 
       if (url.pathname === "/health") {
-        const directIp = srv.requestIP(req)?.address || "";
         const defaultStats = room.getStats();
         const totalPlayers = roomRegistry.getTotalPlayers();
-        let detailed = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
-        if (!detailed) {
-          const token = bearer(req);
-          if (token) {
-            const u = await auth.authenticate(token);
-            if (u?.role === "admin") detailed = true;
-          }
-        }
+        const detailed = isDirectLocalRequest(req, srv) || Boolean(remoteAdmin.getAdmin(req, resolvePublicOrigin(req, url, config)));
+        if (detailed) cors["Cache-Control"] = "private, no-store";
         if (!detailed) {
           return Response.json({ ok: true, players: totalPlayers }, { headers: cors });
         }
@@ -766,9 +762,12 @@ export async function createGameServer(overrides = {}) {
           }
         }
         const ip = resolveClientIp(req, srv, config.trustProxy);
+        const publicOrigin = resolvePublicOrigin(req, url, config);
         const res =
+          (await remoteAdmin.handle(req, url, publicOrigin)) ||
           (await authRoutes(req, url, cors, ip)) ||
-          (await adminRoutes(req, url, cors, isDirectLocalRequest(req, srv))) ||
+          (await adminRoutes(req, url, cors, isDirectLocalRequest(req, srv),
+            url.pathname.startsWith("/admin/") ? remoteAdmin.getAdmin(req, publicOrigin, req.method !== "GET") : null)) ||
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
