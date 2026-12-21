@@ -64,7 +64,7 @@ describe("accounts & auth", () => {
       expect(setupBody.user.onboarded).toBe(true);
       expect(setupBody.user.playerMesh).toBe("beach_surfer");
       expect(setupBody.user.username).toBe("Alice_Setup");
-      expect(isOnLandOrBridge(setupBody.spawn.x, setupBody.spawn.z, 2.0)).toBe(true);
+      expect(isOnLandOrBridge(setupBody.spawn.x, setupBody.spawn.z, 2.0, srv.room.map)).toBe(true);
 
       const appearanceRes = await post(srv, "/me/setup", {
         playerMesh: "jason_coastal", username: "Alice_Setup",

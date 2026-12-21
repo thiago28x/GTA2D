@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
+import { taxiDepotLocation } from "../../shared/vice-key-locations.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 import {
   createMissionRunner, getMissionState, startMission, stepMission,
@@ -156,7 +157,10 @@ test("online clients can run independently, abandon, replay, and claim their fir
 test("Vice Key taxi fares appear on foot and require the depot cab for every step", async () => {
   const map = loadRegionMap();
   const { initialParkedVehicles } = buildIslandStaticLayout({ map });
-  expect(initialParkedVehicles.some((v) => v.modelId === "yellowTaxiCab")).toBe(false);
+  const { stalls } = taxiDepotLocation(map);
+  const depotCars = initialParkedVehicles.filter((v) => stalls.some((s) => Math.hypot(v.x - s.x, v.z - s.z) < 0.1));
+  expect(depotCars.length).toBeGreaterThan(0);
+  expect(depotCars.every((v) => v.modelId === "yellowTaxiCab")).toBe(true);
   const runner = createMissionRunner(map.regionId);
   const taxiIds = runner.catalog.map((m) => m.id).filter((id) => id.startsWith("taxi_"));
   expect(taxiIds).toEqual(["taxi_hotel_run", "taxi_surf_shop", "taxi_diner_shift"]);

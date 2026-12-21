@@ -13111,6 +13111,51 @@
   },
   "objects": [
     {
+      "id": "vk-dealership-1",
+      "source": "added",
+      "name": "Vice Key Auto Sales",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        121.77,
+        0,
+        61.71
+      ],
+      "rotY": -3.026,
+      "scale": 1,
+      "assetType": "house:autoDealership",
+      "seed": 6200,
+      "dealership": {
+        "enabled": true,
+        "label": "Vice Key Auto Sales",
+        "doorOffset": [
+          0,
+          5.5
+        ],
+        "spawnOffset": [
+          0,
+          8.8
+        ],
+        "spawnHeadingOffset": 0
+      }
+    },
+    {
+      "id": "vk-afterhours-1",
+      "source": "added",
+      "name": "Afterhours Customs",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        135.5,
+        0,
+        56.5
+      ],
+      "rotY": 3.402,
+      "scale": 1,
+      "assetType": "house:afterhoursCustoms",
+      "seed": 6220
+    },
+    {
       "id": "added-1-house-redban",
       "source": "added",
       "name": "Redban Marina & Boatyard",
@@ -33889,6 +33934,10 @@
     ]
   },
   "storyAnchors": {
+    "vicekey.jake_diner_back": {
+      "x": -182.015,
+      "z": 11.449
+    },
     "dockside.drop": {
       "x": 20,
       "z": 56.31
