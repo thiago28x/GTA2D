@@ -352,7 +352,7 @@ function applyDrawDistance(preset) {
 }
 applyDrawDistance(drawDistance.preset);
 function saveDrawDistance() {
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
   try {
     localStorage.setItem("viceKeyDrawDistanceV1", drawDistanceInput.value);
     localStorage.setItem("viceKeyAutoDrawDistanceV1", String(autoDrawDistance.checked));
@@ -408,7 +408,7 @@ autoGraphicsQuality.addEventListener("change", saveGraphicsQuality);
 graphicsFrameTarget.addEventListener("change", () => {
   saveGraphicsQuality();
   // New target, new evaluation window: avoid carrying old FPS evidence over.
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
 });
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see updateVehicleHud.
@@ -482,6 +482,7 @@ if (settingsTitleEl) settingsTitleEl.textContent = mapName;
 setLoadProgress(42, `Building ${activeRegion.name}...`);
 await nextFrame();
 const island = buildIslandTerrain(regionMap);
+island.water.setCoastalHazeMask(true);
 renderer.scene.add(island.group);
 drawDistance.addMany(island.cullables);
 dayNight.setWaterSystem(island.water);
@@ -4396,7 +4397,7 @@ function tick(now) {
     const changedDistance = autoDrawDistance.checked
       ? drawDistance.adjustForFps(distanceFps, validWindow ? fpsElapsed : 0)
       : null;
-    if (changedDistance) applyDrawDistance(changedDistance);
+    if (changedDistance) applyDrawDistance(drawDistance.preset);
     const changedQuality = graphicsQuality.sample({
       fps,
       longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
@@ -4802,6 +4803,8 @@ function tick(now) {
       && !missionState.wakeUpBroke?.completed && now - lastIntroAck >= 1200
       && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;
   travisCinematics?.update(now, missionState);
+  if (drawDistance.advanceHaze(dt)) applyDrawDistance(drawDistance.preset);
+  renderer.setCoastalHaze(drawDistance.hazeDistance);
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,

@@ -4,6 +4,7 @@ import {
   loadGraphicsSettings, loadPixelScale, normalizePixelScale, recommendedGraphics,
 } from "../../game3d/graphics-quality.js";
 import { PixelGameRenderer } from "../../game3d/renderer.js";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
 
 test("mobile/low memory starts in Performance without penalizing other desktop defaults", () => {
   expect(recommendedGraphics(true).id).toBe("performance");
@@ -97,4 +98,25 @@ test("30 FPS target keeps clean 30 FPS and still responds to sustained slow fram
 
 test("only Performance and Low skip optional stock showroom close-ups", () => {
   expect(GRAPHICS_PROFILES.filter(profile => !profile.stockCloseups).map(profile => profile.id)).toEqual(["low", "performance"]);
+});
+
+
+test("coastal haze rays recover the culling distance on off-center and tilted views", () => {
+  const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.5, 500);
+  camera.position.set(16, 13, 20);
+  camera.lookAt(-4, 0, 0);
+  camera.setViewOffset(1600, 900, 200, 100, 1200, 700);
+  const target = new THREE.Vector3(1, 4, 3);
+  const names = ["uHazeOrigin", "uHazeRayCenter", "uHazeRayX", "uHazeRayY"];
+  const postUniforms = Object.fromEntries(names.map(name => [name, { value: new THREE.Vector2() }]));
+  PixelGameRenderer.prototype._updateCoastalHazeRays.call({ camera, target, postUniforms });
+  const [origin, center, rayX, rayY] = names.map(name => postUniforms[name].value);
+  for (const point of [new THREE.Vector3(-40, 6, -60), new THREE.Vector3(-72, 16, -15)]) {
+    const ndc = point.clone().project(camera);
+    const viewDepth = -point.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    const offset = center.clone().addScaledVector(rayX, ndc.x).addScaledVector(rayY, ndc.y)
+      .multiplyScalar(viewDepth).add(origin);
+    expect(offset.x).toBeCloseTo(point.x - target.x, 7);
+    expect(offset.y).toBeCloseTo(point.z - target.z, 7);
+  }
 });

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { coastalHazeBand } from "./culling.js";
 import { normalizePixelScale } from "./graphics-quality.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 
@@ -28,8 +29,12 @@ const POST_FRAG = /* glsl */ `
   uniform float uCameraFar;
   uniform vec3 uOutlineColor;
   uniform vec3 uHorizonColor;
-  uniform float uFogStart;
-  uniform float uFogEnd;
+  uniform bool uUseCoastalHaze;
+  uniform vec2 uHazeBand;
+  uniform vec2 uHazeOrigin;
+  uniform vec2 uHazeRayCenter;
+  uniform vec2 uHazeRayX;
+  uniform vec2 uHazeRayY;
   uniform float uTwilight;
   uniform float uNightAmount;
   uniform float uHarborLook;
@@ -61,7 +66,8 @@ const POST_FRAG = /* glsl */ `
   }
 
   void main() {
-    vec3 base = linearToSRGB(texture2D(tColor, vUv).rgb);
+    vec4 sceneColor = texture2D(tColor, vUv);
+    vec3 base = linearToSRGB(sceneColor.rgb);
     float dC = readDepth(vUv);
     float skyMask = smoothstep(0.992, 0.9999, dC);
 
@@ -101,13 +107,25 @@ const POST_FRAG = /* glsl */ `
 
     vec3 horizonSRGB = linearToSRGB(uHorizonColor);
     float viewDist = dC * uCameraFar;
+    float haze = 0.0;
+    if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
+      // Preserve the existing open-water look instead of rolling fog over
+      // the sea when a street setting changes. Water marks itself in alpha.
+      bool openWater = abs(sceneColor.a - 0.25) < 0.012;
+      if (uUseCoastalHaze && !openWater) {
+        // Match the culler's horizontal distance from the follow target,
+        // even at screen edges, with a tilted camera, or when orbiting.
+        vec2 ndc = vUv * 2.0 - 1.0;
+        vec2 worldOffset = uHazeOrigin + viewDist * (uHazeRayCenter + ndc.x * uHazeRayX + ndc.y * uHazeRayY);
+        haze = smoothstep(uHazeBand.x, uHazeBand.y, length(worldOffset)) * 0.68;
+      } else {
+        haze = smoothstep(78.0, 145.0, viewDist) * 0.34;
+      }
+      haze *= 1.0 - skyMask;
+    }
 
     if (uOutlineStrength <= 0.001) {
-      if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
-        float hazeNoOut = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
-        base = mix(base, horizonSRGB, hazeNoOut * 0.34);
-      }
-      gl_FragColor = vec4(base, 1.0);
+      gl_FragColor = vec4(mix(base, horizonSRGB, haze), 1.0);
       return;
     }
 
@@ -137,7 +155,7 @@ const POST_FRAG = /* glsl */ `
     // crisp and punchy, while shifting distant outlines toward a dark tinted horizon color
     // and suppressing interior normal-edge static on far roofs & fences.
     float distOutlineT = uIsPerspective > 0.5
-      ? smoothstep(32.0, max(95.0, uFogEnd * uCameraFar * 0.85), viewDist)
+      ? smoothstep(32.0, max(95.0, uHazeBand.y), viewDist)
       : 0.0;
     float normalDistFade = uIsPerspective > 0.5
       ? (1.0 - smoothstep(26.0, ${NORMAL_FADE_END.toFixed(1)}, viewDist))
@@ -156,13 +174,7 @@ const POST_FRAG = /* glsl */ `
     vec3 inkColor = mix(nearInk, farInk, distOutlineT * 0.85);
     vec3 outCol = mix(base, inkColor, edge);
 
-    // Subtle atmospheric horizon haze in perspective mode to separate depth & mask draw-distance culling
-    if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
-      float hazeT = smoothstep(uFogStart, uFogEnd, dC) * (1.0 - skyMask);
-      outCol = mix(outCol, horizonSRGB, hazeT * 0.34);
-    }
-
-    gl_FragColor = vec4(outCol, 1.0);
+    gl_FragColor = vec4(mix(outCol, horizonSRGB, haze), 1.0);
   }
 `;
 
@@ -270,8 +282,12 @@ export class PixelGameRenderer {
       uCameraFar: { value: 500.0 },
       uOutlineColor: { value: new THREE.Color("#272136") },
       uHorizonColor: { value: new THREE.Color("#9cf0e6") },
-      uFogStart: { value: 78 / 500 },
-      uFogEnd: { value: 145 / 500 },
+      uUseCoastalHaze: { value: false },
+      uHazeBand: { value: new THREE.Vector2(78, 123.25) },
+      uHazeOrigin: { value: new THREE.Vector2() },
+      uHazeRayCenter: { value: new THREE.Vector2() },
+      uHazeRayX: { value: new THREE.Vector2() },
+      uHazeRayY: { value: new THREE.Vector2() },
       uTwilight: { value: 0 },
       uNightAmount: { value: 0 },
       uHarborLook: { value: 0 },
@@ -499,15 +515,35 @@ export class PixelGameRenderer {
     this.postUniforms.uHarborLook.value = enabled ? 1 : 0;
   }
 
-  setDrawDistance({ fogStart: fogStartMeters, fogEnd: fogEndMeters, shortShadows = false, depthOnly = false }) {
-    this.shortShadows = shortShadows;
+  setDrawDistance({ shortShadows = false, depthOnly = false }) {
+    if (this.shortShadows !== shortShadows) {
+      this.shortShadows = shortShadows;
+      this._updateShadowCamera();
+    }
     this.depthOnly = depthOnly;
-    this._updateShadowCamera();
-    const far = Math.max(1, this.perspectiveCamera.far);
-    const start = THREE.MathUtils.clamp(fogStartMeters / far, 0.05, 0.90);
-    const end = THREE.MathUtils.clamp(Math.max(fogEndMeters, fogStartMeters + 12) / far, start + 0.02, 0.98);
-    this.postUniforms.uFogStart.value = start;
-    this.postUniforms.uFogEnd.value = end;
+  }
+
+  setCoastalHaze(distance) {
+    if (distance === this.hazeDistance) return;
+    this.hazeDistance = distance;
+    this.postUniforms.uUseCoastalHaze.value = true;
+    const { start, end } = coastalHazeBand(distance);
+    this.postUniforms.uHazeBand.value.set(start, end);
+  }
+
+  _updateCoastalHazeRays() {
+    const camera = this.camera;
+    camera.updateMatrixWorld();
+    const m = camera.matrixWorld.elements;
+    const p = camera.projectionMatrix.elements;
+    const u = this.postUniforms;
+    u.uHazeOrigin.value.set(m[12] - this.target.x, m[14] - this.target.z);
+    u.uHazeRayX.value.set(m[0] / p[0], m[2] / p[0]);
+    u.uHazeRayY.value.set(m[4] / p[5], m[6] / p[5]);
+    u.uHazeRayCenter.value.copy(u.uHazeRayX.value).multiplyScalar(p[8])
+      .addScaledVector(u.uHazeRayY.value, p[9]);
+    u.uHazeRayCenter.value.x -= m[8];
+    u.uHazeRayCenter.value.y -= m[10];
   }
 
   setTimeOfDay(time) {
@@ -566,7 +602,7 @@ export class PixelGameRenderer {
     }) : null;
 
     // Shade each world pixel once, including bloom, depth edges and fog.
-    // At native resolution (including the map) skip the copy entirely.
+    // At native resolution skip the copy entirely.
     this.postTarget = this.pixelScale > 1 ? new THREE.WebGLRenderTarget(lowW, lowH, {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
@@ -727,6 +763,9 @@ export class PixelGameRenderer {
 
   render({ skipShadowUpdate = false } = {}) {
     this.postUniforms.uInteriorMode.value = this.interiorCamera ? 1.0 : 0.0;
+    if (this.postUniforms.uUseCoastalHaze.value && this.camera.isPerspectiveCamera && !this.interiorCamera) {
+      this._updateCoastalHazeRays();
+    }
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
     const worldBackground = this.scene.background;

@@ -8,6 +8,7 @@ This is the implementation companion to [the city performance plan](city-renderi
 - **Pixel scale** defaults to **2 px**. Pick 1–3 px independently of graphics quality, draw distance, or the automatic FPS target. Try 3 px for less GPU pixel work. The former High preset had the same effects as Balanced and now maps to Balanced; choose 1 px separately for the old sharper look.
 - Try **Balanced** and a **60 FPS** tuning target if the device has headroom. The target does **not** cap frame rate. Turn off the automatic toggles to hold a fixed configuration for comparisons.
 - The room, vehicle handling, collisions and navigation do not depend on graphics settings. Lower profiles keep the silhouette outline and custom car appearances, but trade away the detailed normals pass, optional stock closeups and (on Low) the sun shadow map. Low releases the allocated shadow buffer when switched on.
+- Coastal haze only builds near the scenery cutoff; the map and interiors are unaffected. Shortening the view rolls haze in before culling, and lengthening restores buildings before clearing the haze. It does not change pixel scale.
 - Reproduce any hitch twice (cold and warm) and separately in solo and multiplayer. Report the device, browser, settings, island, and whether the whole image paused or only another vehicle moved unevenly.
 
 ## Changes and rollback
