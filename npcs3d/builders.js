@@ -978,6 +978,17 @@ export function buildNpc(configOrId = {}, options = {}) {
       return;
     }
 
+    if (state === "sit_companion") {
+      bodyPivot.position.y=.03;
+      bodyPivot.rotation.x=-.04;
+      leftLegPivot.rotation.x=rightLegPivot.rotation.x=-1.48;
+      leftKnee.rotation.x=rightKnee.rotation.x=1.42;
+      leftArmPivot.rotation.x=rightArmPivot.rotation.x=-.31;
+      leftElbow.rotation.x=rightElbow.rotation.x=-.96;
+      headPivot.rotation.y=Math.sin(phase*.75)*.13;
+      return;
+    }
+
     if (state === "sit_speedboat" || state === "sit_speedboat_idle") {
       const isIdle = state === "sit_speedboat_idle";
       const steer = Number.isFinite(opts.steer) ? opts.steer : 0;

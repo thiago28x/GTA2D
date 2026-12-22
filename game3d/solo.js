@@ -9,6 +9,17 @@ import { NET_STATE } from "./net.js";
 export async function connectSolo(net, map, regionId) {
   const { colliders, buildingAnchors, initialParkedVehicles } = buildIslandStaticLayout({ map });
   const flags = new Map();
+  const storageKey = "turboVice.soloCompanions.v1";
+  let contacts = {};
+  try { contacts = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch {}
+  const companionStore = {
+    async getNpcStates() { return Object.values(contacts); },
+    async saveNpcState(_id, state) {
+      if (!state.npcId?.startsWith("companion:")) return;
+      contacts[state.npcId] = state;
+      try { localStorage.setItem(storageKey,JSON.stringify(contacts)); } catch {}
+    },
+  };
   const room = new GameRoom({
     map,
     regionId,
@@ -16,7 +27,7 @@ export async function connectSolo(net, map, regionId) {
     buildingAnchors,
     parkedVehicles: initialParkedVehicles,
     maxPlayers: 1,
-    npcs: new NpcService(null, regionId, map),
+    npcs: new NpcService(companionStore, regionId, map),
     store: {
       ...soloEconomy(),
       getPlayerFlags: async (_playerId, prefix = "") =>

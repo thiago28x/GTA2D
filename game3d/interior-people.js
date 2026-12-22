@@ -24,15 +24,32 @@ function handProp(built, routine) {
 export class InteriorPeople {
   constructor(parent, cast) {
     this.cast = cast;
-    this.actors = cast.map(actor => {
+    this.parent=parent;
+    this.actors = cast.map(actor => this.makeActor(actor));
+  }
+
+  makeActor(actor){
       const built = buildNpc(actor.presetId,{articulated:true, scale:actor.vendor ? .86 : undefined});
       built.group.name = actor.id;
       built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
       built.group.rotation.y = actor.heading;
-      parent.add(built.group);
+      this.parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
       return {actor,built,prop:handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
-    });
+  }
+
+  removeCompanion(id) {
+    const i=this.actors.findIndex(e=>e.actor.id===id && e.actor.companion);
+    if(i<0)return;
+    const [old]=this.actors.splice(i,1);
+    old.built.group.removeFromParent();
+    old.prop?.children.forEach(mesh=>{mesh.material.dispose();mesh.geometry.dispose();});
+    old.built.dispose();
+  }
+
+  syncCompanion(actor){
+    this.removeCompanion(actor.id);
+    this.actors.push(this.makeActor(actor));
   }
 
   respond(id, player) {

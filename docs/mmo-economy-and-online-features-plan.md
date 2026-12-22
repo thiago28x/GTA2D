@@ -148,6 +148,8 @@ Phases are ordered by dependency. The first playable release should stop after P
 
 ### Phase 4 — Houses and player property
 
+**Current v1 design:** [Housing ownership, HEAT and personal garages](housing-ownership-plan.md) records the confirmed 2026-12-22 decisions and concrete integration/testing plan. Follow it where this earlier general roadmap leaves ownership, progression, and release scope open. Purchases remain disabled.
+
 **Goal:** buy, sell, visit, and manage persistent properties safely.
 
 #### Property model

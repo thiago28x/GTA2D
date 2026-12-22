@@ -983,7 +983,7 @@ export class Police {
       sidearmDrops,
       people: send
         ? this.people.npcs.concat(this.fallenResponders, this.overboardPilots)
-            .filter((n) => !n.dispatched && nearby(n))
+            .filter((n) => !n.dispatched && !n.companionHidden && nearby(n))
             .map(packPedestrian)
         : undefined,
     };

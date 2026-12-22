@@ -56,7 +56,7 @@ import {
 import { NpcUI } from "./npc-ui.js";
 import { namedNpcs } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
-import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
+import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { isBarInterior } from "./make-it-rain.js";
@@ -75,6 +75,8 @@ import {
   interiorColliders,
 } from "../shared/interiors.js";
 import { MissionNav } from "./mission-nav.js";
+import { COMPANION_EVENT, getCompanionSeat } from "../shared/companions.js";
+import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
@@ -843,8 +845,16 @@ let missionState = null;
 const missionMarker = new MissionMarker(renderer.scene,
   inDocksidePlaytest ? (x, z) => surfaceHeight(x, z, regionMap) : null);
 const raceMarker = new MissionMarker(renderer.scene, null);
+const companionMarker = new MissionMarker(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap));
+const companionSpotRing = new THREE.Mesh(new THREE.RingGeometry(.53,.60,26),
+  new THREE.MeshBasicMaterial({color:0xed69b4,transparent:true,opacity:.83,side:THREE.DoubleSide,depthWrite:false}));
+companionSpotRing.rotation.x=-Math.PI/2;
+companionSpotRing.visible=false;
+renderer.scene.add(companionSpotRing);
 let raceFinish = null;
 const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
+const docksideLoader = inDocksidePlaytest
+  ? new DocksideLoader(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap)) : null;
 const crimeUi = new CrimeUI();
 
 // Interiors + pickups derive from the same anchors the server uses, so
@@ -947,6 +957,8 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  companionUi.reset();
+  npcChat.hide();
   rainHud.hide();
   npcUi.hideDialogue();
   standMenu.close();
@@ -988,6 +1000,7 @@ function interiorPrompt() {
     }
     return null;
   }
+  if(prompt.actor?.companion) return {...prompt,kind:"companion",text:companionText("greeting")};
   const active = npcUi.conversation;
   if (active && prompt.actor === active.card) {
     const label = active.remaining?.length ? "Next" : "Close";
@@ -1042,6 +1055,51 @@ const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiv
   send: ({ missionId, stepId, optionId }) => net.sendMissionAction("choose", missionId, { stepId, optionId }),
 }) : null;
 
+const companionUi = createCompanionUi({
+  send: (sub,npcId,extras)=>net.sendNpcAction("companion",npcId,{sub,...extras}),
+  getContext: ()=>{
+    const canUse=net.isOnline && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
+      !shopMenu.open && !pendingInteriorExit && !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn;
+    const car=player.isInVehicle && player.vehicle;
+    const candidate=canUse && !interiorState && car && Math.abs(car.speed||0)<=.75 && getCompanionSeat(car.carId)
+      ? policeView.people.filter(n=>n.companionId && !n.companionBusy && !n.dead && n.pose==="beckon" &&
+        Math.hypot(n.x-car.x,n.z-car.z)<=7.5).sort((a,b)=>Math.hypot(a.x-car.x,a.z-car.z)-Math.hypot(b.x-car.x,b.z-car.z))[0] : null;
+    return {canUse,position:player,interior:interiorState,candidate};
+  },
+  showLine(msg,text){
+    if (!settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
+    const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
+    if(actor) interiorWorld.people?.respond(actor.id,player);
+    const isWarm=["warm","finish_diner","finish_bar","first_ride","diner_date","bar_date","dance"].includes(msg.cue);
+    const isDry=["awkward","bump","decline","unsafe"].includes(msg.cue);
+    let stop;
+    if(npcChat.showLine({id:"town_"+msg.npcId,presetId:msg.presetId,name:msg.name},text,4300,false,()=>stop?.()) && canPlayNpcVoice()){
+      stop=playNpcVoice(audioCtx,sfxMaster,{cue:isWarm?"companionWarm":isDry?"companionDry":"companion",
+        npcId:msg.contact,presetId:msg.presetId},0,{handle:true});
+      if(!stop)stop=null;
+    }
+  },
+  onActor({actor,removedActor}){
+    if(!interiorState?.cast || !interiorWorld.people)return;
+    if(actor){
+      const i=interiorState.cast.findIndex(a=>a.id===actor.id);
+      if(i!==-1)interiorState.cast[i]=actor;
+      interiorWorld.people.syncCompanion(actor);
+    }
+    if(removedActor){
+      const i=interiorState.cast.findIndex(a=>a.id===removedActor);
+      if(i!==-1)interiorState.cast.splice(i,1);
+      interiorWorld.people.removeCompanion(removedActor);
+    }
+  },
+  onCash(money){profileMoney=money;updateProfilePanel();},
+  onResult(msg){
+    const bumps=msg.delta ? [msg.delta.affection>0 ? companionText("affection")+" +"+msg.delta.affection : "",
+      msg.delta.trust>0 ? companionText("trust")+" +"+msg.delta.trust : ""].filter(Boolean).join(" · ") : "";
+    const feedback=[companionText(msg.problem ?? msg.reason),bumps].filter(Boolean).join(" · ");
+    if(feedback)showPickupToast(feedback);
+  },
+});
 let wakeContacts = [];
 const npcUi = new NpcUI({
   contactsList: document.getElementById("contactsList"),
@@ -1340,6 +1398,7 @@ function applyMissionState(state, notify = false) {
     if (npcUi.storyOpen) npcUi.hideDialogue();
     docksidePhone?.resetPlaytest();
     missionMarker.update(null);
+    docksideLoader?.update(null);
   }
   const currentId = state?.run?.missionId;
   if (notify && state?.run?.status === "succeeded" && window.TurboAttribution) {
@@ -1348,7 +1407,7 @@ function applyMissionState(state, notify = false) {
   const paid = notify && currentId && state.run.status === "succeeded"
     && missionState?.run?.status === "reward_pending";
   const rideLine = state?.storyReaction;
-  if (!travisCinematics && rideLine?.id?.startsWith("marta:") &&
+  if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
       rideLine.id !== missionState?.storyReaction?.id &&
       Date.now() - rideLine.startedAt < rideLine.durationMs) {
     npcUi.showRideLine(rideLine);
@@ -1367,6 +1426,7 @@ function applyMissionState(state, notify = false) {
     if (unlocked) setWakeContacts(wakeContacts);
   }
   missionMarker.update(state?.run);
+  docksideLoader?.update(state?.run);
   if (Number.isFinite(state?.money) && state.money !== profileMoney) {
     profileMoney = state.money;
     updateProfilePanel();
@@ -1438,6 +1498,7 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
+    if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
     if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
       if (!interiorState && !pendingInteriorDoor) {
         sfxNpcVoice(msg, Math.hypot(msg.x - player.x, msg.z - player.z));
@@ -1633,6 +1694,7 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    companionUi.reset();
     worldVehicles.motionClock.reset(msg.tickRate);
     pickupWorld.syncPoliceDrops([]);
     shopMenu.close();
@@ -2111,8 +2173,10 @@ function updateControlsHud() {
       touchStickSprinting = false;
       mobileStick.classList.remove("is-sprinting");
     }
-    mobileBrakeButton.hidden = !inVehicle;
-    mobileBrakeButton.textContent = t(isHelicopter ? "DOWN" : "BRAKE");
+    mobileBrakeButton.hidden = !!interiorState;
+    const spaceLabel = t(!inVehicle ? "JUMP" : isHelicopter ? "DOWN" : "BRAKE");
+    mobileBrakeButton.textContent = spaceLabel;
+    mobileBrakeButton.setAttribute("aria-label", spaceLabel);
     mobileHornButton.hidden = !inVehicle;
   }
 }
@@ -4102,7 +4166,10 @@ if (isTouchDevice) {
   bindMobileHold(mobileAscendButton, () => {
     touchHelicopterAscending = player.isInVehicle && player.vehicle?.carId === "helicopter";
   }, () => { touchHelicopterAscending = false; });
-  bindMobileHold(mobileBrakeButton, () => { input.brake = true; }, () => { input.brake = false; });
+  bindMobileHold(mobileBrakeButton, () => {
+    if (player.isInVehicle) input.brake = true;
+    else player.jump();
+  }, () => { input.brake = false; });
   bindMobileHold(mobileHornButton, () => {
     if (player.isInVehicle) { input.horn = true; sfxHornStart(); }
   }, () => { input.horn = false; sfxHornStop(); });
@@ -4137,7 +4204,7 @@ if (isTouchDevice) {
 
   mobileActionButton.addEventListener("click", () => {
     if (paintGarage?.active) return;
-    if (toggleInteriorInteraction(true)) return;
+    if (companionUi.contextual() || toggleInteriorInteraction(true)) return;
     if (!player.isInVehicle && openNearestShop()) return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
     toggleVehicleInteraction();
@@ -4294,7 +4361,8 @@ const menuLayers = [
   } },
 ];
 const closePassiveOverlayOrPause = () => {
-  if (!debuggerOverlay.hidden) debuggerOverlay.hidden = true;
+  if (companionUi.dismissible) companionUi.close();
+  else if (!debuggerOverlay.hidden) debuggerOverlay.hidden = true;
   else if (chat.isVisible) chat.setVisible(false);
   else setSettingsOpen(true);
 };
@@ -4350,7 +4418,7 @@ window.addEventListener("keydown", (e) => {
     const spot = nearestAuthoredVehicleSpot();
     const door = nearestDoor();
     if (spot && (!door || spot.dist <= door.dist) && openAuthoredVehicleSpot()) return;
-    if (!toggleInteriorInteraction() && !player.isInVehicle && !openNearestShop()) talkToNearestNpc();
+    if (!companionUi.contextual() && !toggleInteriorInteraction() && !player.isInVehicle && !openNearestShop()) talkToNearestNpc();
     updateWeaponHud();
     return;
   }
@@ -4984,6 +5052,7 @@ function tick(now) {
       : !interiorState && nearestNamedNpc()?.npcId === conversation.npcId;
     if (!nearby) npcUi.hideDialogue();
   }
+  companionUi.update();
   if (interactPrompt) {
     const prompt = interiorPrompt();
     const near = prompt ? null : nearestDoor();
@@ -5105,6 +5174,11 @@ function tick(now) {
   policeView.update(dt, now, renderer.camera, nightLights.lampFactor);
   syncNamedNpcs(now, dt);
   missionMarker.tick(dt, player);
+  if (docksideLoader) {
+    const van = player.isInVehicle ? player.vehicle
+      : worldVehicles.list.find((v) => v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR);
+    docksideLoader.tick(dt, van ? { x: van.x, z: van.z, heading: van.heading } : null);
+  }
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !interiorState ? missionState?.run : null;
     missionChoiceUI.update(run, player, run?.objective?.kind === "choice"
@@ -5114,8 +5188,9 @@ function tick(now) {
   if (docksideCarMarker) {
     const run = missionState?.run;
     const stealCaminbro = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active" && run.stepIndex < 3;
-    const needCar = !player.isInVehicle && !wakeIntro?.playing && !missionState?.travisScene && (stealCaminbro || missionState?.offer?.missionId === DOCKSIDE_MISSION ||
-      (run?.missionId === DOCKSIDE_MISSION && run.status === "active" && run.stepIndex === 0));
+    const needCar = !player.isInVehicle && !wakeIntro?.playing && !missionState?.travisScene && (stealCaminbro ||
+      (run?.missionId === DOCKSIDE_MISSION && run.status === "active" &&
+        run.objective?.dockside?.stage === "van"));
     const car = needCar ? worldVehicles.list.find((v) =>
       v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&
       (stealCaminbro && missionState?.storyVehicleId
@@ -5303,7 +5378,14 @@ function tick(now) {
   updateVehicleHud(player.isInVehicle ? player.vehicle : null);
   if (!skipDraw) {
     drawMinimapOverlay();
-    const navDestination = mapWaypoint ?? missionState?.run?.objective;
+    const spot=companionUi.spot;
+    companionSpotRing.visible=Boolean(interiorState && spot);
+    if(spot && interiorState)companionSpotRing.position.set(spot.x,.03,spot.z);
+    const companionDestination=companionUi.destination;
+    const storyObjective=missionState?.run?.objective;
+    companionMarker.update(!interiorState && !mapWaypoint && !storyObjective && companionDestination
+      ? {objective:{...companionDestination,radius:1.5,kind:"reach",role:"dropoff"}} : null);
+    const navDestination = mapWaypoint ?? storyObjective ?? companionDestination;
     const navRoute = player.isInVehicle && !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
       ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
       : null;

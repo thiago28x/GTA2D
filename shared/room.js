@@ -1,4 +1,5 @@
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
 import { normalizePlayerMesh } from "../data/player-meshes.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
@@ -6,6 +7,7 @@ import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomTaxiDepot } from "./room-taxi-depot.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
+import { createRoomDockside } from "./room-dockside.js";
 import { Police, WANTED_POINTS, newCase } from "./police.js";
 import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
 import { Combat } from "./combat.js";
@@ -14,6 +16,7 @@ import { SpatialGrid } from "./spatial-grid.js";
 import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
 import { isWaterCapableVehicle } from "./seaplane-physics.js";
 import { isPlayerInWater, stepPlayerOnFoot } from "./player-physics.js";
+import { recoverPlayer } from "./player-recovery.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
 import { getPierDefs, getRandomRoadsideSpawn } from "./island-math.js";
@@ -93,6 +96,7 @@ function resetMovement(player) {
   player.inputQueue.length = 0;
   player.lastSeq = player.lastReceivedSeq;
   player.inputCredit = 0;
+  player.jumpHeld = false;
 }
 
 export class GameRoom {
@@ -158,6 +162,7 @@ export class GameRoom {
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.police = new Police(this);
+    this.companions = createRoomCompanions(this);
     if (this.missions && this.docksidePlaytest?.workshop) {
       const escort = createRoomMissionEscort(this);
       this.missions.stepsAuthority = {
@@ -184,6 +189,12 @@ export class GameRoom {
         },
       };
     }
+    this.dockside = createRoomDockside(this);
+    if (this.missions) this.missions.stepsAuthority = {
+      ...this.missions.stepsAuthority,
+      stepDockside: this.dockside.step,
+      cleanupDockside: this.dockside.cleanup,
+    };
     this.taxiDepot = createRoomTaxiDepot(this);
     if (this.missions && this.taxiDepot) this.missions.stepsAuthority = {
       ...this.missions.stepsAuthority,
@@ -376,6 +387,8 @@ export class GameRoom {
       this.docksideProfileId = player.id;
     }
     const playtestMissionStarted = playtestMissionId ? this.jumpMissionForPlaytest(player, playtestMissionId, false).ok : false;
+    // Mission setup can move the player or restore a vehicle over the save.
+    recoverPlayer(this, player);
     const allVehicles = this.vehicles.getAllMeta(id);
     for (let i = 0; i < allVehicles.length; i++) {
       player.knownVehicleNetIds.add(allVehicles[i].n);
@@ -681,7 +694,9 @@ export class GameRoom {
     resetMovement(player);
     this.grid.remove(player.id);
     player.dirtyCheckpoint = true;
+    this.companions.enter(player, player.interior);
     this._sendInteriorState(player);
+    this.companions.entered(player);
     return { ok: true, type: door.type, doorId: door.doorId };
   }
 
@@ -701,6 +716,7 @@ export class GameRoom {
       return this._interiorResult(player, {action:"exit"}, {ok:false,code:busy ? "RATE_LIMITED" : "TOO_FAR"});
     }
     const anchor = player.interior.returnAnchor;
+    this.companions.exit(player);
     player.interior = null;
     player.x = anchor.x;
     player.z = anchor.z;
@@ -862,6 +878,7 @@ export class GameRoom {
     const car = this.vehicles.get(player.vehicleId);
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
+      this.companions.driverExit(player, car);
       if (car?.retireDepotCab) this.vehicles.removeVehicle(car.netId);
       player.elevY = 0;
       resetMovement(player);
@@ -1183,6 +1200,7 @@ export class GameRoom {
   handleNpcAction(playerId, message) {
     const player = this.players.get(playerId);
     if (!player) return;
+    if (message.action === "companion") return this.companions.handle(player, message);
     if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
 
     this.npcs?.action(player, message);
@@ -1213,6 +1231,7 @@ export class GameRoom {
         if (car.storyVehicleOwner === playerId) this.vehicles.removeVehicle(car.netId);
       }
     }
+    this.companions.detach(player);
     this.police.remove(player);
     this.interactions?.onPlayerLeave(playerId);
     this.players.delete(playerId);
@@ -1291,9 +1310,15 @@ export class GameRoom {
         }
       } else {
         player.honkTimer = 0;
-        const colliders = this.colliderGrid.query(player.x, player.z, 8);
-        const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
+        let colliders, vehicleObs;
         advanceInputs(player, clampedDt, (input, seconds) => {
+          if (input.jump && !player.jumpHeld && player.mode === PLAYER_MODE.ON_FOOT &&
+              recoverPlayer(this, player, input)) {
+            colliders = vehicleObs = null;
+          }
+          player.jumpHeld = !!input.jump;
+          colliders ??= this.colliderGrid.query(player.x, player.z, 8);
+          vehicleObs ??= this.vehicles.getNearbyObstacles(player.x, player.z, 12);
           stepPlayerOnFoot(player, input, seconds, {
             azimuth: input.azimuth ?? 0,
             colliders,
@@ -1338,6 +1363,7 @@ export class GameRoom {
 
     this.combat.step(clampedDt);
     this.police.step(clampedDt);
+    this.companions.step(clampedDt);
     this.interactions?.step();
     for (const player of this.players.values()) if (!player.interior) this.missions?.step(player, clampedDt);
 

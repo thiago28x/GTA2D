@@ -21,8 +21,9 @@ test("the editor resolves the Workshop catalog and both optional courier jobs", 
     expect(route(preview.stops).gaps).toEqual([]);
   }
   expect(route(steps("wake_up_broke")).markers).toHaveLength(1);
-  expect(steps("dockside_drop").map(s => s.pin)).toEqual(["dockside.car", "dockside.pickup", "dockside.drop"]);
-  expect(steps("dockside_drop")[1].label).not.toContain("$" + "{car}");
+  expect(steps("dockside_drop").map(s => s.pin)).toEqual(
+    ["wake.redban", "dockside.car", "dockside.load", "dockside.drop"]);
+  expect(steps("dockside_drop")[0].label).toContain("Talk to Redban");
   expect(steps("luanas_getaway_test")).toHaveLength(7);
   expect(steps("bob_fixes_it")[2].modifiers.escort).toBe(true);
 });

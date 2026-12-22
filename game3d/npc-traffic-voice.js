@@ -54,6 +54,19 @@ const CUES = {
     [[.219, 1.09, 1.57, 1.24, "ee", "ah", "ee"]],
     [[.229, 1.13, 1.63, 1.26, "ee", "eh", "ee"]],
   ] },
+  companion: { volume: .126, phrases: [
+    [[.083,.95,1.17,1.06,"ah","eh"],[.073,1.02,1.15,.98,"eh","ee"],[.094,1.06,1.13,.89,"oh","uh"]],
+    [[.106,.92,1.11,.98,"oo","eh"],[.112,.99,1.14,.84,"eh","oh"]],
+    [[.088,.99,1.16,1.08,"eh","ah"],[.074,1.05,1.24,1.13,"oh","ee"],[.113,1.09,1.14,.91,"ee","eh"]],
+  ] },
+  companionWarm: { volume: .134, phrases: [
+    [[.096,1.06,1.36,1.20,"ah","ee"],[.078,1.18,1.29,1.03,"eh","ee"],[.114,1.12,1.31,.97,"oh","eh"]],
+    [[.123,1.02,1.29,1.20,"ee","eh"],[.093,1.24,1.37,.99,"eh","ah"]],
+  ] },
+  companionDry: { volume: .13, breath: .16, phrases: [
+    [[.082,1.10,1.27,1.04,"eh","ah"],[.114,1.05,1.20,.77,"oh","uh"]],
+    [[.098,1.15,1.35,.93,"ah","eh"],[.072,.91,1.02,.85,"uh","oh"]],
+  ] },
   greet: { volume: .106, phrases: [
     [[.079, .94, 1.16, 1.01, "eh", "ee"], [.081, 1.05, 1.15, .92, "oh", "eh"]],
     [[.068, .94, 1.2, 1.08, "ah", "eh"], [.095, 1.06, 1.15, 1.04, "eh", "oo"]],
@@ -126,7 +139,7 @@ export function hasHighNpcVoice(presetId, body = NPC_PRESETS_BY_ID[presetId]?.bo
   return body === "woman" || body === "glam" || higherDriverPresets.has(presetId);
 }
 
-export function playNpcVoice(ctx, output, { cue, npcId, presetId, body }, distance) {
+export function playNpcVoice(ctx, output, { cue, npcId, presetId, body }, distance, {handle=false}={}) {
   if (!ctx || ctx.state !== "running" || !output || !Number.isFinite(distance) ||
       distance >= NPC_TRAFFIC_VOICE_RADIUS || !Object.hasOwn(CUES, cue)) return false;
   const register = hasHighNpcVoice(presetId, body) ? 1 : 0;
@@ -156,5 +169,10 @@ export function playNpcVoice(ctx, output, { cue, npcId, presetId, body }, distan
     gain.disconnect();
   };
   source.start();
-  return true;
+  return handle ? ()=>{
+    if(ctx.state==="closed")return;
+    const now=ctx.currentTime;
+    gain.gain.setTargetAtTime(0,now,.012);
+    try {source.stop(now+.04);} catch {}
+  } : true;
 }

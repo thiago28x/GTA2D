@@ -10,6 +10,8 @@ export const MISSION_CATEGORIES = Object.freeze({
 });
 export const WORKSHOP_ANCHORS = Object.freeze({
   MARINA: "Redban Marina • pickup", BAIT_SHOP: "Sundial Bait & Ice • delivery",
+  REDBAN_MEET: "Redban Marina • meet Redban", MARINA_VAN: "Redban Marina • Redban's van",
+  MARINA_LOAD: "Citrus Fish Packing • loading dock",
   TAXI_DEPOT: "Vice Key Taxi Depot",
   MARTA_TRAILER: "Trailer Row • Bellflower Bend", MARTA_HOTEL: "Laurel Bay Art Deco Hotel",
   JAKE_BLUE_STILT: "Jake Blue Stilt", PAY_N_SPRAY: "Pay ’n Spray", TRAVIS_TRAILER: "Travis's motorhome", TRAVIS_HANDOFF: "Travis's motorhome • handoff",
@@ -72,7 +74,7 @@ export function validateWorkshop(input) {
           || typeof step.id !== "string" || !ID.test(step.id) || !text(step.label, 240)
           || !Object.hasOwn(WORKSHOP_ANCHORS, step.anchor)
           || (step.vehicleModel !== undefined && (!VEHICLE_IDS.includes(step.vehicleModel) || !isRoadMissionCar(step.vehicleModel)))
-          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage", "depotCab"])
+          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage", "depotCab", "docksideStage"])
             || step.modifiers.timeLimitSec > 7200))
           || placeholders(step.label).split(",").some((token) => token && !legalTokens.includes(token))) {
         fail(mission.id + ": invalid step " + (index + 1) + ".");
@@ -105,7 +107,7 @@ export function validateWorkshop(input) {
 }
 
 export function missionOfferId(mission) {
-  if (mission.id === DOCKSIDE_MISSION && mission.giver.npcId === "redban" && mission.version === 1) return DOCKSIDE_OFFER;
+  if (mission.id === DOCKSIDE_MISSION && mission.giver.npcId === "redban" && mission.version === 2) return DOCKSIDE_OFFER;
   return mission.giver.npcId + ":" + mission.id + ":" + mission.version;
 }
 const dollars = (cash) => "$" + new Intl.NumberFormat("en-US").format(cash);

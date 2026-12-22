@@ -688,7 +688,7 @@ function buildDirtBike(body, wheels) {
 }
 
 function buildBicycle(body, wheels, ctx) {
-  const teal = "#1f8a8c";
+  const teal = ctx?.color || "#1f8a8c";
   const brown = "#7a4a2b";
   wheels.push(bikeWheel(body, -0.72, 0.34, 0.34, { tireTube: 0.024, rim: CHROME, spokes: 4, spokeW: 0.01 }));
   wheels.push(bikeWheel(body, 0.72, 0.34, 0.34, { tireTube: 0.024, rim: CHROME, spokes: 4, spokeW: 0.01, isFront: true }));
@@ -1709,7 +1709,7 @@ function buildGoKart(body, ctx) {
 }
 
 function buildBmx(body, ctx) {
-  const orange = "#e8641b";
+  const orange = ctx?.color || "#e8641b";
   ctx.wheels.push(bikeWheel(body, -0.58, 0.27, 0.27, { tireTube: 0.042, rim: "#2b2f36", spokes: 4, spokeW: 0.014 }));
   ctx.wheels.push(bikeWheel(body, 0.6, 0.27, 0.27, { tireTube: 0.042, rim: "#2b2f36", spokes: 4, spokeW: 0.014, isFront: true }));
   // Sloped BMX frame
