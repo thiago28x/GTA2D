@@ -1109,7 +1109,10 @@ body.th-game.touch-device {
   --hud-gap: 6px;       /* gap between elements inside/around panels */
 }
 body.th-game.touch-device .npc-dialogue {
-  width: calc(100vw - (var(--hud-edge) * 2));
+  /* Narrower box per Thiago's red-rectangle markup (2026-12-22): ~59% of
+     viewport width on landscape, with a 320px floor so portrait stays
+     readable, never wider than the minimum edge margins allow. */
+  width: min(calc(100vw - (var(--hud-edge) * 2)), max(59vw, 320px));
   bottom: max(var(--hud-edge), env(safe-area-inset-bottom));
   gap: 8px;
   padding: 12px var(--hud-pad) var(--hud-pad);
