@@ -1039,11 +1039,32 @@ const trafficPopulationModal = installTrafficPopulationModal({
 });
 document.getElementById("btnTrafficPopulation")
   .addEventListener("click", () => trafficPopulationModal.open());
+document.getElementById("btnBackToLots")
+  .addEventListener("click", () => focusTarget("all"));
 
 window.addEventListener("keydown", (e) => {
-  if (performanceModal.dialog.open) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  const key = e.key.toLowerCase();
+  // Modal toggles work whether the modal is open or closed (Esc and
+  // click-outside also close both modals).
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && key === "p") {
+    e.preventDefault();
+    if (performanceModal.dialog.open) performanceModal.dialog.close();
+    else performanceModal.open(activeEntry?.carId);
+    return;
+  }
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && key === "m") {
+    e.preventDefault();
+    if (trafficPopulationModal.dialog.open) trafficPopulationModal.dialog.close();
+    else trafficPopulationModal.open();
+    return;
+  }
+  if (performanceModal.dialog.open || trafficPopulationModal.dialog.open) return;
+  if (key === "escape" && activeEntry) {
+    focusTarget("all");
+    return;
+  }
   if (e.key.toLowerCase() === "t" && !e.repeat) {
     spawnOnTestTrack();
     return;
@@ -1055,11 +1076,6 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (!activeEntry) return;
-  if (e.key.toLowerCase() === "p" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    e.preventDefault();
-    performanceModal.open(activeEntry.carId);
-    return;
-  }
   if (e.key.toLowerCase() === "f" && !e.repeat && activeEntry.doors?.length) {
     const target = activeEntry.doors[0].target > 0.5 ? 0 : 1;
     for (const door of activeEntry.doors) door.target = target;
@@ -1144,6 +1160,7 @@ function focusTarget(val) {
     resetEntryPose(activeEntry);
   }
 
+  document.getElementById("btnBackToLots").hidden = val === "all";
   if (val === "all") {
     activeEntry = null;
     updateFocusedDistricts(null);
