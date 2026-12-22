@@ -1109,9 +1109,10 @@ function selectCatalog() {
     room.show(type, preview.interior.cast, type === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
     const atmos = room.atmosphere;
     renderer.scene.background = atmos?.background ?? roomBackground;
-    renderer.hemiLight.intensity = atmos ? atmos.hemiIntensity : exteriorLightState.hemiIntensity;
-    renderer.sunLight.intensity = atmos ? atmos.sunIntensity : exteriorLightState.sunIntensity;
-    if (atmos) renderer.sunLight.color.setHex(atmos.sunColor);
+    // A backdrop-only atmosphere should not replace the preview lights.
+    renderer.hemiLight.intensity = atmos?.hemiIntensity ?? exteriorLightState.hemiIntensity;
+    renderer.sunLight.intensity = atmos?.sunIntensity ?? exteriorLightState.sunIntensity;
+    if (atmos?.sunColor != null) renderer.sunLight.color.setHex(atmos.sunColor);
     else renderer.sunLight.color.copy(exteriorLightState.sunColor);
     startWalk();
     heading.textContent = els.title.textContent = INTERIOR_TYPES[type].label + " Interior";
