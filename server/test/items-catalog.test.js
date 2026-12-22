@@ -35,6 +35,9 @@ describe("common items catalog", () => {
     }
     expect(shopForAnchor({ presetKey: "tacoStand" }).menuId).toBe("tacoStand");
     expect(shopForAnchor({ presetKey: "ref1" })).toBeNull();
+    // Barber has an interior; no outdoor stand prompt/menu for haircuts.
+    expect(shopForAnchor({ presetKey: "barberShop" })).toBeNull();
+    expect(Object.keys(INTERIOR_TYPES.barber.transactions)).toEqual(["haircut"]);
   });
 
   test("buying at a stand charges and heals, server-side", async () => {

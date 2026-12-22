@@ -132,7 +132,8 @@ export const STAND_MENUS = Object.freeze({
   vicePearlBakery: "bakery",
   viceNetMarket: "fishMarket",
   viceLaurelBoutique: "outfitters",
-  barberShop: "barber",
+  // barberShop is NOT a stand: it has a barber interior, and the haircut
+  // menu only opens inside (an outdoor stand prompt leaked the cut outside).
 });
 
 const STAND_LABELS = Object.freeze({
@@ -147,7 +148,6 @@ const STAND_LABELS = Object.freeze({
   bakery: "Pearl Bakery & Coffee",
   fishMarket: "Dayboat Fish Market",
   outfitters: "Laurel Bay Outfitters",
-  barber: "Barber Shop",
 });
 
 /** Resolves a menu id to the transactions shape shops have always used. */
