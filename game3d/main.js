@@ -1180,7 +1180,7 @@ const companionUi = createCompanionUi({
         else if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed) problem = "pull_over";
         const rank = problem ? 1 : 0;
         if (rank < priority || (rank === priority && dist < nearest)) {
-          candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, problem};
+          candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, name:n.companionName, problem};
           priority = rank;
           nearest = dist;
         }

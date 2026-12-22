@@ -141,7 +141,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     if(key===signature)return;
     signature=key;panel.replaceChildren();
     if(!active){
-      const name = companionProfile(candidate.companionId)?.name;
+      const name = candidate.name || companionProfile(candidate.companionId)?.name || companionText("role");
       if (candidate.problem) {
         if (name) {
           const label = document.createElement("strong");

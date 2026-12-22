@@ -13,7 +13,7 @@ export function packPedestrian(n) {
   ];
   if (n.ejection || n.parked || n.companionId) row.push(n.ejection ?? null);
   if (n.parked || n.companionId) row.push(n.parked ? [round(n.parked.x), round(n.parked.z), round(n.parked.heading), Number(!!n.heavy)] : null);
-  if(n.companionId) row.push([n.companionId,n.companionVehicleId ?? null,Number(!!n.companionClaim)]);
+  if(n.companionId) row.push([n.companionId,n.companionVehicleId ?? null,Number(!!n.companionClaim),n.displayName ?? null]);
   return row;
 }
 
@@ -24,7 +24,7 @@ export function unpackPedestrian([id, x, z, heading, presetId, pose, animPhase, 
     x, z, heading, presetId, pose, animPhase, ejection,
     dead: !!dead,
     shotDown: dead === SHOT_DOWN,
-    ...(companion ? {wireId:id,companionId:companion[0],vehicleId:companion[1],inVehicle:!!companion[1],companionBusy:!!companion[2]} : {}),
+    ...(companion ? {wireId:id,companionId:companion[0],vehicleId:companion[1],inVehicle:!!companion[1],companionBusy:!!companion[2],companionName:companion[3] ?? null} : {}),
     routineId: patrol ? "police_patrol" : "stroll",
     ...(parked ? { parked: { x: parked[0], z: parked[1], heading: parked[2] }, heavy: !!parked[3] } : {}),
   };
