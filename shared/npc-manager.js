@@ -1,6 +1,7 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
+import { NIGHT_WORKER_PRESET_IDS, collectNightWorkerSpots } from "./night-workers.js";
 import { VEHICLE_STATE } from "./protocol.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { pickDriverPreset } from "./driver-profiles.js";
@@ -432,6 +433,31 @@ export function registerRoutine(definition) {
   ROUTINE_REGISTRY.set(definition.id, definition);
   return definition;
 }
+
+registerRoutine({
+  id: "night_worker",
+  label: "Night Worker",
+  weight: 0,
+  allowedPresets: NIGHT_WORKER_PRESET_IDS,
+  create(npc) {
+    npc.pose = "idle";
+    npc.routineState = {
+      homeX: npc.x,
+      homeZ: npc.z,
+      homeHeading: npc.heading,
+      ...npc.routineState,
+    };
+  },
+  step(npc, dt) {
+    const st = npc.routineState;
+    npc.pose = "idle";
+    npc.animPhase += dt * 1.4;
+    if (Number.isFinite(st.homeHeading)) {
+      npc.heading = lerpAngle(npc.heading, st.homeHeading, Math.min(1, dt * 2.5));
+    }
+  },
+  onInterrupt() {},
+});
 
 registerRoutine({
   id: "beach",
@@ -961,6 +987,7 @@ export class NpcManager {
     this.vehicleClaims = new Map(); // vehicleId -> npcId
     this.trafficDrivers = new Map();
     this.residentsSpawned = 0;
+    this.nightWorkersSpawned = false;
     this.beachVacancies = [];
     this._seq = 0;
   }
@@ -1599,6 +1626,50 @@ export class NpcManager {
     if (routine && typeof routine.create === "function") {
       routine.create(npc, this._makeContext(null, []));
     }
+  }
+
+  syncNightWorkers(isNight) {
+    if (isNight) {
+      if (this.nightWorkersSpawned) return 0;
+      const spots = collectNightWorkerSpots({
+        map: this.map,
+        colliders: this.colliders,
+        sidewalkNodes: this.network.nodes,
+      });
+      for (let i = 0; i < spots.length; i++) {
+        const spot = spots[i];
+        const presetId = NIGHT_WORKER_PRESET_IDS[i % NIGHT_WORKER_PRESET_IDS.length];
+        const npc = this.spawnNpc({
+          presetId,
+          routineId: "night_worker",
+          x: spot.x,
+          z: spot.z,
+        });
+        npc.heading = spot.heading;
+        npc.nightWorker = true;
+        npc.routineState = {
+          homeX: spot.x,
+          homeZ: spot.z,
+          homeHeading: spot.heading,
+          kind: spot.kind,
+          sourceId: spot.sourceId,
+        };
+      }
+      this.nightWorkersSpawned = true;
+      return spots.length;
+    }
+
+    if (!this.nightWorkersSpawned) return 0;
+    let removed = 0;
+    for (let i = this.npcs.length - 1; i >= 0; i--) {
+      const npc = this.npcs[i];
+      if (!npc.nightWorker) continue;
+      this.npcById.delete(npc.id);
+      this.npcs.splice(i, 1);
+      removed++;
+    }
+    this.nightWorkersSpawned = false;
+    return removed;
   }
 
   _findNearestUnclaimedVehicle(x, z, skipIndex = 0) {

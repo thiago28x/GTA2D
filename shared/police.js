@@ -4,6 +4,7 @@ import { isPlayerInWater } from "./player-physics.js";
 import { POLICE_SIDEARM_DROP } from "./pickups.js";
 import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
+import { isNightTime } from "./night-workers.js";
 import { createNpcTrafficVoiceEvents } from "./npc-traffic-voice.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
@@ -172,6 +173,7 @@ export class Police {
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     this.people.spawnBeachPopulation();
+    this.people.syncNightWorkers(isNightTime(room.getWorldTime?.()));
     this.trafficVoiceEvents = createNpcTrafficVoiceEvents(room);
     this.units = [];
     this.fallenResponders = []; // Officer bodies; abandoned cruisers live in the vehicle registry.
@@ -816,6 +818,7 @@ export class Police {
         return false;
       });
     }
+    this.people.syncNightWorkers(isNightTime(this.room.getWorldTime?.()));
     this.people.update(dt, {
       players: [...players.values()],
       trafficVehicles: [...vehicles.vehicles.values()],
