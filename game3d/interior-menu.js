@@ -695,8 +695,12 @@ export class InteriorMenu {
         border: 2px solid #493f66; padding: 0;
       }
       .barber-colors button[aria-current="true"] { border-color: #ffc61a; box-shadow: 0 0 0 2px #ffc61a66; }
-      .barber-confirm { width: 100%; margin-top: 14px; padding: 11px; font-size: 15px;
-        background: #67ecd3; color: #10201c; border-color: #67ecd3; }
+      dialog.shop-menu.shop-menu section button.barber-confirm { width: 100%; margin-top: 14px; padding: 14px;
+        font-size: 19px; font-weight: 800; text-align: center;
+        background: linear-gradient(180deg, #a8eec0, #7fd99e);
+        color: #123524; border-color: #7fd99e;
+        box-shadow: 0 4px 14px #7fd99e44; }
+      dialog.shop-menu.shop-menu section button.barber-confirm:hover { background: linear-gradient(180deg, #bdf3cd, #8fe3ab); }
       .barber-confirm[aria-disabled="true"] { opacity: .45; cursor: default; }
     `;
     document.head.append(style);
