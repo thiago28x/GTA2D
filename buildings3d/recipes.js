@@ -621,15 +621,15 @@ export const PRESETS = {
     label: "Yard Flamingo Turf War", seed: 1931, palette: PALETTES.colonyDeco,
     roofStyle: "gable", features: { yardBase: false },
   },
-  biscayne_l_wing: floridaFamilyHome("biscayne", "Biscayne L-Wing Ranch", 7601),
+  biscayne_l_wing: floridaFamilyHome("biscayne", "Biscayne Ranch", 7601),
   coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
   suncoast_lanai_court: floridaFamilyHome("suncoast", "Suncoast Lanai Court", 7603),
-  palm_bend_garage_house: floridaFamilyHome("palmBend", "Palm Bend Garage House", 7604),
+  palm_bend_garage_house: floridaFamilyHome("palmBend", "Palm Bend", 7604),
   jacaranda_ranch: floridaFamilyHome("jacarandaRanch", "Jacaranda Ranch", 7611),
   cypress_screen_court: floridaFamilyHome("cypressCourt", "Cypress Screen Court", 7612),
   kingfisher_split: floridaFamilyHome("kingfisherSplit", "Kingfisher Split", 7613),
   buttonwood_bend: floridaFamilyHome("buttonwoodBend", "Buttonwood Bend", 7614),
-  evergreen_family_house: floridaFamilyHome("evergreenFamilyHouse", "Evergreen Family House", 7615),
+  evergreen_family_house: floridaFamilyHome("evergreenFamilyHouse", "Evergreen", 7615),
 
   ref6: {
     archetype: "bungalow",
@@ -677,7 +677,7 @@ export const PRESETS = {
   ref1: {
     archetype: "porchCottage",
     category: "family",
-    label: "Front-Porch Cottage",
+    label: "Cottage",
     seed: 101,
     palette: PALETTES.ref1BlueCottage,
     cottage: {
@@ -706,7 +706,7 @@ export const PRESETS = {
   ref2: {
     archetype: "stiltHouse",
     category: "stilt",
-    label: "Coastal Stilt House",
+    label: "Coastal Stilt",
     seed: 202,
     palette: {
       ...PALETTES.ref1BlueCottage,
@@ -759,7 +759,7 @@ export const PRESETS = {
   coastal_stilt: {
     archetype: "stiltHouse",
     category: "stilt",
-    label: "Blue Stilt House",
+    label: "Blue Stilt",
     seed: 606,
     palette: PALETTES.jakeBlue,
     stilt: { ...JAKE_BLUE_STILT_SHELL },
@@ -1345,7 +1345,7 @@ export const PRESETS = {
   trailer_single_wide: {
     archetype: "trailerHome",
     category: "trailer",
-    label: "Single-Wide Trailer",
+    label: "Single-Wide",
     seed: 1101,
     palette: PALETTES.colonyDeco,
     trailer: { variant: "singleWide" },
@@ -1355,7 +1355,7 @@ export const PRESETS = {
   trailer_double_wide: {
     archetype: "trailerHome",
     category: "trailer",
-    label: "Double-Wide Trailer",
+    label: "Double-Wide",
     seed: 1102,
     palette: PALETTES.colonyDeco,
     trailer: { variant: "doubleWide" },
@@ -1365,7 +1365,7 @@ export const PRESETS = {
   trailer_gulfstream: {
     archetype: "trailerHome",
     category: "trailer",
-    label: "Gulfstream Travel Trailer",
+    label: "Gulfstream",
     seed: 1103,
     palette: PALETTES.colonyDeco,
     trailer: { variant: "gulfstream" },
@@ -1375,7 +1375,7 @@ export const PRESETS = {
   trailer_airstream: {
     archetype: "trailerHome",
     category: "trailer",
-    label: "Airstream Trailer",
+    label: "Airstream",
     seed: 1104,
     palette: PALETTES.colonyDeco,
     trailer: { variant: "airstream" },
@@ -1385,7 +1385,7 @@ export const PRESETS = {
   trailer_class_c: {
     archetype: "trailerHome",
     category: "trailer",
-    label: "Class C Camper RV",
+    label: "Camper RV",
     seed: 1105,
     palette: PALETTES.colonyDeco,
     trailer: { variant: "classC" },
@@ -1405,7 +1405,7 @@ export const PRESETS = {
   trailer_teardrop: {
     archetype: "trailerHome",
     category: "trailer",
-    label: "Teardrop Camper + Tent",
+    label: "Teardrop Camper",
     seed: 1107,
     palette: PALETTES.colonyDeco,
     trailer: { variant: "teardrop" },
@@ -1416,7 +1416,7 @@ export const PRESETS = {
   ref4: {
     archetype: "porchCottage",
     category: "family",
-    label: "Brick-Chimney Farmhouse",
+    label: "Farmhouse",
     seed: 404,
     palette: PALETTES.ref4Farmhouse,
     cottage: {
@@ -2409,7 +2409,7 @@ export function generateRecipeFromSeed(seed, archetype = null) {
     const isFarm = rng() > 0.45;
     return {
       archetype: "porchCottage",
-      label: `${isFarm ? "Farmhouse" : "Porch Cottage"} #${seed}`,
+      label: `${isFarm ? "Farmhouse" : "Cottage"} #${seed}`,
       seed,
       palette,
       cottage: {

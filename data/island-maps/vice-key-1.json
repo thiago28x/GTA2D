@@ -33168,7 +33168,7 @@
     {
       "id": "added-42-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -38250,7 +38250,7 @@
     {
       "id": "added-12-house-biscayne-l-wing",
       "source": "added",
-      "name": "Biscayne L-Wing Ranch",
+      "name": "Biscayne Ranch",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -38764,7 +38764,7 @@
     {
       "id": "added-2-house-palm-bend-garage-house",
       "source": "added",
-      "name": "Palm Bend Garage House",
+      "name": "Palm Bend",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -38861,7 +38861,7 @@
     {
       "id": "added-4-house-biscayne-l-wing",
       "source": "added",
-      "name": "Biscayne L-Wing Ranch",
+      "name": "Biscayne Ranch",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -38949,7 +38949,7 @@
     {
       "id": "added-2-house-ref1",
       "source": "added",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -39165,7 +39165,7 @@
     {
       "id": "added-1-house-evergreen-family-house",
       "source": "added",
-      "name": "Evergreen Family House",
+      "name": "Evergreen",
       "category": "building",
       "deleted": false,
       "pos": [

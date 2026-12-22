@@ -4672,7 +4672,7 @@
     {
       "id": "lot-12-ref4",
       "source": "default",
-      "name": "Brick-Chimney Farmhouse",
+      "name": "Farmhouse",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4868,7 +4868,7 @@
     {
       "id": "lot-14-ref1",
       "source": "default",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -6142,7 +6142,7 @@
     {
       "id": "lot-24-ref2",
       "source": "default",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -12255,7 +12255,7 @@
     {
       "id": "added-320-house-trailer-teardrop",
       "source": "added",
-      "name": "Teardrop Camper + Tent",
+      "name": "Teardrop Camper",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12289,7 +12289,7 @@
     {
       "id": "added-322-house-ref4",
       "source": "added",
-      "name": "Brick-Chimney Farmhouse",
+      "name": "Farmhouse",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12324,7 +12324,7 @@
     {
       "id": "added-324-house-trailer-airstream",
       "source": "added",
-      "name": "Airstream Trailer",
+      "name": "Airstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12341,7 +12341,7 @@
     {
       "id": "added-325-house-trailer-class-c",
       "source": "added",
-      "name": "Class C Camper RV",
+      "name": "Camper RV",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12393,7 +12393,7 @@
     {
       "id": "added-328-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12427,7 +12427,7 @@
     {
       "id": "added-330-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12444,7 +12444,7 @@
     {
       "id": "added-331-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12461,7 +12461,7 @@
     {
       "id": "added-332-house-ref1",
       "source": "added",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12513,7 +12513,7 @@
     {
       "id": "added-335-house-ref2",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12548,7 +12548,7 @@
     {
       "id": "added-337-house-trailer-teardrop",
       "source": "added",
-      "name": "Teardrop Camper + Tent",
+      "name": "Teardrop Camper",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12599,7 +12599,7 @@
     {
       "id": "added-340-house-jake-blue-stilt",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12634,7 +12634,7 @@
     {
       "id": "added-342-house-trailer-double-wide",
       "source": "added",
-      "name": "Double-Wide Trailer",
+      "name": "Double-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12668,7 +12668,7 @@
     {
       "id": "added-344-house-trailer-airstream",
       "source": "added",
-      "name": "Airstream Trailer",
+      "name": "Airstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12737,7 +12737,7 @@
     {
       "id": "added-348-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12754,7 +12754,7 @@
     {
       "id": "added-349-house-trailer-class-c",
       "source": "added",
-      "name": "Class C Camper RV",
+      "name": "Camper RV",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12771,7 +12771,7 @@
     {
       "id": "added-350-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12822,7 +12822,7 @@
     {
       "id": "added-353-house-trailer-double-wide",
       "source": "added",
-      "name": "Double-Wide Trailer",
+      "name": "Double-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12839,7 +12839,7 @@
     {
       "id": "added-413-house-ref1",
       "source": "added",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12874,7 +12874,7 @@
     {
       "id": "added-418-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12891,7 +12891,7 @@
     {
       "id": "added-421-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -12925,7 +12925,7 @@
     {
       "id": "added-451-house-trailer-teardrop",
       "source": "added",
-      "name": "Teardrop Camper + Tent",
+      "name": "Teardrop Camper",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13145,7 +13145,7 @@
     {
       "id": "added-177-house-trailer-class-c",
       "source": "added",
-      "name": "Class C Camper RV",
+      "name": "Camper RV",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13196,7 +13196,7 @@
     {
       "id": "added-383-house-ref2",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13248,7 +13248,7 @@
     {
       "id": "added-395-house-trailer-class-c",
       "source": "added",
-      "name": "Class C Camper RV",
+      "name": "Camper RV",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13265,7 +13265,7 @@
     {
       "id": "added-399-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13282,7 +13282,7 @@
     {
       "id": "added-402-house-trailer-double-wide",
       "source": "added",
-      "name": "Double-Wide Trailer",
+      "name": "Double-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13299,7 +13299,7 @@
     {
       "id": "added-410-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13316,7 +13316,7 @@
     {
       "id": "added-411-house-jake-blue-stilt",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13384,7 +13384,7 @@
     {
       "id": "added-431-house-trailer-teardrop",
       "source": "added",
-      "name": "Teardrop Camper + Tent",
+      "name": "Teardrop Camper",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13401,7 +13401,7 @@
     {
       "id": "added-435-house-ref2",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13436,7 +13436,7 @@
     {
       "id": "added-473-house-trailer-double-wide",
       "source": "added",
-      "name": "Double-Wide Trailer",
+      "name": "Double-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13487,7 +13487,7 @@
     {
       "id": "added-507-house-jake-blue-stilt",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [

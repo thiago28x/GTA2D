@@ -8723,7 +8723,7 @@
     {
       "id": "lot-12-ref4",
       "source": "default",
-      "name": "Brick-Chimney Farmhouse",
+      "name": "Farmhouse",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8919,7 +8919,7 @@
     {
       "id": "lot-14-ref1",
       "source": "default",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -10193,7 +10193,7 @@
     {
       "id": "lot-24-ref2",
       "source": "default",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -19826,7 +19826,7 @@
     {
       "id": "added-5-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19945,7 +19945,7 @@
     {
       "id": "added-705-house-trailer-class-c",
       "source": "added",
-      "name": "Class C Camper RV",
+      "name": "Camper RV",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -23142,7 +23142,7 @@
     {
       "id": "zone-infill-06",
       "source": "added",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "assetType": "house:ref1",
       "seed": 28365,
@@ -23161,7 +23161,7 @@
     {
       "id": "zone-infill-07",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "assetType": "house:trailer_gulfstream",
       "seed": 28418,

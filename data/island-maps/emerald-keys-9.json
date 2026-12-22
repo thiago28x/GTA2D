@@ -2164,7 +2164,7 @@
     {
       "id": "lot-12-ref4",
       "source": "default",
-      "name": "Brick-Chimney Farmhouse",
+      "name": "Farmhouse",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -2360,7 +2360,7 @@
     {
       "id": "lot-14-ref1",
       "source": "default",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -3634,7 +3634,7 @@
     {
       "id": "lot-24-ref2",
       "source": "default",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8607,7 +8607,7 @@
     {
       "id": "added-19-house-trailer-airstream",
       "source": "added",
-      "name": "Airstream Trailer",
+      "name": "Airstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8624,7 +8624,7 @@
     {
       "id": "added-20-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8693,7 +8693,7 @@
     {
       "id": "added-37-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8728,7 +8728,7 @@
     {
       "id": "added-40-house-trailer-airstream",
       "source": "added",
-      "name": "Airstream Trailer",
+      "name": "Airstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8809,7 +8809,7 @@
     {
       "id": "added-46-house-coastal-stilt",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8829,7 +8829,7 @@
         "allowedKinds": [
           "car"
         ],
-        "label": "Coastal Stilt House",
+        "label": "Coastal Stilt",
         "doorOffset": [
           0,
           6.5
