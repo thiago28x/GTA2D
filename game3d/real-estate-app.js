@@ -25,8 +25,9 @@ const copy = {
   results: ["homes", "imóveis", "viviendas", "case"],
 };
 
-export function createRealEstateApp({ locale, profileId, el, button, icon }) {
-  const index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
+export function createRealEstateApp({ locale: initialLocale, profileId, el, button, icon }) {
+  let locale = initialLocale;
+  let index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
   const t = (key) => copy[key][index];
   const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const storage = "tv-vice-homes-saved-v1:" + (profileId ?? "local");
@@ -50,10 +51,12 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   const controls = el("div", "vice-homes-controls");
   const makeSelect = (label, options) => {
     const select = el("select", "");
+    select.dataset.copyKey = label;
     select.setAttribute("aria-label", t(label));
     for (const [value, key] of options) {
       const option = el("option", "", t(key));
       option.value = value;
+      option.dataset.copyKey = key;
       select.append(option);
     }
     return select;
@@ -62,15 +65,18 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   const sort = makeSelect("sort", [["featured", "featured"], ["asc", "asc"], ["desc", "desc"]]);
   const onlySaved = button("vice-homes-saved", "");
   onlySaved.setAttribute("aria-pressed", "false");
-  onlySaved.append(icon("heart"), el("span", "", t("saved")));
+  const onlySavedLabel = el("span", "", t("saved"));
+  onlySaved.append(icon("heart"), onlySavedLabel);
   controls.append(type, sort, onlySaved);
   filters.append(searchWrap, controls);
   const summary = el("div", "vice-homes-summary");
   const count = el("strong", "");
   count.setAttribute("role", "status");
-  summary.append(count, el("span", "", t("forSale")));
+  const summaryLabel = el("span", "", t("forSale"));
+  summary.append(count, summaryLabel);
   const grid = el("div", "vice-homes-grid");
-  listView.append(filters, summary, grid, el("p", "vice-homes-disclaimer", t("browse")));
+  const disclaimer = el("p", "vice-homes-disclaimer", t("browse"));
+  listView.append(filters, summary, grid, disclaimer);
   const detail = el("article", "vice-homes-detail");
   detail.hidden = true;
   root.append(listView, detail);
@@ -202,5 +208,20 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
       scrollRoot = null;
     },
     backToListings,
+    setLanguage(next) {
+      locale = next;
+      index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
+      search.placeholder = t("search");
+      search.setAttribute("aria-label", t("search"));
+      for (const select of [type, sort]) {
+        select.setAttribute("aria-label", t(select.dataset.copyKey));
+        for (const option of select.options) option.textContent = t(option.dataset.copyKey);
+      }
+      onlySavedLabel.textContent = t("saved");
+      summaryLabel.textContent = t("forSale");
+      disclaimer.textContent = t("browse");
+      if (selected) openListing(selected);
+      else renderListings();
+    },
   };
 }

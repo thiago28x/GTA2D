@@ -1,4 +1,4 @@
-import { gameText as t, GAME_LANGUAGE } from "./game-ui-locale.js";
+import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
@@ -444,6 +444,25 @@ function applyHudSettings() {
   }
 }
 applyHudSettings();
+
+// Language picker: switches the whole game in place, no page refresh.
+// setGameLanguage updates future text + saved choice and notifies panels
+// that render their own copy; translateGameMarkup re-translates what is
+// already on screen (from remembered source text / reverse lookup).
+const languageSelect = document.getElementById("languageSelect");
+if (languageSelect) {
+  languageSelect.value = GAME_LANGUAGE;
+  languageSelect.addEventListener("change", () => {
+    setGameLanguage(languageSelect.value);
+    languageSelect.value = GAME_LANGUAGE;
+    translateGameMarkup(document.body);
+    applyDrawDistance(drawDistance.preset);
+    applyGraphicsQuality();
+    updatePeoplePanel();
+    if (!document.getElementById("friendsPanel").hidden) friendsPanel.refresh();
+    if (!document.getElementById("leaderboardPanel").hidden) loadLeaderboard(authUser?.username);
+  });
+}
 for (const [key, input] of Object.entries(hudToggleInputs)) {
   if (!input) continue;
   input.addEventListener("change", () => {

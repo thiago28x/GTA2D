@@ -532,6 +532,11 @@ export function createGarageUI({
     }
   }
 
+  window.addEventListener("turbo-language-change", () => {
+    if (frame) frame.src = `/customs/index.html?lang=${GAME_LANGUAGE}`;
+    render();
+  });
+
   function render() {
     if (root.hidden) return;
     preview?.dispose();

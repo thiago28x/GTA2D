@@ -1,30 +1,46 @@
-import { currentLanguage, makeUiTranslator, translateStaticUi } from "../shared/ui-locale.js";
+import { currentLanguage, makeUiTranslator, normalizeUiLanguage, translateStaticUi, UI_LANGUAGE_STORAGE_KEY } from "../shared/ui-locale.js";
 import { GAME_UI_COPY } from "./game-ui-copy.js";
 import { GAME_SERVICE_COPY } from "./game-service-copy.js";
 import { GAME_EXTRA_COPY } from "./game-extra-copy.js";
 import { GAME_MAP_COPY } from "./game-map-copy.js";
 import { NPC_UI_COPY } from "./npc-ui-copy.js";
-import { viceKeyText } from "./vice-key-mission-i18n.js";
+import { COMPANION_LINES } from "../shared/companion-copy.js";
+import { setMissionLanguage, viceKeyText } from "./vice-key-mission-i18n.js";
 
-export const GAME_LANGUAGE = currentLanguage();
-const copy = [...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY];
+export let GAME_LANGUAGE = currentLanguage();
+const LOCALES = ["pt", "es", "it"];
+const copy = [...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY,
+  ...Object.values(COMPANION_LINES)];
 const exact = makeUiTranslator(copy);
+const reverse = new Map(); // translated -> english (first row wins)
+for (const [source, pt, es, it] of copy) {
+  for (const translated of [pt, es, it]) {
+    if (translated && translated !== source && !reverse.has(translated)) reverse.set(translated, source);
+  }
+}
 const token = /\$\{(\w+)\}/g;
 const escape = value => value.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-const templates = copy.flatMap(([source, pt, es, it]) => {
-  const matches = [...source.matchAll(token)];
-  if (!matches.length) return [];
+function templatePattern(text) {
   let pattern = "^", offset = 0;
-  for (const m of matches) {
-    pattern += escape(source.slice(offset, m.index)) + "(.+?)";
+  for (const m of text.matchAll(token)) {
+    pattern += escape(text.slice(offset, m.index)) + "(.+?)";
     offset = m.index + m[0].length;
   }
-  const prefix = source.slice(0, matches[0].index);
-  return [{ prefix, regex: new RegExp(pattern + escape(source.slice(offset)) + "$"), keys: matches.map(m => m[1]), pt, es, it }];
+  return new RegExp(pattern + escape(text.slice(offset)) + "$");
+}
+const templates = copy.flatMap(([source, pt, es, it]) => {
+  if (![...source.matchAll(token)].length) return [];
+  const row = { pt, es, it };
+  return [{
+    source, ...row,
+    patterns: { en: templatePattern(source), pt: templatePattern(pt), es: templatePattern(es), it: templatePattern(it) },
+  }];
 });
 
-const cache = { pt: new Map(), es: new Map(), it: new Map() };
+const cache = { en: new Map(), pt: new Map(), es: new Map(), it: new Map() };
 
+// Accepts English or any already-translated string, so switching language
+// live can re-translate text that is already on screen.
 export function gameText(source, locale = GAME_LANGUAGE) {
   if (typeof source !== "string" || !Object.hasOwn(cache, locale)) return source;
   const translated = cache[locale].get(source);
@@ -36,21 +52,51 @@ export function gameText(source, locale = GAME_LANGUAGE) {
 }
 
 function translate(source, locale) {
-  if (typeof source !== "string" || (locale !== "pt" && locale !== "es" && locale !== "it")) return source;
-  const translated = exact(source, locale);
-  if (translated !== source) return translated;
-  for (const template of templates) {
-    if (!source.startsWith(template.prefix)) continue;
-    const match = template.regex.exec(source);
-    if (!match) continue;
-    const substitutions = Object.fromEntries(template.keys.map((key, i) => [key, match[i + 1]]));
-    return template[locale].replace(token, (part, key) => substitutions[key] ?? part);
+  if (typeof source !== "string") return source;
+  const english = reverse.get(source) ?? source;
+  if (locale === "en") {
+    if (english !== source) return english;
+    const restored = viceKeyText(source, "en");
+    return restored !== source ? restored : templateText(source, "en") ?? source;
   }
-  return viceKeyText(source, locale);
+  if (!LOCALES.includes(locale)) return source;
+  const translated = exact(english, locale);
+  if (translated !== english) return translated;
+  return templateText(source, locale) ?? viceKeyText(source, locale);
+}
+
+function templateText(source, locale) {
+  for (const template of templates) {
+    for (const from of ["en", ...LOCALES]) {
+      if (!template.patterns[from].test(source)) continue;
+      const match = template.patterns[from].exec(source);
+      const fromKeys = [...(from === "en" ? template.source : template[from]).matchAll(token)].map(m => m[1]);
+      const values = Object.fromEntries(fromKeys.map((key, i) => [key, match[i + 1]]));
+      const target = locale === "en" ? template.source : template[locale];
+      return target.replace(token, (part, key) => values[key] ?? part);
+    }
+  }
+  return null;
 }
 
 export function translateGameMarkup(scope) {
-  if (GAME_LANGUAGE !== "en") translateStaticUi(scope, gameText, GAME_LANGUAGE);
+  translateStaticUi(scope, gameText, GAME_LANGUAGE);
+}
+
+// Switch language in place: future gameText/viceKeyText calls and the
+// saved choice update immediately, listeners re-render their panels,
+// and the caller re-translates the visible markup. No page refresh.
+export function setGameLanguage(next) {
+  const language = normalizeUiLanguage(next);
+  if (!language || language === GAME_LANGUAGE) return GAME_LANGUAGE;
+  GAME_LANGUAGE = language;
+  setMissionLanguage(language);
+  try { globalThis.localStorage?.setItem(UI_LANGUAGE_STORAGE_KEY, language); } catch {}
+  if (globalThis.document) {
+    document.documentElement.lang = language === "pt" ? "pt-BR" : language === "it" ? "it-IT" : language;
+  }
+  globalThis.dispatchEvent?.(new CustomEvent("turbo-language-change", { detail: { language } }));
+  return GAME_LANGUAGE;
 }
 
 export function displayLocale() {

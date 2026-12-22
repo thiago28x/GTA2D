@@ -2355,7 +2355,16 @@
         </section>
         <section id="settingsPanel" class="settings-panel" role="tabpanel" aria-labelledby="settingsTab" hidden>
           <h3>Settings</h3>
-          <p>Adjust camera, graphics, and audio preferences.</p>
+          <p>Adjust language, camera, graphics, and audio preferences.</p>
+          <div class="settings-control">
+            <label for="languageSelect"><span>Language</span></label>
+            <select id="languageSelect" data-no-localize>
+              <option value="en">English</option>
+              <option value="pt">Português (Brasil)</option>
+              <option value="es">Español</option>
+              <option value="it">Italiano</option>
+            </select>
+          </div>
           <h4 class="settings-subheading">Graphics</h4>
           <div class="settings-control">
             <label for="pixelScale">Pixel scale <output id="pixelScaleValue" for="pixelScale">2 px</output></label>
