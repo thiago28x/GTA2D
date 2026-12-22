@@ -330,7 +330,7 @@ const family = {
     ],
   },
   ref1: {
-    label:"Ref #1 — Front-Porch Cottage",
+    label: "Front-Porch Cottage",
     parts:[{role:"main",x:0,z:0,w:5.2,d:3.5,h:2.25},{role:"porch",x:0,z:2.425,w:5.2,d:1.35,h:2.13}],
     entry:[-1.248,1.75], approachZ:3.10,
     palette:colors("#dfddc6","#5c8194","#a87750","#f9efd4","#a77b61"),
@@ -344,7 +344,7 @@ const family = {
     ],
   },
   ref4: {
-    label:"Ref #4 — Brick-Chimney Farmhouse",
+    label: "Brick-Chimney Farmhouse",
     parts:[{role:"main",x:0,z:0,w:4.9,d:3.9,h:2.35},{role:"porch",x:0,z:2.675,w:4.9,d:1.45,h:2.12}],
     entry:[-1.176,1.95], approachZ:3.40,
     palette:colors("#e6ccb0","#8b6c5c","#906347","#f8e7c8","#7b8c68"),
@@ -359,7 +359,7 @@ const family = {
     ],
   },
   ref6: {
-    label:"Ref #6 — Coastal Bungalow",
+    label: "Coastal Bungalow",
     parts:[{role:"main",x:0,z:0,w:4.1,d:5.4,h:2.35},
       {role:"wing",x:-3.20,z:-.95,w:3.6,d:3.4,h:2.25},
       {role:"carport",x:-6.255,z:-.50,w:2.75,d:3.10,h:2.05}],

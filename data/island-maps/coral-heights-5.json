@@ -3188,7 +3188,7 @@
     {
       "id": "lot-01-ref6",
       "source": "default",
-      "name": "Ref #6 — Coastal Bungalow",
+      "name": ""Coastal Bungalow",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -3384,7 +3384,7 @@
     {
       "id": "lot-03-ref5",
       "source": "default",
-      "name": "Ref #5 — Honey Stand",
+      "name": ""Honey Stand",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -3664,7 +3664,7 @@
     {
       "id": "lot-05-ref7",
       "source": "default",
-      "name": "Ref #7 — Fruit Stand",
+      "name": ""Fruit Stand",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4672,7 +4672,7 @@
     {
       "id": "lot-12-ref4",
       "source": "default",
-      "name": "Ref #4 — Brick-Chimney Farmhouse",
+      "name": ""Brick-Chimney Farmhouse",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -4868,7 +4868,7 @@
     {
       "id": "lot-14-ref1",
       "source": "default",
-      "name": "Ref #1 — Front-Porch Cottage",
+      "name": ""Front-Porch Cottage",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -6142,7 +6142,7 @@
     {
       "id": "lot-24-ref2",
       "source": "default",
-      "name": "Ref #2 — Coastal Stilt House",
+      "name": ""Coastal Stilt House",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -6324,7 +6324,7 @@
     {
       "id": "lot-26-ref3",
       "source": "default",
-      "name": "Ref #3 — Bayou Stilt Cabin",
+      "name": ""Bayou Stilt Cabin",
       "category": "building",
       "deleted": true,
       "pos": [
