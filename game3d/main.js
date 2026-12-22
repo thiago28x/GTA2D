@@ -110,6 +110,7 @@ import { NpcRenderer } from "./npc-renderer.js";
 import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
 import { NIGHT_WORKER_LINE_EVENT } from "../shared/night-workers.js";
 import { hasHighNpcVoice, playNpcVoice } from "./npc-traffic-voice.js";
+import { installUiClickSounds, playUiClick } from "./ui-sfx.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
 import {
   WEAPONS,
@@ -1033,7 +1034,7 @@ function interiorPrompt() {
 }
 
 function toggleInteriorInteraction(preferCloserVehicle = false) {
-  if (npcUi.advanceDialogue()) return true;
+  if (sfxDialogueAdvance()) return true;
   if (interiorState) {
     const prompt = interiorPrompt();
     if (!prompt) return true;
@@ -2205,6 +2206,7 @@ for (const tab of settingsTabs) {
     else if (event.key === "End") nextIndex = settingsTabs.length - 1;
     else return;
     event.preventDefault();
+    sfxUiClick("tab");
     activateSettingsTab(settingsTabs[nextIndex], true);
   });
 }
@@ -2716,6 +2718,8 @@ const sfxState = {
   scrapeCooldown: 0,
   stepTimer: 0,
   stepSide: 1,
+  wasJumping: false,
+  fallSpeed: 0,
   reverseBeepTimer: 0,
   brakeWasHeld: false,
   horn: null,
@@ -3193,8 +3197,52 @@ function sfxFootstep(running) {
     dur: 0.07, vol: running ? 0.045 : 0.028, freq: 380 + sfxState.stepSide * 45, freqEnd: 150,
   });
 }
-function sfxUiClick() {
-  sfxTone({ type: "triangle", f0: 660, f1: 520, dur: 0.05, vol: 0.032 });
+// Every UI press sounds through here: plain buttons, tabs, toggles,
+// close/back, denied (disabled), sliders, selects, menu open/close and
+// the mechanical weapon-swap click-clack. See ui-sfx.js for the recipes
+// and the page-wide listener that feeds them.
+function sfxUiClick(kind = "click") {
+  if (!ensureAudio() || sfxVolume <= 0) return;
+  playUiClick(audioCtx, sfxMaster, kind);
+}
+function sfxWeaponSwitch(changed) {
+  sfxUiClick(changed ? "weapon" : "weaponSame");
+}
+// Jump: short fake-speech effort grunt (same engine as NPC voices) over a
+// cloth whoosh. Landing: foot thud, plus a grunt only on a hard fall.
+function sfxJump() {
+  sfxNoise({ dur: 0.16, vol: 0.035, filterType: "bandpass", freq: 700, freqEnd: 1500, q: 1.1 });
+  if (canPlayNpcVoice()) {
+    playNpcVoice(audioCtx, sfxMaster,
+      { cue: "jump", npcId: authUser?.id ?? "player" }, 0);
+  }
+}
+function sfxLand(fallSpeed = 6) {
+  const hard = Math.min(1, Math.max(0, (fallSpeed - 6) / 7));
+  sfxNoise({ dur: 0.09 + hard * 0.06, vol: 0.055 + hard * 0.06, freq: 340, freqEnd: 130 });
+  sfxTone({ type: "sine", f0: 105, f1: 52, dur: 0.1 + hard * 0.05, vol: 0.05 + hard * 0.05 });
+  if (hard > 0.25 && canPlayNpcVoice()) {
+    playNpcVoice(audioCtx, sfxMaster,
+      { cue: "land", npcId: authUser?.id ?? "player" }, 0);
+  }
+}
+// Advancing NPC dialogue speaks the next line in fake speech; closing it
+// just clicks. Returns false when no conversation is open.
+function sfxDialogueAdvance() {
+  const talk = npcUi.conversation;
+  if (!talk) return false;
+  const hadNextLine = Boolean(talk.remaining?.length);
+  if (!npcUi.advanceDialogue()) return false;
+  if (hadNextLine) {
+    sfxNpcVoice({
+      cue: "companion",
+      npcId: talk.npcId ?? talk.card?.id ?? talk.card?.npcId,
+      presetId: talk.card?.bodyPreset ?? talk.card?.presetId,
+    });
+  } else {
+    sfxUiClick("back");
+  }
+  return true;
 }
 let nextNpcVoiceAt = 0;
 let lastGreeting = null;
@@ -3330,6 +3378,16 @@ function updateSfx(dt, controls) {
   };
   sfxState.crashCooldown = Math.max(0, sfxState.crashCooldown - dt);
   sfxState.scrapeCooldown = Math.max(0, sfxState.scrapeCooldown - dt);
+
+  // Landing thud when a jump (or fall in jump physics) reaches the ground.
+  if (player.isJumping) {
+    sfxState.wasJumping = true;
+    sfxState.fallSpeed = Math.max(0, -player.jumpVy);
+  } else if (sfxState.wasJumping) {
+    sfxState.wasJumping = false;
+    if (!player.isInVehicle && !player.isSwimming) sfxLand(sfxState.fallSpeed);
+    sfxState.fallSpeed = 0;
+  }
 
   const vehicle = player.isInVehicle ? player.vehicle : null;
   if (vehicle && !vehicle.engineLocked) {
@@ -3546,7 +3604,6 @@ function updateSfx(dt, controls) {
     const output = wrap.querySelector("#sfxVolumeValue");
     slider.value = String(Math.round(sfxVolume * 100));
     output.value = `${Math.round(sfxVolume * 100)}%`;
-    let lastTick = 0;
     slider.addEventListener("input", () => {
       sfxVolume = Number(slider.value) / 100;
       output.value = `${slider.value}%`;
@@ -3554,11 +3611,7 @@ function updateSfx(dt, controls) {
       if (sfxMaster && audioCtx) {
         sfxMaster.gain.setTargetAtTime(sfxVolume, audioCtx.currentTime, 0.03);
       }
-      const t = performance.now();
-      if (sfxVolume > 0 && t - lastTick > 140) {
-        lastTick = t;
-        sfxUiClick();
-      }
+      // Drag ticks come from the page-wide UI listener below.
     });
 
     const musicWrap = document.createElement("div");
@@ -3624,11 +3677,17 @@ window.addEventListener("pageshow", () => {
   syncAudioWithTabState();
 });
 musicToggle.addEventListener("click", () => setMusicEnabled(!musicEnabled));
-document.addEventListener("click", (e) => {
-  if (e.target?.closest?.("button")) sfxUiClick();
-});
-document.addEventListener("change", (e) => {
-  if (e.target?.tagName === "SELECT") sfxUiClick();
+// All menus and buttons click: capture phase, so handlers that stop
+// propagation cannot silence them, and non-button controls (tabs, links,
+// toggles, tappable cards, sliders, selects) are covered too. Gameplay
+// hold buttons keep their own sounds; weapon slots clack on select, so
+// only a locked (disabled) slot sounds here, as a denied thock.
+installUiClickSounds(sfxUiClick, {
+  skip: (el) =>
+    el.id === "mobileFire" || el.id === "mobileBrake" ||
+    el.id === "mobileHorn" || el.id === "mobileAscend" ||
+    ((el.classList?.contains("weapon-hud-slot") ||
+      el.classList?.contains("weapon-wheel-slot")) && !el.disabled),
 });
 
 function playVehicleSound(kind = "bump", intensity = 1.0) {
@@ -3830,7 +3889,11 @@ const weaponWheel = new WeaponWheelUI({
   enabled: () => !interiorState,
   selected: loadout.selected,
   getAmmo: (id) => getAmmo(loadout, id),
-  onSelect: (weaponId) => {
+  onOpen: () => sfxUiClick("menuOpen"),
+  onClose: () => sfxUiClick("menuClose"),
+  onSelect: (weaponId, changed) => {
+    // Click-clack for HUD clicks, wheel picks and 1-0 hotkeys alike.
+    sfxWeaponSwitch(changed);
     selectWeapon(loadout, weaponId);
     player.setEquippedWeapon(weaponId);
     if (reloadState && reloadState.weaponId !== weaponId) {
@@ -4273,7 +4336,7 @@ if (isTouchDevice) {
   }, () => { touchHelicopterAscending = false; });
   bindMobileHold(mobileBrakeButton, () => {
     if (player.isInVehicle) input.brake = true;
-    else player.jump();
+    else if (player.jump()) sfxJump();
   }, () => { input.brake = false; });
   bindMobileHold(mobileHornButton, () => {
     if (player.isInVehicle) { input.horn = true; sfxHornStart(); }
@@ -4462,7 +4525,7 @@ const menuLayers = [
     if (weaponWheel.hovered && weaponWheel.select(weaponWheel.hovered)) weaponWheel.close();
   } },
   { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), confirm: () => {
-    if (!npcUi.advanceDialogue()) npcUi.hideDialogue();
+    if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
 ];
 const closePassiveOverlayOrPause = () => {
@@ -4473,7 +4536,18 @@ const closePassiveOverlayOrPause = () => {
 };
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" || e.key.toLowerCase() === "e") {
-    routeMenuKey(e, menuLayers, closePassiveOverlayOrPause);
+    // Menu keys click too, except layers that already sound on their own
+    // (map, settings, weapon wheel) and dialogue confirm (fake speech).
+    const layerIndex = menuLayers.findIndex((layer) => layer.open());
+    const fallbackSounds = layerIndex === -1 &&
+      (companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible);
+    if (routeMenuKey(e, menuLayers, closePassiveOverlayOrPause) && !e.repeat) {
+      const selfSounding = layerIndex === 1 || layerIndex === 3 || layerIndex === 7 ||
+        (layerIndex === 8 && e.key.toLowerCase() === "e");
+      if (fallbackSounds || (layerIndex !== -1 && !selfSounding)) {
+        sfxUiClick(e.key === "Escape" ? "menuClose" : "confirm");
+      }
+    }
   }
 }, true);
 
@@ -4484,6 +4558,7 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (islandMap.open && k !== "m") return;
   if (k === "c" && !e.repeat) {
+    sfxUiClick(chat.isVisible ? "menuClose" : "menuOpen");
     chat.toggle();
     return;
   }
@@ -4496,7 +4571,7 @@ window.addEventListener("keydown", (e) => {
       input.brake = true;
     } else {
       e.preventDefault();
-      if (!e.repeat) player.jump();
+      if (!e.repeat && player.jump()) sfxJump();
     }
   }
   if (k === "r" && !e.repeat && (!player.isInVehicle || player.canDriveBy())) {
@@ -4750,6 +4825,7 @@ const islandMap = new IslandMap({
     renderer.clampOverviewPan();
   },
   onToggle(open) {
+    sfxUiClick(open ? "menuOpen" : "menuClose");
     if (btnOverview) btnOverview.classList.toggle("active", open);
     if (open) {
       if (isTouchDevice) clearTouchMovement();
