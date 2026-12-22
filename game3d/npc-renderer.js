@@ -1,6 +1,7 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
-import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor } from "../shared/companions.js";
+import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile } from "../shared/companions.js";
+import { createNameTag } from "./nametag.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { BOAT_OVERBOARD } from "../shared/boat-takeover.js";
 import { renderNpcOverboard } from "./npc-overboard.js";
@@ -265,6 +266,17 @@ export class NpcRenderer {
       const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
       entry.seated = Boolean(seated);
       entry.built.group.visible = visible;
+      const partyName = npc.companionBusy && !npc.dead
+        ? npc.companionName || companionProfile(npc.companionId)?.name : null;
+      if (partyName !== entry.tagName) {
+        entry.tag?.userData.dispose();
+        entry.tag?.removeFromParent();
+        entry.tag = partyName ? createNameTag(partyName,{y:1.75,maxDist:16}) : null;
+        if (entry.tag) entry.built.group.add(entry.tag);
+        entry.tagName = partyName;
+      }
+      // On-foot companions are labelled; don't stack two names above the same car.
+      if (entry.tag) entry.tag.visible = visible && !seated && !boardingSeat;
       if (visible) {
         if (seated) {
           entry.built.group.position.copy(seated.position);
@@ -335,6 +347,8 @@ export class NpcRenderer {
   }
 
   _remove(entry) {
+    entry.tag?.userData.dispose();
+    entry.tag?.removeFromParent();
     clearNpcFall(entry);
     this.group.remove(entry.built.group);
     entry.sidearm?.group.removeFromParent();
