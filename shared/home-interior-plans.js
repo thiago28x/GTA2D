@@ -227,7 +227,7 @@ const family = {
       ["diningSet",3.75,-3.52,0,1.29,1.16],["wallSconce",2.55,-5.12],
       ["sofa",-.82,-4.00,q,1.46,.65],["coffeeTable",.26,-3.82,q,.68,.45],
       ["rug",-.05,-3.26,0,1.64,1.92,"#a9a577"],["floorLamp",-.84,-4.87],
-      ["patioSet",-4.12,.99,0,1.30,1.28],["plant",-5.01,.23],
+      ["patioSet",-4.12,.99,0,1.30,1.28],
       ["plant",-2.35,1.86],["floorLamp",-4.91,1.89],
     ],
   },
@@ -313,6 +313,22 @@ const family = {
       ["plant",-2.55,1.93],["artwork",-4.67,2.30,pi,.88],["artwork",-5.62,2.30,pi,.50],["wallSconce",-2.22,1.86,-q],
     ],
   },
+  evergreen_family_house: {
+    label:"Evergreen Family House", layout:"evergreenFamilyHouse",
+    palette:colors("#efd2b1","#41635b","#81543c","#f8e2c0","#b66b58"),
+    portalAxis:{garage:"x",wing:"z"}, portalOffsets:{garage:.56,wing:.50},
+    garageSide:"front", finishes:{wing:"carpet"},
+    props:[
+      ["kitchenRun",-4.48,-3.43,0,2.55,.60],["fridge",-2.74,-3.44],["wallSconce",-4.60,-3.80],
+      ["diningSet",-4.61,-1.96,0,1.45,1.30],
+      ["sofa",-5.52,.45,q,2.02,.76],["rug",-4.53,.42,0,2.15,2.63,"#708e77"],
+      ["coffeeTable",-4.36,.42,q,.92,.53],["mediaConsole",-3.05,.31,-q,1.05,.34],
+      ["floorLamp",-5.60,1.84],["bookshelf",.66,-3.59,0,.95,.35],["entryBench",.19,2.17,pi,.94,.34],
+      ["bed",3.73,-4.62,0,1.42,1.84],["nightstand",4.65,-5.29],
+      ["tableLamp",4.65,-5.29,0,0,0,"#ffd6a0",.49],["dresser",4.68,-2.58,-q,.94],
+      ["artwork",3.68,-5.72,0,.86],["rug",3.37,-3.82,0,2.14,1.63,"#ae8d6b"],
+    ],
+  },
   ref1: {
     label:"Ref #1 — Front-Porch Cottage",
     parts:[{role:"main",x:0,z:0,w:5.2,d:3.5,h:2.25},{role:"porch",x:0,z:2.425,w:5.2,d:1.35,h:2.13}],
@@ -363,6 +379,22 @@ const family = {
   },
 };
 
+// Small floor plants hug dead corners, not doorway portals or garage paths.
+const housePlants = {
+  biscayne_l_wing: [["snakePlant",-3.68,1.94,0,.36,.36,"#8d6048"],["parlorPalm",-4.39,-3.88,0,.48,.48,"#b38455"]],
+  coral_split_level: [["snakePlant",1.90,-4.62,0,.34,.34,"#716c62"]],
+  suncoast_lanai_court: [["parlorPalm",-5.01,.23,0,.46,.46,"#a3794e"]],
+  palm_bend_garage_house: [["snakePlant",2.74,1.24,0,.36,.36,"#ac6853"]],
+  jacaranda_ranch: [["parlorPalm",-2.60,1.92,0,.54,.54,"#a3784f"]],
+  cypress_screen_court: [["snakePlant",1.70,-5.36,0,.36,.36,"#a27050"]],
+  kingfisher_split: [["snakePlant",5.98,-3.91,0,.34,.34,"#a27050"]],
+  buttonwood_bend: [["parlorPalm",-5.48,-4.91,0,.48,.48,"#af865a"],["snakePlant",-5.57,-.73,0,.34,.34,"#ad664d"]],
+  evergreen_family_house: [["parlorPalm",-5.57,-.95,0,.49,.49,"#a67d53"],["snakePlant",4.78,-4.04,0,.34,.34,"#a46a50"],["parlorPalm",-1.38,-3.49,0,.54,.54,"#9d7449"]],
+  ref1: [["snakePlant",2.24,-.35,0,.34,.34,"#8e6956"]],
+  ref4: [["parlorPalm",-2.08,1.36,0,.46,.46,"#ab8055"]],
+  ref6: [["snakePlant",-1.72,2.39,0,.34,.34,"#ad644f"],["parlorPalm",1.59,-1.19,0,.48,.48,"#aa7f54"]],
+};
+
 function garageProps(part,def){
   const heading = part.heading??0;
   const placed=(type,x,z,w,d) => prop([type,...point(part,x,z),heading,w,d]);
@@ -397,7 +429,7 @@ export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entri
   const entry=layout?.entry??def.entry;
   const garage=parts.find(p=>p.role==="garage");
   const {floors,walls,portals}=buildGeometry(parts,entry,def);
-  const props=[...def.props.map(prop),...(garage?garageProps(garage,def):[])];
+  const props=[...def.props.map(prop),...(housePlants[preset]??[]).map(prop),...(garage?garageProps(garage,def):[])];
   const exteriorEntry={x:entry[0],z:entry[1],...(def.approachZ?{approachZ:def.approachZ}:{})};
   const spawn={x:entry[0],z:entry[1]-.89,heading:pi};
   const exit={x:entry[0],z:entry[1]-.23,radius:.94};
