@@ -82,7 +82,7 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     const retrieve = await post("/api/garages/" + garage.id + "/retrieve", { vehicleId: vehicle.id }, token);
     expect(retrieve.ok, JSON.stringify(retrieve)).toBe(true);
     const shop = extractCustomsFromMap(server.room.map)[0];
-    const install = (key, expectedCash = 3400) =>
+    const install = (key, expectedCash = 1000) =>
       post(
         "/api/vehicles/" + vehicle.id + "/upgrade",
         {
@@ -101,14 +101,14 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     expect((await install("fake")).error).toBe("ENTITLEMENT_REQUIRED");
     build.options.neon = "stock";
     expect((await install("fake", 0)).error).toBe("PRICE_CHANGED");
-    expect((await install("real")).money).toBe(600);
+    expect((await install("real")).money).toBe(3000);
     expect((await install("real")).idempotentReplay).toBe(true);
     expect(entity.upgrades.build.options.vinyl).toBe("itasha-ember");
     expect(entity.spec.accel).toBeGreaterThan(car.base.accel);
     build.options.engine = "stock";
-    expect((await install("swap", 0)).money).toBe(600);
+    expect((await install("swap", 0)).money).toBe(3000);
     build.options.engine = "street";
-    expect((await install("back", 0)).money).toBe(600);
+    expect((await install("back", 0)).money).toBe(3000);
 
     // Losing the live entity must never lose a paid build or charge again.
     server.room.despawnOwnedVehicle(vehicle.id);
@@ -119,7 +119,7 @@ test("Heat and live builds use separate ledgers, serialize purchases and survive
     expect(recovered.vehicle.upgrades.build.options.vinyl).toBe("itasha-ember");
     expect(recovered.vehicle.upgrades.build.options.engine).toBe("street");
     expect(server.room.getOwnedVehicleEntity(vehicle.id).driverId).toBe(user.id);
-    expect((await read()).cash).toBe(600);
+    expect((await read()).cash).toBe(3000);
     expect((await read()).balance).toBe(0);
 
     const stripe = new Stripe("sk_test_fake");

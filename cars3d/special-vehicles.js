@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { roadFinishSettings } from "./paint-finish.js";
 import { ASTRO_NAH, buildAstroNah } from "./archetypes/astro-nah.js";
 import { createCarWheel, createExtrudedCarBody } from "./geometry.js";
-import { createPixelMaterial, createWheelTexture } from "./textures.js";
+import { createPixelMaterial, createWheelTexture, shadeHex } from "./textures.js";
 import { BARGE_3500, buildBarge3500 } from "./archetypes/barge-3500.js";
 import { VIRTUE_SIGNAL, buildVirtueSignal } from "./archetypes/virtue-signal.js";
 import { MOONLIGHT } from "../shared/moonlight.js";
@@ -883,9 +883,9 @@ function buildHelicopter(body, rotors) {
 
 // ---------------------------------------------------------------- seaplane
 
-function buildSeaplane(body, rotors) {
-  const white = "#f0ece2";
-  const teal = "#17808a";
+function buildSeaplane(body, rotors, color = null) {
+  const white = color || "#f0ece2";
+  const teal = color ? shadeHex(color, -0.18) : "#17808a";
 
   // Fuselage + teal cheatline + cabin glass
   profile(body, [
@@ -1529,7 +1529,7 @@ function sailTriangle(parent, pts, color, z = 0.02) {
 
 function buildJetSki(body, ctx) {
   const cyan = ctx?.color || "#18a8c8";
-  const hatch = { "#18a8c8": "#0f7d99", "#e8452c": "#b02e1c", "#f2b705": "#c78f04" }[cyan] || cyan;
+  const hatch = { "#18a8c8": "#0f7d99", "#e8452c": "#b02e1c", "#f2b705": "#c78f04" }[cyan] || shadeHex(cyan, -0.16);
   profile(body, [[1.05, 0.34], [0.92, 0.58], [0.4, 0.66], [-0.7, 0.6], [-1.02, 0.5], [-1.02, 0.26], [0.3, 0.16], [0.9, 0.2]], 0.78, cyan, { taper: 0.18, crown: 0.04 });
   profile(body, [[1.0, 0.42], [0.2, 0.52], [-0.98, 0.48], [-0.98, 0.38], [0.4, 0.34]], 0.81, "#f2efe6", { taper: 0.12, crown: 0 });
   // Long stepped saddle + footwells
@@ -1546,9 +1546,10 @@ function buildJetSki(body, ctx) {
   profile(body, [[0.95, 0.56], [0.62, 0.68], [0.45, 0.6], [0.7, 0.5]], 0.5, hatch, { taper: 0.2 });
 }
 
-function buildSpeedboat(body) {
-  const white = "#e8e4da";
-  const teal = "#17808a";
+function buildSpeedboat(body, ctx) {
+  const white = ctx?.color || "#e8e4da";
+  const teal = ctx?.color ? shadeHex(ctx.color, -0.2) : "#17808a";
+  const seat = ctx?.color ? "#e8e0cc" : "#b84b38";
   // Hull with raked bow + teal stripe + deck
   profile(body, [[1.95, 0.52], [1.72, 0.82], [0.9, 0.92], [-1.55, 0.92], [-1.8, 0.78], [-1.8, 0.34], [-0.6, 0.16], [1.1, 0.2]], 1.55, white, { taper: 0.14, crown: 0.03 });
   profile(body, [[1.86, 0.6], [0.6, 0.72], [-1.78, 0.72], [-1.78, 0.54], [0.8, 0.48]], 1.59, teal, { taper: 0.1, crown: 0 });
@@ -1556,11 +1557,11 @@ function buildSpeedboat(body) {
   // Cockpit: floor, two buckets, rear bench, dash + wheel, windshield
   box(body, 1.9, 0.08, 1.25, "#3a4048", -0.55, 0.86, 0);
   for (const s of [-1, 1]) {
-    box(body, 0.42, 0.12, 0.44, "#b84b38", -0.05, 0.95, s * 0.32);
-    box(body, 0.12, 0.42, 0.44, "#b84b38", -0.28, 1.12, s * 0.32, 0, 0, 0.18);
+    box(body, 0.42, 0.12, 0.44, seat, -0.05, 0.95, s * 0.32);
+    box(body, 0.12, 0.42, 0.44, seat, -0.28, 1.12, s * 0.32, 0, 0, 0.18);
   }
-  box(body, 0.4, 0.14, 1.15, "#b84b38", -1.25, 0.96, 0);
-  box(body, 0.14, 0.5, 1.15, "#b84b38", -1.48, 1.12, 0, 0, 0, 0.12);
+  box(body, 0.4, 0.14, 1.15, seat, -1.25, 0.96, 0);
+  box(body, 0.14, 0.5, 1.15, seat, -1.48, 1.12, 0, 0, 0, 0.12);
   box(body, 0.24, 0.22, 1.25, "#2b2f36", 0.42, 0.98, 0);
   addMesh(body, new THREE.TorusGeometry(0.14, 0.024, 6, 14), mat(DARK), 0.3, 1.08, -0.32, 0, 0.5, 0.5);
   profile(body, [[0.62, 0.92], [0.42, 1.24], [0.24, 1.2], [0.36, 0.92]], 1.3, GLASS, { taper: 0.15 });
@@ -1576,10 +1577,11 @@ function buildSpeedboat(body) {
   }
 }
 
-function buildSailboat(body) {
+function buildSailboat(body, ctx) {
+  const hull = ctx?.color || "#f2efe6";
   const white = "#f2efe6";
-  const navy = "#28518f";
-  profile(body, [[2.1, 0.62], [1.85, 0.92], [0.8, 1.0], [-1.7, 1.0], [-2.05, 0.85], [-1.95, 0.45], [-0.5, 0.22], [1.3, 0.3]], 1.45, white, { taper: 0.16, crown: 0.03 });
+  const navy = ctx?.color ? shadeHex(ctx.color, -0.2) : "#28518f";
+  profile(body, [[2.1, 0.62], [1.85, 0.92], [0.8, 1.0], [-1.7, 1.0], [-2.05, 0.85], [-1.95, 0.45], [-0.5, 0.22], [1.3, 0.3]], 1.45, hull, { taper: 0.16, crown: 0.03 });
   profile(body, [[2.02, 0.7], [0.6, 0.82], [-2.0, 0.82], [-1.98, 0.64], [0.9, 0.56]], 1.49, navy, { taper: 0.1, crown: 0 });
   // Cabin trunk + portholes + cockpit bench + tiller
   profile(body, [[0.75, 1.0], [0.55, 1.28], [-0.75, 1.28], [-0.95, 1.0]], 1.0, white, { taper: 0.18, crown: 0.04 });
@@ -2364,21 +2366,28 @@ function buildTank(body, ctx) {
     cylX(body, 0.07, 0.09, "#ffe9a8", 1.98, 0.92, s * 0.55, 10);
     box(body, 0.2, 0.12, 0.3, darkOlive, -2.02, 0.82, s * 0.5);
   }
-  // Turret + cannon + muzzle brake
-  profile(body, [[0.85, 1.18], [0.62, 1.62], [-0.75, 1.66], [-1.05, 1.42], [-0.95, 1.18]], 1.15, olive, { taper: 0.14, crown: 0.03 });
-  box(body, 0.55, 0.34, 0.6, darkOlive, -1.08, 1.42, 0); // turret bustle
-  taperedTube(body, 0.75, 1.44, 0, 3.3, 1.52, 0, 0.14, 0.085, darkOlive, 10);
-  cylX(body, 0.13, 0.34, darkOlive, 0.82, 1.44, 0, 10); // mantlet
-  cylX(body, 0.13, 0.34, darkOlive, 3.12, 1.51, 0, 10); // muzzle brake
+  // Turret + cannon + muzzle brake, in its own pivoting subgroup so the
+  // game can traverse it independently of the hull. Pivot at turret center;
+  // child x coords are shifted by -pivotX. ctx.turret exposes the group.
+  const turret = new THREE.Group();
+  turret.name = "TankTurret";
+  turret.position.set(-0.1, 0, 0);
+  body.add(turret);
+  ctx.turret = turret;
+  profile(turret, [[0.95, 1.18], [0.72, 1.62], [-0.65, 1.66], [-0.95, 1.42], [-0.85, 1.18]], 1.15, olive, { taper: 0.14, crown: 0.03 });
+  box(turret, 0.55, 0.34, 0.6, darkOlive, -0.98, 1.42, 0); // turret bustle
+  taperedTube(turret, 0.85, 1.44, 0, 3.4, 1.52, 0, 0.14, 0.085, darkOlive, 10);
+  cylX(turret, 0.13, 0.34, darkOlive, 0.92, 1.44, 0, 10); // mantlet
+  cylX(turret, 0.13, 0.34, darkOlive, 3.22, 1.51, 0, 10); // muzzle brake
   const hatchGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.09, 12);
-  addMesh(body, hatchGeo, mat(darkOlive), -0.15, 1.7, -0.28);
-  addMesh(body, hatchGeo, mat(darkOlive), -0.2, 1.7, 0.32);
-  box(body, 0.34, 0.16, 0.3, darkOlive, 0.42, 1.7, 0.3); // sight housing
+  addMesh(turret, hatchGeo, mat(darkOlive), -0.05, 1.7, -0.28);
+  addMesh(turret, hatchGeo, mat(darkOlive), -0.1, 1.7, 0.32);
+  box(turret, 0.34, 0.16, 0.3, darkOlive, 0.52, 1.7, 0.3); // sight housing
   // Roof machine gun + antennas
-  box(body, 0.42, 0.12, 0.14, "#2b2f36", -0.05, 1.86, -0.28);
-  tube(body, 0.12, 1.88, -0.28, 0.62, 1.92, -0.28, 0.028, "#2b2f36");
-  tube(body, -0.95, 1.6, 0.45, -1.25, 2.85, 0.55, 0.012, "#2b2f36");
-  tube(body, -0.95, 1.6, -0.45, -1.15, 2.55, -0.52, 0.012, "#2b2f36");
+  box(turret, 0.42, 0.12, 0.14, "#2b2f36", 0.05, 1.86, -0.28);
+  tube(turret, 0.22, 1.88, -0.28, 0.72, 1.92, -0.28, 0.028, "#2b2f36");
+  tube(turret, -0.85, 1.6, 0.45, -1.15, 2.85, 0.55, 0.012, "#2b2f36");
+  tube(turret, -0.85, 1.6, -0.45, -1.05, 2.55, -0.52, 0.012, "#2b2f36");
 }
 
 // ------------------------------------------------------------------- entry
@@ -2392,10 +2401,10 @@ const BUILDERS = {
   sandBuggy: (body, ctx) => buildSandBuggy(body, ctx.wheels, ctx.textures),
   bicycle: (body, ctx) => buildBicycle(body, ctx.wheels, ctx),
   helicopter: (body, ctx) => buildHelicopter(body, ctx.rotors),
-  seaplane: (body, ctx) => buildSeaplane(body, ctx.rotors),
+  seaplane: (body, ctx) => buildSeaplane(body, ctx.rotors, ctx.color),
   jetSki: buildJetSki,
-  speedboat: (body) => buildSpeedboat(body),
-  sailboat: (body) => buildSailboat(body),
+  speedboat: buildSpeedboat,
+  sailboat: buildSailboat,
   quadBike: buildQuad,
   golfCart: buildGolfCart,
   scooter: buildScooter,
@@ -2455,7 +2464,7 @@ export function buildSpecialVehicle(id, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, finish: options.finish, lights: null };
+  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, turret: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, finish: options.finish, lights: null };
   BUILDERS[entry.id](bodyGroup, ctx);
   if (ctx.color && ctx.finish && ctx.finish !== "stock" && entry.id !== "moonlight") {
     // Recoat matching color patches on authored cars, leaving glass, lights,
@@ -2487,6 +2496,7 @@ export function buildSpecialVehicle(id, options = {}) {
   root.userData.wheels = ctx.wheels;
   root.userData.rotors = ctx.rotors;
   root.userData.kickstand = ctx.kickstand;
+  root.userData.turret = ctx.turret;
 
   return {
     group: root,
@@ -2494,6 +2504,7 @@ export function buildSpecialVehicle(id, options = {}) {
     wheels: ctx.wheels,
     rotors: ctx.rotors,
     kickstand: ctx.kickstand,
+    turret: ctx.turret,
     ...(ctx.lights ? { lights: ctx.lights } : {}),
     meta,
     dispose() {

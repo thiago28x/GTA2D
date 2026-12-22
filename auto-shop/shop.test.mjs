@@ -6,8 +6,8 @@ import { dyno } from "./dyno.js";
 
 const blank=()=>loadSave({getItem:()=>null});
 const car=CARS[0];
-test("twelve native cars, four departments and valid priced part catalogs",()=>{
-  assert.equal(new Set(CARS.map(c=>c.id)).size,12);
+test("thirteen native cars including Moonlight, four departments and valid priced part catalogs",()=>{
+  assert.equal(new Set(CARS.map(c=>c.id)).size,13);
   assert(CARS.every(c=>c.base?.id===c.id));
   assert.equal(DEPARTMENTS.length,4);
   assert(SLOTS.length>=22);
@@ -17,9 +17,9 @@ test("twelve native cars, four departments and valid priced part catalogs",()=>{
 test("order pricing, per-car permanence, and owned parts reinstalling free",()=>{
   const save=blank(), draft=stock(car);
   draft.options.engine="race";draft.options.rim="mesh";draft.plateText="vice 34";
-  assert.equal(quote(car,save.cars[car.id],draft).total,19300);
+  assert.equal(quote(car,save.cars[car.id],draft).total,12800);
   assert(install(save,car,draft).ok);
-  assert.equal(save.cash,START_CASH-19300);
+  assert.equal(save.cash,START_CASH-12800);
   assert.equal(save.cars[car.id].installed.plateText,"VICE 34");
   assert.equal(save.cars[CARS[1].id].installed.options.engine,"stock");
   assert(install(save,car,stock(car)).ok);

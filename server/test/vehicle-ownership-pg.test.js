@@ -225,6 +225,68 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
     }
   }, 45000);
 
+  test("a deed-only driveway works as a transfer/recall destination, never as a separately sold garage", async () => {
+    const pg = await startDisposablePostgres();
+    let srv, ws;
+    try {
+      // Leave the storefront OFF. Already purchased deeds must still work.
+      srv = await createGameServer({host:"127.0.0.1",port:0,databaseUrl:pg.databaseUrl,devMode:true,trafficCount:0});
+      const owner=await signup(srv.url,"transfer@test.dev","TransferCar");
+      ({ws}=await connectAndJoin(srv.wsUrl,owner.token));
+      const id=owner.user.id, db=srv.store.sql, map=srv.room.map;
+      const garage=extractGaragesFromMap(map).find(g=>g.propertyId && g.garage.capacity===2);
+      const pub=extractGaragesFromMap(map).find(g=>!g.garage.buyable);
+      const dealer=extractDealershipsFromMap(map)[0];
+      const p=srv.room.players.get(id), pos=(item,point)=>Object.assign(item,{x:point.x,z:point.z});
+      const call=async (path,body)=>{
+        const r=await fetch(srv.url+path,{method:body?"POST":"GET",
+          headers:{Authorization:"Bearer "+owner.token,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+        return r.json();
+      };
+      const path="/api/garages/"+garage.id, garageState=async()=> (await call("/api/vehicles")).garages.find(g=>g.id===garage.id);
+      await db`INSERT INTO player_garages(player_id,garage_id) VALUES (${id},${garage.id})`;
+      await db`INSERT INTO owned_properties(owner_player_id,property_definition_id) VALUES (${id},${garage.propertyId})`;
+      expect((await garageState()).hasAccess).toBe(false);
+      expect((await call("/api/garages/home-access")).propertyIds).toEqual([]);
+      expect((await call(path+"/buy",{idempotencyKey:"standalone-garage"})).error).toBe("PROPERTY_DEED_REQUIRED");
+      // Persisted capacity (one), not the current 2-bay asset, is the player's contracted capacity.
+      await db`INSERT INTO owned_properties(owner_player_id,property_definition_id,region_id,garage_capacity,housing_garage_id,housing_source,cash_paid)
+        VALUES (${id},${garage.propertyId},'vice-key-1',1,${garage.id},'purchase',18000)`;
+      expect((await garageState()).garage.capacity).toBe(1);
+      expect((await call("/api/garages/home-access")).propertyIds).toEqual([garage.propertyId]);
+      await srv.store.applyEconomyTx({playerId:id,idempotencyKey:"transfer-seed",deltaMoney:9000,reason:"test_grant"});
+      pos(p,dealer);
+      const bought=await call("/api/dealership/buy",{dealershipId:dealer.id,garageId:pub.id,modelId:"redHatchback",
+        paint:"#ffcabe",driveAway:true,idempotencyKey:"transfer-car"});
+      expect(bought.ok).toBe(true);
+      const v=bought.vehicle;
+      let car=srv.room.getOwnedVehicleEntity(v.id);
+      expect(car).toBeTruthy();
+      pos(car,garage); pos(p,garage);
+      const transfer=await call(path+"/store",{vehicleId:v.id});
+      expect(transfer.vehicle.id).toBe(v.id);
+      expect(transfer.vehicle.garageId).toBe(garage.id);
+      expect((await garageState()).free).toBe(0);
+      const vehicleList=await call("/api/vehicles");
+      expect(vehicleList.garages.find(g=>g.id===pub.id).free).toBe(4);
+      pos(p,dealer);
+      expect((await call("/api/dealership/buy",{dealershipId:dealer.id,garageId:garage.id,modelId:"redHatchback",idempotencyKey:"no-extra-space"})).error).toBe("GARAGE_FULL");
+      pos(p,garage);
+      expect((await call(path+"/retrieve",{vehicleId:v.id})).vehicle.id).toBe(v.id);
+      car=srv.room.getOwnedVehicleEntity(v.id);
+      ws.send(JSON.stringify({type:C2S.VEHICLE_EXIT}));
+      for(let i=0;i<50 && car.driverId;i++) await Bun.sleep(20);
+      expect(car.driverId).toBeFalsy();
+      pos(car,dealer); pos(p,garage);
+      const recalled=await call(path+"/retrieve",{vehicleId:v.id,recall:true});
+      expect(recalled.vehicle.id).toBe(v.id);
+      expect(recalled.vehicle.paint).toBe("#ffcabe");
+      expect(recalled.vehicle.garageId).toBe(garage.id);
+      expect((await garageState()).free).toBe(0);
+      expect(srv.room.getOwnedVehicleEntity(v.id).driverId).toBe(id);
+    } finally { ws?.close(); if(srv) await srv.stop(); await pg.stop(); }
+  },45000);
+
   test("Fresh child server process restart: buy -> Pay 'n Spray -> Afterhours upgrade -> store -> stop server -> start fresh child process -> retrieve intact", async () => {
     const pg = await startDisposablePostgres();
     const port2 = await getFreePort();
@@ -325,7 +387,7 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
       });
       expect(upgRes.status).toBe(200);
       const upgData = await upgRes.json();
-      expect(upgData.money).toBe(700);
+      expect(upgData.money).toBe(3100);
       expect(upgData.vehicle.upgrades.engine).toBe("engine:street");
 
       // 5. Store car at Public Garage

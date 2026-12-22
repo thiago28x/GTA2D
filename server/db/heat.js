@@ -1,5 +1,7 @@
 import { heatCatalog } from "../services/heat-catalog.js";
 
+export const DAILY_LOGIN_HEAT = 10;
+
 // Lock the wallet before checking ownership, affordability or reversal limits.
 export async function wallet(tx, player) {
   await tx`INSERT INTO economy_accounts(owner_type,owner_player_id,account_key,currency_code)
@@ -31,7 +33,7 @@ export async function dailyHeat(sql, player) {
   return sql.begin(async (tx) => {
     const account = await wallet(tx, player);
     const [{ day }] = await tx`SELECT to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD') AS day`;
-    const amount = 10;
+    const amount = DAILY_LOGIN_HEAT;
     await postHeat(tx, account, `heat:daily:${player}:${day}`, amount, "daily_login");
     return { amount, nextAt: Date.parse(day + "T00:00:00Z") + 86400000 };
   });

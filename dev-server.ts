@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve } from "path";
 import { REGIONS_BY_ID } from "./shared/regions.js";
+import { loadRegionMap } from "./server/world/map-loader.js";
+import { validatePropertyPlacements } from "./shared/property-map-validation.js";
 import { validateIslandMap } from "./shared/island-map-schema.js";
 import { createLocalReload } from "./server/local-reload.js";
 import { serveStaticAsset } from "./server/static-cache.js";
@@ -71,6 +73,8 @@ Bun.serve({
       if (!check.ok) {
         return Response.json({ ok: false, errors: check.errors }, { status: 400 });
       }
+      const deedErrors = validatePropertyPlacements(check.map, { previousMap: loadRegionMap(regionId) });
+      if (deedErrors.length) return Response.json({ ok:false, errors:deedErrors }, { status:400 });
       const mapsDir = resolve(ROOT, "data", "island-maps");
       mkdirSync(mapsDir, { recursive: true });
       const targetFile = resolve(mapsDir, `${regionId}.json`);

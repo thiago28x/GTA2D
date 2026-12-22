@@ -18,6 +18,7 @@ async function setup() {
     });
     const player = room.players.get(id);
     player.money = 1000;
+    player.level = 3;
     player.x = id === "p1" ? 0 : 3;
     player.z = 0;
   }
@@ -111,4 +112,48 @@ describe("player interactions", () => {
     // Duel over: no longer a target.
     expect(room.combat.targets(alice).some((t) => t.type === "player")).toBe(false);
   });
+});
+
+test("pending stake cancellation and expiration refund only the real depositor", async()=>{
+  const {room,store}=await setup();
+  for(const mode of ["cancel","expire","disconnect"]){
+    const created=await room.interactions.handleAction("p1",{action:"challenge",kind:"duel",targetId:"p2",stake:200});
+    expect(created.ok).toBe(true);
+    expect(room.players.get("p1").money).toBe(800);
+    if(mode==="cancel")await room.interactions.handleAction("p1",{action:"cancel"});
+    else if(mode==="expire"){
+      room.interactions.challenges.get(created.challengeId).expiresAt=Date.now()-1000;
+      room.interactions.step();await Bun.sleep(10);
+    }else{
+      room.interactions.onPlayerLeave("p2");await Bun.sleep(10);
+    }
+    expect(room.players.get("p1").money).toBe(1000);
+    expect(room.players.get("p2").money).toBe(1000);
+    expect(store.players.get("p1").money+store.players.get("p2").money).toBe(2000);
+  }
+});
+
+test("concurrent invitations and accepts fund at most one challenge",async()=>{
+ const {room,store}=await setup();
+ const action={action:"challenge",kind:"duel",targetId:"p2",stake:200};
+ const invites=await Promise.all([room.interactions.handleAction("p1",action),room.interactions.handleAction("p1",action)]);
+ expect(invites.filter(x=>x.ok)).toHaveLength(1);
+ const challengeId=invites.find(x=>x.ok).challengeId;
+ const response={action:"respond",challengeId,accept:true};
+ const accepts=await Promise.all([room.interactions.handleAction("p2",response),room.interactions.handleAction("p2",response)]);
+ expect(accepts.filter(x=>x.ok)).toHaveLength(1);
+ expect(store.players.get("p1").money+store.players.get("p2").money).toBe(1600);
+ room.interactions.challenges.get(challengeId).endsAt=Date.now()-1;
+ room.interactions.step();await Bun.sleep(10);
+ expect(store.players.get("p1").money+store.players.get("p2").money).toBe(2000);
+});
+
+test("new accounts may challenge for free but cannot launder starter cash through paid challenges",async()=>{
+ const {room}=await setup();
+ room.players.get("p2").level=1;
+ const action={action:"challenge",kind:"duel",targetId:"p2"};
+ expect((await room.interactions.handleAction("p1",{...action,stake:100})).ok).toBe(false);
+ expect(room.players.get("p1").money).toBe(1000);
+ expect(room.players.get("p2").money).toBe(1000);
+ expect((await room.interactions.handleAction("p1",{...action,stake:0})).ok).toBe(true);
 });

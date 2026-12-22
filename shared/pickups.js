@@ -1,3 +1,4 @@
+import { STREET_CASH_COOLDOWN_MS } from "./economy-balance.js";
 // Event-driven world pickups (system #6).
 //
 // Performance contract: no per-tick polling, no broadcasts. The client
@@ -11,6 +12,8 @@
 
 import { backPointForAnchor, doorPointForAnchor, interiorTypeForAnchor } from "./interiors.js";
 
+export const CASH_PICKUP_RANGE = Object.freeze({ min:50, max:100, step:10 });
+
 export const PICKUP_CLAIM_RADIUS = 1.9;
 export const PICKUP_CLAIM_TOLERANCE = 0.7;
 export const POLICE_SIDEARM_DROP = Object.freeze({
@@ -23,7 +26,7 @@ export const PICKUP_TYPES = Object.freeze({
   armor: Object.freeze({ label: "Armor", amount: 50, respawnMs: 90_000, color: 0x4da3ff }),
   ammo: Object.freeze({ label: "Ammo", amount: 0, respawnMs: 120_000, color: 0xf2c144 }),
   weapon: Object.freeze({ label: "9mm Pistol", amount: 12, respawnMs: 120_000, color: 0xf2c144 }),
-  money: Object.freeze({ label: "Cash", amount: 0, respawnMs: 180_000, color: 0x54d17a }),
+  money: Object.freeze({ label: "Cash", amount: 0, respawnMs: STREET_CASH_COOLDOWN_MS, color: 0x54d17a }),
 });
 
 // Caps keep dense maps from flooding the world; selection is deterministic
@@ -130,7 +133,7 @@ export function derivePickups(buildingAnchors = []) {
         pickup.weaponId = "pistol";
         pickup.amount = PICKUP_TYPES.weapon.amount;
       } else if (type === "money") {
-        pickup.amount = 50 + (hashString(id) % 6) * 10; // $50-$100
+        pickup.amount = CASH_PICKUP_RANGE.min + (hashString(id) % (1 + (CASH_PICKUP_RANGE.max - CASH_PICKUP_RANGE.min) / CASH_PICKUP_RANGE.step)) * CASH_PICKUP_RANGE.step;
       }
       pickups.push(pickup);
       count++;

@@ -4,8 +4,8 @@
  * and authoritative server simulation.
  *
  * Display names are parody names of known cars (any car can spawn in any
- * color, so no color-led names). `price` is the in-game $ value of the
- * vehicle; the 90s Brazilian fleet is deliberately super cheap. IDs are
+ * color, so no color-led names). `price` is the model appraisal, not a dealer
+ * sticker; cash retail derives from shared/economy-balance.js. IDs are
  * stable legacy keys referenced by saves, missions and traffic — rename
  * `name`, never `id`.
  */
@@ -812,7 +812,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 520,
     trafficCruiseSpeed: 9.9,
     suspension: { rollGain: 0.16, pitchGain: 0.11, stiffness: 42, damping: 7.8, bounceGain: 1.05 },
-    palettes: [null],
+    palettes: [null, "#4d6b4f", "#8a7a4a", "#5b7a8c", "#a8542e", "#3e5c50", "#7a4a3a", "#c2b280"],
   },
   conchTrain: {
     id: "conchTrain",
@@ -1494,7 +1494,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 560,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.1, pitchGain: 0.08, stiffness: 30, damping: 7.0, bounceGain: 0.7 },
-    palettes: [null],
+    palettes: [null, "#f2b705", "#e8641b", "#c22a2a", "#2e7ab8", "#2fa84f", "#e83e8c", "#7fc8b8"],
   },
   skyhawk: {
     id: "skyhawk",
@@ -1604,7 +1604,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 644,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.1, pitchGain: 0.08, stiffness: 30, damping: 7.0, bounceGain: 0.7 },
-    palettes: [null],
+    palettes: [null, "#f6e3c5", "#d9e8dd", "#d6e4f0", "#f2d7d5", "#e8e0c8", "#cfd8dc", "#fbe9a7"],
   },
   mustang: {
     id: "mustang",
@@ -1669,7 +1669,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 235,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.16, pitchGain: 0.14, stiffness: 22, damping: 5.5, bounceGain: 1.3 },
-    palettes: [null, "#e8452c", "#f2b705"],
+    palettes: [null, "#e8452c", "#f2b705", "#2fa84f", "#e83e8c", "#7c3aed", "#f06414", "#2456c8", "#12b5a5"],
   },
   speedboat: {
     id: "speedboat",
@@ -1690,14 +1690,14 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 426,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.16, pitchGain: 0.14, stiffness: 22, damping: 5.5, bounceGain: 1.3 },
-    palettes: [null],
+    palettes: [null, "#c22a2a", "#2456a8", "#17808a", "#f2b705", "#2e7a4f", "#e8641b", "#2b3440", "#e83e8c"],
   },
   slipHappens: {
     id: "slipHappens", name: YACHTS.slipHappens.name, category: "watercraft",
     price: 132000, rarityWeight: 1, pools: [], // Explicit yacht berths only.
     maxSpeed: 20, reverseMax: -5, accel: 9.5, brakeDecel: 15.0, drag: 3.0,
     turnRate: 1.59, radius: 1.66, mass: 2.6, maxHp: 1050, npcMaxHp: 590,
-    trafficCruiseSpeed: 0, palettes: [null],
+    trafficCruiseSpeed: 0, palettes: [null, "#5e1f2e", "#1f4d3a", "#17808a", "#8c2f39", "#3a3f4a", "#c8cdd2", "#7a4a2b"],
     suspension: { rollGain: .10, pitchGain: .083, stiffness: 21, damping: 6, bounceGain: .66 },
   },
   pierPressure: {
@@ -1705,7 +1705,7 @@ export const VEHICLE_SPECS = Object.freeze({
     price: 420000, rarityWeight: 1, pools: [], // Explicit yacht berths only.
     maxSpeed: 15, reverseMax: -3.65, accel: 7, brakeDecel: 11.2, drag: 2.5,
     turnRate: 1.20, radius: 2.13, mass: 4.8, maxHp: 1550, npcMaxHp: 870,
-    trafficCruiseSpeed: 0, palettes: [null],
+    trafficCruiseSpeed: 0, palettes: [null, "#1c2f4a", "#6e1423", "#14532d", "#0f766e", "#991b1b", "#27272a", "#e8e4da", "#a16207"],
     suspension: { rollGain: .063, pitchGain: .052, stiffness: 17, damping: 6, bounceGain: .48 },
   },
   sailboat: {
@@ -1727,7 +1727,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 459,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.16, pitchGain: 0.14, stiffness: 22, damping: 5.5, bounceGain: 1.3 },
-    palettes: [null],
+    palettes: [null, "#28518f", "#a31f34", "#1f5c4d", "#17808a", "#e8b93c", "#2b3440", "#c65a2e", "#7fc8b8"],
   },
   quadBike: {
     id: "quadBike",
@@ -2407,7 +2407,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 235,
     trafficCruiseSpeed: 0,
     suspension: { rollGain: 0.16, pitchGain: 0.14, stiffness: 22, damping: 5.5, bounceGain: 1.3 },
-    palettes: [null, "#18a8c8", "#7c3aed"],
+    palettes: [null, "#18a8c8", "#7c3aed", "#f2b705", "#2fa84f", "#e8452c", "#2456c8", "#f06414", "#12b5a5"],
   },
 
 });
@@ -2436,6 +2436,21 @@ export function isPoliceVehicle(id) {
 export function isHeavyVehicle(id) {
   const spec = getVehicleSpec(id);
   return spec.category === "heavy" || spec.category === "utility" || spec.mass >= 2.0;
+}
+
+
+/**
+ * Rolls a spawn color for a spec: 55% signature default (palettes[0], usually
+ * null = builder default) so reference colors stay iconic, else a random
+ * palette entry (which may itself be the default). Every spawn path that
+ * places a vehicle without an authored color must roll through here.
+ */
+export function rollVehiclePaletteColor(spec, rng = Math.random) {
+  const random = typeof rng === "function" ? rng : Math.random;
+  const palettes = spec?.palettes?.length ? spec.palettes : [null];
+  return palettes.length === 1 || random() < 0.55
+    ? palettes[0]
+    : palettes[Math.floor(random() * palettes.length) % palettes.length];
 }
 
 /**
@@ -2484,12 +2499,7 @@ export function pickWeightedVehicle(rng = Math.random, options = {}) {
     }
   }
 
-  const palettes = chosen.palettes && chosen.palettes.length > 0 ? chosen.palettes : [null];
-  // 55% chance to keep signature default palette (index 0) so reference colors stay iconic
-  const colorHex =
-    palettes.length === 1 || random() < 0.55
-      ? palettes[0]
-      : palettes[Math.floor(random() * palettes.length) % palettes.length];
+  const colorHex = rollVehiclePaletteColor(chosen, random);
 
   return {
     modelId: chosen.id,

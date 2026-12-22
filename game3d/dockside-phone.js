@@ -55,8 +55,8 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage }) {
-  const locale = phoneLanguage();
+export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService }) {
+  let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
   const el = (tag, className, text = "") => {
@@ -126,6 +126,25 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     mobilePhone.setAttribute("aria-expanded", "false");
   }
   document.body.append(pill, replay, panel);
+
+  window.addEventListener("turbo-language-change", (event) => {
+    locale = event.detail.language;
+    pill.querySelector("span").textContent = ui("Phone");
+    panel.setAttribute("aria-label", ui("Phone"));
+    exit.setAttribute("aria-label", ui("Close phone"));
+    tabs.setAttribute("aria-label", ui("Phone apps"));
+    inboxTab.lastChild.textContent = ui("Messages");
+    missionsTab.lastChild.textContent = ui("Missions");
+    taxiTab.textContent = ui("Taxi Jobs");
+    homesTab.lastChild.textContent = ui("Homes");
+    if (mobilePhone) {
+      mobilePhone.textContent = ui("Phone");
+      mobilePhone.setAttribute("aria-label", ui("Phone"));
+    }
+    realEstate?.setLanguage(locale);
+    key = "";
+    render();
+  });
 
   let state = null, stage = "closed", tab = "inbox", selected = null, incoming = null;
   let key = "", latestReceiptId, receiptTimer, submitting = null, lastError = "";
@@ -271,6 +290,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     const homesOpen = stage === "menu" && tab === "homes";
     // Mission updates can arrive while the player types or scrolls.
     if (homesOpen && body.querySelector(".vice-homes")) {
+      kicker.textContent = ui("REAL ESTATE");
       refreshTabs();
       return;
     }
@@ -352,7 +372,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     if (homesOpen) {
       kicker.textContent = ui("REAL ESTATE");
       title.textContent = "Vice Homes";
-      realEstate ??= createRealEstateApp({ locale, profileId, el, button, icon });
+      realEstate ??= createRealEstateApp({ locale, profileId, el, button, icon, propertyService });
       realEstate.mount(body);
       return;
     }
@@ -507,6 +527,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
     show, close, closeForDialogue, confirmMenu,
+    refreshProperties: () => realEstate?.refreshStatus(),
     get isOpen() { return stage !== "closed"; },
     receiveText,
     refreshAvailability,

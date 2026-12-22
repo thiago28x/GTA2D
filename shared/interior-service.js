@@ -82,6 +82,7 @@ export async function interactInside(store, player, message) {
   const visit = player.interior;
   if (!visit) return fail("NOT_INSIDE");
   if (message.visitId !== visit.visitId) return fail("STALE_VISIT");
+  if (visit.propertyAccess === "tour" && message.action !== "talk") return fail("PROPERTY_TOUR_READ_ONLY");
   const {actorId, action, txId} = message;
   if (action === MAKE_IT_RAIN_ACTION) {
     if (!isBarVenue(visit.type)) return fail("UNKNOWN_TRANSACTION");

@@ -12,7 +12,7 @@ import { WAKE_TRAILER_ID } from "../../shared/wake-up-broke.js";
 
 const base = normalizeIslandMap(rawMap,"vice-key-1");
 test("the canonical Travis motorhome and story share the same scaled yard-side entrance",()=>{
-  const map=base;
+  const map=withTravisOpeningAssets(base); // raw map keeps the generic double-wide; live story swaps the same lot
   const {buildingAnchors,colliders}=buildIslandStaticLayout({map});
   const anchor=buildingAnchors.find(a=>a.id===WAKE_TRAILER_ID);
   const door=deriveDoors([anchor])[0];

@@ -1,12 +1,12 @@
 // Cash-only preset catalogue. The client submits an ID, never a price or hex.
 export const PAINT_SWATCHES = Object.freeze([
-  ["petrol", "Petrol teal", 650, "Deep blue-green.", "#087c83"],
-  ["coral", "Vice coral", 650, "Late-night neon red.", "#f24d62"],
-  ["violet", "Ultraviolet", 900, "Saturated electric purple.", "#713be6"],
-  ["cream", "Bone white", 650, "Warm ivory.", "#f1dfb7"],
-  ["black", "Midnight ink", 650, "Blue-black.", "#151e30"],
-  ["yellow", "Mango", 800, "Bright sunset gold.", "#ffb21a"],
-  ["pink", "Bubblegum", 900, "Hot Miami pink.", "#f063b8"],
+  ["petrol", "Petrol teal", 400, "Deep blue-green.", "#087c83"],
+  ["coral", "Vice coral", 400, "Late-night neon red.", "#f24d62"],
+  ["violet", "Ultraviolet", 450, "Saturated electric purple.", "#713be6"],
+  ["cream", "Bone white", 300, "Warm ivory.", "#f1dfb7"],
+  ["black", "Midnight ink", 300, "Blue-black.", "#151e30"],
+  ["yellow", "Mango", 450, "Bright sunset gold.", "#ffb21a"],
+  ["pink", "Bubblegum", 450, "Hot Miami pink.", "#f063b8"],
 ].map(Object.freeze));
 
 export const RESPRAY_TIERS = Object.freeze([

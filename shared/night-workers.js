@@ -462,7 +462,7 @@ export function collectNightWorkerSpots({
       z: sz,
       heading: rotY,
       kind,
-      sourceId: obj.id ?? obj.assetType,
+      sourceId: obj.id ?? ("venue:" + obj.assetType + ":" + bx + ":" + bz),
     });
   }
 
@@ -481,7 +481,7 @@ export function collectNightWorkerSpots({
         z: node.z,
         heading: 0,
         kind: "poor_area",
-        sourceId: `poor_${node.id ?? i}`,
+        sourceId: "poor:" + (node.roadId ?? node.road) + ":" + node.x.toFixed(1) + ":" + node.z.toFixed(1),
       });
       added++;
     }

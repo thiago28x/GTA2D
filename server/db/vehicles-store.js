@@ -117,9 +117,13 @@ export const memoryVehicleMethods = {
     return Array.from(this.playerGarages.get(playerId) || []);
   },
 
-  async hasGarageAccess(playerId, garageId, garageConfig) {
-    if (garageConfig && garageConfig.buyable === false) return true;
-    return Boolean(this.playerGarages.get(playerId)?.has(garageId));
+  async listGaragePropertyDeeds(_playerId) {
+    return []; // Non-persistent mode cannot grant deeds.
+  },
+
+  async getAccessibleGarageConfig(playerId, garageId, garageConfig) {
+    if (garageConfig?.propertyId) return null;
+    return (!garageConfig.buyable || this.playerGarages.get(playerId)?.has(garageId)) ? garageConfig : null;
   },
 
   async buyGarageAccess({ playerId, garageId, price = 0, clientKey, requestFingerprint }) {
@@ -156,7 +160,7 @@ export const memoryVehicleMethods = {
   async buyVehicle({
     playerId,
     modelId,
-    price,
+    price, expectedCash,
     paint = null,
     garageId,
     garageConfig,
@@ -181,6 +185,8 @@ export const memoryVehicleMethods = {
       };
     }
 
+    if(expectedCash!==undefined && (!Number.isSafeInteger(expectedCash)||expectedCash!==price))
+      return {ok:false,error:"PRICE_CHANGED"};
     const kind = getVehicleKind(modelId);
     if (garageConfig && !canGarageStoreKind(garageConfig, kind)) {
       return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
@@ -547,12 +553,26 @@ export const pgVehicleMethods = {
     return rows.map((r) => r.garage_id);
   },
 
-  async hasGarageAccess(playerId, garageId, garageConfig) {
-    if (garageConfig && garageConfig.buyable === false) return true;
+  async listGaragePropertyDeeds(playerId) {
+    return this.sql`SELECT p.property_definition_id AS id, p.housing_garage_id AS garage_id, p.garage_capacity AS capacity
+      FROM owned_properties p JOIN player_garages g ON g.player_id=p.owner_player_id AND g.garage_id=p.housing_garage_id
+      WHERE p.owner_player_id=${playerId} AND p.housing_source IS NOT NULL`;
+  },
+
+  async getAccessibleGarageConfig(playerId, garageId, garageConfig) {
+    if (garageConfig?.propertyId) {
+      const [row] = await this.sql`SELECT p.garage_capacity AS capacity FROM player_garages g
+        JOIN owned_properties p ON p.owner_player_id = g.player_id AND p.housing_garage_id = g.garage_id
+        WHERE g.player_id = ${playerId} AND g.garage_id = ${garageId}
+          AND p.property_definition_id = ${garageConfig.propertyId} AND p.housing_source IS NOT NULL
+        LIMIT 1`;
+      return row ? { ...garageConfig, capacity: Number(row.capacity) } : null;
+    }
+    if (!garageConfig.buyable) return garageConfig;
     const rows = await this.sql`
       SELECT 1 FROM player_garages WHERE player_id = ${playerId} AND garage_id = ${garageId}
     `;
-    return rows.length > 0;
+    return rows.length ? garageConfig : null;
   },
 
   async buyGarageAccess({ playerId, garageId, price = 0, clientKey, requestFingerprint }) {
@@ -600,7 +620,7 @@ export const pgVehicleMethods = {
   async buyVehicle({
     playerId,
     modelId,
-    price,
+    price, expectedCash,
     paint = null,
     garageId,
     garageConfig,
@@ -638,6 +658,8 @@ export const pgVehicleMethods = {
         };
       }
 
+      if(expectedCash!==undefined && (!Number.isSafeInteger(expectedCash)||expectedCash!==cost))
+        return {ok:false,error:"PRICE_CHANGED"};
       if (garageConfig && !canGarageStoreKind(garageConfig, kind)) {
         return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
       }

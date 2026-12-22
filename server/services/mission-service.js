@@ -20,7 +20,7 @@ const docksideRunsByStore = new WeakMap();
 const LIVE_CHECKPOINT = "vice_key_story_checkpoint";
 const LIVE_CHECKPOINT_MS = 5000;
 const MARTA_TRIAL = "martas_check_in";
-const ALVAREZ_FARE = "taxi_diner_shift";
+export const ALVAREZ_FARE = "taxi_diner_shift";
 const TAXI_NOTICE = "Marta made her shift. You're on the list. Open Phone → Taxi Jobs when you want another fare.";
 const taxiUnlocked = (session) => session.completed.has(MARTA_TRIAL);
 const repeatableFare = (session, mission) => !!session.story && mission?.id === ALVAREZ_FARE;
@@ -33,8 +33,9 @@ const MARTA_RIDE_LINES = [
 
 
 export class MissionService {
-  constructor(store, regionId, docksidePlaytest = null, map = undefined) {
+  constructor(store, regionId, docksidePlaytest = null, map = undefined, grantStoryHome = null) {
     this.store = store;
+    this.grantStoryHome = grantStoryHome;
     this.regionId = regionId;
     this.docksidePlaytest = docksidePlaytest;
     this.taxiDepot = map === undefined ? undefined : taxiDepotLocation(map);
@@ -534,6 +535,7 @@ export class MissionService {
             ? { docksideAfter: Date.now() + REDBAN_HANDOFF_DELAY_MS, respraySms: session.runner.run.travis.respraySms } : {}),
           ...(mission.reward.debtCash && session.story ? {
             debtCash: mission.reward.debtCash,
+            ...(!this.live || player.isImpersonation ? {housingIneligible:true} : {}),
             homeId: this.docksidePlaytest.workshopAnchors.OWNED_TRAILER.buildingId,
           } : {}),
         },
@@ -622,7 +624,9 @@ export class MissionService {
             if (Number.isFinite(progress?.docksideAfter)) session.docksideAfter = progress.docksideAfter;
             if (progress?.respraySms) session.respraySms = progress.respraySms;
           }
-          if (session.story && progress?.debtCash === WAKE_DEBT) this.rememberTrailer(player, progress);
+          if (session.story && (progress?.debtCash === WAKE_DEBT || missionId === "pay_redban")) {
+            await this.rememberTrailer(player, progress, missionId);
+          }
         }
         if (status === "reward_pending") session.pending.set(missionId, { progress, saved: true });
       }
@@ -675,14 +679,19 @@ export class MissionService {
         session.paidCash.set(missionId, pending.progress.cash);
       }
       if (missionId === TRAVIS_CAR_MISSION && Number.isFinite(pending.progress.docksideAfter)) session.docksideAfter = pending.progress.docksideAfter;
-      if (debt) this.rememberTrailer(player, pending.progress);
+      if (debt) await this.rememberTrailer(player, pending.progress, missionId);
       session.pending.delete(missionId);
     }
   }
 
-  rememberTrailer(player, progress) {
+  async rememberTrailer(player, progress, missionId) {
     const home = this.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER;
-    if (home?.buildingId && home.buildingId === progress.homeId) {
+    if (home?.buildingId && home.buildingId === progress?.homeId) {
+      // Only a persisted, settled live Pay Redban receipt may mint a deed.
+      // A DB failure leaves the load/pending receipt retriable; cash settlement is idempotent.
+      if (missionId === "pay_redban" && this.live && !player.isImpersonation && !progress.housingIneligible) {
+        await this.grantStoryHome?.(player.id, home.buildingId);
+      }
       player.missions.storyHome = { id: home.buildingId, name: "Your trailer · Oyster Mill", x: home.x, z: home.z };
     }
   }

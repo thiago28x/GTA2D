@@ -2,7 +2,7 @@ import { BOAT_RAMP, BOAT_RAMP_ASSET } from "./boat-ramp.js";
 import { landParts } from "./island-map-schema.js";
 import { distanceToPolygonEdges2D, getPierDefs, isOnLandOrBridge } from "./island-math.js";
 import { NET_DEFAULTS, VEHICLE_STATE } from "./protocol.js";
-import { getVehicleSpec } from "./vehicle-catalog.js";
+import { getVehicleSpec, rollVehiclePaletteColor } from "./vehicle-catalog.js";
 
 const coordinate = (modelId, speed) => ({ modelId, speed });
 const path = (id, nodes, hulls) => ({ id, nodes, hulls: hulls.map(([model, speed]) => coordinate(model, speed)) });
@@ -160,6 +160,7 @@ export class AmbientBoatTraffic {
     this.slots = [];
     if (!enabled) return;
     const rng = seeded((seed || 2027) ^ 0x8d1367ab);
+    this.rng = rng;
     const routes = buildAmbientBoatRoutes(map,parkedVehicles,colliders);
     for (const route of routes.slice(0,MAX_FLEET)) {
       const direction = rng() < .5 ? -1 : 1;
@@ -178,7 +179,9 @@ export class AmbientBoatTraffic {
       const pos = ambientBoatPose(slot.route,offset,slot.direction);
       if (isVisible(pos,observers) || !hasGap(registry,{spec,netId:previous?.netId},pos,pos,observers)) continue;
       if (previous) registry.removeVehicle(previous.netId);
-      const boat = registry.spawnVehicle({ ...pos, ...slot.hull, speed: slot.cruise, tick, state:VEHICLE_STATE.TRAFFIC });
+      const boat = registry.spawnVehicle({ ...pos, ...slot.hull,
+        colorHex: rollVehiclePaletteColor(spec, this.rng),
+        speed: slot.cruise, tick, state:VEHICLE_STATE.TRAFFIC });
       slot.id = boat.netId;
       slot.offset = offset;
       slot.refill = BOAT_REFILL_DELAY;

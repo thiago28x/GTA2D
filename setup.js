@@ -9,6 +9,10 @@ import {
 } from "./shared/player-look.js";
 
 import { entryLanguage, entryTranslator, entryUrl, translateEntryPage } from "./shared/entry-i18n.js";
+import { createStandaloneUiClickPlayer, installUiClickSounds } from "./game3d/ui-sfx.js";
+
+// Every setup button and menu clicks, same sounds as in game.
+installUiClickSounds(createStandaloneUiClickPlayer());
 
 const language = entryLanguage();
 const t = entryTranslator("setup", language);

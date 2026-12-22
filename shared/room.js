@@ -646,6 +646,7 @@ export class GameRoom {
         interiorType: player.interior?.type ?? null,
         visitId: player.interior?.visitId,
         cast: player.interior?.cast,
+        ...(player.interior?.property ? {property:player.interior.property} : {}),
         doorId: player.interior?.doorId ?? null,
         label: player.interior ? INTERIOR_TYPES[player.interior.type].label : null,
         x: round2(player.x),
@@ -682,6 +683,7 @@ export class GameRoom {
       ...createVisit(door.type,door.doorId),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
+    this.configurePropertyVisit?.(player,door,player.interior);
     // Park at the doorstep: street position, checkpoint and grid all keep
     // pointing at the door while the client runs the room locally.
     player.x = door.x;
@@ -1028,12 +1030,12 @@ export class GameRoom {
     if (pickup.type === "money") {
       const tx = await this.store.applyEconomyTx({
         playerId: player.id,
-        idempotencyKey: `pickup:${pickup.id}:${state.epoch}:${player.id}`,
+        idempotencyKey: `pickup:${crypto.randomUUID()}:${player.id}`,
         deltaMoney: pickup.amount,
         reason: "pickup_money",
-        meta: { pickupId: pickup.id },
+        meta: { pickupId: pickup.id, regionId: this.regionId ?? this.map?.regionId ?? "vice-key-1" },
       });
-      if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED" });
+      if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED", respawnAt: tx.respawnAt });
       player.money = tx.money;
     } else if (pickup.type === "health") {
       player.law.hp = Math.min(100, player.law.hp + pickup.amount);
@@ -1285,6 +1287,13 @@ export class GameRoom {
         advanceInputs(player, clampedDt, (input, seconds) => {
           if (input.horn) player.honkTimer = 0.65;
           if (v.washLeft) input = { brake: true };
+          if (v.modelId === "tank" && Number.isFinite(input.turret)) {
+            const diff = Math.atan2(Math.sin(input.turret - (v.turretHeading ?? v.heading)),
+              Math.cos(input.turret - (v.turretHeading ?? v.heading)));
+            const maxTurn = 1.2 * seconds;
+            v.turretHeading = (v.turretHeading ?? v.heading) +
+              Math.max(-maxTurn, Math.min(maxTurn, diff));
+          }
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
             this.police.report(player, WANTED_POINTS.vehicleCrash);

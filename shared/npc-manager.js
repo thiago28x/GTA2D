@@ -1,17 +1,15 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
-import { companionForSpot, COMPANIONS, companionVehicleApproach } from "./companions.js";
+import { companionForSpot, companionVehicleApproach } from "./companions.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
 import {
   NIGHT_CROWD_RATIO,
   NIGHT_WORKER_LINES,
-  NIGHT_WORKER_NAMES,
   NIGHT_WORKER_PRESET_IDS,
   NIGHT_WORKER_RADII,
   NIGHT_WORKER_TIMERS,
   SHADY_NIGHT_PRESET_IDS,
   collectNightWorkerSpots,
-  evaluateNightWorkerApproach,
   isShadyNightPreset,
   lineBankForReaction,
   pickNightWorkerLine,
@@ -609,8 +607,7 @@ registerRoutine({
     const trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
     if (trigger) {
       const { obs, isHonk } = trigger;
-      const { verdict, reason } = npc.companionId
-        ? companionVehicleApproach(obs,ctx.map) : evaluateNightWorkerApproach(obs);
+      const { verdict, reason } = companionVehicleApproach(obs,ctx.map);
       const desiredPhase = verdict === "accept" ? "beckon" : "reject";
       const prevPhase = st.phase;
       const targetChanged = st.reactionTargetId !== obs.id;
@@ -1958,14 +1955,13 @@ export class NpcManager {
         colliders: this.colliders,
         sidewalkNodes: this.network.nodes,
       });
-      const reservedNames = Object.values(COMPANIONS).filter(p=>companionForSpot(this.map,p.anchor)).map(p=>p.name);
-      const otherNames = NIGHT_WORKER_NAMES.filter(name=>!reservedNames.includes(name));
-      let otherIndex = 0;
-      for (let i = 0; i < spots.length; i++) {
-        const spot = spots[i];
+      const claimed = new Set(this.npcs.filter(n=>n.companionClaim).map(n=>n.companionId));
+      for (const spot of spots) {
         const companion = companionForSpot(this.map,spot.sourceId);
-        if (companion && this.npcs.some(n=>n.companionId===companion.id && n.companionClaim)) continue;
-        const presetId = companion?.presetId ?? NIGHT_WORKER_PRESET_IDS[i % NIGHT_WORKER_PRESET_IDS.length];
+        if (!companion || claimed.has(companion.id)) continue;
+        // Also protects against duplicate source IDs in authored map data.
+        claimed.add(companion.id);
+        const presetId = companion.presetId;
         const bounds = computeNightWorkerPaceBounds(spot.x, spot.z, spot.heading, this.colliders, this.map);
         const npc = this.spawnNpc({
           presetId,
@@ -1975,8 +1971,8 @@ export class NpcManager {
         });
         npc.heading = spot.heading;
         npc.nightWorker = true;
-        npc.displayName = companion?.name ?? otherNames[otherIndex++ % otherNames.length];
-        if (companion) npc.companionId = companion.id;
+        npc.displayName = companion.name;
+        npc.companionId = companion.id;
         npc.routineState = {
           homeX: spot.x,
           homeZ: spot.z,

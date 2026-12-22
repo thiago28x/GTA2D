@@ -66,7 +66,10 @@ export function buildMotorYacht(body, ctx, yachtId) {
     [x,line-.10+(y-deck)*.48,-w*.865],[x,line+.034+(y-deck)*.58,-w*.965],
     [x,line+.13+(y-deck)*.76,-w*.98],
   ]);
-  loft(rings,[cream,cream,paint,foam,"#283747","#202b38","#202b38","#283747",foam,paint,cream]);
+  // Alt palette colors paint the whole hull side (default keeps the cream
+  // hull with its thin navy stripe); cabin/deck stay cream either way.
+  const hullSide = ctx.color ? paint : cream;
+  loft(rings,[cream,hullSide,paint,foam,"#283747","#202b38","#202b38","#283747",foam,paint,hullSide]);
   // Overhanging teak-planked swim platform and aft cockpit are visible from above.
   box(creamShade,-.923*a,deck-.145,0,.151*a,.13,1.46*b);
   box(teak,-.923*a,deck-.072,0,.145*a,.025,1.37*b);

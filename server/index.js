@@ -1,3 +1,5 @@
+import { validatePropertyPlacements } from "../shared/property-map-validation.js";
+import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { dailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
@@ -33,7 +35,7 @@ import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import { validateIslandMap } from "../shared/island-map-schema.js";
-import { saveVehiclePerformance } from "./vehicle-performance-store.js";
+import { saveVehiclePerformance, saveVehiclePrice, VEHICLE_PRICE_ROUTE } from "./vehicle-performance-store.js";
 import {
   DEFAULT_REGION_STATUS_PATH,
   clearMapCache,
@@ -237,6 +239,9 @@ export async function createGameServer(overrides = {}) {
     ? "/game-ui/" + activeVersion.commit : null;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
+  const housingFlags = housingPlaytestFlags(config,store);
+  store.housingPlaytest = housingFlags.purchaseEnabled;
+  store.housingPremiumPlaytest = housingFlags.premiumEnabled;
   const serverInstanceId = `srv_${crypto.randomUUID()}`;
   await store.touchServerInstance?.(serverInstanceId);
   await store.reclaimStaleServerVehicles?.(15);
@@ -517,6 +522,8 @@ export async function createGameServer(overrides = {}) {
     adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
+    getEconomyInputs: () => ({ map: readMap("vice-key-1"), workshop: storyWorkshop?.snapshot() ?? baseWorkshop,
+      housingEnabled: store.housingPlaytest, premiumEnabled: store.housingPremiumPlaytest, hasWallet: !!store.sql }),
     missionPlaytest: missionJumps && {
       choices: missionChoices,
       jump(id, regionId, missionId) {
@@ -580,6 +587,19 @@ export async function createGameServer(overrides = {}) {
   });
   const shopRoutes = createShopRoutes({auth,store});
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
+  const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
+    const roomId=sockets.get(playerId)?.roomId;
+    const room=roomId && roomRegistry.getRoom(roomId);
+    const player=room?.players.get(playerId);
+    if (!player) return;
+    // Read the current balance, not the response from an old receipt. Hold
+    // a short shared row lock while publishing so two concurrent debits
+    // cannot leave the earlier balance as the last room update.
+    await store.sql.begin(async tx => {
+      const [now]=await tx`SELECT money FROM players WHERE id=${playerId} FOR SHARE`;
+      if (now && room.players.get(playerId)===player) room.syncPlayerMoney(playerId,Number(now.money));
+    });
+  } });
   const getPresence = (playerId) => {
     const entry = sockets.get(playerId);
     if (entry?.roomId) {
@@ -740,6 +760,8 @@ export async function createGameServer(overrides = {}) {
         if (!check.ok) {
           return Response.json({ ok: false, errors: check.errors }, { status: 400, headers: cors });
         }
+        const deedErrors = validatePropertyPlacements(check.map, {previousMap:loadRegionMap(regionId)});
+        if (deedErrors.length) return Response.json({ok:false,errors:deedErrors}, {status:400,headers:cors});
         const targetPath = getRegionMapPath(regionId);
         try {
           mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
@@ -754,6 +776,19 @@ export async function createGameServer(overrides = {}) {
           { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
           { headers: cors }
         );
+      }
+
+      if (req.method === "PUT" && url.pathname === VEHICLE_PRICE_ROUTE) {
+        if (!localDev || !config.devMode || config.trustProxy || !isDirectLocalRequest(req,srv)) {
+          return err(403,"forbidden","Direct local editor only.",cors);
+        }
+        let rawBody;
+        try { rawBody=await req.json(); }
+        catch { return err(400,"bad_request","Invalid JSON body.",cors); }
+        try {
+          const result=await saveVehiclePrice(localDev.vehicleCatalogPath || resolve(ROOT,"shared","vehicle-catalog.js"),rawBody);
+          return Response.json(result,{status:result.ok?200:400,headers:cors});
+        } catch(error) { return err(500,"vehicle_catalog_write_failed",error.message,cors); }
       }
 
       if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {
@@ -841,6 +876,7 @@ export async function createGameServer(overrides = {}) {
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
           (await shopRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
+          (await propertyRoutes(req, url, cors, isLocalRequest)) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
           (await playerRoutes(req, url, cors));

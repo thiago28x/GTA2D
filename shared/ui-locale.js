@@ -27,24 +27,41 @@ export function makeUiTranslator(rows) {
   return (source, locale = currentLanguage()) => copy.get(source)?.[locale] ?? source;
 }
 
+// Remember each node's source text and what we rendered, so switching
+// language live re-translates from the source instead of stacking
+// translations. If other code changed the text since, that new text
+// becomes the source.
+const textSources = new WeakMap();
+const attrSources = new WeakMap();
+
 // Use on static markup only. It preserves keycaps, spans, icons and numeric HUD nodes.
 export function translateStaticUi(scope, translate, locale = currentLanguage()) {
-  const ignored = "script, style, svg, [data-no-localize], .dev-only";
+  const ignored = "script, style, svg, [data-no-localize], .dev-only, #chatMessages";
   const doc = scope.ownerDocument ?? scope;
   const walker = doc.createTreeWalker(scope, globalThis.NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.parentElement?.closest(ignored)) continue;
-    const source = node.nodeValue.trim();
-    if (!source) continue;
-    const translated = translate(source.replace(/\s+/g, " "), locale);
-    if (translated !== source.replace(/\s+/g, " ")) node.nodeValue = node.nodeValue.replace(source, translated);
+    const current = node.nodeValue.trim().replace(/\s+/g, " ");
+    if (!current) continue;
+    const known = textSources.get(node);
+    const source = known && known.rendered === current ? known.source : current;
+    const translated = translate(source, locale);
+    textSources.set(node, { source, rendered: translated });
+    if (translated !== current) node.nodeValue = node.nodeValue.replace(node.nodeValue.trim(), translated);
   }
   const attrs = ["aria-label", "title", "alt", "placeholder"];
   for (const el of scope.querySelectorAll(attrs.map(attr => "[" + attr + "]").join(","))) {
     if (el.closest(ignored)) continue;
+    let known = attrSources.get(el);
+    if (!known) attrSources.set(el, known = new Map());
     for (const attr of attrs) {
-      const source = el.getAttribute(attr);
-      if (source) el.setAttribute(attr, translate(source, locale));
+      const current = el.getAttribute(attr);
+      if (!current) continue;
+      const prior = known.get(attr);
+      const source = prior && prior.rendered === current ? prior.source : current;
+      const translated = translate(source, locale);
+      known.set(attr, { source, rendered: translated });
+      if (translated !== current) el.setAttribute(attr, translated);
     }
   }
 }

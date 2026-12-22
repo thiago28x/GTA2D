@@ -164,6 +164,26 @@
     .panel h2 { font-size: 17px; margin: 0 0 4px; }
     .panel-desc { margin: 0 0 14px; color: var(--muted); max-width: 72ch; }
 
+    .tabs { flex-wrap: wrap; max-width: 100%; }
+    #economy-panel .eco-kicker { color: var(--accent); text-transform: uppercase; letter-spacing:.13em; font-size:11px; font-weight:700; margin:0 0 4px; }
+    #economy-basis { color:var(--text); border-left:3px solid var(--accent); padding:8px 12px; background:var(--inset); }
+    #economy-panel details { margin:14px 0; }
+    #economy-panel summary { color:var(--accent); cursor:pointer; font-weight:650; }
+    #economy-findings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:10px; margin:12px 0; }
+    #economy-findings article { border:1px solid var(--border); border-radius:9px; padding:10px 12px; background:var(--inset); }
+    #economy-findings h3 { margin:0 0 4px; font-size:14px; }
+    #economy-findings p, #economy-status { color:var(--muted); font-size:13px; margin:3px 0 8px; }
+    #economy-panel input, #economy-panel select { max-width:100%; background:var(--inset); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:9px; }
+    #economy-panel table { min-width:760px; } #economy-panel td { white-space:normal; }
+    #economy-panel .eco-value { color:var(--green); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    #economy-panel small { display:block; color:var(--muted); font-size:11px; margin-top:3px; }
+    #economy-panel .table-wrap { margin-bottom:12px; }
+    #economy-panel .eco-context { max-width:420px; }
+    #economy-flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:8px; margin:10px 0; }
+    .eco-flow-card { border:1px solid var(--border); border-radius:9px; padding:10px; background:var(--inset); }
+    .eco-flow-card p { font-size:1.2rem; color:var(--green); margin:5px 0; font-weight:700; }
+    #economy-flow-details > p { color:var(--muted); font-size:13px; }
+    #economy-flow-details .table-wrap { min-height:0; max-height:240px; }
     /* ---------- users toolbar ---------- */
     .users-tools {
       display: flex;
@@ -424,6 +444,7 @@
   <nav class="tabs" role="tablist" aria-label="Admin sections">
     <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
     <button class="tab" id="payments-tab" role="tab" aria-controls="payments-panel" aria-selected="false">Payments</button>
+    <button class="tab" id="economy-tab" role="tab" aria-controls="economy-panel" aria-selected="false">Economy</button>
     <button class="tab" id="funnel-tab" role="tab" aria-controls="funnel-panel" aria-selected="false">Funnel</button>
     <button class="tab" id="islands-tab" role="tab" aria-controls="islands-panel" aria-selected="false">Islands</button>
     <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
@@ -469,6 +490,27 @@
     <p id="payment-summary" role="status"></p>
     <div class="table-wrap"><table><thead id="payment-header"></thead><tbody id="payment-rows"></tbody></table></div>
     <div class="users-tools"><button id="payment-prev">Previous</button><span id="payment-page"></span><button id="payment-next">Next</button></div>
+  </section>
+  <section class="panel" id="economy-panel" role="tabpanel" aria-labelledby="economy-tab" hidden>
+    <p class="eco-kicker">Vice Key / Map 1</p><h2>Economy price book</h2>
+    <p class="panel-desc">Compare what a player pays with what a player earns. Checkout prices, playtest offers and editor-only values are labeled separately. Read-only; aggregate cash circulation, no individual player details.</p>
+    <p id="economy-basis">Loading comparison basis…</p>
+    <details open><summary>MMO cash circulation · last 7 days</summary>
+      <div id="economy-flow" aria-live="polite">Loading ledger totals…</div>
+      <div id="economy-flow-details"></div>
+    </details>
+    <details><summary>Balance findings &amp; tuning proposals</summary><div id="economy-findings"></div></details>
+    <div class="users-tools">
+      <input id="economy-q" type="search" maxlength="150" aria-label="Search economy" placeholder="Search name, ID, venue or source">
+      <select id="economy-group" aria-label="Economy category"><option value="">All categories</option></select>
+      <select id="economy-state" aria-label="Availability or cadence"><option value="">All statuses</option></select>
+      <select id="economy-currency" aria-label="Currency"><option value="">All currencies</option><option value="cash">Game cash</option><option value="heat">HEAT</option><option value="usdCents">Real USD</option></select>
+      <select id="economy-sort" aria-label="Sort price book"><option value="">Category</option><option value="cash">Most game cash</option><option value="heat">Most HEAT</option><option value="usdCents">Highest USD</option><option value="name">Name A–Z</option></select>
+      <button type="button" id="economy-refresh">Refresh</button>
+    </div>
+    <p id="economy-status" role="status"></p>
+    <div class="table-wrap"><table aria-label="Economy price book"><thead><tr><th>Item / category</th><th>Amount</th><th>Effort</th><th>Status</th><th>Terms / source</th></tr></thead><tbody id="economy-rows"></tbody></table></div>
+    <div class="users-tools"><button type="button" id="economy-prev">Previous</button><span id="economy-page"></span><button type="button" id="economy-next">Next</button></div>
   </section>
   <section class="panel" id="funnel-panel" role="tabpanel" aria-labelledby="funnel-tab" hidden>
     <h2>Ads funnel</h2>

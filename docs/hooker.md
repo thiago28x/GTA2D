@@ -15,12 +15,12 @@ Current status of the implemented night-worker NPC mechanics. All simulation run
 | Night crowd reduced to 30% + shady presets prioritized | Implemented |
 | Short idle curb patrol / pacing | Implemented |
 | Honk / pull-up beckoning | Implemented |
-| Car-class reactions (rejects on-foot, bikes, beaters, smoking/damaged, police) | Implemented |
+| Car-class reactions (rejects on-foot, bikes, beaters, police, unsafe or undriveable cars) | Implemented |
 | Ambient street lines & female voice cues | Implemented |
 | Floating pixel-art heart particles while interacting (`beckon`) | Implemented |
 | Dawn walk-off (instead of instant vanish when observed) | Implemented |
-| Getting into a supported car as a passenger | Implemented for two Vice Key companions |
-| Persistent relationships and playable dates | Implemented for Kandy and Peaches at Seagrape Diner and Midnight Bar |
+| Getting into a supported car as a passenger | Implemented for all street night workers |
+| Persistent relationships and playable dates | Implemented per contact; dates at Seagrape Diner and Midnight Bar |
 | Cash payment / health boost ("Car Service") | **Not implemented** |
 | Pimp / rival bodyguard or double-cross events | **Not implemented** |
 
@@ -130,15 +130,15 @@ On `vice-key-1.json`, this currently selects **13 spots**: 8 clubs/bars, 1 suspi
 
 ## 6. Companion system
 
-**Implementation:** Kandy (Midnight Bar) and Peaches (Salty Parrot) are the opt-in Vice Key contacts. Slow down in an eligible car within about 10 meters, then press **E** or tap **Invite for a ride**. Parking in an exact spot, aligning the passenger door, and unblemished health are not required. The companion takes a short step before getting in. If she rejects the car, the pickup panel says why. Fitted cars: Folkswagen Gulf, Toyoda Corrala, Volvlo 240 Brick, Chevre El Caminbro, and both Linguini Countash variants. The first completed ride unlocks diner and bar outings with that contact. Meet inside or drive there together, order for two, talk, and share coffee/a meal or dance/chat. Companion UI and all 153 dialogue alternatives support English, PT-BR and Spanish. House dates, move-in, gifts, and new NPC types are out of scope; home ownership is developed separately.
+**Implementation:** Every street night worker can accept a ride. Kandy (Midnight Bar) and Peaches (Salty Parrot) keep their established identities and relationship histories. Slow down in an eligible car within about 10 meters, then press **E** or tap **Invite for a ride**. Parking in an exact spot, aligning the passenger door, and unblemished health are not required. The companion takes a short step before getting in. If she rejects the car, the pickup panel says why. Fitted cars: Folkswagen Gulf, Toyoda Corrala, Volvlo 240 Brick, Chevre El Caminbro, and both Linguini Countash variants. The first completed ride unlocks diner and bar outings with that contact. Meet inside or drive there together, order for two, talk, and share coffee/a meal or dance/chat. Companion UI and all 153 dialogue alternatives support English, PT-BR and Spanish. House dates, move-in, gifts, and new NPC types are out of scope; home ownership is developed separately.
 
-**Goal:** Go from a curbside wave to a ride, a relationship that survives another night, and a playable date. Build the three mechanics once. Enable them first for a small cast of adult night workers; adult beachgoers and other NPCs can opt in later without new seat, save, or date logic. Keep the current horn, pull-up, heart, reject, ambient, and dawn behaviors for everyone else. This is a social loop, not the unimplemented paid service or a prerequisite for story progress.
+**Goal:** Go from a curbside wave to a ride, a relationship that survives another night, and a playable date. Build the three mechanics once. All adult night workers use the same companion loop; adult beachgoers and other NPCs can opt in later without new seat, save, or date logic. Keep the current horn, pull-up, heart, reject, ambient, and dawn behaviors for everyone else. This is a social loop, not the unimplemented paid service or a prerequisite for story progress.
 
 ### What to reuse and what to add
 
 | Piece | Current foundation | Proposed change |
 | --- | --- | --- |
-| Who can hang out | Night workers are spawned by `NpcManager`; street names currently come from spawn order. | Define a tiny authored companion roster (start with Kandy and Peaches), with an immutable contact ID, adult flag, preferred locations, and personality. Reference an authored region/venue anchor, not a spawn index, mesh, coordinate or display name. The same contact ID survives street rerolls, dawn and map edits; if her venue is removed, she is temporarily unavailable rather than remapped to another NPC. |
+| Who can hang out | Night workers are spawned by `NpcManager`. | Each uses a stable region + venue ID or sidewalk location, never a transient spawn index. Names, looks, and preferences are derived from the contact ID. Kandy and Peaches keep their original IDs. A worker at a removed venue will not reappear elsewhere with someone else's history. |
 | Who remembers you | [NpcService](../shared/npc-service.js), [relationship rules](../shared/npc-relationship.js), and the existing [NPC relationships table](../server/db/migrations/006_npc_relationships.sql) already support private, per-player named NPC progress. NpcService currently admits registry NPC IDs only. | Extend the lookup/load/contact path to recognize opted-in companion IDs and reuse the existing store. Leave named story NPC behavior and existing saved rows unchanged; do not add a second relationship database. |
 | Who is in the car | [VehicleRegistry](../shared/vehicle-registry.js) tracks a driver, not a general passenger roster. [Rider configs](../shared/rider-config.js) provide vehicle-local seat poses. | Add one supported front-passenger slot, with a fitted seat and door-side anchor per supported model. Start with a short allowlist of ordinary cars, not every cabin, bike, boat or aircraft. Keep normal driver enter/exit semantics. |
 | What the player sees | [Night worker dialogue](../shared/night-workers.js), [NPC chat](../game3d/npc-chat.js), shared room/snapshots and existing [mission route UI](../game3d/mission-road-route.js). | Add a localized contextual prompt, optional route pin, and passenger presence for nearby viewers. Keep offers, relationship stats, memories and date results private to the player. Render seated NPCs from the vehicle pose, not from a second simulated pedestrian. |

@@ -69,6 +69,10 @@ export class DrivableVehicle {
     this.deformation = null;
     this._driverDoorAutoCloseTimer = 0;
     this.rotors = model.rotors || model.group.userData?.rotors || [];
+    this.turret = model.turret || model.group.userData?.turret || null;
+    this.turretHeading = heading;
+    this.targetTurretHeading = heading;
+    this.turretRecoil = 0;
     this.kickstand = model.kickstand || model.group.userData?.kickstand || null;
     this.policeLightbar = model.policeLightbar || model.group.userData?.policeLightbar || null;
     this.modelLights = model.lights;
@@ -191,6 +195,28 @@ export class DrivableVehicle {
     this.deformation.update(dt);
   }
 
+  // Tank turret: world-space heading, traversed at a limited rate toward
+  // the target (mouse aim locally, snapshot target remotely).
+  updateTurret(dt) {
+    if (!this.turret) return;
+    const step = Math.max(0, Number(dt) || 0);
+    const diff = Math.atan2(
+      Math.sin(this.targetTurretHeading - this.turretHeading),
+      Math.cos(this.targetTurretHeading - this.turretHeading));
+    const maxTurn = 1.2 * step;
+    this.turretHeading += Math.max(-maxTurn, Math.min(maxTurn, diff));
+    this.turretRecoil = Math.max(0, this.turretRecoil - step * 3.2);
+    this.applyTurretTransform();
+  }
+
+  applyTurretTransform() {
+    if (!this.turret) return;
+    const rel = this.turretHeading - this.heading;
+    this.turret.rotation.y = rel;
+    const kick = this.turretRecoil * 0.32;
+    this.turret.position.set(-0.1 - Math.cos(rel) * kick, 0, Math.sin(rel) * kick);
+  }
+
   updateDoors(dt) {
     if (this._driverDoorAutoCloseTimer > 0) {
       this._driverDoorAutoCloseTimer -= Math.max(0, Number(dt) || 0);
@@ -277,6 +303,7 @@ export class DrivableVehicle {
         this.bodyGroup.rotation.x += (targetRoll - this.bodyGroup.rotation.x) * Math.min(1, dt * 6);
       }
     }
+    this.updateTurret(dt);
     this.suspension.animateWheels(this.wheels, this.speed, dt);
     this.suspension.animateKickstand(this.kickstand, this.speed, dt);
     this.updateDoors(dt);
@@ -345,6 +372,8 @@ export class DrivableVehicle {
       this.z
     );
     this.group.rotation.y = this.heading;
+    if (this.bodyGroup) this.bodyGroup.scale.y = this.crushed ? 0.45 : 1;
+    this.applyTurretTransform();
     if (!this.sinking) {
       if (hasTerrainGrade(this.map)) {
         this.group.rotation.order = "YXZ";

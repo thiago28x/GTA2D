@@ -10,6 +10,8 @@ import { BOAT_OVERBOARD, BOAT_OVERBOARD_DURATION } from "./boat-takeover.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
 import { intersectRayBox } from "./weapons.js";
+
+export const CAPTURE_FINE_PER_STAR = 25;
 import { getRandomRoadsideSpawn } from "./island-math.js";
 import { findCivicRespawn } from "./civic-respawn.js";
 import { authoredResprayGarage, resprayGarage } from "./pay-n-spray-location.js";
@@ -130,7 +132,8 @@ function roadAlignedHeading(spawn, target) {
 }
 
 function garageArrestProtection(map) {
-  const garages = extractGaragesFromMap(map);
+  // A home driveway is not a public safe zone for nearby pedestrians.
+  const garages = extractGaragesFromMap(map, { includeProperties: false });
   const respray = resprayGarage(map);
   const building = authoredResprayGarage(map);
   return (p) => {
@@ -191,9 +194,17 @@ export class Police {
     this.roads = this.graph.lanes.flatMap((l) => l.samples);
   }
 
+  // Instant five stars (stealing / firing a tank).
+  reportMax(p) {
+    this.report(p, RESPONSE.at(-1)[0] - p.law.points);
+  }
+
   onVehicleEnter(p, vehicle, approach, wasTraffic, waterPilotWasDown = false) {
     if (vehicle.pursuitCruiser === "parked") vehicle.pursuitCruiser = "taken";
-    if (isPoliceVehicle(vehicle.modelId)) {
+    if (vehicle.modelId === "tank" && vehicle.ownerId !== p.id) {
+      // Stealing a tank is a five-star event; driving your own is not.
+      this.reportMax(p);
+    } else if (isPoliceVehicle(vehicle.modelId)) {
       const targetStars = Math.min(p.law.stars + 2, RESPONSE.length);
       this.report(p, RESPONSE[targetStars - 1][0] - p.law.points);
     } else if (wasTraffic) {
@@ -266,7 +277,7 @@ export class Police {
     // busted/wasted loses half. Banked points/level are never touched.
     this.room.settleCrimeCase?.(p, outcome, p.law.stars);
     const captured = outcome !== "ESCAPED";
-    const fine = captured ? Math.min(p.money || 0, 25 * p.law.stars) : 0;
+    const fine = captured ? Math.min(p.money || 0, CAPTURE_FINE_PER_STAR * p.law.stars) : 0;
     const respawns = p.law.respawns + Number(captured);
     p.law = { ...newCase(), outcome, notice: 2.8, grace: captured ? 3 : 0, respawns };
     if (fine) this.room.issueFine(p, fine, outcome);

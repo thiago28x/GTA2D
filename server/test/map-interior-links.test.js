@@ -19,7 +19,7 @@ test("Map 1 editor and client/server resolve the same doors on the authored exte
     .filter(d=>linkedType(d.type));
   expect(visible).toEqual(runtime);
   expect(runtime.map(d=>d.type)).toContain("gatorGals");
-  expect(runtime.map(d=>d.type)).toContain("travis_motorhome_70s");
+  expect(runtime.map(d=>d.type)).toContain("trailer_gulfstream");
   expect(runtime.map(d=>d.type)).toContain("jake_blue_stilt");
   for(const door of runtime){
     const anchor=buildingAnchors.find(a=>a.id===door.buildingId);
@@ -28,11 +28,13 @@ test("Map 1 editor and client/server resolve the same doors on the authored exte
   }
   const story = deriveDoors(buildIslandStaticLayout({map:withTravisOpeningAssets(map)}).buildingAnchors)
     .filter(d=>linkedType(d.type));
-  expect(story).toEqual(runtime);
+  // The live story substitutes Travis’s motorhome at the same immutable lot.
+  expect(story.find(d=>d.buildingId==="vk-lot-3")?.type).toBe("travis_motorhome_70s");
+  expect(story.filter(d=>d.buildingId!=="vk-lot-3")).toEqual(runtime.filter(d=>d.buildingId!=="vk-lot-3"));
 });
 
 test("placing, saving, and restoring a matching exterior preserves its interior and transform",()=>{
-  for (const type of [...Object.keys(HOME_INTERIOR_PLANS),"jake_blue_stilt","travis_motorhome_70s","gatorGals"]) {
+  for (const type of [...Object.keys(HOME_INTERIOR_PLANS),"jake_blue_stilt","travis_motorhome_70s","trailer_gulfstream","gatorGals"]) {
     const assetType="house:"+type;
     const added={id:"link-example",source:"added",name:"Example",category:"building",
       assetType,pos:[44,0,-18],rotY:Math.PI*.38,scale:1.15,seed:2501};
@@ -46,4 +48,4 @@ test("placing, saving, and restoring a matching exterior preserves its interior 
     expect(canLinkInteriorType(generic,type)).toBe(false);
     expect(deriveDoors([generic])).toEqual([]);
   }
-});
+}, 15000);

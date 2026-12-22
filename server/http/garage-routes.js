@@ -11,6 +11,7 @@ function errorStatus(code) {
   switch (code) {
     case "INSUFFICIENT_FUNDS":
       return 402;
+    case "PROPERTY_DEED_REQUIRED":
     case "GARAGE_NOT_OWNED":
       return 403;
     case "VEHICLE_NOT_FOUND":
@@ -19,6 +20,7 @@ function errorStatus(code) {
       return 404;
     case "VEHICLE_SYNCING":
     case "VEHICLE_ALREADY_SPAWNED":
+    case "PRICE_CHANGED":
     case "IDEMPOTENCY_CONFLICT":
     case "SPAWN_BLOCKED":
     case "NO_ACTIVE_ROOM":
@@ -45,6 +47,14 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
   return async function handleGarageRoutes(req, url, cors) {
     const path = url.pathname;
     const method = req.method;
+
+    // Presence only: joining the world should not reconcile cars or load the full shop catalog.
+    if (method === "GET" && path === "/api/garages/home-access") {
+      const a = await requireAuth(req, cors);
+      if (a.res) return a.res;
+      const deeds = await store.listGaragePropertyDeeds(a.user.id);
+      return json({ propertyIds: deeds.map(d => d.id) }, 200, { ...cors, "Cache-Control": "private, no-store" });
+    }
 
     // GET /api/vehicles — list owned vehicles, authored garages/dealerships, and catalogs
     if (method === "GET" && path === "/api/vehicles") {
@@ -73,6 +83,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
         playerId: a.user.id,
         dealershipId,
         paint: body.value.paint,
+        expectedCash:body.value.expectedCash,
         driveAway: body.value.driveAway === true || undefined,
         modelId,
         garageId,

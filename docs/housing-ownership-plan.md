@@ -1,6 +1,6 @@
 # Housing ownership, HEAT and personal garages
 
-**Status:** Design only. Purchase implementation is not authorized yet. Vice Homes must remain browse-only; no changes to cash, HEAT, deeds, garage access, or existing saved games until implementation is explicitly requested.
+**Status:** Implementation authorized for dev and local playtest on 2026-12-22. Production purchases remain disabled until manual playtest and separate deployment approval. The design below distinguishes confirmed decisions, the pre-implementation baseline and hypotheses from actual implementation.
 
 **Decisions confirmed:** 2026-12-22. Initial scope: Map 1 (Vice Key). The model catalog remains available for browsing across all regions.
 
@@ -18,13 +18,13 @@
 
 ## 2. Current code and economy baseline
 
-Read against dev at `dd40225` (2026-12-22). These are existing behaviors, not new features.
+Original audit against dev at `dd40225` (2026-12-22), updated against pulled dev `c87bb66` for the live taxi contract. These were pre-implementation behaviors, not the current housing changes.
 
 | System | Current behavior | Reference |
 |---|---|---|
 | Vice Homes | 41 model listings, rendered photo thumbnails, search/type/price filters, favorites and detail pages; no buying. The displayed $4,500–$2.25M catalog values are relative model estimates, not server purchase quotes. | `shared/home-listings.js`, `game3d/real-estate-app.js`, `game3d/dockside-phone.js` |
 | Game cash | New accounts start at $500. Three live dealer cars cost $400, $1,200, $3,500. An owned car purchase debits cash and reserves a garage slot. Paid/owned upgrades and paint survive garage recovery. | `server/db/accounts-store.js`, `shared/vehicle-ownership.js`, `server/services/vehicle-ownership-service.js`, `server/db/vehicles-store.js` |
-| Mission earnings | On-time repeatable taxi fare: $350; late: half. Other story rewards are commonly $300–$800, with one-time and debt-settlement conditions. Do not assume all mission rewards repeat. | `data/missions/story-workshop.json`, `server/services/mission-service.js` |
+| Mission earnings | Mrs. Alvarez’s live repeatable taxi fare: $400 on time; Marta’s $350 fare is first-clear only. Other story rewards are commonly $300–$800, with one-time and debt-settlement conditions. Do not assume all mission rewards repeat. | `data/missions/contracts.json`, `data/missions/story-workshop.json`, `server/services/mission-service.js` |
 | HEAT | Each UTC date provides 10 HEAT from login/game connection/wallet access; jobs do not currently award HEAT. Pack sizes: 200/$1.99, 500/$4.99, 1,200/$9.99, 2,800/$19.99 USD. | `server/db/heat.js`, `server/services/heat-payments.js`, [HEAT guide](heat.md) |
 | Premium decals/neons/vinyls | 300/500/800 HEAT respectively. Entitlements are permanent account unlocks, not vehicle-specific ownership. Compatibility and owned entitlements are checked on the server when equipping. | `server/services/heat-catalog.js`, `server/http/shop-routes.js`, `server/db/customs.js`, `auto-shop/catalog.js` |
 | Garages | Vice Key has exactly one enabled authored garage, `vk-public-garage-1`, public with capacity 4 per owner. As of the audit, 68 placed residential model objects and zero configured home garages; visual doors/bays are not functional storage. | `data/island-maps/vice-key-1.json`, `shared/vehicle-ownership.js`, `game3d/garage-ui.js` |
@@ -45,7 +45,7 @@ Use a separate authored transaction-price table keyed by real property/address, 
 | Better suburban / prestige homes | Additional cash, tuned from earnings and location | Select expensive prestige listings can require HEAT | Actual verified bays/parking only |
 | Premium mansion / estate | Higher cash requirement, tune by property | Start testing 1,200–2,800 HEAT | Actual verified bays; no imaginary slots |
 
-At $350 per on-time taxi fare, $6k–$8k is about 18–23 fares from zero **before** car purchases, repairs, food, mission income, and existing cash. This is arithmetic, not a measurement of elapsed play or session count. Record net cash earned over real Map 1 sessions, including costs, failed or late jobs, and repeatable vs one-time mission rewards. Compare casual and regular free players; adjust target prices or job earnings rather than blindly multiplying the original catalog prices.
+At the actual $400 repeatable live taxi fare, $6k–$8k is about 15–20 gross fares from zero **before** car purchases, repairs, food, mission income, and existing cash. This is arithmetic, not a measurement of elapsed play or session count. Record net cash earned over real Map 1 sessions, including costs, failed or late jobs, and repeatable vs one-time mission rewards. Compare casual and regular free players; adjust target prices or job earnings rather than blindly multiplying the original catalog prices.
 
 At the current 10 HEAT/day login drip, 1,200–2,800 HEAT means 120–280 claimed days from zero if nothing is spent on other unlocks. Paid packs accelerate this; they must never be a prerequisite. Decide whether later gameplay achievements should also award HEAT only after observing progression. Do not change the HEAT earning rate in this task or quietly inflate car prices to fund housing.
 
@@ -109,3 +109,39 @@ Required tests:
 - Real Map 1 door, driveway and spawn checks, including angled/raised homes and disconnected clients. Story and shop door regressions. Desktop and mobile UI check; only existing browse behavior when buying disabled.
 
 See also [economy roadmap Phase 4](mmo-economy-and-online-features-plan.md#phase-4--houses-and-player-property), [lifestyle backlog](todo-lifestyle-mechanics.md), [HEAT and Afterhours documentation](heat.md).
+
+## 8. Dev playtest handoff (2026-12-22)
+
+Purchases are deliberately **off by default**. Start/restart the local PostgreSQL-backed dev server with the explicit local-only switch (use a free port if the current server is still running):
+
+```sh
+HOUSING_PLAYTEST=1 bun run dev 5186
+```
+
+The current Map 1 deed ladder (server-authored prices; edit eligible address prices from Map Editor, then explicitly Save File):
+
+| Address | Cash | HEAT | Additional car bays |
+|---|---:|---:|---:|
+| Oyster Mill Trailer (story) | No purchase | 0 | 1 |
+| 18 Juniper Cove Crescent (Gulfstream) | $7,000 | 0 | 1 |
+| 52 Aster Coast Road (Palm Bend) | $12,000 | 0 | 1 |
+| 14 Inlet House Lane (Coral Split) | $13,500 | 0 | 1 |
+| 84 Aster Coast Road (Biscayne) | $15,000 | 0 | 1 |
+| 28 Seagrape Crescent (Suncoast) | $16,500 | 0 | 1 |
+| 11 Frangipani Drive (Jacaranda) | $18,000 | 0 | 2 |
+| 17 Frangipani Drive (Cypress) | $23,000 | 0 | 2 |
+| 23 Frangipani Drive (Kingfisher) | $32,000 | 1,200 | 2 |
+| 96 Aster Coast Road (Buttonwood) | $42,000 | 1,800 | 2 |
+
+The authored map presently has no mansion placements. They remain model previews instead of fictitious sale addresses. Maximum presently configured storage with all ten deeds is 18 (4 public + 14 property slots); two-bay cash-only homes remain available independent of HEAT. Both editor save routes reject an established property ID being removed, repurposed or blocked. An intentional removal requires an explicit migration preserving every deed and reserved car. See [Economy balance audit](economy-balance-audit.md) for wider price recommendations.
+
+Open `http://localhost:5186/landing.html` in a local browser, sign in to a local development account, and open Phone → Homes → available addresses. Premium playtest spending must be drawn from earned/admin-granted/test-mode HEAT only; it is disabled with live Stripe credentials or a wallet with live/unclassified paid orders or outstanding reversals. The regular production server remains disabled even if that variable is accidentally set, because the route additionally requires a direct loopback dev server and a local durable database. Do not use a real Stripe charge for this playtest. Local offline/story-only memory sessions are browse-only.
+
+Manual checklist:
+1. Play the story through Pay Redban, then verify the Oyster Mill deed and fifth total slot. Existing eligible story players should see the same on reconnect, without paying or receiving duplicate grants.
+2. From a regular/free player's point of view, estimate net cash retained in 4–6 substantial sessions. At the $400 live repeatable fare, a $7,000 starter is 17.5 gross fares (18 whole fares from zero). Four completed fares per session yield $1,600 gross; example costs of one $20 meal and a $100 service leave $1,480 before other expenses. Five such sessions net $7,400; this is a scenario, not observed playtime.
+3. Buy a cash home, buy a second home and confirm the total capacity grows by each verified driveway/bay count. Select the purchased garage when buying a car, retrieve/drive/store/recall it, then reconnect. A second account should have no access to the first account's garage, even at the same exterior.
+4. Try buying a premium home on a test-only wallet; verify the confirmation charges both currencies exactly once and displays the new garage access. Try a duplicate purchase, a full bay, and insufficient funds.
+5. Open **Admin → Economy** and compare the actual dealer stickers, model values, cash/HEAT house prices, repeatable earnings, upgrades, meal/date/service sinks and other catalog rows. Use the recommendations as playtest hypotheses, not as already-measured progression. The initial housing pass retained other prices; the subsequent [balance pass](mmo-economy-balance.md) adjusts dealer offers, parts and one entry HEAT decal while keeping mission, ordinary item, paid pack and property prices intact.
+
+Do not activate production purchasing or real-money premium deeds until playtest approval and a deliberate refund/dispute policy. The developer payment/refund gate protects testing; it is not a final production policy. Unplaced mansion models remain previews until real addresses, walkable interiors and safe storage anchors exist.

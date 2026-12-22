@@ -109,6 +109,9 @@ export function sanitizeInput(raw) {
     jump: Boolean(raw?.jump),
     horn: Boolean(raw?.horn),
     azimuth,
+    ...(Number.isFinite(raw?.turret) ? {
+      turret: Math.max(-Math.PI * 2, Math.min(Math.PI * 2, raw.turret)),
+    } : {}),
   };
 }
 

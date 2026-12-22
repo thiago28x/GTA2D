@@ -68,6 +68,7 @@ export class Combat {
         heading: v.heading,
         halfW: v.spec.width / 2 || 0.9,
         halfD: v.spec.length / 2 || 1.85,
+        ref: v,
       });
     }
     for (const c of colliders) {
@@ -77,6 +78,7 @@ export class Combat {
   }
 
   attack(p, { weaponId, heading }) {
+    if (weaponId === "tankCannon") return this.fireTankCannon(p, heading);
     if (
       typeof weaponId !== "string" ||
       !Object.hasOwn(WEAPONS_BY_ID, weaponId) ||
@@ -121,6 +123,35 @@ export class Combat {
     return true;
   }
 
+  // Tank main gun: not a loadout weapon. Validates the driver really is in
+  // a tank, enforces the ~2s reload, and launches a server rocket from the
+  // muzzle along the authoritative turret heading.
+  fireTankCannon(p, heading) {
+    if (!Number.isFinite(heading) || p.mode === PLAYER_MODE.SWIMMING) return false;
+    const v = p.vehicleId ? this.room.vehicles.get(p.vehicleId) : null;
+    if (!v || v.modelId !== "tank" || v.driverId !== p.id || v.damage?.exploded) return false;
+    if (this.time < (p.tankCannonReadyAt || 0)) return false;
+    p.tankCannonReadyAt = this.time + 2000;
+    const aim = Number.isFinite(v.turretHeading) ? v.turretHeading : heading;
+    const dir = { x: Math.sin(aim), z: Math.cos(aim) };
+    const origin = { x: v.x + dir.x * 3.4, z: v.z + dir.z * 3.4 };
+    this.rockets.push({
+      weaponId: "tankCannon", origin, dir, heading: aim,
+      speed: 55, range: 120, damage: 1400, splashRadius: 7, knockback: 14,
+      p, ...origin,
+    });
+    // Firing a tank cannon in the city is a five-star event, owned or not.
+    this.room.police.reportMax ? this.room.police.reportMax(p) : this.room.police.report(p, 70);
+    for (const n of this.room.police.people.npcs) {
+      const d = Math.hypot(n.x - p.x, n.z - p.z);
+      if (!n.dead && !n.companionClaim && d > 0 && d < 26 && n.routineId !== "police_patrol" &&
+          !n.inVehicle && !n.dispatched) {
+        n.reaction = { type: "panic", timer: 3.4, dirX: (n.x - p.x) / d, dirZ: (n.z - p.z) / d };
+      }
+    }
+    return true;
+  }
+
   // Shot-down exposed rider falls off; the vehicle loses its driver and
   // coasts to a stop (bikes tip over). The body is a normal dead NPC with
   // the ejection fall animation, so every client sees the same fall.
@@ -157,7 +188,7 @@ export class Combat {
     return body;
   }
 
-  apply(p, hits, gunshot = false) {
+  apply(p, hits, gunshot = false, blast = false) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
       if (targetType === "player") {
@@ -199,7 +230,7 @@ export class Combat {
         if (!ref || ref.state === VEHICLE_STATE.WRECKED || ref.damage?.exploded) continue;
         if (ref.damage) {
           const wasBurning = ref.damage.stage === "burning";
-          applyDirectDamage(ref, damage);
+          applyDirectDamage(ref, damage, { isBlast: blast });
           if (!wasBurning && ref.damage.stage === "burning") {
             this.room.bumpStat?.(p, "explosionsCaused");
           }
@@ -264,7 +295,7 @@ export class Combat {
       if (!impact && r.range > 0) return true;
       this.room.bumpStat?.(r.p, "explosionsCaused");
       this.room.police.report(r.p, WANTED_POINTS.explosion);
-      this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback));
+      this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback), false, true);
       return false;
     });
   }

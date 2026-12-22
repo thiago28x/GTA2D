@@ -1,3 +1,4 @@
+import { STREET_CASH_DAILY_CAP, STREET_CASH_COOLDOWN_MS, STREET_CASH_WINDOW_MS } from "../../shared/economy-balance.js";
 import { DEFAULT_REGION_ID } from "../../shared/regions.js";
 import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
@@ -8,6 +9,28 @@ import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
+
+function cashPickupAllowance(rows, amount, meta, now) {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100 ||
+      typeof meta?.pickupId !== "string" || !meta.pickupId || typeof meta?.regionId !== "string" || !meta.regionId) {
+    return {ok:false,error:"INVALID_PICKUP"};
+  }
+  let spent=0, earliest=Infinity, latest=-Infinity;
+  for (const row of rows) {
+    const at=Number(new Date(row.createdAt));
+    if (!Number.isFinite(at) || at <= now-STREET_CASH_WINDOW_MS) continue;
+    spent+=Math.max(0,Number(row.deltaMoney)||0);
+    earliest=Math.min(earliest,at);
+    let prior=row.meta;
+    if(typeof prior==="string"){try{prior=JSON.parse(prior);}catch{prior=null;}}
+    if (prior?.pickupId === meta.pickupId && (!prior.regionId || prior.regionId === meta.regionId)) latest=Math.max(latest,at);
+  }
+  if (latest+STREET_CASH_COOLDOWN_MS > now)
+    return {ok:false,error:"PICKUP_COOLDOWN",respawnAt:latest+STREET_CASH_COOLDOWN_MS};
+  if (spent+amount > STREET_CASH_DAILY_CAP)
+    return {ok:false,error:"PICKUP_DAILY_LIMIT",respawnAt:earliest+STREET_CASH_WINDOW_MS};
+  return null;
+}
 
 class MemoryStore {
   constructor() {
@@ -124,6 +147,12 @@ class MemoryStore {
         money: player.money,
         itemQuantity: itemId ? (inv.get(itemId) || 0) : null,
       };
+    }
+
+    if (reason === "pickup_money") {
+      const rows=Array.from(this.ledger.values()).filter(row=>row.playerId===playerId && row.reason===reason);
+      const denied=cashPickupAllowance(rows,deltaMoney,meta,Date.now());
+      if(denied)return denied;
     }
 
     const nextMoney = player.money + deltaMoney;
@@ -473,6 +502,17 @@ class PostgresStore {
           itemQuantity = itemRows.length ? Number(itemRows[0].quantity) : 0;
         }
         return { ok: true, idempotentReplay: true, money: curMoney, itemQuantity };
+      }
+
+      // The player row lock covers the rolling allowance across all room/server
+      // instances. Unlike a room-local spawn epoch, these receipts survive restart.
+      if (reason === "pickup_money") {
+        const [{ now }] = await tx`SELECT clock_timestamp() AS now`;
+        const rows=await tx`SELECT created_at AS "createdAt",delta_money AS "deltaMoney",meta
+          FROM economy_ledger WHERE player_id=${playerId} AND reason='pickup_money'
+          AND created_at > ${new Date(Number(new Date(now))-STREET_CASH_WINDOW_MS)}`;
+        const denied=cashPickupAllowance(rows,deltaMoney,meta,Number(new Date(now)));
+        if(denied)return denied;
       }
 
       const nextMoney = curMoney + deltaMoney;

@@ -1,4 +1,6 @@
+import { listProperties, isPropertyPlacement } from "./property-catalog.js";
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
+import { vehicleRetailPrice } from "./economy-balance.js";
 import { MOONLIGHT, MOONLIGHT_WING, MOONLIGHT_WING_UPGRADE } from "./moonlight.js";
 import { AFTERHOURS_STREET_PARTS } from "./afterhours-street-parts.js";
 import { AFTERHOURS_DECALS, NO_AFTERHOURS_DECAL } from "./afterhours-decals.js";
@@ -141,7 +143,7 @@ export const DEALERSHIP_CATALOG = Object.freeze([
   Object.freeze({
     modelId: "redHatchback",
     name: VEHICLE_SPECS.redHatchback?.name || "Folkswagen Gulf",
-    price: 400,
+    price: vehicleRetailPrice(VEHICLE_SPECS.redHatchback.price),
     defaultPaint: "#161922",
     kind: "car",
     description: "Reliable Vice Key hatchback. Easy to park and cheap to insure.",
@@ -149,7 +151,7 @@ export const DEALERSHIP_CATALOG = Object.freeze([
   Object.freeze({
     modelId: "classicMuscle",
     name: VEHICLE_SPECS.classicMuscle?.name || "Camero SS",
-    price: 1200,
+    price: vehicleRetailPrice(VEHICLE_SPECS.classicMuscle.price),
     defaultPaint: "#e77036",
     kind: "car",
     description: "Classic V8 muscle coupe ready for Afterhours upgrades.",
@@ -157,12 +159,12 @@ export const DEALERSHIP_CATALOG = Object.freeze([
   Object.freeze({
     modelId: "r34Skyline",
     name: VEHICLE_SPECS.r34Skyline?.name || "Skyline R34",
-    price: 3500,
+    price: vehicleRetailPrice(VEHICLE_SPECS.r34Skyline.price),
     defaultPaint: "#35a4ef",
     kind: "car",
     description: "AWD street tuner with crisp handling.",
   }),
-]);
+].filter(entry=>Number.isSafeInteger(entry.price)&&entry.price>0));
 
 export const DEALERSHIP_BY_MODEL = Object.freeze(
   Object.fromEntries(DEALERSHIP_CATALOG.map((c) => [c.modelId, c]))
@@ -226,11 +228,13 @@ export function extractCustomsFromMap(map) {
   });
 }
 
-export function extractGaragesFromMap(map) {
+export function extractGaragesFromMap(map, { includeProperties = true } = {}) {
+  // A residential driveway is an owner-only garage. Never expose an older
+  // manual garage record on the same placement as a second route to access.
   const garages = [];
   const objects = Array.isArray(map?.objects) ? map.objects : [];
   for (const obj of objects) {
-    if (!obj || obj.deleted || !obj.garage?.enabled) continue;
+    if (!obj || obj.deleted || !obj.garage?.enabled || isPropertyPlacement(map.regionId, obj.id)) continue;
     const cfg = normalizeGarageConfig(obj.garage);
     if (!cfg) continue;
     const door = localOffsetToWorld(obj, cfg.doorOffset);
@@ -247,6 +251,9 @@ export function extractGaragesFromMap(map) {
       spawnHeading: rotY + cfg.spawnHeadingOffset,
       garage: cfg,
     });
+  }
+  if (includeProperties) {
+    for (const p of listProperties(map)) garages.push(p.garagePoint);
   }
   return garages;
 }

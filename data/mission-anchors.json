@@ -8,7 +8,12 @@
     "BAIT_SHOP": {
       "x": 54,
       "z": -25,
-      "radius": 6
+      "radius": 6,
+      "parkingBox": {
+        "width": 2.57,
+        "length": 4.24,
+        "heading": 2.921
+      }
     },
     "TAXI_DEPOT": {
       "x": 125.392,
@@ -76,9 +81,14 @@
       "radius": 4
     },
     "MARINA_LOAD": {
-      "x": -7.39,
-      "z": -27.51,
-      "radius": 4.2
+      "x": -9.29,
+      "z": -31.19,
+      "radius": 3.6,
+      "parkingBox": {
+        "width": 2.57,
+        "length": 4.24,
+        "heading": 0
+      }
     }
   }
 }

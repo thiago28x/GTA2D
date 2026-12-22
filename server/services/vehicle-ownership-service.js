@@ -148,7 +148,7 @@ export function createVehicleOwnershipService({
 
     async getPlayerGarageState(playerId, regionId = "vice-key-1") {
       const map = mapForState(playerId, regionId);
-      const [vehicles, ownedGarages] = await Promise.all([
+      const [vehicles, ownedGarages, deeds] = await Promise.all([
         withLock(`player:${playerId}`, async () => {
           const list = await store.listOwnedVehicles(playerId);
           const ctx = resolveLiveContext(playerId);
@@ -158,23 +158,32 @@ export function createVehicleOwnershipService({
           return result;
         }),
         store.listPlayerGarages(playerId),
+        store.listGaragePropertyDeeds(playerId),
       ]);
-      const garages = extractGaragesFromMap(map).map((g) => ({
-        ...g,
-        hasAccess: !g.garage.buyable || ownedGarages.includes(g.id),
-      }));
+      const reservations = new Map();
+      for (const car of vehicles) reservations.set(car.garageId, (reservations.get(car.garageId) || 0) + 1);
+      const garageAccess = new Set(ownedGarages);
+      const ownedDeeds = new Map(deeds.map(d => [d.id, d]));
+      const garages = extractGaragesFromMap(map).map((g) => {
+        const reserved = reservations.get(g.id) || 0;
+        const deed = ownedDeeds.get(g.propertyId);
+        const hasAccess = g.propertyId ? deed?.garage_id === g.id
+          : !g.garage.buyable || garageAccess.has(g.id);
+        const cfg = deed && hasAccess ? { ...g.garage, capacity: Number(deed.capacity) } : g.garage;
+        return { ...g, garage:cfg, hasAccess, reserved, free: Math.max(0, cfg.capacity - reserved) };
+      });
       const dealerships = extractDealershipsFromMap(map);
       return {
         regionId: map?.regionId || regionId,
         vehicles,
         customsEnabled: !!store.sql,
-        ownedGarages,
+        ownedGarages: garages.filter(g => g.hasAccess && g.garage.buyable).map(g => g.id),
         garages,
         dealerships,
       };
     },
 
-    async buyFromDealership({ playerId, dealershipId, modelId, garageId, clientKey, paint, driveAway }) {
+    async buyFromDealership({ playerId, dealershipId, modelId, garageId, clientKey, paint, driveAway, expectedCash }) {
       if (!clientKey || typeof clientKey !== "string" || !VALID_CLIENT_KEY.test(clientKey)) {
         return { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" };
       }
@@ -206,15 +215,15 @@ export function createVehicleOwnershipService({
         : (garages.find((g) => !g.garage.buyable && canGarageStoreKind(g.garage, entry.kind)) || garages[0]);
       if (!targetGarage) return { ok: false, error: "GARAGE_NOT_FOUND" };
 
-      const hasAccess = await store.hasGarageAccess(playerId, targetGarage.id, targetGarage.garage);
-      if (!hasAccess) return { ok: false, error: "GARAGE_NOT_OWNED" };
+      const garageConfig = await store.getAccessibleGarageConfig(playerId, targetGarage.id, targetGarage.garage);
+      if (!garageConfig) return { ok: false, error: "GARAGE_NOT_OWNED" };
       if (!canGarageStoreKind(targetGarage.garage, entry.kind)) {
         return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind: entry.kind };
       }
 
       const requestFingerprint = JSON.stringify({
         dealershipId: dealership.id,
-        paint, driveAway,
+        paint, driveAway, expectedCash,
         modelId: entry.modelId,
         garageId: targetGarage.id,
       });
@@ -223,10 +232,10 @@ export function createVehicleOwnershipService({
         const res = await store.buyVehicle({
           playerId,
           modelId: entry.modelId,
-          price: entry.price,
+          price: entry.price, expectedCash,
           paint: paint ?? entry.defaultPaint,
           garageId: targetGarage.id,
-          garageConfig: targetGarage.garage,
+          garageConfig,
           clientKey,
           requestFingerprint,
         });
@@ -250,6 +259,7 @@ export function createVehicleOwnershipService({
 
       const garage = extractGaragesFromMap(ctx.room.map).find((g) => g.id === garageId);
       if (!garage) return { ok: false, error: "GARAGE_NOT_FOUND" };
+      if (garage.propertyId) return { ok: false, error: "PROPERTY_DEED_REQUIRED" };
       if (!garage.garage.buyable) return { ok: false, error: "GARAGE_PUBLIC" };
 
       const dist = Math.hypot(ctx.player.x - garage.x, ctx.player.z - garage.z);
@@ -288,8 +298,8 @@ export function createVehicleOwnershipService({
       const garage = shop || extractGaragesFromMap(ctx.room.map).find((g) => g.id === garageId);
       if (!garage) return { ok: false, error: "GARAGE_NOT_FOUND" };
 
-      const hasAccess = shop || await store.hasGarageAccess(playerId, garage.id, garage.garage);
-      if (!hasAccess) return { ok: false, error: "GARAGE_NOT_OWNED" };
+      const garageConfig = shop || await store.getAccessibleGarageConfig(playerId, garage.id, garage.garage);
+      if (!garageConfig) return { ok: false, error: "GARAGE_NOT_OWNED" };
 
       const dist = Math.hypot(ctx.player.x - garage.x, ctx.player.z - garage.z);
       if (dist > GARAGE_INTERACT_RADIUS) {
@@ -351,8 +361,8 @@ export function createVehicleOwnershipService({
       const garage = extractGaragesFromMap(ctx.room.map).find((g) => g.id === garageId);
       if (!garage) return { ok: false, error: "GARAGE_NOT_FOUND" };
 
-      const hasAccess = await store.hasGarageAccess(playerId, garage.id, garage.garage);
-      if (!hasAccess) return { ok: false, error: "GARAGE_NOT_OWNED" };
+      const garageConfig = await store.getAccessibleGarageConfig(playerId, garage.id, garage.garage);
+      if (!garageConfig) return { ok: false, error: "GARAGE_NOT_OWNED" };
 
       const dist = Math.hypot(ctx.player.x - garage.x, ctx.player.z - garage.z);
       if (dist > GARAGE_INTERACT_RADIUS) {
@@ -398,8 +408,8 @@ export function createVehicleOwnershipService({
       const garage = extractGaragesFromMap(ctx.room.map).find((g) => g.id === garageId);
       if (!garage) return { ok: false, error: "GARAGE_NOT_FOUND" };
 
-      const hasAccess = await store.hasGarageAccess(playerId, garage.id, garage.garage);
-      if (!hasAccess) return { ok: false, error: "GARAGE_NOT_OWNED" };
+      const garageConfig = await store.getAccessibleGarageConfig(playerId, garage.id, garage.garage);
+      if (!garageConfig) return { ok: false, error: "GARAGE_NOT_OWNED" };
 
       const dist = Math.hypot(ctx.player.x - garage.x, ctx.player.z - garage.z);
       if (dist > GARAGE_INTERACT_RADIUS) {
@@ -440,7 +450,7 @@ export function createVehicleOwnershipService({
             return { ok: true, vehicle: saved };
           }
           const stored = await store.storeOwnedVehicle({
-            playerId, vehicleId, garageId: garage.id, garageConfig: garage.garage,
+            playerId, vehicleId, garageId: garage.id, garageConfig,
             connectionId: ctx.connectionId, roomId: ctx.roomId, serverInstanceId,
           });
           if (stored.ok) ctx.room.despawnOwnedVehicle(vehicleId);

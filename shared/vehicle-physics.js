@@ -154,12 +154,13 @@ export function isVehicleInWater(x, z, map = null) {
  * Returns true if a vehicle circle at (x, z) is on drivable land/bridge
  * (unless allowWater is true) and free of static solids.
  */
-export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null, { allowWater = false } = {}) {
+export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null, { allowWater = false, crushSmallProps = false } = {}) {
   if (!allowWater && !isOnLandOrBridge(x, z, boundsMargin, map)) return false;
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
     if (!c) continue;
-    if ((c.halfW ?? 0) < MIN_HARD_COLLIDER_EXTENT && (c.halfD ?? 0) < MIN_HARD_COLLIDER_EXTENT) {
+    const extent = crushSmallProps ? 0.55 : MIN_HARD_COLLIDER_EXTENT;
+    if ((c.halfW ?? 0) < extent && (c.halfD ?? 0) < extent) {
       continue;
     }
     if (computeVehicleStaticOverlap(x, z, radius, c)) return false;
@@ -501,10 +502,14 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   // Responsive arcade steering (plus fun handbrake powerslide boost when turning + braking)
   const midSpeed = (startSpeed + state.speed) * 0.5;
-  if (Math.abs(midSpeed) > 0.2) {
-    const speedFactor = Math.min(1, Math.abs(midSpeed) / 5.2);
+  const isTank = spec?.id === "tank";
+  if (Math.abs(midSpeed) > 0.2 || (isTank && steer !== 0)) {
+    // Tracks: a tank pivots in place (~0.7 rad/s) instead of needing speed.
+    const speedFactor = isTank
+      ? Math.max(0.54, Math.min(1, Math.abs(midSpeed) / 5.2))
+      : Math.min(1, Math.abs(midSpeed) / 5.2);
     const driftBoost = input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1.0;
-    const dir = midSpeed >= 0 ? 1 : -1;
+    const dir = isTank && Math.abs(midSpeed) <= 0.2 ? 1 : midSpeed >= 0 ? 1 : -1;
     // Soften small analog corrections at speed while keeping hard turns
     // available. Keyboard and handbrake turns retain their full range.
     const fast = clamp((Math.abs(midSpeed) - 7) / 18, 0, 1);
@@ -582,6 +587,8 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (!c) continue;
+      // Tank tracks roll straight over small props (poles, fence posts).
+      if (spec?.id === "tank" && (c.halfW ?? 0) < 0.55 && (c.halfD ?? 0) < 0.55) continue;
       // Brush past thin streetlamp poles without stopping the car
       if ((c.halfW ?? 0) < MIN_HARD_COLLIDER_EXTENT && (c.halfD ?? 0) < MIN_HARD_COLLIDER_EXTENT) {
         const poleHit = computeCircleAabbOverlap(nextX, nextZ, radius * 0.55, c);

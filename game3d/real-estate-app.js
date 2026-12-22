@@ -1,7 +1,12 @@
+import { createPropertyMarket } from "./property-market.js";
 import { gameText } from "./game-ui-locale.js";
 import { HOME_LISTINGS, HOME_LISTING_TYPES, findHomeListings, homeListingImage } from "../shared/home-listings.js";
 
 const copy = {
+  estimate: ["Model estimate","Estimativa do modelo","Valor estimado","Stima modello"],
+  catalog: ["Model catalog", "Catálogo de modelos", "Catálogo de modelos", "Catalogo modelli"],
+  guide: ["Model estimates are not sale prices.", "As estimativas não são preços de venda.", "Los valores estimados no son precios de venta.", "Le stime non sono prezzi di vendita."],
+  viewAddresses:["View listed addresses","Ver endereços anunciados","Ver direcciones anunciadas","Vedi indirizzi in vendita"],
   search: ["Search homes, features or islands", "Buscar casas, detalhes ou ilhas", "Buscar casas, detalles o islas", "Cerca case, caratteristiche o isole"],
   all: ["All home types", "Todos os tipos", "Todos los tipos", "Tutti i tipi di casa"],
   trailer: ["Manufactured & RV", "Pré-fabricadas e trailers", "Prefabricadas y caravanas", "Prefabbricate e camper"],
@@ -25,8 +30,9 @@ const copy = {
   results: ["homes", "imóveis", "viviendas", "case"],
 };
 
-export function createRealEstateApp({ locale, profileId, el, button, icon }) {
-  const index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
+export function createRealEstateApp({ locale: initialLocale, profileId, el, button, icon, propertyService }) {
+  let locale = initialLocale;
+  let index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
   const t = (key) => copy[key][index];
   const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const storage = "tv-vice-homes-saved-v1:" + (profileId ?? "local");
@@ -50,10 +56,12 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   const controls = el("div", "vice-homes-controls");
   const makeSelect = (label, options) => {
     const select = el("select", "");
+    select.dataset.copyKey = label;
     select.setAttribute("aria-label", t(label));
     for (const [value, key] of options) {
       const option = el("option", "", t(key));
       option.value = value;
+      option.dataset.copyKey = key;
       select.append(option);
     }
     return select;
@@ -62,15 +70,18 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   const sort = makeSelect("sort", [["featured", "featured"], ["asc", "asc"], ["desc", "desc"]]);
   const onlySaved = button("vice-homes-saved", "");
   onlySaved.setAttribute("aria-pressed", "false");
-  onlySaved.append(icon("heart"), el("span", "", t("saved")));
+  const onlySavedLabel = el("span", "", t("saved"));
+  onlySaved.append(icon("heart"), onlySavedLabel);
   controls.append(type, sort, onlySaved);
   filters.append(searchWrap, controls);
   const summary = el("div", "vice-homes-summary");
   const count = el("strong", "");
   count.setAttribute("role", "status");
-  summary.append(count, el("span", "", t("forSale")));
+  const summaryLabel = el("span", "", t("catalog"));
+  summary.append(count, summaryLabel);
   const grid = el("div", "vice-homes-grid");
-  listView.append(filters, summary, grid, el("p", "vice-homes-disclaimer", t("browse")));
+  const disclaimer = el("p", "vice-homes-disclaimer", t(propertyService ? "guide" : "browse"));
+  listView.append(filters, summary, grid, disclaimer);
   const detail = el("article", "vice-homes-detail");
   detail.hidden = true;
   root.append(listView, detail);
@@ -80,6 +91,16 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   let savedOnly = false;
   let scrollTop = 0;
   let lastCardId = null;
+  const market = propertyService ? createPropertyMarket({ el, button, locale, client:propertyService,
+    onView(tab) {
+      selected = null;
+      detail.hidden = true;
+      listView.hidden = tab !== "models";
+      if (!listView.hidden) renderListings();
+      scrollRoot?.scrollTo(0, 0);
+    },
+  }) : null;
+  if (market) root.prepend(market.nav, market.panel);
 
   function photo(home, showBadge) {
     const wrap = el("span", "vice-homes-photo");
@@ -96,7 +117,7 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
     }, { once: true });
     img.src = homeListingImage(home.id);
     wrap.append(img);
-    if (showBadge) wrap.append(el("span", "vice-homes-sale-tag", t("forSale")));
+    if (showBadge) wrap.append(el("span", "vice-homes-sale-tag", t("estimate")));
     return wrap;
   }
 
@@ -149,7 +170,7 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   }
 
   function openListing(home) {
-    scrollTop = scrollRoot?.scrollTop || 0;
+    if (!selected) scrollTop = scrollRoot?.scrollTop || 0;
     selected = home;
     lastCardId = home.id;
     listView.hidden = true;
@@ -159,15 +180,21 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
     back.onclick = backToListings;
     const picture = el("div", "vice-homes-detail-photo");
     picture.append(photo(home, false), heart(home));
-    detail.replaceChildren(back, picture, el("p", "vice-homes-overline", `${t("forSale")} · ${t("asking")}`),
+    detail.replaceChildren(back, picture, el("p", "vice-homes-overline", t("estimate")),
       el("strong", "vice-homes-price", dollars.format(home.price)), el("h3", "", home.name),
       el("p", "vice-homes-meta", `${t(home.type)} · ${home.area || t("model")}`),
-      el("p", "vice-homes-description", gameText(home.description, locale)), el("p", "vice-homes-disclaimer", t("browse")));
+      el("p", "vice-homes-description", gameText(home.description, locale)), el("p", "vice-homes-disclaimer", t(market ? "guide" : "browse")));
+    if (market?.hasModel(home.id)) {
+      const addresses = button("vice-property-route", t("viewAddresses"));
+      addresses.onclick = () => market.showModel(home.id);
+      detail.append(addresses);
+    }
     scrollRoot?.scrollTo(0, 0);
     back.focus({ preventScroll: true });
   }
 
   function backToListings() {
+    if (market?.back()) return true;
     if (!selected) return false;
     selected = null;
     detail.hidden = true;
@@ -192,15 +219,34 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
     mount(body) {
       scrollRoot = body;
       body.append(root);
-      if (!selected) renderListings();
+      if (market) market.mount();
+      else if (!selected) renderListings();
       body.scrollTo(0, selected ? 0 : scrollTop);
     },
     unmount() {
       if (!scrollRoot) return;
       if (!selected) scrollTop = scrollRoot.scrollTop;
+      market?.unmount();
       root.remove();
       scrollRoot = null;
     },
     backToListings,
+    refreshStatus: () => market?.onResume(),
+    setLanguage(next) {
+      locale = next;
+      index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
+      search.placeholder = t("search");
+      search.setAttribute("aria-label", t("search"));
+      for (const select of [type, sort]) {
+        select.setAttribute("aria-label", t(select.dataset.copyKey));
+        for (const option of select.options) option.textContent = t(option.dataset.copyKey);
+      }
+      onlySavedLabel.textContent = t("saved");
+      summaryLabel.textContent = t("catalog");
+      market?.setLanguage(next);
+      disclaimer.textContent = t(market ? "guide" : "browse");
+      if (selected) openListing(selected);
+      else renderListings();
+    },
   };
 }

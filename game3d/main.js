@@ -1,4 +1,4 @@
-import { gameText as t, GAME_LANGUAGE } from "./game-ui-locale.js";
+import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
@@ -41,6 +41,7 @@ import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { mountVersionBanner } from "./version-banner.js";
 import { MissionHUD } from "./mission-ui.js";
+import { propertyClient } from "./property-market.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
 import { updateNamedNpcRoutines } from "./named-npc-routine.js";
@@ -109,6 +110,7 @@ import { NpcRenderer } from "./npc-renderer.js";
 import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
 import { NIGHT_WORKER_LINE_EVENT } from "../shared/night-workers.js";
 import { hasHighNpcVoice, playNpcVoice } from "./npc-traffic-voice.js";
+import { installUiClickSounds, playUiClick } from "./ui-sfx.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
 import {
   WEAPONS,
@@ -444,6 +446,25 @@ function applyHudSettings() {
   }
 }
 applyHudSettings();
+
+// Language picker: switches the whole game in place, no page refresh.
+// setGameLanguage updates future text + saved choice and notifies panels
+// that render their own copy; translateGameMarkup re-translates what is
+// already on screen (from remembered source text / reverse lookup).
+const languageSelect = document.getElementById("languageSelect");
+if (languageSelect) {
+  languageSelect.value = GAME_LANGUAGE;
+  languageSelect.addEventListener("change", () => {
+    setGameLanguage(languageSelect.value);
+    languageSelect.value = GAME_LANGUAGE;
+    translateGameMarkup(document.body);
+    applyDrawDistance(drawDistance.preset);
+    applyGraphicsQuality();
+    updatePeoplePanel();
+    if (!document.getElementById("friendsPanel").hidden) friendsPanel.refresh();
+    if (!document.getElementById("leaderboardPanel").hidden) loadLeaderboard(authUser?.username);
+  });
+}
 for (const [key, input] of Object.entries(hudToggleInputs)) {
   if (!input) continue;
   input.addEventListener("change", () => {
@@ -479,6 +500,24 @@ const washes = foamLocations(regionMap);
 const garageLocation = resprayGarage(regionMap);
 const authoredCustoms = extractCustomsFromMap(regionMap);
 const authoredGarages = extractGaragesFromMap(regionMap);
+// Never put private garage prompts on every home. Rights are checked again by
+// the server on each action, and active rights survive a disabled storefront.
+let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
+let housingAccessRequest = 0;
+async function refreshHomeGarageAccess() {
+  const request = ++housingAccessRequest;
+  const token = getToken();
+  if (!token || urlParams.get("offline") === "1" || !authUser?.id || authUser.isImpersonation ||
+      !authoredGarages.some(g => g.propertyId)) return;
+  try {
+    const res = await fetch(API_URL+"/api/garages/home-access", { cache:"no-store", headers:{ Authorization:"Bearer "+token } });
+    if (!res.ok) return;
+    const { propertyIds } = await res.json();
+    if (request !== housingAccessRequest || !Array.isArray(propertyIds)) return;
+    const owned = new Set(propertyIds);
+    accessibleGarages = authoredGarages.filter(g => !g.propertyId || owned.has(g.propertyId));
+  } catch { /* Reconnect, tab focus, or the next purchase retries the same read. */ }
+}
 const authoredDealerships = extractDealershipsFromMap(regionMap);
 const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
@@ -564,6 +603,8 @@ let lastUsedVehicle = null;
 setLoadProgress(70, "Spawning your character...");
 await nextFrame();
 const authUser = window.__AUTH__?.user || null;
+window.addEventListener("focus", refreshHomeGarageAccess);
+window.addEventListener("vice-housing-changed", refreshHomeGarageAccess);
 let profileMoney = authUser?.money ?? 0;
 let currentLookValue = authUser?.playerMesh || null;
 const player = new UserPlayer({
@@ -834,7 +875,7 @@ companionSpotRing.visible=false;
 renderer.scene.add(companionSpotRing);
 let raceFinish = null;
 const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
-const docksideLoader = inDocksidePlaytest
+const docksideLoader = activeRegionId === DOCKSIDE_REGION
   ? new DocksideLoader(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap)) : null;
 const crimeUi = new CrimeUI();
 
@@ -993,7 +1034,7 @@ function interiorPrompt() {
 }
 
 function toggleInteriorInteraction(preferCloserVehicle = false) {
-  if (npcUi.advanceDialogue()) return true;
+  if (sfxDialogueAdvance()) return true;
   if (interiorState) {
     const prompt = interiorPrompt();
     if (!prompt) return true;
@@ -1048,17 +1089,15 @@ const companionUi = createCompanionUi({
       let priority = Infinity, nearest = Infinity;
       let carProblem;
       for (const n of policeView.people) {
-        if (n.dead || (n.pose !== "beckon" && n.pose !== "reject")) continue;
+        if (n.dead || !n.companionId || (n.pose !== "beckon" && n.pose !== "reject")) continue;
         const dist = Math.hypot(n.x-car.x,n.z-car.z);
         if (dist > COMPANION_PICKUP.radius) continue;
         carProblem ??= companionCarProblem(car,regionMap) ?? false;
         let problem = null;
         if (n.companionBusy) problem = "unavailable";
-        else if (!n.companionId && n.pose === "beckon") problem = "street_only";
         else if (carProblem) problem = carProblem;
-        else if (!n.companionId || n.pose !== "beckon") continue;
         else if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed) problem = "pull_over";
-        const rank = !problem ? 0 : n.companionId ? 1 : 2;
+        const rank = problem ? 1 : 0;
         if (rank < priority || (rank === priority && dist < nearest)) {
           candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, problem};
           priority = rank;
@@ -1111,6 +1150,21 @@ const npcUi = new NpcUI({
   onDialogueOpen: () => docksidePhone.closeForDialogue(),
 });
 const docksidePhone = createDocksidePhone({
+  propertyService: authUser?.id && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest && !authUser.isImpersonation
+    ? propertyClient({
+      apiUrl: API_URL, getToken, regionId: activeRegionId,
+      onPurchase({ money, heat }) {
+        if (Number.isFinite(money)) { profileMoney=money; updateProfilePanel(); }
+        const value=document.getElementById("profileHeat");
+        if (value && Number.isFinite(heat)) value.textContent=heat.toLocaleString("en-US");
+        window.dispatchEvent(new Event("vice-housing-changed"));
+      },
+      onWaypoint(p) {
+        if (p.regionId !== activeRegionId) return;
+        mapWaypoint={x:p.x,z:p.z,name:p.name};
+        docksidePhone.close();
+      },
+    }) : null,
   onNewMessage: () => {
     // Silent while an NPC dialogue is open; the offer pops after it closes.
     if (sfxVolume <= 0 || npcUi.dialogueOpen) return;
@@ -1420,6 +1474,8 @@ function applyMissionState(state, notify = false) {
       rideLine.id !== missionState?.storyReaction?.id) {
     npcUi.showRideLine(rideLine);
   }
+  if (notify && state?.chapter?.trailer?.id && state.chapter.trailer.id !== missionState?.chapter?.trailer?.id)
+    void refreshHomeGarageAccess();
   missionState = state;
   if (storyCrossing) storyCrossing.hidden = state?.chapter?.debtDue !== 0 ||
     !state?.catalog?.some((mission) => mission.id === "leave_vice_key" && mission.completed === true);
@@ -1562,6 +1618,12 @@ const net = new NetClient({
       pendingInteriorDoor = null;
       pendingInteriorExit = false;
     }
+    if (msg.inside && msg.visitId === interiorState?.visitId && msg.property &&
+        interiorState.property?.access !== msg.property.access) {
+      interiorState.property = msg.property;
+      const prefix = t(msg.property.access === "owner" ? "Your home" : "Open house tour");
+      showPickupToast(prefix + " · " + msg.property.name);
+    }
   },
   onResprayResult(msg) {
     if (msg.phase === "repair") {
@@ -1588,6 +1650,7 @@ const net = new NetClient({
     }
     updateArmorHud(msg.armor);
     if (!msg.ok) {
+      if (msg.code === "PICKUP_DAILY_LIMIT") showPickupToast("Street cash limit reached. Try a job instead.");
       if (msg.respawnAt) pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
       return;
     }
@@ -1702,6 +1765,8 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    void refreshHomeGarageAccess();
+    docksidePhone.refreshProperties();
     versionBanner.observe(msg.serverRelease);
     companionUi.reset();
     worldVehicles.motionClock.reset(msg.tickRate);
@@ -2025,9 +2090,10 @@ function nearestAuthoredVehicleSpot() {
       best = { mode: "dealership", spot: d, dist };
     }
   }
-  for (const g of authoredGarages) {
+  for (const g of accessibleGarages) {
+    const radius = g.propertyId && !player.isInVehicle ? Math.min(3.5, g.radius) : g.radius;
     const dist = Math.hypot(player.x - g.x, player.z - g.z);
-    if (dist <= g.radius && (!best || dist < best.dist)) {
+    if (dist <= radius && (!best || dist < best.dist)) {
       best = { mode: "garage", spot: g, dist };
     }
   }
@@ -2139,6 +2205,7 @@ for (const tab of settingsTabs) {
     else if (event.key === "End") nextIndex = settingsTabs.length - 1;
     else return;
     event.preventDefault();
+    sfxUiClick("tab");
     activateSettingsTab(settingsTabs[nextIndex], true);
   });
 }
@@ -2155,6 +2222,8 @@ const FOOT_CONTROLS_HINT =
   "WASD: Move • Space: Jump • LMB: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F: Enter vehicle • E: Interact / Talk • P: Contacts • C: Chat • RMB Drag: Orbit";
 const DRIVEBY_CONTROLS_HINT =
   "WASD / Arrows: Drive • LMB: Drive-By Shoot • R: Reload • Tab / Q / 1-0: Weapons • Space: Brake • F: Exit";
+const TANK_CONTROLS_HINT =
+  "WASD / Arrows: Drive • Mouse: Aim Turret • LMB: Fire Cannon • Space: Brake • F: Exit Tank";
 const VEHICLE_CONTROLS_HINT =
   "WASD / Arrows: Drive • Space: Brake • H: Horn • F: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
 const SEAPLANE_CONTROLS_HINT =
@@ -2163,7 +2232,8 @@ const HELICOPTER_CONTROLS_HINT =
   "Shift: Ascend • Space: Descend / Land • W / S: Pitch • A / D: Yaw • F: Exit • M: Map View";
 
 function updateControlsHud() {
-  const canShootInVeh = player.isDriveByVehicle;
+  const inTank = player.isInVehicle && player.vehicle?.carId === "tank";
+  const canShootInVeh = player.isDriveByVehicle || inTank;
   const isSeaplane = player.isInVehicle && player.vehicle?.carId === "seaplane";
   const isHelicopter = player.isInVehicle && player.vehicle?.carId === "helicopter";
   if (controlsHint) {
@@ -2179,9 +2249,11 @@ function updateControlsHud() {
         ? HELICOPTER_CONTROLS_HINT
         : isSeaplane
           ? SEAPLANE_CONTROLS_HINT
-          : canShootInVeh
-            ? DRIVEBY_CONTROLS_HINT
-            : VEHICLE_CONTROLS_HINT);
+          : inTank
+            ? TANK_CONTROLS_HINT
+            : canShootInVeh
+              ? DRIVEBY_CONTROLS_HINT
+              : VEHICLE_CONTROLS_HINT);
   }
   if (isTouchDevice) {
     const inVehicle = player.isInVehicle;
@@ -2650,6 +2722,8 @@ const sfxState = {
   scrapeCooldown: 0,
   stepTimer: 0,
   stepSide: 1,
+  wasJumping: false,
+  fallSpeed: 0,
   reverseBeepTimer: 0,
   brakeWasHeld: false,
   horn: null,
@@ -3129,8 +3203,52 @@ function sfxFootstep(running) {
     dur: 0.07, vol: running ? 0.045 : 0.028, freq: 380 + sfxState.stepSide * 45, freqEnd: 150,
   });
 }
-function sfxUiClick() {
-  sfxTone({ type: "triangle", f0: 660, f1: 520, dur: 0.05, vol: 0.032 });
+// Every UI press sounds through here: plain buttons, tabs, toggles,
+// close/back, denied (disabled), sliders, selects, menu open/close and
+// the mechanical weapon-swap click-clack. See ui-sfx.js for the recipes
+// and the page-wide listener that feeds them.
+function sfxUiClick(kind = "click") {
+  if (!ensureAudio() || sfxVolume <= 0) return;
+  playUiClick(audioCtx, sfxMaster, kind);
+}
+function sfxWeaponSwitch(changed) {
+  sfxUiClick(changed ? "weapon" : "weaponSame");
+}
+// Jump: short fake-speech effort grunt (same engine as NPC voices) over a
+// cloth whoosh. Landing: foot thud, plus a grunt only on a hard fall.
+function sfxJump() {
+  sfxNoise({ dur: 0.16, vol: 0.035, filterType: "bandpass", freq: 700, freqEnd: 1500, q: 1.1 });
+  if (canPlayNpcVoice()) {
+    playNpcVoice(audioCtx, sfxMaster,
+      { cue: "jump", npcId: authUser?.id ?? "player" }, 0);
+  }
+}
+function sfxLand(fallSpeed = 6) {
+  const hard = Math.min(1, Math.max(0, (fallSpeed - 6) / 7));
+  sfxNoise({ dur: 0.09 + hard * 0.06, vol: 0.055 + hard * 0.06, freq: 340, freqEnd: 130 });
+  sfxTone({ type: "sine", f0: 105, f1: 52, dur: 0.1 + hard * 0.05, vol: 0.05 + hard * 0.05 });
+  if (hard > 0.25 && canPlayNpcVoice()) {
+    playNpcVoice(audioCtx, sfxMaster,
+      { cue: "land", npcId: authUser?.id ?? "player" }, 0);
+  }
+}
+// Advancing NPC dialogue speaks the next line in fake speech; closing it
+// just clicks. Returns false when no conversation is open.
+function sfxDialogueAdvance() {
+  const talk = npcUi.conversation;
+  if (!talk) return false;
+  const hadNextLine = Boolean(talk.remaining?.length);
+  if (!npcUi.advanceDialogue()) return false;
+  if (hadNextLine) {
+    sfxNpcVoice({
+      cue: "companion",
+      npcId: talk.npcId ?? talk.card?.id ?? talk.card?.npcId,
+      presetId: talk.card?.bodyPreset ?? talk.card?.presetId,
+    });
+  } else {
+    sfxUiClick("back");
+  }
+  return true;
 }
 let nextNpcVoiceAt = 0;
 let lastGreeting = null;
@@ -3266,6 +3384,16 @@ function updateSfx(dt, controls) {
   };
   sfxState.crashCooldown = Math.max(0, sfxState.crashCooldown - dt);
   sfxState.scrapeCooldown = Math.max(0, sfxState.scrapeCooldown - dt);
+
+  // Landing thud when a jump (or fall in jump physics) reaches the ground.
+  if (player.isJumping) {
+    sfxState.wasJumping = true;
+    sfxState.fallSpeed = Math.max(0, -player.jumpVy);
+  } else if (sfxState.wasJumping) {
+    sfxState.wasJumping = false;
+    if (!player.isInVehicle && !player.isSwimming) sfxLand(sfxState.fallSpeed);
+    sfxState.fallSpeed = 0;
+  }
 
   const vehicle = player.isInVehicle ? player.vehicle : null;
   if (vehicle && !vehicle.engineLocked) {
@@ -3482,7 +3610,6 @@ function updateSfx(dt, controls) {
     const output = wrap.querySelector("#sfxVolumeValue");
     slider.value = String(Math.round(sfxVolume * 100));
     output.value = `${Math.round(sfxVolume * 100)}%`;
-    let lastTick = 0;
     slider.addEventListener("input", () => {
       sfxVolume = Number(slider.value) / 100;
       output.value = `${slider.value}%`;
@@ -3490,11 +3617,7 @@ function updateSfx(dt, controls) {
       if (sfxMaster && audioCtx) {
         sfxMaster.gain.setTargetAtTime(sfxVolume, audioCtx.currentTime, 0.03);
       }
-      const t = performance.now();
-      if (sfxVolume > 0 && t - lastTick > 140) {
-        lastTick = t;
-        sfxUiClick();
-      }
+      // Drag ticks come from the page-wide UI listener below.
     });
 
     const musicWrap = document.createElement("div");
@@ -3560,11 +3683,17 @@ window.addEventListener("pageshow", () => {
   syncAudioWithTabState();
 });
 musicToggle.addEventListener("click", () => setMusicEnabled(!musicEnabled));
-document.addEventListener("click", (e) => {
-  if (e.target?.closest?.("button")) sfxUiClick();
-});
-document.addEventListener("change", (e) => {
-  if (e.target?.tagName === "SELECT") sfxUiClick();
+// All menus and buttons click: capture phase, so handlers that stop
+// propagation cannot silence them, and non-button controls (tabs, links,
+// toggles, tappable cards, sliders, selects) are covered too. Gameplay
+// hold buttons keep their own sounds; weapon slots clack on select, so
+// only a locked (disabled) slot sounds here, as a denied thock.
+installUiClickSounds(sfxUiClick, {
+  skip: (el) =>
+    el.id === "mobileFire" || el.id === "mobileBrake" ||
+    el.id === "mobileHorn" || el.id === "mobileAscend" ||
+    ((el.classList?.contains("weapon-hud-slot") ||
+      el.classList?.contains("weapon-wheel-slot")) && !el.disabled),
 });
 
 function playVehicleSound(kind = "bump", intensity = 1.0) {
@@ -3702,6 +3831,7 @@ if (weaponSlotsEl) {
   }
 }
 
+let tankCannonReadyAt = 0;
 function updateWeaponHud() {
   const weapon = WEAPONS_BY_ID[loadout.selected];
   const ammo = getAmmo(loadout, loadout.selected);
@@ -3740,7 +3870,9 @@ function updateWeaponHud() {
       weaponReloadFillEl.style.width = "0%";
       if (weaponStatusEl) {
         if (player.isInVehicle) {
-          if (player.isDriveByVehicle) {
+          if (player.vehicle?.carId === "tank") {
+            weaponStatusEl.textContent = t(performance.now() < tankCannonReadyAt ? "RELOADING..." : "CANNON READY");
+          } else if (player.isDriveByVehicle) {
             weaponStatusEl.textContent = t(isDriveByWeapon(loadout.selected)
               ? "DRIVE-BY READY"
               : "USE PISTOL / MAGNUM / SMG");
@@ -3766,7 +3898,11 @@ const weaponWheel = new WeaponWheelUI({
   enabled: () => !interiorState,
   selected: loadout.selected,
   getAmmo: (id) => getAmmo(loadout, id),
-  onSelect: (weaponId) => {
+  onOpen: () => sfxUiClick("menuOpen"),
+  onClose: () => sfxUiClick("menuClose"),
+  onSelect: (weaponId, changed) => {
+    // Click-clack for HUD clicks, wheel picks and 1-0 hotkeys alike.
+    sfxWeaponSwitch(changed);
     selectWeapon(loadout, weaponId);
     player.setEquippedWeapon(weaponId);
     if (reloadState && reloadState.weaponId !== weaponId) {
@@ -3845,7 +3981,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
   return targets;
 }
 
-function applyCombatHits(hits) {
+function applyCombatHits(hits, blast = false) {
   let anyHit = false;
   let hitVehicle = false;
 
@@ -3857,7 +3993,7 @@ function applyCombatHits(hits) {
     } else if (hit.targetType === "vehicle" && hit.ref) {
       hitVehicle = true;
       const veh = hit.ref;
-      applyDirectDamage(veh, hit.damage);
+      applyDirectDamage(veh, hit.damage, { isBlast: blast });
       damageVfx.triggerCollisionSparks(hit.point?.x ?? veh.x, hit.point?.z ?? veh.z, 0.75);
       veh.suspension?.triggerImpact?.(0.55);
     }
@@ -3956,11 +4092,45 @@ function getPointerAimHeading() {
   return Math.atan2(dx, dz);
 }
 
+const inTank = () => player.isInVehicle && player.vehicle?.carId === "tank";
+
+function fireTankCannon() {
+  const vehicle = player.vehicle;
+  const now = performance.now();
+  if (now < tankCannonReadyAt || vehicle.damage?.exploded) return false;
+  tankCannonReadyAt = now + 2000;
+  const aim = vehicle.turretHeading ?? vehicle.heading;
+  const dir = { x: Math.sin(aim), z: Math.cos(aim) };
+  const origin = { x: vehicle.x + dir.x * 3.4, z: vehicle.z + dir.z * 3.4 };
+  net.sendAttack("tankCannon", aim);
+  vehicle.turretRecoil = 1;
+  vehicle.bumpVx = (vehicle.bumpVx || 0) - dir.x * 2.4;
+  vehicle.bumpVz = (vehicle.bumpVz || 0) - dir.z * 2.4;
+  playWeaponSound("rpg", "shot");
+  playVehicleSound("explosion", 0.65);
+  shootingFx.addCameraShake(1.1);
+  const groundY = vehicle.group?.position.y ?? 0;
+  shootingFx.spawnRocket(
+    { weaponId: "tankCannon", origin, dir, heading: aim, speed: 55, range: 120,
+      damage: 1400, splashRadius: 7, knockback: 14 },
+    { x: origin.x, y: groundY + 1.5, z: origin.z },
+    (impact, proj) => {
+      playExplosionSound();
+      const splashHits = resolveExplosion(
+        impact, proj.splashRadius, proj.damage,
+        buildCombatTargets(vehicle.id), proj.knockback);
+      applyCombatHits(splashHits, true);
+    });
+  updateWeaponHud();
+  return true;
+}
+
 function attemptFire() {
   if (captureUntil) return;
   if (interiorState) return false; // holstered indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen || paintGarage?.active) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
+  if (inTank()) return fireTankCannon();
   if (reloadState) return false;
 
   const weaponId = loadout.selected;
@@ -4040,7 +4210,7 @@ function attemptFire() {
         buildCombatTargets(null),
         proj.knockback
       );
-      applyCombatHits(splashHits);
+      applyCombatHits(splashHits, true);
     });
   } else {
     // Hitscan firearms
@@ -4197,7 +4367,7 @@ if (isTouchDevice) {
   }
 
   bindMobileHold(mobileFireButton, () => {
-    if (interiorState || (player.isInVehicle && !player.canDriveBy())) return;
+    if (interiorState || (player.isInVehicle && !player.canDriveBy() && player.vehicle?.carId !== "tank")) return;
     const move = getCameraRelativeMoveDir(input, renderer.azimuth);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
     else if (aimAssist.lastTurn !== player.heading) aimAssist.steering = player.heading;
@@ -4209,7 +4379,7 @@ if (isTouchDevice) {
   }, () => { touchHelicopterAscending = false; });
   bindMobileHold(mobileBrakeButton, () => {
     if (player.isInVehicle) input.brake = true;
-    else player.jump();
+    else if (player.jump()) sfxJump();
   }, () => { input.brake = false; });
   bindMobileHold(mobileHornButton, () => {
     if (player.isInVehicle) { input.horn = true; sfxHornStart(); }
@@ -4398,7 +4568,7 @@ const menuLayers = [
     if (weaponWheel.hovered && weaponWheel.select(weaponWheel.hovered)) weaponWheel.close();
   } },
   { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), confirm: () => {
-    if (!npcUi.advanceDialogue()) npcUi.hideDialogue();
+    if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
 ];
 const closePassiveOverlayOrPause = () => {
@@ -4409,7 +4579,18 @@ const closePassiveOverlayOrPause = () => {
 };
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" || e.key.toLowerCase() === "e") {
-    routeMenuKey(e, menuLayers, closePassiveOverlayOrPause);
+    // Menu keys click too, except layers that already sound on their own
+    // (map, settings, weapon wheel) and dialogue confirm (fake speech).
+    const layerIndex = menuLayers.findIndex((layer) => layer.open());
+    const fallbackSounds = layerIndex === -1 &&
+      (companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible);
+    if (routeMenuKey(e, menuLayers, closePassiveOverlayOrPause) && !e.repeat) {
+      const selfSounding = layerIndex === 1 || layerIndex === 3 || layerIndex === 7 ||
+        (layerIndex === 8 && e.key.toLowerCase() === "e");
+      if (fallbackSounds || (layerIndex !== -1 && !selfSounding)) {
+        sfxUiClick(e.key === "Escape" ? "menuClose" : "confirm");
+      }
+    }
   }
 }, true);
 
@@ -4420,6 +4601,7 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (islandMap.open && k !== "m") return;
   if (k === "c" && !e.repeat) {
+    sfxUiClick(chat.isVisible ? "menuClose" : "menuOpen");
     chat.toggle();
     return;
   }
@@ -4432,7 +4614,7 @@ window.addEventListener("keydown", (e) => {
       input.brake = true;
     } else {
       e.preventDefault();
-      if (!e.repeat) player.jump();
+      if (!e.repeat && player.jump()) sfxJump();
     }
   }
   if (k === "r" && !e.repeat && (!player.isInVehicle || player.canDriveBy())) {
@@ -4517,16 +4699,17 @@ const mmOutline = renderer.overviewOutline;
 const mmCenterX = mmOutline?.x ?? 0, mmCenterZ = mmOutline?.z ?? 0;
 const mmHalfSpanX = mmOutline ? mmOutline.spanX / 2 + 32 : Math.max(165, getBridgeExtent(regionMap) + 12);
 const mmHalfSpanZ = mmOutline ? mmOutline.spanZ / 2 + 32 : Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
+const mmZoom = 1.3;
 
 // Rasterize the touch map at its closer zoom, not by enlarging the tiny desktop
 // overview. The device keeps a local, square-scale view; the one cached base
 // stays bounded even for larger regions.
-const mmTouchScale = Math.min(
+const mmTouchScale = mmZoom * Math.min(
   minimapCanvas.width / Math.min(mmHalfSpanX * 0.84, 210),
   2048 / (2 * Math.max(mmHalfSpanX, mmHalfSpanZ))
 );
-mmBase.width = isTouchDevice ? Math.ceil(2 * mmHalfSpanX * mmTouchScale) : minimapCanvas.width;
-mmBase.height = isTouchDevice ? Math.ceil(2 * mmHalfSpanZ * mmTouchScale) : minimapCanvas.height;
+mmBase.width = isTouchDevice ? Math.ceil(2 * mmHalfSpanX * mmTouchScale) : Math.ceil(minimapCanvas.width * mmZoom);
+mmBase.height = isTouchDevice ? Math.ceil(2 * mmHalfSpanZ * mmTouchScale) : Math.ceil(minimapCanvas.height * mmZoom);
 const bCtx = mmBase.getContext("2d");
 const mmScaleX = isTouchDevice ? mmTouchScale : mmBase.width / (mmHalfSpanX * 2);
 const mmScaleZ = isTouchDevice ? mmTouchScale : mmBase.height / (mmHalfSpanZ * 2);
@@ -4641,8 +4824,8 @@ const islandMap = new IslandMap({
       if (isHomeInterior(door.type)) homes.push({ x: door.x, z: door.z, name });
       else shops.push({ x: door.x, z: door.z, name });
     }
-    for (const spot of [...authoredCustoms, ...authoredDealerships, ...authoredGarages]) {
-      shops.push({ x: spot.x, z: spot.z, name: spot.label });
+    for (const spot of [...authoredCustoms, ...authoredDealerships, ...accessibleGarages]) {
+      (spot.propertyId ? homes : shops).push({ x: spot.x, z: spot.z, name: spot.label });
     }
     if (garageLocation) {
       shops.push({ ...garageLocation.approach, name: "Pay ’n Spray" });
@@ -4686,6 +4869,7 @@ const islandMap = new IslandMap({
     renderer.clampOverviewPan();
   },
   onToggle(open) {
+    sfxUiClick(open ? "menuOpen" : "menuClose");
     if (btnOverview) btnOverview.classList.toggle("active", open);
     if (open) {
       if (isTouchDevice) clearTouchMovement();
@@ -4849,6 +5033,18 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
       b.npcDriven = prevNpcDrivenB;
       if (!pair.collided) continue;
 
+      // Tank crush mirror (server does the same in resolveDrivenContacts).
+      if (activeVehicle.carId === "tank" && b.carId !== "tank" &&
+          Math.abs(activeVehicle.speed) > 2 && b.damage &&
+          b.damage.stage !== "burning" && !b.damage.exploded) {
+        applyDirectDamage(b, 99999);
+        b.crushed = true;
+        b.bumpVx = (b.bumpVx || 0) + pair.nx * 7;
+        b.bumpVz = (b.bumpVz || 0) + pair.nz * 7;
+        activeVehicle.speed *= 0.92;
+        playVehicleSound("bump", 1.6);
+      }
+
       activeVehicle.syncTransform();
       b.syncTransform?.();
 
@@ -4964,11 +5160,19 @@ function tick(now) {
   const vehicleControls = activeVehicle?.carId === "helicopter" && touchHelicopterAscending
     ? { ...input, sprint: true }
     : activeVehicle ? touchDriveInput(input, touchStick, activeVehicle.spec) : input;
-  const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
+  if (activeVehicle?.carId === "tank") {
+    activeVehicle.targetTurretHeading = isTouchDevice
+      ? (aimAssist.steering ?? activeVehicle.heading)
+      : (pointerAim.hasPointer ? getPointerAimHeading() : activeVehicle.targetTurretHeading);
+  }
+  const baseInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
       ? (paintGarage?.active || activeVehicle.washLeft ? { brake: true } : vehicleControls)
       : { ...footControls, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
+  const activeInput = activeVehicle?.carId === "tank"
+    ? { ...baseInput, turret: activeVehicle.targetTurretHeading }
+    : baseInput;
 
   if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
@@ -5301,9 +5505,9 @@ function tick(now) {
   const canFireNow =
     !captureUntil && !interiorState && !weaponWheel.isOpen && settingsOverlay.hidden &&
     !paintGarage?.active && renderer.mode !== "overview" && !player.isSwimming &&
-    (!player.isInVehicle || player.canDriveBy());
+    (!player.isInVehicle || player.canDriveBy() || inTank());
 
-  if (!canFireNow || equipped?.category === "melee") {
+  if (!canFireNow || equipped?.category === "melee" || inTank()) {
     aimAssist.preview = null;
     aimAssist.mobileLock = null;
     aimAssist.refreshAt = 0;
@@ -5320,9 +5524,13 @@ function tick(now) {
     player.setAimState({ active: false });
   }
 
-  if (canFireNow && pointerAim.fireHeld && equipped
-    && (equipped.auto || (isTouchDevice && equipped.category !== "melee" && !equipped.explosive))) {
+  if (canFireNow && pointerAim.fireHeld && (inTank() || (equipped
+    && (equipped.auto || (isTouchDevice && equipped.category !== "melee" && !equipped.explosive))))) {
     attemptFire();
+  }
+  if (inTank() && weaponStatusEl) {
+    const status = t(now < tankCannonReadyAt ? "RELOADING..." : "CANNON READY");
+    if (weaponStatusEl.textContent !== status) weaponStatusEl.textContent = status;
   }
 
   // Timed reload progress & character reload animation
