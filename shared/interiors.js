@@ -1,5 +1,10 @@
-import { WEAPONS_BY_ID } from "./weapons.js";
+import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
+import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
+import { JAKE_STILT_INTERIOR, JAKE_STILT_PRESET } from "./jake-stilt-interior.js";
+import { jakeUpperSlider } from "./stilt-house-layout.js";
+import { TRAVIS_INTERIOR, TRAVIS_MOTORHOME_ENTRY, TRAVIS_MOTORHOME_PRESET, TRAVIS_MOTORHOME_SCALE } from "./travis-interior-layout.js";
 
 // Private shops. The client predicts movement and the server replays batched inputs.
 //
@@ -53,103 +58,78 @@ const pallets = [
 export const STOCKROOM = {partitionZ,backZ,doorX,opening,partition,walls,pallets};
 const groceryRoom = Object.freeze({...INTERIOR_ROOM,depth:INTERIOR_ROOM.depth+partitionZ-backZ,centerZ:(backZ-partitionZ)/2});
 
-const barMenu = Object.freeze({
-  beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
-  rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
-});
+const barMenu = resolveMenu("bar");
+
+export function isHomeInterior(type) {
+  return type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
+}
 
 export function interiorRoom(type) {
+  if (type === JAKE_STILT_PRESET) return JAKE_STILT_INTERIOR;
+  if (type === TRAVIS_MOTORHOME_PRESET) return TRAVIS_INTERIOR;
+  if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
   if (type === "grocery") return groceryRoom;
+  if (type === "gatorGals") return GATOR_GALS_ROOM;
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
-function venue(label, x, z, special) {
+function venue(label, x, z, specialId) {
   return Object.freeze({ label, counter: Object.freeze({x,z,radius:1.65}),
-    transactions: Object.freeze({special: Object.freeze({...special,alwaysServe:true}), ...barMenu}) });
+    transactions: Object.freeze({special: ITEMS[specialId], ...barMenu}) });
 }
 
-// Each counter serves only its own catalog. Keep the cast in interior-life.js in sync.
+// Each counter serves a menu from the common items catalog (items-catalog.js).
+const homeTypes = Object.fromEntries(Object.entries(HOME_INTERIOR_PLANS).map(([key, plan]) => [key,
+  Object.freeze({ label: plan.label, kind: "home", transactions: Object.freeze({}) }),
+]));
+
 export const INTERIOR_TYPES = Object.freeze({
   grocery: Object.freeze({
     label: "Grocery",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      snack: Object.freeze({ label: "Snack", price: 10, heal: 30 }),
-      citrus: Object.freeze({ label: "Island orange", price: 4, heal: 12 }),
-      soda: Object.freeze({ label: "Chilled guava soda", price: 7, heal: 20 }),
-      loaf: Object.freeze({ label: "Fresh baked loaf", price: 16, heal: 50 }),
-    }),
+    transactions: resolveMenu("grocery"),
+  }),
+  gatorGals: Object.freeze({
+    label: "Gator Gal’s",
+    counter: Object.freeze({ x: GATOR_GALS_ROOM.counter.x, z: -1.94, radius: 1.55 }),
+    transactions: resolveMenu("gatorGals"),
   }),
   diner: Object.freeze({
     label: "Diner",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      meal: Object.freeze({ label: "Meal", price: 20, heal: "full" }),
-    }),
+    transactions: resolveMenu("diner"),
   }),
   ammuNation: Object.freeze({
     label: "Ammu-Nation",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      ...Object.fromEntries(Object.entries({
-        revolver: 180, smg: 350, shotgun: 425, rifle: 850, sniper: 1400, rpg: 2500,
-      }).map(([weaponId, price]) => [weaponId, Object.freeze({
-        label: WEAPONS_BY_ID[weaponId].name, price, weaponId,
-      })])),
-      armor: Object.freeze({ label: "Body Armor", price: 250, armor: 100 }),
-      ammo9mm: Object.freeze({
-        label: "9mm Ammo", price: 40,
-        ammo: Object.freeze([
-          Object.freeze({ weaponId: "pistol", amount: 60 }),
-          Object.freeze({ weaponId: "smg", amount: 128 }),
-        ]),
-      }),
-      magnumAmmo: Object.freeze({label:"Magnum ammo", price:35, ammo:[{weaponId:"revolver",amount:18}]}),
-      rockets: Object.freeze({label:"Rockets", price:180, ammo:[{weaponId:"rpg",amount:3}]}),
-      shells: Object.freeze({
-        label: "Shotgun Shells", price: 60,
-        ammo: Object.freeze([Object.freeze({ weaponId: "shotgun", amount: 24 })]),
-      }),
-      rifleAmmo: Object.freeze({
-        label: "Rifle Ammo", price: 90,
-        ammo: Object.freeze([
-          Object.freeze({ weaponId: "rifle", amount: 90 }),
-          Object.freeze({ weaponId: "sniper", amount: 15 }),
-        ]),
-      }),
-    }),
+    transactions: resolveMenu("ammuNation"),
   }),
   donut: Object.freeze({
     label: "glazed",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      glazedDonut: Object.freeze({ label: "Glazed Donut", price: 8, heal: 25 }),
-      coffee: Object.freeze({ label: "Coffee", price: 6, heal: 15 }),
-    }),
+    transactions: resolveMenu("donut"),
   }),
   barber: Object.freeze({
     label: "Barber",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      haircut: Object.freeze({ label: "New Look", price: 25, look: true }),
-    }),
+    transactions: resolveMenu("barber"),
   }),
   bar: Object.freeze({
     label: "Midnight Bar",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: barMenu,
   }),
-  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83, {label:"Fresh lime cooler",price:9,heal:20}),
-  neonBar: venue("Rusty Anchor", -1.7, -2.42, {label:"House ginger ale",price:8,heal:18}),
-  fishBar: venue("Snapper Jack", -.58, -1.55, {label:"Catch of the day",price:22,heal:55}),
+  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83, "limeCooler"),
+  neonBar: venue("Rusty Anchor", -1.7, -2.42, "gingerAle"),
+  fishBar: venue("Snapper Jack", -.58, -1.55, "catchOfDay"),
   surf: Object.freeze({
     label: "Surf Shop",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      sunscreen: Object.freeze({ label: "Sunscreen", price: 15, heal: 20 }),
-      beachKit: Object.freeze({ label: "Beach Day Kit", price: 35, heal: 50 }),
-    }),
+    transactions: resolveMenu("surf"),
   }),
+  ...homeTypes,
+  [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
+  [TRAVIS_MOTORHOME_PRESET]: Object.freeze({label:TRAVIS_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
 });
 
 /** A missing override preserves the building preset's automatic behavior. */
@@ -174,6 +154,7 @@ const PRESET_INTERIORS = Object.freeze({
   groceryStore: "grocery",
   sevenEleven: "grocery",
   diner: "diner",
+  gatorGals: "gatorGals",
   ammuNation: "ammuNation",
   donutShop: "donut",
   barberShop: "barber",
@@ -256,15 +237,27 @@ export function hasEnterableSign(signText) {
 
 /**
  * Which interior (if any) a building anchor opens. An authored override
- * comes first. Without one, trailers and mobile homes remain decoration.
+ * comes first if it fits the exterior. Generic trailers/mobile homes have
+ * no automatic interior.
  */
+export function canLinkInteriorType(anchor,type) {
+  if (!anchor || !Object.hasOwn(INTERIOR_TYPES,type)) return false;
+  if (type === JAKE_STILT_PRESET) return anchor.presetKey === type && anchor.platformFloorY > 0;
+  if (type === "gatorGals" || isHomeInterior(type)) return anchor.presetKey === type;
+  return true;
+}
+
 export function interiorTypeForAnchor(anchor) {
   if (!anchor) return null;
   const override = normalizeInteriorConfig(anchor.interior);
-  if (override) return override.enabled ? override.type : null;
+  if (override?.enabled === false) return null;
+  if (override && canLinkInteriorType(anchor,override.type)) return override.type;
+  if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
+  if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
   }
+  if (isHomeInterior(anchor.presetKey)) return anchor.presetKey;
   const byPreset = PRESET_INTERIORS[anchor.presetKey];
   if (byPreset) return byPreset;
   if (Object.hasOwn(BAR_LAYOUTS, anchor.archetype)) return anchor.archetype;
@@ -300,6 +293,25 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
   // Exact body extents when the layout provides them; radiusX/Z are inflated
   // lot bounds, so strip the known commercialHall inflation as a fallback.
   const scale = anchor.scale || 1;
+  if (anchor.presetKey === JAKE_STILT_PRESET) {
+    const slider = jakeUpperSlider();
+    const x = slider.x * scale, z = slider.porchZ * scale;
+    return {
+      x: anchor.x + Math.cos(rotY) * x + Math.sin(rotY) * z,
+      z: anchor.z - Math.sin(rotY) * x + Math.cos(rotY) * z,
+    };
+  }
+  if (isHomeInterior(anchor.presetKey)) {
+    const travis = anchor.presetKey === TRAVIS_MOTORHOME_PRESET;
+    const entry = travis ? TRAVIS_MOTORHOME_ENTRY : HOME_INTERIOR_PLANS[anchor.presetKey].exteriorEntry;
+    const modelScale = scale * (travis ? TRAVIS_MOTORHOME_SCALE : 1);
+    const lateral = entry.x * modelScale;
+    const dist = (entry.approachZ ?? entry.z) * modelScale + (travis ? Math.min(pad,.72) : pad);
+    return {
+      x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
+      z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
+    };
+  }
   const halfW = anchor.bodyHalfW
     ?? (anchor.archetype === "commercialHall"
       ? Math.max(0.5, (anchor.radiusX || 5) - 0.8 * scale)
@@ -351,12 +363,18 @@ export function deriveDoors(buildingAnchors = []) {
       label: INTERIOR_TYPES[type].label,
       x: point.x,
       z: point.z,
+      ...(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0
+        ? {elevY:anchor.platformFloorY, enterRadius:1.35} : {}),
       // Heading that faces the building from the doorstep / faces the street.
       heading: normalizeAngle((anchor.rotY || 0) + Math.PI),
       exitHeading: normalizeAngle(anchor.rotY || 0),
     });
   }
   return doors;
+}
+
+export function matchesInteriorDoorHeight(door, elevY = 0) {
+  return door.elevY == null || Math.abs(elevY - door.elevY) <= .24;
 }
 
 /**
@@ -366,6 +384,8 @@ export function deriveDoors(buildingAnchors = []) {
  * game3d/interior-world.js exactly.
  */
 export function interiorColliders(type) {
+  if (isHomeInterior(type)) return interiorRoom(type).colliders;
+  if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
   const hw = width / 2;

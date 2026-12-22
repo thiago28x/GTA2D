@@ -1,8 +1,32 @@
 import { INTERIOR_TYPES, BARBER_LOOKS, interiorRoom, interiorColliders } from "./interiors.js";
+import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
 import { stepPlayerOnFoot } from "./player-physics.js";
 import { NET_DEFAULTS } from "./protocol.js";
+
+export const MAKE_IT_RAIN_ACTION = "make_it_rain";
+export const MAKE_IT_RAIN_COST = 5;
+export const MAKE_IT_RAIN_COMBO_WINDOW_MS = 2400;
+
+export const MAKE_IT_RAIN_TIERS = Object.freeze([
+  Object.freeze({ minCombo: 1, multiplier: 1, label: "WARMING UP", cost: 5, color: "#5ef083" }),
+  Object.freeze({ minCombo: 3, multiplier: 2, label: "BIG SPENDER", cost: 10, color: "#56f0fc" }),
+  Object.freeze({ minCombo: 6, multiplier: 5, label: "VIP", cost: 25, color: "#ff52a8" }),
+  Object.freeze({ minCombo: 10, multiplier: 10, label: "HIGH ROLLER", cost: 50, color: "#ffd166" }),
+]);
+
+export function makeItRainTier(combo = 1) {
+  let active = MAKE_IT_RAIN_TIERS[0];
+  for (const tier of MAKE_IT_RAIN_TIERS) {
+    if (combo >= tier.minCombo) active = tier;
+  }
+  return active;
+}
+
+function isBarVenue(type) {
+  return type === "bar" || Object.hasOwn(BAR_LAYOUTS, type);
+}
 
 export function createVisit(type, doorId) {
   const enteredAt = Date.now();
@@ -59,6 +83,55 @@ export async function interactInside(store, player, message) {
   if (!visit) return fail("NOT_INSIDE");
   if (message.visitId !== visit.visitId) return fail("STALE_VISIT");
   const {actorId, action, txId} = message;
+  if (action === MAKE_IT_RAIN_ACTION) {
+    if (!isBarVenue(visit.type)) return fail("UNKNOWN_TRANSACTION");
+    const now = Date.now();
+    if (visit.busy || now - (player.lastTransactAt || 0) < 280) return fail("RATE_LIMITED");
+    if (typeof txId !== "string" || !txId || txId.length > 64) return fail("INVALID_TRANSACTION");
+    const prevCombo = visit.rainCombo;
+    const isStreak = prevCombo && (now - prevCombo.lastAt) <= MAKE_IT_RAIN_COMBO_WINDOW_MS;
+    const nextCombo = isStreak ? prevCombo.count + 1 : 1;
+    const tier = makeItRainTier(nextCombo);
+    player.lastTransactAt = now;
+    visit.busy = true;
+    try {
+      const receipt = await store.applyEconomyTx({
+        playerId: player.id,
+        idempotencyKey: "interior:" + player.id + ":" + txId,
+        reason: "interior_" + visit.type + "_make_it_rain",
+        deltaMoney: -tier.cost,
+        meta: { doorId: visit.doorId, combo: nextCombo, multiplier: tier.multiplier, tier: tier.label },
+      });
+      if (!receipt.ok) {
+        return {
+          ok: false,
+          code: receipt.error || "TX_FAILED",
+          cost: tier.cost,
+          multiplier: tier.multiplier,
+          tierLabel: tier.label,
+        };
+      }
+      player.money = receipt.money;
+      if (!receipt.idempotentReplay) {
+        visit.rainCombo = { count: nextCombo, lastAt: now };
+      }
+      return {
+        ok: true,
+        cost: tier.cost,
+        combo: nextCombo,
+        multiplier: tier.multiplier,
+        tierLabel: tier.label,
+        tierColor: tier.color,
+        comboWindowMs: MAKE_IT_RAIN_COMBO_WINDOW_MS,
+        idempotentReplay: Boolean(receipt.idempotentReplay),
+      };
+    } catch (error) {
+      console.warn("Make it rain checkout failed", error);
+      return fail("TX_FAILED");
+    } finally {
+      visit.busy = false;
+    }
+  }
   const actor = visit.cast.find(a => a.id === actorId);
   if (!actor) return fail("UNKNOWN_ACTOR");
   const catalog = INTERIOR_TYPES[visit.type].transactions;

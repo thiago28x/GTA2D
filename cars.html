@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Pixel Cars — Studio</title>
-  <link rel="icon" type="image/webp" href="../assets/brand/turbo-vice-logo.webp" />
+  <title>Turbo Vice Cars — Studio</title>
+  <link rel="icon" type="image/webp" href="./assets/brand/turbo-vice-logo.webp" />
   <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
   <meta property="og:image:type" content="image/webp">
   <meta property="og:image:width" content="394">
@@ -15,11 +15,11 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "../game3d/vendor/three.module.min.js"
+        "three": "./game3d/vendor/three.module.min.js"
       }
     }
   </script>
-  <link rel="stylesheet" href="./performance-modal.css" />
+  <link rel="stylesheet" href="./cars3d/performance-modal.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -265,6 +265,56 @@
     .palette-dot:hover { outline: 2px solid #e5d6b3; }
     .palette-dot.active { outline: 2px solid #fff; }
     .palette-note { font-size: 9px; color: #72829a; }
+    .traffic-population-modal {
+      width: min(1180px, 96vw); height: min(92vh, 980px); margin: auto; padding: 0;
+      border: 1px solid #3a4a63; border-radius: 12px; background: #101722; color: #e8eef7;
+      box-shadow: 0 24px 80px rgba(0,0,0,.6);
+    }
+    .traffic-population-modal::backdrop { background: rgba(4,8,14,.72); }
+    .traffic-population-modal[open] { display: flex; flex-direction: column; }
+    .tpm-head { display: flex; justify-content: space-between; gap: 16px; padding: 18px 22px 6px; }
+    .tpm-head h2 { font-size: 20px; margin: 0 0 4px; color: #f6c667; }
+    .tpm-sub { margin: 0; font-size: 12px; color: #9fb0c7; max-width: 760px; line-height: 1.45; }
+    .tpm-close { align-self: flex-start; background: #1b2637; color: #e8eef7; border: 1px solid #3a4a63;
+      border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 15px; }
+    .tpm-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 10px 22px 4px; font-size: 13px; color: #c6d3e6; }
+    .tpm-meta strong { color: #fff; }
+    .tpm-zones { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; }
+    .tpm-zone i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+    .tpm-controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 22px 12px;
+      font-size: 12px; color: #9fb0c7; }
+    .tpm-search { flex: 1 1 220px; background: #0b111c; color: #e8eef7; border: 1px solid #3a4a63;
+      border-radius: 8px; padding: 8px 10px; }
+    .tpm-controls select { background: #0b111c; color: #e8eef7; border: 1px solid #3a4a63;
+      border-radius: 8px; padding: 7px; margin-left: 6px; }
+    .tpm-chart { flex: 1; overflow-y: auto; padding: 0 22px 10px; }
+    .tpm-row { display: grid; grid-template-columns: 34px minmax(180px, 300px) 1fr 64px; gap: 12px;
+      align-items: center; width: 100%; padding: 4px 8px; border-radius: 7px; }
+    .tpm-row:hover { background: #1a2639; }
+    .tpm-rank { color: #72829a; font-size: 12px; text-align: right; }
+    .tpm-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left;
+      font: inherit; padding: 0; }
+    .tpm-name:hover { color: #f6c667; }
+    .tpm-name small { color: #72829a; margin-left: 8px; font-size: 11px; }
+    .tpm-bar { position: relative; height: 15px; background: #0b111c; border-radius: 4px; }
+    .tpm-bar > span { display: block; height: 100%; min-width: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); }
+    .tpm-draggable { cursor: ew-resize; touch-action: none; }
+    .tpm-draggable:hover { outline: 1px solid #3a4a63; }
+    .tpm-handle { position: absolute; top: 50%; width: 11px; height: 21px; margin-left: -5px;
+      transform: translateY(-50%); background: #e8eef7; border: 1px solid #0b111c;
+      border-radius: 4px; pointer-events: none; box-shadow: 0 1px 5px rgba(0,0,0,.55); }
+    .tpm-locked { opacity: .45; }
+    .tpm-reset { background: #1b2637; color: #e8eef7; border: 1px solid #3a4a63;
+      border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; }
+    .tpm-status { color: #8fd6a4; font-size: 12px; }
+    .tpm-value { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+    .tpm-zero { opacity: .45; }
+    .tpm-foot { padding: 8px 22px 16px; margin: 0; font-size: 11px; color: #72829a; line-height: 1.5; }
+    @media (max-width: 650px) {
+      .tpm-row { grid-template-columns: 26px minmax(120px, 1fr) 52px; }
+      .tpm-bar { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -279,6 +329,7 @@
   <aside class="panel">
     <h1>3D Pixel Cars</h1>
     <button id="btnCarPerformance" class="performance-open" type="button" aria-haspopup="dialog">Compare Vehicle Performance</button>
+    <button id="btnTrafficPopulation" class="performance-open" type="button" aria-haspopup="dialog">Map 1 Traffic Population</button>
 
     <div class="section">
       <div class="section-title">Vehicle Spawn Districts</div>
@@ -378,6 +429,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./viewer.js"></script>
+  <script type="module" src="./cars3d/viewer.js"></script>
 </body>
 </html>

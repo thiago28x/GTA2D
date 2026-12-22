@@ -3,7 +3,7 @@ import * as THREE from "../../game3d/vendor/three.module.min.js";
 
 mock.module("three", () => THREE);
 const { createGroundPad } = await import("../../buildings3d/geometry.js");
-const { updatePads, unsupportedArea, padTerrain } = await import("../../game3d/ground-pads.js");
+const { modelPadKey, padMeshes, updatePads, unsupportedArea, padTerrain } = await import("../../game3d/ground-pads.js");
 const { normalizeIslandMap } = await import("../../shared/island-map-schema.js");
 
 function square(x, z, r) {
@@ -280,3 +280,114 @@ test("Vice Key builds finite derived geometry and updates after a committed edit
   entry.deleted = false;
   expect(resolveMapGround(map)).toBe(ground);
 }, 20000);
+
+test("deleting one model pad is per instance, survives normalization and restores cleanly", () => {
+  const { root, pad } = yard();
+  const sibling = createGroundPad(2, 0.12, 3, new THREE.MeshBasicMaterial(), 1);
+  sibling.position.set(6, 0, 0);
+  root.add(sibling);
+  const pads = padMeshes(root);
+  const key = modelPadKey(pad, 0);
+  const raw = { regionId: "vice-key-1", ground: { hiddenPads: [
+    ["home-a", key], ["home-a", key], ["home-a", "unrelated"], ["", "driveway"], ["home-b", 2],
+  ] } };
+  const map = normalizeIslandMap(raw);
+  expect(map.ground.hiddenPads).toEqual([["home-a", key]]);
+  const land = [[square(0, 0, 20)]];
+  updatePads(pads, land, {}, map, false, "home-a");
+  expect(pad.visible).toBe(false);
+  expect(sibling.visible).toBe(true);
+  const next = yard();
+  expect(modelPadKey(padMeshes(next.root)[0], 0)).toBe(key);
+  updatePads([next.pad], land, {}, map, false, "home-b");
+  expect(next.pad.visible).toBe(true);
+  updatePads(pads, land, {}, normalizeIslandMap({ regionId: "vice-key-1" }), false, "home-a");
+  expect(pad.visible).toBe(true);
+  expect(sibling.visible).toBe(true);
+});
+
+test("painted pad selection skips terrain and selects the visible hardscape polygon only", async () => {
+  const { paintedPadAt } = await import("../../game3d/editor-pad-selection.js");
+  const points = [-2,-2, 2,-2, 2,2, -2,2];
+  const asphalt = { shape: "polygon", surface: "asphalt", points };
+  const concrete = { shape: "polygon", surface: "concrete", points };
+  const grass = { shape: "polygon", surface: "turf-worn", points };
+  const erase = { radius: 0.75, erase: true, points: [-1,0,1,0] };
+  expect(paintedPadAt([grass], 0, 0)).toBeNull();
+  expect(paintedPadAt([asphalt], 3, 0)).toBeNull();
+  expect(paintedPadAt([asphalt, concrete], 0, 0).stroke).toBe(concrete);
+  expect(paintedPadAt([asphalt, concrete, erase], 0, 0)).toBeNull();
+  expect(paintedPadAt([asphalt, concrete, erase], 0, 1).stroke).toBe(concrete);
+});
+
+test("removing a generated surface does not delete its owner or alter adjacent access", async () => {
+  const { resolveMapGround } = await import("../../shared/ground-resolver.js");
+  const raw = await Bun.file(new URL("../../data/island-maps/vice-key-1.json", import.meta.url)).json();
+  const base = resolveMapGround(normalizeIslandMap(raw));
+  const drive = base.driveways.find(d => d.objectId === "vk-lot-135") ?? base.driveways[0];
+  const state = normalizeIslandMap({ ...raw, ground: { ...raw.ground, hiddenPads: [[drive.objectId, drive.source]] } });
+  const result = resolveMapGround(state);
+  expect(result.patches.map(p => p.id)).toEqual(base.patches.filter(p => p.id !== drive.id).map(p => p.id));
+  expect(result.getOwner(drive.objectId)?.driveway?.id).toBe(drive.id);
+  expect(result.fences).toEqual(base.fences);
+  expect(result.validCarEntries).toEqual(base.validCarEntries);
+  expect(result.parkingPolygons).toEqual(base.parkingPolygons);
+});
+
+test("driveway continues the rotated and resized pad's exact top UVs", async () => {
+  const { drivewaySource, applyPadTopUv, cloneDrivewayMaterial } = await import("../../game3d/driveway-surface.js");
+  const { root, pad } = yard();
+  const texture = new THREE.Texture();
+  pad.material = new THREE.MeshLambertMaterial({ map:texture, color:"#c4a88d" });
+  root.position.set(8,0,5);
+  root.rotation.y = .39;
+  root.scale.setScalar(1.3);
+  const land = [[square(0,0,40)]];
+  const settings = {width:1.2, depth:1.5, x:1, z:2, setback:0};
+  updatePads(padMeshes(root),land,settings,null);
+  // Offsets are world distances; geometry dimensions are in the pad's local space.
+  const x = settings.x / root.scale.x, z = settings.z / root.scale.z;
+  const localLip = z + settings.depth * pad.userData.groundPad.depth / 2;
+  const [origin, edge, road, from] = [[x,0,z],[x,0,localLip+.15],[x,0,18],[x,0,13]].map(v => root.localToWorld(new THREE.Vector3(...v)));
+  // A smaller white prop merely touching the road is not the original pad.
+  const other = createGroundPad(.25,.15,2,new THREE.MeshLambertMaterial());
+  other.position.set(edge.x,.1,edge.z);
+  const patch = {port:[edge.x,edge.z],target:[road.x,road.z],width:3.2};
+  const source = drivewaySource(patch,[other,pad]);
+  expect(source.pad).toBe(pad);
+  const minUv = [settings.width * 10 / 4, settings.depth * 10 / 4];
+  const center = source.project(origin.x,origin.z);
+  expect(center[0]).toBeCloseTo(minUv[0],5);
+  expect(center[1]).toBeCloseTo(minUv[1],5);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute([origin.x,0,origin.z,from.x,0,from.z],3));
+  geo.setAttribute("uv",new THREE.Float32BufferAttribute([0,0,0,0],2));
+  applyPadTopUv(geo,source.project);
+  expect(geo.attributes.uv.getY(1)).toBeCloseTo(center[1] + (from.distanceTo(origin) / 1.3) / 2,5);
+  const mat = cloneDrivewayMaterial(source.material);
+  expect(mat.map).toBe(texture);
+  expect(mat.color.getHexString()).toBe("c4a88d");
+  pad.visible = false;
+  expect(drivewaySource(patch,[pad])).toBeNull();
+  pad.visible = true;
+  pad.position.set(25,0,0);
+  expect(drivewaySource(patch,[pad])).toBeNull();
+});
+
+
+test("hidden pad remembers Original across normalization without adding a connector", async () => {
+  const { resolveMapGround } = await import("../../shared/ground-resolver.js");
+  const map = await Bun.file(new URL("../../data/island-maps/vice-key-1.json", import.meta.url)).json();
+  const initial = resolveMapGround(map);
+  const drive = initial.driveways.find(p => map.objects.some(o => o.id === p.objectId));
+  const entry = map.objects.find(o => o.id === drive.objectId);
+  const settings = { mode:"hidden", width:1.3, x:.45, restoreMode:"original" };
+  const normalized = normalizeIslandMap({objects:[{id:"lot",source:"default",pad:settings}]});
+  expect(normalized.objects[0].pad).toMatchObject(settings);
+  entry.pad = normalized.objects[0].pad;
+  const hiddenOriginal = resolveMapGround(map);
+  expect(hiddenOriginal.getOwner(entry.id).driveway).toBeUndefined();
+  entry.pad = { ...entry.pad, restoreMode: undefined };
+  expect(resolveMapGround(map).getOwner(entry.id).driveway).toBeDefined();
+});
+

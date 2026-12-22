@@ -1444,8 +1444,8 @@ export const REFERENCE_CAR_SPECS = {
   // white bumpers and a whip antenna on the front fender)
   homerPinkSedan: makeCarSpec({
     id: "homerPinkSedan",
-    name: "Homer's Pink Sedan",
-    label: "61. Homer's Pink Sedan",
+    name: "Junkerolla",
+    label: "61. Junkerolla",
     width: 1.58,
     xRear: -1.88,
     xFront: 1.86,

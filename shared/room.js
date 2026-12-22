@@ -1,4 +1,5 @@
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import { buyAtShop } from "./shop-service.js";
 import { normalizePlayerMesh } from "../data/player-meshes.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
 import { createResprayCheckout } from "./respray-checkout.js";
@@ -55,6 +56,7 @@ import {
   INTERIOR_ENTER_TOLERANCE,
   INTERIOR_TYPES,
   interiorRoom,
+  matchesInteriorDoorHeight,
   deriveDoors,
 } from "./interiors.js";
 
@@ -451,6 +453,7 @@ export class GameRoom {
         (target?.storyVehicleOwner && target.storyVehicleOwner !== player.id) ||
         (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
+    const waterPilotWasDown = target?.spec?.category === "watercraft" && target.riderDead;
     const approach = { x: player.x, z: player.z };
     const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
     if (res.ok) {
@@ -458,7 +461,7 @@ export class GameRoom {
       this.grid.upsert(player.id, player.x, player.z);
 
     }
-    if (res.ok) this.police.onVehicleEnter(player, target, approach, theft);
+    if (res.ok) this.police.onVehicleEnter(player, target, approach, theft, waterPilotWasDown);
     return res;
   }
 
@@ -627,6 +630,7 @@ export class GameRoom {
         x: round2(player.x),
         z: round2(player.z),
         heading: round3(player.heading),
+        elevY: player.elevY ?? 0,
         money: player.money,
         hp: player.law.hp,
         armor: player.armor,
@@ -649,17 +653,19 @@ export class GameRoom {
     const door = this.doorsById.get(String(doorId || ""));
     if (!door) return reject("UNKNOWN_DOOR");
     const dist = Math.hypot(player.x - door.x, player.z - door.z);
-    if (dist > INTERIOR_ENTER_RADIUS + INTERIOR_ENTER_TOLERANCE) {
+    if (!matchesInteriorDoorHeight(door,player.elevY) ||
+        dist > (door.enterRadius ?? INTERIOR_ENTER_RADIUS) + INTERIOR_ENTER_TOLERANCE) {
       return reject("TOO_FAR");
     }
     player.interior = {
       ...createVisit(door.type,door.doorId),
-      returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading },
+      returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
     // Park at the doorstep: street position, checkpoint and grid all keep
     // pointing at the door while the client runs the room locally.
     player.x = door.x;
     player.z = door.z;
+    player.elevY = door.elevY ?? 0;
     player.vx = 0;
     player.vz = 0;
     player.speed = 0;
@@ -691,6 +697,7 @@ export class GameRoom {
     player.x = anchor.x;
     player.z = anchor.z;
     player.heading = anchor.heading;
+    player.elevY = anchor.elevY ?? 0;
     player.vx = 0;
     player.vz = 0;
     player.speed = 0;
@@ -870,6 +877,23 @@ export class GameRoom {
     return result;
   }
 
+  async handleShopBuy(playerId, message = {}) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
+    const anchor = this.buildingAnchors.find(a => a.id === message.anchorId);
+    const result = anchor
+      ? await buyAtShop(this.store, player, anchor, message)
+      : { ok:false, code:"NOT_A_SHOP" };
+    try {
+      player.sendFn(encodeMessage({
+        type: S2C.SHOP_RESULT, anchorId: message.anchorId ?? null,
+        itemId: message.itemId ?? null, ...result,
+        money: player.money, hp: player.law.hp, armor: player.armor,
+      }));
+    } catch {}
+    return result;
+  }
+
   async handleInteriorTransact(playerId, message = {}) {
     const player = this.players.get(playerId);
     if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
@@ -901,7 +925,9 @@ export class GameRoom {
           amount: result.amount ?? pickup?.amount ?? 0,
           weaponId: pickup?.weaponId ?? null,
           reserve: result.reserve ?? null,
-          ...(sidearmDrop && result.ok ? { mag: result.mag ?? null, grantedWeapon: result.grantedWeapon } : {}),
+          ...(result.ok && (sidearmDrop || pickup?.type === "weapon")
+            ? { mag: result.mag ?? null, grantedWeapon: result.grantedWeapon }
+            : {}),
           respawnAt: result.respawnAt ?? null,
           money: player?.money,
           hp: player?.law.hp,
@@ -954,6 +980,8 @@ export class GameRoom {
     if (state.respawnAt > now) return reply({ ok: false, code: "RESPAWNING", respawnAt: state.respawnAt });
 
     let reserve = null;
+    let mag = null;
+    let grantedWeapon = false;
     if (pickup.type === "health" && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
     if (pickup.type === "armor" && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
     if (pickup.type === "ammo") {
@@ -962,6 +990,14 @@ export class GameRoom {
       const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
       if (!weaponState) return reply({ok:false,code:"NEED_WEAPON"});
       if (weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
+    }
+    if (pickup.type === "weapon") {
+      const loadout = (player.loadout ??= playerLoadout());
+      const weapon = WEAPONS_BY_ID[pickup.weaponId];
+      const weaponState = loadout.weapons[pickup.weaponId];
+      if (weaponState && weaponState.reserve >= (weapon?.reserveMax ?? Infinity)) {
+        return reply({ ok: false, code: "FULL_AMMO" });
+      }
     }
 
     if (pickup.type === "money") {
@@ -984,6 +1020,22 @@ export class GameRoom {
       const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
       weaponState.reserve = Math.min(reserveMax, weaponState.reserve + pickup.amount);
       reserve = weaponState.reserve;
+    } else if (pickup.type === "weapon") {
+      const loadout = (player.loadout ??= playerLoadout());
+      const weapon = WEAPONS_BY_ID[pickup.weaponId];
+      const current = loadout.weapons[pickup.weaponId];
+      if (current) {
+        current.reserve = Math.min(weapon.reserveMax, current.reserve + pickup.amount);
+        reserve = current.reserve;
+      } else {
+        grantWeapon(loadout, pickup.weaponId);
+        const granted = loadout.weapons[pickup.weaponId];
+        granted.mag = Math.min(pickup.amount, weapon.magSize);
+        granted.reserve = Math.max(0, pickup.amount - granted.mag);
+        mag = granted.mag;
+        reserve = granted.reserve;
+        grantedWeapon = true;
+      }
     }
 
     this.bumpStat(player, "pickupsCollected");
@@ -1000,7 +1052,7 @@ export class GameRoom {
         other.sendFn(encodeMessage({ type: S2C.PICKUP_TAKEN, pickupId: pickup.id, respawnAt }));
       } catch {}
     }
-    return reply({ ok: true, respawnAt, reserve });
+    return reply({ ok: true, respawnAt, reserve, mag, grantedWeapon });
   }
 
   async _handleCollectibleClaim(player, collectibleId) {
@@ -1201,8 +1253,10 @@ export class GameRoom {
           resetMovement(player);
           continue;
         }
+        player.honkTimer = Math.max(0, (player.honkTimer || 0) - clampedDt);
         const colliders = this.colliderGrid.query(v.x, v.z, 10);
         advanceInputs(player, clampedDt, (input, seconds) => {
+          if (input.horn) player.honkTimer = 0.65;
           if (v.washLeft) input = { brake: true };
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
@@ -1228,6 +1282,7 @@ export class GameRoom {
           this.vehicles.grid.upsert(v.netId, v.x, v.z);
         }
       } else {
+        player.honkTimer = 0;
         const colliders = this.colliderGrid.query(player.x, player.z, 8);
         const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
         advanceInputs(player, clampedDt, (input, seconds) => {

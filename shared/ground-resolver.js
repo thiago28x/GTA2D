@@ -1,3 +1,4 @@
+import { luxuryEstateFootprint, luxuryEstateSpec } from "./luxury-estates.js";
 import { NO_QUESTIONS_STORAGE } from "./no-questions-storage.js";
 import { HUMAN_TOAST } from "./human-toast.js";
 import { REFUND_PELICAN } from "./refund-pelican.js";
@@ -6,14 +7,15 @@ import { SOFA_KING_TIRED } from "./sofa-king-tired.js";
 import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
 import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
-import { landParts } from "./island-map-schema.js";
-import { landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
+import { landParts, usesOriginalPadLayout } from "./island-map-schema.js";
+import { bridgeHeight, landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { getSidewalkSpec } from "./road-network.js";
 import { sampleWalkway } from "./island-walks.js";
 import { getHarborAsset } from "./rust-harbor.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
+import { withShopMassing } from "./shop-massing.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import { PARTIAL_OCEAN_VIEW, partialOceanViewBodyParts } from "./partial-ocean-view.js";
 import { VACANCY_ISSUES, vacancyIssuesBodyParts } from "./vacancy-issues.js";
@@ -423,14 +425,14 @@ function legacyLand(map) {
   return north.length >= 3 ? [[[...north, ...south.reverse()]]] : [];
 }
 
-function recipeFootprint(assetType, seed, scale) {
+function recipeFootprint(assetType, seed, scale, shopMassing) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) return null;
   const key = assetType.slice(6).replace(/^detailed_/, "");
   const randomType = {
     random: "bungalow", randomShop: "roadsideStand", randomCommercial: "commercialHall",
     randomStilt: "stiltHouse", randomTrailer: "mobileHome",
   }[key];
-  const recipe = PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType);
+  const recipe = withShopMassing(PRESETS[key] || generateRecipeFromSeed(seed || 1, randomType), assetType, shopMassing);
   if (!recipe) return null;
   const arch = recipe.archetype || "bungalow";
   const cfgKey = {
@@ -441,7 +443,18 @@ function recipeFootprint(assetType, seed, scale) {
   const cfg = recipe[cfgKey];
   const factor = scale * (recipe.modelScale ?? 1);
   let w = cfg?.width, d = cfg?.depth, offsetZ = 0;
+  if (recipe.beachKiosk) {
+    const { width, depth, bodyWidth, bodyDepth, bodyOffsetZ } = recipe.beachKiosk;
+    return { w: width * factor, d: depth * factor, halfW: width * factor / 2,
+      halfD: depth * factor / 2, offsetZ: 0, arch, recipe, flat: false,
+      parts: [{ x: 0, z: bodyOffsetZ * factor, halfW: bodyWidth * factor / 2, halfD: bodyDepth * factor / 2 }] };
+  }
   if (arch === "landmark" && recipe.landmark?.variant === "oceanView") [w, d] = [8.6, 4.8];
+  const estate = luxuryEstateSpec(recipe);
+  if (estate) {
+    const footprint = luxuryEstateFootprint(estate, factor);
+    return { ...footprint, w: footprint.halfW * 2, d: footprint.halfD * 2, arch, recipe, flat: false };
+  }
   if (arch === "mansion") {
     const depth = { colonial: 28, spanish: 29, modern: 30, mega: 33 }[recipe.mansion?.variant] ?? 27;
     [w, d, offsetZ] = [12, 8, 6.2 - depth / 2];
@@ -570,7 +583,7 @@ function recipeFootprint(assetType, seed, scale) {
   } else if (arch === "stiltHouse") {
     w = 6.8; d = 5.6;
   } else if (arch === "roadsideStand") {
-    w = 4.6; d = 3.6;
+    w = 4.6 + (recipe.shopMassing ? cfg.width - recipe.shopMassing.originalWidth : 0); d = 3.6;
   } else if (!w || !d) {
     w = 5.8; d = 5.4;
   }
@@ -594,7 +607,7 @@ function footprintOfEntry(entry, extra) {
     };
   }
   if (typeof assetType === "string" && assetType.startsWith("house:")) {
-    const fp = recipeFootprint(assetType, entry.seed, scale);
+    const fp = recipeFootprint(assetType, entry.seed, scale, entry.shopMassing);
     if (fp) {
       const harborLike = false;
       return { ...fp, kind: fp.flat ? "parking" : "building", color: null, harbor: harborLike, spec: null };
@@ -864,14 +877,21 @@ function computeSignature(map, extraSites, overrides, options) {
   const objects = (map?.objects || []).filter((o) => o && typeof o === "object").map((o) => [
     o.id, o.source, o.deleted, o.category, o.assetType, o.seed,
     o.pos?.[0], o.pos?.[1], o.pos?.[2], o.rotY, o.scale, o.parentId, o.foundation,
-    o.pad?.mode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
+    o.pad?.mode, o.pad?.restoreMode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
   ]);
   const extras = extraSites.map((s) => [s.id, s.x, s.z, s.rotY, s.halfW, s.halfD, s.assetType, s.scale]);
   return hashString(JSON.stringify([
     GROUND_RESOLVER_VERSION, terrain, roads, objects, extras, overrides,
-    map.regionId, map.mapScale, [...(options.ignoreBuildings || [])], options.roadLayout, options.lotPadding, options.maxLotRadius,
+    map.ground?.hiddenPads, map.regionId, map.mapScale, [...(options.ignoreBuildings || [])], options.roadLayout, options.lotPadding, options.maxLotRadius,
     options.roadMargin, options.maxDrivewayDistance, options.autoFence, options.driveways, options.drivewayWidth,
   ]));
+}
+
+export function visibleGroundPatches(patches, hiddenPads) {
+  if (!hiddenPads?.length) return patches;
+  const hidden = new Set(hiddenPads.map(([id, part]) => JSON.stringify([id, part])));
+  return patches.filter(p => (p.source !== "driveway" && p.source !== "carPad") ||
+    !hidden.has(JSON.stringify([p.objectId, p.source])));
 }
 
 function emptyResolver() {
@@ -1362,7 +1382,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   if (options.driveways !== false) {
     for (const owner of owners) {
       if (owner.type !== "building") continue;
-      if (!owner.lot?.length || owner.entry.pad?.mode === "original") continue;
+      if (!owner.lot?.length || usesOriginalPadLayout(owner.entry.pad)) continue;
       const override = owner.override;
       if (override?.driveway === false) {
         addDiagnostic({ severity: "info", objectId: owner.id, type: "driveway-suppressed", message: "Driveway suppressed by override." });
@@ -1487,6 +1507,11 @@ function computeGround(map, options, extraSites, overrides, signature) {
     const radius = spec?.radius || 1.44;
     if (spec?.category === "watercraft") {
       carResults.set(car.entry.id, { valid: true, reason: "watercraft" });
+      validCarEntries.push(car.entry);
+      continue;
+    }
+    if (!car.entry.roadGen && bridgeHeight(Number(car.entry.pos?.[0]) || 0, Number(car.entry.pos?.[2]) || 0, map) > 0) {
+      carResults.set(car.entry.id, { valid: true, reason: "bridge" });
       validCarEntries.push(car.entry);
       continue;
     }
@@ -1704,7 +1729,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
     const autoFenceEdgeGrid = autoFenceMask === fenceMask ? fenceEdgeGrid : buildEdgeGrid(autoFenceMask);
     const edgeEntries = [];
     for (const owner of owners) {
-      if (owner.type !== "building" || !owner.autoFence || !owner.lot?.length || owner.entry.pad?.mode === "original") continue;
+      if (owner.type !== "building" || !owner.autoFence || !owner.lot?.length || usesOriginalPadLayout(owner.entry.pad)) continue;
       let hash = hashString(String(owner.id));
       const kindIndex = parseInt(hash.slice(0, 4), 36) % 4;
       const kind = ["picket", "hedge", "wall", "picket"][kindIndex];
@@ -1894,7 +1919,9 @@ function computeGround(map, options, extraSites, overrides, signature) {
     })),
     surfaces,
     surfaceById,
-    patches,
+    // Removing the surface finish must not remove its owner, invalidate a
+    // parked car or silently close the driveway's access through a fence.
+    patches: visibleGroundPatches(patches, map.ground?.hiddenPads),
     flattenedLots,
     driveways,
     carPads,

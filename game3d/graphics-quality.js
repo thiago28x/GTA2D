@@ -1,15 +1,24 @@
 // Profiles change rendering only: gameplay, simulation, and input are unaffected.
 export const GRAPHICS_PROFILES = Object.freeze([
   Object.freeze({ id: "low", label: "Low", normalOutlines: false, shadows: false, stockCloseups: false,
-    description: "Simpler stock cars and outlines, no sun shadows." }),
+    description: "Simpler stock cars and outlines. The default shadow mode is Off." }),
   Object.freeze({ id: "performance", label: "Performance", normalOutlines: false, shadows: true, stockCloseups: false,
-    description: "Simpler stock cars and outlines. Keeps sun shadows." }),
+    description: "Simpler stock cars and outlines. The default shadow mode is Sun shadows." }),
   Object.freeze({ id: "balanced", label: "Balanced", normalOutlines: true, shadows: true, stockCloseups: true,
-    description: "Detailed stock cars and outlines, with sun shadows." }),
+    description: "Detailed stock cars and outlines." }),
 ]);
 
 export const GRAPHICS_SETTINGS_KEY = "viceKeyGraphicsQualityV1";
 export const PIXEL_SCALE_SETTINGS_KEY = "viceKeyPixelScaleV1";
+export const SHADOW_MODE_SETTINGS_KEY = "viceKeyShadowModeV1";
+
+export function normalizeShadowMode(value) {
+  return value === "sun" || value === "contact" || value === "off" ? value : "auto";
+}
+
+export function resolveShadowMode(mode, profile) {
+  return mode === "auto" ? (profile.shadows ? "sun" : "off") : mode;
+}
 
 export function normalizePixelScale(value) {
   if (value === 1 || value === "1") return 1;

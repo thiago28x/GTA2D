@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
 import {
   createSidingTexture,
   createCorrugatedTexture,
@@ -45,7 +46,7 @@ export function buildRoadsideStand(recipe, textures) {
   root.userData.fitFoundation = true;
   root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
-  const roofH = cfg.roofHeight;
+  const roofH = cfg.roofHeight + (recipe.shopMassing?.roof ?? 0);
   const slabH = 0.14;
 
   const wallTex = createSidingTexture(pal.wall, recipe.seed + 11);
@@ -83,6 +84,7 @@ export function buildRoadsideStand(recipe, textures) {
   const counterLedge = createWorldBox(w * 0.82, 0.1, 0.28, createPixelMaterial("#d9d4c7"));
   counterLedge.position.set(0, slabH + wallH * 0.38, d * 0.5 + 0.12);
   root.add(counterLedge);
+  addViceKeyWallDetail(root, recipe.exteriorLook, w * -.26, slabH + wallH * .23, d * .5);
 
   // Main gable roof (ridge along X so sign & counter face +Z down-left)
   const mainRoof = createGableRoof({

@@ -275,6 +275,127 @@ body.th-game .hud-spree {
   font-style: italic;
   text-shadow: none;
 }
+/* --- arcade combo callout (crime-ui.js) --- */
+body.th-game .hud-combo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  margin-top: 6px;
+  pointer-events: none;
+  transform-origin: right center;
+  transform: rotate(-2deg);
+  transition: opacity 0.28s ease-out, transform 0.28s ease-out;
+}
+body.th-game .hud-combo[hidden] { display: none; }
+body.th-game .hud-combo.is-fading {
+  opacity: 0;
+  transform: rotate(-2deg) translateY(-10px) scale(0.9);
+}
+body.th-game .combo-kicker {
+  background: var(--th-ink);
+  color: var(--th-yellow);
+  font-family: var(--th-display);
+  font-style: italic;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 10px;
+  clip-path: var(--th-slant);
+  box-shadow: 2px 2px 0 rgba(23, 20, 43, 0.45);
+}
+body.th-game .combo-kicker[hidden] { display: none; }
+body.th-game .combo-badge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 170px;
+  background: var(--th-yellow);
+  color: var(--th-ink);
+  border: 3px solid var(--th-ink);
+  box-shadow: 4px 4px 0 var(--th-ink);
+  clip-path: var(--th-slant);
+  padding: 5px 18px 8px;
+}
+body.th-game .hud-combo.is-t2 .combo-badge {
+  background: var(--th-orange);
+  color: var(--th-ink);
+  box-shadow: 5px 5px 0 var(--th-ink);
+}
+body.th-game .hud-combo.is-t3 .combo-badge {
+  background: var(--th-pink);
+  color: #fff;
+  box-shadow: 6px 6px 0 var(--th-ink);
+}
+body.th-game .combo-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+body.th-game .combo-mult {
+  font-family: var(--th-display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+body.th-game .hud-combo.is-t2 .combo-mult { font-size: 30px; }
+body.th-game .hud-combo.is-t3 .combo-mult {
+  font-size: 36px;
+  text-shadow: -2px -2px 0 var(--th-ink), 2px -2px 0 var(--th-ink), -2px 2px 0 var(--th-ink), 2px 2px 0 var(--th-ink);
+}
+body.th-game .combo-label {
+  font-family: var(--th-display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+body.th-game .hud-combo.is-t2 .combo-label { font-size: 15px; }
+body.th-game .hud-combo.is-t3 .combo-label {
+  font-size: 17px;
+  text-shadow: -1.5px -1.5px 0 var(--th-ink), 1.5px -1.5px 0 var(--th-ink), -1.5px 1.5px 0 var(--th-ink), 1.5px 1.5px 0 var(--th-ink);
+}
+body.th-game .combo-timer {
+  height: 5px;
+  margin-top: 4px;
+  background: rgba(23, 20, 43, 0.25);
+  border: 1px solid var(--th-ink);
+  overflow: hidden;
+}
+body.th-game .combo-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--th-ink);
+  transform-origin: left center;
+}
+body.th-game .hud-combo.is-t3 .combo-timer-fill {
+  background: var(--th-yellow);
+}
+body.th-game .hud-combo.is-pop .combo-badge {
+  animation: combo-pop 0.24s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+body.th-game .hud-combo.is-milestone .combo-badge {
+  animation: combo-milestone 0.36s cubic-bezier(0.2, 1.5, 0.35, 1);
+}
+@keyframes combo-pop {
+  0% { transform: scale(0.84) rotate(2deg); }
+  60% { transform: scale(1.08) rotate(-1.5deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes combo-milestone {
+  0% { transform: scale(0.76) rotate(4deg); }
+  30% { transform: scale(1.18) rotate(-3deg); }
+  55% { transform: scale(1.04) rotate(2deg); }
+  75% { transform: scale(1.1) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
 body.th-game #wantedStars {
   font-size: 26px;
   color: var(--th-yellow);
@@ -451,24 +572,56 @@ body.th-game .vehicle-hp-fill {
 
 /* --- interact prompt --- */
 body.th-game .interact-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: var(--th-cream);
   color: var(--th-ink);
   border: 3px solid var(--th-ink);
   border-radius: 0;
   box-shadow: var(--th-shadow-sm);
   backdrop-filter: none;
+  font-size: 14px;
   font-weight: 800;
-  padding: 6px 10px;
+  line-height: 1.15;
+  padding: 8px 13px;
+}
+body.th-game .interact-prompt.interact-prompt--floating {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  z-index: 35;
+  text-align: left;
+  font-size: 15px;
+  padding: 9px 14px;
+  transition: opacity 0.14s ease;
 }
 body.th-game .interact-prompt kbd {
-  background: var(--th-yellow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  margin: 0;
+  background: linear-gradient(180deg, #ffe78a 0%, var(--th-yellow) 100%);
   color: var(--th-ink);
   border: 2px solid var(--th-ink);
-  border-radius: 0;
-  box-shadow: 2px 2px 0 var(--th-ink);
-  font-family: var(--th-display);
-  font-style: italic;
-  padding: 1px 8px;
+  border-bottom-width: 4px;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 0 rgba(35, 32, 58, 0.25);
+  font-family: var(--th-body);
+  font-style: normal;
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+body.th-game .interact-prompt-sep {
+  opacity: 0.55;
+  margin: 0 2px;
 }
 
 /* --- mission objective banner --- */
@@ -781,6 +934,30 @@ body.th-game .profile-character span,
 body.th-game .profile-card > span { color: var(--th-muted) !important; font-weight: 900; }
 body.th-game .profile-stat strong,
 body.th-game .profile-character strong { color: var(--th-ink); font-family: var(--th-display); font-style: italic; }
+body.th-game .profile-stat .profile-heat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 2px 7px;
+  background: var(--th-orange);
+  border: 2px solid var(--th-ink);
+  box-shadow: 2px 2px 0 var(--th-ink);
+}
+body.th-game .profile-stat .profile-heat span {
+  display: inline;
+  color: var(--th-ink) !important;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+body.th-game .profile-stat .profile-heat strong {
+  display: inline;
+  margin-top: 0;
+  color: var(--th-cream);
+  font-size: 12px;
+  line-height: 1.1;
+}
 body.th-game .mission-card strong,
 body.th-game .person-card strong,
 body.th-game .contact-card strong { color: var(--th-ink); font-size: 14px; }
@@ -1709,6 +1886,9 @@ body.th-game.touch-device #mobileAction {
   padding: 6px;
 }
 body.th-game.touch-device #mobileAction span { display: block; }
+body.th-game.touch-device #mobileAction.vehicle-available:not(:active) {
+  background: #b9e8bd;
+}
 body.th-game.touch-device .mobile-action-vehicle-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1856,6 +2036,9 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
   body.th-game.touch-device .profile-stat { padding: 14px; }
   body.th-game.touch-device .profile-stat span { font-size: 12px; }
   body.th-game.touch-device .profile-stat strong { font-size: 20px; }
+  body.th-game.touch-device .profile-stat .profile-heat { margin-top: 8px; padding: 3px 9px; }
+  body.th-game.touch-device .profile-stat .profile-heat span { font-size: 11px; }
+  body.th-game.touch-device .profile-stat .profile-heat strong { font-size: 15px; }
   body.th-game.touch-device .mission-card,
   body.th-game.touch-device .person-card,
   body.th-game.touch-device .contact-card { padding: 14px; }
@@ -2134,6 +2317,36 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
   box-shadow: 5px 5px 0 rgba(23,20,43,.45);
   pointer-events: none;
 }
+/* Leave the thumb controls clear in landscape, including on notched phones. */
+@media (orientation: landscape) {
+  body.touch-device #npcChatBubble {
+    --npc-chat-side-clearance: calc(134px + max(16px, env(safe-area-inset-left), env(safe-area-inset-right)));
+    box-sizing: border-box;
+    width: min(430px, calc(100vw - 2 * var(--npc-chat-side-clearance)));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+}
+#npcChatBubble[hidden] { display: none; }
+#npcChatBubble:not([hidden]) { display: flex; align-items: flex-start; gap: 13px; }
+#npcChatBubble .npc-chat-portrait {
+  width: clamp(48px, 10vw, 64px);
+  height: clamp(48px, 10vw, 64px);
+  margin-top: -20px;
+  border: 2px solid var(--th-ink, #17142b);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--th-ink, #17142b);
+}
+.npc-portrait-mesh {
+  background: linear-gradient(145deg, #5bc6bc 0%, #3d828e 100%);
+  image-rendering: pixelated;
+}
+.npc-chat-body { min-width: 0; }
+@media (max-width: 520px), (max-height: 480px) {
+  #npcChatBubble { padding: 10px 12px 8px; }
+  #npcChatBubble:not([hidden]) { gap: 10px; }
+  #npcChatBubble .npc-chat-portrait { width: 50px; height: 50px; margin-top: -13px; }
+  #npcChatBubble .npc-chat-line { font-size: 15px; }
+}
 .npc-chat-name {
   font-family: var(--th-display, sans-serif);
   font-style: italic;
@@ -2145,3 +2358,38 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
 }
 .npc-chat-line { font-size: 17px; font-weight: 700; line-height: 1.35; }
 .npc-chat-hint { margin-top: 8px; font-size: 12px; font-weight: 800; color: var(--th-muted, #6b6486); }
+
+/* Little-shop vending menu */
+#shopMenu {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(20, 12, 24, 0.35);
+}
+#shopMenu[hidden] { display: none; }
+.shop-menu-card {
+  width: min(420px, 94vw); margin-bottom: 12vh;
+  background: #fff7e8; color: #2b2135;
+  border: 3px solid #2b2135; border-radius: 16px;
+  box-shadow: 0 10px 0 rgba(43, 33, 53, 0.35);
+  padding: 14px; font-family: inherit;
+}
+.shop-menu-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.shop-menu-title { font-weight: 800; font-size: 20px; flex: 1; }
+.shop-menu-money { font-weight: 800; color: #1d7a4f; }
+.shop-menu-close {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid #2b2135; background: #ffd166;
+  font-size: 20px; font-weight: 800; cursor: pointer; line-height: 1;
+}
+.shop-menu-items { display: flex; flex-direction: column; gap: 8px; }
+.shop-menu-item {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 10px 12px; border: 2px solid #2b2135; border-radius: 12px;
+  background: #ffffff; cursor: pointer; font: inherit; min-height: 52px;
+}
+.shop-menu-item:active { transform: translateY(2px); }
+.shop-menu-icon { font-size: 26px; }
+.shop-menu-label { flex: 1; font-weight: 700; display: flex; flex-direction: column; }
+.shop-menu-label small { font-weight: 600; color: #1d7a4f; }
+.shop-menu-price { font-weight: 800; }
+.shop-menu-note { min-height: 20px; margin-top: 10px; font-weight: 700; text-align: center; }

@@ -65,7 +65,7 @@ export function getRoadLayout(map) {
   // matching server collider out of walls, paved bays and driveway mouths.
   const viceKeySites = map?.regionId === "vice-key-1" ? (map.objects ?? [])
     .filter(o => !o.deleted && o.assetType?.startsWith("house:"))
-    .map(o => ({ o, size: getAssetApproxSize(o.assetType, o.seed, o.scale) })) : null;
+    .map(o => ({ o, size: getAssetApproxSize(o.assetType, o.seed, o.scale, o.shopMassing) })) : null;
   const poleSiteClear = (x,z) => !viceKeySites?.some(({o,size}) => {
     const [ox,,oz] = o.pos, c=Math.cos(o.rotY ?? 0), s=Math.sin(o.rotY ?? 0);
     const lx=(x-ox)*c-(z-oz)*s, lz=(x-ox)*s+(z-oz)*c;

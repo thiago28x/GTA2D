@@ -38,6 +38,22 @@ function buildIcon(type) {
       bullet.castShadow = true;
       group.add(bullet);
     }
+  } else if (type === "weapon") {
+    // Stylized 9mm pistol pickup (uses unique materials so dispose() is safe).
+    const grip = box(0.14, 0.38, 0.2, 0x1d222a, 0, -0.14, -0.22);
+    grip.rotation.x = -0.22;
+    group.add(grip);
+    group.add(box(0.08, 0.1, 0.2, 0x2a313c, 0, 0.0, 0.02));
+    group.add(box(0.16, 0.12, 0.68, 0x4b5563, 0, 0.1, 0.12));
+    group.add(box(0.17, 0.16, 0.74, 0x2b323d, 0, 0.21, 0.14));
+    group.add(box(0.18, 0.06, 0.18, 0xc5cdd8, 0, 0.23, 0.12));
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 8), mat(0xdce5f0));
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.21, 0.56);
+    barrel.castShadow = true;
+    group.add(barrel);
+    group.add(box(0.05, 0.06, 0.06, 0xf2c144, 0, 0.31, 0.44));
+    group.add(box(0.12, 0.05, 0.06, 0x2b323d, 0, 0.31, -0.18));
   } else if (type === "money") {
     group.add(box(0.8, 0.22, 0.5, 0x2e7d4f));
     group.add(box(0.84, 0.1, 0.54, 0x54d17a, 0, 0.14, 0));
@@ -103,7 +119,7 @@ export class PickupWorld {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.07;
     holder.add(ring);
-    const icon = buildIcon(pickup.type === POLICE_SIDEARM_DROP.type ? "ammo" : pickup.type);
+    const icon = buildIcon(pickup.type === POLICE_SIDEARM_DROP.type ? "weapon" : pickup.type);
     icon.position.y = pickup.type === "flamingo" ? 1.15 : 0.85;
     holder.add(icon);
     holder.visible = false;

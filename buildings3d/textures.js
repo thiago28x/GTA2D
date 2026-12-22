@@ -132,7 +132,7 @@ export function createThatchTexture(color, seed) {
  * Staggered roof shingles (matches the teal-green shingled roofs in reference #6)
  * Canvas: 32x32 (2x2 world units)
  */
-export function createShingleTexture(baseColor, seed = 202) {
+export function createShingleTexture(baseColor, seed = 202, { contrast = 1 } = {}) {
   const size = 32;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -151,22 +151,22 @@ export function createShingleTexture(baseColor, seed = 202) {
       const x = col * tileW + offset;
       const v = rng();
       let fill = shadeHex(baseColor, 0);
-      if (v < 0.25) fill = shadeHex(baseColor, -0.06, 0.35);
-      else if (v > 0.78) fill = shadeHex(baseColor, 0.07);
+      if (v < 0.25) fill = shadeHex(baseColor, -0.06 * contrast, 0.35);
+      else if (v > 0.78) fill = shadeHex(baseColor, 0.07 * contrast);
 
       ctx.fillStyle = fill;
       ctx.fillRect(x, y, tileW, rowH);
 
       // Top edge highlight
-      ctx.fillStyle = shadeHex(baseColor, 0.04);
+      ctx.fillStyle = shadeHex(baseColor, 0.04 * contrast);
       ctx.fillRect(x + 1, y, tileW - 2, 1);
 
       // Left vertical notch
-      ctx.fillStyle = shadeHex(baseColor, -0.14, 0.5);
+      ctx.fillStyle = shadeHex(baseColor, -0.14 * contrast, 0.5);
       ctx.fillRect(x, y, 1, rowH);
 
       // Bottom overlapping shadow line
-      ctx.fillStyle = shadeHex(baseColor, -0.18, 0.65);
+      ctx.fillStyle = shadeHex(baseColor, -0.18 * contrast, 0.65);
       ctx.fillRect(x, y + rowH - 1, tileW, 1);
     }
   }
@@ -381,7 +381,7 @@ export function createDrivewayTexture(baseColor = "#dfd4b6", seed = 606) {
 /**
  * Warm concrete slab texture with subtle expansion joints for pads, driveways & parking lots
  */
-export function createConcreteTexture(baseColor = "#ddd3b8", seed = 616) {
+export function createConcreteTexture(baseColor = "#ddd3b8", seed = 616, { joints = true } = {}) {
   const size = 32;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -404,9 +404,11 @@ export function createConcreteTexture(baseColor = "#ddd3b8", seed = 616) {
   }
 
   // Subtle concrete slab seam grid
-  ctx.fillStyle = seam;
-  ctx.fillRect(0, 15, size, 1);
-  ctx.fillRect(15, 0, 1, size);
+  if (joints) {
+    ctx.fillStyle = seam;
+    ctx.fillRect(0, 15, size, 1);
+    ctx.fillRect(15, 0, 1, size);
+  }
 
   return finalizeTexture(canvas, true);
 }

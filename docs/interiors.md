@@ -1,10 +1,10 @@
 # Playing and extending shop interiors
 
-A shop is a private room for one player. Its type determines the floor plan, cast, interaction points and catalog. Multiple street doors can use the same type. Each entry starts a fresh visit.
+An interior is a private room for one player. Its type determines the floor plan, cast, interaction points and (for shops) catalog. Multiple street doors can use the same type. Each entry starts a fresh visit.
 
 ## Try a room
 
-Run `bun install` once and start the local server with `bun run dev`. On the origin printed in the terminal, open `/buildings3d/index.html`, select **Interiors**, choose a room, and click **Play in Game · Offline**. This opens `game.html` with the usual HUD, player, movement, inventory and a private $500 session. The cyan ring returns you to the outdoor spawn. Reload to start over. The model viewer has a separate preview wallet.
+Run `bun install` once and start the local server with `bun run dev`. On the origin printed in the terminal, open `/models.html`, select **Interiors**, choose a room, and click **Play in Game · Offline**. This opens `game.html` with the usual HUD, player, movement, inventory and a private $500 session. The cyan ring returns you to the outdoor spawn. Reload to start over. The model viewer has a separate preview wallet.
 
 To go straight to a room, append `/game.html?offline=1&interior=tikiBar` to the local server origin. Substitute any type below. This works even if the current map has no matching building.
 
@@ -12,9 +12,13 @@ To go straight to a room, append `/game.html?offline=1&interior=tikiBar` to the 
 | --- | --- |
 | Salty Parrot, Rusty Anchor, Snapper Jack | `tikiBar`, `neonBar`, `fishBar` |
 | Ammu-Nation, barber, surf shop | `ammuNation`, `barber`, `surf` |
+| Gator Gal’s Drive-Thru (dine-in) | `gatorGals` |
 | Grocery, diner, donut shop, generic bar | `grocery`, `diner`, `donut`, `bar` |
+| Middle Class homes | The matching building preset key (such as `buttonwood_bend`) |
 
 ### Quick checks
+
+- [Gator Gal’s](../game.html?offline=1&interior=gatorGals) — Order at the walk-up counter or talk to the booth guests. In Vice Key, use the full Drive-Thru building’s front dine-in door, not the car window. The smaller Express kiosk does not borrow this dining room.
 
 - [Ammu-Nation](../game.html?offline=1&interior=ammuNation) — Walk around the armor rack, talk to Gus, and buy a Heavy Magnum. Check that the balance falls to $320 and the item reads **Owned**. Leave, press **5**, and check that you can equip it.
 - [Barber](../game.html?offline=1&interior=barber) — Talk to the seated customers. Walk past them to Vic for a $25 appearance change.
@@ -39,9 +43,30 @@ Use **E** at the nearby prompt. At a counter, select with **Q** or the arrow key
 | Change dialogue or shop controls | [Game input](../game3d/main.js), [NPC dialogue](../game3d/npc-ui.js), [counter menu](../game3d/interior-menu.js) |
 | Debug a missing purchase after reconnect | [Room join](../shared/room.js), [loadout](../shared/weapons.js), [economy ledger](../server/db/store.js) |
 
+### Jake Blue Stilt
+
+Climb either exterior staircase and enter at the upstairs sliding door. Only the raised living floor is modeled: the ground-level room, stilts and parking remain outdoor scenery. The game verifies the player is on the deck before entry and returns them at deck height on exit. For a shortcut, open [Models → Story homes → Jake Blue Stilt · Upstairs](../models.html#jake_blue_stilt).
+
+### Travis’s 70s Motorhome
+
+Open [Models → Story homes → Travis’s 70s Motorhome](../models.html#travis_motorhome_70s) or [play offline](../game.html?offline=1&interior=travis_motorhome_70s). On Vice Key, use the yard-side steps of Travis’s motorhome. The sandbox and story version share the same placement. Generic trailers don’t receive this room. The room is a walk-through, not a second Travis NPC, mission trigger or vehicle. The door position shares the exterior scale and stair location; the opening's crash face is unchanged.
+
+### Map Editor links
+
+Select the exterior, then open **Selection → Building interior** to see its automatic link or current override and preview the linked room in Models. **Use exterior default** removes a saved override. Model-specific rooms only appear as choices for their matching shells; detailed variants share the base preset’s room. The automatic link takes effect as soon as that exterior is placed, with no manual interior assignment.
+
+### Middle Class ground floors
+
+In Models, open **Interiors → Middle-class homes**, or use **View Ground-Floor Interior** from the exterior. For example, try [Buttonwood Bend](../models.html#buttonwood_bend) with its angled two-bay garage or [Suncoast Lanai Court](../models.html#suncoast_lanai_court) with its screened wing. Placed copies have a short-range marker at the real front entry. These are walk-through visits, not owned or purchasable properties. Cars stay outdoors. Original one-bay garages and the Coastal Bungalow’s open carport are not turned into two-bay garages; cottages without garages stay that way. No upper floors are generated.
+
+- [Home plans](../shared/home-interior-plans.js) are keyed by the exact building preset key. The Florida suburban floor envelopes share the exterior’s part geometry, including angled garage wings. Author room divisions and placements there; player collision uses the same partitions and prop dimensions as the visual scene.
+- [Home prop catalog](../shared/home-prop-catalog.js) defines versioned IDs, category, default dimensions, solidity, and optional local light output. Place a prop by `type`, `x`, `z` and optional `heading`, color, size or height offset. Share catalog IDs rather than copying geometry into each room. The [furniture](../game3d/home-furniture.js) and [utility](../game3d/home-utility-props.js) renderers own the visuals.
+- [Home rendering](../game3d/home-interior.js) bakes bounce from small fixture lights into local surfaces. Keep light pools isolated, provide enough contrast to read doors, and don't use a bright ambient boost to compensate for an underlit room.
+- Run `bun test server/test/home-interiors.test.js` after moving a door, partition or solid furnishing. Walk the real route in-game and inspect a 2px cutaway screenshot before publishing visual changes.
+
 ### Grocery tile colors
 
-Each placed grocery picks its wall tiles from `GROCERY_TILE_COLORS` in [building variations](../buildings3d/variations.js). The editor seed and placement ID determine the choice. Moving a store keeps its color. Clones can differ even with the same seed. Reload `/buildings3d/index.html#grocery` to cycle through the palette in the viewer. This preview only affects the current tab.
+Each placed grocery picks its wall tiles from `GROCERY_TILE_COLORS` in [building variations](../buildings3d/variations.js). The editor seed and placement ID determine the choice. Moving a store keeps its color. Clones can differ even with the same seed. Reload `/models.html#grocery` to cycle through the palette in the viewer. This preview only affects the current tab.
 
 ### Cast and dialogue
 
@@ -60,6 +85,6 @@ Use a signed-in session and a real shop door to test account purchases. Rejoin w
 ## Adding a venue
 
 1. Register the type, counter coordinates, catalog, and door mapping in `shared/interiors.js`. Add the exterior to the intended map in the map editor.
-2. Match room geometry and collision footprints. The three custom bars use `shared/bar-layouts.js` and `game3d/bar-interiors.js`. Other shops use `game3d/interior-world.js` and `interiorColliders`.
+2. Match room geometry and collision footprints. The three custom bars use `shared/bar-layouts.js` and `game3d/bar-interiors.js`. Gator Gal’s uses `shared/gator-gals-room.js` and `game3d/gator-gals-interior.js`. Other shops use `game3d/interior-world.js` and `interiorColliders`.
 3. Add a host and a resident list in `shared/interior-life.js`. Match seat heights to the furniture. Use an existing crowd preset and check the aisle near each occupied seat.
 4. Run `bun test server/test/interior-service.test.js server/test/interiors-pickups.test.js`. The reachability test walks a grid from each entrance using the actual prompt selection rules. The economy test uses a disposable local PostgreSQL instance.

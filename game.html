@@ -447,6 +447,24 @@
       font-weight: 900;
       letter-spacing: 0.03em;
       text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+    }
+
+    .hud-spree.is-pop {
+      animation: spree-pop 0.22s ease-out;
+    }
+
+    .hud-spree.is-fading {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    @keyframes spree-pop {
+      0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+      65% { opacity: 1; transform: translateY(-1px) scale(1.04); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .hud-spree[hidden] {
@@ -1255,6 +1273,26 @@
       font-size: 15px;
     }
 
+    .profile-stat .profile-heat {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .profile-stat .profile-heat span {
+      display: inline;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .profile-stat .profile-heat strong {
+      display: inline;
+      margin-top: 0;
+      font-size: 13px;
+      color: #ffaf76;
+    }
+
     .mission-list,
     .people-list {
       display: grid;
@@ -2038,6 +2076,7 @@
     </div>
     <div class="mobile-tool-row">
       <button id="mobileChat" class="mobile-control-button" type="button" aria-label="Open chat">CHAT</button>
+      <button id="mobilePhone" class="mobile-control-button" type="button" aria-label="Open phone">Phone</button>
       <button id="mobileMenu" class="mobile-control-button" type="button" aria-label="Open player menu">MENU</button>
     </div>
     <div class="mobile-button-cluster">
@@ -2098,6 +2137,7 @@
           <div id="hudXpFill" class="hud-xp-fill"></div>
         </div>
         <div id="hudSpree" class="hud-spree" hidden></div>
+        <div id="hudCombo" class="hud-combo" hidden aria-live="polite"></div>
       </div>
       <div id="hudFlamingos" class="hud-flamingos" hidden></div>
       <aside id="pursuit" hidden>
@@ -2201,7 +2241,9 @@
           <div class="profile-stats">
             <div class="profile-stat profile-stat-identity"><span id="profileUsername"
                 class="profile-name">Player</span><strong>Level <span id="profileLevel">1</span></strong></div>
-            <div class="profile-stat"><span>Rank</span><strong id="profileTitle">Petty Thug</strong></div>
+            <div class="profile-stat"><span>Rank</span><strong id="profileTitle">Petty Thug</strong>
+              <div class="profile-heat" title="Heat coins balance"><span>Heat</span><strong id="profileHeat">—</strong></div>
+            </div>
             <div class="profile-stat"><span>Crime points</span><strong id="profilePoints">0</strong></div>
             <div class="profile-stat"><span>Money</span><strong id="profileMoney">$0</strong></div>
             <div class="profile-stat"><span>Kills</span><strong id="profileKills">0</strong></div>
@@ -2296,6 +2338,16 @@
             <span>Auto-adjust graphics quality</span>
             <input id="autoGraphicsQuality" type="checkbox" checked />
           </label>
+          <div class="settings-control">
+            <label for="shadowMode">Shadows <output id="shadowModeValue" for="shadowMode"></output></label>
+            <select id="shadowMode" aria-describedby="shadowModeHint">
+              <option value="auto" selected>Follow graphics quality</option>
+              <option value="sun">Sun shadows</option>
+              <option value="contact">Contact shadows (lighter)</option>
+              <option value="off">Off</option>
+            </select>
+            <p class="settings-graphics-hint" id="shadowModeHint">Contact shadows keep cars and people grounded outdoors without the cost of long sun shadows.</p>
+          </div>
           <div class="settings-control">
             <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />

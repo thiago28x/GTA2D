@@ -1,4 +1,4 @@
-import { withBuildingProps } from "../buildings3d/building-options.js";
+import { curatedHomePalettes, seedCuratedHome, withBuildingProps } from "../buildings3d/building-options.js";
 import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
@@ -41,10 +41,15 @@ import { BOAT_RAMP_ASSET } from "../shared/boat-ramp.js";
 import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 import { FENDER_BENDER_ASSET } from "../shared/fender-bender-billboard.js";
+import { ROAD_CLOSURE_MESHES } from "../buildings3d/road-closure-props.js";
+import { POOL_PROP_MESHES } from "../buildings3d/pool-props.js";
+import { FISHING_CAMP_MESHES } from "../buildings3d/fishing-camp-props.js";
 import { streetPropById } from "../buildings3d/street-props.js";
 import { MANATEE_MAILBOX_ASSET } from "../shared/manatee-mailbox.js";
 import { BEACH_SHOWER_ASSET } from "../shared/beach-shower.js";
 import { createVariationRng, varyPaletteAccents } from "../buildings3d/variations.js";
+import { withViceKeyExterior } from "../buildings3d/vice-key-building-looks.js";
+import { withShopMassing } from "../shared/shop-massing.js";
 
 export function rngFromSeed(seed) {
   return createVariationRng(seed);
@@ -55,6 +60,7 @@ const PALETTE_LIST = Object.values(PALETTES);
 function varyPresetRecipe(base, seed) {
   const recipe = structuredClone(base);
   if (base.npcProperty) return recipe;
+  if (curatedHomePalettes(base)) return seedCuratedHome({ ...recipe, features: { ...recipe.features, yardBase: false } }, seed ?? 1);
   if (base.category === "hotels") {
     // Hotels always pick a Miami pastel scheme from the placement seed
     // (even the default seed), so duplicates never populate in one color.
@@ -90,7 +96,13 @@ function varyPresetRecipe(base, seed) {
 }
 
 function houseFactory(recipe) {
-  return { recipe, make: (seed, props, offsets, shopSignText) => buildProceduralHouse(withBuildingProps(recipe(seed), props, offsets, shopSignText)).group };
+  return { recipe, make: (seed, props, offsets, shopSignText, accent) => buildProceduralHouse(withBuildingProps(recipe(seed), props, offsets, shopSignText, accent)).group };
+}
+
+export function placedAssetRecipe(assetType, seed, props, offsets, shopSignText, accent, placement) {
+  const base = assetByType.get(assetType)?.recipe?.(seed ?? 1);
+  const shape = withShopMassing(base, assetType, placement?.shopMassing);
+  return shape && withBuildingProps(withViceKeyExterior(shape, assetType, placement, accent), props, offsets, shopSignText, accent);
 }
 
 function buildingPresetsForCategory(catId) {
@@ -109,6 +121,7 @@ function buildingPresetsForCategory(catId) {
 }
 
 const HARBOR_BAR_IDS = new Set(["club", "taproom"]);
+const VICE_KEY_BEACH_COLOR_PROPS = new Set(["beachUmbrellaSet", "dockBuoyRope", "fishCleaningTable"]);
 
 export const ASSETS = [
   {
@@ -224,6 +237,9 @@ export const ASSETS = [
     categoryId: "props",
     items: [
       ...buildingPresetsForCategory("props"),
+      ...ROAD_CLOSURE_MESHES.map(prop => ({ ...prop, category: "prop", surface: "road" })),
+      ...POOL_PROP_MESHES.map(prop => ({ ...prop, category: "prop" })),
+      ...FISHING_CAMP_MESHES.map(prop => ({ ...prop, category: "prop" })),
       { type: "fence", label: "Picket fence", category: "fence", make: () => createPicketFence(3.2) },
       { type: "picnic", label: "Picnic table", category: "prop", make: () => createPicnicTable() },
       { type: "trash", label: "Trash can", category: "prop", make: () => createTrashCan() },
@@ -295,7 +311,9 @@ export const ASSETS = [
         type: `beach:${id}`,
         label: prop.label,
         category: "beach",
-        make: prop.make,
+        ...(VICE_KEY_BEACH_COLOR_PROPS.has(id)
+          ? { make: () => prop.make(), makeColorVariant: prop.make }
+          : { make: prop.make }),
       };
     })],
   },
@@ -333,11 +351,18 @@ assetByType.set("house:randomAny", {
   ...houseFactory(seed => generateRecipeFromSeed(seed, null)),
 });
 
-export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText) {
+export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText, accent, { regionId, stableId, shopMassing } = {}) {
   const def = assetByType.get(assetType);
   if (!def) return null;
-  return {
-    def,
-    obj: def.make(seed ?? 1, props, offsets, shopSignText),
-  };
+  if (regionId === "vice-key-1" && def.makeColorVariant) {
+    let colorSeed = seed ?? 1;
+    // Old hand placements often saved the same default seed. Their IDs give
+    // them stable variety without rewriting or moving the map's objects.
+    if (colorSeed === 1 && stableId) {
+      for (const char of stableId) colorSeed = (Math.imul(colorSeed, 31) + char.charCodeAt(0)) | 0;
+    }
+    return { def, obj: def.makeColorVariant(colorSeed) };
+  }
+  const recipe = placedAssetRecipe(assetType, seed, props, offsets, shopSignText, accent, { regionId, stableId, shopMassing });
+  return { def, obj: recipe ? buildProceduralHouse(recipe).group : def.make(seed ?? 1, props, offsets, shopSignText, accent) };
 }

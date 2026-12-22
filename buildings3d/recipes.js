@@ -1,6 +1,11 @@
+import { JAKE_BLUE_STILT_SHELL } from "../shared/stilt-house-layout.js";
 import { FOAM_SCALE } from "../shared/sudden-foam.js";
+import savedModelScales from "./model-scales-data.js";
 import { depotParking, depotSpots } from "../shared/taxi-depot.js";
+import { luxuryEstateSpec } from "../shared/luxury-estates.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
+import { almostNewAutoSpots } from "../shared/almost-new-auto.js";
+import { TRAVIS_MOTORHOME_PRESET, TRAVIS_MOTORHOME_SCALE } from "../shared/travis-interior-layout.js";
 
 function makeRng(seed) {
   let s = (Math.floor(Number(seed)) >>> 0) || 1;
@@ -568,11 +573,18 @@ function floridaFamilyHome(suburban, label, seed) {
   const colors = FLORIDA_HOME_LAYOUTS[suburban].palette;
   return {
     archetype: "floridaSuburban", category: "family", label, suburban, seed,
-    palette: { ...colors, name: label, roofTrim: colors.trim, foundation: "#c0b5a2" },
+    palette: { ...colors, name: colors.name ?? label, roofTrim: colors.trim, foundation: "#c0b5a2" },
     roofStyle: "shingles", features: { yardBase: true },
   };
 }
 
+
+function luxuryMansion(design, variant, label, seed) {
+  const recipe = { archetype: "mansion", category: "rich", label, seed,
+    mansion: { design, variant }, roofStyle: "flat", features: { yardBase: false } };
+  const { palettes } = luxuryEstateSpec(recipe);
+  return { ...recipe, palette: { ...palettes[0], roofTrim: palettes[0].trim } };
+}
 
 const GATOR_GALS_PALETTE = {
   ...PALETTES.policeCivic,
@@ -613,6 +625,11 @@ export const PRESETS = {
   coral_split_level: floridaFamilyHome("coral", "Coral Split-Level", 7602),
   suncoast_lanai_court: floridaFamilyHome("suncoast", "Suncoast Lanai Court", 7603),
   palm_bend_garage_house: floridaFamilyHome("palmBend", "Palm Bend Garage House", 7604),
+  jacaranda_ranch: floridaFamilyHome("jacarandaRanch", "Jacaranda Ranch", 7611),
+  cypress_screen_court: floridaFamilyHome("cypressCourt", "Cypress Screen Court", 7612),
+  kingfisher_split: floridaFamilyHome("kingfisherSplit", "Kingfisher Split", 7613),
+  buttonwood_bend: floridaFamilyHome("buttonwoodBend", "Buttonwood Bend", 7614),
+  evergreen_family_house: floridaFamilyHome("evergreenFamilyHouse", "Evergreen Family House", 7615),
 
   ref6: {
     archetype: "bungalow",
@@ -671,6 +688,10 @@ export const PRESETS = {
       roofHeight: 1.48,
       porchDepth: 1.35,
     },
+    // Every copy gets a real rideable bike/BMX/Wespa parked out back.
+    defaultParkingSpots: [
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+    ],
     roofStyle: "shingles",
     features: {
       doorAwning: true,
@@ -729,6 +750,10 @@ export const PRESETS = {
       roofVent: true,
       yardBase: true,
     },
+    // Every copy gets a real rideable bike/BMX/Wespa parked out back.
+    defaultParkingSpots: [
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+    ],
   },
 
   coastal_stilt: {
@@ -737,14 +762,7 @@ export const PRESETS = {
     label: "Coastal Stilt House",
     seed: 606,
     palette: PALETTES.jakeBlue,
-    stilt: {
-      variant: "jakeBlue",
-      width: 6.2,
-      depth: 4.0,
-      wallHeight: 2.3,
-      roofHeight: 1.0,
-      stiltHeight: 2.6,
-    },
+    stilt: { ...JAKE_BLUE_STILT_SHELL },
     roofStyle: "corrugated",
     features: {
       acUnit: true,
@@ -760,15 +778,16 @@ export const PRESETS = {
     modelScale: 1.9,
     label: "Colony Deco Hotel",
     seed: 701,
-    palette: PALETTES.colonyDeco,
+    palette: { ...PALETTES.colonyDeco, wall: "#f3dfbc", roofTrim: "#4e9a97", signBg: "#253f4b", signText: "#ffeec4", signBorder: "#ffeec4" },
     hotel: {
+      design: "colony",
       variant: "deco",
       width: 7.2,
       depth: 4.6,
       floors: 3,
       floorH: 1.55,
-      glass: "#2c5a6e",
-      sign: "COLONY", neon: "#ff2e88",
+      glass: "#2e5866",
+      sign: "COLONY", neon: "#ffad9d",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
@@ -780,15 +799,16 @@ export const PRESETS = {
     modelScale: 1.9,
     label: "Colony Deco Street Hotel",
     seed: 701,
-    palette: PALETTES.colonyDeco,
+    palette: { ...PALETTES.colonyDeco, wall: "#f3dfbc", roofTrim: "#4e9a97", signBg: "#253f4b", signText: "#ffeec4", signBorder: "#ffeec4" },
     hotel: {
+      design: "colony",
       variant: "deco", frontage: "street",
       width: 7.2,
       depth: 4.6,
       floors: 3,
       floorH: 1.55,
-      glass: "#2c5a6e",
-      sign: "COLONY", neon: "#ff2e88",
+      glass: "#2e5866",
+      sign: "LAUREL", neon: "#ffad9d",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
@@ -800,15 +820,16 @@ export const PRESETS = {
     modelScale: 1.9,
     label: "Boulevard Pastel Hotel",
     seed: 702,
-    palette: PALETTES.boulevardPastel,
+    palette: { ...PALETTES.boulevardPastel, wall: "#ecd7a6", roofTrim: "#b6655e", signBg: "#5c3040", signText: "#ffefc3", signBorder: "#ffefc3" },
     hotel: {
+      design: "boulevard",
       variant: "deco",
       width: 6.4,
       depth: 4.4,
       floors: 3,
       floorH: 1.5,
-      glass: "#2c5a6e",
-      sign: "BOULEVARD", neon: "#ff3355",
+      glass: "#475461",
+      sign: "BOULEVARD", neon: "#ffc07b",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
@@ -820,15 +841,16 @@ export const PRESETS = {
     modelScale: 1.9,
     label: "Beacon Pink Hotel",
     seed: 703,
-    palette: PALETTES.beaconPink,
+    palette: { ...PALETTES.beaconPink, wall: "#e9b4b7", roofTrim: "#687a9a", signBg: "#2b405f", signText: "#ffe4cd", signBorder: "#ffe4cd" },
     hotel: {
+      design: "beacon",
       variant: "deco",
       width: 5.8,
       depth: 4.2,
       floors: 4,
       floorH: 1.45,
-      glass: "#2c5a6e",
-      sign: "BEACON", neon: "#ff5da2",
+      glass: "#435d7b",
+      sign: "BEACON", neon: "#ffc38b",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
@@ -840,14 +862,15 @@ export const PRESETS = {
     modelScale: 1.9,
     label: "Fontaine Curve Resort",
     seed: 704,
-    palette: PALETTES.fontaineWhite,
+    palette: { ...PALETTES.fontaineWhite, wall: "#eee5ce", roofTrim: "#81b5ae", signBg: "#254d59", signText: "#e2f5dc", signBorder: "#e2f5dc" },
     hotel: {
+      design: "fontaine",
       variant: "curve",
       width: 11.5,
       depth: 5.2,
       floors: 7,
       floorH: 1.35,
-      glass: "#3a7a8a", neon: "#22d3ee",
+      glass: "#326675", neon: "#9be6c7",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
@@ -859,14 +882,15 @@ export const PRESETS = {
     modelScale: 1.9,
     label: "Collins Balcony Tower",
     seed: 705,
-    palette: PALETTES.collinsWhite,
+    palette: { ...PALETTES.collinsWhite, wall: "#e3d2bd", roofTrim: "#c8a68d", signBg: "#313c58", signText: "#ffdfab", signBorder: "#ffdfab" },
     hotel: {
+      design: "collins",
       variant: "tower",
       width: 7.6,
       depth: 5.0,
       floors: 9,
       floorH: 1.3,
-      glass: "#33566e", neon: "#2dd4bf",
+      glass: "#374d69", neon: "#ffc892",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
@@ -1017,6 +1041,47 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  bluthsFrozenBanana: {
+    archetype: "bluthsFrozenBanana",
+    category: "props",
+    label: "Bluth's Frozen Banana",
+    signText: "BLUTH'S FROZEN BANANA",
+    seed: 92034,
+    modelScale: 0.67,
+    palette: PALETTES.groceryFresh,
+    dimensions: { width: 4.55, depth: 3.20, bodyWidth: 2.66, bodyDepth: 2.33 },
+    features: { yardBase: false },
+  },
+  badCoconut: {
+    archetype: "badCoconut",
+    category: "props",
+    label: "Bad Coconut",
+    signText: "FRESH CRACK",
+    seed: 92111,
+    palette: PALETTES.groceryFresh,
+    beachKiosk: { width: 3.32, depth: 2.79, bodyWidth: 2.73, bodyDepth: 2.18, bodyOffsetZ: .04 },
+    features: { yardBase: false },
+  },
+  burnNotice: {
+    archetype: "burnNotice",
+    category: "props",
+    label: "Burn Notice",
+    signText: "SPF 100 IN THEORY",
+    seed: 92112,
+    palette: PALETTES.groceryFresh,
+    beachKiosk: { width: 3.69, depth: 2.34, bodyWidth: 3.59, bodyDepth: 1.88, bodyOffsetZ: -.04 },
+    features: { yardBase: false },
+  },
+  lastResort: {
+    archetype: "lastResort",
+    category: "props",
+    label: "Last Resort",
+    signText: "LIFEGUARD OFF DUTY. RENTALS OPEN.",
+    seed: 92113,
+    palette: PALETTES.groceryFresh,
+    beachKiosk: { width: 2.42, depth: 3.82, bodyWidth: 2.19, bodyDepth: 2.72, bodyOffsetZ: .48 },
+    features: { yardBase: false },
+  },
   wrongTrailerRamp: {
     archetype: "wrongTrailerRamp",
     category: "props",
@@ -1095,6 +1160,7 @@ export const PRESETS = {
     category: "commercial",
     label: "Almost New Auto",
     signText: "ALMOST NEW AUTO",
+    defaultParkingSpots: almostNewAutoSpots,
     seed: 6150,
     palette: { ...PALETTES.colonyDeco, wall: "#d9c8a4", roof: "#296d71" },
     roofStyle: "flat",
@@ -1193,13 +1259,25 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  vacancy_issues_sunfaded: {
+    archetype: "vacancyIssues",
+    category: "hotels",
+    label: "Vacancy Issues (Sunfaded)",
+    motelColorway: "sunfaded",
+    signText: "VACANCY ISSUES",
+    seed: 7178,
+    palette: PALETTES.colonyDeco,
+    roofStyle: "flat",
+    features: { yardBase: false },
+  },
+
   ocean_view_hotel: {
     archetype: "landmark",
     category: "hotels",
     modelScale: 1.9,
     label: "Ocean View Hotel",
     seed: 904,
-    palette: PALETTES.oceanView,
+    palette: { ...PALETTES.oceanView, wall: "#ead4ae", roofTrim: "#ad675e", signBg: "#283f48", signText: "#ffebbc", signBorder: "#ffebbc" },
     landmark: { variant: "oceanView" },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
@@ -1259,6 +1337,11 @@ export const PRESETS = {
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
+  mansion_maravilla: luxuryMansion("maravilla", "mediterranean", "Maravilla Terrace", 7641),
+  mansion_magnolia: luxuryMansion("magnolia", "colonial", "Magnolia Landing", 7642),
+  mansion_azulejo: luxuryMansion("azulejo", "spanish", "Casa del Azulejo", 7643),
+  mansion_tidelens: luxuryMansion("tidelens", "modern", "Tidelens House", 7644),
+  mansion_aurelia: luxuryMansion("aurelia", "mega", "Aurelia Estate", 7645),
   trailer_single_wide: {
     archetype: "trailerHome",
     category: "trailer",
@@ -2160,13 +2243,13 @@ PRESETS.cluckTilDawn = {
   features: { yardBase: false },
 };
 
-PRESETS.travis_motorhome_70s = {
+PRESETS[TRAVIS_MOTORHOME_PRESET] = {
   archetype: "travisMotorhome",
   category: "trailer",
   label: "Travis's 70s Motorhome",
   seed: 6203,
   palette: { wall: "#dbc69c", roof: "#d0c8ad" },
-  modelScale: 0.7,
+  modelScale: TRAVIS_MOTORHOME_SCALE,
   dimensions: { width: 10.2, depth: 4.0 },
   npcProperty: Object.freeze({
     id: "vk-lot-3", regionId: "vice-key-1", ownerIds: Object.freeze(["travis-philips"]),
@@ -2204,6 +2287,28 @@ PRESETS.jake_blue_stilt = {
     ownerIds: Object.freeze(["jake-duval", "luana-caminos"]),
   }),
 };
+
+
+// Decorative building presets with a layout footprint that already follows modelScale.
+// Keep functional ramps, interactive interiors, garages and story landmarks out.
+const SCALABLE_MODELS = new Set([
+  "bluthsFrozenBanana", "badCoconut", "burnNotice", "lastResort",
+  "futureLuxuryCondos", "fishermansTrophyWall", "hurricanePrep", "flamingoTurf",
+]);
+export const MODEL_SCALE_MIN = 0.5;
+export const MODEL_SCALE_MAX = 2;
+const authoredModelScale = new Map([...SCALABLE_MODELS].map(key => [key, PRESETS[key].modelScale ?? 1]));
+const globalModelScales = new Map();
+export function supportsGlobalModelScale(key) { return SCALABLE_MODELS.has(key); }
+export function getGlobalModelScale(key) { return globalModelScales.get(key) ?? 1; }
+export function applyGlobalModelScale(key, scale) {
+  if (!supportsGlobalModelScale(key) || !Number.isFinite(scale) ||
+      scale < MODEL_SCALE_MIN || scale > MODEL_SCALE_MAX) return false;
+  globalModelScales.set(key, scale);
+  PRESETS[key].modelScale = authoredModelScale.get(key) * scale;
+  return true;
+}
+for (const [key, value] of Object.entries(savedModelScales)) applyGlobalModelScale(key, value);
 
 export function npcPropertyForAssetType(assetType) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) return null;

@@ -7,6 +7,7 @@ import {
   createCarWrapTexture,
   createPixelMaterial,
   createWheelTexture,
+  createCyberWheelTexture,
   getSharedDoorwayMaterial,
   shadeHex,
 } from "./textures.js";
@@ -774,13 +775,15 @@ export function buildCarFromSpec(rawSpec, options = {}) {
     const wheelsGroup = new THREE.Group();
     wheelsGroup.name = "Wheels";
     modelGroup.add(wheelsGroup);
+    const isCybertruck = spec.id === "cybertruck";
     const wheelTex = isCaminbro
       ? createRallyWheelTexture()
+      : isCybertruck ? createCyberWheelTexture(spec.palette.rim)
       : createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
     textures.push(wheelTex);
     const tireMat = createPixelMaterial("#17191f");
     const wheelCapMat = createPixelMaterial(wheelTex);
-    const tireWidth = spec.width > 1.72 ? 0.22 : 0.18;
+    const tireWidth = isCybertruck || spec.width > 1.72 ? 0.22 : 0.18;
     const wheelOffsetZ = spec.width * 0.5 - 0.065;
 
     for (const wInfo of axles) {

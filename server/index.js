@@ -12,6 +12,7 @@ import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/w
 import { loadConfig } from "./config.js";
 import { createVersionRoute } from "./http/version-route.js";
 import { serveStaticAsset } from "./static-cache.js";
+import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
 import { createRemoteAdmin } from "./auth/remote-admin.js";
@@ -92,6 +93,8 @@ const PUBLIC_ROOT_FILES = new Set([
   "landing-i18n.js",
   "features.html",
   "features.js",
+  "models.html",
+  "cars.html",
 ]);
 
 // "/", "/index.html" and "/landing.html" all serve landing.html.
@@ -683,6 +686,13 @@ export async function createGameServer(overrides = {}) {
         return req.method === "HEAD" ? new Response(null, { headers }) : Response.json(reviewMap, { headers });
       }
 
+      if (url.pathname === MODEL_SCALE_ROUTE) {
+        if (!localDev || !config.devMode || config.trustProxy || docksidePlaytest || reviewMap ||
+            !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+            !isDirectLocalRequest(req, srv)) return err(403, "forbidden", "Direct local editor only.", cors);
+        return handleBuildingModelScale(req, localDev.modelScalePath || resolve(ROOT, "buildings3d", "model-scales-data.js"));
+      }
+
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
         if (reviewMap) return err(403, "read_only_map", "This preview cannot save map files. Save in your original editor, then start a new preview.", cors);
         const directIp = srv.requestIP(req)?.address || "";
@@ -1261,6 +1271,8 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleInteriorTransact(playerId, msg);
         } else if (msg.type === C2S.PICKUP_CLAIM) {
           targetRoom.handlePickupClaim(playerId, msg.pickupId);
+        } else if (msg.type === C2S.SHOP_BUY) {
+          void targetRoom.handleShopBuy(playerId, msg);
         } else if (msg.type === C2S.PLAYER_ACTION) {
           void targetRoom.interactions?.handleAction(playerId, msg);
         } else if (msg.type === C2S.PING) {

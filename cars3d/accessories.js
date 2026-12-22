@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createCarWheel } from "./geometry.js";
+import { createCarWheel, flatWheelArch, frontCornerPoint } from "./geometry.js";
 import { createPixelMaterial, createTaxiSignTexture, createWheelTexture } from "./textures.js";
 import { addCherryPoppersTruck } from "./cherry-poppers-truck.js";
 
@@ -11,6 +11,107 @@ function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+/**
+ * Plain, flat truck doors allow true pane outlines rather than baking
+ * the long diagonal framing into the low-resolution side atlas.
+ */
+function addCyberSideGlazing(group, spec, halfW) {
+  const frame = spec.sideWindows[0].map(([x, y]) => new THREE.Vector2(x, y));
+  const center = frame.reduce((sum, p) => sum.add(p), new THREE.Vector2())
+    .multiplyScalar(1 / frame.length);
+  const pane = frame.map(p => new THREE.Vector2(
+    center.x + (p.x - center.x) * 0.962,
+    center.y + (p.y - center.y) * 0.884
+  ));
+  const vertices = [], colors = [];
+  function appendFace(points, tint, depth) {
+    const polygon = points.map(p => new THREE.Vector2(p.x ?? p[0], p.y ?? p[1]));
+    const faces = THREE.ShapeUtils.triangulateShape(polygon, []);
+    const shade = new THREE.Color(tint);
+    for (const side of [-1, 1]) {
+      for (const [a, b, c] of faces) {
+        for (const i of side > 0 ? [a, b, c] : [a, c, b]) {
+          const { x, y } = polygon[i];
+          vertices.push(x, y, side * (halfW + depth));
+          colors.push(shade.r, shade.g, shade.b);
+        }
+      }
+    }
+  }
+  appendFace(frame, "#181d25", 0.002);
+  appendFace(pane, spec.palette.glass, 0.0035);
+  appendFace([[-0.064, 0.911], [-0.011, 0.910], [-0.011, 1.246], [-0.064, 1.234]],
+    "#181d25", 0.005);
+  appendFace([[-0.23, 1.059], [-0.115, 1.059], [-0.115, 1.08], [-0.23, 1.08]],
+    spec.palette.glassHighlight, 0.005);
+  appendFace([[0.07, 1.059], [0.185, 1.059], [0.185, 1.08], [0.07, 1.08]],
+    spec.palette.glassHighlight, 0.005);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const glazing = new THREE.Mesh(geo, createPixelMaterial("#ffffff", { vertexColors: true }));
+  glazing.name = "CybertrukkSideGlazing";
+  glazing.receiveShadow = true;
+  group.add(glazing);
+}
+
+/** One unbroken lens follows the center face and both return facets. */
+function addCyberNoseLight(group, spec, halfW) {
+  const vertices = [], indices = [];
+  const corner = spec.shaping.frontCorner;
+  for (const z of [-0.99, -0.75, 0.75, 0.99]) {
+    for (const y of [0.682, 0.707]) {
+      const [x, fitY, fitZ] = frontCornerPoint(corner.endX, y, z * halfW, halfW, corner);
+      vertices.push(x + 0.004, fitY, fitZ);
+    }
+  }
+  for (let i = 0; i < 6; i += 2) indices.push(i, i + 1, i + 3, i, i + 3, i + 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const lens = new THREE.Mesh(geo, createPixelMaterial("#f3f8ff", { emissive: "#c1d7e8" }));
+  lens.name = "CybertrukkWrapLight";
+  group.add(lens);
+}
+
+/** The fender lips follow the real cutouts, with a folded bevel back to the steel skin. */
+function addCyberFenders(group, spec, halfW) {
+  const indices = [];
+  const vertices = [];
+  for (const side of [-1, 1]) {
+    for (const wheel of spec.wheels) {
+      const opening = flatWheelArch(wheel, spec.yBottom);
+      const outer = flatWheelArch({ ...wheel, archR: wheel.archR + 0.085 }, spec.yBottom);
+      const inner = opening.map(([x, y]) => [x, y, side * (halfW + 0.045)]);
+      const fold = outer.map(([x, y], i) => [
+        x + (opening[i][0] - x) * 0.27, y + (opening[i][1] - y) * 0.27,
+        side * (halfW + 0.061),
+      ]);
+      const outside = outer.map(([x, y]) => [x, y, side * (halfW - 0.003)]);
+      for (const [rowA, rowB] of [[inner, fold], [fold, outside]]) {
+        for (let i = 1; i < rowA.length; i++) {
+          const start = vertices.length / 3;
+          vertices.push(...rowA[i - 1], ...rowA[i], ...rowB[i], ...rowB[i - 1]);
+          indices.push(...(side > 0
+            ? [start, start + 1, start + 2, start, start + 2, start + 3]
+            : [start, start + 2, start + 1, start, start + 3, start + 2]));
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const fenders = new THREE.Mesh(geo, createPixelMaterial(spec.palette.bumper));
+  fenders.name = "FacetedWheelFlares";
+  fenders.castShadow = true;
+  fenders.receiveShadow = true;
+  group.add(fenders);
 }
 
 /**
@@ -685,8 +786,18 @@ export function attachVehicleAccessories(bodyGroup, spec, textures) {
         break;
       }
       case "cyber": {
-        addBox(bodyGroup, 0.05, 0.07, spec.width * 0.92, M("#e8f4ff", { emissive: "#4a5a66" }), b.xMax + 0.02, 0.58, 0);
-        addBox(bodyGroup, 0.05, 0.07, spec.width * 0.92, glowRed, b.xMin - 0.02, 0.8, 0);
+        addCyberSideGlazing(bodyGroup, spec, halfW);
+        addCyberFenders(bodyGroup, spec, halfW);
+        addCyberNoseLight(bodyGroup, spec, halfW);
+        // The tail plane slopes slightly inward, so tuck the lens into that face.
+        const rearBar = addBox(bodyGroup, 0.018, 0.024, spec.width * 0.958, glowRed,
+          b.xMin + 0.011, 0.896, 0);
+        // Avoid tiny aliasing shadows from the inset luminous strips.
+        rearBar.castShadow = false;
+        rearBar.receiveShadow = false;
+        for (const side of [-1, 1]) {
+          addBox(bodyGroup, 1.46, 0.105, 0.052, darkMat, 0, 0.335, side * halfW);
+        }
         break;
       }
       case "countach": {

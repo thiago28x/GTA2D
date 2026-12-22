@@ -2,20 +2,26 @@ import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar } from "./bar-interiors.js";
+import { buildGatorGalsInterior } from "./gator-gals-interior.js";
+import { buildHomeInterior, HOME_ATMOSPHERE } from "./home-interior.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
 import { InteriorFinishes } from "./interior-finishes.js";
 import { interiorFloor, shadeInteriorFloor } from "./interior-floor.js";
 import * as THREE from "three";
-import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES } from "../shared/interiors.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES, interiorRoom, isHomeInterior, matchesInteriorDoorHeight } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
 import { interiorCast } from "../shared/interior-life.js";
+import { CashRainFX, isBarInterior } from "./make-it-rain.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
 // here is networked or shared with other players.
 
 const DOOR_COLOR = 0xffd166;
+const EXIT_RING_RADIUS = 1.05;
+const EXIT_RING_SHOW_DISTANCE = 2.65;
+const NIGHT_BAR_ATMOSPHERE = Object.freeze({ background: new THREE.Color("#17171d") });
 
 /** Simple, calm deep-purple vertical gradient backdrop for moody interiors. */
 export function createDeepPurpleBackdrop() {
@@ -66,14 +72,15 @@ function ring(radius, color, y = 0.06) {
 
 /** Glowing door rings + labels at enterable shop doors (street side). */
 export class DoorMarkers {
-  constructor(scene, doors = []) {
+  constructor(scene, doors = [], terrainHeight = () => 0) {
     this.group = new THREE.Group();
     this.group.name = "InteriorDoors";
     this.entries = [];
     for (const door of doors) {
       const holder = new THREE.Group();
-      holder.position.set(door.x, 0, door.z);
-      holder.add(ring(1.15, DOOR_COLOR, 0.22)); // above doorstep/apron so the ring reads whole
+      const raised = door.elevY != null;
+      holder.position.set(door.x, raised ? terrainHeight(door.x,door.z) + door.elevY : 0, door.z);
+      holder.add(ring(raised ? .53 : isHomeInterior(door.type) ? .65 : 1.15, DOOR_COLOR, raised ? .07 : .22)); // above doorstep/apron so the ring reads whole
       this.group.add(holder);
       this.entries.push({ door, holder });
     }
@@ -84,7 +91,8 @@ export class DoorMarkers {
   update(player, maxDist = 55) {
     for (const entry of this.entries) {
       const d = Math.hypot(player.x - entry.door.x, player.z - entry.door.z);
-      entry.holder.visible = d < maxDist;
+      entry.holder.visible = matchesInteriorDoorHeight(entry.door,player.elevY) &&
+        d < (isHomeInterior(entry.door.type) ? Math.min(maxDist, 13) : maxDist);
     }
   }
 
@@ -119,26 +127,29 @@ export class InteriorWorld {
   show(type, cast = interiorCast(type), placement = {}) {
     this.type = type;
     this._build(type, placement);
+    const home = isHomeInterior(type);
     const emissiveLift = type === "tikiBar" ? 0.13 : 0.38;
-    this.group.traverse((node) => {
+    if (!home) this.group.traverse((node) => {
       const m = node.material;
       // Instanced trim has a white base material and individual tint colors.
       if (m?.isMeshLambertMaterial && m.color && !node.isInstancedMesh) {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = type === "tikiBar"
+    this.atmosphere = home ? HOME_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
         sunColor: 0xb090cf,
         hemiIntensity: 0.0,
       }
-      : null;
+      // The seafood shack keeps its daytime atmosphere.
+      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null;
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
     this.people = new InteriorPeople(this.group, cast);
+    this.cashRain = isBarInterior(type) ? new CashRainFX(this.group) : null;
     this.group.visible = true;
     this.tick(0);
   }
@@ -151,10 +162,18 @@ export class InteriorWorld {
 
   _clear() {
     this.partition = null;
+    this.cashRain?.dispose();
+    this.cashRain = null;
     this.people?.dispose();
     this.signTag?.userData.dispose?.();
     this.signTag = null;
     this.floorMap?.dispose();
+    this.floorMap = null;
+    this.homeRoom?.dispose();
+    this.homeRoom?.group?.removeFromParent();
+    this.homeRoom = null;
+    this.gatorRoom?.dispose();
+    this.gatorRoom = null;
     this.bar?.dispose();
     this.bar = null;
     this.finish?.dispose();
@@ -173,15 +192,25 @@ export class InteriorWorld {
   _build(type, placement) {
     this._clear();
     const plan = BAR_LAYOUTS[type];
-    if (plan) {
+    if (isHomeInterior(type)) {
+      this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
+    } else if (type === "gatorGals") {
+      this.gatorRoom = buildGatorGalsInterior(interiorRoom(type), this.group);
+      this.floorMap = this.gatorRoom.map;
+    } else if (plan) {
       this.bar = buildBar(type, plan, this.group);
       this.floorMap = this.bar.map;
     } else {
       this._buildShop(type, placement);
     }
-    const { exit } = plan ?? INTERIOR_ROOM;
-    this.exitRing = ring(1.05, 0x5bf4ed);
-    this.exitRing.position.set(exit.x, 0.06, exit.z);
+    const { exit } = interiorRoom(type);
+    const home = isHomeInterior(type);
+    this.exitRing = ring(home ? .37 : EXIT_RING_RADIUS, 0x5bf4ed);
+    this.exitRing.name = "InteriorExitRing";
+    // The smaller home marker sits fully on the threshold's inside edge.
+    // The interaction region remains centered on the actual door.
+    this.exitRing.position.set(exit.x, 0.06, exit.z - (home ? .27 : 0));
+    this.exitRing.visible = false;
     this.group.add(this.exitRing);
   }
 
@@ -222,8 +251,7 @@ export class InteriorWorld {
     ];
     walls.forEach((wall, i) => wall && this.group.add(this.finish.wall(wall, i > 0)));
     // Leave room for the exit ring at its widest pulse.
-    const exitRadius = 1.05;
-    const halfOpening = exitRadius + 0.15;
+    const halfOpening = EXIT_RING_RADIUS + 0.15;
     for (const side of [-1, 1]) {
       const edge = INTERIOR_ROOM.exit.x + side * halfOpening;
       const span = hw + t - side * edge;
@@ -583,18 +611,34 @@ export class InteriorWorld {
     }
   }
 
-  tick(dt, player) {
+  makeItRain(player, multiplier = 1) {
+    if (!this.group.visible || !this.cashRain || !isBarInterior(this.type)) return false;
+    this.cashRain.trigger(player, multiplier);
+    const radius = multiplier >= 10 ? 12.0 : multiplier >= 5 ? 9.5 : multiplier >= 2 ? 8.0 : 7.0;
+    const duration = multiplier >= 10 ? 4.2 : multiplier >= 5 ? 3.8 : 3.2;
+    const intensity = multiplier >= 10 ? 2.0 : multiplier >= 5 ? 1.6 : multiplier >= 2 ? 1.25 : 1.0;
+    return this.people?.celebrateRain(player, radius, duration, intensity) ?? [];
+  }
+
+  tick(dt, player, azimuth = 0) {
     if (!this.group.visible) return;
+    this.homeRoom?.updateCutaway?.(azimuth);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;
       this.partition.visible = !inside;
     }
     this.time += dt;
     this.bar?.animate?.(this.time);
-    if (this.exitRing) {
-      const s = 1 + Math.sin(this.time * 3.2) * 0.06;
-      this.exitRing.scale.set(s, s, 1);
+    if (this.exitRing && player) {
+      const dx = player.x - this.exitRing.position.x;
+      const dz = player.z - this.exitRing.position.z;
+      this.exitRing.visible = dx * dx + dz * dz <= EXIT_RING_SHOW_DISTANCE ** 2;
+      if (this.exitRing.visible) {
+        const s = 1 + Math.sin(this.time * 3.2) * 0.06;
+        this.exitRing.scale.set(s, s, 1);
+      }
     }
     this.people?.tick(this.time);
+    this.cashRain?.tick(dt, player);
   }
 }

@@ -1,4 +1,6 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
+import { BOAT_OVERBOARD } from "../shared/boat-takeover.js";
+import { renderNpcOverboard } from "./npc-overboard.js";
 import { isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
 import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
@@ -68,7 +70,7 @@ function addSceneryProp(built, type) {
  * and disposes meshes when NPCs leave the simulation.
  */
 export class NpcRenderer {
-  constructor(scene, map = null) {
+  constructor(scene, map = null, { onWaterImpact } = {}) {
     this.map = map;
     this.scene = scene;
     this.group = new THREE.Group();
@@ -77,6 +79,8 @@ export class NpcRenderer {
     this.entries = new Map();
     this._seenIds = new Set();
     this._vehiclesById = new Map();
+    this._overboardVehicleIds = new Set();
+    this.onWaterImpact = onWaterImpact;
   }
 
   sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
@@ -89,6 +93,11 @@ export class NpcRenderer {
       if (v) vehiclesById.set(v.id, v);
     }
 
+    const overboardVehicleIds = this._overboardVehicleIds;
+    overboardVehicleIds.clear();
+    for (const npc of npcs) {
+      if (npc?.ejection?.variant === BOAT_OVERBOARD) overboardVehicleIds.add(npc.ejection.vehicleNetId);
+    }
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
       if (!npc) continue;
@@ -117,7 +126,7 @@ export class NpcRenderer {
 
       if (entry.fall && !npc.dead) clearNpcFall(entry);
       const vehicle = npc.inVehicle ? vehiclesById.get(npc.vehicleId) ?? null : null;
-      const seated = vehicle && isSeatedOpenVehicle(vehicle)
+      const seated = vehicle && !overboardVehicleIds.has(vehicle.netId) && isSeatedOpenVehicle(vehicle)
         ? computeSeatedRiderWorldTransform(vehicle)
         : null;
       const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
@@ -132,6 +141,8 @@ export class NpcRenderer {
           entry.built.setPose(pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
         } else if (npc.dead) {
           renderNpcFall(entry, npc, floor, now, newlySeen, isOnLandOrBridge(npc.x, npc.z, 0, this.map), this.map);
+        } else if (npc.ejection?.variant === BOAT_OVERBOARD) {
+          renderNpcOverboard(entry, npc, now, this.onWaterImpact);
         } else if (npc.ejection) {
           renderEjection(entry.built.group, entry.built, npc.ejection, npc.x, floor + 0.04, npc.z);
           if (npc.ejection.variant === "bike_crash") {

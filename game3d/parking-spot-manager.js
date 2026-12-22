@@ -8,14 +8,14 @@ import {
   PIER_PARKING_PRESETS,
   isPierParkingModel,
   isPierParkingTarget,
-  localOffsetToWorldSpot,
+
   pierParkingSpot,
   getAllowedVehicleIdsForSpot,
   getDefaultParkingSpotsForAssetType,
   getEffectiveParkingSpots as effectiveSpotsForRecord,
   parkingSpotStyle,
 } from "../shared/parking-spots.js";
-import { findOpenPierBerth, isPierParkingClear, pierParkingSize } from "../shared/pier-parking.js";
+import { facingPierBerth, findOpenPierBerth, isPierParkingClear, pierParkingPose, pierParkingSize } from "../shared/pier-parking.js";
 
 const markup = `<div class="section-title">Parking Spots</div>
 <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
@@ -96,8 +96,10 @@ export function createParkingSpotManager({
     }
     if (message) setStatus(message);
   };
-  const hasClearWater = (rec, spot) =>
-    isPierParkingClear(localOffsetToWorldSpot(getTransform(rec), spot), pierParkingSize(spot), getWaterMap());
+  const hasClearWater = (rec, spot) => {
+    const map = getWaterMap();
+    return isPierParkingClear(pierParkingPose(getTransform(rec), spot, map), pierParkingSize(spot), map);
+  };
 
   function seedBerth(rec, spot, otherSpots) {
     const berthing = findOpenPierBerth({ id: rec.id, ...getTransform(rec) }, spot, otherSpots, getWaterMap());
@@ -157,7 +159,9 @@ export function createParkingSpotManager({
       setFeedback("The whole berth needs open water near the pier. Choose another point, or press Esc.");
       return false;
     }
-    ensureEditableParkingSpots(rec)[activeParkingSpotIndex].offset = offset;
+    const target = ensureEditableParkingSpots(rec)[activeParkingSpotIndex];
+    target.offset = offset;
+    if (isPier(rec)) target.headingOffset = facingPierBerth(t, target, getWaterMap()).headingOffset;
     setParkingPlaceMode(false);
     refreshParkingSpotsUI(rec);
     onChange(rec);
@@ -296,7 +300,11 @@ export function createParkingSpotManager({
     $("inSpotLabel").value = spot.label || "";
     $("inSpotX").value = spot.offset[0];
     $("inSpotZ").value = spot.offset[1];
-    $("inSpotHeading").value = Math.round(((spot.headingOffset || 0) * 180) / Math.PI);
+    const direction = $("inSpotHeading");
+    direction.readOnly = water;
+    direction.title = water ? "Faces open water automatically" : "";
+    const facing = water ? facingPierBerth(getTransform(rec), spot, getWaterMap()) : spot;
+    direction.value = Math.round(((facing.headingOffset || 0) * 180) / Math.PI);
     $("inSpotChance").value = Math.round((spot.spawnChance ?? GENERIC_PARKING_SPAWN_CHANCE) * 100);
     $("inSpotRespawn").value = spot.respawnDelay || 0;
 
@@ -354,7 +362,8 @@ export function createParkingSpotManager({
       Number.isFinite(x) ? Math.max(-80, Math.min(80, Math.round(x * 1000) / 1000)) : 0,
       Number.isFinite(z) ? Math.max(-80, Math.min(80, Math.round(z * 1000) / 1000)) : 6,
     ];
-    spot.headingOffset = Number.isFinite(headingDeg)
+    spot.headingOffset = isPier(rec) ? facingPierBerth(getTransform(rec), spot, getWaterMap()).headingOffset
+      : Number.isFinite(headingDeg)
       ? Math.round(((headingDeg * Math.PI) / 180) * 1000) / 1000
       : 0;
     spot.spawnChance = Number.isFinite(chancePct)

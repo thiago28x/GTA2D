@@ -3,12 +3,15 @@ import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
 import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
 import { beachShowerColliders } from "../shared/beach-shower.js";
+import { roadClosureCollider } from "../shared/road-closure-props.js";
+import { poolPropCollider } from "../shared/pool-props.js";
+import { fishingCampCollider } from "../shared/fishing-camp-props.js";
 import { fenderBenderColliders } from "../shared/fender-bender-billboard.js";
 import { lotRecipe } from "../buildings3d/building-options.js";
 import { getMangroveAsset } from "../shared/mangrove-assets.js";
 import { resolveMapGround } from "../shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads } from "./resolved-ground.js";
-import { hasTerrainGrade, landHeight, OCEAN_SURFACE_Y } from "../shared/island-math.js";
+import { bridgeHeight, hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "../shared/island-math.js";
 import { getHarborAsset } from "../shared/rust-harbor.js";
 import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
@@ -131,7 +134,7 @@ export function populateIslandWorld(
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
 ) {
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
-  const derived = ground ? createGroundLayer(map, ground) : applyMapObjects && standaloneTerraces(map);
+  const derived = ground ? createGroundLayer(map, ground, { deferDriveways: true }) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();
   root.name = "IslandBuildingsAndFoliage";
 
@@ -694,14 +697,17 @@ export function populateIslandWorld(
         if (entry.assetType?.startsWith("car:")) {
           const modelId = entry.assetType.slice("car:".length);
           const spec = getVehicleSpec(modelId);
-          if (spec?.category !== "watercraft") {
+          if (spec?.category !== "watercraft" && (entry.roadGen || bridgeHeight(Number(pos[0]) || 0, Number(pos[2]) || 0, map) <= 0)) {
             const radius = spec?.radius || 1.44;
             if (!isVehicleFootprintClearOfRoads(
               Number(pos[0]) || 0, Number(pos[2]) || 0, rotY, radius * 1.5, radius * 0.7, sampledRoads
             )) continue;
           }
         }
-        const created = createAssetObject(entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets, entry.shopSignText);
+        const created = createAssetObject(
+          entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets, entry.shopSignText, entry.accent,
+          { regionId: map.regionId, stableId: entry.id, shopMassing: entry.shopMassing },
+        );
         if (!created) continue;
         const { obj, def } = created;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
@@ -712,6 +718,8 @@ export function populateIslandWorld(
         obj.userData.stableId = entry.id;
         if (def.surface === "water") {
           obj.position.y += OCEAN_SURFACE_Y;
+        } else if (def.category === "car" || def.surface === "road") {
+          obj.position.y += surfaceHeight(obj.position.x, obj.position.z, map);
         } else if (hasTerrainGrade(map)) {
           if (!(obj.userData.modelScale && (ground || derived)?.getOwner(entry.id)?.foundationHeight != null)) groundAuthoredObject(obj, entry.assetType, scale, map);
         }
@@ -739,9 +747,11 @@ export function populateIslandWorld(
         if (mailbox) colliders.push(mailbox);
         colliders.push(...beachShowerColliders(entry));
         colliders.push(...fenderBenderColliders(entry));
+        const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry);
+        if (propObstacle) colliders.push(propObstacle);
         if (entry.assetType?.startsWith("house:")) {
           colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)));
-          const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale);
+          const sz = getAssetApproxSize(entry.assetType, entry.seed ?? 1, scale, entry.shopMassing);
           const rotExt = getBuildingColliderExtents(sz, rotY);
           if (!sz.isFlat) {
             const walls = getBuildingPartColliders(sz, obj.position.x, obj.position.z, rotY);
@@ -848,8 +858,9 @@ export function populateIslandWorld(
   if (applyMapObjects) {
     const land = ground ? null : padTerrain(map);
     const floors = [];
+    const drivewayPads = new Map();
     for (const obj of root.children) {
-      if (!obj.userData.groundPad && !obj.userData.modelScale) continue;
+      if (!obj.userData.groundPad && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
       const foundationOwner = (ground || derived)?.getOwner(obj.userData.stableId);
       if ((obj.userData.fitFoundation || foundationOwner?.entry.foundation === "flatten") &&
           hasTerrainGrade(map)) {
@@ -861,9 +872,16 @@ export function populateIslandWorld(
       const pads = padMeshes(obj);
       const settings = padSettings.get(obj) ?? padSettings.get(owner);
       if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings, map);
-      else updatePads(pads, land, settings, map);
+      else updatePads(pads, land, settings, map, false, obj.userData.stableId);
       floors.push(...pads);
+      const id = obj.userData.stableId;
+      const ownerId = ground?.getSurface(id)?.parentId ?? obj.userData.lotId ?? id;
+      if (pads.length && obj.visible && !derived?.replaced?.has(id) && ground?.getOwner(ownerId)?.driveway) {
+        if (!drivewayPads.has(ownerId)) drivewayPads.set(ownerId, []);
+        drivewayPads.get(ownerId).push(...pads);
+      }
     }
+    derived?.updateDriveways?.(drivewayPads);
     indexPadFloors(map, [...floors, ...(derived?.floorMeshes || [])]);
     if (derived) root.add(derived.layer);
   }

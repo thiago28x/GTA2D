@@ -326,6 +326,7 @@ function resolveHoodMetrics(entry) {
         bodyColor: entry.colorHex || p.paint,
         isFrunk,
         isShowModel: true,
+        flushStockHood: true,
         sampleDeckY: (x) => sampleRows(p.stations, x)[3] + 0.014,
       };
     }
@@ -382,10 +383,11 @@ function resolveHoodMetrics(entry) {
     frontY: frontPt.y + 0.012,
     rearW,
     frontW,
-    crown: Math.max(0.014, hoodCrown),
+    crown: spec.features?.flushStockHood ? hoodCrown : Math.max(0.014, hoodCrown),
     bodyColor: entry.colorHex || spec.palette?.body || "#b8b8b8",
     isFrunk,
     isShowModel: false,
+    flushStockHood: spec.features?.flushStockHood === true,
     sampleDeckY: null,
   };
 }
@@ -407,6 +409,7 @@ function buildCarHoodRig(metrics) {
     bodyColor,
     isFrunk,
     isShowModel,
+    flushStockHood = false,
     sampleDeckY,
   } = metrics;
 
@@ -530,11 +533,9 @@ function buildCarHoodRig(metrics) {
   hoodMesh.receiveShadow = true;
   hoodPivot.add(hoodMesh);
 
-  // On show-models, keep the overlay hood hidden while intact so stock stripes/liveries
-  // stay 100% untouched until a crash buckles or detaches the hood!
-  if (isShowModel) {
-    hoodPivot.visible = false;
-  }
+  // Flush body shells already have their stock hood. Reveal the separate
+  // panel only when an impact dents, opens or detaches it.
+  if (flushStockHood) hoodPivot.visible = false;
 
   targetBodyGroup.add(hoodPivot);
 
@@ -549,7 +550,7 @@ function buildCarHoodRig(metrics) {
     rearX,
     rearY,
     slopeAngle,
-    isShowModel,
+    flushStockHood,
     dispose() {
       engineBay.traverse((obj) => {
         if (obj.isMesh) obj.geometry?.dispose();
@@ -641,7 +642,7 @@ export function attachVehicleDeformation(entry, scene) {
       rig.hoodPivot.position.set(rig.rearX, rig.rearY + 0.014, 0);
       rig.hoodPivot.rotation.set(0, 0, rig.slopeAngle);
       rig.hoodPivot.scale.set(1, 1, 1);
-      rig.hoodPivot.visible = !rig.isShowModel;
+      rig.hoodPivot.visible = !rig.flushStockHood;
       rig.engineBay.visible = false;
       applyHoodBuckle(rig, 0, 0);
     }

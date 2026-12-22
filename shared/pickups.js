@@ -15,19 +15,20 @@ export const PICKUP_CLAIM_RADIUS = 1.9;
 export const PICKUP_CLAIM_TOLERANCE = 0.7;
 export const POLICE_SIDEARM_DROP = Object.freeze({
   type: "sidearm_drop", weaponId: "pistol", amount: 6, color: 0xf2c144,
-  chance: 0.25, lifetimeSec: 30, cooldownSec: 45, cooldownRadius: 16, roomLimit: 12,
+  chance: 0.35, lifetimeSec: 30, cooldownSec: 35, cooldownRadius: 14, roomLimit: 12,
 });
 
 export const PICKUP_TYPES = Object.freeze({
   health: Object.freeze({ label: "Health", amount: 50, respawnMs: 60_000, color: 0xe03c3c }),
   armor: Object.freeze({ label: "Armor", amount: 50, respawnMs: 90_000, color: 0x4da3ff }),
   ammo: Object.freeze({ label: "Ammo", amount: 0, respawnMs: 120_000, color: 0xf2c144 }),
+  weapon: Object.freeze({ label: "9mm Pistol", amount: 12, respawnMs: 120_000, color: 0xf2c144 }),
   money: Object.freeze({ label: "Cash", amount: 0, respawnMs: 180_000, color: 0x54d17a }),
 });
 
 // Caps keep dense maps from flooding the world; selection is deterministic
 // (sorted by anchor id), so client and server always agree.
-const PICKUP_CAPS = Object.freeze({ health: 2, armor: 1, ammo: 2, money: 4 });
+const PICKUP_CAPS = Object.freeze({ health: 2, armor: 1, ammo: 2, weapon: 1, money: 4 });
 
 // Keep only one bonus per location and never stack bonuses from nearby lots.
 const MIN_BONUS_SPACING = 9;
@@ -78,7 +79,7 @@ function isResidential(anchor) {
  * Returns [{ id, type, anchorId, x, z, amount, weaponId? }].
  */
 export function derivePickups(buildingAnchors = []) {
-  const byType = { health: [], armor: [], ammo: [], money: [] };
+  const byType = { health: [], armor: [], ammo: [], weapon: [], money: [] };
   const anchors = [...buildingAnchors].sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
   for (const anchor of anchors) {
@@ -95,9 +96,11 @@ export function derivePickups(buildingAnchors = []) {
     if (isPolice(anchor)) {
       const p = doorPointForAnchor(anchor, 1.6);
       byType.armor.push({ anchor, ...p });
+      byType.weapon.push({ anchor, ...backPointForAnchor(anchor, 1.6) });
     }
     if (isMarina(anchor) || isCommercial(anchor)) {
       byType.ammo.push({ anchor, ...backPointForAnchor(anchor, 1.4) });
+      byType.weapon.push({ anchor, ...backPointForAnchor(anchor, 1.5, -(anchor.radiusX || 3) * 0.45) });
     }
     if (isResidential(anchor) || isCommercial(anchor)) {
       byType.money.push({ anchor, ...backPointForAnchor(anchor, 1.4, (anchor.radiusX || 3) * 0.55) });
@@ -123,6 +126,9 @@ export function derivePickups(buildingAnchors = []) {
         const choice = AMMO_WEAPONS[hashString(id) % AMMO_WEAPONS.length];
         pickup.weaponId = choice.weaponId;
         pickup.amount = choice.amount;
+      } else if (type === "weapon") {
+        pickup.weaponId = "pistol";
+        pickup.amount = PICKUP_TYPES.weapon.amount;
       } else if (type === "money") {
         pickup.amount = 50 + (hashString(id) % 6) * 10; // $50-$100
       }

@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { getStiltHouseMetrics } from "../../shared/stilt-house-layout.js";
+import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
+import { getStiltHouseMetrics, jakeUpperSlider } from "../../shared/stilt-house-layout.js";
+import { createVariationRng } from "../variations.js";
 import {
   createSidingTexture,
   createShingleTexture,
@@ -48,6 +50,12 @@ export function buildStiltHouse(recipe, textures) {
   const f = recipe.features;
   const cfg = recipe.stilt;
   const isBayou = cfg.variant === "bayouCabin";
+  // Every copy rolls its own props: presence and colors vary by seed.
+  const rng = createVariationRng((recipe.seed || 1) * 104729 + 7);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const chance = (p) => rng() < p;
+  const propColors = ["#e0345a", "#1fa8b8", "#e0a81c", "#2e6b3e", "#6d3b8a", "#e4572e", "#2b4c7e", "#ef7aa8"];
+  const woodTones = ["#9a6538", "#7c4c2c", "#b07a45", "#6d452c", "#8a5a34"];
   const isJake = cfg.variant === "jakeBlue";
 
   const stiltH = cfg.stiltHeight;
@@ -78,6 +86,8 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   const metrics = getStiltHouseMetrics(cfg);
   const { deckW, deckD, deckOffX, deckOffZ, xMin, xMax, zMin, zMax, floorY } = metrics;
+  // Decor stays up on the facade, away from deck stairs and the ground parking.
+  if (isBayou || isJake) addViceKeyWallDetail(root, recipe.exteriorLook, -w * .26, floorY + .44, d * .5);
 
   const deckSlab = createWorldBox(deckW, 0.22, deckD, deckMat, 1.8);
   deckSlab.position.set(deckOffX, stiltH, deckOffZ);
@@ -173,11 +183,12 @@ export function buildStiltHouse(recipe, textures) {
     // Front wall: shutter windows, sliding door onto the deck, AC unit
     addShutterWindow(-w * 0.34, floorY + 1.25, d * 0.5);
     addShutterWindow(-w * 0.08, floorY + 1.25, d * 0.5, 0, f.acUnit);
+    const sliderAt = jakeUpperSlider(cfg);
     const slider = createWorldBox(1.15, 1.85, 0.09, createPixelMaterial("#31424e"));
-    slider.position.set(w * 0.3, floorY + 0.95, d * 0.5);
+    slider.position.set(sliderAt.x, floorY + 0.95, sliderAt.z);
     root.add(slider);
     const sliderFrame = createWorldBox(1.27, 0.1, 0.11, createPixelMaterial("#e8e4da"));
-    sliderFrame.position.set(w * 0.3, floorY + 1.92, d * 0.5);
+    sliderFrame.position.set(sliderAt.x, floorY + 1.92, sliderAt.z);
     root.add(sliderFrame);
     addShutterWindow(w * 0.44, floorY + 1.25, d * 0.5);
     // Side walls
@@ -263,12 +274,12 @@ export function buildStiltHouse(recipe, textures) {
     root.add(dish);
 
     // Front deck: one chair + cooler by the door
-    const frontChair = createLawnChair({ seatColor: "#3ec2b8", frameColor: "#e8e4da" });
+    const frontChair = createLawnChair({ seatColor: recipe.exteriorLook?.accent ?? "#3ec2b8", frameColor: "#e8e4da" });
     frontChair.position.set(xMin + 1.1, floorY, zMax - 0.85);
     frontChair.rotation.y = 0.4;
     frontChair.userData.buildingProp = "frontChair";
     root.add(frontChair);
-    const cooler = createWorldBox(0.62, 0.42, 0.4, createPixelMaterial("#e03428"));
+    const cooler = createWorldBox(0.62, 0.42, 0.4, createPixelMaterial(recipe.exteriorLook?.accent ?? "#e03428"));
     cooler.position.set(xMax - 0.7, floorY + 0.21, zMax - 0.6);
     cooler.userData.buildingProp = "cooler";
     root.add(cooler);
@@ -434,7 +445,9 @@ export function buildStiltHouse(recipe, textures) {
     mainRoof.position.set(0, floorY + wallH, 0);
     root.add(mainRoof);
 
-    // Secondary rusty-brown back-right addition (Ref #3)
+    // Secondary rusty-brown back-right addition (Ref #3) — random prop,
+    // present on ~60% of placed copies (see bayouAdditionForSeed).
+    if (recipe.details?.bayouAddition !== false) {
     const addW = 2.0;
     const addD = d - 0.5;
     const addWall = createWorldBox(addW, wallH - 0.12, addD, wallMat);
@@ -463,6 +476,7 @@ export function buildStiltHouse(recipe, textures) {
       const acWin = createWindow({ width: 0.68, height: 0.74, hasAC: true });
       acWin.position.set(w * 0.5 + addW * 0.5, floorY + 1.05, addD * 0.5 - 0.15);
       root.add(acWin);
+    }
     }
 
     // Wrap-around slatted wooden deck railing (front +Z and left -X)
@@ -510,16 +524,20 @@ export function buildStiltHouse(recipe, textures) {
     root.add(dish);
 
     // Cozy deck props on left wrap-around deck (patio chairs + potted plants)
-    const chair = createLawnChair({ seatColor: "#c97b59", frameColor: "#8c5339" });
-    chair.position.set(xMin + 0.55, floorY, -0.35);
-    chair.rotation.y = 0.6;
-    chair.userData.buildingProp = "chair";
-    root.add(chair);
+    if (chance(0.85)) {
+      const chair = createLawnChair({ seatColor: pick(propColors), frameColor: pick(woodTones) });
+      chair.position.set(xMin + 0.55, floorY, -0.35);
+      chair.rotation.y = 0.6;
+      chair.userData.buildingProp = "chair";
+      root.add(chair);
+    }
 
-    const shrub1 = createPottedShrub();
-    shrub1.position.set(xMin + 0.42, floorY, zMax - 0.42);
-    shrub1.userData.buildingProp = "shrub1";
-    root.add(shrub1);
+    if (chance(0.8)) {
+      const shrub1 = createPottedShrub();
+      shrub1.position.set(xMin + 0.42, floorY, zMax - 0.42);
+      shrub1.userData.buildingProp = "shrub1";
+      root.add(shrub1);
+    }
 
     // Front wall windows & orange door
     const door = createFrontDoor({ doorColor: pal.door || "#d96b3b", hasAwning: false });
@@ -677,56 +695,69 @@ export function buildStiltHouse(recipe, textures) {
   // =========================================================
   // 3. UNDER-STILT STORAGE CLUTTER (Barrels & Crates)
   // =========================================================
-  const barrelA = createBarrel({ color: "#e6e5de" });
-  barrelA.position.set(xMin + 0.5, 0, zMax - 0.15);
-  barrelA.userData.buildingProp = "barrelA";
-  root.add(barrelA);
+  const barrelColors = ["#e6e5de", "#1d6f6a", "#b03030", "#2b4c7e", "#c98f10", "#3a3f44"];
+  if (chance(0.85)) {
+    const barrelA = createBarrel({ color: pick(barrelColors) });
+    barrelA.position.set(xMin + 0.5, 0, zMax - 0.15);
+    barrelA.userData.buildingProp = "barrelA";
+    root.add(barrelA);
+  }
 
-  const barrelB = createBarrel({ color: "#1d6f6a" });
-  barrelB.position.set(xMin + 1.15, 0, zMax - 0.1);
-  barrelB.userData.buildingProp = "barrelB";
-  root.add(barrelB);
+  if (chance(0.85)) {
+    const barrelB = createBarrel({ color: pick(barrelColors) });
+    barrelB.position.set(xMin + 1.15, 0, zMax - 0.1);
+    barrelB.userData.buildingProp = "barrelB";
+    root.add(barrelB);
+  }
 
-  const crates = createCrateStack();
-  crates.position.set(0.2, 0, zMax - 0.45);
-  crates.userData.buildingProp = "crates";
-  root.add(crates);
+  if (chance(0.85)) {
+    const crates = createCrateStack({ colorA: pick(woodTones), colorB: pick(woodTones) });
+    crates.position.set(0.2, 0, zMax - 0.45);
+    crates.userData.buildingProp = "crates";
+    root.add(crates);
+  }
 
   // =========================================================
   // 4. YARD BASE
   // =========================================================
-  if (f.yardBase) {
+  if (f.yardBase || recipe.details?.yardProps) {
     const yardGroup = new THREE.Group();
-    const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
-    const sandTex = createDrivewayTexture(isBayou ? "#e0c88a" : pickDrivewayColor(recipe.seed), recipe.seed + 88);
-    textures.push(grassTex, sandTex);
+    if (f.yardBase) {
+      const grassTex = createGrassTexture("#6aa83f", recipe.seed + 77);
+      const sandTex = createDrivewayTexture(isBayou ? "#e0c88a" : pickDrivewayColor(recipe.seed), recipe.seed + 88);
+      textures.push(grassTex, sandTex);
 
-    const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
-    grass.userData.lawn = true;
-    grass.position.set(0, -0.12, 0.5);
-    grass.castShadow = false;
-    yardGroup.add(grass);
+      const grass = createGroundPad(16, 0.24, 15, createPixelMaterial(grassTex), 3.0);
+      grass.userData.lawn = true;
+      grass.position.set(0, -0.12, 0.5);
+      grass.castShadow = false;
+      yardGroup.add(grass);
+
+      if (isBayou) {
+        // Sandy yard pad (Ref #3!)
+        const sandPad = createGroundPad(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
+        sandPad.position.set(0.8, 0.015, 2.2);
+        sandPad.castShadow = false;
+        sandPad.userData.sand = true;
+        yardGroup.add(sandPad);
+      } else {
+        // Driveway strip running past front of stilt house
+        const road = createGroundPad(16, 0.04, 2.6, createPixelMaterial(sandTex), 2.5);
+        road.position.set(0, 0.015, zMax + 2.4);
+        road.castShadow = false;
+        road.userData.isDriveway = true;
+        yardGroup.add(road);
+      }
+    }
 
     if (isBayou) {
-      // Sandy yard pad + clothesline (Ref #3!)
-      const sandPad = createGroundPad(9.5, 0.04, 7.2, createPixelMaterial(sandTex), 2.5);
-      sandPad.position.set(0.8, 0.015, 2.2);
-      sandPad.castShadow = false;
-      sandPad.userData.sand = true;
-      yardGroup.add(sandPad);
-
-      const clothesline = createClothesline();
-      clothesline.position.set(1.2, 0, zMax + 2.1);
-      clothesline.rotation.y = 0.25;
-      clothesline.userData.buildingProp = "clothesline";
-      yardGroup.add(clothesline);
-    } else {
-      // Driveway strip running past front of stilt house
-      const road = createGroundPad(16, 0.04, 2.6, createPixelMaterial(sandTex), 2.5);
-      road.position.set(0, 0.015, zMax + 2.4);
-      road.castShadow = false;
-      road.userData.isDriveway = true;
-      yardGroup.add(road);
+      if (chance(0.85)) {
+        const clothesline = createClothesline();
+        clothesline.position.set(1.2, 0, zMax + 2.1);
+        clothesline.rotation.y = 0.25;
+        clothesline.userData.buildingProp = "clothesline";
+        yardGroup.add(clothesline);
+      }
     }
 
     root.add(yardGroup);

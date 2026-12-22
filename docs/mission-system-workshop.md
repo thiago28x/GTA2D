@@ -53,7 +53,7 @@ Editable data lives in [`story-workshop.json`](../data/missions/story-workshop.j
 - [ ] Test the edge that matters: wrong vehicle; duplicate accepts; timeout and retry or late completion; refresh during the mission; repeat finish without a second payout. Check that new edits do not affect an active run.
 - [x] Route the authored Vice Key cards through reusable reach, passenger, wanted, choice and escort logic in the local playtest.
 - [ ] Before production: use durable story progress and the reward ledger, test refresh/reconnect on real accounts, choose a migration rule for older saves, and wire the Island 2 unlock to story completion without revoking existing access.
-- [ ] Author Mangrove Bay's depot and taxi arc separately. The real local crossing only opens the existing map, not Chapter 2 jobs.
+- [ ] Author Mangrove Bay's seaplane cargo, fishing and story jobs separately. [Map 2 staging sites](mangrove-bay-infill.md) are reserved, not bound to live missions. The crossing only opens the map; taxi onboarding stays on Vice Key.
 
 Run the focused checks with `bun test shared/missions.test.js server/test/story-workshop.test.js server/test/wake-up-broke.test.js server/test/dockside-playtest.test.js`. Run the full browser route before marking a new job playable.
 

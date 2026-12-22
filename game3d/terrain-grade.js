@@ -1,6 +1,18 @@
 import * as THREE from "three";
 import { hasTerrainGrade, landHeight } from "../shared/island-math.js";
 
+function footingBounds(part) {
+  const geometry = part.geometry;
+  if (!geometry?.attributes?.position?.count) return null;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
+  const width = bounds.max.x - bounds.min.x;
+  const depth = bounds.max.z - bounds.min.z;
+  const height = bounds.max.y - bounds.min.y;
+  if (![width, depth].every(n => Number.isFinite(n) && n > 1e-6) || !Number.isFinite(height)) return null;
+  return { bounds, width, depth, height };
+}
+
 // The building root sits at the highest point under its rigid surfaces.
 // Stretch the existing supports down from their tops, keeping the yard at
 // its original datum. Recompute from authored dimensions after every edit.
@@ -17,6 +29,21 @@ export function fitHouseFoundation(root, map) {
   root.traverse(part => {
     if (part.userData.groundY !== undefined) props.push(part);
     if (!part.userData.footing) return;
+
+    // A rebuilt, non-indexed, or transformed footing is still a support.
+    // Three.js constructor parameters can be absent or no longer describe it.
+    const shape = footingBounds(part);
+    if (!shape) return;
+    // Remove only our previous extension. A mesh can also be rebuilt or
+    // repositioned by the editor between two grading passes.
+    const previous = part.userData.foundationExtraScale ?? 0;
+    const origin = {
+      position: part.position.clone().add(point.set(0, shape.bounds.max.y * previous, 0).applyQuaternion(part.quaternion)),
+      scaleY: part.scale.y - previous,
+    };
+    const axes = part.matrixWorld.elements;
+    const verticalUnit = axes[5] / part.scale.y;
+    if (!Number.isFinite(verticalUnit) || verticalUnit <= 1e-6) return;
     if (part.material) {
       const mats = Array.isArray(part.material) ? part.material : [part.material];
       for (const m of mats) {
@@ -27,27 +54,37 @@ export function fitHouseFoundation(root, map) {
         }
       }
     }
-    const {width,depth,height} = part.geometry.parameters;
-    const nx = Math.ceil(width*scale/1.5), nz = Math.ceil(depth*scale/1.5);
+    const { bounds, width, depth } = shape;
+    const nx = Math.max(1, Math.ceil(width * Math.hypot(axes[0], axes[1], axes[2]) / 1.5));
+    const nz = Math.max(1, Math.ceil(depth * Math.hypot(axes[8], axes[9], axes[10]) / 1.5));
     let low = Infinity;
     for (let i=0; i<=nx; i++) for (let j=0; j<=nz; j++) {
-      point.set(width*(i/nx-.5),0,depth*(j/nz-.5)).applyMatrix4(part.matrixWorld);
+      // The support top never moves relative to the building: regrading
+      // samples the same footprint even after a previous extension.
+      point.set(bounds.min.x + width*i/nx, bounds.max.y, bounds.min.z + depth*j/nz).applyMatrix4(part.matrixWorld);
       const y = landHeight(point.x,point.z,map);
       low = Math.min(low,y);
       // A carport post should reach the ground without lifting the entire house.
       if (part.userData.footing === "slab") high = Math.max(high,y);
     }
-    supports.push({part,height,low});
+    supports.push({part,shape,origin,verticalUnit,low});
   });
 
   // Clearance for the triangulated terrain between height samples.
   if (high > center || supports.some(s => s.low < center)) high += 0.06;
-  for (const {part,height,low} of supports) {
-    // The triangular grass mesh can sit slightly below the sampled height
-    // even on a plateau near a slope. Bury the bottom edge, never the top.
-    const extension = Math.max(0, high-low + (high > 0 ? 0.08 : 0))/scale;
-    part.scale.y = 1 + extension/height;
-    part.position.y = (height-extension)/2;
+  for (const {part,shape,origin,verticalUnit,low} of supports) {
+    // Keep the authored top attached to the model, even for off-center
+    // geometry and scaled/nested supports. Bury only the bottom edge.
+    const extension = Math.max(0, high-low + (high > 0 ? 0.08 : 0));
+    // A flat replacement can still set the grade, but has no volume to stretch.
+    const extraScale = shape.height > 1e-6 ? extension / (verticalUnit * shape.height) : 0;
+    part.scale.y = origin.scaleY + extraScale;
+    point.set(0, -shape.bounds.max.y * extraScale, 0).applyQuaternion(part.quaternion);
+    part.position.copy(origin.position).add(point);
+    // Keep the reversible offset on the mesh so editor duplicates made
+    // from already-graded objects can also restore their authored shape.
+    if (extraScale) part.userData.foundationExtraScale = extraScale;
+    else delete part.userData.foundationExtraScale;
   }
   for (const prop of props) {
     point.setFromMatrixPosition(prop.matrixWorld);

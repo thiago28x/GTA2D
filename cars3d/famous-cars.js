@@ -23,7 +23,7 @@ function pal(body, accent, extra = {}) {
 
 const W = (x, r = 0.23) => ({ x, y: r, radius: r, archR: r + 0.05 });
 
-/** Low wedge coupe (DeLorean, KITT, Testarossa, Countach, Cybertruck...). */
+/** Low wedge coupe (DeLorean, KITT, Testarossa, Countach...). */
 function wedge({ noseY = 0.42, hoodY = 0.6, roofY = 0.92, tailY = 0.72, xF = 1.82, xR = -1.82 } = {}) {
   return {
     xFront: xF,
@@ -70,7 +70,10 @@ function coupe({ hoodY = 0.66, roofY = 1.0, tailY = 0.68, xF = 1.8, xR = -1.8 } 
 }
 
 /** Boxy van / wagon / bus profile with a near-vertical nose. */
-function vanBox({ roofY = 1.42, noseY = 0.86, xF = 1.78, xR = -1.86, cabX = 0.72 } = {}) {
+function vanBox({ roofY = 1.42, noseY = 0.86, xF = 1.78, xR = -1.86, cabX = 0.72,
+                  rearGlass = true } = {}) {
+  const rearShoulderY = roofY - 0.06;
+  const sillY = noseY + 0.13;
   return {
     xFront: xF,
     xRear: xR,
@@ -79,8 +82,11 @@ function vanBox({ roofY = 1.42, noseY = 0.86, xF = 1.78, xR = -1.86, cabX = 0.72
       { x: xF - 0.02, y: noseY, tag: "hood" },
       { x: cabX + 0.34, y: noseY + 0.08, tag: "windshield" },
       { x: cabX, y: roofY, tag: "roof" },
-      { x: xR + 0.1, y: roofY, tag: "rearWindow" },
-      { x: xR, y: roofY - 0.06, tag: "rear" },
+      { x: xR + 0.1, y: roofY, tag: rearGlass ? "roof" : "rearWindow" },
+      { x: xR, y: rearShoulderY, tag: rearGlass ? "rearWindow" : "rear" },
+      // Follow the existing rear door plane, not the shallow roof lip.
+      ...(rearGlass ? [{ x: xR - 0.02 * (rearShoulderY - sillY) / (rearShoulderY - 0.28),
+                         y: sillY, tag: "rear" }] : []),
       { x: xR - 0.02, y: 0.28, tag: "rear" },
     ],
     sideWindows: [
@@ -150,7 +156,7 @@ export const FAMOUS_CAR_SPECS = {
     pillarsX: [0.14, -0.68],
     doorHandlesX: [0.42],
     shaping: { cabinTaper: 0.05, roofCrown: 0.05, noseTaper: 0.04, tailTaper: 0.03 },
-    features: { livery: "mystery", roundHeadlights: true, chromeBumperBars: true, mirrorX: 0.95 },
+    features: { livery: "mystery", roundHeadlights: true, chromeBumperBars: true, splitRearGlass: true, mirrorX: 0.95 },
   }),
 
   // 64. Ecto Wagon (white finned wagon, roof ghost gear, red fins)
@@ -232,7 +238,7 @@ export const FAMOUS_CAR_SPECS = {
     pillarsX: [0.14],
     doorHandlesX: [0.42],
     shaping: { cabinTaper: 0.04, roofCrown: 0.04, noseTaper: 0.03, tailTaper: 0.03 },
-    features: { famousGear: "ateam", livery: "ateam", mirrorX: 0.95 },
+    features: { famousGear: "ateam", livery: "ateam", splitRearGlass: true, mirrorX: 0.95 },
   }),
 
   // 69. Mach 5 (white wedge, red M, tail fins)
@@ -300,7 +306,7 @@ export const FAMOUS_CAR_SPECS = {
     pillarsX: [0.3, -0.55],
     doorHandlesX: [0.58],
     shaping: { cabinTaper: 0.06, roofCrown: 0.07, noseTaper: 0.06, tailTaper: 0.04 },
-    features: { famousGear: "hippie", livery: "hippie", roundHeadlights: true, chromeBumperBars: true, mirrorX: 1.05 },
+    features: { famousGear: "hippie", livery: "hippie", roundHeadlights: true, chromeBumperBars: true, rearGlassRoofFrame: true, mirrorX: 1.05 },
   }),
 
   // 73. Donk Caprice (candy paint, giant chrome wheels, lifted)
@@ -331,7 +337,7 @@ export const FAMOUS_CAR_SPECS = {
 
   // 75. Conch Train (locomotive + two open tour cars)
   conchTrain: famous("conchTrain", "Conch Train", 75, {
-    ...vanBox({ roofY: 1.28, noseY: 0.78, xF: 1.66, xR: -1.3, cabX: 0.1 }),
+    ...vanBox({ roofY: 1.28, noseY: 0.78, xF: 1.66, xR: -1.3, cabX: 0.1, rearGlass: false }),
     width: 1.44,
     wheels: [W(-0.82, 0.24), W(1.06, 0.24)],
     palette: pal("#c22a1c", "#f2c230", {
@@ -344,37 +350,40 @@ export const FAMOUS_CAR_SPECS = {
     features: { famousGear: "conch", livery: "conch", roundHeadlights: true, mirrorX: 0.42 },
   }),
 
-  // 76. Cybertruck (stainless wedge pickup, light bar)
+  // 76. Tesler Cybertrukk: folded stainless utility pickup.
   cybertruck: famous("cybertruck", "Tesler Cybertrukk", 76, {
     xFront: 1.92,
     xRear: -1.92,
     width: 1.66,
-    yBottom: 0.22,
-    wheels: [W(-1.18, 0.28), W(1.18, 0.28)],
+    yBottom: 0.28,
+    wheels: [-1.18, 1.18].map(x => ({
+      x, y: 0.32, radius: 0.32, archR: 0.408, flatArch: true,
+    })),
     upperPoints: [
-      { x: 1.94, y: 0.44, tag: "front" },
-      { x: 1.86, y: 0.62, tag: "hood" },
-      // Split the same sloping plane into hood and actual windshield.
-      { x: 0.96, y: 0.62 + 0.52 * (0.90 / 1.68), tag: "windshield" },
-      { x: 0.18, y: 1.14, tag: "roof" },
-      { x: -1.9, y: 0.86, tag: "trunk" },
-      { x: -1.92, y: 0.82, tag: "rear" },
-      { x: -1.94, y: 0.3, tag: "rear" },
+      { x: 1.94, y: 0.34, tag: "front" },
+      { x: 1.94, y: 0.73, tag: "hood" },
+      { x: 0.95, y: 1.00, tag: "windshield" },
+      { x: 0.12, y: 1.38, tag: "trunk" },
+      { x: -1.92, y: 0.92, tag: "rear" },
+      { x: -1.94, y: 0.34, tag: "rear" },
     ],
     sideWindows: [
-      [[0.06, 0.78], [0.92, 0.7], [0.2, 1.08], [0.06, 1.08]],
-      [[-0.78, 0.86], [-0.04, 0.8], [-0.04, 1.08], [-0.5, 0.98]],
+      [[-1.02, 0.93], [0.86, 0.89], [0.83, 0.997], [0.17, 1.303], [-0.895, 1.076]],
     ],
-    beltlineY: 0.72,
-    trimY: 0.44,
-    palette: pal("#aeb6bf", "#e8f4ff", {
-      bodyLight: "#c9d1da", bodyDark: "#7d8794", grille: "#3a404c",
-      bumper: "#2b2e35", glass: "#141c26", rim: "#2b2e35", headlight: "#e8f4ff",
+    beltlineY: 0.87,
+    palette: pal("#b4bbbf", "#eaf5ff", {
+      bodyLight: "#cbd2d5", bodyDark: "#828e95", bumper: "#222830",
+      glass: "#1a2d3f", glassHighlight: "#39566d", rim: "#454d54",
     }),
-    pillarsX: [0.01],
-    doorHandlesX: [],
-    shaping: { cabinTaper: 0.05, roofCrown: 0.005, hoodCrown: 0.005, noseTaper: 0.03, tailTaper: 0.02, noseRound: 0.01 },
-    features: { famousGear: "cyber", livery: "cyber", noFrontGrille: true, sideTrim: false, mirrorX: 0.72 },
+    doorHandlesX: [-0.86, -0.13],
+    shaping: {
+      cabinTaper: 0, roofCrown: 0, hoodCrown: 0, noseTaper: 0, tailTaper: 0, noseRound: 0,
+      frontCorner: { depth: 0.106, startX: 1.77, endX: 1.94, noseY: 0.73, deckSlope: 0.27 / 0.99 },
+    },
+    features: {
+      famousGear: "cyber", livery: "cyber", flushStockHood: true,
+      noFrontGrille: true, sideTrim: false, mirrorX: 0.82,
+    },
   }),
 
   // 77. Countach Wing (wedge, giant rear wing, scissor-door wedge)

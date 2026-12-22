@@ -158,7 +158,11 @@ function trim(mesh, land, settings, grade) {
 
 export function padMeshes(obj) {
   const pads = [];
-  obj.traverse(m => { if (m.userData.groundPad) pads.push(m); });
+  obj.traverse(m => {
+    if (!m.userData.groundPad) return;
+    modelPadKey(m, pads.length);
+    pads.push(m);
+  });
   return pads;
 }
 
@@ -191,13 +195,48 @@ function fitYard(yard, map, mode) {
   if (graded) return {base, map};
 }
 
-export function updatePads(pads, land, options, map, lotMask = false) {
+const meshKeys = new WeakMap();
+export function modelPadKey(mesh, index) {
+  if (meshKeys.has(mesh)) return meshKeys.get(mesh);
+  const { width, height, depth } = mesh.userData.groundPad;
+  const nums = [width, height, depth, ...mesh.position, ...mesh.rotation.toArray().slice(0, 3)];
+  const signature = mesh.name + ":" + nums.map(n => Math.round(n * 1000)).join(",");
+  let hash = 2166136261;
+  for (const c of signature) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  const key = "mesh:" + index + ":" + (hash >>> 0).toString(36);
+  meshKeys.set(mesh, key);
+  return key;
+}
+
+const hiddenPadIndex = new WeakMap();
+export function hiddenModelPads(map, objectId) {
+  const raw = map?.ground?.hiddenPads;
+  if (!raw?.length || !objectId) return undefined;
+  if (!hiddenPadIndex.has(raw)) {
+    const byObject = new Map();
+    for (const [id, part] of raw) {
+      if (!part.startsWith("mesh:")) continue;
+      if (!byObject.has(id)) byObject.set(id, new Set());
+      byObject.get(id).add(part);
+    }
+    hiddenPadIndex.set(raw, byObject);
+  }
+  return hiddenPadIndex.get(raw).get(objectId);
+}
+
+export function updatePads(pads, land, options, map, lotMask = false, objectId = null) {
   const settings = normalizePad(options);
   const yard = pads.find(p => p.userData.lawn)?.parent;
   const grade = fitYard(yard, map, settings.mode);
   let trimmed = false;
   let coastLand = null;
-  for (const mesh of pads) {
+  const hidden = hiddenModelPads(map, objectId);
+  for (let i = 0; i < pads.length; i++) {
+    const mesh = pads[i];
+    if (hidden?.has(modelPadKey(mesh, i))) {
+      mesh.visible = false;
+      continue;
+    }
     // Use the island's continuous grass in the editor, previews and game.
     // Explicit original pads can still provide a deck over water.
     if (mesh.userData.lawn && settings.mode !== "original") {

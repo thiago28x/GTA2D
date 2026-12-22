@@ -1,16 +1,18 @@
 import * as THREE from "three";
 import { landHeight } from "../shared/island-math.js";
+import { usesOriginalPadLayout } from "../shared/island-map-schema.js";
 import { resolveGround, resolveStandaloneFences, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
 import { buildGradedCap } from "./terrain-grade.js";
 import { updatePads } from "./ground-pads.js";
+import { applyPadTopUv, cloneDrivewayMaterial, drivewaySource } from "./driveway-surface.js";
 import { createGrassTexture, createHedgeTexture } from "../buildings3d/textures.js";
 
 export function fitSitePads(pads, ground, id, lotId, options, map) {
   const owner = ground.getOwner(id);
 
-  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true);
+  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true, id);
   if (owner?.type === "building") {
-    const automatic = options?.mode !== "original";
+    const automatic = !usesOriginalPadLayout(options);
     const yard = pads.find(pad => pad.userData.lawn)?.parent;
     for (const prop of yard?.children || []) {
       if (prop.userData.groundPad) continue;
@@ -225,8 +227,11 @@ function fenceBoxes(layer, fences, map) {
 }
 
 // Keep intact authored models and their painted details wherever they fit.
-export function createGroundLayer(map, ground) {
+export function createGroundLayer(map, ground, { editor = false, deferDriveways = false } = {}) {
   const layer = new THREE.Group();
+  const patchMeshes = [];
+  const drivewayMeshes = [];
+  const surfaceMaterials = new Map();
   const replaced = new Set(ground.diagnostics
     .filter(issue => issue.type === "override-suppress")
     .map(issue => issue.objectId));
@@ -241,19 +246,59 @@ export function createGroundLayer(map, ground) {
     if (!site.allowed.length || site.override?.hideSurface) replaced.add(site.entry.id);
   }
   for (const patch of patches) if (patch.source === "surface") replaced.add(patch.objectId);
-  for (const group of groupPatchesByMaterialAndChunk(patches)) {
-    const first = group.patches[0];
+  const registerPatchMesh = (mesh, patches) => {
+    if (editor) {
+      mesh.userData.editorPatches = patches;
+      patchMeshes.push(mesh);
+    }
+    layer.add(mesh);
+    return mesh;
+  };
+  const renderFlatPatchGroup = ({patches}) => {
+    const first = patches[0];
     const material = new THREE.MeshLambertMaterial({
       color: first.color || "#aaa598",
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    const shapes = group.patches.flatMap(p => p.parts.map(polygonShape));
+    const shapes = patches.flatMap(p => p.parts.map(polygonShape));
     const mesh = buildGradedCap(shapes,map,material);
     mesh.position.y = first.height + 0.025;
-    layer.add(mesh);
+    for (const patch of patches) if (patch.source === "surface") surfaceMaterials.set(patch.objectId, material);
+    return registerPatchMesh(mesh, patches);
+  };
+  const drivewayPatches = patches.filter(p => p.source === "driveway");
+  for (const group of groupPatchesByMaterialAndChunk(patches.filter(p => p.source !== "driveway"))) {
+    renderFlatPatchGroup(group);
   }
+  const updateDriveways = (padsByOwner, gradeMap = map) => {
+    for (const mesh of drivewayMeshes) {
+      layer.remove(mesh);
+      if (editor) patchMeshes.splice(patchMeshes.indexOf(mesh), 1);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    drivewayMeshes.length = 0;
+    const unmatched = [];
+    for (const patch of drivewayPatches) {
+      const owner = ground.getOwner(patch.objectId);
+      const clipped = (owner?.childSurfaces || []).flatMap(surface => {
+        const material = surfaceMaterials.get(surface.entry.id);
+        if (!material) return [];
+        return [{ material, priority: surface.parkable ? 1 : 0,
+          contains: (x,z) => pointInParts(x,z,surface.allowed,.03) }];
+      });
+      const source = drivewaySource(patch,padsByOwner?.get(patch.objectId),clipped);
+      if (!source) { unmatched.push(patch); continue; }
+      const mesh = buildGradedCap(patch.parts.map(polygonShape),gradeMap,cloneDrivewayMaterial(source.material));
+      mesh.position.y = patch.height + 0.025;
+      if (source.project) applyPadTopUv(mesh.geometry,source.project);
+      drivewayMeshes.push(registerPatchMesh(mesh,[patch]));
+    }
+    for (const group of groupPatchesByMaterialAndChunk(unmatched)) drivewayMeshes.push(renderFlatPatchGroup(group));
+  };
+  if (!deferDriveways) updateDriveways();
   const floorMeshes = addTerraces(layer,map,ground);
   const fences = [...ground.fences];
   for (const fence of ground.authoredFences) {
@@ -263,7 +308,7 @@ export function createGroundLayer(map, ground) {
   }
   fenceBoxes(layer,fences,map);
   for (const [id,car] of ground.carResults) if (!car.valid) replaced.add(id);
-  return {layer,replaced,floorMeshes};
+  return {layer,replaced,floorMeshes,patchMeshes,updateDriveways};
 }
 
 export function disposeGroundLayer(layer) {

@@ -1,3 +1,4 @@
+import { TRAVIS_MOTORHOME_ENTRY } from "../../shared/travis-interior-layout.js";
 import * as THREE from "three";
 import { createPixelMaterial } from "../textures.js";
 import { createSignPanel } from "../world-sign.js";
@@ -175,12 +176,12 @@ export function buildTravisMotorhome() {
 
   // Parked-as-a-home cues stay on the positive-Z yard side, leaving the
   // road-facing negative-Z body clear for the scripted Corsa impact.
-  box(g, m.rubber, [1.03, 2.37, .051], [1.39, 2.04, 2.01]);
-  box(g, m.linen, [.92, 2.28, .055], [1.39, 2.04, 2.043]);
-  box(g, m.glass, [.53, .61, .050], [1.39, 2.72, 2.083]);
+  box(g, m.rubber, [1.03, 2.37, .051], [TRAVIS_MOTORHOME_ENTRY.x, 2.04, TRAVIS_MOTORHOME_ENTRY.z - .033]);
+  box(g, m.linen, [.92, 2.28, .055], [TRAVIS_MOTORHOME_ENTRY.x, 2.04, TRAVIS_MOTORHOME_ENTRY.z]);
+  box(g, m.glass, [.53, .61, .050], [TRAVIS_MOTORHOME_ENTRY.x, 2.72, TRAVIS_MOTORHOME_ENTRY.z + .04]);
   box(g, m.steel, [.13, .062, .09], [1.64, 1.91, 2.087]);
   for (const [i, z] of [2.20, 2.49, 2.76].entries()) {
-    box(g, m.steel, [.99, .072, .34], [1.39, .77 - i * .25, z]);
+    box(g, m.steel, [.99, .072, .34], [TRAVIS_MOTORHOME_ENTRY.x, .77 - i * .25, z]);
   }
   box(g, m.hub, [3.54, .11, .13], [1.08, 3.47, 2.03]);
   panel(g, m.fadedGreen, [[-.68, 3.43, 2.12], [2.84, 3.43, 2.12],

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Procedural 3D Pixel Buildings — Studio</title>
-  <link rel="icon" type="image/webp" href="../assets/brand/turbo-vice-logo.webp" />
+  <title>Turbo Vice Models — Studio</title>
+  <link rel="icon" type="image/webp" href="./assets/brand/turbo-vice-logo.webp" />
   <meta property="og:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
   <meta property="og:image:type" content="image/webp">
   <meta property="og:image:width" content="394">
@@ -15,11 +15,11 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "../game3d/vendor/three.module.min.js"
+        "three": "./game3d/vendor/three.module.min.js"
       }
     }
   </script>
-  <link rel="stylesheet" href="../css/parking-spot-manager.css" />
+  <link rel="stylesheet" href="./css/parking-spot-manager.css" />
   <style>
     #parkingStudio summary { cursor: pointer; color: #f6c667; padding: 5px 0; }
     #parkingStudio .section-title { display: none; }
@@ -300,6 +300,7 @@
     <div class="section building-only">
       <div class="section-title">Reference Blueprints (1–7)</div>
       <select id="presetSelect"></select>
+      <button id="showHomeInterior" type="button" hidden>View Ground-Floor Interior</button>
       <div class="row">
         <input id="seedInput" type="number" min="1" max="99999" value="606" />
       </div>
@@ -311,7 +312,11 @@
 
     <div class="section building-only">
       <div class="section-title">Palette</div>
-      <select id="paletteSelect"></select>
+      <div class="row" style="align-items:stretch">
+        <button id="palettePrevBtn" type="button" title="Previous palette" aria-label="Previous palette" style="flex:0 0 auto;padding:0 12px">‹ Prev</button>
+        <select id="paletteSelect" style="flex:1;min-width:0"></select>
+        <button id="paletteNextBtn" type="button" title="Next palette" aria-label="Next palette" style="flex:0 0 auto;padding:0 12px">Next ›</button>
+      </div>
     </div>
 
     <div class="section building-only">
@@ -386,6 +391,6 @@
     </div>
   </aside>
 
-  <script type="module" src="./viewer.js"></script>
+  <script type="module" src="./buildings3d/viewer.js"></script>
 </body>
 </html>

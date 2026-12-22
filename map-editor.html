@@ -12,8 +12,9 @@
 <meta property="og:image:alt" content="Turbo Vice gator logo">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://turbovice.online/assets/brand/turbo-vice-logo%20-full-size.webp">
+<!-- Keep the editor, renderers and footprint code on one fresh recipes module. -->
 <script type="importmap">
-{ "imports": { "three": "./game3d/vendor/three.module.min.js" } }
+{ "imports": { "three": "./game3d/vendor/three.module.min.js", "./buildings3d/recipes.js": "./buildings3d/recipes.js?editor-model-scale=1" } }
 </script>
 <link rel="stylesheet" href="./css/parking-spot-manager.css" />
 <link rel="stylesheet" href="./css/editor-vehicle-roster.css" />
@@ -26,6 +27,11 @@
     image-rendering: pixelated; cursor: grab; touch-action: none; }
   #editorCanvas.placing { cursor: crosshair; }
   #terrainOverlay, #fenceOverlay { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+  #roadLabels, #roadClosures { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  body.ui-hidden #roadLabels, body.ui-hidden #roadClosures { display: none; }
+  .road-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    padding: 2px 5px; border: 1px solid #89b4c5; border-radius: 3px; background: #18242ae8;
+    color: #fff; font-size: 10px; font-weight: 700; box-shadow: 0 1px 3px #0008; }
   #zoneLabels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
   body.ui-hidden #zoneLabels { display: none; }
   .zone-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
@@ -282,7 +288,9 @@
   #editorCanvas.parking-dragging { cursor:grabbing; }
   #editorCanvas.parking-dragging.parking-carrying { cursor:crosshair; }
   #parkingQuickRemove { margin-left:auto; }
-  #addQuickParking[aria-pressed=true] { background:#f6c667; color:#18202c; }
+  #addQuickParking[aria-pressed=true], #toggleQuickDriveway[aria-pressed=true],
+  #toggleQuickBasePad[aria-pressed=true] { background:#f6c667; color:#18202c; }
+  #toggleQuickBasePad[aria-pressed=true] .pad-hidden-mark { display:none; }
   #storyInspector .check{display:flex;gap:7px;align-items:center;margin-bottom:.7rem}
   .story-step-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
   .story-filters summary{cursor:pointer;color:#ccd6e5;font-size:12px;margin:9px 0}
@@ -316,7 +324,7 @@
   #right .story-point-fields button{padding:5px 7px;font-size:11px;margin-bottom:4px}
 
   #buildingTools { display:flex; gap:3px; padding:3px; border-color:#edbd61; z-index:9; }
-  #buildingTools button { display:grid; place-items:center; width:29px; height:29px; padding:0; color:#ffcf70; }
+  #buildingTools button { position:relative; display:grid; place-items:center; width:29px; height:29px; padding:0; color:#ffcf70; }
   #buildingTools button:hover, #buildingTools button[aria-expanded=true] { background:#f6c667; color:#18202c; }
   #buildingTools svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2;
     stroke-linecap:round; stroke-linejoin:round; }
@@ -349,11 +357,24 @@
   <button id="randomBuilding" title="Randomize within category" aria-label="Randomize within category">
     <svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
   </button>
+  <button id="cycleAccent" title="Cycle accent color (C)" aria-label="Cycle accent color" aria-keyshortcuts="C" hidden>
+    <svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.2 6 7.6 6 10.5a6 6 0 1 1-12 0C6 10.6 8.5 7.2 12 3z"/></svg>
+    <span id="accentDot" style="position:absolute;right:2px;bottom:2px;width:9px;height:9px;border-radius:50%;border:1px solid #18202c;background:transparent"></span>
+  </button>
+  <button id="btnScaleModelOpen" type="button" title="Scale this model on all maps" aria-label="Scale Model on all maps" aria-controls="modelScalePanel" aria-expanded="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7m0-7-8 8M3 14v7h7m-7 0 8-8"/><rect x="8.5" y="8.5" width="7" height="7" rx=".6"/></svg>
+  </button>
   <button id="openParkingManager" type="button" title="Parking Spot Manager (P)" aria-label="Parking Spot Manager" aria-keyshortcuts="P" aria-haspopup="dialog" aria-controls="parkingSpotsControls" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>
   </button>
   <button id="addQuickParking" type="button" title="Add parking spot" aria-label="Add parking spot" aria-pressed="false" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button id="toggleQuickDriveway" type="button" title="Connect driveway to street" aria-label="Connect driveway to street" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18M3 21h18M9 16V5h6v11M12 9v3"/></svg>
+  </button>
+  <button id="toggleQuickBasePad" type="button" title="Hide base pad" aria-label="Show base pad" aria-pressed="true" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 13 10-5 10 5-10 5zM2 17l10 5 10-5"/><path class="pad-hidden-mark" d="M4 3l16 18"/></svg>
   </button>
   <div class="panel" id="buildingMenu" hidden>
     <strong id="buildingMenuTitle">Architecture &amp; props</strong>
@@ -375,10 +396,31 @@
     </div>
   </div>
 </div>
+<section class="panel" id="modelScalePanel" aria-labelledby="modelScaleTitle" hidden>
+  <strong id="modelScaleTitle">Scale Model <span>ALL MAPS</span></strong>
+  <div id="modelScaleName"></div>
+  <p>Drag the cyan cube above the model. Every copy uses this same multiplier; individual placement scales stay as they are.</p>
+  <div class="model-scale-controls">
+    <label for="modelScalePercent">Model size</label>
+    <input id="modelScalePercent" type="number" min="50" max="200" step="1" inputmode="numeric" value="100"> <span>%</span>
+    <button id="modelScaleReset" type="button">Reset to 100%</button>
+  </div>
+  <div class="model-scale-actions">
+    <button id="modelScaleCancel" type="button">Cancel</button>
+    <button id="modelScaleApply" class="primary" type="button">Apply to all maps</button>
+  </div>
+  <small id="modelScaleStatus" role="status">Preview only until you apply.</small>
+</section>
 <canvas id="fenceOverlay" hidden aria-hidden="true"></canvas>
 <div id="flowWarnings" hidden></div>
 <div id="storyOverlay" hidden></div>
 <div id="zoneLabels" hidden aria-hidden="true"></div>
+<svg id="roadClosures" aria-hidden="true" width="100%" height="100%" fill="none" stroke-linejoin="round">
+  <defs><path id="closedRoadPath"/></defs>
+  <use href="#closedRoadPath" stroke="#252c32" stroke-width="5"/>
+  <use href="#closedRoadPath" stroke="#bec5ca" stroke-width="3" stroke-dasharray="10 7"/>
+</svg>
+<div id="roadLabels" aria-hidden="true"></div>
 <div id="selectionRect" aria-hidden="true"></div>
 <div id="loading">Loading island map…</div>
 
@@ -413,7 +455,7 @@
         <select id="selSnap"><option value="0">off</option><option value="0.5" selected>0.5m</option>
         <option value="1">1m</option><option value="2">2m</option></select>
       </label>
-      <label class="check" title="Selecting a house also selects its pad, driveway, fences and yard props (Objects mode: T)">
+      <label class="check" title="Select a house with its lot (T). Clicking a pad directly always selects only that pad.">
         <input type="checkbox" id="chkLot" checked /> Whole lot (T)</label>
       <label class="check" title="Automatically rotate dragged buildings parallel to the nearest road (hold Alt to temporarily bypass)">
         <input type="checkbox" id="chkAlignRoad" checked /> Align to road</label>
@@ -725,7 +767,7 @@
     </details>
     <p class="note" id="paletteNoResults" hidden>No matches in this category. Try All to search the full palette.</p>
     <div id="paletteBody"></div>
-    <p class="note">Pick an asset, then click the ground to place it. Shift+click places more, Esc cancels.<br /><br />
+    <p class="note">Pick an asset, then click the ground to place it. Q/E rotates the preview (hold Shift for fine adjustment). Shift+click places more, Esc cancels.<br /><br />
     Use Save File (dev server) or Export JSON to save into <code>data/island-maps/&lt;regionId&gt;.json</code>.</p>
   </div>
   <div id="poleToolPanel" class="road-section" hidden>
@@ -843,6 +885,10 @@
       </div>
       <button id="btnFlattenGrass" type="button" style="width:100%;margin:0 0 10px"
         title="Level the terrain under this building’s footprint">Flatten grass under building</button>
+      <label class="check" id="autoFenceField" style="display:flex;gap:7px;align-items:center;margin:0 0 4px;"
+        title="Automatically generate shared picket fences, hedges, or walls along this building's lot border">
+        <input type="checkbox" id="chkAutoFence" /> Auto fence / hedge
+      </label>
     </details>
     <details id="buildingInteriorControls" class="editor-fold" data-tone="objects" hidden>
       <summary data-icon="house">Building interior</summary>
@@ -852,6 +898,11 @@
         </label>
         <div id="buildingInteriorOptions" hidden>
           <label>Interior type <select id="selBuildingInterior" disabled></select></label>
+          <p id="buildingInteriorLinkStatus" class="hint" aria-live="polite"></p>
+          <a id="buildingInteriorPreview" href="./models.html" target="_blank" rel="noopener" hidden>Preview linked room ↗</a>
+        </div>
+        <div class="row">
+          <button id="resetBuildingInterior" type="button" hidden>Use exterior default</button>
         </div>
       </div>
     </details>
@@ -916,6 +967,16 @@
     <div id="roadSelName" class="inspector-name">No road selected</div>
     <div id="roadSelMeta" class="inspector-meta">Click a road or start drawing.</div>
     <div id="roadInspectorControls" hidden>
+      <details class="editor-fold" data-tone="roads" open>
+        <summary data-icon="road-horizon">AI access</summary>
+        <label class="check"><input type="checkbox" id="chkRoadVehicles" /> Allow vehicles</label>
+        <label class="check"><input type="checkbox" id="chkRoadPedestrians" /> Allow pedestrians</label>
+        <p class="note">Checkboxes apply to the whole road. Select a vertex to close one end. Grey dashes show where both vehicles and pedestrians are blocked.</p>
+        <button id="btnBlockRoadStart" type="button">Block from vertex to first end</button>
+        <button id="btnBlockRoadEnd" type="button">Block from vertex to last end</button>
+        <button id="btnClearRoadBlocks" type="button">Clear bridge closures</button>
+        <p class="note" id="roadBlockHint"></p>
+      </details>
       <details class="editor-fold" data-tone="roads">
         <summary data-icon="road-horizon">Street type &amp; bridge</summary>
       <label class="road-field">Name
@@ -1044,7 +1105,7 @@
 
 <div id="statusbar" style="display: none;" class="panel">
   <span id="status">Loading…</span>
-  <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · Arrows: nudge · F: focus</span>
+  <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · C: accent color · Arrows: nudge · F: focus</span>
 </div>
 <script>
 const editorErrors = new Map();
@@ -1183,7 +1244,7 @@ void refreshEditorErrors();
   <div class="parking-dialog-body">
     <section class="parking-dialog-card" aria-label="Parking spots">
       <h3 id="parkingListTitle">Parking spots</h3>
-      <p id="parkingSurfaceNote" hidden>Boats and seaplanes only. Berths must be clear of land, bridges and the pier deck.</p>
+      <p id="parkingSurfaceNote" hidden>Boats and seaplanes face open water automatically. Keep their berths clear of land, bridges and the pier deck.</p>
       <p id="parkingFeedback" role="status" hidden></p>
       <div class="parking-row" style="align-items:center;justify-content:space-between;margin-top:0">
         <span id="parkingSourceBadge" style="font-size:10px;color:#9eb3c9">No spots</span>
@@ -1243,26 +1304,29 @@ import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
 
-import { hasTerrainGrade, landHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
+import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
 import * as THREE from "three";
-import { resolveMapGround } from "./shared/ground-resolver.js";
+import { clearGroundCache, resolveMapGround } from "./shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
+import { cloneDrivewayMaterial, padTopUv } from "./game3d/driveway-surface.js";
 import { fitHouseFoundation } from "./game3d/terrain-grade.js";
-import { originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
+import { modelPadKey, originalDecks, padMeshes, padTerrain, updatePads, unsupportedArea } from "./game3d/ground-pads.js";
+import { groundPadLabel, paintedPadAt, patchAt } from "./game3d/editor-pad-selection.js";
 import { buildIslandTerrain } from "./game3d/island.js";
 import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
-import { buildingOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeShopSignText, PROP_NAMES, randomBuildingSeed, withBuildingProps } from "./buildings3d/building-options.js";
+import { accentAvailable, buildingOptions, homeAccentOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed } from "./buildings3d/building-options.js";
 import { buildProceduralHouse } from "./buildings3d/generator.js";
-import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject } from "./game3d/editor-assets.js";
+import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
+import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
 import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-mission-deletion.js";
 import { createFenceEditor } from "./game3d/editor-fences.js";
 import { isOnLandOrBridge, isOnPier } from "./shared/island-math.js";
-import { npcPropertyForAssetType, PRESETS } from "./buildings3d/recipes.js";
-import { buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
-import { INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
+import { applyGlobalModelScale, getGlobalModelScale, npcPropertyForAssetType, PRESETS, supportsGlobalModelScale } from "./buildings3d/recipes.js";
+import { authoredBuildingAnchor, buildingAnchor, buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
+import { canLinkInteriorType, deriveDoors, INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorPedestrians } from "./game3d/editor-pedestrians.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
@@ -1290,7 +1354,7 @@ import {
   seedRoadPathsFromLegacy,
 } from "./shared/road-network.js";
 import {
-  getIslandPolygon, onCustomLand,
+  getIslandPolygon, getPierDefs, PIER_PRESETS, onCustomLand,
   isPointInPolygon2D,
   distanceToPolygonEdges2D,
 } from "./shared/island-math.js";
@@ -1312,27 +1376,29 @@ import {
   MAX_FLATTEN_ZONES,
   createDefaultIslandMap,
   fetchRegionMap,
-  normalizePad, normalizeIslandMap,
+  normalizePad, usesOriginalPadLayout, normalizeIslandMap,
   validateIslandMap,
 } from "./shared/island-map-schema.js";
 
 import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
-import { isPierParkingClear, parkingFootprintsOverlap, pierParkingSize } from "./shared/pier-parking.js";
+import { facingPierBerth, isPierParkingClear, parkingFootprintsOverlap, pierParkingPose, pierParkingSize } from "./shared/pier-parking.js";
 import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
 import { createMapParkingMove, mapToParkingOffset } from "./game3d/editor-parking-move.js";
-import { makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
+import { alignNewPierToShore, pierSeawardSign } from "./shared/pier-shore.js";
+import { makePierDirectionArrow, makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
 
 const $ = (id) => document.getElementById(id);
 let parkingManager, parkingQuick, parkingMove;
+const modelScaleEndpoint = "/__building-model-scale";
+let modelScaleAvailable = false;
+let modelScaleEdit = null;
+let modelScaleDrag = null;
 let quickParkingOwner = null;
 const parkingDialog = $("parkingSpotsControls");
 const presetKeysByRecipe = new Map(Object.entries(PRESETS).map(([id, recipe]) => [recipe, id]));
 const defaultInteriorType = Object.keys(INTERIOR_TYPES)[0];
 const baseBuildingRecipes = new Map();
-for (const [type, { label }] of Object.entries(INTERIOR_TYPES)) {
-  $("selBuildingInterior").append(new Option(label, type));
-}
 const canvas = $("editorCanvas");
 const AUTOSAVE_KEY = "turboHeatMapEditor.v2";
 const LEGACY_AUTOSAVE_KEY = "turboHeatMapEditor.v1";
@@ -1613,23 +1679,35 @@ function readTerrainInputs() {
 }
 
 // ---------- add / clone helpers ----------
+function nextObjectId(prefix, suffix) {
+  let id;
+  let seq = addedSeq;
+  do { id = prefix + '-' + (++seq) + '-' + suffix; } while (records.has(id));
+  return { id, seq };
+}
+
+const addedAssetSuffix = assetType => assetType.replace(/[^a-z0-9]+/gi, '-');
+
 function claimObjectId(savedId, prefix, suffix) {
   // Saved object IDs are referenced by gameplay (e.g. landmark lights), not just the editor.
   if (savedId) return records.has(savedId) ? null : savedId;
-  let id;
-  do { id = prefix + '-' + (++addedSeq) + '-' + suffix; } while (records.has(id));
+  const { id, seq } = nextObjectId(prefix, suffix);
+  addedSeq = seq;
   return id;
 }
 
-function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null) {
+function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null, shopMassing) {
   const property = npcPropertyForAssetType(assetType);
   if (property && !savedId && (roadGen || activeMapId !== property.regionId || records.has(property.id))) {
     setStatus("NPC property: authored once on its home island.");
     return null;
   }
-  const created = createAssetObject(assetType, seed ?? 1);
+  const created = createAssetObject(assetType, seed ?? 1, undefined, undefined, undefined, undefined,
+    { regionId: activeMapId, stableId: savedId ?? property?.id ?? nextObjectId("added", addedAssetSuffix(assetType)).id, shopMassing });
   if (!created) return null;
-  return insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
+  const rec = insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
+  if (rec) rec.shopMassing = shopMassing;
+  return rec;
 }
 
 function applyAssetWaterline(obj, assetType) {
@@ -1640,7 +1718,7 @@ function applyAssetWaterline(obj, assetType) {
 
 function insertAssetObject({ def, obj }, seed, transform, nameOverride, roadGen, savedId) {
   const assetType = def.type;
-  const id = claimObjectId(savedId, 'added', assetType.replace(/[^a-z0-9]+/gi, '-'));
+  const id = claimObjectId(savedId, 'added', addedAssetSuffix(assetType));
   if (!id) return null;
   obj.userData.editorId = id;
   if (roadGen) obj.userData.roadGen = roadGen;
@@ -1734,7 +1812,7 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
 
 // ---------- state: serialize / apply / history / autosave ----------
 function isChanged(rec) {
-  if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.foundation === "flatten" || rec.interior) return true;
+  if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined || rec.foundation === "flatten" || rec.interior) return true;
   if (rec.garage?.enabled || rec.dealership?.enabled) return true;
   if (Array.isArray(rec.parkingSpots)) return true;
   if (rec.deleted || rec.pad) return true;
@@ -1769,6 +1847,7 @@ function serializeState() {
         ...(rec.propOffsets ? { propOffsets: rec.propOffsets } : {}),
         ...(rec.buildingProps ? { buildingProps: rec.buildingProps } : {}),
         ...(rec.shopSignText ? { shopSignText: rec.shopSignText } : {}),
+        ...(rec.accent !== undefined ? { accent: rec.accent } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
@@ -1780,12 +1859,14 @@ function serializeState() {
       objects.push({
         id: rec.id, source: rec.source, name: rec.name, category: rec.category,
         assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
+        ...(rec.shopMassing ? { shopMassing: rec.shopMassing } : {}),
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
         ...(rec.foundation === "flatten" ? { foundation: "flatten" } : {}),
         ...(rec.propOffsets ? { propOffsets: rec.propOffsets } : {}),
         ...(rec.buildingProps ? { buildingProps: rec.buildingProps } : {}),
         ...(rec.shopSignText ? { shopSignText: rec.shopSignText } : {}),
+        ...(rec.accent !== undefined ? { accent: rec.accent } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
@@ -1875,7 +1956,7 @@ function applyState(state, changes = null) {
         disposeRecordBatch(rec.obj);
         records.delete(rec.id);
       } else {
-        if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText) replaceBuilding(rec, {});
+        if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined) replaceBuilding(rec, {});
         rec.pad = undefined;
         rec.interior = null;
         rec.garage = rec.dealership = null;
@@ -1907,7 +1988,7 @@ function applyState(state, changes = null) {
       rec.obj.rotation.y = t.rotY;
       rec.obj.scale.setScalar(t.scale * getObjectModelScale(rec.obj));
     } else if (entry.source === "added") {
-      rec = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id);
+      rec = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id, entry.shopMassing);
     } else if (entry.source === "clone") {
       rec = addCloneObject(entry.cloneFrom, t, entry.name, entry.category, entry.id);
     }
@@ -1916,8 +1997,9 @@ function applyState(state, changes = null) {
       rec.name = entry.name || rec.name;
       rec.parentId = entry.parentId;
     }
-    if (entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText ||
-        rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText) {
+    const massingChanged = rec.shopMassing?.width !== entry.shopMassing?.width || rec.shopMassing?.roof !== entry.shopMassing?.roof;
+    if (massingChanged || entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
+        rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined) {
       replaceBuilding(rec, entry);
     }
     rec.pad = entry.pad;
@@ -2022,6 +2104,7 @@ function clearStoredDraft(mapId) {
 }
 
 async function loadMapForRegion(mapId) {
+  closeModelScale();
   const fileMap = await fetchRegionMap(mapId);
   const { applied } = applyState(fileMap);
   const mapName = REGIONS_BY_ID[mapId]?.name;
@@ -2076,6 +2159,7 @@ function stepHistory(direction) {
   if (terrainStroke === "trimGrass" && !terrainPreviewActive && !changes.ids.size) {
     updateGrassCuts(state.terrain.grassCuts);
   } else if (terrainStroke === "surface" && !terrainPreviewActive && !changes.ids.size) {
+    clearSelection();
     currentTerrain = state.terrain;
     rebuildTerrainLive();
     needsRender = true;
@@ -2192,6 +2276,8 @@ function updateCamera() {
     cam.target.z + dist * Math.cos(cam.elevation) * Math.cos(cam.azimuth)
   );
   c.lookAt(cam.target);
+  // Road overlays are projected before the renderer updates the camera.
+  c.updateMatrixWorld();
 }
 function updateEditorShadows() {
   view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
@@ -2211,9 +2297,20 @@ function setView(name) {
 
 // ---------- selection ----------
 const selection = new Set();
+let selectedGroundPad = null;
+let padHighlight = null;
+const padLineMaterial = new THREE.LineBasicMaterial({ color: 0xffd365, depthTest: false, depthWrite: false });
 let helpers = [];
 const selectionBoundsMatrix = new THREE.Matrix4();
-function clearSelection() { selection.clear(); refreshSelectionUI(); }
+function clearGroundPadSelection() {
+  selectedGroundPad = null;
+  if (padHighlight) {
+    padHighlight.removeFromParent();
+    padHighlight.geometry.dispose();
+    padHighlight = null;
+  }
+}
+function clearSelection() { clearGroundPadSelection(); selection.clear(); refreshSelectionUI(); }
 function clearActiveSelection() {
   if (editorMode === "roads") roadEditor.clearSelection();
   else if (editorMode === "objects" || editorMode === "foliage") clearSelection();
@@ -2226,12 +2323,14 @@ function lotIdsFor(rec) {
 }
 function selectRecord(rec, { additive = false, lot = true } = {}) {
   if (editorMode === "foliage" && !isFoliageEditable(rec)) return;
-  const ids = lot && editorMode !== "foliage" ? lotIdsFor(rec) : [rec.id];
+  clearGroundPadSelection();
+  const ids = lot && rec.category !== "flat" && editorMode !== "foliage" ? lotIdsFor(rec) : [rec.id];
   if (!additive) selection.clear();
   for (const id of ids) selection.add(id);
   refreshSelectionUI();
 }
 function selectObjectsInScreenRect(rect, additive = true) {
+  clearGroundPadSelection();
   if (!additive) selection.clear();
   const p = new THREE.Vector3();
   for (const rec of records.values()) {
@@ -2301,6 +2400,19 @@ const gizmoUnitBox = new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vec
 const gizmoBox = new THREE.Box3();
 const gizmoGroupBounds = new THREE.Box3();
 gizmo.visible = false;
+const modelScaleHandle = new THREE.Group();
+modelScaleHandle.visible = false;
+const modelScaleMaterial = new THREE.MeshBasicMaterial({ color: 0x50e7ea, depthTest: false });
+const modelScaleCube = new THREE.Mesh(new THREE.BoxGeometry(.31, .31, .31), modelScaleMaterial);
+const modelScaleShaft = new THREE.Mesh(new THREE.BoxGeometry(.035, .62, .035), modelScaleMaterial);
+modelScaleCube.position.y = .72;
+modelScaleShaft.position.y = .31;
+for (const part of [modelScaleCube, modelScaleShaft]) {
+  part.renderOrder = 1001;
+  part.frustumCulled = false;
+  modelScaleHandle.add(part);
+}
+view.scene.add(modelScaleHandle);
 const gizmoHandles = []; // { axis, hit, mats, color }
 {
   const hitMat = new THREE.MeshBasicMaterial({
@@ -2358,11 +2470,147 @@ function setGizmoHover(axis) {
 function updateGizmo() {
   const anchor = (editorMode === "objects" || editorMode === "foliage") && !placing && !foliageBrushing && !beachPropBrushing
     ? (helpers.length ? gizmoBoundsTop : selectionCenter()) : null;
-  gizmo.visible = Boolean(anchor) && buildingMenu.hidden;
+  gizmo.visible = Boolean(anchor) && buildingMenu.hidden && !modelScaleEdit;
+  modelScaleHandle.visible = Boolean(anchor && modelScaleEdit);
+  if (modelScaleHandle.visible) {
+    modelScaleHandle.position.copy(anchor);
+    modelScaleHandle.scale.setScalar(THREE.MathUtils.clamp(cam.halfH * .095, .95, 5));
+  }
   if (!anchor) { setGizmoHover(null); return; }
   gizmo.position.copy(anchor);
   gizmo.scale.setScalar(THREE.MathUtils.clamp(cam.halfH * 0.085, 0.65, 5));
 }
+function modelScalePreset(rec) {
+  if (!rec || rec.randomBuildingSeed) return null;
+  const authored = rec.assetType?.startsWith("house:") ? rec.assetType.slice(6) : null;
+  const key = authored ?? presetKeysByRecipe.get(baseBuildingRecipes.get(rec.cloneFrom || rec.id));
+  return supportsGlobalModelScale(key) ? key : null;
+}
+function previewModelScale(percent) {
+  const edit = modelScaleEdit;
+  if (!edit || edit.saving || !Number.isFinite(percent)) return;
+  percent = Math.round(THREE.MathUtils.clamp(percent, 50, 200));
+  edit.scale = percent / 100;
+  const ratio = edit.scale / edit.start;
+  for (const copy of edit.copies) {
+    copy.obj.scale.copy(copy.scale).multiplyScalar(ratio);
+    // Keep ground and placement transforms serializable during a preview.
+    copy.obj.userData.modelScale = copy.modelScale * ratio;
+  }
+  $("modelScalePercent").value = String(percent);
+  $("modelScaleApply").disabled = edit.scale === edit.start;
+  $("modelScaleStatus").textContent = "Preview only until you apply.";
+  updateSelectionBounds();
+  view.requestShadowUpdate();
+  needsRender = true;
+}
+function closeModelScale(force = false) {
+  if (!modelScaleEdit || (modelScaleEdit.saving && !force)) return false;
+  const edit = modelScaleEdit;
+  const pointerId = modelScaleDrag?.pointerId;
+  modelScaleEdit = modelScaleDrag = null;
+  if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  canvas.style.cursor = "";
+  modelScaleMaterial.color.setHex(0x50e7ea);
+  $("modelScalePanel").hidden = true;
+  $("btnScaleModelOpen").setAttribute("aria-expanded", "false");
+  for (const copy of edit.copies) {
+    copy.obj.scale.copy(copy.scale);
+    copy.obj.userData.modelScale = copy.modelScale;
+  }
+  updateSelectionBounds();
+  refreshInspectorValues();
+  view.requestShadowUpdate();
+  needsRender = true;
+  return true;
+}
+function setModelScaleBusy(busy) {
+  for (const id of ["modelScalePercent", "modelScaleReset", "modelScaleCancel", "selMap"]) $(id).disabled = busy;
+  $("modelScaleApply").disabled = busy || modelScaleEdit.scale === modelScaleEdit.start;
+}
+$("btnScaleModelOpen").onclick = () => {
+  if (modelScaleEdit) { closeModelScale(); return; }
+  const selection = selectedRecords();
+  const rec = selection.length === 1 ? selection[0] : null;
+  const key = modelScalePreset(rec);
+  if (!modelScaleAvailable || !key) return;
+  showBuildingMenu(false);
+  parkingQuick?.close();
+  parkingMove?.cancel();
+  const copies = [...records.values()].filter(other => !other.deleted && modelScalePreset(other) === key)
+    .map(({ obj }) => ({ obj, scale: obj.scale.clone(), modelScale: getObjectModelScale(obj) }));
+  const start = getGlobalModelScale(key);
+  modelScaleEdit = { key, selectedId: rec.id, start, scale: start, copies, saving: false };
+  $("modelScaleName").textContent = PRESETS[key].label + " · " + copies.length + " on this map";
+  $("modelScalePanel").hidden = false;
+  $("btnScaleModelOpen").setAttribute("aria-expanded", "true");
+  previewModelScale(start * 100);
+};
+$("modelScaleReset").onclick = () => previewModelScale(100);
+$("modelScaleCancel").onclick = () => closeModelScale();
+$("modelScalePercent").onchange = (e) => {
+  if (e.target.value !== "") previewModelScale(Number(e.target.value));
+  else if (modelScaleEdit) e.target.value = String(Math.round(modelScaleEdit.scale * 100));
+};
+$("modelScaleApply").onclick = async () => {
+  const edit = modelScaleEdit;
+  if (!edit || edit.saving || edit.start === edit.scale) return;
+  edit.saving = true;
+  setModelScaleBusy(true);
+  $("modelScaleStatus").textContent = "Writing shared model scale…";
+  try {
+    const response = await fetch(modelScaleEndpoint, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: edit.key, scale: edit.scale, expected: edit.start }),
+      signal: AbortSignal.timeout(6000),
+    });
+    const result = await response.json();
+    if (!response.ok || result.ok !== true) throw new Error(result.error || "The local editor could not save this scale.");
+    setModelScaleBusy(false);
+    closeModelScale(true);
+    const state = serializeState();
+    applyGlobalModelScale(edit.key, result.scale);
+    clearGroundCache();
+    rebuildBaseWorld(state);
+    applyState(state);
+    const rec = records.get(edit.selectedId);
+    if (rec) selectRecord(rec, { lot: false });
+    setStatus(PRESETS[edit.key].label + " saved at " + Math.round(result.scale * 100) +
+      "% on all maps. Restart the local game server and reload game tabs before multiplayer.");
+  } catch (error) {
+    if (modelScaleEdit === edit) {
+      edit.saving = false;
+      setModelScaleBusy(false);
+      $("modelScaleStatus").textContent = error.message + " Close or retry.";
+    } else {
+      setStatus("Scale was saved, but the preview could not refresh. Reload the Map Editor.");
+    }
+  }
+};
+document.addEventListener("pointerdown", (e) => {
+  if (!modelScaleEdit || e.target === canvas || $("modelScalePanel").contains(e.target) ||
+      $("btnScaleModelOpen").contains(e.target)) return;
+  if (modelScaleEdit.saving) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  closeModelScale();
+}, { capture: true });
+function hitModelScale(e) {
+  if (!modelScaleHandle.visible) return false;
+  modelScaleHandle.updateMatrixWorld(true);
+  raycaster.setFromCamera(pointerNDC(e), view.camera);
+  return raycaster.intersectObject(modelScaleCube).length > 0;
+}
+canvas.addEventListener("pointercancel", (e) => {
+  if (modelScaleDrag?.pointerId !== e.pointerId) return;
+  const start = modelScaleDrag.percent;
+  modelScaleDrag = null;
+  previewModelScale(start);
+});
+window.addEventListener("blur", () => {
+  if (!modelScaleDrag) return;
+  const start = modelScaleDrag.percent;
+  modelScaleDrag = null;
+  previewModelScale(start);
+});
 function pickGizmo(e) {
   if (!gizmo.visible) return null;
   gizmo.updateMatrixWorld(true);
@@ -2408,9 +2656,10 @@ function refreshPads(rec) {
   if (!rec.pads?.length || rec.deleted || !rec.obj.parent) return;
   const owner = rec.source === "default" && records.get(rec.lotId);
   const options = rec.pad ?? owner?.pad;
+  const map = { terrain: currentTerrain, roads: currentRoads, ground: groundSettings };
   rec.trimmed = siteGround
-    ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options, {terrain: currentTerrain})
-    : updatePads(rec.pads, padLand, options, {terrain: currentTerrain, roads: currentRoads});
+    ? fitSitePads(rec.pads, siteGround, rec.id, rec.lotId, options, map)
+    : updatePads(rec.pads, padLand, options, map, false, rec.id);
 }
 
 function rebuildGround(state) {
@@ -2429,14 +2678,20 @@ function rebuildGround(state) {
     return;
   }
   if (!reuse) {
-    derivedGround = createGroundLayer(state, ground);
+    derivedGround = createGroundLayer(state, ground, { editor: true, deferDriveways: true });
     view.scene.add(derivedGround.layer);
   }
   refreshAllPads();
-  rebuildDrivewayExtensions();
+  const drivewayPads = new Map();
   for (const rec of records.values()) {
     if (!rec.deleted && rec.source !== "default") rec.obj.visible = !derivedGround.replaced.has(rec.id);
+    const ownerId = ground.getSurface(rec.id)?.parentId ?? rec.lotId ?? rec.id;
+    if (rec.deleted || !rec.obj.visible || !rec.pads?.length || !ground.getOwner(ownerId)?.driveway) continue;
+    if (!drivewayPads.has(ownerId)) drivewayPads.set(ownerId, []);
+    drivewayPads.get(ownerId).push(...rec.pads);
   }
+  derivedGround.updateDriveways(drivewayPads,state);
+  rebuildDrivewayExtensions();
   const issues = ground.diagnostics.filter(d => records.has(d.objectId))
     .sort((a,b) => Number(b.severity === "warning") - Number(a.severity === "warning"));
   const button = $("groundIssues");
@@ -2459,7 +2714,39 @@ function refreshAllPads() {
   for (const rec of records.values()) if (rec.pads) refreshPads(rec);
 }
 
+function drivewayControlOwner(rec) {
+  if (!rec || usesOriginalPadLayout(rec.pad) || isPierParkingTarget(rec)) return null;
+  const owner = siteGround?.getOwner(rec.id);
+  return owner?.type === "building" ? owner : null;
+}
+
+function refreshQuickDriveway(rec) {
+  const owner = drivewayControlOwner(rec);
+  const enabled = !!owner && owner.override?.driveway !== false;
+  const button = $("toggleQuickDriveway");
+  button.hidden = !owner;
+  button.setAttribute("aria-pressed", String(enabled));
+  button.title = enabled ? "Disconnect driveway from street" : "Connect driveway to street";
+}
+
+let quickBasePadTarget = null;
+function refreshQuickBasePad(target, members) {
+  const hasBase = target && !isPierParkingTarget(target) && members.some(rec =>
+    (!rec.pad || rec === target) && rec.pads.some(({userData: pad}) =>
+      !pad.keepPad && !pad.civicApron && !pad.parking && !pad.parkingPart &&
+      (!pad.lawn || usesOriginalPadLayout(target.pad))));
+  quickBasePadTarget = hasBase ? target : null;
+  const visible = target?.pad?.mode !== "hidden";
+  const button = $("toggleQuickBasePad");
+  button.hidden = !hasBase;
+  button.setAttribute("aria-pressed", String(visible));
+  button.title = visible ? "Hide base pad" : "Show base pad";
+}
+
 function refreshPadInspector(recs) {
+  const quickTarget = recs.length ? selectedParkingTarget() : null;
+  refreshQuickDriveway(quickTarget);
+  refreshQuickBasePad(null, []);
   if (warningMesh) {
     view.scene.remove(warningMesh);
     warningMesh.geometry.dispose();
@@ -2475,9 +2762,10 @@ function refreshPadInspector(recs) {
   const members = target.source === "default" && target.obj.userData.isBuilding
     ? [...records.values()].filter(r => r.lotId === target.id && !r.deleted && r.pads?.length)
     : [target].filter(r => r.pads?.length);
+  if (target === quickTarget) refreshQuickBasePad(target, members);
   const water = unsupportedArea(target.obj, padLand);
   const owner = siteGround?.getOwner(target.id);
-  const canConnect = owner?.type === "building" && target.pad?.mode !== "original";
+  const canConnect = Boolean(drivewayControlOwner(target));
   if (!members.length && !water && !canConnect) return;
   $("drivewayField").hidden = !canConnect;
   $("autoDriveway").checked = owner?.override?.driveway !== false;
@@ -2506,31 +2794,55 @@ function refreshPadInspector(recs) {
   }
 }
 
-$("autoDriveway").addEventListener("change", () => {
-  if (!padTarget) return;
-  const objectId = padTarget.id;
+function setDrivewayConnection(rec, enabled) {
+  const owner = drivewayControlOwner(rec);
+  if (!owner || (owner.override?.driveway !== false) === enabled) return;
+  const objectId = rec.id;
   const overrides = [...(groundSettings?.overrides ?? [])];
   const index = overrides.findLastIndex(o => o.objectId === objectId);
   const next = {...overrides[index], objectId};
-  if ($("autoDriveway").checked) delete next.driveway;
+  if (enabled) delete next.driveway;
   else next.driveway = false;
   if (index >= 0) overrides.splice(index, 1);
   if (Object.keys(next).length > 1) overrides.push(next);
   groundSettings = {...groundSettings, overrides};
   pushHistory();
   refreshPadInspector(selectedRecords());
+  if (!enabled) setStatus("Driveway disconnected from street.");
+  else setStatus(siteGround?.getOwner(objectId)?.driveway ? "Driveway connected to street." : "Automatic driveway on; no clear connection to the street.");
+}
+
+$("autoDriveway").addEventListener("change", () => setDrivewayConnection(padTarget, $("autoDriveway").checked));
+$("toggleQuickDriveway").addEventListener("click", () => {
+  const rec = selectedParkingTarget();
+  const owner = drivewayControlOwner(rec);
+  if (owner) setDrivewayConnection(rec, owner.override?.driveway === false);
 });
+
+function setGroundPadSettings(target, settings) {
+  const restoreMode = usesOriginalPadLayout(target.pad) ? "original" : undefined;
+  target.pad = normalizePad({ ...settings, restoreMode });
+  for (const rec of records.values()) if (rec === target || rec.lotId === target.id) refreshPads(rec);
+  pushHistory();
+  refreshInspectorValues();
+}
 
 $("padFields").addEventListener("change", () => {
   if (!padTarget) return;
-  padTarget.pad = normalizePad({
+  setGroundPadSettings(padTarget, {
     mode: $("padMode").value, setback: $("padSetback").valueAsNumber,
     width: $("padWidth").valueAsNumber/100, depth: $("padDepth").valueAsNumber/100,
     x: $("padX").valueAsNumber, z: $("padZ").valueAsNumber,
   });
-  for (const r of records.values()) if (r.lotId === padTarget.id) refreshPads(r);
-  refreshInspectorValues();
-  pushHistory();
+});
+
+$("toggleQuickBasePad").addEventListener("click", () => {
+  const rec = quickBasePadTarget;
+  if (!rec || rec !== selectedParkingTarget()) return;
+  const current = normalizePad(rec.pad);
+  const hidden = current.mode === "hidden";
+  setGroundPadSettings(rec, { ...current, mode: hidden ? current.restoreMode ?? "auto" : "hidden" });
+  setStatus(hidden ? "Base pad shown." : "Base pad hidden.");
 });
 
 let toolBuilding = null;
@@ -2659,7 +2971,8 @@ canvas.addEventListener("pointerleave", () => {
 function syncQuickInterior() {
   $("quickInterior").checked = $("chkBuildingInterior").checked;
   const type = $("quickInteriorType");
-  if (!type.options.length) type.innerHTML = $("selBuildingInterior").innerHTML;
+  const source = $("selBuildingInterior");
+  type.replaceChildren(...Array.from(source.options, option => option.cloneNode(true)));
   type.value = $("selBuildingInterior").value;
   type.hidden = !$("quickInterior").checked;
 }
@@ -2766,6 +3079,16 @@ function refreshBuildingTools(rec, parkingTarget) {
   toolBuilding = rec;
   $("editBuilding").hidden = !rec;
   $("randomBuilding").hidden = !rec;
+  const accentBtn = $("cycleAccent");
+  const showAccent = !!rec && accentAvailable(selectedRecipe(rec));
+  accentBtn.hidden = !showAccent;
+  if (showAccent) {
+    const current = homeAccentOptions(selectedRecipe(rec))[normalizeAccent(rec.accent)];
+    $("accentDot").style.background = current?.wall ?? "transparent";
+    accentBtn.title = `Cycle accent color (C) — ${current?.name ?? "original"}`;
+  }
+  const scaleButton = $("btnScaleModelOpen");
+  scaleButton.hidden = !modelScaleAvailable || !modelScalePreset(rec) || selectedRecords().length !== 1;
   const parkingButton = $("openParkingManager");
   parkingButton.hidden = !parkingTarget;
   const add = $("addQuickParking");
@@ -2788,6 +3111,7 @@ function refreshBuildingTools(rec, parkingTarget) {
 
 const toolPoint = new THREE.Vector3();
 function positionBuildingTools() {
+  if (modelScaleEdit) { toolsBar.hidden = true; return; }
   const anchor = toolBuilding || selectedParkingTarget();
   const helper = anchor && helpers.find(h => h.obj === anchor.obj);
   if (!helper || editorMode !== "objects" || placing || quickParkingOwner || parkingMove?.isDragging || parkingMove?.isCarrying) { toolsBar.hidden = true; return; }
@@ -2864,7 +3188,7 @@ $("randomBuilding").onclick = () => {
     break;
   }
   if (!found) return;
-  const settings = rec.source === "added" ? { assetType: randomAsset.type, seed } : { randomBuildingSeed: seed };
+  const settings = rec.source === "added" ? { assetType: randomAsset.type, seed, accent: rec.accent } : { randomBuildingSeed: seed, accent: rec.accent };
   const autoName = rec.name === assetByType.get(rec.assetType)?.label || rec.name === rec.obj.name;
   replaceBuilding(rec, settings);
   if (rec.source === "added" && autoName) rec.name = rec.obj.name;
@@ -2872,6 +3196,20 @@ $("randomBuilding").onclick = () => {
   refreshList();
   refreshSelectionUI();
 };
+function cycleAccent() {
+  const rec = toolBuilding;
+  if (!rec || !accentAvailable(selectedRecipe(rec))) return false;
+  const colors = homeAccentOptions(selectedRecipe(rec));
+  const current = normalizeAccent(rec.accent);
+  const next = current === undefined ? 0
+    : current + 1 < colors.length ? current + 1 : undefined;
+  replaceBuilding(rec, { ...rec, accent: next });
+  pushHistory();
+  refreshSelectionUI();
+  setStatus(`Accent color: ${next === undefined ? "original" : colors[next].name} (C to cycle)`);
+  return true;
+}
+$("cycleAccent").onclick = () => cycleAccent();
 $("quickInterior").onchange = () => {
   $("chkBuildingInterior").checked = $("quickInterior").checked;
   updateSelectedInteriorFromUI();
@@ -2892,8 +3230,9 @@ window.addEventListener("keydown", e => {
 
 function selectedRecipe(rec, settings = rec) {
   if (rec.source === "added") {
-    const base = assetByType.get(settings.assetType ?? rec.assetType)?.recipe?.(settings.seed ?? rec.seed ?? 1);
-    return base && withBuildingProps(base, settings.buildingProps, settings.propOffsets, settings.shopSignText);
+    return placedAssetRecipe(settings.assetType ?? rec.assetType, settings.seed ?? rec.seed,
+      settings.buildingProps, settings.propOffsets, settings.shopSignText, settings.accent,
+      { regionId: activeMapId, stableId: rec.id, shopMassing: settings.shopMassing });
   }
   const base = baseBuildingRecipes.get(rec.cloneFrom || rec.id);
   return base && lotRecipe(base, settings);
@@ -2925,10 +3264,12 @@ function replaceBuilding(rec, settings) {
   rec.buildingProps = settings.buildingProps;
   rec.propOffsets = settings.propOffsets;
   rec.shopSignText = settings.shopSignText;
+  rec.accent = normalizeAccent(settings.accent);
   rec.randomBuildingSeed = settings.randomBuildingSeed;
   if (rec.source === "added") {
     rec.assetType = settings.assetType ?? rec.assetType;
     rec.seed = settings.seed ?? rec.seed;
+    rec.shopMassing = normalizeShopMassing(rec.assetType, settings.shopMassing);
   }
   rec.pads = null;
   registerPads(rec);
@@ -2941,25 +3282,51 @@ function selectedInteriorBuilding(recs = selectedRecords()) {
   return buildings.length === 1 ? buildings[0] : null;
 }
 
-function refreshBuildingInteriorUI(rec) {
-  $("buildingInteriorControls").hidden = !rec;
-  if (!rec) return;
+function interiorAnchorForRecord(rec) {
+  if (!rec || rec.deleted) return null;
+  const t = snapshotMapTransform(rec.obj);
+  if (rec.source === "added") return authoredBuildingAnchor({...rec,...t});
   const base = baseBuildingRecipes.get(rec.cloneFrom || rec.id);
-  const recipe = rec.randomBuildingSeed ? lotRecipe(base, rec) : base;
-  const automatic = rec.source === "added"
-    ? interiorTypeForAnchor(getAssetApproxSize(rec.assetType, rec.seed))
-    : recipe && interiorTypeForAnchor({
-      presetKey: presetKeysByRecipe.get(recipe), category: recipe.category,
-      archetype: recipe.archetype, signText: recipeSignText(recipe),
-    });
-  const enabled = rec.interior?.enabled ?? Boolean(automatic);
-  $("chkBuildingInterior").checked = enabled;
+  if (!base) return null;
+  const recipe = rec.randomBuildingSeed ? lotRecipe(base,rec) : base;
+  return buildingAnchor({
+    id:rec.id, recipe, x:t.pos[0], z:t.pos[2], rotY:t.rotY, scale:t.scale,
+    interior:rec.interior,
+  });
+}
+
+function refreshBuildingInteriorUI(rec) {
+  const anchor = interiorAnchorForRecord(rec);
+  $("buildingInteriorControls").hidden = !anchor;
+  const select = $("selBuildingInterior");
+  const check = $("chkBuildingInterior");
+  const preview = $("buildingInteriorPreview");
+  if (!anchor) {
+    check.checked = false;
+    select.replaceChildren();
+    return;
+  }
+  const automatic = interiorTypeForAnchor({...anchor,interior:null});
+  const [door] = deriveDoors([anchor]);
+  const enabled = Boolean(door);
+  const previous = rec.interior?.type;
+  select.replaceChildren(...Object.entries(INTERIOR_TYPES)
+    .filter(([type]) => canLinkInteriorType(anchor,type))
+    .map(([type,{label}]) => new Option(label,type)));
+  check.checked = enabled;
   $("buildingInteriorOptions").hidden = !enabled;
-  $("selBuildingInterior").disabled = !enabled;
-  $("selBuildingInterior").value = rec.interior?.type || automatic || defaultInteriorType;
+  select.disabled = !enabled;
+  select.value = door?.type || (canLinkInteriorType(anchor,previous) ? previous : automatic) || defaultInteriorType;
+  $("buildingInteriorLinkStatus").textContent = !door ? "" :
+    (rec.interior ? "Saved override" : "Matched to exterior") +
+    (door.elevY != null ? " · Upstairs porch entrance" : " · In-game entrance linked");
+  preview.hidden = !door;
+  if (door) preview.href = "./models.html#" + encodeURIComponent(door.type);
+  $("resetBuildingInterior").hidden = !rec.interior;
 }
 
 function refreshSelectionUI() {
+  if (modelScaleEdit && !selection.has(modelScaleEdit.selectedId)) closeModelScale();
   refreshPadInspector(selectedRecords());
   for (const { box } of helpers) { view.scene.remove(box); box.dispose(); }
   helpers = [];
@@ -2992,6 +3359,11 @@ function refreshSelectionUI() {
   if (building) {
     $("btnFoundationRaise").classList.toggle("active", recs[0].foundation !== "flatten");
     $("btnFoundationFlatten").classList.toggle("active", recs[0].foundation === "flatten");
+    const owner = siteGround?.getOwner(recs[0].id);
+    const autoFenceOverride = groundSettings?.overrides?.findLast(o => o.objectId === recs[0].id);
+    $("chkAutoFence").checked = typeof autoFenceOverride?.autoFence === "boolean"
+      ? autoFenceOverride.autoFence
+      : Boolean(owner?.autoFence);
     const g = recs[0].garage;
     const enabled = Boolean(g?.enabled);
     $("chkGarageEnabled").checked = enabled;
@@ -3013,9 +3385,12 @@ function refreshSelectionUI() {
       cb.checked = kinds.includes(cb.value);
     });
   }
-  if (!recs.length) {
+  if (selectedGroundPad) {
+    $("selName").textContent = selectedGroundPad.label;
+    $("selMeta").textContent = "Single pad selected. Delete removes only this surface.";
+  } else if (!recs.length) {
     $("selName").textContent = "Nothing selected";
-    $("selMeta").textContent = editorMode === "foliage" ? "Click a plant to select it." : "Click a house, tree, car or prop.";
+    $("selMeta").textContent = editorMode === "foliage" ? "Click a plant to select it." : "Click a house, tree, car, prop or pad.";
     for (const id of ["inX", "inY", "inZ", "inRot", "inScale"]) $(id).value = "";
   } else {
     const primary = recs[0];
@@ -3027,7 +3402,7 @@ function refreshSelectionUI() {
     syncTransformInputs(true);
   }
   document.querySelectorAll("#objectList .item").forEach((el) => {
-    el.classList.toggle("selected", selection.has(el.dataset.id));
+    el.classList.toggle("selected", selection.has(el.dataset.id) || selectedGroundPad?.record?.id === el.dataset.id);
   });
 }
 function updateSelectionBounds() {
@@ -3169,6 +3544,7 @@ function buildingsRemovedBy(nextMap) {
 }
 
 function deleteSelection() {
+  if (selectedGroundPad) { deleteGroundPad(); return; }
   const recs = selectedRecords();
   if (!recs.length || !confirmMissionDeletion(recs, "Delete the selected objects")) return;
   for (const r of recs) { r.deleted = true; r.obj.visible = false; }
@@ -3550,24 +3926,6 @@ const drivewayExtensionLayer = new THREE.Group();
 drivewayExtensionLayer.name = "DrivewayExtensionLayer";
 view.scene.add(drivewayExtensionLayer);
 
-const padColorCache = new WeakMap();
-function samplePadColorHex(mat) {
-  if (!mat) return "#b8b3a5";
-  if (padColorCache.has(mat)) return padColorCache.get(mat);
-  let hex = mat.color ? `#${mat.color.getHexString()}` : "#b8b3a5";
-  const img = mat.map?.image;
-  if (img && hex === "#ffffff" && typeof img.getContext === "function") {
-    try {
-      const [r, g, b] = img.getContext("2d").getImageData(0, 0, 1, 1).data;
-      hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-    } catch { hex = "#b8b3a5"; }
-  } else if (img && hex === "#ffffff") {
-    hex = "#b8b3a5";
-  }
-  padColorCache.set(mat, hex);
-  return hex;
-}
-
 function rebuildDrivewayExtensions() {
   while (drivewayExtensionLayer.children.length) {
     const child = drivewayExtensionLayer.children[0];
@@ -3579,19 +3937,23 @@ function rebuildDrivewayExtensions() {
   if (!roads.length) { needsRender = true; return; }
   const map = { terrain: currentTerrain };
   const tmp = new THREE.Vector3();
-  const byColor = new Map();
-  const pushQuad = (hex, quad, topY) => {
-    if (!byColor.has(hex)) byColor.set(hex, []);
-    const arr = byColor.get(hex);
-    const pts = quad.map(([x, z]) => [x, Math.max(topY, landHeight(x, z, map) + 0.025), z]);
-    const [a, b, c, d] = pts;
-    arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const byMaterial = new Map();
+  const pushQuad = (material, project, quad, topY, record, pad) => {
+    if (!byMaterial.has(material)) byMaterial.set(material, { vertices: [], uv: [], quads: [] });
+    const { vertices, uv, quads } = byMaterial.get(material);
+    quads.push({ record, pad });
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const [x,z] = quad[i];
+      vertices.push(x, Math.max(topY, landHeight(x, z, map) + 0.025), z);
+      uv.push(...project(x,z));
+    }
   };
   for (const rec of records.values()) {
-    if (rec.deleted || rec.category !== "building" || !rec.obj.visible) continue;
+    if (rec.deleted || rec.category !== "building" || !rec.obj.visible ||
+        siteGround?.getOwner(rec.id)?.override?.driveway === false) continue;
     rec.obj.updateMatrixWorld(true);
     rec.obj.traverse((m) => {
-      if (!m.isMesh || !m.visible) return;
+      if (!m.isMesh || !m.visible || !m.material?.isMaterial) return;
       const isDrive = Boolean(m.userData?.isDriveway);
       if (!isDrive) return;
       const gp = m.userData?.groundPad;
@@ -3613,7 +3975,8 @@ function rebuildDrivewayExtensions() {
         tmp.set(lx, yLocal, lz).applyMatrix4(m.matrixWorld);
         return [tmp.x, tmp.z, tmp.y];
       });
-      const colorHex = samplePadColorHex(m.material);
+      const project = padTopUv(m);
+      if (!project) return;
       // Check each edge of the slab; extend any edge facing a nearby road.
       for (let i = 0; i < 4; i++) {
         const a = corners[i];
@@ -3636,23 +3999,21 @@ function rebuildDrivewayExtensions() {
           overlap: 0.45,
         });
         if (!quad) continue;
-        pushQuad(colorHex, quad, (a[2] + b[2]) * 0.5);
+        pushQuad(m.material, project, quad, (a[2] + b[2]) * 0.5, rec, m);
       }
     });
   }
-  for (const [hex, verts] of byColor) {
+  for (const [source, { vertices, uv, quads }] of byMaterial) {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
-      color: hex,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -2,
-    }));
+    const material = cloneDrivewayMaterial(source);
+    material.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
     mesh.renderOrder = 2;
+    mesh.userData.editorPadQuads = quads;
     drivewayExtensionLayer.add(mesh);
   }
   needsRender = true;
@@ -3821,11 +4182,11 @@ function duplicateSelection() {
     const t = snapshotMapTransform(r.obj);
     t.pos = [t.pos[0] + 2.5, t.pos[1], t.pos[2] + 2.5];
     const copy = r.source === "added"
-      ? addAssetObject(r.assetType, r.seed, t, `${r.name} copy`)
+      ? addAssetObject(r.assetType, r.seed, t, `${r.name} copy`, null, null, r.shopMassing)
       : addCloneObject(r.source === "clone" ? r.cloneFrom : r.id, t, `${r.name} copy`, r.category);
     if (copy) {
       copy.pad = r.pad ?? records.get(r.lotId)?.pad;
-      if (r.buildingProps || r.propOffsets || r.randomBuildingSeed || r.shopSignText) replaceBuilding(copy, r);
+      if (r.buildingProps || r.propOffsets || r.randomBuildingSeed || r.shopSignText || r.accent !== undefined) replaceBuilding(copy, r);
       if (r.interior) copy.interior = { ...r.interior };
       newIds.push(copy.id);
     }
@@ -3869,24 +4230,138 @@ function groundPoint(e) {
   return p;
 }
 function placementPoint(e) {
+  if (placing?.surface === "road") {
+    const p = groundPoint(e);
+    if (!p) return null;
+    const map = { terrain: currentTerrain, roads: currentRoads };
+    for (let i = 0; i < 4; i++) {
+      terrainPickPlane.constant = -surfaceHeight(p.x, p.z, map);
+      if (!raycaster.ray.intersectPlane(terrainPickPlane, p)) return null;
+    }
+    return p;
+  }
   if (placing?.surface !== "water") return groundPoint(e);
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   return raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
 }
-function pickRecord(e) {
+function modelPadTarget(record, mesh) {
+  const index = record.pads?.indexOf(mesh) ?? -1;
+  if (index < 0) return null;
+  const label = mesh.name || groundPadLabel(mesh.userData.isDriveway ? "driveway" :
+    mesh.userData.parking || mesh.userData.parkingPart ? "parking" : null);
+  return { pad: true, record, mesh, label, part: modelPadKey(mesh, index) };
+}
+
+function pickObjectTarget(e) {
   if (!editableRoot) return null;
   raycaster.setFromCamera(pointerNDC(e), view.camera);
-  const roots = editableRoot.children.filter((o) => o.visible);
-  const hits = raycaster.intersectObjects(roots, true);
-  for (const hit of hits) {
-    let node = hit.object;
-    while (node && node.parent !== editableRoot) node = node.parent;
-    if (node?.userData.editorId) {
-      const rec = records.get(node.userData.editorId);
-      if (rec && !rec.deleted && (editorMode !== "foliage" || isFoliageEditable(rec))) return rec;
+  const hasPads = editorMode === "objects";
+  const roots = editableRoot.children.filter(o => o.visible);
+  if (hasPads) roots.push(...(derivedGround?.patchMeshes || []), ...drivewayExtensionLayer.children);
+  for (const hit of raycaster.intersectObjects(roots, true)) {
+    const mesh = hit.object;
+    if (hasPads && mesh.userData.editorPatches) {
+      const patch = patchAt(mesh.userData.editorPatches, hit.point.x, hit.point.z);
+      if (!patch) continue;
+      const record = records.get(patch.objectId);
+      if (!record || record.deleted) continue;
+      const individual = patch.source === "surface";
+      return { pad: true, record, parts: patch.parts, lift: patch.height + 0.03,
+        label: individual ? record.name : "Auto " + groundPadLabel(patch.source).toLowerCase(),
+        ...(individual ? { standalone: true } : { part: patch.source }) };
     }
+    if (hasPads && mesh.userData.editorPadQuads) {
+      const quad = mesh.userData.editorPadQuads[Math.floor(hit.faceIndex / 2)];
+      const target = quad && modelPadTarget(quad.record, quad.pad);
+      if (target) return target;
+      continue;
+    }
+    let node = mesh, visible = true;
+    while (node && node !== editableRoot) {
+      if (!node.visible) { visible = false; break; }
+      if (node.parent === editableRoot) break;
+      node = node.parent;
+    }
+    if (!visible) continue;
+    const record = records.get(node?.userData.editorId);
+    if (!record || record.deleted || editorMode === "foliage" && !isFoliageEditable(record)) continue;
+    if (hasPads) {
+      const surface = siteGround?.getSurface(record.id);
+      if (surface || record.obj.userData.groundPad) {
+        return { pad: true, record, standalone: true, mesh: record.obj.userData.groundPad ? record.obj : mesh, label: record.name };
+      }
+      if (mesh.userData.groundPad) {
+        const target = modelPadTarget(record, mesh);
+        if (target) return target;
+      }
+    }
+    return { record };
   }
-  return null;
+  if (!hasPads) return null;
+  const p = groundPoint(e), map = { terrain: currentTerrain, roads: currentRoads };
+  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || isRoadPavement(p.x, p.z, map)) return null;
+  const paint = paintedPadAt(currentTerrain.beachStrokes, p.x, p.z);
+  return paint && { pad: true, paint, parts: [[paint.ring]], lift: 0.04,
+    label: paint.stroke.surface === "asphalt" ? "Painted asphalt pad" : "Painted concrete pad" };
+}
+
+function selectGroundPad(target) {
+  clearGroundPadSelection();
+  selection.clear();
+  selectedGroundPad = target;
+  if (target.parts) {
+    const vertices = [];
+    const map = { terrain: currentTerrain };
+    for (const part of target.parts) for (const ring of part) {
+      for (let i = 0; i < ring.length; i++) {
+        const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+        for (let j = 0; j < n; j++) for (const t of [j / n, (j + 1) / n]) {
+          const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+          vertices.push(x, landHeight(x, z, map) + target.lift, z);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    padHighlight = new THREE.LineSegments(geo, padLineMaterial);
+  } else if (target.mesh?.geometry) {
+    const mesh = target.mesh;
+    mesh.updateWorldMatrix(true, false);
+    padHighlight = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), padLineMaterial);
+    padHighlight.matrixAutoUpdate = false;
+    padHighlight.matrix.copy(mesh.matrixWorld);
+  }
+  if (padHighlight) {
+    padHighlight.name = "Selected ground pad";
+    padHighlight.renderOrder = 998;
+    view.scene.add(padHighlight);
+  }
+  refreshSelectionUI();
+  setStatus(target.label + " selected. Press Delete to remove only this pad.");
+}
+
+function deleteGroundPad() {
+  const target = selectedGroundPad;
+  if (!target) return;
+  if (target.paint) {
+    const strokes = currentTerrain.beachStrokes ?? [];
+    const index = strokes.indexOf(target.paint.stroke);
+    if (index < 0) { clearSelection(); return; }
+    currentTerrain = { ...currentTerrain, beachStrokes: strokes.filter((_, i) => i !== index) };
+    rebuildTerrainLive();
+  } else if (target.standalone) {
+    if (target.record.deleted) { clearSelection(); return; }
+    target.record.deleted = true;
+    target.record.obj.visible = false;
+  } else if (target.part) {
+    const hiddenPads = groundSettings?.hiddenPads ?? [];
+    groundSettings = { ...groundSettings, hiddenPads: [...hiddenPads, [target.record.id, target.part]] };
+  }
+  clearSelection();
+  if (target.standalone) refreshList();
+  pushHistory();
+  setStatus("Removed " + target.label + ". Undo brings it back.");
 }
 function snapValue(v) {
   const s = parseFloat($("selSnap").value);
@@ -3896,6 +4371,7 @@ function snapValue(v) {
 let placing = null;
 let placingPreview = null; // ghost mesh of the selected asset, following the cursor while placing
 let previewPads = [];
+let placingPierAnchor = null;
 let placingPreviewSeed = 1; // reused on click so the placed asset matches the preview
 let placingPreviewRotY = 0;
 let drag = null;
@@ -4168,7 +4644,9 @@ function paintBeachPropAt(point, force = false) {
   if (!canPlaceBeachProp(x, z)) return;
   const asset = beachPropBrushAssets[Math.floor(Math.random() * beachPropBrushAssets.length)];
   if (!asset) return;
-  const rec = addAssetObject(asset.type, 1);
+  const seed = activeMapId === "vice-key-1" && asset.makeColorVariant
+    ? Math.floor(Math.random() * 100000) + 2 : 1;
+  const rec = addAssetObject(asset.type, seed);
   if (!rec) return;
   rec.obj.position.x = x;
   rec.obj.position.z = z;
@@ -4898,6 +5376,73 @@ let zoneStroke = null;
 const zoneOverlay = new THREE.Group();
 zoneOverlay.name = "ZoneOverlay";
 view.scene.add(zoneOverlay);
+const roadLabelLayer = $("roadLabels");
+const roadLabelAim = new THREE.Vector3();
+let roadLabelKey = "";
+let roadLabels = [];
+
+let lastClosedPaths;
+function updateRoadLabels(cameraChanged) {
+  const roads = currentRoads.paths || [];
+  const key = JSON.stringify(roads.map(road => [road.id, road.type, road.smooth, road.points, road.allowVehicles, road.aiClosedStart, road.aiClosedEnd, currentTraffic?.roads?.[road.id], editorMode]));
+  if (key !== roadLabelKey) {
+    roadLabelKey = key;
+    roadLabels = roads.filter(road => road.points?.length >= 2 && (editorMode === "roads" || road.allowVehicles === false || currentTraffic?.roads?.[road.id] === 0)).map(road => {
+      const el = document.createElement("div");
+      el.className = "road-label";
+      const noTraffic = road.allowVehicles === false || currentTraffic?.roads?.[road.id] === 0;
+      if (noTraffic) el.title = road.allowVehicles === false ? "Vehicle access disabled" : "Vehicle spawn density is zero";
+      el.textContent = (noTraffic ? "\u{1F6AB} " : "") + (editorMode === "roads" ? getRoadTypeSpec(road.type).label : "");
+      return { el, samples: sampleRoadCurve(road.points, road.smooth, 12) };
+    });
+    for (const road of roads) {
+      for (const point of [road.aiClosedStart, road.aiClosedEnd]) {
+        if (!point) continue;
+        const el = document.createElement("div");
+        el.className = "road-label";
+        el.textContent = "\u{1F6AB}";
+        roadLabels.push({ el, samples: [point] });
+      }
+    }
+    roadLabelLayer.replaceChildren(...roadLabels.map(({ el }) => el));
+  }
+  const rect = canvas.getBoundingClientRect();
+  const map = { terrain: currentTerrain, roads: currentRoads };
+  const closed = roadEditor.active ? roadEditor.closedPaths : null;
+  if (closed !== lastClosedPaths || cameraChanged) {
+    lastClosedPaths = closed;
+    const path = (closed ?? []).map(points => points.map(([x, z], i) => {
+      const p = roadLabelAim.set(x, surfaceHeight(x, z, map) + .3, z).project(view.camera);
+      return (i ? "L" : "M") + (rect.left + (p.x + 1) * rect.width / 2).toFixed(1) +
+        " " + (rect.top + (1 - p.y) * rect.height / 2).toFixed(1);
+    }).join("")).join("");
+    $("closedRoadPath").setAttribute("d", path);
+  }
+  const occupied = [];
+  for (const { el, samples } of roadLabels) {
+    const candidates = [];
+    for (const [x, z] of samples) {
+      roadLabelAim.set(x, 0, z).project(view.camera);
+      const p = roadLabelAim;
+      if (Math.abs(p.x) > .95 || Math.abs(p.y) > .93 || Math.abs(p.z) > 1) continue;
+      const px = rect.left + (p.x / 2 + .5) * rect.width;
+      const py = rect.top + (.5 - p.y / 2) * rect.height;
+      const overlap = occupied.some(other => Math.abs(other.x - px) < (other.width + el.textContent.length * 6 + 12) / 2 && Math.abs(other.y - py) < 20);
+      candidates.push({ x, z, px, py, overlap, distance: p.x * p.x + p.y * p.y });
+    }
+    candidates.sort((a, b) => Number(a.overlap) - Number(b.overlap) || a.distance - b.distance);
+    const chosen = candidates[0];
+    el.hidden = !chosen;
+    if (!chosen) continue;
+    roadLabelAim.set(chosen.x, surfaceHeight(chosen.x, chosen.z, map) + .3, chosen.z).project(view.camera);
+    const px = rect.left + (roadLabelAim.x / 2 + .5) * rect.width;
+    const py = rect.top + (.5 - roadLabelAim.y / 2) * rect.height;
+    el.style.left = px + "px";
+    el.style.top = py + "px";
+    occupied.push({ x: px, y: py, width: el.textContent.length * 6 + 12 });
+  }
+}
+
 const zoneLabelLayer = $("zoneLabels");
 const zoneLabelAim = new THREE.Vector3();
 let zoneLabelsDirty = true;
@@ -5605,6 +6150,8 @@ function setEditorMode(mode) {
   setPlacing(null);
   clearSelection();
   roadEditor.setActive(isRoads);
+  roadLabelLayer.hidden = false;
+  if (isRoads) roadLabelKey = "";
   terrainEditor.setActive(isTerrain && !brushing);
   $("btnModeObjects").classList.toggle("active", isObjects);
   $("btnModeFoliage").classList.toggle("active", isFoliage);
@@ -5850,6 +6397,21 @@ function refreshRoadUI() {
     $("btnDeleteSection").disabled = !section || roadEditor.tool !== "select";
     $("roadInspectorControls").hidden = false;
     if (document.activeElement !== $("inRoadName")) $("inRoadName").value = road.name;
+    const last = road.points.length - 1;
+    $("btnBlockRoadStart").disabled = !roadEditor.canBlockTo("aiClosedStart");
+    $("btnBlockRoadEnd").disabled = !roadEditor.canBlockTo("aiClosedEnd");
+    $("btnBlockRoadStart").textContent = "Block toward vertex 1";
+    $("btnBlockRoadEnd").textContent = "Block toward vertex " + (last + 1);
+    $("btnClearRoadBlocks").disabled = !road.aiClosedStart && !road.aiClosedEnd;
+    const ranges = [];
+    for (const [point, end] of [[road.aiClosedStart, 1], [road.aiClosedEnd, last + 1]]) {
+      if (!point) continue;
+      const i = road.points.findIndex(([x, z]) => x === point[0] && z === point[1]);
+      ranges.push(i < 0 ? "toward vertex " + end : "vertices " + Math.min(i+1, end) + "–" + Math.max(i+1, end));
+    }
+    $("roadBlockHint").textContent = ranges.length ? "Blocked " + ranges.join(" and ") : "";
+    $("chkRoadVehicles").checked = road.allowVehicles !== false;
+    $("chkRoadPedestrians").checked = road.allowPedestrians !== false;
     $("selRoadSidewalk").value = road.sidewalk;
     $("inRoadPlanterDensity").value = road.planterDensity ?? 0;
     $("roadPlanterDensityVal").textContent = formatDensity(road.planterDensity ?? 0);
@@ -5992,6 +6554,14 @@ canvas.addEventListener("dblclick", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
+  if (modelScaleEdit) {
+    if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
+      canvas.setPointerCapture(e.pointerId);
+      modelScaleDrag = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, percent: modelScaleEdit.scale * 100 };
+      canvas.style.cursor = "nwse-resize";
+    }
+    return;
+  }
   brushInput = null;
   canvas.focus({ preventScroll: true });
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
@@ -6147,10 +6717,14 @@ canvas.addEventListener("pointerdown", (e) => {
   if (placing && e.button === 0) {
     const p = placementPoint(e);
     if (p) {
-      const x = snapValue(p.x), z = snapValue(p.z);
-      const map = { terrain: currentTerrain, roads: currentRoads };
+      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const { x, z, rotY } = assetPlacementPose(p, map);
       if (placing.surface === "water" && isOnLandOrBridge(x, z, 0, map)) {
         setStatus("Water props can only be placed in open water.");
+        return;
+      }
+      if (placing.surface === "road" && !isOnLandOrBridge(x, z, 0, map)) {
+        setStatus("Place road-closure props on land or a bridge.");
         return;
       }
       if (placing.category === "beach" && !canPlaceBeachProp(x, z)) {
@@ -6200,8 +6774,9 @@ canvas.addEventListener("pointerdown", (e) => {
       } else rec = addAssetObject(placing.type, placingPreviewSeed, null);
       if (!rec) return;
       rec.obj.position.set(x, rec.obj.position.y, z);
-      rec.obj.rotation.y = placingPreviewRotY;
+      rec.obj.rotation.y = rotY;
       rec.original = snapshotTransform(rec.obj);
+      clearGroundPadSelection();
       selection.clear(); selection.add(rec.id);
       refreshList(); refreshSelectionUI(); pushHistory();
       setStatus(`Placed ${rec.name} at ${rec.obj.position.x.toFixed(1)}, ${rec.obj.position.z.toFixed(1)}.` +
@@ -6245,7 +6820,9 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
-  const rec = pickRecord(e);
+  const target = pickObjectTarget(e);
+  if (target?.pad) { selectGroundPad(target); return; }
+  const rec = target?.record;
   if (rec) {
     if (!selection.has(rec.id)) {
       selectRecord(rec);
@@ -6260,6 +6837,18 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (modelScaleEdit) {
+    if (modelScaleDrag?.pointerId === e.pointerId) {
+      const movement = (e.clientX - modelScaleDrag.x) - (e.clientY - modelScaleDrag.y);
+      previewModelScale(modelScaleDrag.percent * 2 ** (movement / 155));
+    } else {
+      const hover = hitModelScale(e);
+      canvas.style.cursor = hover ? "nwse-resize" : "";
+      modelScaleMaterial.color.setHex(hover ? 0xffffff : 0x50e7ea);
+      needsRender = true;
+    }
+    return;
+  }
   if ((!drag || parkingMove?.isDragging) && parkingMove?.move(e)) return;
   if (propDrag) { moveBuildingProp(e); return; }
   if (!drag && !buildingMenu.hidden && propParts.size) {
@@ -6288,11 +6877,13 @@ canvas.addEventListener("pointermove", (e) => {
   if (placing && placingPreview) {
     const p = placementPoint(e);
     if (p) {
-      placingPreview.position.x = snapValue(p.x);
-      placingPreview.position.z = snapValue(p.z);
+      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      applyAssetPlacementPreview(p, map);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
-      const blocked = placing.surface === "water"
-        ? isOnLandOrBridge(previewX, previewZ, 0, { terrain: currentTerrain, roads: currentRoads })
+      const blocked = placing.surface === "road"
+        ? !isOnLandOrBridge(previewX, previewZ, 0, map)
+        : placing.surface === "water"
+        ? isOnLandOrBridge(previewX, previewZ, 0, map)
         : placing.category === "beach"
         ? !canPlaceBeachProp(previewX, previewZ)
         : placing.category === "foliage" && (
@@ -6300,9 +6891,12 @@ canvas.addEventListener("pointermove", (e) => {
           isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
           (isBeachPoint(previewX, previewZ) && !isPalmAsset(placing.type)));
       placingPreview.visible = !blocked;
-      if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
+      if (!blocked && (placing.category === "car" || placing.surface === "road"))
+        placingPreview.position.y = (placing.category === "car" ? .06 : 0) + surfaceHeight(previewX, previewZ, map);
+      else if (!blocked && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
     } else {
       placingPreview.visible = false;
+      placingPierArrow.visible = false;
     }
   }
   if (!drag) {
@@ -6432,6 +7026,10 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (modelScaleEdit) {
+    if (modelScaleDrag?.pointerId === e.pointerId) modelScaleDrag = null;
+    return;
+  }
   if (parkingMove?.finish(e)) return;
   if (propDrag?.pointerId === e.pointerId) {
     moveBuildingProp(e);
@@ -6570,12 +7168,15 @@ canvas.addEventListener("dblclick", (e) => {
     }
     return;
   }
-  const rec = pickRecord(e);
-  if (rec) { selectRecord(rec); focusSelection(); }
+  const target = pickObjectTarget(e);
+  if (target?.pad) selectGroundPad(target);
+  else if (target?.record) { selectRecord(target.record); focusSelection(); }
 });
 
 // ---------- palette ----------
 function clearPlacingPreview() {
+  placingPierArrow.visible = false;
+  placingPierAnchor = null;
   if (!placingPreview) return;
   placingPreview.traverse((node) => {
     if (!node.isMesh) return;
@@ -6594,17 +7195,41 @@ function fitPreviewPads() {
   updatePads(previewPads, padLand, undefined, map);
 }
 
+function assetPlacementPose(point, map) {
+  const x = snapValue(point.x), z = snapValue(point.z);
+  const spec = PIER_PRESETS[placing?.type];
+  const aligned = spec && alignNewPierToShore(x, z, spec, map);
+  return aligned ? { ...aligned, rotY: aligned.rotY + placingPreviewRotY } : { x, z, rotY: placingPreviewRotY };
+}
+
+function applyAssetPlacementPreview(point, map) {
+  const pose = assetPlacementPose(point, map);
+  placingPreview.position.x = pose.x;
+  placingPreview.position.z = pose.z;
+  placingPreview.rotation.y = pose.rotY;
+  const spec = PIER_PRESETS[placing?.type];
+  if (spec) {
+    placingPierAnchor = point;
+    showPierArrow(placingPierArrow, { ...spec, x: pose.x, zCenter: pose.z, rotY: pose.rotY },
+      placingPreview.position.y, map);
+  }
+}
+
 function refreshPlacingPreview(at) {
   const prevPos = placingPreview ? placingPreview.position.clone() : null;
   clearPlacingPreview();
   if (!placing) return;
-  placingPreviewSeed = placing.storySite?.seed ?? (Math.floor(Math.random() * 100000) + 1);
-  const created = createAssetObject(placing.type, placingPreviewSeed);
+  // Skip legacy seed 1 for these props so the ghost and placed colors match.
+  const firstSeed = activeMapId === "vice-key-1" && placing.makeColorVariant ? 2 : 1;
+  placingPreviewSeed = placing.storySite?.seed ?? (Math.floor(Math.random() * 100000) + firstSeed);
+  const created = createAssetObject(placing.type, placingPreviewSeed, undefined, undefined, undefined, undefined,
+    { regionId: activeMapId, stableId: nextObjectId("added", addedAssetSuffix(placing.type)).id });
   if (!created) return;
   placingPreview = created.obj;
   applyAssetWaterline(placingPreview, placing.type);
   previewPads = padMeshes(placingPreview);
-  placingPreviewRotY = ["foliage", "beach"].includes(placing.category) && !isPalmAsset(placing.type) ? Math.random() * Math.PI * 2 : 0;
+  placingPreviewRotY = at && placing.category === "building" ? placingPreviewRotY
+    : ["foliage", "beach"].includes(placing.category) && !isPalmAsset(placing.type) ? Math.random() * Math.PI * 2 : 0;
   placingPreview.rotation.y = placingPreviewRotY;
   placingPreview.traverse((node) => {
     if (!node.isMesh) return;
@@ -6623,9 +7248,9 @@ function refreshPlacingPreview(at) {
   });
   const anchor = at || prevPos;
   if (anchor) {
-    placingPreview.position.x = anchor.x;
-    placingPreview.position.z = anchor.z;
+    applyAssetPlacementPreview(anchor, { regionId: activeMapId, terrain: currentTerrain });
     placingPreview.visible = true;
+    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, { terrain: currentTerrain, roads: currentRoads });
   } else {
     placingPreview.visible = false;
   }
@@ -6642,9 +7267,12 @@ function setPlacing(def, btn) {
   if (def) refreshPlacingPreview();
   else clearPlacingPreview();
   updateGizmo();
+  refreshParkingOverlay();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
   document.querySelectorAll("#paletteBody button, #foliagePaletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
-  if (def) setStatus(def.surface === "water"
+  if (def) setStatus(PIER_PRESETS[def.type]
+    ? `Placing: ${def.label}. Snaps to shore. Q/E adjusts the angle, Esc cancels.`
+    : def.surface === "water"
     ? `Placing: ${def.label}. Click open water. Shift+click = more, Esc = cancel.`
     : def.category === "beach"
     ? `Placing: ${def.label}. Beach terrain only. Shift+click = more, Esc = cancel.`
@@ -6911,6 +7539,28 @@ $("btnClearRoads").addEventListener("click", () => {
   setStatus("Cleared all roads. Use Draw Road or Undo.");
 });
 
+for (const [id, key] of [["btnBlockRoadStart", "aiClosedStart"], ["btnBlockRoadEnd", "aiClosedEnd"]]) {
+  $(id).addEventListener("click", () => {
+    const road = roadEditor.getSelectedRoad();
+    const node = roadEditor.selectedNodeIndex;
+    if (!roadEditor.canBlockTo(key)) return;
+    roadEditor.updateSelectedRoad({ [key]: road.points[node], allowVehicles: true, allowPedestrians: true }, { message: "Blocked AI traffic from this vertex to the road end." });
+    traffic.invalidate();
+    pedPreview.invalidate();
+  });
+}
+$("btnClearRoadBlocks").addEventListener("click", () => {
+  roadEditor.updateSelectedRoad({ aiClosedStart: null, aiClosedEnd: null }, { message: "Cleared bridge closures." });
+  traffic.invalidate();
+  pedPreview.invalidate();
+});
+for (const [id, key] of [["chkRoadVehicles", "allowVehicles"], ["chkRoadPedestrians", "allowPedestrians"]]) {
+  $(id).addEventListener("change", e => {
+    roadEditor.updateSelectedRoad({ [key]: e.currentTarget.checked }, { message: "Updated road AI access." });
+    traffic.invalidate();
+    pedPreview.invalidate();
+  });
+}
 $("inRoadName").addEventListener("change", (e) => {
   roadEditor.updateSelectedRoad({ name: e.currentTarget.value }, { message: `Renamed road to ${e.currentTarget.value}.` });
 });
@@ -7053,6 +7703,19 @@ function setSelectedFoundation(mode) {
 }
 $("btnFoundationRaise").addEventListener("click", () => setSelectedFoundation("raise"));
 $("btnFoundationFlatten").addEventListener("click", () => setSelectedFoundation("flatten"));
+$("chkAutoFence").addEventListener("change", () => {
+  const recs = selectedRecords();
+  if (recs.length !== 1 || !(recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale)) return;
+  const objectId = recs[0].id;
+  const overrides = [...(groundSettings?.overrides ?? [])];
+  const index = overrides.findLastIndex(o => o.objectId === objectId);
+  const next = { ...(index >= 0 ? overrides[index] : {}), objectId, autoFence: $("chkAutoFence").checked };
+  if (index >= 0) overrides.splice(index, 1);
+  overrides.push(next);
+  groundSettings = { ...groundSettings, overrides };
+  pushHistory();
+  refreshSelectionUI();
+});
 $("btnFlattenGrass").addEventListener("click", () => {
   const recs = selectedRecords();
   if (recs.length !== 1 || !(recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale)) return;
@@ -7084,16 +7747,27 @@ $("btnFlattenGrass").addEventListener("click", () => {
 
 function updateSelectedInteriorFromUI() {
   const rec = selectedInteriorBuilding();
-  if (!rec) return;
+  const anchor = interiorAnchorForRecord(rec);
+  if (!anchor) return;
   const enabled = $("chkBuildingInterior").checked;
   const type = $("selBuildingInterior").value || defaultInteriorType;
-  rec.interior = { enabled, type };
+  if (!canLinkInteriorType(anchor,type)) return;
+  const automatic = interiorTypeForAnchor({...anchor,interior:null});
+  rec.interior = enabled && type === automatic ? undefined : {enabled,type};
   refreshBuildingInteriorUI(rec);
   syncQuickInterior();
   pushHistory({ refreshGround: false });
 }
 $("chkBuildingInterior").addEventListener("change", updateSelectedInteriorFromUI);
 $("selBuildingInterior").addEventListener("change", updateSelectedInteriorFromUI);
+$("resetBuildingInterior").onclick = () => {
+  const rec = selectedInteriorBuilding();
+  if (!rec) return;
+  rec.interior = undefined;
+  refreshBuildingInteriorUI(rec);
+  syncQuickInterior();
+  pushHistory({refreshGround:false});
+};
 
 function updateSelectedGarageFromUI() {
   const recs = selectedRecords();
@@ -7144,7 +7818,7 @@ let parkingLayoutKey = "";
 // Editing a spot can change the seeded choices for later spots. Use the same
 // placement pass as loading the map, but only replace changed vehicle meshes.
 function parkingKey(map) {
-  const activeBerths = map.objects.some(o => !o.deleted && isPierParkingTarget(o) && o.parkingSpots?.length);
+  const activeBerths = map.objects.some(o => isPierParkingTarget(o));
   const entries = map.objects.filter(o =>
     o.parkingSpots || getPresetRecipeForAssetType(o.assetType)?.defaultParkingSpots || (activeBerths && isPierParkingTarget(o))
   ).map(o => [o.id, o.assetType, o.deleted, o.pos, o.rotY, o.scale, o.parkingSpots]);
@@ -7212,8 +7886,9 @@ function refreshParkingPreviewState() {
   const spot = effectiveSpotsForRecord(rec)[(parkingManager?.activeIndex ?? 0)];
   const line = $("parkingPreviewState");
   if (!spot) { line.textContent = ""; return; }
-  const pose = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
-  if (isPierParkingTarget(rec) && !isPierParkingClear(pose, pierParkingSize(spot), serializeState())) {
+  const water = isPierParkingTarget(rec), map = water ? serializeState() : null;
+  const pose = parkingSpotPose(rec, spot, map);
+  if (water && !isPierParkingClear(pose, pierParkingSize(spot), map)) {
     line.textContent = "Blocked or on dry ground. Reposition in open water.";
     return;
   }
@@ -7259,6 +7934,22 @@ function refreshParkingSpotsUI(rec) {
   parkingManager?.refresh(rec);
 }
 
+const placingPierArrow = makePierDirectionArrow();
+const selectedPierArrow = makePierDirectionArrow();
+view.scene.add(placingPierArrow, selectedPierArrow);
+
+function showPierArrow(arrow, pier, y, map) {
+  const heading = pier.rotY + (pierSeawardSign(pier, map) < 0 ? Math.PI : 0);
+  const nearTip = Math.max(0, pier.length / 2 - 1.5);
+  arrow.position.set(pier.x + Math.sin(heading) * nearTip, y + .34, pier.zCenter + Math.cos(heading) * nearTip);
+  arrow.rotation.y = heading;
+  arrow.visible = true;
+}
+
+function parkingSpotPose(rec, spot, map, transform = snapshotMapTransform(rec.obj)) {
+  return isPierParkingTarget(rec) ? pierParkingPose(transform, spot, map) : localOffsetToWorldSpot(transform, spot);
+}
+
 const parkingOverlayGroup = new THREE.Group();
 parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
@@ -7284,6 +7975,13 @@ function refreshParkingOverlay() {
   clearParkingSpotMeshes(parkingOverlayGroup);
   const selRec = selectedParkingTarget();
   const toDraw = parkingManager?.showAll ? [...records.values()] : selRec ? [selRec] : [];
+  const coast = { regionId: activeMapId, terrain: currentTerrain };
+  selectedPierArrow.visible = false;
+  if (!placing && editorMode === "objects" && isPierParkingTarget(selRec)) {
+    const entry = { ...selRec, ...snapshotMapTransform(selRec.obj) };
+    const pier = getPierDefs({ ...coast, objects: [entry] }, true).find(p => p.id === entry.id);
+    if (pier) showPierArrow(selectedPierArrow, pier, selRec.obj.position.y, coast);
+  }
   for (const rec of toDraw) {
     if (parkingManager?.showAll && selRec && isPierParkingTarget(rec) !== isPierParkingTarget(selRec)) continue;
     if (!rec || rec.deleted) continue;
@@ -7293,7 +7991,7 @@ function refreshParkingOverlay() {
     const entry = { pos: t.pos, rotY: t.rotY, scale: t.scale };
     const isSel = selRec && rec.id === selRec.id;
     for (let i = 0; i < spots.length; i++) {
-      const worldPose = localOffsetToWorldSpot(entry, spots[i]);
+      const worldPose = parkingSpotPose(rec, spots[i], coast, entry);
       const isActive = isSel && i === (parkingManager?.activeIndex ?? 0);
       const water = isPierParkingTarget(rec);
       const y = water ? OCEAN_SURFACE_Y : landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain });
@@ -7314,7 +8012,7 @@ function parkingPoint(e, water) {
 }
 
 function quickParkingClear(rec, spot, map, onRoad = null) {
-  const pose = localOffsetToWorldSpot(snapshotMapTransform(rec.obj), spot);
+  const pose = parkingSpotPose(rec, spot, map);
   if (isPierParkingTarget(rec)) return isPierParkingClear(pose, pierParkingSize(spot), map);
   const { width, length } = parkingSpotStyle(spot);
   const c = Math.cos(pose.heading), s = Math.sin(pose.heading);
@@ -7368,11 +8066,12 @@ function addQuickParkingAt(e) {
   let n = spots.length + 1;
   while (ids.has("spot-" + n)) n++;
   const nearest = spots.find(spot => spot.offset);
-  const headingOffset = nearest?.headingOffset ?? 0;
-  const spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
+  const headingOffset = water ? 0 : nearest?.headingOffset ?? 0;
+  let spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
     allowedCategories: [water ? "watercraft" : "commercial"], allowedModels: [],
     spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
   const map = serializeState();
+  if (water) spot = facingPierBerth(t, spot, map);
   if (offset.some(n => !Number.isFinite(n) || Math.abs(n) > 80) || !quickParkingClear(rec, spot, map)) {
     setStatus(water ? "A berth needs open water clear of land, bridges and the pier. Try another point." :
       "Choose clear ground off the road near this building.");
@@ -7442,15 +8141,16 @@ function parkingMoveContext(owner, spot) {
   return {
     map, transform, water, style: sizeFor(spot), onRoad: water ? null : createRoadPavementTest(map),
     others: effectiveSpotsForRecord(owner).filter(s => s.id !== spot.id).map(s => ({
-      pose: localOffsetToWorldSpot(transform, s), style: sizeFor(s),
+      pose: parkingSpotPose(owner, s, map, transform), style: sizeFor(s),
     })),
   };
 }
 
 function evaluateParkingMove(owner, original, x, z, ctx) {
   const offset = mapToParkingOffset(ctx.transform, x, z);
-  const spot = { ...original, offset };
-  const pose = localOffsetToWorldSpot(ctx.transform, spot);
+  const moved = { ...original, offset };
+  const spot = ctx.water ? facingPierBerth(ctx.transform, moved, ctx.map) : moved;
+  const pose = parkingSpotPose(owner, spot, ctx.map, ctx.transform);
   const y = ctx.water ? OCEAN_SURFACE_Y : landHeight(pose.x, pose.z, ctx.map);
   const inRange = offset.every(n => Number.isFinite(n) && Math.abs(n) <= 80);
   const blocked = inRange && ctx.others.some(other => parkingFootprintsOverlap(pose, ctx.style, other.pose, other.style, 0.15));
@@ -7635,6 +8335,11 @@ bindTransformInput("inScale", (v, recs) => {
 });
 
 const readOnlyMapPreview = window.__GAME_CONFIG__?.readOnlyMap === true;
+if (!readOnlyMapPreview && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+  void fetch(modelScaleEndpoint, { cache: "no-store", signal: AbortSignal.timeout(3000) })
+    .then(r => { modelScaleAvailable = r.ok; if (r.ok) refreshSelectionUI(); })
+    .catch(() => {});
+}
 const playMapButton = $("btnPlayMap");
 const editorGameConfig = window.__GAME_CONFIG__;
 playMapButton.hidden = readOnlyMapPreview || editorGameConfig?.localDev !== true ||
@@ -7801,6 +8506,23 @@ $("btnReset").addEventListener("click", () => {
 
 // ---------- keyboard ----------
 const keysDown = new Set();
+let keyboardRotation = null;
+function applyKeyboardRotation(degrees, preview) {
+  if (preview) {
+    if (!placing || !placingPreview) return false;
+    placingPreviewRotY -= THREE.MathUtils.degToRad(degrees);
+    if (placingPierAnchor) applyAssetPlacementPreview(placingPierAnchor, { regionId: activeMapId, terrain: currentTerrain });
+    else placingPreview.rotation.y = placingPreviewRotY;
+    if (previewPads.length || placingPreview.userData.fitFoundation) fitPreviewPads();
+  } else if (!rotateSelection(degrees)) return false;
+  updateGizmo();
+  needsRender = true;
+  return true;
+}
+function finishKeyboardRotation() {
+  if (keyboardRotation?.changed && !keyboardRotation.preview) pushHistory();
+  keyboardRotation = null;
+}
 function toggleEditorUI() {
   parkingQuick?.close();
   parkingMove?.cancel();
@@ -7808,6 +8530,10 @@ function toggleEditorUI() {
 }
 addEventListener("keydown", (e) => {
   if (typeof e.key !== "string" || e.isComposing) return;
+  if (modelScaleEdit) {
+    if (e.key === "Escape") { e.preventDefault(); closeModelScale(); }
+    return;
+  }
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
   if (key === "escape" && parkingMove?.cancel("Parking move cancelled. Original spot kept.")) { e.preventDefault(); return; }
@@ -7855,6 +8581,9 @@ addEventListener("keydown", (e) => {
   if (key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && editorMode === "objects" && $("assetSearch").getClientRects().length) {
     e.preventDefault();
     $("assetSearch").focus();
+  }
+  if (key === "c" && editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+    if (!e.repeat && cycleAccent()) { e.preventDefault(); return; }
   }
   if (key === "p" && editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && selectedParkingTarget()) {
     e.preventDefault();
@@ -8092,8 +8821,16 @@ addEventListener("keydown", (e) => {
     else deleteSelection();
     return;
   }
-  if (key === "q") { if (rotateSelection(e.shiftKey ? -1 : -15)) pushHistory(); return; }
-  if (key === "e") { if (rotateSelection(e.shiftKey ? 1 : 15)) pushHistory(); return; }
+  if ((key === "q" || key === "e") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    if (e.repeat) return;
+    finishKeyboardRotation();
+    const direction = key === "q" ? -1 : 1;
+    const preview = Boolean(placing && placingPreview);
+    const changed = applyKeyboardRotation(direction * (e.shiftKey ? 1 : 15), preview);
+    if (changed) keyboardRotation = { key, direction, preview, fine: e.shiftKey, changed, held: 0 };
+    return;
+  }
   if (key === "r") { if (rotateSelection(90)) pushHistory(); return; }
   if (key === "+" || key === "=") { if (scaleSelection(1.1)) pushHistory(); return; }
   if (key === "-") { if (scaleSelection(1 / 1.1)) pushHistory(); return; }
@@ -8106,9 +8843,13 @@ addEventListener("keydown", (e) => {
   keysDown.add(key);
 });
 addEventListener("keyup", (e) => {
-  if (typeof e.key === "string") keysDown.delete(e.key.toLowerCase());
+  if (typeof e.key !== "string") return;
+  const key = e.key.toLowerCase();
+  keysDown.delete(key);
+  if (keyboardRotation?.key === key) finishKeyboardRotation();
 });
 addEventListener("blur", () => {
+  finishKeyboardRotation();
   keysDown.clear();
   if (isCameraDrag()) drag = null;
   wheelPreviewUntil = dragPreviewUntil = 0;
@@ -8168,6 +8909,7 @@ function startFrameLoop() {
   frameRequest = requestAnimationFrame(frame);
 }
 function stopFrameLoop() {
+  finishKeyboardRotation();
   if (frameRequest) cancelAnimationFrame(frameRequest);
   frameRequest = 0;
   keysDown.clear();
@@ -8182,6 +8924,14 @@ function frame(now) {
   frameRequest = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+
+  if (keyboardRotation) {
+    keyboardRotation.held += dt;
+    if (keyboardRotation.held > 0.2) {
+      const degrees = keyboardRotation.direction * (keyboardRotation.fine ? 15 : 240) * dt;
+      if (!applyKeyboardRotation(degrees, keyboardRotation.preview)) finishKeyboardRotation();
+    }
+  }
 
   if (keysDown.size > 0) {
     const panSpeed = cam.halfH * 1.4 * dt;
@@ -8235,17 +8985,19 @@ function frame(now) {
   const terrainIsGraded = hasTerrainGrade(currentTerrain);
   if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
       (needsRender || camChanged || pendingPads.size)) {
-    const map = { terrain: currentTerrain };
+    const map = { terrain: currentTerrain, roads: currentRoads };
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
-      if (assetByType.get(rec.assetType)?.surface === "water") continue;
-      if (!terrainIsGraded && !obj.userData.editorGrade) continue;
-      if (rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
-      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain &&
+      const surface = assetByType.get(rec.assetType)?.surface;
+      const useRoadSurface = rec.category === "car" || surface === "road";
+      if (surface === "water") continue;
+      if (!useRoadSurface && !terrainIsGraded && !obj.userData.editorGrade) continue;
+      if (!useRoadSurface && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
+      if (rec.category !== "car" && obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
           obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
       const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
-      const grade = rec.foundation === "flatten"
+      const grade = useRoadSurface ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
         ? owner?.foundationHeight ?? fitHouseFoundation(obj,map)
         : fitHouseFoundation(obj,map);
       obj.userData.gradeYaw = obj.rotation.y;
@@ -8254,7 +9006,7 @@ function frame(now) {
       const prevGrade = obj.userData.editorGrade ?? 0;
       obj.position.y += grade - prevGrade;
       obj.userData.editorGrade = grade;
-      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain;
+      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain; obj._gradeRoads = currentRoads;
       if (Math.abs(grade - prevGrade) > 1e-4 && rec.pads?.length) pendingPads.add(rec);
     }
   }
@@ -8275,6 +9027,7 @@ function frame(now) {
       storyEditor.update(view.camera);
     }
     updateZoneLabels();
+    updateRoadLabels(camChanged);
     if (editorMode === "fences") fenceEditor.render();
     updateSelectionBounds(); // foundation grading can move the building after input
     const drawStart = performance.now();

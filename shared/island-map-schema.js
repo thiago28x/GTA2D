@@ -1,7 +1,8 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
-import { normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
+import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
 import { normalizeStoryOverrides, validStoryOverride } from "./story-anchors.js";
+import { normalizeShopMassing } from "./shop-massing.js";
 import { npcPropertyForAssetType } from "../buildings3d/recipes.js";
 import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
@@ -169,6 +170,21 @@ export function normalizeGround(raw) {
     const keys = raw.hiddenFences.filter(k => typeof k === "string" && /^[a-z0-9]{2,14}$/.test(k));
     if (keys.length) ground.hiddenFences = [...new Set(keys)];
   }
+  if (Array.isArray(raw.hiddenPads)) {
+    const seen = new Set();
+    const hiddenPads = [];
+    for (const pair of raw.hiddenPads.slice(0, 4000)) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [id, part] = pair;
+      if (typeof id !== "string" || !id.trim() || id.length > 160 ||
+          typeof part !== "string" || !/^(driveway|carPad|mesh:\d{1,4}:[a-z0-9]{1,8})$/.test(part)) continue;
+      const key = JSON.stringify(pair);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      hiddenPads.push([id, part]);
+    }
+    if (hiddenPads.length) ground.hiddenPads = hiddenPads;
+  }
   if (raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache)) {
     const cache = {};
     if (Number.isFinite(Number(raw.cache.version))) cache.version = Math.floor(Number(raw.cache.version));
@@ -177,19 +193,25 @@ export function normalizeGround(raw) {
     if (Number.isFinite(Number(raw.cache.diagnosticCount))) cache.diagnosticCount = Math.max(0, Math.floor(Number(raw.cache.diagnosticCount)));
     if (Object.keys(cache).length) ground.cache = cache;
   }
-  if (!overrides.length && !ground.cache && !ground.fenceLines && !ground.hiddenFences) return null;
+  if (!overrides.length && !ground.cache && !ground.fenceLines && !ground.hiddenFences && !ground.hiddenPads) return null;
   return ground;
 }
 
 export function normalizePad(p = {}) {
   return {
     mode: ["original", "hidden"].includes(p.mode) ? p.mode : "auto",
+    ...(p.mode === "hidden" && p.restoreMode === "original" ? { restoreMode: "original" } : {}),
     setback: round3(clampNum(p.setback, 0.2, 0, 3)),
     width: round3(clampNum(p.width, 1, 0.1, 3)),
     depth: round3(clampNum(p.depth, 1, 0.1, 3)),
     x: round3(clampNum(p.x, 0, -30, 30)),
     z: round3(clampNum(p.z, 0, -30, 30)),
   };
+}
+
+// Hiding an Original pad should not add an automatic driveway or fence.
+export function usesOriginalPadLayout(pad) {
+  return pad?.mode === "original" || (pad?.mode === "hidden" && pad.restoreMode === "original");
 }
 
 function clampNum(value, fallback, min, max) {
@@ -216,6 +238,23 @@ export function createDefaultIslandMap(regionId = DEFAULT_REGION_ID) {
     },
     objects: [],
   };
+}
+
+// Old Vice Key drafts put BOTH closure markers on the eastern checkpoint.
+// An unrelated autosave from such a tab would close the city and reopen both
+// prop bridges. Migrate only that broken layout, leaving new edits alone.
+function migrateViceKeyBridgeClosures(paths) {
+  const coast = paths.find(road => road.id === "blue-spine");
+  const atEast = point => point?.[0] === 228.78 && point[1] === -70.99;
+  if (!atEast(coast?.aiClosedStart) || !atEast(coast.aiClosedEnd)) return;
+  const west = coast.points.find(([x, z]) => x === -224.44 && z === -39.68);
+  if (!west || !coast.points.some(atEast)) return;
+  coast.aiClosedStart = [...west];
+  for (const road of paths) {
+    if (road.id !== "road-suburb-mxxeaera-1" && road.id !== "road-suburb-mxxeb4zh-2") continue;
+    road.allowVehicles = false;
+    road.allowPedestrians = false;
+  }
 }
 
 export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
@@ -357,6 +396,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       const rp = normalizeRoadPath(rawRoads.paths[i], i);
       if (rp) normalizedPaths.push(rp);
     }
+    if (base.regionId === "vice-key-1") migrateViceKeyBridgeClosures(normalizedPaths);
     roads.paths = normalizedPaths;
   }
 
@@ -392,6 +432,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (normalized.category === "building") {
         const shopSignText = normalizeShopSignText(entry.shopSignText);
         if (shopSignText) normalized.shopSignText = shopSignText;
+        const accent = normalizeAccent(entry.accent);
+        if (accent !== undefined) normalized.accent = accent;
         const props = Object.entries(entry.buildingProps || {}).filter(([key, value]) =>
           Object.hasOwn(PROP_NAMES, key) && typeof value === "boolean");
         if (props.length) normalized.buildingProps = Object.fromEntries(props);
@@ -416,6 +458,8 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       }
       if (source === "added") {
         normalized.assetType = typeof entry.assetType === "string" ? entry.assetType : null;
+        const shopMassing = normalizeShopMassing(normalized.assetType, entry.shopMassing);
+        if (shopMassing && normalized.category === "building") normalized.shopMassing = shopMassing;
         normalized.seed = Number.isFinite(Number(entry.seed)) ? Math.floor(Number(entry.seed)) : 1;
       } else if (source === "clone") {
         normalized.cloneFrom = typeof entry.cloneFrom === "string" ? entry.cloneFrom : null;

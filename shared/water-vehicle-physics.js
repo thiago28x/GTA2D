@@ -1,5 +1,6 @@
 import { isOnLandOrBridge } from "./island-math.js";
 import { limitOffshoreMove } from "./offshore-limit.js";
+import { getYacht } from "./yachts.js";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -24,6 +25,8 @@ export const WATERCRAFT_HANDLING = {
     minTurnSpeed: 0.25,
     carveBoost: 1.15,
   },
+  slipHappens: { accelMult: .87, turnMult: .83, waterDrag: 3.2, minTurnSpeed: .20, carveBoost: 1.08 },
+  pierPressure: { accelMult: .72, turnMult: .68, waterDrag: 2.5, minTurnSpeed: .18, carveBoost: 1.02 },
   sailboat: {
     accelMult: 0.65,
     turnMult: 0.72,
@@ -36,6 +39,18 @@ export const WATERCRAFT_HANDLING = {
 export function getWatercraftHandling(spec) {
   const id = spec?.id === "wakeComplaint" ? "jetSki" : spec?.id;
   return WATERCRAFT_HANDLING[id] || WATERCRAFT_HANDLING.speedboat;
+}
+
+// Hull bands from the broad stern toward the fine bow.
+const YACHT_HULL_BANDS = [[-.43,.37],[-.27,.45],[0,.47],[.25,.43],[.43,.22],[.49,.04]];
+function hullTouchesLand(x, z, heading, yacht, radius, map) {
+  if (!yacht) return isOnLandOrBridge(x, z, radius * .85, map);
+  const fx = Math.sin(heading), fz = Math.cos(heading);
+  for (const [offset, halfWidth] of YACHT_HULL_BANDS) {
+    const along = yacht.length * offset;
+    if (isOnLandOrBridge(x + fx * along, z + fz * along, yacht.width * halfWidth, map)) return true;
+  }
+  return false;
 }
 
 /**
@@ -87,6 +102,7 @@ export function stepWaterVehicle(state, input, dt, spec = {}, map = null) {
 
   state.speed = clamp(state.speed, effectiveReverse, effectiveMaxSpeed);
 
+  const prevHeading = state.heading;
   if (Math.abs(state.speed) > handling.minTurnSpeed) {
     const speedFactor = Math.min(1, Math.abs(state.speed) / 4.2);
     const carve = input?.brake && Math.abs(state.speed) > 6 ? handling.carveBoost : 1.0;
@@ -124,8 +140,11 @@ export function stepWaterVehicle(state, input, dt, spec = {}, map = null) {
   let hitNx = 0;
   let hitNz = 0;
 
-  // Keep watercraft off land and bridges when entering from water
-  if (!isOnLandOrBridge(prevX, prevZ, radius * 0.85, map) && isOnLandOrBridge(nextX, nextZ, radius * 0.85, map)) {
+  // On these long hulls, test several bands from stern to bow instead of one center disc.
+  const yacht = getYacht(spec.id);
+  if (!hullTouchesLand(prevX, prevZ, prevHeading, yacht, radius, map) &&
+      hullTouchesLand(nextX, nextZ, state.heading, yacht, radius, map)) {
+    if (yacht) state.heading = prevHeading;
     collided = true;
     const dx = prevX - nextX;
     const dz = prevZ - nextZ;

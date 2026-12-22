@@ -6,7 +6,8 @@ const CHALLENGE = "__Host-tv-admin-challenge";
 const SESSION = "__Host-tv-admin";
 const CHALLENGE_TTL = 5 * 60;
 const DAY = 24 * 60 * 60;
-export const ADMIN_SESSION_TTL_SECONDS = 30 * DAY;
+// Browsers cap persistent cookie Max-Age at 400 days (RFC 6265bis).
+export const ADMIN_SESSION_TTL_SECONDS = 400 * DAY;
 const ADMIN_RENEW_WHEN_UNDER_MS = (ADMIN_SESSION_TTL_SECONDS - DAY) * 1000;
 const cookiePattern = /^[a-f0-9]{64}$/;
 const headers = { "Cache-Control": "private, no-store" };

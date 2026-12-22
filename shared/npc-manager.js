@@ -1,10 +1,25 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
+import {
+  NIGHT_CROWD_RATIO,
+  NIGHT_WORKER_LINES,
+  NIGHT_WORKER_PRESET_IDS,
+  NIGHT_WORKER_RADII,
+  NIGHT_WORKER_TIMERS,
+  SHADY_NIGHT_PRESET_IDS,
+  collectNightWorkerSpots,
+  evaluateNightWorkerApproach,
+  isShadyNightPreset,
+  lineBankForReaction,
+  pickNightWorkerLine,
+} from "./night-workers.js";
 import { VEHICLE_STATE } from "./protocol.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { pickDriverPreset } from "./driver-profiles.js";
 import { createEjection } from "./ejection.js";
+import { makeBoatOverboard } from "./boat-takeover.js";
+import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import {
   getCrossStreetsX,
   getIslandHalfLen,
@@ -34,6 +49,24 @@ const POLICE_PRESET_IDS = ["police_officer", "police_sgt"];
 
 const BEACH_WALKERS = ["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"];
 const BEACH_JOGGERS = ["beach_surfer", "swimmer_max"];
+
+const SLOW_WALKER_PRESET_IDS = new Set([
+  "grandma_hat",
+  "mechanic_bob",
+  "beach_aunt",
+]);
+
+function isSlowWalkerPreset(presetId) {
+  if (SLOW_WALKER_PRESET_IDS.has(presetId)) return true;
+  return NPC_PRESETS_BY_ID[presetId]?.body === "heavy";
+}
+
+function pickNpcWalkSpeed(presetId, rng, baseSpeed = 2.2) {
+  const factor = isSlowWalkerPreset(presetId)
+    ? 0.52 + rng() * 0.14
+    : 0.90 + rng() * 0.22;
+  return baseSpeed * factor;
+}
 
 const CIVILIAN_PRESET_IDS = [
   "jason_coastal",
@@ -414,6 +447,268 @@ export function registerRoutine(definition) {
   return definition;
 }
 
+function computeNightWorkerPaceBounds(x, z, heading, colliders, map, reach = 3.4) {
+  const tx = Math.cos(heading);
+  const tz = -Math.sin(heading);
+  function probe(sign) {
+    let bx = x;
+    let bz = z;
+    for (let dist = 0.7; dist <= reach; dist += 0.7) {
+      const px = x + tx * sign * dist;
+      const pz = z + tz * sign * dist;
+      if (!isOnLandOrBridge(px, pz, 0.8, map)) break;
+      const pushed = resolveNpcCollisions(px, pz, colliders, 0.45);
+      if (Math.hypot(pushed.x - px, pushed.z - pz) > 0.25) break;
+      bx = px;
+      bz = pz;
+    }
+    return { x: bx, z: bz };
+  }
+  const min = probe(-1);
+  const max = probe(1);
+  return { minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z };
+}
+
+function pickDawnWalkOffTarget(npc, observers, map) {
+  // Walk away from the closest observing player (or along heading if none close).
+  let dx = Math.sin(npc.heading || 0);
+  let dz = Math.cos(npc.heading || 0);
+  if (observers.length > 0) {
+    let nearest = observers[0];
+    let bestD = Infinity;
+    for (const obs of observers) {
+      const d = Math.hypot(obs.x - npc.x, obs.z - npc.z);
+      if (d < bestD) {
+        bestD = d;
+        nearest = obs;
+      }
+    }
+    const ax = npc.x - nearest.x;
+    const az = npc.z - nearest.z;
+    const len = Math.hypot(ax, az);
+    if (len > 0.2) {
+      dx = ax / len;
+      dz = az / len;
+    }
+  }
+  const baseAngle = Math.atan2(dx, dz);
+  const offsets = [0, 0.55, -0.55, 1.1, -1.1, 1.7, -1.7];
+  for (const offset of offsets) {
+    const a = baseAngle + offset;
+    const tx = npc.x + Math.sin(a) * 55;
+    const tz = npc.z + Math.cos(a) * 55;
+    const checkX = npc.x + Math.sin(a) * 8;
+    const checkZ = npc.z + Math.cos(a) * 8;
+    if (isOnLandOrBridge(checkX, checkZ, 0.6, map)) {
+      return { x: tx, z: tz };
+    }
+  }
+  return { x: npc.x + Math.sin(baseAngle) * 55, z: npc.z + Math.cos(baseAngle) * 55 };
+}
+
+registerRoutine({
+  id: "night_worker",
+  label: "Night Worker",
+  weight: 0,
+  allowedPresets: NIGHT_WORKER_PRESET_IDS,
+  create(npc) {
+    npc.pose = "idle";
+    npc.routineState = {
+      homeX: npc.x,
+      homeZ: npc.z,
+      homeHeading: npc.heading,
+      phase: "idle",
+      phaseTimer: 2.0,
+      paceMinX: npc.x,
+      paceMinZ: npc.z,
+      paceMaxX: npc.x,
+      paceMaxZ: npc.z,
+      paceDir: 1,
+      paceSpeed: 1.0,
+      paceStuckTimer: 0,
+      reactionTargetId: null,
+      reactionVerdict: null,
+      reactionReason: null,
+      reactionCooldown: 0,
+      ambientCooldown: 1.5,
+      lastLine: null,
+      dawnTargetX: null,
+      dawnTargetZ: null,
+      dawnLineSent: false,
+      shouldDespawn: false,
+      ...npc.routineState,
+    };
+  },
+  step(npc, dt, ctx) {
+    const st = npc.routineState;
+    const observers = ctx.observers || [];
+    if (st.reactionCooldown > 0) st.reactionCooldown = Math.max(0, st.reactionCooldown - dt);
+    if (st.ambientCooldown > 0) st.ambientCooldown = Math.max(0, st.ambientCooldown - dt);
+
+    // 1) Dawn walk-off: walk away until out of sight of all players (or timeout).
+    if (st.phase === "dawn_walk_off" || npc.leavingForDawn) {
+      npc.leaveTimer = (npc.leaveTimer || 0) + dt;
+      const farFromAll =
+        observers.length === 0 ||
+        observers.every((obs) => dist2D(obs.x, obs.z, npc.x, npc.z) > NIGHT_WORKER_RADII.dawnDespawn);
+      if (farFromAll || npc.leaveTimer >= NIGHT_WORKER_TIMERS.dawnMaxSeconds) {
+        st.shouldDespawn = true;
+        return;
+      }
+      if (!st.dawnLineSent) {
+        const closeObs = observers.some((obs) => dist2D(obs.x, obs.z, npc.x, npc.z) <= NIGHT_WORKER_RADII.dawnLine);
+        if (closeObs) {
+          const text = pickNightWorkerLine(NIGHT_WORKER_LINES.dawn, ctx.rng, st.lastLine);
+          st.lastLine = text;
+          st.dawnLineSent = true;
+          ctx.onNightWorkerLine?.({ npc, kind: "dawn", text });
+        }
+      }
+      if (!Number.isFinite(st.dawnTargetX) || !Number.isFinite(st.dawnTargetZ)) {
+        const tgt = pickDawnWalkOffTarget(npc, observers, ctx.map);
+        st.dawnTargetX = tgt.x;
+        st.dawnTargetZ = tgt.z;
+      }
+      const arrived = moveNpcToward(npc, st.dawnTargetX, st.dawnTargetZ, 1.35, dt, ctx.colliders, 1.0, ctx.map);
+      if (arrived) {
+        const tgt = pickDawnWalkOffTarget(npc, observers, ctx.map);
+        st.dawnTargetX = tgt.x;
+        st.dawnTargetZ = tgt.z;
+      }
+      npc.pose = "walk";
+      npc.animPhase += dt * 4.2;
+      return;
+    }
+
+    // 2) Scan nearby observers for honk, pull-up, close on-foot, or ambient pass-by.
+    let honkMatch = null;
+    let pullUpMatch = null;
+    let onFootMatch = null;
+    let ambientMatch = null;
+    let trackedObs = null;
+
+    for (const obs of observers) {
+      if (!obs || obs.interior || obs.pendingRespawn) continue;
+      const d = dist2D(obs.x, obs.z, npc.x, npc.z);
+      const speed = Math.abs(obs.speed || 0);
+      if (st.reactionTargetId && obs.id === st.reactionTargetId) trackedObs = { obs, d };
+      if (obs.honking && d <= NIGHT_WORKER_RADII.honk && speed <= 10) {
+        if (!honkMatch || d < honkMatch.d) honkMatch = { obs, d, isHonk: true };
+      } else if (obs.vehicle && d <= NIGHT_WORKER_RADII.pullUp && speed <= 4.5) {
+        if (!pullUpMatch || d < pullUpMatch.d) pullUpMatch = { obs, d, isHonk: false };
+      } else if (!obs.vehicle && d <= NIGHT_WORKER_RADII.onFootReject) {
+        if (!onFootMatch || d < onFootMatch.d) onFootMatch = { obs, d, isHonk: false };
+      }
+      if (d <= NIGHT_WORKER_RADII.ambient) {
+        if (!ambientMatch || d < ambientMatch.d) ambientMatch = { obs, d };
+      }
+    }
+
+    const trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
+    if (trigger) {
+      const { obs, isHonk } = trigger;
+      const { verdict, reason } = evaluateNightWorkerApproach(obs);
+      const desiredPhase = verdict === "accept" ? "beckon" : "reject";
+      const prevPhase = st.phase;
+      const targetChanged = st.reactionTargetId !== obs.id;
+      const reasonChanged = st.reactionReason !== reason;
+      const enteringReaction = prevPhase !== "beckon" && prevPhase !== "reject";
+
+      st.phase = desiredPhase;
+      st.phaseTimer = verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold;
+      st.reactionTargetId = obs.id;
+      st.reactionVerdict = verdict;
+      st.reactionReason = reason;
+
+      const faceAngle = Math.atan2(obs.x - npc.x, obs.z - npc.z);
+      npc.heading = lerpAngle(npc.heading, faceAngle, Math.min(1, dt * 8));
+      npc.pose = desiredPhase;
+      npc.animPhase += dt * (desiredPhase === "beckon" ? 2.4 : 2.6);
+
+      const canEmit =
+        reasonChanged ||
+        (isHonk && st.reactionCooldown <= 4.5) ||
+        ((enteringReaction || targetChanged) && st.reactionCooldown <= 0);
+      if (canEmit) {
+        const text = pickNightWorkerLine(lineBankForReaction(verdict, reason), ctx.rng, st.lastLine);
+        st.lastLine = text;
+        st.reactionCooldown = NIGHT_WORKER_TIMERS.reactionLineCooldown;
+        st.ambientCooldown = NIGHT_WORKER_TIMERS.ambientLineCooldown;
+        ctx.onNightWorkerLine?.({ npc, kind: desiredPhase, reason, text });
+      }
+      return;
+    }
+
+    // 3) Hold current beckon / reject pose briefly after trigger ends, until player leaves.
+    if (st.phase === "beckon" || st.phase === "reject") {
+      st.phaseTimer -= dt;
+      if (trackedObs && trackedObs.d <= NIGHT_WORKER_RADII.release && st.phaseTimer > 0) {
+        const faceAngle = Math.atan2(trackedObs.obs.x - npc.x, trackedObs.obs.z - npc.z);
+        npc.heading = lerpAngle(npc.heading, faceAngle, Math.min(1, dt * 6));
+        npc.pose = st.phase;
+        npc.animPhase += dt * (st.phase === "beckon" ? 2.2 : 2.4);
+        return;
+      }
+      st.phase = "idle";
+      st.phaseTimer = 1.4 + ctx.rng() * 1.4;
+      st.reactionTargetId = null;
+      st.reactionVerdict = null;
+      st.reactionReason = null;
+    }
+
+    // 4) Ambient street line when someone walks or drives past.
+    if (ambientMatch && st.ambientCooldown <= 0) {
+      const bank = NIGHT_WORKER_LINES.ambient[st.kind] ?? NIGHT_WORKER_LINES.ambient.club;
+      const text = pickNightWorkerLine(bank, ctx.rng, st.lastLine);
+      st.lastLine = text;
+      st.ambientCooldown = NIGHT_WORKER_TIMERS.ambientLineCooldown + ctx.rng() * 6;
+      ctx.onNightWorkerLine?.({ npc, kind: "ambient", text });
+    }
+
+    // 5) Short idle patrol / pace along the curb.
+    if (st.phase === "pace") {
+      const tx = st.paceDir >= 0 ? st.paceMaxX : st.paceMinX;
+      const tz = st.paceDir >= 0 ? st.paceMaxZ : st.paceMinZ;
+      if (dist2D(npc.x, npc.z, tx, tz) <= 0.3) {
+        st.phase = "idle";
+        st.phaseTimer = NIGHT_WORKER_TIMERS.idleMin + ctx.rng() * (NIGHT_WORKER_TIMERS.idleMax - NIGHT_WORKER_TIMERS.idleMin);
+        npc.pose = "idle";
+        return;
+      }
+      const prevX = npc.x;
+      const prevZ = npc.z;
+      const arrived = moveNpcToward(npc, tx, tz, st.paceSpeed, dt, ctx.colliders, 0.25, ctx.map);
+      const moved = dist2D(prevX, prevZ, npc.x, npc.z);
+      st.paceStuckTimer = moved < 0.01 * dt * 60 ? st.paceStuckTimer + dt : 0;
+      npc.pose = "walk";
+      npc.animPhase += dt * (st.paceSpeed * 3.1);
+      if (arrived || st.paceStuckTimer > 4.0) {
+        st.paceDir *= -1;
+        st.paceStuckTimer = 0;
+        st.phase = "idle";
+        st.phaseTimer = NIGHT_WORKER_TIMERS.idleMin + ctx.rng() * (NIGHT_WORKER_TIMERS.idleMax - NIGHT_WORKER_TIMERS.idleMin);
+      }
+      return;
+    }
+
+    st.phaseTimer -= dt;
+    npc.pose = "idle";
+    npc.animPhase += dt * 1.4;
+    if (Number.isFinite(st.homeHeading)) {
+      npc.heading = lerpAngle(npc.heading, st.homeHeading, Math.min(1, dt * 2.5));
+    }
+    const paceSpan = dist2D(st.paceMinX, st.paceMinZ, st.paceMaxX, st.paceMaxZ);
+    if (st.phaseTimer <= 0 && paceSpan > 0.8) {
+      st.paceDir *= -1;
+      st.paceStuckTimer = 0;
+      st.phase = "pace";
+    } else if (st.phaseTimer <= 0) {
+      st.phaseTimer = NIGHT_WORKER_TIMERS.idleMin + ctx.rng() * (NIGHT_WORKER_TIMERS.idleMax - NIGHT_WORKER_TIMERS.idleMin);
+    }
+  },
+  onInterrupt() {},
+});
+
 registerRoutine({
   id: "beach",
   label: "Beach walk",
@@ -422,6 +717,8 @@ registerRoutine({
     const st = npc.routineState;
     if (npc.reaction) {
       // Turn away along the route instead of fleeing into water or yards.
+      st.talkTimer = 0;
+      st.talkTarget = null;
       const ahead = st.points[st.next];
       const { dirX, dirZ } = npc.reaction;
       if ((ahead.x - npc.x) * dirX + (ahead.z - npc.z) * dirZ < 0) {
@@ -430,6 +727,23 @@ registerRoutine({
       }
       st.running = st.jogger;
       npc.reaction = null;
+    }
+    if (st.talkTimer > 0) {
+      st.talkTimer -= dt;
+      if (st.talkTarget) {
+        const tx = st.talkTarget.x - npc.x;
+        const tz = st.talkTarget.z - npc.z;
+        if (Math.hypot(tx, tz) > 0.05) {
+          npc.heading = lerpAngle(npc.heading, Math.atan2(tx, tz), Math.min(1, dt * 8));
+        }
+      }
+      npc.pose = "idle";
+      npc.animPhase += dt * 1.4;
+      if (st.talkTimer <= 0) {
+        st.talkTimer = 0;
+        st.talkTarget = null;
+      }
+      return;
     }
     const target = st.points[st.next];
     const dx = target.x - npc.x, dz = target.z - npc.z;
@@ -472,7 +786,7 @@ registerRoutine({
       chatPartnerId: null,
       chatCooldown: 4 + ctx.rng() * 8,
       lateralOffset: ctx.network.authored ? 0 : (ctx.rng() - 0.5) * 0.9,
-      walkSpeed: 1.9 + ctx.rng() * 0.65,
+      walkSpeed: pickNpcWalkSpeed(npc.presetId, ctx.rng, 2.2),
     };
     pickNextStrollNode(npc, ctx);
   },
@@ -588,7 +902,7 @@ registerRoutine({
       prevNodeId: -1,
       targetNodeId: nearest ? nearest.id : 0,
       pauseTimer: 0,
-      walkSpeed: 2.15,
+      walkSpeed: pickNpcWalkSpeed(npc.presetId, ctx.rng, 2.15),
     };
     pickNextPatrolNode(npc, ctx);
   },
@@ -673,7 +987,7 @@ registerRoutine({
       waitTimer: homePause ? 8 + ctx.rng() * 24 : 0,
       returningHome: false,
       stuckTimer: 0,
-      walkSpeed: 2.25,
+      walkSpeed: pickNpcWalkSpeed(npc.presetId, ctx.rng, 2.25),
     };
   },
   step(npc, dt, ctx) {
@@ -908,11 +1222,13 @@ export class NpcManager {
     pois = [],
     colliders = [],
     drivableVehicles = [],
+    onRiderLaunch = null,
     seed = 2027,
     map = null,
   } = {}) {
     this.rng = makeRng(seed);
     this.map = map;
+    this.onRiderLaunch = onRiderLaunch;
     this.network = createPedestrianNetwork(map, colliders);
     this.pois = pois;
     this.colliders = colliders;
@@ -923,6 +1239,8 @@ export class NpcManager {
     this.vehicleClaims = new Map(); // vehicleId -> npcId
     this.trafficDrivers = new Map();
     this.residentsSpawned = 0;
+    this.nightWorkersSpawned = false;
+    this._shelvedDaytimeNpcs = [];
     this.beachVacancies = [];
     this._seq = 0;
   }
@@ -1022,7 +1340,7 @@ export class NpcManager {
     const npc = this.spawnNpc({ presetId, routineId: "beach", x, z });
     const next = index + direction;
     const jogger = BEACH_JOGGERS.includes(presetId);
-    npc.routineState = { points, next, direction, jogger, running: jogger, walkSpeed: 1 + this.rng() * .45 };
+    npc.routineState = { points, next, direction, jogger, running: jogger, walkSpeed: pickNpcWalkSpeed(presetId, this.rng, 1.25) };
     npc.heading = Math.atan2(points[next].x - x, points[next].z - z);
     npc.pose = jogger ? "run" : "walk";
   }
@@ -1086,8 +1404,10 @@ export class NpcManager {
           npc = this.spawnNpc({
             presetId: police
               ? pickRandom(POLICE_PRESET_IDS, this.rng)
-              : pickDriverPreset(vehicle, this.rng, CIVILIAN_PRESET_IDS),
-            routineId: "traffic_driver", x: vehicle.x, z: vehicle.z,
+              : pickDriverPreset(vehicle, waterPilot && Number.isInteger(vehicle.netId)
+                ? () => (Math.imul(vehicle.netId, 2654435761) >>> 0) / 4294967296
+                : this.rng, CIVILIAN_PRESET_IDS),
+            routineId: "traffic_driver", x: vehicle.x, z: vehicle.z, allowWater: waterPilot,
           });
           this.trafficDrivers.set(vehicle.id, npc);
           this.vehicleClaims.set(vehicle.id, npc.id);
@@ -1162,13 +1482,15 @@ export class NpcManager {
     const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
     if ((vehicle?.spec?.category ?? vehicle?.category) === "watercraft" &&
         this.trafficDrivers.get(vehicleId) === npc) {
-      // Cosmetic pilots do not turn into ordinary pedestrians out at sea.
+      // The room can show the same pilot going overboard, but they must not
+      // enter the active pedestrian AI/combat population in open water.
       this.trafficDrivers.delete(vehicleId);
       this.vehicleClaims.delete(vehicleId);
       this.npcById.delete(npc.id);
       const index = this.npcs.indexOf(npc);
       if (index !== -1) this.npcs.splice(index, 1);
-      return null;
+      const overboard = wasInVehicle && makeBoatOverboard(vehicle, thiefPos, this.map, this.colliders);
+      return overboard ? { ...npc, ...overboard, inVehicle: false, vehicleId: null, pose: "swim_idle" } : null;
     }
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
@@ -1277,22 +1599,25 @@ export class NpcManager {
     npc.pose = "panic";
     npc.reaction = { type: "panic", timer: 4.5, dirX, dirZ, resumeStroll: true };
     this._assignRoutine(npc, "stroll");
+    this.onRiderLaunch?.(npc, vehicle, originX, originZ);
     return npc;
   }
 
   /**
    * Main simulation tick.
    */
-  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null } = {}) {
+  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null, onNpcDodge = null, onNightWorkerLine = null } = {}) {
     if (!dt || dt <= 0) return;
     const observers = Array.isArray(players) ? players : player ? [player] : [];
 
-    // Repopulate a vacated stretch once it is out of view for everyone.
-    for (let i = this.beachVacancies.length - 1; i >= 0; i--) {
-      const { points, presetId } = this.beachVacancies[i];
-      if (observers.some(p => points.some(q => dist2D(p.x, p.z, q.x, q.z) < 68))) continue;
-      this._spawnBeachVisitor(points, presetId);
-      this.beachVacancies.splice(i, 1);
+    // Repopulate a vacated stretch once it is out of view for everyone (daytime only).
+    if (!this.nightWorkersSpawned) {
+      for (let i = this.beachVacancies.length - 1; i >= 0; i--) {
+        const { points, presetId } = this.beachVacancies[i];
+        if (observers.some(p => points.some(q => dist2D(p.x, p.z, q.x, q.z) < 68))) continue;
+        this._spawnBeachVisitor(points, presetId);
+        this.beachVacancies.splice(i, 1);
+      }
     }
 
     const movingVehicles = [];
@@ -1307,7 +1632,7 @@ export class NpcManager {
       }
     }
 
-    const ctx = this._makeContext(activePlayerVehicleId, trafficVehicles, player);
+    const ctx = this._makeContext(activePlayerVehicleId, trafficVehicles, player, observers, onNightWorkerLine);
 
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
@@ -1334,7 +1659,10 @@ export class NpcManager {
           observers.every((obs) => Math.hypot(obs.x - npc.x, obs.z - npc.z) > 48);
         if ((npc.deadTimer >= 10 && farFromAll) || npc.deadTimer >= 28) {
           if (npc.routineId === "beach") {
-            this.beachVacancies.push({ points: npc.routineState.points, presetId: npc.presetId });
+            this.beachVacancies.push({
+              points: npc.routineState.points,
+              presetId: npc._dayPresetId || npc.presetId,
+            });
           }
           this.npcById.delete(npc.id);
           if (npc.vehicleId && this.vehicleClaims.get(npc.vehicleId) === npc.id) {
@@ -1362,7 +1690,7 @@ export class NpcManager {
 
       // 2) Check reactive near-miss dodge for on-foot NPCs
       if (!npc.inVehicle && !npc.reaction) {
-        this._checkVehicleDodge(npc, movingVehicles, dt, ctx);
+        this._checkVehicleDodge(npc, movingVehicles, dt, ctx, onNpcDodge);
       } else if (npc.inVehicle || npc.reaction.type !== "dodge") {
         npc.dodgeAttempt = null;
       }
@@ -1377,6 +1705,13 @@ export class NpcManager {
       const routine = ROUTINE_REGISTRY.get(npc.routineId);
       if (routine && typeof routine.step === "function") {
         routine.step(npc, dt, ctx);
+      }
+
+      if (npc.routineState?.shouldDespawn) {
+        this.npcById.delete(npc.id);
+        this.npcs.splice(i, 1);
+        i--;
+        continue;
       }
 
       // 4) Gentle personal-space separation from on-foot player
@@ -1464,7 +1799,7 @@ export class NpcManager {
     return false;
   }
 
-  _checkVehicleDodge(npc, movingVehicles, dt, ctx) {
+  _checkVehicleDodge(npc, movingVehicles, dt, ctx, onNpcDodge) {
     for (const v of movingVehicles) {
       const dx = npc.x - v.x;
       const dz = npc.z - v.z;
@@ -1501,6 +1836,7 @@ export class NpcManager {
         dirX: fwdZ * side,
         dirZ: -fwdX * side,
       };
+      onNpcDodge?.(npc, v);
       return;
     }
     npc.dodgeAttempt = null;
@@ -1562,6 +1898,147 @@ export class NpcManager {
     }
   }
 
+  syncNightWorkers(isNight, observers = []) {
+    const activeObservers = Array.isArray(observers) ? observers.filter(Boolean) : [];
+    if (isNight) {
+      if (this.nightWorkersSpawned) return 0;
+
+      // Drop any lingering dawn walk-off workers before spawning fresh night shifts.
+      for (let i = this.npcs.length - 1; i >= 0; i--) {
+        if (this.npcs[i].nightWorker) {
+          this.npcById.delete(this.npcs[i].id);
+          this.npcs.splice(i, 1);
+        }
+      }
+
+      // 1) Reduce the regular civilian population to 30% (excluding night
+      // workers, police patrols, and seated traffic drivers). Prioritize
+      // shady-looking NPCs and temporarily swap any remaining normal/daytime
+      // presets (e.g. beach_aunt) to shady presets.
+      const civilians = [];
+      for (const npc of this.npcs) {
+        if (npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
+          continue;
+        }
+        civilians.push(npc);
+      }
+      if (civilians.length > 0) {
+        const keepCount = Math.max(1, Math.round(civilians.length * NIGHT_CROWD_RATIO));
+        // Shady presets first; keep original relative order inside each group.
+        const prioritized = [
+          ...civilians.filter((n) => isShadyNightPreset(n.presetId)),
+          ...civilians.filter((n) => !isShadyNightPreset(n.presetId)),
+        ];
+        const keepSet = new Set(prioritized.slice(0, keepCount));
+        let shadyIdx = 0;
+        for (let i = this.npcs.length - 1; i >= 0; i--) {
+          const npc = this.npcs[i];
+          if (npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
+            continue;
+          }
+          if (keepSet.has(npc)) {
+            if (!isShadyNightPreset(npc.presetId)) {
+              npc._dayPresetId = npc.presetId;
+              npc.presetId = SHADY_NIGHT_PRESET_IDS[shadyIdx++ % SHADY_NIGHT_PRESET_IDS.length];
+            }
+          } else {
+            this._shelvedDaytimeNpcs.push(npc);
+            this.npcById.delete(npc.id);
+            this.npcs.splice(i, 1);
+          }
+        }
+      }
+
+      // 2) Spawn night workers on top (not counted toward the 30% cap).
+      const spots = collectNightWorkerSpots({
+        map: this.map,
+        colliders: this.colliders,
+        sidewalkNodes: this.network.nodes,
+      });
+      for (let i = 0; i < spots.length; i++) {
+        const spot = spots[i];
+        const presetId = NIGHT_WORKER_PRESET_IDS[i % NIGHT_WORKER_PRESET_IDS.length];
+        const bounds = computeNightWorkerPaceBounds(spot.x, spot.z, spot.heading, this.colliders, this.map);
+        const npc = this.spawnNpc({
+          presetId,
+          routineId: "night_worker",
+          x: spot.x,
+          z: spot.z,
+        });
+        npc.heading = spot.heading;
+        npc.nightWorker = true;
+        npc.routineState = {
+          homeX: spot.x,
+          homeZ: spot.z,
+          homeHeading: spot.heading,
+          kind: spot.kind,
+          sourceId: spot.sourceId,
+          phase: "idle",
+          phaseTimer: 1.5 + this.rng() * 3.0,
+          paceMinX: bounds.minX,
+          paceMinZ: bounds.minZ,
+          paceMaxX: bounds.maxX,
+          paceMaxZ: bounds.maxZ,
+          paceDir: this.rng() < 0.5 ? 1 : -1,
+          paceSpeed: 0.92 + this.rng() * 0.24,
+          paceStuckTimer: 0,
+          reactionTargetId: null,
+          reactionVerdict: null,
+          reactionReason: null,
+          reactionCooldown: 0,
+          ambientCooldown: 1 + this.rng() * 3,
+          lastLine: null,
+          dawnTargetX: null,
+          dawnTargetZ: null,
+          dawnLineSent: false,
+          shouldDespawn: false,
+        };
+      }
+      this.nightWorkersSpawned = true;
+      return spots.length;
+    }
+
+    if (!this.nightWorkersSpawned) return 0;
+    let removed = 0;
+    for (let i = this.npcs.length - 1; i >= 0; i--) {
+      const npc = this.npcs[i];
+      if (npc.nightWorker) {
+        const farFromAll =
+          activeObservers.length === 0 ||
+          activeObservers.every((obs) => dist2D(obs.x, obs.z, npc.x, npc.z) > NIGHT_WORKER_RADII.dawnDespawn);
+        if (npc.dead || farFromAll) {
+          this.npcById.delete(npc.id);
+          this.npcs.splice(i, 1);
+          removed++;
+        } else {
+          // Walk off smoothly while players are still nearby.
+          npc.leavingForDawn = true;
+          npc.leaveTimer = 0;
+          const tgt = pickDawnWalkOffTarget(npc, activeObservers, this.map);
+          npc.routineState.phase = "dawn_walk_off";
+          npc.routineState.reactionTargetId = null;
+          npc.routineState.reactionVerdict = null;
+          npc.routineState.reactionReason = null;
+          npc.routineState.dawnTargetX = tgt.x;
+          npc.routineState.dawnTargetZ = tgt.z;
+          npc.routineState.dawnLineSent = false;
+        }
+      } else if (npc._dayPresetId) {
+        npc.presetId = npc._dayPresetId;
+        delete npc._dayPresetId;
+      }
+    }
+    if (this._shelvedDaytimeNpcs.length > 0) {
+      for (const npc of this._shelvedDaytimeNpcs) {
+        this.npcs.push(npc);
+        this.npcById.set(npc.id, npc);
+      }
+      this._shelvedDaytimeNpcs = [];
+    }
+    this.nightWorkersSpawned = false;
+    return removed;
+  }
+
   _findNearestUnclaimedVehicle(x, z, skipIndex = 0) {
     const available = this.drivableVehicles.filter(
       (v) =>
@@ -1576,13 +2053,15 @@ export class NpcManager {
     return available[skipIndex % available.length];
   }
 
-  _makeContext(activePlayerVehicleId, trafficVehicles, player = null) {
+  _makeContext(activePlayerVehicleId, trafficVehicles, player = null, observers = [], onNightWorkerLine = null) {
     return {
       rng: this.rng,
       map: this.map,
       network: this.network,
       colliders: this.colliders,
       pois: this.pois,
+      observers,
+      onNightWorkerLine,
       getNpcById: (id) => this.npcById.get(id) || null,
       getVehicleById: (id) => this.drivableVehicles.find((v) => v.id === id) || null,
       isVehicleDrivenByPlayer: (id) => Boolean(activePlayerVehicleId && activePlayerVehicleId === id),

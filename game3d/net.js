@@ -78,6 +78,7 @@ export class NetClient {
     onNpcState,
     onInteriorState,
     onInteriorResult,
+    onShopResult,
     onResprayResult,
     onPickupResult,
     onPickupTaken,
@@ -100,6 +101,7 @@ export class NetClient {
     this.onNpcState = onNpcState || (() => {});
     this.onInteriorState = onInteriorState || (() => {});
     this.onInteriorResult = onInteriorResult || (() => {});
+    this.onShopResult = onShopResult || (() => {});
     this.onResprayResult = onResprayResult || (() => {});
     this.onPickupResult = onPickupResult || (() => {});
     this.onPickupTaken = onPickupTaken || (() => {});
@@ -256,6 +258,8 @@ export class NetClient {
         this.onInteriorState(msg);
       } else if (msg.type === S2C.INTERIOR_RESULT) {
         this.onInteriorResult(msg);
+      } else if (msg.type === S2C.SHOP_RESULT) {
+        this.onShopResult(msg);
       } else if (msg.type === S2C.RESPRAY_RESULT) {
         this.onResprayResult(msg);
       } else if (msg.type === S2C.PICKUP_RESULT) {
@@ -357,7 +361,7 @@ export class NetClient {
     if (prev) {
       if (prev.up !== input.up || prev.down !== input.down || prev.left !== input.left ||
           prev.right !== input.right || prev.sprint !== input.sprint || prev.brake !== input.brake ||
-          Boolean(prev.jump) !== Boolean(input.jump)) {
+          Boolean(prev.jump) !== Boolean(input.jump) || Boolean(prev.horn) !== Boolean(input.horn)) {
         this.sendInput(prev, prev.dt);
       } else {
         remaining += prev.dt;
@@ -384,6 +388,7 @@ export class NetClient {
       brake: Boolean(input.brake),
       sprint: Boolean(input.sprint),
       jump: Boolean(input.jump),
+      horn: Boolean(input.horn),
       azimuth: Number.isFinite(input.azimuth) ? Math.round(input.azimuth * 1000) / 1000 : 0,
     };
     this.pendingInputs.push(packet);
@@ -483,6 +488,12 @@ export class NetClient {
     if (!this.isOnline) return false;
     this.flushInteriorInput();
     this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId, actorId, visitId:this.visitId }));
+    return true;
+  }
+
+  sendShopBuy(anchorId, itemId, txId) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.SHOP_BUY, anchorId, itemId, txId }));
     return true;
   }
 

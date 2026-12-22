@@ -116,6 +116,8 @@ parole checks (story visits only), Raul's shadow.
 | Kai | Local heart | Fisher. Fishing runs, water tutorial. |
 | Mrs. Alvarez | Local heart | Neighborhood memory and market errands; may be a passenger in a Vice Key fare. |
 
+Map 2 staging: [Mangrove Bay's street infill and protected Chapter 2 spaces](mangrove-bay-infill.md). The dock, working-yard, market and roadside reservations are planning sites, not NPC spawns or active missions.
+
 ### Island 3 — Rust Harbor (6): repo + prison + industrial heist
 
 | NPC | Big role | Why here |

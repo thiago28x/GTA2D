@@ -11,7 +11,7 @@ function reloadScript(page) {
   return `<script>
   (() => {
     const page = ${JSON.stringify(page)};
-    const protectedPage = page === "/game.html" || page === "/map-editor.html" || page === "/cars3d/index.html" || page === "/cars3d/";
+    const protectedPage = page === "/game.html" || page === "/map-editor.html" || page === "/cars.html";
     const events = new EventSource("/__reload");
     let connected = false;
     function offerReload(message) {
@@ -28,7 +28,7 @@ function reloadScript(page) {
     }
     events.onopen = () => {
       // A server restart shouldn't tear down the current WebGL scene or editor.
-      if (connected && protectedPage) offerReload("Dev server reconnected · Reload if needed");
+      if (connected && protectedPage) offerReload("Reload");
       connected = true;
     };
     events.onmessage = ({ data }) => {
@@ -45,7 +45,7 @@ function reloadScript(page) {
         return protectedPage || file === "game3d/auth.js" || file.startsWith("shared/");
       });
       if (!applies) return;
-      if (protectedPage) offerReload("Dev update ready · Reload");
+      if (protectedPage) offerReload("Reload");
       else location.reload();
     };
   })();

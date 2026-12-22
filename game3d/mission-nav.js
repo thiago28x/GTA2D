@@ -30,6 +30,62 @@ export function hasRoadApproach(route, objective) {
   return !!(end && objective && Math.hypot(end[0] - objective.x, end[1] - objective.z) > 2);
 }
 
+/**
+ * Finds a point ahead along a traced road route polyline starting from the
+ * closest point to (x, z). Returns { x, z, remaining } or null.
+ */
+export function routeGuidancePoint(route, x, z, lookahead = 16) {
+  if (!route || route.length < 2) return null;
+  let bestSeg = 0;
+  let bestT = 0;
+  let bestDistSq = Infinity;
+  let bestPx = route[0][0];
+  let bestPz = route[0][1];
+
+  for (let i = 0; i < route.length - 1; i++) {
+    const [ax, az] = route[i];
+    const [bx, bz] = route[i + 1];
+    const vx = bx - ax;
+    const vz = bz - az;
+    const lenSq = vx * vx + vz * vz;
+    const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / lenSq)) : 0;
+    const px = ax + vx * t;
+    const pz = az + vz * t;
+    const dx = x - px;
+    const dz = z - pz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestSeg = i;
+      bestT = t;
+      bestPx = px;
+      bestPz = pz;
+    }
+  }
+
+  let remaining = Math.hypot(route[bestSeg + 1][0] - bestPx, route[bestSeg + 1][1] - bestPz);
+  for (let i = bestSeg + 1; i < route.length - 1; i++) {
+    remaining += Math.hypot(route[i + 1][0] - route[i][0], route[i + 1][1] - route[i][1]);
+  }
+
+  let walk = Math.max(0, lookahead);
+  let cx = bestPx;
+  let cz = bestPz;
+  for (let i = bestSeg; i < route.length - 1; i++) {
+    const [bx, bz] = route[i + 1];
+    const segLen = Math.hypot(bx - cx, bz - cz);
+    if (segLen >= walk && segLen > 1e-6) {
+      const ratio = walk / segLen;
+      return { x: cx + (bx - cx) * ratio, z: cz + (bz - cz) * ratio, remaining };
+    }
+    walk -= segLen;
+    cx = bx;
+    cz = bz;
+  }
+  const end = route.at(-1);
+  return { x: end[0], z: end[1], remaining };
+}
+
 export function drawRoadApproach(ctx, project, route, objective, color = "#f43f7f") {
   if (!hasRoadApproach(route, objective)) return;
   const [x, y] = project(...route.at(-1));

@@ -22,7 +22,7 @@ The launcher uses `DATABASE_URL` from `.env`. Linked worktrees use the main chec
 
 ## Shop interiors and NPCs
 
-Open `/buildings3d/index.html` on your local server, select **Interiors**, and choose **Play in Game · Offline** to test a room with the full game loaded. Start with the [interiors developer guide](docs/interiors.md) for NPC routines, keyboard dialogue, purchases, server validation, and how to add a venue.
+Open `/models.html` on your local server, select **Interiors**, and choose **Play in Game · Offline** to test a room with the full game loaded. Start with the [interiors developer guide](docs/interiors.md) for NPC routines, keyboard dialogue, purchases, server validation, and how to add a venue.
 
 ## Project Structure
 

@@ -1,11 +1,13 @@
 import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
-import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom } from "./interiors.js";
+import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "./interiors.js";
 
 // Local names and roles dress the registry's tier-0 characters for a venue.
 // The same model may also belong to a named contact with a separate story.
 const hosts = {
   grocery: ["Rosa", "pawn_clerk", "Grocer", "Just put the citrus out. Get some before the lunch rush."],
+  gatorGals: ["Joanie", "diner_waitress", "Cashier", "Welcome to Gator Gal’s. The Swamp Stack bites back. The fries don’t."],
   diner: ["Nell", "diner_waitress", "Server", "Take a booth. I'll get you something hot."],
   donut: ["Bea", "barista_girl", "Baker", "Coffee's fresh. The pink ones are still warm."],
   barber: ["Vic", "retro_rocker", "Barber", "Your turn. Want to try a different look?"],
@@ -45,6 +47,12 @@ const residents = {
     ["Pat","trailer_jim","sip",-2.6,SHOP_COUNTER.stoolZ,Math.PI,.89,"You play pool?","Lou keeps the good cues behind the bar."],
     ["Jo","night_clubber","sip",2.6,SHOP_COUNTER.stoolZ,Math.PI,.89,"Same seat every Friday.","Next round's on the winner."],
   ],
+  gatorGals: [
+    ["Mick","dock_worker","eat",-4.52,-.09,Math.PI,.48,
+      "I get the Swamp Stack after every shift.","She knows not to ask if I want pickles."],
+    ["Luz","skater_kid","sip",4.52,2.81,Math.PI,.48,
+      "Key lime shake. Trust me.","I get it with fries and dip them in. Don’t tell Joanie."],
+  ],
   diner: [
     ["Kit","jogger_woman","eat",-2.4,1.75,Math.PI,.51,"Breakfast all day. That's the deal.","Nell knows how I like my eggs."],
     ["Bud","heavy_tourist","eat",2.4,.05,0,.51,"I always order two plates.","No need to hurry here."],
@@ -65,9 +73,9 @@ const residents = {
 // are off the route from the door to the counter and clear of the furniture.
 const dancers = {
   tikiBar: [
-    ["Miko","afro_groove","two-step",-.99,1.38,-.17,"They put this one on for me.","Hang around. The next one's even better."],
-    ["Nina","coral_breeze","hands-up",1.22,1.56,.52,"This is my favorite part.","Sunny, turn it up!"],
-    ["Coco","bikini_lilas","shoulder-roll",-1.36,2.88,2.48,"I came straight from the beach.","There's always room for one more."],
+    ["Miko","bikini_turquesa","two-step",-.99,1.38,-.17,"They put this one on for me.","Hang around. The next one's even better."],
+    ["Nina","bikini_coral","hands-up",1.22,1.56,.52,"This is my favorite part.","Sunny, turn it up!"],
+    ["Coco","bikini_vermelho","shoulder-roll",-1.36,2.88,2.48,"I came straight from the beach.","There's always room for one more."],
   ],
   neonBar: [
     ["Jules","neon_club","hands-up",-.35,-.43,-.34,"I spent my last quarter on this song.","Worth it."],
@@ -91,8 +99,11 @@ function character(presetId) {
 }
 
 export function interiorCast(type) {
+  // Residential rooms are explorable but do not create storefront vendors.
+  if (isHomeInterior(type)) return [];
   const [name,presetId,role,greeting] = hosts[type];
-  const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, SHOP_COUNTER.cashier.x, SHOP_COUNTER.cashier.z];
+  const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
+  const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, cashier.x, cashier.z];
   // Deal the four looks once per visit, keeping names, seats and jobs fixed.
   const looks = [model, ...residents[type].map(row => row[1])];
   if (type === "tikiBar") {

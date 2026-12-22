@@ -1,4 +1,5 @@
 import { ZONE_TYPES, zoneAt } from "./island-zones.js";
+import { trafficOverride } from "./vehicle-traffic-overrides.js";
 
 const budgetShops = "commercial-budget";
 const highEnd = "commercial-premium";
@@ -51,7 +52,8 @@ export function canVehicleSpawnInZone(spec, zoneId) {
   if (!zoneId) return true; // Unpainted streets keep their original vehicle mix.
   // Keep existing non-upscale residential traffic when housing palettes split.
   if (zoneId === middleClass) zoneId = affordable;
-  if (!spec?.pools?.some(pool => ROAD_POOLS.includes(pool))) return false;
+  if (!spec?.pools?.some(pool => ROAD_POOLS.includes(pool))
+      && !trafficOverride(spec?.id)?.traffic) return false;
   if (spec.category === "emergency") return ALL.includes(zoneId);
   if (PREMIUM_CATEGORIES.has(spec.category)) return PREMIUM.includes(zoneId);
   return (Object.hasOwn(overrides, spec.id) ? overrides[spec.id] :

@@ -5,23 +5,26 @@ import { createPayNSpray, isAtPayNSpray } from "../../game3d/pay-n-spray.js";
 function setup(mountStage = () => null) {
   let vehicle = { netId: 17 };
   let options;
+  let money = 1250;
   const trace = [];
   const node = () => ({ append() {}, remove() { trace.push("removed"); } });
   const controller = createPayNSpray({
     sendQuote: () => { trace.push("quote"); return true; },
     sendConfirm: (...args) => { trace.push(args); return true; },
     getVehicle: () => vehicle,
+    getMoney: () => money,
     doc: { createElement: node, body: node() },
     mountStage,
     mountMenu: (_element, config) => {
       options = config;
       return { destroy: () => trace.push("closed"), setError: message => trace.push(message),
-        setColor: color => trace.push(color) };
+        setColor: color => trace.push(color), setBalance: balance => trace.push(balance) };
     },
     notify: (text) => trace.push(text),
     onReceipt: (msg) => trace.push(msg.money),
   });
   return { controller, trace, options: () => options, swap: (next) => { vehicle = next; },
+    setMoney: value => { money = value; },
     quote: (fields) => controller.receive({
       phase: "quote", ok: true, quoteId: "abc", vehicleId: 17, price: 100, color: "#e3ee11", prices: resprayMenuPrices(fields?.story === true), ...fields,
     }),
@@ -76,6 +79,18 @@ describe("Pay ’n Spray gameplay client", () => {
     options().onCancel();
     expect(c.active).toBe(false);
     expect(trace).toEqual(["quote", ["abc", "gray"], "closed", "removed"]);
+  });
+
+  test("the price menu reads the current cash balance and refreshes it while open", () => {
+    const { controller: c, trace, quote, options, setMoney } = setup();
+    c.open();
+    setMoney(1200);
+    quote();
+    expect(options().balance).toBe(1200);
+    setMoney(0);
+    c.update({ storyEligible: false });
+    expect(trace.at(-1)).toBe(0);
+    c.close();
   });
 
   test("solo responses can arrive synchronously during send", async () => {

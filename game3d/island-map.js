@@ -9,7 +9,8 @@
 
 import { drawRoadApproach, drawRoadRoute, drawWaypointPin, hasRoadApproach, WAYPOINT_COLOR } from "./mission-nav.js";
 
-const FILTER_LABELS = { mission: "Missions", npc: "NPCs", shop: "Shops", civic: "Civic & Emergency" };
+const FILTER_LABELS = { mission: "Missions", npc: "NPCs", shop: "Shops", home: "Homes", civic: "Civic & Emergency" };
+const HIDDEN_FILTERS = new Set(["home"]);
 const CLICK_SLOP = 6;
 const PIN_HIT_RADIUS = 11;
 
@@ -17,6 +18,7 @@ const PLATE_STYLES = {
   mission: { dot: "#f43f7f", bg: "rgba(67,10,32,0.92)", fg: "#ffd7e6", border: "#f43f7f" },
   npc: { dot: "#ffd166", bg: "rgba(46,36,8,0.92)", fg: "#ffe9b0", border: "#ffd166" },
   shop: { dot: "#4ade80", bg: "rgba(8,44,24,0.92)", fg: "#c8f7d8", border: "#4ade80" },
+  home: { dot: "#a78bfa", bg: "rgba(33,19,62,0.92)", fg: "#ede9fe", border: "#a78bfa" },
   civic: { dot: "#60a5fa", bg: "rgba(9,31,62,0.92)", fg: "#dbeafe", border: "#60a5fa" },
 };
 
@@ -24,7 +26,7 @@ export class IslandMap {
   /**
    * @param {object} opts
    * @param {string} opts.title island name
-   * @param {() => {missions:Array, npcs:Array, shops:Array, civic:Array, player:object}} opts.getMarkers
+   * @param {() => {missions:Array, npcs:Array, shops:Array, homes:Array, civic:Array, player:object}} opts.getMarkers
    * @param {(wx:number, wz:number) => [number, number]} opts.project world -> screen px
    * @param {() => number} opts.getZoom camera zoom (1 = whole island)
    * @param {(dx:number, dy:number) => void} opts.onPan drag delta in px
@@ -42,7 +44,7 @@ export class IslandMap {
     this.onToggle = onToggle || (() => {});
     this.getNavigation = getNavigation;
     this.onWaypoint = onWaypoint;
-    this.filters = new Set(Object.keys(FILTER_LABELS));
+    this.filters = new Set(Object.keys(FILTER_LABELS).filter((kind) => !HIDDEN_FILTERS.has(kind)));
     this._hits = [];
     this.open = false;
     this._drag = null;
@@ -87,6 +89,7 @@ export class IslandMap {
       return button;
     };
     for (const [kind, label] of Object.entries(FILTER_LABELS)) {
+      if (HIDDEN_FILTERS.has(kind)) continue;
       const filter = makeButton(label, PLATE_STYLES[kind].dot);
       filter.setAttribute("aria-pressed", "true");
       filter.addEventListener("click", () => {
@@ -222,7 +225,7 @@ export class IslandMap {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    const { missions = [], npcs = [], shops = [], civic = [], player } = this.getMarkers();
+    const { missions = [], npcs = [], shops = [], homes = [], civic = [], player } = this.getMarkers();
     const zoom = this.getZoom();
     const { waypoint, objective, route } = this.getNavigation();
     const color = waypoint ? WAYPOINT_COLOR : undefined;
@@ -258,6 +261,7 @@ export class IslandMap {
     const plates = [
       ...missions.map((m) => ({ ...m, kind: "mission" })),
       ...shops.map((m) => ({ ...m, kind: "shop" })),
+      ...homes.map((m) => ({ ...m, kind: "home" })),
       ...civic.map((m) => ({ ...m, kind: "civic" })),
       // NPC plates only when zoomed in enough to read them; dots always.
       ...npcs.map((m) => ({ ...m, kind: "npc", plate: zoom >= 1.6 })),
