@@ -1,4 +1,4 @@
-import { WEAPONS_BY_ID } from "./weapons.js";
+import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
@@ -58,10 +58,7 @@ const pallets = [
 export const STOCKROOM = {partitionZ,backZ,doorX,opening,partition,walls,pallets};
 const groceryRoom = Object.freeze({...INTERIOR_ROOM,depth:INTERIOR_ROOM.depth+partitionZ-backZ,centerZ:(backZ-partitionZ)/2});
 
-const barMenu = Object.freeze({
-  beer: Object.freeze({ label: "Cold Beer", price: 12, heal: 15 }),
-  rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
-});
+const barMenu = resolveMenu("bar");
 
 export function isHomeInterior(type) {
   return type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
@@ -76,12 +73,12 @@ export function interiorRoom(type) {
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
-function venue(label, x, z, special) {
+function venue(label, x, z, specialId) {
   return Object.freeze({ label, counter: Object.freeze({x,z,radius:1.65}),
-    transactions: Object.freeze({special: Object.freeze({...special,alwaysServe:true}), ...barMenu}) });
+    transactions: Object.freeze({special: ITEMS[specialId], ...barMenu}) });
 }
 
-// Each counter serves only its own catalog. Keep the cast in interior-life.js in sync.
+// Each counter serves a menu from the common items catalog (items-catalog.js).
 const homeTypes = Object.fromEntries(Object.entries(HOME_INTERIOR_PLANS).map(([key, plan]) => [key,
   Object.freeze({ label: plan.label, kind: "home", transactions: Object.freeze({}) }),
 ]));
@@ -90,91 +87,45 @@ export const INTERIOR_TYPES = Object.freeze({
   grocery: Object.freeze({
     label: "Grocery",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      snack: Object.freeze({ label: "Snack", price: 10, heal: 30 }),
-      citrus: Object.freeze({ label: "Island orange", price: 4, heal: 12 }),
-      soda: Object.freeze({ label: "Chilled guava soda", price: 7, heal: 20 }),
-      loaf: Object.freeze({ label: "Fresh baked loaf", price: 16, heal: 50 }),
-    }),
+    transactions: resolveMenu("grocery"),
   }),
   gatorGals: Object.freeze({
     label: "Gator Gal’s",
     counter: Object.freeze({ x: GATOR_GALS_ROOM.counter.x, z: -1.94, radius: 1.55 }),
-    transactions: Object.freeze({
-      swampStack: Object.freeze({ label:"Swamp Stack",price:18,heal:55,alwaysServe:true }),
-      bayouFries: Object.freeze({ label:"Bayou Fries",price:6,heal:16,alwaysServe:true }),
-      keyLimeShake: Object.freeze({ label:"Key Lime Shake",price:9,heal:26,alwaysServe:true }),
-    }),
+    transactions: resolveMenu("gatorGals"),
   }),
   diner: Object.freeze({
     label: "Diner",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      meal: Object.freeze({ label: "Meal", price: 20, heal: "full" }),
-    }),
+    transactions: resolveMenu("diner"),
   }),
   ammuNation: Object.freeze({
     label: "Ammu-Nation",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      ...Object.fromEntries(Object.entries({
-        revolver: 180, smg: 350, shotgun: 425, rifle: 850, sniper: 1400, rpg: 2500,
-      }).map(([weaponId, price]) => [weaponId, Object.freeze({
-        label: WEAPONS_BY_ID[weaponId].name, price, weaponId,
-      })])),
-      armor: Object.freeze({ label: "Body Armor", price: 250, armor: 100 }),
-      ammo9mm: Object.freeze({
-        label: "9mm Ammo", price: 40,
-        ammo: Object.freeze([
-          Object.freeze({ weaponId: "pistol", amount: 60 }),
-          Object.freeze({ weaponId: "smg", amount: 128 }),
-        ]),
-      }),
-      magnumAmmo: Object.freeze({label:"Magnum ammo", price:35, ammo:[{weaponId:"revolver",amount:18}]}),
-      rockets: Object.freeze({label:"Rockets", price:180, ammo:[{weaponId:"rpg",amount:3}]}),
-      shells: Object.freeze({
-        label: "Shotgun Shells", price: 60,
-        ammo: Object.freeze([Object.freeze({ weaponId: "shotgun", amount: 24 })]),
-      }),
-      rifleAmmo: Object.freeze({
-        label: "Rifle Ammo", price: 90,
-        ammo: Object.freeze([
-          Object.freeze({ weaponId: "rifle", amount: 90 }),
-          Object.freeze({ weaponId: "sniper", amount: 15 }),
-        ]),
-      }),
-    }),
+    transactions: resolveMenu("ammuNation"),
   }),
   donut: Object.freeze({
     label: "glazed",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      glazedDonut: Object.freeze({ label: "Glazed Donut", price: 8, heal: 25 }),
-      coffee: Object.freeze({ label: "Coffee", price: 6, heal: 15 }),
-    }),
+    transactions: resolveMenu("donut"),
   }),
   barber: Object.freeze({
     label: "Barber",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      haircut: Object.freeze({ label: "New Look", price: 25, look: true }),
-    }),
+    transactions: resolveMenu("barber"),
   }),
   bar: Object.freeze({
     label: "Midnight Bar",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: barMenu,
   }),
-  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83, {label:"Fresh lime cooler",price:9,heal:20}),
-  neonBar: venue("Rusty Anchor", -1.7, -2.42, {label:"House ginger ale",price:8,heal:18}),
-  fishBar: venue("Snapper Jack", -.58, -1.55, {label:"Catch of the day",price:22,heal:55}),
+  tikiBar: venue("Salty Parrot Tiki Bar", 0, -.83, "limeCooler"),
+  neonBar: venue("Rusty Anchor", -1.7, -2.42, "gingerAle"),
+  fishBar: venue("Snapper Jack", -.58, -1.55, "catchOfDay"),
   surf: Object.freeze({
     label: "Surf Shop",
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
-    transactions: Object.freeze({
-      sunscreen: Object.freeze({ label: "Sunscreen", price: 15, heal: 20 }),
-      beachKit: Object.freeze({ label: "Beach Day Kit", price: 35, heal: 50 }),
-    }),
+    transactions: resolveMenu("surf"),
   }),
   ...homeTypes,
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),

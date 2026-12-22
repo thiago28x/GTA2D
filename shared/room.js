@@ -1,4 +1,5 @@
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import { buyAtShop } from "./shop-service.js";
 import { normalizePlayerMesh } from "../data/player-meshes.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
 import { createResprayCheckout } from "./respray-checkout.js";
@@ -870,6 +871,23 @@ export class GameRoom {
         ...result, type:S2C.INTERIOR_RESULT, action:message.action, visitId:visit?.visitId,
         money:player.money, hp:player.law.hp, armor:player.armor,
         ...(result.code === "TOO_FAR" ? {position:visit.position} : {}),
+      }));
+    } catch {}
+    return result;
+  }
+
+  async handleShopBuy(playerId, message = {}) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
+    const anchor = this.buildingAnchors.find(a => a.id === message.anchorId);
+    const result = anchor
+      ? await buyAtShop(this.store, player, anchor, message)
+      : { ok:false, code:"NOT_A_SHOP" };
+    try {
+      player.sendFn(encodeMessage({
+        type: S2C.SHOP_RESULT, anchorId: message.anchorId ?? null,
+        itemId: message.itemId ?? null, ...result,
+        money: player.money, hp: player.law.hp, armor: player.armor,
       }));
     } catch {}
     return result;

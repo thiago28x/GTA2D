@@ -1264,6 +1264,8 @@ export async function createGameServer(overrides = {}) {
           targetRoom.handleInteriorTransact(playerId, msg);
         } else if (msg.type === C2S.PICKUP_CLAIM) {
           targetRoom.handlePickupClaim(playerId, msg.pickupId);
+        } else if (msg.type === C2S.SHOP_BUY) {
+          void targetRoom.handleShopBuy(playerId, msg);
         } else if (msg.type === C2S.PLAYER_ACTION) {
           void targetRoom.interactions?.handleAction(playerId, msg);
         } else if (msg.type === C2S.PING) {

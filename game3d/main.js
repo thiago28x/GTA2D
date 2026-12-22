@@ -78,6 +78,8 @@ import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
 import { createNpcChat } from "./npc-chat.js";
+import { createShopMenu } from "./shop-menu.js";
+import { shopForAnchor } from "../shared/items-catalog.js";
 import { createNpcPortraits } from "./npc-portraits.js";
 import { npcLabelForPreset } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
@@ -895,7 +897,7 @@ function enterInteriorLocal(msg) {
 function exitInteriorLocal(msg) {
   rainHud.hide();
   npcUi.hideDialogue();
-  shopMenu.close();
+  standMenu.close();
   net.beginVisit(null);
   interiorState = null;
   applyHudSettings();
@@ -1081,6 +1083,27 @@ function nearestNamedNpc(maxDist = 4) {
 const renderNpcPortrait = createNpcPortraits(renderer.renderer);
 const getStreetMeshPortrait = (id) => renderNpcPortrait(npcRenderer.entries.get(id)?.built);
 const npcChat = createNpcChat({ getMeshPortrait: getStreetMeshPortrait });
+const standMenu = createShopMenu({
+  onBuy: (anchorId, itemId) => net.sendShopBuy(anchorId, itemId, crypto.randomUUID()),
+});
+function nearestShop(maxDist = 4.6) {
+  if (player.isInVehicle || player.isSwimming || interiorState) return null;
+  let best = null;
+  for (const anchor of buildingAnchors) {
+    const shop = shopForAnchor(anchor);
+    if (!shop) continue;
+    const dist = Math.hypot(player.x - anchor.x, player.z - anchor.z)
+      - Math.max(anchor.radiusX || 0, anchor.radiusZ || 0);
+    if (dist <= maxDist && (!best || dist < best.dist)) best = { anchor, shop, dist };
+  }
+  return best;
+}
+function openNearestShop() {
+  const near = nearestShop();
+  if (!near) return false;
+  standMenu.openShop(near.anchor, near.shop, profileMoney);
+  return true;
+}
 const interactNpcWorldPos = new THREE.Vector3();
 const interactProj = new THREE.Vector3();
 const interactPlayerProj = new THREE.Vector3();
@@ -1363,6 +1386,10 @@ const net = new NetClient({
     if (Number.isFinite(msg.money)) { profileMoney = msg.money; updateProfilePanel(); }
     interactionsUI?.onEvent(msg);
   },
+  onShopResult(msg) {
+    if (Number.isFinite(msg.money)) { profileMoney = msg.money; updateProfilePanel(); }
+    standMenu.onResult(msg, profileMoney);
+  },
   onVehicleMeta(msg) {
     worldVehicles.applyMetaList(msg.vehicles);
     updateStatsHud();
@@ -1527,7 +1554,7 @@ const net = new NetClient({
       if (actor && canTalk(interiorState.type,actor,player) && !shopMenu.open) {
         npcUi.showTalk({ok:true,card:actor,line:msg.line,remaining:msg.remaining,venue:interiorState.label});
       }
-    } else if (shopMenu.open && msg.action !== "talk") shopMenu.receive(msg);
+    } else if (standMenu.open && msg.action !== "talk") shopMenu.receive(msg);
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
@@ -4001,6 +4028,7 @@ if (isTouchDevice) {
   mobileActionButton.addEventListener("click", () => {
     if (paintGarage?.active) return;
     if (toggleInteriorInteraction(true)) return;
+    if (!player.isInVehicle && openNearestShop()) return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
     toggleVehicleInteraction();
   });
@@ -4212,7 +4240,7 @@ window.addEventListener("keydown", (e) => {
     const spot = nearestAuthoredVehicleSpot();
     const door = nearestDoor();
     if (spot && (!door || spot.dist <= door.dist) && openAuthoredVehicleSpot()) return;
-    if (!toggleInteriorInteraction() && !player.isInVehicle) talkToNearestNpc();
+    if (!toggleInteriorInteraction() && !player.isInVehicle && !openNearestShop()) talkToNearestNpc();
     updateWeaponHud();
     return;
   }
@@ -4839,6 +4867,8 @@ function tick(now) {
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
+    const shopNear = !near && !authoredSpot ? nearestShop() : null;
+    if (shopMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) shopMenu.close();
     let text = null;
     let mobileLabel = null;
     let vehicleEnterPrompt = false;
@@ -4871,6 +4901,9 @@ function tick(now) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
       mobileLabel = `ENTER ${getVehicleShortName(nearby)}`;
       vehicleEnterPrompt = true;
+    } else if (shopNear) {
+      text = isTouchDevice ? `SHOP: ${shopNear.shop.label}` : `E: Shop at ${shopNear.shop.label}`;
+      mobileLabel = "SHOP";
     } else if (npc) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
         ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `E to talk: ${npc.name}`;
