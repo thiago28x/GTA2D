@@ -107,6 +107,10 @@ export class Combat {
       for (const n of this.room.police.people.npcs) {
         const d = Math.hypot(n.x - p.x, n.z - p.z);
         if (!n.dead && d > 0 && d < 18 && n.routineId !== "police_patrol") {
+          if (n.reaction?.type !== "panic" && !n.inVehicle && !n.dispatched &&
+              !result.hits.some(hit => hit.ref === n)) {
+            this.room.police.trafficVoiceEvents?.queue("alarm", n);
+          }
           n.reaction = { type: "panic", timer: 3.4, dirX: (n.x - p.x) / d, dirZ: (n.z - p.z) / d };
         }
       }

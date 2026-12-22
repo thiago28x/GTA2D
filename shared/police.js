@@ -203,7 +203,10 @@ export class Police {
     people.drivableVehicles = [{ ...vehicle, id, netState: "traffic", driverNetId: 0 }];
     people.syncDrivers(null);
     const driver = people.notifyVehicleStolen(id, approach);
-    if (driver) driver.remaining = 24;
+    if (driver) {
+      driver.remaining = 24;
+      this.trafficVoiceEvents.queue("stolen", driver, vehicle);
+    }
     people.drivableVehicles = [];
   }
 

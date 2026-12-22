@@ -95,7 +95,7 @@ import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
 import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
-import { playNpcTrafficVoice } from "./npc-traffic-voice.js";
+import { playNpcVoice } from "./npc-traffic-voice.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
 import {
   WEAPONS,
@@ -1212,7 +1212,9 @@ function talkToAmbientNpc() {
     live.routineState.talkTimer = 2.8;
     live.routineState.talkTarget = { x: player.x, z: player.z };
   }
-  return npcChat.talkTo(npc);
+  const shown = npcChat.talkTo(npc);
+  if (shown) sfxNpcVoice({ cue: "greet", npcId: npc.id, presetId: npc.presetId }, npc.dist);
+  return shown;
 }
 
 function talkToNearestNpc() {
@@ -1362,8 +1364,8 @@ const net = new NetClient({
   },
   onPlayerEvent(msg) {
     if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
-      if (!interiorState && !pendingInteriorDoor && !isTabInactive() && sfxVolume > 0 && !paintGarage?.active) {
-        playNpcTrafficVoice(audioCtx, sfxMaster, msg, Math.hypot(msg.x - player.x, msg.z - player.z));
+      if (!interiorState && !pendingInteriorDoor) {
+        sfxNpcVoice(msg, Math.hypot(msg.x - player.x, msg.z - player.z));
       }
       return;
     }
@@ -1389,6 +1391,7 @@ const net = new NetClient({
       const { talk } = msg;
       const modelId = !interiorState && namedNpcBodies.find(body => body.npcId === talk.npcId)?.id;
       npcUi.showTalk(talk, modelId ? () => getStreetMeshPortrait(modelId) : null);
+      if (talk.ok) sfxNpcVoice({ cue: "greet", npcId: talk.npcId, presetId: talk.card?.bodyPreset });
     }
   },
   onInteriorState(msg) {
@@ -1533,6 +1536,8 @@ const net = new NetClient({
       const actor = interiorState.cast?.find(a => a.id === msg.actorId);
       if (actor && canTalk(interiorState.type,actor,player) && !shopMenu.open) {
         npcUi.showTalk({ok:true,card:actor,line:msg.line,remaining:msg.remaining,venue:interiorState.label});
+        sfxNpcVoice({ cue: "greet", npcId: actor.id, presetId: actor.presetId },
+          Math.hypot(actor.x - player.x, actor.z - player.z));
       }
     } else if (shopMenu.open && msg.action !== "talk") shopMenu.receive(msg);
     else showPickupToast(interiorFeedback(msg));
@@ -2948,6 +2953,17 @@ function sfxFootstep(running) {
 }
 function sfxUiClick() {
   sfxTone({ type: "triangle", f0: 660, f1: 520, dur: 0.05, vol: 0.032 });
+}
+let nextNpcVoiceAt = 0;
+let lastGreeting = null;
+function sfxNpcVoice(msg, distance = 0) {
+  if (!audioCtx || isTabInactive() || sfxVolume <= 0 || paintGarage?.active) return;
+  const now = audioCtx.currentTime;
+  if (now < nextNpcVoiceAt || (msg.cue === "greet" && lastGreeting?.npcId === msg.npcId &&
+      now < lastGreeting.until)) return;
+  if (!playNpcVoice(audioCtx, sfxMaster, msg, distance)) return;
+  nextNpcVoiceAt = now + 0.23;
+  if (msg.cue === "greet") lastGreeting = { npcId: msg.npcId, until: now + 2.8 };
 }
 function sfxHitNpc(dead) {
   sfxTone({ type: "sine", f0: dead ? 120 : 165, f1: dead ? 42 : 72, dur: dead ? 0.3 : 0.13, vol: 0.11 });

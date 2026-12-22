@@ -1,75 +1,115 @@
+import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { NPC_TRAFFIC_VOICE_RADIUS } from "../shared/npc-traffic-voice.js";
 
 const RATE = 22050;
+const GAP = Math.round(RATE * 0.014);
 const bankByContext = new WeakMap();
-const VOICES = [
-  { pitch: 238, tract: 0.92, rate: 0.95 },
-  { pitch: 292, tract: 1.0, rate: 1.0 },
-  { pitch: 354, tract: 1.08, rate: 1.05 },
+const REGISTERS = [
+  [{ pitch: 228, tract: .91, rate: .95 }, { pitch: 262, tract: .97, rate: 1 }, { pitch: 289, tract: 1.03, rate: 1.035 }],
+  [{ pitch: 324, tract: 1.04, rate: .965 }, { pitch: 352, tract: 1.09, rate: 1 }, { pitch: 379, tract: 1.14, rate: 1.035 }],
 ];
+const VOWELS = { uh: [410, 1110], eh: [550, 1840], ah: [760, 1410], ee: [310, 2200], oh: [475, 960], oo: [325, 875] };
+// One or two nonsense syllables: seconds, start/crest/end relative pitch,
+// start/end vowel. Each variant has its own cadence, not just a pitch shift.
+const CUES = {
+  near: { volume: .175, phrases: [
+    [[.116, .89, 1.24, 1.53, "uh", "eh"]],
+    [[.052, .80, 1.02, 1.12, "oo", "eh"], [.068, 1.1, 1.36, 1.34, "eh", "ee"]],
+    [[.130, .94, 1.39, 1.16, "oh", "eh"]],
+  ] },
+  hit: { volume: .23, phrases: [
+    [[.150, 1.20, 1.49, .74, "uh", "ah"]],
+    [[.110, 1.38, 1.42, .92, "eh", "oh"]],
+    [[.081, 1.16, 1.41, .92, "oo", "ah"], [.056, 1.03, 1.08, .72, "uh", "oh"]],
+  ] },
+  alarm: { volume: .18, phrases: [
+    [[.100, 1.08, 1.48, 1.2, "eh", "ah"], [.070, 1.16, 1.38, 1.08, "eh", "oo"]],
+    [[.133, 1.03, 1.47, 1.25, "oh", "eh"]],
+    [[.074, 1.14, 1.48, 1.38, "uh", "ee"], [.083, 1.31, 1.34, .92, "ee", "ah"]],
+  ] },
+  stolen: { volume: .19, phrases: [
+    [[.093, 1.12, 1.40, 1.03, "eh", "ah"], [.102, .99, 1.14, .83, "ah", "uh"]],
+    [[.072, 1.04, 1.24, .95, "ah", "eh"], [.118, .99, 1.29, .90, "oh", "ah"]],
+    [[.091, .93, 1.35, 1.28, "uh", "eh"], [.078, 1.25, 1.30, .84, "eh", "ah"]],
+  ] },
+  greet: { volume: .106, phrases: [
+    [[.079, .94, 1.16, 1.01, "eh", "ee"], [.081, 1.05, 1.15, .92, "oh", "eh"]],
+    [[.068, .94, 1.2, 1.08, "ah", "eh"], [.095, 1.06, 1.15, 1.04, "eh", "oo"]],
+    [[.089, .91, 1.13, 1.07, "oo", "eh"], [.079, 1.05, 1.24, 1.12, "eh", "ah"]],
+  ] },
+};
+let reactionSequence = 0;
 
-function voiceIndex(id) {
+function speakerHash(id) {
   let hash = 0;
   for (const c of String(id)) hash = (Math.imul(hash, 31) + c.charCodeAt(0)) | 0;
-  return (hash >>> 0) % VOICES.length;
+  return hash >>> 0;
 }
 
 function formant(freq, center, spread) {
   return Math.exp(-0.5 * ((freq - center) / spread) ** 2);
 }
 
-function buildClip(ctx, cue, voice) {
-  // A tiny voiced source with moving vowel formants, not a sampled voice.
-  // "Eh?" lifts and relaxes; "wah!" opens quickly and drops away.
-  const hit = cue === "hit";
-  const len = Math.round(RATE * (hit ? 0.15 : 0.115));
+function buildClip(ctx, phrase, voice) {
+  const len = phrase.reduce((sum, note) => sum + Math.round(note[0] * RATE), 0) + (phrase.length - 1) * GAP;
   const buffer = ctx.createBuffer(1, len, RATE);
   const samples = buffer.getChannelData(0);
-  let phase = 0;
+  let offset = 0;
   let peak = 0;
-  for (let i = 0; i < len; i++) {
-    const t = i / (len - 1);
-    const sweep = hit ? 1.21 + 0.37 * Math.sin(Math.PI * Math.min(t / 0.39, 1)) - 0.43 * t : 0.87 + 0.72 * t;
-    const pitch = voice.pitch * sweep;
-    phase += 2 * Math.PI * pitch / RATE;
-    const jaw = Math.min(t * (hit ? 4.8 : 2.7), 1);
-    const f1 = (hit ? 390 + 400 * jaw : 430 + 135 * jaw) * voice.tract;
-    const f2 = (hit ? 1120 + 260 * jaw : 1720 + 470 * jaw) * voice.tract;
-    const f3 = 2750 * voice.tract;
-    const attack = Math.min(1, t / (hit ? .075 : .13));
-    const release = Math.min(1, (1 - t) / (hit ? .65 : .53));
-    let sample = 0;
-    for (let h = 1; h <= 12; h++) {
-      const hz = pitch * h;
-      const weight = 0.14 / h + 0.8 * formant(hz, f1, 150)
-        + 0.42 * formant(hz, f2, 235) + 0.16 * formant(hz, f3, 340);
-      sample += Math.sin(phase * h) * weight;
+  for (const [seconds, start, crest, end, a, b] of phrase) {
+    const count = Math.round(seconds * RATE);
+    const [a1, a2] = VOWELS[a], [b1, b2] = VOWELS[b];
+    let phase = 0;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const rise = t < .29;
+      const mix = rise ? t / .29 : (t - .29) / .71;
+      const pitch = voice.pitch * (rise ? start + (crest - start) * mix : crest + (end - crest) * mix);
+      phase += 2 * Math.PI * pitch / RATE;
+      const jaw = t * t * (3 - 2 * t);
+      const f1 = (a1 + (b1 - a1) * jaw) * voice.tract;
+      const f2 = (a2 + (b2 - a2) * jaw) * voice.tract;
+      const f3 = 2710 * voice.tract;
+      const attack = Math.min(1, t / .095);
+      const release = Math.min(1, (1 - t) / .60);
+      let sample = 0;
+      for (let h = 1; h <= 12; h++) {
+        const hz = pitch * h;
+        const weight = .14 / h + .8 * formant(hz, f1, 150)
+          + .42 * formant(hz, f2, 235) + .16 * formant(hz, f3, 340);
+        sample += Math.sin(phase * h) * weight;
+      }
+      const value = sample * attack * release ** 1.65;
+      samples[offset + i] = value;
+      peak = Math.max(peak, Math.abs(value));
     }
-    const value = sample * attack * release ** 1.65;
-    samples[i] = value;
-    peak = Math.max(peak, Math.abs(value));
+    offset += count + GAP;
   }
-  for (let i = 0; i < len; i++) samples[i] /= peak;
+  for (let i = 0; i < len; i++) samples[i] *= .90 / peak;
   return buffer;
 }
 
-export function playNpcTrafficVoice(ctx, output, { cue, npcId }, distance) {
-  if (!ctx || ctx.state !== "running" || !output ||
-      !Number.isFinite(distance) || distance >= NPC_TRAFFIC_VOICE_RADIUS ||
-      (cue !== "hit" && cue !== "near")) return;
+export function playNpcVoice(ctx, output, { cue, npcId, presetId }, distance) {
+  if (!ctx || ctx.state !== "running" || !output || !Number.isFinite(distance) ||
+      distance >= NPC_TRAFFIC_VOICE_RADIUS || !Object.hasOwn(CUES, cue)) return false;
+  const body = NPC_PRESETS_BY_ID[presetId]?.body;
+  const register = body === "woman" || body === "glam" ? 1 : 0;
+  const hash = speakerHash(npcId);
+  const index = hash % REGISTERS[register].length;
+  const voice = REGISTERS[register][index];
+  const { phrases, volume } = CUES[cue];
+  const phraseIndex = ((hash >>> 5) + reactionSequence++) % phrases.length;
   let bank = bankByContext.get(ctx);
   if (!bank) {
     bank = new Map();
     bankByContext.set(ctx, bank);
   }
-  const index = voiceIndex(npcId);
-  const voice = VOICES[index];
-  const key = cue + index;
-  if (!bank.has(key)) bank.set(key, buildClip(ctx, cue, voice));
+  const key = `${cue}:${register}:${index}:${phraseIndex}`;
+  if (!bank.has(key)) bank.set(key, buildClip(ctx, phrases[phraseIndex], voice));
   const source = ctx.createBufferSource();
   const gain = ctx.createGain();
   const falloff = Math.max(0, 1 - distance / NPC_TRAFFIC_VOICE_RADIUS);
-  gain.gain.value = (cue === "hit" ? 0.23 : 0.175) * falloff ** 1.45;
+  gain.gain.value = volume * falloff ** 1.45;
   source.buffer = bank.get(key);
   source.playbackRate.value = voice.rate;
   source.connect(gain);
@@ -79,4 +119,5 @@ export function playNpcTrafficVoice(ctx, output, { cue, npcId }, distance) {
     gain.disconnect();
   };
   source.start();
+  return true;
 }
