@@ -944,6 +944,10 @@ let initialWelcomeDone = false;
 let pendingVehicleActionUntil = 0;
 let expectedVehicleMode = null;
 let missionState = null;
+// Social invitations are free-roam distractions, never mission dialogue.
+function missionBlocksSocialMessages(state = missionState) {
+  return state?.run?.status === "active" || state?.run?.status === "reward_pending";
+}
 const missionMarker = new MissionMarker(renderer.scene,
   inDocksidePlaytest ? (x, z) => surfaceHeight(x, z, regionMap) : null);
 const raceMarker = new MissionMarker(renderer.scene, null);
@@ -1180,7 +1184,7 @@ const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiv
 const companionUi = createCompanionUi({
   send: (sub,npcId,extras)=>net.sendNpcAction("companion",npcId,{sub,...extras}),
   getContext: ()=>{
-    const canUse=net.isOnline && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
+    const canUse=net.isOnline && !missionBlocksSocialMessages() && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
       !shopMenu.open && !pendingInteriorExit && !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn;
     const car=player.isInVehicle && player.vehicle;
     let candidate = null;
@@ -1219,7 +1223,7 @@ const companionUi = createCompanionUi({
     if(pose.visitId===interiorState?.visitId)interiorWorld.people?.moveCompanion(pose);
   },
   showLine(msg,text){
-    if (!settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
+    if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
     const isWarm=["warm","finish_diner","finish_bar","first_ride","diner_date","bar_date","dance"].includes(msg.cue);
@@ -1247,6 +1251,7 @@ const companionUi = createCompanionUi({
   },
   onCash(money){profileMoney=money;updateProfilePanel();},
   onResult(msg){
+    if (missionBlocksSocialMessages()) return;
     const bumps=msg.delta ? [msg.delta.affection>0 ? companionText("affection")+" +"+msg.delta.affection : "",
       msg.delta.trust>0 ? companionText("trust")+" +"+msg.delta.trust : ""].filter(Boolean).join(" · ") : "";
     const feedback=[companionText(msg.problem ?? msg.reason),bumps].filter(Boolean).join(" · ");
@@ -1624,7 +1629,13 @@ function applyMissionState(state, notify = false) {
   }
   if (notify && state?.chapter?.trailer?.id && state.chapter.trailer.id !== missionState?.chapter?.trailer?.id)
     void refreshHomeGarageAccess();
+  const enteringMission = missionBlocksSocialMessages(state) && !missionBlocksSocialMessages();
   missionState = state;
+  if (enteringMission) {
+    worldSpeech.clearNpc();
+    if (npcChat.focused) npcChat.hide();
+    companionUi.update();
+  }
   if (storyCrossing) storyCrossing.hidden = state?.chapter?.debtDue !== 0 ||
     !state?.catalog?.some((mission) => mission.id === "leave_vice_key" && mission.completed === true);
   missionHud.update(state, { paid });
@@ -1722,7 +1733,7 @@ const net = new NetClient({
       return;
     }
     if (msg.event === NIGHT_WORKER_LINE_EVENT) {
-      if (!companionUi.hasParty && !interiorState && !pendingInteriorDoor) {
+      if (!missionBlocksSocialMessages() && !companionUi.hasParty && !interiorState && !pendingInteriorDoor) {
         worldSpeech.npc(msg,NIGHT_WORKER_LINE_RADIUS);
       }
       return;
@@ -5868,7 +5879,7 @@ function tick(now) {
     worldSpeech.update(renderer.camera,player,{
       enabled:!interiorState && !pendingInteriorDoor && settingsOverlay.hidden && !islandMap.open &&
         renderer.mode !== "overview" && !cinematic && !paintGarage?.active && !shopMenu.open && !standMenu.open,
-      allowNpc:!companionUi.hasParty,
+      allowNpc:!missionBlocksSocialMessages() && !companionUi.hasParty,
       blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen,
       blockAmbient:!routeChevron.el.hidden,
     });
