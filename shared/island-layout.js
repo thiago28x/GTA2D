@@ -261,6 +261,16 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   if (arch === "stiltHouse") {
     size.platform = buildStiltPlatform(recipe, scale);
   }
+  if (arch === "miamiHotel" || (arch === "landmark" && recipe.landmark?.variant === "oceanView")) {
+    // Hotel ground pads (plaza + sidewalk strip) are decorative: cars must
+    // only collide with the building body plus its front steps/marquee,
+    // not the whole pad. Lot radius stays for indexing/parking.
+    size.shopDriveShape = {
+      halfW: size.body.halfW,
+      halfD: size.body.halfD + 0.6 * factor,
+      offsetZ: 0.6 * factor,
+    };
+  }
   return size;
 }
 
