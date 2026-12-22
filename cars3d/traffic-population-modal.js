@@ -4,8 +4,8 @@ import { vehicleRetailPrice } from "../shared/economy-balance.js";
 // rules on the actual map (lane-length spawn points, painted zones, rarity
 // weights). Dragging a bar sets that car's target share; the rarity weight is
 // reverse-solved and saved as a traffic override via the dev server.
-// Boats, planes and famous/movie cars are locked at 0 — only the allowlisted
-// fast cars (TRAFFIC_ENABLEABLE) can be dragged into the population.
+// Any land vehicle can be dragged into the population; watercraft and
+// aircraft are excluded from the population list entirely.
 import { CAR_CATALOG } from "./builders.js";
 import {
   VEHICLE_IDS, VEHICLE_SPECS, isPremiumVehicle,
@@ -15,7 +15,7 @@ import { trafficPopulation, trafficSettings } from "../shared/traffic-settings.j
 import { vehicleSpawnZoneAt, vehicleZoneWeight } from "../shared/vehicle-zones.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import {
-  TRAFFIC_ENABLEABLE, TRAFFIC_OVERRIDES,
+  TRAFFIC_OVERRIDES, canEnableInTraffic,
 } from "../shared/vehicle-traffic-overrides.js";
 import {
   computeTrafficShares, solveTrafficWeight,
@@ -130,7 +130,7 @@ export function installTrafficPopulationModal({ onPick } = {}) {
   let scaleMax = 10;
   const rowEls = new Map();
 
-  const isEnableable = (id) => TRAFFIC_ENABLEABLE.includes(id);
+  const isEnableable = (id) => canEnableInTraffic(VEHICLE_SPECS[id]);
   const isEditable = (id) => {
     const spec = VEHICLE_SPECS[id];
     return isEnableable(id) || Boolean(overrides[id])
@@ -199,7 +199,8 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         color: catalogById.get(id)?.color ?? "#8fa3bf",
         per100: (shares.get(id) || 0) * 100,
       }))
-      .filter((row) => (mode === "prices" || zerosEl.checked || row.per100 > 0 || isEnableable(row.id))
+      .filter((row) => (mode === "prices"
+          || (isEnableable(row.id) && (zerosEl.checked || row.per100 > 0)))
         && (!term || row.name.toLowerCase().includes(term)
           || row.category.toLowerCase().includes(term)))
       .sort((a, b) => sortEl.value === "name" ? a.name.localeCompare(b.name)
@@ -324,8 +325,8 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         + "the retail estimate below the name is 10% of that value, rounded. Only dealer-listed vehicles can be bought."
       : "Expected cars per 100 ambient traffic cars, from the real spawn rules on the "
         + "actual map. <strong>Drag a bar</strong> to change a car's population — others "
-        + "rescale live, and the change saves to the game. Fast cars at 0.00 can be "
-        + "dragged in; boats, planes and famous cars stay out.";
+        + "rescale live, and the change saves to the game. Any car at 0.00 can be "
+        + "dragged in; boats and planes are not listed.";
     sortEl.options[0].textContent = mode === "prices" ? "Most expensive" : "Most common";
     dialog.querySelector(".tpm-reset").style.display = mode === "prices" ? "none" : "";
     zerosEl.closest("label").style.display = mode === "prices" ? "none" : "";

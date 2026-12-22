@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
-import { TRAFFIC_ENABLEABLE } from "../shared/vehicle-traffic-overrides.js";
+import { canEnableInTraffic } from "../shared/vehicle-traffic-overrides.js";
 
 export const TRAFFIC_POPULATION_ROUTE = "/__save-traffic-population";
 const prefix = "// Traffic population overrides authored in cars.html (Map 1 Traffic Population).\n"
@@ -20,9 +20,9 @@ function validOverrides(values) {
     if (!Number.isFinite(override.weight) || override.weight < 0 || override.weight > MAX_WEIGHT) {
       return false;
     }
-    // Only the allowlisted fast cars may be granted traffic eligibility;
-    // boats, planes and famous/movie cars stay out of ambient traffic.
-    if (override.traffic && !TRAFFIC_ENABLEABLE.includes(id)) return false;
+    // Any land vehicle may be granted traffic eligibility; boats and
+    // planes stay out of ambient traffic.
+    if (override.traffic && !canEnableInTraffic(spec)) return false;
     return Object.keys(override).every((key) => key === "weight" || key === "traffic");
   });
 }

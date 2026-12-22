@@ -62,11 +62,13 @@ describe("traffic overrides store", () => {
     expect(readFileSync(path, "utf8")).toContain("kittTransAm");
   });
 
-  test("rejects boats, planes, famous cars and bad weights", () => {
+  test("rejects boats, planes and bad weights; famous cars allowed", () => {
+    expect(saveTrafficOverrides(path, {
+      deloreanTimeMachine: { weight: 1, traffic: true },
+    }).status).toBe(200);
     for (const bad of [
       { speedboat: { weight: 1, traffic: true } },
       { helicopter: { weight: 1 } },
-      { deloreanTimeMachine: { weight: 1, traffic: true } },
       { kittTransAm: { weight: -1, traffic: true } },
       { nope: { weight: 1 } },
     ]) {
