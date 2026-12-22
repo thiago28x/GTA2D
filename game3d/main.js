@@ -5401,9 +5401,6 @@ function tick(now) {
       sideNpcPos = null;
       sideNpcId = null;
     }
-    if (text && !isTouchDevice && !player.isInVehicle && !interiorState && nearby && !sideNpcPos && (authoredSpot || near || npc)) {
-      text += " • F: Enter " + getVehicleShortName(nearby);
-    }
     let activeSideNpcTagId = null;
     if (text && !(isTouchDevice && vehicleEnterPrompt)) {
       renderInteractPrompt(interactPrompt, text);
