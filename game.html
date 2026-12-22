@@ -447,6 +447,24 @@
       font-weight: 900;
       letter-spacing: 0.03em;
       text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+    }
+
+    .hud-spree.is-pop {
+      animation: spree-pop 0.22s ease-out;
+    }
+
+    .hud-spree.is-fading {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    @keyframes spree-pop {
+      0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+      65% { opacity: 1; transform: translateY(-1px) scale(1.04); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .hud-spree[hidden] {

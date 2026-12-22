@@ -4,6 +4,8 @@ import { API_URL } from "./auth.js";
 
 const POPUP_MS = 1600;
 const TOAST_MS = 3600;
+const SPREE_MS = 2800;
+const SPREE_FADE_MS = 400;
 
 function ensureLayer() {
   let layer = document.getElementById("crimeFx");
@@ -53,6 +55,40 @@ export class CrimeUI {
     this.spreeEl = document.getElementById("hudSpree");
     this.state = null;
     this.popupSlot = 0;
+    this.lastSpree = 0;
+    this.lastStreak = 0;
+    this.spreeFadeTimer = null;
+    this.spreeHideTimer = null;
+  }
+
+  hideSpree() {
+    clearTimeout(this.spreeFadeTimer);
+    clearTimeout(this.spreeHideTimer);
+    this.spreeFadeTimer = null;
+    this.spreeHideTimer = null;
+    if (this.spreeEl) {
+      this.spreeEl.hidden = true;
+      this.spreeEl.classList.remove("is-fading", "is-pop");
+    }
+  }
+
+  flashSpree(spree, streakCount) {
+    if (!this.spreeEl) return;
+    clearTimeout(this.spreeFadeTimer);
+    clearTimeout(this.spreeHideTimer);
+    const streak = streakCount > 0 ? ` · streak x${streakCount + 1}` : "";
+    this.spreeEl.textContent = `🔥 ${spree} pts${streak}`;
+    this.spreeEl.hidden = false;
+    this.spreeEl.classList.remove("is-fading", "is-pop");
+    // Restart pop animation when updated again while visible.
+    void this.spreeEl.offsetWidth;
+    this.spreeEl.classList.add("is-pop");
+    this.spreeFadeTimer = setTimeout(() => {
+      this.spreeEl.classList.add("is-fading");
+    }, SPREE_MS - SPREE_FADE_MS);
+    this.spreeHideTimer = setTimeout(() => {
+      this.hideSpree();
+    }, SPREE_MS);
   }
 
   update(crime) {
@@ -63,12 +99,13 @@ export class CrimeUI {
     if (this.textEl) this.textEl.textContent = `${crime.into}/${crime.needed}`;
     if (this.fillEl) this.fillEl.style.width = `${Math.round(crime.fraction * 100)}%`;
     if (this.spreeEl) {
-      const show = crime.spree > 0;
-      this.spreeEl.hidden = !show;
-      if (show) {
-        const streak = crime.streak > 0 ? ` · streak x${crime.streak + 1}` : "";
-        this.spreeEl.textContent = `🔥 ${crime.spree} pts at risk${streak} — escape to bank`;
+      if (crime.spree <= 0) {
+        this.hideSpree();
+      } else if (crime.spree !== this.lastSpree || crime.streak !== this.lastStreak) {
+        this.flashSpree(crime.spree, crime.streak);
       }
+      this.lastSpree = crime.spree;
+      this.lastStreak = crime.streak;
     }
     this.updateProfile(crime);
     for (const event of crime.events ?? []) this.showEvent(event);
@@ -102,7 +139,7 @@ export class CrimeUI {
     const lost = event.lost > 0;
     el.textContent = lost
       ? `${event.label} −${event.lost} pts`
-      : `+${event.amount} ${event.label}${banked ? "" : " (at risk)"}`;
+      : `+${event.amount} ${event.label}`;
     Object.assign(el.style, {
       position: "absolute",
       right: "22px",

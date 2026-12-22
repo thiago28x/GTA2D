@@ -17185,6 +17185,10 @@
       {
         "objectId": "added-8-house-buttonwood-bend",
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-rh-brightshade",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -17792,11 +17796,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        72.5,
+        60,
         0,
-        67
+        77.5
       ],
-      "rotY": -3.573,
+      "rotY": 2.644,
       "scale": 0.871,
       "pad": {
         "mode": "hidden",
@@ -17822,10 +17826,6 @@
       ],
       "rotY": -2.28,
       "scale": 0.83,
-      "shopMassing": {
-        "width": 0.88,
-        "roof": 0.36
-      },
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -17835,6 +17835,10 @@
         "z": 0
       },
       "assetType": "house:fishStand",
+      "shopMassing": {
+        "width": 0.88,
+        "roof": 0.36
+      },
       "seed": 73607
     },
     {
@@ -17850,9 +17854,6 @@
       ],
       "rotY": 2.79,
       "scale": 0.87,
-      "shopMassing": {
-        "roof": -0.22
-      },
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -17862,6 +17863,9 @@
         "z": 0
       },
       "assetType": "house:fishStand",
+      "shopMassing": {
+        "roof": -0.22
+      },
       "seed": 73608
     },
     {
@@ -18145,22 +18149,6 @@
       "seed": 6225
     },
     {
-      "id": "vk-lot-28",
-      "source": "added",
-      "name": "Citrus Nets & Rigging Laydown",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -10.93,
-        0,
-        28.61
-      ],
-      "rotY": -1.134,
-      "scale": 1.05,
-      "assetType": "house:mb-net",
-      "seed": 6228
-    },
-    {
       "id": "vk-lot-34",
       "source": "added",
       "name": "Citrus Clippers",
@@ -18197,11 +18185,11 @@
       ],
       "rotY": 5.63,
       "scale": 0.89,
+      "assetType": "house:viceLaurelBoutique",
       "shopMassing": {
         "width": 1.1,
         "roof": -0.13
       },
-      "assetType": "house:viceLaurelBoutique",
       "seed": 6236
     },
     {
@@ -18580,10 +18568,6 @@
       ],
       "rotY": -0.34,
       "scale": 0.946,
-      "shopMassing": {
-        "width": 1.09,
-        "roof": 0.12
-      },
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -18593,6 +18577,10 @@
         "z": 0
       },
       "assetType": "house:fishStand",
+      "shopMassing": {
+        "width": 1.09,
+        "roof": 0.12
+      },
       "seed": 6280
     },
     {
@@ -18656,10 +18644,10 @@
       ],
       "rotY": 0.35,
       "scale": 0.88,
+      "assetType": "house:viceIceHouse",
       "shopMassing": {
         "roof": 0.34
       },
-      "assetType": "house:viceIceHouse",
       "seed": 1
     },
     {
@@ -18707,11 +18695,11 @@
       ],
       "rotY": 0.546,
       "scale": 0.88,
+      "assetType": "house:viceIceHouse",
       "shopMassing": {
         "width": 0.9,
         "roof": 0.37
       },
-      "assetType": "house:viceIceHouse",
       "seed": 6292
     },
     {
@@ -18727,11 +18715,11 @@
       ],
       "rotY": 0.392,
       "scale": 0.96,
+      "assetType": "house:viceIceHouse",
       "shopMassing": {
         "width": 1.06,
         "roof": -0.21
       },
-      "assetType": "house:viceIceHouse",
       "seed": 6293
     },
     {
@@ -19163,11 +19151,11 @@
       ],
       "rotY": 3.111,
       "scale": 0.97,
+      "assetType": "house:viceIceHouse",
       "shopMassing": {
         "width": 0.94,
         "roof": -0.15
       },
-      "assetType": "house:viceIceHouse",
       "seed": 6346
     },
     {
@@ -19375,11 +19363,11 @@
       ],
       "rotY": -2.662,
       "scale": 0.81,
+      "assetType": "house:viceLaurelBoutique",
       "shopMassing": {
         "width": 0.9,
         "roof": 0.44
       },
-      "assetType": "house:viceLaurelBoutique",
       "seed": 6418
     },
     {
@@ -19395,11 +19383,11 @@
       ],
       "rotY": -2.81,
       "scale": 0.8,
+      "assetType": "house:viceIceHouse",
       "shopMassing": {
         "width": 1.08,
         "roof": 0.15
       },
-      "assetType": "house:viceIceHouse",
       "seed": 6422
     },
     {
@@ -19440,11 +19428,11 @@
       ],
       "rotY": 2.447,
       "scale": 0.89,
+      "assetType": "house:viceLaurelBoutique",
       "shopMassing": {
         "width": 1.025,
         "roof": 0.19
       },
-      "assetType": "house:viceLaurelBoutique",
       "seed": 6427
     },
     {
@@ -22706,11 +22694,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        297.856,
+        286.473,
         0,
-        42.644
+        68.096
       ],
-      "rotY": -7.483,
+      "rotY": -1.266,
       "scale": 1,
       "assetType": "house:rh-guestpair",
       "seed": 11463,
@@ -32662,22 +32650,6 @@
       "seed": 3977
     },
     {
-      "id": "added-32-foliage-palm-windward-surf",
-      "source": "added",
-      "name": "Windward Surf",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -39,
-        0,
-        84.5
-      ],
-      "rotY": 3.324,
-      "scale": 1,
-      "assetType": "foliage:palm-windward-surf",
-      "seed": 49784
-    },
-    {
       "id": "added-33-foliage-palm-retro-sunset",
       "source": "added",
       "name": "Retro Sunset",
@@ -33494,23 +33466,6 @@
       "scale": 0.75,
       "assetType": "trash",
       "seed": 22663
-    },
-    {
-      "id": "vk-lot-28-planter",
-      "source": "added",
-      "name": "Rain garden at the net yard",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -12.52,
-        0,
-        31.535
-      ],
-      "rotY": -1.134,
-      "scale": 0.71,
-      "assetType": "house:rh-planter",
-      "seed": 6450,
-      "parentId": "vk-lot-28"
     },
     {
       "id": "vk-juniper-pocket-picnic",
@@ -39141,11 +39096,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        60.5,
+        -43.5,
         0,
-        76.5
+        74
       ],
-      "rotY": 2.644,
+      "rotY": -2.944,
       "scale": 1,
       "assetType": "house:neonBar",
       "seed": 8777
@@ -39261,6 +39216,22 @@
       "scale": 1,
       "assetType": "prop:pool-backyard",
       "seed": 91072
+    },
+    {
+      "id": "added-1-house-rh-brightshade",
+      "source": "added",
+      "name": "Striped Beach Umbrellas",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -35,
+        0,
+        91
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:rh-brightshade",
+      "seed": 82154
     }
   ],
   "pedestrians": {
@@ -39310,6 +39281,22 @@
       "244.6_-41.1": [
         244.28,
         -42.58
+      ],
+      "-127.4_17.2": [
+        -129.96,
+        15.4
+      ],
+      "-36.5_65": [
+        -35,
+        64.58
+      ],
+      "7_20.1": [
+        6.74,
+        18.53
+      ],
+      "241.6_36.5": [
+        242.49,
+        35.3
       ]
     },
     "addedPoles": [
@@ -39323,11 +39310,11 @@
       },
       {
         "id": "pole-auto-mxtszcze-2",
-        "x": -147.13,
-        "z": 1.12,
-        "armRotY": 0.874,
-        "roadwardX": 0.642,
-        "roadwardZ": -0.767
+        "x": -143.85,
+        "z": 3.98,
+        "armRotY": 0.844,
+        "roadwardX": 0.664,
+        "roadwardZ": -0.747
       },
       {
         "id": "pole-auto-mxtszcze-3",
@@ -39419,11 +39406,27 @@
       },
       {
         "id": "pole-auto-mxxps8hw-5",
-        "x": -37.3,
-        "z": 65.18,
-        "armRotY": 1.807,
-        "roadwardX": -0.234,
-        "roadwardZ": -0.972
+        "x": -26.83,
+        "z": 62.41,
+        "armRotY": 1.893,
+        "roadwardX": -0.316,
+        "roadwardZ": -0.949
+      },
+      {
+        "id": "pole-auto-mxxwo1fg-1",
+        "x": 219.24,
+        "z": -33.93,
+        "armRotY": 2.704,
+        "roadwardX": -0.906,
+        "roadwardZ": -0.424
+      },
+      {
+        "id": "pole-auto-mxxwo1fg-2",
+        "x": -51.32,
+        "z": -3.03,
+        "armRotY": 1.911,
+        "roadwardX": -0.333,
+        "roadwardZ": -0.943
       }
     ]
   },
