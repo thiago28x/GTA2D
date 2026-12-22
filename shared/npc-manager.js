@@ -1,11 +1,18 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
-import { NIGHT_WORKER_PRESET_IDS, collectNightWorkerSpots } from "./night-workers.js";
+import {
+  NIGHT_CROWD_RATIO,
+  NIGHT_WORKER_PRESET_IDS,
+  SHADY_NIGHT_PRESET_IDS,
+  collectNightWorkerSpots,
+  isShadyNightPreset,
+} from "./night-workers.js";
 import { VEHICLE_STATE } from "./protocol.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { pickDriverPreset } from "./driver-profiles.js";
 import { createEjection } from "./ejection.js";
+import { makeBoatOverboard } from "./boat-takeover.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import {
   getCrossStreetsX,
@@ -990,6 +997,7 @@ export class NpcManager {
     this.trafficDrivers = new Map();
     this.residentsSpawned = 0;
     this.nightWorkersSpawned = false;
+    this._shelvedDaytimeNpcs = [];
     this.beachVacancies = [];
     this._seq = 0;
   }
@@ -1153,8 +1161,10 @@ export class NpcManager {
           npc = this.spawnNpc({
             presetId: police
               ? pickRandom(POLICE_PRESET_IDS, this.rng)
-              : pickDriverPreset(vehicle, this.rng, CIVILIAN_PRESET_IDS),
-            routineId: "traffic_driver", x: vehicle.x, z: vehicle.z,
+              : pickDriverPreset(vehicle, waterPilot && Number.isInteger(vehicle.netId)
+                ? () => (Math.imul(vehicle.netId, 2654435761) >>> 0) / 4294967296
+                : this.rng, CIVILIAN_PRESET_IDS),
+            routineId: "traffic_driver", x: vehicle.x, z: vehicle.z, allowWater: waterPilot,
           });
           this.trafficDrivers.set(vehicle.id, npc);
           this.vehicleClaims.set(vehicle.id, npc.id);
@@ -1229,13 +1239,15 @@ export class NpcManager {
     const vehicle = this.drivableVehicles.find((v) => v.id === vehicleId);
     if ((vehicle?.spec?.category ?? vehicle?.category) === "watercraft" &&
         this.trafficDrivers.get(vehicleId) === npc) {
-      // Cosmetic pilots do not turn into ordinary pedestrians out at sea.
+      // The room can show the same pilot going overboard, but they must not
+      // enter the active pedestrian AI/combat population in open water.
       this.trafficDrivers.delete(vehicleId);
       this.vehicleClaims.delete(vehicleId);
       this.npcById.delete(npc.id);
       const index = this.npcs.indexOf(npc);
       if (index !== -1) this.npcs.splice(index, 1);
-      return null;
+      const overboard = wasInVehicle && makeBoatOverboard(vehicle, thiefPos, this.map, this.colliders);
+      return overboard ? { ...npc, ...overboard, inVehicle: false, vehicleId: null, pose: "swim_idle" } : null;
     }
     const routine = ROUTINE_REGISTRY.get(npc.routineId);
     const ctx = this._makeContext(null, []);
@@ -1355,12 +1367,14 @@ export class NpcManager {
     if (!dt || dt <= 0) return;
     const observers = Array.isArray(players) ? players : player ? [player] : [];
 
-    // Repopulate a vacated stretch once it is out of view for everyone.
-    for (let i = this.beachVacancies.length - 1; i >= 0; i--) {
-      const { points, presetId } = this.beachVacancies[i];
-      if (observers.some(p => points.some(q => dist2D(p.x, p.z, q.x, q.z) < 68))) continue;
-      this._spawnBeachVisitor(points, presetId);
-      this.beachVacancies.splice(i, 1);
+    // Repopulate a vacated stretch once it is out of view for everyone (daytime only).
+    if (!this.nightWorkersSpawned) {
+      for (let i = this.beachVacancies.length - 1; i >= 0; i--) {
+        const { points, presetId } = this.beachVacancies[i];
+        if (observers.some(p => points.some(q => dist2D(p.x, p.z, q.x, q.z) < 68))) continue;
+        this._spawnBeachVisitor(points, presetId);
+        this.beachVacancies.splice(i, 1);
+      }
     }
 
     const movingVehicles = [];
@@ -1402,7 +1416,10 @@ export class NpcManager {
           observers.every((obs) => Math.hypot(obs.x - npc.x, obs.z - npc.z) > 48);
         if ((npc.deadTimer >= 10 && farFromAll) || npc.deadTimer >= 28) {
           if (npc.routineId === "beach") {
-            this.beachVacancies.push({ points: npc.routineState.points, presetId: npc.presetId });
+            this.beachVacancies.push({
+              points: npc.routineState.points,
+              presetId: npc._dayPresetId || npc.presetId,
+            });
           }
           this.npcById.delete(npc.id);
           if (npc.vehicleId && this.vehicleClaims.get(npc.vehicleId) === npc.id) {
@@ -1634,6 +1651,46 @@ export class NpcManager {
   syncNightWorkers(isNight) {
     if (isNight) {
       if (this.nightWorkersSpawned) return 0;
+
+      // 1) Reduce the regular civilian population to 30% (excluding night
+      // workers, police patrols, and seated traffic drivers). Prioritize
+      // shady-looking NPCs and temporarily swap any remaining normal/daytime
+      // presets (e.g. beach_aunt) to shady presets.
+      const civilians = [];
+      for (const npc of this.npcs) {
+        if (npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
+          continue;
+        }
+        civilians.push(npc);
+      }
+      if (civilians.length > 0) {
+        const keepCount = Math.max(1, Math.round(civilians.length * NIGHT_CROWD_RATIO));
+        // Shady presets first; keep original relative order inside each group.
+        const prioritized = [
+          ...civilians.filter((n) => isShadyNightPreset(n.presetId)),
+          ...civilians.filter((n) => !isShadyNightPreset(n.presetId)),
+        ];
+        const keepSet = new Set(prioritized.slice(0, keepCount));
+        let shadyIdx = 0;
+        for (let i = this.npcs.length - 1; i >= 0; i--) {
+          const npc = this.npcs[i];
+          if (npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
+            continue;
+          }
+          if (keepSet.has(npc)) {
+            if (!isShadyNightPreset(npc.presetId)) {
+              npc._dayPresetId = npc.presetId;
+              npc.presetId = SHADY_NIGHT_PRESET_IDS[shadyIdx++ % SHADY_NIGHT_PRESET_IDS.length];
+            }
+          } else {
+            this._shelvedDaytimeNpcs.push(npc);
+            this.npcById.delete(npc.id);
+            this.npcs.splice(i, 1);
+          }
+        }
+      }
+
+      // 2) Spawn night workers on top (not counted toward the 30% cap).
       const spots = collectNightWorkerSpots({
         map: this.map,
         colliders: this.colliders,
@@ -1666,10 +1723,21 @@ export class NpcManager {
     let removed = 0;
     for (let i = this.npcs.length - 1; i >= 0; i--) {
       const npc = this.npcs[i];
-      if (!npc.nightWorker) continue;
-      this.npcById.delete(npc.id);
-      this.npcs.splice(i, 1);
-      removed++;
+      if (npc.nightWorker) {
+        this.npcById.delete(npc.id);
+        this.npcs.splice(i, 1);
+        removed++;
+      } else if (npc._dayPresetId) {
+        npc.presetId = npc._dayPresetId;
+        delete npc._dayPresetId;
+      }
+    }
+    if (this._shelvedDaytimeNpcs.length > 0) {
+      for (const npc of this._shelvedDaytimeNpcs) {
+        this.npcs.push(npc);
+        this.npcById.set(npc.id, npc);
+      }
+      this._shelvedDaytimeNpcs = [];
     }
     this.nightWorkersSpawned = false;
     return removed;

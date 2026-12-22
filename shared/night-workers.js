@@ -15,6 +15,39 @@ export function isNightTime(worldTime) {
 }
 
 /**
+ * Fraction of the regular (non-night-worker) civilian population kept active
+ * during night time.
+ */
+export const NIGHT_CROWD_RATIO = 0.3;
+
+/**
+ * Shady / late-night presets prioritized for regular pedestrians at night
+ * instead of daytime/normal presets like `beach_aunt` or `grandma_hat`.
+ */
+export const SHADY_NIGHT_PRESET_IDS = Object.freeze([
+  "biker_heavy",
+  "retro_rocker",
+  "night_clubber",
+  "neon_club",
+  "diva_noite",
+  "modelo_fashion",
+  "downtown_exec",
+  "pawn_clerk",
+  "trailer_jim",
+  "dock_worker",
+  "mechanic_bob",
+  "skater_kid",
+  "afro_groove",
+  "jason_coastal",
+]);
+
+const SHADY_NIGHT_PRESET_SET = new Set(SHADY_NIGHT_PRESET_IDS);
+
+export function isShadyNightPreset(presetId) {
+  return typeof presetId === "string" && SHADY_NIGHT_PRESET_SET.has(presetId);
+}
+
+/**
  * Glam / fashion girl presets that always carry a purse (`handbagColor`)
  * and wear a dress or mini-skirt.
  */

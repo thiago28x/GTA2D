@@ -5,10 +5,13 @@ import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
 import { districtAt } from "../../shared/island-zones.js";
 import { NpcManager } from "../../shared/npc-manager.js";
 import {
+  NIGHT_CROWD_RATIO,
   NIGHT_WORKER_PRESET_IDS,
+  SHADY_NIGHT_PRESET_IDS,
   classifyNightVenue,
   collectNightWorkerSpots,
   isNightTime,
+  isShadyNightPreset,
 } from "../../shared/night-workers.js";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -70,27 +73,61 @@ describe("night workers", () => {
     }
   });
 
-  test("syncNightWorkers spawns only at night and cleans up at dawn", () => {
+  test("shady night presets exist and exclude normal daytime presets like beach_aunt", () => {
+    expect(SHADY_NIGHT_PRESET_IDS.length).toBeGreaterThan(0);
+    for (const id of SHADY_NIGHT_PRESET_IDS) {
+      expect(NPC_PRESETS_BY_ID[id], id).toBeTruthy();
+      expect(isShadyNightPreset(id)).toBe(true);
+    }
+    expect(isShadyNightPreset("beach_aunt")).toBe(false);
+    expect(isShadyNightPreset("grandma_hat")).toBe(false);
+    expect(isShadyNightPreset("heavy_tourist")).toBe(false);
+    expect(isShadyNightPreset("bikini_coral")).toBe(false);
+  });
+
+  test("syncNightWorkers spawns only at night, caps civilians at 30% shady presets, and restores at dawn", () => {
     const map = JSON.parse(readFileSync(resolve(ROOT, "data/island-maps/vice-key-1.json"), "utf8"));
     const manager = new NpcManager({ map });
-    const baseline = manager.spawnDefaultPopulation({ strollers: 3, police: 1, drivers: 0 }).length;
+    // Seed a mix of normal daytime NPCs (including beach_aunt) and shady ones + 1 police
+    const totalCivilians = 10;
+    const daytimePresets = [
+      "beach_aunt", "grandma_hat", "heavy_tourist", "resort_sunhat", "yoga_maya",
+      "beach_aunt", "biker_heavy", "retro_rocker", "golfer_pro", "lifeguard_ray",
+    ];
+    for (const presetId of daytimePresets) {
+      manager.spawnNpc({ presetId, routineId: "stroll", x: 0, z: 0 });
+    }
+    manager.spawnNpc({ presetId: "police_officer", routineId: "police_patrol", x: 0, z: 0 });
+    const baseline = manager.npcs.length;
 
     expect(manager.syncNightWorkers(false)).toBe(0);
     expect(manager.npcs.length).toBe(baseline);
 
     const spawned = manager.syncNightWorkers(true);
     expect(spawned).toBeGreaterThan(0);
-    expect(manager.npcs.length).toBe(baseline + spawned);
-    expect(manager.npcs.filter((n) => n.nightWorker).length).toBe(spawned);
+    const activeNightWorkers = manager.npcs.filter((n) => n.nightWorker);
+    const activePolice = manager.npcs.filter((n) => n.routineId === "police_patrol");
+    const activeCivilians = manager.npcs.filter(
+      (n) => !n.nightWorker && n.routineId !== "police_patrol",
+    );
 
-    // Calling again at night does not duplicate
+    expect(activeNightWorkers.length).toBe(spawned);
+    expect(activePolice.length).toBe(1);
+    expect(activeCivilians.length).toBe(Math.round(totalCivilians * NIGHT_CROWD_RATIO));
+    for (const npc of activeCivilians) {
+      expect(isShadyNightPreset(npc.presetId)).toBe(true);
+      expect(npc.presetId).not.toBe("beach_aunt");
+    }
+
+    // Calling again at night does not duplicate or shrink again
     expect(manager.syncNightWorkers(true)).toBe(0);
-    expect(manager.npcs.length).toBe(baseline + spawned);
+    expect(manager.npcs.length).toBe(spawned + activePolice.length + activeCivilians.length);
 
-    // Dawn despawns only the night workers
+    // Dawn despawns only the night workers and restores the full daytime crowd + original presets
     const removed = manager.syncNightWorkers(false);
     expect(removed).toBe(spawned);
     expect(manager.npcs.length).toBe(baseline);
     expect(manager.npcs.filter((n) => n.nightWorker).length).toBe(0);
+    expect(manager.npcs.filter((n) => n.presetId === "beach_aunt").length).toBe(2);
   });
 });
