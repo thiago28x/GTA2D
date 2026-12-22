@@ -11,7 +11,7 @@ import {
   vehicleObstacle,
 } from "../shared/player-physics.js";
 import { surfaceHeight, isOnPier, boatRampSurfaceHeight } from "../shared/island-math.js";
-import { isVehicleInWater } from "../shared/vehicle-physics.js";
+import { isVehicleInWater, vehicleSteer } from "../shared/vehicle-physics.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import {
   applySeatedRiderTransform,
@@ -780,7 +780,7 @@ export class UserPlayer {
       this.heading = this.vehicle.heading;
       this.speed = Math.abs(this.vehicle.speed || 0);
       if (isSeatedOpenVehicle(this.vehicle)) {
-        const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+        const steer = vehicleSteer(input);
         const pose = getSeatedRiderPose(this.vehicle, this.speed, steer);
         const rate = pose.isIdle ? 1.8 : 3.2 + Math.min(4.0, this.speed * 0.14);
         this.animPhase = (this.animPhase + dt * rate) % (Math.PI * 2);

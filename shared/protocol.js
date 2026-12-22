@@ -95,6 +95,10 @@ export function sanitizeInput(raw) {
   return {
     seq,
     dt,
+    ...(Number.isFinite(raw?.throttle) && Number.isFinite(raw?.steer) ? {
+      throttle: Math.max(-1, Math.min(1, raw.throttle)),
+      steer: Math.max(-1, Math.min(1, raw.steer)),
+    } : {}),
     up: Boolean(raw?.up),
     down: Boolean(raw?.down),
     left: Boolean(raw?.left),

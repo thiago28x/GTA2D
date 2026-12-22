@@ -1,4 +1,5 @@
 import { surfaceHeight } from "../shared/island-math.js";
+import { vehicleSteer, vehicleThrottle } from "../shared/vehicle-physics.js";
 import * as THREE from "three";
 
 const MAX_SKID_SEGMENTS = 520;
@@ -106,12 +107,12 @@ export class SkidmarkManager {
 
     const speed = vehicle.speed || 0;
     const absSpeed = Math.abs(speed);
-    const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
-    const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
+    const steer = vehicleSteer(input);
+    const throttle = vehicleThrottle(input);
 
-    const hardBrake = (input?.brake && absSpeed > 4.2) || (throttle < 0 && speed > 8.5);
+    const hardBrake = (input?.brake && absSpeed > 4.2) || (throttle < -0.5 && speed > 8.5);
     const hardDrift = Math.abs(steer) > 0.45 && absSpeed > 11.5;
-    const sportLaunch = throttle > 0 && speed > 0.9 && speed < 6.5 && (vehicle.spec?.accel ?? 20) >= 26;
+    const sportLaunch = throttle > 0.7 && speed > 0.9 && speed < 6.5 && (vehicle.spec?.accel ?? 20) >= 26;
     const isSkidding = hardBrake || hardDrift || sportLaunch;
 
     if (!isSkidding) {

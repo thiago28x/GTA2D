@@ -366,17 +366,35 @@ export class NetClient {
     if (!this.isOnline) return;
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     const prev = this.unsentInput;
+    const sample = { ...input, azimuth };
     let remaining = dt;
     if (prev) {
       if (prev.up !== input.up || prev.down !== input.down || prev.left !== input.left ||
           prev.right !== input.right || prev.sprint !== input.sprint || prev.brake !== input.brake ||
+          (prev.throttle === undefined) !== (input.throttle === undefined) ||
           Boolean(prev.jump) !== Boolean(input.jump) || Boolean(prev.horn) !== Boolean(input.horn)) {
         this.sendInput(prev, prev.dt);
+      } else if (input.throttle !== undefined) {
+        // Blend only the portion of this frame inside the unfinished tick.
+        // Direction changes and releases still flush immediately above.
+        const used = Math.min(dt, step - prev.dt);
+        const duration = prev.dt + used;
+        const weight = used / duration;
+        const blended = {
+          ...sample, dt: duration,
+          throttle: prev.throttle + (input.throttle - prev.throttle) * weight,
+          steer: prev.steer + (input.steer - prev.steer) * weight,
+        };
+        if (duration + 1e-9 < step) {
+          this.unsentInput = blended;
+          return;
+        }
+        this.sendInput(blended, step);
+        remaining -= used;
       } else {
         remaining += prev.dt;
       }
     }
-    const sample = { ...input, azimuth };
     while (remaining + 1e-9 >= step) {
       this.sendInput(sample, step);
       remaining -= step;
@@ -390,6 +408,7 @@ export class NetClient {
     const packet = {
       seq,
       dt,
+      ...(input.throttle !== undefined ? { throttle: input.throttle, steer: input.steer } : {}),
       up: Boolean(input.up),
       down: Boolean(input.down),
       left: Boolean(input.left),

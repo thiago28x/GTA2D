@@ -106,7 +106,7 @@ export class VehicleSuspension {
     if (brake && absSpeed > 1.5) {
       targetPitch -= this.pitchGain * 0.85 * Math.min(1, absSpeed / 14) * Math.sign(speed);
     } else if (throttle > 0 && speed >= 0 && speed < 14) {
-      targetPitch += this.pitchGain * 0.35;
+      targetPitch += throttle * this.pitchGain * 0.35;
     }
     targetPitch = clamp(targetPitch, -0.22, 0.2);
 

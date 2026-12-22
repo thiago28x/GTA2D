@@ -1,8 +1,10 @@
 import { expect, it } from "bun:test";
 import { replayDriving } from "../../game3d/vehicle-prediction.js";
 import { NetClient, NET_STATE } from "../../game3d/net.js";
+import { sampleTouchStick, touchDriveInput } from "../../game3d/touch-joystick.js";
+import { sanitizeInput } from "../../shared/protocol.js";
 import { stepPlayerOnFoot, vehicleObstacle } from "../../shared/player-physics.js";
-import { stepVehicle } from "../../shared/vehicle-physics.js";
+import { DEFAULT_VEHICLE_SPEC, stepVehicle } from "../../shared/vehicle-physics.js";
 import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
 
@@ -145,6 +147,81 @@ it("keeps a partial-frame key release in order", async () => {
   expect(client.pendingInputs[0]).toMatchObject({ up: true, azimuth: 0.5, dt: 0.018 });
   client.acknowledge(1);
   expect(client.predictedInputs()).toEqual([{ up: false, azimuth: 0.7, dt: 0.01 }]);
+});
+
+it("bounds both driving axes and falls back to direction keys for incomplete or invalid pairs", () => {
+  expect(sanitizeInput({ throttle: 10, steer: -2 })).toMatchObject({ throttle: 1, steer: -1 });
+  for (const steer of [undefined, null, NaN, Infinity, "1"]) {
+    const input = sanitizeInput({ up: true, throttle: 0.25, steer });
+    expect(input.up).toBe(true);
+    expect(input.throttle).toBeUndefined();
+    expect(input.steer).toBeUndefined();
+  }
+});
+
+it("holds partial forward and reverse speeds and coasts when easing off", () => {
+  const car = { x: 0, z: 0, heading: 0, speed: 0 };
+  const spec = DEFAULT_VEHICLE_SPEC;
+  for (const throttle of [0.3, 1, -0.4, -1]) {
+    for (let i = 0; i < 100; i++) stepVehicle(car, { throttle, steer: 0 }, 0.05);
+    const limit = throttle > 0 ? spec.maxSpeed : spec.reverseMax;
+    expect(car.speed).toBeCloseTo(limit * Math.abs(throttle));
+    const coast = { ...car };
+    stepVehicle(coast, {}, 0.05);
+    stepVehicle(car, { throttle: throttle / 2, steer: 0 }, 0.05);
+    expect(car.speed).toBeCloseTo(coast.speed);
+  }
+});
+
+it("softens analog turns at speed and preserves keyboard and handbrake turns", () => {
+  function turn(speed, input) {
+    const car = { x: 0, z: 0, heading: 0, speed };
+    stepVehicle(car, input, 0.05);
+    return car.heading;
+  }
+  const gentle = { throttle: 0, steer: 0.3 };
+  expect(turn(25, gentle)).toBeLessThan(turn(6, gentle));
+  expect(turn(6, gentle)).toBeCloseTo(turn(6, { left: true }) * 0.3);
+  expect(turn(25, { left: true })).toBeCloseTo(turn(6, { left: true }));
+  expect(turn(25, { ...gentle, steer: 1, brake: true })).toBeCloseTo(turn(25, { left: true, brake: true }));
+});
+
+it("weights analog samples by time, splitting a long frame and preserving release order", async () => {
+  const { client } = await setup();
+  const forward = { up: true, left: true, throttle: 0.25, steer: 0.1 };
+  client.recordInput(forward, 0, 0.02);
+  client.recordInput({ ...forward, throttle: 0.75, steer: 0.6 }, 0, 0.07);
+  const [first, rest] = client.predictedInputs();
+  expect(first.dt).toBeCloseTo(0.05);
+  expect(first.throttle).toBeCloseTo(0.55);
+  expect(first.steer).toBeCloseTo(0.4);
+  expect(rest.dt).toBeCloseTo(0.04);
+  expect(rest.throttle).toBe(0.75);
+  client.recordInput({}, 0, 0.01);
+  expect(client.pendingInputs).toHaveLength(2);
+  expect(client.unsentInput.throttle).toBeUndefined();
+});
+
+it("replays changing touch pressure at 20 Hz without sending every render frame", async () => {
+  const { room, player, client } = await setup();
+  const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });
+  room.handleVehicleEnter(player.id, car.netId);
+  const start = room.vehicles.serializeHot(car);
+  const local = { ...car };
+  for (let frame = 0; frame < 120; frame++) {
+    const stick = sampleTouchStick(8 + frame / 12, -14 - frame / 6, 40);
+    const input = touchDriveInput({}, stick, car.spec);
+    client.recordInput(input, 0, 1 / 120);
+    stepVehicle(local, input, 1 / 120, [], car.spec);
+    if (frame % 6 === 5) room.step(0.05);
+  }
+  expect(client.pendingInputs).toHaveLength(20);
+  expect(car.speed).toBeGreaterThan(0);
+  expect(car.heading).toBeLessThan(0);
+  const replay = replayDriving(car, start, client.predictedInputs(), [], [], null);
+  expect(replay.speed).toBeCloseTo(car.speed, 6);
+  expect(replay.heading).toBeCloseTo(car.heading, 6);
+  expect(Math.hypot(local.x - car.x, local.z - car.z)).toBeLessThan(0.03);
 });
 
 it("keeps a one-second accelerating turn within 3 cm of the room at different frame rates", async () => {
