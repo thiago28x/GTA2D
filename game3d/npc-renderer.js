@@ -1,5 +1,6 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
-import { getCompanionSeat } from "../shared/companions.js";
+import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
+import { CAR_SPECS } from "../cars3d/builders.js";
 import { BOAT_OVERBOARD } from "../shared/boat-takeover.js";
 import { renderNpcOverboard } from "./npc-overboard.js";
 import { isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
@@ -17,9 +18,14 @@ import {
 } from "./seated-rider.js";
 
 const passengerPoint = new THREE.Vector3();
+const passengerFits = new WeakMap();
 function passengerTransform(vehicle) {
-  const seat=getCompanionSeat(vehicle.carId);
-  if(!seat || !vehicle.bodyGroup) return null;
+  if (!vehicle.bodyGroup) return null;
+  if (!passengerFits.has(vehicle)) {
+    passengerFits.set(vehicle, fitCompanionSeat(vehicle.carId, CAR_SPECS[vehicle.carId], vehicle.group.userData.carMeta));
+  }
+  const seat = passengerFits.get(vehicle);
+  if (!seat) return null;
   vehicle.group.updateMatrixWorld(true);
   vehicle.bodyGroup.localToWorld(passengerPoint.set(seat.x,seat.y,seat.z));
   return {position:passengerPoint,heading:vehicle.heading,pitch:-(vehicle.suspension?.pitch||0),roll:-(vehicle.suspension?.roll||0)};

@@ -1,5 +1,6 @@
 import { evaluateNightWorkerApproach, isNightTime, NIGHT_WORKER_NAMES, NIGHT_WORKER_PRESET_IDS, NIGHT_WORKER_RADII } from "./night-workers.js";
 import { isOnLandOrBridge } from "./island-math.js";
+import { VEHICLE_SPECS } from "./vehicle-catalog.js";
 
 export const COMPANION_EVENT = "companion";
 export const COMPANION_REGION = "vice-key-1";
@@ -30,8 +31,9 @@ export const COMPANION_VENUES = Object.freeze({
   }),
 });
 
-// Explicit seats only. Coordinates follow rider-config.js: +X forward, +Z right.
-export const COMPANION_SEATS = Object.freeze({
+// Keep hand-tuned seats for existing cars; these adjust visuals, not eligibility.
+// Coordinates follow rider-config.js: +X forward, +Z right.
+export const COMPANION_SEAT_OVERRIDES = Object.freeze({
   redHatchback: Object.freeze({x: .11, y: .48, z: .37}),
   tanCompactSedan: Object.freeze({x: .11, y: .49, z: .38}),
   slateBoxySedan: Object.freeze({x: .13, y: .52, z: .39}),
@@ -83,13 +85,20 @@ export function companionForSpot(map, sourceId) {
   return legacy ?? companionProfile(streetPrefix + encodeURIComponent(regionId) + ":" + encodeURIComponent(sourceId));
 }
 export const availableAtNight = room => isNightTime(room.getWorldTime());
-export const getCompanionSeat = id => Object.hasOwn(COMPANION_SEATS, id) ? COMPANION_SEATS[id] : null;
+// A passenger seat is standard on road cars. Do not gate on model, door count,
+// price, or top speed. Only exclude classes without a road-car cabin, plus
+// single-seat utility equipment that shares a road-vehicle category.
+const CABIN_CATEGORIES = new Set(["economy", "sedan", "sports", "exotic", "hypercar", "luxury", "classic", "utility", "offroad", "heavy"]);
+const NO_PASSENGER_CABIN = new Set(["quadBike", "forklift", "tractor", "excavator", "conchTrain"]);
+export function hasCompanionSeat(id) {
+  return Object.hasOwn(VEHICLE_SPECS, id) && CABIN_CATEGORIES.has(VEHICLE_SPECS[id].category) && !NO_PASSENGER_CABIN.has(id);
+}
 
 export function companionVehicleApproach(observer, map) {
   const approach = evaluateNightWorkerApproach(observer);
   if (approach.verdict !== "accept") return approach;
   const car = observer.vehicle;
-  if (!getCompanionSeat(car.modelId ?? car.carId ?? car.spec?.id))
+  if (!hasCompanionSeat(car.modelId ?? car.carId ?? car.spec?.id))
     return {verdict:"reject",reason:"unsupported_car"};
   if (!isOnLandOrBridge(car.x,car.z,0,map))
     return {verdict:"reject",reason:"unusable"};
