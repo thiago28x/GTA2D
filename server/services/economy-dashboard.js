@@ -39,7 +39,7 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
   for (const p of properties) {
     const state=p.storyOnly?"Story reward":housingEnabled&&(!p.heatPrice||premiumEnabled)?"Dev purchases":"Disabled";
     add("Homes · Map 1",p.id,p.name,state,p.storyOnly?"Grant":"Cost",p.storyOnly?{}:{cash:p.cashPrice,...(p.heatPrice?{heat:p.heatPrice}:{})},
-      [p.modelId,p.capacity+" additional car "+(p.capacity===1?"space":"spaces"),
+      [p.modelId,p.capacity+" additional "+(p.storageKind==="outdoor"?"outdoor parking space":p.capacity===1?"garage bay":"garage bays"),
        p.storyOnly?"Earned through Pay Redban; never sold.":p.heatPrice?"Both currencies required; no exclusive bay bonus. Test-account restrictions apply.":"Private deed; capacity stacks."].join(" · "),"shared/property-catalog.js");
   }
   for (const h of HOME_LISTINGS) sink("Homes · model guide",h.id,h.name,"Reference",{cash:h.price},

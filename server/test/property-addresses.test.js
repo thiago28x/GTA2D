@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import raw from "../../data/island-maps/vice-key-1.json" with {type:"json"};
 import {listProperties,getProperty,propertyPlacementIds,propertyForPlacement} from "../../shared/property-catalog.js";
+import {GULFSTREAM_PARKING} from "../../shared/trailer-parking.js";
 import {validatePropertyPlacements} from "../../shared/property-map-validation.js";
 import {normalizeIslandMap,validateIslandMap} from "../../shared/island-map-schema.js";
 import {deriveDoors} from "../../shared/interiors.js";
@@ -19,6 +20,13 @@ test("only explicitly authored physical Map 1 addresses are eligible; artwork, c
   expect(rows.filter(p=>p.heatPrice>0).length).toBe(2);
   expect(rows.filter(p=>!p.heatPrice && p.capacity===2).length).toBe(2);
   expect(rows.filter(p=>/travis|jake|mansion/i.test(p.modelId))).toEqual([]);
+  const outdoors=rows.filter(p=>p.storageKind==="outdoor");
+  expect(outdoors.map(p=>p.placementId).sort()).toEqual([story,starter].sort());
+  for(const p of outdoors) {
+    expect(p.capacity).toBe(1);
+    expect(p.garage.storageKind).toBe("outdoor");
+    expect(p.garage.spawnOffset).toEqual([GULFSTREAM_PARKING.x,GULFSTREAM_PARKING.z]);
+  }
   expect(rows.filter(p=>!p.storyOnly).map(p=>p.cashPrice).sort((a,b)=>a-b)[0]).toBe(7000);
   expect(listProperties({...map,regionId:"mangrove-bay-2"})).toEqual([]);
   expect(listProperties({...map,regionId:"mangrove-bay-2"},region)).toEqual([]);

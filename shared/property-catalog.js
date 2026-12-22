@@ -2,6 +2,7 @@
 // Keep retired IDs reserved; migrating a deed requires an explicit save migration.
 import { FLORIDA_HOME_LAYOUTS, suburbanDrive, suburbanGarageBays } from "./florida-suburban.js";
 
+import { GULFSTREAM_PARKING, homeStorageKind } from "./trailer-parking.js";
 import { deriveDoors } from "./interiors.js";
 
 const VICE_KEY = "vice-key-1";
@@ -23,7 +24,7 @@ const layouts = {palm_bend_garage_house:"palmBend", coral_split_level:"coral", b
 
 // Mirrors the built driveway at the front of each recipe, including splayed garages.
 function driveway(model) {
-  if (model === "trailer_gulfstream") return {capacity:1,doorOffset:[-2.9,4],spawnOffset:[-2.9,6.5],spawnHeadingOffset:0};
+  if (model === "trailer_gulfstream") { const p=GULFSTREAM_PARKING; return {capacity:1,doorOffset:[p.x,p.accessZ],spawnOffset:[p.x,p.z],spawnHeadingOffset:0}; }
   const layout = FLORIDA_HOME_LAYOUTS[layouts[model]];
   const drive = suburbanDrive(layout), g = layout.parts.find(p=>p.role==="garage");
   const along = d => [drive.x + Math.sin(drive.heading)*d, drive.z + Math.cos(drive.heading)*d];
@@ -65,12 +66,13 @@ export function propertyForPlacement(entry,regionId) {
   const [door]=deriveDoors([{id:placementId,presetKey:modelId,rotY:entry.rotY,scale:entry.scale,x:entry.pos[0],z:entry.pos[2],interior:entry.interior}]);
   if (!door || door.type!==modelId) return null;
   const name=defaultName, cashPrice=entry.propertyPricing?.cashPrice??defaultCash, heatPrice=entry.propertyPricing?.heatPrice??defaultHeat;
-  const label=name+(modelId==="trailer_gulfstream"?" · Driveway":" · Garage");
-  const garage={enabled:true,buyable:true,price:0,label,capacity,allowedKinds:["car"],propertyId:id,...geometry};
+  const storageKind=homeStorageKind(modelId);
+  const label=name+(storageKind==="outdoor"?" · Outdoor parking":" · Garage");
+  const garage={enabled:true,buyable:true,price:0,label,capacity,storageKind,allowedKinds:["car"],propertyId:id,...geometry};
   const [x,z]=world(entry,garage.doorOffset),[spawnX,spawnZ]=world(entry,garage.spawnOffset);
   const garagePoint={id:garageId,label,x,z,spawnX,spawnZ,spawnHeading:(entry.rotY??0)+garage.spawnHeadingOffset,
     radius:10,propertyId:id,garage};
-  return {id,regionId,placementId,modelId,name,cashPrice,heatPrice,capacity,garageId,garage,garagePoint,storyOnly,doorId:door.doorId,x:door.x,z:door.z};
+  return {id,regionId,placementId,modelId,name,cashPrice,heatPrice,capacity,storageKind,garageId,garage,garagePoint,storyOnly,doorId:door.doorId,x:door.x,z:door.z};
 }
 export function listProperties(map,regionId=map?.regionId) {
   if (regionId!==VICE_KEY || map?.regionId!==regionId || !Array.isArray(map.objects)) return [];

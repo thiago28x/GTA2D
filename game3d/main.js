@@ -62,6 +62,7 @@ import { namedNpcs } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
+import { listProperties } from "../shared/property-catalog.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { isBarInterior } from "./make-it-rain.js";
 import { MakeItRainHUD } from "./make-it-rain-hud.js";
@@ -522,12 +523,19 @@ const authoredGarages = extractGaragesFromMap(regionMap);
 // Never put private garage prompts on every home. Rights are checked again by
 // the server on each action, and active rights survive a disabled storefront.
 let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
+const propertyDoors = new Map(listProperties(regionMap,activeRegionId).map(p=>[p.id,p.doorId]));
+let ownedPropertyIds = new Set(), doorMarkers = null;
+function applyOwnedProperties(ids) {
+  ownedPropertyIds=new Set(ids);
+  accessibleGarages=authoredGarages.filter(g=>!g.propertyId || ownedPropertyIds.has(g.propertyId));
+  doorMarkers?.setOwnedDoors(new Set([...ownedPropertyIds].map(id=>propertyDoors.get(id)).filter(Boolean)));
+}
 let housingAccessRequest = 0;
 async function refreshHomeGarageAccess() {
   const request = ++housingAccessRequest;
   if(urlParams.get("offline")==="1") {
     const owned=new Set(net.soloRoom?.store.sessionHousing.deeds("solo").map(d=>d.propertyId) || []);
-    accessibleGarages=authoredGarages.filter(g=>!g.propertyId || owned.has(g.propertyId));
+    applyOwnedProperties(owned);
     return;
   }
   const token = window.__AUTH__?.token || getToken();
@@ -953,7 +961,8 @@ const crimeUi = new CrimeUI();
 const staticLayout = buildIslandStaticLayout({ map: regionMap });
 const buildingAnchors = staticLayout.buildingAnchors || [];
 const interiorDoors = deriveDoors(buildingAnchors);
-const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
+doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
+applyOwnedProperties(ownedPropertyIds);
 const worldPickups = derivePickups(buildingAnchors);
 const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
 const worldCollectibles = deriveCollectibles(buildingAnchors, getPierDefs(regionMap));
@@ -1247,7 +1256,8 @@ const npcUi = new NpcUI({
   // never share the screen (Thiago, 2026-12-22).
   onDialogueOpen: () => docksidePhone.closeForDialogue(),
 });
-function homePurchased({money,heat}) {
+function homePurchased({money,heat,deed}) {
+  if(deed?.propertyId)applyOwnedProperties([...ownedPropertyIds,deed.propertyId]);
   if(Number.isFinite(money)){profileMoney=money;updateProfilePanel();}
   const value=document.getElementById("profileHeat");
   if(value && Number.isFinite(heat))value.textContent=heat.toLocaleString("en-US");
@@ -5418,7 +5428,7 @@ function tick(now) {
   updateDistrictHud(districtPosition.x, districtPosition.z, now);
 
   if (!interiorState) {
-    doorMarkers.update(player);
+    doorMarkers.update(player,55,now);
     pickupWorld.update(dt, player, (pickup) => net.sendPickupClaim(pickup.id), {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });

@@ -3405,7 +3405,7 @@ function refreshPropertyDeedUI(rec) {
   $("deedValidationResult").textContent="";
   $("deedAddress").textContent = p?.name || "Reserved property placement";
   $("deedDescription").textContent = p
-    ? p.capacity+" "+(p.capacity===1?"slot":"slots")+" · "+(p.storyOnly?"Earned from Pay Redban; never sold.":p.heatPrice?"Prestige: cash + HEAT.":"Cash only.")
+    ? p.capacity+" "+(p.storageKind==="outdoor"?"outdoor parking space":p.capacity===1?"garage bay":"garage bays")+" · "+(p.storyOnly?"Earned from Pay Redban; never sold.":p.heatPrice?"Prestige: cash + HEAT.":"Cash only.")
     : "Unavailable: restore its original exterior and matching interior. Existing deeds depend on this placement ID.";
   $("deedPricing").hidden = !p || p.storyOnly;
   $("deedPriceReset").hidden = !rec.propertyPricing || !p || p.storyOnly;
@@ -3419,7 +3419,7 @@ function refreshPropertyDeedUI(rec) {
   $("deedHeat").disabled = preview || p.heatPrice===0;
   $("deedHeat").min=p.heatPrice ? 1 : 0;
   const g=p.garagePoint,pair=(x,z)=>x.toFixed(1)+", "+z.toFixed(1);
-  $("deedMarkers").textContent="Entrance: "+pair(p.x,p.z)+" · Garage: "+pair(g.x,g.z)+
+  $("deedMarkers").textContent="Entrance: "+pair(p.x,p.z)+" · "+(p.storageKind==="outdoor"?"Parking":"Garage")+": "+pair(g.x,g.z)+
     " · Car exit: "+pair(g.spawnX,g.spawnZ)+" (world X/Z). Gates and slots follow the real facade.";
 }
 function updatePropertyPrice(reset=false) {

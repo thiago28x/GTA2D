@@ -301,6 +301,7 @@ export const GAME_SERVICE_COPY = [
   ["${name} • ${free} of ${total} spaces free","${name} • ${free} de ${total} vagas livres","${name} • ${free} de ${total} plazas libres","${name} • ${free} di ${total} posti liberi"],
   ["Drive away from Auto Sales. If the lot is full, your car will be waiting at the garage.","Saia dirigindo da concessionária. Se o pátio estiver cheio, seu carro estará na garagem.","Sal conduciendo del concesionario. Si no hay espacio, tu auto te esperará en el garaje.","Esci guidando da Auto Sales. Se il parcheggio è pieno, la tua auto ti aspetterà in garage."],
   ["Private Garage","Garagem particular","Garaje privado","Garage privato"],
+  ["Private Outdoor Parking","Vaga externa particular","Estacionamiento exterior privado","Parcheggio privato all’aperto"],
   ["Shared Public Garage","Garagem pública","Garaje público","Garage pubblico condiviso"],
   ["This garage is unavailable.","Esta garagem está indisponível.","Este garaje no está disponible.","Questo garage non è disponibile."],
   ["Checking your cars…","Buscando seus carros…","Buscando tus autos…","Controllo le tue auto…"],
