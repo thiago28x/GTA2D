@@ -152,9 +152,11 @@ describe("night workers", () => {
       expect(evaluateNightWorkerApproach({ vehicle: { modelId } })).toEqual({ verdict: "reject", reason: "beater" });
     }
 
-    // Smoking / heavily damaged luxury car counts as a beater.
-    expect(evaluateNightWorkerApproach({ vehicle: { modelId: "testarossaVice", damage: { stage: "smoking" } } }))
-      .toEqual({ verdict: "reject", reason: "beater" });
+    // Smoke and low health do not disqualify a car that still drives.
+    expect(evaluateNightWorkerApproach({ vehicle: { modelId: "testarossaVice", damage: { stage: "heavy_smoke", hp: 110 } } }))
+      .toEqual({ verdict: "accept", reason: "luxury" });
+    expect(evaluateNightWorkerApproach({ vehicle: { modelId: "testarossaVice", damage: { stage: "burning", hp: 0 } } }))
+      .toEqual({ verdict: "reject", reason: "unusable" });
 
     // Police/emergency vehicles are rejected.
     expect(evaluateNightWorkerApproach({ vehicle: { modelId: "policeCruiser" } }))

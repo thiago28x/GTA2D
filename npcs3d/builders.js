@@ -607,6 +607,10 @@ export function buildNpc(configOrId = {}, options = {}) {
     rightArmPivot.rotation.set(0, 0, 0);
     leftLegPivot.rotation.set(0, 0, 0);
     rightLegPivot.rotation.set(0, 0, 0);
+    if (parts.leftKnee) {
+      parts.leftKnee.rotation.x = parts.rightKnee.rotation.x = 0;
+      parts.leftElbow.rotation.x = parts.rightElbow.rotation.x = 0;
+    }
 
     if (state === "fish") {
       const reel = Math.sin(phase * 2.6);
@@ -982,9 +986,9 @@ export function buildNpc(configOrId = {}, options = {}) {
       bodyPivot.position.y=.03;
       bodyPivot.rotation.x=-.04;
       leftLegPivot.rotation.x=rightLegPivot.rotation.x=-1.48;
-      leftKnee.rotation.x=rightKnee.rotation.x=1.42;
+      if (parts.leftKnee) parts.leftKnee.rotation.x=parts.rightKnee.rotation.x=1.42;
       leftArmPivot.rotation.x=rightArmPivot.rotation.x=-.31;
-      leftElbow.rotation.x=rightElbow.rotation.x=-.96;
+      if (parts.leftElbow) parts.leftElbow.rotation.x=parts.rightElbow.rotation.x=-.96;
       headPivot.rotation.y=Math.sin(phase*.75)*.13;
       return;
     }

@@ -196,7 +196,10 @@ export class NpcRenderer {
     vehiclesById.clear();
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
-      if (v) vehiclesById.set(v.id, v);
+      if (!v) continue;
+      vehiclesById.set(v.id, v);
+      // Network passengers carry the numeric netId, unlike ambient driver IDs.
+      if (v.netId != null) vehiclesById.set(v.netId, v);
     }
 
     const overboardVehicleIds = this._overboardVehicleIds;
@@ -216,7 +219,7 @@ export class NpcRenderer {
       if (newlySeen) {
         if (entry) this._remove(entry);
         const dance = npc.dance ? dancerTiming(npc) : null;
-        const built = buildNpc(npc.presetId,dance ? {articulated:true} : undefined);
+        const built = buildNpc(npc.presetId,dance || npc.companionId ? {articulated:true} : undefined);
         if (dance) built.group.name = npc.id;
         built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;

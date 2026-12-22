@@ -1,4 +1,5 @@
-import { isNightTime } from "./night-workers.js";
+import { evaluateNightWorkerApproach, isNightTime, NIGHT_WORKER_RADII } from "./night-workers.js";
+import { isOnLandOrBridge } from "./island-math.js";
 
 export const COMPANION_EVENT = "companion";
 export const COMPANION_REGION = "vice-key-1";
@@ -35,10 +36,40 @@ export const COMPANION_SEATS = Object.freeze({
   tanCompactSedan: Object.freeze({x: .11, y: .49, z: .38}),
   slateBoxySedan: Object.freeze({x: .13, y: .52, z: .39}),
   elCamino: Object.freeze({x: .12, y: .54, z: .41}),
+  redWedgeSuper: Object.freeze({x: -.25, y: .12, z: .31}),
+  countachWing: Object.freeze({x: -.24, y: .11, z: .31}),
 });
+
+export const COMPANION_PICKUP = Object.freeze({
+  radius: NIGHT_WORKER_RADII.pullUp, maxPickupSpeed: 2, boardMs: 300,
+});
+
+// Drop-off still needs a safe position, but can use either side or the rear.
+export function* companionExitPoints(car) {
+  const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+  for (const [side, along] of [[1.34,.22],[1.67,-.50],[1.26,-1.8],[-1.34,.22],[-1.67,-.50],[0,-2.2]]) {
+    yield {x:car.x-cos*side+sin*along, z:car.z+sin*side+cos*along};
+  }
+}
 
 export const companionProfile = key => Object.hasOwn(COMPANIONS, key) ? COMPANIONS[key] : null;
 export const companionForSpot = (map, sourceId) => map?.regionId === COMPANION_REGION
   ? Object.values(COMPANIONS).find(profile => profile.anchor === sourceId) : null;
 export const availableAtNight = room => room.regionId === COMPANION_REGION && isNightTime(room.getWorldTime());
 export const getCompanionSeat = id => Object.hasOwn(COMPANION_SEATS, id) ? COMPANION_SEATS[id] : null;
+
+export function companionVehicleApproach(observer, map) {
+  const approach = evaluateNightWorkerApproach(observer);
+  if (approach.verdict !== "accept") return approach;
+  const car = observer.vehicle;
+  if (!getCompanionSeat(car.modelId ?? car.carId ?? car.spec?.id))
+    return {verdict:"reject",reason:"unsupported_car"};
+  if (!isOnLandOrBridge(car.x,car.z,0,map))
+    return {verdict:"reject",reason:"unusable"};
+  return approach;
+}
+export function companionCarProblem(car, map) {
+  const {verdict,reason} = companionVehicleApproach({vehicle:car},map);
+  if (verdict === "accept") return null;
+  return reason === "unsupported_car" ? reason : "reject_" + reason;
+}

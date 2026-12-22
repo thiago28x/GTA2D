@@ -1,5 +1,7 @@
 // Player-facing game shell and service copy. Source text is not used as a protocol key.
 export const GAME_UI_COPY = [
+  ["Tap for fullscreen","Toque para tela cheia","Toca para pantalla completa"],
+  ["Retry fullscreen","Tentar tela cheia de novo","Reintentar pantalla completa"],
   ["Starting up...","Iniciando…","Iniciando…"],
   ["Touch controls","Controles de toque","Controles táctiles"],
   ["Movement joystick; push to the edge to sprint","Controle de movimento; empurre até a borda para correr","Control de movimiento; llévalo al borde para correr"],
@@ -135,4 +137,5 @@ export const GAME_UI_COPY = [
   ["Follow Cam","Câmera de acompanhamento","Cámara de seguimiento"],
   ["Island Map (M)","Mapa da ilha (M)","Mapa de la isla (M)"],
   ["Movement stats","Dados de movimento","Datos de movimiento"],
+  ["New version! Refresh page...","Nova versão! Atualize a página...","¡Nueva versión! Actualiza la página..."],
 ];

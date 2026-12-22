@@ -94,6 +94,8 @@ export class NetClient {
     onChat,
     onChatHistory,
     onPlayerEvent,
+    onServerVersion,
+    onProtocolMismatch,
     onStatusChange,
     onAuthClosed,
     onLobbyRedirect,
@@ -117,6 +119,8 @@ export class NetClient {
     this.onChat = onChat || (() => {});
     this.onChatHistory = onChatHistory || (() => {});
     this.onPlayerEvent = onPlayerEvent || (() => {});
+    this.onServerVersion = onServerVersion || (() => {});
+    this.onProtocolMismatch = onProtocolMismatch || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
     this.state = NET_STATE.DISCONNECTED;
@@ -239,6 +243,9 @@ export class NetClient {
       if (msg.type === S2C.ERROR) {
         this._stopPingLoop();
         const detail = msg.message || msg.code || "server_error";
+        if (msg.code === "PROTOCOL_MISMATCH") {
+          this.onProtocolMismatch(msg);
+        }
         const lobbyCodes = new Set(["ROOM_FULL", "SERVER_BUSY", "INVALID_TICKET", "LEVEL_LOCKED"]);
         if (lobbyCodes.has(msg.code)) {
           this._clearResumeTimer();
@@ -290,6 +297,8 @@ export class NetClient {
         this.onChatHistory(msg.messages || []);
       } else if (msg.type === S2C.PLAYER_EVENT) {
         this.onPlayerEvent(msg);
+      } else if (msg.type === S2C.SERVER_VERSION) {
+        this.onServerVersion(msg);
       }
     });
 

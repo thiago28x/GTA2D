@@ -6,6 +6,21 @@ const COPY={
   title:["Hang out","Dar uma volta","Pasar el rato"],
   role:["Companion","Companhia","Compañía"],
   open:["Invite for a ride","Convidar pra dar uma volta","Invitar a dar una vuelta"],
+  street_only:["Only Kandy (Midnight Bar) and Peaches (Salty Parrot) can ride with you.",
+    "Só a Kandy (Midnight Bar) e a Peaches (Salty Parrot) podem ir com você.",
+    "Solo Kandy (Midnight Bar) y Peaches (Salty Parrot) pueden ir contigo."],
+  unsupported_car:["No passenger seat in this car. Try a Gulf, Corrala, or Countash.",
+    "Este carro não tem vaga pra passageira. Tente um Gulf, Corrala ou Countash.",
+    "Este auto no tiene asiento disponible para ella. Prueba un Gulf, Corrala o Countash."],
+  pull_over:["Slow down so she can get in.",
+    "Vá mais devagar pra ela entrar.", "Baja la velocidad para que pueda subir."],
+  reject_bike:["She won't ride on a bike.","Ela não vai de moto nem de bicicleta.","No quiere subir a una moto ni a una bicicleta."],
+  reject_beater:["She turned down this car. Try another ride.",
+    "Ela recusou esse carro. Tente outro.", "No quiso subir a este auto. Prueba con otro."],
+  reject_police:["She won't get in a police vehicle.",
+    "Ela não entra em carro de polícia.", "No quiere subir a un vehículo policial."],
+  reject_unusable:["She won't get in an unsafe or undriveable car.",
+    "Ela não entra num carro perigoso ou sem condições de rodar.", "No quiere subir a un auto peligroso o que no pueda circular."],
   ride:["Go for a ride","Dar uma volta","Dar una vuelta"],
   date_diner:["Drive to the diner together","Ir juntos de carro à lanchonete","Ir juntos en auto al restaurante"],
   meet_diner:["Meet at the diner","Encontrar na lanchonete","Verse en el restaurante"],
@@ -37,7 +52,8 @@ const COPY={
   unsafe:["Find a safe place to stop","Procure um lugar seguro pra parar","Busca un lugar seguro para parar"],
   near_venue:["Stop safely near the entrance","Pare em segurança perto da entrada","Para en un lugar seguro cerca de la entrada"],
   unavailable:["Not available right now","Indisponível no momento","No disponible en este momento"],
-  ride_unavailable:["Wait for her to wave and stop nearby","Espere ela acenar e pare perto","Espera que te haga señas y para cerca"],
+  ride_unavailable:["Pull up near her in a supported car.",
+    "Chegue perto dela num carro compatível.", "Acércate a ella en un auto compatible."],
   not_ready:["Take a ride together first","Deem uma volta juntos primeiro","Salgan a dar una vuelta primero"],
   cooldown:["Wait a little before inviting again","Espere um pouco antes de convidar de novo","Espera un poco antes de volver a invitar"],
   busy:["One moment…","Um momento…","Un momento…"],
@@ -86,7 +102,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
   function update(){
     const c=context();
     candidate=c.candidate ?? null;
-    if(state?.stage==="offer" && (!candidate || state.npcId!==candidate.wireId)) {
+    if(state?.stage==="offer" && (!candidate || candidate.problem || state.npcId!==candidate.wireId)) {
       state=null;signature="";
     }
     const near = !state?.spot || Math.hypot(c.position.x-state.spot.x,c.position.z-state.spot.z)<=state.spot.radius;
@@ -95,12 +111,24 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
     if(!shouldShow){panel.hidden=true;return;}
     panel.hidden=false;
     const distance=state?.target && !c.interior ? Math.round(Math.hypot(c.position.x-state.target.x,c.position.z-state.target.z)) : null;
-    const key=String(state?.messageId ?? state?.id ?? "")+"|"+candidate?.wireId+"|"+near+"|"+distance+"|"+i18n()+"|"+dismissed;
+    const key=String(state?.messageId ?? state?.id ?? "")+"|"+candidate?.id+"|"+candidate?.problem+"|"+near+"|"+distance+"|"+i18n()+"|"+dismissed;
     if(key===signature)return;
     signature=key;panel.replaceChildren();
     if(!active){
-      panel.append(button((companionProfile(candidate?.companionId)?.name || "")+" · "+companionText("open"),
-        ()=>action("options"),true));
+      const name = companionProfile(candidate.companionId)?.name;
+      if (candidate.problem) {
+        if (name) {
+          const label = document.createElement("strong");
+          label.textContent = name;
+          panel.append(label);
+        }
+        const note = document.createElement("p");
+        note.textContent = companionText(candidate.problem);
+        panel.append(note);
+      } else {
+        panel.append(button((c.touch ? "" : "[E] ") + name + " · " + companionText("open"),
+          ()=>action("options"),true));
+      }
       return;
     }
     if(dismissed===state.stage){
@@ -156,7 +184,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
     contextual(){
       const c=context();
       if(!c.canUse) return false;
-      if (!state && c.candidate) {candidate=c.candidate;action("options");return true;}
+      if (!state && c.candidate && !c.candidate.problem) {candidate=c.candidate;action("options");return true;}
       if(state?.stage==="offer" && c.candidate){if(dismissed){dismissed=null;signature="";update();} panel.querySelector(".companion-primary")?.focus();return true;}
       if(c.interior && state?.spot && distanceToSpot(c,state) && (state.actions?.length??0)>0){
         dismissed=null;signature="";update();panel.querySelector(".companion-primary")?.focus();return true;

@@ -44,6 +44,30 @@ export function mountLandscapeGame(view = window) {
   return true;
 }
 
+// Fullscreen the outer document so the rotated frame keeps its dimensions.
+export function setupLoadingFullscreen(button, retryLabel, view = window) {
+  const page = gamePage(view);
+  if (page === view) return;
+  const doc = page.document;
+  const root = doc.documentElement;
+  const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
+  if (!request || (doc.fullscreenEnabled ?? doc.webkitFullscreenEnabled) === false ||
+      doc.fullscreenElement || doc.webkitFullscreenElement || page.matchMedia("(display-mode: fullscreen)").matches) return;
+
+  button.hidden = false;
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      await request.call(root);
+      button.hidden = true;
+      if (page.innerHeight > page.innerWidth) tryNativeLandscape(page.screen.orientation);
+    } catch {
+      button.querySelector("span").textContent = retryLabel;
+      button.disabled = false;
+    }
+  };
+}
+
 async function tryNativeLandscape(orientation) {
   try {
     await orientation?.lock?.("landscape");

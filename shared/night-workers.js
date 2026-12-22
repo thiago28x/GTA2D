@@ -223,6 +223,12 @@ export const NIGHT_WORKER_LINES = Object.freeze({
     "Call a tow truck, not me.",
     "I have standards—and working AC.",
   ]),
+  rejectUnusable: Object.freeze([
+    "That car can't take us anywhere. Bring one that runs.",
+  ]),
+  rejectUnsupported: Object.freeze([
+    "Not that ride, honey. Bring a car I can ride in.",
+  ]),
   rejectPolice: Object.freeze([
     "Uh-uh, officer. Just waiting for my ride.",
     "Wrong girl, badge. Keep rolling.",
@@ -272,6 +278,8 @@ export function lineBankForReaction(verdict, reason) {
   if (reason === "on_foot") return NIGHT_WORKER_LINES.rejectOnFoot;
   if (reason === "bike") return NIGHT_WORKER_LINES.rejectBike;
   if (reason === "police") return NIGHT_WORKER_LINES.rejectPolice;
+  if (reason === "unusable") return NIGHT_WORKER_LINES.rejectUnusable;
+  if (reason === "unsupported_car") return NIGHT_WORKER_LINES.rejectUnsupported;
   return NIGHT_WORKER_LINES.rejectBeater;
 }
 
@@ -283,25 +291,20 @@ export function classifyClientVehicle(vehicle) {
   const category = spec?.category ?? catalogSpec?.category ?? vehicle.category ?? "";
   const price = Number(spec?.price ?? catalogSpec?.price);
 
+  const hp = vehicle.damage?.hp ?? vehicle.hp;
+  // A driveable car can have dents, low health, or smoke without being a beater.
+  if (vehicle.engineLocked || vehicle.sinking || vehicle.damage?.exploded ||
+    ["wrecked", "sinking"].includes(vehicle.state) ||
+    ["wrecked", "burning"].includes(vehicle.damage?.stage) ||
+    (Number.isFinite(hp) && hp <= 0)) return { class: "unusable", modelId };
+
   if (isPoliceVehicle(modelId) || category === "emergency") {
     return { class: "police", modelId };
   }
   if (category === "bicycle" || category === "motorcycle" || BIKE_VEHICLE_IDS.has(modelId)) {
     return { class: "bike", modelId };
   }
-  const hp = Number(vehicle.hp);
-  const maxHp = Number(vehicle.maxHp ?? spec?.maxHp ?? catalogSpec?.maxHp);
-  const badlyDamaged =
-    vehicle.damage?.stage === "smoking" ||
-    vehicle.damage?.stage === "burning" ||
-    vehicle.damage?.exploded ||
-    (Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0 && hp / maxHp < 0.35);
-
-  if (
-    badlyDamaged ||
-    BEATER_VEHICLE_IDS.has(modelId) ||
-    (Number.isFinite(price) && price > 0 && price <= 2500)
-  ) {
+  if (BEATER_VEHICLE_IDS.has(modelId) || (Number.isFinite(price) && price > 0 && price <= 2500)) {
     return { class: "beater", modelId };
   }
   if (LUXURY_CATEGORIES.has(category) || (Number.isFinite(price) && price >= 30000)) {
@@ -314,7 +317,8 @@ export function evaluateNightWorkerApproach(observer) {
   const vehicle = observer?.vehicle ?? null;
   if (!vehicle) return { verdict: "reject", reason: "on_foot" };
   const { class: vehicleClass } = classifyClientVehicle(vehicle);
-  if (vehicleClass === "bike" || vehicleClass === "beater" || vehicleClass === "police") {
+  if (vehicleClass === "bike" || vehicleClass === "beater" || vehicleClass === "police" ||
+    vehicleClass === "unusable") {
     return { verdict: "reject", reason: vehicleClass };
   }
   if (vehicleClass === "luxury") return { verdict: "accept", reason: "luxury" };

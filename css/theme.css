@@ -228,6 +228,32 @@ body.th-game #loadingProgressFill {
 body.th-game #loadingScreen.error #loadingProgressFill { background: var(--th-red); }
 body.th-game .loading-meta { color: var(--th-cream); font-weight: 700; }
 body.th-game #loadingPercent { color: var(--th-yellow); font-weight: 900; }
+body.th-game #loadingFullscreen:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 22px;
+  padding: 10px 20px;
+  clip-path: none;
+  border: 2px solid var(--th-ink);
+  border-radius: 10px;
+  box-shadow: 0 5px var(--th-ink), inset 0 3px #ffe88c;
+  background: var(--th-yellow);
+  color: var(--th-ink);
+  font: italic 900 15px var(--th-display);
+  touch-action: manipulation;
+  transform: none;
+}
+body.th-game #loadingFullscreen:not([hidden]):active {
+  transform: translateY(4px);
+  box-shadow: 0 1px var(--th-ink);
+}
+@media (max-height: 340px) {
+  body.th-game .loading-title { font-size: 38px; }
+  body.th-game .loading-track { margin-top: 18px; }
+}
 
 /* --- HUD vitals: chunky outlined money / health / XP --- */
 body.th-game .hud-money {
@@ -1140,9 +1166,37 @@ body.th-game.touch-device .hud-right-stack {
   right: max(var(--hud-edge), env(safe-area-inset-right));
   bottom: max(var(--hud-edge), env(safe-area-inset-bottom));
   gap: var(--hud-gap);
+  z-index: 19;
 }
-body.th-game.touch-device .hud-bottom-right { padding: var(--hud-pad) var(--hud-pad) var(--hud-pad-sm); }
+body.th-game.touch-device .hud-bottom-right {
+  position: fixed;
+  top: 32%;
+  right: max(var(--hud-edge), env(safe-area-inset-right));
+  padding: 3px 7px;
+  gap: 2px;
+}
+body.th-game .weapon-hud-icon { display: none; }
+body.th-game.touch-device .weapon-hud-ammo { display: none; }
+body.th-game.touch-device .weapon-hud-icon { display: flex; align-items: center; }
+body.th-game.touch-device .weapon-hud-icon svg { width: 22px; height: 18px; }
+body.th-game.touch-device .weapon-hud-slots.compact .compact-hidden { display: none; }
+body.th-game.touch-device .weapon-hud-reload:not(.active) { display: none; }
+body.th-game.touch-device .weapon-hud-top { align-items: flex-start; }
+body.th-game.touch-device .hud-bottom-right:has(.weapon-hud-slots.compact) {
+  box-sizing: border-box;
+  height: 48px;
+}
+body.th-game.touch-device .weapon-hud-slots { flex: 1; gap: 1px; }
+body.th-game.touch-device .weapon-hud-slot {
+  padding: 0;
+  font-size: 11px;
+  clip-path: none;
+  touch-action: manipulation;
+}
 body.th-game.touch-device .vehicle-hud { padding: var(--hud-pad-sm) var(--hud-pad); }
+body.th-game.touch-device #vehicleHud,
+body.th-game.touch-device #districtHud,
+body.th-game.touch-device .hud-xp { display: none; }
 body.th-game.touch-device .mission-hud { padding: var(--hud-pad-sm) var(--hud-pad); gap: 2px 8px; }
 body.th-game.touch-device .chat-window {
   left: max(var(--hud-edge), env(safe-area-inset-left));
@@ -1242,6 +1296,13 @@ body.th-game .mobile-tool-row > span {
   color: var(--th-cream);
   font-weight: 900;
   text-shadow: 1px 1px 0 var(--th-ink);
+}
+body.th-game .mobile-tool-row .mobile-control-button {
+  clip-path: none;
+  min-width: 42px;
+  min-height: 34px;
+  padding: 4px 7px;
+  transform: skewX(-7deg);
 }
 body.th-game .mobile-aim-reticle {
   border: 2px solid var(--th-pink);
@@ -1883,8 +1944,8 @@ body.th-game.touch-device .hud-money { font-size: 22px; }
 body.th-game.touch-device .hud-hp-track { width: 128px; height: 14px; }
 body.th-game.touch-device .hud-armor-track { width: 128px; }
 body.th-game.touch-device .mobile-tool-row {
-  top: max(6px, env(safe-area-inset-top));
-  right: calc(166px + env(safe-area-inset-right, 0px));
+  top: calc(32% - 56px);
+  right: max(var(--hud-edge), env(safe-area-inset-right));
 }
 body.th-game.touch-device .hud-bottom-right,
 body.th-game.touch-device .hud-bottom-left {
@@ -2416,7 +2477,7 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
   position: fixed;
   z-index: 47;
   left: calc(16px + env(safe-area-inset-left));
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(184px + env(safe-area-inset-bottom));
   width: min(330px, 90vw);
   max-height: min(410px, 54vh);
   overflow: auto;

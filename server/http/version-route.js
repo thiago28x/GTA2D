@@ -51,5 +51,5 @@ export function createVersionRoute(root) {
     }
     return Response.json(version, { headers });
   }
-  return Object.freeze(Object.assign(handle, { commit }));
+  return Object.freeze(Object.assign(handle, { commit, release: version.release }));
 }

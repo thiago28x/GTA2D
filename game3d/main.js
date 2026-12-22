@@ -39,6 +39,7 @@ import {
 } from "./graphics-quality.js";
 import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
+import { mountVersionBanner } from "./version-banner.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
@@ -75,9 +76,10 @@ import {
   interiorColliders,
 } from "../shared/interiors.js";
 import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
-import { COMPANION_EVENT, getCompanionSeat } from "../shared/companions.js";
+import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
+import { TurnMarkers } from "./turn-markers.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
@@ -124,7 +126,7 @@ import {
   isMeleeWeapon,
   resolveExplosion,
 } from "../shared/weapons.js";
-import { WeaponWheelUI } from "./weapon-wheel.js";
+import { WeaponWheelUI, WEAPON_ICONS } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
 import { SkidmarkManager } from "./skidmarks.js";
 import { FoamWashVfx } from "./foam-wash-vfx.js";
@@ -167,6 +169,10 @@ const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
+const versionBanner = mountVersionBanner(document.getElementById("versionBanner"), {
+  initialRelease: gameConfig.release ?? null,
+  onReload: () => gamePage().location.reload(),
+});
 
 const serverVersionEl = document.getElementById("server-version");
 if (serverVersionEl) {
@@ -1015,7 +1021,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
   return true;
 }
 const missionNav = new MissionNav();
-const routeChevron = new RouteChevron();
+const routeChevron = new RouteChevron(t("NOW"));
+const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
@@ -1036,10 +1043,30 @@ const companionUi = createCompanionUi({
     const canUse=net.isOnline && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
       !shopMenu.open && !pendingInteriorExit && !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn;
     const car=player.isInVehicle && player.vehicle;
-    const candidate=canUse && !interiorState && car && Math.abs(car.speed||0)<=.75 && getCompanionSeat(car.carId)
-      ? policeView.people.filter(n=>n.companionId && !n.companionBusy && !n.dead && n.pose==="beckon" &&
-        Math.hypot(n.x-car.x,n.z-car.z)<=7.5).sort((a,b)=>Math.hypot(a.x-car.x,a.z-car.z)-Math.hypot(b.x-car.x,b.z-car.z))[0] : null;
-    return {canUse,position:player,interior:interiorState,candidate};
+    let candidate = null;
+    if (canUse && !interiorState && car) {
+      let priority = Infinity, nearest = Infinity;
+      let carProblem;
+      for (const n of policeView.people) {
+        if (n.dead || (n.pose !== "beckon" && n.pose !== "reject")) continue;
+        const dist = Math.hypot(n.x-car.x,n.z-car.z);
+        if (dist > COMPANION_PICKUP.radius) continue;
+        carProblem ??= companionCarProblem(car,regionMap) ?? false;
+        let problem = null;
+        if (n.companionBusy) problem = "unavailable";
+        else if (!n.companionId && n.pose === "beckon") problem = "street_only";
+        else if (carProblem) problem = carProblem;
+        else if (!n.companionId || n.pose !== "beckon") continue;
+        else if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed) problem = "pull_over";
+        const rank = !problem ? 0 : n.companionId ? 1 : 2;
+        if (rank < priority || (rank === priority && dist < nearest)) {
+          candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, problem};
+          priority = rank;
+          nearest = dist;
+        }
+      }
+    }
+    return {canUse,position:player,interior:interiorState,candidate,touch:isTouchDevice};
   },
   showLine(msg,text){
     if (!settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
@@ -1079,17 +1106,21 @@ let wakeContacts = [];
 const npcUi = new NpcUI({
   contactsList: document.getElementById("contactsList"),
   onStoryClosed: () => syncDocksidePhone(missionState),
+  // Starting a conversation closes the phone panel: dialogue and phone
+  // never share the screen (Thiago, 2026-12-22).
+  onDialogueOpen: () => docksidePhone.closeForDialogue(),
 });
 const docksidePhone = createDocksidePhone({
   onNewMessage: () => {
-    if (sfxVolume <= 0) return;
+    // Silent while an NPC dialogue is open; the offer pops after it closes.
+    if (sfxVolume <= 0 || npcUi.dialogueOpen) return;
     missionMessageSound.volume = sfxVolume;
     missionMessageSound.currentTime = 0;
     missionMessageSound.play().catch(() => {});
   },
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
   missionAction: (action, missionId) => net.sendMissionAction(action, missionId),
-  canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !missionState?.travisScene && !paintGarage?.active,
+  canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
   canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,
   beforeReplay: inLocalStoryPlaytest ? async () => {
@@ -1330,7 +1361,10 @@ function talkToNearestNpc() {
   if (!npc) return talkToAmbientNpc();
   if (inDocksidePlaytest && npc.npcId === DOCKSIDE_NPC
       && (!inWakeUpBroke || missionState?.wakeUpBroke?.completed)) {
-    docksidePhone.show();
+    // During the mission the conversation is proximity-driven; pressing
+    // talk must never activate the phone over Redban (Thiago, 2026-12-22).
+    // Before the mission starts, talking to him opens the phone offer.
+    if (missionState?.run?.status !== "active" && !npcUi.dialogueOpen) docksidePhone.show();
     return true;
   }
   return net.sendNpcAction("talk", npc.npcId);
@@ -1668,6 +1702,7 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    versionBanner.observe(msg.serverRelease);
     companionUi.reset();
     worldVehicles.motionClock.reset(msg.tickRate);
     pickupWorld.syncPoliceDrops([]);
@@ -1735,6 +1770,12 @@ const net = new NetClient({
     }
     if (firstWelcome) markSpawnSettled("server");
     updateStatsHud();
+  },
+  onServerVersion(msg) {
+    versionBanner.observe(msg.serverRelease);
+  },
+  onProtocolMismatch(msg) {
+    versionBanner.show(msg.serverRelease);
   },
   onSnapshot(msg, pendingInputs) {
     const receivedAt = performance.now();
@@ -3664,6 +3705,15 @@ if (weaponSlotsEl) {
 function updateWeaponHud() {
   const weapon = WEAPONS_BY_ID[loadout.selected];
   const ammo = getAmmo(loadout, loadout.selected);
+  const ownedWeapons = WEAPONS.filter((entry) => loadout.weapons[entry.id]);
+  const compactSlots = new Set(ownedWeapons.map((entry) => entry.id));
+  for (const entry of WEAPONS) {
+    if (compactSlots.size >= 5) break;
+    compactSlots.add(entry.id);
+  }
+  weaponSlotsEl?.classList.toggle("compact", ownedWeapons.length <= 5);
+  const weaponIcon = document.getElementById("weaponHudIcon");
+  if (weaponIcon && weapon) weaponIcon.innerHTML = WEAPON_ICONS[weapon.id] || "";
   if (weaponNameEl && weapon) {
     weaponNameEl.textContent = t(weapon.name);
   }
@@ -3676,6 +3726,7 @@ function updateWeaponHud() {
   }
   for (const [id, btn] of weaponSlotButtons.entries()) {
     btn.disabled = !loadout.weapons[id];
+    btn.classList.toggle("compact-hidden", !compactSlots.has(id));
     btn.classList.toggle("active", id === loadout.selected);
   }
   if (weaponReloadBarEl && weaponReloadFillEl) {
@@ -5379,6 +5430,23 @@ function tick(now) {
   if (!skipDraw) {
     if (lastDrawAt && now - lastDrawAt > (graphicsQuality.target === 30 ? 1600 / 30 : 1000 / 30)) longFrameCount++;
     lastDrawAt = now;
+    const navDestination = mapWaypoint ?? getEffectiveMissionObjective() ?? companionUi.destination;
+    const showRoute = !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination &&
+      !cinematic && !document.body.classList.contains("game-ui-hidden");
+    const navRoute = showRoute
+      ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
+      : null;
+    const cue = routeChevron.update({
+      dt,
+      roadStart: missionNav.cached?.roadStart,
+      route: navRoute,
+      x: player.x,
+      z: player.z,
+      speed: player.isInVehicle ? (player.vehicle?.speed || 0) : (player.speed || 0),
+      azimuth: renderer.azimuth,
+      onFoot: !player.isInVehicle,
+    });
+    turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" ? cue?.turn : null, player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
     if (activeShadowMode === "contact") {
       if (interiorState || renderer.mode === "overview") contactShadows.hide();
@@ -5421,20 +5489,6 @@ function tick(now) {
     const storyObjective=getEffectiveMissionObjective();
     companionMarker.update(!interiorState && !mapWaypoint && !missionState?.run?.objective && companionDestination
       ? {objective:{...companionDestination,radius:1.5,kind:"reach",role:"dropoff"}} : null);
-    const navDestination = mapWaypoint ?? storyObjective ?? companionDestination;
-    const navRoute = !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
-      ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
-      : null;
-    routeChevron.update({
-      dt,
-      visible: Boolean(navRoute),
-      route: navRoute,
-      x: player.x,
-      z: player.z,
-      speed: player.isInVehicle ? (player.vehicle?.speed || 0) : (player.speed || 0),
-      azimuth: renderer.azimuth,
-      onFoot: !player.isInVehicle,
-    });
   }
 }
 

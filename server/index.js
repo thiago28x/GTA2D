@@ -229,8 +229,11 @@ const SOCKET_STATE = {
 export async function createGameServer(overrides = {}) {
   const config = { ...loadConfig(), ...overrides };
   const localDev = overrides.localDev;
-  const gameAssetRoot = !localDev && !config.devMode && serverVersion.commit
-    ? "/game-ui/" + serverVersion.commit : null;
+  const activeVersion = overrides.serverVersion || serverVersion;
+  const productionRelease = !localDev && !config.devMode && /^v[1-9][0-9]*$/.test(activeVersion.release || "")
+    ? activeVersion.release : null;
+  const gameAssetRoot = !localDev && !config.devMode && activeVersion.commit
+    ? "/game-ui/" + activeVersion.commit : null;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
   const serverInstanceId = `srv_${crypto.randomUUID()}`;
@@ -775,7 +778,7 @@ export async function createGameServer(overrides = {}) {
         }
       }
 
-      if (url.pathname === "/version") return serverVersion(req.method, cors);
+      if (url.pathname === "/version") return activeVersion(req.method, cors);
 
       if (url.pathname === "/health") {
         const defaultStats = room.getStats();
@@ -920,7 +923,7 @@ export async function createGameServer(overrides = {}) {
         // The admin shell uses a release-specific path so browser and CDN
         // caches cannot reuse JavaScript from a previous running release.
         if (relPath.startsWith("/admin-ui/")) {
-          if (!serverVersion.commit || relPath !== "/admin-ui/" + serverVersion.commit + "/admin.js") {
+          if (!activeVersion.commit || relPath !== "/admin-ui/" + activeVersion.commit + "/admin.js") {
             return new Response("Not Found", { status: 404 });
           }
           relPath = "/admin.js";
@@ -959,8 +962,8 @@ export async function createGameServer(overrides = {}) {
         if (localAutoShop || localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType);
         if (await file.exists()) {
             let html = await file.text();
-            if (relPath === "/admin.html" && serverVersion.commit) {
-              html = html.replace('src="admin.js"', 'src="/admin-ui/' + serverVersion.commit + '/admin.js"');
+            if (relPath === "/admin.html" && activeVersion.commit) {
+              html = html.replace('src="admin.js"', 'src="/admin-ui/' + activeVersion.commit + '/admin.js"');
             }
             if (relPath === "/game.html" && gameAssetRoot) {
               // Both the unversioned source and old release templates resolve
@@ -978,6 +981,7 @@ export async function createGameServer(overrides = {}) {
               devMode: config.devMode,
               apiUrl: resolvePublicOrigin(req, url, config),
               lang: acceptLanguage(req),
+              ...(productionRelease ? { release: productionRelease } : {}),
               ...(relPath === "/admin.html" ? { localAdmin: isDirectLocalRequest(req, srv) } : {}),
               ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
               ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
@@ -1116,7 +1120,12 @@ export async function createGameServer(overrides = {}) {
           if (ws.data.state !== SOCKET_STATE.HANDSHAKING) return;
           if (msg.protocol !== undefined && Number(msg.protocol) !== PROTOCOL_VERSION) {
             ws.data.state = SOCKET_STATE.CLOSING;
-            ws.send(encodeMessage({ type: S2C.ERROR, code: "PROTOCOL_MISMATCH", message: `Expected protocol v${PROTOCOL_VERSION}.` }));
+            ws.send(encodeMessage({
+              type: S2C.ERROR,
+              code: "PROTOCOL_MISMATCH",
+              message: `Expected protocol v${PROTOCOL_VERSION}.`,
+              ...(productionRelease ? { serverRelease: productionRelease } : {}),
+            }));
             ws.close(1008, "protocol_mismatch");
             return;
           }
@@ -1265,7 +1274,9 @@ export async function createGameServer(overrides = {}) {
             console.warn("[analytics] startPlaySession failed:", e.message);
             return null;
           });
-          ws.send(encodeMessage(res.welcomePayload));
+          ws.send(encodeMessage(
+            productionRelease ? { ...res.welcomePayload, serverRelease: productionRelease } : res.welcomePayload
+          ));
           // Replay recent global chat history (not gated on the first frame).
           store.listChatMessages(50)
             .then((messages) => {

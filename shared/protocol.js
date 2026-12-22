@@ -56,6 +56,7 @@ export const S2C = {
   CHAT_HISTORY: "chat_history",
   PLAYER_EVENT: "player_event",
   SHOP_RESULT: "shop_result",
+  SERVER_VERSION: "server_version",
 };
 
 export const PLAYER_MODE = {
