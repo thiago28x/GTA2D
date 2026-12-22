@@ -1097,6 +1097,57 @@ body.th-game .npc-dialogue-close:hover { background: var(--th-red); color: #fff;
   body.th-game .npc-dialogue-name { font-size: 15px; left: 14px; }
 }
 
+/* MOBILE SPACING RULE (Thiago, 2026-12-22): under the mobile flag
+   (body.touch-device) HUD panels always use MINIMUM margins and paddings —
+   screen space is scarce, boxes hug their content, no wasted empty areas.
+   Desktop (no touch-device) is untouched and stays pixel-identical.
+   New mobile HUD UI must use these variables instead of inventing spacing. */
+body.th-game.touch-device {
+  --hud-edge: 6px;      /* panel distance from the screen edge */
+  --hud-pad: 6px;       /* panel internal padding */
+  --hud-pad-sm: 4px;    /* tight internal padding (bars, rows) */
+  --hud-gap: 6px;       /* gap between elements inside/around panels */
+}
+body.th-game.touch-device .npc-dialogue {
+  width: calc(100vw - (var(--hud-edge) * 2));
+  bottom: max(var(--hud-edge), env(safe-area-inset-bottom));
+  gap: 8px;
+  padding: 12px var(--hud-pad) var(--hud-pad);
+  font-size: 14px;
+}
+body.th-game.touch-device .npc-dialogue::after { right: 8px; bottom: 6px; }
+body.th-game.touch-device .npc-dialogue .npc-portrait {
+  width: 56px;
+  height: 56px;
+  border-width: 3px;
+}
+body.th-game.touch-device .npc-dialogue-name {
+  top: -15px;
+  left: 8px;
+  padding: 6px 10px 2px;
+  font-size: 15px;
+}
+body.th-game.touch-device .npc-dialogue-body p {
+  margin-top: 4px;
+  line-height: 1.35;
+  padding-right: 18px;
+}
+body.th-game.touch-device .npc-dialogue-close { width: 24px; height: 24px; font-size: 15px; }
+body.th-game.touch-device .hud-right-stack {
+  right: max(var(--hud-edge), env(safe-area-inset-right));
+  bottom: max(var(--hud-edge), env(safe-area-inset-bottom));
+  gap: var(--hud-gap);
+}
+body.th-game.touch-device .hud-bottom-right { padding: var(--hud-pad) var(--hud-pad) var(--hud-pad-sm); }
+body.th-game.touch-device .vehicle-hud { padding: var(--hud-pad-sm) var(--hud-pad); }
+body.th-game.touch-device .mission-hud { padding: var(--hud-pad-sm) var(--hud-pad); gap: 2px 8px; }
+body.th-game.touch-device .chat-window {
+  left: max(var(--hud-edge), env(safe-area-inset-left));
+  width: min(330px, calc(100vw - (var(--hud-edge) * 2)));
+}
+body.th-game.touch-device .chat-header { padding: var(--hud-pad-sm) var(--hud-pad); }
+body.th-game.touch-device .chat-messages { padding: var(--hud-pad); gap: 2px; }
+
 /* --- crime popups + level-up toast --- */
 .crime-popup {
   font-family: var(--th-display);
