@@ -49,13 +49,17 @@ Climb either exterior staircase and enter at the upstairs sliding door. Only the
 
 ### Travis’s 70s Motorhome
 
-Open [Models → Story homes → Travis’s 70s Motorhome](../models.html#travis_motorhome_70s) or [play offline](../game.html?offline=1&interior=travis_motorhome_70s). On the story map, use the yard-side steps on the upgraded motorhome. The ordinary sandbox's older double-wide and other trailers don't receive this room. The room is a walk-through, not a second Travis NPC, mission trigger or vehicle. The door position shares the exterior scale and stair location; the opening's crash face is unchanged.
+Open [Models → Story homes → Travis’s 70s Motorhome](../models.html#travis_motorhome_70s) or [play offline](../game.html?offline=1&interior=travis_motorhome_70s). On Vice Key, use the yard-side steps of Travis’s motorhome. The sandbox and story version share the same placement. Generic trailers don’t receive this room. The room is a walk-through, not a second Travis NPC, mission trigger or vehicle. The door position shares the exterior scale and stair location; the opening's crash face is unchanged.
+
+### Map Editor links
+
+Select the exterior, then open **Selection → Building interior** to see its automatic link or current override and preview the linked room in Models. **Use exterior default** removes a saved override. Model-specific rooms only appear as choices for their matching shells; detailed variants share the base preset’s room. The automatic link takes effect as soon as that exterior is placed, with no manual interior assignment.
 
 ### Middle Class ground floors
 
 In Models, open **Interiors → Middle-class homes**, or use **View Ground-Floor Interior** from the exterior. For example, try [Buttonwood Bend](../models.html#buttonwood_bend) with its angled two-bay garage or [Suncoast Lanai Court](../models.html#suncoast_lanai_court) with its screened wing. Placed copies have a short-range marker at the real front entry. These are walk-through visits, not owned or purchasable properties. Cars stay outdoors. Original one-bay garages and the Coastal Bungalow’s open carport are not turned into two-bay garages; cottages without garages stay that way. No upper floors are generated.
 
-- [Home plans](../shared/home-interior-plans.js) are keyed by the exact building preset key. The eight Florida suburban floor envelopes share the exterior’s part geometry, including angled garage wings. Author room divisions and placements there; player collision uses the same partitions and prop dimensions as the visual scene.
+- [Home plans](../shared/home-interior-plans.js) are keyed by the exact building preset key. The Florida suburban floor envelopes share the exterior’s part geometry, including angled garage wings. Author room divisions and placements there; player collision uses the same partitions and prop dimensions as the visual scene.
 - [Home prop catalog](../shared/home-prop-catalog.js) defines versioned IDs, category, default dimensions, solidity, and optional local light output. Place a prop by `type`, `x`, `z` and optional `heading`, color, size or height offset. Share catalog IDs rather than copying geometry into each room. The [furniture](../game3d/home-furniture.js) and [utility](../game3d/home-utility-props.js) renderers own the visuals.
 - [Home rendering](../game3d/home-interior.js) bakes bounce from small fixture lights into local surfaces. Keep light pools isolated, provide enough contrast to read doors, and don't use a bright ambient boost to compensate for an underlit room.
 - Run `bun test server/test/home-interiors.test.js` after moving a door, partition or solid furnishing. Walk the real route in-game and inspect a 2px cutaway screenshot before publishing visual changes.

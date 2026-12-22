@@ -4,7 +4,7 @@ import { createStore } from "../db/store.js";
 import { GameRoom } from "../../shared/room.js";
 import { getNpc, NPC_TIER } from "../../shared/npc-registry.js";
 import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
-import { INTERIOR_TYPES, interiorRoom, SHOP_COUNTER, STOCKROOM } from "../../shared/interiors.js";
+import { INTERIOR_TYPES, isHomeInterior, interiorRoom, SHOP_COUNTER, STOCKROOM } from "../../shared/interiors.js";
 import { guestLines, interactionAt, routinePose } from "../../shared/interior-life.js";
 import { createVisit } from "../../shared/interior-service.js";
 import { canPlayerMoveTo } from "../../shared/player-physics.js";
@@ -14,7 +14,8 @@ async function session(type) {
   const store = createStore();
   await store.init();
   const building = {id:"shop", interior:{enabled:true,type}, x:0,z:0,rotY:0,bodyHalfW:5,bodyHalfD:3};
-  if (type === "jake_blue_stilt") Object.assign(building,{presetKey:type,platformFloorY:2.71});
+  if (isHomeInterior(type) || type === "gatorGals") building.presetKey = type;
+  if (type === "jake_blue_stilt") building.platformFloorY = 2.71;
   const room = new GameRoom({store, trafficCount:0, colliders:[], buildingAnchors:[
     building,
   ]});

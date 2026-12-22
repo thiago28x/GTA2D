@@ -17871,7 +17871,7 @@
     {
       "id": "vk-lot-3",
       "source": "added",
-      "name": "Travis's Trailer",
+      "name": "Travis’s 70s Motorhome",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -17889,7 +17889,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:detailed_trailer_double_wide",
+      "assetType": "house:travis_motorhome_70s",
       "seed": 6203
     },
     {

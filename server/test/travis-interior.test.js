@@ -11,8 +11,8 @@ import { TRAVIS_INTERIOR, TRAVIS_MOTORHOME_ENTRY, TRAVIS_MOTORHOME_PRESET, TRAVI
 import { WAKE_TRAILER_ID } from "../../shared/wake-up-broke.js";
 
 const base = normalizeIslandMap(rawMap,"vice-key-1");
-test("only the upgraded Travis trailer has the motorhome room, aligned with its scaled yard-side steps",()=>{
-  const map=withTravisOpeningAssets(base);
+test("the canonical Travis motorhome and story share the same scaled yard-side entrance",()=>{
+  const map=base;
   const {buildingAnchors,colliders}=buildIslandStaticLayout({map});
   const anchor=buildingAnchors.find(a=>a.id===WAKE_TRAILER_ID);
   const door=deriveDoors([anchor])[0];
@@ -23,7 +23,9 @@ test("only the upgraded Travis trailer has the motorhome room, aligned with its 
   expect(dx*Math.sin(t)+dz*Math.cos(t)).toBeCloseTo(TRAVIS_MOTORHOME_ENTRY.approachZ*scale+.72);
   expect(canPlayerMoveTo(door.x,door.z,colliders,[],undefined,undefined,{map})).toBe(true);
   expect(interiorTypeForAnchor({...anchor,interior:{enabled:false}})).toBeNull();
-  expect(deriveDoors(buildIslandStaticLayout({map:base}).buildingAnchors).some(d=>d.type===TRAVIS_MOTORHOME_PRESET)).toBe(false);
+  const story = withTravisOpeningAssets(base);
+  expect(deriveDoors(buildIslandStaticLayout({map:story}).buildingAnchors).find(d=>d.doorId===door.doorId)).toEqual(door);
+  expect(interiorTypeForAnchor({...anchor,presetKey:"trailer_double_wide"})).toBeNull();
 });
 
 test("the grime does not stop players from walking the full length of the trailer",()=>{

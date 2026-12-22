@@ -286,12 +286,21 @@ export function hasEnterableSign(signText) {
 
 /**
  * Which interior (if any) a building anchor opens. An authored override
- * comes first. Without one, trailers and mobile homes remain decoration.
+ * comes first if it fits the exterior. Generic trailers/mobile homes have
+ * no automatic interior.
  */
+export function canLinkInteriorType(anchor,type) {
+  if (!anchor || !Object.hasOwn(INTERIOR_TYPES,type)) return false;
+  if (type === JAKE_STILT_PRESET) return anchor.presetKey === type && anchor.platformFloorY > 0;
+  if (type === "gatorGals" || isHomeInterior(type)) return anchor.presetKey === type;
+  return true;
+}
+
 export function interiorTypeForAnchor(anchor) {
   if (!anchor) return null;
   const override = normalizeInteriorConfig(anchor.interior);
-  if (override) return override.enabled ? override.type : null;
+  if (override?.enabled === false) return null;
+  if (override && canLinkInteriorType(anchor,override.type)) return override.type;
   if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
   if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
@@ -395,9 +404,6 @@ export function deriveDoors(buildingAnchors = []) {
   for (const anchor of buildingAnchors) {
     const type = interiorTypeForAnchor(anchor);
     if (!type) continue;
-    // A Jake room can be previewed in Models, but a street door needs a
-    // genuine upstairs platform. A mismatched editor override opens no door.
-    if (type === JAKE_STILT_PRESET && !(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0)) continue;
     const point = doorPointForAnchor(anchor);
     doors.push({
       doorId: `door:${anchor.id}`,

@@ -666,7 +666,8 @@ export function recipeSignText(recipe) {
   );
 }
 
-function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz, interior }) {
+export function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale,
+    sz = getApproxBuildingSize(recipe,scale), interior }) {
   return {
     id,
     presetKey: presetKey ?? PRESET_KEY_BY_RECIPE.get(recipe) ?? null,
@@ -715,6 +716,34 @@ export function getAssetApproxSize(assetType, seed = 1, scale = 1.0, shopMassing
     presetKey: PRESETS[key] ? key : null,
     category: recipe?.category || null,
     signText: recipeSignText(recipe),
+  };
+}
+
+// Used by runtime layout and the editor's selection inspector. Detailed
+// aliases, model dimensions, and raised approach height resolve identically.
+export function authoredBuildingAnchor(entry, sz = getAssetApproxSize(entry.assetType,entry.seed,
+  Number(entry.scale) || 1,entry.shopMassing)) {
+  if (!entry.assetType?.startsWith("house:") || sz.isFlat) return null;
+  const x=Number(entry.pos?.[0]) || 0,z=Number(entry.pos?.[2]) || 0;
+  const rotY=Number(entry.rotY) || 0,scale=Number(entry.scale) || 1;
+  return {
+    id: entry.id,
+    assetType: entry.assetType,
+    presetKey: sz.presetKey ?? null,
+    category: sz.category ?? null,
+    archetype: sz.archetype || "bungalow",
+    signText: sz.signText ?? null,
+    ...(entry.interior ? { interior: entry.interior } : {}),
+    x,
+    z,
+    rotY,
+    scale,
+    radiusX: sz.radiusX,
+    radiusZ: sz.radiusZ,
+    bodyHalfW: sz.body?.halfW ?? sz.radiusX,
+    bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
+    bodyOffsetZ: sz.body?.offsetZ ?? 0,
+    ...(sz.platform ? { platformFloorY: sz.platform.floorY } : {}),
   };
 }
 
@@ -982,25 +1011,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       ownerId: entry.id,
       drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
-      buildingAnchors.push({
-        id: entry.id,
-        assetType: entry.assetType,
-        presetKey: sz.presetKey ?? null,
-        category: sz.category ?? null,
-        archetype: sz.archetype || "bungalow",
-        signText: sz.signText ?? null,
-        ...(entry.interior ? { interior: entry.interior } : {}),
-        x,
-        z,
-        rotY,
-        scale,
-        radiusX: sz.radiusX,
-        radiusZ: sz.radiusZ,
-        bodyHalfW: sz.body?.halfW ?? sz.radiusX,
-        bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
-        bodyOffsetZ: sz.body?.offsetZ ?? 0,
-        ...(sz.platform ? { platformFloorY: sz.platform.floorY } : {}),
-      });
+      buildingAnchors.push(authoredBuildingAnchor(entry,sz));
 
       // Buildings with authored (or explicitly cleared) parkingSpots suppress
       // legacy auto-generated driveway spots so cars never double-spawn.
