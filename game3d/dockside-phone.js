@@ -205,13 +205,26 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     change("closed");
     updatePill();
   }
+  // Dialogue-forced close: an unanswered offer stays unseen so it pops
+  // again after the conversation instead of being silently swallowed.
+  function closeForDialogue() {
+    incoming = null;
+    receipt.hidden = true;
+    clearTimeout(receiptTimer);
+    change("closed");
+    updatePill();
+  }
   function goHome(next = tab, focus = false) {
     tab = next;
     selected = null;
     change("menu", { focus });
   }
+  // An open NPC dialogue owns the screen (Thiago, 2026-12-22): the phone
+  // never opens or pops over it. Incoming offers/texts wait silently and
+  // surface once the dialogue closes (refreshAvailability runs per frame).
+  const dialogueOpen = () => document.body.classList.contains("npc-dialogue-open");
   function show() {
-    if (!canUse() || stage !== "closed") return;
+    if (!canUse() || dialogueOpen() || stage !== "closed") return;
     goHome(state?.ready ? tab : "homes", [pill, mobilePhone].includes(document.activeElement));
   }
   function openDetail(entry, messageId, focus = true) {
@@ -234,8 +247,9 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     }
     submitting = offer.missionId;
     writeSeen(offer.id);
-    key = "";
-    render();
+    // Accepting a mission closes the phone: the player goes straight to
+    // the objective (often an NPC conversation) with a clean screen.
+    close();
   }
   function readIncoming() {
     const offer = currentOffer();
@@ -325,11 +339,12 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
         play.onclick = () => {
           if (offered) accept(offer);
           else if (!canUse() || !missionAction("start", entry.id)) { lastError = t("dockside.sendFailed"); key = ""; render(); }
+          else close();
         };
         addActions(play, back);
       } else if (entry && !entry.story && status(entry) === "completed" && !entry.firstClearOnly && !beforeReplay) {
         const play = button("is-primary", ui("Replay mission"));
-        play.onclick = () => canUse() && missionAction("start", entry.id);
+        play.onclick = () => { if (canUse() && missionAction("start", entry.id)) close(); };
         addActions(play, back);
       } else addActions(back);
       return;
@@ -404,7 +419,8 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     receiptCopy.textContent = message.text;
     if (!seen.has(message.id)) {
       onNewMessage?.();
-      if (stage === "closed") showReceipt();
+      // No receipt pop over an NPC dialogue; the text waits in Messages.
+      if (stage === "closed" && !dialogueOpen()) showReceipt();
     }
     if (stage === "detail" && selected?.messageId === message.id) writeSeen(message.id);
     updatePill();
@@ -437,7 +453,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   function refreshAvailability() {
     const offer = currentOffer();
     if (state?.ready && offer && messages.has(offer.id) && !seen.has(offer.id)
-        && stage === "closed" && canUse() && canAccept()) {
+        && stage === "closed" && canUse() && canAccept() && !dialogueOpen()) {
       receipt.hidden = true;
       incoming = offer.id;
       change("incoming");
@@ -490,7 +506,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   }, true);
   window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
-    show, close, confirmMenu,
+    show, close, closeForDialogue, confirmMenu,
     get isOpen() { return stage !== "closed"; },
     receiveText,
     refreshAvailability,
