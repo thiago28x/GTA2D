@@ -136,6 +136,10 @@
       min-width: 0; min-height: 48px; padding-inline: 7px;
       font-size: clamp(10px, 3.2vw, 14px); overflow-wrap: anywhere;
     }
+    body.th-setup .tabs button:last-child { font-size: clamp(10px, 2.6vw, 13px); white-space: nowrap; }
+    @media (max-width: 440px) {
+      body.th-setup #lookCounter { left: 10px; transform: none; }
+    }
     .panel { display: flex; flex-direction: column; gap: 12px; }
     .panel[hidden] { display: none; }
     #saveBtn {
