@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 /**
  * NPC dialogue box + phone contacts list. Both read the same registry card
  * summaries + per-player state the server sends (S2C.NPC_STATE / welcome).
@@ -53,7 +54,7 @@ export function portraitElement(card, sizeClass = "", fallbackColor = null, getM
 }
 
 export function prettyRole(role) {
-  return String(role ?? "").replaceAll("_", " ");
+  return t(String(role ?? "").replaceAll("_", " "));
 }
 
 export class NpcUI {
@@ -81,7 +82,7 @@ export class NpcUI {
     close.type = "button";
     close.className = "npc-dialogue-close";
     close.textContent = "×";
-    close.setAttribute("aria-label", "Close dialogue");
+    close.setAttribute("aria-label", t("Close dialogue"));
     close.addEventListener("click", () => this.hideDialogue());
     box.append(this.portraitSlot, body, close);
     document.body.append(box);
@@ -93,7 +94,7 @@ export class NpcUI {
     this.getMeshPortrait = getMeshPortrait;
     this.portraitSlot.replaceChildren(portraitElement(talk.card, "", null, getMeshPortrait));
     this.nameEl.textContent = talk.card.name;
-    this.lineEl.textContent = talk.line;
+    this.lineEl.textContent = t(talk.line);
     this.storyOpen = Boolean(talk.story);
     this.conversation = this.storyOpen ? null : talk;
     this.box.hidden = false;
@@ -116,7 +117,7 @@ export class NpcUI {
     this.getMeshPortrait = null;
     this.portraitSlot.replaceChildren(portraitElement(speaker));
     this.nameEl.textContent = speaker.name;
-    this.lineEl.textContent = line;
+    this.lineEl.textContent = t(line);
     this.box.hidden = false;
     clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => this.hideDialogue(), Math.max(0, durationMs - (Date.now() - startedAt)));
@@ -139,7 +140,7 @@ export class NpcUI {
     if (!contacts.length) {
       const empty = document.createElement("div");
       empty.className = "people-empty";
-      empty.textContent = "No contacts yet. Talk to a named local in the city.";
+      empty.textContent = t("No contacts yet. Talk to a named local in the city.");
       this.contactsList.append(empty);
       return;
     }
@@ -152,18 +153,18 @@ export class NpcUI {
       title.textContent = contact.name;
       const meta = document.createElement("span");
       meta.textContent = contact.met
-        ? `${prettyRole(contact.role)} · ${STAGE_LABEL[contact.stage] ?? contact.stage}`
-        : `${prettyRole(contact.role)} · not met yet`;
+        ? `${prettyRole(contact.role)} · ${t(STAGE_LABEL[contact.stage] ?? contact.stage)}`
+        : `${prettyRole(contact.role)} · ${t("Not met yet")}`;
       body.append(title, meta);
       const detail = document.createElement("span");
       detail.className = "contact-detail";
-      detail.textContent = contact.lastMemory
+      detail.textContent = t(contact.lastMemory
         ? contact.lastMemory
         : contact.lastLine
           ? contact.lastLine
           : contact.perk
-            ? `Perk: ${contact.perk.replaceAll("_", " ")}`
-            : contact.catchphrase ?? "";
+            ? `Perk: ${t(contact.perk.replaceAll("_", " "))}`
+            : contact.catchphrase ?? "");
       if (detail.textContent) body.append(detail);
       card.append(body);
       this.contactsList.append(card);

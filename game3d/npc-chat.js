@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 /**
  * Ambient NPC speech bubble — approach anyone, press E, they talk.
  * First peek of the dating/interaction system.
@@ -27,7 +28,7 @@ export function createNpcChat({ getMeshPortrait } = {}) {
   function renderBubble(npc, line, durationMs, ambient) {
     currentNpcId = npc.id;
     isAmbientBubble = ambient;
-    const label = npc.name || npcLabelForPreset(npc.presetId);
+    const label = npc.name || t(npcLabelForPreset(npc.presetId));
     const portrait = portraitElement({name: label, portrait: npc.portrait}, "npc-chat-portrait", null, () => getMeshPortrait?.(npc.id));
     const body = document.createElement("div");
     body.className = "npc-chat-body";
@@ -36,7 +37,7 @@ export function createNpcChat({ getMeshPortrait } = {}) {
     name.textContent = label;
     const text = document.createElement("div");
     text.className = "npc-chat-line";
-    text.textContent = line;
+    text.textContent = t(line);
     body.append(name, text);
     bubble.replaceChildren(portrait, body);
     bubble.classList.toggle("ambient", ambient);

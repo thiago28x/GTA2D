@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 import { WEAPONS, WEAPONS_BY_ID } from "../shared/weapons.js";
 
 const STYLE_ID = "turbo-weapon-wheel-styles";
@@ -224,7 +225,7 @@ export class WeaponWheelUI {
     const overlay = document.createElement("div");
     overlay.className = "weapon-wheel-overlay";
     overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-label", "Weapon Wheel");
+    overlay.setAttribute("aria-label", t("Weapon Wheel"));
     overlay.setAttribute("aria-hidden", "true");
 
     const ring = document.createElement("div");
@@ -240,7 +241,7 @@ export class WeaponWheelUI {
     centerMeta.className = "weapon-wheel-center-meta";
     const centerHint = document.createElement("div");
     centerHint.className = "weapon-wheel-center-hint";
-    centerHint.textContent = "Click or 1-9, 0";
+    centerHint.textContent = t("Click or 1-9, 0");
     center.append(centerName, centerAmmo, centerMeta, centerHint);
     ring.appendChild(center);
 
@@ -273,7 +274,7 @@ export class WeaponWheelUI {
 
       const nameEl = document.createElement("span");
       nameEl.className = "weapon-wheel-slot-name";
-      nameEl.textContent = weapon.shortName || weapon.name;
+      nameEl.textContent = t(weapon.shortName || weapon.name);
 
       const ammoEl = document.createElement("span");
       ammoEl.className = "weapon-wheel-slot-ammo";
@@ -382,7 +383,7 @@ export class WeaponWheelUI {
     const previewWeapon = WEAPONS_BY_ID[previewId] || this.weapons[0];
 
     if (this.centerNameEl) {
-      this.centerNameEl.textContent = previewWeapon.name;
+      this.centerNameEl.textContent = t(previewWeapon.name);
     }
     if (this.centerAmmoEl) {
       this.centerAmmoEl.textContent = this._formatAmmo(previewWeapon);
@@ -391,7 +392,7 @@ export class WeaponWheelUI {
       const tags = [previewWeapon.tier || previewWeapon.category];
       if (previewWeapon.driveBy) tags.push("DRIVE-BY");
       if (previewWeapon.explosive) tags.push("EXPLOSIVE");
-      this.centerMetaEl.textContent = tags.join(" • ");
+      this.centerMetaEl.textContent = tags.map(tag => t(tag)).join(" • ");
     }
 
     for (const weapon of this.weapons) {

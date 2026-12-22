@@ -1,3 +1,4 @@
+import { gameText as t, translateGameMarkup, GAME_LANGUAGE } from "./game-ui-locale.js";
 /**
  * Context-aware Dealership, Garage & Afterhours Upgrade overlay.
  * - Uses Turbo Vice paper/cream CSS tokens (css/garage-ui.css)
@@ -204,7 +205,7 @@ export function createGarageUI({
       if (!canvas.isConnected) return;
       preview=dealerPreview(canvas);
       preview.show(dealerChoice.modelId,dealerPaint);
-    }).catch(()=>{hint.textContent="3D preview unavailable";});
+    }).catch(()=>{hint.textContent=t("3D preview unavailable");});
 
     const balance=getMoney?.();
     const options=el("div","sales-list");
@@ -218,9 +219,9 @@ export function createGarageUI({
       dealerChoice=item;
       dealerPaint=color;
       name.textContent=item.name;
-      description.textContent=item.description;
-      paintLabel.textContent="Paint included  ·  "+color.toUpperCase();
-      buy.textContent=free<=0?"Garage full":busy?"Purchasing…":"Buy & drive  •  "+cash(item.price);
+      description.textContent=t(item.description);
+      paintLabel.textContent=t("Paint included") + "  ·  " + color.toUpperCase();
+      buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):t("Buy & drive")+"  •  "+cash(item.price);
       buy.disabled=busy || free<=0;
       buy.dataset.buyModel=item.modelId;
       for (const row of options.children) row.setAttribute("aria-pressed",String(row.dataset.model===item.modelId));
@@ -477,7 +478,7 @@ export function createGarageUI({
           return result;
         }
       };
-      frame.src = "/customs/index.html";
+      frame.src = `/customs/index.html?lang=${GAME_LANGUAGE}`;
       root.append(frame);
       frame.focus();
     } catch (error) {
@@ -540,6 +541,7 @@ export function createGarageUI({
     if (activeMode === "customs") renderCustoms();
     else if (activeMode === "dealership") renderDealership();
     else renderGarage();
+    translateGameMarkup(root);
   }
 
   function open({ mode = "garage", locationId = null, drivenVehicleId: currentCar } = {}) {

@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 // Crime leveling HUD: XP bar, spree pool indicator, +N popups, level-up toast.
 // All state comes from the server (snapshot.crime); this only renders it.
 import { API_URL } from "./auth.js";
@@ -235,9 +236,9 @@ export class CrimeUI {
     clearTimeout(this.comboHideTimer);
 
     parts.mult.textContent = `x${info.count}`;
-    parts.label.textContent = info.label;
+    parts.label.textContent = t(info.label);
     parts.kicker.hidden = !info.kicker;
-    if (info.kicker) parts.kicker.textContent = info.kicker;
+    if (info.kicker) parts.kicker.textContent = t(info.kicker);
 
     this.comboEl.hidden = false;
     this.comboEl.classList.remove("is-fading", "is-pop", "is-milestone", "is-t1", "is-t2", "is-t3");
@@ -294,8 +295,8 @@ export class CrimeUI {
   update(crime) {
     if (!crime) return;
     this.state = crime;
-    if (this.levelEl) this.levelEl.textContent = `Lv ${crime.level}`;
-    if (this.titleEl) this.titleEl.textContent = crime.title;
+    if (this.levelEl) this.levelEl.textContent = t(`Lv ${crime.level}`);
+    if (this.titleEl) this.titleEl.textContent = t(crime.title);
     if (this.textEl) this.textEl.textContent = `${crime.into}/${crime.needed}`;
     if (this.fillEl) this.fillEl.style.width = `${Math.round(crime.fraction * 100)}%`;
     if (this.spreeEl) {
@@ -317,7 +318,7 @@ export class CrimeUI {
       if (el) el.textContent = String(value);
     };
     set("profileLevel", crime.level);
-    set("profileTitle", crime.title);
+    set("profileTitle", t(crime.title));
     set("profilePoints", crime.points);
     set("profileKills", crime.counters.kills);
     set("profileCarsStolen", crime.counters.carsStolen);
@@ -325,7 +326,7 @@ export class CrimeUI {
     set("profileFares", crime.counters.fares);
     set("profileEscapes", crime.counters.escapes);
     set("profileArrests", crime.counters.arrests);
-    set("profileXpText", `${crime.into}/${crime.needed} pts to level ${crime.level + 1}`);
+    set("profileXpText", t(`${crime.into}/${crime.needed} pts to level ${crime.level + 1}`));
     const fill = document.getElementById("profileXpFill");
     if (fill) fill.style.width = `${Math.round(crime.fraction * 100)}%`;
   }
@@ -344,8 +345,8 @@ export class CrimeUI {
     const banked = event.banked;
     const lost = event.lost > 0;
     el.textContent = lost
-      ? `${event.label} −${event.lost} pts`
-      : `+${event.amount} ${event.label}`;
+      ? `${t(event.label)} −${event.lost} pts`
+      : `+${event.amount} ${t(event.label)}`;
     Object.assign(el.style, {
       position: "absolute",
       right: "22px",
@@ -376,11 +377,11 @@ export class CrimeUI {
     el.innerHTML = "";
     const head = document.createElement("div");
     head.className = "crime-toast-head";
-    head.textContent = `LEVEL ${event.level}`;
+    head.textContent = t(`LEVEL ${event.level}`);
     Object.assign(head.style, { fontSize: "34px", fontWeight: "900", color: "#f6c667" });
     const sub = document.createElement("div");
     sub.className = "crime-toast-sub";
-    sub.textContent = `${event.title}${event.cash ? ` · +$${event.cash} bonus` : ""}`;
+    sub.textContent = `${t(event.title)}${event.cash ? ` · +$${event.cash} bonus` : ""}`;
     Object.assign(sub.style, { fontSize: "16px", fontWeight: "800", color: "#f5efe0" });
     el.append(head, sub);
     Object.assign(el.style, {
@@ -413,7 +414,7 @@ export async function loadLeaderboard(ownName) {
     if (!entries.length) {
       const empty = document.createElement("div");
       empty.className = "people-empty";
-      empty.textContent = "No bounties yet — be the first name on the poster.";
+      empty.textContent = t("No bounties yet — be the first name on the poster.");
       list.append(empty);
       return;
     }
@@ -427,7 +428,7 @@ export async function loadLeaderboard(ownName) {
       name.className = "leaderboard-name";
       name.textContent = entry.name;
       const title = document.createElement("span");
-      title.textContent = `${entry.title} · Lv ${entry.level} · $${new Intl.NumberFormat("en-US").format(entry.money)} · ${entry.kills} kills · ${entry.missions} jobs`;
+      title.textContent = `${t(entry.title)} · ${t(`Lv ${entry.level}`)} · $${new Intl.NumberFormat("en-US").format(entry.money)} · ${t(`${entry.kills} kills`)} · ${t(`${entry.missions} jobs`)}`;
       name.append(title);
       const points = document.createElement("span");
       points.className = "leaderboard-points";
@@ -439,7 +440,7 @@ export async function loadLeaderboard(ownName) {
     list.replaceChildren();
     const empty = document.createElement("div");
     empty.className = "people-empty";
-    empty.textContent = "Leaderboard unavailable offline.";
+    empty.textContent = t("Leaderboard unavailable offline.");
     list.append(empty);
   }
 }

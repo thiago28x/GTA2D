@@ -1,3 +1,4 @@
+import { gameText as t, translateGameMarkup } from "./game-ui-locale.js";
 import { resolveMenu } from "../shared/items-catalog.js";
 
 /** Simple vending menu for the little outdoor shops. */
@@ -16,6 +17,7 @@ export function createShopMenu({ onBuy }) {
       <div class="shop-menu-note"></div>
     </div>`;
   document.body.appendChild(root);
+  translateGameMarkup(root);
   const title = root.querySelector(".shop-menu-title");
   const money = root.querySelector(".shop-menu-money");
   const itemsEl = root.querySelector(".shop-menu-items");
@@ -37,7 +39,7 @@ export function createShopMenu({ onBuy }) {
       current = { anchor, shop };
       title.textContent = shop.label;
       money.textContent = `$${moneyNow}`;
-      note.textContent = "";
+      note.textContent = t("");
       itemsEl.replaceChildren();
       for (const [itemId, def] of Object.entries(resolveMenu(shop.menuId))) {
         const btn = document.createElement("button");
@@ -45,7 +47,7 @@ export function createShopMenu({ onBuy }) {
         const heal = def.heal === "full" ? "Full heal" : def.heal ? `+${def.heal} HP` : "";
         btn.innerHTML = `
           <span class="shop-menu-icon">${def.icon || "🛒"}</span>
-          <span class="shop-menu-label">${def.label}${heal ? `<small>${heal}</small>` : ""}</span>
+          <span class="shop-menu-label">${t(def.label)}${heal ? `<small>${t(heal)}</small>` : ""}</span>
           <span class="shop-menu-price">$${def.price}</span>`;
         btn.addEventListener("click", () => onBuy(anchor.id, itemId));
         itemsEl.appendChild(btn);
@@ -54,8 +56,8 @@ export function createShopMenu({ onBuy }) {
     },
     onResult(msg, moneyNow) {
       money.textContent = `$${moneyNow}`;
-      note.textContent = msg.ok
-        ? `Enjoy your ${String(msg.label || "item").toLowerCase()}!`
+      note.textContent = t(msg.ok
+        ? t(`Enjoy your ${t(String(msg.label || "item")).toLowerCase()}!`)
         : {
             FULL_HP: "You're already at full health.",
             FULL_ARMOR: "Armor is already full.",
@@ -63,7 +65,7 @@ export function createShopMenu({ onBuy }) {
             NEED_WEAPON: "You need the matching weapon first.",
             FULL_AMMO: "Ammo is already full.",
             INSUFFICIENT_FUNDS: "Not enough cash.",
-          }[msg.code] || "Can't buy that right now.";
+          }[msg.code] || "Can't buy that right now.");
     },
   };
 }

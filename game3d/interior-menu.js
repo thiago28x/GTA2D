@@ -1,3 +1,4 @@
+import { gameText as t, translateGameMarkup } from "./game-ui-locale.js";
 import { routeMenuKey } from "./menu-keys.js";
 import { WEAPON_ICONS } from "./weapon-wheel.js";
 import { INTERIOR_TYPES } from "../shared/interiors.js";
@@ -135,7 +136,7 @@ export function compareWeaponStats(weaponId, baseId) {
 }
 
 export function interiorFeedback(result) {
-  return result.ok ? (result.line || "Already processed.") : (feedback[result.code] || "Unavailable right now.");
+  return t(result.ok ? (result.line || "Already processed.") : (feedback[result.code] || "Unavailable right now."));
 }
 
 function formatAmmoSummary(ammoList) {
@@ -152,12 +153,13 @@ export class InteriorMenu {
     this.previewIndex = null;
     this.element = document.createElement("dialog");
     this.element.className = "shop-menu";
-    this.element.setAttribute("aria-label","Shop counter");
+    this.element.setAttribute("aria-label", t("Shop counter"));
     this.element.innerHTML = `
       <header><span></span><strong></strong><button type="button" aria-label="Close">×</button></header>
       <h2></h2><p role="status"></p><div class="shop-body"><aside class="shop-compare" hidden></aside><section></section></div>
       <footer>↑ ↓ or Q to browse · E to buy · Esc to close</footer>`;
     document.body.append(this.element);
+    translateGameMarkup(this.element);
     const style = document.createElement("style");
     style.textContent = `
       dialog.shop-menu, dialog.shop-menu * { box-sizing: border-box; }
@@ -709,8 +711,8 @@ export class InteriorMenu {
     this.element.dataset.shop = type;
     this.element.dataset.hasWeapons = String(this.hasWeapons);
     this.compareEl.hidden = !this.hasWeapons;
-    this.element.querySelector("header span").textContent = (preview ? "Preview · " : "") + shop.label;
-    this.element.querySelector("h2").textContent = actor.name + " · " + actor.role;
+    this.element.querySelector("header span").textContent = (preview ? t("Preview:") + " " : "") + t(shop.label);
+    this.element.querySelector("h2").textContent = actor.name + " · " + t(actor.role);
     this.index = 0;
     this.previewIndex = null;
     this.pending = false;
@@ -735,19 +737,19 @@ export class InteriorMenu {
     top.className = "shop-item-top";
     const name = document.createElement("span");
     name.className = "shop-item-name";
-    name.textContent = def.label;
+    name.textContent = t(def.label);
     top.append(name);
 
     if (stats) {
       for (const trait of stats.traits) {
         const tag = document.createElement("span");
         tag.className = "shop-item-tag" + (trait === "Drive-By" ? " accent" : "");
-        tag.textContent = trait;
+        tag.textContent = t(trait);
         top.append(tag);
       }
       const magTag = document.createElement("span");
       magTag.className = "shop-item-tag";
-      magTag.textContent = `Mag ${stats.magSize}`;
+      magTag.textContent = t(`Mag ${stats.magSize}`);
       top.append(magTag);
     }
 
@@ -788,14 +790,14 @@ export class InteriorMenu {
       main.className = "shop-item-main";
       const name = document.createElement("span");
       name.className = "shop-item-name";
-      name.textContent = def.label;
+      name.textContent = t(def.label);
       const sub = document.createElement("span");
       sub.className = "shop-item-sub";
       if (def.armor) {
         const cur = Math.round(this.player.armor || 0);
-        sub.textContent = `Restores +${def.armor} armor · Current ${cur}/100`;
+        sub.textContent = t(`Restores +${def.armor} armor · Current ${cur}/100`);
       } else if (def.ammo) {
-        sub.textContent = formatAmmoSummary(def.ammo);
+        sub.textContent = t(formatAmmoSummary(def.ammo));
       }
       main.append(name, sub);
 
@@ -808,7 +810,7 @@ export class InteriorMenu {
 
     const label = document.createElement("span");
     label.className = "shop-item-name";
-    label.textContent = def.label + (def.alwaysServe && this.player.law.hp >= 100 ? " (no healing)" : "");
+    label.textContent = t(def.label + (def.alwaysServe && this.player.law.hp >= 100 ? " (no healing)" : ""));
     const price = document.createElement("b");
     price.className = "shop-item-price";
     button.append(label, price);
@@ -821,7 +823,7 @@ export class InteriorMenu {
     const unaffordable = !code && def.price > this.player.money;
     button.dataset.state = code ? code.toLowerCase() : (unaffordable ? "unaffordable" : "available");
     button.setAttribute("aria-disabled", String(Boolean(code || unaffordable || this.pending)));
-    priceEl.textContent = feedback[code] || ("$" + def.price);
+    priceEl.textContent = t(feedback[code] || ("$" + def.price));
     button.onclick = () => this.buy(i);
     if (this.hasWeapons) {
       button.addEventListener("pointerenter", () => {
@@ -887,6 +889,7 @@ export class InteriorMenu {
               </div>`;
           }).join("")}
         </div>`;
+      translateGameMarkup(this.compareEl);
       return;
     }
 
@@ -904,6 +907,7 @@ export class InteriorMenu {
         <div class="shop-compare-note">
           <span class="shop-compare-chip ${cur >= 100 ? "owned" : ""}">${cur >= 100 ? "Already full" : `Restores +${100 - cur} armor`}</span>
         </div>`;
+      translateGameMarkup(this.compareEl);
       return;
     }
 
@@ -928,12 +932,13 @@ export class InteriorMenu {
           <span class="shop-compare-vs">$${def.price}</span>
         </div>
         <div class="shop-compare-note">${chips}</div>`;
+      translateGameMarkup(this.compareEl);
     }
   }
 
   render(line) {
     this.element.querySelector("strong").textContent = "$" + this.player.money;
-    this.element.querySelector("p").textContent = line;
+    this.element.querySelector("p").textContent = t(line);
     const nodes = [];
     this.buttons = [];
     let addedWeaponHeader = false;
@@ -944,13 +949,13 @@ export class InteriorMenu {
         if (def.weaponId && !addedWeaponHeader) {
           const heading = document.createElement("div");
           heading.className = "shop-group-label";
-          heading.textContent = "Firearms";
+          heading.textContent = t("Firearms");
           nodes.push(heading);
           addedWeaponHeader = true;
         } else if (!def.weaponId && !addedGearHeader) {
           const heading = document.createElement("div");
           heading.className = "shop-group-label";
-          heading.textContent = "Armor & Ammunition";
+          heading.textContent = t("Armor & Ammunition");
           nodes.push(heading);
           addedGearHeader = true;
         }
@@ -961,6 +966,7 @@ export class InteriorMenu {
     });
 
     this.listEl.replaceChildren(...nodes);
+    translateGameMarkup(this.listEl);
     this.select(this.index);
   }
 
