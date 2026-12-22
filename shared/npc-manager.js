@@ -1,5 +1,5 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
-import { companionForSpot, COMPANIONS } from "./companions.js";
+import { companionForSpot, COMPANIONS, companionVehicleApproach } from "./companions.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
 import {
@@ -609,7 +609,8 @@ registerRoutine({
     const trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
     if (trigger) {
       const { obs, isHonk } = trigger;
-      const { verdict, reason } = evaluateNightWorkerApproach(obs);
+      const { verdict, reason } = npc.companionId
+        ? companionVehicleApproach(obs,ctx.map) : evaluateNightWorkerApproach(obs);
       const desiredPhase = verdict === "accept" ? "beckon" : "reject";
       const prevPhase = st.phase;
       const targetChanged = st.reactionTargetId !== obs.id;

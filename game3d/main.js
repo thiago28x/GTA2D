@@ -76,7 +76,7 @@ import {
   interiorColliders,
 } from "../shared/interiors.js";
 import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
-import { COMPANION_EVENT, COMPANION_PICKUP, getCompanionSeat, companionDoorPoints } from "../shared/companions.js";
+import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
 import { TurnMarkers } from "./turn-markers.js";
@@ -1046,16 +1046,18 @@ const companionUi = createCompanionUi({
     let candidate = null;
     if (canUse && !interiorState && car) {
       let priority = Infinity, nearest = Infinity;
+      let carProblem;
       for (const n of policeView.people) {
-        if (n.dead || n.pose !== "beckon") continue;
+        if (n.dead || (n.pose !== "beckon" && n.pose !== "reject")) continue;
         const dist = Math.hypot(n.x-car.x,n.z-car.z);
-        if (dist > COMPANION_PICKUP.hintRadius) continue;
+        if (dist > COMPANION_PICKUP.radius) continue;
+        carProblem ??= companionCarProblem(car,regionMap) ?? false;
         let problem = null;
-        if (!n.companionId) problem = "street_only";
-        else if (n.companionBusy) problem = "unavailable";
-        else if (!getCompanionSeat(car.carId)) problem = "unsupported_car";
-        else if (Math.abs(car.speed) > COMPANION_PICKUP.stopSpeed || dist > COMPANION_PICKUP.radius) problem = "pull_over";
-        else if (![...companionDoorPoints(car)].some(p=>Math.hypot(n.x-p.x,n.z-p.z)<=COMPANION_PICKUP.doorRadius)) problem = "pickup_door";
+        if (n.companionBusy) problem = "unavailable";
+        else if (!n.companionId && n.pose === "beckon") problem = "street_only";
+        else if (carProblem) problem = carProblem;
+        else if (!n.companionId || n.pose !== "beckon") continue;
+        else if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed) problem = "pull_over";
         const rank = !problem ? 0 : n.companionId ? 1 : 2;
         if (rank < priority || (rank === priority && dist < nearest)) {
           candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, problem};

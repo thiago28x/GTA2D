@@ -1,5 +1,7 @@
 // Late-night NPC dialogue and game feedback.
 export const GAME_EXTRA_COPY = [
+  ["That car can't take us anywhere. Bring one that runs.","Esse carro não vai levar a gente a lugar nenhum. Traga um que ande.","Ese auto no nos va a llevar a ninguna parte. Trae uno que funcione."],
+  ["Not that ride, honey. Bring a car I can ride in.","Nesse não, meu bem. Traga um carro em que eu possa ir.","En ese no, cariño. Trae un auto al que pueda subir."],
   ["Ooh, nice ride, baby. Got room for me?","Uau, que carrão, meu bem. Tem lugar pra mim?","Uy, qué auto, cariño. ¿Hay sitio para mí?"],
   ["Now *that's* my kind of car. Hop out?","Agora sim, esse é meu tipo de carro. Vai descer?","Ahora sí, ese es mi tipo de auto. ¿Te bajas?"],
   ["Fancy wheels tonight, darling. Want company?","Que carro chique hoje, querido. Quer companhia?","Qué auto tan elegante, cielo. ¿Quieres compañía?"],
