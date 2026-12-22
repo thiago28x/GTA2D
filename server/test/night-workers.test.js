@@ -147,9 +147,14 @@ describe("night workers", () => {
       expect(evaluateNightWorkerApproach({ vehicle: { modelId } })).toEqual({ verdict: "reject", reason: "bike" });
     }
 
-    for (const modelId of ["homerPinkSedan", "chevette", "unoMille", "flintstoneCar", "kombi", "golQuadrado"]) {
+    for (const modelId of ["homerPinkSedan", "chevette", "unoMille", "flintstoneCar", "golQuadrado"]) {
       expect(classifyClientVehicle({ modelId }).class, modelId).toBe("beater");
       expect(evaluateNightWorkerApproach({ vehicle: { modelId } })).toEqual({ verdict: "reject", reason: "beater" });
+    }
+
+    for (const modelId of ["cargoVan", "mysteryMachine", "aTeamVan", "hippieBus", "kombi", "fiorino", "astroNah", "cityBus", "yellowTaxiCab", "garbageTruck", "fireTruck", "hoaEnforcer"]) {
+      expect(evaluateNightWorkerApproach({ vehicle: { modelId } }), modelId)
+        .toEqual({ verdict: "reject", reason: "service" });
     }
 
     // Smoke and low health do not disqualify a car that still drives.

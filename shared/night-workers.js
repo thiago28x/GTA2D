@@ -191,6 +191,13 @@ const BEATER_VEHICLE_IDS = new Set([
 ]);
 
 const LUXURY_CATEGORIES = new Set(["exotic", "hypercar", "luxury", "sports"]);
+// Vans, transit and civic/commercial service vehicles are not date rides.
+// Keep private SUVs, pickups and ordinary passenger cars eligible.
+const SERVICE_VEHICLE_IDS = new Set([
+  "cargoVan", "mysteryMachine", "aTeamVan", "hippieBus", "kombi", "fiorino", "astroNah",
+  "yellowTaxiCab", "cityBus", "conchTrain", "iceCreamTruck", "repoTruck", "hoaEnforcer",
+  "foodTruckBurger", "foodTruckTaco", "foodTruckSushi", "rvCamper",
+]);
 
 export const NIGHT_WORKER_LINES = Object.freeze({
   beckonLuxury: Object.freeze([
@@ -228,6 +235,9 @@ export const NIGHT_WORKER_LINES = Object.freeze({
   ]),
   rejectUnsupported: Object.freeze([
     "Not that ride, honey. Bring a car I can ride in.",
+  ]),
+  rejectService: Object.freeze([
+    "No vans, buses or work vehicles, honey. Bring a regular car.",
   ]),
   rejectPolice: Object.freeze([
     "Uh-uh, officer. Just waiting for my ride.",
@@ -278,6 +288,7 @@ export function lineBankForReaction(verdict, reason) {
   if (reason === "on_foot") return NIGHT_WORKER_LINES.rejectOnFoot;
   if (reason === "bike") return NIGHT_WORKER_LINES.rejectBike;
   if (reason === "police") return NIGHT_WORKER_LINES.rejectPolice;
+  if (reason === "service") return NIGHT_WORKER_LINES.rejectService;
   if (reason === "unusable") return NIGHT_WORKER_LINES.rejectUnusable;
   if (reason === "unsupported_car") return NIGHT_WORKER_LINES.rejectUnsupported;
   return NIGHT_WORKER_LINES.rejectBeater;
@@ -298,8 +309,11 @@ export function classifyClientVehicle(vehicle) {
     ["wrecked", "burning"].includes(vehicle.damage?.stage) ||
     (Number.isFinite(hp) && hp <= 0)) return { class: "unusable", modelId };
 
-  if (isPoliceVehicle(modelId) || category === "emergency") {
+  if (isPoliceVehicle(modelId)) {
     return { class: "police", modelId };
+  }
+  if (category === "emergency" || category === "heavy" || SERVICE_VEHICLE_IDS.has(modelId)) {
+    return { class: "service", modelId };
   }
   if (category === "bicycle" || category === "motorcycle" || BIKE_VEHICLE_IDS.has(modelId)) {
     return { class: "bike", modelId };
@@ -318,7 +332,7 @@ export function evaluateNightWorkerApproach(observer) {
   if (!vehicle) return { verdict: "reject", reason: "on_foot" };
   const { class: vehicleClass } = classifyClientVehicle(vehicle);
   if (vehicleClass === "bike" || vehicleClass === "beater" || vehicleClass === "police" ||
-    vehicleClass === "unusable") {
+    vehicleClass === "service" || vehicleClass === "unusable") {
     return { verdict: "reject", reason: vehicleClass };
   }
   if (vehicleClass === "luxury") return { verdict: "accept", reason: "luxury" };
