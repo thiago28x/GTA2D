@@ -25,8 +25,10 @@ export const STORY_MISSIONS = Object.freeze([
   },
   {
     id: "dockside_drop", name: "Dockside Drop", points: [
-      { id: "dockside.car", label: "Take Redban’s Gulf", role: "Vehicle", heading: true, buildingId: "vk-redban-marina" },
+      { id: "dockside.car", label: "Take Redban’s van", role: "Vehicle", heading: true, buildingId: "vk-redban-marina" },
       { id: "dockside.pickup", label: "Collect the marina parcel", role: "Pickup", buildingId: "vk-redban-marina" },
+      { id: "dockside.load", label: "Loading dock at Citrus Fish Packing", role: "Pickup", buildingId: "vk-lot-91" },
+      { id: "dockside.door", label: "Warehouse door the dock worker uses", role: "NPC", auxiliary: true, buildingId: "vk-lot-91" },
       { id: "dockside.drop", label: "Deliver to Sundial Bait & Ice", role: "Delivery", buildingId: "vk-lot-198" },
       { id: "dockside.spawn", label: "Dockside-only playtest start", role: "Spawn", heading: true, auxiliary: true, buildingId: "vk-redban-marina" },
       { id: "wake.redban", label: "Redban at the marina", role: "NPC", auxiliary: true, buildingId: "vk-redban-marina" },

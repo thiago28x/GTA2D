@@ -1,9 +1,9 @@
 [
   {
     "id": "dockside_drop",
-    "version": 1,
+    "version": 2,
     "title": "Dockside Drop",
-    "briefing": "Pick up a package on the marina road. Then you have 45 seconds to get it to the bait shop.",
+    "briefing": "Travis says you can drive and keep your mouth shut. Come see me at the marina — in person. I don't hire over text. Pays $750 if you're as good as he says. — Redban",
     "giver": {
       "npcId": "redban"
     },
@@ -15,21 +15,48 @@
     },
     "steps": [
       {
-        "id": "pickup",
+        "id": "meet",
         "type": "reach_zone",
-        "anchor": "MARINA",
+        "anchor": "REDBAN_MEET",
+        "mode": "foot",
+        "label": "Talk to Redban at the marina.",
+        "modifiers": {
+          "docksideStage": "meet"
+        }
+      },
+      {
+        "id": "van",
+        "type": "reach_zone",
+        "anchor": "MARINA_VAN",
         "mode": "vehicle",
-        "label": "Drive through the marina pickup"
+        "vehicleModel": "cargoVan",
+        "label": "Take Redban's van outside the marina (F).",
+        "modifiers": {
+          "docksideStage": "van"
+        }
+      },
+      {
+        "id": "load",
+        "type": "reach_zone",
+        "anchor": "MARINA_LOAD",
+        "mode": "vehicle",
+        "vehicleModel": "cargoVan",
+        "label": "Park at the Citrus Fish Packing loading dock and wait for the package.",
+        "modifiers": {
+          "docksideStage": "load"
+        }
       },
       {
         "id": "delivery",
         "type": "reach_zone",
         "anchor": "BAIT_SHOP",
         "mode": "vehicle",
+        "vehicleModel": "cargoVan",
+        "label": "Package loaded. Get it to Sundial Bait & Ice and stop out front.",
         "modifiers": {
+          "docksideStage": "delivery",
           "timeLimitSec": 45
-        },
-        "label": "Get the package to the bait shop"
+        }
       }
     ]
   },

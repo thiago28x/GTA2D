@@ -7,6 +7,7 @@ import { canMoveTo } from "../../shared/vehicle-physics.js";
 import {
   createMissionRunner, getMissionState, startMission, stepMission,
 } from "../../shared/missions.js";
+import { stepDocksideStage } from "../../shared/dockside-mission.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import { createStore } from "../db/store.js";
 import { createGameServer } from "../index.js";
@@ -15,33 +16,74 @@ import { loadRegionMap } from "../world/map-loader.js";
 
 const missionId = "dockside_drop";
 
-test("Dockside Drop uses clear road anchors, requires a vehicle, and times only the delivery", () => {
+test("Dockside Drop meets Redban, loads the van at the warehouse, and times only the delivery", () => {
   const map = loadRegionMap();
   const { colliders } = buildIslandStaticLayout({ map });
   const runner = createMissionRunner(map.regionId);
-  const { MARINA: origin, BAIT_SHOP: destination } = runner.anchors;
-  for (const { x, z } of [origin, destination]) {
+  const { REDBAN_MEET: meet, MARINA_VAN: vanSpot, MARINA_LOAD: load, BAIT_SHOP: destination } = runner.anchors;
+  for (const { x, z } of [meet, vanSpot, load, destination]) {
     expect(isOnLandOrBridge(x, z, 1.6, map)).toBe(true);
-    expect(canMoveTo(x, z, colliders, getVehicleSpec("redHatchback").radius, 1.6, map)).toBe(true);
+  }
+  for (const { x, z } of [vanSpot, load, destination]) {
+    expect(canMoveTo(x, z, colliders, getVehicleSpec("cargoVan").radius, 1.6, map)).toBe(true);
   }
   expect(startMission(createMissionRunner("mangrove-bay-2"), missionId)).toBe(false);
   expect(startMission(runner, "constructor")).toBe(false);
   expect(startMission(runner, missionId)).toBe(true);
   expect(startMission(runner, missionId)).toBe(false);
-  stepMission(runner, { ...origin, mode: "foot" }, 60);
+
+  // Stage authority with a controllable clock, mirroring room-dockside.
+  let now = 1_000_000;
+  const van = { ...vanSpot, speed: 0 };
+  const authority = {
+    stepDockside: (player, run, stage, target, dt) => stepDocksideStage(player, run, stage, {
+      now, dtMs: dt * 1000, target,
+      drivingVan: player.mode === "vehicle" && player.vehicleModel === "cargoVan",
+      vanPos: van, vanSpeed: van.speed,
+      timeLimitSec: run.mission.steps[run.stepIndex]?.modifiers?.timeLimitSec,
+      elapsedSec: run.elapsed,
+    }),
+  };
+  const step = (player, dt = 0.05) => stepMission(runner, player, dt, authority);
+
+  // Meet: driving up does nothing; on foot the introduction plays out.
+  step({ ...meet, mode: "vehicle", vehicleModel: "cargoVan" }, 60);
   expect(getMissionState(runner)).toMatchObject({ stepIndex: 0, remainingSec: null });
+  step({ ...meet, mode: "foot" });
+  expect(runner.run.dockside.caption.line).toContain("Redban Sunburn");
+  for (let i = 0; i < 6 && runner.run.stepIndex === 0; i++) { now += 6000; step({ ...meet, mode: "foot" }); }
+  expect(getMissionState(runner)).toMatchObject({ stepIndex: 1, remainingSec: null });
 
-  stepMission(runner, { ...origin, mode: "vehicle" }, 0.05);
-  expect(getMissionState(runner)).toMatchObject({ stepIndex: 1, remainingSec: 45 });
-  stepMission(runner, { ...destination, mode: "foot" }, 44);
+  // Van: only Redban's cargo van counts.
+  step({ ...vanSpot, mode: "vehicle", vehicleModel: "redHatchback" });
+  expect(runner.run.stepIndex).toBe(1);
+  step({ ...vanSpot, mode: "vehicle", vehicleModel: "cargoVan" });
+  expect(runner.run.stepIndex).toBe(2);
+
+  // Load: touching the dock at speed never starts loading; stopping does.
+  Object.assign(van, { ...load, speed: 12 });
+  step({ ...load, mode: "vehicle", vehicleModel: "cargoVan" }, 1);
+  expect(runner.run.dockside.phase).toBe("waiting");
+  van.speed = 0;
+  for (let i = 0; i < 12; i++) step({ ...load, mode: "vehicle", vehicleModel: "cargoVan" });
+  expect(runner.run.dockside.phase).toBe("loading");
+  // Driving off mid-load resets the sequence.
+  van.speed = 9;
+  step({ ...load, mode: "vehicle", vehicleModel: "cargoVan" });
+  expect(runner.run.dockside.phase).toBe("waiting");
+  van.speed = 0;
+  for (let i = 0; i < 12; i++) step({ ...load, mode: "vehicle", vehicleModel: "cargoVan" });
+  now += 9000;
+  step({ ...load, mode: "vehicle", vehicleModel: "cargoVan" });
+  expect(getMissionState(runner)).toMatchObject({ stepIndex: 3, remainingSec: 45 });
+
+  // Delivery: the clock runs, and the van must stop to unload.
+  Object.assign(van, { ...destination, speed: 8 });
+  step({ ...destination, mode: "vehicle", vehicleModel: "cargoVan" }, 44);
   expect(getMissionState(runner)).toMatchObject({ status: "active", remainingSec: 1 });
-  stepMission(runner, { ...destination, mode: "vehicle" }, 1);
+  van.speed = 0;
+  step({ ...destination, mode: "vehicle", vehicleModel: "cargoVan" }, 1);
   expect(getMissionState(runner)).toMatchObject({ status: "failed", objective: null });
-
-  expect(startMission(runner, missionId)).toBe(true);
-  stepMission(runner, { ...origin, mode: "vehicle" }, 0.05);
-  stepMission(runner, { ...destination, mode: "vehicle" }, 0.05);
-  expect(getMissionState(runner)).toMatchObject({ status: "succeeded", objective: null });
 });
 
 test("reward settlement recovers after restart between ledger credit and progress save", async () => {
@@ -84,11 +126,12 @@ function waitFor(socket, predicate) {
 
 test("online clients can run independently, abandon, replay, and claim their first-clear payout once", async () => {
   const store = createStore();
-  const { MARINA: origin, BAIT_SHOP: destination } = createMissionRunner("vice-key-1").anchors;
-  const parking = { x: origin.x - 10, z: origin.z };
+  const anchors = createMissionRunner("vice-key-1").anchors;
+  const { REDBAN_MEET: meet, MARINA_LOAD: load, BAIT_SHOP: destination } = anchors;
+  const parking = { x: anchors.MARINA_VAN.x, z: anchors.MARINA_VAN.z };
   const server = await createGameServer({
     port: 0, store, colliders: [], trafficCount: 0, liveViceKeyStory: false,
-    parkedVehicles: [{ modelId: "redHatchback", ...parking, heading: Math.PI / 2 }],
+    parkedVehicles: [{ modelId: "cargoVan", colorHex: 0x38adbc, ...parking, heading: 0 }],
   });
   const sockets = [];
   async function join(email) {
@@ -121,25 +164,46 @@ test("online clients can run independently, abandon, replay, and claim their fir
     await missionAction(peer, "abandon", "abandoned");
 
     const player = server.room.players.get(welcome.playerId);
-    Object.assign(player, { x: parking.x, z: parking.z + 3 });
     const vehicleId = welcome.vehicles[0].n;
-    const entered = waitFor(driver, (packet) =>
-      packet.type === S2C.SNAPSHOT && packet.self.vehicleId === vehicleId);
-    driver.send(JSON.stringify({ type: C2S.VEHICLE_ENTER, vehicleId }));
-    await entered;
 
     const vehicle = server.room.vehicles.get(vehicleId);
     for (let run = 0; run < 2; run++) {
+      if (player.vehicleId) {
+        const exited = waitFor(driver, (packet) => packet.type === S2C.SNAPSHOT && !packet.self.vehicleId);
+        driver.send(JSON.stringify({ type: C2S.VEHICLE_EXIT }));
+        await exited;
+      }
+      Object.assign(player, { x: meet.x, z: meet.z });
       const active = await missionAction(driver, "start", "active", {
         playerId: peerWelcome.playerId, x: destination.x, z: destination.z, rewardCash: 9000,
       });
       expect(active.run.stepIndex).toBe(0);
       const succeeded = waitFor(driver, (packet) =>
         packet.type === S2C.MISSION_STATE && packet.run.status === "succeeded");
-      // Position the test car on the route and let the room derive mission progress.
-      Object.assign(vehicle, origin);
+      const runState = () => player.missions.runner.run;
+      // Meet Redban on foot; fast-forward the introduction lines.
+      for (let i = 0; i < 8 && runState().stepIndex === 0; i++) {
+        server.room.step(0.05);
+        if (runState().dockside) runState().dockside.phaseStartedAt -= 10000;
+      }
+      expect(runState().stepIndex).toBe(1);
+      // Take the van, stop at the loading dock, let the worker load it.
+      Object.assign(player, { x: vehicle.x, z: vehicle.z + 2 });
+      const enteredVan = waitFor(driver, (packet) =>
+        packet.type === S2C.SNAPSHOT && packet.self.vehicleId === vehicleId);
+      driver.send(JSON.stringify({ type: C2S.VEHICLE_ENTER, vehicleId }));
+      await enteredVan;
       server.room.step(0.05);
-      Object.assign(vehicle, destination);
+      expect(runState().stepIndex).toBe(2);
+      Object.assign(vehicle, { ...load, speed: 0 });
+      for (let i = 0; i < 14; i++) server.room.step(0.05);
+      expect(runState().dockside.phase).toBe("loading");
+      runState().dockside.phaseStartedAt -= 20000;
+      server.room.step(0.05);
+      expect(runState().stepIndex).toBe(3);
+      Object.assign(vehicle, { ...destination, speed: 0 });
+      server.room.step(0.05);
+      runState().dockside.phaseStartedAt -= 5000;
       server.room.step(0.05);
       const succeededState = await succeeded;
       expect(succeededState.money).toBe(1250);

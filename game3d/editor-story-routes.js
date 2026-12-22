@@ -15,6 +15,7 @@ import { MissionNav } from "./mission-nav.js";
 // The runner overrides the generic trailer roadside with the Caminbro return point.
 const pinIds = {
   MARINA: "dockside.pickup", BAIT_SHOP: "dockside.drop",
+  REDBAN_MEET: "wake.redban", MARINA_VAN: "dockside.car", MARINA_LOAD: "dockside.load",
   MARTA_TRAILER: "marta.pickup", MARTA_HOTEL: "marta.hotel",
   JAKE_BLUE_STILT: "wake.car", PAY_N_SPRAY: "travis.spray",
   TRAVIS_TRAILER: "travis.return", TRAVIS_HANDOFF: "travis.handoff",
@@ -51,6 +52,7 @@ export function storyScene(raw) {
   const anchors = {
     ...viceKeyLocations(map), ...martaLocations(map, { allowUnplaced: true }),
     MARINA: dock.MARINA, BAIT_SHOP: dock.BAIT_SHOP,
+    REDBAN_MEET: dock.REDBAN_MEET, MARINA_VAN: dock.MARINA_VAN, MARINA_LOAD: dock.MARINA_LOAD,
     JAKE_BLUE_STILT: wake.signatureCar, TRAVIS_TRAILER: wake.returnCar,
     PAY_N_SPRAY: travis.PAY_N_SPRAY, TRAVIS_HANDOFF: travis.TRAVIS_HANDOFF,
   };
@@ -59,6 +61,7 @@ export function storyScene(raw) {
     "wake.jake": wake.positions["jake-duval"], "wake.luana": wake.positions["luana-caminos"],
     "wake.travis": wake.positions["travis-philips"], "wake.bob": wake.positions["bob-mechanic"],
     "wake.redban": dock.meet, "dockside.car": dock.car, "dockside.spawn": dock.spawn,
+    "dockside.load": dock.MARINA_LOAD, "dockside.door": dock.MARINA_LOAD?.door,
   };
   for (const [anchor, position] of Object.entries(anchors)) {
     const id = storyPinForAnchor(anchor);
@@ -78,7 +81,6 @@ export function storySteps(mission, places, choices = {}) {
     if (!point) missing.add(WORKSHOP_ANCHORS[step.anchor] ?? name);
     stops.push({ ...step, pin: id, name, number: stops.length + 1, point });
   };
-  if (mission.id === DOCKSIDE_MISSION) add({ pin: "dockside.car", label: "Get in the Gulf outside the marina." });
   let choiceRoute;
   for (const [stepIndex, original] of mission.steps.entries()) {
     const step = effectiveStep({ mission, stepIndex, choiceRoute });

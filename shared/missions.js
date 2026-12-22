@@ -37,6 +37,7 @@ export function validateMissionSteps(mission) {
     const escort = step?.modifiers?.escort;
     const repaired = step?.modifiers?.repairedEscortCar;
     const travisStage = step?.modifiers?.travisStage;
+    const docksideStage = step?.modifiers?.docksideStage;
     const depotCab = step?.modifiers?.depotCab;
     if (!step?.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
@@ -54,6 +55,8 @@ export function validateMissionSteps(mission) {
           || step.type !== "reach_zone" || step.mode !== "vehicle" || step.vehicleModel !== "yellowTaxiCab"))
         || (travisStage !== undefined && (mission.id !== "get_travis_a_car" || step.type !== "reach_zone"
           || travisStage !== step.id || !["take", "spray", "return", "handoff"].includes(travisStage)))
+        || (docksideStage !== undefined && (mission.id !== "dockside_drop" || step.type !== "reach_zone"
+          || docksideStage !== step.id || !["meet", "van", "load", "delivery"].includes(docksideStage)))
         || (repaired !== undefined && (repaired !== true || step.type !== "reach_zone" || step.mode !== "vehicle"
           || !mission.steps.slice(0, index).some((earlier) => earlier.modifiers?.escort === true)))
         || (late !== undefined && (!Number.isInteger(late) || late < 0 || late >= 100
@@ -113,6 +116,8 @@ export function createMissionRunner(regionId) {
 
 /** Vehicle the player must be driving for this mission to show/start (taxi fares). */
 export function requiredVehicleModel(mission) {
+  // Dockside starts on foot (talk to Redban); its van steps must not hide it.
+  if (mission.steps.some((step) => step.modifiers?.docksideStage)) return null;
   return mission.trigger.type === "menu" && !mission.steps[0].modifiers?.depotCab
     ? mission.steps.find((step) => step.vehicleModel)?.vehicleModel ?? null : null;
 }
@@ -191,6 +196,15 @@ export function getMissionState(runner) {
         options: step.options.map(({ id, label }) => ({ id, label })),
       } : {}),
       ...(step.role ? { role: step.role } : {}),
+      ...(step.modifiers?.docksideStage ? {
+        dockside: {
+          stage: step.modifiers.docksideStage,
+          phase: run.dockside?.stage === step.modifiers.docksideStage ? run.dockside.phase : "waiting",
+          phaseStartedAt: run.dockside?.stage === step.modifiers.docksideStage ? run.dockside.phaseStartedAt : 0,
+        },
+        ...(step.modifiers.docksideStage === "meet" ? { kind: "talk", npcId: "redban" } : {}),
+        ...(step.modifiers.docksideStage === "van" ? { kind: "take_car" } : {}),
+      } : {}),
       ...(step.passenger ? { passenger: resolveMissionNpc(step.passenger) } : {}),
       ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
     } : null,
@@ -228,7 +242,7 @@ function passengerCanContinue(run, step, player, carStillUsable) {
   return false;
 }
 
-export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort, stepTravis, stepDepotCab } = {}) {
+export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort, stepTravis, stepDepotCab, stepDockside } = {}) {
   const run = runner.run;
   if (run?.status !== "active") return false;
   const step = effectiveStep(run);
@@ -236,6 +250,16 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
   const previousSecond = limit === undefined ? null : Math.ceil(limit - run.elapsed);
   const mods = step.modifiers ?? {};
   run.elapsed += dt;
+  if (mods.docksideStage) {
+    const outcome = stepDockside?.(player, run, mods.docksideStage, runner.anchors[step.anchor], dt);
+    if (outcome?.failure) return failRun(run, outcome.failure);
+    if (outcome?.complete) {
+      nextStep(run, step);
+      return true;
+    }
+    return Boolean(outcome?.changed)
+      || (limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed));
+  }
   if (mods.travisStage) {
     const target = runner.anchors[step.anchor];
     const outcome = stepTravis?.(player, run, mods.travisStage, !!target && objectives[step.type](step, target, player));
