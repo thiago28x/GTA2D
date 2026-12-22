@@ -7,9 +7,11 @@ import * as THREE from "three";
 import { configureWakeText, TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
+  distanceToPolygonEdges2D,
   getBridgeExtent,
   getMainRoadZ,
   hasTerrainGrade,
+  isPointInPolygon2D,
   surfaceHeight,
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
@@ -71,6 +73,7 @@ import {
   interiorColliders,
 } from "../shared/interiors.js";
 import { MissionNav } from "./mission-nav.js";
+import { RouteChevron } from "./route-chevron.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
@@ -497,10 +500,7 @@ if (isRustHarbor) {
   renderer.setHarborLook(true);
 }
 if ((isRustHarbor || regionMap.terrain.authoredOnly) && regionMap.terrain.polygon?.length) {
-  renderer.setOverviewOutline([
-    ...regionMap.terrain.polygon,
-    ...(regionMap.terrain.islets ?? []).flatMap(([outer]) => outer),
-  ]);
+  renderer.setOverviewOutline(regionMap.terrain.polygon);
 }
 const mapName = regionMap.name || activeRegion.name;
 if (mapNameOut) mapNameOut.textContent = mapName;
@@ -528,12 +528,26 @@ const world = populateIslandWorld(island.poleColliders, {
   cityDetail: { trim: cityEnabled("cityLod"), tinyShadows: cityEnabled("citySmallShadows") },
 });
 renderer.cameraCollision = new CameraCollision(world);
+let isletWorldGroup = null;
+const mapIslets = regionMap.terrain?.islets ?? [];
+if (mapIslets.length) {
+  const isOnAnyIslet = (x, z) =>
+    mapIslets.some(([outer]) => isPointInPolygon2D(x, z, outer) || distanceToPolygonEdges2D(x, z, outer) < 12);
+  isletWorldGroup = new THREE.Group();
+  isletWorldGroup.name = "IsletObjects";
+  const toMove = [];
+  for (const child of world.group.children) {
+    if (isOnAnyIslet(child.position.x, child.position.z)) toMove.push(child);
+  }
+  for (const child of toMove) isletWorldGroup.add(child);
+  renderer.scene.add(isletWorldGroup);
+}
 const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
 });
 const foliageBatches = [];
-const treeSources = world.cullables.filter(entry => entry.tier === "tree")
+const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group)
   .map(entry => ({ entry, obj: entry.obj }));
 if (cityEnabled("cityFoliageInstances")) {
   // Shared whole-model palms keep a single copy of their detailed geometry.
@@ -974,6 +988,7 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
   return true;
 }
 const missionNav = new MissionNav();
+const routeChevron = new RouteChevron();
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
@@ -4427,13 +4442,16 @@ const islandMap = new IslandMap({
       })
       .filter(Boolean);
     const anchorById = new Map(buildingAnchors.map((a) => [a.id, a]));
-    const shops = interiorDoors.map((door) => {
+    const shops = [];
+    const homes = [];
+    for (const door of interiorDoors) {
       const sign = anchorById.get(door.buildingId)?.signText;
       const name = sign
         ? sign.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
         : door.label;
-      return { x: door.x, z: door.z, name };
-    });
+      if (isHomeInterior(door.type)) homes.push({ x: door.x, z: door.z, name });
+      else shops.push({ x: door.x, z: door.z, name });
+    }
     for (const spot of [...authoredCustoms, ...authoredDealerships, ...authoredGarages]) {
       shops.push({ x: spot.x, z: spot.z, name: spot.label });
     }
@@ -4449,7 +4467,7 @@ const islandMap = new IslandMap({
         Number.isFinite(obj.pos?.[0]) && Number.isFinite(obj.pos?.[2]))
       .map((obj) => ({ x: obj.pos[0], z: obj.pos[2], name: obj.name || "Civic building" }));
     const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
-    return { missions, shops, civic, npcs, player };
+    return { missions, shops, homes, civic, npcs, player };
   },
   getNavigation: () => ({
     waypoint: mapWaypoint,
@@ -4468,9 +4486,12 @@ const islandMap = new IslandMap({
     const perPx = (halfH * 2) / window.innerHeight;
     renderer.overviewPan.x -= dx * perPx;
     renderer.overviewPan.z -= dy * perPx;
+    renderer.clampOverviewPan();
   },
   onZoom(factor) {
-    renderer.zoom = Math.max(0.5, Math.min(6, renderer.zoom * factor));
+    const minZoom = renderer.overviewOutline ? 1 : 0.5;
+    renderer.zoom = Math.max(minZoom, Math.min(6, renderer.zoom * factor));
+    renderer.clampOverviewPan();
   },
   onToggle(open) {
     if (btnOverview) btnOverview.classList.toggle("active", open);
@@ -4481,6 +4502,8 @@ const islandMap = new IslandMap({
       sfxHornStop();
       setCameraMode("overview");
       island.ocean.visible = false;
+      island.setIsletsVisible(false);
+      if (isletWorldGroup) isletWorldGroup.visible = false;
       worldVehicles.group.visible = false; // no traffic
       npcRenderer.group.visible = false;
       remotePlayers.group.visible = false;
@@ -4491,6 +4514,8 @@ const islandMap = new IslandMap({
     } else {
       setCameraMode("thirdPerson");
       island.ocean.visible = true;
+      island.setIsletsVisible(true);
+      if (isletWorldGroup) isletWorldGroup.visible = true;
       worldVehicles.group.visible = !interiorState;
       npcRenderer.group.visible = !interiorState;
       remotePlayers.group.visible = !interiorState;
@@ -5189,7 +5214,22 @@ function tick(now) {
     if (speedUnit) speedUnit.textContent = "MPH";
   }
   updateVehicleHud(player.isInVehicle ? player.vehicle : null);
-  if (!skipDraw) drawMinimapOverlay();
+  if (!skipDraw) {
+    drawMinimapOverlay();
+    const navDestination = mapWaypoint ?? missionState?.run?.objective;
+    const navRoute = player.isInVehicle && !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
+      ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
+      : null;
+    routeChevron.update({
+      dt,
+      visible: Boolean(navRoute),
+      route: navRoute,
+      x: player.x,
+      z: player.z,
+      speed: player.vehicle?.speed || 0,
+      azimuth: renderer.azimuth,
+    });
+  }
 }
 
 setLoadProgress(88, urlParams.get("offline") === "1" ? "Starting solo..." : "Connecting to the server...");

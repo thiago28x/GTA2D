@@ -17183,11 +17183,12 @@
         "autoFence": false
       },
       {
-        "objectId": "added-8-house-buttonwood-bend",
+        "objectId": "added-1-house-rh-brightshade",
         "autoFence": false
       },
       {
-        "objectId": "added-1-house-rh-brightshade",
+        "objectId": "added-8-house-buttonwood-bend",
+        "driveway": false,
         "autoFence": false
       }
     ],
@@ -38309,11 +38310,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        211,
+        209,
         0,
-        -47
+        -44
       ],
-      "rotY": 4.301,
+      "rotY": 4.295,
       "scale": 1,
       "assetType": "house:flamingoTurf",
       "seed": 76667

@@ -22,6 +22,8 @@ export const DEFAULT_SPAWN_POINTS = [-6, -16, 4, -26, 14, -36, 24, -46].map((x) 
 }));
 
 const MIN_HARD_COLLIDER_EXTENT = 0.36;
+const LAUNCH_BIKE_ACCEL_TAPER = 0.55;
+const VEHICLE_ACCEL_TAPER = 0.92;
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -454,10 +456,14 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   } else if (throttle > 0) {
     // Accel tapers as speed approaches top speed (launch stays punchy,
     // the last stretch takes a while — no more 0-to-top in one second).
-    // Exact integral of dv/dt = accel * (1 - 0.55 * (v/top)^2) so client
+    // Exact integral of dv/dt = accel * (1 - taper * (v/top)^2) so client
     // prediction and server agree at any frame rate.
+    // Bikes with launch code keep the original lighter taper.
     if (effectiveMaxSpeed > 0 && state.speed >= 0) {
-      const k = Math.sqrt(0.55);
+      const taper = isMotorbike(spec) || hasLaunchWheelie(spec)
+        ? LAUNCH_BIKE_ACCEL_TAPER
+        : VEHICLE_ACCEL_TAPER;
+      const k = Math.sqrt(taper);
       const u = Math.min(0.999, (state.speed * k) / effectiveMaxSpeed);
       const next = Math.atanh(u) + (accel * k * clampedDt) / effectiveMaxSpeed;
       state.speed = (effectiveMaxSpeed / k) * Math.tanh(next);

@@ -6,6 +6,106 @@ const POPUP_MS = 1600;
 const TOAST_MS = 3600;
 const SPREE_MS = 2800;
 const SPREE_FADE_MS = 400;
+const COMBO_WINDOW_MS = 5000;
+const COMBO_FAST_MS = 2000;
+const COMBO_FADE_MS = 280;
+const COMBO_MILESTONES = new Set([3, 5, 10, 15, 20, 25]);
+const COMBO_EVENTS = new Set(["killNpc", "killPolice", "runOver", "destroyVehicle", "carjack"]);
+
+const COMBO_CALLOUTS = {
+  kill: [
+    [10, "UNSTOPPABLE!"],
+    [8, "RAMPAGE!"],
+    [5, "MEGA KILL!"],
+    [4, "QUAD KILL!"],
+    [3, "TRIPLE KILL!"],
+    [2, "DOUBLE KILL!"],
+  ],
+  runOver: [
+    [8, "SIDEWALK SWEEPER!"],
+    [5, "HUMAN PLOW!"],
+    [3, "BOWLING!"],
+    [2, "SPEED BUMP!"],
+  ],
+  cop: [
+    [5, "PUBLIC ENEMY!"],
+    [3, "PRECINCT PROBLEM!"],
+    [2, "BADGE BUSTER!"],
+  ],
+  wreck: [
+    [5, "CARMAGEDDON!"],
+    [3, "CHAIN REACTION!"],
+    [2, "SCRAP YARD!"],
+  ],
+  generic: [
+    [15, "MAYHEM!"],
+    [10, "CHAOS KING!"],
+    [5, "ON FIRE!"],
+    [3, "COMBO!"],
+    [2, "CHAIN!"],
+  ],
+};
+
+function pickCallout(table, count) {
+  for (const [min, label] of table) {
+    if (count >= min) return label;
+  }
+  return null;
+}
+
+class ComboTracker {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.total = 0;
+    this.kills = 0;
+    this.runOvers = 0;
+    this.cops = 0;
+    this.wrecks = 0;
+    this.lastAt = 0;
+  }
+
+  record(kind, now = Date.now()) {
+    if (!COMBO_EVENTS.has(kind)) return null;
+    const elapsed = this.lastAt ? now - this.lastAt : Infinity;
+    if (elapsed > COMBO_WINDOW_MS) this.reset();
+    this.lastAt = now;
+    this.total++;
+
+    const isKill = kind === "killNpc" || kind === "killPolice";
+    if (isKill) this.kills++;
+    if (kind === "killPolice") this.cops++;
+    if (kind === "runOver") this.runOvers++;
+    if (kind === "destroyVehicle") this.wrecks++;
+
+    // Only surface the big combo UI once the player has at least a x2 chain.
+    if (this.total < 2) return null;
+
+    let label = null;
+    if (kind === "killPolice" && this.cops >= 2) {
+      label = pickCallout(COMBO_CALLOUTS.cop, this.cops);
+    } else if (kind === "runOver" && this.runOvers >= 2) {
+      label = pickCallout(COMBO_CALLOUTS.runOver, this.runOvers);
+    } else if (kind === "destroyVehicle" && this.wrecks >= 2) {
+      label = pickCallout(COMBO_CALLOUTS.wreck, this.wrecks);
+    } else if (isKill && this.kills >= 2) {
+      label = pickCallout(COMBO_CALLOUTS.kill, this.kills);
+    }
+    if (!label) label = pickCallout(COMBO_CALLOUTS.generic, this.total) ?? "COMBO!";
+
+    const fast = elapsed <= COMBO_FAST_MS;
+    const kicker = fast
+      ? (this.total >= 5 ? "HOT STREAK!" : elapsed <= 1100 ? "BACK-TO-BACK!" : "FAST!")
+      : null;
+
+    const milestone = COMBO_MILESTONES.has(this.total) || (this.total > 25 && this.total % 5 === 0);
+    const tier = this.total >= 10 ? 3 : this.total >= 5 ? 2 : 1;
+
+    return { count: this.total, label, kicker, milestone, tier };
+  }
+}
 
 function ensureLayer() {
   let layer = document.getElementById("crimeFx");
@@ -46,6 +146,29 @@ function levelUpSound() {
   } catch {}
 }
 
+function comboSound(count, milestone) {
+  try {
+    audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const base = Math.min(880, 330 + count * 28);
+    const notes = milestone ? [base, base * 1.25] : [base];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = milestone ? "square" : "triangle";
+      osc.frequency.value = freq;
+      const start = t + i * 0.055;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(milestone ? 0.09 : 0.07, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + (milestone ? 0.22 : 0.11));
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + (milestone ? 0.24 : 0.13));
+    });
+  } catch {}
+}
+
 export class CrimeUI {
   constructor() {
     this.levelEl = document.getElementById("hudLevel");
@@ -53,12 +176,89 @@ export class CrimeUI {
     this.textEl = document.getElementById("hudXpText");
     this.fillEl = document.getElementById("hudXpFill");
     this.spreeEl = document.getElementById("hudSpree");
+    this.comboEl = document.getElementById("hudCombo");
+    this.combo = new ComboTracker();
+    this.comboFadeTimer = null;
+    this.comboHideTimer = null;
     this.state = null;
     this.popupSlot = 0;
     this.lastSpree = 0;
     this.lastStreak = 0;
     this.spreeFadeTimer = null;
     this.spreeHideTimer = null;
+  }
+
+  ensureComboEls() {
+    if (!this.comboEl) return null;
+    if (!this.comboEl.dataset.ready) {
+      const kicker = document.createElement("div");
+      kicker.className = "combo-kicker";
+      kicker.hidden = true;
+      const badge = document.createElement("div");
+      badge.className = "combo-badge";
+      const main = document.createElement("div");
+      main.className = "combo-main";
+      const mult = document.createElement("span");
+      mult.className = "combo-mult";
+      const label = document.createElement("span");
+      label.className = "combo-label";
+      main.append(mult, label);
+      const timer = document.createElement("div");
+      timer.className = "combo-timer";
+      const fill = document.createElement("div");
+      fill.className = "combo-timer-fill";
+      timer.append(fill);
+      badge.append(main, timer);
+      this.comboEl.append(kicker, badge);
+      this.comboEl.dataset.ready = "1";
+      this.comboParts = { kicker, mult, label, fill };
+    }
+    return this.comboParts;
+  }
+
+  hideCombo(reset = true) {
+    clearTimeout(this.comboFadeTimer);
+    clearTimeout(this.comboHideTimer);
+    this.comboFadeTimer = null;
+    this.comboHideTimer = null;
+    if (reset) this.combo.reset();
+    if (this.comboEl) {
+      this.comboEl.hidden = true;
+      this.comboEl.classList.remove("is-fading", "is-pop", "is-milestone", "is-t1", "is-t2", "is-t3");
+    }
+  }
+
+  showCombo(info) {
+    const parts = this.ensureComboEls();
+    if (!parts) return;
+    clearTimeout(this.comboFadeTimer);
+    clearTimeout(this.comboHideTimer);
+
+    parts.mult.textContent = `x${info.count}`;
+    parts.label.textContent = info.label;
+    parts.kicker.hidden = !info.kicker;
+    if (info.kicker) parts.kicker.textContent = info.kicker;
+
+    this.comboEl.hidden = false;
+    this.comboEl.classList.remove("is-fading", "is-pop", "is-milestone", "is-t1", "is-t2", "is-t3");
+    this.comboEl.classList.add(`is-t${info.tier}`);
+
+    // Restart drain bar transition cleanly.
+    parts.fill.style.transition = "none";
+    parts.fill.style.transform = "scaleX(1)";
+    void this.comboEl.offsetWidth;
+    this.comboEl.classList.add(info.milestone ? "is-milestone" : "is-pop");
+    parts.fill.style.transition = `transform ${COMBO_WINDOW_MS}ms linear`;
+    parts.fill.style.transform = "scaleX(0)";
+
+    comboSound(info.count, info.milestone);
+
+    this.comboFadeTimer = setTimeout(() => {
+      this.comboEl.classList.add("is-fading");
+    }, COMBO_WINDOW_MS - COMBO_FADE_MS);
+    this.comboHideTimer = setTimeout(() => {
+      this.hideCombo(true);
+    }, COMBO_WINDOW_MS);
   }
 
   hideSpree() {
@@ -132,6 +332,12 @@ export class CrimeUI {
 
   showEvent(event) {
     if (event.kind === "levelUp") return this.showLevelUp(event);
+    if (event.kind === "busted") {
+      this.hideCombo(true);
+    } else {
+      const info = this.combo.record(event.kind);
+      if (info) this.showCombo(info);
+    }
     const layer = ensureLayer();
     const el = document.createElement("div");
     el.className = "crime-popup";

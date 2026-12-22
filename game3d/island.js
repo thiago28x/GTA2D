@@ -918,13 +918,13 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   let northPts = [];
   let southPts = [];
-  let gradedCap, gradedChunks, originalGrass;
+  let gradedCap, gradedChunks, originalGrass, isletGroup, isletGradedCap;
   let landGroup = new THREE.Group();
   landGroup.name = "IslandLandGroup";
   root.add(landGroup);
 
   function buildLandMeshes(activeMap, brushPreview = false) {
-    gradedCap = gradedChunks = originalGrass = null;
+    gradedCap = gradedChunks = originalGrass = isletGroup = isletGradedCap = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";
     const activeHalfLen = getIslandHalfLen(activeMap);
@@ -981,6 +981,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     southPts = nextSouthPts;
 
     const islands = [islandShape], rims = [sandRimShape];
+    const isletShapes = [], isletRims = [];
     if (customPoly) {
       const vectors = ring => ring.map(([x, z]) => new THREE.Vector2(x, z));
       function addHoles(shape, rim, holes = []) {
@@ -994,13 +995,14 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
         const shape = new THREE.Shape(vectors(outer));
         const rim = new THREE.Shape(vectors(offsetPolygonOutward(outer, 0.38)));
         addHoles(shape, rim, holes);
-        islands.push(shape);
-        rims.push(rim);
+        isletShapes.push(shape);
+        isletRims.push(rim);
       }
     }
+    const backwater = activeMap?.terrain?.backwaterTint;
+    const wallMaterial = backwater ? stainedBankMat : shoreWallMat;
     const sandRimGeo = new THREE.ExtrudeGeometry(rims, { depth: 0.45, bevelEnabled: false });
     sandRimGeo.rotateX(Math.PI / 2);
-    const backwater = activeMap?.terrain?.backwaterTint;
     if (backwater) stainBackwaterBank(sandRimGeo, shoreSandMat.color, backwater, true);
     const sandRimMesh = new THREE.Mesh(sandRimGeo, backwater ? stainedBankMat : shoreSandMat);
     sandRimMesh.position.y = -0.22;
@@ -1047,11 +1049,52 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       }
       grp.add(gradedCap);
     }
-    const wallMaterial = backwater ? stainedBankMat : shoreWallMat;
     const islandMesh = new THREE.Mesh(islandGeo, graded ? wallMaterial : [surface, wallMaterial]);
     islandMesh.position.y = 0.0;
     islandMesh.receiveShadow = true;
     grp.add(islandMesh);
+
+    if (isletShapes.length) {
+      isletGroup = new THREE.Group();
+      isletGroup.name = "IslandIsletsGroup";
+      const isletSandRimGeo = new THREE.ExtrudeGeometry(isletRims, { depth: 0.45, bevelEnabled: false });
+      isletSandRimGeo.rotateX(Math.PI / 2);
+      if (backwater) stainBackwaterBank(isletSandRimGeo, shoreSandMat.color, backwater, true);
+      const isletSandRimMesh = new THREE.Mesh(isletSandRimGeo, backwater ? stainedBankMat : shoreSandMat);
+      isletSandRimMesh.position.y = -0.22;
+      isletSandRimMesh.receiveShadow = true;
+      isletGroup.add(isletSandRimMesh);
+
+      const isletGeo = new THREE.ExtrudeGeometry(isletShapes, {
+        depth: 1.0,
+        bevelEnabled: false,
+      });
+      isletGeo.rotateX(Math.PI / 2);
+      if (backwater) stainBackwaterBank(isletGeo, shoreWallMat.color, backwater);
+      const iUvAttr = isletGeo.attributes.uv;
+      const iPosAttr = isletGeo.attributes.position;
+      for (let i = 0; i < iPosAttr.count; i++) {
+        iUvAttr.setXY(i, iPosAttr.getX(i) / 4.0, iPosAttr.getZ(i) / 4.0);
+      }
+      iUvAttr.needsUpdate = true;
+
+      if (graded) {
+        const walls = isletGeo.groups.filter(g => g.materialIndex === 1)
+          .flatMap(g => Array.from({ length: g.count }, (_, i) => g.start + i));
+        isletGeo.clearGroups();
+        isletGeo.setIndex(walls);
+        isletGradedCap = buildGradedCap(isletShapes, activeMap, surface, brushPreview);
+        if (grassCuts && !brushPreview) {
+          isletGradedCap.geometry = cutGrassGeometry(isletGradedCap.geometry, grassCuts);
+        }
+        isletGroup.add(isletGradedCap);
+      }
+      const isletMesh = new THREE.Mesh(isletGeo, graded ? wallMaterial : [surface, wallMaterial]);
+      isletMesh.position.y = 0.0;
+      isletMesh.receiveShadow = true;
+      isletGroup.add(isletMesh);
+      grp.add(isletGroup);
+    }
 
     // North-east golden sandy beach strip (skip if custom polygon is concave/small around north)
     if (!customPoly) {
@@ -1226,6 +1269,9 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     if (originalGrass && originalGrass !== gradedCap.geometry) {
       updateGradedCapHeights(originalGrass, nextMap, bounds);
     }
+    if (isletGradedCap) {
+      updateGradedCapHeights(isletGradedCap.geometry, nextMap, bounds);
+    }
     if (updated && gradedChunks) {
       const point = new THREE.Vector3();
       const pad = 4;
@@ -1248,6 +1294,10 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   return {
     group: root,
     ocean,
+    get isletGroup() { return isletGroup; },
+    setIsletsVisible(visible) {
+      if (isletGroup) isletGroup.visible = visible;
+    },
     get roadGroup() { return roadGroup; },
     get walkways() { return walkways; },
     get poleGroup() { return poleGroup; },

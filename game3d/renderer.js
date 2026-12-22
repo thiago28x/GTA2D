@@ -381,9 +381,10 @@ export class PixelGameRenderer {
         e.preventDefault();
         if (e.deltaY !== 0) {
           const factor = e.deltaY > 0 ? 0.9 : 1.1;
-          const minZoom = this.mode === "overview" ? (this.overviewOutline ? 0.23 : 0.35) : 0.6;
+          const minZoom = this.mode === "overview" ? (this.overviewOutline ? 1 : 0.35) : 0.6;
           const maxZoom = this.mode === "overview" ? 6 : 1.8;
           this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
+          if (this.mode === "overview") this.clampOverviewPan();
         }
       },
       { passive: false }
@@ -398,6 +399,32 @@ export class PixelGameRenderer {
     this.azimuth += deltaAzimuth;
     const minElev = this.mode === "overview" ? 0.28 : -0.95;
     this.elevation = Math.max(minElev, Math.min(1.28, this.elevation + deltaElevation));
+  }
+
+  _overviewFitHeight(aspect) {
+    const outline = this.overviewOutline;
+    if (!outline) return 76;
+    const absSin = Math.abs(Math.sin(this.azimuth)), absCos = Math.abs(Math.cos(this.azimuth));
+    return Math.max(
+      (outline.spanX * absCos + outline.spanZ * absSin) / (2 * aspect),
+      (outline.spanX * absSin + outline.spanZ * absCos) * Math.sin(this.elevation) / 2 + 23,
+    ) * 1.10;
+  }
+
+  clampOverviewPan(aspect) {
+    const outline = this.overviewOutline;
+    if (!outline) return;
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const a = aspect ?? w / Math.max(1, h);
+    const frustumHalfH = this._overviewFitHeight(a) / this.zoom;
+    const frustumHalfW = frustumHalfH * a;
+    const padX = 16;
+    const padZ = 16;
+    const maxPanX = Math.max(0, outline.spanX * 0.5 + padX - frustumHalfW);
+    const maxPanZ = Math.max(0, outline.spanZ * 0.5 + padZ - frustumHalfH);
+    this.overviewPan.x = Math.max(-maxPanX, Math.min(maxPanX, this.overviewPan.x));
+    this.overviewPan.z = Math.max(-maxPanZ, Math.min(maxPanZ, this.overviewPan.z));
   }
 
   setOverviewOutline(polygon) {
@@ -630,17 +657,13 @@ export class PixelGameRenderer {
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
       const outline = this.overviewOutline;
+      // Fit large authored islands at entry, then allow the normal scroll zoom.
+      // Project the outline's bounding box through the active orbit heading.
+      const fitHeight = this._overviewFitHeight(aspect);
+      this.clampOverviewPan(aspect);
       this.desiredTarget.set((outline?.x ?? 0) + this.overviewPan.x, 0, (outline?.z ?? 2) + this.overviewPan.z);
       const lerpAmt = 1 - Math.exp(-this.cameraSettings.followSpeed * 6 * dt);
       this.target.lerp(this.desiredTarget, lerpAmt);
-
-      // Fit large authored islands at entry, then allow the normal scroll zoom.
-      // Project the outline's bounding box through the active orbit heading.
-      const absSin = Math.abs(Math.sin(this.azimuth)), absCos = Math.abs(Math.cos(this.azimuth));
-      const fitHeight = outline ? Math.max(
-        (outline.spanX * absCos + outline.spanZ * absSin) / (2 * aspect),
-        (outline.spanX * absSin + outline.spanZ * absCos) * Math.sin(this.elevation) / 2 + 23,
-      ) * 1.10 : 76;
       const frustumHalfH = fitHeight / this.zoom;
       this.orthoCamera.left = -frustumHalfH * aspect + this.shakeOffset.offsetX;
       this.orthoCamera.right = frustumHalfH * aspect + this.shakeOffset.offsetX;

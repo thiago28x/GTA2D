@@ -169,6 +169,7 @@ export function batchStaticCity(island, world, { optimizeViceKey = false, cityMa
     if (optimizeViceKey) optimizeViceKeyStaticRendering(group);
     const boundaries = new Set();
     const eligible = new Set();
+    if (group === island.group && island.isletGroup) boundaries.add(island.isletGroup);
     for (const { obj, lodNear, lodFar, buildingDetail, tier } of cullables) {
       if (tier === "building") eligible.add(obj);
       if (buildingDetail) {
