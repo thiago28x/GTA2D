@@ -586,6 +586,11 @@ export async function createGameServer(overrides = {}) {
     // Read the current balance, not the response from an old receipt. Hold
     // a short shared row lock while publishing so two concurrent debits
     // cannot leave the earlier balance as the last room update.
+    if(!store.sql) {
+      const current=store.sessionHousing?.read(playerId).money;
+      if(Number.isFinite(current))room.syncPlayerMoney(playerId,current);
+      return;
+    }
     await store.sql.begin(async tx => {
       const [now]=await tx`SELECT money FROM players WHERE id=${playerId} FOR SHARE`;
       if (now && room.players.get(playerId)===player) room.syncPlayerMoney(playerId,Number(now.money));

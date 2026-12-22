@@ -23,7 +23,7 @@ const copy = {
   saved: ["Saved", "Salvos", "Guardados", "Salvate"], save: ["Save home", "Salvar imóvel", "Guardar vivienda", "Salva casa"],
   unsave: ["Remove saved home", "Remover dos salvos", "Quitar de guardados", "Rimuovi dalle salvate"],
   forSale: ["For sale", "À venda", "En venta", "In vendita"],
-  browse: ["Sign in and join an online game to view listed addresses.", "Entre na sua conta e jogue online para ver os imóveis anunciados.", "Inicia sesión y juega en línea para ver las viviendas anunciadas.", "Accedi e gioca online per vedere le case in vendita."],
+  browse: ["Model reference catalog", "Catálogo de modelos", "Catálogo de modelos", "Catalogo dei modelli"],
   back: ["Back to listings", "Voltar aos imóveis", "Volver a las viviendas", "Torna agli annunci"],
   asking: ["Asking price", "Preço pedido", "Precio de oferta", "Prezzo richiesto"],
   model: ["Model listing", "Modelo de imóvel", "Modelo de vivienda", "Annuncio modello"],

@@ -1,14 +1,15 @@
 import { getProperty, listProperties } from "../../shared/property-catalog.js";
 import { REGIONS_BY_ID } from "../../shared/regions.js";
 import { normalizeGarageConfig } from "../../shared/vehicle-ownership.js";
-import { buyProperty, grantStoryProperty, propertyQuote, readHousingAccount } from "../db/properties.js";
+import { buyProperty, grantStoryProperty, readHousingAccount } from "../db/properties.js";
+import { housingListing } from "../../shared/session-housing.js";
 import { bearer, err, json, readJson } from "./util.js";
 
 // Normal dev servers can purchase houses without a separate launch flag.
 // A published release or production process stays closed until separately approved.
 export function housingPlaytestFlags(config, store, env = process.env, version = {}) {
   const purchaseEnabled = !!(config.devMode === true && env.NODE_ENV !== "production"
-    && !version.release && store.sql);
+    && !version.release && (store.sql || (store.mode==="memory" && store.sessionHousing)));
   const stripeKey = env.STRIPE_SECRET_KEY;
   return { purchaseEnabled, premiumEnabled:purchaseEnabled && (!stripeKey || stripeKey.startsWith("sk_test_")) };
 }
@@ -43,7 +44,9 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
       if (!Object.hasOwn(REGIONS_BY_ID,regionId)) return fail("UNKNOWN_REGION",404);
       const map=readMap(regionId);
       const definitions=listProperties(map,regionId);
-      const {money,heat,deeds,canPlaytestPremium,storyPlacementId} = await readHousingAccount(store.sql,user.id);
+      const account=store.sql ? await readHousingAccount(store.sql,user.id) :
+        purchaseEnabled ? store.sessionHousing.read(user.id) : {money:null,heat:null,deeds:[],canPlaytestPremium:false};
+      const {deeds,canPlaytestPremium,storyPlacementId}=account;
       // Historic story completers may first reopen Homes from another island.
       // Reconcile only earned, missing deeds; normal reads never award HEAT.
       if (purchaseEnabled && storyPlacementId && !deeds.some(d=>d.source==="story")) {
@@ -54,18 +57,7 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
           if (grant.ok) deeds.push(grant.deed);
         }
       }
-      const byId=new Map(deeds.map(d=>[d.propertyId,d]));
-      const properties=definitions.map(p=>{
-        const deed=byId.get(p.id);
-        return { id:p.id,regionId:p.regionId,placementId:p.placementId,modelId:p.modelId,name:p.name,
-          cashPrice:p.cashPrice,heatPrice:p.heatPrice,capacity:deed?.capacity ?? p.capacity,garageId:p.garageId,
-          x:p.garagePoint.x,z:p.garagePoint.z,storyOnly:!!p.storyOnly,owned:!!deed,used:deed?.used ?? 0,quoteVersion:propertyQuote(p) };
-      });
-      const scoped=new Map(properties.map(p=>[p.id,p]));
-      const publicCapacity=publicSlots(regionId,map);
-      return json({purchaseEnabled,premiumEnabled:premiumEnabled && canPlaytestPremium,money,heat,publicCapacity,
-        totalCapacity:publicCapacity+deeds.reduce((sum,d)=>sum+d.capacity,0),
-        properties,deeds:deeds.map(d=>({...d,name:scoped.get(d.propertyId)?.name ?? d.name,modelId:scoped.get(d.propertyId)?.modelId ?? d.modelId}))},200,headers);
+      return json(housingListing(definitions,account,publicSlots(regionId,map),purchaseEnabled,premiumEnabled && canPlaytestPremium),200,headers);
     }
     if (path !== "/api/properties/buy" || req.method !== "POST") return fail("METHOD_NOT_ALLOWED",405);
     if (!purchaseEnabled) return fail("PURCHASES_DISABLED",403);
@@ -74,7 +66,7 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
     const def=getProperty(readMap(body.regionId),body.regionId,body.propertyId);
     if (!def) return fail("UNKNOWN_PROPERTY",404);
     if (def.heatPrice && !premiumEnabled) return fail("PREMIUM_DISABLED",403);
-    const result=await buyProperty(store.sql,user.id,def,body);
+    const result=store.sql ? await buyProperty(store.sql,user.id,def,body) : store.sessionHousing.buy(user.id,def,body);
     if (!result.ok) return fail(result.error,statuses[result.error] ?? 400);
     await syncMoney?.(user.id); // reloads committed SQL balance, including on retry
     return json(result,200,headers);

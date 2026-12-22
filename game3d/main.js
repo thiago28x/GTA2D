@@ -41,6 +41,7 @@ import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { mountVersionBanner } from "./version-banner.js";
 import { MissionHUD } from "./mission-ui.js";
+import { soloPropertyClient } from "../shared/session-housing.js";
 import { propertyClient } from "./property-market.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
@@ -516,8 +517,13 @@ let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
 let housingAccessRequest = 0;
 async function refreshHomeGarageAccess() {
   const request = ++housingAccessRequest;
-  const token = getToken();
-  if (!token || urlParams.get("offline") === "1" || !authUser?.id || authUser.isImpersonation ||
+  if(urlParams.get("offline")==="1") {
+    const owned=new Set(net.soloRoom?.store.sessionHousing.deeds("solo").map(d=>d.propertyId) || []);
+    accessibleGarages=authoredGarages.filter(g=>!g.propertyId || owned.has(g.propertyId));
+    return;
+  }
+  const token = window.__AUTH__?.token || getToken();
+  if (!token || !authUser?.id || authUser.isImpersonation ||
       !authoredGarages.some(g => g.propertyId)) return;
   try {
     const res = await fetch(API_URL+"/api/garages/home-access", { cache:"no-store", headers:{ Authorization:"Bearer "+token } });
@@ -1231,22 +1237,23 @@ const npcUi = new NpcUI({
   // never share the screen (Thiago, 2026-12-22).
   onDialogueOpen: () => docksidePhone.closeForDialogue(),
 });
+function homePurchased({money,heat}) {
+  if(Number.isFinite(money)){profileMoney=money;updateProfilePanel();}
+  const value=document.getElementById("profileHeat");
+  if(value && Number.isFinite(heat))value.textContent=heat.toLocaleString("en-US");
+  window.dispatchEvent(new Event("vice-housing-changed"));
+}
+function homeWaypoint(p) {
+  if(p.regionId!==activeRegionId)return;
+  mapWaypoint={x:p.x,z:p.z,name:p.name};
+  docksidePhone.close();
+}
 const docksidePhone = createDocksidePhone({
-  propertyService: authUser?.id && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest && !authUser.isImpersonation
-    ? propertyClient({
-      apiUrl: API_URL, getToken, regionId: activeRegionId,
-      onPurchase({ money, heat }) {
-        if (Number.isFinite(money)) { profileMoney=money; updateProfilePanel(); }
-        const value=document.getElementById("profileHeat");
-        if (value && Number.isFinite(heat)) value.textContent=heat.toLocaleString("en-US");
-        window.dispatchEvent(new Event("vice-housing-changed"));
-      },
-      onWaypoint(p) {
-        if (p.regionId !== activeRegionId) return;
-        mapWaypoint={x:p.x,z:p.z,name:p.name};
-        docksidePhone.close();
-      },
-    }) : null,
+  propertyService: urlParams.get("offline") === "1"
+    ? soloPropertyClient({map:regionMap,regionId:activeRegionId,getRoom:()=>net.soloRoom,onPurchase:homePurchased,onWaypoint:homeWaypoint})
+    : authUser?.id && !authUser.isImpersonation
+      ? propertyClient({apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),regionId:activeRegionId,onPurchase:homePurchased,onWaypoint:homeWaypoint})
+      : null,
   onNewMessage: () => {
     // Silent while an NPC dialogue is open; the offer pops after it closes.
     if (sfxVolume <= 0 || npcUi.dialogueOpen) return;
@@ -2152,7 +2159,8 @@ const paintGarage = garageLocation ? createPayNSpray({
 const garageUI = createGarageUI({
   getMoney: () => profileMoney,
   apiUrl: API_URL,
-  getAuthToken: getToken,
+  getAuthToken: ()=>window.__AUTH__?.token || getToken(),
+  localApi: urlParams.get("offline")==="1" ? (path,options)=>net.soloRoom.localGarageApi(path,options) : null,
   getRegionId: () => activeRegionId,
   onMoneyChanged: (money) => {
     if (!Number.isFinite(money)) return;
@@ -2173,7 +2181,7 @@ function nearestAuthoredVehicleSpot() {
   }
   if (player.isInVehicle && Math.abs(player.vehicle?.speed || 0) > 2.5) return null;
   let best = null;
-  for (const spot of authoredCustoms) {
+  for (const spot of urlParams.get("offline")==="1" ? [] : authoredCustoms) {
     const dist = Math.hypot(player.x-spot.x,player.z-spot.z);
     if (dist <= spot.radius && (!best || dist < best.dist)) best = {mode:"customs",spot,dist};
   }

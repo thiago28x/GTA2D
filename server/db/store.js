@@ -6,6 +6,7 @@ import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
+import { sessionHousing } from "../../shared/session-housing.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
@@ -46,6 +47,23 @@ class MemoryStore {
     this._initAnalytics();
     this._initFeatureRequests();
     this._initVehicles();
+    this.sessionHousing=sessionHousing({
+      getMoney:id=>this.players.get(id)?.money,
+      debit:(id,amount,propertyId,key)=>{
+        const player=this.players.get(id);
+        if(!player || player.money<amount)return false;
+        player.money-=amount;
+        player.stats ||= {};
+        player.stats.cashSpent=(player.stats.cashSpent||0)+amount;
+        this.ledger.set("session-house:"+id+":"+key,{playerId:id,deltaMoney:-amount,reason:"property_purchase",meta:{propertyId},createdAt:Date.now()});
+        return true;
+      },
+      used:(id,garageId)=>[...this.ownedVehicles.values()].filter(v=>v.ownerId===id&&v.garageId===garageId).length,
+      onDeed:(id,deed)=>{
+        if(!this.playerGarages.has(id))this.playerGarages.set(id,new Set());
+        this.playerGarages.get(id).add(deed.garageId);
+      },
+    });
     this._initChat();
     this._initFriends();
   }

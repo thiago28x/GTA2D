@@ -2,11 +2,8 @@
 // reservation is left untouched; only the new address becomes accessible.
 import { postHeat, wallet } from "./heat.js";
 
-export function propertyQuote(p) {
-  // An opaque content version, not a signature: the server always resolves
-  // and checks its own authored quote. No secrets or clock dependency.
-  return JSON.stringify([1,p.id,p.modelId,p.garageId,p.cashPrice,p.heatPrice,p.capacity,!!p.storyOnly]);
-}
+import { propertyQuote } from "../../shared/session-housing.js";
+export { propertyQuote };
 
 const asDeed = row => ({
   id: String(row.id), propertyId: row.property_definition_id, regionId: row.region_id,

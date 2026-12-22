@@ -1,8 +1,20 @@
+import { memoryVehicleMethods } from "../shared/memory-vehicles.js";
+import { sessionHousing } from "../shared/session-housing.js";
 // Each offline session or building preview owns its own wallet and ledger.
 export function soloEconomy(startingMoney = 500) {
   let money = startingMoney;
   const ledger = new Set(), inventory = new Map();
-  return {
+  const store={
+    ...memoryVehicleMethods,
+    housingPlaytest:true,
+    players:new Map([["solo",{get money(){return money;},set money(value){money=value;}}]]),
+    ledger:new Map(),
+    async getResprayReceipt(_playerId,key){return this.ledger.get(key)?.meta??null;},
+    sessionHousing:sessionHousing({getMoney:()=>money,
+      debit:(_id,amount)=>{if(money<amount)return false;money-=amount;return true;},
+      used:(_id,garageId)=>[...store.ownedVehicles.values()].filter(v=>v.garageId===garageId).length,
+      onDeed:(id,deed)=>{if(!store.playerGarages.has(id))store.playerGarages.set(id,new Set());store.playerGarages.get(id).add(deed.garageId);},
+    }),
     loadOrCreatePlayer: async ({id,username,spawn}) => ({id,username,...spawn,money}),
     getInventory: async () => [...inventory].map(([itemId,quantity]) => ({itemId,quantity})),
     async applyEconomyTx({idempotencyKey,deltaMoney=0,itemId,deltaQty=0,maxQty=Infinity}) {
@@ -17,4 +29,6 @@ export function soloEconomy(startingMoney = 500) {
       return {ok:true,idempotentReplay:false,money};
     },
   };
+  store._initVehicles();
+  return store;
 }

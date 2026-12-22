@@ -33,6 +33,7 @@ function makeKey(prefix) {
 export function createGarageUI({
   apiUrl = "",
   getAuthToken,
+  localApi,
   getRegionId,
   getMoney,
   onMoneyChanged,
@@ -96,6 +97,7 @@ export function createGarageUI({
   }
 
   async function api(path, options = {}) {
+    if(localApi)return localApi(path,options);
     const token = getAuthToken ? getAuthToken() : null;
     const headers = {
       "Content-Type": "application/json",
