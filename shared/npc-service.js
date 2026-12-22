@@ -5,7 +5,7 @@ import {
   TALK_RANGE, applyTalk, defaultNpcState, heartsFor, stageFor,
 } from "./npc-relationship.js";
 import { encodeMessage, S2C } from "./protocol.js";
-import { companionProfile,COMPANIONS,COMPANION_REGION } from "./companions.js";
+import { companionProfile } from "./companions.js";
 
 /**
  * Authoritative NPC relationships. The client only *requests* a talk; the
@@ -76,9 +76,10 @@ export class NpcService {
         z: pos?.z ?? null,
       };
     });
-    if (this.regionId===COMPANION_REGION) for(const card of Object.values(COMPANIONS)) {
-      const state = player.npcs.states.get(card.id);
-      if(!state?.flags?.companionRide) continue;
+    for (const state of player.npcs.states.values()) {
+      if (!state.flags?.companionRide) continue;
+      const card = companionProfile(state.npcId);
+      if (!card || card.regionId !== this.regionId) continue;
       contacts.push({id:card.id,name:card.name,bodyPreset:card.presetId,role:"Companion",tier:1,
         stage:state.stage,affection:state.affection,trust:state.trust,hearts:heartsFor(state),
         talkCount:state.talkCount,met:true,lastMemory:null});

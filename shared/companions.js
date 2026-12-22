@@ -1,15 +1,15 @@
-import { evaluateNightWorkerApproach, isNightTime, NIGHT_WORKER_RADII } from "./night-workers.js";
+import { evaluateNightWorkerApproach, isNightTime, NIGHT_WORKER_NAMES, NIGHT_WORKER_PRESET_IDS, NIGHT_WORKER_RADII } from "./night-workers.js";
 import { isOnLandOrBridge } from "./island-math.js";
 
 export const COMPANION_EVENT = "companion";
 export const COMPANION_REGION = "vice-key-1";
 export const COMPANIONS = Object.freeze({
   "companion:kandy": Object.freeze({
-    id: "companion:kandy", name: "Kandy", presetId: "diva_noite",
+    id: "companion:kandy", regionId: COMPANION_REGION, name: "Kandy", presetId: "diva_noite",
     anchor: "added-12-house-midnightBar", favorite: "diner", preferred: "day",
   }),
   "companion:peaches": Object.freeze({
-    id: "companion:peaches", name: "Peaches", presetId: "modelo_fashion",
+    id: "companion:peaches", regionId: COMPANION_REGION, name: "Peaches", presetId: "modelo_fashion",
     anchor: "added-2-house-tikiBar", favorite: "bar", preferred: "joke",
   }),
 });
@@ -52,10 +52,37 @@ export function* companionExitPoints(car) {
   }
 }
 
-export const companionProfile = key => Object.hasOwn(COMPANIONS, key) ? COMPANIONS[key] : null;
-export const companionForSpot = (map, sourceId) => map?.regionId === COMPANION_REGION
-  ? Object.values(COMPANIONS).find(profile => profile.anchor === sourceId) : null;
-export const availableAtNight = room => room.regionId === COMPANION_REGION && isNightTime(room.getWorldTime());
+// One contact per map spot rather than per spawn/order/name. Keep the two
+// legacy keys so already-earned affection and memories still resolve.
+const streetNames = NIGHT_WORKER_NAMES.filter(name=>!Object.values(COMPANIONS).some(profile=>profile.name===name));
+const streetPrefix = "companion:street:";
+export function companionProfile(key) {
+  if (typeof key !== "string") return null;
+  if (Object.hasOwn(COMPANIONS,key)) return COMPANIONS[key];
+  if (!key.startsWith(streetPrefix)) return null;
+  const encoded = key.slice(streetPrefix.length).split(":");
+  if (encoded.length !== 2 || !encoded[0] || !encoded[1]) return null;
+  let regionId, anchor;
+  try { [regionId,anchor] = encoded.map(decodeURIComponent); }
+  catch { return null; }
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i),16777619);
+  hash >>>= 0;
+  return {
+    id:key, regionId, anchor,
+    name:streetNames[hash % streetNames.length],
+    presetId:NIGHT_WORKER_PRESET_IDS[(hash >>> 8) % NIGHT_WORKER_PRESET_IDS.length],
+    favorite:(hash >>> 16) % 2 ? "bar" : "diner",
+    preferred:(hash >>> 24) % 2 ? "joke" : "day",
+  };
+}
+export function companionForSpot(map, sourceId) {
+  const regionId = map?.regionId ?? COMPANION_REGION;
+  if (!sourceId) return null;
+  const legacy = Object.values(COMPANIONS).find(p=>p.regionId===regionId && p.anchor===sourceId);
+  return legacy ?? companionProfile(streetPrefix + encodeURIComponent(regionId) + ":" + encodeURIComponent(sourceId));
+}
+export const availableAtNight = room => isNightTime(room.getWorldTime());
 export const getCompanionSeat = id => Object.hasOwn(COMPANION_SEATS, id) ? COMPANION_SEATS[id] : null;
 
 export function companionVehicleApproach(observer, map) {

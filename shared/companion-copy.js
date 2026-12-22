@@ -230,8 +230,15 @@ const shared = {
   ],
 };
 
-const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,shared};
-const keyFor = (speaker,kind) => Object.hasOwn(libraries[speaker] ?? {},kind) ? speaker : "shared";
+// The named contacts keep their own personalities. Street contacts can
+// shuffle all 12 localized variants of each everyday ride line.
+const street = Object.fromEntries(Object.entries(kandy).map(([kind,lines])=>
+  [kind,[...lines,...(peaches[kind] ?? [])]]));
+const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,shared};
+const keyFor = (speaker,kind) => {
+  if (Object.hasOwn(libraries[speaker] ?? {},kind)) return speaker;
+  return speaker?.startsWith("companion:street:") && Object.hasOwn(street,kind) ? "street" : "shared";
+};
 export const COMPANION_LINES=Object.fromEntries(
   Object.entries(libraries).flatMap(([speaker,banks]) => Object.entries(banks)
     .flatMap(([kind,lines])=>lines.map((line,index)=>[speaker+"/"+kind+"/"+index,line]))));

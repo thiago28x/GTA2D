@@ -1089,17 +1089,15 @@ const companionUi = createCompanionUi({
       let priority = Infinity, nearest = Infinity;
       let carProblem;
       for (const n of policeView.people) {
-        if (n.dead || (n.pose !== "beckon" && n.pose !== "reject")) continue;
+        if (n.dead || !n.companionId || (n.pose !== "beckon" && n.pose !== "reject")) continue;
         const dist = Math.hypot(n.x-car.x,n.z-car.z);
         if (dist > COMPANION_PICKUP.radius) continue;
         carProblem ??= companionCarProblem(car,regionMap) ?? false;
         let problem = null;
         if (n.companionBusy) problem = "unavailable";
-        else if (!n.companionId && n.pose === "beckon") problem = "street_only";
         else if (carProblem) problem = carProblem;
-        else if (!n.companionId || n.pose !== "beckon") continue;
         else if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed) problem = "pull_over";
-        const rank = !problem ? 0 : n.companionId ? 1 : 2;
+        const rank = problem ? 1 : 0;
         if (rank < priority || (rank === priority && dist < nearest)) {
           candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, problem};
           priority = rank;
