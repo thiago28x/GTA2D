@@ -8,7 +8,7 @@ function makeBust({ group, parts }) {
   if (!parts?.bodyPivot || !parts.headPivot) return null;
   const skip = new Set([parts.leftLegPivot, parts.rightLegPivot, parts.leftHandMount, parts.rightHandMount]);
   const neutral = new Set([parts.bodyPivot, parts.headPivot, parts.leftArmPivot, parts.rightArmPivot]);
-  let head;
+  let head, face;
   function copy(node) {
     if (!node.visible || skip.has(node) || (!node.isMesh && !node.isGroup)) return null;
     const out = node.isMesh ? new THREE.Mesh(node.geometry, node.material) : new THREE.Group();
@@ -20,6 +20,8 @@ function makeBust({ group, parts }) {
       if (piece) out.add(piece);
     }
     if (node === parts.headPivot) head = out;
+    // The head mesh itself is the only skin mesh directly under headPivot.
+    if (node.parent === parts.headPivot && node.isMesh && node.userData.part === "skin") face = out;
     return out;
   }
   const body = copy(parts.bodyPivot);
@@ -28,8 +30,23 @@ function makeBust({ group, parts }) {
   bust.scale.copy(group.scale);
   bust.add(body);
   bust.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(head);
-  return bounds.isEmpty() ? null : { bust, bounds };
+  const headBounds = new THREE.Box3().setFromObject(head);
+  if (headBounds.isEmpty()) return null;
+  if (!face) return { bust, bounds: headBounds };
+  // Frame the face, not the whole head subtree (Thiago, 2026-12-22): long
+  // hair reaches the waist, so subtree bounds pulled the camera back to a
+  // full-torso shot. Hair/hats get a capped allowance above and beside the
+  // face, then crop like a real portrait.
+  const faceBounds = new THREE.Box3().setFromObject(face);
+  const faceW = faceBounds.max.x - faceBounds.min.x;
+  const faceH = faceBounds.max.y - faceBounds.min.y;
+  const centerX = (faceBounds.max.x + faceBounds.min.x) * .5;
+  const width = Math.min(headBounds.max.x - headBounds.min.x, faceW * 1.7);
+  const bounds = new THREE.Box3(
+    new THREE.Vector3(centerX - width * .5, faceBounds.min.y, faceBounds.min.z),
+    new THREE.Vector3(centerX + width * .5,
+      Math.min(headBounds.max.y, faceBounds.max.y + faceH * .45), faceBounds.max.z));
+  return { bust, bounds };
 }
 
 export function createNpcPortraits(renderer) {
