@@ -1,8 +1,20 @@
 import { currentLanguage } from "../shared/ui-locale.js";
+import { createPartyHud } from "./party-hud.js";
 import { companionProfile } from "../shared/companions.js";
 import { COMPANION_LINES } from "../shared/companion-copy.js";
 
 const COPY={
+  party_following:["Following","Seguindo","Siguiendo","Ti segue"],
+  party_riding:["Riding","No carro","En el auto","In auto"],
+  party_waiting:["Waiting","Esperando","Esperando","In attesa"],
+  party_talk:["Talk","Conversar","Hablar","Parla"],
+  party_activity:["Invite to an activity","Convidar pra uma atividade","Invitar a una actividad","Invita a un’attività"],
+  party_wait:["Ask to wait","Pedir pra esperar","Pedir que espere","Chiedi di aspettare"],
+  party_follow:["Ask to follow","Pedir pra seguir","Pedir que te siga","Chiedi di seguirti"],
+  party_leave:["Leave party","Encerrar companhia","Dejar el grupo","Lascia il gruppo"],
+  party_diner:["Go to the diner","Ir à lanchonete","Ir al restaurante","Vai alla tavola calda"],
+  party_bar:["Go to the bar","Ir ao bar","Ir al bar","Vai al bar"],
+  party_back:["Back","Voltar","Atrás","Indietro"],
   title:["Hang out","Dar uma volta","Pasar el rato","Uscire insieme"],
   role:["Companion","Companhia","Compañía","Compagna"],
   open:["Invite for a ride","Convidar pra dar uma volta","Invitar a dar una vuelta","Invitala a fare un giro"],
@@ -31,7 +43,7 @@ const COPY={
   boarding:["Getting in…","Entrando…","Subiendo…","Sta salendo…"],
   alighting:["Getting out…","Saindo…","Bajando…","Sta scendendo…"],
   riding:["Out for a ride","Dando uma volta","De paseo","A fare un giro"],
-  drop:["Drop off","Deixar aqui","Dejar aquí","Falla scendere"],
+  drop:["End ride here","Encerrar a carona aqui","Terminar el paseo aquí","Termina il giro qui"],
   meetup:["Meet inside","Encontrar lá dentro","Verse dentro","Incontrarsi dentro"],
   arrived:["Order for two at the counter","Peça para dois no balcão","Pide para dos en la barra","Ordina per due al bancone"],
   ordered:["Meet at the marked spot","Encontre no ponto marcado","Ve al punto marcado","Vai al punto segnato"],
@@ -77,14 +89,19 @@ const i18n = () => ({en:0,pt:1,es:2,it:3})[currentLanguage()] ?? 0;
 export const companionText = key => COPY[key]?.[i18n()] ?? "";
 export const companionLine = id => COMPANION_LINES[id]?.[i18n()];
 
-export function createCompanionUi({send,getContext,showLine,onActor,onCash,onResult}) {
+export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCash,onResult,getPortrait,onPartyStarted}) {
   const panel=document.createElement("aside");
   panel.id="companionPanel";
   panel.hidden=true;
   panel.setAttribute("aria-label",companionText("title"));
   document.body.append(panel);
   let state=null,signature="",candidate=null,requestedUntil=0,lastAction=null,dismissed=null;
+  let members=[];
   const seen=new Set();
+  const partyHud=createPartyHud(document.getElementById("partyHud"),{
+    label:companionText,choiceLabel:key=>companionText("party_"+key),getPortrait,
+    onAction:(_member,sub,value)=>action(sub==="party_activity"?"party_date":sub,value),
+  });
   const context=()=>getContext();
   const close=()=>{dismissed=state?.stage;signature="";update();};
   function button(label,callback,primary=false){
@@ -104,13 +121,15 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
   }
   function update(){
     const c=context();
-    candidate=c.candidate ?? null;
+    partyHud.update(members,c.canUse);
+    candidate=members.length ? null : c.candidate ?? null;
     if(state?.stage==="offer" && (!candidate || candidate.problem || state.npcId!==candidate.wireId)) {
       state=null;signature="";
     }
     const near = !state?.spot || Math.hypot(c.position.x-state.spot.x,c.position.z-state.spot.z)<=state.spot.radius;
     const active=state && state.stage!=="closed";
-    const shouldShow=c.canUse && Boolean(active || candidate);
+    const passiveParty=members.length && ["following","waiting","riding","boarding","alighting"].includes(state?.stage) && !state?.target;
+    const shouldShow=c.canUse && Boolean((active && !passiveParty) || candidate);
     if(!shouldShow){panel.hidden=true;return;}
     panel.hidden=false;
     const distance=state?.target && !c.interior ? Math.round(Math.hypot(c.position.x-state.target.x,c.position.z-state.target.z)) : null;
@@ -158,10 +177,16 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
       b.disabled=!near;
       panel.append(b);
     }
-    if(!["offer","boarding","alighting"].includes(state.stage))panel.append(button(companionText("cancel"),()=>action("cancel")));
+
   }
   function receive(msg){
+    if(msg.partyPose){onPose?.(msg.partyPose);return;}
+    if(Array.isArray(msg.party)){
+      if(!members.length && msg.party.length)onPartyStarted?.();
+      members=msg.party;
+    }
     if(Number.isFinite(msg.money))onCash?.(msg.money);
+    if(msg.stage!=="closed" && (msg.delta || msg.reason || msg.problem))onResult?.(msg);
     if(msg.actor || msg.removedActor)onActor?.(msg);
     if(msg.stage==="closed"){
       requestedUntil=0;
@@ -181,7 +206,12 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
     update();
   }
   return {receive,update,close,
-    reset(){state=null;candidate=null;signature="";dismissed=null;seen.clear();panel.hidden=true;},
+    reset(){state=null;candidate=null;signature="";dismissed=null;seen.clear();members=[];partyHud.update([],false);panel.hidden=true;},
+    closePartyMenu:partyHud.close,
+    confirmPartyMenu:partyHud.confirm,
+    contextualTalk(){return members.length>0 && action("party_talk");},
+    get hasParty(){return members.length>0;},
+    get partyMenuOpen(){return partyHud.opened;},
     get destination(){return state?.target ?? null;},
     get spot(){return state?.spot ?? null;},
     contextual(){

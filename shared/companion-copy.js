@@ -133,6 +133,23 @@ const peaches = {
 };
 
 const shared = {
+  party_chat: [
+    ["I'm with you. What's the plan?","Tô com você. Qual é o plano?","Estoy contigo. ¿Cuál es el plan?","Sono con te. Qual è il piano?"],
+    ["Where are we going next?","Pra onde a gente vai agora?","¿Adónde vamos ahora?","Dove andiamo adesso?"],
+    ["I don't mind hanging out a little longer.","Eu topo ficar mais um pouco.","No me importa quedarme un rato más.","Mi va di restare ancora un po'."],
+  ],
+  party_follow: [
+    ["Lead the way.","Vai na frente.","Tú guía.","Fai strada."],
+    ["Okay, I'm coming.","Tá bom, tô indo.","Vale, ya voy.","Va bene, arrivo."],
+  ],
+  party_wait: [
+    ["I'll wait here.","Vou esperar aqui.","Te espero aquí.","Ti aspetto qui."],
+    ["Sure. Come back for me when you're ready.","Claro. Volta quando tiver tudo pronto.","Claro. Vuelve cuando estés listo.","Certo. Torna quando sei pronto."],
+  ],
+  party_activity: [
+    ["Sounds good. Let's go together.","Boa. Vamos juntos.","Suena bien. Vamos juntos.","Mi va. Andiamo insieme."],
+    ["I'm in. You pick the tune on the way.","Eu topo. Você escolhe a música no caminho.","Me apunto. Tú eliges la música de camino.","Ci sto. Scegli tu la musica per il viaggio."],
+  ],
   decline: [
     ["Not tonight, hon. Maybe another time.","Hoje não, amor. Quem sabe outro dia.","Hoy no, cariño. Quizá otro día.","Stasera no, tesoro. Magari un'altra volta."],
     ["Let's leave it for later, okay?","Vamos deixar pra depois, tá?","Dejémoslo para más tarde, ¿sí?","Lasciamo stare per dopo, ok?"],

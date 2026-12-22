@@ -2516,3 +2516,34 @@ body.touch-device #companionPanel {
   max-height: 47vh;
   font-size: 11px;
 }
+
+/* Party cards stay in the vitals row, not in the conversation/prompt stack. */
+.party-hud { display:flex; gap:4px; position:relative; pointer-events:auto; z-index:3; }
+.party-hud[hidden], .party-hud-menu[hidden] { display:none; }
+.party-hud-member {
+  display:flex; align-items:center; gap:5px; background:#21172c; color:#fff4f9;
+  border:1px solid #be719b; border-radius:4px; padding:2px 5px 2px 2px;
+  box-shadow:2px 2px 0 #160c1c; cursor:pointer; text-align:left; min-height:32px;
+}
+.party-hud-member .party-hud-portrait {
+  width:26px; height:26px; flex:0 0 26px; image-rendering:pixelated;
+  object-fit:cover; border:1px solid #d38eb5; border-radius:2px; background:#492940;
+}
+.party-hud-label { display:grid; gap:1px; min-width:0; white-space:nowrap; }
+.party-hud-label strong { max-width:80px; text-overflow:ellipsis; overflow:hidden; font-size:11px; }
+.party-hud-label small { color:#f7bfdc; font-size:10px; line-height:1.05; }
+.party-hud-menu {
+  position:absolute; top:calc(100% + 7px); right:0; min-width:145px; max-width:calc(100vw - 36px);
+  display:grid; gap:3px; padding:5px; background:#21172c; border:1px solid #be719b;
+  border-radius:4px; color:#fff4f9; box-shadow:3px 3px 0 #160c1c; z-index:4;
+}
+.party-hud-menu button {
+  background:#40263f; color:inherit; border:1px solid #80506c; border-radius:2px;
+  padding:6px 8px; text-align:left; font:inherit; font-size:12px; cursor:pointer;
+}
+.party-hud-menu button:hover, .party-hud button:focus-visible { outline:2px solid #ffe270; }
+@media (max-width:600px) {
+  .party-hud-label strong { max-width:54px; }
+  .party-hud-label small { font-size:9px; }
+  .party-hud-member { padding-right:3px; }
+}

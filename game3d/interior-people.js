@@ -52,6 +52,13 @@ export class InteriorPeople {
     this.actors.push(this.makeActor(actor));
   }
 
+  moveCompanion(pose) {
+    const entry=this.actors.find(e=>e.actor.id===pose.id && e.actor.companion);
+    if(!entry)return;
+    Object.assign(entry.actor, {x:pose.x,z:pose.z,heading:pose.heading});
+    entry.partyMoving=pose.moving;
+  }
+
   respond(id, player) {
     const entry = this.actors.find(e => e.actor.id === id);
     if (!entry) return;
@@ -80,11 +87,19 @@ export class InteriorPeople {
   }
 
   tick(time) {
+    const dt=Math.min(.1,Math.max(0,time-(this.time??time)));
     this.time = time;
-    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower},i) => {
+    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving},i) => {
       const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
       const p = built.parts;
-      built.setPose("idle",time+i);
+      if(actor.routine==="party_follow"){
+        const g=built.group, blend=1-Math.exp(-dt*12);
+        g.position.x+=(actor.x-g.position.x)*blend;
+        g.position.z+=(actor.z-g.position.z)*blend;
+        const turn=Math.atan2(Math.sin(actor.heading-g.rotation.y),Math.cos(actor.heading-g.rotation.y));
+        g.rotation.y+=turn*blend;
+      }
+      built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;

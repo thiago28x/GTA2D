@@ -733,6 +733,7 @@ export class GameRoom {
     this.grid.upsert(player.id, player.x, player.z);
     player.dirtyCheckpoint = true;
     this._sendInteriorState(player);
+    this.companions.exited(player);
     return { ok: true };
   }
 

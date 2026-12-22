@@ -90,6 +90,7 @@ import { createNpcChat } from "./npc-chat.js";
 import { createShopMenu } from "./shop-menu.js";
 import { shopForAnchor } from "../shared/items-catalog.js";
 import { createNpcPortraits } from "./npc-portraits.js";
+import { buildNpc } from "../npcs3d/builders.js";
 import { npcLabelForPreset } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
@@ -992,6 +993,7 @@ function enterInteriorLocal(msg) {
     money:msg.money, law:{hp:msg.hp}, armor:msg.armor, loadout,
   };
   interiorState = visit;
+  companionUi.closePartyMenu();
   applyHudSettings();
   net.beginVisit(msg.visitId);
   weaponWheel.close();
@@ -1024,7 +1026,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
-  companionUi.reset();
+  companionUi.closePartyMenu();
   npcChat.hide();
   rainHud.hide();
   npcUi.hideDialogue();
@@ -1086,6 +1088,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     if (prompt.kind === "exit" && !pendingInteriorExit) {
       pendingInteriorExit = true;
       if (!net.sendInteriorExit()) pendingInteriorExit = false;
+    } else if (prompt.kind === "companion") {
+      companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
       net.sendInteriorTransact("talk",crypto.randomUUID(),prompt.actor.id);
     } else if (prompt.kind === "counter") {
@@ -1152,6 +1156,18 @@ const companionUi = createCompanionUi({
     }
     return {canUse,position:player,interior:interiorState,candidate,touch:isTouchDevice};
   },
+  getPortrait(member){
+    const actor=interiorWorld.people?.actors.find(e=>e.actor.npcId===member.id);
+    const built=actor?.built ?? npcRenderer.entries.get("town_"+member.npcId)?.built;
+    if(built)return renderNpcPortrait(built);
+    if(!member.presetId)return null;
+    const bust=buildNpc(member.presetId);
+    try {return renderNpcPortrait(bust);} finally {bust.dispose();}
+  },
+  onPartyStarted(){npcChat.hide();},
+  onPose(pose){
+    if(pose.visitId===interiorState?.visitId)interiorWorld.people?.moveCompanion(pose);
+  },
   showLine(msg,text){
     if (!settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
@@ -1170,6 +1186,7 @@ const companionUi = createCompanionUi({
     if(actor){
       const i=interiorState.cast.findIndex(a=>a.id===actor.id);
       if(i!==-1)interiorState.cast[i]=actor;
+      else interiorState.cast.push(actor);
       interiorWorld.people.syncCompanion(actor);
     }
     if(removedActor){
@@ -1615,6 +1632,7 @@ const net = new NetClient({
       return;
     }
     if (msg.event === NIGHT_WORKER_LINE_EVENT) {
+      if (companionUi.hasParty) return;
       if (!interiorState && !pendingInteriorDoor && routeChevron.el.hidden) {
         const dist = Math.hypot(msg.x - player.x, msg.z - player.z);
         sfxNpcVoice({ cue: msg.kind === "reject" ? "near" : "greet", npcId: msg.npcId, presetId: msg.presetId }, dist);
@@ -4616,9 +4634,11 @@ const menuLayers = [
   { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), confirm: () => {
     if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
+  { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu },
 ];
 const closePassiveOverlayOrPause = () => {
-  if (companionUi.dismissible) companionUi.close();
+  if (companionUi.partyMenuOpen) companionUi.closePartyMenu();
+  else if (companionUi.dismissible) companionUi.close();
   else if (!debuggerOverlay.hidden) debuggerOverlay.hidden = true;
   else if (chat.isVisible) chat.setVisible(false);
   else setSettingsOpen(true);
@@ -4629,7 +4649,7 @@ window.addEventListener("keydown", (e) => {
     // (map, settings, weapon wheel) and dialogue confirm (fake speech).
     const layerIndex = menuLayers.findIndex((layer) => layer.open());
     const fallbackSounds = layerIndex === -1 &&
-      (companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible);
+      (companionUi.partyMenuOpen || companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible);
     if (routeMenuKey(e, menuLayers, closePassiveOverlayOrPause) && !e.repeat) {
       const selfSounding = layerIndex === 1 || layerIndex === 3 || layerIndex === 7 ||
         (layerIndex === 8 && e.key.toLowerCase() === "e");

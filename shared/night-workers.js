@@ -347,7 +347,8 @@ export function createNightWorkerLineEmitter(room) {
     for (const item of candidates) {
       for (const id of room.grid.queryRadius(item.x, item.z, NIGHT_WORKER_LINE_RADIUS)) {
         const listener = room.players.get(id);
-        if (!listener?.sendFn || listener.interior || listener.pendingRespawn) continue;
+        if (!listener?.sendFn || listener.interior || listener.pendingRespawn ||
+          room.companions?.suppressStreetTalk(listener)) continue;
         // Direct reactions (beckon/reject) bypass ambient listener cooldown so honks always respond.
         const isDirect = item.kind === "beckon" || item.kind === "reject";
         if (!isDirect && now < (nextListenerTick.get(listener) ?? 0)) continue;
