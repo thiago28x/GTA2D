@@ -1,6 +1,6 @@
 # Playing and extending shop interiors
 
-A shop is a private room for one player. Its type determines the floor plan, cast, interaction points and catalog. Multiple street doors can use the same type. Each entry starts a fresh visit.
+An interior is a private room for one player. Its type determines the floor plan, cast, interaction points and (for shops) catalog. Multiple street doors can use the same type. Each entry starts a fresh visit.
 
 ## Try a room
 
@@ -14,6 +14,7 @@ To go straight to a room, append `/game.html?offline=1&interior=tikiBar` to the 
 | Ammu-Nation, barber, surf shop | `ammuNation`, `barber`, `surf` |
 | Gator Gal’s Drive-Thru (dine-in) | `gatorGals` |
 | Grocery, diner, donut shop, generic bar | `grocery`, `diner`, `donut`, `bar` |
+| Middle Class homes | The matching building preset key (such as `buttonwood_bend`) |
 
 ### Quick checks
 
@@ -41,6 +42,15 @@ Use **E** at the nearby prompt. At a counter, select with **Q** or the arrow key
 | Adjust sitting, drinking, pouring or haircut animations | [Interior actors](../game3d/interior-people.js) and [NPC joints](../npcs3d/builders.js) |
 | Change dialogue or shop controls | [Game input](../game3d/main.js), [NPC dialogue](../game3d/npc-ui.js), [counter menu](../game3d/interior-menu.js) |
 | Debug a missing purchase after reconnect | [Room join](../shared/room.js), [loadout](../shared/weapons.js), [economy ledger](../server/db/store.js) |
+
+### Middle Class ground floors
+
+In Models, open **Interiors → Middle-class homes**, or use **View Ground-Floor Interior** from the exterior. For example, try [Buttonwood Bend](../models.html#buttonwood_bend) with its angled two-bay garage or [Suncoast Lanai Court](../models.html#suncoast_lanai_court) with its screened wing. Placed copies have a short-range marker at the real front entry. These are walk-through visits, not owned or purchasable properties. Cars stay outdoors. Original one-bay garages and the Coastal Bungalow’s open carport are not turned into two-bay garages; cottages without garages stay that way. No upper floors are generated.
+
+- [Home plans](../shared/home-interior-plans.js) are keyed by the exact building preset key. The eight Florida suburban floor envelopes share the exterior’s part geometry, including angled garage wings. Author room divisions and placements there; player collision uses the same partitions and prop dimensions as the visual scene.
+- [Home prop catalog](../shared/home-prop-catalog.js) defines versioned IDs, category, default dimensions, solidity, and optional local light output. Place a prop by `type`, `x`, `z` and optional `heading`, color, size or height offset. Share catalog IDs rather than copying geometry into each room. The [furniture](../game3d/home-furniture.js) and [utility](../game3d/home-utility-props.js) renderers own the visuals.
+- [Home rendering](../game3d/home-interior.js) bakes bounce from small fixture lights into local surfaces. Keep light pools isolated, provide enough contrast to read doors, and don't use a bright ambient boost to compensate for an underlit room.
+- Run `bun test server/test/home-interiors.test.js` after moving a door, partition or solid furnishing. Walk the real route in-game and inspect a 2px cutaway screenshot before publishing visual changes.
 
 ### Grocery tile colors
 

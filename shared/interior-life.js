@@ -1,7 +1,7 @@
 import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
-import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom } from "./interiors.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "./interiors.js";
 
 // Local names and roles dress the registry's tier-0 characters for a venue.
 // The same model may also belong to a named contact with a separate story.
@@ -99,6 +99,8 @@ function character(presetId) {
 }
 
 export function interiorCast(type) {
+  // Residential rooms are explorable but do not create storefront vendors.
+  if (isHomeInterior(type)) return [];
   const [name,presetId,role,greeting] = hosts[type];
   const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
   const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, cashier.x, cashier.z];

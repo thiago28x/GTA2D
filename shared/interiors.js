@@ -1,6 +1,7 @@
 import { WEAPONS_BY_ID } from "./weapons.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
 
 // Private shops. The client predicts movement and the server replays batched inputs.
 //
@@ -59,7 +60,12 @@ const barMenu = Object.freeze({
   rum: Object.freeze({ label: "Rum Runner", price: 20, heal: 35 }),
 });
 
+export function isHomeInterior(type) {
+  return Object.hasOwn(HOME_INTERIOR_PLANS, type);
+}
+
 export function interiorRoom(type) {
+  if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
   if (type === "grocery") return groceryRoom;
   if (type === "gatorGals") return GATOR_GALS_ROOM;
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
@@ -71,6 +77,10 @@ function venue(label, x, z, special) {
 }
 
 // Each counter serves only its own catalog. Keep the cast in interior-life.js in sync.
+const homeTypes = Object.fromEntries(Object.entries(HOME_INTERIOR_PLANS).map(([key, plan]) => [key,
+  Object.freeze({ label: plan.label, kind: "home", transactions: Object.freeze({}) }),
+]));
+
 export const INTERIOR_TYPES = Object.freeze({
   grocery: Object.freeze({
     label: "Grocery",
@@ -161,6 +171,7 @@ export const INTERIOR_TYPES = Object.freeze({
       beachKit: Object.freeze({ label: "Beach Day Kit", price: 35, heal: 50 }),
     }),
   }),
+  ...homeTypes,
 });
 
 /** A missing override preserves the building preset's automatic behavior. */
@@ -277,6 +288,7 @@ export function interiorTypeForAnchor(anchor) {
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
   }
+  if (isHomeInterior(anchor.presetKey)) return anchor.presetKey;
   const byPreset = PRESET_INTERIORS[anchor.presetKey];
   if (byPreset) return byPreset;
   if (Object.hasOwn(BAR_LAYOUTS, anchor.archetype)) return anchor.archetype;
@@ -312,6 +324,15 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
   // Exact body extents when the layout provides them; radiusX/Z are inflated
   // lot bounds, so strip the known commercialHall inflation as a fallback.
   const scale = anchor.scale || 1;
+  if (isHomeInterior(anchor.presetKey)) {
+    const entry = HOME_INTERIOR_PLANS[anchor.presetKey].exteriorEntry;
+    const lateral = entry.x * scale;
+    const dist = (entry.approachZ ?? entry.z) * scale + pad;
+    return {
+      x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
+      z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
+    };
+  }
   const halfW = anchor.bodyHalfW
     ?? (anchor.archetype === "commercialHall"
       ? Math.max(0.5, (anchor.radiusX || 5) - 0.8 * scale)
@@ -378,6 +399,7 @@ export function deriveDoors(buildingAnchors = []) {
  * game3d/interior-world.js exactly.
  */
 export function interiorColliders(type) {
+  if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type].colliders;
   if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
