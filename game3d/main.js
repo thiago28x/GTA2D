@@ -2173,8 +2173,10 @@ function updateControlsHud() {
       touchStickSprinting = false;
       mobileStick.classList.remove("is-sprinting");
     }
-    mobileBrakeButton.hidden = !inVehicle;
-    mobileBrakeButton.textContent = t(isHelicopter ? "DOWN" : "BRAKE");
+    mobileBrakeButton.hidden = !!interiorState;
+    const spaceLabel = t(!inVehicle ? "JUMP" : isHelicopter ? "DOWN" : "BRAKE");
+    mobileBrakeButton.textContent = spaceLabel;
+    mobileBrakeButton.setAttribute("aria-label", spaceLabel);
     mobileHornButton.hidden = !inVehicle;
   }
 }
@@ -4162,7 +4164,10 @@ if (isTouchDevice) {
   bindMobileHold(mobileAscendButton, () => {
     touchHelicopterAscending = player.isInVehicle && player.vehicle?.carId === "helicopter";
   }, () => { touchHelicopterAscending = false; });
-  bindMobileHold(mobileBrakeButton, () => { input.brake = true; }, () => { input.brake = false; });
+  bindMobileHold(mobileBrakeButton, () => {
+    if (player.isInVehicle) input.brake = true;
+    else player.jump();
+  }, () => { input.brake = false; });
   bindMobileHold(mobileHornButton, () => {
     if (player.isInVehicle) { input.horn = true; sfxHornStart(); }
   }, () => { input.horn = false; sfxHornStop(); });

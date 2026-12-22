@@ -17,6 +17,7 @@ export const GAME_UI_COPY = [
   ["UP","SUBIR","SUBIR"],
   ["Brake","Frear","Frenar"],
   ["BRAKE","FREAR","FRENAR"],
+  ["JUMP","PULAR","SALTAR"],
   ["Horn","Buzina","Bocina"],
   ["HORN","BUZINA","BOCINA"],
   ["Rotate your phone","Gire o celular","Gira el teléfono"],

@@ -16,6 +16,7 @@ import { SpatialGrid } from "./spatial-grid.js";
 import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
 import { isWaterCapableVehicle } from "./seaplane-physics.js";
 import { isPlayerInWater, stepPlayerOnFoot } from "./player-physics.js";
+import { recoverPlayer } from "./player-recovery.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
 import { getPierDefs, getRandomRoadsideSpawn } from "./island-math.js";
@@ -95,6 +96,7 @@ function resetMovement(player) {
   player.inputQueue.length = 0;
   player.lastSeq = player.lastReceivedSeq;
   player.inputCredit = 0;
+  player.jumpHeld = false;
 }
 
 export class GameRoom {
@@ -385,6 +387,8 @@ export class GameRoom {
       this.docksideProfileId = player.id;
     }
     const playtestMissionStarted = playtestMissionId ? this.jumpMissionForPlaytest(player, playtestMissionId, false).ok : false;
+    // Mission setup can move the player or restore a vehicle over the save.
+    recoverPlayer(this, player);
     const allVehicles = this.vehicles.getAllMeta(id);
     for (let i = 0; i < allVehicles.length; i++) {
       player.knownVehicleNetIds.add(allVehicles[i].n);
@@ -1306,9 +1310,15 @@ export class GameRoom {
         }
       } else {
         player.honkTimer = 0;
-        const colliders = this.colliderGrid.query(player.x, player.z, 8);
-        const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
+        let colliders, vehicleObs;
         advanceInputs(player, clampedDt, (input, seconds) => {
+          if (input.jump && !player.jumpHeld && player.mode === PLAYER_MODE.ON_FOOT &&
+              recoverPlayer(this, player, input)) {
+            colliders = vehicleObs = null;
+          }
+          player.jumpHeld = !!input.jump;
+          colliders ??= this.colliderGrid.query(player.x, player.z, 8);
+          vehicleObs ??= this.vehicles.getNearbyObstacles(player.x, player.z, 12);
           stepPlayerOnFoot(player, input, seconds, {
             azimuth: input.azimuth ?? 0,
             colliders,
