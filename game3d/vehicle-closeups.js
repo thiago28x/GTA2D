@@ -4,6 +4,7 @@ import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { selectCloseupVehicles } from "./closeup-vehicle-selection.js";
 import { installedPaintFinish } from "../shared/respray-paints.js";
+import { hdCarsEnabled } from "./car-detail-setting.js";
 
 const supports = id => Object.hasOwn(PROFILES, id);
 const BUILD_INTERVAL = 0.11;
@@ -57,6 +58,7 @@ export class VehicleCloseups {
   }
 
   update(dt, vehicles, focus, driven, disabled) {
+    disabled = disabled || !hdCarsEnabled();
     // A customized car always uses its saved appearance while in interest.
     for (const vehicle of vehicles) {
       if (!vehicle.upgrades?.build || vehicle.sinking || vehicle.damage?.exploded) continue;

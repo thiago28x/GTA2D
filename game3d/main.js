@@ -51,6 +51,7 @@ import { isRoadMissionCar } from "../shared/missions.js";
 import { resprayGarage } from "../shared/pay-n-spray-location.js";
 import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
 import { mountResprayStage } from "./respray-stage.js";
+import { hdCarsEnabled, setHdCarsEnabled } from "./car-detail-setting.js";
 import { isEditingMenuField, routeMenuKey } from "./menu-keys.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
@@ -417,6 +418,11 @@ function applyGraphicsQuality() {
   document.getElementById("graphicsQualityHint").textContent = t(profile.description);
 }
 applyGraphicsQuality();
+const hdCarsToggle = document.getElementById("hdCarsToggle");
+if (hdCarsToggle) {
+  hdCarsToggle.checked = hdCarsEnabled();
+  hdCarsToggle.addEventListener("change", () => setHdCarsEnabled(hdCarsToggle.checked));
+}
 shadowModeInput.value = shadowMode;
 shadowModeInput.addEventListener("change", () => {
   shadowMode = normalizeShadowMode(shadowModeInput.value);

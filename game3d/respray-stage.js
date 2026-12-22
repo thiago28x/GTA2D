@@ -5,6 +5,7 @@ import { buildCar, buildCarFromSpec, CAR_SPECS } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { PROFILES } from "../cars3d/show-models/profiles.js";
 import { installedPaintFinish } from "../shared/respray-paints.js";
+import { hdCarsEnabled } from "./car-detail-setting.js";
 
 const hasShowModel = (id) => Boolean(id && Object.hasOwn(PROFILES, id));
 
@@ -21,7 +22,7 @@ export function buildResprayVehicle(vehicle, modelId, color, finish = installedP
         return custom;
       }
     }
-    const show = buildStockShowCar(carId, {
+    const show = hdCarsEnabled() && buildStockShowCar(carId, {
       color,
       lights: false,
       decal: vehicle?.appearanceDecal,
@@ -37,7 +38,7 @@ export function buildResprayVehicle(vehicle, modelId, color, finish = installedP
   if (vehicle?.spec) {
     return buildCarFromSpec(vehicle.spec, { forwardAxis: "z", color, finish });
   }
-  const fallback = buildStockShowCar("redHatchback", { color, lights: false, coating: finish });
+  const fallback = hdCarsEnabled() && buildStockShowCar("redHatchback", { color, lights: false, coating: finish });
   if (fallback) {
     fallback.group.rotation.y = -Math.PI / 2;
     return fallback;
