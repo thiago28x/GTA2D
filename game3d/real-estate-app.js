@@ -2,31 +2,32 @@ import { gameText } from "./game-ui-locale.js";
 import { HOME_LISTINGS, HOME_LISTING_TYPES, findHomeListings, homeListingImage } from "../shared/home-listings.js";
 
 const copy = {
-  search: ["Search homes, features or islands", "Buscar casas, detalhes ou ilhas", "Buscar casas, detalles o islas"],
-  all: ["All home types", "Todos os tipos", "Todos los tipos"],
-  trailer: ["Manufactured & RV", "Pré-fabricadas e trailers", "Prefabricadas y caravanas"],
-  stilt: ["Raised & coastal", "Elevadas e litorâneas", "Elevadas y costeras"],
-  family: ["Single-family & duplex", "Casas e dúplex", "Casas y dúplex"],
-  rich: ["Luxury estates", "Propriedades de luxo", "Propiedades de lujo"],
-  sort: ["Sort by price", "Ordenar por preço", "Ordenar por precio"],
-  type: ["Home type", "Tipo de imóvel", "Tipo de vivienda"],
-  featured: ["Featured", "Destaques", "Destacadas"],
-  asc: ["Lowest price", "Menor preço", "Menor precio"],
-  desc: ["Highest price", "Maior preço", "Mayor precio"],
-  hide: ["No homes match these filters.", "Nenhum imóvel corresponde aos filtros.", "Ninguna vivienda coincide con los filtros."],
-  empty: ["No saved homes yet.", "Você ainda não salvou imóveis.", "Aún no has guardado viviendas."],
-  saved: ["Saved", "Salvos", "Guardados"], save: ["Save home", "Salvar imóvel", "Guardar vivienda"],
-  unsave: ["Remove saved home", "Remover dos salvos", "Quitar de guardados"],
-  forSale: ["For sale", "À venda", "En venta"],
-  browse: ["Catalog only · Buying is not available", "Só catálogo · Compra indisponível", "Solo catálogo · Compra no disponible"],
-  back: ["Back to listings", "Voltar aos imóveis", "Volver a las viviendas"],
-  asking: ["Asking price", "Preço pedido", "Precio de oferta"],
-  model: ["Model listing", "Modelo de imóvel", "Modelo de vivienda"],
-  results: ["homes", "imóveis", "viviendas"],
+  search: ["Search homes, features or islands", "Buscar casas, detalhes ou ilhas", "Buscar casas, detalles o islas", "Cerca case, caratteristiche o isole"],
+  all: ["All home types", "Todos os tipos", "Todos los tipos", "Tutti i tipi di casa"],
+  trailer: ["Manufactured & RV", "Pré-fabricadas e trailers", "Prefabricadas y caravanas", "Prefabbricate e camper"],
+  stilt: ["Raised & coastal", "Elevadas e litorâneas", "Elevadas y costeras", "Rialzate e costiere"],
+  family: ["Single-family & duplex", "Casas e dúplex", "Casas y dúplex", "Unifamiliari e bifamiliari"],
+  rich: ["Luxury estates", "Propriedades de luxo", "Propiedades de lujo", "Proprietà di lusso"],
+  sort: ["Sort by price", "Ordenar por preço", "Ordenar por precio", "Ordina per prezzo"],
+  type: ["Home type", "Tipo de imóvel", "Tipo de vivienda", "Tipo di casa"],
+  featured: ["Featured", "Destaques", "Destacadas", "In evidenza"],
+  asc: ["Lowest price", "Menor preço", "Menor precio", "Prezzo più basso"],
+  desc: ["Highest price", "Maior preço", "Mayor precio", "Prezzo più alto"],
+  hide: ["No homes match these filters.", "Nenhum imóvel corresponde aos filtros.", "Ninguna vivienda coincide con los filtros.", "Nessuna casa corrisponde a questi filtri."],
+  empty: ["No saved homes yet.", "Você ainda não salvou imóveis.", "Aún no has guardado viviendas.", "Non hai ancora salvato nessuna casa."],
+  saved: ["Saved", "Salvos", "Guardados", "Salvate"], save: ["Save home", "Salvar imóvel", "Guardar vivienda", "Salva casa"],
+  unsave: ["Remove saved home", "Remover dos salvos", "Quitar de guardados", "Rimuovi dalle salvate"],
+  forSale: ["For sale", "À venda", "En venta", "In vendita"],
+  browse: ["Catalog only · Buying is not available", "Só catálogo · Compra indisponível", "Solo catálogo · Compra no disponible", "Solo catalogo · Acquisto non disponibile"],
+  back: ["Back to listings", "Voltar aos imóveis", "Volver a las viviendas", "Torna agli annunci"],
+  asking: ["Asking price", "Preço pedido", "Precio de oferta", "Prezzo richiesto"],
+  model: ["Model listing", "Modelo de imóvel", "Modelo de vivienda", "Annuncio modello"],
+  results: ["homes", "imóveis", "viviendas", "case"],
 };
 
-export function createRealEstateApp({ locale, profileId, el, button, icon }) {
-  const index = locale === "pt" ? 1 : locale === "es" ? 2 : 0;
+export function createRealEstateApp({ locale: initialLocale, profileId, el, button, icon }) {
+  let locale = initialLocale;
+  let index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
   const t = (key) => copy[key][index];
   const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const storage = "tv-vice-homes-saved-v1:" + (profileId ?? "local");
@@ -50,10 +51,12 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   const controls = el("div", "vice-homes-controls");
   const makeSelect = (label, options) => {
     const select = el("select", "");
+    select.dataset.copyKey = label;
     select.setAttribute("aria-label", t(label));
     for (const [value, key] of options) {
       const option = el("option", "", t(key));
       option.value = value;
+      option.dataset.copyKey = key;
       select.append(option);
     }
     return select;
@@ -62,15 +65,18 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
   const sort = makeSelect("sort", [["featured", "featured"], ["asc", "asc"], ["desc", "desc"]]);
   const onlySaved = button("vice-homes-saved", "");
   onlySaved.setAttribute("aria-pressed", "false");
-  onlySaved.append(icon("heart"), el("span", "", t("saved")));
+  const onlySavedLabel = el("span", "", t("saved"));
+  onlySaved.append(icon("heart"), onlySavedLabel);
   controls.append(type, sort, onlySaved);
   filters.append(searchWrap, controls);
   const summary = el("div", "vice-homes-summary");
   const count = el("strong", "");
   count.setAttribute("role", "status");
-  summary.append(count, el("span", "", t("forSale")));
+  const summaryLabel = el("span", "", t("forSale"));
+  summary.append(count, summaryLabel);
   const grid = el("div", "vice-homes-grid");
-  listView.append(filters, summary, grid, el("p", "vice-homes-disclaimer", t("browse")));
+  const disclaimer = el("p", "vice-homes-disclaimer", t("browse"));
+  listView.append(filters, summary, grid, disclaimer);
   const detail = el("article", "vice-homes-detail");
   detail.hidden = true;
   root.append(listView, detail);
@@ -202,5 +208,20 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
       scrollRoot = null;
     },
     backToListings,
+    setLanguage(next) {
+      locale = next;
+      index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
+      search.placeholder = t("search");
+      search.setAttribute("aria-label", t("search"));
+      for (const select of [type, sort]) {
+        select.setAttribute("aria-label", t(select.dataset.copyKey));
+        for (const option of select.options) option.textContent = t(option.dataset.copyKey);
+      }
+      onlySavedLabel.textContent = t("saved");
+      summaryLabel.textContent = t("forSale");
+      disclaimer.textContent = t("browse");
+      if (selected) openListing(selected);
+      else renderListings();
+    },
   };
 }

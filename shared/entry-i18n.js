@@ -1,7 +1,7 @@
 import { detectMissionLanguage } from "../game3d/vice-key-mission-i18n.js";
 import { ENTRY_COPY } from "./entry-copy.js";
 
-export const ENTRY_LOCALES = { en: "en-US", pt: "pt-BR", es: "es" };
+export const ENTRY_LOCALES = { en: "en-US", pt: "pt-BR", es: "es", it: "it-IT" };
 const ENTRY_LANGUAGE_KEY = "turboViceLang.v2";
 
 export function entryLanguage() {
@@ -21,7 +21,7 @@ export function entryUrl(path, language = entryLanguage()) {
 
 
 export function entryTranslator(section, language = entryLanguage()) {
-  const column = language === "pt" ? 1 : language === "es" ? 2 : 0;
+  const column = language === "pt" ? 1 : language === "es" ? 2 : language === "it" ? 3 : 0;
   return (key, values = {}) => (Object.hasOwn(ENTRY_COPY[section], key) ? ENTRY_COPY[section][key][column] : undefined)
     ?.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
