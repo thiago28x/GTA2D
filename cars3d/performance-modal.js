@@ -317,6 +317,11 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
     }
   }
 
+  dialog.addEventListener("click", (event) => {
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right
+        || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
   sort.addEventListener("change", () => arrangeRows());
   filter.addEventListener("change", () => arrangeRows());
   launch.addEventListener("click", () => openModal());

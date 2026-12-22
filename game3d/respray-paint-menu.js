@@ -29,17 +29,8 @@ export function createPaintPicker(doc, {color, id, label = "Custom color", onCol
   input.addEventListener("input", () => onColor?.(input.value));
   return input;
 }
-function addStyle(doc) {
-  if (doc.getElementById("mod-shop-paint-style")) return;
-  const link = node(doc, "link");
-  link.id = "mod-shop-paint-style";
-  link.rel = "stylesheet";
-  link.href = new URL("./respray-paint-menu.css", import.meta.url).href;
-  doc.head.append(link);
-}
 export function mountPaintMenu(root, options = {}) {
   const doc = root.ownerDocument;
-  addStyle(doc);
   const id = "mod-paint-" + ++instance;
   const wrap = node(doc, "div", "mod-paint-layer");
   const panel = node(doc, "section", "mod-paint-panel");

@@ -8,6 +8,9 @@ export function buildJoinUrl(wsUrl, resumeRegionId) {
   // admission; the old room instance may no longer exist after a restart.
   url.searchParams.delete("ticket");
   url.searchParams.delete("roomId");
+  url.searchParams.delete("spawnX");
+  url.searchParams.delete("spawnZ");
+  url.searchParams.delete("spawnHeading");
   url.searchParams.set("regionId", resumeRegionId);
   return url.toString();
 }
@@ -19,6 +22,9 @@ function resolveDefaultWsUrl() {
   const ticket = params.get("ticket");
   const roomId = params.get("roomId");
   const regionId = params.get("regionId");
+  const spawnX = params.get("spawnX");
+  const spawnZ = params.get("spawnZ");
+  const spawnHeading = params.get("spawnHeading");
 
   let base;
   if (override) {
@@ -48,6 +54,9 @@ function resolveDefaultWsUrl() {
     if (ticket && !u.searchParams.has("ticket")) u.searchParams.set("ticket", ticket);
     if (roomId && !u.searchParams.has("roomId")) u.searchParams.set("roomId", roomId);
     if (regionId && !u.searchParams.has("regionId")) u.searchParams.set("regionId", regionId);
+    if (spawnX && !u.searchParams.has("spawnX")) u.searchParams.set("spawnX", spawnX);
+    if (spawnZ && !u.searchParams.has("spawnZ")) u.searchParams.set("spawnZ", spawnZ);
+    if (spawnHeading && !u.searchParams.has("spawnHeading")) u.searchParams.set("spawnHeading", spawnHeading);
     return u.toString();
   } catch {
     return base;

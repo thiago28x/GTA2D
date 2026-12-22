@@ -26,6 +26,9 @@ export function rememberDevRegion(userId, regionId, until = Date.now() + RESUME_
     sessionStorage.setItem(KEY, JSON.stringify({ userId, regionId, until }));
     url.searchParams.delete("ticket");
     url.searchParams.delete("roomId");
+    url.searchParams.delete("spawnX");
+    url.searchParams.delete("spawnZ");
+    url.searchParams.delete("spawnHeading");
     url.searchParams.set("regionId", regionId);
     url.searchParams.set("devResume", "1");
     if (url.href !== location.href) history.replaceState(history.state, "", url);
