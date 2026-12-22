@@ -18,24 +18,26 @@ body.th-game .dockside-sms-pill[hidden], .game-ui-hidden .dockside-sms-pill,
 .dockside-phone[hidden], .dockside-phone [hidden] { display:none !important; }
 .dockside-phone {
   --phone-text:#142235; --phone-muted:#4d647e; --phone-accent:#0058c4; --phone-line:#d4e0ec;
+  --phone-h:min(635px, calc(100dvh - 36px));
+  --phone-peek:min(345px, calc(100dvh - 24px));
   box-sizing:border-box; position:fixed; z-index:35; inset:auto 24px 18px auto;
-  width:min(354px, calc(100vw - 32px)); height:min(635px, calc(100dvh - 36px));
+  width:min(354px, calc(100vw - 32px)); height:var(--phone-h);
   padding:6px; border:1px solid #617486; border-radius:29px;
   background:linear-gradient(130deg,#354857 0,#111c27 32%,#080e17 74%,#293b4a);
   box-shadow:0 0 0 2px #101a26, 0 15px 42px #07111bbf, inset 0 0 0 1px #9bafc12b;
   color:var(--phone-text); font:14px/1.42 system-ui,sans-serif; pointer-events:auto;
   animation:phone-rise .24s cubic-bezier(.2,.75,.27,1) both;
+  transition:bottom .24s cubic-bezier(.2,.75,.27,1);
 }
 .dockside-phone[data-stage="incoming"] {
-  width:min(314px, calc(100vw - 32px)); height:auto; max-height:calc(100dvh - 24px);
+  bottom:calc(var(--phone-peek) - var(--phone-h));
 }
-.dockside-phone:not([data-stage="incoming"]) .dockside-screen { height:100%; }
 .dockside-phone::after {
   position:absolute; z-index:1; content:""; height:3px; width:27%; left:36.5%; bottom:10px;
   border-radius:6px; background:#47627a; pointer-events:none;
 }
 .dockside-screen {
-  display:flex; flex-direction:column; overflow:hidden; max-height:calc(100dvh - 38px);
+  display:flex; flex-direction:column; height:100%; overflow:hidden; max-height:calc(100dvh - 38px);
   border:1px solid #050b12; border-radius:23px; background:#f5f9ff;
 }
 .dockside-status { position:relative; flex:none; display:flex; justify-content:space-between; align-items:center;
@@ -99,13 +101,13 @@ body.th-game .dockside-phone .dockside-list-row {
 body.th-game .dockside-actions .is-primary { background:#075ac4; border-color:#075ac4; color:#fff; }
 body.th-game .dockside-actions .is-primary:hover { background:#004390; color:#fff; }
 body.th-game .dockside-actions button:disabled { opacity:.6; }
-.dockside-respray-sms { z-index:78; pointer-events:none; }
+.dockside-respray-sms { --phone-peek:min(220px, calc(100dvh - 24px)); z-index:78; pointer-events:none; }
 .dockside-receipt-name { display:block; padding:9px 0 5px; }
 @keyframes phone-rise { from { transform:translateY(36px); opacity:0; } to { transform:none; opacity:1; } }
-@media (prefers-reduced-motion:reduce) { .dockside-phone { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .dockside-phone { animation:none; transition:none; } }
 @media (pointer:coarse) { .dockside-sms-pill kbd { display:none; } }
 @media (max-height:500px), (max-width:480px) {
-  .dockside-phone { inset:auto 12px 10px auto; height:calc(100dvh - 20px); }
+  .dockside-phone { --phone-h:calc(100dvh - 20px); inset:auto 12px 10px auto; }
   .dockside-top { padding-top:9px; padding-bottom:8px; }
   body.th-game .dockside-sms-pill { bottom:50px; right:100px; }
   body.th-game .dockside-replay-pill { bottom:87px; }

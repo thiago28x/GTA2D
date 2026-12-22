@@ -6,8 +6,6 @@ export const GAME_SERVICE_COPY = [
   ["Welcome to Turbo Vice","Boas-vindas a Turbo Vice","Te damos la bienvenida a Turbo Vice"],
   ["Could not load the game. Please refresh and try again.","Não deu pra carregar o jogo. Atualize a página e tente de novo.","No se pudo cargar el juego. Recarga la página y vuelve a intentarlo."],
   ["Turbo Vice - Map: ${name}","Turbo Vice - Mapa: ${name}","Turbo Vice - Mapa: ${name}"],
-  ["Trying to lock landscape orientation...","Tentando ativar a tela deitada…","Intentando activar la orientación horizontal…"],
-  ["Landscape mode enabled.","Modo paisagem ativado.","Modo horizontal activado."],
   ["Draw distance limit","Limite da distância de renderização","Límite de distancia de dibujo"],
   ["Graphics quality limit","Limite da qualidade gráfica","Límite de calidad gráfica"],
   ["(now ${n} m)","(agora ${n} m)","(ahora ${n} m)"],

@@ -604,6 +604,13 @@
       border-radius: 0;
       background: #248a8f;
       image-rendering: pixelated;
+      /* Chromium compositor bug: at opacity 1 the minimap canvas layer is
+         mirrored to the top-left of the screen as a blank teal rectangle
+         (248x112, vertically flipped position), punching an alpha hole in
+         the WebGL canvas. 0.99 forces a different compositing path and the
+         ghost disappears; visually identical over the cream frame.
+         Verified 2026-12-22 — do not "clean up" back to 1. */
+      opacity: 0.99;
     }
 
     .minimap-bar {
@@ -889,13 +896,18 @@
       padding: 7px 14px;
     }
 
-    .mobile-controls,
-    .orientation-blocker {
-      display: none;
+    .settings-version {
+      margin-top: 8px;
+      text-align: right;
     }
 
-    .mobile-controls[hidden],
-    .orientation-blocker[hidden] {
+    .settings-version span {
+      font-size: 11px;
+      color: #888;
+    }
+
+    .mobile-controls,
+    .mobile-controls[hidden] {
       display: none;
     }
 
@@ -1033,49 +1045,29 @@
       box-shadow: 0 0 5px #000;
     }
 
-    .orientation-blocker {
+    /* Show the loading screen sideways even before the touch frame mounts. */
+    @media (orientation: portrait) and (pointer: coarse) {
+      #loadingScreen {
+        width: 100dvh;
+        height: 100vw;
+        transform-origin: top left;
+        transform: rotate(90deg) translateY(-100%);
+      }
+    }
+
+    #gameViewport {
       position: fixed;
-      inset: 0;
-      z-index: 10001;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background: #111722;
-      text-align: center;
+      inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      overflow: hidden;
+      overflow: clip;
+      background: #17142b;
     }
 
-    .orientation-card {
-      width: min(360px, 100%);
-    }
-
-    .orientation-icon {
-      margin-bottom: 12px;
-      color: #f6c667;
-      font-size: 46px;
-    }
-
-    .orientation-card h2 {
-      margin-bottom: 10px;
-      color: #f6c667;
-      font-size: 18px;
-    }
-
-    .orientation-card p {
-      color: #c4ccd7;
-      font-size: 12px;
-      line-height: 1.6;
-    }
-
-    .orientation-card button {
-      margin-top: 18px;
-      padding: 10px 16px;
-    }
-
-    #orientationStatus {
-      min-height: 1.5em;
-      margin-top: 10px;
-      color: #aeb8c6;
-      font-size: 10px;
+    #landscapeGame {
+      display: block;
+      border: 0;
+      transform-origin: top left;
     }
 
     @media (max-height: 520px) and (pointer: coarse) {
@@ -1154,10 +1146,6 @@
       }
     }
 
-    body.mobile-portrait-blocked .mobile-controls {
-      display: none !important;
-    }
-
     body.touch-device .mobile-controls {
       display: block;
     }
@@ -1187,24 +1175,6 @@
         right: max(8px, env(safe-area-inset-right));
         bottom: calc(162px + env(safe-area-inset-bottom));
       }
-    }
-
-    body.mobile-portrait-blocked .hud-top-left,
-    body.mobile-portrait-blocked .hud-top-right,
-    body.mobile-portrait-blocked .hud-bottom-left,
-    body.mobile-portrait-blocked .hud-right-stack,
-    body.mobile-portrait-blocked .hud-bottom-right,
-    body.mobile-portrait-blocked .chat-window,
-    body.mobile-portrait-blocked .vehicle-hud,
-    body.mobile-portrait-blocked .interact-prompt,
-    body.mobile-portrait-blocked #missionHud,
-    body.mobile-portrait-blocked #missionShortcut,
-    body.mobile-portrait-blocked .settings-overlay {
-      visibility: hidden;
-    }
-
-    body.mobile-portrait-blocked .orientation-blocker {
-      display: grid;
     }
 
     .profile-card,
@@ -1491,6 +1461,14 @@
     .npc-dialogue[hidden],
     body.game-ui-hidden .npc-dialogue {
       display: none;
+    }
+
+    /* NPC dialogue owns the bottom strip while it is on screen: the
+       minimap and weapons HUD step aside so nothing overlaps the message
+       box (Thiago, 2026-12-22). Both restore when the dialogue closes. */
+    body.npc-dialogue-open #minimapHud,
+    body.npc-dialogue-open #weaponHud {
+      display: none !important;
     }
 
     .npc-dialogue-body {
@@ -2096,17 +2074,6 @@
     </div>
   </div>
 
-  <div id="orientationBlocker" class="orientation-blocker" hidden role="dialog" aria-modal="true"
-    aria-labelledby="orientationTitle">
-    <div class="orientation-card">
-      <div class="orientation-icon" aria-hidden="true">▱ ↻</div>
-      <h2 id="orientationTitle">Rotate your phone</h2>
-      <p>Turbo Vice is designed for landscape play. Turn your phone sideways to continue.</p>
-      <button id="requestLandscape" type="button">Try landscape mode</button>
-      <p id="orientationStatus" role="status" aria-live="polite"></p>
-    </div>
-  </div>
-
   <div id="chatWindow" class="chat-window" hidden>
     <div class="chat-header">
       <span>GLOBAL CHAT</span>
@@ -2222,7 +2189,7 @@
       <div class="settings-heading">
         <div>
           <h2 id="settingsTitle">Island</h2>
-          <button id="changeIslandBtn" type="button" onclick="location.href='lobby.html'"
+          <button id="changeIslandBtn" type="button"
             style="font-size: 13px; padding: 5px 10px; margin-top: 6px;">&lt; Back to Lobby</button>
         </div>
         <button id="dismissSettings" class="settings-close" type="button" aria-label="Close menu">×</button>
@@ -2422,6 +2389,7 @@
               Orbit &bull; Trackpad Scroll: Orbit &bull; Wheel / Pinch: Zoom</span>
           </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
+          <div class="settings-version"><span id="server-version" role="status"></span></div>
         </section>
       </div>
     </section>
@@ -2512,6 +2480,7 @@
 
   <script src="attribution.js"></script>
   <script type="module">
+    import { gamePage, mountLandscapeGame } from "./game3d/mobile-orientation.js";
     import { GAME_LANGUAGE, gameText, translateGameMarkup } from "./game3d/game-ui-locale.js";
     import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
     import { requireAuth } from "./game3d/auth.js";
@@ -2521,8 +2490,19 @@
     import { DOCKSIDE_SESSION, loadDocksideProfile } from "./game3d/dockside-phone.js";
 
     document.documentElement.lang = GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE;
-    translateGameMarkup(document.body);
-    try {
+    if (!mountLandscapeGame()) {
+      try {
+        await startGame();
+      } catch (error) {
+        console.error("Game failed to load.", error);
+        showLoadError("Could not load the game. Please refresh and try again.");
+      }
+    }
+
+    async function startGame() {
+      const page = gamePage();
+      document.getElementById("changeIslandBtn").onclick = () => page.location.assign("lobby.html");
+      translateGameMarkup(document.body);
       setLoadProgress(8, "Authenticating...");
       const params = new URLSearchParams(location.search);
       // Replay uses a canonical URL and a tab-local test token. Validate it
@@ -2547,7 +2527,7 @@
         window.__GAME_CONFIG__.wakeUpBroke = window.__AUTH__.wakeUpBroke === true;
         if (crossing) {
           if (window.__AUTH__.crossingRegionId !== arrivalRegion) {
-            location.replace(new URL("./game.html", location.href).href);
+            page.location.replace(new URL("./game.html", location.href).href);
             await new Promise(() => { });
           }
           regionId = arrivalRegion;
@@ -2556,13 +2536,13 @@
         window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
       }
       if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
-        location.replace("lobby.html");
+        page.location.replace("lobby.html");
         await new Promise(() => { });
       }
       window.__DEV_RESUME__ = resume;
       window.__GAME_ACTIVE_REGION_ID__ = regionId;
       const mapName = regionId === DEFAULT_REGION_ID ? "Vice Keys" : getRegion(regionId)?.name;
-      if (mapName) document.title = gameText("Turbo Vice - Map: " + mapName);
+      if (mapName) page.document.title = document.title = gameText("Turbo Vice - Map: " + mapName);
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");
@@ -2571,9 +2551,6 @@
       setLoadProgress(96, "Entering the city...");
       await game.gameReady;
       finishLoading("Welcome to Turbo Vice");
-    } catch (error) {
-      console.error("Game failed to load.", error);
-      showLoadError("Could not load the game. Please refresh and try again.");
     }
   </script>
 </body>

@@ -74,7 +74,7 @@ import {
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
-import { MissionNav } from "./mission-nav.js";
+import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { COMPANION_EVENT, getCompanionSeat } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
@@ -100,6 +100,7 @@ import { SkyWeatherSystem } from "./sky.js";
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
 import { sampleTouchStick, touchDriveInput } from "./touch-joystick.js";
+import { gamePage, hasTouchControls } from "./mobile-orientation.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -166,6 +167,24 @@ const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
+
+const serverVersionEl = document.getElementById("server-version");
+if (serverVersionEl) {
+  fetch(`${API_URL}/version`, { cache: "no-store", signal: AbortSignal.timeout(5000) })
+    .then(response => {
+      if (!response.ok) throw new Error("Version unavailable");
+      return response.json();
+    })
+    .then(info => {
+      if (!/^[a-f0-9]{40}$/.test(info.commit || "")) throw new Error("Commit unknown");
+      if (!/^v[1-9][0-9]*$/.test(info.release || "")) throw new Error("Release unknown");
+      serverVersionEl.textContent = `v.${info.release.slice(1)}`;
+      serverVersionEl.title = `Running commit: ${info.commit}`
+        + (typeof info.startedAt === "string" ? ` | Started: ${info.startedAt}` : "");
+      serverVersionEl.dataset.known = "true";
+    })
+    .catch(() => { serverVersionEl.remove(); });
+}
 const speedOut = document.getElementById("speedOut");
 const speedUnit = document.getElementById("speedUnit");
 const statsOut = document.getElementById("statsOut");
@@ -176,8 +195,6 @@ const controlsHint = document.getElementById("controlsHint");
 const mapNameOut = document.getElementById("map-name");
 const interactPrompt = document.getElementById("interactPrompt");
 const mobileControls = document.getElementById("mobileControls");
-const orientationBlocker = document.getElementById("orientationBlocker");
-const orientationStatus = document.getElementById("orientationStatus");
 const mobileStick = document.getElementById("mobileStick");
 const mobileStickKnob = document.getElementById("mobileStickKnob");
 const mobileFireButton = document.getElementById("mobileFire");
@@ -187,7 +204,7 @@ const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileHornButton = document.getElementById("mobileHorn");
 const mobileGyroButton = document.getElementById("mobileGyro");
 const mobileGyroCalibrateButton = document.getElementById("mobileGyroCalibrate");
-const isTouchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
+const isTouchDevice = hasTouchControls();
 const fpsCounterEl = document.getElementById("fpscounter");
 const movementStats = document.getElementById("movementStats");
 const btnMovementStats = document.getElementById("btnMovementStats");
@@ -247,48 +264,6 @@ if (isTouchDevice) {
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
 }
-
-function updateMobileOrientation() {
-  if (!isTouchDevice) return;
-  const portrait = window.innerWidth <= window.innerHeight;
-  document.body.classList.toggle("mobile-portrait-blocked", portrait);
-  orientationBlocker.hidden = !portrait;
-  if (!portrait && orientationStatus) orientationStatus.textContent = "";
-}
-
-async function requestLandscapeMode() {
-  if (!isTouchDevice) return;
-  if (orientationStatus) orientationStatus.textContent = t("Trying to lock landscape orientation...");
-  let fullscreenUnavailable = false;
-  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-    try {
-      await document.documentElement.requestFullscreen();
-    } catch (error) {
-      fullscreenUnavailable = true;
-      console.info("Fullscreen is unavailable; trying orientation lock directly.", error);
-    }
-  }
-  if (screen.orientation?.lock) {
-    try {
-      await screen.orientation.lock("landscape");
-      if (orientationStatus) orientationStatus.textContent = t("Landscape mode enabled.");
-      return;
-    } catch (error) {
-      console.info("Landscape orientation lock is unavailable.", error);
-    }
-  }
-  if (orientationStatus) {
-    orientationStatus.textContent = t(fullscreenUnavailable
-      ? "This browser cannot lock the screen. Rotate your phone manually to continue."
-      : "Rotate your phone manually to continue.");
-  }
-}
-
-document.getElementById("requestLandscape").addEventListener("click", requestLandscapeMode);
-window.addEventListener("resize", updateMobileOrientation);
-window.addEventListener("orientationchange", updateMobileOrientation);
-screen.orientation?.addEventListener?.("change", updateMobileOrientation);
-updateMobileOrientation();
 
 // The loading cover is only lifted once the player has been placed at their
 // final position (restored from the server) and that state has been rendered.
@@ -1388,7 +1363,7 @@ storyCrossing?.addEventListener("click", () => {
   if (storyCrossing.hidden || !net.isOnline) return;
   const destination = new URL("./game.html", location.href);
   destination.searchParams.set("regionId", gameConfig.storyArrivalRegion);
-  location.assign(destination.href);
+  gamePage().location.assign(destination.href);
 });
 
 function applyMissionState(state, notify = false) {
@@ -1408,8 +1383,7 @@ function applyMissionState(state, notify = false) {
     && missionState?.run?.status === "reward_pending";
   const rideLine = state?.storyReaction;
   if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
-      rideLine.id !== missionState?.storyReaction?.id &&
-      Date.now() - rideLine.startedAt < rideLine.durationMs) {
+      rideLine.id !== missionState?.storyReaction?.id) {
     npcUi.showRideLine(rideLine);
   }
   missionState = state;
@@ -1466,7 +1440,7 @@ const net = new NetClient({
     try {
       if (message) sessionStorage.setItem("vk_lobby_msg", message);
     } catch {}
-    location.replace("lobby.html");
+    gamePage().location.replace("lobby.html");
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
     if (!inLocalStoryPlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
@@ -4121,8 +4095,12 @@ if (isTouchDevice) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearTouchMovement();
   });
-  window.addEventListener("resize", () => {
-    if (document.body.classList.contains("mobile-portrait-blocked")) clearTouchMovement();
+  // The outer phone can turn without changing the game's landscape dimensions.
+  gamePage().matchMedia("(orientation: portrait)").addEventListener("change", () => {
+    clearTouchMovement();
+    activeAimPointer = null;
+    lastGyroOrientation = null;
+    renderer.isOrbiting = gyroEnabled;
   });
   mobileStick.addEventListener("pointerdown", (event) => {
     if (!settingsOverlay.hidden || activeStickPointer !== null) return;
@@ -4228,7 +4206,7 @@ if (isTouchDevice) {
   // first event after it closes so moving the phone in menus can't jump the camera.
   function handleGyroOrientation(event) {
     if (!Number.isFinite(event.alpha) || !Number.isFinite(event.beta) || !gyroEnabled) return;
-    if (!settingsOverlay.hidden || document.body.classList.contains("mobile-portrait-blocked")) {
+    if (!settingsOverlay.hidden) {
       lastGyroOrientation = null;
       if (gyroAvailabilityTimer !== null) {
         clearTimeout(gyroAvailabilityTimer);
@@ -4629,11 +4607,14 @@ const islandMap = new IslandMap({
     const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
     return { missions, shops, homes, civic, npcs, player };
   },
-  getNavigation: () => ({
-    waypoint: mapWaypoint,
-    objective: missionState?.run?.objective,
-    route: missionNav.route(player, mapWaypoint ?? missionState?.run?.objective, { connectDestination: !mapWaypoint }),
-  }),
+  getNavigation: () => {
+    const objective = getEffectiveMissionObjective() ?? companionUi.destination;
+    return {
+      waypoint: mapWaypoint,
+      objective,
+      route: missionNav.route(player, mapWaypoint ?? objective, { connectDestination: !mapWaypoint }),
+    };
+  },
   onWaypoint: (waypoint) => { mapWaypoint = waypoint; },
   project(wx, wz) {
     const v = mapProjectedPoint.set(wx, 0, wz).project(renderer.camera);
@@ -4690,6 +4671,37 @@ const islandMap = new IslandMap({
   },
 });
 
+function findTravisStoryCar() {
+  const storyId = missionState?.storyVehicleId;
+  if (storyId) {
+    const live = worldVehicles.get(storyId);
+    if (live) return live;
+  }
+  const paint = missionState?.storyPaint || WAKE_CAR_PAINT;
+  return worldVehicles.list.find((v) =>
+    v.carId === WAKE_CAR_ID &&
+    (storyId ? v.netId === storyId : v.colorHex === paint) &&
+    [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
+  ) || null;
+}
+
+function getEffectiveMissionObjective() {
+  const run = missionState?.run;
+  const storyCar = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active"
+    ? findTravisStoryCar()
+    : null;
+  return resolveNavigationObjective({
+    run,
+    storyVehicleId: missionState?.storyVehicleId ?? null,
+    storyPaint: missionState?.storyPaint ?? null,
+    storyVehiclePose: missionState?.storyVehiclePose ?? null,
+    travisScene: missionState?.travisScene ?? null,
+    isInVehicle: player.isInVehicle,
+    vehicle: player.isInVehicle ? player.vehicle : null,
+    storyCar,
+  });
+}
+
 function drawMinimapOverlay() {
   if (interiorState || !hudSettings.minimap) return;
   const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
@@ -4744,8 +4756,13 @@ function drawMinimapOverlay() {
     mmCtx.restore();
   }
 
-  missionNav.drawMinimap(mmCtx, worldToMap, player, missionState?.run?.objective, mapWaypoint);
+  const navObjective = getEffectiveMissionObjective();
+  const navTarget = navObjective ?? companionUi.destination;
+  missionNav.drawMinimap(mmCtx, worldToMap, player, navTarget, mapWaypoint, { dashed: !player.isInVehicle });
   missionMarker.drawMinimap(mmCtx, worldToMap);
+  if (navObjective?.redirectedToCar && !mapWaypoint) {
+    drawWaypointPin(mmCtx, worldToMap, navObjective, 5, "#27afff");
+  }
   if (raceFinish) raceMarker.drawMinimap(mmCtx, worldToMap);
   const [px, py] = worldToMap(player.x, player.z);
 
@@ -5200,16 +5217,23 @@ function tick(now) {
   if (docksideCarMarker) {
     const run = missionState?.run;
     const stealCaminbro = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active" && run.stepIndex < 3;
-    const needCar = !player.isInVehicle && !wakeIntro?.playing && !missionState?.travisScene && (stealCaminbro ||
-      (run?.missionId === DOCKSIDE_MISSION && run.status === "active" &&
-        run.objective?.dockside?.stage === "van"));
-    const car = needCar ? worldVehicles.list.find((v) =>
-      v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&
-      (stealCaminbro && missionState?.storyVehicleId
-        ? v.netId === missionState.storyVehicleId
-        : v.colorHex === (stealCaminbro ? (missionState?.storyPaint || WAKE_CAR_PAINT) : DOCKSIDE_CAR_COLOR)) &&
-      [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
-    ) : null;
+    const inStoryCar = isDrivingTravisCar({
+      isInVehicle: player.isInVehicle,
+      vehicle: player.isInVehicle ? player.vehicle : null,
+      storyVehicleId: missionState?.storyVehicleId ?? null,
+      storyPaint: missionState?.storyPaint ?? null,
+    });
+    const needTravisCar = stealCaminbro && !inStoryCar;
+    const needDocksideVan = !player.isInVehicle &&
+      run?.missionId === DOCKSIDE_MISSION && run.status === "active" &&
+      run.objective?.dockside?.stage === "van";
+    const car = !wakeIntro?.playing && !missionState?.travisScene && (needTravisCar || needDocksideVan)
+      ? (needTravisCar ? findTravisStoryCar() : worldVehicles.list.find((v) =>
+        v.carId === DOCKSIDE_CAR_ID &&
+        v.colorHex === DOCKSIDE_CAR_COLOR &&
+        [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
+      ))
+      : null;
     docksideCarMarker.update(car, car ? surfaceHeight(car.x, car.z, regionMap) : 0, now);
   }
 
@@ -5394,11 +5418,11 @@ function tick(now) {
     companionSpotRing.visible=Boolean(interiorState && spot);
     if(spot && interiorState)companionSpotRing.position.set(spot.x,.03,spot.z);
     const companionDestination=companionUi.destination;
-    const storyObjective=missionState?.run?.objective;
-    companionMarker.update(!interiorState && !mapWaypoint && !storyObjective && companionDestination
+    const storyObjective=getEffectiveMissionObjective();
+    companionMarker.update(!interiorState && !mapWaypoint && !missionState?.run?.objective && companionDestination
       ? {objective:{...companionDestination,radius:1.5,kind:"reach",role:"dropoff"}} : null);
     const navDestination = mapWaypoint ?? storyObjective ?? companionDestination;
-    const navRoute = player.isInVehicle && !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
+    const navRoute = !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
       ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
       : null;
     routeChevron.update({
@@ -5407,8 +5431,9 @@ function tick(now) {
       route: navRoute,
       x: player.x,
       z: player.z,
-      speed: player.vehicle?.speed || 0,
+      speed: player.isInVehicle ? (player.vehicle?.speed || 0) : (player.speed || 0),
       azimuth: renderer.azimuth,
+      onFoot: !player.isInVehicle,
     });
   }
 }

@@ -1097,6 +1097,60 @@ body.th-game .npc-dialogue-close:hover { background: var(--th-red); color: #fff;
   body.th-game .npc-dialogue-name { font-size: 15px; left: 14px; }
 }
 
+/* MOBILE SPACING RULE (Thiago, 2026-12-22): under the mobile flag
+   (body.touch-device) HUD panels always use MINIMUM margins and paddings —
+   screen space is scarce, boxes hug their content, no wasted empty areas.
+   Desktop (no touch-device) is untouched and stays pixel-identical.
+   New mobile HUD UI must use these variables instead of inventing spacing. */
+body.th-game.touch-device {
+  --hud-edge: 6px;      /* panel distance from the screen edge */
+  --hud-pad: 6px;       /* panel internal padding */
+  --hud-pad-sm: 4px;    /* tight internal padding (bars, rows) */
+  --hud-gap: 6px;       /* gap between elements inside/around panels */
+}
+body.th-game.touch-device .npc-dialogue {
+  /* Narrower box per Thiago's red-rectangle markup (2026-12-22): ~59% of
+     viewport width on landscape, with a 320px floor so portrait stays
+     readable, never wider than the minimum edge margins allow. */
+  width: min(calc(100vw - (var(--hud-edge) * 2)), max(59vw, 320px));
+  bottom: max(var(--hud-edge), env(safe-area-inset-bottom));
+  gap: 8px;
+  padding: 12px var(--hud-pad) var(--hud-pad);
+  font-size: 14px;
+}
+body.th-game.touch-device .npc-dialogue::after { right: 8px; bottom: 6px; }
+body.th-game.touch-device .npc-dialogue .npc-portrait {
+  width: 56px;
+  height: 56px;
+  border-width: 3px;
+}
+body.th-game.touch-device .npc-dialogue-name {
+  top: -15px;
+  left: 8px;
+  padding: 6px 10px 2px;
+  font-size: 15px;
+}
+body.th-game.touch-device .npc-dialogue-body p {
+  margin-top: 4px;
+  line-height: 1.35;
+  padding-right: 18px;
+}
+body.th-game.touch-device .npc-dialogue-close { width: 24px; height: 24px; font-size: 15px; }
+body.th-game.touch-device .hud-right-stack {
+  right: max(var(--hud-edge), env(safe-area-inset-right));
+  bottom: max(var(--hud-edge), env(safe-area-inset-bottom));
+  gap: var(--hud-gap);
+}
+body.th-game.touch-device .hud-bottom-right { padding: var(--hud-pad) var(--hud-pad) var(--hud-pad-sm); }
+body.th-game.touch-device .vehicle-hud { padding: var(--hud-pad-sm) var(--hud-pad); }
+body.th-game.touch-device .mission-hud { padding: var(--hud-pad-sm) var(--hud-pad); gap: 2px 8px; }
+body.th-game.touch-device .chat-window {
+  left: max(var(--hud-edge), env(safe-area-inset-left));
+  width: min(330px, calc(100vw - (var(--hud-edge) * 2)));
+}
+body.th-game.touch-device .chat-header { padding: var(--hud-pad-sm) var(--hud-pad); }
+body.th-game.touch-device .chat-messages { padding: var(--hud-pad); gap: 2px; }
+
 /* --- crime popups + level-up toast --- */
 .crime-popup {
   font-family: var(--th-display);
@@ -1194,43 +1248,6 @@ body.th-game .mobile-aim-reticle {
   box-shadow: 0 0 0 2px var(--th-cream);
 }
 
-/* --- rotate-phone blocker --- */
-body.th-game .orientation-blocker { background: var(--th-ink-2); }
-body.th-game .orientation-card {
-  position: relative;
-  background: var(--th-cream);
-  color: var(--th-ink);
-  border: 3px solid var(--th-ink);
-  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
-  padding: 34px 26px 26px;
-  overflow: hidden;
-}
-body.th-game .orientation-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 12px;
-  background: var(--th-checker);
-}
-body.th-game .orientation-icon { color: var(--th-pink); }
-body.th-game .orientation-card h2 {
-  font-family: var(--th-display);
-  font-style: italic;
-  text-transform: uppercase;
-  color: var(--th-ink);
-  text-shadow: 2px 2px 0 var(--th-yellow);
-}
-body.th-game .orientation-card p { color: var(--th-muted); font-weight: 600; }
-body.th-game .orientation-card button {
-  background: var(--th-yellow);
-  color: var(--th-ink);
-  font-family: var(--th-display);
-  font-style: italic;
-  padding: 12px 28px;
-}
-body.th-game #orientationStatus { color: var(--th-muted); }
 
 /* --- debugger: dev tool, black semi-transparent, NOT themed --- */
 body.th-game .debugger-panel {

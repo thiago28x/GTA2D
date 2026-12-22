@@ -1,4 +1,5 @@
 import { entryTranslator, entryUrl } from "../shared/entry-i18n.js";
+import { gamePage } from "./mobile-orientation.js";
 const authCopy = key => entryTranslator("auth")(key);
 
 // Auth gate: runs before the game modules are imported. Redirects to landing if not logged in.
@@ -19,7 +20,7 @@ export function redirectToLanding(message, clearToken = false) {
     if (clearToken) localStorage.removeItem(KEY);
     if (message) sessionStorage.setItem("vk_msg", message);
   } catch {}
-  location.replace(entryUrl("landing.html"));
+  gamePage().location.replace(entryUrl("landing.html"));
 }
 
 /** Resolves {token, user} for a valid session; otherwise redirects and never resolves. */
@@ -38,7 +39,7 @@ export async function requireAuth({ allowNotOnboarded = false, retryUntil = 0 } 
         const body = await res.json();
         if (body?.user) {
           if (!allowNotOnboarded && !body.user.onboarded) {
-            location.replace(entryUrl("setup.html"));
+            gamePage().location.replace(entryUrl("setup.html"));
             return new Promise(() => {});
           }
           return { token, user: body.user };
@@ -53,7 +54,7 @@ export async function requireAuth({ allowNotOnboarded = false, retryUntil = 0 } 
     await new Promise((resolve) => setTimeout(resolve, Math.min(300, remainingMs)));
   }
   if (retryUntil) {
-    location.replace(entryUrl("lobby.html"));
+    gamePage().location.replace(entryUrl("lobby.html"));
     return new Promise(() => {});
   }
   return redirectToLanding(authCopy("offline"), false), new Promise(() => {});

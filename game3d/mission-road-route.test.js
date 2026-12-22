@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { hasRoadApproach, MissionNav } from "./mission-nav.js";
+import { drawRoadRoute, hasRoadApproach, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
+import { chevronShadeColor } from "./route-chevron.js";
+import { TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT } from "../shared/wake-up-broke.js";
 import { buildMissionRoadGraph, findMissionRoadRoute } from "./mission-road-route.js";
 
 const street = (...samples) => ({ width: 6, samples });
@@ -109,5 +111,107 @@ describe("mission minimap routes", () => {
     expect(nav.route(at(5, 0), at(16, 0))).toEqual([[5, 0], [16, 0]]);
     nav.setMap(map, [], []);
     expect(nav.route(at(5, 0), at(16, 0))).toBeNull();
+  });
+
+  test("draws a dashed line for on-foot routes and solid when driving", () => {
+    const makeCtx = () => {
+      const dashes = [];
+      return {
+        dashes,
+        save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+        setLineDash(pattern) { dashes.push(pattern); },
+      };
+    };
+    const pts = [[0, 0], [20, 0]];
+    const footCtx = makeCtx();
+    drawRoadRoute(footCtx, (x, z) => [x, z], pts, "#f43f7f", { dashed: true });
+    expect(footCtx.dashes).toEqual([[4, 8]]);
+
+    const carCtx = makeCtx();
+    drawRoadRoute(carCtx, (x, z) => [x, z], pts, "#f43f7f", { dashed: false });
+    expect(carCtx.dashes).toEqual([]);
+  });
+
+  test("uses a lighter blue shade for the route chevron on foot", () => {
+    const normal = [0, 0.8, 0.6];
+    const parse = (rgb) => rgb.match(/\d+/g).map(Number);
+    const driving = parse(chevronShadeColor("top", normal, false));
+    const onFoot = parse(chevronShadeColor("top", normal, true));
+    expect(onFoot[0] + onFoot[1] + onFoot[2]).toBeGreaterThan(driving[0] + driving[1] + driving[2]);
+    expect(onFoot[2]).toBeGreaterThanOrEqual(onFoot[1]);
+    expect(onFoot[1]).toBeGreaterThan(onFoot[0]);
+  });
+
+  test("Get Travis a Car routes to Jake's Caminbro until driving it", () => {
+    const spray = { x: 75, z: 21, radius: 4.2, label: "Drive to Pay n Spray" };
+    const trailer = { x: -200, z: -27, radius: 4, label: "Return to Travis" };
+    const handoff = { x: -200, z: -27, radius: 8, label: "Hand over" };
+    const car = { netId: 42, carId: WAKE_CAR_ID, colorHex: WAKE_CAR_PAINT, x: -212, z: -63 };
+    const wrongCar = { netId: 99, carId: "sedan", colorHex: "#ffffff" };
+    const movedPose = { x: -120, z: -15 };
+
+    // Step 0 always targets the car, even in a wrong car.
+    const step0 = resolveNavigationObjective({
+      run: { missionId: TRAVIS_CAR_MISSION, status: "active", stepIndex: 0, objective: { x: -212, z: -63, radius: 8, label: "Get in" } },
+      isInVehicle: true,
+      vehicle: wrongCar,
+      storyCar: car,
+    });
+    expect(step0).toMatchObject({ x: car.x, z: car.z, kind: "take_car" });
+
+    // Step 1 in a wrong car redirects back to the story car instead of Pay n Spray.
+    const step1Wrong = resolveNavigationObjective({
+      run: { missionId: TRAVIS_CAR_MISSION, status: "active", stepIndex: 1, objective: spray },
+      storyVehicleId: 42,
+      storyVehiclePose: movedPose,
+      isInVehicle: true,
+      vehicle: wrongCar,
+      storyCar: car,
+    });
+    expect(step1Wrong).toMatchObject({ x: car.x, z: car.z, kind: "take_car", redirectedToCar: true });
+
+    // Step 1 on foot when the car is out of streaming range falls back to storyVehiclePose.
+    const step1Far = resolveNavigationObjective({
+      run: { missionId: TRAVIS_CAR_MISSION, status: "active", stepIndex: 1, objective: spray },
+      storyVehicleId: 42,
+      storyVehiclePose: movedPose,
+      isInVehicle: false,
+      storyCar: null,
+    });
+    expect(step1Far).toMatchObject({ x: movedPose.x, z: movedPose.z, kind: "take_car", redirectedToCar: true });
+
+    // Step 1 in the actual story car routes to Pay n Spray.
+    const step1Right = resolveNavigationObjective({
+      run: { missionId: TRAVIS_CAR_MISSION, status: "active", stepIndex: 1, objective: spray },
+      storyVehicleId: 42,
+      isInVehicle: true,
+      vehicle: car,
+      storyCar: car,
+    });
+    expect(step1Right).toBe(spray);
+
+    // Step 2 in a wrong car redirects to story car; in story car routes to trailer.
+    const step2Wrong = resolveNavigationObjective({
+      run: { missionId: TRAVIS_CAR_MISSION, status: "active", stepIndex: 2, objective: trailer },
+      storyVehicleId: 42,
+      storyVehiclePose: movedPose,
+      isInVehicle: true,
+      vehicle: wrongCar,
+      storyCar: null,
+    });
+    expect(step2Wrong).toMatchObject({ x: movedPose.x, z: movedPose.z, redirectedToCar: true });
+    expect(resolveNavigationObjective({
+      run: { missionId: TRAVIS_CAR_MISSION, status: "active", stepIndex: 2, objective: trailer },
+      storyVehicleId: 42,
+      isInVehicle: true,
+      vehicle: car,
+    })).toBe(trailer);
+
+    // Step 3 (on-foot handoff) always routes to the handoff point.
+    expect(resolveNavigationObjective({
+      run: { missionId: TRAVIS_CAR_MISSION, status: "active", stepIndex: 3, objective: handoff },
+      storyVehicleId: 42,
+      isInVehicle: false,
+    })).toBe(handoff);
   });
 });
