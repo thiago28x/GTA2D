@@ -76,7 +76,7 @@ import {
   interiorColliders,
 } from "../shared/interiors.js";
 import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
-import { COMPANION_EVENT, getCompanionSeat } from "../shared/companions.js";
+import { COMPANION_EVENT, COMPANION_PICKUP, getCompanionSeat, companionDoorPoints } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
 import { TurnMarkers } from "./turn-markers.js";
@@ -1043,10 +1043,28 @@ const companionUi = createCompanionUi({
     const canUse=net.isOnline && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
       !shopMenu.open && !pendingInteriorExit && !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn;
     const car=player.isInVehicle && player.vehicle;
-    const candidate=canUse && !interiorState && car && Math.abs(car.speed||0)<=.75 && getCompanionSeat(car.carId)
-      ? policeView.people.filter(n=>n.companionId && !n.companionBusy && !n.dead && n.pose==="beckon" &&
-        Math.hypot(n.x-car.x,n.z-car.z)<=7.5).sort((a,b)=>Math.hypot(a.x-car.x,a.z-car.z)-Math.hypot(b.x-car.x,b.z-car.z))[0] : null;
-    return {canUse,position:player,interior:interiorState,candidate};
+    let candidate = null;
+    if (canUse && !interiorState && car) {
+      let priority = Infinity, nearest = Infinity;
+      for (const n of policeView.people) {
+        if (n.dead || n.pose !== "beckon") continue;
+        const dist = Math.hypot(n.x-car.x,n.z-car.z);
+        if (dist > COMPANION_PICKUP.hintRadius) continue;
+        let problem = null;
+        if (!n.companionId) problem = "street_only";
+        else if (n.companionBusy) problem = "unavailable";
+        else if (!getCompanionSeat(car.carId)) problem = "unsupported_car";
+        else if (Math.abs(car.speed) > COMPANION_PICKUP.stopSpeed || dist > COMPANION_PICKUP.radius) problem = "pull_over";
+        else if (![...companionDoorPoints(car)].some(p=>Math.hypot(n.x-p.x,n.z-p.z)<=COMPANION_PICKUP.doorRadius)) problem = "pickup_door";
+        const rank = !problem ? 0 : n.companionId ? 1 : 2;
+        if (rank < priority || (rank === priority && dist < nearest)) {
+          candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, problem};
+          priority = rank;
+          nearest = dist;
+        }
+      }
+    }
+    return {canUse,position:player,interior:interiorState,candidate,touch:isTouchDevice};
   },
   showLine(msg,text){
     if (!settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;

@@ -2477,7 +2477,7 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
   position: fixed;
   z-index: 47;
   left: calc(16px + env(safe-area-inset-left));
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(184px + env(safe-area-inset-bottom));
   width: min(330px, 90vw);
   max-height: min(410px, 54vh);
   overflow: auto;

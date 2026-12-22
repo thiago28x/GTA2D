@@ -3,10 +3,10 @@ import {INTERIOR_TYPES, interiorRoom} from "./interiors.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {evaluateNightWorkerApproach} from "./night-workers.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {availableAtNight, companionProfile, COMPANION_EVENT, COMPANION_VENUES, getCompanionSeat} from "./companions.js";
+import {availableAtNight, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, getCompanionSeat, companionDoorPoints} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 
-const MAX_STOP_SPEED = .6;
+const MAX_STOP_SPEED = COMPANION_PICKUP.stopSpeed;
 const SESSION_MS = 4 * 60_000;
 const ARRIVAL_RADIUS = 11;
 const COOLDOWN_MS = 25_000;
@@ -35,13 +35,9 @@ export function createRoomCompanions(room) {
       !["burning","smoking"].includes(car.damage?.stage) && getCompanionSeat(car.modelId) ? car : null;
   };
   const safe = p => p && canMoveTo(p.x,p.z,room.colliderGrid.query(p.x,p.z,4),.40,.52,room.map);
-  const safeExit = car => {
-    // Try the passenger side, then just behind the car. Do not place across the roadway.
-    const rightX = -Math.cos(car.heading), rightZ = Math.sin(car.heading);
-    const forwardX = Math.sin(car.heading), forwardZ = Math.cos(car.heading);
-    for (const [side, along] of [[1.34,.22],[1.67,-.50],[1.26,-1.8]]) {
-      const p = {x:car.x+rightX*side+forwardX*along,z:car.z+rightZ*side+forwardZ*along};
-      if (!safe(p)) continue;
+  const safeExit = (car, pickup = null) => {
+    for (const p of companionDoorPoints(car)) {
+      if ((pickup && distance(pickup,p)>COMPANION_PICKUP.doorRadius) || !safe(p)) continue;
       const blocked = room.vehicles.grid.queryRadius(p.x,p.z,3).some(id => {
         const other = room.vehicles.get(id);
         return other && other !== car && distance(other,p) < (other.spec?.radius ?? 1.45)+.4;
@@ -175,7 +171,7 @@ export function createRoomCompanions(room) {
   }
   function reject(player,npc,profile,reason="unavailable") {
     return emit(player,profile,{stage:"closed",npcId:npc?.id,problem:reason},
-      reason === "unsafe" ? "unsafe" : "decline");
+      ["unsafe","pickup_door"].includes(reason) ? "unsafe" : "decline");
   }
   function lookup(player,msg) {
     const n = typeof msg.npcId==="string" && room.police.people.npcById.get(msg.npcId);
@@ -190,14 +186,14 @@ export function createRoomCompanions(room) {
     const {n,profile} = hit;
     if (!player.npcs?.ready) return reject(player,n,profile);
     const car = vehicle(player);
-    if (!car || Math.abs(car.speed) > MAX_STOP_SPEED || distance(car,n) > 7.5 ||
+    if (!car || Math.abs(car.speed) > MAX_STOP_SPEED || distance(car,n) > COMPANION_PICKUP.radius ||
       n.pose !== "beckon" || n.routineState.reactionTargetId !== player.id ||
       evaluateNightWorkerApproach({mode:player.mode,vehicle:car}).verdict !== "accept")
       return reject(player,n,profile,"ride_unavailable");
     // Only a nearby, fitted and open passenger door is a boarding target.
-    const door = safeExit(car);
-    if (!door || distance(n,door)>4.75 || car.companionSeat)
-      return reject(player,n,profile,"unsafe");
+    const door = safeExit(car,n);
+    if (!door) return reject(player,n,profile,"pickup_door");
+    if (car.companionSeat) return reject(player,n,profile,"unavailable");
     if (msg.sub === "options") return options(player,n,profile);
     if (player.companionOffer?.npcId !== n.id || player.companionOffer.expires<Date.now()) return;
     if (!["ride","meet","date"].includes(msg.sub)) return;
@@ -350,7 +346,7 @@ export function createRoomCompanions(room) {
       }
       const n=s.npc;
       if(s.stage==="boarding") {
-        const door=safeExit(car);
+        const door=safeExit(car,s.start);
         if(Math.abs(car.speed)>MAX_STOP_SPEED || !door || distance(door,s.door)>.9){
           release(p,s,{position:s.start,reason:"unsafe",cue:"unsafe"});continue;
         }

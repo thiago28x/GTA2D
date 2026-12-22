@@ -1,4 +1,4 @@
-import { isNightTime } from "./night-workers.js";
+import { isNightTime, NIGHT_WORKER_RADII } from "./night-workers.js";
 
 export const COMPANION_EVENT = "companion";
 export const COMPANION_REGION = "vice-key-1";
@@ -35,7 +35,21 @@ export const COMPANION_SEATS = Object.freeze({
   tanCompactSedan: Object.freeze({x: .11, y: .49, z: .38}),
   slateBoxySedan: Object.freeze({x: .13, y: .52, z: .39}),
   elCamino: Object.freeze({x: .12, y: .54, z: .41}),
+  redWedgeSuper: Object.freeze({x: -.25, y: .12, z: .31}),
+  countachWing: Object.freeze({x: -.24, y: .11, z: .31}),
 });
+
+export const COMPANION_PICKUP = Object.freeze({
+  hintRadius: NIGHT_WORKER_RADII.pullUp, radius: 7.5, doorRadius: 4.75, stopSpeed: .6,
+});
+
+// Try the passenger side, then just behind the car, with car heading in world space.
+export function* companionDoorPoints(car) {
+  const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+  for (const [side, along] of [[1.34,.22],[1.67,-.50],[1.26,-1.8]]) {
+    yield {x:car.x-cos*side+sin*along, z:car.z+sin*side+cos*along};
+  }
+}
 
 export const companionProfile = key => Object.hasOwn(COMPANIONS, key) ? COMPANIONS[key] : null;
 export const companionForSpot = (map, sourceId) => map?.regionId === COMPANION_REGION

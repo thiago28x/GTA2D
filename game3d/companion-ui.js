@@ -6,6 +6,17 @@ const COPY={
   title:["Hang out","Dar uma volta","Pasar el rato"],
   role:["Companion","Companhia","Compañía"],
   open:["Invite for a ride","Convidar pra dar uma volta","Invitar a dar una vuelta"],
+  street_only:["Only Kandy (Midnight Bar) and Peaches (Salty Parrot) can ride with you.",
+    "Só a Kandy (Midnight Bar) e a Peaches (Salty Parrot) podem ir com você.",
+    "Solo Kandy (Midnight Bar) y Peaches (Salty Parrot) pueden ir contigo."],
+  unsupported_car:["No passenger seat in this car. Try a Gulf, Corrala, or Countash.",
+    "Este carro não tem vaga pra passageira. Tente um Gulf, Corrala ou Countash.",
+    "Este auto no tiene asiento disponible para ella. Prueba un Gulf, Corrala o Countash."],
+  pull_over:["Pull up closer and come to a full stop.",
+    "Encoste mais perto e pare o carro.", "Acércate más y detén el auto por completo."],
+  pickup_door:["Stop with the passenger door near her and leave room to get in.",
+    "Pare com a porta do passageiro perto dela e deixe espaço pra ela entrar.",
+    "Detente con la puerta del copiloto cerca de ella y deja espacio para que suba."],
   ride:["Go for a ride","Dar uma volta","Dar una vuelta"],
   date_diner:["Drive to the diner together","Ir juntos de carro à lanchonete","Ir juntos en auto al restaurante"],
   meet_diner:["Meet at the diner","Encontrar na lanchonete","Verse en el restaurante"],
@@ -86,7 +97,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
   function update(){
     const c=context();
     candidate=c.candidate ?? null;
-    if(state?.stage==="offer" && (!candidate || state.npcId!==candidate.wireId)) {
+    if(state?.stage==="offer" && (!candidate || candidate.problem || state.npcId!==candidate.wireId)) {
       state=null;signature="";
     }
     const near = !state?.spot || Math.hypot(c.position.x-state.spot.x,c.position.z-state.spot.z)<=state.spot.radius;
@@ -95,12 +106,24 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
     if(!shouldShow){panel.hidden=true;return;}
     panel.hidden=false;
     const distance=state?.target && !c.interior ? Math.round(Math.hypot(c.position.x-state.target.x,c.position.z-state.target.z)) : null;
-    const key=String(state?.messageId ?? state?.id ?? "")+"|"+candidate?.wireId+"|"+near+"|"+distance+"|"+i18n()+"|"+dismissed;
+    const key=String(state?.messageId ?? state?.id ?? "")+"|"+candidate?.id+"|"+candidate?.problem+"|"+near+"|"+distance+"|"+i18n()+"|"+dismissed;
     if(key===signature)return;
     signature=key;panel.replaceChildren();
     if(!active){
-      panel.append(button((companionProfile(candidate?.companionId)?.name || "")+" · "+companionText("open"),
-        ()=>action("options"),true));
+      const name = companionProfile(candidate.companionId)?.name;
+      if (candidate.problem) {
+        if (name) {
+          const label = document.createElement("strong");
+          label.textContent = name;
+          panel.append(label);
+        }
+        const note = document.createElement("p");
+        note.textContent = companionText(candidate.problem);
+        panel.append(note);
+      } else {
+        panel.append(button((c.touch ? "" : "[E] ") + name + " · " + companionText("open"),
+          ()=>action("options"),true));
+      }
       return;
     }
     if(dismissed===state.stage){
@@ -156,7 +179,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
     contextual(){
       const c=context();
       if(!c.canUse) return false;
-      if (!state && c.candidate) {candidate=c.candidate;action("options");return true;}
+      if (!state && c.candidate && !c.candidate.problem) {candidate=c.candidate;action("options");return true;}
       if(state?.stage==="offer" && c.candidate){if(dismissed){dismissed=null;signature="";update();} panel.querySelector(".companion-primary")?.focus();return true;}
       if(c.interior && state?.spot && distanceToSpot(c,state) && (state.actions?.length??0)>0){
         dismissed=null;signature="";update();panel.querySelector(".companion-primary")?.focus();return true;
