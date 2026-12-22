@@ -1,0 +1,51 @@
+// Shared, versioned furnishing definitions. Footprints are metres; local +Z
+// faces the room. Keep visual recipes out of this module: server movement and
+// editor tools can consume the same metadata without a renderer.
+export const HOME_PROP_CATALOG_VERSION = 1;
+
+const prop = (label, category, w, d, h, extra = {}) =>
+  Object.freeze({ label, category, w, d, h, solid: true, ...extra });
+const decorative = { solid: false };
+const light = (y, radius, color, strength) => Object.freeze({ y, radius, color, strength });
+
+export const HOME_PROP_CATALOG = Object.freeze({
+  sofa: prop("Three-seat sofa", "Living", 2.12, .82, .85),
+  loungeChair: prop("Lounge chair", "Living", .84, .78, .81),
+  coffeeTable: prop("Coffee table", "Living", 1.10, .56, .38),
+  mediaConsole: prop("TV and stereo cabinet", "Living", 1.30, .39, 1.14),
+  bookshelf: prop("Bookshelf", "Living", .94, .29, 1.48),
+  rug: prop("Woven area rug", "Decor", 2.30, 1.52, .012, decorative),
+  plant: prop("Potted plant", "Decor", .42, .42, .86),
+  artwork: prop("Framed print", "Decor", .72, .045, .50, decorative),
+  entryBench: prop("Entry bench and cubbies", "Living", .94, .36, .75),
+  floorLamp: prop("Shaded floor lamp", "Lighting", .31, .31, 1.60,
+    { light: light(1.45, 2.55, "#ffd397", .83) }),
+  tableLamp: prop("Ceramic table lamp", "Lighting", .28, .28, .55,
+    { solid:false, light: light(.46, 1.65, "#ffbd77", .70) }),
+  wallSconce: prop("Frosted wall sconce", "Lighting", .24, .18, .35,
+    { solid:false, light: light(.20, 1.70, "#ffdfaa", .66) }),
+  utilityLamp: prop("Garage strip light", "Lighting", .58, .18, .16,
+    { solid:false, light: light(.05, 2.55, "#e3f4d8", .75) }),
+  kitchenRun: prop("Kitchen worktop and cabinets", "Kitchen", 2.55, .61, 1.52),
+  fridge: prop("Enamel refrigerator", "Kitchen", .66, .67, 1.64),
+  diningSet: prop("Dining table with tucked chairs", "Kitchen", 1.86, 1.64, .76),
+  bed: prop("Made double bed", "Bedroom", 1.53, 1.96, .90),
+  nightstand: prop("Bedside cabinet", "Bedroom", .46, .43, .49),
+  dresser: prop("Dresser", "Bedroom", 1.02, .42, .86),
+  vanity: prop("Vanity, basin and mirror", "Bathroom", .74, .48, 1.30),
+  toilet: prop("Porcelain toilet", "Bathroom", .43, .63, .77),
+  shower: prop("Shower stall", "Bathroom", .85, .85, 1.88),
+  workbench: prop("Pegboard workbench", "Garage", 1.46, .56, 1.67),
+  garageRack: prop("Utility shelves", "Garage", .90, .39, 1.52),
+  toolChest: prop("Rolling tool chest", "Garage", .59, .40, .96),
+  garageMat: prop("Parking mat", "Garage", 2.15, 3.40, .013, decorative),
+  washerDryer: prop("Washer and dryer", "Utility", 1.23, .62, .98),
+  patioSet: prop("Lanai chairs and side table", "Porch", 1.45, 1.43, .80),
+});
+
+// Placed instances reference a stable type, not a mesh. Position, rotation,
+// color and (when a room needs it) dimensions can be overridden per instance.
+export function homePropSpec(placement) {
+  if (!placement || !Object.hasOwn(HOME_PROP_CATALOG, placement.type)) return null;
+  return { ...HOME_PROP_CATALOG[placement.type], ...placement };
+}

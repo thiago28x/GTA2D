@@ -2,11 +2,13 @@ import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar } from "./bar-interiors.js";
+import { buildGatorGalsInterior } from "./gator-gals-interior.js";
+import { buildHomeInterior, HOME_ATMOSPHERE } from "./home-interior.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
 import { InteriorFinishes } from "./interior-finishes.js";
 import { interiorFloor, shadeInteriorFloor } from "./interior-floor.js";
 import * as THREE from "three";
-import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES } from "../shared/interiors.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
 import { interiorCast } from "../shared/interior-life.js";
@@ -77,7 +79,7 @@ export class DoorMarkers {
     for (const door of doors) {
       const holder = new THREE.Group();
       holder.position.set(door.x, 0, door.z);
-      holder.add(ring(1.15, DOOR_COLOR, 0.22)); // above doorstep/apron so the ring reads whole
+      holder.add(ring(isHomeInterior(door.type) ? .65 : 1.15, DOOR_COLOR, 0.22)); // above doorstep/apron so the ring reads whole
       this.group.add(holder);
       this.entries.push({ door, holder });
     }
@@ -88,7 +90,7 @@ export class DoorMarkers {
   update(player, maxDist = 55) {
     for (const entry of this.entries) {
       const d = Math.hypot(player.x - entry.door.x, player.z - entry.door.z);
-      entry.holder.visible = d < maxDist;
+      entry.holder.visible = d < (isHomeInterior(entry.door.type) ? Math.min(maxDist, 13) : maxDist);
     }
   }
 
@@ -123,15 +125,16 @@ export class InteriorWorld {
   show(type, cast = interiorCast(type), placement = {}) {
     this.type = type;
     this._build(type, placement);
+    const home = isHomeInterior(type);
     const emissiveLift = type === "tikiBar" ? 0.13 : 0.38;
-    this.group.traverse((node) => {
+    if (!home) this.group.traverse((node) => {
       const m = node.material;
       // Instanced trim has a white base material and individual tint colors.
       if (m?.isMeshLambertMaterial && m.color && !node.isInstancedMesh) {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = type === "tikiBar"
+    this.atmosphere = home ? HOME_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
@@ -163,6 +166,12 @@ export class InteriorWorld {
     this.signTag?.userData.dispose?.();
     this.signTag = null;
     this.floorMap?.dispose();
+    this.floorMap = null;
+    this.homeRoom?.dispose();
+    this.homeRoom?.group?.removeFromParent();
+    this.homeRoom = null;
+    this.gatorRoom?.dispose();
+    this.gatorRoom = null;
     this.bar?.dispose();
     this.bar = null;
     this.finish?.dispose();
@@ -181,16 +190,24 @@ export class InteriorWorld {
   _build(type, placement) {
     this._clear();
     const plan = BAR_LAYOUTS[type];
-    if (plan) {
+    if (isHomeInterior(type)) {
+      this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
+    } else if (type === "gatorGals") {
+      this.gatorRoom = buildGatorGalsInterior(interiorRoom(type), this.group);
+      this.floorMap = this.gatorRoom.map;
+    } else if (plan) {
       this.bar = buildBar(type, plan, this.group);
       this.floorMap = this.bar.map;
     } else {
       this._buildShop(type, placement);
     }
-    const { exit } = plan ?? INTERIOR_ROOM;
-    this.exitRing = ring(EXIT_RING_RADIUS, 0x5bf4ed);
+    const { exit } = interiorRoom(type);
+    const home = isHomeInterior(type);
+    this.exitRing = ring(home ? .37 : EXIT_RING_RADIUS, 0x5bf4ed);
     this.exitRing.name = "InteriorExitRing";
-    this.exitRing.position.set(exit.x, 0.06, exit.z);
+    // The smaller home marker sits fully on the threshold's inside edge.
+    // The interaction region remains centered on the actual door.
+    this.exitRing.position.set(exit.x, 0.06, exit.z - (home ? .27 : 0));
     this.exitRing.visible = false;
     this.group.add(this.exitRing);
   }
@@ -602,8 +619,9 @@ export class InteriorWorld {
     return true;
   }
 
-  tick(dt, player) {
+  tick(dt, player, azimuth = 0) {
     if (!this.group.visible) return;
+    this.homeRoom?.updateCutaway?.(azimuth);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;
       this.partition.visible = !inside;

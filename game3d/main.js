@@ -66,6 +66,7 @@ import {
   INTERIOR_ENTER_RADIUS,
   INTERIOR_TYPES,
   interiorRoom,
+  isHomeInterior,
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
@@ -1982,7 +1983,9 @@ function updateControlsHud() {
     controlsHint.textContent = interiorState
       ? (isBarInterior(interiorState.type)
         ? "WASD: Move • E: Talk / Shop / Leave • E / Q: Make it rain ($5) • RMB Drag: Orbit"
-        : "WASD: Move • E: Talk / Shop / Leave • RMB Drag: Orbit")
+        : isHomeInterior(interiorState.type)
+          ? "WASD: Explore • E: Leave at the door • RMB Drag: Orbit"
+          : "WASD: Move • E: Talk / Shop / Leave • RMB Drag: Orbit")
       : !player.isInVehicle
       ? FOOT_CONTROLS_HINT
       : isHelicopter
@@ -2108,7 +2111,7 @@ function updateDistrictHud(x, z, now) {
     }
   }
 
-  districtHudEl.hidden = !districtHudHideAt || now >= districtHudHideAt;
+  districtHudEl.hidden = Boolean(interiorState) || !districtHudHideAt || now >= districtHudHideAt;
 }
 
 function getVehicleCatalogSpec(vehicle) {
@@ -4801,7 +4804,7 @@ function tick(now) {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
   }
-  interiorWorld.tick(dt, player);
+  interiorWorld.tick(dt, player, renderer.azimuth);
 
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
   const foamCar = !paintGarage?.active && getFoamVehicle();

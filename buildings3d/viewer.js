@@ -7,7 +7,7 @@ import { interactionAt } from "../shared/interior-life.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
-import { interiorRoom, INTERIOR_TYPES } from "../shared/interiors.js";
+import { interiorRoom, INTERIOR_TYPES, isHomeInterior } from "../shared/interiors.js";
 import { updateNameTags } from "../game3d/nametag.js";
 import { curatedHomePalettes, randomBuildingSeed, seedCuratedHome } from "./building-options.js";
 import {
@@ -961,7 +961,8 @@ function previewHint(now) {
 function spawnPlayer() {
   held.clear();
   const { exit, spawn } = interiorRoom(room.type);
-  player.setPosition(exit.x, exit.z, spawn.heading);
+  const start = isHomeInterior(room.type) ? spawn : exit;
+  player.setPosition(start.x, start.z, spawn.heading);
 }
 
 function animateInterior(now) {
@@ -975,7 +976,7 @@ function animateInterior(now) {
     sprint: held.has("ShiftLeft") || held.has("ShiftRight"),
   };
   player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
-  room.tick(dt, player);
+  room.tick(dt, player, renderer.azimuth);
   previewHint(now);
   if (following) {
     renderer.setView(renderer.zoom, 0.9, player.x, player.z);
@@ -1035,8 +1036,9 @@ document.getElementById("resetPlayer").onclick = () => {
 
 function frameInterior() {
   setFollow(false);
-  renderer.azimuth = 0;
-  renderer.elevation = interiorRoom(room.type).outline ? .82 : Math.PI / 3;
+  const plan = interiorRoom(room.type);
+  renderer.azimuth = plan.previewAzimuth ?? 0;
+  renderer.elevation = plan.previewElevation ?? (plan.outline ? .82 : Math.PI / 3);
   fitRoom();
 }
 
@@ -1113,7 +1115,7 @@ function selectCatalog() {
     else renderer.sunLight.color.copy(exteriorLightState.sunColor);
     startWalk();
     heading.textContent = els.title.textContent = INTERIOR_TYPES[type].label + " Interior";
-    for (const button of interiorList.children) {
+    for (const button of interiorList.querySelectorAll("[data-interior]")) {
       button.setAttribute("aria-current", String(button.dataset.interior === type));
     }
     frameInterior();
@@ -1135,6 +1137,19 @@ function selectCatalog() {
   parkingPreview.refresh();
 }
 
+function interiorSection(label) {
+  const section = document.createElement("section");
+  section.className = "building-menu-category";
+  const heading = document.createElement("h3");
+  heading.textContent = label;
+  const buttons = document.createElement("div");
+  buttons.className = "building-menu-list";
+  section.append(heading, buttons);
+  interiorList.append(section);
+  return buttons;
+}
+const venueButtons = interiorSection("Shops & bars");
+const homeButtons = interiorSection("Middle-class homes");
 for (const [type, { label }] of Object.entries(INTERIOR_TYPES)) {
   const button = document.createElement("button");
   button.type = "button";
@@ -1144,9 +1159,42 @@ for (const [type, { label }] of Object.entries(INTERIOR_TYPES)) {
     if (location.hash === "#" + type) frameInterior();
     else location.hash = type;
   };
-  interiorList.append(button);
+  (isHomeInterior(type) ? homeButtons : venueButtons).append(button);
+}
+const showHomeInterior = document.getElementById("showHomeInterior");
+function selectedHome() {
+  const key = els.presetSelect.value.replace(/^detailed:/, "");
+  return !els.propSelect.value && isHomeInterior(key) ? key : null;
+}
+function syncHomeLink() {
+  showHomeInterior.hidden = !selectedHome();
+}
+showHomeInterior.onclick = () => {
+  const key = selectedHome();
+  if (key) location.hash = key;
+};
+for (const control of [els.presetSelect, els.propSelect]) control.addEventListener("change", syncHomeLink);
+syncHomeLink();
+function filterInteriorCatalog() {
+  const term = els.buildingMenuSearch.value.trim().toLowerCase();
+  for (const list of [venueButtons, homeButtons]) {
+    let any = false;
+    for (const button of list.children) {
+      const matches = button.textContent.toLowerCase().includes(term);
+      button.classList.toggle("hidden", !matches);
+      any ||= matches;
+    }
+    list.parentElement.classList.toggle("hidden", !any);
+  }
+}
+els.buildingMenuSearch.addEventListener("input", filterInteriorCatalog);
+function syncCatalogSearch() {
+  const inside = room.group.visible;
+  els.buildingMenuSearch.placeholder = inside ? "Search interiors…" : "Search buildings…";
+  els.buildingMenuSearch.setAttribute("aria-label", inside ? "Search interiors by name" : "Search buildings by name");
 }
 buildingsTab.onclick = () => { location.hash = ""; };
 interiorsTab.onclick = () => { location.hash = lastInterior; };
-window.addEventListener("hashchange", selectCatalog);
+window.addEventListener("hashchange", () => { selectCatalog(); syncCatalogSearch(); });
 selectCatalog();
+syncCatalogSearch();

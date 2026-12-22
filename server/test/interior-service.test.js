@@ -42,7 +42,7 @@ test("every interior blocks street combat, including grocery counters", async ()
 
 // Walk the free cells from the actual entrance. Check prompt priority too,
 // so a nearby table, doorway or another customer cannot mask an interaction.
-for (const type of Object.keys(INTERIOR_TYPES)) {
+for (const type of Object.keys(INTERIOR_TYPES).filter(type => INTERIOR_TYPES[type].kind !== "home")) {
   test(type+" has reachable residents using standard characters", () => {
     const {cast, position, obstacles} = createVisit(type,"shop");
     const missing = new Set(cast.map(a=>a.id));
