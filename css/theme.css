@@ -2444,7 +2444,8 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
   background: linear-gradient(145deg, #5bc6bc 0%, #3d828e 100%);
   image-rendering: pixelated;
 }
-.npc-chat-body { min-width: 0; }
+.npc-chat-body { min-width: 0; flex: 1; }
+#npcChatBubble .npc-chat-close { position: static; flex-shrink: 0; pointer-events: auto; }
 @media (max-width: 520px), (max-height: 480px) {
   #npcChatBubble { padding: 10px 12px 8px; }
   #npcChatBubble:not([hidden]) { gap: 10px; }

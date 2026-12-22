@@ -5,6 +5,9 @@ import { isObjectVisible, projectOverlayPoint } from "./nametag.js";
 const MAX_LIVE_LINES = 20;
 const MAX_OVERHEAD = 6;
 const NPC_LINE_MS = 3400;
+export const NPC_SPEECH_PRIMARY_RADIUS = 3;
+const PRIMARY_EXIT_RADIUS = NPC_SPEECH_PRIMARY_RADIUS + .45;
+const STREET_TALK_RADIUS = 14;
 const ARRIVAL_GRACE_MS = 650;
 const SWITCH_MARGIN = .5;
 
@@ -19,9 +22,11 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
   const occupied = [];
   let layer = null;
   let primary = null;
+  let focused = null;
 
   function remove(key, line) {
     line.el?.remove();
+    if (focused === line) focused = null;
     lines.delete(key);
   }
 
@@ -33,6 +38,7 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
   function clear() {
     for (const line of lines.values()) line.el?.remove();
     lines.clear();
+    focused = null;
     active.length = 0;
     clearPrimary();
   }
@@ -49,11 +55,52 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
       const [oldKey, oldLine] = lines.entries().next().value;
       remove(oldKey, oldLine);
     }
-    lines.set(key, { kind, message, text, radius, started:now, expires:now+duration });
+    const line = { key, kind, message, text, radius, started:now, expires:now+duration };
+    lines.set(key,line);
+    return line;
   }
 
   function npc(message, radius) {
-    publish("npc", { ...message, speakerId:"town_"+message.npcId }, radius, NPC_LINE_MS);
+    const speakerId = "town_"+message.npcId;
+    if (focused?.message.speakerId === speakerId) return;
+    publish("npc", { ...message, speakerId }, radius, NPC_LINE_MS);
+  }
+
+  function talk(npc, text, remaining = []) {
+    if (focused) remove(focused.key,focused);
+    const next = Array.isArray(remaining) ? remaining.filter(line=>typeof line==="string" && line.trim()) : [];
+    const line = publish("npc", { speakerId:npc.id, npcId:npc.npcId ?? npc.id,
+      name:npc.name, presetId:npc.bodyPreset ?? npc.presetId, portrait:npc.portrait, text },
+      STREET_TALK_RADIUS,next.length ? 7000 : 4500);
+    if (!line) return false;
+    line.direct = true;
+    line.remaining = next;
+    focused = line;
+    return true;
+  }
+
+  function dismiss() {
+    const line = focused ?? primary;
+    if (!line) return false;
+    if (lines.get(line.key) === line) remove(line.key,line);
+    // Don't instantly replace a dismissed box with another already-playing line.
+    for (const activeLine of lines.values()) if (activeLine.kind === "npc") activeLine.overheadOnly = true;
+    clearPrimary();
+    return true;
+  }
+
+  function advance() {
+    const line = focused;
+    if (!line) return false;
+    if (!line.remaining.length || line.expires <= performance.now()) return dismiss();
+    line.text = line.remaining.shift();
+    line.expires = performance.now() + (line.remaining.length ? 7000 : 4500);
+    line.voiced = false;
+    line.message.kind = "next";
+    line.el?.remove();
+    line.el = null;
+    clearPrimary();
+    return true;
   }
 
   function player(message) {
@@ -93,14 +140,15 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     return true;
   }
 
-  function update(camera, origin, { enabled, allowNpc, blockPrimary }) {
+  function update(camera, origin, { enabled, allowNpc, blockPrimary, blockAmbient }) {
     if (!enabled) { clear(); return; }
     if (!lines.size && !primary) return;
     const now = performance.now(), width = window.innerWidth, height = window.innerHeight;
     active.length = 0;
     occupied.length = 0;
+    let directInRange = null;
     for (const [key,line] of lines) {
-      if (line.expires <= now || (line.kind === "npc" && !allowNpc)) {
+      if (line.expires <= now || (line.kind === "npc" && !line.direct && !allowNpc)) {
         remove(key,line);
         continue;
       }
@@ -114,10 +162,23 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
       line.resolved = true;
       speaker.root.getWorldPosition(point);
       line.distance = Math.hypot(point.x-origin.x,point.z-origin.z);
+      if (line.kind === "npc" && (line === focused || line === primary)) {
+        const limit = line.wasPrimary ? PRIMARY_EXIT_RADIUS : NPC_SPEECH_PRIMARY_RADIUS;
+        if (line.distance > limit) {
+          // Demotion retains the exact line and its expiration; walking back
+          // doesn't restart the conversation or replay the same voice cue.
+          line.overheadOnly = true;
+          if (line === focused) {
+            focused = null;
+            line.remaining.length = 0;
+          }
+        }
+      }
       if (line.distance > line.radius || !isObjectVisible(speaker.root)) {
         if (line.el) line.el.hidden = true;
         continue;
       }
+      if (line === focused && !line.overheadOnly) directInRange = line;
       point.y += speaker.height;
       if (!projectOverlayPoint(point,camera) || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) {
         if (line.el) line.el.hidden = true;
@@ -129,13 +190,20 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     }
     active.sort((a,b)=>a.distance-b.distance);
 
-    let next = blockPrimary || npcChat.focused ? null : active.find(line=>line.kind==="npc");
-    if (next && primary && active.includes(primary) && primary.distance <= next.distance+SWITCH_MARGIN) next = primary;
+    const nearby = active.find(line=>line.kind==="npc" && !line.direct && !line.overheadOnly &&
+      line.distance<=NPC_SPEECH_PRIMARY_RADIUS);
+    const keep = primary && !primary.direct && !primary.overheadOnly && active.includes(primary) &&
+      primary.distance<=PRIMARY_EXIT_RADIUS && (!nearby || primary.distance<=nearby.distance+SWITCH_MARGIN);
+    let next = null;
+    if (!npcChat.focused && !blockPrimary) {
+      next = directInRange ?? (!blockAmbient ? (keep ? primary : nearby) : null);
+    }
     if (!next) clearPrimary();
     else if (next !== primary || !npcChat.ambientVisible) {
       const { message } = next;
-      if (npcChat.showLine({id:message.speakerId,name:message.name,presetId:message.presetId},
-        next.text,next.expires-now,true)) {
+      if (npcChat.showLine({id:message.speakerId,name:message.name,presetId:message.presetId,portrait:message.portrait},
+        next.text,next.expires-now,true,null,next.direct ? dismiss : null)) {
+        next.wasPrimary = true;
         primary = next;
         if (!next.voiced) {
           next.voiced = true;
@@ -157,5 +225,9 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     clearPrimary();
   }
 
-  return { npc, player, update, clear, clearNpc };
+  return { npc, player, update, clear, clearNpc, talk, advance, dismiss,
+    get talking() { return Boolean(focused); },
+    get hasNext() { return Boolean(focused?.remaining.length); },
+    get ambientVisible() { return Boolean(primary && !primary.direct && npcChat.ambientVisible); },
+  };
 }

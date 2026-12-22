@@ -93,12 +93,12 @@ import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
 import { createNpcChat } from "./npc-chat.js";
-import { createWorldSpeech } from "./world-speech.js";
+import { createWorldSpeech, NPC_SPEECH_PRIMARY_RADIUS } from "./world-speech.js";
 import { createShopMenu } from "./shop-menu.js";
 import { shopForAnchor } from "../shared/items-catalog.js";
 import { createNpcPortraits } from "./npc-portraits.js";
 import { buildNpc } from "../npcs3d/builders.js";
-import { npcLabelForPreset } from "../shared/npc-lines.js";
+import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
@@ -1035,6 +1035,7 @@ function setOutdoorVisible(visible) {
 }
 function enterInteriorLocal(msg) {
   worldSpeech.clear();
+  pendingStreetTalk = null;
   const visit = {
     type:msg.interiorType, doorId:msg.doorId, label:msg.label, visitId:msg.visitId,
     money:msg.money, law:{hp:msg.hp}, armor:msg.armor, loadout,
@@ -1383,7 +1384,7 @@ const worldSpeech = createWorldSpeech({
       ? { root:entry.root, height:(entry.tag?.position.y ?? 1.75)+.37 } : null;
   },
   onNpcVoice(message, distance) {
-    sfxNpcVoice({ cue:message.kind === "reject" ? "near" : "greet",
+    sfxNpcVoice({ cue:message.kind === "reject" ? "near" : message.kind === "next" ? "companion" : "greet",
       npcId:message.npcId, presetId:message.presetId },distance);
   },
 });
@@ -1517,7 +1518,7 @@ function positionInteractPromptBesideNpc(worldPos) {
 }
 
 /** Nearest ambient pedestrian (dating-system basis: anyone is talkable). */
-function nearestAmbientNpc(maxDist = 3.4) {
+function nearestAmbientNpc(maxDist = NPC_SPEECH_PRIMARY_RADIUS) {
   if (player.isInVehicle || interiorState) return null;
   let best = null;
   for (const npc of [...npcManager.npcs, ...policeView.people]) {
@@ -1530,6 +1531,14 @@ function nearestAmbientNpc(maxDist = 3.4) {
 
 const BEACH_GIRL_PRESETS = new Set(["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"]);
 
+let lastStreetNpcId = null, lastStreetLine = null;
+let pendingStreetTalk = null;
+const isStreetTalkPending = () => Boolean(pendingStreetTalk && pendingStreetTalk.until > performance.now());
+function closeStreetTalk() {
+  if (isStreetTalkPending()) pendingStreetTalk.cancelled = true;
+  worldSpeech.dismiss();
+}
+
 function talkToAmbientNpc() {
   const npc = nearestAmbientNpc();
   if (!npc) return false;
@@ -1538,9 +1547,10 @@ function talkToAmbientNpc() {
     live.routineState.talkTimer = 2.8;
     live.routineState.talkTarget = { x: player.x, z: player.z };
   }
-  const shown = npcChat.talkTo(npc);
-  if (shown) sfxNpcVoice({ cue: "greet", npcId: npc.id, presetId: npc.presetId }, npc.dist);
-  return shown;
+  const line = pickNpcLine(npc.presetId,lastStreetNpcId === npc.id ? lastStreetLine : null);
+  lastStreetNpcId = npc.id;
+  lastStreetLine = line;
+  return worldSpeech.talk(npc,line);
 }
 
 function talkToNearestNpc() {
@@ -1554,7 +1564,11 @@ function talkToNearestNpc() {
     if (missionState?.run?.status !== "active" && !npcUi.dialogueOpen) docksidePhone.show();
     return true;
   }
-  return net.sendNpcAction("talk", npc.npcId);
+  if (isStreetTalkPending()) return true;
+  const requested = pendingStreetTalk = { npcId:npc.npcId, until:performance.now()+2000, cancelled:false };
+  const sent = net.sendNpcAction("talk",npc.npcId);
+  if (!sent && pendingStreetTalk === requested) pendingStreetTalk = null;
+  return sent;
 }
 function openContacts() {
   if (inWakeUpBroke && !missionState?.wakeUpBroke?.completed) return;
@@ -1667,7 +1681,10 @@ const net = new NetClient({
     gamePage().location.replace("lobby.html");
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
-    if (status !== "online") worldSpeech.clear();
+    if (status !== "online") {
+      worldSpeech.clear();
+      pendingStreetTalk = null;
+    }
     if (!inLocalStoryPlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
       rememberDevRegion(authUser?.id, net.resumeRegionId, net.resumeUntil);
     }
@@ -1735,9 +1752,20 @@ const net = new NetClient({
     setWakeContacts(msg.contacts ?? []);
     if (msg.talk) {
       const { talk } = msg;
+      if (pendingStreetTalk?.npcId === talk.npcId) {
+        const cancelled = pendingStreetTalk.cancelled;
+        pendingStreetTalk = null;
+        if (cancelled && !talk.story) return;
+      }
+      if (!talk.ok) return;
       const modelId = namedNpcBodies.find(body => body.npcId === talk.npcId)?.id;
-      npcUi.showTalk(talk, () => getMeshPortrait(modelId ?? talk.npcId));
-      if (talk.ok) sfxNpcVoice({ cue: "greet", npcId: talk.npcId, presetId: talk.card?.bodyPreset });
+      if (!talk.story && modelId && !interiorState && !pendingInteriorDoor) {
+        worldSpeech.talk({ ...talk.card, id:modelId, npcId:talk.npcId },talk.line,talk.remaining);
+      } else {
+        if (talk.story) worldSpeech.clearNpc();
+        npcUi.showTalk(talk, () => getMeshPortrait(modelId ?? talk.npcId));
+        sfxNpcVoice({ cue: "greet", npcId: talk.npcId, presetId: talk.card?.bodyPreset });
+      }
     }
   },
   onInteriorState(msg) {
@@ -1899,6 +1927,7 @@ const net = new NetClient({
   },
   onWelcome(msg) {
     worldSpeech.clear();
+    pendingStreetTalk = null;
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
     // silently (covers msg.money, mission-state money, first snapshot).
     moneyFxSilentUntil = performance.now() + 1500;
@@ -4555,7 +4584,7 @@ if (isTouchDevice) {
 
   mobileActionButton.addEventListener("click", () => {
     if (paintGarage?.active) return;
-    if (companionUi.contextual() || toggleInteriorInteraction(true)) return;
+    if (worldSpeech.advance() || isStreetTalkPending() || companionUi.contextual() || toggleInteriorInteraction(true)) return;
     if (!player.isInVehicle && openNearestShop()) return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
     toggleVehicleInteraction();
@@ -4711,12 +4740,17 @@ const menuLayers = [
     if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
   { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu },
+  { open: () => worldSpeech.talking || (isStreetTalkPending() && !pendingStreetTalk.cancelled),
+    close: closeStreetTalk, confirm: () => {
+      if (worldSpeech.advance() && !worldSpeech.talking) sfxUiClick("back");
+    } },
 ];
 const closePassiveOverlayOrPause = () => {
   if (companionUi.partyMenuOpen) companionUi.closePartyMenu();
   else if (companionUi.dismissible) companionUi.close();
   else if (!debuggerOverlay.hidden) debuggerOverlay.hidden = true;
   else if (chat.isVisible) chat.setVisible(false);
+  else if (worldSpeech.ambientVisible) worldSpeech.dismiss();
   else setSettingsOpen(true);
 };
 window.addEventListener("keydown", (e) => {
@@ -4725,10 +4759,10 @@ window.addEventListener("keydown", (e) => {
     // (map, settings, weapon wheel) and dialogue confirm (fake speech).
     const layerIndex = menuLayers.findIndex((layer) => layer.open());
     const fallbackSounds = layerIndex === -1 &&
-      (companionUi.partyMenuOpen || companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible);
+      (companionUi.partyMenuOpen || companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible || worldSpeech.ambientVisible);
     if (routeMenuKey(e, menuLayers, closePassiveOverlayOrPause) && !e.repeat) {
       const selfSounding = layerIndex === 1 || layerIndex === 3 || layerIndex === 7 ||
-        (layerIndex === 8 && e.key.toLowerCase() === "e");
+        ((layerIndex === 8 || layerIndex === 9) && e.key.toLowerCase() === "e");
       if (fallbackSounds || (layerIndex !== -1 && !selfSounding)) {
         sfxUiClick(e.key === "Escape" ? "menuClose" : "confirm");
       }
@@ -5495,7 +5529,9 @@ function tick(now) {
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
     let sideNpcId = null;
-    if (player.isInVehicle && player.vehicle?.engineLocked) {
+    if (worldSpeech.talking) {
+      mobileLabel = worldSpeech.hasNext ? "NEXT" : "CLOSE";
+    } else if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
     } else if (activeVehicle?.washLeft) {
@@ -5539,7 +5575,7 @@ function tick(now) {
         sideNpcPos = getOutdoorNpcWorldPos(ambient);
       }
     }
-    const dialogueOpen = Boolean((npcUi?.box && !npcUi.box.hidden) || npcChat.visible);
+    const dialogueOpen = npcUi.dialogueOpen || npcChat.focused || worldSpeech.talking;
     if (sideNpcPos && dialogueOpen) {
       text = null;
       sideNpcPos = null;
@@ -5833,7 +5869,8 @@ function tick(now) {
       enabled:!interiorState && !pendingInteriorDoor && settingsOverlay.hidden && !islandMap.open &&
         renderer.mode !== "overview" && !cinematic && !paintGarage?.active && !shopMenu.open && !standMenu.open,
       allowNpc:!companionUi.hasParty,
-      blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen || !routeChevron.el.hidden,
+      blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen,
+      blockAmbient:!routeChevron.el.hidden,
     });
   }
 
