@@ -18,6 +18,10 @@ export const layout = {
   shingleContrast: .43,
   windows: [],
   palms: [],
+  // An explicit paint choice, not a random seed palette.
+  accentPalettes: [
+    { name: "Rose Pink", wall: "#e7acb4", wing: "#cb8d9b", garage: "#dfa1a8" },
+  ],
   palette: {
     wall: "#f1b187", wing: "#d99879", roof: "#784622", roofEdge: "#714725",
     trim: "#a06442", door: "#e87765", garage: "#e7a280",

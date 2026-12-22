@@ -9,7 +9,7 @@ export function curatedHomePalettes(recipe) {
 }
 
 function withHomePalette(recipe, palette) {
-  return { ...recipe, palette: { ...recipe.palette, ...palette, roofTrim: palette.trim } };
+  return { ...recipe, palette: { ...recipe.palette, ...palette, roofTrim: palette.trim ?? recipe.palette.roofTrim } };
 }
 
 export function seedCuratedHome(recipe, seed) {
@@ -20,8 +20,13 @@ export function seedCuratedHome(recipe, seed) {
   return { ...withHomePalette(recipe, palettes[i]), seed };
 }
 
+function accentPalettes(recipe) {
+  const manual = recipe?.archetype === "floridaSuburban" ? suburbanLayout(recipe)?.accentPalettes : null;
+  return manual ?? curatedHomePalettes(recipe);
+}
+
 export function homeAccentOptions(recipe) {
-  return curatedHomePalettes(recipe) ?? HOME_ACCENT_COLORS;
+  return accentPalettes(recipe) ?? HOME_ACCENT_COLORS;
 }
 
 export const MAX_SHOP_SIGN_LENGTH = 24;
@@ -128,7 +133,7 @@ export function withBuildingProps(base, props, propOffsets, shopSignText, accent
   if (!props && !propOffsets && !signText && accentIndex === undefined) return base;
   const recipe = structuredClone(base);
   if (accentIndex !== undefined) {
-    const curated = curatedHomePalettes(base);
+    const curated = accentPalettes(base);
     if (curated) {
       recipe.palette = withHomePalette(recipe, curated[accentIndex]).palette;
     } else {
