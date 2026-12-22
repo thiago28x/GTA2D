@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 /**
  * Player interaction UI: profile detail in the People tab (stats, add
  * friend, give cash, race/duel challenges with stakes), challenge invite
@@ -43,7 +44,7 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
   let inviteTimer = null;
 
   function showBanner(text, ms = 4200) {
-    banner.textContent = text;
+    banner.textContent = t(text);
     banner.hidden = false;
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => { banner.hidden = true; }, ms);
@@ -57,17 +58,17 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
 
   function showInvite(msg) {
     hideInvite();
-    const kindLabel = msg.kind === "race" ? "🏁 Race" : "⚔️ Duel";
+    const kindLabel = t(msg.kind === "race" ? "🏁 Race" : "⚔️ Duel");
     const stakeLabel = msg.stake > 0 ? ` for $${msg.stake} (winner takes $${msg.stake * 2})` : " (friendly, no stake)";
     const text = document.createElement("div");
     text.className = "challenge-invite-text";
-    text.textContent = `${msg.otherName} challenges you: ${kindLabel}${stakeLabel}`;
+    text.textContent = t(`${msg.otherName} challenges you: ${kindLabel}`) + " " + t(stakeLabel.trim());
     const row = document.createElement("div");
     row.className = "challenge-invite-actions";
     const accept = document.createElement("button");
     accept.type = "button";
     accept.className = "friend-btn is-primary";
-    accept.textContent = "Accept";
+    accept.textContent = t("Accept");
     accept.addEventListener("click", () => {
       sendAction({ action: "respond", challengeId: msg.challengeId, accept: true });
       hideInvite();
@@ -75,7 +76,7 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
     const decline = document.createElement("button");
     decline.type = "button";
     decline.className = "friend-btn";
-    decline.textContent = "Decline";
+    decline.textContent = t("Decline");
     decline.addEventListener("click", () => {
       sendAction({ action: "respond", challengeId: msg.challengeId, accept: false });
       hideInvite();
@@ -136,7 +137,7 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
     const back = document.createElement("button");
     back.type = "button";
     back.className = "friend-btn";
-    back.textContent = "← People";
+    back.textContent = t("← People");
     back.addEventListener("click", () => { container.classList.remove("has-detail"); onBack(); });
     const card = document.createElement("div");
     card.className = "person-card player-detail";
@@ -144,7 +145,7 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
     title.className = "player-detail-name";
     title.textContent = player.username || "Player";
     const sub = document.createElement("span");
-    sub.textContent = `Level ${player.level ?? 1}${player.title ? ` · ${player.title}` : ""} · loading stats…`;
+    sub.textContent = `${t(`Level ${player.level ?? 1}`)}${player.title ? ` · ${t(player.title)}` : ""} · ${t("loading stats…")}`;
     card.append(title, sub);
     container.append(back, card);
 
@@ -157,8 +158,8 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
     } catch {}
     if (!card.isConnected) return;
     if (profile) {
-      sub.textContent = `Level ${profile.level} · ${profile.title}` +
-        (profile.inGame ? ` · In game${profile.regionName ? ` · ${profile.regionName}` : ""}` : "");
+      sub.textContent = `${t(`Level ${profile.level}`)} · ${t(profile.title)}` +
+        (profile.inGame ? ` · ${t("In game")}${profile.regionName ? ` · ${profile.regionName}` : ""}` : "");
       const stats = document.createElement("div");
       stats.className = "player-detail-stats";
       const rows = statRows(profile.stats);
@@ -166,7 +167,7 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
         const cell = document.createElement("div");
         cell.className = "profile-stat";
         const l = document.createElement("span");
-        l.textContent = label;
+        l.textContent = t(label);
         const v = document.createElement("strong");
         v.textContent = String(value);
         cell.append(l, v);
@@ -184,13 +185,13 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
       const add = document.createElement("button");
       add.type = "button";
       add.className = "friend-btn is-primary";
-      add.textContent = "+ Friend";
+      add.textContent = t("+ Friend");
       add.addEventListener("click", async () => {
         add.disabled = true;
         try {
           const res = await friendsPanel.addFriend(player.id);
-          add.textContent = res.status === "accepted" ? "Friends ✓" : "Request sent";
-        } catch { add.textContent = "Try again"; add.disabled = false; }
+          add.textContent = t(res.status === "accepted" ? "Friends ✓" : "Request sent");
+        } catch { add.textContent = t("Try again"); add.disabled = false; }
       });
       actions.append(add);
     }
@@ -200,13 +201,13 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
       wrap.className = "player-action-row";
       const head = document.createElement("span");
       head.className = "player-action-label";
-      head.textContent = label;
+      head.textContent = t(label);
       wrap.append(head);
       for (const amount of amounts) {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "friend-btn player-chip";
-        chip.textContent = format(amount);
+        chip.textContent = t(format(amount));
         chip.addEventListener("click", () => onPick(amount));
         wrap.append(chip);
       }
@@ -221,11 +222,11 @@ export function createPlayerInteractionsUI({ apiUrl, getToken, sendAction, frien
       // }),
       chipRow("🏁 Race stake", STAKES, (a) => (a ? `$${a}` : "Free"), (stake) => {
         sendAction({ action: "challenge", kind: "race", targetId: player.id, stake });
-        status.textContent = "Race challenge sent…";
+        status.textContent = t("Race challenge sent…");
       }),
       chipRow("⚔️ Duel stake", STAKES, (a) => (a ? `$${a}` : "Free"), (stake) => {
         sendAction({ action: "challenge", kind: "duel", targetId: player.id, stake });
-        status.textContent = "Duel challenge sent…";
+        status.textContent = t("Duel challenge sent…");
       }),
     );
     card.append(actions, status);

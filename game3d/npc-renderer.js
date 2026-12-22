@@ -15,6 +15,51 @@ import {
   isSeatedOpenVehicle,
 } from "./seated-rider.js";
 
+const HEART_COLORS = ["#ff4f8b", "#ff7aa8", "#ff2f73"];
+const HEART_SPAWN_INTERVAL = 0.34;
+const HEART_LIFE_SECONDS = 1.35;
+
+function createHeartTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 16;
+  canvas.height = 16;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const rows = [
+    "................",
+    "....ooo..ooo....",
+    "...oxxxooxxxo...",
+    "..oxxxxxxxxxxo..",
+    "..oxxxxxxxxxxo..",
+    "..oxxxxxxxxxxo..",
+    "...oxxxxxxxxo...",
+    "....oxxxxxxo....",
+    ".....oxxxxo.....",
+    "......oxxo......",
+    ".......oo.......",
+  ];
+  const offsetY = 2;
+  for (let y = 0; y < rows.length; y++) {
+    const row = rows[y];
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === "o") {
+        ctx.fillStyle = "#272136";
+        ctx.fillRect(x, y + offsetY, 1, 1);
+      } else if (ch === "x") {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x, y + offsetY, 1, 1);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function addSceneryProp(built, type) {
   if (type === "rod") {
     const rod = new THREE.Group();
@@ -80,10 +125,61 @@ export class NpcRenderer {
     this._seenIds = new Set();
     this._vehiclesById = new Map();
     this._overboardVehicleIds = new Set();
+    this._hearts = [];
+    this._heartTex = createHeartTexture();
+    this._lastSyncTime = null;
     this.onWaterImpact = onWaterImpact;
   }
 
+  _spawnHeart(x, y, z, now) {
+    if (!this._heartTex) return;
+    const color = HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)];
+    const mat = new THREE.SpriteMaterial({
+      map: this._heartTex,
+      color,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    const ox = (Math.random() - 0.5) * 0.44;
+    const oz = (Math.random() - 0.5) * 0.34;
+    sprite.position.set(x + ox, y + 1.9 + Math.random() * 0.16, z + oz);
+    sprite.scale.set(0.28, 0.28, 1);
+    this.group.add(sprite);
+    this._hearts.push({
+      sprite,
+      mat,
+      baseX: sprite.position.x,
+      birth: now,
+      swayPhase: Math.random() * Math.PI * 2,
+      swayAmp: 0.08 + Math.random() * 0.08,
+    });
+  }
+
+  _updateHearts(now, dt) {
+    for (let i = this._hearts.length - 1; i >= 0; i--) {
+      const h = this._hearts[i];
+      const age = now - h.birth;
+      if (age >= HEART_LIFE_SECONDS) {
+        this.group.remove(h.sprite);
+        h.mat.dispose();
+        this._hearts.splice(i, 1);
+        continue;
+      }
+      const t = age / HEART_LIFE_SECONDS;
+      h.sprite.position.y += dt * 0.85;
+      h.sprite.position.x = h.baseX + Math.sin(age * 4.5 + h.swayPhase) * h.swayAmp;
+      const pop = t < 0.2 ? 0.65 + (t / 0.2) * 0.55 : 1.2 - (t - 0.2) * 0.25;
+      const s = 0.28 * pop;
+      h.sprite.scale.set(s, s, 1);
+      h.mat.opacity = t < 0.55 ? 0.96 : Math.max(0, 0.96 * (1 - (t - 0.55) / 0.45));
+    }
+  }
+
   sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
+    const dt = this._lastSyncTime == null ? 0 : Math.min(0.1, Math.max(0, now - this._lastSyncTime));
+    this._lastSyncTime = now;
     const seen = this._seenIds;
     seen.clear();
     const vehiclesById = this._vehiclesById;
@@ -159,6 +255,11 @@ export class NpcRenderer {
           } else {
             entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
               ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
+            // Emit floating heart particles only while actively interacting (beckoning).
+            if (npc.pose === "beckon" && now >= (entry.nextHeartAt || 0)) {
+              this._spawnHeart(npc.x, floor, npc.z, now);
+              entry.nextHeartAt = now + HEART_SPAWN_INTERVAL;
+            }
           }
         }
       }
@@ -170,6 +271,7 @@ export class NpcRenderer {
         this.entries.delete(id);
       }
     }
+    this._updateHearts(now, dt);
   }
 
   _remove(entry) {
@@ -191,5 +293,10 @@ export class NpcRenderer {
   clear() {
     for (const entry of this.entries.values()) this._remove(entry);
     this.entries.clear();
+    for (const h of this._hearts) {
+      this.group.remove(h.sprite);
+      h.mat.dispose();
+    }
+    this._hearts = [];
   }
 }

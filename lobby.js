@@ -2,6 +2,7 @@ import { API_URL, getToken, redirectToLanding, requireAuth } from "./game3d/auth
 import { REGIONS, getHighestUnlockedRegion } from "./shared/regions.js";
 import { getAutoJoinRegion } from "./shared/auto-join.js";
 import { detectMissionLanguage } from "./game3d/vice-key-mission-i18n.js";
+import { entryTranslator, entryUrl } from "./shared/entry-i18n.js";
 
 const STORAGE_TOKEN_KEY = "vk_token";
 const STORAGE_LOBBY_MSG_KEY = "vk_lobby_msg";
@@ -72,10 +73,35 @@ let language = detectMissionLanguage({
   server: window.__GAME_CONFIG__?.lang,
 });
 const languages = document.getElementById("lobbyLanguages");
-const t = (key, values = {}) => COPY[language][key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+let extra = entryTranslator("lobby", language);
+const t = (key, values = {}) => Object.hasOwn(COPY[language], key)
+  ? COPY[language][key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match)
+  : extra(key, values);
+const lobbyText = (data, fallback) => {
+  const code = String(data?.error || data?.code || "").toLowerCase();
+  if (code === "region_disabled") return t("regionDisabled");
+  if (code === "unknown_region") return t("unknownRegion");
+  if (code === "level_locked") return data.requiredLevel
+    ? t("levelLocked", { level: data.requiredLevel }) : t("storyLocked");
+  return t(code) || (language === "en" && (data?.message || data?.reason)) || t(fallback);
+};
+function queueText(reason) {
+  if (!reason || language === "en") return reason || t("queueWait");
+  if (reason.startsWith("Waiting in queue behind")) return t("queueEarlier");
+  if (reason.startsWith("All rooms")) return t("queueCapacity");
+  if (reason.startsWith("Your friend's room")) return t("queueFriend");
+  return t("queueWait");
+}
 
 function renderStaticCopy() {
   document.documentElement.lang = LOCALE[language];
+  document.title = t("title");
+  const feedback = document.querySelector("[data-lobby-copy=feature]");
+  feedback.href = entryUrl("features.html", language);
+  document.getElementById("heatHistory").href = entryUrl("/payments.html", language);
+  for (const node of document.querySelectorAll("[data-lobby-placeholder]")) {
+    node.placeholder = t(node.dataset.lobbyPlaceholder);
+  }
   languages.setAttribute("aria-label", t("language"));
   for (const button of languages.querySelectorAll("[data-language]")) {
     button.setAttribute("aria-pressed", String(button.dataset.language === language));
@@ -233,7 +259,6 @@ async function initLobby() {
     document.getElementById("heatAward").textContent = "+" + dailyReward.amount + " Heat";
     document.getElementById("heatReset").textContent = t("nextReward", { time });
     document.getElementById("heatTotal").textContent = t("heatBalance") + " · " + balance.toLocaleString(locale) + " Heat";
-    document.getElementById("heatHistory").textContent = ({pt:"Pagamentos",es:"Pagos"})[language] || "Payments";
     document.getElementById("dailyHeat").hidden = false;
   }
 
@@ -363,7 +388,7 @@ async function initLobby() {
     dom.queueTargetIsland.textContent = targetName;
     dom.queuePosition.textContent = t("queuePosition", { position: pos, total });
     dom.queueWait.textContent = `~${waitSec}s`;
-    dom.queueReason.textContent = q.reason || t("queueWait");
+    dom.queueReason.textContent = queueText(q.reason);
     dom.queuePanel.hidden = false;
   }
 
@@ -439,7 +464,7 @@ async function initLobby() {
         redirectToLanding(t("expired"), true);
         return;
       }
-      showAlert(res.data?.message || res.data?.error || t("joinFail"));
+      showAlert(lobbyText(res.data, "joinFail"));
       return;
     }
 
@@ -561,7 +586,7 @@ async function initLobby() {
       } else if (msg.type === "lobby_queue_left") {
         clearQueuePanel();
       } else if (msg.type === "error") {
-        showAlert(msg.message || msg.code || t("requestFail"));
+        showAlert(lobbyText(msg, "requestFail"));
       }
     });
 
@@ -601,7 +626,7 @@ async function initLobby() {
         localStorage.removeItem(STORAGE_TOKEN_KEY);
       } catch {}
       state.unloading = true;
-      location.href = "landing.html";
+      location.href = entryUrl("landing.html", language);
     }
   }
 
@@ -609,6 +634,7 @@ async function initLobby() {
     const next = event.target.closest("[data-language]")?.dataset.language;
     if (!Object.hasOwn(LOCALE, next)) return;
     language = next;
+    extra = entryTranslator("lobby", language);
     try { localStorage.setItem(LANGUAGE_STORAGE_KEY, next); } catch {}
     const url = new URL(location.href);
     url.searchParams.set("lang", LOCALE[next]);
@@ -619,6 +645,7 @@ async function initLobby() {
     renderServerHealth();
     renderIslandGrid();
     renderQueuePanel();
+    renderLobbyFriends();
   });
 
   dom.alertCloseBtn.addEventListener("click", hideAlert);
@@ -638,44 +665,50 @@ async function initLobby() {
 
   // --- Friends: presence + join straight from the lobby ---
   const friendsListEl = document.getElementById("lobbyFriendsList");
-  async function refreshLobbyFriends() {
-    if (!friendsListEl || state.unloading) return;
-    try {
-      const res = await apiJson("/friends");
-      if (!res.ok) return;
-      const { friends = [], incoming = [] } = res.data;
-      const rows = [];
-      for (const person of incoming) {
-        const row = el("div", "lobby-friend-row");
-        const id = el("div", "lobby-friend-id");
-        id.append(el("b", "", person.username), el("span", "", "wants to be friends"));
-        const accept = el("button", "btn btn-pink lobby-friend-btn", "Accept");
-        accept.type = "button";
-        accept.addEventListener("click", async () => {
-          accept.disabled = true;
-          await apiJson("/friends/respond", {
+  let friendsData;
+  function renderLobbyFriends() {
+    if (!friendsListEl || !friendsData) return;
+    const { friends = [], incoming = [] } = friendsData;
+    const rows = [];
+    for (const person of incoming) {
+      const row = el("div", "lobby-friend-row");
+      const id = el("div", "lobby-friend-id");
+      id.append(el("b", "", person.username), el("span", "", t("wants")));
+      const accept = el("button", "btn btn-pink lobby-friend-btn", t("accept"));
+      accept.type = "button";
+      accept.addEventListener("click", async () => {
+        accept.disabled = true;
+        try {
+          const res = await apiJson("/friends/respond", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId: person.userId, accept: true }),
           });
-          refreshLobbyFriends();
-        });
-        row.append(id, accept);
-        rows.push(row);
-      }
-      for (const person of friends) {
-        const row = el("div", `lobby-friend-row${person.online ? " is-online" : ""}`);
-        const id = el("div", "lobby-friend-id");
-        const status = person.joinable
-          ? `In game · ${person.regionName || "online"}`
-          : person.online ? "Online · in lobby" : "Offline";
-        id.append(el("b", "", person.username), el("span", "", `Lv ${person.level} · ${status}`));
-        row.append(id);
-        if (person.joinable) {
-          const join = el("button", "btn btn-pink lobby-friend-btn", "Join");
-          join.type = "button";
-          join.addEventListener("click", async () => {
-            join.disabled = true;
+          if (!res.ok) showAlert(lobbyText(res.data, "acceptFail"));
+          else void refreshLobbyFriends();
+        } catch {
+          showAlert(t("acceptFail"));
+        } finally {
+          accept.disabled = false;
+        }
+      });
+      row.append(id, accept);
+      rows.push(row);
+    }
+    for (const person of friends) {
+      const row = el("div", `lobby-friend-row${person.online ? " is-online" : ""}`);
+      const id = el("div", "lobby-friend-id");
+      const status = person.joinable
+        ? t("inGame", { region: person.regionName || t("playing") })
+        : person.online ? t("inLobby") : t("friendOffline");
+      id.append(el("b", "", person.username), el("span", "", `${t("level")} ${person.level} · ${status}`));
+      row.append(id);
+      if (person.joinable) {
+        const join = el("button", "btn btn-pink lobby-friend-btn", t("join"));
+        join.type = "button";
+        join.addEventListener("click", async () => {
+          join.disabled = true;
+          try {
             const res = await apiJson("/friends/join", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -685,16 +718,29 @@ async function initLobby() {
               redirectToGame(res.data);
               return;
             }
-            showAlert(res.data?.message || res.data?.reason || "Could not join right now.");
+            const queued = res.ok && res.data.status === "queued";
+            showAlert(queued ? queueText(res.data.reason) : lobbyText(res.data, "joinFriendFail"));
+          } catch {
+            showAlert(t("joinFriendFail"));
+          } finally {
             join.disabled = false;
-          });
-          row.append(join);
-        }
-        rows.push(row);
+          }
+        });
+        row.append(join);
       }
-      friendsListEl.replaceChildren(...(rows.length
-        ? rows
-        : [el("div", "lobby-friend-empty", "No friends yet. Add someone by username.")]));
+      rows.push(row);
+    }
+    friendsListEl.replaceChildren(...(rows.length
+      ? rows
+      : [el("div", "lobby-friend-empty", t("noFriends"))]));
+  }
+  async function refreshLobbyFriends() {
+    if (!friendsListEl || state.unloading) return;
+    try {
+      const res = await apiJson("/friends");
+      if (!res.ok) return;
+      friendsData = res.data;
+      renderLobbyFriends();
     } catch {}
   }
   document.getElementById("lobbyFriendForm")?.addEventListener("submit", async (event) => {
@@ -702,19 +748,23 @@ async function initLobby() {
     const input = document.getElementById("lobbyFriendInput");
     const username = input.value.trim();
     if (!username) return;
-    const res = await apiJson("/friends/request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username }),
-    });
-    if (res.ok) {
-      input.value = "";
-      showAlert(res.data.status === "accepted"
-        ? `${res.data.username} is now your friend.`
-        : `Request sent to ${res.data.username}.`, { info: true });
-      refreshLobbyFriends();
-    } else {
-      showAlert(res.data?.message || "Could not send request.");
+    try {
+      const res = await apiJson("/friends/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username }),
+      });
+      if (res.ok) {
+        input.value = "";
+        showAlert(res.data.status === "accepted"
+          ? t("newFriend", { name: res.data.username })
+          : t("sent", { name: res.data.username }), { info: true });
+        void refreshLobbyFriends();
+      } else {
+        showAlert(lobbyText(res.data, "sendFail"));
+      }
+    } catch {
+      showAlert(t("sendFail"));
     }
   });
   refreshLobbyFriends();

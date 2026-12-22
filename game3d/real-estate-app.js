@@ -1,3 +1,4 @@
+import { gameText } from "./game-ui-locale.js";
 import { HOME_LISTINGS, HOME_LISTING_TYPES, findHomeListings, homeListingImage } from "../shared/home-listings.js";
 
 const copy = {
@@ -161,7 +162,7 @@ export function createRealEstateApp({ locale, profileId, el, button, icon }) {
     detail.replaceChildren(back, picture, el("p", "vice-homes-overline", `${t("forSale")} · ${t("asking")}`),
       el("strong", "vice-homes-price", dollars.format(home.price)), el("h3", "", home.name),
       el("p", "vice-homes-meta", `${t(home.type)} · ${home.area || t("model")}`),
-      el("p", "vice-homes-description", home.description), el("p", "vice-homes-disclaimer", t("browse")));
+      el("p", "vice-homes-description", gameText(home.description, locale)), el("p", "vice-homes-disclaimer", t("browse")));
     scrollRoot?.scrollTo(0, 0);
     back.focus({ preventScroll: true });
   }

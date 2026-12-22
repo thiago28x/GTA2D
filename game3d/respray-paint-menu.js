@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 import { routeMenuKey } from "./menu-keys.js";
 
 import { RESPRAY_PAINTS, RESPRAY_TIERS, getResprayPaintById } from "../shared/respray-paints.js";
@@ -7,7 +8,7 @@ let instance = 0;
 const node = (doc, tag, name, content) => {
   const n = doc.createElement(tag);
   if (name) n.className = name;
-  if (content !== undefined) n.textContent = content;
+  if (content !== undefined) n.textContent = t(content);
   return n;
 };
 const button = (doc, name, content) => {
@@ -76,7 +77,7 @@ export function mountPaintMenu(root, options = {}) {
   cancel.setAttribute("aria-keyshortcuts", "Escape");
   confirm.setAttribute("aria-keyshortcuts", "E");
   const shortcuts = node(doc, "p", "mod-paint-shortcuts");
-  shortcuts.append(node(doc, "kbd", "", "Esc"), " Cancel ", node(doc, "kbd", "", "E"), " Confirm");
+  shortcuts.append(node(doc, "kbd", "", "Esc"), " " + t("Cancel") + " ", node(doc, "kbd", "", "E"), " " + t("Confirm"));
   actions.append(cancel, confirm);
   panel.append(title);
   if (storyNote) panel.append(storyNote);
@@ -92,13 +93,13 @@ export function mountPaintMenu(root, options = {}) {
   const prices = options.quote?.prices ?? {};
   const availablePrice = id => Object.hasOwn(prices, id) && Number.isSafeInteger(prices[id]) && prices[id] >= 0 ? prices[id] : null;
   const cash = price => "$" + amount.format(price);
-  const costText = price => price === 0 ? "Free" : cash(price);
+  const costText = price => price === 0 ? t("Free") : cash(price);
   let balance;
   function setBalance(value) {
     const next = Number.isFinite(value) ? value : null;
     if (balance === next || destroyed) return;
     balance = next;
-    balanceValue.textContent = balance === null ? "Unavailable" : cash(balance);
+    balanceValue.textContent = t(balance === null ? "Unavailable" : cash(balance));
   }
   setBalance(options.balance);
   for (const tier of RESPRAY_TIERS) {
@@ -113,12 +114,12 @@ export function mountPaintMenu(root, options = {}) {
       node(doc, "span", "", min === max ? costText(min) : cash(min) + "–" + cash(max)));
     const palette = node(doc, "div", "mod-paint-palette");
     palette.setAttribute("role", "group");
-    palette.setAttribute("aria-label", tier.name);
+    palette.setAttribute("aria-label", t(tier.name));
     for (const paint of paints) {
       const s = button(doc, "mod-paint-swatch");
       s.style.setProperty("--swatch", paint.color);
       s.style.setProperty("background-color", paint.color, "important");
-      s.title = paint.name + " · " + costText(availablePrice(paint.id));
+      s.title = t(paint.name) + " · " + costText(availablePrice(paint.id));
       s.setAttribute("aria-label", s.title);
       s.dataset.paintId = paint.id;
       s.dataset.color = paint.color;
@@ -136,11 +137,11 @@ export function mountPaintMenu(root, options = {}) {
     stock.dataset.finish = selected?.finish ?? finish;
     stock.style.setProperty("--swatch", selected?.color ?? color);
     const coatingLabel = ({ matte: "Matte", metallic: "Metalflake", pearl: "Pearl", chrome: "Chrome" })[finish];
-    current.textContent = selected ? "Preview: " + selected.name
-      : "Current paint: " + (original?.name ?? color.toUpperCase() + (coatingLabel ? " / " + coatingLabel : ""));
-    costValue.textContent = price === null ? "Select a paint" : costText(price);
-    confirm.textContent = busy ? "Sending." : selected && price !== null
-      ? "Confirm " + selected.name + (price === 0 ? " (free)" : " " + cash(price)) : "Choose a paint";
+    current.textContent = selected ? t("Preview:") + " " + t(selected.name)
+      : t("Current paint:") + " " + (t(original?.name) ?? color.toUpperCase() + (coatingLabel ? " / " + t(coatingLabel) : ""));
+    costValue.textContent = t(price === null ? "Select a paint" : costText(price));
+    confirm.textContent = t(busy ? "Sending." : selected && price !== null
+      ? t("Confirm") + " " + t(selected.name) + (price === 0 ? " " + t("(free)") : " " + cash(price)) : "Choose a paint");
     for (const [paintId, swatch] of swatches) swatch.setAttribute("aria-pressed", String(paintId === selected?.id));
   }
   function setBusy(value) {
@@ -152,7 +153,7 @@ export function mountPaintMenu(root, options = {}) {
   }
   function setError(message) {
     if (destroyed) return;
-    notice.textContent = message || "";
+    notice.textContent = t(message) || "";
     notice.hidden = !message;
   }
   function selectPaint(paintId, force = false) {

@@ -8,6 +8,11 @@ import {
   decodePlayerLook, encodePlayerLook, resolveLookConfig,
 } from "./shared/player-look.js";
 
+import { entryLanguage, entryTranslator, entryUrl, translateEntryPage } from "./shared/entry-i18n.js";
+
+const language = entryLanguage();
+const t = entryTranslator("setup", language);
+translateEntryPage(t, language);
 const { token, user } = await requireAuth({ allowNotOnboarded: true });
 const returnToLanding = new URLSearchParams(location.search).get("return") === "landing";
 
@@ -29,10 +34,9 @@ const lookCounter = document.getElementById("lookCounter");
 const setupMsg = document.getElementById("setupMsg");
 const saveBtn = document.getElementById("saveBtn");
 usernameInput.value = user.username || "";
-if (user.onboarded) {
-  document.querySelector(".preview-col h1").textContent = "Change Your Look";
-  saveBtn.textContent = "Save Changes";
-}
+const saveLabel = user.onboarded ? "save" : "enter";
+if (user.onboarded) document.querySelector(".preview-col h1").textContent = t("change");
+saveBtn.textContent = t(saveLabel);
 
 // Three.js 3D preview. Best-effort: if WebGL is unavailable the
 // controls below must still work, so a renderer failure never blocks selection.
@@ -89,7 +93,8 @@ function refreshControls() {
   for (const el of document.querySelectorAll("[data-step-value]")) {
     const field = el.dataset.stepValue;
     const options = field === "hair" ? HAIR_STYLES : TOP_STYLES;
-    el.textContent = options.find(([id]) => id === effective(field))?.[1] ?? effective(field);
+    const id = effective(field);
+    el.textContent = t(id) ?? options.find(([optionId]) => optionId === id)?.[1] ?? id;
   }
 }
 
@@ -114,7 +119,7 @@ const customizeEl = document.getElementById("customize");
 const tabBar = document.createElement("div");
 tabBar.className = "tabs";
 const panels = {};
-for (const [id, label] of [["hair", "Skin & Hair"], ["outfit", "Outfit & Colors"]]) {
+for (const [id, label] of [["hair", t("skinHair")], ["outfit", t("outfitColors")]]) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.textContent = label;
@@ -128,7 +133,7 @@ for (const [id, label] of [["hair", "Skin & Hair"], ["outfit", "Outfit & Colors"
 }
 const resetBtn = document.createElement("button");
 resetBtn.type = "button";
-resetBtn.textContent = "Reset";
+resetBtn.textContent = t("reset");
 resetBtn.addEventListener("click", () => {
   for (const field of Object.keys(overrides)) overrides[field] = null;
   select(selectedIdx);
@@ -185,21 +190,21 @@ function stepperRow(parent, label, field, options) {
     select(selectedIdx);
   };
   const prev = document.createElement("button");
-  prev.type = "button"; prev.textContent = "\u25C0"; prev.setAttribute("aria-label", `${label} previous`);
+  prev.type = "button"; prev.textContent = "\u25C0"; prev.setAttribute("aria-label", t("previous", { label }));
   prev.addEventListener("click", () => step(-1));
   const next = document.createElement("button");
-  next.type = "button"; next.textContent = "\u25B6"; next.setAttribute("aria-label", `${label} next`);
+  next.type = "button"; next.textContent = "\u25B6"; next.setAttribute("aria-label", t("next", { label }));
   next.addEventListener("click", () => step(1));
   row.append(prev, value, next);
   wrap.append(lab, row);
   parent.appendChild(wrap);
 }
-swatchRow(panels.hair, "Skin", "skin", SKIN_TONES);
-swatchRow(panels.hair, "Hair color", "hairColor", HAIR_COLORS);
-stepperRow(panels.hair, "Hair style", "hair", HAIR_STYLES);
-stepperRow(panels.outfit, "Outfit", "topStyle", TOP_STYLES);
-swatchRow(panels.outfit, "Top color", "topColor", TOP_COLORS);
-swatchRow(panels.outfit, "Bottom color", "bottomColor", BOTTOM_COLORS);
+swatchRow(panels.hair, t("skin"), "skin", SKIN_TONES);
+swatchRow(panels.hair, t("hairColor"), "hairColor", HAIR_COLORS);
+stepperRow(panels.hair, t("hairStyle"), "hair", HAIR_STYLES);
+stepperRow(panels.outfit, t("outfit"), "topStyle", TOP_STYLES);
+swatchRow(panels.outfit, t("topColor"), "topColor", TOP_COLORS);
+swatchRow(panels.outfit, t("bottomColor"), "bottomColor", BOTTOM_COLORS);
 
 select(selectedIdx);
 
@@ -284,11 +289,11 @@ saveBtn.addEventListener("click", async () => {
   setupMsg.textContent = "";
   const username = usernameInput.value.trim();
   if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
-    setupMsg.textContent = "Username must be 3-20 letters, numbers or _.";
+    setupMsg.textContent = t("invalid_username");
     return;
   }
   saveBtn.disabled = true;
-  saveBtn.textContent = "Spawning...";
+  saveBtn.textContent = t(user.onboarded ? "saving" : "spawning");
   try {
     const res = await fetch(`${API_URL}/me/setup`, {
       method: "POST",
@@ -303,15 +308,15 @@ saveBtn.addEventListener("click", async () => {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setupMsg.textContent = body.message || body.error || "Could not save look.";
+      setupMsg.textContent = t(body.error) || (language === "en" && body.message) || t("saveFailed");
       saveBtn.disabled = false;
-      saveBtn.textContent = "Enter Game";
+      saveBtn.textContent = t(saveLabel);
       return;
     }
-    location.replace(returnToLanding ? "landing.html" : "lobby.html");
+    location.replace(entryUrl(returnToLanding ? "landing.html" : "lobby.html", language));
   } catch {
-    setupMsg.textContent = "Cannot reach the server.";
+    setupMsg.textContent = t("offline");
     saveBtn.disabled = false;
-    saveBtn.textContent = "Enter Game";
+    saveBtn.textContent = t(saveLabel);
   }
 });

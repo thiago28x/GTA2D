@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 /**
  * Shared mission UI components — ONE component set for every mission type
  * (contracts, taxi fares, future storyline/repo jobs). Offer cards, the
@@ -57,7 +58,7 @@ export function missionKind(entry) {
 export function missionStatusChip(status, label = MISSION_STATUS[status] ?? status) {
   const chip = document.createElement("span");
   chip.className = `mission-chip is-${status}`;
-  chip.textContent = label;
+  chip.textContent = t(label);
   return chip;
 }
 
@@ -65,7 +66,7 @@ export function missionKindChip(entry) {
   const kind = missionKind(entry);
   const chip = document.createElement("span");
   chip.className = `mission-chip is-kind-${kind}`;
-  chip.textContent = categoryLabels[entry?.category] || (entry?.story ? viceKeyText(wakeText("wake.story")) : kind === "taxi" ? "Taxi" : "Contract");
+  chip.textContent = t(categoryLabels[entry?.category] || (entry?.story ? viceKeyText(wakeText("wake.story")) : kind === "taxi" ? "Taxi" : "Contract"));
   return chip;
 }
 
@@ -87,14 +88,14 @@ function payoutBar(entry) {
   const label = document.createElement("span");
   const amount = document.createElement("strong");
   if (entry.rewardPending) {
-    label.textContent = "Saving";
+    label.textContent = t("Saving");
     amount.textContent = "…";
   } else if (entry.completed) {
-    label.textContent = "Collected";
+    label.textContent = t("Collected");
     amount.textContent = dollars.format(entry.rewardCash);
     bar.classList.add("is-collected");
   } else {
-    label.textContent = "Payout";
+    label.textContent = t("Payout");
     amount.textContent = dollars.format(entry.rewardCash);
   }
   bar.append(label, amount);
@@ -126,7 +127,7 @@ export function missionCard(entry, run, onAction) {
   const title = document.createElement("strong");
   title.textContent = entry.title;
   const briefing = document.createElement("span");
-  briefing.textContent = entry.blocked || entry.briefing;
+  briefing.textContent = t(entry.blocked || entry.briefing);
 
   const foot = document.createElement("div");
   foot.className = "mission-card-foot";
@@ -134,9 +135,9 @@ export function missionCard(entry, run, onAction) {
   action.type = "button";
   action.className = "mission-action" + (active && isCurrent ? " is-abandon" : "");
   action.dataset.missionId = entry.id;
-  action.textContent = entry.story ? viceKeyText(wakeText("wake.inSequence")) : active && isCurrent ? "Abandon run"
+  action.textContent = t(entry.story ? viceKeyText(wakeText("wake.inSequence")) : active && isCurrent ? "Abandon run"
     : entry.completed ? (entry.firstClearOnly ? "Completed" : "Replay")
-      : entry.blocked ? "Awaiting map pin" : isCurrent ? "Try again" : "Start contract";
+      : entry.blocked ? "Awaiting map pin" : isCurrent ? "Try again" : "Start contract");
   if (entry.story) foot.append(action);
   else foot.append(payoutBar(entry), action);
   action.addEventListener("click", () =>
@@ -244,34 +245,34 @@ export class MissionHUD {
     this.receipt.className = `mission-receipt is-${variant}`;
     this.receiptMission.textContent = mission.title;
     if (variant === "done") {
-      this.receiptTitle.textContent = "Job Done";
+      this.receiptTitle.textContent = t("Job Done");
       if (mission.debtPaid) {
-        this.receiptBarLabel.textContent = "Debt paid";
-        this.receiptAmount.textContent = dollars.format(mission.debtCash);
-        this.receiptThanks.textContent = viceKeyText("Your Oyster Mill trailer is now your safehouse.");
+        this.receiptBarLabel.textContent = t("Debt paid");
+        this.receiptAmount.textContent = t(dollars.format(mission.debtCash));
+        this.receiptThanks.textContent = t(viceKeyText("Your Oyster Mill trailer is now your safehouse."));
       } else if (mission.noPayout) {
-        this.receiptBarLabel.textContent = "Delivered";
-        this.receiptAmount.textContent = "Caminbro";
-        this.receiptThanks.textContent = viceKeyText("Travis took the repainted Caminbro.");
+        this.receiptBarLabel.textContent = t("Delivered");
+        this.receiptAmount.textContent = t("Caminbro");
+        this.receiptThanks.textContent = t(viceKeyText("Travis took the repainted Caminbro."));
       } else if (paid) {
-        this.receiptBarLabel.textContent = "Paid";
-        this.receiptAmount.textContent = dollars.format(mission.rewardCash);
-        this.receiptThanks.textContent = mission.late ? "Late arrival · reduced payout" : "Thank you, come again";
+        this.receiptBarLabel.textContent = t("Paid");
+        this.receiptAmount.textContent = t(dollars.format(mission.rewardCash));
+        this.receiptThanks.textContent = t(mission.late ? "Late arrival · reduced payout" : "Thank you, come again");
       } else {
-        this.receiptBarLabel.textContent = "Crime pts";
-        this.receiptAmount.textContent = "Banked";
-        this.receiptThanks.textContent = "First-clear cash already collected";
+        this.receiptBarLabel.textContent = t("Crime pts");
+        this.receiptAmount.textContent = t("Banked");
+        this.receiptThanks.textContent = t("First-clear cash already collected");
       }
     } else if (variant === "failed") {
-      this.receiptTitle.textContent = "Job Failed";
-      this.receiptBarLabel.textContent = "Payout";
-      this.receiptAmount.textContent = dollars.format(0);
-      this.receiptThanks.textContent = missionFailureText(mission.failureReason);
+      this.receiptTitle.textContent = t("Job Failed");
+      this.receiptBarLabel.textContent = t("Payout");
+      this.receiptAmount.textContent = t(dollars.format(0));
+      this.receiptThanks.textContent = t(missionFailureText(mission.failureReason));
     } else {
-      this.receiptTitle.textContent = "Job Dropped";
-      this.receiptBarLabel.textContent = "Payout";
-      this.receiptAmount.textContent = dollars.format(0);
-      this.receiptThanks.textContent = "No hard feelings";
+      this.receiptTitle.textContent = t("Job Dropped");
+      this.receiptBarLabel.textContent = t("Payout");
+      this.receiptAmount.textContent = t(dollars.format(0));
+      this.receiptThanks.textContent = t("No hard feelings");
     }
     this.receipt.hidden = false;
     clearTimeout(this.receiptTimer);
@@ -293,7 +294,7 @@ export class MissionHUD {
         (mission.debtPaid ? "Redban is paid. The Oyster Mill trailer is yours."
           : mission.noPayout ? "Travis took the Caminbro."
           : paid ? `Mission complete. +${dollars.format(mission.rewardCash)}` : "Complete.");
-      const localizedLine = viceKeyText(line);
+      const localizedLine = t(line);
       updateText(this.objective, localizedLine);
       updateClock(this.clock, run.remainingSec);
       this.banner.classList.toggle("urgent", Number.isFinite(run.remainingSec) && run.remainingSec <= 10);
@@ -328,9 +329,9 @@ export class MissionHUD {
     this.list.replaceChildren();
     if (!catalog?.length || !state.ready) {
       const message = document.createElement("p");
-      message.textContent = !state
+      message.textContent = t(!state
         ? "Connect to a room to take a contract."
-        : !state.ready ? "Loading mission progress…" : "No contracts on this island.";
+        : !state.ready ? "Loading mission progress…" : "No contracts on this island.");
       this.list.append(message);
       return;
     }

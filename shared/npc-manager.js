@@ -4,6 +4,7 @@ import { sidewalkRoutes } from "./sidewalk-routes.js";
 import {
   NIGHT_CROWD_RATIO,
   NIGHT_WORKER_LINES,
+  NIGHT_WORKER_NAMES,
   NIGHT_WORKER_PRESET_IDS,
   NIGHT_WORKER_RADII,
   NIGHT_WORKER_TIMERS,
@@ -1967,6 +1968,7 @@ export class NpcManager {
         });
         npc.heading = spot.heading;
         npc.nightWorker = true;
+        npc.displayName = NIGHT_WORKER_NAMES[i % NIGHT_WORKER_NAMES.length];
         npc.routineState = {
           homeX: spot.x,
           homeZ: spot.z,

@@ -8,6 +8,7 @@ import {
   NIGHT_CROWD_RATIO,
   NIGHT_WORKER_LINES,
   NIGHT_WORKER_LINE_EVENT,
+  NIGHT_WORKER_NAMES,
   NIGHT_WORKER_PRESET_IDS,
   NIGHT_WORKER_TIMERS,
   SHADY_NIGHT_PRESET_IDS,
@@ -177,6 +178,7 @@ describe("night workers", () => {
     const manager = new NpcManager({ map, seed: 42 });
     expect(manager.syncNightWorkers(true)).toBe(1);
     const worker = manager.npcs[0];
+    expect(NIGHT_WORKER_NAMES).toContain(worker.displayName);
     const startX = worker.x;
     const startZ = worker.z;
     const events = [];
@@ -286,7 +288,7 @@ describe("night workers", () => {
       grid: { queryRadius: () => ["out", "in"] },
     };
     const emitter = createNightWorkerLineEmitter(room);
-    const npc = { id: "npc_1", presetId: "diva_noite", x: 0, z: 0 };
+    const npc = { id: "npc_1", displayName: "Kandy", presetId: "diva_noite", x: 0, z: 0 };
 
     emitter.queue(npc, "ambient", "Nice headlights.");
     emitter.flush();
@@ -297,6 +299,7 @@ describe("night workers", () => {
       kind: "ambient",
       text: "Nice headlights.",
       npcId: "npc_1",
+      name: "Kandy",
       presetId: "diva_noite",
     });
     expect(sentIndoor.length).toBe(0);

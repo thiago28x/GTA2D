@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 // Loading-screen controller for the game boot flow.
 // The markup lives in game.html (#loadingScreen); this module only drives it.
 // Kept standalone so a future lobby/queue screen can reuse the same API.
@@ -25,7 +26,7 @@ export function setLoadProgress(value, label) {
   if (percent) percent.textContent = `${Math.round(next)}%`;
   if (label) {
     const status = el(LABEL_ID);
-    if (status) status.textContent = label;
+    if (status) status.textContent = t(label);
   }
 }
 
@@ -51,7 +52,7 @@ export function finishLoading(label = "Ready") {
 /** Surface a boot failure instead of leaving a misleading loading bar. */
 export function showLoadError(message) {
   const status = el(LABEL_ID);
-  if (status) status.textContent = message;
+  if (status) status.textContent = t(message);
   const screen = el(SCREEN_ID);
   if (screen) screen.classList.add("error");
 }

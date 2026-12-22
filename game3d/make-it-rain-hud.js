@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 // Floating neon Club Hype combo HUD for the bar "make it rain" mechanic.
 // Self-injects scoped styles so it needs no global stylesheet edits.
 
@@ -216,7 +217,7 @@ export class MakeItRainHUD {
   _spawnFloat(text) {
     const el = document.createElement("span");
     el.className = "vk-rain-hype-float";
-    el.textContent = text;
+    el.textContent = t(text);
     this.root.appendChild(el);
     window.setTimeout(() => el.remove(), 680);
   }
@@ -226,10 +227,10 @@ export class MakeItRainHUD {
     this._lastMultiplier = multiplier;
 
     this.root.style.setProperty("--hype-color", tierColor);
-    this.tierEl.textContent = tierLabel;
-    this.costEl.textContent = `-$${cost}`;
+    this.tierEl.textContent = t(tierLabel);
+    this.costEl.textContent = t(`-$${cost}`);
     this.multEl.textContent = `x${multiplier}`;
-    this.streakEl.textContent = combo >= 10 ? `${combo} HIT 🔥` : `${combo} HIT`;
+    this.streakEl.textContent = t(combo >= 10 ? `${combo} HIT 🔥` : `${combo} HIT`);
 
     const filled = Math.min(PIP_COUNT, combo);
     for (let i = 0; i < this.pips.length; i++) {
@@ -253,8 +254,8 @@ export class MakeItRainHUD {
 
   showBroke(cost = 5) {
     this.root.style.setProperty("--hype-color", "#ff5b6e");
-    this.tierEl.textContent = "LOW CASH";
-    this.costEl.textContent = `NEED $${cost}`;
+    this.tierEl.textContent = t("LOW CASH");
+    this.costEl.textContent = t(`NEED $${cost}`);
     this.root.classList.add("is-visible");
     this._restartAnim("is-shake");
     window.clearTimeout(this._hideTimer);

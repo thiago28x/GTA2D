@@ -101,6 +101,15 @@ const PUBLIC_ROOT_FILES = new Set([
 // (The file on disk named index.html is a legacy prototype page and is
 // intentionally not served.)
 const LANDING_PATHS = new Set(["/", "/index.html", "/landing.html"]);
+const RELEASE_ENTRY_HTML = new Set(["/landing.html", "/lobby.html", "/setup.html", "/features.html", "/payments.html"]);
+const RELEASE_ENTRY_JS = new Set(["landing-i18n.js", "lobby.js", "setup.js", "features.js"]);
+
+function versionEntryAssets(html, assetRoot) {
+  return html.replace(/(["'])(?:\.\/|\/)?(game3d|shared|npcs3d)\//g,
+    (_, quote, dir) => quote + assetRoot + "/" + dir + "/")
+    .replace(/(\bsrc=["'])(?:\.\/)?((?:landing-i18n|lobby|setup|features)\.js)(?:\?[^"']*)?(?=["'])/g,
+      (_, start, filename) => start + assetRoot + "/" + filename);
+}
 
 const PUBLIC_STATIC_DIRS = new Set([
   "assets",
@@ -886,7 +895,7 @@ export async function createGameServer(overrides = {}) {
           }
           relPath = relPath.slice(gameAssetRoot.length);
           const dir = relPath.split("/")[1];
-          if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs") {
+          if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs" && !RELEASE_ENTRY_JS.has(relPath.slice(1))) {
             return new Response("Forbidden", { status: 403 });
           }
         }
@@ -922,6 +931,15 @@ export async function createGameServer(overrides = {}) {
         const file = Bun.file(filePath);
         const ext = extname(filePath).toLowerCase();
         const contentType = MIME[ext] || "application/octet-stream";
+        if (customs && localAutoShop && relPath === "/auto-shop/index.html" && gameAssetRoot && await file.exists()) {
+          const html = (await file.text())
+            .replace('"../game3d/vendor/three.module.min.js"', '"' + gameAssetRoot + '/game3d/vendor/three.module.min.js"')
+            .replace('src="./ui.js"', 'src="' + gameAssetRoot + '/customs/ui.js"')
+            .replace('href="./shop.css"', 'href="' + gameAssetRoot + '/customs/shop.css"');
+          return new Response(req.method === "HEAD" ? null : html, {
+            headers: { "Content-Type": contentType, "Cache-Control": "no-store, must-revalidate" },
+          });
+        }
         if (localAutoShop || localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType);
         if (await file.exists()) {
             let html = await file.text();
@@ -935,6 +953,9 @@ export async function createGameServer(overrides = {}) {
                 (_, quote, dir) => quote + gameAssetRoot + "/" + dir + "/");
               html = html.replace('"/auto-shop/": "/customs/"',
                 `"/auto-shop/": "/customs/", "${gameAssetRoot}/auto-shop/": "${gameAssetRoot}/customs/"`);
+            }
+            if (gameAssetRoot && RELEASE_ENTRY_HTML.has(relPath)) {
+              html = versionEntryAssets(html, gameAssetRoot);
             }
             const gameConfig = {
               version: config.gameVersion,

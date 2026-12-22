@@ -1,5 +1,6 @@
 import { activateMenuButton, routeMenuKey } from "../game3d/menu-keys.js";
 import { garageMessage } from "../shared/garage-messages.js";
+import { localizeShopPage, shopText as t, shopLanguage } from "../shared/auto-shop-i18n.js";
 import { createPaintPicker } from "../game3d/respray-paint-menu.js";
 import { CAMINBRO_RECIPES, CARS as models, liveRecord, isNewItem, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
@@ -7,6 +8,9 @@ import { Garage } from "./garage.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
 
 const $=id=>document.getElementById(id);
+localizeShopPage(document);
+const historyLink = document.querySelector('a[href="/payments.html"]');
+if (historyLink) historyLink.search = new URLSearchParams({lang:shopLanguage()}).toString();
 const el=(tag,cls,text)=>{
   const node=document.createElement(tag);
   if(cls)node.className=cls;
@@ -69,6 +73,12 @@ function draft(){
 const viewed=()=>showingInstalled?installed():draft();
 function currentOrder(){
   const order=quote(car,save.cars[car.id],draft());
+  order.changes = order.changes.map(change => ({
+    ...change, name: t(change.name),
+    // User-supplied plate text and other custom field values are kept verbatim.
+    label: change.slot ? t(change.label) : change.label,
+    before: change.slot ? t(change.before) : change.before,
+  }));
   if(live){
     order.unlocks=[];
     for(const change of order.changes){
@@ -96,8 +106,10 @@ function requestExit(){
   }
   const count=currentOrder().changes.length;
   if(!count)return live.close();
-  $("leaveSummary").textContent="You have "+count+" uninstalled "+(count===1?"change":"changes")+
-    " on "+car.name+". Leaving clears this preview. Your installed parts and permanent unlocks stay yours.";
+  $("leaveSummary").textContent=t(count===1
+    ? "You have {count} uninstalled change on {car}. Leaving clears this preview. Your installed parts and permanent unlocks stay yours."
+    : "You have {count} uninstalled changes on {car}. Leaving clears this preview. Your installed parts and permanent unlocks stay yours.",
+    {count, car: car.name});
   $("leaveDialog").showModal();
 }
 $("keepEditing").onclick=()=>$("leaveDialog").close();
@@ -134,7 +146,7 @@ $("compareViews").onclick=event=>{
 $("compareBuild").onclick=()=>{
   const order=currentOrder(), before=readout(installed()), after=readout(order.setup);
   $("compareTitle").textContent=car.name;
-  $("compareCost").textContent=order.previewOnly?"Premium preview only":"Build total · "+buildCost(order);
+  $("compareCost").textContent=order.previewOnly?t("Premium preview only"):t("Build total · {cost}", {cost:buildCost(order)});
   const rows=$("differences");
   rows.replaceChildren();
   function row(name,oldValue,newValue){
@@ -148,7 +160,7 @@ $("compareBuild").onclick=()=>{
     ["braking","60–0 brake",1," m"],["grip","Corner grip",0,""],["hp","Durability",0," HP"],
   ]){
     const format=value=>value==null?"—":dec(value,places)+unit;
-    row(label,format(before[key]),format(after[key]));
+    row(t(label),format(before[key]),format(after[key]));
   }
   $("compareImages").hidden=$("compareViews").hidden=!garage;
   $("compareDialog").showModal();
@@ -171,16 +183,16 @@ function persist(){
   catch { alertStatus("Local saving unavailable. This session still works."); }
 }
 function alertStatus(text){
-  const t=$("toast");clearTimeout(toastId);t.hidden=false;t.textContent=text;
-  toastId=setTimeout(()=>{t.hidden=true;},4200);
+  const toast=$("toast");clearTimeout(toastId);toast.hidden=false;toast.textContent=t(text);
+  toastId=setTimeout(()=>{toast.hidden=true;},4200);
 }
 function roster(){
-  $("rosterCount").textContent = live?"1 CAR":CARS.length + " CARS";
+  $("rosterCount").textContent = CARS.length===1?t("1 CAR"):t("{count} CARS", {count:CARS.length});
   $("roster").replaceChildren(...CARS.map((c,index)=>{
     const b=button("car-row"+(car===c?" active":""));
     b.dataset.car=c.id;b.style.setProperty("--car",c.color);
     b.setAttribute("aria-pressed",String(car===c));
-    const content=el("span");content.append(el("strong","",c.name),el("small","",c.role.toUpperCase()));
+    const content=el("span");content.append(el("strong","",c.name),el("small","",t(c.role).toUpperCase()));
     const marker=c.premiumOnly?optionCrown():el("i","sw");
     if(c.premiumOnly){
       marker.style.color="#ffcf78";
@@ -197,18 +209,18 @@ function browse(){
   $("departments").replaceChildren(...DEPARTMENTS.map(d=>{
     const b=button(d===department?"active":"");b.dataset.department=d.id;
     b.setAttribute("aria-pressed",String(d===department));
-    b.append(el("span","",d.badge),document.createTextNode(d.name));
-    if(d.slots.some(hasNewParts))b.append(el("b","badge-new","NEW"));
+    b.append(el("span","",d.badge),document.createTextNode(t(d.name)));
+    if(d.slots.some(hasNewParts))b.append(el("b","badge-new",t("NEW")));
     return b;
   }));
-  $("departmentDesc").textContent=department.detail;
+  $("departmentDesc").textContent=t(department.detail);
   updateSlots();
 }
 function updateSlots(){
   const selected=document.activeElement?.dataset.slot, setup=draft(), original=installed();
   $("slots").replaceChildren(...department.slots.filter(s=>visibleSlot(car,s.id)).map(s=>{
-    const b=button("slot"+(s===slot?" active":"")+(setup.options[s.id]!==original.options[s.id]?" pending":""),slotName(car,s.id));
-    if(hasNewParts(s))b.append(el("b","badge-new","NEW"));
+    const b=button("slot"+(s===slot?" active":"")+(setup.options[s.id]!==original.options[s.id]?" pending":""),t(slotName(car,s.id)));
+    if(hasNewParts(s))b.append(el("b","badge-new",t("NEW")));
     b.dataset.slot=s.id;b.setAttribute("aria-pressed",String(s===slot));return b;
   }));
   if(selected)$("slots").querySelector('[data-slot="'+selected+'"]')?.focus();
@@ -217,7 +229,7 @@ function showParts(resetScroll=false){
   const target=$("chooser"), scroll=target.scrollTop, focused=document.activeElement?.dataset.option;
   const s=draft();
   const options=slot.options.filter(o=>visibleOption(car,slot.id,o.id));
-  const title=el("div","chooser-heading");title.append(el("strong","",slotName(car,slot.id)),el("small","",options.length+" OPTIONS"));
+  const title=el("div","chooser-heading");title.append(el("strong","",t(slotName(car,slot.id))),el("small","",t("{count} OPTIONS", {count:options.length})));
   const parts=options.map(option=>{
     const o=displayOption(car,slot.id,option);
     const b=button("part"+(s.options[slot.id]===o.id?" active":""));b.dataset.option=o.id;
@@ -226,17 +238,17 @@ function showParts(resetScroll=false){
     const name=el("span","part-title");
     if(o.color){const sw=el("i",o.swatch?"effect-swatch":"");sw.style.background=o.swatch??o.color;name.append(sw);}
     if(o.sprite) name.append(afterhoursDecalThumb(o.sprite,"pixel-decal-thumb"));
-    name.append(document.createTextNode(o.label));
-    if(isNewItem(slot.id,o.id))name.append(el("span","badge-new","NEW"));
+    name.append(document.createTextNode(t(o.label)));
+    if(isNewItem(slot.id,o.id))name.append(el("span","badge-new",t("NEW")));
     const acquired=owned && o.id!=="stock" && (o.premium || o.price>0);
-    if(isInstalled && acquired)name.append(el("span","badge-installed","INSTALLED"));
+    if(isInstalled && acquired)name.append(el("span","badge-installed",t("INSTALLED")));
     const price=el("span","price"+(o.premium?" premium":"")+(isInstalled?" installed":"")+(!compatible?" locked":""),
-      !compatible?"LOWRIDER ONLY":o.previewOnly&&!live?"PREMIUM PREVIEW":acquired?"✓ OWNED":isInstalled?"✓ INSTALLED":owned?"FREE":o.premium?live.wallet.prices[slot.id+":"+o.id]+" HEAT":o.price?money(o.price):"FREE");
+      !compatible?t("LOWRIDER ONLY"):o.previewOnly&&!live?t("PREMIUM PREVIEW"):acquired?t("✓ OWNED"):isInstalled?t("✓ INSTALLED"):owned?t("FREE"):o.premium?live.wallet.prices[slot.id+":"+o.id]+" HEAT":o.price?money(o.price):t("FREE"));
     if(acquired){
       price.classList.add("owned");
-      price.title=o.premium?"Unlocked for all compatible cars":"Owned on this car";
+      price.title=t(o.premium?"Unlocked for all compatible cars":"Owned on this car");
     }else if(o.premium)price.prepend(optionCrown());
-    b.append(name,price,el("span","part-desc",o.desc));return b;
+    b.append(name,price,el("span","part-desc",t(o.desc)));return b;
   });
   target.replaceChildren(title,...parts);
   if(slot.id==="paint"&&s.options.paint==="custom")addField("Custom paint mix","color","baseColor",s.baseColor);
@@ -247,6 +259,7 @@ function showParts(resetScroll=false){
   if(focused)target.querySelector('[data-option="'+focused+'"]')?.focus({preventScroll:true});
 }
 function addField(label,type,key,value){
+  label = t(label);
   const form=el("div","part-fields"), l=el("label","",label), input=type==="color" ? createPaintPicker(document,{color:value,label}) : el("input");
   input.type=type;input.id="detail-"+key;input.value=value;
   if(type==="number"){input.min=0;input.max=99;input.step=1;}
@@ -281,19 +294,19 @@ function metrics(){
   ];
   $("stats").replaceChildren(...specs.map(([label,value,unit,baseline,places,sign])=>{
     const d=value!==null&&baseline!==null?Number((value-baseline).toFixed(places)):0;
-    const tile=el("div","metric");tile.append(el("small","",label),el("strong","",dec(value,places)+(value!==null?unit:"")),
-      el("em",d*sign>0?"good":d*sign<0?"bad":"",d?(d>0?"+":"−")+Math.abs(d).toFixed(places):"Factory match"));
+    const tile=el("div","metric");tile.append(el("small","",t(label)),el("strong","",dec(value,places)+(value!==null?unit:"")),
+      el("em",d*sign>0?"good":d*sign<0?"bad":"",d?(d>0?"+":"−")+Math.abs(d).toFixed(places):t("Factory match")));
     return tile;
   }));
 }
 function updateAll(){
   const i=CARS.indexOf(car);
-  $("bay").textContent="BAY / "+String(i+1).padStart(2,"0");
+  $("bay").textContent=t("BAY / {number}", {number:String(i+1).padStart(2,"0")});
   $("carName").textContent=car.name;
-  $("carRole").textContent=car.role.toUpperCase()+"  /  "+(car.premiumOnly?"PREMIUM ONLY":money(car.base.price)+" FACTORY");
+  $("carRole").textContent=t(car.role).toUpperCase()+"  /  "+(car.premiumOnly?t("PREMIUM ONLY"):t("{price} FACTORY", {price:money(car.base.price)}));
   const q=currentOrder();
   $("cash").textContent=money(save.cash);
-  $("cartCount").textContent=q.changes.length?q.changes.length+" PENDING "+(q.changes.length===1?"CHANGE":"CHANGES"):"NO CHANGES";
+  $("cartCount").textContent=q.changes.length?t(q.changes.length===1?"{count} PENDING CHANGE":"{count} PENDING CHANGES", {count:q.changes.length}):t("NO CHANGES");
   $("total").textContent=buildCost(q);
   $("compareBuild").disabled=!q.changes.length;
   $("discard").disabled=!previewDraft;
@@ -301,9 +314,9 @@ function updateAll(){
   if(live)$("heat").textContent=live.wallet.balance+" HEAT +";
   $("checkout").disabled=car.premiumOnly||(!unlock&&(q.previewOnly||!q.changes.length||q.total>save.cash));
   $("checkout").firstChild.textContent=unlock
-    ? (live.wallet.balance<unlock.heat?"Get Heat":"Unlock for "+unlock.heat+" Heat")+" · "+unlock.label+" "
-    :car.premiumOnly?"Premium car · preview only ":q.previewOnly?"Premium preview only ":q.total>save.cash?"Not enough shop credits ":q.changes.length?"Install on this car ":"Installed ";
-  $("previewState").textContent=showingInstalled||!q.changes.length?(car.premiumOnly?"FACTORY PREVIEW":"INSTALLED BUILD"):"UNINSTALLED PREVIEW";
+    ? (live.wallet.balance<unlock.heat?t("Get Heat"):t("Unlock for {heat} Heat", {heat:unlock.heat}))+" · "+unlock.label+" "
+    : t(car.premiumOnly?"Premium car · preview only":q.previewOnly?"Premium preview only":q.total>save.cash?"Not enough shop credits":q.changes.length?"Install on this car":"Installed")+" ";
+  $("previewState").textContent=t(showingInstalled||!q.changes.length?(car.premiumOnly?"FACTORY PREVIEW":"INSTALLED BUILD"):"UNINSTALLED PREVIEW");
   if(car.id==="elCamino"){
     const shown=JSON.stringify(viewed());
     for(const b of $("recipeButtons").children){
@@ -311,7 +324,7 @@ function updateAll(){
     }
   }
   $("compare").setAttribute("aria-pressed",String(showingInstalled));
-  $("compare").textContent=showingInstalled?"Show preview":car.premiumOnly?"Show factory":"Show installed";
+  $("compare").textContent=t(showingInstalled?"Show preview":car.premiumOnly?"Show factory":"Show installed");
   $("bounce").hidden=viewed().options.hydraulics!=="low";
   const key=car.id+JSON.stringify(viewed());
   if(garage&&rendered!==key){rendered=key;garage.setCar(car,viewed());}
@@ -386,7 +399,7 @@ $("checkout").addEventListener("click",()=>{
     const {item,label,heat}=order.unlocks[0];
     if(heat>live.wallet.balance){showPacks();return;}
     $("unlockName").textContent=label;
-    $("unlockCost").textContent=heat+" Heat • "+(live.wallet.balance-heat)+" remaining";
+    $("unlockCost").textContent=t("{heat} Heat • {remaining} remaining", {heat,remaining:live.wallet.balance-heat});
     $("unlockDialog").showModal();
     $("unlockItem").onclick=async()=>{
       $("unlockItem").disabled=true;
@@ -396,7 +409,7 @@ $("checkout").addEventListener("click",()=>{
         live.wallet.owned.push(item);
         save=liveSave();
         showParts();
-        alertStatus("✓ "+label+" owned on all compatible cars. Install to apply it here.");
+        alertStatus(t("✓ {item} owned on all compatible cars. Install to apply it here.", {item:label}));
       }catch(error){alertStatus(garageMessage(error.code));}
       finally{
         $("unlockItem").disabled=false;
@@ -410,9 +423,9 @@ $("checkout").addEventListener("click",()=>{
   $("order").replaceChildren(...order.changes.map(c=>{
     const r=el("div","order-row"), left=el("div");
     left.append(el("small","",c.name),el("strong","",c.label));
-    r.append(left,el("span","order-price",c.price?money(c.price):"No charge"));return r;
+    r.append(left,el("span","order-price",c.price?money(c.price):t("No charge")));return r;
   }));
-  $("installScope").textContent="Apply these changes to "+car.name+" only. "+(live?"Installation uses in-game cash. Already unlocked cosmetics cost no extra Heat.":"");
+  $("installScope").textContent=t("Apply these changes to {car} only.", {car:car.name})+(live?" "+t("Installation uses in-game cash. Already unlocked cosmetics cost no extra Heat."):"");
   $("orderTotal").textContent=money(order.total);
   $("installDialog").showModal();
 });
@@ -432,7 +445,7 @@ $("install").addEventListener("click",async ()=>{
       previewDraft=null;
       showingInstalled=false;
       showParts();updateSlots();queuePreview();
-      alertStatus("Build installed • "+money(order.total));
+      alertStatus(t("Build installed")+" • "+money(order.total));
     }catch(e){
       if(e.status<500)pendingInstall=null;
       alertStatus(garageMessage(e.code));
@@ -446,7 +459,7 @@ $("install").addEventListener("click",async ()=>{
   if(!result.ok){alertStatus(result.reason);return;}
   showingInstalled=false;persist();
   $("installDialog").close();showParts();updateSlots();queuePreview();
-  alertStatus("Build installed"+(result.total?" · "+money(result.total):" · no charge"));
+  alertStatus(t("Build installed")+" · "+(result.total?money(result.total):t("no charge")));
 });
 $("settings").addEventListener("click",()=>{
   if(live){requestExit();return;}
@@ -483,7 +496,7 @@ function resultGrid(r,base){
   const blocks=[["0–60 MPH",dec(r.t60,2)+" s",dec(base.t60,2)+" s"],["¼ MILE",dec(r.quarter,2)+" s",dec(base.quarter,2)+" s"],
     ["TRAP SPEED",dec(r.trap,0)+" mph",dec(base.trap,0)+" mph"]];
   $("dynoResults").replaceChildren(...blocks.map(([name,value,stockVal])=>{
-    const d=el("div");d.append(el("small","",name),el("strong","",value),el("small","",stockVal+" factory"));return d;
+    const d=el("div");d.append(el("small","",t(name)),el("strong","",value),el("small","",t("{value} factory", {value:stockVal})));return d;
   }));
 }
 function sample(trace,t){
@@ -491,10 +504,10 @@ function sample(trace,t){
   const k=b.t===a.t?0:Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t)));
   return {distance:a.distance+(b.distance-a.distance)*k,speed:a.speed+(b.speed-a.speed)*k,gear:a.gear};
 }
-function drawRun(r,base,t){
-  const a=sample(r.trace,t),b=sample(base.trace,t);
+function drawRun(r,base,time){
+  const a=sample(r.trace,time),b=sample(base.trace,time);
   $("dynoRead").querySelector("b").textContent=Math.round(a.speed);
-  $("dynoRead").querySelector("span").textContent=t.toFixed(2)+" s · GEAR "+a.gear;
+  $("dynoRead").querySelector("span").textContent=t("{time} s · GEAR {gear}", {time:time.toFixed(2),gear:a.gear});
   $("trackCar").style.left=Math.min(95,a.distance/402.336*95)+"%";
   $("stockCar").style.left=Math.min(95,b.distance/402.336*95)+"%";
 }
@@ -507,18 +520,18 @@ $("runDyno").addEventListener("click",()=>{
   cancelAnimationFrame(animation);
   const r=readout(viewed()),base=readout(stock(car)),duration=Math.max(r.quarter??r.trace.at(-1).t,base.quarter??base.trace.at(-1).t);
   const timer=performance.now();
-  $("runDyno").textContent="Running…";$("runDyno").disabled=true;
+  $("runDyno").textContent=t("Running…");$("runDyno").disabled=true;
   $("dynoResults").replaceChildren();
   const tick=now=>{
-    const t=Math.min(duration,(now-timer)/1000*3.5);
-    drawRun(r,base,t);
-    if(t<duration)animation=requestAnimationFrame(tick);
-    else{resultGrid(r,base);$("runDyno").disabled=false;$("runDyno").textContent="Run again";}
+    const time=Math.min(duration,(now-timer)/1000*3.5);
+    drawRun(r,base,time);
+    if(time<duration)animation=requestAnimationFrame(tick);
+    else{resultGrid(r,base);$("runDyno").disabled=false;$("runDyno").textContent=t("Run again");}
   };
   animation=requestAnimationFrame(tick);
 });
 $("dynoDialog").addEventListener("close",()=>{
-  cancelAnimationFrame(animation);$("runDyno").textContent="Run test";$("runDyno").disabled=false;
+  cancelAnimationFrame(animation);$("runDyno").textContent=t("Run test");$("runDyno").disabled=false;
 });
 
 function showRenderError(e){
@@ -534,11 +547,11 @@ async function checkPayment(id){
     if(payment.status==="pending")return;
     clearInterval(poll);
     pendingOrder=null;
-    $("heatStatus").textContent=payment.status==="paid" ? "Payment confirmed • "+payment.heat+" Heat added."
-      : "Checkout updated. See payment history for details.";
+    $("heatStatus").textContent=payment.status==="paid" ? t("Payment confirmed • {heat} Heat added.", {heat:payment.heat})
+      : t("Checkout updated. See payment history for details.");
     await refreshWallet();
   }catch{
-    $("heatStatus").textContent="Unable to check payment. Check payment history before buying again.";
+    $("heatStatus").textContent=t("Unable to check payment. Check payment history before buying again.");
   }
 }
 async function refreshWallet(){
@@ -552,7 +565,7 @@ async function refreshWallet(){
 }
 function showPacks(){
   $("heatBalance").textContent=live.wallet.balance+" Heat";
-  $("heatStatus").textContent=pendingOrder?"Waiting for confirmation. Check payment history before buying again.":live.wallet.checkoutEnabled?"Stripe card checkout opens in a new tab. Prices in USD.":"Card checkout is currently unavailable.";
+  $("heatStatus").textContent=t(pendingOrder?"Waiting for confirmation. Check payment history before buying again.":live.wallet.checkoutEnabled?"Stripe card checkout opens in a new tab. Prices in USD.":"Card checkout is currently unavailable.");
   $("packs").replaceChildren(...live.wallet.packs.map(({heat,cents})=>{
     const b=button("outline",heat+" Heat  ·  US"+(cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"}));
     b.disabled=!live.wallet.checkoutEnabled;
@@ -560,7 +573,7 @@ function showPacks(){
     b.onclick=async()=>{
       if(checkoutTab&&!checkoutTab.closed){checkoutTab.focus();return;}
       const tab=window.open("about:blank","_blank");
-      if(!tab){$("heatStatus").textContent="Allow pop-ups to open Stripe.";return;}
+      if(!tab){$("heatStatus").textContent=t("Allow pop-ups to open Stripe.");return;}
       checkoutTab=tab;
       tab.opener=null;
       b.disabled=true;
@@ -568,7 +581,7 @@ function showPacks(){
         key??=crypto.randomUUID();
         const result=await live.api("/api/shop/checkout",{method:"POST",body:JSON.stringify({heat,idempotencyKey:key})});
         tab.location.replace(result.url);
-        $("heatStatus").textContent="Waiting for payment confirmation…";
+        $("heatStatus").textContent=t("Waiting for payment confirmation…");
         clearInterval(poll);
         pendingOrder=result.orderId;
         poll=setInterval(()=>{
@@ -579,7 +592,7 @@ function showPacks(){
         },1000);
       }catch(error){
         tab.close();b.disabled=false;
-        $("heatStatus").textContent=garageMessage(error.code);
+        $("heatStatus").textContent=t(garageMessage(error.code));
       }
     };
     return b;
@@ -589,12 +602,12 @@ function showPacks(){
 if(live){
   document.body.classList.add("live");
   document.querySelector(".mark").removeAttribute("href");
-  document.querySelector(".brand small").textContent="TURBO VICE • CUSTOMS";
-  document.querySelector(".wallet small").textContent="CASH";
+  document.querySelector(".brand small").textContent=t("TURBO VICE • CUSTOMS");
+  document.querySelector(".wallet small").textContent=t("CASH");
   const heat=button("outline");heat.id="heat";heat.onclick=showPacks;
   document.querySelector(".shop-state").replaceWith(heat);
-  $("settings").textContent="×";$("settings").title="Exit shop";
-  $("settings").setAttribute("aria-label","Exit shop");
+  $("settings").textContent="×";$("settings").title=t("Exit shop");
+  $("settings").setAttribute("aria-label",t("Exit shop"));
   live.requestExit=requestExit;
   window.addEventListener("focus",refreshWallet);
 }

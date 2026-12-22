@@ -1,3 +1,4 @@
+import { gameText as t, GAME_LANGUAGE } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
@@ -255,7 +256,7 @@ function updateMobileOrientation() {
 
 async function requestLandscapeMode() {
   if (!isTouchDevice) return;
-  if (orientationStatus) orientationStatus.textContent = "Trying to lock landscape orientation...";
+  if (orientationStatus) orientationStatus.textContent = t("Trying to lock landscape orientation...");
   let fullscreenUnavailable = false;
   if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
     try {
@@ -268,16 +269,16 @@ async function requestLandscapeMode() {
   if (screen.orientation?.lock) {
     try {
       await screen.orientation.lock("landscape");
-      if (orientationStatus) orientationStatus.textContent = "Landscape mode enabled.";
+      if (orientationStatus) orientationStatus.textContent = t("Landscape mode enabled.");
       return;
     } catch (error) {
       console.info("Landscape orientation lock is unavailable.", error);
     }
   }
   if (orientationStatus) {
-    orientationStatus.textContent = fullscreenUnavailable
+    orientationStatus.textContent = t(fullscreenUnavailable
       ? "This browser cannot lock the screen. Rotate your phone manually to continue."
-      : "Rotate your phone manually to continue.";
+      : "Rotate your phone manually to continue.");
   }
 }
 
@@ -370,9 +371,9 @@ function applyDrawDistance(preset) {
   renderer.setDrawDistance(preset);
   const { limit } = drawDistance;
   const auto = autoDrawDistance.checked;
-  document.getElementById("drawDistanceLabel").textContent = auto ? "Draw distance limit" : "Draw distance";
-  drawDistanceOutput.value = `${limit.label} (${limit.buildingDist} m)`;
-  document.getElementById("autoDistanceStatus").textContent = auto ? `(now ${preset.buildingDist} m)` : "";
+  document.getElementById("drawDistanceLabel").textContent = t(auto ? "Draw distance limit" : "Draw distance");
+  drawDistanceOutput.value = `${t(limit.label)} (${limit.buildingDist} m)`;
+  document.getElementById("autoDistanceStatus").textContent = t(auto ? `(now ${preset.buildingDist} m)` : "");
 }
 applyDrawDistance(drawDistance.preset);
 function saveDrawDistance() {
@@ -414,10 +415,10 @@ function applyGraphicsQuality() {
   if (activeShadowMode === "contact") contactShadows ??= new ContactShadows(renderer.scene);
   else contactShadows?.hide();
   document.getElementById("shadowModeValue").value = shadowMode === "auto"
-    ? (activeShadowMode === "sun" ? "Currently sun shadows" : "Currently off") : "";
-  document.getElementById("graphicsQualityLabel").textContent = auto ? "Graphics quality limit" : "Graphics quality";
-  document.getElementById("graphicsQualityValue").value = profile.id === limit.id ? "" : `Currently ${profile.label}`;
-  document.getElementById("graphicsQualityHint").textContent = profile.description;
+    ? t(activeShadowMode === "sun" ? "Currently sun shadows" : "Currently off") : "";
+  document.getElementById("graphicsQualityLabel").textContent = t(auto ? "Graphics quality limit" : "Graphics quality");
+  document.getElementById("graphicsQualityValue").value = profile.id === limit.id ? "" : t(`Currently ${t(profile.label)}`);
+  document.getElementById("graphicsQualityHint").textContent = t(profile.description);
 }
 applyGraphicsQuality();
 shadowModeInput.value = shadowMode;
@@ -654,7 +655,7 @@ async function refreshLifetimeStats() {
       const cell = document.createElement("div");
       cell.className = "profile-stat";
       const l = document.createElement("span");
-      l.textContent = label;
+      l.textContent = t(label);
       const v = document.createElement("strong");
       v.textContent = String(value);
       cell.append(l, v);
@@ -672,7 +673,7 @@ function updatePeoplePanel() {
   if (!players.length) {
     const empty = document.createElement("div");
     empty.className = "people-empty";
-    empty.textContent = "No other players online.";
+    empty.textContent = t("No other players online.");
     peopleList.append(empty);
     return;
   }
@@ -684,25 +685,25 @@ function updatePeoplePanel() {
     const username = document.createElement("strong");
     username.textContent = player.username || "Player";
     const level = document.createElement("span");
-    level.textContent = `Level ${player.level ?? 1}${player.title ? ` · ${player.title}` : ""}`;
+    level.textContent = t(`Level ${player.level ?? 1}`) + (player.title ? ` · ${t(player.title)}` : "");
     identity.append(username, level);
 
     const status = document.createElement("span");
-    status.textContent = player.mode === PLAYER_MODE.IN_VEHICLE ? "In vehicle" : "In city";
+    status.textContent = t(player.mode === PLAYER_MODE.IN_VEHICLE ? "In vehicle" : "In city");
     card.append(identity, status);
     if (player.id && !friendsPanel.knownIds().has(player.id)) {
       const addBtn = document.createElement("button");
       addBtn.type = "button";
       addBtn.className = "friend-btn is-primary";
-      addBtn.textContent = "+ Friend";
+      addBtn.textContent = t("+ Friend");
       addBtn.addEventListener("click", async (event) => {
         event.stopPropagation();
         addBtn.disabled = true;
         try {
           const res = await friendsPanel.addFriend(player.id);
-          addBtn.textContent = res.status === "accepted" ? "Friends ✓" : "Request sent";
+          addBtn.textContent = t(res.status === "accepted" ? "Friends ✓" : "Request sent");
         } catch {
-          addBtn.textContent = "Try again";
+          addBtn.textContent = t("Try again");
           addBtn.disabled = false;
         }
       });
@@ -782,7 +783,20 @@ function showCapture(outcome) {
     const letter = outcome[i];
     ctx.translate(({ W: 38, T: 24, E: 19 })[letter] ?? 23, 0);
   });
-  captureScreen.setAttribute("aria-label", outcome);
+  const translatedOutcome = t(outcome);
+  if (GAME_LANGUAGE !== "en" && translatedOutcome !== outcome) {
+    title.width = Math.max(138, translatedOutcome.length * 19 + 6);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 26px system-ui, sans-serif";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#1b080e";
+    ctx.fillStyle = "#ac292b";
+    ctx.strokeText(translatedOutcome, title.width / 2, title.height / 2);
+    ctx.fillText(translatedOutcome, title.width / 2, title.height / 2);
+  }
+  captureScreen.setAttribute("aria-label", translatedOutcome);
   captureScreen.hidden = false;
   canvas.classList.add("frozen");
   canvas.style.setProperty("--capture-duration", NET_DEFAULTS.RESPAWN_DELAY_SECONDS + "s");
@@ -857,7 +871,7 @@ pickupToast.style.cssText =
 document.body.appendChild(pickupToast);
 let pickupToastTimer = 0;
 function showPickupToast(text) {
-  pickupToast.textContent = text;
+  pickupToast.textContent = t(text);
   pickupToast.style.opacity = "1";
   clearTimeout(pickupToastTimer);
   pickupToastTimer = setTimeout(() => { pickupToast.style.opacity = "0"; }, 1800);
@@ -1198,16 +1212,16 @@ function renderInteractPrompt(el, text) {
     const match = seg.match(/^(Press\s+)?([EF])(\s*[·:]\s*|\s+to\s+)(.+)$/);
     if (match) {
       const [, prefix, key, connector, rest] = match;
-      if (prefix) el.append(document.createTextNode(prefix));
+      if (prefix) el.append(document.createTextNode(t(prefix.trim()) + " "));
       const kbd = document.createElement("kbd");
       kbd.textContent = key;
       el.append(kbd);
       const label = document.createElement("span");
-      label.textContent = connector.includes("to") ? `to ${rest}` : rest;
+      label.textContent = t(connector.includes("to") ? `to ${rest}` : rest);
       el.append(label);
     } else {
       const span = document.createElement("span");
-      span.textContent = seg;
+      span.textContent = t(seg);
       el.append(span);
     }
   });
@@ -1410,13 +1424,13 @@ const net = new NetClient({
     netStatus.className = `net-badge ${status}`;
     if (status === "online") {
       const rtt = rttMs !== null ? ` • ${rttMs}ms` : "";
-      netStatus.textContent = `Online (${playerCount})${rtt}`;
+      netStatus.textContent = t(`Online (${playerCount})`) + rtt;
     } else if (status === "connecting") {
-      netStatus.textContent = "Connecting...";
+      netStatus.textContent = t("Connecting...");
     } else {
       remotePlayers.clear();
       updatePeoplePanel();
-      netStatus.textContent = detail ? `Offline (${detail})` : "Offline (Solo)";
+      netStatus.textContent = t(detail ? `Offline (${detail})` : "Offline (Solo)");
     }
   },
   onPlayerMeta(msg) {
@@ -1435,7 +1449,7 @@ const net = new NetClient({
         const dist = Math.hypot(msg.x - player.x, msg.z - player.z);
         sfxNpcVoice({ cue: msg.kind === "reject" ? "near" : "greet", npcId: msg.npcId, presetId: msg.presetId }, dist);
         const ambient = msg.kind === "ambient" || msg.kind === "dawn";
-        npcChat.showLine({ id: "town_" + msg.npcId, presetId: msg.presetId }, msg.text, 3400, ambient);
+        npcChat.showLine({ id: "town_" + msg.npcId, presetId: msg.presetId, name: msg.name }, msg.text, 3400, ambient);
       }
       return;
     }
@@ -1961,8 +1975,8 @@ const mobilePaintButton = isTouchDevice && (paintGarage || washes.length) ? docu
 if (mobilePaintButton) {
   mobilePaintButton.type = "button";
   mobilePaintButton.className = "mobile-control-button";
-  mobilePaintButton.textContent = "PAINT";
-  mobilePaintButton.setAttribute("aria-label", "Open Pay ’n Spray");
+  mobilePaintButton.textContent = t("PAINT");
+  mobilePaintButton.setAttribute("aria-label", t("Open Pay ’n Spray"));
   mobilePaintButton.hidden = true;
   mobileActionButton.after(mobilePaintButton);
   mobilePaintButton.addEventListener("click", () => {
@@ -2070,7 +2084,7 @@ function updateControlsHud() {
   const isSeaplane = player.isInVehicle && player.vehicle?.carId === "seaplane";
   const isHelicopter = player.isInVehicle && player.vehicle?.carId === "helicopter";
   if (controlsHint) {
-    controlsHint.textContent = interiorState
+    controlsHint.textContent = t(interiorState
       ? (isBarInterior(interiorState.type)
         ? "WASD: Move • E: Talk / Shop / Leave • E / Q: Make it rain ($5) • RMB Drag: Orbit"
         : isHomeInterior(interiorState.type)
@@ -2084,12 +2098,12 @@ function updateControlsHud() {
           ? SEAPLANE_CONTROLS_HINT
           : canShootInVeh
             ? DRIVEBY_CONTROLS_HINT
-            : VEHICLE_CONTROLS_HINT;
+            : VEHICLE_CONTROLS_HINT);
   }
   if (isTouchDevice) {
     const inVehicle = player.isInVehicle;
-    mobileActionButton.textContent = inVehicle ? "EXIT" : "ENTER";
-    mobileActionButton.setAttribute("aria-label", inVehicle ? "Exit vehicle" : "Enter nearby vehicle");
+    mobileActionButton.textContent = t(inVehicle ? "EXIT" : "ENTER");
+    mobileActionButton.setAttribute("aria-label", t(inVehicle ? "Exit vehicle" : "Enter nearby vehicle"));
     mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileAscendButton.hidden = !isHelicopter;
     if (!isHelicopter) touchHelicopterAscending = false;
@@ -2098,7 +2112,7 @@ function updateControlsHud() {
       mobileStick.classList.remove("is-sprinting");
     }
     mobileBrakeButton.hidden = !inVehicle;
-    mobileBrakeButton.textContent = isHelicopter ? "DOWN" : "BRAKE";
+    mobileBrakeButton.textContent = t(isHelicopter ? "DOWN" : "BRAKE");
     mobileHornButton.hidden = !inVehicle;
   }
 }
@@ -2163,15 +2177,15 @@ function updateVehicleHud(vehicle) {
     vehicleHudStageEl.className = "vehicle-hud-stage";
     if (d.stage === "burning") {
       vehicleHudStageEl.classList.add("danger");
-      vehicleHudStageEl.textContent = "ON FIRE! F TO BAIL";
+      vehicleHudStageEl.textContent = t("ON FIRE! F TO BAIL");
     } else if (d.stage === "heavy_smoke") {
       vehicleHudStageEl.classList.add("danger");
-      vehicleHudStageEl.textContent = `DMG ${pct}%`;
+      vehicleHudStageEl.textContent = t(`DMG ${pct}%`);
     } else if (d.stage === "smoke") {
       vehicleHudStageEl.classList.add("warn");
-      vehicleHudStageEl.textContent = `DMG ${pct}%`;
+      vehicleHudStageEl.textContent = t(`DMG ${pct}%`);
     } else {
-      vehicleHudStageEl.textContent = `DMG ${pct}%`;
+      vehicleHudStageEl.textContent = t(`DMG ${pct}%`);
     }
   }
 }
@@ -2193,7 +2207,7 @@ function updateDistrictHud(x, z, now) {
       currentDistrictId = nextDistrictId;
       const district = nextDistrictId ? ZONE_BY_ID[nextDistrictId] : null;
       if (district && districtHudNameEl) {
-        districtHudNameEl.textContent = district.label;
+        districtHudNameEl.textContent = t(district.label);
         districtHudHideAt = now + DISTRICT_HUD_DURATION_MS;
       } else {
         districtHudHideAt = 0;
@@ -2511,7 +2525,7 @@ function updateMusicTrack(time) {
 
 function setMusicEnabled(enabled) {
   musicEnabled = enabled;
-  musicToggle.textContent = `Music: ${musicEnabled ? "On" : "Off"}`;
+  musicToggle.textContent = t(`Music: ${musicEnabled ? "On" : "Off"}`);
   musicToggle.setAttribute("aria-pressed", String(musicEnabled));
   musicToggle.setAttribute("aria-label", `${musicEnabled ? "Pause" : "Play"} music`);
   if (musicEnabled && musicUnlocked) {
@@ -3606,7 +3620,7 @@ function updateWeaponHud() {
   const weapon = WEAPONS_BY_ID[loadout.selected];
   const ammo = getAmmo(loadout, loadout.selected);
   if (weaponNameEl && weapon) {
-    weaponNameEl.textContent = weapon.name;
+    weaponNameEl.textContent = t(weapon.name);
   }
   if (weaponAmmoEl && weapon && ammo) {
     if (weapon.infiniteAmmo) {
@@ -3624,23 +3638,23 @@ function updateWeaponHud() {
       weaponReloadBarEl.classList.add("active");
       const pct = Math.min(100, (reloadState.elapsed / Math.max(0.01, reloadState.duration)) * 100);
       weaponReloadFillEl.style.width = `${pct.toFixed(1)}%`;
-      if (weaponStatusEl) weaponStatusEl.textContent = "RELOADING...";
+      if (weaponStatusEl) weaponStatusEl.textContent = t("RELOADING...");
     } else {
       weaponReloadBarEl.classList.remove("active");
       weaponReloadFillEl.style.width = "0%";
       if (weaponStatusEl) {
         if (player.isInVehicle) {
           if (player.isDriveByVehicle) {
-            weaponStatusEl.textContent = isDriveByWeapon(loadout.selected)
+            weaponStatusEl.textContent = t(isDriveByWeapon(loadout.selected)
               ? "DRIVE-BY READY"
-              : "USE PISTOL / MAGNUM / SMG";
+              : "USE PISTOL / MAGNUM / SMG");
           } else {
-            weaponStatusEl.textContent = "EXIT CAR TO SHOOT";
+            weaponStatusEl.textContent = t("EXIT CAR TO SHOOT");
           }
         } else if (player.isSwimming) {
-          weaponStatusEl.textContent = "SWIMMING";
+          weaponStatusEl.textContent = t("SWIMMING");
         } else if (weapon && !weapon.infiniteAmmo && ammo && ammo.mag === 0 && ammo.reserve === 0) {
-          weaponStatusEl.textContent = "OUT OF AMMO";
+          weaponStatusEl.textContent = t("OUT OF AMMO");
         } else {
           weaponStatusEl.textContent = "";
         }
@@ -4164,8 +4178,8 @@ if (isTouchDevice) {
   }
 
   function setGyroStatus(message) {
-    if (mobileGyroStatus) mobileGyroStatus.textContent = message;
-    mobileGyroButton.title = message;
+    if (mobileGyroStatus) mobileGyroStatus.textContent = t(message);
+    mobileGyroButton.title = t(message);
   }
 
   mobileGyroButton.addEventListener("click", async () => {
@@ -4178,10 +4192,10 @@ if (isTouchDevice) {
         clearTimeout(gyroAvailabilityTimer);
         gyroAvailabilityTimer = null;
       }
-      mobileGyroButton.textContent = "Gyro off";
+      mobileGyroButton.textContent = t("Gyro off");
       mobileGyroCalibrateButton.disabled = true;
       mobileGyroButton.setAttribute("aria-pressed", "false");
-      mobileGyroButton.setAttribute("aria-label", "Enable gyro camera");
+      mobileGyroButton.setAttribute("aria-label", t("Enable gyro camera"));
       setGyroStatus("Gyro camera off");
       return;
     }
@@ -4208,10 +4222,10 @@ if (isTouchDevice) {
     renderer.isOrbiting = true;
     lastGyroOrientation = null;
     window.addEventListener("deviceorientation", handleGyroOrientation);
-    mobileGyroButton.textContent = "Gyro on";
+    mobileGyroButton.textContent = t("Gyro on");
     mobileGyroCalibrateButton.disabled = false;
     mobileGyroButton.setAttribute("aria-pressed", "true");
-    mobileGyroButton.setAttribute("aria-label", "Disable gyro camera");
+    mobileGyroButton.setAttribute("aria-label", t("Disable gyro camera"));
     setGyroStatus("Waiting for motion sensor...");
     gyroAvailabilityTimer = setTimeout(() => {
       gyroAvailabilityTimer = null;
@@ -4880,6 +4894,8 @@ function tick(now) {
     }
   }
 
+  worldVehicles.updateYachtWakes(dt);
+
   // Record dual rear-tire skidmarks for the driven vehicle
   if (activeVehicle) {
     skidmarks.recordVehicle(activeVehicle, input, dt);
@@ -4947,9 +4963,9 @@ function tick(now) {
   const foamCar = !paintGarage?.active && getFoamVehicle();
   if (mobilePaintButton) {
     mobilePaintButton.hidden = !garageVehicle && !foamCar || !!activeVehicle?.washLeft;
-    const label = foamCar ? `REPAIR $${FOAM_PRICE}` : "PAINT";
+    const label = t(foamCar ? `REPAIR $${FOAM_PRICE}` : "PAINT");
     if (mobilePaintButton.textContent !== label) {
-      mobilePaintButton.textContent = label;
+      mobilePaintButton.textContent = t(label);
       mobilePaintButton.setAttribute("aria-label", label);
     }
   }
@@ -4957,7 +4973,7 @@ function tick(now) {
   if (mobileOwnershipButton) {
     mobileOwnershipButton.hidden = !authoredSpot;
     if (authoredSpot) {
-      mobileOwnershipButton.textContent = authoredSpot.mode === "customs" ? "CUSTOMS" : authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE";
+      mobileOwnershipButton.textContent = t(authoredSpot.mode === "customs" ? "CUSTOMS" : authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE");
       mobileOwnershipButton.setAttribute("aria-label", authoredSpot.spot.label);
     }
   }
@@ -5021,8 +5037,8 @@ function tick(now) {
         sideNpcId = npc.id;
       }
     } else if (ambient && !near && !authoredSpot) {
-      text = isTouchDevice ? `TALK: ${npcLabelForPreset(ambient.presetId)}`
-        : `E to talk: ${npcLabelForPreset(ambient.presetId)}`;
+      text = isTouchDevice ? `TALK: ${t(npcLabelForPreset(ambient.presetId))}`
+        : `E to talk: ${t(npcLabelForPreset(ambient.presetId))}`;
       mobileLabel = "TALK";
       if (!isTouchDevice && isSidePromptNpc(ambient)) {
         sideNpcPos = getOutdoorNpcWorldPos(ambient);
@@ -5059,18 +5075,18 @@ function tick(now) {
         if (!mobileActionButton.firstElementChild) {
           const action = document.createElement("span");
           const name = document.createElement("span");
-          action.textContent = "ENTER";
+          action.textContent = t("ENTER");
           name.className = "mobile-action-vehicle-name";
           mobileActionButton.replaceChildren(action, name);
         }
         mobileActionButton.lastElementChild.textContent = getVehicleShortName(nearby);
       } else {
-        mobileActionButton.textContent = mobileLabel;
+        mobileActionButton.textContent = t(mobileLabel);
       }
-      mobileActionButton.setAttribute("aria-label", text);
+      mobileActionButton.setAttribute("aria-label", text?.split(" • ").map(segment => t(segment)).join(" • ") ?? "");
     } else if (isTouchDevice) {
-      mobileActionButton.textContent = player.isInVehicle ? "EXIT" : "ENTER";
-      mobileActionButton.setAttribute("aria-label", player.isInVehicle ? "Exit vehicle" : "Enter nearby vehicle");
+      mobileActionButton.textContent = t(player.isInVehicle ? "EXIT" : "ENTER");
+      mobileActionButton.setAttribute("aria-label", t(player.isInVehicle ? "Exit vehicle" : "Enter nearby vehicle"));
     }
   }
 

@@ -3,6 +3,15 @@
 // comment upvotes; admins also get a status picker and delete.
 import { API_URL, getToken } from "./game3d/auth.js";
 
+import { ENTRY_LOCALES, entryLanguage, entryTranslator, entryUrl, translateEntryPage } from "./shared/entry-i18n.js";
+
+const language = entryLanguage();
+const t = entryTranslator("features", language);
+translateEntryPage(t, language);
+for (const link of document.querySelectorAll(".topbar a[href]")) {
+  link.href = entryUrl(link.getAttribute("href"), language);
+}
+
 const STATUSES = ["Request", "Working on it", "Added partially", "Finished", "Rejected"];
 const COMMENT_PREVIEW = 5;
 
@@ -41,7 +50,12 @@ async function api(path, options = {}) {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const e = new Error(body.message || "Something went wrong.");
+    const field = ({
+      "Title needs at least 3 characters.": "tooShort",
+      "Details are required.": "noDetails",
+      "Comment text required.": "noComment",
+    })[body.message];
+    const e = new Error((language === "en" && body.message) || t(field || body.error) || t("generic"));
     e.status = res.status;
     throw e;
   }
@@ -50,8 +64,8 @@ async function api(path, options = {}) {
 
 function requireLogin() {
   if (me) return true;
-  showToast("Log in first — taking you there.");
-  setTimeout(() => { location.href = "landing.html"; }, 700);
+  showToast(t("loginFirst"));
+  setTimeout(() => { location.href = entryUrl("landing.html", language); }, 700);
   return false;
 }
 
@@ -75,12 +89,12 @@ async function fetchFeatures() {
   try {
     renderFeatures(await api(`/features?${params}`));
   } catch {
-    featuresList.replaceChildren(el("div", "empty-state", "Failed to load requests."));
+    featuresList.replaceChildren(el("div", "empty-state", t("loadFailed")));
   }
 }
 
 function avatarNode(author) {
-  const name = author?.username || "Anonymous";
+  const name = author?.username || t("anonymous");
   const url = author?.avatar;
   if (url && (/^\//.test(url) || /^https?:\/\//.test(url))) {
     const img = el("img", "avatar");
@@ -95,7 +109,7 @@ function avatarNode(author) {
 function authorMeta(author, date) {
   const wrap = el("span", "feature-meta author-meta");
   wrap.append(avatarNode(author), document.createTextNode(
-    `${author?.username || "Anonymous"} • ${new Date(date).toLocaleDateString()}`));
+    `${author?.username || t("anonymous")} • ${new Date(date).toLocaleDateString(ENTRY_LOCALES[language])}`));
   return wrap;
 }
 
@@ -105,7 +119,7 @@ function commentNode(feature, comment) {
   header.append(authorMeta(comment.createdBy, comment.createdDate));
   const vote = el("button", `comment-upvote${comment.upvotedByMe ? " voted" : ""}`, `▲ ${comment.upvotes || 0}`);
   vote.type = "button";
-  vote.title = "Upvote comment";
+  vote.title = t("upvoteComment");
   vote.addEventListener("click", async () => {
     if (!requireLogin()) return;
     try {
@@ -125,22 +139,22 @@ function cardNode(feature, keepCommentsOpen = false) {
   const header = el("div", "feature-header");
   const headLeft = el("div");
   const meta = el("div", "feature-meta");
-  meta.append(el("span", `badge category-${feature.category}`, feature.category));
+  meta.append(el("span", `badge category-${feature.category}`, t(feature.category) || feature.category));
   const status = el("span", `status-text status-${feature.status.split(" ")[0]}`);
-  status.append(el("span", "status-pill"), document.createTextNode(feature.status));
+  status.append(el("span", "status-pill"), document.createTextNode(t(feature.status) || feature.status));
   meta.append(status);
   headLeft.append(meta, el("h3", "feature-title", feature.title));
   header.append(headLeft);
   if (me?.role === "admin") {
     const del = el("button", "delete-feature-btn", "🗑");
     del.type = "button";
-    del.title = "Delete feature request";
+    del.title = t("deleteTitle");
     del.addEventListener("click", async () => {
-      if (!confirm("Delete this feature request? This cannot be undone.")) return;
+      if (!confirm(t("deleteConfirm"))) return;
       try {
         await api(`/features/${feature.id}`, { method: "DELETE" });
         card.remove();
-        showToast("Request deleted.");
+        showToast(t("deleted"));
       } catch (e) { showToast(e.message); }
     });
     header.append(del);
@@ -153,7 +167,7 @@ function cardNode(feature, keepCommentsOpen = false) {
     for (const c of comments.slice(0, COMMENT_PREVIEW)) commentsSection.append(commentNode(feature, c));
     if (comments.length > COMMENT_PREVIEW) {
       const more = el("button", "comment-more toggle-comments-btn",
-        `Show all ${comments.length} comments`);
+        t("showAll", { count: comments.length }));
       more.type = "button";
       more.addEventListener("click", () => {
         commentsSection.replaceChildren(...comments.map((c) => commentNode(feature, c)));
@@ -161,7 +175,7 @@ function cardNode(feature, keepCommentsOpen = false) {
       commentsSection.append(more);
     }
   } else {
-    commentsSection.append(el("div", "no-comments", "No comments yet."));
+    commentsSection.append(el("div", "no-comments", t("noComments")));
   }
   if (keepCommentsOpen || comments.length > 0) commentsSection.classList.add("visible");
 
@@ -169,20 +183,21 @@ function cardNode(feature, keepCommentsOpen = false) {
   const left = el("span", "feature-meta author-meta");
   left.append(authorMeta(feature.createdBy, feature.createdDate),
     document.createTextNode("•"));
-  const toggle = el("button", "toggle-comments-btn", `${comments.length} comments`);
+  const toggle = el("button", "toggle-comments-btn", t(comments.length === 1 ? "oneComment" : "manyComments", { count: comments.length }));
   toggle.type = "button";
   toggle.addEventListener("click", () => commentsSection.classList.toggle("visible"));
   left.append(toggle);
 
   const upvote = el("button", `upvote-btn${feature.upvotedByMe ? " voted" : ""}`);
   upvote.type = "button";
+  upvote.title = t("upvoteRequest");
   upvote.append(el("span", "", "▲"), el("span", "", String(feature.amountOfUpvotes || 0)));
   upvote.addEventListener("click", async () => {
     if (!requireLogin()) return;
     try {
       const updated = await api(`/features/${feature.id}/upvote`, { method: "POST" });
       replaceCard(updated, commentsSection.classList.contains("visible"));
-      showToast(updated.upvotedByMe ? "Upvoted!" : "Upvote removed.");
+      showToast(updated.upvotedByMe ? t("upvoted") : t("voteRemoved"));
     } catch (e) { showToast(e.message); }
   });
   footer.append(left, upvote);
@@ -190,10 +205,10 @@ function cardNode(feature, keepCommentsOpen = false) {
 
   if (me?.role === "admin") {
     const row = el("div", "admin-row");
-    row.append(document.createTextNode("Status:"));
+    row.append(document.createTextNode(t("statusLine", { status: "" }).trim()));
     const select = el("select");
     for (const s of STATUSES) {
-      const opt = el("option", "", s);
+      const opt = el("option", "", t(s));
       opt.value = s;
       opt.selected = s === feature.status;
       select.append(opt);
@@ -204,7 +219,7 @@ function cardNode(feature, keepCommentsOpen = false) {
           method: "PATCH", body: JSON.stringify({ status: select.value }),
         });
         replaceCard(updated, commentsSection.classList.contains("visible"));
-        showToast(`Status: ${updated.status}`);
+        showToast(t("statusLine", { status: t(updated.status) || updated.status }));
       } catch (e) { showToast(e.message); select.value = feature.status; }
     });
     row.append(select);
@@ -214,13 +229,13 @@ function cardNode(feature, keepCommentsOpen = false) {
   card.append(commentsSection);
 
   const form = el("form", "add-comment-form");
-  const label = el("label", "", "Add comment?");
+  const label = el("label", "", t("commentLabel"));
   const input = el("input");
   input.type = "text";
   input.maxLength = 1000;
-  input.placeholder = "Write a comment...";
+  input.placeholder = t("commentPlaceholder");
   input.required = true;
-  const post = el("button", "primary-btn", "Post");
+  const post = el("button", "primary-btn", t("post"));
   post.type = "submit";
   form.append(label, input, post);
   form.addEventListener("submit", async (e) => {
@@ -232,7 +247,7 @@ function cardNode(feature, keepCommentsOpen = false) {
         method: "POST", body: JSON.stringify({ text: input.value }),
       });
       replaceCard(updated, true);
-      showToast("Comment posted!");
+      showToast(t("posted"));
     } catch (err) {
       showToast(err.message);
       post.disabled = false;
@@ -250,7 +265,7 @@ function replaceCard(feature, keepCommentsOpen) {
 function renderFeatures(features) {
   if (!features.length) {
     featuresList.replaceChildren(el("div", "empty-state",
-      "No requests found matching your criteria. Be the first to add one!"));
+      t("empty")));
     return;
   }
   featuresList.replaceChildren(...features.map((f) => cardNode(f)));
@@ -287,7 +302,7 @@ document.getElementById("featureForm").addEventListener("submit", async (e) => {
         textContent: document.getElementById("contentInput").value,
       }),
     });
-    showToast("Request submitted successfully!");
+    showToast(t("submitted"));
     e.target.reset();
     formContainer.style.display = "none";
     openBtn.style.display = "";

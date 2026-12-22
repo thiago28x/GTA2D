@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 /**
  * Fullscreen island map (M key): literal top-down render of the actual
  * island (orthographic overview camera in renderer.js), with traffic /
@@ -64,14 +65,14 @@ export class IslandMap {
     titleEl.style.cssText =
       "position:absolute;top:14px;left:16px;color:#fff;font-weight:800;font-size:22px;" +
       "text-shadow:0 2px 8px rgba(0,0,0,.55)";
-    titleEl.textContent = title || "Island Map";
+    titleEl.textContent = title || t("Island Map");
     root.appendChild(titleEl);
 
     const hint = document.createElement("div");
     hint.style.cssText =
       "position:absolute;bottom:14px;left:16px;color:#fff;font-size:13px;font-weight:600;" +
       "text-shadow:0 1px 6px rgba(0,0,0,.7)";
-    hint.textContent = "Pick a pin to route / Drag to pan / Scroll to zoom / M or Esc to close";
+    hint.textContent = t("Pick a pin to route / Drag to pan / Scroll to zoom / M or Esc to close");
     root.appendChild(hint);
 
     const controls = document.createElement("div");
@@ -81,7 +82,7 @@ export class IslandMap {
     const makeButton = (label, color = "#fff") => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = label;
+      button.textContent = t(label);
       button.style.cssText =
         "padding:6px 9px;border-radius:7px;border:1px solid;background:rgba(10,18,28,.84);" +
         "cursor:pointer;pointer-events:auto;font-weight:700;color:" + color;
@@ -116,7 +117,7 @@ export class IslandMap {
     const close = document.createElement("button");
     close.type = "button";
     close.textContent = "✕";
-    close.setAttribute("aria-label", "Close map");
+    close.setAttribute("aria-label", t("Close map"));
     close.style.cssText =
       "position:absolute;top:12px;right:14px;width:40px;height:40px;border-radius:10px;" +
       "border:1px solid rgba(255,255,255,.5);background:rgba(10,18,28,.75);color:#fff;" +
@@ -233,9 +234,9 @@ export class IslandMap {
     drawRoadApproach(ctx, this.project, route, waypoint ?? objective, color);
     this.clearRoute.hidden = this.routeStatus.hidden = !waypoint;
     if (waypoint) {
-      const status = !route ? "No drivable route to " + waypoint.name
+      const status = t(!route ? "No drivable route to " + waypoint.name
         : hasRoadApproach(route, waypoint) ? "Drive near " + waypoint.name + " · Continue on foot"
-        : "Route to " + waypoint.name;
+        : "Route to " + waypoint.name);
       if (this.routeStatus.textContent !== status) this.routeStatus.textContent = status;
     }
     this._hits.length = 0;

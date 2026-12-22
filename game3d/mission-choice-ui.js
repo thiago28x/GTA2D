@@ -1,3 +1,4 @@
+import { gameText as t } from "./game-ui-locale.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
 import { portraitElement } from "./npc-ui.js";
 
@@ -92,7 +93,7 @@ export function createMissionChoiceUI({ send }) {
     clearTimeout(retryTimer);
     pending = "";
     for (const button of buttons) button.disabled = false;
-    status.textContent = message;
+    status.textContent = t(t(message));
   }
 
   function choose(event, optionId, renderedKey) {
@@ -100,12 +101,12 @@ export function createMissionChoiceUI({ send }) {
     if (!current || current.key !== renderedKey || panel.hidden || pending) return;
     const { missionId, stepId } = current;
     if (!send({ missionId, stepId, optionId })) {
-      status.textContent = "Not connected. Try again.";
+      status.textContent = t("Not connected. Try again.");
       return;
     }
     pending = renderedKey;
     for (const button of buttons) button.disabled = true;
-    status.textContent = "Waiting for confirmation…";
+    status.textContent = t("Waiting for confirmation…");
     retryTimer = setTimeout(() => allowRetry("No confirmation yet. Try again."), 2200);
   }
 
@@ -129,13 +130,13 @@ export function createMissionChoiceUI({ send }) {
     dismissed = "";
     rendered = key;
     allowRetry();
-    kicker.textContent = giver?.name ? giver.name + " / Mission choice" : "Mission choice";
-    title.textContent = label;
+    kicker.textContent = giver?.name ? giver.name + " / " + t("Mission choice") : t("Mission choice");
+    title.textContent = t(label);
     portrait.replaceChildren(...(giver ? [portraitElement(giver)] : []));
     buttons = options.map(({ id, label: optionLabel }) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = optionLabel;
+      button.textContent = t(optionLabel);
       button.addEventListener("click", (event) => choose(event, id, key));
       // Leave native activation intact; prevent focused Space from also making
       // the player jump or brake. Never capture keys outside these buttons.

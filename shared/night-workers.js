@@ -50,6 +50,31 @@ export function isShadyNightPreset(presetId) {
 }
 
 /**
+ * Fun street names assigned to spawned night-worker NPCs so players can
+ * immediately tell who they are in chat/reaction bubbles.
+ */
+export const NIGHT_WORKER_NAMES = Object.freeze([
+  "Kandy",
+  "Cherry",
+  "Peaches",
+  "Bambi",
+  "Cinnamon",
+  "Angel",
+  "Luna",
+  "Roxy",
+  "Diamond",
+  "Lola",
+  "Trixie",
+  "Velvet",
+  "Sienna",
+  "Scarlet",
+  "Sugar",
+  "Misty",
+  "Jade",
+  "Ruby",
+]);
+
+/**
  * Glam / fashion girl presets that always carry a purse (`handbagColor`)
  * and wear a dress or mini-skirt.
  */
@@ -340,6 +365,7 @@ export function createNightWorkerLineEmitter(room) {
           type: S2C.PLAYER_EVENT,
           event: NIGHT_WORKER_LINE_EVENT,
           npcId: item.npc.id,
+          name: item.npc.displayName || undefined,
           presetId: item.npc.presetId,
           kind: item.kind,
           text: item.text,

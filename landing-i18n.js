@@ -12,6 +12,16 @@
       docTitle: "Turbo Vice — Péssimas ideias, ótimas fugas",
       metaDesc: "Turbo Vice é um sandbox de crime grátis no navegador. Conheça o bando de Vice Key, roube um carro pra fuga e tome péssimas decisões com os amigos.",
       heroAlt: "Gameplay de Turbo Vice: cidade costeira em pixel art, ruas, casas e carros",
+      portraitJake: "Retrato de Jake Driftwood com camisa rosa estampada, contra um pôr do sol rosa-neon",
+      portraitLuana: "Retrato de Luana Carrera com cabelo escuro ondulado e blusa vermelha, contra um pôr do sol tropical",
+      portraitTravis: "Retrato de Travis Hazmat em estilo de quadrinhos",
+      portraitRedban: "Retrato de Redban Sunburn, de barba grisalha e chapéu de palha, apontando para a câmera",
+      portraitCarl: "Retrato de Carl Tinfoil, assustado, de boné camuflado e camiseta tie-dye",
+      portraitBobby: "Retrato de Bobby Coldchain, de jaqueta roxa e correntes douradas, ajeitando a gola",
+      portraitDre: "Retrato de Dre Kingpin com tranças, braços cruzados e óculos escuros sobre a cabeça",
+      portraitBia: "Retrato de Bia Gloss com cabelos pretos e top rosa de paetês, com a mão no cabelo",
+      portraitRoxie: "Retrato de Roxie Glitter com cabelo ondulado, joias douradas e top verde-água",
+      portraitRaul: "Retrato de Raul Blaze de terno preto, ajustando as abotoaduras",
       navLogout: "Sair",
       navChangeCharacter: "Mudar personagem",
       navLogin: "Entrar",
@@ -107,6 +117,36 @@
       cannotReach: "Não foi possível falar com o servidor.",
       signingGoogle: "Entrando com o Google...",
       googleFailed: "Falha no login com Google",
+      gallery: "Capturas de tela de Turbo Vice",
+      carousel: "carrossel",
+      heroPrevious: "Captura anterior",
+      heroNext: "Próxima captura",
+      heroChoose: "Escolha uma captura de tela",
+      heroCaption1: "Fuga ao pôr do sol · Ponte costeira",
+      heroCaption2: "Pay 'n Spray · Sem perguntas",
+      heroCaption3: "Vice Key · Voo pela costa",
+      heroCaption4: "Casa de palafita do Jake · Turno da noite",
+      heroThumb1: "Ver captura 1: Fuga ao pôr do sol",
+      heroThumb2: "Ver captura 2: Pay 'n Spray",
+      heroThumb3: "Ver captura 3: Voo pela costa",
+      heroThumb4: "Ver captura 4: Casa de palafita do Jake",
+      heroShot1: "Um Linguini Countash vermelho cruza a ponte costeira ao pôr do sol, com a roda-gigante ao fundo",
+      heroShot2: "Um Linguini Countash rosa em frente à garagem iluminada da Pay 'n Spray à noite",
+      heroShot3: "Um hidroavião sobrevoa a cidade costeira, suas ruas e a roda-gigante do píer",
+      heroShot4: "Cena noturna do lado de fora da casa de palafita de Jake Driftwood",
+      language: "Idioma",
+      authError_invalid_email: "E-mail inválido.",
+      authError_invalid_password: "A senha precisa ter de 8 a 128 caracteres.",
+      authError_invalid_username: "Use de 3 a 20 letras, números ou _ no nome de usuário.",
+      authError_reserved_username: "Esse nome pertence a um personagem da história. Escolha outro.",
+      authError_username_taken: "Esse nome de usuário já está em uso.",
+      authError_signup_failed: "Não foi possível criar a conta. Confira os dados e tente novamente.",
+      authError_invalid_credentials: "E-mail ou senha inválidos.",
+      authError_google_auth_disabled: "O login com Google não está disponível.",
+      authError_email_not_verified: "Verifique seu e-mail do Google para vincular esta conta.",
+      authError_rate_limited: "Muitas tentativas. Tente novamente daqui a pouco.",
+      testUser: "Criar usuário de teste",
+      creatingTest: "Criando usuário de teste {name}…",
       ranks: {
         "Petty Thug": "Ladrãozinho",
         "Street Punk": "Punk de Rua",
@@ -121,6 +161,16 @@
       docTitle: "Turbo Vice — Malas ideas, grandes huidas",
       metaDesc: "Turbo Vice es un sandbox criminal gratis en el navegador. Conoce a la banda de Vice Key, roba un auto para escapar y toma malas decisiones con tus amigos.",
       heroAlt: "Gameplay de Turbo Vice: pueblo costero en pixel art, calles, casas y autos",
+      portraitJake: "Retrato de Jake Driftwood con una camisa rosa estampada y un atardecer rosa neón al fondo",
+      portraitLuana: "Retrato de Luana Carrera con pelo oscuro y ondulado y camiseta roja, con un atardecer tropical al fondo",
+      portraitTravis: "Retrato de Travis Hazmat al estilo de cómic",
+      portraitRedban: "Retrato de Redban Sunburn con barba canosa y sombrero de paja, señalando a cámara",
+      portraitCarl: "Retrato de Carl Tinfoil, alarmado, con gorra de camuflaje y camiseta multicolor",
+      portraitBobby: "Retrato de Bobby Coldchain con chaqueta morada y cadenas doradas, ajustándose el cuello",
+      portraitDre: "Retrato de Dre Kingpin con trenzas, brazos cruzados y gafas de sol sobre la cabeza",
+      portraitBia: "Retrato de Bia Gloss con pelo negro y top rosa de lentejuelas, con una mano en el pelo",
+      portraitRoxie: "Retrato de Roxie Glitter con pelo ondulado, joyas doradas y top verde agua",
+      portraitRaul: "Retrato de Raul Blaze con traje negro, ajustándose los gemelos",
       navLogout: "Salir",
       navChangeCharacter: "Cambiar personaje",
       navLogin: "Iniciar sesión",
@@ -216,6 +266,36 @@
       cannotReach: "No se pudo contactar el servidor.",
       signingGoogle: "Iniciando sesión con Google...",
       googleFailed: "Falló el inicio con Google",
+      gallery: "Capturas de Turbo Vice",
+      carousel: "carrusel",
+      heroPrevious: "Captura anterior",
+      heroNext: "Siguiente captura",
+      heroChoose: "Elige una captura",
+      heroCaption1: "Huida al atardecer · Puente costero",
+      heroCaption2: "Pay 'n Spray · Sin preguntas",
+      heroCaption3: "Vice Key · Vuelo sobre la costa",
+      heroCaption4: "Casa sobre pilotes de Jake · Turno de noche",
+      heroThumb1: "Ver captura 1: Huida al atardecer",
+      heroThumb2: "Ver captura 2: Pay 'n Spray",
+      heroThumb3: "Ver captura 3: Vuelo sobre la costa",
+      heroThumb4: "Ver captura 4: Casa sobre pilotes de Jake",
+      heroShot1: "Un Linguini Countash rojo cruza el puente costero al atardecer, con la noria al fondo",
+      heroShot2: "Un Linguini Countash rosa frente al taller iluminado de Pay 'n Spray de noche",
+      heroShot3: "Un hidroavión vuela sobre la ciudad costera, sus calles y la noria del muelle",
+      heroShot4: "Escena nocturna frente a la casa sobre pilotes de Jake Driftwood",
+      language: "Idioma",
+      authError_invalid_email: "Correo electrónico no válido.",
+      authError_invalid_password: "La contraseña debe tener entre 8 y 128 caracteres.",
+      authError_invalid_username: "Usa de 3 a 20 letras, números o _ en el nombre de usuario.",
+      authError_reserved_username: "Ese nombre pertenece a un personaje de la historia. Elige otro.",
+      authError_username_taken: "Ese nombre de usuario ya está en uso.",
+      authError_signup_failed: "No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo.",
+      authError_invalid_credentials: "Correo o contraseña incorrectos.",
+      authError_google_auth_disabled: "El inicio de sesión con Google no está disponible.",
+      authError_email_not_verified: "Verifica tu correo de Google para vincular esta cuenta.",
+      authError_rate_limited: "Demasiados intentos. Vuelve a intentarlo en un momento.",
+      testUser: "Crear usuario de prueba",
+      creatingTest: "Creando el usuario de prueba {name}…",
       ranks: {
         "Petty Thug": "Ladronzuelo",
         "Street Punk": "Punk Callejero",
@@ -292,6 +372,10 @@
       var v = dict[el.getAttribute("data-i18n-aria")];
       if (v) el.setAttribute("aria-label", v);
     });
+    document.querySelectorAll("[data-i18n-roledescription]").forEach(function (el) {
+      var v = dict[el.getAttribute("data-i18n-roledescription")];
+      if (v) el.setAttribute("aria-roledescription", v);
+    });
     document.querySelectorAll("[data-i18n-alt]").forEach(function (el) {
       var v = dict[el.getAttribute("data-i18n-alt")];
       if (v) el.setAttribute("alt", v);
@@ -310,7 +394,7 @@
       if (!next) return;
       try { localStorage.setItem(SAVED_KEY, next); } catch (e) { /* ignore */ }
       var url = new URL(location.href);
-      url.searchParams.delete("lang");
+      url.searchParams.set("lang", next === "pt" ? "pt-BR" : next);
       location.href = url.toString();
     }
   };

@@ -757,6 +757,13 @@
       white-space: nowrap;
     }
 
+    :is(html[lang="pt-BR"], html[lang="es"]) body.th-game .settings-tab {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.12;
+      padding-inline: 8px;
+    }
+
     .settings-tab[aria-selected="true"] {
       color: #f6c667;
       background: rgba(246, 198, 103, 0.1);
@@ -2499,14 +2506,16 @@
 
   <script src="attribution.js"></script>
   <script type="module">
-    // Match production nginx’s versioned cache path for the whole module graph.
-    import { setLoadProgress, finishLoading, showLoadError } from "/v4/game3d/loading.js";
-    import { requireAuth } from "/v4/game3d/auth.js";
-    import { fetchRegionMap } from "/v4/shared/island-map-schema.js";
-    import { DEFAULT_REGION_ID, getRegion } from "/v4/shared/regions.js";
-    import { prepareDevResume } from "/v4/game3d/dev-resume.js";
-    import { DOCKSIDE_SESSION, loadDocksideProfile } from "/v4/game3d/dockside-phone.js";
+    import { GAME_LANGUAGE, gameText, translateGameMarkup } from "./game3d/game-ui-locale.js";
+    import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
+    import { requireAuth } from "./game3d/auth.js";
+    import { fetchRegionMap } from "./shared/island-map-schema.js";
+    import { DEFAULT_REGION_ID, getRegion } from "./shared/regions.js";
+    import { prepareDevResume } from "./game3d/dev-resume.js";
+    import { DOCKSIDE_SESSION, loadDocksideProfile } from "./game3d/dockside-phone.js";
 
+    document.documentElement.lang = GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE;
+    translateGameMarkup(document.body);
     try {
       setLoadProgress(8, "Authenticating...");
       const params = new URLSearchParams(location.search);
@@ -2547,7 +2556,7 @@
       window.__DEV_RESUME__ = resume;
       window.__GAME_ACTIVE_REGION_ID__ = regionId;
       const mapName = regionId === DEFAULT_REGION_ID ? "Vice Keys" : getRegion(regionId)?.name;
-      if (mapName) document.title = "Turbo Vice - Map: " + mapName;
+      if (mapName) document.title = gameText("Turbo Vice - Map: " + mapName);
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");

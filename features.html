@@ -114,70 +114,70 @@ textarea { min-height: 110px; resize: vertical; }
     <a href="landing.html" class="logo display">Turbo <span>Vice</span></a>
     <div class="topbar-right">
       <span id="whoami"></span>
-      <a class="nav-link" href="lobby.html">▶ Play</a>
-      <a class="nav-link" id="loginLink" href="landing.html" hidden>Log in</a>
+      <a class="nav-link" href="lobby.html" data-entry-text="play">▶ Play</a>
+      <a class="nav-link" id="loginLink" href="landing.html" hidden data-entry-text="login">Log in</a>
     </div>
   </div>
 </header>
 
 <main class="wrap">
   <div class="page-header">
-    <h1 class="display">Request a New Feature</h1>
-    <p>Choose the future of Turbo Vice. Request features, report bugs, vote on ideas.</p>
+    <h1 class="display" data-entry-text="heading">Request a New Feature</h1>
+    <p data-entry-text="intro">Choose the future of Turbo Vice. Request features, report bugs, vote on ideas.</p>
   </div>
 
   <div class="controls">
     <div class="filters">
-      <select id="sortFilter" aria-label="Sort">
-        <option value="newest">Newest First</option>
-        <option value="popular">Most Popular</option>
+      <select id="sortFilter" aria-label="Sort" data-entry-aria="sort">
+        <option value="newest" data-entry-text="newest">Newest First</option>
+        <option value="popular" data-entry-text="popular">Most Popular</option>
       </select>
-      <select id="categoryFilter" aria-label="Category">
-        <option value="">All Categories</option>
-        <option value="feature">Features</option>
-        <option value="bug">Bugs</option>
-        <option value="QoL">Quality of Life</option>
+      <select id="categoryFilter" aria-label="Category" data-entry-aria="category">
+        <option value="" data-entry-text="allCats">All Categories</option>
+        <option value="feature" data-entry-text="features">Features</option>
+        <option value="bug" data-entry-text="bugs">Bugs</option>
+        <option value="QoL" data-entry-text="quality">Quality of Life</option>
       </select>
-      <select id="statusFilter" aria-label="Status">
-        <option value="">All Statuses</option>
-        <option value="Request">Request</option>
-        <option value="Working on it">Working on it</option>
-        <option value="Added partially">Added partially</option>
-        <option value="Finished">Finished</option>
-        <option value="Rejected">Rejected</option>
+      <select id="statusFilter" aria-label="Status" data-entry-aria="status">
+        <option value="" data-entry-text="allStatuses">All Statuses</option>
+        <option value="Request" data-entry-text="Request">Request</option>
+        <option value="Working on it" data-entry-text="Working on it">Working on it</option>
+        <option value="Added partially" data-entry-text="Added partially">Added partially</option>
+        <option value="Finished" data-entry-text="Finished">Finished</option>
+        <option value="Rejected" data-entry-text="Rejected">Rejected</option>
       </select>
     </div>
-    <button class="primary-btn" id="openRequestBtn" type="button">+ New Request</button>
+    <button class="primary-btn" id="openRequestBtn" type="button" data-entry-text="new">+ New Request</button>
   </div>
 
   <div id="requestFormContainer">
-    <h2>Submit a Request</h2>
+    <h2 data-entry-text="submitHeading">Submit a Request</h2>
     <form id="featureForm">
       <div class="form-group">
-        <label for="titleInput">Title</label>
-        <input type="text" id="titleInput" maxlength="120" placeholder="Short summary of your request" required>
+        <label for="titleInput" data-entry-text="title">Title</label>
+        <input type="text" id="titleInput" maxlength="120" data-entry-placeholder="titlePlaceholder" placeholder="Short summary of your request" required>
       </div>
       <div class="form-group">
-        <label for="categoryInput">Category</label>
+        <label for="categoryInput" data-entry-text="category">Category</label>
         <select id="categoryInput" required>
-          <option value="feature">Feature</option>
-          <option value="bug">Bug Report</option>
-          <option value="QoL">Quality of Life improvement</option>
+          <option value="feature" data-entry-text="feature">Feature</option>
+          <option value="bug" data-entry-text="bug">Bug Report</option>
+          <option value="QoL" data-entry-text="QoL">Quality of Life improvement</option>
         </select>
       </div>
       <div class="form-group">
-        <label for="contentInput">Details</label>
-        <textarea id="contentInput" maxlength="4000" placeholder="Describe your idea or the bug in detail..." required></textarea>
+        <label for="contentInput" data-entry-text="details">Details</label>
+        <textarea id="contentInput" maxlength="4000" data-entry-placeholder="detailsPlaceholder" placeholder="Describe your idea or the bug in detail..." required></textarea>
       </div>
       <div class="form-actions">
-        <button type="button" class="primary-btn ghost-btn" id="cancelBtn">Cancel</button>
-        <button type="submit" class="primary-btn" id="submitBtn">Submit Request</button>
+        <button type="button" class="primary-btn ghost-btn" id="cancelBtn" data-entry-text="cancel">Cancel</button>
+        <button type="submit" class="primary-btn" id="submitBtn" data-entry-text="submit">Submit Request</button>
       </div>
     </form>
   </div>
 
   <div id="featuresList" class="feature-grid">
-    <div class="empty-state">Loading requests...</div>
+    <div class="empty-state" data-entry-text="loading">Loading requests...</div>
   </div>
 </main>
 

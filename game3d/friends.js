@@ -1,3 +1,4 @@
+import { gameText as t, GAME_LANGUAGE } from "./game-ui-locale.js";
 /**
  * Friends panel: list with live presence, requests, add by username,
  * and Join (ticket into the friend's room, spawning next to them).
@@ -34,7 +35,7 @@ export function createFriendsPanel({ apiUrl, getToken }) {
   }
 
   function setStatus(text, isError = false) {
-    statusEl.textContent = text || "";
+    statusEl.textContent = t(text) || "";
     statusEl.classList.toggle("is-error", isError);
   }
 
@@ -42,7 +43,7 @@ export function createFriendsPanel({ apiUrl, getToken }) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = className;
-    btn.textContent = label;
+    btn.textContent = t(label);
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       try { await onClick(); } catch (e) { setStatus(e.message, true); btn.disabled = false; }
@@ -58,7 +59,7 @@ export function createFriendsPanel({ apiUrl, getToken }) {
     const name = document.createElement("strong");
     name.textContent = person.username;
     const sub = document.createElement("span");
-    sub.textContent = `Level ${person.level} · ${statusText}`;
+    sub.textContent = `${t(`Level ${person.level}`)} · ${t(statusText)}`;
     identity.append(name, sub);
     const row = document.createElement("div");
     row.className = "friend-actions";
@@ -70,7 +71,7 @@ export function createFriendsPanel({ apiUrl, getToken }) {
   function empty(text) {
     const el = document.createElement("div");
     el.className = "people-empty";
-    el.textContent = text;
+    el.textContent = t(text);
     return el;
   }
 
@@ -84,7 +85,7 @@ export function createFriendsPanel({ apiUrl, getToken }) {
       location.href =
         `game.html?ticket=${encodeURIComponent(res.ticket)}` +
         `&roomId=${encodeURIComponent(res.roomId)}` +
-        `&regionId=${encodeURIComponent(res.regionId)}`;
+        `&regionId=${encodeURIComponent(res.regionId)}&lang=${GAME_LANGUAGE}`;
       return;
     }
     setStatus(res.reason || "That island is full right now — you're in the queue.", true);
