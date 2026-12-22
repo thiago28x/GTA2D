@@ -215,6 +215,8 @@
 .sales-paint button { flex:1; aspect-ratio:1; max-width:42px; cursor:pointer; border:2px solid #23203a; border-radius:50%; }
 .sales-paint [aria-pressed=true] { outline:2px solid #23203a; outline-offset:2px; }
 .sales-storage { border-top:2px dashed #23203a; padding-top:14px; font-size:14px; font-weight:bold; }
+.sales-storage { display:grid; gap:var(--hud-gap,6px); }
+.sales-destination { font:inherit; color:inherit; background:#fff9e9; border:2px solid currentColor; border-radius:4px; padding:var(--hud-pad,6px); min-height:44px; max-width:100%; }
 .sales-controls .vk-garage-btn { padding:16px; font-size:18px; }
 @media(max-width:760px){
   .sales-layout { display:flex; flex-direction:column; }

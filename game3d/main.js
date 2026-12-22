@@ -41,6 +41,7 @@ import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { mountVersionBanner } from "./version-banner.js";
 import { MissionHUD } from "./mission-ui.js";
+import { propertyClient } from "./property-market.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
 import { updateNamedNpcRoutines } from "./named-npc-routine.js";
@@ -498,6 +499,24 @@ const washes = foamLocations(regionMap);
 const garageLocation = resprayGarage(regionMap);
 const authoredCustoms = extractCustomsFromMap(regionMap);
 const authoredGarages = extractGaragesFromMap(regionMap);
+// Never put private garage prompts on every home. Rights are checked again by
+// the server on each action, and active rights survive a disabled storefront.
+let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
+let housingAccessRequest = 0;
+async function refreshHomeGarageAccess() {
+  const request = ++housingAccessRequest;
+  const token = getToken();
+  if (!token || urlParams.get("offline") === "1" || !authUser?.id || authUser.isImpersonation ||
+      !authoredGarages.some(g => g.propertyId)) return;
+  try {
+    const res = await fetch(API_URL+"/api/garages/home-access", { cache:"no-store", headers:{ Authorization:"Bearer "+token } });
+    if (!res.ok) return;
+    const { propertyIds } = await res.json();
+    if (request !== housingAccessRequest || !Array.isArray(propertyIds)) return;
+    const owned = new Set(propertyIds);
+    accessibleGarages = authoredGarages.filter(g => !g.propertyId || owned.has(g.propertyId));
+  } catch { /* Reconnect, tab focus, or the next purchase retries the same read. */ }
+}
 const authoredDealerships = extractDealershipsFromMap(regionMap);
 const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
@@ -583,6 +602,8 @@ let lastUsedVehicle = null;
 setLoadProgress(70, "Spawning your character...");
 await nextFrame();
 const authUser = window.__AUTH__?.user || null;
+window.addEventListener("focus", refreshHomeGarageAccess);
+window.addEventListener("vice-housing-changed", refreshHomeGarageAccess);
 let profileMoney = authUser?.money ?? 0;
 let currentLookValue = authUser?.playerMesh || null;
 const player = new UserPlayer({
@@ -1130,6 +1151,21 @@ const npcUi = new NpcUI({
   onDialogueOpen: () => docksidePhone.closeForDialogue(),
 });
 const docksidePhone = createDocksidePhone({
+  propertyService: authUser?.id && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest && !authUser.isImpersonation
+    ? propertyClient({
+      apiUrl: API_URL, getToken, regionId: activeRegionId,
+      onPurchase({ money, heat }) {
+        if (Number.isFinite(money)) { profileMoney=money; updateProfilePanel(); }
+        const value=document.getElementById("profileHeat");
+        if (value && Number.isFinite(heat)) value.textContent=heat.toLocaleString("en-US");
+        window.dispatchEvent(new Event("vice-housing-changed"));
+      },
+      onWaypoint(p) {
+        if (p.regionId !== activeRegionId) return;
+        mapWaypoint={x:p.x,z:p.z,name:p.name};
+        docksidePhone.close();
+      },
+    }) : null,
   onNewMessage: () => {
     // Silent while an NPC dialogue is open; the offer pops after it closes.
     if (sfxVolume <= 0 || npcUi.dialogueOpen) return;
@@ -1439,6 +1475,8 @@ function applyMissionState(state, notify = false) {
       rideLine.id !== missionState?.storyReaction?.id) {
     npcUi.showRideLine(rideLine);
   }
+  if (notify && state?.chapter?.trailer?.id && state.chapter.trailer.id !== missionState?.chapter?.trailer?.id)
+    void refreshHomeGarageAccess();
   missionState = state;
   if (storyCrossing) storyCrossing.hidden = state?.chapter?.debtDue !== 0 ||
     !state?.catalog?.some((mission) => mission.id === "leave_vice_key" && mission.completed === true);
@@ -1581,6 +1619,12 @@ const net = new NetClient({
       pendingInteriorDoor = null;
       pendingInteriorExit = false;
     }
+    if (msg.inside && msg.visitId === interiorState?.visitId && msg.property &&
+        interiorState.property?.access !== msg.property.access) {
+      interiorState.property = msg.property;
+      const prefix = t(msg.property.access === "owner" ? "Your home" : "Open house tour");
+      showPickupToast(prefix + " · " + msg.property.name);
+    }
   },
   onResprayResult(msg) {
     if (msg.phase === "repair") {
@@ -1721,6 +1765,8 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    void refreshHomeGarageAccess();
+    docksidePhone.refreshProperties();
     versionBanner.observe(msg.serverRelease);
     companionUi.reset();
     worldVehicles.motionClock.reset(msg.tickRate);
@@ -2044,9 +2090,10 @@ function nearestAuthoredVehicleSpot() {
       best = { mode: "dealership", spot: d, dist };
     }
   }
-  for (const g of authoredGarages) {
+  for (const g of accessibleGarages) {
+    const radius = g.propertyId && !player.isInVehicle ? Math.min(3.5, g.radius) : g.radius;
     const dist = Math.hypot(player.x - g.x, player.z - g.z);
-    if (dist <= g.radius && (!best || dist < best.dist)) {
+    if (dist <= radius && (!best || dist < best.dist)) {
       best = { mode: "garage", spot: g, dist };
     }
   }
@@ -4658,8 +4705,8 @@ const islandMap = new IslandMap({
       if (isHomeInterior(door.type)) homes.push({ x: door.x, z: door.z, name });
       else shops.push({ x: door.x, z: door.z, name });
     }
-    for (const spot of [...authoredCustoms, ...authoredDealerships, ...authoredGarages]) {
-      shops.push({ x: spot.x, z: spot.z, name: spot.label });
+    for (const spot of [...authoredCustoms, ...authoredDealerships, ...accessibleGarages]) {
+      (spot.propertyId ? homes : shops).push({ x: spot.x, z: spot.z, name: spot.label });
     }
     if (garageLocation) {
       shops.push({ ...garageLocation.approach, name: "Pay ’n Spray" });

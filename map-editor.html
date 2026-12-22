@@ -906,6 +906,20 @@
         </div>
       </div>
     </details>
+    <details id="propertyDeedControls" class="editor-fold" data-tone="objects" hidden>
+      <summary data-icon="house">Vice Homes · property deed</summary>
+      <div class="inspector-options" style="padding:8px">
+        <strong id="deedAddress"></strong><p class="hint" id="deedDescription"></p>
+        <div class="fields" id="deedPricing">
+          <label>Cash ($)<input id="deedCash" type="number" min="1" max="10000000" step="1"></label>
+          <label>HEAT<input id="deedHeat" type="number" min="0" max="100000" step="1"></label>
+        </div>
+        <p class="hint" id="deedMarkers"></p>
+        <button type="button" id="deedPriceReset" hidden>Restore catalog price</button>
+        <button type="button" id="deedValidate">Check all deed entrances &amp; driveways</button>
+        <p class="hint" role="status" id="deedValidationResult"></p>
+      </div>
+    </details>
     <details id="garageControls" class="editor-fold" data-tone="roads" hidden>
       <summary data-icon="car-profile">Garage &amp; vehicle storage</summary>
       <div class="inspector-options" style="padding:8px;border-radius:6px;margin-bottom:8px;">
@@ -1298,6 +1312,8 @@ void refreshEditorErrors();
   <footer id="parkingSaveState" role="status"></footer>
 </dialog>
 <script type="module">
+import { isPropertyPlacement, propertyForPlacement, validPropertyPricing } from "./shared/property-catalog.js";
+import { validatePropertyPlacements } from "./shared/property-map-validation.js";
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
 import { autoClearPoles } from "./shared/pole-autoclear.js";
@@ -1850,6 +1866,7 @@ function serializeState() {
         ...(rec.accent !== undefined ? { accent: rec.accent } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
+        ...(rec.propertyPricing ? { propertyPricing: rec.propertyPricing } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
         ...(rec.dealership?.enabled ? { dealership: rec.dealership } : {}),
         ...(Array.isArray(rec.parkingSpots) ? { parkingSpots: rec.parkingSpots } : {}),
@@ -1869,6 +1886,7 @@ function serializeState() {
         ...(rec.accent !== undefined ? { accent: rec.accent } : {}),
         ...(rec.randomBuildingSeed ? { randomBuildingSeed: rec.randomBuildingSeed } : {}),
         ...(rec.interior ? { interior: rec.interior } : {}),
+        ...(rec.propertyPricing ? { propertyPricing: rec.propertyPricing } : {}),
         ...(rec.garage?.enabled ? { garage: rec.garage } : {}),
         ...(rec.dealership?.enabled ? { dealership: rec.dealership } : {}),
         ...(Array.isArray(rec.parkingSpots) ? { parkingSpots: rec.parkingSpots } : {}),
@@ -1959,6 +1977,7 @@ function applyState(state, changes = null) {
         if (rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined) replaceBuilding(rec, {});
         rec.pad = undefined;
         rec.interior = null;
+        rec.propertyPricing = null;
         rec.garage = rec.dealership = null;
         rec.foundation = "raise";
         rec.deleted = false;
@@ -2004,6 +2023,7 @@ function applyState(state, changes = null) {
     }
     rec.pad = entry.pad;
     rec.foundation = entry.foundation === "flatten" ? "flatten" : "raise";
+    rec.propertyPricing = entry.propertyPricing ? { ...entry.propertyPricing } : null;
     rec.interior = entry.interior ? { ...entry.interior } : null;
     rec.garage = entry.garage?.enabled ? { ...entry.garage } : null;
     rec.dealership = entry.dealership?.enabled ? { ...entry.dealership } : null;
@@ -2051,6 +2071,13 @@ function applyState(state, changes = null) {
   return { applied, skipped };
 }
 
+// Deed prices affect the real economy. Ordinary map edits can auto-save,
+ // but applying a changed quote requires the editor's explicit Save File.
+const savedDeedPricing = new Map();
+function deedPricingFingerprint(map) {
+  return JSON.stringify((map.objects||[]).filter(o=>o.propertyPricing)
+    .map(o=>[o.id,o.propertyPricing.cashPrice,o.propertyPricing.heatPrice]).sort((a,b)=>a[0].localeCompare(b[0])));
+}
 let pendingDraft = null;
 let hasUnsavedChanges = false;
 
@@ -2106,6 +2133,7 @@ function clearStoredDraft(mapId) {
 async function loadMapForRegion(mapId) {
   closeModelScale();
   const fileMap = await fetchRegionMap(mapId);
+  savedDeedPricing.set(mapId,deedPricingFingerprint(fileMap));
   const { applied } = applyState(fileMap);
   const mapName = REGIONS_BY_ID[mapId]?.name;
   document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
@@ -3295,7 +3323,52 @@ function interiorAnchorForRecord(rec) {
   });
 }
 
+function refreshPropertyDeedUI(rec) {
+  const reserved = isPropertyPlacement(activeMapId,rec?.id);
+  $("propertyDeedControls").hidden = !reserved;
+  if (!reserved) return;
+  const p=propertyForPlacement({...rec,...snapshotMapTransform(rec.obj)},activeMapId);
+  $("deedValidationResult").textContent="";
+  $("deedAddress").textContent = p?.name || "Reserved property placement";
+  $("deedDescription").textContent = p
+    ? p.capacity+" "+(p.capacity===1?"slot":"slots")+" · "+(p.storyOnly?"Earned from Pay Redban; never sold.":p.heatPrice?"Prestige: cash + HEAT.":"Cash only.")
+    : "Unavailable: restore its original exterior and matching interior. Existing deeds depend on this placement ID.";
+  $("deedPricing").hidden = !p || p.storyOnly;
+  $("deedPriceReset").hidden = !rec.propertyPricing || !p || p.storyOnly;
+  $("deedMarkers").textContent = "";
+  if (!p) return;
+  $("deedCash").value=p.cashPrice;
+  $("deedHeat").value=p.heatPrice;
+  const preview=window.__GAME_CONFIG__?.readOnlyMap===true;
+  $("deedCash").disabled=preview;
+  $("deedPriceReset").disabled=preview;
+  $("deedHeat").disabled = preview || p.heatPrice===0;
+  $("deedHeat").min=p.heatPrice ? 1 : 0;
+  const g=p.garagePoint,pair=(x,z)=>x.toFixed(1)+", "+z.toFixed(1);
+  $("deedMarkers").textContent="Entrance: "+pair(p.x,p.z)+" · Garage: "+pair(g.x,g.z)+
+    " · Car exit: "+pair(g.spawnX,g.spawnZ)+" (world X/Z). Gates and slots follow the real facade.";
+}
+function updatePropertyPrice(reset=false) {
+  const rec=selectedInteriorBuilding();
+  if (window.__GAME_CONFIG__?.readOnlyMap===true || !rec || !isPropertyPlacement(activeMapId,rec.id)) return;
+  const pricing=reset ? null : {cashPrice:$("deedCash").valueAsNumber,heatPrice:$("deedHeat").valueAsNumber};
+  if (!validPropertyPricing(activeMapId,rec.id,pricing)) {
+    setStatus("Invalid price. Use whole amounts and keep the address's cash or cash + HEAT tier.");
+    refreshPropertyDeedUI(rec); return;
+  }
+  rec.propertyPricing=pricing;
+  refreshPropertyDeedUI(rec); pushHistory({refreshGround:false});
+  setStatus("Property price updated in the draft. Use Save File (Ctrl+S) to apply it.");
+}
+$("deedCash").onchange=() => updatePropertyPrice();
+$("deedHeat").onchange=() => updatePropertyPrice();
+$("deedPriceReset").onclick=() => updatePropertyPrice(true);
+$("deedValidate").onclick=() => {
+  const errors=validatePropertyPlacements(serializeState());
+  $("deedValidationResult").textContent=errors.length?errors.join(" • "):"All deed entrances, garage markers and driveway exits are clear.";
+};
 function refreshBuildingInteriorUI(rec) {
+  refreshPropertyDeedUI(rec);
   const anchor = interiorAnchorForRecord(rec);
   $("buildingInteriorControls").hidden = !anchor;
   const select = $("selBuildingInterior");
@@ -3354,7 +3427,7 @@ function refreshSelectionUI() {
   const parkingTarget = selectedParkingTarget();
   refreshBuildingTools(interiorBuilding, parkingTarget);
   $("foundationControls").hidden = !building;
-  $("garageControls").hidden = !building;
+  $("garageControls").hidden = !building || isPropertyPlacement(activeMapId,interiorBuilding?.id);
   refreshParkingSpotsUI(parkingTarget);
   if (building) {
     $("btnFoundationRaise").classList.toggle("active", recs[0].foundation !== "flatten");
@@ -8423,6 +8496,10 @@ async function saveToServer({ auto = false } = {}) {
   clearTimeout(autoSaveTimer);
   const savedMapId = activeMapId;
   const state = serializeState();
+  const priceFingerprint=deedPricingFingerprint(state);
+  if (auto && savedDeedPricing.get(savedMapId)!==priceFingerprint) {
+    showMapSaveState("Deed prices changed · Use Save File (Ctrl+S) to apply."); return;
+  }
   const json = JSON.stringify(state);
   showMapSaveState("Saving map file…");
   try {
@@ -8435,6 +8512,7 @@ async function saveToServer({ auto = false } = {}) {
     if (!res.ok || !body.ok) {
       throw new Error(body.message || body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
     }
+    savedDeedPricing.set(savedMapId,priceFingerprint);
     void refreshEditorErrors();
     if (savedMapId !== activeMapId) return;
     if (JSON.stringify(serializeState()) !== json) {

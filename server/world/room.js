@@ -2,13 +2,43 @@ import { GameRoom as SimulationRoom } from "../../shared/room.js";
 import { MissionService } from "../services/mission-service.js";
 import { NpcService } from "../../shared/npc-service.js";
 
+import { listProperties } from "../../shared/property-catalog.js";
+import { grantStoryProperty, ownsProperty } from "../db/properties.js";
+
 export class GameRoom extends SimulationRoom {
   constructor(options = {}) {
+    const region = options.regionId ?? "vice-key-1";
+    const properties = listProperties(options.map, region);
+    const grant = async (playerId, placementId) => {
+      const store = options.store;
+      if (!store?.sql || store.housingPlaytest !== true) return;
+      const deed = properties.find(p => p.storyOnly && p.placementId === placementId);
+      if (!deed) return; // A disabled/moved address must not break the original safehouse.
+      const result = await grantStoryProperty(store.sql, playerId, deed);
+      if (!result.ok) throw new Error(result.error);
+    };
     super({
       ...options,
-      missions: new MissionService(options.store, options.regionId ?? "vice-key-1", options.docksidePlaytest, options.map),
+      missions: new MissionService(options.store, region, options.docksidePlaytest, options.map, grant),
       npcs: new NpcService(options.store, options.regionId ?? "vice-key-1", options.map ?? null,
         options.docksidePlaytest?.wakeUpBroke?.positions ?? null),
     });
+    this.propertiesByDoor = new Map(properties.map(p => [p.doorId,p]));
+  }
+
+  // Each entrance is already its own player/visit instance. Never look up an
+  // owner from a door or from client data: shared exteriors are not shared deeds.
+  configurePropertyVisit(player, door, visit) {
+    const property = this.propertiesByDoor.get(door.doorId);
+    if (!property) return;
+    if (this.store?.housingPlaytest) visit.propertyAccess = "tour"; // read-only while verifying
+    if (!this.store?.sql || player.isImpersonation) return;
+    void ownsProperty(this.store.sql,player.id,property.id).then(owned => {
+      if (this.players.get(player.id) !== player || player.interior !== visit) return;
+      if (!owned && !this.store.housingPlaytest) return; // original unowned visits unchanged when off
+      visit.propertyAccess = owned ? "owner" : "tour";
+      visit.property = {id:property.id,name:property.name,access:visit.propertyAccess};
+      this._sendInteriorState(player);
+    }).catch(error => console.warn("[housing] Could not verify a home visit:", error.message));
   }
 }

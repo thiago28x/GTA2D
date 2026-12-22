@@ -1,6 +1,7 @@
 import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
 import { JAKE_STILT_INTERIOR, JAKE_STILT_PRESET } from "./jake-stilt-interior.js";
 import { jakeUpperSlider } from "./stilt-house-layout.js";
@@ -61,10 +62,11 @@ const groceryRoom = Object.freeze({...INTERIOR_ROOM,depth:INTERIOR_ROOM.depth+pa
 const barMenu = resolveMenu("bar");
 
 export function isHomeInterior(type) {
-  return type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
+  return type === GULFSTREAM_PRESET || type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
 }
 
 export function interiorRoom(type) {
+  if (type === GULFSTREAM_PRESET) return GULFSTREAM_INTERIOR;
   if (type === JAKE_STILT_PRESET) return JAKE_STILT_INTERIOR;
   if (type === TRAVIS_MOTORHOME_PRESET) return TRAVIS_INTERIOR;
   if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
@@ -128,6 +130,7 @@ export const INTERIOR_TYPES = Object.freeze({
     transactions: resolveMenu("surf"),
   }),
   ...homeTypes,
+  [GULFSTREAM_PRESET]: Object.freeze({label:GULFSTREAM_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
   [TRAVIS_MOTORHOME_PRESET]: Object.freeze({label:TRAVIS_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
 });
@@ -254,6 +257,7 @@ export function interiorTypeForAnchor(anchor) {
   if (override && canLinkInteriorType(anchor,override.type)) return override.type;
   if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
   if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
+  if (anchor.presetKey === GULFSTREAM_PRESET) return GULFSTREAM_PRESET;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
   }
@@ -303,7 +307,7 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
   }
   if (isHomeInterior(anchor.presetKey)) {
     const travis = anchor.presetKey === TRAVIS_MOTORHOME_PRESET;
-    const entry = travis ? TRAVIS_MOTORHOME_ENTRY : HOME_INTERIOR_PLANS[anchor.presetKey].exteriorEntry;
+    const entry = travis ? TRAVIS_MOTORHOME_ENTRY : anchor.presetKey === GULFSTREAM_PRESET ? GULFSTREAM_ENTRY : HOME_INTERIOR_PLANS[anchor.presetKey].exteriorEntry;
     const modelScale = scale * (travis ? TRAVIS_MOTORHOME_SCALE : 1);
     const lateral = entry.x * modelScale;
     const dist = (entry.approachZ ?? entry.z) * modelScale + (travis ? Math.min(pad,.72) : pad);
