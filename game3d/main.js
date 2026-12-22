@@ -834,7 +834,7 @@ companionSpotRing.visible=false;
 renderer.scene.add(companionSpotRing);
 let raceFinish = null;
 const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
-const docksideLoader = inDocksidePlaytest
+const docksideLoader = activeRegionId === DOCKSIDE_REGION
   ? new DocksideLoader(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap)) : null;
 const crimeUi = new CrimeUI();
 
@@ -4515,16 +4515,17 @@ const mmOutline = renderer.overviewOutline;
 const mmCenterX = mmOutline?.x ?? 0, mmCenterZ = mmOutline?.z ?? 0;
 const mmHalfSpanX = mmOutline ? mmOutline.spanX / 2 + 32 : Math.max(165, getBridgeExtent(regionMap) + 12);
 const mmHalfSpanZ = mmOutline ? mmOutline.spanZ / 2 + 32 : Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
+const mmZoom = 1.3;
 
 // Rasterize the touch map at its closer zoom, not by enlarging the tiny desktop
 // overview. The device keeps a local, square-scale view; the one cached base
 // stays bounded even for larger regions.
-const mmTouchScale = Math.min(
+const mmTouchScale = mmZoom * Math.min(
   minimapCanvas.width / Math.min(mmHalfSpanX * 0.84, 210),
   2048 / (2 * Math.max(mmHalfSpanX, mmHalfSpanZ))
 );
-mmBase.width = isTouchDevice ? Math.ceil(2 * mmHalfSpanX * mmTouchScale) : minimapCanvas.width;
-mmBase.height = isTouchDevice ? Math.ceil(2 * mmHalfSpanZ * mmTouchScale) : minimapCanvas.height;
+mmBase.width = isTouchDevice ? Math.ceil(2 * mmHalfSpanX * mmTouchScale) : Math.ceil(minimapCanvas.width * mmZoom);
+mmBase.height = isTouchDevice ? Math.ceil(2 * mmHalfSpanZ * mmTouchScale) : Math.ceil(minimapCanvas.height * mmZoom);
 const bCtx = mmBase.getContext("2d");
 const mmScaleX = isTouchDevice ? mmTouchScale : mmBase.width / (mmHalfSpanX * 2);
 const mmScaleZ = isTouchDevice ? mmTouchScale : mmBase.height / (mmHalfSpanZ * 2);
