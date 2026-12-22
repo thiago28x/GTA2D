@@ -188,6 +188,32 @@ export function buildHomeFurniture(type,b,p) {
       }
       break;
     }
+    case "snakePlant": case "parlorPalm": {
+      const palm=type==="parlorPalm",r=Math.min(w,d)*(palm?.30:.39);
+      const hue=p.color??(palm?0xa3794e:0xac654f), lip=tint(hue,.22);
+      const potH=h*(palm?.24:.27);
+      C(0,potH*.06,0,r*.85,potH*.12,r*.90,tint(hue,-.25));
+      C(0,potH*.54,0,r,potH*.94,r*.77,hue);
+      C(0,potH,0,r*1.05,potH*.12,r*1.05,lip);
+      C(0,potH*1.062,0,r*.86,.013,r*.86,woodDark);
+      if (palm) for(const f of [.29,.49,.69]) C(0,potH*f,0,r*(.83+.17*f),.016,r*(.83+.17*f),tint(hue,-.16));
+      for(let i=0;i<(palm?7:8);i++){
+        const angle=i*2.39996+(palm?.36:0),sn=Math.sin(angle),cs=Math.cos(angle);
+        const height=h*(.51+(i%4)*.105),lift=(height-potH)/2;
+        const spread=palm?.275:.23;
+        if(palm){
+          B(sn*w*.065,potH+lift,cs*d*.065,.024,lift*2,.024,leafDark,{rotX:cs*.16,rotZ:-sn*.16});
+          S(sn*w*spread,height,cs*d*spread,w*.34,h*.075,d*.15,i%3===0?leafLight:leaf,{rotY:-angle+Math.PI/2,rotX:.11});
+          S(sn*w*.38,height-h*.053,cs*d*.38,w*.25,h*.063,d*.12,i%2===0?leafDark:leafLight,{rotY:-angle+Math.PI/2});
+        } else {
+          const x=sn*w*spread,z=cs*d*spread;
+          const rotation={rotX:cs*.15,rotY:angle,rotZ:-sn*.15};
+          B(x,potH+lift,z,w*.27,lift*2,d*.10,i%2===0?leafLight:leaf,rotation);
+          B(x,potH+lift,z,w*.16,lift*1.88,d*.114,i%3===0?leaf:leafDark,rotation);
+        }
+      }
+      break;
+    }
     case "plant": {
       const r=Math.min(w,d)*.28;
       C(0,h*.142,0,r*.95,h*.278,r*.71,p.color??clay);

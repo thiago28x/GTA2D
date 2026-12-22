@@ -1,3 +1,4 @@
+import { createRealEstateApp } from "./real-estate-app.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText } from "./mission-ui.js";
@@ -20,6 +21,8 @@ export async function loadDocksideProfile({ fresh = false } = {}) {
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
   "Phone": ["Celular", "Teléfono"], "Close phone": ["Fechar celular", "Cerrar teléfono"],
+  "Homes": ["Imóveis", "Viviendas"],
+  "REAL ESTATE": ["IMÓVEIS À VENDA", "VIVIENDAS EN VENTA"],
   "Taxi Jobs": ["Corridas de Táxi", "Viajes en taxi"],
   "TAXI DISPATCH": ["CENTRAL DE TÁXI", "CENTRAL DE TAXIS"],
   "On shift": ["Em serviço", "De turno"],
@@ -72,6 +75,9 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     missions: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V4h6v2m-6 6h6m-6 4h4"/>',
     arrow: '<path d="m9 6 6 6-6 6"/>',
     close: '<path d="m7 7 10 10M17 7 7 17"/>',
+    home: '<path d="m3 11 9-7 9 7M5.5 9v11h13V9M10 20v-6h4v6"/>',
+    search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/>',
+    heart: '<path d="M12 20 4.7 13a4.5 4.5 0 0 1 6.4-6.4l.9.9.9-.9a4.5 4.5 0 0 1 6.4 6.4Z"/>',
     back: '<path d="m14 6-6 6 6 6"/>',
   };
   function icon(name) {
@@ -107,7 +113,17 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   inboxTab.prepend(icon("inbox")); missionsTab.prepend(icon("missions"));
   const taxiTab = button("", ui("Taxi Jobs"));
   taxiTab.hidden = true;
-  tabs.append(inboxTab, missionsTab, taxiTab);
+  const homesTab = button("", ui("Homes"));
+  homesTab.prepend(icon("home"));
+  tabs.append(inboxTab, missionsTab, taxiTab, homesTab);
+  let realEstate;
+  const mobilePhone = document.getElementById("mobilePhone");
+  if (mobilePhone) {
+    mobilePhone.textContent = ui("Phone");
+    mobilePhone.setAttribute("aria-label", ui("Phone"));
+    mobilePhone.setAttribute("aria-controls", panel.id);
+    mobilePhone.setAttribute("aria-expanded", "false");
+  }
   document.body.append(pill, replay, panel);
 
   let state = null, stage = "closed", tab = "inbox", selected = null, incoming = null;
@@ -173,7 +189,9 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     panel.dataset.stage = stage;
     panel.hidden = stage === "closed";
     pill.setAttribute("aria-expanded", String(!panel.hidden));
+    mobilePhone?.setAttribute("aria-expanded", String(!panel.hidden));
     if (panel.hidden) {
+      if (panel.dataset.app === "homes") realEstate?.unmount();
       if (panel.contains(priorFocus)) document.getElementById("gameCanvas")?.focus({ preventScroll: true });
       return;
     }
@@ -192,9 +210,8 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     change("menu", { focus });
   }
   function show() {
-    if (!state?.ready || !canUse()) return;
-    if (stage !== "closed") return;
-    goHome(tab, document.activeElement === pill);
+    if (!canUse() || stage !== "closed") return;
+    goHome(state?.ready ? tab : "homes", [pill, mobilePhone].includes(document.activeElement));
   }
   function openDetail(entry, messageId, focus = true) {
     if (messageId) writeSeen(messageId);
@@ -228,8 +245,22 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     incoming = null;
     accept(offer);
   }
+  function refreshTabs() {
+    inboxTab.hidden = missionsTab.hidden = !state?.ready;
+    taxiTab.hidden = !state?.ready || !state.taxiJobs;
+    tabs.classList.toggle("has-taxi-jobs", !taxiTab.hidden);
+    tabs.classList.toggle("is-homes-only", !state?.ready);
+  }
   function render() {
     if (stage === "closed") return;
+    const homesOpen = stage === "menu" && tab === "homes";
+    // Mission updates can arrive while the player types or scrolls.
+    if (homesOpen && body.querySelector(".vice-homes")) {
+      refreshTabs();
+      return;
+    }
+    realEstate?.unmount();
+    panel.dataset.app = homesOpen ? "homes" : "";
     const offer = currentOffer();
     const message = messages.get(stage === "incoming" ? incoming : selected?.messageId);
     const entry = card(stage === "incoming" ? message?.missionId : selected?.missionId) || message?.entry;
@@ -239,12 +270,13 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     if (key === signature) return;
     key = signature;
     body.replaceChildren();
+    body.scrollTo(0, 0);
     tabs.hidden = stage !== "menu";
     inboxTab.setAttribute("aria-pressed", String(tab === "inbox"));
     missionsTab.setAttribute("aria-pressed", String(tab === "missions"));
     taxiTab.setAttribute("aria-pressed", String(tab === "taxi"));
-    taxiTab.hidden = !state?.taxiJobs;
-    tabs.classList.toggle("has-taxi-jobs", !!state?.taxiJobs);
+    homesTab.setAttribute("aria-pressed", String(homesOpen));
+    refreshTabs();
     if (stage === "incoming" || stage === "detail") {
       const from = message?.sender || entry?.giver?.name || "Vice Mobile";
       const name = message?.text ? from : entry?.title || from;
@@ -299,6 +331,13 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
         play.onclick = () => canUse() && missionAction("start", entry.id);
         addActions(play, back);
       } else addActions(back);
+      return;
+    }
+    if (homesOpen) {
+      kicker.textContent = ui("REAL ESTATE");
+      title.textContent = "Vice Homes";
+      realEstate ??= createRealEstateApp({ locale, profileId, el, button, icon });
+      realEstate.mount(body);
       return;
     }
     kicker.textContent = "VICE MOBILE";
@@ -405,6 +444,8 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   }
   pill.onclick = () => stage === "closed" ? show() : close();
   exit.onclick = close;
+  if (mobilePhone) mobilePhone.onclick = () => stage === "closed" ? show() : close();
+  homesTab.onclick = () => goHome("homes");
   replay.onclick = replayPlaytest;
   taxiTab.onclick = () => goHome("taxi");
   inboxTab.onclick = () => goHome("inbox", true);
@@ -420,16 +461,21 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     if (event.repeat && heldPhoneKeys.has(key)) return ownKey(event, key);
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || isTextInput(event.target)) return;
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (key === "escape" && stage === "menu" && tab === "homes" && realEstate?.backToListings()) {
+      ownKey(event, key);
+      return;
+    }
+    if (isTextInput(event.target)) return;
     const target = event.target;
     if ((key === "enter" || key === " ") && target instanceof HTMLButtonElement &&
-        (panel.contains(target) || target === pill || target === replay)) {
+        (panel.contains(target) || target === pill || target === replay || target === mobilePhone)) {
       ownKey(event, key);
       if (!event.repeat) target.click();
       return;
     }
     if (stage === "closed") {
-      if (key !== "p" || !state?.ready || !canUse()) return;
+      if (key !== "p" || !canUse()) return;
       ownKey(event, key);
       if (!event.repeat) show();
     } else if (key === "p" && canUse()) {
@@ -458,10 +504,10 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     update(next) {
       const previous = state;
       state = next;
-      if (!state?.ready && previous?.ready) close();
+      if (!state?.ready && previous?.ready && tab !== "homes") close();
       if (tab === "taxi" && !state?.taxiJobs) {
         if (stage === "closed") tab = "missions";
-        else goHome("missions");
+        else goHome(state?.ready ? "missions" : "homes");
       }
       for (const entry of catalog()) {
         // Rehydrate seen offers after reconnect from the live localized catalog.

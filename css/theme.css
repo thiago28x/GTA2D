@@ -2358,3 +2358,38 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
 }
 .npc-chat-line { font-size: 17px; font-weight: 700; line-height: 1.35; }
 .npc-chat-hint { margin-top: 8px; font-size: 12px; font-weight: 800; color: var(--th-muted, #6b6486); }
+
+/* Little-shop vending menu */
+#shopMenu {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(20, 12, 24, 0.35);
+}
+#shopMenu[hidden] { display: none; }
+.shop-menu-card {
+  width: min(420px, 94vw); margin-bottom: 12vh;
+  background: #fff7e8; color: #2b2135;
+  border: 3px solid #2b2135; border-radius: 16px;
+  box-shadow: 0 10px 0 rgba(43, 33, 53, 0.35);
+  padding: 14px; font-family: inherit;
+}
+.shop-menu-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.shop-menu-title { font-weight: 800; font-size: 20px; flex: 1; }
+.shop-menu-money { font-weight: 800; color: #1d7a4f; }
+.shop-menu-close {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid #2b2135; background: #ffd166;
+  font-size: 20px; font-weight: 800; cursor: pointer; line-height: 1;
+}
+.shop-menu-items { display: flex; flex-direction: column; gap: 8px; }
+.shop-menu-item {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 10px 12px; border: 2px solid #2b2135; border-radius: 12px;
+  background: #ffffff; cursor: pointer; font: inherit; min-height: 52px;
+}
+.shop-menu-item:active { transform: translateY(2px); }
+.shop-menu-icon { font-size: 26px; }
+.shop-menu-label { flex: 1; font-weight: 700; display: flex; flex-direction: column; }
+.shop-menu-label small { font-weight: 600; color: #1d7a4f; }
+.shop-menu-price { font-weight: 800; }
+.shop-menu-note { min-height: 20px; margin-top: 10px; font-weight: 700; text-align: center; }

@@ -898,6 +898,11 @@
         </label>
         <div id="buildingInteriorOptions" hidden>
           <label>Interior type <select id="selBuildingInterior" disabled></select></label>
+          <p id="buildingInteriorLinkStatus" class="hint" aria-live="polite"></p>
+          <a id="buildingInteriorPreview" href="./models.html" target="_blank" rel="noopener" hidden>Preview linked room ↗</a>
+        </div>
+        <div class="row">
+          <button id="resetBuildingInterior" type="button" hidden>Use exterior default</button>
         </div>
       </div>
     </details>
@@ -1320,8 +1325,8 @@ import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-missi
 import { createFenceEditor } from "./game3d/editor-fences.js";
 import { isOnLandOrBridge, isOnPier } from "./shared/island-math.js";
 import { applyGlobalModelScale, getGlobalModelScale, npcPropertyForAssetType, PRESETS, supportsGlobalModelScale } from "./buildings3d/recipes.js";
-import { buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
-import { INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
+import { authoredBuildingAnchor, buildingAnchor, buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
+import { canLinkInteriorType, deriveDoors, INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
 import { EditorPedestrians } from "./game3d/editor-pedestrians.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
@@ -1394,9 +1399,6 @@ const parkingDialog = $("parkingSpotsControls");
 const presetKeysByRecipe = new Map(Object.entries(PRESETS).map(([id, recipe]) => [recipe, id]));
 const defaultInteriorType = Object.keys(INTERIOR_TYPES)[0];
 const baseBuildingRecipes = new Map();
-for (const [type, { label }] of Object.entries(INTERIOR_TYPES)) {
-  $("selBuildingInterior").append(new Option(label, type));
-}
 const canvas = $("editorCanvas");
 const AUTOSAVE_KEY = "turboHeatMapEditor.v2";
 const LEGACY_AUTOSAVE_KEY = "turboHeatMapEditor.v1";
@@ -2969,7 +2971,8 @@ canvas.addEventListener("pointerleave", () => {
 function syncQuickInterior() {
   $("quickInterior").checked = $("chkBuildingInterior").checked;
   const type = $("quickInteriorType");
-  if (!type.options.length) type.innerHTML = $("selBuildingInterior").innerHTML;
+  const source = $("selBuildingInterior");
+  type.replaceChildren(...Array.from(source.options, option => option.cloneNode(true)));
   type.value = $("selBuildingInterior").value;
   type.hidden = !$("quickInterior").checked;
 }
@@ -3279,22 +3282,47 @@ function selectedInteriorBuilding(recs = selectedRecords()) {
   return buildings.length === 1 ? buildings[0] : null;
 }
 
-function refreshBuildingInteriorUI(rec) {
-  $("buildingInteriorControls").hidden = !rec;
-  if (!rec) return;
+function interiorAnchorForRecord(rec) {
+  if (!rec || rec.deleted) return null;
+  const t = snapshotMapTransform(rec.obj);
+  if (rec.source === "added") return authoredBuildingAnchor({...rec,...t});
   const base = baseBuildingRecipes.get(rec.cloneFrom || rec.id);
-  const recipe = rec.randomBuildingSeed ? lotRecipe(base, rec) : base;
-  const automatic = rec.source === "added"
-    ? interiorTypeForAnchor(getAssetApproxSize(rec.assetType, rec.seed, 1, rec.shopMassing))
-    : recipe && interiorTypeForAnchor({
-      presetKey: presetKeysByRecipe.get(recipe), category: recipe.category,
-      archetype: recipe.archetype, signText: recipeSignText(recipe),
-    });
-  const enabled = rec.interior?.enabled ?? Boolean(automatic);
-  $("chkBuildingInterior").checked = enabled;
+  if (!base) return null;
+  const recipe = rec.randomBuildingSeed ? lotRecipe(base,rec) : base;
+  return buildingAnchor({
+    id:rec.id, recipe, x:t.pos[0], z:t.pos[2], rotY:t.rotY, scale:t.scale,
+    interior:rec.interior,
+  });
+}
+
+function refreshBuildingInteriorUI(rec) {
+  const anchor = interiorAnchorForRecord(rec);
+  $("buildingInteriorControls").hidden = !anchor;
+  const select = $("selBuildingInterior");
+  const check = $("chkBuildingInterior");
+  const preview = $("buildingInteriorPreview");
+  if (!anchor) {
+    check.checked = false;
+    select.replaceChildren();
+    return;
+  }
+  const automatic = interiorTypeForAnchor({...anchor,interior:null});
+  const [door] = deriveDoors([anchor]);
+  const enabled = Boolean(door);
+  const previous = rec.interior?.type;
+  select.replaceChildren(...Object.entries(INTERIOR_TYPES)
+    .filter(([type]) => canLinkInteriorType(anchor,type))
+    .map(([type,{label}]) => new Option(label,type)));
+  check.checked = enabled;
   $("buildingInteriorOptions").hidden = !enabled;
-  $("selBuildingInterior").disabled = !enabled;
-  $("selBuildingInterior").value = rec.interior?.type || automatic || defaultInteriorType;
+  select.disabled = !enabled;
+  select.value = door?.type || (canLinkInteriorType(anchor,previous) ? previous : automatic) || defaultInteriorType;
+  $("buildingInteriorLinkStatus").textContent = !door ? "" :
+    (rec.interior ? "Saved override" : "Matched to exterior") +
+    (door.elevY != null ? " · Upstairs porch entrance" : " · In-game entrance linked");
+  preview.hidden = !door;
+  if (door) preview.href = "./models.html#" + encodeURIComponent(door.type);
+  $("resetBuildingInterior").hidden = !rec.interior;
 }
 
 function refreshSelectionUI() {
@@ -7719,16 +7747,27 @@ $("btnFlattenGrass").addEventListener("click", () => {
 
 function updateSelectedInteriorFromUI() {
   const rec = selectedInteriorBuilding();
-  if (!rec) return;
+  const anchor = interiorAnchorForRecord(rec);
+  if (!anchor) return;
   const enabled = $("chkBuildingInterior").checked;
   const type = $("selBuildingInterior").value || defaultInteriorType;
-  rec.interior = { enabled, type };
+  if (!canLinkInteriorType(anchor,type)) return;
+  const automatic = interiorTypeForAnchor({...anchor,interior:null});
+  rec.interior = enabled && type === automatic ? undefined : {enabled,type};
   refreshBuildingInteriorUI(rec);
   syncQuickInterior();
   pushHistory({ refreshGround: false });
 }
 $("chkBuildingInterior").addEventListener("change", updateSelectedInteriorFromUI);
 $("selBuildingInterior").addEventListener("change", updateSelectedInteriorFromUI);
+$("resetBuildingInterior").onclick = () => {
+  const rec = selectedInteriorBuilding();
+  if (!rec) return;
+  rec.interior = undefined;
+  refreshBuildingInteriorUI(rec);
+  syncQuickInterior();
+  pushHistory({refreshGround:false});
+};
 
 function updateSelectedGarageFromUI() {
   const recs = selectedRecords();

@@ -1,4 +1,5 @@
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import { buyAtShop } from "./shop-service.js";
 import { normalizePlayerMesh } from "../data/player-meshes.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
 import { createResprayCheckout } from "./respray-checkout.js";
@@ -55,6 +56,7 @@ import {
   INTERIOR_ENTER_TOLERANCE,
   INTERIOR_TYPES,
   interiorRoom,
+  matchesInteriorDoorHeight,
   deriveDoors,
 } from "./interiors.js";
 
@@ -627,6 +629,7 @@ export class GameRoom {
         x: round2(player.x),
         z: round2(player.z),
         heading: round3(player.heading),
+        elevY: player.elevY ?? 0,
         money: player.money,
         hp: player.law.hp,
         armor: player.armor,
@@ -649,17 +652,19 @@ export class GameRoom {
     const door = this.doorsById.get(String(doorId || ""));
     if (!door) return reject("UNKNOWN_DOOR");
     const dist = Math.hypot(player.x - door.x, player.z - door.z);
-    if (dist > INTERIOR_ENTER_RADIUS + INTERIOR_ENTER_TOLERANCE) {
+    if (!matchesInteriorDoorHeight(door,player.elevY) ||
+        dist > (door.enterRadius ?? INTERIOR_ENTER_RADIUS) + INTERIOR_ENTER_TOLERANCE) {
       return reject("TOO_FAR");
     }
     player.interior = {
       ...createVisit(door.type,door.doorId),
-      returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading },
+      returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
     // Park at the doorstep: street position, checkpoint and grid all keep
     // pointing at the door while the client runs the room locally.
     player.x = door.x;
     player.z = door.z;
+    player.elevY = door.elevY ?? 0;
     player.vx = 0;
     player.vz = 0;
     player.speed = 0;
@@ -691,6 +696,7 @@ export class GameRoom {
     player.x = anchor.x;
     player.z = anchor.z;
     player.heading = anchor.heading;
+    player.elevY = anchor.elevY ?? 0;
     player.vx = 0;
     player.vz = 0;
     player.speed = 0;
@@ -865,6 +871,23 @@ export class GameRoom {
         ...result, type:S2C.INTERIOR_RESULT, action:message.action, visitId:visit?.visitId,
         money:player.money, hp:player.law.hp, armor:player.armor,
         ...(result.code === "TOO_FAR" ? {position:visit.position} : {}),
+      }));
+    } catch {}
+    return result;
+  }
+
+  async handleShopBuy(playerId, message = {}) {
+    const player = this.players.get(playerId);
+    if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
+    const anchor = this.buildingAnchors.find(a => a.id === message.anchorId);
+    const result = anchor
+      ? await buyAtShop(this.store, player, anchor, message)
+      : { ok:false, code:"NOT_A_SHOP" };
+    try {
+      player.sendFn(encodeMessage({
+        type: S2C.SHOP_RESULT, anchorId: message.anchorId ?? null,
+        itemId: message.itemId ?? null, ...result,
+        money: player.money, hp: player.law.hp, armor: player.armor,
       }));
     } catch {}
     return result;

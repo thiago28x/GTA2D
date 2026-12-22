@@ -21,14 +21,16 @@ function verifyStrikesTrailer(region, { rearLocal = -3.12, halfWidth = 5.2 } = {
   return stage;
 }
 
+const motorhome = {rearLocal:-2.0*PRESETS.travis_motorhome_70s.modelScale,halfWidth:4.3*PRESETS.travis_motorhome_70s.modelScale};
+
 describe("Wake Up Broke trailer staging", () => {
-  test("ends against the original double-wide's real siding", () => verifyStrikesTrailer(map));
-  test("hits the actual 1970s motorhome panel when the playtest replaces the old house", () => {
-    const upgraded = structuredClone(map);
-    const trailer = upgraded.objects.find(({ id }) => id === WAKE_TRAILER_ID);
-    trailer.assetType = "house:travis_motorhome_70s";
-    const scale = PRESETS.travis_motorhome_70s.modelScale;
-    verifyStrikesTrailer(upgraded, { rearLocal: -2.0 * scale, halfWidth: 4.3 * scale });
+  test("still ends against the original double-wide siding in an older map", () => {
+    const legacy = structuredClone(map);
+    legacy.objects.find(({id})=>id===WAKE_TRAILER_ID).assetType="house:detailed_trailer_double_wide";
+    verifyStrikesTrailer(legacy);
+  });
+  test("hits the actual 1970s motorhome panel on the canonical map", () => {
+    verifyStrikesTrailer(map,motorhome);
   });
   test("the crash follows the trailer when its saved position, rotation and scale change", () => {
     const moved = structuredClone(map);
@@ -37,10 +39,10 @@ describe("Wake Up Broke trailer staging", () => {
     trailer.pos[2] -= 3;
     trailer.rotY += .9;
     trailer.scale *= 1.15;
-    verifyStrikesTrailer(moved);
+    verifyStrikesTrailer(moved,motorhome);
   });
   test("the Corsa enters at full speed and follows one heading directly to impact", () => {
-    const stage = verifyStrikesTrailer(map);
+    const stage = verifyStrikesTrailer(map,motorhome);
     const enter = WAKE_CRASH_AT - stage.runIn / WAKE_CRASH_SPEED;
     const steps = [enter + .02, enter + .12, enter + .22, WAKE_CRASH_AT].map(stage.atTime);
     expect(stage.atTime(enter - .02).visible).toBe(false);

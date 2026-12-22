@@ -35,6 +35,7 @@ export const C2S = {
   PING: "ping",
   CHAT: "chat",
   PLAYER_ACTION: "player_action",
+  SHOP_BUY: "shop_buy",
 };
 
 export const S2C = {
@@ -54,6 +55,7 @@ export const S2C = {
   CHAT: "chat",
   CHAT_HISTORY: "chat_history",
   PLAYER_EVENT: "player_event",
+  SHOP_RESULT: "shop_result",
 };
 
 export const PLAYER_MODE = {
