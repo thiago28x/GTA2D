@@ -93,6 +93,7 @@ import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
 import { createNpcChat } from "./npc-chat.js";
+import { createWorldSpeech } from "./world-speech.js";
 import { createShopMenu } from "./shop-menu.js";
 import { shopForAnchor } from "../shared/items-catalog.js";
 import { createNpcPortraits } from "./npc-portraits.js";
@@ -115,7 +116,7 @@ import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
 import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
-import { NIGHT_WORKER_LINE_EVENT } from "../shared/night-workers.js";
+import { NIGHT_WORKER_LINE_EVENT, NIGHT_WORKER_LINE_RADIUS } from "../shared/night-workers.js";
 import { hasHighNpcVoice, playNpcVoice } from "./npc-traffic-voice.js";
 import { installUiClickSounds, playUiClick } from "./ui-sfx.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
@@ -1033,6 +1034,7 @@ function setOutdoorVisible(visible) {
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
+  worldSpeech.clear();
   const visit = {
     type:msg.interiorType, doorId:msg.doorId, label:msg.label, visitId:msg.visitId,
     money:msg.money, law:{hp:msg.hp}, armor:msg.armor, loadout,
@@ -1211,7 +1213,7 @@ const companionUi = createCompanionUi({
     const bust=buildNpc(member.presetId);
     try {return renderNpcPortrait(bust);} finally {bust.dispose();}
   },
-  onPartyStarted(){npcChat.hide();},
+  onPartyStarted(){worldSpeech.clearNpc();},
   onPose(pose){
     if(pose.visitId===interiorState?.visitId)interiorWorld.people?.moveCompanion(pose);
   },
@@ -1368,6 +1370,23 @@ const getMeshPortrait = (id) => renderNpcPortrait(findMeshPortraitBuilt(id, {
   interiorActors: interiorWorld.people?.actors,
 }));
 const npcChat = createNpcChat({ getMeshPortrait });
+const worldSpeech = createWorldSpeech({
+  npcChat, translate:t,
+  resolveSpeaker(kind, message) {
+    if (kind === "npc") {
+      const entry = npcRenderer.entries.get(message.speakerId);
+      const root = entry?.built.group;
+      return root?.parent && !entry.fall && !entry.seated ? { root, height:2.06 } : null;
+    }
+    const entry = remotePlayers.players.get(message.speakerNetId);
+    return entry?.root.parent && entry.id === message.fromId
+      ? { root:entry.root, height:(entry.tag?.position.y ?? 1.75)+.37 } : null;
+  },
+  onNpcVoice(message, distance) {
+    sfxNpcVoice({ cue:message.kind === "reject" ? "near" : "greet",
+      npcId:message.npcId, presetId:message.presetId },distance);
+  },
+});
 const standMenu = createShopMenu({
   onBuy: (anchorId, itemId) => net.sendShopBuy(anchorId, itemId, crypto.randomUUID()),
 });
@@ -1648,6 +1667,7 @@ const net = new NetClient({
     gamePage().location.replace("lobby.html");
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
+    if (status !== "online") worldSpeech.clear();
     if (!inLocalStoryPlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
       rememberDevRegion(authUser?.id, net.resumeRegionId, net.resumeUntil);
     }
@@ -1685,12 +1705,8 @@ const net = new NetClient({
       return;
     }
     if (msg.event === NIGHT_WORKER_LINE_EVENT) {
-      if (companionUi.hasParty) return;
-      if (!interiorState && !pendingInteriorDoor && routeChevron.el.hidden) {
-        const dist = Math.hypot(msg.x - player.x, msg.z - player.z);
-        sfxNpcVoice({ cue: msg.kind === "reject" ? "near" : "greet", npcId: msg.npcId, presetId: msg.presetId }, dist);
-        const ambient = msg.kind === "ambient" || msg.kind === "dawn";
-        npcChat.showLine({ id: "town_" + msg.npcId, presetId: msg.presetId, name: msg.name }, msg.text, 3400, ambient);
+      if (!companionUi.hasParty && !interiorState && !pendingInteriorDoor) {
+        worldSpeech.npc(msg,NIGHT_WORKER_LINE_RADIUS);
       }
       return;
     }
@@ -1706,7 +1722,8 @@ const net = new NetClient({
     updateStatsHud();
   },
   onChat(msg) {
-    chat.addMessage(msg);
+    if (chat.addMessage(msg) !== false && msg.speakerNetId != null && msg.fromId !== net.playerId &&
+      !interiorState && !pendingInteriorDoor) worldSpeech.player(msg);
   },
   onChatHistory(messages) {
     chat.addHistory(messages);
@@ -1881,6 +1898,7 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    worldSpeech.clear();
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
     // silently (covers msg.money, mission-state money, first snapshot).
     moneyFxSilentUntil = performance.now() + 1500;
@@ -5808,7 +5826,15 @@ function tick(now) {
     renderedAfterSpawn = true;
     tryResolveGameReady();
   }
-  if (!skipDraw) updateNameTags(renderer.camera, player);
+  if (!skipDraw) {
+    updateNameTags(renderer.camera, player);
+    worldSpeech.update(renderer.camera,player,{
+      enabled:!interiorState && !pendingInteriorDoor && settingsOverlay.hidden && !islandMap.open &&
+        renderer.mode !== "overview" && !cinematic && !paintGarage?.active && !shopMenu.open && !standMenu.open,
+      allowNpc:!companionUi.hasParty,
+      blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen || !routeChevron.el.hidden,
+    });
+  }
 
   if (!isTouchDevice) {
     const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;

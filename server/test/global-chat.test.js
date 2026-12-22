@@ -49,6 +49,7 @@ describe("global chat", () => {
       const ownEcho = await waitFor(a.messages, (m) => m.type === "chat");
       expect(ownEcho.text).toBe("hello from room one");
       expect(ownEcho.id).toBeTruthy();
+      expect(ownEcho.speakerNetId).toBeUndefined();
 
       // B lands in a different room: gets A's message via persisted history.
       const b = await joinPlayer(srv, "chat-b@test.dev");
@@ -63,6 +64,7 @@ describe("global chat", () => {
         (m) => m.type === "chat" && m.text === "hi from room two"
       );
       expect(live.username).toBeTruthy();
+      expect(live.speakerNetId).toBeUndefined();
 
       // C joins later: full history, in order.
       const c = await joinPlayer(srv, "chat-c@test.dev");

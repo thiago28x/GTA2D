@@ -64,5 +64,11 @@ export function createNpcChat({ getMeshPortrait } = {}) {
     return renderBubble(npc, text, durationMs, ambient, onHide);
   }
 
-  return { talkTo, showLine, hide, get visible() { return !bubble.hidden; } };
+  return {
+    talkTo, showLine, hide,
+    hideAmbient() { if (isAmbientBubble) hide(); },
+    get visible() { return !bubble.hidden; },
+    get ambientVisible() { return !bubble.hidden && isAmbientBubble; },
+    get focused() { return !bubble.hidden && !isAmbientBubble; },
+  };
 }

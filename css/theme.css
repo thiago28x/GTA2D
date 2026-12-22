@@ -2381,6 +2381,32 @@ body.th-game .player-detail-stats .profile-stat span { font-size: 12px; font-wei
 body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
 
 /* --- ambient NPC chat bubble --- */
+/* Quiet secondary speech: no panel or portrait, just outlined text above the speaker. */
+#world-speech-overlay {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+.world-speech-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(240px, 44vw);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: 700 clamp(11px, 1.35vw, 14px)/1.2 system-ui, sans-serif;
+  color: #fff9e9;
+  text-align: center;
+  text-shadow: -1px 0 #21172b, 1px 0 #21172b, 0 -1px #21172b, 0 1px #21172b, 0 2px 3px #21172b;
+  user-select: none;
+}
+.world-speech-text[hidden], body.touch-device.chat-open #world-speech-overlay { display: none; }
+
 #npcChatBubble {
   position: fixed;
   left: 50%;
