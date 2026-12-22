@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { drawRoadRoute, hasRoadApproach, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
-import { chevronShadeColor } from "./route-chevron.js";
+import { chevronPalette } from "./route-chevron.js";
 import { TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT } from "../shared/wake-up-broke.js";
 import { buildMissionRoadGraph, findMissionRoadRoute } from "./mission-road-route.js";
 
@@ -133,13 +133,16 @@ describe("mission minimap routes", () => {
   });
 
   test("uses a lighter blue shade for the route chevron on foot", () => {
-    const normal = [0, 0.8, 0.6];
-    const parse = (rgb) => rgb.match(/\d+/g).map(Number);
-    const driving = parse(chevronShadeColor("top", normal, false));
-    const onFoot = parse(chevronShadeColor("top", normal, true));
-    expect(onFoot[0] + onFoot[1] + onFoot[2]).toBeGreaterThan(driving[0] + driving[1] + driving[2]);
-    expect(onFoot[2]).toBeGreaterThanOrEqual(onFoot[1]);
-    expect(onFoot[1]).toBeGreaterThan(onFoot[0]);
+    const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+    const driving = chevronPalette(false);
+    const walking = chevronPalette(true);
+    for (const shade of ["highlight", "face", "base"]) {
+      const [r, g, b] = rgb(walking[shade]);
+      const [dr, dg, db] = rgb(driving[shade]);
+      expect(r + g + b).toBeGreaterThan(dr + dg + db);
+      expect(b).toBeGreaterThanOrEqual(g);
+      expect(g).toBeGreaterThan(r);
+    }
   });
 
   test("Get Travis a Car routes to Jake's Caminbro until driving it", () => {
