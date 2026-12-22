@@ -8374,9 +8374,17 @@ playMapButton.addEventListener("click", async () => {
     if (gameTab.closed) { setStatus("The Play tab was closed."); return; }
     const gameUrl = new URL("./game.html", location.href);
     gameUrl.searchParams.set("regionId", region.id);
+    const roadPaths = Array.isArray(currentRoads?.paths) ? currentRoads.paths : [];
+    const nearestRoad = findNearestRoadFrame(cam.target.x, cam.target.z, roadPaths, { maxDist: Infinity });
+    if (nearestRoad) {
+      gameUrl.searchParams.set("spawnX", nearestRoad.x.toFixed(2));
+      gameUrl.searchParams.set("spawnZ", nearestRoad.z.toFixed(2));
+      gameUrl.searchParams.set("spawnHeading", Math.atan2(nearestRoad.tx, nearestRoad.tz).toFixed(3));
+    }
     gameTab.location.replace(gameUrl.href);
     launchingMap = true;
-    setStatus("Opened " + region.name + " as " + user.username + ". Play loads the saved map only.");
+    const where = nearestRoad ? " on the nearest road to the camera" : "";
+    setStatus("Opened " + region.name + " as " + user.username + where + ". Play loads the saved map only.");
     return;
   } catch {
     setStatus("Could not open Play. Check that the local dev server is running, then try again.");

@@ -228,7 +228,7 @@ export class GameRoom {
     return mod / this.dayCycleSeconds;
   }
 
-  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null }) {
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null, spawnOverride = null }) {
     if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
@@ -273,6 +273,14 @@ export class GameRoom {
         heading: friend.heading,
       };
       if (!isPlayerInWater(near.x, near.z, 0.7, this.map)) start = near;
+    }
+    if (spawnOverride && Number.isFinite(spawnOverride.x) && Number.isFinite(spawnOverride.z) &&
+        !isPlayerInWater(spawnOverride.x, spawnOverride.z, 0.7, this.map)) {
+      start = {
+        x: spawnOverride.x,
+        z: spawnOverride.z,
+        heading: Number.isFinite(spawnOverride.heading) ? spawnOverride.heading : (start.heading ?? saved.heading),
+      };
     }
 
     const inventory = await this.store.getInventory?.(saved.id);

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("quick reconnect keeps the last island but never resends a spent lobby ticket", () => {
-  const original = "ws://localhost:5173/ws?ticket=one-use&roomId=old&regionId=vice-key-1";
+  const original = "ws://localhost:5173/ws?ticket=one-use&roomId=old&regionId=vice-key-1&spawnX=12.5&spawnZ=-8&spawnHeading=1.57";
   expect(buildJoinUrl(original, null)).toBe(original);
   const url = new URL(buildJoinUrl(original, "rust-harbor-3"));
   expect(Object.fromEntries(url.searchParams)).toEqual({ regionId: "rust-harbor-3" });

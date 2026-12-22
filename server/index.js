@@ -471,7 +471,22 @@ export async function createGameServer(overrides = {}) {
 
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
   // Only the direct local launcher exposes this; DEV_MODE alone is not sufficient.
-  const missionJumps = localDev && config.devMode && !config.trustProxy && isLoopbackIp(config.host) ? new Map() : null;
+  const allowLocalPlaytestControls = Boolean(localDev && config.devMode && !config.trustProxy && isLoopbackIp(config.host));
+  const missionJumps = allowLocalPlaytestControls ? new Map() : null;
+  function parseFiniteParam(params, name) {
+    const raw = params.get(name);
+    if (raw === null || raw.trim() === "") return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  }
+  function parseEditorPlaySpawn(params, user) {
+    if (!allowLocalPlaytestControls || user?.isImpersonation !== true) return null;
+    const x = parseFiniteParam(params, "spawnX");
+    const z = parseFiniteParam(params, "spawnZ");
+    if (x === null || z === null || Math.abs(x) > 10000 || Math.abs(z) > 10000) return null;
+    const heading = parseFiniteParam(params, "spawnHeading");
+    return heading === null ? { x, z } : { x, z, heading };
+  }
   function missionRoom(id) {
     const connection = sockets.get(id) ?? pendingJoins.get(id);
     return (connection && roomRegistry.getRoom(connection.roomId)) || room;
@@ -850,6 +865,7 @@ export async function createGameServer(overrides = {}) {
             ticket: url.searchParams.get("ticket") || "",
             requestedRoomId: url.searchParams.get("roomId") || "",
             requestedRegionId: url.searchParams.get("regionId") || "",
+            editorPlaySpawn: parseEditorPlaySpawn(url.searchParams, user),
             workshopCrossing,
             storyArrivalAccess,
             handshakeTimer: null,
@@ -1186,6 +1202,7 @@ export async function createGameServer(overrides = {}) {
             profile: user,
             playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
             spawnNearPlayerId: ws.data.spawnNearPlayerId ?? null,
+            spawnOverride: ws.data.editorPlaySpawn ?? null,
             sendFn: (payload) => ws.send(payload),
             closeFn: (code, reason) => ws.close(code, reason),
           });
