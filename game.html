@@ -889,6 +889,16 @@
       padding: 7px 14px;
     }
 
+    .settings-version {
+      margin-top: 8px;
+      text-align: right;
+    }
+
+    .settings-version span {
+      font-size: 11px;
+      color: #888;
+    }
+
     .mobile-controls,
     .orientation-blocker {
       display: none;
@@ -1492,6 +1502,12 @@
     .npc-dialogue[hidden],
     body.game-ui-hidden .npc-dialogue {
       display: none;
+    }
+
+    /* NPC dialogue owns the bottom strip while it is on screen: the
+       minimap steps aside so the two never overlap (Thiago, 2026-12-22). */
+    body.npc-dialogue-open #minimapHud {
+      display: none !important;
     }
 
     .npc-dialogue-body {
@@ -2441,6 +2457,7 @@
               Orbit &bull; Trackpad Scroll: Orbit &bull; Wheel / Pinch: Zoom</span>
           </div>
           <div class="settings-footer"><button id="closeSettings" type="button">Done</button></div>
+          <div class="settings-version"><span id="server-version" role="status"></span></div>
         </section>
       </div>
     </section>

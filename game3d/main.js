@@ -167,6 +167,24 @@ const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
+
+const serverVersionEl = document.getElementById("server-version");
+if (serverVersionEl) {
+  fetch(`${API_URL}/version`, { cache: "no-store", signal: AbortSignal.timeout(5000) })
+    .then(response => {
+      if (!response.ok) throw new Error("Version unavailable");
+      return response.json();
+    })
+    .then(info => {
+      if (!/^[a-f0-9]{40}$/.test(info.commit || "")) throw new Error("Commit unknown");
+      if (!/^v[1-9][0-9]*$/.test(info.release || "")) throw new Error("Release unknown");
+      serverVersionEl.textContent = `v.${info.release.slice(1)}`;
+      serverVersionEl.title = `Running commit: ${info.commit}`
+        + (typeof info.startedAt === "string" ? ` | Started: ${info.startedAt}` : "");
+      serverVersionEl.dataset.known = "true";
+    })
+    .catch(() => { serverVersionEl.remove(); });
+}
 const speedOut = document.getElementById("speedOut");
 const speedUnit = document.getElementById("speedUnit");
 const statsOut = document.getElementById("statsOut");
@@ -1366,8 +1384,7 @@ function applyMissionState(state, notify = false) {
     && missionState?.run?.status === "reward_pending";
   const rideLine = state?.storyReaction;
   if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
-      rideLine.id !== missionState?.storyReaction?.id &&
-      Date.now() - rideLine.startedAt < rideLine.durationMs) {
+      rideLine.id !== missionState?.storyReaction?.id) {
     npcUi.showRideLine(rideLine);
   }
   missionState = state;
