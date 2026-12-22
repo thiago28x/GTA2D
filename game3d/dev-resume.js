@@ -1,3 +1,5 @@
+import { gamePage } from "./mobile-orientation.js";
+
 // Tab-local hint only. The normal auth and server admission checks still run.
 export const RESUME_WINDOW_MS = 60_000;
 const KEY = "vk_dev_resume_v1";
@@ -20,7 +22,8 @@ export function prepareDevResume(params, regionId) {
 
 export function rememberDevRegion(userId, regionId, until = Date.now() + RESUME_WINDOW_MS) {
   if (!enabled() || !userId || !regionId) return;
-  const url = new URL(location.href);
+  const page = gamePage();
+  const url = new URL(page.location.href);
   if (url.searchParams.has("ws") || url.searchParams.get("offline") === "1") return;
   try {
     sessionStorage.setItem(KEY, JSON.stringify({ userId, regionId, until }));
@@ -31,7 +34,7 @@ export function rememberDevRegion(userId, regionId, until = Date.now() + RESUME_
     url.searchParams.delete("spawnHeading");
     url.searchParams.set("regionId", regionId);
     url.searchParams.set("devResume", "1");
-    if (url.href !== location.href) history.replaceState(history.state, "", url);
+    if (url.href !== page.location.href) page.history.replaceState(page.history.state, "", url);
   } catch { /* storage unavailable */ }
 }
 

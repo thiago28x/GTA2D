@@ -3,8 +3,8 @@
 ## Device detection and orientation
 
 - Treat a browser as a touch device when it reports touch points and a coarse primary pointer. Keep keyboard and mouse controls unchanged everywhere else.
-- On touch devices, provide a landscape-only game surface. While the viewport is portrait, hide gameplay UI and controls behind a rotate prompt.
-- Try `screen.orientation.lock("landscape")` once on entering portrait. If the browser requires a gesture, a tap anywhere on the prompt requests fullscreen and retries the lock. If locking is unsupported, show manual rotation instructions without a button. Resume play automatically when the viewport becomes wider than it is tall.
+- On touch devices, keep the game in one same-origin landscape iframe. Fit it inside the phone's safe area and rotate it 90° clockwise in portrait. The player can turn the phone with its top edge to the left, even with screen rotation locked.
+- Try `screen.orientation.lock("landscape")` once on entering portrait. Play starts without waiting for the result, a tap or fullscreen. When the browser turns landscape, remove the transform without restarting the session.
 
 ## Touch control scheme
 
@@ -26,5 +26,5 @@
 
 - Verify desktop pointer and keyboard behavior is unchanged.
 - Verify touch controls appear for coarse-pointer touch devices, joystick directions map correctly, and all held actions release on pointer-up/cancel/blur.
-- Verify portrait on touch devices blocks gameplay and landscape restores it; test both native orientation locking and the manual-rotation fallback.
+- Verify the game starts sideways with rotation locked. Check joystick, camera, menus and lobby navigation in both orientations, including a turn during play.
 - Verify gyro permission, toggle, calibration, unavailable-sensor behavior, and camera range limits on supported mobile browsers.

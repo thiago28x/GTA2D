@@ -129,8 +129,7 @@ export class RouteChevron {
       "#routeChevron[hidden]," +
       "body.island-map-open #routeChevron," +
       "body.game-ui-hidden #routeChevron," +
-      "body.wake-cinematic #routeChevron," +
-      "body.mobile-portrait-blocked #routeChevron{display:none!important}";
+      "body.wake-cinematic #routeChevron{display:none!important}";
     document.head.appendChild(style);
     document.body.appendChild(el);
 

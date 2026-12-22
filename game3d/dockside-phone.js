@@ -1,4 +1,5 @@
 import { createRealEstateApp } from "./real-estate-app.js";
+import { gamePage } from "./mobile-orientation.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText } from "./mission-ui.js";
@@ -425,7 +426,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       await beforeReplay();
       const next = new URL("./game.html", location.href);
       next.searchParams.set("playtest", "dockside");
-      location.replace(next.href);
+      gamePage().location.replace(next.href);
     } catch {
       replay.disabled = false;
       if (stage === "closed") show();

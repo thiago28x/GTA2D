@@ -100,7 +100,7 @@ import { SkyWeatherSystem } from "./sky.js";
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
 import { sampleTouchStick, touchDriveInput } from "./touch-joystick.js";
-import { setupMobileOrientation } from "./mobile-orientation.js";
+import { gamePage, hasTouchControls } from "./mobile-orientation.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -204,7 +204,7 @@ const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileHornButton = document.getElementById("mobileHorn");
 const mobileGyroButton = document.getElementById("mobileGyro");
 const mobileGyroCalibrateButton = document.getElementById("mobileGyroCalibrate");
-const isTouchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
+const isTouchDevice = hasTouchControls();
 const fpsCounterEl = document.getElementById("fpscounter");
 const movementStats = document.getElementById("movementStats");
 const btnMovementStats = document.getElementById("btnMovementStats");
@@ -263,7 +263,6 @@ if (isTouchDevice) {
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
-  setupMobileOrientation();
 }
 
 // The loading cover is only lifted once the player has been placed at their
@@ -1364,7 +1363,7 @@ storyCrossing?.addEventListener("click", () => {
   if (storyCrossing.hidden || !net.isOnline) return;
   const destination = new URL("./game.html", location.href);
   destination.searchParams.set("regionId", gameConfig.storyArrivalRegion);
-  location.assign(destination.href);
+  gamePage().location.assign(destination.href);
 });
 
 function applyMissionState(state, notify = false) {
@@ -1441,7 +1440,7 @@ const net = new NetClient({
     try {
       if (message) sessionStorage.setItem("vk_lobby_msg", message);
     } catch {}
-    location.replace("lobby.html");
+    gamePage().location.replace("lobby.html");
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
     if (!inLocalStoryPlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
@@ -4094,8 +4093,12 @@ if (isTouchDevice) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearTouchMovement();
   });
-  window.addEventListener("resize", () => {
-    if (document.body.classList.contains("mobile-portrait-blocked")) clearTouchMovement();
+  // The outer phone can turn without changing the game's landscape dimensions.
+  gamePage().matchMedia("(orientation: portrait)").addEventListener("change", () => {
+    clearTouchMovement();
+    activeAimPointer = null;
+    lastGyroOrientation = null;
+    renderer.isOrbiting = gyroEnabled;
   });
   mobileStick.addEventListener("pointerdown", (event) => {
     if (!settingsOverlay.hidden || activeStickPointer !== null) return;
@@ -4201,7 +4204,7 @@ if (isTouchDevice) {
   // first event after it closes so moving the phone in menus can't jump the camera.
   function handleGyroOrientation(event) {
     if (!Number.isFinite(event.alpha) || !Number.isFinite(event.beta) || !gyroEnabled) return;
-    if (!settingsOverlay.hidden || document.body.classList.contains("mobile-portrait-blocked")) {
+    if (!settingsOverlay.hidden) {
       lastGyroOrientation = null;
       if (gyroAvailabilityTimer !== null) {
         clearTimeout(gyroAvailabilityTimer);

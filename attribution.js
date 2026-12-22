@@ -6,6 +6,10 @@
 //   player row, so every player stays tagged with the campaign/ad that
 //   brought them. Judge ads by cost per activated player, not per signup.
 (function () {
+  if (window.frameElement?.id === "landscapeGame") {
+    window.TurboAttribution = window.parent.TurboAttribution;
+    return;
+  }
   var KEY = "vk_attribution";
   var FIELDS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "fbclid"];
 

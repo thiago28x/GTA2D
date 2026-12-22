@@ -900,12 +900,7 @@
     }
 
     .mobile-controls,
-    .orientation-blocker {
-      display: none;
-    }
-
-    .mobile-controls[hidden],
-    .orientation-blocker[hidden] {
+    .mobile-controls[hidden] {
       display: none;
     }
 
@@ -1043,50 +1038,29 @@
       box-shadow: 0 0 5px #000;
     }
 
-    .orientation-blocker {
+    /* Show the loading screen sideways even before the touch frame mounts. */
+    @media (orientation: portrait) and (pointer: coarse) {
+      #loadingScreen {
+        width: 100dvh;
+        height: 100vw;
+        transform-origin: top left;
+        transform: rotate(90deg) translateY(-100%);
+      }
+    }
+
+    #gameViewport {
       position: fixed;
-      inset: 0;
-      z-index: 10001;
-      display: grid;
-      place-items: center;
-      padding: 16px;
-      overflow-y: auto;
-      touch-action: manipulation;
-      background: #111722;
-      text-align: center;
+      inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      overflow: hidden;
+      overflow: clip;
+      background: #17142b;
     }
 
-    .orientation-card {
-      width: min(380px, 100%);
-    }
-
-    .orientation-icon {
-      width: 154px;
-      height: clamp(82px, 19vh, 130px);
-      margin-bottom: 8px;
-    }
-
-    .orientation-card h2 {
-      margin-bottom: 10px;
-      color: #f6c667;
-      font-size: clamp(20px, 6vw, 26px);
-    }
-
-    .orientation-card p {
-      color: #c4ccd7;
-      font-size: 15px;
-      line-height: 1.45;
-      text-wrap: balance;
-    }
-
-    .orientation-card button:not([hidden]) {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      width: 100%;
-      min-height: 60px;
-      margin-top: 24px;
+    #landscapeGame {
+      display: block;
+      border: 0;
+      transform-origin: top left;
     }
 
     @media (max-height: 520px) and (pointer: coarse) {
@@ -1165,10 +1139,6 @@
       }
     }
 
-    body.mobile-portrait-blocked .mobile-controls {
-      display: none !important;
-    }
-
     body.touch-device .mobile-controls {
       display: block;
     }
@@ -1198,24 +1168,6 @@
         right: max(8px, env(safe-area-inset-right));
         bottom: calc(162px + env(safe-area-inset-bottom));
       }
-    }
-
-    body.mobile-portrait-blocked .hud-top-left,
-    body.mobile-portrait-blocked .hud-top-right,
-    body.mobile-portrait-blocked .hud-bottom-left,
-    body.mobile-portrait-blocked .hud-right-stack,
-    body.mobile-portrait-blocked .hud-bottom-right,
-    body.mobile-portrait-blocked .chat-window,
-    body.mobile-portrait-blocked .vehicle-hud,
-    body.mobile-portrait-blocked .interact-prompt,
-    body.mobile-portrait-blocked #missionHud,
-    body.mobile-portrait-blocked #missionShortcut,
-    body.mobile-portrait-blocked .settings-overlay {
-      visibility: hidden;
-    }
-
-    body.mobile-portrait-blocked .orientation-blocker {
-      display: grid;
     }
 
     .profile-card,
@@ -2113,35 +2065,6 @@
     </div>
   </div>
 
-  <div id="orientationBlocker" class="orientation-blocker" hidden role="dialog" aria-modal="true"
-    aria-labelledby="orientationTitle" aria-describedby="orientationStatus">
-    <div class="orientation-card">
-      <svg class="orientation-icon" viewBox="0 0 154 130" aria-hidden="true">
-        <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M96 6Q122 6 137 30m-17-3 17 3 4-16"/>
-          <path d="M58 124Q32 124 17 100m17 3-17-3-4 16"/>
-        </g>
-        <g class="orientation-phone">
-          <rect x="25" y="36" width="104" height="58" rx="10" fill="var(--th-ink)"/>
-          <rect x="31" y="42" width="92" height="46" rx="5" fill="var(--th-pink-soft)"/>
-          <circle cx="85" cy="66" r="17" fill="var(--th-yellow)"/>
-          <path d="M31 71h92v12q0 5-5 5H36q-5 0-5-5z" fill="var(--th-teal)"/>
-          <path d="M70 76h29m-24 5h18" stroke="var(--th-cream)" stroke-width="2"/>
-          <path fill="var(--th-ink)" d="M31 84q10-6 18-5l6-19-12 8q0-8 10-11l-14 1q5-8 16-4l-6-9q9 1 10 10 8-8 15 0l-12 3q10 3 8 12l-11-10-4 20q7 1 13 9H31z"/>
-        </g>
-      </svg>
-      <h2 id="orientationTitle"></h2>
-      <p id="orientationStatus" role="status" aria-live="polite"></p>
-      <button id="requestLandscape" type="button">
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M10 17V8a2 2 0 0 1 4 0v5l8 2q3 1 2 5l-2 6H12l-7-9q-1-3 2-3zM5 9a7 7 0 1 1 14 0"/>
-        </svg>
-        <span></span>
-      </button>
-    </div>
-  </div>
-
   <div id="chatWindow" class="chat-window" hidden>
     <div class="chat-header">
       <span>GLOBAL CHAT</span>
@@ -2257,7 +2180,7 @@
       <div class="settings-heading">
         <div>
           <h2 id="settingsTitle">Island</h2>
-          <button id="changeIslandBtn" type="button" onclick="location.href='lobby.html'"
+          <button id="changeIslandBtn" type="button"
             style="font-size: 13px; padding: 5px 10px; margin-top: 6px;">&lt; Back to Lobby</button>
         </div>
         <button id="dismissSettings" class="settings-close" type="button" aria-label="Close menu">×</button>
@@ -2548,6 +2471,7 @@
 
   <script src="attribution.js"></script>
   <script type="module">
+    import { gamePage, mountLandscapeGame } from "./game3d/mobile-orientation.js";
     import { GAME_LANGUAGE, gameText, translateGameMarkup } from "./game3d/game-ui-locale.js";
     import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
     import { requireAuth } from "./game3d/auth.js";
@@ -2557,8 +2481,19 @@
     import { DOCKSIDE_SESSION, loadDocksideProfile } from "./game3d/dockside-phone.js";
 
     document.documentElement.lang = GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE;
-    translateGameMarkup(document.body);
-    try {
+    if (!mountLandscapeGame()) {
+      try {
+        await startGame();
+      } catch (error) {
+        console.error("Game failed to load.", error);
+        showLoadError("Could not load the game. Please refresh and try again.");
+      }
+    }
+
+    async function startGame() {
+      const page = gamePage();
+      document.getElementById("changeIslandBtn").onclick = () => page.location.assign("lobby.html");
+      translateGameMarkup(document.body);
       setLoadProgress(8, "Authenticating...");
       const params = new URLSearchParams(location.search);
       // Replay uses a canonical URL and a tab-local test token. Validate it
@@ -2583,7 +2518,7 @@
         window.__GAME_CONFIG__.wakeUpBroke = window.__AUTH__.wakeUpBroke === true;
         if (crossing) {
           if (window.__AUTH__.crossingRegionId !== arrivalRegion) {
-            location.replace(new URL("./game.html", location.href).href);
+            page.location.replace(new URL("./game.html", location.href).href);
             await new Promise(() => { });
           }
           regionId = arrivalRegion;
@@ -2592,13 +2527,13 @@
         window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
       }
       if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
-        location.replace("lobby.html");
+        page.location.replace("lobby.html");
         await new Promise(() => { });
       }
       window.__DEV_RESUME__ = resume;
       window.__GAME_ACTIVE_REGION_ID__ = regionId;
       const mapName = regionId === DEFAULT_REGION_ID ? "Vice Keys" : getRegion(regionId)?.name;
-      if (mapName) document.title = gameText("Turbo Vice - Map: " + mapName);
+      if (mapName) page.document.title = document.title = gameText("Turbo Vice - Map: " + mapName);
       window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
 
       setLoadProgress(20, "Loading game modules...");
@@ -2607,9 +2542,6 @@
       setLoadProgress(96, "Entering the city...");
       await game.gameReady;
       finishLoading("Welcome to Turbo Vice");
-    } catch (error) {
-      console.error("Game failed to load.", error);
-      showLoadError("Could not load the game. Please refresh and try again.");
     }
   </script>
 </body>

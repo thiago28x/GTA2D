@@ -1,4 +1,5 @@
 import { gameText as t, GAME_LANGUAGE } from "./game-ui-locale.js";
+import { gamePage } from "./mobile-orientation.js";
 /**
  * Friends panel: list with live presence, requests, add by username,
  * and Join (ticket into the friend's room, spawning next to them).
@@ -82,7 +83,7 @@ export function createFriendsPanel({ apiUrl, getToken }) {
       body: JSON.stringify({ userId: person.userId }),
     });
     if (res.status === "admitted" && res.ticket) {
-      location.href =
+      gamePage().location.href =
         `game.html?ticket=${encodeURIComponent(res.ticket)}` +
         `&roomId=${encodeURIComponent(res.roomId)}` +
         `&regionId=${encodeURIComponent(res.regionId)}&lang=${GAME_LANGUAGE}`;

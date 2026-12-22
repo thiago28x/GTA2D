@@ -10,6 +10,7 @@ const clientRootFiles = new Set([
 function reloadScript(page) {
   return `<script>
   (() => {
+    if (window.frameElement?.id === "landscapeGame") return;
     const page = ${JSON.stringify(page)};
     const protectedPage = page === "/game.html" || page === "/map-editor.html" || page === "/cars.html";
     const events = new EventSource("/__reload");
