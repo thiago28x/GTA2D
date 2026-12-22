@@ -1,3 +1,6 @@
+import { entryTranslator, entryUrl } from "../shared/entry-i18n.js";
+const authCopy = key => entryTranslator("auth")(key);
+
 // Auth gate: runs before the game modules are imported. Redirects to landing if not logged in.
 const KEY = "vk_token";
 const cfg = window.__GAME_CONFIG__ || {};
@@ -16,13 +19,13 @@ export function redirectToLanding(message, clearToken = false) {
     if (clearToken) localStorage.removeItem(KEY);
     if (message) sessionStorage.setItem("vk_msg", message);
   } catch {}
-  location.replace("landing.html");
+  location.replace(entryUrl("landing.html"));
 }
 
 /** Resolves {token, user} for a valid session; otherwise redirects and never resolves. */
 export async function requireAuth({ allowNotOnboarded = false, retryUntil = 0 } = {}) {
   const token = getToken();
-  if (!token) return redirectToLanding("Please log in to play."), new Promise(() => {});
+  if (!token) return redirectToLanding(authCopy("login")), new Promise(() => {});
   for (;;) {
     try {
       const remainingMs = retryUntil - Date.now();
@@ -35,14 +38,14 @@ export async function requireAuth({ allowNotOnboarded = false, retryUntil = 0 } 
         const body = await res.json();
         if (body?.user) {
           if (!allowNotOnboarded && !body.user.onboarded) {
-            location.replace("setup.html");
+            location.replace(entryUrl("setup.html"));
             return new Promise(() => {});
           }
           return { token, user: body.user };
         }
       }
       if (res.status === 401 || res.status === 403) {
-        return redirectToLanding("Session expired. Please log in again.", true), new Promise(() => {});
+        return redirectToLanding(authCopy("expired"), true), new Promise(() => {});
       }
     } catch {}
     const remainingMs = retryUntil - Date.now();
@@ -50,8 +53,8 @@ export async function requireAuth({ allowNotOnboarded = false, retryUntil = 0 } 
     await new Promise((resolve) => setTimeout(resolve, Math.min(300, remainingMs)));
   }
   if (retryUntil) {
-    location.replace("lobby.html");
+    location.replace(entryUrl("lobby.html"));
     return new Promise(() => {});
   }
-  return redirectToLanding("Cannot reach the game server.", false), new Promise(() => {});
+  return redirectToLanding(authCopy("offline"), false), new Promise(() => {});
 }

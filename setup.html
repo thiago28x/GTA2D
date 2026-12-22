@@ -15,7 +15,7 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        "three": "./game3d/vendor/three.module.min.js"
       }
     }
   </script>
@@ -131,8 +131,11 @@
       font-weight: 800; font-size: 15px; text-align: center;
       border: 3px solid rgba(20, 20, 43, 0.35); padding: 8px 4px;
     }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
-    .tabs button { min-height: 48px; font-size: 14px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    body.th-setup .tabs button {
+      min-width: 0; min-height: 48px; padding-inline: 7px;
+      font-size: clamp(10px, 3.2vw, 14px); overflow-wrap: anywhere;
+    }
     .panel { display: flex; flex-direction: column; gap: 12px; }
     .panel[hidden] { display: none; }
     #saveBtn {
@@ -154,23 +157,23 @@
   <main class="card">
     <section class="preview-col">
       <div>
-        <h1>Choose Your Look</h1>
+        <h1 data-entry-text="title">Choose Your Look</h1>
       </div>
       <div class="stage">
         <canvas id="previewCanvas"></canvas>
-        <div class="stage-hint">Tap hair / skin / shirt / pants to recolor</div>
-        <button type="button" class="stage-nav" id="prevBtn" aria-label="Previous body">&#9664;</button>
-        <button type="button" class="stage-nav" id="nextBtn" aria-label="Next body">&#9654;</button>
+        <div class="stage-hint" data-entry-text="hint">Tap hair / skin / shirt / pants to recolor</div>
+        <button type="button" class="stage-nav" id="prevBtn" aria-label="Previous body" data-entry-aria="priorBody">&#9664;</button>
+        <button type="button" class="stage-nav" id="nextBtn" aria-label="Next body" data-entry-aria="nextBody">&#9654;</button>
         <div class="mesh-label" id="lookCounter"></div>
-        <button type="button" id="randBtn">Random</button>
+        <button type="button" id="randBtn" data-entry-text="random">Random</button>
       </div>
       <div>
-        <label for="usernameInput">Username (3-20 letters, numbers or _)</label>
+        <label for="usernameInput" data-entry-text="username">Username (3-20 letters, numbers or _)</label>
         <input id="usernameInput" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required />
       </div>
       <div class="customize" id="customize"></div>
       <div class="msg" id="setupMsg"></div>
-      <button type="button" class="primary" id="saveBtn">Enter Game</button>
+      <button type="button" class="primary" id="saveBtn" data-entry-text="enter">Enter Game</button>
     </section>
   </main>
   <script type="module" src="./setup.js"></script>

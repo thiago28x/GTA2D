@@ -861,22 +861,22 @@ a {
           <span data-lobby-copy="rewardAdded"></span>
           <small id="heatReset"></small>
           <span class="heat-total" id="heatTotal"></span>
-          <a href="/payments.html" id="heatHistory" style="color:var(--yellow)">Payments</a>
+          <a href="/payments.html" id="heatHistory" data-lobby-copy="payments" style="color:var(--yellow)">Payments</a>
         </div>
         <div class="island-grid" id="islandGrid"></div>
       </section>
 
       <aside class="side-panel" data-lobby-aria="dispatch" aria-label="Island dispatch and rooms">
-        <section class="panel-box friends-panel" aria-label="Friends">
-          <div class="panel-kicker">Friends</div>
-          <h2 class="rooms-title">Play Together</h2>
+        <section class="panel-box friends-panel" aria-label="Friends" data-lobby-aria="friends">
+          <div class="panel-kicker" data-lobby-copy="friends">Friends</div>
+          <h2 class="rooms-title" data-lobby-copy="together">Play Together</h2>
           <form id="lobbyFriendForm" class="lobby-friend-form">
-            <input id="lobbyFriendInput" type="text" maxlength="24" placeholder="Add by username…"
-              autocomplete="off" aria-label="Friend username" />
-            <button type="submit" class="btn btn-pink">Add</button>
+            <input id="lobbyFriendInput" type="text" maxlength="24" placeholder="Add by username…" data-lobby-placeholder="addTip"
+              autocomplete="off" aria-label="Friend username" data-lobby-aria="friendName" />
+            <button type="submit" class="btn btn-pink" data-lobby-copy="add">Add</button>
           </form>
           <div id="lobbyFriendsList" class="lobby-friends-list">
-            <div class="lobby-friend-empty">Loading…</div>
+            <div class="lobby-friend-empty" data-lobby-copy="loadingFriends">Loading…</div>
           </div>
         </section>
         <section class="panel-box queue-panel" id="queuePanel" hidden>
