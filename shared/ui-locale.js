@@ -1,7 +1,7 @@
 export const UI_LANGUAGE_STORAGE_KEY = "turboViceLang.v2";
 
 export function normalizeUiLanguage(value) {
-  return /^(pt|es|en)(?:[-_]|$)/i.exec(value ?? "")?.[1].toLowerCase();
+  return /^(pt|es|it|en)(?:[-_]|$)/i.exec(value ?? "")?.[1].toLowerCase();
 }
 
 export function detectUiLanguage({ search, saved, browser = [], server } = {}) {
@@ -23,7 +23,7 @@ export function currentLanguage() {
 }
 
 export function makeUiTranslator(rows) {
-  const copy = new Map(rows.map(([source, pt, es]) => [source, { pt, es }]));
+  const copy = new Map(rows.map(([source, pt, es, it]) => [source, { pt, es, it }]));
   return (source, locale = currentLanguage()) => copy.get(source)?.[locale] ?? source;
 }
 

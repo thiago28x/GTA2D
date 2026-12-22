@@ -21,35 +21,35 @@ export async function loadDocksideProfile({ fresh = false } = {}) {
 
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
-  "Phone": ["Celular", "Teléfono"], "Close phone": ["Fechar celular", "Cerrar teléfono"],
-  "Homes": ["Imóveis", "Viviendas"],
-  "REAL ESTATE": ["IMÓVEIS À VENDA", "VIVIENDAS EN VENTA"],
-  "Taxi Jobs": ["Corridas de Táxi", "Viajes en taxi"],
-  "TAXI DISPATCH": ["CENTRAL DE TÁXI", "CENTRAL DE TAXIS"],
-  "On shift": ["Em serviço", "De turno"],
-  "Off shift": ["Fora de serviço", "Fuera de turno"],
-  "End shift": ["Encerrar turno", "Terminar turno"],
-  "Start fare": ["Iniciar corrida", "Empezar viaje"],
-  "Your assigned cab stays with you between fares. End your shift to return it.": ["Seu táxi fica com você entre as corridas. Encerre o turno para devolvê-lo.", "Tu taxi se queda contigo entre viajes. Termina el turno para devolverlo."],
-  "Phone apps": ["Apps do celular", "Apps del teléfono"], "Messages": ["Mensagens", "Mensajes"], "Missions": ["Missões", "Misiones"],
-  "In progress": ["Em andamento", "En curso"], "Saving payout": ["Salvando pagamento", "Guardando pago"],
-  "Completed": ["Concluída", "Completada"], "Locked": ["Bloqueada", "Bloqueada"],
-  "Failed": ["Falhou", "Fallida"], "Dropped": ["Abandonada", "Abandonada"], "On a job": ["Ocupado", "En otra misión"],
-  "Available": ["Disponível", "Disponible"], "Incoming": ["Nova mensagem", "Mensaje entrante"],
-  "NEW MESSAGE": ["NOVA MENSAGEM", "NUEVO MENSAJE"], "Text message": ["Mensagem de texto", "Mensaje de texto"],
-  "Read / Accept · E": ["Ler / Aceitar · E", "Leer / Aceptar · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc"],
-  "Starting mission…": ["Iniciando missão…", "Iniciando misión…"], "Start mission": ["Iniciar missão", "Iniciar misión"],
-  "Try again": ["Tentar de novo", "Reintentar"], "Replay mission": ["Repetir missão", "Repetir misión"],
-  "INBOX": ["CAIXA DE ENTRADA", "BANDEJA DE ENTRADA"], "MISSION LOG": ["REGISTRO DE MISSÕES", "REGISTRO DE MISIONES"],
-  "No messages yet.": ["Nenhuma mensagem por enquanto.", "Todavía no hay mensajes."],
-  "No missions available right now.": ["Nenhuma missão disponível agora.", "No hay misiones disponibles ahora."],
-  "Get out of the car to accept this mission.": ["Saia do carro para aceitar a missão.", "Bájate del auto para aceptar la misión."],
-  "NEW": ["NOVA", "NUEVO"], "Restart story playtest": ["Reiniciar teste da história", "Reiniciar prueba de la historia"],
+  "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],
+  "Homes": ["Imóveis", "Viviendas", "Case"],
+  "REAL ESTATE": ["IMÓVEIS À VENDA", "VIVIENDAS EN VENTA", "CASE IN VENDITA"],
+  "Taxi Jobs": ["Corridas de Táxi", "Viajes en taxi", "Corse in taxi"],
+  "TAXI DISPATCH": ["CENTRAL DE TÁXI", "CENTRAL DE TAXIS", "CENTRALE TAXI"],
+  "On shift": ["Em serviço", "De turno", "In turno"],
+  "Off shift": ["Fora de serviço", "Fuera de turno", "Fuori turno"],
+  "End shift": ["Encerrar turno", "Terminar turno", "Termina turno"],
+  "Start fare": ["Iniciar corrida", "Empezar viaje", "Inizia corsa"],
+  "Your assigned cab stays with you between fares. End your shift to return it.": ["Seu táxi fica com você entre as corridas. Encerre o turno para devolvê-lo.", "Tu taxi se queda contigo entre viajes. Termina el turno para devolverlo.", "Il tuo taxi assegnato resta con te tra una corsa e l'altra. Termina il turno per restituirlo."],
+  "Phone apps": ["Apps do celular", "Apps del teléfono", "App del telefono"], "Messages": ["Mensagens", "Mensajes", "Messaggi"], "Missions": ["Missões", "Misiones", "Missioni"],
+  "In progress": ["Em andamento", "En curso", "In corso"], "Saving payout": ["Salvando pagamento", "Guardando pago", "Salvataggio pagamento"],
+  "Completed": ["Concluída", "Completada", "Completata"], "Locked": ["Bloqueada", "Bloqueada", "Bloccata"],
+  "Failed": ["Falhou", "Fallida", "Fallita"], "Dropped": ["Abandonada", "Abandonada", "Abbandonata"], "On a job": ["Ocupado", "En otra misión", "In un lavoro"],
+  "Available": ["Disponível", "Disponible", "Disponibile"], "Incoming": ["Nova mensagem", "Mensaje entrante", "Nuovo messaggio"],
+  "NEW MESSAGE": ["NOVA MENSAGEM", "NUEVO MENSAJE", "NUOVO MESSAGGIO"], "Text message": ["Mensagem de texto", "Mensaje de texto", "Messaggio di testo"],
+  "Read / Accept · E": ["Ler / Aceitar · E", "Leer / Aceptar · E", "Leggi / Accetta · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc", "Ignora · Esc"],
+  "Starting mission…": ["Iniciando missão…", "Iniciando misión…", "Avvio missione…"], "Start mission": ["Iniciar missão", "Iniciar misión", "Inizia missione"],
+  "Try again": ["Tentar de novo", "Reintentar", "Riprova"], "Replay mission": ["Repetir missão", "Repetir misión", "Ripeti missione"],
+  "INBOX": ["CAIXA DE ENTRADA", "BANDEJA DE ENTRADA", "POSTA IN ARRIVO"], "MISSION LOG": ["REGISTRO DE MISSÕES", "REGISTRO DE MISIONES", "REGISTRO MISSIONI"],
+  "No messages yet.": ["Nenhuma mensagem por enquanto.", "Todavía no hay mensajes.", "Ancora nessun messaggio."],
+  "No missions available right now.": ["Nenhuma missão disponível agora.", "No hay misiones disponibles ahora.", "Nessuna missione disponibile al momento."],
+  "Get out of the car to accept this mission.": ["Saia do carro para aceitar a missão.", "Bájate del auto para aceptar la misión.", "Scendi dall'auto per accettare questa missione."],
+  "NEW": ["NOVA", "NUEVO", "NUOVA"], "Restart story playtest": ["Reiniciar teste da história", "Reiniciar prueba de la historia", "Riavvia playtest storia"],
 };
 function phoneLanguage() {
   let saved;
   try { saved = localStorage.getItem("turboViceLang.v2"); } catch {}
-  const normalize = (candidate) => /^(pt|es|en)(?:[-_]|$)/i.exec(candidate ?? "")?.[1].toLowerCase();
+  const normalize = (candidate) => /^(pt|es|it|en)(?:[-_]|$)/i.exec(candidate ?? "")?.[1].toLowerCase();
   const chosen = normalize(new URLSearchParams(location.search).get("lang")) || normalize(saved);
   const browser = navigator.languages?.map(normalize).find(Boolean) ?? normalize(navigator.language);
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
@@ -57,7 +57,7 @@ function phoneLanguage() {
 
 export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage }) {
   const locale = phoneLanguage();
-  const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : -1] || copy;
+  const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
   const el = (tag, className, text = "") => {
     const node = document.createElement(tag);

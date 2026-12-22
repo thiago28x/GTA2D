@@ -1021,7 +1021,7 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
   return true;
 }
 const missionNav = new MissionNav();
-const routeChevron = new RouteChevron(t("NOW"));
+const routeChevron = new RouteChevron();
 const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),

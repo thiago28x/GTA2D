@@ -144,7 +144,7 @@ const AUTO_SHOP_FILES = new Set([
 
 const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
 
-// First pt/es/en language from Accept-Language (q-value order), or null.
+// First pt/es/it/en language from Accept-Language (q-value order), or null.
 // The landing page cross-checks this against navigator.languages, which
 // in-app WebViews often report as en-US regardless of the phone language.
 function acceptLanguage(req) {
@@ -157,6 +157,7 @@ function acceptLanguage(req) {
   for (const { tag } of parts) {
     if (tag.startsWith("pt")) return "pt";
     if (tag.startsWith("es")) return "es";
+    if (tag.startsWith("it")) return "it";
     if (tag.startsWith("en")) return "en";
   }
   return null;

@@ -11,7 +11,7 @@ const copy = [...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...GAME_EXTRA_COPY, ...GAME
 const exact = makeUiTranslator(copy);
 const token = /\$\{(\w+)\}/g;
 const escape = value => value.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-const templates = copy.flatMap(([source, pt, es]) => {
+const templates = copy.flatMap(([source, pt, es, it]) => {
   const matches = [...source.matchAll(token)];
   if (!matches.length) return [];
   let pattern = "^", offset = 0;
@@ -20,10 +20,10 @@ const templates = copy.flatMap(([source, pt, es]) => {
     offset = m.index + m[0].length;
   }
   const prefix = source.slice(0, matches[0].index);
-  return [{ prefix, regex: new RegExp(pattern + escape(source.slice(offset)) + "$"), keys: matches.map(m => m[1]), pt, es }];
+  return [{ prefix, regex: new RegExp(pattern + escape(source.slice(offset)) + "$"), keys: matches.map(m => m[1]), pt, es, it }];
 });
 
-const cache = { pt: new Map(), es: new Map() };
+const cache = { pt: new Map(), es: new Map(), it: new Map() };
 
 export function gameText(source, locale = GAME_LANGUAGE) {
   if (typeof source !== "string" || !Object.hasOwn(cache, locale)) return source;
@@ -36,7 +36,7 @@ export function gameText(source, locale = GAME_LANGUAGE) {
 }
 
 function translate(source, locale) {
-  if (typeof source !== "string" || (locale !== "pt" && locale !== "es")) return source;
+  if (typeof source !== "string" || (locale !== "pt" && locale !== "es" && locale !== "it")) return source;
   const translated = exact(source, locale);
   if (translated !== source) return translated;
   for (const template of templates) {
@@ -54,5 +54,5 @@ export function translateGameMarkup(scope) {
 }
 
 export function displayLocale() {
-  return { pt: "pt-BR", es: "es-419" }[GAME_LANGUAGE] || "en-US";
+  return { pt: "pt-BR", es: "es-419", it: "it-IT" }[GAME_LANGUAGE] || "en-US";
 }
