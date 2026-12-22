@@ -49,7 +49,7 @@ body.th-game .dockside-sms-pill[hidden], .game-ui-hidden .dockside-sms-pill,
   padding:14px 16px 12px; background:linear-gradient(130deg,#152336,#1d3a54); color:#fff; }
 .dockside-top small { display:block; color:#91dcff; font-size:9px; font-weight:850; letter-spacing:.15em; }
 .dockside-top h2 { margin:2px 0 0; font:800 clamp(22px,4vw,28px)/1.13 system-ui,sans-serif; letter-spacing:-.035em; }
-.dockside-tabs { flex:none; display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:8px 10px;
+.dockside-tabs { flex:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:6px 9px;
   border-bottom:1px solid var(--phone-line); background:#e9f0f9; }
 .dockside-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 13px 21px; }
 .dockside-phone button { -webkit-tap-highlight-color: transparent; }
@@ -111,5 +111,91 @@ body.th-game .dockside-actions button:disabled { opacity:.6; }
   body.th-game .dockside-replay-pill { bottom:87px; }
 }
 
-.dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dockside-tabs > button[hidden] { display: none; }
+
+.dockside-tabs.is-homes-only { display:none; }
+
+/* Homes is an app within the handset; the other apps keep their existing themes. */
+body.th-game .dockside-tabs > button { flex-direction:column; gap:2px; padding:4px 2px; min-height:44px;
+  font-size:10px; line-height:1.15; text-align:center; overflow-wrap:anywhere; }
+.dockside-tabs > button > svg { width:16px; height:16px; }
+body.th-game #mobilePhone { min-height:44px; }
+.dockside-phone[data-app="homes"] .dockside-top { background:#0645cb; }
+.dockside-phone[data-app="homes"] .dockside-top small { color:#d6e5ff; }
+.dockside-phone[data-app="homes"] .dockside-body { padding:0 12px 18px; background:#f7f9fc; touch-action:pan-y; }
+.vice-homes-list-view { color:#17253a; }
+.vice-homes-filters { padding:11px 0 0; }
+.vice-homes-search { display:flex; align-items:center; gap:7px; min-width:0; padding:0 10px;
+  background:#fff; border:1px solid #aec4e2; border-radius:8px; color:#234c86; }
+.vice-homes-search:focus-within { outline:2px solid #2369d8; outline-offset:1px; }
+body.th-game .vice-homes input, body.th-game .vice-homes select {
+  box-sizing:border-box; display:block; min-width:0; max-width:100%; width:100%;
+  min-height:44px; margin:0; background:#fff; color:#17253a;
+  letter-spacing:normal; text-transform:none; box-shadow:none; clip-path:none; transform:none;
+  font:500 16px/1.2 system-ui,sans-serif;
+}
+body.th-game .vice-homes input { flex:1; border:0; padding:0; outline:0; }
+.vice-homes input::placeholder { color:#536680; opacity:1; }
+.vice-homes-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:5px; margin-top:7px; }
+body.th-game .vice-homes select { appearance:auto; border:1px solid #c2d1e3; border-radius:8px;
+  padding:0 3px; font-size:12px; }
+body.th-game .vice-homes select:focus-visible { outline:2px solid #2369d8; outline-offset:1px; }
+body.th-game .vice-homes .vice-homes-saved { min-height:44px; padding-inline:7px; font-size:11px; gap:3px; }
+.vice-homes-saved svg { width:15px; height:15px; }
+body.th-game .vice-homes-saved[aria-pressed="true"] { background:#e8efff; border-color:#7e9ed5; color:#073f9b; }
+.vice-homes-summary { display:flex; gap:8px; align-items:center; justify-content:space-between; margin:13px 0 7px; }
+.vice-homes-summary > span { background:#e6eeff; color:#12479a; font-size:10px; font-weight:800;
+  padding:2px 7px; border-radius:14px; }
+.vice-homes-grid { display:grid; gap:10px; }
+.vice-homes-card, .vice-homes-detail-photo { position:relative; min-width:0; }
+body.th-game .dockside-phone .vice-homes-open {
+  display:block; width:100%; overflow:hidden; padding:0; border:1px solid #d4deea;
+  border-radius:11px; color:#17253a; background:#fff; box-shadow:0 2px 4px #142a4c0b;
+}
+body.th-game .dockside-phone .vice-homes-open:hover { color:#063b9b; border-color:#7fa5e7; background:#fcfdff; }
+.vice-homes-photo { position:relative; display:block; width:100%; aspect-ratio:16 / 9; overflow:hidden; background:#c8ddd9; }
+.vice-homes-photo img { display:block; width:100%; height:100%; object-fit:cover; }
+.vice-homes-photo.image-missing { display:grid; place-items:center; color:#235b69; }
+.vice-homes-photo.image-missing > svg { width:56px; height:56px; }
+.vice-homes-sale-tag { position:absolute; inset:8px auto auto 8px; border-radius:14px; padding:4px 8px;
+  color:#fff; background:#14253a; font:750 10px/1.15 system-ui,sans-serif; }
+body.th-game .dockside-phone .vice-homes-heart {
+  position:absolute; top:6px; right:6px; width:44px; height:44px; min-height:44px; padding:0;
+  border:1px solid #ffffffcc; border-radius:50%; background:#f8fbff; box-shadow:0 2px 8px #102b4d33; color:#2b496e;
+}
+body.th-game .dockside-phone .vice-homes-heart:hover { color:#b02050; background:white; }
+body.th-game .dockside-phone .vice-homes-heart[aria-pressed="true"] { color:#b02050; }
+.vice-homes-heart[aria-pressed="true"] svg { fill:currentColor; }
+.vice-homes-card-copy { display:grid; gap:2px; padding:9px 11px 11px; }
+.vice-homes-price { display:block; font:850 23px/1.06 system-ui,sans-serif; letter-spacing:-.04em; }
+.vice-homes-name { font-size:13px; line-height:1.27; overflow-wrap:anywhere; }
+.vice-homes small, .vice-homes-meta, .vice-homes-disclaimer { color:#4c607a; font-size:11px; font-weight:500; }
+.vice-homes-empty { grid-column:1 / -1; margin:0; padding:14px; border:1px dashed #a8bed8; border-radius:8px; color:#415c7a; }
+.vice-homes-disclaimer { margin:13px 0 0; }
+.vice-homes-detail { padding-top:9px; }
+body.th-game .vice-homes .vice-homes-back { min-height:44px; margin-bottom:8px; color:#0645b5; }
+.vice-homes-detail-photo .vice-homes-photo { border-radius:9px; }
+.vice-homes-overline { margin:12px 0 5px; font:850 10px/1.2 system-ui,sans-serif;
+  letter-spacing:.1em; text-transform:uppercase; color:#0645b5; }
+.vice-homes-detail h3 { margin:5px 0 0; font:800 18px/1.15 system-ui,sans-serif; }
+.vice-homes-meta { margin:4px 0; }
+.vice-homes-description { margin:9px 0; }
+@media (orientation:landscape) and (max-height:500px) and (min-width:610px) {
+  .dockside-phone[data-app="homes"] { width:min(536px,calc(100vw - 32px)); right:max(12px,env(safe-area-inset-right)); }
+  .vice-homes-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dockside-phone[data-app="homes"] .dockside-status { min-height:27px; }
+  .dockside-phone[data-app="homes"] .dockside-top h2 { font-size:24px; }
+  .vice-homes-filters { padding-top:7px; }
+  .vice-homes-summary { margin-top:8px; }
+  .vice-homes-card .vice-homes-photo { aspect-ratio:2.3; }
+  .vice-homes-card .vice-homes-open { position:relative; }
+  .vice-homes-card .vice-homes-price { position:absolute; top:calc((100cqw - 2px) / 2.3 - 31px); left:8px;
+    padding:4px 7px; border-radius:7px; background:#fff; font-size:17px; }
+  .vice-homes-card { container-type:inline-size; }
+  .vice-homes-detail-photo { max-width:345px; }
+}
+@media (pointer:coarse) {
+  /* Keep native filter controls at iOS's no-zoom font size on tap. */
+  body.th-game .vice-homes select { font-size:16px; }
+}

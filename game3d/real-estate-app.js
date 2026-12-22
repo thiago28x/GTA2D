@@ -1,0 +1,205 @@
+import { HOME_LISTINGS, HOME_LISTING_TYPES, findHomeListings, homeListingImage } from "../shared/home-listings.js";
+
+const copy = {
+  search: ["Search homes, features or islands", "Buscar casas, detalhes ou ilhas", "Buscar casas, detalles o islas"],
+  all: ["All home types", "Todos os tipos", "Todos los tipos"],
+  trailer: ["Manufactured & RV", "Pré-fabricadas e trailers", "Prefabricadas y caravanas"],
+  stilt: ["Raised & coastal", "Elevadas e litorâneas", "Elevadas y costeras"],
+  family: ["Single-family & duplex", "Casas e dúplex", "Casas y dúplex"],
+  rich: ["Luxury estates", "Propriedades de luxo", "Propiedades de lujo"],
+  sort: ["Sort by price", "Ordenar por preço", "Ordenar por precio"],
+  type: ["Home type", "Tipo de imóvel", "Tipo de vivienda"],
+  featured: ["Featured", "Destaques", "Destacadas"],
+  asc: ["Lowest price", "Menor preço", "Menor precio"],
+  desc: ["Highest price", "Maior preço", "Mayor precio"],
+  hide: ["No homes match these filters.", "Nenhum imóvel corresponde aos filtros.", "Ninguna vivienda coincide con los filtros."],
+  empty: ["No saved homes yet.", "Você ainda não salvou imóveis.", "Aún no has guardado viviendas."],
+  saved: ["Saved", "Salvos", "Guardados"], save: ["Save home", "Salvar imóvel", "Guardar vivienda"],
+  unsave: ["Remove saved home", "Remover dos salvos", "Quitar de guardados"],
+  forSale: ["For sale", "À venda", "En venta"],
+  browse: ["Catalog only · Buying is not available", "Só catálogo · Compra indisponível", "Solo catálogo · Compra no disponible"],
+  back: ["Back to listings", "Voltar aos imóveis", "Volver a las viviendas"],
+  asking: ["Asking price", "Preço pedido", "Precio de oferta"],
+  model: ["Model listing", "Modelo de imóvel", "Modelo de vivienda"],
+  results: ["homes", "imóveis", "viviendas"],
+};
+
+export function createRealEstateApp({ locale, profileId, el, button, icon }) {
+  const index = locale === "pt" ? 1 : locale === "es" ? 2 : 0;
+  const t = (key) => copy[key][index];
+  const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const storage = "tv-vice-homes-saved-v1:" + (profileId ?? "local");
+  let saved = new Set();
+  const byId = new Map(HOME_LISTINGS.map((home) => [home.id, home]));
+  try {
+    const ids = JSON.parse(localStorage.getItem(storage) || "[]");
+    if (Array.isArray(ids)) saved = new Set(ids.filter((id) => byId.has(id)));
+  } catch {}
+
+  const root = el("div", "vice-homes");
+  const listView = el("div", "vice-homes-list-view");
+  const filters = el("div", "vice-homes-filters");
+  const searchWrap = el("label", "vice-homes-search");
+  const search = el("input", "");
+  search.type = "search";
+  search.placeholder = t("search");
+  search.setAttribute("aria-label", t("search"));
+  search.autocomplete = "off";
+  searchWrap.append(icon("search"), search);
+  const controls = el("div", "vice-homes-controls");
+  const makeSelect = (label, options) => {
+    const select = el("select", "");
+    select.setAttribute("aria-label", t(label));
+    for (const [value, key] of options) {
+      const option = el("option", "", t(key));
+      option.value = value;
+      select.append(option);
+    }
+    return select;
+  };
+  const type = makeSelect("type", [["", "all"], ...HOME_LISTING_TYPES.map((id) => [id, id])]);
+  const sort = makeSelect("sort", [["featured", "featured"], ["asc", "asc"], ["desc", "desc"]]);
+  const onlySaved = button("vice-homes-saved", "");
+  onlySaved.setAttribute("aria-pressed", "false");
+  onlySaved.append(icon("heart"), el("span", "", t("saved")));
+  controls.append(type, sort, onlySaved);
+  filters.append(searchWrap, controls);
+  const summary = el("div", "vice-homes-summary");
+  const count = el("strong", "");
+  count.setAttribute("role", "status");
+  summary.append(count, el("span", "", t("forSale")));
+  const grid = el("div", "vice-homes-grid");
+  listView.append(filters, summary, grid, el("p", "vice-homes-disclaimer", t("browse")));
+  const detail = el("article", "vice-homes-detail");
+  detail.hidden = true;
+  root.append(listView, detail);
+
+  let scrollRoot = null;
+  let selected = null;
+  let savedOnly = false;
+  let scrollTop = 0;
+  let lastCardId = null;
+
+  function photo(home, showBadge) {
+    const wrap = el("span", "vice-homes-photo");
+    const img = el("img", "");
+    img.alt = showBadge ? "" : home.name;
+    img.width = 576;
+    img.height = 324;
+    img.loading = showBadge ? "lazy" : "eager";
+    img.decoding = "async";
+    img.addEventListener("error", () => {
+      img.hidden = true;
+      wrap.classList.add("image-missing");
+      wrap.prepend(icon("home"));
+    }, { once: true });
+    img.src = homeListingImage(home.id);
+    wrap.append(img);
+    if (showBadge) wrap.append(el("span", "vice-homes-sale-tag", t("forSale")));
+    return wrap;
+  }
+
+  function heart(home) {
+    const control = button("vice-homes-heart", "");
+    control.append(icon("heart"));
+    const update = () => {
+      const isSaved = saved.has(home.id);
+      control.setAttribute("aria-pressed", String(isSaved));
+      control.setAttribute("aria-label", `${t(isSaved ? "unsave" : "save")}: ${home.name}`);
+    };
+    update();
+    control.onclick = () => {
+      if (saved.has(home.id)) saved.delete(home.id);
+      else saved.add(home.id);
+      try { localStorage.setItem(storage, JSON.stringify([...saved])); } catch {}
+      update();
+      if (selected) return;
+      if (savedOnly) {
+        renderListings();
+        (grid.querySelector(".vice-homes-heart") || onlySaved).focus({ preventScroll: true });
+      }
+    };
+    return control;
+  }
+
+  function renderListings() {
+    const results = findHomeListings({ query: search.value, type: type.value, sort: sort.value, saved: savedOnly ? saved : null });
+    count.textContent = `${results.length} ${t("results")}`;
+    grid.replaceChildren();
+    if (!results.length) {
+      grid.append(el("p", "vice-homes-empty", t(savedOnly && !saved.size ? "empty" : "hide")));
+      return;
+    }
+    const cards = document.createDocumentFragment();
+    for (const home of results) {
+      const card = el("article", "vice-homes-card");
+      const open = button("vice-homes-open", "");
+      open.dataset.listingId = home.id;
+      const caption = el("span", "vice-homes-card-copy");
+      caption.append(el("strong", "vice-homes-price", dollars.format(home.price)),
+        el("span", "vice-homes-name", home.name),
+        el("small", "", home.area ? `${t(home.type)} · ${home.area}` : t(home.type)));
+      open.append(photo(home, true), caption);
+      open.onclick = () => openListing(home);
+      card.append(open, heart(home));
+      cards.append(card);
+    }
+    grid.append(cards);
+  }
+
+  function openListing(home) {
+    scrollTop = scrollRoot?.scrollTop || 0;
+    selected = home;
+    lastCardId = home.id;
+    listView.hidden = true;
+    detail.hidden = false;
+    const back = button("vice-homes-back", t("back"));
+    back.prepend(icon("back"));
+    back.onclick = backToListings;
+    const picture = el("div", "vice-homes-detail-photo");
+    picture.append(photo(home, false), heart(home));
+    detail.replaceChildren(back, picture, el("p", "vice-homes-overline", `${t("forSale")} · ${t("asking")}`),
+      el("strong", "vice-homes-price", dollars.format(home.price)), el("h3", "", home.name),
+      el("p", "vice-homes-meta", `${t(home.type)} · ${home.area || t("model")}`),
+      el("p", "vice-homes-description", home.description), el("p", "vice-homes-disclaimer", t("browse")));
+    scrollRoot?.scrollTo(0, 0);
+    back.focus({ preventScroll: true });
+  }
+
+  function backToListings() {
+    if (!selected) return false;
+    selected = null;
+    detail.hidden = true;
+    detail.replaceChildren();
+    listView.hidden = false;
+    renderListings();
+    scrollRoot?.scrollTo(0, scrollTop);
+    (grid.querySelector(`[data-listing-id="${lastCardId}"]`) || onlySaved).focus({ preventScroll: true });
+    return true;
+  }
+
+  search.addEventListener("input", renderListings);
+  type.addEventListener("change", renderListings);
+  sort.addEventListener("change", renderListings);
+  onlySaved.onclick = () => {
+    savedOnly = !savedOnly;
+    onlySaved.setAttribute("aria-pressed", String(savedOnly));
+    renderListings();
+  };
+
+  return {
+    mount(body) {
+      scrollRoot = body;
+      body.append(root);
+      if (!selected) renderListings();
+      body.scrollTo(0, selected ? 0 : scrollTop);
+    },
+    unmount() {
+      if (!scrollRoot) return;
+      if (!selected) scrollTop = scrollRoot.scrollTop;
+      root.remove();
+      scrollRoot = null;
+    },
+    backToListings,
+  };
+}
