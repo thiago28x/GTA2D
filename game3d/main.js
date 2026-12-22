@@ -56,7 +56,7 @@ import {
 import { NpcUI } from "./npc-ui.js";
 import { namedNpcs } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
-import { DocksideCarMarker, MissionMarker } from "./mission-world.js";
+import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { isBarInterior } from "./make-it-rain.js";
@@ -853,6 +853,8 @@ companionSpotRing.visible=false;
 renderer.scene.add(companionSpotRing);
 let raceFinish = null;
 const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
+const docksideLoader = inDocksidePlaytest
+  ? new DocksideLoader(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap)) : null;
 const crimeUi = new CrimeUI();
 
 // Interiors + pickups derive from the same anchors the server uses, so
@@ -1396,6 +1398,7 @@ function applyMissionState(state, notify = false) {
     if (npcUi.storyOpen) npcUi.hideDialogue();
     docksidePhone?.resetPlaytest();
     missionMarker.update(null);
+    docksideLoader?.update(null);
   }
   const currentId = state?.run?.missionId;
   if (notify && state?.run?.status === "succeeded" && window.TurboAttribution) {
@@ -1404,7 +1407,7 @@ function applyMissionState(state, notify = false) {
   const paid = notify && currentId && state.run.status === "succeeded"
     && missionState?.run?.status === "reward_pending";
   const rideLine = state?.storyReaction;
-  if (!travisCinematics && rideLine?.id?.startsWith("marta:") &&
+  if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
       rideLine.id !== missionState?.storyReaction?.id &&
       Date.now() - rideLine.startedAt < rideLine.durationMs) {
     npcUi.showRideLine(rideLine);
@@ -1423,6 +1426,7 @@ function applyMissionState(state, notify = false) {
     if (unlocked) setWakeContacts(wakeContacts);
   }
   missionMarker.update(state?.run);
+  docksideLoader?.update(state?.run);
   if (Number.isFinite(state?.money) && state.money !== profileMoney) {
     profileMoney = state.money;
     updateProfilePanel();
@@ -5163,6 +5167,11 @@ function tick(now) {
   policeView.update(dt, now, renderer.camera, nightLights.lampFactor);
   syncNamedNpcs(now, dt);
   missionMarker.tick(dt, player);
+  if (docksideLoader) {
+    const van = player.isInVehicle ? player.vehicle
+      : worldVehicles.list.find((v) => v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR);
+    docksideLoader.tick(dt, van ? { x: van.x, z: van.z, heading: van.heading } : null);
+  }
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !interiorState ? missionState?.run : null;
     missionChoiceUI.update(run, player, run?.objective?.kind === "choice"
@@ -5172,8 +5181,9 @@ function tick(now) {
   if (docksideCarMarker) {
     const run = missionState?.run;
     const stealCaminbro = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active" && run.stepIndex < 3;
-    const needCar = !player.isInVehicle && !wakeIntro?.playing && !missionState?.travisScene && (stealCaminbro || missionState?.offer?.missionId === DOCKSIDE_MISSION ||
-      (run?.missionId === DOCKSIDE_MISSION && run.status === "active" && run.stepIndex === 0));
+    const needCar = !player.isInVehicle && !wakeIntro?.playing && !missionState?.travisScene && (stealCaminbro ||
+      (run?.missionId === DOCKSIDE_MISSION && run.status === "active" &&
+        run.objective?.dockside?.stage === "van"));
     const car = needCar ? worldVehicles.list.find((v) =>
       v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&
       (stealCaminbro && missionState?.storyVehicleId

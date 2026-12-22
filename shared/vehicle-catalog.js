@@ -1451,7 +1451,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 123,
     trafficCruiseSpeed: 5,
     suspension: { rollGain: 0.18, pitchGain: 0.08, stiffness: 34, damping: 6.5, bounceGain: 1.15 },
-    palettes: [null],
+    palettes: [null, "#c22e2e", "#4a90c4", "#e8b93c", "#e88bb0", "#7fc48a", "#2b3440", "#7a4a9c"],
   },
   helicopter: {
     id: "helicopter",
@@ -2168,7 +2168,7 @@ export const VEHICLE_SPECS = Object.freeze({
     npcMaxHp: 112,
     trafficCruiseSpeed: 5.5,
     suspension: { rollGain: 0.18, pitchGain: 0.08, stiffness: 34, damping: 6.5, bounceGain: 1.15 },
-    palettes: [null],
+    palettes: [null, "#2456c8", "#2fa84f", "#7a2fd0", "#e83e8c", "#f2b705", "#d8232a", "#12b5a5", "#2b2f36"],
   },
   tank: {
     id: "tank",

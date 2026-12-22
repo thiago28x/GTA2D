@@ -7,6 +7,7 @@ import { createResprayCheckout } from "./respray-checkout.js";
 import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomTaxiDepot } from "./room-taxi-depot.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
+import { createRoomDockside } from "./room-dockside.js";
 import { Police, WANTED_POINTS, newCase } from "./police.js";
 import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
 import { Combat } from "./combat.js";
@@ -186,6 +187,12 @@ export class GameRoom {
         },
       };
     }
+    this.dockside = createRoomDockside(this);
+    if (this.missions) this.missions.stepsAuthority = {
+      ...this.missions.stepsAuthority,
+      stepDockside: this.dockside.step,
+      cleanupDockside: this.dockside.cleanup,
+    };
     this.taxiDepot = createRoomTaxiDepot(this);
     if (this.missions && this.taxiDepot) this.missions.stepsAuthority = {
       ...this.missions.stepsAuthority,

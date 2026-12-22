@@ -9,9 +9,9 @@ import { canMoveTo } from "./vehicle-physics.js";
 export const DOCKSIDE_REGION = "vice-key-1";
 export const DOCKSIDE_MISSION = "dockside_drop";
 export const DOCKSIDE_NPC = "redban";
-export const DOCKSIDE_OFFER = "redban:dockside_drop:1";
+export const DOCKSIDE_OFFER = "redban:dockside_drop:2";
 export const DOCKSIDE_MARINA_ID = "vk-redban-marina";
-export const DOCKSIDE_CAR_ID = "redHatchback";
+export const DOCKSIDE_CAR_ID = "cargoVan";
 export const DOCKSIDE_CAR_COLOR = 0x38adbc;
 export const DOCKSIDE_CAR_NAME = getVehicleSpec(DOCKSIDE_CAR_ID).name;
 export const DOCKSIDE_BAIT_SHOP_ID = "vk-lot-198";
@@ -98,8 +98,29 @@ export function docksideLocations(map, { allowUnplaced = false } = {}) {
   const drop = storyPoint(map, "dockside.drop", bait ? { x: bait.pos[0] - 10.8, z: bait.pos[2] - 0.2 } : null);
   if (!drop && !allowUnplaced) throw new Error("Dockside playtest needs a saved delivery pin or Sundial Bait & Ice.");
   const marina = soleDocksideMarina(map);
+  // Loading dock at the Citrus Fish Packing Warehouse east of the marina:
+  // the van stops on its apron and a worker carries the crate out. Pins
+  // (dockside.load / dockside.door) override; without the warehouse the
+  // sequence falls back to the marina pickup point so boot never breaks.
+  const warehouse = map.objects.find((o) => !o.deleted && o.assetType === "house:viceFishPacking");
+  const atWarehouse = (localX, localZ) => {
+    if (!warehouse) return null;
+    const cos = Math.cos(warehouse.rotY), sin = Math.sin(warehouse.rotY);
+    return {
+      x: warehouse.pos[0] + localX * cos + localZ * sin,
+      z: warehouse.pos[2] - localX * sin + localZ * cos,
+    };
+  };
+  const loadPoint = storyPoint(map, "dockside.load", atWarehouse(0, 9));
+  const doorPoint = storyPoint(map, "dockside.door", atWarehouse(0, 5.2));
+  const meet = dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced });
   return {
-    meet: dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced }),
+    meet,
+    REDBAN_MEET: meet && { ...meet, radius: 3.4 },
+    MARINA_VAN: car && { x: car.x, z: car.z, radius: 4 },
+    MARINA_LOAD: loadPoint
+      ? { ...loadPoint, radius: 4.2, door: doorPoint ?? loadPoint }
+      : pickup && { ...pickup, radius: 4.2, door: meet ?? pickup },
     spawn: spawn && { ...spawn, heading: spawn.heading ?? (marina ? marina.rotY - 1.7 : 0) },
     car: car && { ...car, modelId: DOCKSIDE_CAR_ID, colorHex: DOCKSIDE_CAR_COLOR,
       heading: car.heading ?? (pickup ? Math.atan2(pickup.x - car.x, pickup.z - car.z) : 0), respawnDelay: 2 },
@@ -120,11 +141,13 @@ const EN = {
   "phone.ignoreKey": "Esc · Ignore",
   "phone.closeKey": "E · Close phone",
   "phone.closeEsc": "Esc · Close",
-  "phone.accepted": "Mission started. Close your phone to drive.",
+  "phone.accepted": "Mission started. Go talk to Redban at the marina.",
   "dockside.title": "Dockside Drop",
-  "dockside.offer": "Meet me at Redban Marina. Take the ${car} out front, pick up my package at the yellow marker, and drop it at Sundial Bait & Ice. Pays ${cash}.",
-  "dockside.pickup": "Take the ${car} (F) and drive through the marina pickup.",
-  "dockside.deliver": "Package loaded. Drive to Sundial Bait & Ice.",
+  "dockside.offer": "Travis says you can drive and keep your mouth shut. Come see me at the marina — in person. I don't hire over text. Pays ${cash} if you're as good as he says. — Redban",
+  "dockside.meet": "Talk to Redban at the marina.",
+  "dockside.van": "Take Redban's van outside the marina (F).",
+  "dockside.load": "Park at the Citrus Fish Packing loading dock and wait for the package.",
+  "dockside.delivery": "Package loaded. Get it to Sundial Bait & Ice and stop out front.",
   "dockside.timeout": "Too late. No penalty. Get out of the car and reopen Messages to retry.",
   "dockside.retry": "Retry job",
   "dockside.pending": "Delivery confirmed. Waiting for payment…",

@@ -55,6 +55,9 @@ export class MissionService {
       runner.anchors = {
         ...(this.live ? runner.anchors : {}),
         MARINA: this.docksidePlaytest.MARINA, BAIT_SHOP: this.docksidePlaytest.BAIT_SHOP,
+        REDBAN_MEET: this.docksidePlaytest.REDBAN_MEET,
+        MARINA_VAN: this.docksidePlaytest.MARINA_VAN,
+        MARINA_LOAD: this.docksidePlaytest.MARINA_LOAD,
         ...this.docksidePlaytest.workshopAnchors,
         ...(wakeLayout ? {
           JAKE_BLUE_STILT: { ...wakeLayout.signatureCar, radius: 8 },
@@ -75,13 +78,17 @@ export class MissionService {
         ...runner.anchors,
         MARINA: this.docksidePlaytest.MARINA,
         BAIT_SHOP: this.docksidePlaytest.BAIT_SHOP,
+        REDBAN_MEET: this.docksidePlaytest.REDBAN_MEET,
+        MARINA_VAN: this.docksidePlaytest.MARINA_VAN,
+        MARINA_LOAD: this.docksidePlaytest.MARINA_LOAD,
       };
       runner.catalog = runner.catalog.filter(({ id }) => id === DOCKSIDE_MISSION).map((card) => ({
         ...card,
         title: docksideText("dockside.title"),
         briefing: docksideText("dockside.offer", { cash: "$" + card.reward.cash, car: DOCKSIDE_CAR_NAME }),
-        steps: card.steps.map((step, i) => ({
-          ...step, label: docksideText(i ? "dockside.deliver" : "dockside.pickup", { car: DOCKSIDE_CAR_NAME }),
+        steps: card.steps.map((step) => ({
+          ...step,
+          label: docksideText("dockside." + (step.modifiers?.docksideStage ?? "deliver"), { car: DOCKSIDE_CAR_NAME }),
         })),
       }));
     }
@@ -152,6 +159,8 @@ export class MissionService {
           ...(saved.choices ? { choices: { ...saved.choices }, choiceRoute: saved.choiceRoute, rewardBonus: saved.rewardBonus } : {}),
           ...(saved.escort ? { escort: saved.escort } : {}),
           ...(saved.travis ? { travis: saved.travis } : {}),
+          ...(saved.dockside ? { dockside: { ...saved.dockside, phaseStartedAt: Date.now(),
+            caption: null, stoppedMs: 0 } } : {}),
           ...(saved.depotCabPose ? { depotCabPose: saved.depotCabPose } : {}),
           ...(resumedFare ? { attemptId: saved.attemptId ?? crypto.randomUUID() } : {}),
         };
@@ -236,7 +245,17 @@ export class MissionService {
       ...(runner.run?.travis?.respraySms || player.missions.respraySms ? {
         respraySms: runner.run?.travis?.respraySms ?? player.missions.respraySms,
       } : {}),
-      ...(player.missions.martaReaction?.run === runner.run && player.missions.martaReaction?.caption
+      ...(runner.run?.dockside?.caption && runner.run.status === "active" ? {
+        storyReaction: {
+          id: runner.run.dockside.caption.id,
+          line: runner.run.dockside.caption.line,
+          speaker: runner.run.dockside.caption.speaker === "worker"
+            ? { npcId: null, name: "Dock worker", presetId: null, portrait: null }
+            : resolveMissionNpc({ npcId: "redban" }),
+          startedAt: runner.run.dockside.caption.startedAt,
+          durationMs: runner.run.dockside.caption.durationMs,
+        },
+      } : player.missions.martaReaction?.run === runner.run && player.missions.martaReaction?.caption
         ? { storyReaction: player.missions.martaReaction.caption } :
       player.missions.docksideAfter && Date.now() < player.missions.docksideAfter - 250 ? {
         storyReaction: {
@@ -390,6 +409,7 @@ export class MissionService {
         this.retainTaxiCab(player, runner.run);
       } else this.stepsAuthority?.cleanupDepotCab?.(player, runner.run);
       this.stepsAuthority?.cleanupEscort?.(player, runner.run);
+      this.stepsAuthority?.cleanupDockside?.(player, runner.run);
       if (runner.run.mission.id === TRAVIS_CAR_MISSION) this.stepsAuthority?.cleanupTravis?.(player, runner.run);
       this.publish(player);
     }
@@ -409,6 +429,7 @@ export class MissionService {
     const oldRun = runner.run;
     this.stepsAuthority?.cleanupDepotCab?.(player, oldRun);
     this.stepsAuthority?.cleanupEscort?.(player, oldRun);
+    this.stepsAuthority?.cleanupDockside?.(player, oldRun);
     if (oldRun?.status === "active" && oldRun.mission.id === TRAVIS_CAR_MISSION) {
       this.stepsAuthority?.cleanupTravis?.(player, oldRun);
     }
@@ -473,6 +494,7 @@ export class MissionService {
     }
     if (status === "failed") {
       this.stepsAuthority?.cleanupEscort?.(player, session.runner.run);
+      this.stepsAuthority?.cleanupDockside?.(player, session.runner.run);
       if (mission.id === TRAVIS_CAR_MISSION) this.stepsAuthority?.cleanupTravis?.(player, session.runner.run);
     }
     if (session.playtestRun === session.runner.run) {
@@ -686,7 +708,7 @@ export class MissionService {
       depotCabPose: this.stepsAuthority?.depotCabPose?.(player, run) ?? run.depotCabPose ?? null,
       pursuit: run.pursuit ? { ...run.pursuit, escaped: !player.law?.stars && run.pursuit.escaped,
         minimum: Math.max(run.pursuit.minimum, player.law?.stars ?? 0) } : null,
-      ride: run.ride, escort: run.escort,
+      ride: run.ride, escort: run.escort, dockside: run.dockside,
       travis: run.travis?.scene
         ? { ...run.travis, pausedMs: Date.now() - run.travis.scene.startedAt }
         : run.travis,
@@ -718,6 +740,7 @@ export class MissionService {
             escaped: (player.law?.stars ?? 0) === 0 && run.pursuit.escaped,
           } : null,
           ride: run.ride ? { ...run.ride } : null,
+          dockside: run.dockside ? structuredClone(run.dockside) : null,
           choices: run.choices ? { ...run.choices } : null,
           choiceRoute: run.choiceRoute ? { ...run.choiceRoute } : null,
           rewardBonus: run.rewardBonus ?? 0,

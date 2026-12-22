@@ -255,13 +255,29 @@ async function runMarta({ late }) {
       await got;
       const gulfInfo = server.room.vehicles.getAllMeta().find(({ model }) => model === DOCKSIDE_CAR_ID);
       let gulf = server.room.vehicles.get(gulfInfo.n);
+      const docksideRun = () => getPlayer().missions.runner.run;
+      // Meet Redban on foot and fast-forward his introduction.
+      Object.assign(getPlayer(), { ...server.room.docksidePlaytest.REDBAN_MEET });
+      for (let i = 0; i < 8 && docksideRun().stepIndex === 0; i++) {
+        server.room.step(0.05);
+        if (docksideRun().dockside) docksideRun().dockside.phaseStartedAt -= 10000;
+      }
+      expect(docksideRun().stepIndex).toBe(1);
       await seat(socket, gulf);
-
-      got = next(socket, "Dockside pickup", ({ run }) => run?.missionId === DOCKSIDE_MISSION && run.stepIndex === 1);
-      Object.assign(gulf, server.room.docksidePlaytest.MARINA);
+      server.room.step(0.05);
+      expect(docksideRun().stepIndex).toBe(2);
+      Object.assign(gulf, { ...server.room.docksidePlaytest.MARINA_LOAD, speed: 0 });
+      for (let i = 0; i < 14; i++) server.room.step(0.05);
+      expect(docksideRun().dockside.phase).toBe("loading");
+      docksideRun().dockside.phaseStartedAt -= 20000;
+      got = next(socket, "Dockside delivery", ({ run }) => run?.missionId === DOCKSIDE_MISSION && run.stepIndex === 3);
+      server.room.step(0.05);
       await got;
       got = next(socket, "Dockside payout and Marta offer", ({ offer, money }) => money === 750 && offer?.id === OFFER);
-      Object.assign(gulf, server.room.docksidePlaytest.BAIT_SHOP);
+      Object.assign(gulf, { ...server.room.docksidePlaytest.BAIT_SHOP, speed: 0 });
+      server.room.step(0.05);
+      docksideRun().dockside.phaseStartedAt -= 5000;
+      server.room.step(0.05);
       const offer = await got;
       expect(offer.catalog.find(({ id }) => id === MARTA)).toMatchObject({
         briefing: "My dashboard changed this. Pays $412.", rewardCash: 412,
@@ -428,6 +444,45 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
           if (i === 0 && step.id === "handoff") {
             // The server owns the player dismount, Travis's driveoff and
             // delayed Redban offer. No player action may skip these stages.
+            ({ run } = await advanced);
+            continue;
+          }
+          if (step.modifiers?.docksideStage) {
+            const stage = step.modifiers.docksideStage;
+            const runState = () => player.missions.runner.run;
+            if (stage === "meet") {
+              if (player.vehicleId) {
+                const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, card.id + " exit to meet");
+                send(socket, { type: C2S.VEHICLE_EXIT });
+                await exited;
+              }
+              Object.assign(player, { x, z });
+              for (let i = 0; i < 8 && runState().stepIndex === index; i++) {
+                server.room.step(0.05);
+                if (runState().dockside) runState().dockside.phaseStartedAt -= 10000;
+              }
+            } else {
+              const vanInfo = server.room.vehicles.getAllMeta().find(({ model }) => model === DOCKSIDE_CAR_ID);
+              const van = server.room.vehicles.get(vanInfo.n);
+              if (player.vehicleId !== van.netId) {
+                if (player.vehicleId) {
+                  const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, card.id + " exit for van");
+                  send(socket, { type: C2S.VEHICLE_EXIT });
+                  await exited;
+                }
+                Object.assign(player, { x: van.x, z: van.z + 1 });
+                const entered = receive(socket, (p) => p.type === S2C.SNAPSHOT && p.self.vehicleId === van.netId, card.id + " van");
+                send(socket, { type: C2S.VEHICLE_ENTER, vehicleId: van.netId });
+                await entered;
+              }
+              if (stage === "van") server.room.step(0.05);
+              if (stage === "load" || stage === "delivery") {
+                Object.assign(van, { x, z, speed: 0 });
+                for (let i = 0; i < 14; i++) server.room.step(0.05);
+                if (runState().dockside) runState().dockside.phaseStartedAt -= 20000;
+                server.room.step(0.05);
+              }
+            }
             ({ run } = await advanced);
             continue;
           }

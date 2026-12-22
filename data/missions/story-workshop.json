@@ -74,7 +74,7 @@
     },
     {
       "id": "dockside_drop",
-      "version": 1,
+      "version": 2,
       "category": "fetch",
       "title": "Dockside Drop",
       "giver": {
@@ -83,26 +83,53 @@
       "requires": [
         "get_travis_a_car"
       ],
-      "briefing": "Meet me at Redban Marina. Take the ${car} out front, pick up my package at the yellow marker, and drop it at Sundial Bait & Ice. Pays ${cash}.",
-      "preview": "A delivery from the marina.",
+      "briefing": "Travis says you can drive and keep your mouth shut. Come see me at the marina — in person. I don't hire over text. Pays ${cash} if you're as good as he says. — Redban",
+      "preview": "Meet Redban at the marina. He has work for a driver who doesn't ask questions.",
       "reward": {
         "cash": 750
       },
       "steps": [
         {
-          "id": "pickup",
+          "id": "meet",
           "type": "reach_zone",
-          "anchor": "MARINA",
+          "anchor": "REDBAN_MEET",
+          "mode": "foot",
+          "label": "Talk to Redban at the marina.",
+          "modifiers": {
+            "docksideStage": "meet"
+          }
+        },
+        {
+          "id": "van",
+          "type": "reach_zone",
+          "anchor": "MARINA_VAN",
           "mode": "vehicle",
-          "label": "Take the ${car} (F) and drive through the marina pickup."
+          "vehicleModel": "cargoVan",
+          "label": "Take Redban's van outside the marina (F).",
+          "modifiers": {
+            "docksideStage": "van"
+          }
+        },
+        {
+          "id": "load",
+          "type": "reach_zone",
+          "anchor": "MARINA_LOAD",
+          "mode": "vehicle",
+          "vehicleModel": "cargoVan",
+          "label": "Park at the Citrus Fish Packing loading dock and wait for the package.",
+          "modifiers": {
+            "docksideStage": "load"
+          }
         },
         {
           "id": "delivery",
           "type": "reach_zone",
           "anchor": "BAIT_SHOP",
           "mode": "vehicle",
-          "label": "Package loaded. Drive to Sundial Bait & Ice.",
+          "vehicleModel": "cargoVan",
+          "label": "Package loaded. Get it to Sundial Bait & Ice and stop out front.",
           "modifiers": {
+            "docksideStage": "delivery",
             "timeLimitSec": 45
           }
         }

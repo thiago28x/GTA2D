@@ -136,7 +136,7 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     let { socket, welcome } = await join();
     expect(welcome.missions.offer).toEqual({ id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION });
     expect(welcome.missions.catalog).toHaveLength(1);
-    expect(welcome.missions.catalog[0].briefing).toContain(DOCKSIDE_CAR_NAME);
+    expect(welcome.missions.catalog[0].briefing).toContain("in person");
     expect(welcome.missions.catalog[0].giver.portrait).toContain("redban");
     expect(welcome.vehicles).toHaveLength(1);
     const loc = docksideLocations(loadRegionMap(DOCKSIDE_REGION));
@@ -146,13 +146,34 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     send(socket, { type: C2S.MISSION_ACTION, action: "accept_offer", missionId: "wrong-offer" });
     const accepted = await accept(socket);
     expect(accepted.run.remainingSec).toBeNull();
-    expect(accepted.run.objective.label).toContain(DOCKSIDE_CAR_NAME);
-    expect(accepted.run.objective.radius).toBe(3.5);
-    await seat(socket, welcome.vehicles[0].n);
+    expect(accepted.run.objective.label).toContain("Talk to Redban");
+    expect(accepted.run.objective.kind).toBe("talk");
     const car = server.room.vehicles.get(welcome.vehicles[0].n);
-    let nextState = next(socket, "active", 1);
-    Object.assign(car, loc.MARINA);
-    expect((await nextState).run.remainingSec).toBe(45);
+    expect(car.modelId).toBe("cargoVan");
+    const runState = () => player.missions.runner.run;
+    async function meetRedban() {
+      Object.assign(player, { x: loc.REDBAN_MEET.x, z: loc.REDBAN_MEET.z });
+      for (let i = 0; i < 8 && runState().stepIndex === 0; i++) {
+        server.room.step(0.05);
+        if (runState().dockside) runState().dockside.phaseStartedAt -= 10000;
+      }
+      expect(runState().stepIndex).toBe(1);
+    }
+    async function loadVan() {
+      await seat(socket, welcome.vehicles[0].n);
+      server.room.step(0.05);
+      expect(runState().stepIndex).toBe(2);
+      Object.assign(car, { ...loc.MARINA_LOAD, speed: 0 });
+      for (let i = 0; i < 14; i++) server.room.step(0.05);
+      expect(runState().dockside.phase).toBe("loading");
+      runState().dockside.phaseStartedAt -= 20000;
+      const nextState = next(socket, "active", 3);
+      server.room.step(0.05);
+      expect((await nextState).run.remainingSec).toBe(45);
+    }
+    await meetRedban();
+    await loadVan();
+    let nextState;
     // A plain reload during delivery keeps the same run, keeps ticking,
     // and never relocates an in-use Gulf to the marina.
     car.x += 1.25;
@@ -162,7 +183,7 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     const midRun = await join();
     socket = midRun.socket;
     player = server.room.players.get(welcome.playerId);
-    expect(midRun.welcome.missions.run).toMatchObject({ status: "active", stepIndex: 1 });
+    expect(midRun.welcome.missions.run).toMatchObject({ status: "active", stepIndex: 3 });
     expect(midRun.welcome.missions.run.remainingSec).toBeLessThan(45);
     expect(midRun.welcome.vehicles[0].n).toBe(welcome.vehicles[0].n);
     expect(midRun.welcome.vehicles[0].x).toBeCloseTo(deliveryCarX);
@@ -171,13 +192,14 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     expect((await nextState).money).toBe(welcome.money);
 
     await accept(socket);
+    await meetRedban();
     Object.assign(player, { x: car.x, z: car.z + 1 });
-    await seat(socket, welcome.vehicles[0].n);
-    nextState = next(socket, "active", 1);
-    Object.assign(car, loc.MARINA);
-    await nextState;
+    await loadVan();
     nextState = next(socket, "succeeded");
-    Object.assign(car, loc.BAIT_SHOP);
+    Object.assign(car, { ...loc.BAIT_SHOP, speed: 0 });
+    server.room.step(0.05);
+    runState().dockside.phaseStartedAt -= 5000;
+    server.room.step(0.05);
     expect((await nextState).money).toBe(welcome.money + 750);
     socket.close();
     expect((await reget()).user.id).toBe(profile.user.id);
