@@ -259,8 +259,8 @@ export const BASE_CAR_SPECS = {
 
   yellowTaxiCab: makeCarSpec({
     id: "yellowTaxiCab",
-    name: "Fjord Crown Victorious",
-    label: "5. Fjord Crown Victorious",
+    name: "Taxi",
+    label: "5. Taxi",
     width: 1.52,
     xRear: -1.66,
     xFront: 1.66,

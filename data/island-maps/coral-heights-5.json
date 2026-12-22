@@ -12966,7 +12966,7 @@
     {
       "id": "zn-hospital-vehicle",
       "source": "added",
-      "name": "Fjord Econo-Ambulance",
+      "name": "Ambulance",
       "category": "car",
       "deleted": false,
       "pos": [
@@ -13006,7 +13006,7 @@
     {
       "id": "zn-policeStation-vehicle",
       "source": "added",
-      "name": "Fjord Cop Interceptor",
+      "name": "Police Sedan",
       "category": "car",
       "deleted": false,
       "pos": [
@@ -13046,7 +13046,7 @@
     {
       "id": "zn-fireStation-vehicle",
       "source": "added",
-      "name": "Fierce Ladder Truck",
+      "name": "Fire Truck",
       "category": "car",
       "deleted": false,
       "pos": [

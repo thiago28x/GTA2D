@@ -798,8 +798,8 @@ export const REFERENCE_CAR_SPECS = {
   // 19. Police Cruiser (Black & white sedan with lightbar & push bumper)
   policeCruiser: makeCarSpec({
     id: "policeCruiser",
-    name: "Fjord Cop Interceptor",
-    label: "19. Fjord Cop Interceptor",
+    name: "Police Sedan",
+    label: "19. Police Sedan",
     width: 1.54,
     xRear: -1.72,
     xFront: 1.72,
@@ -862,8 +862,8 @@ export const REFERENCE_CAR_SPECS = {
   // 20. Police SUV (Black & white interceptor SUV)
   policeSUV: makeCarSpec({
     id: "policeSUV",
-    name: "Chevre Taho PPV",
-    label: "20. Chevre Taho PPV",
+    name: "Police SUV",
+    label: "20. Police SUV",
     width: 1.64,
     xRear: -1.80,
     xFront: 1.80,
@@ -931,8 +931,8 @@ export const REFERENCE_CAR_SPECS = {
   // 21. SWAT Armored Van (Heavy black tactical truck with ram bumper & roof hatch)
   swatVan: makeCarSpec({
     id: "swatVan",
-    name: "BearKitten SWAT Van",
-    label: "21. BearKitten SWAT Van",
+    name: "SWAT Van",
+    label: "21. SWAT Van",
     width: 1.78,
     xRear: -1.88,
     xFront: 1.92,
@@ -989,8 +989,8 @@ export const REFERENCE_CAR_SPECS = {
   // 22. Ambulance (White EMS rescue truck with bright orange stripe)
   ambulance: makeCarSpec({
     id: "ambulance",
-    name: "Fjord Econo-Ambulance",
-    label: "22. Fjord Econo-Ambulance",
+    name: "Ambulance",
+    label: "22. Ambulance",
     width: 1.74,
     xRear: -1.96,
     xFront: 1.94,
@@ -1054,8 +1054,8 @@ export const REFERENCE_CAR_SPECS = {
   // 23. Fire Truck (Red & white apparatus with side ladder & water cannon)
   fireTruck: makeCarSpec({
     id: "fireTruck",
-    name: "Fierce Ladder Truck",
-    label: "23. Fierce Ladder Truck",
+    name: "Fire Truck",
+    label: "23. Fire Truck",
     width: 1.84,
     xRear: -2.42,
     xFront: 2.26,
@@ -1119,8 +1119,8 @@ export const REFERENCE_CAR_SPECS = {
   // 24. Tow Truck / Flatbed (Yellow utility cab + dark grey flatbed deck)
   towTruck: makeCarSpec({
     id: "towTruck",
-    name: "Fjord F-550 Wrecker",
-    label: "24. Fjord F-550 Wrecker",
+    name: "Tow Truck",
+    label: "24. Tow Truck",
     width: 1.70,
     xRear: -2.18,
     xFront: 2.02,
@@ -1176,8 +1176,8 @@ export const REFERENCE_CAR_SPECS = {
   // 25. Garbage Truck (White cab + big green ribbed compactor hopper)
   garbageTruck: makeCarSpec({
     id: "garbageTruck",
-    name: "Smack Trash Truck",
-    label: "25. Smack Trash Truck",
+    name: "Garbage Truck",
+    label: "25. Garbage Truck",
     width: 1.76,
     xRear: -2.16,
     xFront: 2.06,
@@ -1233,8 +1233,8 @@ export const REFERENCE_CAR_SPECS = {
   // 26. City Bus (Long cream & teal transit bus with roof AC & LED sign)
   cityBus: makeCarSpec({
     id: "cityBus",
-    name: "New Liar City Bus",
-    label: "26. New Liar City Bus",
+    name: "City Bus",
+    label: "26. City Bus",
     width: 1.92,
     xRear: -2.92,
     xFront: 2.92,

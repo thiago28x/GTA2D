@@ -18,8 +18,8 @@ test("map roster combines generated bays, authored placements, clones, and curre
   expect(mapVehicleRoster(records.values(), fleet)).toEqual({
     totals: { parked: 3, traffic: 3 },
     models: [
-      { id: "yellowTaxiCab", name: "Fjord Crown Victorious", parked: 2, traffic: 0 },
       { id: "redHatchback", name: "Folkswagen Gulf", parked: 1, traffic: 2 },
+      { id: "yellowTaxiCab", name: "Taxi", parked: 2, traffic: 0 },
       { id: "tanCompactSedan", name: "Toyoda Corrala", parked: 0, traffic: 1 },
     ],
   });

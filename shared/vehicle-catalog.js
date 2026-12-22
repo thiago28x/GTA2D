@@ -104,7 +104,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   yellowTaxiCab: {
     id: "yellowTaxiCab",
-    name: "Fjord Crown Victorious",
+    name: "Taxi",
     price: 5800,
     category: "sedan",
     rarityWeight: 11,
@@ -281,7 +281,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   towTruck: {
     id: "towTruck",
-    name: "Fjord F-550 Wrecker",
+    name: "Tow Truck",
     price: 48000,
     category: "heavy",
     rarityWeight: 3.6,
@@ -302,7 +302,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   garbageTruck: {
     id: "garbageTruck",
-    name: "Smack Trash Truck",
+    name: "Garbage Truck",
     price: 95000,
     category: "heavy",
     rarityWeight: 2.8,
@@ -323,7 +323,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   cityBus: {
     id: "cityBus",
-    name: "New Liar City Bus",
+    name: "City Bus",
     price: 165000,
     category: "heavy",
     rarityWeight: 2.8,
@@ -348,7 +348,7 @@ export const VEHICLE_SPECS = Object.freeze({
   // =========================================================================
   policeCruiser: {
     id: "policeCruiser",
-    name: "Fjord Cop Interceptor",
+    name: "Police Sedan",
     price: 24000,
     category: "emergency",
     rarityWeight: 4.5,
@@ -369,7 +369,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   policeSUV: {
     id: "policeSUV",
-    name: "Chevre Taho PPV",
+    name: "Police SUV",
     price: 36000,
     category: "emergency",
     rarityWeight: 3.0,
@@ -390,7 +390,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   ambulance: {
     id: "ambulance",
-    name: "Fjord Econo-Ambulance",
+    name: "Ambulance",
     price: 68000,
     category: "emergency",
     rarityWeight: 2.8,
@@ -411,7 +411,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   swatVan: {
     id: "swatVan",
-    name: "BearKitten SWAT Van",
+    name: "SWAT Van",
     price: 145000,
     category: "emergency",
     rarityWeight: 1.5,
@@ -432,7 +432,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   fireTruck: {
     id: "fireTruck",
-    name: "Fierce Ladder Truck",
+    name: "Fire Truck",
     price: 385000,
     category: "emergency",
     rarityWeight: 1.5,
@@ -1794,7 +1794,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   lifeguardTruck: {
     id: "lifeguardTruck",
-    name: "Toyoda Taco-ma Lifeguard",
+    name: "Lifeguard Truck",
     price: 29000,
     category: "emergency",
     rarityWeight: 1.5,
