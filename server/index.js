@@ -230,7 +230,7 @@ export async function createGameServer(overrides = {}) {
     ? "/game-ui/" + activeVersion.commit : null;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
-  const housingFlags = housingPlaytestFlags(config,store);
+  const housingFlags = housingPlaytestFlags(config,store,process.env,activeVersion);
   store.housingPlaytest = housingFlags.purchaseEnabled;
   store.housingPremiumPlaytest = housingFlags.premiumEnabled;
   const serverInstanceId = `srv_${crypto.randomUUID()}`;
@@ -860,7 +860,7 @@ export async function createGameServer(overrides = {}) {
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
           (await shopRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
-          (await propertyRoutes(req, url, cors, isLocalRequest)) ||
+          (await propertyRoutes(req, url, cors)) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
           (await playerRoutes(req, url, cors));

@@ -4,14 +4,11 @@ import { normalizeGarageConfig } from "../../shared/vehicle-ownership.js";
 import { buyProperty, grantStoryProperty, propertyQuote, readHousingAccount } from "../db/properties.js";
 import { bearer, err, json, readJson } from "./util.js";
 
-// Even an accidental HOUSING_PLAYTEST=1 on the production host cannot turn
-// purchasing on. This iteration deliberately has no live-money activation.
-export function housingPlaytestFlags(config, store, env = process.env) {
-  const loopback = host => ["127.0.0.1","::1","[::1]","localhost"].includes(host);
-  let dbLocal = false;
-  try { dbLocal=loopback(new URL(config.databaseUrl).hostname); } catch {}
-  const purchaseEnabled = !!(config.housingPlaytest === true && config.devMode === true && !config.trustProxy
-    && env.NODE_ENV !== "production" && loopback(config.host) && dbLocal && store.sql);
+// Normal dev servers can purchase houses without a separate launch flag.
+// A published release or production process stays closed until separately approved.
+export function housingPlaytestFlags(config, store, env = process.env, version = {}) {
+  const purchaseEnabled = !!(config.devMode === true && env.NODE_ENV !== "production"
+    && !version.release && store.sql);
   const stripeKey = env.STRIPE_SECRET_KEY;
   return { purchaseEnabled, premiumEnabled:purchaseEnabled && (!stripeKey || stripeKey.startsWith("sk_test_")) };
 }
@@ -31,7 +28,7 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
   }
   const statuses = { INSUFFICIENT_FUNDS:402, INSUFFICIENT_HEAT:402, PREMIUM_DISABLED:403, STORY_PROPERTY:403,
     PROPERTY_ALREADY_OWNED:409, PRICE_CHANGED:409, IDEMPOTENCY_CONFLICT:409 };
-  return async function propertyRoutes(req,url,cors,directLocal) {
+  return async function propertyRoutes(req,url,cors) {
     const path = url.pathname;
     if (path !== "/api/properties" && path !== "/api/properties/buy") return null;
     const headers = {...cors,"Cache-Control":"private, no-store"};
@@ -39,7 +36,7 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
     const user = await auth.authenticate(bearer(req));
     if (!user) return fail("UNAUTHORIZED",401);
     if (user.isImpersonation) return fail("IMPERSONATION_FORBIDDEN",403);
-    const purchaseEnabled=!!store.housingPlaytest && directLocal;
+    const purchaseEnabled=!!store.housingPlaytest;
     const premiumEnabled=purchaseEnabled && !!store.housingPremiumPlaytest;
     if (path === "/api/properties" && req.method === "GET") {
       const regionId=url.searchParams.get("regionId") ?? "vice-key-1";

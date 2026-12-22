@@ -112,10 +112,10 @@ See also [economy roadmap Phase 4](mmo-economy-and-online-features-plan.md#phase
 
 ## 8. Dev playtest handoff (2026-12-22)
 
-Purchases are deliberately **off by default**. Start/restart the local PostgreSQL-backed dev server with the explicit local-only switch (use a free port if the current server is still running):
+Purchases are **enabled by default on authenticated PostgreSQL-backed dev servers**. There is no separate housing flag or loopback-only request gate. Start the normal dev server (use a free port if the current server is running):
 
 ```sh
-HOUSING_PLAYTEST=1 bun run dev 5186
+bun run dev 5186
 ```
 
 The current Map 1 deed ladder (server-authored prices; edit eligible address prices from Map Editor, then explicitly Save File):
@@ -135,7 +135,7 @@ The current Map 1 deed ladder (server-authored prices; edit eligible address pri
 
 The authored map presently has no mansion placements. They remain model previews instead of fictitious sale addresses. Maximum presently configured storage with all ten deeds is 18 (4 public + 14 property slots); two-bay cash-only homes remain available independent of HEAT. Both editor save routes reject an established property ID being removed, repurposed or blocked. An intentional removal requires an explicit migration preserving every deed and reserved car. See [Economy balance audit](economy-balance-audit.md) for wider price recommendations.
 
-Open `http://localhost:5186/landing.html` in a local browser, sign in to a local development account, and open Phone → Homes → available addresses. Premium playtest spending must be drawn from earned/admin-granted/test-mode HEAT only; it is disabled with live Stripe credentials or a wallet with live/unclassified paid orders or outstanding reversals. The regular production server remains disabled even if that variable is accidentally set, because the route additionally requires a direct loopback dev server and a local durable database. Do not use a real Stripe charge for this playtest. Local offline/story-only memory sessions are browse-only.
+Open `http://localhost:5186/landing.html` in a local browser, sign in to a local development account, and open Phone → Homes → available addresses. Premium playtest spending must be drawn from earned/admin-granted/test-mode HEAT only; it is disabled with live Stripe credentials or a wallet with live/unclassified paid orders or outstanding reversals. Published releases, production processes and non-dev servers remain disabled until separately approved. Do not use a real Stripe charge for this playtest. Local offline/story-only memory sessions are browse-only.
 
 Manual checklist:
 1. Play the story through Pay Redban, then verify the Oyster Mill deed and fifth total slot. Existing eligible story players should see the same on reconnect, without paying or receiving duplicate grants.

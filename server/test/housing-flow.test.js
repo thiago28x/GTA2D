@@ -26,7 +26,7 @@ test("housing purchase increases usable home storage and persists vehicle identi
   try {
     const boot = () => createGameServer({
       databaseUrl: pg.databaseUrl, host: "127.0.0.1", port: 0, trustProxy: false,
-      devMode: true, housingPlaytest: true,
+      devMode: true,
       trafficCount: 0, cpuSoftCapPct: 101, cpuHardCapPct: 101,
     });
     srv = await boot();

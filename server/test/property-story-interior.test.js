@@ -52,7 +52,7 @@ test("Oyster Mill and the purchasable trailer use their own real side steps and 
 test("Pay Redban settlement, legacy backfill, restart and read-only same-address tours use the real deeds",async()=>{
   const pg=await startDisposablePostgres(); let server;
   const boot=()=>createGameServer({databaseUrl:pg.databaseUrl,host:"127.0.0.1",port:0,devMode:true,
-    trustProxy:false,housingPlaytest:true,liveViceKeyStory:true,trafficCount:0,cpuSoftCapPct:101,cpuHardCapPct:101});
+    trustProxy:false,liveViceKeyStory:true,trafficCount:0,cpuSoftCapPct:101,cpuHardCapPct:101});
   const add=async id=>{
     const r=await server.room.addPlayer({id,username:id,sendFn:()=>{},closeFn:()=>{}});
     expect(r.ok).toBe(true);
