@@ -404,6 +404,87 @@
         3px 3px 0 #1c1821;
     }
 
+    /* Floating +$/-$ delta beside the cash readout (left of it, clear of the
+       XP label/bar below). The layer is absolute so floaters never shift HUD
+       layout; gains rise, losses fall. */
+    .hud-money-wrap {
+      position: relative;
+      pointer-events: none;
+    }
+
+    .hud-money-fx-layer {
+      position: absolute;
+      right: calc(100% + 12px);
+      top: 4px;
+      width: max-content;
+      pointer-events: none;
+    }
+
+    .hud-money-fx {
+      position: absolute;
+      right: 0;
+      top: calc(var(--fx-slot, 0) * 24px);
+      white-space: nowrap;
+      font-family: var(--th-display, "Arial Black", Impact, sans-serif);
+      font-size: 20px;
+      font-weight: 900;
+      font-style: italic;
+      line-height: 1;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      opacity: 0;
+      text-shadow:
+        -2px -2px 0 #1c1821,
+        2px -2px 0 #1c1821,
+        -2px 2px 0 #1c1821,
+        2px 2px 0 #1c1821,
+        0px 3px 0 #1c1821;
+    }
+
+    .hud-money-fx.is-gain {
+      color: #9ef056;
+      animation: hud-money-rise 1.4s ease-out forwards;
+    }
+
+    .hud-money-fx.is-loss {
+      color: #ff5c5c;
+      animation: hud-money-fall 1.4s ease-out forwards;
+    }
+
+    @keyframes hud-money-rise {
+      0% { opacity: 0; transform: translateY(12px) scale(0.9); }
+      15% { opacity: 1; transform: translateY(4px) scale(1.06); }
+      30% { transform: translateY(1px) scale(1); }
+      70% { opacity: 1; }
+      100% { opacity: 0; transform: translateY(-20px) scale(1); }
+    }
+
+    @keyframes hud-money-fall {
+      0% { opacity: 0; transform: translateY(-16px) scale(1.06); }
+      15% { opacity: 1; transform: translateY(-7px) scale(1); }
+      70% { opacity: 1; }
+      100% { opacity: 0; transform: translateY(24px) scale(1); }
+    }
+
+    body.touch-device .hud-money-fx {
+      font-size: 16px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hud-money-fx.is-gain,
+      .hud-money-fx.is-loss {
+        animation: hud-money-fade 1.4s ease-out forwards;
+      }
+
+      @keyframes hud-money-fade {
+        0% { opacity: 0; }
+        15% { opacity: 1; }
+        70% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+    }
+
     .hud-xp {
       display: flex;
       flex-direction: column;
@@ -2165,7 +2246,10 @@
       <div class="hud-armor-track" aria-label="Armor">
         <div id="hudArmorFill" class="hud-armor-fill"></div>
       </div>
-      <div id="hudMoney" class="hud-money">$0</div>
+      <div class="hud-money-wrap">
+        <div id="hudMoney" class="hud-money">$0</div>
+        <div id="hudMoneyFx" class="hud-money-fx-layer" aria-hidden="true"></div>
+      </div>
       <div class="hud-xp" aria-label="Crime level progress">
         <div class="hud-xp-label"><span id="hudLevel">Lv 1</span> <span class="hud-xp-title" id="hudTitle">Petty
             Thug</span> <span id="hudXpText">0/100</span></div>

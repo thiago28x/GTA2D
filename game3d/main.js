@@ -631,14 +631,59 @@ renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
 
+// Floating +$/-$ over the cash HUD. Every award/deduct path (missions,
+// pickups, shops, fines, transfers, garage, property, companion, ...) ends
+// by assigning profileMoney and calling updateProfilePanel(), so detecting
+// the delta here covers all of them without touching each call site.
+let lastHudMoney = null; // null until first paint: initial load never animates
+let moneyFxSilentUntil = 0; // welcome/login sync sets this; no fake delta
+let lastMoneyFx = null; // { el, amount, at } for merging rapid same-sign hits
+function spawnMoneyFx(delta) {
+  const layer = document.getElementById("hudMoneyFx");
+  if (!layer || !delta) return;
+  const now = performance.now();
+  // Rapid same-sign changes (spree cash, fare ticks) merge into one number
+  // and restart its animation instead of stacking unreadably.
+  if (lastMoneyFx?.el.isConnected && Math.sign(lastMoneyFx.amount) === Math.sign(delta)
+      && now - lastMoneyFx.at < 500) {
+    lastMoneyFx.amount += delta;
+    lastMoneyFx.at = now;
+    const el = lastMoneyFx.el;
+    el.textContent = `${lastMoneyFx.amount > 0 ? "+" : "-"}$${new Intl.NumberFormat("en-US").format(Math.abs(lastMoneyFx.amount))}`;
+    el.classList.remove("is-gain", "is-loss");
+    void el.offsetWidth; // restart the CSS animation
+    el.classList.add(lastMoneyFx.amount > 0 ? "is-gain" : "is-loss");
+    clearTimeout(lastMoneyFx.timer);
+    lastMoneyFx.timer = setTimeout(lastMoneyFx.done, 1700);
+    return;
+  }
+  while (layer.children.length >= 4) layer.firstElementChild.remove();
+  const el = document.createElement("div");
+  el.className = `hud-money-fx ${delta > 0 ? "is-gain" : "is-loss"}`;
+  el.style.setProperty("--fx-slot", layer.children.length);
+  el.textContent = `${delta > 0 ? "+" : "-"}$${new Intl.NumberFormat("en-US").format(Math.abs(delta))}`;
+  layer.append(el);
+  const done = () => { el.remove(); if (lastMoneyFx?.el === el) lastMoneyFx = null; };
+  lastMoneyFx = { el, amount: delta, at: now, done, timer: setTimeout(done, 1700) };
+  el.addEventListener("animationend", done, { once: true });
+}
 function updateProfilePanel() {
   const username = authUser?.username || "Driver";
   document.getElementById("profileUsername").textContent = username;
   document.getElementById("profileLevel").textContent = String(authUser?.level ?? 1);
-  const formattedMoney = `$${new Intl.NumberFormat("en-US").format(Number(profileMoney) || 0)}`;
+  // A malformed response missing money must not zero the HUD (or fake a
+  // lose-everything floater): keep painting the last known balance.
+  const money = Number.isFinite(Number(profileMoney)) && profileMoney !== null
+    ? Number(profileMoney) : (lastHudMoney ?? 0);
+  const formattedMoney = `$${new Intl.NumberFormat("en-US").format(money)}`;
   document.getElementById("profileMoney").textContent = formattedMoney;
   const hudMoneyEl = document.getElementById("hudMoney");
   if (hudMoneyEl) hudMoneyEl.textContent = formattedMoney;
+  if (lastHudMoney !== null && money !== lastHudMoney
+      && performance.now() >= moneyFxSilentUntil) {
+    spawnMoneyFx(money - lastHudMoney);
+  }
+  lastHudMoney = money;
 }
 updateProfilePanel();
 
@@ -1628,8 +1673,7 @@ const net = new NetClient({
   onResprayResult(msg) {
     if (msg.phase === "repair") {
       if (msg.ok) {
-        profileMoney = msg.money;
-        updateProfilePanel();
+        if (Number.isFinite(msg.money)) { profileMoney = msg.money; updateProfilePanel(); }
         showPickupToast("Sudden Foam wash started");
       } else if (msg.error !== "CHECKOUT_PENDING") {
         showPickupToast(msg.error === "INSUFFICIENT_FUNDS" ? "Not enough cash" :
@@ -1765,6 +1809,9 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    // Login/reconnect balance sync is not a gain or loss: seed the HUD
+    // silently (covers msg.money, mission-state money, first snapshot).
+    moneyFxSilentUntil = performance.now() + 1500;
     void refreshHomeGarageAccess();
     docksidePhone.refreshProperties();
     versionBanner.observe(msg.serverRelease);
@@ -2063,6 +2110,7 @@ const garageUI = createGarageUI({
   getAuthToken: getToken,
   getRegionId: () => activeRegionId,
   onMoneyChanged: (money) => {
+    if (!Number.isFinite(money)) return;
     profileMoney = money;
     updateProfilePanel();
   },
