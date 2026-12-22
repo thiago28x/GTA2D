@@ -5,14 +5,14 @@
  */
 import { resolveMenu, shopForAnchor } from "./items-catalog.js";
 import { blockedPurchase } from "./interior-service.js";
-import { BARBER_LOOKS } from "./interiors.js";
+import { withHairLook } from "./player-look.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
 
 export const SHOP_BUY_RADIUS = 6.5;
 
 const fail = (code) => ({ ok: false, code });
 
-export async function buyAtShop(store, player, anchor, { itemId, txId } = {}) {
+export async function buyAtShop(store, player, anchor, { itemId, txId, hair, hairColor } = {}) {
   const shop = shopForAnchor(anchor);
   if (!shop) return fail("NOT_A_SHOP");
   if (player.interior || player.mode === "vehicle") return fail("NOT_AT_COUNTER");
@@ -30,8 +30,9 @@ export async function buyAtShop(store, player, anchor, { itemId, txId } = {}) {
   const blocked = blockedPurchase(def, player);
   if (blocked) return fail(blocked);
   const nextLook = def.look
-    ? BARBER_LOOKS[(BARBER_LOOKS.indexOf(player.playerMesh) + 1) % BARBER_LOOKS.length]
+    ? withHairLook(player.playerMesh, { hair, hairColor })
     : null;
+  if (def.look && !nextLook) return fail("INVALID_TRANSACTION");
   try {
     const receipt = await store.applyEconomyTx({
       playerId: player.id,

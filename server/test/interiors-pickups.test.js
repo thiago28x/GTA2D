@@ -359,18 +359,27 @@ describe("new shop interiors", () => {
     expect(ammo.reserves.pistol).toBe(player.loadout.weapons.pistol.reserve);
   });
 
-  test("barber cycles the player look and persists it", async () => {
+  test("barber applies the chosen hair to the same body and persists it", async () => {
     const { room, player, sent } = await enterShop("barberShop", "BARBER", "styled");
     player.playerMesh = "jason_coastal";
-    const first = await checkout(room,"styled", { action: "haircut", txId: "b1" });
+    const first = await checkout(room,"styled",
+      { action: "haircut", txId: "b1", hair: "afro", hairColor: "#d95b8f" });
     expect(first.ok).toBe(true);
-    expect(first.playerMesh).toBe("skater_kid");
-    expect(player.playerMesh).toBe("skater_kid");
-    expect(room.store.players.get("styled").playerMesh).toBe("skater_kid");
-    expect(sent.some((m) => m.type === "interior_result" && m.playerMesh === "skater_kid")).toBe(true);
+    // Same preset body, hair overrides encoded — no whole-body swap.
+    expect(first.playerMesh).toBe("look1:jason_coastal:-:6:-:-:3:-");
+    expect(player.playerMesh).toBe(first.playerMesh);
+    expect(room.store.players.get("styled").playerMesh).toBe(first.playerMesh);
+    expect(sent.some((m) => m.type === "interior_result" && m.playerMesh === first.playerMesh)).toBe(true);
     player.lastTransactAt = 0;
-    const second = await checkout(room,"styled", { action: "haircut", txId: "b2" });
-    expect(second.playerMesh).toBe("afro_groove");
+    const second = await checkout(room,"styled",
+      { action: "haircut", txId: "b2", hair: "bun" });
+    // Color override from the first cut survives a style-only change.
+    expect(second.playerMesh).toBe("look1:jason_coastal:-:6:-:-:4:-");
+    player.lastTransactAt = 0;
+    const bad = await checkout(room,"styled",
+      { action: "haircut", txId: "b3", hair: "mohawk" });
+    expect(bad.ok).toBe(false);
+    expect(player.playerMesh).toBe(second.playerMesh);
   });
 });
 

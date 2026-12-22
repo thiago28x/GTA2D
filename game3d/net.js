@@ -522,10 +522,10 @@ export class NetClient {
     return true;
   }
 
-  sendInteriorTransact(action, txId, actorId) {
+  sendInteriorTransact(action, txId, actorId, extra = {}) {
     if (!this.isOnline) return false;
     this.flushInteriorInput();
-    this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId, actorId, visitId:this.visitId }));
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_TRANSACT, action, txId, actorId, visitId:this.visitId, ...extra }));
     return true;
   }
 

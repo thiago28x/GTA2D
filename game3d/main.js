@@ -960,7 +960,18 @@ function updateArmorHud(armor) {
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
 const rainHud = new MakeItRainHUD();
-const shopMenu = new InteriorMenu((action, actorId) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId));
+const shopMenu = new InteriorMenu(
+  (action, actorId, extra) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId,extra),
+  {
+    getLook: () => currentLookValue,
+    // Live barber preview on the real player mesh; null reverts to the
+    // saved look. currentLookValue only changes on server confirmation.
+    previewLook: (value) => {
+      const look = value || currentLookValue;
+      if (look) player._setAppearance(resolveLookConfig(look, NPC_PRESETS_BY_ID) || look);
+    },
+  },
+);
 let pendingInteriorDoor = null;
 let pendingInteriorExit = false;
 const interiorFade = document.createElement("div");

@@ -164,16 +164,17 @@ test("failed checkout releases the visit without granting a new look or charging
   const {store,player,buy,enter} = await session("barber");
   enter();
   Object.assign(player.interior.position,{x:0,z:-2});
+  player.playerMesh = "jason_coastal";
   const money = player.money, look = player.playerMesh;
   const checkout = store.applyEconomyTx.bind(store);
   store.applyEconomyTx = async () => ({ok:false,error:"TX_FAILED"});
-  expect((await buy("haircut")).code).toBe("TX_FAILED");
+  expect((await buy("haircut",{hair:"afro"})).code).toBe("TX_FAILED");
   expect(player.interior.busy).toBe(false);
   expect(player.money).toBe(money);
   expect(player.playerMesh).toBe(look);
   store.applyEconomyTx = checkout;
   player.lastTransactAt = 0;
-  expect((await buy("haircut")).ok).toBe(true);
+  expect((await buy("haircut",{hair:"afro"})).ok).toBe(true);
   expect(player.money).toBe(money-25);
 });
 
