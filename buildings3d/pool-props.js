@@ -71,6 +71,52 @@ function wall(g, a, y0, b, y1, colors) {
   return mesh(g, geo, new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true}));
 }
 const waterMaterials = new Map();
+let animatedPools = true;
+const poolTime = { value: 0 };
+
+function updatePoolTime() {
+  poolTime.value = performance.now() * .001;
+}
+
+// Refract the painted cells in two directions. Keep the result in the
+// Lambert diffuse pass so sunlight, shadows and night lighting still apply.
+function compilePoolWater(shader) {
+  shader.uniforms.poolTime = poolTime;
+  shader.fragmentShader = "uniform float poolTime;\n" + shader.fragmentShader.replace(
+    "#include <map_fragment>", /* glsl */ `
+      vec2 p = vMapUv;
+      float t = poolTime;
+      vec2 swell = sin(p.xy * vec2(7.0, 11.0) + p.yx * vec2(5.0, -4.0) + t * vec2(.72, -.57));
+      vec2 ripple = sin(p.yx * vec2(27.0, 19.0) + 1.6 * swell + t * vec2(1.14, -.96));
+      vec2 bend = .032 * swell + .012 * ripple;
+      vec3 cells = texture2D(map, p + bend).rgb;
+      vec3 crossing = texture2D(map, mat2(1.1, .8, -.8, 1.1) * p - bend).rgb;
+      vec3 water = mix(cells, crossing, .32);
+      float shimmer = .5 + .25 * (swell.x + ripple.y);
+      water *= mix(vec3(.62, .72, .94), vec3(1.22, 1.52, 1.16), shimmer);
+
+      // Short, broken reflections on the crests, softened at map zoom.
+      float wave = p.y * 91.0 + 1.8 * ripple.y + 2.0 * swell.x + t * 1.5;
+      float crest = sin(wave) + .55 * sin(p.x * 37.0 + ripple.x + t) + .45 * ripple.x;
+      float glint = smoothstep(1.58, 1.88, crest) * (1.0 - smoothstep(1.0, 3.0, fwidth(wave)));
+      diffuseColor.rgb *= water + vec3(.52, .74, .82) * glint;
+    `);
+}
+
+function configureWater(material) {
+  material.onBeforeCompile = animatedPools ? compilePoolWater : THREE.Material.prototype.onBeforeCompile;
+  material.onBeforeRender = animatedPools ? updatePoolTime : THREE.Material.prototype.onBeforeRender;
+  material.map.magFilter = animatedPools ? THREE.LinearFilter : THREE.NearestFilter;
+  material.map.needsUpdate = true;
+  material.needsUpdate = true;
+}
+
+export function setAnimatedPools(enabled) {
+  if (animatedPools === enabled) return;
+  animatedPools = enabled;
+  for (const material of waterMaterials.values()) configureWater(material);
+}
+
 const tones = {
   splash: [[31,143,189],[111,222,231]],
   frame: [[26,132,184],[104,217,240]],
@@ -107,15 +153,14 @@ function water(g, points, y, style) {
     }
     const tex=new THREE.DataTexture(rgba,side,side,THREE.RGBAFormat);
     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-    tex.magFilter=THREE.NearestFilter;
     tex.minFilter=THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps=true;
     tex.colorSpace=THREE.SRGBColorSpace;
-    tex.needsUpdate=true;
     const material=new THREE.MeshLambertMaterial({
       map:tex, emissive:"#0a3f4a", emissiveIntensity:.24,
       transparent:true, opacity:.83, depthWrite:false,
     });
+    configureWater(material);
     waterMaterials.set(style,material);
   }
   const m=top(g,points,y,waterMaterials.get(style),null,style==="splash"?2.65:4.7);

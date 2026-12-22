@@ -20,6 +20,7 @@ import { fetchRegionMap } from "../shared/island-map-schema.js";
 import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
+import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage } from "./foliage-instances.js";
@@ -412,6 +413,7 @@ function applyGraphicsQuality() {
   const { profile, limit, auto } = graphicsQuality;
   activeShadowMode = resolveShadowMode(shadowMode, profile);
   renderer.setGraphicsQuality({ ...profile, shadows: activeShadowMode === "sun" });
+  setAnimatedPools(profile.animatedPools);
   if (activeShadowMode === "contact") contactShadows ??= new ContactShadows(renderer.scene);
   else contactShadows?.hide();
   document.getElementById("shadowModeValue").value = shadowMode === "auto"
