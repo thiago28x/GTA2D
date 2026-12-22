@@ -27,3 +27,11 @@ follow the same rule if they can overlap the dialogue box.
 Never put HUD elements in the bottom-center: the player/car sits there.
 Permanent HUD lives in the corners (minimap bottom-left, weapon + car info
 stacked bottom-right); transient prompts anchor to a corner stack.
+
+## NPC dialogue box width on mobile (2026-12-22)
+
+The mobile dialogue box is NOT full-width: Thiago marked it up at ~59% of
+viewport width (landscape), centered, with a 320px floor for portrait and
+the minimum edge margins as the cap:
+`width: min(calc(100vw - (var(--hud-edge) * 2)), max(59vw, 320px))`.
+Desktop dialogue stays 640px.
