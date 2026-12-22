@@ -1,9 +1,11 @@
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
+import { FEMALE_PRESETS } from "../shared/driver-profiles.js";
 import { NPC_TRAFFIC_VOICE_RADIUS } from "../shared/npc-traffic-voice.js";
 
 const RATE = 22050;
 const GAP = Math.round(RATE * 0.014);
 const bankByContext = new WeakMap();
+const higherDriverPresets = new Set(FEMALE_PRESETS);
 const REGISTERS = [
   [{ pitch: 228, tract: .91, rate: .95 }, { pitch: 262, tract: .97, rate: 1 }, { pitch: 289, tract: 1.03, rate: 1.035 }],
   [{ pitch: 324, tract: 1.04, rate: .965 }, { pitch: 352, tract: 1.09, rate: 1 }, { pitch: 379, tract: 1.14, rate: 1.035 }],
@@ -27,10 +29,16 @@ const CUES = {
     [[.133, 1.03, 1.47, 1.25, "oh", "eh"]],
     [[.074, 1.14, 1.48, 1.38, "uh", "ee"], [.083, 1.31, 1.34, .92, "ee", "ah"]],
   ] },
-  stolen: { volume: .19, phrases: [
-    [[.093, 1.12, 1.40, 1.03, "eh", "ah"], [.102, .99, 1.14, .83, "ah", "uh"]],
-    [[.072, 1.04, 1.24, .95, "ah", "eh"], [.118, .99, 1.29, .90, "oh", "ah"]],
-    [[.091, .93, 1.35, 1.28, "uh", "eh"], [.078, 1.25, 1.30, .84, "eh", "ah"]],
+  // The wire calls this “stolen”; the short aspirated vowel is only for a carjack.
+  stolen: { volume: .215, breath: .33, phrases: [
+    [[.161, .87, 1.34, 1.13, "eh", "ee"]],
+    [[.174, .96, 1.42, .99, "ah", "ee"]],
+    [[.181, .91, 1.37, 1.16, "eh", "ee"]],
+  ] },
+  riderLaunch: { volume: .21, breath: .10, phrases: [
+    [[.287, 1.07, 1.55, .68, "uh", "ah", "oh"]],
+    [[.312, 1.02, 1.48, .73, "oh", "ah", "oo"]],
+    [[.328, 1.12, 1.60, .63, "eh", "ah", "uh"]],
   ] },
   cheer: { volume: .14, phrases: [
     [[.225, .97, 1.41, 1.08, "ee", "eh", "ee"]],
@@ -59,7 +67,7 @@ function formant(freq, center, spread) {
   return Math.exp(-0.5 * ((freq - center) / spread) ** 2);
 }
 
-function buildClip(ctx, phrase, voice) {
+function buildClip(ctx, phrase, voice, breath = 0) {
   const len = phrase.reduce((sum, note) => sum + Math.round(note[0] * RATE), 0) + (phrase.length - 1) * GAP;
   const buffer = ctx.createBuffer(1, len, RATE);
   const samples = buffer.getChannelData(0);
@@ -69,6 +77,8 @@ function buildClip(ctx, phrase, voice) {
     const count = Math.round(seconds * RATE);
     const [a1, a2] = VOWELS[a], [b1, b2] = VOWELS[b], [c1, c2] = VOWELS[c ?? b];
     let phase = 0;
+    let air = 0;
+    let noise = 9187;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const rise = t < .29;
@@ -91,6 +101,12 @@ function buildClip(ctx, phrase, voice) {
           + .42 * formant(hz, f2, 235) + .16 * formant(hz, f3, 340);
         sample += Math.sin(phase * h) * weight;
       }
+      if (breath && t < .23) {
+        noise = (Math.imul(noise, 1664525) + 1013904223) >>> 0;
+        air += .36 * (noise / 2147483648 - 1 - air);
+        const onset = 1 - t / .23;
+        sample = sample * (1 - .85 * onset) + air * breath * 4.0 * onset;
+      }
       const value = sample * attack * release ** 1.65;
       samples[offset + i] = value;
       peak = Math.max(peak, Math.abs(value));
@@ -101,19 +117,18 @@ function buildClip(ctx, phrase, voice) {
   return buffer;
 }
 
-export function hasHighNpcVoice(presetId) {
-  const body = NPC_PRESETS_BY_ID[presetId]?.body;
-  return body === "woman" || body === "glam";
+export function hasHighNpcVoice(presetId, body = NPC_PRESETS_BY_ID[presetId]?.body) {
+  return body === "woman" || body === "glam" || higherDriverPresets.has(presetId);
 }
 
-export function playNpcVoice(ctx, output, { cue, npcId, presetId }, distance) {
+export function playNpcVoice(ctx, output, { cue, npcId, presetId, body }, distance) {
   if (!ctx || ctx.state !== "running" || !output || !Number.isFinite(distance) ||
       distance >= NPC_TRAFFIC_VOICE_RADIUS || !Object.hasOwn(CUES, cue)) return false;
-  const register = hasHighNpcVoice(presetId) ? 1 : 0;
+  const register = hasHighNpcVoice(presetId, body) ? 1 : 0;
   const hash = speakerHash(npcId);
   const index = hash % REGISTERS[register].length;
   const voice = REGISTERS[register][index];
-  const { phrases: standardPhrases, higherPhrases, volume } = CUES[cue];
+  const { phrases: standardPhrases, higherPhrases, volume, breath } = CUES[cue];
   const phrases = (register && higherPhrases) || standardPhrases;
   const phraseIndex = ((hash >>> 5) + reactionSequence++) % phrases.length;
   let bank = bankByContext.get(ctx);
@@ -122,7 +137,7 @@ export function playNpcVoice(ctx, output, { cue, npcId, presetId }, distance) {
     bankByContext.set(ctx, bank);
   }
   const key = `${cue}:${register}:${index}:${phraseIndex}`;
-  if (!bank.has(key)) bank.set(key, buildClip(ctx, phrases[phraseIndex], voice));
+  if (!bank.has(key)) bank.set(key, buildClip(ctx, phrases[phraseIndex], voice, breath));
   const source = ctx.createBufferSource();
   const gain = ctx.createGain();
   const falloff = Math.max(0, 1 - distance / NPC_TRAFFIC_VOICE_RADIUS);

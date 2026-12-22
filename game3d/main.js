@@ -584,6 +584,11 @@ let currentLookValue = authUser?.playerMesh || null;
 const player = new UserPlayer({
   npcConfig: resolveLookConfig(currentLookValue, NPC_PRESETS_BY_ID) || currentLookValue,
   map: regionMap,
+  onEject: (vehicle, variant) => {
+    if (variant !== "explosion" || !isTwoWheeler(vehicle)) return;
+    sfxNpcVoice({ cue: "riderLaunch", npcId: authUser?.id ?? "solo-rider",
+      presetId: player.npcConfig?.id, body: player.npcConfig?.body });
+  },
 });
 function applyServerLook(value) {
   if (!value || value === currentLookValue) return;
@@ -732,6 +737,11 @@ const npcManager = new NpcManager({
   colliders: world.colliders,
   drivableVehicles: worldVehicles.list,
   map: regionMap,
+  onRiderLaunch: (npc, vehicle, x, z) => {
+    if (!isTwoWheeler(vehicle)) return;
+    sfxNpcVoice({ cue: "riderLaunch", npcId: npc.id, presetId: npc.presetId },
+      Math.hypot(player.x - x, player.z - z));
+  },
 });
 const policeView = new PoliceView(renderer.scene, regionMap);
 let respawns = 0;

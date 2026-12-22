@@ -6,7 +6,7 @@ export const NPC_TRAFFIC_VOICE_EVENT = "npc_traffic_voice";
 export const NPC_TRAFFIC_VOICE_RADIUS = 22;
 const NPC_COOLDOWN_SECONDS = 1.2;
 const LISTENER_COOLDOWN_SECONDS = 0.36;
-const PRIORITY = { near: 0, alarm: 1, stolen: 2, hit: 3 };
+const PRIORITY = { near: 0, alarm: 1, stolen: 2, hit: 3, riderLaunch: 4 };
 
 export function createNpcTrafficVoiceEvents(room) {
   const nextNpcCue = new WeakMap();
@@ -22,7 +22,8 @@ export function createNpcTrafficVoiceEvents(room) {
           (cue === "near" && (Math.abs(vehicle.speed) < 4 ||
             ![VEHICLE_STATE.DRIVEN, VEHICLE_STATE.TRAFFIC].includes(vehicle.state)))) return;
     }
-    candidates.push({ cue, npc, x: npc.x, z: npc.z });
+    const { x, z } = cue === "riderLaunch" && vehicle ? vehicle : npc;
+    candidates.push({ cue, npc, x, z });
   }
 
   function flush() {

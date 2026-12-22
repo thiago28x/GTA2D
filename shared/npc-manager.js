@@ -972,11 +972,13 @@ export class NpcManager {
     pois = [],
     colliders = [],
     drivableVehicles = [],
+    onRiderLaunch = null,
     seed = 2027,
     map = null,
   } = {}) {
     this.rng = makeRng(seed);
     this.map = map;
+    this.onRiderLaunch = onRiderLaunch;
     this.network = createPedestrianNetwork(map, colliders);
     this.pois = pois;
     this.colliders = colliders;
@@ -1342,6 +1344,7 @@ export class NpcManager {
     npc.pose = "panic";
     npc.reaction = { type: "panic", timer: 4.5, dirX, dirZ, resumeStroll: true };
     this._assignRoutine(npc, "stroll");
+    this.onRiderLaunch?.(npc, vehicle, originX, originZ);
     return npc;
   }
 

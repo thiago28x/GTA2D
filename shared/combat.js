@@ -12,6 +12,7 @@ import { createEjection } from "./ejection.js";
 import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { WANTED_POINTS } from "./police.js";
+import { isTwoWheeler } from "./vehicle-physics.js";
 
 export function responderTarget(u) {
   const shape = u.car ? { halfW: 1, halfD: 2.15, heading: u.heading } : { radius: 0.65 };
@@ -151,6 +152,7 @@ export class Combat {
     body.respawnTimer = 15;
     body.reaction = null;
     body.ejection = createEjection(v, body, v.speed || 0, "bike_crash", Math.atan2(rx * side, rz * side));
+    if (isTwoWheeler(v)) this.room.police.trafficVoiceEvents?.queue("riderLaunch", body, v);
     body.remaining = 28;
     return body;
   }

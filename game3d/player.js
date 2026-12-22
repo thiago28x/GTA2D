@@ -73,9 +73,10 @@ function createRandomSeed() {
  * randomly generated modular 3D pixel-art NPC) and seamless vehicle entry/exit.
  */
 export class UserPlayer {
-  constructor({ seed = createRandomSeed(), npcConfig = null, spec = {}, map = null } = {}) {
+  constructor({ seed = createRandomSeed(), npcConfig = null, spec = {}, map = null, onEject = null } = {}) {
     this.spec = { ...DEFAULT_PLAYER_SPEC, ...spec };
     this.map = map;
+    this.onEject = onEject;
 
     this.group = new THREE.Group();
     this.group.name = "UserPlayer";
@@ -695,6 +696,7 @@ export class UserPlayer {
     }
     this.eject = createEjection(prevVehicle, spot, speedSigned, variant);
     this._updateEject(0);
+    this.onEject?.(prevVehicle, variant);
   }
 
   _updateEject(dt) {
