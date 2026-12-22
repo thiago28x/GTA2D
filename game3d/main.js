@@ -1028,7 +1028,7 @@ function exitInteriorLocal(msg) {
   npcChat.hide();
   rainHud.hide();
   npcUi.hideDialogue();
-  standMenu.close();
+  shopMenu.close();
   net.beginVisit(null);
   interiorState = null;
   applyHudSettings();
@@ -1805,7 +1805,7 @@ const net = new NetClient({
         sfxNpcVoice({ cue: "greet", npcId: actor.id, presetId: actor.presetId },
           Math.hypot(actor.x - player.x, actor.z - player.z));
       }
-    } else if (standMenu.open && msg.action !== "talk") shopMenu.receive(msg);
+    } else if (shopMenu.open && msg.action !== "talk") shopMenu.receive(msg);
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
@@ -5391,7 +5391,7 @@ function tick(now) {
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
     const shopNear = !near && !authoredSpot ? nearestShop() : null;
-    if (shopMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) shopMenu.close();
+    if (standMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) standMenu.close();
     let text = null;
     let mobileLabel = null;
     let vehicleEnterPrompt = false;
@@ -5405,7 +5405,7 @@ function tick(now) {
     } else if (foamCar) {
       text = isTouchDevice ? "SUDDEN FOAM" : `E: Repair car ($${FOAM_PRICE})`;
     } else if (garageVehicle) {
-      text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray • F: Exit car";
+      text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray";
     } else if (prompt) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
@@ -5414,9 +5414,7 @@ function tick(now) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
     } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
-      text = isTouchDevice ? authoredSpot.spot.label : player.isInVehicle
-        ? `E: ${authoredSpot.spot.label} • F: Exit car`
-        : `E: ${authoredSpot.spot.label}`;
+      text = isTouchDevice ? authoredSpot.spot.label : `E: ${authoredSpot.spot.label}`;
     } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
