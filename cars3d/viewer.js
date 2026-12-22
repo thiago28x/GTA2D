@@ -1026,12 +1026,14 @@ function setDriveKey(code, key, pressed) {
 const performanceModal = installPerformanceModal({
   tuning: performanceTuning,
   onOpen: clearDriveKeys,
+  getSelectedCarId: () => activeEntry?.carId,
   onTune(id) {
     const entry = carEntries.find(({ carId }) => carId === id);
     if (entry) entry.spec = performanceTuning.spec(id, getVehicleSpec(id));
   },
 });
 const trafficPopulationModal = installTrafficPopulationModal({
+  getSelectedCarId: () => activeEntry?.carId,
   onPick: (carId) => {
     const idx = carEntries.findIndex((entry) => entry.carId === carId);
     if (idx >= 0) focusTarget(String(idx));

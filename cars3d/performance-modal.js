@@ -96,7 +96,7 @@ function renderRow(vehicle, edit, commit, reset) {
   return { row, canvas, speedText, accelText, speedSlider, accelSlider, resetButton };
 }
 
-export function installPerformanceModal({ tuning, onOpen, onTune }) {
+export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCarId }) {
   const dialog = document.getElementById("carPerformance");
   const launch = document.getElementById("btnCarPerformance");
   const list = document.getElementById("performanceRows");
@@ -324,6 +324,6 @@ export function installPerformanceModal({ tuning, onOpen, onTune }) {
   });
   sort.addEventListener("change", () => arrangeRows());
   filter.addEventListener("change", () => arrangeRows());
-  launch.addEventListener("click", () => openModal());
+  launch.addEventListener("click", () => openModal(getSelectedCarId?.()));
   return { dialog, open: openModal };
 }

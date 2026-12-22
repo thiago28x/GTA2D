@@ -76,7 +76,7 @@ async function loadMapBuckets() {
   return { buckets, zones, population };
 }
 
-export function installTrafficPopulationModal({ onPick } = {}) {
+export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {}) {
   const dialog = document.createElement("dialog");
   dialog.className = "traffic-population-modal";
   dialog.innerHTML = `
@@ -342,9 +342,19 @@ export function installTrafficPopulationModal({ onPick } = {}) {
   dialog.querySelectorAll(".tpm-mode").forEach((btn) =>
     btn.addEventListener("click", () => setMode(btn.dataset.mode)));
 
+  function scrollToSelected() {
+    const id = getSelectedCarId?.();
+    const els = id && rowEls.get(id);
+    if (!els) return;
+    els.row.scrollIntoView({ block: "center" });
+    els.row.classList.add("tpm-selected");
+    setTimeout(() => els.row.classList.remove("tpm-selected"), 1600);
+  }
+
   async function open() {
     if (!dialog.open) dialog.showModal();
     render();
+    scrollToSelected();
     if (!mapData) {
       loading ??= loadMapBuckets();
       try {
@@ -363,6 +373,7 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         return;
       }
       render();
+      scrollToSelected();
     }
   }
 
