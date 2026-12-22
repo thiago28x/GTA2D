@@ -44,6 +44,8 @@ See [night worker system](hooker.md) for existing night NPC spawning, names, veh
 
 The ranking above is risk-based; property ownership needs to precede features that depend on having a home.
 
+Housing progression and storage design: [Housing ownership, HEAT and personal garages](housing-ownership-plan.md). The one-home/one-garage milestone is an initial test slice only; the approved end state allows multiple homes with additive garage capacity.
+
 - **Milestone 1:** One ownable home with a fixed interior; authoritative property ownership, furniture slots, collectibles, and lifestyle score.
 - **Milestone 2:** Named adult NPC contacts, affinity, gifts, preferences, and event-driven phone messages; one optional resident partner as a simple indoor spawn.
 - **Milestone 3:** Persistent garage with fixed slots and exactly one active instance per owned vehicle; extend to more property tiers and estate amenities only after the first works.
