@@ -523,7 +523,7 @@ async function refreshHomeGarageAccess() {
     return;
   }
   const token = window.__AUTH__?.token || getToken();
-  if (!token || !authUser?.id || authUser.isImpersonation ||
+  if (!token ||
       !authoredGarages.some(g => g.propertyId)) return;
   try {
     const res = await fetch(API_URL+"/api/garages/home-access", { cache:"no-store", headers:{ Authorization:"Bearer "+token } });
@@ -1251,9 +1251,7 @@ function homeWaypoint(p) {
 const docksidePhone = createDocksidePhone({
   propertyService: urlParams.get("offline") === "1"
     ? soloPropertyClient({map:regionMap,regionId:activeRegionId,getRoom:()=>net.soloRoom,onPurchase:homePurchased,onWaypoint:homeWaypoint})
-    : authUser?.id && !authUser.isImpersonation
-      ? propertyClient({apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),regionId:activeRegionId,onPurchase:homePurchased,onWaypoint:homeWaypoint})
-      : null,
+    : propertyClient({apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),regionId:activeRegionId,onPurchase:homePurchased,onWaypoint:homeWaypoint}),
   onNewMessage: () => {
     // Silent while an NPC dialogue is open; the offer pops after it closes.
     if (sfxVolume <= 0 || npcUi.dialogueOpen) return;

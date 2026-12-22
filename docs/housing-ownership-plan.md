@@ -112,7 +112,7 @@ See also [economy roadmap Phase 4](mmo-economy-and-online-features-plan.md#phase
 
 ## 8. Dev playtest handoff (2026-12-22)
 
-Purchases are **enabled by default on dev servers, including the account-free solo and generated guest story playtests**. There is no separate housing flag or loopback-only request gate. Start the normal dev server (use a free port if the current server is running):
+Purchases are **enabled by default on dev servers, including the account-free solo and generated guest story playtests, and admin play-as sessions**. There is no separate housing flag or loopback-only request gate. Start the normal dev server (use a free port if the current server is running):
 
 ```sh
 bun run dev 5186

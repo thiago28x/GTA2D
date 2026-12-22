@@ -34,13 +34,15 @@ test("property routes authenticate, ignore client prices and reconcile awarded d
     };
     const list="/api/properties",buy="/api/properties/buy";
     expect((await req(list,{token:"expired"})).status).toBe(401);
-    expect((await req(list,{token:"as"})).status).toBe(403);
+    expect((await req(list,{token:"as"})).body.purchaseEnabled).toBe(false);
+    expect((await req(buy,{token:"as",body:{}})).status).toBe(403);
     expect((await req(list+"?regionId=constructor")).status).toBe(404);
     const off=await req(list);
     expect(off.body.purchaseEnabled).toBe(false);
     expect(off.cache).toContain("no-store");
     expect((await req(buy,{body:{}})).status).toBe(403);
     store.housingPlaytest=store.housingPremiumPlaytest=true;
+    expect((await req(list,{token:"as"})).body.purchaseEnabled).toBe(true);
     expect((await req(buy,{body:{},local:false})).status).toBe(400);
     const other="/api/properties?regionId=mangrove-bay-2";
     const before=await req(other);
@@ -56,7 +58,7 @@ test("property routes authenticate, ignore client prices and reconcile awarded d
     expect((await req(buy,{body:{...order,propertyId:"travis"}})).status).toBe(404);
     expect((await req(buy,{body:{...order,quoteVersion:"old"}})).status).toBe(409);
     expect((await req(buy,{body:{...order,idempotencyKey:""}})).status).toBe(400);
-    const result=await req(buy,{body:{...order,cashPrice:0,capacity:100,heatPrice:0},local:false});
+    const result=await req(buy,{token:"as",body:{...order,cashPrice:0,capacity:100,heatPrice:0},local:false});
     expect(result.body).toMatchObject({ok:true,money:100000-fill.cashPrice,deed:{capacity:fill.capacity,cashPaid:fill.cashPrice}});
     expect((await req(buy,{body:order})).body).toMatchObject({ok:true,idempotentReplay:true});
     expect(moneySyncs).toBe(2);

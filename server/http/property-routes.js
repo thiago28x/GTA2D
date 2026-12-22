@@ -36,7 +36,9 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
     const fail = (code,status=400) => err(status,code,code,headers);
     const user = await auth.authenticate(bearer(req));
     if (!user) return fail("UNAUTHORIZED",401);
-    if (user.isImpersonation) return fail("IMPERSONATION_FORBIDDEN",403);
+    // Admin-issued play-as tokens participate in normal dev game purchases,
+    // as they already do for cars. Production purchase and paid HEAT
+    // safeguards remain server-side and cannot be bypassed by the client.
     const purchaseEnabled=!!store.housingPlaytest;
     const premiumEnabled=purchaseEnabled && !!store.housingPremiumPlaytest;
     if (path === "/api/properties" && req.method === "GET") {
