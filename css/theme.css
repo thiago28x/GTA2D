@@ -1197,6 +1197,7 @@ body.th-game .mobile-aim-reticle {
 /* --- rotate-phone blocker --- */
 body.th-game .orientation-blocker {
   background: radial-gradient(ellipse at center, #39264f, var(--th-ink-2) 75%);
+  -webkit-tap-highlight-color: transparent;
 }
 body.th-game .orientation-blocker:has(button:not([hidden])) { cursor: pointer; }
 body.th-game .orientation-card {
@@ -1221,11 +1222,11 @@ body.th-game .orientation-icon { color: var(--th-pink); }
 @media (prefers-reduced-motion: no-preference) {
   .orientation-phone {
     transform-origin: center;
-    animation: turn-phone 2.8s ease-in-out 3;
+    animation: turn-phone 2.4s ease-in-out 2;
   }
   @keyframes turn-phone {
-    0%, 16% { transform: rotate(-90deg); }
-    45%, 100% { transform: rotate(0); }
+    0%, 22% { transform: rotate(-90deg); }
+    55%, 100% { transform: rotate(0); }
   }
 }
 body.th-game .orientation-card h2 {

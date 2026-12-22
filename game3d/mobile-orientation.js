@@ -47,7 +47,7 @@ export function setupMobileOrientation(view = window) {
       if (id === attempt) update();
     } catch (error) {
       if (id !== attempt) return;
-      if (error.name === "NotSupportedError") canLock = false;
+      if (error?.name === "NotSupportedError") canLock = false;
       if (tapped || !canLock) {
         view.clearTimeout(timeout);
         showInstructions(true);
