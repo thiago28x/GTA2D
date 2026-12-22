@@ -725,6 +725,19 @@ export function buildNpc(configOrId = {}, options = {}) {
       return;
     }
 
+    if (state === "water_panic") {
+      const strength = clampVal(opts.strength ?? 1, 0, 1);
+      const beat = Math.sin(phase * 1.6) * strength;
+      bodyPivot.rotation.z = beat * .12;
+      leftArmPivot.rotation.set(-1.76 - beat * .90, 0, .50 + beat * .15);
+      rightArmPivot.rotation.set(-1.76 + beat * .90, 0, -.50 + beat * .15);
+      leftLegPivot.rotation.x = beat * .48;
+      rightLegPivot.rotation.x = -beat * .48;
+      headPivot.rotation.x = -.16 - Math.abs(beat) * .12;
+      headPivot.rotation.y = beat * .14;
+      return;
+    }
+
     if (state === "swim_idle") {
       const bob = Math.sin(phase * 1.4) * 0.045;
       bodyPivot.position.y = hipY + bob;

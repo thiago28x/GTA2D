@@ -6,6 +6,7 @@ import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
 import { isNightTime } from "./night-workers.js";
 import { createNpcTrafficVoiceEvents } from "./npc-traffic-voice.js";
+import { BOAT_OVERBOARD, BOAT_OVERBOARD_DURATION } from "./boat-takeover.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
 import { intersectRayBox } from "./weapons.js";
@@ -177,6 +178,7 @@ export class Police {
     this.trafficVoiceEvents = createNpcTrafficVoiceEvents(room);
     this.units = [];
     this.fallenResponders = []; // Officer bodies; abandoned cruisers live in the vehicle registry.
+    this.overboardPilots = []; // Short-lived cosmetic actors, not pedestrian AI.
     this.random = Math.random;
     this.sidearmDropRandom = Math.random;
     this.sidearmDrops = new Map();
@@ -188,7 +190,7 @@ export class Police {
     this.roads = this.graph.lanes.flatMap((l) => l.samples);
   }
 
-  onVehicleEnter(p, vehicle, approach, wasTraffic) {
+  onVehicleEnter(p, vehicle, approach, wasTraffic, waterPilotWasDown = false) {
     if (vehicle.pursuitCruiser === "parked") vehicle.pursuitCruiser = "taken";
     if (isPoliceVehicle(vehicle.modelId)) {
       const targetStars = Math.min(p.law.stars + 2, RESPONSE.length);
@@ -198,6 +200,7 @@ export class Police {
     }
     if (!wasTraffic) return;
     this.room.awardCrime?.(p, "carjack");
+    if (waterPilotWasDown) return;
     // Seated riders are cosmetic until ejected. Reuse the existing landing
     // animation and give the room ownership of the pedestrian from here on.
     const people = this.people;
@@ -205,7 +208,9 @@ export class Police {
     people.drivableVehicles = [{ ...vehicle, id, netState: "traffic", driverNetId: 0 }];
     people.syncDrivers(null);
     const driver = people.notifyVehicleStolen(id, approach);
-    if (driver) {
+    if (driver?.ejection?.variant === BOAT_OVERBOARD) {
+      this.overboardPilots.push(driver);
+    } else if (driver) {
       driver.remaining = 24;
       this.trafficVoiceEvents.queue("stolen", driver, vehicle);
     }
@@ -844,6 +849,11 @@ export class Police {
       },
     });
     this.trafficVoiceEvents.flush();
+    for (let i = this.overboardPilots.length - 1; i >= 0; i--) {
+      if ((this.overboardPilots[i].ejection.t += dt) >= BOAT_OVERBOARD_DURATION) {
+        this.overboardPilots.splice(i, 1);
+      }
+    }
     for (let i = this.people.npcs.length - 1; i >= 0; i--) {
       const n = this.people.npcs[i];
       if (n.remaining != null && (n.remaining -= dt) <= 0) {
@@ -953,7 +963,7 @@ export class Police {
       units: send ? units.map(packUnit) : undefined,
       sidearmDrops,
       people: send
-        ? this.people.npcs.concat(this.fallenResponders)
+        ? this.people.npcs.concat(this.fallenResponders, this.overboardPilots)
             .filter((n) => !n.dispatched && nearby(n))
             .map(packPedestrian)
         : undefined,

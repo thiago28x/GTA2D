@@ -101,9 +101,10 @@ export class DamageVfxManager {
   }
 
   /**
-   * Spawns a stylized water splash burst and expanding foam rings when a car hits the water.
+   * Spawns a stylized water splash and expanding foam rings. Scale down the
+   * same effect for an individual overboard NPC rather than a whole vehicle.
    */
-  triggerWaterSplash(x, z, intensity = 1.0) {
+  triggerWaterSplash(x, z, intensity = 1.0, size = 1) {
     const scaleBoost = Math.max(0.8, Math.min(1.8, intensity));
     const waterY = -0.71;
 
@@ -117,29 +118,29 @@ export class DamageVfxManager {
       });
       const ring = new THREE.Mesh(this._ringGeo, ringMat);
       ring.position.set(x, waterY + r * 0.02, z);
-      ring.scale.setScalar(0.5);
+      ring.scale.setScalar(0.5 * size);
       this.group.add(ring);
 
       this._splashes.push({
         ring,
         life: r * -0.1,
         maxLife: 0.9 + r * 0.25,
-        scaleBoost: scaleBoost * (1 + r * 0.35),
+        scaleBoost: scaleBoost * size * (1 + r * 0.35),
       });
     }
 
-    const count = Math.min(26, Math.max(14, Math.round(18 * scaleBoost)));
+    const count = Math.min(26, Math.max(Math.ceil(14 * size), Math.round(18 * scaleBoost * size)));
     for (let i = 0; i < count; i++) {
       const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-      const spd = (1.6 + Math.random() * 3.8) * scaleBoost;
+      const spd = (1.6 + Math.random() * 3.8) * scaleBoost * size;
       this._spawnParticle({
-        x: x + Math.cos(ang) * (0.3 + Math.random() * 0.6),
+        x: x + Math.cos(ang) * (0.3 + Math.random() * 0.6) * size,
         y: waterY + 0.1 + Math.random() * 0.25,
-        z: z + Math.sin(ang) * (0.3 + Math.random() * 0.6),
+        z: z + Math.sin(ang) * (0.3 + Math.random() * 0.6) * size,
         vx: Math.cos(ang) * spd,
-        vy: (2.8 + Math.random() * 3.6) * Math.min(1.4, scaleBoost),
+        vy: (2.8 + Math.random() * 3.6) * Math.min(1.4, scaleBoost) * Math.sqrt(size),
         vz: Math.sin(ang) * spd,
-        size: 0.16 + Math.random() * 0.18,
+        size: (0.16 + Math.random() * 0.18) * size,
         grow: 1.4,
         color: i % 3 === 0 ? 0xffffff : i % 3 === 1 ? 0xb5f5ff : 0x52d6f4,
         maxLife: 0.45 + Math.random() * 0.35,

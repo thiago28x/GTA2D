@@ -453,6 +453,7 @@ export class GameRoom {
         (target?.storyVehicleOwner && target.storyVehicleOwner !== player.id) ||
         (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
+    const waterPilotWasDown = target?.spec?.category === "watercraft" && target.riderDead;
     const approach = { x: player.x, z: player.z };
     const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
     if (res.ok) {
@@ -460,7 +461,7 @@ export class GameRoom {
       this.grid.upsert(player.id, player.x, player.z);
 
     }
-    if (res.ok) this.police.onVehicleEnter(player, target, approach, theft);
+    if (res.ok) this.police.onVehicleEnter(player, target, approach, theft, waterPilotWasDown);
     return res;
   }
 

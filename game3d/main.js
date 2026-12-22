@@ -802,7 +802,18 @@ function hideCapture() {
   waitingForSpawn = false;
 }
 let confirmedKills = 0;
-const npcRenderer = new NpcRenderer(renderer.scene, regionMap);
+const npcRenderer = new NpcRenderer(renderer.scene, regionMap, {
+  onWaterImpact(npc) {
+    if (interiorState || pendingInteriorDoor) return;
+    const distance = Math.hypot(npc.x - player.x, npc.z - player.z);
+    damageVfx.triggerWaterSplash(npc.x, npc.z, .85, .58);
+    if (distance < 22) {
+      sfxNoise({ dur: .24, vol: .095 * (1 - distance / 22) ** 2,
+        filterType: "bandpass", freq: 1080, freqEnd: 320, q: .8 });
+    }
+    sfxNpcVoice({ cue: "overboard", npcId: npc.id, presetId: npc.presetId }, distance);
+  },
+});
 const waterfrontActivity = createWaterfrontActivity(activeRegionId, regionMap, world.colliders);
 npcRenderer.sync(npcManager.npcs);
 
@@ -2239,7 +2250,7 @@ function toggleVehicleInteraction() {
       onComplete: () => {
         if (!player.isInVehicle || player.vehicle !== nearby) return;
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
-        if (wasTraffic) sfxAlarmChirp();
+        if (wasTraffic && nearby.spec?.category !== "watercraft") sfxAlarmChirp();
         if (!nearby.engineLocked) sfxEngineStart(getEngineProfile(nearby).kind);
         updateControlsHud();
         updateWeaponHud();
