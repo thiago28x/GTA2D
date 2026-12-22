@@ -11,7 +11,7 @@ export function housingListing(definitions, account, publicCapacity, purchaseEna
   const properties=definitions.map(p=>{
     const deed=byId.get(p.id);
     return {id:p.id,regionId:p.regionId,placementId:p.placementId,modelId:p.modelId,name:p.name,
-      cashPrice:p.cashPrice,heatPrice:p.heatPrice,capacity:deed?.capacity??p.capacity,garageId:p.garageId,
+      cashPrice:p.cashPrice,heatPrice:p.heatPrice,capacity:deed?.capacity??p.capacity,storageKind:p.storageKind,garageId:p.garageId,
       x:p.garagePoint.x,z:p.garagePoint.z,storyOnly:!!p.storyOnly,owned:!!deed,used:deed?.used??0,quoteVersion:propertyQuote(p)};
   });
   return {purchaseEnabled,premiumEnabled,money,heat,publicCapacity,
