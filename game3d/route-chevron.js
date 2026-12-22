@@ -161,14 +161,6 @@ export class RouteChevron {
     const cx = CANVAS_W * 0.5;
     const cy = CANVAS_H * 0.45;
 
-    // Soft floating drop shadow underneath the 3D arrow.
-    ctx.save();
-    ctx.fillStyle = "rgba(8, 18, 42, 0.34)";
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 69, 72, 27, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
     const projectedFaces = [];
     for (const face of FACES) {
       // Negate angle so +angle (right) rotates clockwise from top-down view.
