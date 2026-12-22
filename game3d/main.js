@@ -1084,17 +1084,21 @@ let wakeContacts = [];
 const npcUi = new NpcUI({
   contactsList: document.getElementById("contactsList"),
   onStoryClosed: () => syncDocksidePhone(missionState),
+  // Starting a conversation closes the phone panel: dialogue and phone
+  // never share the screen (Thiago, 2026-12-22).
+  onDialogueOpen: () => docksidePhone.closeForDialogue(),
 });
 const docksidePhone = createDocksidePhone({
   onNewMessage: () => {
-    if (sfxVolume <= 0) return;
+    // Silent while an NPC dialogue is open; the offer pops after it closes.
+    if (sfxVolume <= 0 || npcUi.dialogueOpen) return;
     missionMessageSound.volume = sfxVolume;
     missionMessageSound.currentTime = 0;
     missionMessageSound.play().catch(() => {});
   },
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
   missionAction: (action, missionId) => net.sendMissionAction(action, missionId),
-  canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !missionState?.travisScene && !paintGarage?.active,
+  canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
   canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,
   beforeReplay: inLocalStoryPlaytest ? async () => {
@@ -1335,7 +1339,10 @@ function talkToNearestNpc() {
   if (!npc) return talkToAmbientNpc();
   if (inDocksidePlaytest && npc.npcId === DOCKSIDE_NPC
       && (!inWakeUpBroke || missionState?.wakeUpBroke?.completed)) {
-    docksidePhone.show();
+    // During the mission the conversation is proximity-driven; pressing
+    // talk must never activate the phone over Redban (Thiago, 2026-12-22).
+    // Before the mission starts, talking to him opens the phone offer.
+    if (missionState?.run?.status !== "active" && !npcUi.dialogueOpen) docksidePhone.show();
     return true;
   }
   return net.sendNpcAction("talk", npc.npcId);

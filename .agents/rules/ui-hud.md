@@ -22,6 +22,13 @@ minimap AND the weapons HUD are temporarily hidden, on desktop and mobile.
 Both restore when the dialogue closes. New bottom-corner HUD elements must
 follow the same rule if they can overlap the dialogue box.
 
+The phone never shares the screen with a dialogue (2026-12-22, Dockside
+Drop: phone activated while talking to Redban): starting a dialogue closes
+the phone panel (an unanswered offer stays unseen and re-pops after),
+incoming SMS/offers during dialogue queue silently and surface after it
+closes, accepting a mission from the phone closes the panel, and pressing
+talk near a mission NPC never opens the phone.
+
 ## Corners only (2026-12-14)
 
 Never put HUD elements in the bottom-center: the player/car sits there.

@@ -58,9 +58,10 @@ export function prettyRole(role) {
 }
 
 export class NpcUI {
-  constructor({ contactsList, onStoryClosed = null }) {
+  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null }) {
     this.contactsList = contactsList;
     this.onStoryClosed = onStoryClosed;
+    this.onDialogueOpen = onDialogueOpen;
     this.storyOpen = false;
     this.contacts = [];
     this.hideTimer = null;
@@ -89,6 +90,19 @@ export class NpcUI {
     this.box = box;
   }
 
+  get dialogueOpen() {
+    return !this.box.hidden;
+  }
+
+  _openBox() {
+    const wasHidden = this.box.hidden;
+    this.box.hidden = false;
+    document.body.classList.add("npc-dialogue-open");
+    // The dialogue owns the screen: anything that can overlap it (the
+    // phone panel) closes the moment a conversation starts.
+    if (wasHidden) this.onDialogueOpen?.();
+  }
+
   showTalk(talk, getMeshPortrait = null) {
     if (!talk?.ok) return;
     this.getMeshPortrait = getMeshPortrait;
@@ -97,8 +111,7 @@ export class NpcUI {
     this.lineEl.textContent = t(talk.line);
     this.storyOpen = Boolean(talk.story);
     this.conversation = this.storyOpen ? null : talk;
-    this.box.hidden = false;
-    document.body.classList.add("npc-dialogue-open");
+    this._openBox();
     clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => this.hideDialogue(), this.storyOpen ? 9000 : talk.remaining?.length ? 7000 : 3600);
   }
@@ -119,8 +132,7 @@ export class NpcUI {
     this.portraitSlot.replaceChildren(portraitElement(speaker));
     this.nameEl.textContent = speaker.name;
     this.lineEl.textContent = t(line);
-    this.box.hidden = false;
-    document.body.classList.add("npc-dialogue-open");
+    this._openBox();
     clearTimeout(this.hideTimer);
     // A laggy client may receive the caption after its window; still show
     // the line briefly instead of swallowing the dialogue entirely.

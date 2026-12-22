@@ -1464,10 +1464,13 @@
     }
 
     /* NPC dialogue owns the bottom strip while it is on screen: the
-       minimap and weapons HUD step aside so nothing overlaps the message
-       box (Thiago, 2026-12-22). Both restore when the dialogue closes. */
+       minimap, weapons HUD and phone panel step aside so nothing overlaps
+       the message box (Thiago, 2026-12-22). All restore when it closes.
+       The phone is also closed in JS on dialogue open; this is the
+       belt-and-braces guarantee no phone surface can paint over dialogue. */
     body.npc-dialogue-open #minimapHud,
-    body.npc-dialogue-open #weaponHud {
+    body.npc-dialogue-open #weaponHud,
+    body.npc-dialogue-open .dockside-phone {
       display: none !important;
     }
 
