@@ -520,7 +520,7 @@ export const VEHICLE_SPECS = Object.freeze({
   },
   homerPinkSedan: {
     id: "homerPinkSedan",
-    name: "Homer's Pink Sedan",
+    name: "Junkerolla",
     price: 1200,
     category: "sedan",
     rarityWeight: 2.0,
