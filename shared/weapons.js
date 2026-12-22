@@ -349,7 +349,7 @@ export function grantWeapon(loadout, id) {
 
 // Standalone simulations can exercise the whole catalog. Game sessions pass
 // the player's actual inventory and grant new weapons only after checkout.
-export function createLoadout({ seed = 0x5eed1234, selected = "pistol", owned = WEAPON_IDS } = {}) {
+export function createLoadout({ seed = 0x5eed1234, selected = "fists", owned = WEAPON_IDS } = {}) {
   const loadout = { weapons: {}, selected, rng: createRng(seed) };
   for (const id of owned) grantWeapon(loadout, id);
   if (!Object.hasOwn(loadout.weapons, selected)) loadout.selected = Object.keys(loadout.weapons)[0];

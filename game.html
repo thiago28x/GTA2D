@@ -2030,6 +2030,55 @@
       color: #865018;
       margin-bottom: .35rem;
     }
+
+    .version-banner {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 95;
+      pointer-events: auto;
+    }
+
+    .version-banner[hidden] {
+      display: none;
+    }
+
+    .version-banner-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(191, 224, 255, 0.55);
+      background: linear-gradient(180deg, #2b82ff 0%, #1962d4 100%);
+      color: #ffffff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(10, 26, 64, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+    }
+
+    .version-banner-btn:hover {
+      background: linear-gradient(180deg, #3c8eff 0%, #1f6ee6 100%);
+    }
+
+    .version-banner-btn:active {
+      transform: translateY(1px);
+    }
+
+    body.touch-device .version-banner {
+      top: var(--hud-edge, 6px);
+    }
+
+    body.touch-device .version-banner-btn {
+      padding: var(--hud-pad-sm, 4px) calc(var(--hud-pad, 6px) * 1.6);
+      font-size: 11px;
+    }
   </style>
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/garage-ui.css" />
@@ -2047,11 +2096,21 @@
         <span id="loadingStatus">Starting up...</span>
         <span id="loadingPercent">0%</span>
       </div>
+      <button id="loadingFullscreen" type="button" hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>
+        </svg>
+        <span>Tap for fullscreen</span>
+      </button>
     </div>
   </div>
 
   <canvas id="gameCanvas" tabindex="-1"></canvas>
   <div id="captureScreen" role="alert" hidden><canvas></canvas></div>
+  <div id="versionBanner" class="version-banner" role="status" aria-live="polite" hidden>
+    <button type="button" class="version-banner-btn">New version! Refresh page...</button>
+  </div>
 
   <div id="mobileControls" class="mobile-controls" hidden aria-label="Touch controls">
     <div class="mobile-aim-zone" aria-hidden="true"><span class="mobile-aim-reticle"></span></div>
@@ -2162,6 +2221,7 @@
       <div class="weapon-hud-top">
         <span id="weaponName" class="weapon-hud-name">PISTOL</span>
         <span id="weaponAmmo" class="weapon-hud-ammo">12 <span class="reserve">/ 36</span></span>
+        <span id="weaponHudIcon" class="weapon-hud-icon" aria-hidden="true"></span>
       </div>
       <div id="weaponReloadBar" class="weapon-hud-reload">
         <div id="weaponReloadFill" class="weapon-hud-reload-fill"></div>
@@ -2480,7 +2540,7 @@
 
   <script src="attribution.js"></script>
   <script type="module">
-    import { gamePage, mountLandscapeGame } from "./game3d/mobile-orientation.js";
+    import { gamePage, mountLandscapeGame, setupLoadingFullscreen } from "./game3d/mobile-orientation.js";
     import { GAME_LANGUAGE, gameText, translateGameMarkup } from "./game3d/game-ui-locale.js";
     import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
     import { requireAuth } from "./game3d/auth.js";
@@ -2503,6 +2563,7 @@
       const page = gamePage();
       document.getElementById("changeIslandBtn").onclick = () => page.location.assign("lobby.html");
       translateGameMarkup(document.body);
+      setupLoadingFullscreen(document.getElementById("loadingFullscreen"), gameText("Retry fullscreen"));
       setLoadProgress(8, "Authenticating...");
       const params = new URLSearchParams(location.search);
       // Replay uses a canonical URL and a tab-local test token. Validate it

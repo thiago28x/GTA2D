@@ -117,8 +117,7 @@ export class RouteChevron {
     el.hidden = true;
     el.setAttribute("aria-hidden", "true");
     el.style.cssText =
-      "position:fixed;top:16px;left:50%;transform:translateX(-50%);" +
-      `width:${CANVAS_W}px;height:${CANVAS_H}px;pointer-events:none;z-index:40;`;
+      `position:fixed;width:${CANVAS_W}px;height:${CANVAS_H}px;pointer-events:none;z-index:40;`;
 
     const canvas = document.createElement("canvas");
     canvas.style.cssText = `display:block;width:${CANVAS_W}px;height:${CANVAS_H}px;`;
@@ -126,6 +125,10 @@ export class RouteChevron {
 
     const style = document.createElement("style");
     style.textContent =
+      "#routeChevron{top:16px;left:50%;transform:translateX(-50%);transform-origin:top center}" +
+      "body.touch-device #routeChevron{top:max(6px,env(safe-area-inset-top));transform:translateX(-50%) scale(0.38)}" +
+      "@media (max-width:900px),(max-height:520px){" +
+      "#routeChevron{top:max(6px,env(safe-area-inset-top));transform:translateX(-50%) scale(0.38)}}" +
       "#routeChevron[hidden]," +
       "body.island-map-open #routeChevron," +
       "body.game-ui-hidden #routeChevron," +

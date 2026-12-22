@@ -39,6 +39,7 @@ import {
 } from "./graphics-quality.js";
 import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
+import { mountVersionBanner } from "./version-banner.js";
 import { MissionHUD } from "./mission-ui.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
@@ -124,7 +125,7 @@ import {
   isMeleeWeapon,
   resolveExplosion,
 } from "../shared/weapons.js";
-import { WeaponWheelUI } from "./weapon-wheel.js";
+import { WeaponWheelUI, WEAPON_ICONS } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
 import { SkidmarkManager } from "./skidmarks.js";
 import { FoamWashVfx } from "./foam-wash-vfx.js";
@@ -167,6 +168,10 @@ const btnOverview = document.getElementById("btnOverview");
 const gameVersionOut = document.getElementById("gameVersionOut");
 
 if (gameVersionOut) gameVersionOut.textContent = `v${gameConfig.version}`;
+const versionBanner = mountVersionBanner(document.getElementById("versionBanner"), {
+  initialRelease: gameConfig.release ?? null,
+  onReload: () => gamePage().location.reload(),
+});
 
 const serverVersionEl = document.getElementById("server-version");
 if (serverVersionEl) {
@@ -1668,6 +1673,7 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    versionBanner.observe(msg.serverRelease);
     companionUi.reset();
     worldVehicles.motionClock.reset(msg.tickRate);
     pickupWorld.syncPoliceDrops([]);
@@ -1735,6 +1741,12 @@ const net = new NetClient({
     }
     if (firstWelcome) markSpawnSettled("server");
     updateStatsHud();
+  },
+  onServerVersion(msg) {
+    versionBanner.observe(msg.serverRelease);
+  },
+  onProtocolMismatch(msg) {
+    versionBanner.show(msg.serverRelease);
   },
   onSnapshot(msg, pendingInputs) {
     const receivedAt = performance.now();
@@ -3662,6 +3674,15 @@ if (weaponSlotsEl) {
 function updateWeaponHud() {
   const weapon = WEAPONS_BY_ID[loadout.selected];
   const ammo = getAmmo(loadout, loadout.selected);
+  const ownedWeapons = WEAPONS.filter((entry) => loadout.weapons[entry.id]);
+  const compactSlots = new Set(ownedWeapons.map((entry) => entry.id));
+  for (const entry of WEAPONS) {
+    if (compactSlots.size >= 5) break;
+    compactSlots.add(entry.id);
+  }
+  weaponSlotsEl?.classList.toggle("compact", ownedWeapons.length <= 5);
+  const weaponIcon = document.getElementById("weaponHudIcon");
+  if (weaponIcon && weapon) weaponIcon.innerHTML = WEAPON_ICONS[weapon.id] || "";
   if (weaponNameEl && weapon) {
     weaponNameEl.textContent = t(weapon.name);
   }
@@ -3674,6 +3695,7 @@ function updateWeaponHud() {
   }
   for (const [id, btn] of weaponSlotButtons.entries()) {
     btn.disabled = !loadout.weapons[id];
+    btn.classList.toggle("compact-hidden", !compactSlots.has(id));
     btn.classList.toggle("active", id === loadout.selected);
   }
   if (weaponReloadBarEl && weaponReloadFillEl) {

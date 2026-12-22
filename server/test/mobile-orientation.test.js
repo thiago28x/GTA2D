@@ -1,5 +1,30 @@
 import { expect, mock, test } from "bun:test";
-import { gamePage, mountLandscapeGame } from "../../game3d/mobile-orientation.js";
+import { gamePage, mountLandscapeGame, setupLoadingFullscreen } from "../../game3d/mobile-orientation.js";
+
+test("fullscreen is optional, targets the outer document and allows retry after denial", async () => {
+  const { view, frame } = phone(390, 800);
+  mountLandscapeGame(view);
+  const child = { frameElement: frame, parent: view };
+  const label = {};
+  const button = { hidden: true, querySelector: () => label };
+  const request = mock(async () => { throw new Error("denied"); });
+  view.document.documentElement = { requestFullscreen: request };
+  setupLoadingFullscreen(button, "Retry", view);
+  expect(button.hidden).toBe(true);
+  view.document.fullscreenEnabled = false;
+  setupLoadingFullscreen(button, "Retry", child);
+  expect(button.hidden).toBe(true);
+  view.document.fullscreenEnabled = true;
+  setupLoadingFullscreen(button, "Retry", child);
+  expect(button.hidden).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+  await button.onclick();
+  expect(button.disabled).toBe(false);
+  expect(label.textContent).toBe("Retry");
+  request.mockResolvedValueOnce(undefined);
+  await button.onclick();
+  expect(button.hidden).toBe(true);
+});
 
 function phone(width, height, lock) {
   const viewport = { clientWidth: width, clientHeight: height, append: mock() };
