@@ -105,6 +105,7 @@ export const GAME_UI_COPY = [
   ["Automatic FPS target","Meta de FPS para o ajuste automático","Objetivo de FPS para el ajuste automático","Obiettivo FPS automatico"],
   ["Guides auto-adjustment; does not cap FPS. Try 30 on slower devices, or use Low quality and shorter draw distance manually.","Orienta o ajuste automático, mas não limita o FPS. Em aparelhos mais lentos, tente 30 ou escolha qualidade baixa e menor distância manualmente.","Orienta el ajuste automático, pero no limita los FPS. En equipos más lentos, prueba 30 o baja la calidad y la distancia manualmente.","Guida la regolazione automatica; non limita gli FPS. Prova 30 su dispositivi lenti, o usa qualità Bassa e distanza visiva minore."],
   ["Camera","Câmera","Cámara","Camera"],
+  ["Auto-follow camera on foot","Câmera segue a direção a pé","Cámara sigue la dirección a pie","La camera segue la direzione a piedi"],
   ["Enable gyro camera","Ativar câmera por giroscópio","Activar cámara con giroscopio","Attiva la camera con giroscopio"],
   ["Gyro off","Giroscópio desligado","Giroscopio desactivado","Giroscopio disattivato"],
   ["Calibrate gyro","Calibrar giroscópio","Calibrar giroscopio","Calibra il giroscopio"],

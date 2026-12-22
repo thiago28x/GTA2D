@@ -316,7 +316,7 @@ try { shadowMode = normalizeShadowMode(localStorage.getItem(SHADOW_MODE_SETTINGS
 let activeShadowMode = resolveShadowMode(shadowMode, graphicsQuality.profile);
 const renderer = new PixelGameRenderer(canvas, { ...graphicsQuality.profile, shadows: activeShadowMode === "sun" }, pixelScale);
 let contactShadows = null;
-const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
+const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettingsV2") || "{}") };
@@ -324,6 +324,15 @@ try {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS };
 }
 renderer.setCameraSettings(cameraSettings);
+const mobileAutoFollowInput = document.getElementById("mobileAutoFollow");
+if (mobileAutoFollowInput) {
+  mobileAutoFollowInput.checked = cameraSettings.mobileAutoFollow !== false;
+  mobileAutoFollowInput.addEventListener("change", () => {
+    cameraSettings.mobileAutoFollow = mobileAutoFollowInput.checked;
+    renderer.setCameraSettings(cameraSettings);
+    localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
+  });
+}
 for (const [key, control] of Object.entries(cameraSettingsInputs)) {
   control.value = cameraSettings[key];
   cameraSettingsOutputs[key].value = key === "followSpeed"
@@ -4472,6 +4481,7 @@ if (isTouchDevice) {
     event.preventDefault();
     activeAimPointer = event.pointerId;
     renderer.isOrbiting = true;
+    renderer.noteManualOrbit();
     mobileAimZone.setPointerCapture(event.pointerId);
     mobileAimZone.dataset.lastX = String(event.clientX);
     mobileAimZone.dataset.lastY = String(event.clientY);
@@ -4482,6 +4492,7 @@ if (isTouchDevice) {
     const lastX = Number(mobileAimZone.dataset.lastX);
     const lastY = Number(mobileAimZone.dataset.lastY);
     renderer.orbitBy(event.clientX - lastX, event.clientY - lastY);
+    renderer.noteManualOrbit();
     mobileAimZone.dataset.lastX = String(event.clientX);
     mobileAimZone.dataset.lastY = String(event.clientY);
   });
@@ -4489,6 +4500,7 @@ if (isTouchDevice) {
     if (event.pointerId === activeAimPointer) {
       activeAimPointer = null;
       renderer.isOrbiting = gyroEnabled;
+      renderer.noteManualOrbit();
     }
   };
   mobileAimZone.addEventListener("pointerup", endAim);
@@ -5681,7 +5693,11 @@ function tick(now) {
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   const cinematic = wakeIntro?.playing || travisCinematics?.playing;
-  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY, cinematic);
+  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY, cinematic, {
+    autoFollowWalk: isTouchDevice,
+    isAiming: Boolean(pointerAim.fireHeld),
+    moveSpeed: player.speed || 0,
+  });
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
   if (wakeIntro?.finished && missionState?.run?.missionId === WAKE_UP_BROKE
