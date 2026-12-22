@@ -417,7 +417,7 @@
   payment("refresh").onclick = () => loadPayments(reportPage);
   document.getElementById("payments-tab").addEventListener("click", () => loadPayments());
 
-  // Catalog only. Admin auth/expiry is handled by the same API helper as all other tabs.
+  // Read-only price book and aggregate cash flow. Admin auth/expiry is handled by the same API helper as all other tabs.
   {
     const control = id => document.getElementById("economy-" + id);
     const fmt = n => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -471,6 +471,21 @@
         if(!Array.isArray(result.rows)||!Array.isArray(result.findings))throw new Error("Unexpected price book response.");
         data=result;
         control("basis").textContent="1 fare = $"+fmt(data.fareCash)+" game cash for "+data.fareName+". 1 login day = "+fmt(data.dailyHeat)+" HEAT. Fares are gross equivalents, not hours or sessions. USD is never converted to game cash.";
+        const flow=control("flow"), detail=control("flow-details");flow.replaceChildren();detail.replaceChildren();
+        if(!data.flow) flow.textContent="No durable ledger available.";
+        else {
+          const f=data.flow, cash=n=>"$"+fmt(n);
+          for(const [title,value] of [["Cash generated",cash(f.created)],["Cash removed",cash(f.spent)],["Net gameplay cash",cash(f.gameplayNet)],["Cash held by accounts",cash(f.totalCash)]])
+            flow.appendChild(el("article",{className:"eco-flow-card"},[el("strong",{},[title]),el("p",{},[value])]));
+          detail.appendChild(el("p",{},["Ledger-active accounts: "+fmt(f.activePlayers)+" · New accounts: "+fmt(f.newPlayers)+" · Transfer net: "+cash(f.transferNet)+" · Other ledger net: "+cash(f.otherNet)+". Initial signup balances are not ledger income."]));
+          detail.appendChild(el("p",{},[(f.sinkCoverage==null?"":("Cash sink coverage: "+fmt(100*f.sinkCoverage)+"% · "))+(f.netPerActive==null?"":("Net per ledger-active account: "+cash(f.netPerActive)+" · "))+f.balanceSignal]));
+          if (f.rows.length) {
+            const table=el("table",{"aria-label":"Aggregate cash flow by reason"});
+            table.appendChild(el("thead",{},[el("tr",{},["Reason","Kind","Credit","Debit","Net","Entries"].map(x=>el("th",{},[x])))]));
+            const tbody=el("tbody",{},f.rows.map(r=>el("tr",{},[r.reason,r.category,cash(r.incoming),cash(r.outgoing),cash(r.net),fmt(r.count)].map(x=>el("td",{},[x])))));
+            table.appendChild(tbody);detail.appendChild(el("div",{className:"table-wrap"},[table]));
+          }
+        }
         const findings=control("findings"); findings.replaceChildren();
         for(const f of data.findings)findings.appendChild(el("article",{},[el("h3",{},[f.title]),el("p",{},[f.text])]));
         filterOptions("group",data.rows.map(r=>r.group)); filterOptions("state",data.rows.map(r=>r.state));

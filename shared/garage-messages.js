@@ -28,7 +28,7 @@ const messages = {
   NO_CHANGES: "That setup is already installed.",
   UPGRADE_ALREADY_INSTALLED: "That part is already installed.",
   ENTITLEMENT_REQUIRED: "Unlock this cosmetic with Heat before installing it.",
-  PRICE_CHANGED: "The price changed. Reopen the workshop to review the total.",
+  PRICE_CHANGED: "The price changed. Reopen the shop to review the total.",
   IDEMPOTENCY_CONFLICT: "Your selection changed. Review it and try again.",
   CHECKOUT_DISABLED: "Card checkout is unavailable right now.",
   ORDER_CLOSED: "This checkout has closed. Check your balance before starting another.",

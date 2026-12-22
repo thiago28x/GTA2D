@@ -4,8 +4,8 @@
  * and authoritative server simulation.
  *
  * Display names are parody names of known cars (any car can spawn in any
- * color, so no color-led names). `price` is the in-game $ value of the
- * vehicle; the 90s Brazilian fleet is deliberately super cheap. IDs are
+ * color, so no color-led names). `price` is the model appraisal, not a dealer
+ * sticker; cash retail derives from shared/economy-balance.js. IDs are
  * stable legacy keys referenced by saves, missions and traffic — rename
  * `name`, never `id`.
  */

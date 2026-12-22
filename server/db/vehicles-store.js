@@ -160,7 +160,7 @@ export const memoryVehicleMethods = {
   async buyVehicle({
     playerId,
     modelId,
-    price,
+    price, expectedCash,
     paint = null,
     garageId,
     garageConfig,
@@ -185,6 +185,8 @@ export const memoryVehicleMethods = {
       };
     }
 
+    if(expectedCash!==undefined && (!Number.isSafeInteger(expectedCash)||expectedCash!==price))
+      return {ok:false,error:"PRICE_CHANGED"};
     const kind = getVehicleKind(modelId);
     if (garageConfig && !canGarageStoreKind(garageConfig, kind)) {
       return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
@@ -618,7 +620,7 @@ export const pgVehicleMethods = {
   async buyVehicle({
     playerId,
     modelId,
-    price,
+    price, expectedCash,
     paint = null,
     garageId,
     garageConfig,
@@ -656,6 +658,8 @@ export const pgVehicleMethods = {
         };
       }
 
+      if(expectedCash!==undefined && (!Number.isSafeInteger(expectedCash)||expectedCash!==cost))
+        return {ok:false,error:"PRICE_CHANGED"};
       if (garageConfig && !canGarageStoreKind(garageConfig, kind)) {
         return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
       }

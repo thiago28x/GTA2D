@@ -1030,12 +1030,12 @@ export class GameRoom {
     if (pickup.type === "money") {
       const tx = await this.store.applyEconomyTx({
         playerId: player.id,
-        idempotencyKey: `pickup:${pickup.id}:${state.epoch}:${player.id}`,
+        idempotencyKey: `pickup:${crypto.randomUUID()}:${player.id}`,
         deltaMoney: pickup.amount,
         reason: "pickup_money",
-        meta: { pickupId: pickup.id },
+        meta: { pickupId: pickup.id, regionId: this.regionId ?? this.map?.regionId ?? "vice-key-1" },
       });
-      if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED" });
+      if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED", respawnAt: tx.respawnAt });
       player.money = tx.money;
     } else if (pickup.type === "health") {
       player.law.hp = Math.min(100, player.law.hp + pickup.amount);

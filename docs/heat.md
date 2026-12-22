@@ -64,7 +64,7 @@ Migration 013 runs on server startup. It separates live and test purchases using
 
 - [ ] Add a Heat activity list for daily rewards, grants, unlocks and reversals. Keep card receipts available separately. Verify that the entries add up to the displayed balance.
 - [ ] Distinguish a newly awarded daily reward from an already collected reward in the lobby. Test leaving the lobby open across midnight UTC.
-- [ ] Review the 200 Heat starter pack against the 300 Heat minimum cosmetic price. Show the remaining shortfall before checkout if the pack stays unchanged.
+- [x] The existing 200 HEAT starter pack can unlock the Vice Flamingo decal (200 HEAT). Other decals remain 300, neon 500 and vinyl 800. The existing USD offers are unchanged.
 - [ ] Localize receipts, shop prompts and payment errors into Portuguese and Spanish. Verify long labels on small screens.
 - [ ] Check new cosmetics from a second player's camera at different distances and after a garage recall. Add release dates in `auto-shop/catalog.js` for items that should carry the 30-day **New** badge.
 

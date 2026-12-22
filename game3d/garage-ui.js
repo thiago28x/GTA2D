@@ -235,8 +235,9 @@ export function createGarageUI({
       description.textContent=t(item.description);
       paintLabel.textContent=t("Paint included") + "  ·  " + color.toUpperCase();
       const free=remaining(garage);
-      buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):t("Buy & drive")+"  •  "+cash(item.price);
-      buy.disabled=busy || free<=0;
+      const currentCash=getMoney?.(), shortfall=Number.isFinite(currentCash)?Math.max(0,item.price-currentCash):0;
+      buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):shortfall>0?t("More cash needed")+"  •  "+cash(shortfall):t("Buy & drive")+"  •  "+cash(item.price);
+      buy.disabled=busy || free<=0 || shortfall>0;
       buy.dataset.buyModel=item.modelId;
       for (const row of options.children) row.setAttribute("aria-pressed",String(row.dataset.model===item.modelId));
       palette.replaceChildren();
@@ -277,7 +278,7 @@ export function createGarageUI({
       const intentId="buy:"+loc.id+":"+garage.id+":"+modelId+":"+paint;
       runAction(intentId,async()=>{
         const result=await api("/api/dealership/buy",{method:"POST",body:JSON.stringify({
-          dealershipId:loc.id,modelId,garageId:garage.id,paint,driveAway:true,idempotencyKey:getIntentKey(intentId)
+          dealershipId:loc.id,modelId,garageId:garage.id,paint,driveAway:true,expectedCash:dealerChoice.price,idempotencyKey:getIntentKey(intentId)
         })});
         selectedVehicleId=result.vehicle.id;
         if(result.vehicle.status==="spawned") finishClose();

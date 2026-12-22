@@ -43,25 +43,25 @@ const tiers = (name, rows) => items([["stock", "Factory " + name, 0, "Original e
 export const DEPARTMENTS = [
   { id:"power", badge:"01", name:"Performance", detail:"Build a faster car, not just a bigger number.", slots:[
     {id:"engine", name:"Engine", options:tiers("tune", [
-      AFTERHOURS_STREET_PARTS.engine,["sport","Sport cam & intake",8500,"+26% pull, sharper response."],["race","Built motor",17200,"+44% pull and more top-end."]])},
+      AFTERHOURS_STREET_PARTS.engine,["sport","Sport cam & intake",3800,"+26% pull, sharper response."],["race","Built motor",12000,"+44% pull and more top-end."]])},
     {id:"turbo", name:"Boost", options:tiers("aspiration", [
-      AFTERHOURS_STREET_PARTS.turbo,["sport","Twin-scroll turbo",12600,"Stronger mid-range pull."],["race","Big single",22800,"Lag off the line, hits hard at speed."]])},
+      AFTERHOURS_STREET_PARTS.turbo,["sport","Twin-scroll turbo",5000,"Stronger mid-range pull."],["race","Big single",15000,"Lag off the line, hits hard at speed."]])},
     {id:"gearbox", name:"Transmission", options:tiers("gearing", [
-      ["street","Short final drive",4800,"Quick launches; sacrifices a little top speed."],["sport","Close-ratio six-speed",9200,"Faster shifts; balanced gearing."],["race","Long-leg sequential",14800,"Pulls hardest at high speed."]])},
+      ["street","Short final drive",1200,"Quick launches; sacrifices a little top speed."],["sport","Close-ratio six-speed",3500,"Faster shifts; balanced gearing."],["race","Long-leg sequential",9000,"Pulls hardest at high speed."]])},
     {id:"brakes", name:"Brakes", options:tiers("brakes", [
-      AFTERHOURS_STREET_PARTS.brakes,["sport","Big brake kit",6400,"Shorter stops; visible red calipers."],["race","Carbon ceramics",12900,"Strongest measured stops; gold calipers."]])},
+      AFTERHOURS_STREET_PARTS.brakes,["sport","Big brake kit",2200,"Shorter stops; visible red calipers."],["race","Carbon ceramics",7000,"Strongest measured stops; gold calipers."]])},
     {id:"armor", name:"Armor", options:tiers("shell", [
-      ["street","Door bracing",3500,"+25% durability; +70 kg."],["sport","Reinforced shell",7600,"+55% durability; +155 kg."],["race","Heavy plating",13500,"+100% durability; +285 kg."]])},
+      ["street","Door bracing",1200,"+25% durability; +70 kg."],["sport","Reinforced shell",3500,"+55% durability; +155 kg."],["race","Heavy plating",8500,"+100% durability; +285 kg."]])},
   ]},
   { id:"paint", badge:"02", name:"Paint & vinyl", detail:"Make it recognizable from across the bay.", slots:[
     {id:"paint", name:"Base color", options:items([
-      ["stock","Factory color",0,"Keep the original paint."],...PAINT_SWATCHES,["custom","Custom mix",1450,"Choose any color in the picker."]])},
+      ["stock","Factory color",0,"Keep the original paint."],...PAINT_SWATCHES,["custom","Custom mix",550,"Choose any color in the picker."]])},
     {id:"finish", name:"Finish", options:items([
-      ["stock","Factory gloss",0,"Clean factory reflections."],["matte","Matte",1100,"Soft, low-sheen paint."],["metallic","Metalflake",2200,"Sharp panel reflections and metallic depth."],["pearl","Iridescent pearl",5200,"Paint shifts toward your accent under angled light."],["chrome","Show chrome",9500,"Mirror finish, tinted by the base color."]])},
+      ["stock","Factory gloss",0,"Clean factory reflections."],["matte","Matte",1000,"Soft, low-sheen paint."],["metallic","Metalflake",1800,"Sharp panel reflections and metallic depth."],["pearl","Iridescent pearl",3000,"Paint shifts toward your accent under angled light."],["chrome","Show chrome",4500,"Mirror finish, tinted by the base color."]])},
     {id:"accent", name:"Second color", options:items([
-      ["stock","Factory trim",0,"Original secondary paint and trim."],["ice","Ice blue",500,"Cold blue trim and vinyl.","#6de4fd"],["gold","Champagne",600,"Warm gold trim and vinyl.","#ffcb6d"],["pink","Hot pink",600,"Bright pink trim and vinyl.","#ff319d"],["bone","Off-white",500,"Classic racing contrast.","#fff0d3"],["lime","Acid lime",700,"High-visibility signal green.","#bff240"],["custom","Custom accent",950,"Choose any trim and vinyl color."]])},
+      ["stock","Factory trim",0,"Original secondary paint and trim."],["ice","Ice blue",250,"Cold blue trim and vinyl.","#6de4fd"],["gold","Champagne",300,"Warm gold trim and vinyl.","#ffcb6d"],["pink","Hot pink",300,"Bright pink trim and vinyl.","#ff319d"],["bone","Off-white",250,"Classic racing contrast.","#fff0d3"],["lime","Acid lime",350,"High-visibility signal green.","#bff240"],["custom","Custom accent",450,"Choose any trim and vinyl color."]])},
     {id:"vinyl", name:"Vinyls", options:[...items([
-      ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",1850,"Twin stripes across the hood, roof and deck."],["afterhours","Afterhours 86",2300,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",2700,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",2800,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",3200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",3600,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",3800,"Contour lines across the hood and door panels."]]),
+      ["stock","Factory graphics",0,"Keep the car’s original decals."],["twin","Twin rally stripes",600,"Twin stripes across the hood, roof and deck."],["afterhours","Afterhours 86",800,"Diagonal synthwave bands and number roundels."],["storm","Marsh Lightning",950,"Jagged lightning over a dark lower sill."],["sunset","Vice Sunset",1000,"Sunset horizon bars and a door sunburst."],["checker","Pit Lane",1200,"Checkerboard skirts and numbered hood."],["ghost","Ghost flames",1500,"Three-tone flame tongues on doors and nose."],["topo","Contour Club",1600,"Contour lines across the hood and door panels."]]),
       {id:"arc-flash", label:"Arc Flash", price:0,
         desc:"Electric-violet forks over the front fenders, doors and hood. Try it on silver paint.",
         color:"#7657d8", swatch:"linear-gradient(115deg,#221049,#6f41e7,#e9deff,#6f41e7,#221049)",
@@ -88,23 +88,23 @@ export const DEPARTMENTS = [
   ]},
   { id:"style", badge:"03", name:"Body & lights", detail:"Change the silhouette. Then kill the bay lights.", slots:[
     {id:"kit", name:"Aero kit", options:items([
-      ["stock","Factory bumpers",0,"Factory bodywork."],["street","Street lip",2100,"Front lip, subtle skirts and a rear diffuser."],["wide","Widebody",7200,"Bolt-on flares, taller skirts and a wide splitter."],["track","Time attack",9300,"Full splitter, fins and tall side skirts; adds grip."]])},
+      ["stock","Factory bumpers",0,"Factory bodywork."],["street","Street lip",800,"Front lip, subtle skirts and a rear diffuser."],["wide","Widebody",3500,"Bolt-on flares, taller skirts and a wide splitter."],["track","Time attack",6000,"Full splitter, fins and tall side skirts; adds grip."]])},
     {id:"hood", name:"Hood", options:items([
-      ["stock","Factory hood",0,"Factory front deck."],["carbon","Carbon panel",2600,"Woven blackout hood skin."],["vents","Twin extractor",3800,"Recessed black extractor fins."],["scoop","Raised intake",4900,"Tall central intake on the hood."]])},
+      ["stock","Factory hood",0,"Factory front deck."],["carbon","Carbon panel",1000,"Woven blackout hood skin."],["vents","Twin extractor",1500,"Recessed black extractor fins."],["scoop","Raised intake",2200,"Tall central intake on the hood."]])},
     {id:"wing", name:"Rear wing", options:items([
-      ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",2400,"Low ducktail with mild grip gain."],["gt","GT wing",6200,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",8900,"Two planes, most grip and more drag."], MOONLIGHT_WING])},
+      ["stock","Factory aero",0,"Leave the original rear deck."],["duck","Ducktail",850,"Low ducktail with mild grip gain."],["gt","GT wing",2800,"Tall two-post wing and endplates; adds grip."],["twin","Double-deck race wing",5000,"Two planes, most grip and more drag."], MOONLIGHT_WING])},
     {id:"bed", name:"Cargo bed", options:items([
       ["stock","Open cargo bed",0,"Keep the original ribbed bed and chrome rails."],
-      ["rollbar","Baja roll bar",2850,"Twin steel hoops with four amber rally lamps."],
-      ["tonneau","Hard tonneau",3700,"Flush color-matched cover with a matching center stripe."],
-      ["liner","Spray-in liner",1450,"Textured charcoal coating for the floor, walls and wheel tubs."],
+      ["rollbar","Baja roll bar",1200,"Twin steel hoops with four amber rally lamps."],
+      ["tonneau","Hard tonneau",1600,"Flush color-matched cover with a matching center stripe."],
+      ["liner","Spray-in liner",550,"Textured charcoal coating for the floor, walls and wheel tubs."],
     ])},
     {id:"glass", name:"Window tint", options:items([
-      ["stock","Factory glass",0,"Standard cool glass."],["smoke","Smoke",650,"Dark gray glass."],["night","Limo black",1300,"Nearly black glass."],["rose","Rose mirror",1650,"Warm reflective magenta."],["ice","Glacier mirror",1650,"Icy cyan reflective glass."]])},
+      ["stock","Factory glass",0,"Standard cool glass."],["smoke","Smoke",250,"Dark gray glass."],["night","Limo black",500,"Nearly black glass."],["rose","Rose mirror",650,"Warm reflective magenta."],["ice","Glacier mirror",650,"Icy cyan reflective glass."]])},
     {id:"headlights", name:"Headlights", options:items([
-      ["stock","Factory bulbs",0,"Warm factory lamps."],["xenon","Ice xenon",1700,"Cold white-blue beams.","#b9e8ff"],["amber","Amber rally",1900,"Warm yellow lenses.","#ffbe55"],["pink","Rose LED",2600,"Hot-pink show lights.","#ff75bf"],["mint","Mint LED",2600,"Green-tinted show lights.","#8bffca"]])},
+      ["stock","Factory bulbs",0,"Warm factory lamps."],["xenon","Ice xenon",650,"Cold white-blue beams.","#b9e8ff"],["amber","Amber rally",750,"Warm yellow lenses.","#ffbe55"],["pink","Rose LED",1100,"Hot-pink show lights.","#ff75bf"],["mint","Mint LED",1100,"Green-tinted show lights.","#8bffca"]])},
     {id:"neon", name:"Underglow", options:[
-      ...items([["stock","Off",0,"No underglow."],["violet","Ultraviolet",2100,"Violet tubes and ground spill.","#9a58ff"],["cyan","Glacier",2100,"Cyan shop-floor spill.","#25e6fa"],["pink","Vice pink",2100,"Hot-pink shop-floor spill.","#ff43a5"],["lime","Acid green",2100,"Lime shop-floor spill.","#a6ff47"],["gold","Sunburn",2100,"Amber shop-floor spill.","#ffab45"]]),
+      ...items([["stock","Off",0,"No underglow."],["violet","Ultraviolet",800,"Violet tubes and ground spill.","#9a58ff"],["cyan","Glacier",800,"Cyan shop-floor spill.","#25e6fa"],["pink","Vice pink",800,"Hot-pink shop-floor spill.","#ff43a5"],["lime","Acid green",800,"Lime shop-floor spill.","#a6ff47"],["gold","Sunburn",800,"Amber shop-floor spill.","#ffab45"]]),
       premiumNeon("prism-pulse","Prism Pulse","A rainbow gradient that slowly breathes under the car.","#c468ff","linear-gradient(100deg,#ff6158,#ffe262,#41e6ac,#5d8dff,#e166ff)",1),
       premiumNeon("cherry-wave","Cherry Wave","Candy-red and warm-white stripes ripple along the floor.","#f0474b","repeating-linear-gradient(125deg,#f0474b 0 5px,#fff0d1 5px 9px)",2),
       premiumNeon("lagoon-drift","Lagoon Drift","Teal and deep blue drift past one another like shallow surf.","#40d4c8","linear-gradient(115deg,#397bff,#45f4ce,#397bff)",3),
@@ -113,25 +113,25 @@ export const DEPARTMENTS = [
       premiumNeon("solar-rings","Solar Rings","Two broad amber and fuchsia rings slowly expand and overlap.","#f8798d","radial-gradient(ellipse,#ffce79 24%,#f155a7 46%,#74265f 61%)",6),
     ]},
     {id:"horn", name:"Horn", options:items([
-      ["stock","Factory beep",0,"Short two-tone horn."],["euro","Euro double",800,"Bright double beep."],["freight","Freight blast",1200,"Low paired air notes."],["arcade","Coin drop",1450,"An original arcade arpeggio."],["synth","Nightcall",1680,"A rising retro synth chord."]])},
+      ["stock","Factory beep",0,"Short two-tone horn."],["euro","Euro double",250,"Bright double beep."],["freight","Freight blast",400,"Low paired air notes."],["arcade","Coin drop",550,"An original arcade arpeggio."],["synth","Nightcall",650,"A rising retro synth chord."]])},
     {id:"plate", name:"Plate", options:items([
-      ["stock","Vice City classic",0,"Cream plate, optional custom text."],["night","Midnight black",550,"Black plate with amber text."],["show","Show plate",900,"Teal-on-pink vanity plate."]])},
+      ["stock","Vice City classic",0,"Cream plate, optional custom text."],["night","Midnight black",150,"Black plate with amber text."],["show","Show plate",350,"Teal-on-pink vanity plate."]])},
   ]},
   { id:"stance", badge:"04", name:"Wheels & stance", detail:"Fit the wheels. Dial in the ride.", slots:[
     {id:"rim", name:"Wheel design", options:items([
-      ["stock","Factory alloys",0,"Original rims."],["mesh","Deep mesh",2100,"Twelve crossed spokes with a deep lip."],["five","Forged five-spoke",2800,"Five broad sculpted spokes."],["disc","Aero disc",3100,"Smooth turbofan face."],["wire","Gold wire",3700,"Thin crossed wires and a center cap."],["star","Split star",4200,"Split-spoke racing alloy."]])},
+      ["stock","Factory alloys",0,"Original rims."],["mesh","Deep mesh",800,"Twelve crossed spokes with a deep lip."],["five","Forged five-spoke",1200,"Five broad sculpted spokes."],["disc","Aero disc",1400,"Smooth turbofan face."],["wire","Gold wire",1800,"Thin crossed wires and a center cap."],["star","Split star",2000,"Split-spoke racing alloy."]])},
     {id:"rimColor", name:"Rim finish", options:items([
-      ["stock","Factory silver",0,"Brushed silver.","#c2d2dc"],["black","Satin black",650,"Dark and understated.","#323842"],["gold","Champagne gold",1050,"Warm, polished gold.","#e5b96b"],["white","Chalk white",850,"Cream-white face.","#eee8db"],["chrome","Mirror alloy",1550,"Bright polished alloy.","#e4f4ff"],["candy","Candy violet",1300,"Bright anodized purple.","#743ce4"]])},
+      ["stock","Factory silver",0,"Brushed silver.","#c2d2dc"],["black","Satin black",250,"Dark and understated.","#323842"],["gold","Champagne gold",500,"Warm, polished gold.","#e5b96b"],["white","Chalk white",350,"Cream-white face.","#eee8db"],["chrome","Mirror alloy",700,"Bright polished alloy.","#e4f4ff"],["candy","Candy violet",600,"Bright anodized purple.","#743ce4"]])},
     {id:"diameter", name:"Rim diameter", options:items([
-      ["stock","Factory fit",0,"Standard profile."],["plus1","+1 inch",900,"Bigger face, slimmer tire wall."],["plus2","+2 inch",1700,"Sport profile with noticeably more rim."],["plus4","+4 inch",2950,"Maximum show fitment; small weight penalty."]])},
+      ["stock","Factory fit",0,"Standard profile."],["plus1","+1 inch",350,"Bigger face, slimmer tire wall."],["plus2","+2 inch",700,"Sport profile with noticeably more rim."],["plus4","+4 inch",1300,"Maximum show fitment; small weight penalty."]])},
     {id:"tires", name:"Tire compound", options:items([
-      ["stock","Street touring",0,"Balanced factory compound."],["sport","Sport rubber",3200,"More launch grip and shorter stops."],["track","Track semi-slick",5800,"Strongest corner grip, stiffer sidewall."],["drag","Drag radial",5100,"Fastest launch; gives up corner confidence."],["drift","Low-grip drift",4200,"Less grip and longer stops; easy to slide."],["white","Whitewall cruiser",2300,"Visible whitewalls, a softer street compound."]])},
+      ["stock","Street touring",0,"Balanced factory compound."],["sport","Sport rubber",1100,"More launch grip and shorter stops."],["track","Track semi-slick",3200,"Strongest corner grip, stiffer sidewall."],["drag","Drag radial",2600,"Fastest launch; gives up corner confidence."],["drift","Low-grip drift",1800,"Less grip and longer stops; easy to slide."],["white","Whitewall cruiser",850,"Visible whitewalls, a softer street compound."]])},
     {id:"suspension", name:"Suspension", options:items([
-      ["stock","Factory ride",0,"Normal street height."],["sport","Sport springs",2600,"Slight drop, firmer handling."],["track","Track coilovers",5300,"Low, stable stance."],["slam","Show slammed",5900,"Very low; gives up some grip."],["lift","Rally lift",4500,"Higher ride, soft street response."]])},
+      ["stock","Factory ride",0,"Normal street height."],["sport","Sport springs",1000,"Slight drop, firmer handling."],["track","Track coilovers",2500,"Low, stable stance."],["slam","Show slammed",3000,"Very low; gives up some grip."],["lift","Rally lift",2200,"Higher ride, soft street response."]])},
     {id:"camber", name:"Camber", options:items([
-      ["stock","Factory alignment",0,"Neutral wheel angle."],["sport","−2° street",830,"Mild tilt."],["track","−4° track",1450,"A visible track alignment."],["show","−9° show",2100,"Extreme stance; sacrifices braking and grip."]])},
+      ["stock","Factory alignment",0,"Neutral wheel angle."],["sport","−2° street",300,"Mild tilt."],["track","−4° track",600,"A visible track alignment."],["show","−9° show",1000,"Extreme stance; sacrifices braking and grip."]])},
     {id:"hydraulics", name:"Hydraulics", options:items([
-      ["stock","None",0,"Standard suspension movement."],["low","Lowrider pumps",7400,"Bounce the body with the Hydraulics button. Compatible with the Impaled ’64."]])},
+      ["stock","None",0,"Standard suspension movement."],["low","Lowrider pumps",4000,"Bounce the body with the Hydraulics button. Compatible with the Impaled ’64."]])},
   ]},
 ];
 export const SLOTS = DEPARTMENTS.flatMap(d => d.slots);

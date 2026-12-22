@@ -20,6 +20,7 @@ function errorStatus(code) {
       return 404;
     case "VEHICLE_SYNCING":
     case "VEHICLE_ALREADY_SPAWNED":
+    case "PRICE_CHANGED":
     case "IDEMPOTENCY_CONFLICT":
     case "SPAWN_BLOCKED":
     case "NO_ACTIVE_ROOM":
@@ -82,6 +83,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
         playerId: a.user.id,
         dealershipId,
         paint: body.value.paint,
+        expectedCash:body.value.expectedCash,
         driveAway: body.value.driveAway === true || undefined,
         modelId,
         garageId,

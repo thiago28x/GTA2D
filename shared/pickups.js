@@ -1,3 +1,4 @@
+import { STREET_CASH_COOLDOWN_MS } from "./economy-balance.js";
 // Event-driven world pickups (system #6).
 //
 // Performance contract: no per-tick polling, no broadcasts. The client
@@ -25,7 +26,7 @@ export const PICKUP_TYPES = Object.freeze({
   armor: Object.freeze({ label: "Armor", amount: 50, respawnMs: 90_000, color: 0x4da3ff }),
   ammo: Object.freeze({ label: "Ammo", amount: 0, respawnMs: 120_000, color: 0xf2c144 }),
   weapon: Object.freeze({ label: "9mm Pistol", amount: 12, respawnMs: 120_000, color: 0xf2c144 }),
-  money: Object.freeze({ label: "Cash", amount: 0, respawnMs: 180_000, color: 0x54d17a }),
+  money: Object.freeze({ label: "Cash", amount: 0, respawnMs: STREET_CASH_COOLDOWN_MS, color: 0x54d17a }),
 });
 
 // Caps keep dense maps from flooding the world; selection is deterministic

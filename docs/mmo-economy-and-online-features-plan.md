@@ -89,6 +89,8 @@ Phases are ordered by dependency. The first playable release should stop after P
 
 ### Phase 2 — Earn/spend loop, owned cars, and garages
 
+**Current balance rules:** [MMO economy balance](mmo-economy-balance.md) governs prices, job pacing, cash faucets/sinks and the Admin Economy dashboard. New content should follow the same scale.
+
 **Goal:** establish repeatable play that earns credits and useful sinks that remove them.
 
 #### Money sources

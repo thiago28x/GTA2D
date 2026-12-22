@@ -1,3 +1,4 @@
+import { vehicleRetailPrice } from "../shared/economy-balance.js";
 // Map 1 (Vice Key) traffic population chart + editor: expected share of every
 // vehicle in ambient traffic, per 100 cars, computed from the real spawn
 // rules on the actual map (lane-length spawn points, painted zones, rarity
@@ -25,7 +26,7 @@ const SAVE_URL = "/__save-traffic-population";
 const PRICE_SAVE_URL = "/__save-vehicle-price";
 // Prices span $180..$2.9M, so price bars use a log scale.
 const PRICE_MIN = 100;
-const PRICE_MAX = 3000000;
+const PRICE_MAX = 10000000;
 const priceFraction = (price) => price > 0
   ? Math.max(0, Math.min(1, Math.log(price / PRICE_MIN) / Math.log(PRICE_MAX / PRICE_MIN)))
   : 0;
@@ -164,7 +165,11 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         const pct = priceFraction(prices[id]) * 100;
         els.bar.style.width = `${pct}%`;
         if (els.handle) els.handle.style.left = `${pct}%`;
+        const retail=vehicleRetailPrice(prices[id]);
         els.value.textContent = formatPrice(prices[id]);
+        els.category.textContent=retail===null?VEHICLE_SPECS[id].category:
+          VEHICLE_SPECS[id].category+" · Model-based retail "+formatPrice(retail);
+        els.row.title=retail===null?"No cash retail offer": "Appraisal "+formatPrice(prices[id])+" → retail "+formatPrice(retail)+" (where sold)";
         els.row.classList.toggle("tpm-zero", !prices[id]);
       }
       return null;
@@ -228,6 +233,7 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         bar: el.querySelector(".tpm-bar > span"),
         handle: el.querySelector(".tpm-handle"),
         value: el.querySelector(".tpm-value"),
+        category: el.querySelector(".tpm-name small"),
       });
       return el;
     }));
@@ -300,7 +306,7 @@ export function installTrafficPopulationModal({ onPick } = {}) {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      statusEl.textContent = `Saved ✓ ${catalogById.get(id)?.label.replace(/^\d+\.\s*/, "") ?? id} = ${formatPrice(prices[id])}`;
+      statusEl.textContent = `Saved ✓ ${catalogById.get(id)?.label.replace(/^\d+\.\s*/, "") ?? id} appraisal ${formatPrice(prices[id])}`;
     } catch (error) {
       statusEl.textContent = `Not saved (${error.message}) — needs the local dev server`;
     }
@@ -308,13 +314,14 @@ export function installTrafficPopulationModal({ onPick } = {}) {
 
   function setMode(next) {
     mode = next;
+    dialog.dataset.mode = mode;
     dialog.querySelectorAll(".tpm-mode").forEach((btn) =>
       btn.classList.toggle("tpm-mode-active", btn.dataset.mode === mode));
     dialog.querySelector("h2").textContent = mode === "prices"
-      ? "Vehicle Prices" : "Map 1 Traffic Population — Vice Key";
+      ? "Vehicle Appraisals & Retail" : "Map 1 Traffic Population — Vice Key";
     dialog.querySelector(".tpm-sub").innerHTML = mode === "prices"
-      ? "Every vehicle's price. <strong>Drag a bar</strong> to change it (log scale, "
-        + "$100 to $3M) — the change saves straight into the vehicle catalog."
+      ? "Edit model appraisals. <strong>Drag a bar</strong> ($100 to $10M) to set the appraisal; "
+        + "the retail estimate below the name is 10% of that value, rounded. Only dealer-listed vehicles can be bought."
       : "Expected cars per 100 ambient traffic cars, from the real spawn rules on the "
         + "actual map. <strong>Drag a bar</strong> to change a car's population — others "
         + "rescale live, and the change saves to the game. Fast cars at 0.00 can be "
@@ -323,8 +330,8 @@ export function installTrafficPopulationModal({ onPick } = {}) {
     dialog.querySelector(".tpm-reset").style.display = mode === "prices" ? "none" : "";
     zerosEl.closest("label").style.display = mode === "prices" ? "none" : "";
     dialog.querySelector(".tpm-foot").textContent = mode === "prices"
-      ? "Prices write straight into shared/vehicle-catalog.js on drag release. "
-        + "Moonlight is premium-only and has no price. Bar scale is logarithmic."
+      ? "Appraisals save to shared/vehicle-catalog.js on drag release. The same shared retail rule prices live dealer offers "
+        + "when their catalog reloads. Moonlight is premium-only; other unavailable models are estimates, not offers."
       : "Edits apply to ambient traffic on every map (zones still filter where "
         + "each car can spawn); parked cars are untouched. Traffic respawns keep their "
         + "model, so spawn share = population share. Spawn-gap spacing is ignored — it favors no model.";

@@ -1,6 +1,6 @@
 # Vice Key economy: what a price buys
 
-**For the housing playtest, not a production rebalance.** Open **Admin → Economy** for the current price book. It reads the same catalog objects, venue menus, address definitions and mission rewards the game uses. Map 1 deed prices include valid saved map-editor overrides. The dashboard is read-only and does not create wallets, read player histories or initiate purchases.
+**Initial housing audit (historical baseline).** The active balancing rules are now in [MMO economy balance](mmo-economy-balance.md); the table below records the pre-rebalance prices for comparison. Open **Admin → Economy** for the current price book. It reads the same catalog objects, venue menus, address definitions and mission rewards the game uses. Map 1 deed prices include valid saved map-editor overrides. The dashboard is read-only and does not create wallets, read player histories or initiate purchases.
 
 ## Denominators that actually work
 
@@ -25,11 +25,11 @@
 
 **Reference data is not inventory.** 41 home model valuations ($4,500–$2.25m) are not 41 purchasable addresses. The playtest includes 10 validated Map 1 addresses: 1 story reward, 7 cash purchases, 2 dual-currency purchases. The dashboard separately displays 113 vehicle model references, the three dealer stickers, model-limited Afterhours parts, per-venue prices, shop specials and the four date order types. “Gameplay” denotes an actual gameplay pricing path, not a promise that every venue/model is near the player; stock, unlock, location, compatible model and storage rules still apply. `auto-shop/catalog.js`’s lab-only starter budget is not player income.
 
-## What to change *after* the playtest
+## Initial tuning proposals (historical; superseded by active balance rules)
 
 1. **Test the first part tier, not a global discount.** Against the $400 baseline, try pads at **$400–800**, ECU at **$800–1,200**, turbo at **$1,600–2,400**. Retain race-tier options initially as aspirational sinks. Compare newcomer upgrade adoption and whether they still save for a first home. Don't inflate the dealer prices to match model-editor values.
 2. **Test the $7,000 trailer against net cash.** Four to six substantial sessions from a zero starting balance require roughly **$1,167–1,750 saved per session**. Record start/end wallet, length, successful/failed repeat fares, first-clear income and expenses (especially first car, parts and other one-off purchases). Test a moderate player who upgrades and one who saves. Transfer, admin-grant and paid balances don't count as earned progression. If testers consistently miss the target *after normal spending*, compare actual net savings before adjusting either the deed or job rewards.
 3. **Don't sell utility to solve a prestige problem.** Leave affordable homes cash-only, compare free 2-bay home access against premium 2-bay access, and label 120–180 login claims explicitly. If testers consider that unattainable, try a modest earnable HEAT objective or lower prestige requirements separately. Neither change is activated here. Avoid bundling or repricing HEAT packs during a housing playtest: a live payment change has different consequences.
 4. **Stories and editor values are separate tools.** Completing Redban and receiving a driveway must never debit a deed price. Future mansion offers require a real map address, tested access and validated physical bays; no model-only estimate should unlock storage.
 
-Implementation coverage and replay/garage tests: [housing ownership plan](housing-ownership-plan.md). Dashboard coverage: `bun test server/test/economy-dashboard.test.js`. No previously playable sticker, part, consumable, mission or pack was repriced in this pass.
+Implementation coverage and replay/garage tests: [housing ownership plan](housing-ownership-plan.md). Dashboard coverage: `bun test server/test/economy-dashboard.test.js`. The initial housing pass did not change existing prices; the subsequent balance pass did so as described in the active guide.

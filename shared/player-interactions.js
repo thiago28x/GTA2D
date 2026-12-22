@@ -12,6 +12,7 @@ import { getRandomRoadsideSpawn } from "./island-math.js";
 
 export const GIVE_MAX = 10000;
 export const STAKE_MAX = 5000;
+export const STAKE_MIN_LEVEL = 3;
 const GIVE_RANGE = 12;
 const CHALLENGE_RANGE = 30;
 const INVITE_TTL_MS = 30000;
@@ -103,48 +104,57 @@ export function createPlayerInteractions(room) {
     if (kind !== "race" && kind !== "duel") return fail(from, "Unknown challenge.");
     const stake = cleanAmount(stakeRaw ?? 0, STAKE_MAX);
     if (stake === null) return fail(from, `Stake must be $0–$${STAKE_MAX}.`);
+    if (stake>0 && ((from.level??1)<STAKE_MIN_LEVEL || (to.level??1)<STAKE_MIN_LEVEL))
+      return fail(from,"Cash stakes unlock at level 3 for both players. You can still challenge for free.");
     if (dist(from, to) > CHALLENGE_RANGE) return fail(from, `Get closer to ${to.username} to challenge them.`);
     if (challengeOf(from.id)) return fail(from, "Finish your current challenge first.");
     if (challengeOf(to.id)) return fail(from, `${to.username} is already in a challenge.`);
     if (from.interior || to.interior) return fail(from, "Challenges happen outside.");
-    const id = `ch_${++seq}_${crypto.randomUUID().slice(0, 8)}`;
-    if (stake > 0) {
-      const debit = await moveMoney(from, -stake, "challenge_stake", `${id}:stake`);
-      if (!debit?.ok) return fail(from, debit?.error === "INSUFFICIENT_FUNDS" ? "Not enough cash for that stake." : "Stake failed.");
-    }
+    const id = `ch_${++seq}_${crypto.randomUUID()}`;
+    const finish = kind === "race" ? pickRaceFinish(from, to) : null;
+    if (kind === "race" && !finish) return fail(from, "Couldn't find a race finish nearby.");
+    // Reserve both parties before the first async debit. Otherwise two
+    // simultaneous invites can both pass challengeOf() and fund separate pots.
     const challenge = {
-      id, kind, stake,
-      fromId: from.id, toId: to.id,
-      names: { [from.id]: from.username, [to.id]: to.username },
-      state: "pending",
-      expiresAt: Date.now() + INVITE_TTL_MS,
-      endsAt: null,
-      finish: kind === "race" ? pickRaceFinish(from, to) : null,
+      id,kind,stake,fromId:from.id,toId:to.id,
+      names:{[from.id]:from.username,[to.id]:to.username},
+      state:"creating",funded:new Set(),expiresAt:Date.now()+INVITE_TTL_MS,endsAt:null,finish,
     };
-    if (kind === "race" && !challenge.finish) {
-      if (stake > 0) await moveMoney(from, stake, "challenge_refund", `${id}:refund`);
-      return fail(from, "Couldn't find a race finish nearby.");
+    challenges.set(id,challenge);
+    if (stake > 0) {
+      const debit=await moveMoney(from,-stake,"challenge_stake",`${id}:stake`);
+      if(!debit?.ok) {
+        challenges.delete(id);
+        return fail(from,debit?.error==="INSUFFICIENT_FUNDS"?"Not enough cash for that stake.":"Stake failed.");
+      }
+      challenge.funded.add(from.id);
     }
-    challenges.set(id, challenge);
+    challenge.state="pending";
+    if(challenge.left || !room.players.has(from.id) || !room.players.has(to.id)) {
+      await settle(challenge,null,"opponent_left");
+      return fail(from,"Your opponent left.");
+    }
     send(to, { event: "challenge_invite", ...publicChallenge(challenge, to.id) });
     send(from, { event: "challenge_sent", ...publicChallenge(challenge, from.id) });
     return { ok: true, challengeId: id };
   }
 
   async function settle(challenge, winnerId, reason) {
+    if(challenges.get(challenge.id)!==challenge)return;
     challenges.delete(challenge.id);
-    const pot = challenge.stake * 2;
+    const active=challenge.state==="active";
+    const pot=challenge.stake*challenge.funded.size;
     for (const pid of [challenge.fromId, challenge.toId]) {
       const player = room.players.get(pid);
-      if (!player) continue;
-      let payout = 0;
-      if (winnerId === pid && challenge.state === "active") payout = pot;
-      else if (!winnerId) payout = challenge.stake; // draw/expire: refund own stake
-      else if (winnerId && challenge.state === "pending" && pid === challenge.fromId) payout = challenge.stake;
+      // Pending invites have charged ONLY the challenger. Refund actual
+      // deposits, never grant the unpaid invitee a free stake on expiry/cancel.
+      const payout=active && winnerId ? (winnerId===pid ? pot : 0)
+        : challenge.funded.has(pid) ? challenge.stake : 0;
       if (payout > 0) {
-        await moveMoney(player, payout, winnerId === pid ? "challenge_win" : "challenge_refund",
+        await moveMoney(player??{id:pid,money:0},payout,active&&winnerId===pid?"challenge_win":"challenge_refund",
           `${challenge.id}:pay`);
       }
+      if(!player)continue;
       send(player, {
         event: "challenge_ended",
         challengeId: challenge.id,
@@ -191,12 +201,18 @@ export function createPlayerInteractions(room) {
       await settle(challenge, null, "opponent_left");
       return fail(player, "Your opponent left.");
     }
+    challenge.state="accepting"; // stop expiry/cancel/another acceptance during the debit
     if (challenge.stake > 0) {
       const debit = await moveMoney(player, -challenge.stake, "challenge_stake", `${challenge.id}:stake`);
       if (!debit?.ok) {
         await settle(challenge, player.id, "declined");
         return fail(player, "Not enough cash for that stake.");
       }
+      challenge.funded.add(player.id);
+    }
+    if(challenge.left || !room.players.has(from.id) || !room.players.has(player.id)) {
+      await settle(challenge,null,"opponent_left");
+      return fail(player,"Your opponent left.");
     }
     challenge.state = "active";
     challenge.endsAt = Date.now() + (challenge.kind === "race" ? RACE_TIMEOUT_MS : DUEL_TIMEOUT_MS);
@@ -277,6 +293,10 @@ export function createPlayerInteractions(room) {
   function onPlayerLeave(playerId) {
     const challenge = challengeOf(playerId);
     if (!challenge) return;
+    if(challenge.state==="creating" || challenge.state==="accepting") {
+      challenge.left=true; // refund immediately after the in-flight debit resolves
+      return;
+    }
     if (challenge.state === "active") {
       const winnerId = challenge.fromId === playerId ? challenge.toId : challenge.fromId;
       void settle(challenge, winnerId, "opponent_left");
