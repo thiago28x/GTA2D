@@ -428,6 +428,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       const tree = roll < 0.3
         ? createPalmTree(0.95 + rng() * 0.25, rng() * Math.PI * 2)
         : createLeafyTree(roll < 0.85 ? "green" : "poinciana", 0.9 + rng() * 0.3);
+      tree.name = "RoadMedianTree";
       if (roll >= 0.3) tree.rotation.y = rng() * Math.PI * 2;
       tree.position.set(ax, 0.16, az);
       tree.userData.roadId = road.id;
