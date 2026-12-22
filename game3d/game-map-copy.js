@@ -1,6 +1,5 @@
 // Island map, social interactions, and authored housing listings.
 export const GAME_MAP_COPY = [
-  ["NOW","AGORA","AHORA"],
   ["Island Map","Mapa da ilha","Mapa de la isla"],
   ["Shops","Lojas","Tiendas"],
   ["Homes","Imóveis","Viviendas"],

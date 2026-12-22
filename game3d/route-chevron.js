@@ -10,9 +10,8 @@ export function chevronPalette(onFoot) {
 }
 
 export class RouteChevron {
-  constructor(nowText = "NOW") {
+  constructor() {
     this.guidance = new TurnGuidance();
-    this.nowText = nowText;
     this.pointer = new Path2D("M0 -80 L72 52 L0 16 L-72 52 Z");
     this.bend = new Path2D("M-70 164 V109 Q-70 55 -14 55 H8 V21 L87 76 L8 131 V97 H-9 Q-28 97 -28 116 V164 Z");
     const el = document.createElement("div");
@@ -34,7 +33,6 @@ export class RouteChevron {
       "#routeChevron span{position:absolute;top:196px;left:0;width:100%;text-align:center;" +
       "font:italic 900 40px/1.15 var(--th-display,sans-serif);color:white;paint-order:stroke fill;" +
       "-webkit-text-stroke:8px #17142b;text-shadow:0 5px #17142b}" +
-      "#routeChevron .now{color:#ffc61a}" +
       "body.touch-device #routeChevron{top:max(var(--hud-edge,6px),env(safe-area-inset-top));transform:translateX(-50%) scale(0.38)}" +
       "@media (max-width:900px),(max-height:520px){" +
       "#routeChevron{top:max(6px,env(safe-area-inset-top));transform:translateX(-50%) scale(0.38)}}" +
@@ -113,12 +111,7 @@ export class RouteChevron {
     const { turn, angle, now } = cue;
     const bend = turn && !now ? Math.sign(turn.inX * turn.outZ - turn.inZ * turn.outX) : 0;
     // Distance countdown disabled for now.
-    // const text = !turn ? "" : now ? this.nowText : Math.ceil(cue.distance) + " m";
-    const text = now ? this.nowText : "";
-    if (text !== this._text) {
-      this.label.textContent = this._text = text;
-      this.label.classList.toggle("now", now);
-    }
+    // this.label.textContent = turn && !now ? Math.ceil(cue.distance) + " m" : "";
     if (!this._hasAngle || this._bend) {
       this._angle = angle;
     } else {
