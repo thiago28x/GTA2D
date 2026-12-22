@@ -5,9 +5,8 @@
  * perspective projection + directional shading) on a lightweight 2D canvas
  * so it uses zero extra WebGL contexts.
  */
-import { routeGuidancePoint } from "./mission-nav.js";
+import { TurnGuidance } from "./turn-guidance.js";
 
-const ARRIVAL_HIDE_DISTANCE = 6;
 const CANVAS_W = 312;
 const CANVAS_H = 240;
 const SCALE = 87; // 3x scaled 3D chevron
@@ -111,7 +110,9 @@ export function chevronShadeColor(kind, normal, onFoot = false) {
 }
 
 export class RouteChevron {
-  constructor() {
+  constructor(nowText = "NOW") {
+    this.guidance = new TurnGuidance();
+    this.nowText = nowText;
     const el = document.createElement("div");
     el.id = "routeChevron";
     el.hidden = true;
@@ -122,11 +123,17 @@ export class RouteChevron {
     const canvas = document.createElement("canvas");
     canvas.style.cssText = `display:block;width:${CANVAS_W}px;height:${CANVAS_H}px;`;
     el.appendChild(canvas);
+    this.label = document.createElement("span");
+    el.appendChild(this.label);
 
     const style = document.createElement("style");
     style.textContent =
       "#routeChevron{top:16px;left:50%;transform:translateX(-50%);transform-origin:top center}" +
-      "body.touch-device #routeChevron{top:max(6px,env(safe-area-inset-top));transform:translateX(-50%) scale(0.38)}" +
+      "#routeChevron span{position:absolute;top:183px;left:0;width:100%;text-align:center;" +
+      "font:italic 900 40px/1.15 var(--th-display,sans-serif);color:white;paint-order:stroke fill;" +
+      "-webkit-text-stroke:8px #17142b;text-shadow:0 5px #17142b}" +
+      "#routeChevron .now{color:#ffc61a}" +
+      "body.touch-device #routeChevron{top:max(var(--hud-edge,6px),env(safe-area-inset-top));transform:translateX(-50%) scale(0.38)}" +
       "@media (max-width:900px),(max-height:520px){" +
       "#routeChevron{top:max(6px,env(safe-area-inset-top));transform:translateX(-50%) scale(0.38)}}" +
       "#routeChevron[hidden]," +
@@ -139,13 +146,15 @@ export class RouteChevron {
     this.el = el;
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
+    this.compact = window.matchMedia("(max-width:900px),(max-height:520px)");
     this._dpr = 0;
     this._angle = 0;
     this._hasAngle = false;
   }
 
   _ensureSize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const compact = this.compact.matches || document.body.classList.contains("touch-device");
+    const dpr = Math.min(compact ? 1 : 2, window.devicePixelRatio || 1);
     if (this._dpr === dpr) return;
     this._dpr = dpr;
     this.canvas.width = Math.round(CANVAS_W * dpr);
@@ -153,7 +162,6 @@ export class RouteChevron {
   }
 
   _draw3D(angleRad, onFoot = false) {
-    this._ensureSize();
     const { ctx, _dpr: dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
@@ -204,42 +212,83 @@ export class RouteChevron {
     }
   }
 
-  update({ dt = 0.016, visible = false, route = null, x = 0, z = 0, speed = 0, azimuth = 0, onFoot = false }) {
-    if (!visible || !route || route.length < 2) {
+  // A bent arrow reads as "upcoming", unlike a diagonal bearing that
+  // suggests driving across the block. Mirror a single silhouette for left.
+  _drawBend(side, onFoot) {
+    const { ctx, _dpr: dpr } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.translate(CANVAS_W / 2, 0);
+    ctx.scale(side, 1);
+    ctx.lineJoin = "round";
+    const path = new Path2D();
+    path.moveTo(-70, 164);
+    path.lineTo(-70, 109);
+    path.quadraticCurveTo(-70, 55, -14, 55);
+    path.lineTo(8, 55);
+    path.lineTo(8, 21);
+    path.lineTo(87, 76);
+    path.lineTo(8, 131);
+    path.lineTo(8, 97);
+    path.lineTo(-9, 97);
+    path.quadraticCurveTo(-28, 97, -28, 116);
+    path.lineTo(-28, 164);
+    path.closePath();
+    ctx.translate(0, 7);
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#111936";
+    ctx.stroke(path);
+    ctx.fillStyle = "#123c99";
+    ctx.fill(path);
+    ctx.translate(0, -7);
+    ctx.stroke(path);
+    const fill = ctx.createLinearGradient(0, 22, 0, 165);
+    fill.addColorStop(0, "#b9f2ff");
+    fill.addColorStop(0.38, onFoot ? "#87deff" : "#589eff");
+    fill.addColorStop(0.39, onFoot ? "#40bfff" : "#246ff2");
+    fill.addColorStop(1, onFoot ? "#258cf2" : "#174cc6");
+    ctx.fillStyle = fill;
+    ctx.fill(path);
+    ctx.strokeStyle = "#d6f5ff";
+    ctx.lineWidth = 3;
+    ctx.stroke(path);
+  }
+
+  update({ dt, route, roadStart = 0, x, z, speed, azimuth, onFoot }) {
+    const cue = this.guidance.update(route, roadStart, x, z, Math.abs(speed), onFoot, azimuth);
+    if (!cue) {
       if (!this.el.hidden) this.el.hidden = true;
       this._hasAngle = false;
-      return;
+      return null;
     }
 
-    const lookahead = Math.max(12, Math.min(28, 12 + Math.abs(speed) * 0.45));
-    const target = routeGuidancePoint(route, x, z, lookahead);
-    if (!target || target.remaining < ARRIVAL_HIDE_DISTANCE) {
-      if (!this.el.hidden) this.el.hidden = true;
-      this._hasAngle = false;
-      return;
+    const { turn, angle, now, distance } = cue;
+    const bend = turn && !now ? Math.sign(turn.inX * turn.outZ - turn.inZ * turn.outX) : 0;
+    const text = !turn ? "" : now ? this.nowText : Math.ceil(distance) + " m";
+    if (text !== this._text) {
+      this.label.textContent = this._text = text;
+      this.label.classList.toggle("now", now);
     }
-
-    const dx = target.x - x;
-    const dz = target.z - z;
-    // Camera ground basis from GameRenderer (azimuth=0 faces North/-Z).
-    const fwdX = -Math.sin(azimuth);
-    const fwdZ = -Math.cos(azimuth);
-    const rightX = Math.cos(azimuth);
-    const rightZ = -Math.sin(azimuth);
-    const localForward = dx * fwdX + dz * fwdZ;
-    const localRight = dx * rightX + dz * rightZ;
-    const targetAngle = Math.atan2(localRight, localForward);
-
-    if (!this._hasAngle) {
-      this._angle = targetAngle;
-      this._hasAngle = true;
+    if (!this._hasAngle || this._bend) {
+      this._angle = angle;
     } else {
-      const delta = Math.atan2(Math.sin(targetAngle - this._angle), Math.cos(targetAngle - this._angle));
-      const lerp = 1 - Math.exp(-10 * Math.max(0.001, dt));
-      this._angle += delta * lerp;
+      const delta = Math.atan2(Math.sin(angle - this._angle), Math.cos(angle - this._angle));
+      this._angle += delta * (1 - Math.exp(-10 * dt));
     }
 
-    this._draw3D(this._angle, onFoot);
+    // The countdown is separate so a steady arrow costs no canvas work.
+    const oldDpr = this._dpr;
+    this._ensureSize();
+    if (!this._hasAngle || bend !== this._bend || onFoot !== this._foot || oldDpr !== this._dpr ||
+        (!bend && Math.abs(this._drawnAngle - this._angle) > 0.012)) {
+      if (bend) this._drawBend(bend, onFoot);
+      else this._draw3D(this._angle, onFoot);
+      this._drawnAngle = this._angle;
+      this._bend = bend;
+      this._foot = onFoot;
+    }
+    this._hasAngle = true;
     if (this.el.hidden) this.el.hidden = false;
+    return cue;
   }
 }

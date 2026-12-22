@@ -79,6 +79,7 @@ import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjec
 import { COMPANION_EVENT, getCompanionSeat } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
+import { TurnMarkers } from "./turn-markers.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
@@ -1020,7 +1021,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
   return true;
 }
 const missionNav = new MissionNav();
-const routeChevron = new RouteChevron();
+const routeChevron = new RouteChevron(t("NOW"));
+const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
@@ -5406,6 +5408,23 @@ function tick(now) {
   if (!skipDraw) {
     if (lastDrawAt && now - lastDrawAt > (graphicsQuality.target === 30 ? 1600 / 30 : 1000 / 30)) longFrameCount++;
     lastDrawAt = now;
+    const navDestination = mapWaypoint ?? getEffectiveMissionObjective() ?? companionUi.destination;
+    const showRoute = !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination &&
+      !cinematic && !document.body.classList.contains("game-ui-hidden");
+    const navRoute = showRoute
+      ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
+      : null;
+    const cue = routeChevron.update({
+      dt,
+      roadStart: missionNav.cached?.roadStart,
+      route: navRoute,
+      x: player.x,
+      z: player.z,
+      speed: player.isInVehicle ? (player.vehicle?.speed || 0) : (player.speed || 0),
+      azimuth: renderer.azimuth,
+      onFoot: !player.isInVehicle,
+    });
+    turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" ? cue?.turn : null, player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
     if (activeShadowMode === "contact") {
       if (interiorState || renderer.mode === "overview") contactShadows.hide();
@@ -5448,20 +5467,6 @@ function tick(now) {
     const storyObjective=getEffectiveMissionObjective();
     companionMarker.update(!interiorState && !mapWaypoint && !missionState?.run?.objective && companionDestination
       ? {objective:{...companionDestination,radius:1.5,kind:"reach",role:"dropoff"}} : null);
-    const navDestination = mapWaypoint ?? storyObjective ?? companionDestination;
-    const navRoute = !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
-      ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
-      : null;
-    routeChevron.update({
-      dt,
-      visible: Boolean(navRoute),
-      route: navRoute,
-      x: player.x,
-      z: player.z,
-      speed: player.isInVehicle ? (player.vehicle?.speed || 0) : (player.speed || 0),
-      azimuth: renderer.azimuth,
-      onFoot: !player.isInVehicle,
-    });
   }
 }
 

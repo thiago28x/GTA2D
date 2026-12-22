@@ -239,13 +239,16 @@ export function buildMissionRoadGraph(roads, {
   return { nodes, snapSource, snapDestination };
 }
 
-export function findMissionRoadRoute(graph, origin, objective, { connectDestination = false } = {}) {
+export function findMissionRoadRoute(graph, origin, objective, { connectDestination = false, guidance } = {}) {
   if (![origin?.x, origin?.z, objective?.x, objective?.z].every(Number.isFinite)) return null;
   const from = point(origin), to = point(objective);
   const start = graph.snapSource(from);
   const radius = connectDestination && Number.isFinite(objective.radius) ? Math.max(0, objective.radius) : 0;
   const finish = start && graph.snapDestination(to, start, connectDestination, radius);
   if (!finish) return null;
+  // The minimap includes the lateral hop from the car to the centerline.
+  // Never announce that hop as an intersection, even when it's very short.
+  if (guidance) guidance.roadStart = start.dist > 1e-5 ? 1 : 0;
   const end = finish.driveway ? [finish.position, finish.driveway] : [finish.position];
   if (start.edge === finish.edge) return joinPoints([from, start.position, ...end]);
 
