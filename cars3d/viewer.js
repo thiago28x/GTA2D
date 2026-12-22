@@ -508,11 +508,20 @@ function paintLot(lot, index) {
 for (const [index, lot] of lots.entries()) {
   paintLot(lot, index);
   for (const { entry, x, z } of lot.placements) {
+    // Detailed show cars park beside their low-poly in-game version.
+    const pairOffset = entry.detailed ? (entry.meta.width + 0.55) / 2 : 0;
     entry.homeX = entry.xPos = entry.x = x;
-    entry.homeZ = entry.zPos = entry.z = z;
-    entry.group.position.set(x, 0, z);
+    entry.homeZ = entry.zPos = entry.z = z + pairOffset;
+    entry.group.position.set(x, 0, entry.homeZ);
     entry.group.rotation.y = entry.homeHeading;
     renderer.scene.add(entry.group);
+    if (entry.detailed) {
+      const clone = buildCar(entry.carId, { forwardAxis: "z" });
+      clone.group.position.set(x, 0, z - pairOffset);
+      clone.group.rotation.y = entry.homeHeading;
+      entry.lowPolyClone = clone;
+      renderer.scene.add(clone.group);
+    }
   }
 }
 renderer.scene.add(lotPaint);
@@ -653,6 +662,16 @@ function recolorCar(idx, color) {
   built.group.visible = entry.group.visible;
   renderer.scene.remove(entry.group);
   entry.dispose?.();
+  if (entry.lowPolyClone) {
+    const clone = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
+    clone.group.position.copy(entry.lowPolyClone.group.position);
+    clone.group.rotation.copy(entry.lowPolyClone.group.rotation);
+    clone.group.visible = entry.lowPolyClone.group.visible;
+    renderer.scene.remove(entry.lowPolyClone.group);
+    entry.lowPolyClone.dispose?.();
+    entry.lowPolyClone = clone;
+    renderer.scene.add(clone.group);
+  }
   Object.assign(entry, built, { doors, detailed });
   entry.colorHex = color || null; // hood deformation rig paints from this
   entry.deformation = attachVehicleDeformation(entry, renderer.scene);
@@ -1163,6 +1182,9 @@ function focusTarget(val) {
   }
 
   document.getElementById("btnBackToLots").hidden = val === "all";
+  for (const entry of carEntries) {
+    if (entry.lowPolyClone) entry.lowPolyClone.group.visible = val === "all";
+  }
   if (val === "all") {
     activeEntry = null;
     updateFocusedDistricts(null);
@@ -1226,12 +1248,15 @@ function pickCarEntryAt(clientX, clientY) {
   if (!visibleEntries.length) return null;
 
   const hits = carRaycaster.intersectObjects(
-    visibleEntries.map((entry) => entry.group),
+    visibleEntries.flatMap((entry) => entry.lowPolyClone?.group.visible
+      ? [entry.group, entry.lowPolyClone.group] : [entry.group]),
     true
   );
   if (!hits.length) return null;
 
-  const byGroup = new Map(visibleEntries.map((entry) => [entry.group, entry]));
+  const byGroup = new Map(visibleEntries.flatMap((entry) => entry.lowPolyClone
+    ? [[entry.group, entry], [entry.lowPolyClone.group, entry]]
+    : [[entry.group, entry]]));
   let node = hits[0].object;
   while (node) {
     const entry = byGroup.get(node);

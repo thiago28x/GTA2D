@@ -33,8 +33,13 @@ export function buildShowroomLayout(entries) {
     const columns = Math.min(def.columns, group.length);
     const rows = Math.ceil(group.length / columns);
     const stepX = Math.max(3, ...group.map(e => e.meta.length)) + 2.15;
-    const stepZ = Math.max(1.9, ...group.map(e => e.meta.width)) + 0.85;
-    return { ...def, group, columns, stepX, stepZ, depth: rows * stepX + header + pad, width: columns * stepZ + pad * 2 };
+    // Cars with a detailed show model get a double-width bay: detailed and
+    // low-poly versions park side by side.
+    const slotWidth = (e) => e.detailed ? e.meta.width * 2 + 0.55 : Math.max(1.9, e.meta.width);
+    const colWidths = Array.from({ length: columns }, (_, col) =>
+      Math.max(...group.filter((_, idx) => idx % columns === col).map(slotWidth)) + 0.85);
+    const width = colWidths.reduce((a, b) => a + b, 0) + pad * 2;
+    return { ...def, group, columns, stepX, colWidths, depth: rows * stepX + header + pad, width };
   });
   const widths = Array(lotColumns).fill(0), depths = Array(Math.ceil(lots.length / lotColumns)).fill(0);
   lots.forEach((lot, i) => {
@@ -48,10 +53,10 @@ export function buildShowroomLayout(entries) {
     const maxZ = totalWidth / 2 - offset(widths, i % lotColumns);
     const placements = lot.group.map((entry, idx) => {
       const col = idx % lot.columns, row = Math.floor(idx / lot.columns);
-      const rowCount = Math.min(lot.columns, lot.group.length - row * lot.columns);
+      const before = lot.colWidths.slice(0, col).reduce((a, b) => a + b, 0);
       return { entry,
         x: minX + header + row * lot.stepX + (lot.stepX - 1.5) / 2,
-        z: maxZ - lot.width / 2 + ((rowCount - 1) / 2 - col) * lot.stepZ,
+        z: maxZ - pad - before - lot.colWidths[col] / 2,
       };
     });
     return { ...lot, minX, maxZ, placements };
