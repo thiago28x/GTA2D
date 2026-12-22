@@ -2,7 +2,7 @@ import { createRealEstateApp } from "./real-estate-app.js";
 import { gamePage } from "./mobile-orientation.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
-import { missionFailureText } from "./mission-ui.js";
+import { missionFailureText, sortMissionsForList } from "./mission-ui.js";
 const t = (key, vars) => viceKeyText(docksideText(key, vars));
 export const DOCKSIDE_SESSION = "tv-dockside-playtest-v1";
 
@@ -378,7 +378,8 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     }
     kicker.textContent = "VICE MOBILE";
     title.textContent = ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions");
-    const items = tab === "inbox" ? [...messages.values()].reverse() : catalog().filter((item) => !!item.taxiJob === (tab === "taxi"));
+    const items = tab === "inbox" ? [...messages.values()].reverse()
+      : sortMissionsForList(catalog().filter((item) => !!item.taxiJob === (tab === "taxi")), run);
     const caption = el("p", "dockside-list-caption", ui(tab === "inbox" ? "INBOX" : tab === "taxi" ? "TAXI DISPATCH" : "MISSION LOG"));
     body.append(caption);
     if (tab === "taxi" && state?.taxiJobs) {

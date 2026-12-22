@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { missionNoticeKey } from "./mission-ui.js";
+import { missionNoticeKey, sortMissionsForList } from "./mission-ui.js";
 import { setMissionLanguage, viceKeyText } from "./vice-key-mission-i18n.js";
 
 test("countdown and moving target snapshots do not reopen dismissed objective notices", () => {
@@ -26,4 +26,46 @@ test("the mission shortcut and menu heading are available in PT-BR, ES and IT", 
   setMissionLanguage("it");
   expect(viceKeyText("Missions")).toBe("Missioni");
   setMissionLanguage("en");
+});
+
+test("mission lists put available/incomplete on top and oldest completed furthest down", () => {
+  // Catalog arrives in story order, Wake Up Broke first (Thiago's phone
+  // screenshot, 2026-12-22: Marta's Check-In available under three
+  // completed missions).
+  const catalog = [
+    { id: "wake_up_broke", completed: true },
+    { id: "get_travis_a_car", completed: true },
+    { id: "dockside_drop", completed: true },
+    { id: "martas_check_in", completed: false },
+  ];
+  expect(sortMissionsForList(catalog, null).map(({ id }) => id)).toEqual([
+    "martas_check_in", "dockside_drop", "get_travis_a_car", "wake_up_broke",
+  ]);
+  // Sorting never mutates the catalog other code reads by position.
+  expect(catalog.map(({ id }) => id)).toEqual([
+    "wake_up_broke", "get_travis_a_car", "dockside_drop", "martas_check_in",
+  ]);
+});
+
+test("mission list order: active, saving payout, retryable, blocked, completed", () => {
+  const catalog = [
+    { id: "done_old", completed: true },
+    { id: "blocked", completed: false, blocked: "Set the X pin" },
+    { id: "failed_retry", completed: false },
+    { id: "saving", completed: false, rewardPending: true },
+    { id: "available_new", completed: false },
+    { id: "current", completed: false },
+    { id: "done_new", completed: true },
+  ];
+  const run = { missionId: "current", status: "active" };
+  expect(sortMissionsForList(catalog, run).map(({ id }) => id)).toEqual([
+    "current", "saving", "available_new", "failed_retry", "blocked", "done_new", "done_old",
+  ]);
+  // A failed run is incomplete and retryable, so it stays with the
+  // available group instead of sinking with completed missions.
+  const failed = { missionId: "failed_retry", status: "failed" };
+  const failedOrder = sortMissionsForList(catalog, failed).map(({ id }) => id);
+  expect(failedOrder.indexOf("failed_retry")).toBeLessThan(failedOrder.indexOf("blocked"));
+  expect(failedOrder.indexOf("failed_retry")).toBeLessThan(failedOrder.indexOf("done_new"));
+  expect(sortMissionsForList(null, null)).toEqual([]);
 });

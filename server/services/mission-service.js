@@ -271,8 +271,10 @@ export class MissionService {
       } : {}),
       // Vehicle-locked missions (taxi fares) are only visible while driving
       // that vehicle. The active run stays listed so it can be abandoned
-      // after stepping out mid-fare.
-      catalog: (waking ? [] : [
+      // after stepping out mid-fare. Wake Up Broke leads the catalog: it is
+      // chronologically first, and clients sort mission lists newest-first
+      // by catalog position, so the catalog must stay in story order.
+      catalog: [...(wakeEntry ? [wakeEntry] : []), ...(waking ? [] : [
         ...runner.catalog.filter((m) => m.id !== runner.uiCard?.id),
         ...(runner.uiCard ? [runner.uiCard] : []),
       ])
@@ -299,8 +301,7 @@ export class MissionService {
             completed: completed.has(id),
             rewardPending: pending.has(id),
           };
-        })
-        .concat(wakeEntry ?? []),
+        })],
       run,
       money: player.money,
     };

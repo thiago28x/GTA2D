@@ -51,6 +51,32 @@ export const MISSION_STATUS = {
   locked: "Locked",
 };
 
+/**
+ * Mission-list order (Thiago, 2026-12-22): what you can do next floats to
+ * the top, finished work sinks. In-progress first, then a just-finished
+ * payout still saving, then incomplete missions you can start now
+ * (available, or failed/dropped and ready to retry), then blocked ones,
+ * and completed missions last. Within a group the later catalog entry is
+ * the newer mission, so it comes first and the oldest ends up furthest
+ * down — the server sends the catalog in story order (Wake Up Broke
+ * first), which makes catalog position a valid age proxy. Every
+ * player-facing mission list uses this: the phone Missions/Taxi tabs and
+ * the menu Missions panel.
+ */
+export function sortMissionsForList(catalog, run) {
+  const rank = (entry) => {
+    if (run?.missionId === entry.id && run.status === "active") return 0;
+    if (entry.rewardPending) return 1;
+    if (entry.completed) return 4;
+    if (entry.blocked) return 3;
+    return 2;
+  };
+  return (catalog ?? [])
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => rank(a.entry) - rank(b.entry) || b.index - a.index)
+    .map(({ entry }) => entry);
+}
+
 export function missionKind(entry) {
   return (entry?.id?.startsWith("taxi_") || /^taxi:/i.test(entry?.title ?? "")) ? "taxi" : "contract";
 }
@@ -335,7 +361,7 @@ export class MissionHUD {
       this.list.append(message);
       return;
     }
-    for (const entry of catalog) {
+    for (const entry of sortMissionsForList(catalog, run)) {
       const { card, action } = missionCard(entry, run, this.onAction);
       action.disabled = entry.story || Boolean(entry.blocked) || (entry.firstClearOnly && entry.completed)
         || catalog.some((item) => item.rewardPending)
