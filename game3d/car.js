@@ -18,7 +18,7 @@ import {
 import { VehicleSuspension } from "./suspension.js";
 import { vehicleWaterY } from "./vehicle-waterline.js";
 import { getYacht } from "../shared/yachts.js";
-import { createYachtWake } from "./yacht-wake.js";
+import { canEmitYachtBubbles, createYachtWake } from "./yacht-wake.js";
 
 function computeOrientedAabb(x, z, heading, halfW, halfD) {
   const cosH = Math.abs(Math.cos(heading || 0));
@@ -130,9 +130,8 @@ export class DrivableVehicle {
     this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
 
     this.suspension = new VehicleSuspension(catalogSpec.suspension);
-    const yacht = getYacht(carId);
-    this.yachtWake = yacht ? createYachtWake(yacht) : null;
-    if (this.yachtWake) this.group.add(this.yachtWake.mesh);
+    this.yachtWakeSpec = getYacht(carId);
+    this.yachtWake = null;
     this.syncTransform();
   }
 
@@ -352,11 +351,21 @@ export class DrivableVehicle {
       }
       this.group.rotation.z = fallAngle + roll;
     }
-    this.yachtWake?.update(this);
+  }
+
+  updateYachtWake(dt) {
+    if (!this.yachtWakeSpec) return;
+    if (!this.yachtWake) {
+      if (!canEmitYachtBubbles(this)) return;
+      this.yachtWake = createYachtWake(this.yachtWakeSpec);
+      this.group.add(this.yachtWake.mesh);
+    }
+    this.yachtWake.update(this, dt);
   }
 
   dispose() {
     this.yachtWake?.dispose();
+    this.yachtWake = null;
     if (this._disposeModel) this._disposeModel();
   }
 }

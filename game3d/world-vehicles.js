@@ -92,6 +92,7 @@ export class WorldVehiclesManager {
       if (!v) continue;
       this.closeups.remove(v);
       this.group.remove(v.group);
+      v.yachtWake?.clear();
       this.byNetId.delete(id);
       if (v.sinking) {
         v.dispose?.();
@@ -299,6 +300,10 @@ export class WorldVehiclesManager {
         v.syncTransform();
       }
     }
+  }
+
+  updateYachtWakes(dt) {
+    for (const vehicle of this.list) vehicle.updateYachtWake(dt);
   }
 
   updateCloseups(dt, focus, activeVehicle, overview) {

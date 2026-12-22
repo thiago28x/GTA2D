@@ -4878,6 +4878,8 @@ function tick(now) {
     }
   }
 
+  worldVehicles.updateYachtWakes(dt);
+
   // Record dual rear-tire skidmarks for the driven vehicle
   if (activeVehicle) {
     skidmarks.recordVehicle(activeVehicle, input, dt);
