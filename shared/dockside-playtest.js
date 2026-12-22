@@ -99,7 +99,7 @@ export function docksideLocations(map, { allowUnplaced = false } = {}) {
   if (!drop && !allowUnplaced) throw new Error("Dockside playtest needs a saved delivery pin or Sundial Bait & Ice.");
   const marina = soleDocksideMarina(map);
   // Loading dock at the Citrus Fish Packing Warehouse east of the marina:
-  // the van stops on its apron and a worker carries the crate out. Pins
+  // the van parks in the painted bay and a worker carries the crate out. Pins
   // (dockside.load / dockside.door) override; without the warehouse the
   // sequence falls back to the marina pickup point so boot never breaks.
   const warehouse = map.objects.find((o) => !o.deleted && o.assetType === "house:viceFishPacking");
@@ -111,21 +111,57 @@ export function docksideLocations(map, { allowUnplaced = false } = {}) {
       z: warehouse.pos[2] - localX * sin + localZ * cos,
     };
   };
-  const loadPoint = storyPoint(map, "dockside.load", atWarehouse(0, 9));
-  const doorPoint = storyPoint(map, "dockside.door", atWarehouse(0, 5.2));
+  const loadPad = map.objects.find((o) => !o.deleted && o.id === "vk-coastal-pass-marina-1")
+    ?? (warehouse && map.objects.find((o) => !o.deleted && o.assetType === "house:rh-guestpair"
+      && Math.hypot(o.pos[0] - warehouse.pos[0], o.pos[2] - warehouse.pos[2]) < 12));
+  const loadStall = (() => {
+    if (!loadPad) return null;
+    const s = loadPad.scale ?? 1;
+    const rotY = loadPad.rotY ?? 0;
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    const lx = -6.8 * 0.22 * s, lz = -0.22 * s;
+    return {
+      x: Math.round((loadPad.pos[0] + lx * cos + lz * sin) * 100) / 100,
+      z: Math.round((loadPad.pos[2] - lx * sin + lz * cos) * 100) / 100,
+      parkingBox: {
+        width: Math.round(6.8 * 0.44 * s * 100) / 100,
+        length: Math.round(6.4 * 0.77 * s * 100) / 100,
+        heading: rotY,
+      },
+    };
+  })();
+  const defaultLoadBox = loadStall?.parkingBox ?? { width: 2.57, length: 4.24, heading: warehouse?.rotY ?? 0 };
+  const loadPoint = storyPoint(map, "dockside.load", loadStall ? { x: loadStall.x, z: loadStall.z } : atWarehouse(-1.8, 5.3));
+  const doorPoint = storyPoint(map, "dockside.door", atWarehouse(2.2, 3.8));
+  const dropDoor = (() => {
+    if (!drop) return null;
+    if (bait) {
+      const dx = bait.pos[0] - drop.x, dz = bait.pos[2] - drop.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 2 && d < 20) {
+        const step = Math.min(3.8, d * 0.45);
+        return {
+          x: Math.round((drop.x + (dx / d) * step) * 100) / 100,
+          z: Math.round((drop.z + (dz / d) * step) * 100) / 100,
+        };
+      }
+    }
+    return { x: Math.round((drop.x + 3.4) * 100) / 100, z: Math.round((drop.z + 1.2) * 100) / 100 };
+  })();
+  const dropBox = { width: 2.57, length: 4.24, heading: bait?.rotY ?? 0 };
   const meet = dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced });
   return {
     meet,
     REDBAN_MEET: meet && { ...meet, radius: 3.4 },
     MARINA_VAN: car && { x: car.x, z: car.z, radius: 4 },
     MARINA_LOAD: loadPoint
-      ? { ...loadPoint, radius: 4.2, door: doorPoint ?? loadPoint }
-      : pickup && { ...pickup, radius: 4.2, door: meet ?? pickup },
+      ? { ...loadPoint, radius: 3.6, door: doorPoint ?? loadPoint, parkingBox: defaultLoadBox }
+      : pickup && { ...pickup, radius: 3.6, door: meet ?? pickup, parkingBox: defaultLoadBox },
     spawn: spawn && { ...spawn, heading: spawn.heading ?? (marina ? marina.rotY - 1.7 : 0) },
     car: car && { ...car, modelId: DOCKSIDE_CAR_ID, colorHex: DOCKSIDE_CAR_COLOR,
       heading: car.heading ?? (pickup ? Math.atan2(pickup.x - car.x, pickup.z - car.z) : 0), respawnDelay: 2 },
     MARINA: pickup && { ...pickup, radius: 3.5 },
-    BAIT_SHOP: drop && { ...drop, radius: 3.5 },
+    BAIT_SHOP: drop && { ...drop, radius: 3.5, door: dropDoor ?? drop, parkingBox: dropBox },
   };
 }
 
