@@ -757,6 +757,13 @@
       white-space: nowrap;
     }
 
+    :is(html[lang="pt-BR"], html[lang="es"]) body.th-game .settings-tab {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.12;
+      padding-inline: 8px;
+    }
+
     .settings-tab[aria-selected="true"] {
       color: #f6c667;
       background: rgba(246, 198, 103, 0.1);
