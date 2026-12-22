@@ -42,6 +42,13 @@
     #viewport:active { cursor: grabbing; }
 
     #lotBadges { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    #polyBadges { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
+    .poly-badge {
+      position: absolute; transform: translate(-50%, -100%);
+      padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+      background: rgba(10, 16, 28, .82); color: #9be7ff;
+      font: 700 11px/1.5 "JetBrains Mono", ui-monospace, monospace;
+    }
     .lot-badge {
       position: absolute;
       transform: translate(-50%, -50%);
@@ -333,6 +340,7 @@
 <body>
   <canvas id="viewport"></canvas>
   <div id="lotBadges" aria-hidden="true"></div>
+  <div id="polyBadges" aria-hidden="true" hidden></div>
 
   <div class="hud-badge">
     <button id="btnBackToLots" type="button" hidden title="Back to all vehicles (Esc)">&larr; All vehicles</button>

@@ -1081,6 +1081,10 @@ window.addEventListener("keydown", (e) => {
     else trafficPopulationModal.open();
     return;
   }
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && key === "g") {
+    togglePolyBadges();
+    return;
+  }
   if (performanceModal.dialog.open || trafficPopulationModal.dialog.open) return;
   if (key === "escape" && activeEntry) {
     focusTarget("all");
@@ -1194,7 +1198,7 @@ function focusTarget(val) {
       e.group.visible = true;
     });
     els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
-    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track";
+    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track • G polygon counts";
     renderer.azimuth = Math.PI / 2;
     renderer.elevation = 1.28;
     frameLineupOverview();
@@ -1378,6 +1382,72 @@ window.addEventListener("resize", () => {
 }
 renderer.render();
 
+// Polygon-count overlay (G): triangle count floating over each visible car,
+// including the low-poly clones beside detailed show cars.
+const polyLayer = document.getElementById("polyBadges");
+let polyBadgesOn = false;
+const polyBadgeEls = new Map();
+function countTriangles(group) {
+  let tris = 0;
+  group.traverse((node) => {
+    if (!node.isMesh || !node.visible) return;
+    const geo = node.geometry;
+    if (!geo) return;
+    const count = geo.index ? geo.index.count : geo.attributes.position?.count || 0;
+    tris += (count / 3) * (node.isInstancedMesh ? node.count : 1);
+  });
+  return Math.round(tris);
+}
+function polyBadgeFor(key, group) {
+  let badge = polyBadgeEls.get(key);
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.className = "poly-badge";
+    polyLayer.append(badge);
+    polyBadgeEls.set(key, badge);
+  }
+  if (badge._group !== group) {
+    badge._group = group;
+    badge.textContent = countTriangles(group).toLocaleString("en-US") + " tris";
+  }
+  return badge;
+}
+const polyAnchor = new THREE.Vector3();
+function placePolyBadge(badge, x, y, z) {
+  polyAnchor.set(x, y, z).project(renderer.camera);
+  const off = polyAnchor.z > 1 || polyAnchor.x < -1.05 || polyAnchor.x > 1.05
+    || polyAnchor.y < -1.05 || polyAnchor.y > 1.05;
+  badge.hidden = off;
+  if (off) return;
+  badge.style.left = ((1 + polyAnchor.x) / 2 * canvas.clientWidth) + "px";
+  badge.style.top = ((1 - polyAnchor.y) / 2 * canvas.clientHeight) + "px";
+}
+function updatePolyBadges() {
+  if (!polyBadgesOn) return;
+  const seen = new Set();
+  for (const entry of carEntries) {
+    if (!entry.group.visible) continue;
+    seen.add(entry.carId);
+    placePolyBadge(polyBadgeFor(entry.carId, entry.group),
+      entry.x, entry.meta.height + 0.45, entry.z);
+    if (entry.lowPolyClone?.group.visible) {
+      const key = entry.carId + ":low";
+      seen.add(key);
+      const pos = entry.lowPolyClone.group.position;
+      placePolyBadge(polyBadgeFor(key, entry.lowPolyClone.group),
+        pos.x, entry.meta.height + 0.45, pos.z);
+    }
+  }
+  for (const [key, badge] of polyBadgeEls) {
+    if (!seen.has(key)) badge.hidden = true;
+  }
+}
+function togglePolyBadges() {
+  polyBadgesOn = !polyBadgesOn;
+  polyLayer.hidden = !polyBadgesOn;
+  if (polyBadgesOn) updatePolyBadges();
+}
+
 let lastFrameAt = performance.now();
 function animateStudio(now) {
   requestAnimationFrame(animateStudio);
@@ -1386,6 +1456,7 @@ function animateStudio(now) {
   if (performanceModal.dialog.open) return;
 
   updateLotBadges();
+  updatePolyBadges();
   if (!activeEntry) return;
   // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
   for (const door of activeEntry.doors || []) {
