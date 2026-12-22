@@ -96,3 +96,38 @@ export function saveVehiclePerformance(catalogPath, rawBody) {
   writeQueue = task.catch(() => {});
   return task;
 }
+
+export const VEHICLE_PRICE_ROUTE = "/__save-vehicle-price";
+export const VEHICLE_PRICE_MAX = 10000000;
+
+/** Validates `{ id, price }` for the cars.html price editor. */
+export function validateVehiclePricePayload(rawBody) {
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    return { ok: false, error: "Request body must be a JSON object." };
+  }
+  const id = typeof rawBody.id === "string" ? rawBody.id.trim() : "";
+  if (!id || !Object.hasOwn(VEHICLE_SPECS, id)) {
+    return { ok: false, error: `Unknown vehicle id '${id}'.` };
+  }
+  if (!Number.isFinite(VEHICLE_SPECS[id].price)) {
+    return { ok: false, error: `'${id}' has no price to edit (premium).` };
+  }
+  const price = Math.round(Number(rawBody.price));
+  if (!Number.isFinite(price) || price < 0 || price > VEHICLE_PRICE_MAX) {
+    return { ok: false, error: `Price must be between 0 and ${VEHICLE_PRICE_MAX}.` };
+  }
+  return { ok: true, id, values: { price } };
+}
+
+export function saveVehiclePrice(catalogPath, rawBody) {
+  const check = validateVehiclePricePayload(rawBody);
+  if (!check.ok) return Promise.resolve(check);
+  const task = writeQueue.then(() => {
+    const current = readFileSync(catalogPath, "utf8");
+    const next = patchVehicleCatalogSource(current, check.id, check.values);
+    if (next !== current) writeFileSync(catalogPath, next, "utf8");
+    return { ok: true, id: check.id, values: check.values, path: "shared/vehicle-catalog.js" };
+  });
+  writeQueue = task.catch(() => {});
+  return task;
+}

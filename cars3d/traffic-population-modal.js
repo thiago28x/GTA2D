@@ -22,6 +22,21 @@ import {
 
 const MAP_URL = "./data/island-maps/vice-key-1.json";
 const SAVE_URL = "/__save-traffic-population";
+const PRICE_SAVE_URL = "/__save-vehicle-price";
+// Prices span $180..$2.9M, so price bars use a log scale.
+const PRICE_MIN = 100;
+const PRICE_MAX = 3000000;
+const priceFraction = (price) => price > 0
+  ? Math.max(0, Math.min(1, Math.log(price / PRICE_MIN) / Math.log(PRICE_MAX / PRICE_MIN)))
+  : 0;
+const fractionPrice = (fraction) => {
+  const raw = PRICE_MIN * Math.pow(PRICE_MAX / PRICE_MIN, fraction);
+  const step = raw < 1000 ? 10 : raw < 10000 ? 50 : raw < 100000 ? 250
+    : raw < 1000000 ? 1000 : 5000;
+  return Math.round(raw / step) * step;
+};
+const formatPrice = (price) => price === null || price === undefined
+  ? "premium" : "$" + price.toLocaleString("en-US");
 const catalogById = new Map(CAR_CATALOG.map((car) => [car.id, car]));
 
 async function loadMapBuckets() {
@@ -85,6 +100,10 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         </select>
       </label>
       <label class="tpm-check"><input type="checkbox" class="tpm-zeros" checked /> Show 0.00 cars</label>
+      <span class="tpm-modes" role="tablist" aria-label="Editor mode">
+        <button type="button" class="tpm-mode tpm-mode-active" data-mode="population">Population</button>
+        <button type="button" class="tpm-mode" data-mode="prices">Prices</button>
+      </span>
       <button type="button" class="tpm-reset">Reset all</button>
       <span class="tpm-status" role="status"></span>
     </div>
@@ -104,6 +123,9 @@ export function installTrafficPopulationModal({ onPick } = {}) {
   let loading = null;
   // Working copy of overrides; saved on drag end / reset.
   let overrides = structuredClone(TRAFFIC_OVERRIDES);
+  let mode = "population";
+  const prices = Object.fromEntries(
+    VEHICLE_IDS.map((id) => [id, VEHICLE_SPECS[id].price ?? null]));
   let scaleMax = 10;
   const rowEls = new Map();
 
@@ -137,6 +159,16 @@ export function installTrafficPopulationModal({ onPick } = {}) {
     VEHICLE_IDS, mapData.buckets, (id, zoneId) => spawnWeight(id, null, zoneId));
 
   function updateBars() {
+    if (mode === "prices") {
+      for (const [id, els] of rowEls) {
+        const pct = priceFraction(prices[id]) * 100;
+        els.bar.style.width = `${pct}%`;
+        if (els.handle) els.handle.style.left = `${pct}%`;
+        els.value.textContent = formatPrice(prices[id]);
+        els.row.classList.toggle("tpm-zero", !prices[id]);
+      }
+      return null;
+    }
     const shares = currentShares();
     for (const [id, els] of rowEls) {
       const per100 = (shares.get(id) || 0) * 100;
@@ -162,20 +194,25 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         color: catalogById.get(id)?.color ?? "#8fa3bf",
         per100: (shares.get(id) || 0) * 100,
       }))
-      .filter((row) => (zerosEl.checked || row.per100 > 0 || isEnableable(row.id))
+      .filter((row) => (mode === "prices" || zerosEl.checked || row.per100 > 0 || isEnableable(row.id))
         && (!term || row.name.toLowerCase().includes(term)
           || row.category.toLowerCase().includes(term)))
       .sort((a, b) => sortEl.value === "name" ? a.name.localeCompare(b.name)
         : sortEl.value === "category"
-          ? a.category.localeCompare(b.category) || b.per100 - a.per100
+          ? a.category.localeCompare(b.category)
+            || (mode === "prices" ? (prices[b.id] ?? -1) - (prices[a.id] ?? -1) : b.per100 - a.per100)
+          : mode === "prices" ? (prices[b.id] ?? -1) - (prices[a.id] ?? -1)
           : b.per100 - a.per100 || a.name.localeCompare(b.name));
     chartEl.replaceChildren(...rows.map((row, index) => {
-      const editable = isEditable(row.id);
+      const editable = mode === "prices" ? prices[row.id] !== null : isEditable(row.id);
       const el = document.createElement("div");
       el.className = "tpm-row" + (editable ? "" : " tpm-locked");
-      el.title = editable
-        ? `${row.name} — drag the bar to set its population`
-        : `${row.name} — locked out of ambient traffic`;
+      el.title = mode === "prices"
+        ? editable ? `${row.name} — drag the bar to set its price (log scale)`
+          : `${row.name} — premium, no price`
+        : editable
+          ? `${row.name} — drag the bar to set its population`
+          : `${row.name} — locked out of ambient traffic`;
       el.innerHTML = `
         <span class="tpm-rank">${sortEl.value === "per100" ? index + 1 : ""}</span>
         <button type="button" class="tpm-name" title="Focus ${row.name}">${row.name}<small>${row.category}</small></button>
@@ -205,6 +242,11 @@ export function installTrafficPopulationModal({ onPick } = {}) {
       const apply = (clientX) => {
         const rect = track.getBoundingClientRect();
         const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        if (mode === "prices") {
+          prices[id] = fractionPrice(fraction);
+          updateBars();
+          return;
+        }
         const targetPer100 = fraction * scaleMax;
         const weight = solveTrafficWeight(
           VEHICLE_IDS, id, targetPer100 / 100, mapData.buckets,
@@ -223,7 +265,8 @@ export function installTrafficPopulationModal({ onPick } = {}) {
         track.removeEventListener("pointermove", move);
         track.removeEventListener("pointerup", up);
         track.removeEventListener("pointercancel", up);
-        save();
+        if (mode === "prices") savePrice(id);
+        else save();
       };
       track.addEventListener("pointermove", move);
       track.addEventListener("pointerup", up);
@@ -246,6 +289,50 @@ export function installTrafficPopulationModal({ onPick } = {}) {
       statusEl.textContent = `Not saved (${error.message}) — needs the local dev server`;
     }
   }
+
+  async function savePrice(id) {
+    statusEl.textContent = "Saving…";
+    try {
+      const res = await fetch(PRICE_SAVE_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, price: prices[id] }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      statusEl.textContent = `Saved ✓ ${catalogById.get(id)?.label.replace(/^\d+\.\s*/, "") ?? id} = ${formatPrice(prices[id])}`;
+    } catch (error) {
+      statusEl.textContent = `Not saved (${error.message}) — needs the local dev server`;
+    }
+  }
+
+  function setMode(next) {
+    mode = next;
+    dialog.querySelectorAll(".tpm-mode").forEach((btn) =>
+      btn.classList.toggle("tpm-mode-active", btn.dataset.mode === mode));
+    dialog.querySelector("h2").textContent = mode === "prices"
+      ? "Vehicle Prices" : "Map 1 Traffic Population — Vice Key";
+    dialog.querySelector(".tpm-sub").innerHTML = mode === "prices"
+      ? "Every vehicle's price. <strong>Drag a bar</strong> to change it (log scale, "
+        + "$100 to $3M) — the change saves straight into the vehicle catalog."
+      : "Expected cars per 100 ambient traffic cars, from the real spawn rules on the "
+        + "actual map. <strong>Drag a bar</strong> to change a car's population — others "
+        + "rescale live, and the change saves to the game. Fast cars at 0.00 can be "
+        + "dragged in; boats, planes and famous cars stay out.";
+    sortEl.options[0].textContent = mode === "prices" ? "Most expensive" : "Most common";
+    dialog.querySelector(".tpm-reset").style.display = mode === "prices" ? "none" : "";
+    zerosEl.closest("label").style.display = mode === "prices" ? "none" : "";
+    dialog.querySelector(".tpm-foot").textContent = mode === "prices"
+      ? "Prices write straight into shared/vehicle-catalog.js on drag release. "
+        + "Moonlight is premium-only and has no price. Bar scale is logarithmic."
+      : "Edits apply to ambient traffic on every map (zones still filter where "
+        + "each car can spawn); parked cars are untouched. Traffic respawns keep their "
+        + "model, so spawn share = population share. Spawn-gap spacing is ignored — it favors no model.";
+    statusEl.textContent = "";
+    render();
+  }
+  dialog.querySelectorAll(".tpm-mode").forEach((btn) =>
+    btn.addEventListener("click", () => setMode(btn.dataset.mode)));
 
   async function open() {
     if (!dialog.open) dialog.showModal();
