@@ -671,6 +671,14 @@ export class InteriorMenu {
         }
         dialog.shop-menu footer { margin-top: 6px; padding-top: 5px; }
       }
+      /* Barber picker docks left so the player mesh stays visible for preview. */
+      dialog.shop-menu[data-shop="barber"] {
+        margin-left: 18px; margin-right: auto;
+        width: min(430px, 92vw);
+      }
+      @media (max-width: 760px) {
+        dialog.shop-menu[data-shop="barber"] { margin-left: auto; margin-right: auto; }
+      }
       .barber-label { font: 800 12px/1.2 ui-monospace, monospace; text-transform: uppercase;
         letter-spacing: 1px; color: #ffbd59; margin: 10px 0 6px; }
       .barber-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
@@ -1025,6 +1033,8 @@ export class InteriorMenu {
   }
 
   renderBarber(line) {
+    this.element.querySelector("footer").textContent =
+      t("Click a style or color · E to confirm · Esc to close");
     this.element.querySelector("strong").textContent = "$" + this.player.money;
     this.element.querySelector("p").textContent = t(line);
     const price = this.items[0]?.[1]?.price ?? 25;
