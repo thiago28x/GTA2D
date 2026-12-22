@@ -83,6 +83,8 @@ import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../share
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
 import { TurnMarkers } from "./turn-markers.js";
+import { WalkingTrail } from "./walking-trail.js";
+import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
@@ -1145,6 +1147,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
 const missionNav = new MissionNav();
 const routeChevron = new RouteChevron();
 const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
+const walkingTrail = new WalkingTrail(renderer.scene, (x, z) =>
+  Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
@@ -5764,6 +5768,9 @@ function tick(now) {
       onFoot: !player.isInVehicle,
     });
     turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" ? cue?.turn : null, player.x, player.z);
+    // The walking trail continues to the pin even after the HUD arrow fades.
+    walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
+      player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
     if (activeShadowMode === "contact") {
       if (interiorState || renderer.mode === "overview") contactShadows.hide();
