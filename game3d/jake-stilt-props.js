@@ -71,3 +71,62 @@ export function buildJakeProp(type,b,{w,d,h}) {
   return true;
 }
 const q=Math.PI/2;
+
+// The house is a salt-weathered sheet-metal shell on timber framing, not a
+// drywall room. Keep rib depth shallow so the cutaway and collision agree.
+export function buildJakeLining(b,{length,y0,y1,face,inward,outer,seed,region}) {
+  const height=y1-y0;
+  const pitch=outer?.132:.205;
+  const count=Math.max(1,Math.round(length/pitch)), step=length/count;
+  const hashed=(i,j)=> {
+    const n=Math.imul(i+1,1597334677)^Math.imul(j+1,3812015801)^seed;
+    return ((n^(n>>>13))>>>0)/4294967295;
+  };
+  const normals=region==="galley"
+    ? ["#829896","#8c9a92","#75908e","#9a9c8c"]
+    : ["#527781","#668b8c","#60828a","#739391"];
+  const patchStart=Math.floor(count*(region==="galley"?.62:.20));
+  const patchSize=Math.max(2,Math.round(count*(region==="galley"?.27:.16)));
+  for(let i=0;i<count;i++){
+    const x=-length/2+(i+.5)*step;
+    const patch=height>.95&&i>=patchStart&&i<patchStart+patchSize;
+    const main=outer?normals[Math.floor(hashed(Math.floor(i/4),4)*normals.length)]
+      : ["#88816a","#8e846a","#9a8e73","#857d67"][Math.floor(hashed(i,11)*4)];
+    b.box(step+.006,height,.018,x,(y0+y1)/2,face,main,{sampleVertices:true});
+    if(patch&&outer) {
+      // A sheet replaced with salvaged zinc, not a heavy rust wash.
+      const patchHeight=region==="galley"?height*.81:height*.51;
+      const bottom=y1-patchHeight-.08;
+      b.box(step+.006,patchHeight,.021,x,bottom+patchHeight/2,face+inward*.011,
+        i%4===0?"#929a8c":"#85928b",{sampleVertices:true});
+      b.box(step+.007,.024,.017,x,bottom,face+inward*.041,"#68726a");
+      if(i===patchStart||i===patchStart+patchSize-1)
+        b.box(.021,patchHeight,.017,x+(i===patchStart?-1:1)*step*.47,bottom+patchHeight/2,face+inward*.038,"#64736f");
+    }
+    const ridge=face+inward*(patch&&outer?.028:.016);
+    if(outer){
+      b.box(step*.20,height,.023,x-step*.31,(y0+y1)/2,ridge,"#355b65",{sampleVertices:true});
+      b.box(step*.29,height,.022,x-step*.06,(y0+y1)/2,ridge+inward*.013,
+        patch?"#a6aaa0":"#8fa9a4",{sampleVertices:true});
+    }else {
+      b.box(.014,height,.013,x-step*.49,(y0+y1)/2,ridge,"#6b6657");
+    }
+    // Small drips under a few fixings, bright screw heads over them.
+    if(height>.95&&outer&&i%5===1){
+      const drip=.054+hashed(i,8)*.144;
+      b.box(.020,drip,.011,x,y1-.13-drip*.5,ridge+inward*.023,hashed(i,2)>.48?"#84664d":"#566b65");
+      b.box(.021,.020,.012,x,y1-.123,ridge+inward*.027,"#4b524b");
+    }
+  }
+  // Exposed rough-sawn sill tie and a few studs interrupt the sheet rhythm.
+  b.box(length,.073,.044,0,y0+.039,face+inward*.025,"#6c5947",{sampleVertices:true});
+  if(height>.95&&outer){
+    const studs=Math.max(1,Math.round(length/1.28));
+    for(let i=0;i<=studs;i++){
+      const x=(i/studs-.5)*Math.max(.05,length-.13);
+      b.box(.070,height,.048,x,(y0+y1)/2,face+inward*.040,"#78624e",{sampleVertices:true});
+      b.box(.020,height-.03,.014,x+.021,(y0+y1)/2,face+inward*.069,"#9d8667");
+    }
+    b.box(length,.069,.075,0,y1-.053,face+inward*.035,"#6c5947",{sampleVertices:true});
+  }
+}

@@ -9,7 +9,7 @@ const q=Math.PI/2, pi=Math.PI;
 const walls=[];
 const wall=(x1,z1,x2,z2,options={})=>walls.push({x1,z1,x2,z2,height:shell.wallHeight,kind:"outer",...options});
 wall(-halfW,-halfD,roomSplit,-halfD);
-wall(roomSplit,-halfD,halfW,-halfD);
+wall(roomSplit,-halfD,halfW,-halfD,{lining:"galley"});
 wall(halfW,-halfD,halfW,halfD,{window:true});
 wall(halfW,halfD,entry.x+.575,halfD,{window:true});
 wall(entry.x+.575,halfD,entry.x-.575,halfD,{entryDoor:true,slider:true});
@@ -19,9 +19,9 @@ wall(-halfW,halfD,-halfW,-halfD,{window:true});
 wall(roomSplit,-halfD,roomSplit,-.73,{kind:"partition",height:1.96});
 wall(roomSplit,.73,roomSplit,halfD,{kind:"partition",height:1.96});
 const floors = [
-  {x:(-halfW+roomSplit)/2,z:0,w:halfW+roomSplit,d:shell.depth,finish:"wood",color:"#b59b74",role:"bedroom",
+  {x:(-halfW+roomSplit)/2,z:0,w:halfW+roomSplit,d:shell.depth,finish:"saltwood",color:"#a1805d",role:"bedroom",
     polygon:[[-halfW,-halfD],[roomSplit,-halfD],[roomSplit,halfD],[-halfW,halfD]]},
-  {x:(roomSplit+halfW)/2,z:0,w:halfW-roomSplit,d:shell.depth,finish:"wood",color:"#c3a47b",role:"living",
+  {x:(roomSplit+halfW)/2,z:0,w:halfW-roomSplit,d:shell.depth,finish:"saltwood",color:"#ad895e",role:"living",
     polygon:[[roomSplit,-halfD],[halfW,-halfD],[halfW,halfD],[roomSplit,halfD]]},
 ];
 const p=(type,x,z,heading=0,overrides={})=>({type,x,z,heading,...overrides});
@@ -42,8 +42,8 @@ const props = [
   p("mediaConsole",-.34,-1.72,0,{w:.88,d:.33}),
   p("floorLamp",.88,1.69,0,{color:"#ffe0a1"}),
   p("tackleRack",2.89,.48,-q),
-  p("artwork",-2.51,-1.92,0,{w:.67,h:.39,y:1.38}),
-  p("boatingBoard",-.29,-1.91,0,{y:1.34}),
+  p("artwork",-2.51,-1.84,0,{w:.67,h:.39,y:1.38}),
+  p("boatingBoard",-.29,-1.85,0,{y:1.34}),
   p("dockCrate",2.66,1.67,pi),
 ];
 const rect=(x,z,halfW,halfD,rotY)=>({x,z,halfW,halfD,rotY,body:{halfW,halfD,offsetZ:0}});
@@ -58,6 +58,6 @@ export const JAKE_STILT_INTERIOR = Object.freeze({
   label:"Jake Blue Stilt · Upstairs", width:shell.width, depth:shell.depth,
   centerX:0, centerZ:0, wallHeight:shell.wallHeight,
   previewElevation:.90,previewAzimuth:.28,style:"jakeStilt", floors,walls,props,colliders,
-  palette:{wall:"#d8e2cc",accent:"#548b8b",wood:"#937254",trim:"#f1e9d2",textile:"#5f9697"},
+  palette:{wall:"#537980",accent:"#64736a",wood:"#806449",trim:"#9a8b6f",textile:"#5f9697"},
   spawn:{x:entry.x,z:halfD-.77,heading:pi},exit:{x:entry.x,z:halfD-.24,radius:.84},
 });
