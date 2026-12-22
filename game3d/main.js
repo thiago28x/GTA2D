@@ -95,7 +95,7 @@ import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
 import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
-import { playNpcVoice } from "./npc-traffic-voice.js";
+import { hasHighNpcVoice, playNpcVoice } from "./npc-traffic-voice.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
 import {
   WEAPONS,
@@ -2974,10 +2974,13 @@ function sfxRainCheer(actors) {
   const visit = interiorState;
   if (!visit || !actors.length || !canPlayNpcVoice() || audioCtx.currentTime < nextNpcVoiceAt) return;
   const distance = actor => Math.hypot(actor.x - player.x, actor.z - player.z);
-  const voices = actors.map(actor => ({ actor, distance: distance(actor) }))
-    .sort((a, b) => a.distance - b.distance).slice(0, 3);
-  // One staggered cheer for the celebration onset, not each bill or combo press.
-  nextNpcVoiceAt = audioCtx.currentTime + .62;
+  const nearby = actors.map(actor => ({ actor, distance: distance(actor) }))
+    .sort((a, b) => a.distance - b.distance);
+  const brightLead = nearby.findIndex(({ actor }) => hasHighNpcVoice(actor.presetId));
+  if (brightLead > 0) nearby.unshift(...nearby.splice(brightLead, 1));
+  const voices = nearby.slice(0, 3);
+  // Accepted throws can land every .28 s; leave room for each crowd burst to finish.
+  nextNpcVoiceAt = audioCtx.currentTime + .76;
   voices.forEach(({ actor }, i) => setTimeout(() => {
     if (interiorState !== visit || pendingInteriorExit || !canPlayNpcVoice()) return;
     playNpcVoice(audioCtx, sfxMaster,

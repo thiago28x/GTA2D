@@ -36,6 +36,10 @@ const CUES = {
     [[.225, .97, 1.41, 1.08, "ee", "eh", "ee"]],
     [[.195, 1.07, 1.36, .99, "ee", "ah", "ee"]],
     [[.246, .97, 1.48, 1.18, "ee", "eh", "ee"]],
+  ], higherPhrases: [
+    [[.199, 1.13, 1.55, 1.31, "ee", "eh", "ee"]],
+    [[.219, 1.09, 1.57, 1.24, "ee", "ah", "ee"]],
+    [[.229, 1.13, 1.63, 1.26, "ee", "eh", "ee"]],
   ] },
   greet: { volume: .106, phrases: [
     [[.079, .94, 1.16, 1.01, "eh", "ee"], [.081, 1.05, 1.15, .92, "oh", "eh"]],
@@ -97,15 +101,20 @@ function buildClip(ctx, phrase, voice) {
   return buffer;
 }
 
+export function hasHighNpcVoice(presetId) {
+  const body = NPC_PRESETS_BY_ID[presetId]?.body;
+  return body === "woman" || body === "glam";
+}
+
 export function playNpcVoice(ctx, output, { cue, npcId, presetId }, distance) {
   if (!ctx || ctx.state !== "running" || !output || !Number.isFinite(distance) ||
       distance >= NPC_TRAFFIC_VOICE_RADIUS || !Object.hasOwn(CUES, cue)) return false;
-  const body = NPC_PRESETS_BY_ID[presetId]?.body;
-  const register = body === "woman" || body === "glam" ? 1 : 0;
+  const register = hasHighNpcVoice(presetId) ? 1 : 0;
   const hash = speakerHash(npcId);
   const index = hash % REGISTERS[register].length;
   const voice = REGISTERS[register][index];
-  const { phrases, volume } = CUES[cue];
+  const { phrases: standardPhrases, higherPhrases, volume } = CUES[cue];
+  const phrases = (register && higherPhrases) || standardPhrases;
   const phraseIndex = ((hash >>> 5) + reactionSequence++) % phrases.length;
   let bank = bankByContext.get(ctx);
   if (!bank) {

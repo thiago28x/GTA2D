@@ -47,21 +47,19 @@ export class InteriorPeople {
 
   celebrateRain(origin, radius = 7.0, duration = 3.2, intensity = 1) {
     const now = this.time ?? 0;
-    const started = [];
+    const reacting = [];
     for (const entry of this.actors) {
       const {actor} = entry;
       const dist = Math.hypot(origin.x-actor.x, origin.z-actor.z);
       if (dist > radius) continue;
       const turn = Math.atan2(origin.x-actor.x, origin.z-actor.z)-actor.heading;
       entry.rainLook = THREE.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-1.15,1.15);
-      if (now >= entry.rainUntil) {
-        entry.rainFrom = now;
-        started.push(actor);
-      }
+      if (now >= entry.rainUntil) entry.rainFrom = now;
+      reacting.push(actor);
       entry.rainUntil = Math.max(entry.rainUntil, now + duration);
       entry.rainPower = Math.max(now < entry.rainUntil ? entry.rainPower : 1, intensity);
     }
-    return started;
+    return reacting;
   }
 
   tick(time) {
