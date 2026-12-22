@@ -19,7 +19,8 @@ Current status of the implemented night-worker NPC mechanics. All simulation run
 | Ambient street lines & female voice cues | Implemented |
 | Floating pixel-art heart particles while interacting (`beckon`) | Implemented |
 | Dawn walk-off (instead of instant vanish when observed) | Implemented |
-| Getting into the car / passenger seat | **Not implemented** |
+| Getting into a supported car as a passenger | Implemented for two Vice Key companions |
+| Persistent relationships and playable dates | Implemented for Kandy and Peaches at Seagrape Diner and Midnight Bar |
 | Cash payment / health boost ("Car Service") | **Not implemented** |
 | Pimp / rival bodyguard or double-cross events | **Not implemented** |
 
@@ -126,7 +127,9 @@ On `vice-key-1.json`, this currently selects **13 spots**: 8 clubs/bars, 1 suspi
 
 ---
 
-## 6. Proposed companion system (not implemented)
+## 6. Companion system
+
+**Implementation:** Kandy (Midnight Bar) and Peaches (Salty Parrot) are the opt-in Vice Key contacts. Stop in an eligible car near a beckon, then press **E** or tap **Invite for a ride**. The first completed ride unlocks diner and bar outings with that contact. Meet inside or drive there together, order for two, talk, and share coffee/a meal or dance/chat. Companion UI and all 153 dialogue alternatives support English, PT-BR and Spanish. House dates, move-in, gifts, and new NPC types are out of scope; home ownership is developed separately.
 
 **Goal:** Go from a curbside wave to a ride, a relationship that survives another night, and a playable date. Build the three mechanics once. Enable them first for a small cast of adult night workers; adult beachgoers and other NPCs can opt in later without new seat, save, or date logic. Keep the current horn, pull-up, heart, reject, ambient, and dawn behaviors for everyone else. This is a social loop, not the unimplemented paid service or a prerequisite for story progress.
 
@@ -178,9 +181,9 @@ Dates are a short, playable social outing inside an existing interior, not a way
 
 **Additional acceptance checks:** the date must feel like the player is actually taking someone out; there is a visible companion, purchase choice, conversation and activity in the room, with a clear result and exit. Check both venues, no-space/blocked anchor fallback, insufficient cash, repeated confirmation, early exit, reconnect and existing story/normal counter transactions. E and touch use the same actions, Esc closes a prompt (not silently discarding an outing), and all prompts work in EN/PT-BR/ES. Do not ship a placeholder venue that just rewards arrival.
 
-### 4. Pre-implementation dependency gate (dev audit, 2026-12-22)
+### 4. Dependency gate for future activities (original dev audit, 2026-12-22)
 
-**Plan only. Before implementing any new companion activity, inspect the current branch for its supporting system, classify it as ready / extension needed / missing, and ask Luana before starting a missing subsystem or changing the agreed scope.** Do not recreate a feature that another branch is implementing. Recheck after merges. The following was confirmed by reading the current dev source; it is not a claim of end-to-end gameplay verification.
+**For future activities. Before implementing any new companion activity, inspect the current branch for its supporting system, classify it as ready / extension needed / missing, and ask Luana before starting a missing subsystem or changing the agreed scope.** Do not recreate a feature that another branch is implementing. Recheck after merges. The following was confirmed by reading the current dev source; it is not a claim of end-to-end gameplay verification.
 
 | Support | Status on dev | Decision |
 | --- | --- | --- |
@@ -195,7 +198,7 @@ Dates are a short, playable social outing inside an existing interior, not a way
 | Property ownership and residential visits | Residential interiors exist (shared/home-interior-plans.js, shared/interiors.js); vehicle ownership exists separately. There is no verified completed home ownership system on dev; Luana is implementing it on another branch. | **Blocked for home dates, move-in, owned-home access, household storage, furnishing and parties.** Do not implement or duplicate home ownership in this work. Wait for the other branch to merge and verify the actual ownership/access/garage/item contracts. Diner/bar dates and rides do not depend on home ownership. |
 | Inventory, owned gifts and collectible placement | Common item catalog exists, but server/services/inventory-service.js is still a TODO for atomic validated grants/consumption. A menu purchase is not the same as durable household inventory. | Do not add gifts, stored personal items or collectible placement until a suitable inventory/ownership contract is confirmed. Food/drink dates consume at the venue and do not need one. |
 
-**Dependency-first release:** Existing diner/bar rooms and commerce make a venue meetup the lowest-risk playable slice; it can use a stable contact, the relationship system and a tiny date session without passenger support. If the user wants rides first as originally planned, build and validate the single passenger slot before linking it to dates. Ask which implementation order is desired before beginning. All house-based features remain deferred until the home branch is ready. Do not change the other branch, schema, runtime, or launch a deployment as part of this planning pass.
+**Dependency-first release:** Diner/bar meetups use existing venues independent of the fitted passenger slot. The current build ships both. All house-based features remain deferred until the home branch is ready.
 
 ### 5. Dialogue variety and fake speech requirements
 
@@ -276,7 +279,7 @@ Dates are a short, playable social outing inside an existing interior, not a way
 
 Use locale keys for **every** new UI string, dialogue variant, memory label, and failure reason. Author English, PT-BR and Spanish in the same change, using the current locale system and preserving placeholders. Persist memory tags, not rendered prose, so contacts can switch language without stale text. Reuse the existing synthetic voice engine for every companion message box line, as specified above; no recorded lines needed.
 
-### Proposed build order and release checks (confirm order before implementation)
+### Build order and release checks
 
 1. **One ride:** two opted-in contacts, a few fitted cars, real boarding/seated pose, a contextual drop-off, and cleanup. Check what the driver and a nearby second player see, especially when two players invite the same NPC and when the vehicle breaks or the driver disconnects.
 2. **Memory:** reconnect, relaunch solo, return the next night, and check that the same NPC remembers the correct player. Verify no double awards on retries, no impact to story NPCs and no permanent penalty on cancellation.

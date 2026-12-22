@@ -146,6 +146,7 @@ export async function interactInside(store, player, message) {
   if (talking) {
     const count = visit.conversations.get(actor.id) || 0;
     visit.conversations.set(actor.id,count+1);
+    if (actor.companion) return fail("UNKNOWN_TRANSACTION");
     const [line, ...remaining] = actor.vendor ? [actor.greeting] : guestLines(visit.type,actor,count);
     return {ok:true, actorId:actor.id, line, remaining};
   }

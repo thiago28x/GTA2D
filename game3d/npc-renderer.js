@@ -1,4 +1,5 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
+import { getCompanionSeat } from "../shared/companions.js";
 import { BOAT_OVERBOARD } from "../shared/boat-takeover.js";
 import { renderNpcOverboard } from "./npc-overboard.js";
 import { isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
@@ -14,6 +15,15 @@ import {
   getSeatedRiderPose,
   isSeatedOpenVehicle,
 } from "./seated-rider.js";
+
+const passengerPoint = new THREE.Vector3();
+function passengerTransform(vehicle) {
+  const seat=getCompanionSeat(vehicle.carId);
+  if(!seat || !vehicle.bodyGroup) return null;
+  vehicle.group.updateMatrixWorld(true);
+  vehicle.bodyGroup.localToWorld(passengerPoint.set(seat.x,seat.y,seat.z));
+  return {position:passengerPoint,heading:vehicle.heading,pitch:-(vehicle.suspension?.pitch||0),roll:-(vehicle.suspension?.roll||0)};
+}
 
 const HEART_COLORS = ["#ff4f8b", "#ff7aa8", "#ff2f73"];
 const HEART_SPAWN_INTERVAL = 0.34;
@@ -222,8 +232,8 @@ export class NpcRenderer {
 
       if (entry.fall && !npc.dead) clearNpcFall(entry);
       const vehicle = npc.inVehicle ? vehiclesById.get(npc.vehicleId) ?? null : null;
-      const seated = vehicle && !overboardVehicleIds.has(vehicle.netId) && isSeatedOpenVehicle(vehicle)
-        ? computeSeatedRiderWorldTransform(vehicle)
+      const seated = vehicle && !overboardVehicleIds.has(vehicle.netId)
+        ? (npc.companionId ? passengerTransform(vehicle) : isSeatedOpenVehicle(vehicle) ? computeSeatedRiderWorldTransform(vehicle) : null)
         : null;
       const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
       entry.seated = Boolean(seated);
@@ -234,7 +244,7 @@ export class NpcRenderer {
           entry.built.group.rotation.order = "YXZ";
           entry.built.group.rotation.set(seated.pitch, seated.heading, seated.roll);
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
-          entry.built.setPose(pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
+          entry.built.setPose(npc.companionId ? "sit_companion" : pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
         } else if (npc.dead) {
           renderNpcFall(entry, npc, floor, now, newlySeen, isOnLandOrBridge(npc.x, npc.z, 0, this.map), this.map);
         } else if (npc.ejection?.variant === BOAT_OVERBOARD) {

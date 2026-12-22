@@ -1,4 +1,5 @@
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
 import { normalizePlayerMesh } from "../data/player-meshes.js";
 import { TRAVIS_CAR_MISSION } from "./wake-up-broke.js";
@@ -158,6 +159,7 @@ export class GameRoom {
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.police = new Police(this);
+    this.companions = createRoomCompanions(this);
     if (this.missions && this.docksidePlaytest?.workshop) {
       const escort = createRoomMissionEscort(this);
       this.missions.stepsAuthority = {
@@ -681,7 +683,9 @@ export class GameRoom {
     resetMovement(player);
     this.grid.remove(player.id);
     player.dirtyCheckpoint = true;
+    this.companions.enter(player, player.interior);
     this._sendInteriorState(player);
+    this.companions.entered(player);
     return { ok: true, type: door.type, doorId: door.doorId };
   }
 
@@ -701,6 +705,7 @@ export class GameRoom {
       return this._interiorResult(player, {action:"exit"}, {ok:false,code:busy ? "RATE_LIMITED" : "TOO_FAR"});
     }
     const anchor = player.interior.returnAnchor;
+    this.companions.exit(player);
     player.interior = null;
     player.x = anchor.x;
     player.z = anchor.z;
@@ -862,6 +867,7 @@ export class GameRoom {
     const car = this.vehicles.get(player.vehicleId);
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
+      this.companions.driverExit(player, car);
       if (car?.retireDepotCab) this.vehicles.removeVehicle(car.netId);
       player.elevY = 0;
       resetMovement(player);
@@ -1183,6 +1189,7 @@ export class GameRoom {
   handleNpcAction(playerId, message) {
     const player = this.players.get(playerId);
     if (!player) return;
+    if (message.action === "companion") return this.companions.handle(player, message);
     if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
 
     this.npcs?.action(player, message);
@@ -1213,6 +1220,7 @@ export class GameRoom {
         if (car.storyVehicleOwner === playerId) this.vehicles.removeVehicle(car.netId);
       }
     }
+    this.companions.detach(player);
     this.police.remove(player);
     this.interactions?.onPlayerLeave(playerId);
     this.players.delete(playerId);
@@ -1338,6 +1346,7 @@ export class GameRoom {
 
     this.combat.step(clampedDt);
     this.police.step(clampedDt);
+    this.companions.step(clampedDt);
     this.interactions?.step();
     for (const player of this.players.values()) if (!player.interior) this.missions?.step(player, clampedDt);
 

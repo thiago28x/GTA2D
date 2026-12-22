@@ -1,4 +1,5 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
+import { companionForSpot, COMPANIONS } from "./companions.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
 import {
@@ -1638,7 +1639,7 @@ export class NpcManager {
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
 
-      if (npc.dispatched) continue;
+      if (npc.dispatched || npc.companionClaim) continue;
       if (npc.routineId === "traffic_driver" ||
           (npc.inVehicle && player?.isEnteringVehicle && npc.vehicleId === player.vehicle?.id)) {
         npc.animPhase += dt * 4;
@@ -1906,7 +1907,7 @@ export class NpcManager {
 
       // Drop any lingering dawn walk-off workers before spawning fresh night shifts.
       for (let i = this.npcs.length - 1; i >= 0; i--) {
-        if (this.npcs[i].nightWorker) {
+        if (this.npcs[i].nightWorker && !this.npcs[i].companionClaim) {
           this.npcById.delete(this.npcs[i].id);
           this.npcs.splice(i, 1);
         }
@@ -1956,9 +1957,14 @@ export class NpcManager {
         colliders: this.colliders,
         sidewalkNodes: this.network.nodes,
       });
+      const reservedNames = Object.values(COMPANIONS).filter(p=>companionForSpot(this.map,p.anchor)).map(p=>p.name);
+      const otherNames = NIGHT_WORKER_NAMES.filter(name=>!reservedNames.includes(name));
+      let otherIndex = 0;
       for (let i = 0; i < spots.length; i++) {
         const spot = spots[i];
-        const presetId = NIGHT_WORKER_PRESET_IDS[i % NIGHT_WORKER_PRESET_IDS.length];
+        const companion = companionForSpot(this.map,spot.sourceId);
+        if (companion && this.npcs.some(n=>n.companionId===companion.id && n.companionClaim)) continue;
+        const presetId = companion?.presetId ?? NIGHT_WORKER_PRESET_IDS[i % NIGHT_WORKER_PRESET_IDS.length];
         const bounds = computeNightWorkerPaceBounds(spot.x, spot.z, spot.heading, this.colliders, this.map);
         const npc = this.spawnNpc({
           presetId,
@@ -1968,7 +1974,8 @@ export class NpcManager {
         });
         npc.heading = spot.heading;
         npc.nightWorker = true;
-        npc.displayName = NIGHT_WORKER_NAMES[i % NIGHT_WORKER_NAMES.length];
+        npc.displayName = companion?.name ?? otherNames[otherIndex++ % otherNames.length];
+        if (companion) npc.companionId = companion.id;
         npc.routineState = {
           homeX: spot.x,
           homeZ: spot.z,
@@ -2005,6 +2012,7 @@ export class NpcManager {
     for (let i = this.npcs.length - 1; i >= 0; i--) {
       const npc = this.npcs[i];
       if (npc.nightWorker) {
+        if (npc.companionClaim) continue;
         const farFromAll =
           activeObservers.length === 0 ||
           activeObservers.every((obs) => dist2D(obs.x, obs.z, npc.x, npc.z) > NIGHT_WORKER_RADII.dawnDespawn);

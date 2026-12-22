@@ -36,7 +36,7 @@ export class Combat {
       list.push({ id: duelFoe.id, type: "player", x: duelFoe.x, z: duelFoe.z, radius: 0.65, ref: duelFoe });
     }
     for (const n of police.people.npcs) {
-      if (!n.dead && !n.dispatched && !n.inVehicle)
+      if (!n.dead && !n.dispatched && !n.companionHidden && !n.inVehicle)
         list.push({ id: n.id, type: "npc", x: n.x, z: n.z, radius: 0.65, ref: n });
     }
     for (const v of vehicles.vehicles.values()) {
@@ -107,7 +107,7 @@ export class Combat {
       this.room.police.report(p, 0, true);
       for (const n of this.room.police.people.npcs) {
         const d = Math.hypot(n.x - p.x, n.z - p.z);
-        if (!n.dead && d > 0 && d < 18 && n.routineId !== "police_patrol") {
+        if (!n.dead && !n.companionClaim && d > 0 && d < 18 && n.routineId !== "police_patrol") {
           if (n.reaction?.type !== "panic" && !n.inVehicle && !n.dispatched &&
               !result.hits.some(hit => hit.ref === n)) {
             this.room.police.trafficVoiceEvents?.queue("alarm", n);

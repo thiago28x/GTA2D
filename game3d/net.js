@@ -448,9 +448,9 @@ export class NetClient {
     return true;
   }
 
-  sendNpcAction(action, npcId) {
+  sendNpcAction(action, npcId, extras = {}) {
     if (!this.isOnline) return false;
-    this.ws.send(encodeMessage({ type: C2S.NPC_ACTION, action, npcId }));
+    this.ws.send(encodeMessage({ type: C2S.NPC_ACTION, action, npcId, ...extras }));
     return true;
   }
 

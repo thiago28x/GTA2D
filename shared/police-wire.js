@@ -11,18 +11,20 @@ export function packPedestrian(n) {
     n.pose, round(n.animPhase), n.routineId === "police_patrol" ? 1 : 0,
     n.dead ? (n.shotDown ? SHOT_DOWN : 1) : 0,
   ];
-  if (n.ejection || n.parked) row.push(n.ejection ?? null);
-  if (n.parked) row.push([round(n.parked.x), round(n.parked.z), round(n.parked.heading), Number(!!n.heavy)]);
+  if (n.ejection || n.parked || n.companionId) row.push(n.ejection ?? null);
+  if (n.parked || n.companionId) row.push(n.parked ? [round(n.parked.x), round(n.parked.z), round(n.parked.heading), Number(!!n.heavy)] : null);
+  if(n.companionId) row.push([n.companionId,n.companionVehicleId ?? null,Number(!!n.companionClaim)]);
   return row;
 }
 
-export function unpackPedestrian([id, x, z, heading, presetId, pose, animPhase, patrol, dead, ejection, parked]) {
+export function unpackPedestrian([id, x, z, heading, presetId, pose, animPhase, patrol, dead, ejection, parked, companion]) {
   return {
     // Retain the visible unit across the snapshot from pursuit to falling body.
     id: typeof id === "string" && id.startsWith("dispatch_") ? id : "town_" + id,
     x, z, heading, presetId, pose, animPhase, ejection,
     dead: !!dead,
     shotDown: dead === SHOT_DOWN,
+    ...(companion ? {wireId:id,companionId:companion[0],vehicleId:companion[1],inVehicle:!!companion[1],companionBusy:!!companion[2]} : {}),
     routineId: patrol ? "police_patrol" : "stroll",
     ...(parked ? { parked: { x: parked[0], z: parked[1], heading: parked[2] }, heavy: !!parked[3] } : {}),
   };

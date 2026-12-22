@@ -15,8 +15,11 @@ export function createNpcChat({ getMeshPortrait } = {}) {
   let lastLine = null;
   let currentNpcId = null;
   let isAmbientBubble = false;
+  let onClose=null;
 
   function hide() {
+    onClose?.();
+    onClose=null;
     bubble.hidden = true;
     bubble.replaceChildren();
     bubble.classList.remove("ambient");
@@ -25,7 +28,9 @@ export function createNpcChat({ getMeshPortrait } = {}) {
     clearTimeout(timer);
   }
 
-  function renderBubble(npc, line, durationMs, ambient) {
+  function renderBubble(npc, line, durationMs, ambient, nextClose=null) {
+    onClose?.();
+    onClose=nextClose;
     currentNpcId = npc.id;
     isAmbientBubble = ambient;
     const label = npc.name || t(npcLabelForPreset(npc.presetId));
@@ -53,10 +58,10 @@ export function createNpcChat({ getMeshPortrait } = {}) {
     return renderBubble(npc, line, 4500, false);
   }
 
-  function showLine(npc, text, durationMs = 3400, ambient = true) {
+  function showLine(npc, text, durationMs = 3400, ambient = true, onHide = null) {
     if (!npc || !text) return false;
     if (ambient && !bubble.hidden && !isAmbientBubble) return false;
-    return renderBubble(npc, text, durationMs, ambient);
+    return renderBubble(npc, text, durationMs, ambient, onHide);
   }
 
   return { talkTo, showLine, hide, get visible() { return !bubble.hidden; } };

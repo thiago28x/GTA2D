@@ -5,6 +5,7 @@ import {
   TALK_RANGE, applyTalk, defaultNpcState, heartsFor, stageFor,
 } from "./npc-relationship.js";
 import { encodeMessage, S2C } from "./protocol.js";
+import { companionProfile,COMPANIONS,COMPANION_REGION } from "./companions.js";
 
 /**
  * Authoritative NPC relationships. The client only *requests* a talk; the
@@ -38,11 +39,12 @@ export class NpcService {
       states: new Map(), // npcId -> relationship state
       ready: false,
       detached: false,
+      companionWrites: new Map(),
     };
     if (this.store?.getNpcStates) {
       try {
         for (const state of await this.store.getNpcStates(player.id)) {
-          if (getNpc(state.npcId)) player.npcs.states.set(state.npcId, state);
+          if (getNpc(state.npcId) || companionProfile(state.npcId)) player.npcs.states.set(state.npcId, state);
         }
       } catch (error) {
         console.warn("[npcs] Could not load NPC state:", error.message);
@@ -74,6 +76,13 @@ export class NpcService {
         z: pos?.z ?? null,
       };
     });
+    if (this.regionId===COMPANION_REGION) for(const card of Object.values(COMPANIONS)) {
+      const state = player.npcs.states.get(card.id);
+      if(!state?.flags?.companionRide) continue;
+      contacts.push({id:card.id,name:card.name,bodyPreset:card.presetId,role:"Companion",tier:1,
+        stage:state.stage,affection:state.affection,trust:state.trust,hearts:heartsFor(state),
+        talkCount:state.talkCount,met:true,lastMemory:null});
+    }
     contacts.sort((a, b) =>
       Number(b.met) - Number(a.met)
       || b.affection - a.affection
@@ -134,7 +143,30 @@ export class NpcService {
     });
   }
 
+  recordCompanion(player,profile,outingId,memory,affection,trust) {
+    if(!player.npcs?.ready || player.npcs.detached) return null;
+    const before=this.stateFor(player,profile.id);
+    if(before.flags?.companionLastOuting===outingId) return null;
+    const state={...before, affection:Math.min(100,before.affection+affection),
+      trust:Math.min(100,before.trust+trust),talkCount:before.talkCount+1,
+      flags:{...before.flags,companionRide:true,companionMemory:memory,
+        companionLastOuting:outingId,companionLastAt:Date.now()}};
+    state.stage=stageFor(state);
+    player.npcs.states.set(profile.id,state);
+    const writes=player.npcs.companionWrites;
+    const write=(writes.get(profile.id) ?? Promise.resolve())
+      .then(()=>this.store?.saveNpcState?.(player.id,state))
+      .catch(error=>console.warn("[companions] Could not save outing:",error.message));
+    writes.set(profile.id,write);
+    write.finally(()=>{ if(writes.get(profile.id)===write) writes.delete(profile.id); });
+    this.publish(player);
+    return {affection:state.affection-before.affection,trust:state.trust-before.trust};
+  }
+
   async detach(player) {
-    if (player.npcs) player.npcs.detached = true;
+    if (player.npcs) {
+      player.npcs.detached = true;
+      await Promise.all(player.npcs.companionWrites?.values() ?? []);
+    }
   }
 }
