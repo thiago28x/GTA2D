@@ -5797,7 +5797,8 @@ function tick(now) {
       azimuth: renderer.azimuth,
       onFoot: !player.isInVehicle,
     });
-    turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" ? cue?.turn : null, player.x, player.z);
+    turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" && cue ? navRoute : null,
+      player.x, player.z, missionNav.cached?.roadStart);
     // The walking trail continues to the pin even after the HUD arrow fades.
     walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
       player.x, player.z);
