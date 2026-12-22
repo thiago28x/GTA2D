@@ -3,7 +3,6 @@ import { REGIONS, getHighestUnlockedRegion } from "./shared/regions.js";
 import { getAutoJoinRegion } from "./shared/auto-join.js";
 import { detectMissionLanguage } from "./game3d/vice-key-mission-i18n.js";
 import { entryTranslator, entryUrl } from "./shared/entry-i18n.js";
-import { REGIONS } from "./shared/regions.js";
 import { createStandaloneUiClickPlayer, installUiClickSounds } from "./game3d/ui-sfx.js";
 
 // Every lobby button and menu clicks, same sounds as in game.
