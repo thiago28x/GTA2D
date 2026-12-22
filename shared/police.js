@@ -4,6 +4,7 @@ import { isPlayerInWater } from "./player-physics.js";
 import { POLICE_SIDEARM_DROP } from "./pickups.js";
 import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
+import { createNpcTrafficVoiceEvents } from "./npc-traffic-voice.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
 import { canMoveTo } from "./vehicle-physics.js";
 import { intersectRayBox } from "./weapons.js";
@@ -171,6 +172,7 @@ export class Police {
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     this.people.spawnBeachPopulation();
+    this.trafficVoiceEvents = createNpcTrafficVoiceEvents(room);
     this.units = [];
     this.fallenResponders = []; // Officer bodies; abandoned cruisers live in the vehicle registry.
     this.random = Math.random;
@@ -814,7 +816,9 @@ export class Police {
     this.people.update(dt, {
       players: [...players.values()],
       trafficVehicles: [...vehicles.vehicles.values()],
+      onNpcDodge: (npc, vehicle) => this.trafficVoiceEvents.queue("near", npc, vehicle),
       onNpcHit: ({ npc, vehicle, killed }) => {
+        this.trafficVoiceEvents.queue("hit", npc, vehicle);
         const p = players.get(vehicle.driverId);
         if (!p) return;
         const officer = npc.routineId === "police_patrol";
@@ -833,6 +837,7 @@ export class Police {
         }
       },
     });
+    this.trafficVoiceEvents.flush();
     for (let i = this.people.npcs.length - 1; i >= 0; i--) {
       const n = this.people.npcs[i];
       if (n.remaining != null && (n.remaining -= dt) <= 0) {

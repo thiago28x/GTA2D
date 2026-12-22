@@ -94,6 +94,8 @@ import { sampleTouchStick } from "./touch-joystick.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
+import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
+import { playNpcTrafficVoice } from "./npc-traffic-voice.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
 import {
   WEAPONS,
@@ -1359,6 +1361,12 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
+    if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
+      if (!interiorState && !pendingInteriorDoor && !isTabInactive() && sfxVolume > 0 && !paintGarage?.active) {
+        playNpcTrafficVoice(audioCtx, sfxMaster, msg, Math.hypot(msg.x - player.x, msg.z - player.z));
+      }
+      return;
+    }
     if (Number.isFinite(msg.money)) { profileMoney = msg.money; updateProfilePanel(); }
     interactionsUI?.onEvent(msg);
   },

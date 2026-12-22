@@ -1321,7 +1321,7 @@ export class NpcManager {
   /**
    * Main simulation tick.
    */
-  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null } = {}) {
+  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null, onNpcDodge = null } = {}) {
     if (!dt || dt <= 0) return;
     const observers = Array.isArray(players) ? players : player ? [player] : [];
 
@@ -1400,7 +1400,7 @@ export class NpcManager {
 
       // 2) Check reactive near-miss dodge for on-foot NPCs
       if (!npc.inVehicle && !npc.reaction) {
-        this._checkVehicleDodge(npc, movingVehicles, dt, ctx);
+        this._checkVehicleDodge(npc, movingVehicles, dt, ctx, onNpcDodge);
       } else if (npc.inVehicle || npc.reaction.type !== "dodge") {
         npc.dodgeAttempt = null;
       }
@@ -1502,7 +1502,7 @@ export class NpcManager {
     return false;
   }
 
-  _checkVehicleDodge(npc, movingVehicles, dt, ctx) {
+  _checkVehicleDodge(npc, movingVehicles, dt, ctx, onNpcDodge) {
     for (const v of movingVehicles) {
       const dx = npc.x - v.x;
       const dz = npc.z - v.z;
@@ -1539,6 +1539,7 @@ export class NpcManager {
         dirX: fwdZ * side,
         dirZ: -fwdX * side,
       };
+      onNpcDodge?.(npc, v);
       return;
     }
     npc.dodgeAttempt = null;

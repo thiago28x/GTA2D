@@ -38,6 +38,7 @@ export async function connectSolo(net, map, regionId) {
       const msg = decodeMessage(raw);
       if (msg.type === S2C.VEHICLE_META) net.onVehicleMeta(msg);
       if (msg.type === S2C.NPC_STATE) net.onNpcState(msg);
+      if (msg.type === S2C.PLAYER_EVENT) net.onPlayerEvent(msg);
       if (msg.type === S2C.INTERIOR_STATE) net.onInteriorState(msg);
       if (msg.type === S2C.INTERIOR_RESULT) net.onInteriorResult(msg);
       if (msg.type === S2C.RESPRAY_RESULT) net.onResprayResult(msg);
