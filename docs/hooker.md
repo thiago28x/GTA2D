@@ -154,11 +154,29 @@ On `vice-key-1.json`, this currently selects **13 spots**: 8 clubs/bars, 1 suspi
 - Small gains come from a completed outing, not from honking or cycling buttons. Store one authoritative completion per outing with ordered writes for that player/contact key so a retry or reconnect cannot double-count or replace newer progress. Cancellation, interruptions, and declined invitations do not erase progress. No offline decay, chores or daily streak.
 - A returning player gets a context line about the last shared activity. Other players' history never affects it. SQL holds finished progress only; in-flight seats and outings stay in the room and are not resumed after reconnect. For the existing solo loopback ([solo.js](../game3d/solo.js)), add a save adapter scoped to the local solo profile to preserve progress across reloads; do not sync solo changes into a live account. Until that adapter is in place, solo progress is session-only.
 
-### 3. Dates without cutscenes
+### 3. Dates inside diners and bars (first release)
 
-- Start with **two authored Vice Key outings**: order at a diner counter and sit at the beach lookout. Build them from the same data shape: venue ID, meeting anchor, interaction prompt, completion condition, and dialogue keys. An invited NPC can ride along in a supported car or meet the player at the venue. For the diner, end the ride at the curb and use a marked table/counter spot inside; don't pathfind the NPC through the street and door or create two copies.
-- On arrival, complete one ordinary activity (order at the counter or sit together at the lookout). The room verifies the correct venue, player and contact, then records progress once and returns both to normal play. Optional date routing must not overwrite or advance story objectives; cancellation clears only the date marker. An unavailable venue offers a different outing or a clean cancellation, not a stuck objective.
-- Later, add a bar booth or sunset meetup by authoring anchors and lines. A yacht date can start with a **docked** boat activity; moving-yacht passenger support waits for safe water boarding/disembarking and a fitted seat. No bespoke cutscene, continuously simulated dating schedule, or cross-island travel in the first release.
+Dates are a short, playable social outing inside an existing interior, not a waypoint that automatically grants affection. Aim for about 30–60 seconds of interaction after arrival, at the player's pace. Ship Seagrape Diner and Midnight Bar first; Salty Parrot and Rusty Anchor can reuse the same bar activity with different anchors and dialogue once checked. Beach/yacht visits are later venue types, not first-release requirements.
+
+**Shared date loop**
+
+1. Invite a contact who has completed a ride and has enough trust. Choose **Diner date** or **Bar date** from the venues she is willing to visit. She can agree, suggest the other venue, or decline. Show the existing route marker without overriding or advancing story objectives; cancellation clears only the date marker.
+2. Arrive together in a supported car, park safely, and enter the actual venue as normal. Alternatively arrange to meet there. On a successful interior transition, move the one companion representation from the outdoor outing to the player's private interior cast, then show her at a checked seat/standing anchor. No outdoor duplicate, long-distance follower AI or NPC pathfinding through doors.
+3. Order something for two at the existing counter, walk to the marked social spot, exchange one short conversation choice, then do the venue-specific activity below. The NPC responds using her personality and previous outing memory. No long branching conversations and no forced cutscene.
+4. **End date** finishes the outing after the agreed activity, with a brief goodbye and private affection/trust result. She can also agree to ride again if a safe passenger seat is available. If the player leaves early, cancels, disconnects or the venue is unavailable, cleanly close the date and release her; no reward for an incomplete outing. No automatic sexual interaction, relationship purchase, or mandatory romance.
+
+| Beat | Diner (Seagrape Diner) | Bar (Midnight Bar) |
+| --- | --- | --- |
+| Order for two | At the counter choose coffee for two ($12) or two meals ($40), using current catalog prices. | Choose two cold beers ($24) or two Rum Runners ($40) at the counter. Other compatible venues can offer their current special/non-alcoholic drink instead. |
+| Spend time together | NPC sits at a selected booth/table anchor. The player walks up and presses E / taps Talk. One dialogue choice: ask about her day, tell a funny story, or flirt. | NPC waits at a booth/counter anchor. Same conversation choice, with bar-specific replies. |
+| Main activity | Press **Share a meal** (or **Have coffee together**) at the spot. Reuse seated/hand-prop poses where suitable; a short exchange and a small shared-food animation or line are enough. No need for a food simulation. | Press **Dance together** at a verified clear floor anchor. NPC plays existing dance loops; player can stop or leave normally. About 8 seconds of dancing followed by her reaction; offer **Keep chatting** at the booth on bars without a suitable dance space. No rhythm game or new dance scoring. |
+| Finish | "That was actually nice." Return to the entrance or conclude at the table. | "Not bad. Nobody called an ambulance." End the date or stay in the bar as normal. |
+
+**Personality without a giant dialogue tree:** Kandy prefers a relaxed meal, attentive conversation and a quiet table; Peaches prefers a lively bar, jokes and dancing. Each choice uses the same three generic response IDs with a small fixed per-contact reaction table (warm/neutral/awkward); a neutral or awkward response is recoverable, not a failed date. A good match gives a modest affection bonus, successful completion builds trust. Paying for expensive drinks does not guarantee a better relationship. Rotate a few localized lines and remember the venue/activity and previous outcome, not a full transcript. No new romance currency, jealousy simulation, hunger/thirst system, daily obligation or persistent NPC schedule.
+
+**Implementation boundary:** [Interior types](../shared/interiors.js) already expose diner/bar counters and menus, [items catalog](../shared/items-catalog.js) owns shop prices, and [interior people](../game3d/interior-people.js) / [dance poses](../game3d/interior-dance.js) already support local casts and dancing. Date venues declare a building ID, allowed menu items, social/optional dance anchors and line keys. Reuse the existing private pocket-interior flow. The date-specific order is a server-validated quote bought once for two, based on the current menu prices; it counts toward the date only after an explicit accepted purchase and must never grant doubled player healing or charge again on retry. Ordinary shopping stays unchanged. If funds are insufficient, offer the cheaper option or cancel before charging; already-served orders aren't refunded. The dialogue and activity require the correct player/contact/interior/anchor; complete only once per outing, no rewards from repeating a button. Keep the temporary progression in the companion coordinator (invited → arrived → ordered → talked → activity → finished/cancelled), store only finished relationship progress, and use a configurable short repeat cooldown rather than a daily chore. No global shared date reservations needed for private interiors; the outdoor contact still has one authoritative claim.
+
+**Additional acceptance checks:** the date must feel like the player is actually taking someone out; there is a visible companion, purchase choice, conversation and activity in the room, with a clear result and exit. Check both venues, no-space/blocked anchor fallback, insufficient cash, repeated confirmation, early exit, reconnect and existing story/normal counter transactions. E and touch use the same actions, Esc closes a prompt (not silently discarding an outing), and all prompts work in EN/PT-BR/ES. Do not ship a placeholder venue that just rewards arrival.
 
 ### Example dialogue and UI copy
 
@@ -173,8 +191,41 @@ On `vice-key-1.json`, this currently selects **13 spots**: 8 clubs/bars, 1 suspi
 | NPC asks for drop-off | Drop me by the diner, would you? | Me deixa perto da lanchonete? | ¿Me dejas cerca del restaurante? |
 | Kandy, goodbye at safe curb | Thanks for the ride. See you around. | Valeu pela carona. A gente se vê. | Gracias por traerme. Nos vemos. |
 | Kandy, greeting after a previous ride | Hey, I remember you. Thanks for the lift last time. | Ei, lembro de você. Valeu pela carona da outra vez. | Oye, me acuerdo de ti. Gracias por llevarme la otra vez. |
-| Peaches, suggests a date | Let’s get fries. The beach can wait. | Bora comer batata frita. A praia pode esperar. | Vamos por unas papas fritas. La playa puede esperar. |
-| NPC, finishing the beach date | Not a bad view. The ocean’s pretty good, too. | Até que a vista é boa. E o mar também é bonito. | Nada mal la vista. El mar también está bonito. |
+| Peaches, suggests a diner date | Let's get something to eat. I skipped dinner. | Bora comer alguma coisa. Pulei o jantar. | Vamos a comer algo. Me salté la cena. |
+| Kandy, at the diner | Finally, somebody who takes me somewhere with chairs. | Finalmente alguém que me leva a um lugar com cadeiras. | Por fin alguien que me lleva a un sitio con sillas. |
+| NPC, after the order | Look at us, almost respectable. | Olha a gente, quase respeitável. | Míranos, casi respetables. |
+| Kandy, warm conversation | You actually listen. That's rare around here. | Você escuta de verdade. Isso é raro por aqui. | De verdad sabes escuchar. Eso es raro por aquí. |
+| Peaches, warm conversation | Okay, you got me. That was funny. | Tá bom, me pegou. Essa foi boa. | Vale, me ganaste. Esa estuvo buena. |
+| NPC, awkward conversation | Wow. Let's pretend you didn't say that. | Nossa. Vamos fingir que você não disse isso. | Vaya. Hagamos como si no hubieras dicho eso. |
+| Peaches, at the bar | Come on. Two left feet are still two feet. | Anda. Dois pés esquerdos ainda são dois pés. | Vamos. Dos pies izquierdos siguen siendo dos pies. |
+| NPC, after dancing | Not bad. Nobody called an ambulance. | Nada mal. Ninguém chamou a ambulância. | Nada mal. Nadie llamó a una ambulancia. |
+| NPC, finishing diner date | That was actually nice. Let's do it again sometime. | Foi bem gostoso, de verdade. Vamos repetir qualquer dia. | La verdad, estuvo muy bien. Repitamos algún día. |
+| NPC, finishing bar date | Next time I'm picking the music. | Da próxima vez eu escolho a música. | La próxima vez elijo yo la música. |
+| NPC, short on cash | Coffee's fine. I'm not here for a five-star review. | Um café tá ótimo. Não vim fazer avaliação de cinco estrelas. | Un café está bien. No vine a poner una reseña de cinco estrellas. |
+| Player action | Diner date | Encontro na lanchonete | Cita en el restaurante |
+| Player action | Bar date | Encontro no bar | Cita en el bar |
+| Order action | Order for two – {price} | Pedir para dois – {price} | Pedir para dos – {price} |
+| Order option | Coffee for two | Café para dois | Café para dos |
+| Order option | Meal for two | Refeição para dois | Comida para dos |
+| Order option | Two cold beers | Duas cervejas geladas | Dos cervezas frías |
+| Order option | Two Rum Runners | Dois Rum Runners | Dos Rum Runners |
+| Player action | Meet at the table | Encontrar na mesa | Reunirse en la mesa |
+| Talk option | Ask about her day | Perguntar como foi o dia dela | Preguntar cómo le fue el día |
+| Talk option | Tell a funny story | Contar uma história engraçada | Contar una historia graciosa |
+| Talk option | Flirt | Paquerar | Coquetear |
+| Activity | Share a meal | Comer juntos | Comer juntos |
+| Activity | Have coffee together | Tomar café juntos | Tomar café juntos |
+| Activity | Dance together | Dançar juntos | Bailar juntos |
+| Activity | Keep chatting | Continuar conversando | Seguir conversando |
+| Player action | End date | Encerrar encontro | Terminar cita |
+| Date result | Great date! | Ótimo encontro! | ¡Gran cita! |
+| Date result | Date complete | Encontro concluído | Cita completada |
+| Date result | Date cancelled | Encontro cancelado | Cita cancelada |
+| Failure reason | Not enough cash | Dinheiro insuficiente | Dinero insuficiente |
+| Failure reason | This venue is unavailable | Este local está indisponível | Este lugar no está disponible |
+| Failure reason | Wait before inviting again | Espere um pouco antes de convidar de novo | Espera un poco antes de volver a invitar |
+| Result | Affection +{amount} | Afeição +{amount} | Afecto +{amount} |
+| Result | Trust +{amount} | Confiança +{amount} | Confianza +{amount} |
 | Player action | Invite for a ride | Convidar pra dar uma volta | Invitar a dar una vuelta |
 | Player action | Ask on a date | Convidar pra um encontro | Invitar a una cita |
 | Player action | End outing | Encerrar o passeio | Terminar la salida |
@@ -187,6 +238,6 @@ Use locale keys for **every** new UI string, dialogue variant, memory label, and
 
 1. **One ride:** two opted-in contacts, a few fitted cars, real boarding/seated pose, a contextual drop-off, and cleanup. Check what the driver and a nearby second player see, especially when two players invite the same NPC and when the vehicle breaks or the driver disconnects.
 2. **Memory:** reconnect, relaunch solo, return the next night, and check that the same NPC remembers the correct player. Verify no double awards on retries, no impact to story NPCs and no permanent penalty on cancellation.
-3. **Two dates:** playable diner and beach outings, with a meetup fallback and simple result. Verify desktop and touch prompts in English, PT-BR and Spanish. Finish this slice before connecting beachgoers or adding venue types.
+3. **Two dates:** playable diner and bar outings, with a meetup fallback, actual order, conversation, and venue-specific activity. Verify desktop and touch prompts in English, PT-BR and Spanish. Finish this slice before connecting beachgoers or adding venue types.
 
 Budget for at most one live outing per player and one rider per supported car. Keep only active outings ticking, choose from authored anchors rather than free-roaming AI, and reuse the existing NPC and vehicle update flow. No background simulation for saved relationships.
