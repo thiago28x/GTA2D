@@ -7,6 +7,8 @@ import {
   VEHICLE_SINK_DURATION,
   canMoveTo,
   stepVehicle,
+  vehicleSteer,
+  vehicleThrottle,
 } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
@@ -227,11 +229,12 @@ export class DrivableVehicle {
     this.prevSpeed = this.speed;
     this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
     const res = stepVehicle(this, input, dt, colliders, this.spec, map);
+    const steer = vehicleSteer(input);
+    const throttle = vehicleThrottle(input);
 
     let damageResult = null;
     if (res.collided && res.impactSpeed > 2.2) {
-      const lateralBias = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
-      this.suspension.triggerImpact(Math.min(2.2, res.impactSpeed / 10), lateralBias * 0.5);
+      this.suspension.triggerImpact(Math.min(2.2, res.impactSpeed / 10), steer * 0.5);
       damageResult = applyImpactDamage(this, res.impactSpeed);
       if (res.impactSpeed >= 4.8) {
         const hasNorm = Math.hypot(res.normalX || 0, res.normalZ || 0) > 0.1;
@@ -246,8 +249,6 @@ export class DrivableVehicle {
       }
     }
 
-    const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
-    const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
     this.suspension.update(dt, {
       speed: this.speed,
       prevSpeed: this.prevSpeed,

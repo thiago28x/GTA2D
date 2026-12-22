@@ -30,8 +30,34 @@ reconcile it before deploying. SSH and GitHub authentication must already work.
 Set `TURBOVICE_DEPLOY_HOST` in PowerShell to override the default SSH host.
 
 ### Deploy latest `main` changes manually
+
+After the release has been pushed to GitHub `main`, connect to the VPS over
+Tailscale using this Mac's authorized SSH key. That public key must already be
+in `/root/.ssh/authorized_keys` on the VPS. Never request or paste a password or
+private key. If SSH reports `Permission denied (publickey,password)`, stop and
+ask Thiago to add this Mac's public key.
+
 ```bash
 ssh root@209.145.62.86 "cd /var/www/turbovice && git pull origin main && bun install && systemctl restart turbovice"
+```
+
+Do not run `git reset` or `git clean` in the VPS checkout; it may contain local
+changes. If `git pull` conflicts or fails, stop and report it without discarding
+those changes.
+
+Wait about 10 seconds for startup, then verify the service, health endpoint,
+and public site:
+
+```bash
+ssh root@209.145.62.86 "systemctl is-active turbovice && curl -s http://127.0.0.1:3003/health"
+curl -s -o /dev/null -w "%{http_code}\n" https://turbovice.online/
+```
+
+Expect `active`, `{"ok":true,...}`, and HTTP `200`. If health is still failing
+after 30 seconds, inspect:
+
+```bash
+ssh root@209.145.62.86 "journalctl -u turbovice --no-pager -n 40"
 ```
 
 > The live Nginx vhost is managed by Certbot (Let's Encrypt). Do **not** copy

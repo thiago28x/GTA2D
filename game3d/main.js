@@ -99,7 +99,7 @@ import { SkyWeatherSystem } from "./sky.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
-import { sampleTouchStick } from "./touch-joystick.js";
+import { sampleTouchStick, touchDriveInput } from "./touch-joystick.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -129,7 +129,7 @@ import { SkidmarkManager } from "./skidmarks.js";
 import { FoamWashVfx } from "./foam-wash-vfx.js";
 import { DamageVfxManager } from "./vfx-damage.js";
 import { NightLighting } from "./night-lights.js";
-import { isNpcDrivenVehicle, isPlayerDrivenVehicle, isTwoWheeler, resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
+import { isNpcDrivenVehicle, isPlayerDrivenVehicle, isTwoWheeler, resolveVehiclePairCollision, vehicleSteer, vehicleThrottle } from "../shared/vehicle-physics.js";
 import {
   applyDirectDamage,
   applyImpactDamage,
@@ -1144,14 +1144,14 @@ const wakeIntro = wakeLayout ? createWakeIntro({
   renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, playerGroup: player.group, profileId: authUser?.id,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
   impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
-  clearInput: () => { for (const key of Object.keys(input)) input[key] = false; },
+  clearInput: clearGameplayInput,
 }) : null;
 const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
   renderer,
   getVehicle: (id) => worldVehicles.get(id),
   getTravis: () => namedNpcBodies.find((body) => body.npcId === "travis-philips"),
   ground: (x, z) => surfaceHeight(x, z, regionMap),
-  clearInput: () => { for (const key of Object.keys(input)) input[key] = false; },
+  clearInput: clearGameplayInput,
 }) : null;
 
 function syncNamedNpcs(now, dt = 0) {
@@ -1924,7 +1924,13 @@ const input = {
   horn: false,
 };
 let touchStickSprinting = false;
+let touchStick = null;
 let touchHelicopterAscending = false;
+
+function clearGameplayInput() {
+  if (isTouchDevice) clearTouchMovement();
+  for (const key of Object.keys(input)) input[key] = false;
+}
 
 function getServiceVehicle() {
   const car = player.isInVehicle ? player.vehicle : null;
@@ -1956,7 +1962,7 @@ const paintGarage = garageLocation ? createPayNSpray({
   sendConfirm: (quoteId, color) => net.sendResprayConfirm(quoteId, color),
   notify: showPickupToast,
   onOpened: () => {
-    for (const key of Object.keys(input)) input[key] = false;
+    clearGameplayInput();
     pointerAim.fireHeld = false;
     sfxHornStop();
   },
@@ -1981,7 +1987,7 @@ const garageUI = createGarageUI({
     updateProfilePanel();
   },
   onOpened: () => {
-    for (const key of Object.keys(input)) input[key] = false;
+    clearGameplayInput();
     pointerAim.fireHeld = false;
     sfxHornStop();
   },
@@ -3237,7 +3243,7 @@ function sfxHornStop() {
 
 // ---- per-frame driving / movement audio ----
 const SFX_GEAR_EDGES = [0, 0.16, 0.34, 0.53, 0.74, 1.01];
-function updateSfx(dt) {
+function updateSfx(dt, controls) {
   if (!audioCtx || !sfxLoops || isTabInactive()) return;
   const now = audioCtx.currentTime;
   const ramp = (param, value, timeConstant = 0.08) => {
@@ -3252,8 +3258,9 @@ function updateSfx(dt) {
     const absSpeed = Math.abs(speed);
     const maxSpeed = vehicle.spec?.maxSpeed || 24;
     const speedNorm = Math.min(1, absSpeed / maxSpeed);
-    const throttle = input.up ? 1 : input.down ? (speed > 0.5 ? 0.25 : 0.85) : 0;
-    const steering = input.left || input.right;
+    const pedal = vehicleThrottle(controls);
+    const throttle = pedal < 0 ? -pedal * (speed > 0.5 ? 0.25 : 0.85) : pedal;
+    const steering = Math.abs(vehicleSteer(controls));
 
     // Per-vehicle-kind voice: cars keep the fake gearbox (RPM climbs inside
     // each gear, drops on shift); bikes/boats/aircraft rev continuously.
@@ -3354,7 +3361,7 @@ function updateSfx(dt) {
       headingRate = Math.abs(dHeading / dt);
     }
     let screech = 0;
-    if (steering && absSpeed > 8.5) screech = Math.min(0.13, ((absSpeed - 8.5) / 15) * 0.13);
+    if (steering && absSpeed > 8.5) screech = steering * Math.min(0.13, ((absSpeed - 8.5) / 15) * 0.13);
     if (headingRate > 1.25 && absSpeed > 8) screech = Math.max(screech, 0.11);
     // (Handbrake-held skid is the dedicated handbrake loop below, not this.)
     screech *= profile.screechScale || 0;
@@ -4087,6 +4094,7 @@ function setTouchJoystick(clientX, clientY) {
   );
   mobileStickKnob.style.transform =
     `translate(-50%, -50%) translate(${stick.dx}px, ${stick.dy}px)`;
+  touchStick = stick;
   touchStickSprinting = !player.isInVehicle && stick.sprint;
   mobileStick.classList.toggle("is-sprinting", touchStickSprinting);
   input.left = stick.left;
@@ -4097,6 +4105,7 @@ function setTouchJoystick(clientX, clientY) {
 
 function resetTouchJoystick() {
   activeStickPointer = null;
+  touchStick = null;
   touchStickSprinting = false;
   input.up = input.down = input.left = input.right = false;
   mobileStick.classList.remove("is-sprinting");
@@ -4109,6 +4118,9 @@ function clearTouchMovement() {
 }
 
 if (isTouchDevice) {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearTouchMovement();
+  });
   window.addEventListener("resize", () => {
     if (document.body.classList.contains("mobile-portrait-blocked")) clearTouchMovement();
   });
@@ -4883,7 +4895,7 @@ function tick(now) {
   const footControls = !activeVehicle && touchStickSprinting ? { ...input, sprint: true } : input;
   const vehicleControls = activeVehicle?.carId === "helicopter" && touchHelicopterAscending
     ? { ...input, sprint: true }
-    : input;
+    : activeVehicle ? touchDriveInput(input, touchStick, activeVehicle.spec) : input;
   const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
@@ -4966,7 +4978,7 @@ function tick(now) {
 
   // Record dual rear-tire skidmarks for the driven vehicle
   if (activeVehicle) {
-    skidmarks.recordVehicle(activeVehicle, input, dt);
+    skidmarks.recordVehicle(activeVehicle, activeInput, dt);
   }
   skidmarks.update(dt);
 
@@ -5010,7 +5022,7 @@ function tick(now) {
   if (interiorState?.cast && !pendingInteriorExit) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
-  const playerState = player.update(movementDt, footInput, {
+  const playerState = player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
     azimuth: renderer.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
     vehicles: interiorState ? [] : worldVehicles.list,
@@ -5266,7 +5278,7 @@ function tick(now) {
     isMelee: isMeleeWeapon(loadout.selected),
   });
 
-  updateSfx(dt);
+  updateSfx(dt, activeInput);
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();
   let expX = 0;
@@ -5328,7 +5340,7 @@ function tick(now) {
     worldTime: timeState.worldTime,
     camera: renderer.camera,
     player,
-    input,
+    input: activeInput,
     vehicles: worldVehicles.list,
     isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
     wantedStars: policeView.wantedStars,

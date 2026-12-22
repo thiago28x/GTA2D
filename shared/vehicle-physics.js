@@ -29,6 +29,14 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+export function vehicleThrottle(input) {
+  return input?.throttle ?? ((input?.up ? 1 : 0) - (input?.down ? 1 : 0));
+}
+
+export function vehicleSteer(input) {
+  return input?.steer ?? ((input?.left ? 1 : 0) - (input?.right ? 1 : 0));
+}
+
 function shortestAngle(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
@@ -295,7 +303,7 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
     // parked truck and a wall). Use a bounded, deterministic tangent move.
     const tx = -nz;
     const tz = nx;
-    const steer = (escapeInput?.left ? 1 : 0) - (escapeInput?.right ? 1 : 0);
+    const steer = Math.sign(vehicleSteer(escapeInput));
     const forwardAlongTangent = Math.sin(a.heading || 0) * tx + Math.cos(a.heading || 0) * tz;
     const tangentSign = steer || (forwardAlongTangent < 0 ? 1 : -1);
     const tangentDistance = Math.min(2.5, Math.sqrt(Math.max(0, minDist * minDist - dist * dist)) + 0.04);
@@ -438,8 +446,8 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   const sinking = Boolean(state.sinking || state.state === "sinking");
   const startSpeed = state.speed;
   const startHeading = state.heading;
-  const throttle = sinking ? 0 : (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
-  const steer = sinking ? 0 : (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+  const throttle = sinking ? 0 : vehicleThrottle(input);
+  const steer = sinking ? 0 : vehicleSteer(input);
 
   const effectiveMaxSpeed = (spec.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * speedMult;
   const effectiveReverse = (spec.reverseMax ?? DEFAULT_VEHICLE_SPEC.reverseMax) * Math.max(0.4, speedMult);
@@ -447,12 +455,18 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   const brakeDecel = spec.brakeDecel ?? DEFAULT_VEHICLE_SPEC.brakeDecel;
   const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
   const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
+  // Partial stick travel lets the driver hold a slow speed indefinitely.
+  // Easing back coasts toward that speed without snapping or braking.
+  const targetSpeed = throttle >= 0 ? throttle * effectiveMaxSpeed : -throttle * effectiveReverse;
+  const reachedTarget = throttle > 0 ? state.speed >= targetSpeed : state.speed <= targetSpeed;
 
   if (sinking) {
     // High water drag slows the sinking car down quickly
     const waterDecay = Math.exp(-3.6 * clampedDt);
     state.speed *= waterDecay;
     if (Math.abs(state.speed) < 0.05) state.speed = 0;
+  } else if (throttle === 0 || (Math.abs(throttle) < 1 && reachedTarget)) {
+    state.speed += clamp(targetSpeed - state.speed, -drag * clampedDt, drag * clampedDt);
   } else if (throttle > 0) {
     // Accel tapers as speed approaches top speed (launch stays punchy,
     // the last stretch takes a while — no more 0-to-top in one second).
@@ -465,16 +479,17 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
         : VEHICLE_ACCEL_TAPER;
       const k = Math.sqrt(taper);
       const u = Math.min(0.999, (state.speed * k) / effectiveMaxSpeed);
-      const next = Math.atanh(u) + (accel * k * clampedDt) / effectiveMaxSpeed;
+      const next = Math.atanh(u) + (throttle * accel * k * clampedDt) / effectiveMaxSpeed;
       state.speed = (effectiveMaxSpeed / k) * Math.tanh(next);
     } else {
-      state.speed += accel * clampedDt;
+      state.speed += throttle * accel * clampedDt;
     }
-  } else if (throttle < 0) {
-    state.speed -= (state.speed > 0 ? brakeDecel : accel * 0.72) * clampedDt;
+    if (throttle < 1) state.speed = Math.min(state.speed, targetSpeed);
   } else {
-    const sign = Math.sign(state.speed);
-    state.speed -= sign * Math.min(Math.abs(state.speed), drag * clampedDt);
+    const pressure = -throttle;
+    const decel = state.speed > 0 ? drag + (brakeDecel - drag) * pressure : accel * 0.72 * pressure;
+    state.speed -= decel * clampedDt;
+    if (pressure < 1) state.speed = Math.max(targetSpeed, state.speed);
   }
 
   if (!sinking && input?.brake) {
@@ -490,7 +505,12 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     const speedFactor = Math.min(1, Math.abs(midSpeed) / 5.2);
     const driftBoost = input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1.0;
     const dir = midSpeed >= 0 ? 1 : -1;
-    state.heading += steer * turnRate * speedFactor * driftBoost * dir * clampedDt;
+    // Soften small analog corrections at speed while keeping hard turns
+    // available. Keyboard and handbrake turns retain their full range.
+    const fast = clamp((Math.abs(midSpeed) - 7) / 18, 0, 1);
+    const sensitivity = input?.steer != null && !input.brake
+      ? 1 - fast * (0.50 - 0.30 * Math.abs(steer)) : 1;
+    state.heading += steer * sensitivity * turnRate * speedFactor * driftBoost * dir * clampedDt;
   }
 
   // Bike tumble/bounce/spin integration
