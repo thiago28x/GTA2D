@@ -9,6 +9,10 @@ import {
   stepVehicle,
   vehicleSteer,
   vehicleThrottle,
+  canVehicleWheelie,
+  hasLaunchWheelie,
+  isMotorbike,
+  detectMotorbikeLaunch,
 } from "../shared/vehicle-physics.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
@@ -136,6 +140,9 @@ export class DrivableVehicle {
     this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
 
     this.suspension = new VehicleSuspension(catalogSpec.suspension);
+    if (canVehicleWheelie(this)) {
+      this.suspension.setWheeliePivotFromWheels(this.wheels);
+    }
     this.yachtWakeSpec = getYacht(carId);
     this.yachtWake = null;
     this.syncTransform();
@@ -281,7 +288,21 @@ export class DrivableVehicle {
       steer,
       throttle,
       brake: Boolean(input?.brake),
+      // Bike tricks from cars.html: Shift wheelie, Ninja launch pop,
+      // stoppie on hard braking.
+      wheelie: Boolean(input?.sprint) && canVehicleWheelie(this),
+      launchWheelie: hasLaunchWheelie(this),
+      stoppie: canVehicleWheelie(this),
     });
+    const exhaustLaunch = isMotorbike(this)
+      ? detectMotorbikeLaunch(this, {
+          speed: this.speed,
+          prevSpeed: this.prevSpeed,
+          throttle,
+          brake: Boolean(input?.brake),
+          dt,
+        })
+      : null;
     this.suspension.applyToMesh(this.bodyGroup, "x");
     if (this.carId === "helicopter" && this.bodyGroup) {
       // Nose drops under pitch input / forward speed, body banks into yaw.
@@ -319,7 +340,7 @@ export class DrivableVehicle {
     }
 
     this.syncTransform();
-    return { ...res, damageResult };
+    return { ...res, damageResult, exhaustLaunch };
   }
 
   startSinking() {

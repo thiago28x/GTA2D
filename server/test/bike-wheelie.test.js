@@ -194,3 +194,27 @@ test("VehicleSuspension lifts rear axle in a stoppie on sudden stop, keeps front
   }
   expect(susp.stoppie).toBe(0);
 });
+
+test("stepVehicle reduces steering authority during a Shift wheelie (game + server)", async () => {
+  const { stepVehicle } = await import("../../shared/vehicle-physics.js");
+  const spec = VEHICLE_SPECS.sportBike;
+  const run = (input) => {
+    const state = { x: 0, z: 0, heading: 0, speed: 12 };
+    for (let i = 0; i < 30; i++) stepVehicle(state, input, 1 / 60, [], spec, null);
+    return state.heading;
+  };
+  const normal = run({ up: true, left: true });
+  const wheelie = run({ up: true, left: true, sprint: true });
+  expect(normal).toBeGreaterThan(0.1);
+  expect(wheelie).toBeGreaterThan(0);
+  expect(wheelie).toBeLessThan(normal * 0.85);
+  // Sprint in a car does nothing to steering.
+  const carSpec = VEHICLE_SPECS.redHatchback;
+  const carRun = (input) => {
+    const state = { x: 0, z: 0, heading: 0, speed: 12 };
+    for (let i = 0; i < 30; i++) stepVehicle(state, input, 1 / 60, [], carSpec, null);
+    return state.heading;
+  };
+  expect(carRun({ up: true, left: true, sprint: true }))
+    .toBeCloseTo(carRun({ up: true, left: true }), 10);
+});

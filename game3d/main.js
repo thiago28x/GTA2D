@@ -5292,6 +5292,8 @@ function tick(now) {
     try {
       for (let left = movementDt; left > 1e-9; left -= step) {
         const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
+        if (result.exhaustLaunch === "burst") damageVfx.triggerExhaustLaunch(activeVehicle, 6);
+        else if (result.exhaustLaunch === "trail") damageVfx.triggerExhaustLaunch(activeVehicle, 2);
         predictVehicleContacts(activeVehicle, simVehicles, activeInput);
         if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
         if (result.crashed) {
