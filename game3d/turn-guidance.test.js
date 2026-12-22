@@ -4,7 +4,7 @@ import { TurnGuidance } from "./turn-guidance.js";
 
 const approach = (z, exit = 50) => [[0, z], [0, 0], [exit, 0]];
 
-test("previews the first turn four seconds out and holds it under braking", () => {
+test("previews four seconds ahead on a straight and releases a distant turn after slowing", () => {
   const nav = new TurnGuidance();
   const route = approach(100);
   expect(nav.update(route, 0, 0, 100, 20, false, 0).turn).toBeNull();
@@ -12,8 +12,37 @@ test("previews the first turn four seconds out and holds it under braking", () =
   expect(cue.turn.outX).toBe(1);
   expect(cue.now).toBe(false);
   expect(nav.update(route, 0, 0, 98, 25, false, 0).distance).toBe(98);
-  expect(nav.update(approach(65), 0, 0, 65, 6, false, 0).turn).toBe(cue.turn);
+  expect(nav.update(approach(65), 0, 0, 65, 16, false, 0).turn).toBe(cue.turn);
+  expect(nav.update(approach(65), 0, 0, 65, 6, false, 0).turn).toBeNull();
+  expect(nav.update(approach(28), 0, 0, 28, 10, false, 0).turn).not.toBeNull();
+  expect(nav.update(approach(28), 0, 0, 28, 0, false, 0).turn).toBeNull();
+  expect(nav.update(approach(11), 0, 0, 11, 0, false, 0).turn.outX).toBe(1);
   expect(nav.update(approach(5), 0, 0, 5, 6, false, 0).now).toBe(true);
+});
+
+test("follows the left bend before previewing a right turn, even at speed", () => {
+  const route = [[0, 0], [0, -4], [-1, -8], [-3, -12], [-6, -15],
+    [-10, -17], [-14, -18], [-24, -18], [-24, -35]];
+  for (const speed of [0, 15, 25]) {
+    const nav = new TurnGuidance();
+    const bend = nav.update(route, 0, 0, 0, speed, false, 0);
+    expect(bend.turn).toBeNull();
+    expect(bend.angle).toBeLessThan(-0.1);
+    const aligned = nav.update(route.slice(6), 0, -14, -18, speed, false, Math.PI / 2);
+    expect(aligned.turn.outZ).toBe(-1);
+    expect(aligned.now).toBe(false);
+    const corner = nav.update([[-21, -18], ...route.slice(7)], 0, -21, -18, speed, false, Math.PI / 2);
+    expect(corner.now).toBe(true);
+    expect(corner.angle).toBeCloseTo(Math.PI / 2);
+  }
+});
+
+test("an intervening S-bend takes priority even when the junction faces the same way", () => {
+  const route = [[0, 0], [0, -4], [2, -8], [2, -12], [0, -16], [0, -24], [20, -24]];
+  const nav = new TurnGuidance();
+  const cue = nav.update(route, 0, 0, 0, 20, false, 0);
+  expect(cue.turn).toBeNull();
+  expect(cue.angle).toBeGreaterThan(0);
 });
 
 test("announces a real corner and ignores the snap to the road, including on a replan", () => {

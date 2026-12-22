@@ -1,5 +1,6 @@
 const MAX_PREVIEW = 170;
 const TURN_COS = Math.cos(35 * Math.PI / 180);
+const APPROACH_COS = Math.cos(20 * Math.PI / 180);
 
 // A T junction can have a sub-meter connector at a different angle from
 // the street itself. Aim along the first few meters of the exit instead.
@@ -22,8 +23,9 @@ function exitDirection(route, i) {
 // near end once per rebuild, never search the whole island route per frame.
 function readRoad(route, start, onFoot) {
   const origin = route[start];
-  const aim = onFoot ? 8 : 18;
+  const aim = onFoot ? 8 : 12;
   let target = route.at(-1), distance = 0, turn = null;
+  let straightApproach = true;
   let inX, inZ, firstX = 0, firstZ = 0;
   for (let i = start; i + 1 < route.length && distance <= MAX_PREVIEW + 3; i++) {
     const [x, z] = route[i];
@@ -42,6 +44,9 @@ function readRoad(route, start, onFoot) {
         break;
       }
     }
+    // Compare every approach segment with the initial heading. Checking
+    // only the junction's bearing misses S-bends that straighten out again.
+    if (firstX * outX + firstZ * outZ < APPROACH_COS) straightApproach = false;
     if (distance < aim && distance + length >= aim) {
       target = [x + outX * (aim - distance), z + outZ * (aim - distance)];
     }
@@ -49,7 +54,7 @@ function readRoad(route, start, onFoot) {
     inX = outX;
     inZ = outZ;
   }
-  return { origin, firstX, firstZ, target, distance, turn };
+  return { origin, firstX, firstZ, target, distance, turn, straightApproach };
 }
 
 export class TurnGuidance {
@@ -69,7 +74,7 @@ export class TurnGuidance {
       this.onFoot = onFoot;
       this.road = readRoad(route, roadStart, onFoot);
     }
-    const { origin, firstX, firstZ, target, distance, turn } = this.road;
+    const { origin, firstX, firstZ, target, distance, turn, straightApproach } = this.road;
     const dx = x - origin[0], dz = z - origin[1];
     const along = dx * firstX + dz * firstZ;
     const lateral = Math.abs(dx * firstZ - dz * firstX);
@@ -79,7 +84,7 @@ export class TurnGuidance {
       return null;
     }
 
-    const preview = onFoot ? 15 : Math.min(MAX_PREVIEW, Math.max(30, speed * 4));
+    const preview = onFoot ? 15 : Math.min(MAX_PREVIEW, Math.max(12, speed * 4));
     const nowAt = onFoot ? 2 : Math.max(5, Math.min(10, speed * 0.35));
     const facing = -Math.sin(azimuth) * firstX - Math.cos(azimuth) * firstZ;
     let active = null, now = false;
@@ -95,13 +100,13 @@ export class TurnGuidance {
         now = true;
       }
     }
-    if (!active && turn && lateral < 7 && facing > 0.5) {
+    if (!active && turn && straightApproach && lateral < 7 && facing > 0.5) {
       const same = !!this.lock && Math.hypot(turn.x - this.lock.x, turn.z - this.lock.z) < 0.5 &&
         turn.outX * this.lock.outX + turn.outZ * this.lock.outZ > 0.95;
-      // Braking should not make an already announced turn disappear.
-      if (ahead <= preview || (same && ahead <= this.announcedAt + 6)) {
+      // A small margin prevents flicker under light braking. A driver who
+      // slows or stops well before the junction needs steering guidance again.
+      if (ahead <= preview + (same ? 4 : 0)) {
         active = same ? this.lock : turn;
-        this.announcedAt = same ? Math.min(this.announcedAt, ahead) : ahead;
         now = ahead <= nowAt || (same && this.now && ahead <= nowAt + 2);
       }
     }
