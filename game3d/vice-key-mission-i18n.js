@@ -2,7 +2,7 @@ import { VICE_KEY_MISSION_COPY } from "./vice-key-mission-copy.js";
 
 // Match the existing landing-page locale precedence, including its saved setting.
 export function detectMissionLanguage({ search, saved, browser = [], server } = {}) {
-  const normalize = (value) => /^(pt|es|en)(?:[-_]|$)/i.exec(value ?? "")?.[1].toLowerCase();
+  const normalize = (value) => /^(pt|es|it|en)(?:[-_]|$)/i.exec(value ?? "")?.[1].toLowerCase();
   const explicit = normalize(new URLSearchParams(search).get("lang")) || normalize(saved);
   if (explicit) return explicit;
   const browserHit = browser.map(normalize).find(Boolean);
@@ -30,10 +30,10 @@ const vars = { cash: String.raw`([$][\d,.]+)`, number: String.raw`(\d+)`, car: "
 function escapeRegex(text) {
   return text.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
 }
-for (const [english, pt, es] of VICE_KEY_MISSION_COPY) {
+for (const [english, pt, es, it] of VICE_KEY_MISSION_COPY) {
   const matches = [...english.matchAll(token)];
   if (!matches.length) {
-    known.set(english, { pt, es });
+    known.set(english, { pt, es, it });
     continue;
   }
   let pattern = "^", offset = 0;
@@ -42,11 +42,11 @@ for (const [english, pt, es] of VICE_KEY_MISSION_COPY) {
     offset = match.index + match[0].length;
   }
   pattern += escapeRegex(english.slice(offset)) + "$";
-  templates.push({ regex: new RegExp(pattern), keys: matches.map(m => m[1]), pt, es });
+  templates.push({ regex: new RegExp(pattern), keys: matches.map(m => m[1]), pt, es, it });
 }
 
 export function viceKeyText(english, locale = language) {
-  if ((locale !== "pt" && locale !== "es") || typeof english !== "string") return english;
+  if ((locale !== "pt" && locale !== "es" && locale !== "it") || typeof english !== "string") return english;
   const exact = known.get(english);
   if (exact) return exact[locale];
   for (const template of templates) {

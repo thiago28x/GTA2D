@@ -13,8 +13,10 @@ test("countdown and moving target snapshots do not reopen dismissed objective no
   expect(missionNoticeKey(null, null, "")).toBeNull();
 });
 
-test("the mission shortcut and menu heading are available in PT-BR and ES", () => {
+test("the mission shortcut and menu heading are available in PT-BR, ES and IT", () => {
   expect(viceKeyText("Current mission", "pt")).toBe("Missão atual");
   expect(viceKeyText("Current mission", "es")).toBe("Misión actual");
   expect(viceKeyText("Missions", "pt")).toBe("Missões");
+  expect(viceKeyText("Current mission", "it")).toBe("Missione attuale");
+  expect(viceKeyText("Missions", "it")).toBe("Missioni");
 });

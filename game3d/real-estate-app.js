@@ -2,31 +2,31 @@ import { gameText } from "./game-ui-locale.js";
 import { HOME_LISTINGS, HOME_LISTING_TYPES, findHomeListings, homeListingImage } from "../shared/home-listings.js";
 
 const copy = {
-  search: ["Search homes, features or islands", "Buscar casas, detalhes ou ilhas", "Buscar casas, detalles o islas"],
-  all: ["All home types", "Todos os tipos", "Todos los tipos"],
-  trailer: ["Manufactured & RV", "Pré-fabricadas e trailers", "Prefabricadas y caravanas"],
-  stilt: ["Raised & coastal", "Elevadas e litorâneas", "Elevadas y costeras"],
-  family: ["Single-family & duplex", "Casas e dúplex", "Casas y dúplex"],
-  rich: ["Luxury estates", "Propriedades de luxo", "Propiedades de lujo"],
-  sort: ["Sort by price", "Ordenar por preço", "Ordenar por precio"],
-  type: ["Home type", "Tipo de imóvel", "Tipo de vivienda"],
-  featured: ["Featured", "Destaques", "Destacadas"],
-  asc: ["Lowest price", "Menor preço", "Menor precio"],
-  desc: ["Highest price", "Maior preço", "Mayor precio"],
-  hide: ["No homes match these filters.", "Nenhum imóvel corresponde aos filtros.", "Ninguna vivienda coincide con los filtros."],
-  empty: ["No saved homes yet.", "Você ainda não salvou imóveis.", "Aún no has guardado viviendas."],
-  saved: ["Saved", "Salvos", "Guardados"], save: ["Save home", "Salvar imóvel", "Guardar vivienda"],
-  unsave: ["Remove saved home", "Remover dos salvos", "Quitar de guardados"],
-  forSale: ["For sale", "À venda", "En venta"],
-  browse: ["Catalog only · Buying is not available", "Só catálogo · Compra indisponível", "Solo catálogo · Compra no disponible"],
-  back: ["Back to listings", "Voltar aos imóveis", "Volver a las viviendas"],
-  asking: ["Asking price", "Preço pedido", "Precio de oferta"],
-  model: ["Model listing", "Modelo de imóvel", "Modelo de vivienda"],
-  results: ["homes", "imóveis", "viviendas"],
+  search: ["Search homes, features or islands", "Buscar casas, detalhes ou ilhas", "Buscar casas, detalles o islas", "Cerca case, caratteristiche o isole"],
+  all: ["All home types", "Todos os tipos", "Todos los tipos", "Tutti i tipi di casa"],
+  trailer: ["Manufactured & RV", "Pré-fabricadas e trailers", "Prefabricadas y caravanas", "Prefabbricate e camper"],
+  stilt: ["Raised & coastal", "Elevadas e litorâneas", "Elevadas y costeras", "Rialzate e costiere"],
+  family: ["Single-family & duplex", "Casas e dúplex", "Casas y dúplex", "Unifamiliari e bifamiliari"],
+  rich: ["Luxury estates", "Propriedades de luxo", "Propiedades de lujo", "Proprietà di lusso"],
+  sort: ["Sort by price", "Ordenar por preço", "Ordenar por precio", "Ordina per prezzo"],
+  type: ["Home type", "Tipo de imóvel", "Tipo de vivienda", "Tipo di casa"],
+  featured: ["Featured", "Destaques", "Destacadas", "In evidenza"],
+  asc: ["Lowest price", "Menor preço", "Menor precio", "Prezzo più basso"],
+  desc: ["Highest price", "Maior preço", "Mayor precio", "Prezzo più alto"],
+  hide: ["No homes match these filters.", "Nenhum imóvel corresponde aos filtros.", "Ninguna vivienda coincide con los filtros.", "Nessuna casa corrisponde a questi filtri."],
+  empty: ["No saved homes yet.", "Você ainda não salvou imóveis.", "Aún no has guardado viviendas.", "Non hai ancora salvato nessuna casa."],
+  saved: ["Saved", "Salvos", "Guardados", "Salvate"], save: ["Save home", "Salvar imóvel", "Guardar vivienda", "Salva casa"],
+  unsave: ["Remove saved home", "Remover dos salvos", "Quitar de guardados", "Rimuovi dalle salvate"],
+  forSale: ["For sale", "À venda", "En venta", "In vendita"],
+  browse: ["Catalog only · Buying is not available", "Só catálogo · Compra indisponível", "Solo catálogo · Compra no disponible", "Solo catalogo · Acquisto non disponibile"],
+  back: ["Back to listings", "Voltar aos imóveis", "Volver a las viviendas", "Torna agli annunci"],
+  asking: ["Asking price", "Preço pedido", "Precio de oferta", "Prezzo richiesto"],
+  model: ["Model listing", "Modelo de imóvel", "Modelo de vivienda", "Annuncio modello"],
+  results: ["homes", "imóveis", "viviendas", "case"],
 };
 
 export function createRealEstateApp({ locale, profileId, el, button, icon }) {
-  const index = locale === "pt" ? 1 : locale === "es" ? 2 : 0;
+  const index = locale === "pt" ? 1 : locale === "es" ? 2 : locale === "it" ? 3 : 0;
   const t = (key) => copy[key][index];
   const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const storage = "tv-vice-homes-saved-v1:" + (profileId ?? "local");

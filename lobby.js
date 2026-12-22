@@ -16,7 +16,7 @@ function getLastPlayedRegionId() {
 }
 
 const LANGUAGE_STORAGE_KEY = "turboViceLang.v2";
-const LOCALE = { en: "en", pt: "pt-BR", es: "es" };
+const LOCALE = { en: "en", pt: "pt-BR", es: "es", it: "it-IT" };
 const COPY = {
   en: {
     rewardAdded: "Daily reward added", nextReward: "Next reward at {time}", heatBalance: "Balance",
@@ -62,6 +62,21 @@ const COPY = {
     offline: "No se pudo conectar con el servidor de la sala. Inténtalo de nuevo.", leaveFail: "No se pudo salir de la cola. Inténtalo de nuevo.",
     expired: "La sesión caducó. Vuelve a iniciar sesión.", login: "Inicia sesión para jugar.", requestFail: "Error en la solicitud de la sala.",
     anotherTab: "La sala se abrió en otra pestaña. Actualiza esta página para conectarte de nuevo.",
+  },
+  it: {
+    rewardAdded: "Ricompensa giornaliera ricevuta", nextReward: "Prossima ricompensa alle {time}", heatBalance: "Saldo",
+    title: "Turbo Vice — Lobby delle isole e coda automatica", language: "Lingua", feature: "💡 Richieste di funzionalità", logout: "Esci",
+    dismiss: "Chiudi", progression: "Progressione in 10 isole", selectIsland: "Scegli la tua isola", loading: "Caricamento delle isole…",
+    loadingList: "Caricamento delle isole disponibili…", autoQueue: "Coda automatica in diretta", island: "Isola", queued: "In coda",
+    position: "Posizione in coda", wait: "Attesa stimata", cancelQueue: "Annulla coda", dispatch: "Accesso a isole e stanze",
+    driver: "Pilota", level: "Lv", healthy: "Normale", elevated: "Affollato", saturated: "Saturo", critical: "Critico",
+    connecting: "Connessione", health: "{players} giocatori · {rooms} stanze", open: "{unlocked} di {total} isole aperte sbloccate",
+    none: "Al momento nessuna isola è attiva.", last: "Ultima partita", story: "Storia", online: "{count} online",
+    joining: "Ingresso…", play: "Gioca", playIsland: "Gioca su {name}", finish: "Completa Vice Key", locked: "Bloccata",
+    queuePosition: "#{position} di {total}", queueWait: "In attesa di un posto nella stanza…", joinFail: "Impossibile entrare nell'isola.",
+    offline: "Impossibile raggiungere il server della lobby. Riprova.", leaveFail: "Impossibile uscire dalla coda. Riprova.",
+    expired: "Sessione scaduta. Accedi di nuovo.", login: "Accedi per giocare.", requestFail: "Richiesta alla lobby fallita.",
+    anotherTab: "La lobby è stata aperta in un'altra scheda. Aggiorna questa pagina per riconnetterti qui.",
   },
 };
 let savedLanguage;
