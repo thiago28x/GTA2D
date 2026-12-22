@@ -241,6 +241,7 @@ export class MissionService {
       } : {}),
       ...(runner.run?.travis?.scene ? { travisScene: runner.run.travis.scene } : {}),
       ...(runner.run?.travis?.vehicleId ? { storyVehicleId: runner.run.travis.vehicleId } : {}),
+      ...(runner.run?.travis?.pose ? { storyVehiclePose: runner.run.travis.pose } : {}),
       ...(runner.run?.travis?.selectedPaint ? { storyPaint: runner.run.travis.selectedPaint } : {}),
       ...(runner.run?.travis?.respraySms || player.missions.respraySms ? {
         respraySms: runner.run?.travis?.respraySms ?? player.missions.respraySms,

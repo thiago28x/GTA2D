@@ -74,7 +74,7 @@ import {
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
-import { MissionNav } from "./mission-nav.js";
+import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { COMPANION_EVENT, getCompanionSeat } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
@@ -4627,11 +4627,14 @@ const islandMap = new IslandMap({
     const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
     return { missions, shops, homes, civic, npcs, player };
   },
-  getNavigation: () => ({
-    waypoint: mapWaypoint,
-    objective: missionState?.run?.objective,
-    route: missionNav.route(player, mapWaypoint ?? missionState?.run?.objective, { connectDestination: !mapWaypoint }),
-  }),
+  getNavigation: () => {
+    const objective = getEffectiveMissionObjective() ?? companionUi.destination;
+    return {
+      waypoint: mapWaypoint,
+      objective,
+      route: missionNav.route(player, mapWaypoint ?? objective, { connectDestination: !mapWaypoint }),
+    };
+  },
   onWaypoint: (waypoint) => { mapWaypoint = waypoint; },
   project(wx, wz) {
     const v = mapProjectedPoint.set(wx, 0, wz).project(renderer.camera);
@@ -4688,6 +4691,37 @@ const islandMap = new IslandMap({
   },
 });
 
+function findTravisStoryCar() {
+  const storyId = missionState?.storyVehicleId;
+  if (storyId) {
+    const live = worldVehicles.get(storyId);
+    if (live) return live;
+  }
+  const paint = missionState?.storyPaint || WAKE_CAR_PAINT;
+  return worldVehicles.list.find((v) =>
+    v.carId === WAKE_CAR_ID &&
+    (storyId ? v.netId === storyId : v.colorHex === paint) &&
+    [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
+  ) || null;
+}
+
+function getEffectiveMissionObjective() {
+  const run = missionState?.run;
+  const storyCar = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active"
+    ? findTravisStoryCar()
+    : null;
+  return resolveNavigationObjective({
+    run,
+    storyVehicleId: missionState?.storyVehicleId ?? null,
+    storyPaint: missionState?.storyPaint ?? null,
+    storyVehiclePose: missionState?.storyVehiclePose ?? null,
+    travisScene: missionState?.travisScene ?? null,
+    isInVehicle: player.isInVehicle,
+    vehicle: player.isInVehicle ? player.vehicle : null,
+    storyCar,
+  });
+}
+
 function drawMinimapOverlay() {
   if (interiorState || !hudSettings.minimap) return;
   const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
@@ -4742,8 +4776,13 @@ function drawMinimapOverlay() {
     mmCtx.restore();
   }
 
-  missionNav.drawMinimap(mmCtx, worldToMap, player, missionState?.run?.objective, mapWaypoint);
+  const navObjective = getEffectiveMissionObjective();
+  const navTarget = navObjective ?? companionUi.destination;
+  missionNav.drawMinimap(mmCtx, worldToMap, player, navTarget, mapWaypoint, { dashed: !player.isInVehicle });
   missionMarker.drawMinimap(mmCtx, worldToMap);
+  if (navObjective?.redirectedToCar && !mapWaypoint) {
+    drawWaypointPin(mmCtx, worldToMap, navObjective, 5, "#27afff");
+  }
   if (raceFinish) raceMarker.drawMinimap(mmCtx, worldToMap);
   const [px, py] = worldToMap(player.x, player.z);
 
@@ -5198,16 +5237,23 @@ function tick(now) {
   if (docksideCarMarker) {
     const run = missionState?.run;
     const stealCaminbro = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active" && run.stepIndex < 3;
-    const needCar = !player.isInVehicle && !wakeIntro?.playing && !missionState?.travisScene && (stealCaminbro ||
-      (run?.missionId === DOCKSIDE_MISSION && run.status === "active" &&
-        run.objective?.dockside?.stage === "van"));
-    const car = needCar ? worldVehicles.list.find((v) =>
-      v.carId === (stealCaminbro ? WAKE_CAR_ID : DOCKSIDE_CAR_ID) &&
-      (stealCaminbro && missionState?.storyVehicleId
-        ? v.netId === missionState.storyVehicleId
-        : v.colorHex === (stealCaminbro ? (missionState?.storyPaint || WAKE_CAR_PAINT) : DOCKSIDE_CAR_COLOR)) &&
-      [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
-    ) : null;
+    const inStoryCar = isDrivingTravisCar({
+      isInVehicle: player.isInVehicle,
+      vehicle: player.isInVehicle ? player.vehicle : null,
+      storyVehicleId: missionState?.storyVehicleId ?? null,
+      storyPaint: missionState?.storyPaint ?? null,
+    });
+    const needTravisCar = stealCaminbro && !inStoryCar;
+    const needDocksideVan = !player.isInVehicle &&
+      run?.missionId === DOCKSIDE_MISSION && run.status === "active" &&
+      run.objective?.dockside?.stage === "van";
+    const car = !wakeIntro?.playing && !missionState?.travisScene && (needTravisCar || needDocksideVan)
+      ? (needTravisCar ? findTravisStoryCar() : worldVehicles.list.find((v) =>
+        v.carId === DOCKSIDE_CAR_ID &&
+        v.colorHex === DOCKSIDE_CAR_COLOR &&
+        [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
+      ))
+      : null;
     docksideCarMarker.update(car, car ? surfaceHeight(car.x, car.z, regionMap) : 0, now);
   }
 
@@ -5392,11 +5438,11 @@ function tick(now) {
     companionSpotRing.visible=Boolean(interiorState && spot);
     if(spot && interiorState)companionSpotRing.position.set(spot.x,.03,spot.z);
     const companionDestination=companionUi.destination;
-    const storyObjective=missionState?.run?.objective;
-    companionMarker.update(!interiorState && !mapWaypoint && !storyObjective && companionDestination
+    const storyObjective=getEffectiveMissionObjective();
+    companionMarker.update(!interiorState && !mapWaypoint && !missionState?.run?.objective && companionDestination
       ? {objective:{...companionDestination,radius:1.5,kind:"reach",role:"dropoff"}} : null);
     const navDestination = mapWaypoint ?? storyObjective ?? companionDestination;
-    const navRoute = player.isInVehicle && !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
+    const navRoute = !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination
       ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
       : null;
     routeChevron.update({
@@ -5405,8 +5451,9 @@ function tick(now) {
       route: navRoute,
       x: player.x,
       z: player.z,
-      speed: player.vehicle?.speed || 0,
+      speed: player.isInVehicle ? (player.vehicle?.speed || 0) : (player.speed || 0),
       azimuth: renderer.azimuth,
+      onFoot: !player.isInVehicle,
     });
   }
 }

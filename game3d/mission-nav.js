@@ -3,13 +3,70 @@ import { canMoveTo } from "../shared/vehicle-physics.js";
 import { StaticColliderGrid } from "../shared/island-layout.js";
 import { buildMissionRoadGraph, findMissionRoadRoute } from "./mission-road-route.js";
 
+import { TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT } from "../shared/wake-up-broke.js";
+
 export const WAYPOINT_COLOR = "#8b5cf6";
 
-export function drawRoadRoute(ctx, project, route, color = "#f43f7f") {
+export function isDrivingTravisCar({ isInVehicle, vehicle, storyVehicleId, storyPaint }) {
+  if (!isInVehicle || !vehicle) return false;
+  if (storyVehicleId) return vehicle.netId === storyVehicleId;
+  const paint = storyPaint || WAKE_CAR_PAINT;
+  return (vehicle.carId ?? vehicle.modelId) === WAKE_CAR_ID && vehicle.colorHex === paint;
+}
+
+/**
+ * Resolves the effective navigation target for the active mission run.
+ * On "Get Travis a Car", route to Jake's Caminbro until the player is
+ * actually driving it (even if they stepped out or entered a wrong car).
+ */
+export function resolveNavigationObjective({
+  run,
+  storyVehicleId = null,
+  storyPaint = null,
+  storyVehiclePose = null,
+  travisScene = null,
+  isInVehicle = false,
+  vehicle = null,
+  storyCar = null,
+} = {}) {
+  const objective = run?.objective ?? null;
+  if (!objective) return null;
+  if (run.missionId === TRAVIS_CAR_MISSION && run.status === "active" && !travisScene) {
+    if (run.stepIndex === 0) {
+      if (storyCar && Number.isFinite(storyCar.x) && Number.isFinite(storyCar.z)) {
+        return { ...objective, x: storyCar.x, z: storyCar.z, radius: objective.radius ?? 8, kind: "take_car" };
+      }
+      return objective;
+    }
+    if ((run.stepIndex === 1 || run.stepIndex === 2) &&
+        !isDrivingTravisCar({ isInVehicle, vehicle, storyVehicleId, storyPaint })) {
+      const target = (storyCar && Number.isFinite(storyCar.x) && Number.isFinite(storyCar.z))
+        ? storyCar
+        : (storyVehiclePose && Number.isFinite(storyVehiclePose.x) && Number.isFinite(storyVehiclePose.z)
+          ? storyVehiclePose
+          : null);
+      if (target) {
+        return {
+          x: target.x,
+          z: target.z,
+          radius: 8,
+          kind: "take_car",
+          label: objective.label,
+          vehicleModel: WAKE_CAR_ID,
+          redirectedToCar: true,
+        };
+      }
+    }
+  }
+  return objective;
+}
+
+export function drawRoadRoute(ctx, project, route, color = "#f43f7f", { dashed = false } = {}) {
   if (!route || route.length < 2) return;
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  if (dashed) ctx.setLineDash([4, 8]);
   ctx.beginPath();
   route.forEach(([x, z], i) => {
     const mapped = project(x, z);
@@ -17,10 +74,10 @@ export function drawRoadRoute(ctx, project, route, color = "#f43f7f") {
     else ctx.moveTo(...mapped);
   });
   ctx.strokeStyle = "#fff6e5";
-  ctx.lineWidth = 6;
+  ctx.lineWidth = dashed ? 5 : 6;
   ctx.stroke();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = dashed ? 3 : 3.5;
   ctx.stroke();
   ctx.restore();
 }
@@ -154,11 +211,11 @@ export class MissionNav {
     return route;
   }
 
-  drawMinimap(ctx, worldToMap, player, objective, waypoint = null) {
+  drawMinimap(ctx, worldToMap, player, objective, waypoint = null, { dashed = false } = {}) {
     const destination = waypoint ?? objective;
     const route = this.route(player, destination, { connectDestination: !waypoint });
     const color = waypoint ? WAYPOINT_COLOR : undefined;
-    drawRoadRoute(ctx, worldToMap, route, color);
+    drawRoadRoute(ctx, worldToMap, route, color, { dashed });
     drawRoadApproach(ctx, worldToMap, route, destination, color);
     if (waypoint) drawWaypointPin(ctx, worldToMap, waypoint, 5);
   }

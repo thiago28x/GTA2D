@@ -205,6 +205,7 @@ export function getMissionState(runner) {
         ...(step.modifiers.docksideStage === "meet" ? { kind: "talk", npcId: "redban" } : {}),
         ...(step.modifiers.docksideStage === "van" ? { kind: "take_car" } : {}),
       } : {}),
+      ...(step.modifiers?.travisStage === "take" ? { kind: "take_car" } : {}),
       ...(step.passenger ? { passenger: resolveMissionNpc(step.passenger) } : {}),
       ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
     } : null,

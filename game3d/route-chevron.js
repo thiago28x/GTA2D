@@ -1,6 +1,6 @@
 /**
  * Center-top HUD 3D blue chevron arrow that points along the active traced
- * driving road route (mission objective or map waypoint).
+ * route (mission objective or map waypoint), both driving and on foot.
  * Renders true 3D faceted geometry (extruded walls + ridged top facets +
  * perspective projection + directional shading) on a lightweight 2D canvas
  * so it uses zero extra WebGL contexts.
@@ -82,20 +82,26 @@ function buildFaces() {
 
 const FACES = buildFaces();
 
-function shadeColor(kind, normal) {
+export function chevronShadeColor(kind, normal, onFoot = false) {
   const ndl = Math.max(0, dot3(normal, LIGHT));
   const rim = Math.pow(1 - Math.abs(normal[2]), 2) * 0.14;
   // Half-vector specular for glossy 3D plastic/enamel feel.
   const half = norm3([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
   const spec = Math.pow(Math.max(0, dot3(normal, half)), 18) * (kind === "top" ? 0.42 : 0.18);
 
-  let baseR = 37, baseG = 99, baseB = 235;
+  let baseR = onFoot ? 96 : 37;
+  let baseG = onFoot ? 185 : 99;
+  let baseB = onFoot ? 250 : 235;
   let intensity = 0.42 + ndl * 0.62 + rim;
   if (kind === "top") {
-    baseR = 59; baseG = 130; baseB = 246;
+    baseR = onFoot ? 147 : 59;
+    baseG = onFoot ? 214 : 130;
+    baseB = onFoot ? 255 : 246;
     intensity = 0.56 + ndl * 0.52 + rim;
   } else if (kind === "bottom") {
-    baseR = 23; baseG = 58; baseB = 138;
+    baseR = onFoot ? 56 : 23;
+    baseG = onFoot ? 130 : 58;
+    baseB = onFoot ? 210 : 138;
     intensity = 0.35 + ndl * 0.25;
   }
   const r = Math.min(255, Math.round(baseR * intensity + 225 * spec));
@@ -144,7 +150,7 @@ export class RouteChevron {
     this.canvas.height = Math.round(CANVAS_H * dpr);
   }
 
-  _draw3D(angleRad) {
+  _draw3D(angleRad, onFoot = false) {
     this._ensureSize();
     const { ctx, _dpr: dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -194,7 +200,7 @@ export class RouteChevron {
         else ctx.lineTo(screenPts[i][0], screenPts[i][1]);
       }
       ctx.closePath();
-      ctx.fillStyle = shadeColor(kind, normal);
+      ctx.fillStyle = chevronShadeColor(kind, normal, onFoot);
       ctx.fill();
       ctx.strokeStyle = kind === "top"
         ? "rgba(224, 242, 254, 0.72)"
@@ -204,7 +210,7 @@ export class RouteChevron {
     }
   }
 
-  update({ dt = 0.016, visible = false, route = null, x = 0, z = 0, speed = 0, azimuth = 0 }) {
+  update({ dt = 0.016, visible = false, route = null, x = 0, z = 0, speed = 0, azimuth = 0, onFoot = false }) {
     if (!visible || !route || route.length < 2) {
       if (!this.el.hidden) this.el.hidden = true;
       this._hasAngle = false;
@@ -239,7 +245,7 @@ export class RouteChevron {
       this._angle += delta * lerp;
     }
 
-    this._draw3D(this._angle);
+    this._draw3D(this._angle, onFoot);
     if (this.el.hidden) this.el.hidden = false;
   }
 }
