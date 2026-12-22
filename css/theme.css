@@ -1195,14 +1195,17 @@ body.th-game .mobile-aim-reticle {
 }
 
 /* --- rotate-phone blocker --- */
-body.th-game .orientation-blocker { background: var(--th-ink-2); }
+body.th-game .orientation-blocker {
+  background: radial-gradient(ellipse at center, #39264f, var(--th-ink-2) 75%);
+}
+body.th-game .orientation-blocker:has(button:not([hidden])) { cursor: pointer; }
 body.th-game .orientation-card {
   position: relative;
   background: var(--th-cream);
   color: var(--th-ink);
   border: 3px solid var(--th-ink);
   box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
-  padding: 34px 26px 26px;
+  padding: 32px clamp(16px, 6vw, 26px);
   overflow: hidden;
 }
 body.th-game .orientation-card::before {
@@ -1215,22 +1218,49 @@ body.th-game .orientation-card::before {
   background: var(--th-checker);
 }
 body.th-game .orientation-icon { color: var(--th-pink); }
+@media (prefers-reduced-motion: no-preference) {
+  .orientation-phone {
+    transform-origin: center;
+    animation: turn-phone 2.8s ease-in-out 3;
+  }
+  @keyframes turn-phone {
+    0%, 16% { transform: rotate(-90deg); }
+    45%, 100% { transform: rotate(0); }
+  }
+}
 body.th-game .orientation-card h2 {
   font-family: var(--th-display);
+  font-weight: 900;
   font-style: italic;
   text-transform: uppercase;
   color: var(--th-ink);
   text-shadow: 2px 2px 0 var(--th-yellow);
 }
-body.th-game .orientation-card p { color: var(--th-muted); font-weight: 600; }
-body.th-game .orientation-card button {
+body.th-game .orientation-card p { color: #514968; font-weight: 600; }
+body.th-game #requestLandscape {
+  clip-path: none;
+  border: 3px solid var(--th-ink);
+  border-radius: 12px;
+  box-shadow: 0 6px 0 var(--th-ink), inset 0 3px 0 #ffe88c;
   background: var(--th-yellow);
   color: var(--th-ink);
   font-family: var(--th-display);
   font-style: italic;
-  padding: 12px 28px;
+  font-size: clamp(16px, 4.6vw, 19px);
+  font-weight: 900;
+  padding: 10px;
+  transform: none;
+  transition: transform .1s, box-shadow .1s;
 }
-body.th-game #orientationStatus { color: var(--th-muted); }
+body.th-game #requestLandscape:active,
+body.th-game #requestLandscape:disabled {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--th-ink);
+}
+body.th-game #requestLandscape:focus-visible {
+  outline: 3px solid var(--th-teal-dark);
+  outline-offset: 7px;
+}
 
 /* --- debugger: dev tool, black semi-transparent, NOT themed --- */
 body.th-game .debugger-panel {

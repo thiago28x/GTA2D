@@ -51,8 +51,6 @@ export const GAME_EXTRA_COPY = [
   ["Starting solo...","Iniciando modo solo…","Iniciando modo en solitario…"],
   ["Connecting to the server...","Conectando ao servidor…","Conectando al servidor…"],
   ["Ready","Pronto","Listo"],
-  ["This browser cannot lock the screen. Rotate your phone manually to continue.","Este navegador não consegue travar a tela. Vire o celular de lado pra continuar.","Este navegador no puede bloquear la orientación. Gira el teléfono para continuar."],
-  ["Rotate your phone manually to continue.","Vire o celular de lado pra continuar.","Gira el teléfono para continuar."],
   ["Currently sun shadows","Em uso: sombras do sol","En uso: sombras del sol"],
   ["Currently off","Desligadas no momento","Desactivadas ahora"],
   ["Currently ${value}","Em uso: ${value}","En uso: ${value}"],

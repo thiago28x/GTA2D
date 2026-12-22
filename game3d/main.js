@@ -100,6 +100,7 @@ import { SkyWeatherSystem } from "./sky.js";
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
 import { sampleTouchStick, touchDriveInput } from "./touch-joystick.js";
+import { setupMobileOrientation } from "./mobile-orientation.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
@@ -176,8 +177,6 @@ const controlsHint = document.getElementById("controlsHint");
 const mapNameOut = document.getElementById("map-name");
 const interactPrompt = document.getElementById("interactPrompt");
 const mobileControls = document.getElementById("mobileControls");
-const orientationBlocker = document.getElementById("orientationBlocker");
-const orientationStatus = document.getElementById("orientationStatus");
 const mobileStick = document.getElementById("mobileStick");
 const mobileStickKnob = document.getElementById("mobileStickKnob");
 const mobileFireButton = document.getElementById("mobileFire");
@@ -246,49 +245,8 @@ if (isTouchDevice) {
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
+  setupMobileOrientation();
 }
-
-function updateMobileOrientation() {
-  if (!isTouchDevice) return;
-  const portrait = window.innerWidth <= window.innerHeight;
-  document.body.classList.toggle("mobile-portrait-blocked", portrait);
-  orientationBlocker.hidden = !portrait;
-  if (!portrait && orientationStatus) orientationStatus.textContent = "";
-}
-
-async function requestLandscapeMode() {
-  if (!isTouchDevice) return;
-  if (orientationStatus) orientationStatus.textContent = t("Trying to lock landscape orientation...");
-  let fullscreenUnavailable = false;
-  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-    try {
-      await document.documentElement.requestFullscreen();
-    } catch (error) {
-      fullscreenUnavailable = true;
-      console.info("Fullscreen is unavailable; trying orientation lock directly.", error);
-    }
-  }
-  if (screen.orientation?.lock) {
-    try {
-      await screen.orientation.lock("landscape");
-      if (orientationStatus) orientationStatus.textContent = t("Landscape mode enabled.");
-      return;
-    } catch (error) {
-      console.info("Landscape orientation lock is unavailable.", error);
-    }
-  }
-  if (orientationStatus) {
-    orientationStatus.textContent = t(fullscreenUnavailable
-      ? "This browser cannot lock the screen. Rotate your phone manually to continue."
-      : "Rotate your phone manually to continue.");
-  }
-}
-
-document.getElementById("requestLandscape").addEventListener("click", requestLandscapeMode);
-window.addEventListener("resize", updateMobileOrientation);
-window.addEventListener("orientationchange", updateMobileOrientation);
-screen.orientation?.addEventListener?.("change", updateMobileOrientation);
-updateMobileOrientation();
 
 // The loading cover is only lifted once the player has been placed at their
 // final position (restored from the server) and that state has been rendered.

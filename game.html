@@ -1039,43 +1039,44 @@
       z-index: 10001;
       display: grid;
       place-items: center;
-      padding: 24px;
+      padding: 16px;
+      overflow-y: auto;
+      touch-action: manipulation;
       background: #111722;
       text-align: center;
     }
 
     .orientation-card {
-      width: min(360px, 100%);
+      width: min(380px, 100%);
     }
 
     .orientation-icon {
-      margin-bottom: 12px;
-      color: #f6c667;
-      font-size: 46px;
+      width: 154px;
+      height: clamp(82px, 19vh, 130px);
+      margin-bottom: 8px;
     }
 
     .orientation-card h2 {
       margin-bottom: 10px;
       color: #f6c667;
-      font-size: 18px;
+      font-size: clamp(20px, 6vw, 26px);
     }
 
     .orientation-card p {
       color: #c4ccd7;
-      font-size: 12px;
-      line-height: 1.6;
+      font-size: 15px;
+      line-height: 1.45;
+      text-wrap: balance;
     }
 
-    .orientation-card button {
-      margin-top: 18px;
-      padding: 10px 16px;
-    }
-
-    #orientationStatus {
-      min-height: 1.5em;
-      margin-top: 10px;
-      color: #aeb8c6;
-      font-size: 10px;
+    .orientation-card button:not([hidden]) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 60px;
+      margin-top: 24px;
     }
 
     @media (max-height: 520px) and (pointer: coarse) {
@@ -2097,13 +2098,31 @@
   </div>
 
   <div id="orientationBlocker" class="orientation-blocker" hidden role="dialog" aria-modal="true"
-    aria-labelledby="orientationTitle">
+    aria-labelledby="orientationTitle" aria-describedby="orientationStatus">
     <div class="orientation-card">
-      <div class="orientation-icon" aria-hidden="true">▱ ↻</div>
-      <h2 id="orientationTitle">Rotate your phone</h2>
-      <p>Turbo Vice is designed for landscape play. Turn your phone sideways to continue.</p>
-      <button id="requestLandscape" type="button">Try landscape mode</button>
+      <svg class="orientation-icon" viewBox="0 0 154 130" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M96 6Q122 6 137 30m-17-3 17 3 4-16"/>
+          <path d="M58 124Q32 124 17 100m17 3-17-3-4 16"/>
+        </g>
+        <g class="orientation-phone">
+          <rect x="25" y="36" width="104" height="58" rx="10" fill="var(--th-ink)"/>
+          <rect x="31" y="42" width="92" height="46" rx="5" fill="var(--th-pink-soft)"/>
+          <circle cx="85" cy="66" r="17" fill="var(--th-yellow)"/>
+          <path d="M31 71h92v12q0 5-5 5H36q-5 0-5-5z" fill="var(--th-teal)"/>
+          <path d="M70 76h29m-24 5h18" stroke="var(--th-cream)" stroke-width="2"/>
+          <path fill="var(--th-ink)" d="M31 84q10-6 18-5l6-19-12 8q0-8 10-11l-14 1q5-8 16-4l-6-9q9 1 10 10 8-8 15 0l-12 3q10 3 8 12l-11-10-4 20q7 1 13 9H31z"/>
+        </g>
+      </svg>
+      <h2 id="orientationTitle"></h2>
       <p id="orientationStatus" role="status" aria-live="polite"></p>
+      <button id="requestLandscape" type="button">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor"
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 17V8a2 2 0 0 1 4 0v5l8 2q3 1 2 5l-2 6H12l-7-9q-1-3 2-3zM5 9a7 7 0 1 1 14 0"/>
+        </svg>
+        <span></span>
+      </button>
     </div>
   </div>
 

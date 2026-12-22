@@ -4,7 +4,7 @@
 
 - Treat a browser as a touch device when it reports touch points and a coarse primary pointer. Keep keyboard and mouse controls unchanged everywhere else.
 - On touch devices, provide a landscape-only game surface. While the viewport is portrait, hide gameplay UI and controls behind a rotate prompt.
-- On an explicit user tap, request fullscreen and `screen.orientation.lock("landscape")` where supported. Orientation lock is best-effort because mobile browsers may require fullscreen or may not implement the API; the rotate prompt remains the fallback and portrait play remains blocked.
+- Try `screen.orientation.lock("landscape")` once on entering portrait. If the browser requires a gesture, a tap anywhere on the prompt requests fullscreen and retries the lock. If locking is unsupported, show manual rotation instructions without a button. Resume play automatically when the viewport becomes wider than it is tall.
 
 ## Touch control scheme
 
