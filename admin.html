@@ -179,6 +179,11 @@
     #economy-panel small { display:block; color:var(--muted); font-size:11px; margin-top:3px; }
     #economy-panel .table-wrap { margin-bottom:12px; }
     #economy-panel .eco-context { max-width:420px; }
+    #economy-flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:8px; margin:10px 0; }
+    .eco-flow-card { border:1px solid var(--border); border-radius:9px; padding:10px; background:var(--inset); }
+    .eco-flow-card p { font-size:1.2rem; color:var(--green); margin:5px 0; font-weight:700; }
+    #economy-flow-details > p { color:var(--muted); font-size:13px; }
+    #economy-flow-details .table-wrap { min-height:0; max-height:240px; }
     /* ---------- users toolbar ---------- */
     .users-tools {
       display: flex;
@@ -488,8 +493,12 @@
   </section>
   <section class="panel" id="economy-panel" role="tabpanel" aria-labelledby="economy-tab" hidden>
     <p class="eco-kicker">Vice Key / Map 1</p><h2>Economy price book</h2>
-    <p class="panel-desc">Compare what a player pays with what a player earns. Checkout prices, playtest offers and editor-only values are labeled separately. Read-only; no player data.</p>
+    <p class="panel-desc">Compare what a player pays with what a player earns. Checkout prices, playtest offers and editor-only values are labeled separately. Read-only; aggregate cash circulation, no individual player details.</p>
     <p id="economy-basis">Loading comparison basis…</p>
+    <details open><summary>MMO cash circulation · last 7 days</summary>
+      <div id="economy-flow" aria-live="polite">Loading ledger totals…</div>
+      <div id="economy-flow-details"></div>
+    </details>
     <details><summary>Balance findings &amp; tuning proposals</summary><div id="economy-findings"></div></details>
     <div class="users-tools">
       <input id="economy-q" type="search" maxlength="150" aria-label="Search economy" placeholder="Search name, ID, venue or source">

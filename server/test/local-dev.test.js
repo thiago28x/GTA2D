@@ -206,3 +206,20 @@ test("versioned game imports its public Customs assets without exposing the offl
     await production.stop();
   }
 });
+
+test("normal dev server can edit the model appraisal on a separate file, never from a forwarded origin",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"tv-price-editor-"));
+  const catalogPath=join(root,"vehicle-catalog.js");
+  await Bun.write(catalogPath,await Bun.file(new URL("../../shared/vehicle-catalog.js",import.meta.url)).text());
+  const reload=createLocalReload(root);let game;
+  try{
+    game=await createGameServer({host:"127.0.0.1",port:0,serveStatic:true,devMode:true,trustProxy:false,databaseUrl:"",
+      localDev:{checkout:{root,branch:"test"},reload,vehicleCatalogPath:catalogPath},trafficCount:0});
+    const req=(price,headers={})=>fetch(game.url+"/__save-vehicle-price",{method:"PUT",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({id:"redHatchback",price})});
+    const denied=await req(40000,{"X-Forwarded-For":"203.0.113.5"});
+    expect(denied.status).toBe(403);
+    expect((await req(9900000)).status).toBe(200);
+    expect(await Bun.file(catalogPath).text()).toMatch(/redHatchback:\s*\{[^}]*price:\s*9900000/);
+    expect((await req(20000000)).status).toBe(400);
+  }finally{reload.close();await game?.stop();await rm(root,{recursive:true,force:true});}
+});

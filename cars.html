@@ -318,11 +318,14 @@
     #btnBackToLots:hover { background: #24334d; }
     #btnBackToLots[hidden] { display: none; }
     .tpm-value { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+    .traffic-population-modal[data-mode="prices"] .tpm-row { grid-template-columns:34px minmax(180px,300px) 1fr 102px; }
+    .traffic-population-modal[data-mode="prices"] .tpm-name small { display:block; margin-left:0; font-size:11px; color:#9fb0c7; }
     .tpm-zero { opacity: .45; }
     .tpm-foot { padding: 8px 22px 16px; margin: 0; font-size: 11px; color: #72829a; line-height: 1.5; }
     @media (max-width: 650px) {
       .tpm-row { grid-template-columns: 26px minmax(120px, 1fr) 52px; }
       .tpm-bar { display: none; }
+      .traffic-population-modal[data-mode="prices"] .tpm-row { grid-template-columns:26px minmax(120px,1fr) 90px; }
     }
   </style>
 </head>

@@ -183,7 +183,7 @@ export function createVehicleOwnershipService({
       };
     },
 
-    async buyFromDealership({ playerId, dealershipId, modelId, garageId, clientKey, paint, driveAway }) {
+    async buyFromDealership({ playerId, dealershipId, modelId, garageId, clientKey, paint, driveAway, expectedCash }) {
       if (!clientKey || typeof clientKey !== "string" || !VALID_CLIENT_KEY.test(clientKey)) {
         return { ok: false, error: "IDEMPOTENCY_KEY_REQUIRED" };
       }
@@ -223,7 +223,7 @@ export function createVehicleOwnershipService({
 
       const requestFingerprint = JSON.stringify({
         dealershipId: dealership.id,
-        paint, driveAway,
+        paint, driveAway, expectedCash,
         modelId: entry.modelId,
         garageId: targetGarage.id,
       });
@@ -232,7 +232,7 @@ export function createVehicleOwnershipService({
         const res = await store.buyVehicle({
           playerId,
           modelId: entry.modelId,
-          price: entry.price,
+          price: entry.price, expectedCash,
           paint: paint ?? entry.defaultPaint,
           garageId: targetGarage.id,
           garageConfig,

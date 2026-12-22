@@ -35,7 +35,7 @@ import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import { validateIslandMap } from "../shared/island-map-schema.js";
-import { saveVehiclePerformance } from "./vehicle-performance-store.js";
+import { saveVehiclePerformance, saveVehiclePrice, VEHICLE_PRICE_ROUTE } from "./vehicle-performance-store.js";
 import {
   DEFAULT_REGION_STATUS_PATH,
   clearMapCache,
@@ -760,6 +760,19 @@ export async function createGameServer(overrides = {}) {
           { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
           { headers: cors }
         );
+      }
+
+      if (req.method === "PUT" && url.pathname === VEHICLE_PRICE_ROUTE) {
+        if (!localDev || !config.devMode || config.trustProxy || !isDirectLocalRequest(req,srv)) {
+          return err(403,"forbidden","Direct local editor only.",cors);
+        }
+        let rawBody;
+        try { rawBody=await req.json(); }
+        catch { return err(400,"bad_request","Invalid JSON body.",cors); }
+        try {
+          const result=await saveVehiclePrice(localDev.vehicleCatalogPath || resolve(ROOT,"shared","vehicle-catalog.js"),rawBody);
+          return Response.json(result,{status:result.ok?200:400,headers:cors});
+        } catch(error) { return err(500,"vehicle_catalog_write_failed",error.message,cors); }
       }
 
       if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {

@@ -4,7 +4,7 @@ export const MOONLIGHT = Object.freeze({
 });
 
 export const MOONLIGHT_WING = Object.freeze([
-  "moonlight-gt", "Moonlight GT wing", 6200, "Tall swept foil with twin silver uprights.",
+  "moonlight-gt", "Moonlight GT wing", 4500, "Tall swept foil with twin silver uprights.",
 ]);
 
 export const MOONLIGHT_WING_UPGRADE = `wing:${MOONLIGHT_WING[0]}`;

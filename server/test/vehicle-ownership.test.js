@@ -179,6 +179,14 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       // Move A to dealership and run concurrent double-click purchase (same key + same payload)
       playerA.x = dealer.x;
       playerA.z = dealer.z;
+      const stale = await postJson(srv, "/api/dealership/buy", a.token, {
+        dealershipId: dealer.id, modelId: "redHatchback", expectedCash: 1,
+        idempotencyKey: "stale-price-buy",
+      });
+      expect(stale.status).toBe(409);
+      expect((await stale.json()).error).toBe("PRICE_CHANGED");
+      expect(playerA.money).toBe(5500);
+
       const [b1, b2] = await Promise.all([
         postJson(srv, "/api/dealership/buy", a.token, {
           dealershipId: dealer.id,
@@ -326,7 +334,7 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       });
       expect(upgRes.status).toBe(200);
       const upgData = await upgRes.json();
-      expect(upgData.money).toBe(1600);
+      expect(upgData.money).toBe(4000);
       expect(upgData.vehicle.upgrades.engine).toBe("engine:street");
       const metaMsg = await metaWait;
       expect(metaMsg).toBeTruthy();
@@ -488,7 +496,7 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       await srv.store.applyEconomyTx({
         playerId: u.user.id,
         idempotencyKey: "grant-cap",
-        deltaMoney: 3000,
+        deltaMoney: 5000,
         reason: "test_grant",
       });
       const conn = await connectAndJoin(srv, u.token);

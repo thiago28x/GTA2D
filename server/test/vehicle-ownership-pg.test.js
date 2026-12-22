@@ -387,7 +387,7 @@ describe("Vehicle Ownership & Shared Garages (Disposable Isolated Postgres)", ()
       });
       expect(upgRes.status).toBe(200);
       const upgData = await upgRes.json();
-      expect(upgData.money).toBe(700);
+      expect(upgData.money).toBe(3100);
       expect(upgData.vehicle.upgrades.engine).toBe("engine:street");
 
       // 5. Store car at Public Garage

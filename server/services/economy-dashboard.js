@@ -1,3 +1,4 @@
+import { ECONOMY_BALANCE_VERSION, vehicleRetailPrice, STREET_CASH_DAILY_CAP } from "../../shared/economy-balance.js";
 // Read-only Map 1 economy projection. Amounts stay in their native units, not exchange rates.
 // Never read player records, create wallets or call a checkout to build this report.
 import workshopDefaults from "../../data/missions/story-workshop.json" with {type:"json"};
@@ -20,7 +21,7 @@ import { MAKE_IT_RAIN_TIERS } from "../../shared/interior-service.js";
 import { FOAM_PRICE } from "../../shared/sudden-foam.js";
 import { RESPRAY_PAINTS } from "../../shared/respray-paints.js";
 import { CRIME } from "../../shared/crime-levels.js";
-import { GIVE_MAX, STAKE_MAX } from "../../shared/player-interactions.js";
+import { GIVE_MAX, STAKE_MAX, STAKE_MIN_LEVEL } from "../../shared/player-interactions.js";
 import { COLLECTIBLE_COUNT, COLLECTIBLE_REWARD, COLLECTIBLE_MILESTONES, PICKUP_TYPES, CASH_PICKUP_RANGE } from "../../shared/pickups.js";
 import { CAPTURE_FINE_PER_STAR } from "../../shared/police.js";
 
@@ -46,11 +47,14 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
   for (const g of extractGaragesFromMap(map,{includeProperties:false})) sink("Garages",g.id,g.label,g.garage.buyable?"Gameplay":"Included",
     {cash:g.garage.buyable?g.garage.price:0},g.garage.capacity+" spaces · "+(g.garage.buyable?"Garage license":"Public parking"),"Map 1 garage configuration");
   for (const c of DEALERSHIP_CATALOG) sink("Cars · dealer",c.modelId,c.name,"Gameplay",{cash:c.price},
-    "Dealer checkout; requires an open bay. Model reference: "+(Number.isFinite(VEHICLE_SPECS[c.modelId]?.price)?cashText(VEHICLE_SPECS[c.modelId].price):"no cash price")+".","shared/vehicle-ownership.js");
+    "Retail is 10% of model appraisal (rounded). Requires an open bay. Model appraisal: "+(Number.isFinite(VEHICLE_SPECS[c.modelId]?.price)?cashText(VEHICLE_SPECS[c.modelId].price):"no cash price")+".","shared/vehicle-ownership.js");
   for (const [id,c] of Object.entries(VEHICLE_SPECS)) {
     const dealer=DEALERSHIP_CATALOG.find(x=>x.modelId===id);
     sink("Cars · model guide",id,c.name||id,"Reference",Number.isFinite(c.price)?{cash:c.price}:{},
       (dealer?"Dealer sticker: "+cashText(dealer.price)+". ":"Not sold by the cash dealer. ")+(c.price==null?"No cash model valuation. ":"")+c.category,"shared/vehicle-catalog.js");
+    const futurePrice=vehicleRetailPrice(c.price);
+    if(!dealer && futurePrice!==null) sink("Cars · future retail",id,c.name||id,"Projection",{cash:futurePrice},
+      "Projected 10%-of-appraisal retail if this model becomes eligible. Not currently for sale; "+c.category,"shared/economy-balance.js");
   }
   for (const slot of SLOTS) for(const part of slot.options) {
     const id=slot.id+":"+part.id, heat=heatCatalog.get(id);
@@ -86,23 +90,24 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
     for(const step of m.steps) for(const o of step.options||[]) if(o.route?.bonusCash)
       income(m.id+":"+step.id+":"+o.id,m.title+" · "+o.id,"Conditional",{cash:o.route.bonusCash},"Optional route bonus, in addition to the base award.","Story workshop route.bonusCash");
   }
-  income("pickup:cash","Street cash pickup","Repeatable",{cash:CASH_PICKUP_RANGE.min},"Range "+cashText(CASH_PICKUP_RANGE.min)+"–"+cashText(CASH_PICKUP_RANGE.max)+" by location; "+PICKUP_TYPES.money.respawnMs/60000+" min respawn. Amount column shows minimum.","shared/pickups.js");
+  income("pickup:cash","Street cash pickup","Repeatable",{cash:CASH_PICKUP_RANGE.min},"Range "+cashText(CASH_PICKUP_RANGE.min)+"–"+cashText(CASH_PICKUP_RANGE.max)+" by location; "+PICKUP_TYPES.money.respawnMs/60000+" min respawn; "+cashText(STREET_CASH_DAILY_CAP)+" per account per rolling 24 hours across regions. Amount column shows minimum.","shared/pickups.js");
   income("collectible","Hidden collectible","First clear",{cash:COLLECTIBLE_REWARD},"Per unique collectible; milestone bonus below stacks.","shared/pickups.js");
   for(const [n,reward] of Object.entries(COLLECTIBLE_MILESTONES))
     income("collectible:"+n,n+" collectibles · bonus",+n<=COLLECTIBLE_COUNT?"First clear":"Cross-map",{cash:reward},COLLECTIBLE_COUNT+" collectibles per map at most; counted across unique IDs.","shared/pickups.js");
   income("level","Crime level-up · multiplier","First clear",{cash:CRIME.levelUpCashPerLevel},"Per new level number (e.g. level 2 pays "+cashText(2*CRIME.levelUpCashPerLevel)+"); not per crime. Wanted heat is not HEAT currency.","shared/crime-levels.js");
   sink("Other cash flows","capture","Capture fine · per wanted star","Conditional",{cash:CAPTURE_FINE_PER_STAR},"Per star when captured; capped at available wallet cash.","shared/police.js");
   for(const [id,name,max] of [["gift","Give cash · limit",GIVE_MAX],["challenge","Race / duel stake · limit",STAKE_MAX]])
-    add("Other cash flows",id,name,"Variable","Transfer",{cash:max},"Maximum per player. Redistributes existing cash; not job income.","shared/player-interactions.js");
+    add("Other cash flows",id,name,id==="gift"?"Disabled":"Variable","Transfer",{cash:max},id==="gift"?"Direct cash gifts are disabled.":"Maximum per player; both must be level "+STAKE_MIN_LEVEL+" for cash stakes. Free challenges are always available. Funded escrow is not job income.","shared/player-interactions.js");
 
   const starter=properties.filter(p=>!p.storyOnly&&!p.heatPrice).sort((a,b)=>a.cashPrice-b.cashPrice)[0];
   const ecu=SLOTS.find(s=>s.id==="engine").options.find(x=>x.id==="street");
   const turbo=SLOTS.find(s=>s.id==="turbo").options.find(x=>x.id==="street");
-  const hatch=DEALERSHIP_CATALOG.find(c=>c.modelId==="redHatchback");
-  findings.push({title:"First upgrade competes with buying a house",text:ecu.label+" is "+cashText(ecu.price)+" ("+count(ecu.price/hatch.price)+" starter cars). "+turbo.label+" is "+cashText(turbo.price)+". Test first pads at 1–2 fares, ECU at 2–3, turbo at 4–6. Keep higher tiers unchanged for comparison."});
+  findings.push({title:"Entry performance now fits the housing ladder",text:ecu.label+" "+cashText(ecu.price)+" ("+count(ecu.price/base)+" fares), "+turbo.label+" "+cashText(turbo.price)+" ("+count(turbo.price/base)+" fares). Street brakes cost "+cashText(SLOTS.find(s=>s.id==="brakes").options.find(p=>p.id==="street").price)+". Sport and race tiers remain larger, permanent cash sinks."});
   if(starter) findings.push({title:"Starter home pacing",text:starter.name+" costs "+cashText(starter.cashPrice)+" = "+count(starter.cashPrice/base)+" gross fares ("+Math.ceil(starter.cashPrice/base)+" whole fares from zero). A 4–6 session target needs "+cashText(Math.ceil(starter.cashPrice/6))+"–"+cashText(Math.ceil(starter.cashPrice/4))+" net saved per session. Measure actual savings after spending."});
   const cheapest=Math.min(...heatCatalog.values()),small=packs.reduce((a,b)=>a.heat<b.heat?a:b);
   if(small.heat<cheapest)findings.push({title:"Smallest HEAT pack doesn’t unlock a cosmetic alone",text:count(small.heat)+" HEAT vs a "+count(cheapest)+" HEAT minimum. Show the gap before checkout; "+Math.ceil((cheapest-small.heat)/DAILY_LOGIN_HEAT)+" daily claims bridge it without another purchase."});
-  findings.push({title:"Dealer sticker ≠ model valuation",text:"Treat the three inexpensive dealer cars as intro offers for now. Cars 3D model values are reference data, not checkout prices. Don't rewrite their authored values to fix the sticker mismatch."});
-  return {region:"Vice Key · Map 1",fareCash:base,fareName:fare.title,dailyHeat:DAILY_LOGIN_HEAT,rows,findings};
+  else findings.push({title:"HEAT starter pack buys a complete unlock",text:count(small.heat)+" HEAT covers the entry Vice Flamingo decal. Larger cosmetic and housing costs remain earnable via login claims; no pack prices changed."});
+  findings.push({title:"One scalable car-price rule",text:"Dealer sticker prices derive from 10% of the editable Cars 3D appraisals. A $1M model projects to $100k, without making entry cars unattainable. Future retail rows are projections, never sale listings."});
+  findings.push({title:"Control MMO inflation with actual cash flow",text:"Seven-day ledger totals separate new gameplay cash, destroyed cash and player transfers. Street pickup cash is capped at "+cashText(STREET_CASH_DAILY_CAP)+" per account per rolling 24 hours; paid HEAT never creates cash."});
+  return {balanceVersion:ECONOMY_BALANCE_VERSION,region:"Vice Key · Map 1",fareCash:base,fareName:fare.title,dailyHeat:DAILY_LOGIN_HEAT,rows,findings};
 }

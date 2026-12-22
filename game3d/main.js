@@ -1652,6 +1652,7 @@ const net = new NetClient({
     }
     updateArmorHud(msg.armor);
     if (!msg.ok) {
+      if (msg.code === "PICKUP_DAILY_LIMIT") showPickupToast("Street cash limit reached. Try a job instead.");
       if (msg.respawnAt) pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
       return;
     }

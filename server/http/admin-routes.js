@@ -1,3 +1,4 @@
+import { readEconomyFlow } from "../services/economy-flow.js";
 import { buildEconomyDashboard } from "../services/economy-dashboard.js";
 import { validUsername } from "../auth/auth-service.js";
 import { totalXpForLevel } from "../../shared/crime-levels.js";
@@ -83,7 +84,9 @@ export function createAdminRoutes({
     const parts = url.pathname.split("/").filter(Boolean); // admin, users/settings, :id, action?
     if (url.pathname === "/admin/economy") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Read-only dashboard.", cors);
-      return json(buildEconomyDashboard(getEconomyInputs()), 200, cors);
+      const prices=buildEconomyDashboard(getEconomyInputs());
+      const flow=await readEconomyFlow(store?.sql);
+      return json({...prices,flow}, 200, cors);
     }
     if (parts[1] === "analytics") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
