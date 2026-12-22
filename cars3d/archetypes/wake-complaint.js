@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createPixelMaterial, finalizePixelTexture } from "../textures.js";
+import { createPixelMaterial, finalizePixelTexture, shadeHex } from "../textures.js";
 
 const INK = "#241b2c";
 const PINK = "#f62988";
@@ -84,8 +84,11 @@ function stickerTexture() {
 
 /** Low-poly straddle craft with +X forward and a .30 m local waterline. */
 export function buildWakeComplaint(body, ctx) {
-  const pink=createPixelMaterial(ctx.color || PINK), gum=createPixelMaterial(GUM);
-  const lower=createPixelMaterial(BERRY), dark=createPixelMaterial(INK), lime=createPixelMaterial(LIME);
+  const main = ctx.color || PINK;
+  const pink=createPixelMaterial(main);
+  const gum=createPixelMaterial(ctx.color ? shadeHex(main, 0.16) : GUM);
+  const lower=createPixelMaterial(ctx.color ? shadeHex(main, -0.22) : BERRY);
+  const dark=createPixelMaterial(INK), lime=createPixelMaterial(LIME);
   const box=(mat,w,h,d,x,y,z)=>mesh(body,new THREE.BoxGeometry(w,h,d),mat,x,y,z);
   shell(body,[
     [-1.045,.30,.255,.37,.51],[-.78,.38,.175,.40,.53],[-.28,.415,.155,.405,.55],

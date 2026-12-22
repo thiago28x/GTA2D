@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import { AMBIENT_BOAT_ROUTES, ambientBoatPose, buildAmbientBoatRoutes } from "../../shared/boat-traffic.js";
+import { AMBIENT_BOAT_ROUTES, AmbientBoatTraffic, ambientBoatPose, buildAmbientBoatRoutes } from "../../shared/boat-traffic.js";
 import { validateIslandMap } from "../../shared/island-map-schema.js";
 import { buildIslandStaticLayout, StaticColliderGrid } from "../../shared/island-layout.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
@@ -81,6 +81,32 @@ describe("ambient coastal boats", () => {
   test("the normal seed visibly matches all five island themes",()=>{
     for (const [i, representative] of ["speedboat","airboat","speedboat","jetSki","sailboat"].entries()) {
       expect(fleet(makeRegistry(cases[i])).some(v => v.modelId === representative)).toBe(true);
+    }
+  });
+
+
+  test("ambient boats spawn with rolled palette colors, not always the default",()=>{
+    const {map,layout}=cases[0];
+    const spawned=[];
+    const registry={vehicles:new Map(),grid:{queryRadius:()=>[]},
+      spawnVehicle:(v)=>{const b={...v,netId:spawned.length+1};spawned.push(b);registry.vehicles.set(b.netId,b);return b;},
+      removeVehicle:(id)=>registry.vehicles.delete(id)};
+    const traffic=new AmbientBoatTraffic(registry,{map,parkedVehicles:layout.initialParkedVehicles,
+      colliders:layout.colliders,seed:7,enabled:true});
+    expect(traffic.slots.length).toBeGreaterThan(0);
+    // Refill is the ambient (re)spawn path; roll it for every ambient hull type.
+    for(const modelId of ["speedboat","jetSki","airboat","sailboat"]){
+      const slot={...traffic.slots[0],hull:{modelId,speed:5},id:null};
+      const colors=new Set();
+      for(let i=0;i<400;i++){
+        traffic.refill(registry,slot,i,[]);
+        const boat=spawned.at(-1);
+        expect(boat.modelId).toBe(modelId);
+        expect(getVehicleSpec(modelId).palettes).toContain(boat.colorHex);
+        colors.add(boat.colorHex);
+      }
+      expect(colors.size).toBeGreaterThan(4); // default plus several alt hull colors
+      expect([...colors].some(color=>color!==null)).toBe(true);
     }
   });
 

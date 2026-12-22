@@ -4,7 +4,7 @@
  * and map-editor.html (zero Three.js / DOM dependencies).
  */
 
-import { VEHICLE_IDS, VEHICLE_SPECS, isPremiumVehicle } from "./vehicle-catalog.js";
+import { VEHICLE_IDS, VEHICLE_SPECS, isPremiumVehicle, rollVehiclePaletteColor } from "./vehicle-catalog.js";
 import { STORY_REGION, STORY_TAXI_DEPOT_ID } from "./story-anchors.js";
 import { PRESETS } from "../buildings3d/recipes.js";
 
@@ -361,11 +361,7 @@ export function pickVehicleForParkingSpot(rng = Math.random, spot) {
     }
   }
 
-  const palettes = chosen.palettes && chosen.palettes.length > 0 ? chosen.palettes : [null];
-  const colorHex =
-    palettes.length === 1 || random() < 0.55
-      ? palettes[0]
-      : palettes[Math.floor(random() * palettes.length) % palettes.length];
+  const colorHex = rollVehiclePaletteColor(chosen, random);
 
   return { modelId: chosen.id, colorHex, spec: chosen };
 }

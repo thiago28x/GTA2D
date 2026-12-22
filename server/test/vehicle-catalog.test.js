@@ -7,7 +7,9 @@ import {
   isHeavyVehicle,
   isPremiumVehicle,
   pickWeightedVehicle,
+  rollVehiclePaletteColor,
 } from "../../shared/vehicle-catalog.js";
+import { pickVehicleForParkingSpot } from "../../shared/parking-spots.js";
 import { stepVehicle } from "../../shared/vehicle-physics.js";
 import { VehicleSuspension } from "../../game3d/suspension.js";
 
@@ -114,6 +116,76 @@ describe("Vehicle catalog & rarity", () => {
     const special = new Set();
     for (let i = 0; i < 200; i++) special.add(pickWeightedVehicle(rng, { pool: "special" }).modelId);
     expect(special).toEqual(new Set(["tank", "monsterTruck", ...famousIconCars]));
+  });
+
+
+  test("every watercraft and water-pool vehicle has 7-9 spawn colors, default first", () => {
+    const waterIds = VEHICLE_IDS.filter((id) => {
+      const spec = getVehicleSpec(id);
+      return spec.category === "watercraft" || spec.pools.includes("water");
+    });
+    expect(waterIds.sort()).toEqual([
+      "airboat", "goose", "jetSki", "pierPressure", "sailboat",
+      "seaplane", "slipHappens", "speedboat", "wakeComplaint",
+    ]);
+    for (const id of waterIds) {
+      const { palettes } = getVehicleSpec(id);
+      expect(palettes.length).toBeGreaterThanOrEqual(7);
+      expect(palettes.length).toBeLessThanOrEqual(9);
+      expect(palettes[0]).toBeNull(); // builder default stays the signature look
+      expect(new Set(palettes).size).toBe(palettes.length);
+      for (const color of palettes.slice(1)) expect(color).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    // Jet skis keep their original alt colors, just gain more.
+    expect(getVehicleSpec("jetSki").palettes).toContain("#e8452c");
+    expect(getVehicleSpec("jetSki").palettes).toContain("#f2b705");
+    expect(getVehicleSpec("wakeComplaint").palettes).toContain("#18a8c8");
+    expect(getVehicleSpec("wakeComplaint").palettes).toContain("#7c3aed");
+  });
+
+  test("palette roll is ~55% default and reaches every alt color", () => {
+    for (const id of ["airboat", "jetSki", "speedboat", "sailboat", "wakeComplaint",
+      "slipHappens", "pierPressure", "seaplane", "goose"]) {
+      const spec = getVehicleSpec(id);
+      const rng = seededRng(1234);
+      const counts = new Map();
+      const draws = 9000;
+      for (let i = 0; i < draws; i++) {
+        const color = rollVehiclePaletteColor(spec, rng);
+        counts.set(color, (counts.get(color) || 0) + 1);
+      }
+      // Default = 55% outright + its share of the 45% uniform re-roll.
+      const defaultShare = (counts.get(null) || 0) / draws;
+      expect(defaultShare).toBeGreaterThan(0.55);
+      expect(defaultShare).toBeLessThan(0.68);
+      for (const color of spec.palettes.slice(1)) {
+        expect(counts.get(color) || 0).toBeGreaterThan(draws * 0.02);
+      }
+    }
+  });
+
+  test("water parking spots and moored-boat picks spawn random colors", () => {
+    const rng = seededRng(555);
+    const spotColors = new Set(), mooredColors = new Set();
+    for (let i = 0; i < 3000; i++) {
+      const picked = pickVehicleForParkingSpot(rng, { allowedCategories: ["watercraft"], allowedModels: [] });
+      expect(getVehicleSpec(picked.modelId).category).toBe("watercraft");
+      expect(getVehicleSpec(picked.modelId).palettes).toContain(picked.colorHex);
+      spotColors.add(picked.colorHex);
+      const moored = pickWeightedVehicle(rng, { pool: "water", category: "watercraft" });
+      expect(getVehicleSpec(moored.modelId).palettes).toContain(moored.colorHex);
+      mooredColors.add(moored.colorHex);
+    }
+    expect(spotColors.size).toBeGreaterThan(10);
+    expect(mooredColors.size).toBeGreaterThan(10);
+    // Yacht/wake berths are explicit-model spots; they roll through the same picker.
+    for (const id of ["slipHappens", "pierPressure", "wakeComplaint", "seaplane", "goose"]) {
+      const colors = new Set();
+      for (let i = 0; i < 600; i++) {
+        colors.add(pickVehicleForParkingSpot(rng, { allowedCategories: [], allowedModels: [id] }).colorHex);
+      }
+      expect(colors.size).toBeGreaterThan(4);
+    }
   });
 
   test("utility vans and heavy trucks feel noticeably slower and heavier than regular and sports cars", () => {

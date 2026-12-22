@@ -15,7 +15,7 @@ import {
   getSouthRoadZ,
   isOnLandOrBridge,
 } from "./island-math.js";
-import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
+import { getVehicleSpec, pickWeightedVehicle, rollVehiclePaletteColor } from "./vehicle-catalog.js";
 import {
   getEffectiveParkingSpots,
   isPierParkingTarget,
@@ -1287,7 +1287,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       }))) {
     initialParkedVehicles.push({
       modelId: "seaplane",
-      colorHex: null,
+      colorHex: rollVehiclePaletteColor(getVehicleSpec("seaplane"), rng),
       x: seaplaneSpawn.x,
       z: seaplaneSpawn.z,
       heading: seaplaneSpawn.heading,
