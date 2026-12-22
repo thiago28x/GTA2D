@@ -8,6 +8,7 @@ import { MAX_WALKWAYS, validWalkway } from "./island-walks.js";
 import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 import { normalizeRoadPath, validateRoadPaths } from "./road-network.js";
 import { normalizeZones } from "./island-zones.js";
+import { validPropertyPricing } from "./property-catalog.js";
 import { normalizeInteriorConfig } from "./interiors.js";
 import { normalizeDealershipConfig, normalizeGarageConfig } from "./vehicle-ownership.js";
 import { isPierParkingTarget, normalizeParkingSpots, pierParkingSpot, validateParkingSpots } from "./parking-spots.js";
@@ -473,6 +474,9 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (typeof entry.parentId === "string" && entry.parentId.trim()) {
         normalized.parentId = entry.parentId.trim().slice(0, 160);
       }
+      if (entry.propertyPricing && validPropertyPricing(base.regionId,entry.id,entry.propertyPricing)) {
+        normalized.propertyPricing = {cashPrice:entry.propertyPricing.cashPrice, heatPrice:entry.propertyPricing.heatPrice};
+      }
       const interior = normalizeInteriorConfig(entry.interior);
       if (interior) normalized.interior = interior;
       // Configurable buyable garage and dealership metadata (editable in map-editor.html).
@@ -686,6 +690,9 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   } else if (Array.isArray(raw.objects)) {
     const properties = new Set();
     for (const object of raw.objects) {
+      if (!validPropertyPricing(regionId,object?.id,object?.propertyPricing)) {
+        errors.push("Invalid residential deed pricing for " + object?.id + ".");
+      }
       if (object?.parkingSpots !== undefined) {
         errors.push(...validateParkingSpots(object.parkingSpots));
       }

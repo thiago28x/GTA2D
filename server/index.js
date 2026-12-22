@@ -1,3 +1,5 @@
+import { validatePropertyPlacements } from "../shared/property-map-validation.js";
+import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { dailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
@@ -228,6 +230,9 @@ export async function createGameServer(overrides = {}) {
     ? "/game-ui/" + activeVersion.commit : null;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
+  const housingFlags = housingPlaytestFlags(config,store);
+  store.housingPlaytest = housingFlags.purchaseEnabled;
+  store.housingPremiumPlaytest = housingFlags.premiumEnabled;
   const serverInstanceId = `srv_${crypto.randomUUID()}`;
   await store.touchServerInstance?.(serverInstanceId);
   await store.reclaimStaleServerVehicles?.(15);
@@ -508,6 +513,8 @@ export async function createGameServer(overrides = {}) {
     adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
+    getEconomyInputs: () => ({ map: readMap("vice-key-1"), workshop: storyWorkshop?.snapshot() ?? baseWorkshop,
+      housingEnabled: store.housingPlaytest, premiumEnabled: store.housingPremiumPlaytest, hasWallet: !!store.sql }),
     missionPlaytest: missionJumps && {
       choices: missionChoices,
       jump(id, regionId, missionId) {
@@ -571,6 +578,19 @@ export async function createGameServer(overrides = {}) {
   });
   const shopRoutes = createShopRoutes({auth,store});
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
+  const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
+    const roomId=sockets.get(playerId)?.roomId;
+    const room=roomId && roomRegistry.getRoom(roomId);
+    const player=room?.players.get(playerId);
+    if (!player) return;
+    // Read the current balance, not the response from an old receipt. Hold
+    // a short shared row lock while publishing so two concurrent debits
+    // cannot leave the earlier balance as the last room update.
+    await store.sql.begin(async tx => {
+      const [now]=await tx`SELECT money FROM players WHERE id=${playerId} FOR SHARE`;
+      if (now && room.players.get(playerId)===player) room.syncPlayerMoney(playerId,Number(now.money));
+    });
+  } });
   const getPresence = (playerId) => {
     const entry = sockets.get(playerId);
     if (entry?.roomId) {
@@ -724,6 +744,8 @@ export async function createGameServer(overrides = {}) {
         if (!check.ok) {
           return Response.json({ ok: false, errors: check.errors }, { status: 400, headers: cors });
         }
+        const deedErrors = validatePropertyPlacements(check.map, {previousMap:loadRegionMap(regionId)});
+        if (deedErrors.length) return Response.json({ok:false,errors:deedErrors}, {status:400,headers:cors});
         const targetPath = getRegionMapPath(regionId);
         try {
           mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
@@ -825,6 +847,7 @@ export async function createGameServer(overrides = {}) {
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
           (await shopRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
+          (await propertyRoutes(req, url, cors, isLocalRequest)) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
           (await playerRoutes(req, url, cors));

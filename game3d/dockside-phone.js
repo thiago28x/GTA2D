@@ -55,7 +55,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage }) {
+export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -372,7 +372,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     if (homesOpen) {
       kicker.textContent = ui("REAL ESTATE");
       title.textContent = "Vice Homes";
-      realEstate ??= createRealEstateApp({ locale, profileId, el, button, icon });
+      realEstate ??= createRealEstateApp({ locale, profileId, el, button, icon, propertyService });
       realEstate.mount(body);
       return;
     }
@@ -527,6 +527,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
     show, close, closeForDialogue, confirmMenu,
+    refreshProperties: () => realEstate?.refreshStatus(),
     get isOpen() { return stage !== "closed"; },
     receiveText,
     refreshAvailability,

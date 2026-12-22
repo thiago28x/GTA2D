@@ -188,6 +188,8 @@ export class WeaponWheelUI {
     selected = "pistol",
     parent = typeof document !== "undefined" ? document.body : null,
     onSelect = null,
+    onOpen = null,
+    onClose = null,
     getAmmo = null,
     bindKeys = true,
     owns = () => true,
@@ -200,6 +202,8 @@ export class WeaponWheelUI {
     this.hovered = null;
     this.isOpen = false;
     this.onSelect = typeof onSelect === "function" ? onSelect : null;
+    this.onOpen = typeof onOpen === "function" ? onOpen : null;
+    this.onClose = typeof onClose === "function" ? onClose : null;
     this.getAmmo = typeof getAmmo === "function" ? getAmmo : null;
     this.parent = parent;
     this.root = null;
@@ -413,7 +417,7 @@ export class WeaponWheelUI {
   }
 
   open() {
-    if (!this.enabled()) return;
+    if (!this.enabled() || this.isOpen) return;
     this.isOpen = true;
     this.hovered = null;
     if (this.root) {
@@ -421,9 +425,11 @@ export class WeaponWheelUI {
       this.root.classList.add("open");
       this.root.setAttribute("aria-hidden", "false");
     }
+    this.onOpen?.();
   }
 
   close() {
+    const wasOpen = this.isOpen;
     this.isOpen = false;
     this.hovered = null;
     this._activeHoldKey = null;
@@ -431,6 +437,7 @@ export class WeaponWheelUI {
       this.root.classList.remove("open");
       this.root.setAttribute("aria-hidden", "true");
     }
+    if (wasOpen) this.onClose?.();
   }
 
   select(weaponId) {

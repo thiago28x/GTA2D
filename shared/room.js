@@ -646,6 +646,7 @@ export class GameRoom {
         interiorType: player.interior?.type ?? null,
         visitId: player.interior?.visitId,
         cast: player.interior?.cast,
+        ...(player.interior?.property ? {property:player.interior.property} : {}),
         doorId: player.interior?.doorId ?? null,
         label: player.interior ? INTERIOR_TYPES[player.interior.type].label : null,
         x: round2(player.x),
@@ -682,6 +683,7 @@ export class GameRoom {
       ...createVisit(door.type,door.doorId),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
+    this.configurePropertyVisit?.(player,door,player.interior);
     // Park at the doorstep: street position, checkpoint and grid all keep
     // pointing at the door while the client runs the room locally.
     player.x = door.x;

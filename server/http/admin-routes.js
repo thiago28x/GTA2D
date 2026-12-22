@@ -1,3 +1,4 @@
+import { buildEconomyDashboard } from "../services/economy-dashboard.js";
 import { validUsername } from "../auth/auth-service.js";
 import { totalXpForLevel } from "../../shared/crime-levels.js";
 import { isValidMesh } from "../../data/player-meshes.js";
@@ -41,7 +42,7 @@ function validatePatch(b) {
 
 // Shared dashboard operations are available with either existing direct
 // local authorization or the independent, verified remote admin session.
-const DASHBOARD_READS = new Set(["/admin/users", "/admin/analytics", "/admin/regions", "/admin/settings"]);
+const DASHBOARD_READS = new Set(["/admin/users", "/admin/economy", "/admin/analytics", "/admin/regions", "/admin/settings"]);
 const DASHBOARD_USER = /^\/admin\/users\/[^/]+$/;
 const DASHBOARD_ISLAND = /^\/admin\/regions\/[a-z0-9-]+$/;
 const DASHBOARD_USER_ACTION = /^\/admin\/users\/[^/]+\/(ban|unban|kick|logout|login-as)$/;
@@ -63,6 +64,7 @@ export function createAdminRoutes({
   getRegions,
   setRegionEnabled,
   missionPlaytest,
+  getEconomyInputs,
 }) {
   return async function handle(req, url, cors, isLocalRequest = false, remoteAdmin = null) {
     if (!url.pathname.startsWith("/admin/")) return null;
@@ -79,6 +81,10 @@ export function createAdminRoutes({
       : { id: "localhost", username: "localhost", role: "admin" };
 
     const parts = url.pathname.split("/").filter(Boolean); // admin, users/settings, :id, action?
+    if (url.pathname === "/admin/economy") {
+      if (req.method !== "GET") return err(405, "method_not_allowed", "Read-only dashboard.", cors);
+      return json(buildEconomyDashboard(getEconomyInputs()), 200, cors);
+    }
     if (parts[1] === "analytics") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
       const days = [7, 30, 90].includes(Number(url.searchParams.get("days")))

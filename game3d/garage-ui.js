@@ -178,19 +178,32 @@ export function createGarageUI({
     body.appendChild(banner);
   }
 
-  let preview, dealerChoice, dealerPaint;
+  let preview, dealerChoice, dealerPaint, dealerGarageId;
   function renderDealership() {
     const loc = state?.dealerships?.find(d=>d.id===activeLocationId);
     eyebrow.textContent = "Showroom  /  Vehicle sales";
     titleEl.textContent = loc?.label || "Vice Key Auto Sales";
     renderStatusBanner();
     if (!state) return;
-    const garage = state.garages.find(g=>g.hasAccess && g.garage.allowedKinds.includes("car"));
+    const available = state.garages.filter(g=>g.hasAccess && g.garage.allowedKinds.includes("car"));
+    const remaining = g => g.free ?? Math.max(0, g.garage.capacity-state.vehicles.filter(v=>v.garageId===g.id).length);
+    let garage = available.find(g=>g.id===dealerGarageId) || available.find(g=>remaining(g)>0) || available[0];
     if (!loc || !garage || !state.catalog.length) {
       body.append(el("p","vk-garage-note","No cars or compatible storage available here."));
       return;
     }
-    const free = garage.garage.capacity-state.vehicles.filter(v=>v.garageId===garage.id).length;
+    dealerGarageId = garage.id;
+    const storage = el("label","sales-storage");
+    storage.append(el("span",null,"Delivery garage"));
+    const destination = el("select","sales-destination");
+    destination.disabled = busy;
+    for (const g of available) {
+      const option = el("option",null,t(g.label+" • "+remaining(g)+" of "+g.garage.capacity+" spaces free"));
+      option.value=g.id;
+      option.selected=g.id===garage.id;
+      destination.append(option);
+    }
+    storage.append(destination);
     const layout=el("div","sales-layout");
     const stage=el("section","sales-stage");
     const controls=el("section","sales-controls");
@@ -221,6 +234,7 @@ export function createGarageUI({
       name.textContent=item.name;
       description.textContent=t(item.description);
       paintLabel.textContent=t("Paint included") + "  ·  " + color.toUpperCase();
+      const free=remaining(garage);
       buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):t("Buy & drive")+"  •  "+cash(item.price);
       buy.disabled=busy || free<=0;
       buy.dataset.buyModel=item.modelId;
@@ -249,13 +263,18 @@ export function createGarageUI({
       options.append(row);
     }
     controls.append(el("div","vk-garage-section-title",Number.isFinite(balance) ? "Choose your car  •  Cash "+cash(balance) : "Choose your car"),options,description,paintLabel,palette,
-      el("div","sales-storage",garage.label+" • "+Math.max(0,free)+" of "+garage.garage.capacity+" spaces free"),
+      storage,
       el("p",null,"Drive away from Auto Sales. If the lot is full, your car will be waiting at the garage."),buy);
     choose(state.catalog.find(c=>c.modelId===dealerChoice?.modelId) || state.catalog[0],dealerPaint);
+    destination.onchange=()=>{
+      garage=available.find(g=>g.id===destination.value) || garage;
+      dealerGarageId=garage.id;
+      choose(dealerChoice,dealerPaint);
+    };
     buy.onclick=()=>{
       const {modelId,name}=dealerChoice;
       const paint=dealerPaint;
-      const intentId="buy:"+loc.id+":"+modelId+":"+paint;
+      const intentId="buy:"+loc.id+":"+garage.id+":"+modelId+":"+paint;
       runAction(intentId,async()=>{
         const result=await api("/api/dealership/buy",{method:"POST",body:JSON.stringify({
           dealershipId:loc.id,modelId,garageId:garage.id,paint,driveAway:true,idempotencyKey:getIntentKey(intentId)
@@ -270,7 +289,7 @@ export function createGarageUI({
 
   function renderGarage() {
     const garages = state?.garages || [];
-    const garage = garages.find((g) => g.id === activeLocationId) || garages[0] || null;
+    const garage = activeLocationId ? garages.find(g => g.id === activeLocationId) : garages[0];
     eyebrow.textContent = garage?.garage?.buyable ? "Private Garage" : "Shared Public Garage";
     titleEl.textContent = garage?.label || "Garage";
     renderStatusBanner();
@@ -285,6 +304,10 @@ export function createGarageUI({
       `${reserved} of ${garage.garage.capacity} spaces reserved. Your cars keep their spaces while you drive. You can recall a parked car here for free.`);
     body.appendChild(summary);
 
+    if (!garage.hasAccess && garage.propertyId) {
+      body.appendChild(el("p","vk-garage-note",garageMessage("PROPERTY_DEED_REQUIRED")));
+      return;
+    }
     if (!garage.hasAccess && garage.garage.buyable) {
       const buyCard = el("div", "vk-garage-card");
       const info = el("div", "vk-garage-card-info");
@@ -395,6 +418,10 @@ export function createGarageUI({
     }
 
     const selected = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
+    if (selected.status === "stored" && selected.garageId && selected.garageId !== garage.id) {
+      body.appendChild(el("p","vk-garage-note","Retrieve it at its home garage, then drive it here to move its space."));
+      return;
+    }
     if (waitingForReturn(selected) || (selected.garageId === garage.id && selected.nearHome === false)) return;
     if (selected && state.customsEnabled) {
       const launch = el("button","vk-garage-btn is-primary","Afterhours Customs • "+vehicleName(selected.modelId));
@@ -550,7 +577,7 @@ export function createGarageUI({
   }
 
   function open({ mode = "garage", locationId = null, drivenVehicleId: currentCar } = {}) {
-    dealerChoice=dealerPaint=undefined;
+    dealerChoice=dealerPaint=dealerGarageId=undefined;
     root.classList.toggle("sales",mode==="dealership");
     drivenVehicleId = currentCar;
     state = null;
@@ -591,6 +618,7 @@ export function createGarageUI({
     confirmMenu() {
       if (busy || frame || root.hidden) return;
       const focused = document.activeElement;
+      if (body.contains(focused) && focused.matches("select")) return;
       if (body.contains(focused) && focused.matches("button")) {
         if (focused.getAttribute("aria-keyshortcuts") === "E") activateMenuButton(focused);
         else if (focused.matches(".sales-car, .sales-paint button")) activateMenuButton(primaryAction);

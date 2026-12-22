@@ -5,6 +5,9 @@ import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
 import {availableAtNight, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 
+// Orders always cover the player and their companion. Used by checkout and its admin audit.
+export const companionOrderCost = unitPrice => unitPrice * 2;
+
 const MAX_DROP_SPEED = .6;
 const SESSION_MS = 4 * 60_000;
 const ARRIVAL_RADIUS = 11;
@@ -84,7 +87,7 @@ export function createRoomCompanions(room) {
     } else if (s.stage === "arrived") {
       const vendor = player.interior.cast.find(a=>a.vendor);
       if (vendor) spot = INTERIOR_TYPES[player.interior.type].counter;
-      itemOptions = s.venue.items.map(id=>({id,price:INTERIOR_TYPES[s.venue.type].transactions[id]?.price*2}))
+      itemOptions = s.venue.items.map(id=>({id,price:companionOrderCost(INTERIOR_TYPES[s.venue.type].transactions[id]?.price)}))
         .filter(({price})=>Number.isSafeInteger(price) && price>0);
       actions = itemOptions.map(({id})=>({action:"order",value:id}));
     } else if (s.stage === "ordered") {
@@ -263,7 +266,7 @@ export function createRoomCompanions(room) {
     const def=INTERIOR_TYPES[visit.type].transactions[itemId];
     if (!vendor || !s.venue.items.includes(itemId) || !def || !canTalk(visit.type,vendor,visit.position))
       return present(player,s,null,"counter_far");
-    const price=def.price*2;
+    const price=companionOrderCost(def.price);
     if (!Number.isSafeInteger(price)||price<=0) return present(player,s,null,"venue_unavailable");
     if (player.money<price) return present(player,s,"broke","broke");
     visit.busy=true;

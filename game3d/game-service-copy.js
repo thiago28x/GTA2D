@@ -1,5 +1,8 @@
 // Player-facing text for game services, HUD, prompts and authored indoor NPCs.
 export const GAME_SERVICE_COPY = [
+  ["Delivery garage","Garagem de entrega","Garaje de entrega","Garage di consegna"],
+  ["This driveway is included with its home deed. It cannot be purchased separately.","Esta vaga faz parte da escritura da casa. Não pode ser comprada separadamente.","Esta plaza viene con la escritura de la vivienda. No se vende por separado.","Questo posto auto è incluso con la casa. Non si vende separatamente."],
+  ["Retrieve it at its home garage, then drive it here to move its space.","Retire o carro na garagem dele e dirija até aqui para transferir a vaga.","Recógelo en su garaje y tráelo aquí para trasladar su plaza.","Ritira l’auto nel suo garage e guidala qui per trasferire il posto."],
   ["Authenticating...","Verificando acesso…","Verificando acceso…","Autenticazione in corso..."],
   ["Loading game modules...","Carregando os módulos do jogo…","Cargando los módulos del juego…","Caricamento dei moduli di gioco..."],
   ["Entering the city...","Entrando na cidade…","Entrando a la ciudad…","Entrando in città..."],

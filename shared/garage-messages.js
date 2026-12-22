@@ -15,6 +15,7 @@ const messages = {
   VEHICLE_KIND_NOT_ALLOWED: "This garage doesn’t accept that type of vehicle.",
   WRONG_GARAGE: "Visit the garage where you keep this car.",
   GARAGE_FULL: "This garage is full. Choose a garage with an open space.",
+  PROPERTY_DEED_REQUIRED: "This driveway is included with its home deed. It cannot be purchased separately.",
   GARAGE_NOT_OWNED: "Buy access to this garage first.",
   GARAGE_ALREADY_OWNED: "You already have access to this garage.",
   SPAWN_BLOCKED: "The exit is blocked. Your car is safely stored. Try again when the exit clears.",

@@ -417,6 +417,76 @@
   payment("refresh").onclick = () => loadPayments(reportPage);
   document.getElementById("payments-tab").addEventListener("click", () => loadPayments());
 
+  // Catalog only. Admin auth/expiry is handled by the same API helper as all other tabs.
+  {
+    const control = id => document.getElementById("economy-" + id);
+    const fmt = n => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const fmtUSD = cents => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) + " USD";
+    const size = 25;
+    let data, page = 0, pending = false;
+    function filterOptions(id, values) {
+      const select = control(id), old = select.value;
+      while (select.options.length > 1) select.remove(1);
+      [...new Set(values)].sort().forEach(v => select.add(new Option(v, v)));
+      if (values.includes(old)) select.value = old;
+    }
+    function renderPriceBook() {
+      if (!data) return;
+      const query = control("q").value.trim().toLowerCase(), group = control("group").value,
+        state = control("state").value, unit = control("currency").value, sort = control("sort").value;
+      const rows = data.rows.filter(r => (!group || r.group === group) && (!state || r.state === state)
+        && (!unit || Number.isFinite(r[unit])) && (!query || [r.id,r.group,r.name,r.note,r.source,r.state,r.flow].join(" ").toLowerCase().includes(query)));
+      if (sort === "name") rows.sort((a,b) => a.name.localeCompare(b.name));
+      else if (sort) rows.sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1));
+      const pages = Math.max(1, Math.ceil(rows.length/size));
+      page = Math.max(0, Math.min(page, pages-1));
+      const addCell = (tr, primary, secondary, cls) => {
+        const td = el("td",{className:cls||""},[primary]);
+        if (secondary) td.appendChild(el("small",{},[secondary]));
+        tr.appendChild(td);
+      };
+      const body=control("rows"); body.replaceChildren();
+      for (const r of rows.slice(page*size,(page+1)*size)) {
+        const tr=el("tr"), amount=[], effort=[];
+        if (r.cash != null) { amount.push("$"+fmt(r.cash)); if(data.fareCash>0) effort.push(fmt(r.cash/data.fareCash)+" fares"); }
+        if (r.heat != null) { amount.push(fmt(r.heat)+" HEAT"); if(data.dailyHeat>0) effort.push(fmt(Math.ceil(r.heat/data.dailyHeat))+" login days"); }
+        if (r.usdCents != null) amount.push(fmtUSD(r.usdCents));
+        addCell(tr,r.name,r.group+" · "+r.id);
+        addCell(tr,amount.join(" + ") || "—",r.flow,"eco-value");
+        addCell(tr,effort.join(" + ") || "—");
+        addCell(tr,r.state);
+        addCell(tr,r.note,r.source,"eco-context");
+        body.appendChild(tr);
+      }
+      control("status").textContent=rows.length ? fmt(rows.length)+" of "+fmt(data.rows.length)+" entries" : "No matching entries. Change the filters or search.";
+      control("page").textContent="Page "+(page+1)+" / "+pages;
+      control("prev").disabled=page===0; control("next").disabled=page>=pages-1;
+    }
+    async function refreshEconomy() {
+      if(pending)return;
+      pending=true; control("refresh").disabled=true;
+      control("status").textContent="Loading current price book…";
+      try {
+        const result=await api("GET","/admin/economy");
+        if(!Array.isArray(result.rows)||!Array.isArray(result.findings))throw new Error("Unexpected price book response.");
+        data=result;
+        control("basis").textContent="1 fare = $"+fmt(data.fareCash)+" game cash for "+data.fareName+". 1 login day = "+fmt(data.dailyHeat)+" HEAT. Fares are gross equivalents, not hours or sessions. USD is never converted to game cash.";
+        const findings=control("findings"); findings.replaceChildren();
+        for(const f of data.findings)findings.appendChild(el("article",{},[el("h3",{},[f.title]),el("p",{},[f.text])]));
+        filterOptions("group",data.rows.map(r=>r.group)); filterOptions("state",data.rows.map(r=>r.state));
+        renderPriceBook();
+      } catch(error) {
+        control("status").textContent=(data?"Showing previous results. ":"")+"Could not load price book: "+error.message+" Use Refresh to retry.";
+        if(!data)control("basis").textContent="Comparison basis unavailable.";
+      } finally { pending=false; control("refresh").disabled=false; }
+    }
+    control("q").addEventListener("input",()=>{page=0;renderPriceBook()});
+    for(const key of ["group","state","currency","sort"])control(key).onchange=()=>{page=0;renderPriceBook()};
+    control("prev").onclick=()=>{page--;renderPriceBook()}; control("next").onclick=()=>{page++;renderPriceBook()};
+    control("refresh").onclick=refreshEconomy;
+    document.getElementById("economy-tab").addEventListener("click",()=>{if(!data)refreshEconomy()});
+  }
+
   document.querySelectorAll('[role="tab"]').forEach(function (tab) {
     tab.addEventListener("click", function () {
       document.querySelectorAll('[role="tab"]').forEach(function (t) { t.setAttribute("aria-selected", String(t === tab)); });

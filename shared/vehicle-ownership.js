@@ -1,3 +1,4 @@
+import { listProperties, isPropertyPlacement } from "./property-catalog.js";
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
 import { MOONLIGHT, MOONLIGHT_WING, MOONLIGHT_WING_UPGRADE } from "./moonlight.js";
 import { AFTERHOURS_STREET_PARTS } from "./afterhours-street-parts.js";
@@ -226,11 +227,13 @@ export function extractCustomsFromMap(map) {
   });
 }
 
-export function extractGaragesFromMap(map) {
+export function extractGaragesFromMap(map, { includeProperties = true } = {}) {
+  // A residential driveway is an owner-only garage. Never expose an older
+  // manual garage record on the same placement as a second route to access.
   const garages = [];
   const objects = Array.isArray(map?.objects) ? map.objects : [];
   for (const obj of objects) {
-    if (!obj || obj.deleted || !obj.garage?.enabled) continue;
+    if (!obj || obj.deleted || !obj.garage?.enabled || isPropertyPlacement(map.regionId, obj.id)) continue;
     const cfg = normalizeGarageConfig(obj.garage);
     if (!cfg) continue;
     const door = localOffsetToWorld(obj, cfg.doorOffset);
@@ -247,6 +250,9 @@ export function extractGaragesFromMap(map) {
       spawnHeading: rotY + cfg.spawnHeadingOffset,
       garage: cfg,
     });
+  }
+  if (includeProperties) {
+    for (const p of listProperties(map)) garages.push(p.garagePoint);
   }
   return garages;
 }

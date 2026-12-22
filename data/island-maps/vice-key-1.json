@@ -32498,10 +32498,10 @@
           6
         ],
         "spawnOffset": [
-          0,
+          1.6,
           8.4
         ],
-        "spawnHeadingOffset": 0
+        "spawnHeadingOffset": 1.13
       }
     },
     {

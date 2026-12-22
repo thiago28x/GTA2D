@@ -11,6 +11,8 @@
 
 import { backPointForAnchor, doorPointForAnchor, interiorTypeForAnchor } from "./interiors.js";
 
+export const CASH_PICKUP_RANGE = Object.freeze({ min:50, max:100, step:10 });
+
 export const PICKUP_CLAIM_RADIUS = 1.9;
 export const PICKUP_CLAIM_TOLERANCE = 0.7;
 export const POLICE_SIDEARM_DROP = Object.freeze({
@@ -130,7 +132,7 @@ export function derivePickups(buildingAnchors = []) {
         pickup.weaponId = "pistol";
         pickup.amount = PICKUP_TYPES.weapon.amount;
       } else if (type === "money") {
-        pickup.amount = 50 + (hashString(id) % 6) * 10; // $50-$100
+        pickup.amount = CASH_PICKUP_RANGE.min + (hashString(id) % (1 + (CASH_PICKUP_RANGE.max - CASH_PICKUP_RANGE.min) / CASH_PICKUP_RANGE.step)) * CASH_PICKUP_RANGE.step;
       }
       pickups.push(pickup);
       count++;
