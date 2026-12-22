@@ -1435,7 +1435,7 @@ const net = new NetClient({
         const dist = Math.hypot(msg.x - player.x, msg.z - player.z);
         sfxNpcVoice({ cue: msg.kind === "reject" ? "near" : "greet", npcId: msg.npcId, presetId: msg.presetId }, dist);
         const ambient = msg.kind === "ambient" || msg.kind === "dawn";
-        npcChat.showLine({ id: "town_" + msg.npcId, presetId: msg.presetId }, msg.text, 3400, ambient);
+        npcChat.showLine({ id: "town_" + msg.npcId, presetId: msg.presetId, name: msg.name }, msg.text, 3400, ambient);
       }
       return;
     }

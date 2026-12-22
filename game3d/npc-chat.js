@@ -27,7 +27,7 @@ export function createNpcChat({ getMeshPortrait } = {}) {
   function renderBubble(npc, line, durationMs, ambient) {
     currentNpcId = npc.id;
     isAmbientBubble = ambient;
-    const label = npcLabelForPreset(npc.presetId);
+    const label = npc.name || npcLabelForPreset(npc.presetId);
     const portrait = portraitElement({name: label, portrait: npc.portrait}, "npc-chat-portrait", null, () => getMeshPortrait?.(npc.id));
     const body = document.createElement("div");
     body.className = "npc-chat-body";
