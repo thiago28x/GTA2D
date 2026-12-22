@@ -2,7 +2,7 @@ import {canTalk} from "./interior-life.js";
 import {INTERIOR_TYPES, interiorRoom} from "./interiors.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints} from "./companions.js";
+import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints, companionBoardingPath, companionBoardingPoint} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 
 // Orders always cover the player and their companion. Used by checkout and its admin audit.
@@ -129,6 +129,8 @@ export function createRoomCompanions(room) {
     s.npc.inVehicle = false;
     s.npc.vehicleId = null;
     s.npc.companionVehicleId = null;
+    s.npc.companionBoarding = null;
+    s.board = null;
   }
   // Only place someone at an actual walkable point; reposition near the
   // leader when crossing a doorway, not back at that NPC's street spawn.
@@ -196,12 +198,9 @@ export function createRoomCompanions(room) {
     s.stage="boarding";
     s.autoWait=false;
     s.car=car;
-    s.boardAt=now;
-    s.start={x:s.npc.x,z:s.npc.z};
-    s.last={x:car.x,z:car.z};
+    s.board={...companionBoardingPath(s.npc,car),at:now,start:{x:s.npc.x,z:s.npc.z}};
     s.npc.companionHidden=false;
     car.companionSeat=s.id;
-    s.npc.heading=Math.atan2(car.x-s.npc.x,car.z-s.npc.z);
     s.npc.pose="walk";
     return present(player,s,cue);
   }
@@ -543,23 +542,44 @@ export function createRoomCompanions(room) {
       }
       const n=s.npc;
       if(s.stage==="boarding") {
-        // A short step and seat transition, not a curb/pathfinding check.
-        if(distance(car,s.start)>COMPANION_PICKUP.radius+1){
-          settleOutside(p,s,s.start,"following",null,null);continue;
+        const b=s.board;
+        const elapsed=now-b.at;
+        if(elapsed<b.walkMs){
+          // Follow a short car-relative route; no navmesh, curb or traffic gate.
+          // The endpoints track the car as the player creeps or turns.
+          const progress=Math.max(0,elapsed/b.walkMs)*b.length;
+          let i=b.segments.findIndex(seg=>seg.span>0 && progress<seg.start+seg.span);
+          if(i<0)i=b.segments.length-1;
+          const leg=b.segments[i];
+          const from=i===0?b.start:companionBoardingPoint(car,b.segments[i-1].to);
+          const to=companionBoardingPoint(car,leg.to);
+          const t=leg.span>0?Math.min(1,(progress-leg.start)/leg.span):1;
+          const x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;
+          n.animPhase+=Math.min(5*dt,distance(n,{x,z}))*5.3;
+          n.x=x;n.z=z;
+          if(leg.span>0)n.heading=Math.atan2(to.x-from.x,to.z-from.z);
+          n.pose="walk";
+          continue;
         }
-        const dx=car.x-n.x,dz=car.z-n.z,d=Math.hypot(dx,dz);
-        const step=d>1.2 ? Math.min(d-1.2,dt*1.6) : 0;
-        if(step>0){
-          const next={x:n.x+dx/d*step,z:n.z+dz/d*step};
-          if(safe(next)){n.x=next.x;n.z=next.z;}
+        const door=companionBoardingPoint(car,b.door);
+        n.x=door.x;n.z=door.z;
+        n.heading=car.heading+Math.PI/2;
+        n.pose="idle";
+        const t=(elapsed-b.walkMs)/COMPANION_PICKUP.seatMs;
+        if(t<1){
+          n.companionBoarding={vehicleId:car.netId,t};
+          continue;
         }
-        n.animPhase+=dt*7;
-        if(now-s.boardAt>=COMPANION_PICKUP.boardMs){
-          s.stage="riding";s.ridingAt??=now;
-          s.hp=car.damage?.hp;s.nextReaction=now+3200;
-          n.companionVehicleId=car.netId;n.inVehicle=true;n.vehicleId=car.netId;
-          present(p,s,"riding");
-        }
+        // Boarding is a bounded reservation, even if traffic drove past or
+        // the car moved a few metres. The vehicle validity check still applies.
+        s.board=null;
+        s.stage="riding";s.ridingAt??=now;
+        s.last={x:car.x,z:car.z};
+        s.hp=car.damage?.hp;s.nextReaction=now+3200;
+        n.x=car.x;n.z=car.z;n.heading=car.heading;
+        n.companionBoarding=null;
+        n.companionVehicleId=car.netId;n.inVehicle=true;n.vehicleId=car.netId;
+        present(p,s,"riding");
         continue;
       }
       n.x=car.x;n.z=car.z;n.heading=car.heading;n.pose="sit_speedboat_idle";

@@ -983,13 +983,14 @@ export function buildNpc(configOrId = {}, options = {}) {
     }
 
     if (state === "sit_companion") {
-      bodyPivot.position.y=.03;
-      bodyPivot.rotation.x=-.04;
-      leftLegPivot.rotation.x=rightLegPivot.rotation.x=-1.48;
-      if (parts.leftKnee) parts.leftKnee.rotation.x=parts.rightKnee.rotation.x=1.42;
-      leftArmPivot.rotation.x=rightArmPivot.rotation.x=-.31;
-      if (parts.leftElbow) parts.leftElbow.rotation.x=parts.rightElbow.rotation.x=-.96;
-      headPivot.rotation.y=Math.sin(phase*.75)*.13;
+      const t=opts.boarding ?? 1;
+      bodyPivot.position.y=hipY+(.03-hipY)*t;
+      bodyPivot.rotation.x=-.04*t;
+      leftLegPivot.rotation.x=rightLegPivot.rotation.x=-1.48*t;
+      if (parts.leftKnee) parts.leftKnee.rotation.x=parts.rightKnee.rotation.x=1.42*t;
+      leftArmPivot.rotation.x=rightArmPivot.rotation.x=-.31*t;
+      if (parts.leftElbow) parts.leftElbow.rotation.x=parts.rightElbow.rotation.x=-.96*t;
+      headPivot.rotation.y=Math.sin(phase*.75)*.13*t;
       return;
     }
 

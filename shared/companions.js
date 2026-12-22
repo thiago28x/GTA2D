@@ -44,8 +44,57 @@ export const COMPANION_SEAT_OVERRIDES = Object.freeze({
 });
 
 export const COMPANION_PICKUP = Object.freeze({
-  radius: NIGHT_WORKER_RADII.pullUp, maxPickupSpeed: 2, boardMs: 300,
+  radius: NIGHT_WORKER_RADII.pullUp, maxPickupSpeed: 2,
+  minWalkMs: 1350, maxWalkMs: 3100, seatMs: 520,
 });
+
+// +side is the model's +Z: the passenger side. At heading zero that is
+// world -X, matching the door and seat in the +X-forward car model.
+export function companionBoardingPoint(car, {side, along}) {
+  const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+  return {x:car.x-cos*side+sin*along, z:car.z+sin*side+cos*along};
+}
+
+const boardingSpec = car => car.spec ?? VEHICLE_SPECS[car.modelId ?? car.carId];
+export function companionPassengerDoor(car) {
+  const spec = boardingSpec(car);
+  const radius = spec?.radius ?? 1.4;
+  return {
+    side:(spec?.width ? spec.width/2 : radius*.65)+.35,
+    along:COMPANION_SEAT_OVERRIDES[car.modelId ?? car.carId]?.x ?? -.12,
+  };
+}
+
+export function companionBoardingPath(npc, car) {
+  const dx = npc.x-car.x, dz = npc.z-car.z;
+  const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+  const initial = {side:-dx*cos+dz*sin, along:dx*sin+dz*cos};
+  const spec = boardingSpec(car);
+  const radius = spec?.radius ?? 1.4;
+  const end = (spec?.length ? spec.length/2 : radius*1.46)+.33;
+  const {side,along} = companionPassengerDoor(car);
+  const route = [];
+  if (initial.side < 0 && Math.abs(initial.along) < end) {
+    // If she starts on the driver side, take the shorter end of this car
+    // rather than walking through its hood. Other scenery never blocks it.
+    const wrap = initial.along+along >= 0 ? end : -end;
+    route.push({side:-side,along:wrap},{side,along:wrap});
+  } else if (initial.side < 0 && Math.abs(initial.along) >= end) {
+    route.push({side,along:initial.along});
+  }
+  route.push({side,along});
+  let from = initial, length = 0;
+  const segments = route.map(to => {
+    const span = Math.hypot(to.side-from.side,to.along-from.along);
+    from = to;
+    const start = length;
+    length += span;
+    return {to,start,span};
+  });
+  const walkMs = Math.max(COMPANION_PICKUP.minWalkMs,
+    Math.min(COMPANION_PICKUP.maxWalkMs,length/3*1000));
+  return {segments,length,walkMs,door:route.at(-1)};
+}
 
 // Drop-off still needs a safe position, but can use either side or the rear.
 export function* companionExitPoints(car) {

@@ -1,5 +1,6 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
+import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor } from "../shared/companions.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { BOAT_OVERBOARD } from "../shared/boat-takeover.js";
 import { renderNpcOverboard } from "./npc-overboard.js";
@@ -20,15 +21,24 @@ import {
 const passengerPoint = new THREE.Vector3();
 const passengerFits = new WeakMap();
 function passengerTransform(vehicle) {
-  if (!vehicle.bodyGroup) return null;
   if (!passengerFits.has(vehicle)) {
     passengerFits.set(vehicle, fitCompanionSeat(vehicle.carId, CAR_SPECS[vehicle.carId], vehicle.group.userData.carMeta));
   }
   const seat = passengerFits.get(vehicle);
   if (!seat) return null;
   vehicle.group.updateMatrixWorld(true);
-  vehicle.bodyGroup.localToWorld(passengerPoint.set(seat.x,seat.y,seat.z));
+  if (vehicle.bodyGroup) vehicle.bodyGroup.localToWorld(passengerPoint.set(seat.x,seat.y,seat.z));
+  else vehicle.group.localToWorld(passengerPoint.set(-seat.z,seat.y,seat.x));
   return {position:passengerPoint,heading:vehicle.heading,pitch:-(vehicle.suspension?.pitch||0),roll:-(vehicle.suspension?.roll||0)};
+}
+
+function aimPassengerDoor(vehicle, target) {
+  for (const door of vehicle.doors ?? []) {
+    if (door.side === 1) door.target = target;
+  }
+  for (const door of vehicle.closeupModel?.doors ?? []) {
+    if (door.side === 1) door.target = target;
+  }
 }
 
 const HEART_COLORS = ["#ff4f8b", "#ff7aa8", "#ff2f73"];
@@ -141,6 +151,8 @@ export class NpcRenderer {
     this._seenIds = new Set();
     this._vehiclesById = new Map();
     this._overboardVehicleIds = new Set();
+    this._openPassengerDoors = new Set();
+    this._enteringPassengerDoors = new Set();
     this._hearts = [];
     this._heartTex = createHeartTexture();
     this._lastSyncTime = null;
@@ -196,6 +208,8 @@ export class NpcRenderer {
   sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
     const dt = this._lastSyncTime == null ? 0 : Math.min(0.1, Math.max(0, now - this._lastSyncTime));
     this._lastSyncTime = now;
+    const openingDoors = this._enteringPassengerDoors;
+    openingDoors.clear();
     const seen = this._seenIds;
     seen.clear();
     const vehiclesById = this._vehiclesById;
@@ -245,6 +259,9 @@ export class NpcRenderer {
       const seated = vehicle && !overboardVehicleIds.has(vehicle.netId)
         ? (npc.companionId ? passengerTransform(vehicle) : isSeatedOpenVehicle(vehicle) ? computeSeatedRiderWorldTransform(vehicle) : null)
         : null;
+      const boardingVehicle = npc.companionBoarding && vehiclesById.get(npc.companionBoarding[0]);
+      const boardingSeat = boardingVehicle && passengerTransform(boardingVehicle);
+      if (!boardingSeat) entry.boardT = undefined;
       const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
       entry.seated = Boolean(seated);
       entry.built.group.visible = visible;
@@ -255,6 +272,24 @@ export class NpcRenderer {
           entry.built.group.rotation.set(seated.pitch, seated.heading, seated.roll);
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
           entry.built.setPose(npc.companionId ? "sit_companion" : pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
+        } else if (boardingSeat && !npc.dead) {
+          // Keep the NPC visible while she ducks and moves in from the
+          // passenger door. Predict only this brief cosmetic transition.
+          const syncedT = npc.companionBoarding[1];
+          const t = entry.boardT = Math.min(1,Math.max(syncedT,
+            (entry.boardT ?? syncedT)+dt*1000/COMPANION_PICKUP.seatMs));
+          const step = Math.max(0,(t-.12)/.88);
+          const slide = step*step*(3-2*step);
+          const facing = Math.PI/2*(1-slide);
+          const door = companionBoardingPoint(boardingVehicle,companionPassengerDoor(boardingVehicle));
+          const ground = surfaceHeight(door.x,door.z,this.map)+.04;
+          const to = boardingSeat.position;
+          entry.built.group.position.set(door.x+(to.x-door.x)*slide,ground+(to.y-ground)*slide,door.z+(to.z-door.z)*slide);
+          entry.built.group.rotation.order = "YXZ";
+          entry.built.group.rotation.set(boardingSeat.pitch*slide,boardingSeat.heading+facing,boardingSeat.roll*slide);
+          entry.built.setPose("sit_companion",npc.animPhase || 0,{boarding:Math.min(1,t*1.4)});
+          openingDoors.add(boardingVehicle);
+          aimPassengerDoor(boardingVehicle,t<.88?1:0);
         } else if (npc.dead) {
           renderNpcFall(entry, npc, floor, now, newlySeen, isOnLandOrBridge(npc.x, npc.z, 0, this.map), this.map);
         } else if (npc.ejection?.variant === BOAT_OVERBOARD) {
@@ -291,6 +326,11 @@ export class NpcRenderer {
         this.entries.delete(id);
       }
     }
+    for (const vehicle of this._openPassengerDoors) {
+      if (!openingDoors.has(vehicle)) aimPassengerDoor(vehicle,0);
+    }
+    this._enteringPassengerDoors = this._openPassengerDoors;
+    this._openPassengerDoors = openingDoors;
     this._updateHearts(now, dt);
   }
 
@@ -311,6 +351,9 @@ export class NpcRenderer {
   }
 
   clear() {
+    for (const vehicle of this._openPassengerDoors) aimPassengerDoor(vehicle,0);
+    this._openPassengerDoors.clear();
+    this._enteringPassengerDoors.clear();
     for (const entry of this.entries.values()) this._remove(entry);
     this.entries.clear();
     for (const h of this._hearts) {
