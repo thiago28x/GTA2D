@@ -2,7 +2,7 @@ import {canTalk} from "./interior-life.js";
 import {INTERIOR_TYPES, interiorRoom} from "./interiors.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {availableAtNight, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints} from "./companions.js";
+import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 
 // Orders always cover the player and their companion. Used by checkout and its admin audit.
@@ -154,16 +154,24 @@ export function createRoomCompanions(room) {
     n.companionHidden = false;
     if (!n.dead) {
       const home = {x:n.routineState.homeX,z:n.routineState.homeZ};
-      const p = [position,exit,streetNpc,home].find(safe) ?? home;
-      n.x = p.x;
-      n.z = p.z;
-      n.heading = n.routineState.homeHeading;
+      // A beach routine assumes its member remains on the same short shore route.
+      // Restore where she paused, not a cross-island straight line back to it.
+      const p = (s.profile.civilian ? [s.origin,n.companionHome] : [position,exit,streetNpc,home]).find(safe);
+      if (p) {
+        n.x = p.x;
+        n.z = p.z;
+        n.heading = p.heading ?? n.routineState.homeHeading ?? n.heading;
+      }
       n.pose = "idle";
-      n.routineState.reactionTargetId = null;
-      n.routineState.reactionVerdict = null;
-      n.routineState.phase = "idle";
-      n.routineState.phaseTimer = 2;
-      if (!availableAtNight(room) || !safe(p)) {
+      if (s.profile.civilian) {
+        n.socialApproach = null;
+      } else {
+        n.routineState.reactionTargetId = null;
+        n.routineState.reactionVerdict = null;
+        n.routineState.phase = "idle";
+        n.routineState.phaseTimer = 2;
+      }
+      if (!companionAvailable(room,s.profile) || !p) {
         const people = room.police.people;
         const idx = people.npcs.indexOf(n);
         if (idx !== -1) people.npcs.splice(idx,1);
@@ -230,8 +238,8 @@ export function createRoomCompanions(room) {
   function lookup(player,msg) {
     const n = typeof msg.npcId==="string" && room.police.people.npcById.get(msg.npcId);
     const profile = companionProfile(n?.companionId);
-    if (!profile || n.dead || n.leavingForDawn || n.companionClaim || player.interior ||
-      player.pendingRespawn || player.storyFreeze || !availableAtNight(room)) return null;
+    if (!profile || n.dead || n.leavingForDawn || n.companionClaim || n._dayPresetId || n.inVehicle || n.reaction || n.ejection ||
+      player.interior || player.pendingRespawn || player.storyFreeze || !companionAvailable(room,profile)) return null;
     return {n,profile};
   }
   function begin(player, msg) {
@@ -257,7 +265,8 @@ export function createRoomCompanions(room) {
     if ((rel?.flags?.companionLastAt ?? 0) + COOLDOWN_MS > Date.now()) return reject(player,n,profile,"cooldown");
     const now=Date.now();
     const s = {id:crypto.randomUUID(),profile,npc:n,stage:msg.sub==="meet"?"meetup":"following",
-      venue:def,dateId:def && crypto.randomUUID(),idleSince:now,distance:0,lastActive:{x:player.x,z:player.z}};
+      venue:def,dateId:def && crypto.randomUUID(),idleSince:now,distance:0,lastActive:{x:player.x,z:player.z},
+      origin:{x:n.x,z:n.z,heading:n.heading}};
     n.companionClaim = s.id;
     player.companionOffer = null;
     sessions.set(player.id,s);
@@ -467,7 +476,7 @@ export function createRoomCompanions(room) {
   function step(dt, now=Date.now()) {
     for(const [id,s] of sessions) {
       const p=room.players.get(id);
-      if(!p){sessions.delete(id);clearSeats(s);s.npc.companionClaim=null;s.npc.companionHidden=false;continue;}
+      if(!p){release({id},s,{quiet:true});continue;}
       const current=p.interior?.position ?? p;
       if(s.lastVisit!==p.interior?.visitId || distance(current,s.lastActive)>.75){
         s.lastVisit=p.interior?.visitId;s.lastActive={x:current.x,z:current.z};s.idleSince=now;

@@ -221,16 +221,17 @@ export class NpcRenderer {
         npc.dance ? padHeight(this.map,npc.x,npc.z) : -Infinity);
 
       let entry = this.entries.get(npc.id);
+      const articulated = Boolean(npc.dance || npc.companionBusy || (npc.companionId && npc.inVehicle));
       const newlySeen = !entry || entry.presetId !== npc.presetId;
-      if (newlySeen) {
+      if (newlySeen || entry.articulated !== articulated) {
         if (entry) this._remove(entry);
         const dance = npc.dance ? dancerTiming(npc) : null;
-        const built = buildNpc(npc.presetId,dance || npc.companionId ? {articulated:true} : undefined);
+        const built = buildNpc(npc.presetId,articulated ? {articulated:true} : undefined);
         if (dance) built.group.name = npc.id;
         built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;
         this.group.add(built.group);
-        entry = { presetId: npc.presetId, built, dance, disposeAtlas: batchNpcBody(built) };
+        entry = { presetId: npc.presetId, built, dance, articulated, disposeAtlas: batchNpcBody(built) };
         if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");

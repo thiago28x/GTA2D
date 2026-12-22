@@ -1,6 +1,7 @@
 import { evaluateNightWorkerApproach, isNightTime, NIGHT_WORKER_NAMES, NIGHT_WORKER_PRESET_IDS, NIGHT_WORKER_RADII } from "./night-workers.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
+import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 
 export const COMPANION_EVENT = "companion";
 export const COMPANION_REGION = "vice-key-1";
@@ -58,18 +59,53 @@ export function* companionExitPoints(car) {
 // legacy keys so already-earned affection and memories still resolve.
 const streetNames = NIGHT_WORKER_NAMES.filter(name=>!Object.values(COMPANIONS).some(profile=>profile.name===name));
 const streetPrefix = "companion:street:";
+const civilianPrefix = "companion:civilian:";
+// Existing adult civilian looks only: no story cast, children or senior residents.
+// Recognize swimwear by outfit style, not by the skin tone or color variant.
+const SOCIAL_CIVILIAN_PRESETS = new Set([
+  "lucia_casual", "resort_sunhat", "diner_waitress", "jogger_woman", "artist_bob",
+  "barista_girl", "night_clubber", "yoga_maya", "sailor_girl", "coral_breeze",
+  "musa_dia", "garota_cidade", "diva_noite", "neon_club", "modelo_fashion", "shorts_casa",
+]);
+const civilianNames = ["Luna", "Nina", "Jade", "Maya", "Lola", "Sofia", "Ruby", "Isla",
+  "Cleo", "Vivi", "Hazel", "Tessa", "Nikki", "Skye", "Ivy", "Lia", "Mila", "Zoe", "Val", "Cami"];
+function isCivilianCompanionPreset(id) {
+  const preset = NPC_PRESETS_BY_ID[id];
+  return Boolean(preset && !preset.storyline && (SOCIAL_CIVILIAN_PRESETS.has(id) ||
+    ((preset.body === "glam" || preset.body === "woman") && preset.topStyle === "bikiniTop" && preset.bottomStyle === "bikiniBottom")));
+}
+function profileHash(key) {
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i),16777619);
+  return hash >>> 0;
+}
+export function companionForCivilian(map, slot, presetId) {
+  if (!slot || !isCivilianCompanionPreset(presetId)) return null;
+  return companionProfile(civilianPrefix + [map?.regionId ?? COMPANION_REGION, slot, presetId].map(encodeURIComponent).join(":"));
+}
 export function companionProfile(key) {
   if (typeof key !== "string") return null;
   if (Object.hasOwn(COMPANIONS,key)) return COMPANIONS[key];
+  if (key.startsWith(civilianPrefix)) {
+    const encoded = key.slice(civilianPrefix.length).split(":");
+    if (encoded.length !== 3 || encoded.some(value=>!value)) return null;
+    let regionId, anchor, presetId;
+    try { [regionId,anchor,presetId] = encoded.map(decodeURIComponent); }
+    catch { return null; }
+    if (!isCivilianCompanionPreset(presetId)) return null;
+    const hash = profileHash(key);
+    return {id:key, regionId, anchor, presetId, civilian:true,
+      name:civilianNames[hash % civilianNames.length],
+      favorite:(hash >>> 16) % 2 ? "bar" : "diner",
+      preferred:(hash >>> 24) % 2 ? "joke" : "day"};
+  }
   if (!key.startsWith(streetPrefix)) return null;
   const encoded = key.slice(streetPrefix.length).split(":");
   if (encoded.length !== 2 || !encoded[0] || !encoded[1]) return null;
   let regionId, anchor;
   try { [regionId,anchor] = encoded.map(decodeURIComponent); }
   catch { return null; }
-  let hash = 2166136261;
-  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i),16777619);
-  hash >>>= 0;
+  const hash = profileHash(key);
   return {
     id:key, regionId, anchor,
     name:streetNames[hash % streetNames.length],
@@ -84,7 +120,7 @@ export function companionForSpot(map, sourceId) {
   const legacy = Object.values(COMPANIONS).find(p=>p.regionId===regionId && p.anchor===sourceId);
   return legacy ?? companionProfile(streetPrefix + encodeURIComponent(regionId) + ":" + encodeURIComponent(sourceId));
 }
-export const availableAtNight = room => isNightTime(room.getWorldTime());
+export const companionAvailable = (room, profile) => profile.civilian || isNightTime(room.getWorldTime());
 // A passenger seat is standard on road cars. Do not gate on model, door count,
 // price, or top speed. Only exclude classes without a road-car cabin, plus
 // single-seat utility equipment that shares a road-vehicle category.

@@ -251,14 +251,78 @@ const shared = {
 // shuffle all 12 localized variants of each everyday ride line.
 const street = Object.fromEntries(Object.entries(kandy).map(([kind,lines])=>
   [kind,[...lines,...(peaches[kind] ?? [])]]));
-const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,shared};
+const civilian = {
+  invite: [
+    ["Hey! Going anywhere fun?","Oi! Tá indo pra algum lugar legal?","¡Hola! ¿Vas a algún sitio divertido?","Ehi! Vai da qualche parte di bello?"],
+    ["I could use a break. Want to go for a drive?","Tô precisando de uma pausa. Bora dar uma volta?","Me vendría bien una pausa. ¿Damos una vuelta?","Mi farebbe bene una pausa. Facciamo un giro?"],
+    ["You've got good timing. I was just looking for something to do.","Chegou na hora certa. Eu tava procurando o que fazer.","Llegas justo a tiempo. Buscaba algo que hacer.","Arrivi al momento giusto. Cercavo qualcosa da fare."],
+  ],
+  board: [
+    ["Sure! Let me hop in.","Claro! Deixa eu entrar.","¡Claro! Déjame subir.","Certo! Fammi salire."],
+    ["Okay, let me grab the door.","Beleza, vou abrir a porta.","Vale, voy a abrir la puerta.","Ok, apro la portiera."],
+  ],
+  riding: [
+    ["Nice. Put something good on the radio.","Boa. Coloca uma música legal.","Bien. Pon algo bueno en la radio.","Bene. Metti qualcosa di bello alla radio."],
+    ["Let's take the scenic way.","Vamos pelo caminho mais bonito.","Vamos por la ruta bonita.","Prendiamo la strada panoramica."],
+  ],
+  goodbye: [
+    ["That was fun. See you around!","Foi divertido. A gente se vê!","Me divertí. ¡Nos vemos!","È stato divertente. Ci vediamo!"],
+    ["Thanks for the company!","Valeu pela companhia!","¡Gracias por la compañía!","Grazie della compagnia!"],
+  ],
+  decline: [
+    ["Not this time, but thanks for asking.","Dessa vez não, mas valeu pelo convite.","Esta vez no, pero gracias por preguntar.","Non stavolta, ma grazie dell'invito."],
+    ["Maybe another time.","Quem sabe outra hora.","Quizá en otro momento.","Magari un'altra volta."],
+  ],
+  cancel: [
+    ["No worries. See you around.","De boa. A gente se vê.","No pasa nada. Nos vemos.","Nessun problema. Ci vediamo."],
+  ],
+  broke: [
+    ["We can get something cheaper. I'm here for the company.","A gente pode pedir algo mais barato. Tô aqui pela companhia.","Podemos pedir algo más barato. Vine por la compañía.","Possiamo prendere qualcosa di più economico. Sono qui per la compagnia."],
+  ],
+  warm: [
+    ["You're easy to talk to.","É fácil conversar com você.","Da gusto hablar contigo.","È facile parlare con te."],
+    ["Okay, that actually made me laugh.","Tá, essa me fez rir de verdade.","Vale, eso sí me hizo reír.","Ok, questa mi ha fatto ridere davvero."],
+  ],
+  smooth:street.smooth,
+  bump:street.bump,
+};
+const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,civilian,shared};
 const keyFor = (speaker,kind) => {
   if (Object.hasOwn(libraries[speaker] ?? {},kind)) return speaker;
+  if (speaker?.startsWith("companion:civilian:")) return Object.hasOwn(civilian,kind) ? "civilian" : "shared";
   return speaker?.startsWith("companion:street:") && Object.hasOwn(street,kind) ? "street" : "shared";
 };
 export const COMPANION_LINES=Object.fromEntries(
   Object.entries(libraries).flatMap(([speaker,banks]) => Object.entries(banks)
     .flatMap(([kind,lines])=>lines.map((line,index)=>[speaker+"/"+kind+"/"+index,line]))));
+
+const APPROACH = {
+  accept: civilian.invite,
+  beater: [
+    ["I'll pass on that car. Want to try another?","Nesse carro eu passo. Quer tentar outro?","En ese auto paso. ¿Probamos con otro?","Con quell'auto passo. Ne proviamo un'altra?"],
+    ["Not in that one, thanks.","Nesse aí não, valeu.","En ese no, gracias.","Su quella no, grazie."],
+  ],
+  bike: [
+    ["I'd rather go in a car, thanks.","Prefiro ir de carro, valeu.","Prefiero ir en auto, gracias.","Preferisco andare in auto, grazie."],
+  ],
+  police: [
+    ["I'm not getting in a police car.","Não vou entrar num carro de polícia.","No voy a subir a un patrullero.","Non salgo su un'auto della polizia."],
+  ],
+  service: [
+    ["Not in a van, bus or work vehicle. Let's take a regular car.","Em van, ônibus ou veículo de trabalho, não. Vamos de carro comum.","En una furgoneta, un autobús o un vehículo de trabajo, no. Vamos en un auto normal.","Non in furgone, autobus o mezzo da lavoro. Prendiamo un'auto normale."],
+  ],
+  unusable: [
+    ["That doesn't look safe to drive. Let's take another car.","Isso não parece seguro pra dirigir. Vamos de outro carro.","Eso no parece seguro para manejar. Vamos en otro auto.","Non sembra sicura da guidare. Prendiamo un'altra auto."],
+  ],
+  unsupported_car: [
+    ["Got a car with a seat for me?","Tem um carro com lugar pra mim?","¿Tienes un auto con sitio para mí?","Hai un'auto con un posto per me?"],
+  ],
+};
+const approachBanks = Object.fromEntries(Object.entries(APPROACH).map(([key,rows])=>[key,rows.map(row=>row[0])]));
+export const CIVILIAN_APPROACH_COPY = Object.values(APPROACH).flat();
+export function civilianApproachBank(verdict, reason) {
+  return verdict === "accept" ? approachBanks.accept : approachBanks[reason] ?? approachBanks.beater;
+}
 
 export function pickCompanionLine(speaker, kind, bags, rng=Math.random) {
   const source=keyFor(speaker,kind);

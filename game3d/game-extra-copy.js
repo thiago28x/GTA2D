@@ -1,5 +1,8 @@
-// Late-night NPC dialogue and game feedback.
+// Street NPC dialogue and game feedback.
+import { CIVILIAN_APPROACH_COPY } from "../shared/companion-copy.js";
+
 export const GAME_EXTRA_COPY = [
+  ...CIVILIAN_APPROACH_COPY,
   ["No vans, buses or work vehicles, honey. Bring a regular car.","Nada de vans, ônibus ou veículos de trabalho, meu bem. Traga um carro comum.","Nada de furgonetas, autobuses ni vehículos de trabajo, cariño. Trae un auto normal.","Niente furgoni, autobus o mezzi da lavoro, tesoro. Porta un'auto normale."],
   ["Your home","Sua casa","Tu casa","Casa tua"],
   ["Open house tour","Visita ao imóvel","Visita a la propiedad","Visita all’immobile"],
