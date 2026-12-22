@@ -5,6 +5,15 @@
  * shared/player-physics.js).
  */
 
+export const JAKE_BLUE_STILT_SHELL = Object.freeze({
+  variant:"jakeBlue", width:6.2, depth:4, wallHeight:2.3, roofHeight:1.0, stiltHeight:2.6,
+});
+
+export function jakeUpperSlider(cfg = JAKE_BLUE_STILT_SHELL) {
+  const z = cfg.depth * .5;
+  return {x:cfg.width*.3, z, porchZ:z+.78};
+}
+
 /** Bayou addition wing is a random prop: ~60% of placed copies have it. */
 export function bayouAdditionForSeed(seed) {
   let h = (Number(seed) || 1) >>> 0;

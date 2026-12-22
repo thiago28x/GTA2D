@@ -1,3 +1,4 @@
+import { JAKE_BLUE_STILT_SHELL } from "../shared/stilt-house-layout.js";
 import { FOAM_SCALE } from "../shared/sudden-foam.js";
 import savedModelScales from "./model-scales-data.js";
 import { depotParking, depotSpots } from "../shared/taxi-depot.js";
@@ -761,14 +762,7 @@ export const PRESETS = {
     label: "Coastal Stilt House",
     seed: 606,
     palette: PALETTES.jakeBlue,
-    stilt: {
-      variant: "jakeBlue",
-      width: 6.2,
-      depth: 4.0,
-      wallHeight: 2.3,
-      roofHeight: 1.0,
-      stiltHeight: 2.6,
-    },
+    stilt: { ...JAKE_BLUE_STILT_SHELL },
     roofStyle: "corrugated",
     features: {
       acUnit: true,

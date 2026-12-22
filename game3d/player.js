@@ -878,15 +878,15 @@ export class UserPlayer {
     this.group.rotation.set(0, this.heading, 0);
   }
 
-  setPosition(x, z, heading = 0) {
+  setPosition(x, z, heading = 0, elevY = 0) {
     this.eject = null;
     this.entering = null;
-    const inWater = !this.interiorMode && isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
+    const inWater = !this.interiorMode && !elevY && isPlayerInWater(x, z, this.spec.boundsMargin, this.map);
     this.mode = inWater ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
     this.vehicle = null;
     this.x = x;
     this.z = z;
-    this.elevY = 0;
+    this.elevY = elevY;
     this.y = this._getTargetY();
     this.vx = 0;
     this.vz = 0;

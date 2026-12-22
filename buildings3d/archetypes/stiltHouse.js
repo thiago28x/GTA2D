@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
-import { getStiltHouseMetrics } from "../../shared/stilt-house-layout.js";
+import { getStiltHouseMetrics, jakeUpperSlider } from "../../shared/stilt-house-layout.js";
 import { createVariationRng } from "../variations.js";
 import {
   createSidingTexture,
@@ -183,11 +183,12 @@ export function buildStiltHouse(recipe, textures) {
     // Front wall: shutter windows, sliding door onto the deck, AC unit
     addShutterWindow(-w * 0.34, floorY + 1.25, d * 0.5);
     addShutterWindow(-w * 0.08, floorY + 1.25, d * 0.5, 0, f.acUnit);
+    const sliderAt = jakeUpperSlider(cfg);
     const slider = createWorldBox(1.15, 1.85, 0.09, createPixelMaterial("#31424e"));
-    slider.position.set(w * 0.3, floorY + 0.95, d * 0.5);
+    slider.position.set(sliderAt.x, floorY + 0.95, sliderAt.z);
     root.add(slider);
     const sliderFrame = createWorldBox(1.27, 0.1, 0.11, createPixelMaterial("#e8e4da"));
-    sliderFrame.position.set(w * 0.3, floorY + 1.92, d * 0.5);
+    sliderFrame.position.set(sliderAt.x, floorY + 1.92, sliderAt.z);
     root.add(sliderFrame);
     addShutterWindow(w * 0.44, floorY + 1.25, d * 0.5);
     // Side walls

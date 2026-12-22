@@ -683,6 +683,7 @@ function buildingAnchor({ id, recipe, presetKey, x, z, rotY, scale, sz, interior
     bodyHalfW: sz.body?.halfW ?? sz.radiusX,
     bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
     bodyOffsetZ: sz.body?.offsetZ ?? 0,
+    ...(sz.platform ? { platformFloorY: sz.platform.floorY } : {}),
   };
 }
 const BACKYARD_BIKE_IDS = ["bmxBike", "bicycle", "scooter"];
@@ -998,6 +999,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
         bodyHalfW: sz.body?.halfW ?? sz.radiusX,
         bodyHalfD: sz.body?.halfD ?? sz.radiusZ,
         bodyOffsetZ: sz.body?.offsetZ ?? 0,
+        ...(sz.platform ? { platformFloorY: sz.platform.floorY } : {}),
       });
 
       // Buildings with authored (or explicitly cleared) parkingSpots suppress

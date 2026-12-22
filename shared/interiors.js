@@ -2,6 +2,8 @@ import { WEAPONS_BY_ID } from "./weapons.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
+import { JAKE_STILT_INTERIOR, JAKE_STILT_PRESET } from "./jake-stilt-interior.js";
+import { jakeUpperSlider } from "./stilt-house-layout.js";
 import { TRAVIS_INTERIOR, TRAVIS_MOTORHOME_ENTRY, TRAVIS_MOTORHOME_PRESET, TRAVIS_MOTORHOME_SCALE } from "./travis-interior-layout.js";
 
 // Private shops. The client predicts movement and the server replays batched inputs.
@@ -62,10 +64,11 @@ const barMenu = Object.freeze({
 });
 
 export function isHomeInterior(type) {
-  return type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
+  return type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
 }
 
 export function interiorRoom(type) {
+  if (type === JAKE_STILT_PRESET) return JAKE_STILT_INTERIOR;
   if (type === TRAVIS_MOTORHOME_PRESET) return TRAVIS_INTERIOR;
   if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
   if (type === "grocery") return groceryRoom;
@@ -174,6 +177,7 @@ export const INTERIOR_TYPES = Object.freeze({
     }),
   }),
   ...homeTypes,
+  [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
   [TRAVIS_MOTORHOME_PRESET]: Object.freeze({label:TRAVIS_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
 });
 
@@ -288,6 +292,7 @@ export function interiorTypeForAnchor(anchor) {
   if (!anchor) return null;
   const override = normalizeInteriorConfig(anchor.interior);
   if (override) return override.enabled ? override.type : null;
+  if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
   if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
@@ -328,6 +333,14 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
   // Exact body extents when the layout provides them; radiusX/Z are inflated
   // lot bounds, so strip the known commercialHall inflation as a fallback.
   const scale = anchor.scale || 1;
+  if (anchor.presetKey === JAKE_STILT_PRESET) {
+    const slider = jakeUpperSlider();
+    const x = slider.x * scale, z = slider.porchZ * scale;
+    return {
+      x: anchor.x + Math.cos(rotY) * x + Math.sin(rotY) * z,
+      z: anchor.z - Math.sin(rotY) * x + Math.cos(rotY) * z,
+    };
+  }
   if (isHomeInterior(anchor.presetKey)) {
     const travis = anchor.presetKey === TRAVIS_MOTORHOME_PRESET;
     const entry = travis ? TRAVIS_MOTORHOME_ENTRY : HOME_INTERIOR_PLANS[anchor.presetKey].exteriorEntry;
@@ -382,6 +395,9 @@ export function deriveDoors(buildingAnchors = []) {
   for (const anchor of buildingAnchors) {
     const type = interiorTypeForAnchor(anchor);
     if (!type) continue;
+    // A Jake room can be previewed in Models, but a street door needs a
+    // genuine upstairs platform. A mismatched editor override opens no door.
+    if (type === JAKE_STILT_PRESET && !(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0)) continue;
     const point = doorPointForAnchor(anchor);
     doors.push({
       doorId: `door:${anchor.id}`,
@@ -390,12 +406,18 @@ export function deriveDoors(buildingAnchors = []) {
       label: INTERIOR_TYPES[type].label,
       x: point.x,
       z: point.z,
+      ...(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0
+        ? {elevY:anchor.platformFloorY, enterRadius:1.35} : {}),
       // Heading that faces the building from the doorstep / faces the street.
       heading: normalizeAngle((anchor.rotY || 0) + Math.PI),
       exitHeading: normalizeAngle(anchor.rotY || 0),
     });
   }
   return doors;
+}
+
+export function matchesInteriorDoorHeight(door, elevY = 0) {
+  return door.elevY == null || Math.abs(elevY - door.elevY) <= .24;
 }
 
 /**

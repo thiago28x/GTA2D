@@ -8,7 +8,7 @@ import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
 import { InteriorFinishes } from "./interior-finishes.js";
 import { interiorFloor, shadeInteriorFloor } from "./interior-floor.js";
 import * as THREE from "three";
-import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "../shared/interiors.js";
+import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES, interiorRoom, isHomeInterior, matchesInteriorDoorHeight } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
 import { interiorCast } from "../shared/interior-life.js";
@@ -72,14 +72,15 @@ function ring(radius, color, y = 0.06) {
 
 /** Glowing door rings + labels at enterable shop doors (street side). */
 export class DoorMarkers {
-  constructor(scene, doors = []) {
+  constructor(scene, doors = [], terrainHeight = () => 0) {
     this.group = new THREE.Group();
     this.group.name = "InteriorDoors";
     this.entries = [];
     for (const door of doors) {
       const holder = new THREE.Group();
-      holder.position.set(door.x, 0, door.z);
-      holder.add(ring(isHomeInterior(door.type) ? .65 : 1.15, DOOR_COLOR, 0.22)); // above doorstep/apron so the ring reads whole
+      const raised = door.elevY != null;
+      holder.position.set(door.x, raised ? terrainHeight(door.x,door.z) + door.elevY : 0, door.z);
+      holder.add(ring(raised ? .53 : isHomeInterior(door.type) ? .65 : 1.15, DOOR_COLOR, raised ? .07 : .22)); // above doorstep/apron so the ring reads whole
       this.group.add(holder);
       this.entries.push({ door, holder });
     }
@@ -90,7 +91,8 @@ export class DoorMarkers {
   update(player, maxDist = 55) {
     for (const entry of this.entries) {
       const d = Math.hypot(player.x - entry.door.x, player.z - entry.door.z);
-      entry.holder.visible = d < (isHomeInterior(entry.door.type) ? Math.min(maxDist, 13) : maxDist);
+      entry.holder.visible = matchesInteriorDoorHeight(entry.door,player.elevY) &&
+        d < (isHomeInterior(entry.door.type) ? Math.min(maxDist, 13) : maxDist);
     }
   }
 

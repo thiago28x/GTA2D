@@ -1,6 +1,7 @@
 // Cutaway residential rooms. Finishes and lamp bounce are baked at room-build
 // time; no shadow cameras, full-room light or per-pixel dynamic lights.
 import * as THREE from "three";
+import { buildJakeProp } from "./jake-stilt-props.js";
 import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildHomeFurniture } from "./home-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
@@ -273,8 +274,8 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
   }
   if(garage||door) {
     const gap=garage?(Number(w.garageDoor?.width)||length-.1):Math.min(1,length-.08);
-    const inset=garage?"#465652":"#654334";
-    lower.box(gap-.07,frontHeight-.06,thickness+.022,0,frontHeight/2,0,garage?"#a5aca3":"#9b694a");
+    const inset=w.slider?"#546f70":garage?"#465652":"#654334";
+    lower.box(gap-.07,frontHeight-.06,thickness+.022,0,frontHeight/2,0,w.slider?"#7c9996":garage?"#a5aca3":"#9b694a");
     lower.box(gap+.04,.05,thickness+.10,0,.08,0,inset);
     for(const side of [-1,1])lower.box(.075,frontHeight,thickness+.085,side*gap/2,frontHeight/2,0,inset);
     if(garage){
@@ -299,8 +300,8 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
     const gap=garage?(Number(w.garageDoor?.width)||length-.1):Math.min(1,length-.08);
     const maxY=Math.min(garage?(Number(w.doorHeight??w.garageDoor?.height)||2.04):2.02,hi-.04);
     upper.box(length,hi-maxY,thickness,0,(hi+maxY)/2,0,painted);
-    const railColor=garage?"#475854":"#623e37";
-    upper.box(gap-.065,maxY-frontHeight,thickness+.017,0,(maxY+frontHeight)/2,0,garage?"#a0aaa5":"#9b694a");
+    const railColor=w.slider?"#688887":garage?"#475854":"#623e37";
+    upper.box(gap-.065,maxY-frontHeight,thickness+.017,0,(maxY+frontHeight)/2,0,w.slider?"#7c9996":garage?"#a0aaa5":"#9b694a");
     for(const side of [-1,1])upper.box(.075,maxY-frontHeight,thickness+.085,side*gap/2,(maxY+frontHeight)/2,0,railColor);
     upper.box(gap+.083,.077,thickness+.09,0,maxY,0,railColor);
     if(garage){
@@ -311,6 +312,12 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
         upper.box(gap*.15,.024,thickness+.067,gap*off,glassY+.036,0,"#a3c0ba");
       }
       upper.box(.22,.055,thickness+.11,0,.86,0,"#384846");
+    }else if(w.slider){
+      const glassSide=inward*(thickness*.5+.028);
+      upper.box(gap-.087,1.10,.041,0,1.28,glassSide,"#4a6e7a");
+      upper.box(gap-.106,.25,.045,0,1.52,glassSide+inward*.016,"#87ada7");
+      upper.box(.039,1.15,.066,0,1.28,glassSide+inward*.019,"#c6d1bb");
+      upper.box(.037,.191,.059,.074,1.23,glassSide+inward*.047,"#344d58");
     }else {
       upper.box(.14,.046,thickness+.085,gap*.35,1.03,0,"#d9ad68");
       upper.box(gap*.65,.53,thickness+.028,0,1.55,0,"#b67c58");
@@ -438,7 +445,7 @@ export function buildHomeInterior(plan,parent){
   const extraPools=[];
   for(const p of props) {
     const b=furniture.api(p,extraPools);
-    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p))buildTrailerProp(p.type,b,p);
+    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
   }
   furniture.addTo(group,"Batched residential furnishings");
   const obstacles=props.filter(p=>p.solid)

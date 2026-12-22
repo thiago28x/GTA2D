@@ -43,6 +43,10 @@ Use **E** at the nearby prompt. At a counter, select with **Q** or the arrow key
 | Change dialogue or shop controls | [Game input](../game3d/main.js), [NPC dialogue](../game3d/npc-ui.js), [counter menu](../game3d/interior-menu.js) |
 | Debug a missing purchase after reconnect | [Room join](../shared/room.js), [loadout](../shared/weapons.js), [economy ledger](../server/db/store.js) |
 
+### Jake Blue Stilt
+
+Climb either exterior staircase and enter at the upstairs sliding door. Only the raised living floor is modeled: the ground-level room, stilts and parking remain outdoor scenery. The game verifies the player is on the deck before entry and returns them at deck height on exit. For a shortcut, open [Models → Story homes → Jake Blue Stilt · Upstairs](../models.html#jake_blue_stilt).
+
 ### Travis’s 70s Motorhome
 
 Open [Models → Story homes → Travis’s 70s Motorhome](../models.html#travis_motorhome_70s) or [play offline](../game.html?offline=1&interior=travis_motorhome_70s). On the story map, use the yard-side steps on the upgraded motorhome. The ordinary sandbox's older double-wide and other trailers don't receive this room. The room is a walk-through, not a second Travis NPC, mission trigger or vehicle. The door position shares the exterior scale and stair location; the opening's crash face is unchanged.

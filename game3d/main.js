@@ -67,6 +67,7 @@ import {
   INTERIOR_TYPES,
   interiorRoom,
   isHomeInterior,
+  matchesInteriorDoorHeight,
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
@@ -797,7 +798,7 @@ const crimeUi = new CrimeUI();
 const staticLayout = buildIslandStaticLayout({ map: regionMap });
 const buildingAnchors = staticLayout.buildingAnchors || [];
 const interiorDoors = deriveDoors(buildingAnchors);
-const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors);
+const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
 const worldPickups = derivePickups(buildingAnchors);
 const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
 const worldCollectibles = deriveCollectibles(buildingAnchors, getPierDefs(regionMap));
@@ -904,9 +905,9 @@ function exitInteriorLocal(msg) {
     player.interiorMode = false;
     player.setHolstered(false);
     setOutdoorVisible(true);
-    player.setPosition(msg.x, msg.z, msg.heading);
+    player.setPosition(msg.x, msg.z, msg.heading, msg.elevY);
     renderer.interiorCamera = false;
-    renderer.target.set(player.x, 0.6, player.z);
+    renderer.target.set(player.x, player.y + 0.6, player.z);
     renderer.desiredTarget.copy(renderer.target);
     updateControlsHud();
   });
@@ -917,7 +918,7 @@ function nearestDoor() {
   let bestDist = INTERIOR_ENTER_RADIUS;
   for (const door of interiorDoors) {
     const d = Math.hypot(player.x - door.x, player.z - door.z);
-    if (d < bestDist) {
+    if (d < bestDist && d < (door.enterRadius ?? INTERIOR_ENTER_RADIUS) && matchesInteriorDoorHeight(door,player.elevY)) {
       best = door;
       bestDist = d;
     }
