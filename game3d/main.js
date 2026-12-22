@@ -101,6 +101,7 @@ import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
 import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
+import { NIGHT_WORKER_LINE_EVENT } from "../shared/night-workers.js";
 import { hasHighNpcVoice, playNpcVoice } from "./npc-traffic-voice.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
 import {
@@ -1429,6 +1430,15 @@ const net = new NetClient({
       }
       return;
     }
+    if (msg.event === NIGHT_WORKER_LINE_EVENT) {
+      if (!interiorState && !pendingInteriorDoor) {
+        const dist = Math.hypot(msg.x - player.x, msg.z - player.z);
+        sfxNpcVoice({ cue: msg.kind === "reject" ? "near" : "greet", npcId: msg.npcId, presetId: msg.presetId }, dist);
+        const ambient = msg.kind === "ambient" || msg.kind === "dawn";
+        npcChat.showLine({ id: "town_" + msg.npcId, presetId: msg.presetId }, msg.text, 3400, ambient);
+      }
+      return;
+    }
     if (Number.isFinite(msg.money)) { profileMoney = msg.money; updateProfilePanel(); }
     interactionsUI?.onEvent(msg);
   },
@@ -1835,6 +1845,7 @@ const input = {
   right: false,
   brake: false,
   sprint: false,
+  horn: false,
 };
 let touchStickSprinting = false;
 let touchHelicopterAscending = false;
@@ -3133,6 +3144,7 @@ function sfxHornStart() {
   sfxState.horn = { oscs, gain };
 }
 function sfxHornStop() {
+  input.horn = false;
   if (!sfxState.horn || !audioCtx) return;
   const { oscs, gain } = sfxState.horn;
   sfxState.horn = null;
@@ -4076,8 +4088,8 @@ if (isTouchDevice) {
   }, () => { touchHelicopterAscending = false; });
   bindMobileHold(mobileBrakeButton, () => { input.brake = true; }, () => { input.brake = false; });
   bindMobileHold(mobileHornButton, () => {
-    if (player.isInVehicle) sfxHornStart();
-  }, () => { sfxHornStop(); });
+    if (player.isInVehicle) { input.horn = true; sfxHornStart(); }
+  }, () => { input.horn = false; sfxHornStop(); });
 
   mobileAimZone.addEventListener("pointerdown", (event) => {
     if (!settingsOverlay.hidden || activeAimPointer !== null) return;
@@ -4336,6 +4348,7 @@ window.addEventListener("keydown", (e) => {
     islandMap.toggle();
   }
   if (k === "h" && !e.repeat && player.isInVehicle) {
+    input.horn = true;
     sfxHornStart();
   }
 });
@@ -4349,7 +4362,7 @@ window.addEventListener("keyup", (e) => {
   if (k === "d" || k === "arrowright") input.right = false;
   if (k === " ") input.brake = false;
   if (k === "shift") input.sprint = false;
-  if (k === "h") sfxHornStop();
+  if (k === "h") { input.horn = false; sfxHornStop(); }
 });
 
 window.addEventListener("blur", () => {
@@ -4363,6 +4376,7 @@ window.addEventListener("blur", () => {
   input.right = false;
   input.brake = false;
   input.sprint = false;
+  input.horn = false;
   pointerAim.fireHeld = false;
   sfxHornStop();
 });

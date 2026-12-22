@@ -4,7 +4,7 @@ import { isPlayerInWater } from "./player-physics.js";
 import { POLICE_SIDEARM_DROP } from "./pickups.js";
 import { packPedestrian, packUnit } from "./police-wire.js";
 import { NpcManager } from "./npc-manager.js";
-import { isNightTime } from "./night-workers.js";
+import { createNightWorkerLineEmitter, isNightTime } from "./night-workers.js";
 import { createNpcTrafficVoiceEvents } from "./npc-traffic-voice.js";
 import { BOAT_OVERBOARD, BOAT_OVERBOARD_DURATION } from "./boat-takeover.js";
 import { buildRoadLaneGraph } from "./traffic-ai.js";
@@ -176,6 +176,7 @@ export class Police {
     this.people.spawnBeachPopulation();
     this.people.syncNightWorkers(isNightTime(room.getWorldTime?.()));
     this.trafficVoiceEvents = createNpcTrafficVoiceEvents(room);
+    this.nightWorkerLines = createNightWorkerLineEmitter(room);
     this.units = [];
     this.fallenResponders = []; // Officer bodies; abandoned cruisers live in the vehicle registry.
     this.overboardPilots = []; // Short-lived cosmetic actors, not pedestrian AI.
@@ -823,10 +824,27 @@ export class Police {
         return false;
       });
     }
-    this.people.syncNightWorkers(isNightTime(this.room.getWorldTime?.()));
+    const observers = [];
+    for (const p of players.values()) {
+      if (p.interior || p.pendingRespawn) continue;
+      const veh = p.mode === "vehicle" && p.vehicleId !== null
+        ? vehicles.get(p.vehicleId) ?? null
+        : null;
+      observers.push({
+        id: p.id,
+        x: p.x,
+        z: p.z,
+        mode: p.mode,
+        speed: veh ? veh.speed || 0 : p.speed || 0,
+        honking: Boolean(veh && (p.honkTimer || 0) > 0),
+        vehicle: veh,
+      });
+    }
+    this.people.syncNightWorkers(isNightTime(this.room.getWorldTime?.()), observers);
     this.people.update(dt, {
-      players: [...players.values()],
+      players: observers,
       trafficVehicles: [...vehicles.vehicles.values()],
+      onNightWorkerLine: ({ npc, kind, text }) => this.nightWorkerLines.queue(npc, kind, text),
       onNpcDodge: (npc, vehicle) => this.trafficVoiceEvents.queue("near", npc, vehicle),
       onNpcHit: ({ npc, vehicle, killed }) => {
         this.trafficVoiceEvents.queue("hit", npc, vehicle);
@@ -849,6 +867,7 @@ export class Police {
       },
     });
     this.trafficVoiceEvents.flush();
+    this.nightWorkerLines.flush();
     for (let i = this.overboardPilots.length - 1; i >= 0; i--) {
       if ((this.overboardPilots[i].ejection.t += dt) >= BOAT_OVERBOARD_DURATION) {
         this.overboardPilots.splice(i, 1);

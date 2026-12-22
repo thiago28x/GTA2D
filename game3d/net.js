@@ -361,7 +361,7 @@ export class NetClient {
     if (prev) {
       if (prev.up !== input.up || prev.down !== input.down || prev.left !== input.left ||
           prev.right !== input.right || prev.sprint !== input.sprint || prev.brake !== input.brake ||
-          Boolean(prev.jump) !== Boolean(input.jump)) {
+          Boolean(prev.jump) !== Boolean(input.jump) || Boolean(prev.horn) !== Boolean(input.horn)) {
         this.sendInput(prev, prev.dt);
       } else {
         remaining += prev.dt;
@@ -388,6 +388,7 @@ export class NetClient {
       brake: Boolean(input.brake),
       sprint: Boolean(input.sprint),
       jump: Boolean(input.jump),
+      horn: Boolean(input.horn),
       azimuth: Number.isFinite(input.azimuth) ? Math.round(input.azimuth * 1000) / 1000 : 0,
     };
     this.pendingInputs.push(packet);

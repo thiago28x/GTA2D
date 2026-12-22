@@ -1253,8 +1253,10 @@ export class GameRoom {
           resetMovement(player);
           continue;
         }
+        player.honkTimer = Math.max(0, (player.honkTimer || 0) - clampedDt);
         const colliders = this.colliderGrid.query(v.x, v.z, 10);
         advanceInputs(player, clampedDt, (input, seconds) => {
+          if (input.horn) player.honkTimer = 0.65;
           if (v.washLeft) input = { brake: true };
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
@@ -1280,6 +1282,7 @@ export class GameRoom {
           this.vehicles.grid.upsert(v.netId, v.x, v.z);
         }
       } else {
+        player.honkTimer = 0;
         const colliders = this.colliderGrid.query(player.x, player.z, 8);
         const vehicleObs = this.vehicles.getNearbyObstacles(player.x, player.z, 12);
         advanceInputs(player, clampedDt, (input, seconds) => {

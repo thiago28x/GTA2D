@@ -657,6 +657,38 @@ export function buildNpc(configOrId = {}, options = {}) {
       return;
     }
 
+    if (state === "beckon") {
+      // Flirty "come here" wave with the free right arm while the purse rests on the left.
+      const sway = Math.sin(phase * 1.4);
+      const wave = Math.sin(phase * 3.8);
+      bodyPivot.position.y = hipY + Math.abs(sway) * 0.018;
+      bodyPivot.rotation.x = 0.05;
+      bodyPivot.rotation.z = sway * 0.055;
+      leftArmPivot.rotation.z = 0.14 + sway * 0.02;
+      leftArmPivot.rotation.x = -0.14;
+      rightArmPivot.rotation.x = -2.05 + wave * 0.24;
+      rightArmPivot.rotation.z = -(0.28 + Math.cos(phase * 3.8) * 0.16);
+      headPivot.rotation.z = sway * 0.08;
+      headPivot.rotation.y = Math.sin(phase * 1.2) * 0.12;
+      return;
+    }
+
+    if (state === "reject") {
+      // Dismissive "keep moving" palm-out wave-off and head shake.
+      const wave = Math.sin(phase * 4.2);
+      const shake = Math.sin(phase * 4.0);
+      bodyPivot.position.y = hipY;
+      bodyPivot.rotation.x = -0.05;
+      bodyPivot.rotation.z = -0.03;
+      leftArmPivot.rotation.z = 0.16;
+      leftArmPivot.rotation.x = -0.12;
+      rightArmPivot.rotation.x = -1.28;
+      rightArmPivot.rotation.z = -(0.34 + wave * 0.28);
+      headPivot.rotation.y = shake * 0.34;
+      headPivot.rotation.x = -0.04;
+      return;
+    }
+
     if (state === "panic") {
       // Arms raised high & waving in surrender/panic (iconic GTA / Grenzo pose)
       const wave = Math.sin(phase * 2.6);
