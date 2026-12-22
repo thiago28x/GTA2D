@@ -427,6 +427,7 @@ export class NetClient {
       jump: Boolean(input.jump),
       horn: Boolean(input.horn),
       azimuth: Number.isFinite(input.azimuth) ? Math.round(input.azimuth * 1000) / 1000 : 0,
+      ...(Number.isFinite(input.turret) ? { turret: Math.round(input.turret * 1000) / 1000 } : {}),
     };
     this.pendingInputs.push(packet);
     if (this.pendingInputs.length > 64) {

@@ -2222,6 +2222,8 @@ const FOOT_CONTROLS_HINT =
   "WASD: Move • Space: Jump • LMB: Shoot • R: Reload • Tab / Q / 1-0: Weapons • F: Enter vehicle • E: Interact / Talk • P: Contacts • C: Chat • RMB Drag: Orbit";
 const DRIVEBY_CONTROLS_HINT =
   "WASD / Arrows: Drive • LMB: Drive-By Shoot • R: Reload • Tab / Q / 1-0: Weapons • Space: Brake • F: Exit";
+const TANK_CONTROLS_HINT =
+  "WASD / Arrows: Drive • Mouse: Aim Turret • LMB: Fire Cannon • Space: Brake • F: Exit Tank";
 const VEHICLE_CONTROLS_HINT =
   "WASD / Arrows: Drive • Space: Brake • H: Horn • F: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
 const SEAPLANE_CONTROLS_HINT =
@@ -2230,7 +2232,8 @@ const HELICOPTER_CONTROLS_HINT =
   "Shift: Ascend • Space: Descend / Land • W / S: Pitch • A / D: Yaw • F: Exit • M: Map View";
 
 function updateControlsHud() {
-  const canShootInVeh = player.isDriveByVehicle;
+  const inTank = player.isInVehicle && player.vehicle?.carId === "tank";
+  const canShootInVeh = player.isDriveByVehicle || inTank;
   const isSeaplane = player.isInVehicle && player.vehicle?.carId === "seaplane";
   const isHelicopter = player.isInVehicle && player.vehicle?.carId === "helicopter";
   if (controlsHint) {
@@ -2246,9 +2249,11 @@ function updateControlsHud() {
         ? HELICOPTER_CONTROLS_HINT
         : isSeaplane
           ? SEAPLANE_CONTROLS_HINT
-          : canShootInVeh
-            ? DRIVEBY_CONTROLS_HINT
-            : VEHICLE_CONTROLS_HINT);
+          : inTank
+            ? TANK_CONTROLS_HINT
+            : canShootInVeh
+              ? DRIVEBY_CONTROLS_HINT
+              : VEHICLE_CONTROLS_HINT);
   }
   if (isTouchDevice) {
     const inVehicle = player.isInVehicle;
@@ -3824,6 +3829,7 @@ if (weaponSlotsEl) {
   }
 }
 
+let tankCannonReadyAt = 0;
 function updateWeaponHud() {
   const weapon = WEAPONS_BY_ID[loadout.selected];
   const ammo = getAmmo(loadout, loadout.selected);
@@ -3862,7 +3868,9 @@ function updateWeaponHud() {
       weaponReloadFillEl.style.width = "0%";
       if (weaponStatusEl) {
         if (player.isInVehicle) {
-          if (player.isDriveByVehicle) {
+          if (player.vehicle?.carId === "tank") {
+            weaponStatusEl.textContent = t(performance.now() < tankCannonReadyAt ? "RELOADING..." : "CANNON READY");
+          } else if (player.isDriveByVehicle) {
             weaponStatusEl.textContent = t(isDriveByWeapon(loadout.selected)
               ? "DRIVE-BY READY"
               : "USE PISTOL / MAGNUM / SMG");
@@ -3971,7 +3979,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
   return targets;
 }
 
-function applyCombatHits(hits) {
+function applyCombatHits(hits, blast = false) {
   let anyHit = false;
   let hitVehicle = false;
 
@@ -3983,7 +3991,7 @@ function applyCombatHits(hits) {
     } else if (hit.targetType === "vehicle" && hit.ref) {
       hitVehicle = true;
       const veh = hit.ref;
-      applyDirectDamage(veh, hit.damage);
+      applyDirectDamage(veh, hit.damage, { isBlast: blast });
       damageVfx.triggerCollisionSparks(hit.point?.x ?? veh.x, hit.point?.z ?? veh.z, 0.75);
       veh.suspension?.triggerImpact?.(0.55);
     }
@@ -4082,11 +4090,45 @@ function getPointerAimHeading() {
   return Math.atan2(dx, dz);
 }
 
+const inTank = () => player.isInVehicle && player.vehicle?.carId === "tank";
+
+function fireTankCannon() {
+  const vehicle = player.vehicle;
+  const now = performance.now();
+  if (now < tankCannonReadyAt || vehicle.damage?.exploded) return false;
+  tankCannonReadyAt = now + 2000;
+  const aim = vehicle.turretHeading ?? vehicle.heading;
+  const dir = { x: Math.sin(aim), z: Math.cos(aim) };
+  const origin = { x: vehicle.x + dir.x * 3.4, z: vehicle.z + dir.z * 3.4 };
+  net.sendAttack("tankCannon", aim);
+  vehicle.turretRecoil = 1;
+  vehicle.bumpVx = (vehicle.bumpVx || 0) - dir.x * 2.4;
+  vehicle.bumpVz = (vehicle.bumpVz || 0) - dir.z * 2.4;
+  playWeaponSound("rpg", "shot");
+  playVehicleSound("explosion", 0.65);
+  shootingFx.addCameraShake(1.1);
+  const groundY = vehicle.group?.position.y ?? 0;
+  shootingFx.spawnRocket(
+    { weaponId: "tankCannon", origin, dir, heading: aim, speed: 55, range: 120,
+      damage: 1400, splashRadius: 7, knockback: 14 },
+    { x: origin.x, y: groundY + 1.5, z: origin.z },
+    (impact, proj) => {
+      playExplosionSound();
+      const splashHits = resolveExplosion(
+        impact, proj.splashRadius, proj.damage,
+        buildCombatTargets(vehicle.id), proj.knockback);
+      applyCombatHits(splashHits, true);
+    });
+  updateWeaponHud();
+  return true;
+}
+
 function attemptFire() {
   if (captureUntil) return;
   if (interiorState) return false; // holstered indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen || paintGarage?.active) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
+  if (inTank()) return fireTankCannon();
   if (reloadState) return false;
 
   const weaponId = loadout.selected;
@@ -4166,7 +4208,7 @@ function attemptFire() {
         buildCombatTargets(null),
         proj.knockback
       );
-      applyCombatHits(splashHits);
+      applyCombatHits(splashHits, true);
     });
   } else {
     // Hitscan firearms
@@ -4323,7 +4365,7 @@ if (isTouchDevice) {
   }
 
   bindMobileHold(mobileFireButton, () => {
-    if (interiorState || (player.isInVehicle && !player.canDriveBy())) return;
+    if (interiorState || (player.isInVehicle && !player.canDriveBy() && player.vehicle?.carId !== "tank")) return;
     const move = getCameraRelativeMoveDir(input, renderer.azimuth);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
     else if (aimAssist.lastTurn !== player.heading) aimAssist.steering = player.heading;
@@ -4989,6 +5031,18 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
       b.npcDriven = prevNpcDrivenB;
       if (!pair.collided) continue;
 
+      // Tank crush mirror (server does the same in resolveDrivenContacts).
+      if (activeVehicle.carId === "tank" && b.carId !== "tank" &&
+          Math.abs(activeVehicle.speed) > 2 && b.damage &&
+          b.damage.stage !== "burning" && !b.damage.exploded) {
+        applyDirectDamage(b, 99999);
+        b.crushed = true;
+        b.bumpVx = (b.bumpVx || 0) + pair.nx * 7;
+        b.bumpVz = (b.bumpVz || 0) + pair.nz * 7;
+        activeVehicle.speed *= 0.92;
+        playVehicleSound("bump", 1.6);
+      }
+
       activeVehicle.syncTransform();
       b.syncTransform?.();
 
@@ -5104,11 +5158,19 @@ function tick(now) {
   const vehicleControls = activeVehicle?.carId === "helicopter" && touchHelicopterAscending
     ? { ...input, sprint: true }
     : activeVehicle ? touchDriveInput(input, touchStick, activeVehicle.spec) : input;
-  const activeInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
+  if (activeVehicle?.carId === "tank") {
+    activeVehicle.targetTurretHeading = isTouchDevice
+      ? (aimAssist.steering ?? activeVehicle.heading)
+      : (pointerAim.hasPointer ? getPointerAimHeading() : activeVehicle.targetTurretHeading);
+  }
+  const baseInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
       ? (paintGarage?.active || activeVehicle.washLeft ? { brake: true } : vehicleControls)
       : { ...footControls, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
+  const activeInput = activeVehicle?.carId === "tank"
+    ? { ...baseInput, turret: activeVehicle.targetTurretHeading }
+    : baseInput;
 
   if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
@@ -5441,9 +5503,9 @@ function tick(now) {
   const canFireNow =
     !captureUntil && !interiorState && !weaponWheel.isOpen && settingsOverlay.hidden &&
     !paintGarage?.active && renderer.mode !== "overview" && !player.isSwimming &&
-    (!player.isInVehicle || player.canDriveBy());
+    (!player.isInVehicle || player.canDriveBy() || inTank());
 
-  if (!canFireNow || equipped?.category === "melee") {
+  if (!canFireNow || equipped?.category === "melee" || inTank()) {
     aimAssist.preview = null;
     aimAssist.mobileLock = null;
     aimAssist.refreshAt = 0;
@@ -5460,9 +5522,13 @@ function tick(now) {
     player.setAimState({ active: false });
   }
 
-  if (canFireNow && pointerAim.fireHeld && equipped
-    && (equipped.auto || (isTouchDevice && equipped.category !== "melee" && !equipped.explosive))) {
+  if (canFireNow && pointerAim.fireHeld && (inTank() || (equipped
+    && (equipped.auto || (isTouchDevice && equipped.category !== "melee" && !equipped.explosive))))) {
     attemptFire();
+  }
+  if (inTank() && weaponStatusEl) {
+    const status = t(now < tankCannonReadyAt ? "RELOADING..." : "CANNON READY");
+    if (weaponStatusEl.textContent !== status) weaponStatusEl.textContent = status;
   }
 
   // Timed reload progress & character reload animation

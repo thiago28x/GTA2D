@@ -137,7 +137,9 @@ export function applyImpactDamage(vehicle, impactSpeed, options = {}) {
   }
 
   const scale = options.scale ?? DAMAGE_DEFAULTS.IMPACT_DAMAGE_SCALE;
-  const rawLoss = (speed - minThreshold) * scale * (d.damageMultiplier || 1);
+  // Tank armor shrugs off collision damage too.
+  const armorScale = vehicle.modelId === "tank" || vehicle.spec?.id === "tank" ? 0.15 : 1;
+  const rawLoss = (speed - minThreshold) * scale * (d.damageMultiplier || 1) * armorScale;
   const hpLost = Math.max(1, Math.round(rawLoss));
   const prevHp = d.hp;
   d.hp = Math.max(0, d.hp - hpLost);
@@ -164,7 +166,10 @@ export function applyDirectDamage(vehicle, rawDamage, options = {}) {
   if (dmg <= 0) return { damaged: false, hpLost: 0, stage: d.stage };
 
   const npcScale = options.isBlast ? 1.25 : d.isNpc ? 1.35 : 1.0;
-  const hpLost = Math.max(1, Math.round(dmg * npcScale));
+  // Tank armor: bullets chip (~95% absorbed), explosions still bite (~50%).
+  const armorScale = vehicle.modelId === "tank" || vehicle.spec?.id === "tank"
+    ? (options.isBlast ? 0.5 : 0.05) : 1;
+  const hpLost = Math.max(1, Math.round(dmg * npcScale * armorScale));
   const prevHp = d.hp;
   d.hp = Math.max(0, d.hp - hpLost);
 

@@ -285,6 +285,8 @@ export function batchVehicleBody(model) {
   for (const rotor of model.rotors ?? []) boundaries.add(rotor.group);
   const kickstand = model.kickstand || model.group?.userData?.kickstand;
   if (kickstand) boundaries.add(kickstand);
+  const turret = model.turret || model.group?.userData?.turret;
+  if (turret) boundaries.add(turret);
   const lb = model.policeLightbar || model.bodyGroup.userData?.policeLightbar;
   if (lb) {
     if (lb.blueMesh) boundaries.add(lb.blueMesh);
@@ -292,4 +294,6 @@ export function batchVehicleBody(model) {
   }
   model.group.updateMatrixWorld(true);
   batchGroup(model.bodyGroup, boundaries);
+  // Turret meshes batch among themselves so they still rotate as one part.
+  if (turret) batchGroup(turret, new Set());
 }

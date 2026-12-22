@@ -1287,6 +1287,13 @@ export class GameRoom {
         advanceInputs(player, clampedDt, (input, seconds) => {
           if (input.horn) player.honkTimer = 0.65;
           if (v.washLeft) input = { brake: true };
+          if (v.modelId === "tank" && Number.isFinite(input.turret)) {
+            const diff = Math.atan2(Math.sin(input.turret - (v.turretHeading ?? v.heading)),
+              Math.cos(input.turret - (v.turretHeading ?? v.heading)));
+            const maxTurn = 1.2 * seconds;
+            v.turretHeading = (v.turretHeading ?? v.heading) +
+              Math.max(-maxTurn, Math.min(maxTurn, diff));
+          }
           const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
           if (res?.crashed) {
             this.police.report(player, WANTED_POINTS.vehicleCrash);

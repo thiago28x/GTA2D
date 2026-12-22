@@ -194,9 +194,17 @@ export class Police {
     this.roads = this.graph.lanes.flatMap((l) => l.samples);
   }
 
+  // Instant five stars (stealing / firing a tank).
+  reportMax(p) {
+    this.report(p, RESPONSE.at(-1)[0] - p.law.points);
+  }
+
   onVehicleEnter(p, vehicle, approach, wasTraffic, waterPilotWasDown = false) {
     if (vehicle.pursuitCruiser === "parked") vehicle.pursuitCruiser = "taken";
-    if (isPoliceVehicle(vehicle.modelId)) {
+    if (vehicle.modelId === "tank" && vehicle.ownerId !== p.id) {
+      // Stealing a tank is a five-star event; driving your own is not.
+      this.reportMax(p);
+    } else if (isPoliceVehicle(vehicle.modelId)) {
       const targetStars = Math.min(p.law.stars + 2, RESPONSE.length);
       this.report(p, RESPONSE[targetStars - 1][0] - p.law.points);
     } else if (wasTraffic) {

@@ -62,6 +62,7 @@ export function applyUpgradesToSpec(baseSpec, upgrades) {
   };
 }
 import {
+  applyDirectDamage,
   applyImpactDamage,
   createDamageState,
   getDamageSpeedMultiplier,
@@ -180,6 +181,8 @@ export class VehicleRegistry {
       x,
       z,
       heading,
+      turretHeading: heading,
+      crushed: false,
       speed,
       altitude: 0,
       flightPhase: "water",
@@ -361,6 +364,17 @@ export class VehicleRegistry {
       }
       const hit = resolveVehiclePairCollision(driver, other, this.map, colliders, input);
       if (!hit.collided) continue;
+      // Tank crush: driving over a non-tank vehicle wrecks it outright.
+      if (driver.modelId === "tank" && other.modelId !== "tank" &&
+          Math.abs(driver.speed) > 2 && other.damage &&
+          other.damage.stage !== "burning" && !other.damage.exploded) {
+        applyDirectDamage(other, 99999);
+        other.crushed = true;
+        other.speedMultiplier = getDamageSpeedMultiplier(other.damage.stage);
+        other.bumpVx = (other.bumpVx || 0) + hit.nx * 7;
+        other.bumpVz = (other.bumpVz || 0) + hit.nz * 7;
+        driver.speed *= 0.92;
+      }
       if (hit.impactSpeed > 3.2) {
         const massA = driver.spec?.mass ?? 1.2;
         const massB = other.spec?.mass ?? 1.2;
@@ -822,6 +836,8 @@ export class VehicleRegistry {
       rd: v.riderDead ? 1 : undefined,
       d: v.driverNetId || 0,
       honk: v.honk ? 1 : undefined,
+      th: v.modelId === "tank" ? round3(v.turretHeading ?? v.heading) : undefined,
+      cr: v.crushed ? 1 : undefined,
     };
   }
 

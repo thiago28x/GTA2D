@@ -68,6 +68,7 @@ export class WorldVehiclesManager {
         Object.assign(vehicle, {
           group: model.group, bodyGroup: model.bodyGroup, wheels: model.wheels, doors: model.doors ?? [],
           rotors: model.rotors ?? [], kickstand: model.kickstand ?? null,
+          turret: model.turret ?? model.group.userData?.turret ?? null,
           policeLightbar: model.policeLightbar || model.group.userData?.policeLightbar || null,
           colorHex: color, appearanceDecal: decal, appearanceWing: wing, modelLights: model.lights, _disposeModel: model.dispose,
         });
@@ -182,6 +183,8 @@ export class WorldVehiclesManager {
       v.targetBumpX = sv.bx ?? 0;
       v.targetBumpZ = sv.bz ?? 0;
       v.targetFallAngle = sv.fa ?? 0;
+      if (sv.th !== undefined) v.targetTurretHeading = sv.th;
+      v.crushed = Boolean(sv.cr);
       v.targetBounceY = sv.by ?? 0;
       v.motionSampleAt = motionSampleAt;
       v.contactTarget = null;
@@ -284,6 +287,7 @@ export class WorldVehiclesManager {
         v.suspension.animateKickstand(v.kickstand, v.speed, dt);
       }
 
+      v.updateTurret?.(dt);
       v.updateDoors?.(dt);
       v.updateDeformation?.(dt);
       if (v.sinking) {

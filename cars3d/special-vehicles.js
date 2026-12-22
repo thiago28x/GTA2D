@@ -2366,21 +2366,28 @@ function buildTank(body, ctx) {
     cylX(body, 0.07, 0.09, "#ffe9a8", 1.98, 0.92, s * 0.55, 10);
     box(body, 0.2, 0.12, 0.3, darkOlive, -2.02, 0.82, s * 0.5);
   }
-  // Turret + cannon + muzzle brake
-  profile(body, [[0.85, 1.18], [0.62, 1.62], [-0.75, 1.66], [-1.05, 1.42], [-0.95, 1.18]], 1.15, olive, { taper: 0.14, crown: 0.03 });
-  box(body, 0.55, 0.34, 0.6, darkOlive, -1.08, 1.42, 0); // turret bustle
-  taperedTube(body, 0.75, 1.44, 0, 3.3, 1.52, 0, 0.14, 0.085, darkOlive, 10);
-  cylX(body, 0.13, 0.34, darkOlive, 0.82, 1.44, 0, 10); // mantlet
-  cylX(body, 0.13, 0.34, darkOlive, 3.12, 1.51, 0, 10); // muzzle brake
+  // Turret + cannon + muzzle brake, in its own pivoting subgroup so the
+  // game can traverse it independently of the hull. Pivot at turret center;
+  // child x coords are shifted by -pivotX. ctx.turret exposes the group.
+  const turret = new THREE.Group();
+  turret.name = "TankTurret";
+  turret.position.set(-0.1, 0, 0);
+  body.add(turret);
+  ctx.turret = turret;
+  profile(turret, [[0.95, 1.18], [0.72, 1.62], [-0.65, 1.66], [-0.95, 1.42], [-0.85, 1.18]], 1.15, olive, { taper: 0.14, crown: 0.03 });
+  box(turret, 0.55, 0.34, 0.6, darkOlive, -0.98, 1.42, 0); // turret bustle
+  taperedTube(turret, 0.85, 1.44, 0, 3.4, 1.52, 0, 0.14, 0.085, darkOlive, 10);
+  cylX(turret, 0.13, 0.34, darkOlive, 0.92, 1.44, 0, 10); // mantlet
+  cylX(turret, 0.13, 0.34, darkOlive, 3.22, 1.51, 0, 10); // muzzle brake
   const hatchGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.09, 12);
-  addMesh(body, hatchGeo, mat(darkOlive), -0.15, 1.7, -0.28);
-  addMesh(body, hatchGeo, mat(darkOlive), -0.2, 1.7, 0.32);
-  box(body, 0.34, 0.16, 0.3, darkOlive, 0.42, 1.7, 0.3); // sight housing
+  addMesh(turret, hatchGeo, mat(darkOlive), -0.05, 1.7, -0.28);
+  addMesh(turret, hatchGeo, mat(darkOlive), -0.1, 1.7, 0.32);
+  box(turret, 0.34, 0.16, 0.3, darkOlive, 0.52, 1.7, 0.3); // sight housing
   // Roof machine gun + antennas
-  box(body, 0.42, 0.12, 0.14, "#2b2f36", -0.05, 1.86, -0.28);
-  tube(body, 0.12, 1.88, -0.28, 0.62, 1.92, -0.28, 0.028, "#2b2f36");
-  tube(body, -0.95, 1.6, 0.45, -1.25, 2.85, 0.55, 0.012, "#2b2f36");
-  tube(body, -0.95, 1.6, -0.45, -1.15, 2.55, -0.52, 0.012, "#2b2f36");
+  box(turret, 0.42, 0.12, 0.14, "#2b2f36", 0.05, 1.86, -0.28);
+  tube(turret, 0.22, 1.88, -0.28, 0.72, 1.92, -0.28, 0.028, "#2b2f36");
+  tube(turret, -0.85, 1.6, 0.45, -1.15, 2.85, 0.55, 0.012, "#2b2f36");
+  tube(turret, -0.85, 1.6, -0.45, -1.05, 2.55, -0.52, 0.012, "#2b2f36");
 }
 
 // ------------------------------------------------------------------- entry
@@ -2457,7 +2464,7 @@ export function buildSpecialVehicle(id, options = {}) {
   bodyGroup.name = "SprungBody";
   modelGroup.add(bodyGroup);
 
-  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, finish: options.finish, lights: null };
+  const ctx = { wheels: [], rotors: [], textures: [], kickstand: null, turret: null, color: typeof options.color === "string" ? options.color : null, wing: options.wing, finish: options.finish, lights: null };
   BUILDERS[entry.id](bodyGroup, ctx);
   if (ctx.color && ctx.finish && ctx.finish !== "stock" && entry.id !== "moonlight") {
     // Recoat matching color patches on authored cars, leaving glass, lights,
@@ -2489,6 +2496,7 @@ export function buildSpecialVehicle(id, options = {}) {
   root.userData.wheels = ctx.wheels;
   root.userData.rotors = ctx.rotors;
   root.userData.kickstand = ctx.kickstand;
+  root.userData.turret = ctx.turret;
 
   return {
     group: root,
@@ -2496,6 +2504,7 @@ export function buildSpecialVehicle(id, options = {}) {
     wheels: ctx.wheels,
     rotors: ctx.rotors,
     kickstand: ctx.kickstand,
+    turret: ctx.turret,
     ...(ctx.lights ? { lights: ctx.lights } : {}),
     meta,
     dispose() {
