@@ -17190,6 +17190,18 @@
         "objectId": "added-8-house-buttonwood-bend",
         "driveway": false,
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-evergreen-family-house",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-detailed-ref6",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-5-house-random",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -17537,6 +17549,105 @@
           -15
         ],
         "kind": "hedge"
+      },
+      {
+        "a": [
+          187,
+          63.5
+        ],
+        "b": [
+          188,
+          46.5
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          188,
+          46.5
+        ],
+        "b": [
+          173,
+          46.5
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          173,
+          46.5
+        ],
+        "b": [
+          173,
+          65
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          173,
+          65
+        ],
+        "b": [
+          176.5,
+          64.5
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          164,
+          65.5
+        ],
+        "b": [
+          163.5,
+          56
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          132.5,
+          70
+        ],
+        "b": [
+          130.5,
+          51.5
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          111,
+          72
+        ],
+        "b": [
+          113,
+          53
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          113.5,
+          53
+        ],
+        "b": [
+          122,
+          53.5
+        ],
+        "kind": "box-hedge"
+      },
+      {
+        "a": [
+          122,
+          53.5
+        ],
+        "b": [
+          130.5,
+          52
+        ],
+        "kind": "box-hedge"
       }
     ],
     "hiddenFences": [
@@ -17872,7 +17983,7 @@
     {
       "id": "vk-lot-3",
       "source": "added",
-      "name": "Travis’s 70s Motorhome",
+      "name": "Travis's Trailer",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -17890,7 +18001,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:travis_motorhome_70s",
+      "assetType": "house:detailed_trailer_double_wide",
       "seed": 6203
     },
     {
@@ -18248,11 +18359,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        159.53,
+        152.219,
         0,
-        50.15
+        50.766
       ],
-      "rotY": 2.71,
+      "rotY": -2.738,
       "scale": 1.012,
       "pad": {
         "mode": "hidden",
@@ -19983,22 +20094,6 @@
       "scale": 1.181,
       "assetType": "grass",
       "seed": 7484
-    },
-    {
-      "id": "vk-green-298",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        121.007,
-        0,
-        71.357
-      ],
-      "rotY": 4.369,
-      "scale": 0.988,
-      "assetType": "grass",
-      "seed": 7485
     },
     {
       "id": "vk-green-335",
@@ -22561,22 +22656,6 @@
       "seed": 8647
     },
     {
-      "id": "vk-polish-district-greens-450",
-      "source": "added",
-      "name": "district greens",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        155.647,
-        0,
-        46.132
-      ],
-      "rotY": 12.566,
-      "scale": 1.239,
-      "assetType": "bush",
-      "seed": 8649
-    },
-    {
       "id": "vk-polish-district-greens-455",
       "source": "added",
       "name": "district greens",
@@ -22806,23 +22885,6 @@
       "assetType": "house:rh-porch-walk",
       "seed": 11478,
       "parentId": "vk-lot-47"
-    },
-    {
-      "id": "vk-street-drive-480",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        152.382,
-        0,
-        48.047
-      ],
-      "rotY": -1.107,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11479,
-      "parentId": "vk-lot-49"
     },
     {
       "id": "vk-street-drive-481",
@@ -26284,11 +26346,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        159.862,
+        152.865,
         0,
-        50.721
+        50.903
       ],
-      "rotY": 2.71,
+      "rotY": -2.738,
       "scale": 1.004,
       "assetType": "house:rh-homepad",
       "seed": 26747,
@@ -27372,11 +27434,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        163.862,
+        156.931,
         0,
-        52.584
+        49.189
       ],
-      "rotY": 2.681,
+      "rotY": -2.767,
       "scale": 0.878,
       "assetType": "shrubPot",
       "seed": 26896,
@@ -27389,11 +27451,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        163.255,
+        157.5,
         0,
-        53.901
+        50.523
       ],
-      "rotY": 2.607,
+      "rotY": -2.841,
       "scale": 1.099,
       "assetType": "shrubPot",
       "seed": 26897,
@@ -29741,22 +29803,6 @@
       "scale": 0.72,
       "assetType": "bush",
       "seed": 27182
-    },
-    {
-      "id": "vk-home-brush-1185",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        150.533,
-        0,
-        51.942
-      ],
-      "rotY": 4.913,
-      "scale": 0.948,
-      "assetType": "grass",
-      "seed": 27184
     },
     {
       "id": "vk-home-brush-1186",
@@ -39233,6 +39279,103 @@
       "scale": 1,
       "assetType": "house:rh-brightshade",
       "seed": 82154
+    },
+    {
+      "id": "added-1-house-evergreen-family-house",
+      "source": "added",
+      "name": "Evergreen Family House",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        122.544,
+        0,
+        63.979
+      ],
+      "rotY": 0.07,
+      "scale": 1,
+      "assetType": "house:evergreen_family_house",
+      "seed": 39112,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            3.82,
+            6.18
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 1",
+          "allowedCategories": [],
+          "allowedModels": [
+            "homerPinkSedan"
+          ],
+          "spawnChance": 1,
+          "respawnDelay": 0
+        }
+      ]
+    },
+    {
+      "id": "added-2-house-detailed-ref6",
+      "source": "added",
+      "name": "Ref #6 — Coastal Bungalow (detailed)",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        107,
+        0,
+        65
+      ],
+      "rotY": -0.181,
+      "scale": 1,
+      "assetType": "house:detailed_ref6",
+      "seed": 33779
+    },
+    {
+      "id": "added-3-prop-pool-splash",
+      "source": "added",
+      "name": "Pool — inflatable splash",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        120.5,
+        0,
+        57.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:pool-splash",
+      "seed": 8416
+    },
+    {
+      "id": "added-4-prop-pool-frame",
+      "source": "added",
+      "name": "Pool — large above-ground frame",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        179,
+        0,
+        52
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:pool-frame",
+      "seed": 71346
+    },
+    {
+      "id": "added-5-house-random",
+      "source": "added",
+      "name": "Random family home",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        143,
+        0,
+        62
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:random",
+      "seed": 11323
     }
   ],
   "pedestrians": {
