@@ -1445,7 +1445,7 @@ const net = new NetClient({
       return;
     }
     if (msg.event === NIGHT_WORKER_LINE_EVENT) {
-      if (!interiorState && !pendingInteriorDoor) {
+      if (!interiorState && !pendingInteriorDoor && routeChevron.el.hidden) {
         const dist = Math.hypot(msg.x - player.x, msg.z - player.z);
         sfxNpcVoice({ cue: msg.kind === "reject" ? "near" : "greet", npcId: msg.npcId, presetId: msg.presetId }, dist);
         const ambient = msg.kind === "ambient" || msg.kind === "dawn";

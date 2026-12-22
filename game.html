@@ -2485,9 +2485,15 @@
       document.body.classList.toggle("game-ui-hidden");
     }
 
+    function isAdminPlayer() {
+      return window.__AUTH__?.user?.role === "admin";
+    }
+
     function toggleDebugger() {
       const debuggerEl = document.getElementById("debugger");
-      if (debuggerEl) debuggerEl.hidden = !debuggerEl.hidden;
+      if (!debuggerEl) return;
+      if (debuggerEl.hidden && !isAdminPlayer()) return;
+      debuggerEl.hidden = !debuggerEl.hidden;
     }
 
     window.addEventListener("keydown", (event) => {
