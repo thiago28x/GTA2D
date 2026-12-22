@@ -1,11 +1,11 @@
-// Profiles change rendering only: gameplay, simulation, and input are unaffected.
+// Keep the original IDs for saved settings and benchmark controls.
 export const GRAPHICS_PROFILES = Object.freeze([
-  Object.freeze({ id: "low", label: "Low", normalOutlines: false, shadows: false, stockCloseups: false,
-    description: "Simpler stock cars and outlines. The default shadow mode is Off." }),
-  Object.freeze({ id: "performance", label: "Performance", normalOutlines: false, shadows: true, stockCloseups: false,
-    description: "Simpler stock cars and outlines. The default shadow mode is Sun shadows." }),
-  Object.freeze({ id: "balanced", label: "Balanced", normalOutlines: true, shadows: true, stockCloseups: true,
-    description: "Detailed stock cars and outlines." }),
+  Object.freeze({ id: "low", label: "Low", normalOutlines: false, shadows: false, stockCloseups: false, animatedPools: false,
+    description: "Simple cars, outlines and pool water. Shadows are off by default." }),
+  Object.freeze({ id: "performance", label: "Medium", normalOutlines: false, shadows: true, stockCloseups: false, animatedPools: false,
+    description: "Simple cars, outlines and pool water. Sun shadows are on by default." }),
+  Object.freeze({ id: "balanced", label: "High", normalOutlines: true, shadows: true, stockCloseups: true, animatedPools: true,
+    description: "Detailed cars and outlines, animated pool water and sun shadows by default." }),
 ]);
 
 export const GRAPHICS_SETTINGS_KEY = "viceKeyGraphicsQualityV1";

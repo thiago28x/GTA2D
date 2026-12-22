@@ -53,6 +53,22 @@ export function portraitElement(card, sizeClass = "", fallbackColor = null, getM
   return fallback();
 }
 
+/**
+ * Find an NPC's live model for a mesh portrait, wherever they currently
+ * are: street entries or the interior cast (Thiago, 2026-12-22 — interior
+ * and shop dialogue showed initials because only the street lookup
+ * existed). Ids arrive in several shapes: street entry id, interior actor
+ * id, named npcId, and the companion "town_<npcId>" form.
+ */
+export function findMeshPortraitBuilt(id, { streetEntries, interiorActors } = {}) {
+  if (!id) return null;
+  const street = streetEntries?.get(id)?.built;
+  if (street) return street;
+  const entry = interiorActors?.find(({ actor }) =>
+    actor.id === id || actor.npcId === id || "town_" + actor.npcId === id);
+  return entry?.built ?? null;
+}
+
 export function prettyRole(role) {
   return t(String(role ?? "").replaceAll("_", " "));
 }
@@ -125,11 +141,11 @@ export class NpcUI {
     return true;
   }
 
-  showRideLine({ speaker, line, startedAt, durationMs }) {
+  showRideLine({ speaker, line, startedAt, durationMs }, getMeshPortrait = null) {
     if (!speaker || this.storyOpen) return;
     this.conversation = null;
     this.getMeshPortrait = null;
-    this.portraitSlot.replaceChildren(portraitElement(speaker));
+    this.portraitSlot.replaceChildren(portraitElement(speaker, "", null, getMeshPortrait));
     this.nameEl.textContent = speaker.name;
     this.lineEl.textContent = t(line);
     this._openBox();

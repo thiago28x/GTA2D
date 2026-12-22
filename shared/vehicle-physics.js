@@ -509,13 +509,17 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
       ? Math.max(0.54, Math.min(1, Math.abs(midSpeed) / 5.2))
       : Math.min(1, Math.abs(midSpeed) / 5.2);
     const driftBoost = input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1.0;
+    // Holding Shift wheelies a bike (visual in suspension); steering
+    // authority drops while the front wheel is up, as in cars.html.
+    const wheelieTurnScale = input?.sprint && canVehicleWheelie(spec)
+      && throttle > 0 && state.speed > 2 ? 0.72 : 1;
     const dir = isTank && Math.abs(midSpeed) <= 0.2 ? 1 : midSpeed >= 0 ? 1 : -1;
     // Soften small analog corrections at speed while keeping hard turns
     // available. Keyboard and handbrake turns retain their full range.
     const fast = clamp((Math.abs(midSpeed) - 7) / 18, 0, 1);
     const sensitivity = input?.steer != null && !input.brake
       ? 1 - fast * (0.50 - 0.30 * Math.abs(steer)) : 1;
-    state.heading += steer * sensitivity * turnRate * speedFactor * driftBoost * dir * clampedDt;
+    state.heading += steer * sensitivity * turnRate * speedFactor * driftBoost * wheelieTurnScale * dir * clampedDt;
   }
 
   // Bike tumble/bounce/spin integration

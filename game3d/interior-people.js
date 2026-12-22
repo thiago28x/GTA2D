@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
+import { createNameTag } from "./nametag.js";
 
 function handProp(built, routine) {
   if (routine !== "sip" && routine !== "pour") return null;
@@ -35,13 +36,17 @@ export class InteriorPeople {
       built.group.rotation.y = actor.heading;
       this.parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
-      return {actor,built,prop:handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
+      if (tag) built.group.add(tag);
+      return {actor,built,tag,prop:handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
     const i=this.actors.findIndex(e=>e.actor.id===id && e.actor.companion);
     if(i<0)return;
     const [old]=this.actors.splice(i,1);
+    old.tag?.userData.dispose();
+    old.tag?.removeFromParent();
     old.built.group.removeFromParent();
     old.prop?.children.forEach(mesh=>{mesh.material.dispose();mesh.geometry.dispose();});
     old.built.dispose();
@@ -50,6 +55,13 @@ export class InteriorPeople {
   syncCompanion(actor){
     this.removeCompanion(actor.id);
     this.actors.push(this.makeActor(actor));
+  }
+
+  moveCompanion(pose) {
+    const entry=this.actors.find(e=>e.actor.id===pose.id && e.actor.companion);
+    if(!entry)return;
+    Object.assign(entry.actor, {x:pose.x,z:pose.z,heading:pose.heading});
+    entry.partyMoving=pose.moving;
   }
 
   respond(id, player) {
@@ -80,11 +92,19 @@ export class InteriorPeople {
   }
 
   tick(time) {
+    const dt=Math.min(.1,Math.max(0,time-(this.time??time)));
     this.time = time;
-    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower},i) => {
+    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving},i) => {
       const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
       const p = built.parts;
-      built.setPose("idle",time+i);
+      if(actor.routine==="party_follow"){
+        const g=built.group, blend=1-Math.exp(-dt*12);
+        g.position.x+=(actor.x-g.position.x)*blend;
+        g.position.z+=(actor.z-g.position.z)*blend;
+        const turn=Math.atan2(Math.sin(actor.heading-g.rotation.y),Math.cos(actor.heading-g.rotation.y));
+        g.rotation.y+=turn*blend;
+      }
+      built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;
@@ -169,7 +189,9 @@ export class InteriorPeople {
   }
 
   dispose() {
-    for (const {built,prop} of this.actors) {
+    for (const {built,prop,tag} of this.actors) {
+      tag?.userData.dispose();
+      tag?.removeFromParent();
       built.group.removeFromParent();
       prop?.children.forEach(mesh => mesh.material.dispose());
       built.dispose();

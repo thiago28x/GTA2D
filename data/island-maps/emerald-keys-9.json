@@ -680,7 +680,7 @@
     {
       "id": "lot-01-ref6",
       "source": "default",
-      "name": "Ref #6 — Coastal Bungalow",
+      "name": "Coastal Bungalow",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -876,7 +876,7 @@
     {
       "id": "lot-03-ref5",
       "source": "default",
-      "name": "Ref #5 — Honey Stand",
+      "name": "Honey Stand",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -1156,7 +1156,7 @@
     {
       "id": "lot-05-ref7",
       "source": "default",
-      "name": "Ref #7 — Fruit Stand",
+      "name": "Fruit Stand",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -2164,7 +2164,7 @@
     {
       "id": "lot-12-ref4",
       "source": "default",
-      "name": "Ref #4 — Brick-Chimney Farmhouse",
+      "name": "Farmhouse",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -2360,7 +2360,7 @@
     {
       "id": "lot-14-ref1",
       "source": "default",
-      "name": "Ref #1 — Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -3634,7 +3634,7 @@
     {
       "id": "lot-24-ref2",
       "source": "default",
-      "name": "Ref #2 — Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -3816,7 +3816,7 @@
     {
       "id": "lot-26-ref3",
       "source": "default",
-      "name": "Ref #3 — Bayou Stilt Cabin",
+      "name": "Bayou Stilt Cabin",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -8607,7 +8607,7 @@
     {
       "id": "added-19-house-trailer-airstream",
       "source": "added",
-      "name": "Airstream Trailer",
+      "name": "Airstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8624,7 +8624,7 @@
     {
       "id": "added-20-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8693,7 +8693,7 @@
     {
       "id": "added-37-house-trailer-gulfstream",
       "source": "added",
-      "name": "Gulfstream Travel Trailer",
+      "name": "Gulfstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8728,7 +8728,7 @@
     {
       "id": "added-40-house-trailer-airstream",
       "source": "added",
-      "name": "Airstream Trailer",
+      "name": "Airstream",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8745,7 +8745,7 @@
     {
       "id": "added-41-house-detailed-ref2",
       "source": "added",
-      "name": "Ref #2 — Coastal Stilt House (detailed)",
+      "name": "Coastal Stilt House (detailed)",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8761,7 +8761,7 @@
     {
       "id": "added-43-house-detailed-ref3",
       "source": "added",
-      "name": "Ref #3 — Bayou Stilt Cabin (detailed)",
+      "name": "Bayou Stilt Cabin (detailed)",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8809,7 +8809,7 @@
     {
       "id": "added-46-house-coastal-stilt",
       "source": "added",
-      "name": "Coastal Stilt House",
+      "name": "Coastal Stilt",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -8829,7 +8829,7 @@
         "allowedKinds": [
           "car"
         ],
-        "label": "Coastal Stilt House",
+        "label": "Coastal Stilt",
         "doorOffset": [
           0,
           6.5

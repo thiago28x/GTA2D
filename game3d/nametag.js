@@ -19,7 +19,7 @@ function ensureOverlay() {
   return overlayEl;
 }
 
-function isObjectVisible(obj) {
+export function isObjectVisible(obj) {
   let cur = obj;
   while (cur) {
     if (!cur.visible) return false;
@@ -89,6 +89,12 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
   return anchor;
 }
 
+// Reused by world speech; the vector is now in normalized screen space.
+export function projectOverlayPoint(point, camera) {
+  point.project(camera);
+  return Number.isFinite(point.x) && Number.isFinite(point.y) && point.z >= -1 && point.z <= 1;
+}
+
 /** Projects all active name tags into screen space and updates their DOM positions. */
 export function updateNameTags(camera, origin = null) {
   if (!camera || activeTags.size === 0) return;
@@ -110,9 +116,7 @@ export function updateNameTags(camera, origin = null) {
         continue;
       }
     }
-    _tmpVec.project(camera);
-
-    if (_tmpVec.z < -1 || _tmpVec.z > 1) {
+    if (!projectOverlayPoint(_tmpVec, camera)) {
       if (el.style.display !== "none") el.style.display = "none";
       continue;
     }

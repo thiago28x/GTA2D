@@ -184,7 +184,7 @@ const colors = (wall,accent,wood,trim,textile) => ({wall,accent,wood,trim,textil
 const q=Math.PI/2, pi=Math.PI;
 const family = {
   biscayne_l_wing: {
-    label:"Biscayne L-Wing Ranch", layout:"biscayne",
+    label:"Biscayne Ranch", layout:"biscayne",
     palette:colors("#e9cba9","#4d8175","#a46f4d","#f9e9ca","#be775f"),
     portalOffsets:{wing:.5,garage:.53}, portalAxis:{wing:"z"}, finishes:{wing:"carpet"},
     props:[
@@ -232,7 +232,7 @@ const family = {
     ],
   },
   palm_bend_garage_house: {
-    label:"Palm Bend Garage House", layout:"palmBend",
+    label:"Palm Bend", layout:"palmBend",
     palette:colors("#d1deda","#326f78","#a46a4e","#f5e4ce","#b16a58"),
     portalOffsets:{wing:.52,garage:.48}, garageSide:"front", finishes:{wing:"carpet"},
     props:[
@@ -314,7 +314,7 @@ const family = {
     ],
   },
   evergreen_family_house: {
-    label:"Evergreen Family House", layout:"evergreenFamilyHouse",
+    label:"Evergreen", layout:"evergreenFamilyHouse",
     palette:colors("#efd2b1","#41635b","#81543c","#f8e2c0","#b66b58"),
     portalAxis:{garage:"x",wing:"z"}, portalOffsets:{garage:.56,wing:.50},
     garageSide:"front", finishes:{wing:"carpet"},
@@ -330,7 +330,7 @@ const family = {
     ],
   },
   ref1: {
-    label:"Ref #1 — Front-Porch Cottage",
+    label: "Cottage",
     parts:[{role:"main",x:0,z:0,w:5.2,d:3.5,h:2.25},{role:"porch",x:0,z:2.425,w:5.2,d:1.35,h:2.13}],
     entry:[-1.248,1.75], approachZ:3.10,
     palette:colors("#dfddc6","#5c8194","#a87750","#f9efd4","#a77b61"),
@@ -344,7 +344,7 @@ const family = {
     ],
   },
   ref4: {
-    label:"Ref #4 — Brick-Chimney Farmhouse",
+    label: "Farmhouse",
     parts:[{role:"main",x:0,z:0,w:4.9,d:3.9,h:2.35},{role:"porch",x:0,z:2.675,w:4.9,d:1.45,h:2.12}],
     entry:[-1.176,1.95], approachZ:3.40,
     palette:colors("#e6ccb0","#8b6c5c","#906347","#f8e7c8","#7b8c68"),
@@ -359,7 +359,7 @@ const family = {
     ],
   },
   ref6: {
-    label:"Ref #6 — Coastal Bungalow",
+    label: "Coastal Bungalow",
     parts:[{role:"main",x:0,z:0,w:4.1,d:5.4,h:2.35},
       {role:"wing",x:-3.20,z:-.95,w:3.6,d:3.4,h:2.25},
       {role:"carport",x:-6.255,z:-.50,w:2.75,d:3.10,h:2.05}],

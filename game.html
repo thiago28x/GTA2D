@@ -404,6 +404,87 @@
         3px 3px 0 #1c1821;
     }
 
+    /* Floating +$/-$ delta beside the cash readout (left of it, clear of the
+       XP label/bar below). The layer is absolute so floaters never shift HUD
+       layout; gains rise, losses fall. */
+    .hud-money-wrap {
+      position: relative;
+      pointer-events: none;
+    }
+
+    .hud-money-fx-layer {
+      position: absolute;
+      right: calc(100% + 12px);
+      top: 4px;
+      width: max-content;
+      pointer-events: none;
+    }
+
+    .hud-money-fx {
+      position: absolute;
+      right: 0;
+      top: calc(var(--fx-slot, 0) * 24px);
+      white-space: nowrap;
+      font-family: var(--th-display, "Arial Black", Impact, sans-serif);
+      font-size: 20px;
+      font-weight: 900;
+      font-style: italic;
+      line-height: 1;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      opacity: 0;
+      text-shadow:
+        -2px -2px 0 #1c1821,
+        2px -2px 0 #1c1821,
+        -2px 2px 0 #1c1821,
+        2px 2px 0 #1c1821,
+        0px 3px 0 #1c1821;
+    }
+
+    .hud-money-fx.is-gain {
+      color: #9ef056;
+      animation: hud-money-rise 1.4s ease-out forwards;
+    }
+
+    .hud-money-fx.is-loss {
+      color: #ff5c5c;
+      animation: hud-money-fall 1.4s ease-out forwards;
+    }
+
+    @keyframes hud-money-rise {
+      0% { opacity: 0; transform: translateY(12px) scale(0.9); }
+      15% { opacity: 1; transform: translateY(4px) scale(1.06); }
+      30% { transform: translateY(1px) scale(1); }
+      70% { opacity: 1; }
+      100% { opacity: 0; transform: translateY(-20px) scale(1); }
+    }
+
+    @keyframes hud-money-fall {
+      0% { opacity: 0; transform: translateY(-16px) scale(1.06); }
+      15% { opacity: 1; transform: translateY(-7px) scale(1); }
+      70% { opacity: 1; }
+      100% { opacity: 0; transform: translateY(24px) scale(1); }
+    }
+
+    body.touch-device .hud-money-fx {
+      font-size: 16px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hud-money-fx.is-gain,
+      .hud-money-fx.is-loss {
+        animation: hud-money-fade 1.4s ease-out forwards;
+      }
+
+      @keyframes hud-money-fade {
+        0% { opacity: 0; }
+        15% { opacity: 1; }
+        70% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+    }
+
     .hud-xp {
       display: flex;
       flex-direction: column;
@@ -2153,6 +2234,7 @@
   <div class="hud-top-right">
     <div class="hud-vitals" aria-label="Player health and cash">
       <div class="hud-hp-row">
+        <div id="partyHud" class="party-hud" hidden></div>
         <svg class="hud-hp-heart" viewBox="0 0 10 9" shape-rendering="crispEdges" aria-hidden="true">
           <path fill="#1c1821" d="M1 0h3v1h2V0h3v1h1v3H9v1H8v1H7v1H6v1H4V7H3V6H2V5H1V4H0V1h1V0z" />
           <path fill="#e03c3c" d="M1 1h2v1h1v1h2V2h1V1h2v3H8v1H7v1H6v1H4V6H3V5H2V4H1V1z" />
@@ -2165,7 +2247,10 @@
       <div class="hud-armor-track" aria-label="Armor">
         <div id="hudArmorFill" class="hud-armor-fill"></div>
       </div>
-      <div id="hudMoney" class="hud-money">$0</div>
+      <div class="hud-money-wrap">
+        <div id="hudMoney" class="hud-money">$0</div>
+        <div id="hudMoneyFx" class="hud-money-fx-layer" aria-hidden="true"></div>
+      </div>
       <div class="hud-xp" aria-label="Crime level progress">
         <div class="hud-xp-label"><span id="hudLevel">Lv 1</span> <span class="hud-xp-title" id="hudTitle">Petty
             Thug</span> <span id="hudXpText">0/100</span></div>
@@ -2375,8 +2460,8 @@
             <label for="graphicsQuality"><span id="graphicsQualityLabel">Graphics quality</span> <output id="graphicsQualityValue" for="graphicsQuality"></output></label>
             <select id="graphicsQuality" aria-describedby="graphicsQualityHint">
               <option value="low">Low</option>
-              <option value="performance">Performance</option>
-              <option value="balanced" selected>Balanced</option>
+              <option value="performance">Medium</option>
+              <option value="balanced" selected>High</option>
             </select>
             <p class="settings-graphics-hint" id="graphicsQualityHint"></p>
           </div>
@@ -2394,6 +2479,11 @@
             </select>
             <p class="settings-graphics-hint" id="shadowModeHint">Contact shadows keep cars and people grounded outdoors without the cost of long sun shadows.</p>
           </div>
+          <label class="settings-toggle" for="hdCarsToggle">
+            <span>HD cars (detailed models up close)</span>
+            <input id="hdCarsToggle" type="checkbox" checked />
+          </label>
+          <p class="settings-graphics-hint" id="hdCarsHint">Off = low-poly cars everywhere, including dealer and respray previews. Lighter on FPS.</p>
           <div class="settings-control">
             <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />
@@ -2412,6 +2502,10 @@
           </div>
           <h4 class="settings-subheading">Camera</h4>
           <div id="mobileCameraSettings" class="settings-control" hidden>
+            <label class="settings-toggle" for="mobileAutoFollow">
+              <span>Auto-follow camera on foot</span>
+              <input id="mobileAutoFollow" type="checkbox" checked />
+            </label>
             <div class="mobile-camera-buttons">
               <button id="mobileGyro" type="button" aria-pressed="false"
                 aria-label="Enable gyro camera">Gyro off</button>

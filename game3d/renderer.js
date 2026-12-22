@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { coastalHazeBand } from "./culling.js";
 import { normalizePixelScale } from "./graphics-quality.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
+import { computeWalkCameraAutoFollowDelta } from "./camera-follow.js";
 
 const NORMAL_FADE_END = 82;
 
@@ -212,8 +213,10 @@ export class PixelGameRenderer {
     this._currentSpeedFactor = 0;
     this.distance = 140;
     this.isOrbiting = false;
+    this._lastManualOrbitAt = 0;
+    this.mobileAutoFollow = true;
     this.interiorCamera = false;
-    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
+    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -391,6 +394,10 @@ export class PixelGameRenderer {
     );
   }
 
+  noteManualOrbit(now = performance.now()) {
+    this._lastManualOrbitAt = now;
+  }
+
   orbitBy(dx, dy) {
     this.orbitByAngles(-dx * 0.006, dy * 0.005);
   }
@@ -534,6 +541,10 @@ export class PixelGameRenderer {
     if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 3.5, 16);
     if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
     if (Number.isFinite(settings.walkingTilt)) this.cameraSettings.walkingTilt = THREE.MathUtils.clamp(settings.walkingTilt, 8, 45);
+    if (typeof settings.mobileAutoFollow === "boolean") {
+      this.cameraSettings.mobileAutoFollow = settings.mobileAutoFollow;
+      this.mobileAutoFollow = settings.mobileAutoFollow;
+    }
   }
 
   setHorizonColor(color) {
@@ -647,7 +658,7 @@ export class PixelGameRenderer {
     this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
   }
 
-  updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0, targetY = 0, cinematic = false) {
+  updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0, targetY = 0, cinematic = false, walkOptions = null) {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
@@ -683,8 +694,9 @@ export class PixelGameRenderer {
       this.camera = this.perspectiveCamera;
       this.desiredTarget.set(carX, (targetY || 0) + (isWalking ? 1.1 : 1.2), carZ);
 
-      // Keep the walking camera's orbit stable: foot movement is camera-relative,
-      // so auto-rotating toward player heading would create a spin feedback loop.
+      // Keep the desktop walking camera's orbit stable: foot movement is camera-relative,
+      // so unconditional auto-rotation would create a spin feedback loop. Touch devices
+      // opt into damped auto-follow that pauses on backward movement, aiming, and manual orbit.
       if (!isWalking && !this.isOrbiting) {
         const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
         const angleDelta = Math.atan2(
@@ -694,6 +706,19 @@ export class PixelGameRenderer {
         // Slightly snappier alignment when moving so turns feel responsive
         const speedBoost = 1 + Math.min(1, Math.abs(speed) / 14) * 0.75;
         this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * speedBoost * dt));
+      } else if (isWalking && walkOptions?.autoFollowWalk && !cinematic) {
+        this.azimuth += computeWalkCameraAutoFollowDelta({
+          azimuth: this.azimuth,
+          heading,
+          speed: walkOptions.moveSpeed ?? speed,
+          dt,
+          followSpeed: this.cameraSettings.followSpeed,
+          enabled: this.mobileAutoFollow,
+          isOrbiting: this.isOrbiting,
+          isAiming: Boolean(walkOptions.isAiming),
+          lastManualOrbitAt: this._lastManualOrbitAt,
+          now: performance.now(),
+        });
       }
 
       if (!this.isOrbiting) {

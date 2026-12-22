@@ -1,7 +1,42 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { POOL_PROPS, poolPropCollider } from "../../shared/pool-props.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
+
+mock.module("three", () => THREE);
+const { POOL_PROP_MESHES, setAnimatedPools } = await import("../../buildings3d/pool-props.js");
+
+test("all five pools and the resort spa switch water shaders without rebuilding meshes", () => {
+  setAnimatedPools(false);
+  const surfaces = POOL_PROP_MESHES.flatMap(prop =>
+    prop.make().children.filter(m => m.material?.map?.isDataTexture));
+  expect(surfaces).toHaveLength(6);
+  const maps = surfaces.map(m => m.material.map);
+  try {
+    for (const enabled of [false, true, false]) {
+      setAnimatedPools(enabled);
+      surfaces.forEach(({ material }, i) => {
+        expect(material.map).toBe(maps[i]);
+        const shader = THREE.ShaderLib.lambert;
+        const program = { fragmentShader: shader.fragmentShader, uniforms: {} };
+        material.onBeforeCompile(program);
+        if (enabled) {
+          expect(program.fragmentShader).toContain("uniform float poolTime");
+          expect(program.fragmentShader).not.toContain("#include <map_fragment>");
+          material.onBeforeRender();
+          expect(program.uniforms.poolTime.value).toBeGreaterThan(0);
+        } else {
+          expect(program.fragmentShader).toBe(shader.fragmentShader);
+          expect(material.map.magFilter).toBe(THREE.NearestFilter);
+          expect(material.onBeforeRender).toBe(THREE.Material.prototype.onBeforeRender);
+        }
+      });
+    }
+  } finally {
+    setAnimatedPools(true);
+  }
+});
 
 const row = (prop, extra = {}) => ({
   id: prop.id, source: "added", category: "prop", assetType: prop.type,

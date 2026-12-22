@@ -51,9 +51,9 @@ export function createChat({ net }) {
   }
 
   function addMessage(msg) {
-    if (!msg || !msg.text) return;
+    if (!msg || !msg.text) return false;
     if (msg.id) {
-      if (seenIds.has(msg.id)) return;
+      if (seenIds.has(msg.id)) return false;
       seenIds.add(msg.id);
     }
     const line = document.createElement("div");
@@ -83,6 +83,7 @@ export function createChat({ net }) {
       messagesEl.removeChild(messagesEl.firstElementChild);
     }
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    return true;
   }
 
   function addHistory(messages) {

@@ -4,6 +4,7 @@ import { WEAPON_ICONS } from "./weapon-wheel.js";
 import { INTERIOR_TYPES } from "../shared/interiors.js";
 import { blockedPurchase } from "../shared/interior-service.js";
 import { WEAPONS, WEAPONS_BY_ID } from "../shared/weapons.js";
+import { HAIR_STYLES, HAIR_COLORS, decodePlayerLook, withHairLook } from "../shared/player-look.js";
 
 const feedback = {
   FULL_HP:"Full health", FULL_ARMOR:"Full armor", FULL_AMMO:"Ammo full", NEED_WEAPON:"Weapon required",
@@ -146,8 +147,9 @@ function formatAmmoSummary(ammoList) {
 }
 
 export class InteriorMenu {
-  constructor(send) {
+  constructor(send, hooks = {}) {
     this.send = send;
+    this.hooks = hooks; // barber: { getLook, previewLook }
     this.shopType = "";
     this.hasWeapons = false;
     this.previewIndex = null;
@@ -669,6 +671,37 @@ export class InteriorMenu {
         }
         dialog.shop-menu footer { margin-top: 6px; padding-top: 5px; }
       }
+      /* Barber picker docks left so the player mesh stays visible for preview. */
+      dialog.shop-menu[data-shop="barber"] {
+        margin-left: 18px; margin-right: auto;
+        width: min(430px, 92vw);
+      }
+      @media (max-width: 760px) {
+        dialog.shop-menu[data-shop="barber"] { margin-left: auto; margin-right: auto; }
+      }
+      .barber-label { font: 800 12px/1.2 ui-monospace, monospace; text-transform: uppercase;
+        letter-spacing: 1px; color: #ffbd59; margin: 10px 0 6px; }
+      .barber-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+      .barber-styles button, .barber-confirm {
+        cursor: pointer; border: 1px solid #493f66; border-radius: 8px;
+        background: #2c2742; color: #fff3d7; padding: 8px 6px;
+        font: 700 13px/1.2 system-ui, sans-serif; text-transform: none; letter-spacing: 0;
+      }
+      .barber-styles button[aria-current="true"] { background: #ffc61a; color: #1c182e; border-color: #ffc61a; }
+      .barber-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+      dialog.shop-menu .barber-colors button {
+        width: 34px !important; height: 34px !important; flex: none;
+        border-radius: 50%; cursor: pointer;
+        border: 2px solid #493f66; padding: 0;
+      }
+      .barber-colors button[aria-current="true"] { border-color: #ffc61a; box-shadow: 0 0 0 2px #ffc61a66; }
+      dialog.shop-menu.shop-menu section button.barber-confirm { width: 100%; margin-top: 14px; padding: 14px;
+        font-size: 19px; font-weight: 800; text-align: center;
+        background: linear-gradient(180deg, #a8eec0, #7fd99e);
+        color: #123524; border-color: #7fd99e;
+        box-shadow: 0 4px 14px #7fd99e44; }
+      dialog.shop-menu.shop-menu section button.barber-confirm:hover { background: linear-gradient(180deg, #bdf3cd, #8fe3ab); }
+      .barber-confirm[aria-disabled="true"] { opacity: .45; cursor: default; }
     `;
     document.head.append(style);
     this.compareEl = this.element.querySelector(".shop-compare");
@@ -699,7 +732,10 @@ export class InteriorMenu {
 
   get open() { return this.element.open; }
   cancel() { if (!this.pending) this.close(); }
-  close() { this.element.close(); }
+  close() {
+    if (this.isBarber && !this.barberConfirmed) this.hooks.previewLook?.(null);
+    this.element.close();
+  }
 
   show(type, actor, player, preview=false) {
     this.shopType = type;
@@ -716,6 +752,13 @@ export class InteriorMenu {
     this.index = 0;
     this.previewIndex = null;
     this.pending = false;
+    this.isBarber = type === "barber";
+    this.barberConfirmed = false;
+    if (this.isBarber) {
+      const look = decodePlayerLook(this.hooks.getLook?.() || "");
+      this.barberBase = { hair: look?.hair ?? null, hairColor: look?.hairColor ?? null };
+      this.barberPick = { ...this.barberBase };
+    }
     this.element.showModal();
     this.render(actor.greeting);
   }
@@ -937,6 +980,7 @@ export class InteriorMenu {
   }
 
   render(line) {
+    if (this.isBarber) return this.renderBarber(line);
     this.element.querySelector("strong").textContent = "$" + this.player.money;
     this.element.querySelector("p").textContent = t(line);
     const nodes = [];
@@ -971,6 +1015,7 @@ export class InteriorMenu {
   }
 
   select(index) {
+    if (this.isBarber || !this.items?.length) return;
     this.index = (index+this.items.length)%this.items.length;
     this.previewIndex = null;
     this.buttons.forEach((b,i) => b.setAttribute("aria-current",String(i===this.index)));
@@ -980,6 +1025,7 @@ export class InteriorMenu {
   }
 
   buy(index) {
+    if (this.isBarber) return this.confirmBarber();
     if (this.pending) return;
     this.select(index);
     const [action,def] = this.items[index];
@@ -990,9 +1036,91 @@ export class InteriorMenu {
     if (!this.send(action,this.actor.id)) this.receive({ok:false,code:"TX_FAILED"});
   }
 
+  renderBarber(line) {
+    this.element.querySelector("footer").textContent =
+      t("Click a style or color · E to confirm · Esc to close");
+    this.element.querySelector("strong").textContent = "$" + this.player.money;
+    this.element.querySelector("p").textContent = t(line);
+    const price = this.items[0]?.[1]?.price ?? 25;
+    const changed = this.barberPick.hair !== this.barberBase.hair
+      || this.barberPick.hairColor !== this.barberBase.hairColor;
+    const afford = price <= this.player.money;
+    const nodes = [];
+    const label = (text) => {
+      const el = document.createElement("div");
+      el.className = "barber-label"; el.textContent = t(text); return el;
+    };
+    nodes.push(label("Hair style"));
+    const styles = document.createElement("div");
+    styles.className = "barber-styles";
+    for (const [id, name] of HAIR_STYLES) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = t(name);
+      b.setAttribute("aria-current", String(this.barberPick.hair === id));
+      b.onclick = () => this.pickBarber({ hair: id });
+      styles.append(b);
+    }
+    nodes.push(styles, label("Hair color"));
+    const colors = document.createElement("div");
+    colors.className = "barber-colors";
+    for (const color of HAIR_COLORS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.style.background = color;
+      b.setAttribute("aria-label", color);
+      b.setAttribute("aria-current", String(this.barberPick.hairColor === color));
+      b.onclick = () => this.pickBarber({ hairColor: color });
+      colors.append(b);
+    }
+    nodes.push(colors);
+    const confirm = document.createElement("button");
+    confirm.type = "button"; confirm.className = "barber-confirm";
+    confirm.textContent = !changed ? t("Pick a style or color")
+      : !afford ? t("Not enough money") : t(`Get this cut · $${price}`);
+    confirm.setAttribute("aria-disabled", String(!changed || !afford || this.pending));
+    confirm.onclick = () => this.confirmBarber();
+    nodes.push(confirm);
+    this.buttons = [];
+    this.listEl.replaceChildren(...nodes);
+  }
+
+  pickBarber(pick) {
+    if (this.pending) return;
+    Object.assign(this.barberPick, pick);
+    const preview = withHairLook(this.hooks.getLook?.() || "", this.barberPick);
+    if (preview) this.hooks.previewLook?.(preview);
+    this.renderBarber(this.actor.greeting);
+  }
+
+  confirmBarber() {
+    if (this.pending) return;
+    const price = this.items[0]?.[1]?.price ?? 25;
+    const changed = this.barberPick.hair !== this.barberBase.hair
+      || this.barberPick.hairColor !== this.barberBase.hairColor;
+    if (!changed) return;
+    if (price > this.player.money) return this.renderBarber(feedback.INSUFFICIENT_FUNDS);
+    this.pending = true;
+    this.renderBarber("One moment…");
+    const extra = {};
+    if (this.barberPick.hair !== null) extra.hair = this.barberPick.hair;
+    if (this.barberPick.hairColor !== null) extra.hairColor = this.barberPick.hairColor;
+    if (!this.send("haircut", this.actor.id, extra)) {
+      this.receive({ ok: false, code: "TX_FAILED" });
+    }
+  }
+
   receive(result) {
     if (!this.open) return;
     this.pending = false;
+    if (this.isBarber) {
+      if (result.ok) {
+        this.barberConfirmed = true;
+        this.barberBase = { ...this.barberPick };
+      } else {
+        this.barberPick = { ...this.barberBase };
+        this.hooks.previewLook?.(null);
+      }
+      return this.renderBarber(interiorFeedback(result));
+    }
     this.render(interiorFeedback(result));
   }
 }

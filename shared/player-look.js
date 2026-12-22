@@ -93,3 +93,25 @@ export function resolveLookConfig(value, presetsById) {
   }
   return config;
 }
+
+/**
+ * Same look with a new hair style and/or color (barber). Undefined keeps the
+ * current override; null clears it back to the preset default. Returns the
+ * encoded look, or null when the base look or a choice is invalid.
+ */
+export function withHairLook(value, { hair, hairColor } = {}) {
+  const decoded = decodePlayerLook(value);
+  if (!decoded) return null;
+  if (hair !== undefined && hair !== null
+      && !HAIR_STYLES.some(([id]) => id === hair)) return null;
+  if (hairColor !== undefined && hairColor !== null
+      && !HAIR_COLORS.includes(hairColor)) return null;
+  return encodePlayerLook(decoded.presetId, {
+    skin: decoded.skin,
+    topColor: decoded.topColor,
+    bottomColor: decoded.bottomColor,
+    topStyle: decoded.topStyle,
+    hair: hair === undefined ? decoded.hair : hair,
+    hairColor: hairColor === undefined ? decoded.hairColor : hairColor,
+  });
+}

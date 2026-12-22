@@ -166,6 +166,6 @@ export function routinePose(actor, time, index, responding = false) {
 
 // Some cafe chairs and stools extend beyond their table's collider.
 export function residentColliders(cast) {
-  return cast.filter(a => !a.vendor)
+  return cast.filter(a => !a.vendor && !a.companion)
     .map(({x,z}) => ({x,z,halfW:.22,halfD:.19}));
 }

@@ -20,6 +20,7 @@ import { fetchRegionMap } from "../shared/island-map-schema.js";
 import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
+import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage } from "./foliage-instances.js";
@@ -41,6 +42,7 @@ import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { mountVersionBanner } from "./version-banner.js";
 import { MissionHUD } from "./mission-ui.js";
+import { soloPropertyClient } from "../shared/session-housing.js";
 import { propertyClient } from "./property-market.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
@@ -50,16 +52,18 @@ import { isRoadMissionCar } from "../shared/missions.js";
 import { resprayGarage } from "../shared/pay-n-spray-location.js";
 import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
 import { mountResprayStage } from "./respray-stage.js";
+import { hdCarsEnabled, setHdCarsEnabled } from "./car-detail-setting.js";
 import { isEditingMenuField, routeMenuKey } from "./menu-keys.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
 } from "../shared/dockside-playtest.js";
-import { NpcUI } from "./npc-ui.js";
+import { NpcUI, findMeshPortraitBuilt } from "./npc-ui.js";
 import { namedNpcs } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
+import { listProperties } from "../shared/property-catalog.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { isBarInterior } from "./make-it-rain.js";
 import { MakeItRainHUD } from "./make-it-rain-hud.js";
@@ -81,16 +85,20 @@ import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../share
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
 import { TurnMarkers } from "./turn-markers.js";
+import { WalkingTrail } from "./walking-trail.js";
+import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
 import { createNpcChat } from "./npc-chat.js";
+import { createWorldSpeech, NPC_SPEECH_PRIMARY_RADIUS } from "./world-speech.js";
 import { createShopMenu } from "./shop-menu.js";
 import { shopForAnchor } from "../shared/items-catalog.js";
 import { createNpcPortraits } from "./npc-portraits.js";
-import { npcLabelForPreset } from "../shared/npc-lines.js";
+import { buildNpc } from "../npcs3d/builders.js";
+import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
@@ -108,7 +116,7 @@ import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { NpcRenderer } from "./npc-renderer.js";
 import { NPC_TRAFFIC_VOICE_EVENT } from "../shared/npc-traffic-voice.js";
-import { NIGHT_WORKER_LINE_EVENT } from "../shared/night-workers.js";
+import { NIGHT_WORKER_LINE_EVENT, NIGHT_WORKER_LINE_RADIUS } from "../shared/night-workers.js";
 import { hasHighNpcVoice, playNpcVoice } from "./npc-traffic-voice.js";
 import { installUiClickSounds, playUiClick } from "./ui-sfx.js";
 import { createWaterfrontActivity } from "./waterfront-activity.js";
@@ -315,7 +323,7 @@ try { shadowMode = normalizeShadowMode(localStorage.getItem(SHADOW_MODE_SETTINGS
 let activeShadowMode = resolveShadowMode(shadowMode, graphicsQuality.profile);
 const renderer = new PixelGameRenderer(canvas, { ...graphicsQuality.profile, shadows: activeShadowMode === "sun" }, pixelScale);
 let contactShadows = null;
-const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
+const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
 try {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettingsV2") || "{}") };
@@ -323,6 +331,15 @@ try {
   cameraSettings = { ...DEFAULT_CAMERA_SETTINGS };
 }
 renderer.setCameraSettings(cameraSettings);
+const mobileAutoFollowInput = document.getElementById("mobileAutoFollow");
+if (mobileAutoFollowInput) {
+  mobileAutoFollowInput.checked = cameraSettings.mobileAutoFollow !== false;
+  mobileAutoFollowInput.addEventListener("change", () => {
+    cameraSettings.mobileAutoFollow = mobileAutoFollowInput.checked;
+    renderer.setCameraSettings(cameraSettings);
+    localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
+  });
+}
 for (const [key, control] of Object.entries(cameraSettingsInputs)) {
   control.value = cameraSettings[key];
   cameraSettingsOutputs[key].value = key === "followSpeed"
@@ -397,6 +414,7 @@ function applyGraphicsQuality() {
   const { profile, limit, auto } = graphicsQuality;
   activeShadowMode = resolveShadowMode(shadowMode, profile);
   renderer.setGraphicsQuality({ ...profile, shadows: activeShadowMode === "sun" });
+  setAnimatedPools(profile.animatedPools);
   if (activeShadowMode === "contact") contactShadows ??= new ContactShadows(renderer.scene);
   else contactShadows?.hide();
   document.getElementById("shadowModeValue").value = shadowMode === "auto"
@@ -406,6 +424,11 @@ function applyGraphicsQuality() {
   document.getElementById("graphicsQualityHint").textContent = t(profile.description);
 }
 applyGraphicsQuality();
+const hdCarsToggle = document.getElementById("hdCarsToggle");
+if (hdCarsToggle) {
+  hdCarsToggle.checked = hdCarsEnabled();
+  hdCarsToggle.addEventListener("change", () => setHdCarsEnabled(hdCarsToggle.checked));
+}
 shadowModeInput.value = shadowMode;
 shadowModeInput.addEventListener("change", () => {
   shadowMode = normalizeShadowMode(shadowModeInput.value);
@@ -503,11 +526,23 @@ const authoredGarages = extractGaragesFromMap(regionMap);
 // Never put private garage prompts on every home. Rights are checked again by
 // the server on each action, and active rights survive a disabled storefront.
 let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
+const propertyDoors = new Map(listProperties(regionMap,activeRegionId).map(p=>[p.id,p.doorId]));
+let ownedPropertyIds = new Set(), doorMarkers = null;
+function applyOwnedProperties(ids) {
+  ownedPropertyIds=new Set(ids);
+  accessibleGarages=authoredGarages.filter(g=>!g.propertyId || ownedPropertyIds.has(g.propertyId));
+  doorMarkers?.setOwnedDoors(new Set([...ownedPropertyIds].map(id=>propertyDoors.get(id)).filter(Boolean)));
+}
 let housingAccessRequest = 0;
 async function refreshHomeGarageAccess() {
   const request = ++housingAccessRequest;
-  const token = getToken();
-  if (!token || urlParams.get("offline") === "1" || !authUser?.id || authUser.isImpersonation ||
+  if(urlParams.get("offline")==="1") {
+    const owned=new Set(net.soloRoom?.store.sessionHousing.deeds("solo").map(d=>d.propertyId) || []);
+    applyOwnedProperties(owned);
+    return;
+  }
+  const token = window.__AUTH__?.token || getToken();
+  if (!token ||
       !authoredGarages.some(g => g.propertyId)) return;
   try {
     const res = await fetch(API_URL+"/api/garages/home-access", { cache:"no-store", headers:{ Authorization:"Bearer "+token } });
@@ -631,14 +666,59 @@ renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
 
+// Floating +$/-$ over the cash HUD. Every award/deduct path (missions,
+// pickups, shops, fines, transfers, garage, property, companion, ...) ends
+// by assigning profileMoney and calling updateProfilePanel(), so detecting
+// the delta here covers all of them without touching each call site.
+let lastHudMoney = null; // null until first paint: initial load never animates
+let moneyFxSilentUntil = 0; // welcome/login sync sets this; no fake delta
+let lastMoneyFx = null; // { el, amount, at } for merging rapid same-sign hits
+function spawnMoneyFx(delta) {
+  const layer = document.getElementById("hudMoneyFx");
+  if (!layer || !delta) return;
+  const now = performance.now();
+  // Rapid same-sign changes (spree cash, fare ticks) merge into one number
+  // and restart its animation instead of stacking unreadably.
+  if (lastMoneyFx?.el.isConnected && Math.sign(lastMoneyFx.amount) === Math.sign(delta)
+      && now - lastMoneyFx.at < 500) {
+    lastMoneyFx.amount += delta;
+    lastMoneyFx.at = now;
+    const el = lastMoneyFx.el;
+    el.textContent = `${lastMoneyFx.amount > 0 ? "+" : "-"}$${new Intl.NumberFormat("en-US").format(Math.abs(lastMoneyFx.amount))}`;
+    el.classList.remove("is-gain", "is-loss");
+    void el.offsetWidth; // restart the CSS animation
+    el.classList.add(lastMoneyFx.amount > 0 ? "is-gain" : "is-loss");
+    clearTimeout(lastMoneyFx.timer);
+    lastMoneyFx.timer = setTimeout(lastMoneyFx.done, 1700);
+    return;
+  }
+  while (layer.children.length >= 4) layer.firstElementChild.remove();
+  const el = document.createElement("div");
+  el.className = `hud-money-fx ${delta > 0 ? "is-gain" : "is-loss"}`;
+  el.style.setProperty("--fx-slot", layer.children.length);
+  el.textContent = `${delta > 0 ? "+" : "-"}$${new Intl.NumberFormat("en-US").format(Math.abs(delta))}`;
+  layer.append(el);
+  const done = () => { el.remove(); if (lastMoneyFx?.el === el) lastMoneyFx = null; };
+  lastMoneyFx = { el, amount: delta, at: now, done, timer: setTimeout(done, 1700) };
+  el.addEventListener("animationend", done, { once: true });
+}
 function updateProfilePanel() {
   const username = authUser?.username || "Driver";
   document.getElementById("profileUsername").textContent = username;
   document.getElementById("profileLevel").textContent = String(authUser?.level ?? 1);
-  const formattedMoney = `$${new Intl.NumberFormat("en-US").format(Number(profileMoney) || 0)}`;
+  // A malformed response missing money must not zero the HUD (or fake a
+  // lose-everything floater): keep painting the last known balance.
+  const money = Number.isFinite(Number(profileMoney)) && profileMoney !== null
+    ? Number(profileMoney) : (lastHudMoney ?? 0);
+  const formattedMoney = `$${new Intl.NumberFormat("en-US").format(money)}`;
   document.getElementById("profileMoney").textContent = formattedMoney;
   const hudMoneyEl = document.getElementById("hudMoney");
   if (hudMoneyEl) hudMoneyEl.textContent = formattedMoney;
+  if (lastHudMoney !== null && money !== lastHudMoney
+      && performance.now() >= moneyFxSilentUntil) {
+    spawnMoneyFx(money - lastHudMoney);
+  }
+  lastHudMoney = money;
 }
 updateProfilePanel();
 
@@ -884,7 +964,8 @@ const crimeUi = new CrimeUI();
 const staticLayout = buildIslandStaticLayout({ map: regionMap });
 const buildingAnchors = staticLayout.buildingAnchors || [];
 const interiorDoors = deriveDoors(buildingAnchors);
-const doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
+doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
+applyOwnedProperties(ownedPropertyIds);
 const worldPickups = derivePickups(buildingAnchors);
 const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
 const worldCollectibles = deriveCollectibles(buildingAnchors, getPierDefs(regionMap));
@@ -914,7 +995,18 @@ function updateArmorHud(armor) {
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
 const rainHud = new MakeItRainHUD();
-const shopMenu = new InteriorMenu((action, actorId) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId));
+const shopMenu = new InteriorMenu(
+  (action, actorId, extra) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId,extra),
+  {
+    getLook: () => currentLookValue,
+    // Live barber preview on the real player mesh; null reverts to the
+    // saved look. currentLookValue only changes on server confirmation.
+    previewLook: (value) => {
+      const look = value || currentLookValue;
+      if (look) player._setAppearance(resolveLookConfig(look, NPC_PRESETS_BY_ID) || look);
+    },
+  },
+);
 let pendingInteriorDoor = null;
 let pendingInteriorExit = false;
 const interiorFade = document.createElement("div");
@@ -942,11 +1034,14 @@ function setOutdoorVisible(visible) {
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
+  worldSpeech.clear();
+  pendingStreetTalk = null;
   const visit = {
     type:msg.interiorType, doorId:msg.doorId, label:msg.label, visitId:msg.visitId,
     money:msg.money, law:{hp:msg.hp}, armor:msg.armor, loadout,
   };
   interiorState = visit;
+  companionUi.closePartyMenu();
   applyHudSettings();
   net.beginVisit(msg.visitId);
   weaponWheel.close();
@@ -979,11 +1074,11 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
-  companionUi.reset();
+  companionUi.closePartyMenu();
   npcChat.hide();
   rainHud.hide();
   npcUi.hideDialogue();
-  standMenu.close();
+  shopMenu.close();
   net.beginVisit(null);
   interiorState = null;
   applyHudSettings();
@@ -1041,6 +1136,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     if (prompt.kind === "exit" && !pendingInteriorExit) {
       pendingInteriorExit = true;
       if (!net.sendInteriorExit()) pendingInteriorExit = false;
+    } else if (prompt.kind === "companion") {
+      companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
       net.sendInteriorTransact("talk",crypto.randomUUID(),prompt.actor.id);
     } else if (prompt.kind === "counter") {
@@ -1064,6 +1161,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
 const missionNav = new MissionNav();
 const routeChevron = new RouteChevron();
 const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
+const walkingTrail = new WalkingTrail(renderer.scene, (x, z) =>
+  Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
   banner: document.getElementById("missionHud"),
@@ -1099,13 +1198,25 @@ const companionUi = createCompanionUi({
         else if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed) problem = "pull_over";
         const rank = problem ? 1 : 0;
         if (rank < priority || (rank === priority && dist < nearest)) {
-          candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, problem};
+          candidate = {id:n.id, wireId:n.wireId, companionId:n.companionId, name:n.companionName, problem};
           priority = rank;
           nearest = dist;
         }
       }
     }
     return {canUse,position:player,interior:interiorState,candidate,touch:isTouchDevice};
+  },
+  getPortrait(member){
+    const actor=interiorWorld.people?.actors.find(e=>e.actor.npcId===member.id);
+    const built=actor?.built ?? npcRenderer.entries.get("town_"+member.npcId)?.built;
+    if(built)return renderNpcPortrait(built);
+    if(!member.presetId)return null;
+    const bust=buildNpc(member.presetId);
+    try {return renderNpcPortrait(bust);} finally {bust.dispose();}
+  },
+  onPartyStarted(){worldSpeech.clearNpc();},
+  onPose(pose){
+    if(pose.visitId===interiorState?.visitId)interiorWorld.people?.moveCompanion(pose);
   },
   showLine(msg,text){
     if (!settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
@@ -1125,6 +1236,7 @@ const companionUi = createCompanionUi({
     if(actor){
       const i=interiorState.cast.findIndex(a=>a.id===actor.id);
       if(i!==-1)interiorState.cast[i]=actor;
+      else interiorState.cast.push(actor);
       interiorWorld.people.syncCompanion(actor);
     }
     if(removedActor){
@@ -1149,22 +1261,22 @@ const npcUi = new NpcUI({
   // never share the screen (Thiago, 2026-12-22).
   onDialogueOpen: () => docksidePhone.closeForDialogue(),
 });
+function homePurchased({money,heat,deed}) {
+  if(deed?.propertyId)applyOwnedProperties([...ownedPropertyIds,deed.propertyId]);
+  if(Number.isFinite(money)){profileMoney=money;updateProfilePanel();}
+  const value=document.getElementById("profileHeat");
+  if(value && Number.isFinite(heat))value.textContent=heat.toLocaleString("en-US");
+  window.dispatchEvent(new Event("vice-housing-changed"));
+}
+function homeWaypoint(p) {
+  if(p.regionId!==activeRegionId)return;
+  mapWaypoint={x:p.x,z:p.z,name:p.name};
+  docksidePhone.close();
+}
 const docksidePhone = createDocksidePhone({
-  propertyService: authUser?.id && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest && !authUser.isImpersonation
-    ? propertyClient({
-      apiUrl: API_URL, getToken, regionId: activeRegionId,
-      onPurchase({ money, heat }) {
-        if (Number.isFinite(money)) { profileMoney=money; updateProfilePanel(); }
-        const value=document.getElementById("profileHeat");
-        if (value && Number.isFinite(heat)) value.textContent=heat.toLocaleString("en-US");
-        window.dispatchEvent(new Event("vice-housing-changed"));
-      },
-      onWaypoint(p) {
-        if (p.regionId !== activeRegionId) return;
-        mapWaypoint={x:p.x,z:p.z,name:p.name};
-        docksidePhone.close();
-      },
-    }) : null,
+  propertyService: urlParams.get("offline") === "1"
+    ? soloPropertyClient({map:regionMap,regionId:activeRegionId,getRoom:()=>net.soloRoom,onPurchase:homePurchased,onWaypoint:homeWaypoint})
+    : propertyClient({apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),regionId:activeRegionId,onPurchase:homePurchased,onWaypoint:homeWaypoint}),
   onNewMessage: () => {
     // Silent while an NPC dialogue is open; the offer pops after it closes.
     if (sfxVolume <= 0 || npcUi.dialogueOpen) return;
@@ -1252,8 +1364,30 @@ function nearestNamedNpc(maxDist = 4) {
   return best;
 }
 const renderNpcPortrait = createNpcPortraits(renderer.renderer);
-const getStreetMeshPortrait = (id) => renderNpcPortrait(npcRenderer.entries.get(id)?.built);
-const npcChat = createNpcChat({ getMeshPortrait: getStreetMeshPortrait });
+// One portrait lookup for street and interior NPCs alike, so dialogue
+// inside shops/interiors gets the mesh face instead of initials.
+const getMeshPortrait = (id) => renderNpcPortrait(findMeshPortraitBuilt(id, {
+  streetEntries: npcRenderer.entries,
+  interiorActors: interiorWorld.people?.actors,
+}));
+const npcChat = createNpcChat({ getMeshPortrait });
+const worldSpeech = createWorldSpeech({
+  npcChat, translate:t,
+  resolveSpeaker(kind, message) {
+    if (kind === "npc") {
+      const entry = npcRenderer.entries.get(message.speakerId);
+      const root = entry?.built.group;
+      return root?.parent && !entry.fall && !entry.seated ? { root, height:2.06 } : null;
+    }
+    const entry = remotePlayers.players.get(message.speakerNetId);
+    return entry?.root.parent && entry.id === message.fromId
+      ? { root:entry.root, height:(entry.tag?.position.y ?? 1.75)+.37 } : null;
+  },
+  onNpcVoice(message, distance) {
+    sfxNpcVoice({ cue:message.kind === "reject" ? "near" : message.kind === "next" ? "companion" : "greet",
+      npcId:message.npcId, presetId:message.presetId },distance);
+  },
+});
 const standMenu = createShopMenu({
   onBuy: (anchorId, itemId) => net.sendShopBuy(anchorId, itemId, crypto.randomUUID()),
 });
@@ -1384,7 +1518,7 @@ function positionInteractPromptBesideNpc(worldPos) {
 }
 
 /** Nearest ambient pedestrian (dating-system basis: anyone is talkable). */
-function nearestAmbientNpc(maxDist = 3.4) {
+function nearestAmbientNpc(maxDist = NPC_SPEECH_PRIMARY_RADIUS) {
   if (player.isInVehicle || interiorState) return null;
   let best = null;
   for (const npc of [...npcManager.npcs, ...policeView.people]) {
@@ -1397,6 +1531,14 @@ function nearestAmbientNpc(maxDist = 3.4) {
 
 const BEACH_GIRL_PRESETS = new Set(["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"]);
 
+let lastStreetNpcId = null, lastStreetLine = null;
+let pendingStreetTalk = null;
+const isStreetTalkPending = () => Boolean(pendingStreetTalk && pendingStreetTalk.until > performance.now());
+function closeStreetTalk() {
+  if (isStreetTalkPending()) pendingStreetTalk.cancelled = true;
+  worldSpeech.dismiss();
+}
+
 function talkToAmbientNpc() {
   const npc = nearestAmbientNpc();
   if (!npc) return false;
@@ -1405,9 +1547,10 @@ function talkToAmbientNpc() {
     live.routineState.talkTimer = 2.8;
     live.routineState.talkTarget = { x: player.x, z: player.z };
   }
-  const shown = npcChat.talkTo(npc);
-  if (shown) sfxNpcVoice({ cue: "greet", npcId: npc.id, presetId: npc.presetId }, npc.dist);
-  return shown;
+  const line = pickNpcLine(npc.presetId,lastStreetNpcId === npc.id ? lastStreetLine : null);
+  lastStreetNpcId = npc.id;
+  lastStreetLine = line;
+  return worldSpeech.talk(npc,line);
 }
 
 function talkToNearestNpc() {
@@ -1421,7 +1564,11 @@ function talkToNearestNpc() {
     if (missionState?.run?.status !== "active" && !npcUi.dialogueOpen) docksidePhone.show();
     return true;
   }
-  return net.sendNpcAction("talk", npc.npcId);
+  if (isStreetTalkPending()) return true;
+  const requested = pendingStreetTalk = { npcId:npc.npcId, until:performance.now()+2000, cancelled:false };
+  const sent = net.sendNpcAction("talk",npc.npcId);
+  if (!sent && pendingStreetTalk === requested) pendingStreetTalk = null;
+  return sent;
 }
 function openContacts() {
   if (inWakeUpBroke && !missionState?.wakeUpBroke?.completed) return;
@@ -1472,7 +1619,8 @@ function applyMissionState(state, notify = false) {
   const rideLine = state?.storyReaction;
   if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
       rideLine.id !== missionState?.storyReaction?.id) {
-    npcUi.showRideLine(rideLine);
+    npcUi.showRideLine(rideLine, () => getMeshPortrait(
+      namedNpcBodies.find(body => body.npcId === rideLine.speaker?.npcId)?.id ?? rideLine.speaker?.npcId));
   }
   if (notify && state?.chapter?.trailer?.id && state.chapter.trailer.id !== missionState?.chapter?.trailer?.id)
     void refreshHomeGarageAccess();
@@ -1533,6 +1681,10 @@ const net = new NetClient({
     gamePage().location.replace("lobby.html");
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
+    if (status !== "online") {
+      worldSpeech.clear();
+      pendingStreetTalk = null;
+    }
     if (!inLocalStoryPlaytest && netState === NET_STATE.RECONNECT_WAIT && net.resumeUntil) {
       rememberDevRegion(authUser?.id, net.resumeRegionId, net.resumeUntil);
     }
@@ -1570,11 +1722,8 @@ const net = new NetClient({
       return;
     }
     if (msg.event === NIGHT_WORKER_LINE_EVENT) {
-      if (!interiorState && !pendingInteriorDoor && routeChevron.el.hidden) {
-        const dist = Math.hypot(msg.x - player.x, msg.z - player.z);
-        sfxNpcVoice({ cue: msg.kind === "reject" ? "near" : "greet", npcId: msg.npcId, presetId: msg.presetId }, dist);
-        const ambient = msg.kind === "ambient" || msg.kind === "dawn";
-        npcChat.showLine({ id: "town_" + msg.npcId, presetId: msg.presetId, name: msg.name }, msg.text, 3400, ambient);
+      if (!companionUi.hasParty && !interiorState && !pendingInteriorDoor) {
+        worldSpeech.npc(msg,NIGHT_WORKER_LINE_RADIUS);
       }
       return;
     }
@@ -1590,7 +1739,8 @@ const net = new NetClient({
     updateStatsHud();
   },
   onChat(msg) {
-    chat.addMessage(msg);
+    if (chat.addMessage(msg) !== false && msg.speakerNetId != null && msg.fromId !== net.playerId &&
+      !interiorState && !pendingInteriorDoor) worldSpeech.player(msg);
   },
   onChatHistory(messages) {
     chat.addHistory(messages);
@@ -1602,9 +1752,20 @@ const net = new NetClient({
     setWakeContacts(msg.contacts ?? []);
     if (msg.talk) {
       const { talk } = msg;
-      const modelId = !interiorState && namedNpcBodies.find(body => body.npcId === talk.npcId)?.id;
-      npcUi.showTalk(talk, modelId ? () => getStreetMeshPortrait(modelId) : null);
-      if (talk.ok) sfxNpcVoice({ cue: "greet", npcId: talk.npcId, presetId: talk.card?.bodyPreset });
+      if (pendingStreetTalk?.npcId === talk.npcId) {
+        const cancelled = pendingStreetTalk.cancelled;
+        pendingStreetTalk = null;
+        if (cancelled && !talk.story) return;
+      }
+      if (!talk.ok) return;
+      const modelId = namedNpcBodies.find(body => body.npcId === talk.npcId)?.id;
+      if (!talk.story && modelId && !interiorState && !pendingInteriorDoor) {
+        worldSpeech.talk({ ...talk.card, id:modelId, npcId:talk.npcId },talk.line,talk.remaining);
+      } else {
+        if (talk.story) worldSpeech.clearNpc();
+        npcUi.showTalk(talk, () => getMeshPortrait(modelId ?? talk.npcId));
+        sfxNpcVoice({ cue: "greet", npcId: talk.npcId, presetId: talk.card?.bodyPreset });
+      }
     }
   },
   onInteriorState(msg) {
@@ -1628,8 +1789,7 @@ const net = new NetClient({
   onResprayResult(msg) {
     if (msg.phase === "repair") {
       if (msg.ok) {
-        profileMoney = msg.money;
-        updateProfilePanel();
+        if (Number.isFinite(msg.money)) { profileMoney = msg.money; updateProfilePanel(); }
         showPickupToast("Sudden Foam wash started");
       } else if (msg.error !== "CHECKOUT_PENDING") {
         showPickupToast(msg.error === "INSUFFICIENT_FUNDS" ? "Not enough cash" :
@@ -1757,14 +1917,20 @@ const net = new NetClient({
     if (msg.ok && msg.action === "talk") {
       const actor = interiorState.cast?.find(a => a.id === msg.actorId);
       if (actor && canTalk(interiorState.type,actor,player) && !shopMenu.open) {
-        npcUi.showTalk({ok:true,card:actor,line:msg.line,remaining:msg.remaining,venue:interiorState.label});
+        npcUi.showTalk({ok:true,card:actor,line:msg.line,remaining:msg.remaining,venue:interiorState.label},
+          () => getMeshPortrait(actor.id));
         sfxNpcVoice({ cue: "greet", npcId: actor.id, presetId: actor.presetId },
           Math.hypot(actor.x - player.x, actor.z - player.z));
       }
-    } else if (standMenu.open && msg.action !== "talk") shopMenu.receive(msg);
+    } else if (shopMenu.open && msg.action !== "talk") shopMenu.receive(msg);
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    worldSpeech.clear();
+    pendingStreetTalk = null;
+    // Login/reconnect balance sync is not a gain or loss: seed the HUD
+    // silently (covers msg.money, mission-state money, first snapshot).
+    moneyFxSilentUntil = performance.now() + 1500;
     void refreshHomeGarageAccess();
     docksidePhone.refreshProperties();
     versionBanner.observe(msg.serverRelease);
@@ -2060,9 +2226,11 @@ const paintGarage = garageLocation ? createPayNSpray({
 const garageUI = createGarageUI({
   getMoney: () => profileMoney,
   apiUrl: API_URL,
-  getAuthToken: getToken,
+  getAuthToken: ()=>window.__AUTH__?.token || getToken(),
+  localApi: urlParams.get("offline")==="1" ? (path,options)=>net.soloRoom.localGarageApi(path,options) : null,
   getRegionId: () => activeRegionId,
   onMoneyChanged: (money) => {
+    if (!Number.isFinite(money)) return;
     profileMoney = money;
     updateProfilePanel();
   },
@@ -2080,7 +2248,7 @@ function nearestAuthoredVehicleSpot() {
   }
   if (player.isInVehicle && Math.abs(player.vehicle?.speed || 0) > 2.5) return null;
   let best = null;
-  for (const spot of authoredCustoms) {
+  for (const spot of urlParams.get("offline")==="1" ? [] : authoredCustoms) {
     const dist = Math.hypot(player.x-spot.x,player.z-spot.z);
     if (dist <= spot.radius && (!best || dist < best.dist)) best = {mode:"customs",spot,dist};
   }
@@ -4390,6 +4558,7 @@ if (isTouchDevice) {
     event.preventDefault();
     activeAimPointer = event.pointerId;
     renderer.isOrbiting = true;
+    renderer.noteManualOrbit();
     mobileAimZone.setPointerCapture(event.pointerId);
     mobileAimZone.dataset.lastX = String(event.clientX);
     mobileAimZone.dataset.lastY = String(event.clientY);
@@ -4400,6 +4569,7 @@ if (isTouchDevice) {
     const lastX = Number(mobileAimZone.dataset.lastX);
     const lastY = Number(mobileAimZone.dataset.lastY);
     renderer.orbitBy(event.clientX - lastX, event.clientY - lastY);
+    renderer.noteManualOrbit();
     mobileAimZone.dataset.lastX = String(event.clientX);
     mobileAimZone.dataset.lastY = String(event.clientY);
   });
@@ -4407,6 +4577,7 @@ if (isTouchDevice) {
     if (event.pointerId === activeAimPointer) {
       activeAimPointer = null;
       renderer.isOrbiting = gyroEnabled;
+      renderer.noteManualOrbit();
     }
   };
   mobileAimZone.addEventListener("pointerup", endAim);
@@ -4415,7 +4586,7 @@ if (isTouchDevice) {
 
   mobileActionButton.addEventListener("click", () => {
     if (paintGarage?.active) return;
-    if (companionUi.contextual() || toggleInteriorInteraction(true)) return;
+    if (worldSpeech.advance() || isStreetTalkPending() || companionUi.contextual() || toggleInteriorInteraction(true)) return;
     if (!player.isInVehicle && openNearestShop()) return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
     toggleVehicleInteraction();
@@ -4570,11 +4741,18 @@ const menuLayers = [
   { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), confirm: () => {
     if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
+  { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu },
+  { open: () => worldSpeech.talking || (isStreetTalkPending() && !pendingStreetTalk.cancelled),
+    close: closeStreetTalk, confirm: () => {
+      if (worldSpeech.advance() && !worldSpeech.talking) sfxUiClick("back");
+    } },
 ];
 const closePassiveOverlayOrPause = () => {
-  if (companionUi.dismissible) companionUi.close();
+  if (companionUi.partyMenuOpen) companionUi.closePartyMenu();
+  else if (companionUi.dismissible) companionUi.close();
   else if (!debuggerOverlay.hidden) debuggerOverlay.hidden = true;
   else if (chat.isVisible) chat.setVisible(false);
+  else if (worldSpeech.ambientVisible) worldSpeech.dismiss();
   else setSettingsOpen(true);
 };
 window.addEventListener("keydown", (e) => {
@@ -4583,10 +4761,10 @@ window.addEventListener("keydown", (e) => {
     // (map, settings, weapon wheel) and dialogue confirm (fake speech).
     const layerIndex = menuLayers.findIndex((layer) => layer.open());
     const fallbackSounds = layerIndex === -1 &&
-      (companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible);
+      (companionUi.partyMenuOpen || companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible || worldSpeech.ambientVisible);
     if (routeMenuKey(e, menuLayers, closePassiveOverlayOrPause) && !e.repeat) {
       const selfSounding = layerIndex === 1 || layerIndex === 3 || layerIndex === 7 ||
-        (layerIndex === 8 && e.key.toLowerCase() === "e");
+        ((layerIndex === 8 || layerIndex === 9) && e.key.toLowerCase() === "e");
       if (fallbackSounds || (layerIndex !== -1 && !selfSounding)) {
         sfxUiClick(e.key === "Escape" ? "menuClose" : "confirm");
       }
@@ -5188,6 +5366,8 @@ function tick(now) {
     try {
       for (let left = movementDt; left > 1e-9; left -= step) {
         const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
+        if (result.exhaustLaunch === "burst") damageVfx.triggerExhaustLaunch(activeVehicle, 6);
+        else if (result.exhaustLaunch === "trail") damageVfx.triggerExhaustLaunch(activeVehicle, 2);
         predictVehicleContacts(activeVehicle, simVehicles, activeInput);
         if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
         if (result.crashed) {
@@ -5304,7 +5484,7 @@ function tick(now) {
   updateDistrictHud(districtPosition.x, districtPosition.z, now);
 
   if (!interiorState) {
-    doorMarkers.update(player);
+    doorMarkers.update(player,55,now);
     pickupWorld.update(dt, player, (pickup) => net.sendPickupClaim(pickup.id), {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
@@ -5345,13 +5525,15 @@ function tick(now) {
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
     const shopNear = !near && !authoredSpot ? nearestShop() : null;
-    if (shopMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) shopMenu.close();
+    if (standMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) standMenu.close();
     let text = null;
     let mobileLabel = null;
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
     let sideNpcId = null;
-    if (player.isInVehicle && player.vehicle?.engineLocked) {
+    if (worldSpeech.talking) {
+      mobileLabel = worldSpeech.hasNext ? "NEXT" : "CLOSE";
+    } else if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
     } else if (activeVehicle?.washLeft) {
@@ -5359,7 +5541,7 @@ function tick(now) {
     } else if (foamCar) {
       text = isTouchDevice ? "SUDDEN FOAM" : `E: Repair car ($${FOAM_PRICE})`;
     } else if (garageVehicle) {
-      text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray • F: Exit car";
+      text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray";
     } else if (prompt) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
@@ -5368,9 +5550,7 @@ function tick(now) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
     } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
-      text = isTouchDevice ? authoredSpot.spot.label : player.isInVehicle
-        ? `E: ${authoredSpot.spot.label} • F: Exit car`
-        : `E: ${authoredSpot.spot.label}`;
+      text = isTouchDevice ? authoredSpot.spot.label : `E: ${authoredSpot.spot.label}`;
     } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
@@ -5397,14 +5577,11 @@ function tick(now) {
         sideNpcPos = getOutdoorNpcWorldPos(ambient);
       }
     }
-    const dialogueOpen = Boolean((npcUi?.box && !npcUi.box.hidden) || npcChat.visible);
+    const dialogueOpen = npcUi.dialogueOpen || npcChat.focused || worldSpeech.talking;
     if (sideNpcPos && dialogueOpen) {
       text = null;
       sideNpcPos = null;
       sideNpcId = null;
-    }
-    if (text && !isTouchDevice && !player.isInVehicle && !interiorState && nearby && !sideNpcPos && (authoredSpot || near || npc)) {
-      text += " • F: Enter " + getVehicleShortName(nearby);
     }
     let activeSideNpcTagId = null;
     if (text && !(isTouchDevice && vehicleEnterPrompt)) {
@@ -5602,7 +5779,11 @@ function tick(now) {
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   const cinematic = wakeIntro?.playing || travisCinematics?.playing;
-  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY, cinematic);
+  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY, cinematic, {
+    autoFollowWalk: isTouchDevice,
+    isAiming: Boolean(pointerAim.fireHeld),
+    moveSpeed: player.speed || 0,
+  });
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
   if (wakeIntro?.finished && missionState?.run?.missionId === WAKE_UP_BROKE
@@ -5654,7 +5835,11 @@ function tick(now) {
       azimuth: renderer.azimuth,
       onFoot: !player.isInVehicle,
     });
-    turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" ? cue?.turn : null, player.x, player.z);
+    turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" && cue ? navRoute : null,
+      player.x, player.z, missionNav.cached?.roadStart);
+    // The walking trail continues to the pin even after the HUD arrow fades.
+    walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
+      player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
     if (activeShadowMode === "contact") {
       if (interiorState || renderer.mode === "overview") contactShadows.hide();
@@ -5680,7 +5865,16 @@ function tick(now) {
     renderedAfterSpawn = true;
     tryResolveGameReady();
   }
-  if (!skipDraw) updateNameTags(renderer.camera, player);
+  if (!skipDraw) {
+    updateNameTags(renderer.camera, player);
+    worldSpeech.update(renderer.camera,player,{
+      enabled:!interiorState && !pendingInteriorDoor && settingsOverlay.hidden && !islandMap.open &&
+        renderer.mode !== "overview" && !cinematic && !paintGarage?.active && !shopMenu.open && !standMenu.open,
+      allowNpc:!companionUi.hasParty,
+      blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen,
+      blockAmbient:!routeChevron.el.hidden,
+    });
+  }
 
   if (!isTouchDevice) {
     const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;

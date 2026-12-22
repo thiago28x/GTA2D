@@ -508,11 +508,20 @@ function paintLot(lot, index) {
 for (const [index, lot] of lots.entries()) {
   paintLot(lot, index);
   for (const { entry, x, z } of lot.placements) {
+    // Detailed show cars park beside their low-poly in-game version.
+    const pairOffset = entry.detailed ? (entry.meta.width + 0.55) / 2 : 0;
     entry.homeX = entry.xPos = entry.x = x;
-    entry.homeZ = entry.zPos = entry.z = z;
-    entry.group.position.set(x, 0, z);
+    entry.homeZ = entry.zPos = entry.z = z + pairOffset;
+    entry.group.position.set(x, 0, entry.homeZ);
     entry.group.rotation.y = entry.homeHeading;
     renderer.scene.add(entry.group);
+    if (entry.detailed) {
+      const clone = buildCar(entry.carId, { forwardAxis: "z" });
+      clone.group.position.set(x, 0, z - pairOffset);
+      clone.group.rotation.y = entry.homeHeading;
+      entry.lowPolyClone = clone;
+      renderer.scene.add(clone.group);
+    }
   }
 }
 renderer.scene.add(lotPaint);
@@ -653,6 +662,16 @@ function recolorCar(idx, color) {
   built.group.visible = entry.group.visible;
   renderer.scene.remove(entry.group);
   entry.dispose?.();
+  if (entry.lowPolyClone) {
+    const clone = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
+    clone.group.position.copy(entry.lowPolyClone.group.position);
+    clone.group.rotation.copy(entry.lowPolyClone.group.rotation);
+    clone.group.visible = entry.lowPolyClone.group.visible;
+    renderer.scene.remove(entry.lowPolyClone.group);
+    entry.lowPolyClone.dispose?.();
+    entry.lowPolyClone = clone;
+    renderer.scene.add(clone.group);
+  }
   Object.assign(entry, built, { doors, detailed });
   entry.colorHex = color || null; // hood deformation rig paints from this
   entry.deformation = attachVehicleDeformation(entry, renderer.scene);
@@ -1026,12 +1045,14 @@ function setDriveKey(code, key, pressed) {
 const performanceModal = installPerformanceModal({
   tuning: performanceTuning,
   onOpen: clearDriveKeys,
+  getSelectedCarId: () => activeEntry?.carId,
   onTune(id) {
     const entry = carEntries.find(({ carId }) => carId === id);
     if (entry) entry.spec = performanceTuning.spec(id, getVehicleSpec(id));
   },
 });
 const trafficPopulationModal = installTrafficPopulationModal({
+  getSelectedCarId: () => activeEntry?.carId,
   onPick: (carId) => {
     const idx = carEntries.findIndex((entry) => entry.carId === carId);
     if (idx >= 0) focusTarget(String(idx));
@@ -1058,6 +1079,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (trafficPopulationModal.dialog.open) trafficPopulationModal.dialog.close();
     else trafficPopulationModal.open();
+    return;
+  }
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && key === "g") {
+    togglePolyBadges();
     return;
   }
   if (performanceModal.dialog.open || trafficPopulationModal.dialog.open) return;
@@ -1161,6 +1186,9 @@ function focusTarget(val) {
   }
 
   document.getElementById("btnBackToLots").hidden = val === "all";
+  for (const entry of carEntries) {
+    if (entry.lowPolyClone) entry.lowPolyClone.group.visible = val === "all";
+  }
   if (val === "all") {
     activeEntry = null;
     updateFocusedDistricts(null);
@@ -1170,7 +1198,7 @@ function focusTarget(val) {
       e.group.visible = true;
     });
     els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
-    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track";
+    if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track • G polygon counts";
     renderer.azimuth = Math.PI / 2;
     renderer.elevation = 1.28;
     frameLineupOverview();
@@ -1224,12 +1252,15 @@ function pickCarEntryAt(clientX, clientY) {
   if (!visibleEntries.length) return null;
 
   const hits = carRaycaster.intersectObjects(
-    visibleEntries.map((entry) => entry.group),
+    visibleEntries.flatMap((entry) => entry.lowPolyClone?.group.visible
+      ? [entry.group, entry.lowPolyClone.group] : [entry.group]),
     true
   );
   if (!hits.length) return null;
 
-  const byGroup = new Map(visibleEntries.map((entry) => [entry.group, entry]));
+  const byGroup = new Map(visibleEntries.flatMap((entry) => entry.lowPolyClone
+    ? [[entry.group, entry], [entry.lowPolyClone.group, entry]]
+    : [[entry.group, entry]]));
   let node = hits[0].object;
   while (node) {
     const entry = byGroup.get(node);
@@ -1351,6 +1382,72 @@ window.addEventListener("resize", () => {
 }
 renderer.render();
 
+// Polygon-count overlay (G): triangle count floating over each visible car,
+// including the low-poly clones beside detailed show cars.
+const polyLayer = document.getElementById("polyBadges");
+let polyBadgesOn = false;
+const polyBadgeEls = new Map();
+function countTriangles(group) {
+  let tris = 0;
+  group.traverse((node) => {
+    if (!node.isMesh || !node.visible) return;
+    const geo = node.geometry;
+    if (!geo) return;
+    const count = geo.index ? geo.index.count : geo.attributes.position?.count || 0;
+    tris += (count / 3) * (node.isInstancedMesh ? node.count : 1);
+  });
+  return Math.round(tris);
+}
+function polyBadgeFor(key, group) {
+  let badge = polyBadgeEls.get(key);
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.className = "poly-badge";
+    polyLayer.append(badge);
+    polyBadgeEls.set(key, badge);
+  }
+  if (badge._group !== group) {
+    badge._group = group;
+    badge.textContent = countTriangles(group).toLocaleString("en-US") + " tris";
+  }
+  return badge;
+}
+const polyAnchor = new THREE.Vector3();
+function placePolyBadge(badge, x, y, z) {
+  polyAnchor.set(x, y, z).project(renderer.camera);
+  const off = polyAnchor.z > 1 || polyAnchor.x < -1.05 || polyAnchor.x > 1.05
+    || polyAnchor.y < -1.05 || polyAnchor.y > 1.05;
+  badge.hidden = off;
+  if (off) return;
+  badge.style.left = ((1 + polyAnchor.x) / 2 * canvas.clientWidth) + "px";
+  badge.style.top = ((1 - polyAnchor.y) / 2 * canvas.clientHeight) + "px";
+}
+function updatePolyBadges() {
+  if (!polyBadgesOn) return;
+  const seen = new Set();
+  for (const entry of carEntries) {
+    if (!entry.group.visible) continue;
+    seen.add(entry.carId);
+    placePolyBadge(polyBadgeFor(entry.carId, entry.group),
+      entry.x, entry.meta.height + 0.45, entry.z);
+    if (entry.lowPolyClone?.group.visible) {
+      const key = entry.carId + ":low";
+      seen.add(key);
+      const pos = entry.lowPolyClone.group.position;
+      placePolyBadge(polyBadgeFor(key, entry.lowPolyClone.group),
+        pos.x, entry.meta.height + 0.45, pos.z);
+    }
+  }
+  for (const [key, badge] of polyBadgeEls) {
+    if (!seen.has(key)) badge.hidden = true;
+  }
+}
+function togglePolyBadges() {
+  polyBadgesOn = !polyBadgesOn;
+  polyLayer.hidden = !polyBadgesOn;
+  if (polyBadgesOn) updatePolyBadges();
+}
+
 let lastFrameAt = performance.now();
 function animateStudio(now) {
   requestAnimationFrame(animateStudio);
@@ -1359,6 +1456,7 @@ function animateStudio(now) {
   if (performanceModal.dialog.open) return;
 
   updateLotBadges();
+  updatePolyBadges();
   if (!activeEntry) return;
   // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
   for (const door of activeEntry.doors || []) {

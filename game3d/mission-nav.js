@@ -1,5 +1,6 @@
 import { bridgeProfiles, isOnLandOrBridge } from "../shared/island-math.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
+import { canPlayerMoveTo } from "../shared/player-physics.js";
 import { StaticColliderGrid } from "../shared/island-layout.js";
 import { buildMissionRoadGraph, findMissionRoadRoute } from "./mission-road-route.js";
 
@@ -132,8 +133,9 @@ export class MissionNav {
       return null;
     }
     const { x, z } = player;
+    const onFoot = player.isInVehicle === false;
     const last = this.cached;
-    if (last && last.connectDestination === connectDestination && last.radius === objective.radius &&
+    if (last && last.onFoot === onFoot && last.connectDestination === connectDestination && last.radius === objective.radius &&
         Math.hypot(last.x - x, last.z - z) < 2.5 &&
         Math.hypot(last.tx - objective.x, last.tz - objective.z) < 0.5) return last.route;
 
@@ -141,17 +143,20 @@ export class MissionNav {
       const bridge = bridgeProfiles(this.map);
       const grid = new StaticColliderGrid(this.colliders);
       const clear = (px, pz, radius) => canMoveTo(px, pz, grid.query(px, pz), radius, 0, this.map);
+      const walkOptions = { map: this.map };
+      const walkable = (px, pz) => canPlayerMoveTo(px, pz, grid.query(px, pz), [], undefined, 0, walkOptions);
       // The line represents the center of the road, not a traffic lane:
       // medians are fine on the route, never on a shortcut off the road.
       this.graph = buildMissionRoadGraph(this.sampledRoads, {
         deckHeights: ({ road }) => bridge?.profiles.get(road)?.heights,
         roadPointIsClear: (px, pz) => isOnLandOrBridge(px, pz, 0, this.map),
         approachPointIsClear: (px, pz) => clear(px, pz, 0.32),
+        walkPointIsClear: walkable,
         arrivalPointIsClear: (px, pz) => clear(px, pz, 1.44),
       });
     }
-    const cached = { x, z, tx: objective.x, tz: objective.z, radius: objective.radius, connectDestination };
-    const route = findMissionRoadRoute(this.graph, player, objective, { connectDestination, guidance: cached });
+    const cached = { x, z, tx: objective.x, tz: objective.z, radius: objective.radius, connectDestination, onFoot };
+    const route = findMissionRoadRoute(this.graph, player, objective, { connectDestination, onFoot, guidance: cached });
     cached.route = route;
     this.cached = cached;
     return route;

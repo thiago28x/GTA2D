@@ -1,5 +1,6 @@
 import { pedestrianSettings } from "./pedestrian-settings.js";
-import { companionForSpot, companionVehicleApproach } from "./companions.js";
+import { companionForCivilian, companionForSpot, companionVehicleApproach } from "./companions.js";
+import { civilianApproachBank } from "./companion-copy.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
 import {
@@ -121,6 +122,43 @@ function isNpcDriveableVehicle(vehicle) {
   const id = vehicle?.carId ?? vehicle?.spec?.id ?? vehicle?.modelId ?? "";
   const isAircraft = /plane|helicopter|aircraft/i.test(id);
   return Boolean(vehicle && !isAircraft && !NON_DRIVING_VEHICLE_CATEGORIES.has(category));
+}
+
+// Ambient civilians pause to acknowledge a nearby driver's invitation, then
+// return to their ordinary routine. No on-foot rejection or ambient solicitation.
+function stepCivilianApproach(npc, dt, ctx) {
+  if (!npc.civilianCompanion || npc._dayPresetId || npc.reaction || npc.inVehicle || npc.ejection) return false;
+  let trigger = null;
+  for (const obs of ctx.observers) {
+    if (!obs?.vehicle || obs.companionQuiet || obs.interior || obs.pendingRespawn) continue;
+    const radius = obs.honking ? NIGHT_WORKER_RADII.honk : NIGHT_WORKER_RADII.pullUp;
+    const speedLimit = obs.honking ? 10 : 4.5;
+    const d = dist2D(obs.x, obs.z, npc.x, npc.z);
+    if (d <= radius && Math.abs(obs.speed || 0) <= speedLimit &&
+      (!trigger || (obs.honking && !trigger.obs.honking) ||
+        (Boolean(obs.honking) === Boolean(trigger.obs.honking) && d < trigger.d))) trigger = {obs,d};
+  }
+  const prev = npc.socialApproach;
+  if (prev) prev.cooldown = Math.max(0, prev.cooldown - dt);
+  if (!trigger) {
+    if (prev) prev.active = false;
+    return false;
+  }
+  const {obs} = trigger;
+  const {verdict, reason} = companionVehicleApproach(obs,ctx.map);
+  const pose = verdict === "accept" ? "beckon" : "reject";
+  npc.heading = lerpAngle(npc.heading, Math.atan2(obs.x-npc.x,obs.z-npc.z), Math.min(1,dt*8));
+  npc.pose = pose;
+  npc.animPhase += dt*(pose === "beckon" ? 2.4 : 2.6);
+  if (!prev || (prev.reason !== reason && prev.cooldown <= 4.5) ||
+    ((!prev.active || prev.target !== obs.id || obs.honking) && prev.cooldown <= 0)) {
+    const text = pickNightWorkerLine(civilianApproachBank(verdict,reason),ctx.rng,prev?.lastLine);
+    npc.socialApproach = {active:true, target:obs.id, reason, cooldown:NIGHT_WORKER_TIMERS.reactionLineCooldown, lastLine:text};
+    ctx.onNightWorkerLine?.({npc,kind:pose,reason,text});
+  } else if (prev) {
+    prev.active = true;
+  }
+  return true;
 }
 
 function makeRng(seed = 2027) {
@@ -588,7 +626,7 @@ registerRoutine({
     let trackedObs = null;
 
     for (const obs of observers) {
-      if (!obs || obs.interior || obs.pendingRespawn) continue;
+      if (!obs || obs.interior || obs.pendingRespawn || obs.companionQuiet) continue;
       const d = dist2D(obs.x, obs.z, npc.x, npc.z);
       const speed = Math.abs(obs.speed || 0);
       if (st.reactionTargetId && obs.id === st.reactionTargetId) trackedObs = { obs, d };
@@ -1301,6 +1339,7 @@ export class NpcManager {
       this.spawnNpc({
         presetId,
         routineId: "stroll",
+        companionSlot: "town:" + i,
         x: authored ? node.x : node ? node.x + (this.rng() - 0.5) * 1.2 : 0,
         z: authored ? node.z : node ? node.z + (this.rng() - 0.5) * 1.2 : getMainRoadZ(0, this.map) + 5.3,
       });
@@ -1337,7 +1376,9 @@ export class NpcManager {
     const index = 1 + Math.floor(this.rng() * (points.length - 2));
     const direction = this.rng() < .5 ? -1 : 1;
     const { x, z } = points[index];
-    const npc = this.spawnNpc({ presetId, routineId: "beach", x, z });
+    const anchor = points[0];
+    const companionSlot = "shore:" + anchor.x.toFixed(2) + "," + anchor.z.toFixed(2);
+    const npc = this.spawnNpc({ presetId, routineId: "beach", x, z, companionSlot });
     const next = index + direction;
     const jogger = BEACH_JOGGERS.includes(presetId);
     npc.routineState = { points, next, direction, jogger, running: jogger, walkSpeed: pickNpcWalkSpeed(presetId, this.rng, 1.25) };
@@ -1345,7 +1386,7 @@ export class NpcManager {
     npc.pose = jogger ? "run" : "walk";
   }
 
-  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null, allowWater = false } = {}) {
+  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null, allowWater = false, companionSlot = null } = {}) {
     // Never load an NPC into water (map edits can strand authored or
     // vehicle-relative spawn points): relocate to a random street.
     // allowWater is only for a shot-down boat rider's body.
@@ -1370,6 +1411,13 @@ export class NpcManager {
       reaction: null, // { type: "dodge" | "panic", timer, dirX, dirZ }
       homePause,
     };
+    const companion = companionForCivilian(this.map,companionSlot,npc.presetId);
+    if (companion) {
+      npc.companionId = companion.id;
+      npc.civilianCompanion = true;
+      npc.displayName = companion.name;
+      npc.companionHome = {x,z,heading:npc.heading};
+    }
     this.npcs.push(npc);
     this.npcById.set(id, npc);
     this._assignRoutine(npc, routineId);
@@ -1701,6 +1749,8 @@ export class NpcManager {
         continue;
       }
 
+      if (stepCivilianApproach(npc,dt,ctx)) continue;
+
       // 3) Step assigned routine
       const routine = ROUTINE_REGISTRY.get(npc.routineId);
       if (routine && typeof routine.step === "function") {
@@ -1924,12 +1974,12 @@ export class NpcManager {
       }
       if (civilians.length > 0) {
         const keepCount = Math.max(1, Math.round(civilians.length * NIGHT_CROWD_RATIO));
-        // Shady presets first; keep original relative order inside each group.
-        const prioritized = [
-          ...civilians.filter((n) => isShadyNightPreset(n.presetId)),
-          ...civilians.filter((n) => !isShadyNightPreset(n.presetId)),
-        ];
-        const keepSet = new Set(prioritized.slice(0, keepCount));
+        // Party members are already here; never shelve them at sunset.
+        // Otherwise retain the existing night crowd ordering and budget.
+        const claimed = civilians.filter(n=>n.companionClaim);
+        const prioritized = [...new Set([...claimed,
+          ...civilians.filter((n) => isShadyNightPreset(n.presetId)), ...civilians])];
+        const keepSet = new Set(prioritized.slice(0, Math.max(keepCount,claimed.length)));
         let shadyIdx = 0;
         for (let i = this.npcs.length - 1; i >= 0; i--) {
           const npc = this.npcs[i];
@@ -1937,7 +1987,7 @@ export class NpcManager {
             continue;
           }
           if (keepSet.has(npc)) {
-            if (!isShadyNightPreset(npc.presetId)) {
+            if (!npc.companionClaim && !isShadyNightPreset(npc.presetId)) {
               npc._dayPresetId = npc.presetId;
               npc.presetId = SHADY_NIGHT_PRESET_IDS[shadyIdx++ % SHADY_NIGHT_PRESET_IDS.length];
             }

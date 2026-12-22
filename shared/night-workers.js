@@ -191,6 +191,13 @@ const BEATER_VEHICLE_IDS = new Set([
 ]);
 
 const LUXURY_CATEGORIES = new Set(["exotic", "hypercar", "luxury", "sports"]);
+// Vans, transit and civic/commercial service vehicles are not date rides.
+// Keep private SUVs, pickups and ordinary passenger cars eligible.
+const SERVICE_VEHICLE_IDS = new Set([
+  "cargoVan", "mysteryMachine", "aTeamVan", "hippieBus", "kombi", "fiorino", "astroNah",
+  "yellowTaxiCab", "cityBus", "conchTrain", "iceCreamTruck", "repoTruck", "hoaEnforcer",
+  "foodTruckBurger", "foodTruckTaco", "foodTruckSushi", "rvCamper",
+]);
 
 export const NIGHT_WORKER_LINES = Object.freeze({
   beckonLuxury: Object.freeze([
@@ -228,6 +235,9 @@ export const NIGHT_WORKER_LINES = Object.freeze({
   ]),
   rejectUnsupported: Object.freeze([
     "Not that ride, honey. Bring a car I can ride in.",
+  ]),
+  rejectService: Object.freeze([
+    "No vans, buses or work vehicles, honey. Bring a regular car.",
   ]),
   rejectPolice: Object.freeze([
     "Uh-uh, officer. Just waiting for my ride.",
@@ -278,6 +288,7 @@ export function lineBankForReaction(verdict, reason) {
   if (reason === "on_foot") return NIGHT_WORKER_LINES.rejectOnFoot;
   if (reason === "bike") return NIGHT_WORKER_LINES.rejectBike;
   if (reason === "police") return NIGHT_WORKER_LINES.rejectPolice;
+  if (reason === "service") return NIGHT_WORKER_LINES.rejectService;
   if (reason === "unusable") return NIGHT_WORKER_LINES.rejectUnusable;
   if (reason === "unsupported_car") return NIGHT_WORKER_LINES.rejectUnsupported;
   return NIGHT_WORKER_LINES.rejectBeater;
@@ -298,8 +309,11 @@ export function classifyClientVehicle(vehicle) {
     ["wrecked", "burning"].includes(vehicle.damage?.stage) ||
     (Number.isFinite(hp) && hp <= 0)) return { class: "unusable", modelId };
 
-  if (isPoliceVehicle(modelId) || category === "emergency") {
+  if (isPoliceVehicle(modelId)) {
     return { class: "police", modelId };
+  }
+  if (category === "emergency" || category === "heavy" || SERVICE_VEHICLE_IDS.has(modelId)) {
+    return { class: "service", modelId };
   }
   if (category === "bicycle" || category === "motorcycle" || BIKE_VEHICLE_IDS.has(modelId)) {
     return { class: "bike", modelId };
@@ -318,7 +332,7 @@ export function evaluateNightWorkerApproach(observer) {
   if (!vehicle) return { verdict: "reject", reason: "on_foot" };
   const { class: vehicleClass } = classifyClientVehicle(vehicle);
   if (vehicleClass === "bike" || vehicleClass === "beater" || vehicleClass === "police" ||
-    vehicleClass === "unusable") {
+    vehicleClass === "service" || vehicleClass === "unusable") {
     return { verdict: "reject", reason: vehicleClass };
   }
   if (vehicleClass === "luxury") return { verdict: "accept", reason: "luxury" };
@@ -330,7 +344,8 @@ export function evaluateNightWorkerApproach(observer) {
  * Uses the same S2C.PLAYER_EVENT envelope as npc-traffic-voice.
  */
 export function createNightWorkerLineEmitter(room) {
-  const nextListenerTick = new WeakMap();
+  const speakerCooldowns = new WeakMap();
+  const maxLinesPerTick = 5;
   const candidates = [];
 
   function queue(npc, kind, text) {
@@ -343,29 +358,36 @@ export function createNightWorkerLineEmitter(room) {
     const now = room.tickCount;
     const priority = { ambient: 0, dawn: 1, beckon: 2, reject: 3 };
     const chosenByListener = new Map();
+    const cooldownTicks = Math.ceil((room.tickRate || 20) * NIGHT_WORKER_TIMERS.listenerCooldownSec);
 
     for (const item of candidates) {
       for (const id of room.grid.queryRadius(item.x, item.z, NIGHT_WORKER_LINE_RADIUS)) {
         const listener = room.players.get(id);
-        if (!listener?.sendFn || listener.interior || listener.pendingRespawn) continue;
-        // Direct reactions (beckon/reject) bypass ambient listener cooldown so honks always respond.
-        const isDirect = item.kind === "beckon" || item.kind === "reject";
-        if (!isDirect && now < (nextListenerTick.get(listener) ?? 0)) continue;
+        if (!listener?.sendFn || listener.interior || listener.pendingRespawn ||
+          room.companions?.suppressStreetTalk(listener)) continue;
         const d = (listener.x - item.x) ** 2 + (listener.z - item.z) ** 2;
-        const prev = chosenByListener.get(listener);
-        if (
-          !prev ||
-          (priority[item.kind] ?? 0) > (priority[prev.item.kind] ?? 0) ||
-          (item.kind === prev.item.kind && d < prev.d)
-        ) {
-          chosenByListener.set(listener, { item, d });
+        if (d > NIGHT_WORKER_LINE_RADIUS ** 2) continue;
+        // Honk reactions can interrupt the same speaker's ambient chatter.
+        const isDirect = item.kind === "beckon" || item.kind === "reject";
+        const speaker = item.npc.id;
+        const previous = speakerCooldowns.get(listener)?.get(speaker);
+        if (previous && (isDirect ? now < previous.directUntil : now < previous.until)) continue;
+        let chosen = chosenByListener.get(listener);
+        if (!chosen) chosenByListener.set(listener, chosen = new Map());
+        const prev = chosen.get(speaker);
+        if (!prev || (priority[item.kind] ?? 0) >= (priority[prev.item.kind] ?? 0)) {
+          chosen.set(speaker, { item, d, isDirect });
         }
       }
     }
 
-    for (const [listener, { item }] of chosenByListener) {
-      if (!item.payload) {
-        item.payload = encodeMessage({
+    for (const [listener, chosen] of chosenByListener) {
+      let cooldowns = speakerCooldowns.get(listener);
+      if (!cooldowns) speakerCooldowns.set(listener, cooldowns = new Map());
+      for (const [speaker, times] of cooldowns) if (times.until <= now) cooldowns.delete(speaker);
+      const nearest = [...chosen.values()].sort((a,b) => a.d-b.d).slice(0,maxLinesPerTick);
+      for (const {item, isDirect} of nearest) {
+        item.payload ??= encodeMessage({
           type: S2C.PLAYER_EVENT,
           event: NIGHT_WORKER_LINE_EVENT,
           npcId: item.npc.id,
@@ -376,16 +398,12 @@ export function createNightWorkerLineEmitter(room) {
           x: Math.round(item.x * 100) / 100,
           z: Math.round(item.z * 100) / 100,
         });
+        try { listener.sendFn(item.payload); } catch { break; }
+        cooldowns.set(item.npc.id, {
+          until: now + cooldownTicks,
+          directUntil: isDirect ? now + Math.ceil((room.tickRate || 20) * .35) : now,
+        });
       }
-      try {
-        listener.sendFn(item.payload);
-      } catch {
-        continue;
-      }
-      nextListenerTick.set(
-        listener,
-        now + Math.ceil((room.tickRate || 20) * NIGHT_WORKER_TIMERS.listenerCooldownSec),
-      );
     }
     candidates.length = 0;
   }

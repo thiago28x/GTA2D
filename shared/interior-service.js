@@ -1,4 +1,5 @@
-import { INTERIOR_TYPES, BARBER_LOOKS, interiorRoom, interiorColliders } from "./interiors.js";
+import { INTERIOR_TYPES, interiorRoom, interiorColliders } from "./interiors.js";
+import { withHairLook } from "./player-look.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
@@ -157,8 +158,9 @@ export async function interactInside(store, player, message) {
   const blocked = blockedPurchase(def,player);
   if (blocked) return fail(blocked);
   const nextLook = def.look
-    ? BARBER_LOOKS[(BARBER_LOOKS.indexOf(player.playerMesh)+1)%BARBER_LOOKS.length]
+    ? withHairLook(player.playerMesh, { hair: message.hair, hairColor: message.hairColor })
     : null;
+  if (def.look && !nextLook) return fail("INVALID_TRANSACTION");
   visit.busy = true;
   try {
     const receipt = await store.applyEconomyTx({

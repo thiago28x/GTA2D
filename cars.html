@@ -42,6 +42,13 @@
     #viewport:active { cursor: grabbing; }
 
     #lotBadges { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    #polyBadges { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
+    .poly-badge {
+      position: absolute; transform: translate(-50%, -100%);
+      padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+      background: rgba(10, 16, 28, .82); color: #9be7ff;
+      font: 700 11px/1.5 "JetBrains Mono", ui-monospace, monospace;
+    }
     .lot-badge {
       position: absolute;
       transform: translate(-50%, -50%);
@@ -305,6 +312,7 @@
       transform: translateY(-50%); background: #e8eef7; border: 1px solid #0b111c;
       border-radius: 4px; pointer-events: none; box-shadow: 0 1px 5px rgba(0,0,0,.55); }
     .tpm-locked { opacity: .45; }
+    .tpm-selected { background: #2a3c5c !important; outline: 1px solid #f6c667; }
     .tpm-reset { background: #1b2637; color: #e8eef7; border: 1px solid #3a4a63;
       border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; }
     .tpm-status { color: #8fd6a4; font-size: 12px; }
@@ -332,6 +340,7 @@
 <body>
   <canvas id="viewport"></canvas>
   <div id="lotBadges" aria-hidden="true"></div>
+  <div id="polyBadges" aria-hidden="true" hidden></div>
 
   <div class="hud-badge">
     <button id="btnBackToLots" type="button" hidden title="Back to all vehicles (Esc)">&larr; All vehicles</button>

@@ -26,7 +26,7 @@ test("housing purchase increases usable home storage and persists vehicle identi
   try {
     const boot = () => createGameServer({
       databaseUrl: pg.databaseUrl, host: "127.0.0.1", port: 0, trustProxy: false,
-      devMode: true, housingPlaytest: true,
+      devMode: true,
       trafficCount: 0, cpuSoftCapPct: 101, cpuHardCapPct: 101,
     });
     srv = await boot();
@@ -49,12 +49,33 @@ test("housing purchase increases usable home storage and persists vehicle identi
     wsA = await connect(srv, a.token);
     wsB = await connect(srv, b.token);
 
+    const dealer=extractDealershipsFromMap(srv.room.map)[0];
+    expect(dealer).toBeDefined();
+    const garageState=async token=>(await call("/api/vehicles?regionId="+REGION,token)).value;
+    const playerA=srv.room.players.get(a.user.id),playerB=srv.room.players.get(b.user.id);
+    const mv=(p,x,z)=>{p.x=x;p.z=z;p.elevY=0;};
+    mv(playerA,dealer.x,dealer.z);
+    mv(playerB,dealer.x,dealer.z);
+    const modelId=DEALERSHIP_CATALOG[0].modelId;
+    const buyCar=(token,garageId,idempotencyKey)=>call("/api/dealership/buy",token,{
+      dealershipId:dealer.id,modelId,garageId,idempotencyKey,paint:"#c23145",
+    });
+    const publicGarage=(await garageState(a.token)).garages.find(g=>!g.garage.buyable&&g.garage.capacity===4);
+    expect(publicGarage?.id).toBeTruthy();
+    const publicIds=[];
+    for(let i=0;i<4;i++) {
+      const purchased=await buyCar(a.token,publicGarage.id,"housing-public-"+i);
+      expect(purchased.status,JSON.stringify(purchased.value)).toBe(200);
+      publicIds.push(purchased.value.vehicle.id);
+    }
+    expect((await buyCar(a.token,publicGarage.id,"housing-public-full")).value.error).toBe("GARAGE_FULL");
+    expect((await garageState(a.token)).garages.find(g=>g.id===publicGarage.id).free).toBe(0);
     const initial = await catalog(a.token);
     expect(initial.purchaseEnabled).toBe(true);
     expect(initial.publicCapacity).toBe(4);
     const eligible = initial.properties.filter(p => !p.storyOnly && p.heatPrice === 0 && p.capacity > 0);
     expect(eligible.length).toBeGreaterThanOrEqual(2);
-    const first = eligible.find(p => p.capacity === 1);
+    const first = eligible.find(p => p.modelId==="trailer_gulfstream" && p.storageKind==="outdoor");
     const second = eligible.find(p => p.capacity >= 2 && p.id !== first?.id);
     expect(first).toBeDefined();
     expect(second).toBeDefined();
@@ -77,21 +98,11 @@ test("housing purchase increases usable home storage and persists vehicle identi
     expect(unrelated.totalCapacity).toBe(4);
     expect(unrelated.deeds).toHaveLength(0);
 
-    const dealer = extractDealershipsFromMap(srv.room.map)[0];
-    expect(dealer).toBeDefined();
-    const garageState = async token => (await call("/api/vehicles?regionId=" + REGION, token)).value;
     const homeGarage = (await garageState(a.token)).garages.find(g => g.id === first.garageId);
     expect(homeGarage?.hasAccess).toBe(true);
+    expect(homeGarage.garage.storageKind).toBe("outdoor");
     const visitorGarage = (await garageState(b.token)).garages.find(g => g.id === first.garageId);
     expect(visitorGarage?.hasAccess ?? false).toBe(false);
-    const playerA = srv.room.players.get(a.user.id), playerB = srv.room.players.get(b.user.id);
-    const mv = (p, x, z) => { p.x = x; p.z = z; p.elevY = 0; };
-    mv(playerA, dealer.x, dealer.z);
-    mv(playerB, dealer.x, dealer.z);
-    const modelId = DEALERSHIP_CATALOG[0].modelId;
-    const buyCar = (token, garageId, idempotencyKey) => call("/api/dealership/buy", token, {
-      dealershipId: dealer.id, modelId, garageId, idempotencyKey, paint: "#c23145",
-    });
     const denied = await buyCar(b.token, first.garageId, "housing-flow-denied");
     expect(denied.status).toBeGreaterThanOrEqual(400);
     const vehicleBuy = await buyCar(a.token, first.garageId, "housing-flow-car");
@@ -113,12 +124,19 @@ test("housing purchase increases usable home storage and persists vehicle identi
     wsA = await connect(srv, a.token);
     const reloaded = await catalog(a.token);
     expect(reloaded.totalCapacity).toBe(purchased.totalCapacity);
-    const persisted = (await garageState(a.token)).vehicles.find(v => v.id === vehicle.id);
+    const restored=await garageState(a.token);
+    expect(restored.vehicles.filter(v=>v.garageId===publicGarage.id).map(v=>v.id).sort()).toEqual(publicIds.sort());
+    const persisted = restored.vehicles.find(v => v.id === vehicle.id);
     expect(persisted).toBeDefined();
     expect(persisted.garageId).toBe(first.garageId);
     expect(persisted.paint).toBe(vehicle.paint);
     expect(persisted.status).toBe("stored");
     expect(srv.room.getOwnedVehicleEntity(vehicle.id)).toBeFalsy();
+    const restartedPlayer=srv.room.players.get(a.user.id);
+    mv(restartedPlayer,homeGarage.x,homeGarage.z);
+    const recalled=await call("/api/garages/"+encodeURIComponent(homeGarage.id)+"/retrieve",a.token,{vehicleId:vehicle.id,recall:true});
+    expect(recalled.status,JSON.stringify(recalled.value)).toBe(200);
+    expect(recalled.value.vehicle.id).toBe(vehicle.id);
   } finally {
     wsA?.close(); wsB?.close();
     if (srv) await srv.stop();

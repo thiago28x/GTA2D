@@ -1,3 +1,8 @@
+import { createVehicleOwnershipService } from "../shared/vehicle-ownership-service.js";
+import { DEALERSHIP_CATALOG, AFTERHOURS_LIVE_UPGRADES } from "../shared/vehicle-ownership.js";
+import { RESPRAY_PRICE } from "../shared/respray-checkout.js";
+import { CARS } from "../auto-shop/catalog.js";
+import { listProperties } from "../shared/property-catalog.js";
 import { soloEconomy } from "./solo-economy.js";
 import { GameRoom } from "../shared/room.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
@@ -42,6 +47,37 @@ export async function connectSolo(net, map, regionId) {
     },
   });
   const id = "solo";
+  const properties=listProperties(map,regionId);
+  room.configurePropertyVisit=(player,door,visit)=>{
+    const p=properties.find(d=>d.doorId===door.doorId);
+    if(p) {
+      visit.propertyAccess=room.store.sessionHousing.owns(player.id,p.id)?"owner":"tour";
+      visit.property={id:p.id,name:p.name,access:visit.propertyAccess};
+    }
+  };
+  const sessionId="solo-session", serverId="solo-server";
+  const garageService=createVehicleOwnershipService({store:room.store,loadRegionMap:()=>map,serverInstanceId:serverId,
+    getLiveSession:()=>({room,roomId:room.roomId,connectionId:sessionId}),getRooms:()=>[room]});
+  room.store.touchServerInstance(serverId);
+  room.localGarageApi=async(path,options={})=>{
+    await room.store.touchServerInstance(serverId);
+    const url=new URL(path,"http://solo.invalid"),body=options.body?JSON.parse(options.body):{};
+    if(url.pathname==="/api/vehicles")return {...await garageService.getPlayerGarageState(id,regionId),
+      catalog:DEALERSHIP_CATALOG.map(item=>({...item,customizable:CARS.some(c=>c.id===item.modelId)})),
+      upgrades:AFTERHOURS_LIVE_UPGRADES,resprayPrice:RESPRAY_PRICE};
+    let result;
+    const upgrade=/^\/api\/vehicles\/([^/]+)\/upgrade$/.exec(url.pathname);
+    const match=/^\/api\/garages\/([^/]+)\/(buy|retrieve|store)$/.exec(url.pathname);
+    if(url.pathname==="/api/dealership/buy")result=await garageService.buyFromDealership({...body,playerId:id,clientKey:body.idempotencyKey});
+    else if(upgrade)result=await garageService.installUpgrade({...body,playerId:id,vehicleId:decodeURIComponent(upgrade[1]),clientKey:body.idempotencyKey});
+    else if(match){
+      const garageId=decodeURIComponent(match[1]);
+      const methods={buy:"buyGarage",retrieve:"retrieveVehicle",store:"storeVehicle"};
+      result=await garageService[methods[match[2]]]({...body,playerId:id,garageId,clientKey:body.idempotencyKey});
+    }else throw Object.assign(Error("UNAVAILABLE"),{code:"UNAVAILABLE"});
+    if(!result.ok)throw Object.assign(Error(result.error),{code:result.error});
+    return result;
+  };
   const { welcomePayload } = await room.addPlayer({
     id,
     username: "Driver",

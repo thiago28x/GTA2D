@@ -33,6 +33,7 @@ function makeKey(prefix) {
 export function createGarageUI({
   apiUrl = "",
   getAuthToken,
+  localApi,
   getRegionId,
   getMoney,
   onMoneyChanged,
@@ -96,6 +97,7 @@ export function createGarageUI({
   }
 
   async function api(path, options = {}) {
+    if(localApi)return localApi(path,options);
     const token = getAuthToken ? getAuthToken() : null;
     const headers = {
       "Content-Type": "application/json",
@@ -291,7 +293,7 @@ export function createGarageUI({
   function renderGarage() {
     const garages = state?.garages || [];
     const garage = activeLocationId ? garages.find(g => g.id === activeLocationId) : garages[0];
-    eyebrow.textContent = garage?.garage?.buyable ? "Private Garage" : "Shared Public Garage";
+    eyebrow.textContent = garage?.garage?.storageKind==="outdoor" ? "Private Outdoor Parking" : garage?.garage?.buyable ? "Private Garage" : "Shared Public Garage";
     titleEl.textContent = garage?.label || "Garage";
     renderStatusBanner();
 
@@ -407,7 +409,7 @@ export function createGarageUI({
               body: JSON.stringify({ vehicleId: v.id }),
             });
             statusErrorCode = null;
-            statusText = `Stored ${vehicleName(res.vehicle?.modelId || v.modelId)} inside ${garage.label}.`;
+            statusText = `Stored ${vehicleName(res.vehicle?.modelId || v.modelId)} at ${garage.label}.`;
             return res;
           });
         });

@@ -30,8 +30,8 @@ test("price book distinguishes real sticker, catalog valuation, null valuation a
     if(p.storyOnly){expect(r.state).toBe("Story reward");expect(r.cash).toBeUndefined();continue;}
     expect(r).toMatchObject({cash:p.cashPrice,state:"Disabled"});
     expect(r.heat||0).toBe(p.heatPrice);
-    expect(row(snapshot({housingEnabled:true,premiumEnabled:false}),"Homes · Map 1",p.id).state).toBe(p.heatPrice?"Disabled":"Local playtest");
-    expect(row(snapshot({housingEnabled:true,premiumEnabled:true}),"Homes · Map 1",p.id).state).toBe("Local playtest");
+    expect(row(snapshot({housingEnabled:true,premiumEnabled:false}),"Homes · Map 1",p.id).state).toBe(p.heatPrice?"Disabled":"Dev purchases");
+    expect(row(snapshot({housingEnabled:true,premiumEnabled:true}),"Homes · Map 1",p.id).state).toBe("Dev purchases");
   }
 });
 test("HEAT unlocks never show zero cash item prices; USD packs are not game dollars",()=>{

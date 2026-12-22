@@ -49,6 +49,7 @@ import {
   S2C,
   NET_DEFAULTS,
   PROTOCOL_VERSION,
+  WORLD_CHAT_RADIUS,
   decodeMessage,
   encodeMessage,
 } from "../shared/protocol.js";
@@ -239,7 +240,7 @@ export async function createGameServer(overrides = {}) {
     ? "/game-ui/" + activeVersion.commit : null;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
-  const housingFlags = housingPlaytestFlags(config,store);
+  const housingFlags = housingPlaytestFlags(config,store,process.env,activeVersion);
   store.housingPlaytest = housingFlags.purchaseEnabled;
   store.housingPremiumPlaytest = housingFlags.premiumEnabled;
   const serverInstanceId = `srv_${crypto.randomUUID()}`;
@@ -595,6 +596,11 @@ export async function createGameServer(overrides = {}) {
     // Read the current balance, not the response from an old receipt. Hold
     // a short shared row lock while publishing so two concurrent debits
     // cannot leave the earlier balance as the last room update.
+    if(!store.sql) {
+      const current=store.sessionHousing?.read(playerId).money;
+      if(Number.isFinite(current))room.syncPlayerMoney(playerId,current);
+      return;
+    }
     await store.sql.begin(async tx => {
       const [now]=await tx`SELECT money FROM players WHERE id=${playerId} FOR SHARE`;
       if (now && room.players.get(playerId)===player) room.syncPlayerMoney(playerId,Number(now.money));
@@ -876,7 +882,7 @@ export async function createGameServer(overrides = {}) {
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors)) ||
           (await shopRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
-          (await propertyRoutes(req, url, cors, isLocalRequest)) ||
+          (await propertyRoutes(req, url, cors)) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
           (await playerRoutes(req, url, cors));
@@ -1370,8 +1376,10 @@ export async function createGameServer(overrides = {}) {
             .trim()
             .slice(0, 140);
           if (!text) return;
-          const username =
-            targetRoom.players.get(playerId)?.username || ws.data.user?.username || "Player";
+          const sender = targetRoom.players.get(playerId);
+          const chatRoomId = ws.data.roomId;
+          const sentOutside = Boolean(sender && !sender.interior && !sender.pendingRespawn);
+          const username = sender?.username || ws.data.user?.username || "Player";
           // Global chat: one channel for every room and island, persisted
           // so history survives reconnects/travel/restarts. A DB hiccup
           // must not eat the message — broadcast with a fallback id/time.
@@ -1383,8 +1391,20 @@ export async function createGameServer(overrides = {}) {
             message = { id: crypto.randomUUID(), fromId: playerId, username, text, time: Date.now() };
           }
           const payload = encodeMessage({ type: S2C.CHAT, ...message });
-          for (const entry of sockets.values()) {
-            try { entry.ws.send(payload); } catch {}
+          // Only eligible nearby recipients get a transient model reference.
+          // Do not persist it, include it in history, or send it across rooms.
+          const canAnchor = sentOutside && sockets.get(playerId)?.ws === ws &&
+            ws.data.roomId === chatRoomId && targetRoom.players.get(playerId) === sender &&
+            !sender.interior && !sender.pendingRespawn;
+          const nearbyPayload = canAnchor
+            ? encodeMessage({ type:S2C.CHAT, ...message, speakerNetId:sender.netId })
+            : null;
+          for (const [id,entry] of sockets) {
+            const listener = nearbyPayload && id !== playerId && entry.roomId === chatRoomId
+              ? targetRoom.players.get(id) : null;
+            const nearby = listener && !listener.interior && !listener.pendingRespawn &&
+              Math.hypot(sender.x-listener.x,sender.z-listener.z) <= WORLD_CHAT_RADIUS;
+            try { entry.ws.send(nearby ? nearbyPayload : payload); } catch {}
           }
         }
       },

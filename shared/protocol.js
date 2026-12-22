@@ -1,6 +1,8 @@
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
 
 export const PROTOCOL_VERSION = 2;
+// Optional positional overlay for live public chat; the global log is unchanged.
+export const WORLD_CHAT_RADIUS = 24;
 
 export const NET_DEFAULTS = {
   TICK_RATE: 20,

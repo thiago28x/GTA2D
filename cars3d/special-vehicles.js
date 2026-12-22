@@ -46,7 +46,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "quadBike", name: "Yo-Mama Grizzly ATV", label: "37. Yo-Mama Grizzly ATV", length: 1.85, width: 1.15, height: 1.05, color: "#4d7a3a" },
   { id: "golfCart", name: "Club Sandwich Cart", label: "38. Club Sandwich Cart", length: 2.0, width: 1.15, height: 1.45, color: "#f0ece2" },
   { id: "scooter", name: "Wespa Scooter", label: "39. Wespa Scooter", length: 1.7, width: 0.6, height: 1.1, color: "#7fc8b8" },
-  { id: "lifeguardTruck", name: "Toyoda Taco-ma Lifeguard", label: "40. Toyoda Taco-ma Lifeguard", length: 3.6, width: 1.62, height: 1.55, color: "#d8232a" },
+  { id: "lifeguardTruck", name: "Lifeguard Truck", label: "40. Lifeguard Truck", length: 3.6, width: 1.62, height: 1.55, color: "#d8232a" },
   { id: "semiTruck", name: "Peter-Bilt-It 379 Semi", label: "41. Peter-Bilt-It 379 Semi", length: 7.4, width: 1.85, height: 2.05, color: "#28518f" },
   { id: "dumpTruck", name: "Smack Granite Dump Truck", label: "42. Smack Granite Dump Truck", length: 4.4, width: 1.8, height: 1.95, color: "#e8a018" },
   { id: "cementMixer", name: "Cement Mix-Up Truck", label: "43. Cement Mix-Up Truck", length: 4.5, width: 1.8, height: 2.05, color: "#e8e4da" },

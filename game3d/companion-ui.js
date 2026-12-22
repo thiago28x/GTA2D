@@ -1,15 +1,27 @@
 import { currentLanguage } from "../shared/ui-locale.js";
+import { createPartyHud } from "./party-hud.js";
 import { companionProfile } from "../shared/companions.js";
 import { COMPANION_LINES } from "../shared/companion-copy.js";
 
 const COPY={
+  party_following:["Following","Seguindo","Siguiendo","Ti segue"],
+  party_riding:["Riding","No carro","En el auto","In auto"],
+  party_waiting:["Waiting","Esperando","Esperando","In attesa"],
+  party_talk:["Talk","Conversar","Hablar","Parla"],
+  party_activity:["Invite to an activity","Convidar pra uma atividade","Invitar a una actividad","Invita a un’attività"],
+  party_wait:["Ask to wait","Pedir pra esperar","Pedir que espere","Chiedi di aspettare"],
+  party_follow:["Ask to follow","Pedir pra seguir","Pedir que te siga","Chiedi di seguirti"],
+  party_leave:["Leave party","Encerrar companhia","Dejar el grupo","Lascia il gruppo"],
+  party_diner:["Go to the diner","Ir à lanchonete","Ir al restaurante","Vai alla tavola calda"],
+  party_bar:["Go to the bar","Ir ao bar","Ir al bar","Vai al bar"],
+  party_back:["Back","Voltar","Atrás","Indietro"],
   title:["Hang out","Dar uma volta","Pasar el rato","Uscire insieme"],
   role:["Companion","Companhia","Compañía","Compagna"],
   open:["Invite for a ride","Convidar pra dar uma volta","Invitar a dar una vuelta","Invitala a fare un giro"],
-  unsupported_car:["No passenger seat in this car. Try a Gulf, Corrala, or Countash.",
-    "Este carro não tem vaga pra passageira. Tente um Gulf, Corrala ou Countash.",
-    "Este auto no tiene asiento disponible para ella. Prueba un Gulf, Corrala o Countash.",
-    "Questa auto non ha un posto per la passeggera. Prova una Gulf, una Corrala o una Countash."],
+  unsupported_car:["This vehicle doesn't have a passenger seat. Try a car.",
+    "Este veículo não tem banco de passageiro. Tente um carro.",
+    "Este vehículo no tiene asiento de pasajero. Prueba con un auto.",
+    "Questo veicolo non ha un sedile per il passeggero. Prova con un'auto."],
   pull_over:["Slow down so she can get in.",
     "Vá mais devagar pra ela entrar.", "Baja la velocidad para que pueda subir.",
     "Rallenta così può salire."],
@@ -17,6 +29,10 @@ const COPY={
   reject_beater:["She turned down this car. Try another ride.",
     "Ela recusou esse carro. Tente outro.", "No quiso subir a este auto. Prueba con otro.",
     "Ha rifiutato questa auto. Prova un'altra auto."],
+  reject_service:["She won't ride in vans, buses or service vehicles. Try a regular car.",
+    "Ela não entra em vans, ônibus ou veículos de serviço. Tente um carro comum.",
+    "No quiere subir a furgonetas, autobuses ni vehículos de servicio. Prueba con un auto normal.",
+    "Non salirà su furgoni, autobus o mezzi di servizio. Prova con un'auto normale."],
   reject_police:["She won't get in a police vehicle.",
     "Ela não entra em carro de polícia.", "No quiere subir a un vehículo policial.",
     "Non salirà su un veicolo della polizia."],
@@ -31,7 +47,7 @@ const COPY={
   boarding:["Getting in…","Entrando…","Subiendo…","Sta salendo…"],
   alighting:["Getting out…","Saindo…","Bajando…","Sta scendendo…"],
   riding:["Out for a ride","Dando uma volta","De paseo","A fare un giro"],
-  drop:["Drop off","Deixar aqui","Dejar aquí","Falla scendere"],
+  drop:["End ride here","Encerrar a carona aqui","Terminar el paseo aquí","Termina il giro qui"],
   meetup:["Meet inside","Encontrar lá dentro","Verse dentro","Incontrarsi dentro"],
   arrived:["Order for two at the counter","Peça para dois no balcão","Pide para dos en la barra","Ordina per due al bancone"],
   ordered:["Meet at the marked spot","Encontre no ponto marcado","Ve al punto marcado","Vai al punto segnato"],
@@ -54,9 +70,9 @@ const COPY={
   unsafe:["Find a safe place to stop","Procure um lugar seguro pra parar","Busca un lugar seguro para parar","Trova un posto sicuro dove fermarti"],
   near_venue:["Stop safely near the entrance","Pare em segurança perto da entrada","Para en un lugar seguro cerca de la entrada","Fermati in sicurezza vicino all'ingresso"],
   unavailable:["Not available right now","Indisponível no momento","No disponible en este momento","Non disponibile al momento"],
-  ride_unavailable:["Pull up near her in a supported car.",
-    "Chegue perto dela num carro compatível.", "Acércate a ella en un auto compatible.",
-    "Avvicinati a lei con un'auto compatibile."],
+  ride_unavailable:["Pull up near her in a car.",
+    "Chegue perto dela de carro.", "Acércate a ella en auto.",
+    "Avvicinati a lei in auto."],
   not_ready:["Take a ride together first","Deem uma volta juntos primeiro","Salgan a dar una vuelta primero","Fate prima un giro insieme"],
   cooldown:["Wait a little before inviting again","Espere um pouco antes de convidar de novo","Espera un poco antes de volver a invitar","Aspetta un po' prima di invitarla di nuovo"],
   busy:["One moment…","Um momento…","Un momento…","Un momento…"],
@@ -77,14 +93,19 @@ const i18n = () => ({en:0,pt:1,es:2,it:3})[currentLanguage()] ?? 0;
 export const companionText = key => COPY[key]?.[i18n()] ?? "";
 export const companionLine = id => COMPANION_LINES[id]?.[i18n()];
 
-export function createCompanionUi({send,getContext,showLine,onActor,onCash,onResult}) {
+export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCash,onResult,getPortrait,onPartyStarted}) {
   const panel=document.createElement("aside");
   panel.id="companionPanel";
   panel.hidden=true;
   panel.setAttribute("aria-label",companionText("title"));
   document.body.append(panel);
   let state=null,signature="",candidate=null,requestedUntil=0,lastAction=null,dismissed=null;
+  let members=[];
   const seen=new Set();
+  const partyHud=createPartyHud(document.getElementById("partyHud"),{
+    label:companionText,choiceLabel:key=>companionText("party_"+key),getPortrait,
+    onAction:(_member,sub,value)=>action(sub==="party_activity"?"party_date":sub,value),
+  });
   const context=()=>getContext();
   const close=()=>{dismissed=state?.stage;signature="";update();};
   function button(label,callback,primary=false){
@@ -104,13 +125,15 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
   }
   function update(){
     const c=context();
-    candidate=c.candidate ?? null;
+    partyHud.update(members,c.canUse);
+    candidate=members.length ? null : c.candidate ?? null;
     if(state?.stage==="offer" && (!candidate || candidate.problem || state.npcId!==candidate.wireId)) {
       state=null;signature="";
     }
     const near = !state?.spot || Math.hypot(c.position.x-state.spot.x,c.position.z-state.spot.z)<=state.spot.radius;
     const active=state && state.stage!=="closed";
-    const shouldShow=c.canUse && Boolean(active || candidate);
+    const passiveParty=members.length && ["following","waiting","riding","boarding","alighting"].includes(state?.stage) && !state?.target;
+    const shouldShow=c.canUse && Boolean((active && !passiveParty) || candidate);
     if(!shouldShow){panel.hidden=true;return;}
     panel.hidden=false;
     const distance=state?.target && !c.interior ? Math.round(Math.hypot(c.position.x-state.target.x,c.position.z-state.target.z)) : null;
@@ -118,7 +141,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
     if(key===signature)return;
     signature=key;panel.replaceChildren();
     if(!active){
-      const name = companionProfile(candidate.companionId)?.name;
+      const name = candidate.name || companionProfile(candidate.companionId)?.name || companionText("role");
       if (candidate.problem) {
         if (name) {
           const label = document.createElement("strong");
@@ -158,10 +181,16 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
       b.disabled=!near;
       panel.append(b);
     }
-    if(!["offer","boarding","alighting"].includes(state.stage))panel.append(button(companionText("cancel"),()=>action("cancel")));
+
   }
   function receive(msg){
+    if(msg.partyPose){onPose?.(msg.partyPose);return;}
+    if(Array.isArray(msg.party)){
+      if(!members.length && msg.party.length)onPartyStarted?.();
+      members=msg.party;
+    }
     if(Number.isFinite(msg.money))onCash?.(msg.money);
+    if(msg.stage!=="closed" && (msg.delta || msg.reason || msg.problem))onResult?.(msg);
     if(msg.actor || msg.removedActor)onActor?.(msg);
     if(msg.stage==="closed"){
       requestedUntil=0;
@@ -181,7 +210,12 @@ export function createCompanionUi({send,getContext,showLine,onActor,onCash,onRes
     update();
   }
   return {receive,update,close,
-    reset(){state=null;candidate=null;signature="";dismissed=null;seen.clear();panel.hidden=true;},
+    reset(){state=null;candidate=null;signature="";dismissed=null;seen.clear();members=[];partyHud.update([],false);panel.hidden=true;},
+    closePartyMenu:partyHud.close,
+    confirmPartyMenu:partyHud.confirm,
+    contextualTalk(){return members.length>0 && action("party_talk");},
+    get hasParty(){return members.length>0;},
+    get partyMenuOpen(){return partyHud.opened;},
     get destination(){return state?.target ?? null;},
     get spot(){return state?.spot ?? null;},
     contextual(){

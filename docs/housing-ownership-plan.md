@@ -112,18 +112,18 @@ See also [economy roadmap Phase 4](mmo-economy-and-online-features-plan.md#phase
 
 ## 8. Dev playtest handoff (2026-12-22)
 
-Purchases are deliberately **off by default**. Start/restart the local PostgreSQL-backed dev server with the explicit local-only switch (use a free port if the current server is still running):
+Purchases are **enabled by default on dev servers, including the account-free solo and generated guest story playtests, and admin play-as sessions**. There is no separate housing flag or loopback-only request gate. Start the normal dev server (use a free port if the current server is running):
 
 ```sh
-HOUSING_PLAYTEST=1 bun run dev 5186
+bun run dev 5186
 ```
 
 The current Map 1 deed ladder (server-authored prices; edit eligible address prices from Map Editor, then explicitly Save File):
 
 | Address | Cash | HEAT | Additional car bays |
 |---|---:|---:|---:|
-| Oyster Mill Trailer (story) | No purchase | 0 | 1 |
-| 18 Juniper Cove Crescent (Gulfstream) | $7,000 | 0 | 1 |
+| Oyster Mill Trailer (story) | No purchase | 0 | 1 outdoor |
+| 18 Juniper Cove Crescent (Gulfstream) | $7,000 | 0 | 1 outdoor |
 | 52 Aster Coast Road (Palm Bend) | $12,000 | 0 | 1 |
 | 14 Inlet House Lane (Coral Split) | $13,500 | 0 | 1 |
 | 84 Aster Coast Road (Biscayne) | $15,000 | 0 | 1 |
@@ -133,9 +133,9 @@ The current Map 1 deed ladder (server-authored prices; edit eligible address pri
 | 23 Frangipani Drive (Kingfisher) | $32,000 | 1,200 | 2 |
 | 96 Aster Coast Road (Buttonwood) | $42,000 | 1,800 | 2 |
 
-The authored map presently has no mansion placements. They remain model previews instead of fictitious sale addresses. Maximum presently configured storage with all ten deeds is 18 (4 public + 14 property slots); two-bay cash-only homes remain available independent of HEAT. Both editor save routes reject an established property ID being removed, repurposed or blocked. An intentional removal requires an explicit migration preserving every deed and reserved car. See [Economy balance audit](economy-balance-audit.md) for wider price recommendations.
+Both Gulfstream trailer deeds reserve one actual gravel outdoor parking space aligned with the existing spawn; neither implies an enclosed garage. The authored map presently has no mansion placements. They remain model previews instead of fictitious sale addresses. Maximum presently configured storage with all ten deeds is 18 (4 public + 14 property slots); two-bay cash-only homes remain available independent of HEAT. Both editor save routes reject an established property ID being removed, repurposed or blocked. An intentional removal requires an explicit migration preserving every deed and reserved car. See [Economy balance audit](economy-balance-audit.md) for wider price recommendations.
 
-Open `http://localhost:5186/landing.html` in a local browser, sign in to a local development account, and open Phone → Homes → available addresses. Premium playtest spending must be drawn from earned/admin-granted/test-mode HEAT only; it is disabled with live Stripe credentials or a wallet with live/unclassified paid orders or outstanding reversals. The regular production server remains disabled even if that variable is accidentally set, because the route additionally requires a direct loopback dev server and a local durable database. Do not use a real Stripe charge for this playtest. Local offline/story-only memory sessions are browse-only.
+Open `http://localhost:5186/landing.html` in a local browser, sign in to a local development account, and open Phone → Homes → available addresses. Premium playtest spending must be drawn from earned/admin-granted/test-mode HEAT only; it is disabled with live Stripe credentials or a wallet with live/unclassified paid orders or outstanding reversals. Published releases, production processes and non-dev servers remain disabled until separately approved. When testing changes, stop/restart the existing dev process if needed: rerunning the launcher for an already-serving checkout can reuse that process. Check the running commit at /version. Do not use a real Stripe charge for this playtest. Solo and local guest story sessions can buy cash homes using their own session wallet and garage store. Deeds and vehicles remain session-only, exactly like their existing cash and inventory; nothing transfers to an online account. HEAT homes still require HEAT: these isolated sessions have no paid wallet. A regular PostgreSQL-backed account retains purchases across server restarts.
 
 Manual checklist:
 1. Play the story through Pay Redban, then verify the Oyster Mill deed and fifth total slot. Existing eligible story players should see the same on reconnect, without paying or receiving duplicate grants.

@@ -94,3 +94,19 @@ test("Shop bodies and bar wings stay solid without absorbing their parking pads 
     }
   }
 });
+
+test("hotel ground pads are drivable — only the building body collides", () => {
+  const hotels = Object.entries(PRESETS).filter(([, r]) => r.category === "hotels");
+  expect(hotels.length).toBeGreaterThanOrEqual(10);
+  for (const [id, recipe] of hotels) {
+    const size = getApproxBuildingSize(recipe, 1);
+    const footprint = buildingDrivingFootprint({ regionId: "any" }, id, size);
+    // Either a body-sized driving footprint or solid body parts; never the
+    // whole decorative pad/lot rectangle.
+    if (size.bodyParts) continue;
+    expect(footprint, id).toBeTruthy();
+    expect(footprint.halfW, id).toBeLessThan(size.radiusX);
+    expect(footprint.halfD, id).toBeLessThan(size.radiusZ);
+    expect(footprint.halfW, id).toBeCloseTo(size.body.halfW, 5);
+  }
+});

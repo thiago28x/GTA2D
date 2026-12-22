@@ -9,10 +9,44 @@ export function chevronPalette(onFoot) {
   return onFoot ? WALKING : DRIVING;
 }
 
+// Project a chunky arrow onto a tilted plane. The stem makes the tail
+// unmistakable even when the route points back toward the camera.
+const POINTER = [[0, -106], [80, 4], [32, 4], [32, 83], [-32, 83], [-32, 4], [-80, 4]];
+
+function drawPointer(ctx, angle, onFoot) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const points = POINTER.map(([x, z]) => {
+    const depth = x * s + z * c;
+    const scale = 1 / (1 - depth / 415);
+    return [(x * c - z * s) * scale, 90 + depth * 0.65 * scale];
+  });
+  const top = new Path2D();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#111936";
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i];
+    const [nx, ny] = points[(i + 1) % points.length];
+    if (i) top.lineTo(x, y);
+    else top.moveTo(x, y);
+    if (nx >= x) continue; // Only the edges facing the camera expose a wall.
+    const wall = new Path2D();
+    wall.moveTo(x, y);
+    wall.lineTo(nx, ny);
+    wall.lineTo(nx, ny + 16);
+    wall.lineTo(x, y + 16);
+    wall.closePath();
+    ctx.stroke(wall);
+    ctx.fillStyle = ny > y ? "#123c99" : onFoot ? "#1671cb" : "#10348d";
+    ctx.fill(wall);
+  }
+  top.closePath();
+  ctx.stroke(top);
+  return top;
+}
+
 export class RouteChevron {
   constructor() {
     this.guidance = new TurnGuidance();
-    this.pointer = new Path2D("M0 -80 L72 52 L0 16 L-72 52 Z");
     this.bend = new Path2D("M-70 164 V109 Q-70 55 -14 55 H8 V21 L87 76 L8 131 V97 H-9 Q-28 97 -28 116 V164 Z");
     const el = document.createElement("div");
     el.id = "routeChevron";
@@ -68,25 +102,21 @@ export class RouteChevron {
     ctx.translate(CANVAS_W / 2, 0);
     ctx.lineJoin = "round";
 
-    // Rotate just the silhouette so the gloss and dark lower edge stay
-    // aligned with the turn arrow at every camera angle.
     let path = this.bend;
     if (bend) {
       ctx.scale(bend, 1);
+      ctx.translate(0, 7);
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "#111936";
+      ctx.stroke(path);
+      ctx.fillStyle = "#123c99";
+      ctx.fill(path);
+      ctx.translate(0, -7);
+      ctx.stroke(path);
     } else {
-      const c = Math.cos(angle), s = Math.sin(angle);
-      path = new Path2D();
-      path.addPath(this.pointer, { a: c, b: s, c: -s, d: c, e: 0, f: 96 });
+      path = drawPointer(ctx, angle, onFoot);
     }
 
-    ctx.translate(0, 7);
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = "#111936";
-    ctx.stroke(path);
-    ctx.fillStyle = "#123c99";
-    ctx.fill(path);
-    ctx.translate(0, -7);
-    ctx.stroke(path);
     const palette = chevronPalette(onFoot);
     const fill = ctx.createLinearGradient(0, 22, 0, 165);
     fill.addColorStop(0, "#b9f2ff");

@@ -70,29 +70,74 @@ function ring(radius, color, y = 0.06) {
   return mesh;
 }
 
-/** Glowing door rings + labels at enterable shop doors (street side). */
+/** One reusable, unlit texture: teal enamel pin, ivory home and gold door.
+ * Drawn in the game's palette rather than using an OS-dependent emoji. */
+function ownedHomeMaterial() {
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=64;
+  const ctx=canvas.getContext("2d");
+  const polygon=(points,fill,stroke=null,width=0)=>{
+    ctx.beginPath();
+    for(const [i,[x,y]] of points.entries()) i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin="round";ctx.stroke();}
+  };
+  // The small pointer points at the yellow ring below.
+  polygon([[13,5],[51,5],[59,13],[59,43],[50,51],[39,51],[32,60],[25,51],[14,51],[5,42],[5,13]],"#173e45","#15222d",5);
+  polygon([[13,6],[51,6],[58,13],[58,42],[50,50],[38,50],[32,58],[26,50],[14,50],[6,42],[6,13]],"#216975","#eabf70",2.5);
+  polygon([[15,28],[32,14],[49,28],[44,28],[44,43],[20,43],[20,28]],"#fff1d4");
+  ctx.fillStyle="#216975";ctx.fillRect(29,32,7,11);
+  ctx.fillStyle="#eabf70";ctx.fillRect(30,33,4,10);
+  return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,toneMapped:false});
+}
+
+/** Glowing door rings + private ownership markers at enterable street-side doors. */
 export class DoorMarkers {
   constructor(scene, doors = [], terrainHeight = () => 0) {
     this.group = new THREE.Group();
     this.group.name = "InteriorDoors";
     this.entries = [];
+    this.ownedMaterial = null;
     for (const door of doors) {
       const holder = new THREE.Group();
       const raised = door.elevY != null;
       holder.position.set(door.x, raised ? terrainHeight(door.x,door.z) + door.elevY : 0, door.z);
       holder.add(ring(raised ? .53 : isHomeInterior(door.type) ? .65 : 1.15, DOOR_COLOR, raised ? .07 : .22)); // above doorstep/apron so the ring reads whole
       this.group.add(holder);
-      this.entries.push({ door, holder });
+      this.entries.push({ door, holder, badge:null });
     }
     scene.add(this.group);
   }
 
-  /** Only render markers near the player; labels hide with distance. */
-  update(player, maxDist = 55) {
+  setOwnedDoors(ownedDoorIds) {
+    for(const entry of this.entries) {
+      const owned=ownedDoorIds.has(entry.door.doorId);
+      if(owned && !entry.badge) {
+        if(!this.ownedMaterial) {
+          this.ownedMaterial=ownedHomeMaterial();
+          this.ownedMaterial.map.colorSpace=THREE.SRGBColorSpace;
+          this.ownedMaterial.map.generateMipmaps=false;
+          this.ownedMaterial.map.minFilter=THREE.LinearFilter;
+          this.ownedMaterial.map.magFilter=THREE.NearestFilter;
+        }
+        const badge=new THREE.Sprite(this.ownedMaterial);
+        badge.name="OwnedHomeBadge";
+        badge.scale.set(.66,.66,1);
+        badge.position.y=1.18;
+        entry.holder.add(badge);entry.badge=badge;
+      } else if(!owned && entry.badge) {
+        entry.holder.remove(entry.badge);entry.badge=null;
+      }
+    }
+  }
+
+  /** Only render markers near the player; icons follow the same door culling. */
+  update(player, maxDist = 55, now = 0) {
     for (const entry of this.entries) {
       const d = Math.hypot(player.x - entry.door.x, player.z - entry.door.z);
       entry.holder.visible = matchesInteriorDoorHeight(entry.door,player.elevY) &&
         d < (isHomeInterior(entry.door.type) ? Math.min(maxDist, 13) : maxDist);
+      if(entry.badge && entry.holder.visible)entry.badge.position.y=1.18+Math.sin(now*.0027)*.055;
     }
   }
 

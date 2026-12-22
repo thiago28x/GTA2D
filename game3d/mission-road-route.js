@@ -41,6 +41,7 @@ export function buildMissionRoadGraph(roads, {
   deckHeights = () => [],
   roadPointIsClear = () => true,
   approachPointIsClear = roadPointIsClear,
+  walkPointIsClear = approachPointIsClear,
   junctionPointIsClear = approachPointIsClear,
   destinationPointIsDry = roadPointIsClear,
   arrivalPointIsClear = approachPointIsClear,
@@ -159,7 +160,7 @@ export function buildMissionRoadGraph(roads, {
     return { edge, dist: at.dist, position: [at.x, at.z] };
   }
 
-  function snapSource(position) {
+  function snapSource(position, onFoot) {
     const [x, z] = position, r = SOURCE_APPROACH_LIMIT;
     const candidates = [];
     for (const segment of nearby(x - r, z - r, x + r, z + r)) {
@@ -169,18 +170,52 @@ export function buildMissionRoadGraph(roads, {
       }
     }
     candidates.sort((a, b) => a.dist - b.dist);
-    return candidates.find((candidate) => clearSegment(position, candidate.position, approachPointIsClear));
+    const clear = onFoot ? walkPointIsClear : approachPointIsClear;
+    return candidates.find((candidate) => clearSegment(position, candidate.position, clear));
+  }
+
+  // A doorway or pin can be off the road or inside a solid building.
+  // Try nearby approaches and keep the closest walkable end if the pin
+  // itself is inaccessible. This search is cached with the destination.
+  function walkingArrival(candidates, goal) {
+    let best, gap = Infinity;
+    const tried = new Set();
+    for (const candidate of candidates) {
+      if (candidate.dist > candidates[0].dist + SOURCE_APPROACH_LIMIT) break;
+      const [x, z] = candidate.position;
+      // Each shared endpoint can appear as both a projection and the end
+      // of multiple edges. Only sample a given approach once.
+      const key = x + "," + z;
+      if (tried.has(key)) continue;
+      tried.add(key);
+      const steps = Math.max(1, Math.ceil(candidate.dist / 0.6));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = x + (goal[0] - x) * t, pz = z + (goal[1] - z) * t;
+        if (!walkPointIsClear(px, pz)) {
+          const last = (i - 1) / steps;
+          const remaining = candidate.dist * (1 - last);
+          if (i > 0 && remaining < gap && clearSegment([px, pz], goal, destinationPointIsDry)) {
+            best = { ...candidate, driveway: [x + (goal[0] - x) * last, z + (goal[1] - z) * last] };
+            gap = remaining;
+          }
+          break;
+        }
+        if (i === steps) return { ...candidate, driveway: goal };
+      }
+    }
+    return best;
   }
 
   // This destination connector is only a test for dry ground, not part of
   // the driven route. A storefront or fence can block a straight-line car
   // approach without making the street on this side of the water unusable.
   let cachedArrival;
-  function snapDestination(position, start, connectDestination, arrivalRadius) {
+  function snapDestination(position, start, connectDestination, arrivalRadius, onFoot) {
     const [x, z] = position, id = component[start.edge.a];
     if (cachedArrival?.x === x && cachedArrival.z === z && cachedArrival.id === id &&
         cachedArrival.connectDestination === connectDestination &&
-        cachedArrival.arrivalRadius === arrivalRadius) return cachedArrival.result;
+        cachedArrival.arrivalRadius === arrivalRadius && cachedArrival.onFoot === onFoot) return cachedArrival.result;
     let result;
     if (destinationPointIsDry(x, z)) {
       // A pin actually on a disconnected road isn't an off-road pin.
@@ -209,8 +244,8 @@ export function buildMissionRoadGraph(roads, {
         candidates.sort((a, b) => a.dist - b.dist);
         const sameBank = (candidate) => arrivalPointIsClear(...candidate.position) &&
           clearSegment(position, candidate.position, destinationPointIsDry);
-        result = candidates.find(sameBank);
-        if (result && connectDestination) {
+        result = onFoot ? walkingArrival(candidates, position) : candidates.find(sameBank);
+        if (!onFoot && result && connectDestination) {
           // A mission accepts any safe pose inside its trigger, not only the
           // exact center. The visible destination remains the original pin.
           if (result.dist <= SOURCE_APPROACH_LIMIT &&
@@ -232,20 +267,32 @@ export function buildMissionRoadGraph(roads, {
         }
       }
     }
-    cachedArrival = { x, z, id, connectDestination, arrivalRadius, result };
+    cachedArrival = { x, z, id, connectDestination, arrivalRadius, onFoot, result };
     return result;
   }
 
-  return { nodes, snapSource, snapDestination };
+  return { nodes, snapSource, snapDestination, walkPointIsClear };
 }
 
-export function findMissionRoadRoute(graph, origin, objective, { connectDestination = false, guidance } = {}) {
+export function findMissionRoadRoute(graph, origin, objective, { connectDestination = false, onFoot = false, guidance } = {}) {
   if (![origin?.x, origin?.z, objective?.x, objective?.z].every(Number.isFinite)) return null;
   const from = point(origin), to = point(objective);
-  const start = graph.snapSource(from);
+  // Don't lead a pedestrian back out to the road to cross an open yard.
+  if (onFoot && distance(from, to) <= SOURCE_APPROACH_LIMIT && clearSegment(from, to, graph.walkPointIsClear)) {
+    if (guidance) guidance.roadStart = 0;
+    return joinPoints([from, to]);
+  }
+  const start = graph.snapSource(from, onFoot);
   const radius = connectDestination && Number.isFinite(objective.radius) ? Math.max(0, objective.radius) : 0;
-  const finish = start && graph.snapDestination(to, start, connectDestination, radius);
-  if (!finish) return null;
+  const finish = start && graph.snapDestination(to, start, connectDestination, radius, onFoot);
+  if (!finish) {
+    // Open beaches and parks can be entirely outside the road snap radius.
+    if (onFoot && distance(from, to) > SOURCE_APPROACH_LIMIT && clearSegment(from, to, graph.walkPointIsClear)) {
+      if (guidance) guidance.roadStart = 0;
+      return [from, to];
+    }
+    return null;
+  }
   // The minimap includes the lateral hop from the car to the centerline.
   // Never announce that hop as an intersection, even when it's very short.
   if (guidance) guidance.roadStart = start.dist > 1e-5 ? 1 : 0;

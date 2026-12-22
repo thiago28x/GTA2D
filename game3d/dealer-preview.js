@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
 import { buildCar } from "../cars3d/builders.js";
+import { hdCarsEnabled } from "./car-detail-setting.js";
 
 export function dealerPreview(canvas) {
   const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
@@ -41,7 +42,7 @@ export function dealerPreview(canvas) {
   return {
     show(id,color){
       clear();
-      model=buildStockShowCar(id,{color}) || buildCar(id,{color,forwardAxis:"x"});
+      model=(hdCarsEnabled() && buildStockShowCar(id,{color})) || buildCar(id,{color,forwardAxis:"x"});
       scene.add(model.group);
       draw();
     },

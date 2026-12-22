@@ -1,4 +1,5 @@
 // Live addresses are quoted by the server. Model asking prices must never be used to buy.
+import { homeStorageKind } from "../shared/trailer-parking.js";
 import { HOME_LISTINGS, homeListingImage } from "../shared/home-listings.js";
 
 const COPY = {
@@ -16,6 +17,10 @@ const COPY = {
   garage:["Car storage","Vagas para carros","Plazas para coches","Posti auto"],
   bay:["parking space","vaga","plaza","posto auto"],
   bays:["parking spaces","vagas","plazas","posti auto"],
+  outdoorBay:["outdoor parking space","vaga externa","plaza exterior","posto auto scoperto"],
+  outdoorBays:["outdoor parking spaces","vagas externas","plazas exteriores","posti auto scoperti"],
+  enclosedBay:["garage bay","vaga de garagem","plaza de garaje","posto in garage"],
+  enclosedBays:["garage bays","vagas de garagem","plazas de garaje","posti in garage"],
   public:["public","públicas","públicas","pubblici"], homes:["at home","em casa","en casa","a casa"],
   free:["free", "livres", "libres", "liberi"],
   used:["occupied","ocupadas","ocupadas","occupati"], wallet:["Wallet","Carteira","Cartera","Portafoglio"],
@@ -26,8 +31,8 @@ const COPY = {
   balanceAfter:["Balance after purchase","Saldo após a compra","Saldo después de comprar","Saldo dopo l'acquisto"],
   after:["Storage after purchase","Vagas após a compra","Plazas después de comprar","Posti dopo l'acquisto"],
   totalPrice:["Total price","Preço total","Precio total","Prezzo totale"],
-  recorded:["Deed recorded. Your garage is ready.","Escritura registrada. Sua garagem está pronta.","Escritura registrada. Tu garaje está listo.","Atto registrato. Il tuo garage è pronto."],
-  verified:["Ownership verified. Your garage is ready.","Propriedade confirmada. Sua garagem está pronta.","Propiedad confirmada. Tu garaje está listo.","Proprietà verificata. Il tuo garage è pronto."],
+  recorded:["Deed recorded. Your car storage is ready.","Escritura registrada. Sua vaga está pronta.","Escritura registrada. Tu plaza está lista.","Atto registrato. Il tuo posto auto è pronto."],
+  verified:["Ownership verified. Your car storage is ready.","Propriedade confirmada. Sua vaga está pronta.","Propiedad confirmada. Tu plaza está lista.","Proprietà verificata. Il tuo posto auto è pronto."],
   closed:["Purchasing is currently unavailable.","As compras estão indisponíveis no momento.","Las compras no están disponibles ahora.","Gli acquisti non sono al momento disponibili."],
   funds:["Not enough cash","Dinheiro insuficiente","Efectivo insuficiente","Contanti insufficienti"],
   heat:["Not enough HEAT","HEAT insuficiente","HEAT insuficiente","HEAT insufficiente"],
@@ -168,7 +173,8 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
       el("strong","",p.name || p.propertyId || p.id));
     if(model) desc.append(el("span","",model.name));
     const occupied=deed?.used ?? p.used;
-    desc.append(el("span","",p.capacity+" "+t(p.capacity===1?"bay":"bays")+(isOwned && Number.isInteger(occupied) ? " · "+occupied+" "+t("used")+" · "+Math.max(0,p.capacity-occupied)+" "+t("free") : "")));
+    const spaceKind=(p.storageKind??homeStorageKind(p.modelId))==="outdoor"?"outdoor":"enclosed";
+    desc.append(el("span","",p.capacity+" "+t(spaceKind+(p.capacity===1?"Bay":"Bays"))+(isOwned && Number.isInteger(occupied) ? " · "+occupied+" "+t("used")+" · "+Math.max(0,p.capacity-occupied)+" "+t("free") : "")));
     wrap.append(desc);
     const row=el("div","vice-property-actions");
     if (!isOwned && !p.storyOnly) {

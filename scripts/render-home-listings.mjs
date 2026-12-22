@@ -60,8 +60,8 @@ window.renderListing = (id, type) => {
   group.updateMatrixWorld(true);
   const bounds = new THREE.Box3();
   group.traverse((obj) => {
-    if (!obj.isMesh || obj.userData.groundPad) return;
-    obj.castShadow = true;
+    if (!obj.isMesh || (obj.userData.groundPad && !(id === "trailer_gulfstream" && obj.userData.parking))) return;
+    if (!obj.userData.groundPad) obj.castShadow = true;
     obj.receiveShadow = true;
     obj.geometry.computeBoundingBox();
     bounds.union(obj.geometry.boundingBox.clone().applyMatrix4(obj.matrixWorld));

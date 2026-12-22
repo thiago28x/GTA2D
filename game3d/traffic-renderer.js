@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { VehicleSuspension } from "./suspension.js";
+import { canVehicleWheelie, hasLaunchWheelie } from "../shared/vehicle-physics.js";
 
 function shortestAngle(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -64,6 +65,9 @@ export class TrafficRenderer {
           prevHeading: vehicle.heading || 0,
           wasExploded: exploded,
         };
+        if (canVehicleWheelie(spec)) {
+          entry.suspension.setWheeliePivotFromWheels(built.wheels);
+        }
         this.vehicles.set(id, entry);
       }
 
@@ -82,6 +86,8 @@ export class TrafficRenderer {
           steer: steerApprox,
           throttle: (vehicle.speed || 0) > entry.prevSpeed + 0.02 ? 1 : 0,
           brake: (vehicle.speed || 0) < entry.prevSpeed - 0.15,
+          launchWheelie: hasLaunchWheelie(entry),
+          stoppie: canVehicleWheelie(entry),
         });
         entry.suspension.applyToMesh(entry.built.bodyGroup, "x");
         entry.suspension.animateWheels(entry.built.wheels, vehicle.speed || 0, step);

@@ -147,9 +147,14 @@ describe("night workers", () => {
       expect(evaluateNightWorkerApproach({ vehicle: { modelId } })).toEqual({ verdict: "reject", reason: "bike" });
     }
 
-    for (const modelId of ["homerPinkSedan", "chevette", "unoMille", "flintstoneCar", "kombi", "golQuadrado"]) {
+    for (const modelId of ["homerPinkSedan", "chevette", "unoMille", "flintstoneCar", "golQuadrado"]) {
       expect(classifyClientVehicle({ modelId }).class, modelId).toBe("beater");
       expect(evaluateNightWorkerApproach({ vehicle: { modelId } })).toEqual({ verdict: "reject", reason: "beater" });
+    }
+
+    for (const modelId of ["cargoVan", "mysteryMachine", "aTeamVan", "hippieBus", "kombi", "fiorino", "astroNah", "cityBus", "yellowTaxiCab", "garbageTruck", "fireTruck", "hoaEnforcer"]) {
+      expect(evaluateNightWorkerApproach({ vehicle: { modelId } }), modelId)
+        .toEqual({ verdict: "reject", reason: "service" });
     }
 
     // Smoke and low health do not disqualify a car that still drives.
@@ -306,15 +311,15 @@ describe("night workers", () => {
     });
     expect(sentIndoor.length).toBe(0);
 
-    // Second ambient line within listener cooldown is suppressed, direct reject is allowed.
+    // The same speaker's cooldown doesn't suppress another NPC. A honk
+    // reaction can still interrupt the first speaker's ambient line.
     room.tickCount += 10;
     emitter.queue(npc, "ambient", "Another ambient line.");
-    emitter.flush();
-    expect(sentOutdoor.length).toBe(1);
-
+    emitter.queue({ ...npc, id:"npc_2", x:4 }, "ambient", "Hello.");
     emitter.queue(npc, "reject", "No car, no ride, sweetie.");
     emitter.flush();
-    expect(sentOutdoor.length).toBe(2);
-    expect(sentOutdoor[1].kind).toBe("reject");
+    expect(sentOutdoor.slice(1).map(({npcId,kind})=>[npcId,kind]))
+      .toEqual([["npc_2","ambient"],["npc_1","reject"]]);
+    expect(sentIndoor.length).toBe(0);
   });
 });

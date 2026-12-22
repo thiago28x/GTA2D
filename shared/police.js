@@ -848,6 +848,7 @@ export class Police {
         mode: p.mode,
         speed: veh ? veh.speed || 0 : p.speed || 0,
         honking: Boolean(veh && (p.honkTimer || 0) > 0),
+        companionQuiet: this.room.companions?.suppressStreetTalk(p),
         vehicle: veh,
       });
     }

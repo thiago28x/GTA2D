@@ -1,12 +1,20 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
 import {
   GRAPHICS_PROFILES, GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, GraphicsQualityManager,
   loadGraphicsSettings, loadPixelScale, normalizePixelScale, recommendedGraphics,
 } from "../../game3d/graphics-quality.js";
-import { PixelGameRenderer } from "../../game3d/renderer.js";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 
-test("mobile/low memory starts in Performance without penalizing other desktop defaults", () => {
+mock.module("three", () => THREE);
+const { PixelGameRenderer } = await import("../../game3d/renderer.js");
+
+test("the three graphics labels preserve the saved preset IDs and only High animates pools", () => {
+  expect(GRAPHICS_PROFILES.map(p => [p.id, p.label, p.animatedPools])).toEqual([
+    ["low", "Low", false], ["performance", "Medium", false], ["balanced", "High", true],
+  ]);
+});
+
+test("mobile/low memory starts in Medium without penalizing other desktop defaults", () => {
   expect(recommendedGraphics(true).id).toBe("performance");
   expect(recommendedGraphics(false, 4).id).toBe("performance");
   expect(recommendedGraphics(false, 8).id).toBe("balanced");
@@ -96,7 +104,7 @@ test("30 FPS target keeps clean 30 FPS and still responds to sustained slow fram
 });
 
 
-test("only Performance and Low skip optional stock showroom close-ups", () => {
+test("only Medium and Low skip optional stock showroom close-ups", () => {
   expect(GRAPHICS_PROFILES.filter(profile => !profile.stockCloseups).map(profile => profile.id)).toEqual(["low", "performance"]);
 });
 

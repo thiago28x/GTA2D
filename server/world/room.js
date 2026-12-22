@@ -11,9 +11,14 @@ export class GameRoom extends SimulationRoom {
     const properties = listProperties(options.map, region);
     const grant = async (playerId, placementId) => {
       const store = options.store;
-      if (!store?.sql || store.housingPlaytest !== true) return;
+      if (!store?.housingPlaytest) return;
       const deed = properties.find(p => p.storyOnly && p.placementId === placementId);
       if (!deed) return; // A disabled/moved address must not break the original safehouse.
+      if(!store.sql) {
+        const progress=(await store.getMissionProgress(playerId)).find(p=>p.missionId==="pay_redban" && p.status==="succeeded");
+        if(progress?.progress?.homeId===placementId && !progress.progress.housingIneligible)store.sessionHousing.grant(playerId,deed,"story");
+        return;
+      }
       const result = await grantStoryProperty(store.sql, playerId, deed);
       if (!result.ok) throw new Error(result.error);
     };
@@ -32,8 +37,8 @@ export class GameRoom extends SimulationRoom {
     const property = this.propertiesByDoor.get(door.doorId);
     if (!property) return;
     if (this.store?.housingPlaytest) visit.propertyAccess = "tour"; // read-only while verifying
-    if (!this.store?.sql || player.isImpersonation) return;
-    void ownsProperty(this.store.sql,player.id,property.id).then(owned => {
+    if ((player.isImpersonation && !this.store?.housingPlaytest) || (!this.store?.sql && !this.store?.housingPlaytest)) return;
+    void Promise.resolve(this.store.sql ? ownsProperty(this.store.sql,player.id,property.id) : this.store.sessionHousing.owns(player.id,property.id)).then(owned => {
       if (this.players.get(player.id) !== player || player.interior !== visit) return;
       if (!owned && !this.store.housingPlaytest) return; // original unowned visits unchanged when off
       visit.propertyAccess = owned ? "owner" : "tour";

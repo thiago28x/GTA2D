@@ -17202,6 +17202,20 @@
       {
         "objectId": "added-5-house-random",
         "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-key-lento-water-tower",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-4-house-partial-ocean-view",
+        "driveway": false,
+        "autoFence": false
+      },
+      {
+        "objectId": "added-3-house-beacon-pink",
+        "driveway": false,
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -17677,7 +17691,7 @@
     {
       "id": "parked-car-13",
       "source": "default",
-      "name": "Schwin Bicycle",
+      "name": "BM-Ex Bike",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -17691,7 +17705,7 @@
     {
       "id": "parked-car-14",
       "source": "default",
-      "name": "Wespa Scooter",
+      "name": "BM-Ex Bike",
       "category": "car",
       "deleted": false,
       "pos": [
@@ -17908,11 +17922,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        60,
+        17,
         0,
-        77.5
+        61
       ],
-      "rotY": 2.644,
+      "rotY": 3.086,
       "scale": 0.871,
       "pad": {
         "mode": "hidden",
@@ -18242,7 +18256,26 @@
         "z": 0
       },
       "assetType": "house:groceryStore",
-      "seed": 6220
+      "seed": 6220,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            0,
+            6
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 1",
+          "allowedCategories": [
+            "commercial"
+          ],
+          "allowedModels": [
+            "cargoVan"
+          ],
+          "spawnChance": 0.35,
+          "respawnDelay": 0
+        }
+      ]
     },
     {
       "id": "vk-lot-25",
@@ -18282,7 +18315,26 @@
         "z": 0
       },
       "assetType": "house:barberShop",
-      "seed": 6234
+      "seed": 6234,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            -2.57,
+            3.1
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 1",
+          "allowedCategories": [
+            "commercial"
+          ],
+          "allowedModels": [
+            "lowrider"
+          ],
+          "spawnChance": 0.35,
+          "respawnDelay": 0
+        }
+      ]
     },
     {
       "id": "vk-lot-36",
@@ -18311,11 +18363,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        67.5,
+        69.5,
         0,
-        10.5
+        11.5
       ],
-      "rotY": -3.615,
+      "rotY": -3.64,
       "scale": 0.851,
       "pad": {
         "mode": "hidden",
@@ -18326,7 +18378,24 @@
         "z": 0
       },
       "assetType": "house:barberShop",
-      "seed": 6237
+      "seed": 6237,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            -2.6,
+            2.5
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 1",
+          "allowedCategories": [],
+          "allowedModels": [
+            "shelbyCobra"
+          ],
+          "spawnChance": 1,
+          "respawnDelay": 0
+        }
+      ]
     },
     {
       "id": "vk-lot-47",
@@ -19065,11 +19134,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -127.82,
+        -117.5,
         0,
-        22.53
+        29.5
       ],
-      "rotY": 2.56,
+      "rotY": 2.658,
       "scale": 0.778,
       "pad": {
         "mode": "hidden",
@@ -19203,30 +19272,6 @@
       "seed": 6341
     },
     {
-      "id": "vk-lot-142",
-      "source": "added",
-      "name": "Seagrape 289",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -114.53,
-        0,
-        36.26
-      ],
-      "rotY": -0.56,
-      "scale": 0.874,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_ref3",
-      "seed": 6342
-    },
-    {
       "id": "vk-lot-143",
       "source": "added",
       "name": "Seagrape 291",
@@ -19285,22 +19330,6 @@
       "scale": 0.94,
       "assetType": "house:viceNetMarket",
       "seed": 6356
-    },
-    {
-      "id": "vk-lot-158",
-      "source": "added",
-      "name": "Sundial Net and Gear Shed",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        15,
-        0,
-        59.5
-      ],
-      "rotY": -3.132,
-      "scale": 0.92,
-      "assetType": "house:viceNetLoft",
-      "seed": 6358
     },
     {
       "id": "vk-lot-164",
@@ -20352,22 +20381,6 @@
       "seed": 7505
     },
     {
-      "id": "vk-green-523",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -122.066,
-        0,
-        29.909
-      ],
-      "rotY": 5.169,
-      "scale": 1.15,
-      "assetType": "palm",
-      "seed": 7509
-    },
-    {
       "id": "vk-green-535",
       "source": "added",
       "name": "bush",
@@ -20656,22 +20669,6 @@
       "seed": 7549
     },
     {
-      "id": "vk-green-954",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        17.6,
-        0,
-        65.6
-      ],
-      "rotY": 1.799,
-      "scale": 1.066,
-      "assetType": "grass",
-      "seed": 7551
-    },
-    {
       "id": "vk-green-966",
       "source": "added",
       "name": "grass",
@@ -20734,22 +20731,6 @@
       "scale": 0.817,
       "assetType": "bush",
       "seed": 7560
-    },
-    {
-      "id": "vk-green-1064",
-      "source": "added",
-      "name": "leafy",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -128.221,
-        0,
-        28.663
-      ],
-      "rotY": 2.61,
-      "scale": 1.072,
-      "assetType": "leafy",
-      "seed": 7564
     },
     {
       "id": "vk-green-1065",
@@ -20848,22 +20829,6 @@
       "seed": 7572
     },
     {
-      "id": "vk-green-1155",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        12.061,
-        0,
-        64.605
-      ],
-      "rotY": 3.108,
-      "scale": 0.983,
-      "assetType": "bush",
-      "seed": 7574
-    },
-    {
       "id": "vk-green-1170",
       "source": "added",
       "name": "grass",
@@ -20926,22 +20891,6 @@
       "scale": 1.186,
       "assetType": "leafy",
       "seed": 7579
-    },
-    {
-      "id": "vk-green-1193",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        23.598,
-        0,
-        64.208
-      ],
-      "rotY": 1.381,
-      "scale": 1.024,
-      "assetType": "bush",
-      "seed": 7580
     },
     {
       "id": "vk-green-1206",
@@ -21038,22 +20987,6 @@
       "scale": 0.854,
       "assetType": "grass",
       "seed": 7599
-    },
-    {
-      "id": "vk-green-1432",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        11.55,
-        0,
-        69.3
-      ],
-      "rotY": 2.029,
-      "scale": 0.783,
-      "assetType": "bush",
-      "seed": 7600
     },
     {
       "id": "vk-green-1437",
@@ -21718,9 +21651,9 @@
       "category": "beach",
       "deleted": false,
       "pos": [
-        -33.4,
+        -45,
         0,
-        81.039
+        90.5
       ],
       "rotY": 5.659,
       "scale": 0.811,
@@ -21734,11 +21667,11 @@
       "category": "beach",
       "deleted": false,
       "pos": [
-        -30.6,
+        -32.956,
         0,
-        83
+        90.783
       ],
-      "rotY": 2.885,
+      "rotY": -0.144,
       "scale": 0.839,
       "assetType": "beach:lifeguardStand",
       "seed": 8552
@@ -22774,11 +22707,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        286.473,
+        217.692,
         0,
-        68.096
+        -44.362
       ],
-      "rotY": -1.266,
+      "rotY": -0.824,
       "scale": 1,
       "assetType": "house:rh-guestpair",
       "seed": 11463,
@@ -23004,23 +22937,6 @@
       "assetType": "house:rh-porch-walk",
       "seed": 11500,
       "parentId": "vk-lot-119"
-    },
-    {
-      "id": "vk-street-drive-502",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -135.264,
-        0,
-        26.257
-      ],
-      "rotY": -0.879,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11501,
-      "parentId": "vk-lot-130"
     },
     {
       "id": "vk-street-drive-503",
@@ -26720,11 +26636,11 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -127.82,
+        -117.5,
         0,
-        22.53
+        29.5
       ],
-      "rotY": 2.56,
+      "rotY": 2.658,
       "scale": 0.858,
       "assetType": "house:rh-homepad",
       "seed": 26787,
@@ -26814,23 +26730,6 @@
       "assetType": "house:rh-homepad",
       "seed": 26792,
       "parentId": "vk-lot-141"
-    },
-    {
-      "id": "vk-home-pad-794",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -114.786,
-        0,
-        35.651
-      ],
-      "rotY": -0.56,
-      "scale": 0.779,
-      "assetType": "house:rh-homepadsquare",
-      "seed": 26793,
-      "parentId": "vk-lot-142"
     },
     {
       "id": "vk-home-pad-795",
@@ -28301,11 +28200,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -123.644,
+        -113.227,
         0,
-        23.72
+        30.275
       ],
-      "rotY": 2.383,
+      "rotY": 2.481,
       "scale": 0.93,
       "assetType": "lawnChair",
       "seed": 26987,
@@ -28318,11 +28217,11 @@
       "category": "prop",
       "deleted": false,
       "pos": [
-        -123.019,
+        -112.699,
         0,
-        22.77
+        29.268
       ],
-      "rotY": 2.783,
+      "rotY": 2.881,
       "scale": 0.9,
       "assetType": "shrubPot",
       "seed": 26988,
@@ -28514,40 +28413,6 @@
       "assetType": "lawnChair",
       "seed": 26999,
       "parentId": "vk-lot-141"
-    },
-    {
-      "id": "vk-home-yard-1001",
-      "source": "added",
-      "name": "crates",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -119.347,
-        0,
-        34.714
-      ],
-      "rotY": -0.783,
-      "scale": 0.902,
-      "assetType": "crates",
-      "seed": 27000,
-      "parentId": "vk-lot-142"
-    },
-    {
-      "id": "vk-home-yard-1002",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -120.005,
-        0,
-        35.765
-      ],
-      "rotY": -0.589,
-      "scale": 1.075,
-      "assetType": "shrubPot",
-      "seed": 27001,
-      "parentId": "vk-lot-142"
     },
     {
       "id": "vk-home-yard-1003",
@@ -29899,22 +29764,6 @@
       "scale": 0.751,
       "assetType": "grass",
       "seed": 27196
-    },
-    {
-      "id": "vk-home-brush-1199",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        24.352,
-        0,
-        55.269
-      ],
-      "rotY": 5.376,
-      "scale": 0.828,
-      "assetType": "bush",
-      "seed": 27198
     },
     {
       "id": "vk-home-brush-1201",
@@ -33319,7 +33168,7 @@
     {
       "id": "added-42-house-trailer-single-wide",
       "source": "added",
-      "name": "Single-Wide Trailer",
+      "name": "Single-Wide",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -35739,23 +35588,39 @@
       "rotY": -2.947,
       "scale": 1,
       "assetType": "house:midnightBar",
-      "seed": 25526
-    },
-    {
-      "id": "added-13-house-rh-club",
-      "source": "added",
-      "name": "Low Tide Social Club",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        -17.5,
-        0,
-        70
-      ],
-      "rotY": -2.798,
-      "scale": 1,
-      "assetType": "house:rh-club",
-      "seed": 74501
+      "seed": 25526,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            -2.31,
+            4.4
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 1",
+          "allowedCategories": [],
+          "allowedModels": [
+            "testarossaVice"
+          ],
+          "spawnChance": 0.5,
+          "respawnDelay": 0
+        },
+        {
+          "id": "spot-2",
+          "offset": [
+            2.41,
+            4.34
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 2",
+          "allowedCategories": [
+            "exotic"
+          ],
+          "allowedModels": [],
+          "spawnChance": 0.6,
+          "respawnDelay": 0
+        }
+      ]
     },
     {
       "id": "added-1-house-sevenEleven",
@@ -35771,7 +35636,24 @@
       "rotY": -2.707,
       "scale": 1,
       "assetType": "house:sevenEleven",
-      "seed": 70349
+      "seed": 70349,
+      "parkingSpots": [
+        {
+          "id": "spot-1",
+          "offset": [
+            -1.23,
+            2.27
+          ],
+          "headingOffset": 0,
+          "label": "Parking Spot 1",
+          "allowedCategories": [],
+          "allowedModels": [
+            "ae86Tofu"
+          ],
+          "spawnChance": 1,
+          "respawnDelay": 0
+        }
+      ]
     },
     {
       "id": "added-2-beach-sundialSurfRental",
@@ -38368,7 +38250,7 @@
     {
       "id": "added-12-house-biscayne-l-wing",
       "source": "added",
-      "name": "Biscayne L-Wing Ranch",
+      "name": "Biscayne Ranch",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -38882,7 +38764,7 @@
     {
       "id": "added-2-house-palm-bend-garage-house",
       "source": "added",
-      "name": "Palm Bend Garage House",
+      "name": "Palm Bend",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -38979,7 +38861,7 @@
     {
       "id": "added-4-house-biscayne-l-wing",
       "source": "added",
-      "name": "Biscayne L-Wing Ranch",
+      "name": "Biscayne Ranch",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -39067,7 +38949,7 @@
     {
       "id": "added-2-house-ref1",
       "source": "added",
-      "name": "Front-Porch Cottage",
+      "name": "Cottage",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -39083,7 +38965,7 @@
     {
       "id": "added-3-house-detailed-ref1",
       "source": "added",
-      "name": "Ref #1 — Front-Porch Cottage (detailed)",
+      "name": "Front-Porch Cottage (detailed)",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -39099,7 +38981,7 @@
     {
       "id": "added-4-house-detailed-ref1",
       "source": "added",
-      "name": "Ref #1 — Front-Porch Cottage (detailed) copy",
+      "name": "Front-Porch Cottage (detailed) copy",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -39271,9 +39153,9 @@
       "category": "flat",
       "deleted": false,
       "pos": [
-        -35,
+        -31.5,
         0,
-        91
+        84.5
       ],
       "rotY": 0,
       "scale": 1,
@@ -39283,7 +39165,7 @@
     {
       "id": "added-1-house-evergreen-family-house",
       "source": "added",
-      "name": "Evergreen Family House",
+      "name": "Evergreen",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -39316,7 +39198,7 @@
     {
       "id": "added-2-house-detailed-ref6",
       "source": "added",
-      "name": "Ref #6 — Coastal Bungalow (detailed)",
+      "name": "Coastal Bungalow (detailed)",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -39376,6 +39258,86 @@
       "scale": 1,
       "assetType": "house:random",
       "seed": 11323
+    },
+    {
+      "id": "added-1-marsh-water-pads",
+      "source": "added",
+      "name": "Marsh drift pads",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        -170,
+        0,
+        -152.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "marsh-water-pads",
+      "seed": 56427
+    },
+    {
+      "id": "added-2-house-key-lento-water-tower",
+      "source": "added",
+      "name": "Key Lento Water Tower",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -131,
+        0,
+        25.5
+      ],
+      "rotY": -0.486,
+      "scale": 1,
+      "assetType": "house:key_lento_water_tower",
+      "seed": 34461
+    },
+    {
+      "id": "added-3-house-beacon-pink",
+      "source": "added",
+      "name": "Beacon Pink Hotel",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -19,
+        0,
+        71.5
+      ],
+      "rotY": -2.82,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:beacon_pink",
+      "seed": 4452
+    },
+    {
+      "id": "added-4-house-partial-ocean-view",
+      "source": "added",
+      "name": "The Partial Ocean View",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        60.5,
+        0,
+        77
+      ],
+      "rotY": 2.644,
+      "scale": 1,
+      "pad": {
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:partial_ocean_view",
+      "seed": 99163
     }
   ],
   "pedestrians": {
