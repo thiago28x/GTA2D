@@ -55,7 +55,7 @@ import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
 } from "../shared/dockside-playtest.js";
-import { NpcUI } from "./npc-ui.js";
+import { NpcUI, findMeshPortraitBuilt } from "./npc-ui.js";
 import { namedNpcs } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-world.js";
@@ -1314,8 +1314,13 @@ function nearestNamedNpc(maxDist = 4) {
   return best;
 }
 const renderNpcPortrait = createNpcPortraits(renderer.renderer);
-const getStreetMeshPortrait = (id) => renderNpcPortrait(npcRenderer.entries.get(id)?.built);
-const npcChat = createNpcChat({ getMeshPortrait: getStreetMeshPortrait });
+// One portrait lookup for street and interior NPCs alike, so dialogue
+// inside shops/interiors gets the mesh face instead of initials.
+const getMeshPortrait = (id) => renderNpcPortrait(findMeshPortraitBuilt(id, {
+  streetEntries: npcRenderer.entries,
+  interiorActors: interiorWorld.people?.actors,
+}));
+const npcChat = createNpcChat({ getMeshPortrait });
 const standMenu = createShopMenu({
   onBuy: (anchorId, itemId) => net.sendShopBuy(anchorId, itemId, crypto.randomUUID()),
 });
@@ -1534,7 +1539,8 @@ function applyMissionState(state, notify = false) {
   const rideLine = state?.storyReaction;
   if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
       rideLine.id !== missionState?.storyReaction?.id) {
-    npcUi.showRideLine(rideLine);
+    npcUi.showRideLine(rideLine, () => getMeshPortrait(
+      namedNpcBodies.find(body => body.npcId === rideLine.speaker?.npcId)?.id ?? rideLine.speaker?.npcId));
   }
   if (notify && state?.chapter?.trailer?.id && state.chapter.trailer.id !== missionState?.chapter?.trailer?.id)
     void refreshHomeGarageAccess();
@@ -1665,8 +1671,8 @@ const net = new NetClient({
     setWakeContacts(msg.contacts ?? []);
     if (msg.talk) {
       const { talk } = msg;
-      const modelId = !interiorState && namedNpcBodies.find(body => body.npcId === talk.npcId)?.id;
-      npcUi.showTalk(talk, modelId ? () => getStreetMeshPortrait(modelId) : null);
+      const modelId = namedNpcBodies.find(body => body.npcId === talk.npcId)?.id;
+      npcUi.showTalk(talk, () => getMeshPortrait(modelId ?? talk.npcId));
       if (talk.ok) sfxNpcVoice({ cue: "greet", npcId: talk.npcId, presetId: talk.card?.bodyPreset });
     }
   },
@@ -1819,7 +1825,8 @@ const net = new NetClient({
     if (msg.ok && msg.action === "talk") {
       const actor = interiorState.cast?.find(a => a.id === msg.actorId);
       if (actor && canTalk(interiorState.type,actor,player) && !shopMenu.open) {
-        npcUi.showTalk({ok:true,card:actor,line:msg.line,remaining:msg.remaining,venue:interiorState.label});
+        npcUi.showTalk({ok:true,card:actor,line:msg.line,remaining:msg.remaining,venue:interiorState.label},
+          () => getMeshPortrait(actor.id));
         sfxNpcVoice({ cue: "greet", npcId: actor.id, presetId: actor.presetId },
           Math.hypot(actor.x - player.x, actor.z - player.z));
       }
