@@ -615,8 +615,7 @@ export class InteriorWorld {
     const radius = multiplier >= 10 ? 12.0 : multiplier >= 5 ? 9.5 : multiplier >= 2 ? 8.0 : 7.0;
     const duration = multiplier >= 10 ? 4.2 : multiplier >= 5 ? 3.8 : 3.2;
     const intensity = multiplier >= 10 ? 2.0 : multiplier >= 5 ? 1.6 : multiplier >= 2 ? 1.25 : 1.0;
-    this.people?.celebrateRain(player, radius, duration, intensity);
-    return true;
+    return this.people?.celebrateRain(player, radius, duration, intensity) ?? [];
   }
 
   tick(dt, player, azimuth = 0) {

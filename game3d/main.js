@@ -1508,7 +1508,9 @@ const net = new NetClient({
         if (!msg.idempotentReplay) {
           const mult = msg.multiplier ?? 1;
           const intensity = mult >= 10 ? 2.0 : mult >= 5 ? 1.6 : mult >= 2 ? 1.25 : 1.0;
-          if (interiorWorld.makeItRain(player, mult)) {
+          const crowd = interiorWorld.makeItRain(player, mult);
+          if (crowd) {
+            sfxRainCheer(crowd);
             player.makeItRain(mult >= 5 ? 1.65 : 1.45, intensity);
             rainHud.showHit(msg);
             if (mult >= 10) {
@@ -2956,14 +2958,31 @@ function sfxUiClick() {
 }
 let nextNpcVoiceAt = 0;
 let lastGreeting = null;
+function canPlayNpcVoice() {
+  return audioCtx?.state === "running" && !isTabInactive() && sfxVolume > 0 && !paintGarage?.active;
+}
 function sfxNpcVoice(msg, distance = 0) {
-  if (!audioCtx || isTabInactive() || sfxVolume <= 0 || paintGarage?.active) return;
+  if (!canPlayNpcVoice()) return;
   const now = audioCtx.currentTime;
   if (now < nextNpcVoiceAt || (msg.cue === "greet" && lastGreeting?.npcId === msg.npcId &&
       now < lastGreeting.until)) return;
   if (!playNpcVoice(audioCtx, sfxMaster, msg, distance)) return;
   nextNpcVoiceAt = now + 0.23;
   if (msg.cue === "greet") lastGreeting = { npcId: msg.npcId, until: now + 2.8 };
+}
+function sfxRainCheer(actors) {
+  const visit = interiorState;
+  if (!visit || !actors.length || !canPlayNpcVoice() || audioCtx.currentTime < nextNpcVoiceAt) return;
+  const distance = actor => Math.hypot(actor.x - player.x, actor.z - player.z);
+  const voices = actors.map(actor => ({ actor, distance: distance(actor) }))
+    .sort((a, b) => a.distance - b.distance).slice(0, 3);
+  // One staggered cheer for the celebration onset, not each bill or combo press.
+  nextNpcVoiceAt = audioCtx.currentTime + .62;
+  voices.forEach(({ actor }, i) => setTimeout(() => {
+    if (interiorState !== visit || pendingInteriorExit || !canPlayNpcVoice()) return;
+    playNpcVoice(audioCtx, sfxMaster,
+      { cue: "cheer", npcId: actor.id, presetId: actor.presetId }, distance(actor));
+  }, 60 + i * 113));
 }
 function sfxHitNpc(dead) {
   sfxTone({ type: "sine", f0: dead ? 120 : 165, f1: dead ? 42 : 72, dur: dead ? 0.3 : 0.13, vol: 0.11 });

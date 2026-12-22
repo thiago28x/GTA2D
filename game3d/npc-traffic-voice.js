@@ -10,7 +10,7 @@ const REGISTERS = [
 ];
 const VOWELS = { uh: [410, 1110], eh: [550, 1840], ah: [760, 1410], ee: [310, 2200], oh: [475, 960], oo: [325, 875] };
 // One or two nonsense syllables: seconds, start/crest/end relative pitch,
-// start/end vowel. Each variant has its own cadence, not just a pitch shift.
+// start/end vowel, plus an optional last vowel for a diphthong.
 const CUES = {
   near: { volume: .175, phrases: [
     [[.116, .89, 1.24, 1.53, "uh", "eh"]],
@@ -31,6 +31,11 @@ const CUES = {
     [[.093, 1.12, 1.40, 1.03, "eh", "ah"], [.102, .99, 1.14, .83, "ah", "uh"]],
     [[.072, 1.04, 1.24, .95, "ah", "eh"], [.118, .99, 1.29, .90, "oh", "ah"]],
     [[.091, .93, 1.35, 1.28, "uh", "eh"], [.078, 1.25, 1.30, .84, "eh", "ah"]],
+  ] },
+  cheer: { volume: .14, phrases: [
+    [[.225, .97, 1.41, 1.08, "ee", "eh", "ee"]],
+    [[.195, 1.07, 1.36, .99, "ee", "ah", "ee"]],
+    [[.246, .97, 1.48, 1.18, "ee", "eh", "ee"]],
   ] },
   greet: { volume: .106, phrases: [
     [[.079, .94, 1.16, 1.01, "eh", "ee"], [.081, 1.05, 1.15, .92, "oh", "eh"]],
@@ -56,9 +61,9 @@ function buildClip(ctx, phrase, voice) {
   const samples = buffer.getChannelData(0);
   let offset = 0;
   let peak = 0;
-  for (const [seconds, start, crest, end, a, b] of phrase) {
+  for (const [seconds, start, crest, end, a, b, c] of phrase) {
     const count = Math.round(seconds * RATE);
-    const [a1, a2] = VOWELS[a], [b1, b2] = VOWELS[b];
+    const [a1, a2] = VOWELS[a], [b1, b2] = VOWELS[b], [c1, c2] = VOWELS[c ?? b];
     let phase = 0;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
@@ -66,9 +71,12 @@ function buildClip(ctx, phrase, voice) {
       const mix = rise ? t / .29 : (t - .29) / .71;
       const pitch = voice.pitch * (rise ? start + (crest - start) * mix : crest + (end - crest) * mix);
       phase += 2 * Math.PI * pitch / RATE;
-      const jaw = t * t * (3 - 2 * t);
-      const f1 = (a1 + (b1 - a1) * jaw) * voice.tract;
-      const f2 = (a2 + (b2 - a2) * jaw) * voice.tract;
+      // Quick Y onset, held vowel, then the bright ending of a drawn-out “yay”.
+      const vowel = c ? Math.min(1, t / .13) : t;
+      const jaw = vowel * vowel * (3 - 2 * vowel);
+      const tail = c ? Math.max(0, (t - .46) / .54) ** 2 : 0;
+      const f1 = (a1 + (b1 - a1) * jaw + (c1 - b1) * tail) * voice.tract;
+      const f2 = (a2 + (b2 - a2) * jaw + (c2 - b2) * tail) * voice.tract;
       const f3 = 2710 * voice.tract;
       const attack = Math.min(1, t / .095);
       const release = Math.min(1, (1 - t) / .60);
