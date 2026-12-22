@@ -4,6 +4,7 @@ import { depotParking, depotSpots } from "../shared/taxi-depot.js";
 import { luxuryEstateSpec } from "../shared/luxury-estates.js";
 import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
 import { almostNewAutoSpots } from "../shared/almost-new-auto.js";
+import { TRAVIS_MOTORHOME_PRESET, TRAVIS_MOTORHOME_SCALE } from "../shared/travis-interior-layout.js";
 
 function makeRng(seed) {
   let s = (Math.floor(Number(seed)) >>> 0) || 1;
@@ -2248,13 +2249,13 @@ PRESETS.cluckTilDawn = {
   features: { yardBase: false },
 };
 
-PRESETS.travis_motorhome_70s = {
+PRESETS[TRAVIS_MOTORHOME_PRESET] = {
   archetype: "travisMotorhome",
   category: "trailer",
   label: "Travis's 70s Motorhome",
   seed: 6203,
   palette: { wall: "#dbc69c", roof: "#d0c8ad" },
-  modelScale: 0.7,
+  modelScale: TRAVIS_MOTORHOME_SCALE,
   dimensions: { width: 10.2, depth: 4.0 },
   npcProperty: Object.freeze({
     id: "vk-lot-3", regionId: "vice-key-1", ownerIds: Object.freeze(["travis-philips"]),

@@ -42,6 +42,14 @@ export const HOME_PROP_CATALOG = Object.freeze({
   toolChest: prop("Rolling tool chest", "Garage", .59, .40, .96),
   garageMat: prop("Parking mat", "Garage", 2.15, 3.40, .013, decorative),
   washerDryer: prop("Washer and dryer", "Utility", 1.23, .62, .98),
+  trailerBench: prop("Patched motorhome bench", "Living", 1.55, .65, .87),
+  trailerBunk: prop("Sagging trailer bunk", "Bedroom", .96, 1.47, .57),
+  trailerGalley: prop("Grimy compact trailer galley", "Kitchen", 1.81, .56, 1.52),
+  trailerTV: prop("Old CRT on a milk crate", "Living", .57, .40, .87),
+  trailerDash: prop("Parked motorhome dashboard", "Utility", 2.04, .33, .77),
+  trailerLaundry: prop("Slumped laundry basket", "Utility", .54, .38, .42),
+  trailerTrash: prop("Overfilled trailer trash", "Utility", .37, .38, .49),
+  trailerLitter: prop("Flattened floor litter", "Decor", .76, .56, .095, decorative),
   patioSet: prop("Lanai chairs and side table", "Porch", 1.45, 1.43, .80),
 });
 

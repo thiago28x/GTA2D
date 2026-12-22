@@ -1,6 +1,7 @@
 // Cutaway residential rooms. Finishes and lamp bounce are baked at room-build
 // time; no shadow cameras, full-room light or per-pixel dynamic lights.
 import * as THREE from "three";
+import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildHomeFurniture } from "./home-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
@@ -139,7 +140,7 @@ class Batch {
 function floorSwatch(f,p) {
   const base={
     wood:p.floorWood??"#b7815c",tile:p.floorTile??"#e5cab0",carpet:p.floorCarpet??"#bb9f82",
-    concrete:"#797b77",lanai:"#a99d84",
+    concrete:"#797b77",lanai:"#a99d84",trailerVinyl:"#ad935b",trailerCarpet:"#8b693c",
   }[f.finish]??p.floorWood??"#b7815c";
   return srgb(f.color??base);
 }
@@ -148,6 +149,17 @@ function floorSample(f,x,z) {
   const ox=x-(f.x??0),oz=z-(f.z??0);
   const u=a*ox-b*oz+(f.w??0)/2,v=b*ox+a*oz+(f.d??0)/2;
   const n=noise(Math.floor(u*72),Math.floor(v*72));
+  if(f.finish==="trailerVinyl"||f.finish==="trailerCarpet"){
+    const xx=Math.floor((x+5)*3.1),zz=Math.floor((z+2)*3.8);
+    const darkStain=Math.max(0,1-((x-.44)**2*2.0+(z+.54)**2*9))*.43
+      +Math.max(0,1-((x+1.36)**2*2.7+(z-.51)**2*7))*.36;
+    const grime=noise(xx,zz)>.72 ? .10+noise(xx*7,zz)*.12 : 0;
+    if(f.finish==="trailerCarpet")return .89-grime-darkStain+(n-.5)*.18;
+    const line=mod(x,.34)<.014||mod(z,.34)<.014;
+    const oldCheck=(Math.floor(x/.34)+Math.floor(z/.34))&1;
+    const gouge=mod(x+z*.13,1.83)<.019&&noise(xx,zz)>.46;
+    return (gouge?.45:line?.60:oldCheck?.86:1.07)-grime-darkStain+(n-.5)*.09;
+  }
   if(f.finish==="wood") {
     const board=Math.floor(v/.265),along=u+mod(board*3.14,1.39);
     const patch=noise(board,Math.floor(along/1.4));
@@ -230,9 +242,10 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
   const x=(w.x1+w.x2)/2,z=(w.z1+w.z2)/2;
   const n=[-dz/length,dx/length];
   const inward=w.inside??(polys.some(f=>contains(f.poly,x+n[0]*.11,z+n[1]*.11))?1:-1);
-  const low=outer?.65:1.00, hi=w.height??style.wallHeight;
+  const low=outer?(style.style==="travisTrailer"?.44:.65):1.00, hi=w.height??style.wallHeight;
   const p={x,z,heading:ang},lower=base.api(p);
   const frame=style.trim,wall=w.color??style.wall,accent=style.accent,rail="#53443d";
+  const trailer=style.style==="travisTrailer";
   const screens=w.kind==="screen",garage=Boolean(w.garageDoor),door=Boolean(w.entryDoor||w.door);
   const pane=Boolean(w.window)&&length>1.05;
   const thickness=outer?.145:.115;
@@ -313,9 +326,42 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
       upper.box(length,.038,.025,0,1.26,inward*(thickness*.5+.014),"#c49e58");
       upper.box(length,.033,.019,0,1.30,inward*(thickness*.5+.012),"#7c6954");
     }
+    if(trailer){
+      const surface=inward*(thickness*.5+.014);
+      // Nicotine-stained fake walnut with channel seams and water marks.
+      for(let i=1;i<Math.ceil(length/.19);i++){
+        const px=-length/2+i*.19;
+        upper.box(.012,span-.08,.016,px,frontHeight+span/2,surface, i%3?"#8d683f":"#71533a");
+        if(noise(Math.round(x*47)+i,Math.round(z*41))>.72) for(let k=0;k<3;k++){
+          const stain=Math.max(.065,.19-.033*k);
+          upper.box(.035+k*.017,stain,.012,px+.035*k,hi-.16-.073*k,surface+inward*.012,k%2?"#7b6c47":"#655840");
+        }
+      }
+    }
+    if(trailer&&length>1.40&&z<-.95){
+      const nearStove=x>.5;
+      const surface=inward*(thickness*.5+.024);
+      if(nearStove){
+        // Soot over the hob, spreading in stepped pixel clusters.
+        for(let i=0;i<18;i++){
+          const px=(noise(i,74)-.30)*length*.69;
+          const py=1.26+noise(i,101)*.45;
+          const dark=noise(i,38)>.52;
+          upper.box(.041+noise(i,9)*.10,.033+noise(i,15)*.10,.018,px,py,surface,
+            dark?"#5e5238":"#776039");
+        }
+      }else if(x> -1.7){
+        // A crooked paper calendar hangs over the far end of the bench.
+        const cx=-length*.36, cy=1.47;
+        upper.box(.24,.38,.021,cx,cy,surface,"#bcb089",{rotZ:.10});
+        upper.box(.20,.125,.027,cx-.005,cy+.104,surface+inward*.014,"#9d6039",{rotZ:.10});
+        for(let i=0;i<4;i++)upper.box(.16,.012,.020,cx,cy-.012-i*.030,surface+inward*.017,"#787358",{rotZ:.10});
+        upper.box(.040,.042,.024,cx-.023,cy-.074,surface+inward*.029,"#904b37",{rotZ:.10});
+      }
+    }
     if(pane){
       const candidates=length>4.35?[-.26,.26,0]:[0,-.17,.17];
-      const fw=Math.min(1.50,length*.52),fy=Math.min(1.57,hi-.50);
+      const fw=trailer&&w.role==="windshield"?length*.84:Math.min(1.50,length*.52),fy=Math.min(1.57,hi-.50);
       const layer=inward*(thickness*.5+.016),selected=[];
       const blockers=props.filter(p=>p.h>1.12&&p.solid&&["kitchenRun","fridge","bookshelf","shower","garageRack","workbench"].includes(p.type));
       for(const k of candidates) {
@@ -331,14 +377,23 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
       }
       for(const wx of selected){
         const mode=Math.round(Math.abs(x*1.27+z*1.83+wx*3.3))%3;
-        const frameTint=mode===2?style.wood:frame;
+        const frameTint=trailer?"#675842":mode===2?style.wood:frame;
         upper.box(fw+.10,.89,.055,wx,fy,layer,frameTint);
         upper.box(fw,.77,.064,wx,fy,layer+inward*.014,mode===1?"#526b76":"#58797a");
         upper.box(fw-.09,.29,.070,wx,fy+.17,layer+inward*.018,mode===2?"#a0b7a0":"#87a4a2");
         upper.box(fw+.18,.069,.135,wx,fy-.43,layer+inward*.034,frameTint);
         upper.box(.045,.79,.077,wx,fy,layer+inward*.018,frameTint);
         upper.box(fw-.05,.044,.078,wx,fy-.043,layer+inward*.024,frameTint);
-        if(mode===0){
+        if(trailer){
+          const why=layer+inward*.069;
+          upper.box(fw+.04,.065,.060,wx,fy+.43,why,"#7c5334");
+          for(let i=0;i<9;i++){
+            const ch=.33+(i%3)*.084;
+            upper.box(.055,ch,.028,wx-fw*.43+i*fw*.038,fy+.39-ch/2,why,inward===1&&i%2?"#9b6838":"#a78455");
+          }
+          if(x>=.2||x< -2.1)for(const [a,y,angle] of [[.14,.09,.47],[.19,.075,-.82]])
+            upper.box(.25,.027,.018,wx+fw*a,fy+y,why,"#b7a07b",{rotZ:angle});
+        }else if(mode===0){
           // Roll-up reed blind: an inset cloth header and a tiny pull cord.
           upper.box(fw-.06,.22,.080,wx,fy+.252,layer+inward*.036,"#bfa171");
           for(let i=0;i<4;i++)upper.box(fw-.065,.011,.082,wx,fy+.172+.047*i,layer+inward*.038,"#957b57");
@@ -373,7 +428,7 @@ export function buildHomeInterior(plan,parent){
   const group=new THREE.Group();
   group.name=`${plan.label} · ground floor`;
   parent.add(group);
-  const palette=makePalette(plan.palette),style={...palette,wallHeight:plan.wallHeight??2.36};
+  const palette=makePalette(plan.palette),style={...palette,style:plan.style,wallHeight:plan.wallHeight??2.36};
   const polys=floorPolygons(plan.floors),props=plan.props.map(p=>lookupProp(p,palette));
   const lights=lampsFor(props),walls=plan.walls,uppers=[];
   const base=new Batch(lights,walls);
@@ -383,7 +438,7 @@ export function buildHomeInterior(plan,parent){
   const extraPools=[];
   for(const p of props) {
     const b=furniture.api(p,extraPools);
-    if(!buildHomeFurniture(p.type,b,p))buildHomeUtilityProp(p.type,b,p);
+    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p))buildTrailerProp(p.type,b,p);
   }
   furniture.addTo(group,"Batched residential furnishings");
   const obstacles=props.filter(p=>p.solid)

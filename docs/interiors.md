@@ -43,6 +43,10 @@ Use **E** at the nearby prompt. At a counter, select with **Q** or the arrow key
 | Change dialogue or shop controls | [Game input](../game3d/main.js), [NPC dialogue](../game3d/npc-ui.js), [counter menu](../game3d/interior-menu.js) |
 | Debug a missing purchase after reconnect | [Room join](../shared/room.js), [loadout](../shared/weapons.js), [economy ledger](../server/db/store.js) |
 
+### Travis’s 70s Motorhome
+
+Open [Models → Story homes → Travis’s 70s Motorhome](../models.html#travis_motorhome_70s) or [play offline](../game.html?offline=1&interior=travis_motorhome_70s). On the story map, use the yard-side steps on the upgraded motorhome. The ordinary sandbox's older double-wide and other trailers don't receive this room. The room is a walk-through, not a second Travis NPC, mission trigger or vehicle. The door position shares the exterior scale and stair location; the opening's crash face is unchanged.
+
 ### Middle Class ground floors
 
 In Models, open **Interiors → Middle-class homes**, or use **View Ground-Floor Interior** from the exterior. For example, try [Buttonwood Bend](../models.html#buttonwood_bend) with its angled two-bay garage or [Suncoast Lanai Court](../models.html#suncoast_lanai_court) with its screened wing. Placed copies have a short-range marker at the real front entry. These are walk-through visits, not owned or purchasable properties. Cars stay outdoors. Original one-bay garages and the Coastal Bungalow’s open carport are not turned into two-bay garages; cottages without garages stay that way. No upper floors are generated.

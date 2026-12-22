@@ -2,6 +2,7 @@ import { WEAPONS_BY_ID } from "./weapons.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
+import { TRAVIS_INTERIOR, TRAVIS_MOTORHOME_ENTRY, TRAVIS_MOTORHOME_PRESET, TRAVIS_MOTORHOME_SCALE } from "./travis-interior-layout.js";
 
 // Private shops. The client predicts movement and the server replays batched inputs.
 //
@@ -61,10 +62,11 @@ const barMenu = Object.freeze({
 });
 
 export function isHomeInterior(type) {
-  return Object.hasOwn(HOME_INTERIOR_PLANS, type);
+  return type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
 }
 
 export function interiorRoom(type) {
+  if (type === TRAVIS_MOTORHOME_PRESET) return TRAVIS_INTERIOR;
   if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
   if (type === "grocery") return groceryRoom;
   if (type === "gatorGals") return GATOR_GALS_ROOM;
@@ -172,6 +174,7 @@ export const INTERIOR_TYPES = Object.freeze({
     }),
   }),
   ...homeTypes,
+  [TRAVIS_MOTORHOME_PRESET]: Object.freeze({label:TRAVIS_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
 });
 
 /** A missing override preserves the building preset's automatic behavior. */
@@ -285,6 +288,7 @@ export function interiorTypeForAnchor(anchor) {
   if (!anchor) return null;
   const override = normalizeInteriorConfig(anchor.interior);
   if (override) return override.enabled ? override.type : null;
+  if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
   }
@@ -325,9 +329,11 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
   // lot bounds, so strip the known commercialHall inflation as a fallback.
   const scale = anchor.scale || 1;
   if (isHomeInterior(anchor.presetKey)) {
-    const entry = HOME_INTERIOR_PLANS[anchor.presetKey].exteriorEntry;
-    const lateral = entry.x * scale;
-    const dist = (entry.approachZ ?? entry.z) * scale + pad;
+    const travis = anchor.presetKey === TRAVIS_MOTORHOME_PRESET;
+    const entry = travis ? TRAVIS_MOTORHOME_ENTRY : HOME_INTERIOR_PLANS[anchor.presetKey].exteriorEntry;
+    const modelScale = scale * (travis ? TRAVIS_MOTORHOME_SCALE : 1);
+    const lateral = entry.x * modelScale;
+    const dist = (entry.approachZ ?? entry.z) * modelScale + (travis ? Math.min(pad,.72) : pad);
     return {
       x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
       z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
@@ -399,7 +405,7 @@ export function deriveDoors(buildingAnchors = []) {
  * game3d/interior-world.js exactly.
  */
 export function interiorColliders(type) {
-  if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type].colliders;
+  if (isHomeInterior(type)) return interiorRoom(type).colliders;
   if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
