@@ -144,6 +144,10 @@ export class MissionMarker {
       this.disc.scale.set(radius, radius, 1);
       this.chevron.position.y = 2.7 + Math.sin(this.animTime * 2.6) * 0.16;
       this.chevron.rotation.y = this.animTime * 1.4;
+      // Shrink up close so the chevron never swallows the NPC/camera.
+      const near = player ? Math.hypot(player.x - this.group.position.x, player.z - this.group.position.z) : 99;
+      const s = near < 4 ? 0.55 : near < 8 ? 0.8 : 1;
+      this.chevron.scale.set(s, s, s);
     }
     if (!this.passenger || this.passengerState === "none" || this.passengerState === "riding") return;
     this.stateTime += dt;

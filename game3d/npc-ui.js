@@ -98,6 +98,7 @@ export class NpcUI {
     this.storyOpen = Boolean(talk.story);
     this.conversation = this.storyOpen ? null : talk;
     this.box.hidden = false;
+    document.body.classList.add("npc-dialogue-open");
     clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => this.hideDialogue(), this.storyOpen ? 9000 : talk.remaining?.length ? 7000 : 3600);
   }
@@ -119,8 +120,12 @@ export class NpcUI {
     this.nameEl.textContent = speaker.name;
     this.lineEl.textContent = t(line);
     this.box.hidden = false;
+    document.body.classList.add("npc-dialogue-open");
     clearTimeout(this.hideTimer);
-    this.hideTimer = setTimeout(() => this.hideDialogue(), Math.max(0, durationMs - (Date.now() - startedAt)));
+    // A laggy client may receive the caption after its window; still show
+    // the line briefly instead of swallowing the dialogue entirely.
+    this.hideTimer = setTimeout(() => this.hideDialogue(),
+      Math.max(1600, durationMs - (Date.now() - startedAt)));
   }
 
   hideDialogue() {
@@ -129,6 +134,7 @@ export class NpcUI {
     const storyWasOpen = this.storyOpen;
     this.storyOpen = false;
     this.box.hidden = true;
+    document.body.classList.remove("npc-dialogue-open");
     clearTimeout(this.hideTimer);
     if (storyWasOpen) this.onStoryClosed?.();
   }

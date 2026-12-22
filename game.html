@@ -1493,6 +1493,12 @@
       display: none;
     }
 
+    /* NPC dialogue owns the bottom strip while it is on screen: the
+       minimap steps aside so the two never overlap (Thiago, 2026-12-22). */
+    body.npc-dialogue-open #minimapHud {
+      display: none !important;
+    }
+
     .npc-dialogue-body {
       min-width: 0;
       flex: 1;

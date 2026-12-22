@@ -523,6 +523,14 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
         if (isNew) onNewMessage?.();
       }
       if (submitting && (state?.run?.missionId === submitting || previous?.offer?.id !== offer?.id)) submitting = null;
+      // A failed/abandoned run re-offers the same mission under the same
+      // offer id the player already read once. Un-see it so the retry
+      // text pops again instead of silently waiting in the inbox.
+      if (offer && previous?.run?.status === "active" &&
+          ["failed", "abandoned"].includes(state?.run?.status) &&
+          state.run.missionId === offer.missionId && seen.delete(offer.id)) {
+        try { sessionStorage.setItem(storageKey, [...seen].slice(-60).join("|")); } catch {}
+      }
       if (stage === "incoming" && incoming !== offer?.id) close();
       const terminal = card(state?.run?.missionId);
       replay.textContent = terminal?.firstClearOnly ? ui("Restart story playtest") : t("dockside.replay");

@@ -1408,8 +1408,7 @@ function applyMissionState(state, notify = false) {
     && missionState?.run?.status === "reward_pending";
   const rideLine = state?.storyReaction;
   if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
-      rideLine.id !== missionState?.storyReaction?.id &&
-      Date.now() - rideLine.startedAt < rideLine.durationMs) {
+      rideLine.id !== missionState?.storyReaction?.id) {
     npcUi.showRideLine(rideLine);
   }
   missionState = state;
