@@ -1,8 +1,5 @@
 // Player-facing game shell and service copy. Source text is not used as a protocol key.
 export const GAME_UI_COPY = [
-  ["Tap for fullscreen","Toque para tela cheia","Toca para pantalla completa","Tocca per lo schermo intero"],
-  ["Retry fullscreen","Tentar tela cheia de novo","Reintentar pantalla completa","Riprova lo schermo intero"],
-  ["Starting up...","Iniciando…","Iniciando…","Avvio in corso..."],
   ["Touch controls","Controles de toque","Controles táctiles","Controlli touch"],
   ["Movement joystick; push to the edge to sprint","Controle de movimento; empurre até a borda para correr","Control de movimiento; llévalo al borde para correr","Joystick di movimento; spingilo fino al bordo per correre"],
   ["Open chat","Abrir bate-papo","Abrir chat","Apri la chat"],

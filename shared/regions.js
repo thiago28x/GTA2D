@@ -156,8 +156,7 @@ export const REGIONS_BY_ID = Object.freeze(
 );
 
 export function getRegion(regionId) {
-  if (!regionId || typeof regionId !== "string") return null;
-  return REGIONS_BY_ID[regionId] || null;
+  return typeof regionId === "string" && Object.hasOwn(REGIONS_BY_ID, regionId) ? REGIONS_BY_ID[regionId] : null;
 }
 
 export function isRegionUnlocked(regionId, playerLevel = 1) {

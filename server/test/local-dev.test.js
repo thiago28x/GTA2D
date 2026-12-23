@@ -182,8 +182,14 @@ test("versioned game imports its public Customs assets without exposing the offl
     const { commit } = await (await fetch(production.url + "/version")).json();
     const assetRoot = commit ? "/game-ui/" + commit : ".";
     const game = new URL(assetRoot + "/game3d/main.js", page);
-    expect(html).toContain('import("' + assetRoot + '/game3d/main.js")');
-    expect(html).toContain('from "' + assetRoot + '/game3d/mobile-orientation.js"');
+    const entry = new URL(assetRoot + "/game3d/page-entry.js", page);
+    expect(html).toContain('src="' + assetRoot + '/game3d/page-entry.js"');
+    expect(html).not.toContain('rel="modulepreload"');
+    const entrySource = await (await fetch(entry)).text();
+    expect(entrySource).toContain('from "./mobile-orientation.js"');
+    expect(entrySource).toContain('import("./bootstrap.js")');
+    const bootstrap = await (await fetch(new URL("./bootstrap.js", entry))).text();
+    expect(bootstrap).toContain('import("./main.js")');
     expect((await fetch(new URL("./mobile-orientation.js", game))).status).toBe(200);
     const { imports } = JSON.parse(html.split('<script type="importmap">')[1].split("</script>")[0]);
     const carViewer = new URL("./vehicle-closeups.js", game);

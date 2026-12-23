@@ -1,3 +1,4 @@
+import { requestRegionMap } from "./region-map-request.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
 import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
@@ -226,7 +227,7 @@ function round3(n) {
 }
 
 export function createDefaultIslandMap(regionId = DEFAULT_REGION_ID) {
-  const region = REGIONS_BY_ID[regionId] || REGIONS_BY_ID[DEFAULT_REGION_ID];
+  const region = Object.hasOwn(REGIONS_BY_ID, regionId) ? REGIONS_BY_ID[regionId] : REGIONS_BY_ID[DEFAULT_REGION_ID];
   return {
     version: MAP_SCHEMA_VERSION,
     regionId: region.id,
@@ -260,9 +261,9 @@ function migrateViceKeyBridgeClosures(paths) {
 
 export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
   const candidateId =
-    typeof raw?.regionId === "string" && REGIONS_BY_ID[raw.regionId]
+    typeof raw?.regionId === "string" && Object.hasOwn(REGIONS_BY_ID, raw.regionId)
       ? raw.regionId
-      : typeof raw?.mapId === "string" && REGIONS_BY_ID[raw.mapId]
+      : typeof raw?.mapId === "string" && Object.hasOwn(REGIONS_BY_ID, raw.mapId)
         ? raw.mapId
         : fallbackRegionId;
 
@@ -583,7 +584,7 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   }
 
   const regionId = raw.regionId || raw.mapId;
-  if (typeof regionId !== "string" || !REGIONS_BY_ID[regionId]) {
+  if (typeof regionId !== "string" || !Object.hasOwn(REGIONS_BY_ID, regionId)) {
     errors.push(`Unknown or missing canonical regionId '${regionId || ""}'.`);
   } else if (expectedRegionId && regionId !== expectedRegionId) {
     errors.push(`Expected regionId '${expectedRegionId}' but got '${regionId}'.`);
@@ -729,17 +730,13 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   };
 }
 
-export async function fetchRegionMap(regionId = DEFAULT_REGION_ID) {
-  const id = REGIONS_BY_ID[regionId] ? regionId : DEFAULT_REGION_ID;
-  try {
-    const res = await fetch(`./data/island-maps/${encodeURIComponent(id)}.json`, {
-      cache: "no-cache",
-    });
-    if (!res.ok) return createDefaultIslandMap(id);
-    const json = await res.json();
-    const check = validateIslandMap(json, id);
-    return check.ok ? check.map : createDefaultIslandMap(id);
-  } catch {
-    return createDefaultIslandMap(id);
-  }
+// Non-game tools retain the authored fallback. A running game must not join a
+// real room against a surrogate island if the map could not be loaded.
+export async function fetchRegionMap(regionId = DEFAULT_REGION_ID, { request, strict = false } = {}) {
+  const id = Object.hasOwn(REGIONS_BY_ID, regionId) ? regionId : DEFAULT_REGION_ID;
+  const raw = await (request ?? requestRegionMap(id));
+  const check = raw ? validateIslandMap(raw, id) : null;
+  if (check?.ok) return check.map;
+  if (strict) throw new Error(`Could not load authored map for ${id}.`);
+  return createDefaultIslandMap(id);
 }

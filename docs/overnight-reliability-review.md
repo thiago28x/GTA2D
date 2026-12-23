@@ -1,0 +1,58 @@
+# Turbo Vice reliability and performance review
+
+**Review base:** `dev@5ebdddbcb12c613309e7787c7999aecff289d5d0` (Dec 23, 2026). The review lives on a separate branch; no deploy or writes to shared branches. `overnight/waifu-dates@41344ab` is separate; check compatibility in a disposable merge rather than importing it into the base. Findings classify **fixed**, **verified historical**, **recommended**, or **candidate**; a candidate is not a confirmed bug until reproduced.
+
+## 1. Loading work cross-review
+
+Fetched all 32 published branch heads and checked the sole PR head. No separate named loading-performance branch was visible. The accessible similarly titled project task did not contain a matching handoff. This does not rule out local unpublished or unlinked work.
+
+| Existing work found | Cross-review |
+| --- | --- |
+| `a6e4377` Thiago, loading screen; `c228163` localized status | Valid loading-progress UI, not an elapsed-speed optimization. The initial HTML still loaded the map/Phone graph and preloads before its mobile viewport decision. Keep visual and language behavior. |
+| `d4ef8d6` / `055d944` Thiago, production SHA module paths | Correctly changes module URLs as the running release changes and preserves Customs import maps. Dev and the Waifu branch already include this. Asset URLs still use Bun's `public, no-cache` and are served from the mutable deployment checkout; do not declare them immutable merely because they contain a SHA. The current deploy pulls into the live directory before restarting the process. |
+| `6e8ec09` Thiago, Pay ’n Spray CSS in shell | Keeps the paint menu style available to a tab across a deploy without a first-open CSS request. Already in dev and Waifu. Preserve; do not move it back behind the first open. |
+| `b6de837` local ETags and hot-reconnect | Warm network saves bytes via 304 responses, but conditional requests are still real requests and must remain for edit-in-place local assets. Verified in the existing dev-reconnect test. |
+| `102cad3`, `6677b5a`, `e98b0bb`, `f214242` render performance | These are integrated graphics/render work, not evidence of a faster loading page. [Rollout](city-rendering-rollout.md) includes controlled draw and timing evidence, and states the physical-device gap. Keep pixel scale, graphics, culling, simulation and visibility independently comparable. |
+
+## 2. Inventory and module boundaries
+
+At the base: 1,264 tracked files; 853 JS/TS/CSS/HTML files (847 and 200,503 lines after excluding vendor/minified, documentation, assets and scratch paths). Source-based counts are not an assertion that every line has been audited.
+
+| Area | Largest file at base | Safe seams to consider |
+| --- | ---: | --- |
+| Map editor | `map-editor.html` 9,248 lines | CSS, import/export/undo persistence, tool panel families; preserve local-only exposure and asset origin. |
+| Game | `game3d/main.js` 6,074, `game.html` 2,746 | Startup (extracted), HUD/minimap, input routing and opt-in diagnostics. Keep frame and network/session state ownership explicit. |
+| Shared simulation | `shared/npc-manager.js` 2,198, `shared/ground-resolver.js` 1,970, `shared/room.js` 1,676 | Extract pure path/geometry and one-off state transitions only after finding/covering concrete defects. Avoid unrelated physics changes. |
+| Server | `server/index.js` 1,494 | Static entry shell/cache and socket admission, keeping route order, trust gates and configuration injection. Existing service modules already provide boundaries. |
+| Art definitions | `shared/vehicle-catalog.js` 2,537, `buildings3d/recipes.js` 2,519 | Large authored tables are not hot code by length alone. Don't repartition data without evidence or changing editor writeback targets. |
+| Landing | `landing.html` 2,313 | Gallery/image loading, identity gate, leaderboard. Scope a split so auth/commerce and localization do not regress. |
+
+## 3. Verified findings and next investigations
+
+| ID / priority | Evidence at base | State and verification |
+| --- | --- | --- |
+| LOAD-01 / high | `game.html` loaded 137 static module dependencies before deciding whether to create the mobile viewport iframe. Two unconditional main/Three preload links could trigger the runtime graph on the outer wrapper. | **Fixed.** Lightweight `page-entry.js`; auth/map/bootstrap only in actual game viewport. No CSS, preview art or graphics quality tradeoff. Unit and served release entry route tests. |
+| LOAD-02 / high | `fetchRegionMap` silently substituted a procedural default after HTTP, JSON or schema failure, potentially leaving client/client collisions out of sync with the authored room. Normal `/me` had no bounded request; map and local playtest request also lacked one. | **Fixed.** Reconnect order preserved; map IO and account warmup overlap, speculative map fetch is bounded and non-rejecting, the game refuses mismatched map/cash-room state, tools retain fallback. Verified all ten canonical map files. |
+| LOAD-03 / medium | `renderedAfterSpawn` could become true on a blurred frame skipped by the GPU throttle. | **Fixed.** Loader resolves only after a real post-spawn render, with diagnostic marks. No WebGL/hardware timing claim. |
+| LOAD-04 / medium | Hidden landing gallery background images use eager `src` for all four original screenshots even though the foreground alternates say lazy; thumbnail duplicates are full-size. | **Verified candidate for fix.** Four eagerly declared originals total 806,948 bytes before browser scheduling. Keep fallback and accessibility. |
+| LOAD-05 / medium | Every exact-SHA game module is still conditionally revalidated in Bun. The release file on disk can change between pull/restart. | **Recommended.** Stage self-contained/immutable release directories first, then let immutable JS/CSS skip network revalidation. Never cache HTML, dynamic maps or auth that way. Focused localhost measurement can quantify the conditional request count, not end-user latency. |
+| LOAD-06 / medium | `game3d/net.js` can remain in CONNECTING/AWAITING_WELCOME without its own attempt timeout when a socket stalls; the loading watchdog reschedules in both states. | **Candidate to reproduce.** Use deterministic fake socket before any connect/rejoin policy change. |
+| PERF-01 / high | The static runtime module graph remains ~6.0 MB raw / ~1.94 MB per-file gzip and 455 distinct resources at base. Game CPU steps additionally build terrain, meshes, batches and actor materials before first draw. | **Recommended.** Measure cold/warm RTT cost, parse/eval and release/version cache separately from layout build/GPU. Try immutable release content, stable vendor URLs, then lazy optional menus or a few production chunks; do not permanently worsen dev hot reload. |
+| PERF-02 / high | Native Rust Harbor submitted ~2.14m triangles in the existing fixed Low software census; not comparable to frame rate or to Vice Key. | **Recommended.** Profile physical PC/phone at fixed quality and same deterministic route. Do not lower fidelity as a blind performance fix. |
+| PERF-03 / medium | Full-frame recurring HUD, traffic and NPC paint adjacent to renderer throttling are potential CPU costs. | **Candidate.** Use existing phase measurements/draw-free deterministic counters to validate before changing code. |
+| REL-01 / high | Complex guest/logged-in/reconnect/save transitions in server and shared room. | **Queued.** Review authoritative state, timeouts, and stale/duplicate events with local fixture replay. Don't call paid or production providers. |
+| MOD-01 / medium | Editor and game shell are large and combine types of responsibilities. | **In progress.** Game startup extracted and statically isolated; target cohesive boundaries and cold effects, not arbitrary file-count goals. |
+
+### Reproduce startup measurements
+
+Run `bun scripts/audit-startup-graph.mjs` from the repo. It records raw bytes and estimated per-file gzip, covering reachable **static** imports plus explicitly identified entry and preload roots; excludes runtime mesh, other assets, auth latency, CPU parse/compile and GPU. Browser preload subtree behavior depends on engine. Measured checks:
+
+| Source graph | Base | Startup split |
+| --- | ---: | ---: |
+| Modules before mobile viewport decision | 137 / 1,290,092 raw bytes | 4 / 9,988 |
+| Shell-declared eager preload subtree | 455 / 6,031,861 | 0 |
+| Static modules through auth preparation | 137 / 1,290,092 | 12 / 53,355 |
+| Full static runtime plus entry | 455 / 6,031,861 | 460 / 6,038,495 |
+| Vice Key authored map (unchanged) | 763,919 raw bytes | 763,919 |
+
+This shifts work off the outer shell and reduces pre-auth transfer; it does not make the entire JS graph smaller. Compare clean HTTP caches and warm repeats separately. Use `performance.getEntriesByType("mark").filter(p => p.name.startsWith("tv:"))` on the actual game document (rotated iframe on touch) to locate auth, map, terrain, city and actual post-spawn render. `tv:modules-evaluated` includes top-level boot awaits/work; it is not pure transfer. Record browser and device, commit, network throttling, mode and island. Compare p50/p95 over repeated clean and warm runs. Focused Bun checks: `bun test server/test/{startup-bootstrap,mobile-orientation,local-dev,dev-reconnect}.test.js` (17 tests, 437 assertions).

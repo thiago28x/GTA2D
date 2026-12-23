@@ -168,6 +168,7 @@ if (!isLocalhost && !gameConfig.devMode && !gameConfig.localDev) {
   document.addEventListener("contextmenu", event => event.preventDefault());
 }
 if (gameConfig.storyWorkshop) configureWakeText(gameConfig.wakeCopy);
+translateGameMarkup(document.body);
 
 const branchCell = document.getElementById("branchCell");
 const branchOut = document.getElementById("branchOut");
@@ -325,6 +326,7 @@ let shadowMode = "auto";
 try { shadowMode = normalizeShadowMode(localStorage.getItem(SHADOW_MODE_SETTINGS_KEY)); } catch { /* storage may be blocked */ }
 let activeShadowMode = resolveShadowMode(shadowMode, graphicsQuality.profile);
 const renderer = new PixelGameRenderer(canvas, { ...graphicsQuality.profile, shadows: activeShadowMode === "sun" }, pixelScale);
+performance.mark("tv:renderer-ready");
 let contactShadows = null;
 const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true };
 let cameraSettings = DEFAULT_CAMERA_SETTINGS;
@@ -520,8 +522,11 @@ const inLiveViceKeyStory = gameConfig.liveViceKeyStory === true && activeRegionI
 const inDocksidePlaytest = (inLocalStoryPlaytest || inLiveViceKeyStory) && activeRegionId === DOCKSIDE_REGION;
 const inWakeUpBroke = inDocksidePlaytest && (gameConfig.wakeUpBroke === true || inLiveViceKeyStory);
 
-setLoadProgress(38, `Loading ${activeRegion.name}...`);
-const baseRegionMap = await (window.__GAME_MAP_LOADING__ || fetchRegionMap(activeRegionId));
+setLoadProgress(38, "Loading ${name}...", { name: activeRegion.name });
+const baseRegionMap = await fetchRegionMap(activeRegionId, {
+  request: window.__GAME_MAP_LOADING__,
+  strict: true,
+});
 const regionMap = inLiveViceKeyStory ? withTravisOpeningAssets(baseRegionMap) : baseRegionMap;
 const washes = foamLocations(regionMap);
 const garageLocation = resprayGarage(regionMap);
@@ -572,9 +577,11 @@ if (mapNameOut) mapNameOut.textContent = mapName;
 const settingsTitleEl = document.getElementById("settingsTitle");
 if (settingsTitleEl) settingsTitleEl.textContent = mapName;
 
-setLoadProgress(42, `Building ${activeRegion.name}...`);
+setLoadProgress(42, "Building ${name}...", { name: activeRegion.name });
 await nextFrame();
+performance.mark("tv:terrain-start");
 const island = buildIslandTerrain(regionMap);
+performance.mark("tv:terrain-ready");
 island.water.setCoastalHazeMask(true);
 renderer.scene.add(island.group);
 drawDistance.addMany(island.cullables);
@@ -587,6 +594,7 @@ await nextFrame();
 // Independent switches exist only for the local solo benchmark.
 const localCityDiagnostics = isLocalhost && urlParams.get("debug") === "1" && urlParams.get("offline") === "1";
 const cityEnabled = key => !localCityDiagnostics || urlParams.get(key) !== "0";
+performance.mark("tv:city-start");
 const world = populateIslandWorld(island.poleColliders, {
   spawnLocalParkedCars: false,
   map: regionMap,
@@ -631,6 +639,7 @@ window.addEventListener("pagehide", event => {
   }
 });
 renderer.scene.add(world.group);
+performance.mark("tv:city-ready");
 const animateFerrisWheels = createFerrisAnimation(world.group);
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
@@ -5966,8 +5975,9 @@ function tick(now) {
     }
     fpsFrameCount++;
   }
-  if (spawnSettledAt && !renderedAfterSpawn) {
+  if (!skipDraw && spawnSettledAt && !renderedAfterSpawn) {
     renderedAfterSpawn = true;
+    performance.mark("tv:first-drawn-frame-after-spawn");
     tryResolveGameReady();
   }
   if (!skipDraw) {

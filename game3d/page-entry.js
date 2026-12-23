@@ -1,0 +1,27 @@
+import { BOOT_FAILURE_COPY, bootText } from "./boot-copy.js";
+import { mountLandscapeGame } from "./mobile-orientation.js";
+
+// The outer touch document is only a viewport shell. It must not load the
+// renderer, map, phone, or auth graph before its actual game iframe exists.
+export async function bootGamePage({
+  mount = mountLandscapeGame,
+  load = () => import("./bootstrap.js"),
+  onError = showBootError,
+} = {}) {
+  try {
+    if (mount()) return;
+    const { startGame } = await load();
+    await startGame();
+  } catch (error) {
+    onError(error);
+  }
+}
+
+function showBootError(error) {
+  console.error("Game failed to load.", error);
+  const status = document.getElementById("loadingStatus");
+  if (status) status.textContent = bootText(BOOT_FAILURE_COPY[0]);
+  document.getElementById("loadingScreen")?.classList.add("error");
+}
+
+if (typeof window !== "undefined") void bootGamePage();
