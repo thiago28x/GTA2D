@@ -494,6 +494,10 @@ export async function createGameServer(overrides = {}) {
     ...(liveViceKeyStory ? { viceKeyStorySpawn: () => wakeUpBrokeLocations(readMap(DOCKSIDE_REGION)).spawn } : {}),
   });
 
+  function hasLobbyConnection(playerId) {
+    return lobbySockets.get(playerId)?.data?.state === SOCKET_STATE.ACTIVE;
+  }
+
   function notifyLobbyPlayer(playerId, payload) {
     const lws = lobbySockets.get(playerId);
     if (!lws || lws.data?.state !== SOCKET_STATE.ACTIVE) return false;
@@ -670,7 +674,7 @@ export async function createGameServer(overrides = {}) {
     getRegions: () => roomRegistry.getRegionListForAdmin(),
     setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
-  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess });
+  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess, hasLobbyConnection });
   const leaderboardRoutes = createLeaderboardRoutes({
     leaderboard: createLeaderboardService(store),
   });
@@ -736,7 +740,7 @@ export async function createGameServer(overrides = {}) {
     return { online: false, inGame: false, roomId: null, regionId: null };
   };
   const friendRoutes = createFriendRoutes({
-    auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer,
+    auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection,
   });
   const playerRoutes = createPlayerRoutes({ auth, store, getPresence });
   const wsMsgLimit = 120; // messages per second per socket
@@ -1232,6 +1236,7 @@ export async function createGameServer(overrides = {}) {
               storyArrivalAccess: ws.data.storyArrivalAccess,
               regionId:msg.regionId?.trim()||DEFAULT_REGION_ID,
               preferredRoomId:msg.roomId?.trim()||null,
+              queueAttached: hasLobbyConnection(user.id),
               notifyFn: (payload) => notifyLobbyPlayer(user.id, payload),
             });
             if (!res.ok) {
@@ -1545,6 +1550,10 @@ export async function createGameServer(overrides = {}) {
           ws.data.connectionId = null;
           if (sockets.get(playerId)?.ws === ws) {
             sockets.delete(playerId);
+            // A friend-join can originate while playing, then navigate to
+            // lobby. Preserve the queue place for normal reconnect grace,
+            // never detach a lobby socket that already owns that queue.
+            if (!hasLobbyConnection(playerId)) roomRegistry.detachQueueNotifier(playerId);
             await scheduleRemovePlayer(playerId, roomId, closingConnectionId);
           }
         }

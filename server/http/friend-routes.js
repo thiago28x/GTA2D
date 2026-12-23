@@ -12,7 +12,7 @@ import { getRegion } from "../../shared/regions.js";
  *
  * getPresence(playerId) -> { online, inGame, roomId, regionId } | null
  */
-export function createFriendRoutes({ auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer }) {
+export function createFriendRoutes({ auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection }) {
   function describe(entry) {
     const presence = entry.status === "accepted" ? getPresence?.(entry.otherId) : null;
     const region = presence?.regionId ? getRegion(presence.regionId) : null;
@@ -76,7 +76,8 @@ export function createFriendRoutes({ auth, store, roomRegistry, getPresence, get
     if (!otherId) return err(400, "bad_request", "userId is required.", cors);
 
     if (p === "/friends/respond") {
-      const res = await store.respondFriendRequest(user.id, otherId, body.value?.accept === true);
+      if (typeof body.value.accept !== "boolean") return err(400,"bad_request","Invalid JSON body.",cors);
+      const res = await store.respondFriendRequest(user.id, otherId, body.value.accept);
       if (!res.ok) return err(409, res.code, res.message, cors);
       return json({ ok: true, status: res.status }, 200, cors);
     }
@@ -111,6 +112,7 @@ export function createFriendRoutes({ auth, store, roomRegistry, getPresence, get
         preferredRoomId: presence.roomId,
         spawnNearPlayerId: otherId,
         strictPreferredRoom: true,
+        queueAttached: Boolean(hasLobbyConnection?.(user.id)),
         notifyFn: (payload) => notifyLobbyPlayer?.(user.id, payload),
       });
       if (!res.ok) {

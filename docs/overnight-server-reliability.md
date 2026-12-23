@@ -439,3 +439,33 @@ coffee purchase, positive credit, negative debit, zero-cost item, consume,
 inventory overflow and exact replay all passed: 3 tests/162 assertions.
 Existing economy balance and original receipt fixtures also passed:
 9 tests/354 assertions. No real player wallet touched.
+
+### Phase 30: Bound detached HTTP/game queue intent and validate friend response
+
+HTTP /lobby/join and /friends/join could create a waiting queue entry before
+any lobby WebSocket existed, but the reconnect grace was assigned only when
+a lobby socket disconnected. Abandoning that request (notably from the game)
+could therefore leave an indefinite queue entry until capacity eventually
+opened. Use the existing 30-second detached reconnect grace for HTTP/game
+origin when no active lobby socket owns the queue. Authenticated status and
+same-intent HTTP retry renew the lease without changing FIFO position,
+enqueuedAt or strict friend target; live lobby socket attaches/replays and
+clears the lease. Ordinary active game disconnect refreshes grace only if
+no live lobby socket is already attached (normal transition race). Expired
+intents are removed before ticket allocation; existing ticket TTL and
+explicit cancel behavior remain unchanged. No API shape change.
+
+Also require actual boolean `accept` in /friends/respond. A malformed
+object/array/number had been interpreted as false and discarded a real
+pending invitation. Return existing bad_request before mutation; genuine
+true/false remain accept/reject.
+
+Actual local disposable two-room WS fixtures verified full friend's target
+queue from an active different room, game close→lobby resume and race with
+lobby already attached, HTTP status and repeated POST renewal,
+abandoned deadline, explicit cancel, and malformed/true/false friend
+responses. HTTP-only abandonment could not become a ticket. Existing
+reconnect tests passed, 3/56 assertions, and existing friend-ticket/fairness
+tests passed separately, 7/57. This completes the requested server review
+scope; preserve strict authored map-health gates in requestJoin/consume
+during combined merge.
