@@ -1,6 +1,7 @@
 import { freezeEditorStaticMatrices } from "./editor-static-matrices.js";
 import { registerStaticCoastline } from "../shared/coastline-index.js";
 import { editorPreviewSampleMap } from "./editor-preview-map.js";
+import { registerEditorTerrainUpload } from "./editor-terrain-upload.js";
 import { buildGameplayTerrainChunks } from "./terrain-render-chunks.js";
 import { addWaterContacts } from "../buildings3d/water-contact.js";
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
@@ -765,9 +766,7 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
 export function buildIslandTerrain(map = null, roadFootprints = null, {
-  editorTerrainChunks = false,
-  editorStaticMatrices = false,
-  gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight,
+  editorTerrainChunks = false, editorStaticMatrices = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight, editorPartialTerrainUploads = true,
 } = {}) {
   // This map has been finalized before gameplay boot. Register before the
   // expensive cap tessellation and road build, not after it. The editor
@@ -777,6 +776,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     registerStaticRoadLayout(map);
   }
   const freezeLocked = editorTerrainChunks && editorStaticMatrices;
+  const partialTerrainUploads=editorTerrainChunks&&editorPartialTerrainUploads&&
+    !new URLSearchParams(globalThis.location?.search??"").has("editorFullTerrainUpload");
   const root = new THREE.Group();
   root.name = "IslandTerrain";
 
@@ -1309,6 +1310,9 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     // Reuse one copied, registered sample view across the cap, uncut grass
     // and islets. Never register the editor's mutable terrain/rings.
     const sampleMap = editorTerrainChunks ? editorPreviewSampleMap(nextMap) : nextMap;
+    if(partialTerrainUploads)for(const geometry of [gradedCap.geometry,originalGrass,isletGradedCap?.geometry]){
+      if(geometry)registerEditorTerrainUpload(geometry);
+    }
     const updated = updateGradedCapHeights(gradedCap.geometry, sampleMap, bounds);
     if (originalGrass && originalGrass !== gradedCap.geometry) {
       updateGradedCapHeights(originalGrass, sampleMap, bounds);
