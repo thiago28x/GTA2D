@@ -344,6 +344,37 @@ export function createMountedLightRig(vehicle, spec, { glowTex, beamTex, glowLay
   };
 }
 
+// Light meshes are attached to vehicle bodies but do not belong to their
+// model/resource owner. Release them on an interest exit or a model swap,
+// before any vehicle-model disposal walks the hierarchy. Beam/glow textures
+// live on NightLighting; Sprite geometry is shared internally by Three.
+export function disposeVehicleLightRig(entry) {
+  if (!entry || entry.disposed) return;
+  entry.disposed = true;
+  entry.sirenRig?.dispose();
+  const geometries = new Set(), materials = new Set();
+  for (const name of ["lensMat","brakeMat","reverseMat","indicatorMat","beamMat","poolMat","tailGlowMat","headGlowMat"]) {
+    if (entry[name]) materials.add(entry[name]);
+  }
+  const visited = new Set();
+  for (const root of [entry.rig, entry.bodyRig]) {
+    root?.traverse(node => {
+      if (visited.has(node)) return;
+      visited.add(node);
+      if (node.isMesh && node.geometry) geometries.add(node.geometry);
+      if (node.isMesh || node.isSprite) {
+        for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+          if (mat && !mat.userData?.shared) materials.add(mat);
+        }
+      }
+    });
+  }
+  entry.bodyRig?.removeFromParent();
+  entry.rig?.removeFromParent();
+  for (const geo of geometries) geo.dispose();
+  for (const mat of materials) if (!mat.userData?.shared) mat.dispose();
+}
+
 export class NightLighting {
   constructor(scene, map = null, cullables = []) {
     this.scene = scene;
@@ -679,18 +710,15 @@ export class NightLighting {
     };
   }
 
-  _rigFor(vehicle) {
+  _rigFor(vehicle, create = true) {
     if (!vehicle?.group) return null;
     const key = vehicle.id || vehicle.group.uuid;
     let entry = this.carRigs.get(key);
-    if (entry && entry.group !== vehicle.group) {
-      entry.sirenRig?.dispose();
-      entry.rig.removeFromParent();
-      entry.bodyRig?.removeFromParent();
-      this.carRigs.delete(key);
+    if (entry && (entry.group !== vehicle.group || entry.disposed)) {
+      entry.release();
       entry = null;
     }
-    if (!entry) {
+    if (!entry && create) {
       const spec = BIKE_LIGHT_RIGS[vehicle.carId] ?? MOUNTED_LIGHT_RIGS[vehicle.carId];
       entry = spec
         ? createMountedLightRig(vehicle, spec, { glowTex: this.glowTex, beamTex: this.beamTex })
@@ -702,7 +730,14 @@ export class NightLighting {
           glowLayer: 1,
         });
       }
-      this.carRigs.set(key, entry);
+      const owned = entry;
+      owned.release = () => {
+        if (this.carRigs.get(key) === owned) this.carRigs.delete(key);
+        if (vehicle._disposeLightRig === owned.release) vehicle._disposeLightRig = null;
+        disposeVehicleLightRig(owned);
+      };
+      vehicle._disposeLightRig = owned.release;
+      this.carRigs.set(key, owned);
     }
     return entry;
   }
@@ -907,9 +942,10 @@ export class NightLighting {
       const key = vehicle.id || vehicle.group?.uuid;
       if (key) seen.add(key);
       const distToPlayer = player ? Math.hypot(vehicle.x - player.x, vehicle.z - player.z) : 0;
-      const entry = this._rigFor(vehicle);
+      const near = distToPlayer <= 85 || vehicle === activeVehicle;
+      const entry = this._rigFor(vehicle, near);
       if (!entry) return;
-      if (distToPlayer > 85 && vehicle !== activeVehicle) {
+      if (!near) {
         entry.rig.visible = false;
         if (entry.bodyRig) entry.bodyRig.visible = false;
         entry.sirenRig?.update(false, this.time);
@@ -964,12 +1000,7 @@ export class NightLighting {
 
     // Drop rigs for vehicles that left the world (recycled traffic).
     for (const [key, entry] of this.carRigs.entries()) {
-      if (!seen.has(key)) {
-        entry.sirenRig?.dispose();
-        entry.rig.removeFromParent();
-        entry.bodyRig?.removeFromParent();
-        this.carRigs.delete(key);
-      }
+      if (!seen.has(key)) entry.release();
     }
 
     // Pool real red/blue point lights onto the nearest active police sirens.

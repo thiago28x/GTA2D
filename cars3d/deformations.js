@@ -552,6 +552,10 @@ function buildCarHoodRig(metrics) {
     slopeAngle,
     flushStockHood,
     dispose() {
+      // These geometry/material allocations are owned by this deformation,
+      // not the vehicle model. Detach before the model's own disposal walk.
+      engineBay.removeFromParent();
+      hoodPivot.removeFromParent();
       engineBay.traverse((obj) => {
         if (obj.isMesh) obj.geometry?.dispose();
       });
@@ -633,7 +637,9 @@ export function attachVehicleDeformation(entry, scene) {
     resting: false,
   };
 
+  let disposed = false;
   function reset() {
+    if (disposed) return;
     if (rig) {
       if (rig.hoodPivot.parent !== rig.targetBodyGroup) {
         rig.hoodPivot.removeFromParent();
@@ -764,6 +770,7 @@ export function attachVehicleDeformation(entry, scene) {
   }
 
   function onImpact(impactSpeed, { nx = -1, nz = 0, frontFactor = 1, forceDetach = false } = {}) {
+    if (disposed) return null;
     state.lastImpactSpeed = impactSpeed;
     let changed = false;
 
@@ -883,6 +890,7 @@ export function attachVehicleDeformation(entry, scene) {
   }
 
   function update(dt) {
+    if (disposed) return;
     if (state.impactCooldown > 0) {
       state.impactCooldown = Math.max(0, state.impactCooldown - dt);
     }
@@ -995,7 +1003,11 @@ export function attachVehicleDeformation(entry, scene) {
       };
     },
     dispose() {
+      if (disposed) return;
+      // Rejoin detached model-owned doors before their owner's traversal;
+      // remove the separately owned hood/bay before disposing their buffers.
       reset();
+      disposed = true;
       rig?.dispose();
     },
   };

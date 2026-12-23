@@ -202,6 +202,15 @@ export class DrivableVehicle {
     this.deformation.update(dt);
   }
 
+  disposeDeformation(model = null) {
+    // A closeup replacement must only release a controller that used that
+    // model. Base-model controllers can remain live through other cleanup.
+    if (model && this.detailed !== model) return;
+    this.deformation?.dispose();
+    this.deformation = null;
+    this.detailed = null;
+  }
+
   // Tank turret: world-space heading, traversed at a limited rate toward
   // the target (mouse aim locally, snapshot target remotely).
   updateTurret(dt) {
@@ -415,9 +424,13 @@ export class DrivableVehicle {
   }
 
   dispose() {
+    this.disposeDeformation();
+    this._disposeLightRig?.();
     this.yachtWake?.dispose();
     this.yachtWake = null;
-    if (this._disposeModel) this._disposeModel();
+    const releaseModel = this._disposeModel;
+    this._disposeModel = null;
+    releaseModel?.();
   }
 }
 
@@ -494,9 +507,5 @@ export class PlayerCar extends DrivableVehicle {
     return canMoveTo(x, z, colliders, this.spec.radius);
   }
 
-  dispose() {
-    this.deformation?.dispose();
-    this.deformation = null;
-    this._disposeModel?.();
-  }
+
 }

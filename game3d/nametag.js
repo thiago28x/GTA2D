@@ -28,6 +28,45 @@ export function isObjectVisible(obj) {
   return true;
 }
 
+// A detached Three group can retain its own child/parent chain, but has
+// no rendered position. Don't project its old transform to a DOM overlay.
+export function isNameTagVisible(anchor) {
+  for (let cur = anchor; cur; cur = cur.parent) {
+    if (!cur.visible) return false;
+    if (cur.isScene) return true;
+  }
+  return false;
+}
+
+export function syncNamedNpcNameTags(tags, bodies, entries, makeTag = createNameTag) {
+  const seen = new Set();
+  for (const body of bodies) {
+    const group = entries.get(body.id)?.built?.group;
+    if (!group) continue;
+    seen.add(body.id);
+    const prior = tags.get(body.id);
+    if (prior?.parent === group) continue;
+    if (prior) {
+      prior.userData.dispose?.();
+      prior.removeFromParent();
+    }
+    const tag = makeTag(body.name, {
+      y: 2.05, color: body.tier === 2 ? "#ffd166" : "#a7f3ea", maxDist: 16,
+    });
+    group.add(tag);
+    tags.set(body.id, tag);
+  }
+  // A hidden story passenger/cinematic actor can disappear completely from
+  // NpcRenderer and later return with a new root. Remove old overlay entries,
+  // not merely their 3D body, so the next sync recreates exactly one tag.
+  for (const [id, tag] of tags) {
+    if (seen.has(id)) continue;
+    tag.userData.dispose?.();
+    tag.removeFromParent();
+    tags.delete(id);
+  }
+}
+
 /**
  * Floating username tag rendered as a crisp HTML overlay element anchored to a THREE.Object3D.
  * Returns the anchor THREE.Object3D; call .userData.dispose() to remove the DOM element.
@@ -77,7 +116,7 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
   const anchor = new THREE.Object3D();
   anchor.position.y = y;
 
-  const entry = { anchor, el, maxDist };
+  const entry = { anchor, el, maxDist, lastX: NaN, lastY: NaN };
   activeTags.add(entry);
 
   anchor.userData.setLevelTitle = renderLevel;
@@ -101,8 +140,9 @@ export function updateNameTags(camera, origin = null) {
   const w = window.innerWidth;
   const h = window.innerHeight;
 
-  for (const { anchor, el, maxDist } of activeTags) {
-    if (!anchor.parent || !isObjectVisible(anchor)) {
+  for (const entry of activeTags) {
+    const { anchor, el, maxDist } = entry;
+    if (!isNameTagVisible(anchor)) {
       if (el.style.display !== "none") el.style.display = "none";
       continue;
     }
@@ -125,6 +165,10 @@ export function updateNameTags(camera, origin = null) {
     const y = Math.round((-_tmpVec.y * 0.5 + 0.5) * h);
 
     if (el.style.display !== "block") el.style.display = "block";
-    el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    if (x !== entry.lastX || y !== entry.lastY) {
+      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+      entry.lastX = x;
+      entry.lastY = y;
+    }
   }
 }

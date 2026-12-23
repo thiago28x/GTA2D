@@ -1,0 +1,132 @@
+import { expect, mock, test } from "bun:test";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
+
+mock.module("three", () => THREE);
+const noop = () => {};
+if (typeof globalThis.Image === "undefined") globalThis.Image = class { set src(_v) {} };
+if (typeof globalThis.document === "undefined") {
+  const ctx = new Proxy({
+    createRadialGradient: () => ({ addColorStop: noop }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createImageData: (w,h) => ({ data:new Uint8ClampedArray(w*h*4),width:w,height:h }),
+    getImageData: (_x,_y,w,h) => ({ data:new Uint8ClampedArray(w*h*4),width:w,height:h }),
+    measureText: s => ({ width:String(s).length * 8 }),
+  }, { get: (target,prop) => target[prop] ?? noop });
+  globalThis.document = { createElement:()=>({ width:0,height:0,getContext:()=>ctx }) };
+}
+
+const { DrivableVehicle } = await import("../../game3d/car.js");
+const { VehicleCloseups } = await import("../../game3d/vehicle-closeups.js");
+const { NightLighting, createMountedLightRig, disposeVehicleLightRig, MOUNTED_LIGHT_RIGS } = await import("../../game3d/night-lights.js");
+
+function countDisposed(resource) {
+  let count=0;
+  resource.addEventListener("dispose",()=>count++);
+  return () => count;
+}
+const hit = (vehicle,scene) => vehicle.triggerImpactDeformation(20,scene,{nx:-1,nz:0,frontFactor:1,forceDetach:true});
+
+test("real ordinary vehicle disposal clears scene-detached hood and doors exactly once", () => {
+  const scene = new THREE.Scene();
+  const vehicle = new DrivableVehicle({ carId:"tanCompactSedan" });
+  scene.add(vehicle.group);
+  hit(vehicle,scene);
+  const deformation=vehicle.deformation;
+  expect(deformation.getState().hoodStatus).toBe("detached");
+  const hood=scene.getObjectByName("DeformableHoodPivot");
+  expect(hood.parent).toBe(scene);
+  const hoodDisposals=countDisposed(hood.children[0].geometry);
+  const detached=vehicle.doors.filter(door=>door.damageStatus==="detached");
+  expect(detached.length).toBeGreaterThan(0);
+  for (const door of detached) expect(door.group.parent).toBe(scene);
+  vehicle.dispose();
+  vehicle.dispose();
+  expect(vehicle.deformation).toBeNull();
+  expect(scene.getObjectByName("DeformableHoodPivot")).toBeUndefined();
+  expect(scene.getObjectByName("EngineBay")).toBeUndefined();
+  expect(hoodDisposals()).toBe(1);
+  for (const door of detached) expect(door.group.parent).not.toBe(scene);
+  expect(deformation.onImpact(20,{forceDetach:true})).toBeNull();
+});
+
+test("model LOD change releases the old deformation before disposing a closeup and can attach to the current model again", () => {
+  const scene = new THREE.Scene();
+  const vehicle = new DrivableVehicle({ carId:"redHatchback" });
+  scene.add(vehicle.group);
+  const closeups = new VehicleCloseups();
+  hit(vehicle,scene);
+  const oldHood = scene.getObjectByName("DeformableHoodPivot");
+  expect(oldHood.parent).toBe(scene);
+  expect(closeups.add(vehicle)).toBe(true);
+  expect(vehicle.deformation).toBeNull();
+  expect(oldHood.parent).toBeNull();
+  const model = vehicle.closeupModel;
+  hit(vehicle,scene);
+  expect(vehicle.detailed).toBe(model);
+  const hdHood=scene.getObjectByName("DeformableHoodPivot");
+  expect(hdHood.parent).toBe(scene);
+  const disposer=countDisposed(hdHood.children[0].geometry);
+  closeups.remove(vehicle);
+  expect(vehicle.closeupModel).toBeUndefined();
+  expect(vehicle.deformation).toBeNull();
+  expect(vehicle.detailed).toBeNull();
+  expect(hdHood.parent).toBeNull();
+  expect(disposer()).toBe(1);
+  hit(vehicle,scene);
+  expect(vehicle.deformation.getState().hoodStatus).toBe("detached");
+  expect(scene.getObjectByName("DeformableHoodPivot")).not.toBe(hdHood);
+  vehicle.dispose();
+});
+
+test("night light interest eviction and vehicle teardown release private rig buffers, not shared textures", () => {
+  const scene = new THREE.Scene();
+  const vehicle = new DrivableVehicle({carId:"tanCompactSedan",id:"test"});
+  scene.add(vehicle.group);
+  const lights = new NightLighting(scene);
+  const player = {x:0,z:0,isInVehicle:false};
+  const step = vehicles => lights.update(.016,{worldTime:.1,player,vehicles});
+  const texDisposals=countDisposed(lights.glowTex);
+  vehicle.x=90;
+  step([vehicle]);
+  expect(lights.carRigs.size).toBe(0);
+  vehicle.x=1;
+  step([vehicle]);
+  const entry = lights.carRigs.get("test");
+  const mesh = entry.bodyRig.children.find(node=>node.isMesh);
+  const geoDisposals=countDisposed(mesh.geometry), matDisposals=countDisposed(mesh.material);
+  step([]);
+  expect(lights.carRigs.size).toBe(0);
+  expect(entry.rig.parent).toBeNull();
+  expect(entry.bodyRig.parent).toBeNull();
+  expect(geoDisposals()).toBe(1);
+  expect(matDisposals()).toBe(1);
+  expect(texDisposals()).toBe(0);
+  step([vehicle]);
+  const next = lights.carRigs.get("test");
+  expect(next).not.toBe(entry);
+  const nextMesh=next.bodyRig.children.find(node=>node.isMesh);
+  const nextDisposals=countDisposed(nextMesh.geometry);
+  vehicle.dispose();
+  vehicle.dispose();
+  expect(lights.carRigs.size).toBe(0);
+  expect(nextDisposals()).toBe(1);
+  expect(texDisposals()).toBe(0);
+});
+
+test("mounted billboard rig does not dispose Three's shared Sprite geometry or shared glow texture", () => {
+  const glowTex = new THREE.Texture(), beamTex=new THREE.Texture();
+  const rigRoot = new THREE.Group(), bodyGroup = new THREE.Group();
+  rigRoot.add(bodyGroup);
+  const spec = Object.values(MOUNTED_LIGHT_RIGS).find(candidate=>candidate.billboard);
+  expect(spec).toBeDefined();
+  const entry = createMountedLightRig({group:rigRoot,bodyGroup,halfD:2},spec,{glowTex,beamTex});
+  const sprite=entry.bodyRig.children.find(node=>node.isSprite);
+  expect(sprite).toBeDefined();
+  const geometryDisposals=countDisposed(sprite.geometry), textureDisposals=countDisposed(glowTex);
+  const materialDisposals=countDisposed(sprite.material);
+  disposeVehicleLightRig(entry);
+  disposeVehicleLightRig(entry);
+  expect(geometryDisposals()).toBe(0);
+  expect(textureDisposals()).toBe(0);
+  expect(materialDisposals()).toBe(1);
+});
