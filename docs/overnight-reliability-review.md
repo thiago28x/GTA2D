@@ -218,3 +218,8 @@ a transform rather than changing layout width every frame.
 
 - `menu-keys.js` now routes E/Q/Escape and feedback once to the topmost open menu. Q no longer slips through an open non-cycling menu into a bar action, and the chosen layer keeps its own sound behavior when a new layer is inserted. Modified/composing/default-handled keys do not trigger gameplay shortcuts. Pausing releases the horn and held aim-fire along with movement.
 - 5 focused checks / 37 assertions, including repeating Q, input fields, unsupported topmost actions, ordering and passive overlay sound. No new key bindings or UI copy.
+
+### 12. Footprints used by layout without importing layout
+
+- Pure lot and building dimensions, authored asset footprint lookup and sign defaults now live in `shared/building-footprints.js`. `shared/island-layout.js` is 1461 → 920 lines and still re-exports the original API for editor and other callers. Road furniture gets size data without evaluating room/layout construction. The game's reachable static import graph has **no cycles** after eliminating the original world-layout SCC.
+- Direct comparison to the prior tree: 1,148 preset/generated footprint cases, full road layout including junctions and furniture, and 2,800 collider/anchor/parked-vehicle records equal across all 10 authored islands. 8 focused existing checks / 90 assertions and a 487-module browser-target build. This is a module boundary, not a claim of faster gameplay.

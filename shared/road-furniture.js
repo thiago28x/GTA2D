@@ -1,4 +1,4 @@
-import { getAssetApproxSize } from "./island-layout.js";
+import { getAssetApproxSize } from "./building-footprints.js";
 import {
   isOnLandOrBridge,
   bridgeHeight,
