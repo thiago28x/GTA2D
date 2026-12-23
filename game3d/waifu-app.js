@@ -6,6 +6,7 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   let status=null, body=null, pane="inbox", current=null, locale="en", problem=null, loading=false;
   let hasLoaded=false, fetching=null, registration=null, pushLocal=false, initialized=false;
   const histories=new Map(), drafts=new Map(), pending=new Map(), versions=new Map();
+  let earnedContacts=[];
   const W=(key,vars)=>waifuText(locale,key,vars);
   const accountLanguage=()=>locale==="pt"?"pt-BR":locale || "en";
   const tz=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -26,7 +27,15 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   }
   const settings=fields=>api("settings",configBody(fields));
   const bar=text=>el("p","dockside-note",text);
-  const selected=()=>status?.threads?.find(x=>x.id===current);
+  const authorized=npc=>status?.enabled && status.threads.some(t=>t.id===npc);
+  const threads=()=>{
+    const confirmed=status?.threads??[];
+    const seen=new Set(confirmed.map(thread=>thread.id));
+    return [...confirmed,...earnedContacts.filter(contact=>!seen.has(contact.id)).map(contact=>({
+      ...contact,presetId:contact.bodyPreset,localOnly:true,
+    }))];
+  };
+  const selected=()=>threads().find(x=>x.id===current);
   function report(error) {
     problem=error?.name==="TimeoutError" || error instanceof TypeError ? "WAIFU_UNAVAILABLE" : error.message;
     render();
@@ -44,8 +53,13 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
           const fresh=next.threads.find(t=>t.unread && !t.muted && t.lastKind==="checkin" &&
             old.get(t.id)?.lastId!==t.lastId && (current!==t.id || !body));
           if (fresh) onAlert?.(fresh.id,W("alert"));
-          if (body && current && selected()?.lastId!==old.get(current)?.lastId && !pending.has(current))
+        }
+        if (body && current && authorized(current) && !pending.has(current)) {
+          const previous=prev?.threads?.find(t=>t.id===current);
+          if(!previous || previous.lastId!==selected().lastId) {
+            problem=null;
             void loadThread(current);
+          }
         }
         if (body && (!prev || JSON.stringify(prev)!==JSON.stringify(next))) render();
       } catch (error) {
@@ -57,6 +71,7 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
     return fetching;
   }
   async function loadThread(npc, older=false) {
+    if (!authorized(npc)) return;
     const last=histories.get(npc);
     const version=(versions.get(npc)??0)+1;
     versions.set(npc,version);
@@ -83,7 +98,7 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   }
   function enter(npc=null) {
     problem=null; current=npc; pane=npc?"thread":"inbox"; loading=false; render();
-    if (npc) void loadThread(npc);
+    if (authorized(npc)) void loadThread(npc);
   }
   async function action(work) {
     problem=null;
@@ -93,7 +108,7 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   }
   async function send() {
     const npc=current, text=(drafts.get(npc)??"").trim();
-    if (!npc || !text || pending.has(npc) || !status?.consent || !status.aiReady ||
+    if (!authorized(npc) || !text || pending.has(npc) || !status?.consent || !status.aiReady ||
         (!status.paid && status.remaining===0)) return;
     const prior=histories.get(npc)?.sendAttempt;
     const id=prior?.text===text ? prior.id : crypto.randomUUID();
@@ -229,8 +244,10 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
       }
     } else if (pane==="thread") {
       const thread=selected();
-      if (!thread) root.append(bar(W(status.threads.length?"WAIFU_CONTACT_LOCKED":"empty")));
-      else {
+      if (!thread) root.append(bar(W(threads().length?"WAIFU_CONTACT_LOCKED":"empty")));
+      else if(thread.localOnly) {
+        root.append(el("strong","",thread.name),bar(W("contactSync")),control("retry",()=>void refresh()));
+      } else {
         const header=el("div","dockside-from");
         const profile=el("div","");
         profile.append(el("strong","",thread.name),el("small","",W("fiction")));
@@ -277,9 +294,10 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
       }
     } else {
       plan(root);
-      if (!status.threads.length) root.append(bar(W("empty")));
+      const roster=threads();
+      if (!roster.length) root.append(bar(W("empty")));
       const list=el("div","dockside-list");
-      for (const thread of status.threads) {
+      for (const thread of roster) {
         const row=button("dockside-list-row","");
         row.append(portraitElement(thread,"npc-portrait-sm",null,()=>getPortrait?.(thread.presetId)),
           el("strong","dockside-row-copy",thread.name));
@@ -317,6 +335,12 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
     },
     unmount() {body=null;current=null;},
     get status(){return status;},
+    setContacts(contacts){earnedContacts=contacts;render();},
+    refreshContacts(){
+      if(status?.enabled===false)return;
+      if(fetching)void fetching.then(()=>refresh());
+      else void refresh();
+    },
     setLanguage(next){locale=next;render();},
   };
 }

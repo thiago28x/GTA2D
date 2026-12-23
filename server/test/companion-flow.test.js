@@ -4,7 +4,7 @@ import {startDisposablePostgres} from "./helpers/disposable-postgres.js";
 import {C2S,S2C,PROTOCOL_VERSION,VEHICLE_STATE} from "../../shared/protocol.js";
 import {extractGaragesFromMap} from "../../shared/vehicle-ownership.js";
 import {COMPANION_VENUES,companionProfile} from "../../shared/companions.js";
-import {INTERIOR_TYPES} from "../../shared/interiors.js";
+import {INTERIOR_TYPES,interiorRoom} from "../../shared/interiors.js";
 
 test("first ride earns a contact, then diner date charges for two and persists relationship",async()=>{
   const pg=await startDisposablePostgres();
@@ -30,8 +30,8 @@ test("first ride earns a contact, then diner date charges for two and persists r
     const room=srv.room,player=room.players.get(user.id);
     for(let i=0;i<40&&!player.npcs?.ready;i++)await Bun.sleep(25);
     expect(player.npcs?.ready).toBe(true);
-    const events=[],forward=player.sendFn;
-    player.sendFn=function(raw){const msg=JSON.parse(typeof raw==="string"?raw:new TextDecoder().decode(raw));if(msg.event==="companion"&&msg.stage)events.push(msg);forward(raw)};
+    const events=[],contactUpdates=[],forward=player.sendFn;
+    player.sendFn=function(raw){const msg=JSON.parse(typeof raw==="string"?raw:new TextDecoder().decode(raw));if(msg.event==="companion"&&msg.stage)events.push(msg);if(msg.type===S2C.NPC_STATE)contactUpdates.push(msg);forward(raw)};
     const last=()=>events.at(-1);
     room.getWorldTime=()=>.92;room.police.people.syncNightWorkers(true);
     const workers=room.police.people.npcs;
@@ -56,6 +56,7 @@ test("first ride earns a contact, then diner date charges for two and persists r
     expect(met.flags.companionRide).toBe(true);expect(met.trust).toBeGreaterThanOrEqual(8);
     await Promise.all(player.npcs.companionWrites.values());
     const durable=(await srv.store.sql`SELECT state,jsonb_typeof(state) AS kind FROM npc_relationships WHERE player_id=${player.id} AND npc_id=${profile.id}`)[0];
+    expect(contactUpdates.some(msg=>msg.companionSaved===profile.id && msg.contacts.some(c=>c.id===profile.id))).toBe(true);
     expect(durable.kind).toBe("object");
     expect((typeof durable.state==="string"?JSON.parse(durable.state):durable.state).flags.companionRide).toBe(true);
     const status=await fetch(srv.url+"/api/waifus/status",{headers:{Authorization:"Bearer "+token}});
@@ -90,5 +91,37 @@ test("first ride earns a contact, then diner date charges for two and persists r
     expect((typeof date.state==="string"?JSON.parse(date.state):date.state).flags.companionMemory).toBe("diner_date");
     const debits=await srv.store.sql`SELECT delta_money FROM economy_ledger WHERE player_id=${player.id} AND reason='companion_order_for_two'`;
     expect(debits).toHaveLength(1);
+
+    // A player who finishes the activity and uses the venue exit still
+    // completes the date; leaving before the activity is done does not.
+    action("party_date",{sessionId,value:"diner"});
+    expect(last()?.stage).toBe("arrived");
+    Object.assign(visit.position,{x:where.x,z:where.z});
+    await action("order",{sessionId,visitId,value:"coffee"});
+    expect(last()?.stage).toBe("ordered");
+    const secondActor=visit.cast.find(a=>a.companion);
+    Object.assign(visit.position,{x:secondActor.x,z:secondActor.z});
+    action("talk",{sessionId,visitId,value:profile.preferred});
+    action("activity",{sessionId,visitId,value:"coffee"});
+    room.companions.step(.05,Date.now()+4000);
+    expect(last()?.stage).toBe("finish");
+    const beforeExit=room.npcs.stateFor(player,profile.id);
+    const exit=interiorRoom("diner").exit;
+    Object.assign(visit.position,{x:exit.x,z:exit.z});
+    expect(room.handleInteriorExit(player.id,visitId).ok).toBe(true);
+    expect(last()?.reason).toBe("completed");
+    await Promise.all(player.npcs.companionWrites.values());
+    const afterExit=room.npcs.stateFor(player,profile.id);
+    expect(afterExit.trust).toBe(beforeExit.trust+4);
+    expect(afterExit.flags.companionLastOuting).not.toBe(beforeExit.flags.companionLastOuting);
+    expect((await srv.store.getNpcStates(player.id)).find(s=>s.npcId===profile.id)).toEqual(afterExit);
+    action("party_date",{sessionId,value:"diner"});
+    expect(room.handleInteriorEnter(player.id,door.doorId).ok).toBe(true);
+    expect(last()?.stage).toBe("arrived");
+    const unfinished=player.interior;
+    Object.assign(unfinished.position,{x:exit.x,z:exit.z});
+    expect(room.handleInteriorExit(player.id,unfinished.visitId).ok).toBe(true);
+    expect(last()?.reason).not.toBe("completed");
+    expect(room.npcs.stateFor(player,profile.id)).toEqual(afterExit);
   }finally{ws?.close();if(srv)await srv.stop();await pg.stop()}
 },20000);

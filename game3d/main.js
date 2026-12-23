@@ -1600,7 +1600,7 @@ function talkToNearestNpc() {
   return sent;
 }
 function openContacts() {
-  if (inWakeUpBroke && !missionState?.wakeUpBroke?.completed) return;
+  if (inWakeUpBroke && !missionState?.wakeUpBroke?.completed && !wakeContacts.some(c=>c.companion && c.met)) return;
   net.sendNpcAction("contacts");
   setSettingsOpen(true);
   const tab = document.getElementById("contactsTab");
@@ -1618,7 +1618,14 @@ function syncDocksidePhone(state) {
 
 function setWakeContacts(contacts) {
   wakeContacts = contacts;
-  npcUi.updateContacts(!inWakeUpBroke || missionState?.wakeUpBroke?.completed ? contacts : []);
+  const companions=contacts.filter(c=>c.companion && c.met);
+  const storyUnlocked=!inWakeUpBroke || !!missionState?.wakeUpBroke?.completed;
+  npcUi.updateContacts(storyUnlocked ? contacts : companions);
+  docksidePhone.setCompanionContacts(companions);
+  if(inWakeUpBroke){
+    const button=document.getElementById("contactsButton");
+    if(button)button.disabled=!storyUnlocked && !companions.length;
+  }
 }
 
 const storyCrossing = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiveViceKeyStory) && gameConfig.storyArrivalRegion
@@ -1666,12 +1673,7 @@ function applyMissionState(state, notify = false) {
   syncDocksidePhone(state);
   if (state?.respraySms) docksidePhone?.receiveText(state.respraySms);
   if (state?.taxiSms) docksidePhone?.receiveText(state.taxiSms);
-  if (inWakeUpBroke) {
-    const unlocked = Boolean(state?.wakeUpBroke?.completed);
-    const button = document.getElementById("contactsButton");
-    if (button) button.disabled = !unlocked;
-    if (unlocked) setWakeContacts(wakeContacts);
-  }
+  if (inWakeUpBroke) setWakeContacts(wakeContacts);
   missionMarker.update(state?.run);
   docksideLoader?.update(state?.run);
   if (Number.isFinite(state?.money) && state.money !== profileMoney) {
@@ -1785,6 +1787,7 @@ const net = new NetClient({
   },
   onNpcState(msg) {
     setWakeContacts(msg.contacts ?? []);
+    if(msg.companionSaved)docksidePhone.refreshWaifuContacts();
     if (msg.talk) {
       const { talk } = msg;
       if (pendingStreetTalk?.npcId === talk.npcId) {

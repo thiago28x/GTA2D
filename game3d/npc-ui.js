@@ -211,7 +211,17 @@ export class NpcUI {
       this.contactsList.append(empty);
       return;
     }
-    for (const contact of contacts) {
+    const companions=contacts.filter(contact=>contact.companion);
+    const ordered=[...companions,...contacts.filter(contact=>!contact.companion)];
+    const heading=key=>{
+      const label=document.createElement("h3");
+      label.className="dockside-list-caption";
+      label.textContent=waifuText(this.language?.(),key);
+      this.contactsList.append(label);
+    };
+    if(companions.length) heading("savedContacts");
+    for (const [index,contact] of ordered.entries()) {
+      if(companions.length && index===companions.length)heading("otherContacts");
       const card = document.createElement("article");
       card.className = "contact-card";
       card.append(portraitElement(contact, "npc-portrait-sm"));

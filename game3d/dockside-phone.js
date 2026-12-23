@@ -131,6 +131,8 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   };
   tabs.append(inboxTab, missionsTab, taxiTab, homesTab, showroomTab);
   let realEstate, waifuApp, waifuTarget=null, waifuMounted=false, wantWaifu=false, waifuAlertTimer;
+  let companionContacts=[];
+  const hasWaifus=()=>companionContacts.length>0 || waifuApp?.status?.enabled;
   let waifuAlertNpc=null, pendingWaifuNpc=null, waifuUnread=false;
   const waifuAlert=button("waifu-toast","");
   waifuAlert.hidden=true;
@@ -151,7 +153,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       const changed=waifuUnread!==unread || before?.enabled!==after.enabled;
       waifuUnread=unread;
       if (before?.enabled!==after.enabled) waifuOptions.onAvailability?.();
-      if (changed && tab==="inbox") {key="";render();}
+      if (changed && (tab==="inbox" || tab==="waifus")) {key="";render();}
     },
     onAlert(npc,message) {
       if (!canUse() || dialogueOpen() || !waifuOptions.canAlert() || stage!=="closed" || document.hidden) return;
@@ -281,10 +283,10 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   const dialogueOpen = () => document.body.classList.contains("npc-dialogue-open");
   function show() {
     if (!canUse() || dialogueOpen() || stage !== "closed") return;
-    goHome(state?.ready ? tab : waifuApp?.status?.enabled ? (tab==="homes"?"homes":"inbox") : "homes", [pill, mobilePhone].includes(document.activeElement));
+    goHome(state?.ready ? tab : hasWaifus() ? (tab==="homes"||tab==="waifus"?tab:"inbox") : "homes", [pill, mobilePhone].includes(document.activeElement));
   }
   function openWaifus(npc=null) {
-    if (!waifuApp || (waifuApp.status && !waifuApp.status.enabled) || !canUse() || dialogueOpen()) return false;
+    if ((!hasWaifus() && (!waifuApp || waifuApp.status?.enabled===false)) || !canUse() || dialogueOpen()) return false;
     waifuTarget=typeof npc==="string" && npc.length<=240 ? npc : null;waifuAlert.hidden=true;
     if (waifuMounted) {waifuMounted=false;waifuApp.unmount();}
     goHome("waifus",true);
@@ -324,7 +326,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     accept(offer);
   }
   function refreshTabs() {
-    inboxTab.hidden = !state?.ready && !waifuApp?.status?.enabled;
+    inboxTab.hidden = !state?.ready && !hasWaifus();
     missionsTab.hidden = !state?.ready;
     taxiTab.hidden = !state?.ready || !state.taxiJobs;
     tabs.classList.toggle("has-taxi-jobs", !taxiTab.hidden);
@@ -340,14 +342,35 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       refreshTabs();
       return;
     }
-    const waifusOpen=stage==="menu" && tab==="waifus" && waifuApp;
+    const waifusOpen=stage==="menu" && tab==="waifus";
     if (waifusOpen) {
-      if (waifuMounted) {title.textContent=waifuText(locale,"inbox");refreshTabs();return;}
+      const textEnabled=waifuApp?.status?.enabled;
+      const waifuTitle=waifuText(locale,textEnabled?"inbox":"savedContacts");
+      if (waifuMounted && textEnabled) {title.textContent=waifuTitle;refreshTabs();return;}
+      if (waifuMounted) {waifuMounted=false;waifuApp?.unmount();}
       realEstate?.unmount();
-      panel.dataset.app="waifus";kicker.textContent="VICE MOBILE";title.textContent=waifuText(locale,"inbox");
+      panel.dataset.app="waifus";kicker.textContent="VICE MOBILE";title.textContent=waifuTitle;
       tabs.hidden=false;refreshTabs();inboxTab.setAttribute("aria-pressed","true");
       missionsTab.setAttribute("aria-pressed","false");taxiTab.setAttribute("aria-pressed","false");homesTab.setAttribute("aria-pressed","false");
-      body.scrollTo(0,0);waifuMounted=true;waifuApp.mount(body,waifuTarget);return;
+      if (textEnabled) {
+        body.scrollTo(0,0);waifuMounted=true;waifuApp.mount(body,waifuTarget);
+      } else {
+        // Gameplay contacts come from NPC_STATE, even in solo and when AI
+        // texting is off or its separate endpoint is still loading.
+        const list=el("div","dockside-list");
+        for (const contact of companionContacts) {
+          const card=el("div","dockside-from");
+          const hearts=Math.min(5,Math.max(0,Math.round(Number(contact.hearts)||0)));
+          const details=el("div","");
+          const rating=el("small","","♥".repeat(hearts)+"♡".repeat(5-hearts));
+          rating.setAttribute("aria-label",waifuText(locale,"hearts",{n:hearts}));
+          details.append(el("strong","",contact.name),rating);
+          card.append(portrait(contact.name,contact.portrait),details);
+          list.append(card);
+        }
+        body.replaceChildren(el("p","dockside-note",waifuText(locale,"savedOnly")),list);
+      }
+      return;
     }
     if (waifuMounted) {waifuMounted=false;waifuApp?.unmount();}
     realEstate?.unmount();
@@ -438,9 +461,9 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       : sortMissionsForList(catalog().filter((item) => !!item.taxiJob === (tab === "taxi")), run);
     const caption = el("p", "dockside-list-caption", ui(tab === "inbox" ? "INBOX" : tab === "taxi" ? "TAXI DISPATCH" : "MISSION LOG"));
     body.append(caption);
-    if (tab==="inbox" && waifuApp?.status?.enabled) {
-      const unread=waifuApp.status.threads.some(t=>t.unread&&!t.muted);
-      body.append(row(waifuText(locale,"waifus"),waifuText(locale,"inbox"),unread?waifuText(locale,"new"):"",null,()=>openWaifus(),unread));
+    if (tab==="inbox" && hasWaifus()) {
+      const unread=waifuApp?.status?.threads?.some(t=>t.unread&&!t.muted);
+      body.append(row(waifuText(locale,"waifus"),waifuText(locale,waifuApp?.status?.enabled?"inbox":"savedContacts"),unread?waifuText(locale,"new"):"",null,()=>openWaifus(),unread));
     }
     if (tab === "taxi" && state?.taxiJobs) {
       body.append(el("div", "dockside-thread", ui(state.taxiJobs.onShift ? "On shift" : "Off shift")));
@@ -608,6 +631,12 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   return {
     show, close, closeForDialogue, confirmMenu, openWaifus,
     get waifusEnabled() { return Boolean(waifuApp?.status?.enabled); },
+    setCompanionContacts(contacts) {
+      companionContacts=contacts;
+      waifuApp?.setContacts(contacts);
+      if (tab==="inbox" || tab==="waifus") {key="";render();}
+    },
+    refreshWaifuContacts:()=>waifuApp?.refreshContacts(),
     refreshProperties: () => realEstate?.refreshStatus(),
     get isOpen() { return stage !== "closed"; },
     receiveText,

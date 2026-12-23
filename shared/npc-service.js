@@ -158,7 +158,13 @@ export class NpcService {
     player.npcs.states.set(profile.id,state);
     const writes=player.npcs.companionWrites;
     const write=(writes.get(profile.id) ?? Promise.resolve())
-      .then(()=>this.store?.saveNpcState?.(player.id,state))
+      .then(async()=>{
+        await this.store?.saveNpcState?.(player.id,state);
+        // The phone may open on the first, optimistic Contacts update.
+        // Let it retry authorized history once the earned contact is durable.
+        if(!before.flags?.companionRide && this.store?.saveNpcState)
+          this.publish(player,{companionSaved:profile.id});
+      })
       .catch(error=>console.warn("[companions] Could not save outing:",error.message));
     writes.set(profile.id,write);
     write.finally(()=>{ if(writes.get(profile.id)===write) writes.delete(profile.id); });
