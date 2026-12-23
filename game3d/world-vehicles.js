@@ -265,8 +265,6 @@ export class WorldVehiclesManager {
       const v = this.list[i];
       if (v.netId === localDrivenNetId) continue;
 
-      const prevX = v.x;
-      const prevZ = v.z;
       const prevAlt = v.altitude || 0;
       const prevFall = v.fallAngle || 0;
       const prevBounce = v.bounceY || 0;
@@ -294,7 +292,13 @@ export class WorldVehiclesManager {
         v.updateSinking(dt);
       } else if (
         dt > 0.0001 &&
-        (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 ||
+        // Compare to the rendered pose, rather than only this frame's
+        // delta: a parked correction can change yaw or accumulate subpixel
+        // translation without changing net state. Crush/repair snapshots
+        // can also change body height while the car remains stationary.
+        (Math.hypot(v.x - v.group.position.x, v.z - v.group.position.z) > 0.0005 ||
+          Math.abs(shortestAngleDiff(v.group.rotation.y, v.heading)) > 0.0005 ||
+          (v.bodyGroup && v.bodyGroup.scale.y !== (v.crushed ? 0.45 : 1)) ||
           Math.abs((v.altitude || 0) - prevAlt) > 0.0005 ||
           Math.abs((v.fallAngle || 0) - prevFall) > 0.001 ||
           Math.abs((v.bounceY || 0) - prevBounce) > 0.001)

@@ -94,3 +94,7 @@ Two focused tests passed across all ten actual maps: 23 indexed rings, 28,383 ex
 | Mangrove Bay | 209 | 12.20 / 4.48 | .15ms | 566.87 / 576.17ms | 569.58 / 560.69ms | 3300.73 / 3092.91ms |
 
 These are CPU-only microbenchmarks, not real frame/GPU/server performance. The improvement is strongest on VP1; Mangrove's terrain-only loop was approximately 1.6% slower in this run, while full yacht steps were faster. Never infer FPS from these timings.
+
+## Phase 10 — stationary remote vehicle mesh correction (fixed)
+
+The snapshot interpolator could update a parked/coasting/wrecked vehicle's heading or crushed/repaired body shape without ever calling its visual transform, because the frame loop only recognized translation, altitude, fall or bounce changes. The visual condition now compares XZ and yaw with the **last actually rendered mesh**, so sub-threshold interpolation cannot accumulate invisible drift, and recognizes body crush/repair state. A truly unchanged parked vehicle keeps the existing cheap path. Local prediction, network state and physics remain unchanged. Two draw-free tests with WorldVehiclesManager and real Three groups: parked/coasting/wrecked yaw, crush/restore, accumulated sub-threshold interpolation and no local-player duplication (22 assertions).
