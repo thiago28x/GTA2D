@@ -1,5 +1,5 @@
 import {expect,test} from "bun:test";
-import {HOLIDAY_2026,holiday2026Asset} from "../../shared/holiday-2026-catalog.js";
+import {HOLIDAY_2026,HOLIDAY_2026_SHOWROOM,holiday2026Asset} from "../../shared/holiday-2026-catalog.js";
 import {VEHICLE_SPECS} from "../../shared/vehicle-catalog.js";
 import {HOME_LISTINGS} from "../../shared/home-listings.js";
 import {NPC_PRESETS} from "../../npcs3d/presets.js";
@@ -28,9 +28,33 @@ test("seasonal mesh studio is available on dev but not published as a production
     expect(res.status).toBe(200);expect(await res.text()).toContain("Christmas in Vice ’26");
     expect((await fetch(dev.url+"/holiday2026.html",{method:"POST"})).status).toBe(403);
     const showroom=await(await fetch(dev.url+"/showroom.html")).text();
-    expect(showroom).toContain('id="holidayReviewLink"');
+    expect(showroom).toContain('id="holidayRow"');
+    expect(showroom).not.toContain("holidayReviewLink");
   }finally{await dev.stop()}
   const prod=await createGameServer({...base,devMode:false});
   try{expect((await fetch(prod.url+"/holiday2026.html")).status).toBe(403)}
   finally{await prod.stop()}
+});
+
+test("production showroom exposes exactly seven seasonal previews and all required public assets",async()=>{
+  expect(HOLIDAY_2026_SHOWROOM.map(a=>a.kind)).toEqual(["car","car","car","car","dress","dress","dress"]);
+  const srv=await createGameServer({databaseUrl:"",host:"127.0.0.1",port:0,serveStatic:true,trafficCount:0,devMode:false});
+  try{
+    const html=await (await fetch(srv.url+"/showroom.html")).text();
+    expect(html).toContain('id="christmas"');
+    expect(html).not.toContain("holiday2026.html");
+    expect(html).toContain("Purchases are not open yet");
+    for(const item of HOLIDAY_2026_SHOWROOM){
+      const res=await fetch(srv.url+"/assets/showroom/"+item.id+".webp");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("image/webp");
+      expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+    }
+    for(const path of ["/game3d/holiday-showroom-preview.js","/game3d/holiday-2026-meshes.js","/cars3d/holiday-exotics.js","/cars3d/holiday-classics.js","/npcs3d/holiday-dresses.js"])
+      expect((await fetch(srv.url+path)).status).toBe(200);
+    const catalog=await (await fetch(srv.url+"/api/shop/showroom")).json();
+    for(const section of ["cars","homes","estates","cosmetics"])
+      expect(catalog[section].every(a=>!String(a.id).startsWith("xmas-"))).toBe(true);
+    expect((await fetch(srv.url+"/api/shop/checkout",{method:"POST",body:"{}"})).ok).toBe(false);
+  }finally{await srv.stop()}
 });

@@ -14,3 +14,6 @@ export const HOLIDAY_2026 = Object.freeze([
 ].map(Object.freeze));
 
 export function holiday2026Asset(id) { return HOLIDAY_2026.find(asset=>asset.id===id) ?? null; }
+
+// Public seasonal preview: homes are deliberately not included. No prices or purchase rights.
+export const HOLIDAY_2026_SHOWROOM = Object.freeze(HOLIDAY_2026.filter(asset => asset.kind === "car" || asset.kind === "dress"));

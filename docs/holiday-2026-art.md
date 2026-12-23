@@ -1,6 +1,6 @@
 # Christmas in Vice ’26 — art prototypes
 
-**Review status:** mesh-only work on dev. Open `/holiday2026.html` on a running dev server (also linked from the Cars, Buildings, NPC and Showroom pages on dev). Select any of the ten models; orbit, zoom, switch day/dusk/night and compare 1px/2px/3px. The models are not sold, spawned, or otherwise connected to a live economy or event. Normal inventory, traffic, existing housing, story NPCs, and wardrobe remain unchanged.
+**Review status:** mesh-only work on dev. Open `/holiday2026.html` on a running dev server (also linked from the Cars, Buildings and NPC pages on dev). Select any of the ten models; orbit, zoom, switch day/dusk/night and compare 1px/2px/3px. The models are not sold, spawned, or otherwise connected to a live economy or event. Normal inventory, traffic, existing housing, story NPCs, and wardrobe remain unchanged.
 
 | Category | ID | Design |
 |---|---|---|
@@ -20,3 +20,6 @@ The canonical art review registry is `shared/holiday-2026-catalog.js`. `game3d/h
 ## Reproducible review
 
 Run `bun test server/test/holiday-2026.test.js` for the art-only catalog and dev route checks. Run `bun scripts/check-holiday-2026.mjs` with Chrome installed (or set `CHROME_BIN`) to build all ten through the same studio entry point, capture local day/rear/dusk screenshots, test pixel settings and the phone-sized layout, and write triangle counts. Set `HOLIDAY_REVIEW_OUT` to change the temporary evidence directory. Do not commit screenshots.
+
+## Public seasonal showroom
+The public `/showroom.html#christmas` shelf includes only the four cars and three partner outfits, with no dev-mode gate and no new purchase controls. The other three home prototypes remain in the internal art studio. Cards use lightweight, transparent WebP renders of the actual meshes; inspect opens a single on-demand, disposable 3D modal. Rebuild the checked-in product artwork with `bun scripts/render-holiday-showroom-art.mjs`. The presentation is a collection preview, not a claim that the items are already on sale. No HEAT price, checkout, event end date or entitlement is assigned until the backend design is agreed. Run `bun scripts/check-holiday-showroom.mjs` to exercise the public entry point in production mode, including all seven WebGL previews, the narrow horizontal shelf, language layouts, and screenshots.

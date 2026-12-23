@@ -1,5 +1,18 @@
 // Showroom UI in the same four entry languages; proper names remain unchanged.
 export const SHOWROOM_COPY={
+ holidayNav:["Christmas ’26","Natal ’26","Navidad ’26","Natale ’26"],
+ holidayKicker:["LIMITED SEASONAL COLLECTION · 2026","COLEÇÃO SAZONAL LIMITADA · 2026","COLECCIÓN DE TEMPORADA LIMITADA · 2026","COLLEZIONE STAGIONALE LIMITATA · 2026"],
+ holidayTitle:["Christmas in Vice.","Natal em Vice.","Navidad en Vice.","Natale a Vice."],
+ holidayLead:["Four collector cars. Three dazzling evening looks. A little holiday magic in the tropics.","Quatro carros de coleção. Três vestidos deslumbrantes. Um pouco de magia natalina nos trópicos.","Cuatro autos de colección. Tres looks de noche deslumbrantes. Un poco de magia navideña en el trópico.","Quattro auto da collezione. Tre abiti da sera scintillanti. Un po’ di magia natalizia ai tropici."],
+ holidayEdition:["HOLIDAY EDITION","EDIÇÃO DE NATAL","EDICIÓN NAVIDEÑA","EDIZIONE NATALIZIA"],
+ holidayPreview:["Collection preview · On sale soon","Prévia da coleção · Em breve à venda","Vista previa · Próximamente a la venta","Anteprima · Presto in vendita"],
+ holidayNote:["Enjoy a first look at the collection. Purchases are not open yet.","Confira a coleção em primeira mão. As compras ainda não estão disponíveis.","Descubre la colección antes que nadie. Las compras aún no están disponibles.","Scopri la collezione in anteprima. Gli acquisti non sono ancora disponibili."],
+ holidayCar:["COLLECTOR CAR","CARRO DE COLEÇÃO","AUTO DE COLECCIÓN","AUTO DA COLLEZIONE"],
+ holidayDress:["PARTNER OUTFIT","VESTIDO DA PARCEIRA","VESTIDO DE PAREJA","ABITO DELLA PARTNER"],
+ holidayPrevious:["Previous item","Item anterior","Artículo anterior","Articolo precedente"],
+ holidayNext:["Next item","Próximo item","Artículo siguiente","Articolo successivo"],
+ holidayRotateLeft:["Rotate left","Girar à esquerda","Girar a la izquierda","Ruota a sinistra"],
+ holidayRotateRight:["Rotate right","Girar à direita","Girar a la derecha","Ruota a destra"],
  doc:["Turbo Vice • Showroom","Turbo Vice • Vitrine","Turbo Vice • Exposición","Turbo Vice • Showroom"],
  cars:["Cars","Carros","Autos","Auto"],homes:["Homes","Imóveis","Viviendas","Case"],customs:["Customs","Customização","Personalización","Personalizzazione"],
  play:["Play free","Jogar grátis","Jugar gratis","Gioca gratis"],collection:["THE COLLECTION","A COLEÇÃO","LA COLECCIÓN","LA COLLEZIONE"],

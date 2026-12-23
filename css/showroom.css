@@ -6,3 +6,34 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 
 #walletAccount{font-size:12px;color:var(--muted);display:block;margin-top:4px}.wallet-account:empty{display:none}.card-media img{min-height:0}.checkout .account-note{font-weight:750;color:var(--ink);margin-top:8px}.notice{color:var(--muted);font-size:12px;margin-bottom:14px}
+
+/* Holidays in Vice: one shelf, seven keepsakes. No animation or WebGL on the shelf. */
+.holiday-nav{color:#f9d895}
+.holiday-promo{position:relative;isolation:isolate;margin-top:26px;padding:28px 20px 18px;border:1px solid #ba9256;border-radius:12px;background:radial-gradient(ellipse at 91% 0,#732b31 0,transparent 40%),radial-gradient(ellipse at 0 0,#245b43 0,transparent 65%),#132e29;box-shadow:0 8px 0 #0e1820;overflow:hidden}
+.holiday-lights{position:absolute;inset:0 0 auto;height:12px;background:repeating-linear-gradient(135deg,#df4549 0 13px,#fff0c6 13px 23px,#358965 23px 36px,#fff0c6 36px 46px);border-bottom:2px solid #d5a961}
+.holiday-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:17px;padding-inline:4px}
+.holiday-kicker{font-size:10px;letter-spacing:.16em;font-weight:900;color:#ffda92;margin-bottom:9px}.holiday-kicker>span:first-child{font-size:18px;line-height:0;color:#fff0bd}
+.holiday-heading h2{font-size:clamp(34px,4vw,53px);color:#fff3d0;text-shadow:3px 3px #8d3438;margin-bottom:9px}
+.holiday-heading p:not(.holiday-kicker){color:#dae9d8;font-size:13px}
+.holiday-seal{display:grid;place-items:center;flex-shrink:0;width:94px;height:94px;border:1px solid #e1c481;border-radius:50%;outline:1px dashed #e1c481;outline-offset:-6px;color:#ffdf96;background:#6a2832;transform:rotate(7deg);line-height:1;gap:2px;padding:8px}.holiday-seal span{font-size:21px}.holiday-seal strong{font-size:25px;font-weight:950}.holiday-seal small{font-size:7px;letter-spacing:.07em;text-align:center}
+.holiday-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;color:#f1d29a;font-size:11px;font-weight:800;letter-spacing:.03em}
+.holiday-scroll{display:flex;gap:6px}.holiday-scroll button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #bba66e;border-radius:5px;background:#2c4938;color:#ffedbd;font-size:27px;line-height:1}.holiday-scroll button:disabled{opacity:.35}
+.holiday-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(140px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-color:#d4af65 #1c3a30;scrollbar-width:thin;padding:2px 1px 12px;overscroll-behavior-inline:contain}
+.holiday-row:focus-visible{outline:2px solid #ffdf96;outline-offset:3px}
+.holiday-card{scroll-snap-align:start;min-width:0;display:flex;flex-direction:column;align-items:stretch;background:linear-gradient(150deg,#fff7dc,#e7d8b4);color:#2a312d;border:1px solid #c4a76e;border-radius:7px;padding:8px;gap:7px;box-shadow:0 3px 0 #091c17}
+.holiday-kind{align-self:start;font-size:9px;font-weight:900;letter-spacing:.045em;color:#803841;line-height:1.15}
+.holiday-art{padding:0;border:0;width:100%;aspect-ratio:1.05;background:radial-gradient(ellipse at 50% 48%,#fffdf4,#e7dabf 76%);border-radius:4px;overflow:hidden;display:grid;place-items:center}
+.holiday-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 3px #68543c36)}
+.holiday-card h3{font-size:14px;line-height:1.13;font-weight:900;min-height:2.26em}
+.holiday-inspect{margin-top:auto;min-height:44px;border:1px solid #285c43;border-radius:4px;background:#1c4f38;color:#fff6d7;font-size:11px;font-weight:850;padding:5px 3px}
+.holiday-inspect:hover{background:#337656}.holiday-note{font-size:11px;color:#d3e1cb;padding:2px 3px}.holiday-modal-note{color:var(--gold);margin-top:9px;font-size:13px}
+.modal .holiday-fallback,.modal .holiday-canvas{height:clamp(235px,48vh,400px);object-fit:contain;background:radial-gradient(ellipse,#6e6b57,#243e37);touch-action:none}.modal .holiday-fallback{padding:8px}
+@media(max-width:1050px){.holiday-row{grid-auto-columns:158px}}
+@media(max-width:620px){.holiday-promo{margin-top:20px;padding:24px 12px 13px}.holiday-heading{gap:9px;margin-bottom:9px}.holiday-heading h2{font-size:35px}.holiday-kicker{font-size:9px;letter-spacing:.085em}.holiday-seal{width:70px;height:70px;padding:5px}.holiday-seal strong{font-size:19px}.holiday-seal span{font-size:15px}.holiday-seal small{font-size:6px}.holiday-row{grid-auto-columns:152px;gap:10px}.holiday-toolbar{font-size:10px}.top nav{gap:2px}.top nav a{font-size:11px;padding-inline:3px}}
+
+.holiday-scroll:has(button:disabled):not(:has(button:enabled)){display:none}
+.holiday-modal-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px}
+.holiday-modal-controls .outline{min-width:44px;padding-inline:10px}
+.holiday-modal-controls .muted{margin:0;font-size:12px}
+.holiday-heading:after{content:"✦  ✧  ✦";position:absolute;top:24px;right:132px;color:#f4d58b70;font-size:15px;letter-spacing:.7em;pointer-events:none}
+@media(max-width:620px){.holiday-heading:after{display:none}}

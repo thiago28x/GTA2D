@@ -1,5 +1,6 @@
 import { API_URL, getToken } from "./auth.js";
 import { ENTRY_LOCALES, entryLanguage, entryUrl, translateEntryPage } from "../shared/entry-i18n.js";
+import { HOLIDAY_2026_SHOWROOM } from "../shared/holiday-2026-catalog.js";
 import { SHOWROOM_COPY } from "../shared/showroom-copy.js";
 
 const lang=entryLanguage(), locale=ENTRY_LOCALES[lang], col={en:0,pt:1,es:2,it:3}[lang]??0;
@@ -117,6 +118,54 @@ async function openCar(c){
   if(canvas.isConnected)canvas.replaceWith(fallback);
  }
 }
+// Independent of the account/catalog API: the seasonal collection is public
+// artwork only. A single WebGL context is created on demand inside the modal.
+const holidayImage=id=>imageDir+id+".webp";
+function showHolidayRow(){
+ const row=$("holidayRow");
+ row.replaceChildren(...HOLIDAY_2026_SHOWROOM.map(item=>{
+  const root=el("article","holiday-card");
+  const kind=t(item.kind==="car"?"holidayCar":"holidayDress");
+  const media=button("","holiday-art",()=>openHoliday(item));
+  media.setAttribute("aria-label",item.name+" – "+t("preview"));
+  media.append(art(holidayImage(item.id),item.name));
+  root.append(el("span","holiday-kind",kind),media,el("h3","",item.name),button(t("preview"),"holiday-inspect",()=>openHoliday(item)));
+  root.dataset.holidayId=item.id;
+  return root;
+ }));
+ const prev=$("holidayPrev"),next=$("holidayNext");
+ prev.setAttribute("aria-label",t("holidayPrevious"));next.setAttribute("aria-label",t("holidayNext"));
+ const update=()=>{prev.disabled=row.scrollLeft<=1;next.disabled=row.scrollLeft+row.clientWidth>=row.scrollWidth-1};
+ const scroll=direction=>row.scrollBy({left:direction*(row.firstElementChild.offsetWidth+12)*Math.max(1,Math.floor(row.clientWidth/row.firstElementChild.offsetWidth)),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+ prev.onclick=()=>scroll(-1);next.onclick=()=>scroll(1);
+ row.addEventListener("scroll",update,{passive:true});window.addEventListener("resize",update);update();
+}
+async function openHoliday(item){
+ disposePreview();const generation=previewGeneration;
+ $("previewTitle").textContent=item.name;
+ const fallback=art(holidayImage(item.id),item.name,"eager");fallback.className="holiday-fallback";
+ const canvas=el("canvas","holiday-canvas"), controls=el("div","modal-actions holiday-modal-controls");
+ canvas.setAttribute("aria-label",item.name+" – "+t("rotation"));
+ previewBody.append(fallback,el("p","muted",item.line),el("p","holiday-modal-note",t("holidayNote")),controls);
+ previewDialog.showModal();
+ let instance;
+ try{
+  const {createHolidayPreview}=await import("./holiday-showroom-preview.js");
+  if(!previewDialog.open||generation!==previewGeneration)return;
+  fallback.replaceWith(canvas);
+  instance=await createHolidayPreview(canvas,item);
+  if(!previewDialog.open||generation!==previewGeneration){instance.dispose();return;}
+  preview=instance;
+  for(const [label,delta,key] of [["↶",-.4,"holidayRotateLeft"],["↷",.4,"holidayRotateRight"]]){
+   const control=button(label,"outline",()=>preview?.rotate(delta));control.setAttribute("aria-label",t(key));controls.append(control);
+  }
+  controls.prepend(el("span","muted",t("rotation")));
+ }catch{
+  instance?.dispose();
+  if(generation===previewGeneration&&canvas.isConnected)canvas.replaceWith(fallback);
+ }
+}
+showHolidayRow();
 const checkoutDialog=$("checkoutDialog");
 let selectedPack=null,busy=false;
 function showPacks(){
