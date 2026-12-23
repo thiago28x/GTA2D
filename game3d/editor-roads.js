@@ -78,13 +78,16 @@ function simplifyCutFragment(points, pinned) {
 }
 
 export class RoadEditorController {
-  constructor({ scene, getCamera, getRoads, setRoads, onRoadsLiveChange, onRoadsCommit, onSelectionChange, onStatus }) {
+  constructor({ scene, getCamera, getRoads, setRoads, onRoadsLiveChange, onRoadsCommit, onRoadDragPreview, onRoadDragCommit, onRoadDragCancel, onSelectionChange, onStatus }) {
     this.scene = scene;
     this.getCamera = getCamera;
     this.getRoads = getRoads;
     this.setRoads = setRoads;
     this.onRoadsLiveChange = onRoadsLiveChange;
     this.onRoadsCommit = onRoadsCommit;
+    this.onRoadDragPreview = onRoadDragPreview;
+    this.onRoadDragCommit = onRoadDragCommit;
+    this.onRoadDragCancel = onRoadDragCancel;
     this.onSelectionChange = onSelectionChange;
     this.onStatus = onStatus;
 
@@ -201,7 +204,7 @@ export class RoadEditorController {
     if (!this.active) {
       this.cancelDrawing(false);
       this.snapRing.visible = false;
-      this.draggingNode = null;
+      this.cancelNodeDrag();
     } else {
       this.rebuildOverlay();
     }
@@ -209,6 +212,7 @@ export class RoadEditorController {
   }
 
   setTool(tool) {
+    this.cancelNodeDrag();
     const road = tool === "cut" ? this.getSelectedRoad() : null;
     if (tool === "cut" && !road) {
       this.onStatus?.("Select the road you want to cut first.");
@@ -389,6 +393,7 @@ export class RoadEditorController {
   }
 
   selectRoad(roadId, nodeIndex = -1, sectionIndex = -1) {
+    this.cancelNodeDrag();
     const road = roadId ? this.getRoads().find((r) => r.id === roadId) : null;
     this.selectedRoadId = road ? road.id : null;
     this.selectedNodeIndex =
@@ -403,6 +408,7 @@ export class RoadEditorController {
   }
 
   clearSelection() {
+    this.cancelNodeDrag();
     this.selectedRoadId = null;
     this.selectedNodeIndex = -1;
     this.selectedSectionIndex = -1;
@@ -782,6 +788,10 @@ export class RoadEditorController {
   // ---------- pointer handlers ----------
   handlePointerDown(e, groundPt, { gridSnap = 0.5, cameraHalfH = 50 } = {}) {
     if (!this.active || !groundPt) return false;
+    if (this.draggingNode) {
+      if (e.button === 2) this.cancelNodeDrag();
+      return true;
+    }
     if (this.tool === "cut") return e.button === 0 && this.cutSectionAt(groundPt);
 
     if (this.tool === "draw") {
@@ -840,6 +850,8 @@ export class RoadEditorController {
       this.selectedNodes.set(hit.road.id, new Set([hit.nodeIndex]));
       this.draggingNode = {
         roadId: hit.road.id,
+        road: hit.road,
+        pointerId: e.pointerId,
         nodeIndex: hit.nodeIndex,
         startPt: [...hit.road.points[hit.nodeIndex]],
         moved: false,
@@ -882,9 +894,12 @@ export class RoadEditorController {
     }
 
     if (this.draggingNode) {
+      if (e.pointerId != null && this.draggingNode.pointerId != null && e.pointerId !== this.draggingNode.pointerId) return false;
       const road = this.getRoads().find((r) => r.id === this.draggingNode.roadId);
-      if (!road) {
-        this.draggingNode = null;
+      // A map or road replacement during a drag must never mutate the new
+      // region merely because it happens to have the same road id.
+      if (!road || road !== this.draggingNode.road || !road.points[this.draggingNode.nodeIndex]) {
+        this.cancelNodeDrag();
         return false;
       }
       const snapped = this.snapPoint(groundPt.x, groundPt.z, {
@@ -900,9 +915,14 @@ export class RoadEditorController {
         if (snapped.kind !== "grid") {
           this.snapRing.position.set(snapped.x, NODE_Y + 0.08, snapped.z);
         }
-        this.onRoadsLiveChange?.();
-        this.rebuildOverlay();
-        this.onSelectionChange?.();
+        if (this.onRoadDragPreview) {
+          this.draggingNode.previewDirty = true;
+          this.onRoadDragPreview(road);
+        } else {
+          this.onRoadsLiveChange?.();
+          this.rebuildOverlay();
+          this.onSelectionChange?.();
+        }
       }
       return true;
     }
@@ -910,14 +930,48 @@ export class RoadEditorController {
     return this.updatePickHover(groundPt, cameraHalfH);
   }
 
-  handlePointerUp() {
-    if (!this.draggingNode) return false;
-    const wasMoved = this.draggingNode.moved;
-    const road = this.getRoads().find((r) => r.id === this.draggingNode.roadId);
+  flushRoadDragPreview() {
+    if (!this.draggingNode?.previewDirty) return false;
+    this.draggingNode.previewDirty = false;
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    return true;
+  }
+
+  handlePointerUp(pointerId = null) {
+    const drag = this.draggingNode;
+    if (!drag || pointerId != null && drag.pointerId != null && pointerId !== drag.pointerId) return false;
+    const road = this.getRoads().find(r => r.id === drag.roadId);
+    const point = road === drag.road ? road.points[drag.nodeIndex] : null;
+    if (point) this.flushRoadDragPreview();
     this.draggingNode = null;
     this.snapRing.visible = false;
-    if (wasMoved && road) {
+    const changed = point && (point[0] !== drag.startPt[0] || point[1] !== drag.startPt[1]);
+    if (drag.moved && changed) {
+      // Preview mode changes only the live spline/overlay. Run the expensive
+      // final road/foliage build once, before the one history commit.
+      if (this.onRoadDragPreview) {
+        if (this.onRoadDragCommit) this.onRoadDragCommit(road);
+        else this.onRoadsLiveChange?.();
+      }
       this.onRoadsCommit?.(`Reshaped ${road.name}.`);
+    } else if (drag.moved && this.onRoadDragPreview) this.onRoadDragCancel?.();
+    return true;
+  }
+
+  cancelNodeDrag(pointerId = null) {
+    const drag = this.draggingNode;
+    if (!drag || pointerId != null && drag.pointerId != null && pointerId !== drag.pointerId) return false;
+    this.draggingNode = null;
+    this.snapRing.visible = false;
+    const road = this.getRoads().find(r => r.id === drag.roadId);
+    if (drag.moved) {
+      const sameRoad = road === drag.road && Boolean(road?.points[drag.nodeIndex]);
+      if (sameRoad) road.points[drag.nodeIndex] = [...drag.startPt];
+      if (this.onRoadDragPreview) this.onRoadDragCancel?.();
+      else if (sameRoad) this.onRoadsLiveChange?.();
+      this.rebuildOverlay();
+      this.onSelectionChange?.();
     }
     return true;
   }
