@@ -1,9 +1,6 @@
-const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+import { createGoogleJwksSource } from "./google-jwks.js";
 const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
-const DEFAULT_JWKS_TTL_MS = 60 * 60 * 1000;
 const CLOCK_SKEW_SEC = 60;
-
-let jwksCache = { keys: null, expiresAt: 0 };
 
 function base64UrlToBytes(str) {
   const pad = "=".repeat((4 - (str.length % 4)) % 4);
@@ -17,27 +14,6 @@ function base64UrlToBytes(str) {
 function decodeJsonPart(part) {
   const bytes = base64UrlToBytes(part);
   return JSON.parse(new TextDecoder().decode(bytes));
-}
-
-function parseMaxAgeMs(cacheControl) {
-  const m = String(cacheControl || "").match(/max-age=(\d+)/i);
-  return m ? Number(m[1]) * 1000 : DEFAULT_JWKS_TTL_MS;
-}
-
-async function fetchGoogleJwks(forceRefresh = false) {
-  const now = Date.now();
-  if (!forceRefresh && jwksCache.keys && now < jwksCache.expiresAt) {
-    return jwksCache.keys;
-  }
-  const res = await fetch(GOOGLE_JWKS_URL);
-  if (!res.ok) throw new Error(`Failed to fetch Google JWKS (${res.status})`);
-  const data = await res.json();
-  const keys = Array.isArray(data?.keys) ? data.keys : [];
-  jwksCache = {
-    keys,
-    expiresAt: now + parseMaxAgeMs(res.headers.get("cache-control")),
-  };
-  return keys;
 }
 
 async function importRsaKey(jwk) {
@@ -57,7 +33,7 @@ async function importRsaKey(jwk) {
  * @param {string} clientId
  * @returns {Promise<{ok: true, sub: string, email: string, emailVerified: boolean, name?: string, picture?: string} | {ok: false, error: string, message: string}>}
  */
-export async function verifyGoogleIdToken(idToken, clientId) {
+async function verifyWithSource(idToken, clientId, fetchKeys, now, importCachedKey) {
   if (typeof idToken !== "string" || !idToken.trim()) {
     return { ok: false, error: "invalid_google_token", message: "Missing Google credential." };
   }
@@ -82,7 +58,7 @@ export async function verifyGoogleIdToken(idToken, clientId) {
     return { ok: false, error: "invalid_google_token", message: "Unsupported Google token algorithm." };
   }
 
-  const nowSec = Math.floor(Date.now() / 1000);
+  const nowSec = Math.floor(now() / 1000);
   if (!GOOGLE_ISSUERS.has(payload?.iss)) {
     return { ok: false, error: "invalid_google_token", message: "Invalid Google token issuer." };
   }
@@ -97,17 +73,17 @@ export async function verifyGoogleIdToken(idToken, clientId) {
   }
 
   try {
-    let keys = await fetchGoogleJwks(false);
+    let keys = await fetchKeys(false);
     let jwk = keys.find((k) => k.kid === header.kid && k.kty === "RSA");
     if (!jwk) {
-      keys = await fetchGoogleJwks(true);
+      keys = await fetchKeys(true);
       jwk = keys.find((k) => k.kid === header.kid && k.kty === "RSA");
     }
     if (!jwk) {
       return { ok: false, error: "invalid_google_token", message: "Unknown Google signing key." };
     }
 
-    const cryptoKey = await importRsaKey(jwk);
+    const cryptoKey = await importCachedKey(jwk);
     const signingInput = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
     const signature = base64UrlToBytes(parts[2]);
     const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cryptoKey, signature, signingInput);
@@ -129,3 +105,21 @@ export async function verifyGoogleIdToken(idToken, clientId) {
     picture: typeof payload.picture === "string" ? payload.picture : undefined,
   };
 }
+
+
+// Test callers can inject a local signing-key fixture; production uses the
+// fixed Google HTTPS origin and one shared, expiring cache.
+export function createGoogleTokenVerifier({fetchImpl,now=Date.now}={}) {
+  const keys=createGoogleJwksSource({fetchImpl,now}), imported=new WeakMap();
+  function keyFor(jwk) {
+    let key=imported.get(jwk);
+    if(!key){
+      key=importRsaKey(jwk);
+      imported.set(jwk,key);
+      void key.catch(()=>{if(imported.get(jwk)===key)imported.delete(jwk);});
+    }
+    return key;
+  }
+  return (idToken,clientId)=>verifyWithSource(idToken,clientId,keys,now,keyFor);
+}
+export const verifyGoogleIdToken=createGoogleTokenVerifier();
