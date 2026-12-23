@@ -1055,6 +1055,7 @@ export class GameRoom {
 
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
+      this.npcs?.maintain?.(player);
       if (player.pendingRespawn) {
         player.pendingRespawn.remaining -= clampedDt;
         if (player.pendingRespawn.remaining <= 1e-8) this.finishRespawn(player);
