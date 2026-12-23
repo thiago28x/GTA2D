@@ -1358,6 +1358,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     ocean,
     dispose,
     get isletGroup() { return isletGroup; },
+    get editorLandGroup() { return editorTerrainChunks ? landGroup : null; },
     setIsletsVisible(visible) {
       if (isletGroup) isletGroup.visible = visible;
     },
