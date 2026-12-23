@@ -57,8 +57,8 @@ function renderRotation() {
         return '<div class="drop' + (d.claimedBy ? " claimed" : "") + '">' +
           '<div class="item-title">' + icon(item) + '<span>' + esc(item.label) + '</span></div>' +
           (d.claimedBy ? pill("Claimed: " + d.claimedBy) : '<div class="claim-buttons">' +
-          ["A", "B", "Race"].map(label => '<button type="button" data-op="claim" data-drop="' + id +
-            '" data-player="' + label + '" aria-label="' + esc(label === "Race" ? "Race both players for " + item.label : "Claim " + item.label + " as Player " + label) +
+          ["A", "B"].map(label => '<button type="button" data-op="claim" data-drop="' + id +
+            '" data-player="' + label + '" aria-label="' + esc("Claim " + item.label + " as Player " + label) +
             '">' + label + '</button>').join("") + '</div>') + '</div>';
       }).join("") || '<p class="muted">Nothing available this rotation.</p>') +
       '<div class="next-stock"><b>Next:</b> ' + esc(later.join(", ") || "No scheduled drops") + '</div></article>';
@@ -159,14 +159,6 @@ async function perform(input, success) {
   if (busy || !state) return;
   busy = true;
   try {
-    if (input.playerId === "Race") {
-      const results = await Promise.all(["A", "B"].map(async playerId => ({ playerId, ...await write({ ...input, playerId }) })));
-      for (const result of results) if (result.state) receive(result.state);
-      const winner = results.find(r => r.ok), loser = results.find(r => !r.ok);
-      if (winner && loser) setStatus("Player " + winner.playerId + " won. Player " + loser.playerId + ": " + (codes[loser.code] || loser.code));
-      else setStatus(results.map(r => "Player " + r.playerId + ": " + (r.ok ? "claimed" : codes[r.code] || r.code)).join(" "), !winner);
-      return;
-    }
     const result = await write(input);
     if (result.state) receive(result.state, !result.ok && ["tier", "bag"].includes(input.action));
     setStatus(result.ok ? success : codes[result.code] || "Request could not be applied.", !result.ok);

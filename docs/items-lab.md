@@ -4,7 +4,7 @@ Run `bun run playtest:items` from the GTA2D checkout and open [items.html](http:
 
 ## What to try
 
-- In **Treasure hunt**, click **A** or **B** on an item to claim it. Try both on the same row, or click **Race** to send both requests concurrently. A drop gives one unit to the first eligible player. A rejected full-bag claim doesn't consume it.
+- In **Treasure hunt**, click **A** or **B** on an item to claim it. A drop gives one unit to the first eligible player; other players cannot claim it again. A rejected full-bag claim doesn't consume it.
 - Watch the 60-second server clock or click **Next rotation now**. The next rotation is previewed under each region. The button advances only the lab's clock. Old pending drops expire, but acquired stuff remains.
 - Pick a **3-slot bag**, fill it, switch a mock player from **None** to **Trailer**, and **Stash** a stack to make room. Bags can be 3, 6, or 12 slots (default 12). Example test storage tiers add 8, 20, or 40 slots. Same item IDs stack up to the specified limit; different colors take separate slots. Transfers don't duplicate or destroy items, and a downgrade is rejected if items wouldn't fit.
 - Filter **Beach finds** to see Blue, Orange, and White Conch. Switch a variant's spawn off and it disappears from unclaimed stock immediately. Re-enabling does not reset its claims or reroll the current rotation; eligibility changes also apply to the next draw.
