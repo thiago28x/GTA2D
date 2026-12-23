@@ -1386,6 +1386,7 @@ import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
+import { assetSearchTerms, assetPaletteEntries, assetPaletteMatches, createLazyAssetButtons } from "./game3d/editor-lazy-palette.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
@@ -7391,6 +7392,7 @@ function refreshPlacingPreview(at) {
   if (anchor && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
 }
 
+var activePaletteButton;
 function setPlacing(def, btn) {
   if (def && quickParkingOwner) cancelQuickParking();
   if (def) { parkingMove?.cancel(); parkingQuick?.close(); }
@@ -7402,7 +7404,9 @@ function setPlacing(def, btn) {
   updateGizmo();
   refreshParkingOverlay();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
-  document.querySelectorAll("#paletteBody button, #foliagePaletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
+  activePaletteButton?.classList.remove("active");
+  activePaletteButton=def?btn:null;
+  activePaletteButton?.classList.add("active");
   if (def) setStatus(PIER_PRESETS[def.type]
     ? `Placing: ${def.label}. Snaps to shore. Q/E adjusts the angle, Esc cancels.`
     : def.surface === "water"
@@ -7439,19 +7443,16 @@ function addAssetPaletteGroup(body, name, items, open = false, shelf = "", alias
   summary.append(count);
   const grid = document.createElement("div");
   grid.className = "grid";
-  const buttons = [];
-  for (const item of items) {
-    const btn = document.createElement("button");
-    btn.textContent = item.label;
-    btn.title = `Place: ${item.label}`;
-    btn.dataset.search = `${item.label} ${item.type} ${name} ${aliases}`.toLowerCase();
-    btn.addEventListener("click", () => setPlacing(placing === item ? null : item, btn));
-    grid.appendChild(btn);
-    buttons.push(btn);
-  }
-  details.append(summary, grid);
+  const entries=assetPaletteEntries(items,name,aliases);
+  const renderer=createLazyAssetButtons(grid,entries,(item,btn)=>setPlacing(placing===item?null:item,btn));
+  const group={details,entries,matches:entries,count,shelf,wasOpen:open};
+  function renderVisible(){if(details.open&&!details.hidden)renderer.render(group.matches);}
+  group.renderVisible=renderVisible;
+  details.addEventListener("toggle",renderVisible);
+  details.append(summary,grid);
   body.appendChild(details);
-  if (body.id === "paletteBody") assetPaletteGroups.push({ details, buttons, count, shelf, wasOpen: open });
+  if(body.id==="paletteBody")assetPaletteGroups.push(group);
+  renderVisible();
 }
 const allFoliageAssets = ASSETS.flatMap(({ items }) => items).filter(isFoliagePaletteAsset);
 addAssetPaletteGroup($("foliagePaletteBody"), "Palms",
@@ -7483,31 +7484,32 @@ for (const [key, label, icon] of ASSET_SHELVES) {
   $("assetShelves").append(button);
 }
 
+let paletteSearchFrame=0;
 function filterAssetPalette() {
-  const terms = $("assetSearch").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const searching = terms.length > 0;
-  let matches = 0;
-  for (const group of assetPaletteGroups) {
-    const { details, buttons, count, shelf } = group;
-    let groupMatches = 0;
-    for (const btn of buttons) {
-      const match = !searching || terms.every(term => btn.dataset.search.includes(term));
-      btn.hidden = !match;
-      if (match) groupMatches++;
-    }
-    if (searching && !wasSearchingAssets) group.wasOpen = details.open;
-    if (searching) details.open = groupMatches > 0;
-    else if (wasSearchingAssets) details.open = group.wasOpen;
-    details.hidden = (activeShelf !== "all" && shelf !== activeShelf) || groupMatches === 0;
-    count.textContent = groupMatches;
-    if (!details.hidden) matches += groupMatches;
+  if(paletteSearchFrame)cancelAnimationFrame(paletteSearchFrame);
+  paletteSearchFrame=0;
+  const terms=assetSearchTerms($("assetSearch").value),searching=terms.length>0;
+  let matches=0;
+  for(const group of assetPaletteGroups){
+    const {details,entries,count,shelf}=group;
+    group.matches=assetPaletteMatches(entries,terms);
+    const groupMatches=group.matches.length;
+    if(searching&&!wasSearchingAssets)group.wasOpen=details.open;
+    if(searching)details.open=groupMatches>0;
+    else if(wasSearchingAssets)details.open=group.wasOpen;
+    details.hidden=(activeShelf!=="all"&&shelf!==activeShelf)||groupMatches===0;
+    if(count.textContent!==String(groupMatches))count.textContent=groupMatches;
+    if(!details.hidden)matches+=groupMatches;
+    group.renderVisible();
   }
-  wasSearchingAssets = searching;
-  $("assetMatches").textContent = matches.toLocaleString() + (matches === 1 ? " asset" : " assets");
-  $("paletteNoResults").hidden = matches > 0;
+  wasSearchingAssets=searching;
+  $("assetMatches").textContent=matches.toLocaleString()+(matches===1?" asset":" assets");
+  $("paletteNoResults").hidden=matches>0;
 }
 filterAssetPalette();
-$("assetSearch").addEventListener("input", filterAssetPalette);
+$("assetSearch").addEventListener("input",()=>{
+  if(!paletteSearchFrame)paletteSearchFrame=requestAnimationFrame(filterAssetPalette);
+});
 $("assetSearch").addEventListener("keydown", (e) => {
   if (e.key === "Escape" && e.currentTarget.value) {
     e.currentTarget.value = "";
