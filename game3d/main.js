@@ -100,6 +100,7 @@ import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
 import { createIslandMapPins } from "./island-map-pins.js";
 import { createCollectingPrototype } from "./collecting-prototype.js";
+import { bagText, collectingItemName, fruitPickupLabel } from "./collecting-ui-copy.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
@@ -1031,6 +1032,18 @@ function interiorPrompt() {
   return { ...prompt, text:isTouchDevice ? label : "E · " + label };
 }
 
+function nearbyFruitPickup() {
+  return net.isOnline && !interiorState && !isCrossingDoor() && !player.isInVehicle && !player.isSwimming &&
+    !collectingPrototype.open ? fruitTreeEffects.nearestPickup(player) : null;
+}
+
+function tryFruitPickup() {
+  const fruit = nearbyFruitPickup();
+  if (!fruit) return false;
+  net.sendPickupClaim(fruit.id);
+  return true;
+}
+
 function toggleInteriorInteraction(preferCloserVehicle = false) {
   if (isCrossingDoor()) return true;
   if (sfxDialogueAdvance()) return true;
@@ -1762,7 +1775,10 @@ const net = new NetClient({
   onPlayerEvent(msg) {
     if (msg.event===FRUIT_TREE_EVENT) {
       if (!interiorState && Math.hypot(player.x-msg.x,player.z-msg.z)<80) fruitTreeEffects.trigger(msg);
-      else fruitTreeEffects.applyCrop(msg);
+      else {
+        fruitTreeEffects.applyCrop(msg);
+        for (const drop of msg.drops ?? []) fruitTreeEffects.addPickup(drop);
+      }
       return;
     }
     if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
@@ -1853,6 +1869,15 @@ const net = new NetClient({
     paintGarage?.receive(msg);
   },
   onPickupResult(msg) {
+    if (msg.pickupType === "fruit") {
+      if (msg.ok) {
+        fruitTreeEffects.removePickup(msg.pickupId);
+        collectingPrototype.setItemQuantity(msg.itemId, msg.quantity);
+        showPickupToast("+1 " + collectingItemName(msg.itemId));
+        sfxUiClick("confirm");
+      } else if (msg.code === "BAG_FULL") showPickupToast(bagText("full"));
+      return;
+    }
     if (Number.isFinite(msg.money)) {
       profileMoney = msg.money;
       updateProfilePanel();
@@ -1902,6 +1927,7 @@ const net = new NetClient({
     }
   },
   onPickupTaken(msg) {
+    if (msg.pickupType === "fruit") { fruitTreeEffects.removePickup(msg.pickupId); return; }
     pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
   },
   onInteriorResult(msg) {
@@ -1979,7 +2005,8 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
-    fruitTreeEffects.sync(msg.fruitTrees);
+    fruitTreeEffects.sync(msg.fruitTrees, msg.fruitDrops);
+    collectingPrototype.syncInventory(msg.bagInventory);
     worldSpeech.clear();
     pendingStreetTalk = null;
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
@@ -4433,6 +4460,7 @@ if (isTouchDevice) {
     if (!npcUi.dialogueOpen && worldSpeech.companionTalking && atInteriorExit() && toggleInteriorInteraction(true))return;
     if (worldSpeech.advance() || isStreetTalkPending() || (!atInteriorExit() && companionUi.contextual()) ||
       toggleInteriorInteraction(true))return;
+    if (tryFruitPickup()) return;
     if (!player.isInVehicle && openNearestShop()) return;
     if(!player.isInVehicle && !nearestNamedNpc(2.7) && characterMenu.openNearby())return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
@@ -4671,7 +4699,7 @@ window.addEventListener("keydown", (e) => {
     const door = nearestDoor();
     if (spot && (!door || spot.dist <= door.dist) && openAuthoredVehicleSpot()) return;
     if((atInteriorExit() || !companionUi.contextual()) && !toggleInteriorInteraction() &&
-      !player.isInVehicle && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
+      !player.isInVehicle && !tryFruitPickup() && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
       talkToNearestNpc();
     updateWeaponHud();
     return;
@@ -5185,6 +5213,7 @@ function tick(now) {
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
+    const fruitNear = nearbyFruitPickup();
     const shopNear = !near && !authoredSpot ? nearestShop() : null;
     if (standMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) standMenu.close();
     let text = null;
@@ -5222,6 +5251,10 @@ function tick(now) {
     } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
+    } else if (fruitNear) {
+      const label = fruitPickupLabel(fruitNear.itemId);
+      text = isTouchDevice ? label : "E: " + label;
+      mobileLabel = label;
     } else if (nearby && !npc) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
       mobileLabel = `ENTER ${getVehicleShortName(nearby)}`;

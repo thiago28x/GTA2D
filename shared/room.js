@@ -39,6 +39,7 @@ import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { playerLoadout } from "./weapons.js";
 import { handlePickupClaim } from "./room-pickups.js";
+import { bagStackSize } from "./collecting-bag.js";
 import {
   deriveCollectibles,
   derivePickups,
@@ -487,6 +488,8 @@ export class GameRoom {
         ownedWeapons: Object.keys(player.loadout.weapons),
         collectibles: [...player.collected],
         fruitTrees: this.combat.fruitTrees.snapshot(this.combat.time),
+        fruitDrops: this.combat.fruitTrees.drops.snapshot(this.combat.time),
+        bagInventory: (inventory ?? []).filter(row => bagStackSize(row.itemId) > 0),
         collectibleTotal: this.collectibles.length,
         missions: this.missions?.view(player),
         npcs: this.npcs?.view(player),

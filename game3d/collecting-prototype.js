@@ -5,6 +5,9 @@
 // so the pickup feel can be tested before categories/sinks are decided.
 
 import * as THREE from "three";
+import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
+import { BAG_SLOTS, bagStackSize } from "../shared/collecting-bag.js";
+import { bagText, collectingItemName } from "./collecting-ui-copy.js";
 
 export const PROTOTYPE_ITEMS = Object.freeze([
   { id: "mango", label: "Mango", icon: "🥭", color: "#f59e0b" },
@@ -19,7 +22,7 @@ export const PROTOTYPE_ITEMS = Object.freeze([
   { id: "doubloon", label: "Gold Doubloon", icon: "🪙", color: "#eab308" },
 ]);
 
-const BAG_SLOTS = 12;
+
 const PICKUP_RADIUS = 1.7;
 const DRAW_RADIUS = 12; // reveals nearby finds, not distant beacons
 const WORLD_COUNT = 10; // items alive in the world at once
@@ -46,6 +49,7 @@ function iconTexture(icon) {
  * @param {() => void} [opts.onPickupSound]
  */
 export function createCollectingPrototype({ scene, getPlayer, onToast, onPickupSound }) {
+  const inventory = new Map(); // Server-owned collectible inventory.
   const bag = new Map(); // itemId -> count
   const world = []; // { item, group, sprite, ring, x, z, phase }
   const respawns = []; // timestamps
@@ -63,7 +67,7 @@ export function createCollectingPrototype({ scene, getPlayer, onToast, onPickupS
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
     '<b style="font-size:20px">🎒 Bag</b><span data-slots style="opacity:.75;font-weight:700"></span></div>' +
     '<div data-grid style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div>' +
-    '<div style="margin-top:12px;opacity:.65;font-size:13px">Prototype — items do nothing yet. B or Esc to close.</div></div>';
+    '<div style="margin-top:12px;opacity:.65;font-size:13px">B / Esc</div></div>';
   document.body.appendChild(root);
   const grid = root.querySelector("[data-grid]");
   const slotsEl = root.querySelector("[data-slots]");
@@ -77,9 +81,25 @@ export function createCollectingPrototype({ scene, getPlayer, onToast, onPickupS
     "border:1px solid rgba(255,255,255,.4);background:rgba(10,18,28,.8);font-size:22px;cursor:pointer";
   document.body.appendChild(bagButton);
 
+  function syncInventory(rows = []) {
+    inventory.clear();
+    for (const { itemId, quantity } of rows) if (bagStackSize(itemId) && quantity > 0) inventory.set(itemId, quantity);
+    if (isOpen) renderBag();
+  }
+  function setItemQuantity(itemId, quantity) {
+    if (!bagStackSize(itemId) || !Number.isSafeInteger(quantity) || quantity < 0) return;
+    inventory.set(itemId, quantity);
+    if (isOpen) renderBag();
+  }
   function renderBag() {
-    const used = bag.size;
+    const stacks = [];
+    for (const [id, quantity] of inventory) {
+      const size = bagStackSize(id);
+      for (let remaining = quantity; remaining > 0; remaining -= size) stacks.push([id, Math.min(size, remaining)]);
+    }
+    const used = stacks.length;
     slotsEl.textContent = used + " / " + BAG_SLOTS + " slots";
+    root.querySelector("b").textContent = bagText("bag");
     grid.innerHTML = "";
     for (let i = 0; i < BAG_SLOTS; i++) {
       const cell = document.createElement("div");
@@ -87,15 +107,24 @@ export function createCollectingPrototype({ scene, getPlayer, onToast, onPickupS
         "aspect-ratio:1;border-radius:12px;border:1px solid rgba(255,255,255,.18);" +
         "background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;" +
         "justify-content:center;gap:2px;text-align:center;padding:4px";
-      const entry = [...bag.entries()][i];
+      const entry = stacks[i];
       if (entry) {
-        const item = PROTOTYPE_ITEMS.find((it) => it.id === entry[0]);
+        const item = COLLECTING_ITEMS[entry[0]];
         cell.innerHTML =
           '<div style="font-size:30px;line-height:1">' + item.icon + "</div>" +
-          '<div style="font-size:11px;font-weight:700;line-height:1.15">' + item.label + "</div>" +
+          '<div style="font-size:11px;font-weight:700;line-height:1.15">' + collectingItemName(entry[0]) + "</div>" +
           '<div style="font-size:12px;font-weight:800;color:' + item.color + '">×' + entry[1] + "</div>";
       }
       grid.appendChild(cell);
+    }
+    if (bag.size) {
+      const test = document.createElement("div");
+      test.style.cssText = "grid-column:1/-1;font-size:13px;opacity:.7";
+      test.textContent = bagText("test") + ": " + [...bag].map(([id, quantity]) => {
+        const item = PROTOTYPE_ITEMS.find(it => it.id === id);
+        return item.icon + " ×" + quantity;
+      }).join("  ");
+      grid.appendChild(test);
     }
   }
 
@@ -205,5 +234,5 @@ export function createCollectingPrototype({ scene, getPlayer, onToast, onPickupS
     }
   }
 
-  return { update, bag, get open() { return isOpen; } };
+  return { update, bag, syncInventory, setItemQuantity, get open() { return isOpen; } };
 }

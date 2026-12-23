@@ -1,5 +1,7 @@
 import { fruitForTree, TREE_CROP_SIZE, TREE_HIT_INTERVAL_MS, TREE_REFILL_MS } from "./fruit-tree-config.js";
 
+import { createFruitDrops } from "./fruit-drops.js";
+
 export const FRUIT_TREE_EVENT = "fruit_tree_hit";
 
 const CELL_SIZE = 8;
@@ -38,6 +40,7 @@ export function createFruitTrees(map) {
   const cells = new Map();
   const entries = new Map();
   const crops = new Map();
+  const drops = createFruitDrops();
   const key = (x, z) => Math.floor(x / CELL_SIZE) + ":" + Math.floor(z / CELL_SIZE);
 
   for (const entry of map?.objects ?? []) {
@@ -54,6 +57,7 @@ export function createFruitTrees(map) {
 
   return {
     entries,
+    drops,
     snapshot(now) {
       const active = [];
       for (const [treeId, crop] of crops) {
@@ -84,6 +88,7 @@ export function createFruitTrees(map) {
         treeId: id,
         fruit: tree.fruit,
         ...crop,
+        drops: drops.release(tree, crop.count, now, crop.remaining),
         x: tree.x,
         z: tree.z,
       };

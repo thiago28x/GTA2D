@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
+import { FRUIT_DROP_RADIUS } from "../shared/fruit-drops.js";
 import { TREE_CROP_SIZE } from "../shared/fruit-tree-config.js";
 
 const MAX_DROPS = 90;
@@ -133,15 +134,52 @@ export function createFruitTreeEffects(scene, trees, {
     writeCrop(shake.row);
   }
 
-  function spawnDrops(row, count) {
+  function addPickup(drop, mesh = null, velocity = null) {
+    if (drops.some(entry => entry.id === drop.id)) return;
+    const item = COLLECTING_ITEMS[drop.itemId];
+    if (!item?.treeKind || !drop.id || !Number.isFinite(drop.x) || !Number.isFinite(drop.z)) return;
+    const bucket = buckets.get(drop.itemId);
+    if (!bucket) return;
+    if (!mesh) {
+      mesh = new THREE.Mesh(dropShape, bucket.material);
+      mesh.castShadow = true;
+      mesh.position.set(drop.x, ground(drop.x, drop.z) + DROP_RADIUS, drop.z);
+    }
+    group.add(mesh);
+    const at = now();
+    drops.push({ ...drop, mesh, velocity: velocity ?? new THREE.Vector3(), age: 0, bounces: 0,
+      landed: !velocity, squash: 0, readyAt: at + drop.readyInMs, expiresAt: at + drop.ttlMs,
+      startX: mesh.position.x, startZ: mesh.position.z });
+  }
+
+  function removePickup(id) {
+    const index = drops.findIndex(drop => drop.id === id);
+    if (index < 0) return;
+    drops[index].mesh.removeFromParent();
+    drops.splice(index, 1);
+  }
+
+  function nearestPickup(player) {
+    if (!group.visible) return null;
+    let nearest = null, distance = FRUIT_DROP_RADIUS;
+    for (const drop of drops) {
+      if (!drop.id || !drop.landed || now() < drop.readyAt || now() >= drop.expiresAt) continue;
+      const d = Math.hypot(player.x - drop.x, player.z - drop.z);
+      if (d <= distance) { distance = d; nearest = drop; }
+    }
+    return nearest;
+  }
+
+  function spawnDrops(row, count, releasedDrops = null) {
     for (let i = 0; i < count; i++) {
-      if (drops.length >= MAX_DROPS) drops.shift().mesh.removeFromParent();
+      if (!releasedDrops && drops.length >= MAX_DROPS) drops.shift().mesh.removeFromParent();
       const mesh = new THREE.Mesh(dropShape, row.bucket.material);
       mesh.position.copy(row.points[row.remaining + i]).applyMatrix4(row.root.matrixWorld);
       mesh.castShadow = true;
       const angle = random() * Math.PI * 2;
       const velocity = new THREE.Vector3(Math.cos(angle) * (1.2 + random()), 0.65 + random(), Math.sin(angle) * (1.2 + random()));
-      drops.push({ mesh, velocity, age: 0, bounces: 0, landed: false, squash: 0 });
+      if (releasedDrops?.[i]) addPickup(releasedDrops[i], mesh, velocity);
+      else drops.push({ mesh, velocity, age: 0, bounces: 0, landed: false, squash: 0 });
       group.add(mesh);
     }
   }
@@ -167,24 +205,32 @@ export function createFruitTreeEffects(scene, trees, {
     beginShake(row);
     // Never recreate fruit if a crop update was already applied.
     const released = Math.max(0, Math.min(before - row.remaining, event.count || 0));
-    spawnDrops(row, released);
+    spawnDrops(row, released, event.drops);
+    for (const drop of event.drops ?? []) addPickup(drop);
     scatterLeaves(row);
   }
 
-  function clearMotion() {
+  function clearMotion(keepPickups = false) {
     for (const shake of shakes.values()) restoreShake(shake);
     shakes.clear();
-    for (const effect of [...drops, ...leaves]) effect.mesh.removeFromParent();
-    drops.length = 0;
+    for (const effect of leaves) effect.mesh.removeFromParent();
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const drop = drops[i];
+      if (keepPickups && drop.id) {
+        drop.mesh.position.set(drop.x, ground(drop.x, drop.z) + DROP_RADIUS, drop.z); drop.landed = true;
+      } else { drop.mesh.removeFromParent(); drops.splice(i, 1); }
+    }
+
     leaves.length = 0;
   }
 
-  function sync(events = []) {
+  function sync(events = [], pickups = []) {
     clearMotion();
     refills.clear();
     for (const row of rows.values()) setRemaining(row, TREE_CROP_SIZE);
     const at = now();
     for (const event of events) applyCrop(event, at);
+    for (const drop of pickups) addPickup(drop);
   }
 
   function animateShakes(dt) {
@@ -208,7 +254,7 @@ export function createFruitTreeEffects(scene, trees, {
       const drop = drops[i];
       const { mesh, velocity } = drop;
       drop.age += dt;
-      if (drop.age > dropLifetime) {
+      if (drop.id ? now() >= drop.expiresAt : drop.age > dropLifetime) {
         mesh.removeFromParent();
         drops.splice(i, 1);
         continue;
@@ -216,6 +262,11 @@ export function createFruitTreeEffects(scene, trees, {
       if (!drop.landed) {
         velocity.y -= 9 * dt;
         mesh.position.addScaledVector(velocity, dt);
+        if (drop.id) {
+          const t = Math.min(1, drop.age / 0.85);
+          mesh.position.x = drop.startX + (drop.x - drop.startX) * t;
+          mesh.position.z = drop.startZ + (drop.z - drop.startZ) * t;
+        }
         mesh.rotation.x += dt * 4;
         mesh.rotation.z += dt * 3;
         const floor = ground(mesh.position.x, mesh.position.z) + DROP_RADIUS;
@@ -226,7 +277,10 @@ export function createFruitTreeEffects(scene, trees, {
           velocity.y = Math.abs(velocity.y) * 0.38;
           velocity.x *= 0.57;
           velocity.z *= 0.57;
-          if (drop.bounces >= 4 || velocity.y < 0.3) drop.landed = true;
+          if (drop.bounces >= 4 || velocity.y < 0.3) {
+            drop.landed = true;
+            if (drop.id) mesh.position.set(drop.x, ground(drop.x, drop.z) + DROP_RADIUS, drop.z);
+          }
         }
       }
       if (drop.squash > 0) {
@@ -258,7 +312,8 @@ export function createFruitTreeEffects(scene, trees, {
     group.visible = visible;
     if (!visible) {
       // No exterior motion should linger or consume time while indoors.
-      if (shakes.size || drops.length || leaves.length) clearMotion();
+      if (shakes.size || leaves.length || drops.some(drop => !drop.landed)) clearMotion(true);
+      for (const drop of [...drops]) if (drop.id && now() >= drop.expiresAt) removePickup(drop.id);
       return;
     }
     if (refills.size) refillCrops(now());
@@ -286,5 +341,5 @@ export function createFruitTreeEffects(scene, trees, {
     refills.clear();
   }
 
-  return { trigger, update, sync, applyCrop, dispose };
+  return { trigger, update, sync, applyCrop, addPickup, removePickup, nearestPickup, dispose };
 }
