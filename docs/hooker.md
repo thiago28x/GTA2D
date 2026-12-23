@@ -6,7 +6,7 @@ This document defines the proposed **Waifus** feature and preserves the existing
 
 **A Waifu is an ordinary adult NPC explicitly enabled for private AI texting.** Waifus are a separate contact category, not a new street population, occupation, or spawn routine. Eligible night workers, beachgoers, and town NPCs can use the same profile and inbox without changing where or when they appear. In this feature, **dateable** means the player can send messages to that NPC and receive LLM-generated replies or optional check-ins. It does not mean all adults are eligible, that a purchase unlocks a character, or that a conversation automatically starts a relationship.
 
-Reuse each eligible NPC's stable contact ID, name, portrait, and preferences. Use the existing earned-contact flow, such as exchanging numbers after a completed ride or date, to unlock **Text**. Hearts, trust, rides, and diner/bar outings continue to follow existing game rules. Players can enjoy those mechanics without switching on AI chat or subscribing.
+Reuse each eligible NPC's stable contact ID, name, portrait, and preferences. Use the existing earned-contact flow: the **first successful ride** with an eligible NPC unlocks **Text**. Hearts and trust remain tied to actual gameplay, including rides and diner/bar outings; neither AI chatting nor subscription payments can change them. Players can enjoy those mechanics without switching on AI chat or subscribing.
 
 ### A. Player-started chats
 
@@ -20,13 +20,13 @@ Reuse each eligible NPC's stable contact ID, name, portrait, and preferences. Us
 - An occasional short, sweet or silly check-in is a real message saved in the same private thread. For example: “Important question: pineapple on pizza. Your answer may affect our very serious friendship.” It can start a conversation without claiming the player did anything in the game. No guilt about being away, pressure to subscribe, or automated chains of follow-ups.
 - Separate the **message** from how it's announced. Start with an optional in-game phone badge or small toast. Save the message even if the banner is suppressed, but never interrupt a mission, cutscene, or conversation with a pop-up, sound, or voice line. Use a quiet unread badge afterward rather than replaying a pile of alerts.
 - **Device push is a separate opt-in**, not a real SMS or a phone-number requirement. Ask for notification permission only after the player enables push. Default the lock-screen preview to generic text such as “New message in Turbo Vice”; opening it goes to the private thread after sign-in. Coalesce in-game and device alerts, suppress duplicate push while active in the game, and respect quiet hours, account settings, per-thread mute and unsubscribed devices. No push transport is assumed to exist yet.
-- **Proposed defaults:** unsolicited texts off until explicitly enabled, at most one proactive text per account per day across all Waifus, no second nudge in an unanswered thread, and no backlog of expired nudges. Don't silently spend demo messages: demo check-ins are off unless the player explicitly enables them after being told they use the same 10-message allowance. Recheck preferences, remaining allowance, and timing before generation. A matching in-game alert and device push for one saved message never generate two copies.
+- **Confirmed defaults:** proactive AI texts are a paid-only feature, off until explicitly enabled. Send occasional check-ins, typically one and never more than two per account per day across all Waifus combined (not per NPC). No second nudge in an unanswered thread and no backlog of expired nudges. Free accounts receive no proactive AI texts, so their demo allowance is reserved for replies to their own chat. Recheck the active subscription, preferences, daily limit, and timing before generation. A matching in-game alert and device push for one saved message never generate two copies.
 
 ### Access, pricing, and reliability
 
 | Access | Waifu chat entitlement |
 | --- | --- |
-| Free demo | **10 successful LLM-generated NPC messages total per account**, shared across contacts and both flows. No reset from switching NPCs, deleting threads, reinstalling, or reconnecting. Show remaining messages before sending and on the paywall. |
+| Free demo | **10 successful LLM-generated replies to player-started chats total per account**, shared across all Waifu contacts. Proactive AI texts are paid-only. No reset from switching NPCs, deleting threads, reinstalling, or reconnecting. Show remaining messages before sending and on the paywall. |
 | Paid | **$3.99 USD/month via Stripe**, with unlimited player-started Waifu chat (no monthly message quota). Bound message length, reply length, and request frequency for reliability and abuse prevention, not an undisclosed recurring quota. Optional AI check-ins remain capped. |
 
 - A player-authored text, curated system notice, notification delivery, duplicate retry, or failed/rejected generation is not an extra generated message. Reserve capacity atomically before making the provider call, count once when a valid NPC message is saved, and release failed/expired reservations. Two tabs at nine used messages must not both take the final slot. Deduplicate sends and proactive triggers on the server. Don't accept a new send when the allowance is exhausted and invent a reply afterward.
@@ -38,7 +38,7 @@ Reuse each eligible NPC's stable contact ID, name, portrait, and preferences. Us
 
 1. **Private chat demo.** Tag a small adult pilot roster, reuse earned contact identity in the existing phone, and add server-owned message threads and the 10-message ledger. Integrate OpenRouter behind a feature flag. Verify owner isolation, concurrent sends, reconnect, locale switching, and the exact 10th/11th-message boundary.
 2. **Paid access.** Add the separate Stripe subscription and entitlement in test mode before any live setup. Verify purchase, renewal, duplicate or out-of-order events, cancellation, expired entitlement, no surprise quota reset, and read-only history.
-3. **Optional NPC check-ins.** Add sparse, deduplicated in-game texts and quiet unread delivery first. Add separately opted-in device push afterward, including preview privacy, opt-out, and mission/foreground suppression. Expand the roster only after checking reply quality and cost in all four languages.
+3. **Optional NPC check-ins.** For active subscribers only, add opt-in, sparse, deduplicated in-game texts (maximum two per account per day) and quiet unread delivery first. Add separately opted-in device push afterward, including preview privacy, opt-out, and mission/foreground suppression. Expand the roster only after checking reply quality and cost in all four languages.
 
 ### Existing systems to reuse
 
