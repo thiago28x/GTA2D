@@ -1380,6 +1380,7 @@ import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
+import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
@@ -1481,6 +1482,7 @@ view.renderer.info.autoReset = false; // fps meter reads total calls across pass
 const motionPreview = new EditorMotionPreview(view.scene);
 let needsRender = true;
 let editorFrames = null;
+const pointerSamples = new EditorPointerSamples();
 function requestEditorDraw() {
   needsRender = true;
   editorFrames?.request();
@@ -2193,6 +2195,7 @@ let autoSaveTimer = null;
 const AUTO_SAVE_DELAY_MS = 2500;
 
 async function loadMapForRegion(mapId) {
+  cancelEditorDrag();
   closeModelScale();
   clearTimeout(autoSaveTimer);
   if (mapSession.loadedMapId && hasUnsavedChanges) autosave(JSON.stringify(serializeState()));
@@ -2266,6 +2269,7 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   }
 }
 function stepHistory(direction) {
+  cancelEditorDrag();
   parkingQuick?.close();
   parkingMove?.cancel();
   if (quickParkingOwner) cancelQuickParking();
@@ -3572,12 +3576,14 @@ function refreshSelectionUI() {
     el.classList.toggle("selected", selection.has(el.dataset.id) || selectedGroundPad?.record?.id === el.dataset.id);
   });
 }
-function updateSelectionBounds() {
+function updateSelectionBounds(parking = "always") {
+  let moved = false;
   gizmoGroupBounds.makeEmpty();
   for (const { obj, box, localMatrix } of helpers) {
     obj.updateWorldMatrix(true, false);
     selectionBoundsMatrix.multiplyMatrices(obj.matrixWorld, localMatrix);
     if (!box.matrix.equals(selectionBoundsMatrix)) {
+      moved = true;
       box.matrix.copy(selectionBoundsMatrix);
       box.matrixWorldNeedsUpdate = true;
     }
@@ -3594,7 +3600,7 @@ function updateSelectionBounds() {
   }
   updateGizmo();
   positionBuildingTools();
-  refreshParkingOverlay();
+  if (parking === "always" || moved) refreshParkingOverlay();
 }
 
 function syncTransformInputs(force = false) {
@@ -3610,12 +3616,18 @@ function syncTransformInputs(force = false) {
   set("inRot", Math.round(((deg % 360) + 360) % 360));
   set("inScale", p.scale.x.toFixed(2));
 }
-function refreshInspectorValues(force = false) {
+function refreshInspectorValues(force = false, moving = false) {
   const recs = selectedRecords();
-  refreshPadInspector(recs);
+  if (moving) {
+    // Keep physical pads current. Rebuild warnings, shoreline validation and
+    // form controls once the gesture has an authored final pose.
+    if (warningMesh) warningMesh.visible = false;
+    for (const rec of recs) if (rec.pads?.length) pendingPads.add(rec);
+  } else refreshPadInspector(recs);
   if (!recs.length) { updateGizmo(); return; }
   syncTransformInputs(force);
-  updateSelectionBounds();
+  updateSelectionBounds(moving ? "changed" : "always");
+  if (moving) requestEditorDraw();
 }
 
 // ---------- object list ----------
@@ -6151,6 +6163,7 @@ const poleEditor = (() => {
 })();
 
 function setEditorMode(mode) {
+  cancelEditorDrag();
   if (mode !== "objects") {
     if (parkingManager?.isPlacing) parkingManager.setPlaceMode(false);
     if (quickParkingOwner) cancelQuickParking();
@@ -6656,6 +6669,7 @@ canvas.addEventListener("dblclick", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
+  if ([drag, modelScaleDrag, propDrag].some(d => d && d.pointerId !== e.pointerId)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -6709,11 +6723,11 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "zones") {
     if (e.button === 1) {
       e.preventDefault();
-      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
       return;
     }
     if (e.button === 2) {
-      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) {
@@ -6729,7 +6743,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "terrain") {
     if (e.button === 1) {
       e.preventDefault();
-      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
       return;
     }
     if (e.button === 2) {
@@ -6739,7 +6753,7 @@ canvas.addEventListener("pointerdown", (e) => {
         setStatus("Polygon paving cancelled.");
         return;
       }
-      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) {
@@ -6792,7 +6806,7 @@ canvas.addEventListener("pointerdown", (e) => {
     if (roadEditor.updatePickHover(null)) requestEditorDraw();
     if (e.button === 1) {
       e.preventDefault();
-      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
       return;
     }
     if (e.button === 2 && roadEditor.tool === "cut") { cancelRoadCut(); return; }
@@ -6802,7 +6816,7 @@ canvas.addEventListener("pointerdown", (e) => {
       return;
     }
     if (e.button === 2) {
-      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) {
@@ -6892,11 +6906,11 @@ canvas.addEventListener("pointerdown", (e) => {
 
   if (e.button === 1) {
     e.preventDefault();
-    drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+    drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
     return;
   }
   if (e.button === 2) {
-    drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+    drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
     return;
   }
   if (e.button !== 0) return;
@@ -6908,7 +6922,7 @@ canvas.addEventListener("pointerdown", (e) => {
     const anchor = gizmo.position.clone(); // pivot around the gizmo's visual bounds axis
     const center = anchor;
     drag = {
-      mode: "gizmo", axis: gizmoAxis, center, anchor, moved: false,
+      mode: "gizmo", pointerId: e.pointerId, axis: gizmoAxis, center, anchor, moved: false,
       startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, anchor, GIZMO_AXIS_DIR[gizmoAxis]),
       startAngle: gizmoAxis === "rot" ? gizmoRingAngle(e, anchor) : null,
       starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
@@ -6931,14 +6945,55 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     const p = groundPoint(e);
     drag = {
-      mode: "move", x: e.clientX, y: e.clientY, moved: false,
+      mode: "move", pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false,
       startGround: p, primaryId: rec.id,
       starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
     };
   } else if (!e.shiftKey) clearSelection();
 }, { capture: true });
 
-canvas.addEventListener("pointermove", (e) => {
+function hasLiveObjectGesture() {
+  return Boolean(modelScaleDrag || propDrag || parkingMove?.isDragging || drag?.mode === "move" || drag?.mode === "gizmo");
+}
+
+function absolutePointerScope() {
+  if (modelScaleEdit) return modelScaleDrag;
+  if (parkingMove?.isDragging) return null;
+  if (propDrag) return propDrag;
+  if (drag) return ["gizmo", "move", "selectRect"].includes(drag.mode) ? drag : null;
+  return placingPreview;
+}
+
+function cancelEditorDrag(pointerId) {
+  pointerSamples.clear(pointerId);
+  let cancelled = false;
+  if (propDrag && (pointerId == null || pointerId === propDrag.pointerId)) {
+    finishPropDrag(false);
+    cancelled = true;
+  }
+  const d = drag;
+  if (d && (pointerId == null || pointerId === d.pointerId)) {
+    drag = null;
+    if (d.mode === "move" || d.mode === "gizmo") {
+      for (const { rec, pos, rotY } of d.starts) {
+        rec.obj.position.copy(pos);
+        rec.obj.rotation.y = rotY;
+      }
+      refreshInspectorValues();
+    }
+    if (d.mode === "selectRect") $("selectionRect").style.display = "none";
+    cancelled = true;
+  }
+  if (cancelled) {
+    canvas.style.cursor = "";
+    dragPreviewUntil = 0;
+    requestEditorDraw();
+  }
+  return cancelled;
+}
+
+function applyEditorPointerMove(e) {
+  if (drag && drag.pointerId !== e.pointerId) return;
   if (modelScaleEdit) {
     if (modelScaleDrag?.pointerId === e.pointerId) {
       const movement = (e.clientX - modelScaleDrag.x) - (e.clientY - modelScaleDrag.y);
@@ -7035,7 +7090,7 @@ canvas.addEventListener("pointermove", (e) => {
       }
       if (delta) drag.moved = true;
     }
-    refreshInspectorValues();
+    refreshInspectorValues(false, true);
     return;
   }
   if (drag.mode === "selectRect") {
@@ -7061,10 +7116,9 @@ canvas.addEventListener("pointermove", (e) => {
   if (drag.mode === "pan") {
     if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
     const scale = (2 * cam.halfH) / Math.max(1, canvas.clientHeight) * 1.35;
-    const right = new THREE.Vector3(Math.cos(cam.azimuth), 0, -Math.sin(cam.azimuth));
-    const forward = new THREE.Vector3(-Math.sin(cam.azimuth), 0, -Math.cos(cam.azimuth));
-    cam.target.addScaledVector(right, -dx * scale);
-    cam.target.addScaledVector(forward, dy * scale);
+    const cosA = Math.cos(cam.azimuth), sinA = Math.sin(cam.azimuth);
+    cam.target.x += (-dx * cosA - dy * sinA) * scale;
+    cam.target.z += (dx * sinA - dy * cosA) * scale;
     drag.x = e.clientX; drag.y = e.clientY;
     return;
   }
@@ -7112,14 +7166,31 @@ canvas.addEventListener("pointermove", (e) => {
       } else {
         s.rec.obj.position.x = nx;
         s.rec.obj.position.z = nz;
-        if (alignRoad) s.rec.obj.rotation.y = s.rotY;
+        s.rec.obj.rotation.y = s.rotY;
       }
     }
-    refreshInspectorValues();
+    refreshInspectorValues(false, true);
   }
+}
+
+canvas.addEventListener("pointermove", (e) => {
+  const scope = absolutePointerScope();
+  if (scope) {
+    if (!pointerSamples.offer(scope, e)) return;
+    if (scope === drag) {
+      // A fast excursion that returns to its start still counts as a gesture.
+      if (drag.mode === "move" && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) drag.moved = true;
+      if (drag.mode === "selectRect" && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
+      e.stopPropagation();
+    }
+    editorFrames?.request();
+    return;
+  }
+  applyEditorPointerMove(e);
 }, { capture: true });
 
 canvas.addEventListener("pointerleave", () => {
+  if (!drag && placingPreview) pointerSamples.clear();
   roadPointer = null;
   if (placingPreview) placingPreview.visible = false;
   if (editorMode === "roads") { roadEditor.updatePickHover(null); roadEditor.showCutPreview(null); }
@@ -7129,12 +7200,15 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
   if (modelScaleEdit) {
-    if (modelScaleDrag?.pointerId === e.pointerId) modelScaleDrag = null;
+    if (modelScaleDrag?.pointerId === e.pointerId) {
+      pointerSamples.drain(modelScaleDrag, applyEditorPointerMove, e);
+      modelScaleDrag = null;
+    }
     return;
   }
   if (parkingMove?.finish(e)) return;
   if (propDrag?.pointerId === e.pointerId) {
-    moveBuildingProp(e);
+    pointerSamples.drain(propDrag, applyEditorPointerMove, e);
     finishPropDrag(true);
     return;
   }
@@ -7174,7 +7248,10 @@ canvas.addEventListener("pointerup", (e) => {
   if (editorMode === "roads" && roadEditor.handlePointerUp()) {
     return;
   }
-  if (!drag) return;
+  if (!drag || drag.pointerId !== e.pointerId) return;
+  if (drag.mode === "move" || drag.mode === "gizmo" || drag.mode === "selectRect") {
+    pointerSamples.drain(drag, applyEditorPointerMove, e);
+  }
   if (drag.mode === "selectRect") {
     const rect = { left: Math.min(drag.startX, e.clientX), right: Math.max(drag.startX, e.clientX), top: Math.min(drag.startY, e.clientY), bottom: Math.max(drag.startY, e.clientY) };
     $("selectionRect").style.display = "none";
@@ -7189,6 +7266,17 @@ canvas.addEventListener("pointerup", (e) => {
     }
     drag = null;
     return;
+  }
+  if (drag.mode === "move" || drag.mode === "gizmo") {
+    // Threshold tracks gesture intent; an excursion that exactly returns to
+    // the starting pose is not a map edit or a request to delete foliage.
+    const d = drag;
+    d.moved = d.moved && d.starts.some(({ rec, pos, rotY }) =>
+      Math.abs(rec.obj.position.x - pos.x) > 1e-7 ||
+      (d.mode === "gizmo" && d.axis === "y" && Math.abs(rec.obj.position.y - pos.y) > 1e-7) ||
+      Math.abs(rec.obj.position.z - pos.z) > 1e-7 ||
+      Math.abs(rec.obj.rotation.y - rotY) > 1e-7);
+    refreshInspectorValues();
   }
   if (drag.mode === "move" && drag.moved) {
     clearRoadFoliage();
@@ -7213,6 +7301,7 @@ canvas.addEventListener("pointerup", (e) => {
     }
   }
   drag = null;
+  requestEditorDraw();
 }, { capture: true });
 
 // A release can emit a delayed lostpointercapture for the same mouse. Cancel
@@ -8530,7 +8619,8 @@ async function saveToServer({ auto = false } = {}) {
     if (!auto) setStatus("Wait for the selected map to finish loading.");
     return;
   }
-  if (auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
+  if (hasLiveObjectGesture() || auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
+    if (!auto) return;
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), 1200);
     return;
   }
@@ -8678,6 +8768,7 @@ addEventListener("keydown", (e) => {
   }
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
+  if (key === "escape" && cancelEditorDrag()) { e.preventDefault(); return; }
   if (key === "escape" && parkingMove?.cancel("Parking move cancelled. Original spot kept.")) { e.preventDefault(); return; }
   if (parkingMove?.ownerId) {
     if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
@@ -8993,12 +9084,13 @@ addEventListener("keyup", (e) => {
 addEventListener("blur", () => {
   finishKeyboardRotation();
   keysDown.clear();
-  if (isCameraDrag()) drag = null;
+  cancelEditorDrag();
   wheelPreviewUntil = dragPreviewUntil = 0;
   requestEditorDraw();
 });
-canvas.addEventListener("lostpointercapture", () => {
-  if (isCameraDrag()) drag = null;
+canvas.addEventListener("pointercancel", e => cancelEditorDrag(e.pointerId));
+canvas.addEventListener("lostpointercapture", (e) => {
+  cancelEditorDrag(e.pointerId);
   dragPreviewUntil = 0;
   requestEditorDraw();
 });
@@ -9069,6 +9161,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     finishKeyboardRotation();
     keysDown.clear();
+    cancelEditorDrag();
     editorFrames.suspend();
     if (idleMeterTimer !== null) clearTimeout(idleMeterTimer);
     idleMeterTimer = null;
@@ -9125,6 +9218,7 @@ function frame(now, dt) {
     if (!isInitial) scheduleCameraSave();
   }
 
+  pointerSamples.drain(absolutePointerScope(), applyEditorPointerMove);
   const paintFrame = brushing && (brushInput || needsRender || camChanged);
   flushBrushInput();
   if (paintFrame) {
@@ -9190,7 +9284,7 @@ function frame(now, dt) {
     updateZoneLabels();
     updateRoadLabels(camChanged);
     if (editorMode === "fences") fenceEditor.render();
-    updateSelectionBounds(); // foundation grading can move the building after input
+    updateSelectionBounds("changed"); // foundation grading can move the building after input
     const drawStart = performance.now();
     view.renderer.info.reset();
     // During navigation or brushing, keep the scene responsive instead of
