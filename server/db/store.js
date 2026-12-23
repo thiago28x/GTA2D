@@ -1,3 +1,5 @@
+import { commitSessionCrimeStats } from "../../shared/crime-reward-receipts.js";
+import { commitPgCrimeStats } from "./crime-rewards-store.js";
 import { economyReceiptDetails } from "../../shared/economy-receipt-details.js";
 import { memoryProfileMethods,pgProfileMethods } from "./player-profile-store.js";
 import { drainDailyHeat } from "./heat.js";
@@ -261,12 +263,8 @@ class MemoryStore {
     map.set(state.npcId, structuredClone(state));
   }
 
-  async saveCrimeStats(playerId, { points, level, counters }) {
-    const player = this.players.get(playerId);
-    if (!player) return;
-    player.crimePoints = points;
-    if (level) player.level = level;
-    player.crimeCounters = { ...counters };
+  async saveCrimeStats(playerId, snapshot) {
+    return commitSessionCrimeStats(this, playerId, snapshot);
   }
 
   async getCrimeCounters(playerId) {
@@ -646,20 +644,8 @@ class PostgresStore {
     `;
   }
 
-  async saveCrimeStats(playerId, { points, level, counters }) {
-    await this.sql`
-      UPDATE players
-      SET crime_points = ${points},
-          level = COALESCE(${level ?? null}, level),
-          crime_kills = ${counters.kills ?? 0},
-          crime_missions = ${counters.missions ?? 0},
-          crime_fares = ${counters.fares ?? 0},
-          crime_arrests = ${counters.arrests ?? 0},
-          crime_escapes = ${counters.escapes ?? 0},
-          crime_cars_stolen = ${counters.carsStolen ?? 0},
-          updated_at = NOW()
-      WHERE id = ${playerId}
-    `;
+  async saveCrimeStats(playerId, snapshot) {
+    return commitPgCrimeStats(this.sql, playerId, snapshot);
   }
   async getLeaderboard(limit = 10) {
     const rows = await this.sql`

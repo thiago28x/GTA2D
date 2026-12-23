@@ -343,3 +343,44 @@ rain tests checked exact older replay at a newer tier, lost postcommit
 response recovery, legacy receipt and cloned metadata isolation. Combined
 existing combo/date and new focused fixtures: 8 tests/171 assertions. No
 OpenRouter, Stripe, live database or browser.
+
+### Phase 27: Atomic explicitly earned level rewards and crime snapshot
+
+Previously a level event submitted a separate level-up cash transaction
+and independently persisted the new banked points. A temporary failed bonus
+write was caught and discarded: a later successful level save permanently
+lost earned cash on reconnect. Also, the island-unlock analytics outcome
+could precede durable progression. Retain only explicit new event receipts
+in a per-actor pending map. Preserve the current event's final-level key
+(`levelup:player:level`), including one aggregate cash amount when an event
+crosses multiple levels. Never derive/backfill bonuses from historical
+stored points or levels.
+
+The same existing saveCrimeStats API now accepts optional new reward events.
+Actual PostgreSQL uses the player row lock, inserts existing-key idempotent
+ledger receipts, updates cash/cashEarned/biggestPayout and the associated
+crime snapshot in one transaction. If an existing key is already paid for
+that account, don't pay it again even if reward balancing later changed.
+An incompatible key aborts the entire transaction. Memory and solo use
+the equivalent validated synchronous commit. Points-only saves remain the
+original single UPDATE; no migration or extra per-tick database query.
+
+Ordered room writes keep pending rewards and dirty state on failure. The
+next ordinary room checkpoint retries them, and disconnect waits for pending
+work and makes at most three final save attempts, still flushing unrelated
+stats. After actual commit or confirmed replay only, update actor money,
+remove pending keys, and record unlock analytics. A complete storage outage
+can still prevent a session's latest points AND cash from saving; this
+doesn't claim impossible recovery of never-durable state. It does prevent
+a newly persisted level from silently losing the associated reward. No
+historical automatic payouts and no change to reward amount/progression.
+
+Tests: precommit error left points and wallet unchanged, active checkpoint
+retried once; postcommit response loss retained key, detach/reconnect
+recovered the exact amount and analytics once. Two actual disposable PG
+pools raced an aggregate new event, paid once; a real constraint conflict
+rolled back earlier receipt and snapshot together. Historical points-only
+and solo parity passed. 4 new tests/62 assertions plus 5 filtered existing
+crime/disconnect tests/21 assertions, all passed. Merge retain editor
+backend's accepted-action drain and quiescence; update only the crime
+section of final checkpoint, not unrelated lifecycle work.
