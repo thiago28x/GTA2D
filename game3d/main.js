@@ -903,14 +903,9 @@ const shopMenu = new InteriorMenu(
 let wardrobeMenu = null;
 function openWardrobeMenu() {
   if (!wardrobeMenu) {
-    const renderOutfitPortrait = createNpcPortraits(renderer.renderer,{fullBody:true});
     wardrobeMenu = new WardrobeMenu({
       getLook: () => currentLookValue,
-      renderPreview: value => {
-        const built = buildNpc(resolveLookConfig(value,NPC_PRESETS_BY_ID) || value);
-        try {return renderOutfitPortrait(built);} finally {built.dispose();}
-      },
-      send: (txId,outfit) => net.sendInteriorTransact(WARDROBE_ACTION,txId,null,{outfit}),
+      send: (txId,playerMesh) => net.sendInteriorTransact(WARDROBE_ACTION,txId,null,{playerMesh}),
     });
   }
   wardrobeMenu.show();

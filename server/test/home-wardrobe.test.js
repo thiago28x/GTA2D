@@ -45,7 +45,7 @@ test("wardrobes are reachable from the home entrance, and not usable through the
     expect(wardrobeAt(type,{x:0,z:0})).toBeNull();
   }
 });
-test("wardrobe changes only clothes, old profile format and barber changes remain compatible",()=>{
+test("legacy outfit-only saves, old profile format and barber changes remain compatible",()=>{
   const value=withOutfitLook(base,outfit);
   expect(value.startsWith("look2:")).toBe(true);
   expect(isValidMesh(value)).toBe(true);
@@ -89,7 +89,14 @@ async function exercise(store,player){
   player.lastTransactAt=0;
   expect(await run()).toMatchObject({ok:true,idempotentReplay:true,playerMesh:newest});
   expect(player.money).toBe(before);
-  return newest;
+  const fullLook=encodePlayerLook("beach_surfer",{skin:"#e8b48a",hair:"ponytail",hairColor:"#d95b8f",topStyle:"hawaiian",bottomStyle:"shorts"});
+  player.lastTransactAt=0;
+  expect((await run({txId:crypto.randomUUID(),playerMesh:"police_officer"})).code).toBe("INVALID_TRANSACTION");
+  expect((await run({txId:crypto.randomUUID(),playerMesh:fullLook+":bad"})).code).toBe("INVALID_TRANSACTION");
+  expect(await run({txId:crypto.randomUUID(),playerMesh:fullLook})).toMatchObject({ok:true,playerMesh:fullLook});
+  expect(player.playerMesh).toBe(fullLook);
+  expect(player.money).toBe(before);
+  return fullLook;
 }
 test("solo wardrobe saves only the local profile and ignores duplicate old transactions",async()=>{
   let saved=null;

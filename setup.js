@@ -3,9 +3,9 @@ import { API_URL, getToken, redirectToLanding, requireAuth } from "./game3d/auth
 import { createSetupGesture, setupPreviewFrame } from "./shared/setup-preview-state.js";
 import { buildNpc } from "./npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "./npcs3d/presets.js";
-import { PLAYER_MESH_IDS } from "./data/player-meshes.js";
+import { PLAYER_MESH_IDS, isValidMesh } from "./data/player-meshes.js";
 import {
-  SKIN_TONES, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, HAIR_STYLES, TOP_STYLES,
+  SKIN_TONES, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES,
   decodePlayerLook, encodePlayerLook, resolveLookConfig,
 } from "./shared/player-look.js";
 
@@ -19,7 +19,26 @@ const language = entryLanguage();
 const t = entryTranslator("setup", language);
 const authText=entryTranslator("auth",language);
 translateEntryPage(t, language);
-const { token, user } = await requireAuth({ allowNotOnboarded: true });
+// In an in-game wardrobe, the parent provides only the current look.
+// Do not authenticate again, edit the username, or navigate away from play.
+const wardrobeMode = window.parent!==window && new URLSearchParams(location.search).get("wardrobe")==="1";
+const wardrobeChannel="tv-wardrobe-setup";
+const postWardrobe=(type,extra={})=>window.parent.postMessage({channel:wardrobeChannel,type,...extra},location.origin);
+function awaitWardrobeLook(){
+  return new Promise(resolve=>{
+    const receive=event=>{
+      if(event.source!==window.parent||event.origin!==location.origin||event.data?.channel!==wardrobeChannel||event.data?.type!=="init"||!isValidMesh(event.data.playerMesh))return;
+      window.removeEventListener("message",receive);
+      resolve(event.data.playerMesh);
+    };
+    window.addEventListener("message",receive);
+    postWardrobe("ready");
+  });
+}
+if(wardrobeMode)document.body.classList.add("wardrobe-setup");
+const { token, user } = wardrobeMode
+  ? {token:null,user:{playerMesh:await awaitWardrobeLook(),onboarded:true}}
+  : await requireAuth({ allowNotOnboarded: true });
 const returnToLanding = new URLSearchParams(location.search).get("return") === "landing";
 
 const presets = PLAYER_MESH_IDS.map((id) => NPC_PRESETS_BY_ID[id]).filter(Boolean);
@@ -43,6 +62,7 @@ const saveBtn = document.getElementById("saveBtn");
 const previewStatus=document.getElementById("previewStatus");
 let saving=false,leaving=false,activeSave=null;
 usernameInput.value = user.username || "";
+if(wardrobeMode){usernameInput.parentElement.hidden=true;usernameInput.disabled=true;document.querySelector(".preview-col > div:first-child").hidden=true;}
 const saveLabel = user.onboarded ? "save" : "enter";
 if (user.onboarded) document.querySelector(".preview-col h1").textContent = t("change");
 saveBtn.textContent = t(saveLabel);
@@ -167,7 +187,7 @@ function refreshControls() {
   }
   for (const el of document.querySelectorAll("[data-step-value]")) {
     const field = el.dataset.stepValue;
-    const options = field === "hair" ? HAIR_STYLES : TOP_STYLES;
+    const options = field === "hair" ? HAIR_STYLES : field === "bottomStyle" ? BOTTOM_STYLES : TOP_STYLES;
     const id = effective(field);
     el.textContent = t(id) ?? options.find(([optionId]) => optionId === id)?.[1] ?? id;
   }
@@ -224,7 +244,7 @@ function showPanel(id) {
     const active=btn.dataset.tab===id;btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));
   }
 }
-showPanel("hair");
+showPanel(wardrobeMode?"outfit":"hair");
 
 function swatchRow(parent, label, field, colors) {
   const wrap = document.createElement("div");
@@ -281,6 +301,7 @@ swatchRow(panels.hair, t("skin"), "skin", SKIN_TONES);
 swatchRow(panels.hair, t("hairColor"), "hairColor", HAIR_COLORS);
 stepperRow(panels.hair, t("hairStyle"), "hair", HAIR_STYLES);
 stepperRow(panels.outfit, t("outfit"), "topStyle", TOP_STYLES);
+stepperRow(panels.outfit, t("bottomStyle"), "bottomStyle", BOTTOM_STYLES);
 swatchRow(panels.outfit, t("topColor"), "topColor", TOP_COLORS);
 swatchRow(panels.outfit, t("bottomColor"), "bottomColor", BOTTOM_COLORS);
 
@@ -294,6 +315,7 @@ document.getElementById("randBtn").addEventListener("click", () => {
 });
 window.addEventListener("keydown",e=>{
   if(saving||e.isComposing||e.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+  if(wardrobeMode&&e.key==="Escape"){e.preventDefault();postWardrobe("cancel");return;}
   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();select(selectedIdx+(e.key==="ArrowLeft"?-1:1));}
 });
 usernameInput.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();saveBtn.click();}});
@@ -345,10 +367,10 @@ canvas.addEventListener("pointerup",e=>{
   }
 });
 function currentSession(){
-  if(getToken()===token)return true;
+  if(wardrobeMode||getToken()===token)return true;
   leaving=true;cancelPreviewFrame();redirectToLanding(authText("login"),false);return false;
 }
-window.addEventListener("storage",event=>{if(event.key==="vk_token"&&event.newValue!==token)currentSession();});
+window.addEventListener("storage",event=>{if(!wardrobeMode&&event.key==="vk_token"&&event.newValue!==token)currentSession();});
 function toggleSaveControls(disabled,previous){
   if(disabled){
     const fields=new Map([...document.querySelectorAll("button,input")].map(field=>[field,field.disabled]));
@@ -362,12 +384,13 @@ saveBtn.addEventListener("click",async()=>{
   if(saving||leaving||!currentSession())return;
   setupMsg.textContent="";
   const username=usernameInput.value.trim();
-  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){setupMsg.textContent=t("invalid_username");return;}
+  if(!wardrobeMode&&!/^[A-Za-z0-9_]{3,20}$/.test(username)){setupMsg.textContent=t("invalid_username");return;}
   if(!presets[selectedIdx]){setupMsg.textContent=t("invalid_mesh");return;}
   const playerMesh=encodePlayerLook(presets[selectedIdx].id,overrides);
   saving=true;gesture.reset();
   const controls=toggleSaveControls(true),controller=new AbortController(),request={controls,controller};
   activeSave=request;saveBtn.textContent=t(user.onboarded?"saving":"spawning");
+  if(wardrobeMode){postWardrobe("save",{playerMesh});return;}
   try{
     const res=await fetch(API_URL+"/me/setup",{
       method:"POST",cache:"no-store",signal:AbortSignal.any([AbortSignal.timeout(12000),controller.signal]),
@@ -388,5 +411,19 @@ saveBtn.addEventListener("click",async()=>{
     if(!leaving&&activeSave===request)setupMsg.textContent=t("offline");
   }finally{
     if(activeSave===request&&!leaving){activeSave=null;saving=false;toggleSaveControls(false,controls);saveBtn.textContent=t(saveLabel);}
+  }
+});
+
+
+// In-game confirmation and failure responses come only from our same-origin
+// parent. A successful save closes the frame; a failed one unlocks controls.
+if(wardrobeMode)window.addEventListener("message",event=>{
+  if(event.source!==window.parent||event.origin!==location.origin||event.data?.channel!==wardrobeChannel)return;
+  if(event.data.type==="confirm"){saveBtn.click();return;}
+  if(event.data.type==="result"&&activeSave&&!event.data.ok){
+    const {controls}=activeSave;
+    activeSave=null;saving=false;
+    toggleSaveControls(false,controls);saveBtn.textContent=t(saveLabel);
+    setupMsg.textContent=event.data.message||t("saveFailed");
   }
 });

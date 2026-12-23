@@ -2641,3 +2641,57 @@ body.th-game .is-list .character-interaction-choice { grid-area:auto; }
   .party-hud-label small { font-size:9px; }
   .party-hud-member { padding-right:3px; }
 }
+
+/* The wardrobe embeds the real setup screen, with all the same swatches,
+   steppers and interactive 3D stage. Only the in-game layout is different. */
+body.th-setup.wardrobe-setup {
+  min-height: 0; height: 100dvh; padding: 0; overflow: hidden;
+  display: block; background: var(--th-cream);
+}
+body.th-setup.wardrobe-setup .card {
+  max-width: none; width: 100%; height: 100%; padding: 18px 12px 8px;
+  box-shadow: none; border: 0;
+}
+body.th-setup.wardrobe-setup .preview-col {
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-rows: minmax(0, 1fr) auto; gap: 9px;
+}
+body.th-setup.wardrobe-setup .preview-col > [hidden] { display: none !important; }
+body.th-setup.wardrobe-setup .stage { position: relative; top: auto; height: 100%; min-height: 0; grid-row: 1; grid-column: 1; }
+body.th-setup.wardrobe-setup .customize {
+  grid-column: 2; grid-row: 1; min-width: 0; min-height: 0;
+  overflow: auto; padding: 4px 6px 6px 4px; overscroll-behavior: contain;
+}
+body.th-setup.wardrobe-setup #setupMsg { grid-column: 1; grid-row: 2; align-self: center; min-height: 0; }
+body.th-setup.wardrobe-setup #saveBtn {
+  position: static; transform: none; grid-column: 2; grid-row: 2; width: 100%; min-height: 44px;
+}
+body.th-setup.wardrobe-setup .mesh-label { left: 10px; transform: none; padding: 4px 8px; }
+body.th-setup.wardrobe-setup .tabs button { font-size: clamp(11px, 2.1vw, 14px); }
+@media (max-height: 480px) {
+  body.th-setup.wardrobe-setup .card { padding: 15px 6px 6px; }
+  body.th-setup.wardrobe-setup .preview-col { gap: 6px; }
+  body.th-setup.wardrobe-setup .customize { gap: 6px; padding: 4px; }
+  body.th-setup.wardrobe-setup .panel { gap: 4px; }
+  body.th-setup.wardrobe-setup .opt-label { margin-bottom: 3px; }
+  body.th-setup.wardrobe-setup .tabs button { min-height: 34px; }
+  body.th-setup.wardrobe-setup .stepper { grid-template-columns: 42px 1fr 42px; gap: 5px; }
+  body.th-setup.wardrobe-setup .stepper button { min-height: 32px; font-size: 15px; padding: 4px; }
+  body.th-setup.wardrobe-setup .stepper .step-value { padding: 4px; font-size: 13px; }
+  body.th-setup.wardrobe-setup button.swatch { width: 34px; height: 34px; min-width: 34px; }
+  body.th-setup.wardrobe-setup .swatches { gap: 5px; }
+  body.th-setup.wardrobe-setup #saveBtn { min-height: 38px; padding: 7px 12px; font-size: 15px; }
+  body.th-setup.wardrobe-setup .stage-hint { max-width: calc(100% - 16px); font-size: 9px; }
+  body.th-setup.wardrobe-setup .stage-nav { width: 34px; height: 46px; font-size: 14px; padding: 4px; }
+  body.th-setup.wardrobe-setup #randBtn { min-height: 32px; padding: 4px 8px; font-size: 11px; }
+}
+@media (max-width: 460px) and (min-height: 481px) {
+  body.th-setup.wardrobe-setup .preview-col { grid-template-columns: 1fr; grid-template-rows: minmax(100px, 37%) minmax(0, 1fr) auto auto; }
+  body.th-setup.wardrobe-setup .customize { grid-column: 1; grid-row: 2; }
+  body.th-setup.wardrobe-setup #setupMsg { grid-column: 1; grid-row: 3; }
+  body.th-setup.wardrobe-setup #saveBtn { grid-column: 1; grid-row: 4; }
+}
+@media (max-height: 480px) and (min-width: 540px) {
+  body.th-setup.wardrobe-setup .preview-col { grid-template-columns: minmax(150px, 31%) minmax(0, 1fr); }
+  body.th-setup.wardrobe-setup .tabs button { padding: 6px 4px; font-size: 12px; }
+}
