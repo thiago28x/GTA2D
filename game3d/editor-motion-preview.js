@@ -33,8 +33,11 @@ export class EditorMotionPreview {
     this.boundsRevision++;
   }
 
-  bounds(object) {
-    const cached = this.cache.get(object);
+  bounds(object, { cache = true } = {}) {
+    // A visual layer may temporarily hide a nested child during a Fast
+    // draw. Such reduced bounds must never populate the authoritative
+    // reusable footprint cache used by placement/foliage/selection.
+    const cached = cache ? this.cache.get(object) : null;
     if (cached) return cached;
     const box = new THREE.Box3();
     const part = new THREE.Box3();
@@ -66,7 +69,7 @@ export class EditorMotionPreview {
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const result = box.isEmpty() || !Number.isFinite(size.lengthSq()) ? { empty: true } : { size, center, paint };
-    this.cache.set(object, result);
+    if (cache) this.cache.set(object, result);
     return result;
   }
 
@@ -114,7 +117,7 @@ export class EditorMotionPreview {
     return visit(object) ? targets : null;
   }
 
-  update(root, records, selected, spatial, proxyMode = "foliage") {
+  update(root, records, selected, spatial, proxyMode = "foliage", cacheBounds = true) {
     if (root.matrixAutoUpdate) root.updateMatrix();
     this.group.matrix.copy(root.matrix);
     this.group.matrixWorldNeedsUpdate = true;
@@ -125,7 +128,7 @@ export class EditorMotionPreview {
       const suitable = proxyMode === "all" ? category !== "flat" && !obj.userData.groundPad
         : proxyMode === "foliage" && category === "foliage";
       if (!suitable || selected?.has(id) || deleted || !obj.visible || obj.parent !== root) continue;
-      const bounds = this.bounds(obj);
+      const bounds = this.bounds(obj,{cache:cacheBounds});
       if (bounds.empty) continue;
       const geometry = category === "foliage" ? this.canopy : this.box;
       const targets = proxyMode === "all" ? this.maskTargets(obj,selected) : [obj];
@@ -164,18 +167,19 @@ export class EditorMotionPreview {
     }
   }
 
-  render(root, records, draw, { selected, reuse = false, spatial = false, proxyMode = "foliage" } = {}) {
+  render(root, records, draw, { selected, reuse = false, spatial = false, proxyMode = "foliage", cacheBounds = true } = {}) {
     if (!root.visible || proxyMode === "none") return draw();
     const selectionChanged = (selected?.size ?? 0) !== this.lastSelected.size ||
       [...(selected ?? [])].some(id => !this.lastSelected.has(id));
     const rootsChanged = reuse && this.previewRoots.some(({id,obj})=>!obj.visible||records.get(id)?.obj!==obj);
     if (!reuse || this.lastRoot !== root || this.lastSpatial !== spatial || this.lastMode !== proxyMode ||
-        this.lastRecords !== records || this.lastRecordCount !== records.size ||
+        this.lastRecords !== records || this.lastRecordCount !== records.size || this.lastCacheBounds !== cacheBounds ||
         this.lastBoundsRevision !== this.boundsRevision || selectionChanged || rootsChanged) {
-      this.update(root, records, selected, spatial, proxyMode);
+      this.update(root, records, selected, spatial, proxyMode, cacheBounds);
       this.lastRoot = root;
       this.lastSpatial = spatial;
       this.lastMode = proxyMode;
+      this.lastCacheBounds = cacheBounds;
       this.lastRecords = records;
       this.lastRecordCount = records.size;
       this.lastBoundsRevision = this.boundsRevision;
