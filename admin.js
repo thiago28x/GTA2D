@@ -1,8 +1,16 @@
+import { USER_PAGE_SIZE, USER_EDIT_FIELDS, createAdminReadScope, reconcileAdminDraft, updateAdminDraft, changedUserPatch, adminInteger, userPage } from "./shared/admin-ui-state.js";
+
 (function () {
   var config = window.__GAME_CONFIG__ || {};
   var localAccess = config.localAdmin === true;
   var API = localAccess ? (config.apiUrl || location.origin) : location.origin;
-  var token = localStorage.getItem("vk_token");
+  var storageReadable = true;
+  function gameToken() { try { return localStorage.getItem("vk_token"); } catch { storageReadable = false; return null; } }
+  gameToken();
+  const reads = createAdminReadScope();
+  const userDrafts = new Map(), grantIntents = new Map(), userActions = new Map();
+  let userOffset = 0, userPageState = userPage(0,0,0);
+  const usersPrev = document.getElementById("users-prev"), usersNext = document.getElementById("users-next"), usersPage = document.getElementById("users-page");
   var rowsEl = document.getElementById("rows"), islandRowsEl = document.getElementById("island-rows"), msgEl = document.getElementById("msg");
   var qEl = document.getElementById("q");
   var settingsFields = {
@@ -78,6 +86,11 @@
     if (localAccess || openingGate) return;
     openingGate = true;
     window.__adminOk = false;
+    reads.reset();
+    userDrafts.clear(); userActions.clear();
+    const uncertainGrant = grantIntents.size > 0;
+    grantIntents.clear();
+    userOffset = 0; userPageState = userPage(0,0,0);
     gate.hidden = false;
     localAdmin.hidden = true;
     adminLinks.hidden = true;
@@ -86,7 +99,8 @@
     rowsEl.replaceChildren();
     islandRowsEl.replaceChildren();
     googleButton.replaceChildren();
-    gateStatus.textContent = message || "Sign in with an approved Google account.";
+    gateStatus.textContent = (message || "Sign in with an approved Google account.") +
+      (uncertainGrant ? " A HEAT grant was not confirmed; check its outcome before granting again." : "");
     try {
       if (!config.googleClientId) throw new Error("Google admin sign-in is not configured.");
       var challenge = await session("POST", "/challenge");
@@ -110,6 +124,7 @@
     } finally { openingGate = false; }
   }
   function startDashboard() {
+    reads.reset();
     window.__adminOk = true;
     gate.hidden = true;
     localAdmin.hidden = false;
@@ -142,25 +157,42 @@
   }
 
   function say(t, ok) { msgEl.textContent = t || ""; msgEl.className = ok ? "ok" : ""; }
-  function api(method, path, body) {
-    return fetch(API + path, {
-      method: method,
-      cache: "no-store",
-      headers: localAccess ? { Authorization: "Bearer " + token, "Content-Type": "application/json" }
-        : { "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (b) {
-        if (!localAccess && b.error === "google_admin_session_required") {
-          showRemoteGate("Your admin session expired. Sign in again.");
-        } else if (localAccess && (r.status === 401 || r.status === 403)) {
-          if (r.status === 401) localStorage.removeItem("vk_token");
-          if (!window.__adminOk) { toLanding(); return new Promise(function () {}); }
-        }
-        if (!r.ok) throw new Error(b.message || b.error || ("HTTP " + r.status));
-        return b;
-      });
-    });
+  function staleAdminRequest() { return new DOMException("Admin request no longer current.", "AbortError"); }
+  async function api(method, path, body, options = {}) {
+    const epoch = reads.epoch;
+    if (!window.__adminOk) throw staleAdminRequest();
+    const headers = {};
+    const token = localAccess ? gameToken() : null;
+    if (token) headers.Authorization = "Bearer " + token;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const timeout = AbortSignal.timeout(method === "GET" ? 15000 : 30000);
+    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+    const r = await fetch(API + path, { method, cache:"no-store", credentials:"same-origin", headers, signal,
+      body:body !== undefined ? JSON.stringify(body) : undefined });
+    const b = await r.json().catch(() => ({}));
+    if (epoch !== reads.epoch) throw staleAdminRequest();
+    if (!localAccess && (b.error === "google_admin_session_required" || (r.status === 401 && path.startsWith("/api/shop/")))) {
+      showRemoteGate("Your admin session expired. Sign in again.");
+      throw staleAdminRequest();
+    }
+    if (!r.ok && !(options.allowUnavailableHealth && r.status === 503 && b.ok === false)) {
+      const e = new Error(localAccess && path.startsWith("/api/shop/") && [401,403].includes(r.status)
+        ? "This HEAT operation requires a signed-in admin game account."
+        : b.message || b.error || ("HTTP " + r.status));
+      e.status = r.status; e.code = b.error;
+      throw e;
+    }
+    return b;
+  }
+  async function readLane(lane, path, apply, options = {}) {
+    const request = reads.begin(lane, options);
+    if (!request) return;
+    try {
+      const data = await api("GET", path, undefined, {signal:request.signal, allowUnavailableHealth:options.allowUnavailableHealth});
+      if (reads.current(request)) return apply(data, request);
+    } catch (error) {
+      if (reads.current(request) && error.name !== "AbortError") throw error;
+    } finally { reads.end(request); }
   }
   function el(tag, props, kids) {
     var e = document.createElement(tag);
@@ -172,18 +204,66 @@
     var empty = val == null || val === "";
     return el("input", { value: empty ? "" : val, placeholder: empty ? "Not set" : "", className: cls || "" });
   }
-  function act(label, fn, cls) {
-    return el("button", { type: "button", textContent: label, className: cls || "", onclick: function () {
+  function disableGroup(group) {
+    for(const button of group.root.querySelectorAll("button")) {
+      if(!group.disabled.has(button)) group.disabled.set(button,button.disabled);
+      button.disabled=true;
+    }
+  }
+  function lockButtons(group, button) {
+    if (group?.busy || button.disabled) return null;
+    if (!group) { button.disabled=true; return ()=>{button.disabled=false;}; }
+    group.busy=true;group.disabled=new Map();userActions.set(group.id,group);disableGroup(group);
+    return ()=>{
+      group.busy=false;
+      for(const [button,disabled] of group.disabled)button.disabled=disabled;
+      group.disabled.clear();
+      if(userActions.get(group.id)===group)userActions.delete(group.id);
+    };
+  }
+  function act(label, fn, cls, { group=null, refresh=loadUsers } = {}) {
+    const button = el("button", { type:"button", textContent:label, className:cls||"", onclick:async function () {
+      const release = lockButtons(group,button); if(!release)return;
+      const epoch = reads.epoch;
       say("");
-      Promise.resolve(fn()).then(load).catch(function (e) { say(e.message); });
+      try { const result = await fn(button); if(result!==false && epoch===reads.epoch && refresh) await refresh(); }
+      catch(e) { if(e.name!=="AbortError" && epoch===reads.epoch)say(e.message); }
+      finally { release(); }
     } });
+    return button;
+  }
+
+  async function grantUserHeat(u,button) {
+    let intent = grantIntents.get(u.id);
+    if (intent) {
+      if (!confirm("The previous grant of " + intent.amount + " HEAT to " + u.username + " was not confirmed. Retry the same grant safely?")) return false;
+    } else {
+      const input=prompt("HEAT to grant " + u.username + " (1–100000)");
+      if (input===null) return false;
+      const amount=adminInteger(input,"HEAT",1,100000);
+      if (!confirm("Grant " + amount + " HEAT to " + u.username + "?")) return false;
+      intent={amount,key:crypto.randomUUID()}; grantIntents.set(u.id,intent);
+    }
+    try {
+      const result=await api("POST","/api/shop/grant",{playerId:u.id,amount:intent.amount,idempotencyKey:intent.key});
+      grantIntents.delete(u.id); button.textContent="Grant Heat";
+      say("Granted " + intent.amount + " HEAT to " + u.username + ". Balance: " + result.balance, true);
+      return true;
+    } catch (error) {
+      if (error.status && error.status<500) { grantIntents.delete(u.id); button.textContent="Grant Heat"; }
+      else if (error.name!=="AbortError") {
+        button.textContent="Retry HEAT grant";
+        throw new Error("Grant outcome unconfirmed. Retry this same grant, not a new grant. " + error.message);
+      }
+      throw error;
+    }
   }
 
   function missionPicker(u, available) {
     var details = el("details", {}, [el("summary", { textContent: "Jump to mission" })]);
     var select = el("select", { ariaLabel: "Mission for " + u.username, disabled: true });
     var status = el("small", { textContent: "" });
-    var path = "/admin/users/" + encodeURIComponent(u.id) + "/playtest-mission", choices;
+    var path = "/admin/users/" + encodeURIComponent(u.id) + "/playtest-mission", choices, request = 0;
     var button = el("button", { type: "button", textContent: "Start fresh", disabled: true });
     details.append(select, button, status);
     if (!available) {
@@ -192,10 +272,12 @@
       return details;
     }
     details.ontoggle = function () {
+      const id = ++request;
       if (!details.open) return;
       select.disabled = button.disabled = true;
       status.textContent = "Loading...";
       api("GET", path).then(function (data) {
+        if (id!==request || !details.isConnected || !details.open) return;
         choices = data;
         select.replaceChildren(el("option", { value: "", textContent: "Select a mission" }));
         data.missions.forEach(function (m) {
@@ -203,16 +285,16 @@
         });
         status.textContent = data.missions.length ? data.regionName : "No playable missions here.";
         select.disabled = !data.missions.length;
-      }).catch(function (e) { status.textContent = e.message; });
+      }).catch(function (e) { if(id===request && e.name!=="AbortError")status.textContent = e.message; });
     };
     select.onchange = function () {
-      var mission = choices.missions.find(function (m) { return m.id === select.value; });
+      var mission = choices?.missions.find(function (m) { return m.id === select.value; });
       button.disabled = !mission;
-      status.textContent = mission && mission.vehicleModel ? "A matching vehicle is still required." : choices.regionName;
+      status.textContent = mission && mission.vehicleModel ? "A matching vehicle is still required." : choices?.regionName || "";
     };
     button.onclick = function () {
       var missionId = select.value;
-      var mission = choices.missions.find(function (m) { return m.id === missionId; });
+      var mission = choices?.missions.find(function (m) { return m.id === missionId; });
       if (!mission || !confirm("Clear the current mission and start " + mission.title + " for " + u.username + "? This playtest won't award permanent rewards.")) return;
       select.disabled = button.disabled = true;
       api("POST", path, { missionId: missionId, regionId: choices.regionId }).then(function (b) {
@@ -224,62 +306,83 @@
   }
 
   function renderRow(u, canJumpMissions) {
-    var name = field(u.username, "name"), level = field(u.level, "num"), avatar = field(u.avatar, "mono"),
-        mesh = field(u.playerMesh, "mono"), money = field(u.money, "num");
-    var role = el("select", {}, [el("option", { value: "player", textContent: "player" }), el("option", { value: "admin", textContent: "admin" })]);
-    role.value = u.role;
-    var tr = el("tr", { className: u.banned ? "banned" : "" });
-    function td(n) { var c = el("td"); c.appendChild(typeof n === "string" ? document.createTextNode(n) : n); tr.appendChild(c); return c; }
-    td(String(u.id).slice(0, 8)).className = "id";
-    var nameTd = td(name);
-    if (u.online) nameTd.appendChild(el("span", { className: "on", textContent: " ●" }));
-    td(u.email || "").className = "email";
-    td(level); td(role); td(money); td(avatar); td(mesh);
-    var statusTd = td(el("span", {
-      className: "badge " + (u.banned ? "badge-banned" : "badge-ok"),
-      textContent: u.banned ? "Banned" : "Active"
-    }));
-    if (u.banned && u.banReason) statusTd.appendChild(el("span", { className: "ban-reason", textContent: u.banReason }));
-    td(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "-");
-    var actions = el("td", { className: "actions" });
-    var loginAs = el("button", { type: "button", textContent: "Login as...", className: "btn-primary", onclick: function () {
-      if (!confirm("Login as " + u.username + "? This replaces the active game session in this browser.")) return;
-      loginAs.disabled = true;
-      say("");
-      api("POST", "/admin/users/" + u.id + "/login-as").then(function (b) {
-        localStorage.setItem("vk_token", b.token);
-        location.href = b.user && !b.user.onboarded ? "setup.html" : "lobby.html";
-      }).catch(function (e) { say(e.message); loginAs.disabled = false; });
-    } });
-    if (!localAccess && u.role !== "player") {
-      loginAs.disabled = true;
-      loginAs.title = "The live console can only log in as ordinary player accounts.";
-      loginAs.textContent = "Login as... (players only)";
+    const path = "/admin/users/" + encodeURIComponent(u.id);
+    const draftState = reconcileAdminDraft(u,userDrafts.get(u.id));
+    if(draftState.draft) userDrafts.set(u.id,draftState.draft); else userDrafts.delete(u.id);
+    const fields={username:field(draftState.values.username,"name"),level:field(draftState.values.level,"num"), avatar:field(draftState.values.avatar,"mono"),
+      playerMesh:field(draftState.values.playerMesh,"mono"), money:field(draftState.values.money,"num"),
+      role:el("select",{},[el("option",{value:"player",textContent:"player"}),el("option",{value:"admin",textContent:"admin"})])};
+    fields.role.value=draftState.values.role;
+    fields.level.inputMode=fields.money.inputMode="numeric";
+    var tr = el("tr", {className:u.banned?"banned":""});
+    function td(n) { var c=el("td");c.appendChild(typeof n==="string"?document.createTextNode(n):n);tr.appendChild(c);return c; }
+    td(String(u.id).slice(0,8)).className="id";
+    const nameTd=td(fields.username);
+    if(u.online)nameTd.appendChild(el("span",{className:"on",textContent:" ●"}));
+    const draftNote=el("small",{className:"user-edit-state"}); nameTd.appendChild(draftNote);
+    td(u.email||"").className="email";
+    td(fields.level);td(fields.role);td(fields.money);td(fields.avatar);td(fields.playerMesh);
+    const statusTd=td(el("span",{className:"badge "+(u.banned?"badge-banned":"badge-ok"),textContent:u.banned?"Banned":"Active"}));
+    if(u.banned&&u.banReason)statusTd.appendChild(el("span",{className:"ban-reason",textContent:u.banReason}));
+    td(u.lastLoginAt?new Date(u.lastLoginAt).toLocaleString():"-");
+    const actions=el("td",{className:"actions"});
+    const group=userActions.get(u.id)||{id:u.id,root:actions,busy:false};
+    group.root=actions;
+    const updateNote=()=>{
+      const pending=reconcileAdminDraft(u,userDrafts.get(u.id));
+      tr.classList.toggle("dirty-user",!!pending.draft);
+      draftNote.textContent=pending.draft?(pending.conflict.length?"Unsaved edits · server changed: "+pending.conflict.join(", "):"Unsaved edits"):"";
+    };
+    for(const key of USER_EDIT_FIELDS){
+      const field=fields[key];field.setAttribute("aria-label",key+" for "+u.username);
+      field.addEventListener(key==="role"?"change":"input",()=>{
+        const draft=updateAdminDraft(u,userDrafts.get(u.id),key,field.value);
+        if(draft)userDrafts.set(u.id,draft);else userDrafts.delete(u.id);updateNote();
+      });
+    }
+    updateNote();
+    const loginAs=act("Login as...",async()=>{
+      if(!storageReadable){say("Browser storage is unavailable; login-as requires it.");return false;}
+      if(!confirm("Login as "+u.username+"? This replaces the active game session in this browser."))return false;
+      const b=await api("POST",path+"/login-as");
+      try{localStorage.setItem("vk_token",b.token);}catch{throw new Error("The login-as session was issued, but browser storage could not save it. Enable storage before retrying.");}
+      location.href=b.user&&!b.user.onboarded?"setup.html":"lobby.html";
+      return true;
+    },"btn-primary",{group,refresh:null});
+    if(!localAccess&&u.role!=="player"){
+      loginAs.disabled=true;loginAs.title="The live console can only log in as ordinary player accounts.";loginAs.textContent="Login as... (players only)";
     }
     actions.appendChild(loginAs);
-    actions.appendChild(act("Save", function () {
-      return api("PATCH", "/admin/users/" + u.id, {
-        username: name.value.trim(), level: Number(level.value), avatar: avatar.value.trim(),
-        playerMesh: mesh.value.trim(), money: Number(money.value), role: role.value
-      });
-    }));
-    actions.appendChild(act("Grant Heat", function () {
-      var amount = Number(prompt("Heat to grant " + u.username + " (1–100000)"));
-      if (!amount) return;
-      return api("POST", "/api/shop/grant", {playerId:u.id, amount:amount, idempotencyKey:crypto.randomUUID()})
-        .then(function (result) { alert("Balance: " + result.balance + " Heat"); });
-    }));
-    if (u.banned) actions.appendChild(act("Unban", function () { return api("POST", "/admin/users/" + u.id + "/unban"); }, "btn-good"));
-    else actions.appendChild(act("Ban", function () {
-      var reason = prompt("Ban reason for " + u.username + "?");
-      if (reason === null) return;
-      return api("POST", "/admin/users/" + u.id + "/ban", { reason: reason });
-    }, "btn-danger"));
-    actions.appendChild(act("Kick", function () { return api("POST", "/admin/users/" + u.id + "/kick"); }));
-    actions.appendChild(act("Logout", function () { return api("POST", "/admin/users/" + u.id + "/logout"); }));
-    actions.appendChild(missionPicker(u, canJumpMissions));
-    tr.appendChild(actions);
-    return tr;
+    actions.appendChild(act("Save",async()=>{
+      const values=Object.fromEntries(USER_EDIT_FIELDS.map(key=>[key,fields[key].value]));
+      const edits=changedUserPatch(u,values);
+      if(!Object.keys(edits).length){say("No changes to save.",true);return false;}
+      const latest=(await api("GET",path)).user;
+      if(!latest||latest.id!==u.id)throw new Error("User changed or disappeared; refresh and retry.");
+      const edited=Object.fromEntries(Object.keys(edits).map(key=>[key,values[key]]));
+      const patch=changedUserPatch(latest,edited);
+      if(!Object.keys(patch).length){say("Changes already present on the server.",true);return true;}
+      const conflict=reconcileAdminDraft(latest,userDrafts.get(u.id)).conflict;
+      const sensitive=Object.keys(patch).filter(key=>["level","money","role"].includes(key));
+      if((sensitive.length||conflict.length)&&!confirm("Save changes to "+latest.username+"? "+(sensitive.map(key=>`${key}: ${latest[key]} → ${patch[key]}`).join(", ")||"")+(conflict.length?" Server changed since editing: "+conflict.join(", ")+".":"")))return false;
+      await api("PATCH",path,patch);
+      // Only discard fields submitted by this save. Any typing during its
+      // response remains a visible draft and will be reconciled on refresh.
+      const remaining={...userDrafts.get(u.id)};
+      for(const key of Object.keys(patch)) if(remaining[key]?.value===String(values[key]).trim())delete remaining[key];
+      if(Object.keys(remaining).length)userDrafts.set(u.id,remaining);else userDrafts.delete(u.id);
+      say("Saved "+u.username+".",true);
+      return true;
+    },"",{group}));
+    actions.appendChild(act(grantIntents.has(u.id)?"Retry HEAT grant":"Grant Heat",button=>grantUserHeat(u,button),"",{group,refresh:null}));
+    if(u.banned)actions.appendChild(act("Unban",()=>api("POST",path+"/unban"),"btn-good",{group}));
+    else actions.appendChild(act("Ban",()=>{
+      const reason=prompt("Ban reason for "+u.username+"?");if(reason===null)return false;
+      return api("POST",path+"/ban",{reason});
+    },"btn-danger",{group}));
+    actions.appendChild(act("Kick",()=>confirm("Disconnect "+u.username+" from the current game?")?api("POST",path+"/kick"):false,"",{group}));
+    actions.appendChild(act("Logout",()=>confirm("End "+u.username+"'s active login sessions?")?api("POST",path+"/logout"):false,"",{group}));
+    actions.appendChild(missionPicker(u,canJumpMissions));if(group.busy)disableGroup(group);tr.appendChild(actions);return tr;
   }
 
   function renderIslandRow(r) {
@@ -295,10 +398,11 @@
     td(el("span", { className: "badge " + (r.enabled ? "badge-ok" : "badge-off"), textContent: r.enabled ? "Enabled" : "Disabled" }));
     var actions = el("td");
     actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
+      if(r.enabled && !confirm("Disable " + r.name + " for new players? Active sessions can continue.")) return false;
       return api("PATCH", "/admin/regions/" + encodeURIComponent(r.id), { enabled: !r.enabled }).then(function () {
         say((r.enabled ? "Disabled " : "Enabled ") + r.name + ".");
       });
-    }, r.enabled ? "btn-danger" : "btn-good"));
+    }, r.enabled ? "btn-danger" : "btn-good", {refresh:loadRegions}));
     tr.appendChild(actions);
     return tr;
   }
@@ -511,33 +615,39 @@
       }
     });
   }
+  async function loadUsers() {
+    const query=qEl.value.trim(), offset=userOffset;
+    const total=document.getElementById("total");
+    usersPrev.disabled=usersNext.disabled=true;
+    total.textContent="Loading users…";
+    try {
+      await readLane("users","/admin/users?"+new URLSearchParams({limit:USER_PAGE_SIZE,offset,q:query}),b=>{
+        if(qEl.value.trim()!==query)return;
+        if(!Array.isArray(b.users))throw new Error("Unexpected user list response.");
+        const page=userPage(b.total??b.users.length,offset,b.users.length);
+        if(page.offset!==offset){userOffset=page.offset;return loadUsers();}
+        userPageState=page;
+        rowsEl.replaceChildren(...b.users.map(u=>renderRow(u,b.missionPlaytest===true)));
+        total.textContent=page.total?`${page.first}–${page.last} of ${page.total.toLocaleString()}${query?" matching":" users"}`:"No matching users.";
+        usersPage.textContent=`Page ${page.page} / ${page.pages}`;
+        usersPrev.disabled=!page.previous;usersNext.disabled=!page.next;
+        // Search totals are not the global account count.
+        if(!query){document.getElementById("user-stats").hidden=false;document.getElementById("stat-total-users").textContent=page.total.toLocaleString();}
+      });
+    }catch(error){total.textContent="User list unavailable. Use Refresh to retry.";say(error.message);}
+  }
+  function loadRegions() {
+    return readLane("regions","/admin/regions",b=>{
+      islandRowsEl.replaceChildren(...(b.regions||[]).map(renderIslandRow));
+    }).catch(error=>say(error.message));
+  }
+  function loadSettings() {
+    return readLane("settings","/admin/settings",settings=>{
+      applySettings(settings);onlineBadge.textContent="Online: "+(settings.players??"?");
+    }).catch(error=>say(error.message));
+  }
   function load() {
-    var q = encodeURIComponent(qEl.value.trim());
-    return api("GET", "/admin/users?limit=200&q=" + q).then(function (b) {
-      window.__adminOk = true;
-      rowsEl.textContent = "";
-      (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u, b.missionPlaytest === true)); });
-      var totalUsers = b.total != null ? b.total : (b.users || []).length;
-      document.getElementById("total").textContent = "Total: " + totalUsers;
-      var statsEl = document.getElementById("user-stats");
-      if (statsEl) {
-        statsEl.hidden = false;
-        document.getElementById("stat-total-users").textContent = totalUsers.toLocaleString();
-      }
-    }).then(function () {
-      return api("GET", "/admin/regions").then(function (regData) {
-        if (!islandRowsEl) return;
-        islandRowsEl.textContent = "";
-        (regData.regions || []).forEach(function (r) { islandRowsEl.appendChild(renderIslandRow(r)); });
-      });
-    }).then(function () {
-      return loadAnalytics();
-    }).then(function () {
-      return api("GET", "/admin/settings").then(function (settings) {
-        applySettings(settings);
-        document.getElementById("online").textContent = "Online: " + (settings.players != null ? settings.players : "?");
-      });
-    }).catch(function (e) { say(e.message); });
+    return Promise.all([loadUsers(),loadRegions(),loadSettings(),loadAnalytics().catch(error=>say(error.message))]);
   }
 
   const payment = id => document.getElementById("payment-" + id);
@@ -968,8 +1078,13 @@
   setInterval(pollLoad, 2000);
 
   var timer;
-  qEl.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 250); });
-  document.getElementById("refresh").addEventListener("click", load);
+  qEl.addEventListener("input", function () {
+    clearTimeout(timer);reads.invalidate("users");userOffset=0;rowsEl.replaceChildren();usersPrev.disabled=usersNext.disabled=true;
+    timer=setTimeout(loadUsers,250);
+  });
+  usersPrev.onclick=()=>{if(!usersPageState.previous)return;userOffset=Math.max(0,userOffset-USER_PAGE_SIZE);rowsEl.replaceChildren();loadUsers();};
+  usersNext.onclick=()=>{if(!usersPageState.next)return;userOffset+=USER_PAGE_SIZE;rowsEl.replaceChildren();loadUsers();};
+  document.getElementById("refresh").addEventListener("click",()=>{clearTimeout(timer);loadUsers();});
   var funnelDays = document.getElementById("funnel-days");
   if (funnelDays) funnelDays.addEventListener("change", function () {
     loadAnalytics().catch(function (e) { say(e.message); });
@@ -979,9 +1094,9 @@
     createTestBtn.disabled = true;
     say("");
     api("POST", "/admin/users/test-user").then(function (b) {
-      qEl.value = b.user.username;
+      clearTimeout(timer);qEl.value = b.user.username;userOffset=0;
       say("Created test user " + b.user.username + " (" + b.user.email + "). Use Login as... to play as them.", true);
-      return load();
+      return loadUsers();
     }).catch(function (e) { say(e.message); })
       .then(function () { createTestBtn.disabled = false; });
   });

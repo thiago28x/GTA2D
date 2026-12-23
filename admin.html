@@ -279,6 +279,8 @@
     }
     table { border-collapse: separate; border-spacing: 0; width: 100%; }
     #users-table { min-width: 1240px; }
+    #users-table .dirty-user { outline: 1px solid #f3b84d; outline-offset: -1px; }
+    #users-table .user-edit-state { color: #f3b84d; display: block; margin-top: 4px; font-size: 11px; }
     #islands-table { min-width: 880px; }
 
     th {
@@ -475,7 +477,7 @@
     <div id="remote-admin-google"></div>
   </section>
   <main id="local-admin" hidden>
-  <div id="msg"></div>
+  <div id="msg" role="status"></div>
   <nav class="tabs" role="tablist" aria-label="Admin sections">
     <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
     <button class="tab" id="payments-tab" role="tab" aria-controls="payments-panel" aria-selected="false">Payments</button>
@@ -486,10 +488,10 @@
   </nav>
   <section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
     <div class="users-tools">
-      <input id="q" type="search" placeholder="Search username or email…" autocomplete="off">
+      <input id="q" type="search" placeholder="Search username or email…" aria-label="Search users" autocomplete="off">
       <button id="refresh">Refresh</button>
       <button id="create-test-user" class="btn-primary" type="button">Create test user</button>
-      <span id="total"></span>
+      <span id="total" role="status"></span>
     </div>
     <div class="table-wrap">
       <table id="users-table">
@@ -510,6 +512,9 @@
         </thead>
         <tbody id="rows"></tbody>
       </table>
+    </div>
+    <div class="users-tools" aria-label="Users pagination">
+      <button id="users-prev" type="button" disabled>Previous</button><span id="users-page" role="status"></span><button id="users-next" type="button" disabled>Next</button>
     </div>
   </section>
   <section class="panel" id="payments-panel" role="tabpanel" aria-labelledby="payments-tab" hidden>
@@ -663,7 +668,7 @@
     <button id="save-settings" class="btn-primary" type="button">Save settings</button>
   </section>
   </main>
-  <script src="admin.js"></script>
+  <script type="module" src="admin.js"></script>
 </body>
 
 </html>
