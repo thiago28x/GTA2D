@@ -1395,6 +1395,7 @@ import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
 import { EditorBrushInput } from "./game3d/editor-brush-input.js";
+import { refineEditorGroundHit } from "./game3d/editor-ground-pointer.js";
 import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
 import { editorBeachPoint } from "./game3d/editor-beach-classifier.js";
 import { EditorPerformance, EDITOR_PERFORMANCE_KEY, editorPerformanceText } from "./game3d/editor-performance.js";
@@ -4467,12 +4468,7 @@ function groundPoint(e, rect) {
   const p = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
   if (!hasTerrainGrade(currentTerrain)) return p;
-  const map = { terrain: currentTerrain }, plane = terrainPickPlane;
-  for (let i=0;i<4;i++) {
-    plane.constant = -landHeight(p.x,p.z,map);
-    if (!raycaster.ray.intersectPlane(plane,p)) return null;
-  }
-  return p;
+  return refineEditorGroundHit(raycaster.ray, terrainPickPlane, p, editorHeightMap());
 }
 function placementPoint(e) {
   if (placing?.surface === "road") {
@@ -7047,7 +7043,9 @@ function applyEditorPointerMove(e) {
   if (!drag && editorMode === "terrain" && brushing) { queueBrushInput("terrain", e); return; }
   if (editorMode === "terrain" && !drag) {
     const p = groundPoint(e);
-    if (p) terrainEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
+    if (p && terrainEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH })) {
+      requestEditorDraw();
+    }
     return;
   }
   if (editorMode === "roads" && !drag) {
@@ -9072,7 +9070,7 @@ for (const ev of ["pointerdown", "pointerup", "pointercancel", "wheel", "keydown
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
   if (drag?.mode === "selectRect") return; // the marquee is DOM-only until release
-  if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && editorMode !== "roads" && !brushing)) requestEditorDraw();
+  if (drag || placing || editorMode === "fences" || editorMode === "poles") requestEditorDraw();
 }, true);
 canvas.addEventListener("pointerleave", () => { requestEditorDraw(); });
 

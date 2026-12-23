@@ -84,3 +84,7 @@ Future population painting can add an independent performance layer and register
 ## 14. Optional road-lot previews
 
 The road tool's optional lot preview keeps exact generated geometry until its road, terrain, authored map revision or record membership changes. Fast can independently suspend it while moving without re-running lot clearance calculations or using stale visible geometry. The actual Populate Plots command still computes current zoning and blocker data separately. A 120-frame fixture reused one calculation and the same owned geometry, skipped work while paused, and rebuilt/disposed precisely once when the map revision changed.
+
+## 15. Exact ground picking with fewer samples
+
+A terrain ray stops iterating only when the next horizontal plane is bit-identical to the one it just intersected. All 4,000 picks across the ten authored islands exactly matched the old four-iteration points, with 8,502 instead of 16,000 height samples. An unchanged terrain-handle or story-mode hover also no longer requests a world render; changed terrain targets, actual camera motion, brushes, fence and pole tools still wake the frame scheduler.

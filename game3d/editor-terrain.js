@@ -410,14 +410,11 @@ export class TerrainEditorController {
       this.hoverIndex = this._findNearestVertex(groundPt.x, groundPt.z, pickR);
     }
 
-    if (
-      this.hoverIndex !== prevHover ||
+    const changed = this.hoverIndex !== prevHover ||
       Boolean(this.hoverEdge) !== Boolean(prevEdge) ||
-      (this.hoverEdge && prevEdge && (this.hoverEdge.x !== prevEdge.x || this.hoverEdge.z !== prevEdge.z))
-    ) {
-      this.rebuildOverlay();
-    }
-    return false;
+      Boolean(this.hoverEdge && prevEdge && (this.hoverEdge.x !== prevEdge.x || this.hoverEdge.z !== prevEdge.z));
+    if (changed) this.rebuildOverlay();
+    return changed;
   }
 
   handlePointerUp(pointerId) {
