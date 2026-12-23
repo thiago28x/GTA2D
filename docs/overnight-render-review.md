@@ -78,3 +78,19 @@ On a **synthetic uniformly spaced 10,201-point square** (the 2400m ocean plane, 
 ## Phase 8 — editor island/terrain/texture lifetime (fixed)
 
 Beyond road-layer ownership, switching islands previously detached terrain/ocean without freeing their generated GPU geometry, private materials, procedural textures or beach/tide/turf masks. Rebuilding a graded cap could also lose the separately retained original-grass geometry after a cut. The editor now disposes the whole old island through one idempotent ownership path (not the editable world/buildings), first releasing road layers, then remaining island meshes/materials, private texture instances, beach and ocean objects. Harbor/boardwalk global finish textures remain shared; road foliage/wire/planter resources stay protected by the road-layer disposer. Terrain rebuild separately releases a detached original cap; regular gameplay no longer keeps the unneeded pre-cut cap. Synthetic real-Three regression covers grass cut, chunk preview, rebuild, switch and repeated teardown, water edge texture and both beach masks, next-island shared finish preservation (19 assertions); syntax/diff checks clean. No saved map changes.
+
+## Phase 9 — exact gameplay coastline CPU broad phase (fixed)
+
+The CPU's point-in-polygon/clearance checks also inspected entire coastline rings, repeatedly during driving, walking, yacht hull and terrain-height queries. Client gameplay construction explicitly registers immutable rings (main coast, holes, detached islets); the editor and server remain unregistered and follow the original loops. 8m Z-span ray buckets include every edge that might cross the original horizontal ray; 16m padded margin cells include every segment that could lie within up to 4m. Both use the unchanged ray formula and exact segment projection/sqrt comparison; the public exact distance function remains untouched. Tiny rings, invalid/oversized data, larger margins and unregistered/mutated editor arrays use original linear math. Re-register on same-length replacement; length change rebuilds lazily.
+
+Two focused tests passed across all ten actual maps: 23 indexed rings, 28,383 exact sampled terrain/land/ramp points (all edges including tangencies on both sides, hole/islet rings, roads/ramps, broad coordinates), 51,200 full walking, economy-car, speedboat and yacht substeps with equal result/state objects (420 colliding steps). No mismatch. The additional registration test checks conservative candidate behavior, explicit invalidation after in-place replacement, and unregistered mutable editor behavior.
+
+`node scripts/benchmark-coastline-index.mjs`: 10,000 mixed terrain points / normal car / yacht physics steps, five warmed round medians, both variants already use the static-collider index. The main-ring counts below refer to normalized map polygons; they exclude other rings.
+
+| Map | Main ring edges | Mean ray / margin candidates | Index build | Terrain query loop linear / indexed | Car step linear / indexed | Yacht step linear / indexed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vice Key | 627 | 28.21 / 6.34 | 1.19ms | 723.83 / 521.17ms | 586.71 / 500.02ms | 2564.83 / 2254.14ms |
+| Rust Harbor | 54 | 2.49 / .41 | .36ms | 823.70 / 770.07ms | 780.95 / 755.66ms | 2538.86 / 2445.98ms |
+| Mangrove Bay | 209 | 12.20 / 4.48 | .15ms | 566.87 / 576.17ms | 569.58 / 560.69ms | 3300.73 / 3092.91ms |
+
+These are CPU-only microbenchmarks, not real frame/GPU/server performance. The improvement is strongest on VP1; Mangrove's terrain-only loop was approximately 1.6% slower in this run, while full yacht steps were faster. Never infer FPS from these timings.

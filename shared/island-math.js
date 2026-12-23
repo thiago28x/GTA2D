@@ -1,3 +1,4 @@
+import { coastMarginCandidates, coastRayCandidates } from "./coastline-index.js";
 import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
 import { createRoadSpanIndex, sampleRoadHeight } from "./road-height-index.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
@@ -128,7 +129,20 @@ export function getIslandPolygon(map = null, analyticalVertexCount = 72) {
  */
 export function isPointInPolygon2D(x, z, poly) {
   let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+  const candidates = coastRayCandidates(poly, z);
+  if (!candidates) {
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0];
+      const zi = poly[i][1];
+      const xj = poly[j][0];
+      const zj = poly[j][1];
+      const intersects = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+      if (intersects) inside = !inside;
+    }
+    return inside;
+  }
+  for (const i of candidates) {
+    const j = i === 0 ? poly.length - 1 : i - 1;
     const xi = poly[i][0];
     const zi = poly[i][1];
     const xj = poly[j][0];
@@ -159,6 +173,24 @@ export function distanceToPolygonEdges2D(x, z, poly) {
     if (dSq < minDistSq) minDistSq = dSq;
   }
   return Math.sqrt(minDistSq);
+}
+
+// Margin checks only need to know whether any segment is within the radius.
+// Preserve the original rounded sqrt comparison at tangencies.
+function withinPolygonMargin(x, z, poly, margin) {
+  const candidates = coastMarginCandidates(poly, x, z, margin);
+  if (!candidates) return distanceToPolygonEdges2D(x, z, poly) < margin;
+  for (const i of candidates) {
+    const j = i === 0 ? poly.length - 1 : i - 1;
+    const ax = poly[j][0], az = poly[j][1];
+    const bx = poly[i][0], bz = poly[i][1];
+    const abx = bx - ax, abz = bz - az;
+    const lenSq = abx * abx + abz * abz;
+    const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq)) : 0;
+    const dx = x - (ax + t * abx), dz = z - (az + t * abz);
+    if (Math.sqrt(dx * dx + dz * dz) < margin) return true;
+  }
+  return false;
 }
 
 /**
@@ -427,9 +459,9 @@ export function isOnPier(x, z, margin = 0.4, map = null) {
  */
 function insidePart(x, z, margin, outer, holes) {
   if (!isPointInPolygon2D(x, z, outer)) return false;
-  if (margin > 0 && distanceToPolygonEdges2D(x, z, outer) < margin) return false;
+  if (margin > 0 && withinPolygonMargin(x, z, outer, margin)) return false;
   return !holes?.some(h => isPointInPolygon2D(x, z, h) ||
-    (margin > 0 && distanceToPolygonEdges2D(x, z, h) < margin));
+    (margin > 0 && withinPolygonMargin(x, z, h, margin)));
 }
 
 export function onCustomLand(x, z, margin, terrain) {

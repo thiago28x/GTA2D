@@ -1,3 +1,4 @@
+import { registerStaticCoastline } from "../shared/coastline-index.js";
 import { registerStaticColliders } from "../shared/static-collider-index.js";
 import { prepareCityBuildingLod } from "./city-building-lod.js";
 import { taxiDepotColliders } from "../shared/taxi-depot.js";
@@ -134,6 +135,7 @@ export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
 ) {
+  if (applyMapObjects) registerStaticCoastline(map?.terrain);
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
   const derived = ground ? createGroundLayer(map, ground, { deferDriveways: true }) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();
