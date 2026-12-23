@@ -1354,6 +1354,7 @@ import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, refreshPaintedFoliage } from "./game3d/editor-history.js";
 import { EditorRevisions } from "./game3d/editor-revisions.js";
+import { EditorRecordIndex, screenRectProjector } from "./game3d/editor-record-index.js";
 import { createEditorDraftStore, editorMapAlias } from "./game3d/editor-drafts.js";
 import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
 import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
@@ -1591,7 +1592,7 @@ const pedPreview = new EditorPedestrians(view.scene, serializeState, settings =>
 let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
-const records = new Map();        // id -> record
+const records = new EditorRecordIndex(); // id -> record and lazily indexed direct associations
 const defaultOrder = [];          // creation-order list for legacy default-XXXX import
 const defaultObjects = new Map(); // id -> original Object3D (for clones)
 let addedSeq = 0;
@@ -1844,7 +1845,7 @@ function rebuildBaseWorld(mapConfig) {
       const score = (dx / 10) ** 2 + (dz / 15) ** 2;
       if (score < bestScore) { bestScore = score; best = b; }
     }
-    if (best) rec.lotId = best.id;
+    if (best) records.linkLot(rec, best.id);
   }
 }
 
@@ -2212,7 +2213,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
     if (!rec) { skipped++; continue; }
     if (rec.source !== "default") {
       rec.name = entry.name || rec.name;
-      rec.parentId = entry.parentId;
+      records.linkParent(rec, entry.parentId);
     }
     const massingChanged = rec.shopMassing?.width !== entry.shopMassing?.width || rec.shopMassing?.roof !== entry.shopMassing?.roof;
     if (massingChanged || entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
@@ -2242,7 +2243,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
 
   // Validate parent links after replay so they can point to later entries or defaults.
   for (const rec of records.values()) {
-    if (rec.parentId && (!records.has(rec.parentId) || records.get(rec.parentId).deleted)) rec.parentId = null;
+    if (rec.parentId && (!records.has(rec.parentId) || records.get(rec.parentId).deleted)) records.linkParent(rec, null);
   }
 
   if (!changes || changes.ground) rebuildGround(normalized);
@@ -2549,9 +2550,7 @@ function clearActiveSelection() {
 }
 function lotIdsFor(rec) {
   if (!$("chkLot").checked || !rec.lotId) return [rec.id];
-  return [...records.values()]
-    .filter((r) => r.lotId === rec.lotId && !r.deleted)
-    .map((r) => r.id);
+  return records.lotMembers(rec.lotId).map(r => r.id);
 }
 function selectRecord(rec, { additive = false, lot = true } = {}) {
   if (editorMode === "foliage" && !isFoliageEditable(rec)) return;
@@ -2564,30 +2563,24 @@ function selectRecord(rec, { additive = false, lot = true } = {}) {
 function selectObjectsInScreenRect(rect, additive = true) {
   clearGroundPadSelection();
   if (!additive) selection.clear();
-  const p = new THREE.Vector3();
+  const p = new THREE.Vector3(), contains = screenRectProjector(canvas);
   for (const rec of records.values()) {
     if (rec.deleted || !rec.obj.visible || editorMode === "foliage" && !isFoliageEditable(rec)) continue;
-    p.set(rec.obj.position.x, rec.obj.position.y, rec.obj.position.z).project(view.camera);
-    const sx = (p.x + 1) * 0.5 * canvas.clientWidth + canvas.getBoundingClientRect().left;
-    const sy = (1 - p.y) * 0.5 * canvas.clientHeight + canvas.getBoundingClientRect().top;
-    if (p.z >= -1 && p.z <= 1 && sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
+    p.copy(rec.obj.position).project(view.camera);
+    if (contains(p, rect)) {
       for (const id of editorMode === "foliage" ? [rec.id] : lotIdsFor(rec)) selection.add(id);
     }
   }
   refreshSelectionUI();
 }
 function selectRoadVerticesInScreenRect(rect, additive = true) {
-  const bounds = canvas.getBoundingClientRect();
-  const q = new THREE.Vector3();
+  const q = new THREE.Vector3(), contains = screenRectProjector(canvas);
   const hits = [];
   for (const road of currentRoads.paths || []) {
     const pts = road.points || [];
     for (let i = 0; i < pts.length; i++) {
       q.set(pts[i][0], 0.48, pts[i][1]).project(view.camera);
-      if (q.z < -1 || q.z > 1) continue;
-      const sx = (q.x + 1) * 0.5 * canvas.clientWidth + bounds.left;
-      const sy = (1 - q.y) * 0.5 * canvas.clientHeight + bounds.top;
-      if (sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
+      if (contains(q, rect)) {
         hits.push({ roadId: road.id, nodeIndex: i });
       }
     }
@@ -2596,19 +2589,7 @@ function selectRoadVerticesInScreenRect(rect, additive = true) {
 }
 // Selecting a building implicitly selects its child cars (home -> parking spot
 // -> car), so moving / rotating / scaling / deleting a home takes them along.
-function selectedRecords() {
-  const out = new Map();
-  for (const id of selection) {
-    const r = records.get(id);
-    if (r && !r.deleted) out.set(r.id, r);
-  }
-  for (const r of [...out.values()]) {
-    for (const c of records.values()) {
-      if (!c.deleted && c.parentId === r.id) out.set(c.id, c);
-    }
-  }
-  return [...out.values()];
-}
+function selectedRecords() { return records.selection(selection); }
 function selectionCenter() {
   const recs = selectedRecords();
   if (!recs.length) return null;
@@ -4162,7 +4143,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
         carRec.rec.obj.position.set(cx, carRec.rec.obj.position.y, cz);
         carRec.rec.obj.rotation.y = cRot;
         carRec.rec.original = snapshotTransform(carRec.rec.obj);
-        carRec.rec.parentId = rec.id;
+        records.linkParent(carRec.rec, rec.id);
         carsPlaced++;
       } else {
         dropRecord(carRec);
@@ -9267,6 +9248,7 @@ for (const ev of ["pointerdown", "pointerup", "pointercancel", "wheel", "keydown
 }
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
+  if (drag?.mode === "selectRect") return; // the marquee is DOM-only until release
   if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && editorMode !== "roads" && !brushing)) requestEditorDraw();
 }, true);
 canvas.addEventListener("pointerleave", () => { requestEditorDraw(); });
