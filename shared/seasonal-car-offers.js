@@ -25,15 +25,17 @@ export function seasonalCarOffer(id) {
 }
 
 // The permanent showroom assortment has its own edition and native HEAT price.
+// Bold curated paint matches real Vice Key photo art; regular owned vehicles can be resprayed.
+// Ferrari-inspired Vice Rosa is always featured in hot Miami pink.
 // All six featured stock cars retain their normal cash/traffic identities.
 // One HEAT acquisition per SKU/account, independently of existing cash cars.
 export const SHOWROOM_CAR_EDITION = "showroom-permanent";
 export const SHOWROOM_CAR_OFFERS = Object.freeze([
-  ["redWedgeSuper","Linguini Countash",1800,"#b91f36"],
-  ["r34Skyline","Nissin Skyline R34",800,"#35a4ef"],
-  ["classicMuscle","Chevre Camero SS",500,"#e77036"],
-  ["redHatchback","Folkswagen Gulf",200,"#e5d1a3"],
-  ["testarossaVice","Fettuccine Vice Rosa",1200,"#ee4f4b"],
-  ["bugattiHypercar","Baguette Chirp",2800,"#7562ea"],
+  ["redWedgeSuper","Linguini Countash",1800,"#ffd026"],
+  ["r34Skyline","Nissin Skyline R34",800,"#1780f7"],
+  ["classicMuscle","Chevre Camero SS",500,"#ff8a19"],
+  ["redHatchback","Folkswagen Gulf",200,"#11d8c1"],
+  ["testarossaVice","Fettuccine Vice Rosa",1200,"#ff54a4"],
+  ["bugattiHypercar","Baguette Chirp",2800,"#762cf7"],
 ].map(([id,name,heatPrice,paint])=>Object.freeze({id,name,heatPrice,paint,edition:SHOWROOM_CAR_EDITION,
   startsAt:null,endsAt:null,quoteVersion:[SHOWROOM_CAR_EDITION,id,heatPrice,paint].join("|")})));

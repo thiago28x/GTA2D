@@ -34,10 +34,14 @@ try{
  await wait("document.querySelectorAll('[data-holiday-id]').length===4","seasonal row");
  await wait("[...document.querySelectorAll('.holiday-art img')].every(i=>i.complete&&i.naturalWidth>0)","thumbnail loads");
  await Bun.sleep(500);
+ await evalJS("document.querySelectorAll('#carGrid img').forEach(i=>i.loading='eager')");
+ await wait("[...document.querySelectorAll('#carGrid img')].length===6 && [...document.querySelectorAll('#carGrid img')].every(i=>i.complete&&i.naturalWidth===960&&i.src.includes('/photos/'))","regular photo artwork");
  expect(await evalJS("!window.__GAME_CONFIG__.devMode && !document.querySelector('#holidayReviewLink') && document.querySelectorAll('#holidayRow article').length===4"),"production public four saleable cars");
  expect(await evalJS("document.querySelector('#holidayRow').scrollWidth<=document.querySelector('#holidayRow').clientWidth+1"),"all four cards fit desktop row");
  expect(await evalJS("!document.querySelector('canvas')"),"no WebGL before preview");
  await shot("desktop");
+ await evalJS("document.querySelector('#cars').scrollIntoView({block:'start',behavior:'instant'})");await Bun.sleep(350);await shot("regular-cars");
+ await evalJS("document.querySelector('#christmas').scrollIntoView({block:'start',behavior:'instant'})");
  for(const asset of HOLIDAY_2026_SHOWROOM.filter(a=>a.kind==="car")){
    await evalJS(`document.querySelector('[data-holiday-id="${asset.id}"] .holiday-inspect').click()`);
    await wait("document.querySelector('#previewDialog canvas') && document.querySelectorAll('#previewDialog .modal-actions button').length===2",asset.name);

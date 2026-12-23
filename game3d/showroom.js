@@ -24,7 +24,8 @@ function art(src,alt,loading="lazy"){
 }
 const imageDir="/assets/showroom/";
 const homeImage=id=>"/assets/real-estate/"+encodeURIComponent(id)+".webp";
-const carImage=id=>imageDir+encodeURIComponent(id)+".webp";
+const carImage=id=>imageDir+"photos/"+encodeURIComponent(id)+".webp";
+const studioCarImage=id=>imageDir+encodeURIComponent(id)+".webp";
 const interiorImage=id=>imageDir+encodeURIComponent(id)+"-interior.webp";
 const loginUrl=entryUrl("/landing.html?return=showroom",lang);
 const cosmeticsArt={"vinyl:itasha-ember":"itasha-ember-vinyl.webp","vinyl:tora-tiger":"tora-tiger-vinyl.webp","vinyl:plasma-surge":"plasma-surge-vinyl.webp","vinyl:sakura-wink":"sakura-wink-vinyl.webp","vinyl:teal-diva":"teal-diva-vinyl.webp","vinyl:ghost-maid":"ghost-maid-vinyl.webp","vinyl:straw-captain":"straw-captain-hood.webp"};
@@ -61,16 +62,16 @@ function showCarGrid(){
  const cars=catalog.cars.filter(c=>c.available||seasonalOwned(c.id));
  $("carGrid").replaceChildren(...cars.map(c=>{
   const owned=seasonalOwned(c.id);
-  const img=art(carImage(c.id),c.name), {root,pic,body}=card(img,c.name,owned?t("holidayOwned"):t("garageDelivery"),"available");
+  const img=art(carImage(c.id),c.name), {root,pic,body}=card(img,c.name,owned?t("holidayOwned"):null,"available");
   root.dataset.carId=c.id;pic.classList.add("car");
-  img.onerror=()=>{img.remove();pic.append(el("span","muted",c.name));};
+  img.onerror=()=>{img.onerror=()=>{img.remove();pic.append(el("span","muted",c.name));};img.src=studioCarImage(c.id);};
   img.onclick=()=>openCar(c);
   body.append(el("div","price store-price","◈ "+fmt.format(c.heatPrice)+" HEAT"));
   body.append(el("div","meta",fmt.format(c.speed)+" km/h  ·  "+fmt.format(c.acceleration)+" m/s²"),holidayBuyControl({...c,kind:"car"},false,"primary store-get"),button(t("preview"),"outline",()=>openCar(c)));
   return root;
  }));
  $("cars").hidden=!cars.length; $("carsNav").hidden=!cars.length; $("carsQuick").hidden=!cars.length;document.querySelector(".hero-actions a[href=\"#cars\"]").hidden=!cars.length;
- const heroCar=cars.find(c=>c.id==="redWedgeSuper")??cars[0];
+ const heroCar=cars.find(c=>c.id==="testarossaVice")??cars[0];
  $("heroVisual").hidden=!heroCar;
  if(heroCar){
   $("heroCarImage").src=carImage(heroCar.id);$("heroCarImage").alt=heroCar.name;
@@ -143,7 +144,7 @@ async function openCar(c){
 }
 // Public artwork and local price definitions are available even during a fetch
 // failure; an actual purchase is enabled only by the authoritative server offer.
-const holidayImage=id=>imageDir+id+".webp";
+const holidayImage=id=>seasonalOfferFallback.has(id)?carImage(id):studioCarImage(id);
 const seasonalLiveOffer=id=>catalog?.seasonalCars?.find(item=>item.id===id)??catalog?.cars?.find(item=>item.id===id);
 const isHolidayCar=id=>SEASONAL_CAR_OFFERS.some(o=>o.id===id);
 const carItem=id=>HOLIDAY_2026_SHOWROOM.find(a=>a.id===id&&a.kind==="car")??(seasonalOfferFallback.has(id)?{id,name:seasonalOffer(id).name,kind:"car"}:null);
@@ -190,7 +191,7 @@ function showHolidayRow(){
   const kind=t(item.kind==="car"?"holidayCar":"holidayDress");
   const media=button("","holiday-art",()=>openHoliday(item));
   media.setAttribute("aria-label",item.name+" – "+t("preview"));
-  media.append(art(holidayImage(item.id),item.name));
+  const photo=art(holidayImage(item.id),item.name);photo.onerror=()=>{photo.onerror=null;photo.src=studioCarImage(item.id)};media.append(photo);
   root.append(el("span","holiday-kind",kind),media,el("h3","",item.name),holidayPrice(item),holidayBuyControl(item),button(t("preview"),"holiday-inspect",()=>openHoliday(item)));
   root.dataset.holidayId=item.id;if(seasonalOwned(item.id))root.dataset.holidayOwned="true";
   return root;
