@@ -9,6 +9,7 @@ import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
 import { sessionHousing } from "../../shared/session-housing.js";
+import { recordEconomyStats } from "../../shared/player-stats.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
@@ -195,14 +196,7 @@ class MemoryStore {
     }
 
     player.money = nextMoney;
-    if (deltaMoney > 0) {
-      player.stats = player.stats || {};
-      player.stats.cashEarned = (player.stats.cashEarned || 0) + deltaMoney;
-      player.stats.biggestPayout = Math.max(player.stats.biggestPayout || 0, deltaMoney);
-    } else if (deltaMoney < 0) {
-      player.stats = player.stats || {};
-      player.stats.cashSpent = (player.stats.cashSpent || 0) - deltaMoney;
-    }
+    recordEconomyStats(player,{deltaMoney,resprays:reason === "pay_n_spray" ? 1 : 0});
     if (playerMesh) player.playerMesh = playerMesh;
     if (itemId) {
       if (nextQty === 0) inv.delete(itemId);
@@ -223,6 +217,7 @@ class MemoryStore {
     return {
       ok: true,
       idempotentReplay: false,
+      ...(reason === "pay_n_spray" ? { statsCommitted: true } : {}),
       money: player.money,
       itemQuantity: nextQty,
     };
@@ -574,14 +569,16 @@ class PostgresStore {
 
       await tx`
         UPDATE players SET money = ${nextMoney}, player_mesh = COALESCE(${playerMesh}, player_mesh),
-          stats = CASE
+          stats = (CASE
             WHEN ${deltaMoney} > 0 THEN stats
               || jsonb_build_object('cashEarned', COALESCE((stats->>'cashEarned')::bigint, 0) + ${deltaMoney})
               || jsonb_build_object('biggestPayout', GREATEST(COALESCE((stats->>'biggestPayout')::bigint, 0), ${deltaMoney}))
             WHEN ${deltaMoney} < 0 THEN stats
               || jsonb_build_object('cashSpent', COALESCE((stats->>'cashSpent')::bigint, 0) - ${deltaMoney})
             ELSE stats
-          END,
+          END) || CASE WHEN ${reason} = 'pay_n_spray'
+            THEN jsonb_build_object('resprays',COALESCE((stats->>'resprays')::bigint,0)+1)
+            ELSE '{}'::jsonb END,
           updated_at = NOW() WHERE id = ${playerId}
       `;
 
@@ -593,6 +590,7 @@ class PostgresStore {
       return {
         ok: true,
         idempotentReplay: false,
+        ...(reason === "pay_n_spray" ? { statsCommitted: true } : {}),
         money: nextMoney,
         itemQuantity: nextQty,
       };

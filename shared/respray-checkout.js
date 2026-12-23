@@ -175,7 +175,7 @@ export function createResprayCheckout(room) {
       player.money = tx.money;
       const connected = room.players.get(player.id);
       if (connected) connected.money = tx.money;
-      if (!tx.idempotentReplay) room.bumpStat?.(player, "resprays");
+      if (!tx.idempotentReplay && !tx.statsCommitted) room.bumpStat?.(player, "resprays");
       if (!tx.idempotentReplay && room.vehicles.get(vehicleId) === car) {
         car.colorHex = color;
         car.upgrades = withResprayFinish(car.upgrades, finish);
