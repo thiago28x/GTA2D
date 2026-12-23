@@ -141,3 +141,20 @@ a transform rather than changing layout width every frame.
   hidden/visible heartbeat and loader, auth-close behavior, stale events, and
   a real disposable loopback signup → welcome → reconnect → same-island
   welcome. No live account, provider, or browser use.
+
+### HUD hot path and interaction labels
+
+- **PERF-03 partly fixed:** vehicle card/speed formatting and touch action
+  rendering are now in `vehicle-hud.js` and `touch-action-hud.js`.
+  Over 60 unchanged simulated frames the real controllers performed **zero**
+  DOM/style/attribute mutations after the initial write; vehicle price was
+  formatted once. This is a write-count fixture, not a device FPS guarantee.
+- **HUD-01 fixed:** localized touch action text now also has a useful
+  accessible label when the contextual tooltip is empty, and text cannot
+  accidentally overwrite the two-span vehicle prompt on every frame.
+- **VEH-01 fixed:** last-used vehicle cleanup now matches the destroyed
+  vehicle's ID, not a damage event object.
+- The 10-second car info flash, urgent fire display, shop labels, dynamic
+  health/locale changes and name/price precedence are preserved. Main entry
+  shed ~90 lines for the cohesive controllers. 11 focused tests / 84 asserts
+  across frame HUD and realtime; 483-module browser-target build passed.

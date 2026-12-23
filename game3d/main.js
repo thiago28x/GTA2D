@@ -28,7 +28,9 @@ import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
-import { VEHICLE_SPECS, formatVehiclePrice } from "../shared/vehicle-catalog.js";
+import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { createVehicleHud, getVehicleShortName } from "./vehicle-hud.js";
+import { createTouchActionHud, setHudLabel } from "./touch-action-hud.js";
 import { UserPlayer } from "./player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
@@ -219,6 +221,7 @@ const mobileStick = document.getElementById("mobileStick");
 const mobileStickKnob = document.getElementById("mobileStickKnob");
 const mobileFireButton = document.getElementById("mobileFire");
 const mobileActionButton = document.getElementById("mobileAction");
+const touchActionHud = createTouchActionHud(mobileActionButton, t);
 const mobileAscendButton = document.getElementById("mobileAscend");
 const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileHornButton = document.getElementById("mobileHorn");
@@ -248,6 +251,10 @@ const vehicleHudEl = document.getElementById("vehicleHud");
 const vehicleHudNameEl = document.getElementById("vehicleHudName");
 const vehicleHudStageEl = document.getElementById("vehicleHudStage");
 const vehicleHpFillEl = document.getElementById("vehicleHpFill");
+const vehicleHud = createVehicleHud({
+  card: vehicleHudEl, name: vehicleHudNameEl, healthFill: vehicleHpFillEl,
+  status: vehicleHudStageEl, speed: speedOut, unit: speedUnit, translate: t,
+});
 const districtHudEl = document.getElementById("districtHud");
 const districtHudNameEl = document.getElementById("districtHudName");
 const cameraSettingsInputs = {
@@ -460,7 +467,7 @@ graphicsFrameTarget.addEventListener("change", () => {
   applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
 });
 // HUD visibility toggles (Settings menu). Car info off still flashes for
-// 10s when entering a car — see updateVehicleHud.
+// 10s when entering a car — see the vehicle HUD controller.
 let interiorState = null;
 const hudSettings = { minimap: true, vehicle: true, weapons: true };
 try {
@@ -2474,8 +2481,7 @@ function updateControlsHud() {
   }
   if (isTouchDevice) {
     const inVehicle = player.isInVehicle;
-    mobileActionButton.textContent = t(inVehicle ? "EXIT" : "ENTER");
-    mobileActionButton.setAttribute("aria-label", t(inVehicle ? "Exit vehicle" : "Enter nearby vehicle"));
+    touchActionHud.default(inVehicle);
     mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileAscendButton.hidden = !isHelicopter;
     if (!isHelicopter) touchHelicopterAscending = false;
@@ -2507,63 +2513,6 @@ function getAllSimulatedVehicles() {
   return worldVehicles.list;
 }
 
-// Car-info flash tracking: entering a (different) car restarts the clock.
-let vehicleHudVehicle = null;
-let vehicleHudEnteredAt = 0;
-const VEHICLE_HUD_FLASH_MS = 10_000;
-
-function updateVehicleHud(vehicle) {
-  if (!vehicleHudEl) return;
-  if (!vehicle || !vehicle.damage) {
-    vehicleHudEl.hidden = true;
-    vehicleHudVehicle = null;
-    return;
-  }
-  if (vehicleHudVehicle !== vehicle) {
-    vehicleHudVehicle = vehicle;
-    vehicleHudEnteredAt = performance.now();
-  }
-  const d = vehicle.damage;
-  // Toggle off = show briefly on enter, then hide. A burning car always
-  // shows, whatever the toggle says — the player has to bail.
-  const flashExpired = performance.now() - vehicleHudEnteredAt >= VEHICLE_HUD_FLASH_MS;
-  vehicleHudEl.hidden = !hudSettings.vehicle && flashExpired && d.stage !== "burning";
-  const pct = Math.max(0, Math.min(100, Math.round((d.hp / Math.max(1, d.maxHp)) * 100)));
-  if (vehicleHudNameEl) {
-    const price = getVehiclePriceLabel(vehicle);
-    vehicleHudNameEl.textContent = price
-      ? `${getVehicleDisplayName(vehicle)} · ${price}`
-      : getVehicleDisplayName(vehicle);
-  }
-  if (vehicleHpFillEl) {
-    vehicleHpFillEl.style.width = `${pct}%`;
-    if (d.stage === "burning" || d.stage === "wrecked") {
-      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #e83a2a 0 9px, #ff7a1a 9px 18px)";
-    } else if (d.stage === "heavy_smoke") {
-      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #ff7a1a 0 9px, #ffc61a 9px 18px)";
-    } else if (d.stage === "smoke") {
-      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #ffc61a 0 9px, #ffe08a 9px 18px)";
-    } else {
-      vehicleHpFillEl.style.background = "repeating-linear-gradient(-45deg, #8ee63a 0 9px, #63c41f 9px 18px)";
-    }
-  }
-  if (vehicleHudStageEl) {
-    vehicleHudStageEl.className = "vehicle-hud-stage";
-    if (d.stage === "burning") {
-      vehicleHudStageEl.classList.add("danger");
-      vehicleHudStageEl.textContent = t("ON FIRE! F TO BAIL");
-    } else if (d.stage === "heavy_smoke") {
-      vehicleHudStageEl.classList.add("danger");
-      vehicleHudStageEl.textContent = t(`DMG ${pct}%`);
-    } else if (d.stage === "smoke") {
-      vehicleHudStageEl.classList.add("warn");
-      vehicleHudStageEl.textContent = t(`DMG ${pct}%`);
-    } else {
-      vehicleHudStageEl.textContent = t(`DMG ${pct}%`);
-    }
-  }
-}
-
 let currentDistrictId;
 let hasSampledDistrict = false;
 let districtHudHideAt = 0;
@@ -2590,28 +2539,6 @@ function updateDistrictHud(x, z, now) {
   }
 
   districtHudEl.hidden = Boolean(interiorState) || !districtHudHideAt || now >= districtHudHideAt;
-}
-
-function getVehicleCatalogSpec(vehicle) {
-  const id = vehicle?.carId || vehicle?.modelId || vehicle?.spec?.id;
-  return (id && VEHICLE_SPECS[id]) || null;
-}
-
-function getVehicleDisplayName(vehicle) {
-  if (!vehicle) return "vehicle";
-  // Catalog first: parked-car map data can carry a stale name snapshot.
-  return getVehicleCatalogSpec(vehicle)?.name || vehicle.name || "vehicle";
-}
-
-// Prompt-length name: brand only ("Fjord Exploder" -> "Fjord"). Screen
-// space is precious, especially on mobile — full name + price show in
-// the car-info HUD once you're in.
-function getVehicleShortName(vehicle) {
-  return getVehicleDisplayName(vehicle).split(" ")[0];
-}
-
-function getVehiclePriceLabel(vehicle) {
-  return formatVehiclePrice(getVehicleCatalogSpec(vehicle)?.price);
 }
 
 function toggleVehicleInteraction() {
@@ -5576,7 +5503,7 @@ function tick(now) {
       net.sendVehicleExit();
       sfxHornStop();
       sfxEngineStop();
-      if (lastUsedVehicle === ev) lastUsedVehicle = null;
+      if (lastUsedVehicle?.id === ev.id) lastUsedVehicle = null;
       updateControlsHud();
       updateWeaponHud();
     }
@@ -5609,17 +5536,15 @@ function tick(now) {
   if (mobilePaintButton) {
     mobilePaintButton.hidden = !garageVehicle && !foamCar || !!activeVehicle?.washLeft;
     const label = t(foamCar ? `REPAIR $${FOAM_PRICE}` : "PAINT");
-    if (mobilePaintButton.textContent !== label) {
-      mobilePaintButton.textContent = t(label);
-      mobilePaintButton.setAttribute("aria-label", label);
-    }
+    setHudLabel(mobilePaintButton, label);
   }
   const authoredSpot = !garageVehicle && !foamCar ? nearestAuthoredVehicleSpot() : null;
   if (mobileOwnershipButton) {
-    mobileOwnershipButton.hidden = !authoredSpot;
+    if (mobileOwnershipButton.hidden !== !authoredSpot) mobileOwnershipButton.hidden = !authoredSpot;
     if (authoredSpot) {
-      mobileOwnershipButton.textContent = t(authoredSpot.mode === "customs" ? "CUSTOMS" : authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE");
-      mobileOwnershipButton.setAttribute("aria-label", authoredSpot.spot.label);
+      setHudLabel(mobileOwnershipButton,
+        t(authoredSpot.mode === "customs" ? "CUSTOMS" : authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE"),
+        authoredSpot.spot.label);
     }
   }
   const conversation = npcUi.conversation;
@@ -5712,24 +5637,10 @@ function tick(now) {
     for (const [id, tag] of namedNpcTags) {
       tag.visible = id !== activeSideNpcTagId;
     }
-    if (isTouchDevice) mobileActionButton.classList.toggle("vehicle-available", vehicleEnterPrompt);
-    if (isTouchDevice && mobileLabel) {
-      if (vehicleEnterPrompt) {
-        if (!mobileActionButton.firstElementChild) {
-          const action = document.createElement("span");
-          const name = document.createElement("span");
-          action.textContent = t("ENTER");
-          name.className = "mobile-action-vehicle-name";
-          mobileActionButton.replaceChildren(action, name);
-        }
-        mobileActionButton.lastElementChild.textContent = getVehicleShortName(nearby);
-      } else {
-        mobileActionButton.textContent = t(mobileLabel);
-      }
-      mobileActionButton.setAttribute("aria-label", text?.split(" • ").map(segment => t(segment)).join(" • ") ?? "");
-    } else if (isTouchDevice) {
-      mobileActionButton.textContent = t(player.isInVehicle ? "EXIT" : "ENTER");
-      mobileActionButton.setAttribute("aria-label", t(player.isInVehicle ? "Exit vehicle" : "Enter nearby vehicle"));
+    if (isTouchDevice) {
+      if (mobileLabel) {
+        touchActionHud.prompt(mobileLabel, text, vehicleEnterPrompt ? getVehicleShortName(nearby) : null, GAME_LANGUAGE);
+      } else touchActionHud.default(player.isInVehicle);
     }
   }
 
@@ -5993,12 +5904,8 @@ function tick(now) {
     });
   }
 
-  if (!isTouchDevice) {
-    const currentSpeed = player.isInVehicle ? player.vehicle.speed : player.speed || 0;
-    speedOut.textContent = Math.round(Math.abs(currentSpeed) * 2.4);
-    if (speedUnit) speedUnit.textContent = "MPH";
-  }
-  updateVehicleHud(player.isInVehicle ? player.vehicle : null);
+  if (!isTouchDevice) vehicleHud.updateSpeed(player.isInVehicle ? player.vehicle?.speed : player.speed);
+  vehicleHud.updateVehicle(player.isInVehicle ? player.vehicle : null, hudSettings.vehicle, now, GAME_LANGUAGE);
   if (!skipDraw) {
     drawMinimapOverlay();
     const spot=companionUi.spot;
