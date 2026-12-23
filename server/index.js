@@ -7,6 +7,7 @@ import baseWorkshop from "../data/missions/story-workshop.json" with { type: "js
 import { appendFileSync, mkdirSync } from "fs";
 import { isDirectMapEditorRequest, mapSaveRegion } from "./http/map-save-guard.js";
 import { writeIslandMapFile } from "./world/map-writer.js";
+import { readMapAuthoringSource, mapAuthoringRevisionConflict } from "./http/map-authoring-revision.js";
 import { resolve } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
@@ -806,13 +807,14 @@ export async function createGameServer(overrides = {}) {
         return handleBuildingModelScale(req, localDev.modelScalePath || resolve(ROOT, "buildings3d", "model-scales-data.js"));
       }
 
-      if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
+      if ((req.method === "PUT" || req.method === "GET") && url.pathname.startsWith("/__save-map/")) {
         if (reviewMap) return err(403, "read_only_map", "This preview cannot save map files. Save in your original editor, then start a new preview.", cors);
         if (!localDev || !config.devMode || config.trustProxy || !isDirectMapEditorRequest(req, srv.requestIP(req)?.address)) {
           return err(403, "forbidden", "Direct local editor only.", cors);
         }
         const regionId = mapSaveRegion(url.pathname);
         if (!regionId) return err(400, "invalid_region", "Unknown regionId.", cors);
+        if (req.method === "GET") return readMapAuthoringSource(mapSource.inspect(regionId), cors);
         let rawBody;
         try {
           rawBody = await req.json();
@@ -826,11 +828,14 @@ export async function createGameServer(overrides = {}) {
         // Do not permit deed removal based on a surrogate default after a
         // corrupt source. With no last-good version, protect all known lots.
         const previousSource=mapSource.inspect(regionId);
+        const conflict = mapAuthoringRevisionConflict(req, previousSource, cors);
+        if (conflict) return conflict;
         const deedErrors = validatePropertyPlacements(check.map, {previousMap:previousSource.lastGood});
         if (deedErrors.length) return Response.json({ok:false,errors:deedErrors}, {status:400,headers:cors});
         const targetPath = mapSource.path(regionId);
+        let revision;
         try {
-          writeIslandMapFile(targetPath, check.map);
+          revision = writeIslandMapFile(targetPath, check.map);
         } catch (error) {
           if (!localDev) throw error;
           return err(500, "map_write_failed", error.message, cors);
@@ -842,7 +847,7 @@ export async function createGameServer(overrides = {}) {
         // immediate rebuild for rescue/invalid-source recovery.
         roomRegistry.refreshEmptyRoomsForRegion(regionId,{deferHealthyPinned:previousSource.ok});
         return Response.json(
-          { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
+          { ok: true, regionId, revision, path: `data/island-maps/${regionId}.json` },
           { headers: cors }
         );
       }

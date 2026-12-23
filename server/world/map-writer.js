@@ -1,6 +1,12 @@
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+
+// Identify the source bytes (including external formatting changes) read
+// by the local authoring client, independently from the live room revision.
+export function islandMapContentRevision(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
 
 // Validated local authoring callers may stage a complete text file beside
 // its target. A failed rename leaves the old file untouched; never unlink
@@ -42,5 +48,7 @@ export function writeAtomicAuthoringFile(target,json,{label="File",createDirecto
 export function writeIslandMapFile(target,map){
   const encoded=JSON.stringify(map,null,2);
   if(typeof encoded!=="string")throw new TypeError("Map must be serializable JSON.");
-  return writeAtomicAuthoringFile(target,encoded+"\n",{label:"Map",createDirectory:true});
+  const bytes = encoded + "\n";
+  writeAtomicAuthoringFile(target,bytes,{label:"Map",createDirectory:true});
+  return islandMapContentRevision(bytes);
 }

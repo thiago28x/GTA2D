@@ -3,6 +3,8 @@ import { dirname, resolve } from "path";
 import { DEFAULT_REGION_ID, REGIONS, REGIONS_BY_ID } from "../../shared/regions.js";
 import { createDefaultIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
 
+import { islandMapContentRevision } from "./map-writer.js";
+
 const MAPS_DIR = resolve(import.meta.dir, "..", "..", "data", "island-maps");
 export const DEFAULT_REGION_STATUS_PATH = resolve(MAPS_DIR, "regions-status.json");
 
@@ -36,20 +38,22 @@ export function createRegionMapLoader({ mapsDir = MAPS_DIR, warn = console.warn 
     const sourceRevision = revision(info);
     const cached = cache.get(id);
     if (!reload && cached?.revision === sourceRevision) return cached;
-    let authored, error;
+    let authored, authoringRevision, error;
     try {
       if (!info || !info.isFile()) throw new Error("file is missing or is not a regular file");
-      const raw = JSON.parse(readFileSync(path(id), "utf8"));
+      const bytes = readFileSync(path(id));
+      const raw = JSON.parse(bytes.toString("utf8"));
       const result = validateIslandMap(raw, id);
       if (!result.ok) throw new Error(result.errors.join("; "));
       authored = result.map;
+      authoringRevision = islandMapContentRevision(bytes);
     } catch (failure) {
       error = new MapSourceError(id, failure?.message || "could not read or validate map");
       warn(`[map-loader] ${error.message}`);
     }
     const lastGood = authored ?? cached?.lastGood ?? null;
     const state = {ok: !error, revision: sourceRevision, mtimeMs: info?.mtimeMs ?? 0,
-      map: authored ?? lastGood ?? createDefaultIslandMap(id), lastGood, error};
+      map: authored ?? lastGood ?? createDefaultIslandMap(id), lastGood, authoringRevision, error};
     cache.set(id, state);
     return state;
   }

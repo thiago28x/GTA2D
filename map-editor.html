@@ -1398,6 +1398,7 @@ import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
 import { EditorRoadPlotOverlay } from "./game3d/editor-road-plot-overlay.js";
 import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
+import { EditorMapAuthoring, EditorMapSourceChanged, editorMapAuthoringText } from "./game3d/editor-map-authoring.js";
 import {
   EditorCameraMemory, DEFAULT_EDITOR_CAMERA, EDITOR_CAMERA_MIN_HALF_H as CAMERA_MIN_HALF_H,
   EDITOR_CAMERA_MAX_HALF_H as CAMERA_MAX_HALF_H, editorCameraPose, applyEditorCameraPose,
@@ -1459,7 +1460,6 @@ import {
   DEFAULT_ROADS,
   MAX_FLATTEN_ZONES,
   createDefaultIslandMap,
-  fetchRegionMap,
   normalizePad, usesOriginalPadLayout, normalizeIslandMap,
 } from "./shared/island-map-schema.js";
 
@@ -1499,6 +1499,7 @@ const LEGACY_MAP_IDS = {
 };
 let activeMapId = MAPS[0].id;
 const mapSession = new EditorMapSession();
+const mapAuthoring = new EditorMapAuthoring();
 
 const editorDrafts = createEditorDraftStore({
   namespace: AUTOSAVE_KEY, legacyNamespace: LEGACY_AUTOSAVE_KEY, aliases: LEGACY_MAP_IDS,
@@ -2340,7 +2341,7 @@ function setDirty(flag) {
   btn.classList.toggle("dirty", hasUnsavedChanges);
   btn.classList.toggle("primary", !hasUnsavedChanges);
   clearTimeout(autoSaveTimer);
-  if (hasUnsavedChanges && $("chkAutoSave").checked && mapSession.canSave(activeMapId)) {
+  if (hasUnsavedChanges && $("chkAutoSave").checked && mapSession.canSave(activeMapId) && !mapAuthoring.blocked(activeMapId)) {
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), AUTO_SAVE_DELAY_MS);
   }
 }
@@ -2364,11 +2365,16 @@ async function loadMapForRegion(mapId) {
   if (mapSession.loadedMapId) flushCameraSave();
   const forceRebuild = !mapSession.loadedMapId || mapId !== previousMapId;
   try {
-    const result = await mapSession.load(mapId, id => fetchRegionMap(id, { strict: true }), fileMap => {
+    let source;
+    const result = await mapSession.load(mapId, async id => {
+      source = await mapAuthoring.read(id, { readOnly: readOnlyMapPreview });
+      return source.map;
+    }, fileMap => {
       // The selected ID changes only when its exact map can be applied.
       // Until then the outgoing map remains the committed editing session.
       activeMapId = mapId;
       const { applied } = applyState(fileMap, null, { forceRebuild });
+      mapAuthoring.commitRead(mapId, source);
       savedDeedPricing.set(mapId,deedPricingFingerprint(fileMap));
       if (mapId !== previousMapId) restoreCameraPosition(mapId);
       $("selMap").value = mapId;
@@ -8512,10 +8518,18 @@ $("chkAutoSave").addEventListener("change", (e) => {
   }
 });
 
+function showMapSourceConflict() {
+  showMapSaveState(editorMapAuthoringText("Map file changed on disk", editorLocale), "#fca5a5");
+  setStatus(editorMapAuthoringText("This island changed on disk. Your edits are still here. Export JSON before reloading the file.", editorLocale));
+}
 async function saveToServer({ auto = false } = {}) {
   if (readOnlyMapPreview) { if (!auto) setStatus("Read-only preview. Save your edits in the original editor."); return; }
   if (!mapSession.canSave(activeMapId)) {
     if (!auto) setStatus("Wait for the selected map to finish loading.");
+    return;
+  }
+  if (mapAuthoring.blocked(activeMapId)) {
+    if (!auto) showMapSourceConflict();
     return;
   }
   if (hasLiveEditorGesture() || auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
@@ -8536,15 +8550,7 @@ async function saveToServer({ auto = false } = {}) {
   let job;
   try {
     job = mapSession.save(savedMapId, async () => {
-      const res = await fetch(`/__save-map/${encodeURIComponent(savedMapId)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: json,
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.ok) {
-        throw new Error(body.message || body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
-      }
+      const body = await mapAuthoring.write(savedMapId, json);
       // Update the known disk revision in write order, including when its
       // island is no longer open.
       savedDeedPricing.set(savedMapId,priceFingerprint);
@@ -8565,6 +8571,13 @@ async function saveToServer({ auto = false } = {}) {
     showMapSaveState(`Map file saved · ${new Date().toLocaleTimeString()}`, "#81e6be");
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
+    if (err instanceof EditorMapSourceChanged) {
+      if (savedMapId === activeMapId && (!job || job.isCurrent())) {
+        setDirty(true); // lease is blocked; this does not schedule another write
+        showMapSourceConflict();
+      }
+      return;
+    }
     if (savedMapId === activeMapId && (!job || job.isCurrent())) showMapSaveState("Map save failed · Retry Save File", "#fca5a5");
     reportEditorError(`${auto ? "Auto-save" : "Save"} failed for ${savedMapId}: ${err.message}. You can still use Export JSON.`);
   }

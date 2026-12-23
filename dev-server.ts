@@ -1,7 +1,8 @@
 import { extname, resolve } from "path";
-import { clearMapCache, getRegionMapPath, inspectRegionMap } from "./server/world/map-loader.js";
+import { clearMapCache, getRegionMapPath, inspectRegionMap, createRegionMapLoader } from "./server/world/map-loader.js";
 import { isDirectMapEditorRequest, mapSaveRegion } from "./server/http/map-save-guard.js";
 import { writeIslandMapFile } from "./server/world/map-writer.js";
+import { readMapAuthoringSource, mapAuthoringRevisionConflict } from "./server/http/map-authoring-revision.js";
 import { validatePropertyPlacements } from "./shared/property-map-validation.js";
 import { validateIslandMap } from "./shared/island-map-schema.js";
 import { createLocalReload } from "./server/local-reload.js";
@@ -26,10 +27,21 @@ const MIME: Record<string, string> = {
   ".ico": "image/x-icon",
 };
 
-const reload = createLocalReload(ROOT);
+type LegacyDevOptions = {
+  port?: number;
+  hostname?: string;
+  mapSource?: Pick<ReturnType<typeof createRegionMapLoader>, "path" | "inspect" | "clear">;
+  reload?: ReturnType<typeof createLocalReload>;
+};
 
-Bun.serve({
-  port: PORT,
+const legacyDevOptions = ({
+  port = PORT,
+  hostname,
+  mapSource = { path: getRegionMapPath, inspect: inspectRegionMap, clear: clearMapCache },
+  reload = createLocalReload(ROOT),
+}: LegacyDevOptions = {}) => ({
+  port,
+  hostname,
   async fetch(req, server) {
     const url = new URL(req.url);
     if (url.pathname === MODEL_SCALE_ROUTE) {
@@ -58,12 +70,13 @@ Bun.serve({
       return handleTrafficPopulation(req, resolve(ROOT, "shared", "vehicle-traffic-overrides-data.js"));
     }
 
-    if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
+    if ((req.method === "PUT" || req.method === "GET") && url.pathname.startsWith("/__save-map/")) {
       if (!isDirectMapEditorRequest(req, server.requestIP(req)?.address)) {
         return Response.json({ ok: false, error: "Direct local editor only." }, { status: 403 });
       }
       const regionId = mapSaveRegion(url.pathname);
       if (!regionId) return Response.json({ ok: false, error: "Unknown regionId." }, { status: 400 });
+      if (req.method === "GET") return readMapAuthoringSource(mapSource.inspect(regionId));
       let rawBody: unknown;
       try {
         rawBody = await req.json();
@@ -74,12 +87,16 @@ Bun.serve({
       if (!check.ok) {
         return Response.json({ ok: false, errors: check.errors }, { status: 400 });
       }
-      const deedErrors = validatePropertyPlacements(check.map, { previousMap: inspectRegionMap(regionId).lastGood });
+      const previousSource = mapSource.inspect(regionId);
+      const conflict = mapAuthoringRevisionConflict(req, previousSource);
+      if (conflict) return conflict;
+      const deedErrors = validatePropertyPlacements(check.map, { previousMap: previousSource.lastGood });
       if (deedErrors.length) return Response.json({ ok:false, errors:deedErrors }, { status:400 });
-      try { writeIslandMapFile(getRegionMapPath(regionId), check.map); }
+      let revision;
+      try { revision = writeIslandMapFile(mapSource.path(regionId), check.map); }
       catch (error) { return Response.json({ ok: false, error: "Map write failed: " + String(error) }, { status: 500 }); }
-      clearMapCache(regionId);
-      return Response.json({ ok: true, regionId, path: `data/island-maps/${regionId}.json` });
+      mapSource.clear(regionId);
+      return Response.json({ ok: true, regionId, revision, path: `data/island-maps/${regionId}.json` });
     }
     if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {
       let rawBody: unknown;
@@ -168,4 +185,11 @@ Bun.serve({
   },
 });
 
-console.log(`Live-reload server running at http://localhost:${PORT}`);
+export function createLegacyDevServer(options: LegacyDevOptions = {}) {
+  return Bun.serve(legacyDevOptions(options));
+}
+
+if (import.meta.main) {
+  createLegacyDevServer();
+  console.log(`Live-reload server running at http://localhost:${PORT}`);
+}
