@@ -38,6 +38,8 @@ test("release bundle is split, fingerprinted, compressed, and cacheable", async 
   expect(rewritten).toContain('entries = ["boot.js", "main.js"]');
   const asset=bundle.assets.get("main.js");
   expect(asset.br.length).toBeLessThan(asset.body.length);
+  expect(asset.body.toString()).toContain("Third-party licenses");
+  expect(rewritten).not.toContain("GAME_LOAD_PRELOAD_START");
   expect(brotliDecompressSync(asset.br).equals(asset.body)).toBe(true);
   expect(gunzipSync(asset.gzip).equals(asset.body)).toBe(true);
   const url="http://localhost/game-ui/test/game3d/"+bundle.directory+"/main.js";

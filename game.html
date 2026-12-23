@@ -22,6 +22,22 @@
       }
     }
   </script>
+  <!-- GAME_LOAD_PRELOAD_START -->
+  <script>
+    (() => {
+      // The mobile outer shell never builds a world. Its frame owns loading.
+      if (window === window.top && navigator.maxTouchPoints > 0 &&
+          matchMedia("(pointer: coarse)").matches) return;
+      const entries = ["./game3d/boot.js", "./game3d/main.js", "./game3d/vendor/three.module.min.js"];
+      if (new URLSearchParams(location.search).get("offline") === "1") entries.push("./game3d/solo.js");
+      for (const href of entries) {
+        const link = document.createElement("link");
+        link.rel = "modulepreload"; link.href = href;
+        document.head.append(link);
+      }
+    })();
+  </script>
+  <!-- GAME_LOAD_PRELOAD_END -->
   <style>
     * {
       box-sizing: border-box;

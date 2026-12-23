@@ -59,7 +59,8 @@ export function useGameBundle(html, assetRoot, directory = "bundle") {
       }
     })();
   </script>`;
-  return html.replace("</head>", preload + "</head>").replace(/import\("[^"]*\/game3d\/boot\.js"\)/,
+  return html.replace(/<!-- GAME_LOAD_PRELOAD_START -->[\s\S]*?<!-- GAME_LOAD_PRELOAD_END -->/, "")
+    .replace("</head>", preload + "</head>").replace(/import\("[^"]*\/game3d\/boot\.js"\)/,
     'import("' + base + 'boot.js")');
 }
 

@@ -10,7 +10,7 @@ import { parseArgs } from "node:util";
 import { useGameBundle } from "../server/game-bundle.js";
 const {values:o}=parseArgs({options:{
   root:{type:"string",default:process.cwd()},port:{type:"string",default:"8183"},version:{type:"string",default:"qa"},
-  "bundle-dir":{type:"string"},"tls-key":{type:"string"},"tls-cert":{type:"string"},
+  "bundle-dir":{type:"string"},"edge-cache":{type:"boolean"},"tls-key":{type:"string"},"tls-cert":{type:"string"},
 }});
 if (!!o["tls-key"] !== !!o["tls-cert"] || !/^[a-z0-9-]+$/i.test(o.version))throw Error("Provide both TLS files and a valid version");
 const root=resolve(o.root),prefix="/game-ui/"+o.version;
@@ -23,7 +23,8 @@ function handler(req,res){
   let path;
   try{path=decodeURIComponent(new URL(req.url,"http://localhost").pathname)}catch{res.writeHead(400);return res.end()}
   if(path==="/version"){res.writeHead(200,{"Content-Type":"application/json"});return res.end(JSON.stringify({commit:o.version,release:"v1"}))}
-  if(path.startsWith(prefix+"/"))path=path.slice(prefix.length);
+  const versioned=path.startsWith(prefix+"/");
+  if(versioned)path=path.slice(prefix.length);
   path=path.replace(/^\/customs\//,"/auto-shop/");
   const parts=path.slice(1).split("/");
   if(parts.some(p=>!p||p.startsWith(".")||p.includes("\\")||p.includes("\0"))||
@@ -47,7 +48,7 @@ function handler(req,res){
       c={body,type,compressed,etag:'"'+statSync(file).mtimeMs+'-'+body.length+'"'};
       cache.set(file,c);
     }
-    const headers={"Content-Type":c.type,"Cache-Control":path==="/game.html"?"no-store":isBundle?"public, max-age=31536000, immutable":"public, no-cache","ETag":c.etag,"Vary":"Accept-Encoding"};
+    const headers={"Content-Type":c.type,"Cache-Control":path==="/game.html"?"no-store":isBundle?"public, max-age=31536000, immutable":o["edge-cache"]&&versioned&&/\.(js|css|webp|png)$/.test(path)?"public, max-age=14400":"public, no-cache","ETag":c.etag,"Vary":"Accept-Encoding"};
     if(req.headers["if-none-match"]===c.etag){res.writeHead(304,headers);return res.end()}
     const zip=c.compressed&&req.headers["accept-encoding"]?.includes("gzip"),data=zip?c.compressed:c.body;
     if(zip)headers["Content-Encoding"]="gzip";

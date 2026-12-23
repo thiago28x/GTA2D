@@ -190,6 +190,8 @@ test("versioned game imports its public Customs assets without exposing the offl
       expect(bundle.status).toBe(200);
       expect(bundle.headers.get("cache-control")).toContain("immutable");
       expect(await bundle.text()).toContain("Loading game modules");
+      expect((await fetch(new URL(entry,page),{method:"POST"})).status).toBe(405);
+      expect((await fetch(new URL(entry.replace(commit,"0".repeat(40)),page))).status).toBe(404);
     } else expect(html).toContain('import("./game3d/boot.js")');
     expect((await fetch(new URL("./mobile-orientation.js", game))).status).toBe(200);
     const { imports } = JSON.parse(html.split('<script type="importmap">')[1].split("</script>")[0]);
