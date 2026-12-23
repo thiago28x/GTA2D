@@ -1386,7 +1386,8 @@ import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
-import { assetSearchTerms, assetPaletteEntries, assetPaletteMatches, createLazyAssetButtons } from "./game3d/editor-lazy-palette.js";
+import { createEditorObjectBrowser } from "./game3d/editor-object-browser.js";
+import { createEditorAssetBrowser } from "./game3d/editor-asset-browser.js";
 import { createEditorProjectionFrame, sameProjectionValues } from "./game3d/editor-projection-state.js";
 import { createEditorToolbarLayout } from "./game3d/editor-toolbar-layout.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
@@ -3589,7 +3590,7 @@ function refreshSelectionUI() {
       (primary.source !== "default" ? " · added by you" : "");
     syncTransformInputs(true);
   }
-  objectListView?.refreshSelection();
+  objectBrowser?.selectionChanged();
 }
 function updateSelectionBounds() {
   gizmoGroupBounds.makeEmpty();
@@ -3638,40 +3639,16 @@ function refreshInspectorValues(force = false) {
 }
 
 // ---------- object list ----------
-var objectListView, roadListView, vertexListView;
-const objectSearchText = new WeakMap();
-let previousObjectFilter = "";
-function refreshList() {
-  const q = $("inSearch").value.trim().toLowerCase();
-  const cat = editorMode === "foliage" ? "" : $("selCategory").value;
-  objectListView ??= createEditorWindowedList($("objectList"), {
-    key:rec=>rec.id,label:rec=>rec.name,meta:rec=>CATEGORY_LABEL[rec.category]||rec.category,
-    selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
-    onClick:(rec,e)=>selectRecord(rec,{additive:e.shiftKey,lot:false}),
-    onDoubleClick:rec=>{selectRecord(rec,{lot:false});focusSelection();},
-    empty:"No objects match."
-  });
-  const matching=[];
-  for (const rec of records.values()) {
-    if (rec.deleted) continue;
-    if (editorMode === "foliage" && !isFoliageEditable(rec)) continue;
-    if (cat === "added" && rec.source === "default") continue;
-    if (cat && cat !== "added" && rec.category !== cat) continue;
-    if (q) {
-      let cached=objectSearchText.get(rec);
-      if(cached?.name!==rec.name||cached?.id!==rec.id){
-        cached={name:rec.name,id:rec.id,text:`${rec.name} ${rec.id}`.toLowerCase()};
-        objectSearchText.set(rec,cached);
-      }
-      if(!cached.text.includes(q))continue;
-    }
-    matching.push(rec);
-  }
-  const filter=JSON.stringify([editorMode,cat,q]);
-  objectListView.setItems(matching,{resetScroll:filter!==previousObjectFilter});
-  previousObjectFilter=filter;
-  $("objectCount").textContent=matching.length.toLocaleString();
-}
+var objectBrowser=createEditorObjectBrowser({
+  list:$("objectList"),count:$("objectCount"),search:$("inSearch"),category:$("selCategory"),
+  readRecords:()=>records.values(),readMode:()=>editorMode,isFoliageEditable:rec=>isFoliageEditable(rec),
+  recordLabel:rec=>rec.name,recordCategory:rec=>CATEGORY_LABEL[rec.category]||rec.category,
+  selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
+  onSelect:(rec,additive)=>selectRecord(rec,{additive,lot:false}),
+  onFocus:rec=>{selectRecord(rec,{lot:false});focusSelection();}
+});
+var roadListView,vertexListView;
+function refreshList(){objectBrowser.refresh();}
 
 // ---------- transforms on selection ----------
 function rotateSelection(deg) {
@@ -7422,7 +7399,7 @@ function refreshPlacingPreview(at) {
   if (anchor && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
 }
 
-var activePaletteButton;
+var assetBrowser;
 function setPlacing(def, btn) {
   if (def && quickParkingOwner) cancelQuickParking();
   if (def) { parkingMove?.cancel(); parkingQuick?.close(); }
@@ -7434,9 +7411,7 @@ function setPlacing(def, btn) {
   updateGizmo();
   refreshParkingOverlay();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
-  activePaletteButton?.classList.remove("active");
-  activePaletteButton=def?btn:null;
-  activePaletteButton?.classList.add("active");
+  assetBrowser?.setActiveButton(def?btn:null);
   if (def) setStatus(PIER_PRESETS[def.type]
     ? `Placing: ${def.label}. Snaps to shore. Q/E adjusts the angle, Esc cancels.`
     : def.surface === "water"
@@ -7455,97 +7430,19 @@ $("btnBeachPropBrush").addEventListener("click", () => setBeachPropBrush(!beachP
 $("beachPropBrushRadius").addEventListener("input", sizeBeachPropBrush);
 sizeFoliageBrush();
 sizeBeachPropBrush();
-const assetPaletteGroups = [];
-function addAssetPaletteGroup(body, name, items, open = false, shelf = "", aliases = "") {
-  if (!items.length) return;
-  const details = document.createElement("details");
-  details.open = open;
-  const summary = document.createElement("summary");
-  summary.textContent = name;
-  if (shelf) {
-    details.className = "editor-fold";
-    details.dataset.tone = shelf;
-    summary.dataset.icon = ASSET_SHELVES.find(([key]) => key === shelf)[2];
-  }
-  const count = document.createElement("span");
-  count.className = "editor-count";
-  count.textContent = items.length;
-  summary.append(count);
-  const grid = document.createElement("div");
-  grid.className = "grid";
-  const entries=assetPaletteEntries(items,name,aliases);
-  const renderer=createLazyAssetButtons(grid,entries,(item,btn)=>setPlacing(placing===item?null:item,btn));
-  const group={details,entries,matches:entries,count,shelf,wasOpen:open};
-  function renderVisible(){if(details.open&&!details.hidden)renderer.render(group.matches);}
-  group.renderVisible=renderVisible;
-  details.addEventListener("toggle",renderVisible);
-  details.append(summary,grid);
-  body.appendChild(details);
-  if(body.id==="paletteBody")assetPaletteGroups.push(group);
-  renderVisible();
-}
-const allFoliageAssets = ASSETS.flatMap(({ items }) => items).filter(isFoliagePaletteAsset);
-addAssetPaletteGroup($("foliagePaletteBody"), "Palms",
-  allFoliageAssets.filter(({ type }) => palmBrushTypes.includes(type)), true);
-addAssetPaletteGroup($("foliagePaletteBody"), "Other trees, plants and hedges",
-  allFoliageAssets.filter(({ type }) => !isPalmAsset(type)), true);
-const shelfOrder = new Map(ASSET_SHELVES.map(([key], index) => [key, index]));
-const groupedAssets = groupEditorAssets(ASSET_PALETTE).sort((a, b) => shelfOrder.get(a.shelf) - shelfOrder.get(b.shelf));
-for (const { shelf, label, search, items } of groupedAssets) {
-  addAssetPaletteGroup($("paletteBody"), label,
-    items.filter(item => !isFoliagePaletteAsset(item)), false, shelf, search);
-}
-let activeShelf = "all";
-let wasSearchingAssets = false;
-for (const [key, label, icon] of ASSET_SHELVES) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = label;
-  button.dataset.shelf = key;
-  button.dataset.tone = key;
-  button.dataset.icon = icon;
-  button.setAttribute("aria-pressed", String(key === activeShelf));
-  button.addEventListener("click", () => {
-    activeShelf = key;
-    for (const sibling of $("assetShelves").children) sibling.setAttribute("aria-pressed", String(sibling === button));
-    filterAssetPalette();
-    $("palette").scrollTop = 0;
-  });
-  $("assetShelves").append(button);
-}
-
-let paletteSearchFrame=0;
-function filterAssetPalette() {
-  if(paletteSearchFrame)cancelAnimationFrame(paletteSearchFrame);
-  paletteSearchFrame=0;
-  const terms=assetSearchTerms($("assetSearch").value),searching=terms.length>0;
-  let matches=0;
-  for(const group of assetPaletteGroups){
-    const {details,entries,count,shelf}=group;
-    group.matches=assetPaletteMatches(entries,terms);
-    const groupMatches=group.matches.length;
-    if(searching&&!wasSearchingAssets)group.wasOpen=details.open;
-    if(searching)details.open=groupMatches>0;
-    else if(wasSearchingAssets)details.open=group.wasOpen;
-    details.hidden=(activeShelf!=="all"&&shelf!==activeShelf)||groupMatches===0;
-    if(count.textContent!==String(groupMatches))count.textContent=groupMatches;
-    if(!details.hidden)matches+=groupMatches;
-    group.renderVisible();
-  }
-  wasSearchingAssets=searching;
-  $("assetMatches").textContent=matches.toLocaleString()+(matches===1?" asset":" assets");
-  $("paletteNoResults").hidden=matches>0;
-}
-filterAssetPalette();
-$("assetSearch").addEventListener("input",()=>{
-  if(!paletteSearchFrame)paletteSearchFrame=requestAnimationFrame(filterAssetPalette);
-});
-$("assetSearch").addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && e.currentTarget.value) {
-    e.currentTarget.value = "";
-    filterAssetPalette();
-    e.stopPropagation();
-  }
+const allFoliageAssets=ASSETS.flatMap(({items})=>items).filter(isFoliagePaletteAsset);
+const shelfOrder=new Map(ASSET_SHELVES.map(([key],index)=>[key,index]));
+const groupedAssets=groupEditorAssets(ASSET_PALETTE).sort((a,b)=>shelfOrder.get(a.shelf)-shelfOrder.get(b.shelf));
+assetBrowser=createEditorAssetBrowser({
+  palette:$("paletteBody"),foliagePalette:$("foliagePaletteBody"),shelvesRoot:$("assetShelves"),
+  searchInput:$("assetSearch"),resultsLabel:$("assetMatches"),emptyLabel:$("paletteNoResults"),scroll:$("palette"),
+  shelves:ASSET_SHELVES,
+  groups:groupedAssets.map(group=>({...group,items:group.items.filter(item=>!isFoliagePaletteAsset(item))})),
+  foliageGroups:[
+    {label:"Palms",items:allFoliageAssets.filter(({type})=>palmBrushTypes.includes(type)),open:true},
+    {label:"Other trees, plants and hedges",items:allFoliageAssets.filter(({type})=>!isPalmAsset(type)),open:true},
+  ],
+  onChoose:(item,btn)=>setPlacing(placing===item?null:item,btn),
 });
 
 // ---------- toolbar / terrain / inspector wiring ----------
@@ -8437,9 +8334,6 @@ parkingQuick = createQuickParkingPicker({
     openParkingManager();
   },
 });
-
-$("inSearch").addEventListener("input", refreshList);
-$("selCategory").addEventListener("change", refreshList);
 
 // Transform fields apply live on every keystroke / spinner click; the whole
 // edit becomes a single history entry when the field commits (blur / Enter).
