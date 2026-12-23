@@ -79,3 +79,32 @@ describe("standalone building preview draw ownership", () => {
     expect(root.userData.ownedPreviewStage).toEqual([]);
   });
 });
+
+import { createStudioRecipeUpdateQueue } from "./studio-draw-queue.js";
+test("recipe inputs coalesce latest mesh and bounds work; stale recipe never rebuilds", () => {
+  let seq = 0, recipe = { sign: "" };
+  const queued = new Map(), updates = [];
+  const queue = createStudioRecipeUpdateQueue({
+    requestFrame(fn) { queued.set(++seq, fn); return seq; },
+    cancelFrame(id) { queued.delete(id); },
+    isCurrent: r => r === recipe,
+    apply(update) { updates.push({ ...update, sign: update.recipe.sign }); },
+  });
+  const tick = () => { const [id, fn] = queued.entries().next().value; queued.delete(id); fn(); };
+  for (let i = 0; i < 45; i++) {
+    recipe.sign = String(i);
+    queue.request(recipe, { rebuild: true });
+    queue.request(recipe, { fit: true });
+  }
+  expect(queued.size).toBe(1);
+  tick();
+  expect(updates).toEqual([{ recipe, rebuild: true, fit: true, sign: "44" }]);
+  queue.request(recipe, { rebuild: true });
+  recipe = { sign: "NEW" };
+  tick();
+  expect(updates).toHaveLength(1);
+  queue.request(recipe, { fit: true });
+  expect(queue.flush()).toBe(true);
+  expect(queued.size).toBe(0);
+  expect(updates.at(-1)).toEqual({ recipe, rebuild: false, fit: true, sign: "NEW" });
+});
