@@ -1346,7 +1346,7 @@ import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furnitu
 import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
-import { EditorMapSession } from "./game3d/editor-map-session.js";
+import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
 import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
 
 import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
@@ -1422,7 +1422,6 @@ import {
   createDefaultIslandMap,
   fetchRegionMap,
   normalizePad, usesOriginalPadLayout, normalizeIslandMap,
-  validateIslandMap,
 } from "./shared/island-map-schema.js";
 
 import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
@@ -8684,12 +8683,7 @@ $("fileImport").addEventListener("change", async (e) => {
       e.target.value = "";
       return;
     }
-    const isLegacyV1 = raw?.app === "turbo-heat-map-editor" && Array.isArray(raw.objects);
-    if (!isLegacyV1) {
-      const check = validateIslandMap(raw);
-      if (!check.ok) throw new Error(check.errors.join("; "));
-    }
-    const normalized = normalizeIslandMap(raw, activeMapId);
+    const normalized = prepareEditorImport(raw, importMapId);
     if (!confirmMissionDeletion(buildingsRemovedBy(normalized), "Replace this map with the imported layout")) {
       e.target.value = "";
       return;

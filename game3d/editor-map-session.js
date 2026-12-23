@@ -1,3 +1,5 @@
+import { normalizeIslandMap, validateIslandMap } from "../shared/island-map-schema.js";
+
 // One committed map at a time. Reads may race, but only the latest request may
 // apply; writes are ordered per map and always use the captured committed ID.
 export class EditorMapSession {
@@ -64,4 +66,23 @@ export class EditorMapSession {
     };
     return { promise, isCurrent };
   }
+}
+
+
+// Legacy V1 editor exports had no canonical region, so they may target the
+// committed map. New exports and any explicit region fields must match it.
+export function prepareEditorImport(raw, mapId) {
+  const legacy = raw?.app === "turbo-heat-map-editor" && Array.isArray(raw.objects);
+  for (const key of ["regionId", "mapId"]) {
+    if (raw && Object.hasOwn(raw, key) && raw[key] !== mapId) {
+      throw new Error(`Imported map targets '${raw[key]}', not selected island '${mapId}'.`);
+    }
+  }
+  if (!legacy) {
+    const check = validateIslandMap(raw, mapId);
+    if (!check.ok) throw new Error(check.errors.join("; "));
+  }
+  const normalized = normalizeIslandMap(raw, mapId);
+  if (normalized.regionId !== mapId) throw new Error("Imported map does not match the selected island.");
+  return normalized;
 }

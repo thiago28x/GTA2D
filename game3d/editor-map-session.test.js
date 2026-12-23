@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EditorMapSession } from "./editor-map-session.js";
+import { EditorMapSession, prepareEditorImport } from "./editor-map-session.js";
 
 function deferred() {
   let resolve, reject;
@@ -95,4 +95,21 @@ test("failed write doesn't poison later write and partial apply blocks saves", a
   await assert.rejects(session.load("B", map, () => { throw Error("render failed"); }));
   assert.equal(session.canSave("A"), false);
   assert.equal(session.canSave("B"), false);
+});
+
+test("imports only selected region, with legacy unscoped V1 compatibility", () => {
+  const here = "vice-key-1", other = "mangrove-bay";
+  assert.equal(prepareEditorImport({regionId:here, objects:[]},here).regionId,here);
+  assert.equal(prepareEditorImport({app:"turbo-heat-map-editor",objects:[]},here).regionId,here);
+  assert.equal(prepareEditorImport({app:"turbo-heat-map-editor",mapId:here,objects:[]},here).regionId,here);
+  for (const raw of [
+    {regionId:other,objects:[]},
+    {regionId:here,mapId:other,objects:[]},
+    {mapId:other,objects:[]},
+    {app:"turbo-heat-map-editor",regionId:other,objects:[]},
+    {app:"turbo-heat-map-editor",mapId:other,objects:[]},
+    {regionId:"__proto__",objects:[]},
+    {regionId:"constructor",objects:[]},
+    {objects:[]},
+  ]) assert.throws(()=>prepareEditorImport(raw,here));
 });
