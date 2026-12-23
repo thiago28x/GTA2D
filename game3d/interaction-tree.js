@@ -34,6 +34,8 @@ export function createInteractionTree() {
 // disappear if the server did not advertise any of their actions.
 const PARTY_TREE=[
   {id:"party_talk", action:"party_talk"},
+  {id:"party_discover",action:"party_discover",choices:true,choicePrefix:"discover_"},
+  {id:"party_activity_here",action:"party_activity_here"},
   {id:"party_activity", action:"party_activity", choices:true},
   ...DATE_SOCIAL_GROUPS.map(group=>({id:"party_"+group,socialGroup:group})),
   {id:"party_wait", action:"party_wait"},
@@ -65,7 +67,8 @@ export function partyInteractionTree(actions,label,choiceLabel) {
     if(!action)return [];
     const text=label(def.id);
     if(def.choices){
-      const children=(action.choices??[]).map(value=>({id:value,label:choiceLabel(value),action:action.id,value}));
+      const children=(action.choices??[]).map(value=>({id:value,
+        label:def.choicePrefix?label(def.choicePrefix+value):choiceLabel(value),action:action.id,value}));
       return children.length ? [{id:def.id,label:text,children}] : [];
     }
     return [{id:def.id,label:text,action:action.id}];

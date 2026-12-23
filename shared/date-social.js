@@ -1,18 +1,18 @@
 import {NPC_EMOTE_BY_ID} from "./npc-emote-catalog.js";
 
-const profile=(id,voice,topic,comfort,play,neutral,favorite,venue)=>Object.freeze(
-  {id,voice,topic,comfort,play,neutral,favorite,venue});
+const profile=(id,voice,topic,comfort,play,neutral,favorite,venue,dance)=>Object.freeze(
+  {id,voice,topic,comfort,play,neutral,favorite,venue,dance});
 export const DATE_PERSONALITIES=Object.freeze({
-  quiet:profile("quiet","observant, dryly funny and quietly warm","day",14,"chuckle","shy","coffee","diner"),
-  carnival:profile("carnival","mischievous, theatrical and quick to laugh","joke",11,"clap","sass","rum","tiki"),
-  crateDigger:profile("crateDigger","a music nerd with bold tastes and an easy laugh","music",13,"cheer","shrug","beer","neon"),
-  foodie:profile("foodie","a curious food critic who remembers tiny details","food",14,"chuckle","facepalm","meal","gator"),
-  daydreamer:profile("daydreamer","gentle, curious and a little wistful","plans",18,"wave","shy","cooler","donut"),
-  competitor:profile("competitor","confident, playfully competitive and respectful of boundaries","joke",12,"cheer","sass","shake","fish"),
+  quiet:profile("quiet","observant, dryly funny and quietly warm","day",14,"chuckle","shy","coffee","diner","shoulder-roll"),
+  carnival:profile("carnival","mischievous, theatrical and quick to laugh","joke",11,"clap","sass","rum","tiki","hands-up"),
+  crateDigger:profile("crateDigger","a music nerd with bold tastes and an easy laugh","music",13,"cheer","shrug","beer","neon","shuffle"),
+  foodie:profile("foodie","a curious food critic who remembers tiny details","food",14,"chuckle","facepalm","meal","gator","two-step"),
+  daydreamer:profile("daydreamer","gentle, curious and a little wistful","plans",18,"wave","shy","cooler","donut","shoulder-roll"),
+  competitor:profile("competitor","confident, playfully competitive and respectful of boundaries","joke",12,"cheer","sass","shake","fish","shuffle"),
 });
 const types=Object.values(DATE_PERSONALITIES);
 export function personalityForCompanion(profile) {
-  return DATE_PERSONALITIES[profile?.personality] ?? DATE_PERSONALITIES.quiet;
+  return Object.hasOwn(DATE_PERSONALITIES,profile?.personality)?DATE_PERSONALITIES[profile.personality]:DATE_PERSONALITIES.quiet;
 }
 export function personalityId(seed) {
   const value=Math.imul(seed ^ (seed>>>16),0x45d9f3b)>>>0;

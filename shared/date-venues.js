@@ -65,13 +65,14 @@ export const COMPANION_VENUES = Object.freeze({
 
 const servesFood = new Set(["meal","glazedDonut","swampStack"]);
 export function dateServingKind(venue,item) {
-  if (servesFood.has(item) || (venue==="fish" && item==="special")) return item==="glazedDonut"?"donut":"meal";
+  if(venue==="fish" && item==="special")return "fish";
+  if(servesFood.has(item))return item==="glazedDonut"?"donut":"meal";
   if (item==="coffee") return "coffee";
   if (item==="beer") return "beer";
   if (item==="keyLimeShake") return "shake";
   return item==="rum"?"rum":"cooler";
 }
-export const dateIsFood = kind => kind==="meal" || kind==="donut";
+export const dateIsFood = kind => kind==="meal" || kind==="donut" || kind==="fish";
 
 function withinOutline(outline,p) {
   let inside=false;
@@ -149,6 +150,22 @@ export function dateRoute(visit,from,to,radius=.24) {
       if(g>=(nodes.get(k)??Infinity) || !stand(p) || !clearLine(n.p,p,stand))continue;
       nodes.set(k,g);open.push({p,i,j,k,g,f:g+d(p,to),prev:n});
     }
+  }
+  return null;
+}
+export function chooseDateDancePair(visit,def,table) {
+  const floor=def.dance;
+  if(!floor || !table || !insideWalkable(visit,floor,.40))return null;
+  const route=dateRoute(visit,table.partner.approach,floor);
+  if(!route)return null;
+  const walk=makeDateWalk(table.partner.approach,route,3.2);
+  if(walk.ms>3800)return null;
+  for(const [dx,dz] of [[.99,0],[-.99,0],[0,.99],[0,-.99],[.82,.71],[-.82,.71]]){
+    const other={x:floor.x+dx,z:floor.z+dz};
+    if(!insideWalkable(visit,other,.45))continue;
+    // The mark should be reachable by the player without crossing a prop.
+    if(!dateRoute(visit,table.player.approach,other,.36))continue;
+    return {partner:{...floor,heading:facing(floor,other)},player:{...other,heading:facing(other,floor)},walk};
   }
   return null;
 }

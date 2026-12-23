@@ -1,4 +1,4 @@
-import {DATE_PERSONA_BANKS,DATE_GENERAL_BANKS} from "./date-dialogue.js";
+import {DATE_PERSONA_BANKS,DATE_GENERAL_BANKS,DISCOVERY_BANKS} from "./date-dialogue.js";
 
 // Shared by both street populations and the pickup panel’s overhead fallback.
 export const ROOFLESS_RIDE_COPY = Object.freeze([
@@ -418,7 +418,8 @@ const civilian = {
   smooth:street.smooth,
   bump:street.bump,
 };
-const personaLibraries=Object.fromEntries(Object.entries(DATE_PERSONA_BANKS).map(([id,bank])=>["style:"+id,bank]));
+const personaLibraries=Object.fromEntries(Object.entries(DATE_PERSONA_BANKS).map(([id,bank])=>
+  ["style:"+id,{...bank,...DISCOVERY_BANKS[id]}]));
 const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,civilian,
   shared:{...shared,...DATE_GENERAL_BANKS},...personaLibraries};
 const keyFor = (speaker,kind,personality) => {

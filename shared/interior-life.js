@@ -98,6 +98,12 @@ function character(presetId) {
   return {npcId:card.id,presetId:card.bodyPreset};
 }
 
+function residentServing(type,routine) {
+  if(routine==="eat")return type==="donut"?"donut":"meal";
+  if(routine==="sip")return ({diner:"coffee",donut:"coffee",tikiBar:"rum",gatorGals:"shake"})[type]??"beer";
+  return undefined;
+}
+
 export function interiorCast(type) {
   // Residential rooms are explorable but do not create storefront vendors.
   if (isHomeInterior(type)) return [];
@@ -116,7 +122,7 @@ export function interiorCast(type) {
     routine:role === "Bartender" ? "pour" : "serve", seat:0 };
   return [staff, ...residents[type].map(([name,,routine,x,z,heading,seat], i) =>
     ({id:type+"/"+i,name,...character(looks[i+1]),routine,x,z,heading,seat,
-      vendor:false,role:routine === "cut" ? "Stylist" : "Guest"})),
+      vendor:false,role:routine === "cut" ? "Stylist" : "Guest",serving:residentServing(type,routine)})),
     ...(dancers[type] ?? []).map(([name,presetId,dance,x,z,heading],i) =>
       ({id:type+"/dancer/"+i,name,...character(presetId),routine:"dance",dance,x,z,heading,seat:0,
         vendor:false,role:"Guest"}))];

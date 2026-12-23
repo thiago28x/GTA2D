@@ -10,6 +10,12 @@ const COPY={
   party_riding:["Riding","No carro","En el auto","In auto"],
   party_waiting:["Waiting","Esperando","Esperando","In attesa"],
   party_talk:["Talk","Conversar","Hablar","Parla"],
+  party_discover:["Get to know her","Conhecer melhor","Conocerla mejor","Conoscila meglio"],
+  discover_food:["Ask what she'd order","Perguntar o que ela pediria","Preguntar qué pediría","Chiedile cosa ordinerebbe"],
+  discover_pastime:["Ask what she enjoys","Perguntar do que ela gosta","Preguntar qué le gusta hacer","Chiedile cosa le piace fare"],
+  discover_spot:["Ask where she likes to go","Perguntar onde ela gosta de ir","Preguntar adónde le gusta ir","Chiedile dove le piace andare"],
+  party_activity_here:["Start an outing here","Começar um passeio aqui","Empezar una salida aquí","Iniziate un’uscita qui"],
+  dance_floor:["Join her on the dance floor","Vá dançar com ela","Baila con ella","Raggiungila in pista"],
   party_activity:["Invite to an activity","Convidar pra uma atividade","Invitar a una actividad","Invita a un’attività"],
   party_funny:["Funny","Engraçado","Gracioso","Divertente"],
   party_expressive:["Expressive","Expressivo","Expresivo","Espressivo"],
@@ -122,6 +128,7 @@ const COPY={
   broke:["Not enough cash","Dinheiro insuficiente","Dinero insuficiente","Denaro insufficiente"],
   checkout:["Could not place the order","Não foi possível fazer o pedido","No se pudo hacer el pedido","Non è stato possibile effettuare l'ordine"],
   completed:["Date complete","Encontro concluído","Cita completada","Appuntamento completato"],
+  new_note:["Added to her date journal","Anotado no diário de encontros","Añadido a su diario de citas","Aggiunto al suo diario degli appuntamenti"],
   cancelled:["Outing cancelled","Passeio cancelado","Salida cancelada","Uscita annullata"],
   interrupted:["Outing ended","Passeio encerrado","Salida terminada","Uscita terminata"],
   left:["Outing ended","Passeio encerrado","Salida terminada","Uscita terminata"],
@@ -233,7 +240,8 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onSce
     x.title=x.ariaLabel=companionText("close");
     head.append(label,x);panel.append(head);
     const note=document.createElement("p");
-    note.textContent=companionText(state.problem ?? state.stage) || companionText("title");
+    note.textContent=companionText(state.problem ?? (state.stage==="activity" && state.scene?.dance?"dance_floor":state.stage))
+      || companionText("title");
     if(state.target)note.textContent+=" · "+state.target.name+(distance==null?"":" · "+distance+" m");
     if(state.stage==="offer")note.textContent+=" · "+companionText("affection")+" "+state.affection+" · "+companionText("trust")+" "+state.trust;
     panel.append(note);

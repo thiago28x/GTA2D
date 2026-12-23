@@ -1068,6 +1068,8 @@ function enterInteriorLocal(msg) {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
     });
     visit.cast = interiorWorld.people.cast;
+    for(const patch of visit.companionActors??[])syncInteriorCompanionActor(patch);
+    visit.companionActors=null;
     if(visit.dateScene)interiorWorld.people.setDateScene(visit.dateScene);
     visit.obstacles = [...interiorColliders(visit.type), ...residentColliders(visit.cast)];
     player.interiorMode = true;
@@ -1187,6 +1189,28 @@ const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiv
 }) : null;
 
 let playerCompanionEmote=null;
+function syncInteriorCompanionActor({actor,removedActor,visitId}){
+  const visit=interiorState;
+  if(!visit || visitId && visitId!==visit.visitId)return;
+  if(!visit.cast){
+    const patches=visit.companionActors??=[];
+    if(patches.length>=8)patches.shift();
+    patches.push({actor,removedActor,visitId});return;
+  }
+  const people=interiorWorld.people;
+  if(!people)return;
+  if(actor){
+    const i=visit.cast.findIndex(a=>a.id===actor.id);
+    if(i!==-1)visit.cast[i]=actor;
+    else visit.cast.push(actor);
+    people.syncCompanion(actor);
+  }
+  if(removedActor){
+    const i=visit.cast.findIndex(a=>a.id===removedActor);
+    if(i!==-1)visit.cast.splice(i,1);
+    people.removeCompanion(removedActor);
+  }
+}
 const companionUi = createCompanionUi({
   send: (sub,npcId,extras)=>{
     if(extras?.visitId)net.flushInteriorInput();
@@ -1194,7 +1218,8 @@ const companionUi = createCompanionUi({
   },
   getContext: ()=>{
     const canUse=net.isOnline && !missionBlocksSocialMessages() && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
-      !shopMenu.open && !pendingInteriorExit && !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn;
+      (!interiorState || Boolean(interiorState.cast)) && !shopMenu.open && !pendingInteriorExit &&
+      !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn;
     const car=player.isInVehicle && player.vehicle;
     let candidate = null;
     if (canUse && !interiorState && car) {
@@ -1232,7 +1257,7 @@ const companionUi = createCompanionUi({
     if(pose.visitId===interiorState?.visitId)interiorWorld.people?.moveCompanion(pose);
   },
   onEmote(emote){
-    if((emote.visitId??null)!==(interiorState?.visitId??null) || missionBlocksSocialMessages())return;
+    if(document.hidden || (emote.visitId??null)!==(interiorState?.visitId??null) || missionBlocksSocialMessages())return;
     const delay=emote.player?.length ? .42 : .04;
     if(emote.player)playerCompanionEmote={clip:companionEmote(emote.player,performance.now()/1000),visitId:emote.visitId??null};
     if(interiorState)interiorWorld.people?.playCompanionEmote(emote.actorId,emote.partner,delay);
@@ -1247,7 +1272,8 @@ const companionUi = createCompanionUi({
     if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
-    const isWarm=["warm","finish_diner","finish_bar","first_ride","diner_date","bar_date","dance","party_joke","party_flirt"].includes(msg.cue);
+    const isWarm=["warm","finish_diner","finish_bar","finish_browse","first_ride","diner_date","bar_date","dance",
+      "date_toast","party_joke","party_flirt","social_wave"].includes(msg.cue);
     const isDry=["awkward","bump","decline","unsafe"].includes(msg.cue);
     let stop;
     if(npcChat.showLine({id:"town_"+msg.npcId,presetId:msg.presetId,name:msg.name},text,4300,false,()=>stop?.()) && canPlayNpcVoice()){
@@ -1256,20 +1282,7 @@ const companionUi = createCompanionUi({
       if(!stop)stop=null;
     }
   },
-  onActor({actor,removedActor}){
-    if(!interiorState?.cast || !interiorWorld.people)return;
-    if(actor){
-      const i=interiorState.cast.findIndex(a=>a.id===actor.id);
-      if(i!==-1)interiorState.cast[i]=actor;
-      else interiorState.cast.push(actor);
-      interiorWorld.people.syncCompanion(actor);
-    }
-    if(removedActor){
-      const i=interiorState.cast.findIndex(a=>a.id===removedActor);
-      if(i!==-1)interiorState.cast.splice(i,1);
-      interiorWorld.people.removeCompanion(removedActor);
-    }
-  },
+  onActor:syncInteriorCompanionActor,
   onCash(money){profileMoney=money;updateProfilePanel();},
   onCarRefusal(npcId,problem){
     if (missionBlocksSocialMessages() || interiorState || pendingInteriorDoor ||

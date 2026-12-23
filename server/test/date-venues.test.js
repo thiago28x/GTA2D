@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {buildIslandStaticLayout} from "../../shared/island-layout.js";
 import {deriveDoors,INTERIOR_TYPES} from "../../shared/interiors.js";
 import {createVisit} from "../../shared/interior-service.js";
-import {chooseDatePair,COMPANION_VENUES,dateRoute,dateService,insideWalkable,makeDateWalk,sampleDateWalk} from "../../shared/date-venues.js";
+import {chooseDatePair,chooseDateDancePair,COMPANION_VENUES,dateRoute,dateService,insideWalkable,makeDateWalk,sampleDateWalk} from "../../shared/date-venues.js";
 import {DATE_PERSONALITIES,DATE_SOCIAL_ACTIONS,personalityId,socialChoices,socialOutcome} from "../../shared/date-social.js";
 import {NPC_EMOTE_BY_ID,NPC_EMOTES} from "../../shared/npc-emote-catalog.js";
 import {COMPANION_LINES,pickCompanionLine} from "../../shared/companion-copy.js";
@@ -37,6 +37,15 @@ test("Vice Key date pairs use real doors and never share with ambient residents"
           expect(insideWalkable(visit,sampleDateWalk(track,t),.23)).toBe(true);
       }
     }
+    if(venue.dance){
+      const dance=chooseDateDancePair(visit,venue,pair);
+      expect(dance).toBeTruthy();
+      expect(Math.hypot(dance.player.x-dance.partner.x,dance.player.z-dance.partner.z)).toBeGreaterThan(.95);
+      expect(insideWalkable(visit,dance.player,.42)).toBe(true);
+      expect(insideWalkable(visit,dance.partner,.39)).toBe(true);
+      visit.cast.push({id:"floor-is-busy",...dance.partner});
+      expect(chooseDateDancePair(visit,venue,pair)).toBe(null);
+    }
     visit.cast.push(...venue.pairs.map(p=>({id:"occupied-"+p.id,...p.partner})));
     expect(chooseDatePair(visit,venue)).toBe(null);
   }
@@ -62,6 +71,10 @@ test("social tree uses real clips and applies seating, room, and affinity guards
     const line=pickCompanionLine("companion:street:vice-key-1:example","party_chat",new Map(),()=>.1,personality);
     expect(line.startsWith("style:"+personality+"/")).toBe(true);
     expect(COMPANION_LINES[line]).toHaveLength(4);
+    for(const topic of ["food","pastime","spot"]){
+      const clue=pickCompanionLine("companion:street:vice-key-1:example","discover_"+topic,new Map(),()=>.1,personality);
+      expect(COMPANION_LINES[clue].every(s=>typeof s==="string" && s.length>10)).toBe(true);
+    }
   }
   const tree=partyInteractionTree([{id:"party_social",choices:seated}],x=>x,x=>x);
   expect(tree.find(b=>b.id==="party_funny").children.some(n=>n.value==="joke")).toBe(true);

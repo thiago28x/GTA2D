@@ -116,6 +116,7 @@ test("first ride earns a contact, then diner date charges for two and persists r
     // A player who finishes the activity and uses the venue exit still
     // completes the date; leaving before the activity is done does not.
     action("party_date",{sessionId,value:"diner"});
+    const beforeSecondDate=room.npcs.stateFor(player,profile.id);
     expect(last()?.stage).toBe("arrived");
     await seatThePair(visit,"diner","coffee");
     action("talk",{sessionId,visitId,value:profile.preferred});
@@ -129,8 +130,9 @@ test("first ride earns a contact, then diner date charges for two and persists r
     expect(last()?.reason).toBe("completed");
     await Promise.all(player.npcs.companionWrites.values());
     const afterExit=room.npcs.stateFor(player,profile.id);
-    expect(afterExit.trust).toBe(beforeExit.trust+4);
-    expect(afterExit.flags.companionLastOuting).not.toBe(beforeExit.flags.companionLastOuting);
+    expect(beforeExit.trust).toBe(beforeSecondDate.trust+4);
+    expect(afterExit).toEqual(beforeExit);
+    expect(afterExit.flags.companionLastOuting).not.toBe(beforeSecondDate.flags.companionLastOuting);
     expect((await srv.store.getNpcStates(player.id)).find(s=>s.npcId===profile.id)).toEqual(afterExit);
     action("party_date",{sessionId,value:"diner"});
     expect(room.handleInteriorEnter(player.id,door.doorId).ok).toBe(true);
@@ -158,15 +160,16 @@ test("first ride earns a contact, then diner date charges for two and persists r
     expect(last().reason).toBe("completed");
     expect(last().scene).toBe(null);
     expect(room.npcs.stateFor(player,profile.id).flags.companionLastVenue).toBe("bar");
-    // Back out of the relationship UI but stay together; no NPC or chair
-    // left behind and no extra affinity for repeating a plain emote.
+    // A note already learned on the diner date gets an authored callback,
+    // never a duplicate journal note or extra relationship points.
     const afterBar=room.npcs.stateFor(player,profile.id);
     const actor=bar.cast.find(a=>a.companion);
     Object.assign(bar.position,{x:actor.x,z:actor.z});
-    expect(last().party[0].actions.find(a=>a.id==="party_social")?.choices).toContain("wave");
-    action("party_social",{sessionId,visitId:barId,value:"wave"});
-    expect(last().emote?.partner).toBe("wave");
-    expect(room.npcs.stateFor(player,profile.id)).toEqual(afterBar);
+    expect(last().party[0].actions.find(a=>a.id==="party_discover")?.choices).toContain("spot");
+    action("party_discover",{sessionId,visitId:barId,value:"spot"});
+    expect(last().reason).toBeUndefined();
+    expect(last().lineId).toContain("discover_again");
+    expect(room.npcs.stateFor(player,profile.id).affection).toBe(afterBar.affection);
     const barExit=interiorRoom("bar").exit;
     Object.assign(bar.position,{x:barExit.x,z:barExit.z});
     expect(room.handleInteriorExit(player.id,barId).ok).toBe(true);
@@ -192,5 +195,8 @@ test("first ride earns a contact, then diner date charges for two and persists r
     await Promise.all(player.npcs.companionWrites.values());
     const savedShop=(await srv.store.getNpcStates(player.id)).find(s=>s.npcId===profile.id);
     expect(savedShop.flags).toMatchObject({companionRide:true,companionMemory:"shop_date",companionLastVenue:"surf"});
+    expect(savedShop.flags.companionHistory.map(d=>d.activity)).toEqual(["browse","toast","coffee"]);
+    expect(savedShop.flags.companionNotes).toContain("spot");
+    expect(contactUpdates.at(-1).contacts.find(c=>c.id===profile.id).companion.journal[0]).toMatchObject({venue:"surf",activity:"browse"});
   }finally{ws?.close();if(srv)await srv.stop();await pg.stop()}
 },20000);

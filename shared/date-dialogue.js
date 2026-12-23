@@ -63,7 +63,52 @@ export const DATE_PERSONA_BANKS=Object.freeze({
   },
 });
 
+// A clue names her actual preference rather than a random generic answer.
+const discoveries={
+  quiet:[
+    ["Coffee. Give me a booth and a hot mug and I can sit for an hour.","Café. Me dá uma mesa tranquila e uma caneca quente que eu fico uma hora.","Café. Con una mesa tranquila y una taza caliente puedo quedarme una hora.","Caffè. Dammi un tavolo tranquillo e una tazza calda e resto un’ora."],
+    ["I like hearing the little things that happened in somebody's day.","Gosto de ouvir os detalhes pequenos do dia de alguém.","Me gusta escuchar las pequeñas cosas que le pasaron a alguien en el día.","Mi piace sentire le piccole cose successe a qualcuno durante la giornata."],
+    ["Seagrape Diner. Nobody minds if you sit with the same coffee for a while.","Seagrape Diner. Ninguém liga se você ficar um tempão com o mesmo café.","Seagrape Diner. A nadie le molesta que te quedes un rato con el mismo café.","Seagrape Diner. A nessuno importa se resti un po’ con lo stesso caffè."],
+  ],
+  carnival:[
+    ["Rum Runner, with the ridiculous little umbrella if they have one.","Rum Runner, com aquele guarda-chuvinha ridículo se tiver.","Rum Runner, con la sombrillita ridícula si tienen.","Rum Runner, con quell’ombrellino ridicolo se ce l’hanno."],
+    ["A funny story told badly is usually funnier than a good joke.","Uma história engraçada mal contada costuma ser melhor que uma piada boa.","Una historia graciosa mal contada suele ser más divertida que un buen chiste.","Una storia buffa raccontata male di solito fa più ridere di una bella battuta."],
+    ["Salty Parrot. I like a place where one song can turn into a whole night.","Salty Parrot. Gosto de um lugar onde uma música pode virar uma noite inteira.","Salty Parrot. Me gusta un lugar donde una canción puede convertirse en toda la noche.","Salty Parrot. Mi piace un posto dove una canzone può diventare una serata intera."],
+  ],
+  crateDigger:[
+    ["Cold beer, and let me near the jukebox.","Uma cerveja gelada e me deixa chegar na jukebox.","Cerveza fría y déjame acercarme a la rocola.","Una birra fredda e lasciami avvicinare al jukebox."],
+    ["Ask me about music if you've got time for the long answer.","Pergunta de música se tiver tempo pra resposta longa.","Pregúntame por música si tienes tiempo para la respuesta larga.","Chiedimi di musica se hai tempo per la risposta lunga."],
+    ["Rusty Anchor. The jukebox is better than it has any right to be.","Rusty Anchor. A jukebox é bem melhor do que precisava ser.","Rusty Anchor. La rocola es mucho mejor de lo que cabría esperar.","Rusty Anchor. Quel jukebox è molto meglio di quanto dovrebbe essere."],
+  ],
+  foodie:[
+    ["I'd order the meal, not the drink. I came hungry.","Eu pediria a refeição, não a bebida. Vim com fome.","Pediría la comida, no la bebida. Llegué con hambre.","Ordinerei da mangiare, non da bere. Sono arrivata affamata."],
+    ["Tell me what you ate growing up. I want the details.","Me conta o que você comia quando era criança. Quero os detalhes.","Cuéntame qué comías de pequeño. Quiero los detalles.","Raccontami cosa mangiavi da piccolo. Voglio i dettagli."],
+    ["Gator Gal’s. Fries in a booth beats a fancy menu for me.","Gator Gal’s. Batata frita numa cabine vale mais que cardápio chique pra mim.","Gator Gal’s. Unas papas fritas en un reservado valen más que un menú elegante.","Gator Gal’s. Preferisco le patatine in un séparé a un menu elegante."],
+  ],
+  daydreamer:[
+    ["A lime cooler. Something cold I don't have to think about.","Um refresco de limão. Algo gelado sem precisar pensar muito.","Un refresco de lima. Algo frío que no tenga que pensar.","Una bibita al lime. Qualcosa di fresco senza starci a pensare."],
+    ["I like making plans for days we haven't got to yet.","Gosto de fazer planos pros dias que ainda não chegaram.","Me gusta hacer planes para los días que todavía no llegaron.","Mi piace fare programmi per i giorni che non sono ancora arrivati."],
+    ["Glazed. I like to watch the street wake up from in there.","Glazed. Gosto de ver a rua acordar de lá de dentro.","Glazed. Me gusta ver cómo despierta la calle desde ahí dentro.","Glazed. Da lì mi piace guardare la strada svegliarsi."],
+  ],
+  competitor:[
+    ["A key lime shake. I can usually finish before it melts.","Um milk-shake de limão. Normalmente termino antes de derreter.","Un batido de lima. Casi siempre lo termino antes de que se derrita.","Un frappè al lime. Di solito lo finisco prima che si sciolga."],
+    ["I like a good joke. Bonus points if it would've made somebody snort.","Gosto de piada boa. Ponto extra se faria alguém rir pelo nariz.","Me gusta un buen chiste. Puntos extra si a alguien se le escaparía un resoplido.","Mi piace una bella battuta. Punti extra se farebbe ridere qualcuno di naso."],
+    ["Snapper Jack. I like a table where you can watch the docks.","Snapper Jack. Gosto de uma mesa de onde dá pra ver o cais.","Snapper Jack. Me gusta una mesa desde la que se vea el muelle.","Snapper Jack. Mi piace un tavolo da cui si vede il molo."],
+  ],
+};
+export const DISCOVERY_BANKS=Object.fromEntries(Object.entries(discoveries).map(([name,lines])=>[name,
+  Object.fromEntries(["food","pastime","spot"].map((key,i)=>["discover_"+key,[lines[i]]]))]));
+
 export const DATE_GENERAL_BANKS=Object.freeze({
+  discover_again:[
+    ["You remembered. Let's do something with that next time.","Você lembrou. Vamos fazer algo com isso na próxima.","Te acordaste. Hagamos algo con eso la próxima vez.","Te lo sei ricordato. Facciamoci qualcosa la prossima volta."],
+    ["Same answer. Some things I don't get tired of.","A mesma resposta. De algumas coisas eu não enjoo.","La misma respuesta. Hay cosas que no me cansan.","La stessa risposta. Ci sono cose che non mi stancano."],
+    ["I told you my favorite already. Tell me yours sometime.","Já te contei meu favorito. Depois me conta o seu.","Ya te conté mi favorito. Un día cuéntame el tuyo.","Ti ho già detto il mio preferito. Una volta dimmi il tuo."],
+  ],
+  shop_date:[
+    ["Next time you get to pick the shop.","Da próxima vez você escolhe a loja.","La próxima vez eliges tú la tienda.","La prossima volta scegli tu il negozio."],
+    ["We walked out with nothing but ideas. Not bad.","A gente saiu de mãos vazias, mas cheio de ideias. Nada mal.","Salimos sin nada más que ideas. Nada mal.","Siamo usciti solo con delle idee. Niente male."],
+  ],
   social_wave:[
     ["Hey, you.","Oi, você.","Hola, tú.","Ehi, tu."],
     ["I saw you the first time.","Eu te vi da primeira vez.","Ya te vi la primera vez.","Ti ho visto la prima volta."],

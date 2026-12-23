@@ -14,6 +14,35 @@ const LAST_OUTING = { first_ride:"a ride together",diner_date:"a diner date",bar
 const LAST_VENUE = {diner:"Seagrape Diner",bar:"Midnight Bar",donut:"Glazed",gator:"Gator Gal’s",
   tiki:"Salty Parrot",neon:"Rusty Anchor",fish:"Snapper Jack",surf:"Surf Shop",market:"Corner Market"};
 
+const FAVORITE_FOOD={coffee:"Coffee",beer:"Cold Beer",rum:"Rum Runner",meal:"Meal",
+  donut:"Glazed Donut",shake:"Key Lime Shake",cooler:"Fresh lime cooler"};
+const JOURNAL_ACTIVITY={meal:"Shared a meal",coffee:"Coffee together",sip:"Drinks together",toast:"A shared toast",
+  dance:"Dancing together",browse:"Window shopping"};
+
+function appendJournal(body,companion) {
+  const notes=companion.notes??{}, rows=Array.isArray(companion.journal)?companion.journal:[];
+  const preferences=[
+    ["Favorite order: ",FAVORITE_FOOD[notes.food]],
+    ["Favorite topic: ",TALK_PREFERENCES[notes.pastime]],
+    ["Favorite place: ",LAST_VENUE[notes.spot]],
+  ].filter(([,value])=>value);
+  if(!preferences.length && !rows.length)return;
+  const details=document.createElement("details");
+  details.className="contact-journal";
+  const summary=document.createElement("summary");
+  summary.textContent=t("Date journal");details.append(summary);
+  const list=document.createElement("ul");
+  for(const [label,value] of preferences){
+    const row=document.createElement("li");row.textContent=t(label.trim())+" "+t(value);list.append(row);
+  }
+  for(const entry of rows){
+    if(!entry || !Object.hasOwn(LAST_VENUE,entry.venue) || !Object.hasOwn(JOURNAL_ACTIVITY,entry.activity))continue;
+    const row=document.createElement("li");
+    row.textContent=t(LAST_VENUE[entry.venue])+" · "+t(JOURNAL_ACTIVITY[entry.activity]);
+    list.append(row);
+  }
+  details.append(list);body.append(details);
+}
 function appendCompanionDetails(body, contact) {
   const hearts = Math.max(0, Math.min(5, Math.round(Number(contact.hearts) || 0)));
   const score = document.createElement("span");
@@ -39,6 +68,7 @@ function appendCompanionDetails(body, contact) {
       (lastOuting!=="first_ride" && Object.hasOwn(LAST_VENUE,lastVenue)?" · "+t(LAST_VENUE[lastVenue]):"");
     body.append(memory);
   }
+  appendJournal(body,contact.companion);
 }
 const TILE_COLORS = ["#e85d52", "#2eb8a6", "#f2c144", "#8e63c9", "#4688d9", "#e66ca4", "#3a6e4c"];
 

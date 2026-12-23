@@ -2,7 +2,7 @@
 
 Click or tap the actual body of your nearby, active Waifu companion to open a small menu around them, outdoors or inside. It does not target the HUD portrait or nameplate. The party portrait remains another way to open the same actions, including when you are riding and the body is hidden.
 
-- **Talk**, **Invite to an activity** (food/drink venues and free shop hangouts), **End outing, stay together**, and **Leave party** have separate effects.
+- **Talk**, **Get to know her**, **Start an outing here**, **Invite to an activity**, **End outing, stay together**, and **Leave party** have separate effects. A discovery is an authored preference note in Contacts, not a source of affinity. Supported rooms allow a spontaneous date here without a drive waypoint.
 - **Funny**, **Romantic**, **Show off**, and **Expressive** expose the server's valid social emotes. The player performs the chosen one and the companion reacts in her own style. A nearby chair or a tight room restricts the clips to fitting upper-body gestures.
 - **Romantic** has a compliment and, when the companion is comfortable, a blown kiss at a distance. These options do not change hearts, initiate touching, or invoke AI chat. See [date and personality coverage](overnight-waifu-polish.md).
 - **Ask to wait**, **Ask to follow**, and **End ride here** are available when the existing party state allows them. An unavailable action is not rendered as a placeholder.

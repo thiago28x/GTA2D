@@ -3,10 +3,14 @@ import { buildNpc } from "../npcs3d/builders.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
-import { DateSceneVisual, applyDateSeat } from "./date-scene.js";
+import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from "./date-scene.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 
-function handProp(built, routine) {
+function handProp(built, routine, serving) {
+  if(serving){
+    const food=makeDateServing(serving,true);
+    food.position.set(0,0,.076);built.parts.rightHandMount.add(food);return food;
+  }
   if (routine !== "sip" && routine !== "pour") return null;
   const prop = new THREE.Group();
   const bottle = routine === "pour";
@@ -41,7 +45,7 @@ export class InteriorPeople {
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
       const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
       if (tag) built.group.add(tag);
-      return {actor,built,tag,prop:actor.companion ? null : handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      return {actor,built,tag,prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -51,7 +55,7 @@ export class InteriorPeople {
     old.tag?.userData.dispose();
     old.tag?.removeFromParent();
     old.built.group.removeFromParent();
-    old.prop?.children.forEach(mesh=>{mesh.material.dispose();mesh.geometry.dispose();});
+    disposeDateProp(old.prop);
     old.built.dispose();
   }
 
@@ -106,7 +110,7 @@ export class InteriorPeople {
     return reacting;
   }
 
-  setDateScene(scene) {this.dateScene.set(scene,this.time??0);}
+  setDateScene(scene) {this.dateScene.set(scene,performance.now()/1000);}
   playCompanionEmote(id,clip,delay=0) {
     const entry=this.actors.find(a=>a.actor.companion && a.actor.id===id);
     if(entry)entry.socialEmote=companionEmote(clip,this.time??0,delay);
@@ -115,10 +119,13 @@ export class InteriorPeople {
   tick(time,player) {
     const dt=Math.min(.1,Math.max(0,time-(this.time??time)));
     this.time = time;
-    this.dateScene.tick(time,player);
+    // Stage animations follow a real elapsed clock, not the room's capped
+    // frame delta. Returning from a hidden tab must not replay old service.
+    const dateTime=performance.now()/1000;
+    this.dateScene.tick(dateTime,player);
     this.actors.forEach((entry,i) => {
       const {actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving}=entry;
-      if(this.dateScene.actorService(entry,time))return;
+      if(this.dateScene.actorService(entry,dateTime))return;
       const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
       const p = built.parts;
       let seatWeight=1,standingWeight=0;
@@ -142,6 +149,7 @@ export class InteriorPeople {
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;
       const rainWeight = raining ? Math.min(1,(time-rainFrom)/.16,(rainUntil-time)/.35) : 0;
+      if(this.dateScene.partnerDance(entry,dateTime))return;
       if (dance && !raining) {
         const reply = responding ? Math.min(1,(time-speakingFrom)/.25,(speakingUntil-time)/.3) : 0;
         applyDancePose(p,dance,time,1-reply,responding);
@@ -151,7 +159,7 @@ export class InteriorPeople {
         }
         return;
       }
-      if(this.dateScene.partner(entry,time,seatWeight)){
+      if(this.dateScene.partner(entry,dateTime,seatWeight)){
         if(seatWeight===1 && this.dateScene.scene?.stage!=="activity" &&
           activeCompanionEmote(entry.socialEmote,time,built,{seated:true}))return;
         if(responding)p.leftArmPivot.rotation.x=-.48-.12*Math.sin(time*5);
@@ -234,7 +242,7 @@ export class InteriorPeople {
       tag?.userData.dispose();
       tag?.removeFromParent();
       built.group.removeFromParent();
-      prop?.children.forEach(mesh => {mesh.material.dispose();mesh.geometry.dispose();});
+      disposeDateProp(prop);
       built.dispose();
     }
   }

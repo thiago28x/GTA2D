@@ -24,4 +24,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 
-- Overnight Waifu polish on isolated feature branch: nine date locations, paired seating/service, emotes/personality complete in phase 1; next-pass edge/content work underway. See docs/overnight-waifu-polish.md. No dev/main update or deploy.
+- Overnight Waifu polish on isolated feature branch: nine paired venues, service/emotes, preference journal, partnered dance and Solo reload verified; multiplayer isolation audit underway. See docs/overnight-waifu-polish.md. No dev/main update or deploy.

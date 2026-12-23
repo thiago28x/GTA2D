@@ -1,0 +1,116 @@
+import {expect,test} from "bun:test";
+import {readFileSync} from "node:fs";
+import {connectSolo} from "../../game3d/solo.js";
+import {COMPANION_VENUES} from "../../shared/companions.js";
+import {INTERIOR_TYPES,interiorRoom} from "../../shared/interiors.js";
+import {C2S,VEHICLE_STATE} from "../../shared/protocol.js";
+import {extractGaragesFromMap} from "../../shared/vehicle-ownership.js";
+
+test("actual Solo loopback: current-venue date, paired dance, disconnect and reload",async()=>{
+  const map=JSON.parse(readFileSync(new URL("../../data/island-maps/vice-key-1.json",import.meta.url),"utf8"));
+  const prior=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  const values=new Map();
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{
+    getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key),
+  }});
+  const makeNet=()=>({
+    onVehicleMeta(){},onNpcState(m){this.contacts=m.contacts;},onPlayerEvent(e){if(e.event==="companion" && e.stage)this.event=e;},
+    onInteriorState(){},onInteriorResult(){},onResprayResult(){},onPickupResult(){},onPickupTaken(){},
+    onSnapshot(){},acknowledge(){},predictedInputs(){return [];},onWelcome(){},onStatusChange(){},
+  });
+  let room,reloaded;
+  try{
+    const net=makeNet();
+    room=await connectSolo(net,map,"vice-key-1");
+    room.stop();
+    const player=room.players.get("solo");
+    room.getWorldTime=()=>.92;room.police.people.syncNightWorkers(true);
+    const npc=room.police.people.npcs.find(n=>n.companionId==="companion:kandy");
+    expect(npc).toBeTruthy();
+    const garage=extractGaragesFromMap(room.map).find(g=>g.id==="vk-public-garage-1");
+    const car=room.vehicles.spawnVehicle({modelId:"redWedgeSuper",x:garage.spawnX,z:garage.spawnZ,
+      heading:garage.spawnHeading,state:VEHICLE_STATE.PARKED});
+    Object.assign(player,{x:car.x,z:car.z,elevY:0});
+    Object.assign(npc,{x:car.x+1.8,z:car.z,dead:false,leavingForDawn:false,companionClaim:null,
+      _dayPresetId:null,inVehicle:false,reaction:null,ejection:null});
+    expect(net.ws.send(JSON.stringify({type:C2S.VEHICLE_ENTER,vehicleId:car.netId})).ok).toBe(true);
+    let sessionId;
+    const action=(sub,value,visitId=player.interior?.visitId)=>net.ws.send(JSON.stringify({
+      type:C2S.NPC_ACTION,action:"companion",sub,npcId:npc.id,sessionId,visitId,value,
+    }));
+    action("ride");sessionId=net.event.id;
+    room.companions.step(.05,Date.now()+4500);
+    expect(net.event.stage).toBe("riding");
+    car.x+=1.5;room.companions.step(.05,Date.now()+5000);
+    expect(net.ws.send(JSON.stringify({type:C2S.VEHICLE_EXIT})).ok).toBe(true);
+    expect(net.event.stage).toBe("following");
+    expect(net.contacts.some(c=>c.id===npc.companionId)).toBe(true);
+
+    // Cancel a removed destination without dropping the party.
+    action("party_date","donut");
+    expect(net.event.target.name).toBe("Glazed");
+    room.doorsById.delete(COMPANION_VENUES.donut.doorId);
+    room.companions.step(.05,Date.now());
+    expect(net.event.target).toBeUndefined();
+    expect(net.event.party[0].id).toBe(npc.companionId);
+
+    // Enter another valid diner of the same type with no outbound route.
+    const alternate=room.doorsById.get("door:vk-lot-240");
+    Object.assign(player,{x:alternate.x,z:alternate.z,elevY:0});
+    expect(net.ws.send(JSON.stringify({type:C2S.INTERIOR_ENTER,doorId:alternate.doorId})).ok).toBe(true);
+    expect(net.event.party[0].actions.some(a=>a.id==="party_activity_here")).toBe(true);
+    const near=player.interior.cast.find(a=>a.companion);
+    Object.assign(player.interior.position,{x:near.x,z:near.z});
+    const priorAffection=room.npcs.stateFor(player,npc.companionId).affection;
+    action("party_discover","spot");
+    expect(net.event.reason).toBe("new_note");
+    expect(net.event.lineId).toContain("discover_spot");
+    expect(room.npcs.stateFor(player,npc.companionId).affection).toBe(priorAffection);
+    action("party_activity_here");
+    expect(net.event.stage).toBe("arrived");
+    expect(net.event.scene.visitId).toBe(player.interior.visitId);
+    const dinerExit=interiorRoom("diner").exit;
+    action("party_end_date");
+    expect(net.event.party[0].id).toBe(npc.companionId);
+    Object.assign(player.interior.position,{x:dinerExit.x,z:dinerExit.z});
+    expect(net.ws.send(JSON.stringify({type:C2S.INTERIOR_EXIT,visitId:player.interior.visitId})).ok).toBe(true);
+
+    const door=room.doorsById.get(COMPANION_VENUES.bar.doorId);
+    Object.assign(player,{x:door.x,z:door.z,elevY:0});
+    expect(net.ws.send(JSON.stringify({type:C2S.INTERIOR_ENTER,doorId:door.doorId})).ok).toBe(true);
+    const visit=player.interior;
+    action("party_activity_here");
+    expect(net.event.stage).toBe("arrived");
+    Object.assign(visit.position,INTERIOR_TYPES.bar.counter);
+    await action("order","beer");
+    expect(net.event.stage).toBe("seating");
+    room.companions.step(.05,Date.now()+4500);
+    expect(net.event.stage).toBe("table");
+    Object.assign(visit.position,net.event.scene.table.player.approach);
+    action("sit");
+    room.companions.step(.05,Date.now()+6000);
+    expect(net.event.stage).toBe("ordered");
+    action("talk","day");
+    action("activity","dance");
+    expect(net.event.scene.dance.style).toBe("shoulder-roll");
+    const dance=net.event.scene.dance;
+    Object.assign(visit.position,dance.player);
+    room.companions.step(.05,Date.now()+dance.startsAfter+50);
+    expect(visit.cast.find(a=>a.companion)?.routine).toBe("dance");
+    room.companions.step(.05,Date.now()+dance.startsAfter+7000);
+    expect(net.event.stage).toBe("finish");
+    // User closes the tab after the activity, without clicking Finish.
+    await Promise.all(player.npcs.companionWrites.values());
+    expect(room.npcs.stateFor(player,npc.companionId).flags.companionHistory[0].activity).toBe("dance");
+    room.companions.detach(player);
+    const fresh=makeNet();reloaded=await connectSolo(fresh,map,"vice-key-1");
+    reloaded.stop();
+    const state=reloaded.npcs.stateFor(reloaded.players.get("solo"),npc.companionId);
+    expect(state.flags.companionHistory).toHaveLength(1);
+    expect(state.flags).toMatchObject({companionRide:true,companionLastVenue:"bar",companionNotes:["spot","pastime"]});
+  }finally{
+    room?.stop();reloaded?.stop();
+    if(prior)Object.defineProperty(globalThis,"localStorage",prior);
+    else delete globalThis.localStorage;
+  }
+},10000);
