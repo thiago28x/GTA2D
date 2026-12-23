@@ -97,7 +97,6 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
         clientKey: idempotencyKey,
       });
       if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
-      if (!result.idempotentReplay) void store.bumpStats?.(a.user.id, { carsBought: 1 });
       return json(result, 200, cors);
     }
 

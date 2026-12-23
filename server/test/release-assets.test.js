@@ -13,7 +13,7 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
   const root = join(tmp, "checkout"), directory = join(tmp, "snapshot");
   let game;
   try {
-    for (const path of ["deploy", "game3d", "buildings3d", "assets/brand", "shared", "server", "data/island-maps", "auto-shop"]) {
+    for (const path of ["deploy", "game3d", "buildings3d", "assets/brand", "shared", "server", "data/island-maps", "auto-shop", "css", "game3d/vendor"]) {
       await mkdir(join(root, path), { recursive: true });
     }
     const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -30,6 +30,20 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
         <script type="module" src="./shared/landing-page.js"></script>`);
       await writeFile(join(root, "attribution.js"), `// attribution fixture ${i}\n`);
       await writeFile(join(root, "landing-i18n.js"), `// translation fixture ${i}\n`);
+      const publicPages = {
+        lobby: '<link href="css/theme.css"><script type="module" src="./lobby.js"></script>',
+        setup: '<script type="importmap">{"imports":{"three":"./game3d/vendor/three.module.min.js"}}</script><script src="./setup.js"></script>',
+        features: '<script src="features.js"></script>',
+        showroom: '<link href="/css/showroom.css"><script src="/game3d/showroom.js"></script>',
+        payments: '<script src="/game3d/payments.js"></script>',
+      };
+      for (const [page,markup] of Object.entries(publicPages)) {
+        await writeFile(join(root,page+".html"),`<!doctype html><head><title>${page} ${i}</title>${markup}</head><a href="/game.html">Game</a>`);
+      }
+      for (const file of ["lobby.js","setup.js","features.js","game3d/showroom.js","game3d/payments.js",
+        "game3d/vendor/three.module.min.js","css/theme.css","css/showroom.css"]) {
+        await writeFile(join(root,file),`/* ${file} release ${i} */\n`);
+      }
       await writeFile(join(root, "admin.html"), `<!doctype html><head><title>Admin ${i}</title></head>
         <script type="module" src="admin.js"></script>`);
       await writeFile(join(root, "admin.js"), `import "./shared/admin-ui-state.js"; // admin ${i}\n`);
@@ -50,6 +64,8 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
     const [oldest, older, prior, current] = commits;
     // The active app must not take bytes from an editable checkout on link/use.
     await writeFile(join(root, "game3d/page-entry.js"), "dirty working copy");
+    await writeFile(join(root,"features.html"),'<!doctype html><head><title>Mutable feature page</title><script src="features.js"></script></head>');
+    await writeFile(join(root,"features.js"),"mutable feature script");
     const prepared = await stageReleaseAssets({ root, directory, commit: current });
     expect(prepared).toEqual({ commit: current, release: "v14", retained: [prior, older] });
     expect(await stageReleaseAssets({ root, directory, commit: current })).toEqual(prepared);
@@ -82,6 +98,30 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
     expect(landingHtml).toContain(`src="${rootPath}/landing-i18n.js?v=6"`);
     expect(await (await read(oldRoot + "/landing-i18n.js?v=6")).text()).toBe("// translation fixture 13\n");
     expect((await read(oldRoot + "/landing.html")).status).toBe(403);
+    for (const [page,files] of Object.entries({
+      lobby:["lobby.js","css/theme.css"],setup:["setup.js","game3d/vendor/three.module.min.js"],
+      features:["features.js"],showroom:["game3d/showroom.js","css/showroom.css"],payments:["game3d/payments.js"],
+    })) {
+      const response=await read("/"+page+".html");
+      const pageHtml=await response.text();
+      expect(pageHtml).toContain(`<title>${page} 14</title>`);
+      expect(pageHtml).toContain('href="/game.html"');
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      for (const file of files) {
+        expect(pageHtml).toContain(`"${rootPath}/${file}"`);
+        const now=await read(rootPath+"/"+file), old=await read(oldRoot+"/"+file);
+        expect(await now.text()).toBe(`/* ${file} release 14 */\n`);
+        expect(await old.text()).toBe(`/* ${file} release 13 */\n`);
+        expect(now.headers.get("cache-control")).toContain("immutable");
+      }
+      expect((await read(rootPath+"/"+page+".html")).status).toBe(403);
+    }
+    // Compatibility when a previously prepared optional entry was absent.
+    await rm(join(directory,current,"features.html"));
+    const fallback=await (await read("/features.html")).text();
+    expect(fallback).not.toContain("<title>features 14</title>");
+    expect(fallback).toContain('src="features.js"');
+    expect(fallback).not.toContain(`src="${rootPath}/features.js"`);
     const adminPath = "/admin-ui/" + current + "/";
     const admin = await read("/admin.html");
     const adminHtml = await admin.text();

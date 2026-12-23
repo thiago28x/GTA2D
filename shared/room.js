@@ -1,6 +1,6 @@
 import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from "./room-join.js";
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
-import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
+import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, queueLevelRewards, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
 import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
@@ -23,7 +23,6 @@ import { recoverPlayer } from "./player-recovery.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
 import { getPierDefs, getRandomRoadsideSpawn } from "./island-math.js";
-import { REGIONS } from "./regions.js";
 import {
   PROTOCOL_VERSION,
   NET_DEFAULTS,
@@ -32,6 +31,8 @@ import {
   VEHICLE_STATE,
   sanitizeUsername,
   sanitizeInput,
+  hasSafeMovementScalars,
+  wireNumber,
   encodeMessage,
 } from "./protocol.js";
 import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
@@ -515,7 +516,7 @@ export class GameRoom {
 
   enqueueInput(playerId, rawInput) {
     const player = this.players.get(playerId);
-    if (!player) return false;
+    if (!player || !hasSafeMovementScalars(rawInput)) return false;
     const input = sanitizeInput(rawInput);
     // Strict monotonic sequence enforcement (rejects seq <= 0 and replays)
     if (input.seq <= 0 || input.seq <= player.lastReceivedSeq) {
@@ -535,14 +536,16 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (player.interior) return { ok: false, code: "IN_INTERIOR" };
-    const target = this.vehicles.get(Number(vehicleNetId));
+    const id = wireNumber(vehicleNetId);
+    if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, code: "VEHICLE_NOT_FOUND" };
+    const target = this.vehicles.get(id);
     if (player.pendingRespawn || player.storyFreeze || target?.missionEscortLocked || target?.storyLocked ||
         (target?.storyVehicleOwner && target.storyVehicleOwner !== player.id) ||
         (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
     const waterPilotWasDown = target?.spec?.category === "watercraft" && target.riderDead;
     const approach = { x: player.x, z: player.z };
-    const res = this.vehicles.enterVehicle(vehicleNetId, player, this.tickCount);
+    const res = this.vehicles.enterVehicle(id, player, this.tickCount);
     if (res.ok) {
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
@@ -738,7 +741,7 @@ export class GameRoom {
     if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
       return reject("NOT_ON_FOOT");
     }
-    const door = this.doorsById.get(String(doorId || ""));
+    const door = typeof doorId === "string" ? this.doorsById.get(doorId) : null;
     if (!door) return reject("UNKNOWN_DOOR");
     const dist = Math.hypot(player.x - door.x, player.z - door.z);
     if (!matchesInteriorDoorHeight(door,player.elevY) ||
@@ -845,62 +848,37 @@ export class GameRoom {
 
   afterCrimeBank(player, events) {
     player.level = levelFromPoints(player.crime.points);
-    for (const event of events) {
-      if (event.kind === "levelUp" && this.store.recordAnalyticsEvent) {
-        for (const region of REGIONS) {
-          if (region.minLevel !== event.level || region.minLevel <= 1) continue;
-          player.analyticsPending = Promise.resolve(player.analyticsPending)
-            .then(() => this.store.recordAnalyticsEvent({
-              playerId: player.id,
-              eventName: "island_unlocked",
-              properties: { level: event.level },
-              regionId: region.id,
-              isTest: player.isTest,
-              isImpersonation: player.isImpersonation,
-            }))
-            .catch((e) => console.warn("[analytics] island_unlocked failed:", e.message));
-        }
-      }
-      if (event.kind !== "levelUp" || !event.cash) continue;
-      // Idempotent per level reached: points never decrease, so a level
-      // can only be paid once even across reconnects/restarts.
-      const charge = {
-        playerId: player.id,
-        idempotencyKey: `levelup:${player.id}:${event.level}`,
-        deltaMoney: event.cash,
-        reason: "level_up_bonus",
-        meta: { level: event.level },
-      };
-      player.levelUpPending = Promise.resolve(player.levelUpPending)
-        .then(() => this.store.applyEconomyTx(charge))
-        .then((result) => { if (result?.ok) player.money = result.money; })
-        .catch((error) => console.error("Level-up bonus failed", error));
-    }
+    queueLevelRewards(player, events);
     this.persistCrime(player);
   }
 
   persistCrime(player) { return persistPlayerCrime(this,player); }
 
   issueFine(p, amount, outcome) {
-    this.bumpStat(p, "finesPaid", amount);
     const law = p.law;
     const charge = {
       playerId: p.id, idempotencyKey: "police:" + crypto.randomUUID(),
       deltaMoney: -amount, reason: "police_fine", meta: { outcome },
     };
-    p.finePending = (async () => {
+    // Don't lose an earlier in-flight fine at disconnect or publish its
+    // older balance after a later fine. Level bonuses keep their original
+    // amount/key and complete before this already-quoted fine is debited.
+    p.finePending = Promise.allSettled([p.finePending, p.levelUpPending]).then(async () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const result = await this.store.applyEconomyTx(charge);
           if (!result.ok) throw new Error(result.error);
           p.money = result.money;
+          // Real stores atomically count the actually debited fine. Keep a
+          // compatibility fallback only for custom older stores.
+          if (!result.idempotentReplay && !result.statsCommitted) this.bumpStat(p, "finesPaid", amount);
           law.fine = amount;
           return;
         } catch (error) {
           if (attempt === 2) console.error("Police fine failed", error);
         }
       }
-    })();
+    });
   }
 
   respawn(p, spawn) {

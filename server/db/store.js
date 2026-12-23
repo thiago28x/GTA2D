@@ -1,3 +1,7 @@
+import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../../shared/economy-validation.js";
+import { commitSessionCrimeStats } from "../../shared/crime-reward-receipts.js";
+import { commitPgCrimeStats } from "./crime-rewards-store.js";
+import { economyReceiptDetails } from "../../shared/economy-receipt-details.js";
 import { memoryProfileMethods,pgProfileMethods } from "./player-profile-store.js";
 import { drainDailyHeat } from "./heat.js";
 import { STREET_CASH_DAILY_CAP, STREET_CASH_COOLDOWN_MS, STREET_CASH_WINDOW_MS } from "../../shared/economy-balance.js";
@@ -9,6 +13,7 @@ import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
 import { sessionHousing } from "../../shared/session-housing.js";
+import { recordEconomyStats } from "../../shared/player-stats.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
@@ -153,13 +158,18 @@ class MemoryStore {
     playerMesh = null,
     reason = "tx",
     meta = {},
+    includeReceipt = false,
   }) {
-    if (!idempotencyKey) throw new Error("idempotencyKey is required");
+    if (!validEconomyRequest({playerId,idempotencyKey,deltaMoney,itemId,deltaQty,maxQty,playerMesh,reason})) {
+      return { ok:false, error:"INVALID_TRANSACTION" };
+    }
+    const preparedMeta = prepareEconomyMeta(meta);
+    if (!preparedMeta) return { ok:false, error:"INVALID_TRANSACTION" };
     const player = this.players.get(playerId);
     if (!player) return { ok: false, error: "PLAYER_NOT_FOUND" };
+    if (!validWalletBalance(player.money)) return { ok:false, error:"INVALID_TRANSACTION" };
 
     const inv = this.inventory.get(playerId) || new Map();
-    if (!this.inventory.has(playerId)) this.inventory.set(playerId, inv);
 
     const existing = this.ledger.get(idempotencyKey);
     if (existing) {
@@ -170,41 +180,40 @@ class MemoryStore {
         idempotentReplay: true,
         money: player.money,
         itemQuantity: itemId ? (inv.get(itemId) || 0) : null,
+        ...(includeReceipt ? { details: economyReceiptDetails(existing.deltaMoney, existing.meta) } : {}),
       };
     }
 
     if (reason === "pickup_money") {
       const rows=Array.from(this.ledger.values()).filter(row=>row.playerId===playerId && row.reason===reason);
-      const denied=cashPickupAllowance(rows,deltaMoney,meta,Date.now());
+      const denied=cashPickupAllowance(rows,deltaMoney,preparedMeta.value,Date.now());
       if(denied)return denied;
     }
 
     const nextMoney = player.money + deltaMoney;
+    if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
     if (nextMoney < 0) {
       return { ok: false, error: "INSUFFICIENT_FUNDS" };
     }
 
     let nextQty = null;
     if (itemId) {
-      const curQty = inv.get(itemId) || 0;
+      const curQty = inv.get(itemId) ?? 0;
       nextQty = curQty + deltaQty;
+      if (!validInventoryQuantity(curQty) || !Number.isSafeInteger(nextQty)) return { ok:false, error:"INVALID_TRANSACTION" };
       if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
       if (nextQty < 0) {
         return { ok: false, error: "INSUFFICIENT_ITEMS" };
       }
+      if (!validInventoryQuantity(nextQty)) return { ok:false, error:"INVALID_TRANSACTION" };
     }
 
     player.money = nextMoney;
-    if (deltaMoney > 0) {
-      player.stats = player.stats || {};
-      player.stats.cashEarned = (player.stats.cashEarned || 0) + deltaMoney;
-      player.stats.biggestPayout = Math.max(player.stats.biggestPayout || 0, deltaMoney);
-    } else if (deltaMoney < 0) {
-      player.stats = player.stats || {};
-      player.stats.cashSpent = (player.stats.cashSpent || 0) - deltaMoney;
-    }
+    recordEconomyStats(player,{deltaMoney,resprays:reason === "pay_n_spray" ? 1 : 0,
+      finesPaid:reason === "police_fine" && deltaMoney < 0 ? -deltaMoney : 0});
     if (playerMesh) player.playerMesh = playerMesh;
     if (itemId) {
+      if (!this.inventory.has(playerId)) this.inventory.set(playerId, inv);
       if (nextQty === 0) inv.delete(itemId);
       else inv.set(itemId, nextQty);
     }
@@ -216,15 +225,17 @@ class MemoryStore {
       itemId,
       deltaQty,
       reason,
-      meta,
+      meta: preparedMeta.value,
       createdAt: Date.now(),
     });
 
     return {
       ok: true,
       idempotentReplay: false,
+      ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
       money: player.money,
       itemQuantity: nextQty,
+      ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
     };
   }
 
@@ -262,12 +273,8 @@ class MemoryStore {
     map.set(state.npcId, structuredClone(state));
   }
 
-  async saveCrimeStats(playerId, { points, level, counters }) {
-    const player = this.players.get(playerId);
-    if (!player) return;
-    player.crimePoints = points;
-    if (level) player.level = level;
-    player.crimeCounters = { ...counters };
+  async saveCrimeStats(playerId, snapshot) {
+    return commitSessionCrimeStats(this, playerId, snapshot);
   }
 
   async getCrimeCounters(playerId) {
@@ -506,8 +513,13 @@ class PostgresStore {
     playerMesh = null,
     reason = "tx",
     meta = {},
+    includeReceipt = false,
   }) {
-    if (!idempotencyKey) throw new Error("idempotencyKey is required");
+    if (!validEconomyRequest({playerId,idempotencyKey,deltaMoney,itemId,deltaQty,maxQty,playerMesh,reason})) {
+      return { ok:false, error:"INVALID_TRANSACTION" };
+    }
+    const preparedMeta = prepareEconomyMeta(meta);
+    if (!preparedMeta) return { ok:false, error:"INVALID_TRANSACTION" };
 
     return await this.sql.begin(async (tx) => {
       const playerRows = await tx`
@@ -518,8 +530,9 @@ class PostgresStore {
       }
 
       const curMoney = Number(playerRows[0].money);
+      if (!validWalletBalance(curMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
       const existing = await tx`
-        SELECT player_id,reason,item_id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
+        SELECT player_id,reason,item_id,delta_money,meta FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
       `;
 
       if (existing.length > 0) {
@@ -532,7 +545,9 @@ class PostgresStore {
           `;
           itemQuantity = itemRows.length ? Number(itemRows[0].quantity) : 0;
         }
-        return { ok: true, idempotentReplay: true, money: curMoney, itemQuantity };
+        return { ok: true, idempotentReplay: true, money: curMoney, itemQuantity,
+          ...(includeReceipt ? { details: economyReceiptDetails(existing[0].delta_money, existing[0].meta) } : {}),
+        };
       }
 
       // The player row lock covers the rolling allowance across all room/server
@@ -542,11 +557,12 @@ class PostgresStore {
         const rows=await tx`SELECT created_at AS "createdAt",delta_money AS "deltaMoney",meta
           FROM economy_ledger WHERE player_id=${playerId} AND reason='pickup_money'
           AND created_at > ${new Date(Number(new Date(now))-STREET_CASH_WINDOW_MS)}`;
-        const denied=cashPickupAllowance(rows,deltaMoney,meta,Number(new Date(now)));
+        const denied=cashPickupAllowance(rows,deltaMoney,preparedMeta.value,Number(new Date(now)));
         if(denied)return denied;
       }
 
       const nextMoney = curMoney + deltaMoney;
+      if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
       if (nextMoney < 0) {
         return { ok: false, error: "INSUFFICIENT_FUNDS" };
       }
@@ -560,10 +576,12 @@ class PostgresStore {
         `;
         const curQty = itemRows.length ? Number(itemRows[0].quantity) : 0;
         nextQty = curQty + deltaQty;
+        if (!validInventoryQuantity(curQty) || !Number.isSafeInteger(nextQty)) return { ok:false,error:"INVALID_TRANSACTION" };
         if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
         if (nextQty < 0) {
           return { ok: false, error: "INSUFFICIENT_ITEMS" };
         }
+        if (!validInventoryQuantity(nextQty)) return { ok:false,error:"INVALID_TRANSACTION" };
         await tx`
           INSERT INTO inventory_items (player_id, item_id, quantity, updated_at)
           VALUES (${playerId}, ${itemId}, ${nextQty}, NOW())
@@ -574,27 +592,34 @@ class PostgresStore {
 
       await tx`
         UPDATE players SET money = ${nextMoney}, player_mesh = COALESCE(${playerMesh}, player_mesh),
-          stats = CASE
+          stats = (CASE
             WHEN ${deltaMoney} > 0 THEN stats
               || jsonb_build_object('cashEarned', COALESCE((stats->>'cashEarned')::bigint, 0) + ${deltaMoney})
               || jsonb_build_object('biggestPayout', GREATEST(COALESCE((stats->>'biggestPayout')::bigint, 0), ${deltaMoney}))
             WHEN ${deltaMoney} < 0 THEN stats
               || jsonb_build_object('cashSpent', COALESCE((stats->>'cashSpent')::bigint, 0) - ${deltaMoney})
             ELSE stats
-          END,
+          END) || CASE WHEN ${reason} = 'pay_n_spray'
+            THEN jsonb_build_object('resprays',COALESCE((stats->>'resprays')::bigint,0)+1)
+            ELSE '{}'::jsonb END
+          || CASE WHEN ${reason} = 'police_fine' AND ${deltaMoney} < 0
+            THEN jsonb_build_object('finesPaid',COALESCE((stats->>'finesPaid')::bigint,0)-${deltaMoney})
+            ELSE '{}'::jsonb END,
           updated_at = NOW() WHERE id = ${playerId}
       `;
 
       await tx`
         INSERT INTO economy_ledger (player_id, idempotency_key, delta_money, item_id, delta_qty, reason, meta)
-        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${JSON.stringify(meta)}::text::jsonb)
+        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${preparedMeta.json}::text::jsonb)
       `;
 
       return {
         ok: true,
         idempotentReplay: false,
+        ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
         money: nextMoney,
         itemQuantity: nextQty,
+        ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
       };
     });
   }
@@ -640,20 +665,8 @@ class PostgresStore {
     `;
   }
 
-  async saveCrimeStats(playerId, { points, level, counters }) {
-    await this.sql`
-      UPDATE players
-      SET crime_points = ${points},
-          level = COALESCE(${level ?? null}, level),
-          crime_kills = ${counters.kills ?? 0},
-          crime_missions = ${counters.missions ?? 0},
-          crime_fares = ${counters.fares ?? 0},
-          crime_arrests = ${counters.arrests ?? 0},
-          crime_escapes = ${counters.escapes ?? 0},
-          crime_cars_stolen = ${counters.carsStolen ?? 0},
-          updated_at = NOW()
-      WHERE id = ${playerId}
-    `;
+  async saveCrimeStats(playerId, snapshot) {
+    return commitPgCrimeStats(this.sql, playerId, snapshot);
   }
   async getLeaderboard(limit = 10) {
     const rows = await this.sql`

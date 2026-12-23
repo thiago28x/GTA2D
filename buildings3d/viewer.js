@@ -17,6 +17,8 @@ import {
   buildProceduralHouse,
 } from "./generator.js";
 import { PixelBuildingRenderer } from "./renderer.js";
+import { BuildingStudioSelection, editableBuildingSign } from "./studio-selection.js";
+import { addOwnedPreviewStage, releasePreviewStage, createStudioRecipeUpdateQueue } from "./studio-draw-queue.js";
 import { createBuildingParkingPreview } from "./parking-preview.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
@@ -206,6 +208,9 @@ addViewerGroup("Piers & Docks", [
   { value: "dock:boatRamp", text: "Concrete Boat Launch" },
   { value: "dock:skiff", text: "Moored Fishing Skiff (decorative)" },
 ]);
+const randomOption = new Option("Random recipe (unsaved)", "");
+randomOption.disabled = true;
+els.presetSelect.appendChild(randomOption);
 els.presetSelect.value = "ref6";
 
 function setBuildingMenuOpen(isOpen) {
@@ -252,6 +257,7 @@ els.buildingMenuSearch.addEventListener("input", (e) => {
 
 // Re-filter when preset selection changes, so the search resets
 els.presetSelect.addEventListener("change", () => {
+  els.buildingMenuSearch.value = "";
   filterBuildingMenu("");
 });
 
@@ -280,8 +286,13 @@ function paletteChoices(recipe) {
 }
 
 let currentRecipe = structuredClone(PRESETS.ref6);
-let studioParkingPreset = els.presetSelect.value;
+const selection = new BuildingStudioSelection(els.presetSelect.value);
 let currentBuild = null;
+const recipeUpdates = createStudioRecipeUpdateQueue({
+  requestFrame: fn => requestAnimationFrame(fn), cancelFrame: id => cancelAnimationFrame(id),
+  isCurrent: recipe => recipe === currentRecipe && selection.kind === "recipe",
+  apply: ({rebuild, fit}) => rebuild ? rebuildHouse(!fit) : showHouseView(!fit),
+});
 const SCALE_STORAGE_KEY = "buildings3d.saved-scales";
 
 function setBuildingScaleStatus(message, isError = false) {
@@ -334,17 +345,23 @@ function fitViewToBounds(bounds) {
   renderer.setView(zoom, center.y, center.x, center.z);
 }
 
-let exteriorMotionTimer;
+let exteriorMotionTimer = null;
+let motionGroup = null;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function syncExteriorMotion() {
-  clearInterval(exteriorMotionTimer);
   const group = currentBuild?.group;
-  if (!group?.userData.previewMotion || !group.parent) return;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  // The Studio is otherwise demand-rendered. Only the animated asset needs a timer.
-  exteriorMotionTimer = setInterval(() => {
-    if (!document.hidden && group.visible && group.parent && !reducedMotion.matches) renderer.render();
-  }, group.userData.previewMotionInterval ?? 50);
+  const active = !!group?.userData.previewMotion && !!group.parent && group.visible
+    && !document.hidden && !reducedMotion.matches && !document.body.classList.contains("interior-mode");
+  if (active && motionGroup === group && exteriorMotionTimer !== null) return;
+  if (exteriorMotionTimer !== null) clearInterval(exteriorMotionTimer);
+  exteriorMotionTimer = null;
+  motionGroup = null;
+  if (!active) return;
+  motionGroup = group;
+  // One timer only for the currently displayed animated recipe.
+  exteriorMotionTimer = setInterval(() => renderer.render(), group.userData.previewMotionInterval ?? 50);
 }
+reducedMotion.addEventListener("change", syncExteriorMotion);
 
 function showHouseView(keepView = false) {
   renderer.scene.add(currentBuild.group, scaleReferenceNpc.group);
@@ -371,20 +388,10 @@ function syncUIFromRecipe(recipe) {
   els.rngBuildingScale.value = String(Math.round(modelScale * 100));
   els.valBuildingScale.textContent = String(Math.round(modelScale * 100));
 
-  // Show/hide archetype-specific controls cleanly
-  setVisible(
-    els.signSection,
-    arch === "roadsideStand" || arch === "redbanMarina" || arch === "commercialHall" || arch === "civicStation"
-  );
-  if (arch === "roadsideStand") {
-    els.signTextInput.value = recipe.stand?.signText || "HONEY";
-  } else if (arch === "redbanMarina") {
-    els.signTextInput.value = recipe.marina?.signText || "REDBAN";
-  } else if (arch === "commercialHall") {
-    els.signTextInput.value = recipe.commercial?.signText || "MARKET";
-  } else if (arch === "civicStation") {
-    els.signTextInput.value = recipe.civic?.signText || "POLICE";
-  }
+  // A visible sign input must actually target the rendered sign.
+  const sign = editableBuildingSign(recipe);
+  setVisible(els.signSection, !!sign);
+  if (sign) els.signTextInput.value = sign.target.signText || sign.fallback;
 
   setVisible(els.wrapSideWing, arch === "bungalow");
   setVisible(els.wrapCarport, arch === "bungalow");
@@ -419,13 +426,33 @@ const parkingPreview = createBuildingParkingPreview({
   section: document.getElementById("parkingStudio"),
   renderer,
   getBuilding: () => currentBuild?.group,
-  getPresetKey: () => studioParkingPreset,
-  canPreview: () => !currentProp && !document.body.classList.contains("interior-mode"),
+  getPresetKey: () => selection.parkingKey,
+  canPreview: () => selection.kind === "recipe" && !document.body.classList.contains("interior-mode"),
 });
+
+function syncStudioControls() {
+  const recipe = selection.kind === "recipe";
+  const canVary = recipe || selection.kind === "harbor";
+  els.randomStyleBtn.disabled = !canVary;
+  els.seedInput.disabled = !canVary;
+  els.paletteSelect.disabled = !recipe;
+  document.getElementById("palettePrevBtn").disabled = !recipe;
+  document.getElementById("paletteNextBtn").disabled = !recipe;
+  els.copyJsonBtn.disabled = !selection.canExportRecipe;
+  els.saveBuildingScaleBtn.disabled = !selection.canSaveScale;
+  if (!recipe) {
+    setVisible(els.scaleSection, false);
+    setVisible(els.signSection, false);
+    for (const wrap of [els.wrapSideWing, els.wrapCarport, els.wrapAwning, els.wrapShutters,
+      els.wrapAC, els.wrapSkylight, els.wrapChimney, els.wrapAntenna, els.wrapTank, els.wrapYard]) setVisible(wrap, false);
+  }
+}
 
 function clearProp() {
   if (currentProp) {
+    scaleReferenceNpc.group.removeFromParent();
     renderer.scene.remove(currentProp);
+    releasePreviewStage(currentProp);
     currentProp = null;
   }
 }
@@ -459,7 +486,8 @@ function showHarbor(prefix, id, seed = 1, keepView = false) {
   );
   slab.position.y = -0.07;
   slab.receiveShadow = true;
-  display.add(slab, currentHarbor.build(spec, seed));
+  addOwnedPreviewStage(display, slab);
+  display.add(currentHarbor.build(spec, seed));
   display.add(scaleReferenceNpc.group);
   scaleReferenceNpc.group.position.set(spec.w / 2 + 1.2, 0, spec.d / 2 + 1.2);
   currentProp = display;
@@ -468,6 +496,8 @@ function showHarbor(prefix, id, seed = 1, keepView = false) {
   if (!keepView) fitViewToBounds(new THREE.Box3().setFromObject(display));
   els.seedInput.value = seed;
   els.title.textContent = `${spec.name} — ${currentHarbor.label}`;
+  syncStudioControls();
+  renderer.render();
 }
 
 function showDock(value) {
@@ -485,7 +515,7 @@ function showDock(value) {
   water.rotation.x = -Math.PI / 2;
   water.position.y = -0.35;
   water.receiveShadow = true;
-  display.add(water);
+  addOwnedPreviewStage(display, water);
   let label, model;
   if (PIER_PRESETS[value]) {
     const spec = PIER_PRESETS[value];
@@ -508,15 +538,23 @@ function showDock(value) {
   fitViewToBounds(new THREE.Box3().setFromObject(model)
     .expandByVector(new THREE.Vector3(1.2, 0.2, 1.2)));
   els.title.textContent = `${label} — Piers & Docks`;
+  syncStudioControls();
 }
 
 function showProp(id) {
   const def = streetPropById.get(id);
   if (!def) return;
+  recipeUpdates.flush();
+  // A pending recipe rebuild clears the prop dropdown; restore the actual
+  // selected overlay after applying that draft.
+  els.propSelect.value = id;
+  selection.showProp(id);
+  currentHarbor = null;
   clearProp();
   if (currentBuild) renderer.scene.remove(currentBuild.group);
   syncExteriorMotion();
   setVisible(els.scaleSection, false);
+  syncStudioControls();
 
   const display = new THREE.Group();
   if (def.surface === "water") {
@@ -526,7 +564,8 @@ function showProp(id) {
       new THREE.MeshLambertMaterial({ color: "#3a919c" }));
     water.rotation.x = -Math.PI / 2;
     water.receiveShadow = true;
-    display.add(model, water);
+    display.add(model);
+    addOwnedPreviewStage(display, water);
     currentProp = display;
     parkingPreview.refresh();
     renderer.scene.add(display);
@@ -542,14 +581,14 @@ function showProp(id) {
   );
   slab.position.y = -0.07;
   slab.receiveShadow = true;
-  display.add(slab);
+  addOwnedPreviewStage(display, slab);
   const road = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 0.1, 1.3),
     new THREE.MeshLambertMaterial({ color: "#3c4149" })
   );
   road.position.set(0, -0.09, 2.35);
   road.receiveShadow = true;
-  display.add(road);
+  addOwnedPreviewStage(display, road);
   display.add(def.make());
   display.add(scaleReferenceNpc.group);
   scaleReferenceNpc.group.position.set(2.15, 0, 0.45);
@@ -566,14 +605,22 @@ els.propSelect.addEventListener("change", () => {
     showProp(els.propSelect.value);
   } else {
     clearProp();
+    selection.clearProp();
     currentHarbor = null;
-    els.paletteSelect.disabled = false;
+    if (selection.baseKind !== "recipe") {
+      // Rebuild the retained spec/dock from the actual selected key and seed.
+      els.presetSelect.value = selection.baseKey;
+      els.presetSelect.dispatchEvent(new Event("change"));
+      return;
+    }
+    syncUIFromRecipe(currentRecipe);
     if (currentBuild) showHouseView();
-    els.title.textContent = currentRecipe.label;
+    syncStudioControls();
   }
 });
 
 function rebuildHouse(keepView = false) {
+  recipeUpdates.cancel();
   clearProp();
   currentHarbor = null;
   els.paletteSelect.disabled = false;
@@ -584,27 +631,28 @@ function rebuildHouse(keepView = false) {
   }
   currentBuild = buildProceduralHouse({ ...currentRecipe, studioPreview: true });
   showHouseView(keepView);
+  syncStudioControls();
 }
 
 // Event handlers
 els.rngBuildingScale.addEventListener("input", () => {
-  if (currentHarbor) return;
+  if (selection.kind !== "recipe") return;
   const percentage = Number(els.rngBuildingScale.value);
   const modelScale = percentage / 100;
   currentRecipe.modelScale = modelScale;
   els.valBuildingScale.textContent = String(percentage);
-  setBuildingScaleStatus("Unsaved scale changes.");
+  setBuildingScaleStatus(selection.canSaveScale ? "Unsaved scale changes." : "Random recipe scale is preview-only; export the recipe to keep it.");
   if (currentBuild) {
     currentBuild.group.scale.setScalar(modelScale);
-    showHouseView();
+    recipeUpdates.request(currentRecipe, { fit: true });
   }
 });
 
 els.saveBuildingScaleBtn.addEventListener("click", () => {
-  if (currentHarbor) return;
+  if (!selection.canSaveScale) return;
   try {
     const overrides = readBuildingScaleOverrides();
-    const presetKey = els.presetSelect.value;
+    const presetKey = selection.recipeKey;
     overrides[presetKey] = currentRecipe.modelScale ?? 1;
     window.localStorage.setItem(SCALE_STORAGE_KEY, JSON.stringify(overrides));
     setBuildingScaleStatus(
@@ -617,9 +665,10 @@ els.saveBuildingScaleBtn.addEventListener("click", () => {
 
 const LAST_MODEL_KEY = "buildings3d.lastModel";
 function saveLastModel() {
+  if (!selection.baseKey) return;
   try {
     window.localStorage.setItem(LAST_MODEL_KEY, JSON.stringify({
-      value: els.presetSelect.value,
+      value: selection.baseKey,
       seed: Math.max(1, parseInt(els.seedInput.value, 10) || 1),
     }));
   } catch { /* private mode */ }
@@ -627,22 +676,23 @@ function saveLastModel() {
 
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
-  saveLastModel();
+  if (!key) return;
+  recipeUpdates.cancel();
+  selection.selectPreset(key);
   if (key.startsWith("rh:") || key.startsWith("mb:")) {
-    studioParkingPreset = null;
     syncBuildingMenuSelection(key);
     showHarbor(key.slice(0, 2), key.slice(3), Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    saveLastModel();
     return;
   }
   if (key.startsWith("pier:") || key.startsWith("dock:")) {
-    studioParkingPreset = null;
     syncBuildingMenuSelection(key);
     showDock(key);
+    saveLastModel();
     return;
   }
   if (key.startsWith("detailed:")) {
     const baseKey = key.slice("detailed:".length);
-    studioParkingPreset = baseKey;
     currentRecipe = detailHouseRecipe(PRESETS[baseKey],
       Math.max(1, parseInt(els.seedInput.value, 10) || 1));
     loadSavedBuildingScale(currentRecipe, key);
@@ -650,26 +700,28 @@ els.presetSelect.addEventListener("change", () => {
     syncUIFromRecipe(currentRecipe);
     rebuildHouse();
     els.title.textContent = `${currentRecipe.label} (detailed)`;
+    saveLastModel();
     return;
   }
-  studioParkingPreset = key;
   currentRecipe = structuredClone(PRESETS[key]);
   loadSavedBuildingScale(currentRecipe, key);
   syncBuildingMenuSelection(key);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
+  saveLastModel();
 });
 
 els.paletteSelect.addEventListener("change", () => {
-  if (currentHarbor) return;
+  if (selection.kind !== "recipe") return;
   const selected = paletteChoices(currentRecipe).find(([key]) => key === els.paletteSelect.value)?.[1];
   if (!selected) return;
   currentRecipe.palette = curatedHomePalettes(currentRecipe)
     ? { ...currentRecipe.palette, ...selected, roofTrim: selected.trim } : structuredClone(selected);
-  rebuildHouse(true);
+  recipeUpdates.request(currentRecipe, { rebuild: true });
 });
 
 function stepPalette(direction) {
+  if (selection.kind !== "recipe") return;
   const count = els.paletteSelect.options.length;
   if (!count) return;
   const next = (els.paletteSelect.selectedIndex + direction + count) % count;
@@ -680,17 +732,15 @@ document.getElementById("palettePrevBtn").addEventListener("click", () => stepPa
 document.getElementById("paletteNextBtn").addEventListener("click", () => stepPalette(1));
 
 els.signTextInput.addEventListener("input", () => {
-  if (currentHarbor) return;
-  if (currentRecipe.stand) {
-    currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
-    rebuildHouse(true);
-  } else if (currentRecipe.marina) {
-    currentRecipe.marina.signText = els.signTextInput.value || "REDBAN";
-    rebuildHouse(true);
-  }
+  if (selection.kind !== "recipe") return;
+  const sign = editableBuildingSign(currentRecipe);
+  if (!sign) return;
+  sign.target.signText = els.signTextInput.value || sign.fallback;
+  recipeUpdates.request(currentRecipe, { rebuild: true });
 });
 
 els.randomStyleBtn.addEventListener("click", () => {
+  if (selection.kind === "prop" || selection.kind === "dock") return;
   const seed = randomBuildingSeed();
   if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed, true); saveLastModel(); return; }
   if (els.presetSelect.value.startsWith("detailed:")) {
@@ -706,7 +756,7 @@ els.randomStyleBtn.addEventListener("click", () => {
   const modelScale = currentRecipe.modelScale ?? 1;
   const curated = curatedHomePalettes(currentRecipe);
   if (curated) {
-    currentRecipe = seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed);
+    currentRecipe = seedCuratedHome(PRESETS[selection.parkingKey] || currentRecipe, seed);
     currentRecipe.modelScale = modelScale;
     syncUIFromRecipe(currentRecipe);
     saveLastModel();
@@ -730,14 +780,19 @@ els.randomStyleBtn.addEventListener("click", () => {
 
 els.randomAnyBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
-  studioParkingPreset = null;
+  selection.selectRandom();
+  setBuildingScaleStatus("Random recipe (preview only).");
+  els.presetSelect.value = "";
+  syncBuildingMenuSelection("");
   parkingPreview.clearRandomDraft();
   currentRecipe = generateRecipeFromSeed(seed, null);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
+  syncHomeLink();
 });
 
 els.seedInput.addEventListener("change", () => {
+  if (selection.kind === "prop" || selection.kind === "dock") return;
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
   saveLastModel();
   if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed, true); saveLastModel(); return; }
@@ -747,7 +802,7 @@ els.seedInput.addEventListener("change", () => {
   }
   const modelScale = currentRecipe.modelScale ?? 1;
   currentRecipe = curatedHomePalettes(currentRecipe)
-    ? seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed)
+    ? seedCuratedHome(PRESETS[selection.parkingKey] || currentRecipe, seed)
     : currentRecipe.burger?.format === "express" || currentRecipe.archetype === "floridaSuburban"
       ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
@@ -770,9 +825,9 @@ const toggleMap = [
 
 for (const [checkbox, setter] of toggleMap) {
   checkbox.addEventListener("change", () => {
-    if (currentHarbor) return;
+    if (selection.kind !== "recipe") return;
     setter(checkbox.checked);
-    rebuildHouse(true);
+    recipeUpdates.request(currentRecipe, { rebuild: true });
   });
 }
 
@@ -808,6 +863,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
 });
 
 els.copyJsonBtn.addEventListener("click", async () => {
+  if (!selection.canExportRecipe) return;
   const json = currentHarbor
     ? JSON.stringify({ assetType: `house:${currentHarbor.prefix}-${currentHarbor.id}`, ...currentHarbor.spec }, null, 2)
     : JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
@@ -831,13 +887,12 @@ window.addEventListener("resize", () => {
 {
   let last = null;
   try { last = JSON.parse(window.localStorage.getItem(LAST_MODEL_KEY) || "null"); } catch { /* private mode */ }
-  const known = last && [...els.presetSelect.options].some((o) => o.value === last.value);
+  const known = last?.value && [...els.presetSelect.options].some((o) => o.value === last.value);
   if (known && last.value !== els.presetSelect.value) {
     if (Number.isFinite(last.seed)) els.seedInput.value = Math.max(1, last.seed);
     els.presetSelect.value = last.value;
     els.presetSelect.dispatchEvent(new Event("change"));
   } else {
-    if (known && Number.isFinite(last.seed)) els.seedInput.value = Math.max(1, last.seed);
     syncUIFromRecipe(currentRecipe);
     rebuildHouse();
   }
@@ -869,8 +924,8 @@ const movementCodes = new Set([
 ]);
 let player;
 let obstacles;
-let frameId;
-let previousTime;
+let frameId = null;
+let previousTime = null;
 let following = false;
 
 function setFollow(enabled) {
@@ -920,13 +975,16 @@ function showPreviewLine(actor,line,remaining) {
 
 function sendPreviewAction(action,actorId) {
   const visit = preview.interior;
+  if (!visit) return false;
   interactInside(previewStore,preview,{actorId,action,visitId:visit.visitId,txId:crypto.randomUUID()}).then(result => {
     if (preview.interior !== visit) return;
     if (result.playerMesh) player._setAppearance(resolveLookConfig(result.playerMesh, NPC_PRESETS_BY_ID) || result.playerMesh);
     if (result.actorId) room.people.respond(actorId,player);
     if (action !== "talk") return menu.receive(result);
     const actor = visit.cast.find(a => a.id === actorId);
-    showPreviewLine(actor,interiorFeedback(result),result.remaining ?? []);
+    if (actor) showPreviewLine(actor,interiorFeedback(result),result.remaining ?? []);
+  }).catch(() => {
+    if (preview.interior === visit && action !== "talk") menu.receive({ ok: false, code: "TX_FAILED" });
   });
   return true;
 }
@@ -966,7 +1024,9 @@ function spawnPlayer() {
 }
 
 function animateInterior(now) {
-  const dt = Math.min(0.08, Math.max(0, (now - previousTime) / 1000));
+  frameId = null;
+  if (document.hidden || !room.group.visible) return;
+  const dt = previousTime === null ? 0 : Math.min(0.08, Math.max(0, (now - previousTime) / 1000));
   previousTime = now;
   const input = {
     up: held.has("KeyW") || held.has("ArrowUp"),
@@ -978,11 +1038,17 @@ function animateInterior(now) {
   player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
   room.tick(dt, player, renderer.azimuth);
   previewHint(now);
-  if (following) {
-    renderer.setView(renderer.zoom, 0.9, player.x, player.z);
-  } else {
-    renderer.render();
-  }
+  if (following) renderer.setView(renderer.zoom, 0.9, player.x, player.z);
+  renderer.renderNow();
+  frameId = requestAnimationFrame(animateInterior);
+}
+function stopInteriorLoop() {
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  frameId = null;
+  previousTime = null;
+}
+function resumeInteriorLoop() {
+  if (document.hidden || !room.group.visible || frameId !== null) return;
   frameId = requestAnimationFrame(animateInterior);
 }
 
@@ -998,9 +1064,9 @@ function startWalk() {
   preview.law.hp = 40;
   previewTalk = null;
   obstacles = preview.interior.obstacles;
-  cancelAnimationFrame(frameId);
-  previousTime = performance.now();
-  frameId = requestAnimationFrame(animateInterior);
+  stopInteriorLoop();
+  renderer.setContinuous(true);
+  resumeInteriorLoop();
 }
 
 window.addEventListener("keydown", (event) => {
@@ -1012,8 +1078,7 @@ window.addEventListener("keydown", (event) => {
     if (room.group.visible && !following) fitRoom();
     return;
   }
-  if (!room.group.visible || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.target.matches("input, select, textarea") && event.code.startsWith("Arrow")) return;
+  if (!room.group.visible || isEditing || event.ctrlKey || event.metaKey || event.altKey) return;
   if (movementCodes.has(event.code)) {
     held.add(event.code);
     if (event.code.startsWith("Arrow")) event.preventDefault();
@@ -1026,6 +1091,9 @@ window.addEventListener("keydown", (event) => {
 });
 window.addEventListener("keyup", event => held.delete(event.code));
 window.addEventListener("blur", () => held.clear());
+document.addEventListener("focusin", (event) => {
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches("input, textarea, select"))) held.clear();
+});
 renderer.onPan = () => setFollow(false);
 followButton.onclick = toggleFollow;
 document.getElementById("roomView").onclick = frameInterior;
@@ -1084,10 +1152,12 @@ function selectCatalog() {
   const type = location.hash.slice(1);
   const inside = Object.hasOwn(INTERIOR_TYPES, type);
   if (!inside && !room.group.visible) return;
+  recipeUpdates.flush();
   menu.close();
   visitPrompt.hidden = true;
   preview.interior = null;
   document.body.classList.toggle("interior-mode", inside);
+  syncExteriorMotion();
   setVisible(els.buildingMenuList, !inside);
   setVisible(interiorList, inside);
   buildingsTab.setAttribute("aria-pressed", String(!inside));
@@ -1097,6 +1167,7 @@ function selectCatalog() {
   const exterior = currentProp || currentBuild.group;
   exterior.visible = !inside;
   scaleReferenceNpc.group.visible = !inside;
+  syncExteriorMotion();
 
   if (inside) {
     if (!room.group.visible) {
@@ -1121,7 +1192,8 @@ function selectCatalog() {
     }
     frameInterior();
   } else {
-    cancelAnimationFrame(frameId);
+    stopInteriorLoop();
+    renderer.setContinuous(false);
     held.clear();
     player.group.visible = false;
     setFollow(false);
@@ -1165,8 +1237,8 @@ for (const [type, { label, storyHome }] of Object.entries(INTERIOR_TYPES)) {
 }
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
-  const key = els.presetSelect.value.replace(/^detailed:/, "");
-  return !els.propSelect.value && isHomeInterior(key) ? key : null;
+  const key = selection.parkingKey;
+  return key && isHomeInterior(key) ? key : null;
 }
 function syncHomeLink() {
   showHomeInterior.hidden = !selectedHome();
@@ -1198,5 +1270,10 @@ function syncCatalogSearch() {
 buildingsTab.onclick = () => { location.hash = ""; };
 interiorsTab.onclick = () => { location.hash = lastInterior; };
 window.addEventListener("hashchange", () => { selectCatalog(); syncCatalogSearch(); });
+document.addEventListener("visibilitychange", () => {
+  syncExteriorMotion();
+  if (document.hidden) { held.clear(); stopInteriorLoop(); }
+  else if (room.group.visible) resumeInteriorLoop();
+});
 selectCatalog();
 syncCatalogSearch();

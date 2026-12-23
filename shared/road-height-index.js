@@ -1,3 +1,5 @@
+import { spatialCellKey } from "./spatial-cell-key.js";
+
 // Exact authored road height narrow phase + conservative static broad phase.
 // Keep joint polygons in the full scan: only a few exist on current maps, and
 // their epsilon-inclusive convex containment must not be approximated.
@@ -32,7 +34,7 @@ export function createRoadSpanIndex(spans) {
     entries += count;
     for (let cx = minX; cx <= maxX; cx++) {
       for (let cz = minZ; cz <= maxZ; cz++) {
-        const key = `${cx},${cz}`;
+        const key = spatialCellKey(cx, cz);
         let bucket = buckets.get(key);
         if (!bucket) buckets.set(key, bucket = []);
         bucket.push(s);
@@ -41,7 +43,7 @@ export function createRoadSpanIndex(spans) {
   }
   return (x, z) => {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return spans;
-    return buckets.get(`${Math.floor(x / CELL_SIZE)},${Math.floor(z / CELL_SIZE)}`) ?? NO_SPANS;
+    return buckets.get(spatialCellKey(Math.floor(x / CELL_SIZE), Math.floor(z / CELL_SIZE))) ?? NO_SPANS;
   };
 }
 

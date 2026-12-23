@@ -425,6 +425,7 @@ export const GAME_SERVICE_COPY = [
   ["Armor & Ammunition","Coletes e munição","Blindaje y munición","Armature e munizioni"],
   ["(no healing)","(sem cura)","(sin curación)","(nessuna cura)"],
   ["Something went wrong.","Algo deu errado.","Algo salió mal.","Qualcosa è andato storto."],
+  ["Not logged in.","Você não está conectado à sua conta.","No has iniciado sesión.","Non hai effettuato l’accesso."],
   ["Joining ${name}…","Entrando com ${name}…","Uniéndote a ${name}…","Ti unisci a ${name}…"],
   ["That island is full right now — you're in the queue.","Essa ilha está cheia agora. Você entrou na fila.","Esa isla está llena. Estás en la cola.","Quell'isola è piena ora — sei in coda."],
   ["wants to be friends","quer ser seu amigo","quiere ser tu amigo","vuole essere tuo amico"],

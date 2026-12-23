@@ -210,3 +210,281 @@ Do not reuse a challenge lock naively or change legacy active ownership rows dur
 New clients send the displayed pack `expectedCents` with their existing HEAT amount/idempotency key. An explicitly supplied quote must be a safe integer equal to the current authoritative pack cents; stale/malformed values return existing localized `PRICE_CHANGED` (HTTP 409) before creating a database order or touching the payment provider. Legacy clients may omit it unchanged. Existing order fingerprint/Stripe idempotency still governs successful retries; a stale-price request never recreates or modifies an earlier order. No price, currency, quota or paid-provider behavior change.
 
 Disposable PostgreSQL and mocked provider test verified stale/malformed values produce zero orders/provider calls, valid quote sends exact cents, mismatched retry doesn't call the provider, valid and legacy retries return the same order/provider idempotency key. Original mocked Heat ledger/checkout regression passed as well (2 tests / 88 assertions). Frontend quote sender coordinated with data review. No real checkout or payment was made.
+
+## 22. Durable vehicle and garage economy statistics
+
+Confirmed: dealership wallet debit/owned vehicle/ledger were atomic, but `carsBought` increment was a fire-and-forget HTTP callback after the transaction. A server failure after purchase, or an internal caller bypassing HTTP, lost the lifetime count; garage purchases, dealership purchases, installed vehicle upgrades and owned Pay 'n Spray transactions also omitted `cashSpent`. Non-story respray count was deferred to room checkpoint even though the paint receipt was already durable.
+
+The existing wallet transaction now updates its appropriate lifetime counters under the same player/receipt locks; Memory and offline session wallet methods mirror that logic. HTTP no longer adds a duplicate `carsBought` callback. Both owned and generic street-car paid repaint transactions increment `resprays` exactly on new receipt; the room uses an internal confirmation flag to skip a second checkpoint increment, keeping fallback behavior for legacy/fixture stores that don't handle durable stats. Story-free Travis paint performs no wallet transaction or increment. Premium/seasonal HEAT vehicle counts already committed within their receipt and remain unchanged. No historical backfill, price, wallet amount, ownership, entitlement or migration change.
+
+Tests: concurrent identical garage/vehicle/respray receipts across two real disposable PostgreSQL pools, repeat after original store closed, deliberate ledger uniqueness failure rolls back wallet/car/stats, insufficient money and fingerprint conflicts unchanged, direct Memory and Solo parity, HTTP wrapper no double count, paid/fallback/story-free room quote handling. Existing focused player stats and respray checkout tests also pass: **10 tests / 123 assertions**. When merging editor backend pending-work guard, preserve its stricter late actor/driver respray world-effect fence and apply only `!tx.statsCommitted` to the room counter line.
+
+### Phase 23: Active socket scalar validation and action dispatch
+
+A decoded JSON object such as `{"toString":null,"valueOf":null}` caused
+`Number(value)` / `String(value)` coercion to throw in movement, vehicle
+entry, interior entry, pickup and challenge handlers. Arrays could also
+silently become real IDs or movement flags; a non-boolean challenge response
+could turn into a decline. Movement now rejects structured scalars before
+consuming a sequence, and direct sanitization never invokes such coercion;
+finite safe sequence numbers and intended numeric-string forms still work.
+Vehicle registry entry uses the same scalar conversion, while authored
+door/pickup/player/challenge IDs remain strings. Stakes keep numeric-string
+and omitted-free behavior, and acceptance requires an actual boolean.
+Malformed requests preserve existing error codes/messages and do not grant,
+board, spend, move, or consume a pending challenge.
+
+The active room action switch now lives in
+`server/realtime/active-room-actions.js`; ordinary inputs still run
+synchronously without an await, and synchronous throws and returned promise
+rejections (including interior transactions, pickups, companion actions and
+shops) are observed rather than leaking as unhandled rejections. No packet
+bodies are logged. Transport chat/ping and JOIN ownership stay unchanged.
+Merge note: preserve the combined branch's tracked pending room-action
+promises, nearby WELCOME and stale interior exit state reply; this is the
+transport boundary, not a replacement for room-side durability tracking.
+
+Focused test: a real disposable two-client WS room sent structured malformed
+gameplay messages, confirmed unchanged sequence/vehicle/interior/balance and
+challenge state, then valid legacy movement, vehicle and free race action
+succeeded. Malformed accept did not discard an invite; valid reject did.
+Direct injected synchronous and asynchronous dispatch errors were observed
+once. Input-shape and movement-sync fixtures: 23 tests, 965 assertions, all
+passed, no browser or live service.
+
+### Phase 24: Feature board pagination and verified moderation
+
+The public board used to return at most 200 records, so older requests could
+never be reached. Added opt-in `GET /features?limit=30&offset=0` with a bounded
+limit (1–60) and offset (0–10000), returning
+`{items, hasMore, canModerate}`. Existing no-limit/no-offset GET returns its
+unchanged legacy array. Filters and popular/newest sorting retain their
+semantics; explicit pages break same-date ties by stable descending ID in
+both memory and PostgreSQL. SQL requests at most limit+1 features and fetches
+comments only for those feature IDs rather than the legacy 200-row page.
+The moderation flag is derived from the exact same verified admin-role,
+non-banned, request-context check as PATCH/DELETE; it is not an authorization
+bypass and bearer responses remain private/no-store. The coordinated UI
+agent owns the page/filter/navigation and optimistic-action generation guards.
+
+Disposable fixtures seeded 215 requests (tied dates, categories/status, votes,
+comments), traversed every page, found all records beyond the old ceiling,
+checked anonymous and personalized flags, bounded malformed paging, exact
+moderation vs real route authorization, and unchanged legacy behavior.
+Both actual PostgreSQL and memory passed, as did the existing feature HTTP
+suite: 3 tests / 552 assertions. Offset pagination is deliberately simple;
+new concurrent posts/votes can reorder the board between separate requests,
+so the UI reloads the relevant list after a mutation.
+
+### Phase 25: Serialized feature and comment votes
+
+Confirmed in a disposable two-pool PostgreSQL repro: concurrent same-user
+toggles could both observe no previous vote, then race INSERT; one valid
+comment vote returned null (or both feature toggles left a single vote).
+A second deterministic bug: DELETE of an existing comment vote did not
+verify the comment belonged to the URL's feature, so a wrong-parent request
+removed a legitimate vote and returned another feature.
+
+All PostgreSQL feature mutations now lock the parent row, comment votes
+then verify/lock the correctly scoped comment, and each toggle executes
+DELETE-or-INSERT as one transaction. Parent changes (new comment, status
+timestamp) and its returned shape are read in that same transaction;
+the actual serialized write time is used for updated/comment dates rather
+than the earlier waiting transaction's start time. Deletes naturally acquire
+the same parent row lock. No global process mutex, migration, historical
+update or moderation policy change. Memory behavior and response shapes
+are unchanged; independent features can proceed independently.
+
+Tests reproduced both pre-fix errors against real disposable PostgreSQL.
+After the fix, 12 concurrent same-account feature/comment toggle pairs,
+both initial vote states, different users, different feature IDs, wrong
+parent, concurrent comment/status/vote, and delete/vote all passed in two
+independent PostgreSQL pools and Memory. Combined feature route/pagination/
+vote tests: 5 passed, 634 assertions. No live data or charges.
+
+### Phase 26: Original paid date order and rain combo receipts
+
+A date's stable debit key previously matched only player/reason/ledger
+item ID (the companion menu item lived in metadata). When a checkout
+committed but its response failed before the date stage advanced, retrying a
+different menu button settled that second item even though only the first was
+paid for. The local balance precheck could also prevent recovery after a
+committed order. Generic economy transactions now optionally provide the
+original committed amount and cloned metadata to internal callers; existing
+callers and their public shapes are unchanged. Memory, durable PostgreSQL
+and solo share the details contract (solo now retains ordinary receipt
+metadata alongside owned-vehicle receipts). No new ledger schema or historical
+change.
+
+Companion checkout validates the original replay's door/companion/quantity/
+menu and negative paid amount, then settles the actually paid item and price;
+affordability remains authoritative inside the wallet transaction and no
+second debit occurs. Public event only includes the settled item ID and price,
+not raw receipt metadata. If the legacy receipt is malformed the existing
+checkout feedback stays recoverable rather than inventing a new item.
+Make-it-rain similarly returns original charged amount, combo, tier/label/
+color/window on replay and never advances a newer streak or repeats the
+client visual effect. If a newly committed same-visit receipt's response
+was lost, repair its original combo timestamp without starting a new
+window. Historical combo metadata without visit/timestamp is still read
+exactly but never modifies current streak state.
+
+Waifu branch rehearsal note: retain the existing reserved table, service/
+escort, seating flow; derive servingKind/favoriteOrder and companion activity
+from the validated settled `s.item`, not the retry button. Keep its richer
+stage/event arguments and place paidItemId/paidPrice into its result shape.
+Do not merge the separate Waifu branch into reliability automatically.
+
+Actual disposable PostgreSQL date flow committed coffee then deliberately
+lost response, retried meal with a stale zero actor balance, settled the
+original coffee/price, confirmed correct coffee activity and one debit;
+normal later date and durable relationship still passed. Memory, Solo and PG
+rain tests checked exact older replay at a newer tier, lost postcommit
+response recovery, legacy receipt and cloned metadata isolation. Combined
+existing combo/date and new focused fixtures: 8 tests/171 assertions. No
+OpenRouter, Stripe, live database or browser.
+
+### Phase 27: Atomic explicitly earned level rewards and crime snapshot
+
+Previously a level event submitted a separate level-up cash transaction
+and independently persisted the new banked points. A temporary failed bonus
+write was caught and discarded: a later successful level save permanently
+lost earned cash on reconnect. Also, the island-unlock analytics outcome
+could precede durable progression. Retain only explicit new event receipts
+in a per-actor pending map. Preserve the current event's final-level key
+(`levelup:player:level`), including one aggregate cash amount when an event
+crosses multiple levels. Never derive/backfill bonuses from historical
+stored points or levels.
+
+The same existing saveCrimeStats API now accepts optional new reward events.
+Actual PostgreSQL uses the player row lock, inserts existing-key idempotent
+ledger receipts, updates cash/cashEarned/biggestPayout and the associated
+crime snapshot in one transaction. If an existing key is already paid for
+that account, don't pay it again even if reward balancing later changed.
+An incompatible key aborts the entire transaction. Memory and solo use
+the equivalent validated synchronous commit. Points-only saves remain the
+original single UPDATE; no migration or extra per-tick database query.
+
+Ordered room writes keep pending rewards and dirty state on failure. The
+next ordinary room checkpoint retries them, and disconnect waits for pending
+work and makes at most three final save attempts, still flushing unrelated
+stats. After actual commit or confirmed replay only, update actor money,
+remove pending keys, and record unlock analytics. A complete storage outage
+can still prevent a session's latest points AND cash from saving; this
+doesn't claim impossible recovery of never-durable state. It does prevent
+a newly persisted level from silently losing the associated reward. No
+historical automatic payouts and no change to reward amount/progression.
+
+Tests: precommit error left points and wallet unchanged, active checkpoint
+retried once; postcommit response loss retained key, detach/reconnect
+recovered the exact amount and analytics once. Two actual disposable PG
+pools raced an aggregate new event, paid once; a real constraint conflict
+rolled back earlier receipt and snapshot together. Historical points-only
+and solo parity passed. 4 new tests/62 assertions plus 5 filtered existing
+crime/disconnect tests/21 assertions, all passed. Merge retain editor
+backend's accepted-action drain and quiescence; update only the crime
+section of final checkpoint, not unrelated lifecycle work.
+
+### Phase 28: Count fines only when actual debit commits
+
+The room previously incremented finesPaid before the wallet transaction,
+so a failed/insufficient debit still appeared as paid. It also replaced
+the previous `finePending` promise when a second fine occurred, risking
+a stale balance/unfinished write during disconnect. Count the paid fine
+with the actual negative `police_fine` economy receipt in PostgreSQL,
+Memory and Solo, alongside existing cashSpent. A replay never counts it
+twice, and a failed debit never increments it. No amount, capture, pricing,
+or previous statistic is rewritten. The room serializes already-quoted
+fine work per actor behind previous fine/level settlement, sets law.fine/
+wallet only after success, and final stats flush waits for that chain.
+An older custom store without committed-stat support retains a guarded
+non-replay fallback.
+
+Disposable Memory and PG room fixtures forced three failed attempts (no
+balance/fine/stat change), lost a successful debit response and recovered
+the receipt once, then delayed two fines through disconnect/reconnect.
+A second actual PG pool replayed the paid key without double counting;
+unaffordable debit left counters unchanged. Solo parity and existing
+player-stats suite passed, 6 tests/46 assertions. No historical backfill.
+
+### Phase 29: Reject inherited shop items and invalid wallet arithmetic before writes
+
+Pre-fix reproduction: an outdoor shop request with itemId "constructor"
+selected an inherited Object function as a truthy menu item, computed
+undefined price / NaN debit, and both actual Memory and Solo returned
+success while the actor wallet was NaN. Structured item values could also
+throw before a result. Require a string own menu item and nonnegative
+integer catalog price before any player cooldown/loadout/checkout change.
+A zero price remains valid if present in the authored menu.
+
+At the shared generic economy boundary, require nonempty string player/key/
+reason and optional item/look, safe integer signed cash and quantity, valid
+quantity cap (finite nonnegative integer or existing Infinity default), and
+JSON-compatible receipt metadata before changing wallet/inventory/ledger.
+Deny unsafe integer wallet sums and quantities outside the existing
+nonnegative PostgreSQL INTEGER range; signed negative credits and existing
+insufficient-funds/items/owned semantics remain unchanged. Original receipt
+details and idempotent valid retries still return the committed result. The
+metadata representation now agrees across actual PG, Memory and Solo;
+circular metadata cannot partially mutate a session wallet. No catalog
+prices, historical balances, item rules, or schema changed. Existing
+accounting call sites and BIGINT/INTEGER columns use integer units; there
+is no legitimate fractional currency to preserve.
+
+Pre-fix actual Memory/Solo repro confirmed contaminated fixture wallets.
+After fix, Memory/Solo/real disposable PG checked 28 structured/nonfinite/
+overflow/malformed transactions and inherited/array/object shop IDs with
+unchanged balance, inventory, ledger, stats, cooldown and loadout. Valid
+coffee purchase, positive credit, negative debit, zero-cost item, consume,
+inventory overflow and exact replay all passed: 3 tests/162 assertions.
+Existing economy balance and original receipt fixtures also passed:
+9 tests/354 assertions. No real player wallet touched.
+
+### Phase 30: Bound detached HTTP/game queue intent and validate friend response
+
+HTTP /lobby/join and /friends/join could create a waiting queue entry before
+any lobby WebSocket existed, but the reconnect grace was assigned only when
+a lobby socket disconnected. Abandoning that request (notably from the game)
+could therefore leave an indefinite queue entry until capacity eventually
+opened. Use the existing 30-second detached reconnect grace for HTTP/game
+origin when no active lobby socket owns the queue. Authenticated status and
+same-intent HTTP retry renew the lease without changing FIFO position,
+enqueuedAt or strict friend target; live lobby socket attaches/replays and
+clears the lease. Ordinary active game disconnect refreshes grace only if
+no live lobby socket is already attached (normal transition race). Expired
+intents are removed before ticket allocation; existing ticket TTL and
+explicit cancel behavior remain unchanged. No API shape change.
+
+Also require actual boolean `accept` in /friends/respond. A malformed
+object/array/number had been interpreted as false and discarded a real
+pending invitation. Return existing bad_request before mutation; genuine
+true/false remain accept/reject.
+
+Actual local disposable two-room WS fixtures verified full friend's target
+queue from an active different room, game close→lobby resume and race with
+lobby already attached, HTTP status and repeated POST renewal,
+abandoned deadline, explicit cancel, and malformed/true/false friend
+responses. HTTP-only abandonment could not become a ticket. Existing
+reconnect tests passed, 3/56 assertions, and existing friend-ticket/fairness
+tests passed separately, 7/57. This completes the requested server review
+scope; preserve strict authored map-health gates in requestJoin/consume
+during combined merge.
+
+### Phase 31: Apply the same safe wallet bound to new level receipt transaction
+
+Integration audit of phases 27/29 found the specialized level reward path
+could bypass the generic integer wallet ceiling. Preflight the actual unpaid
+event keys under the same PostgreSQL player lock (existing receipts still
+suppress payment); guard the sum and next wallet balance before inserting
+any new receipt or advancing the crime snapshot. Memory and Solo check the
+same bound before mutation. A valid receipt replay when the balance is
+exactly Number.MAX_SAFE_INTEGER remains valid; a newly earned amount that
+would exceed it returns existing INVALID_TRANSACTION with no points, stats,
+wallet, or receipt change. No changes to historical data or reward amounts;
+no new level inferred from persisted points.
+
+Actual Memory/Solo/disposable PostgreSQL fixtures credited to MAX_SAFE-200,
+earned $200 exactly to MAX_SAFE, replayed the same event, then rejected a
+new overflowing $300 event with unchanged points/cash/stats/ledger. Existing
+atomic reward and generic economy guards also passed (10 tests / 248
+assertions). Server review code now frozen for combined integration.

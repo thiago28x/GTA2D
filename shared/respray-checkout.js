@@ -174,7 +174,7 @@ export function createResprayCheckout(room) {
           });
       if (!tx.ok) return failure(tx.error ?? "PAYMENT_FAILED");
       player.money = tx.money;
-      if (!tx.idempotentReplay) room.bumpStat?.(player, "resprays");
+      if (!tx.idempotentReplay && !tx.statsCommitted) room.bumpStat?.(player, "resprays");
       if (!tx.idempotentReplay && room.players.get(player.id)===player && !player.departing &&
           room.vehicles.get(vehicleId)===car && (car.driverId==null || car.driverId===player.id)) {
         car.colorHex = color;

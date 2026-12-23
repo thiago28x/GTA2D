@@ -86,13 +86,39 @@ export function sanitizeUsername(raw) {
   return cleaned.length >= 3 ? cleaned : "Driver";
 }
 
+// Wire numbers may be numbers or legacy numeric strings, but must never
+// invoke JSON object/array coercion (which can throw or turn malformed input
+// into a different valid action).
+export function wireNumber(value) {
+  return typeof value === "number" || (typeof value === "string" && value.trim() !== "")
+    ? Number(value) : NaN;
+}
+
+const MOVEMENT_NUMBERS = ["seq", "dt", "azimuth", "throttle", "steer", "turret"];
+const MOVEMENT_FLAGS = ["up", "down", "left", "right", "brake", "sprint", "jump", "horn"];
+const isWireNumberType = value => typeof value === "number" || typeof value === "string";
+const isWireFlagType = value => typeof value === "boolean" || isWireNumberType(value);
+const wireFlag = value => isWireFlagType(value) && Boolean(value);
+
+export function hasSafeMovementScalars(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  for (const key of MOVEMENT_NUMBERS) {
+    if (raw[key] != null && !isWireNumberType(raw[key])) return false;
+  }
+  for (const key of MOVEMENT_FLAGS) {
+    if (raw[key] != null && !isWireFlagType(raw[key])) return false;
+  }
+  return true;
+}
+
 export function sanitizeInput(raw) {
-  const seq = Number.isFinite(Number(raw?.seq)) ? Math.max(0, Math.floor(Number(raw.seq))) : 0;
-  const rawDt = Number(raw?.dt);
+  const rawSeq = Math.floor(wireNumber(raw?.seq));
+  const seq = Number.isSafeInteger(rawSeq) ? Math.max(0, rawSeq) : 0;
+  const rawDt = raw?.dt === null ? 0 : wireNumber(raw?.dt);
   const dt = Number.isFinite(rawDt)
     ? Math.max(0, Math.min(NET_DEFAULTS.MAX_INPUT_DT, rawDt))
     : 1 / NET_DEFAULTS.TICK_RATE;
-  const rawAz = Number(raw?.azimuth);
+  const rawAz = wireNumber(raw?.azimuth);
   const azimuth = Number.isFinite(rawAz) ? rawAz : 0;
 
   return {
@@ -102,14 +128,14 @@ export function sanitizeInput(raw) {
       throttle: Math.max(-1, Math.min(1, raw.throttle)),
       steer: Math.max(-1, Math.min(1, raw.steer)),
     } : {}),
-    up: Boolean(raw?.up),
-    down: Boolean(raw?.down),
-    left: Boolean(raw?.left),
-    right: Boolean(raw?.right),
-    brake: Boolean(raw?.brake),
-    sprint: Boolean(raw?.sprint),
-    jump: Boolean(raw?.jump),
-    horn: Boolean(raw?.horn),
+    up: wireFlag(raw?.up),
+    down: wireFlag(raw?.down),
+    left: wireFlag(raw?.left),
+    right: wireFlag(raw?.right),
+    brake: wireFlag(raw?.brake),
+    sprint: wireFlag(raw?.sprint),
+    jump: wireFlag(raw?.jump),
+    horn: wireFlag(raw?.horn),
     azimuth,
     ...(Number.isFinite(raw?.turret) ? {
       turret: Math.max(-Math.PI * 2, Math.min(Math.PI * 2, raw.turret)),

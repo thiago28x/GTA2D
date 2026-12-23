@@ -1,3 +1,4 @@
+import { dispatchActiveRoomAction } from "./realtime/active-room-actions.js";
 import { validatePropertyPlacements } from "../shared/property-map-validation.js";
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { scheduleDailyHeat } from "./db/heat.js";
@@ -40,6 +41,8 @@ import { createSystemMonitor } from "./services/system-monitor.js";
 import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { registerStaticColliders } from "../shared/static-collider-index.js";
+import { registerStaticPierCollisionMap } from "../shared/island-math.js";
+import { registerStaticCoastline } from "../shared/coastline-index.js";
 import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import { createDefaultIslandMap, validateIslandMap } from "../shared/island-map-schema.js";
 import { isVehicleAuthoringRequest, handleVehicleAuthoringRequest } from "./http/vehicle-authoring-routes.js";
@@ -234,6 +237,10 @@ export async function createGameServer(overrides = {}) {
         initialParkedVehicles: [], mapError: error.message };
     }
     const isDocksideMap = (docksidePlaytest || liveViceKeyStory) && regionId === DOCKSIDE_REGION;
+    if (!hasLayoutOverride) {
+      registerStaticCoastline(map.terrain,{preserveExisting:true});
+      registerStaticPierCollisionMap(map);
+    }
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
@@ -438,6 +445,10 @@ export async function createGameServer(overrides = {}) {
     ...(liveViceKeyStory ? { viceKeyStorySpawn: () => wakeUpBrokeLocations(readMap(DOCKSIDE_REGION)).spawn } : {}),
   });
 
+  function hasLobbyConnection(playerId) {
+    return lobbySockets.get(playerId)?.data?.state === SOCKET_STATE.ACTIVE;
+  }
+
   function notifyLobbyPlayer(playerId, payload) {
     const lws = lobbySockets.get(playerId);
     if (!lws || lws.data?.state !== SOCKET_STATE.ACTIVE) return false;
@@ -614,7 +625,7 @@ export async function createGameServer(overrides = {}) {
     getRegions: () => roomRegistry.getRegionListForAdmin(),
     setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
-  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess });
+  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess, hasLobbyConnection });
   const leaderboardRoutes = createLeaderboardRoutes({
     leaderboard: createLeaderboardService(store),
   });
@@ -680,7 +691,7 @@ export async function createGameServer(overrides = {}) {
     return { online: false, inGame: false, roomId: null, regionId: null };
   };
   const friendRoutes = createFriendRoutes({
-    auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer,
+    auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection,
   });
   const playerRoutes = createPlayerRoutes({ auth, store, getPresence });
   const wsMsgLimit = 120; // messages per second per socket
@@ -1066,6 +1077,7 @@ export async function createGameServer(overrides = {}) {
               storyArrivalAccess: ws.data.storyArrivalAccess,
               regionId:msg.regionId?.trim()||DEFAULT_REGION_ID,
               preferredRoomId:msg.roomId?.trim()||null,
+              queueAttached: hasLobbyConnection(user.id),
               notifyFn: (payload) => notifyLobbyPlayer(user.id, payload),
             });
             if (!res.ok) {
@@ -1307,39 +1319,8 @@ export async function createGameServer(overrides = {}) {
         const targetRoom = roomRegistry.getRoom(ws.data.roomId);
         if (sockets.get(playerId)?.ws !== ws || !targetRoom?.players.has(playerId)) return;
 
-        if (msg.type === C2S.INPUT) {
-          targetRoom.enqueueInput(playerId, msg);
-        } else if (msg.type === C2S.ATTACK) {
-          targetRoom.handleAttack(playerId, msg);
-        } else if (msg.type === C2S.VEHICLE_ENTER) {
-          targetRoom.handleVehicleEnter(playerId, msg.vehicleId);
-        } else if (msg.type === C2S.VEHICLE_EXIT) {
-          targetRoom.handleVehicleExit(playerId);
-        } else if (msg.type === C2S.DEV_SPAWN_CAR) {
-          if (config.devMode) targetRoom.handleDevSpawnCar(playerId);
-        } else if (msg.type === C2S.FOAM_REPAIR) {
-          void targetRoom.handleRespray(playerId, "repair", msg);
-        } else if (msg.type === C2S.RESPRAY_QUOTE || msg.type === C2S.RESPRAY_CONFIRM) {
-          void targetRoom.handleRespray(playerId, msg.type === C2S.RESPRAY_QUOTE ? "quote" : "confirm", msg);
-        } else if (msg.type === C2S.MISSION_ACTION) {
-          targetRoom.handleMissionAction(playerId, msg);
-        } else if (msg.type === C2S.NPC_ACTION) {
-          targetRoom.handleNpcAction(playerId, msg);
-        } else if (msg.type === C2S.INTERIOR_ENTER) {
-          targetRoom.handleInteriorEnter(playerId, msg.doorId);
-        } else if (msg.type === C2S.INTERIOR_MOVE) {
-          targetRoom.handleInteriorMove(playerId, msg);
-        } else if (msg.type === C2S.INTERIOR_EXIT) {
-          targetRoom.handleInteriorExit(playerId, msg.visitId);
-        } else if (msg.type === C2S.INTERIOR_TRANSACT) {
-          targetRoom.handleInteriorTransact(playerId, msg);
-        } else if (msg.type === C2S.PICKUP_CLAIM) {
-          targetRoom.handlePickupClaim(playerId, msg.pickupId);
-        } else if (msg.type === C2S.SHOP_BUY) {
-          void targetRoom.handleShopBuy(playerId, msg);
-        } else if (msg.type === C2S.PLAYER_ACTION) {
-          void targetRoom.interactions?.handleAction(playerId, msg);
-        } else if (msg.type === C2S.PING) {
+        if (dispatchActiveRoomAction(targetRoom, playerId, msg, config.devMode)) return;
+        if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
           if (typeof msg.text !== "string" || !chatLimiter.check(playerId)) return;
@@ -1416,6 +1397,10 @@ export async function createGameServer(overrides = {}) {
           ws.data.connectionId = null;
           if (sockets.get(playerId)?.ws === ws) {
             sockets.delete(playerId);
+            // A friend-join can originate while playing, then navigate to
+            // lobby. Preserve the queue place for normal reconnect grace,
+            // never detach a lobby socket that already owns that queue.
+            if (!hasLobbyConnection(playerId)) roomRegistry.detachQueueNotifier(playerId);
             await scheduleRemovePlayer(playerId, roomId, closingConnectionId);
           }
         }

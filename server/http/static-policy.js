@@ -90,4 +90,14 @@ export function isAllowedStaticPath(relPath) {
 }
 
 // Entry scripts already public at the root; these are also safe under an exact release.
-export const VERSIONED_ROOT_ASSETS = new Set(["attribution.js", "landing-i18n.js"]);
+export const VERSIONED_ROOT_ASSETS = new Set(["attribution.js", "landing-i18n.js", "lobby.js", "setup.js", "features.js"]);
+
+// These are already public. Pin each exact entrypoint and its explicit
+// stylesheet / import-map targets, not page links or new routes.
+export const PUBLIC_RELEASE_ENTRY_ASSETS = new Map([
+  ["/lobby.html", new Set(["lobby.js", "css/theme.css"])],
+  ["/setup.html", new Set(["setup.js", "css/theme.css", "game3d/vendor/three.module.min.js"])],
+  ["/features.html", new Set(["features.js"])],
+  ["/showroom.html", new Set(["game3d/showroom.js", "game3d/vendor/three.module.min.js", "css/showroom.css"])],
+  ["/payments.html", new Set(["game3d/payments.js"])],
+]);

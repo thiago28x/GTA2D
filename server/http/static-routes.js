@@ -1,6 +1,6 @@
 import { extname, resolve, sep } from "node:path";
 import { serveStaticAsset } from "../static-cache.js";
-import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, ADMIN_ENTRY_FILES, VERSIONED_ROOT_ASSETS, isAllowedStaticPath } from "./static-policy.js";
+import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, ADMIN_ENTRY_FILES, VERSIONED_ROOT_ASSETS, PUBLIC_RELEASE_ENTRY_ASSETS, isAllowedStaticPath } from "./static-policy.js";
 
 function acceptLanguage(req) {
   const parts = (req.headers.get("accept-language") || "").split(",").map(part => {
@@ -29,6 +29,16 @@ export function createStaticRoutes({
     }
     let selectedRoot = releaseAssets && ["/game.html", "/landing.html", "/admin.html"].includes(relPath)
       ? releaseAssets.current : root;
+    let entryAssets = PUBLIC_RELEASE_ENTRY_ASSETS.get(relPath);
+    if (entryAssets && releaseAssets) {
+      // A staged directory made by an older version of the stager may
+      // legitimately lack these optional pages. Keep that legacy page and
+      // its links unversioned together rather than reference missing files.
+      const complete = await Promise.all([relPath.slice(1), ...entryAssets]
+        .map(path => Bun.file(resolve(releaseAssets.current, path)).exists()));
+      if (complete.every(Boolean)) selectedRoot = releaseAssets.current;
+      else entryAssets = null;
+    }
     let immutable = false;
     // Only a prepared commit snapshot can outlive a release or be immutable.
     if (relPath.startsWith("/game-ui/")) {
@@ -105,6 +115,10 @@ export function createStaticRoutes({
       }
       if (relPath === "/landing.html" && gameAssetRoot) {
         html = html.replace('src="./shared/landing-page.js"', `src="${gameAssetRoot}/shared/landing-page.js"`);
+      }
+      if (entryAssets && gameAssetRoot) {
+        html = html.replace(/(["'])(?:\.\/|\/)?([A-Za-z0-9._/-]+)(?=[?"'])/g,
+          (match, quote, path) => entryAssets.has(path) ? quote + gameAssetRoot + "/" + path : match);
       }
       const gameConfig = {
         version: config.gameVersion,

@@ -857,6 +857,10 @@ export class Police {
     this.people.update(dt, {
       players: observers,
       trafficVehicles: [...vehicles.vehicles.values()],
+      // VehicleRegistry has finished its tick, and the server callbacks
+      // below only queue voice/stat/law events (no vehicle movement).
+      // Offline/local NpcManagers retain the original mutable scan.
+      fixedTrafficPositions: Boolean(this.room.serverInstanceId),
       onNightWorkerLine: ({ npc, kind, text, reason }) => this.nightWorkerLines.queue(npc, kind, text, reason),
       onNpcDodge: (npc, vehicle) => this.trafficVoiceEvents.queue("near", npc, vehicle),
       onNpcHit: ({ npc, vehicle, killed }) => {
