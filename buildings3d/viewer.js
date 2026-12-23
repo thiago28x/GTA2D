@@ -18,7 +18,7 @@ import {
 } from "./generator.js";
 import { PixelBuildingRenderer } from "./renderer.js";
 import { BuildingStudioSelection, editableBuildingSign } from "./studio-selection.js";
-import { addOwnedPreviewStage, releasePreviewStage } from "./studio-draw-queue.js";
+import { addOwnedPreviewStage, releasePreviewStage, createStudioRecipeUpdateQueue } from "./studio-draw-queue.js";
 import { createBuildingParkingPreview } from "./parking-preview.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
@@ -288,6 +288,11 @@ function paletteChoices(recipe) {
 let currentRecipe = structuredClone(PRESETS.ref6);
 const selection = new BuildingStudioSelection(els.presetSelect.value);
 let currentBuild = null;
+const recipeUpdates = createStudioRecipeUpdateQueue({
+  requestFrame: fn => requestAnimationFrame(fn), cancelFrame: id => cancelAnimationFrame(id),
+  isCurrent: recipe => recipe === currentRecipe && selection.kind === "recipe",
+  apply: ({rebuild, fit}) => rebuild ? rebuildHouse(!fit) : showHouseView(!fit),
+});
 const SCALE_STORAGE_KEY = "buildings3d.saved-scales";
 
 function setBuildingScaleStatus(message, isError = false) {
@@ -539,6 +544,10 @@ function showDock(value) {
 function showProp(id) {
   const def = streetPropById.get(id);
   if (!def) return;
+  recipeUpdates.flush();
+  // A pending recipe rebuild clears the prop dropdown; restore the actual
+  // selected overlay after applying that draft.
+  els.propSelect.value = id;
   selection.showProp(id);
   currentHarbor = null;
   clearProp();
@@ -611,6 +620,7 @@ els.propSelect.addEventListener("change", () => {
 });
 
 function rebuildHouse(keepView = false) {
+  recipeUpdates.cancel();
   clearProp();
   currentHarbor = null;
   els.paletteSelect.disabled = false;
@@ -634,7 +644,7 @@ els.rngBuildingScale.addEventListener("input", () => {
   setBuildingScaleStatus(selection.canSaveScale ? "Unsaved scale changes." : "Random recipe scale is preview-only; export the recipe to keep it.");
   if (currentBuild) {
     currentBuild.group.scale.setScalar(modelScale);
-    showHouseView();
+    recipeUpdates.request(currentRecipe, { fit: true });
   }
 });
 
@@ -667,6 +677,7 @@ function saveLastModel() {
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
   if (!key) return;
+  recipeUpdates.cancel();
   selection.selectPreset(key);
   if (key.startsWith("rh:") || key.startsWith("mb:")) {
     syncBuildingMenuSelection(key);
@@ -706,7 +717,7 @@ els.paletteSelect.addEventListener("change", () => {
   if (!selected) return;
   currentRecipe.palette = curatedHomePalettes(currentRecipe)
     ? { ...currentRecipe.palette, ...selected, roofTrim: selected.trim } : structuredClone(selected);
-  rebuildHouse(true);
+  recipeUpdates.request(currentRecipe, { rebuild: true });
 });
 
 function stepPalette(direction) {
@@ -725,7 +736,7 @@ els.signTextInput.addEventListener("input", () => {
   const sign = editableBuildingSign(currentRecipe);
   if (!sign) return;
   sign.target.signText = els.signTextInput.value || sign.fallback;
-  rebuildHouse(true);
+  recipeUpdates.request(currentRecipe, { rebuild: true });
 });
 
 els.randomStyleBtn.addEventListener("click", () => {
@@ -816,7 +827,7 @@ for (const [checkbox, setter] of toggleMap) {
   checkbox.addEventListener("change", () => {
     if (selection.kind !== "recipe") return;
     setter(checkbox.checked);
-    rebuildHouse(true);
+    recipeUpdates.request(currentRecipe, { rebuild: true });
   });
 }
 
@@ -1141,6 +1152,7 @@ function selectCatalog() {
   const type = location.hash.slice(1);
   const inside = Object.hasOwn(INTERIOR_TYPES, type);
   if (!inside && !room.group.visible) return;
+  recipeUpdates.flush();
   menu.close();
   visitPrompt.hidden = true;
   preview.interior = null;
