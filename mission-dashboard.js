@@ -1,3 +1,6 @@
+import {APPROVED_STORY_ROUTE} from "./shared/workshop-approved-plan.js";
+import {TRAVIS_CAR_PHASES,DOCKSIDE_PHASES,travisSceneMission,revisedOpeningLoaded,workshopMissingPins,workshopReadiness,workshopErrorTarget} from "./shared/workshop-dashboard-state.js";
+
 const api = "/__story-workshop";
 const byId = (id) => document.getElementById(id);
 const list = byId("missionList");
@@ -9,7 +12,8 @@ const saveButton = byId("save");
 const reloadButton = byId("reload");
 const newButton = byId("newMission");
 const dialog = byId("createDialog");
-let revision, catalog, meta, selected, baseline;
+let revision,catalog,meta,selected,baseline,sourceError=null;
+let isDirty=false,savedItems=new Map(),peopleById=new Map(),npcChoices=[];
 let busy = false;
 let missionStatuses = new Map();
 
@@ -34,25 +38,42 @@ function button(label, action, { classes, disabled = false, title } = {}) {
   return node;
 }
 const category = (key) => meta.categories[key] ?? key;
-const person = (id) => [...meta.npcs, ...(meta.additionalPassengers ?? [])].find((entry) => entry.id === id)?.name ?? id;
-const npcOptions = () => meta.npcs.map(({ id, name }) => [id, name]);
-const dirty = () => !!catalog && baseline !== JSON.stringify(catalog);
+const person=id=>peopleById.get(id)??id;
+const npcOptions=()=>npcChoices;
+const dirty=()=>isDirty;
 function status(text, level = "info") {
   feedback.textContent = text;
   feedback.dataset.level = level;
 }
 function controls() {
-  saveButton.disabled = busy || !dirty();
-  newButton.disabled = busy || !catalog || catalog.missions.length >= 40;
-  reloadButton.disabled = busy;
-  search.disabled = filter.disabled = busy && !catalog;
+  saveButton.disabled=busy||!catalog||(!dirty()&&!sourceError);
+  saveButton.textContent=sourceError?"Restore valid catalog":"Save changes";
+  newButton.disabled=busy||!catalog||catalog.missions.length>=40;
+  reloadButton.disabled=busy;
+  search.disabled=filter.disabled=busy||!catalog;
+  detail.inert=busy;list.inert=busy;
 }
-function edit({ refreshList = false } = {}) {
-  if (feedback.dataset.level !== "error") {
-    status(dirty() ? "Unsaved changes." : "");
-  }
-  controls();
-  if (refreshList) renderList();
+function recoveryWarning(){
+  return "The source catalog is invalid: "+sourceError+". Showing the last playable catalog. Review any edits and explicitly restore a valid file, or repair the original manually.";
+}
+function updateLocationWarning(){
+  const unplaced=workshopMissingPins(catalog,meta),warning=byId("locationWarning");
+  warning.hidden=!unplaced.length;
+  warning.textContent=unplaced.length?"Place missing pins in Map Editor → Story Mode: "+unplaced.map(key=>Object.hasOwn(meta.anchors,key)?meta.anchors[key]:key).join(", ")+". Start a fresh playtest to load changed pins.":"";
+}
+function renderLiveCaption(){
+  byId("routeLiveView").querySelector("p").textContent=sourceError?
+    "Invalid source file. This editable recovery draft starts from the last playable catalog. Restore only after reviewing it.":
+    dirty()?"Unsaved draft preview. The approved plan badges still reflect the saved catalog. Save and start a fresh playtest to use the draft.":
+    revisedOpeningLoaded(meta)?"Saved catalog and loaded map. Choose a card to edit; a fresh playtest uses saved changes.":
+    "Saved catalog and earlier Wake Up Broke. Choose a card to edit; a fresh playtest uses saved changes.";
+}
+function edit({refreshList=false}={}){
+  if(!catalog)return;
+  isDirty=baseline!==JSON.stringify(catalog);
+  status(sourceError?recoveryWarning():dirty()?"Unsaved changes.":"",sourceError?"error":"info");
+  controls();updateLocationWarning();renderLiveCaption();
+  if(refreshList)renderList();
   scheduleRoute();
 }
 function records() {
@@ -65,96 +86,15 @@ function records() {
     ...meta.legacy.map((mission) => ({ ...mission, kind: "legacy" })),
   ];
 }
-// Approved route plan (display only). Keep authoring locations in Map Editor,
-// and runnable mission data in data/missions/story-workshop.json.
-const APPROVED_STORY_ROUTE = [
-  {
-    id: "vice-key", name: "Vice Key",
-    note: "The opening cutscene is separate from the 11 numbered missions. Badges reflect what the current playtest has loaded.",
-    missions: [
-      { name: "Wake Up Broke", kind: "Opening", liveId: "wake_up_broke", revision: true, stops: ["Travis’s trailer"], beat: "Broke after Miami, the Corsa crashes, and Travis needs a replacement." },
-      { name: "Get Travis a Car", kind: "Vehicle fetch / respray", liveId: "get_travis_a_car",
-        stops: ["Jake Blue Stilt", "Pay ’n Spray", "Travis’s trailer", "Travis’s handoff"],
-        beat: "Steal Jake’s yellow Caminbro. The garage door closes and the car comes out blue. Bring it back, step out, and let Travis drive off to deliver the stuff." },
-      { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Sundial Bait & Ice"],
-        beat: "Redban texts after Travis leaves. This is a separate paid parcel job with 45 seconds to deliver." },
-      { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Vice Key Taxi Depot", "Trailer Row", "Laurel Bay Art Deco Hotel"], beat: "Nico dispatches the fare. Take his reserved cab, pick up Marta and get her to work. $350 on time, $175 late." },
-      { name: "Rosa’s Diner Run", liveId: "rosas_diner_run", kind: "Fetch", stops: ["Seagrape Diner", "Hotel", "Seagrape Diner"], beat: "Deliver food, then bring back the empty crates." },
-      { name: "Ray’s Beach Rescue", liveId: "rays_beach_rescue", kind: "Driving", stops: ["Surf shop", "Beach loop", "Surf shop"], beat: "Four checkpoints; bring the swimmer back safe." },
-      { name: "Bob Fixes It", liveId: "bob_fixes_it", kind: "Tow / repair", stops: ["Marina", "Travis’s trailer", "Marina garage"], beat: "Bring Bob to the wrecked Corsa, tow or escort it back, then test-drive it." },
-      { name: "Jake’s Boat Run", liveId: "jakes_boat_run", kind: "Delivery / escape", stops: ["Marina", "Bait shop", "Surf shop", "Road behind Seagrape Diner"], beat: "Run Jake’s crate, lose the heat, and make the handoff behind the diner. The first version is by car." },
-      { name: "Luana’s Getaway Test", liveId: "luanas_getaway_test", kind: "Driving / escape", stops: ["Travis’s trailer", "Street checkpoints", "Marina"], beat: "Take Luana along and finish without a wanted level." },
-      { name: "Parole Check", liveId: "parole_check", kind: "Story / choice", stops: ["Travis’s trailer", "Seagrape Diner"], beat: "Meet Stephanie, drive clean, and decide what to do with Raul’s flyer." },
-      { name: "Pay Redban", liveId: "pay_redban", kind: "Delivery / choice", stops: ["Marina", "Bait shop or hotel", "Marina"], beat: "Deliver straight or skim and risk it. Settle the $2,500 debt and get your own trailer." },
-      { name: "Leave Vice Key", liveId: "leave_vice_key", kind: "Finale", stops: ["Travis’s trailer", "Marina crossing"], beat: "Get the crew out. The story unlocks Mangrove Bay, with no XP gate." },
-    ],
-  },
-  {
-    id: "mangrove-bay", name: "Mangrove Bay",
-    note: "Planned story beats, not playable. Taxi starts at the existing Vice Key depot; Mangrove Bay is about water and seaplane cargo.",
-    missions: [
-      { name: "Redban’s Seaplane Drops", kind: "Cargo / flight", stops: ["Water takeoff (proposed)", "Grass-lined mangrove rivers (proposed)", "Water landing (proposed)"], beat: "Take Redban’s cargo across the mangrove channels and make the drops." },
-      { name: "Kai’s Fishing Run", kind: "Local favor / boat tutorial", stops: ["Fishing docks", "Nearby water route", "Fishing docks"], beat: "Learn boating on a short fishing run." },
-      { name: "Carl’s Radio Lead", kind: "Investigation", stops: ["Carl’s radio spot", "Evidence stops", "Carl’s radio spot"], beat: "Find a clue tying the Miami fall to the setup." },
-    ],
-  },
-];
-function revisedOpeningLoaded() {
-  return meta?.wake?.id === "wake_up_broke" && meta.wake.version >= 3
-    && !meta.wake.steps.some(({ id }) => ["take", "redban", "bob"].includes(id));
-}
-// These four IDs are part of the garage and departure scene contract.
-const TRAVIS_CAR_PHASES = [
-  { id: "take", anchor: "JAKE_BLUE_STILT", action: "Steal Jake’s yellow Chevre El Caminbro" },
-  { id: "spray", anchor: "PAY_N_SPRAY", action: "Garage door closes on yellow; the Caminbro comes out blue" },
-  { id: "return", anchor: "TRAVIS_TRAILER", action: "Bring the blue Caminbro back to Travis" },
-  { id: "handoff", anchor: "TRAVIS_HANDOFF", action: "Get out; Travis takes the blue Caminbro and drives off" },
-];
-const travisSceneMission = (mission) => mission.id === "get_travis_a_car" && mission.version >= 2;
-function hasTravisCarPhases(mission) {
-  return travisSceneMission(mission) && mission.steps.length === TRAVIS_CAR_PHASES.length
-    && TRAVIS_CAR_PHASES.every(({ id, anchor }, index) =>
-      mission.steps[index]?.id === id && mission.steps[index]?.anchor === anchor)
-    && mission.steps[0].vehiclePaint === "#ffc52e" && mission.steps[2].vehiclePaint === "#2f78d2";
-}
-function routeOnly(mission) {
-  const steps = mission.steps;
-  const any = (key) => steps.some((step) => step.modifiers?.[key]);
-  const choice = steps.some((step) => step.type === "choice");
-  const role = (value) => steps.some((step) => step.role === value);
-  switch (mission.id) {
-    case "get_travis_a_car": return !hasTravisCarPhases(mission);
-    case "rays_beach_rescue": return !role("pickup") || !role("dropoff");
-    case "bob_fixes_it": return !any("escort") || !any("repairedEscortCar");
-    case "jakes_boat_run": return !any("startWantedStars") || !any("requireWantedClear");
-    case "luanas_getaway_test": return !role("ride") || !any("requireWantedClear");
-    case "parole_check": return !choice || !any("failIfWanted");
-    case "pay_redban": return !mission.reward.debtCash || !choice;
-    case "leave_vice_key": return !role("pickup") || !role("dropoff") || !any("requireWantedClear");
-    default: return false;
+function refreshApprovedStatus(){
+  missionStatuses=workshopReadiness(catalog,meta);
+  for(const badge of byId("storyRoute").querySelectorAll("[data-plan-live-id]")){
+    const id=badge.dataset.planLiveId;
+    const label=id==="wake_up_broke"?(revisedOpeningLoaded(meta)?"Playable":"Planned revision"):missionStatuses.get(id)??"Planned";
+    badge.classList.toggle("is-playable",label==="Playable");
+    badge.textContent=label;
   }
-}
-function refreshApprovedStatus() {
-  byId("routeLiveView").querySelector("p").textContent = revisedOpeningLoaded()
-    ? "What the playtest runs today. Choose a card to edit its live mission data."
-    : "What the playtest runs today, including the earlier Wake Up Broke. Choose a card to edit its live mission data.";
-  const unplaced = new Set(meta.unplacedAnchors ?? []);
-  const status = missionStatuses = new Map();
-  for (const mission of catalog.missions) {
-    const missingPin = (mission.reward.debtCash && unplaced.has("OWNED_TRAILER"))
-      || mission.steps.some(({ anchor, options }) => unplaced.has(anchor)
-        || options?.some(({ route }) => route?.anchor && unplaced.has(route.anchor)));
-    const earlierBlocked = mission.requires.some((id) => status.has(id) && status.get(id) !== "Playable");
-    status.set(mission.id, missingPin ? "Needs map pins" : routeOnly(mission) ? "Route only"
-      : earlierBlocked ? "Earlier mission blocked" : "Playable");
-  }
-  for (const badge of byId("storyRoute").querySelectorAll("[data-plan-live-id]")) {
-    const id = badge.dataset.planLiveId;
-    const label = id === "wake_up_broke" ? (revisedOpeningLoaded() ? "Playable" : "Planned revision")
-      : status.get(id) ?? "Planned";
-    badge.classList.toggle("is-playable", label === "Playable");
-    badge.textContent = label;
-  }
+  renderLiveCaption();
 }
 function renderApprovedRoute() {
   const selectors = byId("planIslands");
@@ -198,7 +138,8 @@ function initRouteViews() {
     byId("routePlanView").hidden = !plan;
     byId("routeLiveView").hidden = plan;
     planTab.setAttribute("aria-pressed", String(plan));
-    liveTab.setAttribute("aria-pressed", String(!plan));
+    liveTab.setAttribute("aria-pressed",String(!plan));
+    if(!plan&&routeDirty)renderRoute();
   }
   planTab.addEventListener("click", () => showPlan(true));
   liveTab.addEventListener("click", () => showPlan(false));
@@ -219,6 +160,7 @@ const menuPlaces = {
   PARKWAY_DINER: "Seagrape Diner",
 };
 function chooseMission(id, fromRoute = false) {
+  if(busy||!catalog)return;
   selected = id;
   if (fromRoute) search.value = filter.value = "";
   renderList();
@@ -229,7 +171,7 @@ function routeStops(item) {
   if (item.kind === "opening") {
     return [
       { place: "Travis's trailer", action: "Opening Corsa crash" },
-      ...meta.wake.steps.filter((step) => !(revisedOpeningLoaded() && ["intro", "cutscene"].includes(step.kind))).map((step) => {
+      ...meta.wake.steps.filter((step) => !(revisedOpeningLoaded(meta) && ["intro", "cutscene"].includes(step.kind))).map((step) => {
         const [place, action] = openingStops[step.id] ?? [
           "Story location", catalog.wake.copy[step.label] ?? meta.wake.english[step.label] ?? step.id,
         ];
@@ -238,11 +180,10 @@ function routeStops(item) {
     ];
   }
   return [
-    ...(item.kind === "story" && item.id === "dockside_drop"
-      ? [{ place: "Redban Marina", action: "Take Redban's Gulf" }] : []),
     ...(item.steps ?? []).map((step) => ({
       place: (item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor]) ?? "Location not set",
       action: (travisSceneMission(item) && TRAVIS_CAR_PHASES.find(({ id }) => id === step.id)?.action)
+        || (item.id==="dockside_drop"&&DOCKSIDE_PHASES.find(({id})=>id===step.id)?.action)
         || (step.type === "choice" ? "Make a choice"
         : step.role === "ride" ? "Keep " + (person(step.passenger?.npcId) ?? "passenger") + " aboard"
         : step.modifiers?.escort ? "Escort the repair vehicle"
@@ -256,7 +197,9 @@ function routeStops(item) {
   ];
 }
 function renderRoute() {
-  if (!catalog) return;
+  if(!catalog||byId("routeLiveView").hidden)return;
+  routeDirty=false;
+  const readiness=dirty()?workshopReadiness(catalog,meta):missionStatuses;
   const items = records();
   const titles = new Map(items.map(({ id, title }) => [id, title]));
   const story = byId("liveRoute");
@@ -284,8 +227,10 @@ function renderRoute() {
       stops.append(stop);
     }
     card.append(heading, el("p", "route-deps", depText));
-    const readiness = missionStatuses.get(item.id);
-    if (readiness && readiness !== "Playable") card.append(el("p", "route-unplaced", readiness));
+    const ready=readiness.get(item.id),draft=dirty()&&item.kind!=="legacy"&&
+      (savedItems.get(item.id)!==JSON.stringify(item.kind==="opening"?catalog.wake:catalog.missions.find(m=>m.id===item.id))||ready!==missionStatuses.get(item.id));
+    if(draft)card.append(el("p","route-unplaced",ready==="Playable"?"Draft · ready by route/pin checks, not saved":"Draft · "+(ready??"not saved")));
+    else if(ready&&ready!=="Playable")card.append(el("p","route-unplaced",ready));
     card.append(stops);
     (legacy ? sideCards : mainCards).push(card);
   }
@@ -294,11 +239,12 @@ function renderRoute() {
   side.closest("details").hidden = !sideCards.length;
 
 }
-let routeQueued = false;
-function scheduleRoute() {
-  if (routeQueued) return;
-  routeQueued = true;
-  requestAnimationFrame(() => { routeQueued = false; renderRoute(); });
+let routeQueued=false,routeDirty=true;
+function scheduleRoute(){
+  routeDirty=true;
+  if(routeQueued||byId("routeLiveView").hidden)return;
+  routeQueued=true;
+  requestAnimationFrame(()=>{routeQueued=false;if(routeDirty)renderRoute();});
 }
 function renderList() {
   const items = records();
@@ -626,7 +572,7 @@ function stepEditor(mission, step, index) {
   const isChoice = step.type === "choice";
   const sceneLocked = travisSceneMission(mission);
   const node = el("div", "step");
-  node.tabIndex = -1;
+  node.tabIndex=-1;node.dataset.stepId=step.id;
   const heading = el("div", "step-head");
   const actions = el("div", "actions");
   function shift(delta, label) {
@@ -713,24 +659,23 @@ function stepEditor(mission, step, index) {
   return node;
 }
 async function request(options = {}) {
-  const rsp = await fetch(api, { cache: "no-store", ...options });
+  const rsp=await fetch(api,{cache:"no-store",signal:AbortSignal.timeout(15000),...options});
   const data = await rsp.json().catch(() => null);
   if (!rsp.ok) {
-    if (rsp.status === 409) throw new Error((data?.error ?? "The catalog changed on disk.") + " Reload data to start from the current version.");
-    if (rsp.status === 404) throw new Error("Start the local mission playtest server to use Mission Workshop.");
-    throw new Error(data?.error ?? "Mission Workshop could not load or save the catalog.");
+    const message=rsp.status===409?(data?.error??"The catalog changed on disk.")+" Reload data to start from the current version.":
+      rsp.status===404?"Start the local mission playtest server to use Mission Workshop.":data?.error??"Mission Workshop could not load or save the catalog.";
+    const error=new Error(message);error.status=rsp.status;throw error;
   }
   if (!data?.catalog || !data?.meta || !data.revision) throw new Error("The mission catalog response is incomplete.");
   return data;
 }
-function update(payload) {
-  ({ revision, catalog, meta } = payload);
-  baseline = JSON.stringify(catalog);
-  refreshApprovedStatus();
-  const unplaced = meta.unplacedAnchors ?? [];
-  const warning = byId("locationWarning");
-  warning.hidden = !unplaced.length;
-  warning.textContent = unplaced.length ? "Place missing pins in Map Editor → Story Mode: " + unplaced.map((key) => meta.anchors[key] ?? key).join(", ") + "." : "";
+function update(payload){
+  ({revision,catalog,meta}=payload);sourceError=payload.sourceError??null;
+  baseline=JSON.stringify(catalog);isDirty=false;
+  savedItems=new Map([[meta.wake.id,JSON.stringify(catalog.wake)],...catalog.missions.map(m=>[m.id,JSON.stringify(m)])]);
+  peopleById=new Map([...meta.npcs,...(meta.additionalPassengers??[])].map(({id,name})=>[id,name]));
+  npcChoices=meta.npcs.map(({id,name})=>[id,name]);
+  refreshApprovedStatus();updateLocationWarning();
   const previous = filter.value;
   filter.replaceChildren();
   for (const [key, label] of [["", "All categories"], ...Object.entries(meta.categories)]) {
@@ -742,7 +687,7 @@ function update(payload) {
   if (!records().some((row) => row.id === selected)) selected = meta.wake.id;
   renderList();
   renderDetail();
-  renderRoute();
+  scheduleRoute();
 }
 async function load() {
   if (busy) return;
@@ -751,7 +696,7 @@ async function load() {
   status("Loading the mission catalog…");
   try {
     update(await request());
-    status("");
+    status(sourceError?recoveryWarning():"",sourceError?"error":"info");
   } catch (error) {
     status(error.message, "error");
   } finally {
@@ -760,7 +705,8 @@ async function load() {
   }
 }
 async function save() {
-  if (busy || !dirty()) return;
+  if(busy||!catalog||(!dirty()&&!sourceError))return;
+  if(sourceError&&!window.confirm("Restore a valid catalog over the malformed source file? The original invalid bytes will be backed up before replacing the file with the reviewed draft. Cancel to repair the original manually instead."))return;
   const invalid = detail.querySelector("input:invalid, textarea:invalid, select:invalid");
   if (invalid) {
     if (invalid.closest("details")) invalid.closest("details").open = true;
@@ -768,22 +714,29 @@ async function save() {
     return;
   }
   busy = true;
-  detail.inert = true;
   controls();
   status("Validating and saving…");
+  let errorTarget=null;
   try {
-    update(await request({
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ revision, catalog }),
-    }));
-    status("Saved. Start a fresh playtest to use these changes.");
-  } catch (error) {
-    status(error.message, "error");
-  } finally {
-    busy = false;
-    detail.inert = false;
-    controls();
+    const payload=await request({
+      method:"PUT",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({revision,catalog,...(sourceError?{recover:true}:{})}),
+    });
+    update(payload);
+    status(payload.recoveryBackup?"Restored. Original invalid bytes backed up beside the catalog at "+payload.recoveryBackup+". Start a fresh playtest to use these changes.":"Saved. Start a fresh playtest to use these changes.");
+  }catch(error){
+    if(error.status===400)errorTarget=workshopErrorTarget(error.message,catalog,meta);
+    status(error.name==="TimeoutError"?"Save confirmation timed out. The draft is retained. Reload the disk revision before retrying.":error.message,"error");
+  }finally{
+    busy=false;controls();
+    if(errorTarget&&records().some(row=>row.id===errorTarget.missionId)){
+      chooseMission(errorTarget.missionId,true);
+      if(errorTarget.stepId){
+        [...detail.querySelectorAll(".step")].find(step=>step.dataset.stepId===errorTarget.stepId)?.focus();
+      }
+      const invalid=detail.querySelector("input:invalid,textarea:invalid,select:invalid");
+      if(invalid){if(invalid.closest("details"))invalid.closest("details").open=true;invalid.reportValidity();}
+    }
   }
 }
 search.addEventListener("input", () => { if (catalog) renderList(); });
@@ -793,6 +746,7 @@ reloadButton.addEventListener("click", () => {
   if (!dirty() || window.confirm("Reload the saved catalog and discard unsaved changes?")) load();
 });
 newButton.addEventListener("click", () => {
+  if(busy||!catalog)return;
   byId("createForm").reset();
   byId("createError").textContent = "";
   dialog.showModal();
@@ -800,10 +754,12 @@ newButton.addEventListener("click", () => {
 byId("cancelCreate").addEventListener("click", () => dialog.close());
 byId("createForm").addEventListener("submit", (event) => {
   event.preventDefault();
+  if(busy||!catalog||catalog.missions.length>=40)return;
   const id = byId("newId").value.trim();
   const title = byId("newTitle").value.trim();
   if (!title) { byId("createError").textContent = "Enter a mission title."; return; }
-  if (records().some((row) => row.id === id)) { byId("createError").textContent = "That mission ID already exists."; return; }
+  if((meta.reservedMissionIds??[]).includes(id)){byId("createError").textContent="That ID is reserved for an existing menu or generated mission.";return;}
+  if(records().some(row=>row.id===id)){byId("createError").textContent="That mission ID already exists.";return;}
   catalog.missions.push({
     id, version: 1, category: "story", title, giver: { npcId: meta.npcs[0].id },
     requires: [catalog.missions.at(-1)?.id ?? meta.wake.id], briefing: "I have a job for you.",

@@ -87,8 +87,12 @@ export function getDrawDistancePreset(level) {
 }
 
 export class DrawDistanceManager {
-  constructor(initialLevel = 2) {
+  constructor(initialLevel = 2, { staticWindowMeters = 0 } = {}) {
     this.entries = [];
+    this._staticWindowMeters = Number.isFinite(staticWindowMeters) ? Math.max(0, staticWindowMeters) : 0;
+    this._staticWindowEntries = [];
+    this._staticWindowReach = {};
+    this._staticWindowX = this._staticWindowZ = null;
     this._tierDistSq = {};
     this._fenceLodSq = 0;
     this._wasOverview = false;
@@ -174,6 +178,7 @@ export class DrawDistanceManager {
   }
 
   _recomputeThresholds() {
+    this.invalidateStaticWindow();
     const s = this.preset.scale;
     for (const [tier, base] of Object.entries(BASE_TIER_DIST)) {
       // Short scenery ranges should not hide other players or oncoming
@@ -181,6 +186,10 @@ export class DrawDistanceManager {
       const actor = tier === "vehicle" || tier === "npc" || tier === "remotePlayer";
       const d = base * (actor ? Math.max(0.70, s) : s);
       this._tierDistSq[tier] = d * d;
+      // A point visible from any position in the camera window cannot lie
+      // outside these per-axis bounds (triangle inequality). The full
+      // original circular distance test still controls visibility and LOD.
+      this._staticWindowReach[tier] = d + this._staticWindowMeters + 1e-6;
     }
     // Keep fence LOD transition reasonably crisp even on High/Max so far fences don't shimmer
     const lodD = BASE_FENCE_LOD_DIST * Math.min(1.35, Math.max(0.8, s));
@@ -199,7 +208,15 @@ export class DrawDistanceManager {
    */
   add(entry) {
     const prepared = prepareEntry(entry);
-    if (prepared) this.entries.push(prepared);
+    if (!prepared) return;
+    this.entries.push(prepared);
+    this.invalidateStaticWindow();
+  }
+
+  // Gameplay registers static island roots. Call this after replacing or
+  // moving one outside the manager. Dynamic actors below never use it.
+  invalidateStaticWindow() {
+    this._staticWindowX = this._staticWindowZ = null;
   }
 
   addMany(list) {
@@ -244,6 +261,7 @@ export class DrawDistanceManager {
           }
         }
         this._wasOverview = true;
+        this.invalidateStaticWindow();
       }
       if (vehicles) {
         for (let i = 0; i < vehicles.length; i++) {
@@ -262,9 +280,32 @@ export class DrawDistanceManager {
     this._wasOverview = false;
     const distSqMap = this._tierDistSq;
     const fenceLodSq = this._fenceLodSq;
-
-    for (let i = 0; i < entries.length; i++) {
-      const e = entries[i];
+    const windowSize = this._staticWindowMeters;
+    const useWindow = windowSize > 0 && Number.isFinite(refX) && Number.isFinite(refZ);
+    const rebuildWindow = useWindow && (this._staticWindowX === null ||
+      Math.abs(refX - this._staticWindowX) > windowSize || Math.abs(refZ - this._staticWindowZ) > windowSize);
+    if (rebuildWindow) {
+      this._staticWindowX = refX;
+      this._staticWindowZ = refZ;
+      this._staticWindowEntries.length = 0;
+    } else if (!useWindow && this._staticWindowX !== null) {
+      this.invalidateStaticWindow();
+    }
+    // On every recenter use the full scan to retire objects left behind.
+    // Between centers all omitted entries are already hidden, by proof, so
+    // only the conservative original-order candidates can affect rendering.
+    const staticEntries = useWindow && !rebuildWindow ? this._staticWindowEntries : entries;
+    for (let i = 0; i < staticEntries.length; i++) {
+      const e = staticEntries[i];
+      if (rebuildWindow) {
+        const reach = this._staticWindowReach[e.tier] ?? this._staticWindowReach.building;
+        const segment = e.x1 !== undefined;
+        const x = segment ? e.x1 : e.x, z = segment ? e.z1 : e.z;
+        const known = Number.isFinite(x) && Number.isFinite(z);
+        if (!known || (Math.abs(x - refX) <= reach && Math.abs(z - refZ) <= reach)) {
+          this._staticWindowEntries.push(e);
+        }
+      }
       if (!e.obj.parent || e.obj.userData?.deletedByMap) continue;
       const maxSq = distSqMap[e.tier] ?? distSqMap.building;
       let vis;
@@ -289,13 +330,14 @@ export class DrawDistanceManager {
 
       if (e.detailNear) {
         const threshold = e.detailNear.visible ? TRAILER_DETAIL_EXIT_SQ : TRAILER_DETAIL_ENTER_SQ;
-        e.detailNear.visible = vis && dSq <= threshold;
+        const detailVisible = vis && dSq <= threshold;
+        if (e.detailNear.visible !== detailVisible) e.detailNear.visible = detailVisible;
       }
       if (e.buildingDetail) {
-        const façadeSq = sqDistanceToBuilding(e.buildingBounds, refX, refZ);
+        const façadeSq = vis ? sqDistanceToBuilding(e.buildingBounds, refX, refZ) : Infinity;
         if (e.hideBuildingDetail) {
           e.detailStreetVisible = vis && inHysteresisBand(e.detailStreetVisible, façadeSq, BUILDING_DETAIL_RANGE);
-          e.buildingDetail.visible = e.detailStreetVisible;
+          if (e.buildingDetail.visible !== e.detailStreetVisible) e.buildingDetail.visible = e.detailStreetVisible;
         }
         if (e.limitBuildingShadows) {
           e.detailStreetCasts = vis && inHysteresisBand(e.detailStreetCasts, façadeSq, BUILDING_SHADOW_RANGE);

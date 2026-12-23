@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { WORLD_SIGN_LAYER } from "./world-sign.js";
+import { createStudioDrawQueue } from "./studio-draw-queue.js";
 
 const POST_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -156,6 +157,11 @@ export class PixelBuildingRenderer {
 
     this.colorTarget = null;
     this.normalTarget = null;
+    this.drawQueue = createStudioDrawQueue({
+      requestFrame: fn => requestAnimationFrame(fn), cancelFrame: id => cancelAnimationFrame(id),
+      draw: () => this._renderNow(), visible: !document.hidden,
+    });
+    document.addEventListener("visibilitychange", () => this.drawQueue.setVisible(!document.hidden));
 
     this._setupPointerControls();
     this.resize();
@@ -245,7 +251,9 @@ export class PixelBuildingRenderer {
   }
 
   setPixelScale(scale) {
-    this.pixelScale = Math.max(1, Math.min(6, Math.round(scale)));
+    const next = Math.max(1, Math.min(6, Math.round(scale)));
+    if (next === this.pixelScale) return;
+    this.pixelScale = next;
     this.resize();
     this.render();
   }
@@ -296,11 +304,19 @@ export class PixelBuildingRenderer {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
 
-    this.renderer.setSize(w, h, false);
+    if (w !== this.outputWidth || h !== this.outputHeight) {
+      this.renderer.setSize(w, h, false);
+      this.outputWidth = w;
+      this.outputHeight = h;
+    }
 
     const lowW = Math.max(64, Math.floor(w / this.pixelScale));
     const lowH = Math.max(64, Math.floor(h / this.pixelScale));
 
+    if (this.colorTarget?.width === lowW && this.colorTarget?.height === lowH && this.normalTarget) {
+      this._updateCamera();
+      return;
+    }
     if (this.colorTarget) this.colorTarget.dispose();
     if (this.normalTarget) this.normalTarget.dispose();
 
@@ -330,7 +346,11 @@ export class PixelBuildingRenderer {
     this._updateCamera();
   }
 
-  render() {
+  render() { this.drawQueue.request(); }
+  setContinuous(active) { this.drawQueue.setContinuous(active); }
+  renderNow() { this.drawQueue.flush(true); }
+
+  _renderNow() {
     // 1. Render main shaded color + depth at low pixel resolution
     this.camera.layers.enable(1);
     this.scene.overrideMaterial = null;
@@ -338,12 +358,15 @@ export class PixelBuildingRenderer {
     this.renderer.render(this.scene, this.camera);
 
     // 2. Render normals at low pixel resolution for crisp crease outlines
-    this.camera.layers.disable(1);
-    this.scene.overrideMaterial = this.normalMaterial;
-    this.renderer.setRenderTarget(this.normalTarget);
-    this.renderer.render(this.scene, this.camera);
-    this.scene.overrideMaterial = null;
-    this.camera.layers.enable(1);
+    // The shader bypasses its outline samples at zero.
+    if (this.outlineStrength > .001) {
+      this.camera.layers.disable(1);
+      this.scene.overrideMaterial = this.normalMaterial;
+      this.renderer.setRenderTarget(this.normalTarget);
+      this.renderer.render(this.scene, this.camera);
+      this.scene.overrideMaterial = null;
+      this.camera.layers.enable(1);
+    }
 
     // 3. Composite pixel-art image + outlines onto full canvas
     this.renderer.setRenderTarget(null);

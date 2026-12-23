@@ -183,3 +183,28 @@ describe("RoadEditorController multi-vertex selection & fast deletion", () => {
     expect(roads.length).toBe(0);
   });
 });
+
+test("draw hover does not rebuild static lines, and in-place road mutation refreshes only the edited overlay",()=>{
+ const a=createRoadPath({id:"a",points:[[0,0],[30,0],[50,10]]});
+ const b=createRoadPath({id:"b",points:[[0,20],[30,20],[50,30]]});
+ const {ctrl}=makeController([a,b]);
+ ctrl.setTool("draw");ctrl.drawingPoints=[[1,2],[8,9]];
+ ctrl.rebuildOverlay();
+ const first=ctrl.roadOverlayEntries.get("a"),second=ctrl.roadOverlayEntries.get("b");
+ let oldDisposed=0;first.children.find(o=>o.isLine).geometry.addEventListener("dispose",()=>oldDisposed++);
+ ctrl.handlePointerMove({}, {x:20,z:15});
+ expect(ctrl.roadOverlayEntries.get("a")).toBe(first);
+ expect(ctrl.roadOverlayEntries.get("b")).toBe(second);
+ expect(oldDisposed).toBe(0);
+ expect(ctrl.drawingOverlay.children.some(o=>o.isLine)).toBe(true);
+ const line=ctrl.drawingOverlay.children.find(o=>o.isLine);
+ ctrl.handlePointerMove({}, {x:20,z:15});
+ expect(ctrl.drawingOverlay.children.find(o=>o.isLine)).toBe(line);
+ a.points[1][1]=10;ctrl.rebuildOverlay();
+ expect(ctrl.roadOverlayEntries.get("a")).not.toBe(first);
+ expect(ctrl.roadOverlayEntries.get("b")).toBe(second);
+ expect(oldDisposed).toBe(1);
+ ctrl.setActive(false);
+ expect(ctrl.roadOverlayEntries.size).toBe(0);
+ expect(ctrl.drawingOverlay.children).toHaveLength(0);
+});

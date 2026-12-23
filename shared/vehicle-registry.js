@@ -72,7 +72,7 @@ import {
 import {
   buildRoadLaneGraph, resetTrafficRoute, spawnTrafficFleet, stepTraffic, trafficFromAbandonedCar,
 } from "./traffic-ai.js";
-import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
+import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE, wireNumber } from "./protocol.js";
 
 const IDLE_INPUT = Object.freeze({ up: false, down: false, left: false, right: false, brake: true });
 const WATER_VEHICLE_ENTER_RADIUS = 5.5;
@@ -256,6 +256,7 @@ export class VehicleRegistry {
     if (!v) return false;
     this.vehicles.delete(id);
     this.grid.remove(id);
+    this.onRemoved?.(v);
     return true;
   }
 
@@ -431,7 +432,7 @@ export class VehicleRegistry {
     ) {
       return { ok: false, code: "ALREADY_IN_VEHICLE" };
     }
-    const v = this.vehicles.get(Number(vehicleNetId));
+    const v = this.vehicles.get(wireNumber(vehicleNetId));
     if (!v) return { ok: false, code: "VEHICLE_NOT_FOUND" };
     if (v.state === VEHICLE_STATE.WRECKED) return { ok: false, code: "VEHICLE_WRECKED" };
     if (v.state === VEHICLE_STATE.SINKING || v.sinking) return { ok: false, code: "VEHICLE_SINKING" };
@@ -849,6 +850,25 @@ export class VehicleRegistry {
       if (playerId === undefined || !v.storyVehicleOwner || v.storyVehicleOwner === playerId) out.push(this.serializeMeta(v));
     }
     return out;
+  }
+
+  getWelcomeMeta(player, radius) {
+    const nearbyIds = new Set(this.grid.queryRadius(player.x, player.z, radius));
+    const vehicles = [];
+    let vehicleCount = 0;
+    for (const vehicle of this.vehicles.values()) {
+      if (vehicle.storyVehicleOwner && vehicle.storyVehicleOwner !== player.id) continue;
+      vehicleCount++;
+      // Only ordinary distant ambient vehicles are deferred. Preserve mission,
+      // ownership and actively occupied entities, plus the player's current ride.
+      const special = vehicle.ownedVehicleId || vehicle.ownerId || vehicle.driverId ||
+        vehicle.storyVehicleOwner || vehicle.storyLoaner || vehicle.travisOpeningCar ||
+        vehicle.storyScripted || vehicle.storyLocked || vehicle.storyNpcDriver ||
+        vehicle.depotCabOwner || vehicle.missionEscortOwner || vehicle.missionEscortLocked ||
+        vehicle.netId === player.vehicleId;
+      if (special || nearbyIds.has(vehicle.netId)) vehicles.push(this.serializeMeta(vehicle));
+    }
+    return { vehicles, vehicleCount };
   }
 
   getStats() {

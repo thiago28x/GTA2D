@@ -1,3 +1,5 @@
+import {DATE_SOCIAL_ACTIONS,DATE_SOCIAL_GROUPS} from "../shared/date-social.js";
+
 // Rendering-agnostic branch navigation. A node is either a branch with
 // children or a leaf with an action + optional value. IDs are sibling-unique.
 export function createInteractionTree() {
@@ -32,18 +34,31 @@ export function createInteractionTree() {
 // disappear if the server did not advertise any of their actions.
 const PARTY_TREE=[
   {id:"party_talk", action:"party_talk"},
+  {id:"party_discover",action:"party_discover",choices:true,choicePrefix:"discover_"},
+  {id:"party_activity_here",action:"party_activity_here"},
   {id:"party_activity", action:"party_activity", choices:true},
-  {id:"party_funny", children:[{id:"party_joke",action:"party_joke"}]},
-  {id:"party_romantic", children:[{id:"party_flirt",action:"party_flirt"}]},
+  ...DATE_SOCIAL_GROUPS.map(group=>({id:"party_"+group,socialGroup:group})),
   {id:"party_wait", action:"party_wait"},
   {id:"party_follow", action:"party_follow"},
   {id:"drop", action:"drop"},
+  {id:"party_end_date",action:"party_end_date"},
   {id:"party_leave", action:"party_leave"},
 ];
 
 export function partyInteractionTree(actions,label,choiceLabel) {
   const available=new Map((actions??[]).map(action=>[action.id,action]));
   const registered=nodes=>nodes.flatMap(def=>{
+    if(def.socialGroup){
+      const group=def.socialGroup;
+      const choices=(available.get("party_social")?.choices??[]).filter(value=>
+        DATE_SOCIAL_ACTIONS[value]?.group===group).map(value=>
+        ({id:value,label:label("social_"+value),action:"party_social",value}));
+      // Compatibility with older servers while a game tab is refreshed.
+      const legacy=group==="funny"?"party_joke":group==="romantic"?"party_flirt":null;
+      if(choices.length===0 && legacy && available.has(legacy))
+        choices.push({id:legacy,label:label(legacy),action:legacy});
+      return choices.length ? [{id:def.id,label:label(def.id),children:choices}] : [];
+    }
     if(def.children){
       const children=registered(def.children);
       return children.length ? [{id:def.id,label:label(def.id),children}] : [];
@@ -52,7 +67,8 @@ export function partyInteractionTree(actions,label,choiceLabel) {
     if(!action)return [];
     const text=label(def.id);
     if(def.choices){
-      const children=(action.choices??[]).map(value=>({id:value,label:choiceLabel(value),action:action.id,value}));
+      const children=(action.choices??[]).map(value=>({id:value,
+        label:def.choicePrefix?label(def.choicePrefix+value):choiceLabel(value),action:action.id,value}));
       return children.length ? [{id:def.id,label:text,children}] : [];
     }
     return [{id:def.id,label:text,action:action.id}];

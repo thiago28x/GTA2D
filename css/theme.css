@@ -1026,6 +1026,13 @@ body.th-game .mission-giver span { color: var(--th-ink); font-weight: 800; }
 body.th-game .contact-card .contact-detail { color: var(--th-pink); font-weight: 700; }
 body.th-game .contact-card .contact-hearts { color: var(--th-pink); letter-spacing: .12em; font-size: 14px; }
 body.th-game .contact-card:has(.contact-hearts) span { text-transform: none; }
+body.th-game .contact-journal {
+  margin-top:4px; color:var(--th-muted); font:600 11px/1.35 system-ui,sans-serif;
+  overflow-wrap:anywhere; text-transform:none;
+}
+body.th-game .contact-journal summary { cursor:pointer; color:var(--th-pink); }
+body.th-game .contact-journal ul { margin:3px 0 0; padding-left:16px; }
+body.th-game.touch-device .contact-journal { margin-top:var(--hud-pad-sm); }
 
 /* --- leaderboard --- */
 body.th-game .leaderboard-row {
@@ -2549,6 +2556,12 @@ body.touch-device #companionPanel {
   font-size: 11px;
 }
 
+#companionPanel .companion-end-outing {
+  align-self:flex-start; background:transparent; color:#f2bcd9;
+  border:1px solid #9c5a82; text-align:left; opacity:.86;
+}
+#companionPanel .companion-end-outing.companion-selected { opacity:1; }
+
 /* Party cards stay in the vitals row, not in the conversation/prompt stack. */
 .party-hud { display:flex; gap:4px; position:relative; pointer-events:auto; z-index:3; }
 .party-hud[hidden], .party-hud-menu[hidden] { display:none; }
@@ -2566,7 +2579,7 @@ body.touch-device #companionPanel {
 .party-hud-label small { color:#f7bfdc; font-size:10px; line-height:1.05; }
 .party-hud-menu {
   position:absolute; top:calc(100% + 7px); right:0; min-width:145px; max-width:calc(100vw - 36px);
-  display:grid; gap:3px; padding:5px; background:#21172c; border:1px solid #be719b;
+  display:grid; gap:3px; padding:5px; overflow:auto; max-height:min(62vh,440px); background:#21172c; border:1px solid #be719b;
   border-radius:4px; color:#fff4f9; box-shadow:3px 3px 0 #160c1c; z-index:4;
 }
 .party-hud-menu button {

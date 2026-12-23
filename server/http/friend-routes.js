@@ -1,4 +1,4 @@
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, privateHeaders } from "./util.js";
 import { getRegion } from "../../shared/regions.js";
 
 /**
@@ -12,16 +12,14 @@ import { getRegion } from "../../shared/regions.js";
  *
  * getPresence(playerId) -> { online, inGame, roomId, regionId } | null
  */
-export function createFriendRoutes({ auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer }) {
-  async function describe(userId, entry) {
-    const other = await store.getUserById(entry.otherId);
-    if (!other) return null;
+export function createFriendRoutes({ auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection }) {
+  function describe(entry) {
     const presence = entry.status === "accepted" ? getPresence?.(entry.otherId) : null;
     const region = presence?.regionId ? getRegion(presence.regionId) : null;
     return {
       userId: entry.otherId,
-      username: other.username,
-      level: other.level ?? 1,
+      username:entry.username,
+      level:entry.level??1,
       status: entry.status,
       direction: entry.direction,
       online: Boolean(presence?.online),
@@ -39,30 +37,33 @@ export function createFriendRoutes({ auth, store, roomRegistry, getPresence, get
       return null;
     }
 
+    cors=privateHeaders(cors);
     const user = await auth.authenticate(bearer(req));
     if (!user) return err(401, "unauthorized", "Not logged in.", cors);
 
     if (p === "/friends") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
-      const entries = await store.listFriendships(user.id);
-      const described = (await Promise.all(entries.map((e) => describe(user.id, e)))).filter(Boolean);
+      const entries=await store.listFriendProfiles(user.id);
+      const described=entries.map(describe);
       const byName = (a, b) => a.username.localeCompare(b.username);
       return json({
         friends: described.filter((d) => d.status === "accepted")
           .sort((a, b) => Number(b.online) - Number(a.online) || byName(a, b)),
         incoming: described.filter((d) => d.direction === "incoming").sort(byName),
         outgoing: described.filter((d) => d.direction === "outgoing").sort(byName),
-      }, 200, cors);
+      },200,{...cors,"Cache-Control":"private, no-store"});
     }
 
     if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
     const body = await readJson(req);
-    if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+    if (body.bad || (body.value.userId!=null&&typeof body.value.userId!=="string")||
+        (body.value.username!=null&&typeof body.value.username!=="string"))
+      return err(400,"bad_request","Invalid JSON body.",cors);
 
     if (p === "/friends/request") {
       let target = null;
-      if (body.value?.userId) target = await store.getUserById(String(body.value.userId));
-      else if (body.value?.username) target = await store.findUserByUsername(String(body.value.username));
+      if (body.value?.userId) target = await store.getUserById(body.value.userId);
+      else if (body.value?.username) target = await store.findUserByUsername(body.value.username);
       if (!target) return err(404, "user_not_found", "No player with that name.", cors);
       if (target.id === user.id) return err(400, "self", "You can't add yourself.", cors);
       if (target.banned) return err(404, "user_not_found", "No player with that name.", cors);
@@ -71,21 +72,27 @@ export function createFriendRoutes({ auth, store, roomRegistry, getPresence, get
       return json({ ok: true, status: res.status, username: target.username }, 200, cors);
     }
 
-    const otherId = body.value?.userId ? String(body.value.userId) : "";
+    const otherId=body.value.userId||"";
     if (!otherId) return err(400, "bad_request", "userId is required.", cors);
 
     if (p === "/friends/respond") {
-      const res = await store.respondFriendRequest(user.id, otherId, body.value?.accept === true);
+      if (typeof body.value.accept !== "boolean") return err(400,"bad_request","Invalid JSON body.",cors);
+      const res = await store.respondFriendRequest(user.id, otherId, body.value.accept);
       if (!res.ok) return err(409, res.code, res.message, cors);
       return json({ ok: true, status: res.status }, 200, cors);
     }
 
     if (p === "/friends/remove") {
       const res = await store.removeFriend(user.id, otherId);
+      roomRegistry.revokeFriendAccess(user.id, otherId);
       return json({ ok: true, removed: res.removed }, 200, cors);
     }
 
     if (p === "/friends/join") {
+      // Resolve potentially slow account/story access first. Recheck the
+      // actual relationship immediately before reservation, not before
+      // an unrelated awaited read during which that friendship may vanish.
+      const storyArrivalAccess=await getArrivalAccess?.(user);
       if (!(await store.areFriends(user.id, otherId))) {
         return err(403, "not_friends", "You can only join friends.", cors);
       }
@@ -100,11 +107,12 @@ export function createFriendRoutes({ auth, store, roomRegistry, getPresence, get
         playerId: user.id,
         username: user.username,
         level: user.level,
-        storyArrivalAccess: await getArrivalAccess?.(user),
+        storyArrivalAccess,
         regionId: presence.regionId,
         preferredRoomId: presence.roomId,
         spawnNearPlayerId: otherId,
         strictPreferredRoom: true,
+        queueAttached: Boolean(hasLobbyConnection?.(user.id)),
         notifyFn: (payload) => notifyLobbyPlayer?.(user.id, payload),
       });
       if (!res.ok) {

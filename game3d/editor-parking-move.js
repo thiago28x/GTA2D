@@ -51,6 +51,7 @@ export function createMapParkingMove({ startContext, pointAt, evaluate, paint, c
     get ownerId() { return state?.owner.id ?? null; },
     get isCarrying() { return !!state?.carrying; },
     get isDragging() { return state?.pointerId != null; },
+    get pointerId() { return state?.pointerId ?? null; },
 
     begin(owner, spot, transform, e) {
       const point = pointAt(e, owner);

@@ -1,0 +1,251 @@
+const MUSIC_TRACKS = {
+  saltyParrot: {
+    id: "salty-parrot-neon-tropicana",
+    title: "Neon Tropicana",
+    src: new URL("../assets/music/interior/saltyparrot/NeonTropicana.m4a", import.meta.url).href,
+  },
+  rustyAnchor: {
+    id: "rusty-anchor",
+    title: "Rusty Anchor",
+    src: new URL("../assets/music/interior/rusty-anchor/Rusty Anchor.m4a", import.meta.url).href,
+  },
+  morning: [{
+    id: "morning",
+    title: "Miami Sunrise Loop",
+    src: new URL("../assets/music/morning/Miami Sunrise Loop.mp3", import.meta.url).href,
+  }],
+  day: [
+    {
+      id: "day",
+      title: "Palm & Pastel",
+      src: new URL("../assets/music/day/Palm & Pastel.mp3", import.meta.url).href,
+    },
+    {
+      id: "day-neon-coastline-cruise",
+      title: "Neon Coastline Cruise",
+      src: new URL("../assets/music/day/day-Neon Coastline Cruise.m4a", import.meta.url).href,
+    },
+  ],
+  night: [
+    {
+      id: "night",
+      title: "Midnight Coastal Drive",
+      src: new URL("../assets/music/night/Midnight Coastal Drive.mp3", import.meta.url).href,
+    },
+    {
+      id: "night-foggy-boulevard",
+      title: "Foggy Boulevard",
+      src: new URL("../assets/music/night/night-Foggy Boulevard.m4a", import.meta.url).href,
+    },
+    {
+      id: "night-midnight-highway",
+      title: "Midnight Highway",
+      src: new URL("../assets/music/night/Midnight Highway.m4a", import.meta.url).href,
+    },
+    {
+      id: "night-blade-driver",
+      title: "Blade Driver",
+      src: new URL("../assets/music/night/night-blade-driver.m4a", import.meta.url).href,
+    },
+  ],
+};
+
+const VOLUME_KEY = "turboHeatMusicVolume";
+const DEFAULT_VOLUME = 0.35;
+const CROSSFADE_MS = 3000;
+const PLAY_DEADLINE_MS = 12000;
+
+function outdoorPeriod(time) {
+  const normalized = Number.isFinite(time) ? ((time % 1) + 1) % 1 : 0;
+  const minutes = Math.floor(normalized * 24 * 60);
+  if (minutes >= 4 * 60 + 3 && minutes < 12 * 60) return "morning";
+  return minutes >= 12 * 60 && minutes < 20 * 60 + 47 ? "day" : "night";
+}
+
+export function createMusicController({
+  label, toggle, tracks = MUSIC_TRACKS, createAudio = () => new Audio(),
+  inactive = () => document.hidden || !document.hasFocus(),
+  translate = text => text, getStorage = () => localStorage,
+  now = () => performance.now(), onError = error => console.warn("Could not play background music.", error),
+} = {}) {
+  const indexes = { morning: 0, day: 0, night: 0 }, heard = new Set();
+  const reported = new Set();
+  let period = null;
+  let decks, active = null, selected = null, pending = null, fade = null;
+  let needsGesture = null;
+  let enabled = true, unlocked = false, volume = DEFAULT_VOLUME;
+  try {
+    const saved = parseFloat(getStorage().getItem(VOLUME_KEY));
+    if (Number.isFinite(saved)) volume = Math.max(0, Math.min(1, saved));
+  } catch { /* Browser storage is optional. */ }
+
+  function select(time, interiorType) {
+    let track;
+    if (interiorType === "neonBar") track = tracks.rustyAnchor;
+    else if (interiorType === "tikiBar") track = tracks.saltyParrot;
+    else {
+      const nextPeriod = outdoorPeriod(time);
+      const choices = tracks[nextPeriod];
+      if (period !== nextPeriod) {
+        if (heard.has(nextPeriod)) indexes[nextPeriod] = (indexes[nextPeriod] + 1) % choices.length;
+        heard.add(nextPeriod);
+        period = nextPeriod;
+      }
+      track = choices[indexes[nextPeriod]];
+    }
+    if (selected?.id === track.id) return false;
+    selected = track;
+    if (label && label.textContent !== track.title) label.textContent = track.title;
+    return true;
+  }
+
+  function ensureDecks() {
+    if (!decks) decks = [createAudio(), createAudio()].map(player => {
+      player.loop = true;
+      player.preload = "none";
+      player.volume = 0;
+      return player;
+    });
+    return decks;
+  }
+
+  function endFade(reset = false) {
+    if (!fade) return;
+    fade.from.pause();
+    if (reset) {
+      try { fade.from.currentTime = 0; } catch { /* The media may already be closing. */ }
+    }
+    fade.from.volume = 0;
+    fade.to.volume = volume;
+    fade = null;
+  }
+
+  function stopPending() {
+    if (!pending) return;
+    const { player } = pending;
+    pending = null;
+    player.pause();
+    player.volume = 0;
+  }
+
+  function pause() {
+    stopPending();
+    endFade();
+    for (const player of decks ?? []) {
+      player.pause();
+      player.volume = 0;
+    }
+  }
+
+  function settle(attempt, error = null) {
+    if (pending !== attempt) return;
+    if (!enabled || inactive() || selected?.id !== attempt.track.id) {
+      stopPending();
+      return;
+    }
+    if (error) {
+      stopPending();
+      needsGesture = attempt.track.id;
+      if (error.name !== "AbortError" && !reported.has(attempt.track.id)) {
+        reported.add(attempt.track.id);
+        onError(error);
+      }
+      return;
+    }
+
+    pending = null;
+    needsGesture = null;
+    active = { player: attempt.player, track: attempt.track };
+    // Do not fade out the previous station while the new audio is still
+    // loading or if entirely denied by the browser.
+    if (attempt.crossfade && !attempt.outgoing.paused) {
+      fade = { from: attempt.outgoing, to: attempt.player, startedAt: now() };
+    } else {
+      if (attempt.outgoing) { attempt.outgoing.pause(); attempt.outgoing.volume = 0; }
+      attempt.player.volume = volume;
+    }
+  }
+
+  function start(gesture = false) {
+    const track = selected;
+    if (!enabled || !unlocked || !track || inactive() || pending?.track.id === track.id) return;
+    stopPending();
+    if (needsGesture === track.id && !gesture) return;
+    if (active?.track.id === track.id && !active.player.paused) return;
+
+    endFade();
+    const [a, b] = ensureDecks();
+    const same = active?.track.id === track.id;
+    const player = same ? active.player : active?.player === a ? b : a;
+    const outgoing = same ? null : active?.player;
+    const exclusive = tracks.rustyAnchor.id;
+    const crossfade = Boolean(outgoing && !outgoing.paused && active?.track.id !== exclusive && track.id !== exclusive);
+    if (!same) {
+      player.pause();
+      player.src = track.src;
+    }
+    if (outgoing && !crossfade) { outgoing.pause(); outgoing.volume = 0; }
+    player.volume = crossfade ? 0 : volume;
+    const attempt = { player, track, outgoing, crossfade, requestedAt: now() };
+    pending = attempt;
+    try {
+      Promise.resolve(player.play()).then(() => settle(attempt), error => settle(attempt, error));
+    } catch (error) {
+      settle(attempt, error);
+    }
+  }
+
+  function updateFade(timestamp) {
+    if (!fade || inactive()) return;
+    const portion = Math.max(0, Math.min(1, (timestamp - fade.startedAt) / CROSSFADE_MS));
+    fade.from.volume = volume * (1 - portion);
+    fade.to.volume = volume * portion;
+    if (portion === 1) endFade(true);
+  }
+
+  function updateToggle() {
+    if (!toggle) return;
+    toggle.textContent = translate(enabled ? "Music: On" : "Music: Off");
+    toggle.setAttribute("aria-pressed", String(enabled));
+    toggle.setAttribute("aria-label", translate(enabled ? "Pause music" : "Play music"));
+  }
+
+  updateToggle();
+  return {
+    get enabled() { return enabled; },
+    get volume() { return volume; },
+    update(time, interiorType, timestamp = now()) {
+      if (pending && timestamp - pending.requestedAt >= PLAY_DEADLINE_MS) {
+        settle(pending, new Error("Music did not start in time."));
+      }
+      if (select(time, interiorType)) start();
+      updateFade(timestamp);
+    },
+    unlock(time, interiorType) {
+      unlocked = true;
+      select(time, interiorType);
+      start(true);
+    },
+    pause,
+    resume(time, interiorType) {
+      select(time, interiorType);
+      start();
+    },
+    setEnabled(value, time, interiorType) {
+      if (enabled === Boolean(value)) return;
+      enabled = Boolean(value);
+      updateToggle();
+      if (!enabled) pause();
+      else { select(time, interiorType); start(true); }
+    },
+    setVolume(value) {
+      if (!Number.isFinite(value)) return;
+      volume = Math.max(0, Math.min(1, value));
+      try { getStorage().setItem(VOLUME_KEY, String(volume)); } catch {}
+      if (!enabled || inactive()) return;
+      if (fade) updateFade(now());
+      else if (active && !active.player.paused) active.player.volume = volume;
+      if (pending && !pending.crossfade) pending.player.volume = volume;
+    },
+  };
+}

@@ -51,15 +51,19 @@ export const memoryFeatureRequestMethods = {
     };
   },
 
-  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200 } = {}) {
-    let rows = [...this.featureRequests.values()];
+  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200, offset = null } = {}) {
+    // Legacy lists keep their insertion-order tie-breaker. Explicit paged
+    // requests use the same date/id sort as PostgreSQL so page boundaries
+    // are stable even when two records share a millisecond.
+    let rows = [...this.featureRequests.values()].reverse();
     if (category) rows = rows.filter((f) => f.category === category);
     if (status) rows = rows.filter((f) => f.status === status);
     rows.sort((a, b) =>
-      sort === "popular"
-        ? b.upvotedBy.size - a.upvotedBy.size || b.createdDate.localeCompare(a.createdDate)
-        : b.createdDate.localeCompare(a.createdDate));
-    return rows.slice(0, limit).map((f) => this._shapeFeatureRequest(f, viewerId));
+      (sort === "popular" ? b.upvotedBy.size - a.upvotedBy.size : 0) ||
+      b.createdDate.localeCompare(a.createdDate) ||
+      (offset === null ? 0 : b.id.localeCompare(a.id)));
+    const start = offset ?? 0;
+    return rows.slice(start, start + limit).map((f) => this._shapeFeatureRequest(f, viewerId));
   },
 
   async createFeatureRequest({ title, textContent, category, createdBy }) {
@@ -141,9 +145,16 @@ function shapePgFeature(r, comments) {
   };
 }
 
+// Per-feature row lock, shared by all mutation paths below. Database row
+// locks serialize across server processes without blocking other features.
+async function lockFeature(tx, id) {
+  const rows = await tx`SELECT id FROM feature_requests WHERE id = ${id}::uuid FOR UPDATE`;
+  return rows.length > 0;
+}
+
 export const pgFeatureRequestMethods = {
-  async _featureRows(where, params) {
-    return this.sql.unsafe(
+  async _featureRows(where, params, db = this.sql) {
+    return db.unsafe(
       `SELECT f.id, f.category, f.status, f.title, f.text_content, f.created_by,
               f.created_at, f.updated_at,
               p.username AS author_username, p.avatar AS author_avatar,
@@ -157,11 +168,11 @@ export const pgFeatureRequestMethods = {
     );
   },
 
-  async _shapePgFeatures(rows, viewerId) {
+  async _shapePgFeatures(rows, viewerId, db = this.sql) {
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
     const inList = ids.map((_, i) => `$${i + 2}::uuid`).join(", ");
-    const commentRows = await this.sql.unsafe(
+    const commentRows = await db.unsafe(
       `SELECT c.id, c.feature_id, c.text, c.created_by, c.created_at,
               p.username AS author_username, p.avatar AS author_avatar,
               (SELECT COUNT(*) FROM feature_request_comment_upvotes u WHERE u.comment_id = c.id) AS upvotes,
@@ -187,18 +198,18 @@ export const pgFeatureRequestMethods = {
     return rows.map((r) => shapePgFeature(r, byFeature.get(r.id) || []));
   },
 
-  async _getFeatureRequest(id, viewerId = null) {
-    const rows = await this._featureRows("WHERE f.id = $2::uuid", [viewerId, id]);
-    const [feature] = await this._shapePgFeatures(rows, viewerId);
+  async _getFeatureRequest(id, viewerId = null, db = this.sql) {
+    const rows = await this._featureRows("WHERE f.id = $2::uuid", [viewerId, id], db);
+    const [feature] = await this._shapePgFeatures(rows, viewerId, db);
     return feature ?? null;
   },
 
-  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200 } = {}) {
-    const order = sort === "popular" ? "upvotes DESC, f.created_at DESC" : "f.created_at DESC";
+  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200, offset = 0 } = {}) {
+    const order = sort === "popular" ? "upvotes DESC, f.created_at DESC, f.id DESC" : "f.created_at DESC, f.id DESC";
     const rows = await this._featureRows(
       `WHERE ($2::text IS NULL OR f.category = $2) AND ($3::text IS NULL OR f.status = $3)
-       ORDER BY ${order} LIMIT $4`,
-      [viewerId, category, status, limit]
+       ORDER BY ${order} LIMIT $4 OFFSET $5`,
+      [viewerId, category, status, limit, offset ?? 0]
     );
     return this._shapePgFeatures(rows, viewerId);
   },
@@ -213,65 +224,74 @@ export const pgFeatureRequestMethods = {
   },
 
   async toggleFeatureUpvote(id, playerId) {
-    const removed = await this.sql`
-      DELETE FROM feature_request_upvotes
-      WHERE feature_id = ${id}::uuid AND player_id = ${playerId}
-      RETURNING feature_id
-    `;
-    if (!removed.length) {
-      const added = await this.sql`
-        INSERT INTO feature_request_upvotes (feature_id, player_id)
-        SELECT ${id}::uuid, ${playerId}
-        WHERE EXISTS (SELECT 1 FROM feature_requests WHERE id = ${id}::uuid)
-        ON CONFLICT DO NOTHING
+    return this.sql.begin(async tx => {
+      if (!await lockFeature(tx, id)) return null;
+      const removed = await tx`
+        DELETE FROM feature_request_upvotes
+        WHERE feature_id = ${id}::uuid AND player_id = ${playerId}
         RETURNING feature_id
       `;
-      if (!added.length && !(await this._getFeatureRequest(id, playerId))) return null;
-    }
-    await this.sql`UPDATE feature_requests SET updated_at = NOW() WHERE id = ${id}::uuid`;
-    return this._getFeatureRequest(id, playerId);
+      if (!removed.length) {
+        await tx`
+          INSERT INTO feature_request_upvotes (feature_id, player_id)
+          VALUES (${id}::uuid, ${playerId})
+        `;
+      }
+      await tx`UPDATE feature_requests SET updated_at = clock_timestamp() WHERE id = ${id}::uuid`;
+      // Read the exact committed transition while this feature is locked.
+      // A second tab's toggle can only advance after this transaction.
+      return this._getFeatureRequest(id, playerId, tx);
+    });
   },
 
   async addFeatureComment(id, { text, createdBy }) {
-    const rows = await this.sql`
-      INSERT INTO feature_request_comments (feature_id, created_by, text)
-      SELECT ${id}::uuid, ${createdBy}, ${text}
-      WHERE EXISTS (SELECT 1 FROM feature_requests WHERE id = ${id}::uuid)
-      RETURNING id
-    `;
-    if (!rows.length) return null;
-    await this.sql`UPDATE feature_requests SET updated_at = NOW() WHERE id = ${id}::uuid`;
-    return this._getFeatureRequest(id, createdBy);
+    return this.sql.begin(async tx => {
+      if (!await lockFeature(tx, id)) return null;
+      await tx`
+        INSERT INTO feature_request_comments (feature_id, created_by, text, created_at)
+        VALUES (${id}::uuid, ${createdBy}, ${text}, clock_timestamp())
+      `;
+      await tx`UPDATE feature_requests SET updated_at = clock_timestamp() WHERE id = ${id}::uuid`;
+      return this._getFeatureRequest(id, createdBy, tx);
+    });
   },
 
   async toggleFeatureCommentUpvote(id, commentId, playerId) {
-    const removed = await this.sql`
-      DELETE FROM feature_request_comment_upvotes
-      WHERE comment_id = ${commentId}::uuid AND player_id = ${playerId}
-      RETURNING comment_id
-    `;
-    if (!removed.length) {
-      const added = await this.sql`
-        INSERT INTO feature_request_comment_upvotes (comment_id, player_id)
-        SELECT ${commentId}::uuid, ${playerId}
-        WHERE EXISTS (SELECT 1 FROM feature_request_comments
-                      WHERE id = ${commentId}::uuid AND feature_id = ${id}::uuid)
-        ON CONFLICT DO NOTHING
+    return this.sql.begin(async tx => {
+      // Always lock the parent first, then verify/lock the scoped comment.
+      // A vote on another feature's comment must not mutate its vote.
+      if (!await lockFeature(tx, id)) return null;
+      const comments = await tx`
+        SELECT id FROM feature_request_comments
+        WHERE id = ${commentId}::uuid AND feature_id = ${id}::uuid
+        FOR UPDATE
+      `;
+      if (!comments.length) return null;
+      const removed = await tx`
+        DELETE FROM feature_request_comment_upvotes
+        WHERE comment_id = ${commentId}::uuid AND player_id = ${playerId}
         RETURNING comment_id
       `;
-      if (!added.length) return null;
-    }
-    return this._getFeatureRequest(id, playerId);
+      if (!removed.length) {
+        await tx`
+          INSERT INTO feature_request_comment_upvotes (comment_id, player_id)
+          VALUES (${commentId}::uuid, ${playerId})
+        `;
+      }
+      return this._getFeatureRequest(id, playerId, tx);
+    });
   },
 
   async setFeatureStatus(id, status, viewerId = null) {
-    const rows = await this.sql`
-      UPDATE feature_requests SET status = ${status}, updated_at = NOW()
-      WHERE id = ${id}::uuid
-      RETURNING id
-    `;
-    if (!rows.length) return null;
-    return this._getFeatureRequest(id, viewerId);
+    return this.sql.begin(async tx => {
+      const rows = await tx`
+        UPDATE feature_requests SET status = ${status}, updated_at = clock_timestamp()
+        WHERE id = ${id}::uuid
+        RETURNING id
+      `;
+      if (!rows.length) return null;
+      return this._getFeatureRequest(id, viewerId, tx);
+    });
   },
 
   async deleteFeatureRequest(id) {

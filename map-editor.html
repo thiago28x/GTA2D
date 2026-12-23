@@ -18,346 +18,7 @@
 </script>
 <link rel="stylesheet" href="./css/parking-spot-manager.css" />
 <link rel="stylesheet" href="./css/editor-vehicle-roster.css" />
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  [hidden] { display: none !important; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #2bb5b8;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #eef2f6; }
-  #editorCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
-    image-rendering: pixelated; cursor: grab; touch-action: none; }
-  #editorCanvas.placing { cursor: crosshair; }
-  #terrainOverlay, #fenceOverlay { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
-  #roadLabels, #roadClosures { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
-  body.ui-hidden #roadLabels, body.ui-hidden #roadClosures { display: none; }
-  .road-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
-    padding: 2px 5px; border: 1px solid #89b4c5; border-radius: 3px; background: #18242ae8;
-    color: #fff; font-size: 10px; font-weight: 700; box-shadow: 0 1px 3px #0008; }
-  #zoneLabels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
-  body.ui-hidden #zoneLabels { display: none; }
-  .zone-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
-    padding: 3px 7px; border: 1px solid; border-radius: 4px; background: #18242aee;
-    color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 1px 4px #0008; }
-  #fenceInfo { color: #f6c667; margin: 12px 0 6px; }
-  #pathColors, #pathPatterns, #hedgeColors { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
-  #pathColors button, #hedgeColors button { display:flex; align-items:center; gap:7px; }
-  #pathColors span, #hedgeColors span { width:14px; height:14px; border-radius:50%; border:1px solid #ffffff88; flex:0 0 auto; }
-  #selectionRect { position: fixed; z-index: 5; border: 1px solid #79dcff; background: rgba(75,190,255,.14); pointer-events: none; display: none; }
-  #editorCanvas:active { cursor: grabbing; }
-  #flowWarnings { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
-  .flow-warning { position: absolute; left: 0; top: 0; }
-  .flow-warning:hover, .flow-warning:focus-within { z-index: 1; }
-  .flow-warning button { position: absolute; width: 22px; height: 22px; left: -11px; top: -11px;
-    display: grid; place-items: center; padding: 0; line-height: 1; font-size: 15px; font-weight: 900;
-    pointer-events: auto; color: #241b0d; background: #ffd15a; border: 2px solid #533900;
-    border-radius: 50%; box-shadow: 0 1px 6px #17202f; }
-  .flow-warning button:hover { color: #241b0d; background: #ffe6a0; }
-  .flow-warning button:focus-visible { outline: 2px solid white; }
-  .flow-warning-tip { display: none; position: absolute; top: 12px; left: 12px; width: 230px;
-    padding: 8px 10px; border-radius: 6px; background: #18202c; color: #f0f4fa;
-    border: 1px solid #d7a649; font-size: 11px; line-height: 1.4; box-shadow: 0 3px 12px #111a; }
-  .flow-warning-tip strong { color: #ffd15a; }
-  .flow-warning-tip span:first-of-type { color: #a8bad0; }
-  .flow-warning:hover .flow-warning-tip, .flow-warning:focus-within .flow-warning-tip { display: grid; gap: 3px; }
-  .flow-warning.align-left .flow-warning-tip { left: auto; right: 12px; }
-  .flow-warning.align-above .flow-warning-tip { top: auto; bottom: 12px; }
-  .panel { position: fixed; z-index: 10; background: rgba(18,23,30,.92);
-    border: 1px solid rgba(255,255,255,.16); border-radius: 8px; backdrop-filter: blur(6px);
-    box-shadow: 0 8px 28px rgba(0,0,0,.35); }
-  .ui-hidden .panel { display: none !important; }
-  #topbar { top: 10px; left: 50%; transform: translateX(-50%); z-index: 11; display: flex; flex-direction: column; gap: 6px;
-    padding: 8px 10px; max-width: calc(100vw - 20px); }
-  .tb-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
-  .tb-group { display: inline-flex; gap: 4px; align-items: center; padding: 3px 6px;
-    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 7px; }
-  .tb-label { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
-    color: #8fa0b3; margin-right: 2px; white-space: nowrap; }
-  .tb-group button.danger { background: #3d2b2e; border-color: rgba(255,120,100,.4); color: #ffb9a8; }
-  #topbar strong { color: #f6c667; font-size: 15px; font-weight: 800; letter-spacing: .05em; margin-right: 4px; white-space: nowrap; }
-  #topbar .sep { width: 1px; height: 20px; background: rgba(255,255,255,.18); }
-  #topbar button, #topbar select { font-size: 12px; padding: 4px 7px; }
-  #editorMisc { position: relative; z-index: 3; }
-  #editorMisc summary { list-style: none; cursor: pointer; white-space: nowrap; font-size: 12px; font-weight: 600;
-    line-height: 1.35; padding: 4px 7px; border-radius: 5px; background: #273242; border: 1px solid rgba(255,255,255,.22); }
-  #editorMisc summary::-webkit-details-marker { display: none; }
-  #editorMisc summary::after { content: "▾"; margin-left: 6px; color: #aab8c8; }
-  #editorMisc[open] summary, #editorMisc summary:hover { background: #35445a; }
-  #editorMisc:not([open]) .misc-popover { display: none; }
-  .misc-popover { position: absolute; right: 0; top: calc(100% + 6px); width: max-content;
-    max-width: min(310px, 75vw); padding: 8px; border: 1px solid #495667; border-radius: 8px;
-    background: #171d26; box-shadow: 0 8px 22px rgba(0,0,0,.4); }
-  .misc-section { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .misc-section + .misc-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid #394657; }
-  .misc-heading { flex: 0 0 100%; color: #8fa0b3; font-size: 10px; font-weight: 800;
-    letter-spacing: .12em; text-transform: uppercase; }
-  .misc-section button.danger { background: #3d2b2e; border-color: rgba(255,120,100,.4); color: #ffb9a8; }
-  #editorNotifications { position: relative; }
-  #editorNotifications summary { cursor: pointer; list-style: none; font-size: 16px; }
-  #editorNotifications summary::-webkit-details-marker { display: none; }
-  #editorNotificationCount { color: #ffae91; font-size: 12px; font-weight: 700; }
-  #editorNotificationList { position: absolute; right: 0; top: 100%; z-index: 2;
-    width: min(320px, 75vw); max-height: 45vh; overflow: auto; overflow-wrap: anywhere;
-    margin: 6px 0 0; padding: 10px 12px; list-style: none; border: 1px solid #495667;
-    border-radius: 8px; background: #171d26; color: #e8edf4; font-size: 12px; }
-  #editorNotificationList button{display:block;margin-top:6px;white-space:normal;color:#ffdd8f}
-  #editorNotificationList li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid #394657; }
-  #selMap { max-width: 190px; }
-  #topbar label.check { font-size: 12px; }
-  #btnGraphics { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 4px; }
-  #btnGraphics svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #graphicsDialog { width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 24px); margin: auto;
-    padding: 18px; overflow: auto; color: #eef2f6; background: #171d26; border: 1px solid #596579;
-    border-radius: 10px; box-shadow: 0 16px 48px #0009; font-size: 13px; line-height: 1.4; }
-  #graphicsDialog::backdrop { background: #080d14a8; }
-  .graphics-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-  .graphics-header h2 { color: #f6c667; font-size: 16px; }
-  .graphics-header button { font-size: 20px; line-height: 1; padding: 2px 8px; }
-  #graphicsDialog p { color: #a9bacd; font-size: 12px; margin-bottom: 12px; }
-  #graphicsDialog label { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; }
-  #graphicsDialog label + label { border-top: 1px solid #ffffff16; }
-  #graphicsDialog input { accent-color: #e07a35; }
-  @media (min-width: 1280px) {
-    #topbar { left: 258px; right: 300px; transform: none; }
-    .tb-row { justify-content: flex-start; }
-  }
-  @media (max-width: 1750px) { .tb-label { display: none; } }
-  button, select, input[type="text"], input[type="number"], input[type="search"] {
-    background: #273242; color: #eef2f6; border: 1px solid rgba(255,255,255,.22);
-    border-radius: 5px; padding: 6px 9px; font-family: inherit; font-size: 13px; line-height: 1.35; }
-  #assetSearch { width: 100%; margin: 8px 0 4px; }
-  button { cursor: pointer; white-space: nowrap; font-weight: 600; }
-  input[type="checkbox"] { width: 17px; height: 17px; flex: none; accent-color: #e07a35; cursor: pointer; }
-  input[type="range"] { accent-color: #e07a35; height: 24px; cursor: pointer; }
-  .kbd { color: #f6c667; font-weight: 800; }
-  button:hover { background: #34445a; }
-  button.active { background: #d96b27; border-color: #f29456; color: #fff; font-weight: 700; }
-  button.primary { background: #1e6e58; border-color: #34b891; color: #fff; font-weight: 700; }
-  button.primary:hover { background: #26876c; }
-  button.dirty { background: #d96b27; border-color: #f6c667; color: #fff; font-weight: 700; }
-  button.dirty:hover { background: #e67b35; }
-  button:disabled { opacity: .4; cursor: default; }
-  button.danger:hover { background: #7a2d2d; }
-  label.check { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600;
-    color: #e3eaf2; cursor: pointer; line-height: 1.4; }
-  #pedPanel, #trafficPanel { left: 246px; bottom: 48px; width: 286px; max-height: 65vh; overflow: auto;
-    display: grid; gap: 9px; padding: 13px; font-size: 12px; }
-  #pedPanel label, #pedPanel header, #pedPanel footer,
-  #trafficPanel label, #trafficPanel header, #trafficPanel footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  #pedPanel strong, #trafficPanel strong { color: #f6c667; font-size: 14px; }
-  #pedPanel input[type=number], #trafficPanel input[type=number] { width: 80px; }
-  #pedPanel select, #trafficPanel select { max-width: 100%; min-width: 0; }
-  #pedPanel .note, #trafficPanel .note { margin: 0; }
-  #pedStats, #trafficStats { color: #68e8d0; line-height: 1.5; }
-  @media(max-width: 960px) { #pedPanel, #trafficPanel { left: 8px; } }
-  #palette { top: 0; left: 0; width: 236px; height: 100vh; height: 100dvh;
-    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px; font-size: 13px;
-    border-radius: 0; border-left: 0; border-top: 0; border-bottom: 0; }
-  #palette h2, #inspector h2, #right h2 { font-size: 14px; font-weight: 800; color: #f6c667;
-    letter-spacing: .11em; text-transform: uppercase; margin: 4px 0 10px; padding-bottom: 7px;
-    border-bottom: 1px solid rgba(255,255,255,.16); }
-  #palette details { margin-bottom: 8px; }
-  #palette summary { font-size: 13px; font-weight: 700; color: #dbe4ef; cursor: pointer; padding: 4px 0; }
-  #palette .grid { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 5px; }
-  #palette .grid button { text-align: left; overflow: hidden; text-overflow: ellipsis; padding: 7px 9px; }
-  #palette .note, .note { font-size: 12px; color: #a9bacd; line-height: 1.55; margin-top: 8px; }
-  #foliageBrushControls, #beachPropBrushControls { margin: 8px 0; padding: 9px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.12); border-radius: 7px; }
-  .shape-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 6px; }
-  .shape-fields label { font-size: 12px; font-weight: 600; color: #dbe4ef; display: grid; gap: 3px; }
-  .shape-fields label.full { grid-column: 1 / -1; }
-  .shape-fields input { width: 100%; padding: 4px 6px; }
-  .shape-actions { display: flex; gap: 5px; margin-top: 6px; }
-  .shape-actions button { flex: 1; padding: 4px 6px; }
-  .mode-group { display: inline-flex; gap: 3px; background: rgba(0,0,0,.28); padding: 2px; border-radius: 5px; }
-  .mode-group button { padding: 4px 9px; border-color: transparent; background: transparent; }
-  .mode-group button.active { background: #d96b27; border-color: #f29456; color: #fff; }
-  .road-section { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.14); }
-  .section-title { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
-    color: #f6c667; margin: 16px 0 8px; }
-  .section-title:first-child { margin-top: 2px; }
-  .road-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 5px 0 8px; }
-  .road-type-grid button { text-align: left; padding: 8px 9px; font-size: 13px; font-weight: 600; }
-  .road-type-grid button.active { font-weight: 800; }
-  .road-checks { display: grid; gap: 9px; margin: 6px 0 10px; }
-  .inspector-options { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.12);
-    border-radius: 7px; padding: 11px 12px; }
-  .road-field { display: grid; gap: 5px; font-size: 13px; font-weight: 600; color: #dbe4ef; margin-bottom: 11px; line-height: 1.4; }
-  .road-field select, .road-field input[type="text"] { width: 100%; font-weight: 600; }
-  .field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .field-name { color: #eef3f9; font-weight: 700; }
-  .field-value { color: #f6c667; font-weight: 800; font-size: 14px; white-space: nowrap; }
-  .field-hint { font-size: 11px; font-weight: 400; color: #9db0c4; line-height: 1.4; }
-  .badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: rgba(255,255,255,.12); color: #e3eaf2; }
-  #zoneTypeButtons { grid-template-columns:1fr; }
-  #zoneTypeButtons button { white-space:normal;text-align:left; }
-  #zoneBreakdown { font-size:11px; color:#cbd9d6; }
-  #roadList { overflow-y: auto; flex: none; min-height: 80px; max-height: 42vh; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
-  #roadList .item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;
-    text-align: left; background: transparent; border: 0; border-radius: 5px; padding: 7px 9px; font-size: 13px; }
-  #roadList .item:hover { background: rgba(255,255,255,.09); }
-  #roadList .item.selected { background: #d96b27; color: #fff; font-weight: 800; }
-  #roadList .item.selected .badge { background: rgba(0,0,0,.25); color: #ffe1c4; }
-  #right { top: 0; right: 0; width: 288px; height: 100vh; height: 100dvh;
-    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
-    display: flex; flex-direction: column; padding: 14px 13px; font-size: 13px; line-height: 1.45;
-    border-radius: 0; border-right: 0; border-top: 0; border-bottom: 0; }
-  #right h2:first-child { font-size: 16px; margin-top: 0; }
-  #right button { font-size: 13px; font-weight: 700; padding: 8px 10px; }
-  #right button.danger { background: #3d2b2e; border-color: rgba(255,120,100,.4); color: #ffb9a8; }
-  #right button.danger:hover { background: #5a3436; }
-  .danger-row { border-top: 1px solid rgba(255,120,100,.22); padding-top: 10px; }
-  #selName, .inspector-name { font-size: 16px; font-weight: 800; color: #fff; line-height: 1.35; min-height: 22px; }
-  #selMeta, .inspector-meta { font-size: 12px; color: #a9bacd; margin: 3px 0 10px; line-height: 1.55; }
-  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-  .fields label { font-size: 12px; font-weight: 700; color: #dbe4ef; display: grid; gap: 4px; }
-  .fields input { width: 100%; font-weight: 600; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-  .row button { flex: 1; }
-  #listTools { display: grid; grid-template-columns: 1fr 108px; gap: 6px; margin-bottom: 8px; }
-  #objectList { overflow-y: auto; flex: 1 1 auto; min-height: 80px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
-  #objectList .item { display: flex; justify-content: space-between; gap: 6px; width: 100%;
-    text-align: left; background: transparent; border: 0; border-radius: 5px; padding: 7px 9px; font-size: 13px; }
-  #objectList .item:hover { background: rgba(255,255,255,.09); }
-  #objectList .item.selected { background: #d96b27; color: #fff; font-weight: 800; }
-  #objectList .item span:last-child { color: #a9bacd; font-size: 11px; }
-  #objectList .item.selected span:last-child { color: #ffe1c4; }
-  #statusbar { left: 64px; bottom: 10px; right: 300px; padding: 8px 12px; font-size: 12px; font-weight: 600;
-    color: #dbe4ef; display: flex; justify-content: space-between; gap: 14px; }
-  #status { color: #f6d78a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #help { color: #8fa0b3; text-align: right; }
-  #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-    background: #123a3d; color: #f6c667; font-size: 15px; letter-spacing: .05em; }
-  #fpsMeter { pointer-events: none; margin-left: auto; white-space: nowrap;
-    padding: 5px 9px; font-size: 12px; font-weight: 700; letter-spacing: .04em;
-    background: rgba(18,23,30,.86); border: 1px solid rgba(255,255,255,.16);
-    border-radius: 6px; color: #6ef2a8; font-variant-numeric: tabular-nums; }
-  #fpsMeter.warn { color: #f6c667; }
-  #fpsMeter.low { color: #ff7b72; }
-  @media (max-width: 900px) {
-    #palette { display: none; } #right { width: 242px; } #help { display: none; }
-    #topbar { justify-content: flex-start; left: 10px; transform: none; }
-  }
-
-  #storyOverlay{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}
-  #storyOverlay svg,.story-map-labels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  #storyOverlay polyline{fill:none;stroke:#c078ff;stroke-width:3.5;stroke-dasharray:8 6;
-    stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #22113d)}
-  #storyOverlay[hidden],#storyInspector[hidden],.story-point-fields[hidden],#storyOverlay [hidden],
-  #palette.story-palette-hidden,body.ui-hidden #storyOverlay{display:none}
-  .story-map-building,.story-map-pin{position:absolute;left:0;top:0;white-space:nowrap;translate:-50% calc(-100% - 4px);
-    border:1px solid #343745;border-radius:3px;box-shadow:0 1px 3px #111a}
-  .story-map-building{font-size:10px;color:#282c37;background:#fff5e7e8;padding:2px 5px}
-  .story-map-building.is-landmark{z-index:1;font-size:11px;font-weight:800;background:#ffe09a;border-color:#975600}
-  .story-map-pin{z-index:2;pointer-events:auto;cursor:grab;font:800 11px system-ui,sans-serif;background:#322749;color:#ffedb6;
-    border:1px solid #ffc85b;padding:3px 6px;translate:-50% 5px;touch-action:none}
-  .story-map-pin.is-aux{background:#26304b;border-color:#9fb5d7;color:#e1ebff;font-weight:600}
-  .story-map-pin.is-route{translate:-50% -50%;min-width:24px;height:24px;border-radius:14px;
-    border:2px solid #d6a6ff;background:#43276c;color:white;font-size:12px;padding:0 5px}
-  .story-stop-name{position:absolute;bottom:calc(100% + 6px);translate:-50% 0;pointer-events:none;
-    max-width:168px;width:max-content;overflow:hidden;text-overflow:ellipsis;border-radius:4px;
-    background:#221537ed;color:#f7edff;font:700 11px/1.35 system-ui,sans-serif;padding:3px 6px;box-shadow:0 1px 4px #1119}
-  .story-stop-name.below{bottom:auto;top:calc(100% + 6px)}
-  .story-map-pin.selected{z-index:4;background:#ffd15d;color:#241d25;outline:1px solid #292241}
-  .story-map-pin:active{cursor:grabbing}
-  #editorCanvas.story-placing{cursor:crosshair}
-  #parkingSpotsControls { position:fixed; inset:0; margin:auto; width:80vw; height:100vh; max-width:none; max-height:none;
-    background:#151d27; color:#eef2f6; border:1px solid #465568; border-radius:0; padding:0; overflow:hidden; }
-  #parkingSpotsControls[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
-  #parkingSpotsControls::backdrop { background:#080d16b8; }
-  .parking-dialog-header { display:flex; justify-content:space-between; align-items:center; gap:12px;
-    padding:14px 20px; background:#1c2633; border-bottom:1px solid #38495b; }
-  .parking-dialog-header h2 { color:#f6c667; font-size:19px; }
-  #parkingTargetName { margin-top:4px; color:#bacee2; font-size:12px; overflow-wrap:anywhere; }
-  .parking-dialog-body { display:grid; grid-template-columns:minmax(210px, 1fr) minmax(0, 2fr); gap:14px;
-    align-items:start; padding:16px 20px; overflow:auto; overscroll-behavior:contain; }
-  .parking-dialog-card { background:#1b2531; border:1px solid #344557; border-radius:7px; padding:14px; min-width:0; }
-  .parking-dialog-card h3 { color:#f6c667; font-size:14px; margin-bottom:8px; }
-  #parkingEmpty { color:#bacee2; font-size:12px; line-height:1.5; }
-  #parkingSpotsControls .parking-spot-item { padding:8px; font-size:12px; }
-  #parkingSpotsControls .parking-chip-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 140px),1fr)); gap:6px; }
-  #parkingSaveState { padding:10px 20px; border-top:1px solid #38495b; font-size:12px; }
-  @media (max-width:720px) {
-    .parking-dialog-body { grid-template-columns:minmax(0,1fr); padding:10px; }
-    .parking-dialog-header { padding:10px; }
-  }
-  #parkingSurfaceNote,#parkingFeedback {margin:8px 0;color:#aacfe1;font-size:11px;line-height:1.45}
-  #parkingFeedback {color:#ffd180}
-  #parkingQuickPicker { z-index:25; width:min(292px,calc(100vw - 16px)); padding:10px;
-    background:#18232ff9; border-color:#9d804b; font-size:12px; }
-  #parkingQuickPicker header, #parkingQuickPicker footer { display:flex; align-items:center; gap:6px; }
-  #parkingQuickPicker header { justify-content:space-between; margin-bottom:7px; }
-  #parkingQuickPicker header div { min-width:0; }
-  #parkingQuickTitle { color:#ffd174; line-height:1.35; font-size:13px; }
-  #parkingQuickDetail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#a9c2da; }
-  #parkingQuickSearch { width:100%; margin-bottom:6px; }
-  #parkingQuickChoices { overflow:auto; max-height:min(138px,25vh); display:grid; gap:2px; margin:4px 0; }
-  #parkingQuickChoices button, #parkingQuickAuto { width:100%; overflow:hidden; text-overflow:ellipsis; text-align:left; padding:5px 7px; }
-  #parkingQuickPicker button[aria-pressed=true] { background:#493c29; border-color:#d4ad62; color:#ffdf99; }
-  #parkingQuickNote { display:block; margin:6px 0; min-height:1.2em; color:#a9c2da; }
-  #parkingQuickNote.warning { color:#ffcd7a; }
-  #parkingMoveHint { left:50%; bottom:16px; translate:-50% 0; z-index:21;
-    display:flex; align-items:center; gap:14px; padding:9px 12px; width:max-content; max-width:calc(100vw - 20px); }
-  #parkingMoveHint strong { display:block; color:#7ee8c5; font-size:12px; }
-  #parkingMoveHint[data-valid=false] strong { color:#ffac9f; }
-  #parkingMoveText { margin-top:3px; color:#bcd0e3; font-size:11px; line-height:1.4; }
-  #editorCanvas.parking-dragging { cursor:grabbing; }
-  #editorCanvas.parking-dragging.parking-carrying { cursor:crosshair; }
-  #parkingQuickRemove { margin-left:auto; }
-  #addQuickParking[aria-pressed=true], #toggleQuickDriveway[aria-pressed=true],
-  #toggleQuickBasePad[aria-pressed=true] { background:#f6c667; color:#18202c; }
-  #toggleQuickBasePad[aria-pressed=true] .pad-hidden-mark { display:none; }
-  #storyInspector .check{display:flex;gap:7px;align-items:center;margin-bottom:.7rem}
-  .story-step-list{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
-  .story-filters summary{cursor:pointer;color:#ccd6e5;font-size:12px;margin:9px 0}
-  .story-filters .row{gap:0 8px;font-size:11px}
-  #storyInspector button{white-space:normal;text-align:left;overflow-wrap:anywhere}
-  #right .story-list-mission,#right .story-list-point{width:100%;display:grid;align-items:center;
-    grid-template-columns:1.6em minmax(0,1fr) auto;gap:5px;font-size:12px;padding:7px}
-  #right .story-list-mission[aria-expanded=true],#right .story-choice[aria-pressed=true]{
-    border-color:#bf8cec;background:#452d66;color:#f9f1ff}
-  .story-index,.story-count{color:#b7c7df;font-size:11px}
-  .story-list-mission[aria-expanded=true] .story-index,.story-list-number{color:#e2baff;font-weight:800}
-  #right .story-list-point{grid-template-columns:1.6em minmax(0,1fr);margin:4px 0;padding:6px 7px;background:#202936}
-  #right .story-list-point:hover,#right .story-list-point.selected{background:#343e51;border-color:#ffd15d}
-  .story-list-point small,.story-preview,.story-warning,.story-summary{display:block;color:#bccbdc;font:12px/1.4 system-ui,sans-serif;margin-top:3px}
-  .story-preview,.story-summary{margin:7px 3px}
-  .story-summary{display:flex;align-items:center;justify-content:space-between;color:#e2baff;font-weight:700}
-  #right .story-fit,#right .story-choice{font-size:11px;padding:5px 7px}
-  #right .story-choice{margin:0 0 3px 18px;width:calc(100% - 18px)}
-  .story-list-point .story-context{color:#dcbaff;font-size:11px}
-  #storyInspector .story-warning{color:#ffd15d;font-weight:700}
-  .story-list-mission .story-warning{background:#613e18;border-radius:50%;width:18px;text-align:center;margin:0}
-  .story-point-fields{margin:6px 0;padding:6px 0;border-bottom:1px solid #ffffff33}
-  .story-point-title{display:block;color:#f7d587;margin-bottom:.5rem}
-  .story-site-warning{margin:0 0 9px;padding:7px 9px;border:1px solid #ac7545;border-radius:6px;background:#433025}
-  .story-site-warning p{margin:0 0 6px}
-  .story-lot-marker{position:absolute;left:0;top:0;z-index:5;pointer-events:none;white-space:nowrap;
-    translate:-50% calc(-100% - 20px);padding:5px 8px;border:1px solid #ffcc70;border-radius:5px;
-    background:#302019;color:#ffe2a3;font:800 12px system-ui,sans-serif;box-shadow:0 1px 5px #000}
-  .story-lot-marker::after{content:"";position:absolute;left:50%;top:calc(100% + 11px);translate:-50% -50%;
-    width:24px;height:24px;border:3px solid #ffd074;border-radius:50%;box-shadow:0 0 0 2px #302019}
-  #right .story-point-fields button{padding:5px 7px;font-size:11px;margin-bottom:4px}
-
-  #buildingTools { display:flex; gap:3px; padding:3px; border-color:#edbd61; z-index:9; }
-  #buildingTools button { position:relative; display:grid; place-items:center; width:29px; height:29px; padding:0; color:#ffcf70; }
-  #buildingTools button:hover, #buildingTools button[aria-expanded=true] { background:#f6c667; color:#18202c; }
-  #buildingTools svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2;
-    stroke-linecap:round; stroke-linejoin:round; }
-  #buildingMenu { position:absolute; width:258px; padding:12px; overflow:auto; overscroll-behavior:contain;
-    background:#151d27f7; font-size:12px; }
-  #buildingTools:has(#buildingMenu:not([hidden])) { z-index:12; }
-  #propHint { color:#bacee2; line-height:1.45; margin-bottom:10px; }
-  #buildingTools #resetProp { display:block; width:100%; height:auto; padding:5px; font-size:12px; margin-top:9px; }
-  #buildingMenu strong { display:block; color:#f6c667; font-size:12px; margin-bottom:9px; }
-  #buildingMenu label { display:flex; gap:6px; align-items:center; cursor:pointer; }
-  #buildingMenu input[type=checkbox] { width:14px; height:14px; accent-color:#f6c667; }
-  #shopSignControls { border-top:1px solid #ffffff26; margin-top:11px; padding-top:9px; }
-  #shopSignControls button { display:inline-block; width:auto; height:auto; padding:5px 8px; font-size:12px; }
-  #shopSignForm label { display:block; cursor:default; }
-  #shopSignText { width:100%; margin:6px 0 8px; text-transform:uppercase; }
-  #shopSignForm small { display:block; color:#bacee2; margin-top:7px; }
-  #buildingMenu select { width:100%; margin-top:8px; }
-  #buildingOptions:not(:empty) { display:grid; grid-template-columns:1fr 1fr; gap:9px 5px;
-    margin-bottom:11px; padding-bottom:11px; border-bottom:1px solid #ffffff26; }
-</style>
+<link rel="stylesheet" href="./css/map-editor.css" />
 <link rel="stylesheet" href="./css/editor-menus.css" />
 </head>
 <body>
@@ -484,6 +145,7 @@
         </div>
         <div class="misc-section"><span class="misc-heading">File</span>
           <button id="btnRestoreDraft" hidden title="Restore unsaved local browser draft for this island">Restore Draft</button>
+          <button id="btnRestoreConflictDraft" hidden>Restore Conflict Draft</button>
           <button id="btnExport" title="Export JSON (Objects mode: X)">Export (X)</button>
           <button id="btnImport" title="Import JSON (Objects mode: O)">Import (O)</button>
           <input type="file" id="fileImport" accept="application/json,.json" hidden />
@@ -511,21 +173,16 @@
       <ul id="editorNotificationList"><li>No errors.</li></ul>
     </details>
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
-    <button id="btnGraphics" type="button" title="Graphics settings" aria-label="Graphics settings" aria-haspopup="dialog" aria-controls="graphicsDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.5 2.3 1.7.7 2-1.3 2.8 2.8-1.3 2 .7 1.7L22 10v4l-2.3.5-.7 1.7 1.3 2-2.8 2.8-2-1.3-1.7.7L14 22h-4l-.5-2.3-1.7-.7-2 1.3L3 17.5l1.3-2-.7-1.7L2 14v-4l2.3-.5.7-1.7-1.3-2L6.5 3l2 1.3 1.7-.7L10 2Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="btnGraphics" type="button" title="Editor performance" aria-label="Editor performance" aria-haspopup="dialog" aria-controls="graphicsDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.5 2.3 1.7.7 2-1.3 2.8 2.8-1.3 2 .7 1.7L22 10v4l-2.3.5-.7 1.7 1.3 2-2.8 2.8-2-1.3-1.7.7L14 22h-4l-.5-2.3-1.7-.7-2 1.3L3 17.5l1.3-2-.7-1.7L2 14v-4l2.3-.5.7-1.7-1.3-2L6.5 3l2 1.3 1.7-.7L10 2Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
 </div>
 
 <dialog id="graphicsDialog" aria-labelledby="graphicsTitle">
-  <div class="graphics-header"><h2 id="graphicsTitle">Graphics</h2><form method="dialog"><button type="submit" aria-label="Close graphics settings">×</button></form></div>
-  <p>Turn off layers to reduce drawing work. These choices only affect this editor.</p>
-  <label><input type="checkbox" data-graphics="shadows" checked> Shadows</label>
-  <label><input type="checkbox" data-graphics="outlines" checked> Edge outlines</label>
-  <label><input type="checkbox" data-graphics="buildings" checked> Buildings</label>
-  <label><input type="checkbox" data-graphics="foliage" checked> Trees &amp; foliage</label>
-  <label><input type="checkbox" data-graphics="cars" checked> Parked cars</label>
-  <label><input type="checkbox" data-graphics="props" checked> Props, fences &amp; piers</label>
-  <label><input type="checkbox" data-graphics="planters" checked> Roadside planters</label>
-  <label><input type="checkbox" data-graphics="poles" checked> Utility poles &amp; wires</label>
+  <div class="graphics-header"><h2 id="graphicsTitle">Editor performance</h2><form method="dialog"><button type="submit" aria-label="Close performance settings">×</button></form></div>
+  <p>These settings only change the editor view. Selected objects and active tools stay precise.</p>
+  <div id="editorPresets"><button type="button" data-editor-preset="fast">Fast</button><button type="button" data-editor-preset="detail">Detail</button></div>
+  <p>Fast simplifies scenery and pauses optional previews while you move.</p>
+  <div id="editorPerformanceLayers"></div>
 </dialog>
 
 <dialog id="vehicleRoster" aria-labelledby="vehicleRosterTitle">
@@ -1344,8 +1001,14 @@ import { validatePropertyPlacements } from "./shared/property-map-validation.js"
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
 import { autoClearPoles } from "./shared/pole-autoclear.js";
-import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
-import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
+import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
+import { canReuseModel, refreshPaintedFoliage } from "./game3d/editor-history.js";
+import { EditorRevisions } from "./game3d/editor-revisions.js";
+import { EditorRecordIndex, screenRectProjector } from "./game3d/editor-record-index.js";
+import { EditorGrades, captureEditorPose, applyEditorAxisPose, restoreEditorPose, changedEditorRecords } from "./game3d/editor-grades.js";
+import { createEditorDraftStore, editorMapAlias } from "./game3d/editor-drafts.js";
+import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
+import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
 
 import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
 import * as THREE from "three";
@@ -1358,8 +1021,13 @@ import { groundPadLabel, paintedPadAt, patchAt } from "./game3d/editor-pad-selec
 import { buildIslandTerrain } from "./game3d/island.js";
 import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
+import { EditorMarkerMove } from "./game3d/editor-marker-move.js";
 import { accentAvailable, buildingOptions, homeAccentOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed } from "./buildings3d/building-options.js";
-import { buildProceduralHouse } from "./buildings3d/generator.js";
+import {
+  buildProceduralHouse, releaseProceduralHouseTextures, adoptProceduralHouseEditorBatchResources,
+  pruneUnrenderedProceduralHouseEditorResources, retainProceduralHouseEditorResources,
+  releaseProceduralHouseEditorResources,
+} from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
 import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
@@ -1376,13 +1044,36 @@ import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
+import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
+import { EditorRoadPlotOverlay } from "./game3d/editor-road-plot-overlay.js";
+import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
+import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
+import { EditorMapAuthoring, EditorMapSourceChanged, chooseOrdinaryRecoveryDraft, editorMapAuthoringText } from "./game3d/editor-map-authoring.js";
+import {
+  EditorCameraMemory, DEFAULT_EDITOR_CAMERA, EDITOR_CAMERA_MIN_HALF_H as CAMERA_MIN_HALF_H,
+  EDITOR_CAMERA_MAX_HALF_H as CAMERA_MAX_HALF_H, editorCameraPose, applyEditorCameraPose,
+  projectEditorCamera, setEditorCameraView,
+} from "./game3d/editor-camera.js";
+import { EditorPointerSamples, editorPointerMayStart, shouldCancelEditorPointer } from "./game3d/editor-pointer-samples.js";
+import { EditorBrushInput } from "./game3d/editor-brush-input.js";
+import { refineEditorGroundHit } from "./game3d/editor-ground-pointer.js";
+import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
+import { freezeEditorLocalMatrix } from "./game3d/editor-static-matrices.js";
+import { editorBeachPoint } from "./game3d/editor-beach-classifier.js";
+import { EditorPerformance, EDITOR_PERFORMANCE_KEY, editorPerformanceText } from "./game3d/editor-performance.js";
+import { currentLanguage, translateStaticUi } from "./shared/ui-locale.js";
+import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
+import { createEditorObjectBrowser } from "./game3d/editor-object-browser.js";
+import { createEditorAssetBrowser } from "./game3d/editor-asset-browser.js";
+import { createEditorProjectionFrame, sameProjectionValues } from "./game3d/editor-projection-state.js";
+import { createEditorToolbarLayout } from "./game3d/editor-toolbar-layout.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
 import { paintGrassCuts } from "./game3d/flatten-brush.js";
 import { applyHeightBrushDab, resolveSculptMode } from "./game3d/height-brush.js";
 import { findBlockAt } from "./game3d/block-fill.js";
-import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
+import { createRoadPavementTest } from "./shared/road-furniture.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import { closestPointOnSegment2D } from "./shared/road-network.js";
 import {
@@ -1405,7 +1096,8 @@ import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
-import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
+import { zoneLabelAnchors, EditorZoneOverlay } from "./game3d/editor-zone-overlay.js";
+import { computeRoadPlots, computeDrivewayExtension } from "./game3d/road-plots.js";
 import { getVehicleSpec, pickWeightedVehicle, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
   getEffectiveParkingSpots,
@@ -1418,9 +1110,7 @@ import {
   DEFAULT_ROADS,
   MAX_FLATTEN_ZONES,
   createDefaultIslandMap,
-  fetchRegionMap,
   normalizePad, usesOriginalPadLayout, normalizeIslandMap,
-  validateIslandMap,
 } from "./shared/island-map-schema.js";
 
 import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
@@ -1429,7 +1119,8 @@ import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
 import { createMapParkingMove, mapToParkingOffset } from "./game3d/editor-parking-move.js";
 import { alignNewPierToShore, pierSeawardSign } from "./shared/pier-shore.js";
-import { makePierDirectionArrow, makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
+import { makePierDirectionArrow } from "./game3d/parking-spot-gizmos.js";
+import { EditorParkingOverlay } from "./game3d/editor-parking-overlay.js";
 
 const $ = (id) => document.getElementById(id);
 let parkingManager, parkingQuick, parkingMove;
@@ -1457,39 +1148,63 @@ const LEGACY_MAP_IDS = {
   ...Object.fromEntries(MAPS.slice(1).map((map, index) => [`map-${index + 2}`, map.id])),
 };
 let activeMapId = MAPS[0].id;
+const mapSession = new EditorMapSession();
+const mapAuthoring = new EditorMapAuthoring();
 
-function mapAutosaveKey(mapId) {
-  return `${AUTOSAVE_KEY}.${mapId}`;
-}
+const editorDrafts = createEditorDraftStore({
+  namespace: AUTOSAVE_KEY, legacyNamespace: LEGACY_AUTOSAVE_KEY, aliases: LEGACY_MAP_IDS,
+  autoSavePreference: "turboHeatMapEditor.autoSave",
+});
 
 function cameraAutosaveKey(mapId) {
   return `${AUTOSAVE_KEY}.camera.${mapId}`;
 }
 
-function legacyAutosaveKey(mapId) {
-  return mapId === MAPS[0].id ? LEGACY_AUTOSAVE_KEY : `${LEGACY_AUTOSAVE_KEY}.${mapId}`;
-}
-
 // ---------- renderer & scene ----------
 const view = new PixelGameRenderer(canvas);
-view.setPixelScale(2);
+const editorStaticTransforms = new URLSearchParams(location.search).get("editorLiveMatrices") !== "1";
+if (editorStaticTransforms) freezeEditorLocalMatrix(view.scene);
 view.setMode("overview");
 view.autoUpdateShadows = false;
 view.renderer.info.autoReset = false; // fps meter reads total calls across passes
 const motionPreview = new EditorMotionPreview(view.scene);
+const roadPreview = new EditorRoadPreview(view.scene);
+const terrainPreview = new EditorTerrainPreview(view.scene);
+addEventListener("pagehide", e => {
+  if (e.persisted) return;
+  terrainPreview.dispose();
+  roadPreview.dispose();
+  motionPreview.dispose();
+  diagnostics?.dispose();
+});
 let needsRender = true;
+let editorFrames = null;
+const pointerSamples = new EditorPointerSamples();
+const sculptPreview = new EditorSculptPreview();
+function requestEditorDraw() {
+  needsRender = true;
+  editorFrames?.request();
+}
 const editableBatches = new WeakMap();
 const buildingDisposers = new WeakMap();
 function batchRecord(rec) {
-  if (rec.category === "building" || rec.category === "foliage") {
-    editableBatches.set(rec.obj, batchEditableModel(rec.obj));
+  if (rec.category !== "building" && rec.category !== "foliage") return;
+  const obj = rec.obj;
+  const owned = batchEditableModel(obj);
+  if (!buildingDisposers.has(obj) && adoptProceduralHouseEditorBatchResources(obj, owned)) {
+    pruneUnrenderedProceduralHouseEditorResources(obj);
+  } else if (owned.length) {
+    editableBatches.set(obj, [...(editableBatches.get(obj) ?? []), ...owned]);
   }
 }
 function disposeRecordBatch(obj) {
-  for (const resource of editableBatches.get(obj) ?? []) resource.dispose();
+  const explicit = buildingDisposers.get(obj);
+  if (!explicit && releaseProceduralHouseEditorResources(obj)) return;
+  for (const resource of new Set(editableBatches.get(obj) ?? [])) resource.dispose();
   editableBatches.delete(obj);
-  buildingDisposers.get(obj)?.();
+  explicit?.();
   buildingDisposers.delete(obj);
+  releaseProceduralHouseTextures(obj);
 }
 
 const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
@@ -1506,7 +1221,7 @@ const traffic = new EditorTraffic(view.scene, serializeState, (count, target) =>
 }, setStatus, settings => {
   currentTraffic = settings;
   pushHistory({ refreshGround: false });
-}, () => { needsRender = true; });
+}, () => { requestEditorDraw(); },()=>({regionId:activeMapId,roads:currentRoads,traffic:currentTraffic}));
 const vehicleRoster = createVehicleRoster({
   read: () => ({
     mapName: REGIONS_BY_ID[activeMapId]?.name || activeMapId,
@@ -1535,7 +1250,19 @@ const roadFootprints = new EditorRoadFootprints();
 let world = null;
 let editableRoot = null;
 let currentTerrain = { ...DEFAULT_TERRAIN };
+let terrainPreviewSource = null;
+function terrainPreviewMap() {
+  // Road drags invalidate grading/bridge samples, but not the land ring.
+  if (terrainPreviewSource?.terrain !== currentTerrain || terrainPreviewSource.regionId !== activeMapId) {
+    terrainPreviewSource = { regionId: activeMapId, terrain: currentTerrain };
+  }
+  return terrainPreviewSource;
+}
 let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
+const heightSampling = new EditorHeightSampling();
+const editorHeightMap = () => heightSampling.get(currentTerrain, currentRoads, activeMapId);
+const editorPavementTest = () => heightSampling.pavementTest(currentTerrain, currentRoads, activeMapId);
+const editorRoadFrame = (x, z, options) => heightSampling.roadFrame(currentTerrain, currentRoads, activeMapId, x, z, options);
 let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
 let currentPedestrians;
@@ -1543,60 +1270,139 @@ let currentTraffic;
 const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
   currentPedestrians = settings;
   pushHistory({ refreshGround: false });
-}, () => { needsRender = true; });
+}, () => { requestEditorDraw(); },()=>({regionId:activeMapId,roads:currentRoads,pedestrians:currentPedestrians}));
 let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
-const records = new Map();        // id -> record
+const records = new EditorRecordIndex(); // id -> record and lazily indexed direct associations
+const editorGrades = new EditorGrades();
 const defaultOrder = [];          // creation-order list for legacy default-XXXX import
 const defaultObjects = new Map(); // id -> original Object3D (for clones)
 let addedSeq = 0;
 
 const GRAPHICS_KEY = "turboHeatMapEditor.graphics";
-const graphics = Object.fromEntries([...document.querySelectorAll("[data-graphics]")]
-  .map(input => [input.dataset.graphics, true]));
-try {
-  const saved = JSON.parse(localStorage.getItem(GRAPHICS_KEY) || "{}");
-  for (const key of Object.keys(graphics)) if (typeof saved[key] === "boolean") graphics[key] = saved[key];
-} catch { /* Browser storage is optional. */ }
-for (const input of document.querySelectorAll("[data-graphics]")) {
-  input.checked = graphics[input.dataset.graphics];
-  input.addEventListener("change", () => {
-    graphics[input.dataset.graphics] = input.checked;
-    view.setGraphicsQuality({ shadows: graphics.shadows, normalOutlines: graphics.outlines });
-    view.requestShadowUpdate();
-    needsRender = true;
-    try { localStorage.setItem(GRAPHICS_KEY, JSON.stringify(graphics)); } catch { /* Browser storage is optional. */ }
-  });
+function editorPreference(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
-view.setGraphicsQuality({ shadows: graphics.shadows, normalOutlines: graphics.outlines });
-$("btnGraphics").onclick = () => $("graphicsDialog").showModal();
-$("graphicsDialog").addEventListener("click", e => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
+const editorPerformance = new EditorPerformance(editorPreference(EDITOR_PERFORMANCE_KEY), editorPreference(GRAPHICS_KEY));
+let lastPerformanceOptions = null;
+let lastRendererQuality = null;
+let lastObjectProxyMask = null;
+function applyRendererQuality(options) {
+  const previous = lastRendererQuality;
+  if (previous?.scale !== options.scale) view.setPixelScale(options.scale);
+  if (previous?.shadows !== options.shadows || previous?.outlines !== options.outlines) {
+    view.setGraphicsQuality({ shadows: options.shadows, normalOutlines: options.outlines });
+    view.requestShadowUpdate();
+  }
+  lastRendererQuality = options;
+}
+applyRendererQuality(editorPerformance.state(null, false));
 
-// Hide render layers temporarily so picking, editing, and saved map state are unchanged.
-function drawWithGraphics(draw) {
+const editorLocale = currentLanguage();
+$("btnRestoreConflictDraft").textContent = editorMapAuthoringText("Restore Conflict Draft", editorLocale);
+const captureEditorPerformance = new URLSearchParams(location.search).get("editorPerf") === "1";
+let diagnostics = null;
+if (captureEditorPerformance) {
+  // Do not load the capture code in the ordinary editor graph.
+  void import("./game3d/editor-performance-diagnostics.js").then(({ createEditorPerformanceDiagnostics }) => {
+    diagnostics = createEditorPerformanceDiagnostics({ enabled: true, language: editorLocale });
+    requestEditorDraw();
+  }).catch(error => console.warn("[editor diagnostics]", error));
+}
+const graphicsDialog = $("graphicsDialog");
+const editorLayerControls = new Map();
+for (const layer of editorPerformance.layers()) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  label.append(input, editorPerformanceText(layer.label, editorLocale));
+  $("editorPerformanceLayers").append(label);
+  editorLayerControls.set(layer.id, input);
+  input.onchange = () => {
+    if (editorPerformance.set(layer.id, input.checked)) saveEditorPerformance();
+  };
+}
+function syncEditorPerformance() {
+  for (const button of graphicsDialog.querySelectorAll("[data-editor-preset]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.editorPreset === editorPerformance.preset));
+  }
+  for (const [id, input] of editorLayerControls) input.checked = editorPerformance.checked(id);
+}
+function saveEditorPerformance() {
+  syncEditorPerformance();
+  try { localStorage.setItem(EDITOR_PERFORMANCE_KEY, JSON.stringify(editorPerformance.snapshot())); } catch {}
+  requestEditorDraw();
+}
+for (const button of graphicsDialog.querySelectorAll("[data-editor-preset]")) {
+  button.onclick = () => { if (editorPerformance.select(button.dataset.editorPreset)) saveEditorPerformance(); };
+}
+translateStaticUi(graphicsDialog, editorPerformanceText, editorLocale);
+$("btnGraphics").title = editorPerformanceText("Editor performance", editorLocale);
+$("btnGraphics").setAttribute("aria-label", $("btnGraphics").title);
+$("btnGraphics").onclick = () => { syncEditorPerformance(); graphicsDialog.showModal(); };
+graphicsDialog.addEventListener("click", e => { if (e.target === graphicsDialog) graphicsDialog.close(); });
+syncEditorPerformance();
+
+const RECORD_RENDER_LAYER = {
+  building: "buildings", foliage: "foliage", car: "cars",
+  prop: "props", beach: "props", fence: "props", pier: "props",
+};
+let observedRoadRenderRoot = null;
+let planterRoots = [], medianTrees = [];
+function selectedEditorRenderIds() {
+  const selected = new Set(selectedRecords().map(rec => rec.id));
+  for (const id of [selectedGroundPad?.record?.id, toolBuilding?.id, quickParkingOwner, parkingMove?.ownerId]) {
+    if (id) selected.add(id);
+  }
+  // A child parking car or separately selected pad must not be hidden by
+  // a disabled parent layer. Keep the true meshes used by the active tool.
+  for (const {obj} of modelScaleEdit?.copies ?? []) if (obj.userData.editorId) selected.add(obj.userData.editorId);
+  for (const id of selected) {
+    for (let node = records.get(id)?.obj.parent; node && node !== editableRoot; node = node.parent) {
+      if (node.userData.editorId) selected.add(node.userData.editorId);
+    }
+  }
+  return selected;
+}
+
+// Hide render layers only while drawing; the exact scene is available again
+// for selection, snapping, collision, brush edits, and saving.
+function drawWithGraphics(options, selected, draw) {
   const hidden = [];
   const hide = obj => {
     if (obj?.visible) { obj.visible = false; hidden.push(obj); }
   };
-  if (!graphics.buildings || !graphics.foliage || !graphics.cars || !graphics.props) {
-    for (const { obj, category } of records.values()) {
-      if (category === "building" && !graphics.buildings ||
-          category === "foliage" && !graphics.foliage ||
-          category === "car" && !graphics.cars ||
-          ["prop", "beach", "fence", "pier"].includes(category) && !graphics.props) hide(obj);
+  try {
+    if (!options.buildings || !options.foliage || !options.cars || !options.props) {
+      for (const { id, obj, category } of records.values()) {
+        const layer = RECORD_RENDER_LAYER[category];
+        if (layer && !options[layer] && !selected.has(id)) hide(obj);
+      }
     }
+    if (!options.poles) hide(island?.poleGroup);
+    if (!options.planters || !options.foliage) {
+      const roadRoot = island?.roadGroup;
+      if (roadRoot !== observedRoadRenderRoot) {
+        observedRoadRenderRoot = roadRoot;
+        planterRoots = [];
+        medianTrees = [];
+        roadRoot?.traverse(obj => {
+          if (obj.name === "RoadsidePlanters") planterRoots.push(obj);
+          else if (obj.name === "RoadMedianTree") medianTrees.push(obj);
+        });
+      }
+      if (!options.planters) for (const obj of planterRoots) hide(obj);
+      if (!options.foliage) for (const obj of medianTrees) hide(obj);
+    }
+    if (!options.traffic) hide(traffic.renderer.group);
+    if (!options.pedestrians) { hide(pedPreview.lines); hide(pedPreview.dots); }
+    if (!options.flow) hide(traffic.flow);
+    if (!options.roadPlots) hide(roadPlotOverlay);
+    return draw();
+  } finally {
+    for (const obj of hidden) obj.visible = true;
   }
-  if (!graphics.poles) hide(island?.poleGroup);
-  if ((!graphics.planters || !graphics.foliage) && island?.roadGroup) {
-    island.roadGroup.traverse(obj => {
-      if (obj.name === "RoadsidePlanters" && !graphics.planters ||
-          obj.name === "RoadMedianTree" && !graphics.foliage) hide(obj);
-    });
-  }
-  try { draw(); } finally { for (const obj of hidden) obj.visible = true; }
 }
 
 const CATEGORY_LABEL = {
@@ -1642,22 +1448,33 @@ function classify(obj, parkedCarGroups, footprintKeys) {
 }
 
 function rebuildBaseWorld(mapConfig) {
+  sculptPreview.clear();
+  motionPreview.reset();
+  roadPreview.reset();
+  terrainPreview.reset();
+  terrainPreviewSource = null;
+  observedRoadRenderRoot = null;
+  planterRoots = [];
+  medianTrees = [];
+  lastObjectProxyMask = null;
+  parkingOverlay.clear();
+  roadLotPreview.clear();
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
   baseBuildingRecipes.clear();
   for (const { id, recipe } of getViceKeyLots(normalized)) baseBuildingRecipes.set(id, recipe);
   currentZones = normalizeZones(normalized.zones) || emptyZones();
-  rebuildZoneOverlay();
   currentTerrain = structuredClone(normalized.terrain);
+  rebuildZoneOverlay();
   padLand = padTerrain(normalized);
   currentRoads = structuredClone(normalized.roads);
+  heightSampling.invalidate();
   if (!Array.isArray(currentRoads.paths)) {
     currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
     normalized.roads.paths = structuredClone(currentRoads.paths);
   }
 
   if (island?.group) {
-    island.disposeRoadPlanters();
-    view.scene.remove(island.group);
+    island.dispose();
   }
   if (editableRoot) {
     view.scene.remove(editableRoot);
@@ -1667,7 +1484,7 @@ function rebuildBaseWorld(mapConfig) {
     for (const obj of defaultObjects.values()) disposeRecordBatch(obj);
   }
 
-  island = buildIslandTerrain(normalized, roadFootprints, { editorTerrainChunks: true });
+  island = buildIslandTerrain(normalized, roadFootprints, { editorTerrainChunks: true, editorStaticMatrices: editorStaticTransforms });
   island.group.name = "LockedTerrain";
   view.scene.add(island.group);
 
@@ -1675,6 +1492,7 @@ function rebuildBaseWorld(mapConfig) {
     spawnLocalParkedCars: true,
     map: normalized,
     applyMapObjects: false,
+    trackEditorResources: true,
   });
   editableRoot = world.group;
   parkingLayoutKey = parkingKey(normalized);
@@ -1724,7 +1542,7 @@ function rebuildBaseWorld(mapConfig) {
       const score = (dx / 10) ** 2 + (dz / 15) ** 2;
       if (score < bestScore) { bestScore = score; best = b; }
     }
-    if (best) rec.lotId = best.id;
+    if (best) records.linkLot(rec, best.id);
   }
 }
 
@@ -1793,7 +1611,7 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
     return null;
   }
   const created = createAssetObject(assetType, seed ?? 1, undefined, undefined, undefined, undefined,
-    { regionId: activeMapId, stableId: savedId ?? property?.id ?? nextObjectId("added", addedAssetSuffix(assetType)).id, shopMassing });
+    { regionId: activeMapId, stableId: savedId ?? property?.id ?? nextObjectId("added", addedAssetSuffix(assetType)).id, shopMassing, trackEditorResources: true });
   if (!created) return null;
   const rec = insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
   if (rec) rec.shopMassing = shopMassing;
@@ -1809,7 +1627,7 @@ function applyAssetWaterline(obj, assetType) {
 function insertAssetObject({ def, obj }, seed, transform, nameOverride, roadGen, savedId) {
   const assetType = def.type;
   const id = claimObjectId(savedId, 'added', addedAssetSuffix(assetType));
-  if (!id) return null;
+  if (!id) { disposeRecordBatch(obj); return null; }
   obj.userData.editorId = id;
   if (roadGen) obj.userData.roadGen = roadGen;
   if (transform) {
@@ -1871,6 +1689,7 @@ function addCloneObject(cloneFrom, transform, name, category, savedId = null) {
   const id = claimObjectId(savedId, 'clone', resolvedCloneFrom);
   if (!id) return null;
   const obj = src.clone(true);
+  retainProceduralHouseEditorResources(src, obj);
   // The saved transform is already relative to the ground.
   delete obj.userData.editorGrade;
   obj.userData.editorId = id;
@@ -1996,7 +1815,9 @@ function resolveDefaultRecord(entryId) {
   return null;
 }
 
-function applyState(state, changes = null) {
+function applyState(state, changes = null, { forceRebuild = false } = {}) {
+  editorGrades.invalidate();
+  roadLotRevision++;
   showBuildingMenu(false);
   fenceEditor.reset();
   // History already contains normalized snapshots. Imports and map switches
@@ -2019,11 +1840,12 @@ function applyState(state, changes = null) {
   // can use the same in-place terrain and road updates as the editor tools.
   const liveShape = changes && currentTerrain.authoredOnly && normalized.terrain.authoredOnly && !defaultOrder.length;
   if (!changes || changes.terrain) terrainPreviewActive = false;
-  if (!island || (shapeChanged && !liveShape)) {
+  if (forceRebuild || !island || (shapeChanged && !liveShape)) {
     changes = null;
     rebuildBaseWorld(normalized);
   } else {
     if (shapeChanged) {
+      heightSampling.invalidate();
       if (changes.terrain) {
         currentTerrain = normalized.terrain;
         padLand = padTerrain(normalized);
@@ -2088,7 +1910,7 @@ function applyState(state, changes = null) {
     if (!rec) { skipped++; continue; }
     if (rec.source !== "default") {
       rec.name = entry.name || rec.name;
-      rec.parentId = entry.parentId;
+      records.linkParent(rec, entry.parentId);
     }
     const massingChanged = rec.shopMassing?.width !== entry.shopMassing?.width || rec.shopMassing?.roof !== entry.shopMassing?.roof;
     if (massingChanged || entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
@@ -2118,7 +1940,7 @@ function applyState(state, changes = null) {
 
   // Validate parent links after replay so they can point to later entries or defaults.
   for (const rec of records.values()) {
-    if (rec.parentId && (!records.has(rec.parentId) || records.get(rec.parentId).deleted)) rec.parentId = null;
+    if (rec.parentId && (!records.has(rec.parentId) || records.get(rec.parentId).deleted)) records.linkParent(rec, null);
   }
 
   if (!changes || changes.ground) rebuildGround(normalized);
@@ -2152,8 +1974,16 @@ function deedPricingFingerprint(map) {
   return JSON.stringify((map.objects||[]).filter(o=>o.propertyPricing)
     .map(o=>[o.id,o.propertyPricing.cashPrice,o.propertyPricing.heatPrice]).sort((a,b)=>a[0].localeCompare(b[0])));
 }
-let pendingDraft = null;
+let pendingDraft = null, pendingConflictDraft = null;
 let hasUnsavedChanges = false;
+
+function setPendingMapDrafts(draft, conflict) {
+  pendingDraft = draft;
+  pendingConflictDraft = conflict;
+  mapAuthoring.setRecoveryPending(activeMapId, Boolean(conflict));
+  $("btnRestoreDraft").hidden = !draft;
+  $("btnRestoreConflictDraft").hidden = !conflict;
+}
 
 function showMapSaveState(message, color = "#ffd180") {
   const status = $("parkingSaveState");
@@ -2170,64 +2000,90 @@ function setDirty(flag) {
   btn.classList.toggle("dirty", hasUnsavedChanges);
   btn.classList.toggle("primary", !hasUnsavedChanges);
   clearTimeout(autoSaveTimer);
-  if (hasUnsavedChanges && $("chkAutoSave").checked) {
+  if (hasUnsavedChanges && $("chkAutoSave").checked && mapSession.canSave(activeMapId) && mapAuthoring.canAutoSave(activeMapId)) {
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), AUTO_SAVE_DELAY_MS);
   }
 }
 let autoSaveTimer = null;
 const AUTO_SAVE_DELAY_MS = 2500;
 
-function readStoredDraft(mapId) {
-  let draft = null;
-  try {
-    draft = JSON.parse(localStorage.getItem(mapAutosaveKey(mapId)) || "null");
-    if (!draft) {
-      draft = JSON.parse(localStorage.getItem(legacyAutosaveKey(mapId)) || "null");
-    }
-    if (!draft) {
-      const legacyMapId = Object.entries(LEGACY_MAP_IDS)
-        .find(([legacyId, currentId]) => legacyId !== "main" && currentId === mapId)?.[0];
-      if (legacyMapId) {
-        draft = JSON.parse(localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.${legacyMapId}`) || "null");
-      }
-    }
-  } catch {
-    draft = null;
-  }
-  return draft && Array.isArray(draft.objects) ? normalizeIslandMap(draft, mapId) : null;
-}
-
-function clearStoredDraft(mapId) {
-  try {
-    localStorage.removeItem(mapAutosaveKey(mapId));
-    localStorage.removeItem(legacyAutosaveKey(mapId));
-  } catch {}
-}
-
 async function loadMapForRegion(mapId) {
+  cancelEditorDrag();
   closeModelScale();
-  const fileMap = await fetchRegionMap(mapId);
-  savedDeedPricing.set(mapId,deedPricingFingerprint(fileMap));
-  const { applied } = applyState(fileMap);
-  const mapName = REGIONS_BY_ID[mapId]?.name;
-  document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
-  const fileJson = JSON.stringify(serializeState());
-  const draft = readStoredDraft(mapId);
-  pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
-  $("btnRestoreDraft").hidden = !pendingDraft;
-  setDirty(false);
-  return { source: "file", applied, hasDraft: Boolean(pendingDraft) };
+  parkingQuick?.close();
+  parkingMove?.cancel();
+  if (quickParkingOwner) cancelQuickParking();
+  // Commit the outgoing island's accepted paint before writing its draft.
+  // The incoming island must never inherit buffered samples or record refs.
+  brushInput.finish();
+  clearTimeout(autoSaveTimer);
+  if (mapSession.loadedMapId && hasUnsavedChanges) autosave(JSON.stringify(serializeState()));
+  diagnostics?.idle("loading");
+  showMapSaveState("Loading selected map…");
+  const previousMapId = activeMapId;
+  if (mapSession.loadedMapId) flushCameraSave();
+  const forceRebuild = !mapSession.loadedMapId || mapId !== previousMapId;
+  try {
+    let source;
+    const result = await mapSession.load(mapId, async id => {
+      source = await mapAuthoring.read(id, { readOnly: readOnlyMapPreview });
+      return source.map;
+    }, fileMap => {
+      // The selected ID changes only when its exact map can be applied.
+      // Until then the outgoing map remains the committed editing session.
+      activeMapId = mapId;
+      const { applied } = applyState(fileMap, null, { forceRebuild });
+      mapAuthoring.commitRead(mapId, source);
+      savedDeedPricing.set(mapId,deedPricingFingerprint(fileMap));
+      if (mapId !== previousMapId) restoreCameraPosition(mapId);
+      $("selMap").value = mapId;
+      try { localStorage.setItem(ACTIVE_MAP_KEY, mapId); } catch {}
+      const mapName = REGIONS_BY_ID[mapId]?.name;
+      document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
+      const fileJson = JSON.stringify(serializeState());
+      const conflictDraft = editorDrafts.readConflict(mapId);
+      if (conflictDraft) mapAuthoring.requireManualSave(mapId);
+      const draft = chooseOrdinaryRecoveryDraft(fileJson, conflictDraft,
+        mapAuthoring.latestAccepted(mapId), mapAuthoring.ordinaryDraft(mapId), editorDrafts.read(mapId));
+      const conflictJson = conflictDraft && JSON.stringify(conflictDraft);
+      setPendingMapDrafts(draft, conflictJson && conflictJson !== fileJson ? conflictDraft : null);
+      setDirty(false);
+      return { source: "file", applied, hasDraft: Boolean(pendingDraft || pendingConflictDraft) };
+    });
+    return result;
+  } catch (err) {
+    $("selMap").value = activeMapId;
+    if (mapSession.loadedMapId) setDirty(hasUnsavedChanges);
+    else showMapSaveState("Map loading failed · Reload before editing or saving", "#fca5a5");
+    reportEditorError(`Map load failed for ${mapId}: ${err.message}`);
+    return null;
+  }
 }
 
-let history = [];
-let historyIndex = -1;
+// While a different file is loading, only the island picker and reload
+// controls may act. This avoids edits/Save on a world labelled as another
+// island. Keep the picker available so the latest selection always wins.
+for (const type of ["pointerdown", "click", "input", "change", "keydown", "wheel"]) {
+  addEventListener(type, event => {
+    if ((!mapSession.loading && mapSession.loadedMapId) || event.target?.closest?.("#selMap, #btnReloadFile")) return;
+    if (event.cancelable) event.preventDefault();
+    event.stopImmediatePropagation();
+  }, { capture: true, passive: false });
+}
+
+const revisions = new EditorRevisions();
 function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = false } = {}) {
-  needsRender = true;
+  requestEditorDraw();
+  const state = serializeState();
+  const revision = revisions.prepare(state, terrainStroke);
+  if (!revision) return;
+  roadLotRevision++;
+  editorGrades.invalidate();
+  lastObjectProxyMask = null;
   view.requestShadowUpdate();
   pedPreview.invalidate();
-  const state = serializeState();
   updateStoryNotifications(state);
-  const changes = historyIndex < 0 ? null : historyChanges(JSON.parse(history[historyIndex].json), state);
+  const { changes } = revision;
   if (changes?.ground) syncParkingCars(state);
   if (!changes || changes.ground) {
     traffic.invalidate();
@@ -2235,28 +2091,22 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   } else {
     refreshPaintedFoliage(state, changes.ids, records, siteGround);
   }
-  history.length = historyIndex + 1;
-  history.push({ json: JSON.stringify(state), changes, terrainStroke });
-  if (history.length > 80) history.shift();
-  historyIndex = history.length - 1;
+  revisions.commit(revision);
   updateHistoryButtons();
   if (markDirty) {
     setDirty(true);
-    autosave(history[historyIndex].json);
+    autosave(revision.json());
   }
 }
 function stepHistory(direction) {
+  cancelEditorDrag();
   parkingQuick?.close();
   parkingMove?.cancel();
   if (quickParkingOwner) cancelQuickParking();
-  finishStroke();
-  finishFoliageStroke();
-  finishBeachPropStroke();
-  finishZoneStroke();
-  const next = historyIndex + direction;
-  if (next < 0 || next >= history.length) return;
-  const { changes, terrainStroke } = history[Math.max(historyIndex, next)];
-  const { json } = history[next];
+  brushInput.finish();
+  const step = revisions.step(direction);
+  if (!step) return;
+  const { changes, terrainStroke, json } = step;
   const state = JSON.parse(json);
   if (terrainStroke === "trimGrass" && !terrainPreviewActive && !changes.ids.size) {
     updateGrassCuts(state.terrain.grassCuts);
@@ -2264,7 +2114,7 @@ function stepHistory(direction) {
     clearSelection();
     currentTerrain = state.terrain;
     rebuildTerrainLive();
-    needsRender = true;
+    requestEditorDraw();
   } else if (terrainStroke === "sculpt" && !terrainPreviewActive && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
@@ -2273,16 +2123,17 @@ function stepHistory(direction) {
     rebuildRoadsLive();
     rebuildGround(state);
     refreshSculptResetButton();
-    needsRender = true;
+    requestEditorDraw();
   } else if (brushing && !trimGrassBrush && !sculptMode && !surfaceBrush && terrainStroke && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
     rebuildTerrainLive({ brushPreview: true });
-    needsRender = true;
+    requestEditorDraw();
   } else {
     applyState(state, changes);
   }
-  historyIndex = next;
+  if (!revisions.accept(step)) return;
+  lastObjectProxyMask = null;
   updateHistoryButtons();
   setDirty(true);
   autosave(json);
@@ -2291,95 +2142,43 @@ function stepHistory(direction) {
 function undo() { stepHistory(-1); }
 function redo() { stepHistory(1); }
 function updateHistoryButtons() {
-  $("btnUndo").disabled = historyIndex <= 0;
-  $("btnRedo").disabled = historyIndex >= history.length - 1;
+  $("btnUndo").disabled = !revisions.canUndo;
+  $("btnRedo").disabled = !revisions.canRedo;
 }
 function autosave(json) {
+  mapAuthoring.noteAccepted(activeMapId,json);
+  const automatic = mapAuthoring.canAutoSave(activeMapId);
+  if (!automatic && !pendingConflictDraft) {
+    editorDrafts.writeConflict(activeMapId,json);
+    showMapSaveState(editorMapAuthoringText("Map file changed on disk", editorLocale), "#fca5a5");
+    return;
+  }
+  if (pendingConflictDraft) mapAuthoring.preserveOrdinary(activeMapId,json);
   try {
-    localStorage.setItem(mapAutosaveKey(activeMapId), json);
-    showMapSaveState($("chkAutoSave").checked ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
+    editorDrafts.write(activeMapId, json);
+    showMapSaveState($("chkAutoSave").checked && automatic ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
   } catch {
     showMapSaveState("Draft unavailable · Save File to apply", "#fca5a5");
   }
 }
 
 // ---------- camera ----------
-const CAMERA_MIN_HALF_H = 1;
-const CAMERA_MAX_HALF_H = 600;
-const cam = { target: new THREE.Vector3(0, 0, 2), azimuth: 0.08, elevation: 0.72, halfH: 76 };
-
-// Camera persistence: debounce-save 500ms after the last orbit/pan/zoom change
-// (detected in the render loop, so every way of moving the camera counts),
-// and restore the saved position on page load / map switch.
-const CAMERA_SAVE_DELAY_MS = 500;
-let cameraSaveTimer = null;
-let lastSeenCameraJson = "";
-let lastSavedCameraJson = "";
-
-function cameraState() {
-  return {
-    x: cam.target.x, y: cam.target.y, z: cam.target.z,
-    azimuth: cam.azimuth, elevation: cam.elevation, halfH: cam.halfH,
-  };
-}
-function scheduleCameraSave() {
-  clearTimeout(cameraSaveTimer);
-  cameraSaveTimer = setTimeout(saveCameraPosition, CAMERA_SAVE_DELAY_MS);
-}
-function saveCameraPosition() {
-  cameraSaveTimer = null;
-  try {
-    const json = JSON.stringify(cameraState());
-    if (json === lastSavedCameraJson) return;
-    localStorage.setItem(cameraAutosaveKey(activeMapId), json);
-    lastSavedCameraJson = json;
-  } catch { /* storage full/blocked: camera restore is best-effort */ }
-}
+const cam = { target: new THREE.Vector3(), azimuth: 0, elevation: 0, halfH: 0 };
+applyEditorCameraPose(cam, DEFAULT_EDITOR_CAMERA);
+const cameraMemory = new EditorCameraMemory({ key: cameraAutosaveKey });
+function scheduleCameraSave() { cameraMemory.schedule(activeMapId, editorCameraPose(cam)); }
 function flushCameraSave() {
-  if (!cameraSaveTimer) return;
-  clearTimeout(cameraSaveTimer);
-  saveCameraPosition();
+  if (mapSession.loadedMapId === activeMapId) cameraMemory.flush(activeMapId, editorCameraPose(cam));
+  else cameraMemory.flush();
 }
-function restoreCameraPosition(mapId) {
-  clearTimeout(cameraSaveTimer);
-  cameraSaveTimer = null;
-  try {
-    const raw = localStorage.getItem(cameraAutosaveKey(mapId));
-    if (!raw) return false;
-    const s = JSON.parse(raw);
-    if (!s || typeof s !== "object") return false;
-    const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
-    cam.target.set(num(s.x, cam.target.x), num(s.y, cam.target.y), num(s.z, cam.target.z));
-    cam.azimuth = num(s.azimuth, cam.azimuth);
-    cam.elevation = THREE.MathUtils.clamp(num(s.elevation, cam.elevation), 0.25, 1.45);
-    cam.halfH = THREE.MathUtils.clamp(num(s.halfH, cam.halfH), CAMERA_MIN_HALF_H, CAMERA_MAX_HALF_H);
-    lastSavedCameraJson = JSON.stringify(cameraState());
-    lastSeenCameraJson = lastSavedCameraJson;
-    return true;
-  } catch { return false; }
-}
+function restoreCameraPosition(mapId) { applyEditorCameraPose(cam, cameraMemory.restore(mapId)); }
 addEventListener("pagehide", flushCameraSave);
 let lastShadowX = 1e9, lastShadowZ = 1e9;
 const MOTION_SETTLE_MS = 120;
 let wheelPreviewUntil = 0, dragPreviewUntil = 0, showingMotionPreview = false;
 const isCameraDrag = () => drag?.mode === "pan" || drag?.mode === "orbit";
 function updateCamera() {
-  const w = canvas.clientWidth || innerWidth;
-  const h = canvas.clientHeight || innerHeight;
-  const aspect = w / Math.max(1, h);
-  const c = view.camera;
-  c.left = -cam.halfH * aspect; c.right = cam.halfH * aspect;
-  c.top = cam.halfH; c.bottom = -cam.halfH;
-  c.updateProjectionMatrix();
-  const dist = 260;
-  c.position.set(
-    cam.target.x + dist * Math.cos(cam.elevation) * Math.sin(cam.azimuth),
-    cam.target.y + dist * Math.sin(cam.elevation),
-    cam.target.z + dist * Math.cos(cam.elevation) * Math.cos(cam.azimuth)
-  );
-  c.lookAt(cam.target);
-  // Road overlays are projected before the renderer updates the camera.
-  c.updateMatrixWorld();
+  projectEditorCamera(view.camera, cam, canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
 }
 function updateEditorShadows() {
   view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
@@ -2390,12 +2189,7 @@ function updateEditorShadows() {
     view.requestShadowUpdate();
   }
 }
-function setView(name) {
-  if (name === "overview") Object.assign(cam, { azimuth: 0.08, elevation: 0.72, halfH: 76 });
-  if (name === "iso") Object.assign(cam, { azimuth: Math.PI / 4, elevation: 0.72, halfH: 22 });
-  if (name === "top") Object.assign(cam, { azimuth: 0, elevation: 1.45, halfH: 42 });
-  if (name === "overview") cam.target.set(0, 0, 2);
-}
+function setView(name) { setEditorCameraView(cam, name); }
 
 // ---------- selection ----------
 const selection = new Set();
@@ -2419,9 +2213,7 @@ function clearActiveSelection() {
 }
 function lotIdsFor(rec) {
   if (!$("chkLot").checked || !rec.lotId) return [rec.id];
-  return [...records.values()]
-    .filter((r) => r.lotId === rec.lotId && !r.deleted)
-    .map((r) => r.id);
+  return records.lotMembers(rec.lotId).map(r => r.id);
 }
 function selectRecord(rec, { additive = false, lot = true } = {}) {
   if (editorMode === "foliage" && !isFoliageEditable(rec)) return;
@@ -2434,30 +2226,24 @@ function selectRecord(rec, { additive = false, lot = true } = {}) {
 function selectObjectsInScreenRect(rect, additive = true) {
   clearGroundPadSelection();
   if (!additive) selection.clear();
-  const p = new THREE.Vector3();
+  const p = new THREE.Vector3(), contains = screenRectProjector(canvas);
   for (const rec of records.values()) {
     if (rec.deleted || !rec.obj.visible || editorMode === "foliage" && !isFoliageEditable(rec)) continue;
-    p.set(rec.obj.position.x, rec.obj.position.y, rec.obj.position.z).project(view.camera);
-    const sx = (p.x + 1) * 0.5 * canvas.clientWidth + canvas.getBoundingClientRect().left;
-    const sy = (1 - p.y) * 0.5 * canvas.clientHeight + canvas.getBoundingClientRect().top;
-    if (p.z >= -1 && p.z <= 1 && sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
+    p.copy(rec.obj.position).project(view.camera);
+    if (contains(p, rect)) {
       for (const id of editorMode === "foliage" ? [rec.id] : lotIdsFor(rec)) selection.add(id);
     }
   }
   refreshSelectionUI();
 }
 function selectRoadVerticesInScreenRect(rect, additive = true) {
-  const bounds = canvas.getBoundingClientRect();
-  const q = new THREE.Vector3();
+  const q = new THREE.Vector3(), contains = screenRectProjector(canvas);
   const hits = [];
   for (const road of currentRoads.paths || []) {
     const pts = road.points || [];
     for (let i = 0; i < pts.length; i++) {
       q.set(pts[i][0], 0.48, pts[i][1]).project(view.camera);
-      if (q.z < -1 || q.z > 1) continue;
-      const sx = (q.x + 1) * 0.5 * canvas.clientWidth + bounds.left;
-      const sy = (1 - q.y) * 0.5 * canvas.clientHeight + bounds.top;
-      if (sx >= rect.left && sx <= rect.right && sy >= rect.top && sy <= rect.bottom) {
+      if (contains(q, rect)) {
         hits.push({ roadId: road.id, nodeIndex: i });
       }
     }
@@ -2466,19 +2252,7 @@ function selectRoadVerticesInScreenRect(rect, additive = true) {
 }
 // Selecting a building implicitly selects its child cars (home -> parking spot
 // -> car), so moving / rotating / scaling / deleting a home takes them along.
-function selectedRecords() {
-  const out = new Map();
-  for (const id of selection) {
-    const r = records.get(id);
-    if (r && !r.deleted) out.set(r.id, r);
-  }
-  for (const r of [...out.values()]) {
-    for (const c of records.values()) {
-      if (!c.deleted && c.parentId === r.id) out.set(c.id, c);
-    }
-  }
-  return [...out.values()];
-}
+function selectedRecords() { return records.selection(selection); }
 function selectionCenter() {
   const recs = selectedRecords();
   if (!recs.length) return null;
@@ -2567,7 +2341,7 @@ function setGizmoHover(axis) {
     for (const m of h.mats) m.color.set(axis === h.axis ? 0xffffff : h.color);
   }
   canvas.style.cursor = axis ? "grab" : "";
-  needsRender = true;
+  requestEditorDraw();
 }
 function updateGizmo() {
   const anchor = (editorMode === "objects" || editorMode === "foliage") && !placing && !foliageBrushing && !beachPropBrushing
@@ -2598,13 +2372,14 @@ function previewModelScale(percent) {
     copy.obj.scale.copy(copy.scale).multiplyScalar(ratio);
     // Keep ground and placement transforms serializable during a preview.
     copy.obj.userData.modelScale = copy.modelScale * ratio;
+    editorGrades.mark(records.get(copy.obj.userData.editorId));
   }
   $("modelScalePercent").value = String(percent);
   $("modelScaleApply").disabled = edit.scale === edit.start;
   $("modelScaleStatus").textContent = "Preview only until you apply.";
   updateSelectionBounds();
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
 }
 function closeModelScale(force = false) {
   if (!modelScaleEdit || (modelScaleEdit.saving && !force)) return false;
@@ -2619,11 +2394,12 @@ function closeModelScale(force = false) {
   for (const copy of edit.copies) {
     copy.obj.scale.copy(copy.scale);
     copy.obj.userData.modelScale = copy.modelScale;
+    editorGrades.mark(records.get(copy.obj.userData.editorId));
   }
   updateSelectionBounds();
   refreshInspectorValues();
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
   return true;
 }
 function setModelScaleBusy(busy) {
@@ -2701,18 +2477,13 @@ function hitModelScale(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   return raycaster.intersectObject(modelScaleCube).length > 0;
 }
-canvas.addEventListener("pointercancel", (e) => {
-  if (modelScaleDrag?.pointerId !== e.pointerId) return;
+function cancelModelScaleDrag(pointerId) {
+  if (!modelScaleDrag || pointerId != null && modelScaleDrag.pointerId !== pointerId) return false;
   const start = modelScaleDrag.percent;
   modelScaleDrag = null;
   previewModelScale(start);
-});
-window.addEventListener("blur", () => {
-  if (!modelScaleDrag) return;
-  const start = modelScaleDrag.percent;
-  modelScaleDrag = null;
-  previewModelScale(start);
-});
+  return true;
+}
 function pickGizmo(e) {
   if (!gizmo.visible) return null;
   gizmo.updateMatrixWorld(true);
@@ -2765,6 +2536,7 @@ function refreshPads(rec) {
 }
 
 function rebuildGround(state) {
+  editorGrades.invalidate();
   fenceEditor.reset();
   const ground = resolveMapGround(state);
   const reuse = ground && ground === siteGround;
@@ -2809,7 +2581,7 @@ function rebuildGround(state) {
     button.title = rec.name + " — " + issue.message;
     setStatus(button.title);
   };
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function refreshAllPads() {
@@ -2964,7 +2736,7 @@ function outlineProp(id) {
   propOutline.visible = !!id;
   propOutline.box.makeEmpty();
   for (const part of propParts.get(id) || []) propOutline.box.expandByObject(part);
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function clearPropSelection() {
@@ -3052,6 +2824,7 @@ function finishPropDrag(commit) {
   selectedProp = d.id;
   outlineProp(d.id);
   $("resetProp").hidden = false;
+  toolbarLayout.invalidate();
   positionBuildingTools();
 }
 
@@ -3063,9 +2836,6 @@ $("resetProp").onclick = () => {
   pushHistory({ refreshGround: false });
   refreshSelectionUI();
 };
-canvas.addEventListener("lostpointercapture", e => {
-  if (propDrag?.pointerId === e.pointerId) finishPropDrag(false);
-});
 canvas.addEventListener("pointerleave", () => {
   if (!propDrag && !buildingMenu.hidden) outlineProp(selectedProp);
 });
@@ -3083,6 +2853,7 @@ function showShopSignForm(open) {
   $("editShopSign").hidden = open;
   $("editShopSign").setAttribute("aria-expanded", String(open));
   $("shopSignText").setCustomValidity("");
+  toolbarLayout.invalidate();
   positionBuildingTools();
 }
 function syncShopSignControls(rec) {
@@ -3141,7 +2912,7 @@ function showBuildingMenu(open) {
   if (!open) {
     showShopSignForm(false);
     if (rec?.obj.parent && !editableBatches.has(rec.obj) && selectedRecipe(rec)) batchRecord(rec);
-    needsRender = true;
+    requestEditorDraw();
     return;
   }
   // Only the building being edited needs separate meshes for direct picking.
@@ -3174,9 +2945,11 @@ function showBuildingMenu(open) {
   }));
   syncQuickInterior();
   syncShopSignControls(rec);
+  toolbarLayout.invalidate();
   positionBuildingTools();
 }
 function refreshBuildingTools(rec, parkingTarget) {
+  toolbarLayout.invalidate();
   if (rec !== toolBuilding) showBuildingMenu(false);
   toolBuilding = rec;
   $("editBuilding").hidden = !rec;
@@ -3212,44 +2985,68 @@ function refreshBuildingTools(rec, parkingTarget) {
 }
 
 const toolPoint = new THREE.Vector3();
+const toolbarProjectionFrame=createEditorProjectionFrame();
+const toolbarLayout=createEditorToolbarLayout({
+  canvas,palette:$("palette"),right:$("right"),topbar:$("topbar"),toolbar:toolsBar,menu:buildingMenu,
+  onResize:()=>requestEditorDraw()
+});
+let toolbarStamp=null,toolbarBox=null,toolbarBounds=null,toolbarBoundsEpoch=null;
+const setToolbarStyle=(node,property,value)=>{if(node.style[property]!==value)node.style[property]=value;};
+function hideBuildingTools(){
+  if(!toolsBar.hidden)toolsBar.hidden=true;
+  toolbarStamp=null;
+}
 function positionBuildingTools() {
-  if (modelScaleEdit) { toolsBar.hidden = true; return; }
-  const anchor = toolBuilding || selectedParkingTarget();
-  const helper = anchor && helpers.find(h => h.obj === anchor.obj);
-  if (!helper || editorMode !== "objects" || placing || quickParkingOwner || parkingMove?.isDragging || parkingMove?.isCarrying) { toolsBar.hidden = true; return; }
-  // Use the upper-left projected corner of the oriented roof bounds.
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  let x, y, score = Infinity;
-  for (const a of [-1, 1]) for (const b of [-1, 1]) {
-    const p = toolPoint.set(a, 1, b).applyMatrix4(helper.box.matrix).project(view.camera);
-    const px = (1 + p.x) * w / 2, py = (1 - p.y) * h / 2;
-    left = Math.min(left, px); right = Math.max(right, px);
-    top = Math.min(top, py); bottom = Math.max(bottom, py);
-    if (px + py < score) { x = px; y = py; score = px + py; }
+  if(modelScaleEdit){hideBuildingTools();return;}
+  const anchor=toolBuilding||selectedParkingTarget();
+  const helper=anchor&&helpers.find(h=>h.obj===anchor.obj);
+  if(!helper||editorMode!=="objects"||placing||quickParkingOwner||parkingMove?.isDragging||parkingMove?.isCarrying){hideBuildingTools();return;}
+  const {width:w,height:h,minX,maxX,minY}=toolbarLayout.viewport();
+  const epoch=toolbarProjectionFrame.update(view.camera,w,h);
+  const menuOpen=!buildingMenu.hidden,pier=isPierParkingTarget(anchor);
+  const matrix=helper.box.matrix.elements;
+  const changed=toolbarBoundsEpoch!==epoch||!sameProjectionValues(toolbarBox,matrix);
+  const stamp=[epoch,toolbarLayout.revision,anchor.id,menuOpen,pier];
+  if(!changed&&sameProjectionValues(toolbarStamp,stamp))return;
+  toolbarStamp=stamp;
+  if(changed){
+    toolbarBoundsEpoch=epoch;toolbarBox=Array.from(matrix);
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    let x,y,score=Infinity;
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const p=toolPoint.set(a,1,b).applyMatrix4(helper.box.matrix).project(view.camera);
+      const px=(1+p.x)*w/2,py=(1-p.y)*h/2;
+      left=Math.min(left,px);right=Math.max(right,px);
+      top=Math.min(top,py);bottom=Math.max(bottom,py);
+      if(px+py<score){x=px;y=py;score=px+py;}
+    }
+    toolbarBounds={left,top,right,bottom,x,y};
   }
-  toolsBar.hidden = right < 0 || bottom < 0 || left > w || top > h;
-  if (toolsBar.hidden) return;
-  const minX = $("palette").offsetWidth + 6, maxX = w - $("right").offsetWidth - 6;
-  const minY = $("topbar").getBoundingClientRect().bottom + 5;
-  x = Math.max(minX, Math.min(maxX - toolsBar.offsetWidth, x + Math.min(42, (right - left) * .06)));
-  y = Math.max(minY, Math.min(h - 48, (isPierParkingTarget(anchor) ? top - 28 : y) - 42));
-  toolsBar.style.left = Math.round(x) + "px";
-  toolsBar.style.top = Math.round(y) + "px";
-  if (!buildingMenu.hidden) {
+  const {left,top,right,bottom}=toolbarBounds;
+  let {x,y}=toolbarBounds;
+  const hidden=right<0||bottom<0||left>w||top>h;
+  const wasHidden=toolsBar.hidden;
+  if(wasHidden!==hidden)toolsBar.hidden=hidden;
+  if(hidden)return;
+  x=Math.max(minX,Math.min(maxX-toolbarLayout.toolbarWidth(wasHidden),x+Math.min(42,(right-left)*.06)));
+  y=Math.max(minY,Math.min(h-48,(pier?top-28:y)-42));
+  setToolbarStyle(toolsBar,"left",Math.round(x)+"px");
+  setToolbarStyle(toolsBar,"top",Math.round(y)+"px");
+  if(menuOpen){
     // Prefer the open side of the lot. At close zoom use the side rail.
-    const spaceLeft = left - 18, spaceRight = w - right - 18;
-    const fitsLeft = spaceLeft >= 258, fitsRight = spaceRight >= 258;
-    const onRight = fitsLeft && fitsRight ? maxX - right >= left - minX : spaceRight >= spaceLeft;
-    const menuW = Math.max(174, Math.min(258, Math.floor(onRight ? spaceRight : spaceLeft)));
-    buildingMenu.style.width = menuW + "px";
-    $("buildingOptions").style.gridTemplateColumns = menuW < 245 ? "1fr" : "1fr 1fr";
-    const beside = onRight ? right + 12 : left - menuW - 12;
-    const menuX = Math.max(6, Math.min(w - menuW - 6, beside));
-    buildingMenu.style.left = Math.round(menuX - x) + "px";
-    buildingMenu.style.maxHeight = Math.max(100, h - minY - 12) + "px";
-    const menuY = Math.max(minY, Math.min(top, h - buildingMenu.offsetHeight - 10));
-    buildingMenu.style.top = Math.round(menuY - y) + "px";
+    const spaceLeft=left-18,spaceRight=w-right-18;
+    const fitsLeft=spaceLeft>=258,fitsRight=spaceRight>=258;
+    const onRight=fitsLeft&&fitsRight?maxX-right>=left-minX:spaceRight>=spaceLeft;
+    const menuW=Math.max(174,Math.min(258,Math.floor(onRight?spaceRight:spaceLeft)));
+    setToolbarStyle(buildingMenu,"width",menuW+"px");
+    setToolbarStyle($("buildingOptions"),"gridTemplateColumns",menuW<245?"1fr":"1fr 1fr");
+    const beside=onRight?right+12:left-menuW-12;
+    const menuX=Math.max(6,Math.min(w-menuW-6,beside));
+    setToolbarStyle(buildingMenu,"left",Math.round(menuX-x)+"px");
+    const maxH=Math.max(100,h-minY-12);
+    setToolbarStyle(buildingMenu,"maxHeight",maxH+"px");
+    const menuY=Math.max(minY,Math.min(top,h-toolbarLayout.menuHeight(menuW,maxH)-10));
+    setToolbarStyle(buildingMenu,"top",Math.round(menuY-y)+"px");
   }
 }
 
@@ -3492,7 +3289,7 @@ function refreshSelectionUI() {
     view.scene.add(box);
   }
   updateSelectionBounds();
-  needsRender = true;
+  requestEditorDraw();
   const recs = selectedRecords();
   $("transformWrap").hidden = !recs.length;
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
@@ -3548,16 +3345,16 @@ function refreshSelectionUI() {
       (primary.source !== "default" ? " · added by you" : "");
     syncTransformInputs(true);
   }
-  document.querySelectorAll("#objectList .item").forEach((el) => {
-    el.classList.toggle("selected", selection.has(el.dataset.id) || selectedGroundPad?.record?.id === el.dataset.id);
-  });
+  objectBrowser?.selectionChanged();
 }
-function updateSelectionBounds() {
+function updateSelectionBounds(parking = "always") {
+  let moved = false;
   gizmoGroupBounds.makeEmpty();
   for (const { obj, box, localMatrix } of helpers) {
     obj.updateWorldMatrix(true, false);
     selectionBoundsMatrix.multiplyMatrices(obj.matrixWorld, localMatrix);
     if (!box.matrix.equals(selectionBoundsMatrix)) {
+      moved = true;
       box.matrix.copy(selectionBoundsMatrix);
       box.matrixWorldNeedsUpdate = true;
     }
@@ -3574,7 +3371,7 @@ function updateSelectionBounds() {
   }
   updateGizmo();
   positionBuildingTools();
-  refreshParkingOverlay();
+  if (parking === "always" || moved) refreshParkingOverlay();
 }
 
 function syncTransformInputs(force = false) {
@@ -3590,51 +3387,32 @@ function syncTransformInputs(force = false) {
   set("inRot", Math.round(((deg % 360) + 360) % 360));
   set("inScale", p.scale.x.toFixed(2));
 }
-function refreshInspectorValues(force = false) {
+function refreshInspectorValues(force = false, moving = false) {
   const recs = selectedRecords();
-  refreshPadInspector(recs);
+  for (const rec of recs) editorGrades.mark(rec);
+  if (moving) {
+    // Keep physical pads current. Rebuild warnings, shoreline validation and
+    // form controls once the gesture has an authored final pose.
+    if (warningMesh) warningMesh.visible = false;
+    for (const rec of recs) if (rec.pads?.length) pendingPads.add(rec);
+  } else refreshPadInspector(recs);
   if (!recs.length) { updateGizmo(); return; }
   syncTransformInputs(force);
-  updateSelectionBounds();
+  updateSelectionBounds(moving ? "changed" : "always");
+  if (moving) requestEditorDraw();
 }
 
 // ---------- object list ----------
-const objectButtons = new WeakMap();
-function refreshList() {
-  const q = $("inSearch").value.trim().toLowerCase();
-  const cat = editorMode === "foliage" ? "" : $("selCategory").value;
-  const list = $("objectList");
-  const buttons = new Set();
-  for (const rec of records.values()) {
-    if (rec.deleted) continue;
-    if (editorMode === "foliage" && !isFoliageEditable(rec)) continue;
-    if (cat === "added" && rec.source === "default") continue;
-    if (cat && cat !== "added" && rec.category !== cat) continue;
-    if (q && !`${rec.name} ${rec.id}`.toLowerCase().includes(q)) continue;
-    let btn = objectButtons.get(rec);
-    if (!btn) {
-      btn = document.createElement("button");
-      btn.className = "item";
-      btn.dataset.id = rec.id;
-      btn.innerHTML = `<span></span><span>${CATEGORY_LABEL[rec.category] || rec.category}</span>`;
-      btn.addEventListener("click", (e) => selectRecord(rec, { additive: e.shiftKey, lot: false }));
-      btn.addEventListener("dblclick", () => { selectRecord(rec, { lot: false }); focusSelection(); });
-      objectButtons.set(rec, btn);
-    }
-    btn.classList.toggle("selected", selection.has(rec.id));
-    if (btn.firstChild.textContent !== rec.name) btn.firstChild.textContent = rec.name;
-    buttons.add(btn);
-  }
-  // Keep unchanged rows in place when a stroke adds or removes a few trees.
-  for (const child of [...list.children]) if (!buttons.has(child)) child.remove();
-  let next = list.firstElementChild;
-  for (const btn of buttons) {
-    if (btn === next) next = next.nextElementSibling;
-    else list.insertBefore(btn, next);
-  }
-  $("objectCount").textContent = buttons.size.toLocaleString();
-  if (!buttons.size) list.innerHTML = `<div style="font-size:13px;color:#a9bacd;padding:8px">No objects match.</div>`;
-}
+var objectBrowser=createEditorObjectBrowser({
+  list:$("objectList"),count:$("objectCount"),search:$("inSearch"),category:$("selCategory"),
+  readRecords:()=>records.values(),readMode:()=>editorMode,readScope:()=>activeMapId,isFoliageEditable:rec=>isFoliageEditable(rec),
+  recordLabel:rec=>rec.name,recordCategory:rec=>CATEGORY_LABEL[rec.category]||rec.category,
+  selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
+  onSelect:(rec,additive)=>selectRecord(rec,{additive,lot:false}),
+  onFocus:rec=>{selectRecord(rec,{lot:false});focusSelection();}
+});
+var roadListView,vertexListView,previousRoadListScope,previousVertexListScope;
+function refreshList(){objectBrowser.refresh();}
 
 // ---------- transforms on selection ----------
 function rotateSelection(deg) {
@@ -3901,6 +3679,8 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
   const discardTrialRecord = (rec) => {
     if (!rec) return;
     editableRoot.remove(rec.obj);
+    pendingPads.delete(rec);
+    disposeRecordBatch(rec.obj);
     records.delete(rec.id);
     if (groundSettings?.overrides?.some((o) => o.objectId === rec.id)) {
       groundSettings = { ...groundSettings, overrides: groundSettings.overrides.filter((o) => o.objectId !== rec.id) };
@@ -4028,7 +3808,7 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
         carRec.rec.obj.position.set(cx, carRec.rec.obj.position.y, cz);
         carRec.rec.obj.rotation.y = cRot;
         carRec.rec.original = snapshotTransform(carRec.rec.obj);
-        carRec.rec.parentId = rec.id;
+        records.linkParent(carRec.rec, rec.id);
         carsPlaced++;
       } else {
         dropRecord(carRec);
@@ -4068,6 +3848,8 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
 const roadPlotOverlay = new THREE.Group();
 roadPlotOverlay.name = "RoadPlotOverlay";
 view.scene.add(roadPlotOverlay);
+const roadLotPreview = new EditorRoadPlotOverlay(roadPlotOverlay);
+let roadLotRevision = 0;
 
 const drivewayExtensionLayer = new THREE.Group();
 drivewayExtensionLayer.name = "DrivewayExtensionLayer";
@@ -4081,7 +3863,7 @@ function rebuildDrivewayExtensions() {
     drivewayExtensionLayer.remove(child);
   }
   const roads = Array.isArray(currentRoads?.paths) ? currentRoads.paths : [];
-  if (!roads.length) { needsRender = true; return; }
+  if (!roads.length) { requestEditorDraw(); return; }
   const map = { terrain: currentTerrain };
   const tmp = new THREE.Vector3();
   const byMaterial = new Map();
@@ -4137,7 +3919,7 @@ function rebuildDrivewayExtensions() {
         let nx = ez / edgeLen, nz = -ex / edgeLen;
         if ((midX - cX) * nx + (midZ - cZ) * nz < 0) { nx = -nx; nz = -nz; }
         // Quick range gate before running ray intersections.
-        const frame = findNearestRoadFrame(midX, midZ, roads, { maxDist: 10 });
+        const frame = editorRoadFrame(midX, midZ, { maxDist: 10 });
         if (!frame) continue;
         // Only extend edges that actually face toward the road.
         if (nx * (-frame.px) + nz * (-frame.pz) < 0.45) continue;
@@ -4163,7 +3945,7 @@ function rebuildDrivewayExtensions() {
     mesh.userData.editorPadQuads = quads;
     drivewayExtensionLayer.add(mesh);
   }
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function computeSelectedRoadPlots(road = roadEditor.getSelectedRoad()) {
@@ -4192,69 +3974,23 @@ function computeSelectedRoadPlots(road = roadEditor.getSelectedRoad()) {
   });
 }
 
-function rebuildRoadPlotOverlay() {
-  while (roadPlotOverlay.children.length) {
-    const child = roadPlotOverlay.children[0];
-    child.geometry.dispose();
-    child.material.dispose();
-    roadPlotOverlay.remove(child);
+function rebuildRoadPlotOverlay(paused = editorPerformance.preset === "fast" && Boolean(roadEditor.draggingNode)) {
+  const summary = $("roadPlotSummary");
+  const counts = roadLotPreview.sync({
+    road: roadEditor.getSelectedRoad(), map: editorHeightMap(), revision: roadLotRevision,
+    recordVersion: records.version, resolve: computeSelectedRoadPlots,
+    enabled: editorMode === "roads" && Boolean($("chkRoadPlotPreview")?.checked) && editorPerformance.checked("roadPlots"),
+    paused: paused === true,
+  });
+  if (!summary) { requestEditorDraw(); return; }
+  summary.hidden = !counts;
+  if (counts) {
+    const reasons = Object.entries(counts.byReason || {}).filter(([, count]) => count > 0)
+      .map(([name, count]) => `${count} ${name}`).join(", ");
+    const text = `${counts.free} empty plot(s) · ${counts.blocked} blocked${reasons ? ` (${reasons})` : ""}`;
+    if (summary.textContent !== text) summary.textContent = text;
   }
-  const road = roadEditor.getSelectedRoad();
-  const show = Boolean($("chkRoadPlotPreview")?.checked) && editorMode === "roads" && Boolean(road);
-  const summaryEl = $("roadPlotSummary");
-  if (!show || !road) {
-    roadPlotOverlay.visible = false;
-    if (summaryEl) summaryEl.hidden = true;
-    needsRender = true;
-    return;
-  }
-  const { plots, counts } = computeSelectedRoadPlots(road);
-  const map = { terrain: currentTerrain };
-  const fillGroups = new Map();
-  const lineGroups = new Map();
-  const push = (m, color, v) => {
-    if (!m.has(color)) m.set(color, []);
-    m.get(color).push(...v);
-  };
-  for (const plot of plots) {
-    const color = plot.status === "free"
-      ? (plot.zoneId && ZONE_BY_ID[plot.zoneId]?.color ? ZONE_BY_ID[plot.zoneId].color : "#52e58c")
-      : "#ef5b5b";
-    const corners = plotCorners(plot, 0.25).map(([cx, cz]) => [cx, landHeight(cx, cz, map) + 0.22, cz]);
-    const [a, b, c, d] = corners;
-    if (plot.status === "free") {
-      push(fillGroups, color, [...a, ...b, ...c, ...a, ...c, ...d]);
-    }
-    push(lineGroups, color, [...a, ...b, ...b, ...c, ...c, ...d, ...d, ...a]);
-  }
-  for (const [color, verts] of fillGroups) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false,
-    }));
-    mesh.renderOrder = 950;
-    roadPlotOverlay.add(mesh);
-  }
-  for (const [color, verts] of lineGroups) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
-      color, transparent: true, opacity: 0.9, depthTest: false,
-    }));
-    lines.renderOrder = 960;
-    roadPlotOverlay.add(lines);
-  }
-  roadPlotOverlay.visible = true;
-  if (summaryEl) {
-    const reasons = Object.entries(counts.byReason || {})
-      .filter(([, n]) => n > 0)
-      .map(([k, n]) => `${n} ${k}`)
-      .join(", ");
-    summaryEl.textContent = `${counts.free} empty plot(s) · ${counts.blocked} blocked${reasons ? ` (${reasons})` : ""}`;
-    summaryEl.hidden = false;
-  }
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function populateRoadPlots() {
@@ -4274,6 +4010,8 @@ function populateRoadPlots() {
   const discardTrialRecord = (rec) => {
     if (!rec) return;
     editableRoot.remove(rec.obj);
+    pendingPads.delete(rec);
+    disposeRecordBatch(rec.obj);
     records.delete(rec.id);
     if (groundSettings?.overrides?.some((o) => o.objectId === rec.id)) {
       groundSettings = { ...groundSettings, overrides: groundSettings.overrides.filter((o) => o.objectId !== rec.id) };
@@ -4356,31 +4094,25 @@ const raycaster = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const terrainPickPlane = groundPlane.clone();
 const waterPlacementPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -OCEAN_SURFACE_Y);
-function pointerNDC(e) {
-  const rect = canvas.getBoundingClientRect();
+function pointerNDC(e, rect = canvas.getBoundingClientRect()) {
   return new THREE.Vector2(
     ((e.clientX - rect.left) / rect.width) * 2 - 1,
     -((e.clientY - rect.top) / rect.height) * 2 + 1
   );
 }
 let roadPointer = null;
-function groundPoint(e) {
-  raycaster.setFromCamera(pointerNDC(e), view.camera);
+function groundPoint(e, rect) {
+  raycaster.setFromCamera(pointerNDC(e, rect), view.camera);
   const p = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
   if (!hasTerrainGrade(currentTerrain)) return p;
-  const map = { terrain: currentTerrain }, plane = terrainPickPlane;
-  for (let i=0;i<4;i++) {
-    plane.constant = -landHeight(p.x,p.z,map);
-    if (!raycaster.ray.intersectPlane(plane,p)) return null;
-  }
-  return p;
+  return refineEditorGroundHit(raycaster.ray, terrainPickPlane, p, editorHeightMap());
 }
 function placementPoint(e) {
   if (placing?.surface === "road") {
     const p = groundPoint(e);
     if (!p) return null;
-    const map = { terrain: currentTerrain, roads: currentRoads };
+    const map = editorHeightMap();
     for (let i = 0; i < 4; i++) {
       terrainPickPlane.constant = -surfaceHeight(p.x, p.z, map);
       if (!raycaster.ray.intersectPlane(terrainPickPlane, p)) return null;
@@ -4445,8 +4177,8 @@ function pickObjectTarget(e) {
     return { record };
   }
   if (!hasPads) return null;
-  const p = groundPoint(e), map = { terrain: currentTerrain, roads: currentRoads };
-  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || isRoadPavement(p.x, p.z, map)) return null;
+  const p = groundPoint(e);
+  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || editorPavementTest()(p.x, p.z)) return null;
   const paint = paintedPadAt(currentTerrain.beachStrokes, p.x, p.z);
   return paint && { pad: true, paint, parts: [[paint.ring]], lift: 0.04,
     label: paint.stroke.surface === "asphalt" ? "Painted asphalt pad" : "Painted concrete pad" };
@@ -4619,14 +4351,14 @@ const storyEditor = createStoryEditor({
       cam.target.copy(across).multiplyScalar(center.x + right*cam.halfH/h)
         .addScaledVector(up, (center.y + (top-40)*cam.halfH/h) / tilt);
     }
-    needsRender = true;
+    requestEditorDraw();
   },
   write(id, point) {
     if (point) currentStoryAnchors = { ...currentStoryAnchors, [id]: point };
     else { currentStoryAnchors = { ...currentStoryAnchors }; delete currentStoryAnchors[id]; }
     pushHistory();
   },
-  status: setStatus, requestDraw: () => { needsRender = true; },
+  status: setStatus, requestDraw: () => { requestEditorDraw(); },
 });
 let foliageBrushing = false;
 let foliageBrushKind = null;
@@ -4668,7 +4400,7 @@ function paintFoliageAt(point, force = false) {
     const dx = point.x - start.x, dz = point.z - start.z, span2 = dx * dx + dz * dz;
     const minX = Math.min(start.x, point.x) - radius, maxX = Math.max(start.x, point.x) + radius;
     const minZ = Math.min(start.z, point.z) - radius, maxZ = Math.max(start.z, point.z) + radius;
-    for (const rec of foliageStroke.erasable) {
+    for (const rec of foliageStroke.erasable({ minX, maxX, minZ, maxZ })) {
       if (rec.deleted) continue;
       const p = rec.obj.position;
       if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ) continue;
@@ -4702,60 +4434,7 @@ function paintFoliageAt(point, force = false) {
   brushObjectsChanged = foliageStroke.changed = true;
 }
 
-function isBeachPoint(x, z) {
-  const terrain = currentTerrain;
-  if (terrain.beachStrokes?.length) {
-    const radiusAt = (px, pz, stroke) => {
-      const points = stroke.points || [];
-      if (!points.length) return false;
-      const flat = typeof points[0] === "number";
-      const count = flat ? Math.floor(points.length / 2) : points.length;
-      const getPt = (idx) => flat ? [points[idx * 2], points[idx * 2 + 1]] : points[idx];
-      let distance = Infinity;
-      for (let i = 0; i < count; i++) {
-        const a = getPt(i), b = getPt(Math.min(i + 1, count - 1));
-        const dx = b[0] - a[0], dz = b[1] - a[1];
-        const len2 = dx * dx + dz * dz;
-        const t = len2 ? THREE.MathUtils.clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / len2, 0, 1) : 0;
-        distance = Math.min(distance, Math.hypot(px - (a[0] + dx * t), pz - (a[1] + dz * t)));
-      }
-      return distance <= stroke.radius;
-    };
-    let beach;
-    for (const stroke of terrain.beachStrokes) {
-      // Original lawn tints sit under sand. The Land brush also clears the sand above them.
-      if (!stroke.blend && stroke.surface?.startsWith("turf-")) continue;
-      let inside = false;
-      if (stroke.shape === "polygon") {
-        const pts = stroke.points || [];
-        if (pts.length >= 6) {
-          const ring = [];
-          for (let i = 0; i < pts.length; i += 2) ring.push([pts[i], pts[i + 1]]);
-          inside = isPointInPolygon2D(x, z, ring);
-        }
-      } else {
-        inside = radiusAt(x, z, stroke);
-      }
-      if (!inside) continue;
-      beach = !stroke.erase && (!stroke.surface || stroke.surface === "sand" || stroke.surface === "wet-sand");
-    }
-    if (beach !== undefined) return beach;
-  }
-  const poly = terrain.polygon;
-  if (poly?.length >= 3 && terrain.beachWidths?.length === poly.length) {
-    let best = Infinity, width = 0;
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i], b = poly[(i + 1) % poly.length];
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const len2 = dx * dx + dz * dz;
-      const t = len2 ? THREE.MathUtils.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1) : 0;
-      const distance = Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t));
-      if (distance < best) { best = distance; width = terrain.beachWidths[i] + t * (terrain.beachWidths[(i + 1) % poly.length] - terrain.beachWidths[i]); }
-    }
-    if (best <= width) return true;
-  }
-  return false;
-}
+function isBeachPoint(x, z) { return editorBeachPoint(x, z, currentTerrain); }
 
 function finishFoliageStroke() {
   if (!foliageStroke) return;
@@ -4822,7 +4501,7 @@ function setFoliageBrush(kind) {
   if (kind && beachPropBrushing) setBeachPropBrush(false);
   foliageBrushKind = kind || null;
   foliageBrushing = Boolean(kind);
-  brushInput = null;
+  brushInput.clear();
   brushPreviewUntil = 0;
   for (const [tool, id] of Object.entries(foliageBrushButtons)) {
     $(id).classList.toggle("active", tool === kind);
@@ -4889,13 +4568,10 @@ function sizeBeachPropBrush() {
 }
 
 function rebuildRoadsLive() {
+  heightSampling.invalidate();
   if (!island?.rebuildRoads) return;
   clearRoadFoliage();
-  island.rebuildRoads({
-    regionId: activeMapId,
-    terrain: currentTerrain,
-    roads: currentRoads,
-  });
+  island.rebuildRoads(editorHeightMap());
 }
 
 function clearBuildingFoliage(recs = selectedRecords()) {
@@ -4925,11 +4601,12 @@ function clearBuildingFoliage(recs = selectedRecords()) {
   return cleared;
 }
 
-function clearRoadFoliage() {
+function clearRoadFoliage(candidates = records.values()) {
   let cleared = 0;
-  const onPavement = createRoadPavementTest({ terrain: currentTerrain, roads: currentRoads });
-  for (const rec of records.values()) {
+  let onPavement;
+  for (const rec of candidates) {
     if (rec.deleted || rec.category !== "foliage") continue;
+    onPavement ??= editorPavementTest();
     if (!onPavement(rec.obj.position.x, rec.obj.position.z, 0.35)) continue;
     rec.deleted = true;
     rec.obj.visible = false;
@@ -4944,17 +4621,14 @@ function clearRoadFoliage() {
 }
 
 function rebuildTerrainLive({ brushPreview = false } = {}) {
+  heightSampling.invalidate();
   if (!island?.rebuildTerrain) return;
   if (!brushPreview) {
     padLand = padTerrain({ terrain: currentTerrain });
     refreshAllPads();
     refreshPadInspector(selectedRecords());
   }
-  island.rebuildTerrain({
-    regionId: activeMapId,
-    terrain: currentTerrain,
-    roads: currentRoads,
-  }, { brushPreview });
+  island.rebuildTerrain(editorHeightMap(), { brushPreview });
   terrainPreviewActive = brushPreview;
 }
 
@@ -4981,9 +4655,20 @@ const terrainEditor = new TerrainEditorController({
       }
     }
     currentTerrain.polygon = poly;
+    heightSampling.invalidate();
     if (!poly.length) delete currentTerrain.beachWidths;
   },
   onTerrainLiveChange: () => rebuildTerrainLive(),
+  onTerrainDragPreview: () => {
+    terrainPreview.invalidate();
+    requestEditorDraw();
+  },
+  onTerrainDragCommit: () => rebuildTerrainLive(),
+  onTerrainDragCancel: () => {
+    heightSampling.invalidate();
+    terrainPreview.invalidate();
+    requestEditorDraw();
+  },
   onTerrainCommit: (msg) => {
     rebuildRoadsLive();
     pushHistory();
@@ -5000,11 +4685,23 @@ const roadEditor = new RoadEditorController({
   getRoads: () => {
     if (!Array.isArray(currentRoads.paths)) {
       currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
+      heightSampling.invalidate();
     }
     return currentRoads.paths;
   },
-  setRoads: (next) => { currentRoads.paths = next; },
+  setRoads: (next) => { currentRoads.paths = next; heightSampling.invalidate(); },
   onRoadsLiveChange: () => rebuildRoadsLive(),
+  onRoadDragPreview: () => {
+    heightSampling.invalidate();
+    roadPreview.invalidate();
+    requestEditorDraw();
+  },
+  onRoadDragCommit: () => rebuildRoadsLive(),
+  onRoadDragCancel: () => {
+    heightSampling.invalidate();
+    roadPreview.invalidate();
+    requestEditorDraw();
+  },
   onRoadsCommit: (msg) => {
     pushHistory();
     refreshRoadUI();
@@ -5361,11 +5058,11 @@ function paintPoint(p, shift, final = false) {
         stroke.bounds.minZ = Math.min(stroke.bounds.minZ, res.bounds.minZ);
         stroke.bounds.maxZ = Math.max(stroke.bounds.maxZ, res.bounds.maxZ);
       }
-      island.updateTerrainHeights({ regionId: activeMapId, terrain: currentTerrain, roads: currentRoads }, res.bounds);
+      sculptPreview.add(island, res.bounds);
       const h = landHeight(x, z, { terrain: currentTerrain });
       if (brushCursor) brushCursor.p.set(x, h, z);
       $("sculptHeightReadout").textContent = h.toFixed(2) + " m";
-      needsRender = true;
+      requestEditorDraw();
     }
     return;
   }
@@ -5382,16 +5079,25 @@ function updateGrassCuts(cuts) {
   else delete currentTerrain.grassCuts;
   island.updateGrassCuts({ regionId: activeMapId, terrain: currentTerrain, roads: currentRoads });
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
+}
+
+function flushSculptPreview() {
+  sculptPreview.flush(island, bounds => {
+    island.updateTerrainHeights(editorHeightMap(), bounds);
+    // Edited heights can change in place, with the same terrain/root identity.
+    terrainPreview.invalidate();
+  });
 }
 
 function finishStroke() {
   if (!stroke) return;
   flushBrushInput("terrain");
+  flushSculptPreview();
   const finished = stroke;
   const { segments } = finished;
   stroke = null;
-  needsRender = true;
+  requestEditorDraw();
   if (finished.sculpt) {
     if (!finished.changed) {
       setStatus("No terrain height changed here.");
@@ -5502,16 +5208,8 @@ function finishTerrainPreview() {
   rebuildRoadsLive();
   rebuildGround(serializeState());
 }
-function finishCapturedBrush(e) {
-  if (stroke?.pointerId === e.pointerId) finishStroke();
-  if (foliageStroke?.pointerId === e.pointerId) finishFoliageStroke();
-  if (beachPropStroke?.pointerId === e.pointerId) finishBeachPropStroke();
-  if (zoneStroke?.pointerId === e.pointerId) finishZoneStroke();
-}
-canvas.addEventListener("lostpointercapture", finishCapturedBrush);
-canvas.addEventListener("pointercancel", finishCapturedBrush);
 canvas.addEventListener("pointerleave", () => {
-  if (!activeStroke(brushInput?.kind)) brushInput = null;
+  if (!brushInput.painting) brushInput.clear();
   brushPreview.visible = false;
   brushCursor = null;
 });
@@ -5523,6 +5221,7 @@ let zoneStroke = null;
 const zoneOverlay = new THREE.Group();
 zoneOverlay.name = "ZoneOverlay";
 view.scene.add(zoneOverlay);
+const zoneOverlayTiles = new EditorZoneOverlay(zoneOverlay);
 const roadLabelLayer = $("roadLabels");
 const roadLabelAim = new THREE.Vector3();
 let roadLabelKey = "";
@@ -5553,18 +5252,9 @@ function updateRoadLabels(cameraChanged) {
     }
     roadLabelLayer.replaceChildren(...roadLabels.map(({ el }) => el));
   }
+  updateClosedRoadOverlay(cameraChanged);
   const rect = canvas.getBoundingClientRect();
-  const map = { terrain: currentTerrain, roads: currentRoads };
-  const closed = roadEditor.active ? roadEditor.closedPaths : null;
-  if (closed !== lastClosedPaths || cameraChanged) {
-    lastClosedPaths = closed;
-    const path = (closed ?? []).map(points => points.map(([x, z], i) => {
-      const p = roadLabelAim.set(x, surfaceHeight(x, z, map) + .3, z).project(view.camera);
-      return (i ? "L" : "M") + (rect.left + (p.x + 1) * rect.width / 2).toFixed(1) +
-        " " + (rect.top + (1 - p.y) * rect.height / 2).toFixed(1);
-    }).join("")).join("");
-    $("closedRoadPath").setAttribute("d", path);
-  }
+  const map = editorHeightMap();
   const occupied = [];
   for (const { el, samples } of roadLabels) {
     const candidates = [];
@@ -5590,43 +5280,26 @@ function updateRoadLabels(cameraChanged) {
   }
 }
 
+function updateClosedRoadOverlay(cameraChanged) {
+  const closed = roadEditor.active ? roadEditor.closedPaths : null;
+  if (closed !== lastClosedPaths || cameraChanged && closed) {
+    lastClosedPaths = closed;
+    const rect = canvas.getBoundingClientRect();
+    const map = editorHeightMap();
+    const path = (closed ?? []).map(points => points.map(([x, z], i) => {
+      const p = roadLabelAim.set(x, surfaceHeight(x, z, map) + .3, z).project(view.camera);
+      return (i ? "L" : "M") + (rect.left + (p.x + 1) * rect.width / 2).toFixed(1) +
+        " " + (rect.top + (1 - p.y) * rect.height / 2).toFixed(1);
+    }).join("")).join("");
+    $("closedRoadPath").setAttribute("d", path);
+  }
+}
+
 const zoneLabelLayer = $("zoneLabels");
 const zoneLabelAim = new THREE.Vector3();
 let zoneLabelsDirty = true;
 let zoneLabels = [];
 
-function zoneLabelAnchors(zones) {
-  const cell = zones.cell || 8;
-  const pending = new Map(Object.entries({...zones.cells, ...zones.protected}));
-  const anchors = [];
-  for (const [key, id] of pending) {
-    pending.delete(key);
-    const spec = ZONE_BY_ID[id];
-    if (!spec) continue;
-    // Cardinal neighbors form a single district; touching corners do not.
-    const region = [key.split(",").map(Number)];
-    let sumX = 0, sumZ = 0;
-    for (let i = 0; i < region.length; i++) {
-      const [x, z] = region[i];
-      sumX += x; sumZ += z;
-      for (const [nx, nz] of [[x - 1, z], [x + 1, z], [x, z - 1], [x, z + 1]]) {
-        const next = nx + "," + nz;
-        if (pending.get(next) !== id) continue;
-        pending.delete(next);
-        region.push([nx, nz]);
-      }
-    }
-    const centerX = sumX / region.length, centerZ = sumZ / region.length;
-    let best = region[0], distance = Infinity;
-    for (const point of region) {
-      const d = (point[0] - centerX) ** 2 + (point[1] - centerZ) ** 2;
-      if (d < distance) { best = point; distance = d; }
-    }
-    // A centroid can sit outside a concave district; anchor on a real cell.
-    anchors.push({ x: (best[0] + .5) * cell, z: (best[1] + .5) * cell, spec });
-  }
-  return anchors;
-}
 
 function updateZoneLabels() {
   if (zoneLabelLayer.hidden) return;
@@ -5655,43 +5328,18 @@ function updateZoneLabels() {
   }
 }
 
+function zoneOverlayVisible() { return editorMode === "zones" && $("chkZoneOverlay")?.checked !== false; }
+
 function rebuildZoneOverlay() {
-  while (zoneOverlay.children.length) {
-    const child=zoneOverlay.children[0];
-    child.geometry.dispose();child.material.dispose();zoneOverlay.remove(child);
-  }
-  const cell=currentZones.cell||8,byZone=new Map(),map={terrain:currentTerrain};
-  for(const [key,id] of Object.entries({...currentZones.cells,...currentZones.protected})){
-    if(!ZONE_BY_ID[id])continue;
-    if(!byZone.has(id))byZone.set(id,[]);
-    byZone.get(id).push(key);
-  }
-  for(const [id,keys] of byZone){
-    const spec=ZONE_BY_ID[id],pos=[],indices=[];
-    for(const key of keys){
-      const [cx,cz]=key.split(",").map(Number);
-      const margin=spec.mode==="reserved"?.22:.025;
-      const x0=cx*cell+margin,z0=cz*cell+margin,x1=(cx+1)*cell-margin,z1=(cz+1)*cell-margin;
-      const steps=hasTerrainGrade(currentTerrain)
-        ? Math.ceil(cell/2.4) : 1;
-      for(let l=0;l<steps;l++)for(let m=0;m<steps;m++){
-        const x=x0+(x1-x0)*l/steps,X=x0+(x1-x0)*(l+1)/steps;
-        const z=z0+(z1-z0)*m/steps,Z=z0+(z1-z0)*(m+1)/steps;
-        const base=pos.length/3;
-        for(const [a,b] of [[x,z],[x,Z],[X,z],[X,Z]])pos.push(a,landHeight(a,b,map)+.165,b);
-        indices.push(base,base+1,base+2,base+2,base+1,base+3);
-      }
-    }
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.setIndex(indices);
-    const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:spec.color,transparent:true,
-      opacity:spec.mode==="reserved"?.27:.47,depthWrite:false}));
-    mesh.renderOrder=900;zoneOverlay.add(mesh);
-  }
-  zoneOverlay.visible=editorMode === "zones" && $("chkZoneOverlay")?.checked!==false;
-  zoneLabelLayer.hidden = !zoneOverlay.visible;
+  const visible = zoneOverlayVisible();
+  zoneOverlayTiles.rebuild(currentZones, currentTerrain, visible);
+  zoneLabelLayer.hidden = !visible;
+  updateZoneStats();
+}
+
+function updateZoneStats() {
   zoneLabelsDirty = true;
-  needsRender = true;
+  requestEditorDraw();
   const shown=zoneCellCount(currentZones),protectedCount=protectedCellCount(currentZones);
   $("zoneCellCount").textContent=`${shown} district cells · ${protectedCount} protected`;
   const counts=Object.values(currentZones.cells??{}).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
@@ -5746,7 +5394,8 @@ function paintZoneAt(p, erase) {
   const changed = paintZoneCells(
     currentZones, p.x, p.z,
     $("zoneBrushRadius").valueAsNumber,
-    erase ? null : selectedZone
+    erase ? null : selectedZone,
+    key => (zoneStroke.changedKeys ??= new Set()).add(key)
   );
   if (changed) {
     zoneStroke.changed = zoneStroke.overlayDirty = true;
@@ -5755,10 +5404,11 @@ function paintZoneAt(p, erase) {
 
 function flushZoneBrushOverlay(now, force = false) {
   if (!zoneStroke?.overlayDirty || (!force && now < (zoneStroke.nextOverlayAt ?? 0))) return;
-  rebuildZoneOverlay();
-  zoneStroke.nextOverlayAt = now + 90;
+  zoneOverlayTiles.update(currentZones, currentTerrain, zoneStroke.changedKeys, zoneOverlayVisible());
+  zoneStroke.changedKeys.clear();
+  zoneStroke.nextOverlayAt = now + 45;
   zoneStroke.overlayDirty = false;
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function finishZoneStroke() {
@@ -5767,7 +5417,7 @@ function finishZoneStroke() {
   flushZoneBrushOverlay(performance.now(), true);
   const changed = zoneStroke.changed;
   zoneStroke = null;
-  if (changed) needsRender = true;
+  if (changed) updateZoneStats();
   brushPreviewUntil = 0;
   if (changed) {
     pushHistory({ refreshGround: false });
@@ -5931,7 +5581,10 @@ const poleEditor = (() => {
   let tool = "move"; // "move" | "addPole" | "addLamp" | "delete"
   let markers = [];
   let selected = null;
-  let dragging = null;
+  const markerMove = new EditorMarkerMove((marker, x, z) => {
+    marker.group.position.set(x, landHeight(x, z, { terrain: currentTerrain }) + 0.18, z);
+    requestEditorDraw();
+  });
 
   function ensureFurniture() {
     if (!currentFurniture || typeof currentFurniture !== "object") {
@@ -5983,6 +5636,7 @@ const poleEditor = (() => {
   }
 
   function clearMarkers() {
+    markerMove.cancel();
     while (group.children.length) group.remove(group.children[0]);
     markers = [];
   }
@@ -6016,11 +5670,12 @@ const poleEditor = (() => {
   function setActive(on) {
     active = !!on;
     group.visible = active;
-    if (!active) { selected = null; dragging = null; clearMarkers(); }
+    if (!active) { selected = null; clearMarkers(); }
     else rebuild();
   }
 
   function setTool(next) {
+    if (next !== tool) markerMove.cancel();
     tool = next;
     canvas.classList.toggle("placing", active && (tool === "addPole" || tool === "addLamp"));
     updateUI();
@@ -6039,6 +5694,7 @@ const poleEditor = (() => {
     if (island) island.rebuildRoads(readMapState());
     pushHistory();
     rebuild();
+    requestEditorDraw();
   }
 
   function deleteMarker(m) {
@@ -6147,68 +5803,64 @@ const poleEditor = (() => {
       if (m) deleteMarker(m);
       return;
     }
+    const old = selected && markers.find(item => item.kind === selected.kind && item.key === selected.key);
+    if (old) old.ring.material = old.kind === "pole" ? poleMat : lampMat;
+    selected = m ? { kind: m.kind, key: m.key, source: m.source } : null;
     if (m) {
-      selected = { kind: m.kind, key: m.key, source: m.source };
-      dragging = m;
-      canvas.setPointerCapture?.(e.pointerId);
-      rebuild();
+      m.ring.material = selMat;
+      if (markerMove.begin(e.pointerId, island, m, groundPoint(e))) canvas.setPointerCapture?.(e.pointerId);
       setStatus(`Selected ${m.kind === "pole" ? "utility pole" : "streetlight"} — drag to move or press Delete.`);
-    } else {
-      selected = null;
-      rebuild();
     }
+    updateUI();
+    requestEditorDraw();
   }
 
   function move(e) {
-    if (!dragging) return;
-    const pt = groundPoint(e);
-    if (!pt) return;
-    const x = Math.round(pt.x * 100) / 100;
-    const z = Math.round(pt.z * 100) / 100;
-    dragging.x = x;
-    dragging.z = z;
-    dragging.group.position.set(x, landHeight(x, z, { terrain: currentTerrain }) + 0.18, z);
+    if (markerMove.gesture?.pointerId !== e.pointerId) return;
+    markerMove.update(e.pointerId, island, groundPoint(e));
   }
 
   function up(e) {
-    if (!dragging) return;
-    const m = dragging;
-    dragging = null;
+    const result = markerMove.finish(e.pointerId, island);
+    if (!result) return;
+    const { marker: m, x, z } = result;
     const f = ensureFurniture();
     if (m.kind === "pole") {
       if (m.source === "added") {
         const p = f.addedPoles.find(item => item.id === m.key);
-        if (p) { p.x = m.x; p.z = m.z; }
+        if (p) { p.x = x; p.z = z; }
       } else {
-        f.movedPoles[m.key] = [m.x, m.z];
+        f.movedPoles[m.key] = [x, z];
       }
     } else {
       if (m.source === "added") {
         const l = f.addedLamps.find(item => item.id === m.key);
-        if (l) { l.x = m.x; l.z = m.z; }
+        if (l) { l.x = x; l.z = z; }
       } else {
-        f.movedLamps[m.key] = [m.x, m.z];
+        f.movedLamps[m.key] = [x, z];
       }
     }
     commitRebuild();
-    setStatus(`Moved ${m.kind === "pole" ? "utility pole" : "streetlight"} to (${m.x.toFixed(1)}, ${m.z.toFixed(1)}).`);
+    setStatus(`Moved ${m.kind === "pole" ? "utility pole" : "streetlight"} to (${x.toFixed(1)}, ${z.toFixed(1)}).`);
   }
 
-  return { setActive, setTool, rebuild, down, move, up, remove, resetEdits, autoClear };
+  return {
+    setActive, setTool, rebuild, down, move, up, remove, resetEdits, autoClear,
+    get dragging() { return markerMove.gesture; },
+    cancel: pointerId => markerMove.cancel(pointerId),
+  };
 })();
 
 function setEditorMode(mode) {
+  cancelEditorDrag();
   if (mode !== "objects") {
     if (parkingManager?.isPlacing) parkingManager.setPlaceMode(false);
     if (quickParkingOwner) cancelQuickParking();
     parkingMove?.cancel();
     parkingQuick?.close();
   }
-  finishStroke();
-  finishFoliageStroke();
-  finishBeachPropStroke();
-  finishZoneStroke();
-  brushInput = null;
+  brushInput.finish();
+  brushInput.clear();
   brushPreviewUntil = 0;
   if (editorMode === "roads") roadEditor.clearSelection();
   else clearSelection();
@@ -6317,8 +5969,9 @@ function setEditorMode(mode) {
   $("roadToolPanel").hidden = !isRoads;
   $("terrainToolPanel").hidden = !isTerrain;
   $("zoneToolPanel").hidden = !isZones;
+  if (isZones) $("chkZoneOverlay").checked = true;
   rebuildZoneOverlay();
-  if (isZones) { $("chkZoneOverlay").checked = true; rebuildZoneOverlay(); refreshZoneUI(); }
+  if (isZones) refreshZoneUI();
   $("assetPaletteWrap").hidden = !isObjects;
   $("foliageToolPanel").hidden = !isFoliage;
   $("terrainShapeWrap").hidden = !isTerrain;
@@ -6393,25 +6046,19 @@ function refreshTerrainUI() {
     $("btnInspDelVert").disabled = count <= 3;
   }
 
-  const list = $("vertexList");
-  list.innerHTML = "";
-  if (!poly) return;
-  for (let i = 0; i < poly.length; i++) {
-    const [vx, vz] = poly[i];
-    const btn = document.createElement("button");
-    btn.className = "item" + (i === idx ? " selected" : "");
-    btn.style.cssText = "display:flex;justify-content:space-between;width:100%;text-align:left;background:" +
-      (i === idx ? "#d96b27" : "transparent") + ";border:0;border-radius:5px;padding:7px 9px;font-size:13px;font-weight:" +
-      (i === idx ? "800" : "600") + ";color:" + (i === idx ? "#fff" : "#eef2f6");
-    btn.innerHTML = `<span>Vertex #${i + 1}</span><span style="opacity:.8;font-size:11px">${vx.toFixed(1)}, ${vz.toFixed(1)}</span>`;
-    btn.addEventListener("click", () => terrainEditor.selectVertex(i));
-    btn.addEventListener("dblclick", () => {
-      terrainEditor.selectVertex(i);
-      cam.target.set(vx, 0, vz);
-      cam.halfH = Math.min(cam.halfH, 32);
-    });
-    list.appendChild(btn);
-  }
+  vertexListView ??= createEditorWindowedList($("vertexList"),{
+    key:item=>item.index,label:item=>`Vertex #${item.index+1}`,
+    meta:item=>`${item.x.toFixed(1)}, ${item.z.toFixed(1)}`,
+    selected:item=>item.selected,
+    onClick:item=>terrainEditor.selectVertex(item.index),
+    onDoubleClick:item=>{
+      terrainEditor.selectVertex(item.index);
+      cam.target.set(item.x,0,item.z);
+      cam.halfH=Math.min(cam.halfH,32);
+    }
+  });
+  vertexListView.setItems((poly||[]).map(([x,z],index)=>({index,x,z,selected:index===idx})),{resetScroll:previousVertexListScope!==activeMapId});
+  previousVertexListScope=activeMapId;
 }
 
 function populateRoadSelects() {
@@ -6602,94 +6249,65 @@ function refreshRoadUI() {
     });
   }
 
-  const list = $("roadList");
   const roads = Array.isArray(currentRoads.paths) ? currentRoads.paths : [];
   $("roadListCount").textContent = roads.length.toLocaleString();
   rebuildRoadPlotOverlay();
-  list.innerHTML = "";
-  if (!roads.length) {
-    list.innerHTML = `<div style="font-size:13px;color:#a9bacd;padding:8px">No roads. Click Draw Road or Re-seed.</div>`;
-    return;
-  }
-  for (const r of roads) {
-    const spec = getRoadTypeSpec(r.type);
-    const btn = document.createElement("button");
-    btn.className = "item" + (r.id === roadEditor.selectedRoadId || roadEditor.selectedNodes.has(r.id) ? " selected" : "");
-    btn.innerHTML = `<span></span><span class="badge">${spec.shortLabel}</span>`;
-    btn.firstChild.textContent = r.name;
-    btn.addEventListener("click", () => {
-      roadEditor.setTool("select");
-      roadEditor.selectRoad(r.id, -1);
-    });
-    btn.addEventListener("dblclick", () => {
-      roadEditor.setTool("select");
-      roadEditor.selectRoad(r.id, -1);
-      if (r.points.length) {
-        const mid = r.points[Math.floor(r.points.length / 2)];
-        cam.target.set(mid[0], 0, mid[1]);
-        cam.halfH = Math.min(cam.halfH, 34);
+  roadListView ??= createEditorWindowedList($("roadList"),{
+    key:r=>r.id,label:r=>r.name,meta:r=>getRoadTypeSpec(r.type).shortLabel,badge:true,
+    selected:r=>r.id===roadEditor.selectedRoadId||roadEditor.selectedNodes.has(r.id),
+    onClick:r=>{roadEditor.setTool("select");roadEditor.selectRoad(r.id,-1);},
+    onDoubleClick:r=>{
+      roadEditor.setTool("select");roadEditor.selectRoad(r.id,-1);
+      if(r.points.length){
+        const mid=r.points[Math.floor(r.points.length/2)];
+        cam.target.set(mid[0],0,mid[1]);cam.halfH=Math.min(cam.halfH,34);
       }
-    });
-    list.appendChild(btn);
-  }
+    },
+    empty:"No roads. Click Draw Road or Re-seed."
+  });
+  roadListView.setItems(roads,{resetScroll:previousRoadListScope!==activeMapId});
+  previousRoadListScope=activeMapId;
 }
 
-// Pointer events may arrive faster than the renderer. Keep a few points to
-// retain corners in a fast stroke, but move the hover ring at most once a frame.
-let brushInput = null;
+// The queue owns sampling only. Each tool retains its exact authoring
+// semantics, stroke data, end sample, history commit and optional preview.
+const brushInput = new EditorBrushInput();
 let brushPreviewUntil = 0;
 let brushObjectsChanged = false;
-function activeStroke(kind) {
-  if (kind === "terrain") return stroke;
-  if (kind === "foliage") return foliageStroke;
-  if (kind === "beach-prop") return beachPropStroke;
-  if (kind === "zones") return zoneStroke;
-  return null;
-}
-function queueBrushInput(kind, e) {
-  if (brushInput?.kind !== kind) brushInput = { kind, samples: [] };
-  const samples = brushInput.samples;
-  const sample = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, shiftKey: e.shiftKey };
-  if (activeStroke(kind)?.pointerId !== e.pointerId) {
-    if (activeStroke(kind)) return;
-    samples.length = 0;
-  } else if (samples.length >= 8) {
-    brushInput.samples = samples.filter((_, i) => i % 2 === 0);
-  }
-  brushInput.samples.push(sample);
-}
-function flushBrushInput(onlyKind) {
-  if (!brushInput || (onlyKind && brushInput.kind !== onlyKind)) return;
-  const { kind, samples } = brushInput;
-  brushInput = null;
-  if (!samples.length || drag ||
-      (kind === "foliage" && !foliageBrushing) ||
-      (kind === "beach-prop" && !beachPropBrushing) ||
-      (kind === "terrain" && !brushing) ||
-      (kind === "zones" && editorMode !== "zones")) return;
-  const current = activeStroke(kind);
-  const lastInput = samples.at(-1);
-  const point = groundPoint(lastInput);
-  if (kind === "foliage") previewFoliageBrush(point);
-  else if (point && kind === "terrain") previewBrush(point, lastInput.shiftKey);
-  else if (point && kind === "zones") previewZoneBrush(point, lastInput.shiftKey);
-  if (current) {
-    for (const sample of samples) {
-      if (sample.pointerId !== current.pointerId) continue;
-      const p = sample === lastInput ? point : groundPoint(sample);
-      if (!p) continue;
-      if (kind === "foliage") paintFoliageAt(p);
-      else if (kind === "beach-prop") paintBeachPropAt(p);
-      else if (kind === "terrain") paintPoint(p, sample.shiftKey);
-      else paintZoneAt(p, sample.shiftKey);
-    }
-  }
-  if (kind === "terrain") {
-    if (sculptMode && current) brushPreviewUntil = performance.now() + 145;
-    return;
-  }
+const noteBrushDraw = () => {
   brushPreviewUntil = performance.now() + 145;
-  needsRender = true;
+  requestEditorDraw();
+};
+brushInput.register("terrain", {
+  active: () => brushing, stroke: () => stroke, finish: finishStroke,
+  preview: (point, sample) => { if (point) previewBrush(point, sample.shiftKey); },
+  apply: (point, sample) => paintPoint(point, sample.shiftKey),
+  after: active => { if (sculptMode && active) brushPreviewUntil = performance.now() + 145; },
+});
+brushInput.register("foliage", {
+  active: () => foliageBrushing, stroke: () => foliageStroke, finish: finishFoliageStroke,
+  preview: previewFoliageBrush, apply: point => paintFoliageAt(point),
+  after: noteBrushDraw,
+});
+brushInput.register("beach-prop", {
+  active: () => beachPropBrushing, stroke: () => beachPropStroke, finish: finishBeachPropStroke,
+  apply: point => paintBeachPropAt(point),
+  after: noteBrushDraw,
+});
+brushInput.register("zones", {
+  active: () => editorMode === "zones", stroke: () => zoneStroke, finish: finishZoneStroke,
+  preview: (point, sample) => { if (point) previewZoneBrush(point, sample.shiftKey); },
+  apply: (point, sample) => paintZoneAt(point, sample.shiftKey),
+  after: noteBrushDraw,
+});
+function queueBrushInput(kind, e) {
+  if (brushInput.queue(kind, e)) editorFrames?.request();
+}
+function flushBrushInput(kind) {
+  if (!brushInput.pending) return;
+  if (drag) { brushInput.clear(); return; }
+  const rect = canvas.getBoundingClientRect();
+  brushInput.drain(kind, sample => groundPoint(sample, rect));
 }
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -6701,6 +6319,9 @@ canvas.addEventListener("dblclick", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
+  if (!editorPointerMayStart(e.pointerId, drag, modelScaleDrag, propDrag, roadEditor.draggingNode,
+    terrainEditor.dragging, poleEditor.dragging, fenceEditor.dragging, parkingMove,
+    stroke, foliageStroke, beachPropStroke, zoneStroke)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -6709,7 +6330,7 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     return;
   }
-  brushInput = null;
+  brushInput.clear();
   canvas.focus({ preventScroll: true });
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
   if (quickParkingOwner && e.button === 0) { addQuickParkingAt(e); return; }
@@ -6734,7 +6355,7 @@ canvas.addEventListener("pointerdown", (e) => {
     if (!p || foliageStroke) return;
     foliageStroke = { pointerId: e.pointerId, changed: false, last: null,
       ...(foliageBrushKind === "erase"
-        ? { erasable: [...records.values()].filter(isBrushFoliage) }
+        ? { erasable: createFoliageEraseQuery([...records.values()].filter(isBrushFoliage)) }
         : { tryPlace: createFoliageClearance(roadFootprints, records.values(),
             obj => motionPreview.bounds(obj), isBrushFoliage) }),
     };
@@ -6754,11 +6375,11 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "zones") {
     if (e.button === 1) {
       e.preventDefault();
-      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
       return;
     }
     if (e.button === 2) {
-      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) {
@@ -6774,7 +6395,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "terrain") {
     if (e.button === 1) {
       e.preventDefault();
-      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
       return;
     }
     if (e.button === 2) {
@@ -6784,7 +6405,7 @@ canvas.addEventListener("pointerdown", (e) => {
         setStatus("Polygon paving cancelled.");
         return;
       }
-      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) {
@@ -6834,10 +6455,10 @@ canvas.addEventListener("pointerdown", (e) => {
 
   if (editorMode === "roads") {
     roadPointer = { clientX: e.clientX, clientY: e.clientY };
-    if (roadEditor.updatePickHover(null)) needsRender = true;
+    if (roadEditor.updatePickHover(null)) requestEditorDraw();
     if (e.button === 1) {
       e.preventDefault();
-      drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+      drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
       return;
     }
     if (e.button === 2 && roadEditor.tool === "cut") { cancelRoadCut(); return; }
@@ -6847,7 +6468,7 @@ canvas.addEventListener("pointerdown", (e) => {
       return;
     }
     if (e.button === 2) {
-      drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+      drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) {
@@ -6864,7 +6485,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (placing && e.button === 0) {
     const p = placementPoint(e);
     if (p) {
-      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const map = editorHeightMap();
       const { x, z, rotY } = assetPlacementPose(p, map);
       if (placing.surface === "water" && isOnLandOrBridge(x, z, 0, map)) {
         setStatus("Water props can only be placed in open water.");
@@ -6883,7 +6504,7 @@ canvas.addEventListener("pointerdown", (e) => {
           setStatus("Foliage cannot be placed in the ocean.");
           return;
         }
-        if (isRoadPavement(x, z, map)) {
+        if (editorPavementTest()(x, z)) {
           setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
           return;
         }
@@ -6937,11 +6558,11 @@ canvas.addEventListener("pointerdown", (e) => {
 
   if (e.button === 1) {
     e.preventDefault();
-    drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
+    drag = { mode: "pan", pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
     return;
   }
   if (e.button === 2) {
-    drag = { mode: "orbit", x: e.clientX, y: e.clientY };
+    drag = { mode: "orbit", pointerId: e.pointerId, x: e.clientX, y: e.clientY };
     return;
   }
   if (e.button !== 0) return;
@@ -6953,10 +6574,10 @@ canvas.addEventListener("pointerdown", (e) => {
     const anchor = gizmo.position.clone(); // pivot around the gizmo's visual bounds axis
     const center = anchor;
     drag = {
-      mode: "gizmo", axis: gizmoAxis, center, anchor, moved: false,
+      mode: "gizmo", pointerId: e.pointerId, axis: gizmoAxis, center, anchor, moved: false,
       startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, anchor, GIZMO_AXIS_DIR[gizmoAxis]),
       startAngle: gizmoAxis === "rot" ? gizmoRingAngle(e, anchor) : null,
-      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
+      starts: selectedRecords().map(captureEditorPose),
     };
     canvas.style.cursor = "grabbing";
     return;
@@ -6976,14 +6597,65 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     const p = groundPoint(e);
     drag = {
-      mode: "move", x: e.clientX, y: e.clientY, moved: false,
+      mode: "move", pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false,
       startGround: p, primaryId: rec.id,
-      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
+      starts: selectedRecords().map(captureEditorPose),
     };
   } else if (!e.shiftKey) clearSelection();
 }, { capture: true });
 
-canvas.addEventListener("pointermove", (e) => {
+function hasLiveEditorGesture() {
+  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || terrainEditor.dragging || poleEditor.dragging || fenceEditor.dragging || parkingMove?.isDragging ||
+    drag?.mode === "move" || drag?.mode === "gizmo");
+}
+
+function absolutePointerScope() {
+  if (modelScaleEdit) return modelScaleDrag;
+  if (parkingMove?.isDragging) return null;
+  if (propDrag) return propDrag;
+  if (drag) return ["gizmo", "move", "selectRect"].includes(drag.mode) ? drag : null;
+  if (editorMode === "roads" && roadEditor.draggingNode) return roadEditor.draggingNode;
+  if (editorMode === "terrain" && terrainEditor.dragging) return terrainEditor.dragging;
+  if (editorMode === "poles" && poleEditor.dragging) return poleEditor.dragging;
+  if (editorMode === "fences") return fenceEditor.dragging ?? fenceEditor;
+  return placingPreview;
+}
+
+function cancelEditorDrag(pointerId) {
+  pointerSamples.clear(pointerId);
+  const cancelledCoast = terrainEditor.cancelVertexDrag(pointerId);
+  const cancelledRoad = roadEditor.cancelNodeDrag(pointerId);
+  const cancelledPole = poleEditor.cancel(pointerId);
+  const cancelledFence = fenceEditor.cancelPress(pointerId);
+  const cancelledScale = cancelModelScaleDrag(pointerId);
+  let cancelled = cancelledRoad || cancelledCoast || cancelledPole || cancelledFence || cancelledScale;
+  if (propDrag && (pointerId == null || pointerId === propDrag.pointerId)) {
+    finishPropDrag(false);
+    cancelled = true;
+  }
+  const d = drag;
+  if (d && (pointerId == null || pointerId === d.pointerId)) {
+    drag = null;
+    if (d.mode === "move" || d.mode === "gizmo") {
+      for (const pose of d.starts) {
+        restoreEditorPose(pose);
+        editorGrades.mark(pose.rec);
+      }
+      refreshInspectorValues();
+    }
+    if (d.mode === "selectRect") $("selectionRect").style.display = "none";
+    cancelled = true;
+  }
+  if (cancelled) {
+    canvas.style.cursor = "";
+    dragPreviewUntil = 0;
+    requestEditorDraw();
+  }
+  return cancelled;
+}
+
+function applyEditorPointerMove(e) {
+  if (drag && drag.pointerId !== e.pointerId) return;
   if (modelScaleEdit) {
     if (modelScaleDrag?.pointerId === e.pointerId) {
       const movement = (e.clientX - modelScaleDrag.x) - (e.clientY - modelScaleDrag.y);
@@ -6992,7 +6664,7 @@ canvas.addEventListener("pointermove", (e) => {
       const hover = hitModelScale(e);
       canvas.style.cursor = hover ? "nwse-resize" : "";
       modelScaleMaterial.color.setHex(hover ? 0xffffff : 0x50e7ea);
-      needsRender = true;
+      requestEditorDraw();
     }
     return;
   }
@@ -7005,7 +6677,7 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   if (editorMode === "roads") roadPointer = { clientX: e.clientX, clientY: e.clientY };
-  if (editorMode === "fences" && !drag) { fenceEditor.move(e); return; }
+  if (editorMode === "fences" && !drag) { if (fenceEditor.move(e)) requestEditorDraw(); return; }
   if (editorMode === "poles" && !drag) { poleEditor.move(e); return; }
   if (!drag && editorMode === "foliage" && foliageBrushing) { queueBrushInput("foliage", e); return; }
   if (!drag && editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) { queueBrushInput("beach-prop", e); return; }
@@ -7013,18 +6685,20 @@ canvas.addEventListener("pointermove", (e) => {
   if (!drag && editorMode === "terrain" && brushing) { queueBrushInput("terrain", e); return; }
   if (editorMode === "terrain" && !drag) {
     const p = groundPoint(e);
-    if (p) terrainEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH });
+    if (p && terrainEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH })) {
+      requestEditorDraw();
+    }
     return;
   }
   if (editorMode === "roads" && !drag) {
     const p = groundPoint(e);
-    if (roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH })) needsRender = true;
+    if (roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH })) requestEditorDraw();
     return;
   }
   if (placing && placingPreview) {
     const p = placementPoint(e);
     if (p) {
-      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const map = editorHeightMap();
       applyAssetPlacementPreview(p, map);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
       const blocked = placing.surface === "road"
@@ -7035,7 +6709,7 @@ canvas.addEventListener("pointermove", (e) => {
         ? !canPlaceBeachProp(previewX, previewZ)
         : placing.category === "foliage" && (
           !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
-          isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
+          editorPavementTest()(previewX, previewZ) ||
           (isBeachPoint(previewX, previewZ) && !isPalmAsset(placing.type)));
       placingPreview.visible = !blocked;
       if (!blocked && (placing.category === "car" || placing.surface === "road"))
@@ -7075,12 +6749,10 @@ canvas.addEventListener("pointermove", (e) => {
       if (primaryStart && parseFloat($("selSnap").value) > 0) {
         delta = snapValue(primaryStart[drag.axis] + delta) - primaryStart[drag.axis];
       }
-      for (const s of drag.starts) {
-        s.rec.obj.position.copy(s.pos).addScaledVector(dir, delta);
-      }
+      for (const pose of drag.starts) applyEditorAxisPose(pose, dir, delta);
       if (delta) drag.moved = true;
     }
-    refreshInspectorValues();
+    refreshInspectorValues(false, true);
     return;
   }
   if (drag.mode === "selectRect") {
@@ -7106,10 +6778,9 @@ canvas.addEventListener("pointermove", (e) => {
   if (drag.mode === "pan") {
     if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
     const scale = (2 * cam.halfH) / Math.max(1, canvas.clientHeight) * 1.35;
-    const right = new THREE.Vector3(Math.cos(cam.azimuth), 0, -Math.sin(cam.azimuth));
-    const forward = new THREE.Vector3(-Math.sin(cam.azimuth), 0, -Math.cos(cam.azimuth));
-    cam.target.addScaledVector(right, -dx * scale);
-    cam.target.addScaledVector(forward, dy * scale);
+    const cosA = Math.cos(cam.azimuth), sinA = Math.sin(cam.azimuth);
+    cam.target.x += (-dx * cosA - dy * sinA) * scale;
+    cam.target.z += (dx * sinA - dy * cosA) * scale;
     drag.x = e.clientX; drag.y = e.clientY;
     return;
   }
@@ -7133,7 +6804,7 @@ canvas.addEventListener("pointermove", (e) => {
     if (alignRoad && primaryStart) {
       const targetX = primaryStart.x + deltaX;
       const targetZ = primaryStart.z + deltaZ;
-      const frame = findNearestRoadFrame(targetX, targetZ, currentRoads.paths, { maxDist: 26 });
+      const frame = editorRoadFrame(targetX, targetZ, { maxDist: 26 });
       if (frame) {
         const quarter = Math.PI / 2;
         const diff = Math.atan2(Math.sin(primaryEntry.rotY - frame.yaw), Math.cos(primaryEntry.rotY - frame.yaw));
@@ -7157,34 +6828,68 @@ canvas.addEventListener("pointermove", (e) => {
       } else {
         s.rec.obj.position.x = nx;
         s.rec.obj.position.z = nz;
-        if (alignRoad) s.rec.obj.rotation.y = s.rotY;
+        s.rec.obj.rotation.y = s.rotY;
       }
     }
-    refreshInspectorValues();
+    refreshInspectorValues(false, true);
   }
+}
+
+canvas.addEventListener("pointermove", (e) => {
+  if (mapSession.loading || !mapSession.loadedMapId) return;
+  const scope = absolutePointerScope();
+  if (scope) {
+    if (!pointerSamples.offer(scope, e)) return;
+    if (scope === drag) {
+      // A fast excursion that returns to its start still counts as a gesture.
+      if (drag.mode === "move" && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) drag.moved = true;
+      if (drag.mode === "selectRect" && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
+      e.stopPropagation();
+    }
+    editorFrames?.request();
+    return;
+  }
+  applyEditorPointerMove(e);
 }, { capture: true });
 
 canvas.addEventListener("pointerleave", () => {
+  if (!drag && placingPreview) pointerSamples.clear();
   roadPointer = null;
   if (placingPreview) placingPreview.visible = false;
   if (editorMode === "roads") { roadEditor.updatePickHover(null); roadEditor.showCutPreview(null); }
+  if (editorMode === "fences" && !fenceEditor.dragging) {
+    pointerSamples.clear();
+    if (fenceEditor.leave()) requestEditorDraw();
+  }
   if (!drag) setGizmoHover(null);
 });
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (mapSession.loading || !mapSession.loadedMapId) return;
   if (modelScaleEdit) {
-    if (modelScaleDrag?.pointerId === e.pointerId) modelScaleDrag = null;
+    if (modelScaleDrag?.pointerId === e.pointerId) {
+      pointerSamples.drain(modelScaleDrag, applyEditorPointerMove, e);
+      modelScaleDrag = null;
+    }
     return;
   }
   if (parkingMove?.finish(e)) return;
   if (propDrag?.pointerId === e.pointerId) {
-    moveBuildingProp(e);
+    pointerSamples.drain(propDrag, applyEditorPointerMove, e);
     finishPropDrag(true);
     return;
   }
-  if (editorMode === "fences" && e.button === 0) { fenceEditor.up(e); return; }
-  if (editorMode === "poles" && e.button === 0) { poleEditor.up(e); return; }
+  if (editorMode === "fences" && e.button === 0) {
+    pointerSamples.clear(e.pointerId);
+    fenceEditor.up(e); // Controller applies this exact release point.
+    return;
+  }
+  if (editorMode === "poles" && e.button === 0) {
+    pointerSamples.drain(poleEditor.dragging, applyEditorPointerMove, e);
+    poleEditor.up(e);
+    return;
+  }
   if (beachPropStroke?.pointerId === e.pointerId) {
     flushBrushInput("beach-prop");
     const p = groundPoint(e);
@@ -7213,13 +6918,18 @@ canvas.addEventListener("pointerup", (e) => {
     finishZoneStroke();
     return;
   }
-  if (editorMode === "terrain" && terrainEditor.handlePointerUp()) {
-    return;
+  if (editorMode === "terrain" && terrainEditor.dragging) {
+    pointerSamples.drain(terrainEditor.dragging, applyEditorPointerMove, e);
+    if (terrainEditor.handlePointerUp(e.pointerId)) return;
   }
-  if (editorMode === "roads" && roadEditor.handlePointerUp()) {
-    return;
+  if (editorMode === "roads" && roadEditor.draggingNode) {
+    pointerSamples.drain(roadEditor.draggingNode, applyEditorPointerMove, e);
+    if (roadEditor.handlePointerUp(e.pointerId)) return;
   }
-  if (!drag) return;
+  if (!drag || drag.pointerId !== e.pointerId) return;
+  if (drag.mode === "move" || drag.mode === "gizmo" || drag.mode === "selectRect") {
+    pointerSamples.drain(drag, applyEditorPointerMove, e);
+  }
   if (drag.mode === "selectRect") {
     const rect = { left: Math.min(drag.startX, e.clientX), right: Math.max(drag.startX, e.clientX), top: Math.min(drag.startY, e.clientY), bottom: Math.max(drag.startY, e.clientY) };
     $("selectionRect").style.display = "none";
@@ -7235,34 +6945,36 @@ canvas.addEventListener("pointerup", (e) => {
     drag = null;
     return;
   }
-  if (drag.mode === "move" && drag.moved) {
-    clearRoadFoliage();
-    const removedFoliage = clearBuildingFoliage();
-    rebuildDrivewayExtensions();
-    pushHistory();
-    const p = selectedRecords()[0];
-    if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}${removedFoliage ? ` (deleted ${removedFoliage} foliage)` : ""}. Click Save File to update the game map.`);
-  }
-  if (drag.mode === "gizmo") {
-    canvas.style.cursor = "";
-    if (drag.moved) {
-      clearRoadFoliage();
-      const removedFoliage = clearBuildingFoliage();
-      rebuildDrivewayExtensions();
+  if (drag.mode === "move" || drag.mode === "gizmo") {
+    if (drag.mode === "gizmo") canvas.style.cursor = "";
+    // Gesture intent and authored changes differ: returning to the exact
+    // starting pose doesn't touch history or grow a cleanup footprint.
+    const changed = drag.moved ? changedEditorRecords(drag.starts, { vertical: drag.axis === "y" }) : [];
+    refreshInspectorValues();
+    if (changed.length) {
+      // Moving a car, prop, or house never sweeps unrelated trees along all
+      // streets. Full pavement cleanup belongs to a committed road edit.
+      const roadFoliage = clearRoadFoliage(changed);
+      const removedFoliage = roadFoliage + clearBuildingFoliage(changed);
+      // When the changed records affect ground, pushHistory rebuilds the
+      // driveway layer from the resulting site once, not twice.
       pushHistory();
-      const p = selectedRecords()[0];
+      const first = selectedRecords()[0];
       const suffix = removedFoliage ? ` (deleted ${removedFoliage} foliage)` : "";
-      if (p) setStatus(drag.axis === "rot"
+      if (first) setStatus(drag.axis === "rot"
         ? `Rotated to ${$("inRot").value}°${suffix}. Click Save File to update the game map.`
-        : `Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.y.toFixed(1)}, ${p.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`);
+        : drag.mode === "move"
+          ? `Moved to ${first.obj.position.x.toFixed(1)}, ${first.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`
+          : `Moved to ${first.obj.position.x.toFixed(1)}, ${first.obj.position.y.toFixed(1)}, ${first.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`);
+      else if (roadFoliage) setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
     }
   }
   drag = null;
+  requestEditorDraw();
 }, { capture: true });
 
-// A release can emit a delayed lostpointercapture for the same mouse. Cancel
-// only on actual pointer cancellation or if the release happens off the canvas.
-canvas.addEventListener("pointercancel", e => parkingMove?.pointerLost(e.pointerId));
+// A parked spot can be carried without an owning pointer. Off-canvas
+// release only cancels an active pointer-owned move.
 window.addEventListener("pointerup", e => {
   if (e.target !== canvas) parkingMove?.pointerLost(e.pointerId);
 }, true);
@@ -7330,6 +7042,7 @@ function clearPlacingPreview() {
     for (const mat of Array.isArray(node.material) ? node.material : [node.material]) mat?.dispose?.();
   });
   view.scene.remove(placingPreview);
+  disposeRecordBatch(placingPreview);
   placingPreview = null;
   previewPads = [];
 }
@@ -7370,7 +7083,7 @@ function refreshPlacingPreview(at) {
   const firstSeed = activeMapId === "vice-key-1" && placing.makeColorVariant ? 2 : 1;
   placingPreviewSeed = placing.storySite?.seed ?? (Math.floor(Math.random() * 100000) + firstSeed);
   const created = createAssetObject(placing.type, placingPreviewSeed, undefined, undefined, undefined, undefined,
-    { regionId: activeMapId, stableId: nextObjectId("added", addedAssetSuffix(placing.type)).id });
+    { regionId: activeMapId, stableId: nextObjectId("added", addedAssetSuffix(placing.type)).id, trackEditorResources: true });
   if (!created) return;
   placingPreview = created.obj;
   applyAssetWaterline(placingPreview, placing.type);
@@ -7397,7 +7110,7 @@ function refreshPlacingPreview(at) {
   if (anchor) {
     applyAssetPlacementPreview(anchor, { regionId: activeMapId, terrain: currentTerrain });
     placingPreview.visible = true;
-    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, { terrain: currentTerrain, roads: currentRoads });
+    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, editorHeightMap());
   } else {
     placingPreview.visible = false;
   }
@@ -7405,6 +7118,7 @@ function refreshPlacingPreview(at) {
   if (anchor && (previewPads.length || placingPreview.userData.fitFoundation)) fitPreviewPads();
 }
 
+var assetBrowser;
 function setPlacing(def, btn) {
   if (def && quickParkingOwner) cancelQuickParking();
   if (def) { parkingMove?.cancel(); parkingQuick?.close(); }
@@ -7416,7 +7130,7 @@ function setPlacing(def, btn) {
   updateGizmo();
   refreshParkingOverlay();
   canvas.classList.toggle("placing", !!def || foliageBrushing || beachPropBrushing);
-  document.querySelectorAll("#paletteBody button, #foliagePaletteBody button").forEach((b) => b.classList.toggle("active", b === btn && !!def));
+  assetBrowser?.setActiveButton(def?btn:null);
   if (def) setStatus(PIER_PRESETS[def.type]
     ? `Placing: ${def.label}. Snaps to shore. Q/E adjusts the angle, Esc cancels.`
     : def.surface === "water"
@@ -7435,99 +7149,19 @@ $("btnBeachPropBrush").addEventListener("click", () => setBeachPropBrush(!beachP
 $("beachPropBrushRadius").addEventListener("input", sizeBeachPropBrush);
 sizeFoliageBrush();
 sizeBeachPropBrush();
-const assetPaletteGroups = [];
-function addAssetPaletteGroup(body, name, items, open = false, shelf = "", aliases = "") {
-  if (!items.length) return;
-  const details = document.createElement("details");
-  details.open = open;
-  const summary = document.createElement("summary");
-  summary.textContent = name;
-  if (shelf) {
-    details.className = "editor-fold";
-    details.dataset.tone = shelf;
-    summary.dataset.icon = ASSET_SHELVES.find(([key]) => key === shelf)[2];
-  }
-  const count = document.createElement("span");
-  count.className = "editor-count";
-  count.textContent = items.length;
-  summary.append(count);
-  const grid = document.createElement("div");
-  grid.className = "grid";
-  const buttons = [];
-  for (const item of items) {
-    const btn = document.createElement("button");
-    btn.textContent = item.label;
-    btn.title = `Place: ${item.label}`;
-    btn.dataset.search = `${item.label} ${item.type} ${name} ${aliases}`.toLowerCase();
-    btn.addEventListener("click", () => setPlacing(placing === item ? null : item, btn));
-    grid.appendChild(btn);
-    buttons.push(btn);
-  }
-  details.append(summary, grid);
-  body.appendChild(details);
-  if (body.id === "paletteBody") assetPaletteGroups.push({ details, buttons, count, shelf, wasOpen: open });
-}
-const allFoliageAssets = ASSETS.flatMap(({ items }) => items).filter(isFoliagePaletteAsset);
-addAssetPaletteGroup($("foliagePaletteBody"), "Palms",
-  allFoliageAssets.filter(({ type }) => palmBrushTypes.includes(type)), true);
-addAssetPaletteGroup($("foliagePaletteBody"), "Other trees, plants and hedges",
-  allFoliageAssets.filter(({ type }) => !isPalmAsset(type)), true);
-const shelfOrder = new Map(ASSET_SHELVES.map(([key], index) => [key, index]));
-const groupedAssets = groupEditorAssets(ASSET_PALETTE).sort((a, b) => shelfOrder.get(a.shelf) - shelfOrder.get(b.shelf));
-for (const { shelf, label, search, items } of groupedAssets) {
-  addAssetPaletteGroup($("paletteBody"), label,
-    items.filter(item => !isFoliagePaletteAsset(item)), false, shelf, search);
-}
-let activeShelf = "all";
-let wasSearchingAssets = false;
-for (const [key, label, icon] of ASSET_SHELVES) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = label;
-  button.dataset.shelf = key;
-  button.dataset.tone = key;
-  button.dataset.icon = icon;
-  button.setAttribute("aria-pressed", String(key === activeShelf));
-  button.addEventListener("click", () => {
-    activeShelf = key;
-    for (const sibling of $("assetShelves").children) sibling.setAttribute("aria-pressed", String(sibling === button));
-    filterAssetPalette();
-    $("palette").scrollTop = 0;
-  });
-  $("assetShelves").append(button);
-}
-
-function filterAssetPalette() {
-  const terms = $("assetSearch").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const searching = terms.length > 0;
-  let matches = 0;
-  for (const group of assetPaletteGroups) {
-    const { details, buttons, count, shelf } = group;
-    let groupMatches = 0;
-    for (const btn of buttons) {
-      const match = !searching || terms.every(term => btn.dataset.search.includes(term));
-      btn.hidden = !match;
-      if (match) groupMatches++;
-    }
-    if (searching && !wasSearchingAssets) group.wasOpen = details.open;
-    if (searching) details.open = groupMatches > 0;
-    else if (wasSearchingAssets) details.open = group.wasOpen;
-    details.hidden = (activeShelf !== "all" && shelf !== activeShelf) || groupMatches === 0;
-    count.textContent = groupMatches;
-    if (!details.hidden) matches += groupMatches;
-  }
-  wasSearchingAssets = searching;
-  $("assetMatches").textContent = matches.toLocaleString() + (matches === 1 ? " asset" : " assets");
-  $("paletteNoResults").hidden = matches > 0;
-}
-filterAssetPalette();
-$("assetSearch").addEventListener("input", filterAssetPalette);
-$("assetSearch").addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && e.currentTarget.value) {
-    e.currentTarget.value = "";
-    filterAssetPalette();
-    e.stopPropagation();
-  }
+const allFoliageAssets=ASSETS.flatMap(({items})=>items).filter(isFoliagePaletteAsset);
+const shelfOrder=new Map(ASSET_SHELVES.map(([key],index)=>[key,index]));
+const groupedAssets=groupEditorAssets(ASSET_PALETTE).sort((a,b)=>shelfOrder.get(a.shelf)-shelfOrder.get(b.shelf));
+assetBrowser=createEditorAssetBrowser({
+  palette:$("paletteBody"),foliagePalette:$("foliagePaletteBody"),shelvesRoot:$("assetShelves"),
+  searchInput:$("assetSearch"),resultsLabel:$("assetMatches"),emptyLabel:$("paletteNoResults"),scroll:$("palette"),
+  shelves:ASSET_SHELVES,
+  groups:groupedAssets.map(group=>({...group,items:group.items.filter(item=>!isFoliagePaletteAsset(item))})),
+  foliageGroups:[
+    {label:"Palms",items:allFoliageAssets.filter(({type})=>palmBrushTypes.includes(type)),open:true},
+    {label:"Other trees, plants and hedges",items:allFoliageAssets.filter(({type})=>!isPalmAsset(type)),open:true},
+  ],
+  onChoose:(item,btn)=>setPlacing(placing===item?null:item,btn),
 });
 
 // ---------- toolbar / terrain / inspector wiring ----------
@@ -7541,29 +7175,50 @@ $("selMap").replaceChildren(...MAPS.map((map) => {
 
 $("selMap").addEventListener("change", async (e) => {
   const mapId = e.currentTarget.value;
-  if (!REGIONS_BY_ID[mapId] || mapId === activeMapId) return;
-  flushCameraSave(); // persist any pending camera move for the outgoing map
-  activeMapId = mapId;
-  restoreCameraPosition(activeMapId);
-  try { localStorage.setItem(ACTIVE_MAP_KEY, activeMapId); } catch {}
-  const { applied, hasDraft } = await loadMapForRegion(activeMapId);
-  history = [];
-  historyIndex = -1;
+  if (!REGIONS_BY_ID[mapId] || (mapId === activeMapId && !mapSession.loading)) return;
+  finishKeyboardRotation();
+  keysDown.clear();
+  finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke();
+  if (mapId === activeMapId && mapSession.loadedMapId === activeMapId) {
+    mapSession.cancelLoad();
+    setDirty(hasUnsavedChanges);
+    setStatus("Kept current map.");
+    return;
+  }
+  const result = await loadMapForRegion(mapId);
+  if (!result) return;
+  const { applied, hasDraft } = result;
+  revisions.reset();
   pushHistory({ markDirty: false });
   const map = REGIONS_BY_ID[activeMapId];
   setStatus(
     `${map.name} loaded from data/island-maps/${activeMapId}.json (${applied} override(s)).` +
-    (hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
+    (pendingConflictDraft
+      ? " " + editorMapAuthoringText("Disk version loaded. Your conflict draft is available. Review it before using Save File.", editorLocale)
+      : hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
   );
 });
 
 $("btnRestoreDraft").addEventListener("click", () => {
   if (!pendingDraft) return;
   const { applied } = applyState(pendingDraft);
-  pendingDraft = null;
-  $("btnRestoreDraft").hidden = true;
+  setPendingMapDrafts(null,pendingConflictDraft);
   pushHistory();
   setStatus(`Restored browser draft (${applied} edit(s)). Click Save File to write it to data/island-maps/${activeMapId}.json.`);
+});
+
+$("btnRestoreConflictDraft").addEventListener("click", () => {
+  if (!pendingConflictDraft) return;
+  const keepOrdinary = hasUnsavedChanges && revisions.currentJson();
+  if (keepOrdinary) {
+    mapAuthoring.preserveOrdinary(activeMapId,keepOrdinary);
+    try { editorDrafts.write(activeMapId,keepOrdinary); } catch {}
+  }
+  applyState(pendingConflictDraft);
+  mapAuthoring.requireManualSave(activeMapId);
+  setPendingMapDrafts(keepOrdinary ? JSON.parse(keepOrdinary) : pendingDraft,null);
+  pushHistory();
+  setStatus(editorMapAuthoringText("Conflict draft restored. Review it before using Save File.", editorLocale));
 });
 
 $("btnApplyTerrain").addEventListener("click", () => {
@@ -7752,7 +7407,7 @@ $("inRoadPlanterDensity").addEventListener("input", (e) => {
   if (!road) return;
   road.planterDensity = Number(e.currentTarget.value);
   $("roadPlanterDensityVal").textContent = formatDensity(road.planterDensity);
-  island?.setRoadPlanterDensity(road.id, road.planterDensity);
+  if (island?.setRoadPlanterDensity(road.id, road.planterDensity)) observedRoadRenderRoot = null;
   view.requestShadowUpdate();
 });
 $("inRoadPlanterDensity").addEventListener("change", () => {
@@ -8025,10 +7680,11 @@ function syncParkingCars(map) {
   if (listChanged) refreshList();
   refreshParkingPreviewState();
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function refreshParkingPreviewState() {
+  if(!parkingDialog.open)return;
   const rec = selectedParkingTarget();
   const spot = effectiveSpotsForRecord(rec)[(parkingManager?.activeIndex ?? 0)];
   const line = $("parkingPreviewState");
@@ -8067,9 +7723,9 @@ function openParkingManager() {
   parkingQuick?.close();
   parkingMove?.cancel();
   showBuildingMenu(false);
-  parkingManager.refresh(target);
   keysDown.clear();
   parkingDialog.showModal();
+  parkingManager.refresh(target);
 }
 $("openParkingManager").onclick = openParkingManager;
 $("openParkingFromInspector").onclick = openParkingManager;
@@ -8100,6 +7756,7 @@ function parkingSpotPose(rec, spot, map, transform = snapshotMapTransform(rec.ob
 const parkingOverlayGroup = new THREE.Group();
 parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
+const parkingOverlay = new EditorParkingOverlay(parkingOverlayGroup);
 
 function selectedParkingTarget() {
   const selected = [...selection].map(id => records.get(id)).filter(r => r && !r.deleted);
@@ -8119,7 +7776,7 @@ function effectiveSpotsForRecord(rec) {
 }
 
 function refreshParkingOverlay() {
-  clearParkingSpotMeshes(parkingOverlayGroup);
+  const rows = [];
   const selRec = selectedParkingTarget();
   const toDraw = parkingManager?.showAll ? [...records.values()] : selRec ? [selRec] : [];
   const coast = { regionId: activeMapId, terrain: currentTerrain };
@@ -8143,13 +7800,11 @@ function refreshParkingOverlay() {
       const water = isPierParkingTarget(rec);
       const y = water ? OCEAN_SURFACE_Y : landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain });
       const style = water ? { ...parkingSpotStyle(spots[i]), ...pierParkingSize(spots[i]) } : undefined;
-      const marker = makeParkingSpotMesh(worldPose, spots[i], isActive, isSel, y, style);
-      marker.children[0].userData.parkingTarget = { ownerId: rec.id, spotId: spots[i].id, x: worldPose.x, z: worldPose.z };
-      marker.updateMatrixWorld(true);
-      parkingOverlayGroup.add(marker);
+      rows.push({ ownerId: rec.id, slot: i, spot: spots[i], pose: worldPose, y, active: isActive, selected: isSel, style });
     }
   }
-  needsRender = true;
+  parkingOverlay.sync(rows);
+  requestEditorDraw();
 }
 
 function parkingPoint(e, water) {
@@ -8339,7 +7994,7 @@ parkingMove = createMapParkingMove({
       "Release to move the spot. Esc keeps the original.") : next.reason + (state.carrying ? " Move the outline, then click or release." : "");
     if (text.textContent !== detail) text.textContent = detail;
     positionBuildingTools();
-    needsRender = true;
+    requestEditorDraw();
   },
   clearPaint() {
     clearParkingSpotMeshes(parkingMovePreview);
@@ -8347,7 +8002,7 @@ parkingMove = createMapParkingMove({
     $("parkingMoveHint").hidden = true;
     canvas.classList.remove("parking-dragging", "parking-carrying");
     positionBuildingTools();
-    needsRender = true;
+    requestEditorDraw();
   },
   showPicker: openQuickParkingPopup,
   commit(owner, spot, carrying) {
@@ -8419,9 +8074,6 @@ parkingQuick = createQuickParkingPicker({
   },
 });
 
-$("inSearch").addEventListener("input", refreshList);
-$("selCategory").addEventListener("change", refreshList);
-
 // Transform fields apply live on every keystroke / spinner click; the whole
 // edit becomes a single history entry when the field commits (blur / Enter).
 function bindTransformInput(id, apply) {
@@ -8433,7 +8085,7 @@ function bindTransformInput(id, apply) {
     if (!recs.length || !Number.isFinite(value)) return;
     if (apply(value, recs)) {
       liveChanged = true;
-      needsRender = true;
+      requestEditorDraw();
       setDirty(true);
     }
   });
@@ -8522,7 +8174,7 @@ playMapButton.addEventListener("click", async () => {
     const gameUrl = new URL("./game.html", location.href);
     gameUrl.searchParams.set("regionId", region.id);
     const roadPaths = Array.isArray(currentRoads?.paths) ? currentRoads.paths : [];
-    const nearestRoad = findNearestRoadFrame(cam.target.x, cam.target.z, roadPaths, { maxDist: Infinity });
+    const nearestRoad = editorRoadFrame(cam.target.x, cam.target.z, { maxDist: Infinity });
     if (nearestRoad) {
       gameUrl.searchParams.set("spawnX", nearestRoad.x.toFixed(2));
       gameUrl.searchParams.set("spawnZ", nearestRoad.z.toFixed(2));
@@ -8544,7 +8196,7 @@ playMapButton.addEventListener("click", async () => {
   }
 });
 $("btnSaveProject").addEventListener("click", () => saveToServer());
-$("chkAutoSave").checked = !readOnlyMapPreview && localStorage.getItem("turboHeatMapEditor.autoSave") !== "0";
+$("chkAutoSave").checked = !readOnlyMapPreview && editorDrafts.autoSaveEnabled();
 if (readOnlyMapPreview) {
   $("btnSaveProject").disabled = true;
   $("chkAutoSave").disabled = true;
@@ -8552,7 +8204,7 @@ if (readOnlyMapPreview) {
   $("btnSaveProject").title = "Save map edits in the original editor.";
 }
 $("chkAutoSave").addEventListener("change", (e) => {
-  try { localStorage.setItem("turboHeatMapEditor.autoSave", e.currentTarget.checked ? "1" : "0"); } catch {}
+  editorDrafts.setAutoSaveEnabled(e.currentTarget.checked);
   if (e.currentTarget.checked && hasUnsavedChanges) setDirty(true);
   else {
     clearTimeout(autoSaveTimer);
@@ -8560,13 +8212,27 @@ $("chkAutoSave").addEventListener("change", (e) => {
   }
 });
 
+function showMapSourceConflict() {
+  showMapSaveState(editorMapAuthoringText("Map file changed on disk", editorLocale), "#fca5a5");
+  setStatus(editorMapAuthoringText("This island changed on disk. Your edits are still here. Export JSON before reloading the file.", editorLocale));
+}
 async function saveToServer({ auto = false } = {}) {
   if (readOnlyMapPreview) { if (!auto) setStatus("Read-only preview. Save your edits in the original editor."); return; }
-  if (auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
+  if (!mapSession.canSave(activeMapId)) {
+    if (!auto) setStatus("Wait for the selected map to finish loading.");
+    return;
+  }
+  if (mapAuthoring.blocked(activeMapId)) {
+    if (!auto) showMapSourceConflict();
+    return;
+  }
+  if (auto && !mapAuthoring.canAutoSave(activeMapId)) return;
+  if (hasLiveEditorGesture() || auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
+    if (!auto) return;
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), 1200);
     return;
   }
-  if (!auto) { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke(); }
+  if (!auto) brushInput.finish();
   clearTimeout(autoSaveTimer);
   const savedMapId = activeMapId;
   const state = serializeState();
@@ -8576,32 +8242,51 @@ async function saveToServer({ auto = false } = {}) {
   }
   const json = JSON.stringify(state);
   showMapSaveState("Saving map file…");
+  let job;
   try {
-    const res = await fetch(`/__save-map/${encodeURIComponent(activeMapId)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: json,
+    job = mapSession.save(savedMapId, async () => {
+      let body;
+      try { body = await mapAuthoring.write(savedMapId, json); }
+      catch (error) {
+        if (error instanceof EditorMapSourceChanged) {
+          // A delayed conflict may arrive after another island committed.
+          // The per-map accepted copy is newer than this request.
+          mapAuthoring.preserveConflict(savedMapId,json,editorDrafts);
+        }
+        throw error;
+      }
+      // Update the known disk revision in write order, including when its
+      // island is no longer open.
+      savedDeedPricing.set(savedMapId,priceFingerprint);
+      return body;
     });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok || !body.ok) {
-      throw new Error(body.message || body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
-    }
-    savedDeedPricing.set(savedMapId,priceFingerprint);
+    const body = await job.promise;
     void refreshEditorErrors();
-    if (savedMapId !== activeMapId) return;
+    if (!job.isCurrent() || savedMapId !== activeMapId) return;
     if (JSON.stringify(serializeState()) !== json) {
       setDirty(true);
       setStatus("Earlier map changes saved. Newer edits are still pending.");
       return;
     }
-    clearStoredDraft(activeMapId);
-    pendingDraft = null;
-    $("btnRestoreDraft").hidden = true;
+    editorDrafts.clear(activeMapId);
+    mapAuthoring.discardAccepted(activeMapId);
+    if (!auto && !pendingConflictDraft) {
+      editorDrafts.clearConflict(activeMapId);
+      mapAuthoring.finishManualSave(activeMapId);
+    }
+    setPendingMapDrafts(null,pendingConflictDraft);
     setDirty(false);
     showMapSaveState(`Map file saved · ${new Date().toLocaleTimeString()}`, "#81e6be");
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
-    if (savedMapId === activeMapId) showMapSaveState("Map save failed · Retry Save File", "#fca5a5");
+    if (err instanceof EditorMapSourceChanged) {
+      if (savedMapId === activeMapId && (!job || job.isCurrent())) {
+        setDirty(true); // lease is blocked; this does not schedule another write
+        showMapSourceConflict();
+      }
+      return;
+    }
+    if (savedMapId === activeMapId && (!job || job.isCurrent())) showMapSaveState("Map save failed · Retry Save File", "#fca5a5");
     reportEditorError(`${auto ? "Auto-save" : "Save"} failed for ${savedMapId}: ${err.message}. You can still use Export JSON.`);
   }
 }
@@ -8620,15 +8305,16 @@ $("btnExport").addEventListener("click", () => {
 $("btnImport").addEventListener("click", () => $("fileImport").click());
 $("fileImport").addEventListener("change", async (e) => {
   const file = e.target.files[0];
-  if (!file) return;
+  if (!file || !mapSession.canSave(activeMapId)) return;
+  const importGeneration = mapSession.generation;
+  const importMapId = activeMapId;
   try {
     const raw = JSON.parse(await file.text());
-    const isLegacyV1 = raw?.app === "turbo-heat-map-editor" && Array.isArray(raw.objects);
-    if (!isLegacyV1) {
-      const check = validateIslandMap(raw);
-      if (!check.ok) throw new Error(check.errors.join("; "));
+    if (mapSession.generation !== importGeneration || !mapSession.canSave(importMapId) || activeMapId !== importMapId) {
+      e.target.value = "";
+      return;
     }
-    const normalized = normalizeIslandMap(raw, activeMapId);
+    const normalized = prepareEditorImport(raw, importMapId);
     if (!confirmMissionDeletion(buildingsRemovedBy(normalized), "Replace this map with the imported layout")) {
       e.target.value = "";
       return;
@@ -8643,13 +8329,21 @@ $("fileImport").addEventListener("change", async (e) => {
 });
 
 $("btnReloadFile").addEventListener("click", async () => {
-  const map = REGIONS_BY_ID[activeMapId];
-  clearStoredDraft(activeMapId);
-  const { applied } = await loadMapForRegion(activeMapId);
-  history = [];
-  historyIndex = -1;
+  const mapId = activeMapId;
+  const map = REGIONS_BY_ID[mapId];
+  const result = await loadMapForRegion(mapId);
+  if (!result) return;
+  const { applied, hasDraft } = result;
+  const preserveConflict = !mapAuthoring.canAutoSave(mapId) && hasDraft;
+  if (!preserveConflict) {
+    editorDrafts.clear(mapId);
+    mapAuthoring.discardAccepted(mapId);
+    setPendingMapDrafts(null,null);
+  }
+  revisions.reset();
   pushHistory({ markDirty: false });
-  setStatus(`Reloaded ${map.name} from data/island-maps/${activeMapId}.json (${applied} override(s)).`);
+  if (preserveConflict) setStatus(editorMapAuthoringText("Disk version loaded. Your conflict draft is available. Review it before using Save File.", editorLocale));
+  else setStatus(`Reloaded ${map.name} from data/island-maps/${activeMapId}.json (${applied} override(s)).`);
 });
 
 $("btnReset").addEventListener("click", () => {
@@ -8657,9 +8351,8 @@ $("btnReset").addEventListener("click", () => {
   const base = createDefaultIslandMap(activeMapId);
   if (!confirmMissionDeletion(buildingsRemovedBy(base), "Reset this map to its base layout")) return;
   applyState(base);
-  clearStoredDraft(activeMapId);
-  pendingDraft = null;
-  $("btnRestoreDraft").hidden = true;
+  editorDrafts.clear(activeMapId);
+  setPendingMapDrafts(null,pendingConflictDraft);
   pushHistory();
   setStatus(`${map.name} reset to base Vice Key layout. Click Save File to save.`);
 });
@@ -8676,7 +8369,7 @@ function applyKeyboardRotation(degrees, preview) {
     if (previewPads.length || placingPreview.userData.fitFoundation) fitPreviewPads();
   } else if (!rotateSelection(degrees)) return false;
   updateGizmo();
-  needsRender = true;
+  requestEditorDraw();
   return true;
 }
 function finishKeyboardRotation() {
@@ -8697,6 +8390,7 @@ addEventListener("keydown", (e) => {
   }
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
+  if (key === "escape" && cancelEditorDrag()) { e.preventDefault(); return; }
   if (key === "escape" && parkingMove?.cancel("Parking move cancelled. Original spot kept.")) { e.preventDefault(); return; }
   if (parkingMove?.ownerId) {
     if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
@@ -9012,33 +8706,50 @@ addEventListener("keyup", (e) => {
 addEventListener("blur", () => {
   finishKeyboardRotation();
   keysDown.clear();
-  if (isCameraDrag()) drag = null;
+  cancelEditorDrag();
+  brushInput.finish();
   wheelPreviewUntil = dragPreviewUntil = 0;
+  requestEditorDraw();
 });
-canvas.addEventListener("lostpointercapture", () => {
-  if (isCameraDrag()) drag = null;
+function loseEditorPointer(e) {
+  if (!shouldCancelEditorPointer(canvas, e)) return;
+  cancelEditorDrag(e.pointerId);
+  parkingMove?.pointerLost(e.pointerId);
+  // Paint already applied by this stroke remains one coherent undo entry.
+  brushInput.finish(e.pointerId);
   dragPreviewUntil = 0;
-});
+  requestEditorDraw();
+}
+canvas.addEventListener("pointercancel", loseEditorPointer);
+canvas.addEventListener("lostpointercapture", loseEditorPointer);
 
 // ---------- boot: restore active map, load from file/draft, render loop ----------
 try {
   const savedMapId = localStorage.getItem(ACTIVE_MAP_KEY) || localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.activeMap`);
-  const resolvedMapId = LEGACY_MAP_IDS[savedMapId] || savedMapId;
-  if (REGIONS_BY_ID[resolvedMapId]) activeMapId = resolvedMapId;
+  const resolvedMapId = editorMapAlias(savedMapId, LEGACY_MAP_IDS);
+  if (Object.hasOwn(REGIONS_BY_ID, resolvedMapId)) activeMapId = resolvedMapId;
 } catch {}
 $("selMap").value = activeMapId;
 restoreCameraPosition(activeMapId);
-const { applied, hasDraft } = await loadMapForRegion(activeMapId);
+const openedMap = await loadMapForRegion(activeMapId);
+if (!openedMap) {
+  const loading = $("loading");
+  loading.textContent = "Could not load the saved island. Reload this page to retry.";
+  throw new Error("Map editor could not load the saved island; editing and saving are stopped.");
+}
+const { applied, hasDraft } = openedMap;
 refreshList();
 refreshSelectionUI();
 pushHistory({ markDirty: false });
 $("loading").remove();
 const activeRegion = REGIONS_BY_ID[activeMapId];
 setStatus(
-  `${activeRegion.name} loaded from data/island-maps/${activeMapId}.json: ${world.buildingCount} buildings, ` +
+  `${activeRegion.name} loaded from data/island-maps/${activeMapId}.json: ${[...records.values()].filter(r => r.category === "building" && !r.deleted).length} buildings, ` +
   `${records.size} editable objects` +
   (applied ? ` (${applied} edit(s) applied).` : ".") +
-  (hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
+  (pendingConflictDraft
+      ? " " + editorMapAuthoringText("Disk version loaded. Your conflict draft is available. Review it before using Save File.", editorLocale)
+      : hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
 );
 
 const fpsMeterEl = $("fpsMeter");
@@ -9051,40 +8762,66 @@ const _panForward = new THREE.Vector3();
 let lastCamX = NaN, lastCamY = NaN, lastCamZ = NaN;
 let lastCamAz = NaN, lastCamEl = NaN, lastCamHalfH = NaN;
 let cameraForceUpdate = true;
-for (const ev of ["pointerdown", "pointerup", "wheel", "keydown", "keyup", "click", "input", "change"]) {
-  addEventListener(ev, () => { needsRender = true; }, true);
+const isKeyboardPanning = () => keysDown.has("w") || keysDown.has("a") || keysDown.has("s") || keysDown.has("d");
+for (const ev of ["pointerdown", "pointerup", "pointercancel", "wheel", "keydown", "keyup", "click", "input", "change"]) {
+  addEventListener(ev, () => { requestEditorDraw(); }, true);
 }
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
-  if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && editorMode !== "roads" && !brushing)) needsRender = true;
+  if (drag?.mode === "selectRect") return; // the marquee is DOM-only until release
+  if (drag || placing) requestEditorDraw();
 }, true);
-canvas.addEventListener("pointerleave", () => { needsRender = true; });
+canvas.addEventListener("pointerleave", () => { requestEditorDraw(); });
 
-let last = performance.now();
-let frameRequest = 0;
-function startFrameLoop() {
-  if (document.hidden || frameRequest) return;
-  last = performance.now();
-  fpsFrames = 0;
-  fpsSampleStart = last;
-  frameRequest = requestAnimationFrame(frame);
-}
-function stopFrameLoop() {
-  finishKeyboardRotation();
-  if (frameRequest) cancelAnimationFrame(frameRequest);
-  frameRequest = 0;
-  keysDown.clear();
+editorFrames = new EditorFrameScheduler({
+  step: captureEditorPerformance
+    ? (now, dt) => diagnostics ? diagnostics.frame(now, () => frame(now, dt)) : frame(now, dt)
+    : frame,
+});
+let idleMeterTimer = null;
+function armIdleMeter() {
+  if (idleMeterTimer !== null || document.hidden) return;
+  idleMeterTimer = setTimeout(() => {
+    idleMeterTimer = null;
+    if (document.hidden) return;
+    if (performance.now() - lastDrawAt < 240) {
+      armIdleMeter();
+      return;
+    }
+    fpsMeterEl.textContent = "Idle · " + view.renderer.info.render.calls + " calls last draw";
+    fpsMeterEl.className = "";
+  }, Math.max(1, 250 - (performance.now() - lastDrawAt)));
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopFrameLoop();
-  else startFrameLoop();
+  if (document.hidden) {
+    finishKeyboardRotation();
+    keysDown.clear();
+    cancelEditorDrag();
+    brushInput.finish();
+    editorFrames.suspend();
+    diagnostics?.idle("hidden");
+    if (idleMeterTimer !== null) clearTimeout(idleMeterTimer);
+    idleMeterTimer = null;
+  } else {
+    fpsFrames = 0;
+    fpsSampleStart = performance.now();
+    requestEditorDraw();
+  }
 });
-function frame(now) {
-  frameRequest = 0;
-  if (document.hidden) return;
-  frameRequest = requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
+function editorDiagnosticState(options, active) {
+  diagnostics.state({
+    regionId: activeMapId, mode: editorMode, preset: editorPerformance.preset, active, options,
+    gesture: roadEditor.draggingNode ? "road-node" : terrainEditor.dragging ? "coastline"
+      : modelScaleDrag ? "model-scale" : parkingMove?.isDragging ? "parking"
+        : poleEditor.dragging ? "pole" : fenceEditor.dragging ? "fence" : propDrag ? "prop"
+          : stroke ? "terrain-brush" : foliageStroke ? "foliage-brush" : beachPropStroke ? "beach-brush"
+            : zoneStroke ? "district-brush" : drag && !isCameraDrag() ? drag.mode
+              : keyboardRotation ? "keyboard-rotation" : active && (isCameraDrag() || isKeyboardPanning() || performance.now() < wheelPreviewUntil)
+                ? "camera" : active && (traffic.running || pedPreview.active) ? "simulation" : active ? "settling" : "",
+  });
+}
+function frame(now, dt) {
+  if (mapSession.loading || !mapSession.loadedMapId) return;
 
   if (keyboardRotation) {
     keyboardRotation.held += dt;
@@ -9094,7 +8831,7 @@ function frame(now) {
     }
   }
 
-  if (keysDown.size > 0) {
+  if (isKeyboardPanning()) {
     const panSpeed = cam.halfH * 1.4 * dt;
     const cosA = Math.cos(cam.azimuth);
     const sinA = Math.sin(cam.azimuth);
@@ -9130,96 +8867,127 @@ function frame(now) {
     if (!isInitial) scheduleCameraSave();
   }
 
-  const paintFrame = brushing && (brushInput || needsRender || camChanged);
+  pointerSamples.drain(absolutePointerScope(), applyEditorPointerMove);
+  roadEditor.flushRoadDragPreview();
+  terrainEditor.flushVertexDragPreview();
+  const paintFrame = brushing && (brushInput.pending || needsRender || camChanged);
   flushBrushInput();
+  flushSculptPreview();
   if (paintFrame) {
     if (camChanged) view.camera.updateMatrixWorld();
     drawTerrainOverlay();
   }
   if (stroke && !stroke.sculpt && !camChanged) {
+    if (diagnostics) editorDiagnosticState(editorPerformance.state(editorMode, true), true);
     needsRender = false;
-    return;
+    return { continuous: Boolean(brushInput.pending || isKeyboardPanning() || keyboardRotation) };
   }
   const brushNow = performance.now();
   flushZoneBrushOverlay(brushNow);
   const brushInMotion = Boolean(!drag && (stroke || foliageStroke || beachPropStroke || zoneStroke || brushNow < brushPreviewUntil));
-  const terrainIsGraded = hasTerrainGrade(currentTerrain);
-  if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
-      (needsRender || camChanged || pendingPads.size)) {
-    const map = { terrain: currentTerrain, roads: currentRoads };
-    for (const rec of records.values()) {
-      const obj = rec.obj, {x,z} = obj.position;
-      const surface = assetByType.get(rec.assetType)?.surface;
-      const useRoadSurface = rec.category === "car" || surface === "road";
-      if (surface === "water") continue;
-      if (!useRoadSurface && !terrainIsGraded && !obj.userData.editorGrade) continue;
-      if (!useRoadSurface && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
-      if (rec.category !== "car" && obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
-          obj.userData.gradeFoundation === rec.foundation &&
-          obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
-      const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
-      const grade = useRoadSurface ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
-        ? owner?.foundationHeight ?? fitHouseFoundation(obj,map)
-        : fitHouseFoundation(obj,map);
-      obj.userData.gradeYaw = obj.rotation.y;
-      obj.userData.gradeScale = obj.scale.x;
-      obj.userData.gradeFoundation = rec.foundation;
-      const prevGrade = obj.userData.editorGrade ?? 0;
-      obj.position.y += grade - prevGrade;
-      obj.userData.editorGrade = grade;
-      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain; obj._gradeRoads = currentRoads;
-      if (Math.abs(grade - prevGrade) > 1e-4 && rec.pads?.length) pendingPads.add(rec);
-    }
+  if (!roadEditor.draggingNode && !terrainEditor.dragging &&
+      (!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size)) {
+    editorGrades.sync(records, editorHeightMap(), {
+      assets: assetByType,
+      ground: siteGround || derivedGround,
+      onMoved: rec => {
+        lastObjectProxyMask = null;
+        if (rec.pads?.length) pendingPads.add(rec);
+      },
+    });
   }
-  traffic.update(dt);
-  pedPreview.update(dt, traffic.fleet);
-  flowWarnings.update(traffic.showFlow ? traffic.diagnostics : null, traffic.map, view.camera, camChanged);
+  const moving = Boolean(brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
+    (isCameraDrag() && now < dragPreviewUntil) || now < wheelPreviewUntil);
+  const options = editorPerformance.state(editorMode, moving);
+  traffic.setPreviewPaused(!options.traffic);
+  pedPreview.setPreviewPaused(!options.pedestrians);
+  const runTraffic = options.traffic && traffic.running;
+  const runPedestrians = options.pedestrians && pedPreview.active;
+  if (diagnostics) editorDiagnosticState(options, moving || runTraffic || runPedestrians);
+  traffic.update(dt, { runFleet: options.traffic, showFlow: options.flow });
+  if (runPedestrians) pedPreview.update(dt, runTraffic ? traffic.fleet : null);
+  flowWarnings.update(options.flow && traffic.showFlow ? traffic.diagnostics : null, traffic.map, view.camera, camChanged);
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);
     view.requestShadowUpdate();
-    needsRender = true;
+    requestEditorDraw();
   }
-  const usePreview = Boolean(editableRoot && (brushInMotion || keysDown.size > 0 ||
-    (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
-  const qualityChanged = usePreview !== showingMotionPreview;
-  if (camChanged || needsRender || traffic.running || pedPreview.active || qualityChanged) {
+  const usePreview = Boolean(editableRoot && (options.fast && moving || !options.objectDetail));
+  const qualityChanged = options !== lastPerformanceOptions || usePreview !== showingMotionPreview;
+  if (qualityChanged && editorMode === "roads") rebuildRoadPlotOverlay(!options.roadPlots);
+  if (camChanged || needsRender || runTraffic || runPedestrians || qualityChanged) {
+    if (now - lastDrawAt >= 240) {
+      fpsFrames = 0;
+      fpsSampleStart = now;
+    }
     if (editorMode === "story") {
       view.camera.updateMatrixWorld();
       storyEditor.update(view.camera);
     }
-    updateZoneLabels();
-    updateRoadLabels(camChanged);
+    const labelsVisible = options.labels || editorMode === "story";
+    roadLabelLayer.hidden = !labelsVisible;
+    zoneLabelLayer.hidden = !labelsVisible || editorMode !== "zones" || $("chkZoneOverlay")?.checked === false;
+    if (labelsVisible && (needsRender || camChanged || qualityChanged)) {
+      updateZoneLabels();
+      updateRoadLabels(camChanged || qualityChanged);
+    } else if (!labelsVisible) {
+      // Lane closures are an editing control, not an optional map label.
+      updateClosedRoadOverlay(camChanged || qualityChanged);
+    }
     if (editorMode === "fences") fenceEditor.render();
-    updateSelectionBounds(); // foundation grading can move the building after input
+    updateSelectionBounds("changed"); // foundation grading can move the building after input
     const drawStart = performance.now();
+    diagnostics?.beginDraw(drawStart);
     view.renderer.info.reset();
-    // During navigation or brushing, keep the scene responsive instead of
-    // redrawing full-detail objects and post effects around every new dab.
-    view.outlineStrength = usePreview || cam.halfH > 45 ? 0 : 0.78;
+    applyRendererQuality(options);
+    view.outlineStrength = !options.outlines || options.fast && moving || cam.halfH > 45 ? 0 : 0.78;
     view.postUniforms.uOutlineStrength.value = view.outlineStrength;
     const closeView = view.camera.right < 120 && cam.halfH < 65;
-    island.setTerrainChunksVisible(closeView && !terrainPreviewActive);
-    island.water.setMotionPreview(usePreview);
-    drawWithGraphics(() => {
-      if (usePreview) {
-        const cameraOnly = camChanged && !needsRender && !brushInMotion;
-        motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }), {
-          selected: selection,
-          spatial: closeView,
-          reuse: !qualityChanged && !needsRender && !brushObjectsChanged && (cameraOnly || brushInMotion && !camChanged),
-        });
-      } else {
+    const liveTerrain = Boolean(terrainEditor.dragging);
+    const previewTerrain = liveTerrain || !options.terrainDetail && !brushing;
+    island.setTerrainChunksVisible(closeView && !terrainPreviewActive && !previewTerrain);
+    island.water.setMotionPreview(!options.waterDetail || options.fast && moving);
+    island.water.setEditorFlatPreview(!options.waterDetail);
+    const protectedIds = selectedEditorRenderIds();
+    if (brushObjectsChanged) lastObjectProxyMask = null;
+    const proxyMask = `${options.buildings}|${options.foliage}|${options.cars}|${options.props}`;
+    drawWithGraphics(options, protectedIds, () => {
+      const skipShadows = !options.shadows || options.fast && moving;
+      if (!skipShadows) {
         updateEditorShadows();
         if (qualityChanged) view.requestShadowUpdate();
-        view.render();
       }
+      const liveRoad = Boolean(roadEditor.draggingNode);
+      const keptRoads = !liveRoad && editorMode === "roads"
+        ? new Set([roadEditor.selectedRoadId, ...roadEditor.selectedNodes.keys()].filter(Boolean)) : undefined;
+      const render = () => view.render({
+        skipShadowUpdate: skipShadows, nativeSigns: options.signs, observePass: diagnostics?.pass,
+      });
+      const drawLand = () => terrainPreview.render(island, terrainPreviewMap(), render, {
+        // Terrain brushes show real, authored material/height feedback.
+        enabled: previewTerrain, live: liveTerrain, outlineOnly: options.fast && liveTerrain,
+      });
+      const draw = () => roadPreview.render(island, editorHeightMap(), drawLand, {
+        enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads, keepPlanters: options.planters,
+      });
+      if (usePreview) {
+        motionPreview.render(editableRoot, records, draw, {
+          selected: protectedIds, spatial: closeView, proxyMode: options.objectDetail ? "foliage" : "all",
+          reuse: lastObjectProxyMask === proxyMask,
+          cacheBounds: options.buildings && options.foliage && options.cars && options.props,
+        });
+        lastObjectProxyMask = proxyMask;
+      } else draw();
     });
+    lastPerformanceOptions = options;
     showingMotionPreview = usePreview;
     brushObjectsChanged = false;
     needsRender = false;
     lastDrawAt = performance.now();
+    diagnostics?.endDraw(lastDrawAt, view.renderer.info.render);
     lastDrawMs = lastDrawAt - drawStart;
     fpsFrames++;
+    armIdleMeter();
   }
   const sampledAt = performance.now();
   const fpsElapsed = sampledAt - fpsSampleStart;
@@ -9237,11 +9005,18 @@ function frame(now) {
     fpsFrames = 0;
     fpsSampleStart = sampledAt;
   }
+  const continuous = Boolean(needsRender || brushInput.pending || keyboardRotation || isKeyboardPanning() ||
+    runTraffic || runPedestrians);
+  const settleAt = Math.max(wheelPreviewUntil, dragPreviewUntil, brushPreviewUntil);
+  const previewWake = options.fast && moving && settleAt > now ? settleAt + 1 : Infinity;
+  const zoneWake = zoneStroke?.overlayDirty ? zoneStroke.nextOverlayAt ?? now : Infinity;
+  return { continuous, wakeAt: Math.min(previewWake, zoneWake) };
 }
-startFrameLoop();
+requestEditorDraw();
 addEventListener("resize", () => {
   view.resize();
   cameraForceUpdate = true;
+  requestEditorDraw();
 });
 </script>
 </body>

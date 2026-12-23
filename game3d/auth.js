@@ -33,7 +33,7 @@ export async function requireAuth({ allowNotOnboarded = false, retryUntil = 0 } 
       if (retryUntil && remainingMs <= 0) break;
       const res = await fetch(`${API_URL}/me`, {
         headers: { Authorization: `Bearer ${token}` },
-        ...(remainingMs > 0 ? { signal: AbortSignal.timeout(Math.min(2000, remainingMs)) } : {}),
+        signal: AbortSignal.timeout(remainingMs > 0 ? Math.min(2000, remainingMs) : 8000),
       });
       if (res.ok) {
         const body = await res.json();

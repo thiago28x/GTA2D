@@ -1,9 +1,18 @@
 import { createRateLimiter } from "../realtime/rate-limiter.js";
 import { FEATURE_CATEGORIES, FEATURE_STATUSES } from "../db/feature-requests-store.js";
-import { err, json, readJson, bearer } from "./util.js";
+import { err, json, readJson, bearer, privateHeaders, authorizationVary } from "./util.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const MAX_PAGE_OFFSET = 10000;
+function pageInteger(value, fallback, min, max) {
+  if (value === null) return fallback;
+  if (!/^(0|[1-9]\d{0,4})$/.test(value)) return null;
+  const integer = Number(value);
+  return integer >= min && integer <= max ? integer : null;
+}
+const canModerate = async (req, user, context, verifyModerator) =>
+  Boolean(user && !user.banned && user.role === "admin" && await verifyModerator(req, user, context));
 
 /**
  * Feature requests (Waifu Dungeon's /features, adapted to Turbo Vice auth):
@@ -14,15 +23,19 @@ const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
  * - POST   /features/:id/comments/:commentId/upvote           toggle (login)
  * - PATCH  /features/:id/status                               admin only
  * - DELETE /features/:id                                      admin only
+ * Optional GET limit/offset returns {items,hasMore,canModerate}; unpaged GET retains the legacy array.
  * The page itself is /features.html.
  */
-export function createFeatureRequestRoutes({ auth, store }) {
+export function createFeatureRequestRoutes({ auth, store, verifyModerator = () => false }) {
   const createLimiter = createRateLimiter({ max: 10, windowMs: 60 * 60_000 });
   const commentLimiter = createRateLimiter({ max: 30, windowMs: 60 * 60_000 });
   const voteLimiter = createRateLimiter({ max: 120, windowMs: 60_000 });
 
-  return async function handle(req, url, cors) {
+  return async function handle(req, url, cors, moderationContext = {}) {
     if (url.pathname !== "/features" && !url.pathname.startsWith("/features/")) return null;
+    // The public board varies by viewer votes/ownership when authenticated.
+    // Anonymous cache behavior is retained, but never reuse it for a bearer.
+    cors=bearer(req)?privateHeaders(cors):authorizationVary(cors);
     const parts = url.pathname.split("/").filter(Boolean); // features, :id?, action?, :commentId?, upvote?
 
     if (parts.length === 1 && req.method === "GET") {
@@ -31,11 +44,28 @@ export function createFeatureRequestRoutes({ auth, store }) {
         ? url.searchParams.get("category") : null;
       const status = FEATURE_STATUSES.includes(url.searchParams.get("status"))
         ? url.searchParams.get("status") : null;
+      const paged = url.searchParams.has("limit") || url.searchParams.has("offset");
+      const limit = paged ? pageInteger(url.searchParams.get("limit"), 30, 1, 60) : 200;
+      const offset = paged ? pageInteger(url.searchParams.get("offset"), 0, 0, MAX_PAGE_OFFSET) : null;
+      if (paged && (limit === null || offset === null)) {
+        return err(400, "bad_request", "Invalid feature page.", cors);
+      }
       const viewer = await auth.authenticate(bearer(req));
-      const features = await store.listFeatureRequests({ sort, category, status, viewerId: viewer?.id ?? null });
-      return json(features, 200, cors);
+      if (!paged) {
+        return json(await store.listFeatureRequests({ sort, category, status, viewerId: viewer?.id ?? null }), 200, cors);
+      }
+      const [rows, moderate] = await Promise.all([
+        store.listFeatureRequests({ sort, category, status, viewerId: viewer?.id ?? null, limit: limit + 1, offset }),
+        canModerate(req, viewer, moderationContext, verifyModerator),
+      ]);
+      return json({
+        items: rows.slice(0, limit),
+        hasMore: rows.length > limit && offset + limit <= MAX_PAGE_OFFSET,
+        canModerate: moderate,
+      }, 200, cors);
     }
 
+    cors=privateHeaders(cors);
     const user = await auth.authenticate(bearer(req));
     if (!user) return err(401, "unauthorized", "Log in to do that.", cors);
     if (user.banned) return err(403, "banned", "This account is banned.", cors);
@@ -62,7 +92,7 @@ export function createFeatureRequestRoutes({ auth, store }) {
     if (!id || !UUID_RE.test(id)) return err(404, "not_found", "Feature request not found.", cors);
 
     if (parts.length === 2 && req.method === "DELETE") {
-      if (user.role !== "admin") return err(403, "forbidden", "Admin access required.", cors);
+      if (!await canModerate(req, user, moderationContext, verifyModerator)) return err(403, "forbidden", "Admin access required.", cors);
       if (!(await store.deleteFeatureRequest(id))) {
         return err(404, "not_found", "Feature request not found.", cors);
       }
@@ -70,7 +100,7 @@ export function createFeatureRequestRoutes({ auth, store }) {
     }
 
     if (parts.length === 3 && parts[2] === "status" && req.method === "PATCH") {
-      if (user.role !== "admin") return err(403, "forbidden", "Admin access required.", cors);
+      if (!await canModerate(req, user, moderationContext, verifyModerator)) return err(403, "forbidden", "Admin access required.", cors);
       const body = await readJson(req);
       if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
       if (!FEATURE_STATUSES.includes(body.value.status)) {

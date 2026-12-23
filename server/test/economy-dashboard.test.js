@@ -52,8 +52,13 @@ test("HEAT unlocks never show zero cash item prices; USD packs are not game doll
 });
 test("each date bills two real menu prices and rush pricing is correctly attributed to one-time story",()=>{
   const d=snapshot();
-  for(const v of Object.values(COMPANION_VENUES))for(const id of v.items)
-    expect(row(d,"Dates",v.key+":"+id).cash).toBe(INTERIOR_TYPES[v.type].transactions[id].price*2);
+  for(const v of Object.values(COMPANION_VENUES))for(const id of v.items) {
+    const r=row(d,"Dates",v.key+":"+id);
+    if(v.mode==="browse") expect(r).toMatchObject({cash:0,state:"Included"});
+    else expect(r.cash).toBe(INTERIOR_TYPES[v.type].transactions[id].price*2);
+  }
+  expect(d.rows.filter(r=>r.group==="Dates" && r.state==="Included")).toHaveLength(6);
+  expect(d.findings.some(f=>f.title==="Date menu item unavailable")).toBe(false);
   expect(row(d,"Income",ALVAREZ_FARE)).toMatchObject({state:"Repeatable",cash:MISSIONS[ALVAREZ_FARE].reward.cash});
   expect(d.fareCash).toBe(MISSIONS[ALVAREZ_FARE].reward.cash);
   const custom=structuredClone(workshop);

@@ -10,7 +10,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds. Unmapped estates stay off the shop.
 - [ ] **P1 seasonal dresses:** three meshes exist (not shown until purchasable); wardrobe entitlement, dress pricing and application to eligible partners still pending. No relationship progress for purchases. No seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
-- [ ] **P1 load:** QA branch cold-start median −53% desktop / −57% emulated mobile; compare actual live and real phone after review; `docs/game-load-performance.md`. No production changes.
+- [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
 - [ ] **P1 performance:** profile Map 1 slow frames on Lenovo/phone at fixed visuals; distinguish GPU, simulation/network and cold mesh builds. No big visually safe gain proven yet; `docs/city-rendering-visual-first-plan.md`.
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
 
@@ -25,4 +25,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 
-- None as of snapshot. Claim here before overlapping work; clear when committed.
+- Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.

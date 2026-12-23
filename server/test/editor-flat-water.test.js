@@ -1,0 +1,24 @@
+import {test,mock} from "bun:test";
+import assert from "node:assert/strict";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
+mock.module("three",()=>THREE);
+const {WaterSystem}=await import("../../game3d/water.js");
+test("editor flat water defaults off, bypasses shoreline in its own shader branch, and leaves motion/game uniforms independent",()=>{
+  const map={terrain:{polygon:[[-20,-20],[20,-20],[20,20],[-20,20]]},roads:{}};
+  const water=new WaterSystem(map),u=water.sharedUniforms;
+  assert.equal(u.uEditorFlatPreview.value,false);assert.equal(u.uMotionPreview.value,false);
+  assert.equal(water.oceanMaterial.uniforms.uEditorFlatPreview,u.uEditorFlatPreview);
+  const shader=water.oceanMaterial.fragmentShader;
+  const main=shader.slice(shader.lastIndexOf("void main()"));
+  const flat=main.indexOf("if (uEditorFlatPreview)"),early=main.indexOf("return;",flat),shore=main.indexOf("islandShoreDist",flat);
+  assert.ok(flat>=0&&early>flat&&shore>early);
+  const alpha=u.uPostSceneAlpha.value,mid=u.uMidColor.value.clone();
+  water.setEditorFlatPreview(true);assert.equal(u.uEditorFlatPreview.value,true);
+  assert.equal(u.uMotionPreview.value,false);
+  water.setMotionPreview(true);assert.equal(u.uEditorFlatPreview.value,true);
+  water.updateTerrain(map);assert.equal(u.uEditorFlatPreview.value,true);
+  water.setEditorFlatPreview(false);assert.equal(u.uEditorFlatPreview.value,false);
+  assert.equal(u.uMotionPreview.value,true);assert.equal(u.uPostSceneAlpha.value,alpha);
+  assert.deepEqual(u.uMidColor.value,mid);
+  water.dispose();
+});

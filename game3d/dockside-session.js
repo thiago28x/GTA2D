@@ -1,6 +1,6 @@
 import { docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
-const t = (key, vars) => viceKeyText(docksideText(key, vars));
+
 export const DOCKSIDE_SESSION = "tv-dockside-playtest-v1";
 
 export async function loadDocksideProfile({ fresh = false } = {}) {
@@ -9,10 +9,10 @@ export async function loadDocksideProfile({ fresh = false } = {}) {
     method: "POST",
     headers: token ? { Authorization: "Bearer " + token } : {},
     cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new Error(t("dockside.loadingError"));
+  if (!res.ok) throw new Error(viceKeyText(docksideText("dockside.loadingError")));
   const profile = await res.json();
   sessionStorage.setItem(DOCKSIDE_SESSION, profile.token);
   return profile;
 }
-

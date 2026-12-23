@@ -1,0 +1,121 @@
+import { expect, test } from "bun:test";
+import { createRenderSettings, normalizeCameraSettings } from "../../game3d/render-settings.js";
+import { GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY } from "../../game3d/graphics-quality.js";
+
+function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMemory = 16 } = {}) {
+  const controls = new Map(), values = new Map(Object.entries(saved)), calls = [];
+  const storage = {
+    getItem(key) { if (blocked) throw Error("blocked"); return values.get(key); },
+    setItem(key, value) { if (blocked) throw Error("blocked"); values.set(key, value); },
+  };
+  const at = id => {
+    if (!controls.has(id)) {
+      const listeners = new Map();
+      controls.set(id, {
+        addEventListener(name, callback) {
+          if (!listeners.has(name)) listeners.set(name, []);
+          listeners.get(name).push(callback);
+        },
+        fire(name) { listeners.get(name)?.forEach(callback => callback()); },
+        setAttribute(key, value) { this[key] = value; },
+      });
+    }
+    return controls.get(id);
+  };
+  const renderer = {
+    scene: {},
+    setCameraSettings: value => calls.push(["camera", structuredClone(value)]),
+    setDrawDistance: preset => calls.push(["distance", preset.id]),
+    setGraphicsQuality: value => calls.push(["quality", value.shadows, value.id]),
+    setPixelScale: value => calls.push(["pixels", value]),
+  };
+  let locale = "EN";
+  const settings = createRenderSettings({ document: { getElementById: at },
+    storage, isTouchDevice, deviceMemory, translate: text => locale + ":" + text });
+  const bound = settings.bindRenderer(renderer, {
+    setAnimatedPools: active => calls.push(["pool", active]),
+    makeContactShadows: scene => {
+      expect(scene).toBe(renderer.scene);
+      calls.push(["create-contact"]);
+      return { update: (...args) => calls.push(["contact", ...args]), hide: () => calls.push(["hide-contact"]),
+        dispose: () => calls.push(["dispose-contact"]) };
+    },
+    hdCarsEnabled: () => true,
+    setHdCarsEnabled: checked => calls.push(["hd", checked]),
+  });
+  const change = (id, property, value, event = "change") => { const el = at(id); el[property] = value; el.fire(event); };
+  return { at, values, calls, settings, bound, change, locale: value => { locale = value; } };
+}
+
+test("saved camera values and controls agree with the real renderer bounds", () => {
+  expect(normalizeCameraSettings({ followSpeed: Infinity, drivingTilt: -8, walkingViewHeight: 200,
+    mobileAutoFollow: false, extra: "ignore" })).toEqual({
+    followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 16,
+    drivingTilt: 8, walkingTilt: 21, mobileAutoFollow: false,
+  });
+  const f = fixture({ saved: { viceKeyCameraSettingsV2: '{"followSpeed":4.1,"walkingTilt":"9","mobileAutoFollow":false}' } });
+  expect(f.calls[0]).toMatchObject(["camera", { followSpeed: 4.1, walkingTilt: 21, mobileAutoFollow: false }]);
+  expect(f.at("cameraSpeedValue").value).toBe("4.1x");
+  expect(f.at("mobileAutoFollow").checked).toBe(false);
+  f.change("walkingCameraTilt", "value", "16", "input");
+  f.change("mobileAutoFollow", "checked", true);
+  expect(JSON.parse(f.values.get("viceKeyCameraSettingsV2"))).toMatchObject({ walkingTilt: 16, mobileAutoFollow: true });
+  expect(f.at("walkingCameraTiltValue").value).toBe("16°");
+});
+
+test("storage blocked does not stop local camera, pixel, graphics or culling controls", () => {
+  const f = fixture({ blocked: true, isTouchDevice: true, deviceMemory: 4 });
+  expect(f.settings.graphicsQuality.target).toBe(30);
+  f.change("cameraSpeed", "value", "4.0", "input");
+  f.change("pixelScale", "value", "1", "input");
+  f.change("drawDistance", "value", "3", "input");
+  f.change("graphicsQuality", "value", "balanced");
+  expect(f.calls).toContainEqual(["camera", expect.objectContaining({ followSpeed: 4 })]);
+  expect(f.calls).toContainEqual(["pixels", 1]);
+  expect(f.at("pixelScale")["aria-valuetext"]).toBe("1 pixel");
+  expect(f.settings.drawDistance.limit.id).toBe(3);
+  expect(f.settings.graphicsQuality.limit.id).toBe("balanced");
+  expect(f.values.size).toBe(0);
+});
+
+test("shadow resources and live copy follow manual profile, visibility, locale and disposal", () => {
+  const f = fixture({ saved: { [SHADOW_MODE_SETTINGS_KEY]: "contact", [PIXEL_SCALE_SETTINGS_KEY]: "3" } });
+  expect(f.settings.initialProfile.shadows).toBe(false);
+  expect(f.at("pixelScaleValue").value).toBe("3 px");
+  expect(f.calls.filter(c => c[0] === "create-contact")).toHaveLength(1);
+  f.bound.updateContactShadows(false, "camera", "player");
+  f.bound.updateContactShadows(true, "camera");
+  f.change("shadowMode", "value", "sun");
+  f.bound.updateContactShadows(false, "camera");
+  f.locale("PT");
+  f.bound.applyDrawDistance(f.settings.drawDistance.preset);
+  f.bound.applyGraphicsQuality();
+  expect(f.at("graphicsQualityLabel").textContent).toBe("PT:Graphics quality limit");
+  expect(f.at("drawDistanceLabel").textContent).toBe("PT:Draw distance limit");
+  expect(f.calls.filter(c => c[0] === "contact")).toEqual([["contact", "camera", "player"]]);
+  expect(f.calls).toContainEqual(["hide-contact"]);
+  expect(f.values.get(SHADOW_MODE_SETTINGS_KEY)).toBe("sun");
+  f.bound.dispose();
+  f.bound.dispose();
+  expect(f.calls.filter(c => c[0] === "dispose-contact")).toHaveLength(1);
+});
+
+test("automatic rendering never persists a degraded limit or trains from menu frames", () => {
+  const f = fixture({ saved: {
+    [GRAPHICS_SETTINGS_KEY]: '{"limit":"balanced","auto":true,"target":60}', viceKeyDrawDistanceV1: "4",
+  }});
+  for (let i = 0; i < 25; i++) f.bound.sample({ fps: 18, elapsedMs: 500, longFrameRatio: .75, playing: false });
+  expect(f.settings.drawDistance.preset.id).toBe(4);
+  expect(f.settings.graphicsQuality.profile.id).toBe("balanced");
+  for (let i = 0; i < 25; i++) {
+    f.bound.sample({ fps: 18, elapsedMs: 500, longFrameRatio: .75, playing: true });
+    f.settings.drawDistance.advanceHaze(.5);
+  }
+  expect(f.settings.drawDistance.preset.id).toBeLessThan(4);
+  expect(f.values.get("viceKeyDrawDistanceV1")).toBe("4");
+  expect(JSON.parse(f.values.get(GRAPHICS_SETTINGS_KEY)).limit).toBe("balanced");
+  f.change("autoDrawDistance", "checked", false);
+  f.change("autoGraphicsQuality", "checked", false);
+  expect(f.at("graphicsFrameTarget").disabled).toBe(true);
+  expect(f.settings.drawDistance.preset.id).toBe(4);
+});

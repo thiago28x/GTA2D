@@ -22,22 +22,6 @@
       }
     }
   </script>
-  <!-- GAME_LOAD_PRELOAD_START -->
-  <script>
-    (() => {
-      // The mobile outer shell never builds a world. Its frame owns loading.
-      if (window === window.top && navigator.maxTouchPoints > 0 &&
-          matchMedia("(pointer: coarse)").matches) return;
-      const entries = ["./game3d/boot.js", "./game3d/main.js", "./game3d/vendor/three.module.min.js"];
-      if (new URLSearchParams(location.search).get("offline") === "1") entries.push("./game3d/solo.js");
-      for (const href of entries) {
-        const link = document.createElement("link");
-        link.rel = "modulepreload"; link.href = href;
-        document.head.append(link);
-      }
-    })();
-  </script>
-  <!-- GAME_LOAD_PRELOAD_END -->
   <style>
     * {
       box-sizing: border-box;
@@ -2680,20 +2664,7 @@
   </script>
 
   <script defer src="attribution.js"></script>
-  <script type="module">
-    import { mountLandscapeGame } from "./game3d/mobile-orientation.js";
-    // Mobile outer shell has no game world; fetch the boot graph only inside
-    // the landscape frame instead of downloading the whole game twice.
-    if (!mountLandscapeGame()) {
-      try { await import("./game3d/boot.js"); }
-      catch (error) {
-        console.error("Game boot failed.", error);
-        document.getElementById("loadingScreen")?.classList.add("error");
-        const status = document.getElementById("loadingStatus");
-        if (status) status.textContent = "Could not load the game. Please refresh and try again.";
-      }
-    }
-  </script>
+  <script type="module" src="./game3d/page-entry.js"></script>
 </body>
 
 </html>

@@ -32,19 +32,24 @@ export class VehicleCloseups {
         model.doors[i].target = src.target;
       }
     }
+    // A controller is tied to the exact mesh/door hierarchy it was built
+    // against. Release any base controller before exposing the new hierarchy.
+    // Numeric damage survives the purely visual LOD swap.
+    vehicle.disposeDeformation?.();
     // Match the existing road footprint; the model is visual only.
     model.group.scale.set(2 * vehicle.halfD / model.length, 1, vehicle.halfW / (0.52 * model.width));
     vehicle.group.add(model.group);
     const wasVisible = base.visible;
     base.visible = false;
     vehicle.closeupModel = model;
-    this.visible.set(vehicle, { model, base, wasVisible });
+    this.visible.set(vehicle, { model, base, wasVisible, bodyScaleY: model.bodyGroup.scale.y });
     return true;
   }
 
   remove(vehicle) {
     const entry = this.visible.get(vehicle);
     if (!entry) return;
+    vehicle.disposeDeformation?.(entry.model);
     entry.base.visible = entry.wasVisible;
     entry.model.group.removeFromParent();
     entry.model.dispose();
@@ -80,13 +85,17 @@ export class VehicleCloseups {
       this.cooldown = BUILD_INTERVAL;
     }
 
-    for (const [vehicle, { model }] of this.visible) {
+    for (const [vehicle, { model, bodyScaleY }] of this.visible) {
       if (vehicle.damage?.exploded || vehicle.sinking) {
         this.remove(vehicle);
         continue;
       }
       model.bodyGroup.position.y = vehicle.bodyGroup.position.y + (model.ride || 0);
       model.bodyGroup.rotation.copy(vehicle.bodyGroup.rotation);
+      // The closeup body is a separate model, but crush/repair is vehicle
+      // state and must look the same across either visual LOD. Preserve any
+      // authored show-body scale instead of repeatedly multiplying it.
+      model.bodyGroup.scale.y = bodyScaleY * (vehicle.crushed ? .45 : 1);
       for (const wheel of model.wheels) {
         wheel.rotation.y = wheel.position.x > 0 ? vehicle.suspension.steerVisual * 0.38 : 0;
         wheel.rotation.z -= (vehicle.speed * dt) / wheel.position.y;

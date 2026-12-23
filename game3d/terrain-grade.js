@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { HEIGHT_EDIT_CELL, hasTerrainGrade, landHeight } from "../shared/island-math.js";
+import { beginEditorTerrainUpload } from "./editor-terrain-upload.js";
+import { refreshPlainEditorTerrainBounds } from "./editor-terrain-bounds.js";
+import { HEIGHT_EDIT_CELL, hasTerrainGrade, landHeight, sparseTerrainSupportBounds } from "../shared/island-math.js";
 
 function footingBounds(part) {
   const geometry = part.geometry;
@@ -106,7 +108,7 @@ function patchNoise(x,z) {
 
 // Split ground faces along long edges before sampling the height field. This
 // preserves every original coastline/hole edge without a rectangular mask.
-export function buildGradedCap(shapes, map, material, brushPreview = false) {
+export function buildGradedCap(shapes, map, material, brushPreview = false, { optimizeSparseEdges = true } = {}) {
   const flat = new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2);
   const attr = flat.attributes.position, index = flat.index;
   const pos = [], uv = [], colors=[], normals = [], indices = [], verts = new Map();
@@ -164,6 +166,7 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
   // Keep the exact shoreline when painting. Only reduce inland slope sampling.
   const maxEdgeSq = (brushPreview ? 16 : 3.3) ** 2;
   const fineGrade = !brushPreview && map?.regionId === "vice-key-1";
+  const sparseBounds = fineGrade && optimizeSparseEdges ? sparseTerrainSupportBounds(map?.terrain) : null;
   const mids = new Map();
   function gradeY(x,z) {
     const key = x.toFixed(5)+","+z.toFixed(5);
@@ -174,6 +177,12 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
   }
   function gradeEdge(a,b,distanceSq) {
     if (!fineGrade || distanceSq < 0.75**2) return false;
+    // If both endpoints lie beyond the same support edge, the midpoint
+    // does too. Every old cached grade sample is exactly +0 there.
+    if (sparseBounds && ((a[0]<sparseBounds[0] && b[0]<sparseBounds[0]) ||
+      (a[1]<sparseBounds[1] && b[1]<sparseBounds[1]) ||
+      (a[0]>sparseBounds[2] && b[0]>sparseBounds[2]) ||
+      (a[1]>sparseBounds[3] && b[1]>sparseBounds[3]))) return false;
     const delta = Math.abs(gradeY((a[0]+b[0])/2,(a[1]+b[1])/2) -
       (gradeY(...a) + gradeY(...b))/2);
     return delta > 0.024;
@@ -342,10 +351,14 @@ export function updateGradedCapHeights(geometry, map, bounds = null) {
   const maxX = bounds ? bounds.maxX + 4 : Infinity;
   const minZ = bounds ? bounds.minZ - 4 : -Infinity;
   const maxZ = bounds ? bounds.maxZ + 4 : Infinity;
+  const patches = bounds?.patches;
   let changed = false;
+  const upload=beginEditorTerrainUpload(geometry,bounds);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+    if (patches && !patches.some(p => x >= p.minX - 4 && x <= p.maxX + 4 &&
+      z >= p.minZ - 4 && z <= p.maxZ + 4)) continue;
     const y = landHeight(x, z, map);
     if (Math.abs(y - pos.getY(i)) > 1e-6 || bounds) {
       pos.setY(i, y);
@@ -355,32 +368,57 @@ export function updateGradedCapHeights(geometry, map, bounds = null) {
         const len = Math.hypot(dx, 1, dz);
         norm.setXYZ(i, -dx / len, 1 / len, -dz / len);
       }
+      upload?.mark(i);
       changed = true;
     }
   }
   if (changed) {
-    pos.needsUpdate = true;
-    if (norm) norm.needsUpdate = true;
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
+    if(upload)upload.finish();
+    else{
+      pos.needsUpdate = true;
+      if (norm) norm.needsUpdate = true;
+    }
+    if(!upload||!refreshPlainEditorTerrainBounds(geometry)){
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
   }
   return changed;
 }
 
 // Roads are generated at closely spaced stations already. Warp the surface,
 // paint and pavement together using the same world-XZ samples at their seams.
-export function drapeMeshes(root, map, baseHeight = 0, clearance = 0) {
+const NEGATIVE_ZERO_COORD = Symbol("negative-zero-coordinate");
+const exactCoordKey = value => Object.is(value,-0) ? NEGATIVE_ZERO_COORD : value;
+
+export function drapeMeshes(root, map, baseHeight = 0, clearance = 0, { reuseHeightSamples = false, heightAt = landHeight } = {}) {
   if (!hasTerrainGrade(map)) return;
   root.updateWorldMatrix(true,true);
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
+  // Graded road strips duplicate world XZ on different box faces. A
+  // per-mesh sample memo preserves original geometry and vertex order. It
+  // never survives a mesh or a synchronous drape; reuse only empty buckets.
+  const xSamples = reuseHeightSamples ? new Map() : null, zPool=[];
   root.traverse(mesh=>{
     if (!mesh.isMesh || !mesh.geometry?.attributes.position) return;
     const g = mesh.geometry, pos = g.attributes.position;
     inv.copy(mesh.matrixWorld).invert();
+    xSamples?.clear();
+    let sampleBucketCount=0;
     let moved = false;
     for(let i=0;i<pos.count;i++){
       p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
-      const lift=landHeight(p.x,p.z,map)-baseHeight+clearance;
+      let lift;
+      if(xSamples){
+        const x=exactCoordKey(p.x),z=exactCoordKey(p.z);
+        let samples=xSamples.get(x);
+        if(!samples){
+          samples=zPool[sampleBucketCount]??(zPool[sampleBucketCount]=new Map());
+          sampleBucketCount++;samples.clear();xSamples.set(x,samples);
+        }
+        lift=samples.get(z);
+        if(lift===undefined){lift=heightAt(p.x,p.z,map)-baseHeight+clearance;samples.set(z,lift);}
+      }else lift=heightAt(p.x,p.z,map)-baseHeight+clearance;
       if(Math.abs(lift)<1e-6)continue;
       p.y+=lift; p.applyMatrix4(inv);
       pos.setXYZ(i,p.x,p.y,p.z);

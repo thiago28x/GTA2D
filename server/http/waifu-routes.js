@@ -1,4 +1,4 @@
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, readTextBounded } from "./util.js";
 import { createRateLimiter } from "../realtime/rate-limiter.js";
 import { createWaifuChat } from "../services/waifu-chat.js";
 import { openRouterConfig } from "../services/waifu-ai.js";
@@ -46,8 +46,8 @@ export function createWaifuRoutes({auth,store,env=process.env,overrides={},isInG
       if (!req.headers.get("stripe-signature") || Number(req.headers.get("content-length"))>1048576)
         return fail("WAIFU_BAD_SIGNATURE");
       try {
-        const body=await req.text();
-        if (body.length>1048576) return fail("WAIFU_BAD_SIGNATURE");
+        const {text:body,bad}=await readTextBounded(req,1048576);
+        if (bad) return fail("WAIFU_BAD_SIGNATURE");
         const result=await billing.webhook(body,req.headers.get("stripe-signature"));
         return result.error ? fail(result.error) : json(result,200,headers);
       } catch { return fail("WAIFU_BILLING_UNAVAILABLE"); }

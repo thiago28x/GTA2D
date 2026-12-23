@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { surfaceHeight } from "../shared/island-math.js";
+import { flowBlockerLookup } from "./editor-flow-warning-data.js";
 
 function warningCopy({ reason, length }, blockerName) {
   if (reason === "blocked") return ["Object blocks the lane",
@@ -20,11 +21,13 @@ export class EditorFlowWarnings {
 
   update(diagnostics, map, camera, cameraChanged) {
     const wasHidden = this.root.hidden;
-    this.root.hidden = !diagnostics?.length;
+    const hidden=!diagnostics?.length;
+    if(this.root.hidden!==hidden)this.root.hidden=hidden;
     if (this.root.hidden) return;
     if (diagnostics !== this.diagnostics) {
       this.diagnostics = diagnostics;
-      this.markers = diagnostics.map((warning, i) => this.makeMarker(warning, i, map));
+      const findBlocker=flowBlockerLookup(map?.objects??[],diagnostics.reduce((n,w)=>n+(w.blocker?1:0),0));
+      this.markers = diagnostics.map((warning, i) => this.makeMarker(warning, i, map,findBlocker));
       this.root.replaceChildren(...this.markers.map(m => m.el));
       cameraChanged = true;
     }
@@ -36,21 +39,21 @@ export class EditorFlowWarnings {
       const p = this.projected.copy(position).project(camera);
       const x = (p.x + 1) * width / 2, y = (1 - p.y) * height / 2;
       const cell = Math.floor(x / 22) + ":" + Math.floor(y / 22);
-      el.hidden = x < 12 || x > width - 12 || y < 12 || y > height - 12
-        || Math.abs(p.z) > 1 || occupied.has(cell);
-      if (el.hidden) continue;
+      const hidden=x<12||x>width-12||y<12||y>height-12||Math.abs(p.z)>1||occupied.has(cell);
+      if(el.hidden!==hidden)el.hidden=hidden;
+      if(hidden)continue;
       occupied.add(cell);
-      el.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+      const transform="translate("+Math.round(x)+"px,"+Math.round(y)+"px)";
+      if(el.style.transform!==transform)el.style.transform=transform;
       el.classList.toggle("align-left", x > width / 2);
       el.classList.toggle("align-above", y > height / 2);
     }
   }
 
-  makeMarker(warning, index, map) {
+  makeMarker(warning,index,map,findBlocker=flowBlockerLookup(map?.objects??[])) {
     const { x, z, roadName, reason } = warning;
     const blocker = warning.blocker;
-    const object = blocker && map.objects?.find(o => !o.deleted && o.name &&
-      Math.abs(o.pos?.[0] - blocker.x) < 0.01 && Math.abs(o.pos?.[2] - blocker.z) < 0.01);
+    const object=findBlocker(blocker);
     const [title, advice] = warningCopy(warning, object?.name);
     const el = document.createElement("div");
     el.className = "flow-warning";

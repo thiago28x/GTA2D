@@ -142,8 +142,12 @@ describe("lean ads funnel analytics", () => {
       const { token, user } = await (await post(srv, "/auth/signup",
         { email: "driver@test.dev", password: "password123" })).json();
       const service = new MissionService(srv.store, "vice-key-1");
-      const { MARINA: origin, BAIT_SHOP: destination } =
-        createMissionRunner("vice-key-1").anchors;
+      // Gameplay stage timing has separate integration coverage. Supply
+      // the current four-stage authority rather than the obsolete two-zone
+      // Dockside contract; this test is about recording settlement events.
+      const stages = [];
+      service.stepsAuthority = {stepDockside: (_,__,stage)=>{stages.push(stage);return {complete:true};}};
+      const { REDBAN_MEET: origin } = createMissionRunner("vice-key-1").anchors;
       const player = {
         id: user.id, username: user.username, money: 500, vehicleModel: "yellowTaxiCab",
         x: origin.x, z: origin.z, mode: "vehicle", isTest: false, isImpersonation: false,
@@ -152,9 +156,8 @@ describe("lean ads funnel analytics", () => {
       await service.attach(player);
 
       service.action(player, { action: "start", missionId: "dockside_drop" });
-      service.step(player, 0.05);
-      Object.assign(player, { x: destination.x, z: destination.z });
-      service.step(player, 0.05);
+      for (let i=0;i<4;i++) service.step(player, 0.05);
+      expect(stages).toEqual(["meet","van","load","delivery"]);
       await player.analyticsPending;
       await service.detach(player);
 

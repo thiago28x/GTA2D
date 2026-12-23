@@ -1,5 +1,7 @@
-import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { writeAtomicAuthoringFile } from "./world/map-writer.js";
+import { readTextBounded } from "./http/util.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { canEnableInTraffic } from "../shared/vehicle-traffic-overrides.js";
 
@@ -8,42 +10,59 @@ const prefix = "// Traffic population overrides authored in cars.html (Map 1 Tra
   + "// { vehicleId: { weight, traffic? } } — weight replaces rarityWeight for\n"
   + "// ambient traffic only; traffic:true also grants traffic eligibility to a\n"
   + "// vehicle that is not in the traffic pool.\nexport default ";
-const LOCKED_CATEGORIES = new Set(["watercraft", "aircraft"]);
 const MAX_WEIGHT = 100000;
 
 function validOverrides(values) {
   if (!values || typeof values !== "object" || Array.isArray(values)) return false;
   return Object.entries(values).every(([id, override]) => {
-    const spec = VEHICLE_SPECS[id];
-    if (!spec || LOCKED_CATEGORIES.has(spec.category)) return false;
+    const spec = Object.hasOwn(VEHICLE_SPECS,id) ? VEHICLE_SPECS[id] : null;
+    if (!canEnableInTraffic(spec)) return false;
     if (!override || typeof override !== "object" || Array.isArray(override)) return false;
     if (!Number.isFinite(override.weight) || override.weight < 0 || override.weight > MAX_WEIGHT) {
       return false;
     }
     // Any land vehicle may be granted traffic eligibility; boats and
     // planes stay out of ambient traffic.
-    if (override.traffic && !canEnableInTraffic(spec)) return false;
+    if (Object.hasOwn(override,"traffic") && typeof override.traffic !== "boolean") return false;
     return Object.keys(override).every((key) => key === "weight" || key === "traffic");
   });
 }
 
-export function readTrafficOverrides(path) {
-  const source = readFileSync(path, "utf8").replace(/\r\n/g, "\n").trimEnd();
+const revisionOf = source => createHash("sha256").update(source).digest("hex");
+
+export function readTrafficOverrideState(path) {
+  const bytes = readFileSync(path);
+  const source = bytes.toString("utf8").replace(/\r\n/g, "\n").trimEnd();
   if (!source.startsWith(prefix) || !source.endsWith(";")) {
     throw new Error("Unrecognized traffic overrides file; no changes written.");
   }
-  const values = JSON.parse(source.slice(prefix.length, -1));
-  if (!validOverrides(values)) {
+  const overrides = JSON.parse(source.slice(prefix.length, -1));
+  if (!validOverrides(overrides)) {
     throw new Error("Invalid traffic overrides; no changes written.");
   }
-  return values;
+  return {ok:true,overrides,revision:revisionOf(bytes)};
 }
 
-export function saveTrafficOverrides(path, values) {
+export function readTrafficOverrides(path) {
+  return readTrafficOverrideState(path).overrides;
+}
+
+export function saveTrafficOverrides(path, values, expectedRevision) {
   if (!validOverrides(values)) {
-    return { status: 400, body: { error: "Invalid traffic population overrides." } };
+    return { status: 400, body: { ok:false,error: "Invalid traffic population overrides." } };
   }
-  readTrafficOverrides(path); // refuse to clobber an unrecognized file
+  if(expectedRevision!==undefined &&
+      (typeof expectedRevision!=="string" || !/^[a-f0-9]{64}$/.test(expectedRevision))) {
+    return {status:400,body:{ok:false,error:"Invalid traffic revision."}};
+  }
+  // The complete read/compare/write is synchronous in this server process:
+  // two browser tabs cannot both replace the same prior revision.
+  const current=readTrafficOverrideState(path); // refuse unknown/corrupt source
+  if(expectedRevision!==undefined && current.revision!==expectedRevision) {
+    return {status:409,body:{ok:false,error:"revision_conflict",
+      message:"Traffic overrides changed. Reload the current values before saving.",
+      revision:current.revision}};
+  }
   const sorted = Object.fromEntries(
     Object.entries(values)
       .map(([id, override]) => [id, override.traffic
@@ -51,30 +70,34 @@ export function saveTrafficOverrides(path, values) {
         : { weight: override.weight }])
       .sort(([a], [b]) => a.localeCompare(b)),
   );
-  const temp = path + "." + randomUUID() + ".tmp";
-  try {
-    writeFileSync(temp, prefix + JSON.stringify(sorted, null, 2) + ";\n", { flag: "wx" });
-    renameSync(temp, path);
-  } finally {
-    try { unlinkSync(temp); } catch (error) { if (error.code !== "ENOENT") throw error; }
-  }
-  return { status: 200, body: { ok: true, overrides: sorted } };
+  const next=prefix+JSON.stringify(sorted,null,2)+";\n";
+  const revision=revisionOf(next);
+  if(revision!==current.revision) writeAtomicAuthoringFile(path,next,{label:"Traffic overrides"});
+  return { status: 200, body: { ok: true, overrides: sorted,revision } };
 }
 
-export async function handleTrafficPopulation(req, path) {
+export async function handleTrafficPopulation(req, path, headers={}) {
   const json = (body, status = 200) =>
-    Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-  if (req.method !== "PUT") return json({ error: "Method not allowed." }, 405);
-  if (!req.headers.get("content-type")?.split(";")[0].trim().match(/^application\/json$/i)) {
-    return json({ error: "Expected a JSON request." }, 415);
+    Response.json(body, { status, headers: {...headers,"Cache-Control": "no-store"} });
+  if (req.method === "GET") {
+    try{return json(readTrafficOverrideState(path));}
+    catch(error){return json({ok:false,error:error?.message??String(error)},500);}
   }
+  if (req.method !== "PUT") return json({ ok:false,error: "Method not allowed." }, 405);
+  if (!req.headers.get("content-type")?.split(";")[0].trim().match(/^application\/json$/i)) {
+    return json({ ok:false,error: "Expected a JSON request." }, 415);
+  }
+  const {text,bad}=await readTextBounded(req,64*1024);
+  if(bad)return json({ok:false,error:"Invalid or oversized JSON."},400);
   let input;
-  try { input = await req.json(); }
-  catch { return json({ error: "Invalid JSON." }, 400); }
+  try { input = JSON.parse(text); }
+  catch { return json({ ok:false,error: "Invalid JSON." }, 400); }
+  if(!input||typeof input!=="object"||Array.isArray(input))
+    return json({ok:false,error:"Invalid JSON."},400);
   try {
-    const result = saveTrafficOverrides(path, input?.overrides);
+    const result = saveTrafficOverrides(path, input.overrides,input.expectedRevision);
     return json(result.body, result.status);
   } catch (error) {
-    return json({ error: error instanceof Error ? error.message : String(error) }, 500);
+    return json({ ok:false,error: error instanceof Error ? error.message : String(error) }, 500);
   }
 }

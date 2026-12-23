@@ -1,12 +1,24 @@
 import * as THREE from "three";
 
+// An editor builder may explicitly capture only fresh allocations from
+// these geometry helpers. Module-level cached primitives/materials never
+// enter the scope. Gameplay callers do not allocate tracking sets.
+let activePrivateCapture=null;
+export function capturePrivateBuildingResources(build){
+  const previous=activePrivateCapture,resources=new Set();
+  activePrivateCapture=resources;
+  try{return {value:build(),resources};}
+  finally{activePrivateCapture=previous;}
+}
+function privateResource(resource){activePrivateCapture?.add(resource);return resource;}
+
 /**
  * Builds a box whose UVs are scaled strictly in world units (meters),
  * so repeating pixel textures (32x32 = 2x2 world units) maintain identical
  * texel density across walls, chimneys, trim, and roofs of any size.
  */
 export function createWorldBox(width, height, depth, material, tileWorldSize = 2.0) {
-  const geo = new THREE.BoxGeometry(width, height, depth);
+  const geo = privateResource(new THREE.BoxGeometry(width, height, depth));
   const uv = geo.attributes.uv;
   const pos = geo.attributes.position;
   const norm = geo.attributes.normal;
@@ -55,10 +67,10 @@ export function createGableEndWalls(width, depth, ridgeHeight, wallMaterial, til
   shape.lineTo(0, ridgeHeight);
   shape.closePath();
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
+  const geo = privateResource(new THREE.ExtrudeGeometry(shape, {
     depth: width,
     bevelEnabled: false,
-  });
+  }));
 
   // Center along extrusion axis (Z) and rotate so extrusion runs along X
   geo.translate(0, 0, -width * 0.5);
@@ -205,7 +217,7 @@ export function createLeanToRoof({
     shape.lineTo(depth * 0.5, 0);
     shape.lineTo(-depth * 0.5, slopeDrop + 0.03);
     shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: fw, bevelEnabled: false });
+    const geo = privateResource(new THREE.ExtrudeGeometry(shape, { depth: fw, bevelEnabled: false }));
     geo.translate(0, 0, -fw * 0.5);
     geo.rotateY(-Math.PI / 2); // shape X (depth) -> world Z, extrusion -> world X
     const uv = geo.attributes.uv;
@@ -213,7 +225,7 @@ export function createLeanToRoof({
       uv.setXY(i, uv.getX(i) / tileWorldSize, uv.getY(i) / tileWorldSize);
     }
     uv.needsUpdate = true;
-    const mat = fillMaterial.clone();
+    const mat = privateResource(fillMaterial.clone());
     mat.side = THREE.DoubleSide;
     const wedge = new THREE.Mesh(geo, mat);
     wedge.castShadow = true;
@@ -303,7 +315,7 @@ export function createHipRoof({
     pushTri(pBR, pBL, rB);
   }
 
-  const geo = new THREE.BufferGeometry();
+  const geo = privateResource(new THREE.BufferGeometry());
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();

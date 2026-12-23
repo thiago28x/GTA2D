@@ -1,3 +1,5 @@
+import {EditorAabbIndex} from "./editor-aabb-index.js";
+
 // Keep the local bounds' offset: a leaning palm's crown can sit several
 // metres to one side of its trunk. The editor rotates models about Y.
 export function footprint(obj, { center, size }, padding = 0) {
@@ -49,16 +51,20 @@ export function overlaps(a, b) {
 export class EditorRoadFootprints {
   pavement = [];
   trees = [];
+  pavementRevision = 0;
 
   clear() {
     this.pavement.length = this.trees.length = 0;
+    this.pavementRevision++;
   }
 
   addPolygon(points) {
     this.pavement.push(polygon(points));
+    this.pavementRevision++;
   }
 
   addStrip(row, left, right) {
+    this.pavementRevision++;
     const edge = ([x,z,rx,rz], offset) => [x + rx*offset, z + rz*offset];
     for (let i = 1; i < row.length; i++) {
       const a = row[i-1], b = row[i];
@@ -69,12 +75,56 @@ export class EditorRoadFootprints {
   }
 }
 
-export function createFoliageClearance(roads, records, bounds, isFoliage) {
+// Cache only the explicitly revisioned authored pavement collection. A
+// road rebuild clears it and increments revision before any further query.
+const pavementIndexes=new WeakMap();
+function indexedPavement(roads){
+  const prev=pavementIndexes.get(roads);
+  if(prev?.revision===roads.pavementRevision && prev.source===roads.pavement && prev.length===roads.pavement.length)return prev.index;
+  const index=new EditorAabbIndex();
+  for(const p of roads.pavement)index.add(p);
+  pavementIndexes.set(roads,{revision:roads.pavementRevision,source:roads.pavement,length:roads.pavement.length,index});
+  return index;
+}
+
+// Erase strokes reserve a stable list of record XZ positions for their
+// lifetime. The caller still runs the original capsule and deleted checks;
+// release the query when the stroke ends/cancels or the map changes.
+export function createFoliageEraseQuery(records,{indexed=true}={}){
+  const list=Array.from(records);
+  if(!indexed||list.length<512)return ()=>list;
+  let index=null,calls=0;
+  return bounds=>{
+    // A single click/short stroke needs no index construction. Broad
+    // sweeps can also use the cheap original list rather than many cells.
+    if(bounds.maxX-bounds.minX>96||bounds.maxZ-bounds.minZ>96)return list;
+    if(!index){
+      if(++calls<12)return list;
+      index=new EditorAabbIndex();
+      for(const rec of list){
+        const {x,z}=rec.obj.position;
+        index.add(rec,{minX:x,maxX:x,minZ:z,maxZ:z});
+      }
+    }
+    return index.candidates(bounds);
+  };
+}
+
+export function createFoliageClearance(roads, records, bounds, isFoliage, {indexed=true}={}) {
   const obstacles = [], trunks = [];
+  let obstacleIndex=null,attempts=0;
+  const reserve=polygon=>{obstacles.push(polygon);obstacleIndex?.add(polygon);};
+  const roadCandidates=bounds=>{
+    if(!indexed||!(roads instanceof EditorRoadFootprints))return roads.pavement;
+    const existing=pavementIndexes.get(roads);
+    const warm=existing?.revision===roads.pavementRevision&&existing.source===roads.pavement&&existing.length===roads.pavement.length;
+    return (warm||attempts>=8)&&roads.pavement.length>=1024?
+      indexedPavement(roads).candidates(bounds):roads.pavement;
+  };
   function include(obj, building = false) {
     const box = bounds(obj);
     if (box.empty) return;
-    obstacles.push(footprint(obj, box));
+    reserve(footprint(obj, box));
     if (!building && box.size.y * obj.scale.y >= 2) trunks.push(obj.position);
   }
   for (const rec of records) {
@@ -95,10 +145,16 @@ export function createFoliageClearance(roads, records, bounds, isFoliage) {
     for (let attempt = 0; attempt <= 4; attempt++) {
       if (attempt) obj.rotation.y = heading + (attempt - 1) * Math.PI / 2;
       const candidate = footprint(obj, box, 0.1);
-      const road = roads.pavement.find(p => overlaps(candidate, p));
-      if (!road && !obstacles.some(p => overlaps(candidate, p))) {
+      attempts++;
+      if(indexed&&!obstacleIndex&&attempts>=8&&obstacles.length>=512){
+        obstacleIndex=new EditorAabbIndex();
+        for(const p of obstacles)obstacleIndex.add(p);
+      }
+      const road = roadCandidates(candidate).find(p => overlaps(candidate, p));
+      const neighbors=obstacleIndex?.candidates(candidate)??obstacles;
+      if (!road && !neighbors.some(p => overlaps(candidate, p))) {
         // Reserve immediately, including earlier dabs of this stroke.
-        obstacles.push(candidate);
+        reserve(candidate);
         trunks.push(obj.position);
         return true;
       }

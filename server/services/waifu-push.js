@@ -30,7 +30,7 @@ export function safePushEndpoint(raw) {
 export function createWaifuPush({sql,config,deliver=webpush.sendNotification}) {
   async function subscribe(player,body) {
     const endpoint=safePushEndpoint(body.endpoint), p256dh=body.keys?.p256dh, auth=body.keys?.auth;
-    if (!endpoint || p256dh?.length!==87 || auth?.length!==22 ||
+    if (!endpoint || typeof p256dh!=="string" || typeof auth!=="string" || p256dh.length!==87 || auth.length!==22 ||
         !base64url.test(p256dh) || !base64url.test(auth)) return {error:"WAIFU_BAD_REQUEST"};
     if (!config) return {error:"WAIFU_PUSH_UNAVAILABLE"};
     return sql.begin(async tx=>{
@@ -61,6 +61,7 @@ export function createWaifuPush({sql,config,deliver=webpush.sendNotification}) {
   async function notify(player,npc,locale) {
     if (!config) return;
     const devices=await sql`SELECT d.* FROM waifu_push_devices d JOIN waifu_accounts a USING (player_id)
+      JOIN players p ON p.id=d.player_id AND NOT p.banned
       JOIN waifu_threads t ON t.player_id=d.player_id AND t.npc_id=${npc}
       WHERE d.player_id=${player} AND a.consent_at IS NOT NULL AND a.proactive AND NOT a.muted_alerts AND NOT t.muted
       AND a.billing_status='active' AND a.paid_until>now() AND (a.active_until IS NULL OR a.active_until<=now())`;
@@ -72,7 +73,7 @@ export function createWaifuPush({sql,config,deliver=webpush.sendNotification}) {
           {vapidDetails:config,TTL:300,topic:"turbovice-waifu",urgency:"low",timeout:6000});
       } catch (error) {
         if ([404,410].includes(error?.statusCode)) await sql`DELETE FROM waifu_push_devices
-          WHERE endpoint=${row.endpoint} AND player_id=${player}`;
+          WHERE endpoint=${row.endpoint} AND player_id=${player} AND p256dh=${row.p256dh} AND auth=${row.auth}`;
       }
     }));
   }

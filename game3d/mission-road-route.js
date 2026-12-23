@@ -1,4 +1,5 @@
 import { closestPointOnSegment2D } from "../shared/road-network.js";
+import { RouteFrontier } from "./route-frontier.js";
 
 const CELL = 16;
 const SOURCE_APPROACH_LIMIT = 24;
@@ -302,23 +303,20 @@ export function findMissionRoadRoute(graph, origin, objective, { connectDestinat
   const { nodes } = graph;
   const cost = new Float64Array(nodes.length).fill(Infinity);
   const previous = new Int32Array(nodes.length).fill(-1);
-  const open = new Set();
+  const open = new RouteFrontier(nodes.length);
+  const offer = (id) => open.offer(id, cost[id] + distance(nodes[id].position, finish.position));
   for (const id of [start.edge.a, start.edge.b]) {
     cost[id] = distance(start.position, nodes[id].position);
-    open.add(id);
+    offer(id);
   }
 
   // A* over the short frontier; the straight-line distance is a heuristic,
   // never a rendered shortcut or a fallback route.
   let best = -1, bestCost = Infinity;
   while (open.size) {
-    let id, priority = Infinity;
-    for (const candidate of open) {
-      const estimate = cost[candidate] + distance(nodes[candidate].position, finish.position);
-      if (estimate < priority) { id = candidate; priority = estimate; }
-    }
+    const priority = open.bestEstimate;
     if (priority >= bestCost) break;
-    open.delete(id);
+    const id = open.pop();
     if (id === finish.edge.a || id === finish.edge.b) {
       best = id;
       bestCost = priority;
@@ -329,12 +327,13 @@ export function findMissionRoadRoute(graph, origin, objective, { connectDestinat
       if (nextCost + 1e-7 >= cost[next]) continue;
       cost[next] = nextCost;
       previous[next] = id;
-      open.add(next);
+      offer(next);
     }
   }
   if (best === -1) return null;
   const centerline = [];
-  for (let id = best; id !== -1; id = previous[id]) centerline.unshift(nodes[id].position);
+  for (let id = best; id !== -1; id = previous[id]) centerline.push(nodes[id].position);
+  centerline.reverse();
   return joinPoints([from, start.position, ...centerline, ...end]);
 }
 

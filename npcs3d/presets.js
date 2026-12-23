@@ -162,9 +162,9 @@ export const NPC_PRESETS = [
   { id: "ken_rosenburger", name: "Ken Loophole", storyline: true, body: "regular", skin: "#f5cba7", topStyle: "jacket", topColor: "#c9b18c", patternColor: "#c9b18c", undershirtColor: "#f2f0e6", bottomStyle: "pants", bottomColor: "#a08b68", shoesColor: "#7d4f32", hair: "parted", hairColor: "#7a5a34", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "round" },
 ];
 
-export const NPC_PRESETS_BY_ID = Object.fromEntries(
+export const NPC_PRESETS_BY_ID = Object.assign(Object.create(null), Object.fromEntries(
   NPC_PRESETS.map((p) => [p.id, p])
-);
+));
 
 function makeRng(seed) {
   let s = (Number(seed) || 1) >>> 0;

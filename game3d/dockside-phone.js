@@ -1,3 +1,4 @@
+import { loadDocksideProfile } from "./dockside-session.js";
 import { createWaifuApp } from "./waifu-app.js";
 import { waifuText } from "./waifu-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
@@ -6,9 +7,6 @@ import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText, sortMissionsForList } from "./mission-ui.js";
 const t = (key, vars) => viceKeyText(docksideText(key, vars));
-import { loadDocksideProfile } from "./dockside-auth.js";
-export { DOCKSIDE_SESSION, loadDocksideProfile } from "./dockside-auth.js";
-
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
   "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],

@@ -14,12 +14,19 @@ function clampCoord(v) {
   return Math.max(-500, Math.min(500, v));
 }
 
+function samePolygon(a, b) {
+  return a === b || a.length === b.length && a.every(([x,z], i) => x === b[i][0] && z === b[i][1]);
+}
+
 export class TerrainEditorController {
   constructor({
     scene,
     getTerrain,
     setPolygon,
     onTerrainLiveChange,
+    onTerrainDragPreview,
+    onTerrainDragCommit,
+    onTerrainDragCancel,
     onTerrainCommit,
     onSelectionChange,
     onStatus,
@@ -28,6 +35,9 @@ export class TerrainEditorController {
     this.getTerrain = getTerrain;
     this.setPolygon = setPolygon;
     this.onTerrainLiveChange = onTerrainLiveChange;
+    this.onTerrainDragPreview = onTerrainDragPreview;
+    this.onTerrainDragCommit = onTerrainDragCommit;
+    this.onTerrainDragCancel = onTerrainDragCancel;
     this.onTerrainCommit = onTerrainCommit;
     this.onSelectionChange = onSelectionChange;
     this.onStatus = onStatus;
@@ -109,7 +119,7 @@ export class TerrainEditorController {
     this.active = Boolean(flag);
     this.overlayGroup.visible = this.active;
     if (!this.active) {
-      this.dragging = null;
+      this.cancelVertexDrag();
       this.hoverIndex = -1;
       this.hoverEdge = null;
       this.radiusRing.visible = false;
@@ -274,7 +284,7 @@ export class TerrainEditorController {
   }
 
   handlePointerDown(e, groundPt, { gridSnap = 0.5, cameraHalfH = 70 } = {}) {
-    if (!this.active || !groundPt) return false;
+    if (!this.active || !groundPt || this.dragging) return false;
     this.lastCameraHalfH = cameraHalfH;
     const poly = this.ensurePolygon(32);
     const pickR = this._pickRadius(cameraHalfH);
@@ -294,19 +304,13 @@ export class TerrainEditorController {
         const nextPoly = poly.map((pt) => [pt[0], pt[1]]);
         const insertAt = edge.edgeIndex + 1;
         nextPoly.splice(insertAt, 0, [nx, nz]);
+        this._beginVertexDrag(e, groundPt, poly, insertAt, nextPoly);
         this.setPolygon(nextPoly);
         this.selectedIndex = insertAt;
         this.hoverIndex = insertAt;
         this.hoverEdge = null;
-        this.dragging = {
-          index: insertAt,
-          startGround: { x: nx, z: nz },
-          startPolygon: nextPoly.map((pt) => [pt[0], pt[1]]),
-          moved: true,
-        };
-        this.onTerrainLiveChange?.();
-        this.rebuildOverlay();
-        this.onSelectionChange?.();
+        this._previewVertexDrag();
+        this.flushVertexDragPreview();
         this.onStatus?.(`Inserted coastline vertex #${insertAt + 1} (${nextPoly.length} total). Drag to position.`);
         return true;
       }
@@ -318,12 +322,7 @@ export class TerrainEditorController {
       this.selectedIndex = hitIdx;
       this.hoverIndex = hitIdx;
       this.hoverEdge = null;
-      this.dragging = {
-        index: hitIdx,
-        startGround: { x: groundPt.x, z: groundPt.z },
-        startPolygon: poly.map((pt) => [pt[0], pt[1]]),
-        moved: false,
-      };
+      this._beginVertexDrag(e, groundPt, poly, hitIdx);
       this.rebuildOverlay();
       this.onSelectionChange?.();
       return true;
@@ -334,42 +333,67 @@ export class TerrainEditorController {
     return false;
   }
 
+  _beginVertexDrag(e, ground, polygon, index, inserted) {
+    const terrain = this.getTerrain();
+    this.dragging = {
+      terrain, pointerId: e.pointerId, index, original: polygon,
+      widths: Array.isArray(terrain.beachWidths) ? [...terrain.beachWidths] : undefined,
+      hadWidths: Object.hasOwn(terrain, "beachWidths"),
+      startGround: { x: ground.x, z: ground.z },
+      startPolygon: inserted ?? polygon, currentPolygon: polygon,
+      previewDirty: false,
+    };
+  }
+
+  _previewVertexDrag() {
+    this.dragging.currentPolygon = this.getPolygon();
+    this.dragging.previewDirty = true;
+    if (this.onTerrainDragPreview) this.onTerrainDragPreview();
+    else {
+      this.onTerrainLiveChange?.();
+      this.flushVertexDragPreview();
+    }
+  }
+
+  flushVertexDragPreview() {
+    if (!this.dragging?.previewDirty) return false;
+    this.dragging.previewDirty = false;
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
+    return true;
+  }
+
   handlePointerMove(e, groundPt, { gridSnap = 0.5, cameraHalfH = 70 } = {}) {
     if (!this.active || !groundPt) return false;
     this.lastCameraHalfH = cameraHalfH;
 
-    if (this.dragging) {
-      const { index, startGround, startPolygon } = this.dragging;
+    const d = this.dragging;
+    if (d) {
+      if (d.pointerId !== e.pointerId || this.getTerrain() !== d.terrain || this.getPolygon() !== d.currentPolygon) return false;
+      const { index, startGround, startPolygon } = d;
       const rawDx = groundPt.x - startGround.x;
       const rawDz = groundPt.z - startGround.z;
-      if (Math.hypot(rawDx, rawDz) > 0.05) this.dragging.moved = true;
-
-      const snap = (v) => (gridSnap > 0 ? Math.round(v / gridSnap) * gridSnap : v);
-      const basePt = startPolygon[index];
-      const targetX = clampCoord(round2(snap(basePt[0] + rawDx)));
-      const targetZ = clampCoord(round2(snap(basePt[1] + rawDz)));
-      const dx = targetX - basePt[0];
-      const dz = targetZ - basePt[1];
-
-      const nextPoly = startPolygon.map((pt, i) => {
+      const steady = Math.hypot(rawDx, rawDz) <= .05;
+      const snap = v => gridSnap > 0 ? Math.round(v / gridSnap) * gridSnap : v;
+      const [baseX, baseZ] = startPolygon[index];
+      const targetX = steady ? baseX : clampCoord(round2(snap(baseX + rawDx)));
+      const targetZ = steady ? baseZ : clampCoord(round2(snap(baseZ + rawDz)));
+      const dx = targetX - baseX;
+      const dz = targetZ - baseZ;
+      const nextPoly = !dx && !dz ? startPolygon : startPolygon.map(([x, z], i) => {
         if (i === index) return [targetX, targetZ];
         if (this.pullRadius > 0) {
-          const dist = Math.hypot(pt[0] - basePt[0], pt[1] - basePt[1]);
+          const dist = Math.hypot(x - baseX, z - baseZ);
           if (dist < this.pullRadius) {
-            const w = 0.5 * (1 + Math.cos((Math.PI * dist) / this.pullRadius));
-            return [
-              clampCoord(round2(pt[0] + dx * w)),
-              clampCoord(round2(pt[1] + dz * w)),
-            ];
+            const w = .5 * (1 + Math.cos(Math.PI * dist / this.pullRadius));
+            return [clampCoord(round2(x + dx * w)), clampCoord(round2(z + dz * w))];
           }
         }
-        return [pt[0], pt[1]];
+        return [x, z];
       });
-
+      if (samePolygon(nextPoly, d.currentPolygon)) return true;
       this.setPolygon(nextPoly);
-      this.onTerrainLiveChange?.();
-      this.rebuildOverlay();
-      this.onSelectionChange?.();
+      this._previewVertexDrag();
       return true;
     }
 
@@ -386,27 +410,49 @@ export class TerrainEditorController {
       this.hoverIndex = this._findNearestVertex(groundPt.x, groundPt.z, pickR);
     }
 
-    if (
-      this.hoverIndex !== prevHover ||
+    const changed = this.hoverIndex !== prevHover ||
       Boolean(this.hoverEdge) !== Boolean(prevEdge) ||
-      (this.hoverEdge && prevEdge && (this.hoverEdge.x !== prevEdge.x || this.hoverEdge.z !== prevEdge.z))
-    ) {
-      this.rebuildOverlay();
-    }
-    return false;
+      Boolean(this.hoverEdge && prevEdge && (this.hoverEdge.x !== prevEdge.x || this.hoverEdge.z !== prevEdge.z));
+    if (changed) this.rebuildOverlay();
+    return changed;
   }
 
-  handlePointerUp() {
-    if (!this.dragging) return false;
-    const { index, moved } = this.dragging;
+  handlePointerUp(pointerId) {
+    const d = this.dragging;
+    if (!d || pointerId != null && pointerId !== d.pointerId) return false;
+    this.flushVertexDragPreview();
     this.dragging = null;
-    if (moved) {
-      const poly = this.getPolygon();
-      const pt = poly?.[index];
-      const coord = pt ? `(${pt[0].toFixed(1)}, ${pt[1].toFixed(1)})` : "";
-      this.onTerrainCommit?.(`Moved coastline vertex #${index + 1} to ${coord}.`);
+    if (this.getTerrain() !== d.terrain || this.getPolygon() !== d.currentPolygon) return true;
+    if (!samePolygon(d.original, d.currentPolygon)) {
+      this.onTerrainDragCommit?.();
+      const [x, z] = d.currentPolygon[d.index];
+      this.onTerrainCommit?.(`Moved coastline vertex #${d.index + 1} to (${x.toFixed(1)}, ${z.toFixed(1)}).`);
+    } else {
+      if (d.currentPolygon !== d.original) this.setPolygon(d.original);
+      this.onTerrainDragCancel?.();
     }
     this.rebuildOverlay();
+    return true;
+  }
+
+  cancelVertexDrag(pointerId) {
+    const d = this.dragging;
+    if (!d || pointerId != null && pointerId !== d.pointerId) return false;
+    this.dragging = null;
+    if (this.getTerrain() === d.terrain && this.getPolygon() === d.currentPolygon) {
+      if (d.currentPolygon !== d.original) {
+        this.setPolygon(d.original);
+        if (d.hadWidths) d.terrain.beachWidths = d.widths;
+        else delete d.terrain.beachWidths;
+        if (!this.onTerrainDragCancel) this.onTerrainLiveChange?.();
+      }
+      if (this.selectedIndex >= d.original.length || d.original.length !== d.currentPolygon.length) this.selectedIndex = -1;
+    }
+    this.hoverIndex = -1;
+    this.hoverEdge = null;
+    this.onTerrainDragCancel?.();
+    this.rebuildOverlay();
+    this.onSelectionChange?.();
     return true;
   }
 

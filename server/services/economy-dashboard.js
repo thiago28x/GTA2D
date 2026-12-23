@@ -79,8 +79,19 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
     sink("Shops & venues",id+":"+key,p.label,"Gameplay",{cash:p.price},label+" · per item; venue price after any menu override.",source);};
   for(const [id,v] of Object.entries(INTERIOR_TYPES)) addMenu("interior:"+id,v.label,v.transactions||{},"shared/interiors.js → shared/items-catalog.js");
   for(const [preset,id] of Object.entries(STAND_MENUS)) addMenu("stand:"+preset,shopForAnchor({presetKey:preset}).label,resolveMenu(id),"shared/items-catalog.js");
+  const browseLabels = { boards:"Compare surfboards", colors:"Compare colors", day_off:"Plan a day off",
+    snack:"Choose a snack", picnic:"Plan a picnic" };
   for(const v of Object.values(COMPANION_VENUES)) for(const id of v.items) {
-    const p=INTERIOR_TYPES[v.type].transactions[id];
+    // Browsing is a free conversation choice, not a paid shop transaction.
+    if(v.mode==="browse") {
+      sink("Dates",v.key+":"+id,browseLabels[id]||id,"Included",{cash:0},v.name+" · Free browse activity; ordinary shop items are separate.","shared/date-venues.js → shared/room-companions.js");
+      continue;
+    }
+    const p=INTERIOR_TYPES[v.type]?.transactions?.[id];
+    if(!Number.isSafeInteger(p?.price)||p.price<=0) {
+      findings.push({title:"Date menu item unavailable",text:v.name+" · "+id+" has no valid paid menu price."});
+      continue;
+    }
     sink("Dates",v.key+":"+id,p.label+" for two","Gameplay",{cash:companionOrderCost(p.price)},v.name+" · 2 × "+cashText(p.price)+" single-item menu price; no cash prize.","shared/room-companions.js → shared/interiors.js");
   }
   for(const p of RESPRAY_PAINTS) sink("Paint & services",p.id,p.name,"Gameplay",{cash:p.price},"Pay ’n’ Spray · "+p.tier+"; offers depend on story/car.","shared/respray-paints.js");

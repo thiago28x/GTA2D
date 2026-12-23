@@ -1,0 +1,201 @@
+import { DrawDistanceManager } from "./culling.js";
+import {
+  GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY, GraphicsQualityManager,
+  loadGraphicsSettings, loadPixelScale, normalizePixelScale, normalizeShadowMode, recommendedGraphics, resolveShadowMode,
+} from "./graphics-quality.js";
+
+const CAMERA_KEY = "viceKeyCameraSettingsV2";
+const DRAW_DISTANCE_KEY = "viceKeyDrawDistanceV1";
+const AUTO_DISTANCE_KEY = "viceKeyAutoDrawDistanceV1";
+export const DEFAULT_CAMERA_SETTINGS = Object.freeze({
+  followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2,
+  drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true,
+});
+const CAMERA_CONTROLS = [
+  ["followSpeed", "cameraSpeed", 0.2, 5, 1, "x"],
+  ["drivingViewHeight", "drivingCameraPosition", 6, 20, 1, " m"],
+  ["drivingTilt", "drivingCameraTilt", 8, 45, 0, "°"],
+  ["walkingViewHeight", "walkingCameraPosition", 3.5, 16, 1, " m"],
+  ["walkingTilt", "walkingCameraTilt", 8, 45, 0, "°"],
+];
+
+function browserStorage() {
+  try { return globalThis.localStorage; } catch { return null; }
+}
+
+export function normalizeCameraSettings(raw) {
+  const settings = { ...DEFAULT_CAMERA_SETTINGS };
+  for (const [key, , min, max] of CAMERA_CONTROLS) {
+    if (Number.isFinite(raw?.[key])) settings[key] = Math.max(min, Math.min(max, raw[key]));
+  }
+  if (typeof raw?.mobileAutoFollow === "boolean") settings.mobileAutoFollow = raw.mobileAutoFollow;
+  return settings;
+}
+
+/** Persisted renderer preferences plus the game settings controls. The live
+ * frame loop reads profiles and updates visibility through this controller. */
+export function createRenderSettings({
+  document, isTouchDevice, deviceMemory, storage = browserStorage(), translate = text => text,
+}) {
+  const byId = id => document.getElementById(id);
+  const read = key => { try { return storage?.getItem(key) ?? null; } catch { return null; } };
+  const write = (key, value) => { try { storage?.setItem(key, value); } catch { /* keep session changes */ } };
+  const suggested = recommendedGraphics(isTouchDevice, deviceMemory);
+  const conservative = suggested.id === "performance";
+  const graphicsDefaults = { limit: suggested.id, auto: true, target: conservative ? 30 : 60 };
+  const saved = loadGraphicsSettings(storage, graphicsDefaults);
+  const graphicsQuality = new GraphicsQualityManager(saved.limit, saved.auto, saved.target);
+  let shadowMode = normalizeShadowMode(read(SHADOW_MODE_SETTINGS_KEY));
+  const pixelScale = loadPixelScale(storage);
+  const drawDistance = new DrawDistanceManager(read(DRAW_DISTANCE_KEY) ?? (conservative ? 1 : 2), { staticWindowMeters: 8 });
+
+  function bindRenderer(renderer, { setAnimatedPools, makeContactShadows, hdCarsEnabled, setHdCarsEnabled }) {
+    let contacts;
+    const drawDistanceInput = byId("drawDistance");
+    const autoDrawDistance = byId("autoDrawDistance");
+    const drawDistanceOutput = byId("drawDistanceValue");
+    const graphicsInput = byId("graphicsQuality");
+    const autoGraphics = byId("autoGraphicsQuality");
+    const frameTarget = byId("graphicsFrameTarget");
+    const pixelInput = byId("pixelScale");
+    const pixelOutput = byId("pixelScaleValue");
+    const shadowInput = byId("shadowMode");
+    const hdToggle = byId("hdCarsToggle");
+    const mobileAutoFollow = byId("mobileAutoFollow");
+
+    let cameraSettings;
+    try { cameraSettings = normalizeCameraSettings(JSON.parse(read(CAMERA_KEY) || "{}")); }
+    catch { cameraSettings = normalizeCameraSettings(null); }
+    function updateCamera(changes = null) {
+      if (changes) cameraSettings = normalizeCameraSettings({ ...cameraSettings, ...changes });
+      renderer.setCameraSettings(cameraSettings);
+      if (changes) write(CAMERA_KEY, JSON.stringify(cameraSettings));
+    }
+    updateCamera();
+    if (mobileAutoFollow) {
+      mobileAutoFollow.checked = cameraSettings.mobileAutoFollow;
+      mobileAutoFollow.addEventListener("change", () => updateCamera({ mobileAutoFollow: mobileAutoFollow.checked }));
+    }
+    for (const [key, id, , , precision, unit] of CAMERA_CONTROLS) {
+      const control = byId(id), output = byId(id + "Value");
+      if (!control) continue;
+      const show = () => {
+        control.value = String(cameraSettings[key]);
+        if (output) output.value = cameraSettings[key].toFixed(precision) + unit;
+      };
+      show();
+      control.addEventListener("input", () => {
+        updateCamera({ [key]: Number(control.value) });
+        show();
+      });
+    }
+
+    drawDistanceInput.value = String(drawDistance.limit.id);
+    // The persisted ceiling remains user-owned; automatic changes are session-only.
+    autoDrawDistance.checked = read(AUTO_DISTANCE_KEY) !== "false";
+    function applyDrawDistance(preset) {
+      renderer.setDrawDistance(preset);
+      const { limit } = drawDistance;
+      const auto = autoDrawDistance.checked;
+      byId("drawDistanceLabel").textContent = translate(auto ? "Draw distance limit" : "Draw distance");
+      drawDistanceOutput.value = `${translate(limit.label)} (${limit.buildingDist} m)`;
+      byId("autoDistanceStatus").textContent = translate(auto ? `(now ${preset.buildingDist} m)` : "");
+    }
+    function saveDrawDistance() {
+      applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
+      write(DRAW_DISTANCE_KEY, drawDistanceInput.value);
+      write(AUTO_DISTANCE_KEY, String(autoDrawDistance.checked));
+    }
+    applyDrawDistance(drawDistance.preset);
+    drawDistanceInput.addEventListener("input", saveDrawDistance);
+    autoDrawDistance.addEventListener("change", saveDrawDistance);
+
+    function showPixelScale(scale) {
+      pixelInput.value = String(scale);
+      pixelOutput.value = `${scale} px`;
+      pixelInput.setAttribute("aria-valuetext", `${scale} ${scale === 1 ? "pixel" : "pixels"}`);
+    }
+    showPixelScale(pixelScale);
+    pixelInput.addEventListener("input", () => {
+      const scale = normalizePixelScale(pixelInput.value);
+      renderer.setPixelScale(scale);
+      showPixelScale(scale);
+      write(PIXEL_SCALE_SETTINGS_KEY, String(scale));
+    });
+
+    graphicsInput.value = graphicsQuality.limit.id;
+    autoGraphics.checked = graphicsQuality.auto;
+    frameTarget.value = String(graphicsQuality.target);
+    shadowInput.value = shadowMode;
+    function updateTargetAvailability() {
+      frameTarget.disabled = !autoGraphics.checked && !autoDrawDistance.checked;
+    }
+    updateTargetAvailability();
+    autoDrawDistance.addEventListener("change", updateTargetAvailability);
+    function applyGraphicsQuality() {
+      const { profile, limit, auto } = graphicsQuality;
+      const resolved = resolveShadowMode(shadowMode, profile);
+      renderer.setGraphicsQuality({ ...profile, shadows: resolved === "sun" });
+      setAnimatedPools(profile.animatedPools);
+      if (resolved === "contact") contacts ??= makeContactShadows(renderer.scene);
+      else contacts?.hide();
+      byId("shadowModeValue").value = shadowMode === "auto"
+        ? translate(resolved === "sun" ? "Currently sun shadows" : "Currently off") : "";
+      byId("graphicsQualityLabel").textContent = translate(auto ? "Graphics quality limit" : "Graphics quality");
+      byId("graphicsQualityValue").value = profile.id === limit.id ? "" : translate(`Currently ${translate(profile.label)}`);
+      byId("graphicsQualityHint").textContent = translate(profile.description);
+    }
+    applyGraphicsQuality();
+    if (hdToggle) {
+      hdToggle.checked = hdCarsEnabled();
+      hdToggle.addEventListener("change", () => setHdCarsEnabled(hdToggle.checked));
+    }
+    shadowInput.addEventListener("change", () => {
+      shadowMode = normalizeShadowMode(shadowInput.value);
+      applyGraphicsQuality();
+      write(SHADOW_MODE_SETTINGS_KEY, shadowMode);
+    });
+    function saveGraphicsQuality() {
+      graphicsQuality.setSettings(graphicsInput.value, autoGraphics.checked, frameTarget.value);
+      updateTargetAvailability();
+      applyGraphicsQuality();
+      write(GRAPHICS_SETTINGS_KEY, JSON.stringify({
+        limit: graphicsQuality.limit.id, auto: graphicsQuality.auto, target: graphicsQuality.target,
+      }));
+    }
+    graphicsInput.addEventListener("change", saveGraphicsQuality);
+    autoGraphics.addEventListener("change", saveGraphicsQuality);
+    frameTarget.addEventListener("change", () => {
+      saveGraphicsQuality();
+      // New target, new evidence window; old FPS readings do not carry over.
+      applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
+    });
+
+    return {
+      applyDrawDistance, applyGraphicsQuality,
+      sample({ fps, elapsedMs, longFrameRatio, playing }) {
+        // Draw-distance thresholds were calibrated around a 60 FPS budget.
+        const distanceFps = fps * (60 / graphicsQuality.target);
+        const distanceChanged = autoDrawDistance.checked
+          ? drawDistance.adjustForFps(distanceFps, playing ? elapsedMs : 0) : null;
+        if (distanceChanged) applyDrawDistance(drawDistance.preset);
+        const qualityChanged = graphicsQuality.sample({ fps, longFrameRatio, elapsedMs,
+          playing: playing && !distanceChanged,
+          allowReduction: !autoDrawDistance.checked || drawDistance.preset.id === 0 || distanceFps >= 50,
+        });
+        if (qualityChanged) applyGraphicsQuality();
+      },
+      updateContactShadows(hidden, ...args) {
+        if (!contacts || shadowMode !== "contact") return;
+        if (hidden) contacts.hide();
+        else contacts.update(...args);
+      },
+      dispose() { contacts?.dispose(); contacts = null; },
+    };
+  }
+
+  return {
+    drawDistance, graphicsQuality, pixelScale, bindRenderer,
+    initialProfile: { ...graphicsQuality.profile, shadows: resolveShadowMode(shadowMode, graphicsQuality.profile) === "sun" },
+  };
+}

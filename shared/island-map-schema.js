@@ -1,3 +1,5 @@
+import { requestRegionMap } from "./region-map-request.js";
+import { mapAssetCategory } from "./map-asset-catalog.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
 import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
@@ -226,7 +228,7 @@ function round3(n) {
 }
 
 export function createDefaultIslandMap(regionId = DEFAULT_REGION_ID) {
-  const region = REGIONS_BY_ID[regionId] || REGIONS_BY_ID[DEFAULT_REGION_ID];
+  const region = Object.hasOwn(REGIONS_BY_ID, regionId) ? REGIONS_BY_ID[regionId] : REGIONS_BY_ID[DEFAULT_REGION_ID];
   return {
     version: MAP_SCHEMA_VERSION,
     regionId: region.id,
@@ -260,9 +262,9 @@ function migrateViceKeyBridgeClosures(paths) {
 
 export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
   const candidateId =
-    typeof raw?.regionId === "string" && REGIONS_BY_ID[raw.regionId]
+    typeof raw?.regionId === "string" && Object.hasOwn(REGIONS_BY_ID, raw.regionId)
       ? raw.regionId
-      : typeof raw?.mapId === "string" && REGIONS_BY_ID[raw.mapId]
+      : typeof raw?.mapId === "string" && Object.hasOwn(REGIONS_BY_ID, raw.mapId)
         ? raw.mapId
         : fallbackRegionId;
 
@@ -423,7 +425,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         id: entry.id.trim(),
         source,
         name: typeof entry.name === "string" ? entry.name.slice(0, 120) : entry.id.trim(),
-        category: typeof entry.category === "string" ? entry.category : "prop",
+        category: typeof entry.category === "string" ? entry.category : (source === "added" && mapAssetCategory(entry.assetType)) || "prop",
         deleted: Boolean(entry.deleted),
         pos,
         rotY,
@@ -583,10 +585,17 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   }
 
   const regionId = raw.regionId || raw.mapId;
-  if (typeof regionId !== "string" || !REGIONS_BY_ID[regionId]) {
+  if (typeof regionId !== "string" || !Object.hasOwn(REGIONS_BY_ID, regionId)) {
     errors.push(`Unknown or missing canonical regionId '${regionId || ""}'.`);
   } else if (expectedRegionId && regionId !== expectedRegionId) {
     errors.push(`Expected regionId '${expectedRegionId}' but got '${regionId}'.`);
+  }
+
+  if (raw.regionId !== undefined && raw.mapId !== undefined && raw.regionId !== raw.mapId) {
+    errors.push("regionId and mapId must refer to the same island.");
+  }
+  if (raw.version !== undefined && raw.version !== 1 && raw.version !== MAP_SCHEMA_VERSION) {
+    errors.push(`Unsupported map version '${raw.version}'.`);
   }
 
   if (raw.terrain !== undefined) {
@@ -689,7 +698,34 @@ export function validateIslandMap(raw, expectedRegionId = null) {
     errors.push("objects must be an array.");
   } else if (Array.isArray(raw.objects)) {
     const properties = new Set();
-    for (const object of raw.objects) {
+    const objectIds = new Set();
+    for (const [index, object] of raw.objects.entries()) {
+      const id = typeof object?.id === "string" ? object.id.trim() : "";
+      if (!object || typeof object !== "object" || Array.isArray(object) || !id || Object.hasOwn(Object.prototype, id)) {
+        errors.push(`objects[${index}] needs a valid object ID.`);
+        continue;
+      }
+      if (objectIds.has(id)) errors.push(`Duplicate object ID '${id}'.`);
+      objectIds.add(id);
+      if (object.source !== undefined && !["default", "added", "clone"].includes(object.source)) {
+        errors.push(`Object '${id}' has an unknown source.`);
+      }
+      if (object.deleted !== undefined && typeof object.deleted !== "boolean") {
+        errors.push(`Object '${id}' deleted flag must be a boolean.`);
+      }
+      if (!object.deleted && object.source === "added") {
+        const category = mapAssetCategory(object.assetType);
+        if (!category) errors.push(`Object '${id}' has an unknown asset type '${object.assetType ?? ""}'.`);
+        else if (object.category !== undefined && object.category !== category) {
+          errors.push(`Object '${id}' has category '${object.category}' but '${object.assetType}' is '${category}'.`);
+        }
+      }
+      if (object.pos !== undefined && (!Array.isArray(object.pos) || object.pos.length !== 3 || !object.pos.every(Number.isFinite))) {
+        errors.push(`Object '${id}' position needs three finite numbers.`);
+      }
+      if ([object.rotY, object.scale].some(value => value !== undefined && !Number.isFinite(value))) {
+        errors.push(`Object '${id}' rotation and scale must be finite numbers.`);
+      }
       if (!validPropertyPricing(regionId,object?.id,object?.propertyPricing)) {
         errors.push("Invalid residential deed pricing for " + object?.id + ".");
       }
@@ -729,17 +765,13 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   };
 }
 
-export async function fetchRegionMap(regionId = DEFAULT_REGION_ID) {
-  const id = REGIONS_BY_ID[regionId] ? regionId : DEFAULT_REGION_ID;
-  try {
-    const res = await fetch(new URL(`../data/island-maps/${encodeURIComponent(id)}.json`, import.meta.url), {
-      cache: "no-cache",
-    });
-    if (!res.ok) return createDefaultIslandMap(id);
-    const json = await res.json();
-    const check = validateIslandMap(json, id);
-    return check.ok ? check.map : createDefaultIslandMap(id);
-  } catch {
-    return createDefaultIslandMap(id);
-  }
+// Non-game tools retain the authored fallback. A running game must not join a
+// real room against a surrogate island if the map could not be loaded.
+export async function fetchRegionMap(regionId = DEFAULT_REGION_ID, { request, strict = false } = {}) {
+  const id = Object.hasOwn(REGIONS_BY_ID, regionId) ? regionId : DEFAULT_REGION_ID;
+  const raw = await (request ?? requestRegionMap(id));
+  const check = raw ? validateIslandMap(raw, id) : null;
+  if (check?.ok) return check.map;
+  if (strict) throw new Error(`Could not load authored map for ${id}.`);
+  return createDefaultIslandMap(id);
 }

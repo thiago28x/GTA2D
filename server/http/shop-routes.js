@@ -1,7 +1,8 @@
+import { hashToken } from "../auth/auth-service.js";
 import { paymentHistory, paymentReport } from "../db/payment-history.js";
 import { garageMessage } from "../../shared/garage-messages.js";
 import { heatCatalog } from "../services/heat-catalog.js";
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, readTextBounded, privateHeaders } from "./util.js";
 import { wallet, buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../db/heat.js";
 import { checkout, packs, paymentProvider, processEvent } from "../services/heat-payments.js";
 import { buildShowroomCatalog } from "../services/showroom-catalog.js";
@@ -37,18 +38,23 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       return json({seasonalCars:seasonalOffers()},200,{...cors,"Cache-Control":"no-store"});
     }
     if (!url.pathname.startsWith("/api/shop/")) return null;
+    cors=privateHeaders(cors);
     const action = url.pathname.slice(10);
     const fail = (code, status = 400) => err(status, code, garageMessage(code), action.startsWith("seasonal/")?{...cors,"Cache-Control":"private, no-store"}:cors);
     if (!sql) return fail("POSTGRES_REQUIRED", 503);
     if (action === "return")
-      return new Response(null, { status: 303, headers: { Location: "/payments.html" } });
+      return new Response(null, { status: 303, headers: { ...cors,Location: "/payments.html" } });
     if (action === "webhook" && req.method === "POST") {
       if (!provider) return fail("CHECKOUT_DISABLED", 503);
       let event;
       try {
+        const signature=req.headers.get("stripe-signature");
+        if(!signature)return fail("INVALID_SIGNATURE");
+        const {text,bad}=await readTextBounded(req,1048576);
+        if(bad)return fail("INVALID_SIGNATURE");
         event = await provider.stripe.webhooks.constructEventAsync(
-          await req.text(),
-          req.headers.get("stripe-signature"),
+          text,
+          signature,
           provider.secret,
         );
       } catch {
@@ -73,6 +79,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       (action.startsWith("seasonal/")||(action==="wallet"&&req.method==="GET")));
     if (user.isImpersonation&&!seasonalTest) return fail("IMPERSONATION_FORBIDDEN", 403);
     const player = user.id;
+    const ensureDailyHeat = async () => dailyHeat(sql, player, { tokenHash: await hashToken(bearer(req)) });
     const adminOperation = Boolean(remoteOperator || (local && user.role === "admin"));
     if (action.startsWith("seasonal/")) {
       const headers={...cors,"Cache-Control":"private, no-store"};
@@ -86,6 +93,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
         if(!seasonalLimiter.check(player))return err(429,"RATE_LIMITED",garageMessage("RATE_LIMITED"),headers);
         const {value:body,bad}=await readJson(req);
         if(bad)return err(400,"BAD_REQUEST","Invalid purchase request.",headers);
+        if (action==="seasonal/buy" && !seasonalTest && !await ensureDailyHeat()) return fail("UNAUTHORIZED",401);
         result=action==="seasonal/buy"
           ? await buySeasonalCar(sql,player,map,body,{clock:seasonalClock,testOnly:seasonalTest})
           : await claimSeasonalCar(sql,player,map,body,{testOnly:seasonalTest});
@@ -119,7 +127,8 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
         if(state.error)return err(403,state.error,garageMessage(state.error),headers);
         return json({...state,dailyReward:null,prices:Object.fromEntries(heatCatalog),packs,checkoutEnabled:false},200,headers);
       }
-      const dailyReward = await dailyHeat(sql, player);
+      const dailyReward = await ensureDailyHeat();
+      if (!dailyReward) return fail("UNAUTHORIZED",401);
       const state = await sql.begin(async (tx) => {
         const account = await wallet(tx, player);
         const [row] = await tx`SELECT money FROM players WHERE id=${player}`;
@@ -129,7 +138,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       return json(
         { ...state, dailyReward, prices: Object.fromEntries(heatCatalog), packs, checkoutEnabled: !!provider },
         200,
-        { ...cors, "Cache-Control": "no-store" },
+        cors,
       );
     }
     if (req.method !== "POST") return fail("METHOD_NOT_ALLOWED", 405);
@@ -138,6 +147,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
     const key = body.idempotencyKey;
     let result;
     if (action === "buy") {
+      if (!await ensureDailyHeat()) return fail("UNAUTHORIZED",401);
       result = await buyHeatItem(sql, player, body.itemId,body.expectedHeat);
     } else if (typeof key !== "string" || !/^[\w-]{8,100}$/.test(key)) {
       return fail("IDEMPOTENCY_KEY_REQUIRED");
@@ -155,7 +165,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
     } else if (action === "checkout") {
       if (!provider) return fail("CHECKOUT_DISABLED", 503);
       if (!limiter.check(player)) return fail("RATE_LIMITED", 429);
-      result = await checkout(sql, provider, player, body.heat, key);
+      result = await checkout(sql, provider, player, body.heat, key, body.expectedCents);
     } else return fail("NOT_FOUND", 404);
     return result.error ? fail(result.error,result.error==="PRICE_CHANGED"?409:400) : json(result, 200, cors);
   };

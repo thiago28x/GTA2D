@@ -5,7 +5,12 @@ import {
   DEALERSHIP_CATALOG,
 } from "../../shared/vehicle-ownership.js";
 import { RESPRAY_PRICE } from "../../shared/respray-checkout.js";
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, privateHeaders } from "./util.js";
+
+function decodePathSegment(value) {
+  try { return decodeURIComponent(value); }
+  catch { return null; } // malformed URI input is a missing ID, not a 500
+}
 
 function errorStatus(code) {
   switch (code) {
@@ -48,6 +53,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
   return async function handleGarageRoutes(req, url, cors) {
     const path = url.pathname;
     const method = req.method;
+    cors=privateHeaders(cors);
 
     // Presence only: joining the world should not reconcile cars or load the full shop catalog.
     if (method === "GET" && path === "/api/garages/home-access") {
@@ -91,7 +97,6 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
         clientKey: idempotencyKey,
       });
       if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
-      if (!result.idempotentReplay) void store.bumpStats?.(a.user.id, { carsBought: 1 });
       return json(result, 200, cors);
     }
 
@@ -104,7 +109,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
       if (body.bad) return err(400, "BAD_REQUEST", "Invalid JSON body", cors);
       const result = await vehicleService.installUpgrade({
         playerId: a.user.id,
-        vehicleId: decodeURIComponent(upgradeMatch[1]),
+        vehicleId: decodePathSegment(upgradeMatch[1]),
         garageId: body.value.garageId,
         upgradeId: body.value.upgradeId,
         build: body.value.build, expectedCash: body.value.expectedCash,
@@ -123,7 +128,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
       if (body.bad) return err(400, "BAD_REQUEST", "Invalid JSON body", cors);
       const result = await vehicleService.buyGarage({
         playerId: a.user.id,
-        garageId: decodeURIComponent(buyGarageMatch[1]),
+        garageId: decodePathSegment(buyGarageMatch[1]),
         clientKey: body.value.idempotencyKey,
       });
       if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
@@ -140,7 +145,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
       const result = await vehicleService.storeVehicle({
         playerId: a.user.id,
         vehicleId: body.value.vehicleId,
-        garageId: decodeURIComponent(storeMatch[1]),
+        garageId: decodePathSegment(storeMatch[1]),
       });
       if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);
       return json(result, 200, cors);
@@ -156,7 +161,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
       const result = await vehicleService.retrieveVehicle({
         playerId: a.user.id,
         vehicleId: body.value.vehicleId,
-        garageId: decodeURIComponent(retrieveMatch[1]),
+        garageId: decodePathSegment(retrieveMatch[1]),
         recall: body.value.recall === true,
       });
       if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);

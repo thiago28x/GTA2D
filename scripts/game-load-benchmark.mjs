@@ -12,6 +12,7 @@ if(o.help){
  process.exit(0);
 }
 if(o.verify && !["localhost","127.0.0.1"].includes(new URL(o.url).hostname))throw Error("--verify is loopback only");
+if(o.verify){const debugUrl=new URL(o.url);debugUrl.searchParams.set("debug","1");o.url=debugUrl.href;}
 for(const [k,min] of [["runs",1],["rtt",0],["mbps",0],["cpu",1],["timeout",1000]])if(!Number.isFinite(Number(o[k]))||Number(o[k])<min)throw Error("Invalid --"+k);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let reports=[];

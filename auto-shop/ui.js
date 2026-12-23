@@ -4,6 +4,8 @@ import { localizeShopPage, shopText as t, shopLanguage } from "../shared/auto-sh
 import { createPaintPicker } from "../game3d/respray-paint-menu.js";
 import { CAMINBRO_RECIPES, CARS as models, liveRecord, isNewItem, DEPARTMENTS, SLOTS, STORAGE_KEY, allowed, caminbroRecipe, cleanPlate, displayOption, install, loadSave, money, quote, sanitize, slotName, stock, visibleOption, visibleSlot } from "./catalog.js";
 import { dyno } from "./dyno.js";
+import { checkoutDestination, checkoutRetryKey, clearCheckoutRetry, rememberCheckoutOrder, finishCheckoutOrder, currentHeatPack, paymentPollDelay, safeSessionStorage } from "../shared/showroom-client-state.js";
+import { customsOrderFingerprint, confirmedCustomsOrder, confirmedCosmeticUnlock, terminalPaymentReceipt, readCustomsPending, saveCustomsPending } from "../shared/customs-client-state.js";
 import { Garage } from "./garage.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
 
@@ -45,6 +47,8 @@ let department=DEPARTMENTS[0];
 let slot=department.slots[0];
 let garage=null, toastId=0, audio=null, animation=0;
 let showingInstalled=false, night=false, lights=true, rendered="";
+let purchaseBusy=false, walletRead=0, disposed=false;
+const currentSession=()=>!disposed&&(!live||live.isCurrent?.()!==false);
 const resultsCache=new Map();
 const installed=()=>save.cars[car.id].installed;
 // The working build follows the browser session, not the installed-car record.
@@ -100,7 +104,7 @@ function buildCost(order){
 
 function requestExit(){
   if($("leaveDialog").open)return;
-  if($("install").disabled || $("unlockItem").disabled){
+  if(purchaseBusy||startingCheckout){
     alertStatus("Please wait for the purchase to finish.");
     return;
   }
@@ -402,17 +406,20 @@ $("checkout").addEventListener("click",()=>{
     $("unlockCost").textContent=t("{heat} Heat • {remaining} remaining", {heat,remaining:live.wallet.balance-heat});
     $("unlockDialog").showModal();
     $("unlockItem").onclick=async()=>{
-      $("unlockItem").disabled=true;
+      if(purchaseBusy||!currentSession())return;
+      if(!confirmedCosmeticUnlock(currentOrder(),item,heat,live.wallet.balance)){$("unlockDialog").close();alertStatus(garageMessage("PRICE_CHANGED"));return;}
+      purchaseBusy=true;walletRead++;$("unlockItem").disabled=true;
       try{
-        const result=await live.api("/api/shop/buy",{method:"POST",body:JSON.stringify({itemId:item})});
+        const result=await live.api("/api/shop/buy",{method:"POST",body:JSON.stringify({itemId:item,expectedHeat:heat})});
+        if(!currentSession())return;
         live.wallet.balance=result.balance;
-        live.wallet.owned.push(item);
+        if(!live.wallet.owned.includes(item))live.wallet.owned.push(item);
         save=liveSave();
         showParts();
         alertStatus(t("✓ {item} owned on all compatible cars. Install to apply it here.", {item:label}));
       }catch(error){alertStatus(garageMessage(error.code));}
       finally{
-        $("unlockItem").disabled=false;
+        purchaseBusy=false;$("unlockItem").disabled=false;
         $("unlockDialog").close();
         updateAll();
       }
@@ -426,18 +433,23 @@ $("checkout").addEventListener("click",()=>{
     r.append(left,el("span","order-price",c.price?money(c.price):t("No charge")));return r;
   }));
   $("installScope").textContent=t("Apply these changes to {car} only.", {car:car.name})+(live?" "+t("Installation uses in-game cash. Already unlocked cosmetics cost no extra Heat."):"");
+  confirmedOrder=orderFingerprint(order);
   $("orderTotal").textContent=money(order.total);
   $("installDialog").showModal();
 });
-let pendingInstall;
+let pendingInstall,confirmedOrder;
+function orderFingerprint(order){return customsOrderFingerprint(live?.vehicle.id??car.id,order);}
 $("install").addEventListener("click",async ()=>{
+  if(purchaseBusy||!currentSession())return;
+  const order=currentOrder(), fingerprint=orderFingerprint(order);
+  if(!confirmedCustomsOrder(live?.vehicle.id??car.id,order,confirmedOrder,save.cash)){$("installDialog").close();alertStatus(garageMessage("PRICE_CHANGED"));return;}
   if(live){
-    const order=currentOrder();
-    const fingerprint=JSON.stringify(order.setup);
     if(pendingInstall?.fingerprint!==fingerprint)pendingInstall={fingerprint,key:crypto.randomUUID()};
-    $("install").disabled=true;
+    purchaseBusy=true;walletRead++;$("install").disabled=true;
     try{
       const result=await live.install(order.setup,order.total,pendingInstall.key);
+      if(!currentSession())return;
+      if(result.vehicle?.id!==live.vehicle.id||result.vehicle?.modelId!==live.vehicle.modelId)throw Object.assign(Error("Vehicle changed"),{code:"UNKNOWN"});
       pendingInstall=null;
       live.vehicle=result.vehicle;
       live.wallet.cash=result.money;
@@ -450,7 +462,7 @@ $("install").addEventListener("click",async ()=>{
       if(e.status<500)pendingInstall=null;
       alertStatus(garageMessage(e.code));
     }finally{
-      $("installDialog").close();
+      purchaseBusy=false;$("installDialog").close();
       $("install").disabled=false;
     }
     return;
@@ -536,69 +548,98 @@ $("dynoDialog").addEventListener("close",()=>{
 
 function showRenderError(e){
   console.error(e);
-  garage=null;$("renderError").hidden=false;updateAll();
+  garage?.dispose?.();garage=null;$("renderError").hidden=false;updateAll();
 }
-let poll,checkoutTab,pendingOrder;
-async function checkPayment(id){
+let poll,checkoutTab,startingCheckout=false,paymentRead=false;
+const checkoutStorage=safeSessionStorage();
+let pendingOrder=readCustomsPending(live?.accountId,checkoutStorage);
+const retryKeys=new Map();
+function paymentTimer(){
+  clearTimeout(poll);
+  if(pendingOrder&&!disposed) poll=setTimeout(()=>{if(!document.hidden)checkPayment();else paymentTimer();},paymentPollDelay(Date.now(),pendingOrder.since));
+}
+async function checkPayment(){
+  const order=pendingOrder;
+  if(!order||paymentRead||!currentSession())return;
+  paymentRead=true;
   try{
-    const {payments}=await live.api("/api/shop/payments?order="+encodeURIComponent(id));
-    if(pendingOrder!==id || !payments.length)return;
-    const payment=payments[0];
-    if(payment.status==="pending")return;
-    clearInterval(poll);
-    pendingOrder=null;
-    $("heatStatus").textContent=payment.status==="paid" ? t("Payment confirmed • {heat} Heat added.", {heat:payment.heat})
+    const {payments}=await live.api("/api/shop/payments?order="+encodeURIComponent(order.id));
+    if(!currentSession()||pendingOrder!==order)return;
+    const receipt=terminalPaymentReceipt(payments,order.id);
+    if(!receipt)return;
+    finishCheckoutOrder(order.id,receipt.status);
+    clearCheckoutRetry(live.accountId,order.heat,order.key,retryKeys);
+    pendingOrder=null;saveCustomsPending(live.accountId,checkoutStorage,null);
+    $("heatStatus").textContent=receipt.status==="paid" ? t("Payment confirmed • {heat} Heat added.", {heat:receipt.heat})
       : t("Checkout updated. See payment history for details.");
     await refreshWallet();
+    if($("heatDialog").open) renderPacks(false);
   }catch{
-    $("heatStatus").textContent=t("Unable to check payment. Check payment history before trying again.");
-  }
+    if(currentSession())$("heatStatus").textContent=t("Unable to check payment. Check payment history before trying again.");
+  }finally{paymentRead=false;paymentTimer();}
 }
 async function refreshWallet(){
+  if(!currentSession()||purchaseBusy)return;
+  const request=++walletRead;
   try{
     const wallet=await live.api("/api/shop/wallet");
+    if(!currentSession()||request!==walletRead||purchaseBusy)return;
     live.wallet=wallet;
     save=liveSave();
     $("heatBalance").textContent=wallet.balance+" Heat";
     showParts();updateAll();
-  }catch(error){alertStatus(garageMessage(error.code));}
+  }catch(error){if(currentSession()&&request===walletRead)alertStatus(garageMessage(error.code));}
 }
-function showPacks(){
+function renderPacks(status=true){
   $("heatBalance").textContent=live.wallet.balance+" Heat";
-  $("heatStatus").textContent=t(pendingOrder?"Awaiting confirmation. Check payment history before trying again.":live.wallet.checkoutEnabled?"Stripe card checkout opens in a new tab. Prices in USD.":"Card checkout is currently unavailable.");
-  $("packs").replaceChildren(...live.wallet.packs.map(({heat,cents})=>{
+  if(status)$("heatStatus").textContent=t(pendingOrder?"Awaiting confirmation. Check payment history before trying again.":live.wallet.checkoutEnabled?"Stripe card checkout opens in a new tab. Prices in USD.":"Card checkout is currently unavailable.");
+  $("packs").replaceChildren(...live.wallet.packs.map(pack=>{
+    const {heat,cents}=pack;
     const b=button("outline",heat+" Heat  ·  US"+(cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"}));
-    b.disabled=!live.wallet.checkoutEnabled;
-    let key;
+    b.disabled=!live.wallet.checkoutEnabled||!live.accountId||startingCheckout||!!pendingOrder;
     b.onclick=async()=>{
-      if(checkoutTab&&!checkoutTab.closed){checkoutTab.focus();return;}
+      if(startingCheckout||pendingOrder||!currentSession()||!live.accountId)return;
+      if(!live.wallet.checkoutEnabled||!currentHeatPack(pack,live.wallet.packs)){renderPacks();alertStatus(garageMessage("PRICE_CHANGED"));return;}
       const tab=window.open("about:blank","_blank");
       if(!tab){$("heatStatus").textContent=t("Allow pop-ups to open Stripe.");return;}
-      checkoutTab=tab;
-      tab.opener=null;
-      b.disabled=true;
+      checkoutTab=tab;tab.opener=null;startingCheckout=true;renderPacks(false);
       try{
-        key??=crypto.randomUUID();
-        const result=await live.api("/api/shop/checkout",{method:"POST",body:JSON.stringify({heat,idempotencyKey:key})});
-        tab.location.replace(result.url);
+        const key=checkoutRetryKey(live.accountId,heat,retryKeys);
+        const result=await live.api("/api/shop/checkout",{method:"POST",body:JSON.stringify({heat,expectedCents:cents,idempotencyKey:key})});
+        const destination=checkoutDestination(result);
+        if(!currentSession()){tab.close();return;}
+        pendingOrder={id:result.orderId,heat,key,since:Date.now()};
+        rememberCheckoutOrder(result.orderId,{accountId:live.accountId,heat,key});
+        saveCustomsPending(live.accountId,checkoutStorage,pendingOrder);
+        if(!tab.closed)tab.location.replace(destination.href);
         $("heatStatus").textContent=t("Waiting for payment confirmation…");
-        clearInterval(poll);
-        pendingOrder=result.orderId;
-        poll=setInterval(()=>{
-          if(!document.hidden)checkPayment(result.orderId);
-        },5000);
-        const wait=setInterval(()=>{
-          if(tab.closed){clearInterval(wait);b.disabled=false;key=crypto.randomUUID();checkPayment(result.orderId);}
-        },1000);
+        paymentTimer();
       }catch(error){
-        tab.close();b.disabled=false;
-        $("heatStatus").textContent=t(garageMessage(error.code));
-      }
+        tab.close();
+        if(currentSession())$("heatStatus").textContent=t(garageMessage(error.code));
+        if(error.code==="PRICE_CHANGED"){await refreshWallet();}
+        // Keep the exact retry key on ambiguous failures. A receipt determines terminal state.
+      }finally{startingCheckout=false;if(currentSession()&&$("heatDialog").open)renderPacks(false);}
     };
     return b;
   }));
-  $("heatDialog").showModal();
 }
+function showPacks(){
+  if(!currentSession())return;
+  renderPacks();
+  if(!$("heatDialog").open)$("heatDialog").showModal();
+  if(pendingOrder)checkPayment();
+}
+function disposeShop(){
+  if(disposed)return;
+  disposed=true;
+  clearTimeout(poll);clearTimeout(toastId);cancelAnimationFrame(animation);cancelAnimationFrame(queued);
+  if(startingCheckout&&!pendingOrder)checkoutTab?.close();
+  audio?.close().catch(()=>{});
+  garage?.dispose?.();garage=null;
+}
+window.addEventListener("pagehide",event=>{if(!event.persisted)disposeShop();});
+
 if(live){
   document.body.classList.add("live");
   document.querySelector(".mark").removeAttribute("href");
@@ -609,7 +650,9 @@ if(live){
   $("settings").textContent="×";$("settings").title=t("Exit shop");
   $("settings").setAttribute("aria-label",t("Exit shop"));
   live.requestExit=requestExit;
-  window.addEventListener("focus",refreshWallet);
+  live.dispose=disposeShop;
+  window.addEventListener("focus",()=>{refreshWallet();if(pendingOrder)checkPayment();});
+  if(pendingOrder)checkPayment();
 }
 // Native dialogs are top-layer surfaces. Only explicitly designated actions
 // can be confirmed with E; never choose a Heat pack or reset the garage.

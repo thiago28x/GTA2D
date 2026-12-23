@@ -5,18 +5,23 @@ import { deriveDoors } from "./interiors.js";
 import { listProperties, propertyPlacementIds } from "./property-catalog.js";
 import { canPlayerMoveTo } from "./player-physics.js";
 import { canMoveTo } from "./vehicle-physics.js";
-import { roadFurnitureColliders } from "./road-furniture.js";
+import { roadFurnitureColliders, withStaticRoadLayout } from "./road-furniture.js";
+import { registerStaticColliders } from "./static-collider-index.js";
 
 export function validatePropertyPlacements(map, { previousMap=null }={}) {
   const ids = propertyPlacementIds(map?.regionId);
   if (!ids.length) return [];
+  return withStaticRoadLayout(map, () => validateMapProperties(map, previousMap, ids));
+}
+
+function validateMapProperties(map, previousMap, ids) {
   const errors=[], rows=listProperties(map), byId=new Map(rows.map(p=>[p.placementId,p]));
   const previousIds=previousMap ? listProperties(previousMap).map(p=>p.placementId) : ids;
   for (const id of previousIds) if (!byId.has(id))
     errors.push(id+": persistent deed address missing, duplicated, wrong exterior or interior disabled. Migrate deeds before removing it.");
   if (!rows.length) return errors;
   const {buildingAnchors,colliders,initialParkedVehicles}=buildIslandStaticLayout({map});
-  const obstacles=colliders.concat(roadFurnitureColliders(map));
+  const obstacles=registerStaticColliders(colliders.concat(roadFurnitureColliders(map)));
   const doors=new Map(deriveDoors(buildingAnchors).map(d=>[d.doorId,d]));
   const walk=(x,z)=>canPlayerMoveTo(x,z,obstacles,[],undefined,undefined,{map});
   for (const p of rows) {

@@ -1,5 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
+import {installNpcPixelCanvas} from "../../scripts/test-fixtures/npc-pixel-canvas.mjs";
 
 mock.module("three", () => THREE);
 const { buildNpc } = await import("../../npcs3d/builders.js");
@@ -21,16 +22,13 @@ function triangles(group) {
 }
 
 test("street NPC batches keep animated geometry, face textures and held-item mounts", () => {
-  const previous = globalThis.document;
-  const images = [];
-  const ctx = { fillRect() {}, drawImage(image) { images.push(image); } };
-  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  const fixture = installNpcPixelCanvas(THREE,{captureImages:true});
   try {
     const source = buildNpc("night_clubber");
     const actor = buildNpc("night_clubber");
     const face = actor.parts.headPivot.children[0].material[4].map.image;
     const release = batchNpcBody(actor);
-    expect(images).toContain(face);
+    expect(fixture.stats.images).toContain(face);
     const meshes = [];
     actor.group.traverse(obj => { if (obj.isMesh) meshes.push(obj); });
     expect(meshes).toHaveLength(6);
@@ -49,7 +47,6 @@ test("street NPC batches keep animated geometry, face textures and held-item mou
     actor.dispose();
     source.dispose();
   } finally {
-    if (previous === undefined) delete globalThis.document;
-    else globalThis.document = previous;
+    fixture.restore();
   }
 });
