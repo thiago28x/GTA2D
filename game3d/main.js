@@ -52,7 +52,7 @@ import { initResprayShowroomLink } from "./respray-showroom-link.js";
 import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
 import { mountResprayStage } from "./respray-stage.js";
 import { hdCarsEnabled, setHdCarsEnabled } from "./car-detail-setting.js";
-import { isEditingMenuField, routeMenuKey } from "./menu-keys.js";
+import { isEditingMenuField, isPlainGameKey, routeMenuKey } from "./menu-keys.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
@@ -2212,6 +2212,11 @@ function setSettingsOpen(open) {
     }
     if (isTouchDevice) clearTouchMovement();
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
+    if (input.horn) {
+      input.horn = false;
+      sfxHornStop();
+    }
+    pointerAim.fireHeld = false;
     activeTab?.focus();
   } else {
     canvas.focus({ preventScroll: true });
@@ -4395,19 +4400,19 @@ worldTimeSelect.addEventListener("change", () => {
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
   { open: () => garageUI.isOpen(), close: garageUI.close, confirm: garageUI.confirmMenu },
-  { open: () => islandMap.open, close: () => islandMap.setOpen(false) },
+  { open: () => islandMap.open, close: () => islandMap.setOpen(false), sound: false },
   { open: () => paintGarage?.active, close: () => paintGarage.cancelMenu(), confirm: () => paintGarage.confirmMenu() },
-  { open: () => !settingsOverlay.hidden, close: () => setSettingsOpen(false), confirm: () => setSettingsOpen(false) },
+  { open: () => !settingsOverlay.hidden, close: () => setSettingsOpen(false), confirm: () => setSettingsOpen(false), sound: false },
   { open: () => chat.isVisible && isEditingMenuField(document.activeElement), close: () => chat.setVisible(false) },
   { open: () => missionChoiceUI?.isOpen, close: () => missionChoiceUI.close(), confirm: () => missionChoiceUI.confirmMenu() },
   { open: () => docksidePhone.isOpen, close: docksidePhone.close, confirm: docksidePhone.confirmMenu },
-  { open: () => weaponWheel.isOpen, close: () => weaponWheel.close(), confirm: () => {
+  { open: () => weaponWheel.isOpen, close: () => weaponWheel.close(), sound: { close: false, confirm: false }, confirm: () => {
     if (weaponWheel.hovered && weaponWheel.select(weaponWheel.hovered)) weaponWheel.close();
   } },
-  { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), confirm: () => {
+  { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), sound: { confirm: false }, confirm: () => {
     if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
-  { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu, cycle: companionUi.cyclePartyMenu },
+  { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu, cycle: companionUi.cyclePartyMenu, sound: { confirm: false } },
   { open: () => characterMenu.open, close: () => characterMenu.close(), confirm: characterMenu.confirm, cycle: characterMenu.cycle },
   { open: () => worldSpeech.talking || (isStreetTalkPending() && !pendingStreetTalk.cancelled),
     close: closeStreetTalk, confirm: () => {
@@ -4421,36 +4426,18 @@ const closePassiveOverlayOrPause = () => {
   else if (!debuggerOverlay.hidden) debuggerOverlay.hidden = true;
   else if (chat.isVisible) chat.setVisible(false);
   else if (worldSpeech.ambientVisible) worldSpeech.dismiss();
-  else setSettingsOpen(true);
+  else {
+    setSettingsOpen(true);
+    return false;
+  }
+  return true;
 };
-window.addEventListener("keydown", (e) => {
-  if (e.key.toLowerCase() === "q" && !e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey && !isEditingMenuField(e.target)) {
-    const layer=menuLayers.find(item=>item.open());
-    if(layer?.cycle){
-      e.preventDefault();e.stopImmediatePropagation();
-      if(!e.repeat && layer.cycle())sfxUiClick("confirm");
-      return;
-    }
-  }
-  if (e.key === "Escape" || e.key.toLowerCase() === "e") {
-    // Menu keys click too, except layers that already sound on their own
-    // (map, settings, weapon wheel) and dialogue confirm (fake speech).
-    const layerIndex = menuLayers.findIndex((layer) => layer.open());
-    const fallbackSounds = layerIndex === -1 &&
-      (companionUi.partyMenuOpen || companionUi.dismissible || !debuggerOverlay.hidden || chat.isVisible || worldSpeech.ambientVisible);
-    if (routeMenuKey(e, menuLayers, closePassiveOverlayOrPause) && !e.repeat) {
-      const selfSounding = layerIndex === 1 || layerIndex === 3 || layerIndex === 7 ||
-        ((layerIndex === 8 || layerIndex === 9) && e.key.toLowerCase() === "e");
-      if (fallbackSounds || (layerIndex !== -1 && !selfSounding)) {
-        sfxUiClick(e.key === "Escape" ? "menuClose" : "confirm");
-      }
-    }
-  }
-}, true);
+const menuKeyOptions = { cycle: true, playSound: sfxUiClick };
+window.addEventListener("keydown", e => routeMenuKey(e, menuLayers, closePassiveOverlayOrPause, menuKeyOptions), true);
 
 window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
+  if (!isPlainGameKey(e) || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
 
   const k = e.key.toLowerCase();
   if (islandMap.open && k !== "m") return;
@@ -4485,7 +4472,7 @@ window.addEventListener("keydown", (e) => {
     updateWeaponHud();
     return;
   }
-  if (k === "e" && !e.repeat && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey) {
+  if (k === "e" && !e.repeat) {
     const foamCar = getFoamVehicle();
     if (foamCar) return requestFoamRepair(foamCar);
     if (getGarageVehicle()) {

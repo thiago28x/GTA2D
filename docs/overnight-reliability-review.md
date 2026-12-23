@@ -213,3 +213,8 @@ a transform rather than changing layout width every frame.
 - `game3d/render-settings.js` now owns renderer preferences, camera sliders, draw-distance and quality adaptation, display labels and contact-shadow resource lifecycle. The game loop still decides which windows represent playable time; scenery gets the first chance to adapt. Existing graphics presets, defaults and persistence keys are unchanged.
 - Invalid camera fields no longer show a false slider value or poison other settings. Values are type-checked and clamped to the same renderer ranges, and blocked storage still permits in-session camera changes. No new UI copy.
 - 4 deterministic controller checks / 30 assertions (blocked storage, valid/malformed values, selection and locale changes, adaptation, disposal); 486-module browser-target build. Main gameplay coordinator fell to 5,457 lines from 6,074 on initial dev. The static dependency audit shows no cycle through any new settings/entry/HUD module; the existing world-layout SCC is `ground-resolver → road-furniture → island-layout → ground-resolver`.
+
+### 11. One owner for a menu shortcut
+
+- `menu-keys.js` now routes E/Q/Escape and feedback once to the topmost open menu. Q no longer slips through an open non-cycling menu into a bar action, and the chosen layer keeps its own sound behavior when a new layer is inserted. Modified/composing/default-handled keys do not trigger gameplay shortcuts. Pausing releases the horn and held aim-fire along with movement.
+- 5 focused checks / 37 assertions, including repeating Q, input fields, unsupported topmost actions, ordering and passive overlay sound. No new key bindings or UI copy.
