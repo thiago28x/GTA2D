@@ -38,8 +38,10 @@ try{
  const shot=async(name)=>{const res=await call("Page.captureScreenshot",{format:"png"});await Bun.write(out+"/"+name+".png",Buffer.from(res.data,"base64"))};
  const expect=(value,label)=>{if(!value)throw Error(label);console.log("PASS",label)};
  await call("Runtime.enable");await call("Page.enable");await size(1366,900);
- await call("Page.navigate",{url:server.url+"/showroom.html?lang=en#christmas"});
- await wait("document.querySelectorAll('.holiday-buy:not(:disabled)').length===4","active offers");
+ await call("Page.navigate",{url:server.url+"/showroom.html?lang=en&from=game#christmas"});
+ await wait("document.querySelectorAll('[data-purchase-state=signin]').length===4","active guest offers");
+ expect(await evalJS("[...document.querySelectorAll('[data-purchase-state=signin]')].every(b=>b.textContent==='Sign in to buy')&&!document.querySelector('[data-purchase-state=buy]')"),"guest cannot see a Buy CTA");
+ const guestPurchase=await fetch(server.url+"/api/shop/seasonal/buy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sku:"xmas-santas-getaway",quoteVersion:"invalid",idempotencyKey:"guest-fixture"})});expect(guestPurchase.status===401,"guest purchase API rejects unauthorized transaction");
  await wait("[...document.querySelectorAll('.holiday-art img')].every(i=>i.complete&&i.naturalWidth>0)","thumbnail loads");
  expect(await evalJS("[...document.querySelectorAll('.holiday-price')].slice(0,4).map(x=>x.textContent.trim()).join(',')==='◈ 2,800HEAT,◈ 1,200HEAT,◈ 800HEAT,◈ 500HEAT'"),"four price tags");
  expect(await evalJS("document.querySelector('#holidayRow').scrollWidth<=document.querySelector('#holidayRow').clientWidth+1"),"all seven desktop cards fit");
@@ -49,18 +51,27 @@ try{
  await Bun.sleep(600);
  await evalJS("document.querySelector('#authEmail').value='seasonplayer@test.dev';document.querySelector('#authPassword').value='Password123!';document.querySelector('#authForm').requestSubmit()");
  await wait("location.pathname==='/showroom.html'&&document.querySelector('#seasonalDialog')?.open&&document.querySelector('#seasonalDialogTitle').textContent.includes('Santa')","selected car confirmation after login");
+ player.token=await evalJS("localStorage.getItem('vk_token')");
  expect((await state()).owned.length===0,"no automatic purchase after authentication");
+ expect(await evalJS("document.querySelector('#seasonalDialogBody').textContent.includes('One per account')&&document.querySelector('#seasonalDialogBody').textContent.includes('Permanent ownership')"),"purchase explains account limit and permanent duration");
  await shot("purchase-confirmation");
  await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
  await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Purchased successfully')","real committed purchase receipt");
  let owned=await state();expect(owned.owned.length===1&&owned.owned[0].garageId&&owned.balance===2800,"one debit and actual garage delivery");
  await shot("purchased");
+ expect(await evalJS("document.querySelector('#seasonalDialogBody').textContent.includes('Retrieve & drive')"),"receipt includes actual retrieval directions");
+ expect(await evalJS(`JSON.parse(localStorage.getItem('tv-seasonal-receipt:'+${JSON.stringify(player.user.id)})).sku==='xmas-santas-getaway'`),"game receipt notification is account scoped");
+ expect(await evalJS(`!localStorage.getItem('tv-seasonal-delivery:'+${JSON.stringify(player.user.id)})`),"no automatic waypoint before explicit action");
+ await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
+ await wait("document.querySelector('#seasonalDialogStatus').textContent.includes('Return to your game tab')","existing game return action");
+ expect(await evalJS(`JSON.parse(localStorage.getItem('tv-seasonal-delivery:'+${JSON.stringify(player.user.id)})).sku==='xmas-santas-getaway'`),"explicit find action records correct account/SKU");
+ await shot("find-car");
  await evalJS("document.querySelector('#seasonalClose').click()");
- await wait("document.querySelector('[data-holiday-buy=xmas-santas-getaway]').disabled","owned card");
+ await wait("document.querySelector('[data-holiday-buy=xmas-santas-getaway]').dataset.purchaseState==='owned'","owned card");
  // Exercise full capacity without spending real money or deleting real cars.
  for(const garage of owned.garages){for(let i=0;i<garage.free;i++)await server.store.sql`INSERT INTO owned_vehicles(owner_player_id,vehicle_model,status,garage_id) VALUES (${player.user.id},'redHatchback','stored',${garage.id})`;}
  await call("Page.navigate",{url:server.url+"/showroom.html?lang=en#christmas"});
- await wait("document.querySelector('[data-holiday-buy=xmas-santas-getaway]')?.disabled&&document.querySelector('#seasonalBalance')?.textContent.includes('2,800')","ownership after reload");
+ await wait("document.querySelector('[data-holiday-buy=xmas-santas-getaway]')?.dataset.purchaseState==='owned'&&document.querySelector('#seasonalBalance')?.textContent.includes('2,800')","ownership after reload");
  await evalJS("document.querySelector('[data-holiday-buy=xmas-countash-noel]').click()");
  await wait("document.querySelector('#seasonalDialogBody').textContent.includes('garages are full')","clear full garage reservation");
  await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
@@ -71,12 +82,12 @@ try{
  await server.store.sql`DELETE FROM owned_vehicles WHERE owner_player_id=${player.user.id} AND vehicle_model='redHatchback' AND id=(SELECT id FROM owned_vehicles WHERE owner_player_id=${player.user.id} AND vehicle_model='redHatchback' LIMIT 1)`;
  expect((await state()).garages.some(g=>g.free>0),"fixture releases one bay");
  await call("Page.navigate",{url:server.url+"/showroom.html?lang=en#christmas"});
- await wait("document.querySelector('[data-holiday-buy=xmas-countash-noel]')?.textContent==='Choose garage'","claim from owned card");
+ await wait("document.querySelector('[data-holiday-buy=xmas-countash-noel]')?.textContent==='Owned · Choose garage'","claim from owned card");
  await evalJS("document.querySelector('[data-holiday-buy=xmas-countash-noel]').click()");
  await wait("document.querySelector('#seasonalDialogBody select')?.options.length>0","choose available garage");
  await shot("claim");
  await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
- await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Your car is in')","car delivered");
+ await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Delivered to')","car delivered");
  owned=await state();expect(owned.balance===0&&owned.owned.every(x=>x.garageId),"claim idempotently delivers without additional debit");
  await evalJS("document.querySelector('#seasonalClose').click()");
  await evalJS("document.querySelector('[data-holiday-buy=xmas-skyline-arctic]').click()");
@@ -123,9 +134,41 @@ try{
  await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Purchased successfully')","explicit buy after topup");
  afterTopup=await state();expect(afterTopup.balance===0&&afterTopup.owned.length===3,"explicit purchase spends the verified topup once");
  await evalJS("document.querySelector('#seasonalClose').click()");
+ // The current token expires while the authenticated purchase modal is open.
+ await post("/api/shop/grant",{playerId:player.user.id,amount:800,idempotencyKey:"seasonal-expiry-grant"},admin.token);
+ await call("Page.navigate",{url:server.url+"/showroom.html?lang=en&item=xmas-mistletoe-lowrider&from=game#christmas"});
+ await wait("document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Buy for 800 HEAT')","verified lowrider confirmation");
+ await post("/auth/logout",{},player.token);
+ await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
+ await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Session expired')&&document.querySelector('#seasonalDialogBody a.primary')?.textContent==='Sign in to buy'","expired purchase session prompts sign-in");
+ expect(await evalJS("!localStorage.getItem('vk_token')"),"expired token cleared only after confirmed 401");await shot("expired-session");
+ await evalJS("document.querySelector('#seasonalDialogBody a.primary').click()");
+ await wait("location.pathname==='/landing.html'&&location.search.includes('xmas-mistletoe-lowrider')&&document.querySelector('#authEmail')","reauth resumes selected item");await Bun.sleep(500);
+ await evalJS("document.querySelector('#authEmail').value='seasonplayer@test.dev';document.querySelector('#authPassword').value='Password123!';document.querySelector('#authForm').requestSubmit()");
+ await wait("document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Buy for 800 HEAT')","same account verified after reauth");player.token=await evalJS("localStorage.getItem('vk_token')");
+ expect((await state()).balance===800&& (await state()).owned.length===3,"expired checkout made no debit");
+ // The server commits, but transport drops the successful response. Browser
+ // must recover ownership by querying the receipt rather than charging again.
+ await evalJS(`{const original=window.fetch;let once=true;window.fetch=async function(input,options){const response=await original(input,options);if(once&&String(input).endsWith('/api/shop/seasonal/buy')&&response.ok){once=false;throw new Error('fixture response lost')}return response}}`);
+ await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
+ await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Purchased successfully')","transport failure recovers committed ownership");
+ expect((await state()).balance===0&&(await state()).owned.length===4,"lost response still costs exactly 800 HEAT once");
+ await evalJS("document.querySelector('#seasonalClose').click()");
+ // Lost authentication on a receipt returns to the same first-party order,
+ // preserving cancellation status and never initiating another checkout.
+ await evalJS(`localStorage.removeItem('vk_token');sessionStorage.setItem('tv-seasonal-checkout-order:'+${JSON.stringify(mockOrder.orderId)},'xmas-skyline-arctic')`);
+ await call("Page.navigate",{url:server.url+"/payments.html?order="+mockOrder.orderId+"&back=1"});
+ await wait("document.querySelector('#actions a')?.href.includes('return=payment')&&document.querySelector('#actions a')?.href.includes('back=1')","payment receipt sign-in preserves exact order");
+ await evalJS("document.querySelector('#actions a').click()");
+ await wait("location.pathname==='/landing.html'&&location.search.includes('return=payment')&&document.querySelector('#authEmail')","receipt sign-in route");await Bun.sleep(500);
+ await evalJS("document.querySelector('#authEmail').value='seasonplayer@test.dev';document.querySelector('#authPassword').value='Password123!';document.querySelector('#authForm').requestSubmit()");
+ await wait(`location.pathname==='/payments.html'&&location.search.includes(${JSON.stringify(mockOrder.orderId)})&&location.search.includes('back=1')&&document.querySelector('#items article')`,"sign-in resumes the actual receipt and cancellation state");player.token=await evalJS("localStorage.getItem('vk_token')");
+ expect((await state()).owned.length===4&&(await state()).balance===0,"receipt sign-in cannot mint HEAT or purchase again");
+ await call("Page.navigate",{url:server.url+"/showroom.html?lang=en&from=game#christmas"});
+ await wait("document.querySelector('[data-holiday-buy=xmas-countash-noel]')?.dataset.purchaseState==='owned'","return to collection");
  await size(390,844,true);await evalJS("document.querySelector('#christmas').scrollIntoView({block:'start',behavior:'instant'})");await Bun.sleep(350);await shot("mobile");
  expect(await evalJS("document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#holidayRow').scrollWidth>document.querySelector('#holidayRow').clientWidth"),"mobile overflow confined to carousel");
  await evalJS("document.querySelector('#holidayNext').click()");await Bun.sleep(400);expect(await evalJS("document.querySelector('#holidayRow').scrollLeft>0"),"mobile shelf scroll");
- for(const lang of ["pt","es","it"]){await call("Page.navigate",{url:server.url+"/showroom.html?lang="+lang+"#christmas"});await wait("document.querySelector('[data-holiday-buy=xmas-countash-noel]')?.disabled","owned in "+lang);expect(await evalJS("document.documentElement.scrollWidth<=innerWidth"),"no overflow "+lang)}
+ for(const lang of ["pt","es","it"]){await call("Page.navigate",{url:server.url+"/showroom.html?lang="+lang+"#christmas"});await wait("document.querySelector('[data-holiday-buy=xmas-countash-noel]')?.dataset.purchaseState==='owned'","owned in "+lang);expect(await evalJS("document.documentElement.scrollWidth<=innerWidth"),"no overflow "+lang)}
  expect(faults.length===0,"no browser exceptions: "+JSON.stringify(faults));
 }finally{ws?.close();chrome.kill();await Bun.sleep(200);await rm(profile,{recursive:true,force:true});await server.stop();await pg.stop()}
