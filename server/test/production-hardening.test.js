@@ -24,7 +24,7 @@ describe("production HTTP hardening & config injection", () => {
       const html = await resRoot.text();
       const config = JSON.parse(html.match(/window\.__GAME_CONFIG__ = (\{[^<]*\});<\/script>/)[1]);
       expect(config).toMatchObject({version:"1.2.3",devMode:false,apiUrl:"https://turbovice.online"});
-      expect(html).toContain("Turbo Vice — Bad Decisions, Great Getaways");
+      expect(html).toContain("Turbo Vice — Free Online Crime Game in Your Browser");
       expect(html).toContain('href="showroom.html"');
 
       const resLanding = await fetch(`${srv.url}/landing.html`);

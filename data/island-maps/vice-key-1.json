@@ -31350,9 +31350,9 @@
       "category": "pier",
       "deleted": false,
       "pos": [
-        42.5,
+        42.7,
         0,
-        77.5
+        76.78
       ],
       "rotY": -0.27,
       "scale": 1,
@@ -38461,8 +38461,8 @@
       "z": 11.45
     },
     "dockside.drop": {
-      "x": 20,
-      "z": 56.31
+      "x": 30,
+      "z": 57.5
     },
     "vicekey.owned_trailer": {
       "x": -109.6,

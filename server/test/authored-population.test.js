@@ -31,7 +31,7 @@ test("paint is deterministic, stable, bounded and separate from anchor count",()
  expect(new Set([...a.people,...a.wildlife].map(v=>v.id)).size).toBe(MAX_AUTHORED_PEOPLE+MAX_WILDLIFE);
 });
 test("painted cells suppress automatic road and beach spawns, not wildlife-only cells",()=>{
- const base=loadRegionMap("vice-key-1");const original=new NpcManager({map:base});original.spawnDefaultPopulation({police:0,drivers:0});
+ const base={...loadRegionMap("vice-key-1"),population:undefined};const original=new NpcManager({map:base});original.spawnDefaultPopulation({police:0,drivers:0});
  const target=original.npcs.find(n=>n.routineId==="stroll");const p=emptyPopulation();
  p.humans[populationCellKey(target.x,target.z)]=style("mix_beach",0);
  const m=new NpcManager({map:{...base,population:p}});m.spawnDefaultPopulation({police:0,drivers:0});

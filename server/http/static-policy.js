@@ -1,5 +1,7 @@
 export const MIME = {
   ".html": "text/html; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
@@ -22,6 +24,9 @@ export const MIME = {
 export const PUBLIC_ROOT_FILES = new Set([
   "game.html",
   "landing.html",
+  "robots.txt",
+  "sitemap.xml",
+  "6f8746e4f80f454e82530c64ec452f2a.txt", // IndexNow key (Bing/Yandex)
   "lobby.html",
   "payments.html",
   "showroom.html",
@@ -77,7 +82,7 @@ export const AUTO_SHOP_FILES = new Set([
 export const MISSION_STUDIO_FILES = new Set(["/missions.html", "/mission-studio.css", "/mission-studio.js", "/mission-studio-copy.js"]);
 export const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
 // Public static modules only; this list does not grant access to any admin API.
-export const ADMIN_ENTRY_FILES = new Set(["/admin.js", "/shared/admin-ui-state.js"]);
+export const ADMIN_ENTRY_FILES = new Set(["/admin.js", "/shared/admin-ui-state.js", "/shared/changelog.js"]);
 
 export function isAllowedStaticPath(relPath) {
   if (!relPath.startsWith("/") || relPath.includes("\\") || relPath.includes("\0")) return false;

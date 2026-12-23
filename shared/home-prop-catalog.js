@@ -1,7 +1,7 @@
 // Shared, versioned furnishing definitions. Footprints are metres; local +Z
 // faces the room. Keep visual recipes out of this module: server movement and
 // editor tools can consume the same metadata without a renderer.
-export const HOME_PROP_CATALOG_VERSION = 1;
+export const HOME_PROP_CATALOG_VERSION = 2;
 
 const prop = (label, category, w, d, h, extra = {}) =>
   Object.freeze({ label, category, w, d, h, solid: true, ...extra });
@@ -34,6 +34,8 @@ export const HOME_PROP_CATALOG = Object.freeze({
   bed: prop("Made double bed", "Bedroom", 1.53, 1.96, .90),
   nightstand: prop("Bedside cabinet", "Bedroom", .46, .43, .49),
   dresser: prop("Dresser", "Bedroom", 1.02, .42, .86),
+  wardrobe: prop("Wardrobe", "Bedroom", 1.12, .58, 1.92),
+  storageShelf: prop("Storage shelving", "Utility", .88, .40, 1.65),
   vanity: prop("Vanity, basin and mirror", "Bathroom", .74, .48, 1.30),
   toilet: prop("Porcelain toilet", "Bathroom", .43, .63, .77),
   shower: prop("Shower stall", "Bathroom", .85, .85, 1.88),

@@ -4,10 +4,11 @@ const SIZE = 80;
 
 // Copy transforms only. The portrait shares the live character's actual meshes
 // and materials (including their texture atlas), but never touches its pose.
-function makeBust({ group, parts }) {
+function makeBust({ group, parts }, fullBody = false) {
   if (!parts?.bodyPivot || !parts.headPivot) return null;
-  const skip = new Set([parts.leftLegPivot, parts.rightLegPivot, parts.leftHandMount, parts.rightHandMount]);
-  const neutral = new Set([parts.bodyPivot, parts.headPivot, parts.leftArmPivot, parts.rightArmPivot]);
+  const skip = new Set([parts.leftHandMount, parts.rightHandMount]);
+  if (!fullBody) { skip.add(parts.leftLegPivot); skip.add(parts.rightLegPivot); }
+  const neutral = new Set([parts.bodyPivot, parts.headPivot, parts.leftArmPivot, parts.rightArmPivot, parts.leftLegPivot, parts.rightLegPivot]);
   let head, face;
   function copy(node) {
     if (!node.visible || skip.has(node) || (!node.isMesh && !node.isGroup)) return null;
@@ -30,6 +31,7 @@ function makeBust({ group, parts }) {
   bust.scale.copy(group.scale);
   bust.add(body);
   bust.updateMatrixWorld(true);
+  if (fullBody) return { bust, bounds: new THREE.Box3().setFromObject(bust) };
   const headBounds = new THREE.Box3().setFromObject(head);
   if (headBounds.isEmpty()) return null;
   if (!face) return { bust, bounds: headBounds };
@@ -49,7 +51,8 @@ function makeBust({ group, parts }) {
   return { bust, bounds };
 }
 
-export function createNpcPortraits(renderer) {
+export function createNpcPortraits(renderer, { fullBody = false } = {}) {
+  const size = fullBody ? 160 : SIZE;
   const cache = new WeakMap();
   let studio;
 
@@ -57,11 +60,11 @@ export function createNpcPortraits(renderer) {
     if (!built || renderer.getContext().isContextLost()) return null;
     if (cache.has(built)) return cache.get(built);
 
-    const subject = makeBust(built);
+    const subject = makeBust(built, fullBody);
     if (!subject) return null;
     if (!studio) {
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = SIZE;
+      canvas.width = canvas.height = size;
       const ctx = canvas.getContext("2d");
       if (!ctx) return null;
       const scene = new THREE.Scene();
@@ -72,11 +75,11 @@ export function createNpcPortraits(renderer) {
       const fill = new THREE.DirectionalLight("#b8d9ff", .46);
       fill.position.set(3, 1, -4);
       scene.add(fill);
-      const target = new THREE.WebGLRenderTarget(SIZE, SIZE);
+      const target = new THREE.WebGLRenderTarget(size, size);
       target.texture.colorSpace = THREE.SRGBColorSpace;
       studio = {
         canvas, ctx, scene, target, camera: new THREE.OrthographicCamera(-.5, .5, .5, -.5, .01, 10),
-        pixels: new Uint8Array(SIZE * SIZE * 4), image: ctx.createImageData(SIZE, SIZE),
+        pixels: new Uint8Array(size * size * 4), image: ctx.createImageData(size, size),
       };
     }
 
@@ -84,10 +87,10 @@ export function createNpcPortraits(renderer) {
     const { ctx, canvas, scene, target, camera, pixels, image } = studio;
     const w = bounds.max.x - bounds.min.x;
     const h = bounds.max.y - bounds.min.y;
-    const half = Math.max(w * .65, h * .74, .30);
+    const half = fullBody ? Math.max(w * .64, h * .58) : Math.max(w * .65, h * .74, .30);
     const centerX = (bounds.max.x + bounds.min.x) * .5;
     // Leave a little room below the chin so the collar/outfit is recognizable.
-    const centerY = bounds.max.y - half * .82;
+    const centerY = fullBody ? (bounds.max.y + bounds.min.y) * .5 : bounds.max.y - half * .82;
     camera.left = camera.bottom = -half;
     camera.right = camera.top = half;
     camera.position.set(centerX, centerY + .09, 4);
@@ -107,7 +110,7 @@ export function createNpcPortraits(renderer) {
       renderer.autoClear = true;
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, camera);
-      renderer.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, pixels);
+      renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
     } finally {
       scene.remove(bust);
       renderer.setClearColor(color, alpha);
@@ -116,10 +119,10 @@ export function createNpcPortraits(renderer) {
       renderer.setRenderTarget(previousTarget, previousFace, previousLevel);
     }
 
-    const stride = SIZE * 4;
+    const stride = size * 4;
     let drawn = false;
-    for (let y = 0; y < SIZE; y++) {
-      const offset = (SIZE - y - 1) * stride;
+    for (let y = 0; y < size; y++) {
+      const offset = (size - y - 1) * stride;
       image.data.set(pixels.subarray(offset, offset + stride), y * stride);
     }
     for (let i = 3; i < pixels.length && !drawn; i += 4) drawn = pixels[i] > 0;

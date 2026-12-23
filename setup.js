@@ -33,6 +33,7 @@ const overrides = {
   bottomColor: savedLook?.bottomColor ?? null,
   hair: savedLook?.hair ?? null,
   topStyle: savedLook?.topStyle ?? null,
+  bottomStyle: savedLook?.bottomStyle ?? null,
 };
 
 const usernameInput = document.getElementById("usernameInput");

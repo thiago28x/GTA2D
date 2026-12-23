@@ -1,6 +1,8 @@
 import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
+import { WardrobeMenu } from "./wardrobe-menu.js";
+import { WARDROBE_ACTION, wardrobeAt } from "../shared/home-wardrobe.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { HarborAfterDark } from "./harbor-after-dark.js";
@@ -897,6 +899,21 @@ const shopMenu = new InteriorMenu(
     },
   },
 );
+let wardrobeMenu = null;
+function openWardrobeMenu() {
+  if (!wardrobeMenu) {
+    const renderOutfitPortrait = createNpcPortraits(renderer.renderer,{fullBody:true});
+    wardrobeMenu = new WardrobeMenu({
+      getLook: () => currentLookValue,
+      renderPreview: value => {
+        const built = buildNpc(resolveLookConfig(value,NPC_PRESETS_BY_ID) || value);
+        try {return renderOutfitPortrait(built);} finally {built.dispose();}
+      },
+      send: (txId,outfit) => net.sendInteriorTransact(WARDROBE_ACTION,txId,null,{outfit}),
+    });
+  }
+  wardrobeMenu.show();
+}
 let pendingInteriorDoor = null;
 let pendingInteriorExit = false;
 const interiorFade = document.createElement("div");
@@ -925,6 +942,7 @@ function enterInteriorLocal(msg) {
   pendingStreetTalk = null;
   const visit = {
     type:msg.interiorType, doorId:msg.doorId, label:msg.label, visitId:msg.visitId,
+    propertyAccess:msg.propertyAccess,
     money:msg.money, law:{hp:msg.hp}, armor:msg.armor, loadout,
   };
   interiorState = visit;
@@ -970,6 +988,7 @@ function exitInteriorLocal(msg) {
   rainHud.hide();
   npcUi.hideDialogue();
   shopMenu.close();
+  wardrobeMenu?.close(true);
   net.beginVisit(null);
   interiorState = null;
   applyHudSettings();
@@ -983,6 +1002,7 @@ function exitInteriorLocal(msg) {
   }, msg);
 }
 function restoreExteriorScene() {
+  wardrobeMenu?.close(true);
   interiorWorld.hide();
   player.interiorMode = false;
   player.setHolstered(false);
@@ -1009,8 +1029,13 @@ function atInteriorExit() {
   return Math.hypot(player.x-exit.x,player.z-exit.z)<=exit.radius;
 }
 function interiorPrompt() {
-  if (!interiorState?.cast || shopMenu.open) return null;
+  if (!interiorState?.cast || shopMenu.open || wardrobeMenu?.open) return null;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
+  if (prompt?.kind !== "exit" && interiorState.propertyAccess !== "tour" && interiorState.property?.access !== "tour" &&
+      wardrobeAt(interiorState.type, player)) {
+    const label=t("Change outfit");
+    return {kind:"wardrobe",text:isTouchDevice?label:"E · "+label};
+  }
   if (!prompt) {
     if (isBarInterior(interiorState.type) && !npcUi.conversation) {
       return { kind: "rain", text: isTouchDevice ? "Make it rain!" : "E · Make it rain!" };
@@ -1056,6 +1081,9 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     if (prompt.kind === "exit" && !pendingInteriorExit) {
       pendingInteriorExit = true;
       if (!net.sendInteriorExit()) pendingInteriorExit = false;
+    } else if (prompt.kind === "wardrobe") {
+      npcUi.hideDialogue();
+      openWardrobeMenu();
     } else if (prompt.kind === "companion") {
       if(!characterMenu.openNearby())companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
@@ -1148,7 +1176,7 @@ const companionUi = createCompanionUi({
   },
   getContext: ()=>{
     const canUse=net.isOnline && !missionBlocksSocialMessages() && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
-      (!interiorState || Boolean(interiorState.cast)) && !shopMenu.open && !pendingInteriorExit &&
+      (!interiorState || Boolean(interiorState.cast)) && !shopMenu.open && !wardrobeMenu?.open && !pendingInteriorExit &&
       !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn && !docksidePhone.isOpen && !weaponWheel.isOpen;
     const car=player.isInVehicle && player.vehicle;
     let candidate = null;
@@ -1744,6 +1772,7 @@ const net = new NetClient({
   },
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
     if (status !== "online") {
+      wardrobeMenu?.close(true);
       worldSpeech.clear();
       pendingStreetTalk = null;
     }
@@ -1852,9 +1881,11 @@ const net = new NetClient({
       pendingInteriorDoor = null;
       pendingInteriorExit = false;
     }
+    if (msg.inside && msg.visitId === interiorState?.visitId) interiorState.propertyAccess = msg.propertyAccess;
     if (msg.inside && msg.visitId === interiorState?.visitId && msg.property &&
         interiorState.property?.access !== msg.property.access) {
       interiorState.property = msg.property;
+      if(msg.property.access === "tour")wardrobeMenu?.close(true);
       const prefix = t(msg.property.access === "owner" ? "Your home" : "Open house tour");
       showPickupToast(prefix + " · " + msg.property.name);
     }
@@ -1965,6 +1996,11 @@ const net = new NetClient({
       updateWeaponHud();
     }
     applyServerLook(msg.playerMesh);
+    if (msg.action === WARDROBE_ACTION) {
+      wardrobeMenu?.receive(msg);
+      if(msg.ok)showPickupToast("Outfit changed");
+      return;
+    }
     if (msg.action === "make_it_rain") {
       if (msg.ok) {
         if (!msg.idempotentReplay) {
@@ -4268,7 +4304,7 @@ const characterMenu=createCharacterInteraction({
     const blocked=member.bodyInteraction===false || !settingsOverlay.hidden || islandMap.open ||
       missionBlocksSocialMessages() || wakeIntro?.playing || travisCinematics?.playing || missionState?.travisScene ||
       npcUi.dialogueOpen || worldSpeech.talking || isStreetTalkPending() ||
-      paintGarage?.active || garageUI.isOpen() || weaponWheel.isOpen || shopMenu.open || standMenu.open ||
+      paintGarage?.active || garageUI.isOpen() || weaponWheel.isOpen || shopMenu.open || wardrobeMenu?.open || standMenu.open ||
       docksidePhone.isOpen || pendingInteriorDoor || pendingInteriorExit ||
       document.body.classList.contains("game-ui-hidden") || isEditingMenuField(document.activeElement);
     if(interiorState){
@@ -4620,6 +4656,7 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
   { open: () => garageUI.isOpen(), close: garageUI.close, confirm: garageUI.confirmMenu },
   { open: () => islandMap.open, close: () => islandMap.setOpen(false), sound: false },
   { open: () => paintGarage?.active, close: () => paintGarage.cancelMenu(), confirm: () => paintGarage.confirmMenu() },
@@ -4668,7 +4705,7 @@ window.addEventListener("keydown", e => {
 
 window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!isPlainGameKey(e) || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
+  if (!isPlainGameKey(e) || wardrobeMenu?.open || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
 
   const k = e.key.toLowerCase();
   if (islandMap.open && k !== "m") return;
@@ -5170,7 +5207,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open) ? {} : footControls;
+  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open || wardrobeMenu?.open) ? {} : footControls;
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
@@ -5259,7 +5296,7 @@ function tick(now) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
         : prompt.kind==="exit" ? "LEAVE" : prompt.kind==="companion" ? companionText("open_companion_menu")
-          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : "SHOP";
+          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : "SHOP";
       if (!isTouchDevice && prompt.kind === "talk" && isSidePromptNpc(prompt.actor)) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
@@ -5585,7 +5622,7 @@ function tick(now) {
     worldSpeech.update(renderer.camera,player,{
       enabled:(!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
         settingsOverlay.hidden && !islandMap.open && renderer.mode!=="overview" && !cinematic &&
-        !paintGarage?.active && !shopMenu.open && !standMenu.open && !docksidePhone.isOpen,
+        !paintGarage?.active && !shopMenu.open && !wardrobeMenu?.open && !standMenu.open && !docksidePhone.isOpen,
       allowNpc:!interiorState && !missionBlocksSocialMessages() && !companionUi.hasParty,
       allowCompanion:!missionBlocksSocialMessages() && companionUi.hasParty,
       blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen,

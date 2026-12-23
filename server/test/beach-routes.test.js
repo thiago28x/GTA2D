@@ -76,7 +76,10 @@ test("width-based sand and reversed islet shores work without streets or props",
 test("room beach population walks or jogs on its own side of a building", () => {
   const map = island([strip]);
   const colliders = [{ x: 0, z: 37, halfW: 4, halfD: 5 }];
-  const room = new GameRoom({ map, colliders, trafficCount: 0 });
+  // This fixture exercises the daytime walkers, not real-time night crowd replacement.
+  const dayCycleSeconds=3600;
+  const worldClockOffsetSec=dayCycleSeconds/2-Date.now()/1000;
+  const room = new GameRoom({ map, colliders, trafficCount: 0, dayCycleSeconds,worldClockOffsetSec });
   const manager = room.police.people;
   const visitors = manager.npcs.filter(n => n.routineId === "beach");
   const women = visitors.filter(n => NPC_PRESETS_BY_ID[n.presetId].topStyle === "bikiniTop");

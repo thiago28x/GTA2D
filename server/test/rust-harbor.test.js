@@ -58,7 +58,17 @@ test("inland grades are drivable without raising the bays or changing Vice Key",
 
 test("custom docks and buildings have consistent collisions and workable parking", () => {
   const visible = new Set(map.objects.map((entry) => getHarborAsset(entry.assetType)).filter(Boolean));
-  for (const asset of Object.values(HARBOR_ASSETS)) expect(visible.has(asset)).toBe(true);
+  expect(visible.size).toBeGreaterThan(0);
+  // Shared catalog additions do not have to be placed on this map. Every
+  // model still needs valid dimensions and a recognized collision/flat type.
+  for (const [key, asset] of Object.entries(HARBOR_ASSETS)) {
+    const type="house:rh-"+key;
+    expect(getHarborAsset(type)).toBe(asset);
+    const size=getAssetApproxSize(type);
+    expect(size.radiusX,key).toBeGreaterThan(0);
+    expect(size.radiusZ,key).toBeGreaterThan(0);
+    expect(Boolean(size.isFlat),key).toBe(Boolean(asset.flat));
+  }
   const gasStation = getAssetApproxSize("house:rh-fuel");
   const warehouse = getAssetApproxSize("house:rh-freight");
   expect(warehouse.w * warehouse.d).toBeGreaterThan(gasStation.w * gasStation.d * 5);

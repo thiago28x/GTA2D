@@ -4,7 +4,9 @@
 // wire protocol unchanged:
 //   "beach_surfer"                                  plain preset, no overrides
 //   "look1:beach_surfer:5:6:-:0:3:4"               preset + override indexes
-// Indexes point into the option lists below; "-" means preset default.
+// look2 appends the optional bottom-style override. Existing look1 values
+// still round-trip unchanged. Indexes point into the option lists below;
+// "-" means preset default.
 // Server validates by decoding; clients resolve to a builder config.
 
 export const SKIN_TONES = ["#f5cba7", "#e8b48a", "#d69a6c", "#b87a50", "#8d5636", "#5e3824"];
@@ -25,6 +27,11 @@ export const TOP_STYLES = [
   ["sundress", "Sundress"], ["bikiniTop", "Bikini top"], ["shirtless", "Shirtless"],
 ];
 
+export const BOTTOM_STYLES = [
+  ["shorts", "Shorts"], ["pants", "Pants"], ["skirt", "Skirt"], ["swim", "Swimwear"],
+  ["miniSkirt", "Mini skirt"], ["cuteShorts", "Short shorts"], ["bikiniBottom", "Bikini bottom"],
+];
+
 const FIELDS = [
   ["skin", SKIN_TONES],
   ["hairColor", HAIR_COLORS],
@@ -34,35 +41,39 @@ const FIELDS = [
   ["topStyle", TOP_STYLES.map(([id]) => id)],
 ];
 
-const EMPTY = { skin: null, hairColor: null, topColor: null, bottomColor: null, hair: null, topStyle: null };
+const OUTFIT_FIELDS = [...FIELDS.slice(2,4), FIELDS[5], ["bottomStyle", BOTTOM_STYLES.map(([id]) => id)]];
+const ALL_FIELDS = [...FIELDS, OUTFIT_FIELDS[3]];
+const EMPTY = Object.fromEntries(ALL_FIELDS.map(([field]) => [field, null]));
 
 export function encodePlayerLook(presetId, overrides = {}) {
-  const parts = FIELDS.map(([field, options]) => {
+  const fields = BOTTOM_STYLES.some(([id]) => id === overrides.bottomStyle) ? ALL_FIELDS : FIELDS;
+  const parts = fields.map(([field, options]) => {
     const value = overrides[field] ?? null;
     const idx = value === null ? -1 : options.indexOf(value);
     return idx < 0 ? "-" : String(idx);
   });
   if (parts.every((p) => p === "-")) return presetId;
-  return `look1:${presetId}:${parts.join(":")}`;
+  return `${fields === ALL_FIELDS ? "look2" : "look1"}:${presetId}:${parts.join(":")}`;
 }
 
-/** -> { presetId, skin, hairColor, topColor, bottomColor, hair, topStyle } or null if malformed. */
+/** -> { presetId, skin, hairColor, topColor, bottomColor, hair, topStyle, bottomStyle } or null if malformed. */
 export function decodePlayerLook(value) {
   if (typeof value !== "string" || !value) return null;
-  if (!value.startsWith("look1:")) {
+  if (!value.startsWith("look1:") && !value.startsWith("look2:")) {
     return /^[a-z0-9_]+$/.test(value) ? { presetId: value, ...EMPTY } : null;
   }
   const parts = value.split(":");
-  if (parts.length !== 2 + FIELDS.length) return null;
+  const fields = parts[0] === "look2" ? ALL_FIELDS : FIELDS;
+  if (parts.length !== 2 + fields.length) return null;
   const presetId = parts[1];
   if (!/^[a-z0-9_]+$/.test(presetId)) return null;
   const out = { presetId, ...EMPTY };
-  for (let i = 0; i < FIELDS.length; i++) {
+  for (let i = 0; i < fields.length; i++) {
     const raw = parts[2 + i];
     if (raw === "-") continue;
     if (!/^(?:0|[1-9]\d*)$/.test(raw)) return null;
     const idx = Number(raw);
-    const [field, options] = FIELDS[i];
+    const [field, options] = fields[i];
     if (!Number.isInteger(idx) || idx < 0 || idx >= options.length) return null;
     out[field] = options[idx];
   }
@@ -79,7 +90,7 @@ export function resolveLookConfig(value, presetsById) {
   const preset = decoded && presetsById && Object.hasOwn(presetsById, decoded.presetId) ? presetsById[decoded.presetId] : null;
   if (!preset) return null;
   const config = { ...preset };
-  for (const [field] of FIELDS) {
+  for (const [field] of ALL_FIELDS) {
     if (decoded[field] !== null) config[field] = decoded[field];
   }
   // Pattern/undershirt follow an overridden top color so the change shows
@@ -112,7 +123,22 @@ export function withHairLook(value, { hair, hairColor } = {}) {
     topColor: decoded.topColor,
     bottomColor: decoded.bottomColor,
     topStyle: decoded.topStyle,
+    bottomStyle: decoded.bottomStyle,
     hair: hair === undefined ? decoded.hair : hair,
     hairColor: hairColor === undefined ? decoded.hairColor : hairColor,
   });
+}
+
+/** Change clothing only; never carry untrusted skin, hair, body, or preset data. */
+export function withOutfitLook(value, choices = {}) {
+  const decoded = decodePlayerLook(value);
+  if (!decoded || !choices || typeof choices !== "object" || Array.isArray(choices)) return null;
+  if (Object.keys(choices).some(key => !OUTFIT_FIELDS.some(([field]) => field === key))) return null;
+  for (const [field, options] of OUTFIT_FIELDS) {
+    if (!Object.hasOwn(choices, field)) continue;
+    if (choices[field] !== null && !options.includes(choices[field])) return null;
+    decoded[field] = choices[field];
+  }
+  if (decoded.topStyle === "shirtless") decoded.topColor = null;
+  return encodePlayerLook(decoded.presetId, decoded);
 }

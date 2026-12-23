@@ -3,6 +3,8 @@ import { DEALERSHIP_CATALOG, AFTERHOURS_LIVE_UPGRADES } from "../shared/vehicle-
 import { RESPRAY_PRICE } from "../shared/respray-checkout.js";
 import { CARS } from "../auto-shop/catalog.js";
 import { listProperties } from "../shared/property-catalog.js";
+import { normalizePlayerMesh } from "../data/player-meshes.js";
+import { WARDROBE_DEFAULT_LOOK } from "../shared/home-wardrobe.js";
 import { soloEconomy } from "./solo-economy.js";
 import { GameRoom } from "../shared/room.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
@@ -14,6 +16,13 @@ import { NET_STATE } from "./net.js";
 export async function connectSolo(net, map, regionId, staticLayout = null) {
   const { colliders, buildingAnchors, initialParkedVehicles } = staticLayout || buildIslandStaticLayout({ map });
   const storageKey = "turboVice.soloCompanions.v1";
+  // The offline appearance is local to this browser; never modify the account
+  // used by the signed-in game. Keep it across solo reloads.
+  const lookKey = "turboVice.soloLook.v1";
+  let look = WARDROBE_DEFAULT_LOOK;
+  try {look = normalizePlayerMesh(localStorage.getItem(lookKey)) || look;} catch {}
+  const onPlayerMesh = value => {try {localStorage.setItem(lookKey,value);} catch {}};
+
   let contacts = {};
   try { contacts = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch {}
   const companionStore = {
@@ -33,7 +42,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
     maxPlayers: 1,
     npcs: new NpcService(companionStore, regionId, map),
     store: {
-      ...soloEconomy(),
+      ...soloEconomy(500,{playerMesh:look,onPlayerMesh}),
       savePlayerCheckpoint: async () => {},
       savePlayerCheckpointsBatch: async () => {},
     },

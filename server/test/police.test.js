@@ -25,13 +25,17 @@ function advance(room, ticks) {
   for (let i = 0; i < ticks; i++) room.step(0.05);
 }
 
-test("solo loopback sends the same attacks and snapshots without an account", async () => {
+test("solo loopback sends attacks and snapshots without an account; harmless shots are not crimes", async () => {
   const net = new NetClient();
   const room = await connectSolo(net, null, "vice-key-1");
   try {
+    const player = room.players.get("solo");
+    room.police.people.npcs.length = 0;
+    const mag = player.loadout.weapons.pistol.mag;
     net.sendAttack("pistol", 0);
     advance(room, 2);
-    expect(room.buildSnapshotFor("solo").snapshot.police.stars).toBeGreaterThan(0);
+    expect(player.loadout.weapons.pistol.mag).toBe(mag - 1);
+    expect(room.buildSnapshotFor("solo").snapshot.police.stars).toBe(0);
     expect(room.vehicles.vehicles.size).toBeGreaterThan(0);
   } finally {
     await room.stop();

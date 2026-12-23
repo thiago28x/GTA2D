@@ -108,12 +108,16 @@ describe("Seaplane driving module & marina pier spawn", () => {
     expect(state.altitude).toBe(0);
   });
 
-  it("always spawns a seaplane on map 1 near the marina pier, and skips if no marina pier exists", () => {
-    const spawn = findMarinaPierSeaplaneSpawn(VICE_KEY_MAP);
+  it("legacy fallback spawns a seaplane at the marina, and skips if no marina pier exists", () => {
+    const authored = buildIslandStaticLayout({map:VICE_KEY_MAP}).initialParkedVehicles.filter(v=>v.modelId==="seaplane");
+    expect(authored.length).toBeGreaterThanOrEqual(1);
+    expect(authored.every(v=>!isOnLandOrBridge(v.x,v.z,0,VICE_KEY_MAP))).toBe(true);
+    const legacy = {...VICE_KEY_MAP, terrain:{...VICE_KEY_MAP.terrain,noParkedVehicles:false}, objects:VICE_KEY_MAP.objects.map(o=>o.category==="pier"?{...o,parkingSpots:undefined}:o)};
+    const spawn = findMarinaPierSeaplaneSpawn(legacy);
     expect(spawn).not.toBeNull();
     expect(isOnLandOrBridge(spawn.x, spawn.z, 2.0, VICE_KEY_MAP)).toBe(false);
 
-    const layout = buildIslandStaticLayout({ map: VICE_KEY_MAP });
+    const layout = buildIslandStaticLayout({ map: legacy });
     const seaplanes = layout.initialParkedVehicles.filter((v) => v.modelId === "seaplane");
     expect(seaplanes.length).toBe(1);
     expect(seaplanes[0].x).toBe(spawn.x);
@@ -122,9 +126,9 @@ describe("Seaplane driving module & marina pier spawn", () => {
 
     // If marina building is deleted, no seaplane spawns
     const noMarinaMap = {
-      ...VICE_KEY_MAP,
-      objects: VICE_KEY_MAP.objects.map((o) =>
-        o.assetType === "house:redban" ? { ...o, deleted: true } : o
+      ...legacy,
+      objects: legacy.objects.map((o) =>
+        (o.assetType === "house:redban" || ((o.category==="building"||o.assetType?.startsWith("house:")) && /marina/i.test(o.name+" "+o.id))) ? { ...o, deleted: true } : o
       ),
     };
     expect(findMarinaPierSeaplaneSpawn(noMarinaMap)).toBeNull();
@@ -133,8 +137,8 @@ describe("Seaplane driving module & marina pier spawn", () => {
 
     // If all piers are deleted, no seaplane spawns
     const noPierMap = {
-      ...VICE_KEY_MAP,
-      objects: VICE_KEY_MAP.objects.map((o) =>
+      ...legacy,
+      objects: legacy.objects.map((o) =>
         o.category === "pier" ? { ...o, deleted: true } : o
       ),
     };
@@ -156,9 +160,11 @@ describe("Seaplane driving module & marina pier spawn", () => {
   });
 
   it("does not sink in water and respawns a destroyed seaplane after a 20 second delay", async () => {
-    const layout = buildIslandStaticLayout({ map: VICE_KEY_MAP });
+    const map = {...VICE_KEY_MAP,objects:VICE_KEY_MAP.objects.map(o=>o.category==="pier"&&o.parkingSpots?{...o,parkingSpots:o.parkingSpots.map(s=>s.allowedModels?.includes("seaplane")?{...s,respawnDelay:SEAPLANE_RESPAWN_DELAY}:s)}:o)};
+    const layout = buildIslandStaticLayout({ map });
     const seaplaneSpot = layout.initialParkedVehicles.find((v) => v.modelId === "seaplane");
     expect(seaplaneSpot).toBeDefined();
+    expect(seaplaneSpot.respawnDelay).toBe(SEAPLANE_RESPAWN_DELAY);
 
     const store = await createStore({ memory: true });
     const room = new GameRoom({

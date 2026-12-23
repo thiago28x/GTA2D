@@ -1,4 +1,8 @@
 import { homePropSpec } from "./home-prop-catalog.js";
+import { homeUpgradesWest } from "./home-interior-upgrades-west.js";
+import { homeUpgradesNew } from "./home-interior-upgrades-new.js";
+import { homeUpgradesAngle } from "./home-interior-upgrades-angle.js";
+const upgrades = {...homeUpgradesWest,...homeUpgradesNew,...homeUpgradesAngle};
 // Ground-floor pocket geometry generated from the same local X/Z rectangles as
 // the exteriors. Keep the footprint seam, room art and shared movement in sync.
 import { FLORIDA_HOME_LAYOUTS, suburbanGarageBays } from "./florida-suburban.js";
@@ -187,147 +191,47 @@ const family = {
     label:"Biscayne Ranch", layout:"biscayne",
     palette:colors("#e9cba9","#4d8175","#a46f4d","#f9e9ca","#be775f"),
     portalOffsets:{wing:.5,garage:.53}, portalAxis:{wing:"z"}, finishes:{wing:"carpet"},
-    props:[
-      ["kitchenRun",-3.45,-4.59,0,2.15,.58],["fridge",-1.93,-4.58],
-      ["diningSet",-1.50,-3.73,q,1.19,1.10],["tableLamp",-1.50,-3.73,0,0,0,"#ffd7a3",.76],
-      ["rug",.5,-3,0,2.36,2.65,"#78908a"],["sofa",.7,-4.32,0,1.86],
-      ["coffeeTable",.73,-3.10,0,.78,.42],["mediaConsole",.42,-.50,pi,1.10],
-      ["floorLamp",1.81,-4.44],["artwork",.45,-4.93,0],["plant",1.65,-.47],
-      ["bed",-4.72,1.18,pi,1.29,1.70],["nightstand",-5.60,1.98],
-      ["tableLamp",-5.60,1.98,0,0,0,"#ffdca3",.49],["bookshelf",-5.61,-.71,q,.9],
-      ["artwork",-4.63,2.25,pi,.86],["dresser",-2.28,1.76,-q,.85],
-    ],
   },
   coral_split_level: {
     label:"Coral Split-Level", layout:"coral", openWing:true,
     palette:colors("#ecd1b5","#ae6e65","#975638","#fcf0d9","#647b8e"),
-    dividers:[[-4.03,-2.98,-.80,-2.98,1.23,.78]],
     portalOffsets:{garage:.50},
-    props:[
-      ["rug",-3.8,-.1,0,1.72,2.05,"#8c7569"],["sofa",-4.84,-.34,q,1.65,.70],
-      ["coffeeTable",-3.68,-.33,q,.75,.44],["entryBench",-2.05,1.42,pi,.76,.32],
-      ["floorLamp",-4.96,-1.57],["artwork",-5.19,-.23,q,.85],["plant",-4.93,1.27],
-      ["mediaConsole",-1.94,-.29,-q,.95,.35],["kitchenRun",-.28,-4.62,0,2.05,.55],
-      ["fridge",1.00,-4.59],["diningSet",.05,-2.45,0,1.20,1.17],
-      ["bed",-3.19,-4.12,q,1.19,1.55],["nightstand",-3.69,-3.30],
-      ["tableLamp",-3.69,-3.30,0,0,0,"#f3c587",.49],["artwork",-2.97,-4.95,0],
-      ["wallSconce",-.68,-4.94],["artwork",-1.81,-4.95,0,.54],["wallSconce",-5.19,.73,q],
-    ],
   },
   suncoast_lanai_court: {
     label:"Suncoast Lanai Court", layout:"suncoast",
     palette:colors("#dbdfc0","#4a8179","#8b6248","#f0e9cd","#9a7557"),
-    dividers:[[-1.27,-5.18,-1.27,-.68,1.35,.61]],
     portalOffsets:{screen:.32,garage:.52}, portalAxis:{garage:"z"}, garageSide:"front",
-    props:[
-      ["bed",-3.79,-4.19,0,1.42,1.72],["nightstand",-4.61,-4.64],
-      ["tableLamp",-4.61,-4.64,0,0,0,"#ffd990",.49],["dresser",-1.74,-.97,pi,.74],
-      ["artwork",-3.72,-5.12,0],["plant",-1.62,-4.83],["rug",-3.37,-3.10,0,1.8,1.18,"#97ae83"],
-      ["kitchenRun",2.41,-4.76,0,2.17,.57],["fridge",3.90,-4.73],
-      ["diningSet",3.75,-3.52,0,1.29,1.16],["wallSconce",2.55,-5.12],
-      ["sofa",-.82,-4.00,q,1.46,.65],["coffeeTable",.26,-3.82,q,.68,.45],
-      ["rug",-.05,-3.26,0,1.64,1.92,"#a9a577"],["floorLamp",-.84,-4.87],
-      ["patioSet",-4.12,.99,0,1.30,1.28],
-      ["plant",-2.35,1.86],["floorLamp",-4.91,1.89],
-    ],
   },
   palm_bend_garage_house: {
     label:"Palm Bend", layout:"palmBend",
     palette:colors("#d1deda","#326f78","#a46a4e","#f5e4ce","#b16a58"),
     portalOffsets:{wing:.52,garage:.48}, garageSide:"front", finishes:{wing:"carpet"},
-    props:[
-      ["kitchenRun",-.99,-4.64,0,2.32,.58],["fridge",-2.16,-3.84],
-      ["diningSet",-.34,-3.51,0,1.35,1.17],["wallSconce",-1.36,-5.00],
-      ["rug",3.35,-2.98,0,2.6,2.35,"#758e9c"],["sofa",4.40,-3.40,-q,1.84,.80],
-      ["coffeeTable",3.26,-3.38,q,.82,.47],["mediaConsole",2.03,-4.74,0,1.03],
-      ["floorLamp",4.99,-4.57],["plant",4.95,-2.14],["artwork",4.36,-4.98,0],
-      ["bed",4.32,.61,pi,1.26,1.58],["nightstand",5.14,1.33],
-      ["tableLamp",5.14,1.33,0,0,0,"#fbcf85",.49],["dresser",5.37,-.55,-q,.72],
-      ["artwork",4.01,1.57,pi],
-    ],
   },
   jacaranda_ranch: {
     label:"Jacaranda Ranch", layout:"jacarandaRanch",
     palette:colors("#eed5a3","#566d79","#9d6a3c","#fff1d5","#aa7755"),
     portalOffsets:{wing:.52,garage:.62}, portalAxis:{wing:"z"}, finishes:{wing:"carpet"},
-    props:[
-      ["kitchenRun",-5.44,-4.93,0,2.43,.58],["fridge",-3.76,-4.95],
-      ["diningSet",-3.44,-3.93,0,1.40,1.19],["wallSconce",-5.51,-5.27],
-      ["rug",-.54,-2.80,0,2.74,2.72,"#8886a3"],["sofa",-.90,-4.55,0,1.95],
-      ["coffeeTable",-.75,-3.20,0,.92,.53],["mediaConsole",.94,-1.11,-q,.92],
-      ["floorLamp",.51,-4.67],["artwork",-1.33,-5.26,0,.95],["bookshelf",1.20,-4.91,-q,.79],
-      ["bed",-5.30,.96,pi,1.53,1.82],["nightstand",-6.24,1.87],
-      ["tableLamp",-6.24,1.87,0,0,0,"#ffdb9a",.49],["dresser",-2.47,.66,-q,.93],
-      ["rug",-4.36,.13,0,2.25,1.88,"#a194a7"],["artwork",-5.08,2.18,pi],
-    ],
   },
   cypress_screen_court: {
     label:"Cypress Screen Court", layout:"cypressCourt",
     palette:colors("#e6e0c5","#6f8463","#91694c","#f8efd4","#618086"),
-    dividers:[[3.23,-5.76,3.23,-.15,1.43,.49],
-      [5.15,-2.23,5.15,-.135,1.23,.54]],
-    solidDividers:[[5.15,-2.23,6.93,-2.23]],
-    tilePatch:{x:6.04,z:-1.1825,w:1.78,d:2.095},
     portalOffsets:{lanai:.53,garage:.58}, washerSide:-1,
-    props:[
-      ["kitchenRun",-.84,-5.36,0,2.43,.60],["fridge",.92,-5.36],
-      ["diningSet",1.35,-3.61,0,1.36,1.36],["wallSconce",-.87,-5.70],
-      ["rug",-.32,-1.75,0,2.47,2.62,"#7d9477"],["sofa",-.63,-3.41,0,1.64,.73],
-      ["coffeeTable",-.58,-2.09,0,.77,.48],["mediaConsole",2.90,-1.10,-q,1.07],
-      ["floorLamp",-1.98,-.54],["bookshelf",2.75,-5.51,0,.70],
-      ["bed",5.41,-4.75,0,1.48,1.70],["nightstand",6.38,-5.25],
-      ["tableLamp",6.38,-5.25,0,0,0,"#f9d7a2",.49],["dresser",6.57,-3.10,-q,.79],
-      ["shower",6.45,-1.76,0,.77,.79],["toilet",6.44,-.65,-q,.39,.55],
-      ["vanity",5.59,-1.99,0,.65,.38],["wallSconce",6.85,-1.05,-q],["artwork",5.53,-5.69,0],["plant",3.61,-.59],
-      ["patioSet",.40,2.55,0,1.56,1.48],["plant",-1.65,3.57],["plant",2.49,3.57],
-      ["floorLamp",2.68,1.38],["rug",.40,2.55,0,2.37,2.16,"#8ba189"],
-    ],
   },
   kingfisher_split: {
     label:"Kingfisher Split", layout:"kingfisherSplit", openWing:true,
     palette:colors("#ddc9a6","#4e8077","#8e5e45","#f4e7c8","#a4664c"),
-    dividers:[[.68,-1.74,6.38,-1.74,1.47,.29]],
     portalOffsets:{garage:.48}, washerSide:-1,
-    props:[
-      ["entryBench",.43,.12,-q,.74,.31],["artwork",.64,-.61,-q,.52],
-      ["kitchenRun",3.57,-3.67,0,2.31,.58],["fridge",5.19,-3.66],["wallSconce",3.60,-4.06],
-      ["diningSet",4.26,-2.42,0,1.34,1.09],["bookshelf",6.15,-2.47,-q,.70],
-      ["rug",3.49,.50,0,2.52,2.44,"#829d8a"],["sofa",3.62,1.81,pi,1.94,.74],
-      ["coffeeTable",3.66,.57,0,.82,.50],["mediaConsole",5.98,.42,-q,.98],
-      ["floorLamp",4.91,1.94],["plant",5.95,1.81],["artwork",3.35,2.24,pi],["artwork",2.56,2.24,pi,.63],["wallSconce",5.97,2.24,pi],
-      ["bed",-.73,-3.72,0,1.22,1.42],["tableLamp",.26,-4.23,0,0,0,"#f6d3a1",.49],
-      ["nightstand",.26,-4.23],["rug",-.68,-3.43,0,1.51,1.94,"#977c68"],
-    ],
   },
   buttonwood_bend: {
     label:"Buttonwood Bend", layout:"buttonwoodBend",
     palette:colors("#e9d4a9","#51776a","#9b6940","#fff0d2","#b97b4a"),
     portalOffsets:{wing:.38,garage:.55}, finishes:{wing:"carpet"},
-    props:[
-      ["kitchenRun",-3.83,-5.01,0,2.31,.56],["fridge",-2.15,-5.04],["wallSconce",-3.92,-5.34],
-      ["diningSet",-2.83,-4.02,0,1.30,1.12],["rug",-.19,-2.70,0,2.57,2.58,"#819267"],
-      ["sofa",-.11,-4.68,0,1.88,.78],["coffeeTable",-.08,-3.37,0,.86,.51],
-      ["floorLamp",1.18,-4.64],["artwork",-.14,-5.34,0],["mediaConsole",-2.40,-.31,-q,1.05],
-      ["bed",-4.86,1.25,pi,1.45,1.74],["nightstand",-5.73,1.95],
-      ["tableLamp",-5.73,1.95,0,0,0,"#ffd6a1",.49],["dresser",-2.42,1.02,-q,.90],
-      ["plant",-2.55,1.93],["artwork",-4.67,2.30,pi,.88],["artwork",-5.62,2.30,pi,.50],["wallSconce",-2.22,1.86,-q],
-    ],
   },
   evergreen_family_house: {
     label:"Evergreen", layout:"evergreenFamilyHouse",
     palette:colors("#efd2b1","#41635b","#81543c","#f8e2c0","#b66b58"),
     portalAxis:{garage:"x",wing:"z"}, portalOffsets:{garage:.56,wing:.50},
     garageSide:"front", finishes:{wing:"carpet"},
-    props:[
-      ["kitchenRun",-4.48,-3.43,0,2.55,.60],["fridge",-2.74,-3.44],["wallSconce",-4.60,-3.80],
-      ["diningSet",-4.61,-1.96,0,1.45,1.30],
-      ["sofa",-5.52,.45,q,2.02,.76],["rug",-4.53,.42,0,2.15,2.63,"#708e77"],
-      ["coffeeTable",-4.36,.42,q,.92,.53],["mediaConsole",-3.05,.31,-q,1.05,.34],
-      ["floorLamp",-5.60,1.84],["bookshelf",.66,-3.59,0,.95,.35],["entryBench",.19,2.17,pi,.94,.34],
-      ["bed",3.73,-4.62,0,1.42,1.84],["nightstand",4.65,-5.29],
-      ["tableLamp",4.65,-5.29,0,0,0,"#ffd6a0",.49],["dresser",4.68,-2.58,-q,.94],
-      ["artwork",3.68,-5.72,0,.86],["rug",3.37,-3.82,0,2.14,1.63,"#ae8d6b"],
-    ],
   },
   ref1: {
     label: "Cottage",
@@ -381,15 +285,6 @@ const family = {
 
 // Small floor plants hug dead corners, not doorway portals or garage paths.
 const housePlants = {
-  biscayne_l_wing: [["snakePlant",-3.68,1.94,0,.36,.36,"#8d6048"],["parlorPalm",-4.39,-3.88,0,.48,.48,"#b38455"]],
-  coral_split_level: [["snakePlant",1.90,-4.62,0,.34,.34,"#716c62"]],
-  suncoast_lanai_court: [["parlorPalm",-5.01,.23,0,.46,.46,"#a3794e"]],
-  palm_bend_garage_house: [["snakePlant",2.74,1.24,0,.36,.36,"#ac6853"]],
-  jacaranda_ranch: [["parlorPalm",-2.60,1.92,0,.54,.54,"#a3784f"]],
-  cypress_screen_court: [["snakePlant",1.70,-5.36,0,.36,.36,"#a27050"]],
-  kingfisher_split: [["snakePlant",5.98,-3.91,0,.34,.34,"#a27050"]],
-  buttonwood_bend: [["parlorPalm",-5.48,-4.91,0,.48,.48,"#af865a"],["snakePlant",-5.57,-.73,0,.34,.34,"#ad664d"]],
-  evergreen_family_house: [["parlorPalm",-5.57,-.95,0,.49,.49,"#a67d53"],["snakePlant",4.78,-4.04,0,.34,.34,"#a46a50"],["parlorPalm",-1.38,-3.49,0,.54,.54,"#9d7449"]],
   ref1: [["snakePlant",2.24,-.35,0,.34,.34,"#8e6956"]],
   ref4: [["parlorPalm",-2.08,1.36,0,.46,.46,"#ab8055"]],
   ref6: [["snakePlant",-1.72,2.39,0,.34,.34,"#ad644f"],["parlorPalm",1.59,-1.19,0,.48,.48,"#aa7f54"]],
@@ -411,7 +306,7 @@ function garageProps(part,def){
     placed("garageRack",-part.w*.26,-part.d/2+.33,Math.min(.93,part.w*.32)),
     placed("toolChest",-.08,-part.d/2+.38,.54),
     placed("utilityLamp",part.w*.19,-part.d/2+.20),
-    ...(part.bays===2?[placed("washerDryer",(def.washerSide??1)*(part.w/2-.71),-.91,.90,.52),
+    ...(part.bays===2?[prop(["washerDryer",...point(part,(def.washerSide??1)*(part.w/2-.38),-part.d/2+.86),heading-(def.washerSide??1)*q]),
       placed("utilityLamp",-part.w*.29,-part.d/2+.20)]:[]),
   ];
 }
@@ -423,22 +318,82 @@ function furnishCollider(p) {
   return {x:p.x,z:p.z,rotY,halfW,halfD,body:{halfW,halfD,offsetZ:0}};
 }
 
-export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entries(family).map(([preset,def])=>{
+// Authored floor zones are intersected with the actual habitable polygon;
+// no finish patch ever paints across the garage or porch. These named
+// room footprints can also be consumed by future house storage systems.
+function labelRooms(floors, roomSpecs) {
+  if(!roomSpecs?.length) return floors;
+  return floors.flatMap(f=>{
+    if(f.role!=="main"&&f.role!=="wing")return [f];
+    let open=[f.polygon], zones=[];
+    for(const room of roomSpecs){
+      const mask=rectangle(room);
+      for(const poly of open){
+        let inside=poly;
+        for(const [a,b] of edges(mask)){
+          if(inside.length<3)break;
+          inside=cut(inside,a,b,1);
+        }
+        if(inside.length>=3&&area(inside)>eps)
+          zones.push({...bounds(inside),polygon:inside,role:f.role,room:room.role,finish:room.finish??f.finish,sampleFrame:{x:f.x,z:f.z,w:f.w,d:f.d}});
+      }
+      open=open.flatMap(poly=>subtract(poly,mask));
+    }
+    return [...zones,...open.filter(poly=>area(poly)>eps).map(poly=>({...bounds(poly),polygon:poly,role:f.role,finish:f.finish,sampleFrame:{x:f.x,z:f.z,w:f.w,d:f.d}}))];
+  });
+}
+
+// Divide a window-bearing facade by room, without moving the wall or
+// altering the entry/garage doors. Bathrooms get privacy glazing; storage
+// stays blank for shelving and bedrooms get their own independent windows.
+function roomWallWindows(walls,roomSpecs){
+  if(!roomSpecs?.length)return walls;
+  const masks=roomSpecs.map(rectangle);
+  return walls.flatMap(w=>{
+    if(w.kind!=="outer"||!w.window||w.entryDoor||w.garageDoor)return [w];
+    const a=[w.x1,w.z1],b=[w.x2,w.z2],len=dist(a,b);
+    if(len<1.05)return [w];
+    const normal=[(a[1]-b[1])/len,(b[0]-a[0])/len];
+    const cuts=segmentCuts(a,b,masks),spans=[];
+    for(let i=0;i<cuts.length-1;i++){
+      const lo=cuts[i],hi=cuts[i+1],m=lerp(a,b,(lo+hi)/2);
+      const index=masks.findIndex(mask=>contains(mask,[m[0]+normal[0]*.13,m[1]+normal[1]*.13]));
+      const role=roomSpecs[index]?.role??null;
+      if(spans.at(-1)?.role===role)spans.at(-1).hi=hi;
+      else spans.push({lo,hi,role});
+    }
+    return spans.map(({lo,hi,role})=>wall(lerp(a,b,lo),lerp(a,b,hi),{
+      height:w.height,kind:w.kind,role:w.role,window:role!=="storage"&&(hi-lo)*len>1.37,
+      ...(role==="bathroom"?{privacyWindow:true}:{})
+    }));
+  });
+}
+
+export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entries(family).map(([preset,base])=>{
+  const upgrade=upgrades[preset];
+  const def=upgrade?{...base,...upgrade}:base;
   const layout=FLORIDA_HOME_LAYOUTS[def.layout];
-  const parts=(layout?.parts??def.parts).map(p=>({...p,h:Math.min(2.52,p.h)}));
+  const parts=(layout?.parts??def.parts).map(p=>{
+    const rear=p.role==="main"?(def.rearExtension??0):0;
+    return {...p,z:p.z-rear/2,d:p.d+rear,h:Math.min(2.52,p.h)};
+  });
   const entry=layout?.entry??def.entry;
   const garage=parts.find(p=>p.role==="garage");
-  const {floors,walls,portals}=buildGeometry(parts,entry,def);
-  const props=[...def.props.map(prop),...(housePlants[preset]??[]).map(prop),...(garage?garageProps(garage,def):[])];
+  const geometry=buildGeometry(parts,entry,def);
+  const {portals}=geometry;
+  const walls=roomWallWindows(geometry.walls,def.rooms);
+  const floors=labelRooms(geometry.floors,def.rooms);
+  const props=[...def.props.map(prop),...(def.plants??housePlants[preset]??[]).map(prop),...(garage?garageProps(garage,def):[])];
   const exteriorEntry={x:entry[0],z:entry[1],...(def.approachZ?{approachZ:def.approachZ}:{})};
   const spawn={x:entry[0],z:entry[1]-.89,heading:pi};
   const exit={x:entry[0],z:entry[1]-.23,radius:.94};
-  const colliders=[...walls.map(wallCollider),...props.map(furnishCollider).filter(Boolean)];
+  const colliders=[...geometry.walls.map(wallCollider),...props.map(furnishCollider).filter(Boolean)];
   const frame=bounds(floors.flatMap(p=>p.polygon));
   return [preset,Object.freeze({
     label:def.label,width:frame.w,depth:frame.d,centerX:frame.x,centerZ:frame.z,
     wallHeight:2.52,previewAzimuth:.25,previewElevation:def.layout ? .87 : .94,
     floors,walls,portals,props,palette:def.palette,colliders,
+    ...(def.rooms?{rooms:def.rooms,storage:floors.filter(f=>f.room==="storage").map(f=>({x:f.x,z:f.z,w:f.w,d:f.d,polygon:f.polygon}))}:{}),
     spawn,exit,exteriorEntry,garageBays:garage?suburbanGarageBays(garage).length:0,
   })];
 })));

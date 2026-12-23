@@ -92,7 +92,10 @@ describe("traffic road geometry adapter", () => {
   });
 
   test("shares junction nodes and puts eastbound lanes on positive Z", () => {
-    const map = loadRegionMap("vice-key-1");
+    const map = { roads: { paths: [
+      { id: "road-main-boulevard", type: "local", points: [[-60, 0], [60, 0]] },
+      { id: "cross", type: "local", points: [[0, -40], [0, 40]] },
+    ] } };
     const segments = trafficRoadSegments(map);
     const junction = segments.find((s) => s.from.kind === "intersection");
     expect(junction).toBeTruthy();

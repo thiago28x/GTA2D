@@ -51,6 +51,7 @@ export const PLAYER_MESH_IDS = [
   "bikini_turquesa",
   "bikini_vermelho",
   "bikini_lilas",
+  "bouncer_club",
 ];
 
 // Accounts created before the cast became NPC-only may still have a cast

@@ -39,11 +39,18 @@ test("every Middle Class preset has a matching residential interior and exact ba
     const bays = plan.walls.filter(w => w.garageDoor);
     expect(bays.length).toBe(garage ? suburbanGarageBays(garage).length : 0);
     if (garage) {
+      expect(plan.rooms?.length).toBeGreaterThanOrEqual(6);
+      expect(plan.storage?.length).toBeGreaterThan(0);
       expect(plan.exteriorEntry).toMatchObject({x:layout.entry[0],z:layout.entry[1]});
       for (const w of bays) {
         const dx=w.x2-w.x1,dz=w.z2-w.z1;
         expect(Math.abs(Math.sin(Math.atan2(-dz,dx)-(garage.heading??0)))).toBeLessThan(1e-6);
       }
+    } else {
+      // The compact cottage/farmhouse/bungalow references stay on the
+      // original small layouts. No wardrobe or storage expansion there.
+      expect(plan.rooms).toBeUndefined();
+      expect(plan.props.some(p=>p.type==="wardrobe"||p.type==="storageShelf")).toBe(false);
     }
     expect(plan.walls.every(w => w.height <= 2.52)).toBe(true);
     expect(plan.props.filter(p => HOME_PROP_CATALOG[p.type]?.light).length).toBeGreaterThan(1);
@@ -60,12 +67,20 @@ for (const key of familyKeys) {
     let exitReachable = false, outside = null;
     expect(move(spawn.x,spawn.z,colliders)).toBe(true);
     const bays = plan.props.filter(p => p.type === "garageMat");
-    const reachedBays = new Set();
+    const wardrobes=plan.props.filter(p=>p.type==="wardrobe");
+    const reachedBays = new Set(), reachedRooms = new Set(), reachedWardrobes = new Set();
     while (queue.length) {
       const [i,j] = queue.pop(), x = spawn.x + i*gap, z = spawn.z + j*gap;
       const role = zone(x,z);
       if (!role) { outside = [x,z]; break; }
       reached.add(role);
+      for(const f of floors) if(f.room&&contains(f.polygon,x,z))reachedRooms.add(f.room);
+      wardrobes.forEach((p,n)=>{
+        const {w,d}=homePropSpec(p),a=p.heading??0;
+        const dx=x-p.x,dz=z-p.z;
+        const localX=dx*Math.cos(a)-dz*Math.sin(a), localZ=dx*Math.sin(a)+dz*Math.cos(a);
+        if(Math.abs(localX)<w/2+.15 && localZ>d/2+.12 && localZ<d/2+1.15)reachedWardrobes.add(n);
+      });
       bays.forEach((p,n) => { if (Math.hypot(p.x-x,p.z-z) < .70) reachedBays.add(n); });
       exitReachable ||= Math.hypot(exit.x-x,exit.z-z) <= exit.radius;
       for (const [a,b] of adjacent) {
@@ -79,6 +94,25 @@ for (const key of familyKeys) {
     expect(exitReachable).toBe(true);
     expect([...reached].sort()).toEqual([...new Set(floors.map(f => f.role))].sort());
     expect(reachedBays.size).toBe(bays.length);
+    if(plan.rooms){
+      const roles=["bathroom","bedroom1","bedroom2","kitchen","living","storage"];
+      expect([...reachedRooms].sort()).toEqual(roles);
+      expect(plan.props.filter(p=>p.type==="bed").length).toBeGreaterThanOrEqual(2);
+      expect(plan.props.some(p=>p.type==="storageShelf")).toBe(true);
+      expect(wardrobes.length).toBeGreaterThanOrEqual(1);
+      expect(reachedWardrobes.size).toBe(wardrobes.length);
+      // Residential furniture and rugs may not spill into the garage.
+      const utility=new Set(["garageMat","workbench","garageRack","toolChest","washerDryer","utilityLamp"]);
+      const garage=floors.filter(f=>f.role==="garage");
+      for(const p of plan.props.filter(p=>!utility.has(p.type))){
+        const {w,d}=homePropSpec(p),a=p.heading??0;
+        for(const u of [-.45,0,.45])for(const v of [-.45,0,.45]){
+          const x=p.x+u*w*Math.cos(a)+v*d*Math.sin(a);
+          const z=p.z-u*w*Math.sin(a)+v*d*Math.cos(a);
+          expect(garage.some(f=>contains(f.polygon,x,z))).toBe(false);
+        }
+      }
+    }
   });
 }
 

@@ -1,4 +1,5 @@
 import { USER_PAGE_SIZE, USER_EDIT_FIELDS, SETTINGS_EDIT_FIELDS, createAdminReadScope, reconcileAdminDraft, updateAdminDraft, changedUserPatch, changedSettingsPatch, adminInteger, userPage, dailyFunnelSeries, sampleServerRates, shouldPollAdminHealth } from "./shared/admin-ui-state.js";
+import { CHANGELOG } from "./shared/changelog.js";
 
 (function () {
   var config = window.__GAME_CONFIG__ || {};
@@ -22,7 +23,27 @@ import { USER_PAGE_SIZE, USER_EDIT_FIELDS, SETTINGS_EDIT_FIELDS, createAdminRead
 
 
   const versionEl=document.getElementById("server-version");
-  let lastVersionKey=null,versionPending=false;
+  let lastVersionKey=null,versionPending=false,runningRelease=null;
+  function renderChangelog(){
+    const list=document.getElementById("changelog-list");
+    if(!list)return;
+    list.replaceChildren(...CHANGELOG.map(entry=>{
+      const article=document.createElement("article");
+      article.className="changelog-entry"+(entry.version===runningRelease?" current":"");
+      const head=document.createElement("div");head.className="changelog-head";
+      const version=document.createElement("span");version.className="changelog-version";version.textContent=entry.version;
+      const date=document.createElement("span");date.className="changelog-date";date.textContent=entry.date;
+      head.append(version,date);
+      if(entry.version===runningRelease){
+        const badge=document.createElement("span");badge.className="badge badge-ok";badge.textContent="current";
+        head.append(badge);
+      }
+      const description=document.createElement("p");description.textContent=entry.description;
+      article.append(head,description);
+      return article;
+    }));
+  }
+  renderChangelog();
   async function refreshVersion(){
     if(!versionEl||document.hidden||versionPending)return;
     versionPending=true;
@@ -36,6 +57,7 @@ import { USER_PAGE_SIZE, USER_EDIT_FIELDS, SETTINGS_EDIT_FIELDS, createAdminRead
       if(changed){resetLoadMetrics();if(window.__adminOk)say("The server restarted or updated. Refresh this page when your edits are saved.");}
       lastVersionKey=key;
       const prefix=/^v[1-9][0-9]*$/.test(info.release||"")?info.release:"unversioned";
+      if(runningRelease!==prefix){runningRelease=prefix;renderChangelog();}
       versionEl.textContent="Server "+prefix+" / "+info.commit.slice(0,7);
       versionEl.title="Running commit: "+info.commit+(typeof info.startedAt==="string"?" | Started: "+info.startedAt:"");
       versionEl.dataset.known="true";

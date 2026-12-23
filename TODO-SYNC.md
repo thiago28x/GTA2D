@@ -23,6 +23,10 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Fast regression: `bun test server/test/{companion-flow,waifu-backend,housing-flow,night-workers}.test.js`; browser scripts `scripts/check-{waifu-smoke,seasonal-car-purchase,seasonal-car-gameplay,showroom-navigation}.mjs`. Use disposable DB/mocked payments; two legacy building-art assertions previously failed independently.
 - Keep pixel scale 1–3 independent of graphics presets; no visual degradation for speed. Map 2 only if explicitly requested.
 
+- Test debt: full suite 1,338 pass / 3 fail (traffic overlaps only); dynamic layout policy in AGENTS.md; `docs/test-debt.md`.
+
+- Middle-class interiors: nine renovated layouts, shared wardrobe/outfit saving and storage-room geometry; future collectible storage remains pending. Small home plans and exterior garage bays unchanged. See `docs/interiors.md`.
+
 ## In progress / claims
 
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.

@@ -1,5 +1,7 @@
 import { INTERIOR_TYPES, interiorRoom, interiorColliders } from "./interiors.js";
-import { withHairLook } from "./player-look.js";
+import { withHairLook, withOutfitLook } from "./player-look.js";
+import { normalizePlayerMesh } from "../data/player-meshes.js";
+import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardrobe.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
@@ -86,6 +88,33 @@ export async function interactInside(store, player, message) {
   if (message.visitId !== visit.visitId) return fail("STALE_VISIT");
   if (visit.propertyAccess === "tour" && message.action !== "talk") return fail("PROPERTY_TOUR_READ_ONLY");
   const {actorId, action, txId} = message;
+  if (action === WARDROBE_ACTION) {
+    if (!wardrobeAt(visit.type, visit.position)) return fail("TOO_FAR");
+    const now = Date.now();
+    if (visit.busy || now - (player.lastTransactAt || 0) < 400) return fail("RATE_LIMITED");
+    if (typeof txId !== "string" || !txId || txId.length > 64) return fail("INVALID_TRANSACTION");
+    const previous = normalizePlayerMesh(player.playerMesh) || WARDROBE_DEFAULT_LOOK;
+    const nextLook = withOutfitLook(previous, message.outfit);
+    if (!nextLook || !message.outfit || typeof store.setPlayerMesh !== "function") return fail("INVALID_TRANSACTION");
+    visit.busy = true;
+    player.lastTransactAt = now;
+    try {
+      // A free outfit uses the existing profile store, not the cash ledger.
+      // Retrying a settled receipt must not revert a later wardrobe choice.
+      visit.outfitReceipts ??= new Set();
+      if (visit.outfitReceipts.has(txId)) return {ok:true,playerMesh:previous,idempotentReplay:true,line:"Outfit changed"};
+      await store.setPlayerMesh(player.id,nextLook);
+      player.playerMesh = nextLook;
+      visit.outfitReceipts.add(txId);
+      if (visit.outfitReceipts.size > 64) visit.outfitReceipts.delete(visit.outfitReceipts.values().next().value);
+      return {ok:true,playerMesh:nextLook,line:"Outfit changed"};
+    } catch (error) {
+      console.warn("Wardrobe save failed", error);
+      return fail("TX_FAILED");
+    } finally {
+      visit.busy = false;
+    }
+  }
   if (action === MAKE_IT_RAIN_ACTION) {
     if (!isBarVenue(visit.type)) return fail("UNKNOWN_TRANSACTION");
     const now = Date.now();

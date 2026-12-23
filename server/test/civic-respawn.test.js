@@ -77,11 +77,14 @@ test("an occupied civic entrance selects another safe part of the frontage", () 
 
 test("deleted and absent buildings fall back without taking the player to another island", async () => {
   const vice = structuredClone(loadRegionMap("vice-key-1"));
-  vice.objects.find(building => building.assetType === "house:hospital").deleted = true;
+  for (const building of vice.objects) if (building.assetType === "house:hospital") building.deleted = true;
   const modified = createRoom("vice-key-1", vice);
   expect(findCivicRespawn(modified, { x: 0, z: 0 }, "WASTED")).toBeNull();
   expect(findCivicRespawn(modified, { x: 0, z: 0 }, "BUSTED")).not.toBeNull();
-  const room = createRoom("mangrove-bay-2");
+  // Mangrove now has a civic campus; explicitly create the no-civic fixture.
+  const mangrove = structuredClone(loadRegionMap("mangrove-bay-2"));
+  mangrove.objects = [];
+  const room = createRoom("mangrove-bay-2", mangrove);
   const { player } = await room.addPlayer({ id: "driver", username: "Driver" });
   expect(findCivicRespawn(room, player, "WASTED")).toBeNull();
   expect(findCivicRespawn(room, player, "BUSTED")).toBeNull();
