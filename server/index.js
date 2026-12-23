@@ -17,7 +17,8 @@ import { createVersionRoute } from "./http/version-route.js";
 import { serveStaticAsset } from "./static-cache.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
-import { createAuthService } from "./auth/auth-service.js";
+import { createAuthService, hashToken } from "./auth/auth-service.js";
+import { createSessionTransports } from "./realtime/session-transports.js";
 import { createRemoteAdmin } from "./auth/remote-admin.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
@@ -360,6 +361,7 @@ export async function createGameServer(overrides = {}) {
     return next;
   }
   const lobbySockets = new Map(); // playerId -> ws
+  const sessionTransports=createSessionTransports();
 
   function broadcastLobbyState() {
     for (const lws of lobbySockets.values()) {
@@ -462,32 +464,75 @@ export async function createGameServer(overrides = {}) {
       .finally(() => { if (!stopping) roomRegistry.processQueue(); });
   }
 
-  const kickPlayer = (id, code, reason) => {
-    let kicked = false;
-    const pending = pendingJoins.get(id);
-    if (pending) {
+  function closeTransport(ws,code,reason) {
+    const id=ws.data?.user?.id;
+    if(!id||ws.data.state===SOCKET_STATE.CLOSED)return false;
+    const pending=pendingJoins.get(id);
+    if(pending?.ws===ws) {
       pendingJoins.delete(id);
-      pending.ws.data.state = SOCKET_STATE.ABORTED;
-      clearHandshakeTimer(pending.ws);
-      try { pending.ws.close(code, reason); } catch {}
-      kicked = true;
+      ws.data.state=SOCKET_STATE.ABORTED;
+    } else {
+      ws.data.state=SOCKET_STATE.CLOSING;
     }
-    const active = sockets.get(id);
-    if (active) {
+    const active=sockets.get(id);
+    if(active?.ws===ws) {
       sockets.delete(id);
-      active.ws.data.state = SOCKET_STATE.CLOSING;
-      active.ws.data.playerId = null;
-      const roomId = active.roomId;
-      const connectionId = active.connectionId;
-      active.ws.data.roomId = null;
-      active.ws.data.connectionId = null;
-      clearHandshakeTimer(active.ws);
-      try { active.ws.close(code, reason); } catch {}
-      scheduleRemovePlayer(id, roomId, connectionId);
-      kicked = true;
+      ws.data.playerId=null;
+      ws.data.roomId=null;
+      ws.data.connectionId=null;
+      scheduleRemovePlayer(id,active.roomId,active.connectionId);
     }
-    return kicked;
+    if(lobbySockets.get(id)===ws) {
+      lobbySockets.delete(id);
+      roomRegistry.cancelQueue(id);
+      // Only revoke a ticket for explicit auth/session shutdown, not a
+      // normal lobby page close while travelling into the game.
+      if(code===4001||code===1001)roomRegistry.revokePlayerTicket(id);
+    }
+    sessionTransports.remove(ws);
+    clearHandshakeTimer(ws);
+    clearLobbyTimer(ws);
+    try{ws.close(code,reason);}catch{}
+    return true;
+  }
+
+  const kickPlayer = (id, code, reason) => {
+    const targets=new Set([pendingJoins.get(id)?.ws,sockets.get(id)?.ws].filter(Boolean));
+    if(code===4001) { // account ban or all-session revoke, including lobby/upgrades
+      for(const ws of sessionTransports.revokePlayer(id))targets.add(ws);
+      roomRegistry.cancelQueue(id);
+      roomRegistry.revokePlayerTicket(id);
+    }
+    for(const ws of targets)closeTransport(ws,code,reason);
+    if(code===4001&&!stopping)roomRegistry.processQueue();
+    return targets.size>0;
   };
+  function revokeSessionTransports(hash) {
+    for(const ws of sessionTransports.revokeSession(hash))closeTransport(ws,4001,"session_revoked");
+    if(!stopping)roomRegistry.processQueue();
+  }
+
+  // Cheap token/expiry validation also catches changes made by another
+  // server process. Run in bounded batches off the gameplay tick and retain
+  // current sockets on transient database failures.
+  let sessionSweepBusy=false;
+  const sessionSweepTimer=setInterval(async()=>{
+    if(stopping||sessionSweepBusy)return;
+    sessionSweepBusy=true;
+    try {
+      const current=sessionTransports.all();
+      for(let i=0;i<current.length;i+=16) {
+        if(stopping)break;
+        await Promise.all(current.slice(i,i+16).map(async ws=>{
+          try{
+            if(sessionTransports.has(ws)&&!await store.isSessionActive(ws.data.sessionHash)&&sessionTransports.has(ws))
+              closeTransport(ws,4001,"session_revoked");
+          }catch{} // a temporary DB outage is not proof of revocation
+        }));
+      }
+    }finally{sessionSweepBusy=false;}
+  },60_000);
+  sessionSweepTimer.unref?.();
 
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
   // Only the direct local launcher exposes this; DEV_MODE alone is not sufficient.
@@ -519,7 +564,7 @@ export async function createGameServer(overrides = {}) {
       missions: targetRoom.missions.playtestChoices(),
     };
   }
-  const authRoutes = createAuthRoutes({ auth, kickPlayer });
+  const authRoutes = createAuthRoutes({ auth, kickPlayer, revokeSessionTransports });
   const remoteAdmin = createRemoteAdmin({ googleClientId: config.googleClientId, store,
     adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
   const adminRoutes = createAdminRoutes({
@@ -900,11 +945,14 @@ export async function createGameServer(overrides = {}) {
 
       if (url.pathname === "/ws/lobby") {
         if (stopping) return new Response("Server shutting down", { status: 503 });
-        const user = await auth.authenticate(url.searchParams.get("token"));
+        const authStartedAt=Date.now(), token=url.searchParams.get("token");
+        const user = await auth.authenticate(token);
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        const sessionHash=await hashToken(token);
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "lobby",
+            sessionHash, authStartedAt,
             state: SOCKET_STATE.ACTIVE,
             user,
             lobbyTimer: null,
@@ -918,8 +966,10 @@ export async function createGameServer(overrides = {}) {
 
       if (url.pathname === "/ws") {
         if (stopping) return new Response("Server shutting down", { status: 503 });
-        const user = await auth.authenticate(url.searchParams.get("token"));
+        const authStartedAt=Date.now(), token=url.searchParams.get("token");
+        const user = await auth.authenticate(token);
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
+        const sessionHash=await hashToken(token);
         // Returning sessions can enter the game without a new login.
         if (!user.isImpersonation) await dailyHeat(store.sql,user.id);
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
@@ -928,6 +978,7 @@ export async function createGameServer(overrides = {}) {
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "game",
+            sessionHash, authStartedAt,
             state: SOCKET_STATE.HANDSHAKING,
             playerId: null,
             roomId: null,
@@ -1056,6 +1107,11 @@ export async function createGameServer(overrides = {}) {
       maxPayloadLength: 8192,
       open(ws) {
         if (stopping) { try { ws.close(1001, "shutdown"); } catch {} return; }
+        if(!sessionTransports.register(ws)) {
+          ws.data.state=SOCKET_STATE.CLOSING;
+          try{ws.close(4001,"session_revoked");}catch{}
+          return;
+        }
         if (ws.data.kind === "lobby") {
           const user = ws.data.user;
           const prevLobby = lobbySockets.get(user.id);
@@ -1419,6 +1475,7 @@ export async function createGameServer(overrides = {}) {
         }
       },
       async close(ws, code, reason) {
+        sessionTransports.remove(ws);
         if (ws.data?.kind === "lobby") {
           clearLobbyTimer(ws);
           ws.data.state = SOCKET_STATE.CLOSED;
@@ -1488,6 +1545,7 @@ export async function createGameServer(overrides = {}) {
       stopping = true;
       waifuRoutes.stop();
       clearInterval(heartbeatTimer);
+      clearInterval(sessionSweepTimer);
       for (const lws of lobbySockets.values()) {
         clearLobbyTimer(lws);
         try { lws.close(1001, "shutdown"); } catch {}
@@ -1495,6 +1553,7 @@ export async function createGameServer(overrides = {}) {
       lobbySockets.clear();
       // Explicitly schedule each player's final save instead of relying on
       // the timing of the WebSocket close callback after clearing sockets.
+      for (const ws of sessionTransports.all()) closeTransport(ws,1001,"shutdown");
       for (const id of new Set([...sockets.keys(), ...pendingJoins.keys()])) {
         kickPlayer(id, 1001, "shutdown");
       }

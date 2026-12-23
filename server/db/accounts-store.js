@@ -238,7 +238,15 @@ export const memoryAccountMethods = {
 
   async revokeSession(tokenHash) {
     const s = this.sessions.get(tokenHash);
-    if (s) s.revoked = true;
+    if (!s || s.revoked) return false;
+    s.revoked = true;
+    return true;
+  },
+
+  async isSessionActive(tokenHash) {
+    const s=this.sessions.get(tokenHash);
+    const player=s && this.players.get(s.playerId);
+    return !!player && !player.banned && !s.revoked && s.expiresAt>Date.now();
   },
 
   async revokeSessions(playerId) {
@@ -527,7 +535,15 @@ export const pgAccountMethods = {
   },
 
   async revokeSession(tokenHash) {
-    await this.sql`UPDATE auth_sessions SET revoked_at = NOW() WHERE token_hash = ${tokenHash} AND revoked_at IS NULL`;
+    const rows=await this.sql`UPDATE auth_sessions SET revoked_at=NOW() WHERE token_hash=${tokenHash}
+      AND revoked_at IS NULL RETURNING token_hash`;
+    return rows.length>0;
+  },
+
+  async isSessionActive(tokenHash) {
+    const [row]=await this.sql`SELECT 1 FROM auth_sessions s JOIN players p ON p.id=s.player_id
+      WHERE s.token_hash=${tokenHash} AND s.revoked_at IS NULL AND s.expires_at>NOW() AND NOT p.banned`;
+    return !!row;
   },
 
   async revokeSessions(playerId) {

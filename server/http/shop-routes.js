@@ -1,7 +1,7 @@
 import { paymentHistory, paymentReport } from "../db/payment-history.js";
 import { garageMessage } from "../../shared/garage-messages.js";
 import { heatCatalog } from "../services/heat-catalog.js";
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, readTextBounded } from "./util.js";
 import { wallet, buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../db/heat.js";
 import { checkout, packs, paymentProvider, processEvent } from "../services/heat-payments.js";
 import { buildShowroomCatalog } from "../services/showroom-catalog.js";
@@ -46,9 +46,13 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       if (!provider) return fail("CHECKOUT_DISABLED", 503);
       let event;
       try {
+        const signature=req.headers.get("stripe-signature");
+        if(!signature)return fail("INVALID_SIGNATURE");
+        const {text,bad}=await readTextBounded(req,1048576);
+        if(bad)return fail("INVALID_SIGNATURE");
         event = await provider.stripe.webhooks.constructEventAsync(
-          await req.text(),
-          req.headers.get("stripe-signature"),
+          text,
+          signature,
           provider.secret,
         );
       } catch {

@@ -275,7 +275,9 @@ export function createAuthService({
     },
 
     async logout(token) {
-      await store.revokeSession(await hashToken(token));
+      if(typeof token!=="string"||token.length<20||token.length>100)return null;
+      const digest=await hashToken(token);
+      return await store.revokeSession(digest)?digest:null;
     },
 
     /** Returns the user for a valid, non-banned session token, else null. */
