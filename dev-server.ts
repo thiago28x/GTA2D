@@ -6,7 +6,7 @@ import { validatePropertyPlacements } from "./shared/property-map-validation.js"
 import { validateIslandMap } from "./shared/island-map-schema.js";
 import { createLocalReload } from "./server/local-reload.js";
 import { serveStaticAsset } from "./server/static-cache.js";
-import { saveVehiclePerformance, saveVehiclePrice, VEHICLE_PRICE_ROUTE } from "./server/vehicle-performance-store.js";
+import { isVehicleAuthoringRequest, handleVehicleAuthoringRequest } from "./server/http/vehicle-authoring-routes.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./server/building-model-scale-store.js";
 import { handleTrafficPopulation, TRAFFIC_POPULATION_ROUTE } from "./server/traffic-population-store.js";
 
@@ -81,51 +81,12 @@ Bun.serve({
       clearMapCache(regionId);
       return Response.json({ ok: true, regionId, path: `data/island-maps/${regionId}.json` });
     }
-    if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {
-      let rawBody: unknown;
-      try {
-        rawBody = await req.json();
-      } catch {
-        return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
-      }
-      try {
-        const result = await saveVehiclePerformance(resolve(ROOT, "shared", "vehicle-catalog.js"), rawBody);
-        if (!result.ok) {
-          return Response.json(result, { status: 400 });
-        }
-        return Response.json(result);
-      } catch (error) {
-        return Response.json(
-          { ok: false, error: error instanceof Error ? error.message : String(error) },
-          { status: 500 }
-        );
-      }
-    }
-    if (req.method === "PUT" && url.pathname === VEHICLE_PRICE_ROUTE) {
-      const ip = server.requestIP(req)?.address;
-      const origin = req.headers.get("origin");
-      if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
-          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip || "") ||
-          (origin && origin !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site" ||
-          ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "cf-connecting-ip"]
-            .some(header => req.headers.has(header))) {
-        return Response.json({ error: "Direct local editor only." }, { status: 403 });
-      }
-      let rawBody: unknown;
-      try {
-        rawBody = await req.json();
-      } catch {
-        return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
-      }
-      try {
-        const result = await saveVehiclePrice(resolve(ROOT, "shared", "vehicle-catalog.js"), rawBody);
-        return Response.json(result, { status: result.ok ? 200 : 400 });
-      } catch (error) {
-        return Response.json(
-          { ok: false, error: error instanceof Error ? error.message : String(error) },
-          { status: 500 }
-        );
-      }
+    if (isVehicleAuthoringRequest(req,url.pathname)) {
+      return handleVehicleAuthoringRequest(req,{
+        enabled:true,
+        remoteAddress:server.requestIP(req)?.address,
+        catalogPath:resolve(ROOT,"shared","vehicle-catalog.js"),
+      });
     }
     if (url.pathname === "/__reload") {
       server.timeout(req, 0);
