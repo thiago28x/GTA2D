@@ -8,7 +8,7 @@ export function editorPreviewSampleMap(map) {
   for(const key of ["polygon","holes","islets","heightEdits","elevationZones","flattenZones"]){
     if(terrain[key]!=null)terrain[key]=structuredClone(terrain[key]);
   }
-  registerStaticCoastline(terrain);
+  registerStaticCoastline(terrain,{sculptDistanceIndex:true});
   return {...map,terrain};
 }
 

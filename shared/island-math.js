@@ -1,4 +1,4 @@
-import { coastMarginCandidates, coastRayCandidates, maySkipZeroSparseTerrain, staticTerrainHasEdits } from "./coastline-index.js";
+import { coastMarginCandidates, coastRayCandidates, coastSculptDistanceCandidates, maySkipZeroSparseTerrain, staticTerrainHasEdits } from "./coastline-index.js";
 import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
 import { createRoadSpanIndex, sampleRoadHeight } from "./road-height-index.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
@@ -171,6 +171,24 @@ export function distanceToPolygonEdges2D(x, z, poly) {
     const dz = z - (az + t * abz);
     const dSq = dx * dx + dz * dz;
     if (dSq < minDistSq) minDistSq = dSq;
+  }
+  return Math.sqrt(minDistSq);
+}
+
+// The sculpt coast fade is saturated at 16m. On an explicitly opted-in
+// editor snapshot, calculate the same minimum squared edge distance inside
+// that support and return 16 for every farther point. The raw public
+// distance function and all non-registered rings keep exact full distance.
+function sculptShoreDistance(x,z,poly) {
+  const candidates=coastSculptDistanceCandidates(poly,x,z);
+  if(!candidates)return distanceToPolygonEdges2D(x,z,poly);
+  let minDistSq=16**2;
+  for(const i of candidates){
+    const j=i===0?poly.length-1:i-1,ax=poly[j][0],az=poly[j][1],bx=poly[i][0],bz=poly[i][1];
+    const abx=bx-ax,abz=bz-az,lenSq=abx*abx+abz*abz;
+    const t=lenSq>1e-12?Math.max(0,Math.min(1,((x-ax)*abx+(z-az)*abz)/lenSq)):0;
+    const dx=x-(ax+t*abx),dz=z-(az+t*abz),dSq=dx*dx+dz*dz;
+    if(dSq<minDistSq)minDistSq=dSq;
   }
   return Math.sqrt(minDistSq);
 }
@@ -737,7 +755,7 @@ export function sculptHeightCap(x, z, terrain) {
   const rings = landRingsAt(x, z, terrain);
   if (!rings) return 0;
   let shoreDistance = Infinity;
-  for (const ring of rings) shoreDistance = Math.min(shoreDistance, distanceToPolygonEdges2D(x, z, ring));
+  for (const ring of rings) shoreDistance = Math.min(shoreDistance, sculptShoreDistance(x,z,ring));
   return gradeEase((shoreDistance - 2) / 14) * 18;
 }
 
@@ -757,7 +775,8 @@ export function landHeight(x, z, map = null) {
   const getShoreDistance = () => {
     if (shoreDistance >= 0) return shoreDistance;
     shoreDistance = Infinity;
-    for (const ring of rings) shoreDistance = Math.min(shoreDistance, distanceToPolygonEdges2D(x, z, ring));
+    for (const ring of rings) shoreDistance = Math.min(shoreDistance, (terrain.elevationZones==null||Array.isArray(terrain.elevationZones)&&!terrain.elevationZones.length)
+      ? sculptShoreDistance(x,z,ring) : distanceToPolygonEdges2D(x,z,ring));
     return shoreDistance;
   };
   let groundHeight = computeBaseLandHeight(x, z, terrain, getShoreDistance);
