@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { EditorRoadSnap } from "./editor-road-snap.js";
 import { roadAIAccessRange } from "../shared/road-ai-access.js";
 import {
   ROAD_TYPE_LIST,
@@ -14,7 +15,6 @@ import {
 
 const OVERLAY_Y = 0.34;
 const NODE_Y = 0.48;
-const SNAP_RADIUS = 4.2;
 const CUT_MIN_LENGTH = 0.75;
 const CUT_CURVE_TOLERANCE = 0.12;
 
@@ -118,6 +118,7 @@ export class RoadEditorController {
     this.hoverSnap = null;
     this.draggingNode = null;
     this.roadSeq = 1;
+    this.roadSnap = new EditorRoadSnap();
 
     this.overlayGroup = new THREE.Group();
     this.overlayGroup.name = "RoadEditorOverlay";
@@ -420,45 +421,8 @@ export class RoadEditorController {
   /**
    * Snaps world (x, z) to nearby road control points or road centerlines, else grid snap.
    */
-  snapPoint(x, z, { ignoreRoadId = null, ignoreNodeIndex = -1, gridSnap = 0.5 } = {}) {
-    const roads = this.getRoads();
-    let bestNode = null;
-    let bestNodeDist = SNAP_RADIUS;
-
-    // 1. Prefer snapping to existing control points (especially endpoints)
-    for (const road of roads) {
-      for (let i = 0; i < road.points.length; i++) {
-        if (road.id === ignoreRoadId && i === ignoreNodeIndex) continue;
-        const [px, pz] = road.points[i];
-        const d = Math.hypot(x - px, z - pz);
-        if (d < bestNodeDist) {
-          bestNodeDist = d;
-          bestNode = { x: px, z: pz, kind: "node", roadId: road.id, nodeIndex: i };
-        }
-      }
-    }
-    if (bestNode) return bestNode;
-
-    // 2. Snap to nearest point on any other road's sampled curve (clean T-junctions!)
-    let bestCurve = null;
-    let bestCurveDist = SNAP_RADIUS * 0.9;
-    for (const road of roads) {
-      if (road.id === ignoreRoadId) continue;
-      const samples = sampleRoadCurve(road.points, road.smooth, 4.0);
-      for (let i = 0; i < samples.length - 1; i++) {
-        const cp = closestPointOnSegment2D(x, z, samples[i][0], samples[i][1], samples[i + 1][0], samples[i + 1][1]);
-        if (cp.dist < bestCurveDist) {
-          bestCurveDist = cp.dist;
-          bestCurve = { x: round2(cp.x), z: round2(cp.z), kind: "road", roadId: road.id };
-        }
-      }
-    }
-    if (bestCurve) return bestCurve;
-
-    // 3. Fallback to grid snap
-    const sx = gridSnap > 0 ? Math.round(x / gridSnap) * gridSnap : x;
-    const sz = gridSnap > 0 ? Math.round(z / gridSnap) * gridSnap : z;
-    return { x: round2(sx), z: round2(sz), kind: "grid" };
+  snapPoint(x, z, options) {
+    return this.roadSnap.snap(this.getRoads(),x,z,options);
   }
 
   pickRoadNode(x, z, cameraHalfH) {
