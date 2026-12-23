@@ -69,3 +69,13 @@ export function createPaymentReads(){
   return state;
 }
 export function paymentPollDelay(now,pendingSince){return now-pendingSince<120000?5000:15000;}
+
+// Compare only a view's explicit display inputs. New JSON object identity or
+// an identical wallet response should not replace images and focused controls.
+export function createShowroomRenderCache(){
+  const stamps=new Map();
+  return {
+    changed(view,parts){const stamp=JSON.stringify(parts);if(stamps.get(view)===stamp)return false;stamps.set(view,stamp);return true;},
+    invalidate(view){if(view===undefined)stamps.clear();else stamps.delete(view);},
+  };
+}
