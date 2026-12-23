@@ -24,6 +24,7 @@ test("one local origin serves the game, map editor, API, and live-reload events"
       const html = await response.text();
       expect(html).toContain(`"apiUrl":"${game.url}"`);
       expect(html).toContain('new EventSource("/__reload")');
+      if (page === "map-editor.html") expect(html).toContain('href="./css/map-editor.css"');
       if (page === "game.html") {
         expect(html).toContain('"branch":"local-test"');
         expect(html).toContain('id="branchOut"');
@@ -66,7 +67,8 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     const adminPage = await fetch(`${game.url}/admin.html`);
     expect(adminPage.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     expect((await fetch(`${game.url}/me`)).status).toBe(401);
-    for (const asset of ["/game3d/main.js", "/data/island-maps/vice-key-1.json"]) {
+    for (const asset of ["/game3d/main.js", "/data/island-maps/vice-key-1.json", "/css/map-editor.css",
+      "/game3d/editor-map-authoring.js", "/game3d/editor-performance-diagnostics.js"]) {
       const initial = await fetch(game.url + asset);
       const etag = initial.headers.get("etag");
       expect(initial.headers.get("cache-control")).toBe("public, no-cache");
