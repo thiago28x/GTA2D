@@ -238,3 +238,9 @@ Focused deterministic test verifies 61,288 outside-support points, signed +0, bo
 - Synthetic positive/negative/holes fixture exact identical output.
 
 No measured complete loading time or FPS.
+
+## Phase 20 — release explicitly private procedural building textures in editor (fixed)
+
+Editor previews and default-/added-building records could discard the procedural builder's dispose handle. Their unique canvas textures stayed allocated in Three's GPU resource cache after preview replacement or island reload. The procedural generator already declares its private texture list. Track only that list by its owning root (not cloned userData); release it once after record/root retirement or ghost removal, and when a freshly created asset is declined due to duplicate record ID. Existing full builder disposal delegates to the same idempotent texture path. Default source clones are not owners, so their removal does not release source textures; default originals remain alive until the entire old world is retired. Global shared sign/prop/foliage textures and indiscriminate mesh geometry/material disposal are intentionally not touched.
+
+Three focused real-Three tests (3,171 assertions): two copies of every house palette definition (640 roots) release 884 declared textures exactly once; no released texture is referenced across independent roots; ghost swap preserves a different instance's textures and full dispose is idempotent for textures; generated legacy Vice Key base world fixture (591 roots, in-memory map only) keeps shared default clone textures until full world removal, releases 102 declared textures once. Module syntax and diff checks passed. No browser, texture GPU-byte measurement or FPS claim. Other undeclared resource ownership is not implied by this narrow fix.

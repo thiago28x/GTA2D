@@ -1361,7 +1361,7 @@ import { buildIslandTerrain } from "./game3d/island.js";
 import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
 import { accentAvailable, buildingOptions, homeAccentOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed } from "./buildings3d/building-options.js";
-import { buildProceduralHouse } from "./buildings3d/generator.js";
+import { buildProceduralHouse, releaseProceduralHouseTextures } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
 import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
@@ -1492,6 +1492,7 @@ function disposeRecordBatch(obj) {
   editableBatches.delete(obj);
   buildingDisposers.get(obj)?.();
   buildingDisposers.delete(obj);
+  releaseProceduralHouseTextures(obj);
 }
 
 const grid = new THREE.GridHelper(320, 320, 0xffffff, 0xffffff);
@@ -1814,7 +1815,10 @@ function applyAssetWaterline(obj, assetType) {
 function insertAssetObject({ def, obj }, seed, transform, nameOverride, roadGen, savedId) {
   const assetType = def.type;
   const id = claimObjectId(savedId, 'added', addedAssetSuffix(assetType));
-  if (!id) return null;
+  if (!id) {
+    releaseProceduralHouseTextures(obj);
+    return null;
+  }
   obj.userData.editorId = id;
   if (roadGen) obj.userData.roadGen = roadGen;
   if (transform) {
@@ -7364,6 +7368,7 @@ function clearPlacingPreview() {
     for (const mat of Array.isArray(node.material) ? node.material : [node.material]) mat?.dispose?.();
   });
   view.scene.remove(placingPreview);
+  releaseProceduralHouseTextures(placingPreview);
   placingPreview = null;
   previewPads = [];
 }
