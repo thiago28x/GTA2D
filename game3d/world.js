@@ -1,3 +1,5 @@
+import { registerStaticCoastline } from "../shared/coastline-index.js";
+import { registerStaticColliders } from "../shared/static-collider-index.js";
 import { prepareCityBuildingLod } from "./city-building-lod.js";
 import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
@@ -48,7 +50,7 @@ import {
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
 } from "../shared/island-layout.js";
-import { getRoadLayout } from "../shared/road-furniture.js";
+import { getRoadLayout, registerStaticRoadLayout } from "../shared/road-furniture.js";
 import { createAssetObject } from "./editor-assets.js";
 import { batchMarshWaterPlants } from "./marsh-water-plants.js";
 import {
@@ -133,6 +135,12 @@ export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
 ) {
+  if (applyMapObjects) {
+    // Reuse the final gameplay map's startup caches if terrain construction
+    // already registered them; standalone world construction may register here.
+    registerStaticCoastline(map?.terrain, { preserveExisting: true });
+    registerStaticRoadLayout(map, { preserveExisting: true });
+  }
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
   const derived = ground ? createGroundLayer(map, ground, { deferDriveways: true }) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();
@@ -888,6 +896,9 @@ export function populateIslandWorld(
 
   if (applyMapObjects && cityDetail) prepareCityBuildingLod({ group: root, cullables }, cityDetail);
 
+  // Gameplay geometry is fixed after population; the editor still owns
+  // mutable layout arrays and does not opt into the physics cache.
+  if (applyMapObjects) registerStaticColliders(colliders);
   return {
     group: root,
     colliders,

@@ -1346,6 +1346,8 @@ import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furnitu
 import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
+import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
+import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
 
 import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
 import * as THREE from "three";
@@ -1382,7 +1384,7 @@ import { applyLandStroke } from "./game3d/land-brush.js";
 import { paintGrassCuts } from "./game3d/flatten-brush.js";
 import { applyHeightBrushDab, resolveSculptMode } from "./game3d/height-brush.js";
 import { findBlockAt } from "./game3d/block-fill.js";
-import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
+import { createRoadPavementTest } from "./shared/road-furniture.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import { closestPointOnSegment2D } from "./shared/road-network.js";
 import {
@@ -1420,7 +1422,6 @@ import {
   createDefaultIslandMap,
   fetchRegionMap,
   normalizePad, usesOriginalPadLayout, normalizeIslandMap,
-  validateIslandMap,
 } from "./shared/island-map-schema.js";
 
 import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
@@ -1457,6 +1458,7 @@ const LEGACY_MAP_IDS = {
   ...Object.fromEntries(MAPS.slice(1).map((map, index) => [`map-${index + 2}`, map.id])),
 };
 let activeMapId = MAPS[0].id;
+const mapSession = new EditorMapSession();
 
 function mapAutosaveKey(mapId) {
   return `${AUTOSAVE_KEY}.${mapId}`;
@@ -1536,6 +1538,9 @@ let world = null;
 let editableRoot = null;
 let currentTerrain = { ...DEFAULT_TERRAIN };
 let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
+const heightSampling = new EditorHeightSampling();
+const editorHeightMap = () => heightSampling.get(currentTerrain, currentRoads, activeMapId);
+const editorPavementTest = () => heightSampling.pavementTest(currentTerrain, currentRoads, activeMapId);
 let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
 let currentPedestrians;
@@ -1650,14 +1655,14 @@ function rebuildBaseWorld(mapConfig) {
   currentTerrain = structuredClone(normalized.terrain);
   padLand = padTerrain(normalized);
   currentRoads = structuredClone(normalized.roads);
+  heightSampling.invalidate();
   if (!Array.isArray(currentRoads.paths)) {
     currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
     normalized.roads.paths = structuredClone(currentRoads.paths);
   }
 
   if (island?.group) {
-    island.disposeRoadPlanters();
-    view.scene.remove(island.group);
+    island.dispose();
   }
   if (editableRoot) {
     view.scene.remove(editableRoot);
@@ -1996,7 +2001,7 @@ function resolveDefaultRecord(entryId) {
   return null;
 }
 
-function applyState(state, changes = null) {
+function applyState(state, changes = null, { forceRebuild = false } = {}) {
   showBuildingMenu(false);
   fenceEditor.reset();
   // History already contains normalized snapshots. Imports and map switches
@@ -2019,11 +2024,12 @@ function applyState(state, changes = null) {
   // can use the same in-place terrain and road updates as the editor tools.
   const liveShape = changes && currentTerrain.authoredOnly && normalized.terrain.authoredOnly && !defaultOrder.length;
   if (!changes || changes.terrain) terrainPreviewActive = false;
-  if (!island || (shapeChanged && !liveShape)) {
+  if (forceRebuild || !island || (shapeChanged && !liveShape)) {
     changes = null;
     rebuildBaseWorld(normalized);
   } else {
     if (shapeChanged) {
+      heightSampling.invalidate();
       if (changes.terrain) {
         currentTerrain = normalized.terrain;
         padLand = padTerrain(normalized);
@@ -2170,7 +2176,7 @@ function setDirty(flag) {
   btn.classList.toggle("dirty", hasUnsavedChanges);
   btn.classList.toggle("primary", !hasUnsavedChanges);
   clearTimeout(autoSaveTimer);
-  if (hasUnsavedChanges && $("chkAutoSave").checked) {
+  if (hasUnsavedChanges && $("chkAutoSave").checked && mapSession.canSave(activeMapId)) {
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), AUTO_SAVE_DELAY_MS);
   }
 }
@@ -2206,17 +2212,49 @@ function clearStoredDraft(mapId) {
 
 async function loadMapForRegion(mapId) {
   closeModelScale();
-  const fileMap = await fetchRegionMap(mapId);
-  savedDeedPricing.set(mapId,deedPricingFingerprint(fileMap));
-  const { applied } = applyState(fileMap);
-  const mapName = REGIONS_BY_ID[mapId]?.name;
-  document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
-  const fileJson = JSON.stringify(serializeState());
-  const draft = readStoredDraft(mapId);
-  pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
-  $("btnRestoreDraft").hidden = !pendingDraft;
-  setDirty(false);
-  return { source: "file", applied, hasDraft: Boolean(pendingDraft) };
+  clearTimeout(autoSaveTimer);
+  if (mapSession.loadedMapId && hasUnsavedChanges) autosave(JSON.stringify(serializeState()));
+  showMapSaveState("Loading selected map…");
+  const previousMapId = activeMapId;
+  const forceRebuild = !mapSession.loadedMapId || mapId !== previousMapId;
+  try {
+    const result = await mapSession.load(mapId, id => fetchRegionMap(id, { strict: true }), fileMap => {
+      // The selected ID changes only when its exact map can be applied.
+      // Until then the outgoing map remains the committed editing session.
+      activeMapId = mapId;
+      const { applied } = applyState(fileMap, null, { forceRebuild });
+      savedDeedPricing.set(mapId,deedPricingFingerprint(fileMap));
+      if (mapId !== previousMapId) restoreCameraPosition(mapId);
+      $("selMap").value = mapId;
+      try { localStorage.setItem(ACTIVE_MAP_KEY, mapId); } catch {}
+      const mapName = REGIONS_BY_ID[mapId]?.name;
+      document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
+      const fileJson = JSON.stringify(serializeState());
+      const draft = readStoredDraft(mapId);
+      pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
+      $("btnRestoreDraft").hidden = !pendingDraft;
+      setDirty(false);
+      return { source: "file", applied, hasDraft: Boolean(pendingDraft) };
+    });
+    return result;
+  } catch (err) {
+    $("selMap").value = activeMapId;
+    if (mapSession.loadedMapId) setDirty(hasUnsavedChanges);
+    else showMapSaveState("Map loading failed · Reload before editing or saving", "#fca5a5");
+    reportEditorError(`Map load failed for ${mapId}: ${err.message}`);
+    return null;
+  }
+}
+
+// While a different file is loading, only the island picker and reload
+// controls may act. This avoids edits/Save on a world labelled as another
+// island. Keep the picker available so the latest selection always wins.
+for (const type of ["pointerdown", "click", "input", "change", "keydown", "wheel"]) {
+  addEventListener(type, event => {
+    if ((!mapSession.loading && mapSession.loadedMapId) || event.target?.closest?.("#selMap, #btnReloadFile")) return;
+    if (event.cancelable) event.preventDefault();
+    event.stopImmediatePropagation();
+  }, { capture: true, passive: false });
 }
 
 let history = [];
@@ -4380,7 +4418,7 @@ function placementPoint(e) {
   if (placing?.surface === "road") {
     const p = groundPoint(e);
     if (!p) return null;
-    const map = { terrain: currentTerrain, roads: currentRoads };
+    const map = editorHeightMap();
     for (let i = 0; i < 4; i++) {
       terrainPickPlane.constant = -surfaceHeight(p.x, p.z, map);
       if (!raycaster.ray.intersectPlane(terrainPickPlane, p)) return null;
@@ -4445,8 +4483,8 @@ function pickObjectTarget(e) {
     return { record };
   }
   if (!hasPads) return null;
-  const p = groundPoint(e), map = { terrain: currentTerrain, roads: currentRoads };
-  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || isRoadPavement(p.x, p.z, map)) return null;
+  const p = groundPoint(e);
+  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || editorPavementTest()(p.x, p.z)) return null;
   const paint = paintedPadAt(currentTerrain.beachStrokes, p.x, p.z);
   return paint && { pad: true, paint, parts: [[paint.ring]], lift: 0.04,
     label: paint.stroke.surface === "asphalt" ? "Painted asphalt pad" : "Painted concrete pad" };
@@ -4889,13 +4927,10 @@ function sizeBeachPropBrush() {
 }
 
 function rebuildRoadsLive() {
+  heightSampling.invalidate();
   if (!island?.rebuildRoads) return;
   clearRoadFoliage();
-  island.rebuildRoads({
-    regionId: activeMapId,
-    terrain: currentTerrain,
-    roads: currentRoads,
-  });
+  island.rebuildRoads(editorHeightMap());
 }
 
 function clearBuildingFoliage(recs = selectedRecords()) {
@@ -4927,7 +4962,7 @@ function clearBuildingFoliage(recs = selectedRecords()) {
 
 function clearRoadFoliage() {
   let cleared = 0;
-  const onPavement = createRoadPavementTest({ terrain: currentTerrain, roads: currentRoads });
+  const onPavement = editorPavementTest();
   for (const rec of records.values()) {
     if (rec.deleted || rec.category !== "foliage") continue;
     if (!onPavement(rec.obj.position.x, rec.obj.position.z, 0.35)) continue;
@@ -4944,17 +4979,14 @@ function clearRoadFoliage() {
 }
 
 function rebuildTerrainLive({ brushPreview = false } = {}) {
+  heightSampling.invalidate();
   if (!island?.rebuildTerrain) return;
   if (!brushPreview) {
     padLand = padTerrain({ terrain: currentTerrain });
     refreshAllPads();
     refreshPadInspector(selectedRecords());
   }
-  island.rebuildTerrain({
-    regionId: activeMapId,
-    terrain: currentTerrain,
-    roads: currentRoads,
-  }, { brushPreview });
+  island.rebuildTerrain(editorHeightMap(), { brushPreview });
   terrainPreviewActive = brushPreview;
 }
 
@@ -4981,6 +5013,7 @@ const terrainEditor = new TerrainEditorController({
       }
     }
     currentTerrain.polygon = poly;
+    heightSampling.invalidate();
     if (!poly.length) delete currentTerrain.beachWidths;
   },
   onTerrainLiveChange: () => rebuildTerrainLive(),
@@ -5000,10 +5033,11 @@ const roadEditor = new RoadEditorController({
   getRoads: () => {
     if (!Array.isArray(currentRoads.paths)) {
       currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
+      heightSampling.invalidate();
     }
     return currentRoads.paths;
   },
-  setRoads: (next) => { currentRoads.paths = next; },
+  setRoads: (next) => { currentRoads.paths = next; heightSampling.invalidate(); },
   onRoadsLiveChange: () => rebuildRoadsLive(),
   onRoadsCommit: (msg) => {
     pushHistory();
@@ -5554,7 +5588,7 @@ function updateRoadLabels(cameraChanged) {
     roadLabelLayer.replaceChildren(...roadLabels.map(({ el }) => el));
   }
   const rect = canvas.getBoundingClientRect();
-  const map = { terrain: currentTerrain, roads: currentRoads };
+  const map = editorHeightMap();
   const closed = roadEditor.active ? roadEditor.closedPaths : null;
   if (closed !== lastClosedPaths || cameraChanged) {
     lastClosedPaths = closed;
@@ -6864,7 +6898,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (placing && e.button === 0) {
     const p = placementPoint(e);
     if (p) {
-      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const map = editorHeightMap();
       const { x, z, rotY } = assetPlacementPose(p, map);
       if (placing.surface === "water" && isOnLandOrBridge(x, z, 0, map)) {
         setStatus("Water props can only be placed in open water.");
@@ -6883,7 +6917,7 @@ canvas.addEventListener("pointerdown", (e) => {
           setStatus("Foliage cannot be placed in the ocean.");
           return;
         }
-        if (isRoadPavement(x, z, map)) {
+        if (editorPavementTest()(x, z)) {
           setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
           return;
         }
@@ -7024,7 +7058,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (placing && placingPreview) {
     const p = placementPoint(e);
     if (p) {
-      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const map = editorHeightMap();
       applyAssetPlacementPreview(p, map);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
       const blocked = placing.surface === "road"
@@ -7035,7 +7069,7 @@ canvas.addEventListener("pointermove", (e) => {
         ? !canPlaceBeachProp(previewX, previewZ)
         : placing.category === "foliage" && (
           !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
-          isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
+          editorPavementTest()(previewX, previewZ) ||
           (isBeachPoint(previewX, previewZ) && !isPalmAsset(placing.type)));
       placingPreview.visible = !blocked;
       if (!blocked && (placing.category === "car" || placing.surface === "road"))
@@ -7397,7 +7431,7 @@ function refreshPlacingPreview(at) {
   if (anchor) {
     applyAssetPlacementPreview(anchor, { regionId: activeMapId, terrain: currentTerrain });
     placingPreview.visible = true;
-    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, { terrain: currentTerrain, roads: currentRoads });
+    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, editorHeightMap());
   } else {
     placingPreview.visible = false;
   }
@@ -7541,12 +7575,20 @@ $("selMap").replaceChildren(...MAPS.map((map) => {
 
 $("selMap").addEventListener("change", async (e) => {
   const mapId = e.currentTarget.value;
-  if (!REGIONS_BY_ID[mapId] || mapId === activeMapId) return;
+  if (!REGIONS_BY_ID[mapId] || (mapId === activeMapId && !mapSession.loading)) return;
   flushCameraSave(); // persist any pending camera move for the outgoing map
-  activeMapId = mapId;
-  restoreCameraPosition(activeMapId);
-  try { localStorage.setItem(ACTIVE_MAP_KEY, activeMapId); } catch {}
-  const { applied, hasDraft } = await loadMapForRegion(activeMapId);
+  finishKeyboardRotation();
+  keysDown.clear();
+  finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke();
+  if (mapId === activeMapId && mapSession.loadedMapId === activeMapId) {
+    mapSession.cancelLoad();
+    setDirty(hasUnsavedChanges);
+    setStatus("Kept current map.");
+    return;
+  }
+  const result = await loadMapForRegion(mapId);
+  if (!result) return;
+  const { applied, hasDraft } = result;
   history = [];
   historyIndex = -1;
   pushHistory({ markDirty: false });
@@ -8562,6 +8604,10 @@ $("chkAutoSave").addEventListener("change", (e) => {
 
 async function saveToServer({ auto = false } = {}) {
   if (readOnlyMapPreview) { if (!auto) setStatus("Read-only preview. Save your edits in the original editor."); return; }
+  if (!mapSession.canSave(activeMapId)) {
+    if (!auto) setStatus("Wait for the selected map to finish loading.");
+    return;
+  }
   if (auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), 1200);
     return;
@@ -8576,19 +8622,26 @@ async function saveToServer({ auto = false } = {}) {
   }
   const json = JSON.stringify(state);
   showMapSaveState("Saving map file…");
+  let job;
   try {
-    const res = await fetch(`/__save-map/${encodeURIComponent(activeMapId)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: json,
+    job = mapSession.save(savedMapId, async () => {
+      const res = await fetch(`/__save-map/${encodeURIComponent(savedMapId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: json,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.ok) {
+        throw new Error(body.message || body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
+      }
+      // Update the known disk revision in write order, including when its
+      // island is no longer open.
+      savedDeedPricing.set(savedMapId,priceFingerprint);
+      return body;
     });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok || !body.ok) {
-      throw new Error(body.message || body.error || (body.errors && body.errors.join("; ")) || `HTTP ${res.status}`);
-    }
-    savedDeedPricing.set(savedMapId,priceFingerprint);
+    const body = await job.promise;
     void refreshEditorErrors();
-    if (savedMapId !== activeMapId) return;
+    if (!job.isCurrent() || savedMapId !== activeMapId) return;
     if (JSON.stringify(serializeState()) !== json) {
       setDirty(true);
       setStatus("Earlier map changes saved. Newer edits are still pending.");
@@ -8601,7 +8654,7 @@ async function saveToServer({ auto = false } = {}) {
     showMapSaveState(`Map file saved · ${new Date().toLocaleTimeString()}`, "#81e6be");
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
   } catch (err) {
-    if (savedMapId === activeMapId) showMapSaveState("Map save failed · Retry Save File", "#fca5a5");
+    if (savedMapId === activeMapId && (!job || job.isCurrent())) showMapSaveState("Map save failed · Retry Save File", "#fca5a5");
     reportEditorError(`${auto ? "Auto-save" : "Save"} failed for ${savedMapId}: ${err.message}. You can still use Export JSON.`);
   }
 }
@@ -8620,15 +8673,16 @@ $("btnExport").addEventListener("click", () => {
 $("btnImport").addEventListener("click", () => $("fileImport").click());
 $("fileImport").addEventListener("change", async (e) => {
   const file = e.target.files[0];
-  if (!file) return;
+  if (!file || !mapSession.canSave(activeMapId)) return;
+  const importGeneration = mapSession.generation;
+  const importMapId = activeMapId;
   try {
     const raw = JSON.parse(await file.text());
-    const isLegacyV1 = raw?.app === "turbo-heat-map-editor" && Array.isArray(raw.objects);
-    if (!isLegacyV1) {
-      const check = validateIslandMap(raw);
-      if (!check.ok) throw new Error(check.errors.join("; "));
+    if (mapSession.generation !== importGeneration || !mapSession.canSave(importMapId) || activeMapId !== importMapId) {
+      e.target.value = "";
+      return;
     }
-    const normalized = normalizeIslandMap(raw, activeMapId);
+    const normalized = prepareEditorImport(raw, importMapId);
     if (!confirmMissionDeletion(buildingsRemovedBy(normalized), "Replace this map with the imported layout")) {
       e.target.value = "";
       return;
@@ -8643,9 +8697,14 @@ $("fileImport").addEventListener("change", async (e) => {
 });
 
 $("btnReloadFile").addEventListener("click", async () => {
-  const map = REGIONS_BY_ID[activeMapId];
-  clearStoredDraft(activeMapId);
-  const { applied } = await loadMapForRegion(activeMapId);
+  const mapId = activeMapId;
+  const map = REGIONS_BY_ID[mapId];
+  const result = await loadMapForRegion(mapId);
+  if (!result) return;
+  const { applied } = result;
+  clearStoredDraft(mapId);
+  pendingDraft = null;
+  $("btnRestoreDraft").hidden = true;
   history = [];
   historyIndex = -1;
   pushHistory({ markDirty: false });
@@ -9028,7 +9087,13 @@ try {
 } catch {}
 $("selMap").value = activeMapId;
 restoreCameraPosition(activeMapId);
-const { applied, hasDraft } = await loadMapForRegion(activeMapId);
+const openedMap = await loadMapForRegion(activeMapId);
+if (!openedMap) {
+  const loading = $("loading");
+  loading.textContent = "Could not load the saved island. Reload this page to retry.";
+  throw new Error("Map editor could not load the saved island; editing and saving are stopped.");
+}
+const { applied, hasDraft } = openedMap;
 refreshList();
 refreshSelectionUI();
 pushHistory({ markDirty: false });
@@ -9083,6 +9148,10 @@ function frame(now) {
   frameRequest = 0;
   if (document.hidden) return;
   frameRequest = requestAnimationFrame(frame);
+  if (mapSession.loading || !mapSession.loadedMapId) {
+    last = now;
+    return;
+  }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
@@ -9146,7 +9215,7 @@ function frame(now) {
   const terrainIsGraded = hasTerrainGrade(currentTerrain);
   if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
       (needsRender || camChanged || pendingPads.size)) {
-    const map = { terrain: currentTerrain, roads: currentRoads };
+    const map = editorHeightMap();
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
       const surface = assetByType.get(rec.assetType)?.surface;
@@ -9154,8 +9223,8 @@ function frame(now) {
       if (surface === "water") continue;
       if (!useRoadSurface && !terrainIsGraded && !obj.userData.editorGrade) continue;
       if (!useRoadSurface && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
-      if (rec.category !== "car" && obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
-          obj.userData.gradeFoundation === rec.foundation &&
+      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
+          obj._gradeSamplingMap === map && obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
       const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
       const grade = useRoadSurface ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
@@ -9168,6 +9237,7 @@ function frame(now) {
       obj.position.y += grade - prevGrade;
       obj.userData.editorGrade = grade;
       obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain; obj._gradeRoads = currentRoads;
+      obj._gradeSamplingMap = map;
       if (Math.abs(grade - prevGrade) > 1e-4 && rec.pads?.length) pendingPads.add(rec);
     }
   }

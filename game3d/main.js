@@ -101,7 +101,7 @@ import { createNpcPortraits } from "./npc-portraits.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
-import { createNameTag, updateNameTags } from "./nametag.js";
+import { createNameTag, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
 import { createGarageUI } from "./garage-ui.js";
 import { createCollectorGarageUI } from "./collector-garage-ui.js";
@@ -423,7 +423,10 @@ if (settingsTitleEl) settingsTitleEl.textContent = mapName;
 setLoadProgress(42, "Building ${name}...", { name: activeRegion.name });
 await nextFrame();
 performance.mark("tv:terrain-start");
-const island = buildIslandTerrain(regionMap);
+const island = buildIslandTerrain(regionMap, null, {
+  gameplayTerrainChunks: isLocalhost && urlParams.get("debug") === "1" &&
+    urlParams.get("offline") === "1" && urlParams.get("terrainChunks") === "1",
+});
 performance.mark("tv:terrain-ready");
 island.water.setCoastalHazeMask(true);
 renderer.scene.add(island.group);
@@ -461,6 +464,7 @@ if (mapIslets.length) {
 const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
+  spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group)
@@ -1222,16 +1226,7 @@ function syncNamedNpcs(now, dt = 0) {
   const scenery = (interiorState || wakeIntro?.playing || travisCinematics?.hidesTravis)
     ? [] : waterfrontActivity(player.x, player.z, now);
   npcRenderer.sync([...npcManager.npcs, ...policeView.people, ...bodies, ...scenery], worldVehicles.list);
-  for (const body of bodies) {
-    if (namedNpcTags.has(body.id)) continue;
-    const entry = npcRenderer.entries.get(body.id);
-    if (!entry) continue;
-    const tag = createNameTag(body.name, {
-      y: 2.05, color: body.tier === 2 ? "#ffd166" : "#a7f3ea", maxDist: 16,
-    });
-    entry.built.group.add(tag);
-    namedNpcTags.set(body.id, tag);
-  }
+  syncNamedNpcNameTags(namedNpcTags, bodies, npcRenderer.entries);
 }
 function nearestNamedNpc(maxDist = 4) {
   if (player.isInVehicle) return null;
@@ -5272,6 +5267,7 @@ function tick(now) {
   travisCinematics?.update(now, missionState);
   if (drawDistance.advanceHaze(dt)) applyDrawDistance(drawDistance.preset);
   renderer.setCoastalHaze(drawDistance.hazeDistance);
+  island.setTerrainRenderOverview(renderer.mode === "overview");
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,

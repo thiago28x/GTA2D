@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { saturatedShoreBounds, SATURATED_SHORE_DISTANCE } from "./water-shore-bounds.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_COAST_EDGES, landParts } from "../shared/island-map-schema.js";
 
 const OCEAN_VERT = /* glsl */ `
@@ -47,6 +48,8 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uMainCurveTilt;
   uniform float uMainCurveFreq;
   uniform int uPolyCount;
+  uniform bool uCoastBoundsValid;
+  uniform vec4 uCoastSaturatedBounds;
   uniform highp sampler2D uEdges;
 
   varying vec3 vWorldPos;
@@ -68,8 +71,15 @@ const OCEAN_FRAG = /* glsl */ `
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
 
-  // Exact distance (meters) from a custom island coastline polygon
+  // Exact near-shore distance. Beyond the padded coast bounds every
+  // consumer is already fully saturated, so the costly edge loop cannot
+  // change the final color, foam, AO, or wetland tint.
   float polygonShoreDist(vec2 p) {
+    if (uCoastBoundsValid &&
+        (p.x < uCoastSaturatedBounds.x || p.y < uCoastSaturatedBounds.y ||
+         p.x > uCoastSaturatedBounds.z || p.y > uCoastSaturatedBounds.w)) {
+      return ${SATURATED_SHORE_DISTANCE.toFixed(1)};
+    }
     float minDistSq = 1e9;
     bool inside = false;
     for (int i = 0; i < ${MAX_COAST_EDGES}; i++) {
@@ -309,6 +319,8 @@ export class WaterSystem {
       uMainCurveTilt: { value: rCfg.mainCurveTilt ?? DEFAULT_ROADS.mainCurveTilt },
       uMainCurveFreq: { value: rCfg.mainCurveFreq ?? DEFAULT_ROADS.mainCurveFreq },
       uPolyCount: { value: 0 },
+      uCoastBoundsValid: { value: false },
+      uCoastSaturatedBounds: { value: new THREE.Vector4() },
       uEdges: { value: new THREE.DataTexture(new Float32Array(MAX_COAST_EDGES * 4),
         MAX_COAST_EDGES, 1, THREE.RGBAFormat, THREE.FloatType) },
     };
@@ -370,6 +382,12 @@ export class WaterSystem {
         }
       }
     }
+    // Use the exact packed Float32 edge positions, including all holes and
+    // detached islets. Recompute on every live terrain edit; malformed or
+    // over-capacity input keeps the previous full-scan path.
+    const bounds = saturatedShoreBounds(u.uEdges.value.image.data, count);
+    u.uCoastBoundsValid.value = Boolean(bounds);
+    if (bounds) u.uCoastSaturatedBounds.value.set(...bounds);
     // Zero selects the analytical island. No coast at all means open ocean.
     u.uPolyCount.value = tCfg.polygon?.length === 0 ? -1 : count;
     u.uEdges.value.needsUpdate = true;
@@ -402,6 +420,13 @@ export class WaterSystem {
     u.uSunIntensity.value = sunIntensity;
     u.uTwilight.value = twilight;
     u.uNightAmount.value = nightAmount;
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.oceanMaterial.dispose();
+    this.sharedUniforms.uEdges.value.dispose();
   }
 
   update(dt, camera) {

@@ -32,6 +32,10 @@ export class VehicleCloseups {
         model.doors[i].target = src.target;
       }
     }
+    // A controller is tied to the exact mesh/door hierarchy it was built
+    // against. Release any base controller before exposing the new hierarchy.
+    // Numeric damage survives the purely visual LOD swap.
+    vehicle.disposeDeformation?.();
     // Match the existing road footprint; the model is visual only.
     model.group.scale.set(2 * vehicle.halfD / model.length, 1, vehicle.halfW / (0.52 * model.width));
     vehicle.group.add(model.group);
@@ -45,6 +49,7 @@ export class VehicleCloseups {
   remove(vehicle) {
     const entry = this.visible.get(vehicle);
     if (!entry) return;
+    vehicle.disposeDeformation?.(entry.model);
     entry.base.visible = entry.wasVisible;
     entry.model.group.removeFromParent();
     entry.model.dispose();

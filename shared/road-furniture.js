@@ -37,8 +37,36 @@ export function isNearJunction(x, z, junctions, extraPad = 1.2) {
   return false;
 }
 
+// The client calls layout during terrain, ground, lighting and minimap
+// startup. Explicit opt-in for the final immutable gameplay map only;
+// server and live editor maps keep their normal uncached computation.
+const gameplayLayouts = new WeakMap();
+
+export function registerStaticRoadLayout(map, { preserveExisting = false } = {}) {
+  if (map && typeof map === "object" && (!preserveExisting || !gameplayLayouts.has(map))) {
+    gameplayLayouts.set(map, null);
+  }
+}
+
+function layoutInputs(map) {
+  const furniture=map.furniture;
+  return [map.regionId,map.terrain,map.roads,map.roads?.paths,map.roads?.paths?.length,
+    map.objects,map.objects?.length,furniture,furniture?.hiddenPoles,furniture?.hiddenPoles?.length,
+    furniture?.addedPoles,furniture?.addedPoles?.length,furniture?.movedPoles];
+}
+
 // The server needs the same road samples and exclusion zones as the renderer.
 export function getRoadLayout(map) {
+  if (!gameplayLayouts.has(map)) return computeRoadLayout(map);
+  const inputs=layoutInputs(map);
+  const cached=gameplayLayouts.get(map);
+  if (cached && inputs.every((value,index)=>value===cached.inputs[index])) return cached.layout;
+  const layout=computeRoadLayout(map);
+  gameplayLayouts.set(map,{inputs,layout});
+  return layout;
+}
+
+function computeRoadLayout(map) {
   const halfLen = getIslandHalfLen(map);
   const roadPaths = getEffectiveRoadPaths(map);
   const sampledRoads = roadPaths

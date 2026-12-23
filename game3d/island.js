@@ -1,3 +1,5 @@
+import { registerStaticCoastline } from "../shared/coastline-index.js";
+import { buildGameplayTerrainChunks } from "./terrain-render-chunks.js";
 import { addWaterContacts } from "../buildings3d/water-contact.js";
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
@@ -50,7 +52,7 @@ import {
   exposedRoadEnd,
 } from "../shared/road-network.js";
 
-import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
+import { getRoadLayout, isNearJunction, registerStaticRoadLayout } from "../shared/road-furniture.js";
 import { roadsidePlanterSpots } from "../shared/road-planters.js";
 import { buildRoadPlanters, disposeRoadPlanters } from "./road-planters.js";
 
@@ -421,6 +423,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       lamp.traverse((m) => { if (m.isMesh) m.castShadow = true; });
       lamp.userData.roadId = road.id;
       lamp.userData.gradeUpright = true;
+      lamp.userData.ownsRoadLampMaterials = true;
       group.add(lamp);
     };
     const placeTree = (ax, az) => {
@@ -588,8 +591,10 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   }
 
   const planterBatches = new Map();
+  let disposed = false;
   const roadById = new Map(sampledRoads.map(entry => [entry.id, entry]));
   function setPlanterDensity(id, density) {
+    if (disposed) return false;
     const entry = roadById.get(id);
     if (!entry) return false;
     const prev = planterBatches.get(id);
@@ -650,7 +655,35 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     }
   }
 
-  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters };
+  // Own the generated road/utility meshes, not globally cached foliage/wire
+  // geometry, shared materials, or the planter variant meshes.
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    disposePlanters();
+    const geometries = new Set();
+    const lampMaterials = new Set();
+    function collect(obj, lamp = false) {
+      if (obj.name === "RoadMedianTree") return;
+      lamp ||= obj.userData.ownsRoadLampMaterials === true;
+      if (obj.isMesh) {
+        if (obj.geometry && obj.geometry !== SHARED_WIRE_GEO) geometries.add(obj.geometry);
+        if (lamp) {
+          for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+            if (mat) lampMaterials.add(mat);
+          }
+        }
+      }
+      for (const child of obj.children) collect(child, lamp);
+    }
+    collect(roadGroup);
+    collect(poleGroup);
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of lampMaterials) material.dispose();
+    roadGroup.removeFromParent();
+    poleGroup.removeFromParent();
+  }
+  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters, dispose };
 }
 
 /**
@@ -779,7 +812,16 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
-export function buildIslandTerrain(map = null, roadFootprints = null, { editorTerrainChunks = false } = {}) {
+export function buildIslandTerrain(map = null, roadFootprints = null, {
+  editorTerrainChunks = false, gameplayTerrainChunks = false,
+} = {}) {
+  // This map has been finalized before gameplay boot. Register before the
+  // expensive cap tessellation and road build, not after it. The editor
+  // passes editorTerrainChunks=true and retains mutable uncached inputs.
+  if (!editorTerrainChunks) {
+    registerStaticCoastline(map?.terrain);
+    registerStaticRoadLayout(map);
+  }
   const root = new THREE.Group();
   root.name = "IslandTerrain";
 
@@ -910,22 +952,30 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   function disposeGroupGeometries(grp) {
     if (!grp) return;
-    grp.traverse((child) => {
-      if (child.isMesh && child.geometry) {
-        child.geometry.dispose();
-      }
+    const geometries = new Set();
+    grp.traverse(child => {
+      if (child.isMesh && child.geometry) geometries.add(child.geometry);
     });
+    for (const geometry of geometries) geometry.dispose();
   }
 
   let northPts = [];
   let southPts = [];
-  let gradedCap, gradedChunks, originalGrass, isletGroup, isletGradedCap;
+  let gradedCap, gradedChunks, originalGrass, isletGroup, isletGradedCap, isletGradedChunks;
+  const runtimeChunks = gameplayTerrainChunks && !editorTerrainChunks;
+  let terrainOverview = false;
+  function applyTerrainRenderVisibility(cap, chunks) {
+    if (chunks) {
+      cap.visible = terrainOverview;
+      chunks.visible = !terrainOverview;
+    }
+  }
   let landGroup = new THREE.Group();
   landGroup.name = "IslandLandGroup";
   root.add(landGroup);
 
   function buildLandMeshes(activeMap, brushPreview = false) {
-    gradedCap = gradedChunks = originalGrass = isletGroup = isletGradedCap = null;
+    gradedCap = gradedChunks = originalGrass = isletGroup = isletGradedCap = isletGradedChunks = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";
     const activeHalfLen = getIslandHalfLen(activeMap);
@@ -1046,9 +1096,17 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       originalGrass = gradedCap.geometry;
       if (grassCuts && !brushPreview) {
         gradedCap.geometry = cutGrassGeometry(originalGrass, grassCuts);
-        if (!editorTerrainChunks) originalGrass = null;
+        if (!editorTerrainChunks) {
+          originalGrass.dispose();
+          originalGrass = null;
+        }
       }
       grp.add(gradedCap);
+      if (runtimeChunks && !brushPreview) {
+        gradedChunks = buildGameplayTerrainChunks(gradedCap);
+        if (gradedChunks) grp.add(gradedChunks);
+        applyTerrainRenderVisibility(gradedCap, gradedChunks);
+      }
     }
     const islandMesh = new THREE.Mesh(islandGeo, graded ? wallMaterial : [surface, wallMaterial]);
     islandMesh.position.y = 0.0;
@@ -1086,9 +1144,16 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
         isletGeo.setIndex(walls);
         isletGradedCap = buildGradedCap(isletShapes, activeMap, surface, brushPreview);
         if (grassCuts && !brushPreview) {
-          isletGradedCap.geometry = cutGrassGeometry(isletGradedCap.geometry, grassCuts);
+          const uncut = isletGradedCap.geometry;
+          isletGradedCap.geometry = cutGrassGeometry(uncut, grassCuts);
+          uncut.dispose();
         }
         isletGroup.add(isletGradedCap);
+        if (runtimeChunks && !brushPreview) {
+          isletGradedChunks = buildGameplayTerrainChunks(isletGradedCap);
+          if (isletGradedChunks) isletGroup.add(isletGradedChunks);
+          applyTerrainRenderVisibility(isletGradedCap, isletGradedChunks);
+        }
       }
       const isletMesh = new THREE.Mesh(isletGeo, graded ? wallMaterial : [surface, wallMaterial]);
       isletMesh.position.y = 0.0;
@@ -1164,9 +1229,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   root.add(poleGroup);
 
   function rebuildRoads(nextMap) {
-    roadLayers.disposePlanters();
-    root.remove(roadGroup);
-    root.remove(poleGroup);
+    if (!editorTerrainChunks) registerStaticRoadLayout(nextMap);
+    roadLayers.dispose();
     poleColliders.length = 0;
     for (let i = cullables.length - 1; i >= 0; i--) {
       if (cullables[i].tier === "pole" || cullables[i].tier === "wire") {
@@ -1233,7 +1297,16 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   }
 
   // Piers are now spawned as editable world objects in game3d/world.js
+  function disposeDetachedOriginalGrass() {
+    if (originalGrass && originalGrass !== gradedCap?.geometry) originalGrass.dispose();
+  }
+
   function rebuildTerrain(nextMap, { brushPreview = false } = {}) {
+    if (!editorTerrainChunks) {
+      registerStaticCoastline(nextMap?.terrain);
+      registerStaticRoadLayout(nextMap);
+    }
+    disposeDetachedOriginalGrass();
     root.remove(landGroup);
     disposeGroupGeometries(landGroup);
     landGroup = buildLandMeshes(nextMap, brushPreview);
@@ -1246,6 +1319,10 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   // Brush edits affect only the grass surface. Reuse the unpainted terrain
   // so restoring a stroke also restores its original triangles exactly.
   function updateGrassCuts(nextMap) {
+    if (runtimeChunks) {
+      rebuildTerrain(nextMap);
+      return;
+    }
     const { grassCuts } = nextMap.terrain;
     if (!originalGrass || (!grassCuts && !hasTerrainGrade(nextMap))) {
       rebuildTerrain(nextMap);
@@ -1270,31 +1347,70 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     if (originalGrass && originalGrass !== gradedCap.geometry) {
       updateGradedCapHeights(originalGrass, nextMap, bounds);
     }
-    if (isletGradedCap) {
-      updateGradedCapHeights(isletGradedCap.geometry, nextMap, bounds);
-    }
-    if (updated && gradedChunks) {
+    const isletUpdated = isletGradedCap && updateGradedCapHeights(isletGradedCap.geometry, nextMap, bounds);
+    if (updated) refreshChunkBounds(gradedChunks,bounds);
+    if (isletUpdated) refreshChunkBounds(isletGradedChunks,bounds);
+  }
+
+  function refreshChunkBounds(chunks, bounds) {
+    if (chunks) {
       const point = new THREE.Vector3();
       const pad = 4;
-      for (const chunk of gradedChunks.children) {
+      for (const chunk of chunks.children) {
         const cb = chunk.geometry.boundingBox;
         if (bounds && cb && (cb.max.x < bounds.minX - pad || cb.min.x > bounds.maxX + pad ||
             cb.max.z < bounds.minZ - pad || cb.min.z > bounds.maxZ + pad)) continue;
         const index = chunk.geometry.index;
         const pos = chunk.geometry.attributes.position;
         const nextBox = new THREE.Box3();
-        for (let i = 0; i < index.count; i++) {
+        const { start, count } = chunk.geometry.drawRange;
+        for (let i = start; i < Math.min(index.count, start + count); i++) {
           nextBox.expandByPoint(point.fromBufferAttribute(pos, index.getX(i)));
         }
         chunk.geometry.boundingBox = nextBox;
         chunk.geometry.boundingSphere = nextBox.getBoundingSphere(new THREE.Sphere());
+        if (chunk.userData.terrainChunk) chunk.geometry.boundingSphere.radius += 1e-6;
       }
     }
+  }
+
+  // Full editor island replacement owns these assets. Shared road foliage,
+  // wire/planter assets and contact shaders are handled by roadLayers first.
+  // Harbor/walkway finish textures are globally cached, so dispose materials
+  // but only the explicitly created private island textures.
+  let disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    roadLayers.dispose();
+    disposeDetachedOriginalGrass();
+    disposeGroupGeometries(root);
+    const materials = new Set([
+      grassMat, sandMat, shoreSandMat, shoreWallMat, stainedBankMat, pilingMat, bridgeRailMat,
+      ...Object.values(roadMaterials).filter(mat => mat.isMaterial),
+      ...Object.values(roadMaterials.bridgeStyles),
+    ]);
+    root.traverse(obj => {
+      if (!obj.isMesh) return;
+      for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+        if (mat) materials.add(mat);
+      }
+    });
+    materials.delete(oceanMat);
+    materials.delete(beachSurface?.material);
+    for (const mat of materials) mat.dispose();
+    for (const texture of [grassTex,sandTex,sidewalkTex,plazaConcreteTex,lotAsphaltTex,woodTex,dirtTex,sandRoadTex,cobbleTex]) {
+      texture.dispose();
+    }
+    beachSurface?.dispose();
+    water.dispose();
+    root.removeFromParent();
   }
 
   return {
     group: root,
     ocean,
+    dispose,
     get isletGroup() { return isletGroup; },
     setIsletsVisible(visible) {
       if (isletGroup) isletGroup.visible = visible;
@@ -1306,6 +1422,12 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     rebuildTerrain,
     updateGrassCuts,
     updateTerrainHeights,
+    setTerrainRenderOverview(overview) {
+      if (!runtimeChunks || terrainOverview === overview) return;
+      terrainOverview = overview;
+      applyTerrainRenderVisibility(gradedCap, gradedChunks);
+      applyTerrainRenderVisibility(isletGradedCap, isletGradedChunks);
+    },
     setTerrainChunksVisible(visible) {
       if (!editorTerrainChunks || !gradedCap) return;
       if (visible && !gradedChunks) {
@@ -1318,6 +1440,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     rebuildWalkways,
     setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
     disposeRoadPlanters() { roadLayers.disposePlanters(); },
+    disposeRoadLayers() { roadLayers.dispose(); },
     paintBeachStroke(stroke) {
       if (stroke.shape === "polygon") beachSurface.drawPolygon(stroke);
       else for (let i = 0; i < stroke.points.length; i += 2) beachSurface.drawSegment(stroke, i);

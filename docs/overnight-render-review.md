@@ -1,0 +1,173 @@
+# Render, world and editor reliability review (Dec 23)
+
+Isolated review branch `overnight/reliability-render` from reliability-performance `cfb55e7`, with no edits to island data or shared refs. Static audit baseline `5ebdddb`. All reported timing is local CPU-only; no browser, GPU or FPS measurement.
+
+## Phase 1 — map editor file-boundary correctness (fixed)
+
+**P0:** The island select handler used to change `activeMapId` before its asynchronous file load completed. A pending auto-save or Ctrl+S could serialize the outgoing scene under the incoming island ID. Racing loads could replay stale files, and overlapping saves could write older state after newer state. On a read error the old fallback could silently substitute defaults for the authored file.
+
+- New `game3d/editor-map-session.js` provides a latest-request generation, committed loaded map ID, strict read/apply and per-map ordered write queue. Pending or incomplete map scenes cannot be saved. The exact old map remains committed until the new file is validated and applied; older reads cannot apply; older write acknowledgements cannot clear newer edits. A reload waits for a previously queued write on that map.
+- `map-editor.html` integrates transition input gating, map-specific stashed draft, strict map read, generation-fenced async import, explicit captured save ID, ordered acknowledgements, and forced base rebuild on actual region change. Failed reads preserve the old committed file; partial scene apply errors fail closed. Loading/saving behavior otherwise uses the existing storage and endpoint.
+- Five focused deterministic tests cover A→B→C slow-read ordering, save prevention, wrong/failing read/cancellation, queued save order and failure recovery, return/reload during write and partial render failure. `node --test game3d/editor-map-session.test.js` and extracted inline-module syntax check passed. No real island file was saved, no browser playtest. Multi-tab or multi-editor concurrent writes still require a server-side revision/ETag compare-and-swap; this fix serializes each editor session, not other machines.
+
+## Further validated findings to address
+
+- **P1:** `shared/island-math.js` roadHeight scans all bridge spans/joints for each height/land sample: Vice Key 951 spans, Rust Harbor 2,548. An in-memory conservative 24m cell index with exact narrow-phase produced identical results in 20k points per map (10 maps), average candidate spans 11.0 / 8.7 (Vice Key / Rust Harbor), 56.86→10.09 ms and 154.00→5.84 ms respectively. These are single Node microbenchmarks, not actual gameplay FPS.
+- **P1:** Map editor grading and label projection create fresh partial map wrappers each redraw, bypassing the bridge profile WeakMap. 40-call measured averages on real maps: VP1 8.05ms fresh vs .142ms stable (including initial build); Rust Harbor 9.14 vs .143ms; Mangrove 1.14 vs .027ms. Cache must invalidate on in-place edits, not only object identity.
+- **P1:** Ordinary DrivableVehicle disposal omits deformation controller and HD closeup replacement can leave hood/door attached to stale group or scene. Repeated road rebuilds discard owned road geometry, and parked-car interest churn discards light-rig geometry/materials without freeing them. Avoid disposing shared assets.
+- **P1:** Named NPC tag Map retains old anchors when a mission/cinematic rebuilds or removes a body. Recreated NPCs never receive a new tag if map already contains its ID.
+- **P2:** Main HUD updates fixed/unchanged DOM text and CSS every animation frame, and mobile prompts repeat unchanged text/ARIA. Extract cohesive renderer helpers and compare values before writing; no frame rate claim.
+
+## Phase 2 — exact spatial road sampling and editor frame cache (fixed)
+
+Extracted `shared/road-height-index.js`: conservative 24m static buckets of road spans, only for maps with at least 96 spans. Miter extension, sideways extents, epsilon and roundoff cushion are part of the candidate box; original exact narrow phase and the -1 off-road sentinel stay unchanged. Joint polygons still receive the full exact convex scan. Pathological coordinate/count bounds fall back to the original linear scan rather than allocate unbounded storage. The index is weakly cached once per immutable profile, not rebuilt for every query.
+
+Regression: 177,457 broad, road-near, raised seam, curb, cap/edge points across all ten authored maps, 354,914 exact-equality assertions comparing indexed and linear narrow phases plus public bridge-height API. No mismatches. Separate bounded-candidate and invalid-span fallback checks. Final-code local Node 24 CPU benchmark, warmed 5 rounds × 20,000 query points per map; median times:
+
+| Map | Full spans | Mean candidate spans | Index build | Linear query loop | Indexed query loop |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vice Key | 951 | 11.0 | 1.45ms | 154.92ms | 6.93ms |
+| Rust Harbor | 2,548 | 8.6 | 2.90ms | 386.40ms | 5.05ms |
+| Mangrove Bay | 219 | 10.1 | 0.11ms | 35.33ms | 3.98ms |
+
+These are **only** local CPU microbenchmarks of the narrow-phase query, not full game frame/load measurements or GPU FPS.
+
+Extracted `game3d/editor-height-sampling.js`: one stable map view and lazily-cached exact pavement test through camera navigation/hover, road/terrain live rebuild, grade sampling and object placement. It invalidates on same-reference coastline/road mutation or new map/terrain/roads identity. Reusing the map avoids rebuilding the bridge profile from scratch every label/placement/grade query. Grade-cache entries now key the view revision as well as the original terrain, roads, pose and foundation checks; stationary cars can reuse safe sampled grade as long as the scene geometry is unchanged. Focused test exercises 50 repeated samples and in-place raised bridge/coastline changes; no stale profile, no map file edits.
+
+Eight targeted Node tests across map session, road index and editor height sampling; inline module syntax/diff checks passed. Visual terrain/road editor feel still needs the user's manual review.
+
+## Phase 3 — vehicle and NPC render lifetime (fixed)
+
+- Ordinary drivable vehicles and HD closeup model swaps now explicitly dispose their deformation controller, detached hood and engine bay; model-owned doors are put back under their owner before its normal teardown. Disposal is idempotent. Actual vehicle health is unchanged; cosmetic deformation resets on HD mesh swap rather than retaining detached geometry in the scene.
+- Vehicle lighting rigs allocate only inside the existing 85m visible range or for the active car. Rig removal now releases its private geometry, materials and siren exactly once, skips shared sprite geometry/texture resources, and removes the stale ownership callback. Car/model teardown invokes the same path before disposing its own mesh.
+- Named NPC nameplates reconcile actor ID **and** current mesh identity; removed/rebuilt mission or cinematic actors lose the obsolete tag and re-acquire a correctly anchored one when present. Hidden or detached ancestors do not render stale tags.
+- Five deterministic Bun tests using bundled Three and draw-free canvas stand-ins: `server/test/vehicle-visual-lifecycle.test.js`, `server/test/named-npc-tags.test.js` (53 assertions); syntax/diff checks clean. No browser/GPU performance claim.
+
+## Phase 4 — road rebuild resource ownership (fixed)
+
+Every in-editor road drag/rebuild used to remove the road and utility groups without disposing their generated mesh buffers (only planter instance data was freed). New idempotent road-layer disposal releases privately owned generated geometry and lamp materials; globally shared median foliage geometry/materials, power-wire geometry, generic road materials, and planter variant assets remain valid for the next build. Used on both road rebuild and island switch. The synthetic divided parkway fixture exercises two builds, repeated disposal, scene detachment and shared asset survival with 333 assertions on real Three resources (`server/test/road-visual-lifecycle.test.js`). No island data writes. Whole-island terrain/ocean/texture ownership remains a separate broader audit: this fix intentionally limits itself to road layers.
+
+## Phase 5 — explicit imported-map region guard (fixed)
+
+Coordinated with the data/schema review: canonical imports and every explicit regionId/mapId now must match the actively committed island. Unscoped legacy V1 exports can still be imported into the chosen island. Validation runs before confirmation/apply, and normalized identity is checked a second time. A conflicting alias, cross-island canonical or legacy export, prototype name, and unscoped non-legacy payload all fail before applying. Six editor session tests pass, including actual schema validation with canonical and legacy fixtures; syntax/diff checks clean.
+
+## Phase 6 — exact gameplay-only static collider broad phase (fixed)
+
+Client driving prediction/reconciliation and walking checked the *entire* static world collider array on every substep, although the server already used short spatial queries. New `shared/static-collider-index.js` opts in the immutable gameplay world array only. Mutable editor, server short arrays and other unregistered collections remain linear. 16m cells conservatively expand candidate bounds by up to 4m query radius, rotated player-body reach and platform reach. Oversize/malformed geometry, small collections, and unsupported radii fail back to the previous linear loop. A length change (e.g. boot-time lamp append) rebuilds lazily; same-length mutation explicitly re-registers. Candidate index order equals original array order, and the car's sequential push-out re-queries the new cell at each next index, never skipping later contacts or revisiting earlier ones.
+
+Two focused Node tests: all ten authored normalized maps, 30,000 exact point comparisons and 60,000 trajectory substeps each comparing complete result and state objects (444 colliding steps); a specific overlapping rotated-wing/pole/cell-boundary fixture plus append/invalidation/fallback checks. Five maps had 64+ colliders and actually used the cache, five used original linear fallback. No change to physics constants, server behavior or collision narrow phase. No map writes.
+
+Local CPU-only benchmark, 20,000 mixed near-obstacle and broad points, warm-up and 5 rounds median. Point loop performs one vehicle and one player narrow-phase clear-space query per point (terrain/water bypassed for this benchmark); full step loop executes normal 16ms car physics including terrain. Fixture arrays are from real authored-map static layout, not GPU render collections.
+
+| Map | Colliders | Mean candidates | Build | Point loop linear / indexed | Car step linear / indexed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vice Key | 256 | 5.49 | .55ms | 376.21 / 12.67ms | 1121.97 / 899.00ms |
+| Rust Harbor | 698 | 3.61 | 1.08ms | 1128.27 / 10.44ms | 2299.18 / 1347.39ms |
+| Mangrove Bay | 92 | 2.87 | .12ms | 171.97 / 8.98ms | 1045.88 / 927.62ms |
+
+Reproduce with `node scripts/benchmark-static-colliders.mjs`. Not actual gameplay FPS, GPU, startup or server timing. Narrow-phase order and state are checked independently in `node --test shared/static-collider-index.test.js`.
+
+## Phase 7 — conservative offshore fragment shortcut (fixed)
+
+Vice Key's water shader previously walked all 1,024 packed shoreline edges per custom-coast fragment, even far offshore where every shore-dependent color/foam/AO/tint term is saturated. Mangrove Bay has 650 and Rust Harbor 164 edges. The new guard builds the full AABB from the **same Float32 edge data uploaded to the GPU**, including holes and all detached islets. It expands by 96.1m: the largest shader threshold is 95m and wave modulation can subtract at most .7m (motion preview max 95m, wetland tint and foam/AO saturate sooner). If any coordinate lies strictly beyond the expanded bound, return a saturated distance of 96m; otherwise run the original exact edge/parity loop. Live coast changes rebuild bounds, malformed/empty/over-capacity inputs disable the shortcut. No change to waves, terrain, near-shore geometry/color, or physics.
+
+Two focused Bun tests with actual WaterSystem uniforms and CPU reference to GLSL's original full edge loop: 10 authored maps, 131,350 mixed ocean/shore-edge samples, 227,946 assertions. Every skipped query had actual distance >96m and matched the clamped reference. Checked detached islets/holes, live edits, empty/analytical coast and invalid data.
+
+On a **synthetic uniformly spaced 10,201-point square** (the 2400m ocean plane, 24m spacing; not the camera's projected pixels), the bound would avoid 9,081/10,201 edge loops in Vice Key (89.02%, 9,298,944 edge iterations), 8,437/10,201 Rust Harbor (82.71%), and 9,865/10,201 Mangrove Bay (96.71%). These are arithmetic work estimates, not GPU measurements, FPS, visual/browser shader compilation or actual pixel distribution. Near-coast full-scan GPU cost remains a future profiling target, especially VP1's 640-edge main landmass. A more invasive distance texture or edge grid should be profiled and visually validated before replacing the existing shader.
+
+## Phase 8 — editor island/terrain/texture lifetime (fixed)
+
+Beyond road-layer ownership, switching islands previously detached terrain/ocean without freeing their generated GPU geometry, private materials, procedural textures or beach/tide/turf masks. Rebuilding a graded cap could also lose the separately retained original-grass geometry after a cut. The editor now disposes the whole old island through one idempotent ownership path (not the editable world/buildings), first releasing road layers, then remaining island meshes/materials, private texture instances, beach and ocean objects. Harbor/boardwalk global finish textures remain shared; road foliage/wire/planter resources stay protected by the road-layer disposer. Terrain rebuild separately releases a detached original cap; regular gameplay no longer keeps the unneeded pre-cut cap. Synthetic real-Three regression covers grass cut, chunk preview, rebuild, switch and repeated teardown, water edge texture and both beach masks, next-island shared finish preservation (19 assertions); syntax/diff checks clean. No saved map changes.
+
+## Phase 9 — exact gameplay coastline CPU broad phase (fixed)
+
+The CPU's point-in-polygon/clearance checks also inspected entire coastline rings, repeatedly during driving, walking, yacht hull and terrain-height queries. Client gameplay construction explicitly registers immutable rings (main coast, holes, detached islets); the editor and server remain unregistered and follow the original loops. 8m Z-span ray buckets include every edge that might cross the original horizontal ray; 16m padded margin cells include every segment that could lie within up to 4m. Both use the unchanged ray formula and exact segment projection/sqrt comparison; the public exact distance function remains untouched. Tiny rings, invalid/oversized data, larger margins and unregistered/mutated editor arrays use original linear math. Re-register on same-length replacement; length change rebuilds lazily.
+
+Two focused tests passed across all ten actual maps: 23 indexed rings, 28,383 exact sampled terrain/land/ramp points (all edges including tangencies on both sides, hole/islet rings, roads/ramps, broad coordinates), 51,200 full walking, economy-car, speedboat and yacht substeps with equal result/state objects (420 colliding steps). No mismatch. The additional registration test checks conservative candidate behavior, explicit invalidation after in-place replacement, and unregistered mutable editor behavior.
+
+`node scripts/benchmark-coastline-index.mjs`: 10,000 mixed terrain points / normal car / yacht physics steps, five warmed round medians, both variants already use the static-collider index. The main-ring counts below refer to normalized map polygons; they exclude other rings.
+
+| Map | Main ring edges | Mean ray / margin candidates | Index build | Terrain query loop linear / indexed | Car step linear / indexed | Yacht step linear / indexed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vice Key | 627 | 28.21 / 6.34 | 1.19ms | 723.83 / 521.17ms | 586.71 / 500.02ms | 2564.83 / 2254.14ms |
+| Rust Harbor | 54 | 2.49 / .41 | .36ms | 823.70 / 770.07ms | 780.95 / 755.66ms | 2538.86 / 2445.98ms |
+| Mangrove Bay | 209 | 12.20 / 4.48 | .15ms | 566.87 / 576.17ms | 569.58 / 560.69ms | 3300.73 / 3092.91ms |
+
+These are CPU-only microbenchmarks, not real frame/GPU/server performance. The improvement is strongest on VP1; Mangrove's terrain-only loop was approximately 1.6% slower in this run, while full yacht steps were faster. Never infer FPS from these timings.
+
+## Phase 10 — stationary remote vehicle mesh correction (fixed)
+
+The snapshot interpolator could update a parked/coasting/wrecked vehicle's heading or crushed/repaired body shape without ever calling its visual transform, because the frame loop only recognized translation, altitude, fall or bounce changes. The visual condition now compares XZ and yaw with the **last actually rendered mesh**, so sub-threshold interpolation cannot accumulate invisible drift, and recognizes body crush/repair state. A truly unchanged parked vehicle keeps the existing cheap path. Local prediction, network state and physics remain unchanged. Two draw-free tests with WorldVehiclesManager and real Three groups: parked/coasting/wrecked yaw, crush/restore, accumulated sub-threshold interpolation and no local-player duplication (22 assertions).
+
+## Phase 11 — exact shared-buffer terrain frustum prototype (opt-in only)
+
+User's remembered ~3.3m triangles concern describes a broader scene than the main land cap: the actual VP1 cap here is 70,035 triangles and Rust Harbor 79,634. Added a **local offline debug-only** option `?offline=1&debug=1&terrainChunks=1`. Default gameplay and production rendering do NOT enable it until real GPU/manual profiling. Eligible opaque indexed large caps (>=30k triangles) can be split by 96m centroid cells. Each whole original triangle remains unchanged in winding and vertex attributes; the one reordered typed index BufferAttribute and all position/normal/UV/color attributes are shared by source and cells. Cells use disjoint draw ranges and conservative bounds of actual vertices. No vertex/triangle simplification, extra full-size GPU buffers or texture/material changes. Static batching explicitly excludes cells to avoid copying complete shared attributes. Overview switches back to the original cap's single draw (same shared index), editor mode unchanged.
+
+Two deterministic partition tests + two actual island lifecycle/option tests passed (295,103 assertions): exact triangle multiset/winding, index/draw-range partition, per-vertex bounds, shared attribute object identity, shadow flags, unchanged unsupported variants, static batch exemption, frustum submission, explicit opt-in, overview fallback and once-per-geometry disposal. Actual generated-map offline benchmark independently compares every original triangle tuple in its cell's original order and every vertex's sphere inclusion. Persistent unique geometry buffer bytes unchanged (VP1 1.48MiB, Rust Harbor 2.15MiB); temporary permutation index size equals original index size.
+
+`node scripts/benchmark-terrain-chunks.mjs`: 12 configured 18° drive camera poses per map, native color far=500m, normal far=84m. 96m selected for lower useful draw overhead than 64m; 128m reduces draws further but submits more triangles. CPU sphere-frustum census (not actual GPU results):
+
+| Map/cell | Color mean triangles / draws | Normal mean triangles / draws | CPU partition time |
+| --- | ---: | ---: | ---: |
+| VP1 no chunks | 70,035 / 1 | 70,035 / 1 | — |
+| VP1 64m | 33,763 / 13.1 | 21,089 / 7.4 | 21.73ms |
+| VP1 96m (opt-in) | 39,458 / 6.8 | 28,604 / 4.4 | 28.76ms |
+| VP1 128m | 41,565 / 5.3 | 32,208 / 3.6 | 21.70ms |
+| Rust no chunks | 79,634 / 1 | 79,634 / 1 | — |
+| Rust 64m | 34,619 / 22.9 | 18,459 / 10.2 | 27.69ms |
+| Rust 96m (opt-in) | 39,556 / 13.7 | 27,133 / 7.3 | 27.56ms |
+| Rust 128m | 46,592 / 9.8 | 33,982 / 5.6 | 31.49ms |
+
+Some horizon-facing color poses see almost the full cap and would pay additional draw calls. Overview chunk totals equal the original; actual integration renders just the original cap in overview. Land caps receive but don't cast shadows, and the native sign pass is unaffected. This is why it remains an opt-in prototype, not a claim of FPS gains or an unconditional production change.
+
+## Phase 12 — real geometry-centered static batches (fixed, enabled by default)
+
+The real authored-scene census found the largest avoidable static submission hotspot was NOT the land cap. VP1 contains 1,206,565 visible static triangles before/after gameplay batching, with RoadNetwork alone 255,200; Rust Harbor contains 2,267,706 static triangles, roads 769,968. The old intended spatial batch key used the **mesh transform origin**. Procedural road-strip vertices are already positioned in world coordinates with transform origins near 0, so most same-material road pieces from the whole island merged into one huge frustum bound and were submitted even when the camera looked at a small opposite corner.
+
+The corrected static batching key uses actual bounding-box center transformed to world XZ for ordinary opaque/depth-tested/default-shader materials. Large pieces (>2 cells across) retain their own geometry bounds instead of pulling small local pieces into a large batch. Nonstandard opacity/depth/stencil/blending/alpha/custom-shader semantics retain the original 24m origin grouping, transparent meshes remain untouched. After comparing 24/48/64m center cells, 48m is the measured balanced default (24m saved slightly more triangles with many more draw groups; 64m saved less). Same exact source positions, winding, normals, UVs, colors, material/visibility/LOD/shadow flags, total triangle count; no model/quality/physics change. Local offline debug rollback: `?offline=1&debug=1&citySpatialCenters=0` selects previous 24m origin grouping without changing stored settings.
+
+Two focused real-Three tests (21 assertions) compare full world-space position/normal/UV/color triangle tuples including mixed paint against original and legacy batching, assert reduced near-frustum submission, long outlier/LOD preservation, exact owned merged geometry disposal and unchanged nonstandard/transparent material behavior.
+
+`scripts/benchmark-static-scene-census.mjs` builds actual normalized maps with procedural mesh builders and runtime static/foliage batching/distance rules, deterministic random cosmetic seed, draw-free Canvas/Path2D/image stubs (no artwork fetching or rendering). It counts mesh/group/instance triangle submissions using Three's actual frustum sphere predicate, normal camera far=84m, color far=500m, representative daylight shadow bounds, and native sign layer. Four drive, top and horizon poses per map. It is a **static CPU submission census**: no dynamic vehicles/NPCs, post effects, projected pixels, texture quality, actual GPU timing or FPS. Transparent multipass GPU cost is not estimated.
+
+| Map | Total static triangles (both) | All-visible drawn groups old→new | Unique submitted geometry buffer bytes old→new | Avg combined static pass triangles (six poses) | Avg combined draw groups |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| VP1 | 1,206,565 | 4,762→4,919 | 60.17→59.01MiB | 1,034,107→685,068 (-33.8%) | 1,829→1,926 (+5.3%) |
+| Rust Harbor | 2,267,706 | 6,857→7,497 | 140.72→136.84MiB | 2,025,294→763,903 (-62.3%) | 439→620 (+41.2%, +181) |
+
+Selected actual poses (old→new triangles / draw groups):
+- VP1 (172.6,65.94) drive: 1,096,507→818,875 / 2,231→2,372; (72,55) drive 823,776→349,640 / 850→861; top 943,196→557,060 / 1,321→1,384; horizon 1,117,259→831,399 / 2,355→2,500.
+- Rust (0,0) drive: 2,015,980→781,488 / 405→587; (-181,32) drive 2,090,340→972,816 / 833→1,192; (210,60) drive 2,009,290→631,690 / 356→444; top 2,045,302→690,390 / 331→434; horizon 2,016,124→765,868 / 431→607.
+
+All six tested pose totals improved in triangle submission (~25–58% VP1, ~53–69% Rust Harbor). Extra draw groups are real tradeoff, especially Rust Harbor and all-visible overview, where there is no triangle saving. GPU frame timing must still be measured on the target device. Reproducible baseline/candidate commands:
+
+`CENSUS_SPATIAL_CENTERS=0 CENSUS_SPATIAL_CELL=24 node scripts/benchmark-static-scene-census.mjs vice-key-1`
+
+`CENSUS_SPATIAL_CENTERS=1 CENSUS_SPATIAL_CELL=48 node scripts/benchmark-static-scene-census.mjs vice-key-1`
+
+Replace region with `rust-harbor-3`. Manual GPU comparison can use the existing offline `scripts/city-render-benchmark.mjs` with baseline query `citySpatialCenters=0` and candidate default, same camera, draw distance, hour and quality. No browser benchmark was run.
+
+## Phase 13 — eliminate repeated immutable startup road layout and index coast before cap generation (fixed)
+
+Gameplay had already gained the exact coastline broad phase, but registered it only after terrain tessellation. The final runtime map now opts in before island construction; world construction preserves the existing cache. The same immutable client map now registers a road-layout cache: terrain road build, ground resolution, lamp spots, and minimap/route graph share the exact sampled roads/junctions/pole lines instead of resampling/recomputing. Explicit registration resets on runtime map replacement, authored reference/array-length changes also rebuild, and unregistered server/editor maps keep original behavior. Editor passes its existing mutable-mode flags. No new map data or authored geometry.
+
+Two targeted Node tests pass: all ten normalized maps' layouts/lamps/pole colliders equal uncached output, cached object identity is reused and client mission graph does not mutate it; mutable editor inputs stay fresh, registered length/reference replacement and explicit same-length edit invalidation tested. The benchmark additionally compares **every byte** of actual generated VP1/Rust terrain cap positions, normals, UVs, color attributes and index arrays with/without early coastline registration, all equal.
+
+`node scripts/benchmark-road-layout-cache.mjs`, local CPU:
+| Map | Repeated uncached layout median | First cache computation | Subsequent cache hit median | Actual terrain-cap original / indexed median |
+| --- | ---: | ---: | ---: | ---: |
+| VP1 | 24.169ms | 69.459ms | .00014ms | 1580.83 / 569.09ms |
+| Rust Harbor | 79.003ms | 105.73ms | .00018ms | 244.96 / 173.37ms |
+| Mangrove Bay | 3.632ms | 7.489ms | .00017ms | no graded cap |
+
+First computation was cold and includes other first-use caches; no saving claimed there. Repeated layout timings are 5 warmed rounds, per-hit median across 1000 identity-checked calls. Cap timings are 3 rounds on freshly normalized maps, 70,035 and 79,634 triangles exactly, before/after bytes identical. VP1 isolated terrain build saves ~1 second in this environment. This is **not** a measured complete page load or real FPS gain. Main startup graph integration can measure actual browser startup separately if requested.
+
+## Phase 14 — bounded heart material reuse and seat transform traversal (fixed)
+
+Extracted the NPC's floating-heart renderer into `game3d/npc-heart-particles.js`. Only inactive materials are pooled (up to 32), not the live particle count. Each spawn still creates a fresh Sprite identity (transparent ordering/insertion remains normal) on Three's shared sprite geometry, with identical texture/palette, distribution of offsets/sway, pop/opacity curves, 1.35s lifetime and world-space motion. Material color/opacity reset on reuse; expiration removes the Sprite and returns/disposes its material; renderer clear releases all retained/active materials, texture remains reusable as before until disposal. No arbitrary heart visibility reduction.
+
+Both visible rider and companion boarding seat transforms previously forced a full vehicle descendant matrix walk, followed immediately by localToWorld (which already updates the required ancestor chain). Removed the redundant broad traversal; reused the NPC rider scratch point and added a separate boarding-point scratch so overlapping seat/boarding state cannot overwrite the seated point. Positions/orientations and vehicle physics untouched.
+
+Three focused real-Three tests passed (892 assertions): exact color/position/scale/sway/fade/lifetime/reuse ordering; a 13-worker deterministic crowd (1,300 emissions, all 52 concurrently visible hearts retained, 65 material allocations instead of one per spawn = 95% fewer, all materials freed exactly once, inactive bound enforced); 150 dirty parent/root/body transform variations with exact seat vectors/heading/pitch/roll and zero unrelated descendant updates. No browser.
+
+`node scripts/benchmark-seat-transforms.mjs`, actual procedural vehicle rigs, 20,000 seat queries, warmed five-round CPU medians: sportBike (17 nodes) 13.120→3.631ms; speedboat (26) 18.785→3.874ms; Pier Pressure yacht (18) 14.037→3.871ms, sums exactly equal. This is a small per-query CPU optimization, not an FPS claim.
