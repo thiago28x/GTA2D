@@ -10,7 +10,7 @@ import { gameText as t } from "./game-ui-locale.js";
 
 import { drawRoadApproach, drawRoadRoute, drawWaypointPin, hasRoadApproach, WAYPOINT_COLOR } from "./mission-nav.js";
 
-const FILTER_LABELS = { mission: "Missions", npc: "NPCs", shop: "Shops", home: "Homes", civic: "Civic & Emergency" };
+const FILTER_LABELS = { mission: "Missions", ownedHome: "My Homes", npc: "NPCs", shop: "Shops", home: "Homes", civic: "Civic & Emergency" };
 const HIDDEN_FILTERS = new Set(["home"]);
 const CLICK_SLOP = 6;
 const PIN_HIT_RADIUS = 11;
@@ -20,6 +20,7 @@ const PLATE_STYLES = {
   npc: { dot: "#ffd166", bg: "rgba(46,36,8,0.92)", fg: "#ffe9b0", border: "#ffd166" },
   shop: { dot: "#4ade80", bg: "rgba(8,44,24,0.92)", fg: "#c8f7d8", border: "#4ade80" },
   home: { dot: "#a78bfa", bg: "rgba(33,19,62,0.92)", fg: "#ede9fe", border: "#a78bfa" },
+  ownedHome: { dot: "#facc15", bg: "rgba(62,45,4,0.94)", fg: "#fef9c3", border: "#facc15" },
   civic: { dot: "#60a5fa", bg: "rgba(9,31,62,0.92)", fg: "#dbeafe", border: "#60a5fa" },
 };
 
@@ -226,7 +227,7 @@ export class IslandMap {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    const { missions = [], npcs = [], shops = [], homes = [], civic = [], player } = this.getMarkers();
+    const { missions = [], npcs = [], shops = [], homes = [], ownedHomes = [], civic = [], player } = this.getMarkers();
     const zoom = this.getZoom();
     const { waypoint, objective, route } = this.getNavigation();
     const color = waypoint ? WAYPOINT_COLOR : undefined;
@@ -243,12 +244,22 @@ export class IslandMap {
 
     if (player) {
       const [px, py] = this.project(player.x, player.z);
+      const pulse = 1 + Math.sin(performance.now() / 280) * 0.18;
       ctx.save();
       ctx.translate(px, py);
+      // Pulsing halo so the player pops out of the plate clutter.
+      ctx.beginPath();
+      ctx.arc(0, 0, 26 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(59,130,246,0.22)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(147,197,253,0.85)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.rotate(-(player.heading || 0) + Math.PI);
+      ctx.scale(2 * pulse, 2 * pulse);
       ctx.fillStyle = "#3b82f6";
       ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(0, -11);
       ctx.lineTo(7.5, 8);
@@ -263,6 +274,7 @@ export class IslandMap {
       ...missions.map((m) => ({ ...m, kind: "mission" })),
       ...shops.map((m) => ({ ...m, kind: "shop" })),
       ...homes.map((m) => ({ ...m, kind: "home" })),
+      ...ownedHomes.map((m) => ({ ...m, kind: "ownedHome" })),
       ...civic.map((m) => ({ ...m, kind: "civic" })),
       // NPC plates only when zoomed in enough to read them; dots always.
       ...npcs.map((m) => ({ ...m, kind: "npc", plate: zoom >= 1.6 })),
@@ -331,6 +343,32 @@ export class IslandMap {
     }
     for (const { pin, sx, sy } of visible) {
       const style = PLATE_STYLES[pin.kind];
+      if (pin.kind === "ownedHome") {
+        // Gold disc + house glyph: your house, readable at any zoom.
+        ctx.fillStyle = style.dot;
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#422006";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 6.5);
+        ctx.lineTo(sx + 6, sy - 0.5);
+        ctx.lineTo(sx + 4.2, sy - 0.5);
+        ctx.lineTo(sx + 4.2, sy + 5.5);
+        ctx.lineTo(sx + 1.4, sy + 5.5);
+        ctx.lineTo(sx + 1.4, sy + 1.8);
+        ctx.lineTo(sx - 1.4, sy + 1.8);
+        ctx.lineTo(sx - 1.4, sy + 5.5);
+        ctx.lineTo(sx - 4.2, sy + 5.5);
+        ctx.lineTo(sx - 4.2, sy - 0.5);
+        ctx.lineTo(sx - 6, sy - 0.5);
+        ctx.closePath();
+        ctx.fill();
+        continue;
+      }
       ctx.fillStyle = style.dot;
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 1.6;
