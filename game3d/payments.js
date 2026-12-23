@@ -11,6 +11,13 @@ document.querySelector("#backLobby").href = entryUrl("/lobby.html", language);
 
 const params = new URLSearchParams(location.search);
 const order = params.get("order");
+// Only a known local seasonal SKU associated with this exact checkout is
+// accepted. Payment receipts remain server-verified; this never buys a car.
+const seasonalItems = new Set(["xmas-countash-noel","xmas-skyline-arctic","xmas-mistletoe-lowrider","xmas-santas-getaway"]);
+let seasonalItem;
+try { if (order) seasonalItem=sessionStorage.getItem("tv-seasonal-checkout-order:"+order); } catch {}
+const seasonalReturn = seasonalItems.has(seasonalItem) ? entryUrl("/showroom.html?item="+encodeURIComponent(seasonalItem)+"#christmas",language) : null;
+if (seasonalReturn) document.querySelector("#backShowroom").href=seasonalReturn;
 const heading = document.querySelector("#heading");
 const note = document.querySelector("#note");
 const items = document.querySelector("#items");
@@ -71,6 +78,12 @@ async function refresh() {
     if (order) {
       const payment = payments[0];
       const status = payment?.status;
+      if (status === "paid" && seasonalReturn && !params.has("back")) {
+        // Reopen the car after the signed payment has actually been credited.
+        // The player must explicitly confirm the HEAT purchase there.
+        try { sessionStorage.removeItem("tv-seasonal-checkout-order:"+order); } catch {}
+        location.replace(seasonalReturn); return;
+      }
       heading.textContent = status === "pending" && params.has("back") ? t("stopped")
         : statusLabel(status);
       note.textContent = {

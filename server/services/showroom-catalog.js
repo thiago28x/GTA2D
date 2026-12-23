@@ -6,13 +6,14 @@ import { VEHICLE_SPECS } from "../../shared/vehicle-catalog.js";
 import { HOME_LISTINGS } from "../../shared/home-listings.js";
 import { SLOTS } from "../../auto-shop/catalog.js";
 import { heatCatalog } from "./heat-catalog.js";
+import { publicSeasonalCars } from "./seasonal-cars.js";
 
 export const FEATURED_CARS = [
   ["redWedgeSuper", "#b91f36"], ["r34Skyline", "#35a4ef"], ["classicMuscle", "#e77036"],
   ["redHatchback", "#e5d1a3"], ["testarossaVice", "#ee4f4b"], ["bugattiHypercar", "#7562ea"],
 ];
 const FEATURED_ESTATES = ["mansion_maravilla", "mansion_tidelens", "mansion_aurelia"];
-export function buildShowroomCatalog({map, packs, dailyHeat, checkoutEnabled, housingEnabled, premiumEnabled}) {
+export function buildShowroomCatalog({map, packs, dailyHeat, checkoutEnabled, housingEnabled, premiumEnabled, seasonalCars=publicSeasonalCars()}) {
   const dealer = extractDealershipsFromMap(map)[0];
   const cars = [...new Map([...FEATURED_CARS, ...DEALERSHIP_CATALOG.filter(c=>!FEATURED_CARS.some(([id])=>id===c.modelId)).map(c=>[c.modelId,c.defaultPaint])]).entries()].flatMap(([id,color]) => {
     const spec = VEHICLE_SPECS[id];
@@ -34,5 +35,5 @@ export function buildShowroomCatalog({map, packs, dailyHeat, checkoutEnabled, ho
     id:slot.id+":"+part.id, name:part.label, description:part.desc, kind:slot.id,
     heatPrice:heatCatalog.get(slot.id+":"+part.id), color:part.color, swatch:part.swatch
   })));
-  return {cars, homes, estates, cosmetics, packs, dailyHeat, checkoutEnabled:!!checkoutEnabled};
+  return {cars, homes, estates, cosmetics, seasonalCars, packs, dailyHeat, checkoutEnabled:!!checkoutEnabled};
 }

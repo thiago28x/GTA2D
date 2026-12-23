@@ -42,3 +42,14 @@ viewport width (landscape), centered, with a 320px floor for portrait and
 the minimum edge margins as the cap:
 `width: min(calc(100vw - (var(--hud-edge) * 2)), max(59vw, 320px))`.
 Desktop dialogue stays 640px.
+
+
+## Storefront and UI copy (2026-12-22)
+
+- Be concise and direct. No forced humor, sassy remarks, or filler
+  subheadings (for example, “game cash, not real dollars”). Use clear
+  labels, actual item names, prices and availability.
+- Show purchase price and primary action on the item card itself.
+  Avoid hiding prices behind detail modals or adding unnecessary
+  steps between selecting, confirming and buying. Keep genuine
+  account, transaction and payment confirmation boundaries intact.

@@ -95,9 +95,10 @@ function batch(group){
   }
 }
 
-function makeSurfaces(p,o,styles,drawGraphic,number){
+function makeSurfaces(p,o,styles,drawGraphic,number,road=false){
   const {paint,accent,finish}=styles;
   function texture(width,height,render,crisp=false){
+    if(road){width=Math.max(128,width>>1);height=Math.max(64,height>>1);}
     const c=document.createElement("canvas");c.width=width;c.height=height;
     const ctx=c.getContext("2d");
     ctx.fillStyle=paint;ctx.fillRect(0,0,width,height);ctx.scale(width/100,height/50);
@@ -108,7 +109,7 @@ function makeSurfaces(p,o,styles,drawGraphic,number){
       map.generateMipmaps=false;
       map.name="Afterhours decal: "+o.decal;
     }
-    return new THREE.MeshPhysicalMaterial({map,side:THREE.DoubleSide,...finish});
+    return road?new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,metalness:finish?.metalness??.25,roughness:finish?.roughness??.43}):new THREE.MeshPhysicalMaterial({map,side:THREE.DoubleSide,...finish});
   }
   const decal=afterhoursDecalCanvas(o.decal);
   const [tail]=p.stations[0], [nose]=p.stations.at(-1), width=nose-tail, length=.71-p.lip;
@@ -370,7 +371,7 @@ function makeBody(shape,p,o,materials,road=false){
 
 // Rounded tread, a recessed brake disc and a real spoke face replace the tiny
 // traffic sprites even when no wheel upgrade is installed.
-export function buildShowWheels(root,p,o,styles){
+export function buildShowWheels(root,p,o,styles,road=false){
   const tire=color("#121520",{roughness:.91}), seam=color("#242830",{roughness:.88});
   const rim=color(styles.rim,{metalness:.64,roughness:.28});
   const dark=color("#202630",{metalness:.42}), drum=color("#68717b",{roughness:.44,metalness:.58});
@@ -378,7 +379,7 @@ export function buildShowWheels(root,p,o,styles){
   const caliper=color(o.brakes==="race"?"#ffc343":o.brakes==="sport"?"#f44734":"#3b4046");
   const camber=THREE.MathUtils.degToRad({stock:0,sport:2,track:4,show:9}[o.camber]);
   const stock=o.rim==="stock", style=stock?(p.family==="impaled"?"wire":p.family==="countash"?"disc":"oem"):o.rim;
-  const n={wire:18,mesh:12,five:5,star:10,disc:0,oem:p.spokes}[style];
+  const n=road&&style==="wire"?12:{wire:18,mesh:12,five:5,star:10,disc:0,oem:p.spokes}[style];
   const face={stock:0,plus1:.044,plus2:.09,plus4:.151}[o.diameter], moving=[];
   for(const [x,r] of p.axles)for(const s of [-1,1]){
     const width=o.tires==="drag"?.246:o.tires==="track"?.224:o.tires==="drift"?.165:.192;
@@ -387,16 +388,16 @@ export function buildShowWheels(root,p,o,styles){
     wheel.position.set(x,r,s*(sample(p.stations,x)[1]-half+.013+wide));
     wheel.rotation.x=-s*camber; moving.push(wheel);
     function hub(m,radius,depth,z){
-      const c=add(wheel,new THREE.CylinderGeometry(radius,radius,depth,28),m,[0,0,s*z]);
+      const c=add(wheel,new THREE.CylinderGeometry(radius,radius,depth,road?12:28),m,[0,0,s*z]);
       c.rotation.x=Math.PI/2;return c;
     }
-    const ring=(m,radius,depth,z)=>add(wheel,new THREE.TorusGeometry(radius,depth,6,32),m,[0,0,s*z]);
+    const ring=(m,radius,depth,z)=>add(wheel,new THREE.TorusGeometry(radius,depth,road?4:6,road?12:32),m,[0,0,s*z]);
     const R=r*Math.min(.86,p.wheelFace+face);
     hub(tire,r-.008,width,0);ring(tire,r-.02,.02,half-.017);
-    for(const f of [-.29,0,.29])ring(seam,r-.006,.003,width*f);
+    if(!road)for(const f of [-.29,0,.29])ring(seam,r-.006,.003,width*f);
     ring(seam,r-.041,.0035,half);
     if(o.tires==="white"||(o.tires==="stock"&&p.family==="impaled")){
-      add(wheel,new THREE.RingGeometry(R+.008,Math.max(R+.013,r-.024),36),cream,[0,0,s*(half+.003)]);
+      add(wheel,new THREE.RingGeometry(R+.008,Math.max(R+.013,r-.024),road?16:36),cream,[0,0,s*(half+.003)]);
     }
     hub(dark,R,.018,half-.003); hub(drum,R*.76,.009,half+.008);
     ring(rim,R,.013,half+.016);ring(dark,R*.868,.009,half+.011);
@@ -414,7 +415,7 @@ export function buildShowWheels(root,p,o,styles){
       spoke.rotation.z=a+delta;
     }
     hub(rim,R*.268,.022,half+.032);hub(cap,R*.123,.013,half+.049);
-    for(const a of steps(0,Math.PI*2,5).slice(0,-1)){
+    if(!road)for(const a of steps(0,Math.PI*2,5).slice(0,-1)){
       const nut=hub(dark,.005,.007,half+.046);nut.position.x=R*.197*Math.cos(a);nut.position.y=R*.197*Math.sin(a);
     }
     batch(wheel);
@@ -519,7 +520,7 @@ export function disposeShowMeshes(group, ownedMaterials = []){
   group.traverse(m=>{
     if(!m.isMesh)return;
     geometries.add(m.geometry);
-    for(const mat of Array.isArray(m.material)?m.material:[m.material])materials.add(mat);
+    for(const mat of Array.isArray(m.material)?m.material:[m.material])if(!mat?.userData?.shared)materials.add(mat);
   });
   for(const m of materials)if(m.map)textures.add(m.map);
   for(const t of textures)t.dispose();
@@ -527,22 +528,23 @@ export function disposeShowMeshes(group, ownedMaterials = []){
   for(const m of materials)m.dispose();
 }
 
-export function buildShowCar(id,setup,styles,drawGraphic,plate){
+export function buildShowCar(id,setup,styles,drawGraphic,plate,{road=false}={}){
   const p=PROFILES[id];if(!p)throw Error("Unknown shop body: "+id);
   const o=setup.options;
   const group=new THREE.Group(),body=new THREE.Group();group.add(body);
   group.name=id;body.name="sprung body";
-  const paint=new THREE.MeshPhysicalMaterial({color:styles.paint,side:THREE.DoubleSide,...styles.finish});
+  const paint=road?color(styles.paint,{metalness:styles.finish?.metalness??.25,roughness:styles.finish?.roughness??.43}):new THREE.MeshPhysicalMaterial({color:styles.paint,side:THREE.DoubleSide,...styles.finish});
   const accent=color(styles.accent,{roughness:.35,metalness:.34});
   const chrome=color("#e0e5e3",{roughness:.28,metalness:.72,envMapIntensity:1.7});
   const trim=color("#161c24",{roughness:.55}),rubber=color("#0b0e15",{roughness:.9});
-  const glass=new THREE.MeshPhysicalMaterial({color:styles.glass,side:THREE.DoubleSide,metalness:.19,roughness:.21,clearcoat:.85,clearcoatRoughness:.14,envMapIntensity:.8});
+  const glass=road?color(styles.glass,{metalness:.19,roughness:.25}):new THREE.MeshPhysicalMaterial({color:styles.glass,side:THREE.DoubleSide,metalness:.19,roughness:.21,clearcoat:.85,clearcoatRoughness:.14,envMapIntensity:.8});
   const shape={body,paint,accent,chrome,trim,rubber,glass};
-  const maps=makeSurfaces(p,o,styles,drawGraphic,setup.number);
-  makeBody(shape,p,o,maps);
-  const lights=addSignature(shape,p,o,styles,plate,{add,ink,color,trimLine,surface,polygon,steps});
+  const maps=makeSurfaces(p,o,styles,drawGraphic,setup.number,road);
+  makeBody(shape,p,o,maps,road);
+  const facet=(group,material,coords,map,_maxSpan,flip)=>polygon(group,material,coords,map,.188,flip);
+  const lights=addSignature(shape,p,o,styles,plate,{add,ink,color,trimLine:road?roadLine:trimLine,surface,polygon:road?facet:polygon,steps,road});
   afterMarket(shape,p,o);
-  const wheelMeshes=buildShowWheels(group,p,o,styles);
+  const wheelMeshes=buildShowWheels(group,p,o,styles,road);
   batch(body);
   group.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
   // A shop preview is rebuilt often; dispose only the owning build, never shared game assets.

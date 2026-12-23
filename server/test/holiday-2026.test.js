@@ -1,11 +1,11 @@
 import {expect,test} from "bun:test";
 import {HOLIDAY_2026,HOLIDAY_2026_SHOWROOM,holiday2026Asset} from "../../shared/holiday-2026-catalog.js";
-import {VEHICLE_SPECS} from "../../shared/vehicle-catalog.js";
+import {VEHICLE_SPECS,isPremiumVehicle} from "../../shared/vehicle-catalog.js";
 import {HOME_LISTINGS} from "../../shared/home-listings.js";
 import {NPC_PRESETS} from "../../npcs3d/presets.js";
 import {createGameServer} from "../index.js";
 
-test("Christmas collection is ten art-only prototypes, not actual game inventory",()=>{
+test("Christmas collection is four premium vehicle models and six art-only prototypes",()=>{
   expect(HOLIDAY_2026).toHaveLength(10);
   expect(new Set(HOLIDAY_2026.map(a=>a.id)).size).toBe(10);
   expect(HOLIDAY_2026.filter(a=>a.kind==="car")).toHaveLength(4);
@@ -13,7 +13,8 @@ test("Christmas collection is ten art-only prototypes, not actual game inventory
   expect(HOLIDAY_2026.filter(a=>a.kind==="dress")).toHaveLength(3);
   for(const a of HOLIDAY_2026){
     expect(holiday2026Asset(a.id)).toBe(a);
-    expect(Object.hasOwn(VEHICLE_SPECS,a.id)).toBe(false);
+    expect(Object.hasOwn(VEHICLE_SPECS,a.id)).toBe(a.kind==="car");
+    if(a.kind==="car")expect(isPremiumVehicle(a.id)).toBe(true);
     expect(HOME_LISTINGS.some(h=>h.id===a.id)).toBe(false);
     expect(NPC_PRESETS.some(p=>p.id===a.id)).toBe(false);
     expect(a).not.toHaveProperty("cashPrice");expect(a).not.toHaveProperty("heatPrice");
@@ -43,7 +44,7 @@ test("production showroom exposes exactly seven seasonal previews and all requir
     const html=await (await fetch(srv.url+"/showroom.html")).text();
     expect(html).toContain('id="christmas"');
     expect(html).not.toContain("holiday2026.html");
-    expect(html).toContain("Purchases are not open yet");
+    expect(html).toContain("holidayRow");
     for(const item of HOLIDAY_2026_SHOWROOM){
       const res=await fetch(srv.url+"/assets/showroom/"+item.id+".webp");
       expect(res.status).toBe(200);

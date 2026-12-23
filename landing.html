@@ -2026,9 +2026,13 @@
         });
       }
       // Only an explicit first-party showroom return is accepted. Never redirect to a supplied URL.
-      var showroomReturn = new URLSearchParams(location.search).get('return') === 'showroom';
+      var showroomParams = new URLSearchParams(location.search);
+      var showroomReturn = showroomParams.get('return') === 'showroom';
+      var showroomItem = showroomParams.get('item');
+      var seasonalShowroomItems = ['xmas-countash-noel','xmas-skyline-arctic','xmas-mistletoe-lowrider','xmas-santas-getaway'];
+      var showroomTarget = seasonalShowroomItems.includes(showroomItem) ? 'showroom.html?item=' + encodeURIComponent(showroomItem) + '#christmas' : 'showroom.html#heat';
       function enterAfterAuth(user) {
-        if (showroomReturn) { location.href = localizedPage('showroom.html#heat'); return; }
+        if (showroomReturn) { location.href = localizedPage(showroomTarget); return; }
         if (user && !user.onboarded) { location.href = localizedPage('setup.html'); return; }
         goPlay().then(function (direct) { if (!direct) location.href = localizedPage('lobby.html'); });
       }
@@ -2036,7 +2040,7 @@
         var tk = localStorage.getItem(KEY); if (!tk) { setUser(null); return; }
         setAuthBtnsHidden(true); /* token present: hide login/signup now, restored by setUser(null) if /me rejects it */
         api('/me', { headers: { Authorization: 'Bearer ' + tk } }).then(function (b) {
-          if (b.user) setUser(b.user); else { if (b._status === 401) localStorage.removeItem(KEY); setUser(null); }
+          if (b.user) { if (showroomReturn) { location.href = localizedPage(showroomTarget); return; } setUser(b.user); } else { if (b._status === 401) localStorage.removeItem(KEY); setUser(null); }
         }).catch(function () { setUser(null); });
       }
       document.getElementById('authForm').addEventListener('submit', function (e) {

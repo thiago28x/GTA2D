@@ -1,3 +1,4 @@
+import { isHolidayCar } from "./holiday-car-models.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { AmbientBoatTraffic } from "./boat-traffic.js";
 import { trafficPopulation } from "./traffic-settings.js";
@@ -110,6 +111,7 @@ export class VehicleRegistry {
 
     for (let i = 0; i < parkedVehicles.length; i++) {
       const p = parkedVehicles[i];
+      if (isHolidayCar(p.modelId)) continue;
       this.spawnVehicle({
         modelId: p.modelId,
         colorHex: p.colorHex ?? null,

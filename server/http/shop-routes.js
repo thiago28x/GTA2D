@@ -6,10 +6,20 @@ import { wallet, buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../
 import { checkout, packs, paymentProvider, processEvent } from "../services/heat-payments.js";
 import { buildShowroomCatalog } from "../services/showroom-catalog.js";
 import { createRateLimiter } from "../realtime/rate-limiter.js";
+import { publicSeasonalCars } from "../services/seasonal-cars.js";
+import { buySeasonalCar, claimSeasonalCar, readSeasonalCars, readSeasonalTestWallet } from "../db/seasonal-cars.js";
 
-export function createShopRoutes({ auth, store, provider = paymentProvider(), readMap }) {
+export function createShopRoutes({ auth, store, provider = paymentProvider(), readMap, seasonalClock }) {
   const sql = store.sql;
   const limiter = createRateLimiter({ max: 12, windowMs: 60000 });
+  const seasonalLimiter = createRateLimiter({ max: 30, windowMs: 60000 });
+  const seasonalOffers=()=>publicSeasonalCars({now:seasonalClock?seasonalClock():Date.now(),storageReady:!!sql});
+  const seasonalStatus=code=>({
+    INSUFFICIENT_HEAT:402,UNAUTHORIZED:401,POSTGRES_REQUIRED:503,PLAYER_NOT_FOUND:404,
+    VEHICLE_NOT_FOUND:404,GARAGE_NOT_FOUND:404,GARAGE_NOT_OWNED:403,RATE_LIMITED:429,IMPERSONATION_FORBIDDEN:403,
+    SEASON_ENDED:409,SEASON_NOT_STARTED:409,SALES_PAUSED:409,VEHICLE_UNAVAILABLE:409,
+    PRICE_CHANGED:409,IDEMPOTENCY_CONFLICT:409,GARAGE_FULL:409,WRONG_GARAGE:409,VEHICLE_IN_USE:409,
+  })[code]??400;
   return async (req, url, cors, local, verifiedAdmin = null) => {
     // Public, read-only showcase. No account, wallet minting, or checkout.
     if (url.pathname === "/api/shop/showroom") {
@@ -17,12 +27,16 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       return json(buildShowroomCatalog({
         map: readMap?.("vice-key-1"), packs, dailyHeat: DAILY_LOGIN_HEAT,
         checkoutEnabled: Boolean(sql && provider), housingEnabled: store.housingPlaytest,
-        premiumEnabled: store.housingPremiumPlaytest,
+        premiumEnabled: store.housingPremiumPlaytest, seasonalCars:seasonalOffers(),
       }), 200, {...cors, "Cache-Control": "no-store"});
+    }
+    if (url.pathname === "/api/shop/seasonal") {
+      if(req.method!=="GET")return err(405,"METHOD_NOT_ALLOWED","Method not allowed.",cors);
+      return json({seasonalCars:seasonalOffers()},200,{...cors,"Cache-Control":"no-store"});
     }
     if (!url.pathname.startsWith("/api/shop/")) return null;
     const action = url.pathname.slice(10);
-    const fail = (code, status = 400) => err(status, code, garageMessage(code), cors);
+    const fail = (code, status = 400) => err(status, code, garageMessage(code), action.startsWith("seasonal/")?{...cors,"Cache-Control":"private, no-store"}:cors);
     if (!sql) return fail("POSTGRES_REQUIRED", 503);
     if (action === "return")
       return new Response(null, { status: 303, headers: { Location: "/payments.html" } });
@@ -48,9 +62,34 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
     // checkout, purchase, receipt, or webhook route accepts it as a bearer.
     const user = remoteOperator || await auth.authenticate(bearer(req));
     if (!user) return fail("UNAUTHORIZED", 401);
-    if (user.isImpersonation) return fail("IMPERSONATION_FORBIDDEN", 403);
+    // Only explicitly flagged test profiles on an existing nonproduction,
+    // no-live-Stripe playtest server may use admin Play-as for seasonal QA.
+    // Even they cannot use card checkout, generic paid items, or daily grants.
+    const stripeKey=process.env.STRIPE_SECRET_KEY;
+    const seasonalTest=!!(user.isImpersonation && user.isTest && store.housingPremiumPlaytest &&
+      (!stripeKey||stripeKey.startsWith("sk_test_")) &&
+      (action.startsWith("seasonal/")||(action==="wallet"&&req.method==="GET")));
+    if (user.isImpersonation&&!seasonalTest) return fail("IMPERSONATION_FORBIDDEN", 403);
     const player = user.id;
     const adminOperation = Boolean(remoteOperator || (local && user.role === "admin"));
+    if (action.startsWith("seasonal/")) {
+      const headers={...cors,"Cache-Control":"private, no-store"};
+      let result;
+      const method=action==="seasonal/owned"?"GET":"POST";
+      if(!["seasonal/owned","seasonal/buy","seasonal/claim"].includes(action))return err(404,"NOT_FOUND","Not found.",headers);
+      if(req.method!==method)return err(405,"METHOD_NOT_ALLOWED","Method not allowed.",headers);
+      const map=readMap?.("vice-key-1");
+      if(req.method==="GET")result=await readSeasonalCars(sql,player,map,{testOnly:seasonalTest});
+      else {
+        if(!seasonalLimiter.check(player))return err(429,"RATE_LIMITED",garageMessage("RATE_LIMITED"),headers);
+        const {value:body,bad}=await readJson(req);
+        if(bad)return err(400,"BAD_REQUEST","Invalid purchase request.",headers);
+        result=action==="seasonal/buy"
+          ? await buySeasonalCar(sql,player,map,body,{clock:seasonalClock,testOnly:seasonalTest})
+          : await claimSeasonalCar(sql,player,map,body,{testOnly:seasonalTest});
+      }
+      return result.error?err(seasonalStatus(result.error),result.error,garageMessage(result.error),headers):json(result,200,headers);
+    }
     if (reportRequest || grantRequest) cors = { ...cors, "Cache-Control": "private, no-store" };
     if (req.method === "GET" && (action === "payments" || action === "report")) {
       const params = url.searchParams;
@@ -72,6 +111,12 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       return json(await paymentHistory(sql, player, id, id ? 0 : page), 200, headers);
     }
     if (action === "wallet" && req.method === "GET") {
+      if(seasonalTest){
+        const state=await readSeasonalTestWallet(sql,player);
+        const headers={...cors,"Cache-Control":"private, no-store"};
+        if(state.error)return err(403,state.error,garageMessage(state.error),headers);
+        return json({...state,dailyReward:null,prices:Object.fromEntries(heatCatalog),packs,checkoutEnabled:false},200,headers);
+      }
       const dailyReward = await dailyHeat(sql, player);
       const state = await sql.begin(async (tx) => {
         const account = await wallet(tx, player);

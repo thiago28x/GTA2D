@@ -1,6 +1,5 @@
-// Christmas in Vice '26: detachable, preview-only coachwork. The donors keep
-// their actual silhouettes, lamp assemblies and articulated wheels. No changes
-// to vehicle IDs, physics, dealership eligibility, or shared donor materials.
+// Christmas in Vice '26: showroom and road-detail coachwork share silhouettes,
+// lamp assemblies, animated wheels, and the fixed collector design.
 import * as THREE from "three";
 import { buildShowCar } from "./show-models/coachwork.js";
 import { PROFILES } from "./show-models/profiles.js";
@@ -210,15 +209,15 @@ function wheelInlays(car,p,arctic){
     batch.mount(wheel,arctic?"Ice-blue center lock":"Champagne turbine inlay");
   }
 }
-export function buildHolidayExotic(id){
+export function buildHolidayExotic(id,{road=false}={}){
   const st=Object.hasOwn(styles,id)?styles[id]:null;if(!st)return null;
   const winter=st.model==="r34Skyline",p=PROFILES[st.model];
   const setup={number:"26",options:{accent:"stock",brakes:"sport",camber:"stock",diameter:"stock",hood:"stock",kit:"stock",rim:winter?"mesh":"disc",tires:"stock",vinyl:"stock",wing:"stock"}};
-  const car=buildShowCar(st.model,setup,st,(ctx,_vinyl,_accent,_number,panel)=>lacquer(ctx,st.model,panel),editionPlate(st));
+  const car=buildShowCar(st.model,setup,st,(ctx,_vinyl,_accent,_number,panel)=>lacquer(ctx,st.model,panel),editionPlate(st),{road});
   const batch=new Coachwork();
   if(winter)arctic(p,batch);else noel(p,batch);
   batch.mount(car.bodyGroup,st.name+" · coachwork");
   wheelInlays(car,p,winter);
-  car.group.name=st.name;car.group.userData.editionId=id;car.lights(true);
+  car.group.name=st.name;car.group.userData.editionId=id;car.lights(!road);
   return car;
 }

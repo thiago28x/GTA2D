@@ -11,6 +11,7 @@ import { listProperties } from "../../shared/property-catalog.js";
 import { HOME_LISTINGS } from "../../shared/home-listings.js";
 import { CARS, SLOTS, allowed } from "../../auto-shop/catalog.js";
 import { heatCatalog } from "./heat-catalog.js";
+import { publicSeasonalCars } from "./seasonal-cars.js";
 import { packs } from "./heat-payments.js";
 import { DAILY_LOGIN_HEAT } from "../db/heat.js";
 import { COMPANION_VENUES } from "../../shared/companions.js";
@@ -64,6 +65,9 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
       slot.name+" · "+(heat?"Account unlock; not a free cash part.":!offered?"Requires a compatible car not sold at the cash dealer.":part.id==="stock"?"Factory option; no charge.":"New part price; reinstalling an owned option is free."),
       heat?"server/services/heat-catalog.js":"auto-shop/catalog.js");
   }
+  for(const offer of publicSeasonalCars({storageReady:hasWallet})) sink("HEAT · seasonal cars",offer.id,offer.name,
+    offer.available?"Limited edition":offer.unavailable==="SEASON_ENDED"?"Ended":"Unavailable",{heat:offer.heatPrice},
+    "One permanent collectible per account, HEAT only. Offer ends "+offer.endsAt.slice(0,10)+" UTC; pending cars can be claimed later.","shared/seasonal-car-offers.js");
   for(const pack of packs) sink("HEAT · packs","pack:"+pack.heat,count(pack.heat)+" HEAT pack",hasWallet?"Provider gated":"Wallet gated",
     {usdCents:pack.cents},"Grants "+count(pack.heat)+" HEAT. Requires configured checkout; never game cash.","server/services/heat-payments.js");
   income("heat:daily","Daily HEAT login",hasWallet?"Wallet":"Wallet gated",{heat:DAILY_LOGIN_HEAT},"Once per UTC day, not once per play session.","server/db/heat.js");

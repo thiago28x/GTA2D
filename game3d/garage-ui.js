@@ -9,10 +9,13 @@ import { gameText as t, translateGameMarkup, GAME_LANGUAGE } from "./game-ui-loc
 
 import { activateMenuButton } from "./menu-keys.js";
 import { garageMessage } from "../shared/garage-messages.js";
+import { HOLIDAY_2026_SHOWROOM } from "../shared/holiday-2026-catalog.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { supportsLiveAfterhoursDecal } from "../shared/afterhours-decals.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
 
+const seasonalCarIds = new Set(HOLIDAY_2026_SHOWROOM.filter(a=>a.kind==="car").map(a=>a.id));
+const awaitingSeasonalGarage = v => seasonalCarIds.has(v.modelId) && !v.garageId;
 const vehicleName = (modelId) => VEHICLE_SPECS[modelId]?.name || modelId;
 
 function el(tag, className, text) {
@@ -360,7 +363,8 @@ export function createGarageUI({
       const meta = el("div", "vk-garage-card-meta");
       const home = garages.find(g => g.id === v.garageId);
       const atHome = !v.garageId || v.garageId === garage.id;
-      const status = {
+      const pendingDelivery = awaitingSeasonalGarage(v);
+      const status = pendingDelivery ? "Owned · awaiting garage space" : {
         parked: v.nearHome ? "Parked nearby" : "Parked on the island", driving: "You’re driving this car",
         occupied: "Another player is driving. Recall will be available when they get out.",
         syncing: "Checking your previous session… This list updates automatically.",
@@ -378,7 +382,23 @@ export function createGarageUI({
       const actions = el("div", "vk-garage-actions");
       const out = v.status === "spawned";
       const recall = out && v.garageState !== "driving";
-      if (atHome && (v.status === "stored" || recall)) {
+      if (pendingDelivery) {
+        const canClaim = (getRegionId?.() ?? "vice-key-1") === "vice-key-1" && garage.hasAccess
+          && garage.garage.allowedKinds.includes("car") && reserved < garage.garage.capacity;
+        const claim = el("button", "vk-garage-btn is-primary", "Assign garage");
+        claim.type = "button";
+        claim.disabled = busy || !canClaim;
+        claim.dataset.claimId = v.id;
+        if (isSelected && canClaim) primaryAction = claim;
+        claim.onclick = () => runAction(null, async () => {
+          const res = await api("/api/shop/seasonal/claim", {
+            method:"POST", body:JSON.stringify({sku:v.modelId,garageId:garage.id}),
+          });
+          statusText = "Car assigned to garage.";
+          return res;
+        });
+        actions.appendChild(claim);
+      } else if (atHome && (v.status === "stored" || recall)) {
         const retBtn = el("button", "vk-garage-btn is-teal", recall ? "Recall & drive" : "Retrieve & drive");
         retBtn.type = "button";
         retBtn.setAttribute("aria-keyshortcuts", "E");
@@ -397,7 +417,7 @@ export function createGarageUI({
         });
         actions.appendChild(retBtn);
       }
-      if (out && !waitingForReturn(v) && (!atHome || v.nearHome !== false)) {
+      if (!pendingDelivery && out && !waitingForReturn(v) && (!atHome || v.nearHome !== false)) {
         const storeBtn = el("button", "vk-garage-btn", "Store");
         storeBtn.type = "button";
         storeBtn.disabled = busy;
@@ -421,6 +441,10 @@ export function createGarageUI({
     }
 
     const selected = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
+    if (awaitingSeasonalGarage(selected)) {
+      body.appendChild(el("p","vk-garage-note","Assign an open Vice Key garage space to retrieve this car. It is already yours."));
+      return;
+    }
     if (selected.status === "stored" && selected.garageId && selected.garageId !== garage.id) {
       body.appendChild(el("p","vk-garage-note","Retrieve it at its home garage, then drive it here to move its space."));
       return;

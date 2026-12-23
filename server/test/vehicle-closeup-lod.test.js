@@ -7,8 +7,9 @@ const car = (x, rest = {}) => ({ carId: "blueSportGT", x, z: 0, ...rest });
 const pick = (cars, driven = null, prior = []) =>
   selectCloseupVehicles(cars, { x: 0, z: 0 }, driven, id => Object.hasOwn(PROFILES, id), new Set(prior));
 
-test("all eleven detailed bodies map to shared gameplay catalog IDs", () => {
-  expect(Object.keys(PROFILES)).toHaveLength(11);
+test("all detailed bodies map to shared gameplay catalog IDs, including Moonlight", () => {
+  expect(Object.keys(PROFILES)).toHaveLength(12);
+  expect(PROFILES.moonlight).toBeDefined();
   for (const id of Object.keys(PROFILES)) expect(VEHICLE_SPECS[id]).toBeDefined();
 });
 

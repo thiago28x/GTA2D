@@ -21,20 +21,19 @@
     <div class="holiday-lights" aria-hidden="true"></div>
     <div class="holiday-heading">
       <div><p class="holiday-kicker"><span aria-hidden="true">✦</span> <span data-entry-text="holidayKicker">LIMITED SEASONAL COLLECTION · 2026</span></p>
-      <h2 id="holidayTitle" data-entry-text="holidayTitle">Christmas in Vice.</h2>
-      <p data-entry-text="holidayLead">Four collector cars. Three dazzling evening looks. A little holiday magic in the tropics.</p></div>
+      <h2 id="holidayTitle" data-entry-text="holidayTitle">Christmas 2026</h2>
+      <p data-entry-text="holidayLead">Limited-edition cars and partner outfits.</p></div>
       <div class="holiday-seal"><span aria-hidden="true">✳</span><strong>2026</strong><small data-entry-text="holidayEdition">HOLIDAY EDITION</small></div>
     </div>
-    <div class="holiday-toolbar"><span data-entry-text="holidayPreview">Collection preview · On sale soon</span><div class="holiday-scroll"><button id="holidayPrev" type="button" aria-label="Previous">‹</button><button id="holidayNext" type="button" aria-label="Next">›</button></div></div>
+    <div class="holiday-toolbar"><div><span id="seasonalSaleState" data-entry-text="holidayPreview">Limited edition</span><span id="seasonalBalance" class="seasonal-balance" hidden></span></div><div class="holiday-scroll"><button id="holidayPrev" type="button" aria-label="Previous">‹</button><button id="holidayNext" type="button" aria-label="Next">›</button></div></div>
     <div id="holidayRow" class="holiday-row" aria-labelledby="holidayTitle" tabindex="0"></div>
-    <p class="holiday-note" data-entry-text="holidayNote">Enjoy a first look at the collection. Purchases are not open yet.</p>
+    <p class="holiday-note" data-entry-text="holidayNote">Purchased cars are yours permanently. Outfits coming soon.</p><p id="seasonalNotice" class="holiday-notice" role="status"></p>
   </section>
   <section class="hero" aria-labelledby="heroTitle">
     <div class="hero-copy"><p class="eyebrow"><i></i> VICE KEY • <span data-entry-text="collection">THE COLLECTION</span></p>
-      <h1 id="heroTitle" data-entry-text="headline">THE GOOD LIFE.<br>THE FAST LIFE.</h1>
-      <p class="hero-lead" data-entry-text="intro">From a first set of keys to a waterfront estate. Find something worth working for.</p>
+      <h1 id="heroTitle" data-entry-text="headline">TURBO VICE SHOWROOM</h1>
+      <p class="hero-lead" data-entry-text="intro">Cars, homes, customization and HEAT.</p>
       <div class="hero-actions"><a class="primary" href="#cars" data-entry-text="garage">Explore the garage</a><a class="outline" href="#homes" data-entry-text="properties">Explore properties</a></div>
-      <div class="hero-foot" data-entry-text="browse">Free to browse • Earn game cash by playing • No account needed to explore</div>
     </div>
     <figure class="hero-visual">
       <img class="estate-hero" src="/assets/real-estate/mansion_maravilla.webp" alt="Maravilla Terrace, actual game model" width="576" height="324">
@@ -45,21 +44,21 @@
   <div class="quicklinks"><a href="#cars"><span>01 / DRIVE</span><strong data-entry-text="cars">Cars</strong><b>↗</b></a><a href="#homes"><span>02 / LIVE</span><strong data-entry-text="homes">Homes</strong><b>↗</b></a><a href="#customs"><span>03 / STYLE</span><strong data-entry-text="customs">Customs</strong><b>↗</b></a><a href="#heat"><span>04 / HEAT</span><strong data-entry-text="getHeat">Get HEAT</strong><b>↗</b></a></div>
   <div id="catalogStatus" class="status" role="status" data-entry-text="loading">Loading the collection…</div>
   <section id="cars" class="section" aria-labelledby="carsTitle">
-    <div class="section-heading"><div><p class="eyebrow">01 / VICE KEY AUTOS</p><h2 id="carsTitle" data-entry-text="carTitle">Your next ride.</h2><p data-entry-text="carLead">Shop the in-game dealer, or admire the wider collection. Game cash, not real dollars.</p></div><span class="pill" data-entry-text="dealerNote">Purchase at the dealer in-game</span></div>
+    <div class="section-heading"><div><p class="eyebrow">01 / VICE KEY AUTOS</p><h2 id="carsTitle" data-entry-text="carTitle">Cars</h2><p data-entry-text="carLead">Vehicle catalog.</p></div><span class="pill" data-entry-text="dealerNote">Purchase at the dealer in-game</span></div>
     <div id="carGrid" class="grid car-grid"></div>
   </section>
   <section id="homes" class="section" aria-labelledby="homeTitle">
-    <div class="section-heading"><div><p class="eyebrow">02 / VICE HOMES</p><h2 id="homeTitle" data-entry-text="homeTitle">A place for all your keys.</h2><p data-entry-text="homeLead">Own multiple homes and stack car storage. Discover real addresses in the game's phone.</p></div><span class="pill" data-entry-text="phoneNote">Phone → Homes → Addresses</span></div>
+    <div class="section-heading"><div><p class="eyebrow">02 / VICE HOMES</p><h2 id="homeTitle" data-entry-text="homeTitle">Homes</h2><p data-entry-text="homeLead">Browse available properties and parking capacity.</p></div><span class="pill" data-entry-text="phoneNote">Phone → Homes → Addresses</span></div>
     <div id="homeGrid" class="grid"></div>
-    <h3 class="subhead" data-entry-text="estateTitle">The dream estates</h3><p class="muted" data-entry-text="estateLead">Architecture showcase. These designs aren't purchasable addresses yet.</p>
+    <h3 class="subhead" data-entry-text="estateTitle">Estate designs</h3><p class="muted" data-entry-text="estateLead">Not yet available for purchase.</p>
     <div id="estateGrid" class="grid"></div>
   </section>
   <section id="customs" class="section" aria-labelledby="customTitle">
-    <div class="section-heading"><div><p class="eyebrow">03 / AFTERHOURS CUSTOMS</p><h2 id="customTitle" data-entry-text="customTitle">Not factory standard.</h2><p data-entry-text="customLead">Exclusive looks to unlock at Afterhours Customs, from pixel decals to premium vinyls and underglow.</p></div><span class="pill" data-entry-text="customNote">Visit Afterhours with your car</span></div>
+    <div class="section-heading"><div><p class="eyebrow">03 / AFTERHOURS CUSTOMS</p><h2 id="customTitle" data-entry-text="customTitle">Customization</h2><p data-entry-text="customLead">Decals, vinyls and underglow.</p></div><span class="pill" data-entry-text="customNote">Visit Afterhours with your car</span></div>
     <div id="customGrid" class="grid customs-grid"></div>
   </section>
   <section id="heat" class="section heat-section" aria-labelledby="heatTitle">
-    <div class="section-heading"><div><p class="eyebrow">04 / TURBO VICE ◈ HEAT</p><h2 id="heatTitle" data-entry-text="heatTitle">Bring the HEAT.</h2><p id="dailyCopy"></p></div><div class="wallet" id="wallet"><span data-entry-text="balance">YOUR BALANCE</span><strong id="walletAmount">—</strong><small id="walletAccount"></small></div></div>
+    <div class="section-heading"><div><p class="eyebrow">04 / TURBO VICE ◈ HEAT</p><h2 id="heatTitle" data-entry-text="heatTitle">HEAT packs</h2><p id="dailyCopy"></p></div><div class="wallet" id="wallet"><span data-entry-text="balance">YOUR BALANCE</span><strong id="walletAmount">—</strong><small id="walletAccount"></small></div></div>
     <div class="heat-info"><span data-entry-text="heatInfo">HEAT is separate from in-game cash. You can earn it for free or purchase optional packs.</span><a id="historyLink" href="/payments.html" data-entry-text="history">Payment history ↗</a></div>
     <p id="walletStatus" class="status" role="status"></p>
     <div id="packGrid" class="packs"></div>
@@ -68,7 +67,8 @@
 </main>
 <footer class="wrap footer"><span>© TURBO VICE • VICE KEY</span><a href="#top" data-entry-text="top">Back to top ↑</a></footer>
 <dialog id="previewDialog" class="modal"><div class="modal-head"><h2 id="previewTitle"></h2><button class="close" id="previewClose" type="button" aria-label="Close">×</button></div><div id="previewBody"></div></dialog>
-<dialog id="checkoutDialog" class="modal checkout"><div class="modal-head"><h2 data-entry-text="checkoutTitle">Confirm HEAT pack</h2><button class="close" id="checkoutClose" type="button" aria-label="Close">×</button></div><p id="checkoutSummary"></p><p id="checkoutAccount" class="account-note"></p><p class="muted" data-entry-text="checkoutNote">Continue to Stripe to review and complete your payment. Nothing is charged here.</p><p id="checkoutStatus" role="status"></p><div class="modal-actions"><button class="outline" id="cancelCheckout" data-entry-text="cancel">Cancel</button><button class="primary" id="confirmCheckout" data-entry-text="continue">Continue to Stripe ↗</button></div></dialog>
+<dialog id="seasonalDialog" class="modal seasonal-dialog"><div class="modal-head"><h2 id="seasonalDialogTitle"></h2><button class="close" id="seasonalClose" type="button" aria-label="Close">×</button></div><div id="seasonalDialogBody"></div><p id="seasonalDialogStatus" role="status"></p></dialog>
+<dialog id="checkoutDialog" class="modal checkout"><div class="modal-head"><h2 data-entry-text="checkoutTitle">Confirm HEAT pack</h2><button class="close" id="checkoutClose" type="button" aria-label="Close">×</button></div><p id="checkoutSummary"></p><p id="checkoutAccount" class="account-note"></p><p id="checkoutReturnNote" class="muted" hidden></p><p class="muted" data-entry-text="checkoutNote">Continue to Stripe to review and complete your payment. Nothing is charged here.</p><p id="checkoutStatus" role="status"></p><div class="modal-actions"><button class="outline" id="cancelCheckout" data-entry-text="cancel">Cancel</button><button class="primary" id="confirmCheckout" data-entry-text="continue">Continue to Stripe ↗</button></div></dialog>
 <script type="module" src="/game3d/showroom.js"></script>
 </body>
 </html>

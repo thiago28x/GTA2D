@@ -13,8 +13,9 @@
 import { vehicleZoneWeight } from "./vehicle-zones.js";
 import { trafficOverride } from "./vehicle-traffic-overrides.js";
 import { YACHTS } from "./yachts.js";
+import { HOLIDAY_CAR_MODELS } from "./holiday-car-models.js";
 
-export const VEHICLE_SPECS = Object.freeze({
+const baseVehicleSpecs = {
   // =========================================================================
   // EVERYDAY / ECONOMY / SEDANS (Common)
   // =========================================================================
@@ -2410,8 +2411,25 @@ export const VEHICLE_SPECS = Object.freeze({
     palettes: [null, "#18a8c8", "#7c3aed", "#f2b705", "#2fa84f", "#e8452c", "#2456c8", "#f06414", "#12b5a5"],
   },
 
-});
+};
 
+// Editions are real model IDs, never ordinary dealer or traffic stock. The
+// donor handling stays comparable (the wagon is a modest new classic).
+const holidaySpecs=Object.fromEntries(Object.values(HOLIDAY_CAR_MODELS).map(model=>{
+  const donor=baseVehicleSpecs[model.donor];
+  const wagon=model.id==="xmas-santas-getaway";
+  const lowrider=model.id==="xmas-mistletoe-lowrider";
+  return [model.id,Object.freeze({...donor,
+    ...(wagon?{category:"classic",maxSpeed:22,reverseMax:-7.6,accel:12.4,brakeDecel:26,
+      turnRate:2.2,mass:1.56,maxHp:820,npcMaxHp:465,trafficCruiseSpeed:9,
+      suspension:{rollGain:.17,pitchGain:.105,stiffness:36,damping:8.8,bounceGain:1.08}}:{}),
+    id:model.id,name:model.name,length:model.length,width:model.width,height:model.height,
+    // Larger collector shells must not squeeze through smaller collision circles.
+    radius:wagon?1.82:lowrider?1.82:donor.radius,price:null,
+    acquisition:"premium",rarityWeight:0,pools:[],palettes:[model.color],
+  })];
+}));
+export const VEHICLE_SPECS=Object.freeze({...baseVehicleSpecs,...holidaySpecs});
 export const VEHICLE_IDS = Object.freeze(Object.keys(VEHICLE_SPECS));
 
 export function isPremiumVehicle(id) {

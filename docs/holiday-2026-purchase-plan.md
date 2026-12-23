@@ -2,6 +2,12 @@
 
 Status: **design only**, based on dev at `fe71771`. The public showroom already displays seven actual assets. No transaction routes, item prices, live payments, dates, NPC behavior or gameplay have been changed by this plan. The three festive house prototypes are deliberately excluded; no seasonal deed or garage-capacity effect. Keep `main` and live deployment separate from dev.
 
+## Implementation decisions (2026-12-22, supersede earlier proposal below)
+
+The owner requested an impulse-friendly storefront and asked us to wait on the ongoing dating refactor. **Cars only, HEAT only**: Santa’s Getaway 500, Mistletoe Lowrider 800, Skyline Arctic 1,200, Countash Noël 2,800 HEAT. No cash cost, no dealership proximity or active game session, no extra garage purchase needed. Price and Buy are on the card; normal sign-in, confirmation, verified balance and authenticated durable account are necessary, not optional steps to be bypassed. The current wallet/pack prices and refund policy are unchanged. Four collector cars are account-bound and use existing comparable handling; no new transfer/cash resale or HEAT conversion. No paid dress implementation until the dating refactor is ready. The dress cards remain previews.
+
+Purchases deliver to an available normal Vice Key garage when possible; if all spaces are reserved, the owner still receives their unique stored vehicle in a pending-delivery state (no reserved slot and no drive/upgrade until assigned). A later free garage assignment from the showroom or garage UI claims the same car, without another debit. Ownership/claim survives the sale end; the limited window ends exclusively at 2027-01-01 00:00 UTC. No dev-only or room requirement. Do not implement the older cash/dual-price or block-on-full suggestions below. Pricing uses a single seasonal offer catalog exposed to the storefront/economy dashboard. Only the owner deploys production; no live Stripe calls in tests.
+
 ## Product decisions I recommend
 
 - Limited **purchase window**, not a limited ownership window. Once legitimately bought, use the item in January, next Christmas, and future seasons. Never delete paid assets when disabling the promotion. Do not reuse a 2026 ID for a 2027 recolor.

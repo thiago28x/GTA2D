@@ -4,13 +4,13 @@ import * as THREE from "three";
 // optical surfaces also handle the shop's colour selector and Lights switch.
 export function addSignature(shape,p,o,styles,plate,tools) {
   const {body,paint,trim,accent,rubber,glass,chrome,tail,nose,deck,side,section,breadth,glassStart,glassEnd}=shape;
-  const {add,ink,color,trimLine,surface,polygon,steps}=tools;
+  const {add,ink,color,trimLine,surface,polygon,steps,road=false}=tools;
   const sides=[-1,1], sockets=[], shutters=[];
   const lamp=(on,off,rear=false)=>{
     const m=ink(on);sockets.push({m,on,off,rear});return m;
   };
   const beam=lamp(styles.lens,"#7b90a3"), tailLight=lamp("#ff2a39","#8e192a",true), hot=lamp("#ff7666","#bc3742",true);
-  const amber=ink("#ffa436"), ruby=color("#ae1127",{metalness:.31,roughness:.32});
+  const amber=ink("#ffa436"), reverse=road?ink("#929da6"):null, ruby=color("#ae1127",{metalness:.31,roughness:.32});
   const optic=color("#647b90",{metalness:.48,roughness:.23}), darkGlass=color("#151e28",{roughness:.2,metalness:.24});
   const black=ink("#080c13"),silver=ink("#b5c4cc");
   const box=(m,w,h,d,x,y,z,parent=body)=>add(parent,new THREE.BoxGeometry(w,h,d),m,[x,y,z]);
@@ -38,15 +38,15 @@ export function addSignature(shape,p,o,styles,plate,tools) {
     const g=new THREE.Group();g.position.set(...pos);g.rotation.order="YZX";
     g.rotation.y=dir>0?0:Math.PI;g.rotation.z=tilt;parent.add(g);
     const disc=(m,w,h,depth,dy=0,dz=0)=>{
-      const disc=add(g,new THREE.CircleGeometry(1,26),m,[depth,dy,dz]);
+      const disc=add(g,new THREE.CircleGeometry(1,road?12:26),m,[depth,dy,dz]);
       disc.scale.set(w,h,1);disc.rotation.y=Math.PI/2;return disc;
     };
     const ring=(m,w,h,depth,t=.008)=>{
-      const r=add(g,new THREE.TorusGeometry(w,t,6,30),m,[depth,0,0]);
+      const r=add(g,new THREE.TorusGeometry(w,t,road?4:6,road?12:30),m,[depth,0,0]);
       r.rotation.y=Math.PI/2;r.scale.y=h/w;return r;
     };
     const mount=(m,w,h,deep)=>{
-      const shell=add(g,new THREE.SphereGeometry(1,20,12),m,[-deep*.32,0,0]);
+      const shell=add(g,new THREE.SphereGeometry(1,road?10:20,road?6:12),m,[-deep*.32,0,0]);
       shell.scale.set(deep,h,w);return shell;
     };
     return {g,ring,disc,mount};
@@ -61,7 +61,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
     const unit=pod(face(-1,u,y,.045),0,-1);
     unit.disc(black,r,r,0);unit.ring(chrome,r,r,.003,.009);
     unit.ring(trim,r*.77,r*.77,.005,.007);
-    const pipe=add(body,new THREE.CylinderGeometry(r+.005,r+.005,.109,20,1,true),chrome,[tail+.003,y,u*breadth(tail)]);
+    const pipe=add(body,new THREE.CylinderGeometry(r+.005,r+.005,.109,road?10:20,1,true),chrome,[tail+.003,y,u*breadth(tail)]);
     pipe.rotation.z=Math.PI/2;
   }
   function flip(s,x,z,w,h,count){
@@ -81,6 +81,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
     const z0=z/breadth(x),dw=w/2/breadth(x);
     const frame=[[x-.115,z0-dw],[x+.123,z0-dw],[x+.123,z0+dw],[x-.115,z0+dw]];
     trimLine(hatch,trim,frame.map(([xx,zz])=>{const [a,b,c]=deck(xx,s*zz,.012);return[a-x,b-y,c-s*z];}),.006,true);
+    g.userData.animatedVisibility=hatch.userData.animatedVisibility=true;
     shutters.push([g,hatch]);
   }
   const bumper=(dir,m,y,depth=.029)=>stripe(dir,m,-.975,.975,y,depth,.025);
@@ -192,7 +193,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           lamp.disc(u>.5?darkGlass:optic,r*.36,r*.36,.021);
         }
         panel(-1,trim,.337*s,.648*s,.321,.387,.013);
-        panel(-1,chrome,.349*s,.464*s,.332,.376,.025);
+        panel(-1,reverse??chrome,.349*s,.464*s,.332,.376,.025);
         panel(-1,amber,.47*s,.633*s,.333,.376,.025);
         stripe(-1,ruby,.778*s,.933*s,.304,.013);
       }
@@ -351,6 +352,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
         sideLine(s,amber,[[1.47,.349],[1.59,.34]],.013);
         sideLine(s,ruby,[[-1.64,.488],[-1.51,.502]],.017);
         for(const u of [.405,.63,.855])rearRing(s*u);
+        if(road)panel(-1,reverse,s*.18,s*.28,.24,.278,.025);
         panel(-1,rubber,s*.333,s*.79,.192,.296,.019);
         tube(.474*s,.225,.038);tube(.607*s,.225,.038);
         sideLine(s,trim,[[-.669,.214],[-.618,.264],[.585,.217],[.74,.232]],.019,.028);
@@ -552,7 +554,7 @@ export function addSignature(shape,p,o,styles,plate,tools) {
           light.disc(ruby,.035,.035,.022);
           light.disc(hot,.02,.02,.024);
         }
-        panel(-1,chrome,s*.384,s*.435,.24,.391,.079);
+        panel(-1,reverse??chrome,s*.384,s*.435,.24,.391,.079);
         tube(.67*s,.19,.032);
       }
       panel(1,accent,-.081,.081,.459,.509,.051);
@@ -567,7 +569,8 @@ export function addSignature(shape,p,o,styles,plate,tools) {
   const mount=add(body,new THREE.PlaneGeometry(.352,.139),plateMaterial,[plateX,p.plate,0]);
   mount.rotation.y=-Math.PI/2;
   box(trim,.021,.16,.375,plateX+.016,p.plate,0);
-  return (enabled, braking=false)=>{
+  return (enabled, braking=false,signals=null)=>{
+    if(road&&signals){amber.color.set(signals.blink?"#ffe2a4":"#ffa436");reverse?.color.set(signals.reverse?"#fff7e0":"#929da6");}
     for(const {m,on,off,rear} of sockets)m.color.set(enabled || (rear && braking) ? on : off);
     for(const [raised,closed] of shutters){raised.visible=enabled;closed.visible=!enabled;}
   };

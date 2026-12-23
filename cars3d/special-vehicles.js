@@ -6,6 +6,8 @@ import { createPixelMaterial, createWheelTexture, shadeHex } from "./textures.js
 import { BARGE_3500, buildBarge3500 } from "./archetypes/barge-3500.js";
 import { VIRTUE_SIGNAL, buildVirtueSignal } from "./archetypes/virtue-signal.js";
 import { MOONLIGHT } from "../shared/moonlight.js";
+import { HOLIDAY_CAR_MODELS, isHolidayCar } from "../shared/holiday-car-models.js";
+import { buildHolidayRoadCar } from "./holiday-road-model.js";
 import { buildMoonlightRoadBody } from "./show-models/coachwork.js";
 import { SCREAMIN_CHICKEN, buildScreaminChicken } from "./archetypes/screamin-chicken.js";
 import { TOWN_BARGE, buildTownBarge } from "./archetypes/town-barge.js";
@@ -83,6 +85,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "mustang", name: "Pea-51 Mustank", label: "66. Pea-51 Mustank", length: 4.0, width: 4.3, height: 1.55, color: "#c9ced6" },
   { id: "bonanza", name: "Beachcraft Banana", label: "67. Beachcraft Banana", length: 3.7, width: 4.2, height: 1.45, color: "#f0e6d2" },
   ...Object.values(YACHTS).map(spec => ({ ...spec, label: spec.name })),
+  ...Object.values(HOLIDAY_CAR_MODELS),
 ];
 
 export const SPECIAL_VEHICLE_ORDER = SPECIAL_VEHICLE_CATALOG.map((v) => v.id);
@@ -2447,11 +2450,12 @@ const BUILDERS = {
 };
 
 export function isSpecialVehicle(id) {
-  return Object.prototype.hasOwnProperty.call(BUILDERS, id);
+  return isHolidayCar(id) || Object.prototype.hasOwnProperty.call(BUILDERS, id);
 }
 
 /** Same contract as buildCarFromSpec in builders.js. */
 export function buildSpecialVehicle(id, options = {}) {
+  if (isHolidayCar(id)) return buildHolidayRoadCar(id, options);
   const entry = SPECIAL_VEHICLE_CATALOG.find((v) => v.id === id) || SPECIAL_VEHICLE_CATALOG[0];
   const root = new THREE.Group();
   root.name = entry.name;

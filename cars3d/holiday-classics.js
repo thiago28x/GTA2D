@@ -1,4 +1,4 @@
-// Christmas in Vice '26. Collector coachwork only; no inventory or traffic registration.
+// Christmas in Vice '26. Collector coachwork; shared showroom and road detail levels.
 // Local +X is the nose. Rigid hand-built details share a few vertex-colour batches.
 import * as THREE from "three";
 import { buildShowCar, disposeShowMeshes } from "./show-models/coachwork.js";
@@ -14,7 +14,7 @@ const types = {
   paint: {roughness:.33,metalness:.22},
   glass: {roughness:.22,metalness:.30},
 };
-function workshop(parent) {
+function workshop(parent,road=false) {
   const batches=new Map(), pos=V(0,0,0), norm=V(0,0,0), m4=new THREE.Matrix4(), n3=new THREE.Matrix3();
   const col=new THREE.Color(), unit=V(1,1,1), yAxis=V(0,1,0);
   function add(geo,tone,kind="satin",at=[0,0,0],rotation=[0,0,0],scale=unit) {
@@ -38,24 +38,24 @@ function workshop(parent) {
     g.setIndex(indices);g.computeVertexNormals();add(g,tone,kind);
   }
   const box=(at,size,tone,kind,rot=[0,0,0])=>add(new THREE.BoxGeometry(...size),tone,kind,at,rot);
-  const orb=(at,size,tone,kind)=>add(new THREE.SphereGeometry(1,10,7),tone,kind,at,[0,0,0],V(...size));
+  const orb=(at,size,tone,kind)=>add(new THREE.SphereGeometry(1,road?6:10,road?4:7),tone,kind,at,[0,0,0],V(...size));
   function rod(a,b,r,tone,kind,r2=r) {
     const A=V(...a),B=V(...b),u=B.clone().sub(A),q=new THREE.Quaternion().setFromUnitVectors(yAxis,u.clone().normalize());
-    add(new THREE.CylinderGeometry(r2,r,u.length(),7),tone,kind,A.add(B).multiplyScalar(.5).toArray(),q);
+    add(new THREE.CylinderGeometry(r2,r,u.length(),road?5:7),tone,kind,A.add(B).multiplyScalar(.5).toArray(),q);
   }
   const line=(points,r,tone,kind)=>points.slice(1).forEach((p,i)=>rod(points[i],p,r,tone,kind));
-  const ring=(at,r,t,tone,kind,rot=[0,0,0])=>add(new THREE.TorusGeometry(r,t,5,28),tone,kind,at,rot);
+  const ring=(at,r,t,tone,kind,rot=[0,0,0])=>add(new THREE.TorusGeometry(r,t,road?3:5,road?12:28),tone,kind,at,rot);
   function bake(name) {
     const group=new THREE.Group();group.name=name;
     for(const [kind,b] of batches) {
       const g=new THREE.BufferGeometry();
       for(const [k,arr] of [["position",b.p],["normal",b.n],["color",b.c]])g.setAttribute(k,new THREE.Float32BufferAttribute(arr,3));
       g.setIndex(b.idx);g.computeBoundingSphere();
-      const mat=kind==="lit"?new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}):
+      const mat=kind.startsWith("lit")?new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}):
         new THREE.MeshStandardMaterial({...types[kind],side:THREE.DoubleSide,vertexColors:true});
-      const mesh=new THREE.Mesh(g,mat);mesh.castShadow=kind!=="lit";mesh.receiveShadow=true;mesh.name=name+" / "+kind;group.add(mesh);
+      const mesh=new THREE.Mesh(g,mat);mesh.castShadow=!kind.startsWith("lit");mesh.receiveShadow=true;mesh.name=name+" / "+kind;group.add(mesh);
     }
-    parent.add(group);
+    parent.add(group);return group;
   }
   return {add,poly,box,orb,rod,line,ring,bake};
 }
@@ -101,12 +101,12 @@ function coachLines(c,_style,_accent,_num,panel) {
   }
 }
 
-function lowrider() {
+function lowrider(road=false) {
   const car=buildShowCar("lowrider",{options:{...options,rim:"wire",tires:"white"},number:"26"},
     {paint:"#10604a",accent:"#ddc487",rim:"#d2a65d",glass:"#213b3e",lens:"#ffdfad",finish},
-    coachLines,plate("MSTL-26"));
-  car.group.name="Mistletoe Lowrider";car.lights(true);
-  const k=workshop(car.bodyGroup),gold="#c99f58",light="#ead49a",jade="#297357",ink="#104539";
+    coachLines,plate("MSTL-26"),{road});
+  car.group.name="Mistletoe Lowrider";car.lights(!road);
+  const k=workshop(car.bodyGroup,road),gold="#c99f58",light="#ead49a",jade="#297357",ink="#104539";
   // Extended Continental kit: half-moon covered spare, stamped ribs and gold centre medallion.
   for(const s of [-1,1]){
     const edge=[[-2.015,.241,s*.657],[-2.16,.24,s*.621],[-2.281,.252,s*.479],[-2.33,.261,s*.24],[-2.34,.263,0]];
@@ -118,9 +118,9 @@ function lowrider() {
     k.rod([-2.32,.33,s*.44],[-2.32,.33,s*.22],.031,light,"metal");
   }
   const spare=[-2.21,.50,0];
-  k.add(new THREE.CylinderGeometry(.279,.279,.15,36),"#163d32","paint",spare,[0,0,Math.PI/2]);
+  k.add(new THREE.CylinderGeometry(.279,.279,.15,road?16:36),"#163d32","paint",spare,[0,0,Math.PI/2]);
   k.ring([-2.29,.5,0],.267,.015,gold,"metal",[0,Math.PI/2,0]);
-  k.add(new THREE.CylinderGeometry(.246,.246,.014,36),"#eee1c1","paint",[-2.293,.50,0],[0,0,Math.PI/2]);
+  k.add(new THREE.CylinderGeometry(.246,.246,.014,road?16:36),"#eee1c1","paint",[-2.293,.50,0],[0,0,Math.PI/2]);
   for(const r of [.206,.227])k.ring([-2.305,.50,0],r,.0038,gold,"metal",[0,Math.PI/2,0]);
   const leaf=(root,tip,width,s)=>{
     const [x,y,z]=root,[tx,ty,tz]=tip,m=[M(x,tx,.52),M(y,ty,.52),M(z,tz,.52)],n=V(0,-(tz-z),ty-y).normalize().multiplyScalar(width);
@@ -151,9 +151,9 @@ function lowrider() {
 }
 
 // Santa's Getaway: bespoke 1950s long-roof woodie; not a sedan with boxes on top.
-function getaway() {
+function getaway(road=false) {
   const group=new THREE.Group();group.name="Santa’s Getaway";const body=new THREE.Group();group.add(body);
-  const k=workshop(body),cran="#9b3441",red="#762b36",ivory="#f0dfb6",brass="#bfa36e",brt="#dcd9bb",dark="#28353a";
+  const k=workshop(body,road),cran="#9b3441",red="#762b36",ivory="#f0dfb6",brass="#bfa36e",brt="#dcd9bb",dark="#28353a";
   const maple="#d19c61",wood="#98552e",seal="#4c3428",glass="#294351";
   const stations=[[-2.04,.65,.72],[-1.96,.74,.78],[-1.70,.78,.795],[-.88,.80,.787],[.35,.792,.78],[.79,.797,.83],[1.18,.792,.855],[1.68,.77,.824],[1.94,.70,.724],[2.01,.61,.64]];
   const sample=x=>{
@@ -164,7 +164,7 @@ function getaway() {
   const axles=[[-1.29,.285],[1.21,.285]];
   function base(x){let h=.194;for(const[a,r] of axles){const dx=x-a,R=r+.04;if(Math.abs(dx)<=R)h=Math.max(h,r+Math.sqrt(Math.max(0,R*R-dx*dx)));}return h;}
   function side(x,y,s,offset=0){return [x,y,s*(sample(x)[0]-.03*Math.max(0,(.38-y)/.19)+offset)];}
-  const xs=[...new Set([...stations.map(s=>s[0]),...axles.flatMap(([a,r])=>Array.from({length:19},(_,i)=>a+(r+.04)*Math.cos(i*Math.PI/18)))])].sort((a,b)=>a-b);
+  const xs=[...new Set([...stations.map(s=>s[0]),...axles.flatMap(([a,r])=>Array.from({length:road?11:19},(_,i)=>a+(r+.04)*Math.cos(i*Math.PI/(road?10:18))))])].sort((a,b)=>a-b);
   for(let i=1;i<xs.length;i++) {
     const a=xs[i-1],b=xs[i],[wa,ha]=sample(a),[wb,hb]=sample(b);
     for(const s of [-1,1]){
@@ -176,7 +176,7 @@ function getaway() {
     }
   }
   for(const s of [-1,1])for(const [x,r] of axles) {
-    const pts=Array.from({length:21},(_,i)=>{const a=Math.PI*i/20;return side(x+(r+.044)*Math.cos(a),r+(r+.044)*Math.sin(a),s,.006)});
+    const pts=Array.from({length:road?11:21},(_,i)=>{const a=Math.PI*i/(road?10:20);return side(x+(r+.044)*Math.cos(a),r+(r+.044)*Math.sin(a),s,.006)});
     k.line(pts,.012,brt,"metal");
   }
   k.box([0,.218,0],[3.99,.075,1.22],dark,"satin");
@@ -203,7 +203,7 @@ function getaway() {
     // Matched ash frames, split mahogany door panels, expressed corner fasteners.
     for(const [a,b] of [[-1.94,-1.34],[-1.31,-.66],[-.63,.52]]){
       const ylo=x=>Math.max(.37,base(x)+.02);
-      const X=Array.from({length:11},(_,i)=>M(a,b,i/10));
+      const X=Array.from({length:road?6:11},(_,i)=>M(a,b,i/(road?5:10)));
       const band=(x,y,o)=>side(x,y,s,o);
       for(let i=1;i<X.length;i++){
         const x=X[i-1],q=X[i];
@@ -237,11 +237,11 @@ function getaway() {
       const x=r>.1?1.965:2.09;
       k.orb([x-.031,y,s*z],[r*.88,r*1.15,r*1.18],cran,"paint");
       k.ring([x+.038,y,s*z],r,.014,brt,"metal",[0,Math.PI/2,0]);
-      k.orb([x+.042,y,s*z],[.026,r*.91,r*.91],tone,"lit");
+      k.orb([x+.042,y,s*z],[.026,r*.91,r*.91],tone,r>.1?"lit-front":"lit-indicator");
       for(const f of [-.5,0,.5])k.rod([x+.069,y-r*.54,s*z+f*r],[x+.069,y+r*.54,s*z+f*r],.0026,"#d7c296","metal");
     }
     k.orb([-2.048,.614,s*.58],[.035,.092,.052],brt,"metal");
-    k.orb([-2.08,.615,s*.58],[.022,.076,.038],"#e65a45","lit");
+    k.orb([-2.08,.615,s*.58],[.022,.076,.038],"#e65a45","lit-rear");
 
     k.rod([-.25,1.303,s*.45],[-1.54,1.303,s*.45],.019,brt,"metal");
   }
@@ -256,6 +256,7 @@ function getaway() {
   for(const y of [.444,.533,.588])k.rod([-2.076,y,-.455],[-2.076,y,.455],.003,"#b67947","satin");
   k.box([-2.090,.679,0],[.035,.022,.133],brt,"metal");
   for(const z of [-.323,.323])k.box([-2.087,.389,z],[.028,.056,.043],brt,"metal");
+  if(road)for(const z of [-.44,.44])k.box([-2.094,.385,z],[.012,.046,.066],"#e4e6da","lit-reverse");
   // Two stained-oak luggage slats and a tied-down nursery fir, not floating scenery.
   for(const x of [-1.50,-.82,-.17]){
     for(const s of [-1,1])k.box([x,1.329,s*.415],[.062,.098,.053],dark,"satin");
@@ -269,7 +270,7 @@ function getaway() {
   k.rod([-1.795,treeY(-1.795),0],[-.123,treeY(-.123),0],.048,"#775138","satin",.012);
   const greens=["#24513e","#356449","#3c7052","#2e5946","#386b4d"];
   for(let layer=0;layer<7;layer++){
-    const base=-1.52+layer*.192,r=.309-layer*.038,len=.48-layer*.04,n=11;
+    const base=-1.52+layer*.192,r=.309-layer*.038,len=.48-layer*.04,n=road?8:11;
     const polar=(x,rad,a)=>[x,treeY(x)+rad*.81*Math.cos(a),rad*Math.sin(a)];
     for(let j=0;j<n;j++){
       const a=(j+.41*(layer%2))*TAU/n,d=TAU/n,tip=polar(base+len,.008,a), mid=base+.15;
@@ -291,13 +292,19 @@ function getaway() {
     k.line([[.85,.868,s*.107],[1.2,.892,s*.107],[1.59,.866,s*.077],[1.83,.783,s*.044]],.008,ivory,"paint");
     k.line([[1.74,.827,0],[1.68,.903,s*.073],[1.63,.919,s*.100]],.013,brass,"metal");
   }
-  k.bake("Woodie coachwork, fir and hitching hardware");
+  const coach=k.bake("Woodie coachwork, fir and hitching hardware");
+  const frontLamp=coach.children.find(m=>m.name.endsWith("/ lit-front"))?.material;
+  const rearLamp=coach.children.find(m=>m.name.endsWith("/ lit-rear"))?.material;
+  const indicatorLamp=coach.children.find(m=>m.name.endsWith("/ lit-indicator"))?.material;
+  const reverseLamp=coach.children.find(m=>m.name.endsWith("/ lit-reverse"))?.material;
+  function lights(on,brake=false,signals=null){frontLamp?.color.setScalar(on?1:.46);rearLamp?.color.setScalar(brake||signals?.blink?1.5:on?1:.40);indicatorLamp?.color.setScalar(signals?.blink?1.65:on?1:.46);reverseLamp?.color.setScalar(signals?.reverse?1.7:.45);}
+  lights(!road);
   // Period moon caps, a cream sidewall and a stamped red centre rather than a modern cast rim.
   const wheels=[];
   for(const [x,r] of axles)for(const side of [-1,1]){
     const wheel=new THREE.Group();wheel.name="Whitewall with dog-dish cap";
     wheel.position.set(x,r,side*(sample(x)[0]-.081));group.add(wheel);wheels.push(wheel);
-    const w=workshop(wheel),hub=(R,depth,z,tone,kind)=>w.add(new THREE.CylinderGeometry(R,R,depth,24),tone,kind,[0,0,z*side],[Math.PI/2,0,0]);
+    const w=workshop(wheel,road),hub=(R,depth,z,tone,kind)=>w.add(new THREE.CylinderGeometry(R,R,depth,road?12:24),tone,kind,[0,0,z*side],[Math.PI/2,0,0]);
     hub(r-.006,.17,0,"#1b2328","satin"); w.ring([0,0,.072*side],r-.023,.021,"#20282c","satin");
     hub(r-.031,.010,.090,"#e5d8ba","satin");
     hub(.175,.012,.097,red,"paint");w.ring([0,0,.103*side],.160,.010,brt,"metal");
@@ -305,11 +312,11 @@ function getaway() {
     w.ring([0,0,.134*side],.051,.004,brass,"metal");hub(.034,.008,.141,cran,"paint");
     w.bake("Stamped cap and ivory sidewall");
   }
-  return {group,bodyGroup:body,wheels,length:4.34,width:1.76,dispose:()=>disposeShowMeshes(group)};
+  return {group,bodyGroup:body,wheels,lights,length:4.34,width:1.76,dispose:()=>disposeShowMeshes(group)};
 }
 
-export function buildHolidayClassic(id) {
-  if(id==="xmas-mistletoe-lowrider")return lowrider();
-  if(id==="xmas-santas-getaway")return getaway();
+export function buildHolidayClassic(id,{road=false}={}) {
+  if(id==="xmas-mistletoe-lowrider")return lowrider(road);
+  if(id==="xmas-santas-getaway")return getaway(road);
   return null;
 }

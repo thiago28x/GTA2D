@@ -578,7 +578,7 @@ export async function createGameServer(overrides = {}) {
       };
     },
   });
-  const shopRoutes = createShopRoutes({auth,store,readMap});
+  const shopRoutes = createShopRoutes({auth,store,readMap,seasonalClock:overrides.seasonalClock});
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
   const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
     const roomId=sockets.get(playerId)?.roomId;

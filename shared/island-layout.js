@@ -15,6 +15,7 @@ import {
   getSouthRoadZ,
   isOnLandOrBridge,
 } from "./island-math.js";
+import { isHolidayCar } from "./holiday-car-models.js";
 import { getVehicleSpec, pickWeightedVehicle, rollVehiclePaletteColor } from "./vehicle-catalog.js";
 import {
   getEffectiveParkingSpots,
@@ -1162,6 +1163,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       if (!entry.assetType?.startsWith("car:")) continue;
       if (ground && !ground.isCarAllowed(entry.id)) continue;
       const modelId = entry.assetType.slice("car:".length);
+      if (isHolidayCar(modelId)) continue; // Seasonal editions require an owned vehicle row.
       const x = Number(entry.pos?.[0]) || 0;
       const z = Number(entry.pos?.[2]) || 0;
       const heading = Number(entry.rotY) || 0;

@@ -73,3 +73,10 @@ Migration 013 runs on server startup. It separates live and test purchases using
 - [ ] Review forgiven Heat and repeat reversals before changing the forgiving refund policy. Track affected orders, total unrecovered Heat and repeat accounts. Preserve existing unlocks under the current policy.
 - [ ] Reconcile unclassified historical orders with provider records where available. Keep unknown reversal amounts explicit until verified.
 - [ ] Before adding another item category, test its server-side entitlement check and cross-car compatibility. Decide whether ownership is permanent or quantity-based before using the existing purchase endpoint.
+
+
+## Christmas ’26 collector cars
+
+The seasonal showroom uses separate HEAT-only offers rather than the generic aftermarket unlock endpoint. Price, sale cutoff and availability come from the authoritative seasonal catalog. A car purchase is one debit and one durable owned vehicle per account/SKU, with a receipt. It needs no cash or active game room; if all compatible garages are occupied, the car stays owned pending free assignment. Claim from the showroom or Vice Key garage. Existing wallet packs and verified Stripe workflow are unchanged; a top-up is not a car purchase and never automatically buys a car. Purchase expiration does not end ownership. No resale, transfer or automatic cash refund. See [the seasonal purchase plan](holiday-2026-purchase-plan.md).
+
+For local dev playtesting, Admin → Create test user → Play as supports seasonal test purchases with granted test HEAT. This path never initiates Stripe checkout or touches a profile with live, unclassified, pending or reversed payment activity. Normal signed-in accounts can purchase directly on production after deployment. Admin → Economy shows the real sold count, HEAT spent and pending garage delivery count per seasonal SKU; pack receipts remain separate.

@@ -6,6 +6,7 @@ import { getLampSpots } from "../shared/road-furniture.js";
 import { getPierLampSpots } from "./pier.js";
 import { viceKeyLandmarkLights } from "../shared/vice-key-landmark-lights.js";
 import { isPoliceVehicle } from "../shared/vehicle-catalog.js";
+import { isHolidayCar } from "../shared/holiday-car-models.js";
 import { createPoliceSirenRig } from "./police-siren-lights.js";
 
 // =====================================================================
@@ -31,6 +32,17 @@ const STREET_BULB_COLOR = new THREE.Color("#f0b878");
 const HEADLIGHT_COLOR = new THREE.Color("#ffdca8");
 const BRAKE_COLOR = new THREE.Color("#ff2a1a");
 const INDICATOR_COLOR = new THREE.Color("#ffaa22");
+
+// Actual collector fascia locations in +Z-forward gameplay coordinates.
+// Their meshes already contain lamps/reflectors; adding the rectangular
+// traffic-car bulbs outside these sculpted shells looks like floating boxes.
+const HOLIDAY_LAMP_ANCHORS = {
+  "xmas-countash-noel": [.516,.54,1.49,.52,-1.76],
+  "xmas-skyline-arctic": [.45,.506,1.81,.554,-1.82],
+  "xmas-mistletoe-lowrider": [.54,.486,2.04,.491,-2.10],
+  "xmas-santas-getaway": [.586,.656,2.01,.615,-2.08],
+};
+
 
 // Custom light rig specs for two-wheeled bikes (coordinates in vehicle.group
 // space: +Z forward, +Y up, X left/right — matching special-vehicles.js after
@@ -581,12 +593,13 @@ export class NightLighting {
     });
 
     const truck = TRUCK_LAMPS[vehicle.carId];
-    const [lampX, frontY, frontZ, rearY, rearZ] = truck ?? [halfW * 0.62, 0.48, halfD + 0.01, 0.5, -halfD - 0.01];
+    const holidayLamps=HOLIDAY_LAMP_ANCHORS[vehicle.carId];
+    const [lampX, frontY, frontZ, rearY, rearZ] = holidayLamps ?? truck ?? [halfW * 0.62, 0.48, halfD + 0.01, 0.5, -halfD - 0.01];
     const signalX = truck ? lampX - 0.23 : halfW * 0.92;
     const fusca = vehicle.carId === "classicBeetle";
     if (vehicle.carId === "elCamino") {
       addElCaminoLamps(bodyRig, { lensMat, brakeMat, reverseMat, indicatorMat });
-    } else {
+    } else if (!holidayLamps) {
       const lensGeo = fusca
         ? new THREE.CircleGeometry(0.091, 10).rotateX(-0.49)
         : new THREE.BoxGeometry(0.3, 0.15, 0.07);
@@ -727,8 +740,10 @@ export class NightLighting {
     // Cars with their own road-model lenses keep them even outside the
     // high-detail ring; only use the generic boxes when no built-in set exists.
     const builtInLenses = Boolean(closeup || vehicle.modelLights);
+    const blink = indicating && Math.sin(this.time * Math.PI * 2 * 1.5) > 0 ? 1 : 0;
     if (vehicle.modelLights) vehicle.modelLights(
-      !exploded && engineOn && headlightFactor > 0.12, !exploded && brake > 0.16);
+      !exploded && engineOn && headlightFactor > 0.12, !exploded && brake > 0.16,
+      isHolidayCar(vehicle.carId)?{blink:!!blink&&!exploded,reverse:reversing&&engineOn&&!exploded}:undefined);
     if (entry.closeup !== builtInLenses) {
       entry.closeup = builtInLenses;
       const lampParent = entry.bodyRig || entry.rig;
@@ -754,7 +769,6 @@ export class NightLighting {
       ? Math.min(0.45, tailBase * 0.3)
       : Math.min(0.85, tailBase * 0.22 + brake * 0.62);
     entry.reverseMat.emissiveIntensity = reversing && engineOn ? 2.6 : 0;
-    const blink = indicating && Math.sin(this.time * Math.PI * 2 * 1.5) > 0 ? 1 : 0;
     entry.indicatorMat.emissiveIntensity = blink * (0.4 + headlightFactor * 2.4);
   }
 

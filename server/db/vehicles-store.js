@@ -302,6 +302,7 @@ export const pgVehicleMethods = {
         SELECT * FROM owned_vehicles WHERE id = ${vehicleId}::uuid AND owner_player_id = ${playerId} FOR UPDATE
       `;
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
 
       let prepared;
       if (build) {
@@ -376,6 +377,7 @@ export const pgVehicleMethods = {
         };
       }
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
       if (Number(player.money) < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
       const nextMoney = Number(player.money) - cost;
@@ -419,6 +421,7 @@ export const pgVehicleMethods = {
         SELECT * FROM owned_vehicles WHERE id = ${vehicleId}::uuid AND owner_player_id = ${playerId} FOR UPDATE
       `;
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
       if (vehicle.garage_id && vehicle.garage_id !== garageId) {
         return { ok: false, error: "WRONG_GARAGE", storedGarageId: vehicle.garage_id };
       }
@@ -475,6 +478,7 @@ export const pgVehicleMethods = {
         SELECT * FROM owned_vehicles WHERE id = ${vehicleId}::uuid AND owner_player_id = ${playerId} FOR UPDATE
       `;
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
       if (
         vehicle.status !== "active" ||
         vehicle.active_session_id !== connectionId ||
