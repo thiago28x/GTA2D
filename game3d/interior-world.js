@@ -193,14 +193,14 @@ export class InteriorWorld {
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
-    this.people = new InteriorPeople(this.group, cast);
+    this.people = new InteriorPeople(this.group, cast, type);
     this.cashRain = isBarInterior(type) ? new CashRainFX(this.group) : null;
     this.group.visible = true;
     this.tick(0);
   }
 
   hide() {
-    this.people?.setDateScene(null);
+    this.people?.stopServing();
     this.group.visible = false;
     this.type = null;
     this.atmosphere = null;

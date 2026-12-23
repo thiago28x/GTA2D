@@ -173,6 +173,15 @@ export class DateSceneVisual {
     return true;
   }
 
+  stopActorService(entry) {
+    if(!entry.dateServing)return;
+    const a=entry.actor,g=entry.built.group;
+    g.position.set(a.x,.12,a.z);g.rotation.y=a.heading;
+    if(this.tray)this.tray.visible=false;
+    if(entry.prop)entry.prop.visible=true;
+    entry.dateServing=false;entry.lastServiceElapsed=null;
+  }
+
   actorService(entry,time) {
     const scene=this.scene;
     const service=scene?.service;
@@ -181,13 +190,7 @@ export class DateSceneVisual {
     const returnAt=(service?.outward?.ms??0)+1050;
     const total=returnAt+(service?.returning?.ms??520);
     if(!active || elapsed<0 || elapsed>total){
-      if(entry.dateServing){
-        const a=entry.actor,g=entry.built.group;
-        g.position.set(a.x,.12,a.z);g.rotation.y=a.heading;
-        if(this.tray)this.tray.visible=false;
-        if(entry.prop)entry.prop.visible=true;
-        entry.dateServing=false;entry.lastServiceElapsed=null;
-      }
+      this.stopActorService(entry);
       return false;
     }
     entry.dateServing=true;
@@ -216,7 +219,7 @@ export class DateSceneVisual {
     if(!this.tray){
       this.tray=new THREE.Group();
       block(this.tray,.38,.034,.25,0,.022,.05,0x774b3a);
-      for(const x of [-.105,.105]) {
+      for(const x of scene.singleServe?[0]:[-.105,.105]) {
         const cup=makeDateServing(scene.kind);
         cup.position.set(x,.043,.08);cup.scale.setScalar(.78);this.tray.add(cup);
       }

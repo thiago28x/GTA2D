@@ -6,6 +6,7 @@ import { createNameTag } from "./nametag.js";
 import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from "./date-scene.js";
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
+import {AmbientInteriorService} from "./ambient-interior-service.js";
 
 function handProp(built, routine, serving) {
   if(serving){
@@ -31,11 +32,12 @@ function handProp(built, routine, serving) {
 }
 
 export class InteriorPeople {
-  constructor(parent, cast) {
+  constructor(parent, cast, type) {
     this.cast = cast;
     this.parent=parent;
     this.actors = cast.map(actor => this.makeActor(actor));
     this.dateScene=new DateSceneVisual(parent);
+    this.ambientService=new AmbientInteriorService(parent,type,cast);
   }
 
   makeActor(actor){
@@ -112,7 +114,14 @@ export class InteriorPeople {
     return reacting;
   }
 
-  setDateScene(scene) {this.dateScene.set(scene,performance.now()/1000);}
+  setDateScene(scene) {
+    if(scene)this.ambientService.clear(this.time??0);
+    this.dateScene.set(scene,performance.now()/1000);
+  }
+  stopServing(){
+    this.ambientService.clear(this.time??0);
+    this.dateScene.clear();
+  }
   playCompanionEmote(id,clip,delay=0) {
     const entry=this.actors.find(a=>a.actor.companion && a.actor.id===id);
     if(entry)entry.socialEmote=companionEmote(clip,this.time??0,delay);
@@ -125,10 +134,13 @@ export class InteriorPeople {
     // frame delta. Returning from a hidden tab must not replay old service.
     const dateTime=performance.now()/1000;
     this.dateScene.tick(dateTime,player);
+    const ambientHost=this.ambientService.tick(time,dt,player,this.actors,Boolean(this.dateScene.scene));
     this.actors.forEach((entry,i) => {
       const {actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving}=entry;
-      if(this.dateScene.actorService(entry,dateTime))return;
-      const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
+      if(entry===ambientHost || this.dateScene.actorService(entry,dateTime))return;
+      const motion=routinePose(actor,time,i,time < speakingUntil);
+      const {seated,routine,beat,turn,responding}=motion;
+      this.ambientService.guestGrip(entry,motion);
       const p = built.parts;
       let seatWeight=1,standingWeight=0;
       if(entry.seatMove){
@@ -241,7 +253,7 @@ export class InteriorPeople {
   }
 
   dispose() {
-    this.dateScene.clear();
+    this.stopServing();
     for (const {built,prop,tag} of this.actors) {
       tag?.userData.dispose();
       tag?.removeFromParent();

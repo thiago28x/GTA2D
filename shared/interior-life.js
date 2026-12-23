@@ -99,7 +99,7 @@ function character(presetId) {
 }
 
 function residentServing(type,routine) {
-  if(routine==="eat")return type==="donut"?"donut":"meal";
+  if(routine==="eat")return type==="donut"?"donut":type==="fishBar"?"fish":"meal";
   if(routine==="sip")return ({diner:"coffee",donut:"coffee",tikiBar:"rum",gatorGals:"shake"})[type]??"beer";
   return undefined;
 }
