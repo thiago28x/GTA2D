@@ -2,6 +2,7 @@ import { validatePropertyPlacements } from "../shared/property-map-validation.js
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { dailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
+import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
 import { appendFileSync, mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
@@ -579,6 +580,9 @@ export async function createGameServer(overrides = {}) {
     },
   });
   const shopRoutes = createShopRoutes({auth,store,readMap,seasonalClock:overrides.seasonalClock});
+  const waifuRoutes = createWaifuRoutes({auth,store,
+    isInGame: id => sockets.get(id)?.ws?.data?.state===SOCKET_STATE.ACTIVE,
+  });
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
   const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
     const roomId=sockets.get(playerId)?.roomId;
@@ -859,6 +863,10 @@ export async function createGameServer(overrides = {}) {
           url.pathname === "/api/shop/report" || url.pathname === "/api/shop/grant";
         const verifiedAdmin = !isLocalRequest && needsAdmin
           ? await remoteAdmin.getAdmin(req, publicOrigin, req.method !== "GET") : null;
+        if (url.pathname.startsWith("/api/waifus/")) {
+          srv.timeout(req,30);
+          return await waifuRoutes.handle(req,url,cors);
+        }
         const res =
           (await remoteAdmin.handle(req, url, publicOrigin)) ||
           (await authRoutes(req, url, cors, ip)) ||
@@ -1448,6 +1456,7 @@ export async function createGameServer(overrides = {}) {
     wsUrl: `ws://127.0.0.1:${port}/ws`,
     lobbyWsUrl: `ws://127.0.0.1:${port}/ws/lobby`,
     async stop() {
+      waifuRoutes.stop();
       clearInterval(heartbeatTimer);
       for (const lws of lobbySockets.values()) {
         clearLobbyTimer(lws);

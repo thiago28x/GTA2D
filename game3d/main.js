@@ -1263,6 +1263,9 @@ let wakeContacts = [];
 const npcUi = new NpcUI({
   contactsList: document.getElementById("contactsList"),
   onStoryClosed: () => syncDocksidePhone(missionState),
+  canText: () => docksidePhone.waifusEnabled,
+  openText: id => {setSettingsOpen(false);docksidePhone.openWaifus(id);},
+  language: () => document.documentElement.lang,
   // Starting a conversation closes the phone panel: dialogue and phone
   // never share the screen (Thiago, 2026-12-22).
   onDialogueOpen: () => docksidePhone.closeForDialogue(),
@@ -1280,6 +1283,17 @@ function homeWaypoint(p) {
   docksidePhone.close();
 }
 const docksidePhone = createDocksidePhone({
+  waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
+    apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
+    onAvailability:()=>npcUi.updateContacts(npcUi.contacts),
+    canAlert:()=>!missionBlocksSocialMessages() && !wakeIntro?.playing && !missionState?.travisScene &&
+      !npcUi.dialogueOpen && !npcChat.focused && !worldSpeech.talking && !interiorState && !islandMap.open,
+    getPortrait:presetId=>{
+      if (!presetId) return null;
+      const built=buildNpc(presetId);
+      try {return renderNpcPortrait(built);} finally {built.dispose();}
+    },
+  } : null,
   propertyService: urlParams.get("offline") === "1"
     ? soloPropertyClient({map:regionMap,regionId:activeRegionId,getRoom:()=>net.soloRoom,onPurchase:homePurchased,onWaypoint:homeWaypoint})
     : propertyClient({apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),regionId:activeRegionId,onPurchase:homePurchased,onWaypoint:homeWaypoint}),

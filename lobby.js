@@ -216,11 +216,21 @@ function redirectToGame({ ticket, roomId, regionId }) {
   const url =
     `game.html?ticket=${encodeURIComponent(ticket)}` +
     `&roomId=${encodeURIComponent(roomId)}` +
-    `&regionId=${encodeURIComponent(regionId)}&lang=${LOCALE[language]}`;
+    `&regionId=${encodeURIComponent(regionId)}&lang=${LOCALE[language]}` +
+    (hasWaifuTarget() ? "&waifu=1" : "");
   location.href = url;
 }
 
+function hasWaifuTarget() {
+  if (new URLSearchParams(location.search).get("waifu")==="1") return true;
+  try { return Boolean(sessionStorage.getItem("tv-waifu-target")); } catch { return false; }
+}
+
 async function initLobby() {
+  if (new URLSearchParams(location.search).get("waifu")==="1" && location.hash.startsWith("#waifu=")) {
+    try { sessionStorage.setItem("tv-waifu-target",decodeURIComponent(location.hash.slice(7)).slice(0,240)); } catch {}
+    history.replaceState(history.state,"",location.pathname+location.search);
+  }
   const { token, user: initialUser } = await requireAuth();
 
   const state = {

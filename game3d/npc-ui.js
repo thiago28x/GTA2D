@@ -1,4 +1,5 @@
 import { gameText as t } from "./game-ui-locale.js";
+import { waifuText } from "./waifu-copy.js";
 /**
  * NPC dialogue box + phone contacts list. Both read the same registry card
  * summaries + per-player state the server sends (S2C.NPC_STATE / welcome).
@@ -103,10 +104,13 @@ export function prettyRole(role) {
 }
 
 export class NpcUI {
-  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null }) {
+  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, language }) {
     this.contactsList = contactsList;
     this.onStoryClosed = onStoryClosed;
     this.onDialogueOpen = onDialogueOpen;
+    this.canText = canText;
+    this.openText = openText;
+    this.language = language;
     this.storyOpen = false;
     this.contacts = [];
     this.hideTimer = null;
@@ -219,7 +223,19 @@ export class NpcUI {
         ? `${prettyRole(contact.role)} · ${t(STAGE_LABEL[contact.stage] ?? contact.stage)}`
         : `${prettyRole(contact.role)} · ${t("Not met yet")}`;
       body.append(title, meta);
-      if (contact.companion) appendCompanionDetails(body, contact);
+      if (contact.companion) {
+        appendCompanionDetails(body, contact);
+        if (this.canText?.()) {
+          const text = document.createElement("button");
+          text.type = "button";
+          text.className = "waifu-contact-text";
+          const language=this.language?.();
+          text.textContent = waifuText(language,"text");
+          meta.textContent=waifuText(language,"waifus");
+          text.onclick = () => this.openText?.(contact.id);
+          body.append(text);
+        }
+      }
       const detail = document.createElement("span");
       detail.className = "contact-detail";
       detail.textContent = t(contact.lastMemory

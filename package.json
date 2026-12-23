@@ -14,7 +14,8 @@
                     "deploy":  "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/deploy.ps1"
                 },
     "dependencies":  {
-                            "stripe":  "^23.4.0"
+                            "stripe":  "^23.4.0",
+                            "web-push":  "3.6.7"
                         },
     "devDependencies":  {
                             "embedded-postgres":  "^19.0.0-beta.20"

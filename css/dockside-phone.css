@@ -114,9 +114,32 @@ body.th-game .dockside-actions button:disabled { opacity:.6; }
 }
 
 .dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dockside-phone[data-app="waifus"] .dockside-top { background:linear-gradient(130deg,#351c4d,#752e69); }
+.dockside-phone[data-app="waifus"] .dockside-body { touch-action:pan-y; }
+.waifu-app { padding:8px 0; }
+.waifu-nav { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
+.waifu-app .dockside-list { margin-top:9px; }
+.waifu-messages { display:flex; flex-direction:column; gap:5px; max-height:min(280px,40dvh); overflow:auto;
+  scrollbar-width:thin; padding:2px 3px 4px; overscroll-behavior:contain; }
+.waifu-message { align-self:flex-start; box-sizing:border-box; max-width:91%; margin:0; padding:7px 9px;
+  border-radius:4px 11px 11px; background:#f1e4f2; color:#312844; white-space:pre-wrap; overflow-wrap:anywhere; }
+.waifu-message.is-player { align-self:flex-end; border-radius:11px 4px 11px 11px; background:#e3edfc; }
+.waifu-compose { display:flex; align-items:stretch; gap:6px; margin-top:9px; }
+body.th-game .waifu-compose textarea { flex:1; box-sizing:border-box; width:100%; min-width:0; min-height:42px;
+  resize:vertical; padding:6px 8px; border:1px solid var(--phone-line); border-radius:7px; background:#fff;
+  color:var(--phone-text); box-shadow:none; text-transform:none; font:16px/1.25 system-ui,sans-serif; }
+.waifu-setting { display:flex; align-items:center; gap:7px; margin-top:9px; font-size:12px; font-weight:700; }
+body.th-game .waifu-toast { position:fixed; z-index:34; right:16px; bottom:18px; min-height:36px; padding:6px 10px;
+  background:#351c4d; color:white; border:1px solid #c76da8; border-radius:8px; clip-path:none; transform:none; }
+.waifu-toast[hidden], .game-ui-hidden .waifu-toast { display:none !important; }
+.waifu-contact-text { display:block; margin-top:4px; }
+#mobilePhone.waifu-unread::after { content:""; position:absolute; top:2px; right:4px; width:8px; height:8px;
+  border-radius:50%; background:#f456b4; pointer-events:none; }
+@media (pointer:coarse) { body.th-game .waifu-toast { right:84px; bottom:52px; } }
 .dockside-tabs > button[hidden] { display: none; }
 
 .dockside-tabs.is-homes-only { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.dockside-tabs.has-waifu-inbox { grid-template-columns:repeat(3,minmax(0,1fr)); }
 body.th-game .dockside-tabs .dockside-showroom-link { color:#904c0a; background:#fff3d6; border-color:#f1cf83; }
 
 /* Homes is an app within the handset; the other apps keep their existing themes. */
