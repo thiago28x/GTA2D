@@ -3760,13 +3760,13 @@ function refreshInspectorValues(force = false, moving = false) {
 // ---------- object list ----------
 var objectBrowser=createEditorObjectBrowser({
   list:$("objectList"),count:$("objectCount"),search:$("inSearch"),category:$("selCategory"),
-  readRecords:()=>records.values(),readMode:()=>editorMode,isFoliageEditable:rec=>isFoliageEditable(rec),
+  readRecords:()=>records.values(),readMode:()=>editorMode,readScope:()=>activeMapId,isFoliageEditable:rec=>isFoliageEditable(rec),
   recordLabel:rec=>rec.name,recordCategory:rec=>CATEGORY_LABEL[rec.category]||rec.category,
   selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
   onSelect:(rec,additive)=>selectRecord(rec,{additive,lot:false}),
   onFocus:rec=>{selectRecord(rec,{lot:false});focusSelection();}
 });
-var roadListView,vertexListView;
+var roadListView,vertexListView,previousRoadListScope,previousVertexListScope;
 function refreshList(){objectBrowser.refresh();}
 
 // ---------- transforms on selection ----------
@@ -6514,7 +6514,8 @@ function refreshTerrainUI() {
       cam.halfH=Math.min(cam.halfH,32);
     }
   });
-  vertexListView.setItems((poly||[]).map(([x,z],index)=>({index,x,z,selected:index===idx})));
+  vertexListView.setItems((poly||[]).map(([x,z],index)=>({index,x,z,selected:index===idx})),{resetScroll:previousVertexListScope!==activeMapId});
+  previousVertexListScope=activeMapId;
 }
 
 function populateRoadSelects() {
@@ -6721,7 +6722,8 @@ function refreshRoadUI() {
     },
     empty:"No roads. Click Draw Road or Re-seed."
   });
-  roadListView.setItems(roads);
+  roadListView.setItems(roads,{resetScroll:previousRoadListScope!==activeMapId});
+  previousRoadListScope=activeMapId;
 }
 
 // Pointer events may arrive faster than the renderer. Keep a few points to

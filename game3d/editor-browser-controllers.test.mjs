@@ -21,7 +21,7 @@ test("object browser filters all authored records by mode, category, source, nam
 });
 
 function fakeDocument(){
-  const doc={};
+  const doc={activeElement:null};
   class Element{
     constructor(tag){this.tag=tag;this.ownerDocument=doc;this.children=[];this.parentElement=null;this.dataset={};this.events={};this.attributes={};this.value="";this.scrollTop=0;this.clientHeight=420;this.style={};this.hidden=false;this.textContent="";this.classes=new Set();this.classList={add:x=>this.classes.add(x),remove:x=>this.classes.delete(x),toggle:(x,v)=>v?this.classes.add(x):this.classes.delete(x)};}
     get firstElementChild(){return this.children[0]??null;}
@@ -34,6 +34,8 @@ function fakeDocument(){
     addEventListener(type,fn){this.events[type]=fn;}
     setAttribute(name,value){this.attributes[name]=String(value);}
     closest(){return this.tag==="button"?this:this.parentElement?.closest();}
+    focus(){doc.activeElement=this;this.parentElement?.dispatch("focusin",{target:this});}
+    blur(){if(doc.activeElement===this)doc.activeElement=null;}
     dispatch(key,event={}){this.events[key]?.({target:this,currentTarget:this,stopPropagation(){},...event});}
   }
   doc.createElement=tag=>new Element(tag);
@@ -91,5 +93,24 @@ test("object browser adapter owns controls and uses current records and selectio
     const palmRow=content.children[0];content.dispatch("click",{target:palmRow,shiftKey:false});assert.equal(clicked.rec,newer);
     search.value="";category.value="building";category.dispatch("change");assert.equal(count.textContent,"0");
     mode="foliage";browser.refresh();assert.equal(count.textContent,"1");
+  }finally{globalThis.ResizeObserver=saved;}
+});
+
+test("same-map refresh keeps scroll, map switch resets old viewport and focused record scope",()=>{
+  const saved=globalThis.ResizeObserver;globalThis.ResizeObserver=class{observe(){}disconnect(){}};
+  try{
+    const doc=fakeDocument(),make=tag=>doc.createElement(tag),list=make("div"),count=make("span"),search=make("input"),category=make("select");
+    const records=Array.from({length:200},(_,i)=>({id:"object-"+i,category:"building",name:"House "+i}));
+    let map="one";
+    const browser=createEditorObjectBrowser({list,count,search,category,readRecords:()=>records,readMode:()=>"objects",readScope:()=>map,
+      isFoliageEditable:()=>false,recordLabel:r=>r.name,recordCategory:r=>r.category,selected:()=>false,onSelect(){},onFocus(){}});
+    browser.refresh();
+    list.scrollTop=1200;browser.refresh();
+    assert.equal(list.scrollTop,1200);
+    const row=list.firstElementChild.firstElementChild;row.focus();assert.equal(doc.activeElement,row);
+    map="two";browser.refresh();
+    assert.equal(list.scrollTop,0);assert.equal(doc.activeElement,null);
+    assert.equal(list.firstElementChild.firstElementChild.dataset.id,"object-0");
+    assert.equal(list.firstElementChild.firstElementChild.tabIndex,0);
   }finally{globalThis.ResizeObserver=saved;}
 });

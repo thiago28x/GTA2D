@@ -78,6 +78,11 @@ export function createEditorWindowedList(host,{key,label,meta,selected,onClick,o
     frame=requestAnimationFrame(render);
   }
   function setItems(next,{resetScroll=false}={}){
+    if(resetScroll){
+      const focused=doc.activeElement;
+      if(focused?.parentElement===content)focused.blur?.();
+      activeKey=null;
+    }
     items=next;indices=new Map(items.map((item,i)=>[String(key(item)),i]));
     const height=items.length*rowHeight+"px";
     if(content.style.height!==height)content.style.height=height;
