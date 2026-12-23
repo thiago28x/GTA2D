@@ -160,6 +160,8 @@ class MemoryStore {
 
     const existing = this.ledger.get(idempotencyKey);
     if (existing) {
+      if(existing.playerId!==playerId || (existing.reason!=="tx" && existing.reason!==reason) || existing.itemId!==itemId)
+        return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
       return {
         ok: true,
         idempotentReplay: true,
@@ -484,7 +486,9 @@ class PostgresStore {
       SELECT meta FROM economy_ledger
       WHERE player_id = ${playerId} AND idempotency_key = ${idempotencyKey} AND reason = 'pay_n_spray'
     `;
-    return saved?.meta ?? null;
+    let meta=saved?.meta;
+    if(typeof meta==="string"){try{meta=JSON.parse(meta);}catch{return null;}}
+    return meta && typeof meta==="object" && !Array.isArray(meta) ? meta : null;
   }
 
   async applyEconomyTx({
@@ -510,10 +514,12 @@ class PostgresStore {
 
       const curMoney = Number(playerRows[0].money);
       const existing = await tx`
-        SELECT id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
+        SELECT player_id,reason,item_id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
       `;
 
       if (existing.length > 0) {
+        if(existing[0].player_id!==playerId || (existing[0].reason!=="tx" && existing[0].reason!==reason) || existing[0].item_id!==itemId)
+          return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
         let itemQuantity = null;
         if (itemId) {
           const itemRows = await tx`
@@ -576,7 +582,7 @@ class PostgresStore {
 
       await tx`
         INSERT INTO economy_ledger (player_id, idempotency_key, delta_money, item_id, delta_qty, reason, meta)
-        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${JSON.stringify(meta)})
+        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${JSON.stringify(meta)}::text::jsonb)
       `;
 
       return {
@@ -591,7 +597,7 @@ class PostgresStore {
   async saveMissionProgress(playerId, missionId, status, progress = {}) {
     await this.sql`
       INSERT INTO mission_progress (player_id, mission_id, status, progress, updated_at)
-      VALUES (${playerId}, ${missionId}, ${status}, ${JSON.stringify(progress)}, NOW())
+      VALUES (${playerId}, ${missionId}, ${status}, ${JSON.stringify(progress)}::text::jsonb, NOW())
       ON CONFLICT (player_id, mission_id) DO UPDATE
         SET status = EXCLUDED.status,
             progress = EXCLUDED.progress,

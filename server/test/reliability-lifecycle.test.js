@@ -159,3 +159,48 @@ test("crime snapshots commit in order even with a delayed earlier write", async 
   expect(saved.crime.points).toBe(20);
   await room.removePlayer(player.id);
 });
+
+test("disconnect waits for mission settlement points and late level-up writes", async () => {
+  const store=createStore({databaseUrl:""});
+  const room=new GameRoom({store,trafficCount:0});
+  const {player}=await room.addPlayer({id:"mission-leave",username:"MissionLeave"});
+  const begin=deferred(),settle=deferred(),level=deferred();
+  room.missions={detach:async p=>{
+    begin.resolve();await settle.promise;
+    p.crime.points=99;
+    room.bumpStat(p,"missionsCompleted",1);
+    p.levelUpPending=level.promise;
+  }};
+  let finished=false;
+  const leave=room.removePlayer(player.id).then(()=>finished=true);
+  await begin.promise;
+  expect(room.players.size).toBe(0);
+  expect(finished).toBe(false);
+  settle.resolve();
+  await Bun.sleep(10);
+  expect(finished).toBe(false);
+  level.resolve();
+  await leave;
+  const saved=await store.loadOrCreatePlayer({id:player.id,username:player.username,spawn:{x:0,z:0,heading:0}});
+  expect(saved.crime.points).toBe(99);
+  expect((await store.getStats(player.id)).missionsCompleted).toBe(1);
+});
+
+test("disconnect waits for final checkpoint even if another persistence branch rejects",async()=>{
+  const store=createStore({databaseUrl:""});
+  const room=new GameRoom({store,trafficCount:0});
+  const {player}=await room.addPlayer({id:"leave-error",username:"LeaveError"});
+  const blocked=deferred(),writing=deferred();
+  const save=store.savePlayerCheckpoint.bind(store);
+  store.savePlayerCheckpoint=async(...args)=>{
+    writing.resolve();await blocked.promise;return save(...args);
+  };
+  room.missions={detach:async()=>{throw Error("fixture failure");}};
+  let finished=false;
+  const leave=room.removePlayer(player.id).catch(error=>{finished=true;return error;});
+  await writing.promise;await Bun.sleep(10);
+  expect(finished).toBe(false);
+  blocked.resolve();
+  expect(await leave).toBeInstanceOf(AggregateError);
+  expect(finished).toBe(true);
+});
