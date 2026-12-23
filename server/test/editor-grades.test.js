@@ -2,7 +2,7 @@ import { mock, test, expect } from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 import { EditorRecordIndex } from "../../game3d/editor-record-index.js";
 mock.module("three", () => THREE);
-const { EditorGrades, captureEditorPose, applyEditorAxisPose, restoreEditorPose } = await import("../../game3d/editor-grades.js");
+const { EditorGrades, captureEditorPose, applyEditorAxisPose, restoreEditorPose, changedEditorRecords } = await import("../../game3d/editor-grades.js");
 
 test("stationary camera frames scan no records; edited poses and new map/records reconcile exact grades", () => {
   const records = new EditorRecordIndex();
@@ -52,4 +52,19 @@ test("successive horizontal gizmo samples preserve exact current grade and cance
   expect(obj.position.toArray()).toEqual([1,2.25,3]);
   expect(obj.userData.editorGrade).toBe(2);
   expect(obj.rotation.y).toBe(1.25);
+});
+
+
+test("gesture cleanup includes only authored changed records, not a grade change or an untouched lot member", () => {
+  const moved = { obj:new THREE.Group() }, parked = { obj:new THREE.Group() };
+  const original = [captureEditorPose(moved),captureEditorPose(parked)];
+  moved.obj.userData.editorGrade = 5;
+  moved.obj.position.y = 5;
+  expect(changedEditorRecords(original,{vertical:true})).toEqual([]);
+  moved.obj.position.y = 5.5;
+  expect(changedEditorRecords(original,{vertical:true})).toEqual([moved]);
+  moved.obj.position.x = 4;
+  expect(changedEditorRecords(original)).toEqual([moved]);
+  restoreEditorPose(original[0]);
+  expect(changedEditorRecords(original,{vertical:true})).toEqual([]);
 });

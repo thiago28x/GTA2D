@@ -67,3 +67,14 @@ export function restoreEditorPose({ rec, pos, rotY, grade }) {
   if (grade === undefined) delete rec.obj.userData.editorGrade;
   else rec.obj.userData.editorGrade = grade;
 }
+
+export function changedEditorRecords(poses, { vertical = false, tolerance = 1e-7 } = {}) {
+  const moved = [];
+  for (const { rec, pos, rotY, grade } of poses) {
+    const obj = rec.obj;
+    if (Math.abs(obj.position.x - pos.x) > tolerance || Math.abs(obj.position.z - pos.z) > tolerance ||
+        vertical && Math.abs(obj.position.y - (obj.userData.editorGrade ?? 0) - (pos.y - (grade ?? 0))) > tolerance ||
+        Math.abs(obj.rotation.y - rotY) > tolerance) moved.push(rec);
+  }
+  return moved;
+}

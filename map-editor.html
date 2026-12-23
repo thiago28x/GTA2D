@@ -1355,7 +1355,7 @@ import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } fro
 import { canReuseModel, refreshPaintedFoliage } from "./game3d/editor-history.js";
 import { EditorRevisions } from "./game3d/editor-revisions.js";
 import { EditorRecordIndex, screenRectProjector } from "./game3d/editor-record-index.js";
-import { EditorGrades, captureEditorPose, applyEditorAxisPose, restoreEditorPose } from "./game3d/editor-grades.js";
+import { EditorGrades, captureEditorPose, applyEditorAxisPose, restoreEditorPose, changedEditorRecords } from "./game3d/editor-grades.js";
 import { createEditorDraftStore, editorMapAlias } from "./game3d/editor-drafts.js";
 import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
 import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
@@ -5045,11 +5045,12 @@ function clearBuildingFoliage(recs = selectedRecords()) {
   return cleared;
 }
 
-function clearRoadFoliage() {
+function clearRoadFoliage(candidates = records.values()) {
   let cleared = 0;
-  const onPavement = editorPavementTest();
-  for (const rec of records.values()) {
+  let onPavement;
+  for (const rec of candidates) {
     if (rec.deleted || rec.category !== "foliage") continue;
+    onPavement ??= editorPavementTest();
     if (!onPavement(rec.obj.position.x, rec.obj.position.z, 0.35)) continue;
     rec.deleted = true;
     rec.obj.visible = false;
@@ -7384,36 +7385,27 @@ canvas.addEventListener("pointerup", (e) => {
     return;
   }
   if (drag.mode === "move" || drag.mode === "gizmo") {
-    // Threshold tracks gesture intent; an excursion that exactly returns to
-    // the starting pose is not a map edit or a request to delete foliage.
-    const d = drag;
-    d.moved = d.moved && d.starts.some(({ rec, pos, rotY }) =>
-      Math.abs(rec.obj.position.x - pos.x) > 1e-7 ||
-      (d.mode === "gizmo" && d.axis === "y" && Math.abs(rec.obj.position.y - pos.y) > 1e-7) ||
-      Math.abs(rec.obj.position.z - pos.z) > 1e-7 ||
-      Math.abs(rec.obj.rotation.y - rotY) > 1e-7);
+    if (drag.mode === "gizmo") canvas.style.cursor = "";
+    // Gesture intent and authored changes differ: returning to the exact
+    // starting pose doesn't touch history or grow a cleanup footprint.
+    const changed = drag.moved ? changedEditorRecords(drag.starts, { vertical: drag.axis === "y" }) : [];
     refreshInspectorValues();
-  }
-  if (drag.mode === "move" && drag.moved) {
-    clearRoadFoliage();
-    const removedFoliage = clearBuildingFoliage();
-    rebuildDrivewayExtensions();
-    pushHistory();
-    const p = selectedRecords()[0];
-    if (p) setStatus(`Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.z.toFixed(1)}${removedFoliage ? ` (deleted ${removedFoliage} foliage)` : ""}. Click Save File to update the game map.`);
-  }
-  if (drag.mode === "gizmo") {
-    canvas.style.cursor = "";
-    if (drag.moved) {
-      clearRoadFoliage();
-      const removedFoliage = clearBuildingFoliage();
-      rebuildDrivewayExtensions();
+    if (changed.length) {
+      // Moving a car, prop, or house never sweeps unrelated trees along all
+      // streets. Full pavement cleanup belongs to a committed road edit.
+      const roadFoliage = clearRoadFoliage(changed);
+      const removedFoliage = roadFoliage + clearBuildingFoliage(changed);
+      // When the changed records affect ground, pushHistory rebuilds the
+      // driveway layer from the resulting site once, not twice.
       pushHistory();
-      const p = selectedRecords()[0];
+      const first = selectedRecords()[0];
       const suffix = removedFoliage ? ` (deleted ${removedFoliage} foliage)` : "";
-      if (p) setStatus(drag.axis === "rot"
+      if (first) setStatus(drag.axis === "rot"
         ? `Rotated to ${$("inRot").value}°${suffix}. Click Save File to update the game map.`
-        : `Moved to ${p.obj.position.x.toFixed(1)}, ${p.obj.position.y.toFixed(1)}, ${p.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`);
+        : drag.mode === "move"
+          ? `Moved to ${first.obj.position.x.toFixed(1)}, ${first.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`
+          : `Moved to ${first.obj.position.x.toFixed(1)}, ${first.obj.position.y.toFixed(1)}, ${first.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`);
+      else if (roadFoliage) setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
     }
   }
   drag = null;
