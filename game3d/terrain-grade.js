@@ -325,10 +325,13 @@ export function updateGradedCapHeights(geometry, map, bounds = null) {
   const maxX = bounds ? bounds.maxX + 4 : Infinity;
   const minZ = bounds ? bounds.minZ - 4 : -Infinity;
   const maxZ = bounds ? bounds.maxZ + 4 : Infinity;
+  const patches = bounds?.patches;
   let changed = false;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+    if (patches && !patches.some(p => x >= p.minX - 4 && x <= p.maxX + 4 &&
+      z >= p.minZ - 4 && z <= p.maxZ + 4)) continue;
     const y = landHeight(x, z, map);
     if (Math.abs(y - pos.getY(i)) > 1e-6 || bounds) {
       pos.setY(i, y);

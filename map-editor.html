@@ -1390,6 +1390,7 @@ import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
+import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
 import { EditorPerformance, EDITOR_PERFORMANCE_KEY, editorPerformanceText } from "./game3d/editor-performance.js";
 import { currentLanguage, translateStaticUi } from "./shared/ui-locale.js";
 import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
@@ -1497,6 +1498,7 @@ addEventListener("pagehide", e => { if (!e.persisted) { roadPreview.dispose(); m
 let needsRender = true;
 let editorFrames = null;
 const pointerSamples = new EditorPointerSamples();
+const sculptPreview = new EditorSculptPreview();
 function requestEditorDraw() {
   needsRender = true;
   editorFrames?.request();
@@ -1736,6 +1738,7 @@ function classify(obj, parkedCarGroups, footprintKeys) {
 }
 
 function rebuildBaseWorld(mapConfig) {
+  sculptPreview.clear();
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
   baseBuildingRecipes.clear();
   for (const { id, recipe } of getViceKeyLots(normalized)) baseBuildingRecipes.set(id, recipe);
@@ -5476,7 +5479,7 @@ function paintPoint(p, shift, final = false) {
         stroke.bounds.minZ = Math.min(stroke.bounds.minZ, res.bounds.minZ);
         stroke.bounds.maxZ = Math.max(stroke.bounds.maxZ, res.bounds.maxZ);
       }
-      island.updateTerrainHeights({ regionId: activeMapId, terrain: currentTerrain, roads: currentRoads }, res.bounds);
+      sculptPreview.add(island, res.bounds);
       const h = landHeight(x, z, { terrain: currentTerrain });
       if (brushCursor) brushCursor.p.set(x, h, z);
       $("sculptHeightReadout").textContent = h.toFixed(2) + " m";
@@ -5500,9 +5503,14 @@ function updateGrassCuts(cuts) {
   requestEditorDraw();
 }
 
+function flushSculptPreview() {
+  sculptPreview.flush(island, bounds => island.updateTerrainHeights(editorHeightMap(), bounds));
+}
+
 function finishStroke() {
   if (!stroke) return;
   flushBrushInput("terrain");
+  flushSculptPreview();
   const finished = stroke;
   const { segments } = finished;
   stroke = null;
@@ -9298,6 +9306,7 @@ function frame(now, dt) {
   roadEditor.flushRoadDragPreview();
   const paintFrame = brushing && (brushInput || needsRender || camChanged);
   flushBrushInput();
+  flushSculptPreview();
   if (paintFrame) {
     if (camChanged) view.camera.updateMatrixWorld();
     drawTerrainOverlay();
