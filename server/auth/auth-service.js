@@ -1,4 +1,4 @@
-import { dailyHeat } from "../db/heat.js";
+import { scheduleDailyHeat } from "../db/heat.js";
 import { PLAYER_MESH_IDS, DEFAULT_AVATARS, isValidMesh } from "../../data/player-meshes.js";
 import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
 import { verifyGoogleIdToken } from "./providers/google-oidc.js";
@@ -40,15 +40,16 @@ export function createAuthService({
   const admins = new Set(adminEmails.map(normalizeEmail));
 
   async function issueSession(user, ttlMs = SESSION_TTL_MS, opts = {}) {
-    if (!opts.isImpersonation) await dailyHeat(store.sql, user.id);
     const token = newToken();
+    const tokenHash = await hashToken(token);
     await store.createSession({
       playerId: user.id,
-      tokenHash: await hashToken(token),
+      tokenHash,
       expiresAt: new Date(Date.now() + ttlMs),
       isImpersonation: !!opts.isImpersonation,
       impersonatedBy: opts.impersonatedBy ?? null,
     });
+    if (!opts.isImpersonation) scheduleDailyHeat(store.sql, user.id, tokenHash);
     return token;
   }
 

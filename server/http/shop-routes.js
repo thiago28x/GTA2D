@@ -1,3 +1,4 @@
+import { hashToken } from "../auth/auth-service.js";
 import { paymentHistory, paymentReport } from "../db/payment-history.js";
 import { garageMessage } from "../../shared/garage-messages.js";
 import { heatCatalog } from "../services/heat-catalog.js";
@@ -77,6 +78,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       (action.startsWith("seasonal/")||(action==="wallet"&&req.method==="GET")));
     if (user.isImpersonation&&!seasonalTest) return fail("IMPERSONATION_FORBIDDEN", 403);
     const player = user.id;
+    const ensureDailyHeat = async () => dailyHeat(sql, player, { tokenHash: await hashToken(bearer(req)) });
     const adminOperation = Boolean(remoteOperator || (local && user.role === "admin"));
     if (action.startsWith("seasonal/")) {
       const headers={...cors,"Cache-Control":"private, no-store"};
@@ -90,6 +92,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
         if(!seasonalLimiter.check(player))return err(429,"RATE_LIMITED",garageMessage("RATE_LIMITED"),headers);
         const {value:body,bad}=await readJson(req);
         if(bad)return err(400,"BAD_REQUEST","Invalid purchase request.",headers);
+        if (action==="seasonal/buy" && !seasonalTest && !await ensureDailyHeat()) return fail("UNAUTHORIZED",401);
         result=action==="seasonal/buy"
           ? await buySeasonalCar(sql,player,map,body,{clock:seasonalClock,testOnly:seasonalTest})
           : await claimSeasonalCar(sql,player,map,body,{testOnly:seasonalTest});
@@ -123,7 +126,8 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
         if(state.error)return err(403,state.error,garageMessage(state.error),headers);
         return json({...state,dailyReward:null,prices:Object.fromEntries(heatCatalog),packs,checkoutEnabled:false},200,headers);
       }
-      const dailyReward = await dailyHeat(sql, player);
+      const dailyReward = await ensureDailyHeat();
+      if (!dailyReward) return fail("UNAUTHORIZED",401);
       const state = await sql.begin(async (tx) => {
         const account = await wallet(tx, player);
         const [row] = await tx`SELECT money FROM players WHERE id=${player}`;
@@ -142,6 +146,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
     const key = body.idempotencyKey;
     let result;
     if (action === "buy") {
+      if (!await ensureDailyHeat()) return fail("UNAUTHORIZED",401);
       result = await buyHeatItem(sql, player, body.itemId,body.expectedHeat);
     } else if (typeof key !== "string" || !/^[\w-]{8,100}$/.test(key)) {
       return fail("IDEMPOTENCY_KEY_REQUIRED");

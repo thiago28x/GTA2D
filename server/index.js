@@ -1,6 +1,6 @@
 import { validatePropertyPlacements } from "../shared/property-map-validation.js";
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
-import { dailyHeat } from "./db/heat.js";
+import { scheduleDailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
 import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
@@ -1030,7 +1030,7 @@ export async function createGameServer(overrides = {}) {
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
         const sessionHash=await hashToken(token);
         // Returning sessions can enter the game without a new login.
-        if (!user.isImpersonation) await dailyHeat(store.sql,user.id);
+        if (!user.isImpersonation) scheduleDailyHeat(store.sql,user.id,sessionHash);
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
         const workshopCrossing = storyWorkshop ? await hasWorkshopCrossing(user, req, srv) : false;
         const storyArrivalAccess = await getArrivalAccess(user);

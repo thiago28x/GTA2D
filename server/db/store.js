@@ -1,3 +1,4 @@
+import { drainDailyHeat } from "./heat.js";
 import { STREET_CASH_DAILY_CAP, STREET_CASH_COOLDOWN_MS, STREET_CASH_WINDOW_MS } from "../../shared/economy-balance.js";
 import { DEFAULT_REGION_ID } from "../../shared/regions.js";
 import { readdirSync, readFileSync } from "fs";
@@ -356,6 +357,7 @@ class PostgresStore {
 
   async close() {
     await this.closeChallengeLease?.();
+    await drainDailyHeat(this.sql);
     await this.sql.close();
   }
 
