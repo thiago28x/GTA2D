@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { AUTO_SHOP_FILES, PUBLIC_STATIC_DIRS, VERSIONED_ROOT_ASSETS, PUBLIC_RELEASE_ENTRY_ASSETS } from "../server/http/static-policy.js";
+import { prepareGameBundle, writeGameBundleSnapshot } from "../server/game-bundle.js";
 import { RELEASE_HASH, RELEASE_MANIFEST, RELEASE_NUMBER, readReleaseAssetManifest } from "../server/http/release-assets.js";
 
 const RELEASE_FILE = "deploy/release-number.txt";
@@ -64,6 +65,10 @@ export async function stageReleaseAssets({ root, directory, commit }) {
       // Use the selected scope roots, not thousands of per-file arguments.
       const presentScopes = scopes.filter(scope => paths.some(path => path === scope || path.startsWith(scope + "/")));
       await extractArchive(sha, presentScopes, cwd, temp);
+      if (await Bun.file(resolve(temp, "game3d/main.js")).exists()) {
+        try { await writeGameBundleSnapshot(temp, await prepareGameBundle(temp)); }
+        catch (error) { console.warn("Game bundle could not be staged; native source remains available.", String(error)); }
+      }
       await writeFile(resolve(temp, RELEASE_MANIFEST), JSON.stringify({
         schema: 1, commit: sha, release, previous,
       }) + "\n");

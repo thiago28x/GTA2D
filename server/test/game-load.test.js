@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { landHeight, sculptHeightCap } from "../../shared/island-math.js";
-import { prepareGameBundle, serveGameBundle, useGameBundle } from "../game-bundle.js";
+import { prepareGameBundle, serveGameBundle, useGameBundle, writeGameBundleSnapshot } from "../game-bundle.js";
 import { createStaticRoutes } from "../http/static-routes.js";
 import { resolve } from "node:path";
-import { mkdtemp, symlink, rm } from "node:fs/promises";
+import { mkdtemp, symlink, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 const root = resolve(import.meta.dir, "../..");
@@ -103,5 +103,25 @@ test("bundle bytes and relative asset paths are identical through a symlinked sn
     for(const [name,asset] of canonical.assets) expect(linked.assets.get(name).body.equals(asset.body)).toBe(true);
   } finally {
     await rm(tmp,{recursive:true,force:true});
+  }
+});
+
+
+test("staged bundle can restore identical bytes without a source tree or compiler", async () => {
+  const tmp=await mkdtemp(resolve(tmpdir(),"tv-staged-bundle-"));
+  const corrupt=await mkdtemp(resolve(tmpdir(),"tv-corrupt-bundle-"));
+  try {
+    const original=await prepareGameBundle(root);
+    await writeGameBundleSnapshot(tmp,original);
+    expect(await Bun.file(resolve(tmp,"game3d","main.js")).exists()).toBe(false);
+    const restored=await prepareGameBundle(tmp);
+    expect(restored.directory).toBe(original.directory);
+    for(const [name,asset] of original.assets) expect(restored.assets.get(name).body.equals(asset.body)).toBe(true);
+    await writeGameBundleSnapshot(corrupt,original);
+    await writeFile(resolve(corrupt,"game3d",original.directory,"main.js"),"tampered");
+    await expect(prepareGameBundle(corrupt)).rejects.toThrow("digest mismatch");
+  } finally {
+    await rm(tmp,{recursive:true,force:true});
+    await rm(corrupt,{recursive:true,force:true});
   }
 });
