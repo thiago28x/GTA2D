@@ -27,8 +27,9 @@ in titles/meta/copy (see `.agents/rules/no-gta-mentions.md`).
 - [x] `noindex` on game/lobby/setup/payments/admin/models/cars (app + studio
       pages must not compete with the landing).
 - [x] Canonical + OG on showroom/features.
-- [ ] Google Search Console: verify property, submit sitemap, request
-      indexing for `/`. (Needs Thiago's Google account sign-in.)
+- [x] Google Search Console (lindathefi@gmail.com): property verified via
+      meta tag, sitemap submitted + processed (3 pages found), URL
+      Inspection says homepage is indexed, indexing re-requested 2026-12-23.
 - [ ] Bing Webmaster Tools: import from GSC (one click after GSC), plus
       IndexNow ping for Bing/Yandex.
 - [ ] Check `site:turbovice.online` weekly until indexed (expect days, not
@@ -82,5 +83,6 @@ with the same name/description/screenshots as the landing:
 
 ## Log
 
-- 2026-12-23: Phase 1 code shipped to dev + prod (robots/sitemap/meta/noindex).
-  GSC verification pending Thiago sign-in.
+- 2026-12-23: Phase 1 shipped dev f055cc2 + prod ce84c8c, live verified.
+  GSC verified, sitemap processed (3 pages), homepage indexed per URL
+  Inspection, priority crawl requested. IndexNow key live; ping pending.
