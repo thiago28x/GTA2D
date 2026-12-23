@@ -5,12 +5,15 @@ const STATIC = new Map([
   ["/items.html", "items.html"],
   ["/items-lab.js", "items-lab.js"],
   ["/items-lab.css", "items-lab.css"],
+  ["/fruit-tree-test.html", "fruit-tree-test.html"],
+  ["/fruit-tree-test.css", "fruit-tree-test.css"],
+  ["/fruit-tree-test.js", "fruit-tree-test.js"],
 ]);
 const API = "/api/items-lab";
 const HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
-  "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-VUe37/QtK+w7GPDFwpMH+zDdsuRga0GF9tSfwIbdEoc='; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
 };
 const json = (body, status = 200) => Response.json(body, { status, headers: HEADERS });
 
