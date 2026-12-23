@@ -348,14 +348,22 @@ export function buildRoadCustoms(id,setup,color){
   if(neon.id!=="stock"){
     const material=neon.effect?animatedNeonMaterial(neon.effect)
       :basic(neon.color,{map:glowTexture(),transparent:true,opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending});
-    const pool=mesh(built.group,new THREE.PlaneGeometry(built.length*1.27,built.width*2.16),material,0,.024,0);
+    // Road asphalt sits around .08–.11 m above terrain, while vehicle root
+    // clearance is .04–.05 m. Keep the projected glow above the road.
+    const pool=mesh(built.group,new THREE.PlaneGeometry(built.length*1.27,built.width*2.16),material,0,.09,0);
     pool.rotation.x=-Math.PI/2;
     if(neon.effect)pool.onBeforeRender=()=>{material.uniforms.elapsed.value=performance.now()*.001;};
   }
-  built.waitingForArt=setup.options.vinyl==="itasha-ember"&&!itashaReady;
+  built.pendingVinyl=setup.options.vinyl;
+  built.waitingForArt=!artReady(built.pendingVinyl);
   return built;
 }
-export const artReady=()=>itashaReady;
+// Every authored image vinyl has its own asynchronous asset readiness.
+export const artReady=kind=>{
+  if(kind===undefined)return Object.keys(IMAGE_VINYLS).every(artReady);
+  const entry=IMAGE_VINYLS[kind];
+  return !entry||(!entry.src||entry.imageReady)&&(!entry.hoodSrc||entry.hoodImageReady);
+};
 
 export class Garage {
   constructor(canvas){

@@ -140,6 +140,7 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
   const s=selected;if(!s)return;
   const c=ctx(),item=offer(s,c)??s.item,home=s.kind==="home",property=getProperty(s.id,c);
   title.textContent=item.name;body.replaceChildren();status.textContent=message;
+  if(!home){const photo=el("img","direct-item-photo");photo.src="/assets/showroom/customs/"+encodeURIComponent(item.id.replace(":","-"))+".webp";photo.alt=item.name;photo.onerror=()=>photo.remove?.();body.append(photo);}
   const owned=isOwned(s.kind,s.id);
   // An explicit matching purchase response is sufficient to report the result;
   // never display another account's receipt after the token changes.

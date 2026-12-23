@@ -1,0 +1,640 @@
+[
+  {
+    "name": "vinyl-arc-flash",
+    "id": "r34Skyline",
+    "cosmetic": "vinyl:arc-flash",
+    "color": "#d1cfd8",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      3.4,
+      2.45,
+      -3.8
+    ],
+    "yaw": -0.36,
+    "lookY": 1.12,
+    "fov": 44
+  },
+  {
+    "name": "vinyl-circuit-breaker",
+    "id": "r34Skyline",
+    "cosmetic": "vinyl:circuit-breaker",
+    "color": "#20242a",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 17.8,
+    "offset": [
+      3.65,
+      2.55,
+      -3.6
+    ],
+    "yaw": -0.4,
+    "lookY": 1.14,
+    "fov": 43,
+    "fill": 26
+  },
+  {
+    "name": "vinyl-rip-current",
+    "id": "classicMuscle",
+    "cosmetic": "vinyl:rip-current",
+    "color": "#d8e7da",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      3.8,
+      2.6,
+      -3.5
+    ],
+    "yaw": -0.45,
+    "lookY": 1.12,
+    "fov": 44
+  },
+  {
+    "name": "vinyl-pixel-bloom",
+    "id": "classicMuscle",
+    "cosmetic": "vinyl:pixel-bloom",
+    "color": "#e3dff2",
+    "x": -70,
+    "z": -11,
+    "hour": 6.5,
+    "offset": [
+      -3.7,
+      2.65,
+      3.6
+    ],
+    "yaw": 2.68,
+    "lookY": 1.14,
+    "fov": 44
+  },
+  {
+    "name": "vinyl-itasha-ember",
+    "id": "classicMuscle",
+    "cosmetic": "vinyl:itasha-ember",
+    "color": "#dedfe6",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      3.4,
+      2.45,
+      -3.8
+    ],
+    "yaw": -0.36,
+    "lookY": 1.12,
+    "fov": 44
+  },
+  {
+    "name": "vinyl-tora-tiger",
+    "id": "classicMuscle",
+    "cosmetic": "vinyl:tora-tiger",
+    "color": "#c8c8d3",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      3.65,
+      2.55,
+      -3.6
+    ],
+    "yaw": -0.4,
+    "lookY": 1.14,
+    "fov": 43
+  },
+  {
+    "name": "vinyl-plasma-surge",
+    "id": "r34Skyline",
+    "cosmetic": "vinyl:plasma-surge",
+    "color": "#c8c8dd",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      3.8,
+      2.6,
+      -3.5
+    ],
+    "yaw": -0.45,
+    "lookY": 1.12,
+    "fov": 44
+  },
+  {
+    "name": "vinyl-sakura-wink",
+    "id": "r34Skyline",
+    "cosmetic": "vinyl:sakura-wink",
+    "color": "#fff0e8",
+    "x": -70,
+    "z": -11,
+    "hour": 6.5,
+    "offset": [
+      -3.7,
+      2.65,
+      3.6
+    ],
+    "yaw": 2.68,
+    "lookY": 1.14,
+    "fov": 44
+  },
+  {
+    "name": "vinyl-teal-diva",
+    "id": "r34Skyline",
+    "cosmetic": "vinyl:teal-diva",
+    "color": "#f5f7f4",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      3.4,
+      2.45,
+      -3.8
+    ],
+    "yaw": -0.36,
+    "lookY": 1.12,
+    "fov": 44
+  },
+  {
+    "name": "vinyl-ghost-maid",
+    "id": "r34Skyline",
+    "cosmetic": "vinyl:ghost-maid",
+    "color": "#222334",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 17.8,
+    "offset": [
+      3.65,
+      2.55,
+      -3.6
+    ],
+    "yaw": -0.4,
+    "lookY": 1.14,
+    "fov": 43,
+    "fill": 26
+  },
+  {
+    "name": "vinyl-straw-captain",
+    "id": "classicMuscle",
+    "cosmetic": "vinyl:straw-captain",
+    "color": "#6dbfe9",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4,
+      3.8,
+      -3.1
+    ],
+    "yaw": 0.13,
+    "lookY": 1.06,
+    "fov": 43
+  },
+  {
+    "name": "decal-salty-parrot",
+    "id": "r34Skyline",
+    "cosmetic": "decal:salty-parrot",
+    "color": "#f2eed2",
+    "x": -70,
+    "z": -11,
+    "hour": 6.5,
+    "offset": [
+      -3.7,
+      2.65,
+      3.6
+    ],
+    "yaw": 2.68,
+    "lookY": 1.14,
+    "fov": 44
+  },
+  {
+    "name": "decal-vice-flamingo",
+    "id": "r34Skyline",
+    "cosmetic": "decal:vice-flamingo",
+    "color": "#f5e1d1",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      3.4,
+      2.45,
+      -3.8
+    ],
+    "yaw": -0.36,
+    "lookY": 1.12,
+    "fov": 44
+  },
+  {
+    "name": "decal-swamp-bite",
+    "id": "classicMuscle",
+    "cosmetic": "decal:swamp-bite",
+    "color": "#f4be30",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      3.65,
+      2.55,
+      -3.6
+    ],
+    "yaw": -0.4,
+    "lookY": 1.14,
+    "fov": 43
+  },
+  {
+    "name": "decal-cherry-double",
+    "id": "classicMuscle",
+    "cosmetic": "decal:cherry-double",
+    "color": "#f2e7e4",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      3.8,
+      2.6,
+      -3.5
+    ],
+    "yaw": -0.45,
+    "lookY": 1.12,
+    "fov": 44
+  },
+  {
+    "name": "neon-prism-pulse",
+    "id": "r34Skyline",
+    "cosmetic": "neon:prism-pulse",
+    "color": "#253b69",
+    "x": 2.4,
+    "z": 13,
+    "hour": 0.25,
+    "offset": [
+      4.2,
+      2.7,
+      -4.15
+    ],
+    "yaw": -0.2,
+    "lookY": 1.04,
+    "fov": 44,
+    "fill": 15
+  },
+  {
+    "name": "neon-cherry-wave",
+    "id": "r34Skyline",
+    "cosmetic": "neon:cherry-wave",
+    "color": "#312135",
+    "x": 2.4,
+    "z": 13,
+    "hour": 0.25,
+    "offset": [
+      4.2,
+      2.7,
+      -4.15
+    ],
+    "yaw": -0.2,
+    "lookY": 1.04,
+    "fov": 44,
+    "fill": 15
+  },
+  {
+    "name": "neon-lagoon-drift",
+    "id": "r34Skyline",
+    "cosmetic": "neon:lagoon-drift",
+    "color": "#364653",
+    "x": 2.4,
+    "z": 13,
+    "hour": 0.25,
+    "offset": [
+      4.2,
+      2.7,
+      -4.15
+    ],
+    "yaw": -0.2,
+    "lookY": 1.04,
+    "fov": 44,
+    "fill": 15
+  },
+  {
+    "name": "neon-vice-split",
+    "id": "r34Skyline",
+    "cosmetic": "neon:vice-split",
+    "color": "#39304d",
+    "x": 89.7,
+    "z": -29.1,
+    "hour": 0.25,
+    "offset": [
+      -4,
+      2.7,
+      4.3
+    ],
+    "yaw": -2.96,
+    "lookY": 1.04,
+    "fov": 46,
+    "fill": 15
+  },
+  {
+    "name": "neon-grid-runner",
+    "id": "r34Skyline",
+    "cosmetic": "neon:grid-runner",
+    "color": "#25334d",
+    "x": 2.4,
+    "z": 13,
+    "hour": 0.25,
+    "offset": [
+      4.2,
+      2.7,
+      -4.15
+    ],
+    "yaw": -0.2,
+    "lookY": 1.04,
+    "fov": 44,
+    "fill": 15
+  },
+  {
+    "name": "neon-solar-rings",
+    "id": "r34Skyline",
+    "cosmetic": "neon:solar-rings",
+    "color": "#38324a",
+    "x": 89.7,
+    "z": -29.1,
+    "hour": 0.25,
+    "offset": [
+      -4,
+      2.7,
+      4.3
+    ],
+    "yaw": -2.96,
+    "lookY": 1.04,
+    "fov": 46,
+    "fill": 15
+  },
+  {
+    "name": "paint-gray",
+    "id": "classicMuscle",
+    "paint": "gray",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-black",
+    "id": "r34Skyline",
+    "paint": "black",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 43
+  },
+  {
+    "name": "paint-cream",
+    "id": "bugattiHypercar",
+    "paint": "cream",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-petrol",
+    "id": "redWedgeSuper",
+    "paint": "petrol",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-coral",
+    "id": "r34Skyline",
+    "paint": "coral",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 43
+  },
+  {
+    "name": "paint-violet",
+    "id": "classicMuscle",
+    "paint": "violet",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-yellow",
+    "id": "bugattiHypercar",
+    "paint": "yellow",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-pink",
+    "id": "testarossaVice",
+    "paint": "pink",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4.2,
+      2.65,
+      -3.65
+    ],
+    "yaw": 0.03,
+    "lookY": 1.16,
+    "fov": 43
+  },
+  {
+    "name": "paint-blue",
+    "id": "classicMuscle",
+    "paint": "blue",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-red",
+    "id": "r34Skyline",
+    "paint": "red",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-brown",
+    "id": "bugattiHypercar",
+    "paint": "brown",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 43
+  },
+  {
+    "name": "paint-green",
+    "id": "redWedgeSuper",
+    "paint": "green",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-matte-graphite",
+    "id": "r34Skyline",
+    "paint": "matte-graphite",
+    "x": 2.4,
+    "z": 13,
+    "hour": 18.5,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-metallic-lagoon",
+    "id": "classicMuscle",
+    "paint": "metallic-lagoon",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 43
+  },
+  {
+    "name": "paint-metallic-cherry",
+    "id": "bugattiHypercar",
+    "paint": "metallic-cherry",
+    "x": -184.5,
+    "z": 9.8,
+    "hour": 6.7,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 44
+  },
+  {
+    "name": "paint-pearl-sunset",
+    "id": "testarossaVice",
+    "paint": "pearl-sunset",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4.2,
+      2.65,
+      -3.65
+    ],
+    "yaw": 0.03,
+    "lookY": 1.16,
+    "fov": 43
+  },
+  {
+    "name": "paint-show-chrome",
+    "id": "classicMuscle",
+    "paint": "show-chrome",
+    "x": 73.9,
+    "z": 69.5,
+    "hour": 18.25,
+    "offset": [
+      4,
+      2.55,
+      -3.95
+    ],
+    "yaw": 0.05,
+    "lookY": 1.18,
+    "fov": 43,
+    "fill": 22
+  }
+]

@@ -89,3 +89,15 @@
 .seasonal-dialog .purchase-art{object-fit:cover;padding:0}
 .modal .holiday-fallback{object-fit:contain;padding:0}
 @media(max-width:620px){.hero-visual.store-hero .car-hero{top:0;bottom:auto;width:100%;height:calc(100% - 71px);object-fit:cover}.holiday-art{aspect-ratio:6/5}.holiday-art img{object-position:50% 64%}.card-media.car{aspect-ratio:5/4}.card-media.car img{object-position:50% 65%}}
+
+/* Customization art shows the exact fitted item, not a detached texture. */
+.customs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.customs-grid .card-media.custom-photo{aspect-ratio:16/9}
+.photo-inspect{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;overflow:hidden;cursor:zoom-in}
+.photo-inspect img{width:100%;height:100%;object-fit:cover}
+.customs-grid .card-copy .meta{line-height:1.45}
+#allPaints{margin-top:12px}
+#previewBody>.store-get,#previewBody>.primary[data-direct-item]{width:100%;margin-top:12px}
+.direct-item-photo{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin-bottom:10px}
+@media(max-width:880px){.customs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.customs-grid .card-media.custom-photo{aspect-ratio:5/4}.photo-inspect img{object-position:50% 64%}}
