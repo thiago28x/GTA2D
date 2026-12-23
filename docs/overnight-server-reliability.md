@@ -406,3 +406,36 @@ the receipt once, then delayed two fines through disconnect/reconnect.
 A second actual PG pool replayed the paid key without double counting;
 unaffordable debit left counters unchanged. Solo parity and existing
 player-stats suite passed, 6 tests/46 assertions. No historical backfill.
+
+### Phase 29: Reject inherited shop items and invalid wallet arithmetic before writes
+
+Pre-fix reproduction: an outdoor shop request with itemId "constructor"
+selected an inherited Object function as a truthy menu item, computed
+undefined price / NaN debit, and both actual Memory and Solo returned
+success while the actor wallet was NaN. Structured item values could also
+throw before a result. Require a string own menu item and nonnegative
+integer catalog price before any player cooldown/loadout/checkout change.
+A zero price remains valid if present in the authored menu.
+
+At the shared generic economy boundary, require nonempty string player/key/
+reason and optional item/look, safe integer signed cash and quantity, valid
+quantity cap (finite nonnegative integer or existing Infinity default), and
+JSON-compatible receipt metadata before changing wallet/inventory/ledger.
+Deny unsafe integer wallet sums and quantities outside the existing
+nonnegative PostgreSQL INTEGER range; signed negative credits and existing
+insufficient-funds/items/owned semantics remain unchanged. Original receipt
+details and idempotent valid retries still return the committed result. The
+metadata representation now agrees across actual PG, Memory and Solo;
+circular metadata cannot partially mutate a session wallet. No catalog
+prices, historical balances, item rules, or schema changed. Existing
+accounting call sites and BIGINT/INTEGER columns use integer units; there
+is no legitimate fractional currency to preserve.
+
+Pre-fix actual Memory/Solo repro confirmed contaminated fixture wallets.
+After fix, Memory/Solo/real disposable PG checked 28 structured/nonfinite/
+overflow/malformed transactions and inherited/array/object shop IDs with
+unchanged balance, inventory, ledger, stats, cooldown and loadout. Valid
+coffee purchase, positive credit, negative debit, zero-cost item, consume,
+inventory overflow and exact replay all passed: 3 tests/162 assertions.
+Existing economy balance and original receipt fixtures also passed:
+9 tests/354 assertions. No real player wallet touched.

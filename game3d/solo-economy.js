@@ -1,3 +1,4 @@
+import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../shared/crime-reward-receipts.js";
 import { economyReceiptDetails } from "../shared/economy-receipt-details.js";
 import { memoryVehicleMethods } from "../shared/memory-vehicles.js";
@@ -37,27 +38,36 @@ export function soloEconomy(startingMoney = 500) {
       flags.add(key);ledger.add(receipt);money+=amount;
       return{ok:true,alreadySet:false,money,amount};
     },
-    async applyEconomyTx({playerId="solo",idempotencyKey,deltaMoney=0,itemId=null,deltaQty=0,maxQty=Infinity,reason="tx",meta={},includeReceipt=false}) {
+    async applyEconomyTx({playerId="solo",idempotencyKey,deltaMoney=0,itemId=null,deltaQty=0,maxQty=Infinity,playerMesh=null,reason="tx",meta={},includeReceipt=false}) {
+      if(!validEconomyRequest({playerId,idempotencyKey,deltaMoney,itemId,deltaQty,maxQty,playerMesh,reason}) || !validWalletBalance(money))
+        return {ok:false,error:"INVALID_TRANSACTION"};
+      const preparedMeta=prepareEconomyMeta(meta);
+      if(!preparedMeta)return {ok:false,error:"INVALID_TRANSACTION"};
       if (ledger.has(idempotencyKey) || this.ledger.has(idempotencyKey)) {
         const existing=this.ledger.get(idempotencyKey);
         if(existing && (existing.playerId!==playerId || (existing.reason!=="tx"&&existing.reason!==reason) || existing.itemId!==itemId))
           return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
         return {ok:true,idempotentReplay:true,money,...(includeReceipt&&existing?{details:economyReceiptDetails(existing.deltaMoney,existing.meta)}:{})};
       }
-      if (money+deltaMoney<0) return {ok:false,error:"INSUFFICIENT_FUNDS"};
-      const quantity = (inventory.get(itemId) || 0) + deltaQty;
+      const nextMoney=money+deltaMoney;
+      if(!Number.isSafeInteger(nextMoney))return {ok:false,error:"INVALID_TRANSACTION"};
+      if (nextMoney<0) return {ok:false,error:"INSUFFICIENT_FUNDS"};
+      const currentQuantity=inventory.get(itemId)??0;
+      const quantity = currentQuantity + deltaQty;
+      if(!validInventoryQuantity(currentQuantity)||!Number.isSafeInteger(quantity))return {ok:false,error:"INVALID_TRANSACTION"};
       if (quantity>maxQty) return {ok:false,error:"ALREADY_OWNED"};
       if (quantity<0) return {ok:false,error:"INSUFFICIENT_ITEMS"};
+      if(!validInventoryQuantity(quantity))return {ok:false,error:"INVALID_TRANSACTION"};
       if (itemId) inventory.set(itemId,quantity);
       if (idempotencyKey) {
         ledger.add(idempotencyKey);
-        this.ledger.set(idempotencyKey,{playerId,reason,itemId,deltaMoney,deltaQty,meta:structuredClone(meta)});
+        this.ledger.set(idempotencyKey,{playerId,reason,itemId,deltaMoney,deltaQty,meta:preparedMeta.value});
       }
-      money += deltaMoney;
+      money = nextMoney;
       recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0,
         finesPaid:reason==="police_fine"&&deltaMoney<0?-deltaMoney:0});
       return {ok:true,idempotentReplay:false,money,...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
-        ...(includeReceipt?{details:economyReceiptDetails(deltaMoney,meta)}:{})};
+        ...(includeReceipt?{details:economyReceiptDetails(deltaMoney,preparedMeta.value)}:{})};
     },
   };
   store._initVehicles();

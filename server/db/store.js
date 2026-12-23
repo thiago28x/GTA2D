@@ -1,3 +1,4 @@
+import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../../shared/crime-reward-receipts.js";
 import { commitPgCrimeStats } from "./crime-rewards-store.js";
 import { economyReceiptDetails } from "../../shared/economy-receipt-details.js";
@@ -159,12 +160,16 @@ class MemoryStore {
     meta = {},
     includeReceipt = false,
   }) {
-    if (!idempotencyKey) throw new Error("idempotencyKey is required");
+    if (!validEconomyRequest({playerId,idempotencyKey,deltaMoney,itemId,deltaQty,maxQty,playerMesh,reason})) {
+      return { ok:false, error:"INVALID_TRANSACTION" };
+    }
+    const preparedMeta = prepareEconomyMeta(meta);
+    if (!preparedMeta) return { ok:false, error:"INVALID_TRANSACTION" };
     const player = this.players.get(playerId);
     if (!player) return { ok: false, error: "PLAYER_NOT_FOUND" };
+    if (!validWalletBalance(player.money)) return { ok:false, error:"INVALID_TRANSACTION" };
 
     const inv = this.inventory.get(playerId) || new Map();
-    if (!this.inventory.has(playerId)) this.inventory.set(playerId, inv);
 
     const existing = this.ledger.get(idempotencyKey);
     if (existing) {
@@ -181,23 +186,26 @@ class MemoryStore {
 
     if (reason === "pickup_money") {
       const rows=Array.from(this.ledger.values()).filter(row=>row.playerId===playerId && row.reason===reason);
-      const denied=cashPickupAllowance(rows,deltaMoney,meta,Date.now());
+      const denied=cashPickupAllowance(rows,deltaMoney,preparedMeta.value,Date.now());
       if(denied)return denied;
     }
 
     const nextMoney = player.money + deltaMoney;
+    if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
     if (nextMoney < 0) {
       return { ok: false, error: "INSUFFICIENT_FUNDS" };
     }
 
     let nextQty = null;
     if (itemId) {
-      const curQty = inv.get(itemId) || 0;
+      const curQty = inv.get(itemId) ?? 0;
       nextQty = curQty + deltaQty;
+      if (!validInventoryQuantity(curQty) || !Number.isSafeInteger(nextQty)) return { ok:false, error:"INVALID_TRANSACTION" };
       if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
       if (nextQty < 0) {
         return { ok: false, error: "INSUFFICIENT_ITEMS" };
       }
+      if (!validInventoryQuantity(nextQty)) return { ok:false, error:"INVALID_TRANSACTION" };
     }
 
     player.money = nextMoney;
@@ -205,6 +213,7 @@ class MemoryStore {
       finesPaid:reason === "police_fine" && deltaMoney < 0 ? -deltaMoney : 0});
     if (playerMesh) player.playerMesh = playerMesh;
     if (itemId) {
+      if (!this.inventory.has(playerId)) this.inventory.set(playerId, inv);
       if (nextQty === 0) inv.delete(itemId);
       else inv.set(itemId, nextQty);
     }
@@ -216,7 +225,7 @@ class MemoryStore {
       itemId,
       deltaQty,
       reason,
-      meta: structuredClone(meta),
+      meta: preparedMeta.value,
       createdAt: Date.now(),
     });
 
@@ -226,7 +235,7 @@ class MemoryStore {
       ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
       money: player.money,
       itemQuantity: nextQty,
-      ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, meta) } : {}),
+      ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
     };
   }
 
@@ -506,7 +515,11 @@ class PostgresStore {
     meta = {},
     includeReceipt = false,
   }) {
-    if (!idempotencyKey) throw new Error("idempotencyKey is required");
+    if (!validEconomyRequest({playerId,idempotencyKey,deltaMoney,itemId,deltaQty,maxQty,playerMesh,reason})) {
+      return { ok:false, error:"INVALID_TRANSACTION" };
+    }
+    const preparedMeta = prepareEconomyMeta(meta);
+    if (!preparedMeta) return { ok:false, error:"INVALID_TRANSACTION" };
 
     return await this.sql.begin(async (tx) => {
       const playerRows = await tx`
@@ -517,6 +530,7 @@ class PostgresStore {
       }
 
       const curMoney = Number(playerRows[0].money);
+      if (!validWalletBalance(curMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
       const existing = await tx`
         SELECT player_id,reason,item_id,delta_money,meta FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
       `;
@@ -543,11 +557,12 @@ class PostgresStore {
         const rows=await tx`SELECT created_at AS "createdAt",delta_money AS "deltaMoney",meta
           FROM economy_ledger WHERE player_id=${playerId} AND reason='pickup_money'
           AND created_at > ${new Date(Number(new Date(now))-STREET_CASH_WINDOW_MS)}`;
-        const denied=cashPickupAllowance(rows,deltaMoney,meta,Number(new Date(now)));
+        const denied=cashPickupAllowance(rows,deltaMoney,preparedMeta.value,Number(new Date(now)));
         if(denied)return denied;
       }
 
       const nextMoney = curMoney + deltaMoney;
+      if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
       if (nextMoney < 0) {
         return { ok: false, error: "INSUFFICIENT_FUNDS" };
       }
@@ -561,10 +576,12 @@ class PostgresStore {
         `;
         const curQty = itemRows.length ? Number(itemRows[0].quantity) : 0;
         nextQty = curQty + deltaQty;
+        if (!validInventoryQuantity(curQty) || !Number.isSafeInteger(nextQty)) return { ok:false,error:"INVALID_TRANSACTION" };
         if (nextQty > maxQty) return { ok: false, error: "ALREADY_OWNED" };
         if (nextQty < 0) {
           return { ok: false, error: "INSUFFICIENT_ITEMS" };
         }
+        if (!validInventoryQuantity(nextQty)) return { ok:false,error:"INVALID_TRANSACTION" };
         await tx`
           INSERT INTO inventory_items (player_id, item_id, quantity, updated_at)
           VALUES (${playerId}, ${itemId}, ${nextQty}, NOW())
@@ -593,7 +610,7 @@ class PostgresStore {
 
       await tx`
         INSERT INTO economy_ledger (player_id, idempotency_key, delta_money, item_id, delta_qty, reason, meta)
-        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${JSON.stringify(meta)}::text::jsonb)
+        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${preparedMeta.json}::text::jsonb)
       `;
 
       return {
@@ -602,7 +619,7 @@ class PostgresStore {
         ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
         money: nextMoney,
         itemQuantity: nextQty,
-        ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, meta) } : {}),
+        ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
       };
     });
   }
