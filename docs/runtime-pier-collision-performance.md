@@ -20,3 +20,28 @@ Exact deterministic fixture benchmark, 30 simulated connected actors (15 driven 
 After the pier fix, another actual room profile identified Vice Key point-in-polygon and shoreline edge calculations as ~19.3% and ~3.0% sampled self time. The already-tested gameplay coastline/grade broad phase was registered by the client only. The same existing helper now registers healthy immutable authored server terrain at room-layout construction, preserving previous registration across rooms sharing the same immutable terrain. New revisions have new references; injected mutable layouts remain unregistered. There is no new spatial algorithm, no editor terrain registration or collision approximation.
 
 Same exact deterministic 30-player / 500-tick fixture with the private pier optimization enabled in both paths: Vice median 1.456→0.853ms and p95 3.248→1.437ms; Rust median 0.998→0.952ms (minor), p95 1.603→1.446ms. State and snapshot wire digests, actor/traffic/NPC counts and bytes identical for both regions. Reproduce with `bun scripts/benchmark-room-pier-runtime.mjs --coastline`. Existing focused coastline, sparse terrain support, signed-zero/NaN and grade presence tests all passed (7 tests; tens of thousands of sampled points / 51,200 trajectory steps plus sparse trajectory parity). No browser FPS claim.
+
+## Fixed authoritative traffic candidates for dense pedestrian ticks
+
+After the static pier/coastline work, dense Rust Harbor profiling showed
+`NpcManager._checkVehicleDodge` and `_checkVehicleImpact` consuming roughly
+3.5% and 2.7% of sampled CPU. The walking population scanned every moving car
+twice even if distant. During the server Police step the vehicle registry has
+already advanced; voice/law/stat callbacks do not change those poses. For
+explicit server authority only (at least 64 NPCs and 16 moving vehicles, no
+local drivable vehicle array), build a temporary 16 m cell candidate map from
+the existing conservative distance prechecks. Buckets retain original source
+order, including duplicate objects. The original impact and dodge methods
+still make the exact decision and consume all RNG. Local or mutable callers,
+malformed coordinates and unusually large search footprints keep the linear
+scan. No movement, damage, timing, or traffic spawning rules change.
+
+`bun scripts/benchmark-room-pier-runtime.mjs --npc-traffic` compared the
+same 500-tick deterministic 30-player memory-store rooms after pier/coastline
+registration. Vice Key tick median 0.951 to 0.828 ms (13%); Rust Harbor 1.085
+to 0.931 ms (14%), p95 1.832 to 1.642 ms. Both complete state/wire digests and
+network bytes matched exactly. These are local server tick timings, not FPS.
+10,004 seeded query points retained all exact range candidates in original
+order; 100-NPC/40-car replay had identical state, overlapping first-hit and
+dodge callback order and RNG, and the mutable local case used the full scan.
+The existing NPC manager tests plus new direct fixtures passed (18 tests).
