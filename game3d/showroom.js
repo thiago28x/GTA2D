@@ -3,6 +3,8 @@ import { ENTRY_LOCALES, entryLanguage, entryUrl, translateEntryPage } from "../s
 import { HOLIDAY_2026_SHOWROOM } from "../shared/holiday-2026-catalog.js";
 import { SEASONAL_CAR_OFFERS, SHOWROOM_CAR_OFFERS } from "../shared/seasonal-car-offers.js";
 import { SHOWROOM_COPY } from "../shared/showroom-copy.js";
+import { RESPRAY_PAINTS } from "../shared/respray-paints.js";
+import { rememberResprayHint } from "./respray-showroom-link.js";
 import { createDirectItemShop } from "./showroom-direct-items.js";
 
 const lang=entryLanguage(), locale=ENTRY_LOCALES[lang], col={en:0,pt:1,es:2,it:3}[lang]??0;
@@ -28,9 +30,9 @@ const carImage=id=>imageDir+"photos/"+encodeURIComponent(id)+".webp";
 const studioCarImage=id=>imageDir+encodeURIComponent(id)+".webp";
 const interiorImage=id=>imageDir+encodeURIComponent(id)+"-interior.webp";
 const loginUrl=entryUrl("/landing.html?return=showroom",lang);
-const cosmeticsArt={"vinyl:itasha-ember":"itasha-ember-vinyl.webp","vinyl:tora-tiger":"tora-tiger-vinyl.webp","vinyl:plasma-surge":"plasma-surge-vinyl.webp","vinyl:sakura-wink":"sakura-wink-vinyl.webp","vinyl:teal-diva":"teal-diva-vinyl.webp","vinyl:ghost-maid":"ghost-maid-vinyl.webp","vinyl:straw-captain":"straw-captain-hood.webp"};
+const customImage=id=>imageDir+"customs/"+encodeURIComponent(id.replace(":","-"))+".webp";
 let directShop;
-let catalog, wallet=null, account=null, walletToken="", walletRequest=0, allStyles=false, catalogLoading=false;
+let catalog, wallet=null, account=null, walletToken="", walletRequest=0, allStyles=false, allPaints=false, catalogLoading=false;
 let seasonalState=null, seasonalBusy=false, selectedSeasonal=null;
 let accountStatus=getToken()?"checking":"guest",walletPending=null,walletVerified=false;
 const gameSourceKey="tv-seasonal-source";
@@ -92,13 +94,12 @@ function showHomeGrid(){
 function showCustomGrid(){
  const enabled=catalog.commerceReady!==false; $("customs").hidden=!enabled; $("customsNav").hidden=!enabled; $("customsQuick").hidden=!enabled;
  if(!enabled){$("customGrid").replaceChildren();return;}
- const featured=["decal:vice-flamingo","vinyl:itasha-ember","vinyl:tora-tiger","neon:prism-pulse","vinyl:plasma-surge","vinyl:sakura-wink","vinyl:teal-diva","vinyl:ghost-maid"];
+ const featured=["vinyl:itasha-ember","vinyl:tora-tiger","vinyl:sakura-wink","vinyl:teal-diva","vinyl:ghost-maid","vinyl:plasma-surge","vinyl:straw-captain","neon:prism-pulse","decal:vice-flamingo"];
  const items=allStyles?catalog.cosmetics:featured.map(id=>catalog.cosmetics.find(c=>c.id===id)).filter(Boolean);
  const owned=new Set(wallet?.owned??[]);
  const nodes=items.map(c=>{
-  const swatch=cosmeticsArt[c.id]?art("/customs/"+cosmeticsArt[c.id],c.name):el("div","swatch",c.kind==="decal"?"✦":"◈");
-  if(!cosmeticsArt[c.id])swatch.style.background=c.swatch||("radial-gradient(ellipse,"+(c.color||"#ff719e")+", #2b1b3a)");
-  const {root,body}=card(swatch,c.name,owned.has(c.id)?t("owned"):c.kind,"available");
+  const photo=button("","photo-inspect",()=>openCosmetic(c));photo.setAttribute("aria-label",c.name+" · "+t("viewPhoto"));photo.append(art(customImage(c.id),c.name));
+  const {root,pic,body}=card(photo,c.name,owned.has(c.id)?t("owned"):null,"available");pic.classList.add("custom-photo");
   root.dataset.cosmeticId=c.id;body.append(el("div","price store-price","◈ "+fmt.format(wallet?.prices?.[c.id]??c.heatPrice)+" HEAT"),el("span","meta",c.description),directShop.control("cosmetic",c));
   return root;
  });
@@ -107,6 +108,36 @@ function showCustomGrid(){
  if(!control){control=button(t("allCustoms"),"outline",()=>{allStyles=true;showCustomGrid()});control.id="allStyles";control.style.marginTop="12px";$("customGrid").after(control);}
  control.hidden=allStyles||catalog.cosmetics.length<=items.length;
 }
+function showPaintGrid(){
+ const picks=["pink","yellow","violet","petrol","pearl-sunset","metallic-lagoon","metallic-cherry","show-chrome"];
+ const paints=allPaints?RESPRAY_PAINTS:picks.map(id=>RESPRAY_PAINTS.find(p=>p.id===id)).filter(Boolean);
+ $("paintGrid").replaceChildren(...paints.map(p=>{
+  const photo=button("","photo-inspect",()=>openPaint(p));photo.setAttribute("aria-label",p.name+" · "+t("viewPhoto"));photo.append(art(customImage("paint-"+p.id),p.name));
+  const {root,pic,body}=card(photo,p.name,null,"available");pic.classList.add("custom-photo");root.dataset.paintId=p.id;
+  body.append(el("div","price",cash(p.price)),button(t("holidayBuy"),"primary store-get",()=>openPaint(p)));
+  return root;
+ }));
+ $("allPaints").hidden=allPaints||paints.length===RESPRAY_PAINTS.length;
+}
+function openCosmetic(c){
+ disposePreview();$("previewTitle").textContent=c.name;
+ previewBody.append(art(customImage(c.id),c.name,"eager"),el("div","price store-price","◈ "+fmt.format(wallet?.prices?.[c.id]??c.heatPrice)+" HEAT"),el("p","muted",c.description),directShop.control("cosmetic",c,{beforeOpen:()=>previewDialog.close()}));
+ previewDialog.showModal();
+}
+function openPaint(p){
+ disposePreview();$("previewTitle").textContent=p.name;
+ previewBody.append(art(customImage("paint-"+p.id),p.name,"eager"),el("div","price",cash(p.price)),el("p","muted",t("paintAtShop")));
+ const action=button(t("holidayGetProduct",{name:p.name}),"primary store-get",()=>{
+  const signedIn=sameAccount();
+  const saved=signedIn&&rememberResprayHint(localStorage,account.id,p.id);
+  const lobby=entryUrl("/lobby.html?regionId=vice-key-1",lang);
+  if(saved&&openedFromGame){
+   action.replaceWith(el("p","muted",t("paintRouteReady")),link(t("holidayOpenGame"),"outline",lobby));
+  }else location.assign(lobby);
+ });
+ previewBody.append(action);previewDialog.showModal();
+}
+$("allPaints").onclick=()=>{allPaints=true;showPaintGrid()};
 let preview=null,previewGeneration=0;
 const previewDialog=$("previewDialog"), previewBody=$("previewBody");
 function disposePreview(){previewGeneration++;preview?.dispose();preview=null;previewBody.replaceChildren()}
@@ -501,7 +532,7 @@ async function load(){
   const res=await fetch(API_URL+"/api/shop/showroom",{cache:"no-store"});
   if(!res.ok)throw Error();
   catalog=await res.json();
-  showCarGrid();showHomeGrid();showCustomGrid();showPacks();showHolidayRow();
+  showCarGrid();showHomeGrid();showCustomGrid();showPaintGrid();showPacks();showHolidayRow();
   $("dailyCopy").textContent=t("daily",{n:catalog.dailyHeat});
   $("catalogStatus").textContent="";
   await refreshWallet();await directShop.refresh();showHomeGrid();showCustomGrid();

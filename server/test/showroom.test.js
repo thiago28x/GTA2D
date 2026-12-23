@@ -78,3 +78,19 @@ test("every advertised car has a real Vice Key photo and matching authored shoot
   expect(Buffer.from(bytes).subarray(8,12).toString()).toBe("WEBP");
  }
 });
+
+
+test("all sold cosmetic entitlements and actual respray paints have fitted vehicle photography",async()=>{
+ const {RESPRAY_PAINTS,canBuyResprayPaint}=await import("../../shared/respray-paints.js");
+ const {CARS,allowed}=await import("../../auto-shop/catalog.js");
+ const {supportsLiveAfterhoursDecal}=await import("../../shared/afterhours-decals.js");
+ const shots=await Bun.file(new URL("../../scripts/showroom-custom-photo-shots.json",import.meta.url)).json();
+ expect(shots.filter(s=>s.cosmetic).map(s=>s.cosmetic).sort()).toEqual([...heatCatalog.keys()].sort());
+ expect(shots.filter(s=>s.paint).map(s=>s.paint).sort()).toEqual(RESPRAY_PAINTS.map(p=>p.id).sort());
+ for(const s of shots){
+  if(s.cosmetic){const [slot,item]=s.cosmetic.split(":");const car=CARS.find(c=>c.id===s.id);expect(allowed(car,slot,item)).toBe(true);if(slot==="decal")expect(supportsLiveAfterhoursDecal(s.id)).toBe(true);}
+  else expect(canBuyResprayPaint(RESPRAY_PAINTS.find(p=>p.id===s.paint),false,s.id)).toBe(true);
+  const bytes=Buffer.from(await Bun.file(new URL("../../assets/showroom/customs/"+s.name+".webp",import.meta.url)).arrayBuffer());
+  expect(bytes.length).toBeGreaterThan(10000);expect(bytes.subarray(8,12).toString()).toBe("WEBP");
+ }
+});

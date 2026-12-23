@@ -1,5 +1,12 @@
 // Showroom UI in the same four entry languages; proper names remain unchanged.
 export const SHOWROOM_COPY={
+ paintTitle:["Paint & finishes","Pinturas e acabamentos","Pinturas y acabados","Vernici e finiture"],
+ paintLead:["Get a new color at Pay ’n Spray.","Mude a cor na Pay ’n Spray.","Cambia de color en Pay ’n Spray.","Cambia colore da Pay ’n Spray."],
+ paintAtShop:["Bring a compatible car to Pay ’n Spray and select this paint.","Leve um carro compatível à Pay ’n Spray e selecione esta pintura.","Lleva un auto compatible a Pay ’n Spray y elige esta pintura.","Porta un’auto compatibile da Pay ’n Spray e scegli questa vernice."],
+ paintRouteReady:["Return to Vice Key to follow the Pay ’n Spray waypoint.","Volte a Vice Key para seguir a rota até a Pay ’n Spray.","Vuelve a Vice Key para seguir la ruta a Pay ’n Spray.","Torna a Vice Key per seguire il percorso verso Pay ’n Spray."],
+ allPaints:["See all paints","Ver todas as pinturas","Ver todas las pinturas","Vedi tutte le vernici"],
+ viewPhoto:["View photo","Ver foto","Ver foto","Vedi foto"],
+
  garageDelivery:["Direct garage delivery","Entrega direta na garagem","Entrega directa al garaje","Consegna diretta in garage"],
  permanentCarTerms:["One per account · Permanent ownership","Um por conta · Propriedade permanente","Uno por cuenta · Propiedad permanente","Uno per account · Proprietà permanente"],
 

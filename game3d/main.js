@@ -50,6 +50,7 @@ import { updateNamedNpcRoutines } from "./named-npc-routine.js";
 import { atFoam, foamLocations, FOAM_PRICE } from "../shared/sudden-foam.js";
 import { isRoadMissionCar } from "../shared/missions.js";
 import { resprayGarage } from "../shared/pay-n-spray-location.js";
+import { initResprayShowroomLink } from "./respray-showroom-link.js";
 import { createPayNSpray, isAtPayNSpray } from "./pay-n-spray.js";
 import { mountResprayStage } from "./respray-stage.js";
 import { hdCarsEnabled, setHdCarsEnabled } from "./car-detail-setting.js";
@@ -5023,6 +5024,7 @@ drawStaticMinimap();
 // full-resolution rendering, name plates for missions / named NPCs / enterable
 // interiors. SFX pause while it is open.
 let mapWaypoint = null;
+initResprayShowroomLink({accountId:authUser?.id,garageLocation,getRegion:()=>activeRegionId,onWaypoint:point=>{mapWaypoint=point;showPickupToast(t("Garage waypoint set")+" · "+point.name);}});
 collectorGarageUI=createCollectorGarageUI({
   apiUrl:API_URL,getToken:()=>urlParams.get("offline")==="1"?null:window.__AUTH__?.token||getToken(),
   userId:authUser?.id,getRegion:()=>activeRegionId,getGarage:id=>authoredGarages.find(g=>g.id===id),

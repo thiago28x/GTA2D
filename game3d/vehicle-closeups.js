@@ -62,7 +62,7 @@ export class VehicleCloseups {
     // A customized car always uses its saved appearance while in interest.
     for (const vehicle of vehicles) {
       if (!vehicle.upgrades?.build || vehicle.sinking || vehicle.damage?.exploded) continue;
-      if (this.visible.get(vehicle)?.model.waitingForArt && artReady()) this.remove(vehicle);
+      if (this.visible.get(vehicle)?.model.waitingForArt && artReady(this.visible.get(vehicle)?.model.pendingVinyl)) this.remove(vehicle);
       if (!this.visible.has(vehicle)) this.add(vehicle);
     }
     if (disabled) {

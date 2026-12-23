@@ -16,7 +16,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 ## Verified / regression traps
 
 - `00f2944`: real ride → contact → diner date; Waifu quota/retry/billing/push ownership; 21 targeted tests pass. Housing/parking and seasonal garage delivery included. Migrations must be restart-safe: crime points 014; NPC JSONB 020. See `docs/server.md`.
-- Showroom photo art: real Map 1 sunrise/sunset/midnight scenes; bold paint matches delivered color. Vice Rosa always Miami pink; seasonal liveries unchanged. See `docs/showroom-photography.md`.
+- Showroom photo art: real Map 1 sunrise/sunset/midnight scenes; bold paint matches delivered color. Vice Rosa always Miami pink; seasonal liveries unchanged. 38 fitted customization photos cover all 21 HEAT cosmetics + 17 cash paint presets. See `docs/showroom-photography.md`.
 - Showroom: six permanent HEAT cars (200–2,800), four Christmas cars, direct cosmetics and available homes; verified Chrome/PG purchase, receipt, claim, navigation and admin sales; no prototype cards. Existing cash dealers unchanged.
 - Christmas cars: HEAT only, signed-in purchase; permanent ownership, offer ends 2027-01-01 00:00 UTC; full garage = owned, awaiting bay. Never double-charge retries. Guest CTA “Sign in”; paid CTA “Get [item]”.
 - Fast regression: `bun test server/test/{companion-flow,waifu-backend,housing-flow,night-workers}.test.js`; browser scripts `scripts/check-{waifu-smoke,seasonal-car-purchase,seasonal-car-gameplay,showroom-navigation}.mjs`. Use disposable DB/mocked payments; two legacy building-art assertions previously failed independently.

@@ -92,6 +92,18 @@ try{
  await shot("game-purchase-handoff");
  await evalJS("document.querySelector('[data-collector-id=redWedgeSuper] button').click()");
  expect(await evalJS("document.querySelector('#settingsOverlay').hidden"),"explicit route closes settings for navigation");
+ // Real paint card action routes the existing game to the authored paint shop.
+ const paintWs=new WebSocket(otherTarget.webSocketDebuggerUrl);await new Promise((ok,no)=>{paintWs.onopen=ok;paintWs.onerror=no});
+ let paintSeq=0;const paintPending=new Map();paintWs.onmessage=({data})=>{const m=JSON.parse(data);paintPending.get(m.id)?.(m);paintPending.delete(m.id)};
+ const paintEval=expression=>new Promise((ok,no)=>{const id=++paintSeq;paintPending.set(id,m=>m.error||m.result?.exceptionDetails?no(Error(JSON.stringify(m))):ok(m.result.result.value));paintWs.send(JSON.stringify({id,method:"Runtime.evaluate",params:{expression,returnByValue:true,awaitPromise:true}}))});
+ await call("Target.activateTarget",{targetId:showroomTab.targetId});
+ for(let i=0;i<90;i++){if(await paintEval("!!document.querySelector('[data-paint-id=pink]')&&!document.querySelector('#walletTop').hidden"))break;await Bun.sleep(100)}
+ await paintEval("document.querySelector('[data-paint-id=pink] button.store-get').click();document.querySelector('#previewBody button.store-get').click()");
+ expect(await paintEval("document.querySelector('#previewBody').textContent.includes('Pay ’n Spray waypoint')"),"paint action explains route, not a web charge");
+ paintWs.close();
+ await call("Target.activateTarget",{targetId:target.id});await call("Page.bringToFront");
+ await wait(`!localStorage.getItem("tv-showroom-respray:"+${JSON.stringify(user.id)})`,"paint navigation hint consumed by existing game");
+ expect(await evalJS("location.pathname==='/game.html'"),"existing gameplay preserved by paint action");
  await call("Target.closeTarget",{targetId:showroomTab.targetId});
  // Start a true touch viewport so the mobile game mounts its landscape frame.
  await call("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});

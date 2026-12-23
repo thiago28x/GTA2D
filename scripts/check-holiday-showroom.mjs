@@ -50,6 +50,19 @@ try{
    await wait("!document.querySelector('#previewDialog canvas')","closed preview disposal");
    console.log("PASS preview",asset.name);
  }
+ await evalJS("document.querySelector('#customs').scrollIntoView({block:'start',behavior:'instant'})");
+ await wait("document.querySelectorAll('#customGrid img').length===9 && [...document.querySelectorAll('#customGrid img')].slice(0,3).every(i=>i.complete&&i.naturalWidth===960)","featured fitted customization photos");await shot("customs");
+ await evalJS("document.querySelector('#customGrid .photo-inspect').click()");
+ await wait("document.querySelector('#previewDialog').open&&document.querySelector('#previewBody img')?.naturalWidth===960","fitted vinyl photo in preview");await evalJS("document.querySelector('#previewClose').click()");
+ await evalJS("document.querySelector('#allStyles').click();document.querySelectorAll('#customGrid img').forEach(i=>i.loading='eager')");
+ await wait("document.querySelectorAll('#customGrid img').length===21 && [...document.querySelectorAll('#customGrid img')].every(i=>i.complete&&i.naturalWidth===960)","all premium cosmetics have fitted photos");
+ await evalJS("document.querySelector('#paint').scrollIntoView({block:'start',behavior:'instant'})");
+ await wait("document.querySelectorAll('#paintGrid img').length===8 && [...document.querySelectorAll('#paintGrid img')].slice(0,3).every(i=>i.complete&&i.naturalWidth===960)","paint photos");await shot("paint");
+ await evalJS("document.querySelector('#allPaints').click();document.querySelectorAll('#paintGrid img').forEach(i=>i.loading='eager')");
+ await wait("document.querySelectorAll('#paintGrid img').length===17&&[...document.querySelectorAll('#paintGrid img')].every(i=>i.complete&&i.naturalWidth===960)","all 17 paint presets have photos");
+ await evalJS("document.querySelector('[data-paint-id=pink] button.store-get').click()");
+ await wait("document.querySelector('#previewDialog').open&&document.querySelector('#previewTitle').textContent==='Bubblegum'&&document.querySelector('#previewBody').textContent.includes('$350')&&document.querySelector('#previewBody').textContent.includes('Pay ’n Spray')","paint is actual vehicle service, not standalone web sale");
+ await evalJS("document.querySelector('#previewClose').click()");
  await size(390,844,true);await evalJS("document.querySelector('#christmas').scrollIntoView({block:'start',behavior:'instant'})");await Bun.sleep(350);await shot("mobile");
  expect(await evalJS("document.documentElement.scrollWidth<=innerWidth && document.querySelector('#holidayRow').scrollWidth>document.querySelector('#holidayRow').clientWidth"),"mobile scroll confined to carousel");
  await evalJS("document.querySelector('#holidayNext').click()");await Bun.sleep(400);expect(await evalJS("document.querySelector('#holidayRow').scrollLeft>0"),"next arrow");
