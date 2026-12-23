@@ -119,6 +119,16 @@ export const DATE_GENERAL_BANKS=Object.freeze({
     ["I'm not sure what it was, but I won't forget it.","Não sei o que foi, mas não vou esquecer.","No sé qué fue, pero no lo voy a olvidar.","Non so cosa fosse, ma non lo dimenticherò."],
     ["I don't know whether to clap or ask for an explanation.","Não sei se bato palmas ou peço uma explicação.","No sé si aplaudir o pedir una explicación.","Non so se applaudire o chiedere una spiegazione."],
   ],
+  ordered_favorite:[
+    ["You noticed what I'd get. Nice.","Você percebeu o que eu pediria. Legal.","Te fijaste en lo que pediría. Qué detalle.","Hai notato cosa avrei preso. Carino."],
+    ["That's exactly the one I was looking at.","Era bem esse que eu tava olhando.","Justo ese era el que estaba mirando.","Era proprio quello che stavo guardando."],
+    ["Good pick. This is why I come back here.","Boa escolha. É por isso que eu volto aqui.","Buena elección. Por eso vuelvo aquí.","Bella scelta. È per questo che torno qui."],
+  ],
+  date_coffee:[
+    ["Wait. Mine could still melt the spoon.","Pera. O meu ainda derrete a colher.","Espera. El mío todavía podría derretir la cuchara.","Aspetta. Il mio potrebbe ancora sciogliere il cucchiaino."],
+    ["I like the first sip when the whole table goes quiet.","Gosto do primeiro gole, quando fica todo mundo quietinho.","Me gusta el primer sorbo, cuando toda la mesa se queda en silencio.","Mi piace il primo sorso, quando tutto il tavolo tace."],
+    ["That's how you know it's a good diner.","É assim que dá pra saber que é uma boa lanchonete.","Así sabes que es un buen restaurante.","Così capisci che è una buona tavola calda."],
+  ],
   date_toast:[
     ["To finding the time for this.","A um tempinho pra nós.","Por sacar un rato para esto.","Al tempo che ci siamo ritagliati."],
     ["To a better night than we planned.","A uma noite melhor do que a gente planejou.","Por una noche mejor de lo que planeamos.","A una serata migliore di quanto avevamo previsto."],

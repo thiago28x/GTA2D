@@ -1266,6 +1266,7 @@ const companionUi = createCompanionUi({
   onScene(scene){
     if(!interiorState || (scene && scene.visitId!==interiorState.visitId))return;
     interiorState.dateScene=scene;
+    if(scene?.stage==="activity" || scene?.stage==="serving")playerCompanionEmote=null;
     if(interiorState.cast)interiorWorld.people?.setDateScene(scene);
   },
   showLine(msg,text){

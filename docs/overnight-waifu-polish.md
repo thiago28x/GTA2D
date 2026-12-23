@@ -73,4 +73,13 @@ Verified phase 2: six targeted tests, 969 assertions. Real Solo loopback + local
 
 Eight selected tests and 1,033 assertions passed on the isolated feature branch. The two-account regression used the real signed-in game WebSocket handler with disposable PostgreSQL, not live production, and exercised separate receipts, persisted journal entries, and exact stale/mission/vehicle guards. The pure scene-graph tests verify transforms and disposal, not how a real browser frame looks.
 
+### Phase 4: actual rig and room polish
+
+- The actual local player was still built without elbows/knees. It now uses the existing compatible hinged rig. Normal poses reset the wrist mount, so a tilted drink cannot persist into a weapon or another activity. Old non-hinged rigs also stand safely instead of dereferencing a nonexistent joint.
+- Arms now reach toward the real lip, cup rim, straw or bite using the same two-bone solver as the blocky emotes. The performer doesn't need hands with fingers. Two separate schedules give the companion a recognizable sipping rhythm, while small variations in seated knees, eye line and chair rises keep the pair from moving like mirrors.
+- The waiter keeps the tray level in both walking and lowering poses, turns gradually, switches back to an empty-handed walk after delivery, and sets orders at the actual counter surface. The three purpose-built bars used a taller countertop than their orders previously assumed. Café chairs and existing stools got subtle toe rails; the cup, food, saucer and plate have separate presentation.
+- The old ten showcase clips and newer five reaction clips were evaluated on each of the four rig archetypes. Long-footprint clips remain restricted at close spacing or indoors; favorites and coffee pauses have new authored variations, not extra requirements for hearts.
+
+`node scripts/check-date-rigs.mjs` uses the real local player and real Three joints with a draw-free canvas, no browser. It checks the sit/stand transition, fallback for an old unhinged rig, 32 fitted mouth poses, cup grip recovery, a level tray, and 1,440 sampled emote poses across the four bodies. The earlier heuristic over- or under-shot by 17–28 cm at normal scale; the fitted lip targets miss by at most 2.2 cm in this test. These are mesh-transform checks, not a claim about a rendered gameplay frame.
+
 **Not added:** collectible gifts, household items, home integration, or provider calls. The current inventory service is a stub with no atomic entitlement/consume contract. A real gift should wait for those foundations rather than pretending a checkout line granted an item.

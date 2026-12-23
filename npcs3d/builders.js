@@ -605,6 +605,8 @@ export function buildNpc(configOrId = {}, options = {}) {
     headPivot.rotation.set(0, 0, 0);
     leftArmPivot.rotation.set(0, 0, 0);
     rightArmPivot.rotation.set(0, 0, 0);
+    leftHandMount.rotation.set(Math.PI/2,0,0);
+    rightHandMount.rotation.set(Math.PI/2,0,0);
     leftLegPivot.rotation.set(0, 0, 0);
     rightLegPivot.rotation.set(0, 0, 0);
     if (parts.leftKnee) {

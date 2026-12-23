@@ -16,6 +16,7 @@ const COPY={
   discover_spot:["Ask where she likes to go","Perguntar onde ela gosta de ir","Preguntar adónde le gusta ir","Chiedile dove le piace andare"],
   party_activity_here:["Start an outing here","Começar um passeio aqui","Empezar una salida aquí","Iniziate un’uscita qui"],
   dance_floor:["Join her on the dance floor","Vá dançar com ela","Baila con ella","Raggiungila in pista"],
+  social_more_space:["Pick another gesture or make a little room","Escolha outro gesto ou abra um pouco de espaço","Elige otro gesto o haz un poco de espacio","Scegli un altro gesto o fai un po’ di spazio"],
   party_activity:["Invite to an activity","Convidar pra uma atividade","Invitar a una actividad","Invita a un’attività"],
   party_funny:["Funny","Engraçado","Gracioso","Divertente"],
   party_expressive:["Expressive","Expressivo","Expresivo","Espressivo"],

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { NPC_BODY_TYPES } from "./archetypes.js";
+import {reachNpcHand as handTo} from "./arm-reach.js";
 
 export { NPC_EMOTES } from "../shared/npc-emote-catalog.js";
 
@@ -11,42 +12,12 @@ const hop = (u, start, end) => Math.sin(Math.PI * clamp((u - start) / (end - sta
 const mix = THREE.MathUtils.lerp;
 const TAU = Math.PI * 2;
 
-// Elbow-guided reach in body-local coordinates. Solve to the actual hand block
-// lengths so the same facepalm and clap still work on the wider Heavy rig.
-const reach = new THREE.Vector3();
-const bend = new THREE.Vector3();
-const upper = new THREE.Vector3();
-const lower = new THREE.Vector3();
-const axisX = new THREE.Vector3();
-const axisY = new THREE.Vector3();
-const axisZ = new THREE.Vector3();
-const basis = new THREE.Matrix4();
 const face = new THREE.Vector3();
-
-function handTo(arm, elbow, hand, x, y, z, guideX, guideY, guideZ, gain) {
-  if (!gain || !elbow) return;
-  const a = -elbow.position.y;
-  const b = -hand.position.y;
-  const shoulder = arm.position;
-  reach.set(mix(shoulder.x, x, gain), mix(shoulder.y - a - b, y, gain), mix(0, z, gain))
-    .sub(shoulder);
-  const length = clamp(reach.length(), Math.abs(a - b) + .0001, a + b - .0001);
-  reach.normalize();
-  bend.set(guideX, guideY, guideZ).addScaledVector(reach, -reach.dot(bend)).normalize();
-  const along = (a * a - b * b + length * length) / (2 * length);
-  upper.copy(reach).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, a * a - along * along)));
-  lower.copy(reach).multiplyScalar(length).sub(upper).normalize();
-  upper.normalize();
-  axisX.crossVectors(lower, upper).normalize();
-  axisY.copy(upper).negate();
-  axisZ.crossVectors(axisX, axisY);
-  arm.quaternion.setFromRotationMatrix(basis.makeBasis(axisX, axisY, axisZ));
-  elbow.rotation.x = -Math.acos(clamp(upper.dot(lower), -1, 1));
-}
 
 // Preview clips animate solid blocks only: root, shoulders, elbows, hips,
 // knees and whole-head turns. They finish back in the same neutral pose.
 export function applyNpcEmote(npc, clip, seconds, {seated=false}={}) {
+  if(!npc?.parts?.leftElbow || !npc.parts.rightElbow || !npc.parts.leftKnee || !npc.parts.rightKnee)return;
   const u = clamp(seconds / clip.duration, 0, 1);
   const arch = NPC_BODY_TYPES[npc.config.body];
   const {

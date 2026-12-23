@@ -1,3 +1,6 @@
+// Shared with staged bar orders: drinks land on the built countertop, not inside it.
+export const BAR_COUNTER_SURFACE_Y=1.225;
+
 // Clockwise in XZ, starting at the rear left. The optional third value
 // describes the edge leading to the next corner. Only the entry has a gap.
 // Fixtures: kind, center X/Z, local width/depth and optional Y rotation.

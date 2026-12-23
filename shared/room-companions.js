@@ -85,7 +85,8 @@ export function createRoomCompanions(room) {
   function availableSocial(player,s){
     if(!socialStages.has(s.stage) || s.car || s.npc.dead || missionOwnsAttention(player) ||
         player.mode!==PLAYER_MODE.ON_FOOT)return [];
-    return socialChoices({seated:Boolean(s.actor?.seat),closeQuarters:Boolean(player.interior),
+    return socialChoices({seated:Boolean(s.actor?.seat),
+      closeQuarters:Boolean(player.interior) || distance(player,s.npc)<1.28,
       affection:getRelationship(player,s.profile)?.affection??0,profile:s.profile});
   }
   function partyFor(s,player) {
@@ -182,7 +183,7 @@ export function createRoomCompanions(room) {
     const now=Date.now();
     const scene=s.table && s.visitId===player.interior?.visitId ? {
       id:s.dateId,visitId:s.visitId,table:s.table,kind:s.servingKind ?? null,
-      stage:s.stage,seated:s.seated===true,service:s.service ?? null,
+      stage:s.stage,seated:s.seated===true,temperament:s.profile.personality,service:s.service ?? null,
       serviceAge:s.serviceAt==null ? null : Math.max(0,now-s.serviceAt),
       activity:s.activity ?? null,
       dance:s.dance ? {player:s.dance.player,partner:s.dance.partner,style:s.dance.style,
@@ -526,7 +527,7 @@ export function createRoomCompanions(room) {
       s.service=service;
       s.escort={walk:makeDateWalk(s.actor,route,3.25),at:Date.now()};
       s.stage="seating";
-      return present(player,s,"ordered");
+      return present(player,s,s.favoriteOrder?"ordered_favorite":"ordered");
     } catch { if (sessions.get(player.id)===s && player.interior===visit) return present(player,s,null,"checkout"); }
     finally {visit.busy=false;}
   }
@@ -565,7 +566,8 @@ export function createRoomCompanions(room) {
       const discovery=msg.sub==="party_discover";
       const contextual=availableSocial(player,s);
       if(discovery ? !contextual.length || !DISCOVERY_TOPICS.includes(id)
-        : flavor && !contextual.includes(id))return;
+        : flavor && !contextual.includes(id))
+        return flavor && contextual.length ? present(player,s,null,"social_more_space") : undefined;
       const near=player.interior ? s.actor && s.visitId===player.interior.visitId &&
         (!flavor || msg.visitId===s.visitId) && distance(s.actor,player.interior.position)<=4
         : (flavor ? !s.npc.companionHidden && distance(player,s.npc)<=4
@@ -651,7 +653,7 @@ export function createRoomCompanions(room) {
         Object.assign(s.actor,s.table.partner.approach,{seat:0,routine:"party_follow"});
       } else s.actor.routine=dateIsFood(s.servingKind)?"eat":"sip";
       s.dirtyActor=true;
-      return present(player,s,s.activity==="dance"?"dance":s.activity==="toast"?"date_toast":s.venue.favorite==="bar"?"chat":"meal");
+      return present(player,s,s.activity==="dance"?"dance":s.activity==="toast"?"date_toast":s.servingKind==="coffee"?"date_coffee":s.venue.favorite==="bar"?"chat":"meal");
     }
     if(msg.sub==="finish" && s.stage==="finish")return closeDateInPlace(player,s);
   }

@@ -4,12 +4,14 @@ import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
 import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from "./date-scene.js";
+import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 
 function handProp(built, routine, serving) {
   if(serving){
     const food=makeDateServing(serving,true);
-    food.position.set(0,0,.076);built.parts.rightHandMount.add(food);return food;
+    food.position.set(0,DATE_HAND_OFFSET.y,DATE_HAND_OFFSET.z);
+    built.parts.rightHandMount.add(food);return food;
   }
   if (routine !== "sip" && routine !== "pour") return null;
   const prop = new THREE.Group();
@@ -144,7 +146,7 @@ export class InteriorPeople {
         g.rotation.y+=turn*blend;
       }
       built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
-      if(standingWeight>0)applyDateSeat(p,0,false,standingWeight);
+      if(standingWeight>0)applyDateSeat(p,standingWeight);
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;
@@ -174,10 +176,12 @@ export class InteriorPeople {
         p.leftElbow.rotation.x = p.rightElbow.rotation.x = -1.14;
       }
       if (routine === "sip" || routine === "eat") {
-        p.rightArmPivot.rotation.set(-.29-.56*beat,.18+.37*beat,0);
-        p.rightElbow.rotation.x = -1.04-.98*beat;
-        p.rightHandMount.rotation.x = -p.rightArmPivot.rotation.x-p.rightElbow.rotation.x-.57*beat;
-        p.headPivot.rotation.x -= .14*beat;
+        if(!animateDateGrip(built,actor.serving,beat)){
+          p.rightArmPivot.rotation.set(-.29-.56*beat,.18+.37*beat,0);
+          p.rightElbow.rotation.x=-1.04-.98*beat;
+          p.rightHandMount.rotation.x=-p.rightArmPivot.rotation.x-p.rightElbow.rotation.x-.57*beat;
+          p.headPivot.rotation.x-=.14*beat;
+        }
       } else if (routine === "cut") {
         p.bodyPivot.rotation.x = .16;
         p.rightArmPivot.rotation.x = -1.57-.27*beat;

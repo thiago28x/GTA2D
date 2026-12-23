@@ -400,6 +400,7 @@ export class InteriorWorld {
       this.group.add(box(0.14, 0.76, 0.14, 0x9aa3ad, sx, 0.38, 0.9));
       for (const cz of [0.05, 1.75]) {
         this.group.add(this.finish.cushion(box(0.5, 0.5, 0.5, 0x2e8a94, sx, 0.25, cz), 0x2e8a94));
+        this.finish.part(.46,.043,.11,0x9aa3ad,sx,.223,cz+Math.sign(.9-cz)*.23);
       }
     }
     // Pendant lamps over the counter.
@@ -470,6 +471,7 @@ export class InteriorWorld {
       this.group.add(box(0.14, 0.76, 0.14, 0x9aa3ad, sx, 0.38, 0.9));
       for (const cz of [0.05, 1.75]) {
         this.group.add(this.finish.cushion(box(0.5, 0.5, 0.5, 0xe86a9a, sx, 0.25, cz), 0xe86a9a));
+        this.finish.part(.46,.043,.11,0x9aa3ad,sx,.223,cz+Math.sign(.9-cz)*.23);
       }
       const plateDonut = new THREE.Mesh(
         new THREE.TorusGeometry(0.14, 0.08, 8, 14),
@@ -614,6 +616,7 @@ export class InteriorWorld {
       seat.position.set(sx, 0.8, SHOP_COUNTER.stoolZ);
       this.group.add(seat);
       this.group.add(box(0.12, 0.76, 0.12, 0x2f3542, sx, 0.38, SHOP_COUNTER.stoolZ));
+      this.finish.part(.45,.048,.31,0x8e8790,sx,.585,SHOP_COUNTER.stoolZ-.07);
     }
     // Pool table mid-room with balls.
     this.group.add(box(3.0, 0.22, 1.7, 0x1f6a4a, 0, 0.82, 0.9));

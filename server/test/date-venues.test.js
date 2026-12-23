@@ -8,6 +8,8 @@ import {DATE_PERSONALITIES,DATE_SOCIAL_ACTIONS,personalityId,socialChoices,socia
 import {NPC_EMOTE_BY_ID,NPC_EMOTES} from "../../shared/npc-emote-catalog.js";
 import {COMPANION_LINES,pickCompanionLine} from "../../shared/companion-copy.js";
 import {partyInteractionTree} from "../../game3d/interaction-tree.js";
+import {BAR_COUNTER_SURFACE_Y,BAR_LAYOUTS} from "../../shared/bar-layouts.js";
+import {SHOP_COUNTER} from "../../shared/interiors.js";
 
 test("Vice Key date pairs use real doors and never share with ambient residents",()=>{
   const map=JSON.parse(readFileSync(new URL("../../data/island-maps/vice-key-1.json",import.meta.url),"utf8"));
@@ -26,6 +28,14 @@ test("Vice Key date pairs use real doors and never share with ambient residents"
     for(let t=20;t<walk.ms;t+=45) {
       expect(insideWalkable(visit,sampleDateWalk(walk,t),.24)).toBe(true);
     }
+    if(BAR_LAYOUTS[venue.type] && pair.props){
+      expect(pair.surface.y).toBeCloseTo(BAR_COUNTER_SURFACE_Y,2);
+      for(const p of pair.props)expect(BAR_LAYOUTS[venue.type].fixtures.some(([kind,x,z,w,h,angle=0])=>{
+        if(kind!=="counter")return false;
+        const dx=p.x-x,dz=p.z-z,c=Math.cos(angle),s=Math.sin(angle);
+        return Math.abs(dx*c-dz*s)<w/2+.04 && Math.abs(dx*s+dz*c)<h/2+.065;
+      })).toBe(true);
+    }else if(venue.type==="bar")expect(pair.surface.y).toBeCloseTo(SHOP_COUNTER.height,2);
     if(venue.mode==="browse")expect(pair.partner.seat).toBe(0);
     else {
       expect(venue.items.every(id=>INTERIOR_TYPES[venue.type].transactions[id].price>0)).toBe(true);
