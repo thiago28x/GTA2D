@@ -28,3 +28,20 @@ export function cachedGroundHeight(memo,map,x,z,heightAt){
   }
   return memo.height;
 }
+
+// Reuse projected path endpoints while only hover/selection/drawing changes.
+// Points are weakly held; replacing or deleting a path releases its cache.
+export function createEditorPointProjectionCache(){
+  let entries=new WeakMap();
+  return {
+    read(point,height,epoch,terrain,project){
+      let byHeight=entries.get(point);
+      if(!byHeight){byHeight=new Map();entries.set(point,byHeight);}
+      const prior=byHeight.get(height),x=point[0],z=point[1];
+      if(prior?.epoch===epoch&&prior.terrain===terrain&&prior.x===x&&prior.z===z)return prior.value;
+      const value=project(x,z,height);
+      byHeight.set(height,{epoch,terrain,x,z,value});return value;
+    },
+    clear(){entries=new WeakMap();}
+  };
+}
