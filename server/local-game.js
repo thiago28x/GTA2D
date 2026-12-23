@@ -28,6 +28,10 @@ const game = await createGameServer({
   trustProxy: false,
   devMode: true,
   localDev: { checkout: { root, branch }, reload, docksidePlaytest, wakeUpBroke, readOnlyMap,
+    // Normal dev serves the map editor alongside gameplay. Avoid running an
+    // unseen world while the editor is open; story-only previews keep their
+    // existing simulation contract. Any actual join resumes ambient AI.
+    pauseEmptySimulation:!docksidePlaytest,
     ...(storyWorkshop ? { storyWorkshopPath: resolve(root, "data/missions/story-workshop.json") } : {}),
   },
   ...(docksidePlaytest ? { databaseUrl: "", googleClientId: "", metaPixelId: "",

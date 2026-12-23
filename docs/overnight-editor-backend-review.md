@@ -27,3 +27,16 @@ The room now registers each returned async action synchronously in both the acto
 Unified `hasPendingWork`/registry `hasRoomWork` guards both stale-map replacement and ordinary empty-room retirement: room actions, departing checkpoint work, periodic checkpoint, actual challenge settlement, players, live tickets and pending joins. This also restores the challenge-pending reaper guard lost in an earlier branch integration. Standalone account operations that don't drive room simulation remain independent. A genuinely unresolved storage operation intentionally keeps the room alive rather than guessing that it finished.
 
 Targeted Memory and disposable PostgreSQL regression: hold legitimate shop/interior/respray transactions through disconnect, genuine committed PostgreSQL debit awaiting response, reconnect wallet balance, late repaint cannot touch another driver, exactly-one receipt and stat, unexpected companion action rejection still drains final stats, pending challenge/ticket/join prevents reaping, existing takeover and respray regressions. **13 tests / 132 assertions.** No real game account, provider, or browser.
+
+## Stop unused local simulation while authoring
+
+The normal local game/editor launcher now opts into a quiescent-room pause. It still checks wall time and registry state in the existing timer; only simulation ticks stop when zero players, tickets, admissions, accepted room actions, departure/checkpoint or challenge work remain. The accumulated elapsed time resets every idle pass, so a resumed world never catches up minutes of editor-only traffic/NPC movement. Tick metrics are cleared once when entering idle. Production, ordinary direct server/test construction, explicit manual steps and the story/dockside preview launcher retain their previous behavior.
+
+The disposable local server harness ran two seconds each after warm-up:
+
+| Empty local gameplay rooms | Baseline combined CPU | Quiescent CPU |
+|---|---:|---:|
+| Vice Key | 314.38 ms (39 ticks) | 35.83 ms (0 ticks) |
+| Vice Key + Rust | 653.05 ms (40+40 ticks) | 33.44 ms (0+0 ticks) |
+
+Post lazy-save but pre idle repeat CPU was 279.80 / 551.15 ms. Idle avoids the simulation-driven population growth as expected; numbers are process CPU (not FPS) and host-dependent. The same harness measured a 114.82 ms median PUT after both changes. Focused tests cover actual ticket and delayed JOIN waking, disconnect with accepted work pending, idle wall-clock progress, direct room default simulation, explicit manual stepping, lazy save and corrupt-map recovery: 7 tests / 95 assertions, no browser.

@@ -355,6 +355,7 @@ export async function createGameServer(overrides = {}) {
     defaultRoomOptions: {
       trafficCount: overrides.trafficCount,
       serverInstanceId,
+      pauseEmptySimulation:localDev?.pauseEmptySimulation===true && config.devMode && !config.trustProxy && !docksidePlaytest,
     },
     getPendingCountForRoom,
     getPendingCountsForLobby:()=>{

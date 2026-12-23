@@ -10,7 +10,7 @@ let srv;
 try{
  for(const mapId of [id,rust])copyFileSync("data/island-maps/"+mapId+".json",join(dir,mapId+".json"));
  const source=createRegionMapLoader({mapsDir:dir,warn:()=>{}});
- srv=await createGameServer({host:"127.0.0.1",port:0,databaseUrl:"",mapSource:source,liveViceKeyStory:false,devMode:true,trustProxy:false,trafficCount:32,googleClientId:"",adminEmails:[],localDev:{checkout:{branch:"fixture"},reload:{inject:html=>html}}});
+ srv=await createGameServer({host:"127.0.0.1",port:0,databaseUrl:"",mapSource:source,liveViceKeyStory:false,devMode:true,trustProxy:false,trafficCount:32,googleClientId:"",adminEmails:[],localDev:{checkout:{branch:"fixture"},reload:{inject:html=>html},pauseEmptySimulation:true}});
  srv.systemMonitor.setOverrideMetrics({rssMb:100,cpuPct:0,eventLoopLagMs:0,maxTickMs:0});
  const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
  const raw=JSON.parse(readFileSync(join(dir,id+".json"),"utf8"));

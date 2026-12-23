@@ -117,6 +117,7 @@ export class GameRoom {
     parkedVehicles = [],
     trafficCount = 32,
     map = null,
+    canIdleWhenEmpty = null,
   }) {
     this.roomId = roomId;
     this.serverInstanceId=serverInstanceId;
@@ -236,6 +237,8 @@ export class GameRoom {
     this._checkpointInFlight = null;
     this._pendingPlayerActions = new Set();
     this._pendingDepartures = new Set();
+    this.canIdleWhenEmpty=typeof canIdleWhenEmpty==="function" ? canIdleWhenEmpty : null;
+    this.emptySimulationPaused=false;
 
     this._tickTimer = null;
     this._snapshotTimer = null;
@@ -1401,6 +1404,19 @@ export class GameRoom {
     let elapsed = 0;
     this._tickTimer = setInterval(() => {
       const now = performance.now();
+      // Local normal-dev editor sessions may not be playing a game at all.
+      // No players, reservations, or pending persistence means ambient AI
+      // can rest; wall-clock time still advances. Never carry idle elapsed
+      // into a later gameplay join or change the explicit step() method.
+      if (this.canIdleWhenEmpty && !this.players.size && !this.hasPendingWork() && this.canIdleWhenEmpty()) {
+        elapsed=0;last=now;
+        if(!this.emptySimulationPaused){
+          this.emptySimulationPaused=true;
+          this.lastTickMs=0;this._tickSamplesMs.length=0;
+        }
+        return;
+      }
+      this.emptySimulationPaused=false;
       elapsed = Math.min(4 * tickMs, elapsed + now - last);
       last = now;
       while (elapsed >= tickMs) {
