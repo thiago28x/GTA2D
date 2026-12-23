@@ -33,14 +33,9 @@ import {
 } from "./protocol.js";
 import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
-import { grantWeapon, playerLoadout, WEAPONS_BY_ID } from "./weapons.js";
+import { playerLoadout } from "./weapons.js";
+import { handlePickupClaim } from "./room-pickups.js";
 import {
-  COLLECTIBLE_MILESTONES,
-  COLLECTIBLE_REWARD,
-  PICKUP_CLAIM_RADIUS,
-  PICKUP_CLAIM_TOLERANCE,
-  PICKUP_TYPES,
-  POLICE_SIDEARM_DROP,
   deriveCollectibles,
   derivePickups,
 } from "./pickups.js";
@@ -935,216 +930,14 @@ export class GameRoom {
     return this._interiorResult(player,message,result);
   }
 
-  /**
-   * Event-driven pickup claim: the client detects proximity and claims once;
-   * the server validates space/distance/respawn/not-full and grants.
-   * No tick polling, taken notice only inside the interest radius.
-   */
-  async handlePickupClaim(playerId, pickupId) {
-    const player = this.players.get(playerId);
-    if (String(pickupId || "").startsWith("collectible:")) {
-      return this._handleCollectibleClaim(player, String(pickupId));
-    }
-    const id = String(pickupId || "");
-    const sidearmDrop = this.police.sidearmDrops.get(id);
-    const pickup = sidearmDrop || this.pickupsById.get(id);
-    const reply = (result) => {
-      try {
-        player?.sendFn(encodeMessage({
-          type: S2C.PICKUP_RESULT,
-          pickupId: pickup?.id ?? String(pickupId || ""),
-          ok: Boolean(result.ok),
-          code: result.code || null,
-          pickupType: pickup?.type ?? null,
-          amount: result.amount ?? pickup?.amount ?? 0,
-          weaponId: pickup?.weaponId ?? null,
-          reserve: result.reserve ?? null,
-          ...(result.ok && (sidearmDrop || pickup?.type === "weapon")
-            ? { mag: result.mag ?? null, grantedWeapon: result.grantedWeapon }
-            : {}),
-          respawnAt: result.respawnAt ?? null,
-          money: player?.money,
-          hp: player?.law.hp,
-          armor: player?.armor,
-          reserves: result.reserves ?? null,
-          playerMesh: result.playerMesh ?? null,
-        }));
-      } catch {}
-      return result;
-    };
-    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (!pickup) return reply({ ok: false, code: "UNKNOWN_PICKUP" });
-    const now = Date.now();
-    if (now - (player.lastPickupClaimAt || 0) < 150) return reply({ ok: false, code: "RATE_LIMITED" });
-    player.lastPickupClaimAt = now;
-    if (player.interior) return reply({ ok: false, code: "IN_INTERIOR" });
-    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
-      return reply({ ok: false, code: "NOT_ON_FOOT" });
-    }
-    const dist = Math.hypot(player.x - pickup.x, player.z - pickup.z);
-    if (dist > PICKUP_CLAIM_RADIUS + PICKUP_CLAIM_TOLERANCE) return reply({ ok: false, code: "TOO_FAR" });
-    if (sidearmDrop) {
-      if (sidearmDrop.expiresTick <= this.tickCount) return reply({ ok: false, code: "EXPIRED" });
-      if (player.pendingRespawn || player.storyFreeze || !this.police.visible(player, pickup)) {
-        return reply({ ok: false, code: "UNAVAILABLE" });
-      }
-
-      const loadout = (player.loadout ??= playerLoadout());
-      const weaponId = POLICE_SIDEARM_DROP.weaponId;
-      const weapon = WEAPONS_BY_ID[weaponId];
-      const current = loadout.weapons[weaponId];
-      const amount = current ? Math.min(pickup.amount, weapon.reserveMax - current.reserve) : pickup.amount;
-      if (amount <= 0) return reply({ ok: false, code: "FULL_AMMO" });
-
-      // Consume synchronously before granting, so two overlapping players
-      // cannot both receive this temporary drop. No timed respawn or DB grant.
-      this.police.sidearmDrops.delete(id);
-      if (current) {
-        current.reserve += amount;
-        return reply({ ok: true, amount, reserve: current.reserve, grantedWeapon: false });
-      }
-      grantWeapon(loadout, weaponId);
-      const granted = loadout.weapons[weaponId];
-      granted.mag = Math.min(amount, weapon.magSize);
-      granted.reserve = 0;
-      return reply({ ok: true, amount, mag: granted.mag, reserve: 0, grantedWeapon: true });
-    }
-
-    const state = this.pickupState.get(pickup.id) || { respawnAt: 0, epoch: 0 };
-    if (state.respawnAt > now) return reply({ ok: false, code: "RESPAWNING", respawnAt: state.respawnAt });
-
-    let reserve = null;
-    let mag = null;
-    let grantedWeapon = false;
-    if (pickup.type === "health" && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
-    if (pickup.type === "armor" && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
-    if (pickup.type === "ammo") {
-      const loadout = (player.loadout ??= playerLoadout());
-      const weaponState = loadout.weapons[pickup.weaponId];
-      const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
-      if (!weaponState) return reply({ok:false,code:"NEED_WEAPON"});
-      if (weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
-    }
-    if (pickup.type === "weapon") {
-      const loadout = (player.loadout ??= playerLoadout());
-      const weapon = WEAPONS_BY_ID[pickup.weaponId];
-      const weaponState = loadout.weapons[pickup.weaponId];
-      if (weaponState && weaponState.reserve >= (weapon?.reserveMax ?? Infinity)) {
-        return reply({ ok: false, code: "FULL_AMMO" });
-      }
-    }
-
-    if (pickup.type === "money") {
-      const tx = await this.store.applyEconomyTx({
-        playerId: player.id,
-        idempotencyKey: `pickup:${crypto.randomUUID()}:${player.id}`,
-        deltaMoney: pickup.amount,
-        reason: "pickup_money",
-        meta: { pickupId: pickup.id, regionId: this.regionId ?? this.map?.regionId ?? "vice-key-1" },
-      });
-      if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED", respawnAt: tx.respawnAt });
-      player.money = tx.money;
-    } else if (pickup.type === "health") {
-      player.law.hp = Math.min(100, player.law.hp + pickup.amount);
-    } else if (pickup.type === "armor") {
-      // Stored + synced now; damage absorption lands with #5 health.
-      player.armor = Math.min(100, player.armor + pickup.amount);
-    } else if (pickup.type === "ammo") {
-      const weaponState = player.loadout.weapons[pickup.weaponId];
-      const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
-      weaponState.reserve = Math.min(reserveMax, weaponState.reserve + pickup.amount);
-      reserve = weaponState.reserve;
-    } else if (pickup.type === "weapon") {
-      const loadout = (player.loadout ??= playerLoadout());
-      const weapon = WEAPONS_BY_ID[pickup.weaponId];
-      const current = loadout.weapons[pickup.weaponId];
-      if (current) {
-        current.reserve = Math.min(weapon.reserveMax, current.reserve + pickup.amount);
-        reserve = current.reserve;
-      } else {
-        grantWeapon(loadout, pickup.weaponId);
-        const granted = loadout.weapons[pickup.weaponId];
-        granted.mag = Math.min(pickup.amount, weapon.magSize);
-        granted.reserve = Math.max(0, pickup.amount - granted.mag);
-        mag = granted.mag;
-        reserve = granted.reserve;
-        grantedWeapon = true;
-      }
-    }
-
-    this.bumpStat(player, "pickupsCollected");
-    const respawnAt = now + PICKUP_TYPES[pickup.type].respawnMs;
-    this.pickupState.set(pickup.id, { respawnAt, epoch: state.epoch + 1 });
-
-    // Taken notice: interest radius only, never a broadcast.
-    const nearbyIds = this.grid.queryRadius(pickup.x, pickup.z, this.interestRadius);
-    for (const id of nearbyIds) {
-      if (id === playerId) continue;
-      const other = this.players.get(id);
-      if (!other || other.interior) continue;
-      try {
-        other.sendFn(encodeMessage({ type: S2C.PICKUP_TAKEN, pickupId: pickup.id, respawnAt }));
-      } catch {}
-    }
-    return reply({ ok: true, respawnAt, reserve, mag, grantedWeapon });
-  }
-
-  async _handleCollectibleClaim(player, collectibleId) {
-    const item = this.collectiblesById.get(collectibleId);
-    const reply = (result) => {
-      try {
-        player?.sendFn(encodeMessage({
-          type: S2C.PICKUP_RESULT,
-          pickupId: collectibleId,
-          ok: Boolean(result.ok),
-          code: result.code || null,
-          pickupType: "flamingo",
-          amount: result.amount ?? 0,
-          collected: player ? player.collected.size : 0,
-          collectibleTotal: this.collectibles.length,
-          money: player?.money,
-          hp: player?.law.hp,
-          armor: player?.armor,
-          reserves: result.reserves ?? null,
-          playerMesh: result.playerMesh ?? null,
-        }));
-      } catch {}
-      return result;
-    };
-    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (!item) return reply({ ok: false, code: "UNKNOWN_PICKUP" });
-    const now = Date.now();
-    if (now - (player.lastPickupClaimAt || 0) < 150) return reply({ ok: false, code: "RATE_LIMITED" });
-    player.lastPickupClaimAt = now;
-    if (player.interior) return reply({ ok: false, code: "IN_INTERIOR" });
-    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
-      return reply({ ok: false, code: "NOT_ON_FOOT" });
-    }
-    if (player.collected.has(item.id)) return reply({ ok: false, code: "ALREADY_COLLECTED" });
-    const dist = Math.hypot(player.x - item.x, player.z - item.z);
-    if (dist > PICKUP_CLAIM_RADIUS + PICKUP_CLAIM_TOLERANCE) return reply({ ok: false, code: "TOO_FAR" });
-
-    // Persist first: the flag is the no-double-claim lock across sessions.
-    const flag = this.store.setPlayerFlag
-      ? await this.store.setPlayerFlag(player.id, item.id)
-      : { ok: true, alreadySet: false };
-    if (flag.alreadySet) {
-      player.collected.add(item.id);
-      return reply({ ok: false, code: "ALREADY_COLLECTED" });
-    }
-    player.collected.add(item.id);
-    const milestone = COLLECTIBLE_MILESTONES[player.collected.size] || 0;
-    const amount = COLLECTIBLE_REWARD + milestone;
-    const tx = await this.store.applyEconomyTx({
-      playerId: player.id,
-      idempotencyKey: `collectible:${player.id}:${item.id}`,
-      deltaMoney: amount,
-      reason: "collectible_flamingo",
-      meta: { collectibleId: item.id, milestone },
-    });
-    if (tx.ok) player.money = tx.money;
-    this.bumpStat(player, "flamingosCollected");
-    return reply({ ok: true, amount });
+  handlePickupClaim(playerId,pickupId) {
+    const player=this.players.get(playerId);
+    if (!player || player.pickupPending) return handlePickupClaim(this,playerId,pickupId);
+    const pending=handlePickupClaim(this,playerId,pickupId);
+    player.pickupPending=pending;
+    const clear=()=>{if(player.pickupPending===pending)player.pickupPending=null;};
+    pending.then(clear,clear);
+    return pending;
   }
 
   missionSafehouseSpawn(player) {
@@ -1261,6 +1054,7 @@ export class GameRoom {
       player.finePending,
       player.levelUpPending,
       (async () => {
+        await player.pickupPending;
         await this.flushStats(player);
         if (Object.keys(player.statDeltas ?? {}).length) await this.flushStats(player);
       })(),

@@ -13,7 +13,6 @@ import { NET_STATE } from "./net.js";
 // Loop back the same input stream and snapshots without a socket or account.
 export async function connectSolo(net, map, regionId) {
   const { colliders, buildingAnchors, initialParkedVehicles } = buildIslandStaticLayout({ map });
-  const flags = new Map();
   const storageKey = "turboVice.soloCompanions.v1";
   let contacts = {};
   try { contacts = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch {}
@@ -35,13 +34,6 @@ export async function connectSolo(net, map, regionId) {
     npcs: new NpcService(companionStore, regionId, map),
     store: {
       ...soloEconomy(),
-      getPlayerFlags: async (_playerId, prefix = "") =>
-        [...flags.keys()].filter((k) => k.startsWith(prefix)),
-      setPlayerFlag: async (_playerId, flagKey) => {
-        if (flags.has(flagKey)) return { ok: true, alreadySet: true };
-        flags.set(flagKey, true);
-        return { ok: true, alreadySet: false };
-      },
       savePlayerCheckpoint: async () => {},
       savePlayerCheckpointsBatch: async () => {},
     },
