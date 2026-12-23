@@ -4,16 +4,18 @@ import {loadRegionMap} from "../server/world/map-loader.js";
 import {GameRoom} from "../shared/room.js";
 import {buildIslandStaticLayout} from "../shared/island-layout.js";
 import {registerStaticColliders} from "../shared/static-collider-index.js";
+import {registerStaticCoastline} from "../shared/coastline-index.js";
 import {getRandomRoadsideSpawn,registerStaticPierCollisionMap} from "../shared/island-math.js";
 import {PLAYER_MODE,VEHICLE_STATE} from "../shared/protocol.js";
 import {createHash} from "node:crypto";
 const originalNow=Date.now,originalRandom=Math.random;
 const percentile=(a,p)=>a.sort((x,y)=>x-y)[Math.floor((a.length-1)*p)];
-async function run(id,registered){
+async function run(id,registered,coastline=false){
  let random=12345,clock=1700000000000;Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/2**32);
  Date.now=()=>clock;
  const map=structuredClone(loadRegionMap(id,{strict:true}));
  const store=createStore({databaseUrl:""});await store.init();
+ if(coastline)registerStaticCoastline(map.terrain);
  if(registered)registerStaticPierCollisionMap(map);
  const layout=buildIslandStaticLayout({map});
  registerStaticColliders(layout.colliders);
@@ -52,9 +54,10 @@ async function run(id,registered){
 }
 try{
  for(const id of ["vice-key-1","rust-harbor-3"]){
-  const a=await run(id,false),b=await run(id,true);
+  const coast=process.argv.includes("--coastline");
+  const a=await run(id,coast),b=await run(id,true,coast);
   assert.equal(a.digest,b.digest,id+" state/wire mismatch");
   assert.equal(a.snapshotBytes,b.snapshotBytes,id+" network bytes mismatch");
-  console.log(JSON.stringify({id,baseline:a,registered:b}));
+  console.log(JSON.stringify({id,mode:coast?"coastline after pier":"pier",baseline:a,registered:b}));
  }
 }finally{Date.now=originalNow;Math.random=originalRandom;}
