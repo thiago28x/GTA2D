@@ -9,13 +9,13 @@ const EMPTY = [];
 const MIN_EDGES = 32;
 const MAX_EDGE_CELLS = 1024;
 
-export function registerStaticCoastline(terrain, { preserveExisting = false, sparseZeroFastPath = true, cacheGradePresence = true } = {}) {
+export function registerStaticCoastline(terrain, { preserveExisting = false, sparseZeroFastPath = true, cacheGradePresence = true, sculptDistanceIndex = false } = {}) {
   if (!terrain) return;
   if (Array.isArray(terrain.polygon) && (!preserveExisting || !staticTerrains.has(terrain))) {
     staticTerrains.set(terrain, {sparseZeroFastPath,cacheGradePresence,edits:null,hasEdits:undefined});
   }
   for(const ring of [terrain.polygon,...(terrain.holes??[]),...(terrain.islets??[]).flat()]) {
-    if(Array.isArray(ring) && (!preserveExisting || !rings.has(ring))) rings.set(ring,{length:-1,index:null});
+    if(Array.isArray(ring) && (!preserveExisting || !rings.has(ring))) rings.set(ring,{length:-1,index:null,sculptDistanceIndex,sculptCells:sculptDistanceIndex?new Map():null});
   }
 }
 
@@ -73,6 +73,7 @@ function indexFor(poly) {
   if(state.length!==poly.length) {
     state.index=build(poly);
     state.length=poly.length;
+    state.sculptCells?.clear();
   }
   return state.index;
 }
@@ -87,4 +88,30 @@ export function coastMarginCandidates(poly,x,z,margin) {
   if(!Number.isFinite(x)||!Number.isFinite(z)||!(margin>0&&margin<=MAX_MARGIN))return null;
   const index=indexFor(poly);
   return index ? index.nearby.get(Math.floor(x/NEAR_CELL)+","+Math.floor(z/NEAR_CELL))??EMPTY : null;
+}
+
+// Sculpt height caps only need the exact shore distance up to 16m. A
+// segment closer than that must intersect the query cell or its neighbors;
+// the existing 4m expanded buckets are conservative. Only explicitly opted
+// in copied editor rings use this; mutable rings and gameplay stay original.
+export function coastSculptDistanceCandidates(poly,x,z){
+  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>1e6||Math.abs(z)>1e6||!rings.get(poly)?.sculptDistanceIndex)return null;
+  const index=indexFor(poly);
+  if(!index)return null;
+  const state=rings.get(poly),cx=Math.floor(x/NEAR_CELL),cz=Math.floor(z/NEAR_CELL),key=cx+","+cz;
+  if(state.sculptCells.has(key))return state.sculptCells.get(key);
+  let one=null,merged=null;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+    const bucket=index.nearby.get((cx+dx)+","+(cz+dz));
+    if(!bucket?.length)continue;
+    if(!one)one=bucket;
+    else{
+      merged??=new Set(one);
+      for(const i of bucket)merged.add(i);
+    }
+  }
+  const result=merged?[...merged].sort((a,b)=>a-b):one??EMPTY;
+  // Bound retained visited cells, especially on large sparse maps.
+  if(state.sculptCells.size<4096)state.sculptCells.set(key,result);
+  return result;
 }
