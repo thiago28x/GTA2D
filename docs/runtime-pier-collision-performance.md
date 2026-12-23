@@ -45,3 +45,24 @@ network bytes matched exactly. These are local server tick timings, not FPS.
 order; 100-NPC/40-car replay had identical state, overlapping first-hit and
 dodge callback order and RNG, and the mutable local case used the full scan.
 The existing NPC manager tests plus new direct fixtures passed (18 tests).
+
+## Packed spatial grid cell keys
+
+The shared room/vehicle/snapshot `SpatialGrid` was allocating string keys
+for every queried cell. Pack two signed 15-bit integer grid coordinates
+(-16384..16383 each) into a non-negative exact 30-bit key. Larger,
+non-integer or non-finite coordinates retain the original string key,
+which cannot alias a number key. This changes only the map key type,
+not cell size, insertion order, bucket iteration, distance or radius.
+No callers access the internal keys.
+
+Full 30-player 500-tick state and wire digests and byte counts stayed exact
+in both maps. With `--grid-key` the repeated snapshot median improved
+Vice Key .731→.555 ms forward, .759→.625 ms reversed run order; Rust Harbor
+.641→.475 and .637→.455 ms respectively (18–28%). Simulation tick timing
+was noisier (Vice Key reverse actually slower), so report this as a
+snapshot-path gain, not a guaranteed simulation tick or FPS improvement.
+`--reverse` swaps benchmark order to check warm-up bias. Direct differential
+tests crossed both signed domain edges, signed zero, fallback nonfinite
+keys, upserts/moves/remove/clear and 24,000 randomized queries in three
+cell sizes, preserving ordered results (2 tests, 53,032 assertions).

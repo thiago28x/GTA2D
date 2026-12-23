@@ -8,9 +8,13 @@ import {registerStaticCoastline} from "../shared/coastline-index.js";
 import {getRandomRoadsideSpawn,registerStaticPierCollisionMap} from "../shared/island-math.js";
 import {PLAYER_MODE,VEHICLE_STATE} from "../shared/protocol.js";
 import {createHash} from "node:crypto";
+import {SpatialGrid} from "../shared/spatial-grid.js";
+const packedCellKey=SpatialGrid.prototype._cellKey;
+const oldCellKey=function(cx,cz){return `${cx},${cz}`;};
 const originalNow=Date.now,originalRandom=Math.random;
 const percentile=(a,p)=>a.sort((x,y)=>x-y)[Math.floor((a.length-1)*p)];
-async function run(id,registered,coastline=false,npcTraffic=false){
+async function run(id,registered,coastline=false,npcTraffic=false,packedGrid=true){
+ SpatialGrid.prototype._cellKey=packedGrid?packedCellKey:oldCellKey;
  let random=12345,clock=1700000000000;Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/2**32);
  Date.now=()=>clock;
  const map=structuredClone(loadRegionMap(id,{strict:true}));
@@ -56,11 +60,16 @@ async function run(id,registered,coastline=false,npcTraffic=false){
 }
 try{
  for(const id of ["vice-key-1","rust-harbor-3"]){
-  const npcTraffic=process.argv.includes("--npc-traffic");
+  const grid=process.argv.includes("--grid-key");
+  const npcTraffic=process.argv.includes("--npc-traffic")||grid;
   const coast=process.argv.includes("--coastline")||npcTraffic;
-  const a=await run(id,coast,npcTraffic),b=await run(id,true,coast,npcTraffic);
+  const baseline=()=>run(id,coast,npcTraffic,grid,false);
+  const optimized=()=>run(id,true,coast,npcTraffic,grid);
+  let a,b;
+  if(process.argv.includes("--reverse")){b=await optimized();a=await baseline();}
+  else {a=await baseline();b=await optimized();}
   assert.equal(a.digest,b.digest,id+" state/wire mismatch");
   assert.equal(a.snapshotBytes,b.snapshotBytes,id+" network bytes mismatch");
-  console.log(JSON.stringify({id,mode:npcTraffic?"NPC fixed traffic after pier/coastline":coast?"coastline after pier":"pier",baseline:a,registered:b}));
+  console.log(JSON.stringify({id,mode:grid?"packed grid after NPC traffic":npcTraffic?"NPC fixed traffic after pier/coastline":coast?"coastline after pier":"pier",baseline:a,registered:b}));
  }
-}finally{Date.now=originalNow;Math.random=originalRandom;}
+}finally{Date.now=originalNow;Math.random=originalRandom;SpatialGrid.prototype._cellKey=packedCellKey;}
