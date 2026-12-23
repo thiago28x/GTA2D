@@ -86,6 +86,8 @@ import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjec
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
+import {highFiveFrame} from "./paired-social-pose.js";
+import {HIGH_FIVE_DURATION} from "../shared/paired-social.js";
 import { RouteChevron } from "./route-chevron.js";
 import { TurnMarkers } from "./turn-markers.js";
 import { WalkingTrail } from "./walking-trail.js";
@@ -1197,7 +1199,28 @@ const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiv
   send: ({ missionId, stepId, optionId }) => net.sendMissionAction("choose", missionId, { stepId, optionId }),
 }) : null;
 
-let playerCompanionEmote=null;
+let playerCompanionEmote=null,pairedCompanionEmote=null;
+function tickPairedCompanion(now) {
+  const pair=pairedCompanionEmote;
+  if(!pair)return;
+  const elapsed=now/1000-pair.at;
+  if(elapsed>=HIGH_FIVE_DURATION || pair.visitId!==(interiorState?.visitId??null) ||
+    companionUi.activeMember?.npcId!==pair.npcId || player.isInVehicle || player.isEnteringVehicle ||
+    player.isSwimming || player.isJumping || player.eject || player.speed>.36 || player.weaponMesh?.group.visible ||
+    missionBlocksSocialMessages() || pendingInteriorExit || pendingInteriorDoor ||
+    shopMenu.open || docksidePhone.isOpen || !settingsOverlay.hidden || islandMap.open || renderer.mode==="overview"){
+    pairedCompanionEmote=null;return;
+  }
+  const indoor=interiorState?.cast && interiorWorld.people?.actors.find(entry=>entry.actor.id===pair.actorId);
+  const partner=interiorState ? indoor : npcRenderer.entries.get("town_"+pair.npcId);
+  if(!partner?.built?.group?.parent){
+    if(elapsed>.17)pairedCompanionEmote=null;
+    return;
+  }
+  if(partner.actor?.seat || partner.partyMoving || partner.seated || partner.fall ||
+    !partner.built.group.visible || !highFiveFrame(player.npc,player.group,partner.built,partner.built.group,elapsed))
+    pairedCompanionEmote=null;
+}
 function syncInteriorCompanionActor({actor,removedActor,visitId}){
   const visit=interiorState;
   if(!visit || visitId && visitId!==visit.visitId)return;
@@ -1267,6 +1290,12 @@ const companionUi = createCompanionUi({
   },
   onEmote(emote){
     if(document.hidden || (emote.visitId??null)!==(interiorState?.visitId??null) || missionBlocksSocialMessages())return;
+    if(emote.pair==="high_five"){
+      playerCompanionEmote=null;
+      if(!player.weaponMesh?.group.visible)pairedCompanionEmote={...emote,visitId:emote.visitId??null,at:performance.now()/1000};
+      return;
+    }
+    pairedCompanionEmote=null;
     const delay=emote.player?.length ? .42 : .04;
     if(emote.player)playerCompanionEmote={clip:companionEmote(emote.player,performance.now()/1000),visitId:emote.visitId??null};
     if(interiorState)interiorWorld.people?.playCompanionEmote(emote.actorId,emote.partner,delay);
@@ -1282,6 +1311,7 @@ const companionUi = createCompanionUi({
     if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
+    if(msg.emote?.pair==="high_five" && player.weaponMesh?.group.visible)text=companionText("high_five_hands_free");
     const voice=companionVoiceCue(msg.cue);
     const boardingVisible=msg.stage==="boarding" && !interiorState;
     if(boardingVisible || (!player.isInVehicle && (actor || !interiorState))){
@@ -5823,6 +5853,7 @@ function tick(now) {
   });
   policeView.update(dt, now, renderer.camera, nightLights.lampFactor);
   syncNamedNpcs(now, dt);
+  tickPairedCompanion(now);
   missionMarker.tick(dt, player);
   if (docksideLoader) {
     const van = player.isInVehicle ? player.vehicle

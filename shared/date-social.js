@@ -29,7 +29,7 @@ export function dateTalkOutcome(profile,topic,affection) {
   return {warm:false,cue:"neutral",reaction:persona.neutral};
 }
 
-const action=(id,group,player,copy,romantic=false)=>Object.freeze({id,group,player,copy,romantic});
+const action=(id,group,player,copy,romantic=false,pair=null)=>Object.freeze({id,group,player,copy,romantic,pair});
 const catalog=[
   action("joke","funny","shrug",["Tell a joke","Contar uma piada","Contar un chiste","Racconta una barzelletta"]),
   action("facepalm","funny","facepalm",["Do a facepalm","Pôr a mão no rosto","Taparse la cara","Mettiti una mano in faccia"]),
@@ -38,6 +38,7 @@ const catalog=[
   action("sass","expressive","sass",["Strike a sassy pose","Fazer pose com atitude","Posar con actitud","Assumi una posa sfacciata"]),
   action("shrug","expressive","shrug",["Give an exaggerated shrug","Dar de ombros com exagero","Encogerse de hombros con exageración","Alza le spalle in modo teatrale"]),
   action("wave","expressive","wave",["Wave","Acenar","Saludar con la mano","Saluta con la mano"]),
+  action("high_five","expressive",null,["Offer a high five","Mandar um toca aqui","Ofrecer un choque de manos","Dai il cinque"],false,"high_five"),
   action("robot","perform","robot",["Do the robot","Dançar como robô","Bailar como robot","Balla come un robot"]),
   action("guitar","perform","guitar",["Play air guitar","Tocar guitarra imaginária","Tocar la guitarra imaginaria","Suona la chitarra immaginaria"]),
   action("flex","perform","flex",["Flex","Mostrar os músculos","Sacar músculo","Mostra i muscoli"]),
@@ -56,6 +57,7 @@ export function socialChoices({seated,closeQuarters=false,affection,profile}) {
 export function socialOutcome(id,profile,affection) {
   if(!Object.hasOwn(DATE_SOCIAL_ACTIONS,id))return null;
   const a=DATE_SOCIAL_ACTIONS[id],persona=personalityForCompanion(profile);
+  if(a.pair)return {cue:"party_high_five",player:null,reaction:null,pair:a.pair,warm:false};
   if(a.romantic){
     const warm=affection>=persona.comfort;
     return {cue:warm?"party_flirt":"party_flirt_shy",player:a.player,

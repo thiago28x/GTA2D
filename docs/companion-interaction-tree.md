@@ -4,7 +4,8 @@ Click or tap the actual body of your nearby, active Waifu companion to open a sm
 
 - **Talk**, **Get to know her**, **Start an outing here**, **Invite to an activity**, **End outing, stay together**, and **Leave party** have separate effects. A discovery is an authored preference note in Contacts, not a source of affinity. Supported rooms allow a spontaneous date here without a drive waypoint.
 - **Funny**, **Romantic**, **Show off**, and **Expressive** expose the server's valid social emotes. The player performs the chosen one and the companion reacts in her own style. A nearby chair or a tight room restricts the clips to fitting upper-body gestures.
-- **Romantic** has a compliment and, when the companion is comfortable, a blown kiss at a distance. These options do not change hearts, initiate touching, or invoke AI chat. See [date and personality coverage](overnight-waifu-polish.md).
+- **Expressive → Offer a high five** is a paired standing gesture. It uses the space between the actual hands and does not move either character. Chairs, walls, crowds, visible weapons, or standing out of reach give friendly feedback instead of an animation.
+- **Romantic** has a compliment and, when the companion is comfortable, a blown kiss at a distance. Romantic actions do not change hearts, initiate touching, or invoke AI chat. See [date and personality coverage](overnight-waifu-polish.md).
 - **Ask to wait**, **Ask to follow**, and **End ride here** are available when the existing party state allows them. An unavailable action is not rendered as a placeholder.
 - Click/tap to choose, or use **Q** for the next choice and **E** to pick it. **Back** moves up one branch; **Esc** or a tap outside closes the menu. Interactive options never fire the equipped weapon.
 

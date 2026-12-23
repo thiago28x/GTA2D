@@ -279,7 +279,7 @@ export function buildNpc(configOrId = {}, options = {}) {
     bodyPivot.add(pivot);
     const elbow = options.articulated
       ? hinge(pivot, "Elbow", -arch.arm.upperH + .04, [lower,hand,handMount]) : null;
-    return { pivot, handMount, elbow };
+    return { pivot, hand, handMount, elbow };
   }
 
   const leftArm = buildArm(1);
@@ -362,6 +362,7 @@ export function buildNpc(configOrId = {}, options = {}) {
     rightArmPivot,
     leftHandMount,
     rightHandMount,
+    leftHand:leftArm.hand, rightHand:rightArm.hand,
     leftLegPivot,
     rightLegPivot,
     hipY,

@@ -91,7 +91,8 @@ test("social tree uses real clips and applies seating, room, and affinity guards
   for(const id of ids) {
     const action=DATE_SOCIAL_ACTIONS[id],result=socialOutcome(id,p,40);
     expect(action.copy).toHaveLength(4);
-    expect(NPC_EMOTE_BY_ID[result.reaction]).toBeTruthy();
+    if(result.pair)expect(result).toMatchObject({pair:"high_five",cue:"party_high_five",player:null,reaction:null});
+    else expect(NPC_EMOTE_BY_ID[result.reaction]).toBeTruthy();
     if(result.player)expect(NPC_EMOTE_BY_ID[result.player]).toBeTruthy();
   }
   for(const personality of known){

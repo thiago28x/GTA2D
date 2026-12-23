@@ -1,6 +1,22 @@
 // Four slots per authored line: EN, PT-BR, ES (LATAM), IT. Stable bank
 // sizes keep existing line IDs intact; add new variants at the end.
 export const DATE_CONTEXT_BANKS=Object.freeze({
+  party_high_five:[
+    ["Up top!","Toca aqui!","¡Choca esos cinco!","Batti il cinque!"],
+    ["Okay. Give me five!","Tá. Toca aqui!","¡Bueno, choca esos cinco!","Dai, batti il cinque!"],
+  ],
+  high_five_seated:[
+    ["Let's stand up for that.","Vamos levantar pra fazer isso.","Pongámonos de pie para eso.","Alziamoci per farlo."],
+    ["In a minute. I'm comfy right here.","Daqui a pouco. Tô bem sentada aqui.","En un ratito. Estoy cómoda aquí.","Tra un attimo. Qui sto comoda."],
+  ],
+  high_five_space:[
+    ["Let's find a spot with a little more room.","Vamos achar um canto com um pouquinho mais de espaço.","Busquemos un lugar con un poquito más de espacio.","Troviamo un posto con un po’ più di spazio."],
+    ["Not here. Way too much stuff in the way.","Aqui não. Tem coisa demais no caminho.","Aquí no. Hay demasiadas cosas en medio.","Qui no. Ci sono troppe cose in mezzo."],
+  ],
+  high_five_near:[
+    ["Come a little closer. I can't reach that far.","Chega um pouquinho mais perto. Não alcanço daí.","Acércate un poquito. No llego tan lejos.","Avvicinati un pochino. Da qui non ci arrivo."],
+    ["Here, a little closer. My arm doesn't go that far.","Aqui, um pouquinho mais perto. Meu braço não chega tão longe.","Aquí, un poquito más cerca. Mi brazo no llega tan lejos.","Vieni un po’ più vicino. Il mio braccio non arriva fin laggiù."],
+  ],
   reunion_ride:[
     ["Hey, I know this passenger door now.","Oi, já conheço essa porta do passageiro.","Ey, ya conozco esta puerta del copiloto.","Ehi, ormai conosco questa portiera."],
     ["Round two? Let me pick the radio this time.","Outra volta? Dessa vez eu escolho a rádio.","¿Segunda vuelta? Esta vez elijo la radio.","Secondo giro? Stavolta scelgo io la radio."],

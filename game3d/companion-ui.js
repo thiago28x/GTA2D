@@ -12,6 +12,7 @@ export const COMPANION_UI_COPY={
   party_on_date:["On an outing","No passeio","De paseo","In uscita"],
   party_at_table:["At your table","Na mesa de vocês","En su mesa","Al vostro tavolo"],
   open_companion_menu:["Companion options","Opções da companhia","Opciones de compañía","Opzioni della compagna"],
+  high_five_hands_free:["Hands free first.","Mãos livres primeiro.","Primero, manos libres.","Prima, mani libere."],
   date_options:["Date options","Opções do encontro","Opciones de cita","Opzioni dell’appuntamento"],
   go_to_seats:["Go to your seats","Vá até os lugares de vocês","Vayan a sus asientos","Andate ai vostri posti"],
   completed_hint:["Ready to wrap up","Prontos para encerrar","Listos para terminar","Pronti a concludere"],

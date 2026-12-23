@@ -7,6 +7,7 @@ import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES,
 import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
+import {highFiveRange,HIGH_FIVE_MAX} from "./paired-social.js";
 
 // Orders always cover the player and their companion. Used by checkout and its admin audit.
 export const companionOrderCost = unitPrice => unitPrice * 2;
@@ -88,6 +89,26 @@ export function createRoomCompanions(room) {
     return socialChoices({seated:Boolean(s.actor?.seat),
       closeQuarters:Boolean(player.interior) || distance(player,s.npc)<1.28,
       affection:getRelationship(player,s.profile)?.affection??0,profile:s.profile});
+  }
+  function highFiveProblem(player,s) {
+    const visit=player.interior, a=visit?.position??player, b=visit?s.actor:s.npc;
+    if(s.actor?.seat || s.seated)return "high_five_seated";
+    if(!b || s.danceWalk || s.escort)return "high_five_space";
+    if(!highFiveRange(a,b))return distance(a,b)>HIGH_FIVE_MAX ? "high_five_near" : "high_five_space";
+    const span=distance(a,b), mid={x:(a.x+b.x)*.5,z:(a.z+b.z)*.5};
+    const elbow={x:mid.x+(b.z-a.z)*.30/span,z:mid.z-(b.x-a.x)*.30/span};
+    const obstructs=n=>n!==b && !n.dead && !n.inVehicle && !n.companionHidden &&
+      (distance(n,mid)<.43 || distance(n,elbow)<.34);
+    if(visit){
+      return insideWalkable(visit,mid,.16,b) && insideWalkable(visit,elbow,.19,b) &&
+        !visit.cast.some(obstructs) ? null : "high_five_space";
+    }
+    if(!safe(mid) || !safe(elbow) || room.police.people.npcs.some(obstructs))return "high_five_space";
+    const blocked=room.vehicles.grid.queryRadius(mid.x,mid.z,3.5).some(id=>{
+      const car=room.vehicles.get(id);
+      return car && distance(car,mid)<(car.spec?.radius??1.42)+.21;
+    });
+    return blocked?"high_five_space":null;
   }
   function partyFor(s,player) {
     const riding = s.stage === "riding";
@@ -589,7 +610,11 @@ export function createRoomCompanions(room) {
       }
       const outcome=socialOutcome(id,s.profile,getRelationship(player,s.profile)?.affection??0);
       // Banter is not farmable affinity. Only finishing a real date writes.
-      return present(player,s,outcome.cue,null,{emote:{id:crypto.randomUUID(),player:outcome.player,
+      if(outcome.pair){
+        const fallback=highFiveProblem(player,s);
+        if(fallback){s.talkAt=now+750;return present(player,s,fallback);}
+      }
+      return present(player,s,outcome.cue,null,{emote:{id:crypto.randomUUID(),player:outcome.player,pair:outcome.pair,
         partner:outcome.reaction,npcId:s.npc.id,actorId:s.actor?.id,visitId:s.visitId}},{gesture:id});
     }
     if((msg.sub==="party_wait" || msg.sub==="party_follow") && ["following","waiting"].includes(s.stage)){

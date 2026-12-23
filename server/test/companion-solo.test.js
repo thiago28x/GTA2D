@@ -2,6 +2,7 @@ import {expect,test} from "bun:test";
 import {readFileSync} from "node:fs";
 import {connectSolo} from "../../game3d/solo.js";
 import {COMPANION_VENUES} from "../../shared/companions.js";
+import {insideWalkable} from "../../shared/date-venues.js";
 import {INTERIOR_TYPES,interiorRoom} from "../../shared/interiors.js";
 import {C2S,VEHICLE_STATE} from "../../shared/protocol.js";
 import {extractGaragesFromMap} from "../../shared/vehicle-ownership.js";
@@ -140,6 +141,47 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     expect(fresh.event.stage).toBe("riding");
     expect(fresh.event.lineId).toBeUndefined();
     expect(reloaded.npcs.stateFor(again,npc.companionId)).toEqual(state);
+
+    // The real Solo event stays friendly when there's no reach, and carries
+    // a paired pose only in open space. Neither command can farm the journal.
+    expect(fresh.ws.send(JSON.stringify({type:C2S.VEHICLE_EXIT})).ok).toBe(true);
+    const diner=reloaded.doorsById.get("door:vk-lot-240");
+    Object.assign(again,{x:diner.x,z:diner.z,elevY:0});
+    expect(fresh.ws.send(JSON.stringify({type:C2S.INTERIOR_ENTER,doorId:diner.doorId})).ok).toBe(true);
+    const socialize=fresh.event.id, roomVisit=again.interior, partner=roomVisit.cast.find(a=>a.companion);
+    const highFive=()=>fresh.ws.send(JSON.stringify({type:C2S.NPC_ACTION,action:"companion",sub:"party_social",
+      value:"high_five",npcId:familiar.id,sessionId:socialize,visitId:roomVisit.visitId}));
+    const originalAffinity=reloaded.npcs.stateFor(again,npc.companionId).affection;
+    Object.assign(roomVisit.position,{x:partner.x+1.48,z:partner.z});
+    highFive();
+    expect(fresh.event.lineId).toContain("high_five_near");
+    expect(fresh.event.emote).toBeUndefined();
+    // Locate a genuinely clear standing angle in this authored room.
+    const at=[0,1,2,3,4,5,6,7].map(i=>{
+      const u=i*Math.PI/4,dx=.82*Math.cos(u),dz=.82*Math.sin(u);
+      return {point:{x:partner.x-dx,z:partner.z-dz},
+        center:{x:partner.x-dx*.5,z:partner.z-dz*.5},
+        elbow:{x:partner.x-dx*.5+dz*.30/.82,z:partner.z-dz*.5-dx*.30/.82}};
+    }).find(({point,center,elbow})=>insideWalkable(roomVisit,point,.42,partner) &&
+      insideWalkable(roomVisit,center,.16,partner) && insideWalkable(roomVisit,elbow,.19,partner) &&
+      !roomVisit.cast.some(n=>n!==partner && (Math.hypot(n.x-center.x,n.z-center.z)<.43 ||
+        Math.hypot(n.x-elbow.x,n.z-elbow.z)<.34)));
+    expect(at).toBeTruthy();
+    Object.assign(roomVisit.position,at.point);
+    const actualClock=Date.now;
+    try {
+      Date.now=()=>actualClock()+1000;
+      highFive();
+    } finally {Date.now=actualClock;}
+    expect(fresh.event.emote).toMatchObject({pair:"high_five",actorId:partner.id,visitId:roomVisit.visitId});
+    partner.seat=.49;
+    try {
+      Date.now=()=>actualClock()+6000;
+      highFive();
+    } finally {Date.now=actualClock;}
+    expect(fresh.event.lineId).toContain("high_five_seated");
+    expect(fresh.event.emote).toBeUndefined();
+    expect(reloaded.npcs.stateFor(again,npc.companionId).affection).toBe(originalAffinity);
   }finally{
     room?.stop();reloaded?.stop();
     if(prior)Object.defineProperty(globalThis,"localStorage",prior);
