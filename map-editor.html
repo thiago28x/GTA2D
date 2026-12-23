@@ -1428,7 +1428,7 @@ import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
 import { zoneLabelAnchors, EditorZoneOverlay } from "./game3d/editor-zone-overlay.js";
-import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
+import { computeRoadPlots, plotCorners, computeDrivewayExtension } from "./game3d/road-plots.js";
 import { getVehicleSpec, pickWeightedVehicle, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
   getEffectiveParkingSpots,
@@ -1582,6 +1582,7 @@ let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStr
 const heightSampling = new EditorHeightSampling();
 const editorHeightMap = () => heightSampling.get(currentTerrain, currentRoads, activeMapId);
 const editorPavementTest = () => heightSampling.pavementTest(currentTerrain, currentRoads, activeMapId);
+const editorRoadFrame = (x, z, options) => heightSampling.roadFrame(currentTerrain, currentRoads, activeMapId, x, z, options);
 let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
 let currentPedestrians;
@@ -4260,7 +4261,7 @@ function rebuildDrivewayExtensions() {
         let nx = ez / edgeLen, nz = -ex / edgeLen;
         if ((midX - cX) * nx + (midZ - cZ) * nz < 0) { nx = -nx; nz = -nz; }
         // Quick range gate before running ray intersections.
-        const frame = findNearestRoadFrame(midX, midZ, roads, { maxDist: 10 });
+        const frame = editorRoadFrame(midX, midZ, { maxDist: 10 });
         if (!frame) continue;
         // Only extend edges that actually face toward the road.
         if (nx * (-frame.px) + nz * (-frame.pz) < 0.45) continue;
@@ -7257,7 +7258,7 @@ function applyEditorPointerMove(e) {
     if (alignRoad && primaryStart) {
       const targetX = primaryStart.x + deltaX;
       const targetZ = primaryStart.z + deltaZ;
-      const frame = findNearestRoadFrame(targetX, targetZ, currentRoads.paths, { maxDist: 26 });
+      const frame = editorRoadFrame(targetX, targetZ, { maxDist: 26 });
       if (frame) {
         const quarter = Math.PI / 2;
         const diff = Math.atan2(Math.sin(primaryEntry.rotY - frame.yaw), Math.cos(primaryEntry.rotY - frame.yaw));
@@ -8684,7 +8685,7 @@ playMapButton.addEventListener("click", async () => {
     const gameUrl = new URL("./game.html", location.href);
     gameUrl.searchParams.set("regionId", region.id);
     const roadPaths = Array.isArray(currentRoads?.paths) ? currentRoads.paths : [];
-    const nearestRoad = findNearestRoadFrame(cam.target.x, cam.target.z, roadPaths, { maxDist: Infinity });
+    const nearestRoad = editorRoadFrame(cam.target.x, cam.target.z, { maxDist: Infinity });
     if (nearestRoad) {
       gameUrl.searchParams.set("spawnX", nearestRoad.x.toFixed(2));
       gameUrl.searchParams.set("spawnZ", nearestRoad.z.toFixed(2));

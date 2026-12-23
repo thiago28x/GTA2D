@@ -51,49 +51,72 @@ export function findNearestRoadFrame(x, z, roads = [], { maxDist = 26 } = {}) {
   for (const road of roads) {
     if (!road || !Array.isArray(road.points) || road.points.length < 2) continue;
     const samples = sampleRoadCurve(road.points, road.smooth, 2);
-    if (samples.length < 2) continue;
     const spec = getRoadTypeSpec(road.type);
     const halfRoad = (spec.width + (getSidewalkSpec(road.sidewalk)?.extraWidth || 0)) / 2;
     for (let i = 1; i < samples.length; i++) {
       const [ax, az] = samples[i - 1];
       const [bx, bz] = samples[i];
-      const abx = bx - ax;
-      const abz = bz - az;
-      const lenSq = abx * abx + abz * abz;
-      if (lenSq < 1e-8) continue;
-      const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq));
-      const cx = ax + abx * t;
-      const cz = az + abz * t;
-      const dx = x - cx;
-      const dz = z - cz;
-      const dist = Math.hypot(dx, dz);
-      const edgeDist = dist - halfRoad;
-      if (edgeDist > maxDist) continue;
-      if (!best || edgeDist < best.edgeDist) {
-        const segLen = Math.sqrt(lenSq);
-        const tx = abx / segLen;
-        const tz = abz / segLen;
-        // Pick the road normal that points from the road centerline toward (x, z).
-        let px = -tz;
-        let pz = tx;
-        if (dx * px + dz * pz < 0) { px = -px; pz = -pz; }
-        best = {
-          roadId: road.id,
-          dist,
-          edgeDist,
-          halfRoad,
-          x: cx,
-          z: cz,
-          tx,
-          tz,
-          px,
-          pz,
-          yaw: Math.atan2(-px, -pz),
-        };
-      }
+      const abx = bx - ax, abz = bz - az, lenSq = abx * abx + abz * abz;
+      best = nearestFrameSegment(best, x, z, maxDist, ax, az, abx, abz, lenSq, halfRoad, road.id);
     }
   }
   return best;
+}
+
+function nearestFrameSegment(best, x, z, maxDist, ax, az, abx, abz, lenSq, halfRoad, roadId) {
+  if (lenSq < 1e-8) return best;
+  const t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq));
+  const cx = ax + abx * t, cz = az + abz * t;
+  const dx = x - cx, dz = z - cz;
+  const dist = Math.hypot(dx, dz), edgeDist = dist - halfRoad;
+  if (edgeDist > maxDist || best && !(edgeDist < best.edgeDist)) return best;
+  const segLen = Math.sqrt(lenSq), tx = abx / segLen, tz = abz / segLen;
+  let px = -tz, pz = tx;
+  if (dx * px + dz * pz < 0) { px = -px; pz = -pz; }
+  return { roadId, dist, edgeDist, halfRoad, x: cx, z: cz, tx, tz, px, pz, yaw: Math.atan2(-px, -pz) };
+}
+
+// One immutable sampled view per editor road revision. Each bounded query
+// reads the bucket at its coordinate; conservative road-width halos and
+// original insertion order preserve the exact narrow phase, including ties.
+export function createNearestRoadFrameQuery(roads) {
+  const segments = [];
+  for (const road of roads) {
+    if (!road || !Array.isArray(road.points) || road.points.length < 2) continue;
+    const points = sampleRoadCurve(road.points, road.smooth, 2);
+    const halfRoad = (getRoadTypeSpec(road.type).width + (getSidewalkSpec(road.sidewalk)?.extraWidth || 0)) / 2;
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1], [bx, bz] = points[i];
+      const abx = bx - ax, abz = bz - az, lenSq = abx * abx + abz * abz;
+      if (lenSq < 1e-8) continue;
+      segments.push({ ax, az, bx, bz, abx, abz, lenSq, halfRoad, roadId: road.id });
+    }
+  }
+  const CELL = 24, LIMIT = 26;
+  const grid = segments.length >= 400 ? new Map() : null;
+  if (grid) {
+    for (const s of segments) {
+      const padding = LIMIT + s.halfRoad + 1e-8;
+      const x0 = Math.floor((Math.min(s.ax, s.bx) - padding) / CELL), x1 = Math.floor((Math.max(s.ax, s.bx) + padding) / CELL);
+      const z0 = Math.floor((Math.min(s.az, s.bz) - padding) / CELL), z1 = Math.floor((Math.max(s.az, s.bz) + padding) / CELL);
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+        const key = x + "," + z;
+        let bucket = grid.get(key);
+        if (!bucket) grid.set(key, bucket = []);
+        bucket.push(s);
+      }
+    }
+  }
+  return (x, z, { maxDist = LIMIT } = {}) => {
+    const bounded = grid && maxDist <= LIMIT && Number.isFinite(x) && Number.isFinite(z);
+    const candidates = bounded ? grid.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL)) : segments;
+    if (!candidates) return null;
+    let best = null;
+    for (const { ax, az, abx, abz, lenSq, halfRoad, roadId } of candidates) {
+      best = nearestFrameSegment(best, x, z, maxDist, ax, az, abx, abz, lenSq, halfRoad, roadId);
+    }
+    return best;
+  };
 }
 
 /**
