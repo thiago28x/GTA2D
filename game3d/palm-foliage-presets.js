@@ -1,13 +1,13 @@
 // Vice Key Palm Lab — deterministic, editable geometry. No textures or browser globals.
 export const PALM_VARIANTS = Object.freeze([
-  {id:"vk-coconut",name:"Vice Key Coconut",style:"Coastal low-poly",detail:"The all-purpose beach palm. A slim curved trunk, scalloped blades and three coconuts.",h:4.05,r:.17,x:.48,z:.11,s:7,k:11,trunk:["#a2734b","#c49566","#735139"],leaves:["#3f7f36","#608c35","#85a946","#abc050"],mode:"scallop",n:9,l:1.87,w:.52,arc:.66,d:.44,fruit:"coconut"},
-  {id:"windward-surf",name:"Windward Surf",style:"Hand-sculpted coastal",detail:"An S-curved trunk bends toward the water; the crown trails visibly in one direction.",h:3.64,r:.19,x:1.54,z:.28,s:7,k:12,trunk:["#8f6a52","#ac8c6b","#625246"],leaves:["#245b44","#3c8660","#75a96b","#a7c576"],mode:"wind",n:10,l:1.86,w:.46,arc:.75,d:.45,fruit:"coconut"},
+  {id:"vk-coconut",name:"Vice Key Coconut",style:"Coastal low-poly",detail:"The all-purpose beach palm. A slim curved trunk, scalloped blades.",h:4.05,r:.17,x:.48,z:.11,s:7,k:11,trunk:["#a2734b","#c49566","#735139"],leaves:["#3f7f36","#608c35","#85a946","#abc050"],mode:"scallop",n:9,l:1.87,w:.52,arc:.66,d:.44},
+  {id:"windward-surf",name:"Windward Surf",style:"Hand-sculpted coastal",detail:"An S-curved trunk bends toward the water; the crown trails visibly in one direction.",h:3.64,r:.19,x:1.54,z:.28,s:7,k:12,trunk:["#8f6a52","#ac8c6b","#625246"],leaves:["#245b44","#3c8660","#75a96b","#a7c576"],mode:"wind",n:10,l:1.86,w:.46,arc:.75,d:.45},
   {id:"windward-arc",name:"Windward • Breakwater Arc",style:"Curved coastal",detail:"A long, even sweep with a high airy crown.",h:4.57,r:.175,x:1.17,z:-.47,s:7,k:9,trunk:["#8d6e51","#b49877","#645245"],leaves:["#295d48","#4a8253","#77a160","#a2bd71"],mode:"wind",curve:"arc",facing:2.38,n:9,l:1.88,w:.50,arc:.72,d:.49},
   {id:"windward-s-bend",name:"Windward • Tidal S-Bend",style:"Curved coastal",detail:"An S-shaped trunk that first leans back, then hooks forward toward the crown.",h:3.87,r:.18,x:1.30,z:.14,s:7,k:11,trunk:["#946b4b","#b38964","#66493a"],leaves:["#2e6649","#46845f","#75a16a","#a5bf6d"],mode:"wind",curve:"s-bend",facing:.39,n:9,l:1.76,w:.47,arc:.76,d:.41},
-  {id:"windward-low-lean",name:"Windward • Storm Lean",style:"Curved coastal",detail:"A low sideways sweep with swept-back fronds for exposed beaches.",h:2.87,r:.19,x:2.27,z:.31,s:7,k:9,trunk:["#8a6d56","#b79b78","#61513f"],leaves:["#285a43","#3d7a57","#6d9b58","#9cb96b"],mode:"wind",curve:"storm",facing:1.82,n:8,l:1.66,w:.51,arc:.59,d:.39,fruit:"coconut"},
+  {id:"windward-low-lean",name:"Windward • Storm Lean",style:"Curved coastal",detail:"A low sideways sweep with swept-back fronds for exposed beaches.",h:2.87,r:.19,x:2.27,z:.31,s:7,k:9,trunk:["#8a6d56","#b79b78","#61513f"],leaves:["#285a43","#3d7a57","#6d9b58","#9cb96b"],mode:"wind",curve:"storm",facing:1.82,n:8,l:1.66,w:.51,arc:.59,d:.39},
   {id:"retro-sunset",name:"Retro Sunset",style:"90s console",detail:"Broad angular fronds and a faceted trunk read from far away at the lowest geometry budget.",h:4.22,r:.15,x:.48,z:-.06,s:5,k:4,trunk:["#a75d48","#d58f62","#804937"],leaves:["#286435","#3f7b32","#68a549","#a5ba52"],mode:"retro",n:7,l:1.8,w:.5,arc:.55,d:.42},
   {id:"paper-lagoon",name:"Paper Lagoon",style:"Origami / graphic",detail:"Crisp folds and deep teal undersides with long, pointed origami leaves.",h:3.98,r:.18,x:-.31,z:.15,s:6,k:6,trunk:["#b18366","#d39e7b","#724e46"],leaves:["#23645f","#348d78","#75b79a","#add7ac"],mode:"origami",n:10,l:1.9,w:.70,arc:.81,d:.52},
-  {id:"poolside-pop",name:"Poolside Pop",style:"Soft toy / resort",detail:"An extra-plump, round crown with rounded leaf edges, a short warm trunk and a low-poly silhouette.",h:3.19,r:.235,x:.25,z:.08,s:7,k:6,trunk:["#b8865b","#deb289","#905d42"],leaves:["#397b4a","#5d9f4e","#87bc61","#aec872"],mode:"soft",n:8,l:1.60,w:.68,arc:.70,d:.25,fruit:"coconut"},
+  {id:"poolside-pop",name:"Poolside Pop",style:"Soft toy / resort",detail:"An extra-plump, round crown with rounded leaf edges, a short warm trunk and a low-poly silhouette.",h:3.19,r:.235,x:.25,z:.08,s:7,k:6,trunk:["#b8865b","#deb289","#905d42"],leaves:["#397b4a","#5d9f4e","#87bc61","#aec872"],mode:"soft",n:8,l:1.60,w:.68,arc:.70,d:.25},
 ].map(Object.freeze));
 
 export const PALM_FOLIAGE_PRESETS = Object.freeze(PALM_VARIANTS.map(({id,name}) =>
@@ -114,14 +114,6 @@ export function palmMeshData(id) {
       if(side===-1)ring.reverse();quad(...ring,col,.83+random()*.30+(j===0?.08:0));
     }
   }
-  function nuts(root) {
-    for(let i=0;i<3;i++){
-      const a=i/3*TAU,r=.15+random()*.13;
-      const c=add(root,[Math.cos(a)*r,-(.12+random()*.15),Math.sin(a)*r]);
-      const f=.125*(.8+random()*.36);
-      tube([add(c,[0,-f*.8,0]),c,add(c,[0,f*.7,0])],[f*.31,f,f*.47],variant.mode==="soft"?4:6,["#79513b","#a77c49","#603f30"],.1);
-    }
-  }
   function crown(root) {
     const R=variant.leaves;
     for(let k=0;k<variant.n;k++){
@@ -139,7 +131,7 @@ export function palmMeshData(id) {
     }
     folded(root,.51,variant.l*.60,variant.w*.45,variant.arc*1.26,-.15,0,"retro",2);
     tube([add(root,[0,-.056,0]),add(root,[0,.13,0]),add(root,[0,.21,0])],[.105,.13,.065],5,[R[0],R[1],R[2]],.3);
-    if(variant.fruit) nuts(root);
+    // Harvestable fruit is rendered separately by the fruit tree runtime.
   }
   crown(stem());
   return {variant,positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors),bounds:{min:lower,max:upper},triangles:positions.length/9};

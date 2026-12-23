@@ -13,7 +13,7 @@ test("the palm catalog contains only the requested designs and distinct curved v
     "foliage:palm-paper-lagoon",
     "foliage:palm-poolside-pop",
   ]);
-  const retained = { "vk-coconut":710, "windward-surf":768, "retro-sunset":144, "paper-lagoon":242 };
+  const retained = { "vk-coconut":602, "windward-surf":660, "retro-sunset":144, "paper-lagoon":242 };
   const fingerprints=new Set();
   for (const {id} of PALM_VARIANTS) {
     const data=palmMeshData(id);
