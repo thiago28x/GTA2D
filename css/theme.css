@@ -624,6 +624,11 @@ body.th-game .interact-prompt.interact-prompt--floating {
   padding: 9px 14px;
   transition: opacity 0.14s ease;
 }
+body.th-game.touch-device .interact-prompt.interact-prompt--wardrobe {
+  font-size: 11px;
+  padding: var(--hud-pad-sm, 4px) var(--hud-pad, 6px);
+  border-width: 2px;
+}
 body.th-game .interact-prompt kbd {
   display: inline-flex;
   align-items: center;
