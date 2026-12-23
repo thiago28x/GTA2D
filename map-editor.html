@@ -9064,7 +9064,6 @@ function armIdleMeter() {
     }
     fpsMeterEl.textContent = "Idle · " + view.renderer.info.render.calls + " calls last draw";
     fpsMeterEl.className = "";
-    diagnostics?.idle();
   }, Math.max(1, 250 - (performance.now() - lastDrawAt)));
 }
 document.addEventListener("visibilitychange", () => {
