@@ -54,8 +54,9 @@ export function soloEconomy(startingMoney = 500) {
         this.ledger.set(idempotencyKey,{playerId,reason,itemId,deltaMoney,deltaQty,meta:structuredClone(meta)});
       }
       money += deltaMoney;
-      recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0});
-      return {ok:true,idempotentReplay:false,money,...(reason==="pay_n_spray"?{statsCommitted:true}:{}),
+      recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0,
+        finesPaid:reason==="police_fine"&&deltaMoney<0?-deltaMoney:0});
+      return {ok:true,idempotentReplay:false,money,...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
         ...(includeReceipt?{details:economyReceiptDetails(deltaMoney,meta)}:{})};
     },
   };

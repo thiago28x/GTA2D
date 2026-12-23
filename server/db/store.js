@@ -201,7 +201,8 @@ class MemoryStore {
     }
 
     player.money = nextMoney;
-    recordEconomyStats(player,{deltaMoney,resprays:reason === "pay_n_spray" ? 1 : 0});
+    recordEconomyStats(player,{deltaMoney,resprays:reason === "pay_n_spray" ? 1 : 0,
+      finesPaid:reason === "police_fine" && deltaMoney < 0 ? -deltaMoney : 0});
     if (playerMesh) player.playerMesh = playerMesh;
     if (itemId) {
       if (nextQty === 0) inv.delete(itemId);
@@ -222,7 +223,7 @@ class MemoryStore {
     return {
       ok: true,
       idempotentReplay: false,
-      ...(reason === "pay_n_spray" ? { statsCommitted: true } : {}),
+      ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
       money: player.money,
       itemQuantity: nextQty,
       ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, meta) } : {}),
@@ -583,6 +584,9 @@ class PostgresStore {
             ELSE stats
           END) || CASE WHEN ${reason} = 'pay_n_spray'
             THEN jsonb_build_object('resprays',COALESCE((stats->>'resprays')::bigint,0)+1)
+            ELSE '{}'::jsonb END
+          || CASE WHEN ${reason} = 'police_fine' AND ${deltaMoney} < 0
+            THEN jsonb_build_object('finesPaid',COALESCE((stats->>'finesPaid')::bigint,0)-${deltaMoney})
             ELSE '{}'::jsonb END,
           updated_at = NOW() WHERE id = ${playerId}
       `;
@@ -595,7 +599,7 @@ class PostgresStore {
       return {
         ok: true,
         idempotentReplay: false,
-        ...(reason === "pay_n_spray" ? { statsCommitted: true } : {}),
+        ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
         money: nextMoney,
         itemQuantity: nextQty,
         ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, meta) } : {}),

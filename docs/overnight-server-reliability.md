@@ -384,3 +384,25 @@ and solo parity passed. 4 new tests/62 assertions plus 5 filtered existing
 crime/disconnect tests/21 assertions, all passed. Merge retain editor
 backend's accepted-action drain and quiescence; update only the crime
 section of final checkpoint, not unrelated lifecycle work.
+
+### Phase 28: Count fines only when actual debit commits
+
+The room previously incremented finesPaid before the wallet transaction,
+so a failed/insufficient debit still appeared as paid. It also replaced
+the previous `finePending` promise when a second fine occurred, risking
+a stale balance/unfinished write during disconnect. Count the paid fine
+with the actual negative `police_fine` economy receipt in PostgreSQL,
+Memory and Solo, alongside existing cashSpent. A replay never counts it
+twice, and a failed debit never increments it. No amount, capture, pricing,
+or previous statistic is rewritten. The room serializes already-quoted
+fine work per actor behind previous fine/level settlement, sets law.fine/
+wallet only after success, and final stats flush waits for that chain.
+An older custom store without committed-stat support retains a guarded
+non-replay fallback.
+
+Disposable Memory and PG room fixtures forced three failed attempts (no
+balance/fine/stat change), lost a successful debit response and recovered
+the receipt once, then delayed two fines through disconnect/reconnect.
+A second actual PG pool replayed the paid key without double counting;
+unaffordable debit left counters unchanged. Solo parity and existing
+player-stats suite passed, 6 tests/46 assertions. No historical backfill.
