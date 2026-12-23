@@ -40,3 +40,11 @@ The disposable local server harness ran two seconds each after warm-up:
 | Vice Key + Rust | 653.05 ms (40+40 ticks) | 33.44 ms (0+0 ticks) |
 
 Post lazy-save but pre idle repeat CPU was 279.80 / 551.15 ms. Idle avoids the simulation-driven population growth as expected; numbers are process CPU (not FPS) and host-dependent. The same harness measured a 114.82 ms median PUT after both changes. Focused tests cover actual ticket and delayed JOIN waking, disconnect with accepted work pending, idle wall-clock progress, direct room default simulation, explicit manual stepping, lazy save and corrupt-map recovery: 7 tests / 95 assertions, no browser.
+
+## Authoritative parking layout: cheap whole-road rejection
+
+Every candidate vehicle footprint used to run tangent/normal and rounded-end geometry against every sampled road. On maps with at least 500 segments, a build-local set of conservative road bounds now rejects distant entire roads up front. The original narrow-phase function and traversal order are unchanged and stay available from the original import (implementation moved to `shared/parking-road-footprint.js`). No persistent cache of mutable editor roads, no change to authored placement or clearance. Smaller maps retain the linear path; excessively large or unusual geometry falls back to it. A segment grid and extra collider indexing were evaluated but rejected in favor of this simpler approach.
+
+In a disposable original-vs-new source comparison, 50,000 randomized footprint queries and 30 complete layouts (all ten canonical maps, three seeds each) were identical, including every parked vehicle, building anchor and collider. Warm full-layout median construction in a final ten-sample run: Rust 51.96→46.35ms, Coral 9.35→6.48ms; Vice 41.77→41.64ms (earlier repeated run 45.33→43.24ms, so no dependable Vice full-path gain). These are isolated world-layout improvements, not browser FPS or total save latency claims.
+
+Targeted parking and pier regressions: **21 tests / 173 assertions** including the permanent 50,000 footprint comparison. An adjacent pre-existing building fixture suite reports two unrelated stale expectations (category list omits Props, Colony Deco radius expected 7.9375 but authored value 12.065), not changed by this module.

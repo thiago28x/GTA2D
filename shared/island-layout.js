@@ -18,7 +18,8 @@ import {
 import { addAuthoredPierParking } from "./pier-parking.js";
 import { faceBerthOffshore, pierSeawardSign } from "./pier-shore.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
-import { closestPointOnSegment2D } from "./road-network.js";
+import { createParkingRoadQuery } from "./parking-road-footprint.js";
+export { isVehicleFootprintClearOfRoads } from "./parking-road-footprint.js";
 import { getRoadLayout } from "./road-furniture.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { manateeMailboxCollider } from "./manatee-mailbox.js";
@@ -119,46 +120,6 @@ export function getBuildingPartColliders(size, x, z, rotY = 0) {
     }
   }
   return walls;
-}
-
-/** Returns false when an oriented car footprint overlaps a sampled road surface. */
-export function isVehicleFootprintClearOfRoads(x, z, heading, halfLength, halfWidth, sampledRoads, clearance = 0.15) {
-  const forwardX = Math.sin(heading);
-  const forwardZ = Math.cos(heading);
-  const rightX = Math.cos(heading);
-  const rightZ = -Math.sin(heading);
-
-  for (const road of sampledRoads || []) {
-    const roadHalfWidth = road.width * 0.5 + clearance;
-    const samples = road.samples;
-    for (let i = 0; i < samples.length - 1; i++) {
-      const [ax, az] = samples[i];
-      const [bx, bz] = samples[i + 1];
-      const dx = bx - ax;
-      const dz = bz - az;
-      const len = Math.hypot(dx, dz);
-      if (len < 1e-5) continue;
-      const tx = dx / len;
-      const tz = dz / len;
-      const nx = -tz;
-      const nz = tx;
-      const halfAlong = Math.abs(forwardX * tx + forwardZ * tz) * halfLength +
-        Math.abs(rightX * tx + rightZ * tz) * halfWidth;
-      const halfAcross = Math.abs(forwardX * nx + forwardZ * nz) * halfLength +
-        Math.abs(rightX * nx + rightZ * nz) * halfWidth;
-      const along = (x - ax) * tx + (z - az) * tz;
-      const across = Math.abs((x - ax) * nx + (z - az) * nz);
-      if (
-        along >= -halfAlong && along <= len + halfAlong &&
-        across <= roadHalfWidth + halfAcross
-      ) return false;
-
-      // Account for the rounded ends of an individual sampled segment.
-      const closest = closestPointOnSegment2D(x, z, ax, az, bx, bz);
-      if (closest.dist <= roadHalfWidth && closest.t >= 0 && closest.t <= 1) return false;
-    }
-  }
-  return true;
 }
 
 const HOUSE_ARCHETYPES = new Set(["bungalow", "porchCottage", "mobileHome", "stiltHouse", "floridaSuburban"]);
@@ -342,6 +303,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   const ground = map?.objects?.length ? resolveMapGround(map) : null;
   const lots = getViceKeyLots(map);
   const sampledRoads = getRoadLayout(map).sampledRoads;
+  let parkingRoadQuery;
+  const clearOfRoads = (...args) => (parkingRoadQuery ??= createParkingRoadQuery(sampledRoads))(...args);
   const lotById = new Map(lots.map((l) => [l.id, l]));
   const overridesById = new Map();
   const addedObjects = [];
@@ -568,7 +531,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   function canPlace(px, pz, heading, halfLength, halfWidth, { colliderPad = 1.8, roadClearance = 0.15, ignoreOwnerId = null } = {}) {
     if (!isOnLandOrBridge(px, pz, 2.0, map)) return false;
-    if (!isVehicleFootprintClearOfRoads(px, pz, heading, halfLength, halfWidth, sampledRoads, roadClearance)) return false;
+    if (!clearOfRoads(px, pz, heading, halfLength, halfWidth, roadClearance)) return false;
     for (const c of colliders) {
       if (ignoreOwnerId && c.ownerId === ignoreOwnerId) continue;
       if (Math.abs(px - c.x) < c.halfW + colliderPad && Math.abs(pz - c.z) < c.halfD + colliderPad) return false;
@@ -632,8 +595,8 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       if (entry.roadGen && !canVehicleSpawnInZone(spec, spawnZone(x, z))) continue;
       if (
         spec?.category !== "watercraft" && (entry.roadGen || bridgeHeight(x, z, map) <= 0) &&
-        !isVehicleFootprintClearOfRoads(
-          x, z, heading, (spec.radius || 1.44) * 1.5, (spec.radius || 1.44) * 0.7, sampledRoads
+        !clearOfRoads(
+          x, z, heading, (spec.radius || 1.44) * 1.5, (spec.radius || 1.44) * 0.7
         )
       ) continue;
       initialParkedVehicles.push({
