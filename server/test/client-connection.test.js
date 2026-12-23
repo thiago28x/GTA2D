@@ -101,7 +101,7 @@ test("stalled open is bounded, stale socket events are ignored and a retry can a
   const second = sockets[1];
   expect(client.ws).toBe(second);
   second.open();
-  expect(second.commands).toEqual([{ type: C2S.JOIN, protocol: PROTOCOL_VERSION }]);
+  expect(second.commands).toEqual([{ type: C2S.JOIN, protocol: PROTOCOL_VERSION, nearbyVehicleWelcome: true }]);
   second.receive({ type: S2C.WELCOME, playerId: "accepted", regionId: "vice-key-1" });
   expect(client.isOnline).toBe(true);
   expect(welcomed.map(w => w.playerId)).toEqual(["accepted"]);

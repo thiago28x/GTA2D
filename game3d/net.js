@@ -32,6 +32,7 @@ export class NetClient {
     token = "",
     localDev = false,
     initialResume = null,
+    nearbyVehicleWelcome = true,
     openTimeoutMs = 10000,
     welcomeTimeoutMs = NET_DEFAULTS.HANDSHAKE_TIMEOUT_MS + 7000,
     silenceTimeoutMs = 24000,
@@ -61,6 +62,7 @@ export class NetClient {
   } = {}) {
     this.wsUrl = wsUrl;
     this.token = token;
+    this.nearbyVehicleWelcome = nearbyVehicleWelcome;
     this.openTimeoutMs = openTimeoutMs;
     this.welcomeTimeoutMs = welcomeTimeoutMs;
     this.silenceTimeoutMs = silenceTimeoutMs;
@@ -237,7 +239,9 @@ export class NetClient {
       if (this.ws !== ws || this.state !== NET_STATE.AWAITING_WELCOME) return;
       this._armConnectionTimer(ws, NET_STATE.AWAITING_WELCOME, this.welcomeTimeoutMs);
       try {
-        ws.send(encodeMessage({ type: C2S.JOIN, protocol: PROTOCOL_VERSION }));
+        ws.send(encodeMessage({ type: C2S.JOIN, protocol: PROTOCOL_VERSION,
+          ...(this.nearbyVehicleWelcome ? { nearbyVehicleWelcome: true } : {}),
+        }));
         this._sentInitialTicket = usesTicket;
       } catch { this._failConnection(ws, CONNECTION_TIMEOUT); }
     });

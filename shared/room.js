@@ -239,7 +239,7 @@ export class GameRoom {
     return mod / this.dayCycleSeconds;
   }
 
-  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null, spawnOverride = null }) {
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null, spawnOverride = null, nearbyVehicleWelcome = false }) {
     if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
@@ -389,9 +389,13 @@ export class GameRoom {
     const playtestMissionStarted = playtestMissionId ? this.jumpMissionForPlaytest(player, playtestMissionId, false).ok : false;
     // Mission setup can move the player or restore a vehicle over the save.
     recoverPlayer(this, player);
-    const allVehicles = this.vehicles.getAllMeta(id);
-    for (let i = 0; i < allVehicles.length; i++) {
-      player.knownVehicleNetIds.add(allVehicles[i].n);
+    // Playtest previews may teleport the camera to mission vehicles during
+    // entry. Keep their legacy full welcome and leave older clients unchanged.
+    const vehicleWelcome = nearbyVehicleWelcome && !this.docksidePlaytest?.workshop
+      ? this.vehicles.getWelcomeMeta(player, this.interestRadius)
+      : { vehicles: this.vehicles.getAllMeta(id) };
+    for (const meta of vehicleWelcome.vehicles) {
+      player.knownVehicleNetIds.add(meta.n);
     }
 
     this.players.set(player.id, player);
@@ -442,7 +446,7 @@ export class GameRoom {
           hp: player.law.hp,
           armor: player.armor,
         },
-        vehicles: allVehicles,
+        ...vehicleWelcome,
       },
     };
   }

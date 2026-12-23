@@ -45,18 +45,22 @@ export class WorldVehiclesManager {
   }
 
   applyMetaList(metaList = []) {
-    // Welcome describes the entire island. Build meshes lazily when the
-    // first nearby snapshot arrives, including parked vehicles.
+    // Welcome and interest messages share the same metadata path. Build
+    // meshes only once a nearby snapshot arrives, including parked vehicles.
     for (const m of metaList) {
       if (!m?.n) continue;
       const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
+      if (!vehicle) {
+        this.metadata.set(m.n, m);
+        continue;
+      }
       const finish = installedPaintFinish(m.upgrades);
       const decal = installedAfterhoursDecal(m.upgrades);
       const wing = installedMoonlightWing(m.model, m.upgrades);
-      if (vehicle && JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
+      if (JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
         this.closeups.remove(vehicle);
       }
-      if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || installedPaintFinish(vehicle.upgrades) !== finish || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing)) {
+      if ((m.color !== undefined && vehicle.colorHex !== m.color) || installedPaintFinish(vehicle.upgrades) !== finish || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing) {
         this.closeups.remove(vehicle);
         const color = m.color === undefined ? vehicle.colorHex : m.color;
         const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal, wing, finish });
@@ -76,12 +80,10 @@ export class WorldVehiclesManager {
         if (parent) parent.add(vehicle.group);
         vehicle.syncTransform();
       }
-      if (vehicle) {
-        vehicle.storyUnavailable = Boolean(m.storyUnavailable);
-        vehicle.ownedVehicleId = m.ownedVehicleId || null;
-        vehicle.upgrades = m.upgrades || null;
-        vehicle.spec = applyUpgradesToSpec(getVehicleSpec(vehicle.carId), m.upgrades);
-      }
+      vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+      vehicle.ownedVehicleId = m.ownedVehicleId || null;
+      vehicle.upgrades = m.upgrades || null;
+      vehicle.spec = applyUpgradesToSpec(getVehicleSpec(vehicle.carId), m.upgrades);
       this.metadata.set(m.n, m);
     }
   }

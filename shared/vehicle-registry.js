@@ -851,6 +851,25 @@ export class VehicleRegistry {
     return out;
   }
 
+  getWelcomeMeta(player, radius) {
+    const nearbyIds = new Set(this.grid.queryRadius(player.x, player.z, radius));
+    const vehicles = [];
+    let vehicleCount = 0;
+    for (const vehicle of this.vehicles.values()) {
+      if (vehicle.storyVehicleOwner && vehicle.storyVehicleOwner !== player.id) continue;
+      vehicleCount++;
+      // Only ordinary distant ambient vehicles are deferred. Preserve mission,
+      // ownership and actively occupied entities, plus the player's current ride.
+      const special = vehicle.ownedVehicleId || vehicle.ownerId || vehicle.driverId ||
+        vehicle.storyVehicleOwner || vehicle.storyLoaner || vehicle.travisOpeningCar ||
+        vehicle.storyScripted || vehicle.storyLocked || vehicle.storyNpcDriver ||
+        vehicle.depotCabOwner || vehicle.missionEscortOwner || vehicle.missionEscortLocked ||
+        vehicle.netId === player.vehicleId;
+      if (special || nearbyIds.has(vehicle.netId)) vehicles.push(this.serializeMeta(vehicle));
+    }
+    return { vehicles, vehicleCount };
+  }
+
   getStats() {
     let parked = 0;
     let traffic = 0;

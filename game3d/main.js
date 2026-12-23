@@ -653,6 +653,7 @@ const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.grou
 
 const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
 let lastUsedVehicle = null;
+let welcomeVehicleCount = null;
 
 setLoadProgress(70, "Spawning your character...");
 await nextFrame();
@@ -2041,6 +2042,7 @@ const net = new NetClient({
     if (msg.vehicles) {
       worldVehicles.clear();
       lastUsedVehicle = null;
+      welcomeVehicleCount = Number.isFinite(msg.vehicleCount) ? msg.vehicleCount : null;
       worldVehicles.applyMetaList(msg.vehicles);
     }
     applyServerLook(msg.playerMesh);
@@ -2212,7 +2214,7 @@ function armSpawnWatchdog() {
   }, 6000);
 }
 function updateStatsHud() {
-  const vehCount = worldVehicles.metadata.size;
+  const vehCount = welcomeVehicleCount ?? worldVehicles.metadata.size;
   statsOut.textContent = `${world.buildingCount} Bldgs • ${vehCount} Vehicles • ${npcManager.npcs.length + policeView.people.length} NPCs`;
 }
 updateStatsHud();
