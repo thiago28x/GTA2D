@@ -15,3 +15,5 @@
 - Verified 4 new mocked/state + 2 existing property phone contract tests (49 assertions), browser-target module build. No real buys, payment, provider, authored map or browser tests. Manual: review a live address, close/reopen while a mocked purchase is pending, stale quote or lost response recovery, cancel back to same scrolled card, and account switch while a private deed read is outstanding.
 
 - Integrated API compatibility follow-up: purchase-disabled in-memory mode intentionally returns authored addresses with `money:null,heat:null` (verified server GET route). These preview-only listings remain visible, with the localized "Preview only" wallet value instead of fake zero or a null conversion exception; numeric wallet remains mandatory when purchasing is enabled. Added exact contract fixture; 7 property tests/54 assertions plus bundle.
+
+- Final locale graph check: authenticated Friends API's "Not logged in." fallback was absent from all four-language game copy tables. Added exact EN/PT-BR/ES/IT row; no new untranslated player-facing text in the scoped phone/friends/property changes.
