@@ -1,6 +1,8 @@
 // Live addresses are quoted by the server. Model asking prices must never be used to buy.
 import { homeStorageKind } from "../shared/trailer-parking.js";
 import { HOME_LISTINGS, homeListingImage } from "../shared/home-listings.js";
+import { createAccountRequestScope, createLatestAccountRead } from "./account-request-state.js";
+import { matchingPropertyQuote, indexPropertyMarket, PropertyPurchaseIntents, validPropertyMarketStatus } from "./property-market-state.js";
 
 const COPY = {
   addresses:["Addresses","Endereços","Direcciones","Indirizzi"],
@@ -41,7 +43,8 @@ const COPY = {
   busy:["Recording deed…","Registrando escritura…","Registrando escritura…","Registrazione atto…"],
 };
 const models = new Map(HOME_LISTINGS.map(x=>[x.id,x]));
-const money = n => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);
+const moneyFormatter = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
+const money = n => moneyFormatter.format(n);
 const price = p => money(p.cashPrice) + (p.heatPrice ? " + " + p.heatPrice.toLocaleString("en-US") + " HEAT" : "");
 const newKey = () => globalThis.crypto?.randomUUID?.() ?? `home-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -57,22 +60,25 @@ export function propertyPurchaseBlock(p, data) {
 }
 
 export function propertyClient({ apiUrl, getToken, regionId, onPurchase, onWaypoint }) {
-  async function request(path, options) {
-    const token = getToken();
-    if (!token) throw Error("UNAUTHORIZED");
-    const res = await fetch(apiUrl + path, { ...options, cache:"no-store", headers:{
-      Authorization:"Bearer "+token, ...(options?.body ? {"Content-Type":"application/json"} : {}),
-    }});
+  const sessions=createAccountRequestScope(getToken);
+  const sessionScope=()=>sessions.sync().scope;
+  async function request(path, options={}, owner=sessionScope()) {
+    if (!owner.token || !sessions.isCurrent(owner)) throw Error("UNAUTHORIZED");
+    const res = await fetch(apiUrl + path, { ...options, cache:"no-store",
+      signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000),
+      headers:{Authorization:"Bearer "+owner.token,...(options.body?{"Content-Type":"application/json"}:{})}});
     const data = await res.json();
-    if (!res.ok || data?.ok === false) throw Error(data?.error || "FAILED");
+    if(!sessions.isCurrent(owner))throw Error("UNAUTHORIZED");
+    if (!res.ok || !data || data?.ok === false) throw Error(data?.error || "FAILED");
     return data;
   }
   return {
-    regionId,
-    load:() => request("/api/properties?regionId="+encodeURIComponent(regionId)),
-    buy:(p,key) => request("/api/properties/buy", {method:"POST",body:JSON.stringify({
+    regionId,sessionScope,
+    isSessionCurrent:owner=>sessions.isCurrent(owner),
+    load:(owner,signal) => request("/api/properties?regionId="+encodeURIComponent(regionId),{signal},owner),
+    buy:(p,key,owner) => request("/api/properties/buy", {method:"POST",body:JSON.stringify({
       regionId, propertyId:p.id, quoteVersion:p.quoteVersion, idempotencyKey:key,
-    })}),
+    })},owner),
     onPurchase, onWaypoint,
   };
 }
@@ -85,16 +91,35 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
   feedback.setAttribute("role","status");
   const contents = el("div","vice-property-contents");
   panel.append(feedback,contents);
-  let tab = "addresses", data = null, pendingRead = 0, mounted = false, loading = false;
-  let unavailable = false, feedbackKey = "", reviewing = null, writing = false;
-  let focusOnRender = null, scopeModel = "", uncertainIntent = null;
-  const intents = new Map();
-  const choices = {};
-  const control = (cl,label,click) => {const b = button(cl,label); b.onclick=click;return b;};
+  let tab="addresses",data=null,dataIndex=null,dataSignature="",mounted=false,loading=false;
+  let unavailable=false,feedbackKey="",reviewing=null,write=null;
+  let focusOnRender=null,scopeModel="",reviewReturn=null;
+  const reads=createLatestAccountRead(),intents=new PropertyPurchaseIntents(),choices={};
+  const localScope=Object.freeze({});
+  let marketScope=client.sessionScope?.()??localScope;
+  const writing=()=>!!write;
+  function syncScope(){
+    const next=client.sessionScope?.()??localScope;
+    if(next!==marketScope){
+      marketScope=next;reads.clear();intents.clear();write=null;
+      data=null;dataIndex=null;dataSignature="";reviewing=null;loading=false;
+      unavailable=false;feedbackKey="";reviewReturn=null;focusOnRender=null;scopeModel="";tab="addresses";
+      if(mounted){onView(tab);render();}
+    }
+    return marketScope;
+  }
+  function currentScope(owner){return syncScope()===owner&&(client.isSessionCurrent?.(owner)??true);}
+  const control=(cl,label,click,focusKey=null,owner=null)=>{
+    const b=button(cl,label);
+    if(focusKey)b.dataset.propertyAction=focusKey;
+    b.onclick=event=>{if(!owner||currentScope(owner))click(event);};
+    return b;
+  };
   function choose(next) {
-    if (writing) return;
-    tab = next; scopeModel = ""; reviewing = null; feedbackKey = "";
-    onView(tab); render();
+    syncScope();
+    if (writing()) return;
+    tab = next; scopeModel = ""; reviewing = null; reviewReturn=null; feedbackKey = "";
+    if(mounted)onView(tab); render();
   }
   for(const id of ["addresses","deeds","models"]) {
     choices[id] = control("vice-property-tab", t(id),()=>choose(id));
@@ -103,56 +128,91 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
   function messageFor(err) {
     return ({INSUFFICIENT_FUNDS:"funds",INSUFFICIENT_CASH:"funds",INSUFFICIENT_HEAT:"heat",
       PROPERTY_ALREADY_OWNED:"owned", STORY_PROPERTY:"story", PURCHASES_DISABLED:"closed", PREMIUM_DISABLED:"closed",
-      UNKNOWN_PROPERTY:"stale", PRICE_CHANGED:"stale",QUOTE_CHANGED:"stale",STALE_QUOTE:"stale"})[err?.message] || "failed";
+      UNKNOWN_PROPERTY:"stale", PRICE_CHANGED:"stale",QUOTE_CHANGED:"stale",STALE_QUOTE:"stale",IDEMPOTENCY_CONFLICT:"stale"})[err?.message] || "failed";
   }
-  async function refresh() {
-    if (!mounted) return;
-    const seq = ++pendingRead;
-    loading = true; unavailable = false;
-    render();
-    try {
-      const next = await client.load();
-      if (!mounted || seq !== pendingRead) return;
-      if (!Array.isArray(next?.properties) || !Array.isArray(next.deeds)) throw Error("INVALID_STATUS");
-      data=next;
-      // A dropped POST response is ambiguous: only the fresh server deed proves ownership.
-      const recovered=uncertainIntent && next.deeds.find(d=>d.propertyId===uncertainIntent.propertyId);
-      if (recovered) {
-        intents.delete(uncertainIntent.id); uncertainIntent=null; reviewing=null;
-        tab="deeds"; scopeModel=""; feedbackKey="verified"; onView(tab);
-        client.onPurchase?.({money:next.money,heat:next.heat,deed:recovered});
-      }
-      if (reviewing && !next.properties.some(p=>p.id===reviewing.id && !p.owned &&
-        p.quoteVersion===reviewing.quoteVersion && p.cashPrice===reviewing.cashPrice && p.heatPrice===reviewing.heatPrice)) {
-        reviewing=null;
-        if (!feedbackKey) feedbackKey="stale";
-      }
-    } catch {
-      if (!mounted || seq !== pendingRead) return;
-      data=null; reviewing=null; unavailable=true;
-    } finally {
-      if (mounted && seq===pendingRead) { loading=false; render(); }
-    }
+  function notifyPurchase(result,owner){
+    if(!currentScope(owner))return;
+    // Wallet/world UI notification is not the transaction receipt.
+    try{client.onPurchase?.(result);}catch(error){console.warn("[property market] purchase notification failed",error);}
   }
-  const blocked = p => propertyPurchaseBlock(p, data);
-  async function purchase() {
-    if (writing || loading || !reviewing || !data || blocked(reviewing)) return;
-    const p=reviewing, id=p.id+"@"+p.quoteVersion;
-    const key=intents.get(id) || newKey();
-    intents.set(id,key);
-    writing=true; feedbackKey="busy"; render();
+  function refresh(force=false) {
+    const owner=syncScope();
+    if (!mounted) return Promise.resolve(null);
+    const {read,reused}=reads.begin(owner,force===true);
+    if(reused)return read.promise;
+    const focusKey=document.activeElement?.dataset.propertyAction;
+    loading=true;
+    if(data)updateControlState();else render();
+    read.promise=(async()=>{
+      let rebuild=false;
+      try {
+        const next=await client.load(owner,read.controller.signal);
+        if(!mounted||!currentScope(owner)||!reads.current(read))return;
+        if(!validPropertyMarketStatus(next))throw Error("INVALID_STATUS");
+        const nextSignature=JSON.stringify(next);
+        rebuild=nextSignature!==dataSignature||unavailable||!data;
+        if(nextSignature!==dataSignature||!data){data=next;dataIndex=indexPropertyMarket(next);dataSignature=nextSignature;}
+        unavailable=false;
+        const recovered=intents.recover(next.deeds);
+        if(recovered.length){
+          reviewing=null;reviewReturn=null;tab="deeds";scopeModel="";feedbackKey="verified";onView(tab);rebuild=true;
+          for(const deed of recovered)notifyPurchase({money:next.money,heat:next.heat,deed},owner);
+        }
+        if(reviewing&&!matchingPropertyQuote(reviewing,next)){
+          reviewing=null;reviewReturn=null;rebuild=true;
+          if(!feedbackKey)feedbackKey="stale";
+        }
+      }catch{
+        if(!mounted||!currentScope(owner)||!reads.current(read))return;
+        // Keep last known addresses readable, but never enable purchases on a
+        // stale wallet/quote when the live status request failed.
+        reviewing=null;reviewReturn=null;unavailable=true;rebuild=true;
+      }finally{
+        if(mounted&&currentScope(owner)&&reads.finish(read)){
+          loading=false;
+          if(rebuild||!data)render();else updateControlState();
+          if(focusKey&&(!document.activeElement||document.activeElement===document.body)) {
+            [...contents.querySelectorAll("[data-property-action]")].find(b=>b.dataset.propertyAction===focusKey&&!b.disabled)?.focus({preventScroll:true});
+          }
+        }
+      }
+    })();
+    return read.promise;
+  }
+  const blocked=p=>unavailable?"preview":propertyPurchaseBlock(p,data);
+  async function purchase(){
+    const owner=syncScope();
+    if(writing()||loading||!reviewing||!data||blocked(reviewing))return;
+    const p=matchingPropertyQuote(reviewing,data);
+    if(!p){reviewing=null;reviewReturn=null;feedbackKey="stale";render();return;}
+    const intent=intents.begin(p,newKey),operation={owner,intent},returnTo=reviewReturn;
+    let confirmed=false;
+    write=operation;feedbackKey="busy";render();
     try {
-      const res=await client.buy(p,key);
-      if (res?.ok!==true || !res.deed) throw Error("FAILED");
-      intents.delete(id); uncertainIntent=null; feedbackKey="recorded"; tab="deeds"; scopeModel="";
-      client.onPurchase?.(res);
-    } catch(err) {
+      const res=await client.buy(p,intent.key,owner);
+      if(!currentScope(owner)||write!==operation)return;
+      if(res?.ok!==true||res.deed?.propertyId!==p.id)throw Error("FAILED");
+      confirmed=true;intents.clearEntry(intent);feedbackKey="recorded";tab="deeds";scopeModel="";
+      // The old wallet and capacity are now known stale. Reload exact deeds.
+      data=null;dataIndex=null;dataSignature="";unavailable=false;
+      notifyPurchase(res,owner);
+    }catch(err){
+      if(!currentScope(owner)||write!==operation)return;
       feedbackKey=messageFor(err);
-      if (feedbackKey==="failed" || feedbackKey==="owned") uncertainIntent={id,propertyId:p.id};
-      else { uncertainIntent=null; intents.delete(id); }
-    } finally {
-      writing=false; reviewing=null; onView(tab);
-      if (mounted) await refresh();
+      if(feedbackKey==="failed"||feedbackKey==="owned"){intents.uncertain(intent);unavailable=true;}
+      else intents.clearEntry(intent);
+    }finally{
+      if(currentScope(owner)&&write===operation){
+        write=null;reviewing=null;reviewReturn=null;
+        // Closing the phone during an in-flight purchase must not navigate
+        // a different app. The confirmed wallet/deed callback still runs.
+        if(mounted){
+          if(confirmed)onView(tab);
+          render();
+          if(!confirmed&&returnTo){const scroll=panel.closest(".dockside-body");if(scroll)scroll.scrollTop=returnTo.top;}
+          await refresh(true);
+        }
+      }
     }
   }
   function summary() {
@@ -169,7 +229,7 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
       img.src=homeListingImage(model.id); img.alt=""; img.loading="lazy"; img.width=112; img.height=63; wrap.append(img);
     }
     const desc=el("div","vice-property-info");
-    desc.append(el("small","",t(isOwned?"owned":p.storyOnly?"story":data.purchaseEnabled && (!p.heatPrice || data.premiumEnabled)?"available":"preview")),
+    desc.append(el("small","",t(isOwned?"owned":p.storyOnly?"story":!unavailable && data.purchaseEnabled && (!p.heatPrice || data.premiumEnabled)?"available":"preview")),
       el("strong","",p.name || p.propertyId || p.id));
     if(model) desc.append(el("span","",model.name));
     const occupied=deed?.used ?? p.used;
@@ -181,68 +241,98 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
       row.append(el("strong","vice-property-price",price(p)));
       const reason=blocked(p);
       if (!reason) {
+        const owner=marketScope;
         const b=control("vice-property-review",t("review"),()=>{
-          if (writing || loading || !data) return;
-          reviewing={...p}; feedbackKey=""; focusOnRender=".vice-property-cancel"; render();
-        });
-        b.disabled=loading || writing; row.append(b);
+          if(writing()||loading||unavailable||!data)return;
+          const live=matchingPropertyQuote(p,data);
+          if(!live){feedbackKey="stale";render();return;}
+          reviewReturn={top:panel.closest(".dockside-body")?.scrollTop??0,key:"review:"+p.id};
+          reviewing={...live};feedbackKey="";focusOnRender=".vice-property-cancel";render();
+        },"review:"+p.id,owner);
+        b.disabled=loading||writing();row.append(b);
       } else if (reason!=="preview") row.append(el("span","vice-property-unavailable",t(reason)));
     }
-    if (client.onWaypoint && client.regionId===p.regionId && Number.isFinite(p.x) && Number.isFinite(p.z)) row.append(control("vice-property-route",t("route"),()=>client.onWaypoint(p)));
+    if (client.onWaypoint && client.regionId===p.regionId && Number.isFinite(p.x) && Number.isFinite(p.z)) row.append(control("vice-property-route",t("route"),()=>client.onWaypoint(p),"route:"+(p.id||p.propertyId),marketScope));
     if (row.childNodes.length) wrap.append(row);
     return wrap;
   }
-  function render() {
-    for (const [key,b] of Object.entries(choices)) {
-      b.textContent=t(key); b.setAttribute("aria-pressed",String(key===tab)); b.disabled=writing;
+  function updateControlState(){
+    for(const [key,b] of Object.entries(choices)){
+      b.textContent=t(key);b.setAttribute("aria-pressed",String(key===tab));b.disabled=writing();
     }
+    for(const b of contents.querySelectorAll(".vice-property-review"))b.disabled=loading||writing()||unavailable;
+    for(const b of contents.querySelectorAll(".vice-property-confirm"))b.disabled=writing()||loading||!!reviewing&&!!blocked(reviewing);
+    for(const b of contents.querySelectorAll(".vice-property-cancel"))b.disabled=writing();
+    for(const b of contents.querySelectorAll(".vice-property-refresh"))b.disabled=loading||writing();
+  }
+  function cancelReview(){
+    if(writing()||!reviewing)return false;
+    const previous=reviewReturn;reviewing=null;reviewReturn=null;render();
+    const scroll=panel.closest(".dockside-body");
+    if(previous&&scroll)scroll.scrollTop=previous.top;
+    const control=previous&&[...contents.querySelectorAll("[data-property-action]")].find(b=>b.dataset.propertyAction===previous.key);
+    (control||choices.addresses).focus({preventScroll:true});
+    return true;
+  }
+  function render() {
+    const scroll=panel.closest(".dockside-body"),top=scroll?.scrollTop??0;
+    const active=document.activeElement?.dataset.propertyAction;
     panel.hidden=tab==="models";
     feedback.textContent=feedbackKey?t(feedbackKey):"";
     contents.replaceChildren();
-    if (tab==="models") return;
-    if (!data) {
+    if(tab==="models"){updateControlState();return;}
+    if(!data){
       contents.append(el("p","vice-homes-empty",t(unavailable?"offline":"loading")));
-      if (unavailable) contents.append(control("vice-property-refresh",t("refresh"),refresh));
-      return;
+      if(unavailable)contents.append(control("vice-property-refresh",t("refresh"),()=>refresh(true),"refresh",marketScope));
+      updateControlState();return;
     }
-    if (reviewing) {
-      const p=reviewing;
-      const review=el("section","vice-property-confirmation");
-      const heading=el("h3","",p.name);
+    if(unavailable)contents.append(el("p","vice-homes-empty",t("offline")));
+    if(reviewing){
+      const p=reviewing,review=el("section","vice-property-confirmation"),heading=el("h3","",p.name);
       const quote=el("dl","vice-property-quote");
       const fact=(label,val)=>quote.append(el("dt","",t(label)),el("dd","",val));
       fact("totalPrice",money(p.cashPrice)+" + "+p.heatPrice+" HEAT");
       fact("after",data.totalCapacity+" → "+(data.totalCapacity+p.capacity)+" (+"+p.capacity+")");
       fact("balanceAfter",money(data.money-p.cashPrice)+" · "+(data.heat-p.heatPrice)+" HEAT");
-      const yes=control("vice-property-confirm",t("confirm"),purchase);
-      const no=control("vice-property-cancel",t("cancel"),()=>{
-        reviewing=null; render(); choices.addresses.focus({preventScroll:true});
-      });
-      yes.disabled=writing || loading || !!blocked(p); no.disabled=writing;
-      review.append(el("small","",t("review")),heading,quote,no,yes); contents.append(review);
-    } else {
+      const yes=control("vice-property-confirm",t("confirm"),purchase,"confirm",marketScope);
+      const no=control("vice-property-cancel",t("cancel"),cancelReview,"cancel",marketScope);
+      review.append(el("small","",t("review")),heading,quote,no,yes);contents.append(review);
+    }else{
       contents.append(summary());
-      const rows=tab==="deeds" ? data.deeds.map(d=>{
-        const p=data.properties.find(x=>x.id===d.propertyId);
-        return card({...d,...p},d);
-      }) : data.properties.filter(p=>!scopeModel || p.modelId===scopeModel)
-        .slice().sort((a,b)=>Number(a.storyOnly)-Number(b.storyOnly)||a.cashPrice-b.cashPrice||a.name.localeCompare(b.name))
-        .map(p=>card(p));
+      const rows=tab==="deeds"?data.deeds.map(d=>card({...d,...dataIndex.byId.get(d.propertyId)},d)):
+        dataIndex.byAddress.filter(p=>!scopeModel||p.modelId===scopeModel).map(p=>card(p));
       contents.append(...(rows.length?rows:[el("p","vice-homes-empty",t(tab==="deeds"?"noDeeds":"empty"))]));
-      const reload=control("vice-property-refresh",t("refresh"),refresh);
-      reload.disabled=loading || writing; contents.append(reload);
+      contents.append(control("vice-property-refresh",t("refresh"),()=>refresh(true),"refresh",marketScope));
     }
-    if (focusOnRender) { contents.querySelector(focusOnRender)?.focus({preventScroll:true}); focusOnRender=null; }
+    updateControlState();
+    if(focusOnRender){
+      if(scroll)scroll.scrollTop=0;
+      contents.querySelector(focusOnRender)?.focus({preventScroll:true});focusOnRender=null;
+    }else{
+      if(scroll)scroll.scrollTop=top;
+      if(active)[...contents.querySelectorAll("[data-property-action]")].find(b=>b.dataset.propertyAction===active&&!b.disabled)?.focus({preventScroll:true});
+    }
   }
-  const onResume=()=>{ if (mounted && !writing && !document.hidden) refresh(); };
+  const onResume=()=>{syncScope();if(mounted&&!writing()&&!document.hidden)void refresh();};
+  const onStorage=()=>{const before=marketScope;if(syncScope()!==before&&mounted&&!document.hidden)void refresh(true);};
   return {
-    nav,panel, get tab(){return tab;},
-    mount(){mounted=true; onView(tab); document.addEventListener("visibilitychange",onResume); window.addEventListener("online",onResume); refresh();},
-    unmount(){mounted=false; pendingRead++; data=null; reviewing=null; feedbackKey=""; document.removeEventListener("visibilitychange",onResume); window.removeEventListener("online",onResume);},
+    nav,panel,get tab(){return tab;},
+    mount(){
+      syncScope();if(mounted){void refresh();return;}
+      mounted=true;onView(tab);
+      document.addEventListener("visibilitychange",onResume);window.addEventListener("online",onResume);window.addEventListener("storage",onStorage);
+      void refresh();
+    },
+    unmount(){
+      mounted=false;reads.clear();data=null;dataIndex=null;dataSignature="";loading=false;
+      reviewing=null;reviewReturn=null;focusOnRender=null;feedbackKey="";unavailable=false;
+      contents.replaceChildren();feedback.textContent="";
+      document.removeEventListener("visibilitychange",onResume);window.removeEventListener("online",onResume);window.removeEventListener("storage",onStorage);
+    },
     onResume,
-    hasModel(id){return !!data?.properties.some(p=>p.modelId===id);},
-    showModel(id){choose("addresses"); scopeModel=id;render();},
-    back(){if (writing) return true; if(!reviewing) return false; reviewing=null;render();choices.addresses.focus({preventScroll:true});return true;},
-    setLanguage(next){locale=next;render();},
+    hasModel(id){syncScope();return !!dataIndex?.byAddress.some(p=>p.modelId===id);},
+    showModel(id){syncScope();if(writing())return;choose("addresses");scopeModel=id;render();},
+    back(){syncScope();if(writing())return true;return cancelReview();},
+    setLanguage(next){syncScope();if(locale!==next){locale=next;if(mounted)render();}},
   };
 }
