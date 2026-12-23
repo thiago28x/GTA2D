@@ -9,10 +9,10 @@ const deg=r=>Math.round(((r*180/Math.PI)%360+360)%360);
 const copy=v=>structuredClone(v??emptyPopulation());
 
 export class EditorPopulationAuthoring{
-  constructor(scene,{read,write,commit,heightMap,redraw,status,validateActor}){
-    Object.assign(this,{read,write,commit,heightMap,redraw,status,validateActor});
+  constructor(scene,{read,write,commit,heightMap,redraw,status,validateActor,actorPosition,previewActor,screenPoint,setCursor}){
+    Object.assign(this,{read,write,commit,heightMap,redraw,status,validateActor,actorPosition,previewActor,screenPoint,setCursor});
     this.group=new THREE.Group();this.group.name="Population authoring";scene.add(this.group);this.group.visible=false;
-    this.active=false;this.tab="road";this.action="select";this.selected=null;this.stroke=null;
+    this.active=false;this.tab="place";this.action="select";this.selected=null;this.stroke=null;this.dragActor=null;
     this.overlayFrame=0;this.seq=0;
     this.resizeObserver=new ResizeObserver(()=>this.layout());
     this.resizeObserver.observe($("topbar"));
@@ -23,10 +23,10 @@ export class EditorPopulationAuthoring{
     add("Wildlife",Object.entries(WILDLIFE).map(([id,p])=>[id,p.name]));
     preset.value="bouncer_club";
     for(const button of document.querySelectorAll("[data-pop-tab]"))button.onclick=()=>this.setTab(button.dataset.popTab);
-    $("popNew").onclick=()=>{this.selected=null;this.action="place";this.refresh();this.status("Click the map to place an actor. Click Select to edit existing placements.");};
+    $("popNew").onclick=()=>{this.selected=null;this.action="place";this.refresh();this.status("Click clear ground to add an actor. Drag an existing actor to move it.");};
     $("popSelect").onclick=()=>{this.action="select";this.refresh();};
     $("popMove").onclick=()=>{if(this.selected){this.action="move";this.refresh();this.status("Click a new position for the selected actor.");}};
-    $("popDelete").onclick=()=>{if(!this.selected)return;const data=copy(this.read());data.anchors=data.anchors.filter(a=>a.id!==this.selected);this.selected=null;this.action="select";this.write(data);this.changed("Removed population placement.");};
+    $("popDelete").onclick=()=>this.deleteSelected();
     $("popAnchorList").onchange=()=>this.select($("popAnchorList").value||null);
     $("popErase").onclick=()=>{this.action=this.action==="erase"?"paint":"erase";this.refresh();};
     for(const id of ["popPreset","popSchedule","popBehavior","popHeading"]){
@@ -40,7 +40,7 @@ export class EditorPopulationAuthoring{
     $("popCount").oninput=()=>{this.refresh();};
     $("popRadius").oninput=()=>{$("popRadiusValue").textContent=$("popRadius").value+" m";};
     $("popOverlay").onchange=()=>this.queueOverlay();
-    this.setTab("road");
+    this.setTab("place");
   }
   layout(){
     if(this.active)$("pedPanel").style.setProperty("--pop-panel-top",Math.ceil($("topbar").getBoundingClientRect().bottom+8)+"px");
@@ -50,19 +50,18 @@ export class EditorPopulationAuthoring{
   layer(){return isWildlife(this.style().preset)?"wildlife":"humans";}
   setActive(active){
     if(this.active===active)return;
-    this.finish();this.active=active;this.group.visible=active;
+    this.cancelDrag();this.finish();this.active=active;this.group.visible=active;
     if(active){this.refresh();this.layout();this.queueOverlay();}
-    else{this.action="select";this.selected=null;this.clearOverlay();}
+    else{this.action="select";this.selected=null;this.cursor=null;this.setCursor?.("");this.clearOverlay();}
   }
-  reset(){this.stroke=null;this.selected=null;this.action=this.tab==="paint"?"paint":"select";if(this.active){this.refresh();this.queueOverlay();}}
+  reset(){this.cancelDrag();this.stroke=null;this.selected=null;this.action=this.tab==="paint"?"paint":"select";if(this.active){this.refresh();this.queueOverlay();}}
   setTab(tab){
-    this.finish();this.tab=tab;this.selected=null;
+    this.cancelDrag();this.finish();this.tab=tab;this.selected=null;this.cursor=null;
     this.action=tab==="paint"?"paint":"select";
     for(const b of document.querySelectorAll("[data-pop-tab]")){
       const yes=b.dataset.popTab===tab;b.classList.toggle("active",yes);b.setAttribute("aria-pressed",String(yes));
     }
-    $("popRoadControls").hidden=tab!=="road";
-    $("popStyleFields").hidden=tab==="road";
+    $("popStyleFields").hidden=false;
     $("popPlaceControls").hidden=tab!=="place";
     $("popPaintControls").hidden=tab!=="paint";
     $("popHeadingField").hidden=tab!=="place";
@@ -100,18 +99,86 @@ export class EditorPopulationAuthoring{
     $("popCount").min=this.layer()==="wildlife"?"1":"0";
     if(this.layer()==="wildlife"&&+$("popCount").value===0)$("popCount").value=1;
     $("popCountValue").textContent=$("popCount").value+" / cell";
-    $("popPlaceHint").textContent=this.action==="place"?"Click map to add; repeat for multiple actors.":this.action==="move"?"Click new position.":"Click a pin or choose an existing actor to edit.";
+    $("popPlaceHint").textContent=this.action==="place"?"Click open ground to add. Drag an existing actor to move.":this.action==="move"?"Click a new position or drag the actor.":"Click any actor to select. Drag to move; Delete removes it.";
     if(this.active)this.redraw();
   }
   changed(message){this.refresh();this.queueOverlay();this.commit();if(message)this.status(message);}
-  hit(x,z){let best=null,d=3;for(const a of this.read()?.anchors??[]){const v=Math.hypot(a.x-x,a.z-z);if(v<d){d=v;best=a;}}return best;}
+  // Screen-space hit testing matches the visible character, rather than a
+  // fixed 3 m ground radius that was ambiguous at different camera zooms.
+  hit(e,p){
+    let best=null,distance=Infinity;
+    const map=this.heightMap();
+    const pointDistance=(a,b)=>{
+      const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
+      const t=den?Math.max(0,Math.min(1,((e.clientX-a.x)*dx+(e.clientY-a.y)*dy)/den)):0;
+      return Math.hypot(e.clientX-a.x-t*dx,e.clientY-a.y-t*dy);
+    };
+    for(const anchor of this.read()?.anchors??[]){
+      const actual=this.actorPosition?.(anchor.id);
+      const positions=actual?[actual,{...anchor,presetId:anchor.preset}]:[{...anchor,presetId:anchor.preset}];
+      for(const display of positions){
+        const {x,z,heading}=display,animal=isWildlife(display.presetId);
+        const floor=animal&&display.presetId==="wildlife_alligator"&&!isOnLandOrBridge(x,z,0,map)?OCEAN_SURFACE_Y-.17:surfaceHeight(x,z,map);
+        if(!this.screenPoint){
+          const v=Math.hypot(p.x-x,p.z-z);if(v<distance&&v<1.5){distance=v;best={anchor,display};}continue;
+        }
+        const sx=Math.sin(heading),sz=Math.cos(heading);
+        const a=animal?this.screenPoint(x-sx*(display.presetId==="wildlife_alligator"?2.2:1),floor+.35,z-sz*(display.presetId==="wildlife_alligator"?2.2:1)):this.screenPoint(x,floor,z);
+        const b=animal?this.screenPoint(x+sx*1.3,floor+.55,z+sz*1.3):this.screenPoint(x,floor+1.75,z);
+        if(!a.visible&&!b.visible)continue;
+        const edge=this.screenPoint(x+.5,floor,z),foot=this.screenPoint(x,floor,z);
+        const radius=Math.max(8,Math.min(24,Math.hypot(edge.x-foot.x,edge.y-foot.y)+3));
+        const v=pointDistance(a,b);
+        if(v<=radius&&v<distance){distance=v;best={anchor,display};}
+      }
+    }
+    return best;
+  }
+  validPosition(x,z,preset,ignoreId=null){
+    if(preset!=="wildlife_alligator"&&!isOnLandOrBridge(x,z,.4,this.heightMap())){this.status("Place this actor on land.");return false;}
+    if(this.validateActor&&!this.validateActor(x,z,preset)){this.status("Blocked location. Choose clear ground outside buildings.");return false;}
+    const animal=isWildlife(preset),spacing=animal?2.2:1.2;
+    if((this.read()?.anchors??[]).some(a=>a.id!==ignoreId&&isWildlife(a.preset)===animal&&Math.hypot(a.x-x,a.z-z)<spacing)){
+      this.status("Too close to another placed actor.");return false;
+    }
+    return true;
+  }
+  deleteSelected(){
+    if(!this.selected)return false;
+    this.cancelDrag();
+    const data=copy(this.read());data.anchors=data.anchors.filter(a=>a.id!==this.selected);
+    this.selected=null;this.action="select";this.write(data);this.changed("Removed population placement.");
+    return true;
+  }
+  escape(){
+    if(this.cancelDrag())return true;
+    if(this.tab==="place"&&(this.selected||this.action!=="select")){this.select(null);return true;}
+    return false;
+  }
+  beginActorDrag(e,p,hit){
+    if(this.tab!=="place")this.setTab("place");
+    this.select(hit.anchor.id);
+    this.dragActor={pointerId:e.pointerId,id:hit.anchor.id,anchor:hit.anchor,display:hit.display,
+      startX:e.clientX,startY:e.clientY,groundX:p.x,groundZ:p.z,next:null};
+    this.setCursor?.("grabbing");
+  }
+  cancelDrag(pointerId){
+    const d=this.dragActor;
+    if(!d||(pointerId!=null&&d.pointerId!==pointerId))return false;
+    this.dragActor=null;this.previewActor?.(d.id,null);this.setCursor?.("");
+    this.queueOverlay();this.redraw();return true;
+  }
   down(e,p){
-    if(!this.active||this.tab==="road"||!p)return false;
-    if(this.tab==="place"){
-      if(this.action==="select"){this.select(this.hit(p.x,p.z)?.id);return true;}
+    if(!this.active||!p)return false;
+    if(this.tab==="place"||(this.tab==="paint"&&e.altKey)){
+      const hit=this.hit(e,p);
+      if(hit&&!(this.action==="move"&&hit.anchor.id!==this.selected)){
+        this.beginActorDrag(e,p,hit);return true;
+      }
+      if(this.tab==="paint")return true;
+      if(this.action==="select"){this.select(null);return true;}
       const data=copy(this.read()),heading=this.heading(),style=this.style();
-      if(style.preset!=="wildlife_alligator"&&!isOnLandOrBridge(p.x,p.z,.4,this.heightMap())){this.status("Place this actor on land.");return true;}
-      if(this.validateActor&&!this.validateActor(p.x,p.z,style.preset)){this.status("Blocked location. Choose clear ground outside buildings.");return true;}
+      if(!this.validPosition(p.x,p.z,style.preset,this.action==="move"?this.selected:null))return true;
       if(this.action==="move"){
         const a=data.anchors.find(a=>a.id===this.selected);
         if(a){a.x=p.x;a.z=p.z;this.action="select";this.write(data);this.changed("Actor moved.");}
@@ -126,7 +193,21 @@ export class EditorPopulationAuthoring{
     this.move(e,p);return true;
   }
   move(e,p){
-    if(!this.active||this.tab!=="paint"||!p)return false;
+    if(!this.active||!p)return false;
+    const drag=this.dragActor;
+    if(drag){
+      if(drag.pointerId!==e.pointerId)return false;
+      if(!drag.next&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<3)return true;
+      const x=drag.display.x+p.x-drag.groundX,z=drag.display.z+p.z-drag.groundZ;
+      drag.next={x,z,presetId:drag.display.presetId,heading:drag.anchor.heading};
+      this.previewActor?.(drag.id,drag.next);
+      this.queueOverlay();return true;
+    }
+    if(this.tab==="place"){
+      const hit=this.hit(e,p);
+      this.setCursor?.(hit?"grab":this.action==="place"||this.action==="move"?"crosshair":"");
+      return true;
+    }
     this.cursor=p;const st=this.stroke;
     if(st&&st.pointerId===e.pointerId){
       const old=st.last??p,d=Math.hypot(p.x-old.x,p.z-old.z),n=Math.max(1,Math.ceil(d/Math.max(4,st.radius*.5)));
@@ -140,11 +221,20 @@ export class EditorPopulationAuthoring{
     this.queueOverlay();return true;
   }
   finish(pointerId){
+    const drag=this.dragActor;
+    if(drag&&(pointerId==null||drag.pointerId===pointerId)){
+      const {id,next,anchor}=drag;this.cancelDrag(pointerId);
+      if(next&&Math.hypot(next.x-anchor.x,next.z-anchor.z)>.02&&this.validPosition(next.x,next.z,anchor.preset,id)){
+        const data=copy(this.read()),a=data.anchors.find(a=>a.id===id);
+        if(a){a.x=next.x;a.z=next.z;this.write(data);this.changed("Actor moved.");}
+      }
+      return true;
+    }
     const st=this.stroke;if(!st||(pointerId!=null&&st.pointerId!==pointerId))return false;
     this.stroke=null;if(st.changed)this.changed(st.erase?"Population area erased.":"Population area painted.");
     return true;
   }
-  leave(){this.cursor=null;this.queueOverlay();}
+  leave(){this.cursor=null;if(!this.dragActor)this.setCursor?.("");this.queueOverlay();}
   queueOverlay(){
     if(!this.active||this.overlayFrame)return;
     this.overlayFrame=requestAnimationFrame(()=>{this.overlayFrame=0;if(this.active)this.buildOverlay();});
@@ -154,11 +244,11 @@ export class EditorPopulationAuthoring{
     this.redraw();
   }
   buildOverlay(){
-    this.clearOverlay();if(!$("popOverlay").checked)return;
+    this.clearOverlay();const showAll=$("popOverlay").checked;
     const data=this.read()??emptyPopulation(),map=this.heightMap(),positions=[],colors=[];
     const y=(x,z)=>isOnLandOrBridge(x,z,0,map)?surfaceHeight(x,z,map)+.45:OCEAN_SURFACE_Y+.45;
     const segment=(x,z,x2,z2,color)=>{positions.push(x,y(x,z),z,x2,y(x2,z2),z2);for(let i=0;i<2;i++)colors.push(color.r,color.g,color.b);};
-    for(const [layer,base] of [["humans",0xffb45d],["wildlife",0x94e18e]]){
+    if(showAll)for(const [layer,base] of [["humans",0xffb45d],["wildlife",0x94e18e]]){
       for(const [key,c] of Object.entries(data[layer])){
         const [x,z]=populationCellCenter(key),h=POPULATION_CELL/2-(layer==="wildlife"?1.5:.35);
         const color=new THREE.Color(c.count===0?0xc5cbd3:base);
@@ -167,24 +257,28 @@ export class EditorPopulationAuthoring{
         for(let i=0;i<c.count;i++){const px=x+(i-(c.count-1)*.5)*3;segment(px,z-1.3,px,z+1.3,color);}
       }
     }
-    const pointPositions=[],pointColors=[];
-    for(const a of data.anchors){
+    for(const anchor of data.anchors){
+      if(!showAll&&anchor.id!==this.selected)continue;
+      const a=this.dragActor?.id===anchor.id&&this.dragActor.next?{...anchor,...this.dragActor.next}:anchor;
       const c=new THREE.Color(a.id===this.selected?0xffffff:isWildlife(a.preset)?0x94e18e:0xffb45d);
-      pointPositions.push(a.x,y(a.x,a.z)+.3,a.z);pointColors.push(c.r,c.g,c.b);
-      const sx=Math.sin(a.heading),sz=Math.cos(a.heading),tipX=a.x+sx*4,tipZ=a.z+sz*4;
-      segment(a.x,a.z,tipX,tipZ,c);segment(tipX,tipZ,tipX-sx*1.8+sz,tipZ-sz*1.8-sx,c);segment(tipX,tipZ,tipX-sx*1.8-sz,tipZ-sz*1.8+sx,c);
+      // An open ring around the actor leaves the actual mesh readable at
+      // every zoom. Only the selected placement needs a facing arrow.
+      const r=isWildlife(a.preset)?1.35:.85;
+      for(let i=0;i<20;i++){const t=i*Math.PI/10,u=(i+1)*Math.PI/10;segment(a.x+Math.sin(t)*r,a.z+Math.cos(t)*r,a.x+Math.sin(u)*r,a.z+Math.cos(u)*r,c);}
+      if(a.id===this.selected){
+        const sx=Math.sin(a.heading),sz=Math.cos(a.heading),tipX=a.x+sx*3,tipZ=a.z+sz*3;
+        segment(a.x+sx*r,a.z+sz*r,tipX,tipZ,c);
+        segment(tipX,tipZ,tipX-sx*1.1+sz*.6,tipZ-sz*1.1-sx*.6,c);
+        segment(tipX,tipZ,tipX-sx*1.1-sz*.6,tipZ-sz*1.1+sx*.6,c);
+      }
     }
-    if(this.cursor&&this.tab==="paint"){
+    if(showAll&&this.cursor&&this.tab==="paint"){
       const {x,z}=this.cursor,r=+$("popRadius").value,c=new THREE.Color(this.action==="erase"?0xffffff:this.layer()==="wildlife"?0x94e18e:0xffb45d);
       for(let i=0;i<32;i++){const a=i*Math.PI/16,b=(i+1)*Math.PI/16;segment(x+Math.sin(a)*r,z+Math.cos(a)*r,x+Math.sin(b)*r,z+Math.cos(b)*r,c);}
     }
     if(positions.length){
       const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
       const m=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,depthTest:false,depthWrite:false,toneMapped:false}));m.renderOrder=110;this.group.add(m);
-    }
-    if(pointPositions.length){
-      const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pointPositions,3));g.setAttribute("color",new THREE.Float32BufferAttribute(pointColors,3));
-      const m=new THREE.Points(g,new THREE.PointsMaterial({size:4,sizeAttenuation:false,vertexColors:true,depthTest:false,depthWrite:false,toneMapped:false}));m.renderOrder=111;this.group.add(m);
     }
     this.redraw();
   }

@@ -89,6 +89,17 @@ export class EditorTraffic {
     const routes = el("trafficLines");
     const restart = el("trafficRestart");
     const close = el("trafficClose");
+    const vehiclesTab=el("trafficVehiclesTab"), pedsTab=el("trafficPedsTab");
+    const setTab=pedestrians=>{
+      el("trafficVehicleControls").hidden=pedestrians;
+      el("pedRoadControls").hidden=!pedestrians;
+      for(const [button,active] of [[vehiclesTab,!pedestrians],[pedsTab,pedestrians]]){
+        button.classList.toggle("active",active);
+        button.setAttribute("aria-pressed",String(active));
+      }
+      this.onRedraw?.();
+    };
+    if(vehiclesTab&&pedsTab){vehiclesTab.onclick=()=>setTab(false);pedsTab.onclick=()=>setTab(true);}
     if (close) close.onclick = () => el("btnTraffic")?.click();
     if (road) road.onchange = () => this.updateHint();
     if (routes) routes.onchange = () => {

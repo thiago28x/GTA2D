@@ -160,7 +160,7 @@
       </div>
     </details>
     <span class="tb-group"><span class="tb-label" data-tone="roads">Sim</span>
-      <button id="btnTraffic" data-icon="road-horizon" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
+      <button id="btnTraffic" data-icon="road-horizon" aria-controls="trafficPanel" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
       <button id="btnVehicleRoster" data-icon="car-profile" type="button" aria-haspopup="dialog" title="List parked, placed, and preview traffic vehicles on this map">Vehicle Roster</button>
       <button id="btnFlow" data-icon="squares-four" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
@@ -217,7 +217,12 @@
 </dialog>
 
 <section id="trafficPanel" class="panel" hidden aria-label="Traffic simulation">
-  <header><strong>Vehicle traffic</strong><button id="trafficClose" aria-label="Close traffic simulation">×</button></header>
+  <header><strong data-icon="road-horizon">Traffic</strong><button id="trafficClose" aria-label="Close traffic simulation">×</button></header>
+  <div class="traffic-tabs" aria-label="Traffic authoring">
+    <button id="trafficVehiclesTab" class="active" aria-pressed="true" data-icon="car-profile">Vehicles</button>
+    <button id="trafficPedsTab" aria-pressed="false" data-icon="path">Pedestrian roads</button>
+  </div>
+  <div id="trafficVehicleControls" class="traffic-flow-fields">
   <output id="trafficStats"></output>
   <label>Spacing (m per vehicle) <input type="number" id="trafficSpacing" min="12" max="200" /></label>
   <label>Vehicle limit <input type="number" id="trafficLimit" min="0" max="120" /></label>
@@ -230,21 +235,22 @@
     <select id="trafficSpeed" aria-label="Preview speed"><option value="0">Pause</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
     <button id="trafficRestart">Restart</button>
   </footer>
-</section>
-
-<section id="pedPanel" class="panel" hidden aria-label="Population authoring" data-tone="population">
-  <header><div><strong>Population</strong><output id="popCounts"></output></div><button id="pedClose" aria-label="Close population">×</button></header>
-  <div class="pop-tabs" aria-label="Population tools">
-    <button data-pop-tab="road" data-icon="road-horizon">Roads</button><button data-pop-tab="place" data-icon="cube">Place</button><button data-pop-tab="paint" data-icon="squares-four">Paint</button>
   </div>
-  <div class="pop-card" id="popRoadControls">
-    <h3>Automatic pedestrians</h3>
+  <div id="pedRoadControls" class="traffic-flow-fields" hidden>
+    <output id="pedRoadStats"></output>
     <label>Spacing (m per civilian) <input type="number" id="pedSpacing" min="12" max="150" /></label>
     <label>Civilian limit <input type="number" id="pedLimit" min="0" max="500" /></label>
     <label>Road <select id="pedRoad" aria-label="Road to adjust"></select></label>
     <label>Road density (×) <input type="number" id="pedWeight" min="0" max="4" step="0.25" disabled /></label>
     <p class="note" id="pedHint"></p>
     <p class="note">Road and beach spawns are automatic outside painted people zones.</p>
+  </div>
+</section>
+
+<section id="pedPanel" class="panel" hidden aria-label="Population authoring" data-tone="population">
+  <header><div><strong>Population</strong><output id="popCounts"></output></div><button id="pedClose" aria-label="Close population">×</button></header>
+  <div class="pop-tabs" aria-label="Population tools">
+    <button data-pop-tab="place" data-icon="cube">Place</button><button data-pop-tab="paint" data-icon="squares-four">Paint</button>
   </div>
   <div class="pop-card" id="popStyleFields" hidden>
     <h3>Actor type</h3>
@@ -257,7 +263,7 @@
     <h3>Exact placement</h3>
     <div class="pop-actions"><button id="popNew" class="primary">+ Place actor</button><button id="popSelect">Select</button></div>
     <select id="popAnchorList" aria-label="Placed actors"></select>
-    <div class="pop-actions"><button id="popMove">Move selected</button><button id="popDelete" class="danger">Delete</button></div>
+    <div class="pop-actions"><button id="popMove">Move to…</button><button id="popDelete" class="danger">Delete</button></div>
     <p class="note" id="popPlaceHint"></p>
   </div>
   <div class="pop-card" id="popPaintControls" hidden>
@@ -266,7 +272,7 @@
     <label>Actors <output id="popCountValue"></output></label><input id="popCount" aria-label="Actors per cell" type="range" min="0" max="4" value="1">
     <label>Brush <output id="popRadiusValue">16 m</output></label><input id="popRadius" aria-label="Population brush radius" type="range" min="8" max="80" step="4" value="16">
     <button id="popErase">Erase brush</button>
-    <p class="note">Drag on the map. Shift erases the current layer. 0 people blocks automatic spawns; wildlife never replaces people.</p>
+    <p class="note">Drag on the map. Shift erases the current layer. Alt+drag a placed actor to move it. 0 people blocks automatic spawns; wildlife never replaces people.</p>
   </div>
   <p class="note" id="popBudget"></p>
   <div class="pop-card population-preview">
@@ -1274,6 +1280,7 @@ for (const [id, option] of [["btnTraffic", "running"], ["btnFlow", "showFlow"]])
     button.classList.toggle("active", traffic[option]);
     button.setAttribute("aria-pressed", String(traffic[option]));
     traffic.syncPanel();
+    if(id==="btnTraffic"&&traffic.running)pedPreview.syncRoadPanel();
   });
 }
 
@@ -1312,6 +1319,13 @@ const populationEditor = new EditorPopulationAuthoring(view.scene,{
   read:()=>currentPopulation,write:data=>{currentPopulation=data;},
   commit:()=>pushHistory({refreshGround:false}),heightMap:editorHeightMap,
   redraw:()=>requestEditorDraw(),status:setStatus,
+  actorPosition:id=>pedPreview.actorPosition(id),
+  previewActor:(id,pos)=>pedPreview.previewActor(id,pos),
+  setCursor:cursor=>{canvas.style.cursor=cursor;},
+  screenPoint:(x,y,z)=>{
+    const rect=canvas.getBoundingClientRect(),p=new THREE.Vector3(x,y,z).project(view.camera);
+    return {x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2,visible:p.z>=-1&&p.z<=1};
+  },
   validateActor:(x,z,preset)=>{
     const {colliders}=buildIslandStaticLayout({map:serializeState()});
     const p=resolveNpcCollisions(x,z,colliders,isWildlife(preset) ? .75 : .45);
@@ -5903,6 +5917,7 @@ const poleEditor = (() => {
 
 function setEditorMode(mode) {
   cancelEditorDrag();
+  populationEditor.cancelDrag();
   populationEditor.finish();
   if (mode !== "objects") {
     if (parkingManager?.isPlacing) parkingManager.setPlaceMode(false);
@@ -6378,7 +6393,7 @@ canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   if (!editorPointerMayStart(e.pointerId, drag, modelScaleDrag, propDrag, roadEditor.draggingNode,
     terrainEditor.dragging, poleEditor.dragging, fenceEditor.dragging, parkingMove,
-    stroke, foliageStroke, beachPropStroke, zoneStroke, populationEditor.stroke)) return;
+    stroke, foliageStroke, beachPropStroke, zoneStroke, populationEditor.stroke, populationEditor.dragActor)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -6939,7 +6954,7 @@ canvas.addEventListener("pointerup", (e) => {
     }
     return;
   }
-  if(populationEditor.stroke?.pointerId===e.pointerId){populationEditor.move(e,groundPoint(e));populationEditor.finish(e.pointerId);return;}
+  if(populationEditor.stroke?.pointerId===e.pointerId||populationEditor.dragActor?.pointerId===e.pointerId){populationEditor.move(e,groundPoint(e));populationEditor.finish(e.pointerId);return;}
   if (parkingMove?.finish(e)) return;
   if (propDrag?.pointerId === e.pointerId) {
     pointerSamples.drain(propDrag, applyEditorPointerMove, e);
@@ -7556,6 +7571,7 @@ $("btnDelete").addEventListener("click", () => {
   if (editorMode === "roads") roadEditor.deleteSelectedPart();
   else if (editorMode === "fences") fenceEditor.remove();
   else if (editorMode === "poles") poleEditor.remove();
+  else if (editorMode === "population") populationEditor.deleteSelected();
   else deleteSelection();
 });
 $("btnClearObjects").addEventListener("click", clearAllObjects);
@@ -8458,6 +8474,7 @@ addEventListener("keydown", (e) => {
   }
   const tag = document.activeElement?.tagName;
   const key = e.key.toLowerCase();
+  if (key === "escape" && editorMode === "population" && populationEditor.escape()) {e.preventDefault();return;}
   if (key === "escape" && cancelEditorDrag()) { e.preventDefault(); return; }
   if (key === "escape" && parkingMove?.cancel("Parking move cancelled. Original spot kept.")) { e.preventDefault(); return; }
   if (parkingMove?.ownerId) {
@@ -8501,6 +8518,7 @@ addEventListener("keydown", (e) => {
   }
   const brushSlider = document.activeElement === $("brushRadius") || document.activeElement === $("landBlend");
   if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && !brushSlider) return;
+  if(editorMode==="population"&&(key==="delete"||key==="backspace")){e.preventDefault();populationEditor.deleteSelected();return;}
   if (key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && editorMode === "objects" && $("assetSearch").getClientRects().length) {
     e.preventDefault();
     $("assetSearch").focus();
@@ -8776,6 +8794,7 @@ addEventListener("blur", () => {
   keysDown.clear();
   cancelEditorDrag();
   brushInput.finish();
+  populationEditor.cancelDrag();
   populationEditor.finish();
   wheelPreviewUntil = dragPreviewUntil = 0;
   requestEditorDraw();
@@ -8786,6 +8805,7 @@ function loseEditorPointer(e) {
   parkingMove?.pointerLost(e.pointerId);
   // Paint already applied by this stroke remains one coherent undo entry.
   brushInput.finish(e.pointerId);
+  populationEditor.cancelDrag(e.pointerId);
   populationEditor.finish(e.pointerId);
   dragPreviewUntil = 0;
   requestEditorDraw();
@@ -8868,6 +8888,7 @@ document.addEventListener("visibilitychange", () => {
     keysDown.clear();
     cancelEditorDrag();
     brushInput.finish();
+    populationEditor.cancelDrag();
     populationEditor.finish();
     editorFrames.suspend();
     diagnostics?.idle("hidden");
@@ -8967,14 +8988,14 @@ function frame(now, dt) {
       },
     });
   }
-  const moving = Boolean(populationEditor.stroke || brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
+  const moving = Boolean(populationEditor.stroke || populationEditor.dragActor || brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
     (isCameraDrag() && now < dragPreviewUntil) || now < wheelPreviewUntil);
   const options = editorPerformance.state(editorMode, moving);
   traffic.setPreviewPaused(!options.traffic);
-  pedPreview.setPreviewPaused(!options.pedestrians);
+  pedPreview.setPreviewPaused(!options.pedestrians || Boolean(populationEditor.dragActor));
   const runTraffic = options.traffic && traffic.running;
   // The active authoring mode always displays meshes, even when Fast pauses motion.
-  const runPedestrians = pedPreview.wantsFrame && (options.pedestrians || !pedPreview.manager);
+  const runPedestrians = pedPreview.wantsFrame && (options.pedestrians || !pedPreview.manager || pedPreview.visualDirty);
   if (diagnostics) editorDiagnosticState(options, moving || runTraffic || runPedestrians);
   traffic.update(dt, { runFleet: options.traffic, showFlow: options.flow });
   if (runPedestrians) pedPreview.update(dt, runTraffic ? traffic.fleet : null);

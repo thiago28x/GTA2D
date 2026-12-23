@@ -1,9 +1,9 @@
 # Population editor
 
-Open Map Editor → **Population**. Existing pedestrian controls live in **Roads**.
+Open Map Editor → **Population**. Automatic road density controls live under **Traffic → Pedestrian roads**.
 Nothing is placed on existing maps automatically.
 
-- **Place:** pick an appearance (e.g. Club Bouncer), active hours, behavior and facing angle. Click **Place actor**, then click once per actor on clear ground. Select a pin or its list entry to edit, move or delete it. Heading 0° faces south (+Z), 90° east.
+- **Place:** pick an appearance (e.g. Club Bouncer), active hours, behavior and facing angle. Click **Place actor**, then click once per actor on clear ground. Click a visible actor or its pin to select; drag it directly to move it, or use Move to… for a distant location. Delete removes the selected actor. Dragging creates one undo entry; blocked drops and cancelled drags keep the original position. Alt+drag selects a placed actor from Paint mode. Heading 0° faces south (+Z), 90° east.
 - **Paint:** choose an individual preset or a mix (bikini beachgoers, club crowd, dock workers, tourists). Set actors per 16 m cell and brush radius, then drag. Shift or Erase brush removes cells on the current layer. 0 people is an explicit no-ambient-spawn area; erase restores ordinary automatic behavior.
 - **Live preview:** Actual game NPC and wildlife meshes appear immediately, even with movement paused. Play/Pause movement animates or freezes them; optional Dots identify yellow automatic pedestrians, orange authored people, green wildlife. Day/Night uses the same game clock split. The count reports active, invalid/blocked and capped sites; authored markers stay visible even when the simulation is paused. Optional Routes marks sidewalk/shore routes. The editor instances NPC rigs by preset to share geometry/paint; wildlife remains instanced by species. The brush is one undo step per stroke. Save File and reload the game; map saves use the existing guarded revision system.
 

@@ -10,7 +10,7 @@ const t=populationPanelText;
 
 // Population authoring fields can be edited independently of the expensive
 // optional running simulation. Reuse the same controller for cars and people.
-export function createPopulationFields(prefix,normalize,{doc=globalThis.document}={}){
+export function createPopulationFields(prefix,normalize,{doc=globalThis.document,statsId=prefix+"Stats"}={}){
   const $=suffix=>doc.getElementById(prefix+suffix);
   let roadSignature="";
   function setNumber(input,value){
@@ -38,7 +38,7 @@ export function createPopulationFields(prefix,normalize,{doc=globalThis.document
     $("Hint").textContent=valid
       ?t("Density is saved to the map. Lane availability updates when the preview resumes.")
       :t("Select a road to adjust its density.");
-    $("Stats").textContent=t(paused?"Preview paused · density edits still save":"Preparing population preview…");
+    doc.getElementById(statsId).textContent=t(paused?"Preview paused · density edits still save":"Preparing population preview…");
   }
   return {sync,authoringHint};
 }
