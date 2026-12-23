@@ -434,8 +434,43 @@ export function getPierDefs(map = null, includeLandmarks = false) {
 
 const CACHED_PIERS = getPierDefs();
 
+// A room's authored map is fixed for its lifetime. Avoid rescanning hundreds
+// of unrelated placed objects on every pedestrian/vehicle water check. The
+// ordinary public getPierDefs API, including mutable editor/preview callers,
+// still returns the freshly authored list and supports both landmark modes.
+// This cache is private to the collision query, so callers cannot mutate it.
+const staticPierCollisionMaps = new WeakMap();
+
+export function registerStaticPierCollisionMap(map) {
+  if (!map || typeof map !== "object") return;
+  // Explicit re-registration also refreshes legacy maps with no objects.
+  PIER_CACHE.delete(map);
+  staticPierCollisionMaps.set(map,{
+    objects:map.objects, count:map.objects?.length,
+    terrain:map.terrain, polygon:map.terrain?.polygon, islets:map.terrain?.islets,
+    halfLen:map.terrain?.halfLen, authoredOnly:map.terrain?.authoredOnly, regionId:map.regionId,
+    piers:getPierDefs(map,true).map(p=>({x:p.x,zCenter:p.zCenter,width:p.width,length:p.length,rotY:p.rotY})),
+  });
+}
+
+function pierCollisionDefs(map) {
+  const cached=staticPierCollisionMaps.get(map);
+  if (!cached) return getPierDefs(map,true);
+  // Registered maps are immutable within a room; a replacement is detected
+  // defensively too. In-place edits must use the public unregistered path or
+  // explicitly re-register the authored snapshot.
+  if (cached.objects!==map.objects || cached.count!==map.objects?.length ||
+      cached.terrain!==map.terrain || cached.polygon!==map.terrain?.polygon ||
+      cached.islets!==map.terrain?.islets || cached.halfLen!==map.terrain?.halfLen ||
+      cached.authoredOnly!==map.terrain?.authoredOnly || cached.regionId!==map.regionId) {
+    registerStaticPierCollisionMap(map);
+    return staticPierCollisionMaps.get(map).piers;
+  }
+  return cached.piers;
+}
+
 export function isOnPier(x, z, margin = 0.4, map = null) {
-  const piers = map ? getPierDefs(map, true) : CACHED_PIERS;
+  const piers = map ? pierCollisionDefs(map) : CACHED_PIERS;
   for (let i = 0; i < piers.length; i++) {
     const p = piers[i];
     const halfW = Math.max(0.25, p.width * 0.5 - margin * 0.25);

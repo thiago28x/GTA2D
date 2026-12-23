@@ -39,6 +39,7 @@ import { createSystemMonitor } from "./services/system-monitor.js";
 import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { registerStaticColliders } from "../shared/static-collider-index.js";
+import { registerStaticPierCollisionMap } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import { createDefaultIslandMap, validateIslandMap } from "../shared/island-map-schema.js";
 import { saveVehiclePerformance, saveVehiclePrice, VEHICLE_PRICE_ROUTE } from "./vehicle-performance-store.js";
@@ -233,6 +234,7 @@ export async function createGameServer(overrides = {}) {
         initialParkedVehicles: [], mapError: error.message };
     }
     const isDocksideMap = (docksidePlaytest || liveViceKeyStory) && regionId === DOCKSIDE_REGION;
+    if (!hasLayoutOverride) registerStaticPierCollisionMap(map);
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
       : buildIslandStaticLayout({ map });
