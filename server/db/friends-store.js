@@ -31,13 +31,14 @@ function memoryList(store,userId) {
   }
   return dedupeFriendships(out);
 }
+function pgFriendShape(row,userId) {
+  const outgoing=row.requester_id===userId;
+  return shape(outgoing?row.addressee_id:row.requester_id,row.status,row.status==="accepted"?"accepted":outgoing?"outgoing":"incoming");
+}
 async function pgList(db,userId) {
-  const rows = await db`SELECT requester_id,addressee_id,status FROM friendships
+  const rows=await db`SELECT requester_id,addressee_id,status FROM friendships
     WHERE requester_id=${userId} OR addressee_id=${userId}`;
-  return dedupeFriendships(rows.map(r => {
-    const outgoing=r.requester_id===userId;
-    return shape(outgoing?r.addressee_id:r.requester_id,r.status,r.status==="accepted"?"accepted":outgoing?"outgoing":"incoming");
-  }));
+  return dedupeFriendships(rows.map(row=>pgFriendShape(row,userId)));
 }
 // Every friendship mutation locks the two existing player rows in a
 // deterministic order. Reverse invites and simultaneous accept/cap checks
@@ -65,6 +66,13 @@ export const memoryFriendMethods = {
   },
 
   async listFriendships(userId) { return memoryList(this,userId); },
+
+  async listFriendProfiles(userId) {
+    return memoryList(this,userId).flatMap(entry=>{
+      const other=this.players.get(entry.otherId);
+      return other?[{...entry,username:other.username,level:other.level??1}]:[];
+    });
+  },
 
   async sendFriendRequest(fromId, toId) {
     const mine = memoryList(this,fromId);
@@ -123,6 +131,16 @@ export const pgFriendMethods = {
   },
 
   async listFriendships(userId) { return pgList(this.sql,userId); },
+
+  async listFriendProfiles(userId) {
+    // This UI only needs names and levels. Do not load each full auth/user
+    // profile (email, roles, analytics etc.) in a separate query.
+    const rows=await this.sql`SELECT f.requester_id,f.addressee_id,f.status,p.username,p.level
+      FROM friendships f JOIN players p ON p.id=CASE WHEN f.requester_id=${userId}
+        THEN f.addressee_id ELSE f.requester_id END
+      WHERE f.requester_id=${userId} OR f.addressee_id=${userId}`;
+    return dedupeFriendships(rows.map(row=>({...pgFriendShape(row,userId),username:row.username,level:row.level??1})));
+  },
 
   async sendFriendRequest(fromId,toId) {
     return withPairLock(this,fromId,toId,async tx => {

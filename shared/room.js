@@ -274,6 +274,15 @@ export class GameRoom {
       vehicleModel: "redHatchback",
     });
 
+    // A private friend-spawn ticket can outlive a friendship removal on
+    // another process. Validate the durable relationship again after the
+    // account load, before sampling the target actor's position.
+    if(spawnNearPlayerId && (spawnNearPlayerId===id ||
+        !await this.store.areFriends?.(id,spawnNearPlayerId) ||
+        !this.players.has(spawnNearPlayerId))) {
+      return {ok:false,code:"INVALID_TICKET",message:"Target room is no longer active."};
+    }
+
     // A previous save must never load the character into water: the map
     // may have been edited (or the save made) since that position was
     // stored. The random roadside spawn above is only a fallback for new

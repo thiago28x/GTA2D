@@ -249,6 +249,15 @@ export const memoryAccountMethods = {
     return !!player && !player.banned && !s.revoked && s.expiresAt>Date.now();
   },
 
+  async getActiveSessionHashes(tokenHashes) {
+    const active=new Set(),now=Date.now();
+    for(const hash of tokenHashes){
+      const session=this.sessions.get(hash),player=session&&this.players.get(session.playerId);
+      if(player&&!player.banned&&!session.revoked&&session.expiresAt>now)active.add(hash);
+    }
+    return active;
+  },
+
   async revokeSessions(playerId) {
     for (const s of this.sessions.values()) if (s.playerId === playerId) s.revoked = true;
   },
@@ -544,6 +553,18 @@ export const pgAccountMethods = {
     const [row]=await this.sql`SELECT 1 FROM auth_sessions s JOIN players p ON p.id=s.player_id
       WHERE s.token_hash=${tokenHash} AND s.revoked_at IS NULL AND s.expires_at>NOW() AND NOT p.banned`;
     return !!row;
+  },
+
+  async getActiveSessionHashes(tokenHashes) {
+    const hashes=[...new Set(tokenHashes)],active=new Set();
+    for(let i=0;i<hashes.length;i+=128){
+      const batch=hashes.slice(i,i+128);
+      const placeholders=batch.map((_,index)=>"$"+(index+1)).join(",");
+      const rows=await this.sql.unsafe(`SELECT s.token_hash FROM auth_sessions s JOIN players p ON p.id=s.player_id
+        WHERE s.token_hash IN (${placeholders}) AND s.revoked_at IS NULL AND s.expires_at>NOW() AND NOT p.banned`,batch);
+      for(const row of rows)active.add(row.token_hash);
+    }
+    return active;
   },
 
   async revokeSessions(playerId) {

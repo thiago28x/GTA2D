@@ -1,6 +1,6 @@
 import { validatePropertyPlacements } from "../shared/property-map-validation.js";
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
-import { dailyHeat } from "./db/heat.js";
+import { scheduleDailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
 import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
@@ -21,7 +21,7 @@ import { loadReleaseAssetIndex } from "./http/release-assets.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
 import { createAuthService, hashToken } from "./auth/auth-service.js";
-import { createSessionTransports } from "./realtime/session-transports.js";
+import { createSessionTransports, sweepSessionTransports } from "./realtime/session-transports.js";
 import { createRemoteAdmin } from "./auth/remote-admin.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
@@ -524,16 +524,10 @@ export async function createGameServer(overrides = {}) {
     if(stopping||sessionSweepBusy)return;
     sessionSweepBusy=true;
     try {
-      const current=sessionTransports.all();
-      for(let i=0;i<current.length;i+=16) {
-        if(stopping)break;
-        await Promise.all(current.slice(i,i+16).map(async ws=>{
-          try{
-            if(sessionTransports.has(ws)&&!await store.isSessionActive(ws.data.sessionHash)&&sessionTransports.has(ws))
-              closeTransport(ws,4001,"session_revoked");
-          }catch{} // a temporary DB outage is not proof of revocation
-        }));
-      }
+      await sweepSessionTransports({
+        registry:sessionTransports,store,isStopping:()=>stopping,
+        close:ws=>closeTransport(ws,4001,"session_revoked"),
+      });
     }finally{sessionSweepBusy=false;}
   },60_000);
   sessionSweepTimer.unref?.();
@@ -983,7 +977,7 @@ export async function createGameServer(overrides = {}) {
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
         const sessionHash=await hashToken(token);
         // Returning sessions can enter the game without a new login.
-        if (!user.isImpersonation) await dailyHeat(store.sql,user.id);
+        if (!user.isImpersonation) scheduleDailyHeat(store.sql,user.id,sessionHash);
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
         const workshopCrossing = storyWorkshop ? await hasWorkshopCrossing(user, req, srv) : false;
         const storyArrivalAccess = await getArrivalAccess(user);
@@ -1126,7 +1120,8 @@ export async function createGameServer(overrides = {}) {
             sendWsErrorAndClose(ws, "SERVER_BUSY", "Server shutting down.", 1013);
             return;
           }
-          if (msg.protocol !== undefined && Number(msg.protocol) !== PROTOCOL_VERSION) {
+          if (msg.protocol !== undefined &&
+              ((typeof msg.protocol !== "number" && typeof msg.protocol !== "string") || Number(msg.protocol) !== PROTOCOL_VERSION)) {
             ws.data.state = SOCKET_STATE.CLOSING;
             ws.send(encodeMessage({
               type: S2C.ERROR,
@@ -1135,6 +1130,12 @@ export async function createGameServer(overrides = {}) {
               ...(productionRelease ? { serverRelease: productionRelease } : {}),
             }));
             ws.close(1008, "protocol_mismatch");
+            return;
+          }
+
+          if ((msg.regionId != null && typeof msg.regionId !== "string") ||
+              (msg.roomId != null && typeof msg.roomId !== "string")) {
+            sendWsErrorAndClose(ws, "bad_request", "Invalid JSON body.", 1008);
             return;
           }
 
@@ -1160,8 +1161,8 @@ export async function createGameServer(overrides = {}) {
               return;
             }
           } else {
-            const targetRegionId = String(msg.regionId || ws.data.requestedRegionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
-            const preferredRoomId = String(msg.roomId || ws.data.requestedRoomId || "").trim() || null;
+            const targetRegionId = (msg.regionId || ws.data.requestedRegionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
+            const preferredRoomId = (msg.roomId || ws.data.requestedRoomId || "").trim() || null;
             const region = getRegion(targetRegionId);
             if (!region) {
               sendWsErrorAndClose(ws, "UNKNOWN_REGION", `Unknown region '${targetRegionId}'.`, 4003);
@@ -1265,7 +1266,7 @@ export async function createGameServer(overrides = {}) {
                 return;
               }
               if (!res.ok) {
-                sendWsErrorAndClose(ws, res.code, res.message, 1013);
+                sendWsErrorAndClose(ws,res.code,res.message,res.code==="INVALID_TICKET"?4009:1013);
                 return;
               }
               if (res.playtestMissionStarted && missionJumps?.get(user.id) === jump) missionJumps.delete(user.id);
@@ -1312,7 +1313,8 @@ export async function createGameServer(overrides = {}) {
 
         if (ws.data.state !== SOCKET_STATE.ACTIVE || !ws.data.playerId) return;
         const playerId = ws.data.playerId;
-        const targetRoom = roomRegistry.getRoom(ws.data.roomId) || room;
+        const targetRoom = roomRegistry.getRoom(ws.data.roomId);
+        if (sockets.get(playerId)?.ws !== ws || !targetRoom?.players.has(playerId)) return;
 
         if (msg.type === C2S.INPUT) {
           targetRoom.enqueueInput(playerId, msg);
@@ -1349,8 +1351,8 @@ export async function createGameServer(overrides = {}) {
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
-          if (!chatLimiter.check(playerId)) return;
-          const text = String(msg.text ?? "")
+          if (typeof msg.text !== "string" || !chatLimiter.check(playerId)) return;
+          const text = msg.text
             .replace(/[\r\n\t]+/g, " ")
             .trim()
             .slice(0, 140);

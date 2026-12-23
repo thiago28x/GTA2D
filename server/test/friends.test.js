@@ -132,3 +132,43 @@ describe("friends + join friend", () => {
     }
   });
 });
+
+test("friend ticket cannot sample a revoked friend's position after delayed account load",async()=>{
+ const srv=await createGameServer({port:0,databaseUrl:"",liveViceKeyStory:false,trafficCount:0});
+ let targetSocket,joiningSocket;
+ let release;
+ try{
+  const tokenA=await signup(srv,"stale-friend-a@test.dev","StaleFriendA");
+  const tokenB=await signup(srv,"stale-friend-b@test.dev","StaleFriendB");
+  const aId=(await get(srv,"/me",tokenA)).body.user.id;
+  const bId=(await get(srv,"/me",tokenB)).body.user.id;
+  await srv.store.sendFriendRequest(aId,bId);await srv.store.respondFriendRequest(bId,aId,true);
+  const target=await joinGame(srv,tokenA);targetSocket=target.ws;
+  const ticket=(await post(srv,"/friends/join",{userId:aId},tokenB)).body;
+  expect(ticket.status).toBe("admitted");
+  const gate=new Promise(r=>release=r);let entered;const started=new Promise(r=>entered=r);
+  const original=srv.store.loadOrCreatePlayer.bind(srv.store);
+  srv.store.loadOrCreatePlayer=async args=>{
+    if(args.id===bId){entered();await gate;}
+    return original(args);
+  };
+  const params=new URLSearchParams({token:tokenB,ticket:ticket.ticket,roomId:ticket.roomId,regionId:ticket.regionId});
+  const ws=new WebSocket(srv.wsUrl+"?"+params);joiningSocket=ws;
+  const messages=[];
+  ws.addEventListener("message",e=>messages.push(JSON.parse(e.data)));
+  await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
+  ws.send(JSON.stringify({type:"join",protocol:2}));
+  await started;
+  // Simulate durable removal on another process: no local registry
+  // invalidation hook, and the valid ticket has already been consumed.
+  await srv.store.removeFriend(aId,bId);
+  release();
+  const deadline=Date.now()+3000;
+  while(!messages.some(m=>m.type==="error")&&Date.now()<deadline)await Bun.sleep(10);
+  expect(messages.find(m=>m.type==="error")?.code).toBe("INVALID_TICKET");
+  expect(messages.some(m=>m.type==="welcome")).toBe(false);
+  expect(srv.room.players.has(bId)).toBe(false);
+  expect(srv.room.players.has(aId)).toBe(true);
+  expect((await post(srv,"/friends/request",{username:{toString:null}},tokenB)).status).toBe(400);
+ }finally{release?.();try{targetSocket?.close();joiningSocket?.close();}catch{}await srv.stop();}
+},10000);
