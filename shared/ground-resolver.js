@@ -10,6 +10,7 @@ import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
 import { landParts, usesOriginalPadLayout } from "./island-map-schema.js";
 import { bridgeHeight, landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
+import { clearGroundClipCache, createGroundSiteClipper } from "./ground-clip-cache.js";
 import { getSidewalkSpec } from "./road-network.js";
 import { sampleWalkway } from "./island-walks.js";
 import { getHarborAsset } from "./rust-harbor.js";
@@ -830,7 +831,7 @@ function overridesFor(map, options) {
 const cache = new Map();
 const CACHE_LIMIT = 6;
 
-export function clearGroundCache() { cache.clear(); }
+export function clearGroundCache() { cache.clear(); clearGroundClipCache(); }
 
 // Existing regions retain their authored parking and landscaping until opted in.
 export function resolveMapGround(map) {
@@ -978,6 +979,8 @@ function computeGround(map, options, extraSites, overrides, signature) {
   } else if (map?.terrain?.polygon?.length >= 3) {
     buildable = [];
   }
+
+  const clipSiteToBuildable = createGroundSiteClipper(buildable, intersectParts);
 
   // ---- owners and ground requests ----------------------------------------
   const mapEntries = new Map();
@@ -1137,7 +1140,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   const higherAllowed = [];
   for (const surface of surfaces) {
     const override = surface.override;
-    let parts = intersectParts(surface.rect, buildable);
+    let parts = clipSiteToBuildable(surface.rect);
     const baseArea = partsArea(parts);
     const rectArea = surface.fp.w * surface.fp.d;
     if (parts.length && higherAllowed.length) {
@@ -1209,7 +1212,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   for (const owner of owners) {
     if (owner.type !== "building") continue;
     const cap = owner.cap;
-    let parts = intersectParts(boxPart(owner.x, owner.z, cap, cap), buildable);
+    let parts = clipSiteToBuildable(boxPart(owner.x, owner.z, cap, cap));
     if (parts.length) {
       const reach = cap * 2.9 + 0.5;
       const neighbors = queryOwners(owner.x - reach, owner.z - reach, owner.x + reach, owner.z + reach);

@@ -62,3 +62,19 @@ Disposable exact baseline/optimized error-list comparisons: unchanged map, delet
 The ground resolver's full-result cache key omitted `shopMassing`, `roadGen` and supplemental site's shape/provenance inputs. Editing a fish stand's width without moving/scaling its anchor returned the old blocker/lot/driveway geometry; an authored bridge car changed to generated road parking retained the authored bridge exception; supplemental site offset changes could be ignored. Both first scenarios were reproduced against the prior implementation on disposable canonical maps, and no authored map was edited.
 
 Versioned geometry signatures now include the missing actual shape/provenance inputs; ordinary cosmetic color edits of authored models remain outside the geometry key. Reverting a geometry edit still reuses the previous full result (bounded existing cache). 8 targeted tests / 100 assertions include exact cold-rebuild shop width, bridge car reason changes, site offset, undo, and property checks. No geometry algorithm, object placement or graphics quality changed.
+
+## Reuse exact site clipping across genuine object edits
+
+CPU profile of 10 cold Vice Key ground builds attributes ~80% of sampled time to polygon clipping, ~37% to `intersectParts` (2.46 seconds in aggregate). Moving one building still reclipped every unchanged site's capped rectangle/surface against the entire buildable land polygon. A small new internal cache handles just that pure initial intersection. Its outer key is the full serialized resulting buildable polygon once per build, its inner key the exact site rectangle (including -0); road/coastline/margin/shape changes cannot reuse a different clipping input. Values are serialized, so caller edits cannot mutate cached arrays. Failed/empty intersections are retried; oversized geometries bypass; explicit ground cache clear also clears this cache. Neighbour lot clipping, every driveway, fence mask, parking validity, placement/deed validation and geometry rendering still run as before. The cache keeps at most two masks, 512 entries each, and 600,000 characters of keys/values per mask (~2.4MB maximum UTF-16 string payload total plus bounded Map overhead); no unbounded per-drag history.
+
+Disposable baseline-vs-new full ground data graphs match exactly on all ten canonical maps, including owners, lots, patches, fences, parking, diagnostics and Maps. On the three largest fixture sets sequential moves, rotation, resize, road edits, terrain edits and undo also match. Across eight actual object moves per region, warm median full ground build including new key creation:
+
+| Region | Before | After |
+|---|---:|---:|
+| Vice Key | 508.39 ms | 365.99 ms |
+| Mangrove Bay | 147.96 ms | 117.34 ms |
+| Rust Harbor | 1293.45 ms | 1122.81 ms |
+
+For ten local HTTP map saves moving the same shop 2cm per fixture revision, median **548.06→358.30ms** (~35% shorter). Run `bun scripts/benchmark-local-editor-server.mjs --move-building` to measure the real disposable geometry-changing request rather than only the name-only case. Host-dependent CPU/request timing, not browser FPS. Road/coastline changes genuinely change the mask and still pay their clipping costs.
+
+12 focused tests / 134 assertions across cache key/ownership/eviction/large input/failure paths, cold parity after terrain/road/move/undo, prior ground signature bugs, property validation and fresh map admission. No browser, provider calls or writes to user maps.

@@ -14,6 +14,8 @@ try{
  srv.systemMonitor.setOverrideMetrics({rssMb:100,cpuPct:0,eventLoopLagMs:0,maxTickMs:0});
  const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
  const raw=JSON.parse(readFileSync(join(dir,id+".json"),"utf8"));
+ const moving=process.argv.includes("--move-building");
+ const fixtureShop=raw.objects.find(o=>o.id==="west-supplies"), initialX=fixtureShop.pos[0];
  const rebuilds=[],timings=[],inspectMs=[];
  let building=0,inspecting=0;
  const create=srv.roomRegistry.createRoom.bind(srv.roomRegistry);
@@ -22,6 +24,7 @@ try{
  source.inspect=(...args)=>{const t=performance.now();try{return inspect(...args);}finally{inspecting+=performance.now()-t;}};
  for(let i=0;i<12;i++){
   raw.name="Fixture "+i;
+  if(moving)fixtureShop.pos[0]=initialX+i*.02;
   building=inspecting=0;
   const start=performance.now();
   const response=await fetch(srv.url+"/__save-map/"+id,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(raw)});
@@ -29,7 +32,7 @@ try{
   if(!response.ok)throw Error(result);
   if(i>=2){timings.push(performance.now()-start);rebuilds.push(building);inspectMs.push(inspecting);}
  }
- console.log(JSON.stringify({map:id,saveRequestMedianMs:median(timings),roomBuildMedianMs:median(rebuilds),mapInspectMedianMs:median(inspectMs),fileBytes:readFileSync(join(dir,id+".json")).byteLength}));
+ console.log(JSON.stringify({map:id,geometryEdits:moving,saveRequestMedianMs:median(timings),roomBuildMedianMs:median(rebuilds),mapInspectMedianMs:median(inspectMs),fileBytes:readFileSync(join(dir,id+".json")).byteLength}));
  // Measure real process CPU spent by idle local gameplay room timers.
  // No browser is running; this isolates background work, not editor FPS.
  const one=srv.roomRegistry.getRoomEntry(id).room;
