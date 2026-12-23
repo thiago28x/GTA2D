@@ -1549,6 +1549,10 @@ export async function createGameServer(overrides = {}) {
       if (stopping) return;
       stopping = true;
       waifuRoutes.stop();
+      // Server shutdown is not a player forfeiting a match. Freeze/refund
+      // unresolved challenges before transport cleanup marks actors gone.
+      const challengeShutdown=Promise.allSettled([...roomRegistry.rooms.values()]
+        .map(entry=>entry.room.interactions?.stop()));
       clearInterval(heartbeatTimer);
       clearInterval(sessionSweepTimer);
       for (const lws of lobbySockets.values()) {
@@ -1566,9 +1570,10 @@ export async function createGameServer(overrides = {}) {
         await Promise.allSettled([...playerLifecycle.values()]);
       }
       await Promise.allSettled([...endingPlaySessions]);
-      await store.unregisterServerInstance?.(serverInstanceId)?.catch?.(() => {});
+      await challengeShutdown;
       systemMonitor.stop();
       await roomRegistry.stop();
+      await store.unregisterServerInstance?.(serverInstanceId)?.catch?.(() => {});
       server.stop(true);
       await store.close();
     },

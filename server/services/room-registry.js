@@ -163,7 +163,7 @@ export class RoomRegistry {
       if (entry.regionId !== regionId) continue;
       if (entry.mapMtimeMs === latestMtime) continue;
       const busy =
-        entry.room.players.size > 0 ||
+        entry.room.players.size > 0 || entry.room.interactions?.hasPendingWork?.() ||
         this.getActiveTicketsForRoom(roomId, now) > 0 ||
         this.getPendingCountForRoom(roomId) > 0;
       if (!busy) stale.push([roomId, entry]);

@@ -77,7 +77,7 @@ export function checkpointRoom(room) {
   return operation;
 }
 
-export async function checkpointDepartedPlayer(room, player) {
+export async function checkpointDepartedPlayer(room, player, challengeDone) {
   // Capture the final pose before asynchronous settlement. The player is
   // already detached from simulation; the earlier periodic batch still
   // must finish before writing this position.
@@ -87,6 +87,7 @@ export async function checkpointDepartedPlayer(room, player) {
   const missionDone = Promise.resolve().then(() => room.missions?.detach(player));
   const outcomes = await Promise.allSettled([
     missionDone,
+    challengeDone,
     Promise.resolve().then(() => room.npcs?.detach(player)),
     player.finePending,
     player.pickupPending,
@@ -95,7 +96,7 @@ export async function checkpointDepartedPlayer(room, player) {
       // Mission settlement can award job points, cash, stats and a level-up
       // during disconnect. Capture the resulting state, not the prior one.
       // A failure in one persistence domain must not skip the other writes.
-      await Promise.allSettled([missionDone, player.pickupPending]);
+      await Promise.allSettled([missionDone, player.pickupPending, challengeDone]);
       await Promise.all([player.levelUpPending, persistPlayerCrime(room, player)]);
       await flushPlayerStats(room, player);
       if (Object.keys(player.statDeltas ?? {}).length) await flushPlayerStats(room, player);

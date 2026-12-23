@@ -1010,7 +1010,7 @@ export class GameRoom {
     }
     this.companions.detach(player);
     this.police.remove(player);
-    this.interactions?.onPlayerLeave(playerId);
+    const challengeDone=this.interactions?.onPlayerLeave(playerId);
     this.players.delete(playerId);
     this.playersByNetId.delete(player.netId);
     this.grid.remove(playerId);
@@ -1019,7 +1019,7 @@ export class GameRoom {
       other.knownPlayerNetIds.delete(player.netId);
     }
 
-    await checkpointDepartedPlayer(this,player);
+    await checkpointDepartedPlayer(this,player,challengeDone);
     return true;
   }
 
@@ -1370,6 +1370,7 @@ export class GameRoom {
       clearInterval(this._checkpointTimer);
       this._checkpointTimer = null;
     }
+    await this.interactions?.stop();
     if (this._checkpointInFlight) await this._checkpointInFlight;
     await this.checkpointAll();
   }
