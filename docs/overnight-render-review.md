@@ -50,3 +50,19 @@ Every in-editor road drag/rebuild used to remove the road and utility groups wit
 ## Phase 5 — explicit imported-map region guard (fixed)
 
 Coordinated with the data/schema review: canonical imports and every explicit regionId/mapId now must match the actively committed island. Unscoped legacy V1 exports can still be imported into the chosen island. Validation runs before confirmation/apply, and normalized identity is checked a second time. A conflicting alias, cross-island canonical or legacy export, prototype name, and unscoped non-legacy payload all fail before applying. Six editor session tests pass, including actual schema validation with canonical and legacy fixtures; syntax/diff checks clean.
+
+## Phase 6 — exact gameplay-only static collider broad phase (fixed)
+
+Client driving prediction/reconciliation and walking checked the *entire* static world collider array on every substep, although the server already used short spatial queries. New `shared/static-collider-index.js` opts in the immutable gameplay world array only. Mutable editor, server short arrays and other unregistered collections remain linear. 16m cells conservatively expand candidate bounds by up to 4m query radius, rotated player-body reach and platform reach. Oversize/malformed geometry, small collections, and unsupported radii fail back to the previous linear loop. A length change (e.g. boot-time lamp append) rebuilds lazily; same-length mutation explicitly re-registers. Candidate index order equals original array order, and the car's sequential push-out re-queries the new cell at each next index, never skipping later contacts or revisiting earlier ones.
+
+Two focused Node tests: all ten authored normalized maps, 30,000 exact point comparisons and 60,000 trajectory substeps each comparing complete result and state objects (444 colliding steps); a specific overlapping rotated-wing/pole/cell-boundary fixture plus append/invalidation/fallback checks. Five maps had 64+ colliders and actually used the cache, five used original linear fallback. No change to physics constants, server behavior or collision narrow phase. No map writes.
+
+Local CPU-only benchmark, 20,000 mixed near-obstacle and broad points, warm-up and 5 rounds median. Point loop performs one vehicle and one player narrow-phase clear-space query per point (terrain/water bypassed for this benchmark); full step loop executes normal 16ms car physics including terrain. Fixture arrays are from real authored-map static layout, not GPU render collections.
+
+| Map | Colliders | Mean candidates | Build | Point loop linear / indexed | Car step linear / indexed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vice Key | 256 | 5.49 | .55ms | 376.21 / 12.67ms | 1121.97 / 899.00ms |
+| Rust Harbor | 698 | 3.61 | 1.08ms | 1128.27 / 10.44ms | 2299.18 / 1347.39ms |
+| Mangrove Bay | 92 | 2.87 | .12ms | 171.97 / 8.98ms | 1045.88 / 927.62ms |
+
+Reproduce with `node scripts/benchmark-static-colliders.mjs`. Not actual gameplay FPS, GPU, startup or server timing. Narrow-phase order and state are checked independently in `node --test shared/static-collider-index.test.js`.

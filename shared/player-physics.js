@@ -1,3 +1,4 @@
+import { staticColliderCandidates } from "./static-collider-index.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { getYacht } from "./yachts.js";
 import { PLAYER_MODE } from "./protocol.js";
@@ -180,8 +181,9 @@ function tryPlayerMoveTo(
   const isJumpingOverRail = jumpY > 0.25;
   let platformElev = null;
 
-  for (let i = 0; i < colliders.length; i++) {
-    const c = colliders[i];
+  const candidates = staticColliderCandidates(colliders, x, z, radius);
+  for (let i = 0; i < (candidates?.length ?? colliders.length); i++) {
+    const c = colliders[candidates ? candidates[i] : i];
     if (c.platform) {
       const res = evaluatePlatformCollider(x, z, radius, curElev, c, isJumpingOverRail);
       if (res) {

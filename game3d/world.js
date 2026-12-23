@@ -1,3 +1,4 @@
+import { registerStaticColliders } from "../shared/static-collider-index.js";
 import { prepareCityBuildingLod } from "./city-building-lod.js";
 import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
@@ -888,6 +889,9 @@ export function populateIslandWorld(
 
   if (applyMapObjects && cityDetail) prepareCityBuildingLod({ group: root, cullables }, cityDetail);
 
+  // Gameplay geometry is fixed after population; the editor still owns
+  // mutable layout arrays and does not opt into the physics cache.
+  if (applyMapObjects) registerStaticColliders(colliders);
   return {
     group: root,
     colliders,
