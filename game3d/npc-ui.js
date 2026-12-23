@@ -8,9 +8,41 @@ import { waifuText } from "./waifu-copy.js";
 
 const STAGE_LABEL = { stranger: "Stranger", talking: "Talking", friend: "Friend" };
 const DATE_PREFERENCES = { diner: "diner dates", bar: "bar dates" };
-const TALK_PREFERENCES = { day: "talking about her day", joke: "funny stories" };
-const LAST_OUTING = { first_ride: "a ride together", diner_date: "a diner date", bar_date: "a bar date" };
+const TALK_PREFERENCES = { day:"talking about her day",joke:"funny stories",
+  music:"talking about music",food:"talking about food",plans:"making plans together" };
+const LAST_OUTING = { first_ride:"a ride together",diner_date:"a diner date",bar_date:"a bar date",shop_date:"window shopping" };
+const LAST_VENUE = {diner:"Seagrape Diner",bar:"Midnight Bar",donut:"Glazed",gator:"Gator Gal’s",
+  tiki:"Salty Parrot",neon:"Rusty Anchor",fish:"Snapper Jack",surf:"Surf Shop",market:"Corner Market"};
 
+const FAVORITE_FOOD={coffee:"Coffee",beer:"Cold Beer",rum:"Rum Runner",meal:"Meal",
+  donut:"Glazed Donut",shake:"Key Lime Shake",cooler:"Fresh lime cooler"};
+const JOURNAL_ACTIVITY={meal:"Shared a meal",coffee:"Coffee together",sip:"Drinks together",toast:"A shared toast",
+  dance:"Dancing together",browse:"Window shopping"};
+
+function appendJournal(body,companion) {
+  const notes=companion.notes??{}, rows=Array.isArray(companion.journal)?companion.journal:[];
+  const preferences=[
+    ["Favorite order: ",FAVORITE_FOOD[notes.food]],
+    ["Favorite topic: ",TALK_PREFERENCES[notes.pastime]],
+    ["Favorite place: ",LAST_VENUE[notes.spot]],
+  ].filter(([,value])=>value);
+  if(!preferences.length && !rows.length)return;
+  const details=document.createElement("details");
+  details.className="contact-journal";
+  const summary=document.createElement("summary");
+  summary.textContent=t("Date journal");details.append(summary);
+  const list=document.createElement("ul");
+  for(const [label,value] of preferences){
+    const row=document.createElement("li");row.textContent=t(label.trim())+" "+t(value);list.append(row);
+  }
+  for(const entry of rows){
+    if(!entry || !Object.hasOwn(LAST_VENUE,entry.venue) || !Object.hasOwn(JOURNAL_ACTIVITY,entry.activity))continue;
+    const row=document.createElement("li");
+    row.textContent=t(LAST_VENUE[entry.venue])+" · "+t(JOURNAL_ACTIVITY[entry.activity]);
+    list.append(row);
+  }
+  details.append(list);body.append(details);
+}
 function appendCompanionDetails(body, contact) {
   const hearts = Math.max(0, Math.min(5, Math.round(Number(contact.hearts) || 0)));
   const score = document.createElement("span");
@@ -20,7 +52,7 @@ function appendCompanionDetails(body, contact) {
   score.textContent = "\u2665".repeat(hearts) + "\u2661".repeat(5 - hearts);
   const stats = document.createElement("span");
   stats.textContent = t(`Affection ${contact.affection}/100`) + " \u00b7 " + t(`Trust ${contact.trust}/100`);
-  const { favorite, preferred, lastOuting } = contact.companion;
+  const { favorite, preferred, lastOuting,lastVenue } = contact.companion;
   const preferences = [DATE_PREFERENCES[favorite], TALK_PREFERENCES[preferred]].filter(Boolean).map(label => t(label));
   if (preferences.length) {
     const likes = document.createElement("span");
@@ -32,9 +64,11 @@ function appendCompanionDetails(body, contact) {
   if (LAST_OUTING[lastOuting]) {
     const memory = document.createElement("span");
     memory.className = "contact-detail";
-    memory.textContent = t(`Last outing: ${t(LAST_OUTING[lastOuting])}`);
+    memory.textContent = t(`Last outing: ${t(LAST_OUTING[lastOuting])}`)+
+      (lastOuting!=="first_ride" && Object.hasOwn(LAST_VENUE,lastVenue)?" · "+t(LAST_VENUE[lastVenue]):"");
     body.append(memory);
   }
+  appendJournal(body,contact.companion);
 }
 const TILE_COLORS = ["#e85d52", "#2eb8a6", "#f2c144", "#8e63c9", "#4688d9", "#e66ca4", "#3a6e4c"];
 
@@ -104,12 +138,15 @@ export function prettyRole(role) {
 }
 
 export class NpcUI {
-  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, language }) {
+  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, findOnMap, language }) {
     this.contactsList = contactsList;
     this.onStoryClosed = onStoryClosed;
     this.onDialogueOpen = onDialogueOpen;
     this.canText = canText;
     this.openText = openText;
+    this.findOnMap=findOnMap;
+    this.locateLabels=new Map();
+    this.locateFeedback=null;
     this.language = language;
     this.storyOpen = false;
     this.contacts = [];
@@ -200,7 +237,19 @@ export class NpcUI {
     if (storyWasOpen) this.onStoryClosed?.();
   }
 
+  showLocateFeedback(id,text=""){
+    const old=this.locateFeedback;
+    if(old && old.id!==id){
+      const oldLabel=this.locateLabels.get(old.id);
+      if(oldLabel)oldLabel.hidden=true;
+    }
+    this.locateFeedback=text?{id,text}:null;
+    const label=this.locateLabels.get(id);
+    if(label){label.textContent=text?t(text):"";label.hidden=!text;}
+  }
+
   updateContacts(contacts = []) {
+    this.locateLabels.clear();
     this.contacts = contacts;
     if (!this.contactsList) return;
     this.contactsList.replaceChildren();
@@ -235,6 +284,16 @@ export class NpcUI {
       body.append(title, meta);
       if (contact.companion) {
         appendCompanionDetails(body, contact);
+        const actions=document.createElement("div");
+        actions.className="waifu-contact-actions";
+        if(this.findOnMap){
+          const find=document.createElement("button");
+          find.type="button";
+          find.className="waifu-contact-text";
+          find.textContent=t("Find on map");
+          find.onclick=()=>this.findOnMap(contact.id);
+          actions.append(find);
+        }
         if (this.canText?.()) {
           const text = document.createElement("button");
           text.type = "button";
@@ -243,8 +302,17 @@ export class NpcUI {
           text.textContent = waifuText(language,"text");
           meta.textContent=waifuText(language,"waifus");
           text.onclick = () => this.openText?.(contact.id);
-          body.append(text);
+          actions.append(text);
         }
+        body.append(actions);
+        const found=document.createElement("span");
+        found.className="contact-detail";
+        found.setAttribute("role","status");
+        const locate=this.locateFeedback?.id===contact.id?this.locateFeedback.text:"";
+        found.textContent=locate?t(locate):"";
+        found.hidden=!locate;
+        this.locateLabels.set(contact.id,found);
+        body.append(found);
       }
       const detail = document.createElement("span");
       detail.className = "contact-detail";

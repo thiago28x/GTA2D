@@ -195,7 +195,9 @@ export class UserPlayer {
     }
 
     this.npcConfig = normalizeNpcConfig(config);
-    this.npc = buildNpc(this.npcConfig);
+    // The local avatar also sits, holds cups, and plays social clips.
+    // Hinges preserve the neutral limb geometry and ordinary movement.
+    this.npc = buildNpc(this.npcConfig,{articulated:true});
     this._attachWeaponMesh();
     this.npc.setPose(this.animState, this.animPhase, { weapon: this._buildWeaponPoseOpts(false) });
     this.group.add(this.npc.group);

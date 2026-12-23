@@ -24,4 +24,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 
-- None as of snapshot. Claim here before overlapping work; clear when committed.
+- Overnight Waifu polish on isolated feature branch: nine venues, service/emotes, preference journal, partnered dance, Solo reload, two-account isolation and actual player/NPC rig fit verified. Manual gameplay visuals still pending. See docs/overnight-waifu-polish.md. No dev/main update or deploy.

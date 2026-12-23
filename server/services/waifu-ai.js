@@ -1,3 +1,5 @@
+import {personalityForCompanion} from "../../shared/date-social.js";
+
 const TOKEN_LIMIT = 150;
 const MAX_REPLY = 480;
 const MAX_CONTEXT_BYTES = 5600;
@@ -17,7 +19,7 @@ export function openRouterConfig(env = process.env) {
 }
 
 export async function waifuReply(config, {profile,locale,history,message,proactive}, fetchImpl = fetch) {
-  const voice = profile.preferred === "joke" ? "quick-witted and teasing" : "warm, curious, and dryly funny";
+  const voice = personalityForCompanion(profile).voice;
   const system = [
     "Write one short in-character text for Turbo Vice, a fictional video game.",
     "The fictional adult sender is " + profile.name + ", " + voice + ".",

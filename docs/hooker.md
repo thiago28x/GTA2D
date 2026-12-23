@@ -220,7 +220,9 @@ The implementation summary below describes existing outing gameplay. The detaile
 - Small gains come from a completed outing, not from honking or cycling buttons. Store one authoritative completion per outing with ordered writes for that player/contact key so a retry or reconnect cannot double-count or replace newer progress. Cancellation, interruptions, and declined invitations do not erase progress. No offline decay, chores or daily streak.
 - A returning player gets a context line about the last shared activity. Other players' history never affects it. SQL holds finished progress only; in-flight seats and outings stay in the room and are not resumed after reconnect. For the existing solo loopback ([solo.js](../game3d/solo.js)), add a save adapter scoped to the local solo profile to preserve progress across reloads; do not sync solo changes into a live account. Until that adapter is in place, solo progress is session-only.
 
-### 3. Dates inside diners and bars (first release)
+### 3. Dates inside venues
+
+> Current implementation and test coverage: [Overnight companion and date polish](overnight-waifu-polish.md). The original scope below is historical; the newer loop pairs real chairs, adds serving/drink animation and expands to bar, café, diner and free shop activities.
 
 Dates are a short, playable social outing inside an existing interior, not a waypoint that automatically grants affection. Aim for about 30–60 seconds of interaction after arrival, at the player's pace. Ship Seagrape Diner and Midnight Bar first; Salty Parrot and Rusty Anchor can reuse the same bar activity with different anchors and dialogue once checked. Beach/yacht visits are later venue types, not first-release requirements.
 

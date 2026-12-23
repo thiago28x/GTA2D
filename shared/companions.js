@@ -2,35 +2,22 @@ import { evaluateNightWorkerApproach, isNightTime, NIGHT_WORKER_NAMES, NIGHT_WOR
 import { isOnLandOrBridge } from "./island-math.js";
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
+import { personalityForCompanion, personalityId } from "./date-social.js";
 
 export const COMPANION_EVENT = "companion";
 export const COMPANION_REGION = "vice-key-1";
 export const COMPANIONS = Object.freeze({
   "companion:kandy": Object.freeze({
     id: "companion:kandy", regionId: COMPANION_REGION, name: "Kandy", presetId: "diva_noite",
-    anchor: "added-12-house-midnightBar", favorite: "diner", preferred: "day",
+    anchor: "added-12-house-midnightBar", favorite: "diner", preferred: "day", personality:"quiet",
   }),
   "companion:peaches": Object.freeze({
     id: "companion:peaches", regionId: COMPANION_REGION, name: "Peaches", presetId: "modelo_fashion",
-    anchor: "added-2-house-tikiBar", favorite: "bar", preferred: "joke",
+    anchor: "added-2-house-tikiBar", favorite: "bar", preferred: "joke", personality:"carnival",
   }),
 });
 
-export const COMPANION_VENUES = Object.freeze({
-  diner: Object.freeze({
-    key: "diner", name: "Seagrape Diner", doorId: "door:shoreline-diner", type: "diner",
-    items: ["coffee", "meal"],
-    social: { x: -2.4, z: .02, seat: .51, heading: 0 },
-    fallback: {x: -1.56, z: 2.35, heading: .64},
-  }),
-  bar: Object.freeze({
-    key: "bar", name: "Midnight Bar", doorId: "door:added-12-house-midnightBar", type: "bar",
-    items: ["beer", "rum"],
-    social: { x: 0, z: -2.31, seat: .89, heading: Math.PI },
-    fallback: { x: 2.15, z: 2.98, heading: -1.1 },
-    dance: { x: -1.35, z: 2.42, heading: .5 },
-  }),
-});
+export { COMPANION_VENUES } from "./date-venues.js";
 
 // Keep hand-tuned seats for existing cars; these adjust visuals, not eligibility.
 // Coordinates follow rider-config.js: +X forward, +Z right.
@@ -165,11 +152,11 @@ export function companionProfile(key) {
     try { [regionId,anchor,presetId] = encoded.map(decodeURIComponent); }
     catch { return null; }
     if (!isCivilianCompanionPreset(presetId)) return null;
-    const hash = profileHash(key);
-    return {id:key, regionId, anchor, presetId, civilian:true,
+    const hash = profileHash(key),personality=personalityId(hash);
+    return {id:key, regionId, anchor, presetId, civilian:true,personality,
       name:companionName(civilianNames[hash % civilianNames.length],key),
       favorite:(hash >>> 16) % 2 ? "bar" : "diner",
-      preferred:(hash >>> 24) % 2 ? "joke" : "day"};
+      preferred:personalityForCompanion({personality}).topic};
   }
   if (!key.startsWith(streetPrefix)) return null;
   const encoded = key.slice(streetPrefix.length).split(":");
@@ -177,13 +164,13 @@ export function companionProfile(key) {
   let regionId, anchor;
   try { [regionId,anchor] = encoded.map(decodeURIComponent); }
   catch { return null; }
-  const hash = profileHash(key);
+  const hash = profileHash(key),personality=personalityId(hash);
   return {
-    id:key, regionId, anchor,
+    id:key, regionId, anchor, personality,
     name:companionName(streetNames[hash % streetNames.length],key),
     presetId:NIGHT_WORKER_PRESET_IDS[(hash >>> 8) % NIGHT_WORKER_PRESET_IDS.length],
     favorite:(hash >>> 16) % 2 ? "bar" : "diner",
-    preferred:(hash >>> 24) % 2 ? "joke" : "day",
+    preferred:personalityForCompanion({personality}).topic,
   };
 }
 export function companionForSpot(map, sourceId) {

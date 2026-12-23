@@ -7,6 +7,7 @@ import {
 import { encodeMessage, S2C } from "./protocol.js";
 import { companionProfile } from "./companions.js";
 import { npcPersistenceState,loadNpcPersistence,queueNpcPersistence,retryNpcPersistence,detachNpcPersistence } from "./npc-persistence.js";
+import {addCompanionMemory,companionHistory,companionNotes,discoverCompanionNote} from "./companion-journal.js";
 
 function normalizeStoredState(raw) {
   if (!raw || typeof raw.npcId!=="string" || (!getNpc(raw.npcId) && !companionProfile(raw.npcId))) return null;
@@ -93,7 +94,10 @@ export class NpcService {
         stage:stageFor(state),affection:state.affection,trust:state.trust,
         hearts:state.affection > 0 ? Math.max(1,heartsFor(state)) : 0,
         talkCount:state.talkCount,met:true,
-        companion:{ favorite:card.favorite, preferred:card.preferred, lastOuting:state.flags.companionMemory }});
+        companion:{ favorite:card.favorite, preferred:card.preferred, personality:card.personality,
+          lastOuting:state.flags.companionMemory,lastVenue:state.flags.companionLastVenue,
+          notes:companionNotes(card,state.flags),
+          journal:companionHistory(state.flags).map(({venue,activity,at,warm})=>({venue,activity,at,warm})) }});
     }
     contacts.sort((a, b) =>
       Number(b.met) - Number(a.met)
@@ -105,7 +109,9 @@ export class NpcService {
 
   publish(player, extra = {}) {
     if (!player.npcs?.detached) {
-      try { player.sendFn(encodeMessage({type:S2C.NPC_STATE,...this.view(player),...extra})); } catch {}
+      // A socket may close between a durable write and this private update.
+      // It must not abort the room tick or prevent reload from showing the save.
+      try {player.sendFn(encodeMessage({type:S2C.NPC_STATE,...this.view(player),...extra}));} catch {}
     }
   }
 
@@ -161,17 +167,34 @@ export class NpcService {
     });
   }
 
-  recordCompanion(player,profile,outingId,memory,affection,trust) {
+  queueCompanionState(player, profile, state) {
+    this.queueRelationship(player, state);
+    this.publish(player);
+  }
+
+  discoverCompanion(player,profile,topic) {
+    if(!player.npcs?.ready || player.npcs.detached)return null;
+    const before=this.stateFor(player,profile.id);
+    if(before.flags?.companionRide!==true)return null;
+    const flags=discoverCompanionNote(before.flags,topic);
+    if(flags)this.queueCompanionState(player,profile,{...before,flags});
+    return Boolean(flags);
+  }
+
+  recordCompanion(player,profile,outingId,memory,affection,trust,{venue,activity,warm,discovered}={}) {
     if(!player.npcs?.ready || player.npcs.detached) return null;
     const before=this.stateFor(player,profile.id);
-    if(before.flags?.companionLastOuting===outingId) return null;
-    const state={...before, affection:Math.min(100,before.affection+affection),
+    if(before.flags?.companionLastOuting===outingId ||
+      (venue && companionHistory(before.flags).some(entry=>entry.id===outingId)))return null;
+    const at=Date.now();
+    const flags=addCompanionMemory(before.flags,{id:outingId,venue,activity,at,warm,discovered});
+    const state={...before,affection:Math.min(100,before.affection+affection),
       trust:Math.min(100,before.trust+trust),talkCount:before.talkCount+1,
-      flags:{...before.flags,companionRide:true,companionMemory:memory,
-        companionLastOuting:outingId,companionLastAt:Date.now()}};
+      flags:{...flags,companionRide:true,companionMemory:memory,
+        ...(venue ? {companionLastVenue:venue} : {}),
+        companionLastOuting:outingId,companionLastAt:at}};
     state.stage=stageFor(state);
-    this.queueRelationship(player,state);
-    this.publish(player);
+    this.queueCompanionState(player,profile,state,{earned:!before.flags?.companionRide});
     return {affection:state.affection-before.affection,trust:state.trust-before.trust};
   }
 

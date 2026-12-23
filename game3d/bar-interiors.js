@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {BAR_COUNTER_SURFACE_Y} from "../shared/bar-layouts.js";
 import { parrot, anchorBadge } from "../buildings3d/bar-emblems.js";
 import { createSignLettering } from "../buildings3d/world-sign.js";
 import { barFloor } from "./bar-floor.js";
@@ -252,7 +253,7 @@ export function buildBar(type, plan, group) {
         for (let i=-w/2+.1; i<w/2; i += tiki ? .17 : .43) {
           box(i,.61,d/2,.056,.78,.044,tiki?0xefad58:style.trim);
         }
-        box(0,1.13,0,w+.08,.19,d+.15,style.top);
+        box(0,BAR_COUNTER_SURFACE_Y-.095,0,w+.08,.19,d+.15,style.top);
         glow(0,1.015,d/2+.045,w,.055,.05,style.light);
         box(0,1.194,d/2+.077,w,.035,.045,neon?cyan:brass);
         box(0,.29,d/2+.12,w,.055,.065,brass);
@@ -286,6 +287,8 @@ export function buildBar(type, plan, group) {
         disc(0,.067,0,.49,.115,ink);
         disc(0,.39,0,.115,.67,neon?0x92849a:timber);
         disc(0,.25,0,.32,.055,brass);
+        // Slim step ring: shorter stylized rigs rest their toes beneath the counter.
+        disc(0,.59,0,.47,.048,style.trim);
         disc(0,.72,0,w,.085,style.trim);
         disc(0,.808,0,w-.04,.12,style.seat);
         disc(0,.876,0,w-.15,.024,tiki?0xfe7740:neon?0xe75684:0xe27247);

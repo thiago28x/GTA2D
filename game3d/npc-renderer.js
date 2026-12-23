@@ -1,6 +1,7 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
 import { NpcHeartParticles } from "./npc-heart-particles.js";
 import { NpcAtlasCache } from "./npc-atlas-cache.js";
+import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
 import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile, isRooflessCompanionCar } from "../shared/companions.js";
 import { createNameTag } from "./nametag.js";
@@ -131,6 +132,11 @@ export class NpcRenderer {
     this.heartParticles.update(now, dt);
   }
 
+  playCompanionEmote(id,clip,delay=0) {
+    const entry=this.entries.get("town_"+id);
+    if(entry?.articulated)entry.socialEmote=companionEmote(clip,performance.now()/1000,delay);
+  }
+
   sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
     // Small cohorts retain the original path. Once a renderer sees a large
     // population, retain its bounded cache across smaller interest windows.
@@ -255,7 +261,9 @@ export class NpcRenderer {
         } else {
           entry.built.group.position.set(npc.x, floor + 0.04, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
-          if (entry.dance) {
+          if (npc.companionBusy && npc.pose!=="walk" && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
+            // The emote is private, transient and never overrides locomotion or a fall.
+          } else if (entry.dance) {
             entry.built.setPose("idle",npc.animPhase);
             applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
           } else {
