@@ -421,6 +421,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       lamp.traverse((m) => { if (m.isMesh) m.castShadow = true; });
       lamp.userData.roadId = road.id;
       lamp.userData.gradeUpright = true;
+      lamp.userData.ownsRoadLampMaterials = true;
       group.add(lamp);
     };
     const placeTree = (ax, az) => {
@@ -588,8 +589,10 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   }
 
   const planterBatches = new Map();
+  let disposed = false;
   const roadById = new Map(sampledRoads.map(entry => [entry.id, entry]));
   function setPlanterDensity(id, density) {
+    if (disposed) return false;
     const entry = roadById.get(id);
     if (!entry) return false;
     const prev = planterBatches.get(id);
@@ -650,7 +653,35 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     }
   }
 
-  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters };
+  // Own the generated road/utility meshes, not globally cached foliage/wire
+  // geometry, shared materials, or the planter variant meshes.
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    disposePlanters();
+    const geometries = new Set();
+    const lampMaterials = new Set();
+    function collect(obj, lamp = false) {
+      if (obj.name === "RoadMedianTree") return;
+      lamp ||= obj.userData.ownsRoadLampMaterials === true;
+      if (obj.isMesh) {
+        if (obj.geometry && obj.geometry !== SHARED_WIRE_GEO) geometries.add(obj.geometry);
+        if (lamp) {
+          for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+            if (mat) lampMaterials.add(mat);
+          }
+        }
+      }
+      for (const child of obj.children) collect(child, lamp);
+    }
+    collect(roadGroup);
+    collect(poleGroup);
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of lampMaterials) material.dispose();
+    roadGroup.removeFromParent();
+    poleGroup.removeFromParent();
+  }
+  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters, dispose };
 }
 
 /**
@@ -1164,9 +1195,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   root.add(poleGroup);
 
   function rebuildRoads(nextMap) {
-    roadLayers.disposePlanters();
-    root.remove(roadGroup);
-    root.remove(poleGroup);
+    roadLayers.dispose();
     poleColliders.length = 0;
     for (let i = cullables.length - 1; i >= 0; i--) {
       if (cullables[i].tier === "pole" || cullables[i].tier === "wire") {
@@ -1318,6 +1347,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     rebuildWalkways,
     setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
     disposeRoadPlanters() { roadLayers.disposePlanters(); },
+    disposeRoadLayers() { roadLayers.dispose(); },
     paintBeachStroke(stroke) {
       if (stroke.shape === "polygon") beachSurface.drawPolygon(stroke);
       else for (let i = 0; i < stroke.points.length; i += 2) beachSurface.drawSegment(stroke, i);
