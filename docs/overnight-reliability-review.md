@@ -267,3 +267,9 @@ a transform rather than changing layout width every frame.
 
 - Independent renderer/editor, server/persistence, entry/data and NPC collider changes are merged with their original branch commits as second parents, only on `overnight/reliability-performance`. Details and benchmarks remain in their separate review notes. NPC immutability uses the exact same collider helper as gameplay, preserving ordered pushes.
 - In a disposable merge of the initial integrated checkpoint and the separately published Waifu feature, both authored diner and real multiplayer visits, solo reload, contact discovery and companion emotes remained compatible. The feature branch itself was not merged into this review branch. Rehearse the final heads again before any deployment.
+
+### 20. Map Editor drafts cannot retarget a different island
+
+- The browser draft fallback used the selected island only as a fallback for normalization. An older draft stored under the wrong key but naming a different valid island could therefore be restored into this editor, then serialized with the active island's ID. The draft store now checks explicit region claims first, preserves old aliases for their real island, and does not replace or discard foreign/unreadable bytes. The current island can write to a separate recovery slot if its old primary slot is unsafe.
+- With blocked storage, the auto-save preference no longer stops editor initialization; manual Save File remains available. The explicit Reload action retains its existing meaning of discarding the current island's compatible local draft only.
+- 13 map/editor checks / 84 assertions including local loopback bad-file recovery and isolated browser-storage stand-ins. Both inline editor scripts parse. No browser, no authored map changes.

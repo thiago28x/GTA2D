@@ -1346,6 +1346,7 @@ import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furnitu
 import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
+import { createEditorDraftStore, editorMapAlias } from "./game3d/editor-drafts.js";
 import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
 import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
 
@@ -1461,16 +1462,13 @@ const LEGACY_MAP_IDS = {
 let activeMapId = MAPS[0].id;
 const mapSession = new EditorMapSession();
 
-function mapAutosaveKey(mapId) {
-  return `${AUTOSAVE_KEY}.${mapId}`;
-}
+const editorDrafts = createEditorDraftStore({
+  namespace: AUTOSAVE_KEY, legacyNamespace: LEGACY_AUTOSAVE_KEY, aliases: LEGACY_MAP_IDS,
+  autoSavePreference: "turboHeatMapEditor.autoSave",
+});
 
 function cameraAutosaveKey(mapId) {
   return `${AUTOSAVE_KEY}.camera.${mapId}`;
-}
-
-function legacyAutosaveKey(mapId) {
-  return mapId === MAPS[0].id ? LEGACY_AUTOSAVE_KEY : `${LEGACY_AUTOSAVE_KEY}.${mapId}`;
 }
 
 // ---------- renderer & scene ----------
@@ -2188,33 +2186,6 @@ function setDirty(flag) {
 let autoSaveTimer = null;
 const AUTO_SAVE_DELAY_MS = 2500;
 
-function readStoredDraft(mapId) {
-  let draft = null;
-  try {
-    draft = JSON.parse(localStorage.getItem(mapAutosaveKey(mapId)) || "null");
-    if (!draft) {
-      draft = JSON.parse(localStorage.getItem(legacyAutosaveKey(mapId)) || "null");
-    }
-    if (!draft) {
-      const legacyMapId = Object.entries(LEGACY_MAP_IDS)
-        .find(([legacyId, currentId]) => legacyId !== "main" && currentId === mapId)?.[0];
-      if (legacyMapId) {
-        draft = JSON.parse(localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.${legacyMapId}`) || "null");
-      }
-    }
-  } catch {
-    draft = null;
-  }
-  return draft && Array.isArray(draft.objects) ? normalizeIslandMap(draft, mapId) : null;
-}
-
-function clearStoredDraft(mapId) {
-  try {
-    localStorage.removeItem(mapAutosaveKey(mapId));
-    localStorage.removeItem(legacyAutosaveKey(mapId));
-  } catch {}
-}
-
 async function loadMapForRegion(mapId) {
   closeModelScale();
   clearTimeout(autoSaveTimer);
@@ -2235,7 +2206,7 @@ async function loadMapForRegion(mapId) {
       const mapName = REGIONS_BY_ID[mapId]?.name;
       document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
       const fileJson = JSON.stringify(serializeState());
-      const draft = readStoredDraft(mapId);
+      const draft = editorDrafts.read(mapId);
       pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
       $("btnRestoreDraft").hidden = !pendingDraft;
       setDirty(false);
@@ -2339,7 +2310,7 @@ function updateHistoryButtons() {
 }
 function autosave(json) {
   try {
-    localStorage.setItem(mapAutosaveKey(activeMapId), json);
+    editorDrafts.write(activeMapId, json);
     showMapSaveState($("chkAutoSave").checked ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
   } catch {
     showMapSaveState("Draft unavailable · Save File to apply", "#fca5a5");
@@ -8530,7 +8501,7 @@ playMapButton.addEventListener("click", async () => {
   }
 });
 $("btnSaveProject").addEventListener("click", () => saveToServer());
-$("chkAutoSave").checked = !readOnlyMapPreview && localStorage.getItem("turboHeatMapEditor.autoSave") !== "0";
+$("chkAutoSave").checked = !readOnlyMapPreview && editorDrafts.autoSaveEnabled();
 if (readOnlyMapPreview) {
   $("btnSaveProject").disabled = true;
   $("chkAutoSave").disabled = true;
@@ -8538,7 +8509,7 @@ if (readOnlyMapPreview) {
   $("btnSaveProject").title = "Save map edits in the original editor.";
 }
 $("chkAutoSave").addEventListener("change", (e) => {
-  try { localStorage.setItem("turboHeatMapEditor.autoSave", e.currentTarget.checked ? "1" : "0"); } catch {}
+  editorDrafts.setAutoSaveEnabled(e.currentTarget.checked);
   if (e.currentTarget.checked && hasUnsavedChanges) setDirty(true);
   else {
     clearTimeout(autoSaveTimer);
@@ -8591,7 +8562,7 @@ async function saveToServer({ auto = false } = {}) {
       setStatus("Earlier map changes saved. Newer edits are still pending.");
       return;
     }
-    clearStoredDraft(activeMapId);
+    editorDrafts.clear(activeMapId);
     pendingDraft = null;
     $("btnRestoreDraft").hidden = true;
     setDirty(false);
@@ -8646,7 +8617,7 @@ $("btnReloadFile").addEventListener("click", async () => {
   const result = await loadMapForRegion(mapId);
   if (!result) return;
   const { applied } = result;
-  clearStoredDraft(mapId);
+  editorDrafts.clear(mapId);
   pendingDraft = null;
   $("btnRestoreDraft").hidden = true;
   history = [];
@@ -8660,7 +8631,7 @@ $("btnReset").addEventListener("click", () => {
   const base = createDefaultIslandMap(activeMapId);
   if (!confirmMissionDeletion(buildingsRemovedBy(base), "Reset this map to its base layout")) return;
   applyState(base);
-  clearStoredDraft(activeMapId);
+  editorDrafts.clear(activeMapId);
   pendingDraft = null;
   $("btnRestoreDraft").hidden = true;
   pushHistory();
@@ -9026,8 +8997,8 @@ canvas.addEventListener("lostpointercapture", () => {
 // ---------- boot: restore active map, load from file/draft, render loop ----------
 try {
   const savedMapId = localStorage.getItem(ACTIVE_MAP_KEY) || localStorage.getItem(`${LEGACY_AUTOSAVE_KEY}.activeMap`);
-  const resolvedMapId = LEGACY_MAP_IDS[savedMapId] || savedMapId;
-  if (REGIONS_BY_ID[resolvedMapId]) activeMapId = resolvedMapId;
+  const resolvedMapId = editorMapAlias(savedMapId, LEGACY_MAP_IDS);
+  if (Object.hasOwn(REGIONS_BY_ID, resolvedMapId)) activeMapId = resolvedMapId;
 } catch {}
 $("selMap").value = activeMapId;
 restoreCameraPosition(activeMapId);

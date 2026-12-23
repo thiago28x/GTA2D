@@ -1,0 +1,79 @@
+import { normalizeIslandMap } from "../shared/island-map-schema.js";
+
+function usableStorage() {
+  try { return globalThis.localStorage; } catch { return null; }
+}
+
+export function editorMapAlias(value, aliases) {
+  return typeof value === "string" && Object.hasOwn(aliases, value) ? aliases[value] : value;
+}
+
+function parseDraft(text, mapId, aliases) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { return null; }
+  if (!raw || !Array.isArray(raw.objects)) return null;
+  for (const key of ["regionId", "mapId"]) {
+    if (Object.hasOwn(raw,key) && editorMapAlias(raw[key], aliases) !== mapId) return null;
+  }
+  return raw;
+}
+
+export function createEditorDraftStore({
+  storage = usableStorage(), namespace, legacyNamespace, aliases, autoSavePreference,
+}) {
+  const primary = mapId => namespace + "." + mapId;
+  const recovery = mapId => namespace + ".recovery." + mapId;
+  const keys = mapId => {
+    const old = aliases.main === mapId ? legacyNamespace : legacyNamespace + "." + mapId;
+    const ids = Object.entries(aliases).filter(([alias, id]) => id === mapId && alias !== "main")
+      .map(([alias]) => legacyNamespace + "." + alias);
+    return [primary(mapId), recovery(mapId), old, ...ids];
+  };
+  // One recent validated string avoids decoding the same prior autosave on
+  // every drag; it is still compared against current storage content.
+  let lastWrite = null;
+  return {
+    read(mapId) {
+      try {
+        for (const key of keys(mapId)) {
+          const raw = parseDraft(storage?.getItem(key), mapId, aliases);
+          if (!raw) continue;
+          // An unscoped old snapshot is anchored by the recovery key; an
+          // explicitly different island never reaches normalization.
+          const draft = normalizeIslandMap({ ...raw, regionId:mapId }, mapId);
+          if (draft.regionId === mapId) return draft;
+        }
+      } catch { /* blocked local storage cannot block the editor */ }
+      return null;
+    },
+    write(mapId, json) {
+      if (!storage) throw new Error("Browser draft storage unavailable.");
+      if (!parseDraft(json, mapId, aliases)) throw new Error("Draft does not match the current island.");
+      for (const key of [primary(mapId), recovery(mapId)]) {
+        const previous = storage.getItem(key);
+        const known = lastWrite?.key === key && lastWrite.json === previous && lastWrite.mapId === mapId;
+        if (previous !== null && !known && !parseDraft(previous, mapId, aliases)) continue;
+        storage.setItem(key, json);
+        lastWrite = { key, mapId, json };
+        return;
+      }
+      // Do not overwrite an older unreadable or wrong-island artifact.
+      throw new Error("Browser draft storage contains an unrelated draft.");
+    },
+    clear(mapId) {
+      if (lastWrite?.mapId === mapId) lastWrite = null;
+      try {
+        for (const key of keys(mapId)) {
+          if (parseDraft(storage?.getItem(key), mapId, aliases)) storage.removeItem(key);
+        }
+      } catch { /* canonical Save File was already acknowledged */ }
+    },
+    autoSaveEnabled() {
+      try { return Boolean(storage) && storage.getItem(autoSavePreference) !== "0"; }
+      catch { return false; }
+    },
+    setAutoSaveEnabled(value) {
+      try { storage?.setItem(autoSavePreference, value ? "1" : "0"); } catch {}
+    },
+  };
+}
