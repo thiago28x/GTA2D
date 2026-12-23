@@ -373,3 +373,10 @@ body[data-editor-mode="population"] #topbar .tb-row { justify-content:flex-start
 #pedPanel { top:var(--pop-panel-top,118px); max-height:calc(100vh - var(--pop-panel-top,118px) - 28px); width:min(350px,calc(100vw - 16px)); }
 #pedPanel label:has(#popPreset) { flex-direction:column; align-items:stretch; }
 #pedPanel label #popPreset { width:100%; flex:auto; }
+#trafficPanel .traffic-tabs {display:flex;gap:5px;}
+#trafficPanel .traffic-tabs button {flex:1;min-width:0;padding:7px 4px;font-size:11px;}
+#trafficPanel .traffic-tabs button.active {color:#83dfee;border-color:#64b9d0;background:#21424b;}
+#trafficPanel .traffic-flow-fields {display:grid;gap:9px;}
+#trafficPanel #pedRoadStats {color:#a4eac7;}
+#trafficPanel #pedRoad {max-width:100%;}
+body[data-editor-mode="population"] #trafficPanel {left:auto;right:8px;bottom:48px;}
