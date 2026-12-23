@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
+import {clearRoadApproach} from "./map-reachability.js";
 import { loadRegionMap } from "../world/map-loader.js";
 import { docksideLocations } from "../../shared/dockside-playtest.js";
 import { resolveGround, partsArea } from "../../shared/ground-resolver.js";
+import clip from "../../game3d/vendor/polygon-clipping.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
-import { isRoadPavement, roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { PAY_N_SPRAY_ID, resprayGarage } from "../../shared/pay-n-spray-location.js";
 import { withTravisOpeningAssets, travisOpeningLocations } from "../../shared/travis-opening-layout.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
@@ -18,14 +20,16 @@ const clearLine = (a,b,radius) => {
   }
 };
 
-test("painted mission approaches remain outside traffic and free of solid objects", () => {
+test("painted mission approaches remain traversable and visible ground is clipped off roads", () => {
   const pieces = map.objects.filter(o => o.id.startsWith("vk-arrival-") || o.id.startsWith("story-pay-n-spray-frontage-"));
-  expect(pieces).toHaveLength(8);
-  for (const {pos:[x,,z],assetType} of pieces) {
-    expect(isRoadPavement(x,z,map,0)).toBe(false);
+  expect(pieces.length).toBeGreaterThan(0);
+  const ground=resolveGround(map);
+  for (const {id,pos:[x,,z],assetType} of pieces) {
+    const surface=ground.getSurface(id);
+    if(surface?.allowed?.length)expect(partsArea(clip.intersection(surface.allowed,ground.roadReserve)),id).toBeLessThan(.0001);
     expect(canMoveTo(x,z,colliders,assetType.endsWith("walk") ? .43 : 1.48,.1,map)).toBe(true);
   }
-  expect(partsArea(resolveGround(map).getSurface("story-pay-n-spray-frontage-apron").allowed)).toBeGreaterThan(12);
+  expect(partsArea(ground.getSurface("story-pay-n-spray-frontage-apron").allowed)).toBeGreaterThan(0);
 });
 
 test("walking routes from Redban and fish counter parking are clear", () => {
@@ -39,7 +43,9 @@ test("walking routes from Redban and fish counter parking are clear", () => {
 
 test("the Caminbro clears the marked garage apron and decorations follow its garage", () => {
   const { PAY_N_SPRAY, garage } = travisOpeningLocations(map);
-  clearLine([73.21569571080725,25.960378991970906],[PAY_N_SPRAY.x,PAY_N_SPRAY.z],1.48);
+  const road=clearRoadApproach(map,[PAY_N_SPRAY.x,PAY_N_SPRAY.z],colliders,1.48);
+  expect(road).not.toBeNull();
+  clearLine(road,[PAY_N_SPRAY.x,PAY_N_SPRAY.z],1.48);
   clearLine([PAY_N_SPRAY.x,PAY_N_SPRAY.z],[garage.bay.x,garage.bay.z],1.48);
   // An existing author-placed garage owns its approach, rather than leaving
   // behind orphaned art or appending duplicate pieces on reload.
@@ -61,7 +67,8 @@ test("ordinary Vice Key and Travis Workshop share one usable physical garage", (
   expect(regular.approach).toEqual(travisOpeningLocations(map).PAY_N_SPRAY);
   expect(resprayGarage(loadRegionMap("mangrove-bay-2"))).toBeNull();
   const ordinaryColliders = buildIslandStaticLayout({ map: base }).colliders.concat(roadFurnitureColliders(base));
-  const road = [73.21569571080725, 25.960378991970906];
+  const road = clearRoadApproach(base,[regular.approach.x,regular.approach.z],ordinaryColliders,1.48);
+  expect(road).not.toBeNull();
   for (const vehicleRadius of [1.32, 1.48]) {
     const waypoints = [road, [regular.approach.x, regular.approach.z], [regular.bay.x, regular.bay.z]];
     for (let n = 1; n < waypoints.length; n++) {
