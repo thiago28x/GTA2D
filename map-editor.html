@@ -1524,6 +1524,7 @@ addEventListener("pagehide", e => {
   terrainPreview.dispose();
   roadPreview.dispose();
   motionPreview.dispose();
+  diagnostics?.dispose();
 });
 let needsRender = true;
 let editorFrames = null;
@@ -1648,6 +1649,15 @@ function applyRendererQuality(options) {
 applyRendererQuality(editorPerformance.state(null, false));
 
 const editorLocale = currentLanguage();
+const captureEditorPerformance = new URLSearchParams(location.search).get("editorPerf") === "1";
+let diagnostics = null;
+if (captureEditorPerformance) {
+  // Do not load the capture code in the ordinary editor graph.
+  void import("./game3d/editor-performance-diagnostics.js").then(({ createEditorPerformanceDiagnostics }) => {
+    diagnostics = createEditorPerformanceDiagnostics({ enabled: true, language: editorLocale });
+    requestEditorDraw();
+  }).catch(error => console.warn("[editor diagnostics]", error));
+}
 const graphicsDialog = $("graphicsDialog");
 const editorLayerControls = new Map();
 for (const layer of editorPerformance.layers()) {
@@ -2348,6 +2358,7 @@ async function loadMapForRegion(mapId) {
   brushInput.finish();
   clearTimeout(autoSaveTimer);
   if (mapSession.loadedMapId && hasUnsavedChanges) autosave(JSON.stringify(serializeState()));
+  diagnostics?.idle("loading");
   showMapSaveState("Loading selected map…");
   const previousMapId = activeMapId;
   if (mapSession.loadedMapId) flushCameraSave();
@@ -9036,7 +9047,11 @@ canvas.addEventListener("pointermove", () => {
 }, true);
 canvas.addEventListener("pointerleave", () => { requestEditorDraw(); });
 
-editorFrames = new EditorFrameScheduler({ step: frame });
+editorFrames = new EditorFrameScheduler({
+  step: captureEditorPerformance
+    ? (now, dt) => diagnostics ? diagnostics.frame(now, () => frame(now, dt)) : frame(now, dt)
+    : frame,
+});
 let idleMeterTimer = null;
 function armIdleMeter() {
   if (idleMeterTimer !== null || document.hidden) return;
@@ -9049,6 +9064,7 @@ function armIdleMeter() {
     }
     fpsMeterEl.textContent = "Idle · " + view.renderer.info.render.calls + " calls last draw";
     fpsMeterEl.className = "";
+    diagnostics?.idle();
   }, Math.max(1, 250 - (performance.now() - lastDrawAt)));
 }
 document.addEventListener("visibilitychange", () => {
@@ -9058,6 +9074,7 @@ document.addEventListener("visibilitychange", () => {
     cancelEditorDrag();
     brushInput.finish();
     editorFrames.suspend();
+    diagnostics?.idle("hidden");
     if (idleMeterTimer !== null) clearTimeout(idleMeterTimer);
     idleMeterTimer = null;
   } else {
@@ -9066,6 +9083,18 @@ document.addEventListener("visibilitychange", () => {
     requestEditorDraw();
   }
 });
+function editorDiagnosticState(options, active) {
+  diagnostics.state({
+    regionId: activeMapId, mode: editorMode, preset: editorPerformance.preset, active, options,
+    gesture: roadEditor.draggingNode ? "road-node" : terrainEditor.dragging ? "coastline"
+      : modelScaleDrag ? "model-scale" : parkingMove?.isDragging ? "parking"
+        : poleEditor.dragging ? "pole" : fenceEditor.dragging ? "fence" : propDrag ? "prop"
+          : stroke ? "terrain-brush" : foliageStroke ? "foliage-brush" : beachPropStroke ? "beach-brush"
+            : zoneStroke ? "district-brush" : drag && !isCameraDrag() ? drag.mode
+              : keyboardRotation ? "keyboard-rotation" : active && (isCameraDrag() || isKeyboardPanning() || performance.now() < wheelPreviewUntil)
+                ? "camera" : active && (traffic.running || pedPreview.active) ? "simulation" : active ? "settling" : "",
+  });
+}
 function frame(now, dt) {
   if (mapSession.loading || !mapSession.loadedMapId) return;
 
@@ -9124,6 +9153,7 @@ function frame(now, dt) {
     drawTerrainOverlay();
   }
   if (stroke && !stroke.sculpt && !camChanged) {
+    if (diagnostics) editorDiagnosticState(editorPerformance.state(editorMode, true), true);
     needsRender = false;
     return { continuous: Boolean(brushInput.pending || isKeyboardPanning() || keyboardRotation) };
   }
@@ -9148,6 +9178,7 @@ function frame(now, dt) {
   pedPreview.setPreviewPaused(!options.pedestrians);
   const runTraffic = options.traffic && traffic.running;
   const runPedestrians = options.pedestrians && pedPreview.active;
+  if (diagnostics) editorDiagnosticState(options, moving || runTraffic || runPedestrians);
   traffic.update(dt, { runFleet: options.traffic, showFlow: options.flow });
   if (runPedestrians) pedPreview.update(dt, runTraffic ? traffic.fleet : null);
   flowWarnings.update(options.flow && traffic.showFlow ? traffic.diagnostics : null, traffic.map, view.camera, camChanged);
@@ -9181,6 +9212,7 @@ function frame(now, dt) {
     if (editorMode === "fences") fenceEditor.render();
     updateSelectionBounds("changed"); // foundation grading can move the building after input
     const drawStart = performance.now();
+    diagnostics?.beginDraw(drawStart);
     view.renderer.info.reset();
     applyRendererQuality(options);
     view.outlineStrength = !options.outlines || options.fast && moving || cam.halfH > 45 ? 0 : 0.78;
@@ -9203,7 +9235,9 @@ function frame(now, dt) {
       const liveRoad = Boolean(roadEditor.draggingNode);
       const keptRoads = !liveRoad && editorMode === "roads"
         ? new Set([roadEditor.selectedRoadId, ...roadEditor.selectedNodes.keys()].filter(Boolean)) : undefined;
-      const render = () => view.render({ skipShadowUpdate: skipShadows, nativeSigns: options.signs });
+      const render = () => view.render({
+        skipShadowUpdate: skipShadows, nativeSigns: options.signs, observePass: diagnostics?.pass,
+      });
       const drawLand = () => terrainPreview.render(island, terrainPreviewMap(), render, {
         // Terrain brushes show real, authored material/height feedback.
         enabled: previewTerrain, live: liveTerrain, outlineOnly: options.fast && liveTerrain,
@@ -9225,6 +9259,7 @@ function frame(now, dt) {
     brushObjectsChanged = false;
     needsRender = false;
     lastDrawAt = performance.now();
+    diagnostics?.endDraw(lastDrawAt, view.renderer.info.render);
     lastDrawMs = lastDrawAt - drawStart;
     fpsFrames++;
     armIdleMeter();

@@ -788,7 +788,7 @@ export class PixelGameRenderer {
     this._shadowNeedsUpdate = true;
   }
 
-  render({ skipShadowUpdate = false, nativeSigns = true } = {}) {
+  render({ skipShadowUpdate = false, nativeSigns = true, observePass } = {}) {
     this.postUniforms.uInteriorMode.value = this.interiorCamera ? 1.0 : 0.0;
     if (this.postUniforms.uUseCoastalHaze.value && this.camera.isPerspectiveCamera && !this.interiorCamera) {
       this._updateCoastalHazeRays();
@@ -804,6 +804,7 @@ export class PixelGameRenderer {
     }
     this.renderer.setRenderTarget(this.targets.colorTarget);
     this.renderer.render(this.scene, this.camera);
+    observePass?.("color", this.renderer.info.render);
 
     // Near keeps the silhouette ink from the color pass's depth texture.
     const normalEdges = this.normalOutlines && this.outlineStrength > 0.001 && (!this.depthOnly || this.mode === "overview");
@@ -827,15 +828,18 @@ export class PixelGameRenderer {
       this.scene.matrixWorldAutoUpdate = true;
       this.scene.overrideMaterial = null;
       camera.layers.enable(1);
+      observePass?.("normal", this.renderer.info.render);
     }
 
     this.scene.background = worldBackground;
 
     this.renderer.setRenderTarget(this.targets.postTarget);
     this.renderer.render(this.postScene, this.postCamera);
+    observePass?.("post", this.renderer.info.render);
     if (this.targets.postTarget) {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.copyScene, this.postCamera);
+      observePass?.("copy", this.renderer.info.render);
     }
 
     if (!nativeSigns) return;
@@ -861,5 +865,6 @@ export class PixelGameRenderer {
       this.scene.background = background;
       this.camera.layers.mask = previousLayerMask;
     }
+    observePass?.("nativeSigns", this.renderer.info.render);
   }
 }
