@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createStore } from "../db/store.js";
 import { beachRoutes } from "../../shared/beach-routes.js";
-import { createBeachCollectibles, BEACH_ROTATION_MS, MAX_BEACH_FINDS } from "../../shared/beach-collectibles.js";
+import { beachCrabMotion } from "../../shared/beach-crab-motion.js";
+import { createBeachCollectibles, BEACH_ROTATION_MS, BEACH_REFILL_RETRY_MS, BEACH_PROTECTION_RADIUS, MAX_BEACH_FINDS } from "../../shared/beach-collectibles.js";
 import { handleCollectingClaim } from "../../shared/room-collecting-pickups.js";
 import { onCustomLand } from "../../shared/island-math.js";
 import { PLAYER_MODE } from "../../shared/protocol.js";
@@ -29,6 +30,17 @@ test("crabs populate sandy, unobstructed coast; every wave rotates with bounded 
     expect(Math.abs(drop.x)).toBeGreaterThan(5.5);
     expect(Object.values(COLLECTING_ITEMS[drop.itemId].labels).every(Boolean)).toBe(true);
   }
+  // Same deterministic path on client/server: moving and stationary phases,
+  // safe sand throughout an entire cycle, even around the obstacle.
+  const crab = initial[0];
+  const poses = Array.from({length: 70}, (_, i) => beachCrabMotion(crab, i * 150));
+  expect(poses.some(p => p.gait > .9)).toBe(true);
+  expect(poses.some(p => p.gait === 0)).toBe(true);
+  expect(Math.max(...poses.map(p => Math.hypot(p.x-crab.x,p.z-crab.z)))).toBeGreaterThan(.4);
+  for (const p of poses) {
+    expect(onCustomLand(p.x,p.z,1,map.terrain)).toBe(true);
+    expect(Math.abs(p.x)).toBeGreaterThan(5.5);
+  }
   expect(stock.advance(BEACH_ROTATION_MS - 1)).toBe(false);
   expect(stock.advance(BEACH_ROTATION_MS)).toBe(true);
   expect(stock.snapshot().every(drop => !initial.some(previous => previous.id === drop.id))).toBe(true);
@@ -39,7 +51,7 @@ test("crab claims share the real bag transaction, only one winner and full bag d
   const store = createStore();
   await store.init();
   const beachFinds = createBeachCollectibles(beachRoutes(map, colliders, { minFrontage: 3 }), () => 0.4);
-  const [first, second] = beachFinds.snapshot();
+  const [first, second] = beachFinds.snapshot().map(drop => ({...drop, ...beachCrabMotion(drop,0)}));
   const players = new Map();
   for (const id of ["a", "b"]) {
     await store.loadOrCreatePlayer({ id, username: id, spawn: { x: first.x, z: first.z, heading: 0 } });
@@ -62,4 +74,33 @@ test("crab claims share the real bag transaction, only one winner and full bag d
   expect(beachFinds.snapshot().some(drop => drop.id === second.id)).toBe(true);
   Object.assign(b,{x:second.x,z:second.z});
   expect((await handleCollectingClaim(room,b,second.id)).ok).toBe(true);
+});
+test("observed crabs survive rotations and refill stays away from every outdoor player", () => {
+  const routes = beachRoutes(map, colliders, { minFrontage: 3 });
+  const stock = createBeachCollectibles(routes, () => .4);
+  const initial = stock.snapshot();
+  const watchers = [initial[0], initial.at(-1)].map(({x,z}) => ({x,z}));
+  const near = drop => watchers.some(p => Math.hypot(p.x-drop.x,p.z-drop.z) <= BEACH_PROTECTION_RADIUS);
+  const observed = initial.filter(near);
+  stock.advance(BEACH_ROTATION_MS, watchers);
+  const next = stock.snapshot();
+  expect(observed.every(drop => next.some(item => item.id === drop.id))).toBe(true);
+  expect(next.filter(item => !initial.some(drop => drop.id === item.id)).every(item => !near(item))).toBe(true);
+
+  const target = observed[0];
+  const at = BEACH_ROTATION_MS + 500;
+  const position = beachCrabMotion(target, at);
+  const reserved = stock.reserve(target.id, position, at);
+  expect(reserved?.id).toBe(target.id);
+  stock.finish(reserved, true);
+  stock.advance(BEACH_ROTATION_MS + BEACH_REFILL_RETRY_MS, watchers);
+  expect(stock.snapshot().some(item => item.id === target.id)).toBe(false);
+  expect(stock.snapshot().filter(item => !next.some(drop => drop.id === item.id)).every(item => !near(item))).toBe(true);
+
+  // Interior occupants cannot see the coast; once all watchers are indoors,
+  // the deferred refill can finish without any outdoor observer seeing it.
+  stock.advance(BEACH_ROTATION_MS + 2 * BEACH_REFILL_RETRY_MS, watchers.map(p => ({...p, interior: {}})));
+  const refilled = stock.snapshot();
+  expect(refilled).toHaveLength(initial.length);
+  expect(refilled.every(item => !initial.some(drop => drop.id === item.id))).toBe(true);
 });

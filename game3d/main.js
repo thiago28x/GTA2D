@@ -1780,7 +1780,7 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
-    if (msg.event === "beach_collectibles") { beachCollectibles.sync(msg.items); return; }
+    if (msg.event === "beach_collectibles") { beachCollectibles.sync(msg.items, msg.beachTime); return; }
     if (msg.event===FRUIT_TREE_EVENT) {
       if (!interiorState && Math.hypot(player.x-msg.x,player.z-msg.z)<80) fruitTreeEffects.trigger(msg);
       else {
@@ -2015,7 +2015,7 @@ const net = new NetClient({
   },
   onWelcome(msg) {
     fruitTreeEffects.sync(msg.fruitTrees, msg.fruitDrops);
-    beachCollectibles.sync(msg.beachFinds);
+    beachCollectibles.sync(msg.beachFinds, msg.beachTime);
     collectingPrototype.syncInventory(msg.bagInventory);
     worldSpeech.clear();
     pendingStreetTalk = null;
@@ -2103,6 +2103,7 @@ const net = new NetClient({
   },
   onSnapshot(msg, pendingInputs) {
     const receivedAt = performance.now();
+    beachCollectibles.syncClock(msg.beachTime, receivedAt);
     // Private interior: street snapshots must not reconcile the local room.
     if (interiorState || pendingInteriorDoor) return;
     const justExited = interiorTransition.phase === "exit";

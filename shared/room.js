@@ -491,7 +491,7 @@ export class GameRoom {
         collectibles: [...player.collected],
         fruitTrees: this.combat.fruitTrees.snapshot(this.combat.time),
         fruitDrops: this.combat.fruitTrees.drops.snapshot(this.combat.time),
-        beachFinds: this.beachFinds.snapshot(),
+        beachFinds: this.beachFinds.snapshot(), beachTime: Math.round(this.combat.time),
         bagInventory: (inventory ?? []).filter(row => bagStackSize(row.itemId) > 0),
         collectibleTotal: this.collectibles.length,
         missions: this.missions?.view(player),
@@ -1209,8 +1209,8 @@ export class GameRoom {
     this.vehicles.step(clampedDt, this.tickCount, this.players);
 
     this.combat.step(clampedDt);
-    if (this.beachFinds.advance(this.combat.time)) {
-      const payload = encodeMessage({ type: S2C.PLAYER_EVENT, event: "beach_collectibles", items: this.beachFinds.snapshot() });
+    if (this.beachFinds.advance(this.combat.time, this.players.values())) {
+      const payload = encodeMessage({ type: S2C.PLAYER_EVENT, event: "beach_collectibles", items: this.beachFinds.snapshot(), beachTime: Math.round(this.combat.time) });
       for (const player of this.players.values()) { try { player.sendFn(payload); } catch {} }
     }
     this.police.step(clampedDt);
@@ -1311,6 +1311,7 @@ export class GameRoom {
         crime: self.crime ? crimeSnapshot(self.crime) : undefined,
         tick: this.tickCount,
         serverTime: Date.now(),
+        beachTime: Math.round(this.combat.time),
         playerCount: this.players.size,
         self: {
           vx: round2(self.vx),
