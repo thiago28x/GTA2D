@@ -37,8 +37,8 @@ export function wildlifeFloor(npc,map){
 
 // One draw per visible species; lazy loading does not affect maps without wildlife.
 export class WildlifeRenderer{
-  constructor(group,map){
-    this.group=group;this.map=map;this.entries=new Map();
+  constructor(group,map,{onReady}={}){
+    this.group=group;this.map=map;this.entries=new Map();this.onReady=onReady;
     this.transform=new THREE.Object3D();
     this.material=null;
   }
@@ -50,7 +50,7 @@ export class WildlifeRenderer{
       this.material??=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0,side:THREE.DoubleSide});
       const mesh=entry.mesh=new THREE.InstancedMesh(wildlifeGeometry(buffer),this.material,MAX_WILDLIFE);
       mesh.name=id;mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.group.add(mesh);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.group.add(mesh);this.onReady?.();
     }).catch(error=>{entry.failed=true;console.warn("Wildlife mesh",id,error);});
     return entry;
   }
@@ -68,5 +68,9 @@ export class WildlifeRenderer{
   }
   clear(){
     for(const e of this.entries.values())if(e.mesh)e.mesh.count=0;
+  }
+  dispose(){
+    for(const e of this.entries.values())if(e.mesh){e.mesh.removeFromParent();e.mesh.geometry.dispose();e.mesh.dispose();}
+    this.entries.clear();this.material?.dispose();this.material=null;
   }
 }

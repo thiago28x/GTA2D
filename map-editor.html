@@ -272,11 +272,11 @@
   <div class="pop-card population-preview">
     <h3>Live preview</h3>
     <output id="pedStats" aria-live="polite"></output>
-    <div class="pop-actions"><button id="pedRun" class="primary">Run preview</button><button id="pedRestart">Restart</button></div>
+    <div class="pop-actions"><button id="pedRun" class="primary">Play movement</button><button id="pedRestart">Restart</button></div>
     <label>Time <select id="pedTime"><option value="day">Day</option><option value="night">Night</option></select></label>
-    <label>Speed <select id="pedSpeed" aria-label="Preview speed"><option value="0">Pause</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
-    <div class="pop-actions"><label><input type="checkbox" id="pedLines" checked /> Routes</label><label><input type="checkbox" id="popOverlay" checked /> Authored areas</label></div>
-    <p class="note pop-key"><span class="pop-auto">● Automatic</span> <span class="pop-human">● Placed people</span> <span class="pop-animal">● Wildlife</span></p>
+    <label>Speed <select id="pedSpeed" aria-label="Preview speed"><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <div class="pop-actions"><label><input type="checkbox" id="pedLines" /> Routes</label><label><input type="checkbox" id="popOverlay" checked /> Authored areas</label><label><input type="checkbox" id="pedDots" /> Dots</label></div>
+    <p class="note pop-key" id="pedDotLegend" hidden><span class="pop-auto">● Automatic</span> <span class="pop-human">● Placed people</span> <span class="pop-animal">● Wildlife</span></p>
   </div>
 </section>
 
@@ -1307,6 +1307,7 @@ const pedPreview = new EditorPedestrians(view.scene, serializeState, settings =>
   currentPedestrians = settings;
   pushHistory({ refreshGround: false });
 }, () => { requestEditorDraw(); },()=>({regionId:activeMapId,roads:currentRoads,pedestrians:currentPedestrians}));
+addEventListener("pagehide", e=>{if(!e.persisted)pedPreview.models.dispose();});
 const populationEditor = new EditorPopulationAuthoring(view.scene,{
   read:()=>currentPopulation,write:data=>{currentPopulation=data;},
   commit:()=>pushHistory({refreshGround:false}),heightMap:editorHeightMap,
@@ -8972,7 +8973,8 @@ function frame(now, dt) {
   traffic.setPreviewPaused(!options.traffic);
   pedPreview.setPreviewPaused(!options.pedestrians);
   const runTraffic = options.traffic && traffic.running;
-  const runPedestrians = options.pedestrians && pedPreview.wantsFrame;
+  // The active authoring mode always displays meshes, even when Fast pauses motion.
+  const runPedestrians = pedPreview.wantsFrame && (options.pedestrians || !pedPreview.manager);
   if (diagnostics) editorDiagnosticState(options, moving || runTraffic || runPedestrians);
   traffic.update(dt, { runFleet: options.traffic, showFlow: options.flow });
   if (runPedestrians) pedPreview.update(dt, runTraffic ? traffic.fleet : null);
