@@ -1,4 +1,5 @@
 import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
+import { createRoadSpanIndex, sampleRoadHeight } from "./road-height-index.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
 import { exposedRoadEnd, getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
@@ -567,36 +568,14 @@ export function bridgeProfiles(map) {
   return data;
 }
 
+// Build the broad phase once per immutable road profile. Editor samples use
+// a stable map view until a real terrain/road edit invalidates that view.
+const roadSpanIndices = new WeakMap();
 function roadHeight(x, z, map) {
   const data = bridgeProfiles(map);
   if (!data) return -1;
-  let height = -1;
-  for (const joint of data.joints) {
-    // Inclusive convex containment also supports the exact seam and curb edges.
-    const ring = joint.deck;
-    let inside = true;
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i+1) % ring.length];
-      if ((b[0]-a[0])*(z-a[1]) - (b[1]-a[1])*(x-a[0]) < -1e-6) {
-        inside = false;
-        break;
-      }
-    }
-    if (inside) height = Math.max(height, joint.height);
-  }
-  for (const s of data.spans) {
-    const dx = x-s.x, dz = z-s.z;
-    const along = dx*s.ux+dz*s.uz;
-    const lateral = dx*s.uz-dz*s.ux;
-    if (Math.abs(lateral) > s.half+1e-6) continue;
-    const raised = s.heights[s.i] || s.heights[s.i+1];
-    const start = raised ? -lateral*s.start : -s.pad;
-    const end = s.len + (raised ? -lateral*s.end : s.pad);
-    if (along < start-1e-6 || along > end+1e-6) continue;
-    const t = Math.max(0, Math.min(1, (along-start)/Math.max(1e-6,end-start)));
-    height = Math.max(height, s.heights[s.i]*(1-t)+s.heights[s.i+1]*t);
-  }
-  return height;
+  if (!roadSpanIndices.has(data)) roadSpanIndices.set(data, createRoadSpanIndex(data.spans));
+  return sampleRoadHeight(x,z,data,roadSpanIndices.get(data));
 }
 
 export function bridgeHeight(x, z, map) {

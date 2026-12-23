@@ -17,3 +17,21 @@ Isolated review branch `overnight/reliability-render` from reliability-performan
 - **P1:** Ordinary DrivableVehicle disposal omits deformation controller and HD closeup replacement can leave hood/door attached to stale group or scene. Repeated road rebuilds discard owned road geometry, and parked-car interest churn discards light-rig geometry/materials without freeing them. Avoid disposing shared assets.
 - **P1:** Named NPC tag Map retains old anchors when a mission/cinematic rebuilds or removes a body. Recreated NPCs never receive a new tag if map already contains its ID.
 - **P2:** Main HUD updates fixed/unchanged DOM text and CSS every animation frame, and mobile prompts repeat unchanged text/ARIA. Extract cohesive renderer helpers and compare values before writing; no frame rate claim.
+
+## Phase 2 — exact spatial road sampling and editor frame cache (fixed)
+
+Extracted `shared/road-height-index.js`: conservative 24m static buckets of road spans, only for maps with at least 96 spans. Miter extension, sideways extents, epsilon and roundoff cushion are part of the candidate box; original exact narrow phase and the -1 off-road sentinel stay unchanged. Joint polygons still receive the full exact convex scan. Pathological coordinate/count bounds fall back to the original linear scan rather than allocate unbounded storage. The index is weakly cached once per immutable profile, not rebuilt for every query.
+
+Regression: 177,457 broad, road-near, raised seam, curb, cap/edge points across all ten authored maps, 354,914 exact-equality assertions comparing indexed and linear narrow phases plus public bridge-height API. No mismatches. Separate bounded-candidate and invalid-span fallback checks. Final-code local Node 24 CPU benchmark, warmed 5 rounds × 20,000 query points per map; median times:
+
+| Map | Full spans | Mean candidate spans | Index build | Linear query loop | Indexed query loop |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vice Key | 951 | 11.0 | 1.45ms | 154.92ms | 6.93ms |
+| Rust Harbor | 2,548 | 8.6 | 2.90ms | 386.40ms | 5.05ms |
+| Mangrove Bay | 219 | 10.1 | 0.11ms | 35.33ms | 3.98ms |
+
+These are **only** local CPU microbenchmarks of the narrow-phase query, not full game frame/load measurements or GPU FPS.
+
+Extracted `game3d/editor-height-sampling.js`: one stable map view and lazily-cached exact pavement test through camera navigation/hover, road/terrain live rebuild, grade sampling and object placement. It invalidates on same-reference coastline/road mutation or new map/terrain/roads identity. Reusing the map avoids rebuilding the bridge profile from scratch every label/placement/grade query. Grade-cache entries now key the view revision as well as the original terrain, roads, pose and foundation checks; stationary cars can reuse safe sampled grade as long as the scene geometry is unchanged. Focused test exercises 50 repeated samples and in-place raised bridge/coastline changes; no stale profile, no map file edits.
+
+Eight targeted Node tests across map session, road index and editor height sampling; inline module syntax/diff checks passed. Visual terrain/road editor feel still needs the user's manual review.

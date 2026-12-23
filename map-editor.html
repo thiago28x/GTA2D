@@ -1347,6 +1347,7 @@ import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
 import { EditorMapSession } from "./game3d/editor-map-session.js";
+import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
 
 import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
 import * as THREE from "three";
@@ -1383,7 +1384,7 @@ import { applyLandStroke } from "./game3d/land-brush.js";
 import { paintGrassCuts } from "./game3d/flatten-brush.js";
 import { applyHeightBrushDab, resolveSculptMode } from "./game3d/height-brush.js";
 import { findBlockAt } from "./game3d/block-fill.js";
-import { createRoadPavementTest, isRoadPavement } from "./shared/road-furniture.js";
+import { createRoadPavementTest } from "./shared/road-furniture.js";
 import { TerrainEditorController } from "./game3d/editor-terrain.js";
 import { closestPointOnSegment2D } from "./shared/road-network.js";
 import {
@@ -1538,6 +1539,9 @@ let world = null;
 let editableRoot = null;
 let currentTerrain = { ...DEFAULT_TERRAIN };
 let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
+const heightSampling = new EditorHeightSampling();
+const editorHeightMap = () => heightSampling.get(currentTerrain, currentRoads, activeMapId);
+const editorPavementTest = () => heightSampling.pavementTest(currentTerrain, currentRoads, activeMapId);
 let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
 let currentPedestrians;
@@ -1652,6 +1656,7 @@ function rebuildBaseWorld(mapConfig) {
   currentTerrain = structuredClone(normalized.terrain);
   padLand = padTerrain(normalized);
   currentRoads = structuredClone(normalized.roads);
+  heightSampling.invalidate();
   if (!Array.isArray(currentRoads.paths)) {
     currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
     normalized.roads.paths = structuredClone(currentRoads.paths);
@@ -2026,6 +2031,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
     rebuildBaseWorld(normalized);
   } else {
     if (shapeChanged) {
+      heightSampling.invalidate();
       if (changes.terrain) {
         currentTerrain = normalized.terrain;
         padLand = padTerrain(normalized);
@@ -4414,7 +4420,7 @@ function placementPoint(e) {
   if (placing?.surface === "road") {
     const p = groundPoint(e);
     if (!p) return null;
-    const map = { terrain: currentTerrain, roads: currentRoads };
+    const map = editorHeightMap();
     for (let i = 0; i < 4; i++) {
       terrainPickPlane.constant = -surfaceHeight(p.x, p.z, map);
       if (!raycaster.ray.intersectPlane(terrainPickPlane, p)) return null;
@@ -4479,8 +4485,8 @@ function pickObjectTarget(e) {
     return { record };
   }
   if (!hasPads) return null;
-  const p = groundPoint(e), map = { terrain: currentTerrain, roads: currentRoads };
-  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || isRoadPavement(p.x, p.z, map)) return null;
+  const p = groundPoint(e);
+  if (!p || !onCustomLand(p.x, p.z, 0, currentTerrain) || editorPavementTest()(p.x, p.z)) return null;
   const paint = paintedPadAt(currentTerrain.beachStrokes, p.x, p.z);
   return paint && { pad: true, paint, parts: [[paint.ring]], lift: 0.04,
     label: paint.stroke.surface === "asphalt" ? "Painted asphalt pad" : "Painted concrete pad" };
@@ -4923,13 +4929,10 @@ function sizeBeachPropBrush() {
 }
 
 function rebuildRoadsLive() {
+  heightSampling.invalidate();
   if (!island?.rebuildRoads) return;
   clearRoadFoliage();
-  island.rebuildRoads({
-    regionId: activeMapId,
-    terrain: currentTerrain,
-    roads: currentRoads,
-  });
+  island.rebuildRoads(editorHeightMap());
 }
 
 function clearBuildingFoliage(recs = selectedRecords()) {
@@ -4961,7 +4964,7 @@ function clearBuildingFoliage(recs = selectedRecords()) {
 
 function clearRoadFoliage() {
   let cleared = 0;
-  const onPavement = createRoadPavementTest({ terrain: currentTerrain, roads: currentRoads });
+  const onPavement = editorPavementTest();
   for (const rec of records.values()) {
     if (rec.deleted || rec.category !== "foliage") continue;
     if (!onPavement(rec.obj.position.x, rec.obj.position.z, 0.35)) continue;
@@ -4978,17 +4981,14 @@ function clearRoadFoliage() {
 }
 
 function rebuildTerrainLive({ brushPreview = false } = {}) {
+  heightSampling.invalidate();
   if (!island?.rebuildTerrain) return;
   if (!brushPreview) {
     padLand = padTerrain({ terrain: currentTerrain });
     refreshAllPads();
     refreshPadInspector(selectedRecords());
   }
-  island.rebuildTerrain({
-    regionId: activeMapId,
-    terrain: currentTerrain,
-    roads: currentRoads,
-  }, { brushPreview });
+  island.rebuildTerrain(editorHeightMap(), { brushPreview });
   terrainPreviewActive = brushPreview;
 }
 
@@ -5015,6 +5015,7 @@ const terrainEditor = new TerrainEditorController({
       }
     }
     currentTerrain.polygon = poly;
+    heightSampling.invalidate();
     if (!poly.length) delete currentTerrain.beachWidths;
   },
   onTerrainLiveChange: () => rebuildTerrainLive(),
@@ -5034,10 +5035,11 @@ const roadEditor = new RoadEditorController({
   getRoads: () => {
     if (!Array.isArray(currentRoads.paths)) {
       currentRoads.paths = seedRoadPathsFromLegacy({ terrain: currentTerrain, roads: currentRoads });
+      heightSampling.invalidate();
     }
     return currentRoads.paths;
   },
-  setRoads: (next) => { currentRoads.paths = next; },
+  setRoads: (next) => { currentRoads.paths = next; heightSampling.invalidate(); },
   onRoadsLiveChange: () => rebuildRoadsLive(),
   onRoadsCommit: (msg) => {
     pushHistory();
@@ -5588,7 +5590,7 @@ function updateRoadLabels(cameraChanged) {
     roadLabelLayer.replaceChildren(...roadLabels.map(({ el }) => el));
   }
   const rect = canvas.getBoundingClientRect();
-  const map = { terrain: currentTerrain, roads: currentRoads };
+  const map = editorHeightMap();
   const closed = roadEditor.active ? roadEditor.closedPaths : null;
   if (closed !== lastClosedPaths || cameraChanged) {
     lastClosedPaths = closed;
@@ -6898,7 +6900,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (placing && e.button === 0) {
     const p = placementPoint(e);
     if (p) {
-      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const map = editorHeightMap();
       const { x, z, rotY } = assetPlacementPose(p, map);
       if (placing.surface === "water" && isOnLandOrBridge(x, z, 0, map)) {
         setStatus("Water props can only be placed in open water.");
@@ -6917,7 +6919,7 @@ canvas.addEventListener("pointerdown", (e) => {
           setStatus("Foliage cannot be placed in the ocean.");
           return;
         }
-        if (isRoadPavement(x, z, map)) {
+        if (editorPavementTest()(x, z)) {
           setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
           return;
         }
@@ -7058,7 +7060,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (placing && placingPreview) {
     const p = placementPoint(e);
     if (p) {
-      const map = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
+      const map = editorHeightMap();
       applyAssetPlacementPreview(p, map);
       const previewX = placingPreview.position.x, previewZ = placingPreview.position.z;
       const blocked = placing.surface === "road"
@@ -7069,7 +7071,7 @@ canvas.addEventListener("pointermove", (e) => {
         ? !canPlaceBeachProp(previewX, previewZ)
         : placing.category === "foliage" && (
           !onCustomLand(previewX, previewZ, 0, currentTerrain) ||
-          isRoadPavement(previewX, previewZ, { terrain: currentTerrain, roads: currentRoads }) ||
+          editorPavementTest()(previewX, previewZ) ||
           (isBeachPoint(previewX, previewZ) && !isPalmAsset(placing.type)));
       placingPreview.visible = !blocked;
       if (!blocked && (placing.category === "car" || placing.surface === "road"))
@@ -7431,7 +7433,7 @@ function refreshPlacingPreview(at) {
   if (anchor) {
     applyAssetPlacementPreview(anchor, { regionId: activeMapId, terrain: currentTerrain });
     placingPreview.visible = true;
-    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, { terrain: currentTerrain, roads: currentRoads });
+    if (placing.surface === "road") placingPreview.position.y = surfaceHeight(anchor.x, anchor.z, editorHeightMap());
   } else {
     placingPreview.visible = false;
   }
@@ -9220,7 +9222,7 @@ function frame(now) {
   const terrainIsGraded = hasTerrainGrade(currentTerrain);
   if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
       (needsRender || camChanged || pendingPads.size)) {
-    const map = { terrain: currentTerrain, roads: currentRoads };
+    const map = editorHeightMap();
     for (const rec of records.values()) {
       const obj = rec.obj, {x,z} = obj.position;
       const surface = assetByType.get(rec.assetType)?.surface;
@@ -9228,8 +9230,8 @@ function frame(now) {
       if (surface === "water") continue;
       if (!useRoadSurface && !terrainIsGraded && !obj.userData.editorGrade) continue;
       if (!useRoadSurface && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
-      if (rec.category !== "car" && obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
-          obj.userData.gradeFoundation === rec.foundation &&
+      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
+          obj._gradeSamplingMap === map && obj.userData.gradeFoundation === rec.foundation &&
           obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
       const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
       const grade = useRoadSurface ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
@@ -9242,6 +9244,7 @@ function frame(now) {
       obj.position.y += grade - prevGrade;
       obj.userData.editorGrade = grade;
       obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain; obj._gradeRoads = currentRoads;
+      obj._gradeSamplingMap = map;
       if (Math.abs(grade - prevGrade) > 1e-4 && rec.pads?.length) pendingPads.add(rec);
     }
   }
