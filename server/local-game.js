@@ -4,6 +4,7 @@ import { createGameServer } from "./index.js";
 import { REGIONS } from "../shared/regions.js";
 import { DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { createLocalReload } from "./local-reload.js";
+import { createItemsLabRoutes } from "./http/items-lab-routes.js";
 
 const root = resolve(import.meta.dir, "..");
 const port = Number(process.argv[2]);
@@ -36,6 +37,7 @@ const game = await createGameServer({
     // unseen world while the editor is open; story-only previews keep their
     // existing simulation contract. Any actual join resumes ambient AI.
     pauseEmptySimulation:!docksidePlaytest,
+    itemsLabRoutes: docksidePlaytest ? null : createItemsLabRoutes({ root }),
     ...(storyWorkshop ? { storyWorkshopPath: resolve(root, "data/missions/story-workshop.json") } : {}),
   },
   ...(docksidePlaytest ? { databaseUrl: "", googleClientId: "", metaPixelId: "",

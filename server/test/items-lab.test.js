@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { ITEMS, resolveMenu } from "../../shared/items-catalog.js";
 import { COLLECTING_ITEMS } from "../../shared/collecting-items.js";
 import { isAllowedStaticPath } from "../http/static-policy.js";
-import { serveItemsLab } from "../local-items.js";
+import { resolve } from "node:path";
+import { createGameServer } from "../index.js";
+import { createItemsLabRoutes } from "../http/items-lab-routes.js";
 import { createItemsLab, ROTATION_MS } from "../services/items-lab.js";
 
 const base = Date.parse("2026-12-23T12:00:00Z");
@@ -117,7 +119,15 @@ describe("Items Lab", () => {
 
   test("real HTTP concurrent claims have one winner and require local same-origin JSON", async () => {
     const { lab } = labAt();
-    const server = serveItemsLab({ port: 0, lab });
+    const server = await createGameServer({
+      host: "127.0.0.1", port: 0, databaseUrl: "", devMode: true, trustProxy: false,
+      serveStatic: true, trafficCount: 0, enabledRegions: { "vice-key-1": true },
+      localDev: {
+        checkout: { branch: "test", root: resolve(import.meta.dir, "../..") },
+        reload: { inject: h => h },
+        itemsLabRoutes: createItemsLabRoutes({ root: resolve(import.meta.dir, "../.."), lab }),
+      },
+    });
     const root = "http://127.0.0.1:" + server.port;
     try {
       for (const [path, mime] of [["/items.html", "text/html"], ["/items-lab.js", "javascript"], ["/items-lab.css", "text/css"], ["/assets/showroom/xmas-velvet-kiss.webp", "image/webp"]]) {
@@ -135,7 +145,12 @@ describe("Items Lab", () => {
       });
       expect((await post("A", "http://example.invalid")).status).toBe(403);
       expect((await fetch(root + "/api/items-lab", { method: "POST", headers: { Origin: root }, body: "{}" })).status).toBe(415);
-      expect((await fetch(root + "/game.html")).status).toBe(404);
+      expect((await fetch(root + "/game.html")).status).toBe(200);
+      expect((await fetch(root + "/api/items-lab", { headers: { "X-Forwarded-For": "127.0.0.1" } })).status).toBe(403);
+      expect((await fetch(root + "/api/items-lab", { headers: { Host: "example.invalid:" + server.port } })).status).toBe(403);
+      expect((await fetch(root + "/api/items-lab", {
+        method: "POST", headers: { Origin: root, "Content-Type": "application/json" }, body: " ".repeat(4097),
+      })).status).toBe(413);
       const answers = await Promise.all([post("A"), post("B")]);
       expect(answers.map(res => res.status).sort()).toEqual([200, 409]);
       const both = await Promise.all(answers.map(res => res.json()));
@@ -144,6 +159,6 @@ describe("Items Lab", () => {
       const end = (await (await fetch(root + "/api/items-lab")).json()).players;
       expect(end[loser.claimedBy].bag.used).toBe(1);
       expect(end[loser.claimedBy === "A" ? "B" : "A"].bag.used).toBe(0);
-    } finally { server.stop(true); }
+    } finally { await server.stop(); }
   });
 });

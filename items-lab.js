@@ -148,7 +148,7 @@ async function read() {
     connected = true;
   } catch {
     connected = false;
-    setStatus("Can't reach the local lab. Run bun run playtest:items.", true);
+    setStatus("Can't reach the local lab. Start bun run dev and open /items.html.", true);
   }
 }
 async function write(input) {

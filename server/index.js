@@ -742,6 +742,11 @@ export async function createGameServer(overrides = {}) {
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
+      if (allowLocalPlaytestControls && localDev.itemsLabRoutes) {
+        const lab = await localDev.itemsLabRoutes(req, url, isDirectLocalRequest(req, srv));
+        if (lab) return lab;
+      }
+
       if (url.pathname.startsWith("/__mission-studio/")) {
         if (!missionStudio || !isDirectLocalRequest(req, srv) ||
             !["localhost", "127.0.0.1"].includes(url.hostname)) return new Response("Not Found", { status: 404 });

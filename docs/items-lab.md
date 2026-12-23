@@ -1,6 +1,6 @@
 # Items Lab
 
-Run `bun run playtest:items` from the GTA2D checkout and open [items.html](http://127.0.0.1:5195/items.html). This is a separate loopback server, not a new game screen or a production admin route. Set a different local port with `bun run playtest:items 5196` if needed.
+With the normal local dev server running, open [items.html](http://localhost:5173/items.html). If it is not started, run `bun run dev 5173` from GTA2D. There is no separate listener, game screen or production admin route.
 
 ## What to try
 
@@ -15,6 +15,6 @@ Run `bun run playtest:items` from the GTA2D checkout and open [items.html](http:
 
 `shared/collecting-items.js` defines the starter catalog metadata, including localized names, distinct variant IDs, rarity, region tags, ownership type, intended NPC affinities, and where each item may eventually be bought or sold. The canonical `ITEMS` catalog registers these IDs and retains Honeycomb's existing menu behavior. No production shop was stocked and no gifts, recipes, services, home deeds, wardrobe changes, or showroom offers were wired. The Velvet Kiss preview shows the existing artwork, not a buy button.
 
-The lab uses a single shared stock for both test players per regional window: 3 beach, 2 islet, 1 grove, 1 garage, with fewer drops if the eligible pool is smaller. A weighted server-side draw selects from eligible catalog items without repeating a type within a region. This is a prototype cadence, not a proposed live-game balance. Inventory, active/claimed drops, test clock, windows and switches are memory-only: reload keeps the lab state; restarting the lab resets it.
+The lab uses a single shared stock for both test players per regional window: 3 beach, 2 islet, 1 grove, 1 garage, with fewer drops if the eligible pool is smaller. A weighted server-side draw selects from eligible catalog items without repeating a type within a region. This is a prototype cadence, not a proposed live-game balance. Inventory, active/claimed drops, test clock, windows and switches are memory-only: reload keeps the lab state; restarting the dev server resets it.
 
-A fixed loopback bind, exact host, same-origin JSON writes, and an explicit static file list keep the lab separate from the game. The app opens no database, reads no player accounts and has no service for live maps, cash, HEAT or purchases. Its event-loop claim/grant operation is atomic for this single process; a shared durable stock and inventory transaction is a prerequisite for connecting it to multiple live servers.
+Direct loopback requests, a loopback host, same-origin JSON writes, and an explicit static file list gate the lab. Its separate memory-only service never touches the dev server database, player accounts, live maps, cash, HEAT or purchases. Its event-loop claim/grant operation is atomic for this single process; a shared durable stock and inventory transaction is a prerequisite for connecting it to multiple live servers.
