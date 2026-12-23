@@ -23,7 +23,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Fast regression: `bun test server/test/{companion-flow,waifu-backend,housing-flow,night-workers}.test.js`; browser scripts `scripts/check-{waifu-smoke,seasonal-car-purchase,seasonal-car-gameplay,showroom-navigation}.mjs`. Use disposable DB/mocked payments; two legacy building-art assertions previously failed independently.
 - Keep pixel scale 1–3 independent of graphics presets; no visual degradation for speed. Map 2 only if explicitly requested.
 
-- Test debt: latest regression audit and remaining map/traffic issues in `docs/test-debt.md`; do not skip red tests.
+- Test debt: full suite 1,338 pass / 3 fail (traffic overlaps only); dynamic layout policy in AGENTS.md; `docs/test-debt.md`.
 
 ## In progress / claims
 
