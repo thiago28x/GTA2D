@@ -16,7 +16,7 @@ const problems = [];
 let modules = 0, references = 0;
 
 for (const file of files) {
-  if (!runtime.test(file)) continue;
+  if (!runtime.test(file) || /\.(?:test|spec)\.m?js$/.test(file)) continue;
   modules++;
   const code = await readFile(resolve(root, file), "utf8");
   for (const [, , value] of code.matchAll(literal)) {

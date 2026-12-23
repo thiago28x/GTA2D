@@ -60,6 +60,7 @@ export function decodePlayerLook(value) {
   for (let i = 0; i < FIELDS.length; i++) {
     const raw = parts[2 + i];
     if (raw === "-") continue;
+    if (!/^(?:0|[1-9]\d*)$/.test(raw)) return null;
     const idx = Number(raw);
     const [field, options] = FIELDS[i];
     if (!Number.isInteger(idx) || idx < 0 || idx >= options.length) return null;
@@ -75,7 +76,7 @@ export function lookPresetId(value) {
 /** Full builder config for a saved look value, or null if preset unknown. */
 export function resolveLookConfig(value, presetsById) {
   const decoded = decodePlayerLook(value);
-  const preset = decoded && presetsById?.[decoded.presetId];
+  const preset = decoded && presetsById && Object.hasOwn(presetsById, decoded.presetId) ? presetsById[decoded.presetId] : null;
   if (!preset) return null;
   const config = { ...preset };
   for (const [field] of FIELDS) {

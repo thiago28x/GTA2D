@@ -1,7 +1,7 @@
 import { getNpc, namedNpcs, resolveMissionNpc } from "./npc-registry.js";
 import { MISSIONS, isRoadMissionCar, validateMissionSteps } from "./missions.js";
 import { DOCKSIDE_CAR_NAME, DOCKSIDE_MISSION, DOCKSIDE_OFFER } from "./dockside-playtest.js";
-import { WAKE_ENGLISH, WAKE_INTRO_CUES, WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION, WAKE_DEBT } from "./wake-up-broke.js";
+import { WAKE_ENGLISH, WAKE_INTRO_CUES, WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION, WAKE_DEBT, WAKE_CAR_ID, WAKE_CAR_PAINT } from "./wake-up-broke.js";
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
 
 export const MISSION_CATEGORIES = Object.freeze({
@@ -33,6 +33,8 @@ const shape = (value, keys) => !!value && Object.getPrototypeOf(value) === Objec
 const placeholders = (value) => [...new Set([...value.matchAll(/\$\{(\w+)\}/g)].map((match) => match[1]))].sort().join(",");
 const selectNpc = (value) => shape(value, ["npcId"]) && namedNpcs().some(({ id }) => id === value.npcId);
 const rescuedSwimmerId = "archetype-swimmer_max";
+const GENERATED_OVERTIME_IDS=["redban_overtime_1","redban_overtime_2"];
+const RESERVED_WORKSHOP_IDS=new Set([...Object.values(MISSIONS).filter(m=>m.id!==DOCKSIDE_MISSION).map(m=>m.id),...GENERATED_OVERTIME_IDS]);
 const selectPassenger = (value) => selectNpc(value)
   || (shape(value, ["npcId"]) && value.npcId === rescuedSwimmerId && !!getNpc(rescuedSwimmerId));
 
@@ -49,6 +51,7 @@ export function validateWorkshop(input) {
   }
   const ids = new Set([WAKE_UP_BROKE]);
   for (const mission of input.missions) {
+    if(RESERVED_WORKSHOP_IDS.has(mission?.id))fail(mission.id+": this ID is reserved for a menu contract or generated courier overtime mission.");
     if (!shape(mission, ["id", "version", "category", "title", "giver", "requires", "briefing", "preview", "reward", "steps"]) ||
         typeof mission.id !== "string" || !ID.test(mission.id) || ids.has(mission.id) || !Number.isSafeInteger(mission.version)
         || mission.version < 1 || !Object.hasOwn(MISSION_CATEGORIES, mission.category)
@@ -79,8 +82,9 @@ export function validateWorkshop(input) {
           || placeholders(step.label).split(",").some((token) => token && !legalTokens.includes(token))) {
         fail(mission.id + ": invalid step " + (index + 1) + ".");
       }
-      if (step.type === "choice" && step.options.some(({ route }) => route?.anchor && !Object.hasOwn(WORKSHOP_ANCHORS, route.anchor))) {
-        fail(mission.id + ": one of the choices refers to an unknown route location.");
+      if (step.type === "choice") {
+        if(step.options.some(({route})=>route?.anchor&&!Object.hasOwn(WORKSHOP_ANCHORS,route.anchor)))fail(mission.id+": one of the choices refers to an unknown route location.");
+        if(step.options.some(({label})=>placeholders(label).split(",").some(token=>token&&!legalTokens.includes(token))))fail(mission.id+": unknown choice label placeholder.");
       }
       if (step.vehicleModel || step.vehicleKind || step.passenger || step.role) {
         if (step.mode !== "vehicle") fail(mission.id + ": vehicle/passenger steps must require a vehicle.");
@@ -98,7 +102,17 @@ export function validateWorkshop(input) {
     ids.add(mission.id);
   }
   if (!ids.has(DOCKSIDE_MISSION)) fail("Keep Dockside Drop: it connects the opening story to paid work.");
-  const finale = input.missions.find(({ id }) => id === "leave_vice_key");
+  const byId=new Map(input.missions.map(m=>[m.id,m]));
+  const settlement=byId.get("pay_redban");
+  if(settlement?.reward.debtCash){
+    const seen=new Set(),pending=[...settlement.requires];
+    while(pending.length){
+      const id=pending.pop();
+      if(seen.has(id))continue;seen.add(id);pending.push(...(byId.get(id)?.requires??[]));
+    }
+    if(!seen.has("parole_check"))fail("pay_redban: the story debt settlement must follow Parole Check; its chapter and courier overtime depend on that milestone.");
+  }
+  const finale = byId.get("leave_vice_key");
   if (finale && (!finale.requires.includes("pay_redban")
       || input.missions.find(({ id }) => id === "pay_redban")?.reward.debtCash !== WAKE_DEBT)) {
     fail("Leave Vice Key must follow the paid Redban debt and existing trailer entitlement.");
@@ -117,7 +131,10 @@ export function materializeWorkshop(snapshot) {
     const format = (value) => value.replace(/\$\{(\w+)\}/g, (_match, key) => vars[key] ?? "");
     return {
       ...mission, trigger: { type: "sms" }, briefing: format(mission.briefing), preview: format(mission.preview),
-      steps: mission.steps.map((step) => ({ ...step, label: format(step.label) })),
+      steps: mission.steps.map(step=>({
+        ...step,label:format(step.label),
+        ...(step.options?{options:step.options.map(option=>({...option,label:format(option.label)}))}:{}),
+      })),
     };
   });
 }
@@ -128,9 +145,9 @@ export function addCourierOvertime(catalog) {
   if (!dockside || !settlement?.reward.debtCash) return catalog;
   const cash = Math.ceil(Math.max(0, settlement.reward.debtCash - settlement.reward.cash) / 2);
   if (!cash) return catalog;
-  return [...catalog, ...[1, 2].map((number) => ({
-    ...dockside, id: "redban_overtime_" + number, overtime: true, requires: ["parole_check"],
-    title: "Redban's Courier Overtime " + number,
+  return [...catalog,...GENERATED_OVERTIME_IDS.map((id,index)=>({
+    ...dockside,id, overtime: true, requires: ["parole_check"],
+    title: "Redban's Courier Overtime " + (index+1),
     preview: "An optional paid run if you're short of Redban's settlement.",
     briefing: "If you're short, take an extra parcel from the marina to Sundial Bait & Ice. Pays $" + cash + ".",
     reward: { cash },
@@ -143,10 +160,11 @@ export function addCourierOvertime(catalog) {
 
 export function workshopMeta() {
   return {
-    categories: MISSION_CATEGORIES, anchors: WORKSHOP_ANCHORS,
+    categories: MISSION_CATEGORIES, anchors: WORKSHOP_ANCHORS,reservedMissionIds:[...RESERVED_WORKSHOP_IDS],
     npcs: namedNpcs().map(({ id, name }) => ({ id, name })),
     additionalPassengers: [{ id: rescuedSwimmerId, name: "Stranded swimmer" }],
     cars: VEHICLE_IDS.filter(isRoadMissionCar),
+    travisCar:{modelId:WAKE_CAR_ID,initialPaint:WAKE_CAR_PAINT},
     wake: { id: WAKE_UP_BROKE, version: WAKE_VERSION, reward: 0, english: WAKE_ENGLISH,
       cues: WAKE_INTRO_CUES, steps: WAKE_STEPS },
     legacy: Object.values(MISSIONS).filter(({ id }) => id !== DOCKSIDE_MISSION).map((m) => ({

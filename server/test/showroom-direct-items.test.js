@@ -118,3 +118,15 @@ test("failed HTTP response reconciles ownership, and account change hides anothe
   expect(f.dialog.open).toBe(false);
  }finally{f.restore()}
 });
+
+test("immediate account invalidation clears private direct-item content even during a pending operation",async()=>{
+ const f=fixture();try{
+  f.shop.open("cosmetic",decal);await tick();
+  let release;f.setDelay(new Promise(ok=>release=ok));const pending=f.click("Get Limited Decal");
+  f.c.token=f.c.walletToken="other";f.c.account={id:"player-b",username:"Bob"};
+  f.shop.invalidateAccount();
+  expect(f.dialog.open).toBe(false);expect(texts(f.dialog)).not.toContain("Alice");
+  release();await pending;
+  expect(f.dialog.open).toBe(false);expect(texts(f.dialog)).not.toContain("Purchased successfully");
+ }finally{f.restore()}
+});

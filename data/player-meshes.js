@@ -99,6 +99,6 @@ export function normalizePlayerMesh(id) {
   if (PLAYER_MESH_IDS.includes(decoded.presetId)) {
     return encodePlayerLook(decoded.presetId, decoded);
   }
-  const remapped = LEGACY_CAST_MESH_REMAP[decoded.presetId];
+  const remapped = Object.hasOwn(LEGACY_CAST_MESH_REMAP, decoded.presetId) ? LEGACY_CAST_MESH_REMAP[decoded.presetId] : null;
   return remapped ? encodePlayerLook(remapped, decoded) : null;
 }

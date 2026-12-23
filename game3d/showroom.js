@@ -6,6 +6,7 @@ import { SHOWROOM_COPY } from "../shared/showroom-copy.js";
 import { RESPRAY_PAINTS } from "../shared/respray-paints.js";
 import { rememberResprayHint } from "./respray-showroom-link.js";
 import { createDirectItemShop } from "./showroom-direct-items.js";
+import {accountStillMatches,currentHeatPack,checkoutRetryKey,clearCheckoutRetry,rememberCheckoutOrder,checkoutDestination} from "../shared/showroom-client-state.js";
 
 const lang=entryLanguage(), locale=ENTRY_LOCALES[lang], col={en:0,pt:1,es:2,it:3}[lang]??0;
 const t=(key,values={})=>SHOWROOM_COPY[key][col].replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
@@ -17,7 +18,8 @@ $("historyLink").href=entryUrl("/payments.html",lang);
 for (const id of ["previewClose","checkoutClose","seasonalClose"]) $(id).setAttribute("aria-label",t("close"));
 const fmt=new Intl.NumberFormat(locale);
 const cash=n=>"$"+fmt.format(n);
-const usd=n=>new Intl.NumberFormat(locale,{style:"currency",currency:"USD",currencyDisplay:"code"}).format(n/100);
+const usdFormat=new Intl.NumberFormat(locale,{style:"currency",currency:"USD",currencyDisplay:"code"});
+const usd=n=>usdFormat.format(n/100);
 const el=(tag,cls="",text="")=>Object.assign(document.createElement(tag),{className:cls,textContent:text});
 function button(text,cls,fn){const b=el("button",cls,text);b.type="button";b.onclick=fn;return b}
 function link(text,cls,href){const a=el("a",cls,text);a.href=href;return a}
@@ -44,10 +46,14 @@ try{
 const seasonalOfferFallback=new Map([...SEASONAL_CAR_OFFERS,...SHOWROOM_CAR_OFFERS].map(offer=>[offer.id,offer]));
 const seasonalLoginUrl=id=>entryUrl("/landing.html?return=showroom&item="+encodeURIComponent(id)+(openedFromGame?"&from=game":""),lang);
 async function api(path,options={}){
- const token=getToken();
- const res=await fetch(API_URL+path,{...options,cache:"no-store",headers:{...(token?{Authorization:"Bearer "+token}:{}),...(options.body?{"Content-Type":"application/json"}:{})}});
- if(!res.ok){const error=Error("HTTP "+res.status);error.status=res.status;try{error.code=(await res.json()).error}catch{}throw error;}
- return res.json();
+ const token=getToken(),timeout=AbortSignal.timeout(options.method==="POST"?30000:12000);
+ const signal=options.signal?AbortSignal.any([options.signal,timeout]):timeout;
+ const res=await fetch(API_URL+path,{...options,signal,cache:"no-store",headers:{...(token?{Authorization:"Bearer "+token}:{}),...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers??{})}});
+ let data;try{data=await res.json()}catch(e){if(res.ok)throw e;data={};}
+ if(token!==getToken()){const error=Error("Account changed");error.code="ACCOUNT_CHANGED";throw error;}
+ if(!res.ok){const error=Error("HTTP "+res.status);error.status=res.status;error.code=data?.error;throw error;}
+ if(!data||typeof data!=="object"||Array.isArray(data))throw Error("Invalid API response");
+ return data;
 }
 function card(media,name,status,statusClass){
  const root=el("article","card"), pic=el("div","card-media"), body=el("div","card-copy");
@@ -282,7 +288,7 @@ function setSeasonalBusy(value){
  seasonalBusy=value;$("seasonalClose").disabled=value;
  seasonalBody.querySelectorAll("button,select").forEach(node=>node.disabled=value);
 }
-function accountCurrent(selection){return Boolean(selection?.token&&selection?.accountId&&selection.token===getToken()&&selection.accountId===account?.id&&walletToken===selection.token)}
+function accountCurrent(selection){return accountStillMatches(selection,{token:getToken(),accountId:account?.id,walletToken});}
 function rememberReceipt(selection,owned){
  if(!accountCurrent(selection)||!owned?.id)return;
  try{localStorage.setItem("tv-seasonal-receipt:"+selection.accountId,JSON.stringify({sku:owned.id,at:Date.now()}))}catch{}
@@ -380,12 +386,14 @@ function mergeSeasonalResult(result){
 }
 async function buySeasonal(){
  if(seasonalBusy||!purchaseReady()||!accountCurrent(selectedSeasonal)||!selectedSeasonal.quoteVersion)return;
- const selection={...selectedSeasonal};setSeasonalBusy(true);seasonalStatus.textContent=t("holidayBuying");
+ const selection={...selectedSeasonal},offer=seasonalLiveOffer(selection.id);
+ if(!offer?.available||offer.quoteVersion!==selection.quoteVersion){renderSeasonalDialog(selection.id,{message:t("holidayPriceChanged")});return;}
+ setSeasonalBusy(true);seasonalStatus.textContent=t("holidayBuying");
  let receipt=null,message="",expired=false;
  try{
   const result=await api("/api/shop/seasonal/buy",{method:"POST",body:JSON.stringify({sku:selection.id,quoteVersion:selection.quoteVersion,idempotencyKey:purchaseKey(selection)})});
   if(!accountCurrent(selection))return;
-  if(!result.ok||!result.owned)throw Error("Missing purchase receipt");
+  if(!result.ok||result.owned?.id!==selection.id)throw Error("Missing purchase receipt");
   receipt=result.owned;rememberReceipt(selection,receipt);mergeSeasonalResult(result);$("seasonalNotice").textContent=t("holidayPurchased")+" · "+$("seasonalDialogTitle").textContent;
  }catch(error){
   if(error.code==="PRICE_CHANGED"){message=t("holidayPriceChanged");await reloadSeasonalCatalog();}
@@ -393,41 +401,64 @@ async function buySeasonal(){
   else if(error.status===401){expired=true;message=t("holidaySessionExpired");expireSession(selection.token);}
   else if(error.code!=="INSUFFICIENT_HEAT")message=t("holidayAmbiguous");
  }finally{
+  try{if(!expired)await refreshWallet();}catch{}
   setSeasonalBusy(false);
-  if(!expired)await refreshWallet();
   const recovered=accountCurrent(selection)&&seasonalOwned(selection.id);
   // A transport failure after commit must show the recovered receipt; it is
   // safe to retry the same idempotency key if still unresolved.
   if(recovered&&!receipt)rememberReceipt(selection,recovered);
-  if(seasonalDialog.open&&(accountCurrent(selection)||(expired&&!getToken())))renderSeasonalDialog(selection.id,{success:Boolean(receipt||recovered),message:receipt||recovered?"":message,receipt});
-  else if(seasonalDialog.open)closeSeasonal();
+  if(seasonalDialog.open&&selectedSeasonal?.id===selection.id&&accountCurrent(selection))renderSeasonalDialog(selection.id,{success:Boolean(receipt||recovered),message:receipt||recovered?"":message,receipt});
+  else if(seasonalDialog.open&&selectedSeasonal?.id===selection.id)closeSeasonal();
  }
 }
 async function claimSeasonal(garageId){
  if(seasonalBusy||!purchaseReady()||!accountCurrent(selectedSeasonal)||!garageId)return;
- const selection={...selectedSeasonal};setSeasonalBusy(true);seasonalStatus.textContent=t("holidayAssign");
+ const selection={...selectedSeasonal};
+ if(!availableGarages().some(g=>g.id===garageId)){renderSeasonalDialog(selection.id,{message:t("holidayGarageUnavailable")});return;}
+ setSeasonalBusy(true);seasonalStatus.textContent=t("holidayAssign");
  let message="",receipt=null,expired=false;
  try{
   const result=await api("/api/shop/seasonal/claim",{method:"POST",body:JSON.stringify({sku:selection.id,garageId})});
   if(!accountCurrent(selection))return;
-  if(!result.ok||!result.owned)throw Error("Missing delivery receipt");receipt=result.owned;rememberReceipt(selection,receipt);mergeSeasonalResult(result);
+  if(!result.ok||result.owned?.id!==selection.id)throw Error("Missing delivery receipt");receipt=result.owned;rememberReceipt(selection,receipt);mergeSeasonalResult(result);
  }catch(error){if(error.status===401){expired=true;expireSession(selection.token);message=t("holidaySessionExpired")}else message=t(["GARAGE_FULL","GARAGE_NOT_OWNED","GARAGE_NOT_FOUND"].includes(error.code)?"holidayGarageUnavailable":"holidayAmbiguous")}
- finally{setSeasonalBusy(false);if(!expired)await refreshWallet();if(seasonalDialog.open&&(accountCurrent(selection)||(expired&&!getToken())))renderSeasonalDialog(selection.id,{message,claimed:!!receipt,receipt});else if(seasonalDialog.open)closeSeasonal()}
+ finally{
+  try{if(!expired)await refreshWallet();}catch{}
+  setSeasonalBusy(false);
+  const recovered=accountCurrent(selection)&&seasonalOwned(selection.id);
+  const assigned=receipt?.garageId===garageId||recovered?.garageId===garageId;
+  if(seasonalDialog.open&&selectedSeasonal?.id===selection.id&&accountCurrent(selection))renderSeasonalDialog(selection.id,{message:assigned?"":message||(!assigned&&receipt?t("holidayGarageUnavailable"):""),claimed:assigned,receipt});
+  else if(seasonalDialog.open&&selectedSeasonal?.id===selection.id)closeSeasonal();
+ }
+}
+let catalogRefresh=null;
+async function fetchPublicCatalog(){
+ const res=await fetch(API_URL+"/api/shop/showroom",{cache:"no-store",signal:AbortSignal.timeout(12000)});
+ if(!res.ok)throw Error("Showroom unavailable");
+ const next=await res.json();
+ if(!next||!["cars","seasonalCars","homes","cosmetics","packs"].every(key=>Array.isArray(next[key])))throw Error("Invalid catalog");
+ return next;
 }
 async function reloadSeasonalCatalog(){
- try{const res=await fetch(API_URL+"/api/shop/showroom",{cache:"no-store"});if(!res.ok)throw Error();const next=await res.json();catalog.seasonalCars=next.seasonalCars;catalog.cars=next.cars;}
- catch{if(catalog){catalog.seasonalCars=[];catalog.cars.forEach(c=>c.available=false);}}
- showHolidayRow();if(catalog)showCarGrid();
+ if(!catalog)return;
+ if(catalogRefresh)return catalogRefresh;
+ const initial=catalog;
+ const run=(async()=>{
+  try{const next=await fetchPublicCatalog();if(catalog!==initial)return;catalog.seasonalCars=next.seasonalCars;catalog.cars=next.cars;}
+  catch{if(catalog===initial){catalog.seasonalCars=[];catalog.cars.forEach(c=>c.available=false);}}
+  showHolidayRow();if(catalog)showCarGrid();
+ })();
+ catalogRefresh=run;try{await run;}finally{if(catalogRefresh===run)catalogRefresh=null;}
 }
 showHolidayRow();
 const checkoutDialog=$("checkoutDialog");
 let selectedPack=null,busy=false;
 function showPacks(){
- const packs=wallet?.packs??catalog.packs;
- $("walletAmount").textContent=wallet?fmt.format(wallet.balance)+" HEAT":"—";
+ const packs=walletVerified?wallet?.packs??catalog.packs:catalog.packs;
+ $("walletAmount").textContent=walletVerified&&wallet?fmt.format(wallet.balance)+" HEAT":"—";
  $("walletAccount").textContent=account?t("account",{name:account.username}):"";
- $("walletTop").hidden=!wallet;
- $("walletTop").textContent=wallet?fmt.format(wallet.balance)+" HEAT":"";
+ $("walletTop").hidden=!walletVerified||!wallet;
+ $("walletTop").textContent=walletVerified&&wallet?fmt.format(wallet.balance)+" HEAT":"";
  $("packGrid").hidden=!(wallet?.checkoutEnabled??catalog.checkoutEnabled);
  $("packGrid").replaceChildren(...packs.map(({heat,cents})=>{
   const pack=el("article","pack"), coins=el("div","coins","◈ ◈");
@@ -438,7 +469,7 @@ function showPacks(){
    buy.disabled=!wallet?.checkoutEnabled||!walletVerified||!sameAccount()||busy;pack.append(buy);
   }return pack;
  }));
- $("walletStatus").textContent=!(wallet?.checkoutEnabled??catalog.checkoutEnabled)?t("checkoutOff"):wallet?"":getToken()?t("walletOff"):t("walletGuest");
+ $("walletStatus").textContent=accountStatus==="expired"?t("holidaySessionExpired"):getToken()&&!walletVerified?t("walletOff"):!(wallet?.checkoutEnabled??catalog.checkoutEnabled)?t("checkoutOff"):wallet?"":t("walletGuest");
 }
 function clearAccount(status){
  wallet=null;account=null;walletToken="";seasonalState=null;accountStatus=status;walletVerified=false;$("seasonalNotice").textContent="";
@@ -446,16 +477,16 @@ function clearAccount(status){
 function expireSession(token){
  if(getToken()!==token)return;
  try{localStorage.removeItem("vk_token")}catch{}
- ++walletRequest;walletPending=null;clearAccount("expired");
- if(catalog){showPacks();showCustomGrid();showHolidayRow();showCarGrid()}
+ ++walletRequest;walletPending=null;clearAccount("expired");invalidateAccountDialogs();
+ if(catalog){showPacks();showCustomGrid();showHolidayRow();showCarGrid();showHomeGrid()}
 }
 async function refreshWallet(){
  if(!catalog)return;
  const token=getToken();
  if(walletPending?.token===token)return walletPending.promise;
  const request=++walletRequest;
- if(!token){clearAccount(accountStatus==="expired"?"expired":"guest");showPacks();showCustomGrid();showHolidayRow();showCarGrid();return;}
- if(token!==walletToken){clearAccount("checking");showPacks();showHolidayRow();showCarGrid()}
+ if(!token){const hadAccount=Boolean(account||walletToken);clearAccount(accountStatus==="expired"?"expired":"guest");if(hadAccount)invalidateAccountDialogs();showPacks();showCustomGrid();showHolidayRow();showCarGrid();showHomeGrid();return;}
+ if(token!==walletToken){const hadAccount=Boolean(account||walletToken);clearAccount("checking");if(hadAccount)invalidateAccountDialogs();showPacks();showHolidayRow();showCarGrid();showHomeGrid();showCustomGrid()}
  const run=async()=>{
   const [next,me,seasonal]=await Promise.allSettled([api("/api/shop/wallet"),api("/me"),api("/api/shop/seasonal/owned")]);
   if(request!==walletRequest||token!==getToken())return;
@@ -464,7 +495,7 @@ async function refreshWallet(){
   if(me.status==="fulfilled"&&me.value.user){
    account=me.value.user;walletToken=token;
    // Failed reads must never leave a previously confirmed Buy button enabled.
-   walletVerified=next.status==="fulfilled"&&Number.isFinite(next.value.balance);
+   walletVerified=next.status==="fulfilled"&&Number.isSafeInteger(next.value.balance)&&next.value.balance>=0&&Array.isArray(next.value.packs)&&Array.isArray(next.value.owned);
    if(walletVerified)wallet=next.value;
    if(seasonal.status==="fulfilled")seasonalState=seasonal.value;
    accountStatus=walletVerified&&seasonal.status==="fulfilled"&&Array.isArray(seasonal.value.owned)&&Array.isArray(seasonal.value.garages)?"ready":"wallet-error";
@@ -477,45 +508,73 @@ async function refreshWallet(){
 }
 function openCheckout(pack,selection=null){
  const seasonalId=typeof selection==="string"?selection:null,directItem=selection&&typeof selection==="object"?selection:null;
- if(!wallet?.checkoutEnabled||!walletVerified||!sameAccount()||busy||(seasonalId&&!purchaseReady()))return;
- selectedPack={...pack,token:walletToken,accountId:account.id,seasonalId,directItem};
- $("checkoutSummary").textContent=fmt.format(pack.heat)+" HEAT · "+usd(pack.cents);
+ if(!wallet?.checkoutEnabled||!walletVerified||!sameAccount()||busy||(seasonalId&&!purchaseReady()))return false;
+ const current=currentHeatPack(pack,wallet.packs);
+ if(!current){$("walletStatus").textContent=t("checkoutPriceChanged");void refreshWallet();if(seasonalId)openSeasonal(seasonalId);else if(directItem)resumeDirect(directItem.kind,directItem.id);return false;}
+ selectedPack={...current,token:walletToken,accountId:account.id,seasonalId,directItem};
+ $("checkoutSummary").textContent=fmt.format(current.heat)+" HEAT · "+usd(current.cents);
  $("checkoutAccount").textContent=t("account",{name:account.username});
  $("checkoutReturnNote").hidden=!seasonalId&&!directItem;
  if(seasonalId||directItem)$("checkoutReturnNote").textContent=t("holidayCheckoutReturn",{name:directItem?.name??seasonalOffer(seasonalId).name});
  $("checkoutStatus").textContent="";
- checkoutDialog.showModal();
+ if(!checkoutDialog.open)checkoutDialog.showModal();
+ $("confirmCheckout").disabled=false;
+ return true;
 }
 function closeCheckout(){if(!busy)checkoutDialog.close();}
 $("checkoutClose").onclick=closeCheckout;$("cancelCheckout").onclick=closeCheckout;
 checkoutDialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
 checkoutDialog.addEventListener("close",()=>{const pack=selectedPack;selectedPack=null;if(pack?.token!==getToken()||pack?.accountId!==account?.id)return;if(pack.seasonalId&&!seasonalDialog.open)openSeasonal(pack.seasonalId);else if(pack.directItem)resumeDirect(pack.directItem.kind,pack.directItem.id)});
-const checkoutKey=(accountId,heat)=>"tv-showroom-checkout:"+accountId+":"+heat;
+const checkoutKeys=new Map();
 $("confirmCheckout").onclick=async()=>{
  if(busy||!selectedPack||!wallet?.checkoutEnabled||!walletVerified||!sameAccount()||(selectedPack.seasonalId&&!purchaseReady()))return;
- if(selectedPack.token!==getToken()||selectedPack.accountId!==account?.id){checkoutDialog.close();refreshWallet();return;}
- const {heat,accountId,seasonalId,directItem,token}=selectedPack;
+ const selection={...selectedPack};
+ if(!accountCurrent(selection)){checkoutDialog.close();void refreshWallet();return;}
+ if(!currentHeatPack(selection,wallet.packs)){$("checkoutStatus").textContent=t("checkoutPriceChanged");$("confirmCheckout").disabled=true;return;}
+ const {heat,accountId,seasonalId,directItem,token}=selection;
  busy=true;$("confirmCheckout").disabled=$("cancelCheckout").disabled=$("checkoutClose").disabled=true;
  $("checkoutStatus").textContent=t("opening");
- let key;try{key=sessionStorage.getItem(checkoutKey(accountId,heat));}catch{}
- key??=crypto.randomUUID();
- try{sessionStorage.setItem(checkoutKey(accountId,heat),key)}catch{}
+ let key,navigating=false;
  try{
+  key=checkoutRetryKey(accountId,heat,checkoutKeys);
   const result=await api("/api/shop/checkout",{method:"POST",body:JSON.stringify({heat,idempotencyKey:key})});
-  const url=new URL(result.url);
-  if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com")throw Error("Unexpected checkout destination");
-  try{sessionStorage.removeItem(checkoutKey(accountId,heat));if(seasonalId&&result.orderId)sessionStorage.setItem("tv-seasonal-checkout-order:"+result.orderId,seasonalId);if(directItem&&result.orderId)sessionStorage.setItem("tv-direct-checkout-order:"+result.orderId,JSON.stringify(directItem))}catch{}
-  location.assign(url.href);
+  // Account can switch while the POST/Stripe call is running. Never send
+  // the current browser into an old account's checkout or expose its receipt.
+  if(!accountCurrent(selection)||selectedPack?.token!==token||selectedPack?.accountId!==accountId)return;
+  const url=checkoutDestination(result);
+  rememberCheckoutOrder(result.orderId,{accountId,heat,key});
+  try{
+   sessionStorage.removeItem("tv-seasonal-checkout-order:"+result.orderId);
+   sessionStorage.removeItem("tv-direct-checkout-order:"+result.orderId);
+   if(seasonalId)sessionStorage.setItem("tv-seasonal-checkout-order:"+result.orderId,seasonalId);
+   if(directItem)sessionStorage.setItem("tv-direct-checkout-order:"+result.orderId,JSON.stringify(directItem));
+  }catch{}
+  // Keep the key until the exact payment order is terminal. A canceled or
+  // ambiguous checkout can resume the same session rather than create another.
+  if(!accountCurrent(selection))return;
+  location.assign(url.href);navigating=true;
  }catch(error){
-  if(error.status===401){expireSession(token);checkoutDialog.close();if(seasonalId)renderSeasonalDialog(seasonalId);if(seasonalId&&!seasonalDialog.open)seasonalDialog.showModal();return;}
-  if(error.code==="ORDER_CLOSED"){try{sessionStorage.removeItem(checkoutKey(accountId,heat))}catch{}}
-  // Retain the same idempotency key after ambiguous failures. Reopening
-  // cannot generate another order unless the prior attempt was known closed.
-  $("checkoutStatus").textContent=t("checkoutFailed");
+  if(error.status===401){expireSession(token);return;}
+  if(error.code==="ORDER_CLOSED"&&key)clearCheckoutRetry(accountId,heat,key,checkoutKeys);
+  if(accountCurrent(selection)&&checkoutDialog.open)$("checkoutStatus").textContent=t("checkoutFailed");
  }finally{
-  busy=false;$("confirmCheckout").disabled=$("cancelCheckout").disabled=$("checkoutClose").disabled=false;
+  busy=false;
+  $("confirmCheckout").disabled=$("cancelCheckout").disabled=$("checkoutClose").disabled=false;
+  if(!navigating){
+   if(!accountCurrent(selection)&&checkoutDialog.open){selectedPack=null;checkoutDialog.close();}
+   if(catalog)showPacks();
+  }
  }
 };
+function invalidateAccountDialogs(){
+ // An in-flight mutation remains fenced by its captured account and key.
+ // Clear old private content immediately; do not cancel a committed debit.
+ selectedSeasonal=null;if(seasonalDialog.open)seasonalDialog.close();seasonalBody.replaceChildren();seasonalStatus.textContent="";
+ selectedPack=null;if(checkoutDialog.open)checkoutDialog.close();
+ $("checkoutSummary").textContent=$("checkoutAccount").textContent=$("checkoutStatus").textContent="";
+ if(previewDialog.open)previewDialog.close();
+ directShop?.invalidateAccount();
+}
 function directLoginUrl({kind,id}){
  return entryUrl("/landing.html?return=showroom&kind="+encodeURIComponent(kind)+"&item="+encodeURIComponent(id)+(openedFromGame?"&from=game":""),lang);
 }
@@ -529,9 +588,7 @@ async function load(){
  $("catalogStatus").textContent=t("loading");
  try{
   // Intentionally no authorization: the same catalog is visible to everyone.
-  const res=await fetch(API_URL+"/api/shop/showroom",{cache:"no-store"});
-  if(!res.ok)throw Error();
-  catalog=await res.json();
+  catalog=await fetchPublicCatalog();
   showCarGrid();showHomeGrid();showCustomGrid();showPaintGrid();showPacks();showHolidayRow();
   $("dailyCopy").textContent=t("daily",{n:catalog.dailyHeat});
   $("catalogStatus").textContent="";
@@ -563,7 +620,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshOnR
 window.addEventListener("pageshow",event=>{if(event.persisted)refreshOnReturn()});
 window.addEventListener("storage",event=>{if(event.key==="vk_token"){
  ++walletRequest;walletPending=null;clearAccount(getToken()?"checking":"guest");
- if(seasonalDialog.open&&!seasonalBusy)closeSeasonal();if(checkoutDialog.open&&!busy)closeCheckout();if(previewDialog.open)previewDialog.close();directShop.close();
+ invalidateAccountDialogs();
  if(catalog){showPacks();showCustomGrid();showHolidayRow();showCarGrid();showHomeGrid()}refreshWallet().then(async()=>{await directShop.refresh();if(catalog){showHomeGrid();showCustomGrid()}});
 }});
 load();
