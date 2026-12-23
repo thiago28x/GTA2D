@@ -1,3 +1,4 @@
+import { economyReceiptDetails } from "../../shared/economy-receipt-details.js";
 import { memoryProfileMethods,pgProfileMethods } from "./player-profile-store.js";
 import { drainDailyHeat } from "./heat.js";
 import { STREET_CASH_DAILY_CAP, STREET_CASH_COOLDOWN_MS, STREET_CASH_WINDOW_MS } from "../../shared/economy-balance.js";
@@ -154,6 +155,7 @@ class MemoryStore {
     playerMesh = null,
     reason = "tx",
     meta = {},
+    includeReceipt = false,
   }) {
     if (!idempotencyKey) throw new Error("idempotencyKey is required");
     const player = this.players.get(playerId);
@@ -171,6 +173,7 @@ class MemoryStore {
         idempotentReplay: true,
         money: player.money,
         itemQuantity: itemId ? (inv.get(itemId) || 0) : null,
+        ...(includeReceipt ? { details: economyReceiptDetails(existing.deltaMoney, existing.meta) } : {}),
       };
     }
 
@@ -210,7 +213,7 @@ class MemoryStore {
       itemId,
       deltaQty,
       reason,
-      meta,
+      meta: structuredClone(meta),
       createdAt: Date.now(),
     });
 
@@ -220,6 +223,7 @@ class MemoryStore {
       ...(reason === "pay_n_spray" ? { statsCommitted: true } : {}),
       money: player.money,
       itemQuantity: nextQty,
+      ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, meta) } : {}),
     };
   }
 
@@ -501,6 +505,7 @@ class PostgresStore {
     playerMesh = null,
     reason = "tx",
     meta = {},
+    includeReceipt = false,
   }) {
     if (!idempotencyKey) throw new Error("idempotencyKey is required");
 
@@ -514,7 +519,7 @@ class PostgresStore {
 
       const curMoney = Number(playerRows[0].money);
       const existing = await tx`
-        SELECT player_id,reason,item_id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
+        SELECT player_id,reason,item_id,delta_money,meta FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
       `;
 
       if (existing.length > 0) {
@@ -527,7 +532,9 @@ class PostgresStore {
           `;
           itemQuantity = itemRows.length ? Number(itemRows[0].quantity) : 0;
         }
-        return { ok: true, idempotentReplay: true, money: curMoney, itemQuantity };
+        return { ok: true, idempotentReplay: true, money: curMoney, itemQuantity,
+          ...(includeReceipt ? { details: economyReceiptDetails(existing[0].delta_money, existing[0].meta) } : {}),
+        };
       }
 
       // The player row lock covers the rolling allowance across all room/server
@@ -593,6 +600,7 @@ class PostgresStore {
         ...(reason === "pay_n_spray" ? { statsCommitted: true } : {}),
         money: nextMoney,
         itemQuantity: nextQty,
+        ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, meta) } : {}),
       };
     });
   }

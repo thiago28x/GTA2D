@@ -375,18 +375,29 @@ export function createRoomCompanions(room) {
       return present(player,s,null,"counter_far");
     const price=companionOrderCost(def.price);
     if (!Number.isSafeInteger(price)||price<=0) return present(player,s,null,"venue_unavailable");
-    if (player.money<price) return present(player,s,"broke","broke");
+    // The durable receipt is checked before affordability. An order whose
+    // response was lost must still be recoverable from its original payment,
+    // even if the wallet is now too low for a newly selected dish.
     visit.busy=true;
     try {
       const result=await room.store.applyEconomyTx({playerId:player.id, idempotencyKey:"companion:"+player.id+":"+s.dateId,
-        reason:"companion_order_for_two",deltaMoney:-price,
+        reason:"companion_order_for_two",deltaMoney:-price,includeReceipt:true,
         meta:{doorId:visit.doorId, itemId, qty:2, companionId:s.profile.id}});
       if (result.ok && Number.isFinite(result.money)) player.money=result.money;
       if (sessions.get(player.id)!==s || player.interior!==visit) return;
       if (!result.ok) return present(player,s,"broke", result.error==="INSUFFICIENT_FUNDS" ? "broke" : "checkout");
-      s.item=itemId;
+      const paid=result.details;
+      const saved=paid?.meta;
+      // Retrying with a different menu button cannot claim that item or its
+      // preference bonus using the already committed cheaper order.
+      if(result.idempotentReplay && (!saved || saved.doorId!==visit.doorId ||
+          saved.companionId!==s.profile.id || saved.qty!==2 ||
+          !s.venue.items.includes(saved.itemId) || !Number.isSafeInteger(paid.deltaMoney) || paid.deltaMoney>=0))
+        return present(player,s,null,"checkout");
+      s.item=result.idempotentReplay?saved.itemId:itemId;
+      const paidPrice=paid ? -paid.deltaMoney : price;
       s.stage="ordered";
-      return present(player,s,"ordered");
+      return present(player,s,"ordered",null,{paidItemId:s.item,paidPrice});
     } catch { if (sessions.get(player.id)===s) return present(player,s,null,"checkout"); }
     finally {visit.busy=false;}
   }

@@ -74,14 +74,31 @@ test("first ride earns a contact, then diner date charges for two and persists r
     const visit=player.interior,where=INTERIOR_TYPES.diner.counter,visitId=visit.visitId;
     Object.assign(visit.position,{x:where.x,z:where.z});
     const before=player.money;
+    const trueCheckout=srv.store.applyEconomyTx.bind(srv.store);
+    let loseReply=true;
+    srv.store.applyEconomyTx=async tx=>{
+      const receipt=await trueCheckout(tx);
+      if(loseReply&&tx.reason==="companion_order_for_two"&&receipt.ok){
+        loseReply=false;throw Error("fixture committed but lost response");
+      }
+      return receipt;
+    };
     await action("order",{sessionId,visitId,value:"coffee"});
-    expect(last()?.stage).toBe("ordered");
+    expect(last()?.stage).toBe("arrived");
+    expect(last()?.problem).toBe("checkout");
+    // Retry after the committed first debit, selecting a different (more
+    // expensive) item and a stale zero display balance. The original paid
+    // coffee, not a free meal or a second charge, must be the settled date.
+    player.money=0;player.companionActionAt=0;
+    await action("order",{sessionId,visitId,value:"meal"});
+    expect(last()).toMatchObject({stage:"ordered",paidItemId:"coffee",paidPrice:2*INTERIOR_TYPES.diner.transactions.coffee.price});
     expect(player.money).toBe(before-2*INTERIOR_TYPES.diner.transactions.coffee.price);
-    await action("order",{sessionId,visitId,value:"coffee"});
+    await action("order",{sessionId,visitId,value:"meal"});
     expect(player.money).toBe(before-2*INTERIOR_TYPES.diner.transactions.coffee.price);
     const actor=visit.cast.find(a=>a.companion);
     Object.assign(visit.position,{x:actor.x,z:actor.z});
     action("talk",{sessionId,visitId,value:profile.preferred});expect(last()?.stage).toBe("talked");
+    expect(last().actions).toContainEqual({action:"activity",value:"coffee"});
     action("activity",{sessionId,visitId,value:"coffee"});expect(last()?.stage).toBe("activity");
     room.companions.step(.05,Date.now()+4000);expect(last()?.stage).toBe("finish");
     action("finish",{sessionId,visitId});expect(last()?.reason).toBe("completed");
@@ -89,8 +106,10 @@ test("first ride earns a contact, then diner date charges for two and persists r
     await Promise.all(player.npcs.companionWrites.values());
     const date=(await srv.store.sql`SELECT state FROM npc_relationships WHERE player_id=${player.id} AND npc_id=${profile.id}`)[0];
     expect((typeof date.state==="string"?JSON.parse(date.state):date.state).flags.companionMemory).toBe("diner_date");
-    const debits=await srv.store.sql`SELECT delta_money FROM economy_ledger WHERE player_id=${player.id} AND reason='companion_order_for_two'`;
+    const debits=await srv.store.sql`SELECT delta_money,meta FROM economy_ledger WHERE player_id=${player.id} AND reason='companion_order_for_two'`;
     expect(debits).toHaveLength(1);
+    expect(Number(debits[0].delta_money)).toBe(-2*INTERIOR_TYPES.diner.transactions.coffee.price);
+    expect((typeof debits[0].meta==="string"?JSON.parse(debits[0].meta):debits[0].meta).itemId).toBe("coffee");
 
     // A player who finishes the activity and uses the venue exit still
     // completes the date; leaving before the activity is done does not.

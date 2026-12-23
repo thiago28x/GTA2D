@@ -301,3 +301,45 @@ both initial vote states, different users, different feature IDs, wrong
 parent, concurrent comment/status/vote, and delete/vote all passed in two
 independent PostgreSQL pools and Memory. Combined feature route/pagination/
 vote tests: 5 passed, 634 assertions. No live data or charges.
+
+### Phase 26: Original paid date order and rain combo receipts
+
+A date's stable debit key previously matched only player/reason/ledger
+item ID (the companion menu item lived in metadata). When a checkout
+committed but its response failed before the date stage advanced, retrying a
+different menu button settled that second item even though only the first was
+paid for. The local balance precheck could also prevent recovery after a
+committed order. Generic economy transactions now optionally provide the
+original committed amount and cloned metadata to internal callers; existing
+callers and their public shapes are unchanged. Memory, durable PostgreSQL
+and solo share the details contract (solo now retains ordinary receipt
+metadata alongside owned-vehicle receipts). No new ledger schema or historical
+change.
+
+Companion checkout validates the original replay's door/companion/quantity/
+menu and negative paid amount, then settles the actually paid item and price;
+affordability remains authoritative inside the wallet transaction and no
+second debit occurs. Public event only includes the settled item ID and price,
+not raw receipt metadata. If the legacy receipt is malformed the existing
+checkout feedback stays recoverable rather than inventing a new item.
+Make-it-rain similarly returns original charged amount, combo, tier/label/
+color/window on replay and never advances a newer streak or repeats the
+client visual effect. If a newly committed same-visit receipt's response
+was lost, repair its original combo timestamp without starting a new
+window. Historical combo metadata without visit/timestamp is still read
+exactly but never modifies current streak state.
+
+Waifu branch rehearsal note: retain the existing reserved table, service/
+escort, seating flow; derive servingKind/favoriteOrder and companion activity
+from the validated settled `s.item`, not the retry button. Keep its richer
+stage/event arguments and place paidItemId/paidPrice into its result shape.
+Do not merge the separate Waifu branch into reliability automatically.
+
+Actual disposable PostgreSQL date flow committed coffee then deliberately
+lost response, retried meal with a stale zero actor balance, settled the
+original coffee/price, confirmed correct coffee activity and one debit;
+normal later date and durable relationship still passed. Memory, Solo and PG
+rain tests checked exact older replay at a newer tier, lost postcommit
+response recovery, legacy receipt and cloned metadata isolation. Combined
+existing combo/date and new focused fixtures: 8 tests/171 assertions. No
+OpenRouter, Stripe, live database or browser.

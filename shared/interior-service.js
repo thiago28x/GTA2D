@@ -102,7 +102,9 @@ export async function interactInside(store, player, message) {
         idempotencyKey: "interior:" + player.id + ":" + txId,
         reason: "interior_" + visit.type + "_make_it_rain",
         deltaMoney: -tier.cost,
-        meta: { doorId: visit.doorId, combo: nextCombo, multiplier: tier.multiplier, tier: tier.label },
+        includeReceipt: true,
+        meta: { doorId: visit.doorId, combo: nextCombo, multiplier: tier.multiplier, tier: tier.label,
+          tierColor: tier.color, comboWindowMs: MAKE_IT_RAIN_COMBO_WINDOW_MS, visitId: visit.visitId, at: now },
       });
       if (!receipt.ok) {
         return {
@@ -114,9 +116,32 @@ export async function interactInside(store, player, message) {
         };
       }
       player.money = receipt.money;
-      if (!receipt.idempotentReplay) {
-        visit.rainCombo = { count: nextCombo, lastAt: now };
+      if (receipt.idempotentReplay) {
+        const original = receipt.details?.meta;
+        const cost = -receipt.details?.deltaMoney;
+        if (!original || !Number.isSafeInteger(original.combo) || original.combo < 1 ||
+            !Number.isSafeInteger(cost) || cost <= 0) {
+          // Unknown old metadata: never invent a different price or combo.
+          return { ok: true, idempotentReplay: true };
+        }
+        const originalTier = makeItRainTier(original.combo);
+        // Recover the authoritative combo if the commit succeeded but the
+        // original call failed before updating this same visit. Never
+        // overwrite a newer combo or restart the old window.
+        if (original.visitId === visit.visitId && Number.isFinite(original.at) &&
+            (!visit.rainCombo || original.at > visit.rainCombo.lastAt)) {
+          visit.rainCombo = { count: original.combo, lastAt: original.at };
+        }
+        return {
+          ok: true, cost, combo: original.combo,
+          multiplier: original.multiplier ?? originalTier.multiplier,
+          tierLabel: original.tier ?? originalTier.label,
+          tierColor: original.tierColor ?? originalTier.color,
+          comboWindowMs: original.comboWindowMs ?? MAKE_IT_RAIN_COMBO_WINDOW_MS,
+          idempotentReplay: true,
+        };
       }
+      visit.rainCombo = { count: nextCombo, lastAt: now };
       return {
         ok: true,
         cost: tier.cost,
@@ -125,7 +150,7 @@ export async function interactInside(store, player, message) {
         tierLabel: tier.label,
         tierColor: tier.color,
         comboWindowMs: MAKE_IT_RAIN_COMBO_WINDOW_MS,
-        idempotentReplay: Boolean(receipt.idempotentReplay),
+        idempotentReplay: false,
       };
     } catch (error) {
       console.warn("Make it rain checkout failed", error);
