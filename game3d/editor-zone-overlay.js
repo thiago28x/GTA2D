@@ -83,3 +83,94 @@ export function rebuildZoneMeshes(group,zones,terrain,{visible=true,heightAt=lan
     mesh.renderOrder=900;group.add(mesh);
   }
 }
+
+// Dirty buckets limit preview reconstruction to the cells actually painted.
+// Zone ownership/protection still comes from the same immutable read of the
+// authored cells; this class only manages temporary scene resources.
+const TILE_CELLS = 12;
+const tileId = (key) => {
+  const [x, z] = key.split(",").map(Number);
+  return Math.floor(x / TILE_CELLS) + "," + Math.floor(z / TILE_CELLS);
+};
+
+export class EditorZoneOverlay {
+  constructor(root, heightAt = landHeight) {
+    this.root = root;
+    this.heightAt = heightAt;
+    this.tiles = new Map();
+    this.zones = this.terrain = null;
+  }
+
+  clear() {
+    for (const tile of this.tiles.values()) {
+      rebuildZoneMeshes(tile.group, null, null, { visible: false });
+      tile.group.removeFromParent();
+    }
+    this.tiles.clear();
+    this.zones = this.terrain = null;
+    this.root.visible = false;
+  }
+
+  #add(tile) {
+    const group = new THREE.Group();
+    group.name = "Zone overlay tile";
+    this.root.add(group);
+    const entry = { group, cells: Object.create(null), count: 0 };
+    this.tiles.set(tile, entry);
+    return entry;
+  }
+
+  #paint(entry) {
+    rebuildZoneMeshes(entry.group, { cell: this.zones.cell, cells: entry.cells }, this.terrain, { heightAt: this.heightAt });
+  }
+
+  rebuild(zones, terrain, visible = true) {
+    this.clear();
+    if (!visible) return;
+    this.zones = zones;
+    this.terrain = terrain;
+    this.root.visible = true;
+    for (const [key, id] of Object.entries({ ...zones.cells, ...zones.protected })) {
+      if (!Object.hasOwn(ZONE_BY_ID, id)) continue;
+      const tile = tileId(key);
+      const entry = this.tiles.get(tile) ?? this.#add(tile);
+      entry.cells[key] = id;
+      entry.count++;
+    }
+    for (const entry of this.tiles.values()) this.#paint(entry);
+  }
+
+  update(zones, terrain, keys, visible = true) {
+    if (!visible || zones !== this.zones || terrain !== this.terrain || !this.root.visible) {
+      if (visible || this.tiles.size) this.rebuild(zones, terrain, visible);
+      return;
+    }
+    const dirty = new Set();
+    for (const key of keys) {
+      const tile = tileId(key);
+      const existing = this.tiles.get(tile);
+      const id = zones.protected?.[key] ?? zones.cells?.[key];
+      if (!Object.hasOwn(ZONE_BY_ID, id)) {
+        if (!existing || !Object.hasOwn(existing.cells, key)) continue;
+        delete existing.cells[key];
+        existing.count--;
+      } else {
+        const entry = existing ?? this.#add(tile);
+        const prev = entry.cells[key];
+        if (prev === id) continue;
+        entry.cells[key] = id;
+        if (prev === undefined) entry.count++;
+      }
+      dirty.add(tile);
+    }
+    for (const tile of dirty) {
+      const entry = this.tiles.get(tile);
+      if (entry.count) this.#paint(entry);
+      else {
+        rebuildZoneMeshes(entry.group, null, null, { visible: false });
+        entry.group.removeFromParent();
+        this.tiles.delete(tile);
+      }
+    }
+  }
+}

@@ -1424,7 +1424,7 @@ import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
-import { zoneLabelAnchors, rebuildZoneMeshes } from "./game3d/editor-zone-overlay.js";
+import { zoneLabelAnchors, EditorZoneOverlay } from "./game3d/editor-zone-overlay.js";
 import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
 import { getVehicleSpec, pickWeightedVehicle, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
@@ -5646,6 +5646,7 @@ let zoneStroke = null;
 const zoneOverlay = new THREE.Group();
 zoneOverlay.name = "ZoneOverlay";
 view.scene.add(zoneOverlay);
+const zoneOverlayTiles = new EditorZoneOverlay(zoneOverlay);
 const roadLabelLayer = $("roadLabels");
 const roadLabelAim = new THREE.Vector3();
 let roadLabelKey = "";
@@ -5752,10 +5753,16 @@ function updateZoneLabels() {
   }
 }
 
+function zoneOverlayVisible() { return editorMode === "zones" && $("chkZoneOverlay")?.checked !== false; }
+
 function rebuildZoneOverlay() {
-  const visible=editorMode === "zones" && $("chkZoneOverlay")?.checked!==false;
-  rebuildZoneMeshes(zoneOverlay,currentZones,currentTerrain,{visible});
+  const visible = zoneOverlayVisible();
+  zoneOverlayTiles.rebuild(currentZones, currentTerrain, visible);
   zoneLabelLayer.hidden = !visible;
+  updateZoneStats();
+}
+
+function updateZoneStats() {
   zoneLabelsDirty = true;
   requestEditorDraw();
   const shown=zoneCellCount(currentZones),protectedCount=protectedCellCount(currentZones);
@@ -5812,7 +5819,8 @@ function paintZoneAt(p, erase) {
   const changed = paintZoneCells(
     currentZones, p.x, p.z,
     $("zoneBrushRadius").valueAsNumber,
-    erase ? null : selectedZone
+    erase ? null : selectedZone,
+    key => (zoneStroke.changedKeys ??= new Set()).add(key)
   );
   if (changed) {
     zoneStroke.changed = zoneStroke.overlayDirty = true;
@@ -5821,8 +5829,9 @@ function paintZoneAt(p, erase) {
 
 function flushZoneBrushOverlay(now, force = false) {
   if (!zoneStroke?.overlayDirty || (!force && now < (zoneStroke.nextOverlayAt ?? 0))) return;
-  rebuildZoneOverlay();
-  zoneStroke.nextOverlayAt = now + 90;
+  zoneOverlayTiles.update(currentZones, currentTerrain, zoneStroke.changedKeys, zoneOverlayVisible());
+  zoneStroke.changedKeys.clear();
+  zoneStroke.nextOverlayAt = now + 45;
   zoneStroke.overlayDirty = false;
   requestEditorDraw();
 }
@@ -5833,7 +5842,7 @@ function finishZoneStroke() {
   flushZoneBrushOverlay(performance.now(), true);
   const changed = zoneStroke.changed;
   zoneStroke = null;
-  if (changed) requestEditorDraw();
+  if (changed) updateZoneStats();
   brushPreviewUntil = 0;
   if (changed) {
     pushHistory({ refreshGround: false });
@@ -9447,7 +9456,9 @@ function frame(now, dt) {
   const continuous = Boolean(needsRender || brushInput || keyboardRotation || isKeyboardPanning() ||
     runTraffic || runPedestrians);
   const settleAt = Math.max(wheelPreviewUntil, dragPreviewUntil, brushPreviewUntil);
-  return { continuous, wakeAt: options.fast && moving && settleAt > now ? settleAt + 1 : undefined };
+  const previewWake = options.fast && moving && settleAt > now ? settleAt + 1 : Infinity;
+  const zoneWake = zoneStroke?.overlayDirty ? zoneStroke.nextOverlayAt ?? now : Infinity;
+  return { continuous, wakeAt: Math.min(previewWake, zoneWake) };
 }
 requestEditorDraw();
 addEventListener("resize", () => {

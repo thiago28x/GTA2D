@@ -32,3 +32,9 @@ Run `node scripts/benchmark-editor-revisions.mjs` to compare 80 one-object edits
 ## 5. Sculpt preview transactions
 
 A sculpt stroke still applies each accepted dab to the editable height and grass data. It now updates GPU-visible vertices and analytical normals once per animation frame (and flushes the final sample on release), not once per input sample. The dirty footprint is the exact union of the dab regions, not the entire bounding rectangle between distant inputs. Stale work is discarded on a new island. A 24-dab fixture changed 24 geometry refreshes into one and matched positions, normals and the final bounding sphere byte-for-byte; no gameplay renderer behavior or history data changed.
+
+## 6. Dirty tile district painting
+
+The district brush still uses the same cell, radius, and protected-land rules. Its preview re-triangulates only modified 12×12-cell tiles, not every painted zone on each preview tick. It flushes a pending update even if the mouse stops before the preview deadline, and finalizes one history entry on release. Protected cells, selected tool feedback and authored schema are untouched. Labels/stats refresh after the gesture rather than walking the whole grid for every input sample.
+
+In a 1,600-cell fixture on authored Rust Harbor terrain, 24 small brush updates took 551 → 33 ms across seven CPU runs, with 960,000 → 86,400 terrain-height samples. Static draw groups increased from 3 to 34 for this overlay only; tiles can be individually culled outside the viewport. The exact triangles/materials and protected-cell state were verified. This is a geometry/construction benchmark, not device FPS.
