@@ -29,7 +29,8 @@ export function computeSeatedRiderWorldTransform(vehicle, outPos = new THREE.Vec
   if (!cfg || !vehicle) return null;
 
   if (vehicle.bodyGroup && vehicle.group) {
-    vehicle.group.updateMatrixWorld(true);
+    // localToWorld updates just this body's ancestor transforms. Wheels,
+    // doors and other descendants need no repeated matrix walk for a seat.
     outPos.set(cfg.seatLocal.x, cfg.seatLocal.y, cfg.seatLocal.z);
     vehicle.bodyGroup.localToWorld(outPos);
   } else {

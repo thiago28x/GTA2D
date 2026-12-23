@@ -161,3 +161,13 @@ Two targeted Node tests pass: all ten normalized maps' layouts/lamps/pole collid
 | Mangrove Bay | 3.632ms | 7.489ms | .00017ms | no graded cap |
 
 First computation was cold and includes other first-use caches; no saving claimed there. Repeated layout timings are 5 warmed rounds, per-hit median across 1000 identity-checked calls. Cap timings are 3 rounds on freshly normalized maps, 70,035 and 79,634 triangles exactly, before/after bytes identical. VP1 isolated terrain build saves ~1 second in this environment. This is **not** a measured complete page load or real FPS gain. Main startup graph integration can measure actual browser startup separately if requested.
+
+## Phase 14 — bounded heart material reuse and seat transform traversal (fixed)
+
+Extracted the NPC's floating-heart renderer into `game3d/npc-heart-particles.js`. Only inactive materials are pooled (up to 32), not the live particle count. Each spawn still creates a fresh Sprite identity (transparent ordering/insertion remains normal) on Three's shared sprite geometry, with identical texture/palette, distribution of offsets/sway, pop/opacity curves, 1.35s lifetime and world-space motion. Material color/opacity reset on reuse; expiration removes the Sprite and returns/disposes its material; renderer clear releases all retained/active materials, texture remains reusable as before until disposal. No arbitrary heart visibility reduction.
+
+Both visible rider and companion boarding seat transforms previously forced a full vehicle descendant matrix walk, followed immediately by localToWorld (which already updates the required ancestor chain). Removed the redundant broad traversal; reused the NPC rider scratch point and added a separate boarding-point scratch so overlapping seat/boarding state cannot overwrite the seated point. Positions/orientations and vehicle physics untouched.
+
+Three focused real-Three tests passed (892 assertions): exact color/position/scale/sway/fade/lifetime/reuse ordering; a 13-worker deterministic crowd (1,300 emissions, all 52 concurrently visible hearts retained, 65 material allocations instead of one per spawn = 95% fewer, all materials freed exactly once, inactive bound enforced); 150 dirty parent/root/body transform variations with exact seat vectors/heading/pitch/roll and zero unrelated descendant updates. No browser.
+
+`node scripts/benchmark-seat-transforms.mjs`, actual procedural vehicle rigs, 20,000 seat queries, warmed five-round CPU medians: sportBike (17 nodes) 13.120→3.631ms; speedboat (26) 18.785→3.874ms; Pier Pressure yacht (18) 14.037→3.871ms, sums exactly equal. This is a small per-query CPU optimization, not an FPS claim.
