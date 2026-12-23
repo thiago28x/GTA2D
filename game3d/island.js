@@ -8,7 +8,8 @@ import { buildGradedCap, chunkGradedCap, drapeMeshes, cutGrassGeometry, updateGr
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
-import { roadSections, roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
+import { joinedRoadSections } from "./road-joins.js";
+import { roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
 import { createBeachSurface } from "./beach.js";
 import {
   createGrassTexture,
@@ -49,7 +50,6 @@ import {
   getRoadTypeSpec,
   getSidewalkSpec,
   dividedRoadLayout,
-  exposedRoadEnd,
 } from "../shared/road-network.js";
 
 import { getRoadLayout, isNearJunction, registerStaticRoadLayout } from "../shared/road-furniture.js";
@@ -112,61 +112,6 @@ function visibleMarking(row, offset, nearby, includeWalk = false, openings = nul
   return paths;
 }
 
-// Build a snapped bend once in travel order, then give each editable path
-// its own half. Reversing a path also reverses its lateral axis.
-function joinedRoadSections(entries, bridges) {
-  const ends = [];
-  const layouts = new Map();
-  for (const entry of entries) {
-    const {road, samples, width} = entry;
-    const profile = bridges?.profiles.get(road);
-    const half = (width + getSidewalkSpec(road.sidewalk).extraWidth)/2;
-    const rows = roadSections(samples, profile, road.smooth !== false, half);
-    const layout = {rows, neighbors: new Map(), freeEnds: [true, false].filter(start => exposedRoadEnd(entry, start, entries))};
-    layouts.set(road, layout);
-    for (const start of [true,false]) {
-      const point = samples[start ? 0 : samples.length-1];
-      ends.push({road, samples, profile, half, layout, start, point});
-    }
-  }
-  const reverse = row => row.slice().reverse().map(([x,z,u,v,h]) => [x,z,-u,-v,h]);
-  for (const a of ends) {
-    const matches = ends.filter(b => Math.hypot(a.point[0]-b.point[0], a.point[1]-b.point[1]) <= 0.08);
-    if (matches.length !== 2 || matches[0] !== a) continue;
-    const b = matches[1];
-    if (a.road.type !== b.road.type) continue;
-    // Use up to two dry spans per side. Keep the remote faces fixed so
-    // neighboring curves and bridge ramps still meet their original edges.
-    const approach = end => {
-      const {samples, start, profile, layout} = end;
-      const pts = [end.point], indices = [];
-      for (let k = 0; k < Math.min(2,layout.rows.length); k++) {
-        const i = start ? k : layout.rows.length-1-k;
-        if (profile?.heights[i] || profile?.heights[i+1]) break;
-        indices.push(i);
-        pts.push(samples[start ? i+1 : i]);
-      }
-      return {pts, indices};
-    };
-    const left = approach(a), right = approach(b);
-    if (!left.indices.length || !right.indices.length) continue;
-    const points = left.pts.reverse().concat(right.pts.slice(1));
-    const curve = roadSections(points, null, true, Math.max(a.half,b.half));
-    const split = left.indices.length;
-    for (const [end, part, other] of [[a,left,b],[b,right,a]]) {
-      const {rows, neighbors} = end.layout;
-      part.indices.forEach((i,k) => {
-        let row = end === a ? curve[split-1-k] : curve[split+k];
-        if (end.start === (end === a)) row = reverse(row);
-        const far = end.start ? row.length-1 : 0;
-        if (k === part.indices.length-1) row[far] = end.start ? rows[i].at(-1) : rows[i][0];
-        rows[i] = row;
-        neighbors.set(i,other.road);
-      });
-    }
-  }
-  return layouts;
-}
 
 /**
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,

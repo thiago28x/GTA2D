@@ -265,3 +265,18 @@ Two focused real-Three tests / 887 assertions: protected/diagonal label anchors,
 | Mangrove Bay | 818 | 1,636 / 1,636 | 1.99 / .62ms | .004ms |
 
 These are isolated editor overlay costs, not browser startup or game FPS. No authored map changes. Module and script syntax/diff checks passed.
+
+## Phase 23 — extract and accelerate exact road join endpoint/segment lookup (fixed)
+
+Road join construction compared every endpoint to every other and every exposed-end query to every sampled segment. Moved the cohesive join logic out of island.js into `game3d/road-joins.js`. Build a local ordered segment grid expanded by the maximum original road join distance and a tiny conservative padding, then apply the exact old closest-point/road-width predicate. Same road/segment order; endpoint matching grid uses original .08m Euclidean threshold and returns ties in original insertion order, including three-way/degenerate cases. Invalid/oversized grids fall back to the linear path. No persistent editor or server indexing; every build recreates inputs; shared joinDistance exported as the same existing predicate.
+
+Two focused real-Three tests compare complete authored layouts on all ten maps (135 road paths, 5,094 rows), every row, free end and neighbor identity/order exactly. Fixture covers .08 threshold and above, three-way ties, loops and zero-length segments, different widths/road types, negative/cell-boundary coordinates, same-reference road edits and oversized/invalid-grid fallback. No geometry, road handling or authored layout changes.
+
+`node scripts/benchmark-road-joins.mjs`, five isolated CPU rounds with the same upstream road samples/bridge profiles (not total startup):
+| Map | Road paths / rows | Old / indexed median |
+| --- | ---: | ---: |
+| VP1 | 29 / 951 | 4.63 / 1.08ms |
+| Rust Harbor | 45 / 2,548 | 14.50 / 3.01ms |
+| Mangrove Bay | 13 / 219 | .34 / .19ms |
+
+Exact join rows and all metadata compared every round. No actual browser/FPS measurement.
