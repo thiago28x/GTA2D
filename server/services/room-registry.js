@@ -545,6 +545,9 @@ export class RoomRegistry {
     spawnNearPlayerId = null,
     strictPreferredRoom = false,
     notifyFn = null,
+    // HTTP and in-game friend joins may start before a lobby socket exists.
+    // Such intents have reconnect grace until status polling or socket attach.
+    queueAttached = true,
   }) {
     const targetRegionId = regionId || DEFAULT_REGION_ID;
     const region = getRegion(targetRegionId);
@@ -651,7 +654,7 @@ export class RoomRegistry {
       item.strictPreferredRoom = strictPreferredRoom;
       item.level = level;
       item.username = username;
-      item.detachedUntil=null;
+      item.detachedUntil=queueAttached?null:Date.now()+QUEUE_RECONNECT_GRACE_MS;
       if (notifyFn) item.notifyFn = notifyFn;
       item.reason = queueReason;
       const meta = this._queueMetaForIndex(existingIdx);
@@ -673,7 +676,7 @@ export class RoomRegistry {
       spawnNearPlayerId,
       strictPreferredRoom,
       enqueuedAt: Date.now(),
-      detachedUntil:null,
+      detachedUntil:queueAttached?null:Date.now()+QUEUE_RECONNECT_GRACE_MS,
       reason: queueReason,
       notifyFn: typeof notifyFn === "function" ? notifyFn : () => {},
     });

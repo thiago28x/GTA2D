@@ -17,7 +17,7 @@ export function cleanStats(raw = {}) {
 // Memory/offline equivalent of counters committed with a successful durable
 // economy operation. Call only after validation/replay guards, alongside the
 // actual wallet mutation, never from an HTTP response callback.
-export function recordEconomyStats(player, { deltaMoney = 0, carsBought = 0, resprays = 0 } = {}) {
+export function recordEconomyStats(player, { deltaMoney = 0, carsBought = 0, resprays = 0, finesPaid = 0 } = {}) {
   const stats = player.stats ||= {};
   if (deltaMoney > 0) {
     stats.cashEarned = (stats.cashEarned || 0) + deltaMoney;
@@ -27,4 +27,5 @@ export function recordEconomyStats(player, { deltaMoney = 0, carsBought = 0, res
   }
   if (carsBought) stats.carsBought = (stats.carsBought || 0) + carsBought;
   if (resprays) stats.resprays = (stats.resprays || 0) + resprays;
+  if (finesPaid) stats.finesPaid = (stats.finesPaid || 0) + finesPaid;
 }

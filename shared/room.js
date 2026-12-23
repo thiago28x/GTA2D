@@ -850,25 +850,30 @@ export class GameRoom {
   persistCrime(player) { return persistPlayerCrime(this,player); }
 
   issueFine(p, amount, outcome) {
-    this.bumpStat(p, "finesPaid", amount);
     const law = p.law;
     const charge = {
       playerId: p.id, idempotencyKey: "police:" + crypto.randomUUID(),
       deltaMoney: -amount, reason: "police_fine", meta: { outcome },
     };
-    p.finePending = (async () => {
+    // Don't lose an earlier in-flight fine at disconnect or publish its
+    // older balance after a later fine. Level bonuses keep their original
+    // amount/key and complete before this already-quoted fine is debited.
+    p.finePending = Promise.allSettled([p.finePending, p.levelUpPending]).then(async () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const result = await this.store.applyEconomyTx(charge);
           if (!result.ok) throw new Error(result.error);
           p.money = result.money;
+          // Real stores atomically count the actually debited fine. Keep a
+          // compatibility fallback only for custom older stores.
+          if (!result.idempotentReplay && !result.statsCommitted) this.bumpStat(p, "finesPaid", amount);
           law.fine = amount;
           return;
         } catch (error) {
           if (attempt === 2) console.error("Police fine failed", error);
         }
       }
-    })();
+    });
   }
 
   respawn(p, spawn) {

@@ -7,7 +7,7 @@ import { DEFAULT_REGION_ID } from "../../shared/regions.js";
  * - POST /lobby/join
  * - POST /lobby/leave-queue
  */
-export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess }) {
+export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess, hasLobbyConnection }) {
   return async function handle(req, url, cors) {
     const p = url.pathname;
     if (p !== "/lobby/status" && p !== "/lobby/join" && p !== "/lobby/leave-queue") {
@@ -20,6 +20,9 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
 
     if (p === "/lobby/status") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      // Renew a fallback poll immediately after authentication, before
+      // potentially slow story access, then fetch the newest state.
+      roomRegistry.getPlayerQueueState(user.id);
       const access=await getArrivalAccess?.(user);
       const queue=roomRegistry.getPlayerQueueState(user.id);
       const ticket=roomRegistry.getPlayerTicket(user.id);
@@ -61,6 +64,7 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
         storyArrivalAccess: await getArrivalAccess?.(user),
         regionId,
         preferredRoomId,
+        queueAttached: Boolean(hasLobbyConnection?.(user.id)),
         notifyFn: (payload) => notifyLobbyPlayer?.(user.id, payload),
       });
 

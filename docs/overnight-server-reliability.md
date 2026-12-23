@@ -384,3 +384,107 @@ and solo parity passed. 4 new tests/62 assertions plus 5 filtered existing
 crime/disconnect tests/21 assertions, all passed. Merge retain editor
 backend's accepted-action drain and quiescence; update only the crime
 section of final checkpoint, not unrelated lifecycle work.
+
+### Phase 28: Count fines only when actual debit commits
+
+The room previously incremented finesPaid before the wallet transaction,
+so a failed/insufficient debit still appeared as paid. It also replaced
+the previous `finePending` promise when a second fine occurred, risking
+a stale balance/unfinished write during disconnect. Count the paid fine
+with the actual negative `police_fine` economy receipt in PostgreSQL,
+Memory and Solo, alongside existing cashSpent. A replay never counts it
+twice, and a failed debit never increments it. No amount, capture, pricing,
+or previous statistic is rewritten. The room serializes already-quoted
+fine work per actor behind previous fine/level settlement, sets law.fine/
+wallet only after success, and final stats flush waits for that chain.
+An older custom store without committed-stat support retains a guarded
+non-replay fallback.
+
+Disposable Memory and PG room fixtures forced three failed attempts (no
+balance/fine/stat change), lost a successful debit response and recovered
+the receipt once, then delayed two fines through disconnect/reconnect.
+A second actual PG pool replayed the paid key without double counting;
+unaffordable debit left counters unchanged. Solo parity and existing
+player-stats suite passed, 6 tests/46 assertions. No historical backfill.
+
+### Phase 29: Reject inherited shop items and invalid wallet arithmetic before writes
+
+Pre-fix reproduction: an outdoor shop request with itemId "constructor"
+selected an inherited Object function as a truthy menu item, computed
+undefined price / NaN debit, and both actual Memory and Solo returned
+success while the actor wallet was NaN. Structured item values could also
+throw before a result. Require a string own menu item and nonnegative
+integer catalog price before any player cooldown/loadout/checkout change.
+A zero price remains valid if present in the authored menu.
+
+At the shared generic economy boundary, require nonempty string player/key/
+reason and optional item/look, safe integer signed cash and quantity, valid
+quantity cap (finite nonnegative integer or existing Infinity default), and
+JSON-compatible receipt metadata before changing wallet/inventory/ledger.
+Deny unsafe integer wallet sums and quantities outside the existing
+nonnegative PostgreSQL INTEGER range; signed negative credits and existing
+insufficient-funds/items/owned semantics remain unchanged. Original receipt
+details and idempotent valid retries still return the committed result. The
+metadata representation now agrees across actual PG, Memory and Solo;
+circular metadata cannot partially mutate a session wallet. No catalog
+prices, historical balances, item rules, or schema changed. Existing
+accounting call sites and BIGINT/INTEGER columns use integer units; there
+is no legitimate fractional currency to preserve.
+
+Pre-fix actual Memory/Solo repro confirmed contaminated fixture wallets.
+After fix, Memory/Solo/real disposable PG checked 28 structured/nonfinite/
+overflow/malformed transactions and inherited/array/object shop IDs with
+unchanged balance, inventory, ledger, stats, cooldown and loadout. Valid
+coffee purchase, positive credit, negative debit, zero-cost item, consume,
+inventory overflow and exact replay all passed: 3 tests/162 assertions.
+Existing economy balance and original receipt fixtures also passed:
+9 tests/354 assertions. No real player wallet touched.
+
+### Phase 30: Bound detached HTTP/game queue intent and validate friend response
+
+HTTP /lobby/join and /friends/join could create a waiting queue entry before
+any lobby WebSocket existed, but the reconnect grace was assigned only when
+a lobby socket disconnected. Abandoning that request (notably from the game)
+could therefore leave an indefinite queue entry until capacity eventually
+opened. Use the existing 30-second detached reconnect grace for HTTP/game
+origin when no active lobby socket owns the queue. Authenticated status and
+same-intent HTTP retry renew the lease without changing FIFO position,
+enqueuedAt or strict friend target; live lobby socket attaches/replays and
+clears the lease. Ordinary active game disconnect refreshes grace only if
+no live lobby socket is already attached (normal transition race). Expired
+intents are removed before ticket allocation; existing ticket TTL and
+explicit cancel behavior remain unchanged. No API shape change.
+
+Also require actual boolean `accept` in /friends/respond. A malformed
+object/array/number had been interpreted as false and discarded a real
+pending invitation. Return existing bad_request before mutation; genuine
+true/false remain accept/reject.
+
+Actual local disposable two-room WS fixtures verified full friend's target
+queue from an active different room, game close→lobby resume and race with
+lobby already attached, HTTP status and repeated POST renewal,
+abandoned deadline, explicit cancel, and malformed/true/false friend
+responses. HTTP-only abandonment could not become a ticket. Existing
+reconnect tests passed, 3/56 assertions, and existing friend-ticket/fairness
+tests passed separately, 7/57. This completes the requested server review
+scope; preserve strict authored map-health gates in requestJoin/consume
+during combined merge.
+
+### Phase 31: Apply the same safe wallet bound to new level receipt transaction
+
+Integration audit of phases 27/29 found the specialized level reward path
+could bypass the generic integer wallet ceiling. Preflight the actual unpaid
+event keys under the same PostgreSQL player lock (existing receipts still
+suppress payment); guard the sum and next wallet balance before inserting
+any new receipt or advancing the crime snapshot. Memory and Solo check the
+same bound before mutation. A valid receipt replay when the balance is
+exactly Number.MAX_SAFE_INTEGER remains valid; a newly earned amount that
+would exceed it returns existing INVALID_TRANSACTION with no points, stats,
+wallet, or receipt change. No changes to historical data or reward amounts;
+no new level inferred from persisted points.
+
+Actual Memory/Solo/disposable PostgreSQL fixtures credited to MAX_SAFE-200,
+earned $200 exactly to MAX_SAFE, replayed the same event, then rejected a
+new overflowing $300 event with unchanged points/cash/stats/ledger. Existing
+atomic reward and generic economy guards also passed (10 tests / 248
+assertions). Server review code now frozen for combined integration.

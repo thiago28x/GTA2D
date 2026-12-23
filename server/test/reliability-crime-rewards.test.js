@@ -102,7 +102,7 @@ test("disposed PG pools pay a current aggregate level event once and roll back a
     expect(await b.getStats(id)).toMatchObject({cashEarned:1300,biggestPayout:1300});
     await b.sql`INSERT INTO economy_ledger(idempotency_key,player_id,delta_money,reason)
       VALUES (${"levelup:"+id+":9"},${id},0,'fixture_conflict')`;
-    // First receipt insert (level 8) must be rolled back when the second
+    // First planned receipt (level 8) must never survive when the second
     // key conflicts; points/cash/counters must not partially advance.
     await expect(a.saveCrimeStats(id,snapshot(9,[{level:8,cash:800},{level:9,cash:900}]))).rejects.toThrow("Level reward receipt conflict");
     const current=await account(b);
@@ -124,3 +124,26 @@ test("solo uses same explicit aggregate level receipts without historical backfi
   expect(store.players.get("solo").stats).toMatchObject({cashEarned:1300,biggestPayout:1300});
   expect(store.ledger.has("levelup:solo:6")).toBe(false);
 });
+
+for(const mode of ["memory","solo","postgres"])test(`new level reward respects exact safe wallet ceiling and replay (${mode})`,async()=>{
+  const pg=mode==="postgres"?await startDisposablePostgres():null;
+  const store=mode==="solo"?soloEconomy(500):createStore({databaseUrl:pg?.databaseUrl??""});
+  const playerId=mode==="solo"?"solo":"level-edge-fixture";
+  try{
+    await store.init?.();
+    const starting=await account(store,playerId);
+    const edge=Number.MAX_SAFE_INTEGER-200;
+    expect((await store.applyEconomyTx({playerId,idempotencyKey:"level-edge-credit",reason:"fixture",deltaMoney:edge-starting.money})).money).toBe(edge);
+    const first=snapshot(2,[{level:2,cash:200}]);
+    expect(await store.saveCrimeStats(playerId,first)).toMatchObject({ok:true,money:Number.MAX_SAFE_INTEGER,paid:200});
+    expect(await store.saveCrimeStats(playerId,first)).toMatchObject({ok:true,money:Number.MAX_SAFE_INTEGER,paid:0});
+    const stats=await (store.getStats?.(playerId)??{...store.players.get(playerId).stats});
+    expect(await store.saveCrimeStats(playerId,snapshot(3,[{level:3,cash:300}]))).toMatchObject({ok:false,error:"INVALID_TRANSACTION"});
+    const current=await account(store,playerId);
+    expect(current.money).toBe(Number.MAX_SAFE_INTEGER);
+    expect(current.crime.points).toBe(first.points);
+    expect(await (store.getStats?.(playerId)??store.players.get(playerId).stats)).toEqual(stats);
+    if(pg)expect((await store.sql`SELECT 1 FROM economy_ledger WHERE idempotency_key=${"levelup:"+playerId+":3"}`).length).toBe(0);
+    else expect(store.ledger.has("levelup:"+playerId+":3")).toBe(false);
+  }finally{await store.close?.();await pg?.stop();}
+},20000);

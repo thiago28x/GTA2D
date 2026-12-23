@@ -182,7 +182,7 @@ export async function checkpointDepartedPlayer(room, player, challengeDone) {
       // Mission settlement can award job points, cash, stats and a level-up
       // during disconnect. Capture the resulting state, not the prior one.
       // A failure in one persistence domain must not skip the other writes.
-      await Promise.allSettled([missionDone, player.pickupPending, challengeDone]);
+      await Promise.allSettled([missionDone, player.pickupPending, player.finePending, challengeDone]);
       await Promise.allSettled([player.levelUpPending]);
       let saved = false;
       for (let attempt = 0; attempt < 3 && !saved; attempt++) {
