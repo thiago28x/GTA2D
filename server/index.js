@@ -568,7 +568,12 @@ export async function createGameServer(overrides = {}) {
   const leaderboardRoutes = createLeaderboardRoutes({
     leaderboard: createLeaderboardService(store),
   });
-  const featureRequestRoutes = createFeatureRequestRoutes({ auth, store });
+  const featureRequestRoutes = createFeatureRequestRoutes({
+    auth, store,
+    verifyModerator: (req, user, {isLocalRequest,publicOrigin}) =>
+      !user.isImpersonation && (isLocalRequest && config.devMode ||
+        remoteAdmin.getAdmin(req, publicOrigin, true)),
+  });
   const vehicleService = createVehicleOwnershipService({
     store,
     loadRegionMap: readMap,
@@ -881,7 +886,7 @@ export async function createGameServer(overrides = {}) {
           (await adminRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||
-          (await featureRequestRoutes(req, url, cors)) ||
+          (await featureRequestRoutes(req, url, cors, {isLocalRequest,publicOrigin})) ||
           (await shopRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
           (await propertyRoutes(req, url, cors)) ||
           (await garageRoutes(req, url, cors)) ||

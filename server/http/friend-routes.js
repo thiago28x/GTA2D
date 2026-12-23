@@ -82,6 +82,7 @@ export function createFriendRoutes({ auth, store, roomRegistry, getPresence, get
 
     if (p === "/friends/remove") {
       const res = await store.removeFriend(user.id, otherId);
+      roomRegistry.revokeFriendAccess(user.id, otherId);
       return json({ ok: true, removed: res.removed }, 200, cors);
     }
 

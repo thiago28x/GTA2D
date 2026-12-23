@@ -59,6 +59,9 @@ export class RoomRegistry {
       const ticketInterval = Math.min(5000, Math.max(50, Math.floor(this.ticketTtlMs / 3)));
       this._ticketTimer = setInterval(() => {
         this.sweepExpiredTickets();
+        // Capacity can recover without any disconnect or ticket expiry.
+        // Keep the FIFO moving on the existing bounded timer.
+        if (this.queue.length) this.processQueue();
       }, ticketInterval);
       this._ticketTimer.unref?.();
     }
@@ -322,7 +325,7 @@ export class RoomRegistry {
       return { ok: false, code: "INVALID_TICKET", message: "Join ticket expired. Please rejoin from the lobby." };
     }
     const entry = this.rooms.get(record.roomId);
-    if (!entry) {
+    if (!entry || (record.spawnNearPlayerId && !entry.room.players.has(record.spawnNearPlayerId))) {
       this.processQueue();
       return { ok: false, code: "INVALID_TICKET", message: "Target room is no longer active." };
     }
@@ -518,11 +521,18 @@ export class RoomRegistry {
       };
     }
 
+    // Never mint/reuse a friend ticket into a room that no longer contains
+    // that friend. Their current presence can change while an HTTP join
+    // request is being authenticated.
+    if (strictPreferredRoom && !this._friendRoomAvailable({preferredRoomId, regionId:targetRegionId,spawnNearPlayerId})) {
+      return { ok:false, status:409, code:"friend_offline", message:"That friend is not in a game right now." };
+    }
     const existingTicket = this.getPlayerTicket(playerId);
     if (
       existingTicket &&
       existingTicket.regionId === targetRegionId &&
       (!preferredRoomId || existingTicket.roomId === preferredRoomId) &&
+      (existingTicket.spawnNearPlayerId ?? null) === spawnNearPlayerId &&
       this.rooms.has(existingTicket.roomId)
     ) {
       return {
@@ -535,8 +545,20 @@ export class RoomRegistry {
       };
     }
 
-    // Preserve FIFO fairness: only bypass queue if nobody is waiting ahead for this region
-    const existingIdx = this.queue.findIndex((q) => q.playerId === playerId);
+    // Changing destination/intent invalidates the previous reservation.
+    if (existingTicket) this.revokePlayerTicket(playerId);
+    // Preserve FIFO fairness; changing destination is a new queue request,
+    // not an opportunity to inherit an earlier place on another island.
+    let existingIdx = this.queue.findIndex((q) => q.playerId === playerId);
+    if (existingIdx !== -1) {
+      const old = this.queue[existingIdx];
+      if (old.regionId !== targetRegionId || old.preferredRoomId !== preferredRoomId ||
+          old.spawnNearPlayerId !== spawnNearPlayerId || old.strictPreferredRoom !== strictPreferredRoom) {
+        this.queue.splice(existingIdx, 1);
+        existingIdx = -1;
+        this._notifyQueuePositions();
+      }
+    }
     const hasAheadForRegion =
       existingIdx > 0
         ? this.queue.slice(0, existingIdx).some((q) => q.regionId === targetRegionId)
@@ -626,16 +648,59 @@ export class RoomRegistry {
     return true;
   }
 
+  _friendRoomAvailable(entry) {
+    const room = this.rooms.get(entry.preferredRoomId);
+    return !!room && room.regionId === entry.regionId &&
+      (!entry.spawnNearPlayerId || room.room.players.has(entry.spawnNearPlayerId));
+  }
+
+  // A friendship removed by either participant also removes any outstanding
+  // friend-join privilege between them. Normal region tickets are unchanged.
+  revokeFriendAccess(a, b) {
+    const between = (playerId, friendId) => (playerId === a && friendId === b) ||
+      (playerId === b && friendId === a);
+    let changed = false;
+    for (const ticket of this.tickets.values()) {
+      if (between(ticket.playerId, ticket.spawnNearPlayerId)) {
+        this.revokePlayerTicket(ticket.playerId);
+        changed = true;
+      }
+    }
+    for (let i = this.queue.length - 1; i >= 0; i--) {
+      const item = this.queue[i];
+      if (!between(item.playerId, item.spawnNearPlayerId)) continue;
+      this.queue.splice(i, 1);
+      changed = true;
+      try {
+        item.notifyFn({type:"lobby_queue_left"});
+        item.notifyFn({type:"error",code:"friend_offline",message:"That friend is not in a game right now."});
+      } catch {}
+    }
+    if (changed) {
+      this._notifyQueuePositions();
+      this.processQueue();
+    }
+  }
+
   _notifyQueuePositions() {
+    // One pass for regional totals, one for positions. Do not rescan the
+    // queue for every waiting player.
+    const totals = new Map(), positions = new Map();
+    for (const entry of this.queue) totals.set(entry.regionId, (totals.get(entry.regionId) || 0) + 1);
     for (let i = 0; i < this.queue.length; i++) {
       const entry = this.queue[i];
-      const meta = this._queueMetaForIndex(i);
+      const regionPosition = (positions.get(entry.regionId) || 0) + 1;
+      positions.set(entry.regionId, regionPosition);
       try {
         entry.notifyFn({
           type: "lobby_queue_update",
           regionId: entry.regionId,
           reason: entry.reason,
-          ...meta,
+          position: i + 1,
+          queueLength: this.queue.length,
+          regionPosition,
+          regionQueueLength: totals.get(entry.regionId),
+          estimatedWaitSec: Math.max(5, (i + 1) * 12),
         });
       } catch {}
     }
@@ -647,10 +712,22 @@ export class RoomRegistry {
     const admitted = [];
     try {
       const blockedRegions = new Set();
+      const blockedRooms = new Set();
+      let queueChanged = false;
       let i = 0;
       while (i < this.queue.length) {
         const entry = this.queue[i];
-        if (blockedRegions.has(entry.regionId)) {
+        if (entry.strictPreferredRoom && !this._friendRoomAvailable(entry)) {
+          this.queue.splice(i, 1);
+          queueChanged = true;
+          try {
+            entry.notifyFn({type:"lobby_queue_left"});
+            entry.notifyFn({type:"error",code:"friend_offline",message:"That friend is not in a game right now."});
+          } catch {}
+          continue;
+        }
+        if (blockedRegions.has(entry.regionId) ||
+            (entry.strictPreferredRoom && blockedRooms.has(entry.preferredRoomId))) {
           i += 1;
           continue;
         }
@@ -660,12 +737,17 @@ export class RoomRegistry {
         });
         if (!alloc.ok) {
           entry.reason = alloc.reason || entry.reason;
-          blockedRegions.add(entry.regionId);
+          if (entry.strictPreferredRoom && alloc.code === "ROOM_FULL") {
+            // A full friend's room must not block an ordinary region join
+            // that can use a different available room.
+            blockedRooms.add(entry.preferredRoomId);
+          } else blockedRegions.add(entry.regionId);
           i += 1;
           continue;
         }
 
         this.queue.splice(i, 1);
+        queueChanged = true;
         const ticket = this.issueTicket({
           playerId: entry.playerId,
           roomId: alloc.roomEntry.room.roomId,
@@ -685,7 +767,7 @@ export class RoomRegistry {
         } catch {}
       }
 
-      if (admitted.length > 0 && this.queue.length > 0) {
+      if (queueChanged && this.queue.length > 0) {
         this._notifyQueuePositions();
       }
     } finally {
@@ -732,7 +814,15 @@ export class RoomRegistry {
 
   getLobbyState(playerLevel = 1, storyArrivalAccess) {
     const lvl = Math.max(1, Math.floor(Number(playerLevel) || 1));
-    const roomStats = this.getAllRoomStats();
+    // Lobby viewers only need occupancy and clocks. Avoid each socket's
+    // three-second update sorting full tick samples and scanning every car
+    // (those metrics belong to the admin telemetry).
+    const roomStats = Array.from(this.rooms.values(), ({ room }) => ({
+      roomId: room.roomId, regionId:room.regionId, players:room.players.size,
+      occupied: this.getOccupiedCount(room.roomId), maxPlayers:room.maxPlayers,
+      lastTickMs: Number(room.lastTickMs.toFixed(3)),
+      worldTime: Math.round(room.getWorldTime() * 1000) / 1000,
+    }));
     const vps = this.systemMonitor.getMetrics(this.rooms.size);
 
     const roomsByRegion = new Map();

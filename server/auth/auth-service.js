@@ -75,7 +75,9 @@ export function createAuthService({
 
       const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
       const id = crypto.randomUUID();
-      const role = admins.has(emailNorm) ? "admin" : "player";
+      // Password sign-up does not verify ownership of the asserted mailbox.
+      // Preserve the direct-local developer fixture behavior, not live role grants.
+      const role = devMode && admins.has(emailNorm) ? "admin" : "player";
       let base = wantsName ? username : derivedUsername(emailNorm);
       if (!wantsName && isReservedUsername(base)) base = "driver";
 
@@ -118,7 +120,7 @@ export function createAuthService({
       const good = await Bun.password.verify(password, hash).catch(() => false);
       if (!cred || !good) return generic;
       let user = cred.user;
-      if (admins.has(emailNorm) && user.role !== "admin") {
+      if (devMode && admins.has(emailNorm) && user.role !== "admin") {
         await store.setRole(user.id, "admin");
         user = { ...user, role: "admin" };
       }
@@ -139,6 +141,9 @@ export function createAuthService({
       }
 
       const emailNorm = normalizeEmail(verified.email);
+      const domain = emailNorm.split("@").at(-1);
+      const authoritativeAdmin = admins.has(emailNorm) && verified.emailVerified === true &&
+        (domain === "gmail.com" || domain === "googlemail.com" || verified.hostedDomain?.toLowerCase() === domain);
       let user = await store.findAccountByIdentity("google", verified.sub);
 
       if (!user) {
@@ -152,19 +157,22 @@ export function createAuthService({
               message: "Google email must be verified to link this account.",
             };
           }
-          await store.linkIdentity({
+          const linked = await store.linkIdentity({
             playerId: existing.id,
             provider: "google",
             providerSubject: verified.sub,
             providerEmail: verified.email,
             providerEmailVerified: verified.emailVerified,
           });
-          user = existing;
+          // A concurrent first OAuth login may have linked this subject
+          // elsewhere; never issue a session for an identity not actually bound.
+          user = linked.ok ? existing : await store.findAccountByIdentity("google", verified.sub);
+          if (!user) return {ok:false,status:409,error:"signup_failed",message:"Could not create Google account."};
         }
       }
 
       if (user) {
-        if (admins.has(emailNorm) && user.role !== "admin") {
+        if (authoritativeAdmin && user.role !== "admin") {
           await store.setRole(user.id, "admin");
           user = { ...user, role: "admin" };
         }
@@ -184,7 +192,7 @@ export function createAuthService({
       }
 
       const id = crypto.randomUUID();
-      const role = admins.has(emailNorm) ? "admin" : "player";
+      const role = authoritativeAdmin ? "admin" : "player";
       let base = wantsName ? username : derivedUsername(emailNorm);
       if (!wantsName && isReservedUsername(base)) base = "driver";
 
