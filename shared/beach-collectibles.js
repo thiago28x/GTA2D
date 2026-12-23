@@ -1,6 +1,7 @@
 import { COLLECTING_ITEMS } from "./collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
 import { worldFindMotion } from "./world-find-motion.js";
+import { FLAMINGO_FIND_LIMIT } from "./flamingo-yards.js";
 
 export const BEACH_ROTATION_MS = 60_000;
 export const BEACH_REFILL_RETRY_MS = 3_000;
@@ -68,7 +69,8 @@ export function createWorldCollectibles(routes, habitats, random = Math.random) 
     points.map(({point:p})=>[{x:p.x,z:p.z,d:0}]));
   const ground=Object.entries(GROUND_FIND_LIMITS).map(([habitat,limit])=>
     createRotatingFinds(habitat==="shore"?shorelineSlots:habitats[habitat]??[],habitat,limit,random));
-  const registries = [beach,...wildlife,...ground];
+  const lawns=createRotatingFinds(habitats.lawn??[],"lawn",FLAMINGO_FIND_LIMIT,random);
+  const registries = [beach,...wildlife,...ground,lawns];
   return {
     advance(now,players=[]) {
       if(!registries.some(registry=>registry.due(now)))return false;
@@ -133,7 +135,7 @@ function createRotatingFinds(slots, habitat, limit, random) {
       const drop = { id: (habitat==="beach"?"beach:":"wildfind:") + crypto.randomUUID(), slot, wave,
         itemId: itemIds[(slot + colorOffset + wave) % itemIds.length],
         x: point.x, z: point.z, heading: random() * Math.PI * 2,
-        path, speed: .68 + random() * .28, idle: .8 + random() * 1.4, phase: random() * 8 };
+        rewardFlag:path.rewardFlag, path, speed: .68 + random() * .28, idle: .8 + random() * 1.4, phase: random() * 8 };
       stock.set(drop.id, drop);
       filled.add(slot);
       changed = true;

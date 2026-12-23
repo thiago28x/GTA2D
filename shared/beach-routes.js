@@ -1,6 +1,6 @@
 import { pointInParts, resolveMapGround } from "./ground-resolver.js";
 import { isPointInPolygon2D, onCustomLand } from "./island-math.js";
-import { createRoadPavementTest } from "./road-furniture.js";
+import { createCollectibleRoadGuard } from "./collectible-road-guard.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 
 const MIN_FRONTAGE = 10;
@@ -50,7 +50,7 @@ export function sandTest(strokes) {
 }
 
 export function clearanceTest(map, colliders, {allowPavement=false}={}) {
-  const paved = createRoadPavementTest(map);
+  const paved = createCollectibleRoadGuard(map);
   const ground = map.objects?.length ? resolveMapGround(map) : null;
   // Open lot masks can extend all the way across public sand. Respect
   // fenced yards, building setbacks and the actual paved/yard surfaces.
@@ -58,7 +58,7 @@ export function clearanceTest(map, colliders, {allowPavement=false}={}) {
     ["family", "trailer", "stilt", "rich"].includes(o.fp.recipe?.category)) ?? [];
   const props = (map.objects ?? []).filter(o => !o.deleted && (o.category === "beach" || o.category === "foliage"));
   return (x, z) => {
-    if (!onCustomLand(x, z, 1.25, map.terrain) || paved(x, z, .8)) return false;
+    if (!onCustomLand(x, z, 1.25, map.terrain) || paved(x, z)) return false;
     if (colliders.some(c => Math.abs(x-c.x) < c.halfW + 1.5 && Math.abs(z-c.z) < c.halfD + 1.5)) return false;
     if (props.some(o => {
       const r = .65 + (o.category === "beach" ? 1.2 : .35) * (o.scale || 1);
@@ -126,7 +126,7 @@ export function beachRoutes(map, colliders = [], { minFrontage = MIN_FRONTAGE } 
       const prev = points.at(-1);
       const d = prev ? Math.hypot(p.x-prev.x,p.z-prev.z) : 0;
       if (prev && d < .18) continue;
-      if (d > 1.2) finish();
+      if (d > 1.2 || (prev && !clear((prev.x+p.x)/2,(prev.z+p.z)/2))) finish();
       p.distance = points.length ? prev.distance + d : 0;
       points.push(p);
     }

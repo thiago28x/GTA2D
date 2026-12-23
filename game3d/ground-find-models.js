@@ -86,6 +86,26 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
       disc(c.bronze,.019,.14,.033);disc(main,.041,.128,.021);disc(c.honey,.055,.105,.011);
       bar(c.bronze,0,.065,0,.025,.009,.117);bar(c.bronze,0,.065,0,.087,.009,.026);
       for(let i=0;i<8;i++){const a=i*Math.PI/4;add(cylinder,c.bronze,[.106*Math.cos(a),.064,.106*Math.sin(a)],[.009,.006,.009]);}
+    }else if(model==="flamingo"){
+      const rod=(mat,a,b,r)=>{
+        const v=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
+        const pos=a.map((n,i)=>(n+b[i])/2);
+        const p=add(cylinder,mat,pos,[r,v.length(),r]);
+        p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+      };
+      // A small metallic yard ornament (~65cm), not a life-sized hovering bird.
+      rod(c.bronze,[-.035,.01,0],[-.035,.29,0],.014);
+      rod(c.bronze,[.055,.29,0],[.10,.145,.015],.012);
+      rod(c.bronze,[.10,.145,.015],[.015,.16,.015],.012);
+      add(shell,main,[-.045,.32,0],[.16,.092,.076]);
+      add(shell,shade,[-.12,.36,.015],[.10,.065,.053]);
+      rod(main,[.07,.335,0],[.17,.43,0],.034);
+      rod(main,[.17,.43,0],[.125,.54,0],.028);
+      rod(main,[.125,.54,0],[.20,.59,0],.024);
+      add(shell,main,[.22,.59,0],[.067,.054,.048]);
+      bar(dark,.285,.568,0,.075,.032,.034).rotation.z=-.34;
+      add(shell,dark,[.242,.607,.039],[.009,.009,.009]);
+      add(shell,dark,[.242,.607,-.039],[.009,.009,.009]);
     }else if(model==="foldedDress"){
       bar(shade,0,.047,0,.32,.09,.39);bar(main,0,.091,.045,.31,.035,.28);
       for(let i=0;i<4;i++)bar(accent,-.11+i*.073,.113,.08,.033,.015,.25);
@@ -94,7 +114,7 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
     // A short pin-sized glint, never a beam/marker. Only uncommon/rare loot.
     let sparkle=null;
     if(item.rarity==="rare"||item.rarity==="uncommon"){
-      sparkle=new THREE.Group();sparkle.position.set(.05,.18,.04);
+      sparkle=new THREE.Group();sparkle.position.set(.05,model==="flamingo"?.42:.18,.04);
       part(sparkle,box,c.sparkle,[0,0,0],[.008,.095,.008]);
       part(sparkle,box,c.sparkle,[0,0,0],[.073,.008,.008]);
       mesh.add(sparkle);sparkle.visible=false;

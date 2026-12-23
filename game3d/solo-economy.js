@@ -29,6 +29,20 @@ export function soloEconomy(startingMoney = 500) {
     getInventory: async () => [...inventory].map(([itemId,quantity]) => ({itemId,quantity})),
     getPlayerFlags:async(_id,prefix="")=>[...flags].filter(key=>key.startsWith(prefix)),
     async setPlayerFlag(_id,key) {const alreadySet=flags.has(key);flags.add(key);return{ok:true,alreadySet};},
+    async claimYardFlamingo(playerId,id,key){
+      if(typeof id!=="string"||!id.startsWith("wildfind:")||typeof key!=="string"||!key.startsWith("collectible:")||!key.endsWith(":back"))return{ok:false,error:"UNKNOWN_PICKUP"};
+      const itemId="goldenFlamingo",quantity=inventory.get(itemId)??0,prior=this.ledger.get(id);
+      if(prior)return prior.playerId===playerId&&prior.itemId===itemId&&prior.reason==="collectible_flamingo"?
+        {ok:true,money,itemQuantity:quantity,amount:prior.deltaMoney,rewardFlag:prior.meta.rewarded?key:null}:{ok:false,error:"IDEMPOTENCY_CONFLICT"};
+      if(!collectingGrantAllowed([...inventory].map(([itemId,quantity])=>({itemId,quantity})),itemId,1,"pickup_collecting"))return{ok:false,error:"BAG_FULL"};
+      const first=!flags.has(key),count=[...flags].filter(flag=>flag.startsWith("collectible:")).length+1;
+      const amount=first?COLLECTIBLE_REWARD+(COLLECTIBLE_MILESTONES[count]||0):0;
+      if(!validWalletBalance(money)||!validWalletBalance(money+amount)||!validInventoryQuantity(quantity+1))return{ok:false,error:"INVALID_TRANSACTION"};
+      if(first){flags.add(key);const p=this.players.get("solo");p.stats??={};p.stats.flamingosCollected=(p.stats.flamingosCollected||0)+1;recordEconomyStats(p,{deltaMoney:amount});}
+      money+=amount;inventory.set(itemId,quantity+1);ledger.add(id);
+      this.ledger.set(id,{playerId,itemId,reason:"collectible_flamingo",deltaMoney:amount,deltaQty:1,meta:{collectibleId:key,rewarded:first}});
+      return{ok:true,money,itemQuantity:quantity+1,amount,rewardFlag:first?key:null};
+    },
     async claimCollectible(playerId,key) {
       if(typeof key!=="string"||!key.startsWith("collectible:"))return{ok:false,error:"UNKNOWN_PICKUP"};
       if(flags.has(key))return{ok:true,alreadySet:true,money};

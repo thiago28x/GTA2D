@@ -1,6 +1,8 @@
 import { fruitForTree, TREE_CROP_SIZE, TREE_HIT_INTERVAL_MS, TREE_REFILL_MS } from "./fruit-tree-config.js";
 
 import { createFruitDrops } from "./fruit-drops.js";
+import { createCollectibleRoadGuard } from "./collectible-road-guard.js";
+import { onCustomLand, isOnLandOrBridge } from "./island-math.js";
 
 export const FRUIT_TREE_EVENT = "fruit_tree_hit";
 
@@ -40,7 +42,9 @@ export function createFruitTrees(map) {
   const cells = new Map();
   const entries = new Map();
   const crops = new Map();
-  const drops = createFruitDrops();
+  const road=createCollectibleRoadGuard(map);
+  const drops=createFruitDrops({canLand:(x,z)=>!map?.terrain || (!road(x,z) &&
+    (map.terrain.polygon?.length ? onCustomLand(x,z,.4,map.terrain) : isOnLandOrBridge(x,z,.4,map)))});
   const key = (x, z) => Math.floor(x / CELL_SIZE) + ":" + Math.floor(z / CELL_SIZE);
 
   for (const entry of map?.objects ?? []) {

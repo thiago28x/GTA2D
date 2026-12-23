@@ -205,7 +205,7 @@ export function createFruitTreeEffects(scene, trees, {
     beginShake(row);
     // Never recreate fruit if a crop update was already applied.
     const released = Math.max(0, Math.min(before - row.remaining, event.count || 0));
-    spawnDrops(row, released, event.drops);
+    spawnDrops(row, Array.isArray(event.drops)?Math.min(released,event.drops.length):released, event.drops);
     for (const drop of event.drops ?? []) addPickup(drop);
     scatterLeaves(row);
   }

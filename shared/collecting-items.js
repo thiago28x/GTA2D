@@ -86,6 +86,10 @@ export const COLLECTING_ITEMS = Object.freeze({
     model: "doubloon", worldSpawn: "treasure", color: "#d5aa3c", rarity: "rare", inventory: stack(4),
     sellTo: list("collector"), uses: list("collect", "display", "sell"), spawn: spawn(["islet"], 1),
   }),
+  goldenFlamingo: find(labels("Golden Flamingo", "Flamingo dourado", "Flamenco dorado", "Fenicottero dorato"), "ornament", "🦩", {
+    model: "flamingo", worldSpawn: "lawn", color: "#f2b33d", rarity:"rare", inventory:stack(5),
+    uses: list("collect","display"), spawn: spawn(["lawn"],1),
+  }),
   vintagePostcard: postcard(labels("Vintage Postcard", "Cartão-postal retrô", "Postal retro", "Cartolina vintage"), "classic",
     { model: "postcard", worldSpawn: "treasure", color: "#dfc593", spawn: spawn(["islet"], 4) }),
   holidayPostcard: postcard(labels("Holiday Postcard", "Cartão-postal natalino", "Postal navideña", "Cartolina natalizia"), "holiday",

@@ -20,15 +20,22 @@ export async function handleCollectingClaim(room, player, id) {
   try {
     // The same unique ID is used by every contender. A lost DB response cannot
     // create a second grant: another player's replay is rejected by the ledger.
-    const tx = await room.store.applyEconomyTx({ playerId: player.id, idempotencyKey: id,
-      itemId: drop.itemId, deltaQty: 1, reason: worldFind ? "pickup_collecting" : "pickup_fruit" });
+    const flamingo=drop.itemId==="goldenFlamingo";
+    const tx=flamingo?await room.store.claimYardFlamingo(player.id,id,drop.rewardFlag):
+      await room.store.applyEconomyTx({ playerId: player.id, idempotencyKey: id,
+        itemId: drop.itemId, deltaQty: 1, reason: worldFind ? "pickup_collecting" : "pickup_fruit" });
     if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED" });
     granted = true;
     drops.finish(drop, true);
     for (const other of room.players.values()) {
       try { other.sendFn(encodeMessage({ type: S2C.PICKUP_TAKEN, pickupType, pickupId: id })); } catch {}
     }
-    return reply({ ok: true, itemId: drop.itemId, quantity: tx.itemQuantity });
+    if(flamingo){
+      if(tx.rewardFlag)player.collected.add(tx.rewardFlag);
+      player.money=tx.money;
+    }
+    return reply({ok:true,itemId:drop.itemId,quantity:tx.itemQuantity,
+      ...(flamingo?{money:tx.money,amount:tx.amount,rewardFlag:tx.rewardFlag}: {})});
   } catch (error) {
     console.warn("[collecting] Grant failed", error?.message);
     return reply({ ok: false, code: "TX_FAILED" });

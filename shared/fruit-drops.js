@@ -4,7 +4,7 @@ import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
 export const FRUIT_DROP_TTL_MS = 22_000;
 const READY_MS = 1_100;
 
-export function createFruitDrops() {
+export function createFruitDrops({canLand=()=>true}={}) {
   const drops = new Map();
   function prune(now) {
     for (const [id, drop] of drops) if (drop.expiresAt <= now && !drop.pending) drops.delete(id);
@@ -18,10 +18,21 @@ export function createFruitDrops() {
       prune(now);
       const result = [];
       for (let i = 0; i < count; i++) {
-        const angle = (remaining + i) * Math.PI / 3 + 0.16;
-        const radius = 1.15 + (i % 2) * 0.35;
+        const base = (remaining + i) * Math.PI / 3 + 0.16;
+        let point=null;
+        // Preserve the normal scattering arc; if there is a road/shore next
+        // to this tree, rotate the landing around to a dry safe side.
+        for(const radius of [1.15+(i%2)*.35,1.8,.7,2.4]){
+          for(let j=0;j<12;j++){
+            const angle=base+j*Math.PI/6;
+            const x=tree.x+Math.cos(angle)*radius,z=tree.z+Math.sin(angle)*radius;
+            if(canLand(x,z)&&!result.some(p=>Math.hypot(p.x-x,p.z-z)<.22)){point={x,z};break;}
+          }
+          if(point)break;
+        }
+        if(!point)continue;
         const drop = { id: "fruit:" + crypto.randomUUID(), itemId: tree.fruit,
-          x: tree.x + Math.cos(angle) * radius, z: tree.z + Math.sin(angle) * radius,
+          ...point,
           readyAt: now + READY_MS, expiresAt: now + FRUIT_DROP_TTL_MS, pending: false };
         drops.set(drop.id, drop);
         result.push(wire(drop, now));

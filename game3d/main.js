@@ -73,8 +73,8 @@ import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
 import { MakeItRainHUD } from "./make-it-rain-hud.js";
 import { PickupWorld } from "./pickup-world.js";
-import { deriveCollectibles, derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
-import { getPierDefs } from "../shared/island-math.js";
+import { derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
+
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import {
   INTERIOR_ENTER_RADIUS,
@@ -858,15 +858,15 @@ doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight
 applyOwnedProperties(ownedPropertyIds);
 const worldPickups = derivePickups(buildingAnchors);
 const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
-const worldCollectibles = deriveCollectibles(buildingAnchors, getPierDefs(regionMap));
+
 const collectedFlamingos = new Set();
 function updateFlamingoHud() {
   const el = document.getElementById("hudFlamingos");
   if (!el) return;
-  el.hidden = worldCollectibles.length === 0;
-  el.textContent = `🦩 ${worldCollectibles.filter(({ id }) => collectedFlamingos.has(id)).length}/${worldCollectibles.length}`;
+  el.hidden = false;
+  el.textContent = "🦩 " + collectedFlamingos.size;
+  el.title = collectingItemName("goldenFlamingo");
 }
-pickupWorld.addCollectibles(worldCollectibles, collectedFlamingos);
 updateFlamingoHud();
 const pickupToast = document.createElement("div");
 pickupToast.style.cssText =
@@ -1878,7 +1878,9 @@ const net = new NetClient({
         fruitTreeEffects.removePickup(msg.pickupId);
         beachCollectibles.remove(msg.pickupId);
         collectingBag.setItemQuantity(msg.itemId, msg.quantity);
-        showPickupToast("+1 " + collectingItemName(msg.itemId));
+        if(Number.isFinite(msg.money)){profileMoney=msg.money;updateProfilePanel();}
+        if(msg.rewardFlag){collectedFlamingos.add(msg.rewardFlag);updateFlamingoHud();}
+        showPickupToast("+1 " + collectingItemName(msg.itemId) + (msg.amount>0?" +$"+msg.amount:""));
         sfxUiClick("confirm");
       } else if (msg.code === "BAG_FULL") showPickupToast(bagText("full"));
       return;
@@ -1905,15 +1907,11 @@ const net = new NetClient({
       armor: `+${msg.amount} Armor`,
       ammo: `+${msg.amount} ${String(msg.weaponId || "").toUpperCase()} ammo`,
       money: `+$${msg.amount}`,
-      flamingo: `Golden Flamingo +$${msg.amount}`,
+
     };
     showPickupToast(labels[msg.pickupType] || "Pickup");
     sfxTone({ type: "triangle", f0: 880, f1: 1320, dur: 0.14, vol: 0.05 });
-    if (msg.pickupType === "flamingo") {
-      pickupWorld.markCollected(msg.pickupId);
-      collectedFlamingos.add(msg.pickupId);
-      updateFlamingoHud();
-    }
+
     if (msg.pickupType === POLICE_SIDEARM_DROP.type) {
       pickupWorld.markCollected(msg.pickupId);
     }
@@ -2059,7 +2057,7 @@ const net = new NetClient({
       collectedFlamingos.clear();
       for (const id of msg.collectibles) {
         collectedFlamingos.add(id);
-        pickupWorld.markCollected(id);
+
       }
       updateFlamingoHud();
     }
@@ -5675,7 +5673,7 @@ if (window.__turboDebug && urlParams.get("debug") === "1") {
     },
     doors: interiorDoors,
     pickups: worldPickups,
-    collectibles: worldCollectibles,
+
     get interiorState() { return interiorState; },
     teleport(x, z, heading = 0) {
       player.setPosition(x, z, heading);

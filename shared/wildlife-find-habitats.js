@@ -72,7 +72,7 @@ export function wildlifeFindHabitats(map, colliders = []) {
     for(let i=0;i<DIRECTIONS.length;i++){
       const [dx,dz]=DIRECTIONS[(i+heading)%DIRECTIONS.length];
       const path=laneOffsets.map(d=>({x:x+dx*d,z:z+dz*d,d}));
-      if(path.slice(1).every(p=>suitable(p.x,p.z)&&dryGround(p.x,p.z))){
+      if(path.slice(1).every((p,i)=>suitable(p.x,p.z)&&dryGround(p.x,p.z)&&dryGround((p.x+path[i].x)/2,(p.z+path[i].z)/2))){
         candidates.push(path);cells.set(key,candidates);return;
       }
     }

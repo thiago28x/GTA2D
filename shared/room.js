@@ -22,7 +22,7 @@ import { isPlayerInWater, stepPlayerOnFoot } from "./player-physics.js";
 import { recoverPlayer } from "./player-recovery.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
-import { getPierDefs, getRandomRoadsideSpawn } from "./island-math.js";
+import { getRandomRoadsideSpawn } from "./island-math.js";
 import {
   PROTOCOL_VERSION,
   NET_DEFAULTS,
@@ -42,9 +42,10 @@ import { handlePickupClaim } from "./room-pickups.js";
 import { createWorldCollectibles } from "./beach-collectibles.js";
 import { wildlifeFindHabitats } from "./wildlife-find-habitats.js";
 import { groundFindHabitats } from "./ground-find-habitats.js";
+import { flamingoYardHabitats } from "./flamingo-yards.js";
 import { bagStackSize } from "./collecting-bag.js";
 import {
-  deriveCollectibles,
+
   derivePickups,
 } from "./pickups.js";
 import {
@@ -149,7 +150,7 @@ export class GameRoom {
     this.pickupsById = new Map(this.pickups.map((p) => [p.id, p]));
     // pickupId -> { respawnAt, epoch } (epoch makes money grants idempotent)
     this.pickupState = new Map();
-    this.collectibles = deriveCollectibles(buildingAnchors, getPierDefs(map));
+    this.collectibles = []; // Retired legacy per-player floating pickups.
     this.collectiblesById = new Map(this.collectibles.map((c) => [c.id, c]));
     const obstacles = map ? colliders.concat(roadFurnitureColliders(map)) : colliders;
     this.colliderGrid = new StaticColliderGrid(obstacles, 24);
@@ -180,8 +181,10 @@ export class GameRoom {
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.police = new Police(this);
     const wildlifeHabitats=wildlifeFindHabitats(this.map,this.colliders);
+    const lawn=flamingoYardHabitats(this.map,this.colliders,this.buildingAnchors);
+    this.flamingoYardCount=lawn.length;
     this.beachFinds = createWorldCollectibles(this.police.people.beachFindRoutes ?? [], {
-      ...wildlifeHabitats,...groundFindHabitats(this.map,this.colliders,this.buildingAnchors,wildlifeHabitats),
+      ...wildlifeHabitats,...groundFindHabitats(this.map,this.colliders,this.buildingAnchors,wildlifeHabitats),lawn,
     });
     this.companions = createRoomCompanions(this);
     if (this.missions && this.docksidePlaytest?.workshop) {
@@ -498,7 +501,7 @@ export class GameRoom {
         fruitDrops: this.combat.fruitTrees.drops.snapshot(this.combat.time),
         beachFinds: this.beachFinds.snapshot(), beachTime: Math.round(this.combat.time),
         bagInventory: (inventory ?? []).filter(row => bagStackSize(row.itemId) > 0),
-        collectibleTotal: this.collectibles.length,
+        collectibleTotal: this.flamingoYardCount,
         missions: this.missions?.view(player),
         npcs: this.npcs?.view(player),
         tickRate: this.tickRate,
