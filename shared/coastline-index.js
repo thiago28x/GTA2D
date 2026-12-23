@@ -1,6 +1,7 @@
 // Runtime gameplay coastline rings are immutable after loading. Never cache
 // editor rings implicitly: sculpting/shoreline drags can mutate in place.
 const rings = new WeakMap();
+const staticTerrains = new WeakMap();
 const RAY_CELL = 8;
 const NEAR_CELL = 16;
 const MAX_MARGIN = 4;
@@ -8,11 +9,34 @@ const EMPTY = [];
 const MIN_EDGES = 32;
 const MAX_EDGE_CELLS = 1024;
 
-export function registerStaticCoastline(terrain, { preserveExisting = false } = {}) {
+export function registerStaticCoastline(terrain, { preserveExisting = false, sparseZeroFastPath = true, cacheGradePresence = true } = {}) {
   if (!terrain) return;
+  if (Array.isArray(terrain.polygon) && (!preserveExisting || !staticTerrains.has(terrain))) {
+    staticTerrains.set(terrain, {sparseZeroFastPath,cacheGradePresence,edits:null,hasEdits:undefined});
+  }
   for(const ring of [terrain.polygon,...(terrain.holes??[]),...(terrain.islets??[]).flat()]) {
     if(Array.isArray(ring) && (!preserveExisting || !rings.has(ring))) rings.set(ring,{length:-1,index:null});
   }
+}
+
+// Explicit immutable runtime opt-in; false also allows isolated measurements
+// against the same registered coastline indices.
+export function maySkipZeroSparseTerrain(terrain) {
+  return staticTerrains.get(terrain)?.sparseZeroFastPath === true;
+}
+
+// Avoid repeated key enumeration for a static, authored height edit object.
+// Re-registration resets this cache and replacement references are observed.
+export function staticTerrainHasEdits(terrain) {
+  const state=staticTerrains.get(terrain);
+  if(!state?.cacheGradePresence) return undefined;
+  const edits=terrain.heightEdits;
+  if(state.hasEdits!==undefined && state.edits===edits) return state.hasEdits;
+  let hasEdits=false;
+  if(edits) for(const _ in edits){hasEdits=true;break;}
+  state.edits=edits;
+  state.hasEdits=hasEdits;
+  return hasEdits;
 }
 
 function push(map,key,i) {

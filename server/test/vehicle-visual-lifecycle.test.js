@@ -130,3 +130,30 @@ test("mounted billboard rig does not dispose Three's shared Sprite geometry or s
   expect(textureDisposals()).toBe(0);
   expect(materialDisposals()).toBe(1);
 });
+
+test("crush and repair remain visible across stock HD, customized HD and base body LOD changes", async () => {
+  const {stock,CARS}=await import("../../auto-shop/catalog.js");
+  for(const upgraded of [false,true]){
+    const vehicle=new DrivableVehicle({carId:"redHatchback"});
+    if(upgraded)vehicle.upgrades={build:stock(CARS.find(car=>car.id===vehicle.carId))};
+    const closeups=new VehicleCloseups();
+    vehicle.crushed=true;vehicle.syncTransform();
+    expect(closeups.add(vehicle)).toBe(true);
+    let model=vehicle.closeupModel;
+    const expectedScale=model.bodyGroup.scale.y;
+    const frame=()=>closeups.update(.016,[vehicle],{x:vehicle.x,z:vehicle.z},vehicle,false);
+    frame();expect(model.bodyGroup.scale.y).toBe(expectedScale*.45);
+    expect(vehicle.bodyGroup.scale.y).toBe(.45);
+    for(let i=0;i<3;i++)frame();
+    expect(model.bodyGroup.scale.y).toBe(expectedScale*.45);
+    vehicle.crushed=false;vehicle.syncTransform();frame();
+    expect(vehicle.bodyGroup.scale.y).toBe(1);
+    expect(model.bodyGroup.scale.y).toBe(expectedScale);
+    closeups.remove(vehicle);expect(vehicle.closeupModel).toBeUndefined();
+    vehicle.crushed=true;vehicle.syncTransform();
+    frame();model=vehicle.closeupModel;
+    expect(model).toBeDefined();
+    expect(model.bodyGroup.scale.y).toBe(expectedScale*.45);
+    closeups.clear();vehicle.dispose();
+  }
+});

@@ -171,3 +171,112 @@ Both visible rider and companion boarding seat transforms previously forced a fu
 Three focused real-Three tests passed (892 assertions): exact color/position/scale/sway/fade/lifetime/reuse ordering; a 13-worker deterministic crowd (1,300 emissions, all 52 concurrently visible hearts retained, 65 material allocations instead of one per spawn = 95% fewer, all materials freed exactly once, inactive bound enforced); 150 dirty parent/root/body transform variations with exact seat vectors/heading/pitch/roll and zero unrelated descendant updates. No browser.
 
 `node scripts/benchmark-seat-transforms.mjs`, actual procedural vehicle rigs, 20,000 seat queries, warmed five-round CPU medians: sportBike (17 nodes) 13.120→3.631ms; speedboat (26) 18.785→3.874ms; Pier Pressure yacht (18) 14.037→3.871ms, sums exactly equal. This is a small per-query CPU optimization, not an FPS claim.
+
+## Phase 15 — batch known static small ground foliage (fixed)
+
+The real VP1 census found 228 authored `shrubPot` draw groups after ordinary static batching. Extended the existing, already tested foliage instance/seeded-cell batching only to known static placements: grass tier, generated `foliage-shrub-*` roots, and exact non-deleted authored `shrubPot` IDs (not display names). Source must be a current child of the static world root and not marked movable/deleted; unrelated props, detached islet parents, animated/custom-shader/transparent or otherwise unsupported material/geometry keep their original path. Existing batchers preserve transforms, color variation, shadow flags and individual distance visibility via root callbacks; no model detail, physics/colliders or visible range changes. Fewer than three matching roots skips the extra matrix walks entirely. Default enabled; local offline debug rollback `?offline=1&debug=1&cityGroundFoliage=0`.
+
+Draw-free real-Three test using actual grass/bush/potted shrub builders (28 assertions): exact triangle count before/after, individual distance tiers/overview restores, unrelated and movable roots unchanged, transparent/custom shader excluded, root identity and safe idempotent disposal. Rust Harbor has no authored pots and no default generated small ground shrubs/tufts, so the extra path is empty there.
+
+Actual seeded VP1 offline static scene census (same geometry-centered batching, compare `CENSUS_SMALL_GROUND=0/1 CENSUS_SPATIAL_CENTERS=1 CENSUS_SPATIAL_CELL=48 node scripts/benchmark-static-scene-census.mjs vice-key-1`):
+- Total static triangles remained 1,206,565 exactly; all-visible mesh/material draw groups 4,919→4,811 (-108); unique submitted geometry buffers 59.01→58.86MiB.
+- Six drive/top/horizon views saved 17–68 combined color/normal/shadow/sign draw groups apiece (mean 29.3, about 1.5%). Conservative cell-level frustum submission included 96–672 additional triangles in those views (mean +448, under 0.12%). Distance culling per placement is exact, and no visual quality change; actual GPU draw overhead still not measured.
+- This is a modest draw-call optimization using existing material/visibility machinery, not a claim of real FPS improvement. No browser or GPU benchmark.
+
+## Phase 16 — reuse unchanged static road-vehicle ground poses (fixed)
+
+World gameplay vehicles opt into a one-pose memo for exact ground elevation and four grade samples only on immutable graded terrain. Position, yaw (when graded), base offset and map/terrain/edit/road/object identity changes invalidate the pose; moving positions still compute original values. Water/air vehicle paths, editor/standalone renderers, sinking state, bounce, body crush, animation and physics unchanged. Two targeted real-Three tests, 621 assertions, compare original/cached transformations under actual VP1/Rust/Mangrove paths and map replacements.
+
+`node scripts/benchmark-vehicle-ground-pose.mjs`, five warmed isolated 5,000 visual-sync samples (CPU only, outputs exactly equal):
+| Map | Idle original / memo | Duplicate poses | All moving |
+| --- | ---: | ---: | ---: |
+| VP1 | 78.468 / 9.677ms | 80.140 / 27.769ms | 77.590 / 76.279ms |
+| Rust Harbor | 19.742 / .711ms | 18.832 / 5.365ms | 18.449 / 18.861ms |
+| Mangrove Bay (ungraded bypass) | 1.333 / 1.594ms | .854 / .792ms | .741 / .719ms |
+
+Runtime FPS is not established. Work saved depends on repeated poses in actual traffic/parking.
+
+## Phase 17 — exact zero-height shortcut on immutable sparse sculpt terrain (fixed)
+
+Vice Key has sparse sculpt edits but no base elevation/flatten zones. For immutable registered gameplay terrain only, sample the edit first. Nonpositive, signed-zero and NaN deltas always return the original +0 on either land or water when no base zones exist, so skip land-ring membership in that case. Every positive delta still uses original full land membership and shore-distance cap; water/land classification itself is unchanged. No edit value, geometry detail, shoreline or server/editor query behavior is changed. Coast registration supports disabling only this optimization for controlled measurement; mutable editor maps do not opt in.
+
+Two focused deterministic Node tests: 31,623 authored ring/shore/ramp/edit points across VP1/Rust/Mangrove, six exact ground/water/ramp comparisons each, 7,680 complete walk, road-car and boat steps; synthetic outer/holes/islet dense samples include negative, positive, NaN/infinite and signed-zero values. Unregistered mutable edit replacement stays live. Actual generated cap index and every attribute byte equal in three rounds.
+
+`node scripts/benchmark-sparse-terrain.mjs` (same registered coast indices both paths, CPU medians only):
+| Map | Mixed authored landHeight queries old / fast | Generated terrain cap old / fast |
+| --- | ---: | ---: |
+| VP1 (20k; 1,506 positive) | 45.915 / 3.191ms | 616.99 / 333.45ms (70,035 triangles) |
+| Rust Harbor (18k; 4,645 positive) | 6.946 / 6.929ms | 204.03 / 205.44ms (79,634) |
+| Mangrove Bay (18k; ungraded) | 1.158 / 1.128ms | n/a |
+
+This is about 14.4× for this VP1 isolated height-query distribution and an extra 283.5ms less isolated cap build time; no measured total loading time or game FPS.
+
+## Phase 18 — eliminate repeated immutable grade-presence enumeration (fixed)
+
+The existing hasTerrainGrade check enumerated sparse height edit keys even when only the first key mattered. VP1 has 151 edited cells, so this was repeated work for every landHeight, surface pose and vehicle sync. Only explicitly registered immutable client terrains memoize edit presence, with replacement object references observed and registration reset; base elevation/flatten presence checks stay live and editor/server never cache. Existing enumeration semantics preserved (including zero-valued/inherited keys). No height/geometry/physics changes.
+
+Two focused Node tests pass: reference replacement, re-registration, ordinary editor edits, base zones, signed/zero-value edit presence and 8,775 dense/random authored points across ten maps. Actual cap attribute and index bytes also exactly equal.
+
+`node scripts/benchmark-static-grade-presence.mjs`, CPU-only medians, identical prior sparse/shore acceleration both paths:
+| Map | 500k grade checks original / memo | Mixed landHeight (VP1 20k, others 18k) | Terrain cap |
+| --- | ---: | ---: | ---: |
+| VP1 | 861.060 / 4.116ms | 37.668 / 2.913ms | 293.42 / 267.08ms |
+| Rust Harbor | 3.051 / 3.160ms | 7.402 / 7.355ms | 203.17 / 207.84ms |
+| Mangrove Bay | 5.564 / 5.663ms | .847 / .637ms | n/a |
+
+The large grade-query ratio is a deliberately isolated tight loop, not actual game FPS; other maps without sparse edits bypass the expensive operation already.
+
+## Phase 19 — skip provably flat curvature checks in sparse terrain cap construction (fixed)
+
+VP1's fine curvature refinement still ran three cache-key/height lookups per candidate edge even on the overwhelming flat area. For explicitly registered immutable sculpt-only terrain, construct a conservative AABB covering *all* bilinear edit samples (one cell beyond outer authored lattice keys, plus .01m beyond the original five-decimal cache aliases). If both endpoints are beyond the same edge of this box, the midpoint is too, so all three original samples are exactly +0 and the curvature test cannot split the triangle. Original test kept for all uncertain edges and every other map/brush preview. This only skips unnecessary analysis, not triangles or visual quality.
+
+Focused deterministic test verifies 61,288 outside-support points, signed +0, boundary rounding and unregistered/empty/malformed/base-zone fallback. Actual VP1 and Rust cap indices and every vertex attribute byte match before and after in five separate cap builds. Synthetic mixed positive/negative edits plus a hole also match every byte (3,136 triangles).
+
+`node scripts/benchmark-sparse-cap-edges.mjs`, same prior coastline/sparse-height/grade-presence caches both paths:
+- VP1 70,035 triangles, 273.30→80.93ms median isolated CPU build.
+- Rust Harbor 79,634 triangles, 168.16→168.90ms (non-VP1 unchanged).
+- Synthetic positive/negative/holes fixture exact identical output.
+
+No measured complete loading time or FPS.
+
+## Phase 20 — release explicitly private procedural building textures in editor (fixed)
+
+Editor previews and default-/added-building records could discard the procedural builder's dispose handle. Their unique canvas textures stayed allocated in Three's GPU resource cache after preview replacement or island reload. The procedural generator already declares its private texture list. Track only that list by its owning root (not cloned userData); release it once after record/root retirement or ghost removal, and when a freshly created asset is declined due to duplicate record ID. Existing full builder disposal delegates to the same idempotent texture path. Default source clones are not owners, so their removal does not release source textures; default originals remain alive until the entire old world is retired. Global shared sign/prop/foliage textures and indiscriminate mesh geometry/material disposal are intentionally not touched.
+
+Three focused real-Three tests (3,171 assertions): two copies of every house palette definition (640 roots) release 884 declared textures exactly once; no released texture is referenced across independent roots; ghost swap preserves a different instance's textures and full dispose is idempotent for textures; generated legacy Vice Key base world fixture (591 roots, in-memory map only) keeps shared default clone textures until full world removal, releases 102 declared textures once. Module syntax and diff checks passed. No browser, texture GPU-byte measurement or FPS claim. Other undeclared resource ownership is not implied by this narrow fix.
+
+## Phase 21 — keep crushed/repair state across vehicle visual LOD (fixed)
+
+The ordinary vehicle body compressed to .45 scale for crush, while HD/customized closeups copied only suspension position and rotation. That made the vehicle visually uncrush when swapping to detailed LOD. Store each closeup model's original body Y scale and derive its Y scale from the same vehicle crush state every update; repairs restore original body scale, no cumulative multiply, no model detail/handling/physics changes. Existing suspension/wheels/doors unchanged.
+
+Focus real-Three lifecycle fixture: five tests / 57 assertions, including stock and customized HD, crushed at entry, repeated frames, repair, remove and rebuild LOD. No browser.
+
+## Phase 22 — isolate and defer editor zoning overlay, exact grid sample reuse (fixed)
+
+The >9,300-line editor embedded district label anchoring and zoning geometry sampling. Moved these independent routines into `game3d/editor-zone-overlay.js` (68 old inline lines removed, editor retains UI event wiring). A hidden zoning overlay previously generated every mesh and sampled terrain during ordinary map loading; entering zone mode could rebuild twice. Hidden overlay now releases its old transient geometry and allocates/samples nothing; one rebuild on entry. Also corrected island-change ordering: old code called rebuild before replacing currentTerrain, so the new island's zone overlay could be placed on the previous island's coast/grade while active.
+
+For visible zoning meshes, compute the grade subdivision count once and sample each grid corner once per cell during the synchronous build, then emit the original duplicate vertex/index order with identical height/color/opacity/material and render order. No persistent cache against mutable editor terrain; every rebuild samples fresh current terrain. Protected overrides and connected-district anchors unchanged.
+
+Two focused real-Three tests / 887 assertions: protected/diagonal label anchors, exact cell corner sample count, disposal exactly once, hidden no samples/meshes, fresh height samples when terrain changes. Actual original/extracted overlay index and vertex bytes equal for all three maps in three rounds. `node scripts/benchmark-editor-zone-overlay.mjs`, local CPU medians:
+| Region | Triangles exact | Height calls old / new | Visible build old / new | Hidden build |
+| --- | ---: | ---: | ---: | ---: |
+| VP1 | 29,088 | 58,176 / 22,725 | 334.29 / 161.45ms | .012ms |
+| Rust Harbor | 197,984 | 395,968 / 154,675 | 519.44 / 246.65ms | .067ms |
+| Mangrove Bay | 818 | 1,636 / 1,636 | 1.99 / .62ms | .004ms |
+
+These are isolated editor overlay costs, not browser startup or game FPS. No authored map changes. Module and script syntax/diff checks passed.
+
+## Phase 23 — extract and accelerate exact road join endpoint/segment lookup (fixed)
+
+Road join construction compared every endpoint to every other and every exposed-end query to every sampled segment. Moved the cohesive join logic out of island.js into `game3d/road-joins.js`. Build a local ordered segment grid expanded by the maximum original road join distance and a tiny conservative padding, then apply the exact old closest-point/road-width predicate. Same road/segment order; endpoint matching grid uses original .08m Euclidean threshold and returns ties in original insertion order, including three-way/degenerate cases. Invalid/oversized grids fall back to the linear path. No persistent editor or server indexing; every build recreates inputs; shared joinDistance exported as the same existing predicate.
+
+Two focused real-Three tests compare complete authored layouts on all ten maps (135 road paths, 5,094 rows), every row, free end and neighbor identity/order exactly. Fixture covers .08 threshold and above, three-way ties, loops and zero-length segments, different widths/road types, negative/cell-boundary coordinates, same-reference road edits and oversized/invalid-grid fallback. No geometry, road handling or authored layout changes.
+
+`node scripts/benchmark-road-joins.mjs`, five isolated CPU rounds with the same upstream road samples/bridge profiles (not total startup):
+| Map | Road paths / rows | Old / indexed median |
+| --- | ---: | ---: |
+| VP1 | 29 / 951 | 4.63 / 1.08ms |
+| Rust Harbor | 45 / 2,548 | 14.50 / 3.01ms |
+| Mangrove Bay | 13 / 219 | .34 / .19ms |
+
+Exact join rows and all metadata compared every round. No actual browser/FPS measurement.

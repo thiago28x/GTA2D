@@ -139,10 +139,21 @@ const ARCHETYPE_BUILDERS = {
   beigeCompliance: buildBeigeCompliance,
   suddenFoam: buildSuddenFoam,
 };
-/**
- * Unified entry point: dispatches to the recipe's isolated archetype builder
- * and returns { group, dispose }.
- */
+// A procedural builder declares its private textures explicitly. Keep their
+// ownership out of userData: editor clones share materials but are not owners.
+// Disposing a detached owner releases only its declared textures, not the
+// module-level textures/materials/geometries used by common props.
+const proceduralTextures = new WeakMap();
+
+export function releaseProceduralHouseTextures(group) {
+  const textures=proceduralTextures.get(group);
+  if (!textures) return 0;
+  proceduralTextures.delete(group);
+  for (const texture of textures) texture.dispose();
+  return textures.size;
+}
+
+/** Dispatch to the isolated archetype builder and return { group, dispose }. */
 export function buildProceduralHouse(recipe) {
   const archetype = recipe.archetype || "bungalow";
   const builder = ARCHETYPE_BUILDERS[archetype] || buildBungalow;
@@ -183,6 +194,7 @@ export function buildProceduralHouse(recipe) {
   group.userData.buildingCategory = recipe.category ?? null;
   group.userData.buildingArchetype = archetype;
 
+  proceduralTextures.set(group,new Set(textures.filter(Boolean)));
   return {
     group,
     dispose() {
@@ -196,7 +208,7 @@ export function buildProceduralHouse(recipe) {
           }
         }
       });
-      textures.forEach((t) => t.dispose());
+      releaseProceduralHouseTextures(group);
     },
   };
 }

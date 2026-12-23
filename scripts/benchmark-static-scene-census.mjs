@@ -41,12 +41,13 @@ const {registerStaticCoastline}=await import("../shared/coastline-index.js");
 const {buildIslandTerrain}=await import("../game3d/island.js");
 const {populateIslandWorld}=await import("../game3d/world.js");
 const {batchStaticCity}=await import("../game3d/static-batches.js");
-const {batchFoliageInstances,batchSeededFoliage}=await import("../game3d/foliage-instances.js");
+const {batchFoliageInstances,batchSeededFoliage,batchSmallGroundFoliage}=await import("../game3d/foliage-instances.js");
 const {DrawDistanceManager}=await import("../game3d/culling.js");
 const {isPointInPolygon2D,distanceToPolygonEdges2D,landHeight}=await import("../shared/island-math.js");
 const {WORLD_SIGN_LAYER}=await import("../buildings3d/world-sign.js");
 const spatialGeometryCenters=process.env.CENSUS_SPATIAL_CENTERS==="1";
-const spatialCellMeters=Number(process.env.CENSUS_SPATIAL_CELL??24);
+const spatialCellMeters=Number(process.env.CENSUS_SPATIAL_CELL??48);
+const smallGroundFoliage=process.env.CENSUS_SMALL_GROUND==="1";
 const ids=process.argv.slice(2).length?process.argv.slice(2):["vice-key-1","rust-harbor-3"];
 
 function triangles(mesh){
@@ -91,6 +92,7 @@ for(const name of ids){
   const entries=[...island.cullables,...world.cullables],entryByObj=new Map(entries.map(e=>[e.obj,e]));
   const objectById=new Map(map.objects.map(o=>[o.id,o]));
   function category(mesh){
+    if(mesh.userData.smallGroundFoliageBatch)return "ground-foliage/batched";
     if(mesh.name==="Static foliage instances"||mesh.name==="Static seeded foliage cell")return "tree/batched foliage";
     for(let o=mesh;o&&o!==scene;o=o.parent){
       const e=entryByObj.get(o);
@@ -131,6 +133,7 @@ for(const name of ids){
   batchStaticCity(island,world,{optimizeViceKey:name==="vice-key-1",cityMaterialBatching:true,spatialGeometryCenters,spatialCellMeters});
   const sources=world.cullables.filter(e=>e.tier==="tree"&&e.obj.parent===world.group).map(entry=>({entry,obj:entry.obj}));
   const foliage=[batchFoliageInstances(world.group,sources.filter(({obj})=>obj.userData.palmVariant),{cellSize:24}),batchSeededFoliage(world.group,sources)];
+  if(smallGroundFoliage)foliage.push(batchSmallGroundFoliage(world.group,world.cullables,{map}));
   const batchMs=performance.now()-batchStart;
   scene.updateMatrixWorld(true);
   const post=census();
@@ -161,7 +164,7 @@ for(const name of ids){
       combinedTriangles:color.triangles+normals.triangles+shadows.triangles+signs.triangles,
       combinedDraws:color.draws+normals.draws+shadows.draws+signs.draws});
   }
-  console.log(JSON.stringify({name,spatialGeometryCenters,spatialCellMeters,buildMs:+buildMs.toFixed(2),batchMs:+batchMs.toFixed(2),pre,post,views}));
+  console.log(JSON.stringify({name,spatialGeometryCenters,spatialCellMeters,smallGroundFoliage,buildMs:+buildMs.toFixed(2),batchMs:+batchMs.toFixed(2),pre,post,views}));
 }
 
 } catch (err) {

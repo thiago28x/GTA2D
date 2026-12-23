@@ -1,4 +1,4 @@
-import { coastMarginCandidates, coastRayCandidates } from "./coastline-index.js";
+import { coastMarginCandidates, coastRayCandidates, maySkipZeroSparseTerrain, staticTerrainHasEdits } from "./coastline-index.js";
 import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
 import { createRoadSpanIndex, sampleRoadHeight } from "./road-height-index.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
@@ -627,6 +627,8 @@ export function hasTerrainGrade(source) {
   if (!terrain) return false;
   if (terrain.elevationZones?.length || terrain.flattenZones?.length) return true;
   if (terrain.heightEdits) {
+    const cached = staticTerrainHasEdits(terrain);
+    if (cached !== undefined) return cached;
     for (const _ in terrain.heightEdits) return true;
   }
   return false;
@@ -647,6 +649,18 @@ function heightEditBounds(edits) {
   bounds = { minX, maxX, minZ, maxZ };
   heightEditBoundsCache.set(edits, bounds);
   return bounds;
+}
+
+// A conservative closed support for all bilinear sculpt samples. Only used
+// during a registered immutable no-base-zone cap build. The extra centimeter
+// encloses old 5-decimal gradeY cache aliases along the exact cell boundary.
+export function sparseTerrainSupportBounds(terrain) {
+  if (!terrain?.heightEdits || terrain.elevationZones?.length || terrain.flattenZones?.length ||
+      !maySkipZeroSparseTerrain(terrain)) return null;
+  const {minX,maxX,minZ,maxZ}=heightEditBounds(terrain.heightEdits);
+  if (![minX,maxX,minZ,maxZ].every(v=>Number.isSafeInteger(v) && Math.abs(v)<1e6)) return null;
+  return [(minX-1)*HEIGHT_EDIT_CELL-.01,(minZ-1)*HEIGHT_EDIT_CELL-.01,
+    (maxX+1)*HEIGHT_EDIT_CELL+.01,(maxZ+1)*HEIGHT_EDIT_CELL+.01];
 }
 
 function sampleHeightEdit(edits, x, z) {
@@ -731,6 +745,12 @@ export function sculptHeightCap(x, z, terrain) {
 export function landHeight(x, z, map = null) {
   const terrain = map?.terrain;
   if (!terrain?.polygon || !hasTerrainGrade(terrain)) return 0;
+  // Without base elevation/flatten zones, nonpositive/zero/NaN edits all
+  // produce exactly +0 on both land and water. Leave every positive edit
+  // on the original land membership and shore-distance path.
+  const sparseOnly = !terrain.elevationZones?.length && !terrain.flattenZones?.length && maySkipZeroSparseTerrain(terrain);
+  const earlyDelta = sparseOnly ? sampleHeightEdit(terrain.heightEdits, x, z) : undefined;
+  if (sparseOnly && !(earlyDelta > 0)) return 0;
   const rings = landRingsAt(x, z, terrain);
   if (!rings) return 0;
   let shoreDistance = -1;
@@ -741,7 +761,7 @@ export function landHeight(x, z, map = null) {
     return shoreDistance;
   };
   let groundHeight = computeBaseLandHeight(x, z, terrain, getShoreDistance);
-  const delta = sampleHeightEdit(terrain.heightEdits, x, z);
+  const delta = sparseOnly ? earlyDelta : sampleHeightEdit(terrain.heightEdits, x, z);
   if (delta) {
     let edited = Math.max(0, Math.min(18, groundHeight + delta));
     if (edited > groundHeight) {

@@ -321,3 +321,38 @@ export function batchSeededFoliage(parent, sources, { cellSize = 24, minRoots = 
     },
   };
 }
+
+// Only these static decorative roots are known not to animate or be moved
+// by gameplay. Other props keep their existing individual render/LOD path.
+export function batchSmallGroundFoliage(parent, entries, { cellSize = 24, map = null } = {}) {
+  const potIds = new Set((map?.objects ?? [])
+    .filter(obj => !obj.deleted && obj.assetType === "shrubPot").map(obj => obj.id));
+  const sources = entries.filter(entry => {
+    const obj = entry?.obj;
+    if (!obj || obj.parent !== parent || obj.userData.movable || obj.userData.deletedByMap) return false;
+    return entry.tier === "grass" || (entry.tier === "prop" &&
+      (potIds.has(obj.userData.stableId) || String(obj.userData.stableId ?? "").startsWith("foliage-shrub-")));
+  }).map(entry => ({ entry, obj: entry.obj }));
+  // Both batchers require at least three placements; skip whole-world
+  // matrix walks entirely on regions without relevant static plants.
+  if (sources.length < 3) return { batches: [], flush() {}, dispose() {} };
+  const instances = batchFoliageInstances(parent, sources, { cellSize });
+  const seeded = batchSeededFoliage(parent, sources, { cellSize });
+  for (const mesh of instances.batches) mesh.userData.smallGroundFoliageBatch = true;
+  for (const mesh of seeded.batches) mesh.userData.smallGroundFoliageBatch = true;
+  let disposed = false;
+  return {
+    batches: [...instances.batches, ...seeded.batches],
+    flush() {
+      if (disposed) return;
+      instances.flush();
+      seeded.flush();
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      instances.dispose();
+      seeded.dispose();
+    },
+  };
+}
