@@ -165,7 +165,7 @@ export class RoomRegistry {
    * Rebuilds any empty (zero-player, zero-ticket, zero-pending) rooms for a region
    * when its map JSON file on disk has changed since the room was created.
    */
-  refreshEmptyRoomsForRegion(regionId) {
+  refreshEmptyRoomsForRegion(regionId,{deferHealthyPinned=false}={}) {
     const mapStatus = this.getRegionMapStatus(regionId);
     // Don't discard a working room while an external edit is malformed.
     if (!mapStatus.ok) return 0;
@@ -180,7 +180,10 @@ export class RoomRegistry {
         this.getActiveTicketsForRoom(roomId, now) > 0 ||
         this.getPendingCountForRoom(roomId) > 0 ||
         entry.room.interactions?.hasPendingWork?.() === true;
-      if (!busy) stale.push([roomId, entry]);
+      // A healthy local pinned room can defer its expensive simulation
+      // reconstruction until actual admission. Rescue rooms still rebuild
+      // immediately and non-pinned stale rooms are retired as before.
+      if (!busy && !(deferHealthyPinned && entry.pinned && !entry.mapError)) stale.push([roomId, entry]);
     }
     let rebuilt = 0;
     for (const [roomId, entry] of stale) {
