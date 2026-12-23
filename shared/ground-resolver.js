@@ -38,7 +38,7 @@ import { SUNBURN_DEPOT, sunburnDepotBodyParts } from "./sunburn-depot.js";
 import { BAD_DECISIONS_DELI, badDecisionsDeliBodyParts } from "./bad-decisions-deli.js";
 import { suburbanBodyBounds, suburbanDrive, suburbanHasFence, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
-export const GROUND_RESOLVER_VERSION = 5;
+export const GROUND_RESOLVER_VERSION = 6;
 export const GROUND_SURFACE_KINDS = new Set([
   "paving", "yard", "gravel", "hardstand", "quay", "rail", "playcourt", "boardwalk",
 ]);
@@ -874,12 +874,20 @@ function cachedGround(signature, build) {
 function computeSignature(map, extraSites, overrides, options) {
   const terrain = map?.terrain || null;
   const roads = map?.roads || null;
-  const objects = (map?.objects || []).filter((o) => o && typeof o === "object").map((o) => [
+  const objectGeometryKey = (o) => [
     o.id, o.source, o.deleted, o.category, o.assetType, o.seed,
     o.pos?.[0], o.pos?.[1], o.pos?.[2], o.rotY, o.scale, o.parentId, o.foundation,
     o.pad?.mode, o.pad?.restoreMode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
+    // Shop proportion mutations alter actual lot/blocker dimensions, and
+    // generated cars must not reuse the authored bridge exception.
+    o.shopMassing?.width, o.shopMassing?.roof, o.roadGen,
+    o.halfW, o.halfD, o.offsetZ, o.kind,
+    Number.isFinite(o.halfW) && Number.isFinite(o.halfD) ? o.color : null,
+  ];
+  const objects = (map?.objects || []).filter((o) => o && typeof o === "object").map(objectGeometryKey);
+  const extras = extraSites.filter(s => s && typeof s === "object").map(s => [
+    ...objectGeometryKey(s), s.x, s.z,
   ]);
-  const extras = extraSites.map((s) => [s.id, s.x, s.z, s.rotY, s.halfW, s.halfD, s.assetType, s.scale]);
   return hashString(JSON.stringify([
     GROUND_RESOLVER_VERSION, terrain, roads, objects, extras, overrides,
     map.ground?.hiddenPads, map.regionId, map.mapScale, [...(options.ignoreBuildings || [])], options.roadLayout, options.lotPadding, options.maxLotRadius,
