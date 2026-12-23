@@ -91,6 +91,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "landing.html",
   "robots.txt",
   "sitemap.xml",
+  "6f8746e4f80f454e82530c64ec452f2a.txt", // IndexNow key (Bing/Yandex)
   "lobby.html",
   "payments.html",
   "showroom.html",
