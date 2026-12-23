@@ -78,18 +78,18 @@ export async function verifyGoogleIdToken(idToken, clientId) {
     return { ok: false, error: "invalid_google_token", message: "Unreadable Google credential." };
   }
 
-  if (header.alg !== "RS256" || !header.kid) {
+  if (header?.alg !== "RS256" || typeof header.kid !== "string" || !header.kid) {
     return { ok: false, error: "invalid_google_token", message: "Unsupported Google token algorithm." };
   }
 
   const nowSec = Math.floor(Date.now() / 1000);
-  if (!GOOGLE_ISSUERS.has(payload.iss)) {
+  if (!GOOGLE_ISSUERS.has(payload?.iss)) {
     return { ok: false, error: "invalid_google_token", message: "Invalid Google token issuer." };
   }
   if (payload.aud !== clientId) {
     return { ok: false, error: "invalid_google_token", message: "Google token audience mismatch." };
   }
-  if (typeof payload.exp !== "number" || payload.exp + CLOCK_SKEW_SEC < nowSec) {
+  if (!Number.isFinite(payload.exp) || payload.exp + CLOCK_SKEW_SEC < nowSec) {
     return { ok: false, error: "invalid_google_token", message: "Google credential has expired." };
   }
   if (typeof payload.sub !== "string" || !payload.sub || typeof payload.email !== "string" || !payload.email) {

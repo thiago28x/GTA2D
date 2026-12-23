@@ -1275,7 +1275,8 @@ export async function createGameServer(overrides = {}) {
             sendWsErrorAndClose(ws, "SERVER_BUSY", "Server shutting down.", 1013);
             return;
           }
-          if (msg.protocol !== undefined && Number(msg.protocol) !== PROTOCOL_VERSION) {
+          if (msg.protocol !== undefined &&
+              ((typeof msg.protocol !== "number" && typeof msg.protocol !== "string") || Number(msg.protocol) !== PROTOCOL_VERSION)) {
             ws.data.state = SOCKET_STATE.CLOSING;
             ws.send(encodeMessage({
               type: S2C.ERROR,
@@ -1284,6 +1285,12 @@ export async function createGameServer(overrides = {}) {
               ...(productionRelease ? { serverRelease: productionRelease } : {}),
             }));
             ws.close(1008, "protocol_mismatch");
+            return;
+          }
+
+          if ((msg.regionId != null && typeof msg.regionId !== "string") ||
+              (msg.roomId != null && typeof msg.roomId !== "string")) {
+            sendWsErrorAndClose(ws, "bad_request", "Invalid JSON body.", 1008);
             return;
           }
 
@@ -1309,8 +1316,8 @@ export async function createGameServer(overrides = {}) {
               return;
             }
           } else {
-            const targetRegionId = String(msg.regionId || ws.data.requestedRegionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
-            const preferredRoomId = String(msg.roomId || ws.data.requestedRoomId || "").trim() || null;
+            const targetRegionId = (msg.regionId || ws.data.requestedRegionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
+            const preferredRoomId = (msg.roomId || ws.data.requestedRoomId || "").trim() || null;
             const region = getRegion(targetRegionId);
             if (!region) {
               sendWsErrorAndClose(ws, "UNKNOWN_REGION", `Unknown region '${targetRegionId}'.`, 4003);
@@ -1455,7 +1462,8 @@ export async function createGameServer(overrides = {}) {
 
         if (ws.data.state !== SOCKET_STATE.ACTIVE || !ws.data.playerId) return;
         const playerId = ws.data.playerId;
-        const targetRoom = roomRegistry.getRoom(ws.data.roomId) || room;
+        const targetRoom = roomRegistry.getRoom(ws.data.roomId);
+        if (sockets.get(playerId)?.ws !== ws || !targetRoom?.players.has(playerId)) return;
 
         if (msg.type === C2S.INPUT) {
           targetRoom.enqueueInput(playerId, msg);
@@ -1492,8 +1500,8 @@ export async function createGameServer(overrides = {}) {
         } else if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
-          if (!chatLimiter.check(playerId)) return;
-          const text = String(msg.text ?? "")
+          if (typeof msg.text !== "string" || !chatLimiter.check(playerId)) return;
+          const text = msg.text
             .replace(/[\r\n\t]+/g, " ")
             .trim()
             .slice(0, 140);

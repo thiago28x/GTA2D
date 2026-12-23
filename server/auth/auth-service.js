@@ -11,8 +11,8 @@ const SESSION_RENEW_WHEN_UNDER_MS = SESSION_TTL_MS - DAY_MS;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
-export const normalizeEmail = (e) => String(e || "").trim().toLowerCase();
-export const validUsername = (u) => USERNAME_RE.test(String(u || ""));
+export const normalizeEmail = (e) => typeof e === "string" ? e.trim().toLowerCase() : "";
+export const validUsername = (u) => typeof u === "string" && USERNAME_RE.test(u);
 
 export async function hashToken(token) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
@@ -297,8 +297,8 @@ export function createAuthService({
       if (!isValidMesh(playerMesh)) {
         return { ok: false, status: 400, error: "invalid_mesh", message: "Invalid character selection." };
       }
-      const wantsName = username !== undefined && username !== null && String(username).trim() !== "";
-      const cleanName = wantsName ? String(username).trim() : undefined;
+      const wantsName = username != null && (typeof username !== "string" || username.trim() !== "");
+      const cleanName = wantsName && typeof username === "string" ? username.trim() : undefined;
       if (wantsName && !validUsername(cleanName)) {
         return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
       }

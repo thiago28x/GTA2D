@@ -18,7 +18,7 @@ const MAX_SESSION_SECONDS = 4 * 3600; // crashed tabs must not inflate playtime
 const TZ = "America/Sao_Paulo";
 
 const clean = (v, max = 120) => {
-  const s = String(v ?? "").trim().slice(0, max);
+  const s = typeof v === "string" ? v.trim().slice(0, max) : "";
   return s || null;
 };
 
@@ -36,7 +36,7 @@ export function cleanAttribution(raw = {}) {
     }
   }
   const device = clean(a.deviceType ?? a.device_type, 20)?.toLowerCase();
-  const countryRaw = String(a.countryCode ?? a.country_code ?? "").trim().toUpperCase();
+  const countryRaw = clean(a.countryCode ?? a.country_code, 120)?.toUpperCase() ?? "";
   const country = countryRaw.length === 2 ? countryRaw : null;
   return {
     utmSource: clean(a.utmSource ?? a.utm_source),
