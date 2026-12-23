@@ -683,21 +683,21 @@ export async function createGameServer(overrides = {}) {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
       if (url.pathname === "/__story-workshop") {
-        if (!storyWorkshop || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
-        const layout = currentDefaultRoom().docksidePlaytest;
+        if (!storyWorkshop || !config.devMode || config.trustProxy || !isDirectMapEditorRequest(req,srv.requestIP(req)?.address)) return new Response("Not Found", { status: 404 });
+        const layout=currentDefaultRoom().docksidePlaytest;
         const available = {
-          MARINA: layout?.MARINA, BAIT_SHOP: layout?.BAIT_SHOP,
+          MARINA:layout?.MARINA,BAIT_SHOP:layout?.BAIT_SHOP,
+          REDBAN_MEET:layout?.REDBAN_MEET,MARINA_VAN:layout?.MARINA_VAN,MARINA_LOAD:layout?.MARINA_LOAD,
           ...layout?.workshopAnchors,
           JAKE_BLUE_STILT: layout?.wakeUpBroke?.signatureCar,
           TRAVIS_TRAILER: layout?.wakeUpBroke?.returnCar,
           PAY_N_SPRAY: layout?.travisOpening?.PAY_N_SPRAY,
           TRAVIS_HANDOFF: layout?.travisOpening?.TRAVIS_HANDOFF,
         };
-        const needed = new Set(storyWorkshop.snapshot().missions.flatMap(({ steps, reward }) => [
-          ...(reward?.debtCash ? ["OWNED_TRAILER"] : []),
-          ...steps.flatMap((step) => [step.anchor, ...(step.options ?? []).flatMap(({ route }) => route?.anchor ?? [])]),
-        ]));
-        return storyWorkshop.handle(req, [...needed].filter((anchor) => !available[anchor]));
+        // Report every unavailable authoring anchor, not only the ones
+        // referenced by the previous cached catalog. New draft selections
+        // must be able to expose missing pins before the next save.
+        return storyWorkshop.handle(req,available);
       }
 
       if (url.pathname === "/__dockside-playtest") {
