@@ -405,6 +405,7 @@ export async function createGameServer(overrides = {}) {
     layoutFactory,
     defaultRoomOptions: {
       trafficCount: overrides.trafficCount,
+      serverInstanceId,
     },
     getPendingCountForRoom,
     enabledRegions: initialEnabledRegions,
@@ -421,6 +422,49 @@ export async function createGameServer(overrides = {}) {
     roomIdOverride: config.roomId,
   });
   const room = defaultEntry.room;
+  // Paid challenges have a separate session-owned escrow fence. Its
+  // absence disables paid stakes, never ordinary gameplay or free matches.
+  try { await store.openChallengeLease?.(serverInstanceId); }
+  catch (error) { console.warn("[challenge escrow] paid stakes unavailable:",error.code??"database session unavailable"); }
+  function syncRecoveredChallengeWallets(results) {
+    for(const result of results??[])for(const payout of result.payouts??[]){
+      const entry=sockets.get(payout.playerId);
+      const target=entry&&roomRegistry.getRoom(entry.roomId);
+      const actor=target?.players.get(payout.playerId);
+      // Do not overwrite a newer in-process wallet mutation with this
+      // recovery transaction's earlier absolute balance.
+      if(actor&&actor.money===payout.beforeMoney&&Number.isFinite(payout.money))
+        target.syncPlayerMoney(payout.playerId,payout.money);
+    }
+  }
+  async function refreshRecoveredChallengeWallets() {
+    if(!store.refreshRecoveredChallengeWallets||sockets.size===0)return;
+    const observed=new Map();
+    for(const [id,entry] of sockets){
+      const live=roomRegistry.getRoom(entry.roomId)?.players.get(id);
+      if(live)observed.set(id,{entry,actor:live,money:live.money});
+    }
+    await store.refreshRecoveredChallengeWallets([...observed.keys()],(id,money)=>{
+      const seen=observed.get(id);
+      const target=seen&&roomRegistry.getRoom(seen.entry.roomId);
+      // Preserve newer local results or a replacement connection.
+      if(seen&&sockets.get(id)===seen.entry&&target?.players.get(id)===seen.actor&&seen.actor.money===seen.money)
+        target.syncPlayerMoney(id,money);
+    });
+  }
+  let challengeRecoveryPending=null;
+  function recoverChallenges() {
+    if(!store.recoverInterruptedChallenges||stopping||challengeRecoveryPending)return challengeRecoveryPending;
+    challengeRecoveryPending=store.recoverInterruptedChallenges()
+      .then(syncRecoveredChallengeWallets)
+      .then(refreshRecoveredChallengeWallets)
+      .catch(error=>console.warn("[challenge escrow] recovery sweep deferred:",error.code??"database error"))
+      .finally(()=>{challengeRecoveryPending=null;});
+    return challengeRecoveryPending;
+  }
+  await recoverChallenges();
+  const challengeRecoveryTimer=store.recoverInterruptedChallenges?setInterval(recoverChallenges,15000):null;
+  challengeRecoveryTimer?.unref?.();
   systemMonitor.setMaxRoomTickProvider(() => roomRegistry.getMaxTickMs());
   systemMonitor.start();
   roomRegistry.start();
@@ -1555,6 +1599,7 @@ export async function createGameServer(overrides = {}) {
         .map(entry=>entry.room.interactions?.stop()));
       clearInterval(heartbeatTimer);
       clearInterval(sessionSweepTimer);
+      clearInterval(challengeRecoveryTimer);
       for (const lws of lobbySockets.values()) {
         clearLobbyTimer(lws);
         try { lws.close(1001, "shutdown"); } catch {}
@@ -1573,6 +1618,8 @@ export async function createGameServer(overrides = {}) {
       await challengeShutdown;
       systemMonitor.stop();
       await roomRegistry.stop();
+      await challengeRecoveryPending;
+      await store.refundOwnedChallengeEscrows?.(serverInstanceId)?.catch?.(()=>{});
       await store.unregisterServerInstance?.(serverInstanceId)?.catch?.(() => {});
       server.stop(true);
       await store.close();

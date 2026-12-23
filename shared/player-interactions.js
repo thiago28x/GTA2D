@@ -154,7 +154,17 @@ export function createPlayerInteractions(room) {
     const work=Promise.resolve().then(async()=>{
       let debit;
       try{
-        debit=await moveMoney(funding.actor,-c.stake,"challenge_stake",`${c.id}:stake`);
+        if(c.stake>0&&room.store.mode==="postgres"){
+          debit=await room.store.fundChallengeEscrow({
+            challengeId:c.id,serverId:room.serverInstanceId,fromId:c.fromId,toId:c.toId,
+            playerId:funding.actor.id,stake:c.stake,
+          });
+          if(Number.isFinite(debit?.money)){
+            funding.actor.money=debit.money;
+            const current=room.players.get(funding.actor.id);
+            if(current&&current!==funding.actor)current.money=debit.money;
+          }
+        }else debit=await moveMoney(funding.actor,-c.stake,"challenge_stake",`${c.id}:stake`);
       }catch{
         funding.retryAt=Date.now()+RETRY_MS;
         return {ok:false,pending:true};
@@ -212,6 +222,24 @@ export function createPlayerInteractions(room) {
     if(!plan || challenges.get(c.id)!==c)return Promise.resolve(false);
     if(plan.promise)return plan.promise;
     const work=Promise.resolve().then(async()=>{
+      if(c.stake>0&&room.store.mode==="postgres"){
+        try{
+          const settled=await room.store.settleChallengeEscrow({
+            challengeId:c.id,serverId:room.serverInstanceId,winnerId:plan.winner,reason:plan.reason,
+          });
+          if(!settled?.ok){plan.retryAt=Date.now()+RETRY_MS;return false;}
+          // A lost owner session may already have been refunded by recovery.
+          // Always honor the actual durable outcome, not the old local winner.
+          plan.winner=settled.winnerId;
+          plan.reason=settled.reason;
+          plan.payouts=new Map(settled.payouts.map(row=>[row.playerId,row.payout]));
+          for(const row of settled.payouts){
+            plan.paid.add(row.playerId);
+            const player=room.players.get(row.playerId);
+            if(player&&Number.isFinite(row.money))player.money=row.money;
+          }
+        }catch{plan.retryAt=Date.now()+RETRY_MS;return false;}
+      }
       for(const [id,payout] of plan.payouts){
         if(!payout||plan.paid.has(id))continue;
         try{

@@ -11,6 +11,7 @@ import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
 import { memoryCollectibleMethods, pgCollectibleMethods } from "./collectibles-store.js";
+import { pgChallengeEscrowMethods } from "./challenge-escrow-store.js";
 
 function cashPickupAllowance(rows, amount, meta, now) {
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100 ||
@@ -354,6 +355,7 @@ class PostgresStore {
   }
 
   async close() {
+    await this.closeChallengeLease?.();
     await this.sql.close();
   }
 
@@ -687,7 +689,7 @@ class PostgresStore {
 }
 
 Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

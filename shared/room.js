@@ -107,6 +107,7 @@ export class GameRoom {
     dayCycleSeconds = NET_DEFAULTS.DAY_CYCLE_SECONDS,
     worldClockOffsetSec = 0,
     store,
+    serverInstanceId = null,
     missions = null,
     docksidePlaytest = null,
     npcs = null,
@@ -117,6 +118,7 @@ export class GameRoom {
     map = null,
   }) {
     this.roomId = roomId;
+    this.serverInstanceId=serverInstanceId;
     this.regionId = regionId;
     this.maxPlayers = maxPlayers;
     this.tickRate = tickRate;

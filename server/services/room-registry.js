@@ -129,6 +129,7 @@ export class RoomRegistry {
       interestRadius: this.config.interestRadius,
       checkpointIntervalMs: this.config.checkpointIntervalMs,
       store: this.store,
+      serverInstanceId: this.defaultRoomOptions.serverInstanceId,
       colliders: layout.colliders || [],
       buildingAnchors: layout.buildingAnchors || [],
       parkedVehicles: layout.initialParkedVehicles || [],
