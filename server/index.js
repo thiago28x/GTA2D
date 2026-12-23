@@ -355,6 +355,7 @@ export async function createGameServer(overrides = {}) {
     defaultRoomOptions: {
       trafficCount: overrides.trafficCount,
       serverInstanceId,
+      pauseEmptySimulation:localDev?.pauseEmptySimulation===true && config.devMode && !config.trustProxy && !docksidePlaytest,
     },
     getPendingCountForRoom,
     getPendingCountsForLobby:()=>{
@@ -824,7 +825,8 @@ export async function createGameServer(overrides = {}) {
         }
         // Do not permit deed removal based on a surrogate default after a
         // corrupt source. With no last-good version, protect all known lots.
-        const deedErrors = validatePropertyPlacements(check.map, {previousMap:mapSource.inspect(regionId).lastGood});
+        const previousSource=mapSource.inspect(regionId);
+        const deedErrors = validatePropertyPlacements(check.map, {previousMap:previousSource.lastGood});
         if (deedErrors.length) return Response.json({ok:false,errors:deedErrors}, {status:400,headers:cors});
         const targetPath = mapSource.path(regionId);
         try {
@@ -834,7 +836,11 @@ export async function createGameServer(overrides = {}) {
           return err(500, "map_write_failed", error.message, cors);
         }
         mapSource.clear(regionId);
-        roomRegistry.refreshEmptyRoomsForRegion(regionId);
+        // Healthy local map autosaves should not synchronously rebuild the
+        // empty pinned gameplay simulation on each edit. All lobby/direct
+        // admissions already refresh and fence stale map revisions. Keep
+        // immediate rebuild for rescue/invalid-source recovery.
+        roomRegistry.refreshEmptyRoomsForRegion(regionId,{deferHealthyPinned:previousSource.ok});
         return Response.json(
           { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
           { headers: cors }
