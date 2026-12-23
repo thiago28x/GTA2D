@@ -240,6 +240,23 @@
     #refresh, #create-test-user { padding: 11px 18px; border-radius: var(--radius); font-size: 14px; }
     #save-settings { margin-top: 16px; padding: 11px 26px; border-radius: var(--radius); font-size: 14.5px; }
 
+    /* ---------- funnel chart ---------- */
+    .funnel-chart-card { background: var(--inset); border: 1px solid var(--border-soft);
+      border-radius: var(--radius); padding: 14px 16px 8px; margin: 14px 0; }
+    .funnel-chart-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .funnel-chart-head h3 { margin: 0; font-size: 17px; }
+    .funnel-legend { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+    .funnel-legend button { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px 11px; font: 600 13px inherit; cursor: pointer; }
+    .funnel-legend button[aria-pressed="true"] { color: var(--text); }
+    .funnel-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      margin-right: 6px; vertical-align: 0; }
+    .funnel-chart-wrap { position: relative; }
+    #funnel-chart { width: 100%; display: block; }
+    #funnel-tooltip { position: absolute; pointer-events: none; background: #1d2338f2;
+      border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+      font: 600 12.5px ui-monospace, Consolas, monospace; white-space: pre; z-index: 5; }
+
     /* ---------- tables ---------- */
     .table-wrap {
       overflow: auto;
@@ -518,6 +535,16 @@
       (activated) &rarr; back next day (D1) &rarr; back around day 7 (D7), by signup day and
       ad campaign/creative. Test users, admins and login-as sessions are excluded.
       Judge ads by cost per <b>activated</b> player, never cost per signup.</p>
+    <div class="funnel-chart-card">
+      <div class="funnel-chart-head">
+        <h3>New daily users</h3>
+        <div class="funnel-legend" id="funnel-legend"></div>
+      </div>
+      <div class="funnel-chart-wrap">
+        <canvas id="funnel-chart" height="320"></canvas>
+        <div id="funnel-tooltip" hidden></div>
+      </div>
+    </div>
     <div class="users-tools">
       <label>Range
         <select id="funnel-days">

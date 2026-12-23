@@ -314,6 +314,158 @@
       + ", D7 " + pct(r.d7, r.d7Eligible)
       + ", avg session " + r.avgSessionMinutes + " min";
   }
+
+  // Waifu-Dungeon-style daily chart over the funnel rows: aggregate the
+  // per-campaign rows by signup day, fill empty days, smooth lines + dots.
+  var FUNNEL_SERIES = [
+    { key: "signups", label: "Signups", color: "#ff7ab8", fill: true },
+    { key: "played", label: "Played", color: "#22d3ee" },
+    { key: "activated", label: "Activated", color: "#34d399" },
+    { key: "d1", label: "D1", color: "#fbbf24" },
+    { key: "d7", label: "D7", color: "#a78bfa" },
+  ];
+  var funnelChart = { days: [], hidden: {}, hover: -1 };
+  function renderFunnelChart(rows, rangeDays) {
+    var canvas = document.getElementById("funnel-chart");
+    var legend = document.getElementById("funnel-legend");
+    if (!canvas || !legend) return;
+    var byDay = {};
+    (rows || []).forEach(function (r) {
+      var d = byDay[r.date] || (byDay[r.date] = { date: r.date });
+      FUNNEL_SERIES.forEach(function (s) { d[s.key] = (d[s.key] || 0) + (r[s.key] || 0); });
+    });
+    var dates = Object.keys(byDay).sort();
+    var end = dates.length ? dates[dates.length - 1]
+      : new Date().toISOString().slice(0, 10);
+    var days = [];
+    for (var i = rangeDays - 1; i >= 0; i--) {
+      var dt = new Date(end + "T12:00:00Z");
+      dt.setUTCDate(dt.getUTCDate() - i);
+      var key = dt.toISOString().slice(0, 10);
+      days.push(byDay[key] || { date: key });
+    }
+    funnelChart.days = days;
+    legend.textContent = "";
+    FUNNEL_SERIES.forEach(function (s) {
+      var total = days.reduce(function (a, d) { return a + (d[s.key] || 0); }, 0);
+      var btn = el("button", { type: "button" });
+      btn.setAttribute("aria-pressed", funnelChart.hidden[s.key] ? "false" : "true");
+      var dot = el("span", { className: "dot" });
+      dot.style.background = s.color;
+      btn.appendChild(dot);
+      btn.appendChild(document.createTextNode(s.label + " " + total));
+      btn.addEventListener("click", function () {
+        funnelChart.hidden[s.key] = !funnelChart.hidden[s.key];
+        renderFunnelChart(rows, rangeDays);
+      });
+      legend.appendChild(btn);
+    });
+    drawFunnelChart();
+  }
+  function drawFunnelChart() {
+    var canvas = document.getElementById("funnel-chart");
+    if (!canvas || !funnelChart.days.length) return;
+    var days = funnelChart.days;
+    var dpr = window.devicePixelRatio || 1;
+    var W = canvas.clientWidth || 900, H = 320;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.height = H + "px";
+    var ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    var padL = 38, padR = 14, padT = 14, padB = 42;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var visible = FUNNEL_SERIES.filter(function (s) { return !funnelChart.hidden[s.key]; });
+    var max = 5;
+    visible.forEach(function (s) {
+      days.forEach(function (d) { max = Math.max(max, d[s.key] || 0); });
+    });
+    max = Math.ceil(max * 1.15 / 5) * 5;
+    var X = function (i) { return padL + (days.length < 2 ? plotW / 2 : (i / (days.length - 1)) * plotW); };
+    var Y = function (v) { return padT + plotH - (v / max) * plotH; };
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    for (var g = 0; g <= 5; g++) {
+      var v = (max / 5) * g, y = Y(v);
+      ctx.strokeStyle = "rgba(152,162,189,.14)";
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      ctx.fillStyle = "#98a2bd"; ctx.textAlign = "right";
+      ctx.fillText(String(Math.round(v)), padL - 7, y + 4);
+    }
+    var labelEvery = Math.max(1, Math.ceil(days.length / 14));
+    ctx.textAlign = "center";
+    days.forEach(function (d, i) {
+      if (i % labelEvery && i !== days.length - 1) return;
+      ctx.save();
+      ctx.translate(X(i), H - padB + 10);
+      ctx.rotate(-0.6);
+      ctx.fillStyle = "#98a2bd";
+      ctx.fillText(d.date.slice(5), 0, 0);
+      ctx.restore();
+    });
+    visible.forEach(function (s) {
+      var pts = days.map(function (d, i) { return [X(i), Y(d[s.key] || 0)]; });
+      var path = function () {
+        ctx.beginPath();
+        pts.forEach(function (p, i) {
+          if (!i) { ctx.moveTo(p[0], p[1]); return; }
+          var prev = pts[i - 1], next = pts[i + 1] || p, before = pts[i - 2] || prev;
+          ctx.bezierCurveTo(
+            prev[0] + (p[0] - before[0]) / 6, prev[1] + (p[1] - before[1]) / 6,
+            p[0] - (next[0] - prev[0]) / 6, p[1] - (next[1] - prev[1]) / 6,
+            p[0], p[1]);
+        });
+      };
+      if (s.fill) {
+        path();
+        ctx.lineTo(pts[pts.length - 1][0], Y(0));
+        ctx.lineTo(pts[0][0], Y(0));
+        ctx.closePath();
+        ctx.fillStyle = s.color + "33";
+        ctx.fill();
+      }
+      path();
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2.2; ctx.stroke();
+      pts.forEach(function (p, i) {
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], funnelChart.hover === i ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#151926"; ctx.fill();
+        ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.stroke();
+      });
+    });
+    if (funnelChart.hover >= 0) {
+      ctx.strokeStyle = "rgba(232,235,245,.35)"; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(X(funnelChart.hover), padT);
+      ctx.lineTo(X(funnelChart.hover), padT + plotH);
+      ctx.stroke();
+    }
+    funnelChart.geom = { padL: padL, plotW: plotW };
+  }
+  (function wireFunnelChartHover() {
+    var canvas = document.getElementById("funnel-chart");
+    var tip = document.getElementById("funnel-tooltip");
+    if (!canvas || !tip) return;
+    canvas.addEventListener("mousemove", function (e) {
+      var days = funnelChart.days, geom = funnelChart.geom;
+      if (!days.length || !geom) return;
+      var rect = canvas.getBoundingClientRect();
+      var x = e.clientX - rect.left;
+      var i = Math.round(((x - geom.padL) / geom.plotW) * (days.length - 1));
+      i = Math.max(0, Math.min(days.length - 1, i));
+      funnelChart.hover = i;
+      drawFunnelChart();
+      var d = days[i];
+      tip.textContent = d.date + "\n" + FUNNEL_SERIES
+        .filter(function (s) { return !funnelChart.hidden[s.key]; })
+        .map(function (s) { return s.label + ": " + (d[s.key] || 0); }).join("\n");
+      tip.hidden = false;
+      tip.style.left = Math.min(x + 14, rect.width - 130) + "px";
+      tip.style.top = "18px";
+    });
+    canvas.addEventListener("mouseleave", function () {
+      funnelChart.hover = -1; tip.hidden = true; drawFunnelChart();
+    });
+    window.addEventListener("resize", drawFunnelChart);
+  })();
   function loadAnalytics() {
     var daysEl = document.getElementById("funnel-days");
     var rowsEl2 = document.getElementById("funnel-rows");
@@ -321,6 +473,7 @@
     return api("GET", "/admin/analytics?days=" + daysEl.value).then(function (b) {
       document.getElementById("funnel-totals").textContent =
         funnelLine(b.totals, "Total (" + b.days + "d)");
+      renderFunnelChart(b.rows || [], Number(b.days) || 30);
       rowsEl2.textContent = "";
       (b.rows || []).forEach(function (r) {
         var tr = el("tr");
