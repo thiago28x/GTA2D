@@ -138,12 +138,15 @@ export function prettyRole(role) {
 }
 
 export class NpcUI {
-  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, language }) {
+  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, findOnMap, language }) {
     this.contactsList = contactsList;
     this.onStoryClosed = onStoryClosed;
     this.onDialogueOpen = onDialogueOpen;
     this.canText = canText;
     this.openText = openText;
+    this.findOnMap=findOnMap;
+    this.locateLabels=new Map();
+    this.locateFeedback=null;
     this.language = language;
     this.storyOpen = false;
     this.contacts = [];
@@ -234,7 +237,19 @@ export class NpcUI {
     if (storyWasOpen) this.onStoryClosed?.();
   }
 
+  showLocateFeedback(id,text=""){
+    const old=this.locateFeedback;
+    if(old && old.id!==id){
+      const oldLabel=this.locateLabels.get(old.id);
+      if(oldLabel)oldLabel.hidden=true;
+    }
+    this.locateFeedback=text?{id,text}:null;
+    const label=this.locateLabels.get(id);
+    if(label){label.textContent=text?t(text):"";label.hidden=!text;}
+  }
+
   updateContacts(contacts = []) {
+    this.locateLabels.clear();
     this.contacts = contacts;
     if (!this.contactsList) return;
     this.contactsList.replaceChildren();
@@ -269,6 +284,16 @@ export class NpcUI {
       body.append(title, meta);
       if (contact.companion) {
         appendCompanionDetails(body, contact);
+        const actions=document.createElement("div");
+        actions.className="waifu-contact-actions";
+        if(this.findOnMap){
+          const find=document.createElement("button");
+          find.type="button";
+          find.className="waifu-contact-text";
+          find.textContent=t("Find on map");
+          find.onclick=()=>this.findOnMap(contact.id);
+          actions.append(find);
+        }
         if (this.canText?.()) {
           const text = document.createElement("button");
           text.type = "button";
@@ -277,8 +302,17 @@ export class NpcUI {
           text.textContent = waifuText(language,"text");
           meta.textContent=waifuText(language,"waifus");
           text.onclick = () => this.openText?.(contact.id);
-          body.append(text);
+          actions.append(text);
         }
+        body.append(actions);
+        const found=document.createElement("span");
+        found.className="contact-detail";
+        found.setAttribute("role","status");
+        const locate=this.locateFeedback?.id===contact.id?this.locateFeedback.text:"";
+        found.textContent=locate?t(locate):"";
+        found.hidden=!locate;
+        this.locateLabels.set(contact.id,found);
+        body.append(found);
       }
       const detail = document.createElement("span");
       detail.className = "contact-detail";

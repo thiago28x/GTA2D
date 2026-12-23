@@ -15,7 +15,10 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key),
   }});
   const makeNet=()=>({
-    onVehicleMeta(){},onNpcState(m){this.contacts=m.contacts;},onPlayerEvent(e){if(e.event==="companion" && e.stage)this.event=e;},
+    onVehicleMeta(){},onNpcState(m){this.contacts=m.contacts;},onPlayerEvent(e){
+      if(e.event==="companion" && e.stage)this.event=e;
+      if(e.event==="companion_locate")this.locate=e;
+    },
     onInteriorState(){},onInteriorResult(){},onResprayResult(){},onPickupResult(){},onPickupTaken(){},
     onSnapshot(){},acknowledge(){},predictedInputs(){return [];},onWelcome(){},onStatusChange(){},
   });
@@ -46,6 +49,9 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     expect(net.ws.send(JSON.stringify({type:C2S.VEHICLE_EXIT})).ok).toBe(true);
     expect(net.event.stage).toBe("following");
     expect(net.contacts.some(c=>c.id===npc.companionId)).toBe(true);
+    net.ws.send(JSON.stringify({type:C2S.NPC_ACTION,action:"companion_find",npcId:npc.companionId,requestId:"with-you"}));
+    expect(net.locate).toMatchObject({reason:"with_you",requestId:"with-you"});
+    expect(net.locate.point).toBeUndefined();
 
     // Cancel a removed destination without dropping the party.
     action("party_date","donut");
@@ -127,6 +133,8 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     state.flags.companionLastAt=0;
     reloaded.getWorldTime=()=>.92;reloaded.police.people.syncNightWorkers(true);
     const familiar=reloaded.police.people.npcs.find(n=>n.companionId===npc.companionId);
+    fresh.ws.send(JSON.stringify({type:C2S.NPC_ACTION,action:"companion_find",npcId:familiar.companionId,requestId:"after-reload"}));
+    expect(fresh.locate).toMatchObject({reason:"sighting",requestId:"after-reload",point:{x:familiar.x,z:familiar.z}});
     const ride=reloaded.vehicles.spawnVehicle({modelId:"redWedgeSuper",x:garage.spawnX,z:garage.spawnZ,
       heading:garage.spawnHeading,state:VEHICLE_STATE.PARKED});
     Object.assign(again,{x:ride.x,z:ride.z,elevY:0});

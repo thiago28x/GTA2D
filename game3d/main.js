@@ -84,6 +84,8 @@ import {
 } from "../shared/interiors.js";
 import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
+import {COMPANION_LOCATE_EVENT} from "../shared/companion-locator.js";
+import {COMPANION_LOCATE_COPY} from "./npc-ui-copy.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {highFiveFrame} from "./paired-social-pose.js";
@@ -1344,11 +1346,45 @@ const companionUi = createCompanionUi({
     if(feedback)showPickupToast(feedback);
   },
 });
-let wakeContacts = [];
+let wakeContacts = [],pendingCompanionLocate=null;
+function findCompanionOnMap(contactId){
+  const requestId=crypto.randomUUID();
+  pendingCompanionLocate={contactId,requestId};
+  npcUi.showLocateFeedback(contactId,COMPANION_LOCATE_COPY.pending);
+  let sent=false;
+  try {sent=net.sendNpcAction("companion_find",contactId,{requestId});}catch{}
+  if(!sent){
+    pendingCompanionLocate=null;
+    npcUi.showLocateFeedback(contactId,COMPANION_LOCATE_COPY.offline);
+    return;
+  }
+  setTimeout(()=>{
+    if(requestId!==pendingCompanionLocate?.requestId)return;
+    pendingCompanionLocate=null;
+    npcUi.showLocateFeedback(contactId,COMPANION_LOCATE_COPY.offline);
+  },2800);
+}
+function receiveCompanionLocate(msg){
+  const pending=pendingCompanionLocate;
+  if(!pending || msg.requestId!==pending.requestId || msg.contactId!==pending.contactId)return;
+  pendingCompanionLocate=null;
+  const contact=npcUi.contacts.find(c=>c.id===msg.contactId && c.companion);
+  const reason=missionBlocksSocialMessages()?"mission":msg.reason;
+  if(reason==="sighting" && contact && Number.isFinite(msg.point?.x) && Number.isFinite(msg.point?.z)){
+    mapWaypoint={x:msg.point.x,z:msg.point.z,name:contact.name};
+    npcUi.showLocateFeedback(contact.id);
+    setSettingsOpen(false);
+    showPickupToast(t(COMPANION_LOCATE_COPY.sighting)+" · "+contact.name);
+    return;
+  }
+  npcUi.showLocateFeedback(msg.contactId,
+    Object.hasOwn(COMPANION_LOCATE_COPY,reason)?COMPANION_LOCATE_COPY[reason]:COMPANION_LOCATE_COPY.unavailable);
+}
 const npcUi = new NpcUI({
   contactsList: document.getElementById("contactsList"),
   onStoryClosed: () => syncDocksidePhone(missionState),
   canText: () => docksidePhone.waifusEnabled,
+  findOnMap:findCompanionOnMap,
   openText: id => {setSettingsOpen(false);docksidePhone.openWaifus(id);},
   language: () => document.documentElement.lang,
   // Starting a conversation closes the phone panel: dialogue and phone
@@ -1839,6 +1875,7 @@ const net = new NetClient({
   },
   onPlayerEvent(msg) {
     if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
+    if (msg.event===COMPANION_LOCATE_EVENT){receiveCompanionLocate(msg);return;}
     if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
       if (!interiorState && !pendingInteriorDoor) {
         sfxNpcVoice(msg, Math.hypot(msg.x - player.x, msg.z - player.z));

@@ -8,6 +8,7 @@ import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
 import {highFiveRange,HIGH_FIVE_MAX} from "./paired-social.js";
+import {COMPANION_LOCATE_EVENT,locateCompanion} from "./companion-locator.js";
 
 // Orders always cover the player and their companion. Used by checkout and its admin audit.
 export const companionOrderCost = unitPrice => unitPrice * 2;
@@ -876,7 +877,22 @@ export function createRoomCompanions(room) {
     }
   }
 
-  return {handle,step,enter,entered,exit,exited,driverExit,
+  function find(player,{npcId,requestId}){
+    if(typeof requestId!=="string" || requestId.length>40 || typeof npcId!=="string" || npcId.length>240)
+      return false;
+    const now=Date.now();
+    const result=missionOwnsAttention(player)?{reason:"mission"}:
+      now-(player.companionFindAt??0)<450?{reason:"retry"}:
+        locateCompanion(room,player,npcId,sessions.get(player.id)?.profile.id);
+    if(result.reason!=="retry")player.companionFindAt=now;
+    try {
+      player.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:COMPANION_LOCATE_EVENT,
+        requestId,contactId:npcId,...result}));
+    }catch{}
+    return true;
+  }
+
+  return {handle,find,step,enter,entered,exit,exited,driverExit,
     suppressStreetTalk(player) {return sessions.has(player.id) || Date.now()<(player.companionQuietUntil??0);},
     detach(player) {
       const s=sessions.get(player.id);

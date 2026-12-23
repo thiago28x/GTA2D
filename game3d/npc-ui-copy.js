@@ -1,5 +1,30 @@
+export const COMPANION_LOCATE_COPY=Object.freeze({
+  unavailable:"She's not available here right now.",
+  other_island:"She isn't on this island.",
+  with_you:"She's already in your party.",
+  after_dark:"Try finding her after dark.",
+  mission:"Finish your mission before looking for her.",
+  retry:"Wait a moment and try again.",
+  pending:"Looking for her…",
+  offline:"Couldn't check her location.",
+  sighting:"Last seen spot marked",
+});
+const LOCATOR_ROWS=[
+  ["Find on map","Localizar no mapa","Localizar en el mapa","Trova sulla mappa"],
+  [COMPANION_LOCATE_COPY.unavailable,"Ela não está disponível aqui agora.","Ella no está disponible aquí ahora.","Al momento qui non è disponibile."],
+  [COMPANION_LOCATE_COPY.other_island,"Ela não está nesta ilha.","Ella no está en esta isla.","Non è su quest’isola."],
+  [COMPANION_LOCATE_COPY.with_you,"Ela já está no seu grupo.","Ella ya está en tu grupo.","È già nel tuo gruppo."],
+  [COMPANION_LOCATE_COPY.after_dark,"Tente encontrar ela depois de escurecer.","Intenta encontrarla después de anochecer.","Prova a cercarla dopo il tramonto."],
+  [COMPANION_LOCATE_COPY.mission,"Termine a missão antes de procurar por ela.","Termina tu misión antes de buscarla.","Finisci la missione prima di cercarla."],
+  [COMPANION_LOCATE_COPY.retry,"Espere um momento e tente de novo.","Espera un momento y vuelve a intentarlo.","Aspetta un momento e riprova."],
+  [COMPANION_LOCATE_COPY.pending,"Procurando por ela…","Buscándola…","La sto cercando…"],
+  [COMPANION_LOCATE_COPY.offline,"Não foi possível verificar onde ela está.","No se pudo comprobar su ubicación.","Non ho potuto verificare dov’è."],
+  [COMPANION_LOCATE_COPY.sighting,"Último local conhecido marcado","Último lugar visto marcado","Ultimo avvistamento segnato"],
+];
+
 // Translated built-in NPC dialogue. New authored text stays in its source language.
 export const NPC_UI_COPY = [
+  ...LOCATOR_ROWS,
   ["Companion", "Companhia", "Compañía", "Compagna"],
   ["${hearts} of 5 hearts", "${hearts} de 5 corações", "${hearts} de 5 corazones", "Cuori: ${hearts}/5"],
   ["Affection ${score}/100", "Afeição ${score}/100", "Afecto ${score}/100", "Affetto ${score}/100"],

@@ -1204,6 +1204,7 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player) return;
     if (message.action === "companion") return this.companions.handle(player, message);
+    if (message.action === "companion_find") return this.companions.find(player, message);
     if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
 
     this.npcs?.action(player, message);
