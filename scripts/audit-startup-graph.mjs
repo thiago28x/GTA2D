@@ -64,7 +64,7 @@ const firstHero = new Map();
 for (const match of landingHtml.matchAll(/<img\b[^>]*class="hero-slide-(?:img|bg)"[^>]*>/g)) {
   const tag = match[0];
   const src = tag.match(/\ssrc="([^"]+)"/)?.[1];
-  if (!src || /\sloading="lazy"/.test(tag)) continue;
+  if (!src || !/\.jpe?g$/i.test(src) || /\sloading="lazy"/.test(tag)) continue;
   firstHero.set(src, (await readFile(resolve(root, decodeURIComponent(src)))).length);
 }
 console.log(JSON.stringify({

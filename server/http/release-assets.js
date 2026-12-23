@@ -11,7 +11,8 @@ export function readReleaseAssetManifest(directory, commit) {
   try {
     if (!lstatSync(root).isDirectory()) return null; // Not a symlink.
     const marker = resolve(root, RELEASE_MANIFEST);
-    if (!lstatSync(marker).isFile() || !lstatSync(resolve(root, "game.html")).isFile()) return null;
+    if (!lstatSync(marker).isFile() || !lstatSync(resolve(root, "game.html")).isFile() ||
+        !lstatSync(resolve(root, "landing.html")).isFile()) return null;
     const data = JSON.parse(readFileSync(marker, "utf8"));
     if (data.schema !== 1 || data.commit !== commit || !RELEASE_NUMBER.test(data.release || "") ||
         !Array.isArray(data.previous) || data.previous.length > 2 ||

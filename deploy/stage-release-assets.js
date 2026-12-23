@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { AUTO_SHOP_FILES, PUBLIC_STATIC_DIRS } from "../server/http/static-policy.js";
+import { AUTO_SHOP_FILES, PUBLIC_STATIC_DIRS, VERSIONED_ROOT_ASSETS } from "../server/http/static-policy.js";
 import { RELEASE_HASH, RELEASE_MANIFEST, RELEASE_NUMBER, readReleaseAssetManifest } from "../server/http/release-assets.js";
 
 const RELEASE_FILE = "deploy/release-number.txt";
 const ARCHIVE_MAX_BYTES = 128 * 1024 * 1024;
-const scopes = ["game.html", ...PUBLIC_STATIC_DIRS,
+const scopes = ["game.html", "landing.html", ...VERSIONED_ROOT_ASSETS, ...PUBLIC_STATIC_DIRS,
   ...[...AUTO_SHOP_FILES].map(path => path.slice(1))];
 
 // Deployment-only opt-in. Stage from Git objects, never copy the mutable or
@@ -56,7 +56,8 @@ export async function stageReleaseAssets({ root, directory, commit }) {
         bytes += Number(length);
         return path;
       });
-      if (!paths.includes("game.html") || !Number.isSafeInteger(bytes) || bytes > ARCHIVE_MAX_BYTES) {
+      if (!["game.html", "landing.html"].every(file => paths.includes(file)) ||
+          !Number.isSafeInteger(bytes) || bytes > ARCHIVE_MAX_BYTES) {
         throw new Error("Release is missing its game shell or exceeds the static snapshot size cap.");
       }
       // Use the selected scope roots, not thousands of per-file arguments.

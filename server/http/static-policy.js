@@ -85,3 +85,6 @@ export function isAllowedStaticPath(relPath) {
   if (parts.length === 1) return PUBLIC_ROOT_FILES.has(parts[0]);
   return PUBLIC_STATIC_DIRS.has(parts[0]);
 }
+
+// Entry scripts already public at the root; these are also safe under an exact release.
+export const VERSIONED_ROOT_ASSETS = new Set(["attribution.js", "landing-i18n.js"]);

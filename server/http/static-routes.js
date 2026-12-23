@@ -1,6 +1,6 @@
 import { extname, resolve, sep } from "node:path";
 import { serveStaticAsset } from "../static-cache.js";
-import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, isAllowedStaticPath } from "./static-policy.js";
+import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, VERSIONED_ROOT_ASSETS, isAllowedStaticPath } from "./static-policy.js";
 
 function acceptLanguage(req) {
   const parts = (req.headers.get("accept-language") || "").split(",").map(part => {
@@ -27,7 +27,7 @@ export function createStaticRoutes({
     } catch {
       return new Response("Bad Request", { status: 400 });
     }
-    let selectedRoot = relPath === "/game.html" && releaseAssets ? releaseAssets.current : root;
+    let selectedRoot = releaseAssets && ["/game.html", "/landing.html"].includes(relPath) ? releaseAssets.current : root;
     let immutable = false;
     // Only a prepared commit snapshot can outlive a release or be immutable.
     if (relPath.startsWith("/game-ui/")) {
@@ -42,7 +42,7 @@ export function createStaticRoutes({
       relPath = match[2];
       if (snapshot) { selectedRoot = snapshot; immutable = true; }
       const dir = relPath.split("/")[1];
-      if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs") {
+      if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs" && !VERSIONED_ROOT_ASSETS.has(relPath.slice(1))) {
         return new Response("Forbidden", { status: 403 });
       }
     }
@@ -93,6 +93,13 @@ export function createStaticRoutes({
           (_, quote, dir) => quote + gameAssetRoot + "/" + dir + "/");
         html = html.replace('"/auto-shop/": "/customs/"',
           `"/auto-shop/": "/customs/", "${gameAssetRoot}/auto-shop/": "${gameAssetRoot}/customs/"`);
+      }
+      if (gameAssetRoot && ["/game.html", "/landing.html"].includes(relPath)) {
+        html = html.replace(/src="(attribution\.js|landing-i18n\.js)(?=[?"])/g,
+          (_, file) => `src="${gameAssetRoot}/${file}`);
+      }
+      if (relPath === "/landing.html" && gameAssetRoot) {
+        html = html.replace('src="./shared/landing-page.js"', `src="${gameAssetRoot}/shared/landing-page.js"`);
       }
       const gameConfig = {
         version: config.gameVersion,

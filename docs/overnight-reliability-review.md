@@ -85,3 +85,33 @@ that the browser explicitly rejected with `q=0` in the injected shell.
   [deployment opt-in](release-assets.md).
 - Focused checks: 20 tests / 493 assertions (release snapshots, route guards,
   dev ETags, viewport and startup).
+
+### Landing and public entry follow-up
+
+**LOAD-04 fixed.** Keep the first full-size cover as eager/high priority and
+show tiny proportional previews for the other three. Gallery selection
+loads the same full-quality original when needed. Captions, mobile swipe,
+keyboard arrows, buttons, disabled-motion and the first no-script slide stay
+intact. Pausing by focus, hover, hidden document and off-screen visibility is
+independent; no perpetual animation callback when paused. Progress moves with
+a transform rather than changing layout width every frame.
+
+- Static eager full-size images: **4 / 806,948 B → 1 / 109,092 B**. All four
+  preview assets total **10,562 B**, so at most ~**687 KB** of original hero
+  bytes leave the initial discovery path even if every tiny preview loads.
+  Selected/autoplay slides still request high resolution. No LCP timing claim.
+- Google SDK/config now starts on opening sign-in, with one bounded attempt
+  and retry after transient failure; no provider request on an unopened
+  landing page. The below-fold leaderboard starts once near the viewport.
+- **LOAD-07 fixed:** blocked browser storage no longer breaks the public
+  landing shell; failed persistence shows a clear localized sign-in message.
+  Direct play shares only in-flight ticket requests, retries a transient
+  failure and ignores stale login/session results.
+- **MOD-02 fixed:** landing HTML **2,313 → 1,800 lines**. Split landing page,
+  gallery, Google loader and pure session/ticket handling; runtime HTML
+  still injects its config and localized links. The production shell uses
+  exact-SHA paths for its new module, existing attribution and translation
+  scripts; staged deployments pin both landing and game shell HTML.
+- Focused verification: 13 tests / 391 assertions across gallery, sign-in
+  boundaries, staged landing/game assets, production headers and local dev.
+  The Google SDK implementation was tested with a fixture, not a live sign-in.

@@ -12,7 +12,7 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
   const root = join(tmp, "checkout"), directory = join(tmp, "snapshot");
   let game;
   try {
-    for (const path of ["deploy", "game3d", "server", "data/island-maps", "auto-shop"]) {
+    for (const path of ["deploy", "game3d", "shared", "server", "data/island-maps", "auto-shop"]) {
       await mkdir(join(root, path), { recursive: true });
     }
     const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -24,6 +24,12 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
       await writeFile(join(root, "deploy/release-number.txt"), String(i));
       await writeFile(join(root, "game.html"), `<!doctype html><head><title>Release ${i}</title></head>
         <script type="module" src="./game3d/page-entry.js"></script>`);
+      await writeFile(join(root, "landing.html"), `<!doctype html><head><title>Landing ${i}</title></head>
+        <script src="attribution.js"></script><script src="landing-i18n.js?v=6"></script>
+        <script type="module" src="./shared/landing-page.js"></script>`);
+      await writeFile(join(root, "attribution.js"), `// attribution fixture ${i}\n`);
+      await writeFile(join(root, "landing-i18n.js"), `// translation fixture ${i}\n`);
+      await writeFile(join(root, "shared/landing-page.js"), `// landing module fixture ${i}\n`);
       await writeFile(join(root, "game3d/page-entry.js"), `export const release = ${i};\n`);
       await writeFile(join(root, "game3d/lazy.js"), `export const lazy = ${i};\n`);
       await writeFile(join(root, "auto-shop/garage.js"), `export const garage = ${i};\n`);
@@ -59,6 +65,15 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
     expect(gameHtml).toContain("Release 14");
     expect(gameHtml).toContain(`src="${rootPath}/game3d/page-entry.js"`);
     expect(gameHtml).toContain('"lang":"es"');
+
+    const landing = await read("/landing.html");
+    const landingHtml = await landing.text();
+    expect(landingHtml).toContain("Landing 14");
+    expect(landing.headers.get("cache-control")).toContain("no-store");
+    expect(landingHtml).toContain(`src="${rootPath}/shared/landing-page.js"`);
+    expect(landingHtml).toContain(`src="${rootPath}/landing-i18n.js?v=6"`);
+    expect(await (await read(oldRoot + "/landing-i18n.js?v=6")).text()).toBe("// translation fixture 13\n");
+    expect((await read(oldRoot + "/landing.html")).status).toBe(403);
 
     const asset = await read(rootPath + "/game3d/page-entry.js");
     expect(asset.status).toBe(200);
