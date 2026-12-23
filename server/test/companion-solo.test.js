@@ -66,6 +66,19 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     expect(net.event.reason).toBe("new_note");
     expect(net.event.lineId).toContain("discover_spot");
     expect(room.npcs.stateFor(player,npc.companionId).affection).toBe(priorAffection);
+    // All café pairs occupied: the party survives with no blank prompt,
+    // imaginary chair, charge, or forced relocation of another guest.
+    const occupied=COMPANION_VENUES.diner.pairs.map(p=>({id:"block-"+p.id,...p.partner}));
+    const alternativeVisit=player.interior;
+    alternativeVisit.cast.push(...occupied);
+    const purse=player.money;
+    action("party_activity_here");
+    expect(net.event.stage).toBe("following");
+    expect(net.event.problem).toBe("date_no_table");
+    expect(net.event.scene).toBe(null);
+    expect(player.money).toBe(purse);
+    alternativeVisit.cast=alternativeVisit.cast.filter(a=>!occupied.includes(a));
+    player.companionActionAt=0;
     action("party_activity_here");
     expect(net.event.stage).toBe("arrived");
     expect(net.event.scene.visitId).toBe(player.interior.visitId);

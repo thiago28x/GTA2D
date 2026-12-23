@@ -2556,6 +2556,12 @@ body.touch-device #companionPanel {
   font-size: 11px;
 }
 
+#companionPanel .companion-end-outing {
+  align-self:flex-start; background:transparent; color:#f2bcd9;
+  border:1px solid #9c5a82; text-align:left; opacity:.86;
+}
+#companionPanel .companion-end-outing.companion-selected { opacity:1; }
+
 /* Party cards stay in the vitals row, not in the conversation/prompt stack. */
 .party-hud { display:flex; gap:4px; position:relative; pointer-events:auto; z-index:3; }
 .party-hud[hidden], .party-hud-menu[hidden] { display:none; }

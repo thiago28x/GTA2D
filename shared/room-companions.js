@@ -116,8 +116,11 @@ export function createRoomCompanions(room) {
     if (riding && !s.venue) actions.push({id:"drop"});
     if (s.venue) actions.push({id:"party_end_date"});
     actions.push({id:"party_leave"});
-    return [{ id:s.profile.id, memberType:"npc", name:s.profile.name, presetId:s.profile.presetId,
-      npcId:s.npc.id, status:riding ? "riding" : quiet ? "waiting" : "following", bodyInteraction, actions }];
+    const atTable=Boolean(s.actor?.seat && s.table);
+    const status=riding ? "riding" : atTable ? "at_table" :
+      s.venue && s.visitId ? "on_date" : quiet ? "waiting" : "following";
+    return [{ id:s.profile.id,memberType:"npc",name:s.profile.name,presetId:s.profile.presetId,
+      npcId:s.npc.id,status,bodyInteraction,actions }];
   }
   function emit(player, profile, payload = {}, cue = null) {
     const lineId = cue && pickCompanionLine(profile.id,cue,player.companionLineBags ??= new Map(),Math.random,profile.personality);

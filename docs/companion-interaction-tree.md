@@ -1,6 +1,6 @@
 # Companion interaction tree
 
-Click or tap the actual body of your nearby, active Waifu companion to open a small menu around them, outdoors or inside. It does not target the HUD portrait or nameplate. The party portrait remains another way to open the same actions, including when you are riding and the body is hidden.
+Click or tap the actual body of your nearby, active Waifu companion to open a small menu around them, outdoors or inside. The **Companion options** world prompt opens it with E or the mobile action button at close range when she is visible. The party portrait is another way to open the same actions, including when you are riding and the body is hidden.
 
 - **Talk**, **Get to know her**, **Start an outing here**, **Invite to an activity**, **End outing, stay together**, and **Leave party** have separate effects. A discovery is an authored preference note in Contacts, not a source of affinity. Supported rooms allow a spontaneous date here without a drive waypoint.
 - **Funny**, **Romantic**, **Show off**, and **Expressive** expose the server's valid social emotes. The player performs the chosen one and the companion reacts in her own style. A nearby chair or a tight room restricts the clips to fitting upper-body gestures.
@@ -13,7 +13,7 @@ Click or tap the actual body of your nearby, active Waifu companion to open a sm
 | Module | Responsibility |
 | --- | --- |
 | `game3d/interaction-tree.js` | Generic navigation through data nodes. The companion registration converts server-advertised actions into one tree for both the world and portrait menus. |
-| `game3d/character-interaction.js` | Ray picks only the visible body mesh, checks occlusion and a four-meter range, and follows the projected character with the small pie-style menu. It closes if the target or gameplay context changes. |
+| `game3d/character-interaction.js` | Ray picks only the visible body mesh within four meters; the close-range keyboard shortcut opens the same tree within 2.1 m without changing how the pointer works. The pie menu follows the projected character and closes if the target or gameplay context changes. |
 | `game3d/party-hud.js` | An alternate renderer for the same tree using the party portrait. |
 | `game3d/companion-ui.js` | Localized labels in EN/PT-BR/ES/IT and the shared dispatch path for both menus. Only a current member’s advertised action and options can be dispatched. |
 | `shared/room-companions.js` | Server-advertised actions and authoritative execution. Checks the active party session, NPC presence, visit, proximity, applicable stage, and banter cooldown. Authored replies are in `shared/companion-copy.js`. |

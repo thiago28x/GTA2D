@@ -200,6 +200,24 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
       blocked:target.blocked || !partyInteractionTree(target.member.actions,label,choiceLabel).length};
     return true;
   }
+  function openAt(target,point=anchorPosition(target)){
+    const nodes=partyInteractionTree(target.member.actions,label,choiceLabel);
+    if(!point || !nodes.length)return false;
+    openId=target.member.id;anchor=target.root;selectedIndex=0;nextOcclusionCheck=performance.now()+400;
+    tree.reset();tree.set(nodes);
+    root.hidden=false;place(point);render(target,true);onOpen?.();
+    return true;
+  }
+  function nearbyTarget(){
+    const target=current();
+    if(!target)return null;
+    target.root.getWorldPosition(position);
+    return Math.hypot(position.x-target.origin.x,position.z-target.origin.z)<=2.10 ? target : null;
+  }
+  function openNearby(){
+    const target=nearbyTarget();
+    return Boolean(target && visibleFromCamera(target) && openAt(target));
+  }
   function pointerUp(event) {
     if(pointer?.id!==event.pointerId)return false;
     const start=pointer;
@@ -207,12 +225,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     if(start.blocked || Math.hypot(event.clientX-start.x,event.clientY-start.y)>TAP_SLOP)return true;
     const target=current(start.member);
     if(!target || !cast(target,event.clientX,event.clientY))return true;
-    const point=anchorPosition(target);
-    const nodes=partyInteractionTree(target.member.actions,label,choiceLabel);
-    if(!point || !nodes.length)return true;
-    openId=target.member.id;anchor=target.root;selectedIndex=0;nextOcclusionCheck=performance.now()+400;
-    tree.reset();tree.set(nodes);
-    root.hidden=false;place(point);render(target,true);onOpen?.();
+    openAt(target);
     return true;
   }
   function cycle(){
@@ -228,7 +241,8 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     if(!selected)return false;
     selected.click();return true;
   }
-  return {pointerDown,pointerUp,cancelPointer:event=>{if(!event || pointer?.id===event.pointerId)pointer=null;},update,close,cycle,confirm,
+  return {pointerDown,pointerUp,openNearby,
+    get nearby(){const t=nearbyTarget();return Boolean(t && anchorPosition(t));},cancelPointer:event=>{if(!event || pointer?.id===event.pointerId)pointer=null;},update,close,cycle,confirm,
     get open(){return openId!==null;},
     get waitingForTap(){return pointer!==null;},
   };

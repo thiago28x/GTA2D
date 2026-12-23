@@ -118,6 +118,12 @@ test("two signed-in players own independent chairs, accounts and visits",async()
       }
     }finally{A.player.missions=mission;}
     const price=INTERIOR_TYPES.diner.transactions.coffee.price*2;
+    B.player.money=0;
+    await act(B,"order","coffee");
+    expect(B.last().stage).toBe("arrived");
+    expect(B.last().problem).toBe("broke");
+    expect(B.last().scene.kind).toBe(null);
+    B.player.money=B.cash;B.player.companionActionAt=0;
     await Promise.all([act(A,"order","coffee"),act(B,"order","coffee")]);
     expect(A.player.money).toBe(A.cash-price);
     expect(B.player.money).toBe(B.cash-price);

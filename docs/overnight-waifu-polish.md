@@ -82,4 +82,18 @@ Eight selected tests and 1,033 assertions passed on the isolated feature branch.
 
 `node scripts/check-date-rigs.mjs` uses the real local player and real Three joints with a draw-free canvas, no browser. It checks the sit/stand transition, fallback for an old unhinged rig, 32 fitted mouth poses, cup grip recovery, a level tray, and 1,440 sampled emote poses across the four bodies. The earlier heuristic over- or under-shot by 17–28 cm at normal scale; the fitted lip targets miss by at most 2.2 cm in this test. These are mesh-transform checks, not a claim about a rendered gameplay frame.
 
+### Phase 5: inputs, feedback and localization
+
+| Situation | What the player can do |
+| --- | --- |
+| Nearby established companion | Click/tap her visible body or use the nearby **Companion options** shortcut. The party portrait uses the same actions, including when she is out of view. |
+| Ready to order, sit, choose a topic or finish | The date card shows the valid choices with the total for two before any charge. E selects, Q changes the selection. The ordinary counter hint doesn't compete with this card. On touch, the action button runs a single ready choice or points to the visible buttons when there is a choice to make. |
+| En route to seats, waiting for service, or browsing | The card names the actual next step. An in-progress date also offers **End outing, stay together**. Esc or the close button hides the card without changing the outing; stepping within range and pressing E can open it again. |
+| Ready to go | Use the normal exit ring and E/tap, even if a companion is finishing a line. A native story/counter overlay still owns its controls until dismissed. **Leave party** remains a separate action. |
+| Venue is full / cash is short | A full venue gives a reason and keeps the companion available. A failed order leaves cash untouched and the counter usable; it doesn't release the table or spawn food. A visible social/date choice never spends money on the bar's separate Q shortcut. |
+
+Standing and seated companions show lightweight overhead remarks for arriving, serving and reacting. A deliberate conversation can still use the existing faux-speech voice and portrait when close. Walk away to shrink that exact line to simple overhead text, or use E/Esc to close it without another line. Dates and incidental speech never interrupt an active mission, and players' existing nearby chat stays verbatim.
+
+36 focused Bun tests and 4,202 assertions passed, including true Solo, two signed-in local WebSocket sessions, a full diner, insufficient cash with retry, menu routing, and the dynamic menu/price/journal/dialog text in EN, PT-BR, ES and IT. `node scripts/check-date-speech.mjs` checks real Three projection, overhead vs. focused lines, voice-once, walkaway, dismiss, clear and verbatim player chat without loading a browser. `node scripts/check-date-rigs.mjs` still validates the poses. Remaining manual review: actual rendered framing when seated and in narrow bars, tap targets and two-input play on mobile, and subjective serving/meal timing.
+
 **Not added:** collectible gifts, household items, home integration, or provider calls. The current inventory service is a stub with no atomic entitlement/consume contract. A real gift should wait for those foundations rather than pretending a checkout line granted an item.
