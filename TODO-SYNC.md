@@ -25,6 +25,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Test debt: full suite 1,338 pass / 3 fail (traffic overlaps only); dynamic layout policy in AGENTS.md; `docs/test-debt.md`.
 
+- Pelican Federal Bank: linked exterior/interior assets in Commercial and Interiors catalogs; no map placement, cast or mission logic. See `docs/interiors.md`.
+
 - Middle-class interiors: nine renovated layouts, shared wardrobe/outfit saving and storage-room geometry; future collectible storage remains pending. Small home plans and exterior garage bays unchanged. See `docs/interiors.md`.
 
 ## In progress / claims

@@ -857,7 +857,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
       renderer.elevation = Math.PI / 4;
       if (!following) fitRoom();
     } else {
-      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers", "gatorGals", "melons", "tacoTantrum", "partialOceanView", "vacancyIssues", "pondHopperAir", "noQuestionsStorage", "suddenFoam", "sofaKingTired", "almostNewAuto"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
+      renderer.snapIso(quadrant, ["waveMall", "cherryPoppers", "pelicanBank", "gatorGals", "melons", "tacoTantrum", "partialOceanView", "vacancyIssues", "pondHopperAir", "noQuestionsStorage", "suddenFoam", "sofaKingTired", "almostNewAuto"].includes(currentRecipe.archetype) ? renderer.zoom : 1);
     }
   });
 });

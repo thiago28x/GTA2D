@@ -1,5 +1,6 @@
 import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
+import { PELICAN_BANK, PELICAN_BANK_ROOM } from "./pelican-bank.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
@@ -72,6 +73,7 @@ export function interiorRoom(type) {
   if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
   if (type === "grocery") return groceryRoom;
   if (type === "gatorGals") return GATOR_GALS_ROOM;
+  if (type === "pelicanBank") return PELICAN_BANK_ROOM;
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
@@ -91,6 +93,7 @@ export const INTERIOR_TYPES = Object.freeze({
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: resolveMenu("grocery"),
   }),
+  pelicanBank: Object.freeze({label:PELICAN_BANK.label,kind:"venue",transactions:Object.freeze({})}),
   gatorGals: Object.freeze({
     label: "Gator Gal’s",
     counter: Object.freeze({ x: GATOR_GALS_ROOM.counter.x, z: -1.94, radius: 1.55 }),
@@ -158,6 +161,7 @@ const PRESET_INTERIORS = Object.freeze({
   sevenEleven: "grocery",
   diner: "diner",
   gatorGals: "gatorGals",
+  pelicanBank: "pelicanBank",
   ammuNation: "ammuNation",
   donutShop: "donut",
   barberShop: "barber",
@@ -246,7 +250,7 @@ export function hasEnterableSign(signText) {
 export function canLinkInteriorType(anchor,type) {
   if (!anchor || !Object.hasOwn(INTERIOR_TYPES,type)) return false;
   if (type === JAKE_STILT_PRESET) return anchor.presetKey === type && anchor.platformFloorY > 0;
-  if (type === "gatorGals" || isHomeInterior(type)) return anchor.presetKey === type;
+  if (type === "gatorGals" || type === "pelicanBank" || isHomeInterior(type)) return anchor.presetKey === type;
   return true;
 }
 
@@ -390,6 +394,7 @@ export function matchesInteriorDoorHeight(door, elevY = 0) {
 export function interiorColliders(type) {
   if (isHomeInterior(type)) return interiorRoom(type).colliders;
   if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
+  if (type === "pelicanBank") return PELICAN_BANK_ROOM.colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
   const hw = width / 2;

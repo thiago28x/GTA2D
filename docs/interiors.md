@@ -90,3 +90,7 @@ Use a signed-in session and a real shop door to test account purchases. Rejoin w
 2. Match room geometry and collision footprints. The three custom bars use `shared/bar-layouts.js` and `game3d/bar-interiors.js`. Gator Gal’s uses `shared/gator-gals-room.js` and `game3d/gator-gals-interior.js`. Other shops use `game3d/interior-world.js` and `interiorColliders`.
 3. Add a host and a resident list in `shared/interior-life.js`. Match seat heights to the furniture. Use an existing crowd preset and check the aisle near each occupied seat.
 4. Run `bun test server/test/interior-service.test.js server/test/interiors-pickups.test.js`. The reachability test walks a grid from each entrance using the actual prompt selection rules. The economy test uses a disposable local PostgreSQL instance.
+
+### Pelican Federal Bank
+
+The `house:pelicanBank` asset is available in the Commercial catalog and automatically links to the `pelicanBank` interior on placement. Both meshes share the footprint in `shared/pelican-bank.js`. Preview in `/models.html#pelicanBank` or solo `/game.html?offline=1&interior=pelicanBank`. The fictional branch includes a lobby, teller furniture, office and stylized vault décor. No authored map placement, NPC cast, transactions, or mission logic is included.

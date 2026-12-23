@@ -106,7 +106,7 @@ function residentServing(type,routine) {
 
 export function interiorCast(type) {
   // Residential rooms are explorable but do not create storefront vendors.
-  if (isHomeInterior(type)) return [];
+  if (isHomeInterior(type) || type === "pelicanBank") return [];
   const [name,presetId,role,greeting] = hosts[type];
   const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
   const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, cashier.x, cashier.z];

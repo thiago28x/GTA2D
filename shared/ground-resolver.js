@@ -32,6 +32,7 @@ import { WRONG_TRAILER_RAMP } from "./wrong-trailer-ramp.js";
 import { WALK_IT_OFF } from "./walk-it-off.js";
 import { DEFINITELY_YOURS } from "./definitely-yours.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
+import { PELICAN_BANK, pelicanBankBody } from "./pelican-bank.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
 import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
@@ -483,6 +484,10 @@ function recipeFootprint(assetType, seed, scale, shopMassing) {
       garageDrive: { x: drive.x*factor, z: drive.z*factor, halfW: drive.halfW*factor,
         halfD: drive.halfD*factor, heading: drive.heading },
     };
+  }
+  if (arch === "pelicanBank") {
+    const w=PELICAN_BANK.lotW*factor,d=PELICAN_BANK.lotD*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:[pelicanBankBody(factor)]};
   }
   if (arch === "gatorGals") {
     const layout=gatorGalsLayout(recipe), w=layout.lotW*factor, d=layout.lotD*factor;
