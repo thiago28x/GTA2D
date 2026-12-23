@@ -39,6 +39,7 @@ const PARTY_TREE=[
   {id:"party_wait", action:"party_wait"},
   {id:"party_follow", action:"party_follow"},
   {id:"drop", action:"drop"},
+  {id:"party_end_date",action:"party_end_date"},
   {id:"party_leave", action:"party_leave"},
 ];
 

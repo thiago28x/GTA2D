@@ -2,9 +2,9 @@
 
 Click or tap the actual body of your nearby, active Waifu companion to open a small menu around them, outdoors or inside. It does not target the HUD portrait or nameplate. The party portrait remains another way to open the same actions, including when you are riding and the body is hidden.
 
-- **Talk**, **Invite to an activity** (available diner/bar choices), and **Leave party** use the existing companion flow.
-- **Funny → Tell a joke** plays an authored reaction.
-- **Romantic → Give a compliment** gets a warm or reserved authored reply based on the existing relationship. It does not change hearts, initiate touching, or invoke AI chat.
+- **Talk**, **Invite to an activity** (food/drink venues and free shop hangouts), **End outing, stay together**, and **Leave party** have separate effects.
+- **Funny**, **Romantic**, **Show off**, and **Expressive** expose the server's valid social emotes. The player performs the chosen one and the companion reacts in her own style. A nearby chair or a tight room restricts the clips to fitting upper-body gestures.
+- **Romantic** has a compliment and, when the companion is comfortable, a blown kiss at a distance. These options do not change hearts, initiate touching, or invoke AI chat. See [date and personality coverage](overnight-waifu-polish.md).
 - **Ask to wait**, **Ask to follow**, and **End ride here** are available when the existing party state allows them. An unavailable action is not rendered as a placeholder.
 - Click/tap to choose, or use **Q** for the next choice and **E** to pick it. **Back** moves up one branch; **Esc** or a tap outside closes the menu. Interactive options never fire the equipped weapon.
 
@@ -27,4 +27,4 @@ World clicks are resolved before desktop firing or mobile camera orbit. A tap on
 3. **Add UI labels and authored responses** to all four languages. The tree is renderer-agnostic: selecting a branch changes the path, selecting a leaf returns an action descriptor, and selecting Back pops one level. Neither renderer invents gameplay state.
 4. **Check both entry points.** Try the world body and portrait, in a street and an interior. Confirm the world tap doesn’t fire, the menu closes beyond range or behind a blocker, unavailable actions aren’t offered, and Q/E/Esc work at every depth. Preserve the existing party and date rules.
 
-Future emotes or a kiss belong in these branches only after an actual animation, availability, and NPC consent rule are implemented and checked. Do not add fake buttons or let generated AI text approve physical actions, relationship progress, money or items.
+To add another social clip, register common metadata in `shared/npc-emote-catalog.js`, animate the articulated rig in `npcs3d/emotes.js`, then add the localized player action to `shared/date-social.js`. That same action definition feeds the four groups. Test its usable space and seated behavior; a close-contact action needs a context and explicit consent rule. Do not add fake buttons or let generated AI text approve physical actions, relationship progress, money or items.

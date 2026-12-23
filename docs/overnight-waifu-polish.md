@@ -1,0 +1,59 @@
+# Overnight companion and date polish
+
+## What was broken
+
+The original diner "date spot" was only the north seat of the left table. Kit was already sitting across from that very seat. The companion used it if the exact point was clear, regardless of who had the other chair. The old midpoint check also treated rotated bar walls and furniture as axis-aligned boxes.
+
+## Current loop
+
+1. After the first successful ride, click/tap the companion's body or party portrait, open **Invite to an activity**, and pick an available venue. Her favorite hangout is offered first. The door still uses the normal room system.
+2. In food/drink venues, order for two at the counter using the existing item catalog. The order card shows a personal pick when it is sold here. Then walk to the reserved table and choose **Sit together**. The companion walks there independently, faces the actual table/counter, and eases into the chair. The player can always stand by moving, and can sit again without paying or making service repeat.
+3. The server carries a tray from the existing staff anchor, sets down two cups or plates, and walks back. In bars, some passes run behind the counter. The server always checks the same furniture footprint used by movement, including orients/offsets. If a temporary staff route is unusable, the short counter-service delivery keeps the date playable.
+4. Pick a topic, then have coffee, eat, sip drinks, make an optional shared toast, or dance where the room has a clear floor. The table order produces different prop silhouettes (coffee, beer, rum, shake/cooler, donut, meal). Both characters have their own timed lift, sip/bite/chew and set-down poses.
+5. Surf Shop and Corner Market are free, standing dates. Walk to the marked rack to compare boards/colors, plan a day off, choose snacks, or plan a picnic. No counter order, imaginary gift or money movement.
+6. Finish the outing or use **End outing, stay together**. Leaving before the activity ends awards nothing. Walking out after the activity ends saves once, as before. Leaving the party is still a separate action.
+
+**Venues:** Seagrape Diner, Glazed, Gator Gal’s, Midnight Bar, Salty Parrot, Rusty Anchor, Snapper Jack, Surf Shop and Corner Market. Each declares the actual Vice Key door and interior type. Neither a renamed nor a missing door can make an invalid venue purchasable. No new homes, stores, inventory transactions, payment gates, NPC spawns or OpenRouter prerequisite.
+
+The paired chairs or standing marks are scoped to one private visit. A table with either end already occupied is not offered; residents are not relocated. When there is no valid pair, the outing shows a clear reason, with no charge or party loss.
+
+## Social interactions and personality
+
+- **Funny:** joke, facepalm, slow clap and fake tantrum.
+- **Show off:** robot, air guitar, flex, victory jump and dramatic bow.
+- **Expressive:** shrug, wave and sass.
+- **Romantic:** compliment and, when she is comfortable, blow a kiss from a distance. A wave, laugh, shy look, blown kiss and cheer were added to the common emote library. No hand/finger animation, forced touch or closeness. Tight interiors and seated guests show only room-appropriate clips.
+- Actual clips play on the user model and on the companion, with a brief natural reaction delay. Her temperament determines whether she laughs, claps, shrugs, gets shy, cheers, or answers in kind. The tree is identical from her 3D body and portrait. Emote buttons never award or deduct hearts, and do not call AI.
+- Profiles are stable by existing contact ID: Quiet, Carnival, Crate Digger, Foodie, Daydreamer and Competitor. They affect favorite topics, order suggestions, which hangout is listed first, voice/personality lines, quick reactions, and comfort with flirtation. Kandy and Peaches retain their authored identities and signature lines. All new UI/banks have EN, PT-BR, ES and IT.
+- Contacts keep the exact venue of the last completed outing alongside the existing trust/affection and heart display. No DB migration is needed: the extra memory lives in the existing relationship flags and does not include chat transcripts.
+
+## Ownership and extension points
+
+| Area | Module |
+| --- | --- |
+| NPC identity and existing relationship persistence | `shared/companions.js`, `shared/npc-service.js` |
+| Venue/paired seating/path geometry | `shared/date-venues.js` |
+| Authoritative outings, session/visit IDs, economy and social validation | `shared/room-companions.js` |
+| Per-personality reactions and stable display labels | `shared/date-social.js`, `shared/date-dialogue.js`, `shared/companion-copy.js` |
+| Shared clip metadata and articulated animation | `shared/npc-emote-catalog.js`, `npcs3d/emotes.js` |
+| Two-menu rendering and command dispatch | `game3d/interaction-tree.js`, `game3d/companion-ui.js` |
+| Private scene props and shared player/NPC poses | `game3d/date-scene.js`, `game3d/interior-people.js`, `game3d/companion-emotes.js` |
+
+A private scene retains the ordinary walkable player coordinates. The chair only offsets the rendered avatar by a short distance, so movement, camera, touch and exit remain usable. Scene data is keyed by visit and outing; it cannot keep playing in a new room. The route search runs at order/escort time, not per frame. The only periodic pose updates are the existing private companion motion feed. Treat new action/clip IDs as stable; append translations rather than replacing an old localized line.
+
+**Economy:** the existing per-outing idempotency key and catalog x2 selection stay authoritative; service animation is not a transaction. Leaving after ordering does not refund a valid completed charge. Surf/shop tours use no charge. AI chat, Stripe, food heal effects and ordinary shop checkout are separate.
+
+## Implemented ideas beyond the bug fix
+
+1. **Two distinct ways to hang out:** a proper dinner service vs. an unhurried free shop browse, with different choices and no repeat purchase step.
+2. **Taste matters:** a companion recommends familiar food/drink, likes one topic, reacts in a recognizable style, and may favor a different type of date. A neutral topic never ruins the outing.
+3. **Choose the tone:** order and talk, then a shared toast or a dance; the world interaction tree also gives the pair playful nonverbal moments.
+4. **Keep going afterward:** end a date without breaking up the party, and retain the physical place in Contacts as a hook for a later meetup.
+
+## Verification and next passes
+
+- Verified via Bun, real disposable PostgreSQL and loopback WebSocket: ride unlock, diner/bar/shop flows, consent/context menus, charge-once, stale visit rejection, early exit, completed exit, toast and venue/contact persistence.
+- Geometry regression samples routes at nine real map doors; covers occupied pairs, rotated fixtures, position/seat alignment and catalog items.
+- JS syntax and Git diff checks. No live OpenRouter, Stripe, production DB, deployment or browser playtest.
+- Manual smoke remains useful: first diner date from the player's seat, Gator Gal's booth serving, Rusty Anchor toast, cold reload plus story/multiplayer UI. Because the real game viewport may show silhouettes differently from object/route tests, this step stays listed rather than claimed.
+- Next-pass candidates: (a) relationship journal with gradual, authored discoveries and optional low-pressure return conversation, (b) much richer distinct venue activities, including coordinated dance and food/toast flavor, (c) better "she is waiting for you" or automatic rejoin, and interruption cleanup audit. Keep ideas only where they reuse the catalog, room/party state and saved flags without duplication.

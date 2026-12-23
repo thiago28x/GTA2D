@@ -3,7 +3,7 @@ import { buildNpc } from "../npcs3d/builders.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
-import { DateSceneVisual } from "./date-scene.js";
+import { DateSceneVisual, applyDateSeat } from "./date-scene.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 
 function handProp(built, routine) {
@@ -56,8 +56,20 @@ export class InteriorPeople {
   }
 
   syncCompanion(actor){
-    this.removeCompanion(actor.id);
-    this.actors.push(this.makeActor(actor));
+    const entry=this.actors.find(e=>e.actor.id===actor.id && e.actor.companion);
+    if(!entry || entry.actor.presetId!==actor.presetId){
+      this.removeCompanion(actor.id);this.actors.push(this.makeActor(actor));return;
+    }
+    const old=entry.actor,g=entry.built.group;
+    if(Boolean(old.seat)!==Boolean(actor.seat)) {
+      entry.seatMove={at:this.time??0,from:g.position.clone(),heading:g.rotation.y,
+        seated:Boolean(actor.seat),wasSeated:Boolean(old.seat)};
+    } else if(!entry.seatMove && actor.routine!=="party_follow"){
+      g.position.set(actor.x,actor.seat||.04,actor.z);g.rotation.y=actor.heading;
+    }
+    entry.actor=actor;entry.partyMoving=false;
+    entry.dance=actor.routine==="dance" && !actor.seat ? dancerTiming(actor):null;
+    if(entry.tag)entry.tag.position.y=actor.seat?1.2:1.75;
   }
 
   moveCompanion(pose) {
@@ -109,7 +121,15 @@ export class InteriorPeople {
       if(this.dateScene.actorService(entry,time))return;
       const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
       const p = built.parts;
-      if(actor.routine==="party_follow"){
+      let seatWeight=1,standingWeight=0;
+      if(entry.seatMove){
+        const m=entry.seatMove,g=built.group,lr=THREE.MathUtils.lerp;
+        const ease=THREE.MathUtils.smoothstep(time-m.at,0,.43);
+        g.position.set(lr(m.from.x,actor.x,ease),lr(m.from.y,actor.seat||.04,ease),lr(m.from.z,actor.z,ease));
+        g.rotation.y=m.heading+Math.atan2(Math.sin(actor.heading-m.heading),Math.cos(actor.heading-m.heading))*ease;
+        seatWeight=m.seated?ease:1;standingWeight=m.wasSeated?1-ease:0;
+        if(ease===1)entry.seatMove=null;
+      } else if(actor.routine==="party_follow"){
         const g=built.group, blend=1-Math.exp(-dt*12);
         g.position.x+=(actor.x-g.position.x)*blend;
         g.position.z+=(actor.z-g.position.z)*blend;
@@ -117,6 +137,7 @@ export class InteriorPeople {
         g.rotation.y+=turn*blend;
       }
       built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
+      if(standingWeight>0)applyDateSeat(p,0,false,standingWeight);
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;
@@ -130,8 +151,8 @@ export class InteriorPeople {
         }
         return;
       }
-      if(this.dateScene.partner(entry,time)){
-        if(this.dateScene.scene?.stage!=="activity" &&
+      if(this.dateScene.partner(entry,time,seatWeight)){
+        if(seatWeight===1 && this.dateScene.scene?.stage!=="activity" &&
           activeCompanionEmote(entry.socialEmote,time,built,{seated:true}))return;
         if(responding)p.leftArmPivot.rotation.x=-.48-.12*Math.sin(time*5);
         return;

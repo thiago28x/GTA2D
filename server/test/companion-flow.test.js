@@ -71,19 +71,40 @@ test("first ride earns a contact, then diner date charges for two and persists r
     expect(door).toBeTruthy();Object.assign(player,{x:door.x,z:door.z,elevY:door.elevY??0});
     expect(room.handleInteriorEnter(player.id,door.doorId).ok).toBe(true);
     expect(last()?.stage).toBe("arrived");expect(player.interior.cast.some(a=>a.companion)).toBe(true);
-    const visit=player.interior,where=INTERIOR_TYPES.diner.counter,visitId=visit.visitId;
-    Object.assign(visit.position,{x:where.x,z:where.z});
+    const visit=player.interior,visitId=visit.visitId;
     const before=player.money;
-    await action("order",{sessionId,visitId,value:"coffee"});
-    expect(last()?.stage).toBe("ordered");
+    const seatThePair=async(current,venue,item)=>{
+      const id=current.visitId,counter=INTERIOR_TYPES[venue].counter;
+      const quote=2*INTERIOR_TYPES[venue].transactions[item].price;
+      Object.assign(current.position,{x:counter.x,z:counter.z});
+      const cash=player.money;
+      await action("order",{sessionId,visitId:"stale-visit",value:item});
+      expect(player.money).toBe(cash);
+      expect(last()?.stage).toBe("arrived");
+      await action("order",{sessionId,visitId:id,value:item});
+      expect(last()?.stage).toBe("seating");
+      expect(player.money).toBe(cash-quote);
+      await action("order",{sessionId,visitId:id,value:item});
+      expect(player.money).toBe(cash-quote);
+      room.companions.step(.05,Date.now()+9000);
+      expect(last()?.stage).toBe("table");
+      const table=last().scene.table;
+      expect(current.cast.some(a=>!a.companion && [table.player,table.partner].some(p=>Math.hypot(a.x-p.x,a.z-p.z)<.68))).toBe(false);
+      expect(current.cast.find(a=>a.companion)?.seat).toBe(table.partner.seat);
+      Object.assign(current.position,table.player.approach);
+      action("sit",{sessionId,visitId:id});
+      expect(last()?.stage).toBe("serving");
+      expect(last().scene.seated).toBe(true);
+      expect(last().scene.service.hostId).toBeTruthy();
+      room.companions.step(.05,Date.now()+9000);
+      expect(last()?.stage).toBe("ordered");
+    };
+    await seatThePair(visit,"diner","coffee");
+    expect(last().scene.table.id).toBe("cafe-0");
     expect(player.money).toBe(before-2*INTERIOR_TYPES.diner.transactions.coffee.price);
-    await action("order",{sessionId,visitId,value:"coffee"});
-    expect(player.money).toBe(before-2*INTERIOR_TYPES.diner.transactions.coffee.price);
-    const actor=visit.cast.find(a=>a.companion);
-    Object.assign(visit.position,{x:actor.x,z:actor.z});
     action("talk",{sessionId,visitId,value:profile.preferred});expect(last()?.stage).toBe("talked");
     action("activity",{sessionId,visitId,value:"coffee"});expect(last()?.stage).toBe("activity");
-    room.companions.step(.05,Date.now()+4000);expect(last()?.stage).toBe("finish");
+    room.companions.step(.05,Date.now()+6500);expect(last()?.stage).toBe("finish");
     action("finish",{sessionId,visitId});expect(last()?.reason).toBe("completed");
     expect(room.npcs.stateFor(player,profile.id).trust).toBeGreaterThan(met.trust);
     await Promise.all(player.npcs.companionWrites.values());
@@ -96,14 +117,10 @@ test("first ride earns a contact, then diner date charges for two and persists r
     // completes the date; leaving before the activity is done does not.
     action("party_date",{sessionId,value:"diner"});
     expect(last()?.stage).toBe("arrived");
-    Object.assign(visit.position,{x:where.x,z:where.z});
-    await action("order",{sessionId,visitId,value:"coffee"});
-    expect(last()?.stage).toBe("ordered");
-    const secondActor=visit.cast.find(a=>a.companion);
-    Object.assign(visit.position,{x:secondActor.x,z:secondActor.z});
+    await seatThePair(visit,"diner","coffee");
     action("talk",{sessionId,visitId,value:profile.preferred});
     action("activity",{sessionId,visitId,value:"coffee"});
-    room.companions.step(.05,Date.now()+4000);
+    room.companions.step(.05,Date.now()+6500);
     expect(last()?.stage).toBe("finish");
     const beforeExit=room.npcs.stateFor(player,profile.id);
     const exit=interiorRoom("diner").exit;
@@ -123,5 +140,57 @@ test("first ride earns a contact, then diner date charges for two and persists r
     expect(room.handleInteriorExit(player.id,unfinished.visitId).ok).toBe(true);
     expect(last()?.reason).not.toBe("completed");
     expect(room.npcs.stateFor(player,profile.id)).toEqual(afterExit);
+
+    // A bar serves two from the authoritative menu; toast is distinct from
+    // the dancing branch and costs no second transaction.
+    action("party_date",{sessionId,value:"bar"});
+    const barDoor=room.doorsById.get(COMPANION_VENUES.bar.doorId);
+    Object.assign(player,{x:barDoor.x,z:barDoor.z,elevY:0});
+    expect(room.handleInteriorEnter(player.id,barDoor.doorId).ok).toBe(true);
+    const bar=player.interior,barId=bar.visitId;
+    await seatThePair(bar,"bar","beer");
+    action("talk",{sessionId,visitId:barId,value:"music"});
+    expect(last().actions.some(a=>a.value==="toast")).toBe(true);
+    action("activity",{sessionId,visitId:barId,value:"toast"});
+    expect(last().scene.activity).toBe("toast");
+    room.companions.step(.05,Date.now()+6500);
+    action("finish",{sessionId,visitId:barId});
+    expect(last().reason).toBe("completed");
+    expect(last().scene).toBe(null);
+    expect(room.npcs.stateFor(player,profile.id).flags.companionLastVenue).toBe("bar");
+    // Back out of the relationship UI but stay together; no NPC or chair
+    // left behind and no extra affinity for repeating a plain emote.
+    const afterBar=room.npcs.stateFor(player,profile.id);
+    const actor=bar.cast.find(a=>a.companion);
+    Object.assign(bar.position,{x:actor.x,z:actor.z});
+    expect(last().party[0].actions.find(a=>a.id==="party_social")?.choices).toContain("wave");
+    action("party_social",{sessionId,visitId:barId,value:"wave"});
+    expect(last().emote?.partner).toBe("wave");
+    expect(room.npcs.stateFor(player,profile.id)).toEqual(afterBar);
+    const barExit=interiorRoom("bar").exit;
+    Object.assign(bar.position,{x:barExit.x,z:barExit.z});
+    expect(room.handleInteriorExit(player.id,barId).ok).toBe(true);
+
+    // A free shop activity is a real shared event, not a cash order for
+    // consumables; store the venue and retain the ride unlock across rooms.
+    action("party_date",{sessionId,value:"surf"});
+    const surfDoor=room.doorsById.get(COMPANION_VENUES.surf.doorId);
+    Object.assign(player,{x:surfDoor.x,z:surfDoor.z,elevY:0});
+    expect(room.handleInteriorEnter(player.id,surfDoor.doorId).ok).toBe(true);
+    expect(last().stage).toBe("walking");
+    const surf=player.interior,surfId=surf.visitId,surfCash=player.money;
+    room.companions.step(.05,Date.now()+9000);
+    expect(last().stage).toBe("browse");
+    Object.assign(surf.position,last().scene.table.player.approach);
+    action("browse",{sessionId,visitId:surfId,value:"boards"});
+    expect(last().stage).toBe("activity");
+    room.companions.step(.05,Date.now()+4000);
+    action("finish",{sessionId,visitId:surfId});
+    expect(last().reason).toBe("completed");
+    expect(last().party[0].id).toBe(profile.id);
+    expect(player.money).toBe(surfCash);
+    await Promise.all(player.npcs.companionWrites.values());
+    const savedShop=(await srv.store.getNpcStates(player.id)).find(s=>s.npcId===profile.id);
+    expect(savedShop.flags).toMatchObject({companionRide:true,companionMemory:"shop_date",companionLastVenue:"surf"});
   }finally{ws?.close();if(srv)await srv.stop();await pg.stop()}
 },20000);

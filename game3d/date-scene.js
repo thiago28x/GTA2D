@@ -52,13 +52,16 @@ function disposeProp(group) {
   group.traverse(mesh=>{mesh.geometry?.dispose();mesh.material?.dispose();});
 }
 
-export function applyDateSeat(parts,beat=0,food=false) {
+export function applyDateSeat(parts,beat=0,food=false,weight=1) {
   const p=parts;
-  p.bodyPivot.position.y=.083;
-  p.leftLegPivot.rotation.x=p.rightLegPivot.rotation.x=-1.49;
-  p.leftKnee.rotation.x=p.rightKnee.rotation.x=1.53;
-  p.leftArmPivot.rotation.x=p.rightArmPivot.rotation.x=-.18;
-  p.leftElbow.rotation.x=p.rightElbow.rotation.x=-.88;
+  const lr=THREE.MathUtils.lerp;
+  p.bodyPivot.position.y=lr(p.bodyPivot.position.y,.083,weight);
+  for(const side of ["left","right"]){
+    p[side+"LegPivot"].rotation.x=lr(p[side+"LegPivot"].rotation.x,-1.49,weight);
+    p[side+"Knee"].rotation.x=lr(p[side+"Knee"].rotation.x,1.53,weight);
+    p[side+"ArmPivot"].rotation.x=lr(p[side+"ArmPivot"].rotation.x,-.18,weight);
+    p[side+"Elbow"].rotation.x=lr(p[side+"Elbow"].rotation.x,-.88,weight);
+  }
   if(beat>0) {
     p.rightArmPivot.rotation.set(-.29-.59*beat,.18+.31*beat,0);
     p.rightElbow.rotation.x=-1.04-1.06*beat;
@@ -118,7 +121,9 @@ export class DateSceneVisual {
     }
     if(scene.serviceAge!=null && this.serviceAnchor==null)this.serviceAnchor=time-scene.serviceAge/1000;
     if(scene.activityAge!=null && this.activityAnchor==null)this.activityAnchor=time-scene.activityAge/1000;
-    if(scene.seated && (!old?.seated || old.stage!==scene.stage && scene.stage==="activity"))this.stood=false;
+    if(scene.seated && (!old?.seated || old.stage!==scene.stage && scene.stage==="activity")){
+      this.stood=false;this.seatEntered=time;
+    }
   }
 
   hand(rig,index,visible) {
@@ -134,13 +139,13 @@ export class DateSceneVisual {
     if(entry)entry.prop.visible=visible;
   }
 
-  partner(entry,time) {
+  partner(entry,time,seatWeight=1) {
     const s=this.scene;
     if(!s || !entry.actor.companion || !entry.actor.seat)return false;
     const eating=s.stage==="activity" && s.activity!=="dance" && this.activityAnchor!=null;
     const toast=s.activity==="toast";
     const beat=eating?(toast?toastAt(time-this.activityAnchor,.13):sipAt(time-this.activityAnchor,.57)):0;
-    applyDateSeat(entry.built.parts,toast?0:beat,dateIsFood(s.kind));
+    applyDateSeat(entry.built.parts,toast?0:beat,dateIsFood(s.kind),seatWeight);
     if(toast)applyToast(entry.built.parts,beat);
     this.hand(entry.built,1,beat>.16);
     if(this.tableProps[1])this.tableProps[1].visible=this.onTable(time)&&beat<=.16;
@@ -210,17 +215,18 @@ export class DateSceneVisual {
     if(this.tableProps[0])this.tableProps[0].visible=show;
     if(this.tableProps[1])this.tableProps[1].visible=show;
     if(!player?.npc || !player.interiorMode)return;
-    if(player.speed>.35 || player.isJumping)this.stood=true;
+    if(player.isJumping || player.speed>.35 && time>(this.seatEntered??0)+.20)this.stood=true;
     const seated=scene.seated && !this.stood && distance(player,scene.table.player.approach)<1.12;
     if(!seated){this.hand(player.npc,0,false);return;}
     const seat=scene.table.player;
     const toast=scene.activity==="toast";
     const beat=scene.stage==="activity" && scene.activity!=="dance" && this.activityAnchor!=null
       ? (toast?toastAt(time-this.activityAnchor):sipAt(time-this.activityAnchor)) : 0;
-    player.npc.setPose("idle",0);
-    player.group.position.set(seat.x,seat.seat,seat.z);
-    player.group.rotation.y=seat.heading;
-    applyDateSeat(player.npc.parts,toast?0:beat,dateIsFood(scene.kind));
+    const ease=loopEase(time-(this.seatEntered??time),0,.43),lr=THREE.MathUtils.lerp;
+    const p=player.group.position,r=player.group.rotation;
+    p.set(lr(p.x,seat.x,ease),lr(p.y,seat.seat,ease),lr(p.z,seat.z,ease));
+    r.y+=Math.atan2(Math.sin(seat.heading-r.y),Math.cos(seat.heading-r.y))*ease;
+    applyDateSeat(player.npc.parts,toast?0:beat,dateIsFood(scene.kind),ease);
     if(toast)applyToast(player.npc.parts,beat);
     this.hand(player.npc,0,beat>.16);
     if(this.tableProps[0])this.tableProps[0].visible=show&&beat<=.16;
@@ -232,7 +238,7 @@ export class DateSceneVisual {
     for(const {prop} of this.hands.values())disposeProp(prop);
     this.hands.clear();
     disposeProp(this.tray);this.tray=null;
-    this.scene=null;this.stood=false;
+    this.scene=null;this.stood=false;this.seatEntered=null;
     this.serviceAnchor=null;this.activityAnchor=null;
   }
 }

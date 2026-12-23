@@ -60,6 +60,7 @@ export function moveInside(visit, {visitId, steps}, now = Date.now()) {
   for (const [dt,azimuth,keys] of steps) {
     const input = {up:keys&1, down:keys&2, left:keys&4, right:keys&8, sprint:keys&16};
     const opts = {interior:true, colliders:visit.obstacles, azimuth};
+    if(keys&15)visit.lastWalkInput=now;
     for (let left=dt; left>1e-9; left-=tick) stepPlayerOnFoot(visit.position,input,Math.min(left,tick),opts);
   }
   return true;

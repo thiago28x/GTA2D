@@ -23,6 +23,7 @@ const COPY={
   party_wait:["Ask to wait","Pedir pra esperar","Pedir que espere","Chiedi di aspettare"],
   party_follow:["Ask to follow","Pedir pra seguir","Pedir que te siga","Chiedi di seguirti"],
   party_leave:["Leave party","Encerrar companhia","Dejar el grupo","Lascia il gruppo"],
+  party_end_date:["End outing, stay together","Encerrar o passeio e continuar juntos","Terminar la salida y seguir juntos","Termina l’uscita e restate insieme"],
   party_diner:["Go to the diner","Ir à lanchonete","Ir al restaurante","Vai alla tavola calda"],
   party_bar:["Go to the bar","Ir ao bar","Ir al bar","Vai al bar"],
   party_back:["Back","Voltar","Atrás","Indietro"],
@@ -129,7 +130,8 @@ const COPY={
   greeting:["Talk with your companion","Converse com sua companhia","Habla con tu acompañante","Parla con la tua compagna"],
 };
 const i18n = () => ({en:0,pt:1,es:2,it:3})[currentLanguage()] ?? 0;
-export const companionText = key => (COPY[key] ?? (key.startsWith("social_") ? DATE_SOCIAL_ACTIONS[key.slice(7)]?.copy : null))?.[i18n()] ?? "";
+export const companionText = key => (COPY[key] ?? (typeof key==="string" && key.startsWith("social_")
+  ? DATE_SOCIAL_ACTIONS[key.slice(7)]?.copy : null))?.[i18n()] ?? "";
 export const companionLine = id => COMPANION_LINES[id]?.[i18n()];
 
 export function createCompanionUi({send,getContext,showLine,onActor,onPose,onScene,onEmote,onCash,onResult,onCarRefusal,getPortrait,onPartyStarted}) {
@@ -176,11 +178,12 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onSce
     choices[Math.min(choiceIndex,choices.length-1)].click();return true;
   }
   function action(sub,value) {
-    if(sub===lastAction && performance.now()<requestedUntil) return false;
     const c=context();
+    const requestKey=sub+"|"+(value??"")+"|"+(c.interior?.visitId??"");
+    if(requestKey===lastAction && performance.now()<requestedUntil) return false;
     if(!c.canUse)return false;
     const ok=send(sub, state?.npcId ?? candidate?.wireId, {value,sessionId:state?.id,visitId:c.interior?.visitId});
-    if(ok){lastAction=sub;requestedUntil=performance.now()+220;}
+    if(ok){lastAction=requestKey;requestedUntil=performance.now()+220;}
     return ok;
   }
   function partyAction(id,sub,value) {

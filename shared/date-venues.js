@@ -100,7 +100,7 @@ export function chooseDatePair(visit,def) {
 }
 
 function clearLine(a,b,stand) {
-  const steps=Math.ceil(d(a,b)/.15);
+  const steps=Math.ceil(d(a,b)/.045);
   for(let i=1;i<=steps;i++){
     if(!stand(point(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps)))return false;
   }
@@ -111,7 +111,9 @@ function clearLine(a,b,stand) {
 // No global navigation system or per-tick pathfinding. Smooth the result
 // using the exact same obstacle checks as the grid edges.
 export function dateRoute(visit,from,to,radius=.24) {
-  const stand=p=>insideWalkable(visit,p,radius);
+  // A small sweep margin plus sub-cell samples prevents corner grazing
+  // between the otherwise valid A* grid points.
+  const stand=p=>insideWalkable(visit,p,radius+.012);
   if (!stand(to)) return null;
   if (clearLine(from,to,stand)) return [point(to.x,to.z)];
   const cell=.38;
@@ -179,15 +181,16 @@ export function dateService(visit,def,table) {
   // the staff aisle, then walk only through validated floor space.
   const aisle=[.58,-.58,.86,-.86].map(dx=>point(host.x+dx,host.z))
     .filter(p=>insideWalkable(visit,p,.23));
+  let best=null;
   for(const f of aisle) {
     const route=dateRoute(visit,f,table.serve,.23);
     if(!route)continue;
     const outward=makeDateWalk(f,route,3.1);
-    if(outward.ms>5200)continue;
+    if(outward.ms>6500 || best && best.outward.ms<=outward.ms)continue;
     const returning=makeDateWalk(table.serve,[...route.slice(0,-1).reverse(),f],3.6);
-    return {hostId:host.id,start:f,outward,returning,
+    best={hostId:host.id,start:f,outward,returning,
       heading:facing(table.serve,table.surface),placeAt:Math.round(outward.ms)+540,
       duration:Math.round(outward.ms)+1080};
   }
-  return {hostId:host.id,heading:host.heading,placeAt:900,duration:1600};
+  return best ?? {hostId:host.id,heading:host.heading,placeAt:900,duration:1600};
 }
