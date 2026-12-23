@@ -256,6 +256,7 @@ export class VehicleRegistry {
     if (!v) return false;
     this.vehicles.delete(id);
     this.grid.remove(id);
+    this.onRemoved?.(v);
     return true;
   }
 

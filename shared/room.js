@@ -1,3 +1,4 @@
+import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
 import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, checkpointRoom, checkpointDepartedPlayer } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
 import { createRoomCompanions } from "./room-companions.js";
@@ -156,6 +157,17 @@ export class GameRoom {
 
 
     this.players = new Map(); // playerId -> Player
+    this.vehicles.onRemoved = vehicle => {
+      // Network IDs are never reused in a room. Permanently destroyed
+      // entities shouldn't accumulate in every long-lived player's known
+      // metadata set; keep nearby ids until the removal packet is built.
+      for(const player of this.players.values()){
+        player.knownVehicleNetIds?.delete(vehicle.netId);
+        player.parkedTicks?.delete(vehicle.netId);
+      }
+      if(vehicle.ownedVehicleId&&this.ownedVehicleNetIds.get(vehicle.ownedVehicleId)===vehicle.netId)
+        this.ownedVehicleNetIds.delete(vehicle.ownedVehicleId);
+    };
     this.playersByNetId = new Map(); // netId -> Player
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
@@ -1146,86 +1158,91 @@ export class GameRoom {
     if (this._tickSamplesMs.length > 600) this._tickSamplesMs.splice(0, this._tickSamplesMs.length - 600);
   }
 
-  buildSnapshotFor(playerId) {
+  buildSnapshotFor(playerId, frame = null) {
     const self = this.players.get(playerId);
     if (!self) return null;
 
     const nearbyPlayerIds = this.grid.queryRadius(self.x, self.z, this.interestRadius);
     const nearbyPlayers = [];
     const newPlayerMetas = [];
+    let closeObservers=0;
 
     for (let i = 0; i < nearbyPlayerIds.length; i++) {
       const id = nearbyPlayerIds[i];
       if (id === playerId) continue;
       const other = this.players.get(id);
       if (!other || other.interior) continue;
+      if(frame&&frame.police.observerCount>=8){
+        const dx=other.x-self.x,dz=other.z-self.z;
+        if(dx*dx+dz*dz<=40*40)closeObservers++;
+      }
       if (self.knownPlayerNetIds.get(other.netId) !== other.level) {
         self.knownPlayerNetIds.set(other.netId, other.level);
-        newPlayerMetas.push({
-          n: other.netId,
-          id: other.id,
-          username: other.username,
-          level: other.level,
-          title: titleForLevel(other.level),
-          avatar: other.avatar,
-          playerMesh: other.playerMesh,
-        });
+        let meta=frame?.playerMetas.get(other.netId);
+        if(!meta){
+          meta={
+            n:other.netId,id:other.id,username:other.username,level:other.level,
+            title:titleForLevel(other.level),avatar:other.avatar,playerMesh:other.playerMesh,
+          };
+          frame?.playerMetas.set(other.netId,meta);
+        }
+        newPlayerMetas.push(meta);
       }
-      nearbyPlayers.push({
-        n: other.netId,
-        id: other.id,
-        x: round2(other.x),
-        z: round2(other.z),
-        y: round2(other.elevY || 0),
-        h: round3(other.heading),
-        m: other.mode,
-        v: other.vehicleId || 0,
-        a: other.animState,
-      });
+      let row=frame?.playerRows.get(other.netId);
+      if(!row){
+        row={
+          n:other.netId,id:other.id,x:round2(other.x),z:round2(other.z),
+          y:round2(other.elevY||0),h:round3(other.heading),m:other.mode,
+          v:other.vehicleId||0,a:other.animState,
+        };
+        frame?.playerRows.set(other.netId,row);
+      }
+      nearbyPlayers.push(row);
     }
 
-    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius)
-      .filter((id) => {
-        const owner = this.vehicles.get(id)?.storyVehicleOwner;
-        return !owner || owner === self.id;
-      });
+    // Row JSON reuse wins when observers share most entities. On sparse
+    // views JSON.stringify is faster; don't force the fragment encoder.
+    if(closeObservers>=7)frame.denseViewers.add(playerId);
+    const nearbyVehIds=this.vehicles.grid.queryRadius(self.x,self.z,this.interestRadius);
+    const nearby=new Set();
+    const activeVehicles=[];
+    const newVehicleMetas=[];
+    // Preserve candidate order and the owner's story visibility in one
+    // pass; do not repeat a registry get just to filter IDs.
+    for(const id of nearbyVehIds){
+      const v=this.vehicles.get(id);
+      if(!v || (v.storyVehicleOwner&&v.storyVehicleOwner!==self.id))continue;
+      nearby.add(id);
+      if(!self.knownVehicleNetIds.has(id)){
+        self.knownVehicleNetIds.add(id);
+        let meta=frame?.vehicleMetas.get(id);
+        if(!meta){meta=this.vehicles.serializeMeta(v);frame?.vehicleMetas.set(id,meta);}
+        newVehicleMetas.push(meta);
+      }
+      if(v.state===VEHICLE_STATE.PARKED){
+        if(self.parkedTicks.get(id)===v.dirtyTick)continue;
+        self.parkedTicks.set(id,v.dirtyTick);
+      }else self.parkedTicks.delete(id);
+      let row=frame?.vehicleRows.get(id);
+      if(!row){row=this.vehicles.serializeHot(v);frame?.vehicleRows.set(id,row);}
+      activeVehicles.push(row);
+    }
     // A sleeping car missing from the hot list is still present. Explicitly
     // retire only vehicles that actually left this player's interest area.
-    const nearby = new Set(nearbyVehIds);
-    const removedVehicles = [];
-    for (const id of self.nearbyVehicleNetIds) {
-      if (nearby.has(id)) continue;
+    const removedVehicles=[];
+    for(const id of self.nearbyVehicleNetIds){
+      if(nearby.has(id))continue;
       removedVehicles.push(id);
       self.parkedTicks.delete(id);
     }
-    self.nearbyVehicleNetIds = nearby;
-    const activeVehicles = [];
-    const newVehicleMetas = [];
-
-    for (let i = 0; i < nearbyVehIds.length; i++) {
-      const v = this.vehicles.get(nearbyVehIds[i]);
-      if (!v) continue;
-      if (!self.knownVehicleNetIds.has(v.netId)) {
-        self.knownVehicleNetIds.add(v.netId);
-        newVehicleMetas.push(this.vehicles.serializeMeta(v));
-      }
-      // A car may have moved and gone back to sleep outside this player's
-      // interest radius. Send its final position once when it comes back.
-      if (v.state === VEHICLE_STATE.PARKED) {
-        if (self.parkedTicks.get(v.netId) === v.dirtyTick) continue;
-        self.parkedTicks.set(v.netId, v.dirtyTick);
-      } else {
-        self.parkedTicks.delete(v.netId);
-      }
-      activeVehicles.push(this.vehicles.serializeHot(v));
-    }
+    self.nearbyVehicleNetIds=nearby;
 
     return {
       newPlayerMetas,
       newVehicleMetas,
       snapshot: {
         type: S2C.SNAPSHOT,
-        police: this.police.snapshot(self),
+        police: this.police.snapshot(self, frame?.police),
         crime: self.crime ? crimeSnapshot(self.crime) : undefined,
         tick: this.tickCount,
         serverTime: Date.now(),
@@ -1255,10 +1272,12 @@ export class GameRoom {
 
   broadcastSnapshots() {
     const startedAt = performance.now();
-    for (const player of this.players.values()) {
-      // Private interior: no street simulation, no snapshots (perf rule).
-      if (player.interior) continue;
-      const built = this.buildSnapshotFor(player.id);
+    let observers=0;
+    for(const player of this.players.values())if(!player.interior)observers++;
+    const frame=observers>=4?createSnapshotFrame(observers):null;
+    for(const player of this.players.values()){
+      if(player.interior)continue;
+      const built=this.buildSnapshotFor(player.id,frame);
       if (!built) continue;
       try {
         if (built.newPlayerMetas.length > 0) {
@@ -1271,7 +1290,7 @@ export class GameRoom {
           this.snapshotBytes += meta.length;
           player.sendFn(meta);
         }
-        const payload = encodeMessage(built.snapshot);
+        const payload=frame?.denseViewers.has(player.id)?encodeRoomSnapshot(built.snapshot,frame):encodeMessage(built.snapshot);
         this.snapshotsSent += 1;
         this.snapshotBytes += payload.length;
         player.sendFn(payload);
