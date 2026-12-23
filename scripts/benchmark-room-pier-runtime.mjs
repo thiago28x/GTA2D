@@ -60,6 +60,10 @@ async function run(id,registered,coastline=false,npcTraffic=false,packedGrid=tru
 }
 try{
  for(const id of ["vice-key-1","rust-harbor-3"]){
+  if(process.argv.includes("--runtime-all")){
+    console.log(JSON.stringify({id,mode:"all registered runtime indices",result:await run(id,true,true,true,true)}));
+    continue;
+  }
   const grid=process.argv.includes("--grid-key");
   const npcTraffic=process.argv.includes("--npc-traffic")||grid;
   const coast=process.argv.includes("--coastline")||npcTraffic;
