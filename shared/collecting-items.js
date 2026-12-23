@@ -1,0 +1,76 @@
+// Catalog data only. Existing shops, pickups, contacts and showroom do not
+// consume these policies; preview with the isolated Items Lab first.
+const labels = (en, pt, es, it) => Object.freeze({ en, "pt-BR": pt, es, it });
+const list = (...values) => Object.freeze(values);
+const stack = (max = 10) => Object.freeze({ kind: "stack", max });
+const wardrobe = Object.freeze({ kind: "wardrobe", max: 0 });
+const spawn = (regions, weight = 1, window = null) => Object.freeze({
+  regions: Object.freeze(regions), weight, enabled: true, window: window && Object.freeze(window),
+});
+const find = (name, family, icon, options = {}) => Object.freeze({
+  label: name.en, labels: name, family, icon, price: null, model: null,
+  rarity: "common", inventory: stack(), buyFrom: list(), sellTo: list(),
+  favorites: list(), uses: list(), spawn: null, ...options,
+});
+
+const conch = (name, color, variant) => find(name, "beach", "🐚", {
+  group: "conch", variant, color, inventory: stack(8), sellTo: list("baitShop"),
+  uses: list("sell", "collect", "display"), spawn: spawn(["beach"], 4),
+});
+const postcard = (name, variant, options = {}) => find(name, "treasure", "🏝️", {
+  group: "postcard", variant, inventory: stack(5), favorites: list("daydreamer"),
+  sellTo: list("collector"), uses: list("collect", "display", "gift", "sell"), ...options,
+});
+
+export const COLLECTING_ITEMS = Object.freeze({
+  keyLime: find(labels("Key Lime", "Limão-galego", "Lima de los Cayos", "Lime delle Keys"), "pantry", "🍋‍🟩", {
+    sellTo: list("diner", "fruitStand"), uses: list("cook", "sell"), recipeOutput: "limeCooler",
+    spawn: spawn(["grove"], 5),
+  }),
+  honeycomb: find(labels("Honeycomb chunk", "Pedaço de favo de mel", "Trozo de panal", "Pezzo di favo"), "pantry", "🍯", {
+    buyFrom: list("honeyStand"), sellTo: list("honeyStand"), favorites: list("foodie"),
+    uses: list("eat", "gift", "sell"), spawn: spawn(["grove"], 3),
+  }),
+  "conch-blue": conch(labels("Blue Conch", "Concha azul", "Caracola azul", "Conchiglia blu"), "#60a5fa", "blue"),
+  "conch-orange": conch(labels("Orange Conch", "Concha laranja", "Caracola naranja", "Conchiglia arancione"), "#fb923c", "orange"),
+  "conch-white": conch(labels("White Conch", "Concha branca", "Caracola blanca", "Conchiglia bianca"), "#f1f5f9", "white"),
+  seaGlass: find(labels("Sea Glass", "Vidro do mar", "Vidrio marino", "Vetro di mare"), "beach", "💎", {
+    sellTo: list("outfitters"), favorites: list("daydreamer"), uses: list("gift", "sell", "display"),
+    spawn: spawn(["beach", "islet"], 3),
+  }),
+  rarePearl: find(labels("Rare Pearl", "Pérola rara", "Perla rara", "Perla rara"), "beach", "🦪", {
+    rarity: "rare", inventory: stack(3), favorites: list("quiet"), sellTo: list("collector"),
+    uses: list("gift", "collect", "display", "sell"), spawn: spawn(["beach", "islet"], 1),
+  }),
+  sparkPlug: find(labels("Spark Plug", "Vela de ignição", "Bujía", "Candela d’accensione"), "salvage", "🔩", {
+    sellTo: list("mechanic"), uses: list("serviceCredit", "sell"), spawn: spawn(["garage"], 5),
+  }),
+  chromeTrim: find(labels("Chrome Trim", "Friso cromado", "Moldura cromada", "Modanatura cromata"), "salvage", "🛞", {
+    rarity: "uncommon", sellTo: list("mechanic"), favorites: list("competitor"),
+    uses: list("cosmeticUnlock", "gift", "sell"), spawn: spawn(["garage", "islet"], 2),
+  }),
+  vintagePostcard: postcard(labels("Vintage Postcard", "Cartão-postal retrô", "Postal retro", "Cartolina vintage"), "classic",
+    { spawn: spawn(["islet"], 4) }),
+  holidayPostcard: postcard(labels("Holiday Postcard", "Cartão-postal natalino", "Postal navideña", "Cartolina natalizia"), "holiday",
+    { rarity: "limited", spawn: spawn(["islet"], 3, {
+      startsAt: "2026-12-24T00:00:00Z", endsAt: "2027-01-02T00:00:00Z",
+    }) }),
+  vintage45: find(labels("Vintage 45", "Compacto de vinil retrô", "Sencillo de vinilo retro", "45 giri vintage"), "treasure", "💿", {
+    rarity: "uncommon", inventory: stack(4), sellTo: list("collector"),
+    favorites: list("crateDigger"), uses: list("collect", "gift", "sell", "display"),
+    spawn: spawn(["islet"], 3),
+  }),
+  boardwalkTee: find(labels("Boardwalk Tee", "Camiseta do calçadão", "Camiseta del paseo", "Maglietta del lungomare"), "clothing", "👕", {
+    subtype: "tee", inventory: wardrobe, buyFrom: list("outfitters"), uses: list("wear"),
+  }),
+  vintageDress: find(labels("Vintage Night-Out Dress", "Vestido de festa retrô", "Vestido de fiesta retro", "Abito da sera vintage"), "clothing", "👗", {
+    subtype: "dress", rarity: "rare", color: "#e879c6", inventory: stack(1),
+    buyFrom: list("outfitters"), favorites: list("carnival"), uses: list("wardrobeUnlock", "gift"),
+    spawn: spawn(["islet"], 1),
+  }),
+  "xmas-velvet-kiss": find(labels("Velvet Kiss", "Beijo de veludo", "Beso de terciopelo", "Bacio di velluto"), "clothing", "👗", {
+    subtype: "dress", rarity: "premium", color: "#a63b63", inventory: wardrobe,
+    uses: list("wear"), previewOnly: true, offerChannel: "showroom",
+    image: "/assets/showroom/xmas-velvet-kiss.webp",
+  }),
+});

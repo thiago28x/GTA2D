@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turbo Vice | Items Lab</title>
+  <link rel="stylesheet" href="/items-lab.css">
+  <script type="module" src="/items-lab.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">TURBO VICE <span>/</span> DEVELOPER TOOLS</p>
+      <h1>Items Lab</h1>
+      <p class="intro">Browse the catalog and test competitive item drops without touching the game or player saves.</p>
+    </div>
+    <span class="pill local">LOCAL SANDBOX</span>
+  </header>
+  <main>
+    <section class="metrics" aria-label="Sandbox overview">
+      <div><small>Catalog entries</small><strong id="catalogCount">—</strong></div>
+      <div><small>Unclaimed drops</small><strong id="availableCount">—</strong></div>
+      <div><small>Next rotation</small><strong id="timer">—</strong></div>
+      <div class="control"><small id="clockLabel">Server clock • UTC</small><time id="clock">—</time></div>
+    </section>
+    <div id="status" class="status" role="status" aria-live="polite">Connecting to local Items Lab…</div>
+    <section class="panel" aria-labelledby="liveHeading">
+      <div class="heading">
+        <div><p class="eyebrow">01 / SERVER SIMULATION</p><h2 id="liveHeading">Treasure hunt</h2>
+        <p>Each row is one shared drop. First valid claim wins. Try both players on the same row.</p></div>
+        <button type="button" id="next" class="action primary">Next rotation now</button>
+      </div>
+      <div id="regions" class="regions"></div>
+    </section>
+    <section class="panel" aria-labelledby="playersHeading">
+      <div class="heading"><div><p class="eyebrow">02 / PLAYER SIMULATION</p><h2 id="playersHeading">Bags &amp; home storage</h2>
+      <p>Try a 3-slot bag, then pick a mock home tier. Matching variants stack; different colors take separate slots.</p></div></div>
+      <div id="players" class="players"></div>
+    </section>
+    <section class="panel" aria-labelledby="catalogHeading">
+      <div class="heading">
+        <div><p class="eyebrow">03 / ADMIN OVERVIEW</p><h2 id="catalogHeading">Item catalog</h2><p>Toggle each spawn below. Current drops are never rerolled by a toggle.</p></div>
+        <div class="filters">
+          <label>Family<select id="family"><option value="">All families</option><option value="pantry">Pantry</option><option value="beach">Beach finds</option><option value="salvage">Auto salvage</option><option value="treasure">Treasures</option><option value="clothing">Clothing</option></select></label>
+          <label>Search<input id="search" type="search" placeholder="Item, variant, shop…"></label>
+        </div>
+      </div>
+      <details id="windowEditor">
+        <summary>Edit a limited item test window (UTC)</summary>
+        <form id="windowForm">
+          <label>Limited item <select id="windowItem" required></select></label>
+          <label>Starts inclusive <input id="starts" type="datetime-local" step="1" required></label>
+          <label>Ends exclusive <input id="ends" type="datetime-local" step="1" required></label>
+          <button class="action" type="submit">Apply test window</button>
+          <p>Changes apply here only. Items start entering the pool on the next rotation; claims stop immediately at the end.</p>
+        </form>
+      </details>
+      <div id="catalog" class="catalog"></div>
+    </section>
+  </main>
+  <footer>Test data resets when the lab server stops. No game spawning, shop transactions, home purchases, gifts, or premium checkout.</footer>
+  <noscript>Items Lab requires JavaScript.</noscript>
+</body>
+</html>
