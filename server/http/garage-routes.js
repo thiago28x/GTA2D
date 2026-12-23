@@ -5,7 +5,7 @@ import {
   DEALERSHIP_CATALOG,
 } from "../../shared/vehicle-ownership.js";
 import { RESPRAY_PRICE } from "../../shared/respray-checkout.js";
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, privateHeaders } from "./util.js";
 
 function decodePathSegment(value) {
   try { return decodeURIComponent(value); }
@@ -53,6 +53,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
   return async function handleGarageRoutes(req, url, cors) {
     const path = url.pathname;
     const method = req.method;
+    cors=privateHeaders(cors);
 
     // Presence only: joining the world should not reconcile cars or load the full shop catalog.
     if (method === "GET" && path === "/api/garages/home-access") {

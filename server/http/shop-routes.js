@@ -2,7 +2,7 @@ import { hashToken } from "../auth/auth-service.js";
 import { paymentHistory, paymentReport } from "../db/payment-history.js";
 import { garageMessage } from "../../shared/garage-messages.js";
 import { heatCatalog } from "../services/heat-catalog.js";
-import { bearer, err, json, readJson, readTextBounded } from "./util.js";
+import { bearer, err, json, readJson, readTextBounded, privateHeaders } from "./util.js";
 import { wallet, buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../db/heat.js";
 import { checkout, packs, paymentProvider, processEvent } from "../services/heat-payments.js";
 import { buildShowroomCatalog } from "../services/showroom-catalog.js";
@@ -38,11 +38,12 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       return json({seasonalCars:seasonalOffers()},200,{...cors,"Cache-Control":"no-store"});
     }
     if (!url.pathname.startsWith("/api/shop/")) return null;
+    cors=privateHeaders(cors);
     const action = url.pathname.slice(10);
     const fail = (code, status = 400) => err(status, code, garageMessage(code), action.startsWith("seasonal/")?{...cors,"Cache-Control":"private, no-store"}:cors);
     if (!sql) return fail("POSTGRES_REQUIRED", 503);
     if (action === "return")
-      return new Response(null, { status: 303, headers: { Location: "/payments.html" } });
+      return new Response(null, { status: 303, headers: { ...cors,Location: "/payments.html" } });
     if (action === "webhook" && req.method === "POST") {
       if (!provider) return fail("CHECKOUT_DISABLED", 503);
       let event;
@@ -137,7 +138,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       return json(
         { ...state, dailyReward, prices: Object.fromEntries(heatCatalog), packs, checkoutEnabled: !!provider },
         200,
-        { ...cors, "Cache-Control": "no-store" },
+        cors,
       );
     }
     if (req.method !== "POST") return fail("METHOD_NOT_ALLOWED", 405);

@@ -1,7 +1,7 @@
 import { createRateLimiter } from "../realtime/rate-limiter.js";
 import { normalizeEmail } from "../auth/auth-service.js";
 import { deviceTypeFromUserAgent } from "../db/analytics-store.js";
-import { err, json, readJson, bearer } from "./util.js";
+import { err, json, readJson, bearer, privateHeaders } from "./util.js";
 
 /** Handles /auth/* and /me. Returns a Response, or null when the path isn't ours. */
 function withServerAttribution(req, body) {
@@ -26,6 +26,7 @@ export function createAuthRoutes({ auth, kickPlayer, revokeSessionTransports }) 
       return json({ googleClientId: auth.googleClientId || "" }, 200, cors);
     }
 
+    cors=privateHeaders(cors);
     if (p === "/me" && req.method === "GET") {
       const user = await auth.authenticate(bearer(req));
       if (!user) return err(401, "unauthorized", "Not logged in.", cors);
