@@ -29,10 +29,8 @@ const inject="\n("+function(){
  window.photoReady=gameReady.then(async()=>{
   const {buildCar}=await import("../cars3d/builders.js");
   const {buildStockShowCar}=await import("../cars3d/show-models/coachwork.js");
-  const {buildRoadCustoms}=await import("../auto-shop/garage.js");
+  const {buildRoadCustoms,waitForVinylArt}=await import("../auto-shop/garage.js");
   const {CARS,stock}=await import("../auto-shop/catalog.js");
-  // Wait for all real authored image vinyls before taking any photos.
-  await Promise.all(["itasha-ember-vinyl","tora-tiger-vinyl","plasma-surge-vinyl","sakura-wink-vinyl","teal-diva-vinyl","ghost-maid-vinyl","straw-captain-hood"].map(async id=>{const i=new Image();i.src="/auto-shop/"+id+".webp";await i.decode();}));
   const THREE=await import("three");
   const {ContactShadows}=await import("./contact-shadows.js");
   const shadows=new ContactShadows(renderer.scene);
@@ -48,7 +46,7 @@ const inject="\n("+function(){
    if(model){model.group.removeFromParent();model.dispose?.();}
    photo=shot;dayNight.setManualOverride(shot.hour/24);
    // Stock close-ups are the same built-in near-camera models the game uses.
-   if(shot.cosmetic){const [slot,item]=shot.cosmetic.split(":");const car=CARS.find(c=>c.id===shot.id);const setup=stock(car);setup.options[slot]=item;setup.options.paint="custom";setup.baseColor=shot.color;model=buildRoadCustoms(shot.id,setup,shot.color);}
+   if(shot.cosmetic){const [slot,item]=shot.cosmetic.split(":");const car=CARS.find(c=>c.id===shot.id);const setup=stock(car);setup.options[slot]=item;setup.options.paint="custom";setup.baseColor=shot.color;if(!await waitForVinylArt(setup.options.vinyl))throw Error("Vinyl artwork failed to load");model=buildRoadCustoms(shot.id,setup,shot.color);}
    else model=buildStockShowCar(shot.id,{color:shot.color,coating:shot.finish??"stock",lights:shot.hour<6||shot.hour>19});
    if(!model)model=buildCar(shot.id,{color:shot.color,forwardAxis:"x"});
    model.group.rotation.y=shot.yaw;

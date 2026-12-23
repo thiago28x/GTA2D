@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildRoadCustoms } from "../auto-shop/garage.js";
+import { buildRoadCustoms, waitForVinylArt } from "../auto-shop/garage.js";
 import { getOption } from "../auto-shop/catalog.js";
 import { buildCar, buildCarFromSpec, CAR_SPECS } from "../cars3d/builders.js";
 import { buildStockShowCar } from "../cars3d/show-models/coachwork.js";
@@ -359,6 +359,9 @@ export function mountResprayStage(root, {vehicle, modelId, color, finish = insta
     built.group.position.set(-center.x * scale, Math.max(0, -bounds.min.y * scale) + .065, -center.z * scale);
     turnRadius = Math.hypot(size.x, size.z) * scale / 2;
     turntable.add(built.group);
+    if(next.waitingForArt)void waitForVinylArt(next.pendingVinyl).then(ready=>{
+      if(ready&&!dead&&built===next){replaceCar(shade);draw();}
+    });
     shadow.scale.set(Math.max(size.x * scale, 1) * .61, Math.max(size.z * scale, 1) * .56, 1);
   }
   function draw() {

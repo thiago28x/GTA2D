@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { hasTerrainGrade, landHeight } from "../shared/island-math.js";
+import { HEIGHT_EDIT_CELL, hasTerrainGrade, landHeight } from "../shared/island-math.js";
 
 function footingBounds(part) {
   const geometry = part.geometry;
@@ -111,13 +111,33 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
   const attr = flat.attributes.position, index = flat.index;
   const pos = [], uv = [], colors=[], normals = [], indices = [], verts = new Map();
   const tint=new THREE.Color();
+  // The sculpt grid is sparse. On a flat base only cells adjacent to a
+  // positive edit can be nonzero; skip string keys and coastline queries
+  // everywhere else. Build this index per mesh build, never cache across
+  // mutable editor brush/undo operations.
+  const terrain = map?.terrain;
+  let raisedCells = null;
+  if (terrain?.polygon && !terrain.elevationZones?.length && !terrain.flattenZones?.length) {
+    raisedCells = new Map();
+    for (const [key, value] of Object.entries(terrain.heightEdits ?? {})) {
+      if (value <= 0) continue;
+      const [ix, iz] = key.split(",").map(Number);
+      for (const x of [ix - 1, ix]) {
+        if (!raisedCells.has(x)) raisedCells.set(x, new Set());
+        raisedCells.get(x).add(iz - 1);
+        raisedCells.get(x).add(iz);
+      }
+    }
+  }
+  const mayBeRaised = (x, z) => !raisedCells || raisedCells.get(Math.floor(x / HEIGHT_EDIT_CELL))?.has(Math.floor(z / HEIGHT_EDIT_CELL)) === true;
+  const heightAt = (x,z) => mayBeRaised(x,z) ? landHeight(x,z,map) : 0;
   function vertex([x,z]) {
     // Shared midpoints must share vertices/normals across the old faces.
     const key = x.toFixed(5)+","+z.toFixed(5);
     if (verts.has(key)) return verts.get(key);
     const i = pos.length/3;
     verts.set(key,i);
-    const y = landHeight(x,z,map);
+    const y = heightAt(x,z);
     pos.push(x,y,z);
     uv.push(x/7,z/7);
     if(material.vertexColors){
@@ -134,8 +154,8 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
       colors.push(tint.r,tint.g,tint.b);
     }
     if (brushPreview) return i;
-    const dx = (landHeight(x+.18,z,map)-landHeight(x-.18,z,map))/.36;
-    const dz = (landHeight(x,z+.18,map)-landHeight(x,z-.18,map))/.36;
+    const dx = (heightAt(x+.18,z)-heightAt(x-.18,z))/.36;
+    const dz = (heightAt(x,z+.18)-heightAt(x,z-.18))/.36;
     const len = Math.hypot(dx,1,dz);
     normals.push(-dx/len,1/len,-dz/len);
     return i;
@@ -148,7 +168,7 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
   function gradeY(x,z) {
     const key = x.toFixed(5)+","+z.toFixed(5);
     if (mids.has(key)) return mids.get(key);
-    const y = landHeight(x,z,map);
+    const y = heightAt(x,z);
     mids.set(key,y);
     return y;
   }
@@ -166,10 +186,14 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
     let edge;
     if (depth < 20) {
       if (largest > maxEdgeSq) edge = largest === ab ? [a,b,c] : largest === bc ? [b,c,a] : [c,a,b];
-      else if (fineGrade) edge = [
-        gradeEdge(a,b,ab) && [a,b,c,ab], gradeEdge(b,c,bc) && [b,c,a,bc],
-        gradeEdge(c,a,ca) && [c,a,b,ca],
-      ].filter(Boolean).sort((left,right) => right[3] - left[3])[0];
+      else if (fineGrade) {
+        // Same stable priority as the old filter/sort, without allocating
+        // short arrays and sorting for every flat terrain triangle.
+        let best = -1;
+        if (gradeEdge(a,b,ab)) { edge = [a,b,c]; best = ab; }
+        if (gradeEdge(b,c,bc) && bc > best) { edge = [b,c,a]; best = bc; }
+        if (gradeEdge(c,a,ca) && ca > best) edge = [c,a,b];
+      }
     }
     if (edge) {
       const [u,v,w] = edge;

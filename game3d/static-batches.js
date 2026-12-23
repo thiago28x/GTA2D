@@ -58,9 +58,15 @@ function mergeMeshes(root, meshes, owned, vertexPaint) {
     matrix.multiplyMatrices(inverse, mesh.matrixWorld);
     normalMatrix.getNormalMatrix(matrix);
     for (let i = 0; i < position.count; i++) {
-      v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(positions, (base + i) * 3);
-      v.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix).toArray(normals, (base + i) * 3);
-      if (colors) mesh.material.color.toArray(colors, (base + i) * 3);
+      const out = (base + i) * 3;
+      v.fromBufferAttribute(position, i).applyMatrix4(matrix);
+      positions[out] = v.x; positions[out + 1] = v.y; positions[out + 2] = v.z;
+      v.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix);
+      normals[out] = v.x; normals[out + 1] = v.y; normals[out + 2] = v.z;
+      if (colors) {
+        const c = mesh.material.color;
+        colors[out] = c.r; colors[out + 1] = c.g; colors[out + 2] = c.b;
+      }
       uvs[(base + i) * 2] = uv.getX(i);
       uvs[(base + i) * 2 + 1] = uv.getY(i);
     }

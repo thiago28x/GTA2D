@@ -154,7 +154,7 @@ function paintWorkshopPattern(ctx,kind,{name,width,length}) {
   ctx.restore();
 }
 // Transparent image vinyls, authored facing the nose (canvas right).
-// Preloaded once; a car previewed before its art lands is rebuilt on arrival.
+// Loaded only when a car uses the artwork; previews rebuild on arrival.
 // Hood gets matching slashes only; the artwork itself stays on the doors.
 const IMAGE_VINYLS={
   "itasha-ember":{src:new URL("./itasha-ember-vinyl.webp",import.meta.url).href,
@@ -174,13 +174,26 @@ const IMAGE_VINYLS={
     side:[[8,34,72,"#2e7fb8"],[14,27,66,"#5db9e8"],[22,20,54,"#bfe6f7"],[34,13,38,"#ffffff"]]},
 };
 const imageVinylWaiters=new Set();
-for(const entry of Object.values(IMAGE_VINYLS)){
+export async function waitForVinylArt(kind){
+  const entry=IMAGE_VINYLS[kind];
+  if(!entry)return true;
+  const pending=[];
   for(const [key,src] of [["image",entry.src],["hoodImage",entry.hoodSrc]]){
     if(!src)continue;
-    entry[key]=new Image();entry[key+"Ready"]=false;
-    entry[key].onload=()=>{entry[key+"Ready"]=true;for(const fn of imageVinylWaiters)fn();};
-    entry[key].src=src;
+    if(!entry[key]){
+      const img=entry[key]=new Image();entry[key+"Ready"]=false;
+      entry[key+"Promise"]=new Promise(resolve=>{
+        img.onload=()=>{
+          entry[key+"Ready"]=true;resolve(true);
+          for(const fn of imageVinylWaiters)fn();
+        };
+        img.onerror=()=>resolve(false);
+      });
+      img.src=src;
+    }
+    pending.push(entry[key+"Promise"]);
   }
+  return (await Promise.all(pending)).every(Boolean);
 }
 function paintImageVinyl(ctx,kind,{name}) {
   const entry=IMAGE_VINYLS[kind];
@@ -326,6 +339,7 @@ const ORBIT_VIEWS = {
 
 function buildCustomModel(car,setup,onRoad=false){
     const caminbro=car.id==="elCamino", o=setup.options;
+    void waitForVinylArt(o.vinyl);
     const p=caminbro?{paint:car.color,accent:car.stripeColor,rim:"#c9d3dc"}:PROFILES[car.id];
     const paint=o.paint==="custom"?setup.baseColor:partColor("paint",o.paint,car.livePaint??p.paint);
     const accent=o.accent==="custom"?setup.accentColor:partColor("accent",o.accent,p.accent);
