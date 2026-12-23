@@ -104,7 +104,9 @@ function batchGroup(root, boundaries, spatial = false, owned = null, {
     return styleKeys.get(material);
   };
   function visit(obj) {
-    if (boundaries.has(obj) || !obj.visible || obj.renderOrder !== 0) return;
+    // Terrain cells share the complete cap vertex/index buffers with
+    // distinct draw ranges. Never bake those full attributes per cell.
+    if (boundaries.has(obj) || obj.userData.terrainChunk || !obj.visible || obj.renderOrder !== 0) return;
     if (!obj.isMesh) {
       for (const child of obj.children) visit(child);
       return;

@@ -98,3 +98,24 @@ These are CPU-only microbenchmarks, not real frame/GPU/server performance. The i
 ## Phase 10 — stationary remote vehicle mesh correction (fixed)
 
 The snapshot interpolator could update a parked/coasting/wrecked vehicle's heading or crushed/repaired body shape without ever calling its visual transform, because the frame loop only recognized translation, altitude, fall or bounce changes. The visual condition now compares XZ and yaw with the **last actually rendered mesh**, so sub-threshold interpolation cannot accumulate invisible drift, and recognizes body crush/repair state. A truly unchanged parked vehicle keeps the existing cheap path. Local prediction, network state and physics remain unchanged. Two draw-free tests with WorldVehiclesManager and real Three groups: parked/coasting/wrecked yaw, crush/restore, accumulated sub-threshold interpolation and no local-player duplication (22 assertions).
+
+## Phase 11 — exact shared-buffer terrain frustum prototype (opt-in only)
+
+User's remembered ~3.3m triangles concern describes a broader scene than the main land cap: the actual VP1 cap here is 70,035 triangles and Rust Harbor 79,634. Added a **local offline debug-only** option `?offline=1&debug=1&terrainChunks=1`. Default gameplay and production rendering do NOT enable it until real GPU/manual profiling. Eligible opaque indexed large caps (>=30k triangles) can be split by 96m centroid cells. Each whole original triangle remains unchanged in winding and vertex attributes; the one reordered typed index BufferAttribute and all position/normal/UV/color attributes are shared by source and cells. Cells use disjoint draw ranges and conservative bounds of actual vertices. No vertex/triangle simplification, extra full-size GPU buffers or texture/material changes. Static batching explicitly excludes cells to avoid copying complete shared attributes. Overview switches back to the original cap's single draw (same shared index), editor mode unchanged.
+
+Two deterministic partition tests + two actual island lifecycle/option tests passed (295,103 assertions): exact triangle multiset/winding, index/draw-range partition, per-vertex bounds, shared attribute object identity, shadow flags, unchanged unsupported variants, static batch exemption, frustum submission, explicit opt-in, overview fallback and once-per-geometry disposal. Actual generated-map offline benchmark independently compares every original triangle tuple in its cell's original order and every vertex's sphere inclusion. Persistent unique geometry buffer bytes unchanged (VP1 1.48MiB, Rust Harbor 2.15MiB); temporary permutation index size equals original index size.
+
+`node scripts/benchmark-terrain-chunks.mjs`: 12 configured 18° drive camera poses per map, native color far=500m, normal far=84m. 96m selected for lower useful draw overhead than 64m; 128m reduces draws further but submits more triangles. CPU sphere-frustum census (not actual GPU results):
+
+| Map/cell | Color mean triangles / draws | Normal mean triangles / draws | CPU partition time |
+| --- | ---: | ---: | ---: |
+| VP1 no chunks | 70,035 / 1 | 70,035 / 1 | — |
+| VP1 64m | 33,763 / 13.1 | 21,089 / 7.4 | 21.73ms |
+| VP1 96m (opt-in) | 39,458 / 6.8 | 28,604 / 4.4 | 28.76ms |
+| VP1 128m | 41,565 / 5.3 | 32,208 / 3.6 | 21.70ms |
+| Rust no chunks | 79,634 / 1 | 79,634 / 1 | — |
+| Rust 64m | 34,619 / 22.9 | 18,459 / 10.2 | 27.69ms |
+| Rust 96m (opt-in) | 39,556 / 13.7 | 27,133 / 7.3 | 27.56ms |
+| Rust 128m | 46,592 / 9.8 | 33,982 / 5.6 | 31.49ms |
+
+Some horizon-facing color poses see almost the full cap and would pay additional draw calls. Overview chunk totals equal the original; actual integration renders just the original cap in overview. Land caps receive but don't cast shadows, and the native sign pass is unaffected. This is why it remains an opt-in prototype, not a claim of FPS gains or an unconditional production change.

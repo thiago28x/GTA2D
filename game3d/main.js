@@ -580,7 +580,10 @@ if (settingsTitleEl) settingsTitleEl.textContent = mapName;
 setLoadProgress(42, "Building ${name}...", { name: activeRegion.name });
 await nextFrame();
 performance.mark("tv:terrain-start");
-const island = buildIslandTerrain(regionMap);
+const island = buildIslandTerrain(regionMap, null, {
+  gameplayTerrainChunks: isLocalhost && urlParams.get("debug") === "1" &&
+    urlParams.get("offline") === "1" && urlParams.get("terrainChunks") === "1",
+});
 performance.mark("tv:terrain-ready");
 island.water.setCoastalHazeMask(true);
 renderer.scene.add(island.group);
@@ -5897,6 +5900,7 @@ function tick(now) {
   travisCinematics?.update(now, missionState);
   if (drawDistance.advanceHaze(dt)) applyDrawDistance(drawDistance.preset);
   renderer.setCoastalHaze(drawDistance.hazeDistance);
+  island.setTerrainRenderOverview(renderer.mode === "overview");
   drawDistance.update(renderer.target.x, renderer.target.z, {
     isOverview: renderer.mode === "overview",
     vehicles: worldVehicles.list,

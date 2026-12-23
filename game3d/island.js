@@ -1,3 +1,4 @@
+import { buildGameplayTerrainChunks } from "./terrain-render-chunks.js";
 import { addWaterContacts } from "../buildings3d/water-contact.js";
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
 import { buildIslandWalkways } from "./island-walkways.js";
@@ -810,7 +811,9 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
-export function buildIslandTerrain(map = null, roadFootprints = null, { editorTerrainChunks = false } = {}) {
+export function buildIslandTerrain(map = null, roadFootprints = null, {
+  editorTerrainChunks = false, gameplayTerrainChunks = false,
+} = {}) {
   const root = new THREE.Group();
   root.name = "IslandTerrain";
 
@@ -950,13 +953,21 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   let northPts = [];
   let southPts = [];
-  let gradedCap, gradedChunks, originalGrass, isletGroup, isletGradedCap;
+  let gradedCap, gradedChunks, originalGrass, isletGroup, isletGradedCap, isletGradedChunks;
+  const runtimeChunks = gameplayTerrainChunks && !editorTerrainChunks;
+  let terrainOverview = false;
+  function applyTerrainRenderVisibility(cap, chunks) {
+    if (chunks) {
+      cap.visible = terrainOverview;
+      chunks.visible = !terrainOverview;
+    }
+  }
   let landGroup = new THREE.Group();
   landGroup.name = "IslandLandGroup";
   root.add(landGroup);
 
   function buildLandMeshes(activeMap, brushPreview = false) {
-    gradedCap = gradedChunks = originalGrass = isletGroup = isletGradedCap = null;
+    gradedCap = gradedChunks = originalGrass = isletGroup = isletGradedCap = isletGradedChunks = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";
     const activeHalfLen = getIslandHalfLen(activeMap);
@@ -1083,6 +1094,11 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
         }
       }
       grp.add(gradedCap);
+      if (runtimeChunks && !brushPreview) {
+        gradedChunks = buildGameplayTerrainChunks(gradedCap);
+        if (gradedChunks) grp.add(gradedChunks);
+        applyTerrainRenderVisibility(gradedCap, gradedChunks);
+      }
     }
     const islandMesh = new THREE.Mesh(islandGeo, graded ? wallMaterial : [surface, wallMaterial]);
     islandMesh.position.y = 0.0;
@@ -1120,9 +1136,16 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
         isletGeo.setIndex(walls);
         isletGradedCap = buildGradedCap(isletShapes, activeMap, surface, brushPreview);
         if (grassCuts && !brushPreview) {
-          isletGradedCap.geometry = cutGrassGeometry(isletGradedCap.geometry, grassCuts);
+          const uncut = isletGradedCap.geometry;
+          isletGradedCap.geometry = cutGrassGeometry(uncut, grassCuts);
+          uncut.dispose();
         }
         isletGroup.add(isletGradedCap);
+        if (runtimeChunks && !brushPreview) {
+          isletGradedChunks = buildGameplayTerrainChunks(isletGradedCap);
+          if (isletGradedChunks) isletGroup.add(isletGradedChunks);
+          applyTerrainRenderVisibility(isletGradedCap, isletGradedChunks);
+        }
       }
       const isletMesh = new THREE.Mesh(isletGeo, graded ? wallMaterial : [surface, wallMaterial]);
       isletMesh.position.y = 0.0;
@@ -1283,6 +1306,10 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   // Brush edits affect only the grass surface. Reuse the unpainted terrain
   // so restoring a stroke also restores its original triangles exactly.
   function updateGrassCuts(nextMap) {
+    if (runtimeChunks) {
+      rebuildTerrain(nextMap);
+      return;
+    }
     const { grassCuts } = nextMap.terrain;
     if (!originalGrass || (!grassCuts && !hasTerrainGrade(nextMap))) {
       rebuildTerrain(nextMap);
@@ -1307,24 +1334,29 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     if (originalGrass && originalGrass !== gradedCap.geometry) {
       updateGradedCapHeights(originalGrass, nextMap, bounds);
     }
-    if (isletGradedCap) {
-      updateGradedCapHeights(isletGradedCap.geometry, nextMap, bounds);
-    }
-    if (updated && gradedChunks) {
+    const isletUpdated = isletGradedCap && updateGradedCapHeights(isletGradedCap.geometry, nextMap, bounds);
+    if (updated) refreshChunkBounds(gradedChunks,bounds);
+    if (isletUpdated) refreshChunkBounds(isletGradedChunks,bounds);
+  }
+
+  function refreshChunkBounds(chunks, bounds) {
+    if (chunks) {
       const point = new THREE.Vector3();
       const pad = 4;
-      for (const chunk of gradedChunks.children) {
+      for (const chunk of chunks.children) {
         const cb = chunk.geometry.boundingBox;
         if (bounds && cb && (cb.max.x < bounds.minX - pad || cb.min.x > bounds.maxX + pad ||
             cb.max.z < bounds.minZ - pad || cb.min.z > bounds.maxZ + pad)) continue;
         const index = chunk.geometry.index;
         const pos = chunk.geometry.attributes.position;
         const nextBox = new THREE.Box3();
-        for (let i = 0; i < index.count; i++) {
+        const { start, count } = chunk.geometry.drawRange;
+        for (let i = start; i < Math.min(index.count, start + count); i++) {
           nextBox.expandByPoint(point.fromBufferAttribute(pos, index.getX(i)));
         }
         chunk.geometry.boundingBox = nextBox;
         chunk.geometry.boundingSphere = nextBox.getBoundingSphere(new THREE.Sphere());
+        if (chunk.userData.terrainChunk) chunk.geometry.boundingSphere.radius += 1e-6;
       }
     }
   }
@@ -1377,6 +1409,12 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     rebuildTerrain,
     updateGrassCuts,
     updateTerrainHeights,
+    setTerrainRenderOverview(overview) {
+      if (!runtimeChunks || terrainOverview === overview) return;
+      terrainOverview = overview;
+      applyTerrainRenderVisibility(gradedCap, gradedChunks);
+      applyTerrainRenderVisibility(isletGradedCap, isletGradedChunks);
+    },
     setTerrainChunksVisible(visible) {
       if (!editorTerrainChunks || !gradedCap) return;
       if (visible && !gradedChunks) {
