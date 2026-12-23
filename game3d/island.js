@@ -465,7 +465,7 @@ function addBridgeJoint(group, joint, mats) {
  * Builds the complete road network + crosswalks + road-side utility poles from map.roads.paths
  * (or auto-seeded legacy roads).
  */
-export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints, {indexPavement=true,reuseDrapeSamples,drapeHeightAt=landHeight}={}) {
+export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints, {indexPavement=true,reuseDrapeSamples,drapeHeightAt=landHeight,editorPreview=false}={}) {
   footprints?.clear();
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
@@ -632,7 +632,8 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     roadGroup.removeFromParent();
     poleGroup.removeFromParent();
   }
-  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters, dispose };
+  const editorRoadSource = editorPreview ? {map,sampledRoads,layouts,bridges} : null;
+  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters, dispose, editorRoadSource };
 }
 
 /**
@@ -1172,7 +1173,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   // =========================================================
   const poleColliders = [];
   const cullables = [];
-  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt});
+  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt,editorPreview:editorTerrainChunks});
   let { roadGroup, poleGroup } = roadLayers;
   root.add(roadGroup);
   root.add(poleGroup);
@@ -1186,7 +1187,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
         cullables.splice(i, 1);
       }
     }
-    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt});
+    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt,editorPreview:editorTerrainChunks});
     ({ roadGroup, poleGroup } = roadLayers);
     root.add(roadGroup);
     root.add(poleGroup);
@@ -1365,6 +1366,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
       if (isletGroup) isletGroup.visible = visible;
     },
     get roadGroup() { return roadGroup; },
+    get editorRoadSource() { return roadLayers.editorRoadSource; },
     get walkways() { return walkways; },
     get poleGroup() { return poleGroup; },
     rebuildRoads,
