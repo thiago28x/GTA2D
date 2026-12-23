@@ -614,14 +614,19 @@ export const pgAccountMethods = {
   },
 
   async setBan(id, banned, reason = null) {
-    const rows = await this.sql`
-      UPDATE players SET banned = ${banned}, ban_reason = ${banned ? reason : null},
-        banned_at = ${banned ? new Date() : null}, updated_at = NOW()
-      WHERE id = ${id} RETURNING id
-    `;
-    if (!rows.length) return false;
-    if (banned) await this.revokeSessions(id);
-    return true;
+    return this.sql.begin(async tx=>{
+      const rows = await tx`
+        UPDATE players SET banned = ${banned}, ban_reason = ${banned ? reason : null},
+          banned_at = ${banned ? new Date() : null}, updated_at = NOW()
+        WHERE id = ${id} RETURNING id
+      `;
+      if (!rows.length) return false;
+      if (banned) {
+        await tx`UPDATE auth_sessions SET revoked_at=NOW() WHERE player_id=${id} AND revoked_at IS NULL`;
+        await tx`UPDATE waifu_requests SET status='failed' WHERE player_id=${id} AND status='pending'`;
+      }
+      return true;
+    });
   },
 
   async completeSetup(id, { playerMesh, username, spawn }) {
