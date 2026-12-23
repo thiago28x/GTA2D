@@ -1355,6 +1355,7 @@ import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } fro
 import { canReuseModel, refreshPaintedFoliage } from "./game3d/editor-history.js";
 import { EditorRevisions } from "./game3d/editor-revisions.js";
 import { EditorRecordIndex, screenRectProjector } from "./game3d/editor-record-index.js";
+import { EditorGrades, captureEditorPose, applyEditorAxisPose, restoreEditorPose } from "./game3d/editor-grades.js";
 import { createEditorDraftStore, editorMapAlias } from "./game3d/editor-drafts.js";
 import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
 import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
@@ -1593,6 +1594,7 @@ let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
 const records = new EditorRecordIndex(); // id -> record and lazily indexed direct associations
+const editorGrades = new EditorGrades();
 const defaultOrder = [];          // creation-order list for legacy default-XXXX import
 const defaultObjects = new Map(); // id -> original Object3D (for clones)
 let addedSeq = 0;
@@ -2121,6 +2123,7 @@ function resolveDefaultRecord(entryId) {
 }
 
 function applyState(state, changes = null, { forceRebuild = false } = {}) {
+  editorGrades.invalidate();
   showBuildingMenu(false);
   fenceEditor.reset();
   // History already contains normalized snapshots. Imports and map switches
@@ -2356,6 +2359,7 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   const state = serializeState();
   const revision = revisions.prepare(state, terrainStroke);
   if (!revision) return;
+  editorGrades.invalidate();
   lastObjectProxyMask = null;
   view.requestShadowUpdate();
   pedPreview.invalidate();
@@ -2709,6 +2713,7 @@ function previewModelScale(percent) {
     copy.obj.scale.copy(copy.scale).multiplyScalar(ratio);
     // Keep ground and placement transforms serializable during a preview.
     copy.obj.userData.modelScale = copy.modelScale * ratio;
+    editorGrades.mark(records.get(copy.obj.userData.editorId));
   }
   $("modelScalePercent").value = String(percent);
   $("modelScaleApply").disabled = edit.scale === edit.start;
@@ -2730,6 +2735,7 @@ function closeModelScale(force = false) {
   for (const copy of edit.copies) {
     copy.obj.scale.copy(copy.scale);
     copy.obj.userData.modelScale = copy.modelScale;
+    editorGrades.mark(records.get(copy.obj.userData.editorId));
   }
   updateSelectionBounds();
   refreshInspectorValues();
@@ -2876,6 +2882,7 @@ function refreshPads(rec) {
 }
 
 function rebuildGround(state) {
+  editorGrades.invalidate();
   fenceEditor.reset();
   const ground = resolveMapGround(state);
   const reuse = ground && ground === siteGround;
@@ -3703,6 +3710,7 @@ function syncTransformInputs(force = false) {
 }
 function refreshInspectorValues(force = false, moving = false) {
   const recs = selectedRecords();
+  for (const rec of recs) editorGrades.mark(rec);
   if (moving) {
     // Keep physical pads current. Rebuild warnings, shoreline validation and
     // form controls once the gesture has an authored final pose.
@@ -7029,7 +7037,7 @@ canvas.addEventListener("pointerdown", (e) => {
       mode: "gizmo", pointerId: e.pointerId, axis: gizmoAxis, center, anchor, moved: false,
       startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, anchor, GIZMO_AXIS_DIR[gizmoAxis]),
       startAngle: gizmoAxis === "rot" ? gizmoRingAngle(e, anchor) : null,
-      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
+      starts: selectedRecords().map(captureEditorPose),
     };
     canvas.style.cursor = "grabbing";
     return;
@@ -7051,7 +7059,7 @@ canvas.addEventListener("pointerdown", (e) => {
     drag = {
       mode: "move", pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false,
       startGround: p, primaryId: rec.id,
-      starts: selectedRecords().map((r) => ({ rec: r, pos: r.obj.position.clone(), rotY: r.obj.rotation.y })),
+      starts: selectedRecords().map(captureEditorPose),
     };
   } else if (!e.shiftKey) clearSelection();
 }, { capture: true });
@@ -7083,9 +7091,9 @@ function cancelEditorDrag(pointerId) {
   if (d && (pointerId == null || pointerId === d.pointerId)) {
     drag = null;
     if (d.mode === "move" || d.mode === "gizmo") {
-      for (const { rec, pos, rotY } of d.starts) {
-        rec.obj.position.copy(pos);
-        rec.obj.rotation.y = rotY;
+      for (const pose of d.starts) {
+        restoreEditorPose(pose);
+        editorGrades.mark(pose.rec);
       }
       refreshInspectorValues();
     }
@@ -7193,9 +7201,7 @@ function applyEditorPointerMove(e) {
       if (primaryStart && parseFloat($("selSnap").value) > 0) {
         delta = snapValue(primaryStart[drag.axis] + delta) - primaryStart[drag.axis];
       }
-      for (const s of drag.starts) {
-        s.rec.obj.position.copy(s.pos).addScaledVector(dir, delta);
-      }
+      for (const pose of drag.starts) applyEditorAxisPose(pose, dir, delta);
       if (delta) drag.moved = true;
     }
     refreshInspectorValues(false, true);
@@ -9346,38 +9352,16 @@ function frame(now, dt) {
   const brushNow = performance.now();
   flushZoneBrushOverlay(brushNow);
   const brushInMotion = Boolean(!drag && (stroke || foliageStroke || beachPropStroke || zoneStroke || brushNow < brushPreviewUntil));
-  const terrainIsGraded = hasTerrainGrade(currentTerrain);
   if (!roadEditor.draggingNode && !terrainEditor.dragging &&
-      (!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
-      (needsRender || camChanged || pendingPads.size)) {
-    const map = editorHeightMap();
-    for (const rec of records.values()) {
-      const obj = rec.obj, {x,z} = obj.position;
-      const surface = assetByType.get(rec.assetType)?.surface;
-      const useRoadSurface = rec.category === "car" || surface === "road";
-      if (surface === "water") continue;
-      if (!useRoadSurface && !terrainIsGraded && !obj.userData.editorGrade) continue;
-      if (!useRoadSurface && rec.source === "default" && !obj.userData.modelScale && !obj.userData.fitFoundation) continue;
-      if (obj.userData.gradeX === x && obj.userData.gradeZ === z && obj._gradeTerrain === currentTerrain && obj._gradeRoads === currentRoads &&
-          obj._gradeSamplingMap === map && obj.userData.gradeFoundation === rec.foundation &&
-          obj.userData.gradeYaw === obj.rotation.y && obj.userData.gradeScale === obj.scale.x) continue;
-      const owner = rec.foundation === "flatten" ? (siteGround || derivedGround)?.getOwner(rec.id) : null;
-      const grade = useRoadSurface ? surfaceHeight(x, z, map) : rec.foundation === "flatten"
-        ? owner?.foundationHeight ?? fitHouseFoundation(obj,map)
-        : fitHouseFoundation(obj,map);
-      obj.userData.gradeYaw = obj.rotation.y;
-      obj.userData.gradeScale = obj.scale.x;
-      obj.userData.gradeFoundation = rec.foundation;
-      const prevGrade = obj.userData.editorGrade ?? 0;
-      obj.position.y += grade - prevGrade;
-      obj.userData.editorGrade = grade;
-      obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain; obj._gradeRoads = currentRoads;
-      obj._gradeSamplingMap = map;
-      if (Math.abs(grade - prevGrade) > 1e-4) {
+      (!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size)) {
+    editorGrades.sync(records, editorHeightMap(), {
+      assets: assetByType,
+      ground: siteGround || derivedGround,
+      onMoved: rec => {
         lastObjectProxyMask = null;
         if (rec.pads?.length) pendingPads.add(rec);
-      }
-    }
+      },
+    });
   }
   const moving = Boolean(brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
     (isCameraDrag() && now < dragPreviewUntil) || now < wheelPreviewUntil);

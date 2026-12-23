@@ -2,6 +2,9 @@
 // parents. The index stores membership, not cached visibility or transforms.
 export class EditorRecordIndex extends Map {
   #relationIndex = null;
+  #version = 0;
+
+  get version() { return this.#version; }
 
   constructor(entries) {
     super();
@@ -9,18 +12,19 @@ export class EditorRecordIndex extends Map {
   }
 
   set(id, record) {
-    if (this.get(id) !== record) this.#relationIndex = null;
+    if (this.get(id) !== record) { this.#relationIndex = null; this.#version++; }
     return super.set(id, record);
   }
 
   delete(id) {
     const removed = super.delete(id);
-    if (removed) this.#relationIndex = null;
+    if (removed) { this.#relationIndex = null; this.#version++; }
     return removed;
   }
 
   clear() {
     this.#relationIndex = null;
+    this.#version++;
     return super.clear();
   }
 

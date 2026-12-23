@@ -48,3 +48,9 @@ Reference authored CPU rebuilds for one coastline edit: Vice Key 1,812 → 11.6 
 ## 8. Dragging and selecting lots/groups
 
 Whole-lot and implicit child selection now use an ordered record index. Selecting 300 objects no longer runs 300 full passes over a 2,232-record island for each selection refresh, and record additions, replacements and relationship edits invalidate the index. Deleted records are checked live. A 2,232-candidate marquee fixture reads the canvas rectangle once instead of 4,464 times; it reads dimensions once, keeps inclusive screen/clip boundaries, and updates only its DOM rectangle until a real selection changes. No changes to selected vehicle/lot membership, hidden-original picking, or saved IDs.
+
+## 9. Targeted terrain fitting and slope-safe gizmos
+
+Object grading now has an explicit editor queue. Camera-only frames with the same island, record membership and transforms do not scan the whole record map. Moving a selected object, changing model scale, or applying a replacement/terrain/road/lot edit schedules the required exact grade reconciliation using the existing surface/foundation math. The fixture inspected 2,232 records on first build, zero across 60 unchanged frames, and one for a one-record edit.
+
+A horizontal gizmo now preserves an object's current terrain grade while changing its horizontal position. Previously each axis sample replaced the Y coordinate with the drag's initial Y, while grade updates applied only the delta from the previous sample; several moves uphill could leave an object sunken. Cancelling a move also restores the *original* grade along with the authored pose, rather than reinterpreting old Y with the last live grade. Sloped multi-sample placement, exact cancellation, membership/terrain invalidations, and region-safe sculpt scheduling passed focused tests.
