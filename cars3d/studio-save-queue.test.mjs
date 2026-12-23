@@ -30,3 +30,9 @@ test("retry after failed confirmation is sent; confirmed duplicate skipped; expl
   assert((await queue.enqueue("a",payload,null,{force:true})).ok);assert.equal(calls,3);
   queue.forget("a");assert((await queue.enqueue("a",payload)).ok);assert.equal(calls,4);
 });
+test("ambiguous newer failure invalidates previous confirmed signature, so explicit revert is written",async()=>{
+  let calls=0,fail=false;
+  const queue=createStudioSaveQueue(async()=>{calls++;if(fail)throw Error("response lost");return {ok:true};});
+  await queue.enqueue("a",{weight:1});fail=true;await queue.enqueue("a",{weight:2});fail=false;
+  assert((await queue.enqueue("a",{weight:1})).ok);assert.equal(calls,3);
+});
