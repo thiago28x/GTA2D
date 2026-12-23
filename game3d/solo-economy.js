@@ -6,13 +6,13 @@ import { recordEconomyStats } from "../shared/player-stats.js";
 import { sessionHousing } from "../shared/session-housing.js";
 import { COLLECTIBLE_MILESTONES, COLLECTIBLE_REWARD } from "../shared/pickups.js";
 // Each offline session or building preview owns its own wallet and ledger.
-export function soloEconomy(startingMoney = 500) {
+export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=()=>{}} = {}) {
   let money = startingMoney;
   const ledger = new Set(), inventory = new Map(), flags=new Set();
   const store={
     ...memoryVehicleMethods,
     housingPlaytest:true,
-    players:new Map([["solo",{stats:{},get money(){return money;},set money(value){money=value;}}]]),
+    players:new Map([["solo",{stats:{},playerMesh,get money(){return money;},set money(value){money=value;}}]]),
     ledger:new Map(),
     async getResprayReceipt(_playerId,key){return this.ledger.get(key)?.meta??null;},
     sessionHousing:sessionHousing({getMoney:()=>money,
@@ -21,9 +21,14 @@ export function soloEconomy(startingMoney = 500) {
       onDeed:(id,deed)=>{if(!store.playerGarages.has(id))store.playerGarages.set(id,new Set());store.playerGarages.get(id).add(deed.garageId);},
     }),
     loadOrCreatePlayer: async ({id,username,spawn}) => ({
-      id,username,...spawn,money,
+      id,username,...spawn,money,playerMesh:store.players.get("solo").playerMesh,
       crime:{points:store.players.get("solo").crimePoints??0,counters:store.players.get("solo").crimeCounters??{}},
     }),
+    async setPlayerMesh(playerId, look) {
+      if (playerId !== "solo") throw Error("Unknown solo player");
+      this.players.get("solo").playerMesh=look;
+      onPlayerMesh(look);
+    },
     async saveCrimeStats(playerId,snapshot){return commitSessionCrimeStats(this,playerId,snapshot);},
     getInventory: async () => [...inventory].map(([itemId,quantity]) => ({itemId,quantity})),
     getPlayerFlags:async(_id,prefix="")=>[...flags].filter(key=>key.startsWith(prefix)),
@@ -64,6 +69,7 @@ export function soloEconomy(startingMoney = 500) {
         this.ledger.set(idempotencyKey,{playerId,reason,itemId,deltaMoney,deltaQty,meta:preparedMeta.value});
       }
       money = nextMoney;
+      if(playerMesh) await this.setPlayerMesh(playerId,playerMesh);
       recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0,
         finesPaid:reason==="police_fine"&&deltaMoney<0?-deltaMoney:0});
       return {ok:true,idempotentReplay:false,money,...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),

@@ -718,6 +718,7 @@ export class GameRoom {
         visitId: player.interior?.visitId,
         cast: player.interior?.cast,
         ...(player.interior?.property ? {property:player.interior.property} : {}),
+        ...(player.interior?.propertyAccess ? {propertyAccess:player.interior.propertyAccess} : {}),
         doorId: player.interior?.doorId ?? null,
         label: player.interior ? INTERIOR_TYPES[player.interior.type].label : null,
         x: round2(player.x),
@@ -924,6 +925,7 @@ export class GameRoom {
     try {
       player.sendFn(encodeMessage({
         ...result, type:S2C.INTERIOR_RESULT, action:message.action, visitId:visit?.visitId,
+        ...(typeof message.txId === "string" && message.txId.length <= 64 ? {txId:message.txId} : {}),
         money:player.money, hp:player.law.hp, armor:player.armor,
         ...(result.code === "TOO_FAR" ? {position:visit.position} : {}),
       }));

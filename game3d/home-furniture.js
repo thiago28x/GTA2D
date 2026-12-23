@@ -314,6 +314,46 @@ export function buildHomeFurniture(type,b,p) {
       C(-w*.26,h+.073,d*.06,.054,.146,.066,accent);
       C(-w*.26,h+.152,d*.06,.036,.032,.056,ivory);
       break;
+    case "wardrobe": {
+      // Closed louvered hardwood doors, shallow plinth, brass pulls and
+      // a contrasting full-height mirror inset. One catalog recipe.
+      feet(.055,.11,w,d,.075);
+      B(0,h*.51,0,w*.97,h*.94,d*.94,woodDark);
+      B(0,h*.974,0,w,.07,d,wood);
+      B(0,.14,0,w*.97,.08,d*.96,wood);
+      for(const side of [-1,1]){
+        const x=side*w*.247, dw=w*.478;
+        B(x,h*.54,d*.47,dw,h*.82,.046,woodLight);
+        B(x,h*.54,d*.496,dw*.83,h*.72,.018,wood);
+        if(side<0){
+          for(let i=0;i<12;i++)
+            B(x,h*(.35+i*.041),d*.511,dw*.75,.035,.024,woodLight,{rotX:-.25});
+          B(x,h*.225,d*.506,dw*.72,h*.115,.014,woodDark);
+        }else{
+          B(x,h*.56,d*.51,dw*.71,h*.61,.023,woodDark);
+          B(x,h*.56,d*.527,dw*.61,h*.57,.012,0x859797);
+          B(x,h*.759,d*.535,dw*.57,.034,.009,0xb8c7c3);
+        }
+        B(side*w*.056,h*.50,d*.53,.032,.12,.038,brass);
+      }
+      break;
+    }
+    case "storageShelf": {
+      // Household storage with space for future collectible display slots.
+      // Keep upper shelf open instead of pre-filling it with fake loot.
+      for(const side of [-1,1]) for(const front of [-1,1])
+        B(side*w*.456,h*.5,front*d*.44,.045,h,.045,woodDark);
+      for(const level of [.1,.39,.68,.97])
+        B(0,level*h,0,w,.055,d,woodLight);
+      for(const side of [-1,1]){
+        B(side*w*.24,h*.208,0,w*.40,h*.20,d*.80,side<0?0xad8f66:0x8d9f93);
+        B(side*w*.24,h*.317,0,w*.43,.046,d*.84,side<0?0xd8c49c:0xa6b9ac);
+        B(side*w*.24,h*.23,d*.405,w*.18,.073,.011,ivory);
+      }
+      B(-w*.24,h*.45,0,w*.37,.08,d*.69,textile);
+      B(-w*.22,h*.51,-d*.02,w*.35,.045,d*.62,cream);
+      break;
+    }
     case "artwork": {
       const depth=Math.max(d,.036);
       B(0,h*.50,0,w,h,depth,woodDark);
