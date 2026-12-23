@@ -439,6 +439,20 @@
     .setting input[readonly] { color: var(--muted); background: #10141f; }
     .setting small { color: var(--muted); font-weight: 400; line-height: 1.45; }
 
+    /* ---------- changelog ---------- */
+    #changelog-list { display: flex; flex-direction: column; gap: 10px; max-width: 920px; }
+    .changelog-entry {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel-2);
+    }
+    .changelog-entry.current { border-color: var(--accent); }
+    .changelog-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 5px; }
+    .changelog-version { font: 800 16px ui-monospace, "SF Mono", Consolas, monospace; color: var(--accent); }
+    .changelog-date { color: var(--muted); font: 600 12.5px ui-monospace, "SF Mono", Consolas, monospace; }
+    .changelog-entry p { margin: 0; color: var(--text); }
+
     @media (max-width: 900px) {
       body { padding: 0 14px 36px; }
       .panel { padding: 14px; }
@@ -486,6 +500,7 @@
     <button class="tab" id="funnel-tab" role="tab" aria-controls="funnel-panel" aria-selected="false">Funnel</button>
     <button class="tab" id="islands-tab" role="tab" aria-controls="islands-panel" aria-selected="false">Islands</button>
     <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
+    <button class="tab" id="changelog-tab" role="tab" aria-controls="changelog-panel" aria-selected="false">Changelog</button>
   </nav>
   <section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
     <div class="users-tools">
@@ -667,6 +682,12 @@
       <label class="setting">WS<input id="setting-ws" readonly><small>Game WebSocket endpoint</small></label>
     </div>
     <button id="save-settings" class="btn-primary" type="button" disabled>Save settings</button> <span id="settings-edit-status" role="status"></span>
+  </section>
+  <section class="panel" id="changelog-panel" role="tabpanel" aria-labelledby="changelog-tab" hidden>
+    <h2>Changelog</h2>
+    <p class="panel-desc">What shipped in each production version, newest first. The version this
+      server is running is marked <b>current</b>.</p>
+    <div id="changelog-list"></div>
   </section>
   </main>
   <script type="module" src="admin.js"></script>
