@@ -275,3 +275,29 @@ Both actual PostgreSQL and memory passed, as did the existing feature HTTP
 suite: 3 tests / 552 assertions. Offset pagination is deliberately simple;
 new concurrent posts/votes can reorder the board between separate requests,
 so the UI reloads the relevant list after a mutation.
+
+### Phase 25: Serialized feature and comment votes
+
+Confirmed in a disposable two-pool PostgreSQL repro: concurrent same-user
+toggles could both observe no previous vote, then race INSERT; one valid
+comment vote returned null (or both feature toggles left a single vote).
+A second deterministic bug: DELETE of an existing comment vote did not
+verify the comment belonged to the URL's feature, so a wrong-parent request
+removed a legitimate vote and returned another feature.
+
+All PostgreSQL feature mutations now lock the parent row, comment votes
+then verify/lock the correctly scoped comment, and each toggle executes
+DELETE-or-INSERT as one transaction. Parent changes (new comment, status
+timestamp) and its returned shape are read in that same transaction;
+the actual serialized write time is used for updated/comment dates rather
+than the earlier waiting transaction's start time. Deletes naturally acquire
+the same parent row lock. No global process mutex, migration, historical
+update or moderation policy change. Memory behavior and response shapes
+are unchanged; independent features can proceed independently.
+
+Tests reproduced both pre-fix errors against real disposable PostgreSQL.
+After the fix, 12 concurrent same-account feature/comment toggle pairs,
+both initial vote states, different users, different feature IDs, wrong
+parent, concurrent comment/status/vote, and delete/vote all passed in two
+independent PostgreSQL pools and Memory. Combined feature route/pagination/
+vote tests: 5 passed, 634 assertions. No live data or charges.
