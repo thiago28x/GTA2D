@@ -98,3 +98,23 @@ Camera projection, view presets and saved-pose validation now live in their own 
 Only editor-owned locked island geometry (terrain, roads, poles, walkways and their replacement meshes) freezes its fixed local matrices. Editable buildings/cars, ocean and every ordinary gameplay scene stay dynamic. Rebuilding scenery initializes the new transforms at the authored pose; changing planter density invalidates the editor mask cache and applies the same exact matrix initialization to replacement plants. Debug rollback: append `?editorLiveMatrices=1` to the map editor URL (or `&editorLiveMatrices=1` if parameters already exist).
 
 The actual authored scene CPU benchmark verified every locked world matrix unchanged and confirmed a real editable object's motion still updates. Median Three matrix-update work per simulated frame: Vice Key 7.54 → 6.17 ms, Rust Harbor 10.06 → 6.13 ms, Mangrove Bay .539 → .491 ms. One-time fixture freeze costs were ~11/16/1ms respectively. Run `node scripts/benchmark-editor-fast-proxies.mjs`. No GPU/device FPS claim.
+
+## 18. Terrain and model resources have explicit owners
+
+Coalesced sculpt updates send only the exact changed position/normal ranges when the estimated saved bytes justify the additional upload calls. Pending ranges stay covered until Three acknowledges an actual upload; first allocation and large/fragmented ranges still upload in full. Bounds retain exact boxes and spheres. Across 120 representative authored neighborhoods, requested position/normal bytes were Vice Key 102 → 26.6 MB and Rust Harbor 170 → 3.97 MB. This is requested CPU-to-GPU data, not measured GPU timing. Disable the optional upload path with `?editorFullTerrainUpload=1` while comparing.
+
+The editor retires explicitly owned procedural geometry, materials, textures and adopted mesh batches after the last source/clone/preview is gone. Cached or untracked shared art isn't freed by guessing. In the actual authored Vice Key repeated-world fixture, 135 tracked sources retired 2,238 additional non-batch private resources and 422 textures once, along with 821 owned batch resources; unused initial buffers were dropped before drawing. The 12 focused resource/terrain tests had 10,072 assertions. Layer visual masks don't contaminate logical bounds used for planting and placement.
+
+## 19. Interrupted editing is explicit
+
+Lamp and pole drags keep the visible marker attached, cache one live endpoint, and apply the exact last pointer coordinate only after a real move. Roadside planters can show independently from road mesh detail outside a live road edit. Fence/path and transform gestures belong to their initiating pointer; an unrelated touch cannot clear a mouse stroke, and a delayed event cannot cancel a recaptured pointer. Losing a gesture rolls back temporary transforms while previously accepted paint becomes one normal undo entry. No partial edit is carried across islands.
+
+## 20. Conflicting map writes cannot erase newer work
+
+Both local server paths return a revision of the exact file bytes used for the loaded map. The editor sends this revision for each ordered write; if another tab or a prior external edit changed the file, a guarded write returns a conflict without modifying it. Old programmatic flows and the explicit corrupt-source repair path remain compatible. Protected direct-local restrictions still apply. A local recovery slot keeps the losing tab's last accepted draft independently of the winning tab's normal autosave cleanup. Reload shows the newer disk version and offers Restore Draft; restoring or revising this conflict draft never auto-applies it. Review and use explicit Save File. Export JSON before closing when persistent storage is unavailable. An unrelated process writing concurrently without using this server does not participate in the authoring protocol.
+
+Local fixtures exercised genuine normal and legacy HTTP writes with two clients, own queued writes, delayed map read/generation, external changes, corrupt recovery, and local route boundaries. Recovery tests also proved separate draft cleanup and explicit confirmation after reload.
+
+## 21. Measure what your own editor actually does
+
+Open the local map editor with `?editorPerf=1` to enable a temporary panel for real callback intervals, CPU update/draw, and actual Three renderer draw and triangle counters, including per-pass counts. It is opt-in, network-free, and isn't imported for ordinary editor or gameplay. Hidden and on-demand-idle durations are not labeled slow active FPS. See the [manual Fast/Detail capture](editor-performance-diagnostics.md).
