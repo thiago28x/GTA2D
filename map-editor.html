@@ -1407,6 +1407,7 @@ import { REGIONS, REGIONS_BY_ID } from "./shared/regions.js";
 import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
+import { zoneLabelAnchors, rebuildZoneMeshes } from "./game3d/editor-zone-overlay.js";
 import { computeRoadPlots, plotCorners, findNearestRoadFrame, computeDrivewayExtension } from "./game3d/road-plots.js";
 import { getVehicleSpec, pickWeightedVehicle, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
@@ -1652,8 +1653,8 @@ function rebuildBaseWorld(mapConfig) {
   baseBuildingRecipes.clear();
   for (const { id, recipe } of getViceKeyLots(normalized)) baseBuildingRecipes.set(id, recipe);
   currentZones = normalizeZones(normalized.zones) || emptyZones();
-  rebuildZoneOverlay();
   currentTerrain = structuredClone(normalized.terrain);
+  rebuildZoneOverlay();
   padLand = padTerrain(normalized);
   currentRoads = structuredClone(normalized.roads);
   heightSampling.invalidate();
@@ -5633,38 +5634,6 @@ const zoneLabelAim = new THREE.Vector3();
 let zoneLabelsDirty = true;
 let zoneLabels = [];
 
-function zoneLabelAnchors(zones) {
-  const cell = zones.cell || 8;
-  const pending = new Map(Object.entries({...zones.cells, ...zones.protected}));
-  const anchors = [];
-  for (const [key, id] of pending) {
-    pending.delete(key);
-    const spec = ZONE_BY_ID[id];
-    if (!spec) continue;
-    // Cardinal neighbors form a single district; touching corners do not.
-    const region = [key.split(",").map(Number)];
-    let sumX = 0, sumZ = 0;
-    for (let i = 0; i < region.length; i++) {
-      const [x, z] = region[i];
-      sumX += x; sumZ += z;
-      for (const [nx, nz] of [[x - 1, z], [x + 1, z], [x, z - 1], [x, z + 1]]) {
-        const next = nx + "," + nz;
-        if (pending.get(next) !== id) continue;
-        pending.delete(next);
-        region.push([nx, nz]);
-      }
-    }
-    const centerX = sumX / region.length, centerZ = sumZ / region.length;
-    let best = region[0], distance = Infinity;
-    for (const point of region) {
-      const d = (point[0] - centerX) ** 2 + (point[1] - centerZ) ** 2;
-      if (d < distance) { best = point; distance = d; }
-    }
-    // A centroid can sit outside a concave district; anchor on a real cell.
-    anchors.push({ x: (best[0] + .5) * cell, z: (best[1] + .5) * cell, spec });
-  }
-  return anchors;
-}
 
 function updateZoneLabels() {
   if (zoneLabelLayer.hidden) return;
@@ -5694,40 +5663,9 @@ function updateZoneLabels() {
 }
 
 function rebuildZoneOverlay() {
-  while (zoneOverlay.children.length) {
-    const child=zoneOverlay.children[0];
-    child.geometry.dispose();child.material.dispose();zoneOverlay.remove(child);
-  }
-  const cell=currentZones.cell||8,byZone=new Map(),map={terrain:currentTerrain};
-  for(const [key,id] of Object.entries({...currentZones.cells,...currentZones.protected})){
-    if(!ZONE_BY_ID[id])continue;
-    if(!byZone.has(id))byZone.set(id,[]);
-    byZone.get(id).push(key);
-  }
-  for(const [id,keys] of byZone){
-    const spec=ZONE_BY_ID[id],pos=[],indices=[];
-    for(const key of keys){
-      const [cx,cz]=key.split(",").map(Number);
-      const margin=spec.mode==="reserved"?.22:.025;
-      const x0=cx*cell+margin,z0=cz*cell+margin,x1=(cx+1)*cell-margin,z1=(cz+1)*cell-margin;
-      const steps=hasTerrainGrade(currentTerrain)
-        ? Math.ceil(cell/2.4) : 1;
-      for(let l=0;l<steps;l++)for(let m=0;m<steps;m++){
-        const x=x0+(x1-x0)*l/steps,X=x0+(x1-x0)*(l+1)/steps;
-        const z=z0+(z1-z0)*m/steps,Z=z0+(z1-z0)*(m+1)/steps;
-        const base=pos.length/3;
-        for(const [a,b] of [[x,z],[x,Z],[X,z],[X,Z]])pos.push(a,landHeight(a,b,map)+.165,b);
-        indices.push(base,base+1,base+2,base+2,base+1,base+3);
-      }
-    }
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.setIndex(indices);
-    const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:spec.color,transparent:true,
-      opacity:spec.mode==="reserved"?.27:.47,depthWrite:false}));
-    mesh.renderOrder=900;zoneOverlay.add(mesh);
-  }
-  zoneOverlay.visible=editorMode === "zones" && $("chkZoneOverlay")?.checked!==false;
-  zoneLabelLayer.hidden = !zoneOverlay.visible;
+  const visible=editorMode === "zones" && $("chkZoneOverlay")?.checked!==false;
+  rebuildZoneMeshes(zoneOverlay,currentZones,currentTerrain,{visible});
+  zoneLabelLayer.hidden = !visible;
   zoneLabelsDirty = true;
   needsRender = true;
   const shown=zoneCellCount(currentZones),protectedCount=protectedCellCount(currentZones);
@@ -6355,8 +6293,9 @@ function setEditorMode(mode) {
   $("roadToolPanel").hidden = !isRoads;
   $("terrainToolPanel").hidden = !isTerrain;
   $("zoneToolPanel").hidden = !isZones;
+  if (isZones) $("chkZoneOverlay").checked = true;
   rebuildZoneOverlay();
-  if (isZones) { $("chkZoneOverlay").checked = true; rebuildZoneOverlay(); refreshZoneUI(); }
+  if (isZones) refreshZoneUI();
   $("assetPaletteWrap").hidden = !isObjects;
   $("foliageToolPanel").hidden = !isFoliage;
   $("terrainShapeWrap").hidden = !isTerrain;

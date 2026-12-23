@@ -250,3 +250,18 @@ Three focused real-Three tests (3,171 assertions): two copies of every house pal
 The ordinary vehicle body compressed to .45 scale for crush, while HD/customized closeups copied only suspension position and rotation. That made the vehicle visually uncrush when swapping to detailed LOD. Store each closeup model's original body Y scale and derive its Y scale from the same vehicle crush state every update; repairs restore original body scale, no cumulative multiply, no model detail/handling/physics changes. Existing suspension/wheels/doors unchanged.
 
 Focus real-Three lifecycle fixture: five tests / 57 assertions, including stock and customized HD, crushed at entry, repeated frames, repair, remove and rebuild LOD. No browser.
+
+## Phase 22 — isolate and defer editor zoning overlay, exact grid sample reuse (fixed)
+
+The >9,300-line editor embedded district label anchoring and zoning geometry sampling. Moved these independent routines into `game3d/editor-zone-overlay.js` (68 old inline lines removed, editor retains UI event wiring). A hidden zoning overlay previously generated every mesh and sampled terrain during ordinary map loading; entering zone mode could rebuild twice. Hidden overlay now releases its old transient geometry and allocates/samples nothing; one rebuild on entry. Also corrected island-change ordering: old code called rebuild before replacing currentTerrain, so the new island's zone overlay could be placed on the previous island's coast/grade while active.
+
+For visible zoning meshes, compute the grade subdivision count once and sample each grid corner once per cell during the synchronous build, then emit the original duplicate vertex/index order with identical height/color/opacity/material and render order. No persistent cache against mutable editor terrain; every rebuild samples fresh current terrain. Protected overrides and connected-district anchors unchanged.
+
+Two focused real-Three tests / 887 assertions: protected/diagonal label anchors, exact cell corner sample count, disposal exactly once, hidden no samples/meshes, fresh height samples when terrain changes. Actual original/extracted overlay index and vertex bytes equal for all three maps in three rounds. `node scripts/benchmark-editor-zone-overlay.mjs`, local CPU medians:
+| Region | Triangles exact | Height calls old / new | Visible build old / new | Hidden build |
+| --- | ---: | ---: | ---: | ---: |
+| VP1 | 29,088 | 58,176 / 22,725 | 334.29 / 161.45ms | .012ms |
+| Rust Harbor | 197,984 | 395,968 / 154,675 | 519.44 / 246.65ms | .067ms |
+| Mangrove Bay | 818 | 1,636 / 1,636 | 1.99 / .62ms | .004ms |
+
+These are isolated editor overlay costs, not browser startup or game FPS. No authored map changes. Module and script syntax/diff checks passed.
