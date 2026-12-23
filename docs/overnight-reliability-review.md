@@ -251,3 +251,8 @@ a transform rather than changing layout width every frame.
 
 - `map-label-layout.js` preserves the same slot, bounding box, pin and hit order. Reuses ring perimeter offsets, checks only the relevant X range for pin overlap in dense views, avoids per-candidate objects and remembers stable system-font widths in the overlay. A screen-grid prototype was rejected because its allocations cost more than the original loop.
 - Exact reference parity on 128 seeded layouts at desktop, narrow and mobile dimensions, plus cell/boundary cases (2 checks / 131 assertions). Synthetic CPU-only 120-pass medians at 24 / 70 / 130 / 220 visible pins: 2.26 → 1.48 ms, 29.84 → 12.48 ms, 249.27 → 113.19 ms, 401.54 → 177.35 ms. This is label packing with fixture text widths, not browser rendering, GPU or FPS. `bun scripts/benchmark-map-labels.mjs`.
+
+### 18. Keep the map pins on the rendered camera frame
+
+- Fullscreen pins now draw from the same frame as the actual overview camera. Opening the overlay no longer projects first against the prior camera, and it no longer has a separate rAF drawing over a throttled or unchanged WebGL view. Closing clears stale hit targets and releases a drag; unavailable Canvas2D leaves the 3D game frame running.
+- 6 focused map checks / 457 assertions for current-frame projection, selection, close/capture cleanup, pin ownership and exact label placements. No browser test.

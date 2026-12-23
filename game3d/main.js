@@ -5315,6 +5315,9 @@ function tick(now) {
     } else {
       renderer.render();
     }
+    // The markers must project the very same overview pose just drawn.
+    // Do not run a second rAF while this world frame is throttled or hidden.
+    if (islandMap.open) islandMap.draw(now);
     fpsFrameCount++;
   }
   if (!skipDraw && spawnSettledAt && !renderedAfterSpawn && !interiorTransition.pending) {

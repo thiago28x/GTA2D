@@ -52,7 +52,6 @@ export class IslandMap {
     this._labelWidths = new Map();
     this.open = false;
     this._drag = null;
-    this._raf = 0;
 
     const root = document.createElement("div");
     root.id = "islandMapOverlay";
@@ -102,7 +101,6 @@ export class IslandMap {
         else this.filters.delete(kind);
         filter.setAttribute("aria-pressed", String(enabled));
         filter.style.opacity = enabled ? "" : "0.55";
-        this.draw();
       });
     }
 
@@ -182,7 +180,6 @@ export class IslandMap {
 
   selectWaypoint(pin) {
     this.onWaypoint(pin && { x: pin.x, z: pin.z, name: pin.name });
-    this.draw();
   }
 
   hitPin(x, y) {
@@ -203,22 +200,19 @@ export class IslandMap {
     this.open = open;
     this.root.hidden = !open;
     document.body.classList.toggle("island-map-open", open);
-    if (open) {
-      const loop = () => {
-        if (!this.open) return;
-        this.draw();
-        this._raf = requestAnimationFrame(loop);
-      };
-      loop();
-    } else {
-      cancelAnimationFrame(this._raf);
+    if (!open) {
+      const drag = this._drag;
       this._drag = null;
+      if (drag && this.canvas.hasPointerCapture?.(drag.id)) this.canvas.releasePointerCapture(drag.id);
+      this._hits.length = 0;
       this.canvas.style.cursor = "grab";
     }
     this.onToggle(open);
   }
 
-  draw() {
+  // The gameplay frame owns both the world image and these projected pins.
+  draw(now = performance.now()) {
+    if (!this.open || !this.ctx) return;
     const { canvas, ctx } = this;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = window.innerWidth, H = window.innerHeight;
@@ -246,7 +240,7 @@ export class IslandMap {
 
     if (player) {
       const [px, py] = this.project(player.x, player.z);
-      const pulse = 1 + Math.sin(performance.now() / 280) * 0.18;
+      const pulse = 1 + Math.sin(now / 280) * 0.18;
       ctx.save();
       ctx.translate(px, py);
       // Pulsing halo so the player pops out of the plate clutter.
