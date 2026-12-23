@@ -27,6 +27,11 @@ const crab = (name, color, variant) => find(name, "beach", "🦀", {
   inventory: stack(10), uses: list("collect"), spawn: spawn(["beach"], 3),
 });
 
+const critter = (name, model, worldSpawn, color, options = {}) => find(name, "wildlife", model === "frog" ? "🐸" : "🦎", {
+  group: model, subtype: model, model, worldSpawn, color, inventory: stack(10), uses: list("collect"),
+  spawn: spawn([worldSpawn], 3), ...options,
+});
+
 const fruit = (name, icon, options = {}) => find(name, "fruit", icon, {
   subtype: "treeFruit", treeKind: "leafy", inventory: stack(10), sellTo: list("diner", "fruitStand"),
   favorites: list("foodie"), uses: list("eat", "cook", "gift", "sell"),
@@ -54,6 +59,10 @@ export const COLLECTING_ITEMS = Object.freeze({
   "crab-blue": crab(labels("Blue Crab", "Caranguejo azul", "Cangrejo azul", "Granchio blu"), "#3199e4", "blue"),
   "crab-yellow": crab(labels("Yellow Crab", "Caranguejo amarelo", "Cangrejo amarillo", "Granchio giallo"), "#f5c52e", "yellow"),
   "crab-red": crab(labels("Red Crab", "Caranguejo vermelho", "Cangrejo rojo", "Granchio rosso"), "#e64a35", "red"),
+  "frog-green": critter(labels("Green Tree Frog", "Perereca-verde", "Rana arborícola verde", "Raganella verde"), "frog", "wetland", "#75bc43"),
+  "frog-marsh": critter(labels("Marsh Frog", "Rã-do-brejo", "Rana de pantano", "Rana di palude"), "frog", "wetland", "#9c9251", { accent: "#c6b86f" }),
+  "lizard-green": critter(labels("Green Anole", "Anolis-verde", "Anolis verde", "Anolide verde"), "lizard", "grove", "#6eae36"),
+  "lizard-blue-tail": critter(labels("Blue-tailed Lizard", "Lagarto-de-cauda-azul", "Lagarto de cola azul", "Lucertola dalla coda blu"), "lizard", "grove", "#987447", { accent: "#3d8dda" }),
   seaGlass: find(labels("Sea Glass", "Vidro do mar", "Vidrio marino", "Vetro di mare"), "beach", "💎", {
     sellTo: list("outfitters"), favorites: list("daydreamer"), uses: list("gift", "sell", "display"),
     spawn: spawn(["beach", "islet"], 3),

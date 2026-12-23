@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const api = "/api/items-lab";
 const esc = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
-const categories = { pantry:"Pantry", fruit:"Fruits", beach:"Beach finds", salvage:"Auto salvage", treasure:"Treasures", clothing:"Clothing" };
+const categories = { pantry:"Pantry", fruit:"Fruits", beach:"Beach finds", wildlife:"Small wildlife", salvage:"Auto salvage", treasure:"Treasures", clothing:"Clothing" };
 const names = {
   baitShop:"Bait & Tackle", honeyStand:"Honey Stand", fruitStand:"Fruit Stand", outfitters:"Outfitters",
   garage:"Garage District", diner:"Diner", mechanic:"Mechanic", collector:"Collector",

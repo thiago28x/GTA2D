@@ -1,8 +1,8 @@
 import { PLAYER_MODE, S2C, encodeMessage } from "./protocol.js";
 
 export async function handleCollectingClaim(room, player, id) {
-  const beach = id.startsWith("beach:");
-  const pickupType = beach ? "collecting" : "fruit";
+  const worldFind = id.startsWith("beach:") || id.startsWith("wildfind:");
+  const pickupType = worldFind ? "collecting" : "fruit";
   const send = data => { try { player?.sendFn(encodeMessage(data)); } catch {} };
   const reply = result => {
     send({ type: S2C.PICKUP_RESULT, pickupType, pickupId: id, ...result });
@@ -13,7 +13,7 @@ export async function handleCollectingClaim(room, player, id) {
       player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
     return reply({ ok: false, code: "UNAVAILABLE" });
   }
-  const drops = beach ? room.beachFinds : room.combat.fruitTrees.drops;
+  const drops = worldFind ? room.beachFinds : room.combat.fruitTrees.drops;
   const drop = drops.reserve(id, player, room.combat.time);
   if (!drop) return reply({ ok: false, code: "UNAVAILABLE" });
   let granted = false;
@@ -21,7 +21,7 @@ export async function handleCollectingClaim(room, player, id) {
     // The same unique ID is used by every contender. A lost DB response cannot
     // create a second grant: another player's replay is rejected by the ledger.
     const tx = await room.store.applyEconomyTx({ playerId: player.id, idempotencyKey: id,
-      itemId: drop.itemId, deltaQty: 1, reason: beach ? "pickup_collecting" : "pickup_fruit" });
+      itemId: drop.itemId, deltaQty: 1, reason: worldFind ? "pickup_collecting" : "pickup_fruit" });
     if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED" });
     granted = true;
     drops.finish(drop, true);

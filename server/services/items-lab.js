@@ -7,6 +7,7 @@ export const REGIONS = Object.freeze([
   Object.freeze({ id: "beach", label: "Vice Key Beaches", limit: 3 }),
   Object.freeze({ id: "islet", label: "Small Islands", limit: 2 }),
   Object.freeze({ id: "grove", label: "Town Groves", limit: 1 }),
+  Object.freeze({ id: "wetland", label: "Wetlands", limit: 2 }),
   Object.freeze({ id: "garage", label: "Garage District", limit: 1 }),
 ]);
 export const STORAGE_TIERS = Object.freeze({ none: 0, trailer: 8, house: 20, estate: 40 });

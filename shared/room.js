@@ -39,7 +39,8 @@ import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { playerLoadout } from "./weapons.js";
 import { handlePickupClaim } from "./room-pickups.js";
-import { createBeachCollectibles } from "./beach-collectibles.js";
+import { createWorldCollectibles } from "./beach-collectibles.js";
+import { wildlifeFindHabitats } from "./wildlife-find-habitats.js";
 import { bagStackSize } from "./collecting-bag.js";
 import {
   deriveCollectibles,
@@ -177,7 +178,7 @@ export class GameRoom {
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.police = new Police(this);
-    this.beachFinds = createBeachCollectibles(this.police.people.beachFindRoutes ?? []);
+    this.beachFinds = createWorldCollectibles(this.police.people.beachFindRoutes ?? [], wildlifeFindHabitats(this.map, this.colliders));
     this.companions = createRoomCompanions(this);
     if (this.missions && this.docksidePlaytest?.workshop) {
       const escort = createRoomMissionEscort(this);

@@ -1,6 +1,6 @@
 import { COLLECTING_ITEMS } from "./collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
-import { beachCrabMotion } from "./beach-crab-motion.js";
+import { worldFindMotion } from "./world-find-motion.js";
 
 export const BEACH_ROTATION_MS = 60_000;
 export const BEACH_REFILL_RETRY_MS = 3_000;
@@ -10,7 +10,8 @@ export const BEACH_DRAW_RADIUS = 12;
 // between server ticks and delivery, including in a moving vehicle.
 export const BEACH_PROTECTION_RADIUS = 30;
 
-const beachItemIds = Object.keys(COLLECTING_ITEMS).filter(id => COLLECTING_ITEMS[id].worldSpawn === "beach");
+const idsFor = habitat => Object.keys(COLLECTING_ITEMS).filter(id => COLLECTING_ITEMS[id].worldSpawn === habitat);
+export const WILDLIFE_FIND_LIMITS = Object.freeze({ wetland: 16, grove: 20 });
 
 // Choose a few points on every usable beach before filling longer shores.
 export function beachFindSlots(routes) {
@@ -46,22 +47,56 @@ function laneFor({ route, index }) {
 }
 
 export function createBeachCollectibles(routes, random = Math.random) {
-  const slots = beachFindSlots(routes).map(points => points.map(candidate => ({ ...candidate, path: laneFor(candidate) })));
+  const slots = beachFindSlots(routes).map(points => points.map(candidate => laneFor(candidate)));
+  return createRotatingFinds(slots, "beach", MAX_BEACH_FINDS, random);
+}
+
+export function createWorldCollectibles(routes, habitats, random = Math.random) {
+  const beach = createBeachCollectibles(routes,random);
+  const wildlife = Object.entries(WILDLIFE_FIND_LIMITS).map(([habitat,limit]) =>
+    createRotatingFinds(habitats[habitat]??[],habitat,limit,random));
+  const registries = [beach,...wildlife];
+  return {
+    advance(now,players=[]) {
+      if(!registries.some(registry=>registry.due(now)))return false;
+      const observers=[...players];
+      let changed=false;
+      for(const registry of registries) if(registry.advance(now,observers)) changed=true;
+      return changed;
+    },
+    snapshot:()=>registries.flatMap(registry=>registry.snapshot()),
+    reserve(id,player,now) {
+      for(const registry of registries){
+        const drop=registry.reserve(id,player,now);
+        if(drop)return drop;
+      }
+      return null;
+    },
+    finish(drop,granted) {
+      for(const registry of registries) if(registry.owns(drop)) {registry.finish(drop,granted);break;}
+    },
+  };
+}
+
+// One bounded rotation/pickup implementation for every small world find.
+function createRotatingFinds(slots, habitat, limit, random) {
+  const itemIds=idsFor(habitat);
   let nextWave = 0, nextCheck = 0, wave = 0, desired = [], colorOffset = 0;
   const stock = new Map();
   const filled = new Set();
 
+  const due=now=>slots.length>0 && itemIds.length>0 && (now>=nextCheck || now>=nextWave);
   function advance(now, players = []) {
-    if (!slots.length || (now < nextCheck && now < nextWave)) return false;
+    if (!due(now)) return false;
     nextCheck = now + BEACH_REFILL_RETRY_MS;
     if (now >= nextWave) {
       wave++;
       nextWave = now + BEACH_ROTATION_MS;
       filled.clear();
-      const count = Math.min(slots.length, MAX_BEACH_FINDS);
+      const count = Math.min(slots.length, limit);
       const offset = ((wave - 1) * count) % slots.length;
       desired = Array.from({ length: count }, (_, i) => (i + offset) % slots.length);
-      colorOffset = Math.floor(random() * beachItemIds.length);
+      colorOffset = Math.floor(random() * itemIds.length);
     }
     const observers = [...players].filter(p => !p.interior && Number.isFinite(p.x) && Number.isFinite(p.z));
     const protectedByPlayer = point => observers.some(p =>
@@ -76,16 +111,16 @@ export function createBeachCollectibles(routes, random = Math.random) {
     }
     const occupied = new Set([...stock.values()].map(drop => drop.slot));
     for (const slot of desired) {
-      if (stock.size >= MAX_BEACH_FINDS) break;
+      if (stock.size >= limit) break;
       if (occupied.has(slot) || filled.has(slot)) continue;
-      const safe = slots[slot].filter(candidate => !protectedByPlayer(candidate.path[0]));
+      const safe = slots[slot].filter(path => !protectedByPlayer(path[0]));
       if (!safe.length) continue; // Player lingering? Retry, don't force it.
-      const candidate = safe[Math.min(safe.length - 1, Math.floor(random() * safe.length))];
-      const point = candidate.path[0];
-      const drop = { id: "beach:" + crypto.randomUUID(), slot, wave,
-        itemId: beachItemIds[(slot + colorOffset + wave) % beachItemIds.length],
+      const path = safe[Math.min(safe.length - 1, Math.floor(random() * safe.length))];
+      const point = path[0];
+      const drop = { id: (habitat==="beach"?"beach:":"wildfind:") + crypto.randomUUID(), slot, wave,
+        itemId: itemIds[(slot + colorOffset + wave) % itemIds.length],
         x: point.x, z: point.z, heading: random() * Math.PI * 2,
-        path: candidate.path, speed: .68 + random() * .28, idle: .8 + random() * 1.4, phase: random() * 8 };
+        path, speed: .68 + random() * .28, idle: .8 + random() * 1.4, phase: random() * 8 };
       stock.set(drop.id, drop);
       filled.add(slot);
       changed = true;
@@ -98,15 +133,16 @@ export function createBeachCollectibles(routes, random = Math.random) {
   }
   advance(0);
   return {
-    advance, snapshot,
+    advance, snapshot, due,
     reserve(id, player, now) {
       const drop = stock.get(id);
       if (!drop || drop.pending || !Number.isFinite(player.x) || !Number.isFinite(player.z)) return null;
-      const position = beachCrabMotion(drop, now);
+      const position = worldFindMotion(drop, now);
       if (Math.hypot(player.x - position.x, player.z - position.z) > COLLECTING_PICKUP_RADIUS + 0.35) return null;
       drop.pending = true;
       return drop;
     },
+    owns:drop=>stock.get(drop.id)===drop,
     finish(drop, granted) {
       if (granted) stock.delete(drop.id);
       else drop.pending = false;

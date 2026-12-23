@@ -3,14 +3,15 @@ import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
 
 import { BEACH_DRAW_RADIUS } from "../shared/beach-collectibles.js";
-import { beachCrabMotion } from "../shared/beach-crab-motion.js";
+import { worldFindMotion } from "../shared/world-find-motion.js";
+import { makeFrog, makeLizard } from "./wildlife-find-models.js";
 
 const DRAW_RADIUS = BEACH_DRAW_RADIUS;
 
 // One shared primitive set and palette, no per-crab textures or geometry.
 export function createBeachCollectiblesView(scene, ground) {
   const group = new THREE.Group();
-  group.name = "Beach collectibles";
+  group.name = "Small world collectibles";
   scene.add(group);
   const entries = new Map();
   let clock = 0, clockAt = performance.now();
@@ -31,6 +32,8 @@ export function createBeachCollectiblesView(scene, ground) {
       materials.set(id, {
         main: new THREE.MeshLambertMaterial({ color }),
         legs: new THREE.MeshLambertMaterial({ color: color.clone().multiplyScalar(0.68) }),
+        accent: new THREE.MeshLambertMaterial({ color: COLLECTING_ITEMS[id].accent ?? color.clone().multiplyScalar(1.16) }),
+        belly: new THREE.MeshLambertMaterial({ color: "#d6d39a" }),
       });
     }
     return materials.get(id);
@@ -109,8 +112,14 @@ export function createBeachCollectiblesView(scene, ground) {
     const ids = new Set(items.map(item => item.id));
     for (const id of entries.keys()) if (!ids.has(id)) remove(id);
     for (const item of items) {
-      if (entries.has(item.id) || COLLECTING_ITEMS[item.itemId]?.model !== "crab") continue;
-      const entry = { item, ...makeCrab(item.itemId) };
+      if (entries.has(item.id)) continue;
+      const model=COLLECTING_ITEMS[item.itemId]?.model;
+      const primitives={part,shell,box,dark,palette};
+      const rig=model==="crab"?makeCrab(item.itemId):
+        model==="frog"?makeFrog(primitives,item.itemId):
+        model==="lizard"?makeLizard(primitives,item.itemId):null;
+      if(!rig)continue;
+      const entry = { item, ...rig };
       entry.mesh.visible = false;
       group.add(entry.mesh);
       entries.set(item.id, entry);
@@ -123,7 +132,7 @@ export function createBeachCollectiblesView(scene, ground) {
     const time = roomTime();
     for (const { item } of entries.values()) {
       if ((player.x - item.x)**2 + (player.z - item.z)**2 > (COLLECTING_PICKUP_RADIUS + 2.4)**2) continue;
-      const pose = beachCrabMotion(item, time);
+      const pose = worldFindMotion(item, time);
       const d = Math.hypot(player.x - pose.x, player.z - pose.z);
       if (d <= distance) { closest = { ...item, x: pose.x, z: pose.z }; distance = d; }
     }
@@ -140,11 +149,11 @@ export function createBeachCollectiblesView(scene, ground) {
         mesh.visible = false;
         continue;
       }
-      const pose = beachCrabMotion(item, time);
+      const pose = worldFindMotion(item, time);
       const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
       mesh.visible = distance <= DRAW_RADIUS;
       if (!mesh.visible) continue;
-      animateCrab(entry, pose, time);
+      if (entry.animate) entry.animate(pose,time,ground); else animateCrab(entry, pose, time);
       // At the last metre of the draw radius taper the silhouette instead
       // of snapping a full-sized crab onto the sand.
       mesh.scale.setScalar(THREE.MathUtils.smoothstep(DRAW_RADIUS - distance, 0, 1));
@@ -157,7 +166,7 @@ export function createBeachCollectiblesView(scene, ground) {
     shell.dispose();
     box.dispose();
     dark.dispose();
-    for (const pair of materials.values()) { pair.main.dispose(); pair.legs.dispose(); }
+    for (const pair of materials.values()) for (const material of Object.values(pair)) material.dispose();
     materials.clear();
   }
 

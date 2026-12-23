@@ -8,7 +8,7 @@ const STEP = .65;
 
 // Replay the land mask in reverse paint order. Bounds keep long brush
 // histories cheap, and erase/paving can cut a route through older sand.
-function sandTest(strokes) {
+export function sandTest(strokes) {
   const layers = [];
   for (const stroke of strokes) {
     const { points, surface, blend, erase } = stroke;
@@ -49,7 +49,7 @@ function sandTest(strokes) {
   };
 }
 
-function clearanceTest(map, colliders) {
+export function clearanceTest(map, colliders) {
   const paved = createRoadPavementTest(map);
   const ground = map.objects?.length ? resolveMapGround(map) : null;
   // Open lot masks can extend all the way across public sand. Respect
