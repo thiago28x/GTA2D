@@ -166,3 +166,5 @@ body[data-editor-mode="story"], [data-tone="story"], [data-tone="civic"] { --edi
 #modelScalePanel input { width: 60px; }
 #modelScaleStatus { display: block; margin-top: 6px; color: #b9d0e3; }
 #btnScaleModelOpen[aria-expanded="true"] { color: #94f1f0; border-color: #65dadd; }
+body[data-editor-mode="population"], [data-tone="population"] { --editor-accent:#a4eac7; --editor-mode-accent:#a4eac7; }
+#topbar #btnPeds::before { background:#a4eac7; }

@@ -1,3 +1,5 @@
+import { WildlifeRenderer } from "./wildlife-renderer.js";
+import { isWildlife } from "../shared/population-authoring.js";
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
 import { NpcHeartParticles } from "./npc-heart-particles.js";
 import { NpcAtlasCache } from "./npc-atlas-cache.js";
@@ -112,6 +114,7 @@ export class NpcRenderer {
     this.group.name = "NPCs";
     this.scene.add(this.group);
     this.entries = new Map();
+    this.wildlife = new WildlifeRenderer(this.group,map);
     this._seenIds = new Set();
     this._vehiclesById = new Map();
     this._overboardVehicleIds = new Set();
@@ -141,6 +144,7 @@ export class NpcRenderer {
     // Small cohorts retain the original path. Once a renderer sees a large
     // population, retain its bounded cache across smaller interest windows.
     if (this.autoAtlasCache && !this.atlasCache && npcs.length >= 128) this.atlasCache = new NpcAtlasCache();
+    this.wildlife.sync(npcs);
     const dt = this._lastSyncTime == null ? 0 : Math.min(0.1, Math.max(0, now - this._lastSyncTime));
     this._lastSyncTime = now;
     const openingDoors = this._enteringPassengerDoors;
@@ -164,7 +168,7 @@ export class NpcRenderer {
     }
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
-      if (!npc) continue;
+      if (!npc || isWildlife(npc.presetId)) continue;
       seen.add(npc.id);
       const floor = npc.floorY ?? Math.max(surfaceHeight(npc.x, npc.z, this.map),
         npc.dance ? padHeight(this.map,npc.x,npc.z) : -Infinity);
@@ -317,6 +321,7 @@ export class NpcRenderer {
     this._enteringPassengerDoors.clear();
     for (const entry of this.entries.values()) this._remove(entry);
     this.entries.clear();
+    this.wildlife.clear();
     this.atlasCache?.clearIdle();
     this.heartParticles.clear();
   }

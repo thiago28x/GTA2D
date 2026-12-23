@@ -109,6 +109,7 @@
       <button id="btnModeFoliage" data-icon="tree" data-tone="foliage" title="Place, paint or erase foliage (B opens the mixed tree brush)">Foliage</button>
       <button id="btnModeFences" data-icon="path" data-tone="fences" title="Edit pedestrian paths, fences, hedges and walls">Paths</button>
       <button id="btnModePoles" data-icon="lightbulb" data-tone="poles" title="Add, move or delete utility poles and streetlights">Poles</button>
+      <button id="btnPeds" data-icon="shapes" data-tone="population" aria-pressed="false" aria-controls="pedPanel" title="Author NPCs and wildlife, or preview road pedestrians">Population</button>
       <button id="btnModeStory" data-icon="book-open" data-tone="story" title="Edit mission points and see building names">Story</button>
     </div>
     <label class="check">Map
@@ -161,7 +162,6 @@
     <span class="tb-group"><span class="tb-label" data-tone="roads">Sim</span>
       <button id="btnTraffic" data-icon="road-horizon" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
       <button id="btnVehicleRoster" data-icon="car-profile" type="button" aria-haspopup="dialog" title="List parked, placed, and preview traffic vehicles on this map">Vehicle Roster</button>
-      <button id="btnPeds" data-icon="path" aria-pressed="false" aria-controls="pedPanel" title="Preview walkers and edit civilian density">Pedestrians</button>
       <button id="btnFlow" data-icon="squares-four" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
     <span class="tb-group">
@@ -232,20 +232,52 @@
   </footer>
 </section>
 
-<section id="pedPanel" class="panel" hidden aria-label="Pedestrian simulation">
-  <header><strong>Pedestrian traffic</strong><button id="pedClose" aria-label="Close pedestrian simulation">×</button></header>
-  <output id="pedStats"></output>
-  <label>Spacing (m per civilian) <input type="number" id="pedSpacing" min="12" max="150" /></label>
-  <label>Civilian limit <input type="number" id="pedLimit" min="0" max="500" /></label>
-  <select id="pedRoad" aria-label="Road to adjust"></select>
-  <label>Road density (×) <input type="number" id="pedWeight" min="0" max="4" step="0.25" disabled /></label>
-  <p class="note" id="pedHint"></p>
-  <p class="note">Density settings apply to sidewalks and save with the map. Yellow dots show pedestrians. Cyan lines mark sidewalks. Pink lines follow ocean beaches automatically.</p>
-  <footer>
-    <label><input type="checkbox" id="pedLines" checked /> Routes</label>
-    <select id="pedSpeed" aria-label="Preview speed"><option value="0">Pause</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
-    <button id="pedRestart">Restart</button>
-  </footer>
+<section id="pedPanel" class="panel" hidden aria-label="Population authoring" data-tone="population">
+  <header><div><strong>Population</strong><output id="popCounts"></output></div><button id="pedClose" aria-label="Close population">×</button></header>
+  <div class="pop-tabs" aria-label="Population tools">
+    <button data-pop-tab="road" data-icon="road-horizon">Roads</button><button data-pop-tab="place" data-icon="cube">Place</button><button data-pop-tab="paint" data-icon="squares-four">Paint</button>
+  </div>
+  <div class="pop-card" id="popRoadControls">
+    <h3>Automatic pedestrians</h3>
+    <label>Spacing (m per civilian) <input type="number" id="pedSpacing" min="12" max="150" /></label>
+    <label>Civilian limit <input type="number" id="pedLimit" min="0" max="500" /></label>
+    <label>Road <select id="pedRoad" aria-label="Road to adjust"></select></label>
+    <label>Road density (×) <input type="number" id="pedWeight" min="0" max="4" step="0.25" disabled /></label>
+    <p class="note" id="pedHint"></p>
+    <p class="note">Road and beach spawns are automatic outside painted people zones.</p>
+  </div>
+  <div class="pop-card" id="popStyleFields" hidden>
+    <h3>Actor type</h3>
+    <label>Appearance <select id="popPreset"></select></label>
+    <label>Active hours <select id="popSchedule"><option value="always">Always</option><option value="day">Day</option><option value="night">Night</option></select></label>
+    <label>Behavior <select id="popBehavior"><option value="stand">Stay in place</option><option value="wander">Wander nearby</option></select></label>
+    <label id="popHeadingField">Facing (°) <input id="popHeading" type="number" min="0" max="360" step="15" value="0"></label>
+  </div>
+  <div class="pop-card" id="popPlaceControls" hidden>
+    <h3>Exact placement</h3>
+    <div class="pop-actions"><button id="popNew" class="primary">+ Place actor</button><button id="popSelect">Select</button></div>
+    <select id="popAnchorList" aria-label="Placed actors"></select>
+    <div class="pop-actions"><button id="popMove">Move selected</button><button id="popDelete" class="danger">Delete</button></div>
+    <p class="note" id="popPlaceHint"></p>
+  </div>
+  <div class="pop-card" id="popPaintControls" hidden>
+    <h3>Paint an area</h3>
+    <output id="popPaintLayer"></output>
+    <label>Actors <output id="popCountValue"></output></label><input id="popCount" aria-label="Actors per cell" type="range" min="0" max="4" value="1">
+    <label>Brush <output id="popRadiusValue">16 m</output></label><input id="popRadius" aria-label="Population brush radius" type="range" min="8" max="80" step="4" value="16">
+    <button id="popErase">Erase brush</button>
+    <p class="note">Drag on the map. Shift erases the current layer. 0 people blocks automatic spawns; wildlife never replaces people.</p>
+  </div>
+  <p class="note" id="popBudget"></p>
+  <div class="pop-card population-preview">
+    <h3>Live preview</h3>
+    <output id="pedStats" aria-live="polite"></output>
+    <div class="pop-actions"><button id="pedRun" class="primary">Run preview</button><button id="pedRestart">Restart</button></div>
+    <label>Time <select id="pedTime"><option value="day">Day</option><option value="night">Night</option></select></label>
+    <label>Speed <select id="pedSpeed" aria-label="Preview speed"><option value="0">Pause</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <div class="pop-actions"><label><input type="checkbox" id="pedLines" checked /> Routes</label><label><input type="checkbox" id="popOverlay" checked /> Authored areas</label></div>
+    <p class="note pop-key"><span class="pop-auto">● Automatic</span> <span class="pop-human">● Placed people</span> <span class="pop-animal">● Wildlife</span></p>
+  </div>
 </section>
 
 <aside id="palette" class="panel">
@@ -1039,6 +1071,9 @@ import { applyGlobalModelScale, getGlobalModelScale, npcPropertyForAssetType, PR
 import { authoredBuildingAnchor, buildingAnchor, buildIslandStaticLayout, getAssetApproxSize, getViceKeyLots, recipeSignText } from "./shared/island-layout.js";
 import { canLinkInteriorType, deriveDoors, INTERIOR_TYPES, interiorTypeForAnchor } from "./shared/interiors.js";
 import { RoadEditorController } from "./game3d/editor-roads.js";
+import { resolveNpcCollisions } from "./shared/npc-manager.js";
+import { isWildlife } from "./shared/population-authoring.js";
+import { EditorPopulationAuthoring } from "./game3d/editor-population-authoring.js";
 import { EditorPedestrians } from "./game3d/editor-pedestrians.js";
 import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
@@ -1266,11 +1301,22 @@ const editorRoadFrame = (x, z, options) => heightSampling.roadFrame(currentTerra
 let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
 let currentPedestrians;
+let currentPopulation;
 let currentTraffic;
 const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
   currentPedestrians = settings;
   pushHistory({ refreshGround: false });
 }, () => { requestEditorDraw(); },()=>({regionId:activeMapId,roads:currentRoads,pedestrians:currentPedestrians}));
+const populationEditor = new EditorPopulationAuthoring(view.scene,{
+  read:()=>currentPopulation,write:data=>{currentPopulation=data;},
+  commit:()=>pushHistory({refreshGround:false}),heightMap:editorHeightMap,
+  redraw:()=>requestEditorDraw(),status:setStatus,
+  validateActor:(x,z,preset)=>{
+    const {colliders}=buildIslandStaticLayout({map:serializeState()});
+    const p=resolveNpcCollisions(x,z,colliders,isWildlife(preset) ? .75 : .45);
+    return Math.hypot(p.x-x,p.z-z)<.08;
+  },
+});
 let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
@@ -1799,6 +1845,7 @@ function serializeState() {
       zones: currentZones,
       storyAnchors: currentStoryAnchors,
       pedestrians: currentPedestrians,
+      population: currentPopulation,
       traffic: currentTraffic,
       ...(currentFurniture ? { furniture: currentFurniture } : {}),
       ground: groundSettings,
@@ -1827,6 +1874,8 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
   groundSettings = normalized.ground;
   currentStoryAnchors = normalized.storyAnchors || {};
   currentPedestrians = normalized.pedestrians;
+  currentPopulation = normalized.population;
+  populationEditor.reset();
   currentTraffic = normalized.traffic;
   pedPreview.invalidate();
   traffic.invalidate();
@@ -5853,6 +5902,7 @@ const poleEditor = (() => {
 
 function setEditorMode(mode) {
   cancelEditorDrag();
+  populationEditor.finish();
   if (mode !== "objects") {
     if (parkingManager?.isPlacing) parkingManager.setPlaceMode(false);
     if (quickParkingOwner) cancelQuickParking();
@@ -5936,7 +5986,7 @@ function setEditorMode(mode) {
   $("btnCoast").classList.toggle("active", !brushing);
   refreshSculptResetButton();
   $("right").hidden = brushing;
-  editorMode = ["roads", "terrain", "zones", "story", "foliage", "fences", "poles"].includes(mode) ? mode : "objects";
+  editorMode = ["roads", "terrain", "zones", "story", "foliage", "fences", "poles", "population"].includes(mode) ? mode : "objects";
   const isFences = editorMode === "fences";
   const isPoles = editorMode === "poles";
   const isStory = editorMode === "story";
@@ -5945,7 +5995,10 @@ function setEditorMode(mode) {
   const isRoads = editorMode === "roads";
   const isTerrain = editorMode === "terrain";
   const isZones = editorMode === "zones";
+  const isPopulation = editorMode === "population";
   document.body.dataset.editorMode = editorMode;
+  populationEditor.setActive(isPopulation);
+  pedPreview.setActive(isPopulation);
   setPlacing(null);
   clearSelection();
   roadEditor.setActive(isRoads);
@@ -5957,7 +6010,8 @@ function setEditorMode(mode) {
   $("btnModeFences").classList.toggle("active", isFences);
   $("btnModePoles").classList.toggle("active", isPoles);
   $("btnDuplicate").disabled = isFences || isPoles;
-  $("palette").hidden = isFences;
+  $("palette").hidden = isFences || isPopulation;
+  $("right").hidden = brushing || isPopulation;
   $("poleToolPanel").hidden = !isPoles;
   poleEditor.setActive(isPoles);
   $("btnModeRoads").classList.toggle("active", isRoads);
@@ -5982,7 +6036,9 @@ function setEditorMode(mode) {
   $("terrainInspectorWrap").hidden = !isTerrain;
   fenceEditor.setActive(isFences);
   canvas.classList.toggle("placing", brushing || isZones || isRoads && roadEditor.tool === "draw");
-  if (isFences) {
+  if (isPopulation) {
+    setStatus("Population: choose Roads, Place or Paint. Middle drag pans; right drag orbits.");
+  } else if (isFences) {
     setStatus("Select a fence or pedestrian path, or choose a drawing tool.");
   } else if (isRoads) {
     refreshRoadUI();
@@ -6321,7 +6377,7 @@ canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   if (!editorPointerMayStart(e.pointerId, drag, modelScaleDrag, propDrag, roadEditor.draggingNode,
     terrainEditor.dragging, poleEditor.dragging, fenceEditor.dragging, parkingMove,
-    stroke, foliageStroke, beachPropStroke, zoneStroke)) return;
+    stroke, foliageStroke, beachPropStroke, zoneStroke, populationEditor.stroke)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -6372,6 +6428,12 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
+  if (editorMode === "population") {
+    if(e.button===1){e.preventDefault();drag={mode:"pan",pointerId:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};}
+    else if(e.button===2)drag={mode:"orbit",pointerId:e.pointerId,x:e.clientX,y:e.clientY};
+    else if(e.button===0)populationEditor.down(e,groundPoint(e));
+    return;
+  }
   if (editorMode === "zones") {
     if (e.button === 1) {
       e.preventDefault();
@@ -6681,6 +6743,7 @@ function applyEditorPointerMove(e) {
   if (editorMode === "poles" && !drag) { poleEditor.move(e); return; }
   if (!drag && editorMode === "foliage" && foliageBrushing) { queueBrushInput("foliage", e); return; }
   if (!drag && editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) { queueBrushInput("beach-prop", e); return; }
+  if (!drag && editorMode === "population") { populationEditor.move(e,groundPoint(e)); return; }
   if (!drag && editorMode === "zones") { queueBrushInput("zones", e); return; }
   if (!drag && editorMode === "terrain" && brushing) { queueBrushInput("terrain", e); return; }
   if (editorMode === "terrain" && !drag) {
@@ -6856,6 +6919,7 @@ canvas.addEventListener("pointerleave", () => {
   if (!drag && placingPreview) pointerSamples.clear();
   roadPointer = null;
   if (placingPreview) placingPreview.visible = false;
+  if (editorMode === "population") populationEditor.leave();
   if (editorMode === "roads") { roadEditor.updatePickHover(null); roadEditor.showCutPreview(null); }
   if (editorMode === "fences" && !fenceEditor.dragging) {
     pointerSamples.clear();
@@ -6874,6 +6938,7 @@ canvas.addEventListener("pointerup", (e) => {
     }
     return;
   }
+  if(populationEditor.stroke?.pointerId===e.pointerId){populationEditor.move(e,groundPoint(e));populationEditor.finish(e.pointerId);return;}
   if (parkingMove?.finish(e)) return;
   if (propDrag?.pointerId === e.pointerId) {
     pointerSamples.drain(propDrag, applyEditorPointerMove, e);
@@ -7248,6 +7313,8 @@ $("btnModeObjects").addEventListener("click", () => setEditorMode("objects"));
 $("btnModeRoads").addEventListener("click", () => setEditorMode("roads"));
 $("btnModeTerrain").addEventListener("click", () => setEditorMode("terrain"));
 $("btnModeZones").addEventListener("click", () => setEditorMode("zones"));
+$("btnPeds").addEventListener("click", () => setEditorMode(editorMode==="population"?"objects":"population"));
+$("pedClose").addEventListener("click", () => setEditorMode("objects"));
 $("btnModeStory").addEventListener("click", () => setEditorMode("story"));
 $("btnModeFoliage").addEventListener("click", () => setEditorMode("foliage"));
 $("btnModeFences").addEventListener("click", () => setEditorMode("fences"));
@@ -8708,6 +8775,7 @@ addEventListener("blur", () => {
   keysDown.clear();
   cancelEditorDrag();
   brushInput.finish();
+  populationEditor.finish();
   wheelPreviewUntil = dragPreviewUntil = 0;
   requestEditorDraw();
 });
@@ -8717,6 +8785,7 @@ function loseEditorPointer(e) {
   parkingMove?.pointerLost(e.pointerId);
   // Paint already applied by this stroke remains one coherent undo entry.
   brushInput.finish(e.pointerId);
+  populationEditor.finish(e.pointerId);
   dragPreviewUntil = 0;
   requestEditorDraw();
 }
@@ -8798,6 +8867,7 @@ document.addEventListener("visibilitychange", () => {
     keysDown.clear();
     cancelEditorDrag();
     brushInput.finish();
+    populationEditor.finish();
     editorFrames.suspend();
     diagnostics?.idle("hidden");
     if (idleMeterTimer !== null) clearTimeout(idleMeterTimer);
@@ -8896,13 +8966,13 @@ function frame(now, dt) {
       },
     });
   }
-  const moving = Boolean(brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
+  const moving = Boolean(populationEditor.stroke || brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
     (isCameraDrag() && now < dragPreviewUntil) || now < wheelPreviewUntil);
   const options = editorPerformance.state(editorMode, moving);
   traffic.setPreviewPaused(!options.traffic);
   pedPreview.setPreviewPaused(!options.pedestrians);
   const runTraffic = options.traffic && traffic.running;
-  const runPedestrians = options.pedestrians && pedPreview.active;
+  const runPedestrians = options.pedestrians && pedPreview.wantsFrame;
   if (diagnostics) editorDiagnosticState(options, moving || runTraffic || runPedestrians);
   traffic.update(dt, { runFleet: options.traffic, showFlow: options.flow });
   if (runPedestrians) pedPreview.update(dt, runTraffic ? traffic.fleet : null);

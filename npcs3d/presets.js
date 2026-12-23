@@ -160,6 +160,7 @@ export const NPC_PRESETS = [
   { id: "big_vape", name: "Big Vape Nimbus", storyline: true, body: "heavy", skin: "#5e3824", topStyle: "openShirt", topColor: "#5b2a86", patternColor: "#5b2a86", undershirtColor: "#1d1f28", bottomStyle: "pants", bottomColor: "#23252d", shoesColor: "#1d1f28", hair: "none", hairColor: "#14141c", beard: "full", hat: "none", hatColor: "#e3cf9d", glasses: "none", necklace: true },
   // Ken Loophole: parted light-brown hair, round glasses, beige suit.
   { id: "ken_rosenburger", name: "Ken Loophole", storyline: true, body: "regular", skin: "#f5cba7", topStyle: "jacket", topColor: "#c9b18c", patternColor: "#c9b18c", undershirtColor: "#f2f0e6", bottomStyle: "pants", bottomColor: "#a08b68", shoesColor: "#7d4f32", hair: "parted", hairColor: "#7a5a34", beard: "none", hat: "none", hatColor: "#e3cf9d", glasses: "round" },
+  { id: "bouncer_club", name: "Club Bouncer", body: "heavy", skin: "#5e3824", topStyle: "tshirt", topColor: "#282a30", patternColor: "#282a30", undershirtColor: "#282a30", bottomStyle: "pants", bottomColor: "#222832", shoesColor: "#161a20", hair: "none", hairColor: "#14141c", beard: "stubble", hat: "none", hatColor: "#303645", glasses: "sunglasses" },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.assign(Object.create(null), Object.fromEntries(

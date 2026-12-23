@@ -20,10 +20,10 @@ export function createSnapshotFrame(observerCount = 4) {
 // cadence are not. Use the original list index, never a wire/NPC id, so
 // ordering and even a transient duplicate entity id remain identical.
 export function visiblePedestrianRows(police,player,nearby,radius,frame) {
-  if(!frame)return police.people.npcs.concat(police.fallenResponders,police.overboardPilots)
+  if(!frame)return police.people.npcs.concat(police.fallenResponders,police.overboardPilots,police.people.wildlife??[])
     .filter(n=>!n.dispatched&&!n.companionHidden&&nearby(n)).map(packPedestrian);
   if(!frame.people){
-    const entities=police.people.npcs.concat(police.fallenResponders,police.overboardPilots)
+    const entities=police.people.npcs.concat(police.fallenResponders,police.overboardPilots,police.people.wildlife??[])
       .filter(n=>!n.dispatched&&!n.companionHidden);
     const grid=entities.length>=48&&frame.observerCount>=8?new SpatialGrid(32):null;
     if(grid)for(let i=0;i<entities.length;i++){

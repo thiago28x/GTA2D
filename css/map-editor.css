@@ -348,3 +348,28 @@
   #buildingMenu select { width:100%; margin-top:8px; }
   #buildingOptions:not(:empty) { display:grid; grid-template-columns:1fr 1fr; gap:9px 5px;
     margin-bottom:11px; padding-bottom:11px; border-bottom:1px solid #ffffff26; }
+
+/* Population is a first-class editor mode; keep the map open beside it. */
+#pedPanel { left: 8px; top: 118px; bottom: auto; width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 158px); gap: 9px; padding: 12px; box-sizing: border-box; }
+#pedPanel:has([data-pop-tab].active) { border-color: #527f72; }
+#pedPanel header strong { color: #a4eac7; font-size: 17px; display:block; }
+#popCounts { display:block; font-size: 12px; margin-top: 4px; color: #d5e7df; }
+#pedPanel .pop-tabs, #pedPanel .pop-actions { display:flex; gap:6px; align-items:center; }
+#pedPanel .pop-tabs button { flex:1; min-width:0; padding:8px 5px; }
+#pedPanel .pop-tabs button.active, #pedPanel button.active { border-color:#8fdfbb;color:#9df2c7;background:#21443b; }
+#pedPanel .pop-card { display:flex; flex-direction:column; gap:8px; background:#101c25; padding:10px; border:1px solid #334752; border-radius:8px; }
+#pedPanel .pop-card[hidden] { display:none; }
+#pedPanel h3 { margin:0; color:#dce9e3; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+#pedPanel .pop-card select { flex:1; width: 100%; }
+#pedPanel .pop-card label select { width: 54%; flex:0 1 54%; }
+#pedPanel .pop-actions button { flex:1; }
+#pedPanel input[type=range] { width:100%; accent-color:#9de9bd; }
+#pedPanel .pop-key { display:flex; flex-wrap:wrap; gap:8px; font-size:11px; }
+#pedPanel .pop-auto { color:#ffdf65; } #pedPanel .pop-human { color:#ffb45d; } #pedPanel .pop-animal { color:#94e18e; }
+#pedPanel #popPaintLayer { font-size:11px; color:#a8d7c2; }
+@media(max-height: 690px) { #pedPanel { top: 103px; max-height:calc(100vh - 125px); padding:8px; } #pedPanel .pop-card {padding:7px;gap:5px;} }
+body[data-editor-mode="population"] #topbar { left:8px; right:8px; transform:none; max-width:none; }
+body[data-editor-mode="population"] #topbar .tb-row { justify-content:flex-start; }
+#pedPanel { top:var(--pop-panel-top,118px); max-height:calc(100vh - var(--pop-panel-top,118px) - 28px); width:min(350px,calc(100vw - 16px)); }
+#pedPanel label:has(#popPreset) { flex-direction:column; align-items:stretch; }
+#pedPanel label #popPreset { width:100%; flex:auto; }

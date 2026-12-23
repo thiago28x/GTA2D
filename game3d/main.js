@@ -1,3 +1,4 @@
+import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
@@ -1542,7 +1543,7 @@ function nearestAmbientNpc(maxDist = NPC_SPEECH_PRIMARY_RADIUS) {
   if (player.isInVehicle || interiorState) return null;
   let best = null;
   for (const npc of [...npcManager.npcs, ...policeView.people]) {
-    if (!npc.presetId || npc.dead || npc.inVehicle || npc.dispatched) continue;
+    if (!npc.presetId || isWildlife(npc.presetId) || npc.dead || npc.inVehicle || npc.dispatched) continue;
     const dist = Math.hypot(player.x - npc.x, player.z - npc.z);
     if (dist <= maxDist && (!best || dist < best.dist)) best = { ...npc, dist };
   }
@@ -3886,7 +3887,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
     Math.abs(x - player.x) <= range + margin && Math.abs(z - player.z) <= range + margin;
   const targets = policeView.units.filter((u) => !u.dead && nearby(u.x, u.z, 3)).map(responderTarget);
   for (const n of policeView.people) {
-    if (!n.dead && !n.armed && nearby(n.x, n.z, 1)) targets.push({id:n.id,type:"npc",x:n.x,z:n.z,radius:0.65,ref:n});
+    if (!n.dead && !n.armed && !isWildlife(n.presetId) && nearby(n.x, n.z, 1)) targets.push({id:n.id,type:"npc",x:n.x,z:n.z,radius:0.65,ref:n});
   }
 
   const allVehicles = getAllEnterableVehicles();

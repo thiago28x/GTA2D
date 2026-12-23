@@ -1,5 +1,6 @@
 import { requestRegionMap } from "./region-map-request.js";
 import { mapAssetCategory } from "./map-asset-catalog.js";
+import { normalizePopulation, validPopulation } from "./population-authoring.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
 import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
@@ -497,6 +498,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
 
   const zones = normalizeZones(raw.zones);
   const ground = normalizeGround(raw.ground);
+  const population = normalizePopulation(raw.population);
   return {
     version: MAP_SCHEMA_VERSION,
     regionId: base.regionId,
@@ -509,6 +511,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     // Derived ground overrides/cache; generated ground is compiled at runtime.
     ...(ground ? { ground } : {}),
     objects,
+    ...(population ? { population } : {}),
     ...(raw.pedestrians ? { pedestrians: pedestrianSettings(raw.pedestrians, roads.paths) } : {}),
     ...(raw.traffic ? { traffic: trafficSettings(raw.traffic, roads.paths) } : {}),
     ...(normalizeFurniture(raw.furniture) ? { furniture: normalizeFurniture(raw.furniture) } : {}),
@@ -597,6 +600,8 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   if (raw.version !== undefined && raw.version !== 1 && raw.version !== MAP_SCHEMA_VERSION) {
     errors.push(`Unsupported map version '${raw.version}'.`);
   }
+
+  if (raw.population !== undefined && !validPopulation(raw.population)) errors.push("Invalid authored population: check presets, schedules, coordinates and limits.");
 
   if (raw.terrain !== undefined) {
     if (!raw.terrain || typeof raw.terrain !== "object" || Array.isArray(raw.terrain)) {

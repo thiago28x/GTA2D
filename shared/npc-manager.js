@@ -1,5 +1,6 @@
 import { createFixedNpcTrafficCandidates } from "./npc-traffic-candidates.js";
 import { staticColliderCursor } from "./static-collider-index.js";
+import { normalizePopulation, planPopulation, hasHumanOverride, activePopulationSchedule, WILDLIFE, isWildlife } from "./population-authoring.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { companionForCivilian, companionForSpot, companionVehicleApproach } from "./companions.js";
 import { civilianApproachBank } from "./companion-copy.js";
@@ -1261,6 +1262,8 @@ function exitVehicleForDestination(npc, vehicle, st, ctx) {
 // ---------------------------------------------------------------------------
 // NPC MANAGER
 // ---------------------------------------------------------------------------
+registerRoutine({id:"authored_population",label:"Authored population",weight:0,create(npc){npc.pose="idle";}});
+
 export class NpcManager {
   constructor({
     pois = [],
@@ -1287,6 +1290,12 @@ export class NpcManager {
     this._shelvedDaytimeNpcs = [];
     this.beachVacancies = [];
     this._seq = 0;
+    this.authoredPopulation = normalizePopulation(map?.population);
+    this.authoredPlan = planPopulation(this.authoredPopulation,(x,z,preset)=>this.populationSite(x,z,preset));
+    this.authoredActors = new Map();
+    this.wildlife = [];
+    this.authoredNight = null;
+    this.authoredRetry = 0;
   }
 
   /**
@@ -1326,6 +1335,9 @@ export class NpcManager {
       });
     }
 
+    // Authored people take priority within the existing civilian cap. A user
+    // may explicitly place people even with the automatic road limit at zero.
+    if(this.authoredPopulation) strollers=Math.min(strollers,Math.max(0,pedestrianSettings(this.map?.pedestrians,this.map?.roads?.paths).limit-this.authoredPlan.people.length));
     // Space walkers by sidewalk length, independent of how densely curves are sampled.
     const { nodes, authored, spawnNodes, weightedLength } = this.network;
     if (authored && !spawnNodes.length) return this.npcs;
@@ -1341,6 +1353,8 @@ export class NpcManager {
       } else {
         node = pickRandom(i < 6 && nearSpawnNodes.length ? nearSpawnNodes : nodes, this.rng);
       }
+      if(node&&this.authoredPopulation&&(hasHumanOverride(this.authoredPopulation,node.x,node.z)||
+        this.authoredPlan.people.some(p=>Math.hypot(p.x-node.x,p.z-node.z)<2)))continue;
       const presetId = CIVILIAN_PRESET_IDS[(i + drivers) % CIVILIAN_PRESET_IDS.length];
       this.spawnNpc({
         presetId,
@@ -1356,7 +1370,23 @@ export class NpcManager {
 
   // Separate from the street budget: beaches can exist on roadless islands.
   spawnBeachPopulation() {
-    const routes = beachRoutes(this.map, this.colliders);
+    let routes = beachRoutes(this.map, this.colliders);
+    // A painted human zone replaces automatic beach visitors as well as
+    // sidewalk spawns. Keep continuous unpainted stretches, never bridge a gap.
+    if(this.authoredPopulation&&Object.keys(this.authoredPopulation.humans).length){
+      const outside=[];
+      for(const route of routes){
+        let stretch=[];
+        const flush=()=>{if(stretch.length>=3&&stretch.at(-1).distance>=3)outside.push(stretch);stretch=[];};
+        for(const p of route){
+          if(hasHumanOverride(this.authoredPopulation,p.x,p.z)){flush();continue;}
+          const prev=stretch.at(-1);
+          stretch.push({...p,distance:prev?prev.distance+Math.hypot(p.x-prev.x,p.z-prev.z):0});
+        }
+        flush();
+      }
+      routes=outside;
+    }
     let walkers = 0, joggers = 0;
     for (const route of routes) {
       const length = route.at(-1).distance;
@@ -1379,11 +1409,13 @@ export class NpcManager {
   }
 
   _spawnBeachVisitor(points, presetId) {
+    if(points.length<3)return;
     const index = 1 + Math.floor(this.rng() * (points.length - 2));
     const direction = this.rng() < .5 ? -1 : 1;
     const { x, z } = points[index];
     const anchor = points[0];
     const companionSlot = "shore:" + anchor.x.toFixed(2) + "," + anchor.z.toFixed(2);
+    if(this.authoredPlan.people.some(p=>Math.hypot(p.x-x,p.z-z)<2))return;
     const npc = this.spawnNpc({ presetId, routineId: "beach", x, z, companionSlot });
     const next = index + direction;
     const jogger = BEACH_JOGGERS.includes(presetId);
@@ -1428,6 +1460,75 @@ export class NpcManager {
     this.npcById.set(id, npc);
     this._assignRoutine(npc, routineId);
     return npc;
+  }
+
+  populationSite(x,z,preset) {
+    if(!(preset==="wildlife_alligator"||isOnLandOrBridge(x,z,.4,this.map)))return false;
+    const radius=isWildlife(preset) ? .75 : .45;
+    const p=resolveNpcCollisions(x,z,this.colliders,radius);
+    return Math.hypot(p.x-x,p.z-z)<.08;
+  }
+
+  syncAuthoredPopulation(night, observers = [], force = false) {
+    if(!this.authoredPopulation)return;
+    const changed=this.authoredNight!==night;
+    if(!changed&&!force)return;
+    this.authoredNight=night;
+    for(const spec of [...this.authoredPlan.people,...this.authoredPlan.wildlife]){
+      const old=this.authoredActors.get(spec.id);
+      const animal=isWildlife(spec.preset);
+      const exists=old&&(animal?this.wildlife.includes(old):this.npcById.has(old.id));
+      if(!activePopulationSchedule(spec.schedule,night)){
+        if(exists){
+          if(animal)this.wildlife.splice(this.wildlife.indexOf(old),1);
+          else{this.npcById.delete(old.id);const i=this.npcs.indexOf(old);if(i>=0)this.npcs.splice(i,1);}
+        }
+        this.authoredActors.delete(spec.id);continue;
+      }
+      if(exists)continue;
+      // A casualty does not pop back into sight; initial/scheduled spawns
+      // are allowed, replacement waits until observers leave.
+      if(old&&observers.some(o=>Math.hypot(o.x-spec.x,o.z-spec.z)<52))continue;
+      const npc=animal?{id:"wildlife:"+spec.id,presetId:spec.preset,x:spec.x,z:spec.z,heading:spec.heading,pose:"idle",animPhase:0}
+        :this.spawnNpc({presetId:spec.preset,routineId:"authored_population",x:spec.x,z:spec.z});
+      npc.heading=spec.heading;
+      npc.authoredPopulation=spec;
+      npc.routineState={wait:1.5};
+      if(animal)this.wildlife.push(npc);
+      this.authoredActors.set(spec.id,npc);
+    }
+  }
+
+  stepAuthored(npc,dt,animal=false){
+    const spec=npc.authoredPopulation;
+    if(!spec)return;
+    const st=npc.routineState, b=spec.bounds;
+    const stand=spec.behavior==="stand";
+    // Return toward the anchor after a normal human dodge/panic reaction.
+    if(stand){
+      if(!animal&&Math.hypot(npc.x-spec.x,npc.z-spec.z)>.18){
+        moveNpcToward(npc,spec.x,spec.z,1.1,dt,this.colliders,.12,this.map);npc.pose="walk";
+      }else{npc.heading=spec.heading;npc.pose="idle";}
+      npc.animPhase+=dt*3;return;
+    }
+    st.wait=Math.max(0,(st.wait??0)-dt);
+    if(st.wait>0){npc.pose="idle";npc.animPhase+=dt;return;}
+    if(!Number.isFinite(st.tx)||Math.hypot(npc.x-st.tx,npc.z-st.tz)<.45){
+      delete st.tx;delete st.tz;
+      for(let i=0;i<8;i++){
+        const x=b.x+(this.rng()-.5)*b.half*1.7,z=b.z+(this.rng()-.5)*b.half*1.7;
+        if(this.populationSite(x,z,spec.preset)){st.tx=x;st.tz=z;break;}
+      }
+      st.wait=1+this.rng()*3;
+      npc.pose="idle";return;
+    }
+    const speed=animal?WILDLIFE[spec.preset].speed:1.35;
+    const dx=st.tx-npc.x,dz=st.tz-npc.z,d=Math.hypot(dx,dz),step=Math.min(d,speed*dt);
+    const x=npc.x+dx/d*step,z=npc.z+dz/d*step;
+    // Avoid dry-land actors entering water, large obstacles or leaving their cell.
+    if(!this.populationSite(x,z,spec.preset)){delete st.tx;delete st.tz;st.wait=.8;npc.pose="idle";return;}
+    npc.heading=lerpAngle(npc.heading,Math.atan2(dx,dz),Math.min(1,dt*8));
+    npc.x=x;npc.z=z;npc.pose="walk";npc.animPhase+=dt*3;
   }
 
   syncDrivers(playerVehicleId, entering = false) {
@@ -1664,6 +1765,12 @@ export class NpcManager {
     if (!dt || dt <= 0) return;
     const observers = Array.isArray(players) ? players : player ? [player] : [];
 
+    if(this.authoredPopulation){
+      this.authoredRetry+=dt;
+      if(this.authoredRetry>=1){this.authoredRetry=0;this.syncAuthoredPopulation(this.authoredNight??false,observers,true);}
+      for(const animal of this.wildlife)this.stepAuthored(animal,dt,true);
+    }
+
     // Repopulate a vacated stretch once it is out of view for everyone (daytime only).
     if (!this.nightWorkersSpawned) {
       for (let i = this.beachVacancies.length - 1; i >= 0; i--) {
@@ -1762,6 +1869,7 @@ export class NpcManager {
       if (stepCivilianApproach(npc,dt,ctx)) continue;
 
       // 3) Step assigned routine
+      if(npc.authoredPopulation){this.stepAuthored(npc,dt);continue;}
       const routine = ROUTINE_REGISTRY.get(npc.routineId);
       if (routine && typeof routine.step === "function") {
         routine.step(npc, dt, ctx);
@@ -1960,6 +2068,7 @@ export class NpcManager {
 
   syncNightWorkers(isNight, observers = []) {
     const activeObservers = Array.isArray(observers) ? observers.filter(Boolean) : [];
+    this.syncAuthoredPopulation(isNight,activeObservers);
     if (isNight) {
       if (this.nightWorkersSpawned) return 0;
 
@@ -1977,7 +2086,7 @@ export class NpcManager {
       // presets (e.g. beach_aunt) to shady presets.
       const civilians = [];
       for (const npc of this.npcs) {
-        if (npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
+        if (npc.authoredPopulation || npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
           continue;
         }
         civilians.push(npc);
@@ -1993,7 +2102,7 @@ export class NpcManager {
         let shadyIdx = 0;
         for (let i = this.npcs.length - 1; i >= 0; i--) {
           const npc = this.npcs[i];
-          if (npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
+          if (npc.authoredPopulation || npc.nightWorker || npc.dead || npc.routineId === "police_patrol" || npc.routineId === "traffic_driver") {
             continue;
           }
           if (keepSet.has(npc)) {
