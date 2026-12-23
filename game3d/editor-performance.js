@@ -5,6 +5,7 @@ export const EDITOR_PERFORMANCE_KEY = "turboHeatMapEditor.performance.v1";
 export const EDITOR_PERFORMANCE_LAYERS = [
   { id: "objectDetail", label: "Detailed objects", fast: false },
   { id: "roadDetail", label: "Detailed roads", fast: false },
+  { id: "terrainDetail", label: "Detailed terrain", fast: false },
   { id: "shadows", label: "Shadows", fast: false },
   { id: "outlines", label: "Edge outlines", fast: false },
   { id: "waterDetail", label: "Detailed water", fast: false },
@@ -93,6 +94,7 @@ export const editorPerformanceText = makeUiTranslator([
   ["Fast simplifies scenery and pauses optional previews while you move.", "Rápido simplifica o cenário e pausa as prévias opcionais durante o movimento.", "Rápido simplifica el escenario y pausa las vistas previas opcionales mientras te mueves.", "Veloce semplifica lo scenario e sospende le anteprime facoltative durante il movimento."],
   ["Detailed objects", "Objetos detalhados", "Objetos detallados", "Oggetti dettagliati"],
   ["Detailed roads", "Vias detalhadas", "Vías detalladas", "Strade dettagliate"],
+  ["Detailed terrain", "Terreno detalhado", "Terreno detallado", "Terreno dettagliato"],
   ["Shadows", "Sombras", "Sombras", "Ombre"],
   ["Edge outlines", "Contornos", "Contornos", "Contorni"],
   ["Detailed water", "Água detalhada", "Agua detallada", "Acqua dettagliata"],

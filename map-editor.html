@@ -1388,6 +1388,7 @@ import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
+import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
 import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
@@ -1494,7 +1495,13 @@ view.autoUpdateShadows = false;
 view.renderer.info.autoReset = false; // fps meter reads total calls across passes
 const motionPreview = new EditorMotionPreview(view.scene);
 const roadPreview = new EditorRoadPreview(view.scene);
-addEventListener("pagehide", e => { if (!e.persisted) { roadPreview.dispose(); motionPreview.dispose(); } });
+const terrainPreview = new EditorTerrainPreview(view.scene);
+addEventListener("pagehide", e => {
+  if (e.persisted) return;
+  terrainPreview.dispose();
+  roadPreview.dispose();
+  motionPreview.dispose();
+});
 let needsRender = true;
 let editorFrames = null;
 const pointerSamples = new EditorPointerSamples();
@@ -1561,6 +1568,14 @@ const roadFootprints = new EditorRoadFootprints();
 let world = null;
 let editableRoot = null;
 let currentTerrain = { ...DEFAULT_TERRAIN };
+let terrainPreviewSource = null;
+function terrainPreviewMap() {
+  // Road drags invalidate grading/bridge samples, but not the land ring.
+  if (terrainPreviewSource?.terrain !== currentTerrain || terrainPreviewSource.regionId !== activeMapId) {
+    terrainPreviewSource = { regionId: activeMapId, terrain: currentTerrain };
+  }
+  return terrainPreviewSource;
+}
 let currentRoads = { ...DEFAULT_ROADS, crossStreetsX: [...DEFAULT_ROADS.crossStreetsX] };
 const heightSampling = new EditorHeightSampling();
 const editorHeightMap = () => heightSampling.get(currentTerrain, currentRoads, activeMapId);
@@ -1739,6 +1754,14 @@ function classify(obj, parkedCarGroups, footprintKeys) {
 
 function rebuildBaseWorld(mapConfig) {
   sculptPreview.clear();
+  motionPreview.reset();
+  roadPreview.reset();
+  terrainPreview.reset();
+  terrainPreviewSource = null;
+  observedRoadRenderRoot = null;
+  planterRoots = [];
+  medianTrees = [];
+  lastObjectProxyMask = null;
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
   baseBuildingRecipes.clear();
   for (const { id, recipe } of getViceKeyLots(normalized)) baseBuildingRecipes.set(id, recipe);
@@ -5090,6 +5113,16 @@ const terrainEditor = new TerrainEditorController({
     if (!poly.length) delete currentTerrain.beachWidths;
   },
   onTerrainLiveChange: () => rebuildTerrainLive(),
+  onTerrainDragPreview: () => {
+    terrainPreview.invalidate();
+    requestEditorDraw();
+  },
+  onTerrainDragCommit: () => rebuildTerrainLive(),
+  onTerrainDragCancel: () => {
+    heightSampling.invalidate();
+    terrainPreview.invalidate();
+    requestEditorDraw();
+  },
   onTerrainCommit: (msg) => {
     rebuildRoadsLive();
     pushHistory();
@@ -6759,7 +6792,7 @@ canvas.addEventListener("dblclick", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
-  if ([drag, modelScaleDrag, propDrag, roadEditor.draggingNode].some(d => d && d.pointerId !== e.pointerId)) return;
+  if ([drag, modelScaleDrag, propDrag, roadEditor.draggingNode, terrainEditor.dragging].some(d => d && d.pointerId !== e.pointerId)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -7043,7 +7076,7 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 function hasLiveEditorGesture() {
-  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || parkingMove?.isDragging ||
+  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || terrainEditor.dragging || parkingMove?.isDragging ||
     drag?.mode === "move" || drag?.mode === "gizmo");
 }
 
@@ -7053,12 +7086,14 @@ function absolutePointerScope() {
   if (propDrag) return propDrag;
   if (drag) return ["gizmo", "move", "selectRect"].includes(drag.mode) ? drag : null;
   if (editorMode === "roads" && roadEditor.draggingNode) return roadEditor.draggingNode;
+  if (editorMode === "terrain" && terrainEditor.dragging) return terrainEditor.dragging;
   return placingPreview;
 }
 
 function cancelEditorDrag(pointerId) {
   pointerSamples.clear(pointerId);
-  let cancelled = roadEditor.cancelNodeDrag(pointerId);
+  const cancelledCoast = terrainEditor.cancelVertexDrag(pointerId);
+  let cancelled = roadEditor.cancelNodeDrag(pointerId) || cancelledCoast;
   if (propDrag && (pointerId == null || pointerId === propDrag.pointerId)) {
     finishPropDrag(false);
     cancelled = true;
@@ -7334,8 +7369,9 @@ canvas.addEventListener("pointerup", (e) => {
     finishZoneStroke();
     return;
   }
-  if (editorMode === "terrain" && terrainEditor.handlePointerUp()) {
-    return;
+  if (editorMode === "terrain" && terrainEditor.dragging) {
+    pointerSamples.drain(terrainEditor.dragging, applyEditorPointerMove, e);
+    if (terrainEditor.handlePointerUp(e.pointerId)) return;
   }
   if (editorMode === "roads" && roadEditor.draggingNode) {
     pointerSamples.drain(roadEditor.draggingNode, applyEditorPointerMove, e);
@@ -9313,6 +9349,7 @@ function frame(now, dt) {
 
   pointerSamples.drain(absolutePointerScope(), applyEditorPointerMove);
   roadEditor.flushRoadDragPreview();
+  terrainEditor.flushVertexDragPreview();
   const paintFrame = brushing && (brushInput || needsRender || camChanged);
   flushBrushInput();
   flushSculptPreview();
@@ -9328,7 +9365,8 @@ function frame(now, dt) {
   flushZoneBrushOverlay(brushNow);
   const brushInMotion = Boolean(!drag && (stroke || foliageStroke || beachPropStroke || zoneStroke || brushNow < brushPreviewUntil));
   const terrainIsGraded = hasTerrainGrade(currentTerrain);
-  if ((!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
+  if (!roadEditor.draggingNode && !terrainEditor.dragging &&
+      (!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size) &&
       (needsRender || camChanged || pendingPads.size)) {
     const map = editorHeightMap();
     for (const rec of records.values()) {
@@ -9403,7 +9441,7 @@ function frame(now, dt) {
     const closeView = view.camera.right < 120 && cam.halfH < 65;
     island.setTerrainChunksVisible(closeView && !terrainPreviewActive);
     island.water.setMotionPreview(!options.waterDetail || options.fast && moving);
-    island.water.setEditorFlatPreview?.(!options.waterDetail);
+    island.water.setEditorFlatPreview(!options.waterDetail);
     const protectedIds = selectedEditorRenderIds();
     if (brushObjectsChanged) lastObjectProxyMask = null;
     const proxyMask = `${options.buildings}|${options.foliage}|${options.cars}|${options.props}`;
@@ -9416,10 +9454,15 @@ function frame(now, dt) {
       const liveRoad = Boolean(roadEditor.draggingNode);
       const keptRoads = !liveRoad && editorMode === "roads"
         ? new Set([roadEditor.selectedRoadId, ...roadEditor.selectedNodes.keys()].filter(Boolean)) : undefined;
-      const draw = () => roadPreview.render(island, editorHeightMap(),
-        () => view.render({ skipShadowUpdate: skipShadows, nativeSigns: options.signs }), {
-          enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads,
-        });
+      const liveTerrain = Boolean(terrainEditor.dragging);
+      const render = () => view.render({ skipShadowUpdate: skipShadows, nativeSigns: options.signs });
+      const drawLand = () => terrainPreview.render(island, terrainPreviewMap(), render, {
+        // Terrain brushes show real, authored material/height feedback.
+        enabled: liveTerrain || !options.terrainDetail && !brushing, live: liveTerrain,
+      });
+      const draw = () => roadPreview.render(island, editorHeightMap(), drawLand, {
+        enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads,
+      });
       if (usePreview) {
         motionPreview.render(editableRoot, records, draw, {
           selected: protectedIds, spatial: closeView, proxyMode: options.objectDetail ? "foliage" : "all",
