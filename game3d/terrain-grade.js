@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { beginEditorTerrainUpload } from "./editor-terrain-upload.js";
 import { hasTerrainGrade, landHeight, sparseTerrainSupportBounds } from "../shared/island-math.js";
 
 function footingBounds(part) {
@@ -326,6 +327,7 @@ export function updateGradedCapHeights(geometry, map, bounds = null) {
   const minZ = bounds ? bounds.minZ - 4 : -Infinity;
   const maxZ = bounds ? bounds.maxZ + 4 : Infinity;
   let changed = false;
+  const upload=beginEditorTerrainUpload(geometry,bounds);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
@@ -338,12 +340,16 @@ export function updateGradedCapHeights(geometry, map, bounds = null) {
         const len = Math.hypot(dx, 1, dz);
         norm.setXYZ(i, -dx / len, 1 / len, -dz / len);
       }
+      upload?.mark(i);
       changed = true;
     }
   }
   if (changed) {
-    pos.needsUpdate = true;
-    if (norm) norm.needsUpdate = true;
+    if(upload)upload.finish();
+    else{
+      pos.needsUpdate = true;
+      if (norm) norm.needsUpdate = true;
+    }
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
   }
