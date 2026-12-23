@@ -257,7 +257,8 @@ export function createRoomCompanions(room) {
       return reject(player,n,profile,"pull_over");
     if (car.companionSeat) return reject(player,n,profile,"unavailable");
     if (msg.sub === "options") return options(player,n,profile);
-    if (player.companionOffer?.npcId !== n.id || player.companionOffer.expires<Date.now()) return;
+    // A ride is a single interaction. The same eligibility checks above still apply.
+    if (msg.sub !== "ride" && (player.companionOffer?.npcId !== n.id || player.companionOffer.expires<Date.now())) return;
     if (!["ride","meet","date"].includes(msg.sub)) return;
     const def = msg.sub === "ride" ? null : venue(msg.value);
     const rel = getRelationship(player,profile);

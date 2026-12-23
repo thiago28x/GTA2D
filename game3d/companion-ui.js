@@ -153,7 +153,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
         panel.append(note);
       } else {
         panel.append(button((c.touch ? "" : "[E] ") + name + " · " + companionText("open"),
-          ()=>action("options"),true));
+          ()=>action("ride"),true));
       }
       return;
     }
@@ -221,8 +221,8 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     contextual(){
       const c=context();
       if(!c.canUse) return false;
-      if (!state && c.candidate && !c.candidate.problem) {candidate=c.candidate;action("options");return true;}
-      if(state?.stage==="offer" && c.candidate){if(dismissed){dismissed=null;signature="";update();} panel.querySelector(".companion-primary")?.focus();return true;}
+      if (!state && c.candidate && !c.candidate.problem) {candidate=c.candidate;action("ride");return true;}
+      if(state?.stage==="offer" && c.candidate && !c.candidate.problem){candidate=c.candidate;action("ride");return true;}
       if(c.interior && state?.spot && distanceToSpot(c,state) && (state.actions?.length??0)>0){
         dismissed=null;signature="";update();panel.querySelector(".companion-primary")?.focus();return true;
       }
