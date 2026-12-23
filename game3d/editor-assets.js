@@ -352,7 +352,7 @@ assetByType.set("house:randomAny", {
   ...houseFactory(seed => generateRecipeFromSeed(seed, null)),
 });
 
-export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText, accent, { regionId, stableId, shopMassing } = {}) {
+export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText, accent, { regionId, stableId, shopMassing, trackEditorResources = false } = {}) {
   const def = assetByType.get(assetType);
   if (!def) return null;
   if (regionId === "vice-key-1" && def.makeColorVariant) {
@@ -365,5 +365,5 @@ export function createAssetObject(assetType, seed = 1, props, offsets, shopSignT
     return { def, obj: def.makeColorVariant(colorSeed) };
   }
   const recipe = placedAssetRecipe(assetType, seed, props, offsets, shopSignText, accent, { regionId, stableId, shopMassing });
-  return { def, obj: recipe ? buildProceduralHouse(recipe).group : def.make(seed ?? 1, props, offsets, shopSignText, accent) };
+  return { def, obj: recipe ? buildProceduralHouse(recipe,{trackEditorResources}).group : def.make(seed ?? 1, props, offsets, shopSignText, accent) };
 }

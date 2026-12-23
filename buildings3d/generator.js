@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { capturePrivateBuildingResources } from './geometry.js';
 import { createTVAntenna } from './props.js';
 import { buildBungalow } from "./archetypes/bungalow.js";
 import { buildPorchCottage } from "./archetypes/porchCottage.js";
@@ -144,17 +145,96 @@ const ARCHETYPE_BUILDERS = {
 // Disposing a detached owner releases only its declared textures, not the
 // module-level textures/materials/geometries used by common props.
 const proceduralTextures = new WeakMap();
+const editorProceduralOwners=new WeakMap();
+const retiredEditorOwners=new WeakSet();
+
+function groupResources(group){
+  const result=new Set();
+  group.traverse(obj=>{
+    if(!obj.isMesh)return;
+    if(obj.geometry)result.add(obj.geometry);
+    for(const mat of Array.isArray(obj.material)?obj.material:[obj.material])if(mat)result.add(mat);
+  });
+  return result;
+}
+
+// Only explicitly captured allocations and materials referencing the
+// builder's own declared textures qualify. Never infer ownership from an
+// arbitrary traversed material or a cached Mangrove/Rust shared primitive.
+function registerEditorHouse(group,resources,textures){
+  const live=groupResources(group);
+  for(const r of [...resources])if(!live.has(r))resources.delete(r);
+  for(const r of live){
+    if(r.isMaterial&&[r.map,r.emissiveMap,r.normalMap,r.roughnessMap,r.metalnessMap,r.bumpMap,r.aoMap,r.alphaMap,r.lightMap].some(t=>textures.has(t)))resources.add(r);
+  }
+  editorProceduralOwners.set(group,{resources,textures,refs:1,pruned:false,skipped:new Set()});
+}
+
+// Editor record-local merged buffers are explicitly owned by batchEditableModel.
+// Keep them in the same owner lifetime so a clone sharing its source's
+// merged geometry cannot lose a GPU buffer before the last alias retires.
+export function adoptProceduralHouseEditorBatchResources(group,resources){
+  const state=editorProceduralOwners.get(group);
+  if(!state)return false;
+  for(const resource of resources??[])if(resource?.dispose)state.resources.add(resource);
+  return true;
+}
+
+// Initial editor batches remove source mesh buffers before the first draw.
+// Drop those never-uploaded allocations now. Later batch swaps keep the
+// previously-rendered allocations for eventual retirement.
+export function pruneUnrenderedProceduralHouseEditorResources(group){
+  const state=editorProceduralOwners.get(group);
+  if(!state||state.pruned||state.refs!==1)return 0;
+  state.pruned=true;
+  const live=groupResources(group);
+  let removed=0;
+  for(const resource of state.resources)if(!live.has(resource)){state.resources.delete(resource);removed++;}
+  return removed;
+}
+
+export function retainProceduralHouseEditorResources(source,clone){
+  const state=editorProceduralOwners.get(source);
+  if(!state||!clone||retiredEditorOwners.has(clone))return false;
+  if(editorProceduralOwners.has(clone))return editorProceduralOwners.get(clone)===state;
+  editorProceduralOwners.set(clone,state);state.refs++;
+  return true;
+}
+
+export function proceduralHouseEditorResourceStats(group){
+  const state=editorProceduralOwners.get(group);
+  return state?{refs:state.refs,resources:state.resources.size,textures:state.textures.size}:null;
+}
+
+// True means this was a known opted-in editor owner (including an already
+// retired owner), so callers must not run an arbitrary generic disposer.
+// Batch resources are separately owned; skip any already-disposed shared list.
+export function releaseProceduralHouseEditorResources(group,{skipResources=[]}={}){
+  if(retiredEditorOwners.has(group))return true;
+  const state=editorProceduralOwners.get(group);
+  if(!state)return false;
+  editorProceduralOwners.delete(group);retiredEditorOwners.add(group);
+  proceduralTextures.delete(group);
+  for(const resource of skipResources)state.skipped.add(resource);
+  if(--state.refs!==0)return true;
+  for(const resource of state.resources)if(!state.skipped.has(resource))resource.dispose();
+  for(const texture of state.textures)if(!state.skipped.has(texture))texture.dispose();
+  state.resources.clear();state.textures.clear();state.skipped.clear();
+  return true;
+}
 
 export function releaseProceduralHouseTextures(group) {
   const textures=proceduralTextures.get(group);
-  if (!textures) return 0;
+  if (!textures || (editorProceduralOwners.get(group)?.refs ?? 1)>1) return 0;
   proceduralTextures.delete(group);
+  const count=textures.size;
   for (const texture of textures) texture.dispose();
-  return textures.size;
+  textures.clear();
+  return count;
 }
 
 /** Dispatch to the isolated archetype builder and return { group, dispose }. */
-export function buildProceduralHouse(recipe) {
+export function buildProceduralHouse(recipe,{trackEditorResources=false}={}) {
   const archetype = recipe.archetype || "bungalow";
   const builder = ARCHETYPE_BUILDERS[archetype] || buildBungalow;
   const modelScale = recipe.modelScale ?? 1;
@@ -163,7 +243,8 @@ export function buildProceduralHouse(recipe) {
   }
   const textures = [];
 
-  const group = builder(recipe, textures);
+  const captured = trackEditorResources ? capturePrivateBuildingResources(()=>builder(recipe,textures)) : null;
+  const group = captured?.value ?? builder(recipe, textures);
   if (recipe.details?.roofAntenna) {
     // Find the native roof surface instead of assuming that every archetype has the same roof height.
     group.updateMatrixWorld(true);
@@ -194,10 +275,13 @@ export function buildProceduralHouse(recipe) {
   group.userData.buildingCategory = recipe.category ?? null;
   group.userData.buildingArchetype = archetype;
 
-  proceduralTextures.set(group,new Set(textures.filter(Boolean)));
+  const privateTextures=new Set(textures.filter(Boolean));
+  proceduralTextures.set(group,privateTextures);
+  if(captured)registerEditorHouse(group,captured.resources,privateTextures);
   return {
     group,
     dispose() {
+      if(trackEditorResources){releaseProceduralHouseEditorResources(group);return;}
       group.traverse((obj) => {
         if (obj.isMesh) {
           obj.geometry?.dispose();
