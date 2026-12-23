@@ -212,9 +212,18 @@
   .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .row button { flex: 1; }
   #listTools { display: grid; grid-template-columns: 1fr 108px; gap: 6px; margin-bottom: 8px; }
-  #objectList { overflow-y: auto; flex: 1 1 auto; min-height: 80px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
+  #objectList { overflow-y: auto; flex: none; min-height: 80px; max-height: 42vh; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
   #objectList .item { display: flex; justify-content: space-between; gap: 6px; width: 100%;
     text-align: left; background: transparent; border: 0; border-radius: 5px; padding: 7px 9px; font-size: 13px; }
+  .windowed-list-host { padding-top: 0 !important; }
+  .windowed-list-content .item { box-sizing: border-box; align-items: center; min-width: 0; overflow: hidden; }
+  .windowed-list-content .item span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .windowed-list-content .item span:last-child { flex: none; }
+  .windowed-list-empty { font-size: 13px; color: #a9bacd; padding: 8px; }
+  #vertexList { overflow-y: auto; max-height: 42vh; }
+  #vertexList .item { display: flex; justify-content: space-between; width: 100%; text-align: left; background: transparent; border:0; border-radius:5px; padding:7px 9px; font-size:13px; color:#eef2f6; }
+  #vertexList .item.selected { background:#d96b27; font-weight:800; color:#fff; }
+  #vertexList .item span:last-child { opacity:.8; font-size:11px; }
   #objectList .item:hover { background: rgba(255,255,255,.09); }
   #objectList .item.selected { background: #d96b27; color: #fff; font-weight: 800; }
   #objectList .item span:last-child { color: #a9bacd; font-size: 11px; }
@@ -1381,6 +1390,7 @@ import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
+import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
@@ -3572,9 +3582,7 @@ function refreshSelectionUI() {
       (primary.source !== "default" ? " · added by you" : "");
     syncTransformInputs(true);
   }
-  document.querySelectorAll("#objectList .item").forEach((el) => {
-    el.classList.toggle("selected", selection.has(el.dataset.id) || selectedGroundPad?.record?.id === el.dataset.id);
-  });
+  objectListView?.refreshSelection();
 }
 function updateSelectionBounds(parking = "always") {
   let moved = false;
@@ -3631,41 +3639,39 @@ function refreshInspectorValues(force = false, moving = false) {
 }
 
 // ---------- object list ----------
-const objectButtons = new WeakMap();
+var objectListView, roadListView, vertexListView;
+const objectSearchText = new WeakMap();
+let previousObjectFilter = "";
 function refreshList() {
   const q = $("inSearch").value.trim().toLowerCase();
   const cat = editorMode === "foliage" ? "" : $("selCategory").value;
-  const list = $("objectList");
-  const buttons = new Set();
+  objectListView ??= createEditorWindowedList($("objectList"), {
+    key:rec=>rec.id,label:rec=>rec.name,meta:rec=>CATEGORY_LABEL[rec.category]||rec.category,
+    selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
+    onClick:(rec,e)=>selectRecord(rec,{additive:e.shiftKey,lot:false}),
+    onDoubleClick:rec=>{selectRecord(rec,{lot:false});focusSelection();},
+    empty:"No objects match."
+  });
+  const matching=[];
   for (const rec of records.values()) {
     if (rec.deleted) continue;
     if (editorMode === "foliage" && !isFoliageEditable(rec)) continue;
     if (cat === "added" && rec.source === "default") continue;
     if (cat && cat !== "added" && rec.category !== cat) continue;
-    if (q && !`${rec.name} ${rec.id}`.toLowerCase().includes(q)) continue;
-    let btn = objectButtons.get(rec);
-    if (!btn) {
-      btn = document.createElement("button");
-      btn.className = "item";
-      btn.dataset.id = rec.id;
-      btn.innerHTML = `<span></span><span>${CATEGORY_LABEL[rec.category] || rec.category}</span>`;
-      btn.addEventListener("click", (e) => selectRecord(rec, { additive: e.shiftKey, lot: false }));
-      btn.addEventListener("dblclick", () => { selectRecord(rec, { lot: false }); focusSelection(); });
-      objectButtons.set(rec, btn);
+    if (q) {
+      let cached=objectSearchText.get(rec);
+      if(cached?.name!==rec.name||cached?.id!==rec.id){
+        cached={name:rec.name,id:rec.id,text:`${rec.name} ${rec.id}`.toLowerCase()};
+        objectSearchText.set(rec,cached);
+      }
+      if(!cached.text.includes(q))continue;
     }
-    btn.classList.toggle("selected", selection.has(rec.id));
-    if (btn.firstChild.textContent !== rec.name) btn.firstChild.textContent = rec.name;
-    buttons.add(btn);
+    matching.push(rec);
   }
-  // Keep unchanged rows in place when a stroke adds or removes a few trees.
-  for (const child of [...list.children]) if (!buttons.has(child)) child.remove();
-  let next = list.firstElementChild;
-  for (const btn of buttons) {
-    if (btn === next) next = next.nextElementSibling;
-    else list.insertBefore(btn, next);
-  }
-  $("objectCount").textContent = buttons.size.toLocaleString();
-  if (!buttons.size) list.innerHTML = `<div style="font-size:13px;color:#a9bacd;padding:8px">No objects match.</div>`;
+  const filter=JSON.stringify([editorMode,cat,q]);
+  objectListView.setItems(matching,{resetScroll:filter!==previousObjectFilter});
+  previousObjectFilter=filter;
+  $("objectCount").textContent=matching.length.toLocaleString();
 }
 
 // ---------- transforms on selection ----------
@@ -6360,25 +6366,18 @@ function refreshTerrainUI() {
     $("btnInspDelVert").disabled = count <= 3;
   }
 
-  const list = $("vertexList");
-  list.innerHTML = "";
-  if (!poly) return;
-  for (let i = 0; i < poly.length; i++) {
-    const [vx, vz] = poly[i];
-    const btn = document.createElement("button");
-    btn.className = "item" + (i === idx ? " selected" : "");
-    btn.style.cssText = "display:flex;justify-content:space-between;width:100%;text-align:left;background:" +
-      (i === idx ? "#d96b27" : "transparent") + ";border:0;border-radius:5px;padding:7px 9px;font-size:13px;font-weight:" +
-      (i === idx ? "800" : "600") + ";color:" + (i === idx ? "#fff" : "#eef2f6");
-    btn.innerHTML = `<span>Vertex #${i + 1}</span><span style="opacity:.8;font-size:11px">${vx.toFixed(1)}, ${vz.toFixed(1)}</span>`;
-    btn.addEventListener("click", () => terrainEditor.selectVertex(i));
-    btn.addEventListener("dblclick", () => {
-      terrainEditor.selectVertex(i);
-      cam.target.set(vx, 0, vz);
-      cam.halfH = Math.min(cam.halfH, 32);
-    });
-    list.appendChild(btn);
-  }
+  vertexListView ??= createEditorWindowedList($("vertexList"),{
+    key:item=>item.index,label:item=>`Vertex #${item.index+1}`,
+    meta:item=>`${item.x.toFixed(1)}, ${item.z.toFixed(1)}`,
+    selected:item=>item.selected,
+    onClick:item=>terrainEditor.selectVertex(item.index),
+    onDoubleClick:item=>{
+      terrainEditor.selectVertex(item.index);
+      cam.target.set(item.x,0,item.z);
+      cam.halfH=Math.min(cam.halfH,32);
+    }
+  });
+  vertexListView.setItems((poly||[]).map(([x,z],index)=>({index,x,z,selected:index===idx})));
 }
 
 function populateRoadSelects() {
@@ -6569,36 +6568,23 @@ function refreshRoadUI() {
     });
   }
 
-  const list = $("roadList");
   const roads = Array.isArray(currentRoads.paths) ? currentRoads.paths : [];
   $("roadListCount").textContent = roads.length.toLocaleString();
   rebuildRoadPlotOverlay();
-  list.innerHTML = "";
-  if (!roads.length) {
-    list.innerHTML = `<div style="font-size:13px;color:#a9bacd;padding:8px">No roads. Click Draw Road or Re-seed.</div>`;
-    return;
-  }
-  for (const r of roads) {
-    const spec = getRoadTypeSpec(r.type);
-    const btn = document.createElement("button");
-    btn.className = "item" + (r.id === roadEditor.selectedRoadId || roadEditor.selectedNodes.has(r.id) ? " selected" : "");
-    btn.innerHTML = `<span></span><span class="badge">${spec.shortLabel}</span>`;
-    btn.firstChild.textContent = r.name;
-    btn.addEventListener("click", () => {
-      roadEditor.setTool("select");
-      roadEditor.selectRoad(r.id, -1);
-    });
-    btn.addEventListener("dblclick", () => {
-      roadEditor.setTool("select");
-      roadEditor.selectRoad(r.id, -1);
-      if (r.points.length) {
-        const mid = r.points[Math.floor(r.points.length / 2)];
-        cam.target.set(mid[0], 0, mid[1]);
-        cam.halfH = Math.min(cam.halfH, 34);
+  roadListView ??= createEditorWindowedList($("roadList"),{
+    key:r=>r.id,label:r=>r.name,meta:r=>getRoadTypeSpec(r.type).shortLabel,badge:true,
+    selected:r=>r.id===roadEditor.selectedRoadId||roadEditor.selectedNodes.has(r.id),
+    onClick:r=>{roadEditor.setTool("select");roadEditor.selectRoad(r.id,-1);},
+    onDoubleClick:r=>{
+      roadEditor.setTool("select");roadEditor.selectRoad(r.id,-1);
+      if(r.points.length){
+        const mid=r.points[Math.floor(r.points.length/2)];
+        cam.target.set(mid[0],0,mid[1]);cam.halfH=Math.min(cam.halfH,34);
       }
-    });
-    list.appendChild(btn);
-  }
+    },
+    empty:"No roads. Click Draw Road or Re-seed."
+  });
+  roadListView.setItems(roads);
 }
 
 // Pointer events may arrive faster than the renderer. Keep a few points to
