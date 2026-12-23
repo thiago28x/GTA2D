@@ -31,6 +31,7 @@ import { installPerformanceModal } from "./performance-modal.js";
 import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
 import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
+import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
@@ -767,8 +768,10 @@ function clearRider() {
   riderNpc = null;
 }
 
+var studioRenderGate;
 function resetEntryPose(entry, at = null) {
   if (!entry) return;
+  studioRenderGate?.invalidate();
   entry.x = at ? at.x : entry.homeX;
   entry.z = at ? at.z : entry.homeZ;
   entry.heading = at ? at.heading : entry.homeHeading;
@@ -810,7 +813,9 @@ function resetEntryPose(entry, at = null) {
     if (door.doorway) door.doorway.visible = false;
   }
   if (entry.detailed) {
-    for (const child of entry.group.children) child.visible = child === entry.detailed.group;
+    for(const child of entry.group.children)child.visible=child===entry.detailed.group||
+      child===entry.nightLights&&nightMode||child===entry.mountedLights?.rig&&nightMode||
+      child===bikeLightRigs.get(entry.carId)?.rig&&bikeLightsOn;
     entry.detailed.bodyGroup.position.y = entry.bodyGroup.position.y;
     entry.detailed.bodyGroup.rotation.copy(entry.bodyGroup.rotation);
     for (const wheel of entry.detailed.wheels) wheel.rotation.set(0, 0, 0);
@@ -1167,6 +1172,7 @@ function carFocusZoom(entry) {
 const LAST_CAR_KEY = "cars3d.lastCar";
 
 function focusTarget(val) {
+  studioRenderGate?.invalidate();
   els.focusSelect.value = val;
   try {
     window.localStorage.setItem(LAST_CAR_KEY,
@@ -1445,16 +1451,24 @@ function togglePolyBadges() {
   if (polyBadgesOn) updatePolyBadges();
 }
 
+studioRenderGate=createStudioRenderGate();
 let lastFrameAt = performance.now();
+document.addEventListener("visibilitychange",()=>{clearDriveKeys();studioRenderGate.invalidate();});
 function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
-  if (performanceModal.dialog.open) return;
+  if(document.hidden||performanceModal.dialog.open||trafficPopulationModal.dialog.open){studioRenderGate.invalidate();return;}
 
   updateLotBadges();
   updatePolyBadges();
-  if (!activeEntry) return;
+  if(!activeEntry){
+    // Exhaust emitted just before returning to the lots still has to expire;
+    // paint its remaining life (including the last removal) then idle.
+    const vfx=studioVfx.group.children.length>0;
+    if(studioNeedsContinuousFrame(null,{vfx})){studioVfx.update(dt);renderer.render();}
+    return;
+  }
   // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
   for (const door of activeEntry.doors || []) {
     if (door.damageStatus === "loose" || door.damageStatus === "detached") continue;
@@ -1470,6 +1484,7 @@ function animateStudio(now) {
     door.group.visible = isOpen;
     if (door.doorway) door.doorway.visible = isOpen;
   }
+  const hadVfx=studioVfx.group.children.length>0;
   stepStudioDrive(activeEntry, dt);
   studioVfx.update(dt);
   activeEntry.deformation?.update(dt);
@@ -1486,7 +1501,13 @@ function animateStudio(now) {
   renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
   renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
-  renderer._updateCamera();
-  renderer.render();
+  const moving=studioNeedsContinuousFrame(activeEntry,{
+    keys:driveKeys,rider:!!riderNpc,vfx:hadVfx||studioVfx.group.children.length>0,
+    target:renderer.target,targetY
+  });
+  if(studioRenderGate.shouldRender(activeEntry,moving)){
+    renderer._updateCamera();
+    renderer.render();
+  }
 }
 requestAnimationFrame(animateStudio);
