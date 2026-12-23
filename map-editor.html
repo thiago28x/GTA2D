@@ -523,6 +523,9 @@
       <input id="foliageBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
       <p class="note">Click or drag to brush. Ctrl+scroll resizes. Esc stops. Undo restores a whole stroke.</p>
     </div>
+    <div class="btn-row" style="margin:6px 0">
+      <button id="btnClearOverlappingTrees" class="danger" style="width:100%" title="Check the current map for trees and foliage overlapping houses/buildings and delete them">Clear Overlapping Trees</button>
+    </div>
     <h2 style="margin-top:10px">PLACE ONE</h2>
     <div id="foliagePaletteBody"></div>
     <p class="note">Choose a plant, then click to place. Press Esc to finish placing and select a plant to rotate with Q / E, the rotation field, or the rotation ring.</p>
@@ -534,8 +537,8 @@
   <div id="fenceInspector" hidden>
     <h2>Paths</h2>
     <div class="row">
-      <button id="fenceSelect">Select</button>
-      <button id="fenceDraw">Draw fence</button>
+      <button id="fenceSelect" title="Select (V)">Select</button>
+      <button id="fenceDraw" title="Draw fence (R)">Draw fence</button>
       <button id="pathDraw">Draw path</button>
     </div>
     <div id="pathStyles" hidden>
@@ -1040,7 +1043,7 @@ import { validatePropertyPlacements } from "./shared/property-map-validation.js"
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
 import { autoClearPoles } from "./shared/pole-autoclear.js";
-import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
+import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints, findOverlappingFoliageRecords, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, refreshPaintedFoliage } from "./game3d/editor-history.js";
 import { EditorRevisions } from "./game3d/editor-revisions.js";
 import { EditorRecordIndex, screenRectProjector } from "./game3d/editor-record-index.js";
@@ -4651,30 +4654,30 @@ function rebuildRoadsLive() {
 }
 
 function clearBuildingFoliage(recs = selectedRecords()) {
-  const buildingPrints = [];
-  for (const rec of recs) {
-    if (rec.deleted || rec.category !== "building") continue;
-    const box = motionPreview.bounds(rec.obj);
-    if (!box.empty) buildingPrints.push(footprint(rec.obj, box));
-  }
-  if (!buildingPrints.length) return 0;
-  let cleared = 0;
-  for (const rec of records.values()) {
-    if (rec.deleted || rec.category !== "foliage") continue;
-    const box = motionPreview.bounds(rec.obj);
-    if (box.empty) continue;
-    const foliagePrint = footprint(rec.obj, box);
-    if (!buildingPrints.some(b => overlaps(foliagePrint, b))) continue;
+  const overlapping = findOverlappingFoliageRecords(
+    records.values(),
+    obj => motionPreview.bounds(obj),
+    { buildingRecs: recs },
+  );
+  if (!overlapping.length) return 0;
+  for (const rec of overlapping) {
     rec.deleted = true;
     rec.obj.visible = false;
     selection.delete(rec.id);
-    cleared++;
   }
-  if (cleared) {
-    refreshList();
-    refreshSelectionUI();
+  refreshList();
+  refreshSelectionUI();
+  return overlapping.length;
+}
+
+function clearAllOverlappingTrees() {
+  const cleared = clearBuildingFoliage([...records.values()]);
+  if (!cleared) {
+    setStatus("No trees overlapping houses/buildings found on this map.");
+    return;
   }
-  return cleared;
+  pushHistory();
+  setStatus(`Deleted ${cleared} overlapping tree(s)/foliage. Undo restores them. Save File updates the game map.`);
 }
 
 function clearRoadFoliage(candidates = records.values()) {
@@ -7238,6 +7241,7 @@ for (const [kind, id] of Object.entries(foliageBrushButtons)) {
 }
 for (const { type, label } of newPalmAssets) $("selPalmBrushStyle").append(new Option(label, type));
 $("foliageBrushRadius").addEventListener("input", sizeFoliageBrush);
+$("btnClearOverlappingTrees").addEventListener("click", clearAllOverlappingTrees);
 $("btnBeachPropBrush").addEventListener("click", () => setBeachPropBrush(!beachPropBrushing));
 $("beachPropBrushRadius").addEventListener("input", sizeBeachPropBrush);
 sizeFoliageBrush();
@@ -8690,6 +8694,13 @@ addEventListener("keydown", (e) => {
         return;
       }
       default: break;
+    }
+  }
+  if (editorMode === "fences" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (key === "r" || key === "v") {
+      e.preventDefault();
+      if (!e.repeat) $(key === "r" ? "fenceDraw" : "fenceSelect").click();
+      return;
     }
   }
   if (editorMode === "terrain" && !e.ctrlKey && !e.metaKey && !e.altKey) {

@@ -17,6 +17,7 @@ import { roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnarou
 import { createBeachSurface } from "./beach.js";
 import {
   createGrassTexture,
+  createAsphaltTexture,
   createDrivewayTexture,
   createWoodPlankTexture,
   createConcreteTexture,
@@ -130,8 +131,10 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   group.userData.roadId = road.id;
 
   const width = spec.width;
-  const asphaltTopY = spec.yOffset + (graded ? 0.023 : 0);
-  const sidewalkTopY = swSpec.id === "boardwalk" ? 0.066 : swSpec.id === "wide" ? 0.064 : 0.062;
+  const ASPHALT_RECESS = 0.05;
+  const asphaltTopY = spec.yOffset - ASPHALT_RECESS + (graded ? 0.023 : 0);
+  const sidewalkTopY = (swSpec.id === "boardwalk" ? 0.066 : swSpec.id === "wide" ? 0.064 : 0.062) + (graded ? 0.023 : 0);
+  const sidewalkThickness = 0.12;
   const shoulderTopY = asphaltTopY + 0.003;
   const centerTopY = asphaltTopY + 0.006;
 
@@ -210,7 +213,8 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       return [x,z,rx,rz,h-0.039*dip];
     });
     const strip = (offset, w, top, thickness, material, path = row) => {
-      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade);
+      const isRoad = material === mats.roadMat;
+      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade, isRoad, isRoad);
       mesh.userData.roadId = road.id;
       group.add(mesh);
       return mesh;
@@ -248,15 +252,15 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
 
     if (sidewalkMat && swSpec.extraWidth > 0 && !skipWalk) {
       const entrances = nearby.filter(s => isSoftSurface(getRoadTypeSpec(s.road.type).surface) && s.width < width);
-      if (!graded && !entrances.length) {
-        strip(0, deckWidth, sidewalkTopY, 0.06, sidewalkMat);
-      } else {
-        const walk = swSpec.extraWidth/2;
-        for (const side of [-1, 1]) {
-          const offset = side * (width+walk)/2;
+      const pavedNearby = nearby.filter(s => !isSoftSurface(getRoadTypeSpec(s.road.type).surface));
+      const walk = swSpec.extraWidth/2;
+      for (const side of [-1, 1]) {
+        const offset = side * (width+walk)/2;
+        const clear = pavedNearby.length ? visibleMarking(row, offset, pavedNearby) : [row];
+        for (const span of clear) {
           const openings = [];
-          const pieces = entrances.length ? visibleMarking(row, offset, entrances, false, openings) : [row];
-          for (const path of pieces) strip(offset, walk, sidewalkTopY, 0.06, sidewalkMat, path);
+          const pieces = entrances.length ? visibleMarking(span, offset, entrances, false, openings) : [span];
+          for (const path of pieces) strip(offset, walk, sidewalkTopY, sidewalkThickness, sidewalkMat, path);
           for (const path of openings) {
             strip(offset, walk, asphaltTopY, 0.06, surfaceMat, path);
             footprints?.addStrip(path, offset - walk/2, offset + walk/2);
@@ -447,6 +451,12 @@ function addBridgeJoint(group, joint, mats) {
     const geo = new THREE.ExtrudeGeometry(shape, { depth: top-bottom, bevelEnabled: false });
     geo.rotateX(Math.PI/2);
     const mesh = new THREE.Mesh(geo, material);
+    if (material === mats.roadMat) {
+      const count = geo.attributes.position.count;
+      const colors = new Float32Array(count * 3);
+      colors.fill(1);
+      geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    }
     mesh.position.y = height + top;
     mesh.receiveShadow = true;
     mesh.userData.roadId = road.id;
@@ -461,7 +471,7 @@ function addBridgeJoint(group, joint, mats) {
   const surface = spec.surface === "dirt" ? mats.dirtMat :
     spec.surface === "sand" ? mats.sandRoadMat :
     spec.surface === "cobble" ? mats.cobbleMat : mats.roadMat;
-  addLayer(pavement, -0.022, spec.yOffset - 0.001, surface);
+  addLayer(pavement, -0.022, spec.yOffset - 0.051, surface);
 }
 
 /**
@@ -489,7 +499,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     for (const arm of candidates) {
       if (marked.some(m => Math.hypot(m.x-arm.x, m.z-arm.z) < 28)) continue;
       if (Math.hypot(arm.x-jc.x, arm.z-jc.z) < jc.radius) continue;
-      addCrosswalk(roadGroup, arm.x, arm.z, Math.max(4.8, arm.width - 1.0), arm.angle, mats.whiteLineMat, 0.094 + bridgeHeight(arm.x, arm.z, map));
+      addCrosswalk(roadGroup, arm.x, arm.z, Math.max(4.8, arm.width - 1.0), arm.angle, mats.whiteLineMat, 0.044 + bridgeHeight(arm.x, arm.z, map));
       marked.push({ ...arm, radius: 0 });
       break;
     }
@@ -797,6 +807,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
   const plazaConcreteTex = createConcreteTexture(harbor ? "#989489" : "#c4c9ce", 905);
   const lotAsphaltTex = createDrivewayTexture(harbor ? "#62625e" : "#515762", 908);
+  const roadAsphaltTex = createAsphaltTexture("#4d535e", 909);
   const woodTex = createWoodPlankTexture("#9c6b42", 903);
   const dirtTex = createDrivewayTexture(mangrove?"#947857":"#b78f5c", 906);
   // Separate texture instance so its tiling cannot alter the beach brush.
@@ -815,7 +826,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   const oceanMat = water.oceanMaterial;
   const surfaceBias = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
   const markingBias = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-  const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965",...surfaceBias}) : createPixelMaterial("#4d535e", surfaceBias);
+  const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965",vertexColors:true,...surfaceBias}) : createPixelMaterial(roadAsphaltTex, {vertexColors:true,...surfaceBias});
   const dirtMat = createPixelMaterial(dirtTex, surfaceBias);
   const dirtRutMat = createPixelMaterial("#967145", surfaceBias);
   const sandRoadMat = createPixelMaterial(sandRoadTex, surfaceBias);
@@ -1369,7 +1380,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     materials.delete(oceanMat);
     materials.delete(beachSurface?.material);
     for (const mat of materials) mat.dispose();
-    for (const texture of [grassTex,sandTex,sidewalkTex,plazaConcreteTex,lotAsphaltTex,woodTex,dirtTex,sandRoadTex,cobbleTex]) {
+    for (const texture of [grassTex,sandTex,sidewalkTex,plazaConcreteTex,lotAsphaltTex,roadAsphaltTex,woodTex,dirtTex,sandRoadTex,cobbleTex]) {
       texture.dispose();
     }
     beachSurface?.dispose();

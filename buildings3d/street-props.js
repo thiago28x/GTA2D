@@ -7,7 +7,13 @@ import { ROAD_CLOSURE_MESHES } from "./road-closure-props.js";
 import { POOL_PROP_MESHES } from "./pool-props.js";
 import { FISHING_CAMP_MESHES } from "./fishing-camp-props.js";
 import { createFenderBenderBillboard } from "./fender-bender-billboard.js";
-import { createPixelMaterial, createSignTexture } from "./textures.js";
+import {
+  createConcreteTexture,
+  createHedgeTexture,
+  createPixelMaterial,
+  createSignTexture,
+  createWoodPlankTexture,
+} from "./textures.js";
 import { createCanalGolfCart } from "./archetypes/canalGolfCart.js";
 import { createVariationRng } from "./variations.js";
 
@@ -410,18 +416,64 @@ export function createParkingMeter() {
 }
 
 // --------------------------------------------------------------- sidewalk
+const benchWoodMatCache = new Map();
+function getBenchWoodMat(woodColor) {
+  let mat = benchWoodMatCache.get(woodColor);
+  if (!mat) {
+    mat = createPixelMaterial(createWoodPlankTexture(woodColor, 412));
+    benchWoodMatCache.set(woodColor, mat);
+  }
+  return mat;
+}
+
+const planterFoliageMatCache = new Map();
+function getPlanterFoliageMat(color, seed) {
+  const key = `${color}:${seed}`;
+  let mat = planterFoliageMatCache.get(key);
+  if (!mat) {
+    mat = createPixelMaterial(createHedgeTexture(color, seed));
+    planterFoliageMatCache.set(key, mat);
+  }
+  return mat;
+}
+
+let planterBodyMat = null;
+let planterRimMat = null;
+function getPlanterConcreteMats() {
+  if (!planterBodyMat) {
+    planterBodyMat = createPixelMaterial(createConcreteTexture("#b9c0c7", 621, { joints: false }));
+    planterRimMat = createPixelMaterial(createConcreteTexture("#cdd4db", 622, { joints: false }));
+  }
+  return [planterBodyMat, planterRimMat];
+}
+
 export function createParkBench(woodColor = "#9a6538") {
   const group = new THREE.Group();
-  const wood = woodColor;
+  const woodMat = getBenchWoodMat(woodColor);
+  const woodBox = (w, h, d, x, y, z, rx = 0) => {
+    const mesh = createWorldBox(w, h, d, woodMat);
+    mesh.position.set(x, y, z);
+    if (rx) mesh.rotation.x = rx;
+    group.add(mesh);
+    return mesh;
+  };
   for (const dz of [-0.16, 0.02, 0.2]) {
-    box(group, 1.9, 0.07, 0.15, wood, 0, 0.48, dz);
+    woodBox(1.9, 0.07, 0.15, 0, 0.48, dz);
   }
-  for (const dy of [0.78, 0.98]) {
-    box(group, 1.9, 0.16, 0.06, wood, 0, dy, -0.3, -0.18);
+  const tilt = -0.18;
+  const uY = Math.cos(tilt);
+  const uZ = Math.sin(tilt);
+  const nY = -Math.sin(tilt);
+  const nZ = Math.cos(tilt);
+  for (const offset of [0.07, 0.25]) {
+    // Keep both backrest slats on the same tilted plane, cleanly in front of the posts.
+    const sy = 0.72 + offset * uY + 0.078 * nY;
+    const sz = -0.28 + offset * uZ + 0.078 * nZ;
+    woodBox(1.9, 0.16, 0.06, 0, sy, sz, tilt);
   }
   for (const sx of [-0.82, 0.82]) {
     box(group, 0.09, 0.48, 0.52, "#2e4a42", sx, 0.24, 0.02);
-    box(group, 0.09, 0.62, 0.09, "#2e4a42", sx, 0.72, -0.28, -0.18);
+    box(group, 0.09, 0.62, 0.09, "#2e4a42", sx, 0.72, -0.28, tilt);
     box(group, 0.09, 0.07, 0.56, "#2e4a42", sx, 0.7, 0.02);
   }
   return group;
@@ -755,13 +807,25 @@ export function createCafeTableUmbrella() {
 
 export function createPlanterBox() {
   const group = new THREE.Group();
-  box(group, 1.7, 0.52, 0.72, "#b9c0c7", 0, 0.26, 0);
-  box(group, 1.78, 0.1, 0.8, "#cdd4db", 0, 0.54, 0);
+  const [bodyMat, rimMat] = getPlanterConcreteMats();
+  const body = createWorldBox(1.7, 0.52, 0.72, bodyMat);
+  body.position.set(0, 0.26, 0);
+  group.add(body);
+  const rim = createWorldBox(1.78, 0.1, 0.8, rimMat);
+  rim.position.set(0, 0.54, 0);
+  group.add(rim);
   box(group, 1.56, 0.08, 0.58, "#4a3421", 0, 0.58, 0);
   const greens = ["#4ca338", "#5cb84a", "#3e8f2e"];
+  const bushGeo = new THREE.DodecahedronGeometry(0.21, 0);
   for (let i = 0; i < 5; i++) {
     const x = -0.62 + i * 0.31;
-    ball(group, 0.21, greens[i % 3], x, 0.78, (i % 2 === 0 ? -0.1 : 0.12), 1, 0.82, 1);
+    const bush = new THREE.Mesh(bushGeo, getPlanterFoliageMat(greens[i % 3], 710 + (i % 3)));
+    bush.position.set(x, 0.78, i % 2 === 0 ? -0.1 : 0.12);
+    bush.scale.set(1, 0.82, 1);
+    bush.rotation.y = i * 0.7;
+    bush.castShadow = true;
+    bush.receiveShadow = true;
+    group.add(bush);
   }
   const flowers = ["#f064a8", "#f2c230", "#f0705b", "#ffffff"];
   for (let i = 0; i < 9; i++) {

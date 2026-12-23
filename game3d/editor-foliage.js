@@ -168,3 +168,38 @@ export function createFoliageClearance(roads, records, bounds, isFoliage, {index
     return false;
   };
 }
+
+export function findOverlappingFoliageRecords(
+  records,
+  bounds,
+  {
+    buildingRecs = records,
+    isBuilding = rec => rec.category === "building",
+    isFoliage = rec => rec.category === "foliage",
+  } = {},
+) {
+  const buildingPrints = [];
+  for (const rec of buildingRecs) {
+    if (rec.deleted || !isBuilding(rec)) continue;
+    const box = bounds(rec.obj);
+    if (!box.empty) buildingPrints.push(footprint(rec.obj, box));
+  }
+  if (!buildingPrints.length) return [];
+
+  let buildingIndex = null;
+  if (buildingPrints.length >= 32) {
+    buildingIndex = new EditorAabbIndex();
+    for (const p of buildingPrints) buildingIndex.add(p);
+  }
+
+  const hits = [];
+  for (const rec of records) {
+    if (rec.deleted || !isFoliage(rec)) continue;
+    const box = bounds(rec.obj);
+    if (box.empty) continue;
+    const foliagePrint = footprint(rec.obj, box);
+    const candidates = buildingIndex ? buildingIndex.candidates(foliagePrint) : buildingPrints;
+    if (candidates.some(b => overlaps(foliagePrint, b))) hits.push(rec);
+  }
+  return hits;
+}

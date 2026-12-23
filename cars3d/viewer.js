@@ -11,6 +11,7 @@ import {
   detectMotorbikeLaunch,
   hasLaunchWheelie,
   isMotorbike,
+  setVehicleAccelScale,
 } from "../shared/vehicle-physics.js";
 import {
   applySeatedRiderTransform,
@@ -44,6 +45,7 @@ import {
 } from "./deformations.js";
 
 const performanceTuning = createPerformanceTuning(() => window.localStorage);
+const ACCEL_SCALE_STORAGE_KEY = "cars3d.accel-scale.v1";
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
   pixelScale: 2,
@@ -72,8 +74,26 @@ const els = {
   btnCrashCorrala: document.getElementById("btnCrashCorrala"),
   btnCrashReset: document.getElementById("btnCrashReset"),
   btnBikeLights: document.getElementById("btnBikeLights"),
+  rngAccelScale: document.getElementById("rngAccelScale"),
+  valAccelScale: document.getElementById("valAccelScale"),
   crashStatus: document.getElementById("crashStatus"),
 };
+
+function applyAccelScale(percent) {
+  const clamped = Math.max(40, Math.min(120, Math.round(Number(percent) || 80)));
+  if (els.rngAccelScale) els.rngAccelScale.value = String(clamped);
+  if (els.valAccelScale) els.valAccelScale.textContent = String(clamped);
+  setVehicleAccelScale(clamped / 100);
+  try { window.localStorage.setItem(ACCEL_SCALE_STORAGE_KEY, String(clamped)); } catch {}
+}
+
+try {
+  const saved = Number(window.localStorage.getItem(ACCEL_SCALE_STORAGE_KEY));
+  applyAccelScale(Number.isFinite(saved) && saved > 0 ? saved : 80);
+} catch {
+  applyAccelScale(80);
+}
+els.rngAccelScale?.addEventListener("input", () => applyAccelScale(els.rngAccelScale.value));
 
 /**
  * Builds the checkered asphalt road pad + raised sidewalk curb matching the reference showcase.
@@ -917,7 +937,7 @@ function stepStudioDrive(entry, dt) {
   const spec = entry.spec || {};
   const maxSpeed = spec.maxSpeed ?? 22;
   const reverseMax = spec.reverseMax ?? -8;
-  const accel = spec.accel ?? 18;
+  const accel = (spec.accel ?? 18) * VEHICLE_ACCEL_SCALE;
   const brakeDecel = spec.brakeDecel ?? 30;
   const drag = spec.drag ?? 6.5;
   const turnRate = spec.turnRate ?? 2.4;

@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
-import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints } from "../../game3d/editor-foliage.js";
+import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints, findOverlappingFoliageRecords } from "../../game3d/editor-foliage.js";
 import { createPalmMesh } from "../../game3d/palm-foliage-presets.js";
 import { createRoadPath } from "../../shared/road-network.js";
 import { createRoadPavementTest } from "../../shared/road-furniture.js";
@@ -129,4 +129,32 @@ test("erase stroke returns original-order candidates through lazy indexing and l
  }
  const huge={minX:-100,maxX:1000,minZ:-100,maxZ:1000};
  expect(q(huge)).toEqual(records);
+});
+
+test("findOverlappingFoliageRecords finds trees overlapping rotated houses and leaning palm crowns", () => {
+  const house = at(new THREE.Mesh(new THREE.BoxGeometry(8, 4, 4)), 10, 0, Math.PI / 2);
+  const houseRec = { id: "house-1", category: "building", obj: house };
+  const deletedHouse = { id: "house-del", category: "building", deleted: true, obj: at(new THREE.Mesh(new THREE.BoxGeometry(6, 4, 6)), -20, 0) };
+  const clippingLeafy = { id: "tree-hit", category: "foliage", obj: at(createLeafyTree(), 10, 4.5) };
+  const leaningPalmHit = { id: "palm-hit", category: "foliage", obj: at(createPalmMesh(THREE, "windward-low-lean"), 7, 0) };
+  const leaningPalmAway = { id: "palm-ok", category: "foliage", obj: at(createPalmMesh(THREE, "windward-low-lean"), 7, 0, Math.PI) };
+  const clearTree = { id: "tree-ok", category: "foliage", obj: at(createLeafyTree(), -20, 0) };
+  const deletedTree = { id: "tree-del", category: "foliage", deleted: true, obj: at(createLeafyTree(), 10, 0) };
+  const propRec = { id: "prop-1", category: "prop", obj: at(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)), 10, 0) };
+
+  const records = [houseRec, deletedHouse, clippingLeafy, leaningPalmHit, leaningPalmAway, clearTree, deletedTree, propRec];
+  const hits = findOverlappingFoliageRecords(records, obj => preview.bounds(obj));
+  expect(hits.map(r => r.id)).toEqual(["tree-hit", "palm-hit"]);
+
+  // Broad-phase AABB index path (>=32 buildings) produces identical hits.
+  const manyBuildings = Array.from({ length: 40 }, (_, i) => ({
+    id: `filler-${i}`,
+    category: "building",
+    obj: at(new THREE.Mesh(new THREE.BoxGeometry(4, 4, 4)), 100 + i * 12, 100),
+  }));
+  const indexedHits = findOverlappingFoliageRecords([...manyBuildings, ...records], obj => preview.bounds(obj));
+  expect(indexedHits.map(r => r.id)).toEqual(["tree-hit", "palm-hit"]);
+
+  // Subset buildingRecs scopes the check to just the passed buildings.
+  expect(findOverlappingFoliageRecords(records, obj => preview.bounds(obj), { buildingRecs: manyBuildings })).toEqual([]);
 });

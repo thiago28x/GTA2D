@@ -49,3 +49,80 @@ test("rapid fence samples clip one accepted endpoint, snapped repeats skip work,
     expect(writes.length).toBe(1);
   }finally{globalThis.document=old;}
 });
+
+test("the dashed fence guide follows clipped segments rather than the full dragged span",()=>{
+  const dom=domFixture(), old=globalThis.document;
+  globalThis.document=dom.document;
+  const strokes=[], zero=()=>{};
+  let dash=[];
+  const ctx={setLineDash:d=>{dash=d;},clearRect:zero,beginPath:zero,moveTo:zero,lineTo:zero,stroke:zero,arc:zero,fill:zero};
+  dom.get("fenceOverlay").getContext=()=>ctx;
+  ctx.beginPath=()=>{ctx.from=ctx.to=null;};
+  ctx.moveTo=(x,y)=>{ctx.from=[x,y];};
+  ctx.lineTo=(x,y)=>{ctx.to=[x,y];};
+  ctx.stroke=()=>strokes.push({from:ctx.from,to:ctx.to,color:ctx.strokeStyle,dash:[...dash]});
+  const canvas={...dom.make(),clientWidth:600,clientHeight:400};
+  const camera=new THREE.OrthographicCamera(-25,25,20,-20,.1,200);
+  camera.position.set(40,40,40);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  const terrain={polygon:[[-30,-30],[30,-30],[30,30],[-30,30]]};
+  const ground={fenceRuns:[],authoredFences:[],clipFenceLine:(a,b)=>[{a,b:[b[0]/2,b[1]]}]};
+  try{
+    const editor=createFenceEditor({canvas,camera,groundPoint:event=>({x:event.clientX,z:event.clientY}),
+      snapValue:Math.round,records:new Map(),
+      readMap:()=>({regionId:"vice-key-1",terrain,ground:{fenceLines:[]}}),
+      readGround:()=>ground,commit:()=>{}});
+    editor.setActive(true);
+    dom.get("fenceDraw").onclick();
+    editor.down({clientX:0,clientY:3,pointerId:4});
+    editor.move({clientX:20,clientY:3,pointerId:4});
+    editor.render();
+    const guides=strokes.filter(s=>s.color==="#ff856e"&&s.dash.length);
+    expect(guides.length).toBe(1);
+    const solid=strokes.filter(s=>s.color==="#ffd15a");
+    expect(solid.length).toBe(1);
+    expect(guides[0].to).toEqual(solid[0].to);
+  }finally{globalThis.document=old;}
+});
+
+test("new fences and paths snap their ends onto nearby existing ends",()=>{
+  const dom=domFixture(), old=globalThis.document;
+  globalThis.document=dom.document;
+  const canvas={...dom.make(),clientWidth:600,clientHeight:400};
+  const camera=new THREE.OrthographicCamera(-25,25,20,-20,.1,200);
+  camera.position.set(40,40,40);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  const point=new THREE.Vector3();
+  const screen=(x,z,dx=0,dz=0)=>{
+    point.set(x,0,z).project(camera);
+    return {clientX:(1+point.x)*600/2+dx,clientY:(1-point.y)*400/2+dz,pointerId:4};
+  };
+  const terrain={polygon:[[-30,-30],[30,-30],[30,30],[-30,30]]};
+  const ground={
+    fenceRuns:[
+      {a:[0,3],b:[8,3],segments:[{a:[0,3],b:[8,3]}]},
+      {a:[16,3],b:[24,3],segments:[{a:[16,3],b:[24,3]}]},
+    ],
+    authoredFences:[],clipFenceLine:(a,b)=>[{a,b}],
+  };
+  const writes=[],pathWrites=[];
+  try{
+    const editor=createFenceEditor({canvas,camera,groundPoint:event=>({x:event.clientX,z:event.clientY}),
+      snapValue:Math.round,records:new Map(),
+      readMap:()=>({regionId:"vice-key-1",terrain,ground:{fenceLines:[]}}),
+      readGround:()=>ground,commit:settings=>writes.push(settings),
+      commitPaths:walks=>pathWrites.push(walks)});
+    editor.setActive(true);
+    dom.get("fenceDraw").onclick();
+    editor.down(screen(8,3,3,-3));
+    editor.move(screen(16,3,3,3));
+    editor.up(screen(16,3,3,3));
+    expect(writes[0].fenceLines).toEqual([{a:[8,3],b:[16,3],kind:"picket"}]);
+
+    editor.setActive(true);
+    dom.get("pathDraw").onclick();
+    editor.down(screen(8,3,-4,3));
+    editor.move(screen(16,3,-3,-3));
+    editor.up(screen(16,3,-3,-3));
+    expect(pathWrites[0][0].points[0]).toEqual([8,3]);
+    expect(pathWrites[0][0].points.at(-1)).toEqual([16,3]);
+  }finally{globalThis.document=old;}
+});

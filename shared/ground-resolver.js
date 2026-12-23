@@ -730,19 +730,27 @@ function segmentIntersectionParams(a, b, c, d) {
 
 function buildEdgeGrid(mask, cellSize = 16) {
   const grid = new Map();
-  const insert = (x, z, item) => {
-    const key = Math.floor(x / cellSize) + "," + Math.floor(z / cellSize);
-    let bucket = grid.get(key);
-    if (!bucket) { bucket = []; grid.set(key, bucket); }
-    bucket.push(item);
+  // Index every cell an edge touches, not just its endpoints and midpoint:
+  // long shoreline/road/opening edges otherwise vanish from cells crossed by
+  // a fence line, leaving intersections undetected and the fence cut short.
+  const insert = (edge) => {
+    const [a, b] = edge;
+    const minX = Math.floor(Math.min(a[0], b[0]) / cellSize);
+    const maxX = Math.floor(Math.max(a[0], b[0]) / cellSize);
+    const minZ = Math.floor(Math.min(a[1], b[1]) / cellSize);
+    const maxZ = Math.floor(Math.max(a[1], b[1]) / cellSize);
+    for (let cx = minX; cx <= maxX; cx++) {
+      for (let cz = minZ; cz <= maxZ; cz++) {
+        const key = cx + "," + cz;
+        let bucket = grid.get(key);
+        if (!bucket) { bucket = []; grid.set(key, bucket); }
+        bucket.push(edge);
+      }
+    }
   };
   for (const part of mask || []) {
     for (const ring of part) {
-      for (const [a, b] of ringEdges(ring)) {
-        insert(a[0], a[1], [a, b]);
-        insert(b[0], b[1], [a, b]);
-        insert((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, [a, b]);
-      }
+      for (const edge of ringEdges(ring)) insert(edge);
     }
   }
   return { grid, cellSize };
