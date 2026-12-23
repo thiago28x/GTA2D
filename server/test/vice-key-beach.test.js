@@ -19,10 +19,14 @@ test("widened beaches connect to dry land and walkable fishing piers", () => {
   const piers = getPierDefs(map).filter(p => p.id.startsWith("vk-coastal-pass-"));
   expect(piers.length).toBe(2);
   for (const pier of piers) {
-    expect(onCustomLand(pier.x, pier.zCenter - pier.length / 2 + .3, 0, map.terrain)).toBe(true);
+    const shore = pier.length / 2 - .3;
+    expect(onCustomLand(pier.x-Math.sin(pier.rotY)*shore,pier.zCenter-Math.cos(pier.rotY)*shore,0,map.terrain),pier.id).toBe(true);
     expect(onCustomLand(pier.x, pier.zCenter, 0, map.terrain)).toBe(false);
     expect(isOnPier(pier.x, pier.zCenter, 0, map)).toBe(true);
   }
+});
+
+test("historical coastal scenery quantity and dry placement", () => {
   const scenery = map.objects.filter(o => o.id.startsWith("vk-coastal-pass-") &&
     (o.category === "foliage" || o.category === "beach"));
   expect(scenery.length).toBeGreaterThan(50);
