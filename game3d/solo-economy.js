@@ -1,3 +1,4 @@
+import { commitSessionCrimeStats } from "../shared/crime-reward-receipts.js";
 import { economyReceiptDetails } from "../shared/economy-receipt-details.js";
 import { memoryVehicleMethods } from "../shared/memory-vehicles.js";
 import { recordEconomyStats } from "../shared/player-stats.js";
@@ -18,7 +19,11 @@ export function soloEconomy(startingMoney = 500) {
       used:(_id,garageId)=>[...store.ownedVehicles.values()].filter(v=>v.garageId===garageId).length,
       onDeed:(id,deed)=>{if(!store.playerGarages.has(id))store.playerGarages.set(id,new Set());store.playerGarages.get(id).add(deed.garageId);},
     }),
-    loadOrCreatePlayer: async ({id,username,spawn}) => ({id,username,...spawn,money}),
+    loadOrCreatePlayer: async ({id,username,spawn}) => ({
+      id,username,...spawn,money,
+      crime:{points:store.players.get("solo").crimePoints??0,counters:store.players.get("solo").crimeCounters??{}},
+    }),
+    async saveCrimeStats(playerId,snapshot){return commitSessionCrimeStats(this,playerId,snapshot);},
     getInventory: async () => [...inventory].map(([itemId,quantity]) => ({itemId,quantity})),
     getPlayerFlags:async(_id,prefix="")=>[...flags].filter(key=>key.startsWith(prefix)),
     async setPlayerFlag(_id,key) {const alreadySet=flags.has(key);flags.add(key);return{ok:true,alreadySet};},
@@ -33,7 +38,7 @@ export function soloEconomy(startingMoney = 500) {
       return{ok:true,alreadySet:false,money,amount};
     },
     async applyEconomyTx({playerId="solo",idempotencyKey,deltaMoney=0,itemId=null,deltaQty=0,maxQty=Infinity,reason="tx",meta={},includeReceipt=false}) {
-      if (ledger.has(idempotencyKey)) {
+      if (ledger.has(idempotencyKey) || this.ledger.has(idempotencyKey)) {
         const existing=this.ledger.get(idempotencyKey);
         if(existing && (existing.playerId!==playerId || (existing.reason!=="tx"&&existing.reason!==reason) || existing.itemId!==itemId))
           return {ok:false,error:"IDEMPOTENCY_CONFLICT"};

@@ -1,6 +1,6 @@
 import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from "./room-join.js";
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
-import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, checkpointRoom, checkpointDepartedPlayer } from "./room-persistence.js";
+import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, queueLevelRewards, checkpointRoom, checkpointDepartedPlayer } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
 import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
@@ -23,7 +23,6 @@ import { recoverPlayer } from "./player-recovery.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
 import { getPierDefs, getRandomRoadsideSpawn } from "./island-math.js";
-import { REGIONS } from "./regions.js";
 import {
   PROTOCOL_VERSION,
   NET_DEFAULTS,
@@ -844,37 +843,7 @@ export class GameRoom {
 
   afterCrimeBank(player, events) {
     player.level = levelFromPoints(player.crime.points);
-    for (const event of events) {
-      if (event.kind === "levelUp" && this.store.recordAnalyticsEvent) {
-        for (const region of REGIONS) {
-          if (region.minLevel !== event.level || region.minLevel <= 1) continue;
-          player.analyticsPending = Promise.resolve(player.analyticsPending)
-            .then(() => this.store.recordAnalyticsEvent({
-              playerId: player.id,
-              eventName: "island_unlocked",
-              properties: { level: event.level },
-              regionId: region.id,
-              isTest: player.isTest,
-              isImpersonation: player.isImpersonation,
-            }))
-            .catch((e) => console.warn("[analytics] island_unlocked failed:", e.message));
-        }
-      }
-      if (event.kind !== "levelUp" || !event.cash) continue;
-      // Idempotent per level reached: points never decrease, so a level
-      // can only be paid once even across reconnects/restarts.
-      const charge = {
-        playerId: player.id,
-        idempotencyKey: `levelup:${player.id}:${event.level}`,
-        deltaMoney: event.cash,
-        reason: "level_up_bonus",
-        meta: { level: event.level },
-      };
-      player.levelUpPending = Promise.resolve(player.levelUpPending)
-        .then(() => this.store.applyEconomyTx(charge))
-        .then((result) => { if (result?.ok) player.money = result.money; })
-        .catch((error) => console.error("Level-up bonus failed", error));
-    }
+    queueLevelRewards(player, events);
     this.persistCrime(player);
   }
 
