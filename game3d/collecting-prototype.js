@@ -21,6 +21,7 @@ export const PROTOTYPE_ITEMS = Object.freeze([
 
 const BAG_SLOTS = 12;
 const PICKUP_RADIUS = 1.7;
+const DRAW_RADIUS = 12; // reveals nearby finds, not distant beacons
 const WORLD_COUNT = 10; // items alive in the world at once
 const RESPAWN_MS = 4000;
 
@@ -184,12 +185,15 @@ export function createCollectingPrototype({ scene, getPlayer, onToast, onPickupS
     }
     for (let i = world.length - 1; i >= 0; i--) {
       const entry = world[i];
+      const distance = Math.hypot(p.x - entry.x, p.z - entry.z);
+      entry.holder.visible = distance <= DRAW_RADIUS;
+      if (!entry.holder.visible) continue;
       const bob = Math.sin(now / 420 + entry.phase);
       entry.sprite.position.y = 0.85 + bob * 0.14;
       const pulse = 1 + Math.sin(now / 300 + entry.phase) * 0.16;
       entry.ring.scale.set(pulse, pulse, 1);
       if (p.isInVehicle) continue;
-      if (Math.hypot(p.x - entry.x, p.z - entry.z) > PICKUP_RADIUS) continue;
+      if (distance > PICKUP_RADIUS) continue;
       if (!collect(entry)) {
         if (now < toastCooldownUntil) continue;
         toastCooldownUntil = now + 2500;
