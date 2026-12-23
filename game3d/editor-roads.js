@@ -127,6 +127,10 @@ export class RoadEditorController {
 
     this.nodeHandles = []; // { mesh, roadId, nodeIndex }
     this.sectionPaths = new Map();
+    this.roadOverlayEntries = new Map();
+    this.drawingOverlay = new THREE.Group();
+    this.drawingOverlay.name = "RoadDrawingPreview";
+    this.overlayGroup.add(this.drawingOverlay);
 
     // Materials
     this.matLineIdle = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthTest: false });
@@ -847,14 +851,17 @@ export class RoadEditorController {
 
     if (this.tool === "draw") {
       const snapped = this.snapPoint(groundPt.x, groundPt.z, { gridSnap });
+      const moved = !this.hoverPoint || this.hoverPoint[0] !== snapped.x || this.hoverPoint[1] !== snapped.z;
+      const changedSnap = this.hoverSnap?.kind !== (snapped.kind === "grid" ? undefined : snapped.kind) ||
+        this.hoverSnap?.roadId !== snapped.roadId || this.hoverSnap?.nodeIndex !== snapped.nodeIndex;
       this.hoverPoint = [snapped.x, snapped.z];
       this.hoverSnap = snapped.kind !== "grid" ? snapped : null;
       this.snapRing.visible = Boolean(this.hoverSnap);
       if (this.hoverSnap) {
         this.snapRing.position.set(this.hoverSnap.x, NODE_Y + 0.08, this.hoverSnap.z);
       }
-      this.rebuildOverlay();
-      return true;
+      if (moved) this.rebuildDrawingOverlay();
+      return moved || changedSnap;
     }
 
     if (this.draggingNode) {
@@ -1330,100 +1337,120 @@ export class RoadEditorController {
   }
 
   // ---------- 3D overlay ----------
-  rebuildOverlay() {
-    if (this.cut) {
-      this.cut = null;
-      if (this.tool === "cut") this.tool = "select";
+  disposeRoadOverlayEntry(entry) {
+    for (const child of entry.children) {
+      child.removeFromParent();
+      if (child.geometry && child.geometry !== this.geoNodeBig && child.geometry !== this.geoNodeSmall) child.geometry.dispose();
     }
-    this.cutOverlay.visible = false;
-    this.updateNodeHover(null);
-    this.highlightSection(this.hoverSectionMesh, null, null);
-    this.highlightSection(this.selectedSectionMesh, null, null);
+  }
+
+  resetRoadOverlay() {
+    for (const entry of this.roadOverlayEntries.values()) this.disposeRoadOverlayEntry(entry);
+    this.roadOverlayEntries.clear();
     this.sectionPaths.clear();
     this.closedPaths = [];
-    while (this.overlayGroup.children.length > 0) {
-      const child = this.overlayGroup.children[0];
-      this.overlayGroup.remove(child);
-      if (child.geometry && child.geometry !== this.geoNodeBig && child.geometry !== this.geoNodeSmall) {
-        child.geometry.dispose();
-      }
-    }
     this.nodeHandles.length = 0;
-    if (!this.active) return;
+  }
 
-    const roads = this.getRoads();
-    for (const road of roads) {
-      const roadSelNodes = this.selectedNodes.get(road.id);
-      const hasSelNodes = Boolean(roadSelNodes && roadSelNodes.size > 0);
-      const isSel = road.id === this.selectedRoadId || hasSelNodes;
-      const trace = traceRoad(road);
-      const samples = trace.points;
-      if (samples.length >= 2) {
-        const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-        for (const [x, z] of samples) {
-          bounds.minX = Math.min(bounds.minX, x); bounds.maxX = Math.max(bounds.maxX, x);
-          bounds.minZ = Math.min(bounds.minZ, z); bounds.maxZ = Math.max(bounds.maxZ, z);
-        }
-        this.sectionPaths.set(road.id, { ...trace, bounds });
-        // Keep picking the whole road. The editor projects closed paths separately
-        // so the dash width and gaps stay readable at every zoom level.
-        const access = road.allowVehicles === false && road.allowPedestrians === false
-          ? { samples: [], closedSamples: [samples] }
-          : roadAIAccessRange(road, samples);
-        this.closedPaths.push(...access.closedSamples);
-        if (access.samples.length >= 2) {
-          const verts = access.samples.map(([x, z]) => new THREE.Vector3(x, OVERLAY_Y + (isSel ? 0.04 : 0), z));
-          const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(verts), isSel ? this.matLineSelected : this.matLineIdle);
-          line.renderOrder = isSel ? 1000 : 995;
-          this.overlayGroup.add(line);
-        }
+  roadOverlayEntry(road, isSel, activeNodes) {
+    const prev = this.roadOverlayEntries.get(road.id);
+    const samePoint = (a,b) => a === b || Boolean(a && b && Object.is(a[0],b[0]) && Object.is(a[1],b[1]));
+    if (prev && prev.road === road && prev.isSel === isSel &&
+      prev.activeNodes.length === activeNodes.length && prev.activeNodes.every((v,i)=>v===activeNodes[i]) &&
+      Object.is(prev.smooth,road.smooth) && prev.allowVehicles===road.allowVehicles &&
+      prev.allowPedestrians===road.allowPedestrians && samePoint(prev.aiClosedStart,road.aiClosedStart) &&
+      samePoint(prev.aiClosedEnd,road.aiClosedEnd) && prev.controlPoints.length===road.points.length &&
+      prev.controlPoints.every((p,i)=>samePoint(p,road.points[i]))) return prev;
+    if (prev) this.disposeRoadOverlayEntry(prev);
+    const entry = {
+      road,isSel,activeNodes,smooth:road.smooth,allowVehicles:road.allowVehicles,allowPedestrians:road.allowPedestrians,
+      aiClosedStart:road.aiClosedStart?.slice()??road.aiClosedStart,aiClosedEnd:road.aiClosedEnd?.slice()??road.aiClosedEnd,
+      controlPoints:road.points.map(p=>p.slice()),children:[],handles:[],closedPaths:[],path:null,
+    };
+    const add = obj => { entry.children.push(obj); this.overlayGroup.add(obj); };
+    const trace = traceRoad(road);
+    const samples = trace.points;
+    if (samples.length >= 2) {
+      const bounds = {minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
+      for (const [x,z] of samples) {
+        bounds.minX=Math.min(bounds.minX,x);bounds.maxX=Math.max(bounds.maxX,x);
+        bounds.minZ=Math.min(bounds.minZ,z);bounds.maxZ=Math.max(bounds.maxZ,z);
       }
-
-      if (isSel) {
-        road.points.forEach(([x, z], idx) => {
-          const isActiveNode = Boolean(roadSelNodes?.has(idx)) || (road.id === this.selectedRoadId && idx === this.selectedNodeIndex);
-          const m = new THREE.Mesh(
-            this.geoNodeBig,
-            isActiveNode ? this.matNodeActive : this.matNodeSelectedRoad
-          );
-          m.position.set(x, NODE_Y + (isActiveNode ? 0.02 : 0), z);
-          m.renderOrder = isActiveNode ? 1002 : 1001;
-          this.overlayGroup.add(m);
-          this.nodeHandles.push({ mesh: m, roadId: road.id, nodeIndex: idx });
-        });
-      } else if (road.points.length >= 2) {
-        // Subtle endpoint dots on unselected roads so snap points are visible
-        for (const idx of [0, road.points.length - 1]) {
-          const [x, z] = road.points[idx];
-          const m = new THREE.Mesh(this.geoNodeSmall, this.matNodeIdleEnd);
-          m.position.set(x, NODE_Y - 0.06, z);
-          m.renderOrder = 996;
-          this.overlayGroup.add(m);
-        }
+      entry.path={...trace,bounds};
+      const access=road.allowVehicles===false&&road.allowPedestrians===false
+        ? {samples:[],closedSamples:[samples]} : roadAIAccessRange(road,samples);
+      entry.closedPaths=access.closedSamples;
+      if(access.samples.length>=2){
+        const verts=access.samples.map(([x,z])=>new THREE.Vector3(x,OVERLAY_Y+(isSel?.04:0),z));
+        const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(verts),isSel?this.matLineSelected:this.matLineIdle);
+        line.renderOrder=isSel?1000:995;
+        add(line);
       }
     }
+    if(isSel)road.points.forEach(([x,z],idx)=>{
+      const active=activeNodes[idx];
+      const mesh=new THREE.Mesh(this.geoNodeBig,active?this.matNodeActive:this.matNodeSelectedRoad);
+      mesh.position.set(x,NODE_Y+(active?.02:0),z);
+      mesh.renderOrder=active?1002:1001;
+      add(mesh);entry.handles.push({mesh,roadId:road.id,nodeIndex:idx});
+    });
+    else if(road.points.length>=2)for(const idx of [0,road.points.length-1]){
+      const [x,z]=road.points[idx],mesh=new THREE.Mesh(this.geoNodeSmall,this.matNodeIdleEnd);
+      mesh.position.set(x,NODE_Y-.06,z);mesh.renderOrder=996;add(mesh);
+    }
+    this.roadOverlayEntries.set(road.id,entry);
+    return entry;
+  }
 
-    if (this.tool === "select") this.highlightSection(this.selectedSectionMesh, this.selectedRoadId, this.getSelectedSection());
+  rebuildOverlay() {
+    if(this.cut){this.cut=null;if(this.tool==="cut")this.tool="select";}
+    this.cutOverlay.visible=false;
+    this.updateNodeHover(null);
+    this.highlightSection(this.hoverSectionMesh,null,null);
+    this.highlightSection(this.selectedSectionMesh,null,null);
+    this.sectionPaths.clear();this.closedPaths=[];this.nodeHandles.length=0;
+    if(!this.active){this.resetRoadOverlay();this.rebuildDrawingOverlay();return;}
+    const ids=new Set(),ordered=[];
+    for(const road of this.getRoads()){
+      ids.add(road.id);
+      const roadSelNodes=this.selectedNodes.get(road.id);
+      const isSel=road.id===this.selectedRoadId||Boolean(roadSelNodes?.size);
+      const activeNodes=isSel?road.points.map((_,idx)=>Boolean(roadSelNodes?.has(idx))||(road.id===this.selectedRoadId&&idx===this.selectedNodeIndex)):[];
+      const entry=this.roadOverlayEntry(road,isSel,activeNodes);
+      if(entry.path)this.sectionPaths.set(road.id,entry.path);
+      this.closedPaths.push(...entry.closedPaths);
+      this.nodeHandles.push(...entry.handles);
+      ordered.push(...entry.children);
+    }
+    for(const [id,entry] of this.roadOverlayEntries)if(!ids.has(id)){
+      this.disposeRoadOverlayEntry(entry);this.roadOverlayEntries.delete(id);
+    }
+    // Preserve authored order for visitors while leaving unchanged object
+    // identities and GPU buffers intact. No child changes parent here.
+    ordered.push(this.drawingOverlay);
+    if(this.overlayGroup.children.some((obj,i)=>obj!==ordered[i])){
+      const order=new Map(ordered.map((obj,i)=>[obj,i]));
+      this.overlayGroup.children.sort((a,b)=>order.get(a)-order.get(b));
+    }
+    if(this.tool==="select")this.highlightSection(this.selectedSectionMesh,this.selectedRoadId,this.getSelectedSection());
+    this.rebuildDrawingOverlay();
+  }
 
-    // Live drawing preview
-    if (this.tool === "draw" && this.drawingPoints.length > 0) {
-      const previewPts = this.hoverPoint
-        ? [...this.drawingPoints, this.hoverPoint]
-        : [...this.drawingPoints];
-      const sampled = sampleRoadCurve(previewPts, this.drawOptions.smooth, 3.0);
-      if (sampled.length >= 2) {
-        const verts = sampled.map(([x, z]) => new THREE.Vector3(x, OVERLAY_Y + 0.08, z));
-        const geo = new THREE.BufferGeometry().setFromPoints(verts);
-        const line = new THREE.Line(geo, this.matLineDraw);
-        line.renderOrder = 1002;
-        this.overlayGroup.add(line);
-      }
-      for (const [x, z] of this.drawingPoints) {
-        const dot = new THREE.Mesh(this.geoNodeBig, this.matNodeDraw);
-        dot.position.set(x, NODE_Y + 0.04, z);
-        dot.renderOrder = 1003;
-        this.overlayGroup.add(dot);
-      }
+  rebuildDrawingOverlay(){
+    for(const child of [...this.drawingOverlay.children]){
+      child.removeFromParent();if(child.geometry!==this.geoNodeBig)child.geometry.dispose();
+    }
+    if(!this.active||this.tool!=="draw"||!this.drawingPoints.length)return;
+    const previewPts=this.hoverPoint?[...this.drawingPoints,this.hoverPoint]:[...this.drawingPoints];
+    const sampled=sampleRoadCurve(previewPts,this.drawOptions.smooth,3);
+    if(sampled.length>=2){
+      const verts=sampled.map(([x,z])=>new THREE.Vector3(x,OVERLAY_Y+.08,z));
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(verts),this.matLineDraw);
+      line.renderOrder=1002;this.drawingOverlay.add(line);
+    }
+    for(const [x,z] of this.drawingPoints){
+      const dot=new THREE.Mesh(this.geoNodeBig,this.matNodeDraw);
+      dot.position.set(x,NODE_Y+.04,z);dot.renderOrder=1003;this.drawingOverlay.add(dot);
     }
   }
 }
