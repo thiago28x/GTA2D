@@ -43,7 +43,7 @@ import { registerStaticPierCollisionMap } from "../shared/island-math.js";
 import { registerStaticCoastline } from "../shared/coastline-index.js";
 import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import { createDefaultIslandMap, validateIslandMap } from "../shared/island-map-schema.js";
-import { saveVehiclePerformance, saveVehiclePrice, VEHICLE_PRICE_ROUTE } from "./vehicle-performance-store.js";
+import { isVehicleAuthoringRequest, handleVehicleAuthoringRequest } from "./http/vehicle-authoring-routes.js";
 import {
   DEFAULT_REGION_STATUS_PATH,
   clearMapCache,
@@ -847,40 +847,13 @@ export async function createGameServer(overrides = {}) {
         );
       }
 
-      if (req.method === "PUT" && url.pathname === VEHICLE_PRICE_ROUTE) {
-        if (!localDev || !config.devMode || config.trustProxy || !isDirectLocalRequest(req,srv)) {
-          return err(403,"forbidden","Direct local editor only.",cors);
-        }
-        let rawBody;
-        try { rawBody=await req.json(); }
-        catch { return err(400,"bad_request","Invalid JSON body.",cors); }
-        try {
-          const result=await saveVehiclePrice(localDev.vehicleCatalogPath || resolve(ROOT,"shared","vehicle-catalog.js"),rawBody);
-          return Response.json(result,{status:result.ok?200:400,headers:cors});
-        } catch(error) { return err(500,"vehicle_catalog_write_failed",error.message,cors); }
-      }
-
-      if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {
-        if (!isDirectLocalRequest(req, srv)) {
-          return err(403, "forbidden", "Local loopback only.", cors);
-        }
-        let rawBody;
-        try {
-          rawBody = await req.json();
-        } catch {
-          return err(400, "bad_request", "Invalid JSON body.", cors);
-        }
-        const catalogPath = localDev?.vehicleCatalogPath || resolve(ROOT, "shared", "vehicle-catalog.js");
-        try {
-          const result = await saveVehiclePerformance(catalogPath, rawBody);
-          if (!result.ok) {
-            return err(400, "invalid_vehicle_performance", result.error, cors);
-          }
-          return Response.json(result, { headers: cors });
-        } catch (error) {
-          if (!localDev) throw error;
-          return err(500, "vehicle_catalog_write_failed", error.message, cors);
-        }
+      if (isVehicleAuthoringRequest(req,url.pathname)) {
+        return handleVehicleAuthoringRequest(req,{
+          enabled:Boolean(localDev && config.devMode && !config.trustProxy),
+          remoteAddress:srv.requestIP(req)?.address,
+          catalogPath:localDev?.vehicleCatalogPath || resolve(ROOT,"shared","vehicle-catalog.js"),
+          headers:cors,
+        });
       }
 
       if (url.pathname === "/version") return activeVersion(req.method, cors);
