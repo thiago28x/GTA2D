@@ -1451,7 +1451,8 @@ import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
 import { createMapParkingMove, mapToParkingOffset } from "./game3d/editor-parking-move.js";
 import { alignNewPierToShore, pierSeawardSign } from "./shared/pier-shore.js";
-import { makePierDirectionArrow, makeParkingSpotMesh, clearParkingSpotMeshes } from "./game3d/parking-spot-gizmos.js";
+import { makePierDirectionArrow } from "./game3d/parking-spot-gizmos.js";
+import { EditorParkingOverlay } from "./game3d/editor-parking-overlay.js";
 
 const $ = (id) => document.getElementById(id);
 let parkingManager, parkingQuick, parkingMove;
@@ -1766,6 +1767,7 @@ function rebuildBaseWorld(mapConfig) {
   planterRoots = [];
   medianTrees = [];
   lastObjectProxyMask = null;
+  parkingOverlay.clear();
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
   baseBuildingRecipes.clear();
   for (const { id, recipe } of getViceKeyLots(normalized)) baseBuildingRecipes.set(id, recipe);
@@ -8263,6 +8265,7 @@ function parkingSpotPose(rec, spot, map, transform = snapshotMapTransform(rec.ob
 const parkingOverlayGroup = new THREE.Group();
 parkingOverlayGroup.renderOrder = 950;
 view.scene.add(parkingOverlayGroup);
+const parkingOverlay = new EditorParkingOverlay(parkingOverlayGroup);
 
 function selectedParkingTarget() {
   const selected = [...selection].map(id => records.get(id)).filter(r => r && !r.deleted);
@@ -8282,7 +8285,7 @@ function effectiveSpotsForRecord(rec) {
 }
 
 function refreshParkingOverlay() {
-  clearParkingSpotMeshes(parkingOverlayGroup);
+  const rows = [];
   const selRec = selectedParkingTarget();
   const toDraw = parkingManager?.showAll ? [...records.values()] : selRec ? [selRec] : [];
   const coast = { regionId: activeMapId, terrain: currentTerrain };
@@ -8306,12 +8309,10 @@ function refreshParkingOverlay() {
       const water = isPierParkingTarget(rec);
       const y = water ? OCEAN_SURFACE_Y : landHeight(worldPose.x, worldPose.z, { terrain: currentTerrain });
       const style = water ? { ...parkingSpotStyle(spots[i]), ...pierParkingSize(spots[i]) } : undefined;
-      const marker = makeParkingSpotMesh(worldPose, spots[i], isActive, isSel, y, style);
-      marker.children[0].userData.parkingTarget = { ownerId: rec.id, spotId: spots[i].id, x: worldPose.x, z: worldPose.z };
-      marker.updateMatrixWorld(true);
-      parkingOverlayGroup.add(marker);
+      rows.push({ ownerId: rec.id, slot: i, spot: spots[i], pose: worldPose, y, active: isActive, selected: isSel, style });
     }
   }
+  parkingOverlay.sync(rows);
   requestEditorDraw();
 }
 

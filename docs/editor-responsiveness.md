@@ -62,3 +62,9 @@ Object transform release now limits pavement cleanup to the records that actuall
 The editor reuses an exact sampled road-edge query while auto-aligning buildings and joining driveways. Bounded queries use conservative width-expanded cells; the original narrow phase still resolves distances, side normals, yaw and ties in authored order. A one-off read uses the original direct path, and a topology edit or island change discards all cached samples. Unlimited shortest-road queries retain the full sampled fallback.
 
 4,500 deterministic queries over all ten canonical islands matched all return fields. Node medians for 400 nearby editor queries were Vice Key 67.11 → 1.60 ms and Rust Harbor 73.39 → 1.25 ms (cold index construction 1.35 and 3.92 ms respectively). Run `node scripts/benchmark-editor-road-frame.mjs`. This is query CPU only, not editor FPS or geometry simplification.
+
+## 11. Parking marker reuse while dragging
+
+Parking/berth pads and arrows keep their actual hit meshes and dimensions during transforms. Moving one owner updates existing markers in place; only appearance/shape changes rebuild a marker. Deleting/closing stale spots releases owned resources exactly once, including the material shared by the arrow shaft and tip. Tests matched exact world matrices and first-hit ordering through drag, style changes and reordering.
+
+The 120-marker/60-frame CPU fixture (three moving markers) took 173 → 2.4 ms for construction/update, with 7,200 repeated marker constructions avoided after the first draw. Run `node scripts/benchmark-editor-parking-overlay.mjs`. Terrain/parking positions, materials and saved records are unchanged.
