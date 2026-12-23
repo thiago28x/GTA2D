@@ -97,8 +97,10 @@ function mergeMeshes(root, meshes, owned, vertexPaint) {
 
 function batchGroup(root, boundaries, spatial = false, owned = null, {
   editable = false, equivalentMaterials = false, styleKeys = new WeakMap(),
+  spatialGeometryCenters = false, spatialCellMeters = 24,
 } = {}) {
   const batches = new Map();
+  const spatialCenter = new THREE.Vector3(), spatialSize = new THREE.Vector3();
   const lookup = (material) => {
     if (!styleKeys.has(material)) styleKeys.set(material, equivalentStaticPaintKey(material));
     return styleKeys.get(material);
@@ -135,7 +137,37 @@ function batchGroup(root, boundaries, spatial = false, owned = null, {
     // Keep long roads and ground decorations independently frustum-cullable.
     if (spatial) {
       const e = obj.matrixWorld.elements;
-      key += "/" + Math.floor(e[12] / 24) + "/" + Math.floor(e[14] / 24);
+      let x = e[12], z = e[14], cellMeters = 24;
+      const centered = spatialGeometryCenters &&
+        material.opacity === 1 && material.depthWrite && material.depthTest && material.colorWrite &&
+        material.blending === THREE.NormalBlending && material.depthFunc === THREE.LessEqualDepth &&
+        !material.stencilWrite && !material.alphaHash && !material.alphaTest && !material.premultipliedAlpha &&
+        material.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+      if (centered) {
+        cellMeters = spatialCellMeters;
+        // Road strips and other procedural meshes can store already-world
+        // coordinates in their vertex buffers, leaving their transform at
+        // the origin. Their actual geometry center, not that origin, belongs
+        // in the intended spatial batch.
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        const box = geometry.boundingBox;
+        if (box && !box.isEmpty()) {
+          box.getCenter(spatialCenter).applyMatrix4(obj.matrixWorld);
+          box.getSize(spatialSize);
+          const width = Math.abs(e[0])*spatialSize.x + Math.abs(e[4])*spatialSize.y + Math.abs(e[8])*spatialSize.z;
+          const depth = Math.abs(e[2])*spatialSize.x + Math.abs(e[6])*spatialSize.y + Math.abs(e[10])*spatialSize.z;
+          if ([spatialCenter.x,spatialCenter.z,width,depth].every(Number.isFinite)) {
+            // A very long piece keeps its own bound rather than dragging
+            // many small cell-local meshes into every frustum.
+            if (width > spatialCellMeters*2 || depth > spatialCellMeters*2) return;
+            x = spatialCenter.x;
+            z = spatialCenter.z;
+          }
+        }
+      }
+      // Preserve the old origin/cell grouping for non-standard material
+      // semantics whose painter/depth order may matter.
+      key += "/" + (centered ? "center/" : "origin/") + Math.floor(x / cellMeters) + "/" + Math.floor(z / cellMeters);
     }
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(obj);
@@ -163,7 +195,10 @@ export function batchEditableModel(root) {
 }
 
 // Run once after authored map edits in gameplay.
-export function batchStaticCity(island, world, { optimizeViceKey = false, cityMaterialBatching = false } = {}) {
+export function batchStaticCity(island, world, {
+  optimizeViceKey = false, cityMaterialBatching = false,
+  spatialGeometryCenters = true, spatialCellMeters = 48,
+} = {}) {
   const owned = [];
   const styleKeys = new WeakMap();
   for (const { group, cullables } of [island, world]) {
@@ -189,7 +224,7 @@ export function batchStaticCity(island, world, { optimizeViceKey = false, cityMa
         batchGroup(root, boundaries, false, owned, { equivalentMaterials: cityMaterialBatching && eligible.has(root), styleKeys });
       }
     }
-    batchGroup(group, boundaries, true, owned, { styleKeys });
+    batchGroup(group, boundaries, true, owned, { styleKeys, spatialGeometryCenters, spatialCellMeters });
     // Both render passes otherwise recompose every static transform each frame.
     group.updateMatrixWorld(true);
     group.traverse(obj => {

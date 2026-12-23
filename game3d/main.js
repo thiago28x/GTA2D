@@ -621,6 +621,7 @@ if (mapIslets.length) {
 const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
+  spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group)

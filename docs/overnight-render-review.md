@@ -119,3 +119,30 @@ Two deterministic partition tests + two actual island lifecycle/option tests pas
 | Rust 128m | 46,592 / 9.8 | 33,982 / 5.6 | 31.49ms |
 
 Some horizon-facing color poses see almost the full cap and would pay additional draw calls. Overview chunk totals equal the original; actual integration renders just the original cap in overview. Land caps receive but don't cast shadows, and the native sign pass is unaffected. This is why it remains an opt-in prototype, not a claim of FPS gains or an unconditional production change.
+
+## Phase 12 — real geometry-centered static batches (fixed, enabled by default)
+
+The real authored-scene census found the largest avoidable static submission hotspot was NOT the land cap. VP1 contains 1,206,565 visible static triangles before/after gameplay batching, with RoadNetwork alone 255,200; Rust Harbor contains 2,267,706 static triangles, roads 769,968. The old intended spatial batch key used the **mesh transform origin**. Procedural road-strip vertices are already positioned in world coordinates with transform origins near 0, so most same-material road pieces from the whole island merged into one huge frustum bound and were submitted even when the camera looked at a small opposite corner.
+
+The corrected static batching key uses actual bounding-box center transformed to world XZ for ordinary opaque/depth-tested/default-shader materials. Large pieces (>2 cells across) retain their own geometry bounds instead of pulling small local pieces into a large batch. Nonstandard opacity/depth/stencil/blending/alpha/custom-shader semantics retain the original 24m origin grouping, transparent meshes remain untouched. After comparing 24/48/64m center cells, 48m is the measured balanced default (24m saved slightly more triangles with many more draw groups; 64m saved less). Same exact source positions, winding, normals, UVs, colors, material/visibility/LOD/shadow flags, total triangle count; no model/quality/physics change. Local offline debug rollback: `?offline=1&debug=1&citySpatialCenters=0` selects previous 24m origin grouping without changing stored settings.
+
+Two focused real-Three tests (21 assertions) compare full world-space position/normal/UV/color triangle tuples including mixed paint against original and legacy batching, assert reduced near-frustum submission, long outlier/LOD preservation, exact owned merged geometry disposal and unchanged nonstandard/transparent material behavior.
+
+`scripts/benchmark-static-scene-census.mjs` builds actual normalized maps with procedural mesh builders and runtime static/foliage batching/distance rules, deterministic random cosmetic seed, draw-free Canvas/Path2D/image stubs (no artwork fetching or rendering). It counts mesh/group/instance triangle submissions using Three's actual frustum sphere predicate, normal camera far=84m, color far=500m, representative daylight shadow bounds, and native sign layer. Four drive, top and horizon poses per map. It is a **static CPU submission census**: no dynamic vehicles/NPCs, post effects, projected pixels, texture quality, actual GPU timing or FPS. Transparent multipass GPU cost is not estimated.
+
+| Map | Total static triangles (both) | All-visible drawn groups old→new | Unique submitted geometry buffer bytes old→new | Avg combined static pass triangles (six poses) | Avg combined draw groups |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| VP1 | 1,206,565 | 4,762→4,919 | 60.17→59.01MiB | 1,034,107→685,068 (-33.8%) | 1,829→1,926 (+5.3%) |
+| Rust Harbor | 2,267,706 | 6,857→7,497 | 140.72→136.84MiB | 2,025,294→763,903 (-62.3%) | 439→620 (+41.2%, +181) |
+
+Selected actual poses (old→new triangles / draw groups):
+- VP1 (172.6,65.94) drive: 1,096,507→818,875 / 2,231→2,372; (72,55) drive 823,776→349,640 / 850→861; top 943,196→557,060 / 1,321→1,384; horizon 1,117,259→831,399 / 2,355→2,500.
+- Rust (0,0) drive: 2,015,980→781,488 / 405→587; (-181,32) drive 2,090,340→972,816 / 833→1,192; (210,60) drive 2,009,290→631,690 / 356→444; top 2,045,302→690,390 / 331→434; horizon 2,016,124→765,868 / 431→607.
+
+All six tested pose totals improved in triangle submission (~25–58% VP1, ~53–69% Rust Harbor). Extra draw groups are real tradeoff, especially Rust Harbor and all-visible overview, where there is no triangle saving. GPU frame timing must still be measured on the target device. Reproducible baseline/candidate commands:
+
+`CENSUS_SPATIAL_CENTERS=0 CENSUS_SPATIAL_CELL=24 node scripts/benchmark-static-scene-census.mjs vice-key-1`
+
+`CENSUS_SPATIAL_CENTERS=1 CENSUS_SPATIAL_CELL=48 node scripts/benchmark-static-scene-census.mjs vice-key-1`
+
+Replace region with `rust-harbor-3`. Manual GPU comparison can use the existing offline `scripts/city-render-benchmark.mjs` with baseline query `citySpatialCenters=0` and candidate default, same camera, draw distance, hour and quality. No browser benchmark was run.
