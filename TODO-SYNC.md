@@ -30,3 +30,5 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Local test tools on normal dev port 5173: `/missions.html` has a read-only map snapshot and disposable story runtime; `/items.html` simulates rotations and storage in memory. Neither has a production endpoint. See `docs/mission-studio.md` and `docs/items-lab.md`.
 
 - Population editor: shared exact placements + two paint layers, replaces road/beach spawn sites only, bounded decorative wildlife. See `docs/population-editor.md`. No authored map additions or production rollout.
+
+- Beach water music (OpenCode): `assets/music/beach/*` streamed in `game3d/music-controller.js` when navigating on water in a water-capable vehicle; two tracks rotate with crossfade in/out. `50b1d3b`; 8 focused tests pass. Committed on local `dev` only (not pushed; concurrent edits/behind origin).
