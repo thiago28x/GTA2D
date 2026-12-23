@@ -3,6 +3,8 @@ import { landHeight, sculptHeightCap } from "../../shared/island-math.js";
 import { prepareGameBundle, serveGameBundle, useGameBundle } from "../game-bundle.js";
 import { createStaticRoutes } from "../http/static-routes.js";
 import { resolve } from "node:path";
+import { mkdtemp, symlink, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 const root = resolve(import.meta.dir, "../..");
 
@@ -87,4 +89,19 @@ test("sealed release requests select the exact retained bundle, never a newer gr
   expect((await fetchAsset(current,older.directory+"/old.js")).status).toBe(404);
   expect((await fetchAsset(unknown,bundle.directory+"/page-entry.js")).status).toBe(404);
   expect((await fetchAsset(previous,older.directory+"/old.js","POST")).status).toBe(405);
+});
+
+
+test("bundle bytes and relative asset paths are identical through a symlinked snapshot root", async () => {
+  const tmp=await mkdtemp(resolve(tmpdir(),"tv-bundle-root-"));
+  const alias=resolve(tmp,"alias");
+  try {
+    await symlink(root,alias,"dir");
+    const [canonical,linked]=await Promise.all([prepareGameBundle(root),prepareGameBundle(alias)]);
+    expect(linked.directory).toBe(canonical.directory);
+    expect(linked.assets.size).toBe(canonical.assets.size);
+    for(const [name,asset] of canonical.assets) expect(linked.assets.get(name).body.equals(asset.body)).toBe(true);
+  } finally {
+    await rm(tmp,{recursive:true,force:true});
+  }
 });

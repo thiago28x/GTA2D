@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { basename, relative, resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
@@ -6,6 +6,9 @@ import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 // Build a split ES-module graph once per immutable release. All chunks live
 // under game3d/bundle/; preserve source-relative asset URLs after bundling.
 export async function buildGameBundle(root) {
+  // Bun resolves module paths through symlinks; compare against the same
+  // canonical root (e.g. macOS /tmp or a symlinked release directory).
+  root = await realpath(root);
   // Minification may drop the original vendor headers. Preserve the full
   // redistribution notices in every emitted JS chunk.
   const notices = await Promise.all(["three-LICENSE.txt", "polygon-clipping.LICENSE.md"]
