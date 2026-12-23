@@ -9,9 +9,11 @@ const EMPTY = [];
 const MIN_EDGES = 32;
 const MAX_EDGE_CELLS = 1024;
 
-export function registerStaticCoastline(terrain, { preserveExisting = false, sparseZeroFastPath = true } = {}) {
-  if (!terrain || !Array.isArray(terrain.polygon)) return;
-  if (!preserveExisting || !staticTerrains.has(terrain)) staticTerrains.set(terrain, sparseZeroFastPath);
+export function registerStaticCoastline(terrain, { preserveExisting = false, sparseZeroFastPath = true, cacheGradePresence = true } = {}) {
+  if (!terrain) return;
+  if (Array.isArray(terrain.polygon) && (!preserveExisting || !staticTerrains.has(terrain))) {
+    staticTerrains.set(terrain, {sparseZeroFastPath,cacheGradePresence,edits:null,hasEdits:undefined});
+  }
   for(const ring of [terrain.polygon,...(terrain.holes??[]),...(terrain.islets??[]).flat()]) {
     if(Array.isArray(ring) && (!preserveExisting || !rings.has(ring))) rings.set(ring,{length:-1,index:null});
   }
@@ -20,7 +22,21 @@ export function registerStaticCoastline(terrain, { preserveExisting = false, spa
 // Explicit immutable runtime opt-in; false also allows isolated measurements
 // against the same registered coastline indices.
 export function maySkipZeroSparseTerrain(terrain) {
-  return staticTerrains.get(terrain) === true;
+  return staticTerrains.get(terrain)?.sparseZeroFastPath === true;
+}
+
+// Avoid repeated key enumeration for a static, authored height edit object.
+// Re-registration resets this cache and replacement references are observed.
+export function staticTerrainHasEdits(terrain) {
+  const state=staticTerrains.get(terrain);
+  if(!state?.cacheGradePresence) return undefined;
+  const edits=terrain.heightEdits;
+  if(state.hasEdits!==undefined && state.edits===edits) return state.hasEdits;
+  let hasEdits=false;
+  if(edits) for(const _ in edits){hasEdits=true;break;}
+  state.edits=edits;
+  state.hasEdits=hasEdits;
+  return hasEdits;
 }
 
 function push(map,key,i) {

@@ -1,4 +1,4 @@
-import { coastMarginCandidates, coastRayCandidates, maySkipZeroSparseTerrain } from "./coastline-index.js";
+import { coastMarginCandidates, coastRayCandidates, maySkipZeroSparseTerrain, staticTerrainHasEdits } from "./coastline-index.js";
 import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
 import { createRoadSpanIndex, sampleRoadHeight } from "./road-height-index.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
@@ -627,6 +627,8 @@ export function hasTerrainGrade(source) {
   if (!terrain) return false;
   if (terrain.elevationZones?.length || terrain.flattenZones?.length) return true;
   if (terrain.heightEdits) {
+    const cached = staticTerrainHasEdits(terrain);
+    if (cached !== undefined) return cached;
     for (const _ in terrain.heightEdits) return true;
   }
   return false;

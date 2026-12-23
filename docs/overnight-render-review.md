@@ -210,3 +210,18 @@ Two focused deterministic Node tests: 31,623 authored ring/shore/ramp/edit point
 | Mangrove Bay (18k; ungraded) | 1.158 / 1.128ms | n/a |
 
 This is about 14.4× for this VP1 isolated height-query distribution and an extra 283.5ms less isolated cap build time; no measured total loading time or game FPS.
+
+## Phase 18 — eliminate repeated immutable grade-presence enumeration (fixed)
+
+The existing hasTerrainGrade check enumerated sparse height edit keys even when only the first key mattered. VP1 has 151 edited cells, so this was repeated work for every landHeight, surface pose and vehicle sync. Only explicitly registered immutable client terrains memoize edit presence, with replacement object references observed and registration reset; base elevation/flatten presence checks stay live and editor/server never cache. Existing enumeration semantics preserved (including zero-valued/inherited keys). No height/geometry/physics changes.
+
+Two focused Node tests pass: reference replacement, re-registration, ordinary editor edits, base zones, signed/zero-value edit presence and 8,775 dense/random authored points across ten maps. Actual cap attribute and index bytes also exactly equal.
+
+`node scripts/benchmark-static-grade-presence.mjs`, CPU-only medians, identical prior sparse/shore acceleration both paths:
+| Map | 500k grade checks original / memo | Mixed landHeight (VP1 20k, others 18k) | Terrain cap |
+| --- | ---: | ---: | ---: |
+| VP1 | 861.060 / 4.116ms | 37.668 / 2.913ms | 293.42 / 267.08ms |
+| Rust Harbor | 3.051 / 3.160ms | 7.402 / 7.355ms | 203.17 / 207.84ms |
+| Mangrove Bay | 5.564 / 5.663ms | .847 / .637ms | n/a |
+
+The large grade-query ratio is a deliberately isolated tight loop, not actual game FPS; other maps without sparse edits bypass the expensive operation already.
