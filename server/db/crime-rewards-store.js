@@ -1,4 +1,5 @@
 import { earnedLevelReceipts, existingLevelReceiptMatches } from "../../shared/crime-reward-receipts.js";
+import { validWalletBalance } from "../../shared/economy-validation.js";
 
 export async function commitPgCrimeStats(sql, playerId, { points, level, counters, levelRewards = [] }) {
   const rewards = earnedLevelReceipts(playerId, level, levelRewards);
@@ -24,20 +25,34 @@ export async function commitPgCrimeStats(sql, playerId, { points, level, counter
   return sql.begin(async tx => {
     const [player] = await tx`SELECT money FROM players WHERE id=${playerId} FOR UPDATE`;
     if (!player) return { ok: false, error: "PLAYER_NOT_FOUND" };
+    // Preflight exact unpaid keys while holding the same player lock.
+    // A replay at the safe wallet ceiling is valid; a new overflowing
+    // reward must leave both snapshot and ledger unchanged.
+    const unpaid = [];
     let paid = 0, largest = 0;
-    for (const { idempotencyKey, deltaMoney, reason, meta } of rewards) {
+    for (const reward of rewards) {
+      const [existing] = await tx`SELECT player_id,reason FROM economy_ledger WHERE idempotency_key=${reward.idempotencyKey}`;
+      if (existing) {
+        if (!existingLevelReceiptMatches(existing, playerId)) throw Error("Level reward receipt conflict");
+        continue;
+      }
+      unpaid.push(reward);
+      paid += reward.deltaMoney;
+      largest = Math.max(largest, reward.deltaMoney);
+    }
+    const current = Number(player.money);
+    if (!validWalletBalance(current) || !Number.isSafeInteger(paid) || !validWalletBalance(current + paid)) {
+      return {ok:false,error:"INVALID_TRANSACTION"};
+    }
+    for (const { idempotencyKey, deltaMoney, reason, meta } of unpaid) {
+      // A different actor cannot legitimately mint this player's key. If
+      // an incompatible concurrent insert nevertheless wins, rollback.
       const inserted = await tx`
         INSERT INTO economy_ledger (player_id, idempotency_key, delta_money, reason, meta)
         VALUES (${playerId},${idempotencyKey},${deltaMoney},${reason},${JSON.stringify(meta)}::text::jsonb)
         ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key
       `;
-      if (!inserted.length) {
-        const [existing] = await tx`SELECT player_id,reason FROM economy_ledger WHERE idempotency_key=${idempotencyKey}`;
-        if (!existingLevelReceiptMatches(existing, playerId)) throw Error("Level reward receipt conflict");
-        continue;
-      }
-      paid += deltaMoney;
-      largest = Math.max(largest, deltaMoney);
+      if (!inserted.length) throw Error("Level reward receipt conflict");
     }
     const [updated] = await tx`
       UPDATE players SET

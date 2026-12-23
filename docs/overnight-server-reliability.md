@@ -469,3 +469,22 @@ reconnect tests passed, 3/56 assertions, and existing friend-ticket/fairness
 tests passed separately, 7/57. This completes the requested server review
 scope; preserve strict authored map-health gates in requestJoin/consume
 during combined merge.
+
+### Phase 31: Apply the same safe wallet bound to new level receipt transaction
+
+Integration audit of phases 27/29 found the specialized level reward path
+could bypass the generic integer wallet ceiling. Preflight the actual unpaid
+event keys under the same PostgreSQL player lock (existing receipts still
+suppress payment); guard the sum and next wallet balance before inserting
+any new receipt or advancing the crime snapshot. Memory and Solo check the
+same bound before mutation. A valid receipt replay when the balance is
+exactly Number.MAX_SAFE_INTEGER remains valid; a newly earned amount that
+would exceed it returns existing INVALID_TRANSACTION with no points, stats,
+wallet, or receipt change. No changes to historical data or reward amounts;
+no new level inferred from persisted points.
+
+Actual Memory/Solo/disposable PostgreSQL fixtures credited to MAX_SAFE-200,
+earned $200 exactly to MAX_SAFE, replayed the same event, then rejected a
+new overflowing $300 event with unchanged points/cash/stats/ledger. Existing
+atomic reward and generic economy guards also passed (10 tests / 248
+assertions). Server review code now frozen for combined integration.

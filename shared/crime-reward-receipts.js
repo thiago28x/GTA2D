@@ -1,4 +1,5 @@
 import { recordEconomyStats } from "./player-stats.js";
+import { validWalletBalance } from "./economy-validation.js";
 
 // New level events are the only source of rewards. Never infer/backfill
 // historical bonuses from a stored level or points. Preserve the existing
@@ -45,12 +46,15 @@ export function commitSessionCrimeStats(store, playerId, { points, level, counte
   const player = store.players.get(playerId);
   if (!player) return entries.length ? { ok: false, error: "PLAYER_NOT_FOUND" } : undefined;
   const unpaid = unpaidLevelReceipts(store.ledger, playerId, entries);
-  let paid = 0;
+  const paid = unpaid.reduce((total, receipt) => total + receipt.deltaMoney, 0);
+  if (entries.length && (!validWalletBalance(player.money) || !Number.isSafeInteger(paid) ||
+      !validWalletBalance(player.money + paid))) {
+    return { ok:false, error:"INVALID_TRANSACTION" };
+  }
   for (const receipt of unpaid) {
     player.money += receipt.deltaMoney;
     recordEconomyStats(player, receipt);
     store.ledger.set(receipt.idempotencyKey, { ...receipt, createdAt: Date.now() });
-    paid += receipt.deltaMoney;
   }
   player.crimePoints = points;
   if (level) player.level = level;
