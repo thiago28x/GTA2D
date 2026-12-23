@@ -1,7 +1,7 @@
 import { gamePage, setupLoadingFullscreen } from "./mobile-orientation.js";
 import { currentLanguage, translateStaticUi } from "../shared/ui-locale.js";
 import { bootText } from "./boot-copy.js";
-import { setLoadProgress, finishLoading } from "./loading.js";
+import { setLoadProgress, finishLoading, waitForFirstFrame } from "./loading.js";
 import { requireAuth } from "./auth.js";
 import { requestRegionMap } from "../shared/region-map-request.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
@@ -78,7 +78,7 @@ export async function startGame() {
   const game = await import("./main.js");
   performance.mark("tv:modules-evaluated");
   setLoadProgress(96, "Entering the city...");
-  await game.gameReady;
+  await waitForFirstFrame(game.gameReady);
   finishLoading("Welcome to Turbo Vice");
   performance.mark("tv:boot-ready");
 }

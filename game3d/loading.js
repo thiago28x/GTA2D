@@ -56,3 +56,32 @@ export function showLoadError(message) {
   const screen = el(SCREEN_ID);
   if (screen) screen.classList.add("error");
 }
+
+
+// Bound visible loading after module evaluation. Background tabs are allowed
+// to wait for their first real draw rather than timing out while rAF pauses.
+export function waitForFirstFrame(ready, {
+  doc = document, timeoutMs = 30000,
+  schedule = (fn, ms) => setTimeout(fn, ms), cancel = timer => clearTimeout(timer),
+} = {}) {
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    let settled = false;
+    function finish(callback, value) {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) cancel(timer);
+      doc.removeEventListener("visibilitychange", scheduleIfVisible);
+      callback(value);
+    }
+    function scheduleIfVisible() {
+      if (timer !== null) cancel(timer);
+      timer = doc.hidden ? null : schedule(() => {
+        if (!doc.hidden) finish(reject, new Error("The first game frame did not render."));
+      }, timeoutMs);
+    }
+    doc.addEventListener("visibilitychange", scheduleIfVisible);
+    Promise.resolve(ready).then(value => finish(resolve, value), error => finish(reject, error));
+    scheduleIfVisible();
+  });
+}

@@ -115,3 +115,29 @@ a transform rather than changing layout width every frame.
 - Focused verification: 13 tests / 391 assertions across gallery, sign-in
   boundaries, staged landing/game assets, production headers and local dev.
   The Google SDK implementation was tested with a fixture, not a live sign-in.
+
+### Realtime and visible first frame
+
+- **LOAD-06 fixed:** bound browser socket-open and room-WELCOME separately;
+  stale events cannot complete a newer attempt. Backoff resets only after
+  successful admission. Never silently reuse a possibly spent one-use ticket
+  or change a friend room. A successful reconnect retains the last island
+  but not old room/queue parameters or queued indoor/character inputs.
+- **NET-01 fixed:** recover a socket that remains open but receives no valid
+  server packets. Hidden tabs and long suspended intervals get a new
+  observation window when active. Authentication termination and explicit
+  disconnect cancel all timers.
+- **NET-02 fixed:** caller-supplied socket hosts are no longer trusted on a
+  public game page. The transport follows the configured service; a loopback
+  page can still select a loopback development fixture. Only the game's active
+  authenticated session is used.
+- **LOAD-08 fixed:** if modules finish but the real player camera never draws,
+  the visible loader fails with its localized refresh message instead of
+  spinning forever. A hidden tab waits rather than being penalized for paused
+  rendering.
+- Extraction: `socket-endpoint.js` owns endpoint and rejoin URL decisions,
+  separate from the game client's lifecycle and packet processing.
+- Verification: 16 focused tests / 188 assertions; virtual stalled sockets,
+  hidden/visible heartbeat and loader, auth-close behavior, stale events, and
+  a real disposable loopback signup → welcome → reconnect → same-island
+  welcome. No live account, provider, or browser use.

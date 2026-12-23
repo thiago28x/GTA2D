@@ -1721,7 +1721,7 @@ const net = new NetClient({
       return;
     }
     try {
-      if (message) sessionStorage.setItem("vk_lobby_msg", message);
+      if (message) sessionStorage.setItem("vk_lobby_msg", t(message));
     } catch {}
     gamePage().location.replace("lobby.html");
   },
@@ -1751,7 +1751,7 @@ const net = new NetClient({
     } else {
       remotePlayers.clear();
       updatePeoplePanel();
-      netStatus.textContent = t(detail ? `Offline (${detail})` : "Offline (Solo)");
+      netStatus.textContent = t(detail ? `Offline (${t(detail)})` : "Offline (Solo)");
     }
   },
   onPlayerMeta(msg) {
