@@ -26,7 +26,7 @@ export function createObjectBrowserFilter({isFoliageEditable}){
   };
 }
 
-export function createEditorObjectBrowser({list,count,search,category,readRecords,readMode,isFoliageEditable,
+export function createEditorObjectBrowser({list,count,search,category,readRecords,readMode,readScope=()=>null,isFoliageEditable,
   recordLabel,recordCategory,selected,onSelect,onFocus}){
   const filter=createObjectBrowserFilter({isFoliageEditable});
   let view,previousKey="";
@@ -38,7 +38,8 @@ export function createEditorObjectBrowser({list,count,search,category,readRecord
       empty:"No objects match."
     });
     const {matching,key}=filter(readRecords(),{mode:readMode(),category:category.value,query:search.value});
-    view.setItems(matching,{resetScroll:previousKey!==key});previousKey=key;
+    const scopedKey=JSON.stringify([readScope(),key]);
+    view.setItems(matching,{resetScroll:previousKey!==scopedKey});previousKey=scopedKey;
     const display=matching.length.toLocaleString();
     if(count.textContent!==display)count.textContent=display;
   }
