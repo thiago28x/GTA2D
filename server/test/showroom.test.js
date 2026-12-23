@@ -41,6 +41,7 @@ test("public showroom works without auth or Postgres; non-GET and payment endpoi
     const catalog=await publicRoute.json();
     expect(catalog.cars.length).toBeGreaterThanOrEqual(6);
     expect(catalog.checkoutEnabled).toBe(false);
+    expect(catalog.commerceReady).toBe(false);
     expect(catalog).not.toHaveProperty("balance");
     expect((await fetch(srv.url+"/api/shop/showroom",{method:"POST",body:"{}"})).status).toBe(405);
     expect((await fetch(srv.url+"/api/shop/checkout",{method:"POST",body:"{}"})).ok).toBe(false);
@@ -54,7 +55,7 @@ test("anonymous catalog never calls auth or SQL, even when checkout is configure
   const route=createShopRoutes({auth:{authenticate(){authentications++;return null}},store:{sql:()=>{throw Error("unexpected SQL")}},provider:{stripe:{}},readMap:()=>map});
   const req=new Request("http://test/api/shop/showroom");
   const res=await route(req,new URL(req.url),{},false);
-  expect((await res.json()).checkoutEnabled).toBe(true);
+  const data=await res.json();expect(data.checkoutEnabled).toBe(true);expect(data.commerceReady).toBe(true);
   expect(authentications).toBe(0);
   const checkout=new Request("http://test/api/shop/checkout",{method:"POST",body:"{}"});
   expect((await route(checkout,new URL(checkout.url),{},false)).status).toBe(401);

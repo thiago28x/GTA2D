@@ -4,6 +4,7 @@ import { resolve } from "path";
 import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
 import { districtAt } from "../../shared/island-zones.js";
 import { NpcManager } from "../../shared/npc-manager.js";
+import { companionProfile } from "../../shared/companions.js";
 import {
   NIGHT_CROWD_RATIO,
   NIGHT_WORKER_LINES,
@@ -185,7 +186,8 @@ describe("night workers", () => {
     const manager = new NpcManager({ map, seed: 42 });
     expect(manager.syncNightWorkers(true)).toBe(1);
     const worker = manager.npcs[0];
-    expect(NIGHT_WORKER_NAMES).toContain(worker.displayName);
+    expect(NIGHT_WORKER_NAMES).toContain(worker.displayName.split(" ")[0]);
+    expect(worker.displayName).toBe(companionProfile(worker.companionId).name);
     const startX = worker.x;
     const startZ = worker.z;
     const events = [];
@@ -209,7 +211,7 @@ describe("night workers", () => {
     // 3) Honk from 12m in a luxury car -> beckon with luxury line.
     events.length = 0;
     manager.update(0.1, {
-      players: [{ id: "p1", x: worker.x + 12, z: worker.z, speed: 0, honking: true, vehicle: { modelId: "testarossaVice" } }],
+      players: [{ id: "p1", x: worker.x + 12, z: worker.z, speed: 0, honking: true, vehicle: { modelId: "testarossaVice", x: worker.x + 12, z: worker.z } }],
       onNightWorkerLine,
     });
     expect(worker.pose).toBe("beckon");

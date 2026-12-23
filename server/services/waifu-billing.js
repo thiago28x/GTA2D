@@ -67,7 +67,7 @@ export function createWaifuBilling({sql,config}) {
       let [row]=await tx`SELECT * FROM waifu_accounts WHERE player_id=${player} FOR UPDATE`;
       if (!row.consent_at) return {error:"WAIFU_CONSENT_REQUIRED"};
       const [earned]=await tx`SELECT 1 FROM npc_relationships WHERE player_id=${player}
-        AND state->'flags'->'companionRide'='true'::jsonb LIMIT 1`;
+        AND npc_relationship_state_object(state)->'flags'->'companionRide'='true'::jsonb LIMIT 1`;
       if (!earned) return {error:"WAIFU_CONTACT_LOCKED"};
       const {stripe,price}=config;
       const details=await stripe.prices.retrieve(price);

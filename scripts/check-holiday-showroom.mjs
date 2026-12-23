@@ -1,5 +1,5 @@
 // Run: bun scripts/check-holiday-showroom.mjs
-// Writes local evidence only; uses an isolated memory server and browser profile.
+// Writes local evidence only; uses an isolated PostgreSQL server and browser profile.
 import {spawn} from "node:child_process";
 import {mkdtemp,mkdir,rm} from "node:fs/promises";
 import {existsSync} from "node:fs";
@@ -11,7 +11,9 @@ if(!chromeBin)throw Error("Set CHROME_BIN to a Chrome/Chromium executable.");
 await mkdir(out,{recursive:true});
 const {HOLIDAY_2026_SHOWROOM}=await import(root+"/shared/holiday-2026-catalog.js");
 const {createGameServer}=await import(root+"/server/index.js");
-const server=await createGameServer({databaseUrl:"",host:"127.0.0.1",port:0,devMode:false,serveStatic:true,trafficCount:0,liveViceKeyStory:false});
+const {startDisposablePostgres}=await import(root+"/server/test/helpers/disposable-postgres.js");
+const pg=await startDisposablePostgres();
+const server=await createGameServer({databaseUrl:pg.databaseUrl,seasonalClock:()=>Date.parse("2026-12-24T12:00:00Z"),host:"127.0.0.1",port:0,devMode:false,serveStatic:true,trafficCount:0,liveViceKeyStory:false});
 const profile=await mkdtemp(join(tmpdir(),"tv-xmas-review-"));
 const chrome=spawn(chromeBin,["--headless=new","--enable-unsafe-swiftshader","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
 let ws;
@@ -29,14 +31,14 @@ try{
  const expect=(value,label)=>{if(!value)throw Error(label);console.log("PASS",label)};
  await call("Runtime.enable");await call("Page.enable");await size(1366,900);
  await call("Page.navigate",{url:server.url+"/showroom.html?lang=en#christmas"});
- await wait("document.querySelectorAll('[data-holiday-id]').length===7","seasonal row");
+ await wait("document.querySelectorAll('[data-holiday-id]').length===4","seasonal row");
  await wait("[...document.querySelectorAll('.holiday-art img')].every(i=>i.complete&&i.naturalWidth>0)","thumbnail loads");
  await Bun.sleep(500);
- expect(await evalJS("!window.__GAME_CONFIG__.devMode && !document.querySelector('#holidayReviewLink') && document.querySelectorAll('#holidayRow article').length===7"),"production public seven items");
- expect(await evalJS("document.querySelector('#holidayRow').scrollWidth<=document.querySelector('#holidayRow').clientWidth+1"),"all seven cards fit desktop row");
+ expect(await evalJS("!window.__GAME_CONFIG__.devMode && !document.querySelector('#holidayReviewLink') && document.querySelectorAll('#holidayRow article').length===4"),"production public four saleable cars");
+ expect(await evalJS("document.querySelector('#holidayRow').scrollWidth<=document.querySelector('#holidayRow').clientWidth+1"),"all four cards fit desktop row");
  expect(await evalJS("!document.querySelector('canvas')"),"no WebGL before preview");
  await shot("desktop");
- for(const asset of HOLIDAY_2026_SHOWROOM){
+ for(const asset of HOLIDAY_2026_SHOWROOM.filter(a=>a.kind==="car")){
    await evalJS(`document.querySelector('[data-holiday-id="${asset.id}"] .holiday-inspect').click()`);
    await wait("document.querySelector('#previewDialog canvas') && document.querySelectorAll('#previewDialog .modal-actions button').length===2",asset.name);
    await shot(asset.id);await evalJS("document.querySelector('#previewDialog .modal-actions button').click()");
@@ -48,7 +50,7 @@ try{
  expect(await evalJS("document.documentElement.scrollWidth<=innerWidth && document.querySelector('#holidayRow').scrollWidth>document.querySelector('#holidayRow').clientWidth"),"mobile scroll confined to carousel");
  await evalJS("document.querySelector('#holidayNext').click()");await Bun.sleep(400);expect(await evalJS("document.querySelector('#holidayRow').scrollLeft>0"),"next arrow");
  await evalJS("document.querySelector('#holidayRow').scrollLeft=document.querySelector('#holidayRow').scrollWidth");await Bun.sleep(350);await shot("mobile-end");
- await evalJS("document.querySelector('[data-holiday-id=xmas-mistletoe-muse] .holiday-inspect').click()");await wait("document.querySelectorAll('#previewDialog .modal-actions button').length===2","mobile dress");await shot("mobile-preview");await evalJS("document.querySelector('#previewClose').click()");
- for(const lang of ["pt","es","it"]){await call("Page.navigate",{url:server.url+"/showroom.html?lang="+lang+"#christmas"});await wait("document.querySelectorAll('[data-holiday-id]').length===7","localized row");expect(await evalJS("document.documentElement.scrollWidth<=innerWidth"),"no overflow "+lang)}
+ await evalJS("document.querySelector('[data-holiday-id=xmas-mistletoe-lowrider] .holiday-inspect').click()");await wait("document.querySelectorAll('#previewDialog .modal-actions button').length===2","mobile car");await shot("mobile-preview");await evalJS("document.querySelector('#previewClose').click()");
+ for(const lang of ["pt","es","it"]){await call("Page.navigate",{url:server.url+"/showroom.html?lang="+lang+"#christmas"});await wait("document.querySelectorAll('[data-holiday-id]').length===4","localized row");expect(await evalJS("document.documentElement.scrollWidth<=innerWidth"),"no overflow "+lang)}
  expect(faults.length===0,"no browser exceptions");
-}finally{ws?.close();chrome.kill();await Bun.sleep(200);await rm(profile,{recursive:true,force:true});await server.stop()}
+}finally{ws?.close();chrome.kill();await Bun.sleep(200);await rm(profile,{recursive:true,force:true});await server.stop();await pg.stop()}

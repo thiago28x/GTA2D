@@ -6,20 +6,19 @@ import { VEHICLE_SPECS } from "../../shared/vehicle-catalog.js";
 import { HOME_LISTINGS } from "../../shared/home-listings.js";
 import { SLOTS } from "../../auto-shop/catalog.js";
 import { heatCatalog } from "./heat-catalog.js";
-import { publicSeasonalCars } from "./seasonal-cars.js";
+import { publicSeasonalCars,publicShowroomCars } from "./seasonal-cars.js";
+import { SHOWROOM_CAR_OFFERS } from "../../shared/seasonal-car-offers.js";
 
-export const FEATURED_CARS = [
-  ["redWedgeSuper", "#b91f36"], ["r34Skyline", "#35a4ef"], ["classicMuscle", "#e77036"],
-  ["redHatchback", "#e5d1a3"], ["testarossaVice", "#ee4f4b"], ["bugattiHypercar", "#7562ea"],
-];
+export const FEATURED_CARS = SHOWROOM_CAR_OFFERS.map(({id,paint})=>[id,paint]);
 const FEATURED_ESTATES = ["mansion_maravilla", "mansion_tidelens", "mansion_aurelia"];
-export function buildShowroomCatalog({map, packs, dailyHeat, checkoutEnabled, housingEnabled, premiumEnabled, seasonalCars=publicSeasonalCars()}) {
+export function buildShowroomCatalog({map, packs, dailyHeat, checkoutEnabled, housingEnabled, premiumEnabled, commerceReady=Boolean(checkoutEnabled), seasonalCars=publicSeasonalCars(),showroomCars=publicShowroomCars()}) {
   const dealer = extractDealershipsFromMap(map)[0];
+  const stockOffers=new Map(showroomCars.map(offer=>[offer.id,offer]));
   const cars = [...new Map([...FEATURED_CARS, ...DEALERSHIP_CATALOG.filter(c=>!FEATURED_CARS.some(([id])=>id===c.modelId)).map(c=>[c.modelId,c.defaultPaint])]).entries()].flatMap(([id,color]) => {
     const spec = VEHICLE_SPECS[id];
     if (!spec) return [];
     const retail = dealer && DEALERSHIP_CATALOG.find(c=>c.modelId===id);
-    return [{ id, name:spec.name, color, speed:Math.round(spec.maxSpeed*3.6), acceleration:spec.accel,
+    return [{ ...stockOffers.get(id),id, name:spec.name, color, speed:Math.round(spec.maxSpeed*3.6), acceleration:spec.accel,
       cashPrice:retail?.price ?? null, dealer:retail ? dealer.label : null }];
   });
   // Keep published address prices and storage in sync with the actual map.
@@ -35,5 +34,5 @@ export function buildShowroomCatalog({map, packs, dailyHeat, checkoutEnabled, ho
     id:slot.id+":"+part.id, name:part.label, description:part.desc, kind:slot.id,
     heatPrice:heatCatalog.get(slot.id+":"+part.id), color:part.color, swatch:part.swatch
   })));
-  return {cars, homes, estates, cosmetics, seasonalCars, packs, dailyHeat, checkoutEnabled:!!checkoutEnabled};
+  return {cars, homes, estates, cosmetics, seasonalCars, packs, dailyHeat, checkoutEnabled:!!checkoutEnabled, commerceReady:!!commerceReady};
 }

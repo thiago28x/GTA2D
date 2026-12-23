@@ -39,9 +39,16 @@ export function createWaifuPush({sql,config,deliver=webpush.sendNotification}) {
       const [count]=await tx`SELECT count(*)::int AS n FROM waifu_push_devices
         WHERE player_id=${player} AND endpoint<>${endpoint}`;
       if (count.n>=5) return {error:"WAIFU_RATE_LIMIT"};
-      await tx`INSERT INTO waifu_push_devices(endpoint,player_id,p256dh,auth) VALUES(${endpoint},${player},${p256dh},${auth})
-        ON CONFLICT(endpoint) DO UPDATE SET player_id=EXCLUDED.player_id,p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth`;
-      return {ok:true};
+      // An account switch in the same browser may rebind its own
+      // subscription, but knowing an endpoint alone must not steal another
+      // player's device. Possession of both original keys proves the client
+      // has the existing subscription; the current owner may refresh keys.
+      const [saved]=await tx`INSERT INTO waifu_push_devices(endpoint,player_id,p256dh,auth) VALUES(${endpoint},${player},${p256dh},${auth})
+        ON CONFLICT(endpoint) DO UPDATE SET player_id=EXCLUDED.player_id,p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth
+        WHERE waifu_push_devices.player_id=EXCLUDED.player_id OR
+          (waifu_push_devices.p256dh=EXCLUDED.p256dh AND waifu_push_devices.auth=EXCLUDED.auth)
+        RETURNING endpoint`;
+      return saved?{ok:true}:{error:"WAIFU_BAD_REQUEST"};
     });
   }
   async function unsubscribe(player,body) {

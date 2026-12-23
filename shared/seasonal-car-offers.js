@@ -12,7 +12,7 @@ const prices = Object.freeze({
   "xmas-mistletoe-lowrider": {heatPrice:800,paint:"#10604a"},
   "xmas-santas-getaway": {heatPrice:500,paint:"#9b3441"},
 });
-export const SEASONAL_CAR_OFFERS = Object.freeze(HOLIDAY_2026.filter(a=>a.kind==="car").map(({id,name})=>{
+export const SEASONAL_CAR_OFFERS = Object.freeze(HOLIDAY_2026.filter(a=>a.kind==="car"&&Object.hasOwn(prices,a.id)).map(({id,name})=>{
   const {heatPrice,paint}=prices[id];
   return Object.freeze({id,name,heatPrice,paint,edition,
     startsAt:SEASONAL_CARS_STARTS_AT,endsAt:SEASONAL_CARS_ENDS_AT,
@@ -21,5 +21,19 @@ export const SEASONAL_CAR_OFFERS = Object.freeze(HOLIDAY_2026.filter(a=>a.kind==
   });
 }));
 export function seasonalCarOffer(id) {
-  return typeof id==="string" ? SEASONAL_CAR_OFFERS.find(offer=>offer.id===id) ?? null : null;
+  return typeof id==="string" ? SEASONAL_CAR_OFFERS.find(offer=>offer.id===id) ?? SHOWROOM_CAR_OFFERS.find(offer=>offer.id===id) ?? null : null;
 }
+
+// The permanent showroom assortment has its own edition and native HEAT price.
+// All six featured stock cars retain their normal cash/traffic identities.
+// One HEAT acquisition per SKU/account, independently of existing cash cars.
+export const SHOWROOM_CAR_EDITION = "showroom-permanent";
+export const SHOWROOM_CAR_OFFERS = Object.freeze([
+  ["redWedgeSuper","Linguini Countash",1800,"#b91f36"],
+  ["r34Skyline","Nissin Skyline R34",800,"#35a4ef"],
+  ["classicMuscle","Chevre Camero SS",500,"#e77036"],
+  ["redHatchback","Folkswagen Gulf",200,"#e5d1a3"],
+  ["testarossaVice","Fettuccine Vice Rosa",1200,"#ee4f4b"],
+  ["bugattiHypercar","Baguette Chirp",2800,"#7562ea"],
+].map(([id,name,heatPrice,paint])=>Object.freeze({id,name,heatPrice,paint,edition:SHOWROOM_CAR_EDITION,
+  startsAt:null,endsAt:null,quoteVersion:[SHOWROOM_CAR_EDITION,id,heatPrice,paint].join("|")})));

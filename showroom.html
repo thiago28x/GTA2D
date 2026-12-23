@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Explore the cars, homes and custom looks of Turbo Vice.">
+  <meta name="description" content="Get cars, properties, custom styles and HEAT in Turbo Vice.">
   <link rel="icon" href="/assets/brand/turbo-vice-logo.webp">
   <title>Turbo Vice • Showroom</title>
   <link rel="stylesheet" href="/css/showroom.css">
@@ -13,7 +13,7 @@
 <body>
 <header class="top" id="top"><div class="wrap top-inner">
   <a href="/" class="brand" id="homeLink"><img src="/assets/brand/turbo-vice-logo.webp" alt="" width="42" height="42"><span>TURBO <b>VICE</b><small>SHOWROOM</small></span></a>
-  <nav aria-label="Showroom"><a class="holiday-nav" href="#christmas" data-entry-text="holidayNav">Christmas ’26</a><a href="#cars" data-entry-text="cars">Cars</a><a href="#homes" data-entry-text="homes">Homes</a><a href="#customs" data-entry-text="customs">Customs</a><a href="#heat" class="heat-nav">◈ HEAT</a></nav>
+  <nav aria-label="Showroom"><a class="holiday-nav" href="#christmas" data-entry-text="holidayNav">Christmas ’26</a><a id="carsNav" href="#cars" data-entry-text="cars">Cars</a><a id="homesNav" hidden href="#homes" data-entry-text="homes">Homes</a><a id="customsNav" href="#customs" data-entry-text="customs">Customs</a><a href="#heat" class="heat-nav">◈ <span data-entry-text="getHeat">Get HEAT</span></a></nav>
   <div class="nav-actions"><span id="walletTop" hidden></span><a class="primary mini" id="playLink" href="/landing.html" data-entry-text="play">Play free</a></div>
 </div></header>
 <main class="wrap">
@@ -22,36 +22,33 @@
     <div class="holiday-heading">
       <div><p class="holiday-kicker"><span aria-hidden="true">✦</span> <span data-entry-text="holidayKicker">LIMITED SEASONAL COLLECTION · 2026</span></p>
       <h2 id="holidayTitle" data-entry-text="holidayTitle">Christmas 2026</h2>
-      <p data-entry-text="holidayLead">Limited-edition cars and partner outfits.</p></div>
+      <p data-entry-text="holidayLead">Limited-edition cars.</p></div>
       <div class="holiday-seal"><span aria-hidden="true">✳</span><strong>2026</strong><small data-entry-text="holidayEdition">HOLIDAY EDITION</small></div>
     </div>
     <div class="holiday-toolbar"><div><span id="seasonalSaleState" data-entry-text="holidayPreview">Limited edition</span><span id="seasonalBalance" class="seasonal-balance" hidden></span></div><div class="holiday-scroll"><button id="holidayPrev" type="button" aria-label="Previous">‹</button><button id="holidayNext" type="button" aria-label="Next">›</button></div></div>
     <div id="holidayRow" class="holiday-row" aria-labelledby="holidayTitle" tabindex="0"></div>
-    <p class="holiday-note" data-entry-text="holidayNote">One of each car per account. Keep purchased cars permanently. Outfits coming soon.</p><p id="seasonalNotice" class="holiday-notice" role="status"></p>
+    <p class="holiday-note" data-entry-text="holidayNote">One of each car per account. Keep it permanently.</p><p id="seasonalNotice" class="holiday-notice" role="status"></p>
   </section>
   <section class="hero" aria-labelledby="heroTitle">
     <div class="hero-copy"><p class="eyebrow"><i></i> VICE KEY • <span data-entry-text="collection">THE COLLECTION</span></p>
       <h1 id="heroTitle" data-entry-text="headline">TURBO VICE SHOWROOM</h1>
-      <p class="hero-lead" data-entry-text="intro">Cars, homes, customization and HEAT.</p>
-      <div class="hero-actions"><a class="primary" href="#cars" data-entry-text="garage">Explore the garage</a><a class="outline" href="#homes" data-entry-text="properties">Explore properties</a></div>
+      <p class="hero-lead" data-entry-text="intro">Build your collection.</p>
+      <div class="hero-actions"><a class="primary" href="#cars" data-entry-text="garage">Shop cars</a><a class="outline" href="#heat" data-entry-text="getHeat">Get HEAT</a></div>
     </div>
-    <figure class="hero-visual">
-      <img class="estate-hero" src="/assets/real-estate/mansion_maravilla.webp" alt="Maravilla Terrace, actual game model" width="576" height="324">
-      <img class="car-hero" src="/assets/showroom/redWedgeSuper.webp" alt="Red Countash, actual game model" width="720" height="400">
-      <figcaption><span class="tag showcase" data-entry-text="showcase">SHOWCASE</span><span>COUNTASH / MARAVILLA TERRACE</span></figcaption>
+    <figure class="hero-visual store-hero" id="heroVisual" hidden>
+      <img id="heroCarImage" class="car-hero" src="/assets/showroom/redWedgeSuper.webp" alt="Countash" width="720" height="400">
+      <figcaption><div><strong id="heroCarName">Countash</strong><span id="heroCarPrice"></span></div><div id="heroCarAction"></div></figcaption>
     </figure>
   </section>
-  <div class="quicklinks"><a href="#cars"><span>01 / DRIVE</span><strong data-entry-text="cars">Cars</strong><b>↗</b></a><a href="#homes"><span>02 / LIVE</span><strong data-entry-text="homes">Homes</strong><b>↗</b></a><a href="#customs"><span>03 / STYLE</span><strong data-entry-text="customs">Customs</strong><b>↗</b></a><a href="#heat"><span>04 / HEAT</span><strong data-entry-text="getHeat">Get HEAT</strong><b>↗</b></a></div>
+  <div class="quicklinks"><a id="carsQuick" href="#cars"><span>01 / DRIVE</span><strong data-entry-text="cars">Cars</strong><b>↗</b></a><a id="homesQuick" hidden href="#homes"><span>02 / LIVE</span><strong data-entry-text="homes">Homes</strong><b>↗</b></a><a id="customsQuick" href="#customs"><span>03 / STYLE</span><strong data-entry-text="customs">Customs</strong><b>↗</b></a><a href="#heat"><span>04 / HEAT</span><strong data-entry-text="getHeat">Get HEAT</strong><b>↗</b></a></div>
   <div id="catalogStatus" class="status" role="status" data-entry-text="loading">Loading the collection…</div>
   <section id="cars" class="section" aria-labelledby="carsTitle">
-    <div class="section-heading"><div><p class="eyebrow">01 / VICE KEY AUTOS</p><h2 id="carsTitle" data-entry-text="carTitle">Cars</h2><p data-entry-text="carLead">Vehicle catalog.</p></div><span class="pill" data-entry-text="dealerNote">Purchase at the dealer in-game</span></div>
+    <div class="section-heading"><div><p class="eyebrow">01 / VICE KEY AUTOS</p><h2 id="carsTitle" data-entry-text="carTitle">Cars</h2><p data-entry-text="carLead">Your next ride.</p></div><span class="pill" data-entry-text="garageDelivery">Direct garage delivery</span></div>
     <div id="carGrid" class="grid car-grid"></div>
   </section>
-  <section id="homes" class="section" aria-labelledby="homeTitle">
+  <section id="homes" class="section" hidden aria-labelledby="homeTitle">
     <div class="section-heading"><div><p class="eyebrow">02 / VICE HOMES</p><h2 id="homeTitle" data-entry-text="homeTitle">Homes</h2><p data-entry-text="homeLead">Browse available properties and parking capacity.</p></div><span class="pill" data-entry-text="phoneNote">Phone → Homes → Addresses</span></div>
     <div id="homeGrid" class="grid"></div>
-    <h3 class="subhead" data-entry-text="estateTitle">Estate designs</h3><p class="muted" data-entry-text="estateLead">Not yet available for purchase.</p>
-    <div id="estateGrid" class="grid"></div>
   </section>
   <section id="customs" class="section" aria-labelledby="customTitle">
     <div class="section-heading"><div><p class="eyebrow">03 / AFTERHOURS CUSTOMS</p><h2 id="customTitle" data-entry-text="customTitle">Customization</h2><p data-entry-text="customLead">Decals, vinyls and underglow.</p></div><span class="pill" data-entry-text="customNote">Visit Afterhours with your car</span></div>

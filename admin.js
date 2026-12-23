@@ -633,6 +633,31 @@
       control("page").textContent="Page "+(page+1)+" / "+pages;
       control("prev").disabled=page===0; control("next").disabled=page>=pages-1;
     }
+    function renderCarSales() {
+      const container=control("car-sales"), summary=control("car-sales-summary");
+      container.replaceChildren();
+      const groups=[["HEAT · showroom cars","Permanent",data.showroomSales],["HEAT · seasonal cars","Christmas 2026",data.seasonalSales]];
+      const durable=Boolean(data.flow), all=[];
+      for(const [group,edition,sales] of groups) {
+        const totals=new Map((Array.isArray(sales)?sales:[]).map(r=>[r.id,r]));
+        for(const offer of data.rows.filter(r=>r.group===group)) {
+          const row=totals.get(offer.id)??{sold:0,heatSpent:0,pending:0,testSold:0};
+          all.push({...row,offer,edition});
+        }
+      }
+      if(!all.length){summary.textContent="No car offers configured.";return}
+      const table=el("table");
+      table.setAttribute("aria-label","Permanent and limited-edition HEAT car sales");
+      table.appendChild(el("thead",{},[el("tr",{},["Vehicle","Edition","Price","Sold (non-test)","HEAT spent","Awaiting garage","Test copies"].map(text=>el("th",{},[text])))]));
+      table.appendChild(el("tbody",{},all.map(({offer,edition,sold,heatSpent,pending,testSold})=>el("tr",{},[
+        offer.name,edition,fmt(offer.heat)+" HEAT",
+        durable?fmt(sold):"—",durable?fmt(heatSpent):"—",durable?fmt(pending):"—",durable?fmt(testSold):"—"
+      ].map(text=>el("td",{},[text]))))));
+      container.appendChild(table);
+      summary.textContent=durable
+        ? fmt(all.reduce((n,r)=>n+r.sold,0))+" non-test copies sold · "+fmt(all.reduce((n,r)=>n+r.heatSpent,0))+" HEAT spent · "+fmt(all.reduce((n,r)=>n+r.pending,0))+" awaiting garage. HEAT spend includes earned HEAT, not USD revenue."
+        : "Prices shown; no durable sales ledger available.";
+    }
     async function refreshEconomy() {
       if(pending)return;
       pending=true; control("refresh").disabled=true;
@@ -657,6 +682,7 @@
             table.appendChild(tbody);detail.appendChild(el("div",{className:"table-wrap"},[table]));
           }
         }
+        renderCarSales();
         const findings=control("findings"); findings.replaceChildren();
         for(const f of data.findings)findings.appendChild(el("article",{},[el("h3",{},[f.title]),el("p",{},[f.text])]));
         filterOptions("group",data.rows.map(r=>r.group)); filterOptions("state",data.rows.map(r=>r.state));

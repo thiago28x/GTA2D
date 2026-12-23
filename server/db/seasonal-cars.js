@@ -1,11 +1,11 @@
 import { wallet, postHeat } from "./heat.js";
-import { seasonalCarOffer } from "../../shared/seasonal-car-offers.js";
+import { seasonalCarOffer, SHOWROOM_CAR_EDITION } from "../../shared/seasonal-car-offers.js";
 import { canGarageStoreKind, extractGaragesFromMap } from "../../shared/vehicle-ownership.js";
 import { seasonalSaleError } from "../services/seasonal-cars.js";
 
 const fail=error=>({error});
 const VALID_KEY=/^[\w-]{8,100}$/;
-const ownedShape=row=>({id:row.sku,vehicleId:String(row.vehicle_id),garageId:row.garage_id ?? null,
+const ownedShape=row=>({id:row.sku,vehicleId:String(row.vehicle_id),garageId:row.garage_id ?? null,edition:row.edition,
   heatPaid:Number(row.heat_paid),acquiredAt:row.created_at instanceof Date?row.created_at.toISOString():String(row.created_at)});
 
 // Snapshot of actual server-authored garage access and reserved bays. Purchase
@@ -137,12 +137,13 @@ export async function buySeasonalCar(sql,player,map,{sku,quoteVersion,idempotenc
     // A pending delivery is stored without a garage and cannot be retrieved
     // until claimed into an accessible, available bay at no additional cost.
     // Unique owner/SKU receipt + source index prevent duplicate vehicle rows.
-    if (!await postHeat(tx,account,"seasonal:buy:"+receiptId,-offer.heatPrice,"seasonal_vehicle_purchase")) {
-      throw new Error("Seasonal ledger conflict");
+    const source=offer.edition===SHOWROOM_CAR_EDITION?"showroom":"seasonal";
+    if (!await postHeat(tx,account,source+":buy:"+receiptId,-offer.heatPrice,source+"_vehicle_purchase")) {
+      throw new Error("Vehicle purchase ledger conflict");
     }
     await tx`INSERT INTO owned_vehicles(id,owner_player_id,vehicle_model,kind,color_hex,garage_id,status,
       acquisition_type,acquisition_reference)
-      VALUES (${vehicleId}::uuid,${player},${sku},'car',${offer.paint},${garageId},'stored','seasonal',${receiptId})`;
+      VALUES (${vehicleId}::uuid,${player},${sku},'car',${offer.paint},${garageId},'stored',${source},${receiptId})`;
     const [receipt]=await tx`INSERT INTO seasonal_car_receipts
       (id,player_id,sku,edition,request_key,quote_version,heat_paid,vehicle_id)
       VALUES (${receiptId}::uuid,${player},${sku},${offer.edition},${idempotencyKey},${quoteVersion},${offer.heatPrice},${vehicleId}::uuid)

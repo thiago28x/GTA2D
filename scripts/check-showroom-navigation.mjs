@@ -49,7 +49,7 @@ try{
  await size(390,844,true);await Bun.sleep(350);await shot("homepage-mobile");
  expect(await evalJS("document.documentElement.scrollWidth<=innerWidth"),"mobile homepage no overflow");
  await evalJS("document.querySelector('#seasonalEntry').click()");
- await wait("location.pathname==='/showroom.html'&&document.querySelectorAll('[data-holiday-id]').length===7","home opens showroom");
+ await wait("location.pathname==='/showroom.html'&&document.querySelectorAll('[data-holiday-id]').length===4","home opens showroom");
  await size(1366,900);
  const order="12345678-abcd-4321-abcd-123456789abc";
  await open("/landing.html?return=payment&order="+order+"&back=1&lang=en");
@@ -75,7 +75,7 @@ try{
  expect(await evalJS("location.pathname==='/game.html'"),"existing game preserved");
  // Perform the real second purchase from the new tab's account, then write the
  // same explicit localStorage receipt + delivery handoff as the showroom.
- const second=catalog.seasonalCars.find(o=>o.id==="xmas-mistletoe-lowrider");
+ const second=catalog.cars.find(o=>o.id==="redWedgeSuper");
  const bought=(await callApi("/api/shop/seasonal/buy",{sku:second.id,quoteVersion:second.quoteVersion,idempotencyKey:"navigation-second"})).owned;
  expect(!!bought.garageId,"second purchase while game active");
  const port=(await Bun.file(profile+"/DevToolsActivePort").text()).split("\n")[0];
@@ -88,9 +88,9 @@ try{
  await call("Target.activateTarget",{targetId:target.id});
  await call("Page.bringToFront");
  await wait(`!localStorage.getItem("tv-seasonal-delivery:"+${JSON.stringify(user.id)}) && !localStorage.getItem("tv-seasonal-receipt:"+${JSON.stringify(user.id)})`,"server-confirmed receipt and waypoint");
- expect(await evalJS("!!document.querySelector('[data-collector-id=xmas-mistletoe-lowrider]') && document.querySelector('#collectorGarageStatus').textContent.includes('Retrieve & drive')"),"purchased car and instructions arrive in game");
+ expect(await evalJS("!!document.querySelector('[data-collector-id=redWedgeSuper]') && document.querySelector('#collectorGarageStatus').textContent.includes('Retrieve & drive')"),"purchased car and instructions arrive in game");
  await shot("game-purchase-handoff");
- await evalJS("document.querySelector('[data-collector-id=xmas-mistletoe-lowrider] button').click()");
+ await evalJS("document.querySelector('[data-collector-id=redWedgeSuper] button').click()");
  expect(await evalJS("document.querySelector('#settingsOverlay').hidden"),"explicit route closes settings for navigation");
  await call("Target.closeTarget",{targetId:showroomTab.targetId});
  // Start a true touch viewport so the mobile game mounts its landscape frame.

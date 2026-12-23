@@ -36,6 +36,7 @@ const copy={
   delete:["Clear chat","Limpar conversa","Borrar conversación","Cancella chat"],
   confirmDelete:["Clear this chat? Your contact, hearts, and demo balance will stay the same.","Limpar esta conversa? O contato, os corações e o saldo da demonstração não mudam.","¿Borrar esta conversación? El contacto, los corazones y el saldo de prueba no cambian.","Cancellare questa chat? Il contatto, i cuori e il saldo demo non cambiano."],
   alert:["New Waifu message","Nova mensagem de Waifu","Nuevo mensaje de Waifu","Nuovo messaggio Waifu"],
+  WAIFU_DEMO_BILLING_OFF:["You’ve used all 10 free AI replies. Subscriptions are currently unavailable.","Você usou as 10 respostas grátis. As assinaturas estão indisponíveis no momento.","Ya usaste las 10 respuestas gratis. Las suscripciones no están disponibles por ahora.","Hai usato tutte le 10 risposte gratis. Gli abbonamenti non sono disponibili al momento."],
   WAIFU_DEMO_USED:["You’ve used all 10 free AI replies. Subscribe to keep chatting.","Você usou as 10 respostas grátis. Assine para continuar.","Ya usaste las 10 respuestas gratis. Suscríbete para seguir chateando.","Hai usato tutte le 10 risposte gratis. Abbonati per continuare."],
   WAIFU_CONSENT_REQUIRED:["Allow AI chat first.","Permita o chat com IA primeiro.","Primero permite el chat con IA.","Consenti prima la chat con IA."],
   WAIFU_CONTACT_LOCKED:["Finish a ride with this NPC first.","Complete uma carona com esta NPC primeiro.","Completa primero un paseo con esta PNJ.","Completa prima un giro con questa PNG."],
