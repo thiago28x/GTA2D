@@ -65,3 +65,51 @@ Different rows have different workload definitions. These are controlled CPU, as
 - Assess process-level contention for editor authoring only if multiple Windows processes actually edit the same checkout. Local same-process editor tabs are fenced; unrelated external programs do not take a server CAS lock.
 - Measure browser Transfer/LCP and device p95 with the opt-in instrumentation. The static game graph after the actual viewport still contains most authored modules; current improvement moves work off the pre-auth wrapper rather than eliminating all transfers.
 - Gameplay quality remains independent. Experimental gameplay terrain chunks stay opt-in, and picking broadphase/special sign work that did not clearly improve observed costs was not activated.
+
+## Traceable fixes and boundaries
+
+These source commit references are included in the final review, either as linked ancestors or as one isolated editor/UI transplant per part. Follow each component ledger for flags, fixtures and the exact workload.
+
+| Severity / symptom | Representative source checkpoints |
+| --- | --- |
+| Critical: outgoing map writes to the new island; stale source overwrites another tab | `06af938` editor session; exact disk CAS and subsequent separate-draft fixes on `overnight/editor-responsiveness`. |
+| Critical: bad map boots as a different, supposedly usable island | `5397290` strict canonical world; `0c48a0f` lazy local pinned refresh with exact next admission; backend head `05013f4`. |
+| Critical: account takeover joins leave a second ghost actor or regress final location | `a1b1ab6` serialized joins, paired removals and writes; `e5c346d` checked parallel join preparation; `4c90478` revocable transports. |
+| Critical: two players take one cash pickup, or a durable collectible flag has no reward | `fc4f10e` owned claim lifecycle and atomic reward. |
+| High: failed level save, fine or appearance debit leaves counters/cash out of step | `ff1b05f`, `d751f05`, `e5cccec`, `e239169`. |
+| High: a retry turns a cheaper paid meal into another dish without a correct receipt | `9222835` original debit/item semantics; the optional integrated feature retains seating/serving while checking that original receipt. |
+| High: a completed date/contact or speech flags are lost to a failed relationship write | `3866ab3` durable read/write/retry; optional date-feature merge retains journal, discovered notes and compatibility. |
+| High: malformed action can corrupt wallet, room, or input state | `39b5bcd` typed active room actions; `1bf6cd5` safe exact money/quantity ceiling; `e239169` earned level reward ceiling. |
+| High: live email claims grant moderation without independent verification | `de0abc2` verified visibility/moderation boundary; `4c90478` stale socket and session handling. |
+| High: a player vanishes from a strict friend queue, never joins or is sent to a stale room | `3bd63cc` reconnect/explicit cancel; `6b9ecb3` actual friendship/presence check; `85c9eb4` in-game queue intent lease and return to lobby. |
+| High: slow or failed viewport startup spins infinitely; login/hero work starts too early | `cfb55e7`, `d432bbb`, `d879703`; confirmed held graph rather than an unavailable separate loading branch. |
+| High: stale shell, CSS or entry script mismatch | `9c44dc6` sealed staging; `bcfbf7a` exact Admin/mascot; `6c9c47c` public entry shells and staged module graph compatibility. |
+| High: dragged road or coast point rebuilds the whole scene; cancel can leave an old preview | `d3500c7`, `d6f6c97`, `b54aac5`, `afe9216`, with scoped editor brush, pointer and map-session owners. |
+| High: road/lamp/vehicle resources leak or a guest's named marker survives its deleted mesh | `f6cef57` deformation/LOD/lights/nameplate; `47022a4`, `83ecf02`, `d3d8fc8` editor resources and explicit ownership. |
+| High: private account rows/messages or staged billing callbacks replace another session's data | `8317a54`, `80ba712`, `38afb26`, `e4dcef2` Waifu/Friends/property frontend request ownership and preview fallback. |
+| Medium: feature board loses filter/account/scroll ordering or concurrent votes | `1ff5d6b`, `fcd8f0f`, `af8682b` exact paginated board and vote transaction. |
+| Medium: actor interest/snapshot CPU scales with every room entity/viewer | `e76c56f`, `075815f`, `4ddf767`, `6c158b0`, `7355919`, `0d05120`, `30bab74`; measured exact query, state and wire semantics. |
+| Medium: editor sidebar creates thousands of rows or refreshes a whole map graph each digit | `3d2758f`, `402be7a`, `5306c10`, `8b58079`, `20eeb07` windowing, lazy assets and inert paused preview panels. |
+| Medium: labels and map pins drift against old camera or duplicate UI work | `0f3fff7`, `f72d3b4`, `5558418`, `6a63161`, `77cf92d`, `e754225`; actual menu/marker clock owners. |
+| Medium: studio renders while paused, stale price/traffic writes win | `3cbc5df`, `fd5088f`, `05013f4`, `fa4858d`, `bcdc05e`, `fc94930`; fixture-only rendering and guarded local writes. |
+
+### Module extraction and scope
+
+| Coordinator | Initial `dev@5ebdddb` lines → final editor/review lines | Moved responsibilities |
+| --- | ---: | --- |
+| `game3d/main.js` | 6,074 → 5,430 | viewport/bootstrap, endpoint/rejoin, HUD & minimap, audio, shared renderer controls, menu routing, pin catalog/layout, door transition. |
+| `map-editor.html` | 9,248 → 9,023 | stylesheet, input sampling and scheduler, camera, history/drafts, performance presets, exact sampling and grade work, selection indexes, object/asset browsers, parking/road/terrain previews, optional capture. New editor features are authored separately even though the main coordinator is still large. |
+| `shared/room.js` | 1,676 → 1,495 | join preparation, room persistence and reward receipts, accepted action tracking, pickups, snapshot assembly/cache. |
+| `server/index.js` | 1,494 → 1,475 | static release routing, realtime action boundary, session transports, local authoring handlers. |
+| `landing.html` | 2,312 → 1,800 | gallery and lazy identities/tickets. |
+
+The final editor source builds as 401 browser-target modules with the opt-in diagnostics in a separate chunk. The startup graph has **no static import cycles**; four modules / 9,988 raw bytes precede its viewport decision, versus the prior 137 / 1.29 MB. This is not a reduction of the entire game graph: the final runtime static graph is 491 files / ~6.16 MB uncompressed, which now loads after the viewport decision. Production staging remains opt-in. Source/destination CSS and local editor controls were checked without launching a browser.
+
+### Known tradeoffs and remaining risks
+
+- **Visual and memory tradeoffs:** Fast intentionally removes or substitutes optional detail; Detail restores it. Rust Harbor's measured geometry-centered static batching reduces submitted triangles while increasing close-view draw groups (on sampled poses); dirty district tiles also add static draw groups to reduce brush rebuild work. Locked scenery has a small one-time matrix setup cost. These are measured CPU/geometry directions, not displayed frame rate wins.
+- **Unadopted optimizations:** Traffic obstacle grid was slower in comparable seeded benchmarks; dynamic picking broad phase and native sign traversal pruning did not justify adoption. Gameplay terrain chunks remain opt-in debug. Require real device measurements before changing default quality further.
+- **Legacy account linking:** Existing password/Google links weren't silently migrated or credentials disabled. Broader linking/recovery for older unverified accounts requires explicit verified migration policy.
+- **Vehicle ownership across processes:** Exact receipts and same-process ownership guards are improved; a dedicated durable vehicle lease/generation protocol for paused or reconnected legacy ownership is still deferred. Paid challenge escrow uses its own session lock; it is not a general vehicle fencing solution.
+- **External authoring:** Same-server tabs and queued requests compare a source revision. A separate process that ignores the protocol can still write after the final comparison and before atomic rename. Keep the tracked file under one authoring server during edits. Competing browser drafts remain available through their separate recovery options; no automatic reconciliation replaces a file.
+- **Live scope:** The synthetic PG providers and local WebSockets were isolated. No real payment/update, OpenRouter usage, production traffic, cloud browser or physical-device measurements. Release snapshot disks need retention capacity. Manual Fast vs Detail, live signed-in flow and gameplay visual checks are the next decision gates, not completed checks.
