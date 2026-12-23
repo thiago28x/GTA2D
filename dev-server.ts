@@ -1,5 +1,5 @@
 import { extname, resolve } from "path";
-import { clearMapCache, getRegionMapPath, loadRegionMap } from "./server/world/map-loader.js";
+import { clearMapCache, getRegionMapPath, inspectRegionMap } from "./server/world/map-loader.js";
 import { isDirectMapEditorRequest, mapSaveRegion } from "./server/http/map-save-guard.js";
 import { writeIslandMapFile } from "./server/world/map-writer.js";
 import { validatePropertyPlacements } from "./shared/property-map-validation.js";
@@ -74,7 +74,7 @@ Bun.serve({
       if (!check.ok) {
         return Response.json({ ok: false, errors: check.errors }, { status: 400 });
       }
-      const deedErrors = validatePropertyPlacements(check.map, { previousMap: loadRegionMap(regionId) });
+      const deedErrors = validatePropertyPlacements(check.map, { previousMap: inspectRegionMap(regionId).lastGood });
       if (deedErrors.length) return Response.json({ ok:false, errors:deedErrors }, { status:400 });
       try { writeIslandMapFile(getRegionMapPath(regionId), check.map); }
       catch (error) { return Response.json({ ok: false, error: "Map write failed: " + String(error) }, { status: 500 }); }

@@ -2,6 +2,8 @@
 import { CIVILIAN_APPROACH_COPY } from "../shared/companion-copy.js";
 
 export const GAME_EXTRA_COPY = [
+  ["This island's map is unavailable. Please try again later.", "O mapa desta ilha está indisponível. Tente novamente mais tarde.", "El mapa de esta isla no está disponible. Inténtalo más tarde.", "La mappa di quest’isola non è disponibile. Riprova più tardi."],
+  ["This room uses an older map. Please rejoin from the lobby.", "Esta sala usa um mapa antigo. Entre novamente pelo lobby.", "Esta sala usa un mapa antiguo. Vuelve a entrar desde la sala.", "Questa stanza usa una mappa precedente. Rientra dalla lobby."],
   ...CIVILIAN_APPROACH_COPY,
   ["No vans, buses or work vehicles, honey. Bring a regular car.","Nada de vans, ônibus ou veículos de trabalho, meu bem. Traga um carro comum.","Nada de furgonetas, autobuses ni vehículos de trabajo, cariño. Trae un auto normal.","Niente furgoni, autobus o mezzi da lavoro, tesoro. Porta un'auto normale."],
   ["Your home","Sua casa","Tu casa","Casa tua"],

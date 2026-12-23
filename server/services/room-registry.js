@@ -23,11 +23,13 @@ export class RoomRegistry {
     getPendingCountForRoom = null,
     enabledRegions = null,
     onRegionStatusChange = null,
+    getRegionMapStatus = () => ({ok: true, revision: null}),
   }) {
     this.store = store;
     this.config = config;
     this.systemMonitor = systemMonitor;
     this.layoutFactory = layoutFactory;
+    this.getRegionMapStatus = getRegionMapStatus;
     this.defaultRoomOptions = defaultRoomOptions;
     this.getPendingCountForRoom =
       typeof getPendingCountForRoom === "function" ? getPendingCountForRoom : () => 0;
@@ -111,7 +113,8 @@ export class RoomRegistry {
       }
     }
 
-    const layout = this.layoutFactory ? this.layoutFactory(region.id) : { colliders: [], initialParkedVehicles: [] };
+    const mapStatus = this.getRegionMapStatus(region.id);
+    const layout = this.layoutFactory ? this.layoutFactory(region.id, { pinned }) : { colliders: [], initialParkedVehicles: [] };
     const trafficCount =
       this.defaultRoomOptions.trafficCount !== undefined
         ? this.defaultRoomOptions.trafficCount
@@ -129,7 +132,7 @@ export class RoomRegistry {
       colliders: layout.colliders || [],
       buildingAnchors: layout.buildingAnchors || [],
       parkedVehicles: layout.initialParkedVehicles || [],
-      trafficCount,
+      trafficCount: layout.mapError ? 0 : trafficCount,
       map: layout.map || null,
       docksidePlaytest: layout.docksidePlaytest ?? null,
     });
@@ -141,6 +144,8 @@ export class RoomRegistry {
       instanceNum: nextNum,
       pinned: Boolean(pinned),
       mapMtimeMs: getRegionMapMtime(region.id),
+      mapRevision: mapStatus.revision ?? null,
+      mapError: layout.mapError ?? null,
       createdAt: Date.now(),
       emptySince: null,
     };
@@ -153,26 +158,34 @@ export class RoomRegistry {
    * when its map JSON file on disk has changed since the room was created.
    */
   refreshEmptyRoomsForRegion(regionId) {
+    const mapStatus = this.getRegionMapStatus(regionId);
+    // Don't discard a working room while an external edit is malformed.
+    if (!mapStatus.ok) return 0;
     const latestMtime = getRegionMapMtime(regionId);
     const now = Date.now();
     const stale = [];
     for (const [roomId, entry] of this.rooms.entries()) {
       if (entry.regionId !== regionId) continue;
-      if (entry.mapMtimeMs === latestMtime) continue;
+      if (mapStatus.revision != null ? entry.mapRevision === mapStatus.revision : entry.mapMtimeMs === latestMtime) continue;
       const busy =
         entry.room.players.size > 0 ||
         this.getActiveTicketsForRoom(roomId, now) > 0 ||
-        this.getPendingCountForRoom(roomId) > 0;
+        this.getPendingCountForRoom(roomId) > 0 ||
+        entry.room.interactions?.hasPendingWork?.() === true;
       if (!busy) stale.push([roomId, entry]);
     }
+    let rebuilt = 0;
     for (const [roomId, entry] of stale) {
-      this.rooms.delete(roomId);
-      entry.room.stop().catch(() => {});
       if (entry.pinned) {
-        this.createRoom(regionId, { pinned: true, roomIdOverride: roomId });
-      }
+        // Construct replacement before retiring the old room. A bad layout
+        // must never orphan a pinned room (or crash the server's queue loop).
+        try { this.createRoom(regionId, { pinned: true, roomIdOverride: roomId }); }
+        catch (error) { console.warn("[room-map] Could not rebuild room:", error.message); continue; }
+      } else this.rooms.delete(roomId);
+      entry.room.stop().catch(() => {});
+      rebuilt += 1;
     }
-    return stale.length;
+    return rebuilt;
   }
 
   getRoomEntry(roomId) {
@@ -220,11 +233,20 @@ export class RoomRegistry {
     return this.getOccupiedCount(roomId, { excludePlayerId }) < entry.room.maxPlayers;
   }
 
+  canJoinRoomMap(entry, mapStatus = null) {
+    if (!entry) return false;
+    mapStatus ??= this.getRegionMapStatus(entry.regionId);
+    return mapStatus.ok && !entry.mapError &&
+      (mapStatus.revision == null || entry.mapRevision === mapStatus.revision);
+  }
+
   findJoinableRoom(regionId, preferredRoomId = null, { excludePlayerId = null, strictPreferredRoom = false } = {}) {
+    const mapStatus = this.getRegionMapStatus(regionId);
+    if (!mapStatus.ok) return null;
     this.refreshEmptyRoomsForRegion(regionId);
     if (preferredRoomId) {
       const pref = this.rooms.get(preferredRoomId);
-      if (pref && pref.regionId === regionId && this.hasRoomCapacity(preferredRoomId, { excludePlayerId })) {
+      if (pref && pref.regionId === regionId && this.canJoinRoomMap(pref, mapStatus) && this.hasRoomCapacity(preferredRoomId, { excludePlayerId })) {
         return pref;
       }
       // Join-friend: that exact room or queue — never a different room.
@@ -234,7 +256,7 @@ export class RoomRegistry {
     let best = null;
     let bestOccupied = -1;
     for (const entry of this.rooms.values()) {
-      if (entry.regionId !== regionId) continue;
+      if (entry.regionId !== regionId || !this.canJoinRoomMap(entry, mapStatus)) continue;
       const occupied = this.getOccupiedCount(entry.room.roomId, { excludePlayerId });
       if (occupied >= entry.room.maxPlayers) continue;
       // Prefer the most populated non-full room so rooms stay consolidated
@@ -247,6 +269,8 @@ export class RoomRegistry {
   }
 
   tryAllocateRoom(regionId, preferredRoomId = null, { excludePlayerId = null, strictPreferredRoom = false } = {}) {
+    const mapStatus = this.getRegionMapStatus(regionId);
+    if (!mapStatus.ok) return { ok: false, code: "MAP_UNAVAILABLE", reason: mapStatus.reason };
     const admit = this.systemMonitor.canAdmitPlayer();
     if (!admit.ok) {
       return { ok: false, code: "SERVER_BUSY", reason: admit.reason };
@@ -258,6 +282,10 @@ export class RoomRegistry {
       return { ok: true, roomEntry: existing };
     }
     if (strictPreferredRoom && preferredRoomId) {
+      const preferred = this.getRoomEntry(preferredRoomId);
+      if (preferred && !this.canJoinRoomMap(preferred,mapStatus)) {
+        return { ok: false, code: "MAP_UNAVAILABLE", reason: "This room uses an older map. Please rejoin from the lobby." };
+      }
       return { ok: false, code: "ROOM_FULL", reason: "Your friend's room is full. You're in the queue for it." };
     }
 
@@ -266,8 +294,18 @@ export class RoomRegistry {
       return { ok: false, code: "CAPACITY_LIMIT", reason: spin.reason };
     }
 
-    const created = this.createRoom(regionId);
-    return { ok: true, roomEntry: created };
+    try {
+      const created = this.createRoom(regionId);
+      if (!this.canJoinRoomMap(created, mapStatus)) {
+        this.rooms.delete(created.room.roomId);
+        created.room.stop().catch(() => {});
+        return { ok: false, code: "MAP_UNAVAILABLE", reason: "This island's map is unavailable. Please try again later." };
+      }
+      return { ok: true, roomEntry: created };
+    } catch (error) {
+      console.warn("[room-map] Could not allocate room:", error.message);
+      return { ok: false, code: "MAP_UNAVAILABLE", reason: "This island's map is unavailable. Please try again later." };
+    }
   }
 
   revokePlayerTicket(playerId) {
@@ -325,6 +363,10 @@ export class RoomRegistry {
     if (!entry) {
       this.processQueue();
       return { ok: false, code: "INVALID_TICKET", message: "Target room is no longer active." };
+    }
+    if (!this.canJoinRoomMap(entry)) {
+      this.processQueue();
+      return { ok: false, code: "MAP_UNAVAILABLE", message: "This room uses an older map. Please rejoin from the lobby." };
     }
     entry.emptySince = null;
     return { ok: true, roomId: record.roomId, regionId: record.regionId, spawnNearPlayerId: record.spawnNearPlayerId ?? null };
@@ -518,12 +560,17 @@ export class RoomRegistry {
       };
     }
 
+    const mapStatus = this.getRegionMapStatus(targetRegionId);
+    if (!mapStatus.ok) return { ok: false, status: 503, code: "MAP_UNAVAILABLE", message: mapStatus.reason };
     const existingTicket = this.getPlayerTicket(playerId);
+    if (existingTicket?.regionId === targetRegionId && !this.canJoinRoomMap(this.rooms.get(existingTicket.roomId), mapStatus)) {
+      this.revokePlayerTicket(playerId);
+    }
     if (
       existingTicket &&
       existingTicket.regionId === targetRegionId &&
       (!preferredRoomId || existingTicket.roomId === preferredRoomId) &&
-      this.rooms.has(existingTicket.roomId)
+      this.canJoinRoomMap(this.rooms.get(existingTicket.roomId), mapStatus)
     ) {
       return {
         ok: true,
@@ -565,6 +612,7 @@ export class RoomRegistry {
           expiresInMs: this.ticketTtlMs,
         };
       }
+      if (alloc.code === "MAP_UNAVAILABLE") return { ok: false, status: 503, code: alloc.code, message: alloc.reason };
       queueReason = alloc.reason || "All rooms are currently at capacity.";
     }
 
@@ -647,6 +695,7 @@ export class RoomRegistry {
     const admitted = [];
     try {
       const blockedRegions = new Set();
+      let removedUnavailable = false;
       let i = 0;
       while (i < this.queue.length) {
         const entry = this.queue[i];
@@ -659,6 +708,15 @@ export class RoomRegistry {
           strictPreferredRoom: entry.strictPreferredRoom === true,
         });
         if (!alloc.ok) {
+          if (entry.strictPreferredRoom && alloc.code === "MAP_UNAVAILABLE") {
+            this.queue.splice(i, 1);
+            removedUnavailable = true;
+            try {
+              entry.notifyFn({ type: "lobby_queue_left" });
+              entry.notifyFn({ type: "error", code: alloc.code, message: alloc.reason });
+            } catch {}
+            continue;
+          }
           entry.reason = alloc.reason || entry.reason;
           blockedRegions.add(entry.regionId);
           i += 1;
@@ -685,7 +743,7 @@ export class RoomRegistry {
         } catch {}
       }
 
-      if (admitted.length > 0 && this.queue.length > 0) {
+      if ((admitted.length > 0 || removedUnavailable) && this.queue.length > 0) {
         this._notifyQueuePositions();
       }
     } finally {
