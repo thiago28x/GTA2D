@@ -16,6 +16,8 @@ const COPY={
   party_bar:["Go to the bar","Ir ao bar","Ir al bar","Vai al bar"],
   party_back:["Back","Voltar","Atrás","Indietro"],
   title:["Hang out","Dar uma volta","Pasar el rato","Uscire insieme"],
+  keyboard_select:["E: Select","E: Selecionar","E: Elegir","E: Seleziona"],
+  keyboard_cycle:["Q: Next choice","Q: Próxima opção","Q: Siguiente opción","Q: Prossima scelta"],
   role:["Companion","Companhia","Compañía","Compagna"],
   open:["Invite for a ride","Convidar pra dar uma volta","Invitar a dar una vuelta","Invitala a fare un giro"],
   unsupported_car:["This vehicle doesn't have a passenger seat. Try a car.",
@@ -101,7 +103,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
   panel.setAttribute("aria-label",companionText("title"));
   document.body.append(panel);
   let state=null,signature="",candidate=null,requestedUntil=0,lastAction=null,dismissed=null;
-  let members=[],lastRefusal=null;
+  let members=[],lastRefusal=null,choiceIndex=0;
   const seen=new Set();
   const partyHud=createPartyHud(document.getElementById("partyHud"),{
     label:companionText,choiceLabel:key=>companionText("party_"+key),getPortrait,
@@ -115,6 +117,27 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     if(primary)b.className="companion-primary";
     b.onclick=callback;
     return b;
+  }
+  function availableChoices(){
+    if(panel.hidden || !state || dismissed===state.stage || !context().canUse) return [];
+    return Array.from(panel.querySelectorAll(".companion-primary:not(:disabled)"));
+  }
+  function highlightChoice(){
+    const choices=availableChoices();
+    if(!choices.length)return;
+    choiceIndex=Math.min(choiceIndex,choices.length-1);
+    choices.forEach((b,i)=>b.classList.toggle("companion-selected",i===choiceIndex));
+  }
+  function cycleChoice(){
+    const choices=availableChoices();
+    if(choices.length<2)return false;
+    choiceIndex=(choiceIndex+1)%choices.length;
+    highlightChoice();return true;
+  }
+  function confirmChoice(){
+    const choices=availableChoices();
+    if(!choices.length)return false;
+    choices[Math.min(choiceIndex,choices.length-1)].click();return true;
   }
   function action(sub,value) {
     if(sub===lastAction && performance.now()<requestedUntil) return false;
@@ -177,6 +200,13 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
       b.disabled=!near;
       panel.append(b);
     }
+    if(!c.touch && (state.actions?.length??0)>0){
+      const hint=document.createElement("small");
+      hint.className="companion-key-hint";
+      hint.textContent=companionText("keyboard_select")+(state.actions.length>1?"  |  "+companionText("keyboard_cycle"):"");
+      panel.append(hint);
+      highlightChoice();
+    }
 
   }
   function receive(msg){
@@ -196,7 +226,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
       state=null;dismissed=null;
       if(!carRefusal && (msg.delta || msg.problem || msg.reason))onResult?.(msg);
     }else{
-      if(state?.stage!==msg.stage) dismissed=null;
+      if(state?.stage!==msg.stage){dismissed=null;choiceIndex=0;}
       state=msg;
     }
     if(!carRefusal && msg.lineId && msg.messageId && !seen.has(msg.messageId)){
@@ -209,9 +239,12 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     update();
   }
   return {receive,update,close,
-    reset(){state=null;candidate=null;signature="";dismissed=null;seen.clear();members=[];lastRefusal=null;partyHud.update([],false);panel.hidden=true;},
+    reset(){state=null;candidate=null;signature="";dismissed=null;choiceIndex=0;seen.clear();members=[];lastRefusal=null;partyHud.update([],false);panel.hidden=true;},
     closePartyMenu:partyHud.close,
     confirmPartyMenu:partyHud.confirm,
+    cyclePartyMenu:partyHud.cycle,
+    get actionMenuOpen(){return availableChoices().length>0;},
+    confirmChoice,cycleChoice,
     contextualTalk(){return members.length>0 && action("party_talk");},
     get hasParty(){return members.length>0;},
     get partyMenuOpen(){return partyHud.opened;},
@@ -223,7 +256,9 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
       if (!state && c.candidate && !c.candidate.problem) {candidate=c.candidate;action("ride");return true;}
       if(state?.stage==="offer" && c.candidate && !c.candidate.problem){candidate=c.candidate;action("ride");return true;}
       if(c.interior && state?.spot && distanceToSpot(c,state) && (state.actions?.length??0)>0){
-        dismissed=null;signature="";update();panel.querySelector(".companion-primary")?.focus();return true;
+        if(dismissed===state.stage){dismissed=null;signature="";update();return true;}
+        if(c.touch){panel.querySelector(".companion-primary")?.focus();return true;}
+        return confirmChoice();
       }
       return false;
     },

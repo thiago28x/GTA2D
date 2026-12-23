@@ -4775,11 +4775,12 @@ const menuLayers = [
   { open: () => npcUi.conversation || npcUi.storyOpen, close: () => npcUi.hideDialogue(), confirm: () => {
     if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
-  { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu },
+  { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu, cycle: companionUi.cyclePartyMenu },
   { open: () => worldSpeech.talking || (isStreetTalkPending() && !pendingStreetTalk.cancelled),
     close: closeStreetTalk, confirm: () => {
       if (worldSpeech.advance() && !worldSpeech.talking) sfxUiClick("back");
     } },
+  { open: () => companionUi.actionMenuOpen, close: companionUi.close, confirm: companionUi.confirmChoice, cycle: companionUi.cycleChoice },
 ];
 const closePassiveOverlayOrPause = () => {
   if (companionUi.partyMenuOpen) companionUi.closePartyMenu();
@@ -4790,6 +4791,14 @@ const closePassiveOverlayOrPause = () => {
   else setSettingsOpen(true);
 };
 window.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "q" && !e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey && !isEditingMenuField(e.target)) {
+    const layer=menuLayers.find(item=>item.open());
+    if(layer?.cycle){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!e.repeat && layer.cycle())sfxUiClick("confirm");
+      return;
+    }
+  }
   if (e.key === "Escape" || e.key.toLowerCase() === "e") {
     // Menu keys click too, except layers that already sound on their own
     // (map, settings, weapon wheel) and dialogue confirm (fake speech).

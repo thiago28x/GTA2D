@@ -2534,6 +2534,9 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
   cursor: pointer;
 }
 #companionPanel .companion-primary { background: #683356; border-color: #b96598; }
+#companionPanel .companion-selected:not(:disabled) { background:#8b416e; outline:2px solid #ffe270; }
+.companion-key-hint { color:#f7dbe9; font: 700 11px/1.3 system-ui,sans-serif; }
+body.touch-device .companion-key-hint { display:none; }
 #companionPanel button:not(:disabled):hover,
 #companionPanel button:focus-visible { background: #8b416e; outline: 2px solid #ffe270; }
 #companionPanel button:disabled { cursor: default; opacity: .56; }

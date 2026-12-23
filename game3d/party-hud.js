@@ -64,6 +64,10 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
           }));
         }
       }
+      const keys=document.createElement("small");
+      keys.className="companion-key-hint";
+      keys.textContent=label("keyboard_select")+"  |  "+label("keyboard_cycle");
+      menu.append(keys);
       root.append(menu);
     }
   }
@@ -71,7 +75,13 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
     members=next;visible=enabled;
     if(!members.some(m=>m.id===selected) || !visible){selected=null;showChoices=false;}
     render();
-  },close,confirm(){
+  },close,cycle(){
+    const choices=Array.from(root.querySelectorAll(".party-hud-menu button:not(:disabled)"));
+    if(choices.length<2)return false;
+    const index=choices.indexOf(document.activeElement);
+    choices[(index+1)%choices.length].focus({preventScroll:true});
+    return true;
+  },confirm(){
     const menu=root.querySelector(".party-hud-menu");
     const active=document.activeElement;
     (menu?.contains(active) && active.matches("button") ? active : menu?.querySelector("button"))?.click();
