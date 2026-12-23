@@ -95,3 +95,14 @@ test("live terrain memo is bounded, exact across drag frames, and resets on in-p
   const changedRing=memo.forMap(map);assert.notEqual(changedRing.terrain,changed.terrain);assert.equal(memo.count,0);
   map.regionId="vice-key-1";assert.notEqual(memo.forMap(map).terrain,changedRing.terrain);assert.equal(memo.count,0);
 });
+
+test("reset releases old map road preview even when Detail mode never renders it again",()=>{
+ const scene=new THREE.Scene(),group=new THREE.Group(),roads=new THREE.Group();group.add(roads);scene.add(group);
+ const map={regionId:"vice-key-1",terrain:{polygon:[[-50,-50],[50,-50],[50,50],[-50,50]]},roads:{paths:[createRoadPath({id:"a",points:[[0,0],[20,0]]})]}};
+ const island={group,roadGroup:roads,editorRoadSource:buildLiveEditorRoadSource(map)},p=new EditorRoadPreview(scene);
+ p.render(island,map,()=>{});
+ let disposed=0;p.mesh.geometry.addEventListener("dispose",()=>disposed++);
+ p.reset();p.reset();
+ assert.equal(disposed,1);assert.equal(p.mesh,null);assert.equal(p.lastIsland,null);assert.equal(p.lastMap,null);assert.equal(p.lastSource,null);
+ p.render(island,map,()=>assert.ok(p.mesh));p.dispose();
+});

@@ -67,3 +67,14 @@ test("reuse invalidates on selection, bounds revision, hidden layer and root rep
   p.render(f.root,f.records,()=>{assert.equal(f.shell.visible,true);assert.equal(f.foliage.visible,false);assert.equal(f.car.visible,true);},{selected,proxyMode:"foliage"});
   p.dispose();
 });
+test("reset releases batches, clears old world references and allows reuse",()=>{
+ const f=fixture(),p=new EditorMotionPreview(f.scene);
+ p.render(f.root,f.records,()=>{}, {proxyMode:"all",reuse:true});
+ const n=p.batches.size;let disposed=0;
+ for(const mesh of p.batches.values())mesh.addEventListener("dispose",()=>disposed++);
+ p.reset();p.reset();assert.equal(disposed,n);assert.equal(p.batches.size,0);assert.equal(p.lastRoot,null);assert.equal(p.lastRecords,null);
+ assert.equal(p.previewRoots.length,0);assert.equal(p.previewed.length,0);
+ const next=fixture();
+ p.render(next.root,next.records,()=>assert.ok(p.batches.size>0),{proxyMode:"all",reuse:true});
+ p.dispose();
+});

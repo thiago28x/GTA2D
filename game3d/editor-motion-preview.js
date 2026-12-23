@@ -194,11 +194,16 @@ export class EditorMotionPreview {
     }
   }
 
-  dispose() {
+  reset() {
     for (const mesh of this.batches.values()) { mesh.removeFromParent(); mesh.dispose(); }
     this.batches.clear();
-    this.group.removeFromParent();
-    this.canopy.dispose();this.box.dispose();this.material.dispose();
     this.previewed.length=0;this.previewRoots.length=0;
+    this.lastRoot=this.lastRecords=null;
+    this.lastSelected.clear();this.cache=new WeakMap();
+    this.boundsRevision++;this.group.visible=false;
+  }
+  dispose() {
+    this.reset();this.group.removeFromParent();
+    this.canopy.dispose();this.box.dispose();this.material.dispose();
   }
 }

@@ -172,10 +172,13 @@ export class EditorRoadPreview {
     try{return draw();}
     finally{this.group.visible=false;for(const obj of hidden)obj.visible=true;}
   }
+  reset(){
+    if(this.mesh){this.mesh.geometry.dispose();this.mesh.removeFromParent();this.mesh=null;}
+    this.lastSource=this.lastIsland=this.lastMap=null;this.liveSampling?.clear();
+    this.lastKeep.clear();this.lastLive=false;this.dirty=true;this.group.visible=false;
+  }
   dispose(){
     if(this.disposed)return;this.disposed=true;
-    this.group.removeFromParent();
-    this.mesh?.geometry.dispose();this.material.dispose();this.mesh=null;
-    this.lastSource=null;this.lastIsland=null;this.lastMap=null;this.liveSampling?.clear();
+    this.reset();this.group.removeFromParent();this.material.dispose();
   }
 }
