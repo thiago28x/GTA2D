@@ -66,3 +66,11 @@ Local CPU-only benchmark, 20,000 mixed near-obstacle and broad points, warm-up a
 | Mangrove Bay | 92 | 2.87 | .12ms | 171.97 / 8.98ms | 1045.88 / 927.62ms |
 
 Reproduce with `node scripts/benchmark-static-colliders.mjs`. Not actual gameplay FPS, GPU, startup or server timing. Narrow-phase order and state are checked independently in `node --test shared/static-collider-index.test.js`.
+
+## Phase 7 — conservative offshore fragment shortcut (fixed)
+
+Vice Key's water shader previously walked all 1,024 packed shoreline edges per custom-coast fragment, even far offshore where every shore-dependent color/foam/AO/tint term is saturated. Mangrove Bay has 650 and Rust Harbor 164 edges. The new guard builds the full AABB from the **same Float32 edge data uploaded to the GPU**, including holes and all detached islets. It expands by 96.1m: the largest shader threshold is 95m and wave modulation can subtract at most .7m (motion preview max 95m, wetland tint and foam/AO saturate sooner). If any coordinate lies strictly beyond the expanded bound, return a saturated distance of 96m; otherwise run the original exact edge/parity loop. Live coast changes rebuild bounds, malformed/empty/over-capacity inputs disable the shortcut. No change to waves, terrain, near-shore geometry/color, or physics.
+
+Two focused Bun tests with actual WaterSystem uniforms and CPU reference to GLSL's original full edge loop: 10 authored maps, 131,350 mixed ocean/shore-edge samples, 227,946 assertions. Every skipped query had actual distance >96m and matched the clamped reference. Checked detached islets/holes, live edits, empty/analytical coast and invalid data.
+
+On a **synthetic uniformly spaced 10,201-point square** (the 2400m ocean plane, 24m spacing; not the camera's projected pixels), the bound would avoid 9,081/10,201 edge loops in Vice Key (89.02%, 9,298,944 edge iterations), 8,437/10,201 Rust Harbor (82.71%), and 9,865/10,201 Mangrove Bay (96.71%). These are arithmetic work estimates, not GPU measurements, FPS, visual/browser shader compilation or actual pixel distribution. Near-coast full-scan GPU cost remains a future profiling target, especially VP1's 640-edge main landmass. A more invasive distance texture or edge grid should be profiled and visually validated before replacing the existing shader.
