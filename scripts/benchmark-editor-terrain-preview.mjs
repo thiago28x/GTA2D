@@ -61,12 +61,13 @@ for(const name of ["vice-key-1","rust-harbor-3","mangrove-bay-2"]){
  const p=new EditorTerrainPreview(scene),detail=count(island.editorLandGroup);
  let fast,initialMs;let t=performance.now();p.render(island,map,()=>{initialMs=performance.now()-t;fast=count(p.group);});
  assert.deepEqual(count(island.editorLandGroup),detail);
- const full=[],coarse=[];
+ const full=[],coarse=[],outline=[];let outlineCount;
  for(let i=0;i<3;i++){
   const next=structuredClone(map);next.terrain.polygon[0][0]+=(i+1)*.2;
   globalThis.gc?.();t=performance.now();island.rebuildTerrain(next);full.push(performance.now()-t);
   globalThis.gc?.();p.invalidate();t=performance.now();p.render(island,next,()=>{},{live:true});coarse.push(performance.now()-t);
+  globalThis.gc?.();p.invalidate();t=performance.now();p.render(island,next,()=>{outlineCount=count(p.group);},{live:true,outlineOnly:true});outline.push(performance.now()-t);
  }
- console.log(JSON.stringify({name,detail,fast,initialMs:+initialMs.toFixed(2),fullRebuildMedianMs:+median(full).toFixed(2),coarseRebuildMedianMs:+median(coarse).toFixed(2)}));
+ console.log(JSON.stringify({name,detail,fast,initialMs:+initialMs.toFixed(2),fullRebuildMedianMs:+median(full).toFixed(2),coarseRebuildMedianMs:+median(coarse).toFixed(2),outline: outlineCount,outlineRebuildMedianMs:+median(outline).toFixed(2)}));
  p.dispose();island.dispose();
 }

@@ -42,3 +42,22 @@ test("fast terrain restores actual group, honors islet switch and disposes repla
  p.render(island,next,()=>assert.ok(p.main),{live:true});
  p.dispose();assert.equal(p.group.parent,null);
 });
+
+test("Fast live outline option uses only exact authored ring vertices and grade samples, resets to coarse away from drag",()=>{
+ const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+ const coarse=buildEditorTerrainGeometry(map,material),outline=buildEditorTerrainGeometry(map,material,{outlineOnly:true});
+ assert.ok(outline.main.attributes.position.count<coarse.main.attributes.position.count);
+ const positions=outline.main.attributes.position,expected=new Set([...map.terrain.polygon,...map.terrain.holes[0]].map(p=>p.join(",")));
+ for(let i=0;i<positions.count;i++){
+  const x=positions.getX(i),z=positions.getZ(i);
+  assert.ok(expected.has(x+","+z));
+  assert.ok(Math.abs(positions.getY(i)-landHeight(x,z,map))<0.0001);
+ }
+ const mesh=new THREE.Mesh(outline.main,material);
+ assert.equal(new THREE.Raycaster(new THREE.Vector3(0,100,0),new THREE.Vector3(0,-1,0)).intersectObject(mesh).length,0);
+ const scene=new THREE.Scene(),group=new THREE.Group(),actual=new THREE.Group();group.add(actual);scene.add(group);
+ const p=new EditorTerrainPreview(scene),island={group,editorLandGroup:actual};
+ p.render(island,map,()=>{assert.equal(p.main.geometry.attributes.position.count,outline.main.attributes.position.count);},{live:true,outlineOnly:true});
+ p.render(island,map,()=>{assert.equal(p.main.geometry.attributes.position.count,coarse.main.attributes.position.count);},{live:false,outlineOnly:true});
+ p.dispose();coarse.main.dispose();coarse.islets.dispose();outline.main.dispose();outline.islets.dispose();material.dispose();
+});
