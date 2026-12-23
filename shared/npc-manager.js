@@ -1,3 +1,4 @@
+import { staticColliderCursor } from "./static-collider-index.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { companionForCivilian, companionForSpot, companionVehicleApproach } from "./companions.js";
 import { civilianApproachBank } from "./companion-copy.js";
@@ -192,12 +193,16 @@ function pickRandom(list, rng) {
  */
 const MIN_NPC_COLLIDER_HALF_EXTENT = 1.0;
 
-function resolveNpcCollisions(x, z, colliders, radius = 0.42) {
+export function resolveNpcCollisions(x, z, colliders, radius = 0.42) {
   let rx = x;
   let rz = z;
   if (!colliders || colliders.length === 0) return { x: rx, z: rz };
 
-  for (let i = 0; i < colliders.length; i++) {
+  // The cursor re-queries after each push while preserving original array
+  // order. Unregistered/mutable arrays retain the linear path.
+  const cursor = staticColliderCursor(colliders, radius);
+  for (let i = cursor ? cursor(rx, rz, 0) : 0; i < colliders.length;
+    i = cursor ? cursor(rx, rz, i + 1) : i + 1) {
     const c = colliders[i];
     const baseHW = c.halfW ?? 0.5;
     const baseHD = c.halfD ?? 0.5;
