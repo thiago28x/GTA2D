@@ -1,6 +1,6 @@
 import { describe,expect,test } from "bun:test";
-import { matchingPropertyQuote,indexPropertyMarket,PropertyPurchaseIntents,validPropertyMarketStatus } from "./property-market-state.js";
-import { propertyClient } from "./property-market.js";
+import { matchingPropertyQuote,indexPropertyMarket,PropertyPurchaseIntents,validPropertyMarketStatus,propertyWalletKnown } from "./property-market-state.js";
+import { propertyClient,propertyPurchaseBlock } from "./property-market.js";
 const home={id:"address-1",regionId:"vice-key-1",modelId:"middle-home",cashPrice:7000,heatPrice:0,capacity:2,quoteVersion:"v1"};
 const status=properties=>({properties,deeds:[],money:10000,heat:1,totalCapacity:5,publicCapacity:3,purchaseEnabled:true});
 
@@ -35,6 +35,14 @@ describe("property market exact quote ownership",()=>{
   expect(validPropertyMarketStatus({...data,money:-1})).toBe(true);
   expect(validPropertyMarketStatus({...data,heat:NaN})).toBe(false);
   expect(validPropertyMarketStatus({...data,publicCapacity:10})).toBe(false);
+ });
+ test("server-authorized preview addresses remain browsable with intentionally unavailable wallet",()=>{
+  const data={...status([home]),purchaseEnabled:false,money:null,heat:null};
+  expect(validPropertyMarketStatus(data)).toBe(true);
+  expect(propertyWalletKnown(data)).toBe(false);
+  expect(propertyPurchaseBlock(home,data)).toBe("preview");
+  expect(indexPropertyMarket(data).byAddress).toEqual([home]);
+  expect(validPropertyMarketStatus({...data,purchaseEnabled:true})).toBe(false);
  });
  test("async old account purchase response cannot become new account receipt; exact body/authorization retained",async()=>{
   const oldFetch=globalThis.fetch;let token="A",resolve,requests=[];
