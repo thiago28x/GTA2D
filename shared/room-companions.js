@@ -231,9 +231,9 @@ export function createRoomCompanions(room) {
     return present(player,s,null,null,{delta});
   }
 
-  function reject(player,npc,profile,reason="unavailable") {
-    return emit(player,profile,{stage:"closed",npcId:npc?.id,problem:reason},
-      reason === "unsafe" ? "unsafe" : "decline");
+  function reject(player,npc,profile,reason="unavailable",carRefusal=false) {
+    return emit(player,profile,{stage:"closed",npcId:npc?.id,problem:reason,...(carRefusal ? {carRefusal:true} : {})},
+      carRefusal ? null : reason === "unsafe" ? "unsafe" : "decline");
   }
   function lookup(player,msg) {
     const n = typeof msg.npcId==="string" && room.police.people.npcById.get(msg.npcId);
@@ -249,13 +249,13 @@ export function createRoomCompanions(room) {
     if (!player.npcs?.ready) return reject(player,n,profile);
     const car = drivenCar(player);
     if (!car || distance(car,n) > COMPANION_PICKUP.radius)
-      return reject(player,n,profile,"ride_unavailable");
+      return reject(player,n,profile,"ride_unavailable",true);
     const problem = companionCarProblem(car,room.map);
     if (problem || car.state !== VEHICLE_STATE.DRIVEN)
-      return reject(player,n,profile,problem ?? "reject_unusable");
+      return reject(player,n,profile,problem ?? "reject_unusable",true);
     if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed)
-      return reject(player,n,profile,"pull_over");
-    if (car.companionSeat) return reject(player,n,profile,"unavailable");
+      return reject(player,n,profile,"pull_over",true);
+    if (car.companionSeat) return reject(player,n,profile,"unavailable",true);
     if (msg.sub === "options") return options(player,n,profile);
     // A ride is a single interaction. The same eligibility checks above still apply.
     if (msg.sub !== "ride" && (player.companionOffer?.npcId !== n.id || player.companionOffer.expires<Date.now())) return;

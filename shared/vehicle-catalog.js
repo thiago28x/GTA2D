@@ -172,6 +172,7 @@ const baseVehicleSpecs = {
   },
   offroadJeep: {
     id: "offroadJeep",
+    roofless: true,
     name: "Jeepers Dangler",
     price: 18500,
     category: "offroad",
@@ -193,6 +194,7 @@ const baseVehicleSpecs = {
   },
   beachBuggy: {
     id: "beachBuggy",
+    roofless: true,
     name: "Meyers Minx Buggy",
     price: 4900,
     category: "offroad",
@@ -214,6 +216,7 @@ const baseVehicleSpecs = {
   },
   redConvertible: {
     id: "redConvertible",
+    roofless: true,
     name: "Fjord Mustbang Convertible",
     price: 32000,
     category: "sports",
@@ -521,6 +524,7 @@ const baseVehicleSpecs = {
   },
   homerPinkSedan: {
     id: "homerPinkSedan",
+    roofless: true,
     name: "Junkerolla",
     price: 1200,
     category: "sedan",
@@ -607,6 +611,7 @@ const baseVehicleSpecs = {
   },
   batmobile66: {
     id: "batmobile66",
+    roofless: true,
     name: "Bratmobile '66",
     price: 325000,
     category: "sports",
@@ -649,6 +654,7 @@ const baseVehicleSpecs = {
   },
   jurassicJeep: {
     id: "jurassicJeep",
+    roofless: true,
     name: "Jurassic Jeepers",
     price: 34000,
     category: "offroad",
@@ -691,6 +697,7 @@ const baseVehicleSpecs = {
   },
   mach5: {
     id: "mach5",
+    roofless: true,
     name: "Mach Five-O",
     price: 425000,
     category: "sports",
@@ -880,6 +887,7 @@ const baseVehicleSpecs = {
   },
   shelbyCobra: {
     id: "shelbyCobra",
+    roofless: true,
     name: "Shelby Cobruh",
     price: 875000,
     category: "sports",
@@ -1414,6 +1422,7 @@ const baseVehicleSpecs = {
   },
   sandBuggy: {
     id: "sandBuggy",
+    roofless: true,
     name: "Polar-Ice RZR Buggy",
     price: 17500,
     category: "offroad",
@@ -2131,6 +2140,7 @@ const baseVehicleSpecs = {
   },
   goKart: {
     id: "goKart",
+    roofless: true,
     name: "Phony Kart Go-Kart",
     price: 950,
     category: "kart",

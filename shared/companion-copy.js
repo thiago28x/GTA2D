@@ -1,3 +1,9 @@
+// Shared by both street populations and the pickup panel’s overhead fallback.
+export const ROOFLESS_RIDE_COPY = Object.freeze([
+  "Let’s take a car with a roof.", "Vamos de carro com teto.",
+  "Vamos en un auto con techo.", "Prendiamo un’auto con il tetto.",
+]);
+
 // Stable event + speaker + index IDs. Append alternatives rather than renumbering.
 const kandy = {
   invite: [
@@ -434,6 +440,7 @@ const APPROACH = {
     ["That car is one speed bump from retirement.","Esse carro tá a uma lombada da aposentadoria.","Ese auto está a un tope de jubilarse.","Quell'auto è a un dosso dalla pensione."],
     ["Fix it first, then come find me.","Conserta primeiro, depois me procura.","Arréglalo primero y luego búscame.","Prima riparala, poi vieni a cercarmi."],
   ],
+  roofless: [ROOFLESS_RIDE_COPY],
   unsupported_car: [
     ["Got a car with a seat for me?","Tem um carro com lugar pra mim?","¿Tienes un auto con sitio para mí?","Hai un'auto con un posto per me?"],
     ["Something with a passenger seat and a roof, ideally.","Algo com banco de carona e teto, de preferência.","Algo con asiento de copiloto y techo, idealmente.","Qualcosa con sedile passeggero e tetto, idealmente."],

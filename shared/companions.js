@@ -202,10 +202,19 @@ export function hasCompanionSeat(id) {
   return Object.hasOwn(VEHICLE_SPECS, id) && CABIN_CATEGORIES.has(VEHICLE_SPECS[id].category) && !NO_PASSENGER_CABIN.has(id);
 }
 
+// The authoritative model catalog marks the driver/passenger area, not
+// exposed cargo beds, decorative roll bars, or vehicles with a real canopy.
+export function isRooflessCompanionCar(car) {
+  const id = car?.modelId ?? car?.carId ?? car?.spec?.id;
+  return VEHICLE_SPECS[id]?.roofless === true;
+}
+
 export function companionVehicleApproach(observer, map) {
   const approach = evaluateNightWorkerApproach(observer);
+  const car = observer?.vehicle;
+  if ((approach.verdict === "accept" || approach.reason === "beater") && isRooflessCompanionCar(car))
+    return {verdict:"reject",reason:"roofless"};
   if (approach.verdict !== "accept") return approach;
-  const car = observer.vehicle;
   if (!hasCompanionSeat(car.modelId ?? car.carId ?? car.spec?.id))
     return {verdict:"reject",reason:"unsupported_car"};
   if (!isOnLandOrBridge(car.x,car.z,0,map))

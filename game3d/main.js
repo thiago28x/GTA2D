@@ -1252,6 +1252,12 @@ const companionUi = createCompanionUi({
     }
   },
   onCash(money){profileMoney=money;updateProfilePanel();},
+  onCarRefusal(npcId,problem){
+    if (missionBlocksSocialMessages() || interiorState || pendingInteriorDoor ||
+      !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
+    worldSpeech.npc({npcId,kind:"reject",reason:problem?.replace(/^reject_/, ""),text:companionText(problem)},
+      NIGHT_WORKER_LINE_RADIUS,{overheadOnly:true});
+  },
   onResult(msg){
     if (missionBlocksSocialMessages()) return;
     const bumps=msg.delta ? [msg.delta.affection>0 ? companionText("affection")+" +"+msg.delta.affection : "",
@@ -1750,7 +1756,7 @@ const net = new NetClient({
     }
     if (msg.event === NIGHT_WORKER_LINE_EVENT) {
       if (!missionBlocksSocialMessages() && !companionUi.hasParty && !interiorState && !pendingInteriorDoor) {
-        worldSpeech.npc(msg,NIGHT_WORKER_LINE_RADIUS);
+        worldSpeech.npc(msg,NIGHT_WORKER_LINE_RADIUS,{overheadOnly:msg.kind==="reject"});
       }
       return;
     }

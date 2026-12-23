@@ -856,7 +856,7 @@ export class Police {
     this.people.update(dt, {
       players: observers,
       trafficVehicles: [...vehicles.vehicles.values()],
-      onNightWorkerLine: ({ npc, kind, text }) => this.nightWorkerLines.queue(npc, kind, text),
+      onNightWorkerLine: ({ npc, kind, text, reason }) => this.nightWorkerLines.queue(npc, kind, text, reason),
       onNpcDodge: (npc, vehicle) => this.trafficVoiceEvents.queue("near", npc, vehicle),
       onNpcHit: ({ npc, vehicle, killed }) => {
         this.trafficVoiceEvents.queue("hit", npc, vehicle);

@@ -1,7 +1,7 @@
 import { currentLanguage } from "../shared/ui-locale.js";
 import { createPartyHud } from "./party-hud.js";
 import { companionProfile } from "../shared/companions.js";
-import { COMPANION_LINES } from "../shared/companion-copy.js";
+import { COMPANION_LINES, ROOFLESS_RIDE_COPY } from "../shared/companion-copy.js";
 
 const COPY={
   party_following:["Following","Seguindo","Siguiendo","Ti segue"],
@@ -25,6 +25,7 @@ const COPY={
   pull_over:["Slow down so she can get in.",
     "Vá mais devagar pra ela entrar.", "Baja la velocidad para que pueda subir.",
     "Rallenta così può salire."],
+  reject_roofless:ROOFLESS_RIDE_COPY,
   reject_bike:["She won't ride on a bike.","Ela não vai de moto nem de bicicleta.","No quiere subir a una moto ni a una bicicleta.","Non salirà su una moto né su una bicicletta."],
   reject_beater:["She turned down this car. Try another ride.",
     "Ela recusou esse carro. Tente outro.", "No quiso subir a este auto. Prueba con otro.",
@@ -93,14 +94,14 @@ const i18n = () => ({en:0,pt:1,es:2,it:3})[currentLanguage()] ?? 0;
 export const companionText = key => COPY[key]?.[i18n()] ?? "";
 export const companionLine = id => COMPANION_LINES[id]?.[i18n()];
 
-export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCash,onResult,getPortrait,onPartyStarted}) {
+export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCash,onResult,onCarRefusal,getPortrait,onPartyStarted}) {
   const panel=document.createElement("aside");
   panel.id="companionPanel";
   panel.hidden=true;
   panel.setAttribute("aria-label",companionText("title"));
   document.body.append(panel);
   let state=null,signature="",candidate=null,requestedUntil=0,lastAction=null,dismissed=null;
-  let members=[];
+  let members=[],lastRefusal=null;
   const seen=new Set();
   const partyHud=createPartyHud(document.getElementById("partyHud"),{
     label:companionText,choiceLabel:key=>companionText("party_"+key),getPortrait,
@@ -133,7 +134,13 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     const near = !state?.spot || Math.hypot(c.position.x-state.spot.x,c.position.z-state.spot.z)<=state.spot.radius;
     const active=state && state.stage!=="closed";
     const passiveParty=members.length && ["following","waiting","riding","boarding","alighting"].includes(state?.stage) && !state?.target;
-    const shouldShow=c.canUse && Boolean((active && !passiveParty) || candidate);
+    if (c.canUse && candidate?.problem && !active) {
+      if (lastRefusal?.id!==candidate.id || lastRefusal?.problem!==candidate.problem) {
+        lastRefusal={id:candidate.id,problem:candidate.problem};
+        onCarRefusal?.(candidate.wireId,candidate.problem);
+      }
+    } else lastRefusal=null;
+    const shouldShow=c.canUse && Boolean((active && !passiveParty) || candidate && !candidate.problem);
     if(!shouldShow){panel.hidden=true;return;}
     panel.hidden=false;
     const distance=state?.target && !c.interior ? Math.round(Math.hypot(c.position.x-state.target.x,c.position.z-state.target.z)) : null;
@@ -142,19 +149,8 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     signature=key;panel.replaceChildren();
     if(!active){
       const name = candidate.name || companionProfile(candidate.companionId)?.name || companionText("role");
-      if (candidate.problem) {
-        if (name) {
-          const label = document.createElement("strong");
-          label.textContent = name;
-          panel.append(label);
-        }
-        const note = document.createElement("p");
-        note.textContent = companionText(candidate.problem);
-        panel.append(note);
-      } else {
-        panel.append(button((c.touch ? "" : "[E] ") + name + " · " + companionText("open"),
-          ()=>action("ride"),true));
-      }
+      panel.append(button((c.touch ? "" : "[E] ") + name + " · " + companionText("open"),
+        ()=>action("ride"),true));
       return;
     }
     if(dismissed===state.stage){
@@ -190,17 +186,20 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
       members=msg.party;
     }
     if(Number.isFinite(msg.money))onCash?.(msg.money);
-    if(msg.stage!=="closed" && (msg.delta || msg.reason || msg.problem))onResult?.(msg);
+    const carRefusal=msg.carRefusal || (msg.stage==="closed" && typeof msg.problem==="string" &&
+      (msg.problem.startsWith("reject_") || ["ride_unavailable","unsupported_car","pull_over"].includes(msg.problem)));
+    if(carRefusal)onCarRefusal?.(msg.npcId,msg.problem);
+    if(!carRefusal && msg.stage!=="closed" && (msg.delta || msg.reason || msg.problem))onResult?.(msg);
     if(msg.actor || msg.removedActor)onActor?.(msg);
     if(msg.stage==="closed"){
       requestedUntil=0;
       state=null;dismissed=null;
-      if(msg.delta || msg.problem || msg.reason)onResult?.(msg);
+      if(!carRefusal && (msg.delta || msg.problem || msg.reason))onResult?.(msg);
     }else{
       if(state?.stage!==msg.stage) dismissed=null;
       state=msg;
     }
-    if(msg.lineId && msg.messageId && !seen.has(msg.messageId)){
+    if(!carRefusal && msg.lineId && msg.messageId && !seen.has(msg.messageId)){
       seen.add(msg.messageId);
       if(seen.size>48)seen.delete(seen.values().next().value);
       const text=companionLine(msg.lineId);
@@ -210,7 +209,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     update();
   }
   return {receive,update,close,
-    reset(){state=null;candidate=null;signature="";dismissed=null;seen.clear();members=[];partyHud.update([],false);panel.hidden=true;},
+    reset(){state=null;candidate=null;signature="";dismissed=null;seen.clear();members=[];lastRefusal=null;partyHud.update([],false);panel.hidden=true;},
     closePartyMenu:partyHud.close,
     confirmPartyMenu:partyHud.confirm,
     contextualTalk(){return members.length>0 && action("party_talk");},

@@ -1,6 +1,6 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
-import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile } from "../shared/companions.js";
+import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile, isRooflessCompanionCar } from "../shared/companions.js";
 import { createNameTag } from "./nametag.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { BOAT_OVERBOARD } from "../shared/boat-takeover.js";
@@ -258,7 +258,8 @@ export class NpcRenderer {
       if (entry.fall && !npc.dead) clearNpcFall(entry);
       const vehicle = npc.inVehicle ? vehiclesById.get(npc.vehicleId) ?? null : null;
       const seated = vehicle && !overboardVehicleIds.has(vehicle.netId)
-        ? (npc.companionId ? passengerTransform(vehicle) : isSeatedOpenVehicle(vehicle) ? computeSeatedRiderWorldTransform(vehicle) : null)
+        ? (npc.companionId ? (isRooflessCompanionCar(vehicle) ? passengerTransform(vehicle) : null)
+          : isSeatedOpenVehicle(vehicle) ? computeSeatedRiderWorldTransform(vehicle) : null)
         : null;
       const boardingVehicle = npc.companionBoarding && vehiclesById.get(npc.companionBoarding[0]);
       const boardingSeat = boardingVehicle && passengerTransform(boardingVehicle);
@@ -293,13 +294,20 @@ export class NpcRenderer {
           const step = Math.max(0,(t-.12)/.88);
           const slide = step*step*(3-2*step);
           const facing = Math.PI/2*(1-slide);
-          const door = companionBoardingPoint(boardingVehicle,companionPassengerDoor(boardingVehicle));
+          const doorSpec = companionPassengerDoor(boardingVehicle);
+          const door = companionBoardingPoint(boardingVehicle,doorSpec);
           const ground = surfaceHeight(door.x,door.z,this.map)+.04;
           const to = boardingSeat.position;
           entry.built.group.position.set(door.x+(to.x-door.x)*slide,ground+(to.y-ground)*slide,door.z+(to.z-door.z)*slide);
           entry.built.group.rotation.order = "YXZ";
           entry.built.group.rotation.set(boardingSeat.pitch*slide,boardingSeat.heading+facing,boardingSeat.roll*slide);
           entry.built.setPose("sit_companion",npc.animPhase || 0,{boarding:Math.min(1,t*1.4)});
+          // Enclosed cabins never show their occupants. Hide the mesh just
+          // before it crosses the sill, but keep the door transition running.
+          const side = doorSpec.side + ((door.x-to.x)*Math.cos(boardingVehicle.heading) +
+            (to.z-door.z)*Math.sin(boardingVehicle.heading))*slide;
+          if (!isRooflessCompanionCar(boardingVehicle) && side <= doorSpec.side-.22)
+            entry.built.group.visible = false;
           openingDoors.add(boardingVehicle);
           aimPassengerDoor(boardingVehicle,t<.88?1:0);
         } else if (npc.dead) {
