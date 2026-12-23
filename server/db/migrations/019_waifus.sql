@@ -1,4 +1,5 @@
-CREATE TABLE waifu_accounts (
+-- Idempotent: PostgresStore replays schema and all migrations on every boot.
+CREATE TABLE IF NOT EXISTS waifu_accounts (
   player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
   consent_at TIMESTAMPTZ,
   locale TEXT NOT NULL DEFAULT 'en',
@@ -15,15 +16,15 @@ CREATE TABLE waifu_accounts (
   billing_checked_at TIMESTAMPTZ,
   checkout_id TEXT
 );
-CREATE INDEX waifu_due_checkins ON waifu_accounts(next_checkin) WHERE proactive;
-CREATE TABLE waifu_threads (
+CREATE INDEX IF NOT EXISTS waifu_due_checkins ON waifu_accounts(next_checkin) WHERE proactive;
+CREATE TABLE IF NOT EXISTS waifu_threads (
   player_id TEXT NOT NULL REFERENCES waifu_accounts(player_id) ON DELETE CASCADE,
   npc_id TEXT NOT NULL,
   muted BOOLEAN NOT NULL DEFAULT FALSE,
   last_read BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY(player_id, npc_id)
 );
-CREATE TABLE waifu_messages (
+CREATE TABLE IF NOT EXISTS waifu_messages (
   id BIGSERIAL PRIMARY KEY,
   player_id TEXT NOT NULL,
   npc_id TEXT NOT NULL,
@@ -32,8 +33,8 @@ CREATE TABLE waifu_messages (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY(player_id, npc_id) REFERENCES waifu_threads(player_id, npc_id) ON DELETE CASCADE
 );
-CREATE INDEX waifu_thread_history ON waifu_messages(player_id,npc_id,id DESC);
-CREATE TABLE waifu_requests (
+CREATE INDEX IF NOT EXISTS waifu_thread_history ON waifu_messages(player_id,npc_id,id DESC);
+CREATE TABLE IF NOT EXISTS waifu_requests (
   player_id TEXT NOT NULL REFERENCES waifu_accounts(player_id) ON DELETE CASCADE,
   id UUID NOT NULL,
   npc_id TEXT NOT NULL,
@@ -45,19 +46,19 @@ CREATE TABLE waifu_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY(player_id,id)
 );
-CREATE INDEX waifu_requests_rate ON waifu_requests(player_id,created_at DESC);
-CREATE TABLE waifu_spend_days (
+CREATE INDEX IF NOT EXISTS waifu_requests_rate ON waifu_requests(player_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS waifu_spend_days (
   day DATE PRIMARY KEY,
   reserved_micros BIGINT NOT NULL
 );
-CREATE TABLE waifu_billing_events (
+CREATE TABLE IF NOT EXISTS waifu_billing_events (
   id TEXT PRIMARY KEY,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE TABLE waifu_push_devices (
+CREATE TABLE IF NOT EXISTS waifu_push_devices (
   endpoint TEXT PRIMARY KEY,
   player_id TEXT NOT NULL REFERENCES waifu_accounts(player_id) ON DELETE CASCADE,
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL
 );
-CREATE INDEX waifu_push_owner ON waifu_push_devices(player_id);
+CREATE INDEX IF NOT EXISTS waifu_push_owner ON waifu_push_devices(player_id);
