@@ -1379,6 +1379,7 @@ import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
+import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
@@ -1479,6 +1480,11 @@ view.autoUpdateShadows = false;
 view.renderer.info.autoReset = false; // fps meter reads total calls across passes
 const motionPreview = new EditorMotionPreview(view.scene);
 let needsRender = true;
+let editorFrames = null;
+function requestEditorDraw() {
+  needsRender = true;
+  editorFrames?.request();
+}
 const editableBatches = new WeakMap();
 const buildingDisposers = new WeakMap();
 function batchRecord(rec) {
@@ -1508,7 +1514,7 @@ const traffic = new EditorTraffic(view.scene, serializeState, (count, target) =>
 }, setStatus, settings => {
   currentTraffic = settings;
   pushHistory({ refreshGround: false });
-}, () => { needsRender = true; });
+}, () => { requestEditorDraw(); });
 const vehicleRoster = createVehicleRoster({
   read: () => ({
     mapName: REGIONS_BY_ID[activeMapId]?.name || activeMapId,
@@ -1548,7 +1554,7 @@ let currentTraffic;
 const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
   currentPedestrians = settings;
   pushHistory({ refreshGround: false });
-}, () => { needsRender = true; });
+}, () => { requestEditorDraw(); });
 let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
@@ -1570,7 +1576,7 @@ for (const input of document.querySelectorAll("[data-graphics]")) {
     graphics[input.dataset.graphics] = input.checked;
     view.setGraphicsQuality({ shadows: graphics.shadows, normalOutlines: graphics.outlines });
     view.requestShadowUpdate();
-    needsRender = true;
+    requestEditorDraw();
     try { localStorage.setItem(GRAPHICS_KEY, JSON.stringify(graphics)); } catch { /* Browser storage is optional. */ }
   });
 }
@@ -2236,7 +2242,7 @@ for (const type of ["pointerdown", "click", "input", "change", "keydown", "wheel
 let history = [];
 let historyIndex = -1;
 function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = false } = {}) {
-  needsRender = true;
+  requestEditorDraw();
   view.requestShadowUpdate();
   pedPreview.invalidate();
   const state = serializeState();
@@ -2278,7 +2284,7 @@ function stepHistory(direction) {
     clearSelection();
     currentTerrain = state.terrain;
     rebuildTerrainLive();
-    needsRender = true;
+    requestEditorDraw();
   } else if (terrainStroke === "sculpt" && !terrainPreviewActive && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
@@ -2287,12 +2293,12 @@ function stepHistory(direction) {
     rebuildRoadsLive();
     rebuildGround(state);
     refreshSculptResetButton();
-    needsRender = true;
+    requestEditorDraw();
   } else if (brushing && !trimGrassBrush && !sculptMode && !surfaceBrush && terrainStroke && !changes.ids.size) {
     currentTerrain = state.terrain;
     traffic.invalidate();
     rebuildTerrainLive({ brushPreview: true });
-    needsRender = true;
+    requestEditorDraw();
   } else {
     applyState(state, changes);
   }
@@ -2581,7 +2587,7 @@ function setGizmoHover(axis) {
     for (const m of h.mats) m.color.set(axis === h.axis ? 0xffffff : h.color);
   }
   canvas.style.cursor = axis ? "grab" : "";
-  needsRender = true;
+  requestEditorDraw();
 }
 function updateGizmo() {
   const anchor = (editorMode === "objects" || editorMode === "foliage") && !placing && !foliageBrushing && !beachPropBrushing
@@ -2618,7 +2624,7 @@ function previewModelScale(percent) {
   $("modelScaleStatus").textContent = "Preview only until you apply.";
   updateSelectionBounds();
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
 }
 function closeModelScale(force = false) {
   if (!modelScaleEdit || (modelScaleEdit.saving && !force)) return false;
@@ -2637,7 +2643,7 @@ function closeModelScale(force = false) {
   updateSelectionBounds();
   refreshInspectorValues();
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
   return true;
 }
 function setModelScaleBusy(busy) {
@@ -2823,7 +2829,7 @@ function rebuildGround(state) {
     button.title = rec.name + " — " + issue.message;
     setStatus(button.title);
   };
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function refreshAllPads() {
@@ -2978,7 +2984,7 @@ function outlineProp(id) {
   propOutline.visible = !!id;
   propOutline.box.makeEmpty();
   for (const part of propParts.get(id) || []) propOutline.box.expandByObject(part);
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function clearPropSelection() {
@@ -3155,7 +3161,7 @@ function showBuildingMenu(open) {
   if (!open) {
     showShopSignForm(false);
     if (rec?.obj.parent && !editableBatches.has(rec.obj) && selectedRecipe(rec)) batchRecord(rec);
-    needsRender = true;
+    requestEditorDraw();
     return;
   }
   // Only the building being edited needs separate meshes for direct picking.
@@ -3506,7 +3512,7 @@ function refreshSelectionUI() {
     view.scene.add(box);
   }
   updateSelectionBounds();
-  needsRender = true;
+  requestEditorDraw();
   const recs = selectedRecords();
   $("transformWrap").hidden = !recs.length;
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
@@ -4095,7 +4101,7 @@ function rebuildDrivewayExtensions() {
     drivewayExtensionLayer.remove(child);
   }
   const roads = Array.isArray(currentRoads?.paths) ? currentRoads.paths : [];
-  if (!roads.length) { needsRender = true; return; }
+  if (!roads.length) { requestEditorDraw(); return; }
   const map = { terrain: currentTerrain };
   const tmp = new THREE.Vector3();
   const byMaterial = new Map();
@@ -4177,7 +4183,7 @@ function rebuildDrivewayExtensions() {
     mesh.userData.editorPadQuads = quads;
     drivewayExtensionLayer.add(mesh);
   }
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function computeSelectedRoadPlots(road = roadEditor.getSelectedRoad()) {
@@ -4219,7 +4225,7 @@ function rebuildRoadPlotOverlay() {
   if (!show || !road) {
     roadPlotOverlay.visible = false;
     if (summaryEl) summaryEl.hidden = true;
-    needsRender = true;
+    requestEditorDraw();
     return;
   }
   const { plots, counts } = computeSelectedRoadPlots(road);
@@ -4268,7 +4274,7 @@ function rebuildRoadPlotOverlay() {
     summaryEl.textContent = `${counts.free} empty plot(s) · ${counts.blocked} blocked${reasons ? ` (${reasons})` : ""}`;
     summaryEl.hidden = false;
   }
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function populateRoadPlots() {
@@ -4633,14 +4639,14 @@ const storyEditor = createStoryEditor({
       cam.target.copy(across).multiplyScalar(center.x + right*cam.halfH/h)
         .addScaledVector(up, (center.y + (top-40)*cam.halfH/h) / tilt);
     }
-    needsRender = true;
+    requestEditorDraw();
   },
   write(id, point) {
     if (point) currentStoryAnchors = { ...currentStoryAnchors, [id]: point };
     else { currentStoryAnchors = { ...currentStoryAnchors }; delete currentStoryAnchors[id]; }
     pushHistory();
   },
-  status: setStatus, requestDraw: () => { needsRender = true; },
+  status: setStatus, requestDraw: () => { requestEditorDraw(); },
 });
 let foliageBrushing = false;
 let foliageBrushKind = null;
@@ -5375,7 +5381,7 @@ function paintPoint(p, shift, final = false) {
       const h = landHeight(x, z, { terrain: currentTerrain });
       if (brushCursor) brushCursor.p.set(x, h, z);
       $("sculptHeightReadout").textContent = h.toFixed(2) + " m";
-      needsRender = true;
+      requestEditorDraw();
     }
     return;
   }
@@ -5392,7 +5398,7 @@ function updateGrassCuts(cuts) {
   else delete currentTerrain.grassCuts;
   island.updateGrassCuts({ regionId: activeMapId, terrain: currentTerrain, roads: currentRoads });
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function finishStroke() {
@@ -5401,7 +5407,7 @@ function finishStroke() {
   const finished = stroke;
   const { segments } = finished;
   stroke = null;
-  needsRender = true;
+  requestEditorDraw();
   if (finished.sculpt) {
     if (!finished.changed) {
       setStatus("No terrain height changed here.");
@@ -5638,7 +5644,7 @@ function rebuildZoneOverlay() {
   rebuildZoneMeshes(zoneOverlay,currentZones,currentTerrain,{visible});
   zoneLabelLayer.hidden = !visible;
   zoneLabelsDirty = true;
-  needsRender = true;
+  requestEditorDraw();
   const shown=zoneCellCount(currentZones),protectedCount=protectedCellCount(currentZones);
   $("zoneCellCount").textContent=`${shown} district cells · ${protectedCount} protected`;
   const counts=Object.values(currentZones.cells??{}).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
@@ -5705,7 +5711,7 @@ function flushZoneBrushOverlay(now, force = false) {
   rebuildZoneOverlay();
   zoneStroke.nextOverlayAt = now + 90;
   zoneStroke.overlayDirty = false;
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function finishZoneStroke() {
@@ -5714,7 +5720,7 @@ function finishZoneStroke() {
   flushZoneBrushOverlay(performance.now(), true);
   const changed = zoneStroke.changed;
   zoneStroke = null;
-  if (changed) needsRender = true;
+  if (changed) requestEditorDraw();
   brushPreviewUntil = 0;
   if (changed) {
     pushHistory({ refreshGround: false });
@@ -6605,6 +6611,7 @@ function queueBrushInput(kind, e) {
     brushInput.samples = samples.filter((_, i) => i % 2 === 0);
   }
   brushInput.samples.push(sample);
+  editorFrames?.request();
 }
 function flushBrushInput(onlyKind) {
   if (!brushInput || (onlyKind && brushInput.kind !== onlyKind)) return;
@@ -6637,7 +6644,7 @@ function flushBrushInput(onlyKind) {
     return;
   }
   brushPreviewUntil = performance.now() + 145;
-  needsRender = true;
+  requestEditorDraw();
 }
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -6782,7 +6789,7 @@ canvas.addEventListener("pointerdown", (e) => {
 
   if (editorMode === "roads") {
     roadPointer = { clientX: e.clientX, clientY: e.clientY };
-    if (roadEditor.updatePickHover(null)) needsRender = true;
+    if (roadEditor.updatePickHover(null)) requestEditorDraw();
     if (e.button === 1) {
       e.preventDefault();
       drag = { mode: "pan", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
@@ -6940,7 +6947,7 @@ canvas.addEventListener("pointermove", (e) => {
       const hover = hitModelScale(e);
       canvas.style.cursor = hover ? "nwse-resize" : "";
       modelScaleMaterial.color.setHex(hover ? 0xffffff : 0x50e7ea);
-      needsRender = true;
+      requestEditorDraw();
     }
     return;
   }
@@ -6966,7 +6973,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
   if (editorMode === "roads" && !drag) {
     const p = groundPoint(e);
-    if (roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH })) needsRender = true;
+    if (roadEditor.handlePointerMove(e, p, { gridSnap: parseFloat($("selSnap").value) || 0, cameraHalfH: cam.halfH })) requestEditorDraw();
     return;
   }
   if (placing && placingPreview) {
@@ -7982,7 +7989,7 @@ function syncParkingCars(map) {
   if (listChanged) refreshList();
   refreshParkingPreviewState();
   view.requestShadowUpdate();
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function refreshParkingPreviewState() {
@@ -8106,7 +8113,7 @@ function refreshParkingOverlay() {
       parkingOverlayGroup.add(marker);
     }
   }
-  needsRender = true;
+  requestEditorDraw();
 }
 
 function parkingPoint(e, water) {
@@ -8296,7 +8303,7 @@ parkingMove = createMapParkingMove({
       "Release to move the spot. Esc keeps the original.") : next.reason + (state.carrying ? " Move the outline, then click or release." : "");
     if (text.textContent !== detail) text.textContent = detail;
     positionBuildingTools();
-    needsRender = true;
+    requestEditorDraw();
   },
   clearPaint() {
     clearParkingSpotMeshes(parkingMovePreview);
@@ -8304,7 +8311,7 @@ parkingMove = createMapParkingMove({
     $("parkingMoveHint").hidden = true;
     canvas.classList.remove("parking-dragging", "parking-carrying");
     positionBuildingTools();
-    needsRender = true;
+    requestEditorDraw();
   },
   showPicker: openQuickParkingPopup,
   commit(owner, spot, carrying) {
@@ -8390,7 +8397,7 @@ function bindTransformInput(id, apply) {
     if (!recs.length || !Number.isFinite(value)) return;
     if (apply(value, recs)) {
       liveChanged = true;
-      needsRender = true;
+      requestEditorDraw();
       setDirty(true);
     }
   });
@@ -8650,7 +8657,7 @@ function applyKeyboardRotation(degrees, preview) {
     if (previewPads.length || placingPreview.userData.fitFoundation) fitPreviewPads();
   } else if (!rotateSelection(degrees)) return false;
   updateGizmo();
-  needsRender = true;
+  requestEditorDraw();
   return true;
 }
 function finishKeyboardRotation() {
@@ -8988,10 +8995,12 @@ addEventListener("blur", () => {
   keysDown.clear();
   if (isCameraDrag()) drag = null;
   wheelPreviewUntil = dragPreviewUntil = 0;
+  requestEditorDraw();
 });
 canvas.addEventListener("lostpointercapture", () => {
   if (isCameraDrag()) drag = null;
   dragPreviewUntil = 0;
+  requestEditorDraw();
 });
 
 // ---------- boot: restore active map, load from file/draft, render loop ----------
@@ -9031,44 +9040,46 @@ const _panForward = new THREE.Vector3();
 let lastCamX = NaN, lastCamY = NaN, lastCamZ = NaN;
 let lastCamAz = NaN, lastCamEl = NaN, lastCamHalfH = NaN;
 let cameraForceUpdate = true;
-for (const ev of ["pointerdown", "pointerup", "wheel", "keydown", "keyup", "click", "input", "change"]) {
-  addEventListener(ev, () => { needsRender = true; }, true);
+const isKeyboardPanning = () => keysDown.has("w") || keysDown.has("a") || keysDown.has("s") || keysDown.has("d");
+for (const ev of ["pointerdown", "pointerup", "pointercancel", "wheel", "keydown", "keyup", "click", "input", "change"]) {
+  addEventListener(ev, () => { requestEditorDraw(); }, true);
 }
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
-  if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && editorMode !== "roads" && !brushing)) needsRender = true;
+  if (drag || placing || (editorMode !== "objects" && editorMode !== "foliage" && editorMode !== "zones" && editorMode !== "roads" && !brushing)) requestEditorDraw();
 }, true);
-canvas.addEventListener("pointerleave", () => { needsRender = true; });
+canvas.addEventListener("pointerleave", () => { requestEditorDraw(); });
 
-let last = performance.now();
-let frameRequest = 0;
-function startFrameLoop() {
-  if (document.hidden || frameRequest) return;
-  last = performance.now();
-  fpsFrames = 0;
-  fpsSampleStart = last;
-  frameRequest = requestAnimationFrame(frame);
-}
-function stopFrameLoop() {
-  finishKeyboardRotation();
-  if (frameRequest) cancelAnimationFrame(frameRequest);
-  frameRequest = 0;
-  keysDown.clear();
+editorFrames = new EditorFrameScheduler({ step: frame });
+let idleMeterTimer = null;
+function armIdleMeter() {
+  if (idleMeterTimer !== null || document.hidden) return;
+  idleMeterTimer = setTimeout(() => {
+    idleMeterTimer = null;
+    if (document.hidden) return;
+    if (performance.now() - lastDrawAt < 240) {
+      armIdleMeter();
+      return;
+    }
+    fpsMeterEl.textContent = "Idle · " + view.renderer.info.render.calls + " calls last draw";
+    fpsMeterEl.className = "";
+  }, Math.max(1, 250 - (performance.now() - lastDrawAt)));
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopFrameLoop();
-  else startFrameLoop();
-});
-function frame(now) {
-  frameRequest = 0;
-  if (document.hidden) return;
-  frameRequest = requestAnimationFrame(frame);
-  if (mapSession.loading || !mapSession.loadedMapId) {
-    last = now;
-    return;
+  if (document.hidden) {
+    finishKeyboardRotation();
+    keysDown.clear();
+    editorFrames.suspend();
+    if (idleMeterTimer !== null) clearTimeout(idleMeterTimer);
+    idleMeterTimer = null;
+  } else {
+    fpsFrames = 0;
+    fpsSampleStart = performance.now();
+    requestEditorDraw();
   }
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
+});
+function frame(now, dt) {
+  if (mapSession.loading || !mapSession.loadedMapId) return;
 
   if (keyboardRotation) {
     keyboardRotation.held += dt;
@@ -9078,7 +9089,7 @@ function frame(now) {
     }
   }
 
-  if (keysDown.size > 0) {
+  if (isKeyboardPanning()) {
     const panSpeed = cam.halfH * 1.4 * dt;
     const cosA = Math.cos(cam.azimuth);
     const sinA = Math.sin(cam.azimuth);
@@ -9122,7 +9133,7 @@ function frame(now) {
   }
   if (stroke && !stroke.sculpt && !camChanged) {
     needsRender = false;
-    return;
+    return { continuous: Boolean(brushInput || isKeyboardPanning() || keyboardRotation) };
   }
   const brushNow = performance.now();
   flushZoneBrushOverlay(brushNow);
@@ -9162,12 +9173,16 @@ function frame(now) {
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);
     view.requestShadowUpdate();
-    needsRender = true;
+    requestEditorDraw();
   }
-  const usePreview = Boolean(editableRoot && (brushInMotion || keysDown.size > 0 ||
+  const usePreview = Boolean(editableRoot && (brushInMotion || isKeyboardPanning() ||
     (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
   const qualityChanged = usePreview !== showingMotionPreview;
   if (camChanged || needsRender || traffic.running || pedPreview.active || qualityChanged) {
+    if (now - lastDrawAt >= 240) {
+      fpsFrames = 0;
+      fpsSampleStart = now;
+    }
     if (editorMode === "story") {
       view.camera.updateMatrixWorld();
       storyEditor.update(view.camera);
@@ -9205,6 +9220,7 @@ function frame(now) {
     lastDrawAt = performance.now();
     lastDrawMs = lastDrawAt - drawStart;
     fpsFrames++;
+    armIdleMeter();
   }
   const sampledAt = performance.now();
   const fpsElapsed = sampledAt - fpsSampleStart;
@@ -9222,11 +9238,16 @@ function frame(now) {
     fpsFrames = 0;
     fpsSampleStart = sampledAt;
   }
+  const continuous = Boolean(needsRender || brushInput || keyboardRotation || isKeyboardPanning() ||
+    traffic.running || pedPreview.active);
+  const settleAt = Math.max(wheelPreviewUntil, dragPreviewUntil, brushPreviewUntil);
+  return { continuous, wakeAt: showingMotionPreview && settleAt > now ? settleAt + 1 : undefined };
 }
-startFrameLoop();
+requestEditorDraw();
 addEventListener("resize", () => {
   view.resize();
   cameraForceUpdate = true;
+  requestEditorDraw();
 });
 </script>
 </body>
