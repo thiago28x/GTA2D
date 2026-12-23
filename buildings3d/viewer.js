@@ -18,6 +18,7 @@ import {
 } from "./generator.js";
 import { PixelBuildingRenderer } from "./renderer.js";
 import { BuildingStudioSelection, editableBuildingSign } from "./studio-selection.js";
+import { addOwnedPreviewStage, releasePreviewStage } from "./studio-draw-queue.js";
 import { createBuildingParkingPreview } from "./parking-preview.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
@@ -339,17 +340,23 @@ function fitViewToBounds(bounds) {
   renderer.setView(zoom, center.y, center.x, center.z);
 }
 
-let exteriorMotionTimer;
+let exteriorMotionTimer = null;
+let motionGroup = null;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function syncExteriorMotion() {
-  clearInterval(exteriorMotionTimer);
   const group = currentBuild?.group;
-  if (!group?.userData.previewMotion || !group.parent) return;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  // The Studio is otherwise demand-rendered. Only the animated asset needs a timer.
-  exteriorMotionTimer = setInterval(() => {
-    if (!document.hidden && group.visible && group.parent && !reducedMotion.matches) renderer.render();
-  }, group.userData.previewMotionInterval ?? 50);
+  const active = !!group?.userData.previewMotion && !!group.parent && group.visible
+    && !document.hidden && !reducedMotion.matches && !document.body.classList.contains("interior-mode");
+  if (active && motionGroup === group && exteriorMotionTimer !== null) return;
+  if (exteriorMotionTimer !== null) clearInterval(exteriorMotionTimer);
+  exteriorMotionTimer = null;
+  motionGroup = null;
+  if (!active) return;
+  motionGroup = group;
+  // One timer only for the currently displayed animated recipe.
+  exteriorMotionTimer = setInterval(() => renderer.render(), group.userData.previewMotionInterval ?? 50);
 }
+reducedMotion.addEventListener("change", syncExteriorMotion);
 
 function showHouseView(keepView = false) {
   renderer.scene.add(currentBuild.group, scaleReferenceNpc.group);
@@ -440,6 +447,7 @@ function clearProp() {
   if (currentProp) {
     scaleReferenceNpc.group.removeFromParent();
     renderer.scene.remove(currentProp);
+    releasePreviewStage(currentProp);
     currentProp = null;
   }
 }
@@ -473,7 +481,8 @@ function showHarbor(prefix, id, seed = 1, keepView = false) {
   );
   slab.position.y = -0.07;
   slab.receiveShadow = true;
-  display.add(slab, currentHarbor.build(spec, seed));
+  addOwnedPreviewStage(display, slab);
+  display.add(currentHarbor.build(spec, seed));
   display.add(scaleReferenceNpc.group);
   scaleReferenceNpc.group.position.set(spec.w / 2 + 1.2, 0, spec.d / 2 + 1.2);
   currentProp = display;
@@ -501,7 +510,7 @@ function showDock(value) {
   water.rotation.x = -Math.PI / 2;
   water.position.y = -0.35;
   water.receiveShadow = true;
-  display.add(water);
+  addOwnedPreviewStage(display, water);
   let label, model;
   if (PIER_PRESETS[value]) {
     const spec = PIER_PRESETS[value];
@@ -546,7 +555,8 @@ function showProp(id) {
       new THREE.MeshLambertMaterial({ color: "#3a919c" }));
     water.rotation.x = -Math.PI / 2;
     water.receiveShadow = true;
-    display.add(model, water);
+    display.add(model);
+    addOwnedPreviewStage(display, water);
     currentProp = display;
     parkingPreview.refresh();
     renderer.scene.add(display);
@@ -562,14 +572,14 @@ function showProp(id) {
   );
   slab.position.y = -0.07;
   slab.receiveShadow = true;
-  display.add(slab);
+  addOwnedPreviewStage(display, slab);
   const road = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 0.1, 1.3),
     new THREE.MeshLambertMaterial({ color: "#3c4149" })
   );
   road.position.set(0, -0.09, 2.35);
   road.receiveShadow = true;
-  display.add(road);
+  addOwnedPreviewStage(display, road);
   display.add(def.make());
   display.add(scaleReferenceNpc.group);
   scaleReferenceNpc.group.position.set(2.15, 0, 0.45);
@@ -903,8 +913,8 @@ const movementCodes = new Set([
 ]);
 let player;
 let obstacles;
-let frameId;
-let previousTime;
+let frameId = null;
+let previousTime = null;
 let following = false;
 
 function setFollow(enabled) {
@@ -1003,7 +1013,9 @@ function spawnPlayer() {
 }
 
 function animateInterior(now) {
-  const dt = Math.min(0.08, Math.max(0, (now - previousTime) / 1000));
+  frameId = null;
+  if (document.hidden || !room.group.visible) return;
+  const dt = previousTime === null ? 0 : Math.min(0.08, Math.max(0, (now - previousTime) / 1000));
   previousTime = now;
   const input = {
     up: held.has("KeyW") || held.has("ArrowUp"),
@@ -1015,11 +1027,17 @@ function animateInterior(now) {
   player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
   room.tick(dt, player, renderer.azimuth);
   previewHint(now);
-  if (following) {
-    renderer.setView(renderer.zoom, 0.9, player.x, player.z);
-  } else {
-    renderer.render();
-  }
+  if (following) renderer.setView(renderer.zoom, 0.9, player.x, player.z);
+  renderer.renderNow();
+  frameId = requestAnimationFrame(animateInterior);
+}
+function stopInteriorLoop() {
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  frameId = null;
+  previousTime = null;
+}
+function resumeInteriorLoop() {
+  if (document.hidden || !room.group.visible || frameId !== null) return;
   frameId = requestAnimationFrame(animateInterior);
 }
 
@@ -1035,9 +1053,9 @@ function startWalk() {
   preview.law.hp = 40;
   previewTalk = null;
   obstacles = preview.interior.obstacles;
-  cancelAnimationFrame(frameId);
-  previousTime = performance.now();
-  frameId = requestAnimationFrame(animateInterior);
+  stopInteriorLoop();
+  renderer.setContinuous(true);
+  resumeInteriorLoop();
 }
 
 window.addEventListener("keydown", (event) => {
@@ -1127,6 +1145,7 @@ function selectCatalog() {
   visitPrompt.hidden = true;
   preview.interior = null;
   document.body.classList.toggle("interior-mode", inside);
+  syncExteriorMotion();
   setVisible(els.buildingMenuList, !inside);
   setVisible(interiorList, inside);
   buildingsTab.setAttribute("aria-pressed", String(!inside));
@@ -1136,6 +1155,7 @@ function selectCatalog() {
   const exterior = currentProp || currentBuild.group;
   exterior.visible = !inside;
   scaleReferenceNpc.group.visible = !inside;
+  syncExteriorMotion();
 
   if (inside) {
     if (!room.group.visible) {
@@ -1160,7 +1180,8 @@ function selectCatalog() {
     }
     frameInterior();
   } else {
-    cancelAnimationFrame(frameId);
+    stopInteriorLoop();
+    renderer.setContinuous(false);
     held.clear();
     player.group.visible = false;
     setFollow(false);
@@ -1237,5 +1258,10 @@ function syncCatalogSearch() {
 buildingsTab.onclick = () => { location.hash = ""; };
 interiorsTab.onclick = () => { location.hash = lastInterior; };
 window.addEventListener("hashchange", () => { selectCatalog(); syncCatalogSearch(); });
+document.addEventListener("visibilitychange", () => {
+  syncExteriorMotion();
+  if (document.hidden) { held.clear(); stopInteriorLoop(); }
+  else if (room.group.visible) resumeInteriorLoop();
+});
 selectCatalog();
 syncCatalogSearch();
