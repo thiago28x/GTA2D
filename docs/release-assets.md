@@ -37,3 +37,13 @@ its active manifest first); this helper does not delete historical releases.
 A disposable cloud rehearsal staged three real snapshots in about 1.1 seconds
 and used 181 MiB of disk. These are not production latency or disk benchmarks.
 Rollback: unset the opt-in before restarting if you need the old checkout path.
+
+
+The public lobby, character setup, feature board, showroom and payment receipt
+pages also bind their HTML and declared entry assets to the active staged
+snapshot. Their exact versioned JavaScript and stylesheet dependencies can be
+loaded by an older retained tab; plain navigation URLs, authentication and
+backend APIs do not change. Previously staged folders without these optional
+pages use the matching unversioned page/assets instead of broken snapshot links.
+This does not make every site image immutable, and does not change the
+existing opt-in staging requirement.
