@@ -4,6 +4,7 @@ import { surfaceHeight } from "../shared/island-math.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { pedestrianSettings } from "../shared/pedestrian-settings.js";
+import { bindPopulationNumber, populationSettingEdit } from "./editor-population-setting.js";
 
 const el = id => document.getElementById(id);
 
@@ -28,19 +29,17 @@ export class EditorPedestrians {
     el("pedRestart").onclick = () => this.invalidate();
     for (const id of ["pedSpacing", "pedLimit", "pedWeight"]) {
       const input = el(id);
-      const apply = () => {
-        if (!this.manager) return;
-        const val = input.valueAsNumber;
-        if (!Number.isFinite(val)) return;
-        const settings = pedestrianSettings(this.map.pedestrians, this.map.roads.paths);
-        if (id === "pedWeight") settings.roads[el("pedRoad").value] = val;
-        else settings[id === "pedSpacing" ? "spacing" : "limit"] = val;
-        save(pedestrianSettings(settings, this.map.roads.paths));
+      bindPopulationNumber(input,()=>{
+        if(!this.active)return;
+        const map=this.manager?this.map:this.readMap(),paths=map.roads?.paths??[];
+        const field=id==="pedWeight"?"weight":id==="pedSpacing"?"spacing":"limit";
+        const result=populationSettingEdit(pedestrianSettings,map.pedestrians,paths,field,input.valueAsNumber,el("pedRoad").value);
+        input.value=result.value;
+        if(!result.changed)return;
+        save(result.settings);
         this.invalidate();
         redraw();
-      };
-      input.oninput = apply;
-      input.onchange = apply;
+      });
     }
   }
 

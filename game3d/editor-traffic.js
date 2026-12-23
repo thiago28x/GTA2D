@@ -9,6 +9,8 @@ import { trafficPopulation, trafficSettings } from "../shared/traffic-settings.j
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { TrafficRenderer } from "./traffic-renderer.js";
 
+import { bindPopulationNumber, populationSettingEdit } from "./editor-population-setting.js";
+
 const el = id => document.getElementById(id);
 
 const turnColors = { straight: 0x54fa78, left: 0xffdf42, right: 0xff4848, uturn: 0xff4848 };
@@ -102,30 +104,26 @@ export class EditorTraffic {
     for (const id of ["trafficSpacing", "trafficLimit", "trafficWeight"]) {
       const input = el(id);
       if (!input) continue;
-      const apply = () => {
-        if (!this.map || !this.save) return;
-        const val = input.valueAsNumber;
-        if (!Number.isFinite(val)) return;
-        const paths = this.map.roads?.paths ?? [];
-        const settings = trafficSettings(this.map.traffic, paths);
-        if (id === "trafficWeight") settings.roads[el("trafficRoad").value] = val;
-        else settings[id === "trafficSpacing" ? "spacing" : "limit"] = val;
-        this.save(trafficSettings(settings, paths));
-        if (this.fleet) this.stopFleet();
+      bindPopulationNumber(input,()=>{
+        if(!this.running||!this.save)return;
+        const map=this.map??this.readMap(),paths=map.roads?.paths??[];
+        const field=id==="trafficWeight"?"weight":id==="trafficSpacing"?"spacing":"limit";
+        const result=populationSettingEdit(trafficSettings,map.traffic,paths,field,input.valueAsNumber,el("trafficRoad").value);
+        input.value=result.value;
+        if(!result.changed)return;
+        this.save(result.settings);
         this.invalidate();
         this.onRedraw?.();
-      };
-      input.oninput = apply;
-      input.onchange = apply;
+      });
     }
   }
 
   syncPanel() {
     const panel = el("trafficPanel");
     if (!panel) return;
-    panel.hidden = !this.running;
+    if(panel.hidden===this.running)panel.hidden=!this.running;
     const routes = el("trafficLines");
-    if (routes) routes.checked = this.showFlow;
+    if(routes&&routes.checked!==this.showFlow)routes.checked=this.showFlow;
   }
 
   updatePanelStats() {
