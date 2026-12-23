@@ -17,15 +17,20 @@ export class EditorMotionPreview {
     this.cache = new WeakMap();
     this.material = new THREE.MeshLambertMaterial();
     this.canopy = new THREE.IcosahedronGeometry(.5, 0);
+    this.box = new THREE.BoxGeometry(1, 1, 1);
     this.color = new THREE.Color();
     this.matrix = new THREE.Matrix4();
     this.offset = new THREE.Matrix4();
     this.batches = new Map();
     this.previewed = [];
+    this.previewRoots = [];
+    this.boundsRevision = 0;
+    this.lastSelected = new Set();
   }
 
   invalidateBounds(object) {
     this.cache.delete(object);
+    this.boundsRevision++;
   }
 
   bounds(object) {
@@ -74,24 +79,59 @@ export class EditorMotionPreview {
     }
     entry = new THREE.InstancedMesh(geometry, this.material, Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, capacity)))));
     entry.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    entry.raycast = () => {}; // Never target a render-only proxy.
     this.group.add(entry);
     this.batches.set(key, entry);
     return entry;
   }
 
-  update(root, records, selected, spatial) {
+  // Keep actual editable pads visible even when the owner is represented
+  // by a box. Hide maximal non-pad subtrees, never author/pick/transform them.
+  maskTargets(object, selected) {
+    const padAncestors = new Set();
+    let nestedSelection = false;
+    object.traverse(node => {
+      if (node !== object && selected?.has(node.userData.editorId)) nestedSelection = true;
+      if (!node.userData.groundPad) return;
+      for (let current = node; current; current = current.parent) {
+        padAncestors.add(current);
+        if (current === object) break;
+      }
+    });
+    if (nestedSelection) return null;
+    if (!padAncestors.size) return [object];
+    if (object.isMesh) return null; // Its own geometry/pad children can't be hidden independently.
+    const targets = [];
+    const visit = node => {
+      if (node.userData.groundPad) return; // Preserve the complete pad subtree.
+      if (node !== object && !padAncestors.has(node)) { targets.push(node); return; }
+      // A mesh ancestor of a pad can't be hidden without also hiding the pad.
+      // Keep that rare complex original rather than double-drawing its shape.
+      if (node.isMesh) { targets.length = 0; return false; }
+      for (const child of node.children) if (visit(child) === false) return false;
+      return true;
+    };
+    return visit(object) ? targets : null;
+  }
+
+  update(root, records, selected, spatial, proxyMode = "foliage") {
     if (root.matrixAutoUpdate) root.updateMatrix();
     this.group.matrix.copy(root.matrix);
     this.group.matrixWorldNeedsUpdate = true;
     const buckets = new Map();
     this.previewed.length = 0;
-    // Restrict temporary substitutes to foliage. Buildings and selections stay real.
+    this.previewRoots.length = 0;
     for (const { id, obj, category, deleted } of records.values()) {
-      if (category !== "foliage" || selected?.has(id) || deleted || !obj.visible || obj.parent !== root) continue;
+      const suitable = proxyMode === "all" ? category !== "flat" && !obj.userData.groundPad
+        : proxyMode === "foliage" && category === "foliage";
+      if (!suitable || selected?.has(id) || deleted || !obj.visible || obj.parent !== root) continue;
       const bounds = this.bounds(obj);
       if (bounds.empty) continue;
-      const geometry = this.canopy;
-      this.previewed.push(obj);
+      const geometry = category === "foliage" ? this.canopy : this.box;
+      const targets = proxyMode === "all" ? this.maskTargets(obj,selected) : [obj];
+      if (!targets?.length) continue;
+      this.previewed.push(...targets);
+      this.previewRoots.push({id,obj});
       const key = spatial ? geometry.id + ":" + Math.floor(obj.position.x / CHUNK_SIZE) + ":" + Math.floor(obj.position.z / CHUNK_SIZE) : geometry;
       let bucket = buckets.get(key);
       if (!bucket) buckets.set(key, bucket = { geometry, entries: [] });
@@ -124,21 +164,41 @@ export class EditorMotionPreview {
     }
   }
 
-  render(root, records, draw, { selected, reuse = false, spatial = false } = {}) {
-    if (!root.visible) return draw();
-    if (!reuse || this.lastRoot !== root || this.lastSpatial !== spatial) {
-      this.update(root, records, selected, spatial);
+  render(root, records, draw, { selected, reuse = false, spatial = false, proxyMode = "foliage" } = {}) {
+    if (!root.visible || proxyMode === "none") return draw();
+    const selectionChanged = (selected?.size ?? 0) !== this.lastSelected.size ||
+      [...(selected ?? [])].some(id => !this.lastSelected.has(id));
+    const rootsChanged = reuse && this.previewRoots.some(({id,obj})=>!obj.visible||records.get(id)?.obj!==obj);
+    if (!reuse || this.lastRoot !== root || this.lastSpatial !== spatial || this.lastMode !== proxyMode ||
+        this.lastRecords !== records || this.lastRecordCount !== records.size ||
+        this.lastBoundsRevision !== this.boundsRevision || selectionChanged || rootsChanged) {
+      this.update(root, records, selected, spatial, proxyMode);
       this.lastRoot = root;
       this.lastSpatial = spatial;
+      this.lastMode = proxyMode;
+      this.lastRecords = records;
+      this.lastRecordCount = records.size;
+      this.lastBoundsRevision = this.boundsRevision;
+      this.lastSelected = new Set(selected ?? []);
     }
-    for (const obj of this.previewed) obj.visible = false;
+    // Graphics-layer masks and selection modes can already hide an object.
+    // Restore only targets that this synchronous proxy draw actually changed.
+    const hidden=[];
+    for (const obj of this.previewed) if(obj.visible){obj.visible=false;hidden.push(obj);}
     this.group.visible = true;
     try {
-      draw();
+      return draw();
     } finally {
-      for (const obj of this.previewed) obj.visible = true;
+      for (const obj of hidden) obj.visible = true;
       this.group.visible = false;
     }
   }
-}
 
+  dispose() {
+    for (const mesh of this.batches.values()) { mesh.removeFromParent(); mesh.dispose(); }
+    this.batches.clear();
+    this.group.removeFromParent();
+    this.canopy.dispose();this.box.dispose();this.material.dispose();
+    this.previewed.length=0;this.previewRoots.length=0;
+  }
+}
