@@ -30,6 +30,7 @@ import { PixelCarRenderer } from "./renderer.js";
 import { installPerformanceModal } from "./performance-modal.js";
 import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
+import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
@@ -235,7 +236,7 @@ renderer.scene.add(crashWall.group);
 const carEntries = [];
 const bikeGlowTex = radialGlowTexture();
 const bikeBeamTex = beamTexture();
-const bikeLightRigs = [];
+const bikeLightRigs = new Map();
 let bikeLightsOn = true;
 
 const DAY_BACKGROUND = "#76777a";
@@ -249,6 +250,7 @@ const NIGHT_LIGHT = {
   sunColor: 0xaab8e8, sunIntensity: 0.35,
 };
 let nightMode = false;
+let detailedLightsOn=true;
 let bikeLightsBeforeNight = bikeLightsOn;
 
 /** Adds glowing head/tail lamps + a road pool to a car that has no bike rig. */
@@ -328,6 +330,7 @@ function attachNightLights(entry) {
 }
 
 function applyNightMode() {
+  detailedLightsOn=nightMode;
   const light = nightMode ? NIGHT_LIGHT : DAY_LIGHT;
   renderer.scene.background.set(nightMode ? NIGHT_BACKGROUND : DAY_BACKGROUND);
   renderer.hemiLight.color.setHex(light.hemiSky);
@@ -354,20 +357,25 @@ function applyNightMode() {
   }
 }
 
-function applyBikeLightsState() {
-  for (const rigEntry of bikeLightRigs) {
-    rigEntry.rig.visible = bikeLightsOn;
-    if (rigEntry.bodyRig) rigEntry.bodyRig.visible = bikeLightsOn;
-    rigEntry.lensMat.emissiveIntensity = bikeLightsOn ? 2.2 : 0;
-    rigEntry.beamMat.opacity = bikeLightsOn ? 0.18 : 0;
-    rigEntry.poolMat.opacity = bikeLightsOn ? 0.16 : 0;
-    rigEntry.headGlowMat.opacity = bikeLightsOn ? 0.4 : 0;
-    rigEntry.brakeMat.emissiveIntensity = bikeLightsOn ? 1.35 : 0.25;
-    rigEntry.tailGlowMat.opacity = bikeLightsOn ? 0.28 : 0;
-  }
-  if (els.btnBikeLights) {
-    els.btnBikeLights.textContent = `Bike Lights: ${bikeLightsOn ? "ON" : "OFF"}`;
-  }
+function applyBikeRigState(rigEntry){
+  rigEntry.rig.visible=bikeLightsOn;
+  if(rigEntry.bodyRig)rigEntry.bodyRig.visible=bikeLightsOn;
+  rigEntry.lensMat.emissiveIntensity=bikeLightsOn?2.2:0;
+  rigEntry.beamMat.opacity=bikeLightsOn ? .18 : 0;
+  rigEntry.poolMat.opacity=bikeLightsOn ? .16 : 0;
+  rigEntry.headGlowMat.opacity=bikeLightsOn ? .4 : 0;
+  rigEntry.brakeMat.emissiveIntensity=bikeLightsOn?1.35:.25;
+  rigEntry.tailGlowMat.opacity=bikeLightsOn ? .28 : 0;
+}
+function applyBikeLightsState(){
+  for(const rigEntry of bikeLightRigs.values())applyBikeRigState(rigEntry);
+}
+function attachStudioLights(entry){
+  const spec=BIKE_LIGHT_RIGS[entry.carId];
+  if(spec){
+    const rig=createMountedLightRig(entry,spec,{glowTex:bikeGlowTex,beamTex:bikeBeamTex,glowLayer:0});
+    bikeLightRigs.set(entry.carId,rig);applyBikeRigState(rig);
+  }else attachNightLights(entry);
 }
 
 els.btnBikeLights?.addEventListener("click", () => {
@@ -419,17 +427,7 @@ CAR_ORDER.forEach((carId, idx) => {
     entryObj.suspension.setWheeliePivotFromWheels(built.wheels);
   }
   entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
-  const bikeSpec = BIKE_LIGHT_RIGS[carId];
-  if (bikeSpec) {
-    const bikeRig = createMountedLightRig(entryObj, bikeSpec, {
-      glowTex: bikeGlowTex,
-      beamTex: bikeBeamTex,
-      glowLayer: 0,
-    });
-    bikeLightRigs.push(bikeRig);
-  } else {
-    attachNightLights(entryObj);
-  }
+  attachStudioLights(entryObj);
   carEntries.push(entryObj);
 });
 applyBikeLightsState();
@@ -645,38 +643,37 @@ function catalogStatsHtml(item) {
 }
 
 /** Rebuild one roster car in a palette color (null = builder default). */
-function recolorCar(idx, color) {
-  const entry = carEntries[idx];
-  if (!entry) return;
-  const built = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
-  const detailed = buildStockShowCar(entry.carId, { color: color || null });
-  let doors = built.doors;
-  if (detailed) {
-    detailed.group.rotation.y = -Math.PI / 2;
-    built.group.children.forEach(child => { child.visible = false; });
+function recolorCar(idx,color){
+  const entry=carEntries[idx];
+  const paint=color||null;
+  if(!entry||(entry.colorHex??null)===paint)return;
+  const built=buildCar(entry.carId,{forwardAxis:"z",color:paint});
+  const detailed=buildStockShowCar(entry.carId,{color:paint,lights:detailedLightsOn});
+  let doors=built.doors;
+  if(detailed){
+    detailed.group.rotation.y=-Math.PI/2;
+    built.group.children.forEach(child=>{child.visible=false;});
     built.group.add(detailed.group);
-    doors = buildShowModelOpeningDoors(detailed.bodyGroup, entry.carId, color || null);
+    doors=buildShowModelOpeningDoors(detailed.bodyGroup,entry.carId,paint);
   }
   built.group.position.copy(entry.group.position);
   built.group.rotation.copy(entry.group.rotation);
-  built.group.visible = entry.group.visible;
-  renderer.scene.remove(entry.group);
-  entry.dispose?.();
-  if (entry.lowPolyClone) {
-    const clone = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
-    clone.group.position.copy(entry.lowPolyClone.group.position);
-    clone.group.rotation.copy(entry.lowPolyClone.group.rotation);
-    clone.group.visible = entry.lowPolyClone.group.visible;
-    renderer.scene.remove(entry.lowPolyClone.group);
-    entry.lowPolyClone.dispose?.();
-    entry.lowPolyClone = clone;
-    renderer.scene.add(clone.group);
+  built.group.visible=entry.group.visible;
+  let lowPolyClone=null;
+  if(entry.lowPolyClone){
+    lowPolyClone=buildCar(entry.carId,{forwardAxis:"z",color:paint});
+    lowPolyClone.group.position.copy(entry.lowPolyClone.group.position);
+    lowPolyClone.group.rotation.copy(entry.lowPolyClone.group.rotation);
+    lowPolyClone.group.visible=entry.lowPolyClone.group.visible;
   }
-  Object.assign(entry, built, { doors, detailed });
-  entry.colorHex = color || null; // hood deformation rig paints from this
-  entry.deformation = attachVehicleDeformation(entry, renderer.scene);
-  if (MOUNTED_LIGHT_RIGS[entry.carId] || TRUCK_LAMPS[entry.carId]) attachNightLights(entry);
+  releaseStudioCarModel(entry,renderer.scene,bikeLightRigs);
+  Object.assign(entry,built,{doors,detailed,lowPolyClone});
+  entry.colorHex=paint;
+  if(canVehicleWheelie(entry.spec))entry.suspension.setWheeliePivotFromWheels(built.wheels);
+  entry.deformation=attachVehicleDeformation(entry,renderer.scene);
+  attachStudioLights(entry);
   renderer.scene.add(entry.group);
+  if(lowPolyClone)renderer.scene.add(lowPolyClone.group);
 }
 
 for (const lot of lots) {
