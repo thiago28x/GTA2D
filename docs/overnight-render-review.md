@@ -146,3 +146,18 @@ All six tested pose totals improved in triangle submission (~25–58% VP1, ~53�
 `CENSUS_SPATIAL_CENTERS=1 CENSUS_SPATIAL_CELL=48 node scripts/benchmark-static-scene-census.mjs vice-key-1`
 
 Replace region with `rust-harbor-3`. Manual GPU comparison can use the existing offline `scripts/city-render-benchmark.mjs` with baseline query `citySpatialCenters=0` and candidate default, same camera, draw distance, hour and quality. No browser benchmark was run.
+
+## Phase 13 — eliminate repeated immutable startup road layout and index coast before cap generation (fixed)
+
+Gameplay had already gained the exact coastline broad phase, but registered it only after terrain tessellation. The final runtime map now opts in before island construction; world construction preserves the existing cache. The same immutable client map now registers a road-layout cache: terrain road build, ground resolution, lamp spots, and minimap/route graph share the exact sampled roads/junctions/pole lines instead of resampling/recomputing. Explicit registration resets on runtime map replacement, authored reference/array-length changes also rebuild, and unregistered server/editor maps keep original behavior. Editor passes its existing mutable-mode flags. No new map data or authored geometry.
+
+Two targeted Node tests pass: all ten normalized maps' layouts/lamps/pole colliders equal uncached output, cached object identity is reused and client mission graph does not mutate it; mutable editor inputs stay fresh, registered length/reference replacement and explicit same-length edit invalidation tested. The benchmark additionally compares **every byte** of actual generated VP1/Rust terrain cap positions, normals, UVs, color attributes and index arrays with/without early coastline registration, all equal.
+
+`node scripts/benchmark-road-layout-cache.mjs`, local CPU:
+| Map | Repeated uncached layout median | First cache computation | Subsequent cache hit median | Actual terrain-cap original / indexed median |
+| --- | ---: | ---: | ---: | ---: |
+| VP1 | 24.169ms | 69.459ms | .00014ms | 1580.83 / 569.09ms |
+| Rust Harbor | 79.003ms | 105.73ms | .00018ms | 244.96 / 173.37ms |
+| Mangrove Bay | 3.632ms | 7.489ms | .00017ms | no graded cap |
+
+First computation was cold and includes other first-use caches; no saving claimed there. Repeated layout timings are 5 warmed rounds, per-hit median across 1000 identity-checked calls. Cap timings are 3 rounds on freshly normalized maps, 70,035 and 79,634 triangles exactly, before/after bytes identical. VP1 isolated terrain build saves ~1 second in this environment. This is **not** a measured complete page load or real FPS gain. Main startup graph integration can measure actual browser startup separately if requested.

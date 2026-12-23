@@ -50,7 +50,7 @@ import {
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
 } from "../shared/island-layout.js";
-import { getRoadLayout } from "../shared/road-furniture.js";
+import { getRoadLayout, registerStaticRoadLayout } from "../shared/road-furniture.js";
 import { createAssetObject } from "./editor-assets.js";
 import { batchMarshWaterPlants } from "./marsh-water-plants.js";
 import {
@@ -135,7 +135,12 @@ export function populateIslandWorld(
   poleColliders = [],
   { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
 ) {
-  if (applyMapObjects) registerStaticCoastline(map?.terrain);
+  if (applyMapObjects) {
+    // Reuse the final gameplay map's startup caches if terrain construction
+    // already registered them; standalone world construction may register here.
+    registerStaticCoastline(map?.terrain, { preserveExisting: true });
+    registerStaticRoadLayout(map, { preserveExisting: true });
+  }
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
   const derived = ground ? createGroundLayer(map, ground, { deferDriveways: true }) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();

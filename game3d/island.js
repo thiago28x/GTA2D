@@ -1,3 +1,4 @@
+import { registerStaticCoastline } from "../shared/coastline-index.js";
 import { buildGameplayTerrainChunks } from "./terrain-render-chunks.js";
 import { addWaterContacts } from "../buildings3d/water-contact.js";
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
@@ -51,7 +52,7 @@ import {
   exposedRoadEnd,
 } from "../shared/road-network.js";
 
-import { getRoadLayout, isNearJunction } from "../shared/road-furniture.js";
+import { getRoadLayout, isNearJunction, registerStaticRoadLayout } from "../shared/road-furniture.js";
 import { roadsidePlanterSpots } from "../shared/road-planters.js";
 import { buildRoadPlanters, disposeRoadPlanters } from "./road-planters.js";
 
@@ -814,6 +815,13 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
 export function buildIslandTerrain(map = null, roadFootprints = null, {
   editorTerrainChunks = false, gameplayTerrainChunks = false,
 } = {}) {
+  // This map has been finalized before gameplay boot. Register before the
+  // expensive cap tessellation and road build, not after it. The editor
+  // passes editorTerrainChunks=true and retains mutable uncached inputs.
+  if (!editorTerrainChunks) {
+    registerStaticCoastline(map?.terrain);
+    registerStaticRoadLayout(map);
+  }
   const root = new THREE.Group();
   root.name = "IslandTerrain";
 
@@ -1221,6 +1229,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   root.add(poleGroup);
 
   function rebuildRoads(nextMap) {
+    if (!editorTerrainChunks) registerStaticRoadLayout(nextMap);
     roadLayers.dispose();
     poleColliders.length = 0;
     for (let i = cullables.length - 1; i >= 0; i--) {
@@ -1293,6 +1302,10 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   }
 
   function rebuildTerrain(nextMap, { brushPreview = false } = {}) {
+    if (!editorTerrainChunks) {
+      registerStaticCoastline(nextMap?.terrain);
+      registerStaticRoadLayout(nextMap);
+    }
     disposeDetachedOriginalGrass();
     root.remove(landGroup);
     disposeGroupGeometries(landGroup);

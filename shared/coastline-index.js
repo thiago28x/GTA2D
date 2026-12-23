@@ -8,10 +8,10 @@ const EMPTY = [];
 const MIN_EDGES = 32;
 const MAX_EDGE_CELLS = 1024;
 
-export function registerStaticCoastline(terrain) {
+export function registerStaticCoastline(terrain, { preserveExisting = false } = {}) {
   if (!terrain) return;
   for(const ring of [terrain.polygon,...(terrain.holes??[]),...(terrain.islets??[]).flat()]) {
-    if(Array.isArray(ring)) rings.set(ring,{length:-1,index:null});
+    if(Array.isArray(ring) && (!preserveExisting || !rings.has(ring))) rings.set(ring,{length:-1,index:null});
   }
 }
 
