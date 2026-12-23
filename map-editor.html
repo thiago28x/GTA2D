@@ -1393,6 +1393,7 @@ import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
 import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
+import { EditorBrushInput } from "./game3d/editor-brush-input.js";
 import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
 import { editorBeachPoint } from "./game3d/editor-beach-classifier.js";
 import { EditorPerformance, EDITOR_PERFORMANCE_KEY, editorPerformanceText } from "./game3d/editor-performance.js";
@@ -2315,6 +2316,12 @@ const AUTO_SAVE_DELAY_MS = 2500;
 async function loadMapForRegion(mapId) {
   cancelEditorDrag();
   closeModelScale();
+  parkingQuick?.close();
+  parkingMove?.cancel();
+  if (quickParkingOwner) cancelQuickParking();
+  // Commit the outgoing island's accepted paint before writing its draft.
+  // The incoming island must never inherit buffered samples or record refs.
+  brushInput.finish();
   clearTimeout(autoSaveTimer);
   if (mapSession.loadedMapId && hasUnsavedChanges) autosave(JSON.stringify(serializeState()));
   showMapSaveState("Loading selected map…");
@@ -2391,10 +2398,7 @@ function stepHistory(direction) {
   parkingQuick?.close();
   parkingMove?.cancel();
   if (quickParkingOwner) cancelQuickParking();
-  finishStroke();
-  finishFoliageStroke();
-  finishBeachPropStroke();
-  finishZoneStroke();
+  brushInput.finish();
   const step = revisions.step(direction);
   if (!step) return;
   const { changes, terrainStroke, json } = step;
@@ -4490,16 +4494,15 @@ const raycaster = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const terrainPickPlane = groundPlane.clone();
 const waterPlacementPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -OCEAN_SURFACE_Y);
-function pointerNDC(e) {
-  const rect = canvas.getBoundingClientRect();
+function pointerNDC(e, rect = canvas.getBoundingClientRect()) {
   return new THREE.Vector2(
     ((e.clientX - rect.left) / rect.width) * 2 - 1,
     -((e.clientY - rect.top) / rect.height) * 2 + 1
   );
 }
 let roadPointer = null;
-function groundPoint(e) {
-  raycaster.setFromCamera(pointerNDC(e), view.camera);
+function groundPoint(e, rect) {
+  raycaster.setFromCamera(pointerNDC(e, rect), view.camera);
   const p = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
   if (!hasTerrainGrade(currentTerrain)) return p;
@@ -4903,7 +4906,7 @@ function setFoliageBrush(kind) {
   if (kind && beachPropBrushing) setBeachPropBrush(false);
   foliageBrushKind = kind || null;
   foliageBrushing = Boolean(kind);
-  brushInput = null;
+  brushInput.clear();
   brushPreviewUntil = 0;
   for (const [tool, id] of Object.entries(foliageBrushButtons)) {
     $(id).classList.toggle("active", tool === kind);
@@ -5485,7 +5488,11 @@ function updateGrassCuts(cuts) {
 }
 
 function flushSculptPreview() {
-  sculptPreview.flush(island, bounds => island.updateTerrainHeights(editorHeightMap(), bounds));
+  sculptPreview.flush(island, bounds => {
+    island.updateTerrainHeights(editorHeightMap(), bounds);
+    // Edited heights can change in place, with the same terrain/root identity.
+    terrainPreview.invalidate();
+  });
 }
 
 function finishStroke() {
@@ -5615,7 +5622,7 @@ function finishCapturedBrush(e) {
 canvas.addEventListener("lostpointercapture", finishCapturedBrush);
 canvas.addEventListener("pointercancel", finishCapturedBrush);
 canvas.addEventListener("pointerleave", () => {
-  if (!activeStroke(brushInput?.kind)) brushInput = null;
+  if (!brushInput.painting) brushInput.clear();
   brushPreview.visible = false;
   brushCursor = null;
 });
@@ -6261,11 +6268,8 @@ function setEditorMode(mode) {
     parkingMove?.cancel();
     parkingQuick?.close();
   }
-  finishStroke();
-  finishFoliageStroke();
-  finishBeachPropStroke();
-  finishZoneStroke();
-  brushInput = null;
+  brushInput.finish();
+  brushInput.clear();
   brushPreviewUntil = 0;
   if (editorMode === "roads") roadEditor.clearSelection();
   else clearSelection();
@@ -6674,63 +6678,45 @@ function refreshRoadUI() {
   previousRoadListScope=activeMapId;
 }
 
-// Pointer events may arrive faster than the renderer. Keep a few points to
-// retain corners in a fast stroke, but move the hover ring at most once a frame.
-let brushInput = null;
+// The queue owns sampling only. Each tool retains its exact authoring
+// semantics, stroke data, end sample, history commit and optional preview.
+const brushInput = new EditorBrushInput();
 let brushPreviewUntil = 0;
 let brushObjectsChanged = false;
-function activeStroke(kind) {
-  if (kind === "terrain") return stroke;
-  if (kind === "foliage") return foliageStroke;
-  if (kind === "beach-prop") return beachPropStroke;
-  if (kind === "zones") return zoneStroke;
-  return null;
-}
-function queueBrushInput(kind, e) {
-  if (brushInput?.kind !== kind) brushInput = { kind, samples: [] };
-  const samples = brushInput.samples;
-  const sample = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, shiftKey: e.shiftKey };
-  if (activeStroke(kind)?.pointerId !== e.pointerId) {
-    if (activeStroke(kind)) return;
-    samples.length = 0;
-  } else if (samples.length >= 8) {
-    brushInput.samples = samples.filter((_, i) => i % 2 === 0);
-  }
-  brushInput.samples.push(sample);
-  editorFrames?.request();
-}
-function flushBrushInput(onlyKind) {
-  if (!brushInput || (onlyKind && brushInput.kind !== onlyKind)) return;
-  const { kind, samples } = brushInput;
-  brushInput = null;
-  if (!samples.length || drag ||
-      (kind === "foliage" && !foliageBrushing) ||
-      (kind === "beach-prop" && !beachPropBrushing) ||
-      (kind === "terrain" && !brushing) ||
-      (kind === "zones" && editorMode !== "zones")) return;
-  const current = activeStroke(kind);
-  const lastInput = samples.at(-1);
-  const point = groundPoint(lastInput);
-  if (kind === "foliage") previewFoliageBrush(point);
-  else if (point && kind === "terrain") previewBrush(point, lastInput.shiftKey);
-  else if (point && kind === "zones") previewZoneBrush(point, lastInput.shiftKey);
-  if (current) {
-    for (const sample of samples) {
-      if (sample.pointerId !== current.pointerId) continue;
-      const p = sample === lastInput ? point : groundPoint(sample);
-      if (!p) continue;
-      if (kind === "foliage") paintFoliageAt(p);
-      else if (kind === "beach-prop") paintBeachPropAt(p);
-      else if (kind === "terrain") paintPoint(p, sample.shiftKey);
-      else paintZoneAt(p, sample.shiftKey);
-    }
-  }
-  if (kind === "terrain") {
-    if (sculptMode && current) brushPreviewUntil = performance.now() + 145;
-    return;
-  }
+const noteBrushDraw = () => {
   brushPreviewUntil = performance.now() + 145;
   requestEditorDraw();
+};
+brushInput.register("terrain", {
+  active: () => brushing, stroke: () => stroke, finish: finishStroke,
+  preview: (point, sample) => { if (point) previewBrush(point, sample.shiftKey); },
+  apply: (point, sample) => paintPoint(point, sample.shiftKey),
+  after: active => { if (sculptMode && active) brushPreviewUntil = performance.now() + 145; },
+});
+brushInput.register("foliage", {
+  active: () => foliageBrushing, stroke: () => foliageStroke, finish: finishFoliageStroke,
+  preview: previewFoliageBrush, apply: point => paintFoliageAt(point),
+  after: noteBrushDraw,
+});
+brushInput.register("beach-prop", {
+  active: () => beachPropBrushing, stroke: () => beachPropStroke, finish: finishBeachPropStroke,
+  apply: point => paintBeachPropAt(point),
+  after: noteBrushDraw,
+});
+brushInput.register("zones", {
+  active: () => editorMode === "zones", stroke: () => zoneStroke, finish: finishZoneStroke,
+  preview: (point, sample) => { if (point) previewZoneBrush(point, sample.shiftKey); },
+  apply: (point, sample) => paintZoneAt(point, sample.shiftKey),
+  after: noteBrushDraw,
+});
+function queueBrushInput(kind, e) {
+  if (brushInput.queue(kind, e)) editorFrames?.request();
+}
+function flushBrushInput(kind) {
+  if (!brushInput.pending) return;
+  if (drag) { brushInput.clear(); return; }
+  const rect = canvas.getBoundingClientRect();
+  brushInput.drain(kind, sample => groundPoint(sample, rect));
 }
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -6751,7 +6737,7 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     return;
   }
-  brushInput = null;
+  brushInput.clear();
   canvas.focus({ preventScroll: true });
   if (editorMode === "story" && e.button === 0) { storyEditor.placeOnCanvas(e); return; }
   if (quickParkingOwner && e.button === 0) { addQuickParkingAt(e); return; }
@@ -7249,6 +7235,7 @@ function applyEditorPointerMove(e) {
 }
 
 canvas.addEventListener("pointermove", (e) => {
+  if (mapSession.loading || !mapSession.loadedMapId) return;
   const scope = absolutePointerScope();
   if (scope) {
     if (!pointerSamples.offer(scope, e)) return;
@@ -7274,6 +7261,7 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("pointerup", (e) => {
   e.stopPropagation();
+  if (mapSession.loading || !mapSession.loadedMapId) return;
   if (modelScaleEdit) {
     if (modelScaleDrag?.pointerId === e.pointerId) {
       pointerSamples.drain(modelScaleDrag, applyEditorPointerMove, e);
@@ -8609,7 +8597,7 @@ async function saveToServer({ auto = false } = {}) {
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), 1200);
     return;
   }
-  if (!auto) { finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke(); }
+  if (!auto) brushInput.finish();
   clearTimeout(autoSaveTimer);
   const savedMapId = activeMapId;
   const state = serializeState();
@@ -9206,7 +9194,7 @@ function frame(now, dt) {
   pointerSamples.drain(absolutePointerScope(), applyEditorPointerMove);
   roadEditor.flushRoadDragPreview();
   terrainEditor.flushVertexDragPreview();
-  const paintFrame = brushing && (brushInput || needsRender || camChanged);
+  const paintFrame = brushing && (brushInput.pending || needsRender || camChanged);
   flushBrushInput();
   flushSculptPreview();
   if (paintFrame) {
@@ -9215,7 +9203,7 @@ function frame(now, dt) {
   }
   if (stroke && !stroke.sculpt && !camChanged) {
     needsRender = false;
-    return { continuous: Boolean(brushInput || isKeyboardPanning() || keyboardRotation) };
+    return { continuous: Boolean(brushInput.pending || isKeyboardPanning() || keyboardRotation) };
   }
   const brushNow = performance.now();
   flushZoneBrushOverlay(brushNow);
@@ -9275,7 +9263,9 @@ function frame(now, dt) {
     view.outlineStrength = !options.outlines || options.fast && moving || cam.halfH > 45 ? 0 : 0.78;
     view.postUniforms.uOutlineStrength.value = view.outlineStrength;
     const closeView = view.camera.right < 120 && cam.halfH < 65;
-    island.setTerrainChunksVisible(closeView && !terrainPreviewActive);
+    const liveTerrain = Boolean(terrainEditor.dragging);
+    const previewTerrain = liveTerrain || !options.terrainDetail && !brushing;
+    island.setTerrainChunksVisible(closeView && !terrainPreviewActive && !previewTerrain);
     island.water.setMotionPreview(!options.waterDetail || options.fast && moving);
     island.water.setEditorFlatPreview(!options.waterDetail);
     const protectedIds = selectedEditorRenderIds();
@@ -9290,12 +9280,10 @@ function frame(now, dt) {
       const liveRoad = Boolean(roadEditor.draggingNode);
       const keptRoads = !liveRoad && editorMode === "roads"
         ? new Set([roadEditor.selectedRoadId, ...roadEditor.selectedNodes.keys()].filter(Boolean)) : undefined;
-      const liveTerrain = Boolean(terrainEditor.dragging);
       const render = () => view.render({ skipShadowUpdate: skipShadows, nativeSigns: options.signs });
       const drawLand = () => terrainPreview.render(island, terrainPreviewMap(), render, {
         // Terrain brushes show real, authored material/height feedback.
-        enabled: liveTerrain || !options.terrainDetail && !brushing,
-        live: liveTerrain, outlineOnly: options.fast && liveTerrain,
+        enabled: previewTerrain, live: liveTerrain, outlineOnly: options.fast && liveTerrain,
       });
       const draw = () => roadPreview.render(island, editorHeightMap(), drawLand, {
         enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads,
@@ -9333,7 +9321,7 @@ function frame(now, dt) {
     fpsFrames = 0;
     fpsSampleStart = sampledAt;
   }
-  const continuous = Boolean(needsRender || brushInput || keyboardRotation || isKeyboardPanning() ||
+  const continuous = Boolean(needsRender || brushInput.pending || keyboardRotation || isKeyboardPanning() ||
     runTraffic || runPedestrians);
   const settleAt = Math.max(wheelPreviewUntil, dragPreviewUntil, brushPreviewUntil);
   const previewWake = options.fast && moving && settleAt > now ? settleAt + 1 : Infinity;

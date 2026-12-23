@@ -74,3 +74,9 @@ The 120-marker/60-frame CPU fixture (three moving markers) took 173 → 2.4 ms f
 The viewport now uses exact indexed candidates for long foliage erase/plant strokes with small-stroke and wide-sweep fallbacks, exact live beach masks without stale caching, and the ultra-light outer/hole/islet coastline triangulation only during Fast coastline drags. The shoreline keeps each authored boundary vertex's real height; it omits expensive inland subdivision while moving. The measured Rust outline pass cut the coarse live preview from 23.6 to 1.3 ms (11,637 to 158 triangles), before the normal final commit rebuild. Detail and settled Fast keep the graded cap. Population panels now remain usable during paused/disabled previews without starting AI, and the map switch resets focus/navigation to the new island without dropping same-map list state.
 
 23 focused checks and the 384-module editor browser-target build passed, without launching a browser or changing the canonical authored map files.
+
+## 13. Shared brush tool plumbing
+
+Terrain, foliage, beach-prop and district brushes now register small adapters for stroke ownership, hover, sample application and finishing. The shared queue takes one canvas viewport measurement per flush, keeps an ordered bounded multi-point path (unlike an absolute object transform), and rejects old stroke/foreign pointer samples. A pending accepted stroke is finished on the **outgoing** island before its browser draft is written when changing maps. No samples are accepted while the new island is loading.
+
+Future population painting can add an independent performance layer and register a brush adapter. The adapter owns its authoring data, exact dirty cells, final sample and one history commit; the queue does not know the map schema. The scoped outline/terrain changes also invalidate old coarse terrain after live sculpt edits and avoid constructing hidden detailed chunks while Fast is displaying a schematic terrain pass.
