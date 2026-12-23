@@ -317,3 +317,18 @@ Native sign pass uses the same scene on layer 2 after color/normal/depth. A disp
 - One-time registration .304ms VP1, .556ms Rust. Small maps negligible.
 
 A stricter fallback check found three ordinary-layer water-contact ShaderMaterials on the island with custom material.onBeforeRender time-uniform callbacks (not layer-2 participants, but stricter safety excludes them). Actual WebGL renderer cost/FPS not measured, and the simplified traversal saving was too modest to justify special-case callback logic or persistent topology watchers. **Prototype removed; default and all actual render passes unchanged.** No browser.
+
+## Phase 27 — bounded immutable NPC atlas texture sharing for large cohorts (fixed, allocation win)
+
+Street NPC body batching created a new canvas texture for every model build even when ordered source paints were identical cached immutable presets. Mark only the NPC paint generator's original map/image/version/dimensions/color snapshots as eligible; changed source references/versions/color or other materials fall back to original private atlas. Cache exact ordered source IDs/versions/layout and color-management mode, never the preset name alone. Share only the atlas texture pixels; each NPC keeps its own independently mutable material, transforms, geometry, UVs and props. Per-renderer live leases are reference-counted, at most 24 inactive atlases LRU-retained, release all idle after renderer clear; active texture never evicted. Named actors, companions, articulated actors and non-string/custom inputs bypass sharing at creation. Exception-safe leases and idempotent release.
+
+Default applies only after a renderer sees a snapshot of >=128 NPCs (sticky within that renderer across interest changes); small cohorts retain the old path. Local debug rollback `?offline=1&debug=1&cityNpcAtlasCache=0`. Existing NPC batch test plus four focused actual Three fixtures pass: all 68 authored presets atlas RGBA pixel buffers (deterministic tiny-canvas integer raster fixture, zero foreign image mocks), every UV/vertex/normal/index byte, independent actor materials/opacity, reference counting/LRU, changed source fallback, named/companion private path, automatic threshold and renderer clear.
+
+`node --expose-gc scripts/benchmark-npc-atlas-cache.mjs`: actual seeded default population, warmed source paints, explicitly illustrative six despawn/re-entry waves (not observed live churn frequency), draw-free canvas mock; forced A/B five rounds:
+| Map | Initial actors / eligible | Initial live atlas textures old / shared | Initial raw RGBA payload old / shared | Total atlas allocations across waves | Source drawImage calls | Mock CPU old / shared |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| VP1 | 197 / 99 | 197 / 124 | 689,952 / 432,672 bytes | 591 / 322 | 4,548 / 2,443 | 234.30 / 233.91ms |
+| Rust Harbor | 464 / 236 | 464 / 254 | 1,633,104 / 891,264 bytes | 1,392 / 712 | 10,800 / 5,455 | 534.17 / 542.48ms |
+| Mangrove Bay (default off) | 64 / 32 | 64 / 55 | 221,184 / 189,744 bytes | 192 / 119 | 1,443 / 883 | 77.82 / 82.61ms |
+
+This is a real texture/resource-count reduction, not a CPU speed claim: draw-free mock overhead is neutral/slightly slower. Actual native canvas, texture upload/GPU allocation, and FPS remain unmeasured. Large-cohort default only, small maps original. No browser.

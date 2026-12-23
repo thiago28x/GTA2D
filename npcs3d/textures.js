@@ -8,6 +8,27 @@ import { PLACEHOLDER_COLORS } from "./archetypes.js";
  */
 
 const _materialCache = new Map();
+// Cached NPC paints are authored immutable source pixels, unlike materials
+// assigned by a viewer, named/custom actor or a runtime effect. Remember the
+// exact source identity/version so even a later replacement misses sharing.
+const _immutableNpcPaints = new WeakMap();
+function storeNpcPaint(key,value) {
+  _materialCache.set(key,value);
+  for (const mat of Array.isArray(value)?value:[value]) {
+    const map=mat.map,image=map?.image;
+    _immutableNpcPaints.set(mat,{map,image,version:map?.version,width:image?.width,height:image?.height,
+      r:mat.color.r,g:mat.color.g,b:mat.color.b});
+  }
+}
+export function isImmutableNpcPaintMaterial(mat) {
+  const source=_immutableNpcPaints.get(mat);
+  if(!source)return false;
+  const map=mat.map,image=map?.image;
+  return source.map===map && source.image===image && source.version===map?.version &&
+    source.width===image?.width && source.height===image?.height &&
+    Object.is(source.r,mat.color.r) && Object.is(source.g,mat.color.g) && Object.is(source.b,mat.color.b);
+}
+
 
 function hexToRgb(hex) {
   const clean = String(hex || "#ffffff").replace("#", "");
@@ -50,7 +71,7 @@ export function createCachedSolidMaterial(hex) {
   const key = `solid:${hex}`;
   if (_materialCache.has(key)) return _materialCache.get(key);
   const mat = new THREE.MeshLambertMaterial({ color: hex });
-  _materialCache.set(key, mat);
+  storeNpcPaint(key, mat);
   return mat;
 }
 
@@ -276,7 +297,7 @@ export function getTorsoMaterials(config, debugPlaceholder = false) {
 
   // BoxGeometry face order: +X, -X, +Y, -Y, +Z (front), -Z (back)
   const mats = [sideMat, sideMat, topMat, botMat, frontMat, backMat];
-  _materialCache.set(key, mats);
+  storeNpcPaint(key, mats);
   return mats;
 }
 
@@ -378,7 +399,7 @@ export function getHeadMaterials(config, debugPlaceholder = false) {
 
   // +X, -X, +Y, -Y, +Z (front face), -Z (back)
   const mats = [skinSideMat, skinSideMat, skinMat, skinSideMat, faceMat, skinSideMat];
-  _materialCache.set(key, mats);
+  storeNpcPaint(key, mats);
   return mats;
 }
 
@@ -416,7 +437,7 @@ export function getLimbMaterial(baseHex, { bandHex = null, bandAtBottom = true, 
 
   const tex = finalizePixelTexture(canvas, false);
   const mat = new THREE.MeshLambertMaterial({ map: tex });
-  _materialCache.set(key, mat);
+  storeNpcPaint(key, mat);
   return mat;
 }
 

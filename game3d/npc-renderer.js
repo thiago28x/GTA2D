@@ -1,5 +1,6 @@
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
 import { NpcHeartParticles } from "./npc-heart-particles.js";
+import { NpcAtlasCache } from "./npc-atlas-cache.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
 import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile, isRooflessCompanionCar } from "../shared/companions.js";
 import { createNameTag } from "./nametag.js";
@@ -103,7 +104,7 @@ function addSceneryProp(built, type) {
  * and disposes meshes when NPCs leave the simulation.
  */
 export class NpcRenderer {
-  constructor(scene, map = null, { onWaterImpact } = {}) {
+  constructor(scene, map = null, { onWaterImpact, reuseNpcAtlases } = {}) {
     this.map = map;
     this.scene = scene;
     this.group = new THREE.Group();
@@ -116,6 +117,8 @@ export class NpcRenderer {
     this._openPassengerDoors = new Set();
     this._enteringPassengerDoors = new Set();
     this.heartParticles = new NpcHeartParticles(this.group);
+    this.autoAtlasCache = reuseNpcAtlases === undefined;
+    this.atlasCache = reuseNpcAtlases === true ? new NpcAtlasCache() : null;
     this._lastSyncTime = null;
     this.onWaterImpact = onWaterImpact;
   }
@@ -129,6 +132,9 @@ export class NpcRenderer {
   }
 
   sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
+    // Small cohorts retain the original path. Once a renderer sees a large
+    // population, retain its bounded cache across smaller interest windows.
+    if (this.autoAtlasCache && !this.atlasCache && npcs.length >= 128) this.atlasCache = new NpcAtlasCache();
     const dt = this._lastSyncTime == null ? 0 : Math.min(0.1, Math.max(0, now - this._lastSyncTime));
     this._lastSyncTime = now;
     const openingDoors = this._enteringPassengerDoors;
@@ -168,7 +174,10 @@ export class NpcRenderer {
         built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;
         this.group.add(built.group);
-        entry = { presetId: npc.presetId, built, dance, articulated, disposeAtlas: batchNpcBody(built) };
+        // Reuse only ordinary immutable preset paint atlases. Companion/
+        // articulated actors keep their fully private texture path.
+        const atlasCache = !articulated && !npc.companionId && !npc.companionName && !npc.displayName && !npc.npcId && !npc.name && typeof npc.presetId === "string" ? this.atlasCache : null;
+        entry = { presetId: npc.presetId, built, dance, articulated, disposeAtlas: batchNpcBody(built,{atlasCache}) };
         if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");
@@ -300,6 +309,7 @@ export class NpcRenderer {
     this._enteringPassengerDoors.clear();
     for (const entry of this.entries.values()) this._remove(entry);
     this.entries.clear();
+    this.atlasCache?.clearIdle();
     this.heartParticles.clear();
   }
 }
