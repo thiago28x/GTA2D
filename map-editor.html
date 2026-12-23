@@ -1352,7 +1352,8 @@ import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
 import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
-import { canReuseModel, historyChanges, refreshPaintedFoliage } from "./game3d/editor-history.js";
+import { canReuseModel, refreshPaintedFoliage } from "./game3d/editor-history.js";
+import { EditorRevisions } from "./game3d/editor-revisions.js";
 import { createEditorDraftStore, editorMapAlias } from "./game3d/editor-drafts.js";
 import { EditorMapSession, prepareEditorImport } from "./game3d/editor-map-session.js";
 import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
@@ -2322,16 +2323,17 @@ for (const type of ["pointerdown", "click", "input", "change", "keydown", "wheel
   }, { capture: true, passive: false });
 }
 
-let history = [];
-let historyIndex = -1;
+const revisions = new EditorRevisions();
 function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = false } = {}) {
-  lastObjectProxyMask = null;
   requestEditorDraw();
+  const state = serializeState();
+  const revision = revisions.prepare(state, terrainStroke);
+  if (!revision) return;
+  lastObjectProxyMask = null;
   view.requestShadowUpdate();
   pedPreview.invalidate();
-  const state = serializeState();
   updateStoryNotifications(state);
-  const changes = historyIndex < 0 ? null : historyChanges(JSON.parse(history[historyIndex].json), state);
+  const { changes } = revision;
   if (changes?.ground) syncParkingCars(state);
   if (!changes || changes.ground) {
     traffic.invalidate();
@@ -2339,14 +2341,11 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   } else {
     refreshPaintedFoliage(state, changes.ids, records, siteGround);
   }
-  history.length = historyIndex + 1;
-  history.push({ json: JSON.stringify(state), changes, terrainStroke });
-  if (history.length > 80) history.shift();
-  historyIndex = history.length - 1;
+  revisions.commit(revision);
   updateHistoryButtons();
   if (markDirty) {
     setDirty(true);
-    autosave(history[historyIndex].json);
+    autosave(revision.json());
   }
 }
 function stepHistory(direction) {
@@ -2358,10 +2357,9 @@ function stepHistory(direction) {
   finishFoliageStroke();
   finishBeachPropStroke();
   finishZoneStroke();
-  const next = historyIndex + direction;
-  if (next < 0 || next >= history.length) return;
-  const { changes, terrainStroke } = history[Math.max(historyIndex, next)];
-  const { json } = history[next];
+  const step = revisions.step(direction);
+  if (!step) return;
+  const { changes, terrainStroke, json } = step;
   const state = JSON.parse(json);
   if (terrainStroke === "trimGrass" && !terrainPreviewActive && !changes.ids.size) {
     updateGrassCuts(state.terrain.grassCuts);
@@ -2387,7 +2385,8 @@ function stepHistory(direction) {
   } else {
     applyState(state, changes);
   }
-  historyIndex = next;
+  if (!revisions.accept(step)) return;
+  lastObjectProxyMask = null;
   updateHistoryButtons();
   setDirty(true);
   autosave(json);
@@ -2396,8 +2395,8 @@ function stepHistory(direction) {
 function undo() { stepHistory(-1); }
 function redo() { stepHistory(1); }
 function updateHistoryButtons() {
-  $("btnUndo").disabled = historyIndex <= 0;
-  $("btnRedo").disabled = historyIndex >= history.length - 1;
+  $("btnUndo").disabled = !revisions.canUndo;
+  $("btnRedo").disabled = !revisions.canRedo;
 }
 function autosave(json) {
   try {
@@ -7678,8 +7677,7 @@ $("selMap").addEventListener("change", async (e) => {
   const result = await loadMapForRegion(mapId);
   if (!result) return;
   const { applied, hasDraft } = result;
-  history = [];
-  historyIndex = -1;
+  revisions.reset();
   pushHistory({ markDirty: false });
   const map = REGIONS_BY_ID[activeMapId];
   setStatus(
@@ -8796,8 +8794,7 @@ $("btnReloadFile").addEventListener("click", async () => {
   editorDrafts.clear(mapId);
   pendingDraft = null;
   $("btnRestoreDraft").hidden = true;
-  history = [];
-  historyIndex = -1;
+  revisions.reset();
   pushHistory({ markDirty: false });
   setStatus(`Reloaded ${map.name} from data/island-maps/${activeMapId}.json (${applied} override(s)).`);
 });
