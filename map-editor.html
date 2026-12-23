@@ -1068,8 +1068,7 @@ import {
   releaseProceduralHouseEditorResources,
 } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
-import { fruitChoices, fruitForTree } from "./shared/fruit-trees.js";
-import { COLLECTING_ITEMS } from "./shared/collecting-items.js";
+import { createEditorFruitInspector } from "./game3d/editor-fruit-tree.js";
 import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
@@ -3338,13 +3337,12 @@ function refreshBuildingInteriorUI(rec) {
   $("resetBuildingInterior").hidden = !rec.interior;
 }
 
-$("treeFruit").addEventListener("change",()=>{
-  const recs=selectedRecords(),rec=recs.length===1?recs[0]:null,choice=$("treeFruit").value;
-  if(!fruitChoices(rec).length)return;
-  rec.fruit=choice==="auto"?undefined:choice;
-  pushHistory({refreshGround:false});
-  const chosen=fruitForTree(rec);
-  $("treeFruitHint").textContent="Current: "+(chosen?COLLECTING_ITEMS[chosen].label:"No fruit");
+const fruitInspector = createEditorFruitInspector({
+  panel: $("fruitTreeControls"),
+  picker: $("treeFruit"),
+  hint: $("treeFruitHint"),
+  getSelection: selectedRecords,
+  onChange: () => pushHistory({ refreshGround: false }),
 });
 function refreshSelectionUI() {
   if (modelScaleEdit && !selection.has(modelScaleEdit.selectedId)) closeModelScale();
@@ -3369,17 +3367,7 @@ function refreshSelectionUI() {
   requestEditorDraw();
   const recs = selectedRecords();
   $("transformWrap").hidden = !recs.length;
-  const treeRec = recs.length===1 ? recs[0] : null;
-  const fruits = fruitChoices(treeRec);
-  $("fruitTreeControls").hidden = !fruits.length;
-  if(fruits.length){
-    const picker=$("treeFruit");
-    picker.replaceChildren(new Option("Auto (sparse defaults)","auto"),new Option("None","none"),
-      ...fruits.map(id=>new Option(COLLECTING_ITEMS[id].label,id)));
-    picker.value=treeRec.fruit??"auto";
-    const chosen=fruitForTree(treeRec);
-    $("treeFruitHint").textContent="Current: "+(chosen?COLLECTING_ITEMS[chosen].label:"No fruit");
-  }
+  fruitInspector.refresh(recs);
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
   const interiorBuilding = selectedInteriorBuilding(recs);
   refreshBuildingInteriorUI(interiorBuilding);

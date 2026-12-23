@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import { createDefaultIslandMap, normalizeIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
-import { createFruitTrees, fruitForTree } from "../../shared/fruit-trees.js";
+import { createFruitTrees, createFruitTreeCrop } from "../../shared/fruit-trees.js";
+import { fruitChoices, fruitForTree, TREE_REFILL_MS } from "../../shared/fruit-tree-config.js";
 import { Combat } from "../../shared/combat.js";
 import { readFileSync } from "node:fs";
 
@@ -10,6 +11,8 @@ const makeMap=(entry=tree)=>({...createDefaultIslandMap("vice-key-1"),objects:[e
 test("fruit overrides survive normalization and reject inappropriate assets or IDs",()=>{
   expect(normalizeIslandMap(makeMap()).objects[0].fruit).toBe("mango");
   expect(fruitForTree({...tree,fruit:"none"})).toBeNull();
+  expect(fruitChoices(tree)).toEqual(["keyLime", "mango", "guava", "banana", "papaya"]);
+  expect(fruitChoices({...tree,assetType:"foliage:palm-windward-low-lean"})).toEqual(["freshCoconut"]);
   for(const entry of [{...tree,fruit:"not-an-item"},{...tree,assetType:"bush"},{...tree,assetType:"palm"}]){
     expect(validateIslandMap(makeMap(entry),"vice-key-1").errors.some(e=>e.includes("Invalid fruit selection"))).toBe(true);
   }
@@ -20,6 +23,23 @@ test("fruit overrides survive normalization and reject inappropriate assets or I
   console.log("Existing Vice Key fruit trees:",auto);
 });
 
+
+test("one crop owns yield, cooldown, snapshot and exact refill policy", () => {
+  const crop = createFruitTreeCrop();
+  expect(crop.hit("knife", 0)).toBeNull();
+  expect(crop.hit("fists", 0)).toEqual({ count: 2, remaining: 4, refillMs: TREE_REFILL_MS });
+  expect(crop.hit("bat", 319)).toBeNull();
+  expect(crop.hit("bat", 320)).toEqual({ count: 3, remaining: 1, refillMs: TREE_REFILL_MS - 320 });
+  expect(crop.snapshot(400)).toEqual({ remaining: 1, refillMs: TREE_REFILL_MS - 400 });
+  expect(crop.hit("fists", TREE_REFILL_MS - 1).remaining).toBe(0);
+  expect(crop.snapshot(TREE_REFILL_MS)).toBeNull();
+  expect(crop.hit("bat", TREE_REFILL_MS).remaining).toBe(3);
+
+  const preview = createFruitTreeCrop({ refillMs: null, hitIntervalMs: 0 });
+  expect(preview.hit("bat", 0)).toEqual({ count: 3, remaining: 3, refillMs: null });
+  expect(preview.hit("bat", 1).remaining).toBe(0);
+  expect(preview.hit("bat", TREE_REFILL_MS).count).toBe(0);
+});
 test("server melee contact emits bounded shared crop events but no rewards",()=>{
   const a=[],b=[],p={id:"a",x:0,z:0,sendFn:t=>a.push(JSON.parse(t))},other={id:"b",x:6,z:4,sendFn:t=>b.push(JSON.parse(t))};
   const room={map:makeMap(),players:new Map([["a",p],["b",other]]),

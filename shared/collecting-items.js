@@ -23,21 +23,21 @@ const postcard = (name, variant, options = {}) => find(name, "treasure", "🏝�
 });
 
 const fruit = (name, icon, options = {}) => find(name, "fruit", icon, {
-  subtype: "treeFruit", inventory: stack(10), sellTo: list("diner", "fruitStand"),
+  subtype: "treeFruit", treeKind: "leafy", inventory: stack(10), sellTo: list("diner", "fruitStand"),
   favorites: list("foodie"), uses: list("eat", "cook", "gift", "sell"),
   spawn: spawn(["grove", "islet"], 4), ...options,
 });
 
 export const COLLECTING_ITEMS = Object.freeze({
   keyLime: fruit(labels("Key Lime", "Limão-galego", "Lima de los Cayos", "Lime delle Keys"), "🍋‍🟩", {
-    recipeOutput: "limeCooler", spawn: spawn(["grove", "islet"], 5),
+    color: "#9be34b", recipeOutput: "limeCooler", spawn: spawn(["grove", "islet"], 5),
   }),
-  freshCoconut: fruit(labels("Fresh Coconut", "Coco fresco", "Coco fresco", "Cocco fresco"), "🥥"),
-  mango: fruit(labels("Mango", "Manga", "Mango", "Mango"), "🥭"),
-  guava: fruit(labels("Guava", "Goiaba", "Guayaba", "Guava"), "🍈"),
-  banana: fruit(labels("Banana", "Banana", "Plátano", "Banana"), "🍌"),
+  freshCoconut: fruit(labels("Fresh Coconut", "Coco fresco", "Coco fresco", "Cocco fresco"), "🥥", { treeKind: "palm", color: "#9c703d" }),
+  mango: fruit(labels("Mango", "Manga", "Mango", "Mango"), "🥭", { color: "#f6a52a" }),
+  guava: fruit(labels("Guava", "Goiaba", "Guayaba", "Guava"), "🍈", { color: "#f0a65e" }),
+  banana: fruit(labels("Banana", "Banana", "Plátano", "Banana"), "🍌", { color: "#f9da4e" }),
   papaya: fruit(labels("Papaya", "Mamão", "Papaya", "Papaya"), "🍈", {
-    rarity: "uncommon", spawn: spawn(["grove", "islet"], 2),
+    color: "#ff8438", rarity: "uncommon", spawn: spawn(["grove", "islet"], 2),
   }),
   honeycomb: find(labels("Honeycomb chunk", "Pedaço de favo de mel", "Trozo de panal", "Pezzo di favo"), "pantry", "🍯", {
     buyFrom: list("honeyStand"), sellTo: list("honeyStand"), favorites: list("foodie"),

@@ -1,5 +1,5 @@
 import { requestRegionMap } from "./region-map-request.js";
-import { validTreeFruit } from "./fruit-trees.js";
+import { validTreeFruit } from "./fruit-tree-config.js";
 import { mapAssetCategory } from "./map-asset-catalog.js";
 import { normalizePopulation, validPopulation } from "./population-authoring.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
