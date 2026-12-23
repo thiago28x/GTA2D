@@ -222,7 +222,7 @@ export function createGarageUI({
       if (!canvas.isConnected) return;
       preview=dealerPreview(canvas);
       preview.show(dealerChoice.modelId,dealerPaint);
-    }).catch(()=>{hint.textContent=t("3D preview unavailable");});
+    }).catch(()=>{if(canvas.isConnected){try{preview?.dispose();}catch{}preview=null;hint.textContent=t("3D preview unavailable");}});
 
     const balance=getMoney?.();
     const options=el("div","sales-list");
@@ -256,7 +256,8 @@ export function createGarageUI({
         swatch.onclick=()=>choose(item,hex);
         palette.append(swatch);
       }
-      preview?.show(item.modelId,color);
+      try{preview?.show(item.modelId,color);}
+      catch{try{preview?.dispose();}catch{}preview=null;hint.textContent=t("3D preview unavailable");}
     }
     for(const item of state.catalog){
       const row=el("button","sales-car");
