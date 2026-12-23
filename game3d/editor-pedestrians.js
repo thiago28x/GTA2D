@@ -5,11 +5,12 @@ import { VEHICLE_STATE } from "../shared/protocol.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { pedestrianSettings } from "../shared/pedestrian-settings.js";
 import { bindPopulationNumber, populationSettingEdit } from "./editor-population-setting.js";
+import { EditorPopulationModels } from "./editor-population-models.js";
 import { createPopulationFields } from "./editor-population-panel.js";
 
 const el = id => document.getElementById(id);
 
-// Run the room's pedestrian simulation with inexpensive markers visible at island scale.
+// Display the real population, with optional movement, routes and island-scale markers.
 export class EditorPedestrians {
   constructor(scene, readMap, save, redraw, readSettings=readMap) {
     this.scene = scene;
@@ -18,14 +19,16 @@ export class EditorPedestrians {
     this.populationFields=createPopulationFields("ped",pedestrianSettings);
     this.previewPaused=false;this.panelFrame=0;
     this.active = false; this.running=false;
+    this.models=new EditorPopulationModels(scene,redraw);
     el("pedRun").onclick=()=>{
       this.running=!this.running;
-      el("pedRun").textContent=this.running?"Stop preview":"Run preview";
-      this.invalidate();this.syncPanel();redraw();
+      el("pedRun").textContent=this.running?"Pause movement":"Play movement";
+      this.syncPanel();redraw();
     };
     el("pedTime").onchange=()=>{this.invalidate();redraw();};
     el("pedRoad").onchange = () => this.highlight();
-    el("pedLines").onchange = () => { if (this.lines) this.lines.visible = el("pedLines").checked; };
+    el("pedLines").onchange = () => { if (this.lines) this.lines.visible = el("pedLines").checked; redraw(); };
+    el("pedDots").onchange=()=>{if(this.dots)this.dots.visible=el("pedDots").checked;el("pedDotLegend").hidden=!el("pedDots").checked;redraw();};
     el("pedRestart").onclick = () => {this.invalidate();redraw();};
     for (const id of ["pedSpacing", "pedLimit", "pedWeight"]) {
       const input = el(id);
@@ -43,15 +46,15 @@ export class EditorPedestrians {
     }
   }
 
-  get wantsFrame(){return this.active&&this.running&&(!this.manager||Number(el("pedSpeed").value)>0);}
+  get wantsFrame(){return this.active&&(!this.manager||this.running&&Number(el("pedSpeed").value)>0);}
 
   setActive(active){
     this.active=active;
     el("pedPanel").hidden=!active;
     el("btnPeds").classList.toggle("active",active);
     el("btnPeds").setAttribute("aria-pressed",String(active));
-    if(!active){this.running=false;el("pedRun").textContent="Run preview";this.invalidate();}
-    else this.syncPanel();
+    if(!active){this.running=false;el("pedRun").textContent="Play movement";this.invalidate();this.models.hide();}
+    else {this.models.group.visible=true;this.syncPanel();}
   }
 
   invalidate() {
@@ -80,7 +83,8 @@ export class EditorPedestrians {
     const state=this.populationFields.sync(this.readSettings());
     if(!this.manager||this.previewPaused){
       this.populationFields.authoringHint(state,this.previewPaused);
-      if(!this.running)el("pedStats").textContent="Preview stopped";
+      if(!this.manager)el("pedStats").textContent="Preparing population…";
+      else el("pedStats").textContent=this.previewStats;
     }
     else {
       el("pedStats").textContent=this.previewStats;
@@ -90,6 +94,7 @@ export class EditorPedestrians {
 
   start() {
     const map = this.map = this.readMap();
+    this.models.setMap(map);
     const { colliders } = buildIslandStaticLayout({ map });
     const manager = this.manager = new NpcManager({ map, colliders });
     const people = manager.spawnDefaultPopulation({ drivers: 0 });
@@ -127,6 +132,7 @@ export class EditorPedestrians {
     points.setAttribute("color",new THREE.BufferAttribute(new Float32Array(capacity*3),3));
     this.dots = new THREE.Points(points, new THREE.PointsMaterial({ ...overlay, vertexColors:true, size: 3, sizeAttenuation: false }));
     this.dots.frustumCulled = false;
+    this.dots.visible = el("pedDots").checked;
     this.dots.renderOrder = 101;
     this.scene.add(this.lines, this.dots);
     this.updateMarkers();
@@ -134,7 +140,7 @@ export class EditorPedestrians {
   }
 
   highlight() {
-    if(!this.manager||this.previewPaused){this.populationFields.authoringHint(this.populationFields.sync(this.readSettings()),this.previewPaused);return;}
+    if(!this.manager||this.previewPaused){this.populationFields.authoringHint(this.populationFields.sync(this.readSettings()),this.previewPaused);if(this.manager)el("pedStats").textContent=this.previewStats;return;}
     const id = el("pedRoad").value;
     const settings = pedestrianSettings(this.map.pedestrians, this.map.roads.paths);
     const colors = this.lines.geometry.attributes.color;
@@ -155,19 +161,19 @@ export class EditorPedestrians {
   }
 
   update(dt, fleet) {
-    if (!this.active || !this.running) return;
+    if (!this.active) return;
     if (!this.manager) this.start();
-    const speed = Number(el("pedSpeed").value);
+    const speed = this.running&&!this.previewPaused?Number(el("pedSpeed").value):0;
     // Editor cars are raw traffic data, without the room's vehicle state wrapper.
     const trafficVehicles = fleet?.map(({ id, x, z, speed, heading }) =>
       ({ id, x, z, speed, heading, state: VEHICLE_STATE.TRAFFIC })) ?? [];
     const options = { trafficVehicles };
-    for (let i = 0; i < speed; i++) this.manager.update(dt, options);
-    this.updateMarkers();
+    if(speed>0){for (let i = 0; i < speed; i++) this.manager.update(dt, options);this.updateMarkers();}
   }
 
   updateMarkers(){
     const manager=this.manager,actors=[...manager.npcs,...manager.wildlife];
+    this.models.sync(actors);
     const g=this.dots.geometry;
     if(g.attributes.position.count<actors.length){
       g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(actors.length*3),3));
