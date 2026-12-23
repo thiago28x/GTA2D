@@ -1,3 +1,4 @@
+import { economyReceiptDetails } from "../shared/economy-receipt-details.js";
 import { memoryVehicleMethods } from "../shared/memory-vehicles.js";
 import { recordEconomyStats } from "../shared/player-stats.js";
 import { sessionHousing } from "../shared/session-housing.js";
@@ -31,17 +32,26 @@ export function soloEconomy(startingMoney = 500) {
       flags.add(key);ledger.add(receipt);money+=amount;
       return{ok:true,alreadySet:false,money,amount};
     },
-    async applyEconomyTx({idempotencyKey,deltaMoney=0,itemId,deltaQty=0,maxQty=Infinity,reason="tx"}) {
-      if (ledger.has(idempotencyKey)) return {ok:true,idempotentReplay:true,money};
+    async applyEconomyTx({playerId="solo",idempotencyKey,deltaMoney=0,itemId=null,deltaQty=0,maxQty=Infinity,reason="tx",meta={},includeReceipt=false}) {
+      if (ledger.has(idempotencyKey)) {
+        const existing=this.ledger.get(idempotencyKey);
+        if(existing && (existing.playerId!==playerId || (existing.reason!=="tx"&&existing.reason!==reason) || existing.itemId!==itemId))
+          return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
+        return {ok:true,idempotentReplay:true,money,...(includeReceipt&&existing?{details:economyReceiptDetails(existing.deltaMoney,existing.meta)}:{})};
+      }
       if (money+deltaMoney<0) return {ok:false,error:"INSUFFICIENT_FUNDS"};
       const quantity = (inventory.get(itemId) || 0) + deltaQty;
       if (quantity>maxQty) return {ok:false,error:"ALREADY_OWNED"};
       if (quantity<0) return {ok:false,error:"INSUFFICIENT_ITEMS"};
       if (itemId) inventory.set(itemId,quantity);
-      if (idempotencyKey) ledger.add(idempotencyKey);
+      if (idempotencyKey) {
+        ledger.add(idempotencyKey);
+        this.ledger.set(idempotencyKey,{playerId,reason,itemId,deltaMoney,deltaQty,meta:structuredClone(meta)});
+      }
       money += deltaMoney;
       recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0});
-      return {ok:true,idempotentReplay:false,money,...(reason==="pay_n_spray"?{statsCommitted:true}:{})};
+      return {ok:true,idempotentReplay:false,money,...(reason==="pay_n_spray"?{statsCommitted:true}:{}),
+        ...(includeReceipt?{details:economyReceiptDetails(deltaMoney,meta)}:{})};
     },
   };
   store._initVehicles();
