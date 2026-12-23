@@ -42,3 +42,42 @@ test("simultaneous schema initialization, replay-safe analytics and atomic play 
     expect(persisted.total_play_seconds).toBe(account.total_play_seconds);
   }finally{await Promise.allSettled([a.close(),b.close()]);await pg.stop();}
 },30000);
+
+for(const postgres of [false,true])test("retention numerator excludes immature cohorts and attribution separators do not merge groups "+(postgres?"Postgres":"Memory"),async()=>{
+  const pg=postgres?await startDisposablePostgres():null;
+  const store=createStore({databaseUrl:pg?.databaseUrl??""});
+  const today=new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
+  const stamp=days=>new Date(Date.parse(today+"T12:00:00Z")-days*86400_000).toISOString();
+  try{
+    await store.init();
+    expect(store.mode).toBe(postgres?"postgres":"memory");
+    const fixtures=[
+      {id:"recent",age:7,visits:[{days:1},{days:0}],source:"recent",campaign:""},
+      {id:"retained",age:9,visits:[{days:8,duration:60},{days:2,duration:90}],source:"old",campaign:""},
+      {id:"not-retained",age:10,visits:[{days:3,impersonation:true}],source:"old",campaign:""},
+      {id:"pipe-a",age:9,visits:[],source:"a|b",campaign:"c"},
+      {id:"pipe-b",age:9,visits:[],source:"a",campaign:"b|c"},
+    ];
+    for(const f of fixtures){
+      const result=await store.createAccount({id:f.id,username:f.id,email:f.id+"@fixture.test",emailNorm:f.id+"@fixture.test",
+        passwordHash:"fixture-no-login",avatar:null,playerMesh:"beach_surfer",
+        attribution:{utmSource:f.source,utmCampaign:f.campaign||null}});
+      expect(result.ok).toBe(true);
+      if(postgres)await store.sql`UPDATE players SET created_at=${stamp(f.age)}::timestamptz WHERE id=${f.id}`;
+      else store.players.get(f.id).createdAt=stamp(f.age);
+      for(const visit of f.visits){
+        if(postgres)await store.sql`INSERT INTO play_sessions(player_id,started_at,duration_seconds,is_impersonation)
+          VALUES(${f.id},${stamp(visit.days)}::timestamptz,${visit.duration??null},${!!visit.impersonation})`;
+        else {
+          const id=crypto.randomUUID();store.playSessions.set(id,{id,playerId:f.id,startedAt:stamp(visit.days),
+            durationSeconds:visit.duration??null,isImpersonation:!!visit.impersonation});
+        }
+      }
+    }
+    const summary=await store.getAnalyticsSummary({days:30});
+    expect(summary.totals).toMatchObject({signups:5,d1Eligible:5,d1:1,d7Eligible:4,d7:1,sessions:2,sessionSeconds:150});
+    expect(summary.rows.find(r=>r.utmSource==="recent")).toMatchObject({d7Eligible:0,d7:0});
+    expect(summary.rows.find(r=>r.utmSource==="a|b"&&r.utmCampaign==="c")).toMatchObject({signups:1});
+    expect(summary.rows.find(r=>r.utmSource==="a"&&r.utmCampaign==="b|c")).toMatchObject({signups:1});
+  }finally{await store.close();await pg?.stop();}
+},30000);

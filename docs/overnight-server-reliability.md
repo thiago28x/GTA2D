@@ -121,3 +121,13 @@ Review base: `cfb55e7e5fbfcbd7f36fa1f94acfd2368a22fce2` (isolated startup review
 **Measured:** Synthetic direct CPU aggregation+JSON probe, 12 rooms/100 reservations/200 viewers in four unlock groups, 9 alternating blocks of 100 broadcasts. Conservative per-viewer overview path median 2.223 ms→shared 0.076 ms (~97% reduction); metrics reads 200→1, equal encoded payload sizes (1,222,150 bytes across viewers). Actual network fan-out unchanged. No gameplay FPS or live server load claim.
 
 **Verification:** 16 targeted lobby/reconnect/security tests /156 assertions passed, including real two-account loopback disconnect/reattach, HTTP recovered queue/active ticket, cancellation after admission before consumption, malformed ID, expired detached queue, unaffected consumed ticket, strict friend queue and individualized story gate, existing capacity scaling/tests and session ban/logout. No browser, production or provider request.
+
+## Phase 11 — retention denominator and analytics query cost
+
+**Fixed, P2:** D7 numerator included returns on day 6–8 from immature cohorts that contributed no eligible denominator, allowing >100% retention. Both stores now gate numerator by the same maturity cutoff as denominator (D1 too). Memory cohort keys no longer collide when attribution fields contain delimiter characters; structured keys match PG grouping. Monotonic last-active timestamp prevents a delayed session start moving it backward.
+
+**Optimized:** Memory analytics builds one identity set and one session aggregate per relevant cohort account; no account-by-account scan over all sessions or repeat identity array construction. PostgreSQL combines D1/D7/session counts and duration into one lateral per-account session aggregate instead of three correlated probes. Existing meanings preserved: unfinished session starts can count retention; only known durations count played time.
+
+**Measured:** Synthetic MemoryStore 2,000 accounts/12,000 sessions, five alternating whole-summary calls, identical totals. Median 104.47→19.57 ms (~81% lower). No PostgreSQL wall-time claim; query structure consolidated.
+
+**Verification:** 7 focused analytics tests /65 assertions passed, including identical real disposable PG and memory cohorts (immature recent D7 not counted, mature D7 and D1, impersonation exclusion, delimiter-separated attribution), concurrent startup/session rollback tests and existing funnel/mission activation. No historical metric rewrite, browser or production database.
