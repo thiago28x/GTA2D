@@ -1387,6 +1387,8 @@ import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
 import { assetSearchTerms, assetPaletteEntries, assetPaletteMatches, createLazyAssetButtons } from "./game3d/editor-lazy-palette.js";
+import { createEditorProjectionFrame, sameProjectionValues } from "./game3d/editor-projection-state.js";
+import { createEditorToolbarLayout } from "./game3d/editor-toolbar-layout.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
 import { batchEditableModel } from "./game3d/static-batches.js";
 import { applyLandStroke } from "./game3d/land-brush.js";
@@ -3063,6 +3065,7 @@ function finishPropDrag(commit) {
   selectedProp = d.id;
   outlineProp(d.id);
   $("resetProp").hidden = false;
+  toolbarLayout.invalidate();
   positionBuildingTools();
 }
 
@@ -3094,6 +3097,7 @@ function showShopSignForm(open) {
   $("editShopSign").hidden = open;
   $("editShopSign").setAttribute("aria-expanded", String(open));
   $("shopSignText").setCustomValidity("");
+  toolbarLayout.invalidate();
   positionBuildingTools();
 }
 function syncShopSignControls(rec) {
@@ -3185,9 +3189,11 @@ function showBuildingMenu(open) {
   }));
   syncQuickInterior();
   syncShopSignControls(rec);
+  toolbarLayout.invalidate();
   positionBuildingTools();
 }
 function refreshBuildingTools(rec, parkingTarget) {
+  toolbarLayout.invalidate();
   if (rec !== toolBuilding) showBuildingMenu(false);
   toolBuilding = rec;
   $("editBuilding").hidden = !rec;
@@ -3223,44 +3229,68 @@ function refreshBuildingTools(rec, parkingTarget) {
 }
 
 const toolPoint = new THREE.Vector3();
+const toolbarProjectionFrame=createEditorProjectionFrame();
+const toolbarLayout=createEditorToolbarLayout({
+  canvas,palette:$("palette"),right:$("right"),topbar:$("topbar"),toolbar:toolsBar,menu:buildingMenu,
+  onResize:()=>{needsRender=true;}
+});
+let toolbarStamp=null,toolbarBox=null,toolbarBounds=null,toolbarBoundsEpoch=null;
+const setToolbarStyle=(node,property,value)=>{if(node.style[property]!==value)node.style[property]=value;};
+function hideBuildingTools(){
+  if(!toolsBar.hidden)toolsBar.hidden=true;
+  toolbarStamp=null;
+}
 function positionBuildingTools() {
-  if (modelScaleEdit) { toolsBar.hidden = true; return; }
-  const anchor = toolBuilding || selectedParkingTarget();
-  const helper = anchor && helpers.find(h => h.obj === anchor.obj);
-  if (!helper || editorMode !== "objects" || placing || quickParkingOwner || parkingMove?.isDragging || parkingMove?.isCarrying) { toolsBar.hidden = true; return; }
-  // Use the upper-left projected corner of the oriented roof bounds.
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  let x, y, score = Infinity;
-  for (const a of [-1, 1]) for (const b of [-1, 1]) {
-    const p = toolPoint.set(a, 1, b).applyMatrix4(helper.box.matrix).project(view.camera);
-    const px = (1 + p.x) * w / 2, py = (1 - p.y) * h / 2;
-    left = Math.min(left, px); right = Math.max(right, px);
-    top = Math.min(top, py); bottom = Math.max(bottom, py);
-    if (px + py < score) { x = px; y = py; score = px + py; }
+  if(modelScaleEdit){hideBuildingTools();return;}
+  const anchor=toolBuilding||selectedParkingTarget();
+  const helper=anchor&&helpers.find(h=>h.obj===anchor.obj);
+  if(!helper||editorMode!=="objects"||placing||quickParkingOwner||parkingMove?.isDragging||parkingMove?.isCarrying){hideBuildingTools();return;}
+  const {width:w,height:h,minX,maxX,minY}=toolbarLayout.viewport();
+  const epoch=toolbarProjectionFrame.update(view.camera,w,h);
+  const menuOpen=!buildingMenu.hidden,pier=isPierParkingTarget(anchor);
+  const matrix=helper.box.matrix.elements;
+  const changed=toolbarBoundsEpoch!==epoch||!sameProjectionValues(toolbarBox,matrix);
+  const stamp=[epoch,toolbarLayout.revision,anchor.id,menuOpen,pier];
+  if(!changed&&sameProjectionValues(toolbarStamp,stamp))return;
+  toolbarStamp=stamp;
+  if(changed){
+    toolbarBoundsEpoch=epoch;toolbarBox=Array.from(matrix);
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    let x,y,score=Infinity;
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const p=toolPoint.set(a,1,b).applyMatrix4(helper.box.matrix).project(view.camera);
+      const px=(1+p.x)*w/2,py=(1-p.y)*h/2;
+      left=Math.min(left,px);right=Math.max(right,px);
+      top=Math.min(top,py);bottom=Math.max(bottom,py);
+      if(px+py<score){x=px;y=py;score=px+py;}
+    }
+    toolbarBounds={left,top,right,bottom,x,y};
   }
-  toolsBar.hidden = right < 0 || bottom < 0 || left > w || top > h;
-  if (toolsBar.hidden) return;
-  const minX = $("palette").offsetWidth + 6, maxX = w - $("right").offsetWidth - 6;
-  const minY = $("topbar").getBoundingClientRect().bottom + 5;
-  x = Math.max(minX, Math.min(maxX - toolsBar.offsetWidth, x + Math.min(42, (right - left) * .06)));
-  y = Math.max(minY, Math.min(h - 48, (isPierParkingTarget(anchor) ? top - 28 : y) - 42));
-  toolsBar.style.left = Math.round(x) + "px";
-  toolsBar.style.top = Math.round(y) + "px";
-  if (!buildingMenu.hidden) {
+  const {left,top,right,bottom}=toolbarBounds;
+  let {x,y}=toolbarBounds;
+  const hidden=right<0||bottom<0||left>w||top>h;
+  const wasHidden=toolsBar.hidden;
+  if(wasHidden!==hidden)toolsBar.hidden=hidden;
+  if(hidden)return;
+  x=Math.max(minX,Math.min(maxX-toolbarLayout.toolbarWidth(wasHidden),x+Math.min(42,(right-left)*.06)));
+  y=Math.max(minY,Math.min(h-48,(pier?top-28:y)-42));
+  setToolbarStyle(toolsBar,"left",Math.round(x)+"px");
+  setToolbarStyle(toolsBar,"top",Math.round(y)+"px");
+  if(menuOpen){
     // Prefer the open side of the lot. At close zoom use the side rail.
-    const spaceLeft = left - 18, spaceRight = w - right - 18;
-    const fitsLeft = spaceLeft >= 258, fitsRight = spaceRight >= 258;
-    const onRight = fitsLeft && fitsRight ? maxX - right >= left - minX : spaceRight >= spaceLeft;
-    const menuW = Math.max(174, Math.min(258, Math.floor(onRight ? spaceRight : spaceLeft)));
-    buildingMenu.style.width = menuW + "px";
-    $("buildingOptions").style.gridTemplateColumns = menuW < 245 ? "1fr" : "1fr 1fr";
-    const beside = onRight ? right + 12 : left - menuW - 12;
-    const menuX = Math.max(6, Math.min(w - menuW - 6, beside));
-    buildingMenu.style.left = Math.round(menuX - x) + "px";
-    buildingMenu.style.maxHeight = Math.max(100, h - minY - 12) + "px";
-    const menuY = Math.max(minY, Math.min(top, h - buildingMenu.offsetHeight - 10));
-    buildingMenu.style.top = Math.round(menuY - y) + "px";
+    const spaceLeft=left-18,spaceRight=w-right-18;
+    const fitsLeft=spaceLeft>=258,fitsRight=spaceRight>=258;
+    const onRight=fitsLeft&&fitsRight?maxX-right>=left-minX:spaceRight>=spaceLeft;
+    const menuW=Math.max(174,Math.min(258,Math.floor(onRight?spaceRight:spaceLeft)));
+    setToolbarStyle(buildingMenu,"width",menuW+"px");
+    setToolbarStyle($("buildingOptions"),"gridTemplateColumns",menuW<245?"1fr":"1fr 1fr");
+    const beside=onRight?right+12:left-menuW-12;
+    const menuX=Math.max(6,Math.min(w-menuW-6,beside));
+    setToolbarStyle(buildingMenu,"left",Math.round(menuX-x)+"px");
+    const maxH=Math.max(100,h-minY-12);
+    setToolbarStyle(buildingMenu,"maxHeight",maxH+"px");
+    const menuY=Math.max(minY,Math.min(top,h-toolbarLayout.menuHeight(menuW,maxH)-10));
+    setToolbarStyle(buildingMenu,"top",Math.round(menuY-y)+"px");
   }
 }
 
