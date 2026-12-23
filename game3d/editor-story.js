@@ -9,6 +9,7 @@ import { getHarborAsset } from "../shared/rust-harbor.js";
 import { canGarageStoreKind } from "../shared/vehicle-ownership.js";
 import { surfaceHeight } from "../shared/island-math.js";
 import { storyBuildingIssue } from "./editor-story-issues.js";
+import { createEditorProjectionFrame, positionProjectionChanged, sameProjectionValues, cachedGroundHeight } from "./editor-projection-state.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // Light backgrounds keep the small dark lettering legible against the map.
@@ -161,6 +162,8 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   const choices = new Map();
   let selectedMission = null, router = null, route = null, sceneError;
   const aim = new THREE.Vector3();
+  const projectionFrame=createEditorProjectionFrame();
+  let routeProjectionStamp=null;
 
   function cancelPlacement() {
     const pending = clickPlace || !!drag;
@@ -340,7 +343,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       label.style.backgroundColor = color;
       label.style.borderColor = border;
       labels.append(label);
-      buildingLabels.push({ rec, label, filter });
+      buildingLabels.push({ rec, label, filter, projection:{} });
     }
 
     renderMissions();
@@ -355,7 +358,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     label.setAttribute("aria-label", label.title);
     if (stops) label.append(element("span", "story-stop-name", stops[0].name));
     pins.append(label);
-    const marker = { id, label, stops };
+    const marker = { id, label, stops, ground:{} };
     pinLabels.push(marker);
     bindPin(marker);
   }
@@ -512,28 +515,38 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   }
 
   function positionLabel(label, pos, visible) {
-    label.hidden = !visible;
-    if (visible) label.style.transform = "translate(" + Math.round(pos.x) + "px," + Math.round(pos.y) + "px)";
+    if(label.hidden===visible)label.hidden=!visible;
+    if(visible){
+      const transform="translate("+Math.round(pos.x)+"px,"+Math.round(pos.y)+"px)";
+      if(label.style.transform!==transform)label.style.transform=transform;
+    }
   }
 
-  function drawRoute(camera, rect) {
+  function drawRoute(camera, rect, rightEdge, epoch) {
+    const stamp=[epoch,rightEdge,route,pinLabels,selected,raw,drag?.id,draft?.x,draft?.z];
+    if(sameProjectionValues(routeProjectionStamp,stamp))return;
+    routeProjectionStamp=stamp;
     route?.lines.forEach((leg, i) => {
       const points = leg.map(([x, y, z]) => project(x, y, z, camera, rect));
       const valid = points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y));
-      svg.children[i].setAttribute("points", valid ? points.map(p => Math.round(p.x) + "," + Math.round(p.y)).join(" ") : "");
+      const value=valid?points.map(p=>Math.round(p.x)+","+Math.round(p.y)).join(" "):"";
+      const line=svg.children[i];
+      if(line&&line.getAttribute("points")!==value)line.setAttribute("points",value);
     });
     const occupied = [];
-    const rightEdge = panel.getBoundingClientRect().left - 12;
-    for (const { id, label, stops } of pinLabels) {
+    for (const { id, label, stops, ground } of pinLabels) {
       const p = pinPoint(id);
-      const xy = project(p.x, surfaceHeight(p.x, p.z, raw) + .15, p.z, camera, rect);
+      if(!p){if(!label.hidden)label.hidden=true;continue;}
+      const y=cachedGroundHeight(ground,raw,p.x,p.z,surfaceHeight);
+      const xy = project(p.x, y + .15, p.z, camera, rect);
       label.classList.toggle("selected", stops ? stops.some(s => s.pin === selected) : id === selected);
       if (stops && xy.visible) {
         const name = label.firstElementChild;
         const overlap = occupied.some(pos => Math.abs(pos.x - xy.x) < 165 && Math.abs(pos.y - xy.y) < 45);
         name.classList.toggle("below", overlap);
         const shift = Math.max(85 - xy.x, Math.min(0, rightEdge - 85 - xy.x));
-        name.style.left = "calc(50% + " + Math.round(shift) + "px)";
+        const left="calc(50% + "+Math.round(shift)+"px)";
+        if(name.style.left!==left)name.style.left=left;
         occupied.push(xy);
       }
       positionLabel(label, xy, xy.visible);
@@ -564,17 +577,21 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     },
     update(camera) {
       if (!active) return;
-      const rect = canvas.getBoundingClientRect();
-      for (const { rec, label, filter } of buildingLabels) {
+      // Read layout dimensions before writing any overlay styles.
+      const rect=canvas.getBoundingClientRect(),rightEdge=panel.getBoundingClientRect().left-12;
+      const epoch=projectionFrame.update(camera,rect.width,rect.height);
+      for (const { rec, label, filter, projection } of buildingLabels) {
         if ((selectedMission && !onRoute.checked) || !filters.get(filter).checked || rec.deleted) {
-          label.hidden = true;
+          if(!label.hidden)label.hidden=true;
+          projection.epoch=null;
           continue;
         }
         const { x, y, z } = rec.obj.position;
+        if(!positionProjectionChanged(projection,epoch,x,y,z))continue;
         const pos = project(x, y + 2.25, z, camera, rect);
         positionLabel(label, pos, pos.visible);
       }
-      drawRoute(camera, rect);
+      drawRoute(camera,rect,rightEdge,epoch);
       const lot = shownLot;
       const rec = lot && readBuilding(lot.id);
       const pos = rec?.obj.position;
