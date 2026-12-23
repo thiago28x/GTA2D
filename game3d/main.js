@@ -24,7 +24,7 @@ import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage, batchSmallGroundFoliage } from "./foliage-instances.js";
-import { createFruitTreeEffects } from "./fruit-tree-effects.js";
+import { createWorldFruitTrees } from "./world-fruit-trees.js";
 import { canShakeTree, FRUIT_TREE_EVENT } from "../shared/fruit-trees.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
@@ -478,7 +478,7 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
   spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
-const fruitTreeEffects = createFruitTreeEffects(renderer.scene, world, regionMap, (x,z)=>surfaceHeight(x,z,regionMap));
+const fruitTreeEffects = createWorldFruitTrees(renderer.scene, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isFruitRoot(entry.obj))
   .map(entry => ({ entry, obj: entry.obj }));
@@ -497,6 +497,7 @@ if (cityEnabled("cityGroundFoliage")) {
 }
 window.addEventListener("pagehide", event => {
   if (!event.persisted) {
+    fruitTreeEffects.dispose();
     for (const foliage of foliageBatches) foliage.dispose();
     disposeCityRenderBatches();
     renderControls.dispose();

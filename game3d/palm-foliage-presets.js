@@ -133,8 +133,9 @@ export function palmMeshData(id) {
     tube([add(root,[0,-.056,0]),add(root,[0,.13,0]),add(root,[0,.21,0])],[.105,.13,.065],5,[R[0],R[1],R[2]],.3);
     // Harvestable fruit is rendered separately by the fruit tree runtime.
   }
-  crown(stem());
-  return {variant,positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors),bounds:{min:lower,max:upper},triangles:positions.length/9};
+  const crownRoot = stem();
+  crown(crownRoot);
+  return {variant,crownRoot,positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors),bounds:{min:lower,max:upper},triangles:positions.length/9};
 }
 
 // Geometry and material are immutable/shared, just like the other foliage assets.
@@ -153,13 +154,13 @@ export function createPalmMesh(THREE,id="vk-coconut",heightScale=1,leanDir=0) {
     geometry.setAttribute("color",new THREE.BufferAttribute(data.colors,3));
     geometry.computeBoundingSphere();
     const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-    template={data:{variant:data.variant,triangles:data.triangles,bounds:data.bounds},geometry,material};
+    template={data:{variant:data.variant,triangles:data.triangles,bounds:data.bounds,crownRoot:data.crownRoot},geometry,material};
     templates.set(id,template);
   }
   const {data,geometry,material}=template;
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name=data.variant.name; mesh.scale.setScalar(heightScale); mesh.rotation.y=leanDir;
   mesh.castShadow=true; mesh.receiveShadow=true;
-  mesh.userData={palmVariant:data.variant.id,triangles:data.triangles,height:data.bounds.max[1]};
+  mesh.userData={palmVariant:data.variant.id,triangles:data.triangles,height:data.bounds.max[1],fruitAnchor:{center:[data.crownRoot[0],data.crownRoot[1]-.27,data.crownRoot[2]],radius:.33}};
   return mesh;
 }

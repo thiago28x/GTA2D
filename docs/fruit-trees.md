@@ -1,6 +1,20 @@
-# Fruit trees (first gameplay pass)
-- Select an authored leafy tree or palm in Map Editor (Objects or Foliage). In Selection > Tree fruit, choose Auto, None or the appropriate catalog fruit, then save. Palms support Fresh Coconut, leafy trees support the other five fruit IDs. Auto deterministically assigns roughly one in eight compatible trees without altering the map data.
-- In the game, look for small fruit clusters, approach the trunk, and use normal aim/melee with Fists (weapon wheel 1) or Baseball Bat (3). Only an actual valid melee hit accepted by the existing combat resolver shakes the tree. A fist releases up to two fruit, a bat up to three.
-- Six fruit per crop, with stock depletion and a 45-second refill from the first accepted hit. Online stock is shared by the room and reconnects obtain current crop state; offline uses the same local logic. Falling fruit bounce, settle and disappear after 22 seconds. These are visual drops only: no item pickup, player balance, inventory, trading, or actual Items Lab stock writes.
-- Only configured fruit-bearing roots are excluded from static foliage instancing for shake animation. Crop markers are instanced by fruit type, and animations/drops are bounded; inactive trees require no per-frame simulation.
-- The standalone /fruit-tree-test.html remains available for visual review.
+# Fruit trees
+
+## Play and author
+
+- In Map Editor, select one authored palm or leafy tree and choose **Tree fruit**: **Auto**, **None**, or a compatible catalog fruit. Auto gives roughly one in eight compatible trees a stable fruit type without writing an override. Palms grow Fresh Coconut; leafy trees support the other five fruits.
+- Use ordinary aim/melee with Fists or Baseball Bat. A valid fist hit releases up to two fruit; a bat releases up to three. Each tree has six fruit. Its crop refills 45 seconds after the first accepted hit. The room owns online stock; reconnects receive the current count. Solo uses the same rules.
+- `/fruit-tree-test.html` uses the same crop yields and visual code, with a manual refill and the existing quick-test controls. It does not save anything. Game drops are visual only: no inventory, pickup, money, or item trading. They disappear after 22 seconds.
+
+## Ownership and extension points
+
+| Module | Responsibility |
+| --- | --- |
+| `shared/collecting-items.js` | Stable item ID, localized names, item color, and compatible tree kind. This is also the Items Lab catalog. |
+| `shared/fruit-tree-config.js` | Asset eligibility, override validation, deterministic Auto assignment, and crop tuning. The editor and map schema use this same policy. |
+| `shared/fruit-trees.js` | Spatial melee targets and compact crop state. A hit returns a fruit ID, released count, remaining count and refill interval. There is no inventory or rendering dependency. |
+| `game3d/world-fruit-trees.js` | Resolves stable map IDs to actual foliage roots and keeps only those roots out of static batching. |
+| `game3d/fruit-tree-effects.js` | Presentation only: instanced attached fruit, canopy shake, leaves, bounce/settle, and disposal. Preview and game share this module. |
+| `game3d/editor-fruit-tree.js` | Selection controls and validated override editing; map records still own save/undo. |
+
+For another fruit, add the item by ID to the catalog with `subtype: "treeFruit"`, a `treeKind`, localized labels, and a color. A new eligible tree asset should declare its crown anchor in model-local coordinates, so rotation, scaling, and shake move its attached fruit correctly. Do not bake fruit into decorative geometry: only current crop stock should be visible. For future pickups, consume an authoritative released count and model an item grant separately; do not award anything from the renderer or from the preview.
