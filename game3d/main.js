@@ -12,6 +12,7 @@ import {
   distanceToPolygonEdges2D,
   getMainRoadZ,
   hasTerrainGrade,
+  isOnLandOrBridge,
   isPointInPolygon2D,
   surfaceHeight,
 } from "../shared/island-math.js";
@@ -86,7 +87,7 @@ import {
 } from "../shared/interiors.js";
 import { isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { createMinimapHud, isMinimapVisible } from "./minimap-hud.js";
-import { createMusicController } from "./music-controller.js";
+import { createMusicController, isWaterVehicleAfloat } from "./music-controller.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import {COMPANION_LOCATE_EVENT} from "../shared/companion-locator.js";
 import {COMPANION_LOCATE_COPY} from "./npc-ui-copy.js";
@@ -2692,12 +2693,24 @@ function resumeAudioForActiveTab() {
   if (audioCtx && audioCtx.state === "suspended") {
     audioCtx.resume()?.catch?.(() => {});
   }
-  music.resume(dayNight.worldTime, interiorState?.type);
+  music.resume(dayNight.worldTime, interiorState?.type, isNavigatingWater());
 }
 
 function syncAudioWithTabState() {
   if (isTabInactive()) pauseAudioForInactiveTab();
   else resumeAudioForActiveTab();
+}
+
+// Beach music stays latched once the player starts navigating on water,
+// until they leave the water/vehicle (so momentarily throttling down does
+// not cut the track back and forth).
+let waterMusicActive = false;
+function isNavigatingWater() {
+  if (interiorState) { waterMusicActive = false; return false; }
+  const vehicle = player.isInVehicle ? player.vehicle : null;
+  if (!isWaterVehicleAfloat(vehicle, regionMap)) { waterMusicActive = false; return false; }
+  if (Math.abs(vehicle.speed || 0) > 0.5) waterMusicActive = true;
+  return waterMusicActive;
 }
 
 const musicToggle = document.getElementById("musicToggle");
@@ -3642,7 +3655,7 @@ function updateSfx(dt, controls) {
 window.addEventListener("pointerdown", () => {
   if (!document.hidden) windowBlurred = false;
   ensureAudio();
-  music.unlock(dayNight.worldTime, interiorState?.type);
+  music.unlock(dayNight.worldTime, interiorState?.type, isNavigatingWater());
   resumeAudioForActiveTab();
 }, { passive: true });
 window.addEventListener("keydown", event => {
@@ -3678,7 +3691,7 @@ window.addEventListener("pageshow", () => {
   windowBlurred = !document.hasFocus();
   syncAudioWithTabState();
 });
-musicToggle?.addEventListener("click", () => music.setEnabled(!music.enabled, dayNight.worldTime, interiorState?.type));
+musicToggle?.addEventListener("click", () => music.setEnabled(!music.enabled, dayNight.worldTime, interiorState?.type, isNavigatingWater()));
 // All menus and buttons click: capture phase, so handlers that stop
 // propagation cannot silence them, and non-button controls (tabs, links,
 // toggles, tappable cards, sliders, selects) are covered too. Gameplay
@@ -5469,7 +5482,7 @@ function tick(now) {
     }
     renderer.hemiLight.intensity = roomAtmos.hemiIntensity;
   }
-  music.update(timeState.worldTime, interiorState?.type, now);
+  music.update(timeState.worldTime, interiorState?.type, now, isNavigatingWater());
   worldVehicles.updateCloseups(dt, player, activeVehicle,
     renderer.mode === "overview" || !graphicsQuality.profile.stockCloseups);
   harborAfterDark?.update(dt,timeState.worldTime,renderer.target);

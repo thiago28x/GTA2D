@@ -1,4 +1,19 @@
+import { isOnLandOrBridge } from "../shared/island-math.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+
 const MUSIC_TRACKS = {
+  beach: [
+    {
+      id: "beach-island-breezes",
+      title: "Island Breezes",
+      src: new URL("../assets/music/beach/Island Breezes.m4a", import.meta.url).href,
+    },
+    {
+      id: "beach-seaside-drift",
+      title: "Seaside Drift",
+      src: new URL("../assets/music/beach/Seaside Drift.m4a", import.meta.url).href,
+    },
+  ],
   saltyParrot: {
     id: "salty-parrot-neon-tropicana",
     title: "Neon Tropicana",
@@ -62,15 +77,26 @@ function outdoorPeriod(time) {
   return minutes >= 12 * 60 && minutes < 20 * 60 + 47 ? "day" : "night";
 }
 
+/**
+ * True while a water-capable vehicle is floating on the water surface
+ * (not parked on land/a pier, and not flying).
+ */
+export function isWaterVehicleAfloat(vehicle, map = null) {
+  return Boolean(vehicle && isWaterCapableVehicle(vehicle.spec)
+    && (vehicle.altitude || 0) <= 0.05
+    && (!vehicle.flightPhase || vehicle.flightPhase === "water")
+    && !isOnLandOrBridge(vehicle.x, vehicle.z, 0.8, map));
+}
+
 export function createMusicController({
   label, toggle, tracks = MUSIC_TRACKS, createAudio = () => new Audio(),
   inactive = () => document.hidden || !document.hasFocus(),
   translate = text => text, getStorage = () => localStorage,
   now = () => performance.now(), onError = error => console.warn("Could not play background music.", error),
 } = {}) {
-  const indexes = { morning: 0, day: 0, night: 0 }, heard = new Set();
+  const indexes = { morning: 0, day: 0, night: 0, beach: 0 }, heard = new Set();
   const reported = new Set();
-  let period = null;
+  let period = null, station = null;
   let decks, active = null, selected = null, pending = null, fade = null;
   let needsGesture = null;
   let enabled = true, unlocked = false, volume = DEFAULT_VOLUME;
@@ -79,11 +105,23 @@ export function createMusicController({
     if (Number.isFinite(saved)) volume = Math.max(0, Math.min(1, saved));
   } catch { /* Browser storage is optional. */ }
 
-  function select(time, interiorType) {
-    let track;
-    if (interiorType === "neonBar") track = tracks.rustyAnchor;
-    else if (interiorType === "tikiBar") track = tracks.saltyParrot;
-    else {
+  function select(time, interiorType, onWater = false) {
+    let track, nextStation;
+    if (interiorType === "neonBar") {
+      track = tracks.rustyAnchor;
+      nextStation = "neonBar";
+    } else if (interiorType === "tikiBar") {
+      track = tracks.saltyParrot;
+      nextStation = "tikiBar";
+    } else if (onWater) {
+      const choices = tracks.beach;
+      if (station !== "beach") {
+        if (heard.has("beach")) indexes.beach = (indexes.beach + 1) % choices.length;
+        heard.add("beach");
+      }
+      track = choices[indexes.beach];
+      nextStation = "beach";
+    } else {
       const nextPeriod = outdoorPeriod(time);
       const choices = tracks[nextPeriod];
       if (period !== nextPeriod) {
@@ -92,7 +130,9 @@ export function createMusicController({
         period = nextPeriod;
       }
       track = choices[indexes[nextPeriod]];
+      nextStation = `outdoor:${nextPeriod}`;
     }
+    station = nextStation;
     if (selected?.id === track.id) return false;
     selected = track;
     if (label && label.textContent !== track.title) label.textContent = track.title;
@@ -109,14 +149,14 @@ export function createMusicController({
     return decks;
   }
 
-  function endFade(reset = false) {
+  function endFade(reset = false, settleVolume = true) {
     if (!fade) return;
     fade.from.pause();
     if (reset) {
       try { fade.from.currentTime = 0; } catch { /* The media may already be closing. */ }
     }
     fade.from.volume = 0;
-    fade.to.volume = volume;
+    if (settleVolume) fade.to.volume = volume;
     fade = null;
   }
 
@@ -159,7 +199,7 @@ export function createMusicController({
     // Do not fade out the previous station while the new audio is still
     // loading or if entirely denied by the browser.
     if (attempt.crossfade && !attempt.outgoing.paused) {
-      fade = { from: attempt.outgoing, to: attempt.player, startedAt: now() };
+      fade = { from: attempt.outgoing, to: attempt.player, startedAt: now(), fromVolume: attempt.outgoing.volume };
     } else {
       if (attempt.outgoing) { attempt.outgoing.pause(); attempt.outgoing.volume = 0; }
       attempt.player.volume = volume;
@@ -173,13 +213,17 @@ export function createMusicController({
     if (needsGesture === track.id && !gesture) return;
     if (active?.track.id === track.id && !active.player.paused) return;
 
-    endFade();
+    // Keep the incoming deck at its current level when interrupting a fade,
+    // so switching stations mid-crossfade never jumps in volume.
+    endFade(false, false);
     const [a, b] = ensureDecks();
     const same = active?.track.id === track.id;
     const player = same ? active.player : active?.player === a ? b : a;
     const outgoing = same ? null : active?.player;
+    const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
     const exclusive = tracks.rustyAnchor.id;
-    const crossfade = Boolean(outgoing && !outgoing.paused && active?.track.id !== exclusive && track.id !== exclusive);
+    const crossfade = Boolean(outgoing && !outgoing.paused && (isBeach(active?.track.id) || isBeach(track.id)
+      || (active?.track.id !== exclusive && track.id !== exclusive)));
     if (!same) {
       player.pause();
       player.src = track.src;
@@ -198,7 +242,7 @@ export function createMusicController({
   function updateFade(timestamp) {
     if (!fade || inactive()) return;
     const portion = Math.max(0, Math.min(1, (timestamp - fade.startedAt) / CROSSFADE_MS));
-    fade.from.volume = volume * (1 - portion);
+    fade.from.volume = (fade.fromVolume ?? volume) * (1 - portion);
     fade.to.volume = volume * portion;
     if (portion === 1) endFade(true);
   }
@@ -214,29 +258,29 @@ export function createMusicController({
   return {
     get enabled() { return enabled; },
     get volume() { return volume; },
-    update(time, interiorType, timestamp = now()) {
+    update(time, interiorType, timestamp = now(), onWater = false) {
       if (pending && timestamp - pending.requestedAt >= PLAY_DEADLINE_MS) {
         settle(pending, new Error("Music did not start in time."));
       }
-      if (select(time, interiorType)) start();
+      if (select(time, interiorType, onWater)) start();
       updateFade(timestamp);
     },
-    unlock(time, interiorType) {
+    unlock(time, interiorType, onWater = false) {
       unlocked = true;
-      select(time, interiorType);
+      select(time, interiorType, onWater);
       start(true);
     },
     pause,
-    resume(time, interiorType) {
-      select(time, interiorType);
+    resume(time, interiorType, onWater = false) {
+      select(time, interiorType, onWater);
       start();
     },
-    setEnabled(value, time, interiorType) {
+    setEnabled(value, time, interiorType, onWater = false) {
       if (enabled === Boolean(value)) return;
       enabled = Boolean(value);
       updateToggle();
       if (!enabled) pause();
-      else { select(time, interiorType); start(true); }
+      else { select(time, interiorType, onWater); start(true); }
     },
     setVolume(value) {
       if (!Number.isFinite(value)) return;

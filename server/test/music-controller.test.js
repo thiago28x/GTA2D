@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createMusicController } from "../../game3d/music-controller.js";
+import { createMusicController, isWaterVehicleAfloat } from "../../game3d/music-controller.js";
 
 class MediaFixture {
   paused = true;
@@ -19,6 +19,7 @@ class MediaFixture {
 
 const track = name => ({ id: name, title: name, src: `about:blank#${name}` });
 const tracks = { morning: [track("morning")], day: [track("day")], night: [track("night")],
+  beach: [track("Island Breezes"), track("Seaside Drift")],
   rustyAnchor: track("rusty"), saltyParrot: track("salty") };
 
 function setup(overrides = {}) {
@@ -130,4 +131,96 @@ test("Rusty Anchor stays exclusive; inactive tabs and disabled music release pen
   expect(b.volume).toBe(0.2);
   f.music.update(0.55);
   expect(b.paused).toBe(true); // Exiting Rusty is also exclusive.
+});
+
+test("water navigation alternates both beach tracks and crossfades to and from the previous song", async () => {
+  const f = setup();
+  const { music } = f;
+  music.unlock(0.55);
+  const [a, b] = f.decks;
+  a.calls[0].allow();
+  await Promise.resolve();
+  expect(f.caption.value).toBe("day");
+
+  // Entering water crossfades from the outdoor song.
+  music.update(0.55, undefined, undefined, true);
+  expect(f.caption.value).toBe("Island Breezes");
+  expect(b.calls).toHaveLength(1);
+  expect(a.paused).toBe(false);
+  b.calls[0].allow();
+  await Promise.resolve();
+  f.time(1500);
+  music.update(0.55, undefined, 1500, true);
+  expect(a.volume).toBeCloseTo(0.175);
+  expect(b.volume).toBeCloseTo(0.175);
+  f.time(3000);
+  music.update(0.55, undefined, 3000, true);
+  expect(a.paused).toBe(true);
+  expect(b.volume).toBe(0.35);
+
+  // Leaving water crossfades back to the previous outdoor song.
+  music.update(0.55, undefined, 3000, false);
+  expect(f.caption.value).toBe("day");
+  expect(b.paused).toBe(false);
+  a.calls[1].allow();
+  await Promise.resolve();
+  f.time(4500);
+  music.update(0.55, undefined, 4500, false);
+  expect(b.volume).toBeCloseTo(0.175);
+  expect(a.volume).toBeCloseTo(0.175);
+  f.time(6000);
+  music.update(0.55, undefined, 6000, false);
+  expect(b.paused).toBe(true);
+  expect(a.volume).toBe(0.35);
+
+  // The next water trip plays the second beach track.
+  music.update(0.55, undefined, 6000, true);
+  expect(f.caption.value).toBe("Seaside Drift");
+  b.calls[1].allow();
+  await Promise.resolve();
+  f.time(7500);
+  music.update(0.55, undefined, 7500, true);
+  expect(a.volume).toBeCloseTo(0.175);
+  expect(b.volume).toBeCloseTo(0.175);
+});
+
+test("beach music crossfades even through the exclusive Rusty Anchor interior", async () => {
+  const f = setup();
+  f.music.unlock(0.55, undefined, true);
+  const [a, b] = f.decks;
+  a.calls[0].allow();
+  await Promise.resolve();
+  expect(f.caption.value).toBe("Island Breezes");
+
+  f.music.update(0.55, "neonBar", 0, true);
+  expect(a.paused).toBe(false);
+  b.calls[0].allow();
+  await Promise.resolve();
+  f.time(1500);
+  f.music.update(0.55, "neonBar", 1500, true);
+  expect(a.volume).toBeCloseTo(0.175);
+  expect(b.volume).toBeCloseTo(0.175);
+  f.time(3000);
+  f.music.update(0.55, "neonBar", 3000, true);
+  expect(a.paused).toBe(true);
+
+  f.music.update(0.55, undefined, 3000, true);
+  expect(f.caption.value).toBe("Seaside Drift");
+  expect(b.paused).toBe(false);
+  a.calls[1].allow();
+  await Promise.resolve();
+  f.time(4500);
+  f.music.update(0.55, undefined, 4500, true);
+  expect(b.volume).toBeCloseTo(0.175);
+  expect(a.volume).toBeCloseTo(0.175);
+});
+
+test("water vehicle predicate requires a water-capable vehicle afloat on the surface", () => {
+  expect(isWaterVehicleAfloat({ spec: { category: "watercraft" }, x: 0, z: 500 })).toBe(true);
+  expect(isWaterVehicleAfloat({ spec: { category: "watercraft" }, x: 0, z: 0 })).toBe(false);
+  expect(isWaterVehicleAfloat({ spec: { category: "car" }, x: 0, z: 500 })).toBe(false);
+  expect(isWaterVehicleAfloat({ spec: { id: "seaplane", flight: "water" }, x: 0, z: 500,
+    altitude: 10.5, flightPhase: "cruise" })).toBe(false);
+  expect(isWaterVehicleAfloat({ spec: { id: "seaplane", flight: "water" }, x: 0, z: 500,
+    altitude: 0, flightPhase: "water" })).toBe(true);
 });
