@@ -57,6 +57,7 @@ export const ENTRY_COPY = {
     "shirtless": ["Shirtless", "Sem camisa", "Sin camiseta", "A torso nudo"]
   },
   "payments": {
+    "showroom": ["Showroom", "Vitrine", "Exposición", "Showroom"],
     "doc": ["Heat payments – Turbo Vice", "Pagamentos de Heat – Turbo Vice", "Pagos de Heat – Turbo Vice", "Pagamenti Heat – Turbo Vice"],
     "backLobby": ["Back to lobby", "Voltar ao lobby", "Volver a la sala", "Torna alla lobby"],
     "checking": ["Checking payments.", "Consultando pagamentos.", "Consultando los pagos.", "Controllo dei pagamenti."],
@@ -97,6 +98,7 @@ export const ENTRY_COPY = {
     "retry": ["Try again", "Tentar de novo", "Volver a intentar", "Riprova"]
   },
   "lobby": {
+    "showroom": ["Showroom", "Vitrine", "Exposición", "Showroom"],
     "payments": ["Payments", "Pagamentos", "Pagos", "Pagamenti"],
     "friends": ["Friends", "Amigos", "Amigos", "Amici"],
     "together": ["Play Together", "Jogue com amigos", "Juega con amigos", "Gioca insieme"],

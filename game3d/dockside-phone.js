@@ -22,6 +22,7 @@ export async function loadDocksideProfile({ fresh = false } = {}) {
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
   "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],
+  "Showroom": ["Vitrine", "Exposición", "Showroom"],
   "Homes": ["Imóveis", "Viviendas", "Case"],
   "REAL ESTATE": ["IMÓVEIS À VENDA", "VIVIENDAS EN VENTA", "CASE IN VENDITA"],
   "Taxi Jobs": ["Corridas de Táxi", "Viajes en taxi", "Corse in taxi"],
@@ -76,6 +77,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     missions: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V4h6v2m-6 6h6m-6 4h4"/>',
     arrow: '<path d="m9 6 6 6-6 6"/>',
     close: '<path d="m7 7 10 10M17 7 7 17"/>',
+    showroom: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V5h8v3M3 12h18M11 12v3h2v-3"/>',
     home: '<path d="m3 11 9-7 9 7M5.5 9v11h13V9M10 20v-6h4v6"/>',
     search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/>',
     heart: '<path d="M12 20 4.7 13a4.5 4.5 0 0 1 6.4-6.4l.9.9.9-.9a4.5 4.5 0 0 1 6.4 6.4Z"/>',
@@ -116,7 +118,14 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   taxiTab.hidden = true;
   const homesTab = button("", ui("Homes"));
   homesTab.prepend(icon("home"));
-  tabs.append(inboxTab, missionsTab, taxiTab, homesTab);
+  const showroomTab = button("dockside-showroom-link", ui("Showroom"));
+  showroomTab.prepend(icon("showroom"));
+  showroomTab.onclick = () => {
+    const url = new URL("/showroom.html", location.origin);
+    url.searchParams.set("lang", locale);
+    gamePage().open(url.href, "_blank", "noopener,noreferrer");
+  };
+  tabs.append(inboxTab, missionsTab, taxiTab, homesTab, showroomTab);
   let realEstate;
   const mobilePhone = document.getElementById("mobilePhone");
   if (mobilePhone) {
@@ -137,6 +146,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     missionsTab.lastChild.textContent = ui("Missions");
     taxiTab.textContent = ui("Taxi Jobs");
     homesTab.lastChild.textContent = ui("Homes");
+    showroomTab.lastChild.textContent = ui("Showroom");
     if (mobilePhone) {
       mobilePhone.textContent = ui("Phone");
       mobilePhone.setAttribute("aria-label", ui("Phone"));

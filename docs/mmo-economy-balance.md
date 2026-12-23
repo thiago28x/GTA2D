@@ -58,3 +58,11 @@ The dashboard flags sink coverage below 50% after at least 10 ledger-active acco
 4. No automatic production rollout. Dev balance changes require playtesting; live HEAT-funded deeds remain disabled pending production refund/dispute and garage-recovery policy.
 
 See [housing ownership plan](housing-ownership-plan.md), [initial economy audit](economy-balance-audit.md), and [economy roadmap](mmo-economy-and-online-features-plan.md).
+
+## Public showroom
+
+`showroom.html` is accessible from the landing page, lobby and in-game phone. It has no login wall for browsing. The public read-only `GET /api/shop/showroom` projects the active Vice Key property placements, actual dealer stock, HEAT cosmetics and pack prices from their existing authoritative sources; it neither reads a player's account nor creates a payment. Future models must be clearly marked as showcase-only (not a purchase offer). The player's game cash and real USD are not interchangeable.
+
+The wallet and login reward use the existing authenticated `/api/shop/wallet`; the pack purchase calls the existing `/api/shop/checkout` only after the player confirms the exact pack and account. Checkout still requires a supported, configured Stripe provider and the existing receipt/webhook verification. A failed or ambiguous request reuses the same idempotency key. Never hardcode pack prices or add a separate fulfillment path. The phone showroom opens in a separate tab without closing the game.
+
+For visual merchandising, update the curated IDs in `server/services/showroom-catalog.js` and regenerate game-model WebPs with `bun scripts/render-showroom-art.mjs` (Chrome required). House exteriors use `assets/real-estate` from the existing home-listing renderer; interiors use the actual reusable ground-floor plans. Model previews are lazy-loaded and disposable, with no permanent WebGL context on the catalog page.

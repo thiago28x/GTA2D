@@ -6,6 +6,7 @@ const language = entryLanguage();
 const locale = ENTRY_LOCALES[language];
 const t = entryTranslator("payments", language);
 translateEntryPage(t, language);
+document.querySelector("#backShowroom").href = entryUrl("/showroom.html#heat", language);
 document.querySelector("#backLobby").href = entryUrl("/lobby.html", language);
 
 const params = new URLSearchParams(location.search);

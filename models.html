@@ -286,6 +286,7 @@
   <button id="visitPrompt" type="button" hidden style="position:fixed;bottom:28px;left:50%;transform:translateX(-50%);padding:10px 18px;color:#ffe498;background:#19172af5;max-width:75vw;z-index:4"></button>
   <aside class="panel">
     <h1>3D Pixel Buildings</h1>
+    <a href="/holiday2026.html#xmas-holly-palms" class="holiday-dev-link" hidden style="display:none;color:#f6c667;border:1px solid #7e6a42;padding:8px;border-radius:5px;font-size:12px;text-decoration:none">🎄 Christmas ’26 Mesh Studio ↗</a>
     <div class="section interior-only">
       <div class="section-title">Walk Around</div>
       <p>WASD or arrows to move · Shift to run<br>E to shop or talk · Preview money only<br>F to follow · R for room view · I toggles UI</p>
@@ -392,5 +393,6 @@
   </aside>
 
   <script type="module" src="./buildings3d/viewer.js"></script>
+<script>if(window.__GAME_CONFIG__?.devMode||window.__GAME_CONFIG__?.localDev){const link=document.querySelector(".holiday-dev-link");link.hidden=false;link.style.display="block";}</script>
 </body>
 </html>

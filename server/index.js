@@ -87,6 +87,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "landing.html",
   "lobby.html",
   "payments.html",
+  "showroom.html",
   "lobby.js",
   "setup.html",
   "setup.js",
@@ -577,7 +578,7 @@ export async function createGameServer(overrides = {}) {
       };
     },
   });
-  const shopRoutes = createShopRoutes({auth,store});
+  const shopRoutes = createShopRoutes({auth,store,readMap});
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
   const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
     const roomId=sockets.get(playerId)?.roomId;
@@ -967,7 +968,8 @@ export async function createGameServer(overrides = {}) {
           (req.method === "GET" || req.method === "HEAD");
         const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
           && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
-        if (!localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
+        const holidayReview = (config.devMode || localDev) && relPath === "/holiday2026.html" && ["GET","HEAD"].includes(req.method);
+        if (!holidayReview && !localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
         }
         const filePath = resolve(ROOT, "." + relPath);

@@ -1346,6 +1346,7 @@
               </div>
             </div>
           </div>
+          <a class="btn ghost small" href="showroom.html" data-i18n="navShowroom">Showroom</a>
           <button class="btn ghost small" data-open-auth="login" data-i18n="navLogin">Log in</button>
           <a class="btn play small" href="lobby.html" data-i18n="navPlay">▶ Play free</a>
         </nav>
@@ -2024,7 +2025,10 @@
           return false;
         });
       }
+      // Only an explicit first-party showroom return is accepted. Never redirect to a supplied URL.
+      var showroomReturn = new URLSearchParams(location.search).get('return') === 'showroom';
       function enterAfterAuth(user) {
+        if (showroomReturn) { location.href = localizedPage('showroom.html#heat'); return; }
         if (user && !user.onboarded) { location.href = localizedPage('setup.html'); return; }
         goPlay().then(function (direct) { if (!direct) location.href = localizedPage('lobby.html'); });
       }
@@ -2111,10 +2115,11 @@
           }
         });
       });
-      document.querySelectorAll('a[href="features.html"],a[href^="setup.html?"],a[href^="game.html?"],a[href="lobby.html"]').forEach(function (link) {
+      document.querySelectorAll('a[href="showroom.html"],a[href="features.html"],a[href^="setup.html?"],a[href^="game.html?"],a[href="lobby.html"]').forEach(function (link) {
         link.href = localizedPage(link.getAttribute('href'));
       });
       try { var reason = sessionStorage.getItem('vk_msg'); if (reason) { sessionStorage.removeItem('vk_msg'); open('login'); showMsg(reason); } } catch (_) { }
+      if (showroomReturn) open('login');
       function handleGoogleCredential(resp) {
         if (!resp || !resp.credential || busy) return;
         var body = { credential: resp.credential };

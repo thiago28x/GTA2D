@@ -2,14 +2,24 @@ import { paymentHistory, paymentReport } from "../db/payment-history.js";
 import { garageMessage } from "../../shared/garage-messages.js";
 import { heatCatalog } from "../services/heat-catalog.js";
 import { bearer, err, json, readJson } from "./util.js";
-import { wallet, buyHeatItem, dailyHeat, grantHeat } from "../db/heat.js";
+import { wallet, buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../db/heat.js";
 import { checkout, packs, paymentProvider, processEvent } from "../services/heat-payments.js";
+import { buildShowroomCatalog } from "../services/showroom-catalog.js";
 import { createRateLimiter } from "../realtime/rate-limiter.js";
 
-export function createShopRoutes({ auth, store, provider = paymentProvider() }) {
+export function createShopRoutes({ auth, store, provider = paymentProvider(), readMap }) {
   const sql = store.sql;
   const limiter = createRateLimiter({ max: 12, windowMs: 60000 });
   return async (req, url, cors, local, verifiedAdmin = null) => {
+    // Public, read-only showcase. No account, wallet minting, or checkout.
+    if (url.pathname === "/api/shop/showroom") {
+      if (req.method !== "GET") return err(405, "METHOD_NOT_ALLOWED", "Method not allowed.", cors);
+      return json(buildShowroomCatalog({
+        map: readMap?.("vice-key-1"), packs, dailyHeat: DAILY_LOGIN_HEAT,
+        checkoutEnabled: Boolean(sql && provider), housingEnabled: store.housingPlaytest,
+        premiumEnabled: store.housingPremiumPlaytest,
+      }), 200, {...cors, "Cache-Control": "no-store"});
+    }
     if (!url.pathname.startsWith("/api/shop/")) return null;
     const action = url.pathname.slice(10);
     const fail = (code, status = 400) => err(status, code, garageMessage(code), cors);
