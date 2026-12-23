@@ -10,6 +10,7 @@ const landingHtml = await readFile(resolve(root, "landing.html"), "utf8");
 const imports = JSON.parse(gameHtml.match(/<script type="importmap">([\s\S]*?)<\/script>/)?.[1] || "{}").imports || {};
 const transpiler = new Bun.Transpiler({ loader: "js" });
 const stats = new Map();
+const edges = new Map();
 
 function modulePath(specifier, from) {
   let url = Object.hasOwn(imports, specifier) ? new URL(imports[specifier], origin) : new URL(specifier, from);
@@ -36,6 +37,7 @@ async function walk(entries, paths = new Set()) {
     const children = transpiler.scanImports(bytes.toString("utf8"))
       .filter(entry => entry.kind === "import-statement")
       .map(entry => modulePath(entry.path, item));
+    edges.set(key, children.map(child => child.pathname));
     await walk(children, paths);
   }
   return paths;
@@ -45,6 +47,37 @@ function totals(paths) {
     const file = stats.get(key);
     return { requests: sum.requests + 1, rawBytes: sum.rawBytes + file.bytes, gzipEstimatedBytes: sum.gzipEstimatedBytes + file.gzip };
   }, { requests: 0, rawBytes: 0, gzipEstimatedBytes: 0 });
+}
+
+// Strongly connected components of the actual static import graph. Shared
+// dependencies are not mistaken for import cycles when multiple entries meet.
+function dependencyCycles() {
+  let sequence = 0;
+  const order = new Map(), active = new Set(), stack = [], cycles = [];
+  function visit(file) {
+    const index = sequence++;
+    let low = index;
+    order.set(file, index);
+    active.add(file);
+    stack.push(file);
+    for (const child of edges.get(file) ?? []) {
+      if (!order.has(child)) low = Math.min(low, visit(child));
+      else if (active.has(child)) low = Math.min(low, order.get(child));
+    }
+    if (low === index) {
+      const component = [];
+      let item;
+      do {
+        item = stack.pop();
+        active.delete(item);
+        component.push(item);
+      } while (item !== file);
+      if (component.length > 1 || edges.get(file)?.includes(file)) cycles.push(component.sort());
+    }
+    return low;
+  }
+  for (const file of edges.keys()) if (!order.has(file)) visit(file);
+  return cycles.sort((a, b) => a[0].localeCompare(b[0]));
 }
 
 const entryPoints = [];
@@ -73,6 +106,7 @@ console.log(JSON.stringify({
   directModulePreloadsAndStaticDescendants: totals(preload),
   afterViewportAuthPreparation: totals(new Set([...shell, ...boot])),
   gameRuntimeStaticModuleGraph: totals(new Set([...shell, ...boot, ...runtime])),
+  staticDependencyCycles: dependencyCycles(),
   eagerlyDiscoveredUniqueFullSizeHeroImages: { requests: firstHero.size,
     rawBytes: [...firstHero.values()].reduce((sum, size) => sum + size, 0) },
   viceKeyMapRawBytes: (await readFile(resolve(root, "data/island-maps/vice-key-1.json"))).length,

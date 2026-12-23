@@ -34,11 +34,7 @@ import { UserPlayer } from "./player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { PixelGameRenderer } from "./renderer.js";
-import { DrawDistanceManager } from "./culling.js";
-import {
-  GRAPHICS_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, GraphicsQualityManager,
-  loadGraphicsSettings, loadPixelScale, normalizePixelScale, recommendedGraphics, normalizeShadowMode, resolveShadowMode,
-} from "./graphics-quality.js";
+import { createRenderSettings } from "./render-settings.js";
 import { ContactShadows } from "./contact-shadows.js";
 import { NetClient, NET_STATE } from "./net.js";
 import { mountVersionBanner } from "./version-banner.js";
@@ -257,29 +253,6 @@ const vehicleHud = createVehicleHud({
 });
 const districtHudEl = document.getElementById("districtHud");
 const districtHudNameEl = document.getElementById("districtHudName");
-const cameraSettingsInputs = {
-  followSpeed: document.getElementById("cameraSpeed"),
-  drivingViewHeight: document.getElementById("drivingCameraPosition"),
-  drivingTilt: document.getElementById("drivingCameraTilt"),
-  walkingViewHeight: document.getElementById("walkingCameraPosition"),
-  walkingTilt: document.getElementById("walkingCameraTilt"),
-};
-const cameraSettingsOutputs = {
-  followSpeed: document.getElementById("cameraSpeedValue"),
-  drivingViewHeight: document.getElementById("drivingCameraPositionValue"),
-  drivingTilt: document.getElementById("drivingCameraTiltValue"),
-  walkingViewHeight: document.getElementById("walkingCameraPositionValue"),
-  walkingTilt: document.getElementById("walkingCameraTiltValue"),
-};
-const drawDistanceInput = document.getElementById("drawDistance");
-const drawDistanceOutput = document.getElementById("drawDistanceValue");
-const autoDrawDistance = document.getElementById("autoDrawDistance");
-const shadowModeInput = document.getElementById("shadowMode");
-const pixelScaleInput = document.getElementById("pixelScale");
-const pixelScaleOutput = document.getElementById("pixelScaleValue");
-const graphicsQualityInput = document.getElementById("graphicsQuality");
-const autoGraphicsQuality = document.getElementById("autoGraphicsQuality");
-const graphicsFrameTarget = document.getElementById("graphicsFrameTarget");
 const hudToggleInputs = {
   minimap: document.getElementById("hudToggleMinimap"),
   vehicle: document.getElementById("hudToggleVehicle"),
@@ -321,151 +294,14 @@ function markSpawnSettled(source = "offline") {
 // Initialize 3D Pixel-Art Game Renderer
 setLoadProgress(30, "Starting renderer...");
 await nextFrame();
-const suggestedGraphics = recommendedGraphics(isTouchDevice, navigator.deviceMemory);
-const conservativeGraphicsDefaults = suggestedGraphics.id === "performance";
-const graphicsDefaults = { limit: suggestedGraphics.id, auto: true, target: conservativeGraphicsDefaults ? 30 : 60 };
-let savedGraphics = graphicsDefaults;
-try { savedGraphics = loadGraphicsSettings(localStorage, graphicsDefaults); } catch { /* storage may be blocked */ }
-const graphicsQuality = new GraphicsQualityManager(savedGraphics.limit, savedGraphics.auto, savedGraphics.target);
-let pixelScale = 2;
-try { pixelScale = loadPixelScale(localStorage); } catch { /* storage may be blocked */ }
-let shadowMode = "auto";
-try { shadowMode = normalizeShadowMode(localStorage.getItem(SHADOW_MODE_SETTINGS_KEY)); } catch { /* storage may be blocked */ }
-let activeShadowMode = resolveShadowMode(shadowMode, graphicsQuality.profile);
-const renderer = new PixelGameRenderer(canvas, { ...graphicsQuality.profile, shadows: activeShadowMode === "sun" }, pixelScale);
+const renderSettings = createRenderSettings({ document, isTouchDevice, deviceMemory: navigator.deviceMemory, translate: t });
+const { drawDistance, graphicsQuality, initialProfile, pixelScale } = renderSettings;
+const renderer = new PixelGameRenderer(canvas, initialProfile, pixelScale);
 performance.mark("tv:renderer-ready");
-let contactShadows = null;
-const DEFAULT_CAMERA_SETTINGS = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true };
-let cameraSettings = DEFAULT_CAMERA_SETTINGS;
-try {
-  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS, ...JSON.parse(localStorage.getItem("viceKeyCameraSettingsV2") || "{}") };
-} catch {
-  cameraSettings = { ...DEFAULT_CAMERA_SETTINGS };
-}
-renderer.setCameraSettings(cameraSettings);
-const mobileAutoFollowInput = document.getElementById("mobileAutoFollow");
-if (mobileAutoFollowInput) {
-  mobileAutoFollowInput.checked = cameraSettings.mobileAutoFollow !== false;
-  mobileAutoFollowInput.addEventListener("change", () => {
-    cameraSettings.mobileAutoFollow = mobileAutoFollowInput.checked;
-    renderer.setCameraSettings(cameraSettings);
-    localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
-  });
-}
-for (const [key, control] of Object.entries(cameraSettingsInputs)) {
-  control.value = cameraSettings[key];
-  cameraSettingsOutputs[key].value = key === "followSpeed"
-    ? `${Number(cameraSettings[key]).toFixed(1)}x`
-    : key === "drivingTilt" || key === "walkingTilt"
-      ? `${Number(cameraSettings[key]).toFixed(0)}°`
-      : `${Number(cameraSettings[key]).toFixed(1)} m`;
-  control.addEventListener("input", () => {
-    cameraSettings[key] = Number(control.value);
-    cameraSettingsOutputs[key].value = key === "followSpeed"
-      ? `${cameraSettings[key].toFixed(1)}x`
-      : key === "drivingTilt" || key === "walkingTilt"
-        ? `${cameraSettings[key].toFixed(0)}°`
-        : `${cameraSettings[key].toFixed(1)} m`;
-    renderer.setCameraSettings(cameraSettings);
-    localStorage.setItem("viceKeyCameraSettingsV2", JSON.stringify(cameraSettings));
-  });
-}
-
-let savedDrawDistance = null;
-let savedAutoDistance = null;
-try {
-  savedDrawDistance = localStorage.getItem("viceKeyDrawDistanceV1");
-  savedAutoDistance = localStorage.getItem("viceKeyAutoDrawDistanceV1");
-} catch { /* keep default */ }
-const drawDistance = new DrawDistanceManager(savedDrawDistance ?? (conservativeGraphicsDefaults ? 1 : 2));
-drawDistanceInput.value = String(drawDistance.limit.id);
-// The saved setting stays the ceiling. Automatic changes are session-only.
-autoDrawDistance.checked = savedAutoDistance !== "false";
-function applyDrawDistance(preset) {
-  renderer.setDrawDistance(preset);
-  const { limit } = drawDistance;
-  const auto = autoDrawDistance.checked;
-  document.getElementById("drawDistanceLabel").textContent = t(auto ? "Draw distance limit" : "Draw distance");
-  drawDistanceOutput.value = `${t(limit.label)} (${limit.buildingDist} m)`;
-  document.getElementById("autoDistanceStatus").textContent = t(auto ? `(now ${preset.buildingDist} m)` : "");
-}
-applyDrawDistance(drawDistance.preset);
-function saveDrawDistance() {
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
-  try {
-    localStorage.setItem("viceKeyDrawDistanceV1", drawDistanceInput.value);
-    localStorage.setItem("viceKeyAutoDrawDistanceV1", String(autoDrawDistance.checked));
-  } catch { /* keep session settings */ }
-}
-drawDistanceInput.addEventListener("input", saveDrawDistance);
-autoDrawDistance.addEventListener("change", saveDrawDistance);
-
-function updatePixelScaleDisplay(scale) {
-  pixelScaleInput.value = String(scale);
-  pixelScaleOutput.value = `${scale} px`;
-  pixelScaleInput.setAttribute("aria-valuetext", `${scale} ${scale === 1 ? "pixel" : "pixels"}`);
-}
-updatePixelScaleDisplay(pixelScale);
-pixelScaleInput.addEventListener("input", () => {
-  const scale = normalizePixelScale(pixelScaleInput.value);
-  renderer.setPixelScale(scale);
-  updatePixelScaleDisplay(scale);
-  try { localStorage.setItem(PIXEL_SCALE_SETTINGS_KEY, String(scale)); }
-  catch { /* keep session setting */ }
+const renderControls = renderSettings.bindRenderer(renderer, {
+  setAnimatedPools, makeContactShadows: scene => new ContactShadows(scene), hdCarsEnabled, setHdCarsEnabled,
 });
-
-graphicsQualityInput.value = graphicsQuality.limit.id;
-autoGraphicsQuality.checked = graphicsQuality.auto;
-graphicsFrameTarget.value = String(graphicsQuality.target);
-function updateFrameTargetAvailability() {
-  graphicsFrameTarget.disabled = !autoGraphicsQuality.checked && !autoDrawDistance.checked;
-}
-updateFrameTargetAvailability();
-autoDrawDistance.addEventListener("change", updateFrameTargetAvailability);
-function applyGraphicsQuality() {
-  const { profile, limit, auto } = graphicsQuality;
-  activeShadowMode = resolveShadowMode(shadowMode, profile);
-  renderer.setGraphicsQuality({ ...profile, shadows: activeShadowMode === "sun" });
-  setAnimatedPools(profile.animatedPools);
-  if (activeShadowMode === "contact") contactShadows ??= new ContactShadows(renderer.scene);
-  else contactShadows?.hide();
-  document.getElementById("shadowModeValue").value = shadowMode === "auto"
-    ? t(activeShadowMode === "sun" ? "Currently sun shadows" : "Currently off") : "";
-  document.getElementById("graphicsQualityLabel").textContent = t(auto ? "Graphics quality limit" : "Graphics quality");
-  document.getElementById("graphicsQualityValue").value = profile.id === limit.id ? "" : t(`Currently ${t(profile.label)}`);
-  document.getElementById("graphicsQualityHint").textContent = t(profile.description);
-}
-applyGraphicsQuality();
-const hdCarsToggle = document.getElementById("hdCarsToggle");
-if (hdCarsToggle) {
-  hdCarsToggle.checked = hdCarsEnabled();
-  hdCarsToggle.addEventListener("change", () => setHdCarsEnabled(hdCarsToggle.checked));
-}
-shadowModeInput.value = shadowMode;
-shadowModeInput.addEventListener("change", () => {
-  shadowMode = normalizeShadowMode(shadowModeInput.value);
-  applyGraphicsQuality();
-  try { localStorage.setItem(SHADOW_MODE_SETTINGS_KEY, shadowMode); } catch { /* keep session setting */ }
-});
-function saveGraphicsQuality() {
-  graphicsQuality.setSettings(graphicsQualityInput.value, autoGraphicsQuality.checked, graphicsFrameTarget.value);
-  updateFrameTargetAvailability();
-  applyGraphicsQuality();
-  try {
-    localStorage.setItem(GRAPHICS_SETTINGS_KEY, JSON.stringify({
-      limit: graphicsQuality.limit.id,
-      auto: graphicsQuality.auto,
-      target: graphicsQuality.target,
-    }));
-  } catch { /* keep session settings */ }
-}
-graphicsQualityInput.addEventListener("change", saveGraphicsQuality);
-autoGraphicsQuality.addEventListener("change", saveGraphicsQuality);
-graphicsFrameTarget.addEventListener("change", () => {
-  saveGraphicsQuality();
-  // New target, new evaluation window: avoid carrying old FPS evidence over.
-  applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));
-});
+const { applyDrawDistance, applyGraphicsQuality } = renderControls;
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see the vehicle HUD controller.
 let interiorState = null;
@@ -642,7 +478,7 @@ window.addEventListener("pagehide", event => {
   if (!event.persisted) {
     for (const foliage of foliageBatches) foliage.dispose();
     disposeCityRenderBatches();
-    contactShadows?.dispose();
+    renderControls.dispose();
   }
 });
 renderer.scene.add(world.group);
@@ -4987,22 +4823,8 @@ function tick(now) {
     const fps = (fpsFrameCount * 1000) / fpsElapsed;
     fpsCounterEl.textContent = String(Math.round(fps));
     const validWindow = playing && !graphicsWindowInterrupted;
-    // Draw-distance thresholds were calibrated around a 60 FPS budget.
-    const distanceFps = fps * (60 / graphicsQuality.target);
-    const changedDistance = autoDrawDistance.checked
-      ? drawDistance.adjustForFps(distanceFps, validWindow ? fpsElapsed : 0)
-      : null;
-    if (changedDistance) applyDrawDistance(drawDistance.preset);
-    const changedQuality = graphicsQuality.sample({
-      fps,
-      longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
-      elapsedMs: fpsElapsed,
-      playing: validWindow && !changedDistance,
-      // When distance sees acceptable average FPS, still let repeated hitches
-      // lower visual effects even if the distance has not reached Near.
-      allowReduction: !autoDrawDistance.checked || drawDistance.preset.id === 0 || distanceFps >= 50,
-    });
-    if (changedQuality) applyGraphicsQuality();
+    renderControls.sample({ fps, longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
+      elapsedMs: fpsElapsed, playing: validWindow });
     if (measureMovement) {
       const calls = renderer.renderer.info.render.calls;
       movementStats.textContent = `${drawDistance.preset.buildingDist} m | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
@@ -5512,10 +5334,8 @@ function tick(now) {
     walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
       player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
-    if (activeShadowMode === "contact") {
-      if (interiorState || renderer.mode === "overview") contactShadows.hide();
-      else contactShadows.update(renderer.target, player, worldVehicles.list, npcRenderer.entries);
-    }
+    renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
+      renderer.target, player, worldVehicles.list, npcRenderer.entries);
     if (measureMovement) {
       const { info } = renderer.renderer;
       const autoReset = info.autoReset;
