@@ -422,6 +422,13 @@ export class WaterSystem {
     u.uNightAmount.value = nightAmount;
   }
 
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.oceanMaterial.dispose();
+    this.sharedUniforms.uEdges.value.dispose();
+  }
+
   update(dt, camera) {
     const elapsed = Math.max(0, Number(dt) || 0);
     this.elapsedTime += elapsed;

@@ -941,11 +941,11 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
 
   function disposeGroupGeometries(grp) {
     if (!grp) return;
-    grp.traverse((child) => {
-      if (child.isMesh && child.geometry) {
-        child.geometry.dispose();
-      }
+    const geometries = new Set();
+    grp.traverse(child => {
+      if (child.isMesh && child.geometry) geometries.add(child.geometry);
     });
+    for (const geometry of geometries) geometry.dispose();
   }
 
   let northPts = [];
@@ -1077,7 +1077,10 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
       originalGrass = gradedCap.geometry;
       if (grassCuts && !brushPreview) {
         gradedCap.geometry = cutGrassGeometry(originalGrass, grassCuts);
-        if (!editorTerrainChunks) originalGrass = null;
+        if (!editorTerrainChunks) {
+          originalGrass.dispose();
+          originalGrass = null;
+        }
       }
       grp.add(gradedCap);
     }
@@ -1262,7 +1265,12 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
   }
 
   // Piers are now spawned as editable world objects in game3d/world.js
+  function disposeDetachedOriginalGrass() {
+    if (originalGrass && originalGrass !== gradedCap?.geometry) originalGrass.dispose();
+  }
+
   function rebuildTerrain(nextMap, { brushPreview = false } = {}) {
+    disposeDetachedOriginalGrass();
     root.remove(landGroup);
     disposeGroupGeometries(landGroup);
     landGroup = buildLandMeshes(nextMap, brushPreview);
@@ -1321,9 +1329,43 @@ export function buildIslandTerrain(map = null, roadFootprints = null, { editorTe
     }
   }
 
+  // Full editor island replacement owns these assets. Shared road foliage,
+  // wire/planter assets and contact shaders are handled by roadLayers first.
+  // Harbor/walkway finish textures are globally cached, so dispose materials
+  // but only the explicitly created private island textures.
+  let disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    roadLayers.dispose();
+    disposeDetachedOriginalGrass();
+    disposeGroupGeometries(root);
+    const materials = new Set([
+      grassMat, sandMat, shoreSandMat, shoreWallMat, stainedBankMat, pilingMat, bridgeRailMat,
+      ...Object.values(roadMaterials).filter(mat => mat.isMaterial),
+      ...Object.values(roadMaterials.bridgeStyles),
+    ]);
+    root.traverse(obj => {
+      if (!obj.isMesh) return;
+      for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+        if (mat) materials.add(mat);
+      }
+    });
+    materials.delete(oceanMat);
+    materials.delete(beachSurface?.material);
+    for (const mat of materials) mat.dispose();
+    for (const texture of [grassTex,sandTex,sidewalkTex,plazaConcreteTex,lotAsphaltTex,woodTex,dirtTex,sandRoadTex,cobbleTex]) {
+      texture.dispose();
+    }
+    beachSurface?.dispose();
+    water.dispose();
+    root.removeFromParent();
+  }
+
   return {
     group: root,
     ocean,
+    dispose,
     get isletGroup() { return isletGroup; },
     setIsletsVisible(visible) {
       if (isletGroup) isletGroup.visible = visible;

@@ -1662,8 +1662,7 @@ function rebuildBaseWorld(mapConfig) {
   }
 
   if (island?.group) {
-    island.disposeRoadLayers();
-    view.scene.remove(island.group);
+    island.dispose();
   }
   if (editableRoot) {
     view.scene.remove(editableRoot);
