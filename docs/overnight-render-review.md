@@ -182,3 +182,16 @@ Actual seeded VP1 offline static scene census (same geometry-centered batching, 
 - Total static triangles remained 1,206,565 exactly; all-visible mesh/material draw groups 4,919→4,811 (-108); unique submitted geometry buffers 59.01→58.86MiB.
 - Six drive/top/horizon views saved 17–68 combined color/normal/shadow/sign draw groups apiece (mean 29.3, about 1.5%). Conservative cell-level frustum submission included 96–672 additional triangles in those views (mean +448, under 0.12%). Distance culling per placement is exact, and no visual quality change; actual GPU draw overhead still not measured.
 - This is a modest draw-call optimization using existing material/visibility machinery, not a claim of real FPS improvement. No browser or GPU benchmark.
+
+## Phase 16 — reuse unchanged static road-vehicle ground poses (fixed)
+
+World gameplay vehicles opt into a one-pose memo for exact ground elevation and four grade samples only on immutable graded terrain. Position, yaw (when graded), base offset and map/terrain/edit/road/object identity changes invalidate the pose; moving positions still compute original values. Water/air vehicle paths, editor/standalone renderers, sinking state, bounce, body crush, animation and physics unchanged. Two targeted real-Three tests, 621 assertions, compare original/cached transformations under actual VP1/Rust/Mangrove paths and map replacements.
+
+`node scripts/benchmark-vehicle-ground-pose.mjs`, five warmed isolated 5,000 visual-sync samples (CPU only, outputs exactly equal):
+| Map | Idle original / memo | Duplicate poses | All moving |
+| --- | ---: | ---: | ---: |
+| VP1 | 78.468 / 9.677ms | 80.140 / 27.769ms | 77.590 / 76.279ms |
+| Rust Harbor | 19.742 / .711ms | 18.832 / 5.365ms | 18.449 / 18.861ms |
+| Mangrove Bay (ungraded bypass) | 1.333 / 1.594ms | .854 / .792ms | .741 / .719ms |
+
+Runtime FPS is not established. Work saved depends on repeated poses in actual traffic/parking.

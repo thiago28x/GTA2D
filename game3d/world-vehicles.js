@@ -125,6 +125,7 @@ export class WorldVehiclesManager {
         batchVehicleBody(built);
         v = new DrivableVehicle({
           map: this.map,
+          staticGround: true,
           id: `veh_${m.n}`,
           carId: m.model,
           colorHex: m.color ?? null,
