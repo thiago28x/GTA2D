@@ -61,6 +61,23 @@ test("Vice Key date pairs use real doors and never share with ambient residents"
   }
 });
 
+test("date track sampling reuses an optional buffer without changing pose or boundaries",()=>{
+  const track=makeDateWalk({x:0,z:0},[{x:1,z:0},{x:1,z:2}],2);
+  const scratch={x:NaN,z:NaN,heading:NaN,moving:null};
+  expect(sampleDateWalk(null,0,scratch)).toBeNull();
+  expect(sampleDateWalk({track:[]},0,scratch)).toBeNull();
+  const start=sampleDateWalk(track,-25);
+  expect(start).toMatchObject({x:0,z:0,moving:true});
+  const edge=sampleDateWalk(track,track.track[1].at,scratch);
+  expect(edge).toBe(scratch);
+  expect(edge).toMatchObject({x:1,z:0,heading:track.track[1].heading,moving:true});
+  for(const elapsed of [0,1,200,499,500,501,900,1499,1500,1550]){
+    expect(sampleDateWalk(track,elapsed,scratch)).toEqual(sampleDateWalk(track,elapsed));
+  }
+  expect(scratch).toMatchObject({x:1,z:2,moving:false});
+  expect(start).toMatchObject({x:0,z:0,moving:true});
+});
+
 test("social tree uses real clips and applies seating, room, and affinity guards",()=>{
   const p={personality:"daydreamer"};
   const ids=socialChoices({seated:false,closeQuarters:false,affection:40,profile:p});

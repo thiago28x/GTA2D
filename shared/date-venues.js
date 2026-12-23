@@ -180,12 +180,18 @@ export function makeDateWalk(from,points,speed=2.3) {
   }
   return {track,ms};
 }
-export function sampleDateWalk(walk,elapsed) {
-  if(!walk?.track.length)return null;
-  const leg=walk.track.find(s=>elapsed<s.at+s.duration)??walk.track.at(-1);
-  const t=Math.min(1,Math.max(0,(elapsed-leg.at)/leg.duration));
-  return {x:leg.from.x+(leg.to.x-leg.from.x)*t,z:leg.from.z+(leg.to.z-leg.from.z)*t,
-    heading:leg.heading,moving:elapsed<walk.ms};
+export function sampleDateWalk(walk,elapsed,result) {
+  const legs=walk?.track;
+  if(!legs?.length)return null;
+  let index=0;
+  while(index<legs.length-1 && elapsed>=legs[index].at+legs[index].duration)index++;
+  const leg=legs[index], t=Math.min(1,Math.max(0,(elapsed-leg.at)/leg.duration));
+  const point=result??{};
+  point.x=leg.from.x+(leg.to.x-leg.from.x)*t;
+  point.z=leg.from.z+(leg.to.z-leg.from.z)*t;
+  point.heading=leg.heading;
+  point.moving=elapsed<walk.ms;
+  return point;
 }
 
 // Vendors in counter-service venues remain behind the bar. For table

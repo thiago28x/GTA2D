@@ -67,12 +67,14 @@ export function applyDateSeat(parts,weight=1) {
   const p=parts;
   const lr=THREE.MathUtils.lerp;
   p.bodyPivot.position.y=lr(p.bodyPivot.position.y,.083,weight);
-  for(const [side,offset] of [["left",-.045],["right",.035]]){
-    p[side+"LegPivot"].rotation.x=lr(p[side+"LegPivot"].rotation.x,-1.28+offset,weight);
-    p[side+"Knee"].rotation.x=lr(p[side+"Knee"].rotation.x,1.48-offset,weight);
-    p[side+"ArmPivot"].rotation.x=lr(p[side+"ArmPivot"].rotation.x,-.18,weight);
-    p[side+"Elbow"].rotation.x=lr(p[side+"Elbow"].rotation.x,-.88,weight);
-  }
+  p.leftLegPivot.rotation.x=lr(p.leftLegPivot.rotation.x,-1.325,weight);
+  p.rightLegPivot.rotation.x=lr(p.rightLegPivot.rotation.x,-1.245,weight);
+  p.leftKnee.rotation.x=lr(p.leftKnee.rotation.x,1.525,weight);
+  p.rightKnee.rotation.x=lr(p.rightKnee.rotation.x,1.445,weight);
+  p.leftArmPivot.rotation.x=lr(p.leftArmPivot.rotation.x,-.18,weight);
+  p.rightArmPivot.rotation.x=lr(p.rightArmPivot.rotation.x,-.18,weight);
+  p.leftElbow.rotation.x=lr(p.leftElbow.rotation.x,-.88,weight);
+  p.rightElbow.rotation.x=lr(p.rightElbow.rotation.x,-.88,weight);
   return true;
 }
 function toastAt(age,offset=0) {
@@ -83,11 +85,14 @@ const TEMPERAMENT_TIMING=Object.freeze({
   quiet:[.19,3.12,1.04],carnival:[-.09,2.62,.79],crateDigger:[.08,2.91,.86],
   foodie:[.31,3.11,1.18],daydreamer:[.38,3.22,1.12],competitor:[-.14,2.61,.86],
 });
-function sipAt(age,timing) {
-  const [offset,second,hold]=timing??[0,2.86,.90];
+const PLAYER_SIP_TIMING=[0,2.86,.90];
+function sipBeat(t,start,hold) {
+  return loopEase(t,start,start+.39)*(1-loopEase(t,start+hold,start+hold+.50));
+}
+function sipAt(age,timing=PLAYER_SIP_TIMING) {
+  const [offset,second,hold]=timing;
   const t=age-offset;
-  const moment=start=>loopEase(t,start,start+.39)*(1-loopEase(t,start+hold,start+hold+.50));
-  return Math.max(moment(.45),moment(second));
+  return Math.max(sipBeat(t,.45,hold),sipBeat(t,second,hold));
 }
 function faceDatePartner(parts,from,to,amount) {
   const angle=Math.atan2(to.x-from.x,to.z-from.z)-from.heading;
@@ -114,6 +119,7 @@ export class DateSceneVisual {
     this.hands=new Map();
     this.serviceAnchor=null;
     this.activityAnchor=null;
+    this.walkSample={x:0,z:0,heading:0,moving:false};
   }
 
   set(scene,time) {
@@ -130,7 +136,10 @@ export class DateSceneVisual {
     }
     if(scene.serviceAge!=null)this.serviceAnchor=Math.min(this.serviceAnchor??Infinity,time-scene.serviceAge/1000);
     if(scene.activityAge!=null)this.activityAnchor=Math.min(this.activityAnchor??Infinity,time-scene.activityAge/1000);
-    if(scene.dance && !this.pairTiming)this.pairTiming=dancerTiming({id:scene.id,dance:scene.dance.style});
+    if(scene.dance && !this.pairTiming){
+      this.pairTiming=dancerTiming({id:scene.id,dance:scene.dance.style});
+      this.playerPairTiming={...this.pairTiming,phase:this.pairTiming.phase+Math.PI*.90};
+    }
     if(scene.seated && (!old?.seated || old.stage!==scene.stage && scene.stage==="activity")){
       this.stood=false;this.seatEntered=time;
     }
@@ -175,16 +184,16 @@ export class DateSceneVisual {
       if(entry.dateServing){
         const a=entry.actor,g=entry.built.group;
         g.position.set(a.x,.12,a.z);g.rotation.y=a.heading;
+        if(this.tray)this.tray.visible=false;
+        if(entry.prop)entry.prop.visible=true;
+        entry.dateServing=false;entry.lastServiceElapsed=null;
       }
-      entry.dateServing=false;entry.lastServiceElapsed=null;
-      if(this.tray && service?.hostId===entry.actor.id)this.tray.visible=false;
-      if(entry.prop)entry.prop.visible=true;
       return false;
     }
     entry.dateServing=true;
-    const outer=sampleDateWalk(service.outward,elapsed);
-    const home=elapsed>=returnAt?sampleDateWalk(service.returning,elapsed-returnAt):null;
-    const pos=home??outer;
+    const sample=this.walkSample;
+    const pos=(elapsed>=returnAt?sampleDateWalk(service.returning,elapsed-returnAt,sample):null)
+      ??sampleDateWalk(service.outward,elapsed,sample);
     const rig=entry.built,g=rig.group,original=entry.actor;
     const blend=clamp(elapsed/320,0,1)*clamp((total-elapsed)/300,0,1);
     if(pos){
@@ -240,11 +249,10 @@ export class DateSceneVisual {
     const danceTime=this.pairDanceTime(time);
     if(this.pairTiming && danceTime>=0 && !player.isJumping && player.speed<.35 &&
       distance(player,scene.dance.player)<=.91) {
-      const timing={...this.pairTiming,phase:this.pairTiming.phase+Math.PI*.90};
       const ease=loopEase(danceTime,0,.32);
       const angle=scene.dance.player.heading-player.group.rotation.y;
       player.group.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease;
-      applyDancePose(player.npc.parts,timing,danceTime,ease);
+      applyDancePose(player.npc.parts,this.playerPairTiming,danceTime,ease);
       this.hand(player.npc,0,false);return;
     }
     if(player.isJumping || player.speed>.35 && time>(this.seatEntered??0)+.20)this.stood=true;
@@ -272,6 +280,6 @@ export class DateSceneVisual {
     this.hands.clear();
     disposeDateProp(this.tray);this.tray=null;
     this.scene=null;this.stood=false;this.seatEntered=null;
-    this.serviceAnchor=null;this.activityAnchor=null;this.pairTiming=null;
+    this.serviceAnchor=null;this.activityAnchor=null;this.pairTiming=null;this.playerPairTiming=null;
   }
 }

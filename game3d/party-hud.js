@@ -5,7 +5,7 @@ import { createInteractionTree, partyInteractionTree } from "./interaction-tree.
 // The initial server source is an NPC companion; player/crew cards can use
 // the same id, name, status, portrait and action contract later.
 export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
-  let members=[], selected=null, signature="", visible=true;
+  let members=[], selected=null, signature="", visible=true, languageKey=null;
   const tree=createInteractionTree();
   const portraits=new Map();
   root.addEventListener("pointerdown",event=>event.stopPropagation());
@@ -77,7 +77,11 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
     }
   }
   return {update(next,enabled){
-    members=next;visible=enabled;
+    const copy=label("party_following");
+    // The client replaces the array on a new party snapshot. Frame polling
+    // shouldn't rebuild or serialize the same interaction tree at 60 Hz.
+    if(next===members && enabled===visible && copy===languageKey)return;
+    members=next;visible=enabled;languageKey=copy;
     if(!members.some(m=>m.id===selected) || !visible){selected=null;tree.reset();}
     render();
   },close,cycle(){
