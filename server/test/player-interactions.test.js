@@ -157,3 +157,86 @@ test("new accounts may challenge for free but cannot launder starter cash throug
  expect(room.players.get("p2").money).toBe(1000);
  expect((await room.interactions.handleAction("p1",{...action,stake:0})).ok).toBe(true);
 });
+
+test("ambiguous committed stake retries the same receipt before publishing invite",async()=>{
+ const {room,store,events}=await setup();
+ const original=store.applyEconomyTx.bind(store);
+ let ambiguous=true;
+ store.applyEconomyTx=async tx=>{
+   const result=await original(tx);
+   if(ambiguous&&tx.reason==="challenge_stake"){ambiguous=false;throw Error("response lost");}
+   return result;
+ };
+ const create=await room.interactions.handleAction("p1",{action:"challenge",kind:"race",targetId:"p2",stake:100});
+ expect(create.pending).toBe(true);
+ expect(store.players.get("p1").money).toBe(900);
+ expect(playerEvents(events,"p2","challenge_invite")).toHaveLength(0);
+ const [c]=room.interactions.challenges.values();
+ c.funding.retryAt=0;
+ room.interactions.step();await Bun.sleep(10);
+ expect(playerEvents(events,"p2","challenge_invite")).toHaveLength(1);
+ expect(store.players.get("p1").money).toBe(900);
+ expect(room.players.get("p1").money).toBe(900);
+ await room.interactions.handleAction("p2",{action:"respond",challengeId:c.id,accept:false});
+ expect(store.players.get("p1").money).toBe(1000);
+ expect(store.players.get("p2").money).toBe(1000);
+});
+
+test("ambiguous settlement retry preserves funded pot and emits a single ending event",async()=>{
+ const {room,store,events}=await setup();
+ const create=await room.interactions.handleAction("p1",{action:"challenge",kind:"duel",targetId:"p2",stake:100});
+ await room.interactions.handleAction("p2",{action:"respond",challengeId:create.challengeId,accept:true});
+ const original=store.applyEconomyTx.bind(store);
+ let ambiguous=true;
+ store.applyEconomyTx=async tx=>{
+   const result=await original(tx);
+   if(ambiguous&&tx.reason==="challenge_refund"&&tx.playerId==="p2"){ambiguous=false;throw Error("response lost");}
+   return result;
+ };
+ const c=room.interactions.challenges.get(create.challengeId);
+ c.endsAt=Date.now()-1;
+ room.interactions.step();await Bun.sleep(10);
+ expect(c.state).toBe("settling");
+ expect(room.interactions.hasPendingWork()).toBe(true);
+ expect(playerEvents(events,"p1","challenge_ended")).toHaveLength(0);
+ expect(store.players.get("p1").money+store.players.get("p2").money).toBe(2000);
+ c.settlement.retryAt=0;
+ room.interactions.step();await Bun.sleep(10);
+ expect(room.interactions.hasPendingWork()).toBe(false);
+ expect(playerEvents(events,"p1","challenge_ended")).toHaveLength(1);
+ expect(playerEvents(events,"p2","challenge_ended")).toHaveLength(1);
+ expect(room.players.get("p1").money).toBe(1000);
+ expect(room.players.get("p2").money).toBe(1000);
+});
+
+test("replacement actor does not receive invitation funded for an old connection",async()=>{
+ const {room,store,events}=await setup();
+ const original=store.applyEconomyTx.bind(store);
+ let release,started;
+ const gate=new Promise(r=>release=r),enter=new Promise(r=>started=r);
+ store.applyEconomyTx=async tx=>{
+   if(tx.reason==="challenge_stake"){started();await gate;}
+   return original(tx);
+ };
+ const create=room.interactions.handleAction("p1",{action:"challenge",kind:"race",targetId:"p2",stake:100});
+ await enter;
+ const old=room.players.get("p2");
+ room.players.set("p2",{...old}); // same account, different actor
+ release();
+ expect((await create).ok).toBe(false);
+ expect(playerEvents(events,"p2","challenge_invite")).toHaveLength(0);
+ expect(store.players.get("p1").money).toBe(1000);
+ expect(room.interactions.hasPendingWork()).toBe(false);
+});
+
+test("normal shutdown refunds both unresolved stakes instead of treating disconnect as a win",async()=>{
+ const {room,store,events}=await setup();
+ const create=await room.interactions.handleAction("p1",{action:"challenge",kind:"duel",targetId:"p2",stake:100});
+ await room.interactions.handleAction("p2",{action:"respond",challengeId:create.challengeId,accept:true});
+ await room.interactions.stop();
+ await room.interactions.onPlayerLeave("p1");
+ expect(store.players.get("p1").money).toBe(1000);
+ expect(store.players.get("p2").money).toBe(1000);
+ expect(playerEvents(events,"p2","challenge_ended").at(-1).draw).toBe(true);
+ expect(room.interactions.hasPendingWork()).toBe(false);
+});

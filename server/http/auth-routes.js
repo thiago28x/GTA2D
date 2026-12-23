@@ -14,7 +14,7 @@ function withServerAttribution(req, body) {
   return { ...b, attribution };
 }
 
-export function createAuthRoutes({ auth, kickPlayer }) {
+export function createAuthRoutes({ auth, kickPlayer, revokeSessionTransports }) {
   const ipLimiter = createRateLimiter({ max: 60, windowMs: 60_000 });
   const acctLimiter = createRateLimiter({ max: 10, windowMs: 60_000 });
 
@@ -46,7 +46,10 @@ export function createAuthRoutes({ auth, kickPlayer }) {
 
     if (p === "/auth/logout") {
       const token = bearer(req);
-      if (token) await auth.logout(token);
+      if (token) {
+        const digest=await auth.logout(token);
+        if(digest)revokeSessionTransports?.(digest);
+      }
       return json({ ok: true }, 200, cors);
     }
 

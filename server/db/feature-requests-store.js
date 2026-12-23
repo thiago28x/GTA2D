@@ -52,7 +52,8 @@ export const memoryFeatureRequestMethods = {
   },
 
   async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200 } = {}) {
-    let rows = [...this.featureRequests.values()];
+    // Map insertion order is the tie-breaker when two writes share a millisecond.
+    let rows = [...this.featureRequests.values()].reverse();
     if (category) rows = rows.filter((f) => f.category === category);
     if (status) rows = rows.filter((f) => f.status === status);
     rows.sort((a, b) =>
@@ -194,7 +195,7 @@ export const pgFeatureRequestMethods = {
   },
 
   async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200 } = {}) {
-    const order = sort === "popular" ? "upvotes DESC, f.created_at DESC" : "f.created_at DESC";
+    const order = sort === "popular" ? "upvotes DESC, f.created_at DESC, f.id DESC" : "f.created_at DESC, f.id DESC";
     const rows = await this._featureRows(
       `WHERE ($2::text IS NULL OR f.category = $2) AND ($3::text IS NULL OR f.status = $3)
        ORDER BY ${order} LIMIT $4`,

@@ -1,3 +1,5 @@
+import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
+import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, checkpointRoom, checkpointDepartedPlayer } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
 import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
@@ -33,14 +35,9 @@ import {
 } from "./protocol.js";
 import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
-import { grantWeapon, playerLoadout, WEAPONS_BY_ID } from "./weapons.js";
+import { playerLoadout } from "./weapons.js";
+import { handlePickupClaim } from "./room-pickups.js";
 import {
-  COLLECTIBLE_MILESTONES,
-  COLLECTIBLE_REWARD,
-  PICKUP_CLAIM_RADIUS,
-  PICKUP_CLAIM_TOLERANCE,
-  PICKUP_TYPES,
-  POLICE_SIDEARM_DROP,
   deriveCollectibles,
   derivePickups,
 } from "./pickups.js";
@@ -111,6 +108,7 @@ export class GameRoom {
     dayCycleSeconds = NET_DEFAULTS.DAY_CYCLE_SECONDS,
     worldClockOffsetSec = 0,
     store,
+    serverInstanceId = null,
     missions = null,
     docksidePlaytest = null,
     npcs = null,
@@ -121,6 +119,7 @@ export class GameRoom {
     map = null,
   }) {
     this.roomId = roomId;
+    this.serverInstanceId=serverInstanceId;
     this.regionId = regionId;
     this.maxPlayers = maxPlayers;
     this.tickRate = tickRate;
@@ -158,6 +157,17 @@ export class GameRoom {
 
 
     this.players = new Map(); // playerId -> Player
+    this.vehicles.onRemoved = vehicle => {
+      // Network IDs are never reused in a room. Permanently destroyed
+      // entities shouldn't accumulate in every long-lived player's known
+      // metadata set; keep nearby ids until the removal packet is built.
+      for(const player of this.players.values()){
+        player.knownVehicleNetIds?.delete(vehicle.netId);
+        player.parkedTicks?.delete(vehicle.netId);
+      }
+      if(vehicle.ownedVehicleId&&this.ownedVehicleNetIds.get(vehicle.ownedVehicleId)===vehicle.netId)
+        this.ownedVehicleNetIds.delete(vehicle.ownedVehicleId);
+    };
     this.playersByNetId = new Map(); // netId -> Player
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
@@ -223,7 +233,7 @@ export class GameRoom {
     this.snapshotMsAvg = 0;
     this.snapshotsSent = 0;
     this.snapshotBytes = 0;
-    this._checkpointInFlight = false;
+    this._checkpointInFlight = null;
 
     this._tickTimer = null;
     this._snapshotTimer = null;
@@ -349,6 +359,10 @@ export class GameRoom {
     if (this.missions && !this.missions.onComplete) {
       this.missions.onComplete = (p, mission) => {
         if (mission.id === TRAVIS_CAR_MISSION && this.docksidePlaytest?.wakeUpBroke) {
+          // A reward can settle during disconnect. The next join restores
+          // the reserved story car from its receipt; don't recreate an
+          // unowned room entity after removePlayer already cleaned it up.
+          if (p.missions?.detached) return;
           if (this.docksidePlaytest.live) this.spawnStoryLoaner(p);
           else this.vehicles.resetParkedVehicle(this.docksidePlaytest.car, this.tickCount);
           return;
@@ -741,21 +755,8 @@ export class GameRoom {
     return { ok: true };
   }
 
-  /** Lifetime counter increment, batched and flushed with checkpoints. */
-  bumpStat(player, key, n = 1) {
-    if (!player || !n) return;
-    player.statDeltas = player.statDeltas || {};
-    player.statDeltas[key] = (player.statDeltas[key] || 0) + n;
-  }
-
-  flushStats(player) {
-    const deltas = player?.statDeltas;
-    if (!deltas || !Object.keys(deltas).length || !this.store.bumpStats) return Promise.resolve();
-    player.statDeltas = {};
-    return Promise.resolve()
-      .then(() => this.store.bumpStats(player.id, deltas))
-      .catch((error) => console.error("Stats save failed", error));
-  }
+  bumpStat(player,key,n=1) { bumpPlayerStat(player,key,n); }
+  flushStats(player) { return flushPlayerStats(this,player); }
 
   /** Crime points into the spree pool. Call AFTER police.report so heat counts. */
   awardCrime(player, kind) {
@@ -818,7 +819,7 @@ export class GameRoom {
         reason: "level_up_bonus",
         meta: { level: event.level },
       };
-      player.levelUpPending = Promise.resolve()
+      player.levelUpPending = Promise.resolve(player.levelUpPending)
         .then(() => this.store.applyEconomyTx(charge))
         .then((result) => { if (result?.ok) player.money = result.money; })
         .catch((error) => console.error("Level-up bonus failed", error));
@@ -826,18 +827,7 @@ export class GameRoom {
     this.persistCrime(player);
   }
 
-  persistCrime(player) {
-    if (!player.crime || !this.store.saveCrimeStats) return Promise.resolve();
-    const payload = {
-      points: player.crime.points,
-      level: levelFromPoints(player.crime.points),
-      counters: { ...player.crime.counters },
-    };
-    player.crimeSavePending = Promise.resolve()
-      .then(() => this.store.saveCrimeStats(player.id, payload))
-      .catch((error) => console.error("Crime stats save failed", error));
-    return player.crimeSavePending;
-  }
+  persistCrime(player) { return persistPlayerCrime(this,player); }
 
   issueFine(p, amount, outcome) {
     this.bumpStat(p, "finesPaid", amount);
@@ -933,216 +923,14 @@ export class GameRoom {
     return this._interiorResult(player,message,result);
   }
 
-  /**
-   * Event-driven pickup claim: the client detects proximity and claims once;
-   * the server validates space/distance/respawn/not-full and grants.
-   * No tick polling, taken notice only inside the interest radius.
-   */
-  async handlePickupClaim(playerId, pickupId) {
-    const player = this.players.get(playerId);
-    if (String(pickupId || "").startsWith("collectible:")) {
-      return this._handleCollectibleClaim(player, String(pickupId));
-    }
-    const id = String(pickupId || "");
-    const sidearmDrop = this.police.sidearmDrops.get(id);
-    const pickup = sidearmDrop || this.pickupsById.get(id);
-    const reply = (result) => {
-      try {
-        player?.sendFn(encodeMessage({
-          type: S2C.PICKUP_RESULT,
-          pickupId: pickup?.id ?? String(pickupId || ""),
-          ok: Boolean(result.ok),
-          code: result.code || null,
-          pickupType: pickup?.type ?? null,
-          amount: result.amount ?? pickup?.amount ?? 0,
-          weaponId: pickup?.weaponId ?? null,
-          reserve: result.reserve ?? null,
-          ...(result.ok && (sidearmDrop || pickup?.type === "weapon")
-            ? { mag: result.mag ?? null, grantedWeapon: result.grantedWeapon }
-            : {}),
-          respawnAt: result.respawnAt ?? null,
-          money: player?.money,
-          hp: player?.law.hp,
-          armor: player?.armor,
-          reserves: result.reserves ?? null,
-          playerMesh: result.playerMesh ?? null,
-        }));
-      } catch {}
-      return result;
-    };
-    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (!pickup) return reply({ ok: false, code: "UNKNOWN_PICKUP" });
-    const now = Date.now();
-    if (now - (player.lastPickupClaimAt || 0) < 150) return reply({ ok: false, code: "RATE_LIMITED" });
-    player.lastPickupClaimAt = now;
-    if (player.interior) return reply({ ok: false, code: "IN_INTERIOR" });
-    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
-      return reply({ ok: false, code: "NOT_ON_FOOT" });
-    }
-    const dist = Math.hypot(player.x - pickup.x, player.z - pickup.z);
-    if (dist > PICKUP_CLAIM_RADIUS + PICKUP_CLAIM_TOLERANCE) return reply({ ok: false, code: "TOO_FAR" });
-    if (sidearmDrop) {
-      if (sidearmDrop.expiresTick <= this.tickCount) return reply({ ok: false, code: "EXPIRED" });
-      if (player.pendingRespawn || player.storyFreeze || !this.police.visible(player, pickup)) {
-        return reply({ ok: false, code: "UNAVAILABLE" });
-      }
-
-      const loadout = (player.loadout ??= playerLoadout());
-      const weaponId = POLICE_SIDEARM_DROP.weaponId;
-      const weapon = WEAPONS_BY_ID[weaponId];
-      const current = loadout.weapons[weaponId];
-      const amount = current ? Math.min(pickup.amount, weapon.reserveMax - current.reserve) : pickup.amount;
-      if (amount <= 0) return reply({ ok: false, code: "FULL_AMMO" });
-
-      // Consume synchronously before granting, so two overlapping players
-      // cannot both receive this temporary drop. No timed respawn or DB grant.
-      this.police.sidearmDrops.delete(id);
-      if (current) {
-        current.reserve += amount;
-        return reply({ ok: true, amount, reserve: current.reserve, grantedWeapon: false });
-      }
-      grantWeapon(loadout, weaponId);
-      const granted = loadout.weapons[weaponId];
-      granted.mag = Math.min(amount, weapon.magSize);
-      granted.reserve = 0;
-      return reply({ ok: true, amount, mag: granted.mag, reserve: 0, grantedWeapon: true });
-    }
-
-    const state = this.pickupState.get(pickup.id) || { respawnAt: 0, epoch: 0 };
-    if (state.respawnAt > now) return reply({ ok: false, code: "RESPAWNING", respawnAt: state.respawnAt });
-
-    let reserve = null;
-    let mag = null;
-    let grantedWeapon = false;
-    if (pickup.type === "health" && player.law.hp >= 100) return reply({ ok: false, code: "FULL_HP" });
-    if (pickup.type === "armor" && player.armor >= 100) return reply({ ok: false, code: "FULL_ARMOR" });
-    if (pickup.type === "ammo") {
-      const loadout = (player.loadout ??= playerLoadout());
-      const weaponState = loadout.weapons[pickup.weaponId];
-      const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
-      if (!weaponState) return reply({ok:false,code:"NEED_WEAPON"});
-      if (weaponState.reserve >= reserveMax) return reply({ ok: false, code: "FULL_AMMO" });
-    }
-    if (pickup.type === "weapon") {
-      const loadout = (player.loadout ??= playerLoadout());
-      const weapon = WEAPONS_BY_ID[pickup.weaponId];
-      const weaponState = loadout.weapons[pickup.weaponId];
-      if (weaponState && weaponState.reserve >= (weapon?.reserveMax ?? Infinity)) {
-        return reply({ ok: false, code: "FULL_AMMO" });
-      }
-    }
-
-    if (pickup.type === "money") {
-      const tx = await this.store.applyEconomyTx({
-        playerId: player.id,
-        idempotencyKey: `pickup:${crypto.randomUUID()}:${player.id}`,
-        deltaMoney: pickup.amount,
-        reason: "pickup_money",
-        meta: { pickupId: pickup.id, regionId: this.regionId ?? this.map?.regionId ?? "vice-key-1" },
-      });
-      if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED", respawnAt: tx.respawnAt });
-      player.money = tx.money;
-    } else if (pickup.type === "health") {
-      player.law.hp = Math.min(100, player.law.hp + pickup.amount);
-    } else if (pickup.type === "armor") {
-      // Stored + synced now; damage absorption lands with #5 health.
-      player.armor = Math.min(100, player.armor + pickup.amount);
-    } else if (pickup.type === "ammo") {
-      const weaponState = player.loadout.weapons[pickup.weaponId];
-      const reserveMax = WEAPONS_BY_ID[pickup.weaponId]?.reserveMax ?? Infinity;
-      weaponState.reserve = Math.min(reserveMax, weaponState.reserve + pickup.amount);
-      reserve = weaponState.reserve;
-    } else if (pickup.type === "weapon") {
-      const loadout = (player.loadout ??= playerLoadout());
-      const weapon = WEAPONS_BY_ID[pickup.weaponId];
-      const current = loadout.weapons[pickup.weaponId];
-      if (current) {
-        current.reserve = Math.min(weapon.reserveMax, current.reserve + pickup.amount);
-        reserve = current.reserve;
-      } else {
-        grantWeapon(loadout, pickup.weaponId);
-        const granted = loadout.weapons[pickup.weaponId];
-        granted.mag = Math.min(pickup.amount, weapon.magSize);
-        granted.reserve = Math.max(0, pickup.amount - granted.mag);
-        mag = granted.mag;
-        reserve = granted.reserve;
-        grantedWeapon = true;
-      }
-    }
-
-    this.bumpStat(player, "pickupsCollected");
-    const respawnAt = now + PICKUP_TYPES[pickup.type].respawnMs;
-    this.pickupState.set(pickup.id, { respawnAt, epoch: state.epoch + 1 });
-
-    // Taken notice: interest radius only, never a broadcast.
-    const nearbyIds = this.grid.queryRadius(pickup.x, pickup.z, this.interestRadius);
-    for (const id of nearbyIds) {
-      if (id === playerId) continue;
-      const other = this.players.get(id);
-      if (!other || other.interior) continue;
-      try {
-        other.sendFn(encodeMessage({ type: S2C.PICKUP_TAKEN, pickupId: pickup.id, respawnAt }));
-      } catch {}
-    }
-    return reply({ ok: true, respawnAt, reserve, mag, grantedWeapon });
-  }
-
-  async _handleCollectibleClaim(player, collectibleId) {
-    const item = this.collectiblesById.get(collectibleId);
-    const reply = (result) => {
-      try {
-        player?.sendFn(encodeMessage({
-          type: S2C.PICKUP_RESULT,
-          pickupId: collectibleId,
-          ok: Boolean(result.ok),
-          code: result.code || null,
-          pickupType: "flamingo",
-          amount: result.amount ?? 0,
-          collected: player ? player.collected.size : 0,
-          collectibleTotal: this.collectibles.length,
-          money: player?.money,
-          hp: player?.law.hp,
-          armor: player?.armor,
-          reserves: result.reserves ?? null,
-          playerMesh: result.playerMesh ?? null,
-        }));
-      } catch {}
-      return result;
-    };
-    if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (!item) return reply({ ok: false, code: "UNKNOWN_PICKUP" });
-    const now = Date.now();
-    if (now - (player.lastPickupClaimAt || 0) < 150) return reply({ ok: false, code: "RATE_LIMITED" });
-    player.lastPickupClaimAt = now;
-    if (player.interior) return reply({ ok: false, code: "IN_INTERIOR" });
-    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
-      return reply({ ok: false, code: "NOT_ON_FOOT" });
-    }
-    if (player.collected.has(item.id)) return reply({ ok: false, code: "ALREADY_COLLECTED" });
-    const dist = Math.hypot(player.x - item.x, player.z - item.z);
-    if (dist > PICKUP_CLAIM_RADIUS + PICKUP_CLAIM_TOLERANCE) return reply({ ok: false, code: "TOO_FAR" });
-
-    // Persist first: the flag is the no-double-claim lock across sessions.
-    const flag = this.store.setPlayerFlag
-      ? await this.store.setPlayerFlag(player.id, item.id)
-      : { ok: true, alreadySet: false };
-    if (flag.alreadySet) {
-      player.collected.add(item.id);
-      return reply({ ok: false, code: "ALREADY_COLLECTED" });
-    }
-    player.collected.add(item.id);
-    const milestone = COLLECTIBLE_MILESTONES[player.collected.size] || 0;
-    const amount = COLLECTIBLE_REWARD + milestone;
-    const tx = await this.store.applyEconomyTx({
-      playerId: player.id,
-      idempotencyKey: `collectible:${player.id}:${item.id}`,
-      deltaMoney: amount,
-      reason: "collectible_flamingo",
-      meta: { collectibleId: item.id, milestone },
-    });
-    if (tx.ok) player.money = tx.money;
-    this.bumpStat(player, "flamingosCollected");
-    return reply({ ok: true, amount });
+  handlePickupClaim(playerId,pickupId) {
+    const player=this.players.get(playerId);
+    if (!player || player.pickupPending) return handlePickupClaim(this,playerId,pickupId);
+    const pending=handlePickupClaim(this,playerId,pickupId);
+    player.pickupPending=pending;
+    const clear=()=>{if(player.pickupPending===pending)player.pickupPending=null;};
+    pending.then(clear,clear);
+    return pending;
   }
 
   missionSafehouseSpawn(player) {
@@ -1240,7 +1028,7 @@ export class GameRoom {
     }
     this.companions.detach(player);
     this.police.remove(player);
-    this.interactions?.onPlayerLeave(playerId);
+    const challengeDone=this.interactions?.onPlayerLeave(playerId);
     this.players.delete(playerId);
     this.playersByNetId.delete(player.netId);
     this.grid.remove(playerId);
@@ -1249,19 +1037,7 @@ export class GameRoom {
       other.knownPlayerNetIds.delete(player.netId);
     }
 
-    await Promise.all([
-      this.missions?.detach(player),
-      this.npcs?.detach(player),
-      player.finePending,
-      player.levelUpPending,
-      this.flushStats(player),
-      this.persistCrime(player),
-      this.store.savePlayerCheckpoint(playerId, {
-        // Disconnect inside: respawn at the door, never in pocket coords.
-        ...(player.interior ? player.interior.returnAnchor : { x: player.x, z: player.z, heading: player.heading }),
-        regionId: this.regionId,
-      }),
-    ]);
+    await checkpointDepartedPlayer(this,player,challengeDone);
     return true;
   }
 
@@ -1386,86 +1162,91 @@ export class GameRoom {
     if (this._tickSamplesMs.length > 600) this._tickSamplesMs.splice(0, this._tickSamplesMs.length - 600);
   }
 
-  buildSnapshotFor(playerId) {
+  buildSnapshotFor(playerId, frame = null) {
     const self = this.players.get(playerId);
     if (!self) return null;
 
     const nearbyPlayerIds = this.grid.queryRadius(self.x, self.z, this.interestRadius);
     const nearbyPlayers = [];
     const newPlayerMetas = [];
+    let closeObservers=0;
 
     for (let i = 0; i < nearbyPlayerIds.length; i++) {
       const id = nearbyPlayerIds[i];
       if (id === playerId) continue;
       const other = this.players.get(id);
       if (!other || other.interior) continue;
+      if(frame&&frame.police.observerCount>=8){
+        const dx=other.x-self.x,dz=other.z-self.z;
+        if(dx*dx+dz*dz<=40*40)closeObservers++;
+      }
       if (self.knownPlayerNetIds.get(other.netId) !== other.level) {
         self.knownPlayerNetIds.set(other.netId, other.level);
-        newPlayerMetas.push({
-          n: other.netId,
-          id: other.id,
-          username: other.username,
-          level: other.level,
-          title: titleForLevel(other.level),
-          avatar: other.avatar,
-          playerMesh: other.playerMesh,
-        });
+        let meta=frame?.playerMetas.get(other.netId);
+        if(!meta){
+          meta={
+            n:other.netId,id:other.id,username:other.username,level:other.level,
+            title:titleForLevel(other.level),avatar:other.avatar,playerMesh:other.playerMesh,
+          };
+          frame?.playerMetas.set(other.netId,meta);
+        }
+        newPlayerMetas.push(meta);
       }
-      nearbyPlayers.push({
-        n: other.netId,
-        id: other.id,
-        x: round2(other.x),
-        z: round2(other.z),
-        y: round2(other.elevY || 0),
-        h: round3(other.heading),
-        m: other.mode,
-        v: other.vehicleId || 0,
-        a: other.animState,
-      });
+      let row=frame?.playerRows.get(other.netId);
+      if(!row){
+        row={
+          n:other.netId,id:other.id,x:round2(other.x),z:round2(other.z),
+          y:round2(other.elevY||0),h:round3(other.heading),m:other.mode,
+          v:other.vehicleId||0,a:other.animState,
+        };
+        frame?.playerRows.set(other.netId,row);
+      }
+      nearbyPlayers.push(row);
     }
 
-    const nearbyVehIds = this.vehicles.grid.queryRadius(self.x, self.z, this.interestRadius)
-      .filter((id) => {
-        const owner = this.vehicles.get(id)?.storyVehicleOwner;
-        return !owner || owner === self.id;
-      });
+    // Row JSON reuse wins when observers share most entities. On sparse
+    // views JSON.stringify is faster; don't force the fragment encoder.
+    if(closeObservers>=7)frame.denseViewers.add(playerId);
+    const nearbyVehIds=this.vehicles.grid.queryRadius(self.x,self.z,this.interestRadius);
+    const nearby=new Set();
+    const activeVehicles=[];
+    const newVehicleMetas=[];
+    // Preserve candidate order and the owner's story visibility in one
+    // pass; do not repeat a registry get just to filter IDs.
+    for(const id of nearbyVehIds){
+      const v=this.vehicles.get(id);
+      if(!v || (v.storyVehicleOwner&&v.storyVehicleOwner!==self.id))continue;
+      nearby.add(id);
+      if(!self.knownVehicleNetIds.has(id)){
+        self.knownVehicleNetIds.add(id);
+        let meta=frame?.vehicleMetas.get(id);
+        if(!meta){meta=this.vehicles.serializeMeta(v);frame?.vehicleMetas.set(id,meta);}
+        newVehicleMetas.push(meta);
+      }
+      if(v.state===VEHICLE_STATE.PARKED){
+        if(self.parkedTicks.get(id)===v.dirtyTick)continue;
+        self.parkedTicks.set(id,v.dirtyTick);
+      }else self.parkedTicks.delete(id);
+      let row=frame?.vehicleRows.get(id);
+      if(!row){row=this.vehicles.serializeHot(v);frame?.vehicleRows.set(id,row);}
+      activeVehicles.push(row);
+    }
     // A sleeping car missing from the hot list is still present. Explicitly
     // retire only vehicles that actually left this player's interest area.
-    const nearby = new Set(nearbyVehIds);
-    const removedVehicles = [];
-    for (const id of self.nearbyVehicleNetIds) {
-      if (nearby.has(id)) continue;
+    const removedVehicles=[];
+    for(const id of self.nearbyVehicleNetIds){
+      if(nearby.has(id))continue;
       removedVehicles.push(id);
       self.parkedTicks.delete(id);
     }
-    self.nearbyVehicleNetIds = nearby;
-    const activeVehicles = [];
-    const newVehicleMetas = [];
-
-    for (let i = 0; i < nearbyVehIds.length; i++) {
-      const v = this.vehicles.get(nearbyVehIds[i]);
-      if (!v) continue;
-      if (!self.knownVehicleNetIds.has(v.netId)) {
-        self.knownVehicleNetIds.add(v.netId);
-        newVehicleMetas.push(this.vehicles.serializeMeta(v));
-      }
-      // A car may have moved and gone back to sleep outside this player's
-      // interest radius. Send its final position once when it comes back.
-      if (v.state === VEHICLE_STATE.PARKED) {
-        if (self.parkedTicks.get(v.netId) === v.dirtyTick) continue;
-        self.parkedTicks.set(v.netId, v.dirtyTick);
-      } else {
-        self.parkedTicks.delete(v.netId);
-      }
-      activeVehicles.push(this.vehicles.serializeHot(v));
-    }
+    self.nearbyVehicleNetIds=nearby;
 
     return {
       newPlayerMetas,
       newVehicleMetas,
       snapshot: {
         type: S2C.SNAPSHOT,
-        police: this.police.snapshot(self),
+        police: this.police.snapshot(self, frame?.police),
         crime: self.crime ? crimeSnapshot(self.crime) : undefined,
         tick: this.tickCount,
         serverTime: Date.now(),
@@ -1495,10 +1276,12 @@ export class GameRoom {
 
   broadcastSnapshots() {
     const startedAt = performance.now();
-    for (const player of this.players.values()) {
-      // Private interior: no street simulation, no snapshots (perf rule).
-      if (player.interior) continue;
-      const built = this.buildSnapshotFor(player.id);
+    let observers=0;
+    for(const player of this.players.values())if(!player.interior)observers++;
+    const frame=observers>=4?createSnapshotFrame(observers):null;
+    for(const player of this.players.values()){
+      if(player.interior)continue;
+      const built=this.buildSnapshotFor(player.id,frame);
       if (!built) continue;
       try {
         if (built.newPlayerMetas.length > 0) {
@@ -1511,7 +1294,7 @@ export class GameRoom {
           this.snapshotBytes += meta.length;
           player.sendFn(meta);
         }
-        const payload = encodeMessage(built.snapshot);
+        const payload=frame?.denseViewers.has(player.id)?encodeRoomSnapshot(built.snapshot,frame):encodeMessage(built.snapshot);
         this.snapshotsSent += 1;
         this.snapshotBytes += payload.length;
         player.sendFn(payload);
@@ -1574,38 +1357,7 @@ export class GameRoom {
     }
   }
 
-  async checkpointAll() {
-    if (this._checkpointInFlight) return;
-    this._checkpointInFlight = true;
-    try {
-      const dirty = [];
-      for (const player of this.players.values()) {
-        if (!player.dirtyCheckpoint) continue;
-        const at = player.pendingRespawn?.spawn ?? player.interior?.returnAnchor ?? player;
-        dirty.push({
-          regionId: this.regionId,
-          playerId: player.id,
-          x: at.x,
-          z: at.z,
-          heading: at.heading,
-          _ref: player,
-        });
-      }
-      for (const player of this.players.values()) void this.flushStats(player);
-      if (dirty.length === 0) return;
-      await this.store.savePlayerCheckpointsBatch(dirty);
-      for (let i = 0; i < dirty.length; i++) {
-        const p = dirty[i]._ref;
-        p.lastSavedX = dirty[i].x;
-        p.lastSavedZ = dirty[i].z;
-        p.dirtyCheckpoint = false;
-      }
-    } catch (e) {
-      console.error("[room] checkpointAll failed:", e);
-    } finally {
-      this._checkpointInFlight = false;
-    }
-  }
+  checkpointAll() { return checkpointRoom(this); }
 
   start() {
     if (this._tickTimer) return;
@@ -1643,6 +1395,8 @@ export class GameRoom {
       clearInterval(this._checkpointTimer);
       this._checkpointTimer = null;
     }
+    await this.interactions?.stop();
+    if (this._checkpointInFlight) await this._checkpointInFlight;
     await this.checkpointAll();
   }
 

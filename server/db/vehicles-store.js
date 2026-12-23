@@ -108,6 +108,7 @@ export const pgVehicleMethods = {
   },
 
   async getOwnedVehicle(vehicleId) {
+    if(typeof vehicleId!=="string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(vehicleId))return null;
     const rows = await this.sql`
       SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       FROM owned_vehicles

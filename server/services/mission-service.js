@@ -504,27 +504,9 @@ export class MissionService {
       this.publish(player);
       return;
     }
-    if (status === "succeeded" || status === "failed") {
-      player.analyticsPending = Promise.resolve(player.analyticsPending)
-        .then(async () => {
-          await this.store.recordAnalyticsEvent?.({
-            playerId: player.id,
-            eventName: status === "succeeded" ? "mission_completed" : "mission_failed",
-            properties: { missionId: mission.id },
-            regionId: this.regionId,
-            isTest: player.isTest,
-            isImpersonation: player.isImpersonation,
-          });
-          if (status === "succeeded") {
-            await this.store.markActivated?.(player.id, {
-              isImpersonation: player.isImpersonation,
-            });
-          }
-        })
-        .catch((e) => console.warn("[analytics] mission event failed:", e.message));
-    }
-    // Story receipts are first-clear only; regular fares pay once per attempt.
-    if (status === "succeeded") this.onComplete?.(player, mission);
+    if (status === "failed") this.recordOutcome(player, mission, status);
+    // A visually completed objective is not yet a settled mission. Award
+    // job points and record successful analytics only after its receipt.
     if (this.live) session.nextCheckpointAt = 0;
     if (status === "succeeded" && (repeatable || !session.completed.has(mission.id))) {
       session.pending.set(mission.id, {
@@ -541,9 +523,28 @@ export class MissionService {
           } : {}),
         },
         saved: false,
+        notifyCompletion: true,
       });
     }
     this.publish(player);
+  }
+
+  recordOutcome(player, mission, status) {
+    player.analyticsPending = Promise.resolve(player.analyticsPending)
+      .then(async () => {
+        await this.store.recordAnalyticsEvent?.({
+          playerId: player.id,
+          eventName: status === "succeeded" ? "mission_completed" : "mission_failed",
+          properties: { missionId: mission.id },
+          regionId: this.regionId,
+          isTest: player.isTest,
+          isImpersonation: player.isImpersonation,
+        });
+        if (status === "succeeded") {
+          await this.store.markActivated?.(player.id, {isImpersonation: player.isImpersonation});
+        }
+      })
+      .catch(error => console.warn("[analytics] mission event failed:", error.message));
   }
 
   step(player, dt) {
@@ -569,7 +570,7 @@ export class MissionService {
         stepDepotCab?.(player, shift);
       }
     }
-    if (this.live && !session.detached && session.ready && !session.checkpoint &&
+    if (this.live && !session.detached && session.ready && !session.checkpoint && !session.pending.size &&
         Date.now() >= session.nextCheckpointAt && session.runner.run &&
         (session.runner.run.status === "active" || session.taxiShift || session.lastCheckpointWasActive)) {
       void this.saveLiveCheckpoint(player);
@@ -682,6 +683,16 @@ export class MissionService {
       if (missionId === TRAVIS_CAR_MISSION && Number.isFinite(pending.progress.docksideAfter)) session.docksideAfter = pending.progress.docksideAfter;
       if (debt) await this.rememberTrailer(player, pending.progress, missionId);
       session.pending.delete(missionId);
+      // Recovered legacy reward_pending receipts may already have awarded
+      // points/reporting in the older runtime; do not blindly duplicate those.
+      if (pending.notifyCompletion) {
+        const mission=session.runner.catalog.find(m=>m.id===missionId);
+        if (mission) {
+          this.recordOutcome(player,mission,"succeeded");
+          try { this.onComplete?.(player,mission); }
+          catch(error) { console.warn("[missions] Completion callback failed:",error.message); }
+        }
+      }
     }
   }
 
@@ -700,11 +711,13 @@ export class MissionService {
   saveLiveCheckpoint(player) {
     const session = player.missions;
     if (session.checkpoint) return session.checkpoint;
+    // The prior active checkpoint is the recovery path if a crash happens
+    // before reward_pending is durable. Never clear it ahead of settlement.
+    if (session.pending.size) return Promise.resolve(false);
     session.nextCheckpointAt = Date.now() + LIVE_CHECKPOINT_MS;
     const run = session.runner.run;
     const active = run?.status === "active" && run !== session.playtestRun;
     const shift = session.taxiShift;
-    session.lastCheckpointWasActive = active || !!shift;
     const shiftState = shift ? {
       taxiShift: true,
       taxiShiftPose: this.stepsAuthority?.depotCabPose?.(player, shift) ?? shift.depotCabPose ?? null,
@@ -727,8 +740,13 @@ export class MissionService {
     }) : shiftState;
     session.checkpoint = Promise.resolve(this.store.saveMissionProgress(
       player.id, LIVE_CHECKPOINT, active || shift ? "active" : "abandoned", progress
-    )).catch((error) => console.warn("[missions] Could not save story checkpoint:", error.message))
-      .finally(() => { session.checkpoint = null; });
+    )).then(()=>{
+      session.lastCheckpointWasActive=active||!!shift;
+      return true;
+    }).catch((error)=>{
+      console.warn("[missions] Could not save story checkpoint:", error.message);
+      return false;
+    }).finally(() => { session.checkpoint = null; });
     return session.checkpoint;
   }
 
@@ -761,13 +779,13 @@ export class MissionService {
         });
       } else this.docksideRuns.delete(player.id);
     }
+    await session.wake?.saving;
+    await session.inFlight;
+    if (session.pending.size) await this.flush(player, false);
     if (this.live && session.ready) {
       await session.checkpoint;
       await this.saveLiveCheckpoint(player);
     }
     await player.analyticsPending;
-    await session.wake?.saving;
-    await session.inFlight;
-    if (session.pending.size) await this.flush(player, false);
   }
 }

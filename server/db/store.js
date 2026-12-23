@@ -10,6 +10,8 @@ import { sessionHousing } from "../../shared/session-housing.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
 import { memoryChatMethods, pgChatMethods } from "./chat-store.js";
 import { memoryFriendMethods, pgFriendMethods } from "./friends-store.js";
+import { memoryCollectibleMethods, pgCollectibleMethods } from "./collectibles-store.js";
+import { pgChallengeEscrowMethods } from "./challenge-escrow-store.js";
 
 function cashPickupAllowance(rows, amount, meta, now) {
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100 ||
@@ -159,6 +161,8 @@ class MemoryStore {
 
     const existing = this.ledger.get(idempotencyKey);
     if (existing) {
+      if(existing.playerId!==playerId || (existing.reason!=="tx" && existing.reason!==reason) || existing.itemId!==itemId)
+        return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
       return {
         ok: true,
         idempotentReplay: true,
@@ -320,33 +324,38 @@ class PostgresStore {
   }
 
   async init() {
-    const schemaPath = resolve(import.meta.dir, "schema.sql");
-    const ddl = readFileSync(schemaPath, "utf8").replace(/\uFEFF/g, "");
-    await this.sql.unsafe(ddl);
-
-    const migrationsDir = resolve(import.meta.dir, "migrations");
-    let files = [];
+    // Each process runs the idempotent schema and migration files. PostgreSQL
+    // IF NOT EXISTS does not serialize simultaneous CREATE TABLE statements.
+    // Reserve one session for an advisory lock across the whole sequence.
+    // Keep individual migrations' original transaction boundaries so a
+    // rolling restart does not hold all table locks until the final file.
+    const conn = await this.sql.reserve();
     try {
-      files = readdirSync(migrationsDir)
-        .filter((f) => f.endsWith(".sql"))
-        .sort();
-    } catch {
-      return;
-    }
+      await conn`SELECT pg_advisory_lock(741329013)`;
+      const schemaPath = resolve(import.meta.dir, "schema.sql");
+      const ddl = readFileSync(schemaPath, "utf8").replace(/\uFEFF/g, "");
+      await conn.unsafe(ddl);
 
-    for (const file of files) {
-      const sql = readFileSync(resolve(migrationsDir, file), "utf8").replace(/\uFEFF/g, "");
-      const stripped = sql
-        .split(/\r?\n/)
-        .filter((line) => !line.trim().startsWith("--"))
-        .join("\n")
-        .trim();
-      if (!stripped) continue;
-      await this.sql.unsafe(sql);
+      const migrationsDir = resolve(import.meta.dir, "migrations");
+      let files = [];
+      try {
+        files = readdirSync(migrationsDir).filter(f => f.endsWith(".sql")).sort();
+      } catch {
+        return;
+      }
+      for (const file of files) {
+        const sql = readFileSync(resolve(migrationsDir, file), "utf8").replace(/\uFEFF/g, "");
+        if (!sql.split(/\r?\n/).filter(line => !line.trim().startsWith("--")).join("\n").trim()) continue;
+        await conn.unsafe(sql);
+      }
+    } finally {
+      try { await conn`SELECT pg_advisory_unlock(741329013)`; }
+      finally { conn.release(); }
     }
   }
 
   async close() {
+    await this.closeChallengeLease?.();
     await this.sql.close();
   }
 
@@ -479,7 +488,9 @@ class PostgresStore {
       SELECT meta FROM economy_ledger
       WHERE player_id = ${playerId} AND idempotency_key = ${idempotencyKey} AND reason = 'pay_n_spray'
     `;
-    return saved?.meta ?? null;
+    let meta=saved?.meta;
+    if(typeof meta==="string"){try{meta=JSON.parse(meta);}catch{return null;}}
+    return meta && typeof meta==="object" && !Array.isArray(meta) ? meta : null;
   }
 
   async applyEconomyTx({
@@ -505,10 +516,12 @@ class PostgresStore {
 
       const curMoney = Number(playerRows[0].money);
       const existing = await tx`
-        SELECT id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
+        SELECT player_id,reason,item_id FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
       `;
 
       if (existing.length > 0) {
+        if(existing[0].player_id!==playerId || (existing[0].reason!=="tx" && existing[0].reason!==reason) || existing[0].item_id!==itemId)
+          return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
         let itemQuantity = null;
         if (itemId) {
           const itemRows = await tx`
@@ -571,7 +584,7 @@ class PostgresStore {
 
       await tx`
         INSERT INTO economy_ledger (player_id, idempotency_key, delta_money, item_id, delta_qty, reason, meta)
-        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${JSON.stringify(meta)})
+        VALUES (${playerId}, ${idempotencyKey}, ${deltaMoney}, ${itemId}, ${deltaQty}, ${reason}, ${JSON.stringify(meta)}::text::jsonb)
       `;
 
       return {
@@ -586,7 +599,7 @@ class PostgresStore {
   async saveMissionProgress(playerId, missionId, status, progress = {}) {
     await this.sql`
       INSERT INTO mission_progress (player_id, mission_id, status, progress, updated_at)
-      VALUES (${playerId}, ${missionId}, ${status}, ${JSON.stringify(progress)}, NOW())
+      VALUES (${playerId}, ${missionId}, ${status}, ${JSON.stringify(progress)}::text::jsonb, NOW())
       ON CONFLICT (player_id, mission_id) DO UPDATE
         SET status = EXCLUDED.status,
             progress = EXCLUDED.progress,
@@ -675,8 +688,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

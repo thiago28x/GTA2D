@@ -16,12 +16,12 @@ const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
  * - DELETE /features/:id                                      admin only
  * The page itself is /features.html.
  */
-export function createFeatureRequestRoutes({ auth, store }) {
+export function createFeatureRequestRoutes({ auth, store, verifyModerator = () => false }) {
   const createLimiter = createRateLimiter({ max: 10, windowMs: 60 * 60_000 });
   const commentLimiter = createRateLimiter({ max: 30, windowMs: 60 * 60_000 });
   const voteLimiter = createRateLimiter({ max: 120, windowMs: 60_000 });
 
-  return async function handle(req, url, cors) {
+  return async function handle(req, url, cors, moderationContext = {}) {
     if (url.pathname !== "/features" && !url.pathname.startsWith("/features/")) return null;
     const parts = url.pathname.split("/").filter(Boolean); // features, :id?, action?, :commentId?, upvote?
 
@@ -62,7 +62,7 @@ export function createFeatureRequestRoutes({ auth, store }) {
     if (!id || !UUID_RE.test(id)) return err(404, "not_found", "Feature request not found.", cors);
 
     if (parts.length === 2 && req.method === "DELETE") {
-      if (user.role !== "admin") return err(403, "forbidden", "Admin access required.", cors);
+      if (user.role !== "admin" || !await verifyModerator(req, user, moderationContext)) return err(403, "forbidden", "Admin access required.", cors);
       if (!(await store.deleteFeatureRequest(id))) {
         return err(404, "not_found", "Feature request not found.", cors);
       }
@@ -70,7 +70,7 @@ export function createFeatureRequestRoutes({ auth, store }) {
     }
 
     if (parts.length === 3 && parts[2] === "status" && req.method === "PATCH") {
-      if (user.role !== "admin") return err(403, "forbidden", "Admin access required.", cors);
+      if (user.role !== "admin" || !await verifyModerator(req, user, moderationContext)) return err(403, "forbidden", "Admin access required.", cors);
       const body = await readJson(req);
       if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
       if (!FEATURE_STATUSES.includes(body.value.status)) {
