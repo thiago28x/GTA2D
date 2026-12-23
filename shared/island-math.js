@@ -651,6 +651,18 @@ function heightEditBounds(edits) {
   return bounds;
 }
 
+// A conservative closed support for all bilinear sculpt samples. Only used
+// during a registered immutable no-base-zone cap build. The extra centimeter
+// encloses old 5-decimal gradeY cache aliases along the exact cell boundary.
+export function sparseTerrainSupportBounds(terrain) {
+  if (!terrain?.heightEdits || terrain.elevationZones?.length || terrain.flattenZones?.length ||
+      !maySkipZeroSparseTerrain(terrain)) return null;
+  const {minX,maxX,minZ,maxZ}=heightEditBounds(terrain.heightEdits);
+  if (![minX,maxX,minZ,maxZ].every(v=>Number.isSafeInteger(v) && Math.abs(v)<1e6)) return null;
+  return [(minX-1)*HEIGHT_EDIT_CELL-.01,(minZ-1)*HEIGHT_EDIT_CELL-.01,
+    (maxX+1)*HEIGHT_EDIT_CELL+.01,(maxZ+1)*HEIGHT_EDIT_CELL+.01];
+}
+
 function sampleHeightEdit(edits, x, z) {
   if (!edits) return 0;
   const gx = x / HEIGHT_EDIT_CELL, gz = z / HEIGHT_EDIT_CELL;

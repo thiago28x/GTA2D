@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { hasTerrainGrade, landHeight } from "../shared/island-math.js";
+import { hasTerrainGrade, landHeight, sparseTerrainSupportBounds } from "../shared/island-math.js";
 
 function footingBounds(part) {
   const geometry = part.geometry;
@@ -106,7 +106,7 @@ function patchNoise(x,z) {
 
 // Split ground faces along long edges before sampling the height field. This
 // preserves every original coastline/hole edge without a rectangular mask.
-export function buildGradedCap(shapes, map, material, brushPreview = false) {
+export function buildGradedCap(shapes, map, material, brushPreview = false, { optimizeSparseEdges = true } = {}) {
   const flat = new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2);
   const attr = flat.attributes.position, index = flat.index;
   const pos = [], uv = [], colors=[], normals = [], indices = [], verts = new Map();
@@ -144,6 +144,7 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
   // Keep the exact shoreline when painting. Only reduce inland slope sampling.
   const maxEdgeSq = (brushPreview ? 16 : 3.3) ** 2;
   const fineGrade = !brushPreview && map?.regionId === "vice-key-1";
+  const sparseBounds = fineGrade && optimizeSparseEdges ? sparseTerrainSupportBounds(map?.terrain) : null;
   const mids = new Map();
   function gradeY(x,z) {
     const key = x.toFixed(5)+","+z.toFixed(5);
@@ -154,6 +155,12 @@ export function buildGradedCap(shapes, map, material, brushPreview = false) {
   }
   function gradeEdge(a,b,distanceSq) {
     if (!fineGrade || distanceSq < 0.75**2) return false;
+    // If both endpoints lie beyond the same support edge, the midpoint
+    // does too. Every old cached grade sample is exactly +0 there.
+    if (sparseBounds && ((a[0]<sparseBounds[0] && b[0]<sparseBounds[0]) ||
+      (a[1]<sparseBounds[1] && b[1]<sparseBounds[1]) ||
+      (a[0]>sparseBounds[2] && b[0]>sparseBounds[2]) ||
+      (a[1]>sparseBounds[3] && b[1]>sparseBounds[3]))) return false;
     const delta = Math.abs(gradeY((a[0]+b[0])/2,(a[1]+b[1])/2) -
       (gradeY(...a) + gradeY(...b))/2);
     return delta > 0.024;

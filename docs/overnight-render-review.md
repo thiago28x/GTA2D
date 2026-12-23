@@ -225,3 +225,16 @@ Two focused Node tests pass: reference replacement, re-registration, ordinary ed
 | Mangrove Bay | 5.564 / 5.663ms | .847 / .637ms | n/a |
 
 The large grade-query ratio is a deliberately isolated tight loop, not actual game FPS; other maps without sparse edits bypass the expensive operation already.
+
+## Phase 19 — skip provably flat curvature checks in sparse terrain cap construction (fixed)
+
+VP1's fine curvature refinement still ran three cache-key/height lookups per candidate edge even on the overwhelming flat area. For explicitly registered immutable sculpt-only terrain, construct a conservative AABB covering *all* bilinear edit samples (one cell beyond outer authored lattice keys, plus .01m beyond the original five-decimal cache aliases). If both endpoints are beyond the same edge of this box, the midpoint is too, so all three original samples are exactly +0 and the curvature test cannot split the triangle. Original test kept for all uncertain edges and every other map/brush preview. This only skips unnecessary analysis, not triangles or visual quality.
+
+Focused deterministic test verifies 61,288 outside-support points, signed +0, boundary rounding and unregistered/empty/malformed/base-zone fallback. Actual VP1 and Rust cap indices and every vertex attribute byte match before and after in five separate cap builds. Synthetic mixed positive/negative edits plus a hole also match every byte (3,136 triangles).
+
+`node scripts/benchmark-sparse-cap-edges.mjs`, same prior coastline/sparse-height/grade-presence caches both paths:
+- VP1 70,035 triangles, 273.30→80.93ms median isolated CPU build.
+- Rust Harbor 79,634 triangles, 168.16→168.90ms (non-VP1 unchanged).
+- Synthetic positive/negative/holes fixture exact identical output.
+
+No measured complete loading time or FPS.
