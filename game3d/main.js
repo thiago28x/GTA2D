@@ -4979,7 +4979,6 @@ function tick(now) {
     fpsLastUpdatedAt = now;
   }
 
-  collectingPrototype.update(now);
   const crossingDoor = isCrossingDoor();
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const run = missionState?.run;
@@ -5398,6 +5397,7 @@ function tick(now) {
   });
 
   updateSfx(dt, activeInput);
+  collectingPrototype.update(now, !interiorState && world.group.visible);
   fruitTreeEffects.update(dt, !interiorState && world.group.visible);
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();

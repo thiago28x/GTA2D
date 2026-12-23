@@ -174,7 +174,10 @@ export function createCollectingPrototype({ scene, getPlayer, onToast, onPickupS
   }
 
   let toastCooldownUntil = 0;
-  function update(now) {
+  function update(now, outdoor = true) {
+    // Outdoor pickups must not render, respawn, or collect in an interior.
+    group.visible = outdoor;
+    if (!outdoor) return;
     const p = getPlayer();
     for (let i = respawns.length - 1; i >= 0; i--) {
       if (now >= respawns[i]) { respawns.splice(i, 1); spawn(); }
