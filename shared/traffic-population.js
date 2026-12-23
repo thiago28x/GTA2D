@@ -28,22 +28,44 @@ export function computeTrafficShares(ids, zoneBuckets, eligibleWeight) {
  * `targetShare` (0..1), holding every other vehicle fixed.
  * weightFor(id, weight, zoneId) returns spawn weight given a rarity weight.
  */
-export function solveTrafficWeight(ids, id, targetShare, zoneBuckets, weightFor) {
-  if (!(targetShare > 0)) return 0;
-  // weightFor(otherId, weight, zoneId): weight is the trial rarity weight for
-  // `id`, and null for every other vehicle (meaning: its current weight).
-  const shareAt = (weight) => computeTrafficShares(
-    ids,
-    zoneBuckets,
-    (otherId, zoneId) => weightFor(otherId, otherId === id ? weight : null, zoneId),
-  ).get(id) || 0;
-  let lo = 0;
-  let hi = 1;
-  while (shareAt(hi) < targetShare && hi < 100000) hi *= 2;
-  for (let i = 0; i < 48; i++) {
-    const mid = (lo + hi) / 2;
-    if (shareAt(mid) < targetShare) lo = mid;
-    else hi = mid;
+export const MAX_TRAFFIC_WEIGHT=100000;
+
+// All non-target vehicle weights are fixed across the binary search. Compute
+// each zone's other-weight denominator once; subsequent probes calculate the
+// target's share only instead of rebuilding the full roster repeatedly.
+export function createTrafficWeightSolver(ids,id,zoneBuckets,weightFor){
+  if(!ids.includes(id))return ()=>0;
+  const zones=[];
+  for(const {zoneId,weight} of zoneBuckets){
+    if(!(weight>0))continue;
+    let others=0;
+    for(const other of ids){
+      if(other===id)continue;
+      const w=weightFor(other,null,zoneId);
+      if(w>0)others+=w;
+    }
+    zones.push({zoneId,weight,others});
   }
-  return Math.round(((lo + hi) / 2) * 1000) / 1000;
+  const shareAt=trial=>{
+    let share=0;
+    for(const {zoneId,weight,others} of zones){
+      const w=weightFor(id,trial,zoneId);
+      if(w>0)share+=weight*(w/(others+w));
+    }
+    return share;
+  };
+  return targetShare=>{
+    if(!Number.isFinite(targetShare)||!(targetShare>0))return 0;
+    let lo=0,hi=1;
+    while(shareAt(hi)<targetShare&&hi<MAX_TRAFFIC_WEIGHT)hi=Math.min(MAX_TRAFFIC_WEIGHT,hi*2);
+    if(hi===MAX_TRAFFIC_WEIGHT&&shareAt(hi)<targetShare)return hi;
+    for(let i=0;i<48;i++){
+      const mid=(lo+hi)/2;
+      if(shareAt(mid)<targetShare)lo=mid;else hi=mid;
+    }
+    return Math.round(((lo+hi)/2)*1000)/1000;
+  };
+}
+export function solveTrafficWeight(ids,id,targetShare,zoneBuckets,weightFor){
+  return createTrafficWeightSolver(ids,id,zoneBuckets,weightFor)(targetShare);
 }
