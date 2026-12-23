@@ -153,12 +153,15 @@ export class EditorRoadPreview {
     this.lastKeep=new Set(keepRoadIds);this.dirty=false;
     return true;
   }
-  render(island,map,draw,{enabled=true,live=false,keepRoadIds=new Set()}={}){
+  render(island,map,draw,{enabled=true,live=false,keepRoadIds=new Set(),keepPlanters=false}={}){
     if(this.disposed)return draw();
     if(!live&&this.lastLive){this.liveSampling?.clear();this.lastLive=false;this.dirty=true;}
     const actual=island?.roadGroup;
     if(!enabled||!actual?.visible||!island.group?.visible)return draw();
-    if(live)keepRoadIds=new Set(); // old detailed mesh would show a stale spline
+    if(live){ // Old decoration and detailed meshes would show the stale spline.
+      keepRoadIds=new Set();
+      keepPlanters=false;
+    }
     const changedKeep=keepRoadIds.size!==this.lastKeep.size||[...keepRoadIds].some(id=>!this.lastKeep.has(id));
     const sourceChanged=live?this.lastMap!==map:this.lastSource!==island.editorRoadSource;
     if(this.dirty||this.lastIsland!==island||this.lastLive!==live||sourceChanged||changedKeep){
@@ -166,8 +169,10 @@ export class EditorRoadPreview {
     }
     const hidden=[];
     function hide(obj){if(obj.visible){obj.visible=false;hidden.push(obj);}}
-    if(!keepRoadIds.size)hide(actual);
-    else for(const child of actual.children)if(!keepRoadIds.has(child.userData.roadId))hide(child);
+    if(!keepRoadIds.size&&!keepPlanters)hide(actual);
+    else for(const child of actual.children){
+      if(!keepRoadIds.has(child.userData.roadId)&&!(keepPlanters&&child.name==="RoadsidePlanters"))hide(child);
+    }
     this.group.visible=true;
     try{return draw();}
     finally{this.group.visible=false;for(const obj of hidden)obj.visible=true;}

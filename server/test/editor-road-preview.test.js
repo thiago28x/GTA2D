@@ -106,3 +106,18 @@ test("reset releases old map road preview even when Detail mode never renders it
  assert.equal(disposed,1);assert.equal(p.mesh,null);assert.equal(p.lastIsland,null);assert.equal(p.lastMap,null);assert.equal(p.lastSource,null);
  p.render(island,map,()=>assert.ok(p.mesh));p.dispose();
 });
+
+test("road geometry and roadside planter quality are independently switchable outside live road edits",()=>{
+  const scene=new THREE.Scene(),group=new THREE.Group(),roads=new THREE.Group();group.add(roads);scene.add(group);
+  const map={regionId:"vice-key-1",terrain:{polygon:[[-50,-50],[50,-50],[50,50],[-50,50]]},roads:{paths:[createRoadPath({id:"a",points:[[0,0],[20,0]]})]}};
+  const island={group,roadGroup:roads,editorRoadSource:buildLiveEditorRoadSource(map)},p=new EditorRoadPreview(scene);
+  const full=new THREE.Group(),planters=new THREE.Group(),hidden=new THREE.Group();
+  full.userData.roadId="a";planters.name="RoadsidePlanters";hidden.visible=false;
+  roads.add(full,planters,hidden);
+  p.render(island,map,()=>{
+    assert.equal(roads.visible,true);assert.equal(full.visible,false);assert.equal(planters.visible,true);
+  },{keepPlanters:true});
+  p.render(island,map,()=>assert.equal(roads.visible,false),{live:true,keepPlanters:true});
+  assert.deepEqual([roads.visible,full.visible,planters.visible,hidden.visible],[true,true,true,false]);
+  p.dispose();
+});

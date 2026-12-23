@@ -9215,7 +9215,7 @@ function frame(now, dt) {
         enabled: previewTerrain, live: liveTerrain, outlineOnly: options.fast && liveTerrain,
       });
       const draw = () => roadPreview.render(island, editorHeightMap(), drawLand, {
-        enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads,
+        enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads, keepPlanters: options.planters,
       });
       if (usePreview) {
         motionPreview.render(editableRoot, records, draw, {
