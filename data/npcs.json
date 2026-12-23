@@ -742,7 +742,9 @@
         "debt"
       ],
       "perk": "taxi_fares",
-      "missions": ["taxi_diner_shift"],
+      "missions": [
+        "taxi_diner_shift"
+      ],
       "dating": {
         "dateable": false,
         "favoriteDate": null
@@ -3877,6 +3879,53 @@
         "friend": [
           "Saved you a spot by the water.",
           "Sunset here never gets old, huh?"
+        ]
+      }
+    },
+    {
+      "id": "archetype-bouncer_club",
+      "name": "Club Bouncer",
+      "tier": 0,
+      "role": "Club Bouncer",
+      "portrait": null,
+      "bodyPreset": "bouncer_club",
+      "voice": "crowd_bouncer_club",
+      "home": "NORTH_LOOP_HOUSE",
+      "work": "PARKWAY_DINER",
+      "spawn": "PARKWAY_DINER",
+      "spawnOffset": [
+        0,
+        0
+      ],
+      "faction": "Locals",
+      "traits": [
+        "watchful",
+        "reserved"
+      ],
+      "likes": [
+        "music",
+        "quiet_shifts"
+      ],
+      "hates": [
+        "fights",
+        "troublemakers"
+      ],
+      "perk": "none",
+      "missions": [],
+      "dating": {
+        "dateable": false,
+        "favoriteDate": null
+      },
+      "dialogue": {
+        "stranger": [
+          "Evening.",
+          "Keep the entrance clear."
+        ],
+        "talking": [
+          "Everything quiet tonight?"
+        ],
+        "friend": [
+          "Good to see you."
         ]
       }
     }

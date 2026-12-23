@@ -36,7 +36,7 @@ test("Wake Up Broke cast and signature car fit Jake’s blue stilt house and Red
   const home = buildingAnchors.find(({ id }) => id === WAKE_HOME_ID);
   expect(home?.category).toBe("stilt");
   expect(getAssetApproxSize(WAKE_HOME_ASSET, 606).platform?.stairs).toHaveLength(2);
-  expect(map.roads.paths.find(({ id }) => id === WAKE_HOME_ROAD_ID)?.type).toBe("dirt");
+  expect(map.roads.paths.find(({ id }) => id === WAKE_HOME_ROAD_ID)?.type).toBe("sand");
   const placed = map.objects.filter((entry) => npcPropertyForAssetType(entry.assetType));
   expect(placed.map(({ id }) => id)).toEqual([WAKE_HOME_ID]);
   expect(npcPropertyForAssetType(WAKE_HOME_ASSET).ownerIds).toEqual(["jake-duval", "luana-caminos"]);

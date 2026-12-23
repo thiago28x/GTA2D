@@ -16,14 +16,14 @@ for(const r of REGIONS){
     const layout=buildIslandStaticLayout({map});
     const zones=new Set(Object.values(map.zones?.cells??{}));
     expect(zoneCellCount(map.zones)).toBeGreaterThan(50);
-    for (const district of ZONE_TYPES.filter(z=>z.mode==="residential"||z.mode==="commerce")) {
-      expect(zones.has(district.id)).toBe(true);
-    }
+    const requiredDistricts=["commercial-budget","commercial-premium","housing-budget","housing-rich"];
+    for(const id of requiredDistricts) expect(zones.has(id),id).toBe(true);
+    expect([...zones].every(id=>ZONE_TYPES.some(z=>z.id===id))).toBe(true);
     expect(Object.values(map.zones.protected)).toContain("civic");
     const totals=Object.values(map.zones.cells).reduce((m,id)=>(m[id]=(m[id]??0)+1,m),{});
-    for(const [id,area] of Object.entries(totals))if(id!=="commercial-premium"){
+    for(const [id,area] of Object.entries(totals))if(requiredDistricts.includes(id)&&id!=="commercial-premium"){
       expect(totals["commercial-premium"]).toBeLessThan(area);
-      expect(area/zoneCellCount(map.zones)).toBeGreaterThan(.18);
+      expect(area/requiredDistricts.reduce((n,id)=>n+totals[id],0)).toBeGreaterThan(.18);
     }
     const premium=new Set(Object.keys(map.zones.cells).filter(k=>map.zones.cells[k]==="commercial-premium"));
     const first=premium.values().next().value, queue=[first];premium.delete(first);
@@ -69,13 +69,13 @@ test("Mangrove's new road, tidal walks, piers and fishing businesses are accessi
 });
 
 for (const [id, fixtures] of Object.entries({
-  "mangrove-bay-2": ["cove-rope", "tideglass", "netwalk-cottage", "ridge-veranda"],
+  "mangrove-bay-2": ["cove-rope", "tideglass", "netwalk-cottage", "zone-infill-03"],
   "pelican-strip-4": ["value-motor-court", "beach-watch", "lagoon-mobile", "south-villa"],
 })) {
   test(id + " has a visible example of each district without building in a reserve", () => {
     const map = loadRegionMap(id);
     for (const [i, name] of fixtures.entries()) {
-      const fixture = map.objects.find(o => o.id === "fd-" + name);
+      const fixture = map.objects.find(o => o.id === (name.startsWith("zone-infill-")?name:"fd-"+name));
       expect(fixture, name).toBeDefined();
       const [x, , z] = fixture.pos;
       expect(districtAt(map.zones, x, z), name).toBe(

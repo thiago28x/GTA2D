@@ -80,7 +80,7 @@ test("both cars can enter and leave the marina's mission bay and visitor parking
   expect(pointInParts(locations.car.x, locations.car.z, ground.getSurface("vk-redban-apron").allowed)).toBe(true);
   const arrival = [locations.MARINA.x, locations.MARINA.z];
   const bay = [arrival, [locations.car.x, locations.car.z]];
-  const lot = [[-14.35, -23.56], [-15.02, -26.0], [-15.5, -30.25]];
+  const lot = [[-8.85, -24.06], [-8.4, -27.5], find("vk-coastal-pass-marina-1").pos.filter((_,i)=>i!==1)];
   expect(pointInParts(...lot.at(-1), parking.allowed)).toBe(true);
   const colliders = buildIslandStaticLayout({ map }).colliders.concat(roadFurnitureColliders(map));
   for (const id of ["redHatchback", "elCamino"]) {

@@ -31,7 +31,7 @@ describe("Building presets, categories & non-emergency shop parking", () => {
 
   test("all building presets belong to valid categories with valid archetype configs", () => {
     const categoryIds = new Set(BUILDING_CATEGORIES.map((c) => c.id));
-    expect(categoryIds).toEqual(new Set(["family", "stilt", "trailer", "rich", "hotels", "marina", "shops", "commercial", "landmarks", "civic", "parking"]));
+    expect(categoryIds).toEqual(new Set(["family", "stilt", "trailer", "rich", "hotels", "marina", "shops", "commercial", "landmarks", "props", "civic", "parking"]));
 
     const requiredPresets = [
       "policeStation",
@@ -51,7 +51,9 @@ describe("Building presets, categories & non-emergency shop parking", () => {
       expect(categoryIds.has(preset.category)).toBe(true);
       expect(typeof preset.archetype).toBe("string");
       expect(typeof preset.label).toBe("string");
-      expect(preset.palette).toBeDefined();
+      if (preset.archetype === "enclosedGarage") {
+        expect(preset.variant).toBeDefined(); // this generator owns its fallback colors
+      } else expect(preset.palette).toBeDefined();
     }
   });
 
@@ -90,12 +92,12 @@ describe("Building presets, categories & non-emergency shop parking", () => {
     const scaledSize = getAssetApproxSize("house:colony_deco", 1, 2);
     const oceanViewSize = getAssetApproxSize("house:ocean_view_hotel");
 
-    expect(defaultSize.radiusX).toBeCloseTo((7.2 * 0.5 + 2.75) * 1.25);
-    expect(defaultSize.radiusZ).toBeCloseTo((4.6 * 0.5 + 3.85) * 1.25);
+    expect(defaultSize.radiusX).toBeCloseTo((PRESETS.colony_deco.hotel.width * 0.5 + 2.75) * PRESETS.colony_deco.modelScale);
+    expect(defaultSize.radiusZ).toBeCloseTo((PRESETS.colony_deco.hotel.depth * 0.5 + 3.85) * PRESETS.colony_deco.modelScale);
     expect(scaledSize.radiusX).toBeCloseTo(defaultSize.radiusX * 2);
     expect(scaledSize.radiusZ).toBeCloseTo(defaultSize.radiusZ * 2);
-    expect(oceanViewSize.radiusX).toBeCloseTo(7.3 * 1.25);
-    expect(oceanViewSize.radiusZ).toBeCloseTo(6.7 * 1.25);
+    expect(oceanViewSize.radiusX).toBeCloseTo(7.3 * PRESETS.ocean_view_hotel.modelScale);
+    expect(oceanViewSize.radiusZ).toBeCloseTo(6.7 * PRESETS.ocean_view_hotel.modelScale);
 
     const layout = buildIslandStaticLayout({
       seed: 7777,

@@ -29,7 +29,7 @@ for (const key of keys) {
 }
 
 test("placed kiosks keep their scaled colliders and don't create driveway cars", () => {
-  const empty = { regionId: "vice-key-1", objects: [] };
+  const empty = { regionId: "vice-key-1", terrain: {authoredOnly:true}, objects: [] };
   const base = buildIslandStaticLayout({ seed: 7777, map: empty });
   const objects = keys.map((key, i) => ({
     id: "added-" + key, source: "added", category: "building", assetType: "house:" + key,

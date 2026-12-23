@@ -3,10 +3,13 @@ import { createGameServer } from "../index.js";
 import { createStore } from "../db/store.js";
 import { loadRegionMap } from "../world/map-loader.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { canMoveTo } from "../../shared/vehicle-physics.js";
+import { roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import {
-  DOCKSIDE_REGION, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME,
+  DOCKSIDE_REGION, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, DOCKSIDE_CAR_ID,
   docksideLocations, soleDocksideMarina, docksideMarinaPoint,
 } from "../../shared/dockside-playtest.js";
 
@@ -36,6 +39,11 @@ test("saved Vice Key landmarks give valid, dry Dockside playtest stops", () => {
   expect(buildingAnchors.find(({ id }) => id === saved.id)).toMatchObject({ archetype: "redbanMarina", signText: "REDBAN" });
   expect(loc.MARINA.radius).toBe(3.5);
   expect(loc.BAIT_SHOP.radius).toBe(3.5);
+  const radius = getVehicleSpec(DOCKSIDE_CAR_ID).radius;
+  for(let i=0;i<=20;i++){
+    const t=i/20;
+    expect(canMoveTo(30.69+(loc.BAIT_SHOP.x-30.69)*t,50.22+(loc.BAIT_SHOP.z-50.22)*t,[...colliders,...roadFurnitureColliders(map)],radius,.3,map)).toBe(true);
+  }
   for (const [name, { x, z }] of Object.entries(loc)) {
     expect(isOnLandOrBridge(x, z, 1.6, map), name).toBe(true);
     expect(colliders.filter((c) =>

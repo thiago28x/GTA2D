@@ -7,7 +7,7 @@ import { closestPointOnSegment2D, getSidewalkSpec } from "../../shared/road-netw
 import { sidewalkRoutes } from "../../shared/sidewalk-routes.js";
 
 test("Vice Key walkers spread across the island and stay on rendered sidewalks", () => {
-  const map = loadRegionMap("vice-key-1");
+  const map = {...loadRegionMap("vice-key-1"),population: undefined};
   const { colliders } = buildIslandStaticLayout({ map });
   const manager = new NpcManager({ map, colliders });
   const people = manager.spawnDefaultPopulation({ drivers: 0 });
@@ -82,7 +82,7 @@ test("Rust Harbor supports a larger population than the default sidewalk budget"
 
 test("saved density scales civilian routes and excludes disabled roads", async () => {
   const { normalizeIslandMap } = await import("../../shared/island-map-schema.js");
-  const base = loadRegionMap("vice-key-1");
+  const base = {...loadRegionMap("vice-key-1"),population:undefined};
   const [roadA, roadB, roadC] = base.roads.paths.slice(1, 4);
   const raw = {
     ...base, roads: { ...base.roads, paths: [roadA, roadB, roadC] },

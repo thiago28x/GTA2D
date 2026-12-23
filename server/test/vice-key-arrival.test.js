@@ -39,7 +39,7 @@ test("walking routes from Redban and fish counter parking are clear", () => {
 
 test("the Caminbro clears the marked garage apron and decorations follow its garage", () => {
   const { PAY_N_SPRAY, garage } = travisOpeningLocations(map);
-  clearLine([140.75,-33.78],[PAY_N_SPRAY.x,PAY_N_SPRAY.z],1.48);
+  clearLine([73.21569571080725,25.960378991970906],[PAY_N_SPRAY.x,PAY_N_SPRAY.z],1.48);
   clearLine([PAY_N_SPRAY.x,PAY_N_SPRAY.z],[garage.bay.x,garage.bay.z],1.48);
   // An existing author-placed garage owns its approach, rather than leaving
   // behind orphaned art or appending duplicate pieces on reload.
@@ -47,8 +47,9 @@ test("the Caminbro clears the marked garage apron and decorations follow its gar
   const repeated = withTravisOpeningAssets(moved);
   const parts = repeated.objects.filter(o => o.parentId === garage.id);
   expect(parts).toHaveLength(3);
-  expect(parts[0].pos[0]).toBeCloseTo(150 + Math.sin(moved.objects.find(o => o.id === garage.id).rotY)*10.66,4);
-  expect(parts[0].pos[2]).toBeCloseTo(-46 + Math.cos(moved.objects.find(o => o.id === garage.id).rotY)*10.66,4);
+  const movedGarage=moved.objects.find(o=>o.id===garage.id);
+  expect(parts[0].pos[0]).toBeCloseTo(150 + Math.sin(movedGarage.rotY)*10.66*movedGarage.scale,4);
+  expect(parts[0].pos[2]).toBeCloseTo(-46 + Math.cos(movedGarage.rotY)*10.66*movedGarage.scale,4);
   expect(base.objects.filter(o => o.id === PAY_N_SPRAY_ID)).toHaveLength(1);
   expect(base.objects.filter(o => o.parentId === PAY_N_SPRAY_ID)).toHaveLength(3);
 });
@@ -60,7 +61,7 @@ test("ordinary Vice Key and Travis Workshop share one usable physical garage", (
   expect(regular.approach).toEqual(travisOpeningLocations(map).PAY_N_SPRAY);
   expect(resprayGarage(loadRegionMap("mangrove-bay-2"))).toBeNull();
   const ordinaryColliders = buildIslandStaticLayout({ map: base }).colliders.concat(roadFurnitureColliders(base));
-  const road = [140.75, -33.78];
+  const road = [73.21569571080725, 25.960378991970906];
   for (const vehicleRadius of [1.32, 1.48]) {
     const waypoints = [road, [regular.approach.x, regular.approach.z], [regular.bay.x, regular.bay.z]];
     for (let n = 1; n < waypoints.length; n++) {

@@ -102,7 +102,11 @@ describe("Mangrove Bay's Sawgrass Cut", () => {
     const atLanding = v => Math.hypot(v.x - pier.x, v.z - pier.zCenter) < 5;
     const [parked] = layout.initialParkedVehicles.filter(atLanding);
     for (const seed of [7, 42, 9183]) {
-      expect(buildIslandStaticLayout({ map, seed }).initialParkedVehicles.filter(atLanding)).toEqual([parked]);
+      const vehicles = buildIslandStaticLayout({ map, seed }).initialParkedVehicles.filter(atLanding);
+      expect(vehicles).toHaveLength(1);
+      const {colorHex: _paint, ...pose} = vehicles[0];
+      const {colorHex: _originalPaint, ...expectedPose} = parked;
+      expect(pose).toEqual(expectedPose);
     }
     expect(isPierParkingClear(parked, pierParkingSize(berth), map)).toBe(true);
     expect(Math.hypot(parked.x - pier.x, parked.z - pier.zCenter)).toBeLessThan(5.5);

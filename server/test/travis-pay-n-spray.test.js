@@ -270,11 +270,21 @@ test("only Jake's car can be repainted and handed off; Redban's offer survives t
     expect(state().offer.id).toBe(DOCKSIDE_OFFER);
 
     action("accept_offer", DOCKSIDE_OFFER);
-    const pickup = (await getStep(0, DOCKSIDE_MISSION)).objective;
+    const meet = (await getStep(0, DOCKSIDE_MISSION)).objective;
+    Object.assign(player(), { x:meet.x, z:meet.z });
+    for(let i=0;i<8&&player().missions.runner.run.stepIndex===0;i++){
+      room.step(.05);
+      if(player().missions.runner.run.dockside) player().missions.runner.run.dockside.phaseStartedAt -= 10000;
+    }
+    const pickup = (await getStep(1, DOCKSIDE_MISSION)).objective;
     const gulf = vehicle(DOCKSIDE_CAR_ID);
     await seat(gulf);
     setPose(gulf, pickup);
-    const delivery = (await getStep(1, DOCKSIDE_MISSION)).objective;
+    const load = (await getStep(2, DOCKSIDE_MISSION)).objective;
+    setPose(gulf,load);
+    await until(()=>player().missions.runner.run.dockside?.phase==="loading", "load parcel");
+    player().missions.runner.run.dockside.phaseStartedAt -= 20000;
+    const delivery = (await getStep(3, DOCKSIDE_MISSION)).objective;
     setPose(gulf, delivery);
     await until(() => state().catalog.some(({ id, completed }) => id === DOCKSIDE_MISSION && completed), "separate Dockside payout");
     expect(state().money).toBe(750);

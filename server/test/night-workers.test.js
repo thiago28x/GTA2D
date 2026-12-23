@@ -96,7 +96,7 @@ describe("night workers", () => {
 
   test("syncNightWorkers spawns only at night, caps civilians at 30% shady presets, and restores at dawn", () => {
     const map = JSON.parse(readFileSync(resolve(ROOT, "data/island-maps/vice-key-1.json"), "utf8"));
-    const manager = new NpcManager({ map });
+    const manager = new NpcManager({ map: {...map, population: undefined} });
     // Seed a mix of normal daytime NPCs (including beach_aunt) and shady ones + 1 police
     const totalCivilians = 10;
     const daytimePresets = [

@@ -8,17 +8,17 @@ import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { canMoveTo, DEFAULT_VEHICLE_SPEC, stepVehicle } from "../../shared/vehicle-physics.js";
 import { sampleRoadCurve } from "../../shared/road-network.js";
 
-test("Citrus Market keeps its real walls without blocking Garden Terrace", () => {
+test("Windlass grocery keeps its real walls without blocking Cicada Walk", () => {
   const map = loadRegionMap("vice-key-1");
-  const market = map.objects.find(({ id }) => id === "citrus-grocery");
+  const market = map.objects.find(({ id }) => id === "vk-lot-280");
   const staticLayout = buildIslandStaticLayout({ map });
   const colliders = staticLayout.colliders.concat(roadFurnitureColliders(map));
   const collider = colliders.find((c) => c.x === market.pos[0] && c.z === market.pos[2]);
   expect(collider.drivingFootprint).toEqual(collider.body);
   const oldShape = { ...collider, drivingFootprint: undefined };
   const spec = { ...DEFAULT_VEHICLE_SPEC, ...getVehicleSpec("elCamino"), maxSpeed: 5 };
-  const road = getRoadLayout(map).sampledRoads.find(({ id }) => id === "blue-mid-terrace").road;
-  const route = sampleRoadCurve(road.points, road.smooth, 0.65).filter(([x]) => x > -21 && x < -2);
+  const road = getRoadLayout(map).sampledRoads.find(({ id }) => id === "blue-south-er").road;
+  const route = sampleRoadCurve(road.points, road.smooth, 0.65).filter(([x,z]) => Math.hypot(x-market.pos[0],z-market.pos[2])<17);
   const phantom = route.filter(([x, z]) => !canMoveTo(x, z, [oldShape], spec.radius, 0.1, map));
   expect(phantom.length).toBeGreaterThan(8);
   expect(route.every(([x, z]) => canMoveTo(x, z, colliders, spec.radius, 0.1, map))).toBe(true);
