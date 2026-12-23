@@ -218,3 +218,60 @@ Confirmed: dealership wallet debit/owned vehicle/ledger were atomic, but `carsBo
 The existing wallet transaction now updates its appropriate lifetime counters under the same player/receipt locks; Memory and offline session wallet methods mirror that logic. HTTP no longer adds a duplicate `carsBought` callback. Both owned and generic street-car paid repaint transactions increment `resprays` exactly on new receipt; the room uses an internal confirmation flag to skip a second checkpoint increment, keeping fallback behavior for legacy/fixture stores that don't handle durable stats. Story-free Travis paint performs no wallet transaction or increment. Premium/seasonal HEAT vehicle counts already committed within their receipt and remain unchanged. No historical backfill, price, wallet amount, ownership, entitlement or migration change.
 
 Tests: concurrent identical garage/vehicle/respray receipts across two real disposable PostgreSQL pools, repeat after original store closed, deliberate ledger uniqueness failure rolls back wallet/car/stats, insufficient money and fingerprint conflicts unchanged, direct Memory and Solo parity, HTTP wrapper no double count, paid/fallback/story-free room quote handling. Existing focused player stats and respray checkout tests also pass: **10 tests / 123 assertions**. When merging editor backend pending-work guard, preserve its stricter late actor/driver respray world-effect fence and apply only `!tx.statsCommitted` to the room counter line.
+
+### Phase 23: Active socket scalar validation and action dispatch
+
+A decoded JSON object such as `{"toString":null,"valueOf":null}` caused
+`Number(value)` / `String(value)` coercion to throw in movement, vehicle
+entry, interior entry, pickup and challenge handlers. Arrays could also
+silently become real IDs or movement flags; a non-boolean challenge response
+could turn into a decline. Movement now rejects structured scalars before
+consuming a sequence, and direct sanitization never invokes such coercion;
+finite safe sequence numbers and intended numeric-string forms still work.
+Vehicle registry entry uses the same scalar conversion, while authored
+door/pickup/player/challenge IDs remain strings. Stakes keep numeric-string
+and omitted-free behavior, and acceptance requires an actual boolean.
+Malformed requests preserve existing error codes/messages and do not grant,
+board, spend, move, or consume a pending challenge.
+
+The active room action switch now lives in
+`server/realtime/active-room-actions.js`; ordinary inputs still run
+synchronously without an await, and synchronous throws and returned promise
+rejections (including interior transactions, pickups, companion actions and
+shops) are observed rather than leaking as unhandled rejections. No packet
+bodies are logged. Transport chat/ping and JOIN ownership stay unchanged.
+Merge note: preserve the combined branch's tracked pending room-action
+promises, nearby WELCOME and stale interior exit state reply; this is the
+transport boundary, not a replacement for room-side durability tracking.
+
+Focused test: a real disposable two-client WS room sent structured malformed
+gameplay messages, confirmed unchanged sequence/vehicle/interior/balance and
+challenge state, then valid legacy movement, vehicle and free race action
+succeeded. Malformed accept did not discard an invite; valid reject did.
+Direct injected synchronous and asynchronous dispatch errors were observed
+once. Input-shape and movement-sync fixtures: 23 tests, 965 assertions, all
+passed, no browser or live service.
+
+### Phase 24: Feature board pagination and verified moderation
+
+The public board used to return at most 200 records, so older requests could
+never be reached. Added opt-in `GET /features?limit=30&offset=0` with a bounded
+limit (1–60) and offset (0–10000), returning
+`{items, hasMore, canModerate}`. Existing no-limit/no-offset GET returns its
+unchanged legacy array. Filters and popular/newest sorting retain their
+semantics; explicit pages break same-date ties by stable descending ID in
+both memory and PostgreSQL. SQL requests at most limit+1 features and fetches
+comments only for those feature IDs rather than the legacy 200-row page.
+The moderation flag is derived from the exact same verified admin-role,
+non-banned, request-context check as PATCH/DELETE; it is not an authorization
+bypass and bearer responses remain private/no-store. The coordinated UI
+agent owns the page/filter/navigation and optimistic-action generation guards.
+
+Disposable fixtures seeded 215 requests (tied dates, categories/status, votes,
+comments), traversed every page, found all records beyond the old ceiling,
+checked anonymous and personalized flags, bounded malformed paging, exact
+moderation vs real route authorization, and unchanged legacy behavior.
+Both actual PostgreSQL and memory passed, as did the existing feature HTTP
+suite: 3 tests / 552 assertions. Offset pagination is deliberately simple;
+new concurrent posts/votes can reorder the board between separate requests,
+so the UI reloads the relevant list after a mutation.

@@ -4,6 +4,15 @@ import { err, json, readJson, bearer, privateHeaders, authorizationVary } from "
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const MAX_PAGE_OFFSET = 10000;
+function pageInteger(value, fallback, min, max) {
+  if (value === null) return fallback;
+  if (!/^(0|[1-9]\d{0,4})$/.test(value)) return null;
+  const integer = Number(value);
+  return integer >= min && integer <= max ? integer : null;
+}
+const canModerate = async (req, user, context, verifyModerator) =>
+  Boolean(user && !user.banned && user.role === "admin" && await verifyModerator(req, user, context));
 
 /**
  * Feature requests (Waifu Dungeon's /features, adapted to Turbo Vice auth):
@@ -14,6 +23,7 @@ const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
  * - POST   /features/:id/comments/:commentId/upvote           toggle (login)
  * - PATCH  /features/:id/status                               admin only
  * - DELETE /features/:id                                      admin only
+ * Optional GET limit/offset returns {items,hasMore,canModerate}; unpaged GET retains the legacy array.
  * The page itself is /features.html.
  */
 export function createFeatureRequestRoutes({ auth, store, verifyModerator = () => false }) {
@@ -34,9 +44,25 @@ export function createFeatureRequestRoutes({ auth, store, verifyModerator = () =
         ? url.searchParams.get("category") : null;
       const status = FEATURE_STATUSES.includes(url.searchParams.get("status"))
         ? url.searchParams.get("status") : null;
+      const paged = url.searchParams.has("limit") || url.searchParams.has("offset");
+      const limit = paged ? pageInteger(url.searchParams.get("limit"), 30, 1, 60) : 200;
+      const offset = paged ? pageInteger(url.searchParams.get("offset"), 0, 0, MAX_PAGE_OFFSET) : null;
+      if (paged && (limit === null || offset === null)) {
+        return err(400, "bad_request", "Invalid feature page.", cors);
+      }
       const viewer = await auth.authenticate(bearer(req));
-      const features = await store.listFeatureRequests({ sort, category, status, viewerId: viewer?.id ?? null });
-      return json(features, 200, cors);
+      if (!paged) {
+        return json(await store.listFeatureRequests({ sort, category, status, viewerId: viewer?.id ?? null }), 200, cors);
+      }
+      const [rows, moderate] = await Promise.all([
+        store.listFeatureRequests({ sort, category, status, viewerId: viewer?.id ?? null, limit: limit + 1, offset }),
+        canModerate(req, viewer, moderationContext, verifyModerator),
+      ]);
+      return json({
+        items: rows.slice(0, limit),
+        hasMore: rows.length > limit && offset + limit <= MAX_PAGE_OFFSET,
+        canModerate: moderate,
+      }, 200, cors);
     }
 
     cors=privateHeaders(cors);
@@ -66,7 +92,7 @@ export function createFeatureRequestRoutes({ auth, store, verifyModerator = () =
     if (!id || !UUID_RE.test(id)) return err(404, "not_found", "Feature request not found.", cors);
 
     if (parts.length === 2 && req.method === "DELETE") {
-      if (user.role !== "admin" || !await verifyModerator(req, user, moderationContext)) return err(403, "forbidden", "Admin access required.", cors);
+      if (!await canModerate(req, user, moderationContext, verifyModerator)) return err(403, "forbidden", "Admin access required.", cors);
       if (!(await store.deleteFeatureRequest(id))) {
         return err(404, "not_found", "Feature request not found.", cors);
       }
@@ -74,7 +100,7 @@ export function createFeatureRequestRoutes({ auth, store, verifyModerator = () =
     }
 
     if (parts.length === 3 && parts[2] === "status" && req.method === "PATCH") {
-      if (user.role !== "admin" || !await verifyModerator(req, user, moderationContext)) return err(403, "forbidden", "Admin access required.", cors);
+      if (!await canModerate(req, user, moderationContext, verifyModerator)) return err(403, "forbidden", "Admin access required.", cors);
       const body = await readJson(req);
       if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
       if (!FEATURE_STATUSES.includes(body.value.status)) {

@@ -6,7 +6,7 @@
  * Duel is the only PvP damage in the game: combat only targets your
  * active duel opponent, and duel hits never raise wanted level.
  */
-import { S2C } from "./protocol.js";
+import { S2C, wireNumber } from "./protocol.js";
 import { encodeMessage } from "./protocol.js";
 import { getRandomRoadsideSpawn } from "./island-math.js";
 
@@ -23,7 +23,7 @@ const RETRY_MS = 1000;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const cleanAmount = (v, max) => {
-  const n = Math.floor(Number(v));
+  const n = Math.floor(wireNumber(v));
   return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
 };
 
@@ -303,8 +303,13 @@ export function createPlayerInteractions(room) {
   async function handleAction(playerId, msg) {
     const from = room.players.get(playerId);
     if (stopping || !from || from.pendingRespawn || from.storyFreeze) return { ok: false };
-    const action = String(msg?.action || "");
-    if (action === "respond") return respondChallenge(from, String(msg.challengeId || ""), msg.accept === true);
+    const action = typeof msg?.action === "string" ? msg.action : "";
+    if (action === "respond") {
+      if (typeof msg.challengeId !== "string" || typeof msg.accept !== "boolean") {
+        return fail(from, "Unknown action.");
+      }
+      return respondChallenge(from, msg.challengeId, msg.accept);
+    }
     if (action === "cancel") {
       const challenge = challengeOf(playerId);
       if (challenge?.state === "pending" && challenge.fromId === playerId) {
@@ -313,11 +318,11 @@ export function createPlayerInteractions(room) {
       }
       return fail(from, "Nothing to cancel.");
     }
-    const to = room.players.get(String(msg?.targetId || ""));
+    const to = typeof msg?.targetId === "string" ? room.players.get(msg.targetId) : null;
     if (!to || to.id === from.id) return fail(from, "That player isn't here.");
     // Give cash disabled (Thiago, 2026-12-20): no reason for it.
     // if (action === "give") return giveMoney(from, to, msg.amount);
-    if (action === "challenge") return createChallenge(from, to, String(msg.kind || ""), msg.stake);
+    if (action === "challenge") return createChallenge(from, to, typeof msg.kind === "string" ? msg.kind : "", msg.stake);
     return fail(from, "Unknown action.");
   }
 

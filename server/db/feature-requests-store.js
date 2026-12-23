@@ -51,16 +51,19 @@ export const memoryFeatureRequestMethods = {
     };
   },
 
-  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200 } = {}) {
-    // Map insertion order is the tie-breaker when two writes share a millisecond.
+  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200, offset = null } = {}) {
+    // Legacy lists keep their insertion-order tie-breaker. Explicit paged
+    // requests use the same date/id sort as PostgreSQL so page boundaries
+    // are stable even when two records share a millisecond.
     let rows = [...this.featureRequests.values()].reverse();
     if (category) rows = rows.filter((f) => f.category === category);
     if (status) rows = rows.filter((f) => f.status === status);
     rows.sort((a, b) =>
-      sort === "popular"
-        ? b.upvotedBy.size - a.upvotedBy.size || b.createdDate.localeCompare(a.createdDate)
-        : b.createdDate.localeCompare(a.createdDate));
-    return rows.slice(0, limit).map((f) => this._shapeFeatureRequest(f, viewerId));
+      (sort === "popular" ? b.upvotedBy.size - a.upvotedBy.size : 0) ||
+      b.createdDate.localeCompare(a.createdDate) ||
+      (offset === null ? 0 : b.id.localeCompare(a.id)));
+    const start = offset ?? 0;
+    return rows.slice(start, start + limit).map((f) => this._shapeFeatureRequest(f, viewerId));
   },
 
   async createFeatureRequest({ title, textContent, category, createdBy }) {
@@ -194,12 +197,12 @@ export const pgFeatureRequestMethods = {
     return feature ?? null;
   },
 
-  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200 } = {}) {
+  async listFeatureRequests({ sort = "newest", category = null, status = null, viewerId = null, limit = 200, offset = 0 } = {}) {
     const order = sort === "popular" ? "upvotes DESC, f.created_at DESC, f.id DESC" : "f.created_at DESC, f.id DESC";
     const rows = await this._featureRows(
       `WHERE ($2::text IS NULL OR f.category = $2) AND ($3::text IS NULL OR f.status = $3)
-       ORDER BY ${order} LIMIT $4`,
-      [viewerId, category, status, limit]
+       ORDER BY ${order} LIMIT $4 OFFSET $5`,
+      [viewerId, category, status, limit, offset ?? 0]
     );
     return this._shapePgFeatures(rows, viewerId);
   },
