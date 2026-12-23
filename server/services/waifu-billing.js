@@ -96,7 +96,7 @@ export function createWaifuBilling({sql,config}) {
       const open=await stripe.checkout.sessions.list({customer:row.stripe_customer,status:"open",limit:20});
       let session=open.data.find(s=>s.mode==="subscription" && s.metadata?.product===PRODUCT && s.url);
       if (!session) session=await stripe.checkout.sessions.create({
-        customer:row.stripe_customer,mode:"subscription",payment_method_types:["card"],
+        customer:row.stripe_customer,mode:"subscription",allowed_payment_method_types:["card"],
         line_items:[{price,quantity:1}],metadata:{product:PRODUCT},
         subscription_data:{metadata:{product:PRODUCT,player}},
         success_url:returnUrl(config),cancel_url:returnUrl(config),
