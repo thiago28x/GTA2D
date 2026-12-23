@@ -61,6 +61,7 @@ export function createWaifuPush({sql,config,deliver=webpush.sendNotification}) {
   async function notify(player,npc,locale) {
     if (!config) return;
     const devices=await sql`SELECT d.* FROM waifu_push_devices d JOIN waifu_accounts a USING (player_id)
+      JOIN players p ON p.id=d.player_id AND NOT p.banned
       JOIN waifu_threads t ON t.player_id=d.player_id AND t.npc_id=${npc}
       WHERE d.player_id=${player} AND a.consent_at IS NOT NULL AND a.proactive AND NOT a.muted_alerts AND NOT t.muted
       AND a.billing_status='active' AND a.paid_until>now() AND (a.active_until IS NULL OR a.active_until<=now())`;

@@ -126,6 +126,8 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
   async function reserve(player,npc,requestId,proactive) {
     return sql.begin(async tx=>{
       const row=await account(tx,player,true);
+      const [eligible]=await tx`SELECT id FROM players WHERE id=${player} AND NOT banned`;
+      if(!eligible)return failure("WAIFU_UNAVAILABLE");
       const [existing]=await tx`SELECT npc_id,status,expires_at FROM waifu_requests
         WHERE player_id=${player} AND id=${requestId}::uuid`;
       if (existing) {
@@ -172,6 +174,8 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
   async function settle(player,npc,requestId,proactive,message,reply,locale) {
     return sql.begin(async tx=>{
       const row=await account(tx,player,true);
+      const [eligible]=await tx`SELECT id FROM players WHERE id=${player} AND NOT banned`;
+      if(!eligible)return failure("WAIFU_RETRY");
       const [job]=await tx`SELECT trial FROM waifu_requests WHERE player_id=${player}
         AND id=${requestId}::uuid AND status='pending' AND expires_at>now()`;
       if (!job) return failure("WAIFU_RETRY");
@@ -217,7 +221,8 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
     // Narrow bounded sweep; hourly backoff for quiet, muted and unanswered
     // accounts. The locked reservation below protects multi-instance deploys.
     if (!ai) return;
-    const due=await sql`SELECT * FROM waifu_accounts WHERE proactive AND consent_at IS NOT NULL
+    const due=await sql`SELECT a.* FROM waifu_accounts a JOIN players p ON p.id=a.player_id AND NOT p.banned
+      WHERE a.proactive AND a.consent_at IS NOT NULL
       AND next_checkin<=now() AND billing_status='active' AND paid_until>now()
       ORDER BY next_checkin LIMIT 8`;
     await Promise.all(due.map(async row=>{

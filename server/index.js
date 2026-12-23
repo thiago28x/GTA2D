@@ -349,6 +349,19 @@ export async function createGameServer(overrides = {}) {
   // Every add/remove for the same account is ordered even when a newer
   // socket supersedes a JOIN whose database reads have not finished.
   const playerLifecycle = new Map(); // playerId -> Promise
+  const endingPlaySessions = new Set();
+  function finishPlaySession(ws,reason) {
+    const started=ws.data.playSession;
+    ws.data.playSession=null;
+    if(!started)return;
+    const end=started.then(result=>{
+      if(!result?.sessionId)return;
+      return store.endPlaySession({sessionId:result.sessionId,regionId:ws.data.regionId||null,
+        endReason:String(reason||"disconnect").slice(0,60)});
+    }).catch(error=>console.warn("[analytics] endPlaySession failed:",error.message));
+    endingPlaySessions.add(end);
+    void end.finally(()=>endingPlaySessions.delete(end));
+  }
   let stopping = false;
   function serializePlayerLifecycle(playerId, operation) {
     const previous = playerLifecycle.get(playerId) ?? Promise.resolve();
@@ -489,6 +502,7 @@ export async function createGameServer(overrides = {}) {
       // normal lobby page close while travelling into the game.
       if(code===4001||code===1001)roomRegistry.revokePlayerTicket(id);
     }
+    finishPlaySession(ws,reason);
     sessionTransports.remove(ws);
     clearHandshakeTimer(ws);
     clearLobbyTimer(ws);
@@ -1503,16 +1517,7 @@ export async function createGameServer(overrides = {}) {
         }
 
         ws.data.state = SOCKET_STATE.CLOSED;
-        const playSession = ws.data.playSession;
-        ws.data.playSession = null;
-        void playSession?.then((started) => {
-          if (!started?.sessionId) return;
-          return store.endPlaySession({
-            sessionId: started.sessionId,
-            regionId: ws.data.regionId || null,
-            endReason: String(reason || code || "disconnect").slice(0, 60),
-          });
-        }).catch((e) => console.warn("[analytics] endPlaySession failed:", e.message));
+        finishPlaySession(ws,reason||code);
         if (playerId) {
           const closingConnectionId = ws.data.connectionId;
           ws.data.playerId = null;
@@ -1560,6 +1565,7 @@ export async function createGameServer(overrides = {}) {
       while (playerLifecycle.size) {
         await Promise.allSettled([...playerLifecycle.values()]);
       }
+      await Promise.allSettled([...endingPlaySessions]);
       await store.unregisterServerInstance?.(serverInstanceId)?.catch?.(() => {});
       systemMonitor.stop();
       await roomRegistry.stop();

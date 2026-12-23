@@ -226,55 +226,54 @@ export const pgAnalyticsMethods = {
   },
 
   async startPlaySession({ playerId, regionId = null, isImpersonation = false }) {
-    const rows = await this.sql`
-      SELECT first_play_at, is_test FROM players WHERE id = ${playerId}
-    `;
-    const isTest = !!rows[0]?.is_test;
-    const firstPlay = !!rows.length && !rows[0].first_play_at && !isImpersonation;
-    const inserted = await this.sql`
-      INSERT INTO play_sessions (player_id, start_region_id, is_test, is_impersonation)
-      VALUES (${playerId}, ${regionId}, ${isTest}, ${!!isImpersonation})
-      RETURNING id
-    `;
-    if (!isImpersonation) {
-      await this.sql`
-        UPDATE players SET
-          first_play_at = COALESCE(first_play_at, NOW()),
-          last_active_at = NOW(),
-          session_count = session_count + 1,
-          updated_at = NOW()
-        WHERE id = ${playerId}
+    return this.sql.begin(async tx => {
+      const [row] = await tx`
+        SELECT first_play_at, is_test FROM players WHERE id = ${playerId} FOR NO KEY UPDATE
       `;
-      if (firstPlay) {
-        await this.recordAnalyticsEvent({ playerId, eventName: "first_play", regionId, isTest });
+      if (!row) return { sessionId: null, firstPlay: false };
+      const isTest = !!row.is_test;
+      const firstPlay = !row.first_play_at && !isImpersonation;
+      const [inserted] = await tx`
+        INSERT INTO play_sessions (player_id, start_region_id, is_test, is_impersonation)
+        VALUES (${playerId}, ${regionId}, ${isTest}, ${!!isImpersonation})
+        RETURNING id
+      `;
+      if (!isImpersonation) {
+        await tx`
+          UPDATE players SET first_play_at = COALESCE(first_play_at, NOW()),
+            last_active_at = NOW(), session_count = session_count + 1, updated_at = NOW()
+          WHERE id = ${playerId}
+        `;
+        if (firstPlay) await tx`
+          INSERT INTO analytics_events (player_id, event_name, region_id, is_test)
+          VALUES (${playerId}, 'first_play', ${regionId}, ${isTest})
+        `;
       }
-    }
-    return { sessionId: inserted[0].id, firstPlay };
+      return { sessionId: inserted.id, firstPlay };
+    });
   },
 
   async endPlaySession({ sessionId, regionId = null, endReason = "disconnect" }) {
     if (!sessionId) return false;
-    const rows = await this.sql`
-      UPDATE play_sessions SET
-        ended_at = NOW(),
-        duration_seconds = LEAST(${MAX_SESSION_SECONDS},
-          GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)),
-        end_reason = ${endReason},
-        end_region_id = ${regionId}
-      WHERE id = ${sessionId} AND ended_at IS NULL
-      RETURNING player_id, duration_seconds, is_impersonation
-    `;
-    if (!rows.length) return false;
-    if (!rows[0].is_impersonation) {
-      await this.sql`
-        UPDATE players SET
-          total_play_seconds = total_play_seconds + ${Number(rows[0].duration_seconds)},
-          last_active_at = NOW(),
-          updated_at = NOW()
-        WHERE id = ${rows[0].player_id}
+    return this.sql.begin(async tx => {
+      const [row] = await tx`
+        UPDATE play_sessions SET ended_at = NOW(),
+          duration_seconds = LEAST(${MAX_SESSION_SECONDS},
+            GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)),
+          end_reason = ${endReason}, end_region_id = ${regionId}
+        WHERE id = ${sessionId} AND ended_at IS NULL
+        RETURNING player_id, duration_seconds, is_impersonation
       `;
-    }
-    return true;
+      if (!row) return false;
+      if (!row.is_impersonation) {
+        await tx`
+          UPDATE players SET total_play_seconds = total_play_seconds + ${Number(row.duration_seconds)},
+            last_active_at = GREATEST(last_active_at, NOW()), updated_at = NOW()
+          WHERE id = ${row.player_id}
+        `;
+      }
+      return true;
+    });
   },
 
   async markActivated(playerId, { isImpersonation = false } = {}) {

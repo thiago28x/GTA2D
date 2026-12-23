@@ -321,29 +321,33 @@ class PostgresStore {
   }
 
   async init() {
-    const schemaPath = resolve(import.meta.dir, "schema.sql");
-    const ddl = readFileSync(schemaPath, "utf8").replace(/\uFEFF/g, "");
-    await this.sql.unsafe(ddl);
-
-    const migrationsDir = resolve(import.meta.dir, "migrations");
-    let files = [];
+    // Each process runs the idempotent schema and migration files. PostgreSQL
+    // IF NOT EXISTS does not serialize simultaneous CREATE TABLE statements.
+    // Reserve one session for an advisory lock across the whole sequence.
+    // Keep individual migrations' original transaction boundaries so a
+    // rolling restart does not hold all table locks until the final file.
+    const conn = await this.sql.reserve();
     try {
-      files = readdirSync(migrationsDir)
-        .filter((f) => f.endsWith(".sql"))
-        .sort();
-    } catch {
-      return;
-    }
+      await conn`SELECT pg_advisory_lock(741329013)`;
+      const schemaPath = resolve(import.meta.dir, "schema.sql");
+      const ddl = readFileSync(schemaPath, "utf8").replace(/\uFEFF/g, "");
+      await conn.unsafe(ddl);
 
-    for (const file of files) {
-      const sql = readFileSync(resolve(migrationsDir, file), "utf8").replace(/\uFEFF/g, "");
-      const stripped = sql
-        .split(/\r?\n/)
-        .filter((line) => !line.trim().startsWith("--"))
-        .join("\n")
-        .trim();
-      if (!stripped) continue;
-      await this.sql.unsafe(sql);
+      const migrationsDir = resolve(import.meta.dir, "migrations");
+      let files = [];
+      try {
+        files = readdirSync(migrationsDir).filter(f => f.endsWith(".sql")).sort();
+      } catch {
+        return;
+      }
+      for (const file of files) {
+        const sql = readFileSync(resolve(migrationsDir, file), "utf8").replace(/\uFEFF/g, "");
+        if (!sql.split(/\r?\n/).filter(line => !line.trim().startsWith("--")).join("\n").trim()) continue;
+        await conn.unsafe(sql);
+      }
+    } finally {
+      try { await conn`SELECT pg_advisory_unlock(741329013)`; }
+      finally { conn.release(); }
     }
   }
 
