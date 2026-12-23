@@ -78,3 +78,25 @@ test("reset releases batches, clears old world references and allows reuse",()=>
  p.render(next.root,next.records,()=>assert.ok(p.batches.size>0),{proxyMode:"all",reuse:true});
  p.dispose();
 });
+test("temporary hidden child visual layers never pollute the authoritative editor footprint cache",()=>{
+ const f=fixture(),p=new EditorMotionPreview(f.scene);
+ f.other.position.x=40;
+ f.other.visible=false; // coordinator temporarily masks nested child category
+ const masked=p.bounds(f.building,{cache:false});
+ p.render(f.root,f.records,()=>{}, {proxyMode:"all",cacheBounds:false,reuse:true});
+ assert.equal(p.cache.has(f.building),false);
+ assert.equal(f.other.visible,false);
+ f.other.visible=true;
+ const actual=p.bounds(f.building);
+ assert.ok(actual.size.x>masked.size.x+20);
+ // A warm logical cache must remain unchanged when the same mask returns.
+ const previous=actual;
+ f.other.visible=false;
+ p.render(f.root,f.records,()=>{}, {proxyMode:"all",cacheBounds:false,reuse:false});
+ f.other.visible=true;
+ assert.equal(p.bounds(f.building),previous);
+ p.render(f.root,f.records,()=>{}, {proxyMode:"all",cacheBounds:true,reuse:true});
+ assert.equal(p.lastCacheBounds,true);
+ assert.equal(f.other.visible,true);
+ p.dispose();
+});
