@@ -22,10 +22,22 @@ const postcard = (name, variant, options = {}) => find(name, "treasure", "🏝�
   sellTo: list("collector"), uses: list("collect", "display", "gift", "sell"), ...options,
 });
 
+const fruit = (name, icon, options = {}) => find(name, "fruit", icon, {
+  subtype: "treeFruit", inventory: stack(10), sellTo: list("diner", "fruitStand"),
+  favorites: list("foodie"), uses: list("eat", "cook", "gift", "sell"),
+  spawn: spawn(["grove", "islet"], 4), ...options,
+});
+
 export const COLLECTING_ITEMS = Object.freeze({
-  keyLime: find(labels("Key Lime", "Limão-galego", "Lima de los Cayos", "Lime delle Keys"), "pantry", "🍋‍🟩", {
-    sellTo: list("diner", "fruitStand"), uses: list("cook", "sell"), recipeOutput: "limeCooler",
-    spawn: spawn(["grove"], 5),
+  keyLime: fruit(labels("Key Lime", "Limão-galego", "Lima de los Cayos", "Lime delle Keys"), "🍋‍🟩", {
+    recipeOutput: "limeCooler", spawn: spawn(["grove", "islet"], 5),
+  }),
+  freshCoconut: fruit(labels("Fresh Coconut", "Coco fresco", "Coco fresco", "Cocco fresco"), "🥥"),
+  mango: fruit(labels("Mango", "Manga", "Mango", "Mango"), "🥭"),
+  guava: fruit(labels("Guava", "Goiaba", "Guayaba", "Guava"), "🍈"),
+  banana: fruit(labels("Banana", "Banana", "Plátano", "Banana"), "🍌"),
+  papaya: fruit(labels("Papaya", "Mamão", "Papaya", "Papaya"), "🍈", {
+    rarity: "uncommon", spawn: spawn(["grove", "islet"], 2),
   }),
   honeycomb: find(labels("Honeycomb chunk", "Pedaço de favo de mel", "Trozo de panal", "Pezzo di favo"), "pantry", "🍯", {
     buyFrom: list("honeyStand"), sellTo: list("honeyStand"), favorites: list("foodie"),
