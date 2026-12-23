@@ -19,7 +19,7 @@ import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { indexPadFloors, padMeshes, padTerrain, updatePads } from "./ground-pads.js";
 import * as THREE from "three";
-import { buildProceduralHouse } from "../buildings3d/generator.js";
+import { buildProceduralHouse, retainProceduralHouseEditorResources } from "../buildings3d/generator.js";
 import {
   createConcreteTexture,
   createDrivewayTexture,
@@ -133,7 +133,7 @@ export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading },
 
 export function populateIslandWorld(
   poleColliders = [],
-  { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
+  { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null, trackEditorResources = false } = {}
 ) {
   if (applyMapObjects) {
     // Reuse the final gameplay map's startup caches if terrain construction
@@ -248,7 +248,7 @@ export function populateIslandWorld(
     const childStartIdx = root.children.length;
     const cleanRecipe = lotRecipe(recipe, lotOverrides.get(lotId));
 
-    const { group } = buildProceduralHouse(cleanRecipe);
+    const { group } = buildProceduralHouse(cleanRecipe,{trackEditorResources});
     group.position.set(x, 0, z);
     group.rotation.y = rotY;
     group.scale.setScalar(scale * (cleanRecipe.modelScale ?? 1));
@@ -714,7 +714,7 @@ export function populateIslandWorld(
         }
         const created = createAssetObject(
           entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets, entry.shopSignText, entry.accent,
-          { regionId: map.regionId, stableId: entry.id, shopMassing: entry.shopMassing },
+          { regionId: map.regionId, stableId: entry.id, shopMassing: entry.shopMassing, trackEditorResources },
         );
         if (!created) continue;
         const { obj, def } = created;
@@ -797,7 +797,8 @@ export function populateIslandWorld(
         }
         const srcLot = lotEntriesById.get(src.userData?.stableId);
         const recipe = srcLot && lotRecipe(srcLot.lot.recipe, entry);
-        const obj = recipe ? buildProceduralHouse(recipe).group : src.clone(true);
+        const obj = recipe ? buildProceduralHouse(recipe,{trackEditorResources}).group : src.clone(true);
+        if(trackEditorResources&&!recipe)retainProceduralHouseEditorResources(src,obj);
         obj.visible = true;
         obj.userData.deletedByMap = false;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
