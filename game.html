@@ -2677,7 +2677,7 @@
     import { DOCKSIDE_SESSION, loadDocksideProfile } from "./game3d/dockside-phone.js";
 
     document.documentElement.lang = GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE;
-    if (!mountLandscapeGame()) {
+    if (window.__GAME_CONFIG__?.missionStudio || !mountLandscapeGame()) {
       try {
         await startGame();
       } catch (error) {

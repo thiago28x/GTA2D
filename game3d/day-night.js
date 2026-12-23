@@ -386,16 +386,18 @@ export class DayNightController {
     const twilight = Math.max(dawnGlow, sunsetGlow);
     const isNight = time < NIGHT_END || time > NIGHT_START;
     const harbor = this.scenePalette === "harbor";
-    const coastalHaze = harbor ? Math.min(.53,daylight*.52+twilight*.24) : 0;
+    // Mission Studio preview overrides only the atmosphere, not gameplay.
+    const previewHaze = this.previewSky === "hazy" ? .56 : 0;
+    const coastalHaze = Math.max(previewHaze, harbor ? Math.min(.53,daylight*.52+twilight*.24) : 0);
 
     this.renderer?.setTimeOfDay?.(time);
     colorAt(SKY_HORIZON_KEYS, time, this.horizonColor);
-    if(harbor) this.horizonColor.lerp(HARBOR_HAZE,coastalHaze);
+    if (coastalHaze) this.horizonColor.lerp(HARBOR_HAZE, coastalHaze);
     this.renderer?.setHorizonColor?.(this.horizonColor);
 
     if (this.scene) {
       colorAt(SKY_KEYS, time, this.backgroundColor);
-      if(harbor) this.backgroundColor.lerp(HARBOR_HAZE,coastalHaze*.74);
+      if (coastalHaze) this.backgroundColor.lerp(HARBOR_HAZE, coastalHaze * .74);
       // Never overwrite a room's backdrop with the outdoor clock color.
       this.sceneSkyBackground.copy(this.backgroundColor);
       this.scene.background = backgroundOverride ?? this.sceneSkyBackground;
@@ -403,7 +405,7 @@ export class DayNightController {
 
     if (this.skyWeather) {
       colorAt(SKY_ZENITH_KEYS, time, this.zenithColor);
-      if(harbor) this.zenithColor.lerp(HARBOR_ZENITH,coastalHaze*.84);
+      if (coastalHaze) this.zenithColor.lerp(HARBOR_ZENITH, coastalHaze * .84);
       colorAt(SUN_KEYS, time, this.sunColor);
       colorAt(CLOUD_TOP_KEYS, time, this.cloudTopColor);
       colorAt(CLOUD_MID_KEYS, time, this.cloudMidColor);
@@ -431,7 +433,7 @@ export class DayNightController {
         cloudTopColor: this.cloudTopColor,
         cloudMidColor: this.cloudMidColor,
         cloudShadowColor: this.cloudShadowColor,
-        cloudOpacity: 0.94 - nightAmount * 0.16,
+        cloudOpacity: this.previewSky === "clear" ? 0 : 0.94 - nightAmount * 0.16,
       });
 
       if (this.waterSystem) {

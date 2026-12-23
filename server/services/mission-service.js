@@ -50,11 +50,13 @@ export class MissionService {
   makeRunner() {
     const runner = createMissionRunner(this.regionId);
     const story = this.docksidePlaytest?.workshop?.snapshot() ?? null;
-    const standalone = this.live ? runner.catalog.filter((m) => m.trigger.type === "menu" && m.id === ALVAREZ_FARE) : [];
+    const studio = this.docksidePlaytest?.studio === true;
+    const standalone = studio ? runner.catalog.filter((m) => m.trigger.type === "menu")
+      : this.live ? runner.catalog.filter((m) => m.trigger.type === "menu" && m.id === ALVAREZ_FARE) : [];
     const wakeLayout = this.docksidePlaytest?.wakeUpBroke;
     if (story || wakeLayout) {
       runner.anchors = {
-        ...(this.live ? runner.anchors : {}),
+        ...((this.live || studio) ? runner.anchors : {}),
         MARINA: this.docksidePlaytest.MARINA, BAIT_SHOP: this.docksidePlaytest.BAIT_SHOP,
         REDBAN_MEET: this.docksidePlaytest.REDBAN_MEET,
         MARINA_VAN: this.docksidePlaytest.MARINA_VAN,
@@ -72,7 +74,7 @@ export class MissionService {
       }
       runner.catalog = materializeWorkshop(story ?? baseWorkshop);
       if (story) runner.catalog = addCourierOvertime(runner.catalog);
-      if (standalone.length) runner.catalog.push(...standalone);
+      for (const mission of standalone) if (!runner.catalog.some(({ id }) => id === mission.id)) runner.catalog.push(mission);
       if (!story) runner.catalog = runner.catalog.filter(({ id }) => [TRAVIS_CAR_MISSION, DOCKSIDE_MISSION].includes(id));
     } else if (this.docksidePlaytest) {
       runner.anchors = {

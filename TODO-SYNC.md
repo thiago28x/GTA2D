@@ -24,4 +24,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 
+- Mission Studio: local-only timeline and checkpoint sandbox. Run `bun run playtest:missions`; usage in `docs/mission-studio.md`.
+
 - Overnight Waifu dates: paired seating, service, social emotes/personality and focused checks (Codex; local, no commit/deploy).

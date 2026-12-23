@@ -163,6 +163,7 @@ const mmCtx = minimapCanvas.getContext("2d");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
 const isLocalhost = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
+const inMissionStudio = isLocalhost && gameConfig.missionStudio === true;
 const isDevShortcutEnabled = isLocalhost && (window.__GAME_CONFIG__ ? Boolean(gameConfig.devMode) : true);
 // Suppress the browser menu over the live HUD without changing RMB gameplay input.
 if (!isLocalhost && !gameConfig.devMode && !gameConfig.localDev) {
@@ -319,11 +320,14 @@ const conservativeGraphicsDefaults = suggestedGraphics.id === "performance";
 const graphicsDefaults = { limit: suggestedGraphics.id, auto: true, target: conservativeGraphicsDefaults ? 30 : 60 };
 let savedGraphics = graphicsDefaults;
 try { savedGraphics = loadGraphicsSettings(localStorage, graphicsDefaults); } catch { /* storage may be blocked */ }
+if (inMissionStudio) savedGraphics = { limit: "low", auto: false, target: 60 };
 const graphicsQuality = new GraphicsQualityManager(savedGraphics.limit, savedGraphics.auto, savedGraphics.target);
 let pixelScale = 2;
 try { pixelScale = loadPixelScale(localStorage); } catch { /* storage may be blocked */ }
+if (inMissionStudio) pixelScale = 3;
 let shadowMode = "auto";
 try { shadowMode = normalizeShadowMode(localStorage.getItem(SHADOW_MODE_SETTINGS_KEY)); } catch { /* storage may be blocked */ }
+if (inMissionStudio) shadowMode = "auto";
 let activeShadowMode = resolveShadowMode(shadowMode, graphicsQuality.profile);
 const renderer = new PixelGameRenderer(canvas, { ...graphicsQuality.profile, shadows: activeShadowMode === "sun" }, pixelScale);
 let contactShadows = null;
@@ -369,10 +373,10 @@ try {
   savedDrawDistance = localStorage.getItem("viceKeyDrawDistanceV1");
   savedAutoDistance = localStorage.getItem("viceKeyAutoDrawDistanceV1");
 } catch { /* keep default */ }
-const drawDistance = new DrawDistanceManager(savedDrawDistance ?? (conservativeGraphicsDefaults ? 1 : 2));
+const drawDistance = new DrawDistanceManager(inMissionStudio ? 0 : (savedDrawDistance ?? (conservativeGraphicsDefaults ? 1 : 2)));
 drawDistanceInput.value = String(drawDistance.limit.id);
 // The saved setting stays the ceiling. Automatic changes are session-only.
-autoDrawDistance.checked = savedAutoDistance !== "false";
+autoDrawDistance.checked = !inMissionStudio && savedAutoDistance !== "false";
 function applyDrawDistance(preset) {
   renderer.setDrawDistance(preset);
   const { limit } = drawDistance;
@@ -1360,6 +1364,7 @@ const namedNpcTags = new Map();
 let lastIntroAck = -Infinity;
 const wakeIntro = wakeLayout ? createWakeIntro({
   renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, playerGroup: player.group, profileId: authUser?.id,
+  replayable: inMissionStudio,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
   impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
   clearInput: clearGameplayInput,
@@ -1657,7 +1662,16 @@ storyCrossing?.addEventListener("click", () => {
 function applyMissionState(state, notify = false) {
   state = localizeViceKeyMissionState(state);
   if (state?.playtestJump && state.playtestJump !== missionState?.playtestJump) {
-    wakeIntro?.cancel();
+    if (inMissionStudio && state.run?.missionId === WAKE_UP_BROKE) {
+      wakeIntro?.reset();
+      lastIntroAck = -Infinity;
+    } else wakeIntro?.cancel();
+    if (inMissionStudio) {
+      clearGameplayInput();
+      pendingVehicleActionUntil = 0;
+      expectedVehicleMode = null;
+      hideCapture();
+    }
     if (npcUi.storyOpen) npcUi.hideDialogue();
     docksidePhone?.resetPlaytest();
     missionMarker.update(null);
@@ -6043,6 +6057,23 @@ if (urlParams.get("offline") === "1") {
   }
 } else {
   net.connect();
+}
+if (inMissionStudio && window.frameElement?.id === "missionStudioGame") {
+  const { connectMissionStudioView } = await import("./mission-studio-view.js");
+  let fast = true;
+  connectMissionStudioView(({ time, sky, fast: nextFast }) => {
+    dayNight.setManualOverride(time === null ? null : time / 24);
+    dayNight.previewSky = sky;
+    if (fast === nextFast) return;
+    fast = nextFast;
+    graphicsQuality.setSettings(fast ? "low" : "balanced", false);
+    graphicsQualityInput.value = graphicsQuality.limit.id;
+    applyGraphicsQuality();
+    renderer.setPixelScale(fast ? 3 : 2);
+    updatePixelScaleDisplay(fast ? 3 : 2);
+    drawDistanceInput.value = fast ? "0" : "2";
+    applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+  });
 }
 armSpawnWatchdog();
 requestAnimationFrame(tick);
