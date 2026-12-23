@@ -256,3 +256,14 @@ a transform rather than changing layout width every frame.
 
 - Fullscreen pins now draw from the same frame as the actual overview camera. Opening the overlay no longer projects first against the prior camera, and it no longer has a separate rAF drawing over a throttled or unchanged WebGL view. Closing clears stale hit targets and releases a drag; unavailable Canvas2D leaves the 3D game frame running.
 - 6 focused map checks / 457 assertions for current-frame projection, selection, close/capture cleanup, pin ownership and exact label placements. No browser test.
+
+### 19. Replan routes with the same turns and less search work
+
+- The mission/full-map router now holds its A-star frontier in an indexed min heap rather than recomputing the priority of every open intersection at every step. A decrease keeps the original insertion rank, so ties resolve to exactly the same turn, and reconnecting two roads still depends on the unchanged crossing, grade and clearance checks.
+- 1,050 actual routes across all 10 authored maps retained exactly the same coordinates and first-road marker; tests also matched a seeded reference frontier, equal-priority updates, and all existing bridge/shore/mission-driveway cases (16 checks / 3,394 assertions).
+- CPU-only 210-route medians with a warmed actual road graph: Vice Key 17.09 → 11.23 ms, Rust Harbor 41.65 → 20.99 ms, Mangrove Bay 6.59 → 5.36 ms, Coral Heights 10.40 → 7.15 ms. This is route searching and snapping, not graph startup, visible frame time or FPS. Reproduce with `bun scripts/benchmark-mission-frontier.mjs`.
+
+### Integration status
+
+- Independent renderer/editor, server/persistence, entry/data and NPC collider changes are merged with their original branch commits as second parents, only on `overnight/reliability-performance`. Details and benchmarks remain in their separate review notes. NPC immutability uses the exact same collider helper as gameplay, preserving ordered pushes.
+- In a disposable merge of the initial integrated checkpoint and the separately published Waifu feature, both authored diner and real multiplayer visits, solo reload, contact discovery and companion emotes remained compatible. The feature branch itself was not merged into this review branch. Rehearse the final heads again before any deployment.
