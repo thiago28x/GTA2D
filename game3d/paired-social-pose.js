@@ -20,7 +20,7 @@ function face(root,heading,weight) {
 }
 
 function palmExtent(hand) {
-  const size=hand.geometry.parameters;
+  const size=hand.userData.size;
   hand.getWorldQuaternion(handTurn).invert();
   hand.getWorldScale(scale);
   localAxis.copy(axis).applyQuaternion(handTurn);
@@ -34,7 +34,7 @@ function palmExtent(hand) {
 export function highFiveFrame(a,aRoot,b,bRoot,seconds) {
   if(seconds<0 || seconds>=HIGH_FIVE_DURATION || !aRoot || !bRoot)return false;
   const p=a?.parts,q=b?.parts;
-  if(!p?.leftElbow || !q?.rightElbow || !p.leftHand || !q.rightHand)return false;
+  if(!p?.leftElbow || !q?.rightElbow || !p.leftPalm || !q.rightPalm)return false;
   aRoot.getWorldPosition(aPosition);
   bRoot.getWorldPosition(bPosition);
   if(Math.abs(aPosition.y-bPosition.y)>.16 || !highFiveRange(aPosition,bPosition))return false;
@@ -53,7 +53,7 @@ export function highFiveFrame(a,aRoot,b,bRoot,seconds) {
   q.rightArmPivot.getWorldPosition(bShoulder);
   meeting.copy(aShoulder).lerp(bShoulder,.5);
   meeting.y=Math.min(aShoulder.y,bShoulder.y)+.15;
-  const handA=p.leftHand,handB=q.rightHand;
+  const handA=p.leftPalm,handB=q.rightPalm;
   aRest.copy(p.leftArmPivot.quaternion);bRest.copy(q.rightArmPivot.quaternion);
   const aElbow=p.leftElbow.rotation.x,bElbow=q.rightElbow.rotation.x;
   let gap=palmExtent(handA)+palmExtent(handB)+.004;

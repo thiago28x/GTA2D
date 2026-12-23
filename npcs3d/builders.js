@@ -279,7 +279,15 @@ export function buildNpc(configOrId = {}, options = {}) {
     bodyPivot.add(pivot);
     const elbow = options.articulated
       ? hinge(pivot, "Elbow", -arch.arm.upperH + .04, [lower,hand,handMount]) : null;
-    return { pivot, hand, handMount, elbow };
+    // Retain an exact palm anchor even when the visible hand and forearm
+    // are atlas-batched into one mesh. An exposed mesh would split the batch.
+    const palm=elbow?new THREE.Object3D():null;
+    if(palm){
+      palm.position.copy(hand.position);
+      palm.userData.size=hand.geometry.parameters;
+      elbow.add(palm);
+    }
+    return { pivot, palm, handMount, elbow };
   }
 
   const leftArm = buildArm(1);
@@ -362,7 +370,7 @@ export function buildNpc(configOrId = {}, options = {}) {
     rightArmPivot,
     leftHandMount,
     rightHandMount,
-    leftHand:leftArm.hand, rightHand:rightArm.hand,
+    leftPalm:leftArm.palm, rightPalm:rightArm.palm,
     leftLegPivot,
     rightLegPivot,
     hipY,

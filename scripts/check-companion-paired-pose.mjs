@@ -17,7 +17,7 @@ const delta=vec(),aHand=vec(),bHand=vec(),aBase=vec(),bBase=vec(),axis=vec();
 let maxGap=0,minProjectedGap=Infinity,maxProjectedGap=0,poses=0,minSurface=Infinity,maxSurface=-Infinity;
 const worldTurn=new THREE.Quaternion(),localAxis=vec(),scale=vec();
 function palmExtent(hand){
-  const half=hand.geometry.parameters;
+  const half=hand.userData.size;
   hand.getWorldQuaternion(worldTurn).invert();
   hand.getWorldScale(scale);
   localAxis.copy(axis).applyQuaternion(worldTurn);
@@ -35,13 +35,13 @@ for(const left of names)for(const right of names){
     const a0=playerShell.position.clone(),b0=b.group.position.clone();
     assert.ok(highFiveFrame(a,playerShell,b,b.group,.79),[left,right,span,floor].join(" "));
     assert.ok(playerShell.position.equals(a0));assert.ok(b.group.position.equals(b0));
-    a.parts.leftHand.getWorldPosition(aHand);
-    b.parts.rightHand.getWorldPosition(bHand);
+    a.parts.leftPalm.getWorldPosition(aHand);
+    b.parts.rightPalm.getWorldPosition(bHand);
     playerShell.getWorldPosition(aBase);b.group.getWorldPosition(bBase);
     axis.subVectors(bBase,aBase);axis.y=0;axis.normalize();
     delta.subVectors(bHand,aHand);
     const projected=delta.dot(axis);
-    const surface=projected-palmExtent(a.parts.leftHand)-palmExtent(b.parts.rightHand);
+    const surface=projected-palmExtent(a.parts.leftPalm)-palmExtent(b.parts.rightPalm);
     minSurface=Math.min(minSurface,surface);maxSurface=Math.max(maxSurface,surface);
     maxGap=Math.max(delta.length(),maxGap);
     minProjectedGap=Math.min(projected,minProjectedGap);
@@ -58,7 +58,7 @@ for(const left of names)for(const right of names){
     b.group.position.set(0,0,.86);
     a.setPose("idle",0);b.setPose("idle",0);
     assert.ok(highFiveFrame(a,playerShell,b,b.group,age));
-    a.parts.leftHand.getWorldPosition(aHand);b.parts.rightHand.getWorldPosition(bHand);
+    a.parts.leftPalm.getWorldPosition(aHand);b.parts.rightPalm.getWorldPosition(bHand);
     for(const item of [a,b]){
       const head=new THREE.Box3().setFromObject(item.parts.headPivot);
       assert.equal(head.containsPoint(aHand),false,[left,right,age,"first hand hits head"].join(" "));
