@@ -70,7 +70,8 @@ export function createResprayCheckout(room) {
       });
       if (!tx.ok) return failure(tx.error ?? "PAYMENT_FAILED");
       player.money = tx.money;
-      if (room.vehicles.get(car.netId) === car && !car.damage?.exploded) {
+      if (room.players.get(player.id)===player && !player.departing && room.vehicles.get(car.netId)===car &&
+          (car.driverId==null || car.driverId===player.id) && !car.damage?.exploded) {
         restore(player, car, false);
         car.washLeft = WASH_SECONDS;
         car.speed = 0;
@@ -173,10 +174,9 @@ export function createResprayCheckout(room) {
           });
       if (!tx.ok) return failure(tx.error ?? "PAYMENT_FAILED");
       player.money = tx.money;
-      const connected = room.players.get(player.id);
-      if (connected) connected.money = tx.money;
       if (!tx.idempotentReplay) room.bumpStat?.(player, "resprays");
-      if (!tx.idempotentReplay && room.vehicles.get(vehicleId) === car) {
+      if (!tx.idempotentReplay && room.players.get(player.id)===player && !player.departing &&
+          room.vehicles.get(vehicleId)===car && (car.driverId==null || car.driverId===player.id)) {
         car.colorHex = color;
         car.upgrades = withResprayFinish(car.upgrades, finish);
         if (!car.damage?.exploded) restore(player, car, true);
@@ -201,5 +201,7 @@ export function createResprayCheckout(room) {
       ? { quoteId: message.quoteId } : {};
     return { phase, ...confirmedQuote, ...result };
   }
-  return { handle, step };
+  // The captured pending transaction may finish and keep its durable receipt;
+  // the disconnected actor must no longer retain a live quote in this room.
+  return { handle, step, onPlayerLeave:id=>active.delete(id) };
 }

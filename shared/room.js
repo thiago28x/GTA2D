@@ -1,5 +1,5 @@
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
-import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, checkpointRoom, checkpointDepartedPlayer } from "./room-persistence.js";
+import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
 import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
@@ -234,6 +234,8 @@ export class GameRoom {
     this.snapshotsSent = 0;
     this.snapshotBytes = 0;
     this._checkpointInFlight = null;
+    this._pendingPlayerActions = new Set();
+    this._pendingDepartures = new Set();
 
     this._tickTimer = null;
     this._snapshotTimer = null;
@@ -912,34 +914,38 @@ export class GameRoom {
     return result;
   }
 
-  async handleShopBuy(playerId, message = {}) {
+  handleShopBuy(playerId, message = {}) {
     const player = this.players.get(playerId);
-    if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
-    const anchor = this.buildingAnchors.find(a => a.id === message.anchorId);
-    const result = anchor
-      ? await buyAtShop(this.store, player, anchor, message)
-      : { ok:false, code:"NOT_A_SHOP" };
-    try {
-      player.sendFn(encodeMessage({
-        type: S2C.SHOP_RESULT, anchorId: message.anchorId ?? null,
-        itemId: message.itemId ?? null, ...result,
-        money: player.money, hp: player.law.hp, armor: player.armor,
-      }));
-    } catch {}
-    return result;
+    if (!player || player.departing) return Promise.resolve({ok:false,code:"PLAYER_NOT_FOUND"});
+    return trackPlayerWork(this,player,(async()=>{
+      const anchor=this.buildingAnchors.find(a=>a.id===message.anchorId);
+      const result=anchor ? await buyAtShop(this.store,player,anchor,message) : {ok:false,code:"NOT_A_SHOP"};
+      if (this.players.get(playerId)===player) {
+        try {
+          player.sendFn(encodeMessage({
+            type:S2C.SHOP_RESULT,anchorId:message.anchorId??null,
+            itemId:message.itemId??null,...result,money:player.money,hp:player.law.hp,armor:player.armor,
+          }));
+        } catch {}
+      }
+      return result;
+    })());
   }
 
-  async handleInteriorTransact(playerId, message = {}) {
-    const player = this.players.get(playerId);
-    if (!player) return { ok:false, code:"PLAYER_NOT_FOUND" };
-    const result = await interactInside(this.store,player,message);
-    return this._interiorResult(player,message,result);
+  handleInteriorTransact(playerId, message = {}) {
+    const player=this.players.get(playerId);
+    if (!player || player.departing) return Promise.resolve({ok:false,code:"PLAYER_NOT_FOUND"});
+    return trackPlayerWork(this,player,(async()=>{
+      const result=await interactInside(this.store,player,message);
+      return this.players.get(playerId)===player ? this._interiorResult(player,message,result) : result;
+    })());
   }
 
   handlePickupClaim(playerId,pickupId) {
     const player=this.players.get(playerId);
+    if (player?.departing) return Promise.resolve({ok:false,code:"PLAYER_NOT_FOUND"});
     if (!player || player.pickupPending) return handlePickupClaim(this,playerId,pickupId);
-    const pending=handlePickupClaim(this,playerId,pickupId);
+    const pending=trackPlayerWork(this,player,handlePickupClaim(this,playerId,pickupId));
     player.pickupPending=pending;
     const clear=()=>{if(player.pickupPending===pending)player.pickupPending=null;};
     pending.then(clear,clear);
@@ -956,13 +962,16 @@ export class GameRoom {
     return { x: point.x, z: point.z };
   }
 
-  async handleRespray(playerId, phase, message) {
-    const original = this.players.get(playerId);
-    const result = await this.respray.handle(playerId, phase, message);
-    if (result && original && this.players.get(playerId) === original) {
-      try { original.sendFn(encodeMessage({ type: S2C.RESPRAY_RESULT, ...result })); } catch {}
-    }
-    return result;
+  handleRespray(playerId, phase, message) {
+    const original=this.players.get(playerId);
+    if(!original || original.departing)return Promise.resolve(undefined);
+    return trackPlayerWork(this,original,(async()=>{
+      const result=await this.respray.handle(playerId,phase,message);
+      if(result && this.players.get(playerId)===original){
+        try{original.sendFn(encodeMessage({type:S2C.RESPRAY_RESULT,...result}));}catch{}
+      }
+      return result;
+    })());
   }
 
   spawnStoryLoaner(player, resumePose) {
@@ -1007,8 +1016,8 @@ export class GameRoom {
 
   handleNpcAction(playerId, message) {
     const player = this.players.get(playerId);
-    if (!player) return;
-    if (message.action === "companion") return this.companions.handle(player, message);
+    if (!player || player.departing) return;
+    if (message.action === "companion") return trackPlayerWork(this,player,this.companions.handle(player,message));
     if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
 
     this.npcs?.action(player, message);
@@ -1016,7 +1025,8 @@ export class GameRoom {
 
   async removePlayer(playerId) {
     const player = this.players.get(playerId);
-    if (!player) return false;
+    if (!player || player.departing) return false;
+    player.departing=true;
     if (player.pendingRespawn) this.finishRespawn(player);
     this.travisCar?.pause(player, player.missions?.runner.run);
 
@@ -1040,6 +1050,7 @@ export class GameRoom {
       }
     }
     this.companions.detach(player);
+    this.respray?.onPlayerLeave?.(playerId);
     this.police.remove(player);
     const challengeDone=this.interactions?.onPlayerLeave(playerId);
     this.players.delete(playerId);
@@ -1050,8 +1061,16 @@ export class GameRoom {
       other.knownPlayerNetIds.delete(player.netId);
     }
 
-    await checkpointDepartedPlayer(this,player,challengeDone);
+    const pending=checkpointDepartedPlayer(this,player,challengeDone);
+    this._pendingDepartures.add(pending);
+    try {await pending;}
+    finally{this._pendingDepartures.delete(pending);}
     return true;
+  }
+
+  hasPendingWork() {
+    return Boolean(this._checkpointInFlight || this._pendingPlayerActions.size ||
+      this._pendingDepartures.size || this.interactions?.hasPendingWork?.());
   }
 
   step(dt) {

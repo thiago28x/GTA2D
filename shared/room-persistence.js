@@ -77,6 +77,19 @@ export function checkpointRoom(room) {
   return operation;
 }
 
+// Register async room actions synchronously, before the dispatch caller awaits
+// them. Synchronous dialog/navigation actions retain their existing return type.
+export function trackPlayerWork(room,player,work) {
+  if (!player || !work || typeof work.then!=="function") return work;
+  const pending=Promise.resolve(work);
+  const own=player.pendingRoomActions ??= new Set();
+  const all=room._pendingPlayerActions;
+  own.add(pending);all.add(pending);
+  const settled=()=>{own.delete(pending);all.delete(pending);};
+  pending.then(settled,settled);
+  return pending;
+}
+
 export async function checkpointDepartedPlayer(room, player, challengeDone) {
   // Capture the final pose before asynchronous settlement. The player is
   // already detached from simulation; the earlier periodic batch still
@@ -85,21 +98,32 @@ export async function checkpointDepartedPlayer(room, player, challengeDone) {
   const pose = player.interior?.returnAnchor ?? player;
   const finalPose = { x: pose.x, z: pose.z, heading: pose.heading, regionId: room.regionId };
   const missionDone = Promise.resolve().then(() => room.missions?.detach(player));
+  // Actor is already removed and cannot enqueue a new action. Drain every
+  // accepted transaction before a replacement connection reads its wallet,
+  // inventory or counters, even if one action returns an unexpected error.
+  const actionsDone=Promise.allSettled([...(player.pendingRoomActions??[])]);
+  const actionErrors=actionsDone.then(results=>{
+    const errors=results.filter(r=>r.status==="rejected").map(r=>r.reason);
+    if(errors.length)throw new AggregateError(errors,"Player action persistence failed");
+  });
   const outcomes = await Promise.allSettled([
     missionDone,
     challengeDone,
     Promise.resolve().then(() => room.npcs?.detach(player)),
     player.finePending,
     player.pickupPending,
+    actionErrors,
     Promise.resolve(previousCheckpoint).then(() => room.store.savePlayerCheckpoint(player.id, finalPose)),
     (async () => {
       // Mission settlement can award job points, cash, stats and a level-up
       // during disconnect. Capture the resulting state, not the prior one.
       // A failure in one persistence domain must not skip the other writes.
-      await Promise.allSettled([missionDone, player.pickupPending, challengeDone]);
-      await Promise.all([player.levelUpPending, persistPlayerCrime(room, player)]);
+      await Promise.allSettled([missionDone, player.pickupPending, player.finePending, challengeDone, actionsDone]);
+      const finalWrites=await Promise.allSettled([player.levelUpPending, persistPlayerCrime(room, player), player.analyticsPending]);
       await flushPlayerStats(room, player);
       if (Object.keys(player.statDeltas ?? {}).length) await flushPlayerStats(room, player);
+      const failed=finalWrites.filter(r=>r.status==="rejected").map(r=>r.reason);
+      if(failed.length)throw new AggregateError(failed,"Final player accounting failed");
     })(),
   ]);
   // Wait for all writes even after one has failed. The caller serializes

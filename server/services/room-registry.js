@@ -161,6 +161,11 @@ export class RoomRegistry {
     return entry;
   }
 
+  hasRoomWork(roomId,entry,now=Date.now()) {
+    return Boolean(entry.room.players.size || (entry.room.hasPendingWork?.() ?? entry.room.interactions?.hasPendingWork?.()) ||
+      this.getActiveTicketsForRoom(roomId,now) || this.getPendingCountForRoom(roomId));
+  }
+
   /**
    * Rebuilds any empty (zero-player, zero-ticket, zero-pending) rooms for a region
    * when its map JSON file on disk has changed since the room was created.
@@ -175,11 +180,7 @@ export class RoomRegistry {
     for (const [roomId, entry] of this.rooms.entries()) {
       if (entry.regionId !== regionId) continue;
       if (mapStatus.revision != null ? entry.mapRevision === mapStatus.revision : entry.mapMtimeMs === latestMtime) continue;
-      const busy =
-        entry.room.players.size > 0 || entry.room.interactions?.hasPendingWork?.() ||
-        this.getActiveTicketsForRoom(roomId, now) > 0 ||
-        this.getPendingCountForRoom(roomId) > 0 ||
-        entry.room.interactions?.hasPendingWork?.() === true;
+      const busy=this.hasRoomWork(roomId,entry,now);
       // A healthy local pinned room can defer its expensive simulation
       // reconstruction until actual admission. Rescue rooms still rebuild
       // immediately and non-pinned stale rooms are retired as before.
@@ -408,10 +409,7 @@ export class RoomRegistry {
     const reaped = [];
     for (const [roomId, entry] of this.rooms.entries()) {
       if (entry.pinned) continue;
-      const busy =
-        entry.room.players.size > 0 ||
-        this.getActiveTicketsForRoom(roomId, now) > 0 ||
-        this.getPendingCountForRoom(roomId) > 0;
+      const busy=this.hasRoomWork(roomId,entry,now);
       if (busy) {
         entry.emptySince = null;
         continue;
