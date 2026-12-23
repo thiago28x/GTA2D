@@ -1,3 +1,5 @@
+import { spatialCellKey } from "./spatial-cell-key.js";
+
 // One authoritative traffic snapshot per NPC tick. Insert each vehicle into
 // every cell its *existing* impact/dodge distance precheck could reach. Query
 // order is original movingVehicles order (first hit and dodge RNG unchanged).
@@ -19,12 +21,12 @@ export function createFixedNpcTrafficCandidates(vehicles, dodgeDistance) {
     if (![minX, maxX, minZ, maxZ].every(Number.isSafeInteger) ||
        (maxX - minX + 1) * (maxZ - minZ + 1) > 256) return null;
     for (let x = minX; x <= maxX; x++) for (let z = minZ; z <= maxZ; z++) {
-      const key = x + "," + z;
+      const key = spatialCellKey(x, z);
       let bucket = cells.get(key);
       if (!bucket) cells.set(key, bucket = []);
       bucket.push(v);
     }
   }
   return (x, z) => Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) <= MAX_COORD && Math.abs(z) <= MAX_COORD
-    ? cells.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL)) ?? EMPTY : vehicles;
+    ? cells.get(spatialCellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? EMPTY : vehicles;
 }

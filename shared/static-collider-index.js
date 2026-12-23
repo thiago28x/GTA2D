@@ -1,3 +1,5 @@
+import { spatialCellKey } from "./spatial-cell-key.js";
+
 // Only opt in known immutable world arrays. The server's short query arrays
 // and mutable editor/interior fixtures keep their existing linear semantics.
 const registered = new WeakMap();
@@ -36,7 +38,7 @@ function build(colliders) {
     const [x0,x1,z0,z1] = b;
     if ((x1-x0+1)*(z1-z0+1) > MAX_BUCKETS_PER_COLLIDER) return null;
     for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) {
-      const key = x+","+z;
+      const key = spatialCellKey(x, z);
       let list=cells.get(key);
       if(!list) cells.set(key,list=[]);
       list.push(i);
@@ -59,7 +61,7 @@ function cellsFor(colliders, radius) {
 
 function query(cells,x,z) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
-  return cells.get(Math.floor(x/CELL)+","+Math.floor(z/CELL)) ?? EMPTY;
+  return cells.get(spatialCellKey(Math.floor(x/CELL), Math.floor(z/CELL))) ?? EMPTY;
 }
 
 export function staticColliderCandidates(colliders,x,z,radius) {

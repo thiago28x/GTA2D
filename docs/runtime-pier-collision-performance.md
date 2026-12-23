@@ -66,3 +66,23 @@ snapshot-path gain, not a guaranteed simulation tick or FPS improvement.
 tests crossed both signed domain edges, signed zero, fallback nonfinite
 keys, upserts/moves/remove/clear and 24,000 randomized queries in three
 cell sizes, preserving ordered results (2 tests, 53,032 assertions).
+
+## Reuse the exact key in existing static and NPC indexes
+
+Extracted the same bounded key function into `shared/spatial-cell-key.js`
+and reused it in existing static collider candidate buckets, immutable
+road-height span buckets and authoritative fixed traffic candidate buckets.
+Only bucket-key representation changes, never registration/invalidation,
+candidate/source order, geometry, mutable fallback or collision semantics.
+
+`bun scripts/benchmark-shared-packed-keys.mjs` compares the original
+published string-key implementations to the new implementations with
+100,000 alternating queries per measurement on real authored collider
+and span layouts. Direct candidate lookup median Vice Key 7.55→2.55 ms,
+Rust Harbor 7.77→2.56 ms (~66%); road-height sampling Vice 27.42→26.80 ms
+(small), Rust 16.13→10.15 ms (37%). A complete all-indices 500-tick
+30-player replay again produced exactly the same state/wire digests and
+bytes; measured full tick median was mixed, Vice .895→.935 ms and Rust
+.844→.770 ms, so do not claim a global tick/FPS gain. Existing static
+collision/road-height and new ordered NPC/grid regressions passed
+(9 tests, 63,147 assertions including 30k points and 60k physics steps).
