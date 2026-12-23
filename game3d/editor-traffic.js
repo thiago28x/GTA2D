@@ -10,6 +10,7 @@ import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 import { TrafficRenderer } from "./traffic-renderer.js";
 
 import { bindPopulationNumber, populationSettingEdit } from "./editor-population-setting.js";
+import { createPopulationFields } from "./editor-population-panel.js";
 
 const el = id => document.getElementById(id);
 
@@ -64,9 +65,12 @@ function buildFlow(graph, map) {
 }
 
 export class EditorTraffic {
-  constructor(scene, readMap, onCount, status, save = null, onRedraw = null) {
+  constructor(scene, readMap, onCount, status, save = null, onRedraw = null, readSettings=readMap) {
     this.scene = scene;
     this.readMap = readMap;
+    this.readSettings=readSettings;
+    this.populationFields=createPopulationFields("traffic",trafficSettings);
+    this.previewPaused=false;this.panelDirty=true;this.panelFrame=0;
     this.onCount = onCount;
     this.status = status;
     this.save = save;
@@ -106,7 +110,7 @@ export class EditorTraffic {
       if (!input) continue;
       bindPopulationNumber(input,()=>{
         if(!this.running||!this.save)return;
-        const map=this.map??this.readMap(),paths=map.roads?.paths??[];
+        const map=this.readSettings(),paths=map.roads?.paths??[];
         const field=id==="trafficWeight"?"weight":id==="trafficSpacing"?"spacing":"limit";
         const result=populationSettingEdit(trafficSettings,map.traffic,paths,field,input.valueAsNumber,el("trafficRoad").value);
         input.value=result.value;
@@ -124,6 +128,23 @@ export class EditorTraffic {
     if(panel.hidden===this.running)panel.hidden=!this.running;
     const routes = el("trafficLines");
     if(routes&&routes.checked!==this.showFlow)routes.checked=this.showFlow;
+    if(!this.running){this.panelDirty=true;return;}
+    if(!this.panelDirty)return;
+    this.panelDirty=false;
+    const state=this.populationFields.sync(this.readSettings());
+    if(!this.graph||this.previewPaused)this.populationFields.authoringHint(state,this.previewPaused);
+    else if(this.fleet)this.updatePanelStats();
+  }
+
+  requestPanelSync(){
+    this.panelDirty=true;
+    if(!this.running||this.panelFrame)return;
+    this.panelFrame=requestAnimationFrame(()=>{this.panelFrame=0;this.syncPanel();});
+  }
+
+  setPreviewPaused(paused){
+    if(this.previewPaused===paused)return;
+    this.previewPaused=paused;this.requestPanelSync();
   }
 
   updatePanelStats() {
@@ -135,15 +156,7 @@ export class EditorTraffic {
       paths,
       REGIONS_BY_ID[this.map.regionId].trafficCount
     );
-    if (document.activeElement !== el("trafficSpacing")) el("trafficSpacing").value = settings.spacing;
-    if (document.activeElement !== el("trafficLimit")) el("trafficLimit").value = settings.limit;
-    const road = el("trafficRoad");
-    const previous = road.value;
-    road.replaceChildren(new Option("All roads", ""));
-    for (const r of paths) {
-      road.add(new Option((r.name || r.id) + (settings.roads[r.id] != null ? " · " + settings.roads[r.id] + "×" : ""), r.id));
-    }
-    if (paths.some(r => r.id === previous)) road.value = previous;
+    this.populationFields.sync(this.map,settings);
     const spawned = this.fleet?.length ?? 0;
     const km = (totalLength / 1000).toFixed(1);
     el("trafficStats").textContent = spawned + " vehicles · " + km + " km" +
@@ -152,7 +165,10 @@ export class EditorTraffic {
   }
 
   updateHint() {
-    if (!el("trafficPanel") || !this.graph || !this.map) return;
+    if(!el("trafficPanel"))return;
+    if(!this.graph||!this.map||this.previewPaused){
+      this.populationFields.authoringHint(this.populationFields.sync(this.readSettings()),this.previewPaused);return;
+    }
     const id = el("trafficRoad").value;
     const paths = this.map.roads?.paths ?? [];
     const settings = trafficSettings(this.map.traffic, paths);
@@ -187,6 +203,7 @@ export class EditorTraffic {
     if (this.fleet) this.stopFleet();
     this.map = this.graph = this.grid = this.parked = null;
     this.diagnostics = [];
+    this.requestPanelSync();
   }
 
   update(dt) {

@@ -5,14 +5,18 @@ import { VEHICLE_STATE } from "../shared/protocol.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { pedestrianSettings } from "../shared/pedestrian-settings.js";
 import { bindPopulationNumber, populationSettingEdit } from "./editor-population-setting.js";
+import { createPopulationFields } from "./editor-population-panel.js";
 
 const el = id => document.getElementById(id);
 
 // Run the room's pedestrian simulation with inexpensive markers visible at island scale.
 export class EditorPedestrians {
-  constructor(scene, readMap, save, redraw) {
+  constructor(scene, readMap, save, redraw, readSettings=readMap) {
     this.scene = scene;
     this.readMap = readMap;
+    this.readSettings=readSettings;
+    this.populationFields=createPopulationFields("ped",pedestrianSettings);
+    this.previewPaused=false;this.panelFrame=0;
     this.active = false;
     const toggle = el("btnPeds");
     toggle.onclick = () => {
@@ -21,6 +25,7 @@ export class EditorPedestrians {
       toggle.classList.toggle("active", this.active);
       toggle.setAttribute("aria-pressed", String(this.active));
       if (!this.active) this.invalidate();
+      else this.syncPanel();
       redraw();
     };
     el("pedClose").onclick = () => toggle.click();
@@ -31,7 +36,7 @@ export class EditorPedestrians {
       const input = el(id);
       bindPopulationNumber(input,()=>{
         if(!this.active)return;
-        const map=this.manager?this.map:this.readMap(),paths=map.roads?.paths??[];
+        const map=this.readSettings(),paths=map.roads?.paths??[];
         const field=id==="pedWeight"?"weight":id==="pedSpacing"?"spacing":"limit";
         const result=populationSettingEdit(pedestrianSettings,map.pedestrians,paths,field,input.valueAsNumber,el("pedRoad").value);
         input.value=result.value;
@@ -51,6 +56,27 @@ export class EditorPedestrians {
       mesh.material.dispose();
     }
     this.manager = this.lines = this.dots = null;
+    this.requestPanelSync();
+  }
+
+  requestPanelSync(){
+    if(!this.active||this.panelFrame)return;
+    this.panelFrame=requestAnimationFrame(()=>{this.panelFrame=0;this.syncPanel();});
+  }
+
+  setPreviewPaused(paused){
+    if(this.previewPaused===paused)return;
+    this.previewPaused=paused;this.requestPanelSync();
+  }
+
+  syncPanel(){
+    if(!this.active)return;
+    const state=this.populationFields.sync(this.readSettings());
+    if(!this.manager||this.previewPaused)this.populationFields.authoringHint(state,this.previewPaused);
+    else {
+      el("pedStats").textContent=this.previewStats;
+      this.highlight();
+    }
   }
 
   start() {
@@ -62,17 +88,9 @@ export class EditorPedestrians {
     const beaches = manager.spawnBeachPopulation();
     const { nodes, sidewalkLength, population } = manager.network;
     const settings = pedestrianSettings(map.pedestrians, map.roads.paths);
-    if (document.activeElement !== el("pedSpacing")) el("pedSpacing").value = settings.spacing;
-    if (document.activeElement !== el("pedLimit")) el("pedLimit").value = settings.limit;
-    const road = el("pedRoad");
-    const previous = road.value;
-    road.replaceChildren(new Option("All roads", ""));
-    for (const r of map.roads.paths ?? []) {
-      road.add(new Option((r.name || r.id) + (settings.roads[r.id] != null ? " · " + settings.roads[r.id] + "×" : ""), r.id));
-    }
-    if (map.roads.paths?.some(r => r.id === previous)) road.value = previous;
+    this.populationFields.sync(map,settings);
     const count = people.filter(n => n.routineId === "stroll").length;
-    el("pedStats").textContent = count + " civilians · " + (streetCount - count) + " patrols · " +
+    this.previewStats=el("pedStats").textContent = count + " civilians · " + (streetCount - count) + " patrols · " +
       (people.length - streetCount) + " beach · " +
       (sidewalkLength / 1000).toFixed(1) + " km" + (population === settings.limit ? " · At limit" : "");
 
@@ -108,7 +126,7 @@ export class EditorPedestrians {
   }
 
   highlight() {
-    if (!this.manager) return;
+    if(!this.manager||this.previewPaused){this.populationFields.authoringHint(this.populationFields.sync(this.readSettings()),this.previewPaused);return;}
     const id = el("pedRoad").value;
     const settings = pedestrianSettings(this.map.pedestrians, this.map.roads.paths);
     const colors = this.lines.geometry.attributes.color;

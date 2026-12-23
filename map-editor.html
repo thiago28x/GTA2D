@@ -1520,7 +1520,7 @@ const traffic = new EditorTraffic(view.scene, serializeState, (count, target) =>
 }, setStatus, settings => {
   currentTraffic = settings;
   pushHistory({ refreshGround: false });
-}, () => { needsRender = true; });
+}, () => { needsRender = true; },()=>({regionId:activeMapId,roads:currentRoads,traffic:currentTraffic}));
 const vehicleRoster = createVehicleRoster({
   read: () => ({
     mapName: REGIONS_BY_ID[activeMapId]?.name || activeMapId,
@@ -1557,7 +1557,7 @@ let currentTraffic;
 const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
   currentPedestrians = settings;
   pushHistory({ refreshGround: false });
-}, () => { needsRender = true; });
+}, () => { needsRender = true; },()=>({regionId:activeMapId,roads:currentRoads,pedestrians:currentPedestrians}));
 let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
