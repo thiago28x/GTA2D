@@ -165,7 +165,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
     } else if (action === "checkout") {
       if (!provider) return fail("CHECKOUT_DISABLED", 503);
       if (!limiter.check(player)) return fail("RATE_LIMITED", 429);
-      result = await checkout(sql, provider, player, body.heat, key);
+      result = await checkout(sql, provider, player, body.heat, key, body.expectedCents);
     } else return fail("NOT_FOUND", 404);
     return result.error ? fail(result.error,result.error==="PRICE_CHANGED"?409:400) : json(result, 200, cors);
   };
