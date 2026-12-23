@@ -160,16 +160,17 @@ test("first ride earns a contact, then diner date charges for two and persists r
     expect(last().reason).toBe("completed");
     expect(last().scene).toBe(null);
     expect(room.npcs.stateFor(player,profile.id).flags.companionLastVenue).toBe("bar");
-    // A note already learned on the diner date gets an authored callback,
-    // never a duplicate journal note or extra relationship points.
+    // A previously learned preference stays useful when asked again,
+    // without adding a second note or extra relationship points.
     const afterBar=room.npcs.stateFor(player,profile.id);
     const actor=bar.cast.find(a=>a.companion);
     Object.assign(bar.position,{x:actor.x,z:actor.z});
     expect(last().party[0].actions.find(a=>a.id==="party_discover")?.choices).toContain("spot");
     action("party_discover",{sessionId,visitId:barId,value:"spot"});
     expect(last().reason).toBeUndefined();
-    expect(last().lineId).toContain("discover_again");
+    expect(last().lineId).toContain("discover_spot");
     expect(room.npcs.stateFor(player,profile.id).affection).toBe(afterBar.affection);
+    expect(room.npcs.stateFor(player,profile.id).flags.companionNotes).toEqual(afterBar.flags.companionNotes);
     const barExit=interiorRoom("bar").exit;
     Object.assign(bar.position,{x:barExit.x,z:barExit.z});
     expect(room.handleInteriorExit(player.id,barId).ok).toBe(true);
@@ -187,6 +188,8 @@ test("first ride earns a contact, then diner date charges for two and persists r
     Object.assign(surf.position,last().scene.table.player.approach);
     action("browse",{sessionId,visitId:surfId,value:"boards"});
     expect(last().stage).toBe("activity");
+    expect(last().cue).toBe("date_browse");
+    expect(last().lineId).toContain("browse_boards");
     room.companions.step(.05,Date.now()+4000);
     action("finish",{sessionId,visitId:surfId});
     expect(last().reason).toBe("completed");

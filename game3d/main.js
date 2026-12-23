@@ -1283,7 +1283,8 @@ const companionUi = createCompanionUi({
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
     const voice=companionVoiceCue(msg.cue);
-    if(!player.isInVehicle && (actor || !interiorState)){
+    const boardingVisible=msg.stage==="boarding" && !interiorState;
+    if(boardingVisible || (!player.isInVehicle && (actor || !interiorState))){
       const primary=["party_chat","warm","neutral","awkward"].includes(msg.cue) || msg.cue?.startsWith("discover_");
       if(primary)docksidePhone.closeForDialogue();
       worldSpeech.companion({id:msg.messageId,npcId:msg.npcId,actorId:actor?.id,visitId:msg.visitId,

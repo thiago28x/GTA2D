@@ -118,9 +118,28 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     room.companions.detach(player);
     const fresh=makeNet();reloaded=await connectSolo(fresh,map,"vice-key-1");
     reloaded.stop();
-    const state=reloaded.npcs.stateFor(reloaded.players.get("solo"),npc.companionId);
+    const again=reloaded.players.get("solo");
+    const state=reloaded.npcs.stateFor(again,npc.companionId);
     expect(state.flags.companionHistory).toHaveLength(1);
     expect(state.flags).toMatchObject({companionRide:true,companionLastVenue:"bar",companionNotes:["spot","pastime"]});
+    // No wall-clock wait just to expire the existing cooldown in this fixture.
+    state.flags.companionLastAt=0;
+    reloaded.getWorldTime=()=>.92;reloaded.police.people.syncNightWorkers(true);
+    const familiar=reloaded.police.people.npcs.find(n=>n.companionId===npc.companionId);
+    const ride=reloaded.vehicles.spawnVehicle({modelId:"redWedgeSuper",x:garage.spawnX,z:garage.spawnZ,
+      heading:garage.spawnHeading,state:VEHICLE_STATE.PARKED});
+    Object.assign(again,{x:ride.x,z:ride.z,elevY:0});
+    Object.assign(familiar,{x:ride.x+1.8,z:ride.z,dead:false,leavingForDawn:false,companionClaim:null,
+      _dayPresetId:null,inVehicle:false,reaction:null,ejection:null});
+    expect(fresh.ws.send(JSON.stringify({type:C2S.VEHICLE_ENTER,vehicleId:ride.netId})).ok).toBe(true);
+    fresh.ws.send(JSON.stringify({type:C2S.NPC_ACTION,action:"companion",sub:"ride",npcId:familiar.id}));
+    expect(fresh.event.stage).toBe("boarding");
+    expect(fresh.event.cue).toBe("board");
+    expect(fresh.event.lineId).toContain("reunion_dance");
+    reloaded.companions.step(.05,Date.now()+4500);
+    expect(fresh.event.stage).toBe("riding");
+    expect(fresh.event.lineId).toBeUndefined();
+    expect(reloaded.npcs.stateFor(again,npc.companionId)).toEqual(state);
   }finally{
     room?.stop();reloaded?.stop();
     if(prior)Object.defineProperty(globalThis,"localStorage",prior);

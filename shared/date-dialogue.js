@@ -37,7 +37,7 @@ export const DATE_PERSONA_BANKS=Object.freeze({
       ["Now I want to split dessert and argue about which bite was best.","Agora eu quero dividir a sobremesa e discutir qual foi a melhor mordida.","Ahora quiero compartir el postre y discutir cuál fue el mejor bocado.","Adesso voglio dividere il dolce e discutere su quale boccone fosse il migliore."],
     ],
     party_chat:[
-      ["I have strong opinions about fries and room in my life for more of them.","Tenho opiniões fortes sobre batata frita e espaço na vida pra mais delas.","Tengo opiniones firmes sobre las papas fritas y sitio en mi vida para más.","Ho idee precise sulle patatine e. nella mia vita, spazio per averne di più."],
+      ["I have strong opinions about fries and room in my life for more of them.","Tenho opiniões fortes sobre batata frita e espaço na vida pra mais delas.","Tengo opiniones firmes sobre las papas fritas y sitio en mi vida para más.","Ho idee precise sulle patatine e spazio nella mia vita per mangiarne di più."],
       ["Anywhere with a handwritten special gets my attention.","Qualquer lugar com prato do dia escrito à mão ganha minha atenção.","Cualquier lugar con un plato del día escrito a mano llama mi atención.","Qualsiasi posto con un piatto del giorno scritto a mano attira la mia attenzione."],
     ],
   },

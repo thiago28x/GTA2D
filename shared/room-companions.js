@@ -6,7 +6,7 @@ import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
 import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints, companionBoardingPath, companionBoardingPoint} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
-import {DISCOVERY_TOPICS} from "./companion-journal.js";
+import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
 
 // Orders always cover the player and their companion. Used by checkout and its admin audit.
 export const companionOrderCost = unitPrice => unitPrice * 2;
@@ -122,8 +122,8 @@ export function createRoomCompanions(room) {
     return [{ id:s.profile.id,memberType:"npc",name:s.profile.name,presetId:s.profile.presetId,
       npcId:s.npc.id,status,bodyInteraction,actions }];
   }
-  function emit(player, profile, payload = {}, cue = null) {
-    const lineId = cue && pickCompanionLine(profile.id,cue,player.companionLineBags ??= new Map(),Math.random,profile.personality);
+  function emit(player, profile, payload = {}, cue = null, context) {
+    const lineId = cue && pickCompanionLine(profile.id,cue,player.companionLineBags ??= new Map(),Math.random,profile.personality,context);
     const message = {type:S2C.PLAYER_EVENT,event:COMPANION_EVENT,
       money:player.money, contact:profile.id, name:profile.name, presetId:profile.presetId,
       ...(sessions.has(player.id) ? {party:partyFor(sessions.get(player.id),player)} : payload.stage === "closed" ? {party:[]} : {}),
@@ -133,6 +133,9 @@ export function createRoomCompanions(room) {
   }
   const getRelationship = (player, profile) => room.npcs?.stateFor(player,profile.id);
   const trusts = state => state?.flags?.companionRide === true && state.trust >= 8;
+  // A later ride can overwrite the legacy label without erasing the last date.
+  const reunionFor=rel=>companionHistory(rel?.flags)[0]?.activity ??
+    (rel?.flags?.companionRide===true?"ride":null);
   const doorLabel = def => ({x:def.door.x,z:def.door.z,name:def.name});
   function options(player, npc, profile) {
     const rel = getRelationship(player, profile);
@@ -144,9 +147,9 @@ export function createRoomCompanions(room) {
     }
     player.companionOffer = {npcId:npc.id, expires:Date.now()+20_000};
     return emit(player,profile,{stage:"offer",actions,npcId:npc.id,affection:rel?.affection ?? 0,
-      trust:rel?.trust ?? 0},rel?.flags?.companionMemory ?? "invite");
+      trust:rel?.trust ?? 0},"invite",{reunion:reunionFor(rel)});
   }
-  function present(player,s,cue = null,problem = null,result = {}) {
+  function present(player,s,cue = null,problem = null,result = {},context) {
     let actions = [];
     let spot;
     let target;
@@ -195,7 +198,7 @@ export function createRoomCompanions(room) {
       activityMs:s.activityStarts==null ? null : s.activityUntil-s.activityStarts,
     } : null;
     return emit(player,s.profile,{id:s.id,dateId:s.dateId,stage:s.stage,npcId:s.npc.id,visitId:s.visitId,venue:s.venue?.key,actions,
-      target,spot:spot && {x:spot.x,z:spot.z,radius:spot.radius ?? 1.62},itemOptions,problem,actor,scene,...result},cue);
+      target,spot:spot && {x:spot.x,z:spot.z,radius:spot.radius ?? 1.62},itemOptions,problem,actor,scene,...result},cue,context);
   }
   function clearSeats(s) {
     if (s.car?.companionSeat === s.id) s.car.companionSeat = null;
@@ -273,7 +276,7 @@ export function createRoomCompanions(room) {
     return room.npcs?.recordCompanion(player,s.profile,s.id+":ride","first_ride",3,8);
   }
 
-  function beginBoard(player,s,car,now=Date.now(),cue=null) {
+  function beginBoard(player,s,car,now=Date.now(),cue=null,reunion=null) {
     s.stage="boarding";
     s.autoWait=false;
     s.car=car;
@@ -281,7 +284,8 @@ export function createRoomCompanions(room) {
     s.npc.companionHidden=false;
     car.companionSeat=s.id;
     s.npc.pose="walk";
-    return present(player,s,cue);
+    s.greetedAtBoard=Boolean(cue && reunion);
+    return present(player,s,cue,null,{},reunion?{reunion}:undefined);
   }
 
   function settleOutside(player,s,p,stage="following",cue=null,delta=null,notify=true) {
@@ -353,7 +357,7 @@ export function createRoomCompanions(room) {
       n.companionHidden=true;
       return present(player,s,"meetup");
     }
-    return beginBoard(player,s,car,now,"board");
+    return beginBoard(player,s,car,now,"board",reunionFor(rel));
   }
 
   function insideSpot(visit) {
@@ -530,7 +534,7 @@ export function createRoomCompanions(room) {
       s.service=service;
       s.escort={walk:makeDateWalk(s.actor,route,3.25),at:Date.now()};
       s.stage="seating";
-      return present(player,s,s.favoriteOrder?"ordered_favorite":"ordered");
+      return present(player,s,s.favoriteOrder?"ordered_favorite":"ordered",null,{},{servingKind:s.servingKind});
     } catch { if (sessions.get(player.id)===s && player.interior===visit) return present(player,s,null,"checkout"); }
     finally {visit.busy=false;}
   }
@@ -581,12 +585,12 @@ export function createRoomCompanions(room) {
       if(discovery){
         const learned=room.npcs?.discoverCompanion(player,s.profile,id);
         if(learned==null)return;
-        return present(player,s,learned?"discover_"+id:"discover_again",null,learned?{reason:"new_note"}:{});
+        return present(player,s,"discover_"+id,null,learned?{reason:"new_note"}:{});
       }
       const outcome=socialOutcome(id,s.profile,getRelationship(player,s.profile)?.affection??0);
       // Banter is not farmable affinity. Only finishing a real date writes.
       return present(player,s,outcome.cue,null,{emote:{id:crypto.randomUUID(),player:outcome.player,
-        partner:outcome.reaction,npcId:s.npc.id,actorId:s.actor?.id,visitId:s.visitId}});
+        partner:outcome.reaction,npcId:s.npc.id,actorId:s.actor?.id,visitId:s.visitId}},{gesture:id});
     }
     if((msg.sub==="party_wait" || msg.sub==="party_follow") && ["following","waiting"].includes(s.stage)){
       const following=msg.sub==="party_follow";
@@ -635,7 +639,7 @@ export function createRoomCompanions(room) {
       s.warm=outcome.warm;s.matchedTopic=outcome.warm;s.stage="activity";s.activity="browse";
       s.activityStarts=now;s.activityUntil=now+3500;
       s.actor.routine="browse";s.dirtyActor=true;
-      return present(player,s,outcome.warm?"warm":"date_browse");
+      return present(player,s,"date_browse",null,{},{browse:msg.value});
     }
     if(msg.sub==="talk" && s.stage==="ordered" && DATE_TOPICS.includes(msg.value)){
       const outcome=dateTalkOutcome(s.profile,msg.value,getRelationship(player,s.profile)?.affection??0);
@@ -656,7 +660,8 @@ export function createRoomCompanions(room) {
         Object.assign(s.actor,s.table.partner.approach,{seat:0,routine:"party_follow"});
       } else s.actor.routine=dateIsFood(s.servingKind)?"eat":"sip";
       s.dirtyActor=true;
-      return present(player,s,s.activity==="dance"?"dance":s.activity==="toast"?"date_toast":s.servingKind==="coffee"?"date_coffee":s.venue.favorite==="bar"?"chat":"meal");
+      const cue=s.activity==="dance"?"dance":s.activity==="toast"?"date_toast":s.activity==="coffee"?"date_coffee":s.activity==="sip"?"chat":"meal";
+      return present(player,s,cue,null,{},{servingKind:s.servingKind});
     }
     if(msg.sub==="finish" && s.stage==="finish")return closeDateInPlace(player,s);
   }
@@ -829,7 +834,7 @@ export function createRoomCompanions(room) {
         n.x=car.x;n.z=car.z;n.heading=car.heading;
         n.companionBoarding=null;
         n.companionVehicleId=car.netId;n.inVehicle=true;n.vehicleId=car.netId;
-        present(p,s,"riding");
+        present(p,s,s.greetedAtBoard?null:"riding");
         continue;
       }
       n.x=car.x;n.z=car.z;n.heading=car.heading;n.pose="sit_speedboat_idle";

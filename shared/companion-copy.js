@@ -1,4 +1,6 @@
 import {DATE_PERSONA_BANKS,DATE_GENERAL_BANKS,DISCOVERY_BANKS} from "./date-dialogue.js";
+import {contextualDateBank,DATE_CONTEXT_BANKS} from "./date-context-copy.js";
+import {EXTRA_PERSONA_BANKS} from "./date-persona-extra.js";
 
 // Shared by both street populations and the pickup panel’s overhead fallback.
 export const ROOFLESS_RIDE_COPY = Object.freeze([
@@ -418,10 +420,14 @@ const civilian = {
   smooth:street.smooth,
   bump:street.bump,
 };
-const personaLibraries=Object.fromEntries(Object.entries(DATE_PERSONA_BANKS).map(([id,bank])=>
-  ["style:"+id,{...bank,...DISCOVERY_BANKS[id]}]));
+const personaLibraries=Object.fromEntries(Object.entries(DATE_PERSONA_BANKS).map(([id,bank])=>{
+  const merged={...bank,...DISCOVERY_BANKS[id]};
+  for(const [cue,lines] of Object.entries(EXTRA_PERSONA_BANKS[id]??{}))
+    merged[cue]=[...(merged[cue]??[]),...lines];
+  return ["style:"+id,merged];
+}));
 const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,civilian,
-  shared:{...shared,...DATE_GENERAL_BANKS},...personaLibraries};
+  shared:{...shared,...DATE_GENERAL_BANKS,...DATE_CONTEXT_BANKS},...personaLibraries};
 const keyFor = (speaker,kind,personality) => {
   if (Object.hasOwn(libraries[speaker] ?? {},kind)) return speaker;
   const style="style:"+personality;
@@ -474,11 +480,13 @@ export function civilianApproachBank(verdict, reason) {
   return verdict === "accept" ? approachBanks.accept : approachBanks[reason] ?? approachBanks.beater;
 }
 
-export function pickCompanionLine(speaker, kind, bags, rng=Math.random, personality=null) {
+const MAX_LINE_BAGS=128;
+export function pickCompanionLine(speaker, cue, bags, rng=Math.random, personality=null, context) {
+  const kind=contextualDateBank(cue,context)??cue;
   const source=keyFor(speaker,kind,personality);
   const lines=libraries[source][kind];
   if(!lines?.length) return null;
-  const key=speaker+"/"+kind;
+  const key=speaker+"/"+source+"/"+kind;
   let state=bags.get(key);
   if(!state || !state.remaining.length) {
     const next=lines.map((_,i)=>i);
@@ -488,8 +496,11 @@ export function pickCompanionLine(speaker, kind, bags, rng=Math.random, personal
     }
     if(next.length>1 && next.at(-1)===state?.last) [next[0],next[next.length-1]]=[next.at(-1),next[0]];
     state={remaining:next,last:state?.last};
-    bags.set(key,state);
   }
+  // Bound per-player variety state without recycling an active conversation bag.
+  bags.delete(key);
+  bags.set(key,state);
+  if(bags.size>MAX_LINE_BAGS)bags.delete(bags.keys().next().value);
   state.last=state.remaining.pop();
   return source+"/"+kind+"/"+state.last;
 }
