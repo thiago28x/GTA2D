@@ -47,7 +47,7 @@ export function createRenderSettings({
   const graphicsQuality = new GraphicsQualityManager(saved.limit, saved.auto, saved.target);
   let shadowMode = normalizeShadowMode(read(SHADOW_MODE_SETTINGS_KEY));
   const pixelScale = loadPixelScale(storage);
-  const drawDistance = new DrawDistanceManager(read(DRAW_DISTANCE_KEY) ?? (conservative ? 1 : 2));
+  const drawDistance = new DrawDistanceManager(read(DRAW_DISTANCE_KEY) ?? (conservative ? 1 : 2), { staticWindowMeters: 8 });
 
   function bindRenderer(renderer, { setAnimatedPools, makeContactShadows, hdCarsEnabled, setHdCarsEnabled }) {
     let contacts;
