@@ -1,18 +1,6 @@
 // Keep browser-side private history cache and requests scoped to the actual
 // authenticated account. No token is persisted or exposed in logs.
-export function createWaifuAccountScope(getToken) {
-  let scope = Object.freeze({ token: getToken() || null });
-  return {
-    sync() {
-      const token = getToken() || null;
-      if (token === scope.token) return { scope, changed: false };
-      scope = Object.freeze({ token });
-      return { scope, changed: true };
-    },
-    isCurrent(candidate) { return candidate === scope && candidate.token === (getToken() || null); },
-    get current() { return scope; },
-  };
-}
+export { createAccountRequestScope as createWaifuAccountScope } from "./account-request-state.js";
 
 // Ordinary 25s polls can share a request; an explicit billing reconciliation
 // may not be satisfied by a poll without the server's billing=1 flag.
