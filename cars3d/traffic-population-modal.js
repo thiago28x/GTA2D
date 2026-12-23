@@ -12,14 +12,16 @@ import {
 } from "../shared/vehicle-catalog.js";
 import { buildRoadLaneGraph, samplePathAt } from "../shared/traffic-ai.js";
 import { trafficPopulation, trafficSettings } from "../shared/traffic-settings.js";
-import { vehicleSpawnZoneAt, vehicleZoneWeight } from "../shared/vehicle-zones.js";
+import { vehicleSpawnZoneAt } from "../shared/vehicle-zones.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import {
   TRAFFIC_OVERRIDES, canEnableInTraffic,
 } from "../shared/vehicle-traffic-overrides.js";
 import {
-  computeTrafficShares, solveTrafficWeight,
+  computeTrafficShares, createTrafficWeightSolver,
 } from "../shared/traffic-population.js";
+
+import { trafficDraftSpawnWeight, setTrafficDraftWeight } from "./studio-traffic-draft.js";
 
 const MAP_URL = "./data/island-maps/vice-key-1.json";
 const SAVE_URL = "/__save-traffic-population";
@@ -138,23 +140,8 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
   };
   // Spawn weight of a vehicle in a zone. trialWeight overrides its rarity
   // weight (used by the drag solver); null means current effective weight.
-  function spawnWeight(id, trialWeight, zoneId) {
-    const spec = VEHICLE_SPECS[id];
-    const override = overrides[id];
-    const eligible = override?.traffic || isEnableable(id) && trialWeight !== null
-      || (spec.pools?.includes("traffic") && !isPremiumVehicle(id));
-    if (!eligible) return 0;
-    const rarity = trialWeight !== null && trialWeight !== undefined
-      ? trialWeight
-      : override ? Number(override.weight) || 0 : Number(spec.rarityWeight) || 0;
-    if (!(rarity > 0)) return 0;
-    // vehicleZoneWeight consults saved overrides for pool eligibility; an
-    // enableable car being dragged in is not saved yet, so mirror its
-    // category zone rule directly in that case.
-    const zoneMultiplier = override?.traffic || spec.pools?.includes("traffic")
-      ? vehicleZoneWeight(spec, zoneId)
-      : vehicleZoneWeight({ ...spec, pools: ["traffic"] }, zoneId);
-    return rarity * zoneMultiplier;
+  function spawnWeight(id,trialWeight,zoneId){
+    return trafficDraftSpawnWeight(VEHICLE_SPECS[id],overrides[id],trialWeight,zoneId);
   }
   const currentShares = () => computeTrafficShares(
     VEHICLE_IDS, mapData.buckets, (id, zoneId) => spawnWeight(id, null, zoneId));
@@ -246,6 +233,8 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
     track.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       track.setPointerCapture(event.pointerId);
+      const solve=mode==="population"?createTrafficWeightSolver(
+        VEHICLE_IDS,id,mapData.buckets,(otherId,trialWeight,zoneId)=>spawnWeight(otherId,trialWeight,zoneId)):null;
       const apply = (clientX) => {
         const rect = track.getBoundingClientRect();
         const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
@@ -254,16 +243,9 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
           updateBars();
           return;
         }
-        const targetPer100 = fraction * scaleMax;
-        const weight = solveTrafficWeight(
-          VEHICLE_IDS, id, targetPer100 / 100, mapData.buckets,
-          (otherId, trialWeight, zoneId) => spawnWeight(otherId, trialWeight, zoneId));
-        if (weight <= 0) {
-          if (isEnableable(id)) delete overrides[id];
-          else overrides[id] = { weight: 0 };
-        } else {
-          overrides[id] = isEnableable(id) ? { weight, traffic: true } : { weight };
-        }
+        if(!solve)return;
+        const weight=solve(fraction*scaleMax/100);
+        setTrafficDraftWeight(overrides,VEHICLE_SPECS[id],weight);
         updateBars();
       };
       apply(event.clientX);
