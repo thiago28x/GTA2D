@@ -11,7 +11,7 @@ export const SHOWROOM_COPY={
  permanentCarTerms:["One per account · Permanent ownership","Um por conta · Propriedade permanente","Uno por cuenta · Propiedad permanente","Uno per account · Proprietà permanente"],
 
  holidayBackToCar:["Return to {name}","Voltar para {name}","Volver a {name}","Torna a {name}"],
- holidayPaymentReady:["HEAT added. Returning to {name} to confirm your selection.","HEAT adicionado. Voltando a {name} para confirmar a compra do carro.","HEAT añadido. Volviendo a {name} para confirmar tu selección.","HEAT aggiunto. Ritorno a {name} per confermare la selezione."],
+ holidayPaymentReady:["HEAT added. Returning to {name} to confirm your selection.","HEAT adicionado. Voltando a {name} para confirmar sua seleção.","HEAT añadido. Volviendo a {name} para confirmar tu selección.","HEAT aggiunto. Ritorno a {name} per confermare la selezione."],
  holidayPaymentPending:["Waiting for payment confirmation. {name} has not been purchased yet.","Aguardando confirmação do pagamento. {name} ainda não foi comprado.","Esperando confirmación del pago. Aún no has comprado {name}.","In attesa della conferma del pagamento. {name} non è ancora stata acquistata."],
  holidaySignIn:["Sign in","Entrar","Iniciar sesión","Accedi"],
  holidayVerify:["Checking account…","Verificando conta…","Verificando cuenta…","Verifica account…"],
@@ -106,6 +106,7 @@ export const SHOWROOM_COPY={
  history:["Payment history ↗","Histórico de pagamentos ↗","Historial de pagos ↗","Cronologia pagamenti ↗"],
  currency:["Prices in US dollars. Payment is handled by Stripe. HEAT is credited only after verified payment.","Preços em dólares americanos. Pagamento pela Stripe. HEAT é creditado após confirmação.","Precios en dólares estadounidenses. Pago mediante Stripe. HEAT se acredita tras confirmación.","Prezzi in dollari USA. Pagamento tramite Stripe. HEAT accreditato dopo la verifica."],
  top:["Back to top ↑","Voltar ao topo ↑","Volver arriba ↑","Torna in alto ↑"],checkoutTitle:["Confirm HEAT pack","Confirme o pacote HEAT","Confirma el paquete HEAT","Conferma pacchetto HEAT"],
+ checkoutPriceChanged:["This pack price changed. Review the current pack before continuing.","O preço deste pacote mudou. Confira o pacote atual antes de continuar.","El precio de este paquete cambió. Revisa el paquete actual antes de continuar.","Il prezzo di questo pacchetto è cambiato. Controlla il pacchetto attuale prima di continuare."],
  checkoutNote:["Continue to Stripe to review and complete your payment. Nothing is charged here.","Continue para a Stripe para conferir e concluir o pagamento. Nada é cobrado aqui.","Continúa a Stripe para revisar y completar el pago. Aquí no se cobra nada.","Continua su Stripe per verificare e completare il pagamento. Qui non viene addebitato nulla."],
  cancel:["Cancel","Cancelar","Cancelar","Annulla"],continue:["Continue to Stripe ↗","Continuar para Stripe ↗","Continuar a Stripe ↗","Continua su Stripe ↗"],
  daily:["Earn {n} free HEAT with your first login each UTC day.","Ganhe {n} HEAT grátis no primeiro login de cada dia UTC.","Gana {n} HEAT gratis al iniciar sesión cada día UTC.","Guadagna {n} HEAT gratis al primo accesso di ogni giorno UTC."],

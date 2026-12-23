@@ -1,3 +1,4 @@
+import {safeSessionStorage} from "../shared/showroom-client-state.js";
 // Existing inventory only: HEAT cosmetic entitlements and mapped housing deeds.
 // Prices, eligibility, ownership and receipts come from their existing services.
 // This module never changes the server's housing or payment activation gates.
@@ -45,7 +46,7 @@ export function chooseDirectHeatPack(packs,shortfall){
 }
 // A new key follows the server's quote revision, not a client-supplied price.
 // Same key survives a lost HTTP response and account switches in this tab.
-export function directPropertyKey(accountId,id,quoteVersion,storage=globalThis.sessionStorage,cache=new Map()){
+export function directPropertyKey(accountId,id,quoteVersion,storage=safeSessionStorage(),cache=new Map()){
  const storageKey="tv-showroom-property:"+JSON.stringify([accountId,id,quoteVersion]);
  let value=cache.get(storageKey);try{value??=storage?.getItem(storageKey)}catch{}
  value??=crypto.randomUUID();cache.set(storageKey,value);try{storage?.setItem(storageKey,value)}catch{}
@@ -262,5 +263,9 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
   b.disabled=busy&&selected?.kind===kind&&selected?.id===item.id;
   return b;
  }
- return {control,open,refresh,isOwned,close};
+ function invalidateAccount(){
+  ++generation;++housingRequest;selected=null;housing=null;housingAccount=null;housingPending=null;
+  if(dialog.open)dialog.close();title.textContent="";body.replaceChildren();status.textContent="";
+ }
+ return {control,open,refresh,isOwned,close,invalidateAccount};
 }
