@@ -3295,7 +3295,7 @@ const toolPoint = new THREE.Vector3();
 const toolbarProjectionFrame=createEditorProjectionFrame();
 const toolbarLayout=createEditorToolbarLayout({
   canvas,palette:$("palette"),right:$("right"),topbar:$("topbar"),toolbar:toolsBar,menu:buildingMenu,
-  onResize:()=>{needsRender=true;}
+  onResize:()=>requestEditorDraw()
 });
 let toolbarStamp=null,toolbarBox=null,toolbarBounds=null,toolbarBoundsEpoch=null;
 const setToolbarStyle=(node,property,value)=>{if(node.style[property]!==value)node.style[property]=value;};
