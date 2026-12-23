@@ -223,7 +223,7 @@ export class GameRoom {
     this.snapshotMsAvg = 0;
     this.snapshotsSent = 0;
     this.snapshotBytes = 0;
-    this._checkpointInFlight = false;
+    this._checkpointInFlight = null;
 
     this._tickTimer = null;
     this._snapshotTimer = null;
@@ -746,11 +746,17 @@ export class GameRoom {
 
   flushStats(player) {
     const deltas = player?.statDeltas;
-    if (!deltas || !Object.keys(deltas).length || !this.store.bumpStats) return Promise.resolve();
+    if (!deltas || !Object.keys(deltas).length || !this.store.bumpStats) return player?.statsSavePending ?? Promise.resolve();
     player.statDeltas = {};
-    return Promise.resolve()
-      .then(() => this.store.bumpStats(player.id, deltas))
-      .catch((error) => console.error("Stats save failed", error));
+    const previous = player.statsSavePending ?? Promise.resolve();
+    const pending = previous.then(() => this.store.bumpStats(player.id, deltas))
+      .catch((error) => {
+        // Keep failed increments available for the next checkpoint/attempt.
+        for (const [key, n] of Object.entries(deltas)) this.bumpStat(player, key, n);
+        console.error("Stats save failed", error);
+      });
+    player.statsSavePending = pending;
+    return pending;
   }
 
   /** Crime points into the spree pool. Call AFTER police.report so heat counts. */
@@ -814,7 +820,7 @@ export class GameRoom {
         reason: "level_up_bonus",
         meta: { level: event.level },
       };
-      player.levelUpPending = Promise.resolve()
+      player.levelUpPending = Promise.resolve(player.levelUpPending)
         .then(() => this.store.applyEconomyTx(charge))
         .then((result) => { if (result?.ok) player.money = result.money; })
         .catch((error) => console.error("Level-up bonus failed", error));
@@ -829,7 +835,7 @@ export class GameRoom {
       level: levelFromPoints(player.crime.points),
       counters: { ...player.crime.counters },
     };
-    player.crimeSavePending = Promise.resolve()
+    player.crimeSavePending = Promise.resolve(player.crimeSavePending)
       .then(() => this.store.saveCrimeStats(player.id, payload))
       .catch((error) => console.error("Crime stats save failed", error));
     return player.crimeSavePending;
@@ -1245,18 +1251,25 @@ export class GameRoom {
       other.knownPlayerNetIds.delete(player.netId);
     }
 
+    // A periodic batch may still contain the disconnected player's old
+    // coordinates. Finish that write before saving the final position so
+    // reconnect cannot load an earlier snapshot from a delayed database op.
+    const previousCheckpoint = this._checkpointInFlight;
     await Promise.all([
       this.missions?.detach(player),
       this.npcs?.detach(player),
       player.finePending,
       player.levelUpPending,
-      this.flushStats(player),
+      (async () => {
+        await this.flushStats(player);
+        if (Object.keys(player.statDeltas ?? {}).length) await this.flushStats(player);
+      })(),
       this.persistCrime(player),
-      this.store.savePlayerCheckpoint(playerId, {
+      Promise.resolve(previousCheckpoint).then(() => this.store.savePlayerCheckpoint(playerId, {
         // Disconnect inside: respawn at the door, never in pocket coords.
         ...(player.interior ? player.interior.returnAnchor : { x: player.x, z: player.z, heading: player.heading }),
         regionId: this.regionId,
-      }),
+      })),
     ]);
     return true;
   }
@@ -1570,37 +1583,44 @@ export class GameRoom {
     }
   }
 
-  async checkpointAll() {
-    if (this._checkpointInFlight) return;
-    this._checkpointInFlight = true;
-    try {
-      const dirty = [];
-      for (const player of this.players.values()) {
-        if (!player.dirtyCheckpoint) continue;
-        const at = player.pendingRespawn?.spawn ?? player.interior?.returnAnchor ?? player;
-        dirty.push({
-          regionId: this.regionId,
-          playerId: player.id,
-          x: at.x,
-          z: at.z,
-          heading: at.heading,
-          _ref: player,
-        });
+  checkpointAll() {
+    if (this._checkpointInFlight) return this._checkpointInFlight;
+    const operation = (async () => {
+      try {
+        const dirty = [];
+        for (const player of this.players.values()) {
+          if (!player.dirtyCheckpoint) continue;
+          const at = player.pendingRespawn?.spawn ?? player.interior?.returnAnchor ?? player;
+          dirty.push({
+            regionId: this.regionId,
+            playerId: player.id,
+            x: at.x,
+            z: at.z,
+            heading: at.heading,
+            _ref: player,
+          });
+        }
+        for (const player of this.players.values()) void this.flushStats(player);
+        if (dirty.length === 0) return;
+        await this.store.savePlayerCheckpointsBatch(dirty);
+        for (const saved of dirty) {
+          const p = saved._ref;
+          p.lastSavedX = saved.x;
+          p.lastSavedZ = saved.z;
+          // Never clear movement that happened while a database write was
+          // pending. Compare the same authoritative position representation.
+          const now = p.pendingRespawn?.spawn ?? p.interior?.returnAnchor ?? p;
+          p.dirtyCheckpoint = now.x !== saved.x || now.z !== saved.z || now.heading !== saved.heading;
+        }
+      } catch (e) {
+        console.error("[room] checkpointAll failed:", e);
       }
-      for (const player of this.players.values()) void this.flushStats(player);
-      if (dirty.length === 0) return;
-      await this.store.savePlayerCheckpointsBatch(dirty);
-      for (let i = 0; i < dirty.length; i++) {
-        const p = dirty[i]._ref;
-        p.lastSavedX = dirty[i].x;
-        p.lastSavedZ = dirty[i].z;
-        p.dirtyCheckpoint = false;
-      }
-    } catch (e) {
-      console.error("[room] checkpointAll failed:", e);
-    } finally {
-      this._checkpointInFlight = false;
-    }
+    })();
+    this._checkpointInFlight = operation;
+    operation.then(() => {
+      if (this._checkpointInFlight === operation) this._checkpointInFlight = null;
+    });
+    return operation;
   }
 
   start() {
@@ -1639,6 +1659,7 @@ export class GameRoom {
       clearInterval(this._checkpointTimer);
       this._checkpointTimer = null;
     }
+    if (this._checkpointInFlight) await this._checkpointInFlight;
     await this.checkpointAll();
   }
 

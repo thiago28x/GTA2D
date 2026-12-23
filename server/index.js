@@ -345,7 +345,20 @@ export async function createGameServer(overrides = {}) {
   const sockets = new Map(); // playerId -> { ws, roomId }
   const wsInbound = { messages: 0, bytes: 0 }; // cumulative, for admin load dashboard rates
   const pendingJoins = new Map(); // playerId -> { ws, roomId }
-  const pendingRemovals = new Map(); // playerId -> Promise (prevents checkpoint vs load race)
+  // Every add/remove for the same account is ordered even when a newer
+  // socket supersedes a JOIN whose database reads have not finished.
+  const playerLifecycle = new Map(); // playerId -> Promise
+  let stopping = false;
+  function serializePlayerLifecycle(playerId, operation) {
+    const previous = playerLifecycle.get(playerId) ?? Promise.resolve();
+    const next = previous.catch(() => {}).then(operation);
+    playerLifecycle.set(playerId, next);
+    const forget = () => {
+      if (playerLifecycle.get(playerId) === next) playerLifecycle.delete(playerId);
+    };
+    next.then(forget, forget);
+    return next;
+  }
   const lobbySockets = new Map(); // playerId -> ws
 
   function broadcastLobbyState() {
@@ -432,26 +445,21 @@ export async function createGameServer(overrides = {}) {
 
   function scheduleRemovePlayer(playerId, roomId, connectionId = null) {
     const targetRoom = roomId ? roomRegistry.getRoom(roomId) : room;
-    const prev = pendingRemovals.get(playerId) || Promise.resolve();
-    const p = prev
-      .then(async () => {
-        try {
-          if (connectionId) {
-            await vehicleService.releaseConnection({
-              playerId, connectionId, roomId: targetRoom?.roomId || roomId, room: targetRoom,
-            });
-          }
-        } finally {
-          if (targetRoom) await targetRoom.removePlayer(playerId);
+    const expectedPlayer = targetRoom?.players.get(playerId);
+    return serializePlayerLifecycle(playerId, async () => {
+      try {
+        if (connectionId) {
+          await vehicleService.releaseConnection({
+            playerId, connectionId, roomId: targetRoom?.roomId || roomId, room: targetRoom,
+          });
         }
-      })
-      .catch(error => console.error("[disconnect] Player cleanup failed", error))
-      .finally(() => {
-        if (pendingRemovals.get(playerId) === p) pendingRemovals.delete(playerId);
-        roomRegistry.processQueue();
-      });
-    pendingRemovals.set(playerId, p);
-    return p;
+      } finally {
+        if (expectedPlayer && targetRoom?.players.get(playerId) === expectedPlayer) {
+          await targetRoom.removePlayer(playerId);
+        }
+      }
+    }).catch(error => console.error("[disconnect] Player cleanup failed", error))
+      .finally(() => { if (!stopping) roomRegistry.processQueue(); });
   }
 
   const kickPlayer = (id, code, reason) => {
@@ -886,6 +894,7 @@ export async function createGameServer(overrides = {}) {
       }
 
       if (url.pathname === "/ws/lobby") {
+        if (stopping) return new Response("Server shutting down", { status: 503 });
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
         const upgraded = srv.upgrade(req, {
@@ -903,6 +912,7 @@ export async function createGameServer(overrides = {}) {
       }
 
       if (url.pathname === "/ws") {
+        if (stopping) return new Response("Server shutting down", { status: 503 });
         const user = await auth.authenticate(url.searchParams.get("token"));
         if (!user) return new Response("Unauthorized", { status: 401, headers: cors });
         // Returning sessions can enter the game without a new login.
@@ -1040,6 +1050,7 @@ export async function createGameServer(overrides = {}) {
     websocket: {
       maxPayloadLength: 8192,
       open(ws) {
+        if (stopping) { try { ws.close(1001, "shutdown"); } catch {} return; }
         if (ws.data.kind === "lobby") {
           const user = ws.data.user;
           const prevLobby = lobbySockets.get(user.id);
@@ -1143,6 +1154,10 @@ export async function createGameServer(overrides = {}) {
         if (msg.type === C2S.JOIN) {
           // Only valid from HANDSHAKING — prevents concurrent duplicate JOIN races
           if (ws.data.state !== SOCKET_STATE.HANDSHAKING) return;
+          if (stopping) {
+            sendWsErrorAndClose(ws, "SERVER_BUSY", "Server shutting down.", 1013);
+            return;
+          }
           if (msg.protocol !== undefined && Number(msg.protocol) !== PROTOCOL_VERSION) {
             ws.data.state = SOCKET_STATE.CLOSING;
             ws.send(encodeMessage({
@@ -1247,69 +1262,77 @@ export async function createGameServer(overrides = {}) {
           ws.data.connectionId = connectionId;
           pendingJoins.set(user.id, { ws, roomId: targetRoomId, connectionId });
 
-          // Wait for any in-flight disconnect checkpoint to flush before loading fresh state
-          const inflightRemoval = pendingRemovals.get(user.id);
-          if (inflightRemoval) await inflightRemoval;
-
-          // Abort cleanly if socket closed or was superseded during await
-          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id)?.ws !== ws) {
-            if (pendingJoins.get(user.id)?.ws === ws) pendingJoins.delete(user.id);
-            return;
-          }
-
-          const jump = missionJumps?.get(user.id);
-          const res = await targetRoom.addPlayer({
-            id: user.id,
-            username: user.username,
-            profile: user,
-            playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
-            spawnNearPlayerId: ws.data.spawnNearPlayerId ?? null,
-            spawnOverride: ws.data.editorPlaySpawn ?? null,
-            sendFn: (payload) => ws.send(payload),
-            closeFn: (code, reason) => ws.close(code, reason),
-          });
-
-          // Re-check after DB await to guarantee zero ghost players
-          if (ws.data.state !== SOCKET_STATE.JOINING || pendingJoins.get(user.id)?.ws !== ws) {
-            if (pendingJoins.get(user.id)?.ws === ws) pendingJoins.delete(user.id);
-            if (res.ok && !sockets.has(user.id)) {
-              scheduleRemovePlayer(user.id, targetRoomId, connectionId);
-            }
-            return;
-          }
-
-          pendingJoins.delete(user.id);
-
-          if (!res.ok) {
-            sendWsErrorAndClose(ws, res.code, res.message, 1013);
-            return;
-          }
-
-          if (res.playtestMissionStarted && missionJumps?.get(user.id) === jump) missionJumps.delete(user.id);
-          ws.data.state = SOCKET_STATE.ACTIVE;
-          ws.data.playerId = res.player.id;
-          ws.data.regionId = targetRoom.regionId;
-          sockets.set(res.player.id, { ws, roomId: targetRoomId, connectionId });
-          // Do not gate the first playable frame on analytics writes.
-          ws.data.playSession = store.startPlaySession({
-            playerId: user.id,
-            regionId: targetRoom.regionId,
-            isImpersonation: !!user.isImpersonation,
-          }).catch((e) => {
-            console.warn("[analytics] startPlaySession failed:", e.message);
-            return null;
-          });
-          ws.send(encodeMessage(
-            productionRelease ? { ...res.welcomePayload, serverRelease: productionRelease } : res.welcomePayload
-          ));
-          // Replay recent global chat history (not gated on the first frame).
-          store.listChatMessages(50)
-            .then((messages) => {
-              if (ws.data.state === SOCKET_STATE.ACTIVE && messages.length > 0) {
-                ws.send(encodeMessage({ type: S2C.CHAT_HISTORY, messages }));
+          const ownsJoin = () => !stopping && ws.data.state === SOCKET_STATE.JOINING &&
+            pendingJoins.get(user.id)?.ws === ws;
+          await serializePlayerLifecycle(user.id, async () => {
+            // Wait for all earlier joins AND disconnect checkpoints; only
+            // the newest live reservation may install a player.
+            if (!ownsJoin()) return;
+            const jump = missionJumps?.get(user.id);
+            let res;
+            try {
+              res = await targetRoom.addPlayer({
+                id: user.id,
+                username: user.username,
+                profile: user,
+                playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
+                spawnNearPlayerId: ws.data.spawnNearPlayerId ?? null,
+                spawnOverride: ws.data.editorPlaySpawn ?? null,
+                sendFn: (payload) => ws.send(payload),
+                closeFn: (code, reason) => ws.close(code, reason),
+              });
+              // A superseded JOIN may have completed after its socket closed.
+              // Remove EXACTLY its insertion while still holding this account's
+              // lifecycle; the successor cannot start or load stale saves yet.
+              if (!ownsJoin()) {
+                if (res.ok && targetRoom.players.get(user.id) === res.player) {
+                  await targetRoom.removePlayer(user.id);
+                }
+                return;
               }
-            })
-            .catch((e) => console.warn("[chat] history failed:", e.message));
+              if (!res.ok) {
+                sendWsErrorAndClose(ws, res.code, res.message, 1013);
+                return;
+              }
+              if (res.playtestMissionStarted && missionJumps?.get(user.id) === jump) missionJumps.delete(user.id);
+              ws.data.state = SOCKET_STATE.ACTIVE;
+              ws.data.playerId = res.player.id;
+              ws.data.regionId = targetRoom.regionId;
+              sockets.set(res.player.id, { ws, roomId: targetRoomId, connectionId });
+              // Do not gate the first playable frame on analytics writes.
+              ws.data.playSession = store.startPlaySession({
+                playerId: user.id,
+                regionId: targetRoom.regionId,
+                isImpersonation: !!user.isImpersonation,
+              }).catch((e) => {
+                console.warn("[analytics] startPlaySession failed:", e.message);
+                return null;
+              });
+              ws.send(encodeMessage(
+                productionRelease ? { ...res.welcomePayload, serverRelease: productionRelease } : res.welcomePayload
+              ));
+              // Replay recent global chat history (not gated on the first frame).
+              store.listChatMessages(50)
+                .then((messages) => {
+                  if (ws.data.state === SOCKET_STATE.ACTIVE && messages.length > 0) {
+                    ws.send(encodeMessage({ type: S2C.CHAT_HISTORY, messages }));
+                  }
+                })
+                .catch((e) => console.warn("[chat] history failed:", e.message));
+            } catch (error) {
+              console.error("[join] Player load failed", error);
+              if (res?.ok && targetRoom.players.get(user.id) === res.player) {
+                sockets.delete(user.id);
+                await targetRoom.removePlayer(user.id).catch(e => console.error("[join] Player cleanup failed", e));
+              }
+              if (ownsJoin() || ws.data.state === SOCKET_STATE.ACTIVE) {
+                sendWsErrorAndClose(ws, "SERVER_BUSY", "Could not load player. Try again.", 1013);
+              }
+            } finally {
+              if (pendingJoins.get(user.id)?.ws === ws) pendingJoins.delete(user.id);
+              if (!stopping) roomRegistry.processQueue();
+            }
+          });
           return;
         }
 
@@ -1456,6 +1479,8 @@ export async function createGameServer(overrides = {}) {
     wsUrl: `ws://127.0.0.1:${port}/ws`,
     lobbyWsUrl: `ws://127.0.0.1:${port}/ws/lobby`,
     async stop() {
+      if (stopping) return;
+      stopping = true;
       waifuRoutes.stop();
       clearInterval(heartbeatTimer);
       for (const lws of lobbySockets.values()) {
@@ -1463,12 +1488,14 @@ export async function createGameServer(overrides = {}) {
         try { lws.close(1001, "shutdown"); } catch {}
       }
       lobbySockets.clear();
-      for (const entry of sockets.values()) {
-        clearHandshakeTimer(entry.ws);
-        try { entry.ws.close(1001, "shutdown"); } catch {}
+      // Explicitly schedule each player's final save instead of relying on
+      // the timing of the WebSocket close callback after clearing sockets.
+      for (const id of new Set([...sockets.keys(), ...pendingJoins.keys()])) {
+        kickPlayer(id, 1001, "shutdown");
       }
-      sockets.clear();
-      pendingJoins.clear();
+      while (playerLifecycle.size) {
+        await Promise.allSettled([...playerLifecycle.values()]);
+      }
       await store.unregisterServerInstance?.(serverInstanceId)?.catch?.(() => {});
       systemMonitor.stop();
       await roomRegistry.stop();
