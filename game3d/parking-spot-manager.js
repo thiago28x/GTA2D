@@ -226,14 +226,24 @@ export function createParkingSpotManager({
       return;
     }
     if (!modal) root.hidden = false;
-    const water = isPier(rec);
-    buildParkingControls(water);
     if (rec !== lastTarget) {
       activeParkingSpotIndex = 0;
       if (parkingPlaceTarget) setParkingPlaceMode(false);
       lastTarget = rec;
       setFeedback("");
     }
+    const spots = spotsFor(rec);
+    if (activeParkingSpotIndex >= spots.length) activeParkingSpotIndex = Math.max(0, spots.length - 1);
+    // Selection and the active overlay still update while the editor's modal is
+    // closed. Do not rebuild invisible form rows, model options or run the
+    // expensive pier/map preview until the player actually opens the dialog.
+    if (modal && !root.open) {
+      if (!spots.length && parkingPlaceTarget) setParkingPlaceMode(false);
+      refreshParkingOverlay();
+      return;
+    }
+    const water = isPier(rec);
+    buildParkingControls(water);
     if (modal) {
       $("parkingDialogTitle").textContent = water ? "Pier Parking Manager" : "Parking Spot Manager";
       $("parkingTargetName").textContent = rec.name || rec.id;
@@ -246,7 +256,6 @@ export function createParkingSpotManager({
     $("btnPlaceParkingSpot").textContent = water ? "Place on water" : placeLabel;
     const hasDefaults = water || Boolean(getDefaultParkingSpotsForAssetType(rec.assetType));
     const isCustom = Array.isArray(rec.parkingSpots);
-    const spots = spotsFor(rec);
     $("parkingSourceBadge").textContent = water
       ? isCustom ? (spots.length ? spots.length + " custom berth" + (spots.length === 1 ? "" : "s") : "Mooring disabled")
         : "Uses automatic mooring rules"
@@ -259,8 +268,6 @@ export function createParkingSpotManager({
     $("btnResetParkingDefaults").textContent = water ? "Restore automatic mooring" : "Reset to recipe defaults";
     $("btnClearParkingSpots").hidden = !spots.length && !(water && !isCustom);
     $("btnClearParkingSpots").textContent = water ? "Disable mooring" : "Clear all";
-
-    if (activeParkingSpotIndex >= spots.length) activeParkingSpotIndex = Math.max(0, spots.length - 1);
 
     const list = $("parkingSpotList");
     list.innerHTML = "";

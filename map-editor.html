@@ -8070,6 +8070,7 @@ function syncParkingCars(map) {
 }
 
 function refreshParkingPreviewState() {
+  if(!parkingDialog.open)return;
   const rec = selectedParkingTarget();
   const spot = effectiveSpotsForRecord(rec)[(parkingManager?.activeIndex ?? 0)];
   const line = $("parkingPreviewState");
@@ -8108,9 +8109,9 @@ function openParkingManager() {
   parkingQuick?.close();
   parkingMove?.cancel();
   showBuildingMenu(false);
-  parkingManager.refresh(target);
   keysDown.clear();
   parkingDialog.showModal();
+  parkingManager.refresh(target);
 }
 $("openParkingManager").onclick = openParkingManager;
 $("openParkingFromInspector").onclick = openParkingManager;
