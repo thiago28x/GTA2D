@@ -23,6 +23,11 @@ export function createEditorDraftStore({
 }) {
   const primary = mapId => namespace + "." + mapId;
   const recovery = mapId => namespace + ".recovery." + mapId;
+  const conflictKey = mapId => namespace + ".conflict." + mapId;
+  // A winning tab's normal draft cleanup must not erase a losing tab's
+  // edits. Keep a separate recovery slot and an in-tab fallback if storage
+  // is blocked, full, or already holding another conflicting draft.
+  const conflicts = new Map();
   const keys = mapId => {
     const old = aliases.main === mapId ? legacyNamespace : legacyNamespace + "." + mapId;
     const ids = Object.entries(aliases).filter(([alias, id]) => id === mapId && alias !== "main")
@@ -67,6 +72,35 @@ export function createEditorDraftStore({
           if (parseDraft(storage?.getItem(key), mapId, aliases)) storage.removeItem(key);
         }
       } catch { /* canonical Save File was already acknowledged */ }
+    },
+    readConflict(mapId) {
+      let text;
+      try { text = conflicts.get(mapId) ?? storage?.getItem(conflictKey(mapId)); }
+      catch { text = conflicts.get(mapId); }
+      const raw = parseDraft(text, mapId, aliases);
+      if (!raw) return null;
+      conflicts.set(mapId, text);
+      return normalizeIslandMap({...raw, regionId:mapId}, mapId);
+    },
+    writeConflict(mapId, json) {
+      if (!parseDraft(json, mapId, aliases)) throw new Error("Draft does not match the current island.");
+      const previous = conflicts.get(mapId);
+      conflicts.set(mapId, json);
+      try {
+        const key = conflictKey(mapId), stored = storage?.getItem(key);
+        if (!storage || stored !== null && stored !== previous && stored !== json) return false;
+        storage.setItem(key,json);
+        return true;
+      } catch { return false; }
+    },
+    clearConflict(mapId) {
+      const confirmed = conflicts.get(mapId);
+      if (confirmed === undefined) return;
+      conflicts.delete(mapId);
+      try {
+        const key = conflictKey(mapId);
+        if (storage?.getItem(key) === confirmed) storage.removeItem(key);
+      } catch { /* confirmed disk receipt still stands */ }
     },
     autoSaveEnabled() {
       try { return Boolean(storage) && storage.getItem(autoSavePreference) !== "0"; }

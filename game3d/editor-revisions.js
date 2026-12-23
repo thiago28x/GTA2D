@@ -59,6 +59,7 @@ export class EditorRevisions {
 
   get canUndo() { return this.#index > 0; }
   get canRedo() { return this.#index + 1 < this.#items.length; }
+  currentJson() { return this.#items[this.#index]?.json() ?? null; }
 
   reset() {
     this.#items = [];

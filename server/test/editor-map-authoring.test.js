@@ -66,6 +66,7 @@ for (const legacy of [false,true]) test(
       expect(readFileSync(f.file,"utf8")).toBe(external);
       const reloaded = await writer.read(regionId);writer.commitRead(regionId,reloaded);
       expect(writer.blocked(regionId)).toBe(false);
+      expect(writer.canAutoSave(regionId)).toBe(false); // recovery always requires an explicit save
 
       expect((await request(route,{headers:{origin:"https://not-the-editor.invalid"}})).status).toBe(403);
       expect((await request(route,{headers:{"x-forwarded-for":"127.0.0.1"}})).status).toBe(403);
@@ -79,6 +80,9 @@ for (const legacy of [false,true]) test(
       const repaired = await writer.read(regionId);writer.commitRead(regionId,repaired);
       expect(repaired.map.name).toBe("Own next revision");
       expect(writer.blocked(regionId)).toBe(false);
+      expect(writer.canAutoSave(regionId)).toBe(false);
+      writer.finishManualSave(regionId);
+      expect(writer.canAutoSave(regionId)).toBe(true);
     } finally { await server?.close(); f.close(); }
   }, 18000,
 );

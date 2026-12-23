@@ -69,3 +69,24 @@ test("blocked storage allows manual Save File and does not pretend to have a dra
   available.store.setAutoSaveEnabled(false);
   expect(available.store.autoSaveEnabled()).toBe(false);
 });
+
+test("a competing tab's ordinary save cannot erase the conflict draft, and a second conflict stays recoverable in its tab", () => {
+  const options={namespace:"current",legacyNamespace:"old",aliases,autoSavePreference:"pref"};
+  const data = new Map(), storage = {
+    getItem:key=>data.get(key) ?? null,setItem:(key,val)=>data.set(key,val),removeItem:key=>data.delete(key),
+  };
+  const [winner, losing, other] = Array.from({length:3},()=>createEditorDraftStore({...options,storage}));
+  winner.write(A,json(A,"winner"));
+  expect(losing.writeConflict(A,json(A,"kept"))).toBe(true);
+  winner.clear(A);
+  winner.clearConflict(A);
+  expect(losing.readConflict(A).objects[0].id).toBe("kept");
+  expect(other.writeConflict(A,json(A,"other"))).toBe(false);
+  expect(other.readConflict(A).objects[0].id).toBe("other");
+  other.clearConflict(A);
+  const fresh = createEditorDraftStore({...options,storage});
+  expect(fresh.readConflict(A).objects[0].id).toBe("kept");
+  expect(fresh.readConflict(B)).toBeNull();
+  losing.clearConflict(A);
+  expect(createEditorDraftStore({...options,storage}).readConflict(A)).toBeNull();
+});

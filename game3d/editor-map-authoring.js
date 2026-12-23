@@ -7,6 +7,7 @@ import {
 export const editorMapAuthoringText = makeUiTranslator([
   ["Map file changed on disk", "O arquivo do mapa mudou no disco", "El archivo del mapa cambió en el disco", "Il file della mappa è cambiato sul disco"],
   ["This island changed on disk. Your edits are still here. Export JSON before reloading the file.", "Esta ilha mudou no disco. Suas alterações continuam aqui. Exporte o JSON antes de recarregar o arquivo.", "Esta isla cambió en el disco. Tus cambios siguen aquí. Exporta el JSON antes de recargar el archivo.", "Quest'isola è cambiata sul disco. Le tue modifiche sono ancora qui. Esporta il JSON prima di ricaricare il file."],
+  ["Disk version loaded. Your conflict draft is available. Review it before using Save File.", "Versão do disco carregada. Seu rascunho do conflito está disponível. Revise antes de salvar o arquivo.", "Se cargó la versión del disco. Tu borrador del conflicto está disponible. Revísalo antes de guardar el archivo.", "Versione su disco caricata. La bozza in conflitto è disponibile. Controllala prima di salvare il file."],
 ]);
 
 export class EditorMapSourceChanged extends Error {
@@ -21,6 +22,7 @@ export class EditorMapSourceChanged extends Error {
 export class EditorMapAuthoring {
   #revisions = new Map();
   #blocked = new Set();
+  #manual = new Set();
 
   constructor({ request = (...args) => globalThis.fetch(...args), readMap = fetchRegionMap } = {}) {
     this.request = request;
@@ -49,6 +51,9 @@ export class EditorMapAuthoring {
   }
 
   blocked(mapId) { return this.#blocked.has(mapId); }
+  canAutoSave(mapId) { return !this.#blocked.has(mapId) && !this.#manual.has(mapId); }
+  requireManualSave(mapId) { this.#manual.add(mapId); }
+  finishManualSave(mapId) { this.#manual.delete(mapId); }
 
   async write(mapId, json) {
     if (this.blocked(mapId)) throw new EditorMapSourceChanged();
@@ -59,6 +64,7 @@ export class EditorMapAuthoring {
     const body = await response.json().catch(() => ({}));
     if (response.status === 409 || response.ok && body.ok === true && revision && !isEditorMapRevision(body.revision)) {
       this.#blocked.add(mapId);
+      this.requireManualSave(mapId);
       throw new EditorMapSourceChanged();
     }
     if (!response.ok || !body.ok) {

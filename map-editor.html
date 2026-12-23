@@ -1990,7 +1990,7 @@ function setDirty(flag) {
   btn.classList.toggle("dirty", hasUnsavedChanges);
   btn.classList.toggle("primary", !hasUnsavedChanges);
   clearTimeout(autoSaveTimer);
-  if (hasUnsavedChanges && $("chkAutoSave").checked && mapSession.canSave(activeMapId) && !mapAuthoring.blocked(activeMapId)) {
+  if (hasUnsavedChanges && $("chkAutoSave").checked && mapSession.canSave(activeMapId) && mapAuthoring.canAutoSave(activeMapId)) {
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), AUTO_SAVE_DELAY_MS);
   }
 }
@@ -2031,7 +2031,9 @@ async function loadMapForRegion(mapId) {
       const mapName = REGIONS_BY_ID[mapId]?.name;
       document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
       const fileJson = JSON.stringify(serializeState());
-      const draft = editorDrafts.read(mapId);
+      const conflictDraft = editorDrafts.readConflict(mapId);
+      if (conflictDraft) mapAuthoring.requireManualSave(mapId);
+      const draft = conflictDraft ?? editorDrafts.read(mapId);
       pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
       $("btnRestoreDraft").hidden = !pendingDraft;
       setDirty(false);
@@ -2133,6 +2135,11 @@ function updateHistoryButtons() {
   $("btnRedo").disabled = !revisions.canRedo;
 }
 function autosave(json) {
+  if (!mapAuthoring.canAutoSave(activeMapId)) {
+    editorDrafts.writeConflict(activeMapId,json);
+    showMapSaveState(editorMapAuthoringText("Map file changed on disk", editorLocale), "#fca5a5");
+    return;
+  }
   try {
     editorDrafts.write(activeMapId, json);
     showMapSaveState($("chkAutoSave").checked ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
@@ -8181,6 +8188,7 @@ async function saveToServer({ auto = false } = {}) {
     if (!auto) showMapSourceConflict();
     return;
   }
+  if (auto && !mapAuthoring.canAutoSave(activeMapId)) return;
   if (hasLiveEditorGesture() || auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
     if (!auto) return;
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), 1200);
@@ -8199,7 +8207,16 @@ async function saveToServer({ auto = false } = {}) {
   let job;
   try {
     job = mapSession.save(savedMapId, async () => {
-      const body = await mapAuthoring.write(savedMapId, json);
+      let body;
+      try { body = await mapAuthoring.write(savedMapId, json); }
+      catch (error) {
+        if (error instanceof EditorMapSourceChanged) {
+          // Use the latest accepted revision, never an in-progress gesture.
+          const snapshot = mapSession.loadedMapId === savedMapId ? revisions.currentJson() ?? json : json;
+          editorDrafts.writeConflict(savedMapId,snapshot);
+        }
+        throw error;
+      }
       // Update the known disk revision in write order, including when its
       // island is no longer open.
       savedDeedPricing.set(savedMapId,priceFingerprint);
@@ -8214,6 +8231,10 @@ async function saveToServer({ auto = false } = {}) {
       return;
     }
     editorDrafts.clear(activeMapId);
+    if (!auto) {
+      editorDrafts.clearConflict(activeMapId);
+      mapAuthoring.finishManualSave(activeMapId);
+    }
     pendingDraft = null;
     $("btnRestoreDraft").hidden = true;
     setDirty(false);
@@ -8274,13 +8295,17 @@ $("btnReloadFile").addEventListener("click", async () => {
   const map = REGIONS_BY_ID[mapId];
   const result = await loadMapForRegion(mapId);
   if (!result) return;
-  const { applied } = result;
-  editorDrafts.clear(mapId);
-  pendingDraft = null;
-  $("btnRestoreDraft").hidden = true;
+  const { applied, hasDraft } = result;
+  const preserveConflict = !mapAuthoring.canAutoSave(mapId) && hasDraft;
+  if (!preserveConflict) {
+    editorDrafts.clear(mapId);
+    pendingDraft = null;
+    $("btnRestoreDraft").hidden = true;
+  }
   revisions.reset();
   pushHistory({ markDirty: false });
-  setStatus(`Reloaded ${map.name} from data/island-maps/${activeMapId}.json (${applied} override(s)).`);
+  if (preserveConflict) setStatus(editorMapAuthoringText("Disk version loaded. Your conflict draft is available. Review it before using Save File.", editorLocale));
+  else setStatus(`Reloaded ${map.name} from data/island-maps/${activeMapId}.json (${applied} override(s)).`);
 });
 
 $("btnReset").addEventListener("click", () => {
