@@ -6,6 +6,35 @@ import { gameText as t } from "./game-ui-locale.js";
  */
 
 const STAGE_LABEL = { stranger: "Stranger", talking: "Talking", friend: "Friend" };
+const DATE_PREFERENCES = { diner: "diner dates", bar: "bar dates" };
+const TALK_PREFERENCES = { day: "talking about her day", joke: "funny stories" };
+const LAST_OUTING = { first_ride: "a ride together", diner_date: "a diner date", bar_date: "a bar date" };
+
+function appendCompanionDetails(body, contact) {
+  const hearts = Math.max(0, Math.min(5, Math.round(Number(contact.hearts) || 0)));
+  const score = document.createElement("span");
+  score.className = "contact-hearts";
+  score.setAttribute("role", "img");
+  score.setAttribute("aria-label", t(`${hearts} of 5 hearts`));
+  score.textContent = "\u2665".repeat(hearts) + "\u2661".repeat(5 - hearts);
+  const stats = document.createElement("span");
+  stats.textContent = t(`Affection ${contact.affection}/100`) + " \u00b7 " + t(`Trust ${contact.trust}/100`);
+  const { favorite, preferred, lastOuting } = contact.companion;
+  const preferences = [DATE_PREFERENCES[favorite], TALK_PREFERENCES[preferred]].filter(Boolean).map(label => t(label));
+  if (preferences.length) {
+    const likes = document.createElement("span");
+    likes.textContent = t(`Likes: ${preferences.join(" \u00b7 ")}`);
+    body.append(score, stats, likes);
+  } else {
+    body.append(score, stats);
+  }
+  if (LAST_OUTING[lastOuting]) {
+    const memory = document.createElement("span");
+    memory.className = "contact-detail";
+    memory.textContent = t(`Last outing: ${t(LAST_OUTING[lastOuting])}`);
+    body.append(memory);
+  }
+}
 const TILE_COLORS = ["#e85d52", "#2eb8a6", "#f2c144", "#8e63c9", "#4688d9", "#e66ca4", "#3a6e4c"];
 
 function initialsTile(card, sizeClass, fallbackColor) {
@@ -190,6 +219,7 @@ export class NpcUI {
         ? `${prettyRole(contact.role)} · ${t(STAGE_LABEL[contact.stage] ?? contact.stage)}`
         : `${prettyRole(contact.role)} · ${t("Not met yet")}`;
       body.append(title, meta);
+      if (contact.companion) appendCompanionDetails(body, contact);
       const detail = document.createElement("span");
       detail.className = "contact-detail";
       detail.textContent = t(contact.lastMemory

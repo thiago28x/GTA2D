@@ -9,6 +9,7 @@ import {pickCompanionLine} from "./companion-copy.js";
 export const companionOrderCost = unitPrice => unitPrice * 2;
 
 const MAX_DROP_SPEED = .6;
+const RIDE_MOVEMENT_MIN = 1; // exclude stationary boarding, not quick actual rides
 const PARTY_IDLE_MS = 12 * 60_000;
 const FOLLOW_GAP = 1.65;
 const ARRIVAL_RADIUS = 11;
@@ -188,8 +189,8 @@ export function createRoomCompanions(room) {
     if (!quiet) emit(player,s.profile,{id:s.id,stage:"closed",npcId:s.npc.id,removedActor,reason},cue);
   }
 
-  function recordRide(player,s,now=Date.now()) {
-    if(s.rideRecorded || s.distance<8 || !s.ridingAt || now-s.ridingAt<2900) return null;
+  function recordRide(player,s) {
+    if(s.rideRecorded || s.distance<RIDE_MOVEMENT_MIN) return null;
     s.rideRecorded=true;
     return room.npcs?.recordCompanion(player,s.profile,s.id+":ride","first_ride",3,8);
   }
@@ -573,7 +574,7 @@ export function createRoomCompanions(room) {
         // Boarding is a bounded reservation, even if traffic drove past or
         // the car moved a few metres. The vehicle validity check still applies.
         s.board=null;
-        s.stage="riding";s.ridingAt??=now;
+        s.stage="riding";
         s.last={x:car.x,z:car.z};
         s.hp=car.damage?.hp;s.nextReaction=now+3200;
         n.x=car.x;n.z=car.z;n.heading=car.heading;

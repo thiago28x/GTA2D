@@ -1,5 +1,18 @@
 // Translated built-in NPC dialogue. New authored text stays in its source language.
 export const NPC_UI_COPY = [
+  ["Companion", "Companhia", "Compañía", "Compagna"],
+  ["${hearts} of 5 hearts", "${hearts} de 5 corações", "${hearts} de 5 corazones", "Cuori: ${hearts}/5"],
+  ["Affection ${score}/100", "Afeição ${score}/100", "Afecto ${score}/100", "Affetto ${score}/100"],
+  ["Trust ${score}/100", "Confiança ${score}/100", "Confianza ${score}/100", "Fiducia ${score}/100"],
+  ["Likes: ${preferences}", "Gosta de: ${preferences}", "Le gusta: ${preferences}", "Le piace: ${preferences}"],
+  ["diner dates", "encontros na lanchonete", "citas en el restaurante", "appuntamenti alla tavola calda"],
+  ["bar dates", "encontros no bar", "citas en el bar", "appuntamenti al bar"],
+  ["talking about her day", "conversar sobre o dia dela", "hablar de su día", "parlare della sua giornata"],
+  ["funny stories", "histórias engraçadas", "historias graciosas", "storie divertenti"],
+  ["Last outing: ${outing}", "Último passeio: ${outing}", "Última salida: ${outing}", "Ultima uscita: ${outing}"],
+  ["a ride together", "uma volta de carro", "una vuelta en auto", "un giro in auto"],
+  ["a diner date", "um encontro na lanchonete", "una cita en el restaurante", "un appuntamento alla tavola calda"],
+  ["a bar date", "um encontro no bar", "una cita en el bar", "un appuntamento al bar"],
   ["Easy life, easy money. Right?", "Vida fácil, grana fácil. Né?", "Vida fácil, dinero fácil. ¿No?", "Vita facile, soldi facili. Giusto?"],
   ["Easy life, easy money. Right? Name's Jake. I fix boats, mostly.", "Vida fácil, grana fácil. Né? Sou o Jake. Conserto barcos, principalmente.", "Vida fácil, dinero fácil. ¿No? Soy Jake. Arreglo barcos, sobre todo.", "Vita facile, soldi facili. Giusto? Sono Jake. Riparo barche, soprattutto."],
   ["You lost, or just looking for work that pays cash?", "Se perdeu ou só tá atrás de um trampo que paga em dinheiro?", "¿Te perdiste o buscas un trabajo que pague en efectivo?", "Ti sei perso o cerchi solo un lavoro pagato in contanti?"],

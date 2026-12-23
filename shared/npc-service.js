@@ -79,10 +79,12 @@ export class NpcService {
     for (const state of player.npcs.states.values()) {
       if (!state.flags?.companionRide) continue;
       const card = companionProfile(state.npcId);
-      if (!card || card.regionId !== this.regionId) continue;
+      if (!card) continue;
       contacts.push({id:card.id,name:card.name,bodyPreset:card.presetId,role:"Companion",tier:1,
-        stage:state.stage,affection:state.affection,trust:state.trust,hearts:heartsFor(state),
-        talkCount:state.talkCount,met:true,lastMemory:null});
+        stage:stageFor(state),affection:state.affection,trust:state.trust,
+        hearts:state.affection > 0 ? Math.max(1,heartsFor(state)) : 0,
+        talkCount:state.talkCount,met:true,
+        companion:{ favorite:card.favorite, preferred:card.preferred, lastOuting:state.flags.companionMemory }});
     }
     contacts.sort((a, b) =>
       Number(b.met) - Number(a.met)

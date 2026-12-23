@@ -483,6 +483,7 @@ if (languageSelect) {
     translateGameMarkup(document.body);
     applyDrawDistance(drawDistance.preset);
     applyGraphicsQuality();
+    npcUi.updateContacts(npcUi.contacts);
     updatePeoplePanel();
     if (!document.getElementById("friendsPanel").hidden) friendsPanel.refresh();
     if (!document.getElementById("leaderboardPanel").hidden) loadLeaderboard(authUser?.username);

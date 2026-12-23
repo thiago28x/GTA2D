@@ -1024,6 +1024,8 @@ body.th-game .npc-portrait-fallback {
 }
 body.th-game .mission-giver span { color: var(--th-ink); font-weight: 800; }
 body.th-game .contact-card .contact-detail { color: var(--th-pink); font-weight: 700; }
+body.th-game .contact-card .contact-hearts { color: var(--th-pink); letter-spacing: .12em; font-size: 14px; }
+body.th-game .contact-card:has(.contact-hearts) span { text-transform: none; }
 
 /* --- leaderboard --- */
 body.th-game .leaderboard-row {
