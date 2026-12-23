@@ -115,6 +115,9 @@
   #graphicsDialog label { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; }
   #graphicsDialog label + label { border-top: 1px solid #ffffff16; }
   #graphicsDialog input { accent-color: #e07a35; }
+  #editorPresets { display: flex; gap: 6px; margin-bottom: 8px; }
+  #editorPresets button { flex: 1; }
+  #editorPresets button[aria-pressed="true"] { color: #151a21; background: #f6c667; border-color: #f6c667; }
   @media (min-width: 1280px) {
     #topbar { left: 258px; right: 300px; transform: none; }
     .tb-row { justify-content: flex-start; }
@@ -520,21 +523,16 @@
       <ul id="editorNotificationList"><li>No errors.</li></ul>
     </details>
     <div id="fpsMeter" aria-label="Frames per second">-- FPS</div>
-    <button id="btnGraphics" type="button" title="Graphics settings" aria-label="Graphics settings" aria-haspopup="dialog" aria-controls="graphicsDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.5 2.3 1.7.7 2-1.3 2.8 2.8-1.3 2 .7 1.7L22 10v4l-2.3.5-.7 1.7 1.3 2-2.8 2.8-2-1.3-1.7.7L14 22h-4l-.5-2.3-1.7-.7-2 1.3L3 17.5l1.3-2-.7-1.7L2 14v-4l2.3-.5.7-1.7-1.3-2L6.5 3l2 1.3 1.7-.7L10 2Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="btnGraphics" type="button" title="Editor performance" aria-label="Editor performance" aria-haspopup="dialog" aria-controls="graphicsDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.5 2.3 1.7.7 2-1.3 2.8 2.8-1.3 2 .7 1.7L22 10v4l-2.3.5-.7 1.7 1.3 2-2.8 2.8-2-1.3-1.7.7L14 22h-4l-.5-2.3-1.7-.7-2 1.3L3 17.5l1.3-2-.7-1.7L2 14v-4l2.3-.5.7-1.7-1.3-2L6.5 3l2 1.3 1.7-.7L10 2Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
 </div>
 
 <dialog id="graphicsDialog" aria-labelledby="graphicsTitle">
-  <div class="graphics-header"><h2 id="graphicsTitle">Graphics</h2><form method="dialog"><button type="submit" aria-label="Close graphics settings">×</button></form></div>
-  <p>Turn off layers to reduce drawing work. These choices only affect this editor.</p>
-  <label><input type="checkbox" data-graphics="shadows" checked> Shadows</label>
-  <label><input type="checkbox" data-graphics="outlines" checked> Edge outlines</label>
-  <label><input type="checkbox" data-graphics="buildings" checked> Buildings</label>
-  <label><input type="checkbox" data-graphics="foliage" checked> Trees &amp; foliage</label>
-  <label><input type="checkbox" data-graphics="cars" checked> Parked cars</label>
-  <label><input type="checkbox" data-graphics="props" checked> Props, fences &amp; piers</label>
-  <label><input type="checkbox" data-graphics="planters" checked> Roadside planters</label>
-  <label><input type="checkbox" data-graphics="poles" checked> Utility poles &amp; wires</label>
+  <div class="graphics-header"><h2 id="graphicsTitle">Editor performance</h2><form method="dialog"><button type="submit" aria-label="Close performance settings">×</button></form></div>
+  <p>These settings only change the editor view. Selected objects and active tools stay precise.</p>
+  <div id="editorPresets"><button type="button" data-editor-preset="fast">Fast</button><button type="button" data-editor-preset="detail">Detail</button></div>
+  <p>Fast simplifies scenery and pauses optional previews while you move.</p>
+  <div id="editorPerformanceLayers"></div>
 </dialog>
 
 <dialog id="vehicleRoster" aria-labelledby="vehicleRosterTitle">
@@ -1388,8 +1386,11 @@ import { EditorTraffic } from "./game3d/editor-traffic.js";
 import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
+import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
+import { EditorPerformance, EDITOR_PERFORMANCE_KEY, editorPerformanceText } from "./game3d/editor-performance.js";
+import { currentLanguage, translateStaticUi } from "./shared/ui-locale.js";
 import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
 import { assetSearchTerms, assetPaletteEntries, assetPaletteMatches, createLazyAssetButtons } from "./game3d/editor-lazy-palette.js";
 import { ASSET_SHELVES, groupEditorAssets } from "./game3d/editor-menu-groups.js";
@@ -1486,11 +1487,12 @@ function cameraAutosaveKey(mapId) {
 
 // ---------- renderer & scene ----------
 const view = new PixelGameRenderer(canvas);
-view.setPixelScale(2);
 view.setMode("overview");
 view.autoUpdateShadows = false;
 view.renderer.info.autoReset = false; // fps meter reads total calls across passes
 const motionPreview = new EditorMotionPreview(view.scene);
+const roadPreview = new EditorRoadPreview(view.scene);
+addEventListener("pagehide", e => { if (!e.persisted) { roadPreview.dispose(); motionPreview.dispose(); } });
 let needsRender = true;
 let editorFrames = null;
 const pointerSamples = new EditorPointerSamples();
@@ -1577,50 +1579,117 @@ const defaultObjects = new Map(); // id -> original Object3D (for clones)
 let addedSeq = 0;
 
 const GRAPHICS_KEY = "turboHeatMapEditor.graphics";
-const graphics = Object.fromEntries([...document.querySelectorAll("[data-graphics]")]
-  .map(input => [input.dataset.graphics, true]));
-try {
-  const saved = JSON.parse(localStorage.getItem(GRAPHICS_KEY) || "{}");
-  for (const key of Object.keys(graphics)) if (typeof saved[key] === "boolean") graphics[key] = saved[key];
-} catch { /* Browser storage is optional. */ }
-for (const input of document.querySelectorAll("[data-graphics]")) {
-  input.checked = graphics[input.dataset.graphics];
-  input.addEventListener("change", () => {
-    graphics[input.dataset.graphics] = input.checked;
-    view.setGraphicsQuality({ shadows: graphics.shadows, normalOutlines: graphics.outlines });
-    view.requestShadowUpdate();
-    requestEditorDraw();
-    try { localStorage.setItem(GRAPHICS_KEY, JSON.stringify(graphics)); } catch { /* Browser storage is optional. */ }
-  });
+function editorPreference(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
-view.setGraphicsQuality({ shadows: graphics.shadows, normalOutlines: graphics.outlines });
-$("btnGraphics").onclick = () => $("graphicsDialog").showModal();
-$("graphicsDialog").addEventListener("click", e => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
+const editorPerformance = new EditorPerformance(editorPreference(EDITOR_PERFORMANCE_KEY), editorPreference(GRAPHICS_KEY));
+let lastPerformanceOptions = null;
+let lastRendererQuality = null;
+let lastObjectProxyMask = null;
+function applyRendererQuality(options) {
+  const previous = lastRendererQuality;
+  if (previous?.scale !== options.scale) view.setPixelScale(options.scale);
+  if (previous?.shadows !== options.shadows || previous?.outlines !== options.outlines) {
+    view.setGraphicsQuality({ shadows: options.shadows, normalOutlines: options.outlines });
+    view.requestShadowUpdate();
+  }
+  lastRendererQuality = options;
+}
+applyRendererQuality(editorPerformance.state(null, false));
 
-// Hide render layers temporarily so picking, editing, and saved map state are unchanged.
-function drawWithGraphics(draw) {
+const editorLocale = currentLanguage();
+const graphicsDialog = $("graphicsDialog");
+const editorLayerControls = new Map();
+for (const layer of editorPerformance.layers()) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  label.append(input, editorPerformanceText(layer.label, editorLocale));
+  $("editorPerformanceLayers").append(label);
+  editorLayerControls.set(layer.id, input);
+  input.onchange = () => {
+    if (editorPerformance.set(layer.id, input.checked)) saveEditorPerformance();
+  };
+}
+function syncEditorPerformance() {
+  for (const button of graphicsDialog.querySelectorAll("[data-editor-preset]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.editorPreset === editorPerformance.preset));
+  }
+  for (const [id, input] of editorLayerControls) input.checked = editorPerformance.checked(id);
+}
+function saveEditorPerformance() {
+  syncEditorPerformance();
+  try { localStorage.setItem(EDITOR_PERFORMANCE_KEY, JSON.stringify(editorPerformance.snapshot())); } catch {}
+  requestEditorDraw();
+}
+for (const button of graphicsDialog.querySelectorAll("[data-editor-preset]")) {
+  button.onclick = () => { if (editorPerformance.select(button.dataset.editorPreset)) saveEditorPerformance(); };
+}
+translateStaticUi(graphicsDialog, editorPerformanceText, editorLocale);
+$("btnGraphics").title = editorPerformanceText("Editor performance", editorLocale);
+$("btnGraphics").setAttribute("aria-label", $("btnGraphics").title);
+$("btnGraphics").onclick = () => { syncEditorPerformance(); graphicsDialog.showModal(); };
+graphicsDialog.addEventListener("click", e => { if (e.target === graphicsDialog) graphicsDialog.close(); });
+syncEditorPerformance();
+
+const RECORD_RENDER_LAYER = {
+  building: "buildings", foliage: "foliage", car: "cars",
+  prop: "props", beach: "props", fence: "props", pier: "props",
+};
+let observedRoadRenderRoot = null;
+let planterRoots = [], medianTrees = [];
+function selectedEditorRenderIds() {
+  const selected = new Set(selectedRecords().map(rec => rec.id));
+  for (const id of [selectedGroundPad?.record?.id, toolBuilding?.id, quickParkingOwner, parkingMove?.ownerId]) {
+    if (id) selected.add(id);
+  }
+  // A child parking car or separately selected pad must not be hidden by
+  // a disabled parent layer. Keep the true meshes used by the active tool.
+  for (const {obj} of modelScaleEdit?.copies ?? []) if (obj.userData.editorId) selected.add(obj.userData.editorId);
+  for (const id of selected) {
+    for (let node = records.get(id)?.obj.parent; node && node !== editableRoot; node = node.parent) {
+      if (node.userData.editorId) selected.add(node.userData.editorId);
+    }
+  }
+  return selected;
+}
+
+// Hide render layers only while drawing; the exact scene is available again
+// for selection, snapping, collision, brush edits, and saving.
+function drawWithGraphics(options, selected, draw) {
   const hidden = [];
   const hide = obj => {
     if (obj?.visible) { obj.visible = false; hidden.push(obj); }
   };
-  if (!graphics.buildings || !graphics.foliage || !graphics.cars || !graphics.props) {
-    for (const { obj, category } of records.values()) {
-      if (category === "building" && !graphics.buildings ||
-          category === "foliage" && !graphics.foliage ||
-          category === "car" && !graphics.cars ||
-          ["prop", "beach", "fence", "pier"].includes(category) && !graphics.props) hide(obj);
+  try {
+    if (!options.buildings || !options.foliage || !options.cars || !options.props) {
+      for (const { id, obj, category } of records.values()) {
+        const layer = RECORD_RENDER_LAYER[category];
+        if (layer && !options[layer] && !selected.has(id)) hide(obj);
+      }
     }
+    if (!options.poles) hide(island?.poleGroup);
+    if (!options.planters || !options.foliage) {
+      const roadRoot = island?.roadGroup;
+      if (roadRoot !== observedRoadRenderRoot) {
+        observedRoadRenderRoot = roadRoot;
+        planterRoots = [];
+        medianTrees = [];
+        roadRoot?.traverse(obj => {
+          if (obj.name === "RoadsidePlanters") planterRoots.push(obj);
+          else if (obj.name === "RoadMedianTree") medianTrees.push(obj);
+        });
+      }
+      if (!options.planters) for (const obj of planterRoots) hide(obj);
+      if (!options.foliage) for (const obj of medianTrees) hide(obj);
+    }
+    if (!options.traffic) hide(traffic.renderer.group);
+    if (!options.pedestrians) { hide(pedPreview.lines); hide(pedPreview.dots); }
+    if (!options.flow) hide(traffic.flow);
+    return draw();
+  } finally {
+    for (const obj of hidden) obj.visible = true;
   }
-  if (!graphics.poles) hide(island?.poleGroup);
-  if ((!graphics.planters || !graphics.foliage) && island?.roadGroup) {
-    island.roadGroup.traverse(obj => {
-      if (obj.name === "RoadsidePlanters" && !graphics.planters ||
-          obj.name === "RoadMedianTree" && !graphics.foliage) hide(obj);
-    });
-  }
-  try { draw(); } finally { for (const obj of hidden) obj.visible = true; }
 }
 
 const CATEGORY_LABEL = {
@@ -2256,6 +2325,7 @@ for (const type of ["pointerdown", "click", "input", "change", "keydown", "wheel
 let history = [];
 let historyIndex = -1;
 function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = false } = {}) {
+  lastObjectProxyMask = null;
   requestEditorDraw();
   view.requestShadowUpdate();
   pedPreview.invalidate();
@@ -5040,6 +5110,17 @@ const roadEditor = new RoadEditorController({
   },
   setRoads: (next) => { currentRoads.paths = next; heightSampling.invalidate(); },
   onRoadsLiveChange: () => rebuildRoadsLive(),
+  onRoadDragPreview: () => {
+    heightSampling.invalidate();
+    roadPreview.invalidate();
+    requestEditorDraw();
+  },
+  onRoadDragCommit: () => rebuildRoadsLive(),
+  onRoadDragCancel: () => {
+    heightSampling.invalidate();
+    roadPreview.invalidate();
+    requestEditorDraw();
+  },
   onRoadsCommit: (msg) => {
     pushHistory();
     refreshRoadUI();
@@ -5588,18 +5669,9 @@ function updateRoadLabels(cameraChanged) {
     }
     roadLabelLayer.replaceChildren(...roadLabels.map(({ el }) => el));
   }
+  updateClosedRoadOverlay(cameraChanged);
   const rect = canvas.getBoundingClientRect();
   const map = editorHeightMap();
-  const closed = roadEditor.active ? roadEditor.closedPaths : null;
-  if (closed !== lastClosedPaths || cameraChanged) {
-    lastClosedPaths = closed;
-    const path = (closed ?? []).map(points => points.map(([x, z], i) => {
-      const p = roadLabelAim.set(x, surfaceHeight(x, z, map) + .3, z).project(view.camera);
-      return (i ? "L" : "M") + (rect.left + (p.x + 1) * rect.width / 2).toFixed(1) +
-        " " + (rect.top + (1 - p.y) * rect.height / 2).toFixed(1);
-    }).join("")).join("");
-    $("closedRoadPath").setAttribute("d", path);
-  }
   const occupied = [];
   for (const { el, samples } of roadLabels) {
     const candidates = [];
@@ -5622,6 +5694,21 @@ function updateRoadLabels(cameraChanged) {
     el.style.left = px + "px";
     el.style.top = py + "px";
     occupied.push({ x: px, y: py, width: el.textContent.length * 6 + 12 });
+  }
+}
+
+function updateClosedRoadOverlay(cameraChanged) {
+  const closed = roadEditor.active ? roadEditor.closedPaths : null;
+  if (closed !== lastClosedPaths || cameraChanged && closed) {
+    lastClosedPaths = closed;
+    const rect = canvas.getBoundingClientRect();
+    const map = editorHeightMap();
+    const path = (closed ?? []).map(points => points.map(([x, z], i) => {
+      const p = roadLabelAim.set(x, surfaceHeight(x, z, map) + .3, z).project(view.camera);
+      return (i ? "L" : "M") + (rect.left + (p.x + 1) * rect.width / 2).toFixed(1) +
+        " " + (rect.top + (1 - p.y) * rect.height / 2).toFixed(1);
+    }).join("")).join("");
+    $("closedRoadPath").setAttribute("d", path);
   }
 }
 
@@ -6656,7 +6743,7 @@ canvas.addEventListener("dblclick", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
-  if ([drag, modelScaleDrag, propDrag].some(d => d && d.pointerId !== e.pointerId)) return;
+  if ([drag, modelScaleDrag, propDrag, roadEditor.draggingNode].some(d => d && d.pointerId !== e.pointerId)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -6939,8 +7026,9 @@ canvas.addEventListener("pointerdown", (e) => {
   } else if (!e.shiftKey) clearSelection();
 }, { capture: true });
 
-function hasLiveObjectGesture() {
-  return Boolean(modelScaleDrag || propDrag || parkingMove?.isDragging || drag?.mode === "move" || drag?.mode === "gizmo");
+function hasLiveEditorGesture() {
+  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || parkingMove?.isDragging ||
+    drag?.mode === "move" || drag?.mode === "gizmo");
 }
 
 function absolutePointerScope() {
@@ -6948,12 +7036,13 @@ function absolutePointerScope() {
   if (parkingMove?.isDragging) return null;
   if (propDrag) return propDrag;
   if (drag) return ["gizmo", "move", "selectRect"].includes(drag.mode) ? drag : null;
+  if (editorMode === "roads" && roadEditor.draggingNode) return roadEditor.draggingNode;
   return placingPreview;
 }
 
 function cancelEditorDrag(pointerId) {
   pointerSamples.clear(pointerId);
-  let cancelled = false;
+  let cancelled = roadEditor.cancelNodeDrag(pointerId);
   if (propDrag && (pointerId == null || pointerId === propDrag.pointerId)) {
     finishPropDrag(false);
     cancelled = true;
@@ -7232,8 +7321,9 @@ canvas.addEventListener("pointerup", (e) => {
   if (editorMode === "terrain" && terrainEditor.handlePointerUp()) {
     return;
   }
-  if (editorMode === "roads" && roadEditor.handlePointerUp()) {
-    return;
+  if (editorMode === "roads" && roadEditor.draggingNode) {
+    pointerSamples.drain(roadEditor.draggingNode, applyEditorPointerMove, e);
+    if (roadEditor.handlePointerUp(e.pointerId)) return;
   }
   if (!drag || drag.pointerId !== e.pointerId) return;
   if (drag.mode === "move" || drag.mode === "gizmo" || drag.mode === "selectRect") {
@@ -8608,7 +8698,7 @@ async function saveToServer({ auto = false } = {}) {
     if (!auto) setStatus("Wait for the selected map to finish loading.");
     return;
   }
-  if (hasLiveObjectGesture() || auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
+  if (hasLiveEditorGesture() || auto && (stroke || foliageStroke || beachPropStroke || zoneStroke)) {
     if (!auto) return;
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), 1200);
     return;
@@ -9208,6 +9298,7 @@ function frame(now, dt) {
   }
 
   pointerSamples.drain(absolutePointerScope(), applyEditorPointerMove);
+  roadEditor.flushRoadDragPreview();
   const paintFrame = brushing && (brushInput || needsRender || camChanged);
   flushBrushInput();
   if (paintFrame) {
@@ -9247,21 +9338,28 @@ function frame(now, dt) {
       obj.userData.editorGrade = grade;
       obj.userData.gradeX = x; obj.userData.gradeZ = z; obj._gradeTerrain = currentTerrain; obj._gradeRoads = currentRoads;
       obj._gradeSamplingMap = map;
-      if (Math.abs(grade - prevGrade) > 1e-4 && rec.pads?.length) pendingPads.add(rec);
+      if (Math.abs(grade - prevGrade) > 1e-4) {
+        lastObjectProxyMask = null;
+        if (rec.pads?.length) pendingPads.add(rec);
+      }
     }
   }
-  traffic.update(dt);
-  pedPreview.update(dt, traffic.fleet);
-  flowWarnings.update(traffic.showFlow ? traffic.diagnostics : null, traffic.map, view.camera, camChanged);
+  const moving = Boolean(brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
+    (isCameraDrag() && now < dragPreviewUntil) || now < wheelPreviewUntil);
+  const options = editorPerformance.state(editorMode, moving);
+  const runTraffic = options.traffic && traffic.running;
+  const runPedestrians = options.pedestrians && pedPreview.active;
+  traffic.update(dt, { runFleet: options.traffic, showFlow: options.flow });
+  if (runPedestrians) pedPreview.update(dt, runTraffic ? traffic.fleet : null);
+  flowWarnings.update(options.flow && traffic.showFlow ? traffic.diagnostics : null, traffic.map, view.camera, camChanged);
   if (pendingPads.size > 0) {
     for (const rec of pendingPads) refreshPads(rec);
     view.requestShadowUpdate();
     requestEditorDraw();
   }
-  const usePreview = Boolean(editableRoot && (brushInMotion || isKeyboardPanning() ||
-    (isCameraDrag() && now < dragPreviewUntil) || (!drag && now < wheelPreviewUntil)));
-  const qualityChanged = usePreview !== showingMotionPreview;
-  if (camChanged || needsRender || traffic.running || pedPreview.active || qualityChanged) {
+  const usePreview = Boolean(editableRoot && (options.fast && moving || !options.objectDetail));
+  const qualityChanged = options !== lastPerformanceOptions || usePreview !== showingMotionPreview;
+  if (camChanged || needsRender || runTraffic || runPedestrians || qualityChanged) {
     if (now - lastDrawAt >= 240) {
       fpsFrames = 0;
       fpsSampleStart = now;
@@ -9270,33 +9368,52 @@ function frame(now, dt) {
       view.camera.updateMatrixWorld();
       storyEditor.update(view.camera);
     }
-    updateZoneLabels();
-    updateRoadLabels(camChanged);
+    const labelsVisible = options.labels || editorMode === "story";
+    roadLabelLayer.hidden = !labelsVisible;
+    zoneLabelLayer.hidden = !labelsVisible || editorMode !== "zones" || $("chkZoneOverlay")?.checked === false;
+    if (labelsVisible && (needsRender || camChanged || qualityChanged)) {
+      updateZoneLabels();
+      updateRoadLabels(camChanged || qualityChanged);
+    } else if (!labelsVisible) {
+      // Lane closures are an editing control, not an optional map label.
+      updateClosedRoadOverlay(camChanged || qualityChanged);
+    }
     if (editorMode === "fences") fenceEditor.render();
     updateSelectionBounds("changed"); // foundation grading can move the building after input
     const drawStart = performance.now();
     view.renderer.info.reset();
-    // During navigation or brushing, keep the scene responsive instead of
-    // redrawing full-detail objects and post effects around every new dab.
-    view.outlineStrength = usePreview || cam.halfH > 45 ? 0 : 0.78;
+    applyRendererQuality(options);
+    view.outlineStrength = !options.outlines || options.fast && moving || cam.halfH > 45 ? 0 : 0.78;
     view.postUniforms.uOutlineStrength.value = view.outlineStrength;
     const closeView = view.camera.right < 120 && cam.halfH < 65;
     island.setTerrainChunksVisible(closeView && !terrainPreviewActive);
-    island.water.setMotionPreview(usePreview);
-    drawWithGraphics(() => {
-      if (usePreview) {
-        const cameraOnly = camChanged && !needsRender && !brushInMotion;
-        motionPreview.render(editableRoot, records, () => view.render({ skipShadowUpdate: true }), {
-          selected: selection,
-          spatial: closeView,
-          reuse: !qualityChanged && !needsRender && !brushObjectsChanged && (cameraOnly || brushInMotion && !camChanged),
-        });
-      } else {
+    island.water.setMotionPreview(!options.waterDetail || options.fast && moving);
+    island.water.setEditorFlatPreview?.(!options.waterDetail);
+    const protectedIds = selectedEditorRenderIds();
+    if (brushObjectsChanged) lastObjectProxyMask = null;
+    const proxyMask = `${options.buildings}|${options.foliage}|${options.cars}|${options.props}`;
+    drawWithGraphics(options, protectedIds, () => {
+      const skipShadows = !options.shadows || options.fast && moving;
+      if (!skipShadows) {
         updateEditorShadows();
         if (qualityChanged) view.requestShadowUpdate();
-        view.render();
       }
+      const liveRoad = Boolean(roadEditor.draggingNode);
+      const keptRoads = !liveRoad && editorMode === "roads"
+        ? new Set([roadEditor.selectedRoadId, ...roadEditor.selectedNodes.keys()].filter(Boolean)) : undefined;
+      const draw = () => roadPreview.render(island, editorHeightMap(),
+        () => view.render({ skipShadowUpdate: skipShadows, nativeSigns: options.signs }), {
+          enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads,
+        });
+      if (usePreview) {
+        motionPreview.render(editableRoot, records, draw, {
+          selected: protectedIds, spatial: closeView, proxyMode: options.objectDetail ? "foliage" : "all",
+          reuse: lastObjectProxyMask === proxyMask,
+        });
+        lastObjectProxyMask = proxyMask;
+      } else draw();
     });
+    lastPerformanceOptions = options;
     showingMotionPreview = usePreview;
     brushObjectsChanged = false;
     needsRender = false;
@@ -9322,9 +9439,9 @@ function frame(now, dt) {
     fpsSampleStart = sampledAt;
   }
   const continuous = Boolean(needsRender || brushInput || keyboardRotation || isKeyboardPanning() ||
-    traffic.running || pedPreview.active);
+    runTraffic || runPedestrians);
   const settleAt = Math.max(wheelPreviewUntil, dragPreviewUntil, brushPreviewUntil);
-  return { continuous, wakeAt: showingMotionPreview && settleAt > now ? settleAt + 1 : undefined };
+  return { continuous, wakeAt: options.fast && moving && settleAt > now ? settleAt + 1 : undefined };
 }
 requestEditorDraw();
 addEventListener("resize", () => {

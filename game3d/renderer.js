@@ -788,7 +788,7 @@ export class PixelGameRenderer {
     this._shadowNeedsUpdate = true;
   }
 
-  render({ skipShadowUpdate = false } = {}) {
+  render({ skipShadowUpdate = false, nativeSigns = true } = {}) {
     this.postUniforms.uInteriorMode.value = this.interiorCamera ? 1.0 : 0.0;
     if (this.postUniforms.uUseCoastalHaze.value && this.camera.isPerspectiveCamera && !this.interiorCamera) {
       this._updateCoastalHazeRays();
@@ -837,6 +837,8 @@ export class PixelGameRenderer {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.copyScene, this.postCamera);
     }
+
+    if (!nativeSigns) return;
 
     // The scene remains pixelated; only sign glyphs are sampled at native
     // resolution. They are still geometry, using this camera and world depth.

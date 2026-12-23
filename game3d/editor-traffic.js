@@ -189,11 +189,16 @@ export class EditorTraffic {
     this.diagnostics = [];
   }
 
-  update(dt) {
+  update(dt, { runFleet = true, showFlow = true } = {}) {
     if (!this.running && !this.showFlow) {
       if (this.graph) this.invalidate();
       return;
     }
+    if (!this.running && this.fleet) this.stopFleet();
+    if (!this.showFlow && this.flow) this.clearFlow();
+    // Layer masks pause work without changing a requested simulation or its
+    // panel state, and avoid building a graph the first time while paused.
+    if (!(runFleet && this.running || showFlow && this.showFlow)) return;
     if (!this.graph) {
       const map = this.map = this.readMap();
       const layout = buildIslandStaticLayout({ map });
@@ -206,14 +211,14 @@ export class EditorTraffic {
       this.trafficSettings = map.traffic ? target.settings : null;
       if (!this.graph.lanes.length) this.status("No drivable lanes on this map.");
     }
-    if (this.showFlow && !this.flow) {
+    if (showFlow && this.showFlow && !this.flow) {
       this.flow = buildFlow(this.graph, this.map);
       this.scene.add(this.flow);
     } else if (!this.showFlow && this.flow) {
       this.clearFlow();
     }
 
-    if (this.running) {
+    if (runFleet && this.running) {
       if (!this.fleet) {
         this.fleet = spawnTrafficFleet(this.count, this.graph, Math.random, this.parked, this.trafficSettings);
         this.onCount(this.fleet.length, this.count);
@@ -225,8 +230,6 @@ export class EditorTraffic {
         stepTraffic(this.fleet, this.graph, dt, this.parked, Math.random, this.grid);
       }
       this.renderer.sync(this.fleet, dt * speed, (x, z) => surfaceHeight(x, z, this.map));
-    } else if (this.fleet) {
-      this.stopFleet();
     }
     this.syncPanel();
   }
