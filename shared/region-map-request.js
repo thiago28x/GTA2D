@@ -6,8 +6,11 @@ import { DEFAULT_REGION_ID, REGIONS_BY_ID } from "./regions.js";
 export async function requestRegionMap(regionId, { request = fetch, timeoutMs = 15000 } = {}) {
   const id = Object.hasOwn(REGIONS_BY_ID, regionId) ? regionId : DEFAULT_REGION_ID;
   try {
-    const response = await request(`./data/island-maps/${encodeURIComponent(id)}.json`, {
-      cache: "no-cache",
+    const url = new URL(`../data/island-maps/${encodeURIComponent(id)}.json`, import.meta.url);
+    const response = await request(url, {
+      // On a staged SHA route the server may guarantee immutability. Legacy
+      // serving still returns no-cache, and editors force revalidation.
+      cache: /^\/game-ui\/[0-9a-f]{40}\//.test(url.pathname) ? "default" : "no-cache",
       signal: AbortSignal.timeout(timeoutMs),
     });
     return response.ok ? await response.json() : null;

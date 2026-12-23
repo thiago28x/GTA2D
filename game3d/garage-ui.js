@@ -505,6 +505,12 @@ export function createGarageUI({
     }
   }
 
+  function customsFrameUrl() {
+    const url = new URL("../customs/index.html", import.meta.url);
+    url.searchParams.set("lang", GAME_LANGUAGE);
+    return url.href;
+  }
+
   let frame;
   async function launchShop(vehicle) {
     if (busy || frame) return;
@@ -531,7 +537,7 @@ export function createGarageUI({
           return result;
         }
       };
-      frame.src = `/customs/index.html?lang=${GAME_LANGUAGE}`;
+      frame.src = customsFrameUrl();
       root.append(frame);
       frame.focus();
     } catch (error) {
@@ -586,7 +592,7 @@ export function createGarageUI({
   }
 
   window.addEventListener("turbo-language-change", () => {
-    if (frame) frame.src = `/customs/index.html?lang=${GAME_LANGUAGE}`;
+    if (frame) frame.src = customsFrameUrl();
     render();
   });
 

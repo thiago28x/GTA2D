@@ -56,3 +56,32 @@ Run `bun scripts/audit-startup-graph.mjs` from the repo. It records raw bytes an
 | Vice Key authored map (unchanged) | 763,919 raw bytes | 763,919 |
 
 This shifts work off the outer shell and reduces pre-auth transfer; it does not make the entire JS graph smaller. Compare clean HTTP caches and warm repeats separately. Use `performance.getEntriesByType("mark").filter(p => p.name.startsWith("tv:"))` on the actual game document (rotated iframe on touch) to locate auth, map, terrain, city and actual post-spawn render. `tv:modules-evaluated` includes top-level boot awaits/work; it is not pure transfer. Record browser and device, commit, network throttling, mode and island. Compare p50/p95 over repeated clean and warm runs. Focused Bun checks: `bun test server/test/{startup-bootstrap,mobile-orientation,local-dev,dev-reconnect}.test.js` (17 tests, 437 assertions).
+
+### Release cache follow-up
+
+**LOAD-05 fixed for the opt-in staged path.** `static-routes.js` now owns the
+existing allowlists, content types, release and local-dev rules, and injected
+shell; `server/index.js` protects the same local/admin conditions. With
+`GAME_RELEASE_ASSETS_DIR` configured for a numbered release, game HTML plus
+relative modules, maps and Customs frame come from the exact committed
+snapshot, including up to two verified predecessor snapshots for old tabs.
+Only snapshot assets get `public, max-age=31536000, immutable`; HTML and
+unversioned assets retain their existing cache policy. The local fallback and
+protocol refresh behavior remain unchanged. Also fixed selecting a language
+that the browser explicitly rejected with `q=0` in the injected shell.
+
+- Disposable Git/Bun test changes the source after committing, then proves
+  current shell and lazy files do not mix, older CSS/modules/maps still have
+  their old bytes, a disallowed old release or backend path is not served,
+  and immutable headers and conditional fallbacks are correct.
+- Rehearsed against actual `origin/main@38a210a` without deployment: staged
+  current v20 plus the prior two Git revisions in ~1.1 seconds and 181 MiB;
+  byte-for-byte shell/main match and no backend files. The initial subprocess
+  pipe closed early on the real asset set, so staging now uses a bounded
+  temporary archive and verifies completion before publication.
+- The staged policy can let browsers use cached modules without a revalidation
+  trip. Actual browser timings and old client protocol compatibility remain
+  unmeasured. No production setting or deploy command was executed; see
+  [deployment opt-in](release-assets.md).
+- Focused checks: 20 tests / 493 assertions (release snapshots, route guards,
+  dev ETags, viewport and startup).

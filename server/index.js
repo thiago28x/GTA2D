@@ -5,7 +5,7 @@ import { createShopRoutes } from "./http/shop-routes.js";
 import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
 import { appendFileSync, mkdirSync, writeFileSync } from "fs";
-import { extname, resolve, sep } from "path";
+import { resolve } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
 import { travisOpeningLocations, withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
@@ -14,7 +14,8 @@ import { createStoryWorkshop } from "./services/story-workshop.js";
 import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
 import { createVersionRoute } from "./http/version-route.js";
-import { serveStaticAsset } from "./static-cache.js";
+import { createStaticRoutes } from "./http/static-routes.js";
+import { loadReleaseAssetIndex } from "./http/release-assets.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
@@ -62,103 +63,6 @@ const STORY_CROSSING_GUIDANCE = "Settle Redban's debt, finish Leave Vice Key, th
 
 const ROOT = resolve(import.meta.dir, "..");
 const serverVersion = createVersionRoute(ROOT);
-const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".mp3": "audio/mpeg",
-  ".ogg": "audio/ogg",
-  ".wav": "audio/wav",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".glb": "model/gltf-binary",
-  ".gltf": "model/gltf+json",
-};
-
-const PUBLIC_ROOT_FILES = new Set([
-  "game.html",
-  "landing.html",
-  "lobby.html",
-  "payments.html",
-  "showroom.html",
-  "lobby.js",
-  "setup.html",
-  "setup.js",
-  "admin.html",
-  "admin.js",
-  "attribution.js",
-  "landing-i18n.js",
-  "features.html",
-  "features.js",
-  "models.html",
-  "cars.html",
-]);
-
-// "/", "/index.html" and "/landing.html" all serve landing.html.
-// (The file on disk named index.html is a legacy prototype page and is
-// intentionally not served.)
-const LANDING_PATHS = new Set(["/", "/index.html", "/landing.html"]);
-
-const PUBLIC_STATIC_DIRS = new Set([
-  "assets",
-  "buildings3d",
-  "cars3d",
-  "css",
-  "data",
-  "game3d",
-  "js",
-  "npcs3d",
-  "shared",
-]);
-
-// Detached browser prototype: expose only its runtime files on the local dev server.
-const AUTO_SHOP_FILES = new Set([
-  "/auto-shop/index.html",
-  "/auto-shop/shop.css",
-  "/auto-shop/ui.js",
-  "/auto-shop/catalog.js",
-  "/auto-shop/dyno.js",
-  "/auto-shop/garage.js",
-  "/auto-shop/el-camino-shop.js",
-  "/auto-shop/neon-preview.js",
-  "/auto-shop/itasha-ember-vinyl.webp",
-  "/auto-shop/tora-tiger-vinyl.webp",
-  "/auto-shop/plasma-surge-vinyl.webp",
-  "/auto-shop/sakura-wink-vinyl.webp",
-  "/auto-shop/teal-diva-vinyl.webp",
-  "/auto-shop/ghost-maid-vinyl.webp",
-  "/auto-shop/straw-captain-hood.webp",
-]);
-
-const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
-
-// First pt/es/it/en language from Accept-Language (q-value order), or null.
-// The landing page cross-checks this against navigator.languages, which
-// in-app WebViews often report as en-US regardless of the phone language.
-function acceptLanguage(req) {
-  const header = req.headers.get("accept-language") || "";
-  const parts = header.split(",").map((part) => {
-    const [tag, ...params] = part.trim().split(";");
-    const q = params.map((x) => x.trim()).find((x) => x.startsWith("q="));
-    return { tag: tag.toLowerCase(), q: q ? Number(q.slice(2)) || 0 : 1 };
-  }).sort((a, b) => b.q - a.q);
-  for (const { tag } of parts) {
-    if (tag.startsWith("pt")) return "pt";
-    if (tag.startsWith("es")) return "es";
-    if (tag.startsWith("it")) return "it";
-    if (tag.startsWith("en")) return "en";
-  }
-  return null;
-}
-
 function isLoopbackIp(ip) {
   return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
 }
@@ -202,17 +106,6 @@ function resolvePublicOrigin(req, url, config) {
   return url.origin;
 }
 
-function isAllowedStaticPath(relPath) {
-  if (!relPath.startsWith("/") || relPath.includes("\\") || relPath.includes("\0")) return false;
-  if (relPath === "/docs/npc-island-map.html") return true;
-  const parts = relPath.slice(1).split("/");
-  if (parts.length === 0 || parts.some((p) => !p || p === "." || p === ".." || p.startsWith("."))) {
-    return false;
-  }
-  if (parts.length === 1) return PUBLIC_ROOT_FILES.has(parts[0]);
-  return PUBLIC_STATIC_DIRS.has(parts[0]);
-}
-
 // Explicit server-side WebSocket connection lifecycle state machine
 const SOCKET_STATE = {
   HANDSHAKING: "handshaking",
@@ -231,6 +124,8 @@ export async function createGameServer(overrides = {}) {
     ? activeVersion.release : null;
   const gameAssetRoot = !localDev && !config.devMode && activeVersion.commit
     ? "/game-ui/" + activeVersion.commit : null;
+  const releaseAssets = config.serveStatic && productionRelease && config.releaseAssetsDirectory
+    ? loadReleaseAssetIndex(config.releaseAssetsDirectory, activeVersion) : null;
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
   const housingFlags = housingPlaytestFlags(config,store,process.env,activeVersion);
@@ -634,6 +529,13 @@ export async function createGameServer(overrides = {}) {
     } catch {}
   }
 
+  const serveStatic = config.serveStatic ? createStaticRoutes({
+    root: ROOT, config, activeVersion, productionRelease, gameAssetRoot, localDev,
+    storyWorkshop, reviewMap, liveViceKeyStory, docksidePlaytest, wakeUpBroke,
+    getStoryError: () => editorStoryError, storyArrivalRegion: STORY_ARRIVAL_REGION,
+    isDirectLocalRequest, resolvePublicOrigin, releaseAssets,
+  }) : null;
+
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
@@ -931,109 +833,7 @@ export async function createGameServer(overrides = {}) {
         return new Response("WebSocket upgrade failed", { status: 400 });
       }
 
-      if (config.serveStatic) {
-        let relPath;
-        try {
-          const decodedPath = decodeURIComponent(url.pathname);
-          relPath = LANDING_PATHS.has(decodedPath) ? "/landing.html" : decodedPath;
-          if (relPath === "/auto-shop/") relPath = "/auto-shop/index.html";
-        } catch {
-          return new Response("Bad Request", { status: 400 });
-        }
-        // Bind game HTML and its relative import graph to the same running release.
-        if (relPath.startsWith("/game-ui/")) {
-          if (!gameAssetRoot || !relPath.startsWith(gameAssetRoot + "/")) {
-            return new Response("Not Found", { status: 404 });
-          }
-          if (req.method !== "GET" && req.method !== "HEAD") {
-            return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
-          }
-          relPath = relPath.slice(gameAssetRoot.length);
-          const dir = relPath.split("/")[1];
-          if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs") {
-            return new Response("Forbidden", { status: 403 });
-          }
-        }
-        // Keep older versioned clients on the regular static allowlist.
-        if (/^\/v[234]\//.test(relPath)) relPath = relPath.slice(3);
-        // The admin shell uses a release-specific path so browser and CDN
-        // caches cannot reuse JavaScript from a previous running release.
-        if (relPath.startsWith("/admin-ui/")) {
-          if (!activeVersion.commit || relPath !== "/admin-ui/" + activeVersion.commit + "/admin.js") {
-            return new Response("Not Found", { status: 404 });
-          }
-          relPath = "/admin.js";
-        }
-        // The remote shell contains no operational data and does not enable
-        // the local admin API. Only its static GET/HEAD files are public.
-        if ((relPath === "/admin.html" || relPath === "/admin.js") && req.method !== "GET" && req.method !== "HEAD") {
-          return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
-        }
-        const customs = relPath.startsWith("/customs/");
-        if (customs) relPath = relPath.replace("/customs/", "/auto-shop/");
-        const localAutoShop = (customs || localDev) && AUTO_SHOP_FILES.has(relPath) &&
-          (customs || isDirectLocalRequest(req, srv)) &&
-          (req.method === "GET" || req.method === "HEAD");
-        const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
-          && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
-        const holidayReview = (config.devMode || localDev) && relPath === "/holiday2026.html" && ["GET","HEAD"].includes(req.method);
-        if (!holidayReview && !localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
-          return new Response("Forbidden", { status: 403 });
-        }
-        const filePath = resolve(ROOT, "." + relPath);
-        if (!filePath.startsWith(ROOT_PREFIX)) {
-          return new Response("Forbidden", { status: 403 });
-        }
-        const file = Bun.file(filePath);
-        const ext = extname(filePath).toLowerCase();
-        const contentType = MIME[ext] || "application/octet-stream";
-        if (localAutoShop || localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType);
-        if (await file.exists()) {
-            let html = await file.text();
-            if (relPath === "/admin.html" && activeVersion.commit) {
-              html = html.replace('src="admin.js"', 'src="/admin-ui/' + activeVersion.commit + '/admin.js"');
-            }
-            if (relPath === "/game.html" && gameAssetRoot) {
-              // Both the unversioned source and old release templates resolve
-              // every game import through this release prefix, not a fixed /v4/.
-              html = html.replace(/(["'])(?:\/v4\/|\.\/)?(game3d|shared|css)\//g,
-                (_, quote, dir) => quote + gameAssetRoot + "/" + dir + "/");
-              html = html.replace('"/auto-shop/": "/customs/"',
-                `"/auto-shop/": "/customs/", "${gameAssetRoot}/auto-shop/": "${gameAssetRoot}/customs/"`);
-            }
-            const gameConfig = {
-              version: config.gameVersion,
-              devMode: config.devMode,
-              apiUrl: resolvePublicOrigin(req, url, config),
-              lang: acceptLanguage(req),
-              ...(productionRelease ? { release: productionRelease } : {}),
-              ...(relPath === "/admin.html" ? { localAdmin: isDirectLocalRequest(req, srv) } : {}),
-              ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
-              ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
-              ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
-              ...(reviewMap && !liveViceKeyStory ? { readOnlyMap: true } : {}),
-              ...(liveViceKeyStory && !editorStoryError ? { liveViceKeyStory: true, storyArrivalRegion: STORY_ARRIVAL_REGION } : {}),
-              ...(storyWorkshop && isDirectLocalRequest(req, srv)
-                ? { storyWorkshop: true, storyArrivalRegion: STORY_ARRIVAL_REGION, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
-              ...(docksidePlaytest && !editorStoryError && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
-            };
-            const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
-            const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;
-            const injected = html.includes("</head>")
-              ? html.replace("</head>", `${configScript}</head>`)
-              : configScript + html;
-            return new Response(localDev ? localDev.reload.inject(injected, relPath) : injected, {
-              headers: {
-                "Content-Type": contentType,
-                "Cache-Control": "no-store, must-revalidate",
-                ...(relPath === "/admin.html" ? {
-                  "Content-Security-Policy": "frame-ancestors 'none'",
-                  "X-Frame-Options": "DENY",
-                } : {}),
-              },
-            });
-        }
-      }
+      if (serveStatic) return serveStatic(req, url, srv);
 
       return new Response("Not Found", { status: 404 });
     },

@@ -53,7 +53,7 @@ test("map transport resolves only known routes and bounds failed speculative wor
   expect(getRegion("__proto__")).toBeNull();
   expect(validateIslandMap({ regionId: "constructor" }).ok).toBe(false);
   expect(await requestRegionMap("constructor", { request })).toEqual({ regionId: DEFAULT_REGION_ID });
-  expect(path).toBe("./data/island-maps/vice-key-1.json");
+  expect(path.pathname.endsWith("/data/island-maps/vice-key-1.json")).toBe(true);
   expect(signal).toBeInstanceOf(AbortSignal);
   expect(await requestRegionMap(DEFAULT_REGION_ID, { request: async () => ({ ok: false }) })).toBeNull();
   expect(await requestRegionMap(DEFAULT_REGION_ID, { request: async () => ({

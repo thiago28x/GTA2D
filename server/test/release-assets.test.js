@@ -1,0 +1,91 @@
+import { expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { stageReleaseAssets } from "../../deploy/stage-release-assets.js";
+import { createGameServer } from "../index.js";
+import { RELEASE_MANIFEST, loadReleaseAssetIndex } from "../http/release-assets.js";
+
+test("numbered snapshots bind HTML, lazy modules and authored data to their committed release", async () => {
+  const tmp = await mkdtemp(join(tmpdir(), "tv-static-snapshot-"));
+  const root = join(tmp, "checkout"), directory = join(tmp, "snapshot");
+  let game;
+  try {
+    for (const path of ["deploy", "game3d", "server", "data/island-maps", "auto-shop"]) {
+      await mkdir(join(root, path), { recursive: true });
+    }
+    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    git("init");
+    git("config", "user.name", "Test Fixture");
+    git("config", "user.email", "test@example.invalid");
+    const commits = [];
+    for (const i of [11, 12, 13, 14]) {
+      await writeFile(join(root, "deploy/release-number.txt"), String(i));
+      await writeFile(join(root, "game.html"), `<!doctype html><head><title>Release ${i}</title></head>
+        <script type="module" src="./game3d/page-entry.js"></script>`);
+      await writeFile(join(root, "game3d/page-entry.js"), `export const release = ${i};\n`);
+      await writeFile(join(root, "game3d/lazy.js"), `export const lazy = ${i};\n`);
+      await writeFile(join(root, "auto-shop/garage.js"), `export const garage = ${i};\n`);
+      await writeFile(join(root, "auto-shop/index.html"), `Customs fixture ${i}`);
+      await writeFile(join(root, "data/island-maps/vice-key-1.json"), JSON.stringify({ release: i }));
+      await writeFile(join(root, "server/private.js"), "not part of static assets");
+      git("add", ".");
+      git("commit", "-m", "Deploy fixture v" + i);
+      commits.push(git("rev-parse", "HEAD"));
+    }
+    const [oldest, older, prior, current] = commits;
+    // The active app must not take bytes from an editable checkout on link/use.
+    await writeFile(join(root, "game3d/page-entry.js"), "dirty working copy");
+    const prepared = await stageReleaseAssets({ root, directory, commit: current });
+    expect(prepared).toEqual({ commit: current, release: "v14", retained: [prior, older] });
+    expect(await stageReleaseAssets({ root, directory, commit: current })).toEqual(prepared);
+    expect(await Bun.file(join(directory, current, "server/private.js")).exists()).toBe(false);
+    expect(await Bun.file(join(directory, current, "auto-shop/index.html")).text()).toBe("Customs fixture 14");
+    expect(await Bun.file(join(directory, oldest, RELEASE_MANIFEST)).exists()).toBe(false);
+    expect(() => loadReleaseAssetIndex(directory, { commit: current, release: "v13" })).toThrow("running numbered release");
+
+    game = await createGameServer({
+      host: "127.0.0.1", port: 0, databaseUrl: "", trafficCount: 0,
+      serveStatic: true, devMode: false, releaseAssetsDirectory: directory,
+      serverVersion: { commit: current, release: "v14" },
+    });
+    const rootPath = "/game-ui/" + current;
+    const oldRoot = "/game-ui/" + prior;
+    const read = (path, init) => fetch(game.url + path, init);
+    const html = await read("/game.html", { headers: { "Accept-Language": "pt-BR;q=0, es-419;q=.5, it;q=.3" } });
+    const gameHtml = await html.text();
+    expect(html.headers.get("cache-control")).toContain("no-store");
+    expect(gameHtml).toContain("Release 14");
+    expect(gameHtml).toContain(`src="${rootPath}/game3d/page-entry.js"`);
+    expect(gameHtml).toContain('"lang":"es"');
+
+    const asset = await read(rootPath + "/game3d/page-entry.js");
+    expect(asset.status).toBe(200);
+    expect(await asset.text()).toBe("export const release = 14;\n");
+    expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const etag = asset.headers.get("etag");
+    expect((await read(rootPath + "/game3d/page-entry.js", { headers: { "If-None-Match": etag } })).status).toBe(304);
+    const head = await read(rootPath + "/game3d/page-entry.js", { method: "HEAD" });
+    expect(head.headers.get("cache-control")).toContain("immutable");
+    expect(await head.text()).toBe("");
+    expect((await read(rootPath + "/game3d/page-entry.js", { method: "POST" })).status).toBe(405);
+
+    // This simulates a tab that loaded v13 before the v14 process started.
+    const lazy = await read(oldRoot + "/game3d/lazy.js");
+    expect(lazy.status).toBe(200);
+    expect(await lazy.text()).toBe("export const lazy = 13;\n");
+    expect(lazy.headers.get("cache-control")).toContain("immutable");
+    expect(await (await read(oldRoot + "/customs/garage.js")).text()).toBe("export const garage = 13;\n");
+    expect(await (await read(oldRoot + "/data/island-maps/vice-key-1.json")).json()).toEqual({ release: 13 });
+    expect((await read(oldRoot + "/auto-shop/index.html")).status).toBe(403);
+    expect(await (await read(oldRoot + "/customs/index.html")).text()).toBe("Customs fixture 13");
+    expect((await read(oldRoot + "/server/private.js")).status).toBe(403);
+    expect((await read("/game-ui/" + oldest + "/game3d/lazy.js")).status).toBe(404);
+    expect((await read("/game-ui/" + "f".repeat(40) + "/game3d/lazy.js")).status).toBe(404);
+    expect((await read("/game3d/main.js")).headers.get("cache-control")).toBe("public, no-cache");
+  } finally {
+    await game?.stop();
+    await rm(tmp, { recursive: true, force: true });
+  }
+});

@@ -22,6 +22,7 @@ export function loadConfig(env = process.env) {
     interestRadius: num(env.INTEREST_RADIUS, 68),
     checkpointIntervalMs: Math.floor(num(env.CHECKPOINT_INTERVAL_MS, 30000)),
     serveStatic: String(env.SERVE_STATIC || "false").toLowerCase() === "true",
+    releaseAssetsDirectory: String(env.GAME_RELEASE_ASSETS_DIR || "").trim(),
     databaseUrl: String(env.DATABASE_URL || "").trim(),
     gameVersion: String(env.GAME_VERSION || "0.1.0").trim() || "0.1.0",
     apiUrl: String(env.API_URL || "").trim().replace(/\/+$/, ""),
