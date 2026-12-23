@@ -728,8 +728,12 @@ export class GameRoom {
   handleInteriorExit(playerId, visitId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (!player.interior) return { ok: false, code: "NOT_INSIDE" };
-    if (visitId !== player.interior.visitId) return {ok:false,code:"STALE_VISIT"};
+    if (!player.interior || visitId !== player.interior.visitId) {
+      // An unacknowledged exit leaves keyboard/touch blocked. Reply with the
+      // current authoritative visit (or street state) so the client can settle.
+      this._sendInteriorState(player);
+      return { ok: false, code: player.interior ? "STALE_VISIT" : "NOT_INSIDE" };
+    }
     const { position, type, busy } = player.interior;
     const { exit } = interiorRoom(type);
     if (busy || Math.hypot(position.x-exit.x,position.z-exit.z) > exit.radius+.05) {

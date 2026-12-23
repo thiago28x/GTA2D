@@ -64,6 +64,7 @@ import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-worl
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { listProperties } from "../shared/property-catalog.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
+import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
 import { MakeItRainHUD } from "./make-it-rain-hud.js";
 import { PickupWorld } from "./pickup-world.js";
@@ -877,12 +878,9 @@ const interiorFade = document.createElement("div");
 interiorFade.style.cssText =
   "position:fixed;inset:0;background:#0b0e16;opacity:0;pointer-events:none;transition:opacity 200ms ease;z-index:60";
 document.body.appendChild(interiorFade);
-function fadeInterior(midpoint) {
-  interiorFade.style.opacity = "1";
-  setTimeout(() => {
-    midpoint();
-    interiorFade.style.opacity = "0";
-  }, 210);
+const interiorTransition = createInteriorTransition({ overlay: interiorFade });
+function isCrossingDoor() {
+  return Boolean(interiorTransition.pending || pendingInteriorDoor || pendingInteriorExit);
 }
 function setOutdoorVisible(visible) {
   island.group.visible = visible;
@@ -914,7 +912,7 @@ function enterInteriorLocal(msg) {
   player.setReloadProgress(0);
   updateWeaponHud();
   pendingInteriorDoor = null;
-  fadeInterior(() => {
+  interiorTransition.run("enter", () => {
     if (interiorState !== visit) return;
     setOutdoorVisible(false);
     const door = interiorDoors.find(d => d.doorId === msg.doorId);
@@ -947,18 +945,22 @@ function exitInteriorLocal(msg) {
   interiorState = null;
   applyHudSettings();
   pendingInteriorExit = false;
-  fadeInterior(() => {
-    interiorWorld.hide();
-    player.interiorMode = false;
-    player.setHolstered(false);
-    setOutdoorVisible(true);
-    player.setPosition(msg.x, msg.z, msg.heading, msg.elevY);
-    renderer.interiorCamera = false;
+  interiorTransition.run("exit", pose => {
+    restoreExteriorScene();
+    player.setPosition(pose.x, pose.z, pose.heading, pose.elevY);
     renderer.target.set(player.x, player.y + 0.6, player.z);
     renderer.desiredTarget.copy(renderer.target);
     updateControlsHud();
-  });
+  }, msg);
 }
+function restoreExteriorScene() {
+  interiorWorld.hide();
+  player.interiorMode = false;
+  player.setHolstered(false);
+  setOutdoorVisible(true);
+  renderer.interiorCamera = false;
+}
+
 function nearestDoor() {
   if (player.isInVehicle || player.isSwimming || interiorState) return null;
   let best = null;
@@ -993,6 +995,7 @@ function interiorPrompt() {
 }
 
 function toggleInteriorInteraction(preferCloserVehicle = false) {
+  if (isCrossingDoor()) return true;
   if (sfxDialogueAdvance()) return true;
   if (interiorState) {
     const prompt = interiorPrompt();
@@ -1663,7 +1666,7 @@ const net = new NetClient({
       profileMoney = msg.money;
       updateProfilePanel();
     }
-    if (msg.inside && !interiorState) enterInteriorLocal(msg);
+    if (msg.inside && msg.visitId !== interiorState?.visitId) enterInteriorLocal(msg);
     else if (!msg.inside && interiorState) exitInteriorLocal(msg);
     else {
       pendingInteriorDoor = null;
@@ -1743,7 +1746,7 @@ const net = new NetClient({
   },
   onInteriorResult(msg) {
     if (!interiorState || msg.visitId !== interiorState.visitId) return;
-    pendingInteriorExit = false;
+    if (msg.action === "exit") pendingInteriorExit = false;
     if (msg.position) {
       net.beginVisit(msg.visitId);
       player.setPosition(msg.position.x,msg.position.z,msg.position.heading);
@@ -1836,14 +1839,15 @@ const net = new NetClient({
     updateWeaponHud();
     if (inLocalStoryPlaytest) playtestJoinRetries = 0;
     else rememberDevRegion(authUser?.id, msg.regionId);
-    if (interiorState) {
+    const returningFromInterior = Boolean(interiorState || interiorTransition.pending || player.interiorMode || renderer.interiorCamera);
+    interiorTransition.cancel();
+    if (returningFromInterior) {
       interiorState = null;
       applyHudSettings();
-      interiorWorld.hide();
-      player.interiorMode = false;
-      player.setHolstered(false);
-      setOutdoorVisible(true);
-      renderer.interiorCamera = false;
+      npcChat.hide();
+      rainHud.hide();
+      npcUi.hideDialogue();
+      restoreExteriorScene();
     }
     pendingInteriorDoor = null;
     pendingInteriorExit = false;
@@ -1884,10 +1888,10 @@ const net = new NetClient({
       expectedVehicleMode = null;
       player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
       updateControlsHud();
-      if (!initialWelcomeDone) {
+      if (!initialWelcomeDone || returningFromInterior) {
         initialWelcomeDone = true;
-        renderer.target.set(player.x, 0.6, player.z);
-        renderer.desiredTarget.set(player.x, 0.6, player.z);
+        renderer.target.set(player.x, (returningFromInterior ? player.y : 0) + 0.6, player.z);
+        renderer.desiredTarget.copy(renderer.target);
       }
     }
     if (firstWelcome) markSpawnSettled("server");
@@ -1903,9 +1907,13 @@ const net = new NetClient({
     const receivedAt = performance.now();
     // Private interior: street snapshots must not reconcile the local room.
     if (interiorState || pendingInteriorDoor) return;
+    const justExited = interiorTransition.phase === "exit";
+    // Consume the street/vehicle updates so parked cars do not lose their one
+    // hot frame, but apply the newest exterior pose only at the scene handoff.
+    if (justExited) interiorTransition.rememberStreetPose(msg.self);
     if (msg.police) {
       if (msg.police.sidearmDrops) pickupWorld.syncPoliceDrops(msg.police.sidearmDrops);
-      if (waitingForSpawn && !msg.police.respawning) {
+      if (!justExited && waitingForSpawn && !msg.police.respawning) {
         player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
       }
       waitingForSpawn = !!msg.police.respawning;
@@ -1926,7 +1934,7 @@ const net = new NetClient({
         pendingVehicleActionUntil = 0;
         expectedVehicleMode = null;
         pointerAim.fireHeld = false;
-        player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
+        if (!justExited) player.setPosition(msg.self.x, msg.self.z, msg.self.heading);
         sfxHornStop();
         sfxEngineStop();
         updateControlsHud();
@@ -1959,7 +1967,7 @@ const net = new NetClient({
     const tracked = measureMovement ? player.vehicle ?? player : null;
     const oldX = tracked?.x;
     const oldZ = tracked?.z;
-    if (msg.self) {
+    if (msg.self && !justExited) {
       const inGrace = performance.now() < pendingVehicleActionUntil;
       if (
         inGrace &&
@@ -3915,6 +3923,7 @@ function fireTankCannon() {
 }
 
 function attemptFire() {
+  if (isCrossingDoor()) return false;
   if (captureUntil) return;
   if (characterMenu.open || characterMenu.waitingForTap) return false;
   if (interiorState) return false; // holstered indoors
@@ -4088,7 +4097,7 @@ window.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerdown", (e) => {
   if (captureCharacterTap(e)) return;
-  if (interiorState || isTouchDevice || e.pointerType === "touch" || e.button !== 0) return;
+  if (interiorState || isCrossingDoor() || isTouchDevice || e.pointerType === "touch" || e.button !== 0) return;
   pointerAim.clientX = e.clientX;
   pointerAim.clientY = e.clientY;
   pointerAim.hasPointer = true;
@@ -4250,6 +4259,7 @@ if (isTouchDevice) {
   mobileAimZone.addEventListener("lostpointercapture", endAim);
 
   mobileActionButton.addEventListener("click", () => {
+    if (isCrossingDoor()) return;
     if (characterMenu.open) {characterMenu.confirm();return;}
     if (paintGarage?.active) return;
     if (worldSpeech.advance() || isStreetTalkPending() || companionUi.contextual() || toggleInteriorInteraction(true)) return;
@@ -4432,7 +4442,7 @@ window.addEventListener("keydown", e => routeMenuKey(e, menuLayers, closePassive
 
 window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!isPlainGameKey(e) || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
+  if (!isPlainGameKey(e) || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
 
   const k = e.key.toLowerCase();
   if (islandMap.open && k !== "m") return;
@@ -4817,6 +4827,7 @@ function tick(now) {
     fpsLastUpdatedAt = now;
   }
 
+  const crossingDoor = isCrossingDoor();
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const run = missionState?.run;
   paintGarage?.update({
@@ -4843,7 +4854,7 @@ function tick(now) {
     ? { ...baseInput, turret: activeVehicle.targetTurretHeading }
     : baseInput;
 
-  if (!interiorState) net.recordInput(activeInput, renderer.azimuth, movementDt);
+  if (!interiorState && !crossingDoor) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -4962,10 +4973,10 @@ function tick(now) {
 
   const allVehicles = getAllEnterableVehicles();
   const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open) ? {} : footControls;
-  if (interiorState?.cast && !pendingInteriorExit) {
+  if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
-  const playerState = player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
+  const playerState = crossingDoor ? null : player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
     azimuth: renderer.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
     vehicles: interiorState ? [] : worldVehicles.list,
@@ -4974,7 +4985,7 @@ function tick(now) {
   const districtPosition = player.isInVehicle && player.vehicle ? player.vehicle : player;
   updateDistrictHud(districtPosition.x, districtPosition.z, now);
 
-  if (!interiorState) {
+  if (!interiorState && !crossingDoor) {
     doorMarkers.update(player,55,now);
     pickupWorld.update(dt, player, (pickup) => net.sendPickupClaim(pickup.id), {
       canClaim: !player.isInVehicle && !player.isSwimming,
@@ -5009,7 +5020,7 @@ function tick(now) {
   if (interactPrompt) {
     const prompt = interiorPrompt();
     const near = prompt ? null : nearestDoor();
-    const nearby = playerState.nearbyVehicle;
+    const nearby = playerState?.nearbyVehicle;
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
@@ -5020,7 +5031,9 @@ function tick(now) {
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
     let sideNpcId = null;
-    if (worldSpeech.talking) {
+    if (crossingDoor) {
+      // Do not display a prompt from one scene over the other scene's fade.
+    } else if (worldSpeech.talking) {
       mobileLabel = worldSpeech.hasNext ? "NEXT" : "CLOSE";
     } else if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
@@ -5296,7 +5309,7 @@ function tick(now) {
     if (lastDrawAt && now - lastDrawAt > (graphicsQuality.target === 30 ? 1600 / 30 : 1000 / 30)) longFrameCount++;
     lastDrawAt = now;
     const navDestination = mapWaypoint ?? getEffectiveMissionObjective() ?? companionUi.destination;
-    const showRoute = !interiorState && !islandMap.open && settingsOverlay.hidden && navDestination &&
+    const showRoute = !interiorState && !crossingDoor && !islandMap.open && settingsOverlay.hidden && navDestination &&
       !cinematic && !document.body.classList.contains("game-ui-hidden");
     const navRoute = showRoute
       ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
@@ -5335,7 +5348,7 @@ function tick(now) {
     }
     fpsFrameCount++;
   }
-  if (!skipDraw && spawnSettledAt && !renderedAfterSpawn) {
+  if (!skipDraw && spawnSettledAt && !renderedAfterSpawn && !interiorTransition.pending) {
     renderedAfterSpawn = true;
     performance.mark("tv:first-drawn-frame-after-spawn");
     tryResolveGameReady();
