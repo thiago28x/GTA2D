@@ -295,3 +295,16 @@ Two focused deterministic fixtures compare 25,376 ordered queries over all ten a
 | Mangrove Bay | .160 / .157ms | 16.13 / 15.88ms |
 
 Initial uncontrolled fixed-order 3-round whole rebuild was slower/noisier (VP1 221.05 / 227.29ms, Rust 1019.06 / 1095.33ms, Mangrove 16.13 / 11.96ms). Controlled timing and independent exact candidate pass support a real CPU saving on the large maps; complete runtime startup, GPU/FPS remain unmeasured. No browser. Default enabled with benchmark-only option to reproduce original linear path.
+
+## Phase 25 — exact road drape sample memo only for expensive base-zone terrain (fixed)
+
+Road strips contain duplicate world XZ samples on multiple box faces. For the synchronous road drape, memoize the exact height/lift per mesh by numeric XZ pair (signed-zero keys distinguished; NaN retains original propagation). Clear before each mesh and discard after the build; retain only empty per-mesh scratch buckets within a call. Preserve original vertex order, world/inverse transform math, normals recomputation and bounds, not quantizing coordinates or simplifying triangles. Other building/pad/editor drape callers unchanged. Enable for road builds with authored elevation/flatten base zones only, where the repeated height query is expensive; sparse-only VP1 retains the faster prior path, and ungraded maps bypass drape entirely.
+
+Two focused real-Three fixtures compare exact geometry/index/normal bytes and bounding box/sphere with rotated/scaled child meshes, mutable repeated drapes, signed-zero and synthetic NaN lift behavior (564→218 sample calls). Actual procedural road/pole meshes and collider state compared byte-identically throughout five alternating controlled A/B rebuild rounds, GC outside timing. `node --expose-gc scripts/benchmark-road-drape-memo.mjs` forces both paths for comparison:
+| Map | Height sample calls old / memo | Whole road rebuild old / memo median |
+| --- | ---: | ---: |
+| VP1 (not enabled) | 268,752 / 65,702 | 171.03 / 174.16ms |
+| Rust Harbor (enabled) | 834,472 / 206,232 | 1032.70 / 705.33ms |
+| Mangrove Bay (no drape) | 0 / 0 | 16.50 / 15.24ms |
+
+Rust's measured CPU reduction is ~31.7% of this isolated full road rebuild, not game FPS or complete startup. The base-zone conditional avoids the slight VP1 overhead. No browser or GPU test.

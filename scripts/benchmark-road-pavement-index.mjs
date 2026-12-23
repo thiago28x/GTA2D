@@ -94,8 +94,8 @@ for(const name of ["vice-key-1","rust-harbor-3","mangrove-bay-2"]){
   const raw=JSON.parse(fs.readFileSync(new URL("../data/island-maps/"+name+".json",import.meta.url),"utf8"));
   const mapA=normalizeIslandMap(raw),mapB=structuredClone(mapA);
   const candidates=measureCandidatePasses(mapA);
-  seed=77317;const a=buildIslandTerrain(mapA,null,{indexPavement:false});
-  seed=77317;const b=buildIslandTerrain(mapB,null,{indexPavement:true});
+  seed=77317;const a=buildIslandTerrain(mapA,null,{indexPavement:false,reuseDrapeSamples:false});
+  seed=77317;const b=buildIslandTerrain(mapB,null,{indexPavement:true,reuseDrapeSamples:false});
   compare(a.roadGroup,b.roadGroup);compare(a.poleGroup,b.poleGroup);
   const old=[],fast=[];let result;
   for(let i=0;i<5;i++){

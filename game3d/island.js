@@ -465,7 +465,7 @@ function addBridgeJoint(group, joint, mats) {
  * Builds the complete road network + crosswalks + road-side utility poles from map.roads.paths
  * (or auto-seeded legacy roads).
  */
-export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints, {indexPavement=true}={}) {
+export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints, {indexPavement=true,reuseDrapeSamples,drapeHeightAt=landHeight}={}) {
   footprints?.clear();
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
@@ -529,7 +529,10 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     for (const o of furnishings) o.removeFromParent();
     // A few centimetres of render clearance keeps the faceted land from
     // showing through the asphalt/sidewalk where their triangle seams differ.
-    drapeMeshes(roadGroup, map, 0, 0.035);
+    // Base-zone terrain has expensive repeated elevation/shore sampling.
+    // Sparse-only VP1 is already cheap and the extra memo costs CPU there.
+    const reuse = reuseDrapeSamples ?? Boolean(map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length);
+    drapeMeshes(roadGroup, map, 0, 0.035, {reuseHeightSamples:reuse,heightAt:drapeHeightAt});
     for (const o of furnishings) {
       o.position.y += landHeight(o.position.x,o.position.z,map);
       roadGroup.add(o);
@@ -759,7 +762,7 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
 export function buildIslandTerrain(map = null, roadFootprints = null, {
-  editorTerrainChunks = false, gameplayTerrainChunks = false, indexPavement = true,
+  editorTerrainChunks = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight,
 } = {}) {
   // This map has been finalized before gameplay boot. Register before the
   // expensive cap tessellation and road build, not after it. The editor
@@ -1169,7 +1172,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   // =========================================================
   const poleColliders = [];
   const cullables = [];
-  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement});
+  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt});
   let { roadGroup, poleGroup } = roadLayers;
   root.add(roadGroup);
   root.add(poleGroup);
@@ -1183,7 +1186,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
         cullables.splice(i, 1);
       }
     }
-    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement});
+    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt});
     ({ roadGroup, poleGroup } = roadLayers);
     root.add(roadGroup);
     root.add(poleGroup);
