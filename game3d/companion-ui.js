@@ -9,6 +9,10 @@ const COPY={
   party_waiting:["Waiting","Esperando","Esperando","In attesa"],
   party_talk:["Talk","Conversar","Hablar","Parla"],
   party_activity:["Invite to an activity","Convidar pra uma atividade","Invitar a una actividad","Invita a un’attività"],
+  party_funny:["Funny","Engraçado","Gracioso","Divertente"],
+  party_joke:["Tell a joke","Contar uma piada","Contar un chiste","Racconta una barzelletta"],
+  party_romantic:["Romantic","Romântico","Romántico","Romantico"],
+  party_flirt:["Give a compliment","Fazer um elogio","Hacer un cumplido","Fai un complimento"],
   party_wait:["Ask to wait","Pedir pra esperar","Pedir que espere","Chiedi di aspettare"],
   party_follow:["Ask to follow","Pedir pra seguir","Pedir que te siga","Chiedi di seguirti"],
   party_leave:["Leave party","Encerrar companhia","Dejar el grupo","Lascia il gruppo"],
@@ -107,7 +111,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
   const seen=new Set();
   const partyHud=createPartyHud(document.getElementById("partyHud"),{
     label:companionText,choiceLabel:key=>companionText("party_"+key),getPortrait,
-    onAction:(_member,sub,value)=>action(sub==="party_activity"?"party_date":sub,value),
+    onAction:(member,sub,value)=>partyAction(member.id,sub,value),
   });
   const context=()=>getContext();
   const close=()=>{dismissed=state?.stage;signature="";update();};
@@ -146,6 +150,12 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     const ok=send(sub, state?.npcId ?? candidate?.wireId, {value,sessionId:state?.id,visitId:c.interior?.visitId});
     if(ok){lastAction=sub;requestedUntil=performance.now()+220;}
     return ok;
+  }
+  function partyAction(id,sub,value) {
+    const member=members.find(item=>item.id===id);
+    const allowed=member?.actions?.find(item=>item.id===sub);
+    if(!allowed || (allowed.choices && !allowed.choices.includes(value)))return false;
+    return action(sub==="party_activity"?"party_date":sub,value);
   }
   function update(){
     const c=context();
@@ -247,6 +257,8 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     confirmChoice,cycleChoice,
     contextualTalk(){return members.length>0 && action("party_talk");},
     get hasParty(){return members.length>0;},
+    get activeMember(){return members.find(member=>member.memberType==="npc")??null;},
+    partyAction,
     get partyMenuOpen(){return partyHud.opened;},
     get destination(){return state?.target ?? null;},
     get spot(){return state?.spot ?? null;},

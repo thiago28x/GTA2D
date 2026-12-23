@@ -57,14 +57,20 @@ export function createRoomCompanions(room) {
     const riding = s.stage === "riding";
     const quiet = s.stage === "waiting" || s.stage === "meetup";
     const activities = Object.keys(COMPANION_VENUES).filter(key=>venue(key));
-    const actions = [{id:"party_talk"}, {id:"party_activity", choices:activities}];
+    const actions = [{id:"party_talk"}];
+    if (activities.length && ["following","waiting","riding","meetup"].includes(s.stage))
+      actions.push({id:"party_activity", choices:activities});
+    const bodyInteraction=!["riding","boarding","alighting"].includes(s.stage) &&
+      !s.npc.dead && (!s.npc.companionHidden || Boolean(s.actor));
+    if (bodyInteraction)
+      actions.push({id:"party_joke"},{id:"party_flirt"});
     if (s.stage === "following" || s.stage === "waiting") {
       actions.push({id:quiet ? "party_follow" : "party_wait"});
     }
     if (riding && !s.venue) actions.push({id:"drop"});
     actions.push({id:"party_leave"});
     return [{ id:s.profile.id, memberType:"npc", name:s.profile.name, presetId:s.profile.presetId,
-      npcId:s.npc.id, status:riding ? "riding" : quiet ? "waiting" : "following", actions }];
+      npcId:s.npc.id, status:riding ? "riding" : quiet ? "waiting" : "following", bodyInteraction, actions }];
   }
   function emit(player, profile, payload = {}, cue = null) {
     const lineId = cue && pickCompanionLine(profile.id,cue,player.companionLineBags ??= new Map());
@@ -388,13 +394,21 @@ export function createRoomCompanions(room) {
       if(s.stage==="riding") return attemptDrop(player,s,true);
       return release(player,s,{reason:"left"});
     }
-    if(msg.sub==="party_talk"){
+    if(msg.sub==="party_talk" || msg.sub==="party_joke" || msg.sub==="party_flirt"){
       if(now<(s.talkAt??0)) return;
-      const near=player.interior ? s.actor && distance(s.actor,player.interior.position)<=4
-        : s.car || !s.npc.companionHidden && distance(player,s.npc)<=6;
+      const flavor=msg.sub!=="party_talk";
+      if(flavor && (s.car || s.npc.dead || player.pendingRespawn || player.storyFreeze ||
+        player.mode!==PLAYER_MODE.ON_FOOT || player.missions?.runner?.run?.status==="active")) return;
+      const near=player.interior ? s.actor && s.visitId===player.interior.visitId &&
+        (!flavor || msg.visitId===s.visitId) && distance(s.actor,player.interior.position)<=4
+        : (flavor ? !s.npc.companionHidden && distance(player,s.npc)<=4
+          : s.car || !s.npc.companionHidden && distance(player,s.npc)<=6);
       if(!near)return present(player,s,null,"too_far");
-      s.talkAt=now+1400;
-      return present(player,s,"party_chat");
+      s.talkAt=now+(flavor?2200:1400);
+      const cue=msg.sub==="party_joke"?"party_joke":msg.sub==="party_flirt"
+        ? ((getRelationship(player,s.profile)?.affection??0)>=12?"party_flirt":"party_flirt_shy") : "party_chat";
+      // Authored banter only: no relationship writes, items, or romance state.
+      return present(player,s,cue);
     }
     if((msg.sub==="party_wait" || msg.sub==="party_follow") && ["following","waiting"].includes(s.stage)){
       const following=msg.sub==="party_follow";

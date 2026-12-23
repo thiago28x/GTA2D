@@ -45,6 +45,7 @@ import { MissionHUD } from "./mission-ui.js";
 import { soloPropertyClient } from "../shared/session-housing.js";
 import { propertyClient } from "./property-market.js";
 import { createDocksidePhone } from "./dockside-phone.js";
+import { createCharacterInteraction } from "./character-interaction.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
 import { updateNamedNpcRoutines } from "./named-npc-routine.js";
 import { atFoam, foamLocations, FOAM_PRICE } from "../shared/sudden-foam.js";
@@ -1228,7 +1229,7 @@ const companionUi = createCompanionUi({
     if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
-    const isWarm=["warm","finish_diner","finish_bar","first_ride","diner_date","bar_date","dance"].includes(msg.cue);
+    const isWarm=["warm","finish_diner","finish_bar","first_ride","diner_date","bar_date","dance","party_joke","party_flirt"].includes(msg.cue);
     const isDry=["awkward","bump","decline","unsafe"].includes(msg.cue);
     let stop;
     if(npcChat.showLine({id:"town_"+msg.npcId,presetId:msg.presetId,name:msg.name},text,4300,false,()=>stop?.()) && canPlayNpcVoice()){
@@ -4329,6 +4330,7 @@ function fireTankCannon() {
 
 function attemptFire() {
   if (captureUntil) return;
+  if (characterMenu.open || characterMenu.waitingForTap) return false;
   if (interiorState) return false; // holstered indoors
   if (!settingsOverlay.hidden || weaponWheel.isOpen || paintGarage?.active) return false;
   if (renderer.mode === "overview" || player.isSwimming) return false;
@@ -4450,8 +4452,48 @@ function attemptFire() {
   return true;
 }
 
+const characterMenu=createCharacterInteraction({
+  canvas,camera:()=>renderer.camera,label:companionText,choiceLabel:key=>companionText("party_"+key),
+  getTarget(){
+    if (!net.isOnline || player.isInVehicle || player.isEnteringVehicle || player.isSwimming || player.eject ||
+      waitingForSpawn || renderer.mode==="overview" || document.hidden)return null;
+    const member=companionUi.activeMember;
+    if(!member)return null;
+    const blocked=member.bodyInteraction===false || !settingsOverlay.hidden || islandMap.open ||
+      missionBlocksSocialMessages() || wakeIntro?.playing || travisCinematics?.playing || missionState?.travisScene ||
+      npcUi.dialogueOpen || worldSpeech.talking || isStreetTalkPending() ||
+      paintGarage?.active || garageUI.isOpen() || weaponWheel.isOpen || shopMenu.open || standMenu.open ||
+      docksidePhone.isOpen || pendingInteriorDoor || pendingInteriorExit ||
+      document.body.classList.contains("game-ui-hidden") || isEditingMenuField(document.activeElement);
+    if(interiorState){
+      const entry=interiorWorld.people?.actors.find(e=>e.actor.companion && e.actor.npcId===member.id);
+      return entry ? {member,root:entry.built.group,origin:player,seated:Boolean(entry.actor.seat),touch:isTouchDevice,blocked} : null;
+    }
+    const entry=npcRenderer.entries.get("town_"+member.npcId);
+    return entry && !entry.fall && !entry.seated && member.status!=="riding"
+      ? {member,root:entry.built.group,origin:player,touch:isTouchDevice,blocked} : null;
+  },
+  getOccluders:()=>interiorState ? [interiorWorld.group,player.group]
+    : [world.group,worldVehicles.group,npcRenderer.group,remotePlayers.group,player.group],
+  onAction:(id,action,value)=>companionUi.partyAction(id,action,value),
+  onOpen:()=>{pointerAim.fireHeld=false;companionUi.closePartyMenu();},
+});
+function captureCharacterTap(e){
+  if(!characterMenu.pointerDown(e))return false;
+  pointerAim.fireHeld=false;
+  e.preventDefault();e.stopImmediatePropagation();
+  return true;
+}
+window.addEventListener("pointerup",event=>{
+  if(!characterMenu.pointerUp(event))return;
+  pointerAim.fireHeld=false;
+  event.preventDefault();event.stopImmediatePropagation();
+},true);
+window.addEventListener("pointercancel",event=>characterMenu.cancelPointer(event));
+window.addEventListener("blur",()=>{characterMenu.cancelPointer();characterMenu.close(false);});
+
 window.addEventListener("pointermove", (e) => {
-  if (isTouchDevice || e.pointerType === "touch") return;
+  if (isTouchDevice || e.pointerType === "touch" || characterMenu.open || characterMenu.waitingForTap) return;
   pointerAim.clientX = e.clientX;
   pointerAim.clientY = e.clientY;
   pointerAim.hasPointer = true;
@@ -4459,6 +4501,7 @@ window.addEventListener("pointermove", (e) => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
+  if (captureCharacterTap(e)) return;
   if (interiorState || isTouchDevice || e.pointerType === "touch" || e.button !== 0) return;
   pointerAim.clientX = e.clientX;
   pointerAim.clientY = e.clientY;
@@ -4569,6 +4612,7 @@ if (isTouchDevice) {
   }
 
   bindMobileHold(mobileFireButton, () => {
+    if (characterMenu.open || characterMenu.waitingForTap) return;
     if (interiorState || (player.isInVehicle && !player.canDriveBy() && player.vehicle?.carId !== "tank")) return;
     const move = getCameraRelativeMoveDir(input, renderer.azimuth);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
@@ -4589,6 +4633,7 @@ if (isTouchDevice) {
 
   mobileAimZone.addEventListener("pointerdown", (event) => {
     if (!settingsOverlay.hidden || activeAimPointer !== null) return;
+    if (captureCharacterTap(event)) return;
     event.preventDefault();
     activeAimPointer = event.pointerId;
     renderer.isOrbiting = true;
@@ -4619,6 +4664,7 @@ if (isTouchDevice) {
   mobileAimZone.addEventListener("lostpointercapture", endAim);
 
   mobileActionButton.addEventListener("click", () => {
+    if (characterMenu.open) {characterMenu.confirm();return;}
     if (paintGarage?.active) return;
     if (worldSpeech.advance() || isStreetTalkPending() || companionUi.contextual() || toggleInteriorInteraction(true)) return;
     if (!player.isInVehicle && openNearestShop()) return;
@@ -4776,6 +4822,7 @@ const menuLayers = [
     if (!sfxDialogueAdvance()) { sfxUiClick("back"); npcUi.hideDialogue(); }
   } },
   { open: () => companionUi.partyMenuOpen, close: companionUi.closePartyMenu, confirm: companionUi.confirmPartyMenu, cycle: companionUi.cyclePartyMenu },
+  { open: () => characterMenu.open, close: () => characterMenu.close(), confirm: characterMenu.confirm, cycle: characterMenu.cycle },
   { open: () => worldSpeech.talking || (isStreetTalkPending() && !pendingStreetTalk.cancelled),
     close: closeStreetTalk, confirm: () => {
       if (worldSpeech.advance() && !worldSpeech.talking) sfxUiClick("back");
@@ -5731,6 +5778,7 @@ function tick(now) {
   const equipped = WEAPONS_BY_ID[loadout.selected];
   const canFireNow =
     !captureUntil && !interiorState && !weaponWheel.isOpen && settingsOverlay.hidden &&
+    !characterMenu.open && !characterMenu.waitingForTap &&
     !paintGarage?.active && renderer.mode !== "overview" && !player.isSwimming &&
     (!player.isInVehicle || player.canDriveBy() || inTank());
 
@@ -5917,6 +5965,8 @@ function tick(now) {
   }
   if (!skipDraw) {
     updateNameTags(renderer.camera, player);
+    if (characterMenu.open && companionUi.partyMenuOpen) characterMenu.close(false);
+    characterMenu.update(now);
     worldSpeech.update(renderer.camera,player,{
       enabled:!interiorState && !pendingInteriorDoor && settingsOverlay.hidden && !islandMap.open &&
         renderer.mode !== "overview" && !cinematic && !paintGarage?.active && !shopMenu.open && !standMenu.open,

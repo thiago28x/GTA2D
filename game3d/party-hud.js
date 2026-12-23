@@ -1,13 +1,15 @@
 import { portraitElement } from "./npc-ui.js";
+import { createInteractionTree, partyInteractionTree } from "./interaction-tree.js";
 
 // Generic party display: the caller supplies member records and valid actions.
 // The initial server source is an NPC companion; player/crew cards can use
 // the same id, name, status, portrait and action contract later.
 export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
-  let members=[], selected=null, showChoices=false, signature="", visible=true;
+  let members=[], selected=null, signature="", visible=true;
+  const tree=createInteractionTree();
   const portraits=new Map();
   root.addEventListener("pointerdown",event=>event.stopPropagation());
-  function close() { if(selected===null)return; selected=null;showChoices=false;render(); }
+  function close() { if(selected===null)return; selected=null;tree.reset();render(); }
   function button(text,click,className="") {
     const el=document.createElement("button");
     el.type="button";
@@ -19,14 +21,16 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
   function render(){
     root.hidden=!visible || !members.length;
     if(root.hidden)return;
-    const key=JSON.stringify([members,selected,showChoices,label("party_following")]);
+    const current=members.find(member=>member.id===selected);
+    tree.set(partyInteractionTree(current?.actions,label,choiceLabel));
+    const key=JSON.stringify([members,selected,tree.depth,tree.choices(),label("party_following")]);
     if(key===signature)return;
     signature=key;
     root.replaceChildren();
     for(const member of members){
       const card=button(null,()=>{
         if(selected===member.id){close();return;}
-        selected=member.id;showChoices=false;render();
+        selected=member.id;tree.reset();render();
         root.querySelector(".party-hud-menu button")?.focus();
       },"party-hud-member");
       const status=label("party_"+member.status);
@@ -50,20 +54,15 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
       const menu=document.createElement("div");
       menu.className="party-hud-menu";
       menu.setAttribute("aria-label",member.name);
-      const choiceAction=member.actions?.find(a=>a.choices?.length);
-      if(showChoices && choiceAction){
-        for(const option of choiceAction.choices){
-          menu.append(button(choiceLabel(option),()=>{onAction(member,choiceAction.id,option);close();}));
-        }
-        menu.append(button(label("party_back"),()=>{showChoices=false;render();}));
-      }else{
-        for(const action of member.actions??[]){
-          menu.append(button(label(action.id),()=>{
-            if(action.choices?.length){showChoices=true;render();root.querySelector(".party-hud-menu button")?.focus();}
-            else {onAction(member,action.id);close();}
-          }));
-        }
+      const focusFirst=()=>root.querySelector(".party-hud-menu button")?.focus({preventScroll:true});
+      for(const choice of tree.choices()) {
+        menu.append(button(choice.label,()=>{
+          const next=tree.select(choice.id);
+          if(next?.branch){render();focusFirst();}
+          else if(next && onAction(member,next.action,next.value))close();
+        }));
       }
+      if(tree.depth)menu.append(button(label("party_back"),()=>{tree.back();render();focusFirst();}));
       const keys=document.createElement("small");
       keys.className="companion-key-hint";
       keys.textContent=label("keyboard_select")+"  |  "+label("keyboard_cycle");
@@ -73,7 +72,7 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
   }
   return {update(next,enabled){
     members=next;visible=enabled;
-    if(!members.some(m=>m.id===selected) || !visible){selected=null;showChoices=false;}
+    if(!members.some(m=>m.id===selected) || !visible){selected=null;tree.reset();}
     render();
   },close,cycle(){
     const choices=Array.from(root.querySelectorAll(".party-hud-menu button:not(:disabled)"));

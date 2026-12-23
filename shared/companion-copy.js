@@ -194,6 +194,20 @@ const shared = {
     ["Tell me about your day. The unedited version.","Me conta seu dia. A versão sem cortes.","Cuéntame tu día. La versión sin cortes.","Raccontami la tua giornata. La versione senza tagli."],
     ["I'm glad we ran into each other.","Que bom que a gente se esbarrou.","Me alegra que nos hayamos encontrado.","Sono contenta che ci siamo incontrati."],
   ],
+  party_joke: [
+    ["Okay, that actually got me.","Tá, essa me pegou.","Vale, esa sí me hizo reír.","Ok, questa mi ha fatto ridere."],
+    ["That joke was a crime. Tell it again.","Essa piada foi um crime. Conta de novo.","Ese chiste fue un delito. Cuéntalo otra vez.","Quella battuta era un reato. Raccontala di nuovo."],
+    ["I refuse to laugh twice at that. Probably.","Me recuso a rir disso duas vezes. Talvez.","Me niego a reírme dos veces de eso. Tal vez.","Mi rifiuto di ridere due volte. Forse."],
+  ],
+  party_flirt: [
+    ["Keep looking at me like that and I might blush.","Se você continuar me olhando assim, vou corar.","Si sigues mirándome así, me voy a sonrojar.","Se continui a guardarmi così, arrossisco."],
+    ["You look pretty good yourself.","Você também tá um charme.","Tú también te ves muy bien.","Anche tu stai proprio bene."],
+    ["Oh, so you do notice. Good.","Ah, então você repara. Gostei.","Ah, sí que te fijas. Bien.","Ah, quindi te ne accorgi. Bene."],
+  ],
+  party_flirt_shy: [
+    ["That’s sweet. Let’s take it slow.","Que fofo. Vamos com calma.","Qué dulce. Vayamos despacio.","Che carino. Andiamoci piano."],
+    ["Thanks. I’m still getting to know you.","Valeu. Ainda tô te conhecendo.","Gracias. Todavía te estoy conociendo.","Grazie. Ti sto ancora conoscendo."],
+  ],
   party_follow: [
     ["Lead the way.","Vai na frente.","Tú guía.","Fai strada."],
     ["Okay, I'm coming.","Tá bom, tô indo.","Vale, ya voy.","Va bene, arrivo."],
