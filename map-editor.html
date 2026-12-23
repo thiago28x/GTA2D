@@ -1390,6 +1390,7 @@ import { createVehicleRoster } from "./game3d/editor-vehicle-roster.js";
 import { EditorFlowWarnings } from "./game3d/editor-flow-warnings.js";
 import { EditorMotionPreview } from "./game3d/editor-motion-preview.js";
 import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
+import { EditorRoadPlotOverlay } from "./game3d/editor-road-plot-overlay.js";
 import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
@@ -1433,7 +1434,7 @@ import {
   ZONE_TYPES, ZONE_BY_ID, emptyZones, normalizeZones, zoneAt, paintZoneCells, zoneCellCount, protectedCellCount,
 } from "./shared/island-zones.js";
 import { zoneLabelAnchors, EditorZoneOverlay } from "./game3d/editor-zone-overlay.js";
-import { computeRoadPlots, plotCorners, computeDrivewayExtension } from "./game3d/road-plots.js";
+import { computeRoadPlots, computeDrivewayExtension } from "./game3d/road-plots.js";
 import { getVehicleSpec, pickWeightedVehicle, VEHICLE_SPECS } from "./shared/vehicle-catalog.js";
 import {
   getEffectiveParkingSpots,
@@ -1714,6 +1715,7 @@ function drawWithGraphics(options, selected, draw) {
     if (!options.traffic) hide(traffic.renderer.group);
     if (!options.pedestrians) { hide(pedPreview.lines); hide(pedPreview.dots); }
     if (!options.flow) hide(traffic.flow);
+    if (!options.roadPlots) hide(roadPlotOverlay);
     return draw();
   } finally {
     for (const obj of hidden) obj.visible = true;
@@ -1773,6 +1775,7 @@ function rebuildBaseWorld(mapConfig) {
   medianTrees = [];
   lastObjectProxyMask = null;
   parkingOverlay.clear();
+  roadLotPreview.clear();
   const normalized = normalizeIslandMap(mapConfig, activeMapId);
   baseBuildingRecipes.clear();
   for (const { id, recipe } of getViceKeyLots(normalized)) baseBuildingRecipes.set(id, recipe);
@@ -2132,6 +2135,7 @@ function resolveDefaultRecord(entryId) {
 
 function applyState(state, changes = null, { forceRebuild = false } = {}) {
   editorGrades.invalidate();
+  roadLotRevision++;
   showBuildingMenu(false);
   fenceEditor.reset();
   // History already contains normalized snapshots. Imports and map switches
@@ -2373,6 +2377,7 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   const state = serializeState();
   const revision = revisions.prepare(state, terrainStroke);
   if (!revision) return;
+  roadLotRevision++;
   editorGrades.invalidate();
   lastObjectProxyMask = null;
   view.requestShadowUpdate();
@@ -4206,6 +4211,8 @@ function generateRoadBuildings(mode, { commit = true, append = false } = {}) {
 const roadPlotOverlay = new THREE.Group();
 roadPlotOverlay.name = "RoadPlotOverlay";
 view.scene.add(roadPlotOverlay);
+const roadLotPreview = new EditorRoadPlotOverlay(roadPlotOverlay);
+let roadLotRevision = 0;
 
 const drivewayExtensionLayer = new THREE.Group();
 drivewayExtensionLayer.name = "DrivewayExtensionLayer";
@@ -4330,67 +4337,21 @@ function computeSelectedRoadPlots(road = roadEditor.getSelectedRoad()) {
   });
 }
 
-function rebuildRoadPlotOverlay() {
-  while (roadPlotOverlay.children.length) {
-    const child = roadPlotOverlay.children[0];
-    child.geometry.dispose();
-    child.material.dispose();
-    roadPlotOverlay.remove(child);
-  }
-  const road = roadEditor.getSelectedRoad();
-  const show = Boolean($("chkRoadPlotPreview")?.checked) && editorMode === "roads" && Boolean(road);
-  const summaryEl = $("roadPlotSummary");
-  if (!show || !road) {
-    roadPlotOverlay.visible = false;
-    if (summaryEl) summaryEl.hidden = true;
-    requestEditorDraw();
-    return;
-  }
-  const { plots, counts } = computeSelectedRoadPlots(road);
-  const map = { terrain: currentTerrain };
-  const fillGroups = new Map();
-  const lineGroups = new Map();
-  const push = (m, color, v) => {
-    if (!m.has(color)) m.set(color, []);
-    m.get(color).push(...v);
-  };
-  for (const plot of plots) {
-    const color = plot.status === "free"
-      ? (plot.zoneId && ZONE_BY_ID[plot.zoneId]?.color ? ZONE_BY_ID[plot.zoneId].color : "#52e58c")
-      : "#ef5b5b";
-    const corners = plotCorners(plot, 0.25).map(([cx, cz]) => [cx, landHeight(cx, cz, map) + 0.22, cz]);
-    const [a, b, c, d] = corners;
-    if (plot.status === "free") {
-      push(fillGroups, color, [...a, ...b, ...c, ...a, ...c, ...d]);
-    }
-    push(lineGroups, color, [...a, ...b, ...b, ...c, ...c, ...d, ...d, ...a]);
-  }
-  for (const [color, verts] of fillGroups) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false,
-    }));
-    mesh.renderOrder = 950;
-    roadPlotOverlay.add(mesh);
-  }
-  for (const [color, verts] of lineGroups) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
-      color, transparent: true, opacity: 0.9, depthTest: false,
-    }));
-    lines.renderOrder = 960;
-    roadPlotOverlay.add(lines);
-  }
-  roadPlotOverlay.visible = true;
-  if (summaryEl) {
-    const reasons = Object.entries(counts.byReason || {})
-      .filter(([, n]) => n > 0)
-      .map(([k, n]) => `${n} ${k}`)
-      .join(", ");
-    summaryEl.textContent = `${counts.free} empty plot(s) · ${counts.blocked} blocked${reasons ? ` (${reasons})` : ""}`;
-    summaryEl.hidden = false;
+function rebuildRoadPlotOverlay(paused = editorPerformance.preset === "fast" && Boolean(roadEditor.draggingNode)) {
+  const summary = $("roadPlotSummary");
+  const counts = roadLotPreview.sync({
+    road: roadEditor.getSelectedRoad(), map: editorHeightMap(), revision: roadLotRevision,
+    recordVersion: records.version, resolve: computeSelectedRoadPlots,
+    enabled: editorMode === "roads" && Boolean($("chkRoadPlotPreview")?.checked) && editorPerformance.checked("roadPlots"),
+    paused: paused === true,
+  });
+  if (!summary) { requestEditorDraw(); return; }
+  summary.hidden = !counts;
+  if (counts) {
+    const reasons = Object.entries(counts.byReason || {}).filter(([, count]) => count > 0)
+      .map(([name, count]) => `${count} ${name}`).join(", ");
+    const text = `${counts.free} empty plot(s) · ${counts.blocked} blocked${reasons ? ` (${reasons})` : ""}`;
+    if (summary.textContent !== text) summary.textContent = text;
   }
   requestEditorDraw();
 }
@@ -9236,6 +9197,7 @@ function frame(now, dt) {
   }
   const usePreview = Boolean(editableRoot && (options.fast && moving || !options.objectDetail));
   const qualityChanged = options !== lastPerformanceOptions || usePreview !== showingMotionPreview;
+  if (qualityChanged && editorMode === "roads") rebuildRoadPlotOverlay(!options.roadPlots);
   if (camChanged || needsRender || runTraffic || runPedestrians || qualityChanged) {
     if (now - lastDrawAt >= 240) {
       fpsFrames = 0;
