@@ -240,6 +240,17 @@
     #refresh, #create-test-user { padding: 11px 18px; border-radius: var(--radius); font-size: 14px; }
     #save-settings { margin-top: 16px; padding: 11px 26px; border-radius: var(--radius); font-size: 14.5px; }
 
+    /* ---------- header user stats ---------- */
+    #user-stats { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+    .user-stat { display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #0c2417; border: 1px solid #1d5c3a; border-radius: 12px; padding: 4px 16px 6px;
+      min-width: 92px; }
+    .user-stat b { color: #4ade80; font: 800 30px/1.15 ui-monospace, "SF Mono", Consolas, monospace;
+      font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgba(74, 222, 128, .45); }
+    .user-stat.total b { font-size: 40px; }
+    .user-stat small { color: #86efac; font: 700 11px inherit; text-transform: uppercase;
+      letter-spacing: .08em; }
+
     /* ---------- funnel chart ---------- */
     .funnel-chart-card { background: var(--inset); border: 1px solid var(--border-soft);
       border-radius: var(--radius); padding: 14px 16px 8px; margin: 14px 0; }
@@ -439,6 +450,13 @@
   <header>
     <h1>Admin<span class="dot">.</span><span class="sub">Turbo Vice</span></h1>
     <span id="online" hidden>Online: …</span>
+    <div id="user-stats" hidden>
+      <span class="user-stat total"><b id="stat-total-users">…</b><small>total users</small></span>
+      <span class="user-stat"><b id="stat-signups-1h">…</b><small>new · 1h</small></span>
+      <span class="user-stat"><b id="stat-signups-24h">…</b><small>new · 24h</small></span>
+      <span class="user-stat"><b id="stat-signups-7d">…</b><small>new · 7d</small></span>
+      <span class="user-stat"><b id="stat-activated-24h">…</b><small>activated · 24h</small></span>
+    </div>
     <span id="server-version" role="status">Server version: checking</span>
     <button id="remote-admin-logout" type="button" hidden>Sign out of admin</button>
     <nav class="top-links" id="admin-links" hidden>

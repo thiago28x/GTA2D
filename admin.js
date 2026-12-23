@@ -474,6 +474,18 @@
       document.getElementById("funnel-totals").textContent =
         funnelLine(b.totals, "Total (" + b.days + "d)");
       renderFunnelChart(b.rows || [], Number(b.days) || 30);
+      if (b.recent) {
+        var setStat = function (id, v) {
+          var n = document.getElementById(id);
+          if (n) n.textContent = "+" + Number(v || 0).toLocaleString();
+        };
+        setStat("stat-signups-1h", b.recent.signups1h);
+        setStat("stat-signups-24h", b.recent.signups24h);
+        setStat("stat-signups-7d", b.recent.signups7d);
+        setStat("stat-activated-24h", b.recent.activated24h);
+        var statsEl2 = document.getElementById("user-stats");
+        if (statsEl2) statsEl2.hidden = false;
+      }
       rowsEl2.textContent = "";
       (b.rows || []).forEach(function (r) {
         var tr = el("tr");
@@ -505,7 +517,13 @@
       window.__adminOk = true;
       rowsEl.textContent = "";
       (b.users || []).forEach(function (u) { rowsEl.appendChild(renderRow(u, b.missionPlaytest === true)); });
-      document.getElementById("total").textContent = "Total: " + (b.total != null ? b.total : (b.users || []).length);
+      var totalUsers = b.total != null ? b.total : (b.users || []).length;
+      document.getElementById("total").textContent = "Total: " + totalUsers;
+      var statsEl = document.getElementById("user-stats");
+      if (statsEl) {
+        statsEl.hidden = false;
+        document.getElementById("stat-total-users").textContent = totalUsers.toLocaleString();
+      }
     }).then(function () {
       return api("GET", "/admin/regions").then(function (regData) {
         if (!islandRowsEl) return;
