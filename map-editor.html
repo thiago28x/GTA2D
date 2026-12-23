@@ -1048,7 +1048,7 @@ import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
 import { EditorRoadPlotOverlay } from "./game3d/editor-road-plot-overlay.js";
 import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
-import { EditorMapAuthoring, EditorMapSourceChanged, editorMapAuthoringText } from "./game3d/editor-map-authoring.js";
+import { EditorMapAuthoring, EditorMapSourceChanged, chooseOrdinaryRecoveryDraft, editorMapAuthoringText } from "./game3d/editor-map-authoring.js";
 import {
   EditorCameraMemory, DEFAULT_EDITOR_CAMERA, EDITOR_CAMERA_MIN_HALF_H as CAMERA_MIN_HALF_H,
   EDITOR_CAMERA_MAX_HALF_H as CAMERA_MAX_HALF_H, editorCameraPose, applyEditorCameraPose,
@@ -2043,14 +2043,10 @@ async function loadMapForRegion(mapId) {
       const fileJson = JSON.stringify(serializeState());
       const conflictDraft = editorDrafts.readConflict(mapId);
       if (conflictDraft) mapAuthoring.requireManualSave(mapId);
-      const accepted = mapAuthoring.latestAccepted(mapId);
-      const draft = accepted ? JSON.parse(accepted) : editorDrafts.read(mapId);
+      const draft = chooseOrdinaryRecoveryDraft(fileJson, conflictDraft,
+        mapAuthoring.latestAccepted(mapId), mapAuthoring.ordinaryDraft(mapId), editorDrafts.read(mapId));
       const conflictJson = conflictDraft && JSON.stringify(conflictDraft);
-      const draftJson = draft && JSON.stringify(draft);
-      setPendingMapDrafts(
-        draftJson && draftJson !== fileJson && draftJson !== conflictJson ? draft : null,
-        conflictJson && conflictJson !== fileJson ? conflictDraft : null,
-      );
+      setPendingMapDrafts(draft, conflictJson && conflictJson !== fileJson ? conflictDraft : null);
       setDirty(false);
       return { source: "file", applied, hasDraft: Boolean(pendingDraft || pendingConflictDraft) };
     });
@@ -2157,6 +2153,7 @@ function autosave(json) {
     showMapSaveState(editorMapAuthoringText("Map file changed on disk", editorLocale), "#fca5a5");
     return;
   }
+  if (pendingConflictDraft) mapAuthoring.preserveOrdinary(activeMapId,json);
   try {
     editorDrafts.write(activeMapId, json);
     showMapSaveState($("chkAutoSave").checked && automatic ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
@@ -7214,6 +7211,7 @@ $("btnRestoreConflictDraft").addEventListener("click", () => {
   if (!pendingConflictDraft) return;
   const keepOrdinary = hasUnsavedChanges && revisions.currentJson();
   if (keepOrdinary) {
+    mapAuthoring.preserveOrdinary(activeMapId,keepOrdinary);
     try { editorDrafts.write(activeMapId,keepOrdinary); } catch {}
   }
   applyState(pendingConflictDraft);

@@ -19,6 +19,22 @@ export class EditorMapSourceChanged extends Error {
   }
 }
 
+// The latest accepted state can be the reopened conflict itself. That
+// must not hide a distinct fresh-map draft from the other recovery button.
+export function chooseOrdinaryRecoveryDraft(fileJson, conflictDraft, ...candidates) {
+  const conflictJson = conflictDraft && JSON.stringify(conflictDraft);
+  for (const candidate of candidates) {
+    let draft = candidate;
+    if (typeof draft === "string") {
+      try { draft = JSON.parse(draft); } catch { continue; }
+    }
+    if (!draft) continue;
+    const json = JSON.stringify(draft);
+    if (json !== fileJson && json !== conflictJson) return draft;
+  }
+  return null;
+}
+
 // Revisions belong to committed file loads and acknowledged writes, not
 // in-flight reads or browser drafts. EditorMapSession serializes send order.
 export class EditorMapAuthoring {
@@ -26,6 +42,7 @@ export class EditorMapAuthoring {
   #blocked = new Set();
   #manual = new Set();
   #acceptedDrafts = new Map();
+  #ordinaryDrafts = new Map();
   #unresolvedDrafts = new Set();
 
   constructor({ request = (...args) => globalThis.fetch(...args), readMap = fetchRegionMap } = {}) {
@@ -60,7 +77,12 @@ export class EditorMapAuthoring {
   finishManualSave(mapId) { this.#manual.delete(mapId); }
   noteAccepted(mapId, json) { this.#acceptedDrafts.set(mapId,json); }
   latestAccepted(mapId, fallback = null) { return this.#acceptedDrafts.get(mapId) ?? fallback; }
-  discardAccepted(mapId) { this.#acceptedDrafts.delete(mapId); }
+  preserveOrdinary(mapId, json) { this.#ordinaryDrafts.set(mapId,json); }
+  ordinaryDraft(mapId) { return this.#ordinaryDrafts.get(mapId) ?? null; }
+  discardAccepted(mapId) {
+    this.#acceptedDrafts.delete(mapId);
+    this.#ordinaryDrafts.delete(mapId);
+  }
   recoveryPending(mapId) { return this.#unresolvedDrafts.has(mapId); }
   setRecoveryPending(mapId, pending) {
     if (pending) this.#unresolvedDrafts.add(mapId);
@@ -73,6 +95,7 @@ export class EditorMapAuthoring {
   preserveConflict(mapId, requestJson, draftStore) {
     const accepted = this.latestAccepted(mapId, requestJson);
     if (!this.recoveryPending(mapId)) return draftStore.writeConflict(mapId, accepted);
+    this.preserveOrdinary(mapId,accepted);
     try { draftStore.write(mapId, accepted); return true; }
     catch { return false; } // the in-tab accepted copy remains available
   }

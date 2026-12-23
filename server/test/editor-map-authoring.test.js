@@ -175,3 +175,17 @@ test("late conflict after switching islands preserves the outgoing accepted edit
   client.preserveConflict(regionId,"Earlier payload",store);
   expect(conflicts.at(-1)).toEqual([regionId,"Recovered conflict, then edited"]);
 });
+
+test("after restoring the conflict, re-open still exposes distinct ordinary work, including blocked storage",async()=>{
+  const {chooseOrdinaryRecoveryDraft}=await import("../../game3d/editor-map-authoring.js");
+  const base=synthetic(regionId), conflict={...base,name:"conflict R1"}, ordinary={...base,name:"fresh edit R2"};
+  const client=new EditorMapAuthoring(), file=JSON.stringify(base);
+  client.preserveOrdinary(regionId,JSON.stringify(ordinary));
+  client.noteAccepted(regionId,JSON.stringify(conflict)); // accepted restore is not ordinary work
+  expect(chooseOrdinaryRecoveryDraft(file,conflict,client.latestAccepted(regionId),client.ordinaryDraft(regionId),null)).toEqual(ordinary);
+  expect(chooseOrdinaryRecoveryDraft(file,conflict,client.latestAccepted(regionId),null,ordinary)).toEqual(ordinary);
+  expect(chooseOrdinaryRecoveryDraft(file,conflict,"invalid text",file,conflict)).toBeNull();
+  expect(client.ordinaryDraft("mangrove-bay-2")).toBeNull();
+  client.discardAccepted(regionId);
+  expect(client.ordinaryDraft(regionId)).toBeNull();
+});
