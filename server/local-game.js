@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createGameServer } from "./index.js";
 import { REGIONS } from "../shared/regions.js";
@@ -21,7 +22,7 @@ if (extra.length && (!wakeUpBroke || extra.length !== 2 || extra[0] !== "--map-s
 // Read exactly once, so the server simulation and client render always use
 // the same authored map. This preview never writes to the source file.
 const readOnlyMap = extra.length ? await Bun.file(resolve(extra[1])).json()
-  : missionStudio ? (await import("../data/island-maps/vice-key-1.json", { with: { type: "json" } })).default
+  : missionStudio ? JSON.parse(readFileSync(resolve(root, "data/island-maps/vice-key-1.json"), "utf8"))
   : undefined;
 const game = await createGameServer({
   host: "127.0.0.1",
