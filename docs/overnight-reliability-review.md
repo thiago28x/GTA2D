@@ -240,3 +240,9 @@ a transform rather than changing layout width every frame.
 - The old 210 ms fade callback could restore an obsolete exterior position after reconnect or after a newer interior entry. The fade now has one current owner and WELCOME cancels it before installing the authoritative spawn. The newest street pose can replace the exit position, but street vehicle/interest updates are still consumed during the fade rather than losing the parked vehicles' first update.
 - Briefly stop world movement, interactions and cash pickups while changing layers. Miscellaneous late shop results no longer unlock a pending exit; rejected stale/already-cleared exits send the real visit state and release the lock. No dialog, cost, fade duration or eligibility changes.
 - 38 targeted checks / 498 assertions covering late replacement and WELCOME, newest exterior pose, signed-in first ride+diner, actual door state and economy, plus the realtime join tests. Browser-target compile checked; no browser/manual playtest.
+
+### 16. Fullscreen map pins keep their authored inventory
+
+- Opening the map computed its mission catalog, building-anchor lookup, shop/home/civic pins and property matches on every overlay frame. The new `island-map-pins.js` builds static pins lazily once, then updates only the live NPC positions/player and the property/garage records when ownership changes. Order, labels and exact pin positions are unchanged.
+- On real authored maps with exactly equal pin data, 1,200 warm catalog calls (median of 7) fell from 69.51 → 0.31 ms on Vice Key, 63.39 → 0.28 ms on Rust Harbor and 21.14 → 0.23 ms on Mangrove. This is catalog CPU only, not all map rendering or FPS. Repeat with `bun scripts/benchmark-map-pins.mjs`.
+- 2 targeted checks / 314 assertions include 60 live-moving frames, lazy construction, filtering and purchase/access refresh. No browser.
