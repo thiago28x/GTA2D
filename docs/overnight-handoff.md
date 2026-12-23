@@ -2,6 +2,7 @@
 
 ## Which branch to use
 
+- For the **complete manual test**, use [`overnight/integration-candidate`](integration-candidate.md). It adds the exact current development prototype and independent Waifu feature to the editor and runtime work.
 - **`overnight/editor-responsiveness`** is the recommended manual review branch. It contains the integrated reliability foundation plus the editor Fast/Detail, exact drag and brush, authoring UI and local editor backend improvements.
 - **`overnight/reliability-performance`** is the narrower base for a runtime-only review. It excludes standalone editor UI/gesture features. See [loading and reliability ledger](overnight-reliability-review.md).
 - **`overnight/waifu-dates`** remains independent. The dated companionship, seating, personalities and private phone work are not implicitly included in either review branch.
