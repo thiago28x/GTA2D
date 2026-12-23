@@ -42,7 +42,7 @@ export async function checkout(sql, provider, player, heat, key, expectedCents) 
   const session = await provider.stripe.checkout.sessions.create(
     {
       mode: "payment",
-      payment_method_types: ["card"],
+      allowed_payment_method_types: ["card"],
       metadata,
       payment_intent_data: { metadata },
       success_url: returnUrl,
