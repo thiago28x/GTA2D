@@ -15,7 +15,7 @@ export function createStudioSaveQueue(send){
           confirmed.set(key,task.signature);result={ok:true,value};
         }
         failures.delete(key);
-      }catch(error){failures.set(key,error);result={ok:false,error};}
+      }catch(error){confirmed.delete(key);failures.set(key,error);result={ok:false,error};}
       const superseded=desired.get(key)!==task;
       if(!superseded)desired.delete(key);
       running=null;
