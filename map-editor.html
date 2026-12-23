@@ -1545,7 +1545,7 @@ const traffic = new EditorTraffic(view.scene, serializeState, (count, target) =>
 }, setStatus, settings => {
   currentTraffic = settings;
   pushHistory({ refreshGround: false });
-}, () => { requestEditorDraw(); });
+}, () => { requestEditorDraw(); },()=>({regionId:activeMapId,roads:currentRoads,traffic:currentTraffic}));
 const vehicleRoster = createVehicleRoster({
   read: () => ({
     mapName: REGIONS_BY_ID[activeMapId]?.name || activeMapId,
@@ -1594,7 +1594,7 @@ let currentTraffic;
 const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
   currentPedestrians = settings;
   pushHistory({ refreshGround: false });
-}, () => { requestEditorDraw(); });
+}, () => { requestEditorDraw(); },()=>({regionId:activeMapId,roads:currentRoads,pedestrians:currentPedestrians}));
 let currentFurniture = null;
 let currentZones = emptyZones(); // painted zoning grid (rich/trailer/hotels/...)
 
@@ -9284,6 +9284,8 @@ function frame(now, dt) {
   const moving = Boolean(brushInMotion || keyboardRotation || isKeyboardPanning() || hasLiveEditorGesture() ||
     (isCameraDrag() && now < dragPreviewUntil) || now < wheelPreviewUntil);
   const options = editorPerformance.state(editorMode, moving);
+  traffic.setPreviewPaused(!options.traffic);
+  pedPreview.setPreviewPaused(!options.pedestrians);
   const runTraffic = options.traffic && traffic.running;
   const runPedestrians = options.pedestrians && pedPreview.active;
   traffic.update(dt, { runFleet: options.traffic, showFlow: options.flow });
