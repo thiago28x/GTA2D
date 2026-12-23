@@ -24,4 +24,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 
-- None as of snapshot. Claim here before overlapping work; clear when committed.
+- Overnight Waifu dates: paired seating, service, social emotes/personality and focused checks (Codex; local, no commit/deploy).

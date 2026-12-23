@@ -84,7 +84,8 @@ export class NpcService {
         stage:stageFor(state),affection:state.affection,trust:state.trust,
         hearts:state.affection > 0 ? Math.max(1,heartsFor(state)) : 0,
         talkCount:state.talkCount,met:true,
-        companion:{ favorite:card.favorite, preferred:card.preferred, lastOuting:state.flags.companionMemory }});
+        companion:{ favorite:card.favorite, preferred:card.preferred, personality:card.personality,
+          lastOuting:state.flags.companionMemory, lastVenue:state.flags.companionLastVenue }});
     }
     contacts.sort((a, b) =>
       Number(b.met) - Number(a.met)
@@ -146,13 +147,14 @@ export class NpcService {
     });
   }
 
-  recordCompanion(player,profile,outingId,memory,affection,trust) {
+  recordCompanion(player,profile,outingId,memory,affection,trust,{venue}={}) {
     if(!player.npcs?.ready || player.npcs.detached) return null;
     const before=this.stateFor(player,profile.id);
     if(before.flags?.companionLastOuting===outingId) return null;
     const state={...before, affection:Math.min(100,before.affection+affection),
       trust:Math.min(100,before.trust+trust),talkCount:before.talkCount+1,
       flags:{...before.flags,companionRide:true,companionMemory:memory,
+        ...(venue ? {companionLastVenue:venue} : {}),
         companionLastOuting:outingId,companionLastAt:Date.now()}};
     state.stage=stageFor(state);
     player.npcs.states.set(profile.id,state);

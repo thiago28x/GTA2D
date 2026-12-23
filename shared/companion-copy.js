@@ -1,3 +1,5 @@
+import {DATE_PERSONA_BANKS,DATE_GENERAL_BANKS} from "./date-dialogue.js";
+
 // Shared by both street populations and the pickup panel’s overhead fallback.
 export const ROOFLESS_RIDE_COPY = Object.freeze([
   "Let’s take a car with a roof.", "Vamos de carro com teto.",
@@ -416,9 +418,13 @@ const civilian = {
   smooth:street.smooth,
   bump:street.bump,
 };
-const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,civilian,shared};
-const keyFor = (speaker,kind) => {
+const personaLibraries=Object.fromEntries(Object.entries(DATE_PERSONA_BANKS).map(([id,bank])=>["style:"+id,bank]));
+const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,civilian,
+  shared:{...shared,...DATE_GENERAL_BANKS},...personaLibraries};
+const keyFor = (speaker,kind,personality) => {
   if (Object.hasOwn(libraries[speaker] ?? {},kind)) return speaker;
+  const style="style:"+personality;
+  if(Object.hasOwn(personaLibraries[style]??{},kind))return style;
   if (speaker?.startsWith("companion:civilian:")) return Object.hasOwn(civilian,kind) ? "civilian" : "shared";
   return speaker?.startsWith("companion:street:") && Object.hasOwn(street,kind) ? "street" : "shared";
 };
@@ -467,8 +473,8 @@ export function civilianApproachBank(verdict, reason) {
   return verdict === "accept" ? approachBanks.accept : approachBanks[reason] ?? approachBanks.beater;
 }
 
-export function pickCompanionLine(speaker, kind, bags, rng=Math.random) {
-  const source=keyFor(speaker,kind);
+export function pickCompanionLine(speaker, kind, bags, rng=Math.random, personality=null) {
+  const source=keyFor(speaker,kind,personality);
   const lines=libraries[source][kind];
   if(!lines?.length) return null;
   const key=speaker+"/"+kind;

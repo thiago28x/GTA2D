@@ -1,4 +1,6 @@
 import { currentLanguage } from "../shared/ui-locale.js";
+import { gameText as t } from "./game-ui-locale.js";
+import {DATE_SOCIAL_ACTIONS} from "../shared/date-social.js";
 import { createPartyHud } from "./party-hud.js";
 import { companionProfile } from "../shared/companions.js";
 import { COMPANION_LINES, ROOFLESS_RIDE_COPY } from "../shared/companion-copy.js";
@@ -10,6 +12,11 @@ const COPY={
   party_talk:["Talk","Conversar","Hablar","Parla"],
   party_activity:["Invite to an activity","Convidar pra uma atividade","Invitar a una actividad","Invita a un’attività"],
   party_funny:["Funny","Engraçado","Gracioso","Divertente"],
+  party_expressive:["Expressive","Expressivo","Expresivo","Espressivo"],
+  party_perform:["Show off","Se exibir","Lucirse","Mettiti in mostra"],
+  music:["Talk about music","Falar de música","Hablar de música","Parla di musica"],
+  food:["Talk about favorite food","Falar de comida favorita","Hablar de comida favorita","Parla del cibo preferito"],
+  plans:["Ask about her plans","Perguntar dos planos dela","Preguntar por sus planes","Chiedile dei suoi progetti"],
   party_joke:["Tell a joke","Contar uma piada","Contar un chiste","Racconta una barzelletta"],
   party_romantic:["Romantic","Romântico","Romántico","Romantico"],
   party_flirt:["Give a compliment","Fazer um elogio","Hacer un cumplido","Fai un complimento"],
@@ -19,6 +26,31 @@ const COPY={
   party_diner:["Go to the diner","Ir à lanchonete","Ir al restaurante","Vai alla tavola calda"],
   party_bar:["Go to the bar","Ir ao bar","Ir al bar","Vai al bar"],
   party_back:["Back","Voltar","Atrás","Indietro"],
+  party_donut:["Get coffee and donuts","Tomar café com donuts","Ir por café y donas","Prendi caffè e ciambelle"],
+  party_gator:["Go to Gator Gal’s","Ir ao Gator Gal’s","Ir a Gator Gal’s","Vai da Gator Gal’s"],
+  party_tiki:["Go to the Salty Parrot","Ir ao Salty Parrot","Ir al Salty Parrot","Vai al Salty Parrot"],
+  party_neon:["Go to the Rusty Anchor","Ir ao Rusty Anchor","Ir al Rusty Anchor","Vai al Rusty Anchor"],
+  party_fish:["Go to Snapper Jack","Ir ao Snapper Jack","Ir a Snapper Jack","Vai da Snapper Jack"],
+  party_surf:["Browse the surf shop","Olhar a loja de surfe","Mirar la tienda de surf","Curiosate nel negozio di surf"],
+  party_market:["Browse the corner market","Olhar o mercadinho","Mirar la tienda de la esquina","Curiosate nel negozio di quartiere"],
+  walking:["Walk over to the shelves","Vá até as prateleiras","Acércate a los estantes","Avvicinati agli scaffali"],
+  browse:["Look around together","Olhem juntos","Miren juntos","Date un’occhiata insieme"],
+  boards:["Compare surfboards","Comparar as pranchas","Comparar tablas","Confronta le tavole"],
+  colors:["Pick a favorite color","Escolher a cor favorita","Elegir el color favorito","Scegli il colore preferito"],
+  day_off:["Plan a day off","Planejar um dia de folga","Planear un día libre","Organizza un giorno libero"],
+  snack:["Talk snacks","Falar de petiscos","Hablar de bocadillos","Parla di snack"],
+  picnic:["Plan a picnic","Planejar um piquenique","Planear un pícnic","Organizza un picnic"],
+  go_together:["Go together","Ir juntos","Ir juntos","Andate insieme"],
+  meet_there:["Meet there","Encontrar lá","Encontrarse allí","Incontratevi lì"],
+  two_orders:["Two × {item}","Dois pedidos de {item}","Dos de {item}","Due porzioni di {item}"],
+  seating:["Head to your table","Vá até a mesa de vocês","Ve a su mesa","Vai al vostro tavolo"],
+  table:["Your seats are ready","Os lugares de vocês estão prontos","Sus asientos están listos","I vostri posti sono pronti"],
+  sit:["Sit together","Sentar juntos","Sentarse juntos","Sedetevi insieme"],
+  serving:["Your order is on the way","O pedido de vocês está a caminho","Su pedido está en camino","Il vostro ordine sta arrivando"],
+  sip:["Take a sip together","Beber juntos","Tomen un trago juntos","Bevete insieme"],
+  toast:["Make a toast","Fazer um brinde","Hacer un brindis","Fate un brindisi"],
+  her_pick:["Her pick","Sugestão dela","Su opción","La sua scelta"],
+  date_no_table:["No clear table for two right now","Sem mesa livre para dois no momento","No hay mesa libre para dos ahora","Non c’è un tavolo libero per due adesso"],
   title:["Hang out","Dar uma volta","Pasar el rato","Uscire insieme"],
   keyboard_select:["E: Select","E: Selecionar","E: Elegir","E: Seleziona"],
   keyboard_cycle:["Q: Next choice","Q: Próxima opção","Q: Siguiente opción","Q: Prossima scelta"],
@@ -97,10 +129,10 @@ const COPY={
   greeting:["Talk with your companion","Converse com sua companhia","Habla con tu acompañante","Parla con la tua compagna"],
 };
 const i18n = () => ({en:0,pt:1,es:2,it:3})[currentLanguage()] ?? 0;
-export const companionText = key => COPY[key]?.[i18n()] ?? "";
+export const companionText = key => (COPY[key] ?? (key.startsWith("social_") ? DATE_SOCIAL_ACTIONS[key.slice(7)]?.copy : null))?.[i18n()] ?? "";
 export const companionLine = id => COMPANION_LINES[id]?.[i18n()];
 
-export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCash,onResult,onCarRefusal,getPortrait,onPartyStarted}) {
+export function createCompanionUi({send,getContext,showLine,onActor,onPose,onScene,onEmote,onCash,onResult,onCarRefusal,getPortrait,onPartyStarted}) {
   const panel=document.createElement("aside");
   panel.id="companionPanel";
   panel.hidden=true;
@@ -205,8 +237,13 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     for(const item of state.actions??[]){
       const k=item.action==="order"?item.value+"_order"
         : ["date","meet"].includes(item.action)?item.action+"_"+item.value :item.value??item.action;
-      const price=state.itemOptions?.find(o=>o.id===item.value)?.price;
-      const b=button(companionText(k)+(price?" · $"+price:""),()=>action(item.action,item.value),true);
+      const offer=state.itemOptions?.find(o=>o.id===item.value);
+      let text=companionText(k);
+      if(!text && offer?.label)text=companionText("two_orders").replace("{item}",t(offer.label));
+      if(!text && ["date","meet"].includes(item.action))
+        text=companionText(item.action==="date"?"go_together":"meet_there")+" · "+companionText("party_"+item.value);
+      const b=button(text+(offer?.price?" · $"+offer.price:"")+(offer?.preferred?" · "+companionText("her_pick"):""),
+        ()=>action(item.action,item.value),true);
       b.disabled=!near;
       panel.append(b);
     }
@@ -231,6 +268,8 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onCas
     if(carRefusal)onCarRefusal?.(msg.npcId,msg.problem);
     if(!carRefusal && msg.stage!=="closed" && (msg.delta || msg.reason || msg.problem))onResult?.(msg);
     if(msg.actor || msg.removedActor)onActor?.(msg);
+    if(Object.hasOwn(msg,"scene"))onScene?.(msg.scene);
+    if(msg.emote)onEmote?.(msg.emote);
     if(msg.stage==="closed"){
       requestedUntil=0;
       state=null;dismissed=null;

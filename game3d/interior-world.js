@@ -200,6 +200,7 @@ export class InteriorWorld {
   }
 
   hide() {
+    this.people?.setDateScene(null);
     this.group.visible = false;
     this.type = null;
     this.atmosphere = null;
@@ -683,7 +684,7 @@ export class InteriorWorld {
         this.exitRing.scale.set(s, s, 1);
       }
     }
-    this.people?.tick(this.time);
+    this.people?.tick(this.time,player);
     this.cashRain?.tick(dt, player);
   }
 }

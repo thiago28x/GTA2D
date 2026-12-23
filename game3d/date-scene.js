@@ -1,0 +1,238 @@
+import * as THREE from "three";
+import {dateIsFood,sampleDateWalk} from "../shared/date-venues.js";
+
+const clamp=THREE.MathUtils.clamp;
+const loopEase=(n,a,b)=>THREE.MathUtils.smoothstep(n,a,b);
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+function piece(parent,geometry,color,x,y,z) {
+  const mesh=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({color}));
+  mesh.position.set(x,y,z);parent.add(mesh);
+  return mesh;
+}
+const cylinder=(g,r,h,y,c,r2=r,x=0,z=0)=>piece(g,new THREE.CylinderGeometry(r,r2,h,8),c,x,y,z);
+const block=(g,w,h,d,x,y,z,c)=>piece(g,new THREE.BoxGeometry(w,h,d),c,x,y,z);
+function serving(kind,inHand=false) {
+  const g=new THREE.Group();
+  if(dateIsFood(kind)){
+    if(!inHand)cylinder(g,.153,.032,.019,0xf8ede0,.13);
+    if(kind==="donut"){
+      const ring=piece(g,new THREE.TorusGeometry(.064,.031,5,9),0xcd8a49,0,.055,0);
+      ring.rotation.x=Math.PI/2;
+      const icing=piece(g,new THREE.TorusGeometry(.063,.020,5,9),0xf07dae,0,.078,0);
+      icing.rotation.x=Math.PI/2;
+    }else{
+      cylinder(g,.084,.032,.043,0xe4a55a,.080,-.018,0);
+      cylinder(g,.088,.024,.070,0x783a24,.084,-.018,0);
+      cylinder(g,.088,.013,.086,0x65a34a,.086,-.018,0);
+      cylinder(g,.075,.040,.110,0xebaa54,.087,-.018,0);
+      if(!inHand)for(const z of [-.043,-.015,.012,.04])
+        block(g,.069,.024,.018,.088,.046,z,0xe9bf57);
+    }
+  }else if(kind==="coffee"){
+    if(!inHand)cylinder(g,.106,.025,.017,0xe6cfad);
+    cylinder(g,.067,.117,.068,0xf5e8d0,.065);
+    cylinder(g,.053,.004,.128,0x573326);
+    const handle=piece(g,new THREE.TorusGeometry(.031,.010,5,8),0xf5e8d0,.069,.073,0);
+    handle.rotation.y=0;
+  }else{
+    const rim={beer:0xffe1a0,rum:0xf9dd7e,shake:0xf2fbdf,cooler:0xe2f0cd}[kind]??0xf4e8d2;
+    const color={beer:0xd59531,rum:0xdc6439,shake:0x99c697,cooler:0x83c683}[kind]??0x78b5be;
+    cylinder(g,.067,.162,.087,color,.049);
+    cylinder(g,.070,.019,.174,rim,.065);
+    if(kind!=="beer") {
+      const straw=cylinder(g,.009,.144,.220,0xf0a344,.009,.026,-.012);
+      straw.rotation.z=-.13;
+    }
+  }
+  return g;
+}
+function disposeProp(group) {
+  if(!group)return;
+  group.removeFromParent();
+  group.traverse(mesh=>{mesh.geometry?.dispose();mesh.material?.dispose();});
+}
+
+export function applyDateSeat(parts,beat=0,food=false) {
+  const p=parts;
+  p.bodyPivot.position.y=.083;
+  p.leftLegPivot.rotation.x=p.rightLegPivot.rotation.x=-1.49;
+  p.leftKnee.rotation.x=p.rightKnee.rotation.x=1.53;
+  p.leftArmPivot.rotation.x=p.rightArmPivot.rotation.x=-.18;
+  p.leftElbow.rotation.x=p.rightElbow.rotation.x=-.88;
+  if(beat>0) {
+    p.rightArmPivot.rotation.set(-.29-.59*beat,.18+.31*beat,0);
+    p.rightElbow.rotation.x=-1.04-1.06*beat;
+    p.rightHandMount.rotation.x=-p.rightArmPivot.rotation.x-p.rightElbow.rotation.x-(food?.37:.58)*beat;
+    p.headPivot.rotation.x-=.14*beat;
+  }
+}
+function toastAt(age,offset=0) {
+  const t=age-offset;
+  return loopEase(t,.35,.94)*(1-loopEase(t,2.0,2.65));
+}
+function applyToast(parts,beat) {
+  if(beat<=0)return;
+  parts.rightArmPivot.rotation.set(-.26-1.14*beat,.19+.12*beat,0);
+  parts.rightElbow.rotation.x=-.82-.41*beat;
+  parts.rightHandMount.rotation.x=-parts.rightArmPivot.rotation.x-parts.rightElbow.rotation.x;
+  parts.headPivot.rotation.x-=.26*beat;
+}
+function sipAt(age,offset=0) {
+  const t=age-offset;
+  const moment=(start)=>loopEase(t,start,start+.39)*(1-loopEase(t,start+.90,start+1.40));
+  return Math.max(moment(.45),moment(2.86));
+}
+
+function servingSlots(table) {
+  if(table.props)return table.props;
+  return [table.player,table.partner].map(seat=>{
+    const length=distance(seat,table.surface)||1;
+    return {x:table.surface.x+(seat.x-table.surface.x)*.27/length,
+      z:table.surface.z+(seat.z-table.surface.z)*.27/length};
+  });
+}
+
+// One private room scene. The simulation still uses the real walkable input
+// position; chair poses are presentation-only and never lock the controls.
+export class DateSceneVisual {
+  constructor(parent) {
+    this.parent=parent;
+    this.scene=null;
+    this.tableProps=[];
+    this.hands=new Map();
+    this.serviceAnchor=null;
+    this.activityAnchor=null;
+  }
+
+  set(scene,time) {
+    if(!scene){this.clear();return;}
+    if(scene.id!==this.scene?.id || scene.kind!==this.scene?.kind) this.clear();
+    const old=this.scene;
+    this.scene=scene;
+    if(scene.kind && this.tableProps.length===0){
+      this.tableProps=servingSlots(scene.table).map(p=>{
+        const mesh=serving(scene.kind);
+        mesh.position.set(p.x,scene.table.surface.y,p.z);
+        mesh.visible=false;this.parent.add(mesh);return mesh;
+      });
+    }
+    if(scene.serviceAge!=null && this.serviceAnchor==null)this.serviceAnchor=time-scene.serviceAge/1000;
+    if(scene.activityAge!=null && this.activityAnchor==null)this.activityAnchor=time-scene.activityAge/1000;
+    if(scene.seated && (!old?.seated || old.stage!==scene.stage && scene.stage==="activity"))this.stood=false;
+  }
+
+  hand(rig,index,visible) {
+    if(!rig?.parts)return;
+    const old=this.hands.get(index);
+    if(old && old.rig!==rig){disposeProp(old.prop);this.hands.delete(index);}
+    if(!this.hands.has(index) && visible){
+      const prop=serving(this.scene.kind,true);
+      prop.position.set(0,-.006,.080);
+      rig.parts.rightHandMount.add(prop);this.hands.set(index,{rig,prop});
+    }
+    const entry=this.hands.get(index);
+    if(entry)entry.prop.visible=visible;
+  }
+
+  partner(entry,time) {
+    const s=this.scene;
+    if(!s || !entry.actor.companion || !entry.actor.seat)return false;
+    const eating=s.stage==="activity" && s.activity!=="dance" && this.activityAnchor!=null;
+    const toast=s.activity==="toast";
+    const beat=eating?(toast?toastAt(time-this.activityAnchor,.13):sipAt(time-this.activityAnchor,.57)):0;
+    applyDateSeat(entry.built.parts,toast?0:beat,dateIsFood(s.kind));
+    if(toast)applyToast(entry.built.parts,beat);
+    this.hand(entry.built,1,beat>.16);
+    if(this.tableProps[1])this.tableProps[1].visible=this.onTable(time)&&beat<=.16;
+    return true;
+  }
+
+  actorService(entry,time) {
+    const scene=this.scene;
+    const service=scene?.service;
+    const active=service && this.serviceAnchor!=null && service.hostId===entry.actor.id;
+    const elapsed=active?(time-this.serviceAnchor)*1000:Infinity;
+    const returnAt=(service?.outward?.ms??0)+1050;
+    const total=returnAt+(service?.returning?.ms??520);
+    if(!active || elapsed<0 || elapsed>total){
+      if(entry.dateServing){
+        const a=entry.actor,g=entry.built.group;
+        g.position.set(a.x,.12,a.z);g.rotation.y=a.heading;
+      }
+      entry.dateServing=false;
+      if(this.tray && service?.hostId===entry.actor.id)this.tray.visible=false;
+      if(entry.prop)entry.prop.visible=true;
+      return false;
+    }
+    entry.dateServing=true;
+    const outer=sampleDateWalk(service.outward,elapsed);
+    const home=elapsed>=returnAt?sampleDateWalk(service.returning,elapsed-returnAt):null;
+    const pos=home??outer;
+    const rig=entry.built,g=rig.group,original=entry.actor;
+    const blend=clamp(elapsed/320,0,1)*clamp((total-elapsed)/300,0,1);
+    if(pos){
+      g.position.x=THREE.MathUtils.lerp(original.x,pos.x,blend);
+      g.position.z=THREE.MathUtils.lerp(original.z,pos.z,blend);
+      g.rotation.y=pos.moving?pos.heading:service.heading;
+    }
+    rig.setPose(pos?.moving?"walk":"idle",time*6.9);
+    const p=rig.parts;
+    const laying=loopEase(elapsed,service.placeAt-440,service.placeAt-75)*
+      (1-loopEase(elapsed,service.placeAt+100,service.placeAt+420));
+    p.bodyPivot.rotation.x=.15*laying;
+    p.rightArmPivot.rotation.x=-1.03-.49*laying;
+    p.leftArmPivot.rotation.x=-.91-.50*laying;
+    p.rightElbow.rotation.x=p.leftElbow.rotation.x=-.68+.41*laying;
+    p.rightHandMount.rotation.x=-p.rightArmPivot.rotation.x-p.rightElbow.rotation.x;
+    p.headPivot.rotation.x=.20*laying;
+    if(entry.prop)entry.prop.visible=false;
+    if(!this.tray){
+      this.tray=new THREE.Group();
+      block(this.tray,.38,.034,.25,0,.022,.05,0x774b3a);
+      for(const x of [-.105,.105]) {
+        const cup=serving(scene.kind);
+        cup.position.set(x,.043,.08);cup.scale.setScalar(.78);this.tray.add(cup);
+      }
+      p.rightHandMount.add(this.tray);
+    }
+    this.tray.visible=elapsed<service.placeAt;
+    return true;
+  }
+  onTable(time) {
+    return this.scene?.kind && this.serviceAnchor!=null &&
+      (time-this.serviceAnchor)*1000>=this.scene.service.placeAt &&
+      this.scene.activity!=="dance";
+  }
+  tick(time,player) {
+    if(!this.scene)return;
+    const scene=this.scene;
+    const show=this.onTable(time);
+    if(this.tableProps[0])this.tableProps[0].visible=show;
+    if(this.tableProps[1])this.tableProps[1].visible=show;
+    if(!player?.npc || !player.interiorMode)return;
+    if(player.speed>.35 || player.isJumping)this.stood=true;
+    const seated=scene.seated && !this.stood && distance(player,scene.table.player.approach)<1.12;
+    if(!seated){this.hand(player.npc,0,false);return;}
+    const seat=scene.table.player;
+    const toast=scene.activity==="toast";
+    const beat=scene.stage==="activity" && scene.activity!=="dance" && this.activityAnchor!=null
+      ? (toast?toastAt(time-this.activityAnchor):sipAt(time-this.activityAnchor)) : 0;
+    player.npc.setPose("idle",0);
+    player.group.position.set(seat.x,seat.seat,seat.z);
+    player.group.rotation.y=seat.heading;
+    applyDateSeat(player.npc.parts,toast?0:beat,dateIsFood(scene.kind));
+    if(toast)applyToast(player.npc.parts,beat);
+    this.hand(player.npc,0,beat>.16);
+    if(this.tableProps[0])this.tableProps[0].visible=show&&beat<=.16;
+  }
+
+  clear() {
+    for(const p of this.tableProps)disposeProp(p);
+    this.tableProps.length=0;
+    for(const {prop} of this.hands.values())disposeProp(prop);
+    this.hands.clear();
+    disposeProp(this.tray);this.tray=null;
+    this.scene=null;this.stood=false;
+    this.serviceAnchor=null;this.activityAnchor=null;
+  }
+}

@@ -1,18 +1,7 @@
 import * as THREE from "three";
 import { NPC_BODY_TYPES } from "./archetypes.js";
 
-export const NPC_EMOTES = [
-  { id: "shrug", label: "Dar de ombros", duration: 2.2 },
-  { id: "facepalm", label: "Mão na cara", duration: 2.6 },
-  { id: "clap", label: "Palmas sarcásticas", duration: 3.3 },
-  { id: "robot", label: "Dança do robô", duration: 3.2 },
-  { id: "guitar", label: "Guitarra imaginária", duration: 3.4 },
-  { id: "flex", label: "Mostrar os bíceps", duration: 2.6 },
-  { id: "victory", label: "Pulos de vitória", duration: 2.4 },
-  { id: "tantrum", label: "Bater o pé", duration: 3 },
-  { id: "sass", label: "Mãos na cintura", duration: 2.7 },
-  { id: "bow", label: "Reverência dramática", duration: 3 },
-];
+export { NPC_EMOTES } from "../shared/npc-emote-catalog.js";
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
@@ -57,7 +46,7 @@ function handTo(arm, elbow, hand, x, y, z, guideX, guideY, guideZ, gain) {
 
 // Preview clips animate solid blocks only: root, shoulders, elbows, hips,
 // knees and whole-head turns. They finish back in the same neutral pose.
-export function applyNpcEmote(npc, clip, seconds) {
+export function applyNpcEmote(npc, clip, seconds, {seated=false}={}) {
   const u = clamp(seconds / clip.duration, 0, 1);
   const arch = NPC_BODY_TYPES[npc.config.body];
   const {
@@ -71,11 +60,49 @@ export function applyNpcEmote(npc, clip, seconds) {
   // to locomotion leaves no residual transform on the mesh.
   npc.setPose("idle", 0);
   const g = swell(u, .02, .20, .77, .98);
+  const sit=()=>{
+    body.position.y=.083;
+    ll.rotation.set(-1.49,0,0);rl.rotation.set(-1.49,0,0);
+    lk.rotation.x=rk.rotation.x=1.53;
+  };
+  if(seated)sit();
   if (!g) return;
   const shoulderY = la.position.y;
   const front = arch.torso.d * .5;
 
   switch (clip.id) {
+    case "wave":
+      ra.rotation.set(-1.53*g,0,-.06-.54*g);
+      re.rotation.x=-1.13*g;ra.rotation.y=.36*Math.sin(u*TAU*4)*g;
+      head.rotation.z=-.11*g;
+      break;
+    case "chuckle":
+      body.rotation.x=(.10+.05*Math.sin(u*TAU*4))*g;
+      body.position.y+=.021*Math.sin(u*TAU*5)**2*g;
+      la.rotation.x=-.54*g;ra.rotation.x=-.54*g;
+      le.rotation.x=-1.44*g;re.rotation.x=-1.38*g;
+      head.rotation.x=.11+.09*Math.sin(u*TAU*4)*g;
+      break;
+    case "shy":
+      head.rotation.set(.23*g,-.39*g,-.14*g);
+      ra.rotation.set(-.25*g,.14*g,-.15*g);re.rotation.x=-1.28*g;
+      body.rotation.y=-.12*g;body.rotation.z=-.08*g;
+      break;
+    case "kiss": {
+      const flick=swell(u,.46,.66,.72,.94);
+      face.set(-arch.head.w*.15,-arch.head.h*.31,arch.head.d*.5+arch.arm.d*.64)
+        .applyQuaternion(head.quaternion).add(head.position);
+      handTo(ra,re,rh,face.x-.08*flick,face.y-.10*flick,face.z+.28*flick,-.81,-.65,.16,g);
+      head.rotation.x=-.12*flick;head.rotation.z=-.10*g;
+      break;
+    }
+    case "cheer":
+      la.rotation.set(-2.39*g,0,.06+.22*g);ra.rotation.set(-2.47*g,0,-.06-.22*g);
+      le.rotation.x=(-.74+.19*Math.sin(u*TAU*3))*g;
+      re.rotation.x=(-.74-.19*Math.sin(u*TAU*3))*g;
+      head.rotation.x=-.22*g;
+      body.rotation.z=.08*Math.sin(u*TAU*2)*g;
+      break;
     case "shrug":
       la.rotation.set(-.38 * g, 0, .06 + .65 * g);
       ra.rotation.set(-.38 * g, 0, -.06 - .65 * g);
@@ -185,4 +212,5 @@ export function applyNpcEmote(npc, clip, seconds) {
       break;
     }
   }
+  if(seated)sit();
 }

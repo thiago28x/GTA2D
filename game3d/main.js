@@ -85,6 +85,7 @@ import {
 import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
+import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import { RouteChevron } from "./route-chevron.js";
 import { TurnMarkers } from "./turn-markers.js";
 import { WalkingTrail } from "./walking-trail.js";
@@ -1067,6 +1068,7 @@ function enterInteriorLocal(msg) {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
     });
     visit.cast = interiorWorld.people.cast;
+    if(visit.dateScene)interiorWorld.people.setDateScene(visit.dateScene);
     visit.obstacles = [...interiorColliders(visit.type), ...residentColliders(visit.cast)];
     player.interiorMode = true;
     player.setHolstered(true);
@@ -1184,8 +1186,12 @@ const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiv
   send: ({ missionId, stepId, optionId }) => net.sendMissionAction("choose", missionId, { stepId, optionId }),
 }) : null;
 
+let playerCompanionEmote=null;
 const companionUi = createCompanionUi({
-  send: (sub,npcId,extras)=>net.sendNpcAction("companion",npcId,{sub,...extras}),
+  send: (sub,npcId,extras)=>{
+    if(extras?.visitId)net.flushInteriorInput();
+    return net.sendNpcAction("companion",npcId,{sub,...extras});
+  },
   getContext: ()=>{
     const canUse=net.isOnline && !missionBlocksSocialMessages() && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
       !shopMenu.open && !pendingInteriorExit && !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn;
@@ -1224,6 +1230,18 @@ const companionUi = createCompanionUi({
   onPartyStarted(){worldSpeech.clearNpc();},
   onPose(pose){
     if(pose.visitId===interiorState?.visitId)interiorWorld.people?.moveCompanion(pose);
+  },
+  onEmote(emote){
+    if((emote.visitId??null)!==(interiorState?.visitId??null) || missionBlocksSocialMessages())return;
+    const delay=emote.player?.length ? .42 : .04;
+    if(emote.player)playerCompanionEmote={clip:companionEmote(emote.player,performance.now()/1000),visitId:emote.visitId??null};
+    if(interiorState)interiorWorld.people?.playCompanionEmote(emote.actorId,emote.partner,delay);
+    else npcRenderer.playCompanionEmote(emote.npcId,emote.partner,delay);
+  },
+  onScene(scene){
+    if(!interiorState || (scene && scene.visitId!==interiorState.visitId))return;
+    interiorState.dateScene=scene;
+    if(interiorState.cast)interiorWorld.people?.setDateScene(scene);
   },
   showLine(msg,text){
     if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
@@ -5594,6 +5612,14 @@ function tick(now) {
     });
   }
   interiorWorld.tick(dt, player, renderer.azimuth);
+  if(playerCompanionEmote){
+    if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
+      player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||
+      missionBlocksSocialMessages() || !companionUi.hasParty ||
+      !activeCompanionEmote(playerCompanionEmote.clip,performance.now()/1000,player.npc,
+        {seated:Boolean(interiorState?.dateScene?.seated && player.group.position.y>.42)}))
+      playerCompanionEmote=null;
+  }
 
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
   const foamCar = !paintGarage?.active && getFoamVehicle();

@@ -3,6 +3,8 @@ import { buildNpc } from "../npcs3d/builders.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
+import { DateSceneVisual } from "./date-scene.js";
+import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 
 function handProp(built, routine) {
   if (routine !== "sip" && routine !== "pour") return null;
@@ -27,6 +29,7 @@ export class InteriorPeople {
     this.cast = cast;
     this.parent=parent;
     this.actors = cast.map(actor => this.makeActor(actor));
+    this.dateScene=new DateSceneVisual(parent);
   }
 
   makeActor(actor){
@@ -38,7 +41,7 @@ export class InteriorPeople {
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
       const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
       if (tag) built.group.add(tag);
-      return {actor,built,tag,prop:handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      return {actor,built,tag,prop:actor.companion ? null : handProp(built,actor.routine),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -91,10 +94,19 @@ export class InteriorPeople {
     return reacting;
   }
 
-  tick(time) {
+  setDateScene(scene) {this.dateScene.set(scene,this.time??0);}
+  playCompanionEmote(id,clip,delay=0) {
+    const entry=this.actors.find(a=>a.actor.companion && a.actor.id===id);
+    if(entry)entry.socialEmote=companionEmote(clip,this.time??0,delay);
+  }
+
+  tick(time,player) {
     const dt=Math.min(.1,Math.max(0,time-(this.time??time)));
     this.time = time;
-    this.actors.forEach(({actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving},i) => {
+    this.dateScene.tick(time,player);
+    this.actors.forEach((entry,i) => {
+      const {actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving}=entry;
+      if(this.dateScene.actorService(entry,time))return;
       const {seated,routine,beat,turn,responding} = routinePose(actor,time,i,time < speakingUntil);
       const p = built.parts;
       if(actor.routine==="party_follow"){
@@ -118,6 +130,13 @@ export class InteriorPeople {
         }
         return;
       }
+      if(this.dateScene.partner(entry,time)){
+        if(this.dateScene.scene?.stage!=="activity" &&
+          activeCompanionEmote(entry.socialEmote,time,built,{seated:true}))return;
+        if(responding)p.leftArmPivot.rotation.x=-.48-.12*Math.sin(time*5);
+        return;
+      }
+      if(!partyMoving && !raining && activeCompanionEmote(entry.socialEmote,time,built,{seated}))return;
       if (seated) {
         p.bodyPivot.position.y = .083 + .012*Math.sin(time*2+i);
         p.leftLegPivot.rotation.x = p.rightLegPivot.rotation.x = -1.49;
@@ -189,11 +208,12 @@ export class InteriorPeople {
   }
 
   dispose() {
+    this.dateScene.clear();
     for (const {built,prop,tag} of this.actors) {
       tag?.userData.dispose();
       tag?.removeFromParent();
       built.group.removeFromParent();
-      prop?.children.forEach(mesh => mesh.material.dispose());
+      prop?.children.forEach(mesh => {mesh.material.dispose();mesh.geometry.dispose();});
       built.dispose();
     }
   }

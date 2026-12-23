@@ -8,8 +8,11 @@ import { waifuText } from "./waifu-copy.js";
 
 const STAGE_LABEL = { stranger: "Stranger", talking: "Talking", friend: "Friend" };
 const DATE_PREFERENCES = { diner: "diner dates", bar: "bar dates" };
-const TALK_PREFERENCES = { day: "talking about her day", joke: "funny stories" };
-const LAST_OUTING = { first_ride: "a ride together", diner_date: "a diner date", bar_date: "a bar date" };
+const TALK_PREFERENCES = { day:"talking about her day",joke:"funny stories",
+  music:"talking about music",food:"talking about food",plans:"making plans together" };
+const LAST_OUTING = { first_ride:"a ride together",diner_date:"a diner date",bar_date:"a bar date",shop_date:"window shopping" };
+const LAST_VENUE = {diner:"Seagrape Diner",bar:"Midnight Bar",donut:"Glazed",gator:"Gator Gal’s",
+  tiki:"Salty Parrot",neon:"Rusty Anchor",fish:"Snapper Jack",surf:"Surf Shop",market:"Corner Market"};
 
 function appendCompanionDetails(body, contact) {
   const hearts = Math.max(0, Math.min(5, Math.round(Number(contact.hearts) || 0)));
@@ -20,7 +23,7 @@ function appendCompanionDetails(body, contact) {
   score.textContent = "\u2665".repeat(hearts) + "\u2661".repeat(5 - hearts);
   const stats = document.createElement("span");
   stats.textContent = t(`Affection ${contact.affection}/100`) + " \u00b7 " + t(`Trust ${contact.trust}/100`);
-  const { favorite, preferred, lastOuting } = contact.companion;
+  const { favorite, preferred, lastOuting,lastVenue } = contact.companion;
   const preferences = [DATE_PREFERENCES[favorite], TALK_PREFERENCES[preferred]].filter(Boolean).map(label => t(label));
   if (preferences.length) {
     const likes = document.createElement("span");
@@ -32,7 +35,8 @@ function appendCompanionDetails(body, contact) {
   if (LAST_OUTING[lastOuting]) {
     const memory = document.createElement("span");
     memory.className = "contact-detail";
-    memory.textContent = t(`Last outing: ${t(LAST_OUTING[lastOuting])}`);
+    memory.textContent = t(`Last outing: ${t(LAST_OUTING[lastOuting])}`)+
+      (lastOuting!=="first_ride" && Object.hasOwn(LAST_VENUE,lastVenue)?" · "+t(LAST_VENUE[lastVenue]):"");
     body.append(memory);
   }
 }
