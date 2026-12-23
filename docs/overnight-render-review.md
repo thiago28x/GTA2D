@@ -308,3 +308,12 @@ Two focused real-Three fixtures compare exact geometry/index/normal bytes and bo
 | Mangrove Bay (no drape) | 0 / 0 | 16.50 / 15.24ms |
 
 Rust's measured CPU reduction is ~31.7% of this isolated full road rebuild, not game FPS or complete startup. The base-zone conditional avoids the slight VP1 overhead. No browser or GPU test.
+
+## Phase 26 — native-resolution sign hierarchy pruning (investigated, deferred)
+
+Native sign pass uses the same scene on layer 2 after color/normal/depth. A disposable proof-of-concept temporarily hid only finalized sign-free island roots during this pass, restored visibility in finally, and invalidated registration on nested topology changes. Two focused real-Three fixtures proved ordered layer-2 identity/visibility, hidden-root behavior, synthetic render failure restoration, participant/light/hook rejection and topology invalidation. Actual ten authored batched island roots contained zero layer-2 descendants; all 40 representative drive/overview views had exactly identical ordered visible sign object IDs. CPU-only traversal census:
+- VP1 526 island nodes. Three drive views visited 4,033→3,586, 4,417→3,959, 4,421→3,975; overview 7,720→7,195. Simplified traversal saved about .013–.022ms per call.
+- Rust Harbor 1,548 island nodes. Drive 3,702→2,487, 3,985→2,772, 3,674→2,453; overview 10,228→8,681. Simplified traversal saved ~.017–.019ms per drive call, .050ms overview.
+- One-time registration .304ms VP1, .556ms Rust. Small maps negligible.
+
+A stricter fallback check found three ordinary-layer water-contact ShaderMaterials on the island with custom material.onBeforeRender time-uniform callbacks (not layer-2 participants, but stricter safety excludes them). Actual WebGL renderer cost/FPS not measured, and the simplified traversal saving was too modest to justify special-case callback logic or persistent topology watchers. **Prototype removed; default and all actual render passes unchanged.** No browser.
