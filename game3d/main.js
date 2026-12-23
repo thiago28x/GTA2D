@@ -9,7 +9,6 @@ import { configureWakeText, TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT, WAK
 import { buildIslandTerrain } from "./island.js";
 import {
   distanceToPolygonEdges2D,
-  getBridgeExtent,
   getMainRoadZ,
   hasTerrainGrade,
   isPointInPolygon2D,
@@ -84,7 +83,8 @@ import {
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
-import { drawWaypointPin, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
+import { isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
+import { createMinimapHud, isMinimapVisible } from "./minimap-hud.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
@@ -160,7 +160,6 @@ import { localizeViceKeyMissionState, viceKeyText } from "./vice-key-mission-i18
 const canvas = document.getElementById("gameCanvas");
 const debuggerOverlay = document.getElementById("debugger");
 const minimapCanvas = document.getElementById("minimap");
-const mmCtx = minimapCanvas.getContext("2d");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
 const isLocalhost = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
@@ -1494,8 +1493,9 @@ function getOutdoorNpcWorldPos(npc) {
 }
 
 function renderInteractPrompt(el, text) {
-  if (el.dataset.promptText === text) return;
+  if (el.dataset.promptText === text && el.dataset.promptLanguage === GAME_LANGUAGE) return;
   el.dataset.promptText = text;
+  el.dataset.promptLanguage = GAME_LANGUAGE;
   el.replaceChildren();
   const segments = text.split(" • ");
   segments.forEach((seg, idx) => {
@@ -4900,109 +4900,11 @@ window.addEventListener("resize", () => renderer.resize());
 const minimapRoads = getRoadLayout(regionMap).sampledRoads;
 missionNav.setMap(regionMap, minimapRoads, world.colliders);
 
-// Pre-render static island minimap base onto offscreen canvas for fast per-frame blit
-const mmBase = document.createElement("canvas");
-const mmOutline = renderer.overviewOutline;
-const mmCenterX = mmOutline?.x ?? 0, mmCenterZ = mmOutline?.z ?? 0;
-const mmHalfSpanX = mmOutline ? mmOutline.spanX / 2 + 32 : Math.max(165, getBridgeExtent(regionMap) + 12);
-const mmHalfSpanZ = mmOutline ? mmOutline.spanZ / 2 + 32 : Math.max(72, (regionMap?.terrain?.halfWidth ?? 52) + 28);
-const mmZoom = 1.3;
-
-// Rasterize the touch map at its closer zoom, not by enlarging the tiny desktop
-// overview. The device keeps a local, square-scale view; the one cached base
-// stays bounded even for larger regions.
-const mmTouchScale = mmZoom * Math.min(
-  minimapCanvas.width / Math.min(mmHalfSpanX * 0.84, 210),
-  2048 / (2 * Math.max(mmHalfSpanX, mmHalfSpanZ))
-);
-mmBase.width = isTouchDevice ? Math.ceil(2 * mmHalfSpanX * mmTouchScale) : Math.ceil(minimapCanvas.width * mmZoom);
-mmBase.height = isTouchDevice ? Math.ceil(2 * mmHalfSpanZ * mmTouchScale) : Math.ceil(minimapCanvas.height * mmZoom);
-const bCtx = mmBase.getContext("2d");
-const mmScaleX = isTouchDevice ? mmTouchScale : mmBase.width / (mmHalfSpanX * 2);
-const mmScaleZ = isTouchDevice ? mmTouchScale : mmBase.height / (mmHalfSpanZ * 2);
-
-function worldToBaseMap(wx, wz) {
-  return [
-    mmBase.width * 0.5 + (wx - mmCenterX) * mmScaleX,
-    mmBase.height * 0.5 + (wz - mmCenterZ) * mmScaleZ,
-  ];
-}
-
-function worldToMap(wx, wz) {
-  return [
-    minimapCanvas.width * 0.5 + (wx - player.x) * mmScaleX,
-    minimapCanvas.height * 0.5 + (wz - player.z) * mmScaleZ,
-  ];
-}
-
-function drawStaticMinimap() {
-  bCtx.fillStyle = "#2bb5b8";
-  bCtx.fillRect(0, 0, mmBase.width, mmBase.height);
-
-  // Use the exact authored terrain outline (including holes and offshore islets)
-  // and road samples used by the 3D scene.
-  const terrain = regionMap?.terrain;
-  const polygon = terrain?.polygon;
-  const outline = Array.isArray(polygon) && polygon.length >= 3
-    ? polygon
-    : [...island.northPts, ...island.southPts.slice().reverse()];
-  const traceRing = (ring) => {
-    if (!Array.isArray(ring) || ring.length < 3) return;
-    ring.forEach(([x, z], idx) => {
-      const [mx, my] = worldToBaseMap(x, z);
-      if (idx === 0) bCtx.moveTo(mx, my);
-      else bCtx.lineTo(mx, my);
-    });
-    bCtx.closePath();
-  };
-  bCtx.fillStyle = isRustHarbor ? "#797e55" : "#7dc243";
-  bCtx.beginPath();
-  traceRing(outline);
-  for (const hole of terrain?.holes ?? []) traceRing(hole);
-  for (const [outer, ...holes] of terrain?.islets ?? []) {
-    traceRing(outer);
-    for (const hole of holes) traceRing(hole);
-  }
-  bCtx.fill("evenodd");
-  bCtx.strokeStyle = "#e8d7aa";
-  bCtx.lineWidth = 1.5;
-  bCtx.stroke();
-
-  for(const walk of terrain?.walkways ?? []){
-    bCtx.beginPath();
-    walk.points.forEach(([x,z],i)=>{const [mx,my]=worldToBaseMap(x,z);if(i)bCtx.lineTo(mx,my);else bCtx.moveTo(mx,my);});
-    bCtx.strokeStyle="#a79b7e";
-    bCtx.lineWidth=.76;
-    bCtx.stroke();
-  }
-
-  // Match the scene's authored road network instead of drawing the legacy grid.
-  const roadScale = (mmScaleX + mmScaleZ) * 0.5;
-  for (const { samples, width } of minimapRoads) {
-    bCtx.beginPath();
-    samples.forEach(([x, z], idx) => {
-      const [mx, my] = worldToBaseMap(x, z);
-      if (idx === 0) bCtx.moveTo(mx, my);
-      else bCtx.lineTo(mx, my);
-    });
-    bCtx.strokeStyle = "#484d57";
-    bCtx.lineWidth = Math.max(1, width * roadScale);
-    bCtx.lineCap = "round";
-    bCtx.lineJoin = "round";
-    bCtx.stroke();
-  }
-
-  // Building footprints
-  for (const fp of world.footprints) {
-    const [mx, my] = worldToBaseMap(fp.x, fp.z);
-    bCtx.fillStyle = fp.color;
-    const width = isRustHarbor || isTouchDevice ? Math.max(1, fp.w * mmScaleX) : 5;
-    const depth = isRustHarbor || isTouchDevice ? Math.max(1, fp.d * mmScaleZ) : 5;
-    bCtx.fillRect(mx - width / 2, my - depth / 2, width, depth);
-  }
-}
-
-drawStaticMinimap();
+const minimapHud = createMinimapHud({
+  canvas: minimapCanvas, map: regionMap, outline: renderer.overviewOutline,
+  north: island.northPts, south: island.southPts, roads: minimapRoads,
+  footprints: world.footprints, touch: isTouchDevice, harbor: isRustHarbor,
+});
 
 // Fullscreen island map (M): literal top-down render of the actual island
 // (orthographic overview camera), traffic/NPCs/vehicles hidden,
@@ -5156,83 +5058,17 @@ function getEffectiveMissionObjective() {
 }
 
 function drawMinimapOverlay() {
-  if (interiorState || !hudSettings.minimap) return;
-  const [playerBaseX, playerBaseY] = worldToBaseMap(player.x, player.z);
-  mmCtx.fillStyle = "#2bb5b8";
-  mmCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
-  mmCtx.drawImage(mmBase, minimapCanvas.width * 0.5 - playerBaseX, minimapCanvas.height * 0.5 - playerBaseY);
-
-  for (const npc of [
-    ...npcManager.npcs.filter((n) => n.routineId === "police_patrol"),
-    ...policeView.people.filter((n) => n.routineId === "police_patrol"),
-  ]) {
-    if (npc.inVehicle || npc.armed || npc.dead) continue;
-    const [nx, ny] = worldToMap(npc.x, npc.z);
-    mmCtx.fillStyle = npc.reaction ? "#ff6b6b" : "#60a5fa";
-    mmCtx.fillRect(nx - 1.1, ny - 1.1, 2.2, 2.2);
-  }
-
-  const passengerId = missionState?.run?.objective?.passenger?.npcId;
-  const hidesTravis = travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
-  for (const npc of namedNpcBodies) {
-    if (npc.tier !== 2) continue;
-    if (npc.npcId === passengerId) continue;
-    if (hidesTravis && npc.npcId === "travis-philips") continue;
-    if (wakeIntro?.playing && ["luana-caminos", "travis-philips"].includes(npc.npcId)) continue;
-    const [nx, ny] = worldToMap(npc.x, npc.z);
-    mmCtx.fillStyle = "#ffd166";
-    mmCtx.fillRect(nx - 1.5, ny - 1.5, 3, 3);
-  }
-
-  if (policeView.last) {
-    const [x,y] = worldToMap(policeView.last.x,policeView.last.z);
-    mmCtx.strokeStyle = "#ffca54";
-    mmCtx.beginPath();
-    mmCtx.arc(x,y,7,0,Math.PI*2);
-    mmCtx.stroke();
-  }
-  for (const rp of remotePlayers.getMarkers()) {
-    const [rx, ry] = worldToMap(rp.x, rp.z);
-    mmCtx.save();
-    mmCtx.translate(rx, ry);
-    mmCtx.rotate(-rp.heading + Math.PI);
-    mmCtx.fillStyle = "#ef4444";
-    mmCtx.strokeStyle = "#181c22";
-    mmCtx.lineWidth = 1.2;
-    mmCtx.beginPath();
-    mmCtx.moveTo(0, -5);
-    mmCtx.lineTo(3.5, 4);
-    mmCtx.lineTo(-3.5, 4);
-    mmCtx.closePath();
-    mmCtx.fill();
-    mmCtx.stroke();
-    mmCtx.restore();
-  }
-
-  const navObjective = getEffectiveMissionObjective();
-  const navTarget = navObjective ?? companionUi.destination;
-  missionNav.drawMinimap(mmCtx, worldToMap, player, navTarget, mapWaypoint, { dashed: !player.isInVehicle });
-  missionMarker.drawMinimap(mmCtx, worldToMap);
-  if (navObjective?.redirectedToCar && !mapWaypoint) {
-    drawWaypointPin(mmCtx, worldToMap, navObjective, 5, "#27afff");
-  }
-  if (raceFinish) raceMarker.drawMinimap(mmCtx, worldToMap);
-  const [px, py] = worldToMap(player.x, player.z);
-
-  mmCtx.save();
-  mmCtx.translate(px, py);
-  mmCtx.rotate(-player.heading + Math.PI);
-  mmCtx.fillStyle = "#3b82f6";
-  mmCtx.strokeStyle = "#181c22";
-  mmCtx.lineWidth = 1.4;
-  mmCtx.beginPath();
-  mmCtx.moveTo(0, -5);
-  mmCtx.lineTo(3.5, 4);
-  mmCtx.lineTo(-3.5, 4);
-  mmCtx.closePath();
-  mmCtx.fill();
-  mmCtx.stroke();
-  mmCtx.restore();
+  if (!isMinimapVisible({
+    enabled: hudSettings.minimap, interior: interiorState, touch: isTouchDevice, classes: document.body.classList,
+  })) return;
+  minimapHud.draw({
+    player, patrols: npcManager.npcs, policePeople: policeView.people, policeLast: policeView.last,
+    namedNpcs: namedNpcBodies, remotes: remotePlayers.players.values(),
+    passengerId: missionState?.run?.objective?.passenger?.npcId,
+    hidesTravis: travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_"),
+    wakeIntroPlaying: wakeIntro?.playing, missionNav, missionMarker, raceMarker: raceFinish ? raceMarker : null,
+    navObjective: getEffectiveMissionObjective(), companionDestination: companionUi.destination, waypoint: mapWaypoint,
+  });
 }
 
 function predictVehicleContacts(activeVehicle, simVehicles, input) {

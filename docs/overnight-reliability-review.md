@@ -158,3 +158,18 @@ a transform rather than changing layout width every frame.
   health/locale changes and name/price precedence are preserved. Main entry
   shed ~90 lines for the cohesive controllers. 11 focused tests / 84 asserts
   across frame HUD and realtime; 483-module browser-target build passed.
+
+### Minimap rendering
+
+- **PERF-04 fixed:** static minimap raster is built once when the HUD first
+  draws, not up front while disabled or hidden. Dialogue, hide-HUD, touch
+  chat and interiors do no minimap drawing. The exact authored outline,
+  holes, roads, footprints, colors, projection and track navigation are
+  preserved; out-of-crop actor icons now skip Canvas calls.
+- Replaced per-draw filtered/concatenated patrol lists and cloned remote
+  marker lists with iteration over existing read-only collections.
+- **HUD-02 fixed:** same-text interact prompts now invalidate on a language
+  change instead of keeping outdated labels until the prompt changes.
+- `minimap-hud.js` removes another ~160 lines from game main. Six focused
+  draw-free tests / 53 asserts cover projection, clipping, visible/hidden
+  states and resource failure; no visuals/FPS were claimed.
