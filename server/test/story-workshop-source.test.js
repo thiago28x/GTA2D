@@ -67,9 +67,11 @@ test("external valid revision applies to new snapshots; malformed source never a
   expect((await workshop.handle(put(current.revision,newer,true))).status).toBe(409);
   expect(readFileSync(path,"utf8")).toBe(broken);
   const repaired=await workshop.handle(put(recovery.revision,newer,true));expect(repaired.status).toBe(200);
-  expect((await repaired.json()).sourceError).toBeUndefined();
+  const restored=await repaired.json();expect(restored.sourceError).toBeUndefined();
   expect(JSON.parse(readFileSync(path,"utf8"))).toEqual(newer);
-  expect(readdirSync(dir)).toEqual(["story.json"]);
+  expect(restored.recoveryBackup).toContain("story-workshop-recovery");
+  expect(readFileSync(join(dir,restored.recoveryBackup),"utf8")).toBe(broken);
+  expect(readdirSync(dir).sort()).toEqual(["logs","story.json"]);
 }));
 test("chunked oversized catalog is rejected before disk mutation and startup corruption fails visibly",()=>withCatalog(async(path)=>{
   const workshop=createStoryWorkshop(path),before=readFileSync(path,"utf8");
@@ -80,4 +82,16 @@ test("chunked oversized catalog is rejected before disk mutation and startup cor
   expect(result.status).toBe(400);expect(pulls).toBeLessThan(6);expect(readFileSync(path,"utf8")).toBe(before);
   writeFileSync(path,"broken");
   expect(()=>createStoryWorkshop(path)).toThrow("Mission catalog");
+}));
+test("recovery preserves byte-exact invalid UTF-8; a blocked backup cannot replace the source",()=>withCatalog(async(path,dir)=>{
+  const workshop=createStoryWorkshop(path),broken=Buffer.from([0x7b,0xff,0x00]);
+  writeFileSync(path,broken);
+  const recovery=await (await workshop.handle(get())).json();
+  writeFileSync(join(dir,"logs"),"blocked");
+  const denied=await workshop.handle(put(recovery.revision,copy(),true));
+  expect(denied.status).toBe(500);expect(readFileSync(path)).toEqual(broken);
+  rmSync(join(dir,"logs"));
+  const restored=await (await workshop.handle(put(recovery.revision,copy(),true))).json();
+  expect(readFileSync(join(dir,restored.recoveryBackup))).toEqual(broken);
+  expect(JSON.parse(readFileSync(path,"utf8"))).toEqual(seed);
 }));

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { validateWorkshop, workshopMeta } from "../../shared/story-workshop.js";
 import { readTextBounded } from "../http/util.js";
-import { writeAtomicAuthoringText } from "../world/map-writer.js";
+import { writeAtomicAuthoringFile } from "../world/map-writer.js";
 
 const MAX_CATALOG_BYTES=96*1024;
 const digest=raw=>createHash("sha256").update(raw).digest("hex");
@@ -21,7 +22,7 @@ export function createStoryWorkshop(path){
     if(bytes.length>MAX_CATALOG_BYTES)throw new Error("Mission catalog is too large.");
     const revision=digest(bytes);
     try{return {stamp,revision,catalog:validateWorkshop(JSON.parse(bytes.toString("utf8"))),error:null};}
-    catch(error){return {stamp,revision,catalog:null,error:error.message};}
+    catch(error){return {stamp,revision,catalog:null,error:error.message,invalidBytes:bytes};}
   }
   let observed=read();
   // With no previously valid revision, fail visibly instead of substituting
@@ -76,14 +77,22 @@ export function createStoryWorkshop(path){
         const raw=JSON.stringify(update.catalog,null,2)+"\n";
         if(Buffer.byteLength(raw)>MAX_CATALOG_BYTES)return json({error:"Mission catalog is too large."},400);
         if(sourceStamp(path)!==current.stamp)return json({error:"The catalog changed on disk during validation. Reload it before saving."},409);
-        writeAtomicAuthoringText(path,raw,{label:"Mission catalog"});
+        let recoveryBackup=null;
+        if(current.error){
+          // Preserve the exact malformed bytes before replacing them. logs/
+          // is ignored by Git; digest naming ties this backup to its revision.
+          recoveryBackup=join("logs","story-workshop-recovery",basename(path)+"."+current.revision+".invalid.json");
+          writeAtomicAuthoringFile(join(dirname(path),recoveryBackup),current.invalidBytes,{label:"Mission recovery backup",createDirectory:true});
+          if(sourceStamp(path)!==current.stamp)return json({error:"The catalog changed on disk during recovery. Reload it before saving."},409);
+        }
+        writeAtomicAuthoringFile(path,raw,{label:"Mission catalog"});
         // Successful rename is authoritative, even if a subsequent stat
         // cannot be obtained. A later snapshot will re-read the file.
         const revision=digest(raw),catalog=JSON.parse(raw);
         cached={revision,catalog};lastWarning=null;
         try{observed={stamp:sourceStamp(path),revision,catalog,error:null};}
         catch{observed={stamp:null,revision,catalog,error:null};}
-        return json({...cached,meta:responseMeta});
+        return json({...cached,meta:responseMeta,...(recoveryBackup?{recoveryBackup}:{} )});
       }catch(error){
         warn(error);
         return json({error:"Could not read or save the story catalog. The last playable catalog is unchanged."},500);

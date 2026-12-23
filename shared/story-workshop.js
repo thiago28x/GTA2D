@@ -1,7 +1,7 @@
 import { getNpc, namedNpcs, resolveMissionNpc } from "./npc-registry.js";
 import { MISSIONS, isRoadMissionCar, validateMissionSteps } from "./missions.js";
 import { DOCKSIDE_CAR_NAME, DOCKSIDE_MISSION, DOCKSIDE_OFFER } from "./dockside-playtest.js";
-import { WAKE_ENGLISH, WAKE_INTRO_CUES, WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION, WAKE_DEBT } from "./wake-up-broke.js";
+import { WAKE_ENGLISH, WAKE_INTRO_CUES, WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION, WAKE_DEBT, WAKE_CAR_ID, WAKE_CAR_PAINT } from "./wake-up-broke.js";
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
 
 export const MISSION_CATEGORIES = Object.freeze({
@@ -164,6 +164,7 @@ export function workshopMeta() {
     npcs: namedNpcs().map(({ id, name }) => ({ id, name })),
     additionalPassengers: [{ id: rescuedSwimmerId, name: "Stranded swimmer" }],
     cars: VEHICLE_IDS.filter(isRoadMissionCar),
+    travisCar:{modelId:WAKE_CAR_ID,initialPaint:WAKE_CAR_PAINT},
     wake: { id: WAKE_UP_BROKE, version: WAKE_VERSION, reward: 0, english: WAKE_ENGLISH,
       cues: WAKE_INTRO_CUES, steps: WAKE_STEPS },
     legacy: Object.values(MISSIONS).filter(({ id }) => id !== DOCKSIDE_MISSION).map((m) => ({

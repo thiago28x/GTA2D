@@ -5,8 +5,8 @@ import { randomUUID } from "node:crypto";
 // Validated local authoring callers may stage a complete text file beside
 // its target. A failed rename leaves the old file untouched; never unlink
 // it to work around a Windows file lock.
-export function writeAtomicAuthoringText(target,json,{label="File",createDirectory=false}={}){
-  if(typeof json!=="string")throw new TypeError(label+" must be serializable text.");
+export function writeAtomicAuthoringFile(target,json,{label="File",createDirectory=false}={}){
+  if(typeof json!=="string"&&!(json instanceof Uint8Array))throw new TypeError(label+" must be serializable text or bytes.");
   const directory=dirname(target);
   if(createDirectory)mkdirSync(directory,{recursive:true});
   const temp = join(directory, `.${basename(target)}.${randomUUID()}.tmp`);
@@ -42,5 +42,5 @@ export function writeAtomicAuthoringText(target,json,{label="File",createDirecto
 export function writeIslandMapFile(target,map){
   const encoded=JSON.stringify(map,null,2);
   if(typeof encoded!=="string")throw new TypeError("Map must be serializable JSON.");
-  return writeAtomicAuthoringText(target,encoded+"\n",{label:"Map",createDirectory:true});
+  return writeAtomicAuthoringFile(target,encoded+"\n",{label:"Map",createDirectory:true});
 }
