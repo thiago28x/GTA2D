@@ -1,6 +1,7 @@
 // Runtime gameplay coastline rings are immutable after loading. Never cache
 // editor rings implicitly: sculpting/shoreline drags can mutate in place.
 const rings = new WeakMap();
+const staticTerrains = new WeakMap();
 const RAY_CELL = 8;
 const NEAR_CELL = 16;
 const MAX_MARGIN = 4;
@@ -8,11 +9,18 @@ const EMPTY = [];
 const MIN_EDGES = 32;
 const MAX_EDGE_CELLS = 1024;
 
-export function registerStaticCoastline(terrain, { preserveExisting = false } = {}) {
-  if (!terrain) return;
+export function registerStaticCoastline(terrain, { preserveExisting = false, sparseZeroFastPath = true } = {}) {
+  if (!terrain || !Array.isArray(terrain.polygon)) return;
+  if (!preserveExisting || !staticTerrains.has(terrain)) staticTerrains.set(terrain, sparseZeroFastPath);
   for(const ring of [terrain.polygon,...(terrain.holes??[]),...(terrain.islets??[]).flat()]) {
     if(Array.isArray(ring) && (!preserveExisting || !rings.has(ring))) rings.set(ring,{length:-1,index:null});
   }
+}
+
+// Explicit immutable runtime opt-in; false also allows isolated measurements
+// against the same registered coastline indices.
+export function maySkipZeroSparseTerrain(terrain) {
+  return staticTerrains.get(terrain) === true;
 }
 
 function push(map,key,i) {

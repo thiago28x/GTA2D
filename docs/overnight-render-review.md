@@ -195,3 +195,18 @@ World gameplay vehicles opt into a one-pose memo for exact ground elevation and 
 | Mangrove Bay (ungraded bypass) | 1.333 / 1.594ms | .854 / .792ms | .741 / .719ms |
 
 Runtime FPS is not established. Work saved depends on repeated poses in actual traffic/parking.
+
+## Phase 17 — exact zero-height shortcut on immutable sparse sculpt terrain (fixed)
+
+Vice Key has sparse sculpt edits but no base elevation/flatten zones. For immutable registered gameplay terrain only, sample the edit first. Nonpositive, signed-zero and NaN deltas always return the original +0 on either land or water when no base zones exist, so skip land-ring membership in that case. Every positive delta still uses original full land membership and shore-distance cap; water/land classification itself is unchanged. No edit value, geometry detail, shoreline or server/editor query behavior is changed. Coast registration supports disabling only this optimization for controlled measurement; mutable editor maps do not opt in.
+
+Two focused deterministic Node tests: 31,623 authored ring/shore/ramp/edit points across VP1/Rust/Mangrove, six exact ground/water/ramp comparisons each, 7,680 complete walk, road-car and boat steps; synthetic outer/holes/islet dense samples include negative, positive, NaN/infinite and signed-zero values. Unregistered mutable edit replacement stays live. Actual generated cap index and every attribute byte equal in three rounds.
+
+`node scripts/benchmark-sparse-terrain.mjs` (same registered coast indices both paths, CPU medians only):
+| Map | Mixed authored landHeight queries old / fast | Generated terrain cap old / fast |
+| --- | ---: | ---: |
+| VP1 (20k; 1,506 positive) | 45.915 / 3.191ms | 616.99 / 333.45ms (70,035 triangles) |
+| Rust Harbor (18k; 4,645 positive) | 6.946 / 6.929ms | 204.03 / 205.44ms (79,634) |
+| Mangrove Bay (18k; ungraded) | 1.158 / 1.128ms | n/a |
+
+This is about 14.4× for this VP1 isolated height-query distribution and an extra 283.5ms less isolated cap build time; no measured total loading time or game FPS.

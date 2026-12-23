@@ -1,4 +1,4 @@
-import { coastMarginCandidates, coastRayCandidates } from "./coastline-index.js";
+import { coastMarginCandidates, coastRayCandidates, maySkipZeroSparseTerrain } from "./coastline-index.js";
 import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
 import { createRoadSpanIndex, sampleRoadHeight } from "./road-height-index.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
@@ -731,6 +731,12 @@ export function sculptHeightCap(x, z, terrain) {
 export function landHeight(x, z, map = null) {
   const terrain = map?.terrain;
   if (!terrain?.polygon || !hasTerrainGrade(terrain)) return 0;
+  // Without base elevation/flatten zones, nonpositive/zero/NaN edits all
+  // produce exactly +0 on both land and water. Leave every positive edit
+  // on the original land membership and shore-distance path.
+  const sparseOnly = !terrain.elevationZones?.length && !terrain.flattenZones?.length && maySkipZeroSparseTerrain(terrain);
+  const earlyDelta = sparseOnly ? sampleHeightEdit(terrain.heightEdits, x, z) : undefined;
+  if (sparseOnly && !(earlyDelta > 0)) return 0;
   const rings = landRingsAt(x, z, terrain);
   if (!rings) return 0;
   let shoreDistance = -1;
@@ -741,7 +747,7 @@ export function landHeight(x, z, map = null) {
     return shoreDistance;
   };
   let groundHeight = computeBaseLandHeight(x, z, terrain, getShoreDistance);
-  const delta = sampleHeightEdit(terrain.heightEdits, x, z);
+  const delta = sparseOnly ? earlyDelta : sampleHeightEdit(terrain.heightEdits, x, z);
   if (delta) {
     let edited = Math.max(0, Math.min(18, groundHeight + delta));
     if (edited > groundHeight) {
