@@ -1414,7 +1414,7 @@ export async function createGameServer(overrides = {}) {
                 return;
               }
               if (!res.ok) {
-                sendWsErrorAndClose(ws, res.code, res.message, 1013);
+                sendWsErrorAndClose(ws,res.code,res.message,res.code==="INVALID_TICKET"?4009:1013);
                 return;
               }
               if (res.playtestMissionStarted && missionJumps?.get(user.id) === jump) missionJumps.delete(user.id);

@@ -131,3 +131,13 @@ Review base: `cfb55e7e5fbfcbd7f36fa1f94acfd2368a22fce2` (isolated startup review
 **Measured:** Synthetic MemoryStore 2,000 accounts/12,000 sessions, five alternating whole-summary calls, identical totals. Median 104.47→19.57 ms (~81% lower). No PostgreSQL wall-time claim; query structure consolidated.
 
 **Verification:** 7 focused analytics tests /65 assertions passed, including identical real disposable PG and memory cohorts (immature recent D7 not counted, mature D7 and D1, impersonation exclusion, delimiter-separated attribution), concurrent startup/session rollback tests and existing funnel/mission activation. No historical metric rewrite, browser or production database.
+
+## Phase 12 — friend projection and delayed join authorization
+
+**Fixed, P1/P2:** Friend-target ticket could remain valid after relationship removal during an unrelated story eligibility or player-load await, including a removal on another server that did not invoke local registry cleanup. Resolve story access before checking the relationship, and revalidate the durable relationship plus live target membership after account load, immediately before sampling a private friend-spawn position. Invalidated friend join never emits WELCOME or inserts the actor; ordinary public joins unaffected. Friend API malformed ID types now return normal bad-request, private lists use no-store.
+
+**Optimized:** Friend list did 1 friendship query + up to 100 full account-profile queries, fetching email/roles/analytics unnecessarily. One projected PG join returns only friend id/name/level/status/direction, continues legacy duplicate reconciliation and adds live presence from existing local room state. MemoryStore mirrors the projection. No public response fields changed.
+
+**Measured:** Disposable local PostgreSQL 100 synthetic friendships, seven alternating query/projection blocks. Rows identical; median 1.970→0.480 ms (~76% less local query time), 101 queries→1. This is a local DB projection probe, not production latency or FPS.
+
+**Verification:** 10 targeted friend/lifecycle tests /89 assertions passed, including Memory/real PG projected accepted/pending/legacy duplicate rows, ordinary successful friend join, malformed ID rejection, and a real two-account loopback JOIN paused during account load while durable relationship was removed without local revocation hook: INVALID_TICKET, no WELCOME, no inserted actor. No browser, provider or production database.

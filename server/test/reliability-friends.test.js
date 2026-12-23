@@ -23,8 +23,14 @@ for (const postgres of [false,true]) test("simultaneous reverse friend invites a
     }
     expect(await store.areFriends("alice","betty")).toBe(true);
     expect(await store.listFriendships("alice")).toHaveLength(1);
+    expect(await store.listFriendProfiles("alice")).toEqual([{
+      otherId:"betty",status:"accepted",direction:"accepted",username:"betty",level:1,
+    }]);
 
     await store.sendFriendRequest("alice","carol");
+    expect((await store.listFriendProfiles("alice")).find(f=>f.otherId==="carol")).toEqual({
+      otherId:"carol",status:"pending",direction:"outgoing",username:"carol",level:1,
+    });
     // Alice reaches her cap after making the request; Carol's acceptance
     // must not put the sender over 100 even if Carol is below her own cap.
     if(postgres) await store.sql`INSERT INTO friendships(requester_id,addressee_id,status)
