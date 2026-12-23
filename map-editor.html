@@ -1371,6 +1371,7 @@ import { groundPadLabel, paintedPadAt, patchAt } from "./game3d/editor-pad-selec
 import { buildIslandTerrain } from "./game3d/island.js";
 import { buildLocalParkedCar, populateIslandWorld } from "./game3d/world.js";
 import { PixelGameRenderer } from "./game3d/renderer.js";
+import { EditorMarkerMove } from "./game3d/editor-marker-move.js";
 import { accentAvailable, buildingOptions, homeAccentOptions, lotRecipe, MAX_SHOP_SIGN_LENGTH, normalizeAccent, normalizeShopSignText, PROP_NAMES, randomBuildingSeed } from "./buildings3d/building-options.js";
 import {
   buildProceduralHouse, releaseProceduralHouseTextures, adoptProceduralHouseEditorBatchResources,
@@ -5909,7 +5910,10 @@ const poleEditor = (() => {
   let tool = "move"; // "move" | "addPole" | "addLamp" | "delete"
   let markers = [];
   let selected = null;
-  let dragging = null;
+  const markerMove = new EditorMarkerMove((marker, x, z) => {
+    marker.group.position.set(x, landHeight(x, z, { terrain: currentTerrain }) + 0.18, z);
+    requestEditorDraw();
+  });
 
   function ensureFurniture() {
     if (!currentFurniture || typeof currentFurniture !== "object") {
@@ -5961,6 +5965,7 @@ const poleEditor = (() => {
   }
 
   function clearMarkers() {
+    markerMove.cancel();
     while (group.children.length) group.remove(group.children[0]);
     markers = [];
   }
@@ -5994,11 +5999,12 @@ const poleEditor = (() => {
   function setActive(on) {
     active = !!on;
     group.visible = active;
-    if (!active) { selected = null; dragging = null; clearMarkers(); }
+    if (!active) { selected = null; clearMarkers(); }
     else rebuild();
   }
 
   function setTool(next) {
+    if (next !== tool) markerMove.cancel();
     tool = next;
     canvas.classList.toggle("placing", active && (tool === "addPole" || tool === "addLamp"));
     updateUI();
@@ -6017,6 +6023,7 @@ const poleEditor = (() => {
     if (island) island.rebuildRoads(readMapState());
     pushHistory();
     rebuild();
+    requestEditorDraw();
   }
 
   function deleteMarker(m) {
@@ -6125,54 +6132,52 @@ const poleEditor = (() => {
       if (m) deleteMarker(m);
       return;
     }
+    const old = selected && markers.find(item => item.kind === selected.kind && item.key === selected.key);
+    if (old) old.ring.material = old.kind === "pole" ? poleMat : lampMat;
+    selected = m ? { kind: m.kind, key: m.key, source: m.source } : null;
     if (m) {
-      selected = { kind: m.kind, key: m.key, source: m.source };
-      dragging = m;
-      canvas.setPointerCapture?.(e.pointerId);
-      rebuild();
+      m.ring.material = selMat;
+      if (markerMove.begin(e.pointerId, island, m, groundPoint(e))) canvas.setPointerCapture?.(e.pointerId);
       setStatus(`Selected ${m.kind === "pole" ? "utility pole" : "streetlight"} — drag to move or press Delete.`);
-    } else {
-      selected = null;
-      rebuild();
     }
+    updateUI();
+    requestEditorDraw();
   }
 
   function move(e) {
-    if (!dragging) return;
-    const pt = groundPoint(e);
-    if (!pt) return;
-    const x = Math.round(pt.x * 100) / 100;
-    const z = Math.round(pt.z * 100) / 100;
-    dragging.x = x;
-    dragging.z = z;
-    dragging.group.position.set(x, landHeight(x, z, { terrain: currentTerrain }) + 0.18, z);
+    if (markerMove.gesture?.pointerId !== e.pointerId) return;
+    markerMove.update(e.pointerId, island, groundPoint(e));
   }
 
   function up(e) {
-    if (!dragging) return;
-    const m = dragging;
-    dragging = null;
+    const result = markerMove.finish(e.pointerId, island);
+    if (!result) return;
+    const { marker: m, x, z } = result;
     const f = ensureFurniture();
     if (m.kind === "pole") {
       if (m.source === "added") {
         const p = f.addedPoles.find(item => item.id === m.key);
-        if (p) { p.x = m.x; p.z = m.z; }
+        if (p) { p.x = x; p.z = z; }
       } else {
-        f.movedPoles[m.key] = [m.x, m.z];
+        f.movedPoles[m.key] = [x, z];
       }
     } else {
       if (m.source === "added") {
         const l = f.addedLamps.find(item => item.id === m.key);
-        if (l) { l.x = m.x; l.z = m.z; }
+        if (l) { l.x = x; l.z = z; }
       } else {
-        f.movedLamps[m.key] = [m.x, m.z];
+        f.movedLamps[m.key] = [x, z];
       }
     }
     commitRebuild();
-    setStatus(`Moved ${m.kind === "pole" ? "utility pole" : "streetlight"} to (${m.x.toFixed(1)}, ${m.z.toFixed(1)}).`);
+    setStatus(`Moved ${m.kind === "pole" ? "utility pole" : "streetlight"} to (${x.toFixed(1)}, ${z.toFixed(1)}).`);
   }
 
-  return { setActive, setTool, rebuild, down, move, up, remove, resetEdits, autoClear };
+  return {
+    setActive, setTool, rebuild, down, move, up, remove, resetEdits, autoClear,
+    get dragging() { return markerMove.gesture; },
+    cancel: pointerId => markerMove.cancel(pointerId),
+  };
 })();
 
 function setEditorMode(mode) {
@@ -6643,7 +6648,7 @@ canvas.addEventListener("dblclick", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
-  if ([drag, modelScaleDrag, propDrag, roadEditor.draggingNode, terrainEditor.dragging].some(d => d && d.pointerId !== e.pointerId)) return;
+  if ([drag, modelScaleDrag, propDrag, roadEditor.draggingNode, terrainEditor.dragging, poleEditor.dragging].some(d => d && d.pointerId !== e.pointerId)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -6927,7 +6932,7 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 function hasLiveEditorGesture() {
-  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || terrainEditor.dragging || parkingMove?.isDragging ||
+  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || terrainEditor.dragging || poleEditor.dragging || parkingMove?.isDragging ||
     drag?.mode === "move" || drag?.mode === "gizmo");
 }
 
@@ -6938,13 +6943,16 @@ function absolutePointerScope() {
   if (drag) return ["gizmo", "move", "selectRect"].includes(drag.mode) ? drag : null;
   if (editorMode === "roads" && roadEditor.draggingNode) return roadEditor.draggingNode;
   if (editorMode === "terrain" && terrainEditor.dragging) return terrainEditor.dragging;
+  if (editorMode === "poles" && poleEditor.dragging) return poleEditor.dragging;
   return placingPreview;
 }
 
 function cancelEditorDrag(pointerId) {
   pointerSamples.clear(pointerId);
   const cancelledCoast = terrainEditor.cancelVertexDrag(pointerId);
-  let cancelled = roadEditor.cancelNodeDrag(pointerId) || cancelledCoast;
+  const cancelledRoad = roadEditor.cancelNodeDrag(pointerId);
+  const cancelledPole = poleEditor.cancel(pointerId);
+  let cancelled = cancelledRoad || cancelledCoast || cancelledPole;
   if (propDrag && (pointerId == null || pointerId === propDrag.pointerId)) {
     finishPropDrag(false);
     cancelled = true;
@@ -7193,7 +7201,11 @@ canvas.addEventListener("pointerup", (e) => {
     return;
   }
   if (editorMode === "fences" && e.button === 0) { fenceEditor.up(e); return; }
-  if (editorMode === "poles" && e.button === 0) { poleEditor.up(e); return; }
+  if (editorMode === "poles" && e.button === 0) {
+    pointerSamples.drain(poleEditor.dragging, applyEditorPointerMove, e);
+    poleEditor.up(e);
+    return;
+  }
   if (beachPropStroke?.pointerId === e.pointerId) {
     flushBrushInput("beach-prop");
     const p = groundPoint(e);
