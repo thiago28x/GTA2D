@@ -145,6 +145,7 @@
         </div>
         <div class="misc-section"><span class="misc-heading">File</span>
           <button id="btnRestoreDraft" hidden title="Restore unsaved local browser draft for this island">Restore Draft</button>
+          <button id="btnRestoreConflictDraft" hidden>Restore Conflict Draft</button>
           <button id="btnExport" title="Export JSON (Objects mode: X)">Export (X)</button>
           <button id="btnImport" title="Import JSON (Objects mode: O)">Import (O)</button>
           <input type="file" id="fileImport" accept="application/json,.json" hidden />
@@ -1299,6 +1300,7 @@ function applyRendererQuality(options) {
 applyRendererQuality(editorPerformance.state(null, false));
 
 const editorLocale = currentLanguage();
+$("btnRestoreConflictDraft").textContent = editorMapAuthoringText("Restore Conflict Draft", editorLocale);
 const captureEditorPerformance = new URLSearchParams(location.search).get("editorPerf") === "1";
 let diagnostics = null;
 if (captureEditorPerformance) {
@@ -1972,8 +1974,16 @@ function deedPricingFingerprint(map) {
   return JSON.stringify((map.objects||[]).filter(o=>o.propertyPricing)
     .map(o=>[o.id,o.propertyPricing.cashPrice,o.propertyPricing.heatPrice]).sort((a,b)=>a[0].localeCompare(b[0])));
 }
-let pendingDraft = null;
+let pendingDraft = null, pendingConflictDraft = null;
 let hasUnsavedChanges = false;
+
+function setPendingMapDrafts(draft, conflict) {
+  pendingDraft = draft;
+  pendingConflictDraft = conflict;
+  mapAuthoring.setRecoveryPending(activeMapId, Boolean(conflict));
+  $("btnRestoreDraft").hidden = !draft;
+  $("btnRestoreConflictDraft").hidden = !conflict;
+}
 
 function showMapSaveState(message, color = "#ffd180") {
   const status = $("parkingSaveState");
@@ -2033,11 +2043,16 @@ async function loadMapForRegion(mapId) {
       const fileJson = JSON.stringify(serializeState());
       const conflictDraft = editorDrafts.readConflict(mapId);
       if (conflictDraft) mapAuthoring.requireManualSave(mapId);
-      const draft = conflictDraft ?? editorDrafts.read(mapId);
-      pendingDraft = draft && JSON.stringify(draft) !== fileJson ? draft : null;
-      $("btnRestoreDraft").hidden = !pendingDraft;
+      const accepted = mapAuthoring.latestAccepted(mapId);
+      const draft = accepted ? JSON.parse(accepted) : editorDrafts.read(mapId);
+      const conflictJson = conflictDraft && JSON.stringify(conflictDraft);
+      const draftJson = draft && JSON.stringify(draft);
+      setPendingMapDrafts(
+        draftJson && draftJson !== fileJson && draftJson !== conflictJson ? draft : null,
+        conflictJson && conflictJson !== fileJson ? conflictDraft : null,
+      );
       setDirty(false);
-      return { source: "file", applied, hasDraft: Boolean(pendingDraft) };
+      return { source: "file", applied, hasDraft: Boolean(pendingDraft || pendingConflictDraft) };
     });
     return result;
   } catch (err) {
@@ -2135,14 +2150,16 @@ function updateHistoryButtons() {
   $("btnRedo").disabled = !revisions.canRedo;
 }
 function autosave(json) {
-  if (!mapAuthoring.canAutoSave(activeMapId)) {
+  mapAuthoring.noteAccepted(activeMapId,json);
+  const automatic = mapAuthoring.canAutoSave(activeMapId);
+  if (!automatic && !pendingConflictDraft) {
     editorDrafts.writeConflict(activeMapId,json);
     showMapSaveState(editorMapAuthoringText("Map file changed on disk", editorLocale), "#fca5a5");
     return;
   }
   try {
     editorDrafts.write(activeMapId, json);
-    showMapSaveState($("chkAutoSave").checked ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
+    showMapSaveState($("chkAutoSave").checked && automatic ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
   } catch {
     showMapSaveState("Draft unavailable · Save File to apply", "#fca5a5");
   }
@@ -7186,10 +7203,22 @@ $("selMap").addEventListener("change", async (e) => {
 $("btnRestoreDraft").addEventListener("click", () => {
   if (!pendingDraft) return;
   const { applied } = applyState(pendingDraft);
-  pendingDraft = null;
-  $("btnRestoreDraft").hidden = true;
+  setPendingMapDrafts(null,pendingConflictDraft);
   pushHistory();
   setStatus(`Restored browser draft (${applied} edit(s)). Click Save File to write it to data/island-maps/${activeMapId}.json.`);
+});
+
+$("btnRestoreConflictDraft").addEventListener("click", () => {
+  if (!pendingConflictDraft) return;
+  const keepOrdinary = hasUnsavedChanges && revisions.currentJson();
+  if (keepOrdinary) {
+    try { editorDrafts.write(activeMapId,keepOrdinary); } catch {}
+  }
+  applyState(pendingConflictDraft);
+  mapAuthoring.requireManualSave(activeMapId);
+  setPendingMapDrafts(keepOrdinary ? JSON.parse(keepOrdinary) : pendingDraft,null);
+  pushHistory();
+  setStatus(editorMapAuthoringText("Conflict draft restored. Review it before using Save File.", editorLocale));
 });
 
 $("btnApplyTerrain").addEventListener("click", () => {
@@ -8220,9 +8249,9 @@ async function saveToServer({ auto = false } = {}) {
       try { body = await mapAuthoring.write(savedMapId, json); }
       catch (error) {
         if (error instanceof EditorMapSourceChanged) {
-          // Use the latest accepted revision, never an in-progress gesture.
-          const snapshot = mapSession.loadedMapId === savedMapId ? revisions.currentJson() ?? json : json;
-          editorDrafts.writeConflict(savedMapId,snapshot);
+          // A delayed conflict may arrive after another island committed.
+          // The per-map accepted copy is newer than this request.
+          mapAuthoring.preserveConflict(savedMapId,json,editorDrafts);
         }
         throw error;
       }
@@ -8240,12 +8269,12 @@ async function saveToServer({ auto = false } = {}) {
       return;
     }
     editorDrafts.clear(activeMapId);
-    if (!auto) {
+    mapAuthoring.discardAccepted(activeMapId);
+    if (!auto && !pendingConflictDraft) {
       editorDrafts.clearConflict(activeMapId);
       mapAuthoring.finishManualSave(activeMapId);
     }
-    pendingDraft = null;
-    $("btnRestoreDraft").hidden = true;
+    setPendingMapDrafts(null,pendingConflictDraft);
     setDirty(false);
     showMapSaveState(`Map file saved · ${new Date().toLocaleTimeString()}`, "#81e6be");
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
@@ -8308,8 +8337,8 @@ $("btnReloadFile").addEventListener("click", async () => {
   const preserveConflict = !mapAuthoring.canAutoSave(mapId) && hasDraft;
   if (!preserveConflict) {
     editorDrafts.clear(mapId);
-    pendingDraft = null;
-    $("btnRestoreDraft").hidden = true;
+    mapAuthoring.discardAccepted(mapId);
+    setPendingMapDrafts(null,null);
   }
   revisions.reset();
   pushHistory({ markDirty: false });
@@ -8323,8 +8352,7 @@ $("btnReset").addEventListener("click", () => {
   if (!confirmMissionDeletion(buildingsRemovedBy(base), "Reset this map to its base layout")) return;
   applyState(base);
   editorDrafts.clear(activeMapId);
-  pendingDraft = null;
-  $("btnRestoreDraft").hidden = true;
+  setPendingMapDrafts(null,pendingConflictDraft);
   pushHistory();
   setStatus(`${map.name} reset to base Vice Key layout. Click Save File to save.`);
 });

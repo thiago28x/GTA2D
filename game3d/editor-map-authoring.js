@@ -5,6 +5,8 @@ import {
 } from "../shared/editor-map-wire.js";
 
 export const editorMapAuthoringText = makeUiTranslator([
+  ["Restore Conflict Draft", "Restaurar rascunho do conflito", "Restaurar borrador del conflicto", "Ripristina bozza in conflitto"],
+  ["Conflict draft restored. Review it before using Save File.", "Rascunho do conflito restaurado. Revise antes de salvar o arquivo.", "Se restauró el borrador del conflicto. Revísalo antes de guardar el archivo.", "Bozza in conflitto ripristinata. Controllala prima di salvare il file."],
   ["Map file changed on disk", "O arquivo do mapa mudou no disco", "El archivo del mapa cambió en el disco", "Il file della mappa è cambiato sul disco"],
   ["This island changed on disk. Your edits are still here. Export JSON before reloading the file.", "Esta ilha mudou no disco. Suas alterações continuam aqui. Exporte o JSON antes de recarregar o arquivo.", "Esta isla cambió en el disco. Tus cambios siguen aquí. Exporta el JSON antes de recargar el archivo.", "Quest'isola è cambiata sul disco. Le tue modifiche sono ancora qui. Esporta il JSON prima di ricaricare il file."],
   ["Disk version loaded. Your conflict draft is available. Review it before using Save File.", "Versão do disco carregada. Seu rascunho do conflito está disponível. Revise antes de salvar o arquivo.", "Se cargó la versión del disco. Tu borrador del conflicto está disponible. Revísalo antes de guardar el archivo.", "Versione su disco caricata. La bozza in conflitto è disponibile. Controllala prima di salvare il file."],
@@ -23,6 +25,8 @@ export class EditorMapAuthoring {
   #revisions = new Map();
   #blocked = new Set();
   #manual = new Set();
+  #acceptedDrafts = new Map();
+  #unresolvedDrafts = new Set();
 
   constructor({ request = (...args) => globalThis.fetch(...args), readMap = fetchRegionMap } = {}) {
     this.request = request;
@@ -54,6 +58,24 @@ export class EditorMapAuthoring {
   canAutoSave(mapId) { return !this.#blocked.has(mapId) && !this.#manual.has(mapId); }
   requireManualSave(mapId) { this.#manual.add(mapId); }
   finishManualSave(mapId) { this.#manual.delete(mapId); }
+  noteAccepted(mapId, json) { this.#acceptedDrafts.set(mapId,json); }
+  latestAccepted(mapId, fallback = null) { return this.#acceptedDrafts.get(mapId) ?? fallback; }
+  discardAccepted(mapId) { this.#acceptedDrafts.delete(mapId); }
+  recoveryPending(mapId) { return this.#unresolvedDrafts.has(mapId); }
+  setRecoveryPending(mapId, pending) {
+    if (pending) this.#unresolvedDrafts.add(mapId);
+    else this.#unresolvedDrafts.delete(mapId);
+  }
+
+  // The failed request can be older than the last accepted edit and resolve
+  // after a different island is already open. Never recover from that older
+  // payload if we have a newer revision in this tab.
+  preserveConflict(mapId, requestJson, draftStore) {
+    const accepted = this.latestAccepted(mapId, requestJson);
+    if (!this.recoveryPending(mapId)) return draftStore.writeConflict(mapId, accepted);
+    try { draftStore.write(mapId, accepted); return true; }
+    catch { return false; } // the in-tab accepted copy remains available
+  }
 
   async write(mapId, json) {
     if (this.blocked(mapId)) throw new EditorMapSourceChanged();

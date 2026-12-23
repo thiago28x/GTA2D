@@ -134,3 +134,44 @@ test("an ambiguous guarded receipt blocks automatic overwrite; old and read-only
   expect(preview.map.regionId).toBe(regionId);
   for(const lang of ["pt","es","it"]) expect(editorMapAuthoringText("Map file changed on disk",lang)).not.toBe("Map file changed on disk");
 });
+
+test("late conflict after switching islands preserves the outgoing accepted edit without overwriting an older unresolved draft",async()=>{
+  const other="mangrove-bay-2";
+  let failWrite;
+  const failed=new Promise(resolve=>{failWrite=resolve;});
+  const sent=[], conflicts=[], ordinary=[], client=new EditorMapAuthoring({
+    request:async(path,init)=>{
+      sent.push([path,init.body]);
+      return failed;
+    },
+  });
+  const store={write:(id,json)=>ordinary.push([id,json]),writeConflict:(id,json)=>conflicts.push([id,json])};
+  const session=new EditorMapSession(),open=id=>session.load(id,async()=>synthetic(id),map=>{
+    client.commitRead(id,{map,revision:revision("a")});return map;
+  });
+  await open(regionId);
+  client.noteAccepted(regionId,"Vice R1");
+  const write=session.save(regionId,async()=>{
+    try { return await client.write(regionId,"Vice R1"); }
+    catch(error){client.preserveConflict(regionId,"Vice R1",store);throw error;}
+  });
+  client.noteAccepted(regionId,"Vice R2 outgoing");
+  await open(other);
+  client.noteAccepted(other,"Mangrove edit");
+  failWrite(Response.json({ok:false,code:"map_source_changed"},{status:409}));
+  await expect(write.promise).rejects.toBeInstanceOf(EditorMapSourceChanged);
+  expect(sent).toEqual([[route,"Vice R1"]]);
+  expect(conflicts).toEqual([[regionId,"Vice R2 outgoing"]]);
+  expect(client.latestAccepted(other)).toBe("Mangrove edit");
+  client.setRecoveryPending(regionId,true);
+  await open(regionId);
+  expect(client.canAutoSave(regionId)).toBe(false);
+  client.noteAccepted(regionId,"New disk edit alongside unresolved recovery");
+  client.preserveConflict(regionId,"Earlier payload",store);
+  expect(conflicts).toEqual([[regionId,"Vice R2 outgoing"]]);
+  expect(ordinary).toEqual([[regionId,"New disk edit alongside unresolved recovery"]]);
+  client.setRecoveryPending(regionId,false);
+  client.noteAccepted(regionId,"Recovered conflict, then edited");
+  client.preserveConflict(regionId,"Earlier payload",store);
+  expect(conflicts.at(-1)).toEqual([regionId,"Recovered conflict, then edited"]);
+});
