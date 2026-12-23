@@ -313,3 +313,7 @@ For live drag source, recompute the same sampled curves, bridge profiles and joi
 | Mangrove Bay | 13,439 / 643 | 1,428 / 1 | 21.30 / 3.31ms |
 
 Initial settled schematic build VP1 5.70ms, Rust28.06ms, Mangrove.82ms. Selected-road detail path keeps actual selected road and one schematic for others. Every live schematic vertex/index/attribute byte matched the corresponding settled schematic after the full detailed rebuild in each round; this does not claim identical decorative road mesh (intended low quality). Old full rebuild timings exclude additional editor foliage/UI work, now deferred until final commit by coordinator. No browser/GPU/FPS measurement, no authored data written.
+
+## Phase 31 — explicit editor-only flat water pass (fixed)
+
+Existing motion water preview still computed the shoreline gradient per pixel (including edge-loop work near the coast). Add `WaterSystem.setEditorFlatPreview(bool)` independent uniform, initially false. Fast editor can return existing mid-water color immediately before shoreline/backwater/animation sampling; Detail restores the exact previous shader path. No ocean geometry, coast classification, water physics, actual gameplay default or saved terrain changes. Focused real-Three test verifies default-off, shader early return before shoreline call, independent motion/coastal-alpha/color state and terrain update. Actual fragment count, GPU time and FPS not measured; this removes the expensive shoreline/detail computations from every pixel that uses the explicitly flat editor branch. No browser.

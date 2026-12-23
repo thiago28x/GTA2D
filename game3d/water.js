@@ -16,6 +16,7 @@ const OCEAN_FRAG = /* glsl */ `
 
   uniform float uTime;
   uniform bool uMotionPreview;
+  uniform bool uEditorFlatPreview;
   uniform vec3 uShallowColor;
   uniform vec3 uMidColor;
   uniform vec3 uDeepColor;
@@ -134,6 +135,12 @@ const OCEAN_FRAG = /* glsl */ `
   }
 
   void main() {
+    // Editor Fast mode intentionally skips every shoreline edge, animation
+    // and shading sample. Gameplay never sets this uniform.
+    if (uEditorFlatPreview) {
+      gl_FragColor = vec4(uMidColor, uPostSceneAlpha);
+      return;
+    }
     vec2 p = vWorldPos.xz;
     float backwater = backwaterAt(p);
     // Keep the shore gradient while skipping animated water detail in editor motion.
@@ -288,6 +295,7 @@ export class WaterSystem {
       uTime: { value: 0 },
       uPostSceneAlpha: { value: 1 },
       uMotionPreview: { value: false },
+      uEditorFlatPreview: { value: false },
       uShallowColor: { value: new THREE.Color("#45d4cc") },
       uMidColor: { value: new THREE.Color("#20a8b5") },
       uDeepColor: { value: new THREE.Color("#147b96") },
@@ -343,6 +351,10 @@ export class WaterSystem {
 
   setMotionPreview(active) {
     this.sharedUniforms.uMotionPreview.value = active;
+  }
+
+  setEditorFlatPreview(active) {
+    this.sharedUniforms.uEditorFlatPreview.value = Boolean(active);
   }
 
   updateTerrain(map = null) {
