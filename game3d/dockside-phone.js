@@ -125,6 +125,8 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   showroomTab.onclick = () => {
     const url = new URL("/showroom.html", location.origin);
     url.searchParams.set("lang", locale);
+    url.searchParams.set("from", "game");
+    url.hash="christmas";
     gamePage().open(url.href, "_blank", "noopener,noreferrer");
   };
   tabs.append(inboxTab, missionsTab, taxiTab, homesTab, showroomTab);

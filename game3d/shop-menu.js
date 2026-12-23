@@ -65,7 +65,7 @@ export function createShopMenu({ onBuy }) {
             NEED_WEAPON: "You need the matching weapon first.",
             FULL_AMMO: "Ammo is already full.",
             INSUFFICIENT_FUNDS: "Not enough cash.",
-          }[msg.code] || "Can't buy that right now.");
+          }[msg.code] || "Unavailable right now.");
     },
   };
 }

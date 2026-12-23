@@ -1,10 +1,14 @@
 import { API_URL, getToken } from "./auth.js";
 
 import { ENTRY_LOCALES, entryLanguage, entryTranslator, entryUrl, translateEntryPage } from "../shared/entry-i18n.js";
+import { SHOWROOM_COPY } from "../shared/showroom-copy.js";
+import { seasonalCarOffer } from "../shared/seasonal-car-offers.js";
 
 const language = entryLanguage();
 const locale = ENTRY_LOCALES[language];
 const t = entryTranslator("payments", language);
+const col={en:0,pt:1,es:2,it:3}[language]??0;
+const st=(key,values={})=>SHOWROOM_COPY[key][col].replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
 translateEntryPage(t, language);
 document.querySelector("#backShowroom").href = entryUrl("/showroom.html#heat", language);
 document.querySelector("#backLobby").href = entryUrl("/lobby.html", language);
@@ -13,11 +17,13 @@ const params = new URLSearchParams(location.search);
 const order = params.get("order");
 // Only a known local seasonal SKU associated with this exact checkout is
 // accepted. Payment receipts remain server-verified; this never buys a car.
-const seasonalItems = new Set(["xmas-countash-noel","xmas-skyline-arctic","xmas-mistletoe-lowrider","xmas-santas-getaway"]);
+
 let seasonalItem;
 try { if (order) seasonalItem=sessionStorage.getItem("tv-seasonal-checkout-order:"+order); } catch {}
-const seasonalReturn = seasonalItems.has(seasonalItem) ? entryUrl("/showroom.html?item="+encodeURIComponent(seasonalItem)+"#christmas",language) : null;
-if (seasonalReturn) document.querySelector("#backShowroom").href=seasonalReturn;
+const selectedCar=seasonalCarOffer(seasonalItem);
+let gameSource=false;try{const at=Number(sessionStorage.getItem("tv-seasonal-source"));gameSource=at>0&&Date.now()-at<12*3600000;}catch{}
+const seasonalReturn = selectedCar ? entryUrl("/showroom.html?item="+encodeURIComponent(seasonalItem)+(gameSource?"&from=game":"")+"#christmas",language) : null;
+if (seasonalReturn) {const back=document.querySelector("#backShowroom");back.href=seasonalReturn;back.textContent=st("holidayBackToCar",{name:selectedCar.name});}
 const heading = document.querySelector("#heading");
 const note = document.querySelector("#note");
 const items = document.querySelector("#items");
@@ -55,24 +61,29 @@ function receipt(payment) {
   items.append(row);
 }
 
+function showSignIn(){
+  heading.textContent=t("signInHeading");note.textContent=t("signInNote");items.replaceChildren();
+  const validOrder=typeof order==="string"&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(order);
+  const loginPath=validOrder?"/landing.html?return=payment&order="+encodeURIComponent(order)+(params.get("back")==="1"?"&back=1":""):"/landing.html";
+  actions.replaceChildren(Object.assign(node("a",t("signIn")),{href:entryUrl(loginPath,language)}));
+}
 async function refresh() {
   if (loading) return;
   loading = true;
   clearTimeout(timer);
   try {
+    const token=getToken();if(!token){showSignIn();return;}
     const query = new URLSearchParams(order ? {order} : {page});
     const res = await fetch(API_URL + "/api/shop/payments?" + query, {
-      headers: {Authorization: "Bearer " + getToken()}, cache: "no-store",
+      headers: {Authorization: "Bearer " + token}, cache: "no-store",
     });
     if (res.status === 401) {
-      heading.textContent = t("signInHeading");
-      note.textContent = t("signInNote");
-      items.replaceChildren();
-      actions.replaceChildren(Object.assign(node("a", t("signIn")), {href:entryUrl("/landing.html", language)}));
-      return;
+      if(getToken()===token)try{localStorage.removeItem("vk_token")}catch{}
+      showSignIn();return;
     }
     if (!res.ok) throw Error();
     const {payments, more} = await res.json();
+    if(getToken()!==token){showSignIn();return;}
     items.replaceChildren();
     actions.replaceChildren();
     if (order) {
@@ -81,8 +92,9 @@ async function refresh() {
       if (status === "paid" && seasonalReturn && !params.has("back")) {
         // Reopen the car after the signed payment has actually been credited.
         // The player must explicitly confirm the HEAT purchase there.
-        try { sessionStorage.removeItem("tv-seasonal-checkout-order:"+order); } catch {}
-        location.replace(seasonalReturn); return;
+        heading.textContent=t("paid");note.textContent=st("holidayPaymentReady",{name:selectedCar.name});payments.forEach(receipt);
+        await new Promise(resolve=>setTimeout(resolve,600));
+        if(getToken()===token){try { sessionStorage.removeItem("tv-seasonal-checkout-order:"+order); } catch {}location.replace(seasonalReturn)}else showSignIn();return;
       }
       heading.textContent = status === "pending" && params.has("back") ? t("stopped")
         : statusLabel(status);
@@ -94,6 +106,8 @@ async function refresh() {
         partial: t("partialNote"),
         disputed: t("disputedNote"),
       }[status] || t("accountNote");
+      if(seasonalReturn&&status==="pending"&&!params.has("back"))note.textContent=st("holidayPaymentPending",{name:selectedCar.name});
+      if(seasonalReturn&&status!=="pending")actions.append(Object.assign(node("a",st("holidayBackToCar",{name:selectedCar.name})),{href:seasonalReturn}));
       actions.append(Object.assign(node("a", t("all")), {href:entryUrl("/payments.html", language)}));
       if (status === "paid") button(t("close"), () => window.close());
       if (status === "pending") timer = setTimeout(refresh, 5000);

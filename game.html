@@ -807,6 +807,21 @@
       margin-bottom: 6px;
     }
 
+    .settings-store-link { display:inline-flex; align-items:center; margin:6px 0 0 7px; min-height:36px; padding:5px 10px; border:1px solid #d2ad63; border-radius:4px; background:#503b28; color:#fff0b7; text-decoration:none; font-size:13px; font-weight:800; }
+    .settings-store-link:hover,.settings-store-link:focus-visible { background:#82623b; color:#fff; }
+    .collector-garage-panel { margin:8px 0; border:1px solid #ac854e; padding:8px; border-radius:6px; }
+    .collector-garage-panel[hidden] { display:none; }
+    .collector-garage-panel h4 { margin:0 0 6px; font-size:13px; color:#c5963e; }
+    .collector-garage-row { display:flex; align-items:center; gap:8px; padding:5px 0; border-top:1px solid #b39f7a70; }
+    .collector-garage-row img { width:56px; height:44px; object-fit:contain; flex-shrink:0; }
+    .collector-garage-row .collector-detail { flex:1; min-width:0; }
+    .collector-garage-row strong { display:block; font-size:13px; line-height:1.15; overflow-wrap:anywhere; }
+    .collector-garage-row small { display:block; font-size:10px; line-height:1.3; margin-top:3px; }
+    .collector-garage-row button,.collector-garage-row a { flex-shrink:0; border:1px solid #be985a; border-radius:4px; background:#503b28; color:#fff0b7; font:700 11px system-ui; min-height:36px; padding:5px 8px; text-align:center; text-decoration:none; }
+    .collector-garage-row button:hover,.collector-garage-row a:hover { background:#82623b; color:white; }
+    body.touch-device .collector-garage-panel { padding:var(--hud-pad,6px); margin:4px 0; }
+    body.touch-device .collector-garage-row { gap:var(--hud-gap,6px); padding:3px 0; }
+    body.touch-device .collector-garage-row button,body.touch-device .collector-garage-row a,body.touch-device .settings-store-link { min-height:44px; }
     .settings-heading h2 {
       color: #f6c667;
       font-size: 18px;
@@ -2339,6 +2354,7 @@
           <h2 id="settingsTitle">Island</h2>
           <button id="changeIslandBtn" type="button"
             style="font-size: 13px; padding: 5px 10px; margin-top: 6px;">&lt; Back to Lobby</button>
+          <a id="gameShowroomLink" class="settings-store-link" href="showroom.html?from=game#christmas" target="_blank" rel="noopener noreferrer">Showroom ↗</a>
         </div>
         <button id="dismissSettings" class="settings-close" type="button" aria-label="Close menu">×</button>
       </div>
@@ -2360,6 +2376,11 @@
       </div>
       <div class="settings-content">
         <section id="profilePanel" class="settings-panel" role="tabpanel" aria-labelledby="profileTab">
+          <section id="collectorGaragePanel" class="collector-garage-panel" aria-labelledby="collectorGarageTitle" hidden>
+            <h4 id="collectorGarageTitle">My collector cars</h4>
+            <div id="collectorGarageRows"></div>
+            <p id="collectorGarageStatus" role="status" aria-live="polite"></p>
+          </section>
           <div class="profile-stats">
             <div class="profile-stat profile-stat-identity"><span id="profileUsername"
                 class="profile-name">Player</span><strong>Level <span id="profileLevel">1</span></strong></div>

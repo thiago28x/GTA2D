@@ -103,6 +103,7 @@ import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
 import { createGarageUI } from "./garage-ui.js";
+import { createCollectorGarageUI } from "./collector-garage-ui.js";
 import { extractCustomsFromMap, extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
 import { clearDevResume, rememberDevRegion } from "./dev-resume.js";
 import { DayNightController } from "./day-night.js";
@@ -726,8 +727,8 @@ updateProfilePanel();
 let heatFetchInFlight = false;
 async function refreshHeatBalance() {
   const el = document.getElementById("profileHeat");
-  const token = getToken();
-  if (!el || !token || !authUser?.id || authUser.isImpersonation || heatFetchInFlight) return;
+  const token = window.__AUTH__?.token || getToken();
+  if (!el || !token || !authUser?.id || heatFetchInFlight) return;
   heatFetchInFlight = true;
   try {
     const res = await fetch(`${API_URL}/api/shop/wallet`, {
@@ -2249,6 +2250,7 @@ const paintGarage = garageLocation ? createPayNSpray({
   },
 }) : null;
 
+let collectorGarageUI=null;
 const garageUI = createGarageUI({
   getMoney: () => profileMoney,
   apiUrl: API_URL,
@@ -2337,6 +2339,7 @@ function setSettingsOpen(open) {
     const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true");
     if (activeTab?.getAttribute("aria-controls") === "profilePanel") {
       void refreshHeatBalance();
+      void collectorGarageUI?.refresh();
     }
     if (isTouchDevice) clearTouchMovement();
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
@@ -2368,6 +2371,7 @@ function activateSettingsTab(tab, focus = false) {
   if (tab.getAttribute("aria-controls") === "profilePanel") {
     void refreshLifetimeStats();
     void refreshHeatBalance();
+    void collectorGarageUI?.refresh();
   }
   if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
     loadLeaderboard(authUser?.username);
@@ -5004,6 +5008,13 @@ drawStaticMinimap();
 // full-resolution rendering, name plates for missions / named NPCs / enterable
 // interiors. SFX pause while it is open.
 let mapWaypoint = null;
+collectorGarageUI=createCollectorGarageUI({
+  apiUrl:API_URL,getToken:()=>urlParams.get("offline")==="1"?null:window.__AUTH__?.token||getToken(),
+  userId:authUser?.id,getRegion:()=>activeRegionId,getGarage:id=>authoredGarages.find(g=>g.id===id),
+  onWaypoint:(point,closeMenu)=>{mapWaypoint=point;if(closeMenu)setSettingsOpen(false)},
+  notify:showPickupToast,t,getLang:()=>GAME_LANGUAGE,
+  onBalance:balance=>{document.getElementById("profileHeat").textContent=new Intl.NumberFormat("en-US").format(balance)},
+});
 const mapProjectedPoint = new THREE.Vector3();
 const islandMap = new IslandMap({
   title: regionMap?.name || "Island Map",

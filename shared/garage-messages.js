@@ -24,7 +24,7 @@ const messages = {
   IDEMPOTENCY_KEY_REQUIRED: "Refresh the offer and try again.",
   GARAGE_FULL: "This garage is full. Choose a garage with an open space.",
   PROPERTY_DEED_REQUIRED: "This driveway is included with its home deed. It cannot be purchased separately.",
-  GARAGE_NOT_OWNED: "Buy access to this garage first.",
+  GARAGE_NOT_OWNED: "Unlock garage access first.",
   GARAGE_ALREADY_OWNED: "You already have access to this garage.",
   SPAWN_BLOCKED: "The exit is blocked. Your car is safely stored. Try again when the exit clears.",
   INSUFFICIENT_FUNDS: "You don’t have enough cash for this purchase.",

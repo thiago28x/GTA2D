@@ -159,7 +159,7 @@ export class InteriorMenu {
     this.element.innerHTML = `
       <header><span></span><strong></strong><button type="button" aria-label="Close">×</button></header>
       <h2></h2><p role="status"></p><div class="shop-body"><aside class="shop-compare" hidden></aside><section></section></div>
-      <footer>↑ ↓ or Q to browse · E to buy · Esc to close</footer>`;
+      <footer>↑ ↓ or Q to browse · E to confirm · Esc to close</footer>`;
     document.body.append(this.element);
     translateGameMarkup(this.element);
     const style = document.createElement("style");

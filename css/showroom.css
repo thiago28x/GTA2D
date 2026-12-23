@@ -52,3 +52,12 @@
 .seasonal-dialog{max-width:420px}.seasonal-dialog .modal-head{margin-bottom:7px}.seasonal-dialog .purchase-art{height:clamp(130px,24vh,195px);object-fit:contain;background:radial-gradient(ellipse,#425844,#293831);padding:6px;margin-bottom:10px}.seasonal-dialog .cost-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:25px;color:var(--gold);font-weight:950}.seasonal-dialog .purchase-account{font-size:13px;color:var(--muted)}.seasonal-dialog .purchase-copy{margin-top:9px;color:var(--muted);font-size:14px}.seasonal-dialog .modal-actions{margin-top:15px;gap:8px}.seasonal-dialog .modal-actions .primary{flex:1;box-shadow:none;background:var(--gold);color:#282016}.seasonal-dialog .modal-actions .primary:hover{background:#ffe0a2}.seasonal-dialog .garage-choice{width:100%;padding:12px 10px;border:1px solid #ae819f;color:var(--ink);background:#251d34;border-radius:5px;font:inherit;margin-top:15px}.seasonal-dialog .garage-choice:focus-visible{outline:2px solid var(--mint)}#seasonalDialogStatus{font-size:13px;color:var(--gold);margin-top:8px;line-height:1.3}
 .holiday-modal-purchase{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px;border:1px solid #a28b5d;border-radius:6px;background:#362f29}.holiday-modal-purchase .holiday-price{font-size:22px;color:var(--gold)}.holiday-modal-purchase .holiday-price span{color:var(--gold)}.holiday-modal-purchase .holiday-buy{padding-inline:16px}
 @media(max-width:620px){.holiday-promo{padding-bottom:14px}.holiday-card{gap:6px}.holiday-price{font-size:18px}.holiday-inspect{min-height:44px}.seasonal-balance{border:0;padding:0;display:block}.holiday-toolbar>div:first-child{gap:2px;display:block}.seasonal-dialog .purchase-copy{font-size:13px}.seasonal-dialog .modal-actions .primary{min-height:48px}.seasonal-dialog .cost-hero{font-size:24px}}
+
+/* The action identifies the next screen, not an unauthenticated purchase. */
+.holiday-buy[data-purchase-state="signin"]{font-size:11px;line-height:1.15}
+.holiday-buy[data-purchase-state="retry"]{font-size:11px}
+.holiday-buy.is-owned:not(:disabled){cursor:pointer;color:#28543e;background:#d7e3cb;box-shadow:0 2px 0 #91a68d}
+.holiday-buy.is-owned:not(:disabled):hover{background:#e4f0db}
+.holiday-buy[data-purchase-state="owned"]{font-size:11px;line-height:1.15}
+.delivery-location{font-size:15px;color:var(--ink);font-weight:800;margin-top:10px}
+.seasonal-game-link{display:inline-block;color:#ffe4a7;text-decoration:underline;font-weight:800;padding:4px 0}
