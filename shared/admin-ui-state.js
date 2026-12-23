@@ -104,7 +104,9 @@ export function changedUserPatch(user, values) {
 export function changedSettingsPatch(latest, draft) {
   const { values, conflict, draft: pending } = reconcileAdminDraft(latest,draft,SETTINGS_EDIT_FIELDS);
   if (!pending) return { patch:null, conflict:[] };
-  return { patch:{maxPlayers:adminInteger(values.maxPlayers,"Cap",1,10000), maxRooms:adminInteger(values.maxRooms,"MaxRooms",1,1000)}, conflict };
+  const patch={maxPlayers:adminInteger(values.maxPlayers,"Cap",1,10000),maxRooms:adminInteger(values.maxRooms,"MaxRooms",1,1000)};
+  if(patch.maxPlayers===Number(latest.maxPlayers)&&patch.maxRooms===Number(latest.maxRooms))return {patch:null,conflict:[]};
+  return {patch,conflict};
 }
 
 export function userPage(total, offset, length, limit = USER_PAGE_SIZE) {
@@ -166,4 +168,11 @@ export function sampleServerRates(health, nowMs, previous = null) {
   }
   return {baseline,roomOut,outBps:stable?outgoing:null,snapsPerSec:stable?snapshots:null,
     inBps:rate(baseline.inBytes,previous?.inBytes),inMsgsPerSec:rate(baseline.inMsgs,previous?.inMsgs)};
+}
+
+// Sample detailed health at 2 seconds when the Server panel is open, and
+// keep the header current at 10 seconds on other panels. Hidden tabs and
+// signed-out sessions never poll.
+export function shouldPollAdminHealth({now,last,detailed,hidden,ready,force=false}){
+  return Boolean(ready&&!hidden&&(force||now-last>=(detailed?2000:10000)));
 }

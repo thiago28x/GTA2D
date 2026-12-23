@@ -55,3 +55,47 @@ test("admin request lanes abort stale reads and invalidate an ended session",()=
   const latest=reads.begin("users");expect(latest.epoch).toBe(1);
   reads.end(latest);expect(reads.current(latest)).toBe(false);
 });
+
+import {dailyFunnelSeries,sampleServerRates,shouldPollAdminHealth} from "../../shared/admin-ui-state.js";
+
+test("funnel calendar ends today in Brazil, includes partial first day and quiet trailing dates",()=>{
+  const now=Date.parse("2026-12-23T01:00:00Z"); // Dec 22 in São Paulo
+  const rows=[{date:"2026-12-15",signups:3,played:2},{date:"2026-12-15",signups:1,played:1},{date:"2026-12-18",signups:2},{date:"2026-12-23",signups:99}];
+  const days=dailyFunnelSeries(rows,7,"America/Sao_Paulo",now);
+  expect(days.length).toBe(8);expect(days[0].date).toBe("2026-12-15");
+  expect(days[0].signups).toBe(4);expect(days[0].played).toBe(3);
+  expect(days.at(-1)).toEqual({date:"2026-12-22"});
+  expect(days.reduce((sum,d)=>sum+(d.signups||0),0)).toBe(6);
+  expect(dailyFunnelSeries([],7,"America/Sao_Paulo",now)).toHaveLength(7);
+});
+test("health counters only compare the same room generations and bounded sample windows",()=>{
+  const room=(roomId,instanceNum,snapshotBytes,snapshotsSent)=>({roomId,instanceNum,snapshotBytes,snapshotsSent});
+  const health=(uptimeSec,rooms,bytes=100,messages=20)=>({uptimeSec,rooms,wsInbound:{bytes,messages}});
+  const first=sampleServerRates(health(20,[room("a",1,1000,20)]),0);
+  expect(first.outBps).toBeNull();expect(first.inBps).toBeNull();
+  const second=sampleServerRates(health(22,[room("a",1,1600,40)],300,30),2000,first.baseline);
+  expect(second.outBps).toBe(300);expect(second.snapsPerSec).toBe(10);
+  expect(second.inBps).toBe(100);expect(second.roomOut.get("a")).toBe(300);
+  const created=sampleServerRates(health(24,[room("a",1,2000,60),room("b",1,500,10)],500,40),4000,second.baseline);
+  expect(created.outBps).toBeNull();expect(created.roomOut.get("a")).toBe(200);expect(created.roomOut.get("b")).toBeNull();
+  const rebuilt=sampleServerRates(health(26,[room("a",2,4000,70),room("b",1,700,20)],700,50),6000,created.baseline);
+  expect(rebuilt.outBps).toBeNull();expect(rebuilt.roomOut.get("a")).toBeNull();expect(rebuilt.roomOut.get("b")).toBe(100);
+  const dropped=sampleServerRates(health(28,[room("a",2,5000,90)],900,60),8000,rebuilt.baseline);
+  expect(dropped.outBps).toBeNull();
+  const reset=sampleServerRates(health(1,[room("a",1,0,0)],0,0),10000,dropped.baseline);
+  expect(reset.outBps).toBeNull();expect(reset.inBps).toBeNull();
+  const delayed=sampleServerRates(health(40,[room("a",1,5000,10)],40,10),50000,reset.baseline);
+  expect(delayed.outBps).toBeNull();
+});
+test("poll cadence is 80% lower outside server panel and zero hidden or signed out",()=>{
+  function count(detailed,hidden,ready){
+    let last=0,n=0;
+    for(let now=2000;now<=60000;now+=2000)if(shouldPollAdminHealth({now,last,detailed,hidden,ready})){last=now;n++;}
+    return n;
+  }
+  expect(count(true,false,true)).toBe(30);
+  expect(count(false,false,true)).toBe(6);
+  expect(count(true,true,true)).toBe(0);
+  expect(count(true,false,false)).toBe(0);
+  expect(shouldPollAdminHealth({now:1,last:0,detailed:true,ready:true,force:true})).toBe(true);
+});

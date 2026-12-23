@@ -625,8 +625,8 @@
       <span id="load-admission"></span>
       <span id="load-updated"></span>
     </div>
-    <p class="panel-desc">Live MMO load, refreshed every 2 seconds. Sparklines and peaks cover
-      the last ~5 minutes / since this page opened. The game loop is single-threaded, so
+    <p class="panel-desc">Live MMO load, refreshed every 2 seconds while this tab is open. Sparklines and peaks cover
+      the last 150 active samples / since this page opened. The online header refreshes less often on other admin tabs. The game loop is single-threaded, so
       <b>Game CPU</b> (100% = one full core) and <b>tick p95</b> are the numbers that saturate
       first as players join — whole-box CPU can look calm while the game core is pegged.</p>
     <div class="load-cards" id="load-cards"></div>
@@ -665,7 +665,7 @@
       <label class="setting">HTTP<input id="setting-http" readonly><small>Game HTTP endpoint</small></label>
       <label class="setting">WS<input id="setting-ws" readonly><small>Game WebSocket endpoint</small></label>
     </div>
-    <button id="save-settings" class="btn-primary" type="button">Save settings</button>
+    <button id="save-settings" class="btn-primary" type="button" disabled>Save settings</button> <span id="settings-edit-status" role="status"></span>
   </section>
   </main>
   <script type="module" src="admin.js"></script>
