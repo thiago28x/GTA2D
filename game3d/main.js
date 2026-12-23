@@ -788,6 +788,7 @@ function hideCapture() {
 }
 let confirmedKills = 0;
 const npcRenderer = new NpcRenderer(renderer.scene, regionMap, {
+  reuseNpcAtlases: cityEnabled("cityNpcAtlasCache") ? undefined : false,
   onWaterImpact(npc) {
     if (interiorState || pendingInteriorDoor) return;
     const distance = Math.hypot(npc.x - player.x, npc.z - player.z);

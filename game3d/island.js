@@ -9,6 +9,7 @@ import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
 import * as THREE from "three";
 import { joinedRoadSections } from "./road-joins.js";
+import { createPavementLookup } from "./road-pavement-index.js";
 import { roadStrip, sliceRoadSection, semicircleShape, turnaroundShape, turnaroundMeshes } from "./road-strips.js";
 import { createBeachSurface } from "./beach.js";
 import {
@@ -117,7 +118,7 @@ function visibleMarking(row, offset, nearby, includeWalk = false, openings = nul
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, pavement, layout, graded, refineGrade, footprints) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, nearbyPavement, layout, graded, refineGrade, footprints) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -189,8 +190,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const nx = -dz / len;
     const nz = dx / len;
     const onBridge = profile ? profile.wet[i] : road.skipSidewalkAtBridge && Math.abs(midX) > halfLen - 3;
-    const nearby = pavement.filter(s => s.road !== road && s.road !== layout.neighbors.get(i) &&
-      Math.abs(midX-s.x) < s.range+width && Math.abs(midZ-s.z) < s.range+width);
+    const nearby = nearbyPavement(midX,midZ,width,road,layout.neighbors.get(i));
     const paved = isSoftSurface(spec.surface)
       ? nearby.filter(s => !isSoftSurface(getRoadTypeSpec(s.road.type).surface))
       : [];
@@ -465,7 +465,7 @@ function addBridgeJoint(group, joint, mats) {
  * Builds the complete road network + crosswalks + road-side utility poles from map.roads.paths
  * (or auto-seeded legacy roads).
  */
-export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints) {
+export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints, {indexPavement=true,reuseDrapeSamples,drapeHeightAt=landHeight}={}) {
   footprints?.clear();
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);
@@ -507,6 +507,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
       pavement.push({ road, width, x, z, u: dx/len, v: dz/len, len, half, walk, range: len+half+walk+3 });
     }
   }
+  const nearbyPavement = createPavementLookup(pavement, sampledRoads.reduce((max,entry)=>Math.max(max,entry.width),0), {indexed:indexPavement});
   for (const entry of ordered) {
     const profile = bridges?.profiles.get(entry.road);
     const planted = ["grass", "grass_wide", "planter"].includes(entry.road.median);
@@ -515,7 +516,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
       j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, pavement, layouts.get(entry.road), graded, graded, footprints));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, nearbyPavement, layouts.get(entry.road), graded, graded, footprints));
   }
   for (const joint of bridges?.joints ?? []) {
     addBridgeJoint(roadGroup, joint, mats);
@@ -528,7 +529,10 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     for (const o of furnishings) o.removeFromParent();
     // A few centimetres of render clearance keeps the faceted land from
     // showing through the asphalt/sidewalk where their triangle seams differ.
-    drapeMeshes(roadGroup, map, 0, 0.035);
+    // Base-zone terrain has expensive repeated elevation/shore sampling.
+    // Sparse-only VP1 is already cheap and the extra memo costs CPU there.
+    const reuse = reuseDrapeSamples ?? Boolean(map?.terrain?.elevationZones?.length || map?.terrain?.flattenZones?.length);
+    drapeMeshes(roadGroup, map, 0, 0.035, {reuseHeightSamples:reuse,heightAt:drapeHeightAt});
     for (const o of furnishings) {
       o.position.y += landHeight(o.position.x,o.position.z,map);
       roadGroup.add(o);
@@ -758,7 +762,7 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
 export function buildIslandTerrain(map = null, roadFootprints = null, {
-  editorTerrainChunks = false, gameplayTerrainChunks = false,
+  editorTerrainChunks = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight,
 } = {}) {
   // This map has been finalized before gameplay boot. Register before the
   // expensive cap tessellation and road build, not after it. The editor
@@ -1168,7 +1172,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   // =========================================================
   const poleColliders = [];
   const cullables = [];
-  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables, roadFootprints);
+  let roadLayers = buildRoadAndPoleGroups(map, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt});
   let { roadGroup, poleGroup } = roadLayers;
   root.add(roadGroup);
   root.add(poleGroup);
@@ -1182,7 +1186,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
         cullables.splice(i, 1);
       }
     }
-    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables, roadFootprints);
+    roadLayers = buildRoadAndPoleGroups(nextMap, roadMaterials, poleColliders, cullables, roadFootprints, {indexPavement,reuseDrapeSamples,drapeHeightAt});
     ({ roadGroup, poleGroup } = roadLayers);
     root.add(roadGroup);
     root.add(poleGroup);

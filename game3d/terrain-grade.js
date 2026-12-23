@@ -352,18 +352,37 @@ export function updateGradedCapHeights(geometry, map, bounds = null) {
 
 // Roads are generated at closely spaced stations already. Warp the surface,
 // paint and pavement together using the same world-XZ samples at their seams.
-export function drapeMeshes(root, map, baseHeight = 0, clearance = 0) {
+const NEGATIVE_ZERO_COORD = Symbol("negative-zero-coordinate");
+const exactCoordKey = value => Object.is(value,-0) ? NEGATIVE_ZERO_COORD : value;
+
+export function drapeMeshes(root, map, baseHeight = 0, clearance = 0, { reuseHeightSamples = false, heightAt = landHeight } = {}) {
   if (!hasTerrainGrade(map)) return;
   root.updateWorldMatrix(true,true);
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
+  // Graded road strips duplicate world XZ on different box faces. A
+  // per-mesh sample memo preserves original geometry and vertex order. It
+  // never survives a mesh or a synchronous drape; reuse only empty buckets.
+  const xSamples = reuseHeightSamples ? new Map() : null, zPool=[];
   root.traverse(mesh=>{
     if (!mesh.isMesh || !mesh.geometry?.attributes.position) return;
     const g = mesh.geometry, pos = g.attributes.position;
     inv.copy(mesh.matrixWorld).invert();
+    xSamples?.clear();
+    let sampleBucketCount=0;
     let moved = false;
     for(let i=0;i<pos.count;i++){
       p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
-      const lift=landHeight(p.x,p.z,map)-baseHeight+clearance;
+      let lift;
+      if(xSamples){
+        const x=exactCoordKey(p.x),z=exactCoordKey(p.z);
+        let samples=xSamples.get(x);
+        if(!samples){
+          samples=zPool[sampleBucketCount]??(zPool[sampleBucketCount]=new Map());
+          sampleBucketCount++;samples.clear();xSamples.set(x,samples);
+        }
+        lift=samples.get(z);
+        if(lift===undefined){lift=heightAt(p.x,p.z,map)-baseHeight+clearance;samples.set(z,lift);}
+      }else lift=heightAt(p.x,p.z,map)-baseHeight+clearance;
       if(Math.abs(lift)<1e-6)continue;
       p.y+=lift; p.applyMatrix4(inv);
       pos.setXYZ(i,p.x,p.y,p.z);

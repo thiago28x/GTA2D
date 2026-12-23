@@ -280,3 +280,55 @@ Two focused real-Three tests compare complete authored layouts on all ten maps (
 | Mangrove Bay | 13 / 219 | .34 / .19ms |
 
 Exact join rows and all metadata compared every round. No actual browser/FPS measurement.
+
+## Phase 24 — exact ordered pavement broad phase for road surface/marking rebuild (fixed)
+
+Every road span used to filter every sampled pavement segment before cutting intersections, stripes and unpaved approaches. A build-local conservative 16m cell index expands each existing pavement range by maximum querying road width, then runs the **same strict axis-aligned range checks**, same-road and joined-neighbor exclusions, in original segment order. Small/invalid/oversized query bounds retain exact fallback; index rebuilt for every road build/edit and does not affect physics, actual road layout or planter placement.
+
+Two focused deterministic fixtures compare 25,376 ordered queries over all ten authored maps (5,094 segments), strict edge/cell/width boundaries, same-road/neighbor exclusions and mutable rebuild/fallback. Real procedural road and pole geometry fixture compares **every position/index/attribute byte, draw group, object transform/visibility, material state, instance matrix and pole collider** for VP1/Rust/Mangrove through complete repeated road rebuilds. Exact geometry count VP1 255,200 triangles, Rust 769,968, Mangrove 13,439.
+
+`node --expose-gc scripts/benchmark-road-pavement-index.mjs`, CPU only. Controlled repeated A/B with alternated order and explicit GC **outside** timing, including index build:
+| Map | Candidate pass old / indexed (12 rounds) | Whole road rebuild old / indexed (5 rounds) |
+| --- | ---: | ---: |
+| VP1 | 6.893 / 1.828ms | 192.30 / 168.03ms |
+| Rust Harbor | 21.476 / 3.234ms | 1143.61 / 1019.36ms |
+| Mangrove Bay | .160 / .157ms | 16.13 / 15.88ms |
+
+Initial uncontrolled fixed-order 3-round whole rebuild was slower/noisier (VP1 221.05 / 227.29ms, Rust 1019.06 / 1095.33ms, Mangrove 16.13 / 11.96ms). Controlled timing and independent exact candidate pass support a real CPU saving on the large maps; complete runtime startup, GPU/FPS remain unmeasured. No browser. Default enabled with benchmark-only option to reproduce original linear path.
+
+## Phase 25 — exact road drape sample memo only for expensive base-zone terrain (fixed)
+
+Road strips contain duplicate world XZ samples on multiple box faces. For the synchronous road drape, memoize the exact height/lift per mesh by numeric XZ pair (signed-zero keys distinguished; NaN retains original propagation). Clear before each mesh and discard after the build; retain only empty per-mesh scratch buckets within a call. Preserve original vertex order, world/inverse transform math, normals recomputation and bounds, not quantizing coordinates or simplifying triangles. Other building/pad/editor drape callers unchanged. Enable for road builds with authored elevation/flatten base zones only, where the repeated height query is expensive; sparse-only VP1 retains the faster prior path, and ungraded maps bypass drape entirely.
+
+Two focused real-Three fixtures compare exact geometry/index/normal bytes and bounding box/sphere with rotated/scaled child meshes, mutable repeated drapes, signed-zero and synthetic NaN lift behavior (564→218 sample calls). Actual procedural road/pole meshes and collider state compared byte-identically throughout five alternating controlled A/B rebuild rounds, GC outside timing. `node --expose-gc scripts/benchmark-road-drape-memo.mjs` forces both paths for comparison:
+| Map | Height sample calls old / memo | Whole road rebuild old / memo median |
+| --- | ---: | ---: |
+| VP1 (not enabled) | 268,752 / 65,702 | 171.03 / 174.16ms |
+| Rust Harbor (enabled) | 834,472 / 206,232 | 1032.70 / 705.33ms |
+| Mangrove Bay (no drape) | 0 / 0 | 16.50 / 15.24ms |
+
+Rust's measured CPU reduction is ~31.7% of this isolated full road rebuild, not game FPS or complete startup. The base-zone conditional avoids the slight VP1 overhead. No browser or GPU test.
+
+## Phase 26 — native-resolution sign hierarchy pruning (investigated, deferred)
+
+Native sign pass uses the same scene on layer 2 after color/normal/depth. A disposable proof-of-concept temporarily hid only finalized sign-free island roots during this pass, restored visibility in finally, and invalidated registration on nested topology changes. Two focused real-Three fixtures proved ordered layer-2 identity/visibility, hidden-root behavior, synthetic render failure restoration, participant/light/hook rejection and topology invalidation. Actual ten authored batched island roots contained zero layer-2 descendants; all 40 representative drive/overview views had exactly identical ordered visible sign object IDs. CPU-only traversal census:
+- VP1 526 island nodes. Three drive views visited 4,033→3,586, 4,417→3,959, 4,421→3,975; overview 7,720→7,195. Simplified traversal saved about .013–.022ms per call.
+- Rust Harbor 1,548 island nodes. Drive 3,702→2,487, 3,985→2,772, 3,674→2,453; overview 10,228→8,681. Simplified traversal saved ~.017–.019ms per drive call, .050ms overview.
+- One-time registration .304ms VP1, .556ms Rust. Small maps negligible.
+
+A stricter fallback check found three ordinary-layer water-contact ShaderMaterials on the island with custom material.onBeforeRender time-uniform callbacks (not layer-2 participants, but stricter safety excludes them). Actual WebGL renderer cost/FPS not measured, and the simplified traversal saving was too modest to justify special-case callback logic or persistent topology watchers. **Prototype removed; default and all actual render passes unchanged.** No browser.
+
+## Phase 27 — bounded immutable NPC atlas texture sharing for large cohorts (fixed, allocation win)
+
+Street NPC body batching created a new canvas texture for every model build even when ordered source paints were identical cached immutable presets. Mark only the NPC paint generator's original map/image/version/dimensions/color snapshots as eligible; changed source references/versions/color or other materials fall back to original private atlas. Cache exact ordered source IDs/versions/layout and color-management mode, never the preset name alone. Share only the atlas texture pixels; each NPC keeps its own independently mutable material, transforms, geometry, UVs and props. Per-renderer live leases are reference-counted, at most 24 inactive atlases LRU-retained, release all idle after renderer clear; active texture never evicted. Named actors, companions, articulated actors and non-string/custom inputs bypass sharing at creation. Exception-safe leases and idempotent release.
+
+Default applies only after a renderer sees a snapshot of >=128 NPCs (sticky within that renderer across interest changes); small cohorts retain the old path. Local debug rollback `?offline=1&debug=1&cityNpcAtlasCache=0`. Existing NPC batch test plus four focused actual Three fixtures pass: all 68 authored presets atlas RGBA pixel buffers (deterministic tiny-canvas integer raster fixture, zero foreign image mocks), every UV/vertex/normal/index byte, independent actor materials/opacity, reference counting/LRU, changed source fallback, named/companion private path, automatic threshold and renderer clear.
+
+`node --expose-gc scripts/benchmark-npc-atlas-cache.mjs`: actual seeded default population, warmed source paints, explicitly illustrative six despawn/re-entry waves (not observed live churn frequency), draw-free canvas mock; forced A/B five rounds:
+| Map | Initial actors / eligible | Initial live atlas textures old / shared | Initial raw RGBA payload old / shared | Total atlas allocations across waves | Source drawImage calls | Mock CPU old / shared |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| VP1 | 197 / 99 | 197 / 124 | 689,952 / 432,672 bytes | 591 / 322 | 4,548 / 2,443 | 234.30 / 233.91ms |
+| Rust Harbor | 464 / 236 | 464 / 254 | 1,633,104 / 891,264 bytes | 1,392 / 712 | 10,800 / 5,455 | 534.17 / 542.48ms |
+| Mangrove Bay (default off) | 64 / 32 | 64 / 55 | 221,184 / 189,744 bytes | 192 / 119 | 1,443 / 883 | 77.82 / 82.61ms |
+
+This is a real texture/resource-count reduction, not a CPU speed claim: draw-free mock overhead is neutral/slightly slower. Actual native canvas, texture upload/GPU allocation, and FPS remain unmeasured. Large-cohort default only, small maps original. No browser.

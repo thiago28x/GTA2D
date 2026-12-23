@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { optimizeViceKeyStaticRendering } from "./vice-key-static-render.js";
+import { uncachedNpcAtlas } from "./npc-atlas-cache.js";
 
 // Distinct material objects are common in procedural buildings even when
 // they reference the same immutable paint/texture. Only coalesce a conservative
@@ -241,7 +242,7 @@ export function batchStaticCity(island, world, {
 // Street NPCs have a rigid hierarchy. Pack the tiny face/clothing textures
 // and solid paints into one strip, then merge only within each animated joint.
 // Run before equipping props, so the hand mounts stay independent.
-export function batchNpcBody({ group, parts }) {
+export function batchNpcBody({ group, parts }, {atlasCache=null}={}) {
   const meshes = [];
   const tiles = new Map();
   let width = 0, height = 1;
@@ -258,57 +259,53 @@ export function batchNpcBody({ group, parts }) {
     }
   });
 
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  for (const [mat, { x }] of tiles) {
-    if (mat.map) ctx.drawImage(mat.map.image, x, 0);
-    else {
-      ctx.fillStyle = mat.color.getStyle();
-      ctx.fillRect(x, 0, 1, 1);
-    }
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.minFilter = map.magFilter = THREE.NearestFilter;
-  map.generateMipmaps = false;
+  const lease=atlasCache?.acquire(tiles,width,height)??uncachedNpcAtlas(tiles,width,height);
+  const map=lease.texture;
   const material = new THREE.MeshLambertMaterial({ map });
 
-  function remap(uv, start, count, mat) {
-    const { x, w, h } = tiles.get(mat);
-    // Keep boundary samples inside their tile without shrinking pixel art.
-    const inset = 0.001;
-    for (let i = start; i < start + count; i++) {
-      const u = inset + uv.getX(i) * (w - 2 * inset);
-      const v = inset + (1 - uv.getY(i)) * (h - 2 * inset);
-      uv.setXY(i, (x + u) / width, 1 - v / height);
-    }
-  }
-  for (const mesh of meshes) {
-    // Head and shirt boxes have six separate material groups. Expand their
-    // indices so each face can have its own UV range.
-    if (Array.isArray(mesh.material)) {
-      const geo = mesh.geometry.toNonIndexed();
-      for (const face of geo.groups) {
-        remap(geo.attributes.uv, face.start, face.count, mesh.material[face.materialIndex]);
+  try {
+    function remap(uv, start, count, mat) {
+      const { x, w, h } = tiles.get(mat);
+      // Keep boundary samples inside their tile without shrinking pixel art.
+      const inset = 0.001;
+      for (let i = start; i < start + count; i++) {
+        const u = inset + uv.getX(i) * (w - 2 * inset);
+        const v = inset + (1 - uv.getY(i)) * (h - 2 * inset);
+        uv.setXY(i, (x + u) / width, 1 - v / height);
       }
-      geo.clearGroups();
-      mesh.geometry = geo;
-    } else {
-      const uv = mesh.geometry.attributes.uv;
-      remap(uv, 0, uv.count, mesh.material);
     }
-    mesh.material = material;
-  }
-  group.updateMatrixWorld(true);
-  const joints = new Set(Object.values(parts).filter(part => part?.isObject3D));
-  for (const joint of joints) batchGroup(joint, joints);
-  // buildNpc owns the geometries, but its usual materials are shared.
-  return () => {
+    for (const mesh of meshes) {
+      // Head and shirt boxes have six separate material groups. Expand their
+      // indices so each face can have its own UV range.
+      if (Array.isArray(mesh.material)) {
+        const geo = mesh.geometry.toNonIndexed();
+        for (const face of geo.groups) {
+          remap(geo.attributes.uv, face.start, face.count, mesh.material[face.materialIndex]);
+        }
+        geo.clearGroups();
+        mesh.geometry = geo;
+      } else {
+        const uv = mesh.geometry.attributes.uv;
+        remap(uv, 0, uv.count, mesh.material);
+      }
+      mesh.material = material;
+    }
+    group.updateMatrixWorld(true);
+    const joints = new Set(Object.values(parts).filter(part => part?.isObject3D));
+    for (const joint of joints) batchGroup(joint, joints);
+    // buildNpc owns the geometries, but its usual materials are shared.
+    let released=false;
+    return () => {
+      if(released)return;
+      released=true;
+      material.dispose();
+      lease.release();
+    };
+  } catch(error) {
     material.dispose();
-    map.dispose();
-  };
+    lease.release();
+    throw error;
+  }
 }
 
 // Only the rigid parts inside the sprung body can share its transform.
