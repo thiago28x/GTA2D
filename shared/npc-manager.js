@@ -1370,7 +1370,9 @@ export class NpcManager {
 
   // Separate from the street budget: beaches can exist on roadless islands.
   spawnBeachPopulation() {
-    let routes = beachRoutes(this.map, this.colliders);
+    // Keep shorter unobstructed sandy stretches available for collectible placement.
+    this.beachFindRoutes = beachRoutes(this.map, this.colliders, { minFrontage: 3 });
+    let routes = this.beachFindRoutes.filter(route => route.at(-1).distance >= 10);
     // A painted human zone replaces automatic beach visitors as well as
     // sidewalk spawns. Keep continuous unpainted stretches, never bridge a gap.
     if(this.authoredPopulation&&Object.keys(this.authoredPopulation.humans).length){

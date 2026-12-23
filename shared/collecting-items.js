@@ -22,6 +22,11 @@ const postcard = (name, variant, options = {}) => find(name, "treasure", "🏝�
   sellTo: list("collector"), uses: list("collect", "display", "gift", "sell"), ...options,
 });
 
+const crab = (name, color, variant) => find(name, "beach", "🦀", {
+  group: "crab", subtype: "crab", worldSpawn: "beach", model: "crab", variant, color,
+  inventory: stack(10), uses: list("collect"), spawn: spawn(["beach"], 3),
+});
+
 const fruit = (name, icon, options = {}) => find(name, "fruit", icon, {
   subtype: "treeFruit", treeKind: "leafy", inventory: stack(10), sellTo: list("diner", "fruitStand"),
   favorites: list("foodie"), uses: list("eat", "cook", "gift", "sell"),
@@ -46,6 +51,9 @@ export const COLLECTING_ITEMS = Object.freeze({
   "conch-blue": conch(labels("Blue Conch", "Concha azul", "Caracola azul", "Conchiglia blu"), "#60a5fa", "blue"),
   "conch-orange": conch(labels("Orange Conch", "Concha laranja", "Caracola naranja", "Conchiglia arancione"), "#fb923c", "orange"),
   "conch-white": conch(labels("White Conch", "Concha branca", "Caracola blanca", "Conchiglia bianca"), "#f1f5f9", "white"),
+  "crab-blue": crab(labels("Blue Crab", "Caranguejo azul", "Cangrejo azul", "Granchio blu"), "#3199e4", "blue"),
+  "crab-yellow": crab(labels("Yellow Crab", "Caranguejo amarelo", "Cangrejo amarillo", "Granchio giallo"), "#f5c52e", "yellow"),
+  "crab-red": crab(labels("Red Crab", "Caranguejo vermelho", "Cangrejo rojo", "Granchio rosso"), "#e64a35", "red"),
   seaGlass: find(labels("Sea Glass", "Vidro do mar", "Vidrio marino", "Vetro di mare"), "beach", "💎", {
     sellTo: list("outfitters"), favorites: list("daydreamer"), uses: list("gift", "sell", "display"),
     spawn: spawn(["beach", "islet"], 3),

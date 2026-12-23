@@ -39,6 +39,7 @@ import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { playerLoadout } from "./weapons.js";
 import { handlePickupClaim } from "./room-pickups.js";
+import { createBeachCollectibles } from "./beach-collectibles.js";
 import { bagStackSize } from "./collecting-bag.js";
 import {
   deriveCollectibles,
@@ -176,6 +177,7 @@ export class GameRoom {
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.police = new Police(this);
+    this.beachFinds = createBeachCollectibles(this.police.people.beachFindRoutes ?? []);
     this.companions = createRoomCompanions(this);
     if (this.missions && this.docksidePlaytest?.workshop) {
       const escort = createRoomMissionEscort(this);
@@ -489,6 +491,7 @@ export class GameRoom {
         collectibles: [...player.collected],
         fruitTrees: this.combat.fruitTrees.snapshot(this.combat.time),
         fruitDrops: this.combat.fruitTrees.drops.snapshot(this.combat.time),
+        beachFinds: this.beachFinds.snapshot(),
         bagInventory: (inventory ?? []).filter(row => bagStackSize(row.itemId) > 0),
         collectibleTotal: this.collectibles.length,
         missions: this.missions?.view(player),
@@ -1206,6 +1209,10 @@ export class GameRoom {
     this.vehicles.step(clampedDt, this.tickCount, this.players);
 
     this.combat.step(clampedDt);
+    if (this.beachFinds.advance(this.combat.time)) {
+      const payload = encodeMessage({ type: S2C.PLAYER_EVENT, event: "beach_collectibles", items: this.beachFinds.snapshot() });
+      for (const player of this.players.values()) { try { player.sendFn(payload); } catch {} }
+    }
     this.police.step(clampedDt);
     this.companions.step(clampedDt);
     this.interactions?.step();

@@ -1,4 +1,4 @@
-import { fruitGrantAllowed } from "../../shared/collecting-bag.js";
+import { collectingGrantAllowed } from "../../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../../shared/crime-reward-receipts.js";
 import { commitPgCrimeStats } from "./crime-rewards-store.js";
@@ -191,7 +191,7 @@ class MemoryStore {
       if(denied)return denied;
     }
 
-    if (reason === "pickup_fruit" && !fruitGrantAllowed([...inv].map(([itemId, quantity]) => ({itemId, quantity})), itemId, deltaQty)) return {ok:false,error:"BAG_FULL"};
+    if ((reason === "pickup_fruit" || reason === "pickup_collecting") && !collectingGrantAllowed([...inv].map(([itemId, quantity]) => ({itemId, quantity})), itemId, deltaQty, reason)) return {ok:false,error:"BAG_FULL"};
     const nextMoney = player.money + deltaMoney;
     if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
     if (nextMoney < 0) {
@@ -563,9 +563,9 @@ class PostgresStore {
         if(denied)return denied;
       }
 
-      if (reason === "pickup_fruit") {
+      if ((reason === "pickup_fruit" || reason === "pickup_collecting")) {
         const bagRows = await tx`SELECT item_id AS "itemId", quantity FROM inventory_items WHERE player_id = ${playerId} AND quantity > 0`;
-        if (!fruitGrantAllowed(bagRows.map(row => ({itemId:row.itemId,quantity:Number(row.quantity)})), itemId, deltaQty)) return {ok:false,error:"BAG_FULL"};
+        if (!collectingGrantAllowed(bagRows.map(row => ({itemId:row.itemId,quantity:Number(row.quantity)})), itemId, deltaQty, reason)) return {ok:false,error:"BAG_FULL"};
       }
       const nextMoney = curMoney + deltaMoney;
       if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };

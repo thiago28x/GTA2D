@@ -71,7 +71,7 @@ function clearanceTest(map, colliders) {
 
 // Sample by metres, independent of the editor's vertex density. Use the
 // outer rings only: inland pools and holes are not ocean frontage.
-function coastSamples(ring, widths) {
+function coastSamples(ring, widths, minFrontage) {
   let area = 0, length = 0;
   const edges = ring.map(([x,z], i) => {
     const j = (i + 1) % ring.length, [bx,bz] = ring[j];
@@ -80,7 +80,7 @@ function coastSamples(ring, widths) {
     length += size;
     return { x,z,dx,dz,size,end:length, a:widths?.[i] ?? 0, b:widths?.[j] ?? 0 };
   });
-  if (length < MIN_FRONTAGE) return [];
+  if (length < minFrontage) return [];
   const count = Math.ceil(length / STEP), points = [];
   let index = 0;
   for (let i = 0; i < count; i++) {
@@ -98,13 +98,13 @@ function coastSamples(ring, widths) {
   });
 }
 
-export function beachRoutes(map, colliders = []) {
+export function beachRoutes(map, colliders = [], { minFrontage = MIN_FRONTAGE } = {}) {
   const { polygon, islets = [], beachWidths, beachStrokes = [] } = map?.terrain ?? {};
   if (!polygon || (!beachWidths?.some(Boolean) && !beachStrokes.length)) return [];
   const sand = sandTest(beachStrokes), clear = clearanceTest(map, colliders);
   const routes = [];
   for (const ring of [polygon, ...islets.map(part => part[0])]) {
-    const coast = coastSamples(ring, ring === polygon ? beachWidths : null);
+    const coast = coastSamples(ring, ring === polygon ? beachWidths : null, minFrontage);
     const candidates = coast.map(({ x,z,nx,nz,width }, i) => {
       const sandy = d => sand(x+nx*d, z+nz*d, width >= d);
       // Require a continuous strip from the water, not a nearby painted yard.
@@ -117,7 +117,7 @@ export function beachRoutes(map, colliders = []) {
     const gap = candidates.indexOf(null);
     let points = [];
     function finish() {
-      if (points.at(-1)?.distance >= MIN_FRONTAGE) routes.push(points);
+      if (points.at(-1)?.distance >= minFrontage) routes.push(points);
       points = [];
     }
     for (let i = 1; i <= candidates.length; i++) {

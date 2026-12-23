@@ -1,4 +1,4 @@
-import { fruitGrantAllowed } from "../shared/collecting-bag.js";
+import { collectingGrantAllowed } from "../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../shared/crime-reward-receipts.js";
 import { economyReceiptDetails } from "../shared/economy-receipt-details.js";
@@ -48,9 +48,9 @@ export function soloEconomy(startingMoney = 500) {
         const existing=this.ledger.get(idempotencyKey);
         if(existing && (existing.playerId!==playerId || (existing.reason!=="tx"&&existing.reason!==reason) || existing.itemId!==itemId))
           return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
-        return {ok:true,idempotentReplay:true,money,...(reason==="pickup_fruit"?{itemQuantity:inventory.get(itemId)??0}:{}),...(includeReceipt&&existing?{details:economyReceiptDetails(existing.deltaMoney,existing.meta)}:{})};
+        return {ok:true,idempotentReplay:true,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{itemQuantity:inventory.get(itemId)??0}:{}),...(includeReceipt&&existing?{details:economyReceiptDetails(existing.deltaMoney,existing.meta)}:{})};
       }
-      if (reason === "pickup_fruit" && !fruitGrantAllowed([...inventory].map(([itemId, quantity])=>({itemId,quantity})),itemId,deltaQty)) return {ok:false,error:"BAG_FULL"};
+      if ((reason === "pickup_fruit" || reason === "pickup_collecting") && !collectingGrantAllowed([...inventory].map(([itemId, quantity])=>({itemId,quantity})),itemId,deltaQty,reason)) return {ok:false,error:"BAG_FULL"};
       const nextMoney=money+deltaMoney;
       if(!Number.isSafeInteger(nextMoney))return {ok:false,error:"INVALID_TRANSACTION"};
       if (nextMoney<0) return {ok:false,error:"INSUFFICIENT_FUNDS"};
@@ -68,7 +68,7 @@ export function soloEconomy(startingMoney = 500) {
       money = nextMoney;
       recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0,
         finesPaid:reason==="police_fine"&&deltaMoney<0?-deltaMoney:0});
-      return {ok:true,idempotentReplay:false,money,...(reason==="pickup_fruit"?{itemQuantity:quantity}:{}),...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
+      return {ok:true,idempotentReplay:false,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{itemQuantity:quantity}:{}),...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
         ...(includeReceipt?{details:economyReceiptDetails(deltaMoney,preparedMeta.value)}:{})};
     },
   };

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
-import { FRUIT_DROP_RADIUS } from "../shared/fruit-drops.js";
+import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
 import { TREE_CROP_SIZE } from "../shared/fruit-tree-config.js";
 
 const MAX_DROPS = 90;
@@ -161,7 +161,7 @@ export function createFruitTreeEffects(scene, trees, {
 
   function nearestPickup(player) {
     if (!group.visible) return null;
-    let nearest = null, distance = FRUIT_DROP_RADIUS;
+    let nearest = null, distance = COLLECTING_PICKUP_RADIUS;
     for (const drop of drops) {
       if (!drop.id || !drop.landed || now() < drop.readyAt || now() >= drop.expiresAt) continue;
       const d = Math.hypot(player.x - drop.x, player.z - drop.z);

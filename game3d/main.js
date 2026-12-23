@@ -24,6 +24,7 @@ import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage, batchSmallGroundFoliage } from "./foliage-instances.js";
+import { createBeachCollectiblesView } from "./beach-collectibles-view.js";
 import { createWorldFruitTrees } from "./world-fruit-trees.js";
 import { canShakeTree, FRUIT_TREE_EVENT } from "../shared/fruit-trees.js";
 import { populateIslandWorld } from "./world.js";
@@ -100,7 +101,7 @@ import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
 import { createIslandMapPins } from "./island-map-pins.js";
 import { createCollectingPrototype } from "./collecting-prototype.js";
-import { bagText, collectingItemName, fruitPickupLabel } from "./collecting-ui-copy.js";
+import { bagText, collectingItemName, collectingPickupLabel } from "./collecting-ui-copy.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
@@ -480,6 +481,7 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
   spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
 const fruitTreeEffects = createWorldFruitTrees(renderer.scene, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
+const beachCollectibles = createBeachCollectiblesView(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isFruitRoot(entry.obj))
   .map(entry => ({ entry, obj: entry.obj }));
@@ -499,6 +501,7 @@ if (cityEnabled("cityGroundFoliage")) {
 window.addEventListener("pagehide", event => {
   if (!event.persisted) {
     fruitTreeEffects.dispose();
+    beachCollectibles.dispose();
     for (const foliage of foliageBatches) foliage.dispose();
     disposeCityRenderBatches();
     renderControls.dispose();
@@ -1032,13 +1035,17 @@ function interiorPrompt() {
   return { ...prompt, text:isTouchDevice ? label : "E · " + label };
 }
 
-function nearbyFruitPickup() {
-  return net.isOnline && !interiorState && !isCrossingDoor() && !player.isInVehicle && !player.isSwimming &&
-    !collectingPrototype.open ? fruitTreeEffects.nearestPickup(player) : null;
+function nearbyCollectingPickup() {
+  if (!net.isOnline || interiorState || isCrossingDoor() || player.isInVehicle || player.isSwimming || collectingPrototype.open) return null;
+  const fruit = fruitTreeEffects.nearestPickup(player);
+  const beach = beachCollectibles.nearestPickup(player);
+  if (!fruit || !beach) return fruit ?? beach;
+  return Math.hypot(player.x - fruit.x, player.z - fruit.z) <= Math.hypot(player.x - beach.x, player.z - beach.z) ? fruit : beach;
+
 }
 
-function tryFruitPickup() {
-  const fruit = nearbyFruitPickup();
+function tryCollectingPickup() {
+  const fruit = nearbyCollectingPickup();
   if (!fruit) return false;
   net.sendPickupClaim(fruit.id);
   return true;
@@ -1773,6 +1780,7 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
+    if (msg.event === "beach_collectibles") { beachCollectibles.sync(msg.items); return; }
     if (msg.event===FRUIT_TREE_EVENT) {
       if (!interiorState && Math.hypot(player.x-msg.x,player.z-msg.z)<80) fruitTreeEffects.trigger(msg);
       else {
@@ -1869,9 +1877,10 @@ const net = new NetClient({
     paintGarage?.receive(msg);
   },
   onPickupResult(msg) {
-    if (msg.pickupType === "fruit") {
+    if (msg.pickupType === "fruit" || msg.pickupType === "collecting") {
       if (msg.ok) {
         fruitTreeEffects.removePickup(msg.pickupId);
+        beachCollectibles.remove(msg.pickupId);
         collectingPrototype.setItemQuantity(msg.itemId, msg.quantity);
         showPickupToast("+1 " + collectingItemName(msg.itemId));
         sfxUiClick("confirm");
@@ -1927,7 +1936,7 @@ const net = new NetClient({
     }
   },
   onPickupTaken(msg) {
-    if (msg.pickupType === "fruit") { fruitTreeEffects.removePickup(msg.pickupId); return; }
+    if (msg.pickupType === "fruit" || msg.pickupType === "collecting") { fruitTreeEffects.removePickup(msg.pickupId); beachCollectibles.remove(msg.pickupId); return; }
     pickupWorld.markTaken(msg.pickupId, msg.respawnAt);
   },
   onInteriorResult(msg) {
@@ -2006,6 +2015,7 @@ const net = new NetClient({
   },
   onWelcome(msg) {
     fruitTreeEffects.sync(msg.fruitTrees, msg.fruitDrops);
+    beachCollectibles.sync(msg.beachFinds);
     collectingPrototype.syncInventory(msg.bagInventory);
     worldSpeech.clear();
     pendingStreetTalk = null;
@@ -4460,7 +4470,7 @@ if (isTouchDevice) {
     if (!npcUi.dialogueOpen && worldSpeech.companionTalking && atInteriorExit() && toggleInteriorInteraction(true))return;
     if (worldSpeech.advance() || isStreetTalkPending() || (!atInteriorExit() && companionUi.contextual()) ||
       toggleInteriorInteraction(true))return;
-    if (tryFruitPickup()) return;
+    if (tryCollectingPickup()) return;
     if (!player.isInVehicle && openNearestShop()) return;
     if(!player.isInVehicle && !nearestNamedNpc(2.7) && characterMenu.openNearby())return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
@@ -4699,7 +4709,7 @@ window.addEventListener("keydown", (e) => {
     const door = nearestDoor();
     if (spot && (!door || spot.dist <= door.dist) && openAuthoredVehicleSpot()) return;
     if((atInteriorExit() || !companionUi.contextual()) && !toggleInteriorInteraction() &&
-      !player.isInVehicle && !tryFruitPickup() && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
+      !player.isInVehicle && !tryCollectingPickup() && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
       talkToNearestNpc();
     updateWeaponHud();
     return;
@@ -5213,7 +5223,7 @@ function tick(now) {
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
-    const fruitNear = nearbyFruitPickup();
+    const fruitNear = nearbyCollectingPickup();
     const shopNear = !near && !authoredSpot ? nearestShop() : null;
     if (standMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) standMenu.close();
     let text = null;
@@ -5252,7 +5262,7 @@ function tick(now) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
     } else if (fruitNear) {
-      const label = fruitPickupLabel(fruitNear.itemId);
+      const label = collectingPickupLabel(fruitNear.itemId);
       text = isTouchDevice ? label : "E: " + label;
       mobileLabel = label;
     } else if (nearby && !npc) {
@@ -5433,6 +5443,7 @@ function tick(now) {
   updateSfx(dt, activeInput);
   collectingPrototype.update(now, !interiorState && world.group.visible);
   fruitTreeEffects.update(dt, !interiorState && world.group.visible);
+  beachCollectibles.update(player, !interiorState && world.group.visible);
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();
   let expX = 0;

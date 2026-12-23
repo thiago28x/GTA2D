@@ -1,6 +1,7 @@
 import { COLLECTING_ITEMS } from "./collecting-items.js";
 
 export const BAG_SLOTS = 12;
+export const COLLECTING_PICKUP_RADIUS = 1.9;
 export function bagStackSize(id) {
   const item = Object.hasOwn(COLLECTING_ITEMS, id) ? COLLECTING_ITEMS[id] : null;
   return item?.inventory.kind === "stack" ? item.inventory.max : 0;
@@ -13,8 +14,9 @@ export function bagSlots(rows) {
   }, 0);
 }
 
-export function fruitGrantAllowed(rows, itemId, deltaQty) {
-  if (!Object.hasOwn(COLLECTING_ITEMS, itemId) || COLLECTING_ITEMS[itemId].subtype !== "treeFruit" || deltaQty !== 1) return false;
+export function collectingGrantAllowed(rows, itemId, deltaQty, reason = "pickup_fruit") {
+  const item = Object.hasOwn(COLLECTING_ITEMS, itemId) ? COLLECTING_ITEMS[itemId] : null;
+  if (!item || !bagStackSize(itemId) || deltaQty !== 1 || !(reason === "pickup_fruit" ? item.subtype === "treeFruit" : item.worldSpawn === "beach")) return false;
   const stack = bagStackSize(itemId);
   const current = rows.find(row => row.itemId === itemId)?.quantity || 0;
   return bagSlots(rows) - Math.ceil(current / stack) + Math.ceil((current + 1) / stack) <= BAG_SLOTS;

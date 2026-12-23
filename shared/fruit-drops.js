@@ -1,6 +1,6 @@
 // Shared room-local fruit drops. The ID is unique for the lifetime of a crop
 // release, and the inventory ledger uses it as its idempotency key.
-export const FRUIT_DROP_RADIUS = 1.9;
+import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
 export const FRUIT_DROP_TTL_MS = 22_000;
 const READY_MS = 1_100;
 
@@ -36,7 +36,7 @@ export function createFruitDrops() {
       prune(now);
       const drop = drops.get(id);
       if (!drop || drop.pending || drop.expiresAt <= now) return null;
-      if (now < drop.readyAt || Math.hypot(player.x - drop.x, player.z - drop.z) > FRUIT_DROP_RADIUS + 0.35) return null;
+      if (now < drop.readyAt || Math.hypot(player.x - drop.x, player.z - drop.z) > COLLECTING_PICKUP_RADIUS + 0.35) return null;
       drop.pending = true;
       return drop;
     },

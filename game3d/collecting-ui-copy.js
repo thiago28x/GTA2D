@@ -12,4 +12,4 @@ export function collectingItemName(id) {
   const item = COLLECTING_ITEMS[id];
   return item?.labels[GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE] || item?.label || id;
 }
-export function fruitPickupLabel(id) { return bagText("pick") + ": " + collectingItemName(id); }
+export function collectingPickupLabel(id) { return bagText("pick") + ": " + collectingItemName(id); }

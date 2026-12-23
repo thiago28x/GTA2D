@@ -1,0 +1,7 @@
+# Beach collectibles
+
+- Blue, Yellow and Red Crab are distinct localized catalog items (ten per bag stack). They are available in the Items Lab and in the game wherever the existing sandy-coast classifier finds safe shoreline.
+- Beach spawn locations reuse the pedestrian coast geometry/clearance calculations, including beach brush paint/erase, coastline widths, dry land, islets, roads, props, buildings and fenced lots. Shorter safe stretches are included for crabs; inland sand and unsanded rock do not spawn them. No authored map coordinates or objects.
+- A room stocks about one find per 16 m of accessible shore, including short pocket beaches, up to 48 slots. Every 60 seconds of active room time, a new shared wave rotates positions and colors. Claimed finds stay gone until the next wave. If a map has more slots than the limit, beach groups rotate into stock.
+- Come close to the crab (visible within 12 m), press E or the mobile interact button and open B to see the real Bag. One item is granted once by the same authoritative account/inventory transaction as fruit, with the same capacity rules. The 3D models are local presentation, never grants. No pickup in any interior, no automated selling or cooking.
+- To extend: add a compatible stackable catalog item with worldSpawn and model metadata, update the visual model dispatcher, and let the server registry/collection claim pipeline own positions, rotation and ownership.
