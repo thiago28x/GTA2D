@@ -2051,7 +2051,12 @@
       var showroomItem = showroomParams.get('item');
       var seasonalShowroomItems = ['xmas-countash-noel','xmas-skyline-arctic','xmas-mistletoe-lowrider','xmas-santas-getaway'];
       var fromGame = showroomParams.get('from') === 'game';
-      var showroomTarget = seasonalShowroomItems.includes(showroomItem) ? 'showroom.html?item=' + encodeURIComponent(showroomItem) + (fromGame ? '&from=game' : '') + '#christmas' : 'showroom.html#heat';
+      var regularShowroomItems = ['redHatchback','classicMuscle','r34Skyline','testarossaVice','redWedgeSuper','bugattiHypercar'];
+      var showroomKind = showroomParams.get('kind');
+      var directItem = (showroomKind === 'home' || showroomKind === 'cosmetic') && /^[a-zA-Z0-9_:-]{1,100}$/.test(showroomItem || '');
+      var carItem = seasonalShowroomItems.includes(showroomItem) || regularShowroomItems.includes(showroomItem);
+      var showroomPack = Number(showroomParams.get('pack'));
+      var showroomTarget = (carItem || directItem) ? 'showroom.html?item=' + encodeURIComponent(showroomItem) + (directItem ? '&kind=' + showroomKind : '') + (fromGame ? '&from=game' : '') + (directItem ? (showroomKind==='home'?'#homes':'#customs') : regularShowroomItems.includes(showroomItem) ? '#cars' : '#christmas') : [200,500,1200,2800].includes(showroomPack) ? 'showroom.html?pack='+showroomPack+(fromGame?'&from=game':'')+'#heat' : 'showroom.html#heat';
       var receiptOrder = showroomParams.get('order');
       var paymentReturn = showroomParams.get('return') === 'payment' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(receiptOrder || '');
       var paymentTarget = paymentReturn ? 'payments.html?order=' + encodeURIComponent(receiptOrder) + (showroomParams.get('back') === '1' ? '&back=1' : '') : '';

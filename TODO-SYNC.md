@@ -1,14 +1,14 @@
 # TODO-SYNC — active agent handoff
 
-As of 2026-12-23 · dev@00f2944 · Vice Key (Map 1)
+As of 2026-12-23 · Vice Key (Map 1)
 
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
 
 - [ ] **P0 Waifus:** verify actual OpenRouter, Stripe test subscription/webhook/portal and browser push opt-in before enabling paid access. Providers were mocked in smoke. See `docs/hooker.md`; no live charges or credentials in repo.
-- [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds.
-- [ ] **P1 seasonal dresses:** three meshes exist; wardrobe entitlement, dress pricing and application to eligible partners still pending. No relationship progress for purchases. No seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
+- [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds. Unmapped estates stay off the shop.
+- [ ] **P1 seasonal dresses:** three meshes exist (not shown until purchasable); wardrobe entitlement, dress pricing and application to eligible partners still pending. No relationship progress for purchases. No seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
 - [ ] **P1 performance:** profile Map 1 slow frames on Lenovo/phone at fixed visuals; distinguish GPU, simulation/network and cold mesh builds. No big visually safe gain proven yet; `docs/city-rendering-visual-first-plan.md`.
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
@@ -16,6 +16,7 @@ As of 2026-12-23 · dev@00f2944 · Vice Key (Map 1)
 ## Verified / regression traps
 
 - `00f2944`: real ride → contact → diner date; Waifu quota/retry/billing/push ownership; 21 targeted tests pass. Housing/parking and seasonal garage delivery included. Migrations must be restart-safe: crime points 014; NPC JSONB 020. See `docs/server.md`.
+- Showroom: six permanent HEAT cars (200–2,800), four Christmas cars, direct cosmetics and available homes; verified Chrome/PG purchase, receipt, claim, navigation and admin sales; no prototype cards. Existing cash dealers unchanged.
 - Christmas cars: HEAT only, signed-in purchase; permanent ownership, offer ends 2027-01-01 00:00 UTC; full garage = owned, awaiting bay. Never double-charge retries. Guest CTA “Sign in”; paid CTA “Get [item]”.
 - Fast regression: `bun test server/test/{companion-flow,waifu-backend,housing-flow,night-workers}.test.js`; browser scripts `scripts/check-{waifu-smoke,seasonal-car-purchase,seasonal-car-gameplay,showroom-navigation}.mjs`. Use disposable DB/mocked payments; two legacy building-art assertions previously failed independently.
 - Keep pixel scale 1–3 independent of graphics presets; no visual degradation for speed. Map 2 only if explicitly requested.

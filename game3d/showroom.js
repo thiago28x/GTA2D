@@ -1,8 +1,9 @@
 import { API_URL, getToken } from "./auth.js";
 import { ENTRY_LOCALES, entryLanguage, entryUrl, translateEntryPage } from "../shared/entry-i18n.js";
 import { HOLIDAY_2026_SHOWROOM } from "../shared/holiday-2026-catalog.js";
-import { SEASONAL_CAR_OFFERS } from "../shared/seasonal-car-offers.js";
+import { SEASONAL_CAR_OFFERS, SHOWROOM_CAR_OFFERS } from "../shared/seasonal-car-offers.js";
 import { SHOWROOM_COPY } from "../shared/showroom-copy.js";
+import { createDirectItemShop } from "./showroom-direct-items.js";
 
 const lang=entryLanguage(), locale=ENTRY_LOCALES[lang], col={en:0,pt:1,es:2,it:3}[lang]??0;
 const t=(key,values={})=>SHOWROOM_COPY[key][col].replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
@@ -27,6 +28,7 @@ const carImage=id=>imageDir+encodeURIComponent(id)+".webp";
 const interiorImage=id=>imageDir+encodeURIComponent(id)+"-interior.webp";
 const loginUrl=entryUrl("/landing.html?return=showroom",lang);
 const cosmeticsArt={"vinyl:itasha-ember":"itasha-ember-vinyl.webp","vinyl:tora-tiger":"tora-tiger-vinyl.webp","vinyl:plasma-surge":"plasma-surge-vinyl.webp","vinyl:sakura-wink":"sakura-wink-vinyl.webp","vinyl:teal-diva":"teal-diva-vinyl.webp","vinyl:ghost-maid":"ghost-maid-vinyl.webp","vinyl:straw-captain":"straw-captain-hood.webp"};
+let directShop;
 let catalog, wallet=null, account=null, walletToken="", walletRequest=0, allStyles=false, catalogLoading=false;
 let seasonalState=null, seasonalBusy=false, selectedSeasonal=null;
 let accountStatus=getToken()?"checking":"guest",walletPending=null,walletVerified=false;
@@ -36,7 +38,7 @@ try{
  if(openedFromGame)sessionStorage.setItem(gameSourceKey,String(Date.now()));
  else {const at=Number(sessionStorage.getItem(gameSourceKey));openedFromGame=Number.isFinite(at)&&at>0&&Date.now()-at<12*3600000;}
 }catch{}
-const seasonalOfferFallback=new Map(SEASONAL_CAR_OFFERS.map(offer=>[offer.id,offer]));
+const seasonalOfferFallback=new Map([...SEASONAL_CAR_OFFERS,...SHOWROOM_CAR_OFFERS].map(offer=>[offer.id,offer]));
 const seasonalLoginUrl=id=>entryUrl("/landing.html?return=showroom&item="+encodeURIComponent(id)+(openedFromGame?"&from=game":""),lang);
 async function api(path,options={}){
  const token=getToken();
@@ -56,36 +58,47 @@ function propertyPrice(p) {
 }
 const storageLabel=p=>t(p.storageKind==="outdoor"?"outdoors":p.capacity===1?"bay":"bays",{n:p.capacity});
 function showCarGrid(){
- $("carGrid").replaceChildren(...catalog.cars.map(c=>{
-  const img=art(carImage(c.id),c.name), {root,pic,body}=card(img,c.name,c.cashPrice!==null?t("available"):t("showcase"),c.cashPrice!==null?"available":"showcase");
-  pic.classList.add("car");
+ const cars=catalog.cars.filter(c=>c.available||seasonalOwned(c.id));
+ $("carGrid").replaceChildren(...cars.map(c=>{
+  const owned=seasonalOwned(c.id);
+  const img=art(carImage(c.id),c.name), {root,pic,body}=card(img,c.name,owned?t("holidayOwned"):t("garageDelivery"),"available");
+  root.dataset.carId=c.id;pic.classList.add("car");
   img.onerror=()=>{img.remove();pic.append(el("span","muted",c.name));};
-  if(c.cashPrice!==null)body.append(el("div","price",cash(c.cashPrice)),el("span","meta",t("cash")+" · "+c.dealer));
-  else body.append(el("span","meta",t("showcase")));
-  body.append(el("div","meta",fmt.format(c.speed)+" km/h  ·  "+fmt.format(c.acceleration)+" m/s²"),button(t("preview"),"outline",()=>openCar(c)));
+  img.onclick=()=>openCar(c);
+  body.append(el("div","price store-price","◈ "+fmt.format(c.heatPrice)+" HEAT"));
+  body.append(el("div","meta",fmt.format(c.speed)+" km/h  ·  "+fmt.format(c.acceleration)+" m/s²"),holidayBuyControl({...c,kind:"car"},false,"primary store-get"),button(t("preview"),"outline",()=>openCar(c)));
   return root;
  }));
+ $("cars").hidden=!cars.length; $("carsNav").hidden=!cars.length; $("carsQuick").hidden=!cars.length;document.querySelector(".hero-actions a[href=\"#cars\"]").hidden=!cars.length;
+ const heroCar=cars.find(c=>c.id==="redWedgeSuper")??cars[0];
+ $("heroVisual").hidden=!heroCar;
+ if(heroCar){
+  $("heroCarImage").src=carImage(heroCar.id);$("heroCarImage").alt=heroCar.name;
+  $("heroCarName").textContent=heroCar.name;
+  $("heroCarPrice").textContent="◈ "+fmt.format(heroCar.heatPrice)+" HEAT";
+  $("heroCarAction").replaceChildren(holidayBuyControl({...heroCar,kind:"car"},false,"primary store-get"));
+ }
 }
 function showHomeGrid(){
- $("homeGrid").replaceChildren(...catalog.homes.map(p=>{
-  const {root,body}=card(art(homeImage(p.modelId),p.name),p.name,t(p.available?"available":"unavailable"),p.available?"available":"planned");
-  body.append(propertyPrice(p),el("span","meta",t("cash")+" · "+storageLabel(p)),button(t("interior"),"outline",()=>openHome(p)));
+ const homes=catalog.homes.filter(p=>p.available);
+ $("homeGrid").replaceChildren(...homes.map(p=>{
+  const {root,body}=card(art(homeImage(p.modelId),p.name),p.name,t(directShop.isOwned("home",p.id)?"holidayOwned":"available"),"available");
+  root.dataset.homeId=p.id;body.append(propertyPrice(p),el("span","meta",storageLabel(p)),directShop.control("home",p),button(t("interior"),"outline",()=>openHome(p)));
   return root;
  }));
- $("estateGrid").replaceChildren(...catalog.estates.map(p=>{
-  const {root,body}=card(art(homeImage(p.id),p.name),p.name,t("showcase"),"showcase");
-  body.append(el("p","meta",p.description),button(t("view"),"outline",()=>openHome(p,true)));return root;
- }));
+ $("homes").hidden=!homes.length; $("homesNav").hidden=!homes.length; $("homesQuick").hidden=!homes.length;
 }
 function showCustomGrid(){
+ const enabled=catalog.commerceReady!==false; $("customs").hidden=!enabled; $("customsNav").hidden=!enabled; $("customsQuick").hidden=!enabled;
+ if(!enabled){$("customGrid").replaceChildren();return;}
  const featured=["decal:vice-flamingo","vinyl:itasha-ember","vinyl:tora-tiger","neon:prism-pulse","vinyl:plasma-surge","vinyl:sakura-wink","vinyl:teal-diva","vinyl:ghost-maid"];
  const items=allStyles?catalog.cosmetics:featured.map(id=>catalog.cosmetics.find(c=>c.id===id)).filter(Boolean);
  const owned=new Set(wallet?.owned??[]);
  const nodes=items.map(c=>{
   const swatch=cosmeticsArt[c.id]?art("/customs/"+cosmeticsArt[c.id],c.name):el("div","swatch",c.kind==="decal"?"✦":"◈");
   if(!cosmeticsArt[c.id])swatch.style.background=c.swatch||("radial-gradient(ellipse,"+(c.color||"#ff719e")+", #2b1b3a)");
-  const {root,body}=card(swatch,c.name,owned.has(c.id)?t("owned"):c.kind,owned.has(c.id)?"available":"showcase");
-  body.append(el("div","price",fmt.format(wallet?.prices?.[c.id]??c.heatPrice)+" HEAT"),el("span","meta",c.description));
+  const {root,body}=card(swatch,c.name,owned.has(c.id)?t("owned"):c.kind,"available");
+  root.dataset.cosmeticId=c.id;body.append(el("div","price store-price","◈ "+fmt.format(wallet?.prices?.[c.id]??c.heatPrice)+" HEAT"),el("span","meta",c.description),directShop.control("cosmetic",c));
   return root;
  });
  $("customGrid").replaceChildren(...nodes);
@@ -97,15 +110,15 @@ let preview=null,previewGeneration=0;
 const previewDialog=$("previewDialog"), previewBody=$("previewBody");
 function disposePreview(){previewGeneration++;preview?.dispose();preview=null;previewBody.replaceChildren()}
 previewDialog.addEventListener("close",disposePreview);$("previewClose").onclick=()=>previewDialog.close();
-function openHome(p,estate=false){
+function openHome(p){
  disposePreview();$("previewTitle").textContent=p.name;
  const id=p.modelId||p.id;
  previewBody.append(art(homeImage(id),p.name,"eager"));
- if(!estate){
-  previewBody.append(propertyPrice(p),el("p","muted",storageLabel(p)+" · "+t("phoneNote")),el("h3","subhead",t("garageInside")));
+ {
+  previewBody.append(propertyPrice(p),el("p","muted",storageLabel(p)),directShop.control("home",p,{beforeOpen:()=>previewDialog.close()}),el("h3","subhead",t("garageInside")));
   const inside=art(interiorImage(id),p.name+" – "+t("garageInside"),"eager");inside.onerror=()=>{inside.previousElementSibling?.remove();inside.remove()};
   previewBody.append(inside);
- }else previewBody.append(el("p","muted",t("estateLead")));
+ }
  previewDialog.showModal();
 }
 async function openCar(c){
@@ -114,8 +127,7 @@ async function openCar(c){
  canvas.setAttribute("aria-label",c.name+" – "+t("rotation"));
  const fallback=art(carImage(c.id),c.name,"eager");
  previewBody.append(fallback,el("p","muted",t("rotation")),controls);
- if(c.cashPrice!==null)previewBody.append(el("p","muted",cash(c.cashPrice)+" · "+c.dealer));
- else previewBody.append(el("p","muted",t("showcase")));
+ const purchase=el("div","holiday-modal-purchase");purchase.append(holidayPrice(c),holidayBuyControl({...c,kind:"car"},true,"primary store-get"));previewBody.append(purchase,el("p","muted",t("permanentCarTerms")));
  previewDialog.showModal();
  try{
   const {dealerPreview}=await import("./dealer-preview.js");
@@ -132,7 +144,9 @@ async function openCar(c){
 // Public artwork and local price definitions are available even during a fetch
 // failure; an actual purchase is enabled only by the authoritative server offer.
 const holidayImage=id=>imageDir+id+".webp";
-const seasonalLiveOffer=id=>catalog?.seasonalCars?.find(item=>item.id===id);
+const seasonalLiveOffer=id=>catalog?.seasonalCars?.find(item=>item.id===id)??catalog?.cars?.find(item=>item.id===id);
+const isHolidayCar=id=>SEASONAL_CAR_OFFERS.some(o=>o.id===id);
+const carItem=id=>HOLIDAY_2026_SHOWROOM.find(a=>a.id===id&&a.kind==="car")??(seasonalOfferFallback.has(id)?{id,name:seasonalOffer(id).name,kind:"car"}:null);
 const seasonalOffer=id=>seasonalLiveOffer(id)??seasonalOfferFallback.get(id);
 const sameAccount=()=>Boolean(getToken()&&walletToken===getToken()&&account?.id);
 const purchaseReady=()=>sameAccount()&&accountStatus==="ready"&&walletVerified&&Number.isFinite(wallet?.balance)&&Array.isArray(seasonalState?.owned)&&Array.isArray(seasonalState?.garages);
@@ -144,10 +158,10 @@ let holidayRowBound=false;
 function holidayPrice(item) {
  const offer=seasonalOffer(item.id),price=el("div","holiday-price");
  if(offer){price.textContent="◈ "+fmt.format(offer.heatPrice);price.append(el("span","","HEAT"));}
- else {price.classList.add("pending");price.textContent=t("showcase")}
+ else {price.classList.add("pending");price.textContent=t("holidayPaused")}
  return price;
 }
-function holidayBuyControl(item,fromPreview=false){
+function holidayBuyControl(item,fromPreview=false,cls="holiday-buy"){
  const owned=seasonalOwned(item.id),offer=seasonalLiveOffer(item.id);
  const action=()=>{if(fromPreview)previewDialog.close();openSeasonal(item.id)};
  let label=owned?(owned.garageId?"holidayOwnedView":"holidayReservedView"):item.kind==="dress"?"holidayDressSoon":"holidayBuy";
@@ -159,7 +173,7 @@ function holidayBuyControl(item,fromPreview=false){
  else if(!purchaseReady()){
   label=accountStatus==="checking"?"holidayVerify":"holidayWalletRetry";disabled=accountStatus==="checking";
  }
- const b=button(t(label),"holiday-buy",signin?()=>location.assign(seasonalLoginUrl(item.id)):action);
+ const b=button(t(label),cls,signin?()=>location.assign(seasonalLoginUrl(item.id)):action);
  b.dataset.holidayBuy=item.id;b.dataset.purchaseState=owned?"owned":signin?"signin":disabled?"unavailable":purchaseReady()?"buy":"retry";
  b.disabled=disabled;
  if(owned?.garageId)b.classList.add("is-owned");
@@ -169,7 +183,9 @@ function holidayBuyControl(item,fromPreview=false){
 }
 function showHolidayRow(){
  const row=$("holidayRow"),scrollLeft=row.scrollLeft;
- row.replaceChildren(...HOLIDAY_2026_SHOWROOM.map(item=>{
+ const items=HOLIDAY_2026_SHOWROOM.filter(item=>item.kind==="car"&&(!catalog||seasonalLiveOffer(item.id)?.available||seasonalOwned(item.id)));
+ $("christmas").hidden=!!catalog&&!items.length;document.querySelector(".holiday-nav").hidden=$("christmas").hidden;
+ row.replaceChildren(...items.map(item=>{
   const root=el("article","holiday-card");
   const kind=t(item.kind==="car"?"holidayCar":"holidayDress");
   const media=button("","holiday-art",()=>openHoliday(item));
@@ -185,7 +201,7 @@ function showHolidayRow(){
  if(!holidayRowBound){
   holidayRowBound=true;
   prev.setAttribute("aria-label",t("holidayPrevious"));next.setAttribute("aria-label",t("holidayNext"));
-  const scroll=direction=>row.scrollBy({left:direction*(row.firstElementChild.offsetWidth+12)*Math.max(1,Math.floor(row.clientWidth/row.firstElementChild.offsetWidth)),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  const scroll=direction=>row.firstElementChild&&row.scrollBy({left:direction*(row.firstElementChild.offsetWidth+12)*Math.max(1,Math.floor(row.clientWidth/row.firstElementChild.offsetWidth)),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   prev.onclick=()=>scroll(-1);next.onclick=()=>scroll(1);
   row.addEventListener("scroll",update,{passive:true});window.addEventListener("resize",update);
  }
@@ -251,7 +267,7 @@ function findOwnedCar(owned){
 function garageLabel(id){return seasonalState?.garages?.find(garage=>garage.id===id)?.label??t("holidayGarageFallback")}
 function topupPack(shortfall){return (wallet?.packs??catalog?.packs??[]).filter(pack=>pack.heat>=shortfall).sort((a,b)=>a.cents-b.cents||a.heat-b.heat)[0]}
 function renderSeasonalDialog(id,{success=false,claimed=false,message="",receipt=null}={}){
- const item=HOLIDAY_2026_SHOWROOM.find(asset=>asset.id===id&&asset.kind==="car");if(!item)return;
+ const item=carItem(id);if(!item)return;
  const offer=seasonalOffer(id),owned=seasonalOwned(id)??receipt;
  selectedSeasonal={id,token:walletToken,accountId:account?.id,quoteVersion:seasonalLiveOffer(id)?.quoteVersion};
  $("seasonalDialogTitle").textContent=item.name;
@@ -287,7 +303,7 @@ function renderSeasonalDialog(id,{success=false,claimed=false,message="",receipt
   else {seasonalBody.append(el("p","purchase-copy",t("holidayWalletError")));seasonalActions(seasonalCancel(),seasonalButton("holidayRefresh",async()=>{await refreshWallet();if(seasonalDialog.open)renderSeasonalDialog(id)}));}
   return;
  }
- seasonalBody.append(el("p","purchase-account",t("account",{name:account.username})+" · "+t("holidayWallet",{n:fmt.format(heatBalance())})),el("p","purchase-copy",t("holidayLimitedTerms")));
+ seasonalBody.append(el("p","purchase-account",t("account",{name:account.username})+" · "+t("holidayWallet",{n:fmt.format(heatBalance())})),el("p","purchase-copy",t(isHolidayCar(id)?"holidayLimitedTerms":"permanentCarTerms")));
  const missing=Math.max(0,offer.heatPrice-heatBalance());
  if(missing){
   seasonalBody.append(el("p","purchase-copy",t("holidayShortfall",{n:fmt.format(missing)})));
@@ -328,7 +344,7 @@ function mergeSeasonalResult(result){
  ++walletRequest;walletPending=null;
  if(Number.isFinite(result.balance)){if(wallet)wallet={...wallet,balance:result.balance};if(seasonalState)seasonalState={...seasonalState,balance:result.balance}}
  if(result.owned&&seasonalState){seasonalState={...seasonalState,owned:[...(seasonalState.owned??[]).filter(owned=>owned.id!==result.owned.id),result.owned]}}
- showHolidayRow();if(catalog){showPacks();showCustomGrid()}
+ showHolidayRow();if(catalog){showPacks();showCustomGrid();showCarGrid()}
 }
 async function buySeasonal(){
  if(seasonalBusy||!purchaseReady()||!accountCurrent(selectedSeasonal)||!selectedSeasonal.quoteVersion)return;
@@ -367,9 +383,9 @@ async function claimSeasonal(garageId){
  finally{setSeasonalBusy(false);if(!expired)await refreshWallet();if(seasonalDialog.open&&(accountCurrent(selection)||(expired&&!getToken())))renderSeasonalDialog(selection.id,{message,claimed:!!receipt,receipt});else if(seasonalDialog.open)closeSeasonal()}
 }
 async function reloadSeasonalCatalog(){
- try{const res=await fetch(API_URL+"/api/shop/showroom",{cache:"no-store"});if(!res.ok)throw Error();const next=await res.json();catalog.seasonalCars=next.seasonalCars;}
- catch{if(catalog)catalog.seasonalCars=[];}
- showHolidayRow();
+ try{const res=await fetch(API_URL+"/api/shop/showroom",{cache:"no-store"});if(!res.ok)throw Error();const next=await res.json();catalog.seasonalCars=next.seasonalCars;catalog.cars=next.cars;}
+ catch{if(catalog){catalog.seasonalCars=[];catalog.cars.forEach(c=>c.available=false);}}
+ showHolidayRow();if(catalog)showCarGrid();
 }
 showHolidayRow();
 const checkoutDialog=$("checkoutDialog");
@@ -380,10 +396,11 @@ function showPacks(){
  $("walletAccount").textContent=account?t("account",{name:account.username}):"";
  $("walletTop").hidden=!wallet;
  $("walletTop").textContent=wallet?fmt.format(wallet.balance)+" HEAT":"";
+ $("packGrid").hidden=!(wallet?.checkoutEnabled??catalog.checkoutEnabled);
  $("packGrid").replaceChildren(...packs.map(({heat,cents})=>{
   const pack=el("article","pack"), coins=el("div","coins","◈ ◈");
   pack.append(coins,el("strong","",fmt.format(heat)+" HEAT"),el("small","",usd(cents)));
-  if(!wallet && catalog.checkoutEnabled) pack.append(link(t("login"),"primary",loginUrl));
+  if(!wallet && catalog.checkoutEnabled) pack.append(link(t("login"),"primary",entryUrl("/landing.html?return=showroom&pack="+heat+(openedFromGame?"&from=game":""),lang)));
   else {
    const buy=button(t("buy"),"primary",()=>openCheckout({heat,cents}));
    buy.disabled=!wallet?.checkoutEnabled||!walletVerified||!sameAccount()||busy;pack.append(buy);
@@ -398,15 +415,15 @@ function expireSession(token){
  if(getToken()!==token)return;
  try{localStorage.removeItem("vk_token")}catch{}
  ++walletRequest;walletPending=null;clearAccount("expired");
- if(catalog){showPacks();showCustomGrid();showHolidayRow()}
+ if(catalog){showPacks();showCustomGrid();showHolidayRow();showCarGrid()}
 }
 async function refreshWallet(){
  if(!catalog)return;
  const token=getToken();
  if(walletPending?.token===token)return walletPending.promise;
  const request=++walletRequest;
- if(!token){clearAccount(accountStatus==="expired"?"expired":"guest");showPacks();showCustomGrid();showHolidayRow();return;}
- if(token!==walletToken){clearAccount("checking");showPacks();showHolidayRow()}
+ if(!token){clearAccount(accountStatus==="expired"?"expired":"guest");showPacks();showCustomGrid();showHolidayRow();showCarGrid();return;}
+ if(token!==walletToken){clearAccount("checking");showPacks();showHolidayRow();showCarGrid()}
  const run=async()=>{
   const [next,me,seasonal]=await Promise.allSettled([api("/api/shop/wallet"),api("/me"),api("/api/shop/seasonal/owned")]);
   if(request!==walletRequest||token!==getToken())return;
@@ -421,30 +438,31 @@ async function refreshWallet(){
    accountStatus=walletVerified&&seasonal.status==="fulfilled"&&Array.isArray(seasonal.value.owned)&&Array.isArray(seasonal.value.garages)?"ready":"wallet-error";
   }else if(token===walletToken&&account){accountStatus="wallet-error";walletVerified=false;}
   else clearAccount("wallet-error");
-  showPacks();showCustomGrid();showHolidayRow();
+  showPacks();showCustomGrid();showHolidayRow();showCarGrid();
  };
  const pending={token,promise:run()};walletPending=pending;
  try{await pending.promise}finally{if(walletPending===pending)walletPending=null;}
 }
-function openCheckout(pack,seasonalId=null){
+function openCheckout(pack,selection=null){
+ const seasonalId=typeof selection==="string"?selection:null,directItem=selection&&typeof selection==="object"?selection:null;
  if(!wallet?.checkoutEnabled||!walletVerified||!sameAccount()||busy||(seasonalId&&!purchaseReady()))return;
- selectedPack={...pack,token:walletToken,accountId:account.id,seasonalId};
+ selectedPack={...pack,token:walletToken,accountId:account.id,seasonalId,directItem};
  $("checkoutSummary").textContent=fmt.format(pack.heat)+" HEAT · "+usd(pack.cents);
  $("checkoutAccount").textContent=t("account",{name:account.username});
- $("checkoutReturnNote").hidden=!seasonalId;
- if(seasonalId)$("checkoutReturnNote").textContent=t("holidayCheckoutReturn",{name:seasonalOffer(seasonalId).name});
+ $("checkoutReturnNote").hidden=!seasonalId&&!directItem;
+ if(seasonalId||directItem)$("checkoutReturnNote").textContent=t("holidayCheckoutReturn",{name:directItem?.name??seasonalOffer(seasonalId).name});
  $("checkoutStatus").textContent="";
  checkoutDialog.showModal();
 }
 function closeCheckout(){if(!busy)checkoutDialog.close();}
 $("checkoutClose").onclick=closeCheckout;$("cancelCheckout").onclick=closeCheckout;
 checkoutDialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
-checkoutDialog.addEventListener("close",()=>{const pack=selectedPack;selectedPack=null;if(pack?.seasonalId&&pack.token===getToken()&&pack.accountId===account?.id&&!seasonalDialog.open)openSeasonal(pack.seasonalId)});
+checkoutDialog.addEventListener("close",()=>{const pack=selectedPack;selectedPack=null;if(pack?.token!==getToken()||pack?.accountId!==account?.id)return;if(pack.seasonalId&&!seasonalDialog.open)openSeasonal(pack.seasonalId);else if(pack.directItem)resumeDirect(pack.directItem.kind,pack.directItem.id)});
 const checkoutKey=(accountId,heat)=>"tv-showroom-checkout:"+accountId+":"+heat;
 $("confirmCheckout").onclick=async()=>{
  if(busy||!selectedPack||!wallet?.checkoutEnabled||!walletVerified||!sameAccount()||(selectedPack.seasonalId&&!purchaseReady()))return;
  if(selectedPack.token!==getToken()||selectedPack.accountId!==account?.id){checkoutDialog.close();refreshWallet();return;}
- const {heat,accountId,seasonalId,token}=selectedPack;
+ const {heat,accountId,seasonalId,directItem,token}=selectedPack;
  busy=true;$("confirmCheckout").disabled=$("cancelCheckout").disabled=$("checkoutClose").disabled=true;
  $("checkoutStatus").textContent=t("opening");
  let key;try{key=sessionStorage.getItem(checkoutKey(accountId,heat));}catch{}
@@ -454,7 +472,7 @@ $("confirmCheckout").onclick=async()=>{
   const result=await api("/api/shop/checkout",{method:"POST",body:JSON.stringify({heat,idempotencyKey:key})});
   const url=new URL(result.url);
   if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com")throw Error("Unexpected checkout destination");
-  try{sessionStorage.removeItem(checkoutKey(accountId,heat));if(seasonalId&&result.orderId)sessionStorage.setItem("tv-seasonal-checkout-order:"+result.orderId,seasonalId)}catch{}
+  try{sessionStorage.removeItem(checkoutKey(accountId,heat));if(seasonalId&&result.orderId)sessionStorage.setItem("tv-seasonal-checkout-order:"+result.orderId,seasonalId);if(directItem&&result.orderId)sessionStorage.setItem("tv-direct-checkout-order:"+result.orderId,JSON.stringify(directItem))}catch{}
   location.assign(url.href);
  }catch(error){
   if(error.status===401){expireSession(token);checkoutDialog.close();if(seasonalId)renderSeasonalDialog(seasonalId);if(seasonalId&&!seasonalDialog.open)seasonalDialog.showModal();return;}
@@ -466,6 +484,14 @@ $("confirmCheckout").onclick=async()=>{
   busy=false;$("confirmCheckout").disabled=$("cancelCheckout").disabled=$("checkoutClose").disabled=false;
  }
 };
+function directLoginUrl({kind,id}){
+ return entryUrl("/landing.html?return=showroom&kind="+encodeURIComponent(kind)+"&item="+encodeURIComponent(id)+(openedFromGame?"&from=game":""),lang);
+}
+function resumeDirect(kind,id){
+ const item=(kind==="home"?catalog?.homes?.filter(p=>p.available):kind==="cosmetic"?catalog?.cosmetics:[])?.find(p=>p.id===id);
+ if(item)directShop.open(kind,item);
+}
+directShop=createDirectItemShop({api,lang,fmt,cash,usd,getContext:()=>({token:getToken(),walletToken,account,wallet,walletVerified,accountStatus,catalog}),onRefresh:refreshWallet,onTopup:(pack,selection)=>{directShop.close();openCheckout(pack,selection)},loginUrl:directLoginUrl,playUrl:entryUrl("/lobby.html?regionId=vice-key-1",lang),el,button,link,onChange:()=>{if(catalog){showHomeGrid();showCustomGrid()}}});
 async function load(){
  if(catalogLoading)return;catalogLoading=true;
  $("catalogStatus").textContent=t("loading");
@@ -477,12 +503,16 @@ async function load(){
   showCarGrid();showHomeGrid();showCustomGrid();showPacks();showHolidayRow();
   $("dailyCopy").textContent=t("daily",{n:catalog.dailyHeat});
   $("catalogStatus").textContent="";
-  await refreshWallet();
+  await refreshWallet();await directShop.refresh();showHomeGrid();showCustomGrid();
   const returnUrl=new URL(location.href),selectedId=returnUrl.searchParams.get("item");
-  if(selectedId&&seasonalOfferFallback.has(selectedId)){
+  const kind=returnUrl.searchParams.get("kind");
+  if(selectedId&&["home","cosmetic"].includes(kind)){returnUrl.searchParams.delete("item");returnUrl.searchParams.delete("kind");history.replaceState(null,"",returnUrl.href);resumeDirect(kind,selectedId);}
+  else if(selectedId&&seasonalOfferFallback.has(selectedId)){
    returnUrl.searchParams.delete("item");history.replaceState(null,"",returnUrl.href);
-   $("holidayRow").querySelector(`[data-holiday-id="${selectedId}"]`)?.scrollIntoView({block:"nearest",inline:"center"});
+   (isHolidayCar(selectedId)?$("holidayRow").querySelector(`[data-holiday-id="${selectedId}"]`):$("carGrid").querySelector(`[data-car-id="${selectedId}"]`))?.scrollIntoView({block:"nearest",inline:"center"});
    if(getToken())openSeasonal(selectedId,true);else{renderSeasonalDialog(selectedId);if(!seasonalDialog.open)seasonalDialog.showModal()}
+  }else if(returnUrl.searchParams.has("pack")){
+   const amount=Number(returnUrl.searchParams.get("pack")),pack=(wallet?.packs??catalog.packs).find(p=>p.heat===amount);returnUrl.searchParams.delete("pack");history.replaceState(null,"",returnUrl.href);if(pack&&getToken())openCheckout(pack);
   }
  }catch{
   $("catalogStatus").replaceChildren(el("span","",t("failed")+" "),button(t("retry"),"outline",load));
@@ -491,17 +521,17 @@ async function load(){
 async function refreshOnReturn(){
  if(!catalog)return;
  const id=selectedSeasonal?.id;
- await Promise.allSettled([refreshWallet(),reloadSeasonalCatalog()]);
+ await Promise.allSettled([refreshWallet(),reloadSeasonalCatalog()]);await directShop.refresh();showHomeGrid();showCustomGrid();
  if(seasonalDialog.open&&!seasonalBusy&&selectedSeasonal?.id===id&&id)renderSeasonalDialog(id);
  // Preview purchase controls must reflect the account that is actually active.
  if(previewDialog.open){const purchase=previewBody.querySelector(".holiday-modal-purchase"),sku=purchase?.querySelector("[data-holiday-buy]")?.dataset.holidayBuy;
-  const item=HOLIDAY_2026_SHOWROOM.find(asset=>asset.id===sku);if(purchase&&item)purchase.replaceChildren(holidayPrice(item),holidayBuyControl(item,true));}
+  const item=carItem(sku);if(purchase&&item)purchase.replaceChildren(holidayPrice(item),holidayBuyControl(item,true,isHolidayCar(sku)?"holiday-buy":"primary store-get"));}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshOnReturn()});
 window.addEventListener("pageshow",event=>{if(event.persisted)refreshOnReturn()});
 window.addEventListener("storage",event=>{if(event.key==="vk_token"){
  ++walletRequest;walletPending=null;clearAccount(getToken()?"checking":"guest");
- if(seasonalDialog.open&&!seasonalBusy)closeSeasonal();if(checkoutDialog.open&&!busy)closeCheckout();if(previewDialog.open)previewDialog.close();
- if(catalog){showPacks();showCustomGrid();showHolidayRow()}refreshWallet();
+ if(seasonalDialog.open&&!seasonalBusy)closeSeasonal();if(checkoutDialog.open&&!busy)closeCheckout();if(previewDialog.open)previewDialog.close();directShop.close();
+ if(catalog){showPacks();showCustomGrid();showHolidayRow();showCarGrid();showHomeGrid()}refreshWallet().then(async()=>{await directShop.refresh();if(catalog){showHomeGrid();showCustomGrid()}});
 }});
 load();

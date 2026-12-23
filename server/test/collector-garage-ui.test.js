@@ -9,7 +9,8 @@ test("collector navigation hints are short-lived, only known car identities, and
   write({sku:"xmas-countash-noel",at:now,garageId:"forged"});
   expect(readCollectorHint(storage,key,now)).toEqual({sku:"xmas-countash-noel",at:now});
   expect(readCollectorHint(storage,"tv-seasonal-delivery:player-B",now)).toBeNull();
-  for(const bad of [{sku:"xmas-velvet-kiss",at:now},{sku:"redHatchback",at:now},{sku:"xmas-countash-noel",at:now-8*86400_000},{sku:"xmas-countash-noel",at:now+60_001},{sku:"xmas-countash-noel",at:"wrong"}]){
+  write({sku:"redHatchback",at:now});expect(readCollectorHint(storage,key,now)).toEqual({sku:"redHatchback",at:now});
+  for(const bad of [{sku:"xmas-velvet-kiss",at:now},{sku:"xmas-countash-noel",at:now-8*86400_000},{sku:"xmas-countash-noel",at:now+60_001},{sku:"xmas-countash-noel",at:"wrong"}]){
     write(bad);expect(readCollectorHint(storage,key,now)).toBeNull();
   }
   data.set(key,"broken");expect(readCollectorHint(storage,key,now)).toBeNull();

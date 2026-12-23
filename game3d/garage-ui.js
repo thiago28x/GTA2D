@@ -9,13 +9,12 @@ import { gameText as t, translateGameMarkup, GAME_LANGUAGE } from "./game-ui-loc
 
 import { activateMenuButton } from "./menu-keys.js";
 import { garageMessage } from "../shared/garage-messages.js";
-import { HOLIDAY_2026_SHOWROOM } from "../shared/holiday-2026-catalog.js";
+import { seasonalCarOffer } from "../shared/seasonal-car-offers.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { supportsLiveAfterhoursDecal } from "../shared/afterhours-decals.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
 
-const seasonalCarIds = new Set(HOLIDAY_2026_SHOWROOM.filter(a=>a.kind==="car").map(a=>a.id));
-const awaitingSeasonalGarage = v => seasonalCarIds.has(v.modelId) && !v.garageId;
+const awaitingSeasonalGarage = v => !v.garageId && !!seasonalCarOffer(v.modelId) && (["seasonal","showroom"].includes(v.acquisitionType)||seasonalCarOffer(v.modelId).endsAt!==null);
 const vehicleName = (modelId) => VEHICLE_SPECS[modelId]?.name || modelId;
 
 function el(tag, className, text) {

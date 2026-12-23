@@ -1,6 +1,6 @@
 // Browser handoffs are only hints. Resolve them against the signed-in player's
 // current server-side receipt and the actual authored garage before navigation.
-import { HOLIDAY_CAR_MODELS } from "../shared/holiday-car-models.js";
+import { seasonalCarOffer } from "../shared/seasonal-car-offers.js";
 import { entryUrl } from "../shared/entry-i18n.js";
 import { gamePage } from "./mobile-orientation.js";
 
@@ -8,7 +8,7 @@ const REGION="vice-key-1", MAX_HINT_AGE=7*86400_000;
 export function readCollectorHint(storage,key,now=Date.now()){
   try{
     const raw=JSON.parse(storage.getItem(key) || "null");
-    return raw && Object.hasOwn(HOLIDAY_CAR_MODELS,raw.sku) && Number.isFinite(raw.at) &&
+    return raw && seasonalCarOffer(raw.sku) && Number.isFinite(raw.at) &&
       raw.at<=now+60_000 && raw.at>=now-MAX_HINT_AGE ? {sku:raw.sku,at:raw.at} : null;
   }catch{return null}
 }
@@ -19,7 +19,7 @@ export function createCollectorGarageUI({apiUrl,getToken,userId,getRegion,getGar
   const deliveryKey=key("tv-seasonal-delivery"),receiptKey=key("tv-seasonal-receipt");
   let current=null,inFlight=null,wrongIslandNotice=null;
   const translated=(text)=>t(text);
-  const showroomUrl=sku=>entryUrl("/showroom.html?from=game"+(sku?"&item="+encodeURIComponent(sku):"")+"#christmas",getLang());
+  const showroomUrl=sku=>entryUrl("/showroom.html?from=game"+(sku?"&item="+encodeURIComponent(sku):"")+(sku&&seasonalCarOffer(sku)?.endsAt===null?"#cars":"#christmas"),getLang());
   function syncLink(){link.href=showroomUrl();link.textContent=translated("Showroom ↗")}
   syncLink();link.addEventListener("click",syncLink);
   // Explicit navigation only; never auto-spawn, move a player or buy again.
@@ -40,11 +40,11 @@ export function createCollectorGarageUI({apiUrl,getToken,userId,getRegion,getGar
   }
   function render(){
     syncLink();document.getElementById("collectorGarageTitle").textContent=translated("My collector cars");
-    const items=current?.owned?.filter(o=>Object.hasOwn(HOLIDAY_CAR_MODELS,o.id))??[];
+    const items=current?.owned?.filter(o=>seasonalCarOffer(o.id))??[];
     panel.hidden=items.length===0;
     status.textContent=items.some(o=>o.garageId)?translated("At the garage, interact and choose Retrieve & drive."):"";
     rows.replaceChildren(...items.map(owned=>{
-      const model=HOLIDAY_CAR_MODELS[owned.id],row=document.createElement("div");row.className="collector-garage-row";row.dataset.collectorId=owned.id;
+      const model=seasonalCarOffer(owned.id),row=document.createElement("div");row.className="collector-garage-row";row.dataset.collectorId=owned.id;
       const image=document.createElement("img");image.src="/assets/showroom/"+owned.id+".webp";image.alt="";image.loading="lazy";
       const detail=document.createElement("div");detail.className="collector-detail";
       const title=document.createElement("strong");title.textContent=model.name;
@@ -70,14 +70,14 @@ export function createCollectorGarageUI({apiUrl,getToken,userId,getRegion,getGar
       if(owned?.garageId){
         if(getRegion()===REGION){didRoute=waypoint(owned);if(didRoute)consume(deliveryKey,delivery)}
         else if(wrongIslandNotice!==delivery.at){wrongIslandNotice=delivery.at;notify(translated("Collector car is in Vice Key. Open Profile to find it."))}
-      }else if(owned){notify(translated(HOLIDAY_CAR_MODELS[owned.id].name+" is yours. Choose a garage in Profile."));consume(deliveryKey,delivery)}
+      }else if(owned){notify(translated(seasonalCarOffer(owned.id).name+" is yours. Choose a garage in Profile."));consume(deliveryKey,delivery)}
       // Unknown/missing receipt: no trust in storage, and retry on next focus.
     }
     if(receipt){
       const owned=current.owned.find(o=>o.id===receipt.sku);
       if(owned){
         if(!didRoute){
-          const name=HOLIDAY_CAR_MODELS[owned.id].name;
+          const name=seasonalCarOffer(owned.id).name;
           notify(owned.garageId?translated("New car: "+name+" · "+(label(owned.garageId)||"Vice Key")):translated(name+" is yours. Choose a garage in Profile."));
         }
         consume(receiptKey,receipt);

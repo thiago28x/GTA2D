@@ -88,20 +88,22 @@ export function createAdminRoutes({
       const flow=await readEconomyFlow(store?.sql);
       // Only real acquisition receipts, not pack revenue or showcase views.
       // Aggregate counts avoid leaking account/wardrobe data.
-      const seasonalSales=store?.sql ? (await store.sql`SELECT r.sku,
+      const carSales=store?.sql ? (await store.sql`SELECT r.edition,r.sku,
         COUNT(*) FILTER (WHERE NOT p.is_test)::int AS sold,
         COALESCE(SUM(r.heat_paid) FILTER (WHERE NOT p.is_test),0) AS heat_spent,
         COUNT(*) FILTER (WHERE NOT p.is_test AND v.garage_id IS NULL)::int AS pending,
         COUNT(*) FILTER (WHERE p.is_test)::int AS test_sold
         FROM seasonal_car_receipts r JOIN owned_vehicles v ON v.id=r.vehicle_id
-        JOIN players p ON p.id=r.player_id GROUP BY r.sku ORDER BY r.sku`).map(r=>({id:r.sku,sold:Number(r.sold),heatSpent:Number(r.heat_spent),pending:Number(r.pending),testSold:Number(r.test_sold)})) : [];
-      const saleById=new Map(seasonalSales.map(r=>[r.id,r]));
+        JOIN players p ON p.id=r.player_id GROUP BY r.edition,r.sku ORDER BY r.edition,r.sku`).map(r=>({id:r.sku,edition:r.edition,sold:Number(r.sold),heatSpent:Number(r.heat_spent),pending:Number(r.pending),testSold:Number(r.test_sold)})) : [];
+      const seasonalSales=carSales.filter(r=>r.edition==="christmas-2026");
+      const showroomSales=carSales.filter(r=>r.edition==="showroom-permanent");
+      const saleById=new Map(carSales.map(r=>[r.id,r]));
       if(store?.sql) for(const row of prices.rows) {
-        if(row.group!=="HEAT · seasonal cars") continue;
+        if(!["HEAT · seasonal cars","HEAT · showroom cars"].includes(row.group)) continue;
         const stats=saleById.get(row.id)??{sold:0,heatSpent:0,pending:0,testSold:0};
         row.note+=` Sold: ${stats.sold.toLocaleString("en-US")} · HEAT spent: ${stats.heatSpent.toLocaleString("en-US")} · Awaiting garage: ${stats.pending.toLocaleString("en-US")}. Test purchases: ${stats.testSold.toLocaleString("en-US")}.`;
       }
-      return json({...prices,flow,seasonalSales}, 200, cors);
+      return json({...prices,flow,seasonalSales,showroomSales}, 200, cors);
     }
     if (parts[1] === "analytics") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);

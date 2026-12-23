@@ -28,6 +28,7 @@ function rowToPublicVehicle(row) {
     ownerId: row.owner_player_id,
     modelId: row.vehicle_model,
     kind: row.kind || getVehicleKind(row.vehicle_model),
+    acquisitionType: row.acquisition_type ?? null,
     paint: row.color_hex ?? null,
     upgrades: { ...upgrades },
     parts: cust.parts || {},
@@ -98,7 +99,7 @@ export const pgVehicleMethods = {
 
   async listOwnedVehicles(playerId) {
     const rows = await this.sql`
-      SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+      SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       FROM owned_vehicles
       WHERE owner_player_id = ${playerId}
       ORDER BY acquired_at ASC
@@ -108,7 +109,7 @@ export const pgVehicleMethods = {
 
   async getOwnedVehicle(vehicleId) {
     const rows = await this.sql`
-      SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+      SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       FROM owned_vehicles
       WHERE id = ${vehicleId}::uuid
     `;
@@ -213,7 +214,7 @@ export const pgVehicleMethods = {
         const saved = parseJsonObj(existing[0].response_json);
         const [v] = saved?.vehicle?.id
           ? await tx`
-              SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+              SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
               FROM owned_vehicles WHERE id = ${saved.vehicle.id}::uuid
             `
           : [];
@@ -247,7 +248,7 @@ export const pgVehicleMethods = {
       const [inserted] = await tx`
         INSERT INTO owned_vehicles (id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type)
         VALUES (${vehicleId}::uuid, ${playerId}, ${modelId}, ${kind}, ${paint}, '{}'::jsonb, ${garageId}, 'stored', 'dealership')
-        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       `;
       await tx`
         INSERT INTO economy_ledger (idempotency_key, player_id, delta_money, reason, meta)
@@ -286,7 +287,7 @@ export const pgVehicleMethods = {
           return { ok: false, error: "IDEMPOTENCY_CONFLICT" };
         }
         const [v] = await tx`
-          SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+          SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
           FROM owned_vehicles WHERE id = ${vehicleId}::uuid AND owner_player_id = ${playerId}
         `;
         const saved = parseJsonObj(existing[0].response_json);
@@ -302,7 +303,7 @@ export const pgVehicleMethods = {
         SELECT * FROM owned_vehicles WHERE id = ${vehicleId}::uuid AND owner_player_id = ${playerId} FOR UPDATE
       `;
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
+      if (["seasonal","showroom"].includes(vehicle.acquisition_type) && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
 
       let prepared;
       if (build) {
@@ -330,7 +331,7 @@ export const pgVehicleMethods = {
         UPDATE owned_vehicles
         SET customization = ${JSON.stringify(customization)}::jsonb, color_hex = ${prepared?.color ?? vehicle.color_hex}, updated_at = NOW()
         WHERE id = ${vehicleId}::uuid
-        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       `;
       await tx`
         INSERT INTO economy_ledger (idempotency_key, player_id, delta_money, reason, meta)
@@ -377,7 +378,7 @@ export const pgVehicleMethods = {
         };
       }
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
+      if (["seasonal","showroom"].includes(vehicle.acquisition_type) && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
       if (Number(player.money) < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
       const nextMoney = Number(player.money) - cost;
@@ -391,7 +392,7 @@ export const pgVehicleMethods = {
         SET color_hex = ${color}, customization = ${JSON.stringify(customization)}::jsonb,
             updated_at = NOW()
         WHERE id = ${vehicleId}::uuid
-        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       `;
       await tx`
         INSERT INTO economy_ledger (idempotency_key, player_id, delta_money, reason, meta)
@@ -421,7 +422,7 @@ export const pgVehicleMethods = {
         SELECT * FROM owned_vehicles WHERE id = ${vehicleId}::uuid AND owner_player_id = ${playerId} FOR UPDATE
       `;
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
+      if (["seasonal","showroom"].includes(vehicle.acquisition_type) && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
       if (vehicle.garage_id && vehicle.garage_id !== garageId) {
         return { ok: false, error: "WRONG_GARAGE", storedGarageId: vehicle.garage_id };
       }
@@ -441,7 +442,7 @@ export const pgVehicleMethods = {
         UPDATE owned_vehicles
         SET status = 'active', active_session_id = ${connectionId}, active_room_id = ${roomId}, active_server_id = ${serverInstanceId}, updated_at = NOW()
         WHERE id = ${vehicleId}::uuid
-        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       `;
       return { ok: true, vehicle: rowToPublicVehicle(updated) };
     });
@@ -478,7 +479,7 @@ export const pgVehicleMethods = {
         SELECT * FROM owned_vehicles WHERE id = ${vehicleId}::uuid AND owner_player_id = ${playerId} FOR UPDATE
       `;
       if (!vehicle) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-      if (vehicle.acquisition_type === "seasonal" && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
+      if (["seasonal","showroom"].includes(vehicle.acquisition_type) && !vehicle.garage_id) return {ok:false,error:"GARAGE_CLAIM_REQUIRED"};
       if (
         vehicle.status !== "active" ||
         vehicle.active_session_id !== connectionId ||
@@ -504,7 +505,7 @@ export const pgVehicleMethods = {
         UPDATE owned_vehicles
         SET status = 'stored', garage_id = ${garageId}, active_session_id = NULL, active_room_id = NULL, active_server_id = NULL, updated_at = NOW()
         WHERE id = ${vehicleId}::uuid
-        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquired_at, updated_at
+        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       `;
       return { ok: true, vehicle: rowToPublicVehicle(updated) };
     });

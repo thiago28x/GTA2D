@@ -39,12 +39,12 @@ try{
  const expect=(value,label)=>{if(!value)throw Error(label);console.log("PASS",label)};
  await call("Runtime.enable");await call("Page.enable");await size(1366,900);
  await call("Page.navigate",{url:server.url+"/showroom.html?lang=en&from=game#christmas"});
- await wait("document.querySelectorAll('[data-purchase-state=signin]').length===4","active guest offers");
+ await wait("document.querySelectorAll('#holidayRow [data-purchase-state=signin]').length===4","active guest offers");
  expect(await evalJS("[...document.querySelectorAll('[data-purchase-state=signin]')].every(b=>b.textContent==='Sign in')&&!document.querySelector('[data-purchase-state=buy]')"),"guest cannot see a Buy CTA");
  const guestPurchase=await fetch(server.url+"/api/shop/seasonal/buy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sku:"xmas-santas-getaway",quoteVersion:"invalid",idempotencyKey:"guest-fixture"})});expect(guestPurchase.status===401,"guest purchase API rejects unauthorized transaction");
  await wait("[...document.querySelectorAll('.holiday-art img')].every(i=>i.complete&&i.naturalWidth>0)","thumbnail loads");
  expect(await evalJS("[...document.querySelectorAll('.holiday-price')].slice(0,4).map(x=>x.textContent.trim()).join(',')==='◈ 2,800HEAT,◈ 1,200HEAT,◈ 800HEAT,◈ 500HEAT'"),"four price tags");
- expect(await evalJS("document.querySelector('#holidayRow').scrollWidth<=document.querySelector('#holidayRow').clientWidth+1"),"all seven desktop cards fit");
+ expect(await evalJS("document.querySelector('#holidayRow').scrollWidth<=document.querySelector('#holidayRow').clientWidth+1"),"all four desktop holiday cars fit");
  await shot("desktop-guest");
  await evalJS("document.querySelector('[data-holiday-buy=xmas-santas-getaway]').click()");
  await wait("location.pathname==='/landing.html'&&location.search.includes('xmas-santas-getaway')&&document.querySelector('#authEmail')","specific login return");
@@ -170,5 +170,28 @@ try{
  expect(await evalJS("document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#holidayRow').scrollWidth>document.querySelector('#holidayRow').clientWidth"),"mobile overflow confined to carousel");
  await evalJS("document.querySelector('#holidayNext').click()");await Bun.sleep(400);expect(await evalJS("document.querySelector('#holidayRow').scrollLeft>0"),"mobile shelf scroll");
  for(const lang of ["pt","es","it"]){await call("Page.navigate",{url:server.url+"/showroom.html?lang="+lang+"#christmas"});await wait("document.querySelector('[data-holiday-buy=xmas-countash-noel]')?.dataset.purchaseState==='owned'","owned in "+lang);expect(await evalJS("document.documentElement.scrollWidth<=innerWidth"),"no overflow "+lang)}
+
+ // Every regular stock card has a real price and Get action, with purchase
+ // using the same verified delivery/receipt flow but no seasonal expiry.
+ await post("/api/shop/grant",{playerId:player.user.id,amount:3000,idempotencyKey:"regular-showroom-browser"},admin.token);
+ await size(1366,900);await call("Page.navigate",{url:server.url+"/showroom.html?lang=en#cars"});
+ await wait("document.querySelectorAll('#carGrid [data-purchase-state=buy]').length===6","six regular cars available for Get");
+ expect(await evalJS("[...document.querySelectorAll('#carGrid .card')].every(c=>c.querySelector('.store-price')?.textContent.includes('HEAT')&&c.querySelector('.store-get')?.textContent==='Get')&&!document.body.innerText.includes('Showcase only')&&document.querySelector('#homes').hidden"),"no showcase-only or unbuyable property cards");
+ await shot("storefront-regular");
+ await evalJS("document.querySelector('#carGrid [data-holiday-buy=redWedgeSuper]').click()");
+ await wait("document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Get Linguini Countash')","regular Countash real confirmation");
+ expect(await evalJS("!document.querySelector('#seasonalDialogBody').textContent.includes('Limited-time sale')"),"permanent offer has no fake urgency");
+ await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
+ await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Purchased successfully')","regular Countash bought");
+ let regular=await state();expect(regular.owned.some(o=>o.id==='redWedgeSuper'&&o.edition==='showroom-permanent')&&regular.balance===1200,"regular car durable receipt and exact HEAT debit");
+ await evalJS("document.querySelector('#seasonalClose').click()");
+ await wait("document.querySelector('#customGrid [data-direct-item]')","cosmetic Get action");
+ await evalJS("document.querySelector('[data-direct-item=\"vinyl:itasha-ember\"]').click()");
+ await wait("document.querySelector('#directItemBody button.primary')?.textContent.startsWith('Get ')", "direct vinyl confirmation");
+ await evalJS("document.querySelector('#directItemBody button.primary').click()");
+ await wait("document.querySelector('#directItemBody').textContent.includes('Purchased successfully')","direct vinyl entitlement purchase");
+ const walletCheck=await (await fetch(server.url+"/api/shop/wallet",{headers:{Authorization:"Bearer "+player.token}})).json();
+ expect(walletCheck.balance===400&&walletCheck.owned.includes("vinyl:itasha-ember"),"vinyl actually owned, exact debit");
+ await shot("storefront-style-receipt");
  expect(faults.length===0,"no browser exceptions: "+JSON.stringify(faults));
 }finally{ws?.close();chrome.kill();await Bun.sleep(200);await rm(profile,{recursive:true,force:true});await server.stop();await pg.stop()}

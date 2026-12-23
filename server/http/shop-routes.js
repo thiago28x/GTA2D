@@ -6,14 +6,16 @@ import { wallet, buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../
 import { checkout, packs, paymentProvider, processEvent } from "../services/heat-payments.js";
 import { buildShowroomCatalog } from "../services/showroom-catalog.js";
 import { createRateLimiter } from "../realtime/rate-limiter.js";
-import { publicSeasonalCars } from "../services/seasonal-cars.js";
+import { publicSeasonalCars,publicShowroomCars } from "../services/seasonal-cars.js";
 import { buySeasonalCar, claimSeasonalCar, readSeasonalCars, readSeasonalTestWallet } from "../db/seasonal-cars.js";
 
 export function createShopRoutes({ auth, store, provider = paymentProvider(), readMap, seasonalClock }) {
   const sql = store.sql;
   const limiter = createRateLimiter({ max: 12, windowMs: 60000 });
   const seasonalLimiter = createRateLimiter({ max: 30, windowMs: 60000 });
-  const seasonalOffers=()=>publicSeasonalCars({now:seasonalClock?seasonalClock():Date.now(),storageReady:!!sql});
+  const offerOptions=()=>({now:seasonalClock?seasonalClock():Date.now(),storageReady:!!sql});
+  const seasonalOffers=()=>publicSeasonalCars(offerOptions());
+  const showroomOffers=()=>publicShowroomCars(offerOptions());
   const seasonalStatus=code=>({
     INSUFFICIENT_HEAT:402,UNAUTHORIZED:401,POSTGRES_REQUIRED:503,PLAYER_NOT_FOUND:404,
     VEHICLE_NOT_FOUND:404,GARAGE_NOT_FOUND:404,GARAGE_NOT_OWNED:403,RATE_LIMITED:429,IMPERSONATION_FORBIDDEN:403,
@@ -26,8 +28,8 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       if (req.method !== "GET") return err(405, "METHOD_NOT_ALLOWED", "Method not allowed.", cors);
       return json(buildShowroomCatalog({
         map: readMap?.("vice-key-1"), packs, dailyHeat: DAILY_LOGIN_HEAT,
-        checkoutEnabled: Boolean(sql && provider), housingEnabled: store.housingPlaytest,
-        premiumEnabled: store.housingPremiumPlaytest, seasonalCars:seasonalOffers(),
+        checkoutEnabled: Boolean(sql && provider), commerceReady:!!sql, housingEnabled: store.housingPlaytest,
+        premiumEnabled: store.housingPremiumPlaytest, seasonalCars:seasonalOffers(),showroomCars:showroomOffers(),
       }), 200, {...cors, "Cache-Control": "no-store"});
     }
     if (url.pathname === "/api/shop/seasonal") {
@@ -136,7 +138,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
     const key = body.idempotencyKey;
     let result;
     if (action === "buy") {
-      result = await buyHeatItem(sql, player, body.itemId);
+      result = await buyHeatItem(sql, player, body.itemId,body.expectedHeat);
     } else if (typeof key !== "string" || !/^[\w-]{8,100}$/.test(key)) {
       return fail("IDEMPOTENCY_KEY_REQUIRED");
     } else if (action === "grant") {
@@ -155,6 +157,6 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       if (!limiter.check(player)) return fail("RATE_LIMITED", 429);
       result = await checkout(sql, provider, player, body.heat, key);
     } else return fail("NOT_FOUND", 404);
-    return result.error ? fail(result.error) : json(result, 200, cors);
+    return result.error ? fail(result.error,result.error==="PRICE_CHANGED"?409:400) : json(result, 200, cors);
   };
 }
