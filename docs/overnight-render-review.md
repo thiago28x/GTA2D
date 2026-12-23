@@ -280,3 +280,18 @@ Two focused real-Three tests compare complete authored layouts on all ten maps (
 | Mangrove Bay | 13 / 219 | .34 / .19ms |
 
 Exact join rows and all metadata compared every round. No actual browser/FPS measurement.
+
+## Phase 24 — exact ordered pavement broad phase for road surface/marking rebuild (fixed)
+
+Every road span used to filter every sampled pavement segment before cutting intersections, stripes and unpaved approaches. A build-local conservative 16m cell index expands each existing pavement range by maximum querying road width, then runs the **same strict axis-aligned range checks**, same-road and joined-neighbor exclusions, in original segment order. Small/invalid/oversized query bounds retain exact fallback; index rebuilt for every road build/edit and does not affect physics, actual road layout or planter placement.
+
+Two focused deterministic fixtures compare 25,376 ordered queries over all ten authored maps (5,094 segments), strict edge/cell/width boundaries, same-road/neighbor exclusions and mutable rebuild/fallback. Real procedural road and pole geometry fixture compares **every position/index/attribute byte, draw group, object transform/visibility, material state, instance matrix and pole collider** for VP1/Rust/Mangrove through complete repeated road rebuilds. Exact geometry count VP1 255,200 triangles, Rust 769,968, Mangrove 13,439.
+
+`node --expose-gc scripts/benchmark-road-pavement-index.mjs`, CPU only. Controlled repeated A/B with alternated order and explicit GC **outside** timing, including index build:
+| Map | Candidate pass old / indexed (12 rounds) | Whole road rebuild old / indexed (5 rounds) |
+| --- | ---: | ---: |
+| VP1 | 6.893 / 1.828ms | 192.30 / 168.03ms |
+| Rust Harbor | 21.476 / 3.234ms | 1143.61 / 1019.36ms |
+| Mangrove Bay | .160 / .157ms | 16.13 / 15.88ms |
+
+Initial uncontrolled fixed-order 3-round whole rebuild was slower/noisier (VP1 221.05 / 227.29ms, Rust 1019.06 / 1095.33ms, Mangrove 16.13 / 11.96ms). Controlled timing and independent exact candidate pass support a real CPU saving on the large maps; complete runtime startup, GPU/FPS remain unmeasured. No browser. Default enabled with benchmark-only option to reproduce original linear path.
