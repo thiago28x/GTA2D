@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { beginEditorTerrainUpload } from "./editor-terrain-upload.js";
+import { refreshPlainEditorTerrainBounds } from "./editor-terrain-bounds.js";
 import { hasTerrainGrade, landHeight, sparseTerrainSupportBounds } from "../shared/island-math.js";
 
 function footingBounds(part) {
@@ -350,8 +351,10 @@ export function updateGradedCapHeights(geometry, map, bounds = null) {
       pos.needsUpdate = true;
       if (norm) norm.needsUpdate = true;
     }
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
+    if(!upload||!refreshPlainEditorTerrainBounds(geometry)){
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
   }
   return changed;
 }
