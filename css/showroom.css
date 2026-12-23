@@ -79,3 +79,13 @@
 .direct-item-dialog .modal-actions .primary{flex:1;background:var(--gold);box-shadow:none;color:#282016}
 .quicklinks{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
 @media(max-width:620px){.quicklinks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Automotive photography: real Vice Key scenery, no extra runtime WebGL. */
+.card-media.car img{object-fit:cover}
+.holiday-art{aspect-ratio:16/10;background:#17253c}
+.holiday-art img{object-fit:cover;filter:none}
+.store-hero .car-hero{top:0;bottom:auto;right:0;width:100%;height:calc(100% - 71px);max-height:none;object-fit:cover;object-position:center;filter:none}
+.store-hero figcaption{background:#21172dfc}
+.seasonal-dialog .purchase-art{object-fit:cover;padding:0}
+.modal .holiday-fallback{object-fit:contain;padding:0}
+@media(max-width:620px){.hero-visual.store-hero .car-hero{top:0;bottom:auto;width:100%;height:calc(100% - 71px);object-fit:cover}.holiday-art{aspect-ratio:6/5}.holiday-art img{object-position:50% 64%}.card-media.car{aspect-ratio:5/4}.card-media.car img{object-position:50% 65%}}

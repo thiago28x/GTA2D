@@ -61,3 +61,20 @@ test("anonymous catalog never calls auth or SQL, even when checkout is configure
   expect((await route(checkout,new URL(checkout.url),{},false)).status).toBe(401);
   expect(authentications).toBe(1);
 });
+
+
+test("every advertised car has a real Vice Key photo and matching authored shoot",async()=>{
+ const {SHOWROOM_CAR_OFFERS,SEASONAL_CAR_OFFERS}=await import("../../shared/seasonal-car-offers.js");
+ const shots=await Bun.file(new URL("../../scripts/showroom-photo-shots.json",import.meta.url)).json();
+ const offers=[...SHOWROOM_CAR_OFFERS,...SEASONAL_CAR_OFFERS];
+ expect(shots.map(s=>s.id).sort()).toEqual(offers.map(o=>o.id).sort());
+ expect(shots.some(s=>s.hour<1)).toBe(true);
+ expect(shots.some(s=>s.hour>6&&s.hour<7)).toBe(true);
+ expect(shots.some(s=>s.hour>=18&&s.hour<=20)).toBe(true);
+ expect(SHOWROOM_CAR_OFFERS.find(o=>o.id==="testarossaVice").paint).toBe("#ff54a4");
+ for(const {id} of offers){
+  const bytes=await Bun.file(new URL("../../assets/showroom/photos/"+id+".webp",import.meta.url)).arrayBuffer();
+  expect(bytes.byteLength).toBeGreaterThan(10000);
+  expect(Buffer.from(bytes).subarray(8,12).toString()).toBe("WEBP");
+ }
+});
