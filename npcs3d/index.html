@@ -283,6 +283,7 @@
 
   <aside class="panel">
     <h1>3D Pixel NPCs <span>Modular</span></h1>
+    <a href="/holiday2026.html#xmas-velvet-kiss" class="holiday-dev-link" hidden style="display:none;color:#f6c667;border:1px solid #7e6a42;padding:8px;border-radius:5px;font-size:12px;text-decoration:none">🎄 Christmas ’26 Mesh Studio ↗</a>
 
     <div class="section">
       <div class="section-title">Modo de Visualização</div>
@@ -399,6 +400,15 @@
     </div>
 
     <div class="section">
+      <label for="selEmote" class="section-title">Visualizador de emotes</label>
+      <select id="selEmote"></select>
+      <div class="row">
+        <button id="btnReplayEmote" type="button" disabled>Reiniciar</button>
+        <label><input type="checkbox" id="chkLoopEmote" checked disabled /> Em loop</label>
+      </div>
+    </div>
+
+    <div class="section">
       <div class="section-title">Render &amp; Câmera (Estética Jogo)</div>
       <div class="row">
         <span>Pixel Scale (<span id="valPixel">3</span>x)</span>
@@ -427,5 +437,6 @@
   </aside>
 
   <script type="module" src="./viewer.js"></script>
+<script>if(window.__GAME_CONFIG__?.devMode||window.__GAME_CONFIG__?.localDev){const link=document.querySelector(".holiday-dev-link");link.hidden=false;link.style.display="block";}</script>
 </body>
 </html>

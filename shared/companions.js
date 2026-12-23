@@ -118,6 +118,29 @@ const SOCIAL_CIVILIAN_PRESETS = new Set([
 ]);
 const civilianNames = ["Luna", "Nina", "Jade", "Maya", "Lola", "Sofia", "Ruby", "Isla",
   "Cleo", "Vivi", "Hazel", "Tessa", "Nikki", "Skye", "Ivy", "Lia", "Mila", "Zoe", "Val", "Cami"];
+// A look is not an identity. Keep the same name and tastes when this slot
+// respawns, even if other NPCs with the same mesh or first name are nearby.
+const companionSurnames = [
+  "Alves", "Arden", "Banks", "Barros", "Bell", "Blake", "Bowie", "Cano", "Castro", "Chase",
+  "Costa", "Crane", "Cruz", "Dale", "Diaz", "Ellis", "Faria", "Finch", "Flores", "Fox",
+  "Gale", "Greer", "Hart", "Hayes", "Holt", "James", "Keyes", "Kim", "Lane", "Lima",
+  "Lopez", "Lowe", "Luz", "Marin", "Melo", "Mora", "Moreau", "Nash", "Neves", "Park",
+  "Pike", "Quinn", "Reed", "Reyes", "Rhodes", "Rios", "Rocha", "Rose", "Salas", "Santos",
+  "Scott", "Shaw", "Silva", "Soto", "Vale", "Vega", "Voss", "West", "Wilde", "Wynn",
+];
+function companionName(first, key) {
+  // Two short family names give a large, human-readable name pool without
+  // making identity depend on the spawn order or the current room.
+  const count = companionSurnames.length;
+  let hash = profileHash(key + "|name:2");
+  // Mix both halves so similar slot IDs don't produce similar surnames.
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+  hash = (hash ^ (hash >>> 16)) >>> 0;
+  const a = hash % count;
+  const b = (a + 1 + Math.floor(hash / count) % (count - 1)) % count;
+  return first + " " + companionSurnames[a] + " " + companionSurnames[b];
+}
 function isCivilianCompanionPreset(id) {
   const preset = NPC_PRESETS_BY_ID[id];
   return Boolean(preset && !preset.storyline && (SOCIAL_CIVILIAN_PRESETS.has(id) ||
@@ -144,7 +167,7 @@ export function companionProfile(key) {
     if (!isCivilianCompanionPreset(presetId)) return null;
     const hash = profileHash(key);
     return {id:key, regionId, anchor, presetId, civilian:true,
-      name:civilianNames[hash % civilianNames.length],
+      name:companionName(civilianNames[hash % civilianNames.length],key),
       favorite:(hash >>> 16) % 2 ? "bar" : "diner",
       preferred:(hash >>> 24) % 2 ? "joke" : "day"};
   }
@@ -157,7 +180,7 @@ export function companionProfile(key) {
   const hash = profileHash(key);
   return {
     id:key, regionId, anchor,
-    name:streetNames[hash % streetNames.length],
+    name:companionName(streetNames[hash % streetNames.length],key),
     presetId:NIGHT_WORKER_PRESET_IDS[(hash >>> 8) % NIGHT_WORKER_PRESET_IDS.length],
     favorite:(hash >>> 16) % 2 ? "bar" : "diner",
     preferred:(hash >>> 24) % 2 ? "joke" : "day",
@@ -179,10 +202,19 @@ export function hasCompanionSeat(id) {
   return Object.hasOwn(VEHICLE_SPECS, id) && CABIN_CATEGORIES.has(VEHICLE_SPECS[id].category) && !NO_PASSENGER_CABIN.has(id);
 }
 
+// The authoritative model catalog marks the driver/passenger area, not
+// exposed cargo beds, decorative roll bars, or vehicles with a real canopy.
+export function isRooflessCompanionCar(car) {
+  const id = car?.modelId ?? car?.carId ?? car?.spec?.id;
+  return VEHICLE_SPECS[id]?.roofless === true;
+}
+
 export function companionVehicleApproach(observer, map) {
   const approach = evaluateNightWorkerApproach(observer);
+  const car = observer?.vehicle;
+  if ((approach.verdict === "accept" || approach.reason === "beater") && isRooflessCompanionCar(car))
+    return {verdict:"reject",reason:"roofless"};
   if (approach.verdict !== "accept") return approach;
-  const car = observer.vehicle;
   if (!hasCompanionSeat(car.modelId ?? car.carId ?? car.spec?.id))
     return {verdict:"reject",reason:"unsupported_car"};
   if (!isOnLandOrBridge(car.x,car.z,0,map))

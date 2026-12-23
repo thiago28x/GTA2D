@@ -1,0 +1,60 @@
+import { expect, test } from "bun:test";
+import { landHeight, sculptHeightCap } from "../../shared/island-math.js";
+import { prepareGameBundle, serveGameBundle, useGameBundle } from "../game-bundle.js";
+import { resolve } from "node:path";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
+const root = resolve(import.meta.dir, "../..");
+
+const square = (x,z,r) => [[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]];
+test("sparse height fast path preserves sculpting, holes, islets, and flat zones", () => {
+  const terrain = { polygon: square(0,0,50), holes: [square(20,0,5)], islets: [[square(100,0,20)]],
+    heightEdits: { "0,0": 8, "1,0": -4, "10,0": 9, "50,0": 6, "30,0": 9 } };
+  const map = { terrain };
+  expect(landHeight(0,0,map)).toBe(8);
+  expect(landHeight(1,0,map)).toBe(2); // interpolated opposite-sign edits
+  expect(landHeight(2,0,map)).toBe(0);
+  expect(landHeight(20,0,map)).toBe(0); // water hole
+  expect(landHeight(60,0,map)).toBe(0); // open water
+  expect(landHeight(100,0,map)).toBe(Math.min(6,sculptHeightCap(100,0,terrain)));
+  expect(landHeight(-25,-25,map)).toBe(0);
+  terrain.flattenZones=[{bounds:[-5,-5,5,5],height:5,feather:2}];
+  expect(landHeight(2,0,map)).toBe(1); // negative edit cuts a nonflat base
+  expect(landHeight(0,0,map)).toBe(13);
+  expect(landHeight(60,0,map)).toBe(0);
+  terrain.flattenZones=[];
+  terrain.heightEdits={ "0,0": 3 };
+  expect(landHeight(0,0,map)).toBe(3); // editor replaces height grid on undo/brush
+});
+
+test("release bundle is split, fingerprinted, compressed, and cacheable", async () => {
+  const bundle=await prepareGameBundle(root);
+  expect(bundle.directory).toMatch(/^bundle-[0-9a-f]{24}$/);
+  expect(bundle.assets.size).toBeLessThan(40);
+  for(const name of ["boot.js","main.js","solo.js"])expect(bundle.assets.has(name)).toBe(true);
+  const html=await Bun.file(resolve(root,"game.html")).text();
+  const rewritten=useGameBundle(html,"/game-ui/test",bundle.directory);
+  expect(rewritten).toContain('import("/game-ui/test/game3d/'+bundle.directory+'/boot.js")');
+  expect(rewritten).toContain('navigator.maxTouchPoints > 0'); // no engine preload in shell
+  expect(rewritten).toContain('entries = ["boot.js", "main.js"]');
+  const asset=bundle.assets.get("main.js");
+  expect(asset.br.length).toBeLessThan(asset.body.length);
+  expect(asset.body.toString()).toContain("Third-party licenses");
+  expect(rewritten).not.toContain("GAME_LOAD_PRELOAD_START");
+  expect(brotliDecompressSync(asset.br).equals(asset.body)).toBe(true);
+  expect(gunzipSync(asset.gzip).equals(asset.body)).toBe(true);
+  const url="http://localhost/game-ui/test/game3d/"+bundle.directory+"/main.js";
+  const br=serveGameBundle(new Request(url,{headers:{"Accept-Encoding":"gzip, br"}}),asset);
+  expect(br.headers.get("content-encoding")).toBe("br");
+  expect(br.headers.get("cache-control")).toContain("immutable");
+  expect(br.headers.get("vary")).toBe("Accept-Encoding");
+  const gzip=serveGameBundle(new Request(url,{headers:{"Accept-Encoding":"br;q=0, gzip"}}),asset);
+  expect(gzip.headers.get("content-encoding")).toBe("gzip");
+  const identity=serveGameBundle(new Request(url,{headers:{"Accept-Encoding":"br;q=0,gzip;q=0"}}),asset);
+  expect(identity.headers.get("content-encoding")).toBeNull();
+  const head=serveGameBundle(new Request(url,{method:"HEAD"}),asset);
+  expect(await head.text()).toBe("");
+  expect(Number(head.headers.get("content-length"))).toBe(asset.body.length);
+  const cached=serveGameBundle(new Request(url,{headers:{"If-None-Match":asset.etag}}),asset);
+  expect(cached.status).toBe(304);
+  expect(await cached.text()).toBe("");
+});

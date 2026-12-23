@@ -254,6 +254,17 @@
       flex-wrap: wrap
     }
 
+    .seasonal-entry { display:flex; align-items:center; justify-content:center; gap:12px; width:min(100%,520px); margin:22px auto 0; padding:9px 14px; color:#fff5da; text-decoration:none; background:linear-gradient(115deg,#194d37,#722e35); border:2px solid #f8d48c; box-shadow:4px 4px 0 #171029; text-align:left; border-radius:5px; }
+    .seasonal-entry[hidden]{display:none}
+    .seasonal-entry img { width:100px; height:68px; object-fit:contain; flex:0 0 auto; }
+    .seasonal-entry span { min-width:0; flex:1; }
+    .seasonal-entry strong { display:block; color:#ffe09b; font-size:19px; line-height:1.15; }
+    .seasonal-entry small { display:block; font-weight:750; line-height:1.35; margin-top:4px; }
+    .seasonal-entry b { font-size:22px; flex-shrink:0; }
+    .seasonal-entry:hover { border-color:white; background:linear-gradient(115deg,#286047,#8a4145); }
+    .auth-showroom-back[hidden]{display:none}
+    .auth-showroom-back { display:block; text-align:center; font-size:13px; margin-top:12px; color:#ffd166; font-weight:750; }
+    @media(max-width:520px){.seasonal-entry{gap:8px;padding:7px 9px;margin-top:16px}.seasonal-entry img{width:76px;height:58px}.seasonal-entry strong{font-size:16px}.seasonal-entry small{font-size:11px}}
     .cta-note {
       margin-top: 14px;
       font-size: 13px;
@@ -1346,6 +1357,7 @@
               </div>
             </div>
           </div>
+          <a class="btn ghost small" href="showroom.html" data-i18n="navShowroom">Showroom</a>
           <button class="btn ghost small" data-open-auth="login" data-i18n="navLogin">Log in</button>
           <a class="btn play small" href="lobby.html" data-i18n="navPlay">▶ Play free</a>
         </nav>
@@ -1361,6 +1373,11 @@
           <a class="btn ghost" href="game.html?offline=1" data-i18n="heroSolo">Play solo</a>
           <button class="btn pink" data-open-auth="signup" data-i18n="heroCreate">Create account</button>
         </div>
+        <a id="seasonalEntry" class="seasonal-entry" href="showroom.html#christmas" hidden>
+          <img src="assets/showroom/xmas-countash-noel.webp" alt="" width="100" height="68">
+          <span><strong data-i18n="seasonalEntryTitle">Christmas 2026 collection</strong><small id="seasonalEntryPrice">Limited-edition cars</small></span>
+          <b aria-hidden="true">↗</b>
+        </a>
       </div>
     </div>
   </div>
@@ -1731,6 +1748,7 @@
       Take-Two Interactive.<br>
       Made fast, on purpose. 🌴</span>
     <br>
+    <a class="footer-feature-link" href="showroom.html" data-i18n="navShowroom">Showroom</a>
     <a class="footer-feature-link" href="features.html" data-i18n="navFeatures">💡 Feature requests</a>
     <div class="lang-switch" aria-label="Language" data-i18n-aria="language">
       <button type="button" data-set-lang="en">EN</button> ·
@@ -1748,6 +1766,7 @@
       <button class="close" data-close-auth aria-label="Close" data-i18n-aria="authClose">×</button>
       <h3 class="display" id="authTitle" data-i18n="authWelcome">Welcome back</h3>
       <p class="hint" id="authHint" data-i18n="authHintLogin">Log in to save your cash, cars and chaos.</p>
+      <a class="auth-showroom-back" id="authCommerceBack" href="showroom.html" hidden data-i18n="authShowroomBack">Back to showroom</a>
       <div class="tabs">
         <button type="button" id="tabLogin" class="active" data-i18n="tabLogin">Log in</button>
         <button type="button" id="tabSignup" data-i18n="tabSignup">Sign up</button>
@@ -1774,7 +1793,7 @@
     </div>
   </div>
 
-  <script src="landing-i18n.js?v=5"></script>
+  <script src="landing-i18n.js?v=6"></script>
   <script>
     (function () {
       var modal = document.getElementById('authModal'),
@@ -1820,6 +1839,8 @@
         title.textContent = m === 'login' ? I18N.t('authWelcome', 'Welcome back') : I18N.t('authJoin', 'Join Turbo Vice');
         hint.textContent = m === 'login' ? I18N.t('authHintLogin', 'Log in to save your cash, cars and chaos.')
           : I18N.t('authHintSignup', 'Free account. Save progress, cash and your garage.');
+        if (showroomReturn) hint.textContent = I18N.t('authShowroomHint', 'You’ll return to the showroom after signing in.');
+        if (paymentReturn) hint.textContent = I18N.t('authPaymentHint', 'Sign in to view your payment receipt.');
         submit.textContent = m === 'login' ? I18N.t('authSubmitLogin', 'Log in') : I18N.t('authSubmitSignup', 'Create free account');
         if (testBtn) testBtn.hidden = m !== 'signup';
         msg.classList.remove('show');
@@ -2024,7 +2045,29 @@
           return false;
         });
       }
+      // Only an explicit first-party showroom return is accepted. Never redirect to a supplied URL.
+      var showroomParams = new URLSearchParams(location.search);
+      var showroomReturn = showroomParams.get('return') === 'showroom';
+      var showroomItem = showroomParams.get('item');
+      var seasonalShowroomItems = ['xmas-countash-noel','xmas-skyline-arctic','xmas-mistletoe-lowrider','xmas-santas-getaway'];
+      var fromGame = showroomParams.get('from') === 'game';
+      var regularShowroomItems = ['redHatchback','classicMuscle','r34Skyline','testarossaVice','redWedgeSuper','bugattiHypercar'];
+      var showroomKind = showroomParams.get('kind');
+      var directItem = (showroomKind === 'home' || showroomKind === 'cosmetic') && /^[a-zA-Z0-9_:-]{1,100}$/.test(showroomItem || '');
+      var carItem = seasonalShowroomItems.includes(showroomItem) || regularShowroomItems.includes(showroomItem);
+      var showroomPack = Number(showroomParams.get('pack'));
+      var showroomTarget = (carItem || directItem) ? 'showroom.html?item=' + encodeURIComponent(showroomItem) + (directItem ? '&kind=' + showroomKind : '') + (fromGame ? '&from=game' : '') + (directItem ? (showroomKind==='home'?'#homes':'#customs') : regularShowroomItems.includes(showroomItem) ? '#cars' : '#christmas') : [200,500,1200,2800].includes(showroomPack) ? 'showroom.html?pack='+showroomPack+(fromGame?'&from=game':'')+'#heat' : 'showroom.html#heat';
+      var receiptOrder = showroomParams.get('order');
+      var paymentReturn = showroomParams.get('return') === 'payment' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(receiptOrder || '');
+      var paymentTarget = paymentReturn ? 'payments.html?order=' + encodeURIComponent(receiptOrder) + (showroomParams.get('back') === '1' ? '&back=1' : '') : '';
+      var commerceTarget = paymentReturn ? paymentTarget : showroomReturn ? showroomTarget : null;
+      if (commerceTarget) {
+        var commerceBack = document.getElementById('authCommerceBack');
+        commerceBack.href = localizedPage(showroomReturn ? showroomTarget : 'showroom.html#christmas');
+        commerceBack.hidden = false;
+      }
       function enterAfterAuth(user) {
+        if (commerceTarget) { location.href = localizedPage(commerceTarget); return; }
         if (user && !user.onboarded) { location.href = localizedPage('setup.html'); return; }
         goPlay().then(function (direct) { if (!direct) location.href = localizedPage('lobby.html'); });
       }
@@ -2032,7 +2075,7 @@
         var tk = localStorage.getItem(KEY); if (!tk) { setUser(null); return; }
         setAuthBtnsHidden(true); /* token present: hide login/signup now, restored by setUser(null) if /me rejects it */
         api('/me', { headers: { Authorization: 'Bearer ' + tk } }).then(function (b) {
-          if (b.user) setUser(b.user); else { if (b._status === 401) localStorage.removeItem(KEY); setUser(null); }
+          if (b.user) { if (commerceTarget) { location.href = localizedPage(commerceTarget); return; } setUser(b.user); } else { if (b._status === 401) localStorage.removeItem(KEY); setUser(null); }
         }).catch(function () { setUser(null); });
       }
       document.getElementById('authForm').addEventListener('submit', function (e) {
@@ -2111,10 +2154,26 @@
           }
         });
       });
-      document.querySelectorAll('a[href="features.html"],a[href^="setup.html?"],a[href^="game.html?"],a[href="lobby.html"]').forEach(function (link) {
+      document.querySelectorAll('a[href="showroom.html"],a[href="showroom.html#christmas"],a[href="features.html"],a[href^="setup.html?"],a[href^="game.html?"],a[href="lobby.html"]').forEach(function (link) {
         link.href = localizedPage(link.getAttribute('href'));
       });
+      function refreshSeasonalEntry() {
+        fetch(API + '/api/shop/seasonal', { cache:'no-store' }).then(function (res) {
+          if (!res.ok) return null; return res.json();
+        }).then(function (data) {
+          var active = (data && data.seasonalCars || []).filter(function (offer) { return offer.available && Number.isSafeInteger(offer.heatPrice); });
+          var entry=document.getElementById('seasonalEntry');
+          if (!active.length) {entry.hidden=true;return;}
+          var min = new Intl.NumberFormat(I18N.locale).format(Math.min.apply(null,active.map(function (a) { return a.heatPrice; })));
+          var priceCopy = I18N.t('seasonalEntryPrice', 'Limited-edition cars · from {n} HEAT');
+          document.getElementById('seasonalEntryPrice').textContent = priceCopy.replace('{n}',min);
+          entry.hidden = false;
+        }).catch(function () {});
+      }
+      refreshSeasonalEntry();
+      window.addEventListener('focus', refreshSeasonalEntry);
       try { var reason = sessionStorage.getItem('vk_msg'); if (reason) { sessionStorage.removeItem('vk_msg'); open('login'); showMsg(reason); } } catch (_) { }
+      if (commerceTarget) open('login');
       function handleGoogleCredential(resp) {
         if (!resp || !resp.credential || busy) return;
         var body = { credential: resp.credential };

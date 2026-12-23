@@ -1024,6 +1024,8 @@ body.th-game .npc-portrait-fallback {
 }
 body.th-game .mission-giver span { color: var(--th-ink); font-weight: 800; }
 body.th-game .contact-card .contact-detail { color: var(--th-pink); font-weight: 700; }
+body.th-game .contact-card .contact-hearts { color: var(--th-pink); letter-spacing: .12em; font-size: 14px; }
+body.th-game .contact-card:has(.contact-hearts) span { text-transform: none; }
 
 /* --- leaderboard --- */
 body.th-game .leaderboard-row {
@@ -2532,6 +2534,9 @@ body.th-game .player-detail-stats .profile-stat strong { font-size: 20px; }
   cursor: pointer;
 }
 #companionPanel .companion-primary { background: #683356; border-color: #b96598; }
+#companionPanel .companion-selected:not(:disabled) { background:#8b416e; outline:2px solid #ffe270; }
+.companion-key-hint { color:#f7dbe9; font: 700 11px/1.3 system-ui,sans-serif; }
+body.touch-device .companion-key-hint { display:none; }
 #companionPanel button:not(:disabled):hover,
 #companionPanel button:focus-visible { background: #8b416e; outline: 2px solid #ffe270; }
 #companionPanel button:disabled { cursor: default; opacity: .56; }
@@ -2569,6 +2574,50 @@ body.touch-device #companionPanel {
   padding:6px 8px; text-align:left; font:inherit; font-size:12px; cursor:pointer;
 }
 .party-hud-menu button:hover, .party-hud button:focus-visible { outline:2px solid #ffe270; }
+
+/* The world interaction menu follows the character; empty cells never eat
+   movement or aim input. Branches use the same action tree as the party HUD. */
+.character-interaction-menu {
+  position:fixed; inset:0 auto auto 0; z-index:32; pointer-events:none;
+  width:min(352px,calc(100vw - 16px)); height:min(184px,calc(100dvh - 16px));
+  display:grid; grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));
+  align-items:center; justify-items:stretch; gap:6px;
+}
+.character-interaction-menu[hidden], .game-ui-hidden .character-interaction-menu { display:none; }
+.character-interaction-center {
+  grid-area:2/2; color:#fff2fa; background:#29152c; padding:5px 4px; min-width:0;
+  text-align:center; border:1px solid #8e597a; border-radius:4px; box-shadow:2px 2px 0 #160d1e;
+  font:700 11px/1.15 system-ui,sans-serif;
+}
+.character-interaction-center strong {
+  display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.character-interaction-center small { display:block; margin-top:3px; color:#eac4dc; font-size:9px; }
+body.th-game .character-interaction-choice {
+  grid-area:var(--row)/var(--column); pointer-events:auto; justify-self:stretch; box-sizing:border-box;
+  display:flex; justify-content:center; align-items:center; gap:3px;
+  min-width:0; min-height:44px; padding:4px 6px; margin:0; touch-action:manipulation;
+  background:#40263f; color:#fff4f9; border:1px solid #d38eb5; border-radius:5px;
+  clip-path:none; transform:none; box-shadow:2px 2px 0 #170c1e;
+  cursor:pointer; font:750 12px/1.12 system-ui,sans-serif; text-transform:none;
+  letter-spacing:0; text-align:center; overflow-wrap:anywhere;
+}
+body.th-game .character-interaction-choice.is-branch::after { content:"›"; color:#f6aedb; font-size:16px; }
+body.th-game .character-interaction-choice.is-back { border-color:#80506c; background:#25172c; }
+body.th-game .character-interaction-choice:hover, body.th-game .character-interaction-choice:focus-visible {
+  background:#573651; border-color:#ffe270; outline:2px solid #ffe270;
+}
+.character-interaction-menu.is-list {
+  grid-template:initial; grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-rows:minmax(44px,auto); align-content:start;
+  overflow:auto; background:#29152ce8; border-radius:6px; padding:5px; box-sizing:border-box; pointer-events:auto;
+}
+.is-list .character-interaction-center { grid-area:auto/1/auto/3; }
+body.th-game .is-list .character-interaction-choice { grid-area:auto; }
+@media (max-height:400px) {
+  .character-interaction-menu { gap:4px; }
+  body.th-game .character-interaction-choice { font-size:11px; }
+}
 @media (max-width:600px) {
   .party-hud-label strong { max-width:54px; }
   .party-hud-label small { font-size:9px; }

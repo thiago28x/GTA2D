@@ -1,4 +1,5 @@
 import { COMPANION_SEAT_OVERRIDES, hasCompanionSeat } from "../shared/companions.js";
+import { HOLIDAY_CAR_MODELS } from "../shared/holiday-car-models.js";
 import { SEATED_VEHICLE_CONFIGS } from "../shared/rider-config.js";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -30,6 +31,7 @@ function roofAt(points, x) {
 
 export function fitCompanionSeat(id, shape, meta) {
   if (!hasCompanionSeat(id)) return null;
+  if (Object.hasOwn(HOLIDAY_CAR_MODELS,id)) return HOLIDAY_CAR_MODELS[id].passengerSeat;
   if (Object.hasOwn(COMPANION_SEAT_OVERRIDES,id)) return COMPANION_SEAT_OVERRIDES[id];
   if (Object.hasOwn(HAND_BUILT_CABS,id)) return HAND_BUILT_CABS[id];
 

@@ -1,27 +1,18 @@
+import { createWaifuApp } from "./waifu-app.js";
+import { waifuText } from "./waifu-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
 import { gamePage } from "./mobile-orientation.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText, sortMissionsForList } from "./mission-ui.js";
 const t = (key, vars) => viceKeyText(docksideText(key, vars));
-export const DOCKSIDE_SESSION = "tv-dockside-playtest-v1";
-
-export async function loadDocksideProfile({ fresh = false } = {}) {
-  const token = fresh ? null : sessionStorage.getItem(DOCKSIDE_SESSION);
-  const res = await fetch("/__dockside-playtest", {
-    method: "POST",
-    headers: token ? { Authorization: "Bearer " + token } : {},
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(t("dockside.loadingError"));
-  const profile = await res.json();
-  sessionStorage.setItem(DOCKSIDE_SESSION, profile.token);
-  return profile;
-}
+import { loadDocksideProfile } from "./dockside-auth.js";
+export { DOCKSIDE_SESSION, loadDocksideProfile } from "./dockside-auth.js";
 
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
   "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],
+  "Showroom": ["Vitrine", "Exposición", "Showroom"],
   "Homes": ["Imóveis", "Viviendas", "Case"],
   "REAL ESTATE": ["IMÓVEIS À VENDA", "VIVIENDAS EN VENTA", "CASE IN VENDITA"],
   "Taxi Jobs": ["Corridas de Táxi", "Viajes en taxi", "Corse in taxi"],
@@ -55,7 +46,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService }) {
+export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -76,6 +67,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     missions: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V4h6v2m-6 6h6m-6 4h4"/>',
     arrow: '<path d="m9 6 6 6-6 6"/>',
     close: '<path d="m7 7 10 10M17 7 7 17"/>',
+    showroom: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V5h8v3M3 12h18M11 12v3h2v-3"/>',
     home: '<path d="m3 11 9-7 9 7M5.5 9v11h13V9M10 20v-6h4v6"/>',
     search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/>',
     heart: '<path d="M12 20 4.7 13a4.5 4.5 0 0 1 6.4-6.4l.9.9.9-.9a4.5 4.5 0 0 1 6.4 6.4Z"/>',
@@ -116,8 +108,24 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   taxiTab.hidden = true;
   const homesTab = button("", ui("Homes"));
   homesTab.prepend(icon("home"));
-  tabs.append(inboxTab, missionsTab, taxiTab, homesTab);
-  let realEstate;
+  const showroomTab = button("dockside-showroom-link", ui("Showroom"));
+  showroomTab.prepend(icon("showroom"));
+  showroomTab.onclick = () => {
+    const url = new URL("/showroom.html", location.origin);
+    url.searchParams.set("lang", locale);
+    url.searchParams.set("from", "game");
+    url.hash="christmas";
+    gamePage().open(url.href, "_blank", "noopener,noreferrer");
+  };
+  tabs.append(inboxTab, missionsTab, taxiTab, homesTab, showroomTab);
+  let realEstate, waifuApp, waifuTarget=null, waifuMounted=false, wantWaifu=false, waifuAlertTimer;
+  let companionContacts=[];
+  const hasWaifus=()=>companionContacts.length>0 || waifuApp?.status?.enabled;
+  let waifuAlertNpc=null, pendingWaifuNpc=null, waifuUnread=false;
+  const waifuAlert=button("waifu-toast","");
+  waifuAlert.hidden=true;
+  waifuAlert.onclick=()=>{waifuAlert.hidden=true;openWaifus(waifuAlertNpc);};
+  document.body.append(waifuAlert);
   const mobilePhone = document.getElementById("mobilePhone");
   if (mobilePhone) {
     mobilePhone.textContent = ui("Phone");
@@ -126,6 +134,22 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     mobilePhone.setAttribute("aria-expanded", "false");
   }
   document.body.append(pill, replay, panel);
+  if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,
+    onStatus(before,after) {
+      const unread=Boolean(after.threads?.some(t=>t.unread&&!t.muted));
+      mobilePhone?.classList.toggle("waifu-unread",unread);
+      const changed=waifuUnread!==unread || before?.enabled!==after.enabled;
+      waifuUnread=unread;
+      if (before?.enabled!==after.enabled) waifuOptions.onAvailability?.();
+      if (changed && (tab==="inbox" || tab==="waifus")) {key="";render();}
+    },
+    onAlert(npc,message) {
+      if (!canUse() || dialogueOpen() || !waifuOptions.canAlert() || stage!=="closed" || document.hidden) return;
+      waifuAlertNpc=npc;waifuAlert.textContent=message;waifuAlert.hidden=false;
+      clearTimeout(waifuAlertTimer);
+      waifuAlertTimer=setTimeout(()=>{waifuAlert.hidden=true;},4000);
+    },
+  });
 
   window.addEventListener("turbo-language-change", (event) => {
     locale = event.detail.language;
@@ -137,11 +161,13 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     missionsTab.lastChild.textContent = ui("Missions");
     taxiTab.textContent = ui("Taxi Jobs");
     homesTab.lastChild.textContent = ui("Homes");
+    showroomTab.lastChild.textContent = ui("Showroom");
     if (mobilePhone) {
       mobilePhone.textContent = ui("Phone");
       mobilePhone.setAttribute("aria-label", ui("Phone"));
     }
     realEstate?.setLanguage(locale);
+    waifuApp?.setLanguage(locale);
     key = "";
     render();
   });
@@ -212,6 +238,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     mobilePhone?.setAttribute("aria-expanded", String(!panel.hidden));
     if (panel.hidden) {
       if (panel.dataset.app === "homes") realEstate?.unmount();
+      if (waifuMounted) {waifuMounted=false;waifuApp?.unmount();}
       if (panel.contains(priorFocus)) document.getElementById("gameCanvas")?.focus({ preventScroll: true });
       return;
     }
@@ -244,7 +271,14 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   const dialogueOpen = () => document.body.classList.contains("npc-dialogue-open");
   function show() {
     if (!canUse() || dialogueOpen() || stage !== "closed") return;
-    goHome(state?.ready ? tab : "homes", [pill, mobilePhone].includes(document.activeElement));
+    goHome(state?.ready ? tab : hasWaifus() ? (tab==="homes"||tab==="waifus"?tab:"inbox") : "homes", [pill, mobilePhone].includes(document.activeElement));
+  }
+  function openWaifus(npc=null) {
+    if ((!hasWaifus() && (!waifuApp || waifuApp.status?.enabled===false)) || !canUse() || dialogueOpen()) return false;
+    waifuTarget=typeof npc==="string" && npc.length<=240 ? npc : null;waifuAlert.hidden=true;
+    if (waifuMounted) {waifuMounted=false;waifuApp.unmount();}
+    goHome("waifus",true);
+    return true;
   }
   function openDetail(entry, messageId, focus = true) {
     if (messageId) writeSeen(messageId);
@@ -280,10 +314,12 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     accept(offer);
   }
   function refreshTabs() {
-    inboxTab.hidden = missionsTab.hidden = !state?.ready;
+    inboxTab.hidden = !state?.ready && !hasWaifus();
+    missionsTab.hidden = !state?.ready;
     taxiTab.hidden = !state?.ready || !state.taxiJobs;
     tabs.classList.toggle("has-taxi-jobs", !taxiTab.hidden);
     tabs.classList.toggle("is-homes-only", !state?.ready);
+    tabs.classList.toggle("has-waifu-inbox", !inboxTab.hidden && !state?.ready);
   }
   function render() {
     if (stage === "closed") return;
@@ -294,6 +330,37 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       refreshTabs();
       return;
     }
+    const waifusOpen=stage==="menu" && tab==="waifus";
+    if (waifusOpen) {
+      const textEnabled=waifuApp?.status?.enabled;
+      const waifuTitle=waifuText(locale,textEnabled?"inbox":"savedContacts");
+      if (waifuMounted && textEnabled) {title.textContent=waifuTitle;refreshTabs();return;}
+      if (waifuMounted) {waifuMounted=false;waifuApp?.unmount();}
+      realEstate?.unmount();
+      panel.dataset.app="waifus";kicker.textContent="VICE MOBILE";title.textContent=waifuTitle;
+      tabs.hidden=false;refreshTabs();inboxTab.setAttribute("aria-pressed","true");
+      missionsTab.setAttribute("aria-pressed","false");taxiTab.setAttribute("aria-pressed","false");homesTab.setAttribute("aria-pressed","false");
+      if (textEnabled) {
+        body.scrollTo(0,0);waifuMounted=true;waifuApp.mount(body,waifuTarget);
+      } else {
+        // Gameplay contacts come from NPC_STATE, even in solo and when AI
+        // texting is off or its separate endpoint is still loading.
+        const list=el("div","dockside-list");
+        for (const contact of companionContacts) {
+          const card=el("div","dockside-from");
+          const hearts=Math.min(5,Math.max(0,Math.round(Number(contact.hearts)||0)));
+          const details=el("div","");
+          const rating=el("small","","♥".repeat(hearts)+"♡".repeat(5-hearts));
+          rating.setAttribute("aria-label",waifuText(locale,"hearts",{n:hearts}));
+          details.append(el("strong","",contact.name),rating);
+          card.append(portrait(contact.name,contact.portrait),details);
+          list.append(card);
+        }
+        body.replaceChildren(el("p","dockside-note",waifuText(locale,"savedOnly")),list);
+      }
+      return;
+    }
+    if (waifuMounted) {waifuMounted=false;waifuApp?.unmount();}
     realEstate?.unmount();
     panel.dataset.app = homesOpen ? "homes" : "";
     const offer = currentOffer();
@@ -382,6 +449,10 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       : sortMissionsForList(catalog().filter((item) => !!item.taxiJob === (tab === "taxi")), run);
     const caption = el("p", "dockside-list-caption", ui(tab === "inbox" ? "INBOX" : tab === "taxi" ? "TAXI DISPATCH" : "MISSION LOG"));
     body.append(caption);
+    if (tab==="inbox" && hasWaifus()) {
+      const unread=waifuApp?.status?.threads?.some(t=>t.unread&&!t.muted);
+      body.append(row(waifuText(locale,"waifus"),waifuText(locale,waifuApp?.status?.enabled?"inbox":"savedContacts"),unread?waifuText(locale,"new"):"",null,()=>openWaifus(),unread));
+    }
     if (tab === "taxi" && state?.taxiJobs) {
       body.append(el("div", "dockside-thread", ui(state.taxiJobs.onShift ? "On shift" : "Off shift")));
       if (state.taxiJobs.onShift) {
@@ -472,6 +543,11 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     }
   }
   function refreshAvailability() {
+    if (!waifuAlert.hidden && (!waifuOptions?.canAlert() || !canUse() || dialogueOpen())) waifuAlert.hidden=true;
+    if (wantWaifu && waifuApp?.status) {
+      if (!waifuApp.status.enabled) wantWaifu=false;
+      else if (waifuOptions?.canAlert() && openWaifus(pendingWaifuNpc)) {wantWaifu=false;pendingWaifuNpc=null;return;}
+    }
     const offer = currentOffer();
     if (state?.ready && offer && messages.has(offer.id) && !seen.has(offer.id)
         && stage === "closed" && canUse() && canAccept() && !dialogueOpen()) {
@@ -483,6 +559,20 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   pill.onclick = () => stage === "closed" ? show() : close();
   exit.onclick = close;
   if (mobilePhone) mobilePhone.onclick = () => stage === "closed" ? show() : close();
+  if (waifuApp) {
+    waifuApp.setLanguage(locale);
+    waifuApp.init();
+    wantWaifu=new URLSearchParams(location.search).get("waifu")==="1";
+    if (wantWaifu) try {
+      pendingWaifuNpc=sessionStorage.getItem("tv-waifu-target");
+      sessionStorage.removeItem("tv-waifu-target");
+    } catch {}
+    navigator.serviceWorker?.addEventListener("message",event=>{
+      if (event.origin===location.origin && event.data?.type==="turbovice-waifu-open") {
+        wantWaifu=true;pendingWaifuNpc=event.data.npc;
+      }
+    });
+  }
   homesTab.onclick = () => goHome("homes");
   replay.onclick = replayPlaytest;
   taxiTab.onclick = () => goHome("taxi");
@@ -527,7 +617,14 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   }, true);
   window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
-    show, close, closeForDialogue, confirmMenu,
+    show, close, closeForDialogue, confirmMenu, openWaifus,
+    get waifusEnabled() { return Boolean(waifuApp?.status?.enabled); },
+    setCompanionContacts(contacts) {
+      companionContacts=contacts;
+      waifuApp?.setContacts(contacts);
+      if (tab==="inbox" || tab==="waifus") {key="";render();}
+    },
+    refreshWaifuContacts:()=>waifuApp?.refreshContacts(),
     refreshProperties: () => realEstate?.refreshStatus(),
     get isOpen() { return stage !== "closed"; },
     receiveText,
@@ -543,7 +640,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     update(next) {
       const previous = state;
       state = next;
-      if (!state?.ready && previous?.ready && tab !== "homes") close();
+      if (!state?.ready && previous?.ready && tab !== "homes" && tab !== "waifus") close();
       if (tab === "taxi" && !state?.taxiJobs) {
         if (stage === "closed") tab = "missions";
         else goHome(state?.ready ? "missions" : "homes");

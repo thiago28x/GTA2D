@@ -1,3 +1,4 @@
+import { ROOFLESS_RIDE_COPY } from "./companion-copy.js";
 import { districtAt } from "./island-zones.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { encodeMessage, S2C } from "./protocol.js";
@@ -291,6 +292,7 @@ export function lineBankForReaction(verdict, reason) {
   if (reason === "service") return NIGHT_WORKER_LINES.rejectService;
   if (reason === "unusable") return NIGHT_WORKER_LINES.rejectUnusable;
   if (reason === "unsupported_car") return NIGHT_WORKER_LINES.rejectUnsupported;
+  if (reason === "roofless") return [ROOFLESS_RIDE_COPY[0]];
   return NIGHT_WORKER_LINES.rejectBeater;
 }
 
@@ -348,9 +350,9 @@ export function createNightWorkerLineEmitter(room) {
   const maxLinesPerTick = 5;
   const candidates = [];
 
-  function queue(npc, kind, text) {
+  function queue(npc, kind, text, reason) {
     if (!npc || !text) return;
-    candidates.push({ npc, kind, text, x: npc.x, z: npc.z });
+    candidates.push({ npc, kind, text, reason, x: npc.x, z: npc.z });
   }
 
   function flush() {
@@ -394,6 +396,7 @@ export function createNightWorkerLineEmitter(room) {
           name: item.npc.displayName || undefined,
           presetId: item.npc.presetId,
           kind: item.kind,
+          ...(item.kind === "reject" && item.reason ? {reason:item.reason} : {}),
           text: item.text,
           x: Math.round(item.x * 100) / 100,
           z: Math.round(item.z * 100) / 100,

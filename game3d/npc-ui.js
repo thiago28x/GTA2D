@@ -1,4 +1,5 @@
 import { gameText as t } from "./game-ui-locale.js";
+import { waifuText } from "./waifu-copy.js";
 /**
  * NPC dialogue box + phone contacts list. Both read the same registry card
  * summaries + per-player state the server sends (S2C.NPC_STATE / welcome).
@@ -6,6 +7,35 @@ import { gameText as t } from "./game-ui-locale.js";
  */
 
 const STAGE_LABEL = { stranger: "Stranger", talking: "Talking", friend: "Friend" };
+const DATE_PREFERENCES = { diner: "diner dates", bar: "bar dates" };
+const TALK_PREFERENCES = { day: "talking about her day", joke: "funny stories" };
+const LAST_OUTING = { first_ride: "a ride together", diner_date: "a diner date", bar_date: "a bar date" };
+
+function appendCompanionDetails(body, contact) {
+  const hearts = Math.max(0, Math.min(5, Math.round(Number(contact.hearts) || 0)));
+  const score = document.createElement("span");
+  score.className = "contact-hearts";
+  score.setAttribute("role", "img");
+  score.setAttribute("aria-label", t(`${hearts} of 5 hearts`));
+  score.textContent = "\u2665".repeat(hearts) + "\u2661".repeat(5 - hearts);
+  const stats = document.createElement("span");
+  stats.textContent = t(`Affection ${contact.affection}/100`) + " \u00b7 " + t(`Trust ${contact.trust}/100`);
+  const { favorite, preferred, lastOuting } = contact.companion;
+  const preferences = [DATE_PREFERENCES[favorite], TALK_PREFERENCES[preferred]].filter(Boolean).map(label => t(label));
+  if (preferences.length) {
+    const likes = document.createElement("span");
+    likes.textContent = t(`Likes: ${preferences.join(" \u00b7 ")}`);
+    body.append(score, stats, likes);
+  } else {
+    body.append(score, stats);
+  }
+  if (LAST_OUTING[lastOuting]) {
+    const memory = document.createElement("span");
+    memory.className = "contact-detail";
+    memory.textContent = t(`Last outing: ${t(LAST_OUTING[lastOuting])}`);
+    body.append(memory);
+  }
+}
 const TILE_COLORS = ["#e85d52", "#2eb8a6", "#f2c144", "#8e63c9", "#4688d9", "#e66ca4", "#3a6e4c"];
 
 function initialsTile(card, sizeClass, fallbackColor) {
@@ -74,10 +104,13 @@ export function prettyRole(role) {
 }
 
 export class NpcUI {
-  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null }) {
+  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, language }) {
     this.contactsList = contactsList;
     this.onStoryClosed = onStoryClosed;
     this.onDialogueOpen = onDialogueOpen;
+    this.canText = canText;
+    this.openText = openText;
+    this.language = language;
     this.storyOpen = false;
     this.contacts = [];
     this.hideTimer = null;
@@ -178,7 +211,17 @@ export class NpcUI {
       this.contactsList.append(empty);
       return;
     }
-    for (const contact of contacts) {
+    const companions=contacts.filter(contact=>contact.companion);
+    const ordered=[...companions,...contacts.filter(contact=>!contact.companion)];
+    const heading=key=>{
+      const label=document.createElement("h3");
+      label.className="dockside-list-caption";
+      label.textContent=waifuText(this.language?.(),key);
+      this.contactsList.append(label);
+    };
+    if(companions.length) heading("savedContacts");
+    for (const [index,contact] of ordered.entries()) {
+      if(companions.length && index===companions.length)heading("otherContacts");
       const card = document.createElement("article");
       card.className = "contact-card";
       card.append(portraitElement(contact, "npc-portrait-sm"));
@@ -190,6 +233,19 @@ export class NpcUI {
         ? `${prettyRole(contact.role)} · ${t(STAGE_LABEL[contact.stage] ?? contact.stage)}`
         : `${prettyRole(contact.role)} · ${t("Not met yet")}`;
       body.append(title, meta);
+      if (contact.companion) {
+        appendCompanionDetails(body, contact);
+        if (this.canText?.()) {
+          const text = document.createElement("button");
+          text.type = "button";
+          text.className = "waifu-contact-text";
+          const language=this.language?.();
+          text.textContent = waifuText(language,"text");
+          meta.textContent=waifuText(language,"waifus");
+          text.onclick = () => this.openText?.(contact.id);
+          body.append(text);
+        }
+      }
       const detail = document.createElement("span");
       detail.className = "contact-detail";
       detail.textContent = t(contact.lastMemory

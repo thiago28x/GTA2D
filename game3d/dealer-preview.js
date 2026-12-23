@@ -46,6 +46,7 @@ export function dealerPreview(canvas) {
       scene.add(model.group);
       draw();
     },
+    rotate(delta){ angle+=delta; draw(); },
     dispose(){
       resize.disconnect();
       clear();

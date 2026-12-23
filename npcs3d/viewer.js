@@ -10,6 +10,7 @@ import {
   NPC_TOP_STYLES,
 } from "./archetypes.js";
 import { buildNpc } from "./builders.js";
+import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
 import {
   NPC_PALETTES,
   NPC_PRESETS,
@@ -55,6 +56,9 @@ const els = {
   colHair: document.getElementById("colHair"),
   colHat: document.getElementById("colHat"),
   btnPlayPause: document.getElementById("btnPlayPause"),
+  selEmote: document.getElementById("selEmote"),
+  btnReplayEmote: document.getElementById("btnReplayEmote"),
+  chkLoopEmote: document.getElementById("chkLoopEmote"),
   rngPixel: document.getElementById("rngPixel"),
   valPixel: document.getElementById("valPixel"),
   rngOutline: document.getElementById("rngOutline"),
@@ -160,6 +164,8 @@ renderer.scene.add(referenceCar.group);
 // Studio state
 let viewMode = "single"; // "single" | "archetypes" | "crowd"
 let animState = "walk";
+let activeEmote = null;
+let emoteTime = 0;
 let isPlaying = true;
 let debugPlaceholder = false;
 let currentPresetIndex = 1; // Start on the iconic Hawaiian Heavy Tourist!
@@ -179,9 +185,10 @@ function clearActiveNpcs() {
 
 function rebuildSceneNpcs(refocus = false) {
   clearActiveNpcs();
+  const options = { debugPlaceholder, articulated: true };
 
   if (viewMode === "single") {
-    const npc = buildNpc(currentConfig, { debugPlaceholder });
+    const npc = buildNpc(currentConfig, options);
     npc.group.position.set(0, 0, 0.25);
     npcGroup.add(npc.group);
     activeNpcEntries.push({ npc, phaseOffset: 0, baseX: 0, baseZ: 0.25 });
@@ -201,7 +208,7 @@ function rebuildSceneNpcs(refocus = false) {
     const spacing = 1.65;
     NPC_BODY_ORDER.forEach((bodyType, i) => {
       const cfg = normalizeNpcConfig({ ...currentConfig, body: bodyType });
-      const npc = buildNpc(cfg, { debugPlaceholder });
+      const npc = buildNpc(cfg, options);
       const x = (i - (NPC_BODY_ORDER.length - 1) / 2) * spacing;
       npc.group.position.set(x, 0, 0.2);
       npcGroup.add(npc.group);
@@ -230,7 +237,7 @@ function rebuildSceneNpcs(refocus = false) {
       const itemsInRow = Math.min(cols, NPC_PRESETS.length - row * cols);
       const x = (col - (itemsInRow - 1) * 0.5) * spacingX;
       const z = -2.4 + row * spacingZ;
-      const npc = buildNpc(preset, { debugPlaceholder });
+      const npc = buildNpc(preset, options);
       npc.group.position.set(x, 0, z);
       // Slight varied facing toward street / sidewalk for lively crowd feel
       npc.group.rotation.y = ((idx % 5) - 2) * 0.14;
@@ -327,6 +334,10 @@ const BEARD_LABELS = {
   full: "Barba Cheia",
 };
 
+fillSelect(els.selEmote, ["", ...NPC_EMOTES.map(clip => clip.id)], {
+  "": "Sem emote",
+  ...Object.fromEntries(NPC_EMOTES.map(clip => [clip.id, clip.label])),
+});
 fillSelect(els.selTop, NPC_TOP_STYLES, TOP_LABELS);
 fillSelect(els.selBottom, NPC_BOTTOM_STYLES, BOTTOM_LABELS);
 fillSelect(els.selHair, NPC_HAIRS, HAIR_LABELS);
@@ -462,19 +473,38 @@ for (const [el, key] of fieldBindings) {
   });
 }
 
+function setPlaying(playing) {
+  isPlaying = playing;
+  els.btnPlayPause.textContent = playing ? "Pausar" : "Tocar";
+}
+
+function selectEmote(clip) {
+  activeEmote = clip;
+  emoteTime = 0;
+  els.selEmote.value = clip?.id ?? "";
+  els.btnReplayEmote.disabled = els.chkLoopEmote.disabled = !clip;
+  document.querySelectorAll("[data-anim]").forEach(btn => {
+    btn.classList.toggle("active", !clip && btn.dataset.anim === animState);
+  });
+  if (clip) setPlaying(true);
+  updatePoseAll(simTime);
+}
+
 document.querySelectorAll("[data-anim]").forEach((btn) => {
   btn.addEventListener("click", () => {
     animState = btn.dataset.anim;
-    document.querySelectorAll("[data-anim]").forEach((b) => {
-      b.classList.toggle("active", b === btn);
-    });
-    updatePoseAll(simTime);
+    selectEmote(null);
   });
 });
 
+els.selEmote.addEventListener("change", () => {
+  selectEmote(NPC_EMOTES.find(clip => clip.id === els.selEmote.value) ?? null);
+});
+els.btnReplayEmote.addEventListener("click", () => selectEmote(activeEmote));
+
 els.btnPlayPause.addEventListener("click", () => {
-  isPlaying = !isPlaying;
-  els.btnPlayPause.textContent = isPlaying ? "Pausar" : "Tocar";
+  if (!isPlaying && activeEmote && emoteTime >= activeEmote.duration) emoteTime = 0;
+  setPlaying(!isPlaying);
 });
 
 els.rngPixel.addEventListener("input", () => {
@@ -532,7 +562,8 @@ let lastTs = performance.now();
 
 function updatePoseAll(t) {
   for (const entry of activeNpcEntries) {
-    entry.npc.setPose(animState, t * 5.2 + entry.phaseOffset);
+    if (activeEmote) applyNpcEmote(entry.npc, activeEmote, emoteTime);
+    else entry.npc.setPose(animState, t * 5.2 + entry.phaseOffset);
   }
 }
 
@@ -541,6 +572,16 @@ function tick(now) {
   lastTs = now;
   if (isPlaying) {
     simTime += dt;
+    if (activeEmote) {
+      emoteTime += dt;
+      if (emoteTime >= activeEmote.duration) {
+        if (els.chkLoopEmote.checked) emoteTime %= activeEmote.duration;
+        else {
+          emoteTime = activeEmote.duration;
+          setPlaying(false);
+        }
+      }
+    }
     updatePoseAll(simTime);
   }
   renderer.render();

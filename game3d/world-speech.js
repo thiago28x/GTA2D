@@ -60,10 +60,17 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     return line;
   }
 
-  function npc(message, radius) {
+  function npc(message, radius, { overheadOnly = false } = {}) {
     const speakerId = "town_"+message.npcId;
-    if (focused?.message.speakerId === speakerId) return;
-    publish("npc", { ...message, speakerId }, radius, NPC_LINE_MS);
+    if (message.npcId == null || focused?.message.speakerId === speakerId) return;
+    const previous=lines.get("npc:"+speakerId);
+    // The local pickup hint and the authoritative reaction can describe the
+    // same refusal. Do not redraw or extend that one line when both arrive.
+    if (overheadOnly && message.kind==="reject" && previous?.overheadOnly && previous.message.kind==="reject" &&
+      previous.expires>performance.now() && (!message.reason || !previous.message.reason ||
+        message.reason===previous.message.reason)) return;
+    const line = publish("npc", { ...message, speakerId }, radius, NPC_LINE_MS);
+    if (line) line.overheadOnly=overheadOnly;
   }
 
   function talk(npc, text, remaining = []) {

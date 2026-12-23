@@ -4,6 +4,7 @@ import { getResprayPaintById } from "../shared/respray-paints.js";
 const TIMEOUT = 8_000;
 const FALLBACK = "The garage couldn’t complete that request. Try again.";
 const messages = {
+  EDITION_PAINT_LOCKED: "This collector edition has a fixed finish. Repairs are available at Sudden Foam.",
   INSUFFICIENT_FUNDS: "Not enough cash for this paint job.",
   DRIVER_REQUIRED: "Pull into the garage in a road vehicle.",
   DRIVE_TO_APPROACH: "Stop on the garage apron to get a quote.",

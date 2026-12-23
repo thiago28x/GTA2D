@@ -551,7 +551,7 @@ async function checkPayment(id){
       : t("Checkout updated. See payment history for details.");
     await refreshWallet();
   }catch{
-    $("heatStatus").textContent=t("Unable to check payment. Check payment history before buying again.");
+    $("heatStatus").textContent=t("Unable to check payment. Check payment history before trying again.");
   }
 }
 async function refreshWallet(){
@@ -565,7 +565,7 @@ async function refreshWallet(){
 }
 function showPacks(){
   $("heatBalance").textContent=live.wallet.balance+" Heat";
-  $("heatStatus").textContent=t(pendingOrder?"Waiting for confirmation. Check payment history before buying again.":live.wallet.checkoutEnabled?"Stripe card checkout opens in a new tab. Prices in USD.":"Card checkout is currently unavailable.");
+  $("heatStatus").textContent=t(pendingOrder?"Awaiting confirmation. Check payment history before trying again.":live.wallet.checkoutEnabled?"Stripe card checkout opens in a new tab. Prices in USD.":"Card checkout is currently unavailable.");
   $("packs").replaceChildren(...live.wallet.packs.map(({heat,cents})=>{
     const b=button("outline",heat+" Heat  ·  US"+(cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"}));
     b.disabled=!live.wallet.checkoutEnabled;

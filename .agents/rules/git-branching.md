@@ -6,6 +6,8 @@ clashes should be rare.
 
 ## Rules
 
+* **Shared handoff:** read and maintain root `TODO-SYNC.md` for active claims, blockers and concise test evidence.
+
 * **Pull before you start, pull before you push.**
   `git pull --rebase origin dev` — if someone pushed meanwhile,
   your commits replay on top.

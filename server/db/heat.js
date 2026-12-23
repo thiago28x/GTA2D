@@ -39,9 +39,10 @@ export async function dailyHeat(sql, player) {
   });
 }
 
-export async function buyHeatItem(sql, player, item) {
+export async function buyHeatItem(sql, player, item, expectedHeat) {
   const price = heatCatalog.get(item);
   if (!price) return { error: "UNKNOWN_HEAT_ITEM" };
+  if(expectedHeat!==undefined&&(!Number.isSafeInteger(expectedHeat)||expectedHeat!==price))return {error:"PRICE_CHANGED"};
   return sql.begin(async (tx) => {
     const account = await wallet(tx, player);
     const [owned] = await tx`SELECT 1 FROM player_entitlements WHERE player_id=${player} AND item_id=${item}`;

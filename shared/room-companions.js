@@ -9,6 +9,7 @@ import {pickCompanionLine} from "./companion-copy.js";
 export const companionOrderCost = unitPrice => unitPrice * 2;
 
 const MAX_DROP_SPEED = .6;
+const RIDE_MOVEMENT_MIN = 1; // exclude stationary boarding, not quick actual rides
 const PARTY_IDLE_MS = 12 * 60_000;
 const FOLLOW_GAP = 1.65;
 const ARRIVAL_RADIUS = 11;
@@ -56,14 +57,20 @@ export function createRoomCompanions(room) {
     const riding = s.stage === "riding";
     const quiet = s.stage === "waiting" || s.stage === "meetup";
     const activities = Object.keys(COMPANION_VENUES).filter(key=>venue(key));
-    const actions = [{id:"party_talk"}, {id:"party_activity", choices:activities}];
+    const actions = [{id:"party_talk"}];
+    if (activities.length && ["following","waiting","riding","meetup"].includes(s.stage))
+      actions.push({id:"party_activity", choices:activities});
+    const bodyInteraction=!["riding","boarding","alighting"].includes(s.stage) &&
+      !s.npc.dead && (!s.npc.companionHidden || Boolean(s.actor));
+    if (bodyInteraction)
+      actions.push({id:"party_joke"},{id:"party_flirt"});
     if (s.stage === "following" || s.stage === "waiting") {
       actions.push({id:quiet ? "party_follow" : "party_wait"});
     }
     if (riding && !s.venue) actions.push({id:"drop"});
     actions.push({id:"party_leave"});
     return [{ id:s.profile.id, memberType:"npc", name:s.profile.name, presetId:s.profile.presetId,
-      npcId:s.npc.id, status:riding ? "riding" : quiet ? "waiting" : "following", actions }];
+      npcId:s.npc.id, status:riding ? "riding" : quiet ? "waiting" : "following", bodyInteraction, actions }];
   }
   function emit(player, profile, payload = {}, cue = null) {
     const lineId = cue && pickCompanionLine(profile.id,cue,player.companionLineBags ??= new Map());
@@ -144,7 +151,7 @@ export function createRoomCompanions(room) {
     }
     return safe(origin) ? {x:origin.x,z:origin.z} : null;
   }
-  function release(player,s,{position,reason,cue="cancel",quiet=false}={}) {
+  function release(player,s,{position,reason,cue="cancel",quiet=false,delta}={}) {
     if (sessions.get(player.id) !== s) return;
     const exit=s.car && safeExit(s.car);
     const streetNpc=!s.car && !s.npc.companionHidden ? s.npc : null;
@@ -185,11 +192,11 @@ export function createRoomCompanions(room) {
       removedActor = s.actor.id;
       player.interior.cast = player.interior.cast.filter(a=>a!==s.actor);
     }
-    if (!quiet) emit(player,s.profile,{id:s.id,stage:"closed",npcId:s.npc.id,removedActor,reason},cue);
+    if (!quiet) emit(player,s.profile,{id:s.id,stage:"closed",npcId:s.npc.id,removedActor,reason,delta},cue);
   }
 
-  function recordRide(player,s,now=Date.now()) {
-    if(s.rideRecorded || s.distance<8 || !s.ridingAt || now-s.ridingAt<2900) return null;
+  function recordRide(player,s) {
+    if(s.rideRecorded || s.distance<RIDE_MOVEMENT_MIN) return null;
     s.rideRecorded=true;
     return room.npcs?.recordCompanion(player,s.profile,s.id+":ride","first_ride",3,8);
   }
@@ -230,9 +237,9 @@ export function createRoomCompanions(room) {
     return present(player,s,null,null,{delta});
   }
 
-  function reject(player,npc,profile,reason="unavailable") {
-    return emit(player,profile,{stage:"closed",npcId:npc?.id,problem:reason},
-      reason === "unsafe" ? "unsafe" : "decline");
+  function reject(player,npc,profile,reason="unavailable",carRefusal=false) {
+    return emit(player,profile,{stage:"closed",npcId:npc?.id,problem:reason,...(carRefusal ? {carRefusal:true} : {})},
+      carRefusal ? null : reason === "unsafe" ? "unsafe" : "decline");
   }
   function lookup(player,msg) {
     const n = typeof msg.npcId==="string" && room.police.people.npcById.get(msg.npcId);
@@ -248,15 +255,16 @@ export function createRoomCompanions(room) {
     if (!player.npcs?.ready) return reject(player,n,profile);
     const car = drivenCar(player);
     if (!car || distance(car,n) > COMPANION_PICKUP.radius)
-      return reject(player,n,profile,"ride_unavailable");
+      return reject(player,n,profile,"ride_unavailable",true);
     const problem = companionCarProblem(car,room.map);
     if (problem || car.state !== VEHICLE_STATE.DRIVEN)
-      return reject(player,n,profile,problem ?? "reject_unusable");
+      return reject(player,n,profile,problem ?? "reject_unusable",true);
     if (Math.abs(car.speed) > COMPANION_PICKUP.maxPickupSpeed)
-      return reject(player,n,profile,"pull_over");
-    if (car.companionSeat) return reject(player,n,profile,"unavailable");
+      return reject(player,n,profile,"pull_over",true);
+    if (car.companionSeat) return reject(player,n,profile,"unavailable",true);
     if (msg.sub === "options") return options(player,n,profile);
-    if (player.companionOffer?.npcId !== n.id || player.companionOffer.expires<Date.now()) return;
+    // A ride is a single interaction. The same eligibility checks above still apply.
+    if (msg.sub !== "ride" && (player.companionOffer?.npcId !== n.id || player.companionOffer.expires<Date.now())) return;
     if (!["ride","meet","date"].includes(msg.sub)) return;
     const def = msg.sub === "ride" ? null : venue(msg.value);
     const rel = getRelationship(player,profile);
@@ -322,10 +330,18 @@ export function createRoomCompanions(room) {
     const s=sessions.get(player.id);
     if(s) present(player,s,s.stage==="arrived"?s.venue.key:null);
   }
+  function completedDate(player,s) {
+    if(s.stage!=="finish" || !s.venue || !s.dateId)return null;
+    const key=s.venue.key;
+    const delta=room.npcs?.recordCompanion(player,s.profile,s.dateId,key+"_date",
+      3+Number(s.warm)*2+Number(key===s.profile.favorite),4);
+    return {cue:key==="diner"?"finish_diner":"finish_bar",delta};
+  }
   function exit(player) {
     const s=sessions.get(player.id);
     const visit=player.interior;
     if(!s || s.visitId!==visit?.visitId || !s.actor)return;
+    s.exitDate=completedDate(player,s);
     const wasDate=!["following","waiting"].includes(s.stage);
     s.actor=null; s.visitId=null; s.dirtyActor=false;
     if(wasDate){s.venue=null; s.dateId=null;}
@@ -337,7 +353,11 @@ export function createRoomCompanions(room) {
   }
   function exited(player) {
     const s=sessions.get(player.id);
-    if(s) present(player,s);
+    if(!s)return;
+    const saved=s.exitDate;
+    s.exitDate=null;
+    if(saved)present(player,s,saved.cue,null,{reason:"completed",delta:saved.delta});
+    else present(player,s);
   }
   function driverExit(player,car) {
     const s=sessions.get(player.id);
@@ -384,15 +404,24 @@ export function createRoomCompanions(room) {
     if(msg.sub==="party_leave" || msg.sub==="cancel"){
       if(player.interior?.busy) return present(player,s,null,"busy");
       if(s.stage==="riding") return attemptDrop(player,s,true);
-      return release(player,s,{reason:"left"});
+      const saved=completedDate(player,s);
+      return release(player,s,saved?{...saved,reason:"completed"}:{reason:"left"});
     }
-    if(msg.sub==="party_talk"){
+    if(msg.sub==="party_talk" || msg.sub==="party_joke" || msg.sub==="party_flirt"){
       if(now<(s.talkAt??0)) return;
-      const near=player.interior ? s.actor && distance(s.actor,player.interior.position)<=4
-        : s.car || !s.npc.companionHidden && distance(player,s.npc)<=6;
+      const flavor=msg.sub!=="party_talk";
+      if(flavor && (s.car || s.npc.dead || player.pendingRespawn || player.storyFreeze ||
+        player.mode!==PLAYER_MODE.ON_FOOT || player.missions?.runner?.run?.status==="active")) return;
+      const near=player.interior ? s.actor && s.visitId===player.interior.visitId &&
+        (!flavor || msg.visitId===s.visitId) && distance(s.actor,player.interior.position)<=4
+        : (flavor ? !s.npc.companionHidden && distance(player,s.npc)<=4
+          : s.car || !s.npc.companionHidden && distance(player,s.npc)<=6);
       if(!near)return present(player,s,null,"too_far");
-      s.talkAt=now+1400;
-      return present(player,s,"party_chat");
+      s.talkAt=now+(flavor?2200:1400);
+      const cue=msg.sub==="party_joke"?"party_joke":msg.sub==="party_flirt"
+        ? ((getRelationship(player,s.profile)?.affection??0)>=12?"party_flirt":"party_flirt_shy") : "party_chat";
+      // Authored banter only: no relationship writes, items, or romance state.
+      return present(player,s,cue);
     }
     if((msg.sub==="party_wait" || msg.sub==="party_follow") && ["following","waiting"].includes(s.stage)){
       const following=msg.sub==="party_follow";
@@ -447,14 +476,13 @@ export function createRoomCompanions(room) {
       return present(player,s,s.venue.key==="diner"?"meal":s.activity==="dance"?"dance":"chat");
     }
     if(msg.sub==="finish" && s.stage==="finish") {
-      const key=s.venue.key;
-      const delta=room.npcs?.recordCompanion(player,s.profile,s.dateId,key+"_date",
-        3+Number(s.warm)*2+Number(key===s.profile.favorite),4);
+      const saved=completedDate(player,s);
+      if(!saved)return;
       s.venue=null;s.dateId=null;s.item=null;s.activity=null;s.stage="following";
       const p=insideSpot(player.interior);
       if(p)setActor(player.interior,s,p,"party_follow");
       else {Object.assign(s.actor,{routine:"party_follow",seat:0,dance:null});s.dirtyActor=true;}
-      return present(player,s,key==="diner"?"finish_diner":"finish_bar",null,{reason:"completed",delta});
+      return present(player,s,saved.cue,null,{reason:"completed",delta:saved.delta});
     }
   }
   // Cheap local steering around a blocked straight path. Failed moves never
@@ -573,7 +601,7 @@ export function createRoomCompanions(room) {
         // Boarding is a bounded reservation, even if traffic drove past or
         // the car moved a few metres. The vehicle validity check still applies.
         s.board=null;
-        s.stage="riding";s.ridingAt??=now;
+        s.stage="riding";
         s.last={x:car.x,z:car.z};
         s.hp=car.damage?.hp;s.nextReaction=now+3200;
         n.x=car.x;n.z=car.z;n.heading=car.heading;

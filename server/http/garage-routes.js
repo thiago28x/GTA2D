@@ -25,6 +25,7 @@ function errorStatus(code) {
     case "SPAWN_BLOCKED":
     case "NO_ACTIVE_ROOM":
     case "VEHICLE_IN_USE":
+    case "GARAGE_CLAIM_REQUIRED":
     case "GARAGE_FULL":
     case "GARAGE_ALREADY_OWNED":
     case "UPGRADE_ALREADY_INSTALLED":

@@ -22,8 +22,22 @@
       }
     }
   </script>
-  <link rel="modulepreload" href="/v4/game3d/main.js" />
-  <link rel="modulepreload" href="/v4/game3d/vendor/three.module.min.js" />
+  <!-- GAME_LOAD_PRELOAD_START -->
+  <script>
+    (() => {
+      // The mobile outer shell never builds a world. Its frame owns loading.
+      if (window === window.top && navigator.maxTouchPoints > 0 &&
+          matchMedia("(pointer: coarse)").matches) return;
+      const entries = ["./game3d/boot.js", "./game3d/main.js", "./game3d/vendor/three.module.min.js"];
+      if (new URLSearchParams(location.search).get("offline") === "1") entries.push("./game3d/solo.js");
+      for (const href of entries) {
+        const link = document.createElement("link");
+        link.rel = "modulepreload"; link.href = href;
+        document.head.append(link);
+      }
+    })();
+  </script>
+  <!-- GAME_LOAD_PRELOAD_END -->
   <style>
     * {
       box-sizing: border-box;
@@ -807,6 +821,21 @@
       margin-bottom: 6px;
     }
 
+    .settings-store-link { display:inline-flex; align-items:center; margin:6px 0 0 7px; min-height:36px; padding:5px 10px; border:1px solid #d2ad63; border-radius:4px; background:#503b28; color:#fff0b7; text-decoration:none; font-size:13px; font-weight:800; }
+    .settings-store-link:hover,.settings-store-link:focus-visible { background:#82623b; color:#fff; }
+    .collector-garage-panel { margin:8px 0; border:1px solid #ac854e; padding:8px; border-radius:6px; }
+    .collector-garage-panel[hidden] { display:none; }
+    .collector-garage-panel h4 { margin:0 0 6px; font-size:13px; color:#c5963e; }
+    .collector-garage-row { display:flex; align-items:center; gap:8px; padding:5px 0; border-top:1px solid #b39f7a70; }
+    .collector-garage-row img { width:56px; height:44px; object-fit:contain; flex-shrink:0; }
+    .collector-garage-row .collector-detail { flex:1; min-width:0; }
+    .collector-garage-row strong { display:block; font-size:13px; line-height:1.15; overflow-wrap:anywhere; }
+    .collector-garage-row small { display:block; font-size:10px; line-height:1.3; margin-top:3px; }
+    .collector-garage-row button,.collector-garage-row a { flex-shrink:0; border:1px solid #be985a; border-radius:4px; background:#503b28; color:#fff0b7; font:700 11px system-ui; min-height:36px; padding:5px 8px; text-align:center; text-decoration:none; }
+    .collector-garage-row button:hover,.collector-garage-row a:hover { background:#82623b; color:white; }
+    body.touch-device .collector-garage-panel { padding:var(--hud-pad,6px); margin:4px 0; }
+    body.touch-device .collector-garage-row { gap:var(--hud-gap,6px); padding:3px 0; }
+    body.touch-device .collector-garage-row button,body.touch-device .collector-garage-row a,body.touch-device .settings-store-link { min-height:44px; }
     .settings-heading h2 {
       color: #f6c667;
       font-size: 18px;
@@ -2339,6 +2368,7 @@
           <h2 id="settingsTitle">Island</h2>
           <button id="changeIslandBtn" type="button"
             style="font-size: 13px; padding: 5px 10px; margin-top: 6px;">&lt; Back to Lobby</button>
+          <a id="gameShowroomLink" class="settings-store-link" href="showroom.html?from=game#christmas" target="_blank" rel="noopener noreferrer">Showroom ↗</a>
         </div>
         <button id="dismissSettings" class="settings-close" type="button" aria-label="Close menu">×</button>
       </div>
@@ -2360,6 +2390,11 @@
       </div>
       <div class="settings-content">
         <section id="profilePanel" class="settings-panel" role="tabpanel" aria-labelledby="profileTab">
+          <section id="collectorGaragePanel" class="collector-garage-panel" aria-labelledby="collectorGarageTitle" hidden>
+            <h4 id="collectorGarageTitle">My collector cars</h4>
+            <div id="collectorGarageRows"></div>
+            <p id="collectorGarageStatus" role="status" aria-live="polite"></p>
+          </section>
           <div class="profile-stats">
             <div class="profile-stat profile-stat-identity"><span id="profileUsername"
                 class="profile-name">Player</span><strong>Level <span id="profileLevel">1</span></strong></div>
@@ -2644,80 +2679,19 @@
     document.getElementById("debuggerClose")?.addEventListener("click", toggleDebugger);
   </script>
 
-  <script src="attribution.js"></script>
+  <script defer src="attribution.js"></script>
   <script type="module">
-    import { gamePage, mountLandscapeGame, setupLoadingFullscreen } from "./game3d/mobile-orientation.js";
-    import { GAME_LANGUAGE, gameText, translateGameMarkup } from "./game3d/game-ui-locale.js";
-    import { setLoadProgress, finishLoading, showLoadError } from "./game3d/loading.js";
-    import { requireAuth } from "./game3d/auth.js";
-    import { fetchRegionMap } from "./shared/island-map-schema.js";
-    import { DEFAULT_REGION_ID, getRegion } from "./shared/regions.js";
-    import { prepareDevResume } from "./game3d/dev-resume.js";
-    import { DOCKSIDE_SESSION, loadDocksideProfile } from "./game3d/dockside-phone.js";
-
-    document.documentElement.lang = GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE;
+    import { mountLandscapeGame } from "./game3d/mobile-orientation.js";
+    // Mobile outer shell has no game world; fetch the boot graph only inside
+    // the landscape frame instead of downloading the whole game twice.
     if (!mountLandscapeGame()) {
-      try {
-        await startGame();
-      } catch (error) {
-        console.error("Game failed to load.", error);
-        showLoadError("Could not load the game. Please refresh and try again.");
+      try { await import("./game3d/boot.js"); }
+      catch (error) {
+        console.error("Game boot failed.", error);
+        document.getElementById("loadingScreen")?.classList.add("error");
+        const status = document.getElementById("loadingStatus");
+        if (status) status.textContent = "Could not load the game. Please refresh and try again.";
       }
-    }
-
-    async function startGame() {
-      const page = gamePage();
-      document.getElementById("changeIslandBtn").onclick = () => page.location.assign("lobby.html");
-      translateGameMarkup(document.body);
-      setupLoadingFullscreen(document.getElementById("loadingFullscreen"), gameText("Retry fullscreen"));
-      setLoadProgress(8, "Authenticating...");
-      const params = new URLSearchParams(location.search);
-      // Replay uses a canonical URL and a tab-local test token. Validate it
-      // via the same protected loopback endpoint even if this document
-      // navigation omitted its injected playtest UI flag.
-      const replay = params.get("playtest") === "dockside" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
-        Boolean(sessionStorage.getItem(DOCKSIDE_SESSION));
-      const dockside = window.__GAME_CONFIG__?.docksidePlaytest || replay;
-      let regionId = dockside ? DEFAULT_REGION_ID : getRegion(params.get("regionId"))?.id || DEFAULT_REGION_ID;
-      const resume = dockside ? null : prepareDevResume(params, regionId);
-      const offline = params.get("offline") === "1";
-      const arrivalRegion = window.__GAME_CONFIG__?.storyArrivalRegion;
-      const crossing = dockside && !offline && arrivalRegion && params.get("regionId") === arrivalRegion;
-      // A reconnect may open while Bun is still restarting. In that case,
-      // wait for /me before reading the map so we don't render its fallback.
-      const mapLoading = resume || crossing ? null : fetchRegionMap(regionId);
-      if (dockside && !offline) {
-        window.__AUTH__ = await loadDocksideProfile();
-        window.__GAME_CONFIG__ ??= {};
-        window.__GAME_CONFIG__.docksidePlaytest = true;
-        window.__GAME_CONFIG__.wakeUpBroke = window.__AUTH__.wakeUpBroke === true;
-        if (crossing) {
-          if (window.__AUTH__.crossingRegionId !== arrivalRegion) {
-            page.location.replace(new URL("./game.html", location.href).href);
-            await new Promise(() => { });
-          }
-          regionId = arrivalRegion;
-        }
-      } else {
-        window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
-      }
-      if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
-        page.location.replace("lobby.html");
-        await new Promise(() => { });
-      }
-      window.__DEV_RESUME__ = resume;
-      window.__GAME_ACTIVE_REGION_ID__ = regionId;
-      const mapName = regionId === DEFAULT_REGION_ID ? "Vice Keys" : getRegion(regionId)?.name;
-      if (mapName) page.document.title = document.title = gameText("Turbo Vice - Map: " + mapName);
-      window.__GAME_MAP_LOADING__ = mapLoading || fetchRegionMap(regionId);
-
-      setLoadProgress(20, "Loading game modules...");
-      const game = await import("/v4/game3d/main.js");
-
-      setLoadProgress(96, "Entering the city...");
-      await game.gameReady;
-      finishLoading("Welcome to Turbo Vice");
     }
   </script>
 </body>

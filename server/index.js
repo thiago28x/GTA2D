@@ -2,6 +2,7 @@ import { validatePropertyPlacements } from "../shared/property-map-validation.js
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { dailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
+import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
 import { appendFileSync, mkdirSync, writeFileSync } from "fs";
 import { extname, resolve, sep } from "path";
@@ -14,6 +15,7 @@ import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/w
 import { loadConfig } from "./config.js";
 import { createVersionRoute } from "./http/version-route.js";
 import { serveStaticAsset } from "./static-cache.js";
+import { prepareGameBundle, serveGameBundle, useGameBundle } from "./game-bundle.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
@@ -87,6 +89,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "landing.html",
   "lobby.html",
   "payments.html",
+  "showroom.html",
   "lobby.js",
   "setup.html",
   "setup.js",
@@ -238,6 +241,13 @@ export async function createGameServer(overrides = {}) {
     ? activeVersion.release : null;
   const gameAssetRoot = !localDev && !config.devMode && activeVersion.commit
     ? "/game-ui/" + activeVersion.commit : null;
+  // Live-reload and editable dev remain native modules. If the optional
+  // release build fails, retain the existing release-scoped source graph.
+  let gameBundle = null;
+  if (config.serveStatic && gameAssetRoot && config.gameBundle !== false) {
+    try { gameBundle = await prepareGameBundle(ROOT); }
+    catch (error) { console.warn("Game bundle unavailable; serving source modules.", String(error)); }
+  }
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
   const housingFlags = housingPlaytestFlags(config,store,process.env,activeVersion);
@@ -586,7 +596,10 @@ export async function createGameServer(overrides = {}) {
       };
     },
   });
-  const shopRoutes = createShopRoutes({auth,store});
+  const shopRoutes = createShopRoutes({auth,store,readMap,seasonalClock:overrides.seasonalClock});
+  const waifuRoutes = createWaifuRoutes({auth,store,
+    isInGame: id => sockets.get(id)?.ws?.data?.state===SOCKET_STATE.ACTIVE,
+  });
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
   const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
     const roomId=sockets.get(playerId)?.roomId;
@@ -874,6 +887,10 @@ export async function createGameServer(overrides = {}) {
           url.pathname === "/api/shop/report" || url.pathname === "/api/shop/grant";
         const verifiedAdmin = !isLocalRequest && needsAdmin
           ? await remoteAdmin.getAdmin(req, publicOrigin, req.method !== "GET") : null;
+        if (url.pathname.startsWith("/api/waifus/")) {
+          srv.timeout(req,30);
+          return await waifuRoutes.handle(req,url,cors);
+        }
         const res =
           (await remoteAdmin.handle(req, url, publicOrigin)) ||
           (await authRoutes(req, url, cors, ip)) ||
@@ -956,6 +973,11 @@ export async function createGameServer(overrides = {}) {
             return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
           }
           relPath = relPath.slice(gameAssetRoot.length);
+          if (gameBundle && relPath.startsWith("/game3d/" + gameBundle.directory + "/")) {
+            const name = relPath.slice(("/game3d/" + gameBundle.directory + "/").length);
+            const asset = gameBundle.assets.get(name);
+            return asset ? serveGameBundle(req, asset) : new Response("Not Found", { status: 404 });
+          }
           const dir = relPath.split("/")[1];
           if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs" && !RELEASE_ENTRY_JS.has(relPath.slice(1))) {
             return new Response("Forbidden", { status: 403 });
@@ -983,7 +1005,8 @@ export async function createGameServer(overrides = {}) {
           (req.method === "GET" || req.method === "HEAD");
         const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
           && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
-        if (!localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
+        const holidayReview = (config.devMode || localDev) && relPath === "/holiday2026.html" && ["GET","HEAD"].includes(req.method);
+        if (!holidayReview && !localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
           return new Response("Forbidden", { status: 403 });
         }
         const filePath = resolve(ROOT, "." + relPath);
@@ -1015,6 +1038,7 @@ export async function createGameServer(overrides = {}) {
                 (_, quote, dir) => quote + gameAssetRoot + "/" + dir + "/");
               html = html.replace('"/auto-shop/": "/customs/"',
                 `"/auto-shop/": "/customs/", "${gameAssetRoot}/auto-shop/": "${gameAssetRoot}/customs/"`);
+              if (gameBundle) html = useGameBundle(html, gameAssetRoot, gameBundle.directory);
             }
             if (gameAssetRoot && RELEASE_ENTRY_HTML.has(relPath)) {
               html = versionEntryAssets(html, gameAssetRoot);
@@ -1474,6 +1498,7 @@ export async function createGameServer(overrides = {}) {
     wsUrl: `ws://127.0.0.1:${port}/ws`,
     lobbyWsUrl: `ws://127.0.0.1:${port}/ws/lobby`,
     async stop() {
+      waifuRoutes.stop();
       clearInterval(heartbeatTimer);
       for (const lws of lobbySockets.values()) {
         clearLobbyTimer(lws);

@@ -9,10 +9,12 @@ import { gameText as t, translateGameMarkup, GAME_LANGUAGE } from "./game-ui-loc
 
 import { activateMenuButton } from "./menu-keys.js";
 import { garageMessage } from "../shared/garage-messages.js";
+import { seasonalCarOffer } from "../shared/seasonal-car-offers.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { supportsLiveAfterhoursDecal } from "../shared/afterhours-decals.js";
 import { afterhoursDecalThumb } from "../cars3d/afterhours-decal-painter.js";
 
+const awaitingSeasonalGarage = v => !v.garageId && !!seasonalCarOffer(v.modelId) && (["seasonal","showroom"].includes(v.acquisitionType)||seasonalCarOffer(v.modelId).endsAt!==null);
 const vehicleName = (modelId) => VEHICLE_SPECS[modelId]?.name || modelId;
 
 function el(tag, className, text) {
@@ -238,7 +240,7 @@ export function createGarageUI({
       paintLabel.textContent=t("Paint included") + "  ·  " + color.toUpperCase();
       const free=remaining(garage);
       const currentCash=getMoney?.(), shortfall=Number.isFinite(currentCash)?Math.max(0,item.price-currentCash):0;
-      buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):shortfall>0?t("More cash needed")+"  •  "+cash(shortfall):t("Buy & drive")+"  •  "+cash(item.price);
+      buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):shortfall>0?t("More cash needed")+"  •  "+cash(shortfall):t("Get & drive")+"  •  "+cash(item.price);
       buy.disabled=busy || free<=0 || shortfall>0;
       buy.dataset.buyModel=item.modelId;
       for (const row of options.children) row.setAttribute("aria-pressed",String(row.dataset.model===item.modelId));
@@ -315,8 +317,8 @@ export function createGarageUI({
       const buyCard = el("div", "vk-garage-card");
       const info = el("div", "vk-garage-card-info");
       info.appendChild(el("div", "vk-garage-card-title", `Purchase Garage Access — $${garage.garage.price.toLocaleString()}`));
-      info.appendChild(el("div", "vk-garage-card-meta", "Buy private storage slots at this address."));
-      const buyBtn = el("button", "vk-garage-btn is-primary", "Buy Garage");
+      info.appendChild(el("div", "vk-garage-card-meta", "Unlock private parking at this address."));
+      const buyBtn = el("button", "vk-garage-btn is-primary", "Unlock garage");
       buyBtn.type = "button";
       buyBtn.setAttribute("aria-keyshortcuts", "E");
       buyBtn.disabled = busy;
@@ -339,7 +341,7 @@ export function createGarageUI({
 
     const vehicles = state?.vehicles || [];
     if (!vehicles.length) {
-      body.appendChild(el("p", "vk-garage-note", "You don't own any vehicles yet. Visit Vice Key Auto Sales to buy your first car."));
+      body.appendChild(el("p", "vk-garage-note", "Visit Vice Key Auto Sales for your first car."));
       return;
     }
 
@@ -360,7 +362,8 @@ export function createGarageUI({
       const meta = el("div", "vk-garage-card-meta");
       const home = garages.find(g => g.id === v.garageId);
       const atHome = !v.garageId || v.garageId === garage.id;
-      const status = {
+      const pendingDelivery = awaitingSeasonalGarage(v);
+      const status = pendingDelivery ? "Owned · awaiting garage space" : {
         parked: v.nearHome ? "Parked nearby" : "Parked on the island", driving: "You’re driving this car",
         occupied: "Another player is driving. Recall will be available when they get out.",
         syncing: "Checking your previous session… This list updates automatically.",
@@ -378,7 +381,23 @@ export function createGarageUI({
       const actions = el("div", "vk-garage-actions");
       const out = v.status === "spawned";
       const recall = out && v.garageState !== "driving";
-      if (atHome && (v.status === "stored" || recall)) {
+      if (pendingDelivery) {
+        const canClaim = (getRegionId?.() ?? "vice-key-1") === "vice-key-1" && garage.hasAccess
+          && garage.garage.allowedKinds.includes("car") && reserved < garage.garage.capacity;
+        const claim = el("button", "vk-garage-btn is-primary", "Assign garage");
+        claim.type = "button";
+        claim.disabled = busy || !canClaim;
+        claim.dataset.claimId = v.id;
+        if (isSelected && canClaim) primaryAction = claim;
+        claim.onclick = () => runAction(null, async () => {
+          const res = await api("/api/shop/seasonal/claim", {
+            method:"POST", body:JSON.stringify({sku:v.modelId,garageId:garage.id}),
+          });
+          statusText = "Car assigned to garage.";
+          return res;
+        });
+        actions.appendChild(claim);
+      } else if (atHome && (v.status === "stored" || recall)) {
         const retBtn = el("button", "vk-garage-btn is-teal", recall ? "Recall & drive" : "Retrieve & drive");
         retBtn.type = "button";
         retBtn.setAttribute("aria-keyshortcuts", "E");
@@ -397,7 +416,7 @@ export function createGarageUI({
         });
         actions.appendChild(retBtn);
       }
-      if (out && !waitingForReturn(v) && (!atHome || v.nearHome !== false)) {
+      if (!pendingDelivery && out && !waitingForReturn(v) && (!atHome || v.nearHome !== false)) {
         const storeBtn = el("button", "vk-garage-btn", "Store");
         storeBtn.type = "button";
         storeBtn.disabled = busy;
@@ -421,6 +440,10 @@ export function createGarageUI({
     }
 
     const selected = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
+    if (awaitingSeasonalGarage(selected)) {
+      body.appendChild(el("p","vk-garage-note","Assign an open Vice Key garage space to retrieve this car. It is already yours."));
+      return;
+    }
     if (selected.status === "stored" && selected.garageId && selected.garageId !== garage.id) {
       body.appendChild(el("p","vk-garage-note","Retrieve it at its home garage, then drive it here to move its space."));
       return;
@@ -540,7 +563,7 @@ export function createGarageUI({
       if (!owned.length) {
         const lowest = Math.min(...(state.catalog || []).map(item => item.price));
         const price = Number.isFinite(lowest) ? " Cars start at $" + lowest.toLocaleString("en-US") + "." : "";
-        note("1. Buy a car at Vice Key Auto Sales with in-game cash." + price);
+        note("1. Get a car at Vice Key Auto Sales." + price);
         note("2. Drive your new car here from Auto Sales. If the lot was full, pick it up at the public garage.");
       } else if (owned.some(v => v.status === "stored")) {
         note("Select your car at the garage where it’s stored. Choose Afterhours Customs there, or retrieve it and drive back here.");

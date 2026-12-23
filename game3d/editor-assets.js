@@ -1,3 +1,4 @@
+import { isHolidayCar } from "../shared/holiday-car-models.js";
 import { curatedHomePalettes, seedCuratedHome, withBuildingProps } from "../buildings3d/building-options.js";
 import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
@@ -196,7 +197,7 @@ export const ASSETS = [
   }),
   {
     section: "Cars",
-    items: CAR_CATALOG.map((car) => ({
+    items: CAR_CATALOG.filter(car => !isHolidayCar(car.id)).map((car) => ({
       type: `car:${car.id}`,
       label: car.name,
       category: "car",

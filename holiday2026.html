@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="/assets/brand/turbo-vice-logo.webp">
+  <title>Christmas in Vice ’26 • Art Studio</title>
+  <link rel="stylesheet" href="/css/holiday-2026.css">
+  <script type="importmap">{"imports":{"three":"/game3d/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/showroom.html"><img src="/assets/brand/turbo-vice-logo.webp" alt="" width="44" height="44"><strong>TURBO <em>VICE</em><small>ART STUDIO / 2026</small></strong></a>
+    <nav aria-label="Test studios"><a href="/models.html">Buildings</a><a href="/cars.html">Cars</a><a href="/npcs3d/index.html">NPCs</a><a href="/showroom.html">Showroom ↗</a></nav>
+    <span class="badge">DEV • MESH REVIEW</span>
+  </header>
+  <main class="studio">
+    <aside class="sidebar">
+      <div class="intro"><p class="eyebrow">THE HOLIDAY COLLECTION</p><h1>Christmas<br>in Vice <em>’26.</em></h1><p>Tropical holidays, expensive taste and a little bad judgment.</p></div>
+      <nav id="assetList" aria-label="Choose an asset"></nav>
+      <p class="footnote">Art prototypes only. No prices, purchases, unlocks, or map changes.</p>
+    </aside>
+    <section class="preview" aria-labelledby="modelTitle">
+      <div class="preview-header"><div><p class="eyebrow" id="modelType">CAR / 01</p><h2 id="modelTitle">Countash Noel</h2><p id="modelDescription"></p></div><div class="stat"><strong id="triangles">—</strong><small>mesh triangles</small></div></div>
+      <div id="viewportWrap"><canvas id="viewport" aria-label="Interactive 3D model. Drag to orbit; wheel to zoom."></canvas><div id="loading" role="status">Loading model…</div><div class="view-hint">DRAG TO ORBIT · SCROLL TO ZOOM</div></div>
+      <div class="controls">
+        <div class="controlGroup"><span>ANGLE</span><button id="front">Front</button><button id="threeQuarter">¾</button><button id="rear">Rear</button><button id="side">Side</button><button id="top">Top</button></div>
+        <div class="controlGroup"><span>LIGHT</span><button data-light="day" aria-pressed="true">Day</button><button data-light="dusk" aria-pressed="false">Dusk</button><button data-light="night" aria-pressed="false">Night</button></div>
+        <div class="controlGroup"><label for="pixelScale">PIXEL</label><select id="pixelScale"><option value="1">1px</option><option value="2" selected>2px</option><option value="3">3px</option></select><button id="zoomOut" title="Zoom out">−</button><button id="zoomIn" title="Zoom in">+</button><button id="reset">Reset</button><button id="spin" aria-pressed="false">Spin</button></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/game3d/holiday-2026-studio.js"></script>
+</body>
+</html>

@@ -11,8 +11,8 @@ import { NpcService } from "../shared/npc-service.js";
 import { NET_STATE } from "./net.js";
 
 // Loop back the same input stream and snapshots without a socket or account.
-export async function connectSolo(net, map, regionId) {
-  const { colliders, buildingAnchors, initialParkedVehicles } = buildIslandStaticLayout({ map });
+export async function connectSolo(net, map, regionId, staticLayout = null) {
+  const { colliders, buildingAnchors, initialParkedVehicles } = staticLayout || buildIslandStaticLayout({ map });
   const flags = new Map();
   const storageKey = "turboVice.soloCompanions.v1";
   let contacts = {};

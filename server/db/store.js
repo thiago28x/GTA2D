@@ -612,15 +612,15 @@ class PostgresStore {
 
   async getNpcStates(playerId) {
     const rows = await this.sql`
-      SELECT state FROM npc_relationships WHERE player_id = ${playerId}
+      SELECT npc_relationship_state_object(state) AS state FROM npc_relationships WHERE player_id = ${playerId}
     `;
-    return rows.map((r) => (typeof r.state === "string" ? JSON.parse(r.state) : r.state));
+    return rows.flatMap(r => r.state && typeof r.state === "object" && !Array.isArray(r.state) ? [r.state] : []);
   }
 
   async saveNpcState(playerId, state) {
     await this.sql`
       INSERT INTO npc_relationships (player_id, npc_id, state, updated_at)
-      VALUES (${playerId}, ${state.npcId}, ${JSON.stringify(state)}, NOW())
+      VALUES (${playerId}, ${state.npcId}, ${JSON.stringify(state)}::text::jsonb, NOW())
       ON CONFLICT (player_id, npc_id) DO UPDATE
         SET state = EXCLUDED.state,
             updated_at = NOW()

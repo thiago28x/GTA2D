@@ -1,0 +1,61 @@
+// Rendering-agnostic branch navigation. A node is either a branch with
+// children or a leaf with an action + optional value. IDs are sibling-unique.
+export function createInteractionTree() {
+  let root=[], path=[];
+  function children() {
+    let nodes=root, depth=0;
+    for (const id of path) {
+      const branch=nodes.find(node=>node.id===id && node.children?.length);
+      if (!branch) break;
+      nodes=branch.children;
+      depth++;
+    }
+    path.length=depth;
+    return nodes;
+  }
+  return {
+    set(nodes){root=nodes;children();},
+    reset(){path=[];},
+    choices:children,
+    get depth(){children();return path.length;},
+    back(){if(!path.length)return false;path.pop();return true;},
+    select(id){
+      const node=children().find(choice=>choice.id===id);
+      if(!node)return null;
+      if(node.children?.length){path.push(id);return {branch:true};}
+      return node.action ? {action:node.action,value:node.value} : null;
+    },
+  };
+}
+
+// One registration for both the world menu and the party portrait. Branches
+// disappear if the server did not advertise any of their actions.
+const PARTY_TREE=[
+  {id:"party_talk", action:"party_talk"},
+  {id:"party_activity", action:"party_activity", choices:true},
+  {id:"party_funny", children:[{id:"party_joke",action:"party_joke"}]},
+  {id:"party_romantic", children:[{id:"party_flirt",action:"party_flirt"}]},
+  {id:"party_wait", action:"party_wait"},
+  {id:"party_follow", action:"party_follow"},
+  {id:"drop", action:"drop"},
+  {id:"party_leave", action:"party_leave"},
+];
+
+export function partyInteractionTree(actions,label,choiceLabel) {
+  const available=new Map((actions??[]).map(action=>[action.id,action]));
+  const registered=nodes=>nodes.flatMap(def=>{
+    if(def.children){
+      const children=registered(def.children);
+      return children.length ? [{id:def.id,label:label(def.id),children}] : [];
+    }
+    const action=available.get(def.action);
+    if(!action)return [];
+    const text=label(def.id);
+    if(def.choices){
+      const children=(action.choices??[]).map(value=>({id:value,label:choiceLabel(value),action:action.id,value}));
+      return children.length ? [{id:def.id,label:text,children}] : [];
+    }
+    return [{id:def.id,label:text,action:action.id}];
+  });
+  return registered(PARTY_TREE);
+}

@@ -1,3 +1,4 @@
+import { isHolidayCar } from "./holiday-car-models.js";
 import { atFoam, foamLocations, FOAM_PRICE, WASH_SECONDS } from "./sudden-foam.js";
 import { repairVehicle } from "./vehicle-damage.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
@@ -87,6 +88,8 @@ export function createResprayCheckout(room) {
     if (!car || player.mode !== PLAYER_MODE.IN_VEHICLE || car.driverId !== player.id ||
         car.state !== VEHICLE_STATE.DRIVEN || car.damage?.exploded || player.storyFreeze ||
         player.interior || !isRoadMissionCar(car.modelId)) return failure("DRIVER_REQUIRED");
+    // The collector paint is part of the edition; repair remains available at Sudden Foam.
+    if (isHolidayCar(car.modelId)) return failure("EDITION_PAINT_LOCKED");
     const run = player.missions?.runner.run;
     const story = Boolean(run?.status === "active" && run.mission.id === TRAVIS_CAR_MISSION &&
       run.mission.steps[run.stepIndex]?.modifiers?.travisStage === "spray" &&

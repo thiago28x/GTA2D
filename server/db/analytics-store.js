@@ -200,7 +200,18 @@ export const memoryAnalyticsMethods = {
     }
     const rows = [...groups.values()].map(shapeRow)
       .sort((a, b) => b.date.localeCompare(a.date) || b.signups - a.signups);
-    return { days, timezone: TZ, totals: totalsOf(rows), rows };
+    const now = Date.now();
+    const recent = { signups1h: 0, signups24h: 0, signups7d: 0, activated24h: 0 };
+    for (const p of this.players.values()) {
+      if (!p.createdAt || p.isTest || p.role === "admin") continue;
+      if (!this.credentials?.has(p.id) && ![...(this.identities?.values() || [])].includes(p.id)) continue;
+      const age = now - Date.parse(p.createdAt);
+      if (age < 3600_000) recent.signups1h++;
+      if (age < 86400_000) recent.signups24h++;
+      if (age < 7 * 86400_000) recent.signups7d++;
+      if (p.activatedAt && now - Date.parse(p.activatedAt) < 86400_000) recent.activated24h++;
+    }
+    return { days, timezone: TZ, totals: totalsOf(rows), rows, recent };
   },
 };
 
@@ -322,6 +333,24 @@ export const pgAnalyticsMethods = {
       [days]
     );
     const shaped = rows.map(shapeRow);
-    return { days, timezone: TZ, totals: totalsOf(shaped), rows: shaped };
+    const recentRows = await this.sql`
+      SELECT
+        COUNT(*) FILTER (WHERE p.created_at >= NOW() - INTERVAL '1 hour')::int AS signups_1h,
+        COUNT(*) FILTER (WHERE p.created_at >= NOW() - INTERVAL '24 hours')::int AS signups_24h,
+        COUNT(*) FILTER (WHERE p.created_at >= NOW() - INTERVAL '7 days')::int AS signups_7d,
+        COUNT(*) FILTER (WHERE p.activated_at >= NOW() - INTERVAL '24 hours')::int AS activated_24h
+      FROM players p
+      WHERE p.is_test = FALSE AND p.role <> 'admin'
+        AND (EXISTS (SELECT 1 FROM auth_credentials c WHERE c.player_id = p.id)
+          OR EXISTS (SELECT 1 FROM auth_identities i WHERE i.player_id = p.id))
+    `;
+    const r = recentRows[0] || {};
+    const recent = {
+      signups1h: Number(r.signups_1h || 0),
+      signups24h: Number(r.signups_24h || 0),
+      signups7d: Number(r.signups_7d || 0),
+      activated24h: Number(r.activated_24h || 0),
+    };
+    return { days, timezone: TZ, totals: totalsOf(shaped), rows: shaped, recent };
   },
 };

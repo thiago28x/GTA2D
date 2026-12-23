@@ -732,8 +732,7 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 export async function fetchRegionMap(regionId = DEFAULT_REGION_ID) {
   const id = REGIONS_BY_ID[regionId] ? regionId : DEFAULT_REGION_ID;
   try {
-    const file = new URL(`../data/island-maps/${encodeURIComponent(id)}.json`, import.meta.url);
-    const res = await fetch(file, {
+    const res = await fetch(new URL(`../data/island-maps/${encodeURIComponent(id)}.json`, import.meta.url), {
       cache: "no-cache",
     });
     if (!res.ok) return createDefaultIslandMap(id);
