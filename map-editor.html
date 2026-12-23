@@ -1351,7 +1351,7 @@ import { validatePropertyPlacements } from "./shared/property-map-validation.js"
 import { sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
 import { autoClearPoles } from "./shared/pole-autoclear.js";
-import { createFoliageClearance, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
+import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints, footprint, overlaps } from "./game3d/editor-foliage.js";
 import { canReuseModel, refreshPaintedFoliage } from "./game3d/editor-history.js";
 import { EditorRevisions } from "./game3d/editor-revisions.js";
 import { EditorRecordIndex, screenRectProjector } from "./game3d/editor-record-index.js";
@@ -1394,6 +1394,7 @@ import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
 import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
+import { editorBeachPoint } from "./game3d/editor-beach-classifier.js";
 import { EditorPerformance, EDITOR_PERFORMANCE_KEY, editorPerformanceText } from "./game3d/editor-performance.js";
 import { currentLanguage, translateStaticUi } from "./shared/ui-locale.js";
 import { createEditorWindowedList } from "./game3d/editor-windowed-list.js";
@@ -4801,7 +4802,7 @@ function paintFoliageAt(point, force = false) {
     const dx = point.x - start.x, dz = point.z - start.z, span2 = dx * dx + dz * dz;
     const minX = Math.min(start.x, point.x) - radius, maxX = Math.max(start.x, point.x) + radius;
     const minZ = Math.min(start.z, point.z) - radius, maxZ = Math.max(start.z, point.z) + radius;
-    for (const rec of foliageStroke.erasable) {
+    for (const rec of foliageStroke.erasable({ minX, maxX, minZ, maxZ })) {
       if (rec.deleted) continue;
       const p = rec.obj.position;
       if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ) continue;
@@ -4835,60 +4836,7 @@ function paintFoliageAt(point, force = false) {
   brushObjectsChanged = foliageStroke.changed = true;
 }
 
-function isBeachPoint(x, z) {
-  const terrain = currentTerrain;
-  if (terrain.beachStrokes?.length) {
-    const radiusAt = (px, pz, stroke) => {
-      const points = stroke.points || [];
-      if (!points.length) return false;
-      const flat = typeof points[0] === "number";
-      const count = flat ? Math.floor(points.length / 2) : points.length;
-      const getPt = (idx) => flat ? [points[idx * 2], points[idx * 2 + 1]] : points[idx];
-      let distance = Infinity;
-      for (let i = 0; i < count; i++) {
-        const a = getPt(i), b = getPt(Math.min(i + 1, count - 1));
-        const dx = b[0] - a[0], dz = b[1] - a[1];
-        const len2 = dx * dx + dz * dz;
-        const t = len2 ? THREE.MathUtils.clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / len2, 0, 1) : 0;
-        distance = Math.min(distance, Math.hypot(px - (a[0] + dx * t), pz - (a[1] + dz * t)));
-      }
-      return distance <= stroke.radius;
-    };
-    let beach;
-    for (const stroke of terrain.beachStrokes) {
-      // Original lawn tints sit under sand. The Land brush also clears the sand above them.
-      if (!stroke.blend && stroke.surface?.startsWith("turf-")) continue;
-      let inside = false;
-      if (stroke.shape === "polygon") {
-        const pts = stroke.points || [];
-        if (pts.length >= 6) {
-          const ring = [];
-          for (let i = 0; i < pts.length; i += 2) ring.push([pts[i], pts[i + 1]]);
-          inside = isPointInPolygon2D(x, z, ring);
-        }
-      } else {
-        inside = radiusAt(x, z, stroke);
-      }
-      if (!inside) continue;
-      beach = !stroke.erase && (!stroke.surface || stroke.surface === "sand" || stroke.surface === "wet-sand");
-    }
-    if (beach !== undefined) return beach;
-  }
-  const poly = terrain.polygon;
-  if (poly?.length >= 3 && terrain.beachWidths?.length === poly.length) {
-    let best = Infinity, width = 0;
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i], b = poly[(i + 1) % poly.length];
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const len2 = dx * dx + dz * dz;
-      const t = len2 ? THREE.MathUtils.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1) : 0;
-      const distance = Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t));
-      if (distance < best) { best = distance; width = terrain.beachWidths[i] + t * (terrain.beachWidths[(i + 1) % poly.length] - terrain.beachWidths[i]); }
-    }
-    if (best <= width) return true;
-  }
-  return false;
-}
+function isBeachPoint(x, z) { return editorBeachPoint(x, z, currentTerrain); }
 
 function finishFoliageStroke() {
   if (!foliageStroke) return;
@@ -6828,7 +6776,7 @@ canvas.addEventListener("pointerdown", (e) => {
     if (!p || foliageStroke) return;
     foliageStroke = { pointerId: e.pointerId, changed: false, last: null,
       ...(foliageBrushKind === "erase"
-        ? { erasable: [...records.values()].filter(isBrushFoliage) }
+        ? { erasable: createFoliageEraseQuery([...records.values()].filter(isBrushFoliage)) }
         : { tryPlace: createFoliageClearance(roadFootprints, records.values(),
             obj => motionPreview.bounds(obj), isBrushFoliage) }),
     };
@@ -9346,7 +9294,8 @@ function frame(now, dt) {
       const render = () => view.render({ skipShadowUpdate: skipShadows, nativeSigns: options.signs });
       const drawLand = () => terrainPreview.render(island, terrainPreviewMap(), render, {
         // Terrain brushes show real, authored material/height feedback.
-        enabled: liveTerrain || !options.terrainDetail && !brushing, live: liveTerrain,
+        enabled: liveTerrain || !options.terrainDetail && !brushing,
+        live: liveTerrain, outlineOnly: options.fast && liveTerrain,
       });
       const draw = () => roadPreview.render(island, editorHeightMap(), drawLand, {
         enabled: liveRoad || !options.roadDetail, live: liveRoad, keepRoadIds: keptRoads,

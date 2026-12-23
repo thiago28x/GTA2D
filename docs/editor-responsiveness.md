@@ -68,3 +68,9 @@ The editor reuses an exact sampled road-edge query while auto-aligning buildings
 Parking/berth pads and arrows keep their actual hit meshes and dimensions during transforms. Moving one owner updates existing markers in place; only appearance/shape changes rebuild a marker. Deleting/closing stale spots releases owned resources exactly once, including the material shared by the arrow shaft and tip. Tests matched exact world matrices and first-hit ordering through drag, style changes and reordering.
 
 The 120-marker/60-frame CPU fixture (three moving markers) took 173 → 2.4 ms for construction/update, with 7,200 repeated marker constructions avoided after the first draw. Run `node scripts/benchmark-editor-parking-overlay.mjs`. Terrain/parking positions, materials and saved records are unchanged.
+
+## 12. Final foliage, beach, and live shoreline wiring
+
+The viewport now uses exact indexed candidates for long foliage erase/plant strokes with small-stroke and wide-sweep fallbacks, exact live beach masks without stale caching, and the ultra-light outer/hole/islet coastline triangulation only during Fast coastline drags. The shoreline keeps each authored boundary vertex's real height; it omits expensive inland subdivision while moving. The measured Rust outline pass cut the coarse live preview from 23.6 to 1.3 ms (11,637 to 158 triangles), before the normal final commit rebuild. Detail and settled Fast keep the graded cap. Population panels now remain usable during paused/disabled previews without starting AI, and the map switch resets focus/navigation to the new island without dropping same-map list state.
+
+23 focused checks and the 384-module editor browser-target build passed, without launching a browser or changing the canonical authored map files.
