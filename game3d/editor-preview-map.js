@@ -11,3 +11,21 @@ export function editorPreviewSampleMap(map) {
   registerStaticCoastline(terrain);
   return {...map,terrain};
 }
+
+const HEIGHT_INPUTS=[
+  "polygon","holes","islets","heightEdits","elevationZones","flattenZones",
+  "halfLen","halfWidth","bridgeExtent","tipHalfWidth","taperPow","curveAmp","curveCosAmp","curveTilt","northFactor","southFactor",
+];
+function samePlainData(a,b){
+  if(Object.is(a,b))return true;
+  if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+  const x=Object.keys(a),y=Object.keys(b);
+  return x.length===y.length&&x.every((key,i)=>key===y[i]&&samePlainData(a[key],b[key]));
+}
+
+// Reuse only a copied terrain's exact inputs, never the mutable editor
+// object. Even same-reference in-place terrain changes are detected.
+export function sameEditorPreviewTerrain(actual,snapshot) {
+  if(!actual||!snapshot)return actual===snapshot;
+  return HEIGHT_INPUTS.every(key=>samePlainData(actual[key],snapshot[key]));
+}

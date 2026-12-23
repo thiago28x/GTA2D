@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 mock.module("three",()=>THREE);
-const {EditorRoadPreview,buildLiveEditorRoadSource,buildEditorRoadGeometry}=await import("../../game3d/editor-road-preview.js");
+const {EditorRoadPreview,EditorRoadLiveSampling,buildLiveEditorRoadSource,buildEditorRoadGeometry}=await import("../../game3d/editor-road-preview.js");
 const {normalizeIslandMap}=await import("../../shared/island-map-schema.js");
 const {getRoadLayout}=await import("../../shared/road-furniture.js");
 const {joinedRoadSections}=await import("../../game3d/road-joins.js");
@@ -76,4 +76,22 @@ test("fast wrapper preserves selected detailed roads, hides stale geometry only 
   compare(p.mesh.geometry,newer);newer.dispose();
   p.render(nextIsland,newMap,()=>assert.equal(roadGroup.visible,true),{enabled:false});
   p.dispose();
+});
+
+test("live terrain memo is bounded, exact across drag frames, and resets on in-place terrain edits or map changes",()=>{
+  const map={regionId:"rust-harbor-3",terrain:{polygon:[[-500,-500],[500,-500],[500,500],[-500,500]],
+    elevationZones:[{bounds:[-100,-100,100,100],height:8,feather:20}]},roads:{paths:[]}};
+  const memo=new EditorRoadLiveSampling(3);
+  let snap=memo.forMap(map);
+  assert.equal(memo.heightAt(0,0,snap),landHeight(0,0,map));assert.equal(memo.count,1);
+  const same=memo.forMap(map);assert.equal(same.terrain,snap.terrain);
+  assert.equal(memo.heightAt(0,0,same),8);assert.equal(memo.count,1);
+  for(const x of [1,2,3,4])assert.equal(memo.heightAt(x,0,same),landHeight(x,0,map));
+  assert.ok(memo.count<=3);
+  map.terrain.elevationZones[0].height=12;
+  const changed=memo.forMap(map);assert.notEqual(changed.terrain,snap.terrain);assert.equal(memo.count,0);
+  assert.equal(memo.heightAt(0,0,changed),landHeight(0,0,map));assert.equal(memo.heightAt(0,0,changed),12);
+  map.terrain.polygon[0][0]=-499;
+  const changedRing=memo.forMap(map);assert.notEqual(changedRing.terrain,changed.terrain);assert.equal(memo.count,0);
+  map.regionId="vice-key-1";assert.notEqual(memo.forMap(map).terrain,changedRing.terrain);assert.equal(memo.count,0);
 });
