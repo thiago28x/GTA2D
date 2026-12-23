@@ -117,6 +117,7 @@ function renderStaticCopy() {
   document.title = t("title");
   const feedback = document.querySelector("[data-lobby-copy=feature]");
   feedback.href = entryUrl("features.html", language);
+  document.getElementById("showroomLink").href = entryUrl("showroom.html", language);
   document.getElementById("heatHistory").href = entryUrl("/payments.html", language);
   for (const node of document.querySelectorAll("[data-lobby-placeholder]")) {
     node.placeholder = t(node.dataset.lobbyPlaceholder);

@@ -51,7 +51,7 @@ body.th-game .dockside-sms-pill[hidden], .game-ui-hidden .dockside-sms-pill,
   padding:14px 16px 12px; background:linear-gradient(130deg,#152336,#1d3a54); color:#fff; }
 .dockside-top small { display:block; color:#91dcff; font-size:9px; font-weight:850; letter-spacing:.15em; }
 .dockside-top h2 { margin:2px 0 0; font:800 clamp(22px,4vw,28px)/1.13 system-ui,sans-serif; letter-spacing:-.035em; }
-.dockside-tabs { flex:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:6px 9px;
+.dockside-tabs { flex:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:6px 9px;
   border-bottom:1px solid var(--phone-line); background:#e9f0f9; }
 .dockside-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 13px 21px; }
 .dockside-phone button { -webkit-tap-highlight-color: transparent; }
@@ -113,10 +113,11 @@ body.th-game .dockside-actions button:disabled { opacity:.6; }
   body.th-game .dockside-replay-pill { bottom:87px; }
 }
 
-.dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dockside-tabs > button[hidden] { display: none; }
 
-.dockside-tabs.is-homes-only { display:none; }
+.dockside-tabs.is-homes-only { grid-template-columns:repeat(2,minmax(0,1fr)); }
+body.th-game .dockside-tabs .dockside-showroom-link { color:#904c0a; background:#fff3d6; border-color:#f1cf83; }
 
 /* Homes is an app within the handset; the other apps keep their existing themes. */
 body.th-game .dockside-tabs > button { flex-direction:column; gap:2px; padding:4px 2px; min-height:44px;

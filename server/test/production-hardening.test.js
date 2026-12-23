@@ -22,8 +22,10 @@ describe("production HTTP hardening & config injection", () => {
       expect(resRoot.status).toBe(200);
       expect(resRoot.headers.get("cache-control")).toContain("no-store");
       const html = await resRoot.text();
-      expect(html).toContain('window.__GAME_CONFIG__ = {"version":"1.2.3","devMode":false,"apiUrl":"https://turbovice.online"};');
-      expect(html).toContain("The Better Miami sandbox");
+      const config = JSON.parse(html.match(/window\.__GAME_CONFIG__ = (\{[^<]*\});<\/script>/)[1]);
+      expect(config).toMatchObject({version:"1.2.3",devMode:false,apiUrl:"https://turbovice.online"});
+      expect(html).toContain("Turbo Vice — Bad Decisions, Great Getaways");
+      expect(html).toContain('href="showroom.html"');
 
       const resLanding = await fetch(`${srv.url}/landing.html`);
       expect(resLanding.status).toBe(200);

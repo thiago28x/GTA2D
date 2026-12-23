@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Explore the cars, homes and custom looks of Turbo Vice.">
+  <link rel="icon" href="/assets/brand/turbo-vice-logo.webp">
+  <title>Turbo Vice • Showroom</title>
+  <link rel="stylesheet" href="/css/showroom.css">
+  <script type="importmap">{"imports":{"three":"/game3d/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header class="top" id="top"><div class="wrap top-inner">
+  <a href="/" class="brand" id="homeLink"><img src="/assets/brand/turbo-vice-logo.webp" alt="" width="42" height="42"><span>TURBO <b>VICE</b><small>SHOWROOM</small></span></a>
+  <nav aria-label="Showroom"><a href="#cars" data-entry-text="cars">Cars</a><a href="#homes" data-entry-text="homes">Homes</a><a href="#customs" data-entry-text="customs">Customs</a><a href="#heat" class="heat-nav">◈ HEAT</a></nav>
+  <div class="nav-actions"><span id="walletTop" hidden></span><a class="primary mini" id="playLink" href="/landing.html" data-entry-text="play">Play free</a></div>
+</div></header>
+<main class="wrap">
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero-copy"><p class="eyebrow"><i></i> VICE KEY • <span data-entry-text="collection">THE COLLECTION</span></p>
+      <h1 id="heroTitle" data-entry-text="headline">THE GOOD LIFE.<br>THE FAST LIFE.</h1>
+      <p class="hero-lead" data-entry-text="intro">From a first set of keys to a waterfront estate. Find something worth working for.</p>
+      <div class="hero-actions"><a class="primary" href="#cars" data-entry-text="garage">Explore the garage</a><a class="outline" href="#homes" data-entry-text="properties">Explore properties</a></div>
+      <div class="hero-foot" data-entry-text="browse">Free to browse • Earn game cash by playing • No account needed to explore</div>
+    </div>
+    <figure class="hero-visual">
+      <img class="estate-hero" src="/assets/real-estate/mansion_maravilla.webp" alt="Maravilla Terrace, actual game model" width="576" height="324">
+      <img class="car-hero" src="/assets/showroom/redWedgeSuper.webp" alt="Red Countash, actual game model" width="720" height="400">
+      <figcaption><span class="tag showcase" data-entry-text="showcase">SHOWCASE</span><span>COUNTASH / MARAVILLA TERRACE</span></figcaption>
+    </figure>
+  </section>
+  <div class="quicklinks"><a href="#cars"><span>01 / DRIVE</span><strong data-entry-text="cars">Cars</strong><b>↗</b></a><a href="#homes"><span>02 / LIVE</span><strong data-entry-text="homes">Homes</strong><b>↗</b></a><a href="#customs"><span>03 / STYLE</span><strong data-entry-text="customs">Customs</strong><b>↗</b></a><a href="#heat"><span>04 / HEAT</span><strong data-entry-text="getHeat">Get HEAT</strong><b>↗</b></a></div>
+  <div id="catalogStatus" class="status" role="status" data-entry-text="loading">Loading the collection…</div>
+  <section id="cars" class="section" aria-labelledby="carsTitle">
+    <div class="section-heading"><div><p class="eyebrow">01 / VICE KEY AUTOS</p><h2 id="carsTitle" data-entry-text="carTitle">Your next ride.</h2><p data-entry-text="carLead">Shop the in-game dealer, or admire the wider collection. Game cash, not real dollars.</p></div><span class="pill" data-entry-text="dealerNote">Purchase at the dealer in-game</span></div>
+    <div id="carGrid" class="grid car-grid"></div>
+  </section>
+  <section id="homes" class="section" aria-labelledby="homeTitle">
+    <div class="section-heading"><div><p class="eyebrow">02 / VICE HOMES</p><h2 id="homeTitle" data-entry-text="homeTitle">A place for all your keys.</h2><p data-entry-text="homeLead">Own multiple homes and stack car storage. Discover real addresses in the game's phone.</p></div><span class="pill" data-entry-text="phoneNote">Phone → Homes → Addresses</span></div>
+    <div id="homeGrid" class="grid"></div>
+    <h3 class="subhead" data-entry-text="estateTitle">The dream estates</h3><p class="muted" data-entry-text="estateLead">Architecture showcase. These designs aren't purchasable addresses yet.</p>
+    <div id="estateGrid" class="grid"></div>
+  </section>
+  <section id="customs" class="section" aria-labelledby="customTitle">
+    <div class="section-heading"><div><p class="eyebrow">03 / AFTERHOURS CUSTOMS</p><h2 id="customTitle" data-entry-text="customTitle">Not factory standard.</h2><p data-entry-text="customLead">Exclusive looks to unlock at Afterhours Customs, from pixel decals to premium vinyls and underglow.</p></div><span class="pill" data-entry-text="customNote">Visit Afterhours with your car</span></div>
+    <div id="customGrid" class="grid customs-grid"></div>
+  </section>
+  <section id="heat" class="section heat-section" aria-labelledby="heatTitle">
+    <div class="section-heading"><div><p class="eyebrow">04 / TURBO VICE ◈ HEAT</p><h2 id="heatTitle" data-entry-text="heatTitle">Bring the HEAT.</h2><p id="dailyCopy"></p></div><div class="wallet" id="wallet"><span data-entry-text="balance">YOUR BALANCE</span><strong id="walletAmount">—</strong><small id="walletAccount"></small></div></div>
+    <div class="heat-info"><span data-entry-text="heatInfo">HEAT is separate from in-game cash. You can earn it for free or purchase optional packs.</span><a id="historyLink" href="/payments.html" data-entry-text="history">Payment history ↗</a></div>
+    <p id="walletStatus" class="status" role="status"></p>
+    <div id="packGrid" class="packs"></div>
+    <p class="fineprint" data-entry-text="currency">Prices in US dollars. Payment is handled by Stripe. HEAT is credited only after verified payment.</p>
+  </section>
+</main>
+<footer class="wrap footer"><span>© TURBO VICE • VICE KEY</span><a href="#top" data-entry-text="top">Back to top ↑</a></footer>
+<dialog id="previewDialog" class="modal"><div class="modal-head"><h2 id="previewTitle"></h2><button class="close" id="previewClose" type="button" aria-label="Close">×</button></div><div id="previewBody"></div></dialog>
+<dialog id="checkoutDialog" class="modal checkout"><div class="modal-head"><h2 data-entry-text="checkoutTitle">Confirm HEAT pack</h2><button class="close" id="checkoutClose" type="button" aria-label="Close">×</button></div><p id="checkoutSummary"></p><p id="checkoutAccount" class="account-note"></p><p class="muted" data-entry-text="checkoutNote">Continue to Stripe to review and complete your payment. Nothing is charged here.</p><p id="checkoutStatus" role="status"></p><div class="modal-actions"><button class="outline" id="cancelCheckout" data-entry-text="cancel">Cancel</button><button class="primary" id="confirmCheckout" data-entry-text="continue">Continue to Stripe ↗</button></div></dialog>
+<script type="module" src="/game3d/showroom.js"></script>
+</body>
+</html>

@@ -87,6 +87,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "landing.html",
   "lobby.html",
   "payments.html",
+  "showroom.html",
   "lobby.js",
   "setup.html",
   "setup.js",
@@ -577,7 +578,7 @@ export async function createGameServer(overrides = {}) {
       };
     },
   });
-  const shopRoutes = createShopRoutes({auth,store});
+  const shopRoutes = createShopRoutes({auth,store,readMap});
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
   const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
     const roomId=sockets.get(playerId)?.roomId;
