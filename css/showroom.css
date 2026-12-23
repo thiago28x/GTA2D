@@ -101,3 +101,6 @@
 .direct-item-photo{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin-bottom:10px}
 @media(max-width:880px){.customs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.customs-grid .card-media.custom-photo{aspect-ratio:5/4}.photo-inspect img{object-position:50% 64%}}
+
+/* Tight vinyl photos already fill the frame; avoid a second crop on phones. */
+@media(max-width:620px){.card[data-cosmetic-id^="vinyl:"] .card-media.custom-photo{aspect-ratio:16/9}}

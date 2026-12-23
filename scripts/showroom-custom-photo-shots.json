@@ -13,8 +13,8 @@
       -3.8
     ],
     "yaw": -0.36,
-    "lookY": 1.12,
-    "fov": 44
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-circuit-breaker",
@@ -30,8 +30,8 @@
       -3.6
     ],
     "yaw": -0.4,
-    "lookY": 1.14,
-    "fov": 43,
+    "lookY": 0.82,
+    "fov": 28,
     "fill": 26
   },
   {
@@ -48,8 +48,8 @@
       -3.5
     ],
     "yaw": -0.45,
-    "lookY": 1.12,
-    "fov": 44
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-pixel-bloom",
@@ -65,8 +65,8 @@
       3.6
     ],
     "yaw": 2.68,
-    "lookY": 1.14,
-    "fov": 44
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-itasha-ember",
@@ -82,8 +82,8 @@
       -3.8
     ],
     "yaw": -0.36,
-    "lookY": 1.12,
-    "fov": 44
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-tora-tiger",
@@ -99,8 +99,8 @@
       -3.6
     ],
     "yaw": -0.4,
-    "lookY": 1.14,
-    "fov": 43
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-plasma-surge",
@@ -116,8 +116,8 @@
       -3.5
     ],
     "yaw": -0.45,
-    "lookY": 1.12,
-    "fov": 44
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-sakura-wink",
@@ -133,8 +133,8 @@
       3.6
     ],
     "yaw": 2.68,
-    "lookY": 1.14,
-    "fov": 44
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-teal-diva",
@@ -150,8 +150,8 @@
       -3.8
     ],
     "yaw": -0.36,
-    "lookY": 1.12,
-    "fov": 44
+    "lookY": 0.82,
+    "fov": 28
   },
   {
     "name": "vinyl-ghost-maid",
@@ -167,8 +167,8 @@
       -3.6
     ],
     "yaw": -0.4,
-    "lookY": 1.14,
-    "fov": 43,
+    "lookY": 0.82,
+    "fov": 28,
     "fill": 26
   },
   {
@@ -185,8 +185,8 @@
       -3.1
     ],
     "yaw": 0.13,
-    "lookY": 1.06,
-    "fov": 43
+    "lookY": 0.78,
+    "fov": 33
   },
   {
     "name": "decal-salty-parrot",
