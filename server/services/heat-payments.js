@@ -39,27 +39,40 @@ export async function checkout(sql, provider, player, heat, key, expectedCents) 
   if (order.stale || order.paid_at) return { error: "ORDER_CLOSED" };
   const metadata = { heat_order: order.id };
   const returnUrl = provider.origin + "/payments.html?order=" + order.id;
-  const session = await provider.stripe.checkout.sessions.create(
-    {
-      mode: "payment",
-      allowed_payment_method_types: ["card"],
-      metadata,
-      payment_intent_data: { metadata },
-      success_url: returnUrl,
-      cancel_url: returnUrl + "&back=1",
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: "usd",
-            unit_amount: pack.cents,
-            product_data: { name: heat + " Heat · Turbo Vice" },
+  const createSession = (idempotencyKey) =>
+    provider.stripe.checkout.sessions.create(
+      {
+        mode: "payment",
+        allowed_payment_method_types: ["card"],
+        metadata,
+        payment_intent_data: { metadata },
+        success_url: returnUrl,
+        cancel_url: returnUrl + "&back=1",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: pack.cents,
+              product_data: { name: heat + " Heat · Turbo Vice" },
+            },
           },
-        },
-      ],
-    },
-    { idempotencyKey: "heat:" + order.id },
-  );
+        ],
+      },
+      { idempotencyKey },
+    );
+  let session;
+  try {
+    session = await createSession("heat:" + order.id);
+  } catch (error) {
+    // Orders first attempted before the allowed_payment_method_types fix
+    // poisoned their Stripe idempotency key with the old parameters, and
+    // Stripe rejects the same key with different parameters forever.
+    // Retry those once under a versioned key; the order row still dedupes.
+    if (error?.type !== "StripeIdempotencyError" && error?.rawType !== "idempotency_error")
+      throw error;
+    session = await createSession("heat:v2:" + order.id);
+  }
   await sql`UPDATE payment_orders SET session_id=${session.id},
     expires_at=to_timestamp(${session.expires_at ?? null}), live_mode=${session.livemode ?? null} WHERE id=${order.id}`;
   return { url: session.url, orderId: order.id };
