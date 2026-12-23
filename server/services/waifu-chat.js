@@ -19,7 +19,7 @@ export async function earnedWaifu(db, player, npc) {
   const profile = validNpc(npc);
   if (!profile) return null;
   const [row] = await db`SELECT 1 FROM npc_relationships WHERE player_id=${player} AND npc_id=${npc}
-    AND state->'flags'->'companionRide' = 'true'::jsonb`;
+    AND npc_relationship_state_object(state)->'flags'->'companionRide' = 'true'::jsonb`;
   return row ? profile : null;
 }
 
@@ -43,7 +43,7 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
       LEFT JOIN waifu_threads t ON t.player_id=n.player_id AND t.npc_id=n.npc_id
       LEFT JOIN LATERAL (SELECT id,kind,created_at FROM waifu_messages m
         WHERE m.player_id=t.player_id AND m.npc_id=t.npc_id ORDER BY id DESC LIMIT 1) last_message ON true
-      WHERE n.player_id=${player} AND n.state->'flags'->'companionRide' = 'true'::jsonb
+      WHERE n.player_id=${player} AND npc_relationship_state_object(n.state)->'flags'->'companionRide' = 'true'::jsonb
       ORDER BY last_message.id DESC NULLS LAST, n.updated_at DESC`;
     const [devices] = await sql`SELECT count(*)::int AS count FROM waifu_push_devices WHERE player_id=${player}`;
     return {
@@ -225,7 +225,7 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
       try {
         const [candidate]=canCheckIn(row) ? await sql`SELECT t.npc_id FROM waifu_threads t
           JOIN npc_relationships n ON n.player_id=t.player_id AND n.npc_id=t.npc_id
-          WHERE t.player_id=${player} AND NOT t.muted AND n.state->'flags'->'companionRide' = 'true'::jsonb
+          WHERE t.player_id=${player} AND NOT t.muted AND npc_relationship_state_object(n.state)->'flags'->'companionRide' = 'true'::jsonb
           AND EXISTS(SELECT 1 FROM waifu_messages m WHERE m.player_id=t.player_id AND m.npc_id=t.npc_id AND m.kind='player')
           AND (SELECT kind FROM waifu_messages m WHERE m.player_id=t.player_id AND m.npc_id=t.npc_id
             ORDER BY id DESC LIMIT 1)<>'checkin' ORDER BY random() LIMIT 1` : [];

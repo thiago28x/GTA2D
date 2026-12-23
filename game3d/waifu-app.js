@@ -154,8 +154,14 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
     pushLocal=true;
   }
   async function goBilling(kind) {
-    const data=await api(kind);
-    if (data.url) gamePage().location.assign(data.url);
+    const data=await api(kind,{});
+    if (data.url) {
+      let url;
+      try { url=new URL(data.url); } catch { throw new Error("WAIFU_BILLING_UNAVAILABLE"); }
+      if (url.protocol!=="https:" || !["checkout.stripe.com","billing.stripe.com"].includes(url.hostname))
+        throw new Error("WAIFU_BILLING_UNAVAILABLE");
+      gamePage().location.assign(url.href);
+    }
   }
   function settingCheckbox(label,checked,enabled,change) {
     const wrap=el("label","waifu-setting");
@@ -258,7 +264,7 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
           };
           compose.append(input,submit); root.append(compose,bar(status.paid?W("unlimited"):W("remaining",{n:status.remaining})));
         } else {
-          root.append(bar(W(status.aiReady?"WAIFU_DEMO_USED":"WAIFU_UNAVAILABLE")));
+          root.append(bar(W(status.aiReady?(status.billingReady?"WAIFU_DEMO_USED":"WAIFU_DEMO_BILLING_OFF"):"WAIFU_UNAVAILABLE")));
           plan(root);
         }
         const actions=el("div","waifu-nav");
