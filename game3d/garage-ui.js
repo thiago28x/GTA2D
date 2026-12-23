@@ -82,6 +82,7 @@ export function createGarageUI({
   let statusErrorCode = null;
   let busy = false;
   let writing = false;
+  let sessionEpoch = 0, readEpoch = 0;
   let primaryAction = null;
   let inflightKeys = new Map(); // intentId -> idempotencyKey
 
@@ -132,8 +133,9 @@ export function createGarageUI({
 
   async function refresh() {
     const regionId = getRegionId ? getRegionId() : "vice-key-1";
+    const session = sessionEpoch, request = ++readEpoch, token = getAuthToken?.();
     const next = await api(`/api/vehicles?regionId=${encodeURIComponent(regionId)}`);
-    if (root.hidden) return;
+    if (root.hidden || session !== sessionEpoch || request !== readEpoch || token !== getAuthToken?.()) return;
     if ((statusErrorCode === "VEHICLE_SYNCING" && !next.vehicles.some(v => v.garageState === "syncing")) ||
         (statusErrorCode === "VEHICLE_IN_USE" && !next.vehicles.some(v => v.garageState === "occupied"))) {
       statusErrorCode = null;
@@ -222,7 +224,7 @@ export function createGarageUI({
       if (!canvas.isConnected) return;
       preview=dealerPreview(canvas);
       preview.show(dealerChoice.modelId,dealerPaint);
-    }).catch(()=>{hint.textContent=t("3D preview unavailable");});
+    }).catch(()=>{if(canvas.isConnected){try{preview?.dispose();}catch{}preview=null;hint.textContent=t("3D preview unavailable");}});
 
     const balance=getMoney?.();
     const options=el("div","sales-list");
@@ -256,7 +258,8 @@ export function createGarageUI({
         swatch.onclick=()=>choose(item,hex);
         palette.append(swatch);
       }
-      preview?.show(item.modelId,color);
+      try{preview?.show(item.modelId,color);}
+      catch{try{preview?.dispose();}catch{}preview=null;hint.textContent=t("3D preview unavailable");}
     }
     for(const item of state.catalog){
       const row=el("button","sales-car");
@@ -519,18 +522,27 @@ export function createGarageUI({
       render();
       return;
     }
-    const garageId = activeLocationId;
+    const garageId = activeLocationId, epoch = sessionEpoch, token = getAuthToken?.();
+    const accountId = window.__AUTH__?.user?.id;
     busy = true;
     try {
       const wallet = await api("/api/shop/wallet");
-      if (root.hidden || activeLocationId !== garageId) return;
+      if (root.hidden || epoch !== sessionEpoch || activeLocationId !== garageId || token !== getAuthToken?.()) return;
       frame = el("iframe","vk-customs");
+      const ownFrame = frame;
+      const isCurrent = () => frame === ownFrame && !root.hidden && epoch === sessionEpoch && token === getAuthToken?.() && accountId === window.__AUTH__?.user?.id;
+      const guardedApi = async (path, options) => {
+        if (!isCurrent()) throw Object.assign(new Error("Session changed"), {code:"UNAUTHORIZED",status:401});
+        const result = await api(path,options);
+        if (!isCurrent()) throw Object.assign(new Error("Session changed"), {code:"UNAUTHORIZED",status:401});
+        return result;
+      };
       frame.title = "Afterhours Customs";
       // Same-origin frame keeps the game session connected during previews.
       frame.shop = {
-        vehicle, wallet, close: finishClose, api,
+        vehicle, wallet, accountId, isCurrent, close: () => { if (frame === ownFrame) finishClose(); }, api: guardedApi,
         install: async (build,expectedCash,key) => {
-          const result = await api("/api/vehicles/"+vehicle.id+"/upgrade",{
+          const result = await guardedApi("/api/vehicles/"+vehicle.id+"/upgrade",{
             method:"POST",body:JSON.stringify({garageId,build,expectedCash,idempotencyKey:key})
           });
           onMoneyChanged?.(result.money);
@@ -592,7 +604,7 @@ export function createGarageUI({
   }
 
   window.addEventListener("turbo-language-change", () => {
-    if (frame) frame.src = customsFrameUrl();
+    // Keep the live draft and any checkout intact; the next launch uses the new locale.
     render();
   });
 
@@ -609,6 +621,7 @@ export function createGarageUI({
   }
 
   function open({ mode = "garage", locationId = null, drivenVehicleId: currentCar } = {}) {
+    sessionEpoch++;
     dealerChoice=dealerPaint=dealerGarageId=undefined;
     root.classList.toggle("sales",mode==="dealership");
     drivenVehicleId = currentCar;
@@ -634,9 +647,11 @@ export function createGarageUI({
 
   function finishClose() {
     if (root.hidden) return;
+    sessionEpoch++;
     preview?.dispose();
     preview=null;
     body.replaceChildren();
+    frame?.shop?.dispose?.();
     frame?.remove();
     frame = null;
     root.hidden = true;

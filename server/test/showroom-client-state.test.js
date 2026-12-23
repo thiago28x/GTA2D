@@ -52,3 +52,16 @@ test("payment pagination commits the successful target only, and old-account res
   expect(reads.page).toBe(0);
   expect(paymentPollDelay(119999,0)).toBe(5000);expect(paymentPollDelay(120000,0)).toBe(15000);
 });
+
+import {createShowroomRenderCache} from "../../shared/showroom-client-state.js";
+test("unchanged view snapshots eliminate repeat image/card rebuilds, while changed quote/ownership still redraw",()=>{
+ const cache=createShowroomRenderCache(),parts=[true,"account-ready",["car",500,"quote-a",false]];
+ let draws=0;
+ for(let i=0;i<100;i++)if(cache.changed("cars",structuredClone(parts)))draws++;
+ expect(draws).toBe(1);
+ expect(cache.changed("cars",[true,"account-ready",["car",500,"quote-a",true]])).toBe(true);
+ expect(cache.changed("cars",[false,"account-ready",["car",500,"quote-a",true]])).toBe(true);
+ expect(cache.changed("cars",[false,"account-ready",["car",500,"quote-a",true]])).toBe(false);
+ expect(cache.changed("homes",parts)).toBe(true);
+ cache.invalidate("homes");expect(cache.changed("homes",parts)).toBe(true);
+});

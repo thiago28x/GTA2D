@@ -130,3 +130,17 @@ test("immediate account invalidation clears private direct-item content even dur
   expect(f.dialog.open).toBe(false);expect(texts(f.dialog)).not.toContain("Purchased successfully");
  }finally{f.restore()}
 });
+
+test("stale public catalog keeps owned receipts but blocks an earlier confirmation before any debit",async()=>{
+ const f=fixture();try{
+  f.c.catalogFresh=true;
+  f.shop.open("cosmetic",decal);await tick();
+  const confirm=find(f.dialog,n=>n.tagName==="BUTTON"&&n.textContent==="Get Limited Decal")[0];
+  expect(confirm).toBeTruthy();
+  f.c.catalogFresh=false;
+  await confirm.onclick();
+  expect(f.calls.some(([path])=>path==="/api/shop/buy")).toBe(false);
+  expect(f.shop.controlState("cosmetic",decal.id).disabled).toBe(true);
+  f.c.wallet.owned=[decal.id];expect(f.shop.controlState("cosmetic",decal.id).disabled).toBe(false);
+ }finally{f.restore()}
+});
