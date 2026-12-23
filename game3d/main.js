@@ -6014,7 +6014,7 @@ setLoadProgress(88, urlParams.get("offline") === "1" ? "Starting solo..." : "Con
 let soloRoom = null;
 if (urlParams.get("offline") === "1") {
   const { connectSolo } = await import("./solo.js");
-  soloRoom = await connectSolo(net, regionMap, activeRegionId);
+  soloRoom = await connectSolo(net, regionMap, activeRegionId, staticLayout);
   // The building viewer can start an isolated playtest even on a map that
   // lacks this business. Leaving the room returns to the normal solo spawn.
   const type = urlParams.get("interior");

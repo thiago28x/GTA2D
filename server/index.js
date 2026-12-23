@@ -15,6 +15,7 @@ import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/w
 import { loadConfig } from "./config.js";
 import { createVersionRoute } from "./http/version-route.js";
 import { serveStaticAsset } from "./static-cache.js";
+import { prepareGameBundle, serveGameBundle, useGameBundle } from "./game-bundle.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
 import { createAuthService } from "./auth/auth-service.js";
@@ -231,6 +232,13 @@ export async function createGameServer(overrides = {}) {
     ? activeVersion.release : null;
   const gameAssetRoot = !localDev && !config.devMode && activeVersion.commit
     ? "/game-ui/" + activeVersion.commit : null;
+  // Live-reload and editable dev remain native modules. If the optional
+  // release build fails, retain the existing release-scoped source graph.
+  let gameBundle = null;
+  if (config.serveStatic && gameAssetRoot && config.gameBundle !== false) {
+    try { gameBundle = await prepareGameBundle(ROOT); }
+    catch (error) { console.warn("Game bundle unavailable; serving source modules.", String(error)); }
+  }
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
   const housingFlags = housingPlaytestFlags(config,store,process.env,activeVersion);
@@ -949,6 +957,11 @@ export async function createGameServer(overrides = {}) {
             return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
           }
           relPath = relPath.slice(gameAssetRoot.length);
+          if (gameBundle && relPath.startsWith("/game3d/" + gameBundle.directory + "/")) {
+            const name = relPath.slice(("/game3d/" + gameBundle.directory + "/").length);
+            const asset = gameBundle.assets.get(name);
+            return asset ? serveGameBundle(req, asset) : new Response("Not Found", { status: 404 });
+          }
           const dir = relPath.split("/")[1];
           if (!PUBLIC_STATIC_DIRS.has(dir) && dir !== "customs") {
             return new Response("Forbidden", { status: 403 });
@@ -1000,6 +1013,7 @@ export async function createGameServer(overrides = {}) {
                 (_, quote, dir) => quote + gameAssetRoot + "/" + dir + "/");
               html = html.replace('"/auto-shop/": "/customs/"',
                 `"/auto-shop/": "/customs/", "${gameAssetRoot}/auto-shop/": "${gameAssetRoot}/customs/"`);
+              if (gameBundle) html = useGameBundle(html, gameAssetRoot, gameBundle.directory);
             }
             const gameConfig = {
               version: config.gameVersion,

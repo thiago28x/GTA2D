@@ -719,7 +719,13 @@ export function sculptHeightCap(x, z, terrain) {
 /** Authored ground height; the shore and all navigable water stay at the old datum. */
 export function landHeight(x, z, map = null) {
   const terrain = map?.terrain;
-  if (!terrain?.polygon || !hasTerrainGrade(terrain)) return 0;
+  if (!terrain?.polygon) return 0;
+  // Most sculpted terrain is perfectly flat. Sampling the sparse edit grid
+  // first avoids a full coastline/hole/islet ray cast for every terrain
+  // vertex (and every road vertex) that cannot have a nonzero height.
+  // Negative edits on a flat base clamp to zero, even outside the island.
+  const delta = sampleHeightEdit(terrain.heightEdits, x, z);
+  if (!terrain.elevationZones?.length && !terrain.flattenZones?.length && delta <= 0) return 0;
   const rings = landRingsAt(x, z, terrain);
   if (!rings) return 0;
   let shoreDistance = -1;
@@ -730,7 +736,6 @@ export function landHeight(x, z, map = null) {
     return shoreDistance;
   };
   let groundHeight = computeBaseLandHeight(x, z, terrain, getShoreDistance);
-  const delta = sampleHeightEdit(terrain.heightEdits, x, z);
   if (delta) {
     let edited = Math.max(0, Math.min(18, groundHeight + delta));
     if (edited > groundHeight) {
