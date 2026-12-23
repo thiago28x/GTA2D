@@ -273,7 +273,8 @@ export class NetClient {
         if (msg.code === "PROTOCOL_MISMATCH") {
           this.onProtocolMismatch(msg);
         }
-        const lobbyCodes = new Set(["ROOM_FULL", "SERVER_BUSY", "INVALID_TICKET", "LEVEL_LOCKED"]);
+        const lobbyCodes = new Set(["ROOM_FULL", "SERVER_BUSY", "INVALID_TICKET", "LEVEL_LOCKED",
+          "UNKNOWN_REGION", "REGION_DISABLED", "MAP_UNAVAILABLE"]);
         if (lobbyCodes.has(msg.code)) {
           this._clearResumeTimer();
           this.state = NET_STATE.AUTH_TERMINATED;

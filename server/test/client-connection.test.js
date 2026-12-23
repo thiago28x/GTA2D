@@ -256,3 +256,15 @@ test("the real realtime client welcomes and rejoins a disposable loopback room",
     await server.stop();
   }
 });
+
+test("an unavailable, disabled or unknown map leaves for the lobby without looping", () => {
+  for (const code of ["MAP_UNAVAILABLE", "REGION_DISABLED", "UNKNOWN_REGION"]) {
+    const { client, clock, sockets, lobby } = fixture();
+    client.connect();
+    sockets[0].open();
+    sockets[0].receive({ type: S2C.ERROR, code, message: "No map" });
+    expect(client.state).toBe(NET_STATE.AUTH_TERMINATED);
+    expect(lobby.map(result => result.code)).toEqual([code]);
+    expect(clock.pending()).toBe(0);
+  }
+});

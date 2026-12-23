@@ -85,6 +85,7 @@ import {
 } from "../shared/interiors.js";
 import { isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { createMinimapHud, isMinimapVisible } from "./minimap-hud.js";
+import { createMusicController } from "./music-controller.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import { createCompanionUi, companionText } from "./companion-ui.js";
 import { RouteChevron } from "./route-chevron.js";
@@ -1713,9 +1714,13 @@ const net = new NetClient({
       code === 4001
     );
   },
-  onLobbyRedirect(_code, message) {
+  onLobbyRedirect(code, message) {
     clearDevResume();
     if (inLocalStoryPlaytest) {
+      if (code === "MAP_UNAVAILABLE") {
+        showLoadError(t(message || "Could not load the game. Please refresh and try again."));
+        return;
+      }
       // The old disposable session can still be leaving when Replay
       // requests a room. A local test has no regular lobby/login.
       if (playtestJoinRetries++ < 5) {
@@ -2610,78 +2615,6 @@ let audioCtx = null;
 // Everything routes through one master gain controlled by the
 // "SFX volume" slider injected into the settings modal below.
 // =====================================================================
-const MUSIC_TRACKS = {
-  saltyParrot: {
-    id: "salty-parrot-neon-tropicana",
-    title: "Neon Tropicana",
-    src: new URL("../assets/music/interior/saltyparrot/NeonTropicana.m4a", import.meta.url).href,
-  },
-  rustyAnchor: {
-    id: "rusty-anchor",
-    title: "Rusty Anchor",
-    src: new URL("../assets/music/interior/rusty-anchor/Rusty Anchor.m4a", import.meta.url).href,
-  },
-  morning: [{
-    id: "morning",
-    title: "Miami Sunrise Loop",
-    src: new URL("../assets/music/morning/Miami Sunrise Loop.mp3", import.meta.url).href,
-  }],
-  day: [
-    {
-      id: "day",
-      title: "Palm & Pastel",
-      src: new URL("../assets/music/day/Palm & Pastel.mp3", import.meta.url).href,
-    },
-    {
-      id: "day-neon-coastline-cruise",
-      title: "Neon Coastline Cruise",
-      src: new URL("../assets/music/day/day-Neon Coastline Cruise.m4a", import.meta.url).href,
-    },
-  ],
-  night: [
-    {
-      id: "night",
-      title: "Midnight Coastal Drive",
-      src: new URL("../assets/music/night/Midnight Coastal Drive.mp3", import.meta.url).href,
-    },
-    {
-      id: "night-foggy-boulevard",
-      title: "Foggy Boulevard",
-      src: new URL("../assets/music/night/night-Foggy Boulevard.m4a", import.meta.url).href,
-    },
-    {
-      id: "night-midnight-highway",
-      title: "Midnight Highway",
-      src: new URL("../assets/music/night/Midnight Highway.m4a", import.meta.url).href,
-    },
-    {
-      id: "night-blade-driver",
-      title: "Blade Driver",
-      src: new URL("../assets/music/night/night-blade-driver.m4a", import.meta.url).href,
-    },
-  ],
-};
-const musicTrackIndexes = { morning: 0, day: 0, night: 0 };
-const visitedMusicPeriods = new Set();
-let lastMusicPeriod = null;
-const musicPlayers = [new Audio(), new Audio()];
-for (const player of musicPlayers) {
-  player.loop = true;
-  player.preload = "none";
-  player.volume = 0;
-}
-const MUSIC_CROSSFADE_MS = 3000;
-let musicVolume = 0.35;
-let musicEnabled = true;
-let musicUnlocked = false;
-let activeMusicPlayer = null;
-let selectedMusicTrack = null;
-let musicFade = null;
-try {
-  const saved = parseFloat(localStorage.getItem("turboHeatMusicVolume"));
-  if (Number.isFinite(saved)) musicVolume = Math.min(1, Math.max(0, saved));
-} catch { /* keep default */ }
-
 // All sound (music players + WebAudio SFX) pauses while the tab is hidden
 // or the window is unfocused, and resumes on return -- unless the user
 // turned music off. Suspending the WebAudio context freezes the SFX
@@ -2706,13 +2639,7 @@ function pauseAudioForInactiveTab() {
       try { osc.disconnect(); osc.stop(); } catch { /* ignore */ }
     }
   }
-  // Cancel any crossfade; resume restarts the active track at full volume.
-  if (musicFade) {
-    musicFade.from.pause();
-    musicFade.from.volume = 0;
-    musicFade = null;
-  }
-  for (const player of musicPlayers) player.pause();
+  music.pause();
 }
 
 function resumeAudioForActiveTab() {
@@ -2720,10 +2647,7 @@ function resumeAudioForActiveTab() {
   if (audioCtx && audioCtx.state === "suspended") {
     audioCtx.resume()?.catch?.(() => {});
   }
-  if (musicEnabled && musicUnlocked) {
-    updateMusicTrack(dayNight.worldTime);
-    if (selectedMusicTrack) startMusicTrack(selectedMusicTrack);
-  }
+  music.resume(dayNight.worldTime, interiorState?.type);
 }
 
 function syncAudioWithTabState() {
@@ -2731,122 +2655,10 @@ function syncAudioWithTabState() {
   else resumeAudioForActiveTab();
 }
 
-const musicTrackLabel = document.getElementById("musicTrack");
 const musicToggle = document.getElementById("musicToggle");
-function musicTrackForTime(time) {
-  const minutes = Math.floor((((time % 1) + 1) % 1) * 24 * 60);
-  const period = minutes >= 4 * 60 + 3 && minutes < 12 * 60
-    ? "morning"
-    : minutes >= 12 * 60 && minutes < 20 * 60 + 47
-      ? "day"
-      : "night";
-  if (period !== lastMusicPeriod) {
-    if (visitedMusicPeriods.has(period)) {
-      musicTrackIndexes[period] = (musicTrackIndexes[period] + 1) % MUSIC_TRACKS[period].length;
-    }
-    visitedMusicPeriods.add(period);
-    lastMusicPeriod = period;
-  }
-  return MUSIC_TRACKS[period][musicTrackIndexes[period]];
-}
-
-function playMusic(player) {
-  if (isTabInactive()) return;
-  const playPromise = player.play();
-  if (playPromise?.catch) {
-    playPromise.catch((error) => {
-      if (error.name !== "AbortError") console.warn("Could not play background music.", error);
-    });
-  }
-}
-
-function startMusicTrack(track) {
-  if (!musicEnabled || !musicUnlocked || isTabInactive()) return;
-  if (activeMusicPlayer?.dataset.track === track.id) {
-    if (activeMusicPlayer.paused) {
-      activeMusicPlayer.volume = musicVolume;
-      playMusic(activeMusicPlayer);
-    }
-    return;
-  }
-
-  if (musicFade) {
-    musicFade.from.pause();
-    musicFade.from.volume = 0;
-    musicFade = null;
-  }
-
-  const outgoing = activeMusicPlayer;
-  const incoming = outgoing === musicPlayers[0] ? musicPlayers[1] : musicPlayers[0];
-  incoming.pause();
-  incoming.src = track.src;
-  incoming.dataset.track = track.id;
-  // Rusty Anchor music is exclusive to the room: no overlap on entry or exit.
-  const rustyAnchorId = MUSIC_TRACKS.rustyAnchor.id;
-  const shouldCrossfade = Boolean(outgoing && !outgoing.paused
-    && outgoing.dataset.track !== rustyAnchorId && track.id !== rustyAnchorId);
-  if (!shouldCrossfade && outgoing) {
-    outgoing.pause();
-    outgoing.volume = 0;
-  }
-  incoming.volume = shouldCrossfade ? 0 : musicVolume;
-  activeMusicPlayer = incoming;
-  playMusic(incoming);
-
-  if (shouldCrossfade) {
-    musicFade = { from: outgoing, to: incoming, startedAt: performance.now() };
-
-  }
-}
-
-function updateMusicFade(now = performance.now()) {
-  if (!musicFade || isTabInactive()) return;
-  const progress = Math.min(1, (now - musicFade.startedAt) / MUSIC_CROSSFADE_MS);
-  musicFade.from.volume = musicVolume * (1 - progress);
-  musicFade.to.volume = musicVolume * progress;
-  if (progress === 1) {
-    musicFade.from.pause();
-    musicFade.from.currentTime = 0;
-    musicFade.from.volume = 0;
-    musicFade = null;
-  }
-}
-
-function updateMusicTrack(time) {
-  const interiorType = interiorState?.type;
-  const track = interiorType === "neonBar" ? MUSIC_TRACKS.rustyAnchor
-    : interiorType === "tikiBar" ? MUSIC_TRACKS.saltyParrot
-    : musicTrackForTime(time);
-  if (musicTrackLabel) musicTrackLabel.textContent = track.title;
-  const changed = selectedMusicTrack?.id !== track.id;
-  selectedMusicTrack = track;
-  if (changed && musicUnlocked && musicEnabled) startMusicTrack(track);
-  return changed;
-}
-
-function setMusicEnabled(enabled) {
-  musicEnabled = enabled;
-  musicToggle.textContent = t(`Music: ${musicEnabled ? "On" : "Off"}`);
-  musicToggle.setAttribute("aria-pressed", String(musicEnabled));
-  musicToggle.setAttribute("aria-label", `${musicEnabled ? "Pause" : "Play"} music`);
-  if (musicEnabled && musicUnlocked) {
-    updateMusicTrack(dayNight.worldTime);
-    startMusicTrack(selectedMusicTrack);
-  } else {
-    musicFade = null;
-    for (const player of musicPlayers) {
-      player.pause();
-      player.volume = 0;
-    }
-  }
-}
-
-function unlockMusic() {
-  if (musicUnlocked) return;
-  musicUnlocked = true;
-  updateMusicTrack(dayNight.worldTime);
-  startMusicTrack(selectedMusicTrack);
-}
+const music = createMusicController({
+  label: document.getElementById("musicTrack"), toggle: musicToggle, translate: t, inactive: isTabInactive,
+});
 
 let sfxVolume = 0.8;
 try {
@@ -3745,7 +3557,7 @@ function updateSfx(dt, controls) {
     const wrap = document.createElement("div");
     wrap.className = "settings-control";
     wrap.innerHTML =
-      `<label for="sfxVolume">SFX volume <output id="sfxVolumeValue"></output></label>` +
+      `<label for="sfxVolume">${t("SFX volume")} <output id="sfxVolumeValue"></output></label>` +
       `<input id="sfxVolume" type="range" min="0" max="100" step="1" />`;
     settingsPanel.insertBefore(wrap, footer);
     const slider = wrap.querySelector("#sfxVolume");
@@ -3765,19 +3577,16 @@ function updateSfx(dt, controls) {
     const musicWrap = document.createElement("div");
     musicWrap.className = "settings-control";
     musicWrap.innerHTML =
-      `<label for="musicVolume">Music volume <output id="musicVolumeValue"></output></label>` +
+      `<label for="musicVolume">${t("Music volume")} <output id="musicVolumeValue"></output></label>` +
       `<input id="musicVolume" type="range" min="0" max="100" step="1" />`;
     settingsPanel.insertBefore(musicWrap, footer);
     const musicSlider = musicWrap.querySelector("#musicVolume");
     const musicOutput = musicWrap.querySelector("#musicVolumeValue");
-    musicSlider.value = String(Math.round(musicVolume * 100));
-    musicOutput.value = `${Math.round(musicVolume * 100)}%`;
+    musicSlider.value = String(Math.round(music.volume * 100));
+    musicOutput.value = `${Math.round(music.volume * 100)}%`;
     musicSlider.addEventListener("input", () => {
-      musicVolume = Number(musicSlider.value) / 100;
+      music.setVolume(Number(musicSlider.value) / 100);
       musicOutput.value = `${musicSlider.value}%`;
-      if (musicFade) updateMusicFade();
-      else if (activeMusicPlayer) activeMusicPlayer.volume = musicEnabled ? musicVolume : 0;
-      try { localStorage.setItem("turboHeatMusicVolume", String(musicVolume)); } catch { /* ignore */ }
     });
   }
 }
@@ -3788,13 +3597,13 @@ function updateSfx(dt, controls) {
 window.addEventListener("pointerdown", () => {
   if (!document.hidden) windowBlurred = false;
   ensureAudio();
-  unlockMusic();
+  music.unlock(dayNight.worldTime, interiorState?.type);
   resumeAudioForActiveTab();
 }, { passive: true });
-window.addEventListener("keydown", () => {
+window.addEventListener("keydown", event => {
   if (!document.hidden) windowBlurred = false;
   ensureAudio();
-  unlockMusic();
+  if (!event.repeat) music.unlock(dayNight.worldTime, interiorState?.type);
   resumeAudioForActiveTab();
 });
 
@@ -3824,7 +3633,7 @@ window.addEventListener("pageshow", () => {
   windowBlurred = !document.hasFocus();
   syncAudioWithTabState();
 });
-musicToggle.addEventListener("click", () => setMusicEnabled(!musicEnabled));
+musicToggle?.addEventListener("click", () => music.setEnabled(!music.enabled, dayNight.worldTime, interiorState?.type));
 // All menus and buttons click: capture phase, so handlers that stop
 // propagation cannot silence them, and non-button controls (tabs, links,
 // toggles, tappable cards, sliders, selects) are covered too. Gameplay
@@ -5624,8 +5433,7 @@ function tick(now) {
     }
     renderer.hemiLight.intensity = roomAtmos.hemiIntensity;
   }
-  updateMusicTrack(timeState.worldTime);
-  updateMusicFade();
+  music.update(timeState.worldTime, interiorState?.type, now);
   worldVehicles.updateCloseups(dt, player, activeVehicle,
     renderer.mode === "overview" || !graphicsQuality.profile.stockCloseups);
   harborAfterDark?.update(dt,timeState.worldTime,renderer.target);

@@ -173,3 +173,24 @@ a transform rather than changing layout width every frame.
 - `minimap-hud.js` removes another ~160 lines from game main. Six focused
   draw-free tests / 53 asserts cover projection, clipping, visible/hidden
   states and resource failure; no visuals/FPS were claimed.
+
+### Media streaming and music state
+
+- **AUDIO-01 fixed:** versioned M4A assets have the correct `audio/mp4` type,
+  advertise and honor a bounded single byte range, and do not treat a weak
+  or stale conditional range as an exact match. Bun already handled simple
+  ranges on some file responses; this makes the headers/fallback intentional.
+  Verified actual 3.16 MB local asset `HEAD`, 2-byte prefix, suffix, 416,
+  conditional 304 and stale full-response fallback. No live playback tested.
+- **AUDIO-02 fixed:** ordinary crossfade starts only after the next audio's
+  play promise resolves; rejected and timed-out buffering do not fade out
+  the current song. Superseded attempts cannot commit the wrong song.
+  Respect hidden/unfocused pause, gesture retries, remembered volume,
+  exclusive Rusty Anchor transitions, and display one label write per track.
+- **NET-03 fixed:** unavailable, disabled and unknown map admission results
+  go to the lobby instead of repeating a failed attempt. A local playtest
+  map error remains visible without generating additional retries.
+- `music-controller.js` removes another ~190 lines of media state from
+  main; one-shot WebAudio/SFX remains unchanged. 17 focused tests / 152
+  assertions and a 485-module browser-target build passed. Subjective
+  crossfade timing/device playback still warrants a normal manual check.
