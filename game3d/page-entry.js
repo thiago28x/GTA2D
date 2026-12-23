@@ -4,7 +4,8 @@ import { mountLandscapeGame } from "./mobile-orientation.js";
 // The outer touch document is only a viewport shell. It must not load the
 // renderer, map, phone, or auth graph before its actual game iframe exists.
 export async function bootGamePage({
-  mount = mountLandscapeGame,
+  // The Studio already provides its own fixed same-origin game iframe.
+  mount = () => !globalThis.__GAME_CONFIG__?.missionStudio && mountLandscapeGame(),
   load = loadBootstrap,
   onError = showBootError,
 } = {}) {

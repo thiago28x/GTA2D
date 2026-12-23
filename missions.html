@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turbo Vice | Mission Studio</title>
+  <link rel="stylesheet" href="/mission-studio.css">
+  <script type="module" src="/mission-studio.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">TURBO VICE <span> / </span> <span>Developer tools</span></div>
+      <h1>Mission Studio</h1>
+    </div>
+    <span class="badge">LOCAL SANDBOX</span>
+  </header>
+  <section id="launch" class="card splash" hidden>
+    <h2>Start the sandbox</h2>
+    <p>From the GTA2D checkout, run this command:</p>
+    <pre> bun run playtest:missions </pre>
+    <a id="launchLink" href="http://127.0.0.1:5194/missions.html">Open Mission Studio on port 5194</a>
+    <p>The sandbox runs separately from the normal game and does not use your saves.</p>
+  </section>
+  <main id="studio" hidden>
+    <section class="card timeline" aria-label="Mission timeline">
+      <div class="pickrow">
+        <label class="mission-pick"><span>Mission</span><select id="mission"></select></label>
+        <div class="transport" aria-label="Checkpoint controls">
+          <button id="prev" type="button" aria-label="Previous checkpoint">←</button>
+          <button id="retry" type="button">Retry checkpoint</button>
+          <button id="next" type="button" aria-label="Next checkpoint">→</button>
+        </div>
+      </div>
+      <label class="scrub"><span>Checkpoint</span><input id="timeline" type="range" min="0" max="0" value="0"></label>
+      <div id="beats" class="beats"></div>
+      <div id="branches" class="branches"></div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+    <div class="workspace">
+      <section class="viewport" aria-label="Game viewport">
+        <iframe id="missionStudioGame" title="Playable mission sandbox" allow="fullscreen"></iframe>
+        <div id="loading" class="loading"><span>Connecting to the game…</span></div>
+      </section>
+      <aside aria-label="Scenario and live inspector">
+        <section class="card tools">
+          <h2>Scenario</h2>
+          <form id="scenario">
+            <label><span>Time</span><select id="time"><option value="">Game clock</option><option value="6">06:00</option><option value="12">12:00</option><option value="18">18:00</option><option value="22">22:00</option></select></label>
+            <label><span>Sky</span><select id="sky"><option value="default">Game sky</option><option value="clear">Clear</option><option value="hazy">Hazy</option></select></label>
+            <label><span>Health</span><input id="hp" type="number" min="1" max="100" value="100" required></label>
+            <label><span>Cash</span><input id="cash" type="number" min="0" max="999999" value="500" required></label>
+            <label><span>Wanted stars</span><input id="wanted" type="number" min="0" max="5" value="0" required></label>
+            <label><span>Graphics</span><select id="graphics"><option value="fast">Fast</option><option value="full">Full</option></select></label>
+            <button id="apply" type="submit">Apply scenario</button>
+          </form>
+        </section>
+        <section class="card tools">
+          <h2>Edge cases</h2>
+          <div class="actions">
+            <button id="wreck" type="button">Wreck vehicle</button>
+            <button id="lose" type="button">Lose ride or escort</button>
+            <button id="expire" type="button">Run timer out</button>
+            <button id="abandon" type="button">Abandon attempt</button>
+          </div>
+        </section>
+        <section class="card tools">
+          <h2>Live inspector</h2>
+          <dl id="inspect"></dl>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <noscript>Mission Studio requires JavaScript.</noscript>
+</body>
+</html>

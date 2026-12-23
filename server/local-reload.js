@@ -5,14 +5,15 @@ const clientRoots = ["assets", "buildings3d", "cars3d", "css", "game3d", "js", "
 const clientRootFiles = new Set([
   "landing.html", "landing-i18n.js", "lobby.html", "lobby.js",
   "setup.html", "setup.js", "admin.html", "admin.js", "game.html", "map-editor.html", "attribution.js",
+  "missions.html", "mission-studio.js", "mission-studio.css", "mission-studio-copy.js",
 ]);
 
 function reloadScript(page) {
   return `<script>
   (() => {
-    if (window.frameElement?.id === "landscapeGame") return;
+    if (["landscapeGame", "missionStudioGame"].includes(window.frameElement?.id)) return;
     const page = ${JSON.stringify(page)};
-    const protectedPage = page === "/game.html" || page === "/map-editor.html" || page === "/cars.html";
+    const protectedPage = ["/game.html", "/map-editor.html", "/cars.html", "/missions.html"].includes(page);
     const events = new EventSource("/__reload");
     let connected = false;
     function offerReload(message) {
@@ -37,9 +38,10 @@ function reloadScript(page) {
       const regionId = new URLSearchParams(location.search).get("regionId") || "vice-key-1";
       const applies = files.some((file) => {
         if (file.startsWith("data/island-maps/")) {
-          return page === "/map-editor.html" || (page === "/game.html" && file === "data/island-maps/" + regionId + ".json");
+          return page === "/map-editor.html" || (["/game.html", "/missions.html"].includes(page) && file === "data/island-maps/" + regionId + ".json");
         }
-        if (file.endsWith(".html")) return "/" + file === page;
+        if (file.startsWith("mission-studio")) return page === "/missions.html";
+        if (file.endsWith(".html")) return "/" + file === page || (page === "/missions.html" && file === "game.html");
         if (file === "lobby.js" || file === "setup.js" || file === "admin.js") return "/" + file.replace(/\\.js$/, ".html") === page;
         if (file === "landing-i18n.js") return page === "/landing.html";
         if (file === "attribution.js" || file.startsWith("assets/") || file.startsWith("css/")) return true;

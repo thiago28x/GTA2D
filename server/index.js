@@ -15,6 +15,7 @@ import { martaLocations } from "../shared/marta-locations.js";
 import { travisOpeningLocations, withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { viceKeyLocations } from "../shared/vice-key-locations.js";
 import { createStoryWorkshop } from "./services/story-workshop.js";
+import { missionStudioCatalog, missionStudioControl, missionStudioState } from "./services/mission-studio.js";
 import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
 import { createVersionRoute } from "./http/version-route.js";
@@ -130,6 +131,12 @@ const SOCKET_STATE = {
 export async function createGameServer(overrides = {}) {
   const config = { ...loadConfig(), ...overrides };
   const localDev = overrides.localDev;
+  const missionStudio = localDev?.missionStudio === true;
+  if (missionStudio && (!localDev.storyWorkshopPath || !localDev.docksidePlaytest || !localDev.wakeUpBroke ||
+      !config.devMode || config.host !== "127.0.0.1" || config.trustProxy || config.databaseUrl ||
+      (overrides.store && overrides.store.mode !== "memory"))) {
+    throw new Error("Mission Studio requires the direct local memory-only story launcher.");
+  }
   const activeVersion = overrides.serverVersion || serverVersion;
   const productionRelease = !localDev && !config.devMode && /^v[1-9][0-9]*$/.test(activeVersion.release || "")
     ? activeVersion.release : null;
@@ -266,10 +273,11 @@ export async function createGameServer(overrides = {}) {
       const travisOpening = wakeLayout ? travisOpeningLocations(map, wakeLayout) : null;
       const storyLayout = {
         ...layout,
-        initialParkedVehicles: liveViceKeyStory ? layout.initialParkedVehicles : wakeUpBroke ? [] : [locations.car],
+        initialParkedVehicles: liveViceKeyStory || missionStudio ? layout.initialParkedVehicles : wakeUpBroke ? [] : [locations.car],
         docksidePlaytest: {
           ...locations, wakeUpBroke: wakeLayout, travisOpening,
           ...(liveViceKeyStory ? { live: true } : {}),
+          ...(missionStudio ? { studio: true } : {}),
           ...(storyWorkshop || liveViceKeyStory ? { workshop: storyWorkshop ?? liveStory, workshopAnchors: {
             ...martaLocations(map, { allowUnplaced: true }),
             ...viceKeyLocations(map),
@@ -723,7 +731,7 @@ export async function createGameServer(overrides = {}) {
     root: ROOT, config, activeVersion, productionRelease, gameAssetRoot, localDev,
     storyWorkshop, reviewMap, liveViceKeyStory, docksidePlaytest, wakeUpBroke,
     getStoryError: () => editorStoryError, storyArrivalRegion: STORY_ARRIVAL_REGION,
-    isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles,
+    isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles, missionStudio, allowLocalPlaytestControls,
   }) : null;
 
   const server = Bun.serve({
@@ -733,6 +741,41 @@ export async function createGameServer(overrides = {}) {
       const url = new URL(req.url);
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+      if (url.pathname.startsWith("/__mission-studio/")) {
+        if (!missionStudio || !isDirectLocalRequest(req, srv) ||
+            !["localhost", "127.0.0.1"].includes(url.hostname)) return new Response("Not Found", { status: 404 });
+        const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+        if (!room.docksidePlaytest) return json({ code: "world_unavailable" }, 503);
+        if (url.pathname === "/__mission-studio/catalog" && req.method === "GET") return json(missionStudioCatalog(room));
+        const state = url.pathname === "/__mission-studio/state" && req.method === "GET";
+        const control = url.pathname === "/__mission-studio/control" && req.method === "POST";
+        if (!state && !control) return json({ code: "bad_request" }, 404);
+        const token = bearer(req);
+        const user = token ? await auth.authenticate(token) : null;
+        if (!isStoryProfile(user)) return json({ code: "not_ready" }, 401);
+        const joined = missionRoom(user.id);
+        const player = joined.players.get(user.id);
+        if (!player || !joined.docksidePlaytest?.studio || !sockets.has(user.id)) return json({ code: "not_ready" }, 409);
+        if (state) return json(missionStudioState(joined, player));
+        if (req.headers.get("content-type")?.split(";")[0] !== "application/json") return json({ code: "bad_request" }, 415);
+        if (Number(req.headers.get("content-length")) > 8192) return json({ code: "bad_request" }, 413);
+        let command;
+        try {
+          const raw = await req.text();
+          if (raw.length > 8192) return json({ code: "bad_request" }, 413);
+          command = JSON.parse(raw);
+        } catch { return json({ code: "bad_request" }, 400); }
+        const result = missionStudioControl(joined, player, command);
+        return json(result.ok ? { ...result, state: missionStudioState(joined, player) } : result, result.ok ? 200 : 409);
+      }
+
+      // This launcher can play the real map but must never author source files
+      // or start a paid provider flow.
+      if (missionStudio && (/^\/(?:__save-|__story-workshop|api\/(?:waifus|shop)(?:\/|$)|admin(?:\/|$))/.test(url.pathname) ||
+          url.pathname === MODEL_SCALE_ROUTE || isVehicleAuthoringRequest(req,url.pathname))) {
+        return new Response("Not Found", { status: 404 });
+      }
 
       if (url.pathname === "/__story-workshop") {
         if (!storyWorkshop || !config.devMode || config.trustProxy || !isDirectMapEditorRequest(req,srv.requestIP(req)?.address)) return new Response("Not Found", { status: 404 });

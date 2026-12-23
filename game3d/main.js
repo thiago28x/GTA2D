@@ -167,6 +167,7 @@ const minimapCanvas = document.getElementById("minimap");
 
 const gameConfig = window.__GAME_CONFIG__ || { version: "0.1.0", devMode: false };
 const isLocalhost = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
+const inMissionStudio = isLocalhost && gameConfig.missionStudio === true;
 const isDevShortcutEnabled = isLocalhost && (window.__GAME_CONFIG__ ? Boolean(gameConfig.devMode) : true);
 // Suppress the browser menu over the live HUD without changing RMB gameplay input.
 if (!isLocalhost && !gameConfig.devMode && !gameConfig.localDev) {
@@ -301,7 +302,7 @@ function markSpawnSettled(source = "offline") {
 // Initialize 3D Pixel-Art Game Renderer
 setLoadProgress(30, "Starting renderer...");
 await nextFrame();
-const renderSettings = createRenderSettings({ document, isTouchDevice, deviceMemory: navigator.deviceMemory, translate: t });
+const renderSettings = createRenderSettings({ document, isTouchDevice, deviceMemory: navigator.deviceMemory, translate: t, missionStudio: inMissionStudio });
 const { drawDistance, graphicsQuality, initialProfile, pixelScale } = renderSettings;
 const renderer = new PixelGameRenderer(canvas, initialProfile, pixelScale);
 performance.mark("tv:renderer-ready");
@@ -1329,6 +1330,7 @@ const namedNpcTags = new Map();
 let lastIntroAck = -Infinity;
 const wakeIntro = wakeLayout ? createWakeIntro({
   renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, playerGroup: player.group, profileId: authUser?.id,
+  replayable: inMissionStudio,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
   impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
   clearInput: clearGameplayInput,
@@ -1629,7 +1631,16 @@ storyCrossing?.addEventListener("click", () => {
 function applyMissionState(state, notify = false) {
   state = localizeViceKeyMissionState(state);
   if (state?.playtestJump && state.playtestJump !== missionState?.playtestJump) {
-    wakeIntro?.cancel();
+    if (inMissionStudio && state.run?.missionId === WAKE_UP_BROKE) {
+      wakeIntro?.reset();
+      lastIntroAck = -Infinity;
+    } else wakeIntro?.cancel();
+    if (inMissionStudio) {
+      clearGameplayInput();
+      pendingVehicleActionUntil = 0;
+      expectedVehicleMode = null;
+      hideCapture();
+    }
     if (npcUi.storyOpen) npcUi.hideDialogue();
     docksidePhone?.resetPlaytest();
     missionMarker.update(null);
@@ -5544,6 +5555,17 @@ if (urlParams.get("offline") === "1") {
   }
 } else {
   net.connect();
+}
+if (inMissionStudio && window.frameElement?.id === "missionStudioGame") {
+  const { connectMissionStudioView } = await import("./mission-studio-view.js");
+  let fast = true;
+  connectMissionStudioView(({ time, sky, fast: nextFast }) => {
+    dayNight.setManualOverride(time === null ? null : time / 24);
+    dayNight.previewSky = sky;
+    if (fast === nextFast) return;
+    fast = nextFast;
+    renderControls.setMissionStudioFast(fast);
+  });
 }
 armSpawnWatchdog();
 requestAnimationFrame(tick);

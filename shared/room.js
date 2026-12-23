@@ -251,6 +251,7 @@ export class GameRoom {
    * Epoch-anchored world time in [0, 1). Survives restarts with zero timer drift.
    */
   getWorldTime(nowMs = Date.now()) {
+    if (this.docksidePlaytest?.studio && Number.isFinite(this.studioTime)) return this.studioTime;
     const sec = nowMs / 1000 + this.worldClockOffsetSec;
     const mod = ((sec % this.dayCycleSeconds) + this.dayCycleSeconds) % this.dayCycleSeconds;
     return mod / this.dayCycleSeconds;

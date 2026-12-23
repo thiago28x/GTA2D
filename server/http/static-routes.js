@@ -1,7 +1,7 @@
 import { extname, resolve, sep } from "node:path";
 import { serveStaticAsset } from "../static-cache.js";
 import { serveGameBundle, useGameBundle } from "../game-bundle.js";
-import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, ADMIN_ENTRY_FILES, VERSIONED_ROOT_ASSETS, PUBLIC_RELEASE_ENTRY_ASSETS, isAllowedStaticPath } from "./static-policy.js";
+import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, MISSION_STUDIO_FILES, ADMIN_ENTRY_FILES, VERSIONED_ROOT_ASSETS, PUBLIC_RELEASE_ENTRY_ASSETS, isAllowedStaticPath } from "./static-policy.js";
 
 function acceptLanguage(req) {
   const parts = (req.headers.get("accept-language") || "").split(",").map(part => {
@@ -17,7 +17,7 @@ function acceptLanguage(req) {
 export function createStaticRoutes({
   root, config, activeVersion, productionRelease, gameAssetRoot, localDev,
   storyWorkshop, reviewMap, liveViceKeyStory, docksidePlaytest, wakeUpBroke,
-  getStoryError, storyArrivalRegion, isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles = new Map(),
+  getStoryError, storyArrivalRegion, isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles = new Map(), missionStudio = false, allowLocalPlaytestControls = false,
 }) {
   return async function serve(req, url, srv) {
     let relPath;
@@ -90,8 +90,10 @@ export function createStaticRoutes({
       (req.method === "GET" || req.method === "HEAD");
     const localMissionDashboard = storyWorkshop && MISSION_DASHBOARD_FILES.has(relPath)
       && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
+    const localMissionStudio = MISSION_STUDIO_FILES.has(relPath) && allowLocalPlaytestControls
+      && isDirectLocalRequest(req, srv) && (req.method === "GET" || req.method === "HEAD");
     const holidayReview = (config.devMode || localDev) && relPath === "/holiday2026.html" && ["GET","HEAD"].includes(req.method);
-    if (!holidayReview && !localAutoShop && !localMissionDashboard && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
+    if (!holidayReview && !localAutoShop && !localMissionDashboard && !localMissionStudio && !isAllowedStaticPath(relPath) && !(localDev && relPath === "/map-editor.html")) {
       return new Response("Forbidden", { status: 403 });
     }
     const filePath = resolve(selectedRoot, "." + relPath);
@@ -140,9 +142,10 @@ export function createStaticRoutes({
         ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
         ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
         ...(reviewMap && !liveViceKeyStory ? { readOnlyMap: true } : {}),
+        ...(missionStudio && isDirectLocalRequest(req, srv) ? { missionStudio: true } : {}),
         ...(liveViceKeyStory && !getStoryError() ? { liveViceKeyStory: true, storyArrivalRegion: storyArrivalRegion } : {}),
         ...(storyWorkshop && isDirectLocalRequest(req, srv)
-          ? { storyWorkshop: true, storyArrivalRegion: storyArrivalRegion, wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
+          ? { storyWorkshop: true, ...(missionStudio ? {} : { storyArrivalRegion }), wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),
         ...(docksidePlaytest && !getStoryError() && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
       };
       const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");

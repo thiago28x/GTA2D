@@ -35,19 +35,19 @@ export function normalizeCameraSettings(raw) {
 /** Persisted renderer preferences plus the game settings controls. The live
  * frame loop reads profiles and updates visibility through this controller. */
 export function createRenderSettings({
-  document, isTouchDevice, deviceMemory, storage = browserStorage(), translate = text => text,
+  document, isTouchDevice, deviceMemory, storage = browserStorage(), translate = text => text, missionStudio = false,
 }) {
   const byId = id => document.getElementById(id);
   const read = key => { try { return storage?.getItem(key) ?? null; } catch { return null; } };
-  const write = (key, value) => { try { storage?.setItem(key, value); } catch { /* keep session changes */ } };
+  const write = (key, value) => { if (missionStudio) return; try { storage?.setItem(key, value); } catch { /* keep session changes */ } };
   const suggested = recommendedGraphics(isTouchDevice, deviceMemory);
   const conservative = suggested.id === "performance";
   const graphicsDefaults = { limit: suggested.id, auto: true, target: conservative ? 30 : 60 };
-  const saved = loadGraphicsSettings(storage, graphicsDefaults);
+  const saved = missionStudio ? { limit: "low", auto: false, target: 60 } : loadGraphicsSettings(storage, graphicsDefaults);
   const graphicsQuality = new GraphicsQualityManager(saved.limit, saved.auto, saved.target);
-  let shadowMode = normalizeShadowMode(read(SHADOW_MODE_SETTINGS_KEY));
-  const pixelScale = loadPixelScale(storage);
-  const drawDistance = new DrawDistanceManager(read(DRAW_DISTANCE_KEY) ?? (conservative ? 1 : 2), { staticWindowMeters: 8 });
+  let shadowMode = missionStudio ? "auto" : normalizeShadowMode(read(SHADOW_MODE_SETTINGS_KEY));
+  const pixelScale = missionStudio ? 3 : loadPixelScale(storage);
+  const drawDistance = new DrawDistanceManager(missionStudio ? 0 : (read(DRAW_DISTANCE_KEY) ?? (conservative ? 1 : 2)), { staticWindowMeters: 8 });
 
   function bindRenderer(renderer, { setAnimatedPools, makeContactShadows, hdCarsEnabled, setHdCarsEnabled }) {
     let contacts;
@@ -92,7 +92,7 @@ export function createRenderSettings({
 
     drawDistanceInput.value = String(drawDistance.limit.id);
     // The persisted ceiling remains user-owned; automatic changes are session-only.
-    autoDrawDistance.checked = read(AUTO_DISTANCE_KEY) !== "false";
+    autoDrawDistance.checked = !missionStudio && read(AUTO_DISTANCE_KEY) !== "false";
     function applyDrawDistance(preset) {
       renderer.setDrawDistance(preset);
       const { limit } = drawDistance;
@@ -148,7 +148,8 @@ export function createRenderSettings({
     applyGraphicsQuality();
     if (hdToggle) {
       hdToggle.checked = hdCarsEnabled();
-      hdToggle.addEventListener("change", () => setHdCarsEnabled(hdToggle.checked));
+      if (missionStudio) hdToggle.disabled = true;
+      else hdToggle.addEventListener("change", () => setHdCarsEnabled(hdToggle.checked));
     }
     shadowInput.addEventListener("change", () => {
       shadowMode = normalizeShadowMode(shadowInput.value);
@@ -173,6 +174,20 @@ export function createRenderSettings({
 
     return {
       applyDrawDistance, applyGraphicsQuality,
+      setMissionStudioFast(fast) {
+        if (!missionStudio) return;
+        graphicsQuality.setSettings(fast ? "low" : "balanced", false, 60);
+        graphicsInput.value = graphicsQuality.limit.id;
+        autoGraphics.checked = false;
+        frameTarget.value = String(graphicsQuality.target);
+        autoDrawDistance.checked = false;
+        updateTargetAvailability();
+        applyGraphicsQuality();
+        renderer.setPixelScale(fast ? 3 : 2);
+        showPixelScale(fast ? 3 : 2);
+        drawDistanceInput.value = fast ? "0" : "2";
+        applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value));
+      },
       sample({ fps, elapsedMs, longFrameRatio, playing }) {
         // Draw-distance thresholds were calibrated around a 60 FPS budget.
         const distanceFps = fps * (60 / graphicsQuality.target);

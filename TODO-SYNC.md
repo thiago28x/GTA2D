@@ -26,3 +26,5 @@ As of 2026-12-23 · Vice Key (Map 1)
 ## In progress / claims
 
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
+
+- Mission Studio: local-only timeline/checkpoint sandbox. Run `bun run playtest:missions`; `docs/mission-studio.md`. Integrated with the performance changes, never a production endpoint.

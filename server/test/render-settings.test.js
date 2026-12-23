@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createRenderSettings, normalizeCameraSettings } from "../../game3d/render-settings.js";
 import { GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY } from "../../game3d/graphics-quality.js";
 
-function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMemory = 16 } = {}) {
+function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMemory = 16, missionStudio = false } = {}) {
   const controls = new Map(), values = new Map(Object.entries(saved)), calls = [];
   const storage = {
     getItem(key) { if (blocked) throw Error("blocked"); return values.get(key); },
@@ -31,7 +31,7 @@ function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMem
   };
   let locale = "EN";
   const settings = createRenderSettings({ document: { getElementById: at },
-    storage, isTouchDevice, deviceMemory, translate: text => locale + ":" + text });
+    storage, isTouchDevice, deviceMemory, missionStudio, translate: text => locale + ":" + text });
   const bound = settings.bindRenderer(renderer, {
     setAnimatedPools: active => calls.push(["pool", active]),
     makeContactShadows: scene => {
@@ -118,4 +118,26 @@ test("automatic rendering never persists a degraded limit or trains from menu fr
   f.change("autoGraphicsQuality", "checked", false);
   expect(f.at("graphicsFrameTarget").disabled).toBe(true);
   expect(f.settings.drawDistance.preset.id).toBe(4);
+});
+
+
+test("Mission Studio Fast and Full never persist or change the real game's graphics settings", () => {
+  const saved = { [PIXEL_SCALE_SETTINGS_KEY]:"1", [SHADOW_MODE_SETTINGS_KEY]:"sun",
+    [GRAPHICS_SETTINGS_KEY]:'{"limit":"high","auto":true,"target":30}',
+    viceKeyDrawDistanceV1:"3", viceKeyAutoDrawDistanceV1:"true" };
+  const f=fixture({saved,missionStudio:true});
+  expect(f.settings.graphicsQuality.limit.id).toBe("low");
+  expect(f.settings.graphicsQuality.auto).toBe(false);
+  expect(f.settings.drawDistance.limit.id).toBe(0);
+  expect(f.at("pixelScaleValue").value).toBe("3 px");
+  f.bound.setMissionStudioFast(false);
+  expect(f.settings.graphicsQuality.limit.id).toBe("balanced");
+  expect(f.settings.drawDistance.limit.id).toBe(2);
+  expect(f.at("pixelScaleValue").value).toBe("2 px");
+  f.bound.setMissionStudioFast(true);
+  expect(f.settings.graphicsQuality.limit.id).toBe("low");
+  expect(f.settings.drawDistance.limit.id).toBe(0);
+  expect(f.at("pixelScaleValue").value).toBe("3 px");
+  f.change("pixelScale","value","2","input");
+  expect(Object.fromEntries(f.values)).toEqual(saved);
 });
