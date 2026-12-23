@@ -105,3 +105,18 @@ test("optional per-pass observations use real cumulative renderer deltas and nev
  const report=c.report();report.lastActiveDraw.info.calls=999;report.configurations[0].systems.shadows=true;
  expect(c.report().lastActiveDraw.info.calls).toBe(2);expect(c.report().configurations[0].systems.shadows).toBe(false);
 });
+
+test("continuous callback stalls remain measured, while on-demand idle breaks and overlay inactivity resets the anchor",()=>{
+ const c=new EditorPerformanceDiagnostics();
+ frame(c,100,100,{continuous:true});
+ expect(c.idle("idle",400)).toBe(false); // still waiting for the requested continuous frame
+ frame(c,600,600,{continuous:true});
+ expect(c.report().rafIntervalMs.max).toBe(500);
+ frame(c,616,616,{draw:false,continuous:false});
+ expect(c.idle("idle",1000)).toBe(true); // long on-demand gap, no scene draw required
+ frame(c,5000,5000,{draw:false});
+ expect(c.report().rafIntervalMs.max).toBe(500);
+ expect(c.report().status).toBe("active");
+ expect(c.idle("hidden",5010)).toBe(true);
+ expect(c.report().status).toBe("hidden");
+});

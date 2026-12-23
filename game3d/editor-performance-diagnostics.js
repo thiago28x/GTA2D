@@ -46,16 +46,18 @@ export class EditorPerformanceDiagnostics {
   reset(){
     this.mode="rolling";this.samples=[];this.notes=Object.create(null);this.status="idle";
     this.truncated=false;this.current=null;this.previous=null;this.previousDraw=null;
-    this.lastDraw=null;this.lastActiveDraw=null;this.lastState=null;this.lastCallbackEnd=null;
+    this.lastDraw=null;this.lastActiveDraw=null;this.lastState=null;this.lastCallbackEnd=null;this.lastContinuous=false;
   }
   startCapture(){this.reset();this.mode="capture";}
-  stopCapture(){this.mode="frozen";this.status="frozen";this.previous=this.previousDraw=null;}
+  stopCapture(){this.mode="frozen";this.status="frozen";this.previous=this.previousDraw=null;this.lastContinuous=false;}
   idle(reason="idle",timestamp){
     // The built-in meter's timer only observes scene draws. Don't call an
     // active recent 2D brush callback idle just because it submitted no GL draw.
-    if(reason==="idle"&&finite(timestamp)&&finite(this.lastCallbackEnd)&&timestamp-this.lastCallbackEnd<240&&this.lastState?.active)return;
-    this.previous=this.previousDraw=null;
+    if(reason==="idle"&&this.lastState?.active&&(this.lastContinuous||
+      finite(timestamp)&&finite(this.lastCallbackEnd)&&timestamp-this.lastCallbackEnd<240))return false;
+    this.previous=this.previousDraw=null;this.lastContinuous=false;
     if(this.mode!=="frozen")this.status=reason;
+    return true;
   }
   beginFrame(raf,start){
     if(this.mode==="frozen"){this.current=null;return;}
@@ -102,7 +104,7 @@ export class EditorPerformanceDiagnostics {
       afterMs:rendered?duration(end,frame.drawEnd):null,
       rafIntervalMs:null,drawIntervalMs:null,info:rendered?frame.info:null,passes:rendered?frame.passes:[],
     };
-    this.lastState=state;this.lastCallbackEnd=end;
+    this.lastState=state;this.lastCallbackEnd=end;this.lastContinuous=Boolean(continuous);
     if(rendered)this.lastDraw={info:row.info,totalMs,drawMs:row.drawMs,passes:row.passes};
     if(!state.active||!finite(frame.raf)||totalMs===null){
       this.previous=this.previousDraw=null;this.status="idle";return;
@@ -225,7 +227,7 @@ export function createEditorPerformanceDiagnostics({enabled=editorDiagnosticsEna
   const button=label=>{const el=doc.createElement("button");el.type="button";el.textContent=tr(label,language);el.style.cssText="font:inherit;cursor:pointer;padding:4px 6px";controls.append(el);return el;};
   const capture=button("Start capture"),reset=button("Reset"),copy=button("Copy JSON");
   panel.append(title,controls,pre);(mount??doc.body).append(panel);
-  let lastPaint=-Infinity,showingJson=false;
+  let lastPaint=-Infinity,showingJson=false,idleTimer=null;
   function paint(force=false){
     const t=now();if(!force&&t-lastPaint<300)return;
     lastPaint=t;
@@ -233,15 +235,33 @@ export function createEditorPerformanceDiagnostics({enabled=editorDiagnosticsEna
     capture.textContent=tr(collector.mode==="capture"?"Stop capture":"Start capture",language);
     if(!showingJson)copy.textContent=tr("Copy JSON",language);
   }
-  capture.onclick=()=>{showingJson=false;if(collector.mode==="capture")collector.stopCapture();else collector.startCapture();paint(true);};
-  reset.onclick=()=>{showingJson=false;collector.reset();paint(true);};
+  function stopIdleCheck(){
+    if(idleTimer!==null){clearTimeout(idleTimer);idleTimer=null;}
+  }
+  // Overlay-only paint can have active callbacks without a scene draw, so
+  // the existing draw-idle meter need not rearm. One enabled-only delayed
+  // check follows the actual callback instead. Continuously scheduled
+  // frames keep their long stalls in the interval sample.
+  function armIdleCheck(){
+    if(collector.mode==="frozen"||collector.lastContinuous||!collector.lastState?.active||collector.status!=="active"){
+      stopIdleCheck();return;
+    }
+    if(idleTimer!==null)return;
+    idleTimer=setTimeout(()=>{
+      idleTimer=null;
+      if(collector.idle("idle",now()))paint(true);
+      else armIdleCheck();
+    },Math.max(1,250-(now()-collector.lastCallbackEnd)));
+  }
+  capture.onclick=()=>{showingJson=false;stopIdleCheck();if(collector.mode==="capture")collector.stopCapture();else collector.startCapture();paint(true);};
+  reset.onclick=()=>{showingJson=false;stopIdleCheck();collector.reset();paint(true);};
   copy.onclick=async()=>{
     const json=JSON.stringify(collector.report(),null,2);
     try{
       if(!globalThis.navigator?.clipboard?.writeText)throw Error("clipboard unavailable");
       await globalThis.navigator.clipboard.writeText(json);copy.textContent=tr("Copied",language);
     }catch{
-      collector.stopCapture();showingJson=true;pre.textContent=json;copy.textContent=tr("Select and copy JSON",language);
+      collector.stopCapture();stopIdleCheck();showingJson=true;pre.textContent=json;copy.textContent=tr("Select and copy JSON",language);
       const selection=doc.getSelection?.(),range=doc.createRange?.();
       if(selection&&range){range.selectNodeContents(pre);selection.removeAllRanges();selection.addRange(range);}
     }
@@ -252,15 +272,15 @@ export function createEditorPerformanceDiagnostics({enabled=editorDiagnosticsEna
       if(collector.mode==="frozen")return step();
       collector.beginFrame(raf,now());let result,failed=true;
       try{result=step();failed=false;return result;}
-      finally{collector.endFrame(now(),{continuous:result?.continuous,failed});paint();}
+      finally{collector.endFrame(now(),{continuous:result?.continuous,failed});paint();armIdleCheck();}
     },
     state:value=>collector.state(value),
     beginDraw:start=>collector.beginDraw(start),
     pass:(name,info)=>collector.pass(name,info),
     endDraw:(end,info)=>collector.endDraw(end,info),
     note:(label,count)=>collector.note(label,count),
-    idle:(reason="idle")=>{collector.idle(reason,now());paint(true);},
+    idle:(reason="idle")=>{if(collector.idle(reason,now()))stopIdleCheck();else armIdleCheck();paint(true);},
     report:()=>collector.report(),
-    dispose:()=>panel.remove(),
+    dispose:()=>{stopIdleCheck();panel.remove();},
   };
 }

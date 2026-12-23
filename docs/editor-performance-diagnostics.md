@@ -56,3 +56,8 @@ unlimited data. No browser tests are needed to use this diagnostic tool;
 the user manually checks the game/editor.
 
 Remove `editorPerf=1` and reload to disable the panel entirely.
+
+The optional panel's on-demand idle check also follows overlay-only brush
+callbacks, even when no scene draw occurs. A continuous requested callback
+that stalls remains a measured long interval; only actual inactive/on-demand
+gaps or hidden/loading boundaries reset continuity.
