@@ -4,21 +4,25 @@ import {loadRegionMap} from "../server/world/map-loader.js";
 import {GameRoom} from "../shared/room.js";
 import {buildIslandStaticLayout} from "../shared/island-layout.js";
 import {registerStaticColliders} from "../shared/static-collider-index.js";
+import {registerStaticCoastline} from "../shared/coastline-index.js";
 import {getRandomRoadsideSpawn,registerStaticPierCollisionMap} from "../shared/island-math.js";
 import {PLAYER_MODE,VEHICLE_STATE} from "../shared/protocol.js";
 import {createHash} from "node:crypto";
 const originalNow=Date.now,originalRandom=Math.random;
 const percentile=(a,p)=>a.sort((x,y)=>x-y)[Math.floor((a.length-1)*p)];
-async function run(id,registered){
+async function run(id,registered,coastline=false,npcTraffic=false){
  let random=12345,clock=1700000000000;Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/2**32);
  Date.now=()=>clock;
  const map=structuredClone(loadRegionMap(id,{strict:true}));
  const store=createStore({databaseUrl:""});await store.init();
+ if(coastline)registerStaticCoastline(map.terrain);
  if(registered)registerStaticPierCollisionMap(map);
  const layout=buildIslandStaticLayout({map});
  registerStaticColliders(layout.colliders);
  const room=new GameRoom({store,roomId:id,regionId:id,map,colliders:layout.colliders,buildingAnchors:layout.buildingAnchors,
   parkedVehicles:layout.initialParkedVehicles,trafficCount:32,worldClockOffsetSec:600-Date.now()/1000});
+ const update=room.police.people.update.bind(room.police.people);
+ room.police.people.update=(dt,options)=>update(dt,{...options,fixedTrafficPositions:npcTraffic});
  const ids=[],digest=createHash("sha256");
  for(let i=0;i<30;i++){
   const id="fixture-"+i,spawn=getRandomRoadsideSpawn(Math.random,map);
@@ -52,9 +56,11 @@ async function run(id,registered){
 }
 try{
  for(const id of ["vice-key-1","rust-harbor-3"]){
-  const a=await run(id,false),b=await run(id,true);
+  const npcTraffic=process.argv.includes("--npc-traffic");
+  const coast=process.argv.includes("--coastline")||npcTraffic;
+  const a=await run(id,coast,npcTraffic),b=await run(id,true,coast,npcTraffic);
   assert.equal(a.digest,b.digest,id+" state/wire mismatch");
   assert.equal(a.snapshotBytes,b.snapshotBytes,id+" network bytes mismatch");
-  console.log(JSON.stringify({id,baseline:a,registered:b}));
+  console.log(JSON.stringify({id,mode:npcTraffic?"NPC fixed traffic after pier/coastline":coast?"coastline after pier":"pier",baseline:a,registered:b}));
  }
 }finally{Date.now=originalNow;Math.random=originalRandom;}

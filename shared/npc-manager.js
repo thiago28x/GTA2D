@@ -1,3 +1,4 @@
+import { createFixedNpcTrafficCandidates } from "./npc-traffic-candidates.js";
 import { staticColliderCursor } from "./static-collider-index.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { companionForCivilian, companionForSpot, companionVehicleApproach } from "./companions.js";
@@ -1659,7 +1660,7 @@ export class NpcManager {
   /**
    * Main simulation tick.
    */
-  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null, onNpcDodge = null, onNightWorkerLine = null } = {}) {
+  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null, onNpcDodge = null, onNightWorkerLine = null, fixedTrafficPositions = false } = {}) {
     if (!dt || dt <= 0) return;
     const observers = Array.isArray(players) ? players : player ? [player] : [];
 
@@ -1685,6 +1686,8 @@ export class NpcManager {
       }
     }
 
+    const candidates = fixedTrafficPositions && !this.drivableVehicles.length && this.npcs.length >= 64
+      ? createFixedNpcTrafficCandidates(movingVehicles, DODGE_DISTANCE) : null;
     const ctx = this._makeContext(activePlayerVehicleId, trafficVehicles, player, observers, onNightWorkerLine);
 
     for (let i = 0; i < this.npcs.length; i++) {
@@ -1734,16 +1737,18 @@ export class NpcManager {
         npc.hitCooldown = Math.max(0, npc.hitCooldown - dt);
       }
 
+      const nearbyMoving = candidates && !npc.inVehicle ? candidates(npc.x, npc.z) : movingVehicles;
+
       // 1) Check vehicle-to-NPC impact (running over NPCs)
       if (!npc.inVehicle && (!npc.hitCooldown || npc.hitCooldown <= 0)) {
-        if (this._checkVehicleImpact(npc, movingVehicles, onNpcHit)) {
+        if (this._checkVehicleImpact(npc, nearbyMoving, onNpcHit)) {
           continue;
         }
       }
 
       // 2) Check reactive near-miss dodge for on-foot NPCs
       if (!npc.inVehicle && !npc.reaction) {
-        this._checkVehicleDodge(npc, movingVehicles, dt, ctx, onNpcDodge);
+        this._checkVehicleDodge(npc, nearbyMoving, dt, ctx, onNpcDodge);
       } else if (npc.inVehicle || npc.reaction.type !== "dodge") {
         npc.dodgeAttempt = null;
       }
