@@ -5,6 +5,8 @@ import { buildStockShowCar } from "./show-models/coachwork.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { PERFORMANCE_LIMITS, PERFORMANCE_STEP } from "./performance-tuning.js";
 
+import { createStudioSaveQueue } from "./studio-save-queue.js";
+
 const THUMB_WIDTH = 96;
 const THUMB_HEIGHT = 40;
 const KMH_PER_MPS = 3.6;
@@ -113,7 +115,23 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
   let serverSaveState = "idle";
   const pending = new Set();
   const debounceTimers = new Map();
-  const lastPersisted = new Map();
+  const dirtyFields=new Map();
+  let editVersion=0;
+  const writes=createStudioSaveQueue(async payload=>{
+    const response=await fetch("/__save-vehicle-performance",{
+      method:"PUT",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)
+    });
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok||!body.ok||body.id!==payload.id||
+      Object.entries(payload).some(([key,value])=>key!=="id"&&body.values?.[key]!==value))
+      throw Error(body.message||body.error||`HTTP ${response.status}`);
+    return body;
+  });
+  function markDirty(id,field){
+    if(!dirtyFields.has(id))dirtyFields.set(id,new Map());
+    dirtyFields.get(id).set(field,++editVersion);
+  }
 
   function drawNext() {
     frame = undefined;
@@ -174,7 +192,9 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
 
   function showSaveStatus() {
     let message;
-    if (serverSaveState === "error") {
+    if(writes.pending){
+      message="Saving game catalog changes…";
+    }else if (serverSaveState === "error"||writes.failed) {
       message = tuning.saved
         ? "Could not write game catalog. Edits saved in this browser for the test track only."
         : "Could not write game catalog or browser storage. Edits apply for this session only.";
@@ -184,46 +204,33 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
     if (saveStatus.textContent !== message) saveStatus.textContent = message;
   }
 
-  async function persistVehicle(vehicle, { isReset = false } = {}) {
-    const timer = debounceTimers.get(vehicle.id);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      debounceTimers.delete(vehicle.id);
-    }
-    const spec = tuning.spec(vehicle.id);
-    const payload = { id: vehicle.id };
-    if (Number.isFinite(spec?.maxSpeed)) payload.maxSpeed = spec.maxSpeed;
-    if (Number.isFinite(spec?.accel)) payload.accel = spec.accel;
-    if (payload.maxSpeed === undefined && payload.accel === undefined) return;
-
-    const signature = `${payload.maxSpeed}|${payload.accel}`;
-    if (!isReset && lastPersisted.get(vehicle.id) === signature) return;
-    lastPersisted.set(vehicle.id, signature);
-
-    try {
-      const response = await fetch("/__save-vehicle-performance", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body.ok) {
-        throw new Error(body.error || `HTTP ${response.status}`);
-      }
-      serverSaveState = "saved";
+  async function persistVehicle(vehicle,{isReset=false}={}){
+    const timer=debounceTimers.get(vehicle.id);
+    if(timer!==undefined){clearTimeout(timer);debounceTimers.delete(vehicle.id);}
+    const versions=new Map(dirtyFields.get(vehicle.id)??[]);
+    if(!versions.size)return;
+    const spec=tuning.spec(vehicle.id),payload={id:vehicle.id};
+    for(const field of versions.keys())if(Number.isFinite(spec?.[field]))payload[field]=spec[field];
+    if(Object.keys(payload).length===1)return;
+    const pending=writes.enqueue(vehicle.id,payload,null,{force:isReset});
+    showSaveStatus();
+    const result=await pending;
+    if(result.superseded)return;
+    if(result.ok){
+      const current=dirtyFields.get(vehicle.id);
+      for(const [field,version] of versions)if(current?.get(field)===version)current.delete(field);
+      if(current&&!current.size)dirtyFields.delete(vehicle.id);
+      serverSaveState=writes.failed?"error":"saved";
       showSaveStatus();
-      const speedText = label(payload.maxSpeed === undefined ? null : payload.maxSpeed * KMH_PER_MPS, "km/h");
-      const accelText = label(payload.accel ?? null, "m/s²");
-      showToast(
-        isReset
-          ? `Reset ${vehicle.name} in game catalog (restart server to apply)`
-          : `Saved ${vehicle.name} (${speedText} · ${accelText}) — restart server to apply`
-      );
-    } catch (error) {
-      lastPersisted.delete(vehicle.id);
-      serverSaveState = "error";
-      showSaveStatus();
-      showToast(`Failed to save ${vehicle.name} to game: ${error.message}`, true);
+      if(!dialog.open||result.skipped)return;
+      const values=[];
+      if(payload.maxSpeed!==undefined)values.push(label(payload.maxSpeed*KMH_PER_MPS,"km/h"));
+      if(payload.accel!==undefined)values.push(label(payload.accel,"m/s²"));
+      showToast(isReset?`Reset ${vehicle.name} in game catalog (restart server to apply)`:
+        `Saved ${vehicle.name} (${values.join(" · ")}) — restart server to apply`);
+    }else{
+      serverSaveState="error";showSaveStatus();
+      if(dialog.open)showToast(`Failed to save ${vehicle.name} to game: ${result.error.message}`,true);
     }
   }
 
@@ -237,7 +244,8 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
   }
 
   function edit(vehicle, field, value) {
-    tuning.set(vehicle.id, field, value);
+    tuning.set(vehicle.id,field,value);
+    markDirty(vehicle.id,field);
     refreshRow(vehicle);
     onTune?.(vehicle.id);
     showSaveStatus();
@@ -251,6 +259,7 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
 
   function reset(vehicle) {
     tuning.reset(vehicle.id);
+    for(const field of ["maxSpeed","accel"])markDirty(vehicle.id,field);
     refreshRow(vehicle);
     onTune?.(vehicle.id);
     showSaveStatus();
@@ -317,6 +326,9 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
     }
   }
 
+  dialog.addEventListener("close",()=>{
+    for(const vehicle of vehicles??[])if(debounceTimers.has(vehicle.id))void persistVehicle(vehicle);
+  });
   dialog.addEventListener("click", (event) => {
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right
