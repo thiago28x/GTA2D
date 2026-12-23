@@ -5,6 +5,7 @@ import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
 import { BEACH_DRAW_RADIUS } from "../shared/beach-collectibles.js";
 import { worldFindMotion } from "../shared/world-find-motion.js";
 import { makeFrog, makeLizard } from "./wildlife-find-models.js";
+import { createGroundFindModels } from "./ground-find-models.js";
 
 const DRAW_RADIUS = BEACH_DRAW_RADIUS;
 
@@ -46,6 +47,8 @@ export function createBeachCollectiblesView(scene, ground) {
     parent.add(mesh);
     return mesh;
   }
+
+  const groundModels=createGroundFindModels({part,shell,box,dark,palette});
 
   function makeCrab(id) {
     const crab = new THREE.Group();
@@ -117,7 +120,7 @@ export function createBeachCollectiblesView(scene, ground) {
       const primitives={part,shell,box,dark,palette};
       const rig=model==="crab"?makeCrab(item.itemId):
         model==="frog"?makeFrog(primitives,item.itemId):
-        model==="lizard"?makeLizard(primitives,item.itemId):null;
+        model==="lizard"?makeLizard(primitives,item.itemId):groundModels.create(item.itemId);
       if(!rig)continue;
       const entry = { item, ...rig };
       entry.mesh.visible = false;
@@ -153,7 +156,7 @@ export function createBeachCollectiblesView(scene, ground) {
       const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
       mesh.visible = distance <= DRAW_RADIUS;
       if (!mesh.visible) continue;
-      if (entry.animate) entry.animate(pose,time,ground); else animateCrab(entry, pose, time);
+      if (entry.animate) entry.animate(pose,time,ground,distance); else animateCrab(entry, pose, time);
       // At the last metre of the draw radius taper the silhouette instead
       // of snapping a full-sized crab onto the sand.
       mesh.scale.setScalar(THREE.MathUtils.smoothstep(DRAW_RADIUS - distance, 0, 1));
@@ -166,6 +169,7 @@ export function createBeachCollectiblesView(scene, ground) {
     shell.dispose();
     box.dispose();
     dark.dispose();
+    groundModels.dispose();
     for (const pair of materials.values()) for (const material of Object.values(pair)) material.dispose();
     materials.clear();
   }

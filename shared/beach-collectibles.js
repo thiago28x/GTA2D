@@ -10,8 +10,17 @@ export const BEACH_DRAW_RADIUS = 12;
 // between server ticks and delivery, including in a moving vehicle.
 export const BEACH_PROTECTION_RADIUS = 30;
 
-const idsFor = habitat => Object.keys(COLLECTING_ITEMS).filter(id => COLLECTING_ITEMS[id].worldSpawn === habitat);
+function idsFor(habitat) {
+  const items=Object.entries(COLLECTING_ITEMS).filter(([,item])=>item.worldSpawn===habitat && item.spawn?.enabled && !item.previewOnly && !item.spawn.window);
+  const ids=[];
+  // Interleave weights, keeping the smaller common/rare assortment varied
+  // even when a room has a sparse habitat. Seasonal policies remain lab-only.
+  for(let n=0;n<Math.max(0,...items.map(([,item])=>item.spawn.weight));n++)
+    for(const [id,item] of items)if(n<item.spawn.weight)ids.push(id);
+  return ids;
+}
 export const WILDLIFE_FIND_LIMITS = Object.freeze({ wetland: 16, grove: 20 });
+export const GROUND_FIND_LIMITS=Object.freeze({shore:18,garage:10,treasure:12,groveFind:4});
 
 // Choose a few points on every usable beach before filling longer shores.
 export function beachFindSlots(routes) {
@@ -55,7 +64,11 @@ export function createWorldCollectibles(routes, habitats, random = Math.random) 
   const beach = createBeachCollectibles(routes,random);
   const wildlife = Object.entries(WILDLIFE_FIND_LIMITS).map(([habitat,limit]) =>
     createRotatingFinds(habitats[habitat]??[],habitat,limit,random));
-  const registries = [beach,...wildlife];
+  const shorelineSlots=beachFindSlots(routes).map(points=>
+    points.map(({point:p})=>[{x:p.x,z:p.z,d:0}]));
+  const ground=Object.entries(GROUND_FIND_LIMITS).map(([habitat,limit])=>
+    createRotatingFinds(habitat==="shore"?shorelineSlots:habitats[habitat]??[],habitat,limit,random));
+  const registries = [beach,...wildlife,...ground];
   return {
     advance(now,players=[]) {
       if(!registries.some(registry=>registry.due(now)))return false;

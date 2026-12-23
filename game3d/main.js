@@ -101,7 +101,7 @@ import { WalkingTrail } from "./walking-trail.js";
 import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
 import { createIslandMapPins } from "./island-map-pins.js";
-import { createCollectingPrototype } from "./collecting-prototype.js";
+import { createCollectingBag } from "./collecting-bag-ui.js";
 import { bagText, collectingItemName, collectingPickupLabel } from "./collecting-ui-copy.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
@@ -545,13 +545,8 @@ if (authUser?.username) {
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
-// Collecting prototype: client-only pickup/bag feel test (docs/collecting-system-plan.md).
-const collectingPrototype = createCollectingPrototype({
-  scene: renderer.scene,
-  getPlayer: () => player,
-  onToast: (text) => showPickupToast(text),
-  onPickupSound: () => sfxUiClick("confirm"),
-});
+// Actual server-authoritative bag UI.
+const collectingBag = createCollectingBag();
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
@@ -1037,7 +1032,7 @@ function interiorPrompt() {
 }
 
 function nearbyCollectingPickup() {
-  if (!net.isOnline || interiorState || isCrossingDoor() || player.isInVehicle || player.isSwimming || collectingPrototype.open) return null;
+  if (!net.isOnline || interiorState || isCrossingDoor() || player.isInVehicle || player.isSwimming || collectingBag.open) return null;
   const fruit = fruitTreeEffects.nearestPickup(player);
   const beach = beachCollectibles.nearestPickup(player);
   if (!fruit || !beach) return fruit ?? beach;
@@ -1882,7 +1877,7 @@ const net = new NetClient({
       if (msg.ok) {
         fruitTreeEffects.removePickup(msg.pickupId);
         beachCollectibles.remove(msg.pickupId);
-        collectingPrototype.setItemQuantity(msg.itemId, msg.quantity);
+        collectingBag.setItemQuantity(msg.itemId, msg.quantity);
         showPickupToast("+1 " + collectingItemName(msg.itemId));
         sfxUiClick("confirm");
       } else if (msg.code === "BAG_FULL") showPickupToast(bagText("full"));
@@ -2017,7 +2012,7 @@ const net = new NetClient({
   onWelcome(msg) {
     fruitTreeEffects.sync(msg.fruitTrees, msg.fruitDrops);
     beachCollectibles.sync(msg.beachFinds, msg.beachTime);
-    collectingPrototype.syncInventory(msg.bagInventory);
+    collectingBag.syncInventory(msg.bagInventory);
     worldSpeech.clear();
     pendingStreetTalk = null;
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
@@ -5277,7 +5272,7 @@ function tick(now) {
       mobileLabel = "ENTER";
     } else if (fruitNear) {
       const label = collectingPickupLabel(fruitNear.itemId);
-      text = isTouchDevice ? label : "E: " + label;
+      text = isTouchDevice ? label : "[E] " + label;
       mobileLabel = label;
     } else if (nearby && !npc) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
@@ -5455,7 +5450,6 @@ function tick(now) {
   });
 
   updateSfx(dt, activeInput);
-  collectingPrototype.update(now, !interiorState && world.group.visible);
   fruitTreeEffects.update(dt, !interiorState && world.group.visible);
   beachCollectibles.update(player, !interiorState && world.group.visible);
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));

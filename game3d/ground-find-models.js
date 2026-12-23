@@ -1,0 +1,116 @@
+import * as THREE from "three";
+import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
+
+export function createGroundFindModels({part,shell,box,dark,palette}) {
+  const cylinder=new THREE.CylinderGeometry(1,1,1,12);
+  const hex=new THREE.CylinderGeometry(1,1,1,6);
+  const shard=new THREE.OctahedronGeometry(1);
+  const materials={
+    ceramic:new THREE.MeshLambertMaterial({color:"#e7dfc6"}),
+    steel:new THREE.MeshLambertMaterial({color:"#9caeb6"}),
+    edge:new THREE.MeshLambertMaterial({color:"#d8e1d8"}),
+    bronze:new THREE.MeshLambertMaterial({color:"#8b5a26"}),
+    honey:new THREE.MeshLambertMaterial({color:"#e6a231"}),
+    ink:new THREE.MeshLambertMaterial({color:"#396b77"}),
+    coral:new THREE.MeshLambertMaterial({color:"#e6ae72"}),
+    sparkle:new THREE.MeshBasicMaterial({color:"#fff1b0",transparent:true,opacity:.7,depthWrite:false}),
+  };
+  const c=materials;
+  function create(id){
+    const item=COLLECTING_ITEMS[id], model=item.model;
+    const mesh=new THREE.Group();
+    const {main,legs:shade,accent,belly}=palette(id);
+    const add=(geo,material,pos,scale)=>part(mesh,geo,material,pos,scale);
+    const disc=(mat,y,r,h)=>add(cylinder,mat,[0,y,0],[r,h,r]);
+    const bar=(mat,x,y,z,sx,sy,sz)=>add(box,mat,[x,y,z],[sx,sy,sz]);
+    if(model==="sparkPlug"){
+      const rod=(geo,mat,x,r,len)=>{const p=add(geo,mat,[x,.075,0],[r,len,r]);p.rotation.z=Math.PI/2;return p;};
+      rod(cylinder,c.ceramic,-.07,.061,.24);
+      for(let i=0;i<4;i++)rod(cylinder,c.ceramic,-.15+i*.045,.079,.022);
+      rod(hex,c.steel,.095,.096,.09);
+      rod(cylinder,c.steel,.20,.053,.15);
+      for(let i=0;i<4;i++)rod(cylinder,c.edge,.15+i*.027,.063,.012);
+      rod(cylinder,c.steel,-.22,.031,.05);
+      bar(c.steel,.294,.085,0,.048,.09,.045);
+    }else if(model==="hubcap"){
+      disc(shade,.027,.23,.045);disc(c.steel,.05,.207,.024);disc(c.edge,.066,.176,.016);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        const p=bar(dark,Math.sin(a)*.115,.082,Math.cos(a)*.115,.061,.009,.102);
+        p.rotation.y=a;
+      }
+      disc(c.steel,.09,.065,.036);disc(c.edge,.114,.032,.012);
+    }else if(model==="chromeTrim"){
+      bar(shade,0,.025,0,.51,.048,.075);
+      bar(c.edge,0,.055,0,.50,.025,.048);
+      bar(c.steel,0,.070,0,.45,.01,.028);
+      for(const side of [-1,1])bar(dark,side*.20,.026,.057,.052,.044,.045);
+    }else if(model==="seaGlass"){
+      const p=add(shard,main,[0,.071,0],[.21,.1,.14]);p.rotation.y=.38;p.rotation.z=.18;
+      add(shard,accent,[.10,.032,.08],[.10,.046,.073]);
+    }else if(model==="conch"){
+      // Piled tapered whorls and a contrasting flared shell mouth.
+      for(let i=0;i<4;i++){
+        const size=1-i*.19;
+        const p=add(shell,i%2?accent:main,[.115-i*.086,.085*size,-.018+i*.026],[.12*size,.09*size,.10*size]);
+        p.rotation.y=.35+i*.2;
+      }
+      const lip=add(shell,belly,[.13,.058,.105],[.125,.054,.09]);lip.rotation.y=.55;
+      add(shell,shade,[.14,.087,.12],[.074,.025,.05]);
+      for(let i=0;i<3;i++)add(shell,main,[.075-i*.077,.13-i*.018,-.055+i*.015],[.022,.038,.024]);
+    }else if(model==="pearl"){
+      add(shell,c.ceramic,[0,.038,0],[.18,.044,.15]);
+      const upper=add(shell,c.ceramic,[0,.075,-.105],[.18,.05,.13]);upper.rotation.x=-.45;
+      add(shell,shade,[0,.05,.04],[.13,.028,.09]);
+      add(shell,main,[0,.108,.04],[.068,.068,.068]);
+      add(shell,c.edge,[-.028,.157,.045],[.019,.014,.019]);
+    }else if(model==="honeycomb"){
+      add(hex,c.bronze,[0,.037,0],[.205,.07,.16]);
+      for(let i=0;i<7;i++){
+        const a=(i-1)*Math.PI/3, x=i?Math.cos(a)*.102:0,z=i?Math.sin(a)*.102:0;
+        add(hex,c.honey,[x,.083,z],[.058,.04,.058]);
+        add(hex,c.bronze,[x,.107,z],[.035,.01,.035]);
+      }
+    }else if(model==="postcard"){
+      bar(c.ceramic,0,.012,0,.40,.023,.27);
+      bar(c.ink,-.065,.027,0,.235,.009,.208);
+      bar(c.coral,-.065,.033,.054,.213,.009,.067);
+      add(cylinder,c.coral,[-.112,.036,-.05],[.043,.01,.043]);
+      bar(c.coral,.151,.034,-.083,.06,.012,.062);
+      for(let i=0;i<3;i++)bar(shade,.123,.027,.012+i*.04,.087,.006,.009);
+    }else if(model==="record"){
+      bar(shade,.02,.014,-.018,.34,.025,.34);
+      disc(dark,.044,.167,.016);disc(c.steel,.053,.128,.003);disc(dark,.056,.125,.008);
+      disc(c.coral,.063,.058,.007);disc(shade,.069,.012,.006);
+    }else if(model==="doubloon"){
+      disc(c.bronze,.019,.14,.033);disc(main,.041,.128,.021);disc(c.honey,.055,.105,.011);
+      bar(c.bronze,0,.065,0,.025,.009,.117);bar(c.bronze,0,.065,0,.087,.009,.026);
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;add(cylinder,c.bronze,[.106*Math.cos(a),.064,.106*Math.sin(a)],[.009,.006,.009]);}
+    }else if(model==="foldedDress"){
+      bar(shade,0,.047,0,.32,.09,.39);bar(main,0,.091,.045,.31,.035,.28);
+      for(let i=0;i<4;i++)bar(accent,-.11+i*.073,.113,.08,.033,.015,.25);
+      bar(main,0,.115,-.10,.23,.042,.12);bar(c.ceramic,.11,.141,-.09,.07,.011,.06);
+    }else return null;
+    // A short pin-sized glint, never a beam/marker. Only uncommon/rare loot.
+    let sparkle=null;
+    if(item.rarity==="rare"||item.rarity==="uncommon"){
+      sparkle=new THREE.Group();sparkle.position.set(.05,.18,.04);
+      part(sparkle,box,c.sparkle,[0,0,0],[.008,.095,.008]);
+      part(sparkle,box,c.sparkle,[0,0,0],[.073,.008,.008]);
+      mesh.add(sparkle);sparkle.visible=false;
+    }
+    // The base of irregular shell/glass geometry, not its origin, touches
+    // terrain. Calculate once at construction, including rotated pieces.
+    const groundOffset=.008-new THREE.Box3().setFromObject(mesh,true).min.y;
+    let placed=false;
+    return {mesh,animate(pose,time,ground,distance){
+      if(!placed){mesh.position.set(pose.x,ground(pose.x,pose.z)+groundOffset,pose.z);mesh.rotation.y=pose.heading;placed=true;}
+      if(sparkle){
+        const t=(time+pose.x*111+pose.z*73+6000000)%4800;
+        sparkle.visible=distance<6 && t>=0 && t<240;
+        if(sparkle.visible){sparkle.rotation.y=time*.009;sparkle.scale.setScalar(Math.sin(t/240*Math.PI));}
+      }
+    }};
+  }
+  return {create,dispose(){cylinder.dispose();hex.dispose();shard.dispose();for(const m of Object.values(materials))m.dispose();}};
+}

@@ -49,7 +49,7 @@ export function sandTest(strokes) {
   };
 }
 
-export function clearanceTest(map, colliders) {
+export function clearanceTest(map, colliders, {allowPavement=false}={}) {
   const paved = createRoadPavementTest(map);
   const ground = map.objects?.length ? resolveMapGround(map) : null;
   // Open lot masks can extend all the way across public sand. Respect
@@ -65,7 +65,7 @@ export function clearanceTest(map, colliders) {
       return (x-o.pos[0])**2 + (z-o.pos[2])**2 < r*r;
     })) return false;
     if (yards.some(o => pointInParts(x, z, o.lot, .55))) return false;
-    return !ground?.patches.some(p => pointInParts(x, z, p.parts));
+    return allowPavement || !ground?.patches.some(p => pointInParts(x, z, p.parts));
   };
 }
 
