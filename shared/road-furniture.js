@@ -48,6 +48,21 @@ export function registerStaticRoadLayout(map, { preserveExisting = false } = {})
   }
 }
 
+// Temporary synchronous reuse for a full validation of one map snapshot.
+// Never let a mutable editor map retain a registration created by validation;
+// restore an existing gameplay registration even if validation throws.
+export function withStaticRoadLayout(map, validate) {
+  if (!map || typeof map !== "object") return validate();
+  const had = gameplayLayouts.has(map);
+  const previous = gameplayLayouts.get(map);
+  gameplayLayouts.set(map, null);
+  try { return validate(); }
+  finally {
+    if (had) gameplayLayouts.set(map, previous);
+    else gameplayLayouts.delete(map);
+  }
+}
+
 function layoutInputs(map) {
   const furniture=map.furniture;
   return [map.regionId,map.terrain,map.roads,map.roads?.paths,map.roads?.paths?.length,
