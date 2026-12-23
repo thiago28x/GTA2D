@@ -75,6 +75,8 @@ export const AUTO_SHOP_FILES = new Set([
 ]);
 
 export const MISSION_DASHBOARD_FILES = new Set(["/mission-dashboard.html", "/mission-dashboard.css", "/mission-dashboard.js"]);
+// Public static modules only; this list does not grant access to any admin API.
+export const ADMIN_ENTRY_FILES = new Set(["/admin.js", "/shared/admin-ui-state.js"]);
 
 export function isAllowedStaticPath(relPath) {
   if (!relPath.startsWith("/") || relPath.includes("\\") || relPath.includes("\0")) return false;

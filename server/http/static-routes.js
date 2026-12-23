@@ -1,6 +1,6 @@
 import { extname, resolve, sep } from "node:path";
 import { serveStaticAsset } from "../static-cache.js";
-import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, VERSIONED_ROOT_ASSETS, isAllowedStaticPath } from "./static-policy.js";
+import { MIME, LANDING_PATHS, PUBLIC_STATIC_DIRS, AUTO_SHOP_FILES, MISSION_DASHBOARD_FILES, ADMIN_ENTRY_FILES, VERSIONED_ROOT_ASSETS, isAllowedStaticPath } from "./static-policy.js";
 
 function acceptLanguage(req) {
   const parts = (req.headers.get("accept-language") || "").split(",").map(part => {
@@ -27,7 +27,8 @@ export function createStaticRoutes({
     } catch {
       return new Response("Bad Request", { status: 400 });
     }
-    let selectedRoot = releaseAssets && ["/game.html", "/landing.html"].includes(relPath) ? releaseAssets.current : root;
+    let selectedRoot = releaseAssets && ["/game.html", "/landing.html", "/admin.html"].includes(relPath)
+      ? releaseAssets.current : root;
     let immutable = false;
     // Only a prepared commit snapshot can outlive a release or be immutable.
     if (relPath.startsWith("/game-ui/")) {
@@ -50,15 +51,19 @@ export function createStaticRoutes({
     if (/^\/v[234]\//.test(relPath)) relPath = relPath.slice(3);
     // The admin shell uses a release-specific path so browser and CDN
     // caches cannot reuse JavaScript from a previous running release.
-    if (relPath.startsWith("/admin-ui/")) {
-      if (!activeVersion.commit || relPath !== "/admin-ui/" + activeVersion.commit + "/admin.js") {
+    const versionedAdmin = relPath.startsWith("/admin-ui/");
+    if (versionedAdmin) {
+      const prefix = "/admin-ui/" + activeVersion.commit;
+      const entry = relPath.startsWith(prefix + "/") ? relPath.slice(prefix.length) : null;
+      if (!activeVersion.commit || !ADMIN_ENTRY_FILES.has(entry)) {
         return new Response("Not Found", { status: 404 });
       }
-      relPath = "/admin.js";
+      relPath = entry;
+      if (releaseAssets) { selectedRoot = releaseAssets.current; immutable = true; }
     }
     // The remote shell contains no operational data and does not enable
     // the local admin API. Only its static GET/HEAD files are public.
-    if ((relPath === "/admin.html" || relPath === "/admin.js") && req.method !== "GET" && req.method !== "HEAD") {
+    if ((relPath === "/admin.html" || ADMIN_ENTRY_FILES.has(relPath)) && req.method !== "GET" && req.method !== "HEAD") {
       return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
     }
     const customs = relPath.startsWith("/customs/");

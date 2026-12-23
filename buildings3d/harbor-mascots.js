@@ -4,7 +4,7 @@ function texture(kind) {
   if(art.has(kind))return art.get(kind);
   if(kind==="gator"){
     // Same in-repo Turbo Vice gator used by the landing page.
-    const url=new URL("../../assets/brand/turbo-vice-logo%20-full-size.webp",import.meta.url);
+    const url=new URL("../assets/brand/turbo-vice-logo%20-full-size.webp",import.meta.url);
     const map=new THREE.TextureLoader().load(url.href);
     map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.NearestFilter;
     art.set(kind,map);return map;

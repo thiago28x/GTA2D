@@ -194,3 +194,9 @@ a transform rather than changing layout width every frame.
   main; one-shot WebAudio/SFX remains unchanged. 17 focused tests / 152
   assertions and a 485-module browser-target build passed. Subjective
   crossfade timing/device playback still warrants a normal manual check.
+
+### 8. Static assets that follow the running release
+
+- **Fixed:** The Harbor mascot's branded texture walked two directories up from its module. That resolves by accident at the site root, but discarded the SHA segment in a versioned game URL. It now resolves inside the current or retained release, including the exact space/case in the filename.
+- **Fixed:** The sealed Admin shell, entry script, and specific frontend state module can now travel together. GET/HEAD only, exact running SHA only, with no changes to operator API permissions. Shared staging already includes the helper, and the two top-level files are now part of the archive.
+- **Verified:** Static scan checks literal module-relative assets at both URL depths (13 paths across 556 browser/shared modules). Two loopback cases / 60 assertions exercised old-tab mascot texture, fresh Admin script and its allowed helper, wrong helper paths and methods, and stream ranges. No browser or production request.

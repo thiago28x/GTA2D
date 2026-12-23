@@ -6,7 +6,7 @@ import { RELEASE_HASH, RELEASE_MANIFEST, RELEASE_NUMBER, readReleaseAssetManifes
 
 const RELEASE_FILE = "deploy/release-number.txt";
 const ARCHIVE_MAX_BYTES = 128 * 1024 * 1024;
-const scopes = ["game.html", "landing.html", ...VERSIONED_ROOT_ASSETS, ...PUBLIC_STATIC_DIRS,
+const scopes = ["game.html", "landing.html", "admin.html", "admin.js", ...VERSIONED_ROOT_ASSETS, ...PUBLIC_STATIC_DIRS,
   ...[...AUTO_SHOP_FILES].map(path => path.slice(1))];
 
 // Deployment-only opt-in. Stage from Git objects, never copy the mutable or
