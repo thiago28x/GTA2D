@@ -377,16 +377,23 @@ export async function createGameServer(overrides = {}) {
   const sessionTransports=createSessionTransports();
 
   function broadcastLobbyState() {
-    for (const lws of lobbySockets.values()) {
-      if (lws.data?.state !== SOCKET_STATE.ACTIVE || !lws.data?.user) continue;
-      try {
-        lws.send(
-          encodeMessage({
-            type: "lobby_state",
-            ...roomRegistry.getLobbyState(lws.data.user.level, lws.data.storyArrivalAccess),
-          })
-        );
-      } catch {}
+    if(!lobbySockets.size)return;
+    let overview=null;
+    const encodedByUnlock=new Map();
+    for(const lws of lobbySockets.values()){
+      if(lws.data?.state!==SOCKET_STATE.ACTIVE||!lws.data?.user)continue;
+      try{
+        overview??=roomRegistry.createLobbyOverview();
+        const level=Math.max(1,Math.floor(Number(lws.data.user.level)||1));
+        const access=lws.data.storyArrivalAccess;
+        const key=level+":"+typeof access+":"+String(access);
+        let message=encodedByUnlock.get(key);
+        if(!message){
+          message=encodeMessage({type:"lobby_state",...roomRegistry.getLobbyState(level,access,overview)});
+          encodedByUnlock.set(key,message);
+        }
+        lws.send(message);
+      }catch{}
     }
   }
 
@@ -408,6 +415,11 @@ export async function createGameServer(overrides = {}) {
       serverInstanceId,
     },
     getPendingCountForRoom,
+    getPendingCountsForLobby:()=>{
+      const counts=new Map();
+      for(const entry of pendingJoins.values())counts.set(entry.roomId,(counts.get(entry.roomId)||0)+1);
+      return counts;
+    },
     enabledRegions: initialEnabledRegions,
     onRegionStatusChange: (_regionId, _enabled, statuses) => {
       if (regionStatusPath) {
@@ -468,6 +480,10 @@ export async function createGameServer(overrides = {}) {
   systemMonitor.setMaxRoomTickProvider(() => roomRegistry.getMaxTickMs());
   systemMonitor.start();
   roomRegistry.start();
+  // One overview per broadcast rather than independent timers recomputing
+  // all room/queue metrics and JSON for every lobby connection.
+  const lobbyBroadcastTimer=setInterval(broadcastLobbyState,3000);
+  lobbyBroadcastTimer.unref?.();
 
   const auth = createAuthService({
     store,
@@ -492,13 +508,6 @@ export async function createGameServer(overrides = {}) {
     if (ws.data?.handshakeTimer) {
       clearTimeout(ws.data.handshakeTimer);
       ws.data.handshakeTimer = null;
-    }
-  }
-
-  function clearLobbyTimer(ws) {
-    if (ws.data?.lobbyTimer) {
-      clearInterval(ws.data.lobbyTimer);
-      ws.data.lobbyTimer = null;
     }
   }
 
@@ -549,7 +558,6 @@ export async function createGameServer(overrides = {}) {
     finishPlaySession(ws,reason);
     sessionTransports.remove(ws);
     clearHandshakeTimer(ws);
-    clearLobbyTimer(ws);
     try{ws.close(code,reason);}catch{}
     return true;
   }
@@ -1013,7 +1021,6 @@ export async function createGameServer(overrides = {}) {
             sessionHash, authStartedAt,
             state: SOCKET_STATE.ACTIVE,
             user,
-            lobbyTimer: null,
             storyArrivalAccess: await getArrivalAccess(user),
             win: { t: 0, n: 0 },
           },
@@ -1175,7 +1182,6 @@ export async function createGameServer(overrides = {}) {
           const prevLobby = lobbySockets.get(user.id);
           if (prevLobby && prevLobby !== ws) {
             prevLobby.data.state = SOCKET_STATE.CLOSING;
-            clearLobbyTimer(prevLobby);
             try { prevLobby.close(4002, "taken_over"); } catch {}
           }
           lobbySockets.set(user.id, ws);
@@ -1183,13 +1189,6 @@ export async function createGameServer(overrides = {}) {
           try {
             ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
           } catch {}
-          ws.data.lobbyTimer = setInterval(() => {
-            if (ws.data.state !== SOCKET_STATE.ACTIVE) return;
-            try {
-              ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
-            } catch {}
-          }, 3000);
-          ws.data.lobbyTimer.unref?.();
           return;
         }
 
@@ -1222,7 +1221,12 @@ export async function createGameServer(overrides = {}) {
         if (ws.data.kind === "lobby") {
           const user = ws.data.user;
           if (msg.type === "lobby_join") {
-            if (isWorkshopArrival(String(msg.regionId ?? "").trim())) {
+            if ((msg.regionId!=null&&typeof msg.regionId!=="string")||
+                (msg.roomId!=null&&typeof msg.roomId!=="string")){
+              ws.send(encodeMessage({type:S2C.ERROR,code:"bad_request",message:"Invalid JSON body."}));
+              return;
+            }
+            if (isWorkshopArrival(msg.regionId?.trim()??"")) {
               ws.send(encodeMessage({ type: S2C.ERROR, code: "STORY_CROSSING_ONLY", message: STORY_CROSSING_GUIDANCE }));
               return;
             }
@@ -1231,8 +1235,8 @@ export async function createGameServer(overrides = {}) {
               username: user.username,
               level: user.level,
               storyArrivalAccess: ws.data.storyArrivalAccess,
-              regionId: msg.regionId || DEFAULT_REGION_ID,
-              preferredRoomId: msg.roomId || null,
+              regionId:msg.regionId?.trim()||DEFAULT_REGION_ID,
+              preferredRoomId:msg.roomId?.trim()||null,
               notifyFn: (payload) => notifyLobbyPlayer(user.id, payload),
             });
             if (!res.ok) {
@@ -1260,8 +1264,8 @@ export async function createGameServer(overrides = {}) {
               ws.send(encodeMessage({ type: "lobby_queue_update", ...res }));
             }
           } else if (msg.type === "lobby_leave_queue") {
-            roomRegistry.cancelQueue(user.id);
-            ws.send(encodeMessage({ type: "lobby_queue_left" }));
+            const canceled=roomRegistry.cancelLobbyRequest(user.id);
+            ws.send(encodeMessage({type:"lobby_queue_left",...canceled}));
           } else if (msg.type === "lobby_refresh") {
             ws.send(encodeMessage({ type: "lobby_state", ...roomRegistry.getLobbyState(user.level, ws.data.storyArrivalAccess) }));
           } else if (msg.type === C2S.PING) {
@@ -1535,12 +1539,11 @@ export async function createGameServer(overrides = {}) {
       async close(ws, code, reason) {
         sessionTransports.remove(ws);
         if (ws.data?.kind === "lobby") {
-          clearLobbyTimer(ws);
-          ws.data.state = SOCKET_STATE.CLOSED;
+                ws.data.state = SOCKET_STATE.CLOSED;
           const uid = ws.data?.user?.id;
           if (uid && lobbySockets.get(uid) === ws) {
             lobbySockets.delete(uid);
-            roomRegistry.cancelQueue(uid);
+            roomRegistry.detachQueueNotifier(uid);
           }
           return;
         }
@@ -1600,8 +1603,8 @@ export async function createGameServer(overrides = {}) {
       clearInterval(heartbeatTimer);
       clearInterval(sessionSweepTimer);
       clearInterval(challengeRecoveryTimer);
+      clearInterval(lobbyBroadcastTimer);
       for (const lws of lobbySockets.values()) {
-        clearLobbyTimer(lws);
         try { lws.close(1001, "shutdown"); } catch {}
       }
       lobbySockets.clear();

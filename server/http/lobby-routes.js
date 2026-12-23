@@ -19,12 +19,15 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
 
     if (p === "/lobby/status") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
-      const state = roomRegistry.getLobbyState(user.level, await getArrivalAccess?.(user));
-      const ticket = roomRegistry.getPlayerTicket(user.id);
+      const access=await getArrivalAccess?.(user);
+      const queue=roomRegistry.getPlayerQueueState(user.id);
+      const ticket=roomRegistry.getPlayerTicket(user.id);
+      const state=roomRegistry.getLobbyState(user.level,access);
       return json(
         {
           user,
           ...state,
+          queue,
           activeTicket: ticket
             ? {
                 ticket: ticket.ticketId,
@@ -35,7 +38,7 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
             : null,
         },
         200,
-        cors
+        {...cors,"Cache-Control":"private, no-store"}
       );
     }
 
@@ -44,8 +47,11 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
       const body = await readJson(req);
       if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
 
-      const regionId = String(body.value?.regionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
-      const preferredRoomId = body.value?.roomId ? String(body.value.roomId).trim() : null;
+      if ((body.value.regionId!=null&&typeof body.value.regionId!=="string")||
+          (body.value.roomId!=null&&typeof body.value.roomId!=="string"))
+        return err(400,"bad_request","Invalid JSON body.",cors);
+      const regionId=body.value.regionId?.trim()||DEFAULT_REGION_ID;
+      const preferredRoomId=body.value.roomId?.trim()||null;
 
       const res = roomRegistry.requestJoin({
         playerId: user.id,
@@ -68,8 +74,7 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
 
     if (p === "/lobby/leave-queue") {
       if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
-      const removed = roomRegistry.cancelQueue(user.id);
-      return json({ ok: true, removed }, 200, cors);
+      return json(roomRegistry.cancelLobbyRequest(user.id),200,cors);
     }
 
     return null;

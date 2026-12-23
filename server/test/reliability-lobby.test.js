@@ -90,3 +90,49 @@ test("lobby snapshot uses cheap occupancy metrics and queue positions retain exa
       .toEqual([["first",1,3,1,2],["second",2,3,1,1],["third",3,3,2,2]]);
   } finally { await registry.stop(); }
 });
+
+test("explicit cancellation revokes an unconsumed admission and never a consumed ticket",async()=>{
+ const {registry,healthy}=fakeRegistry();
+ try{
+  healthy(false);
+  const notices=[];
+  expect(registry.requestJoin({playerId:"waiting",regionId:"vice-key-1"}).status).toBe("queued");
+  registry.detachQueueNotifier("waiting");
+  expect(registry.getPlayerQueueState("waiting")).toMatchObject({status:"queued",position:1,queueLength:1});
+  registry.attachQueueNotifier("waiting",payload=>notices.push(payload));
+  expect(notices[0]).toMatchObject({type:"lobby_queue_update",position:1,regionId:"vice-key-1"});
+  healthy(true);registry.processQueue();
+  const ticket=registry.getPlayerTicket("waiting");
+  expect(ticket).toBeTruthy();
+  expect(registry.cancelLobbyRequest("waiting")).toEqual({ok:true,removed:false,canceledTicket:true});
+  expect(registry.getPlayerTicket("waiting")).toBeNull();
+  expect(registry.consumeTicket(ticket.ticketId,"waiting").ok).toBe(false);
+  const another=registry.requestJoin({playerId:"waiting",regionId:"vice-key-1"});
+  expect(registry.consumeTicket(another.ticket,"waiting").ok).toBe(true);
+  expect(registry.cancelLobbyRequest("waiting")).toEqual({ok:true,removed:false,canceledTicket:false});
+  healthy(false);
+  registry.requestJoin({playerId:"gone",regionId:"vice-key-1"});
+  registry.detachQueueNotifier("gone");
+  registry.queue[0].detachedUntil=Date.now()-1;
+  registry.processQueue();
+  expect(registry.getPlayerQueueState("gone")).toBeNull();
+ }finally{await registry.stop();}
+});
+
+test("shared lobby overview counts active reservations once and preserves individualized story gates",async()=>{
+ const {registry}=fakeRegistry(4);
+ try{
+  const r=registry.createRoom("vice-key-1").room;
+  registry.getPendingCountsForLobby=()=>new Map([[r.roomId,2]]);
+  registry.issueTicket({playerId:"ticket-a",roomId:r.roomId,regionId:r.regionId});
+  const expired=registry.issueTicket({playerId:"ticket-old",roomId:r.roomId,regionId:r.regionId});
+  expired.expiresAt=Date.now()-1;
+  const overview=registry.createLobbyOverview();
+  expect(overview.rooms[0].occupied).toBe(3);
+  const a=registry.getLobbyState(1,false,overview),b=registry.getLobbyState(50,true,overview);
+  expect(a.rooms).toEqual(b.rooms);
+  expect(a.server).toEqual(b.server);
+  expect(a.regions.find(r=>r.id==="mangrove-bay-2")).toMatchObject({unlocked:false,storyGate:true});
+  expect(b.regions.find(r=>r.id==="mangrove-bay-2")).toMatchObject({unlocked:true,storyGate:true});
+ }finally{await registry.stop();}
+});
