@@ -110,7 +110,7 @@ const cards = validateRegistry(registryData.npcs);
 const byId = new Map(cards.map((card) => [card.id, Object.freeze(card)]));
 
 export const NPC_CARDS = Object.freeze(cards);
-export const NPCS_BY_ID = Object.freeze(Object.fromEntries(byId));
+export const NPCS_BY_ID = Object.freeze(Object.assign(Object.create(null), Object.fromEntries(byId)));
 
 export function getNpc(npcId) {
   return byId.get(npcId) ?? null;

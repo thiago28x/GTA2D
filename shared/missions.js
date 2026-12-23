@@ -39,10 +39,10 @@ export function validateMissionSteps(mission) {
     const travisStage = step?.modifiers?.travisStage;
     const docksideStage = step?.modifiers?.docksideStage;
     const depotCab = step?.modifiers?.depotCab;
-    if (!step?.id || stepIds.has(step.id) || !step.label || !Object.hasOwn(objectives, step.type)
+    if (typeof step?.id !== "string" || !step.id || stepIds.has(step.id) || typeof step.anchor !== "string" || !step.anchor || !step.label || !Object.hasOwn(objectives, step.type)
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
-        || (step.vehicleModel !== undefined && (typeof step.vehicleModel !== "string" || !step.vehicleModel))
-        || (step.vehicleKind !== undefined && step.vehicleKind !== "roadCar")
+        || (step.vehicleModel !== undefined && (typeof step.vehicleModel !== "string" || !Object.hasOwn(VEHICLE_SPECS, step.vehicleModel) || step.mode !== PLAYER_MODE.IN_VEHICLE))
+        || (step.vehicleKind !== undefined && (step.vehicleKind !== "roadCar" || step.mode !== PLAYER_MODE.IN_VEHICLE))
         || (step.vehiclePaint !== undefined && (typeof step.vehiclePaint !== "string" || !/^#[a-f0-9]{6}$/.test(step.vehiclePaint) || !step.vehicleModel || step.mode !== "vehicle"))
         || (step.role !== undefined && !STEP_ROLES.has(step.role))
         || (step.passenger !== undefined && !resolveMissionNpc(step.passenger))
@@ -76,8 +76,9 @@ export function validateMissionSteps(mission) {
   }
 }
 
-function hasMissionAnchors(mission, anchors) {
-  return mission.steps.every((step) => Object.hasOwn(anchors, step.anchor));
+export function hasMissionAnchors(mission, anchors) {
+  return mission.steps.every(step => Object.hasOwn(anchors, step.anchor) &&
+    (!step.options || step.options.every(({route}) => !route?.anchor || Object.hasOwn(anchors, route.anchor))));
 }
 
 const catalog = new Map();

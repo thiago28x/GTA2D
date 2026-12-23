@@ -4,7 +4,9 @@ import { dailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
 import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
-import { appendFileSync, mkdirSync, writeFileSync } from "fs";
+import { appendFileSync, mkdirSync } from "fs";
+import { isDirectMapEditorRequest, mapSaveRegion } from "./http/map-save-guard.js";
+import { writeIslandMapFile } from "./world/map-writer.js";
 import { extname, resolve, sep } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
@@ -34,7 +36,7 @@ import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { createSystemMonitor } from "./services/system-monitor.js";
 import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
-import { DEFAULT_REGION_ID, REGIONS_BY_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
+import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
 import { validateIslandMap } from "../shared/island-map-schema.js";
 import { saveVehiclePerformance, saveVehiclePrice, VEHICLE_PRICE_ROUTE } from "./vehicle-performance-store.js";
 import {
@@ -738,13 +740,11 @@ export async function createGameServer(overrides = {}) {
 
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
         if (reviewMap) return err(403, "read_only_map", "This preview cannot save map files. Save in your original editor, then start a new preview.", cors);
-        const directIp = srv.requestIP(req)?.address || "";
-        const isLocal = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
-        if (!isLocal) return err(403, "forbidden", "Local loopback only.", cors);
-        const regionId = decodeURIComponent(url.pathname.slice("/__save-map/".length)).trim();
-        if (!REGIONS_BY_ID[regionId]) {
-          return err(400, "invalid_region", `Unknown regionId '${regionId}'.`, cors);
+        if (!localDev || !config.devMode || config.trustProxy || !isDirectMapEditorRequest(req, srv.requestIP(req)?.address)) {
+          return err(403, "forbidden", "Direct local editor only.", cors);
         }
+        const regionId = mapSaveRegion(url.pathname);
+        if (!regionId) return err(400, "invalid_region", "Unknown regionId.", cors);
         let rawBody;
         try {
           rawBody = await req.json();
@@ -759,8 +759,7 @@ export async function createGameServer(overrides = {}) {
         if (deedErrors.length) return Response.json({ok:false,errors:deedErrors}, {status:400,headers:cors});
         const targetPath = getRegionMapPath(regionId);
         try {
-          mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
-          writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+          writeIslandMapFile(targetPath, check.map);
         } catch (error) {
           if (!localDev) throw error;
           return err(500, "map_write_failed", error.message, cors);

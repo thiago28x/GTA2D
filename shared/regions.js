@@ -152,7 +152,7 @@ export const REGIONS = [
 ];
 
 export const REGIONS_BY_ID = Object.freeze(
-  Object.fromEntries(REGIONS.map((r) => [r.id, r]))
+  Object.assign(Object.create(null), Object.fromEntries(REGIONS.map((r) => [r.id, r])))
 );
 
 export function getRegion(regionId) {

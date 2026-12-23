@@ -1,4 +1,5 @@
 import { requestRegionMap } from "./region-map-request.js";
+import { mapAssetCategory } from "./map-asset-catalog.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
 import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
@@ -424,7 +425,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
         id: entry.id.trim(),
         source,
         name: typeof entry.name === "string" ? entry.name.slice(0, 120) : entry.id.trim(),
-        category: typeof entry.category === "string" ? entry.category : "prop",
+        category: typeof entry.category === "string" ? entry.category : (source === "added" && mapAssetCategory(entry.assetType)) || "prop",
         deleted: Boolean(entry.deleted),
         pos,
         rotY,
@@ -590,6 +591,13 @@ export function validateIslandMap(raw, expectedRegionId = null) {
     errors.push(`Expected regionId '${expectedRegionId}' but got '${regionId}'.`);
   }
 
+  if (raw.regionId !== undefined && raw.mapId !== undefined && raw.regionId !== raw.mapId) {
+    errors.push("regionId and mapId must refer to the same island.");
+  }
+  if (raw.version !== undefined && raw.version !== 1 && raw.version !== MAP_SCHEMA_VERSION) {
+    errors.push(`Unsupported map version '${raw.version}'.`);
+  }
+
   if (raw.terrain !== undefined) {
     if (!raw.terrain || typeof raw.terrain !== "object" || Array.isArray(raw.terrain)) {
       errors.push("terrain must be an object.");
@@ -690,7 +698,34 @@ export function validateIslandMap(raw, expectedRegionId = null) {
     errors.push("objects must be an array.");
   } else if (Array.isArray(raw.objects)) {
     const properties = new Set();
-    for (const object of raw.objects) {
+    const objectIds = new Set();
+    for (const [index, object] of raw.objects.entries()) {
+      const id = typeof object?.id === "string" ? object.id.trim() : "";
+      if (!object || typeof object !== "object" || Array.isArray(object) || !id || Object.hasOwn(Object.prototype, id)) {
+        errors.push(`objects[${index}] needs a valid object ID.`);
+        continue;
+      }
+      if (objectIds.has(id)) errors.push(`Duplicate object ID '${id}'.`);
+      objectIds.add(id);
+      if (object.source !== undefined && !["default", "added", "clone"].includes(object.source)) {
+        errors.push(`Object '${id}' has an unknown source.`);
+      }
+      if (object.deleted !== undefined && typeof object.deleted !== "boolean") {
+        errors.push(`Object '${id}' deleted flag must be a boolean.`);
+      }
+      if (!object.deleted && object.source === "added") {
+        const category = mapAssetCategory(object.assetType);
+        if (!category) errors.push(`Object '${id}' has an unknown asset type '${object.assetType ?? ""}'.`);
+        else if (object.category !== undefined && object.category !== category) {
+          errors.push(`Object '${id}' has category '${object.category}' but '${object.assetType}' is '${category}'.`);
+        }
+      }
+      if (object.pos !== undefined && (!Array.isArray(object.pos) || object.pos.length !== 3 || !object.pos.every(Number.isFinite))) {
+        errors.push(`Object '${id}' position needs three finite numbers.`);
+      }
+      if ([object.rotY, object.scale].some(value => value !== undefined && !Number.isFinite(value))) {
+        errors.push(`Object '${id}' rotation and scale must be finite numbers.`);
+      }
       if (!validPropertyPricing(regionId,object?.id,object?.propertyPricing)) {
         errors.push("Invalid residential deed pricing for " + object?.id + ".");
       }

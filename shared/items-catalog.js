@@ -152,11 +152,11 @@ const STAND_LABELS = Object.freeze({
 
 /** Resolves a menu id to the transactions shape shops have always used. */
 export function resolveMenu(menuId) {
-  const entries = SHOP_MENUS[menuId] || [];
+  const entries = Object.hasOwn(SHOP_MENUS, menuId) ? SHOP_MENUS[menuId] : [];
   const out = {};
   for (const entry of entries) {
     const id = typeof entry === "string" ? entry : entry.id;
-    const def = ITEMS[id];
+    const def = Object.hasOwn(ITEMS, id) ? ITEMS[id] : null;
     if (!def) continue;
     out[id] = Object.freeze(
       typeof entry === "string" ? def : { ...def, price: entry.price },
@@ -167,7 +167,7 @@ export function resolveMenu(menuId) {
 
 /** Outdoor vending info for a building anchor, or null if not a little shop. */
 export function shopForAnchor(anchor) {
-  const menuId = STAND_MENUS[anchor?.presetKey];
+  const menuId = Object.hasOwn(STAND_MENUS, anchor?.presetKey) ? STAND_MENUS[anchor.presetKey] : null;
   if (!menuId) return null;
   return { menuId, label: anchor.signText || STAND_LABELS[menuId] || "Shop" };
 }
