@@ -1,4 +1,5 @@
 import { memoryVehicleMethods } from "../shared/memory-vehicles.js";
+import { recordEconomyStats } from "../shared/player-stats.js";
 import { sessionHousing } from "../shared/session-housing.js";
 import { COLLECTIBLE_MILESTONES, COLLECTIBLE_REWARD } from "../shared/pickups.js";
 // Each offline session or building preview owns its own wallet and ledger.
@@ -8,7 +9,7 @@ export function soloEconomy(startingMoney = 500) {
   const store={
     ...memoryVehicleMethods,
     housingPlaytest:true,
-    players:new Map([["solo",{get money(){return money;},set money(value){money=value;}}]]),
+    players:new Map([["solo",{stats:{},get money(){return money;},set money(value){money=value;}}]]),
     ledger:new Map(),
     async getResprayReceipt(_playerId,key){return this.ledger.get(key)?.meta??null;},
     sessionHousing:sessionHousing({getMoney:()=>money,
@@ -30,7 +31,7 @@ export function soloEconomy(startingMoney = 500) {
       flags.add(key);ledger.add(receipt);money+=amount;
       return{ok:true,alreadySet:false,money,amount};
     },
-    async applyEconomyTx({idempotencyKey,deltaMoney=0,itemId,deltaQty=0,maxQty=Infinity}) {
+    async applyEconomyTx({idempotencyKey,deltaMoney=0,itemId,deltaQty=0,maxQty=Infinity,reason="tx"}) {
       if (ledger.has(idempotencyKey)) return {ok:true,idempotentReplay:true,money};
       if (money+deltaMoney<0) return {ok:false,error:"INSUFFICIENT_FUNDS"};
       const quantity = (inventory.get(itemId) || 0) + deltaQty;
@@ -39,7 +40,8 @@ export function soloEconomy(startingMoney = 500) {
       if (itemId) inventory.set(itemId,quantity);
       if (idempotencyKey) ledger.add(idempotencyKey);
       money += deltaMoney;
-      return {ok:true,idempotentReplay:false,money};
+      recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0});
+      return {ok:true,idempotentReplay:false,money,...(reason==="pay_n_spray"?{statsCommitted:true}:{})};
     },
   };
   store._initVehicles();

@@ -1,4 +1,5 @@
 import { withResprayFinish } from "./respray-paints.js";
+import { recordEconomyStats } from "./player-stats.js";
 import { canGarageStoreKind, getVehicleKind } from "./vehicle-ownership.js";
 
 export function toPublicVehicle(v) {
@@ -138,6 +139,7 @@ export const memoryVehicleMethods = {
     const cost = Math.max(0, Math.floor(Number(price) || 0));
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost });
     owned.add(garageId);
     const ledgerKey = `garage_buy:${playerId}:${clientKey}`;
     this.ledger.set(ledgerKey, { playerId, deltaMoney: -cost, reason: "garage_buy", meta: { garageId } });
@@ -194,6 +196,7 @@ export const memoryVehicleMethods = {
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost, carsBought: 1 });
     const now = new Date().toISOString();
     const vehicle = {
       id: globalThis.crypto.randomUUID(),
@@ -259,6 +262,7 @@ export const memoryVehicleMethods = {
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost });
     if (upgrade?.slot && upgrade?.id) {
       vehicle.upgrades = { ...(vehicle.upgrades || {}), [upgrade.slot]: upgrade.id };
     }
@@ -306,6 +310,7 @@ export const memoryVehicleMethods = {
     const cost = Math.max(0, Math.floor(Number(price) || 0));
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost, resprays: 1 });
     vehicle.paint = color;
     vehicle.upgrades = withResprayFinish(vehicle.upgrades, finish);
     vehicle.updatedAt = new Date().toISOString();
@@ -318,6 +323,7 @@ export const memoryVehicleMethods = {
     return {
       ok: true,
       idempotentReplay: false,
+      statsCommitted: true,
       money: player.money,
       vehicle: toPublicVehicle(vehicle),
     };
