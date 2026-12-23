@@ -7196,7 +7196,9 @@ $("selMap").addEventListener("change", async (e) => {
   const map = REGIONS_BY_ID[activeMapId];
   setStatus(
     `${map.name} loaded from data/island-maps/${activeMapId}.json (${applied} override(s)).` +
-    (hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
+    (pendingConflictDraft
+      ? " " + editorMapAuthoringText("Disk version loaded. Your conflict draft is available. Review it before using Save File.", editorLocale)
+      : hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
   );
 });
 
@@ -8747,7 +8749,9 @@ setStatus(
   `${activeRegion.name} loaded from data/island-maps/${activeMapId}.json: ${world.buildingCount} buildings, ` +
   `${records.size} editable objects` +
   (applied ? ` (${applied} edit(s) applied).` : ".") +
-  (hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
+  (pendingConflictDraft
+      ? " " + editorMapAuthoringText("Disk version loaded. Your conflict draft is available. Review it before using Save File.", editorLocale)
+      : hasDraft ? " Unsaved browser draft available — click Restore Draft to load it." : "")
 );
 
 const fpsMeterEl = $("fpsMeter");

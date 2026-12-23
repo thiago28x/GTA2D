@@ -12,17 +12,21 @@ has bounded rolling and manual capture buffers.
    `http://localhost:5173/map-editor.html?editorPerf=1`. If the URL already
    has query parameters, append `&editorPerf=1` instead. Disable map
    autosave for the test; no changes need to be saved.
-2. Use the same map, browser window size, camera angle/zoom and starting
-   position for both runs. Leave unrelated preview systems in the same
-   intended configuration (the JSON lists their actual effective state).
+2. Use the same island, browser window size, camera angle/zoom and starting
+   position. Start on Vice Key and repeat on Rust Harbor. In Objects mode
+   (`1`), choose View / File → Overview (`4`) or the same Iso (`5`)
+   for both captures. Stop Traffic, Pedestrians and Flow unless one of
+   those previews is what you want to measure. The JSON reports their
+   actual effective states.
 3. Choose **Detail** in the editor performance settings. Click **Start
    capture** and continuously pan the camera around the same area for
-   5–10 seconds. Stop moving, click **Stop capture**, then **Copy JSON**.
+   5–10 seconds with the middle mouse button. Stop moving, click **Stop capture**, then **Copy JSON**.
    Keep that report. Avoid pausing in the middle of the pan.
 4. Restore the same starting view, choose **Fast**, and repeat the same
    camera pan. Start a fresh capture and copy its report.
 5. If testing road-node or coastline dragging instead, use the same node,
-   movement distance and zoom; press Escape to cancel the live drag
+   movement distance and zoom. Use Roads → Select/Edit (`V`) or Terrain
+   → Coastline (`C`); press Escape to cancel the live drag
    before releasing and do not save. If a release committed the edit, undo
    it locally before the next run. Run pan and drag tests separately.
 
