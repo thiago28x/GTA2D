@@ -44,6 +44,7 @@ const {populateIslandWorld}=await import("../game3d/world.js");
 
 const {batchEditableModel}=await import("../game3d/static-batches.js");
 const {EditorMotionPreview}=await import("../game3d/editor-motion-preview.js");
+const {freezeEditorLocalMatrix,freezeEditorStaticMatrices}=await import("../game3d/editor-static-matrices.js");
 const {assetByType}=await import("../game3d/editor-assets.js");
 const median=arr=>arr.sort((a,b)=>a-b)[Math.floor(arr.length/2)];
 function census(roots,frustum=null){
@@ -120,7 +121,38 @@ for(const name of ["vice-key-1","rust-harbor-3","mangrove-bay-2"]){
     for(let n=0;n<100;n++)preview.render(world.group,records,()=>{},{selected,spatial:true,proxyMode:"all",reuse:true});
     maskTimes.push((performance.now()-st)/100);
   }
+  const regularMatrix=[], frozenMatrix=[];
+  const regularWorld=[];
+  scene.updateMatrixWorld();
+  island.group.traverse(o=>regularWorld.push([o,[...o.matrixWorld.elements]]));
+  for(let sample=0;sample<9;sample++){
+    const st=performance.now();
+    for(let frame=0;frame<30;frame++)scene.updateMatrixWorld();
+    regularMatrix.push((performance.now()-st)/30);
+  }
+  const freezeStart=performance.now();
+  freezeEditorLocalMatrix(scene);
+  freezeEditorStaticMatrices(island.group,island.ocean);
+  scene.updateMatrixWorld();
+  const freezeMs=performance.now()-freezeStart;
+  for(const [node,matrix] of regularWorld)assert.deepEqual(node.matrixWorld.elements,matrix);
+  const first=selectedRoots[0];
+  if(first){
+    const old=first.position.x;
+    first.position.x+=9;
+    scene.updateMatrixWorld();
+    assert(Math.abs(first.matrixWorld.elements[12]-first.position.x)<1e-8);
+    first.position.x=old;
+    scene.updateMatrixWorld();
+  }
+  for(let sample=0;sample<9;sample++){
+    const st=performance.now();
+    for(let frame=0;frame<30;frame++)scene.updateMatrixWorld();
+    frozenMatrix.push((performance.now()-st)/30);
+  }
   console.log(JSON.stringify({name,records:records.size,selected:selected.size,proxyCount,buildMs:+buildMs.toFixed(2),coldProxyMs:+coldMs.toFixed(2),
-    detail:allDetail,fast:allFast,closeDetail,closeFast,locked,detailTraversalMs:+median(fullTimes).toFixed(3),fastTraversalMs:+median(fastTimes).toFixed(3),reusedMaskMs:+median(maskTimes).toFixed(3)}));
+    detail:allDetail,fast:allFast,closeDetail,closeFast,locked,detailTraversalMs:+median(fullTimes).toFixed(3),fastTraversalMs:+median(fastTimes).toFixed(3),reusedMaskMs:+median(maskTimes).toFixed(3),
+    regularMatrixMs:+median(regularMatrix).toFixed(3),frozenMatrixMs:+median(frozenMatrix).toFixed(3),
+    freezeMs:+freezeMs.toFixed(3),lockedMatrices:regularWorld.length}));
   preview.dispose();for(const resource of batches)resource.dispose();island.dispose();for(const car of world.parkedCars)car.dispose();
 }

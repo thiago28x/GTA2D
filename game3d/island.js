@@ -1,3 +1,4 @@
+import { freezeEditorStaticMatrices } from "./editor-static-matrices.js";
 import { registerStaticCoastline } from "../shared/coastline-index.js";
 import { editorPreviewSampleMap } from "./editor-preview-map.js";
 import { buildGameplayTerrainChunks } from "./terrain-render-chunks.js";
@@ -634,7 +635,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     poleGroup.removeFromParent();
   }
   const editorRoadSource = editorPreview ? {map,sampledRoads,layouts,bridges} : null;
-  return { roadGroup, poleGroup, junctions, setPlanterDensity, disposePlanters, dispose, editorRoadSource };
+  return { roadGroup, poleGroup, junctions, setPlanterDensity, getPlanterGroup: id => planterBatches.get(id), disposePlanters, dispose, editorRoadSource };
 }
 
 /**
@@ -764,7 +765,9 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
 export function buildIslandTerrain(map = null, roadFootprints = null, {
-  editorTerrainChunks = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight,
+  editorTerrainChunks = false,
+  editorStaticMatrices = false,
+  gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight,
 } = {}) {
   // This map has been finalized before gameplay boot. Register before the
   // expensive cap tessellation and road build, not after it. The editor
@@ -773,6 +776,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     registerStaticCoastline(map?.terrain);
     registerStaticRoadLayout(map);
   }
+  const freezeLocked = editorTerrainChunks && editorStaticMatrices;
   const root = new THREE.Group();
   root.name = "IslandTerrain";
 
@@ -1165,7 +1169,10 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
       for (const mat of new Set(walkways.children.map(mesh => mesh.material))) mat.dispose();
     }
     walkways = nextMap?.terrain?.walkways?.length ? buildIslandWalkways(nextMap) : null;
-    if (walkways) root.add(walkways);
+    if (walkways) {
+      root.add(walkways);
+      if (freezeLocked) freezeEditorStaticMatrices(walkways);
+    }
   }
   rebuildWalkways(map);
 
@@ -1192,6 +1199,10 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     ({ roadGroup, poleGroup } = roadLayers);
     root.add(roadGroup);
     root.add(poleGroup);
+    if (freezeLocked) {
+      freezeEditorStaticMatrices(roadGroup);
+      freezeEditorStaticMatrices(poleGroup);
+    }
     return { roadGroup, poleGroup, junctions: roadLayers.junctions };
   }
 
@@ -1262,6 +1273,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     disposeGroupGeometries(landGroup);
     landGroup = buildLandMeshes(nextMap, brushPreview);
     root.add(landGroup);
+    if (freezeLocked) freezeEditorStaticMatrices(landGroup);
     if (!brushPreview) rebuildWalkways(nextMap);
 
     water.updateTerrain(nextMap);
@@ -1361,6 +1373,9 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     root.removeFromParent();
   }
 
+  // The editor creates and replaces these scenery subtrees; the ocean
+  // stays dynamic, and editable world objects live in a separate scene root.
+  if (freezeLocked) freezeEditorStaticMatrices(root, ocean);
   return {
     group: root,
     ocean,
@@ -1389,12 +1404,17 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
       if (visible && !gradedChunks) {
         gradedChunks = chunkGradedCap(gradedCap);
         landGroup.add(gradedChunks);
+        if (freezeLocked) freezeEditorStaticMatrices(gradedChunks);
       }
       gradedCap.visible = !visible;
       if (gradedChunks) gradedChunks.visible = visible;
     },
     rebuildWalkways,
-    setRoadPlanterDensity(id, density) { return roadLayers.setPlanterDensity(id, density); },
+    setRoadPlanterDensity(id, density) {
+      const rebuilt = roadLayers.setPlanterDensity(id, density);
+      if (rebuilt && freezeLocked) freezeEditorStaticMatrices(roadLayers.getPlanterGroup(id));
+      return rebuilt;
+    },
     disposeRoadPlanters() { roadLayers.disposePlanters(); },
     disposeRoadLayers() { roadLayers.dispose(); },
     paintBeachStroke(stroke) {

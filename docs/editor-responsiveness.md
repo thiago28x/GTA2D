@@ -92,3 +92,9 @@ A terrain ray stops iterating only when the next horizontal plane is bit-identic
 ## 16. Camera settings belong to each island
 
 Camera projection, view presets and saved-pose validation now live in their own module. A queued camera preference captures its island and coordinates rather than looking up whichever island is active when the timer fires. The outgoing committed island saves the latest movement before a valid switch; an island with no saved camera opens in its own Overview rather than inheriting another island's zoom/target. Same-map reloads keep the current camera, and two islands can save the same physical view independently. Tests exercised stale timer callbacks, missing/malformed values, clamps and exact orthographic projection.
+
+## 17. Locked scenery does not recompose its matrix every frame
+
+Only editor-owned locked island geometry (terrain, roads, poles, walkways and their replacement meshes) freezes its fixed local matrices. Editable buildings/cars, ocean and every ordinary gameplay scene stay dynamic. Rebuilding scenery initializes the new transforms at the authored pose; changing planter density invalidates the editor mask cache and applies the same exact matrix initialization to replacement plants. Debug rollback: append `?editorLiveMatrices=1` to the map editor URL (or `&editorLiveMatrices=1` if parameters already exist).
+
+The actual authored scene CPU benchmark verified every locked world matrix unchanged and confirmed a real editable object's motion still updates. Median Three matrix-update work per simulated frame: Vice Key 7.54 → 6.17 ms, Rust Harbor 10.06 → 6.13 ms, Mangrove Bay .539 → .491 ms. One-time fixture freeze costs were ~11/16/1ms respectively. Run `node scripts/benchmark-editor-fast-proxies.mjs`. No GPU/device FPS claim.

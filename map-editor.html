@@ -1402,6 +1402,7 @@ import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
 import { EditorBrushInput } from "./game3d/editor-brush-input.js";
 import { refineEditorGroundHit } from "./game3d/editor-ground-pointer.js";
 import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
+import { freezeEditorLocalMatrix } from "./game3d/editor-static-matrices.js";
 import { editorBeachPoint } from "./game3d/editor-beach-classifier.js";
 import { EditorPerformance, EDITOR_PERFORMANCE_KEY, editorPerformanceText } from "./game3d/editor-performance.js";
 import { currentLanguage, translateStaticUi } from "./shared/ui-locale.js";
@@ -1505,6 +1506,8 @@ function cameraAutosaveKey(mapId) {
 
 // ---------- renderer & scene ----------
 const view = new PixelGameRenderer(canvas);
+const editorStaticTransforms = new URLSearchParams(location.search).get("editorLiveMatrices") !== "1";
+if (editorStaticTransforms) freezeEditorLocalMatrix(view.scene);
 view.setMode("overview");
 view.autoUpdateShadows = false;
 view.renderer.info.autoReset = false; // fps meter reads total calls across passes
@@ -1807,7 +1810,7 @@ function rebuildBaseWorld(mapConfig) {
     for (const obj of defaultObjects.values()) disposeRecordBatch(obj);
   }
 
-  island = buildIslandTerrain(normalized, roadFootprints, { editorTerrainChunks: true });
+  island = buildIslandTerrain(normalized, roadFootprints, { editorTerrainChunks: true, editorStaticMatrices: editorStaticTransforms });
   island.group.name = "LockedTerrain";
   view.scene.add(island.group);
 
@@ -7680,7 +7683,7 @@ $("inRoadPlanterDensity").addEventListener("input", (e) => {
   if (!road) return;
   road.planterDensity = Number(e.currentTarget.value);
   $("roadPlanterDensityVal").textContent = formatDensity(road.planterDensity);
-  island?.setRoadPlanterDensity(road.id, road.planterDensity);
+  if (island?.setRoadPlanterDensity(road.id, road.planterDensity)) observedRoadRenderRoot = null;
   view.requestShadowUpdate();
 });
 $("inRoadPlanterDensity").addEventListener("change", () => {

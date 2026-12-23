@@ -1,0 +1,34 @@
+import { expect,test } from "bun:test";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
+import { freezeEditorLocalMatrix,freezeEditorStaticMatrices } from "../../game3d/editor-static-matrices.js";
+
+test("locked subtree matrices stay exact while an editable sibling, ocean and dynamic parent still move",()=>{
+  const scene=new THREE.Scene(), locked=new THREE.Group(), land=new THREE.Group();
+  const ocean=new THREE.Object3D(), editable=new THREE.Object3D();
+  scene.add(locked,editable);locked.add(land,ocean);
+  land.position.set(12,-.5,9);land.rotation.y=.375;land.scale.set(2,1,3);
+  ocean.position.y=-.25;
+  scene.updateMatrixWorld();
+  const before=land.matrixWorld.elements.slice();
+  freezeEditorLocalMatrix(scene);
+  freezeEditorStaticMatrices(locked,ocean);
+  scene.updateMatrixWorld();
+  expect(land.matrixWorld.elements).toEqual(before);
+  expect(scene.matrixAutoUpdate).toBe(false);
+  expect(land.matrixAutoUpdate).toBe(false);
+  expect(editable.matrixAutoUpdate).toBe(true);
+  expect(ocean.matrixAutoUpdate).toBe(true);
+  editable.position.set(-2,3,5);ocean.position.y=-1.25;
+  scene.updateMatrixWorld();
+  expect(land.matrixWorld.elements).toEqual(before);
+  expect(new THREE.Vector3().setFromMatrixPosition(editable.matrixWorld).toArray()).toEqual([-2,3,5]);
+  expect(ocean.matrixWorld.elements[13]).toBe(-1.25);
+  const replacement=new THREE.Group();
+  replacement.position.set(18,7,5);
+  land.removeFromParent();locked.add(replacement);
+  freezeEditorStaticMatrices(replacement);
+  scene.updateMatrixWorld();
+  expect(replacement.matrixAutoUpdate).toBe(false);
+  expect(replacement.matrixWorld.elements.slice(12,15)).toEqual([18,7,5]);
+  expect(replacement.parent).toBe(locked);
+});
