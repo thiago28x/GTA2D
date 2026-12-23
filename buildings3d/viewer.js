@@ -17,6 +17,7 @@ import {
   buildProceduralHouse,
 } from "./generator.js";
 import { PixelBuildingRenderer } from "./renderer.js";
+import { BuildingStudioSelection, editableBuildingSign } from "./studio-selection.js";
 import { createBuildingParkingPreview } from "./parking-preview.js";
 import { STREET_PROP_ROSTER, streetPropById } from "./street-props.js";
 import { buildNpc } from "../npcs3d/builders.js";
@@ -206,6 +207,9 @@ addViewerGroup("Piers & Docks", [
   { value: "dock:boatRamp", text: "Concrete Boat Launch" },
   { value: "dock:skiff", text: "Moored Fishing Skiff (decorative)" },
 ]);
+const randomOption = new Option("Random recipe (unsaved)", "");
+randomOption.disabled = true;
+els.presetSelect.appendChild(randomOption);
 els.presetSelect.value = "ref6";
 
 function setBuildingMenuOpen(isOpen) {
@@ -252,6 +256,7 @@ els.buildingMenuSearch.addEventListener("input", (e) => {
 
 // Re-filter when preset selection changes, so the search resets
 els.presetSelect.addEventListener("change", () => {
+  els.buildingMenuSearch.value = "";
   filterBuildingMenu("");
 });
 
@@ -280,7 +285,7 @@ function paletteChoices(recipe) {
 }
 
 let currentRecipe = structuredClone(PRESETS.ref6);
-let studioParkingPreset = els.presetSelect.value;
+const selection = new BuildingStudioSelection(els.presetSelect.value);
 let currentBuild = null;
 const SCALE_STORAGE_KEY = "buildings3d.saved-scales";
 
@@ -371,20 +376,10 @@ function syncUIFromRecipe(recipe) {
   els.rngBuildingScale.value = String(Math.round(modelScale * 100));
   els.valBuildingScale.textContent = String(Math.round(modelScale * 100));
 
-  // Show/hide archetype-specific controls cleanly
-  setVisible(
-    els.signSection,
-    arch === "roadsideStand" || arch === "redbanMarina" || arch === "commercialHall" || arch === "civicStation"
-  );
-  if (arch === "roadsideStand") {
-    els.signTextInput.value = recipe.stand?.signText || "HONEY";
-  } else if (arch === "redbanMarina") {
-    els.signTextInput.value = recipe.marina?.signText || "REDBAN";
-  } else if (arch === "commercialHall") {
-    els.signTextInput.value = recipe.commercial?.signText || "MARKET";
-  } else if (arch === "civicStation") {
-    els.signTextInput.value = recipe.civic?.signText || "POLICE";
-  }
+  // A visible sign input must actually target the rendered sign.
+  const sign = editableBuildingSign(recipe);
+  setVisible(els.signSection, !!sign);
+  if (sign) els.signTextInput.value = sign.target.signText || sign.fallback;
 
   setVisible(els.wrapSideWing, arch === "bungalow");
   setVisible(els.wrapCarport, arch === "bungalow");
@@ -419,12 +414,31 @@ const parkingPreview = createBuildingParkingPreview({
   section: document.getElementById("parkingStudio"),
   renderer,
   getBuilding: () => currentBuild?.group,
-  getPresetKey: () => studioParkingPreset,
-  canPreview: () => !currentProp && !document.body.classList.contains("interior-mode"),
+  getPresetKey: () => selection.parkingKey,
+  canPreview: () => selection.kind === "recipe" && !document.body.classList.contains("interior-mode"),
 });
+
+function syncStudioControls() {
+  const recipe = selection.kind === "recipe";
+  const canVary = recipe || selection.kind === "harbor";
+  els.randomStyleBtn.disabled = !canVary;
+  els.seedInput.disabled = !canVary;
+  els.paletteSelect.disabled = !recipe;
+  document.getElementById("palettePrevBtn").disabled = !recipe;
+  document.getElementById("paletteNextBtn").disabled = !recipe;
+  els.copyJsonBtn.disabled = !selection.canExportRecipe;
+  els.saveBuildingScaleBtn.disabled = !selection.canSaveScale;
+  if (!recipe) {
+    setVisible(els.scaleSection, false);
+    setVisible(els.signSection, false);
+    for (const wrap of [els.wrapSideWing, els.wrapCarport, els.wrapAwning, els.wrapShutters,
+      els.wrapAC, els.wrapSkylight, els.wrapChimney, els.wrapAntenna, els.wrapTank, els.wrapYard]) setVisible(wrap, false);
+  }
+}
 
 function clearProp() {
   if (currentProp) {
+    scaleReferenceNpc.group.removeFromParent();
     renderer.scene.remove(currentProp);
     currentProp = null;
   }
@@ -468,6 +482,8 @@ function showHarbor(prefix, id, seed = 1, keepView = false) {
   if (!keepView) fitViewToBounds(new THREE.Box3().setFromObject(display));
   els.seedInput.value = seed;
   els.title.textContent = `${spec.name} — ${currentHarbor.label}`;
+  syncStudioControls();
+  renderer.render();
 }
 
 function showDock(value) {
@@ -508,15 +524,19 @@ function showDock(value) {
   fitViewToBounds(new THREE.Box3().setFromObject(model)
     .expandByVector(new THREE.Vector3(1.2, 0.2, 1.2)));
   els.title.textContent = `${label} — Piers & Docks`;
+  syncStudioControls();
 }
 
 function showProp(id) {
   const def = streetPropById.get(id);
   if (!def) return;
+  selection.showProp(id);
+  currentHarbor = null;
   clearProp();
   if (currentBuild) renderer.scene.remove(currentBuild.group);
   syncExteriorMotion();
   setVisible(els.scaleSection, false);
+  syncStudioControls();
 
   const display = new THREE.Group();
   if (def.surface === "water") {
@@ -566,10 +586,17 @@ els.propSelect.addEventListener("change", () => {
     showProp(els.propSelect.value);
   } else {
     clearProp();
+    selection.clearProp();
     currentHarbor = null;
-    els.paletteSelect.disabled = false;
+    if (selection.baseKind !== "recipe") {
+      // Rebuild the retained spec/dock from the actual selected key and seed.
+      els.presetSelect.value = selection.baseKey;
+      els.presetSelect.dispatchEvent(new Event("change"));
+      return;
+    }
+    syncUIFromRecipe(currentRecipe);
     if (currentBuild) showHouseView();
-    els.title.textContent = currentRecipe.label;
+    syncStudioControls();
   }
 });
 
@@ -584,16 +611,17 @@ function rebuildHouse(keepView = false) {
   }
   currentBuild = buildProceduralHouse({ ...currentRecipe, studioPreview: true });
   showHouseView(keepView);
+  syncStudioControls();
 }
 
 // Event handlers
 els.rngBuildingScale.addEventListener("input", () => {
-  if (currentHarbor) return;
+  if (selection.kind !== "recipe") return;
   const percentage = Number(els.rngBuildingScale.value);
   const modelScale = percentage / 100;
   currentRecipe.modelScale = modelScale;
   els.valBuildingScale.textContent = String(percentage);
-  setBuildingScaleStatus("Unsaved scale changes.");
+  setBuildingScaleStatus(selection.canSaveScale ? "Unsaved scale changes." : "Random recipe scale is preview-only; export the recipe to keep it.");
   if (currentBuild) {
     currentBuild.group.scale.setScalar(modelScale);
     showHouseView();
@@ -601,10 +629,10 @@ els.rngBuildingScale.addEventListener("input", () => {
 });
 
 els.saveBuildingScaleBtn.addEventListener("click", () => {
-  if (currentHarbor) return;
+  if (!selection.canSaveScale) return;
   try {
     const overrides = readBuildingScaleOverrides();
-    const presetKey = els.presetSelect.value;
+    const presetKey = selection.recipeKey;
     overrides[presetKey] = currentRecipe.modelScale ?? 1;
     window.localStorage.setItem(SCALE_STORAGE_KEY, JSON.stringify(overrides));
     setBuildingScaleStatus(
@@ -617,9 +645,10 @@ els.saveBuildingScaleBtn.addEventListener("click", () => {
 
 const LAST_MODEL_KEY = "buildings3d.lastModel";
 function saveLastModel() {
+  if (!selection.baseKey) return;
   try {
     window.localStorage.setItem(LAST_MODEL_KEY, JSON.stringify({
-      value: els.presetSelect.value,
+      value: selection.baseKey,
       seed: Math.max(1, parseInt(els.seedInput.value, 10) || 1),
     }));
   } catch { /* private mode */ }
@@ -627,22 +656,22 @@ function saveLastModel() {
 
 els.presetSelect.addEventListener("change", () => {
   const key = els.presetSelect.value;
-  saveLastModel();
+  if (!key) return;
+  selection.selectPreset(key);
   if (key.startsWith("rh:") || key.startsWith("mb:")) {
-    studioParkingPreset = null;
     syncBuildingMenuSelection(key);
     showHarbor(key.slice(0, 2), key.slice(3), Math.max(1, parseInt(els.seedInput.value, 10) || 1));
+    saveLastModel();
     return;
   }
   if (key.startsWith("pier:") || key.startsWith("dock:")) {
-    studioParkingPreset = null;
     syncBuildingMenuSelection(key);
     showDock(key);
+    saveLastModel();
     return;
   }
   if (key.startsWith("detailed:")) {
     const baseKey = key.slice("detailed:".length);
-    studioParkingPreset = baseKey;
     currentRecipe = detailHouseRecipe(PRESETS[baseKey],
       Math.max(1, parseInt(els.seedInput.value, 10) || 1));
     loadSavedBuildingScale(currentRecipe, key);
@@ -650,18 +679,19 @@ els.presetSelect.addEventListener("change", () => {
     syncUIFromRecipe(currentRecipe);
     rebuildHouse();
     els.title.textContent = `${currentRecipe.label} (detailed)`;
+    saveLastModel();
     return;
   }
-  studioParkingPreset = key;
   currentRecipe = structuredClone(PRESETS[key]);
   loadSavedBuildingScale(currentRecipe, key);
   syncBuildingMenuSelection(key);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
+  saveLastModel();
 });
 
 els.paletteSelect.addEventListener("change", () => {
-  if (currentHarbor) return;
+  if (selection.kind !== "recipe") return;
   const selected = paletteChoices(currentRecipe).find(([key]) => key === els.paletteSelect.value)?.[1];
   if (!selected) return;
   currentRecipe.palette = curatedHomePalettes(currentRecipe)
@@ -670,6 +700,7 @@ els.paletteSelect.addEventListener("change", () => {
 });
 
 function stepPalette(direction) {
+  if (selection.kind !== "recipe") return;
   const count = els.paletteSelect.options.length;
   if (!count) return;
   const next = (els.paletteSelect.selectedIndex + direction + count) % count;
@@ -680,17 +711,15 @@ document.getElementById("palettePrevBtn").addEventListener("click", () => stepPa
 document.getElementById("paletteNextBtn").addEventListener("click", () => stepPalette(1));
 
 els.signTextInput.addEventListener("input", () => {
-  if (currentHarbor) return;
-  if (currentRecipe.stand) {
-    currentRecipe.stand.signText = els.signTextInput.value || "SHOP";
-    rebuildHouse(true);
-  } else if (currentRecipe.marina) {
-    currentRecipe.marina.signText = els.signTextInput.value || "REDBAN";
-    rebuildHouse(true);
-  }
+  if (selection.kind !== "recipe") return;
+  const sign = editableBuildingSign(currentRecipe);
+  if (!sign) return;
+  sign.target.signText = els.signTextInput.value || sign.fallback;
+  rebuildHouse(true);
 });
 
 els.randomStyleBtn.addEventListener("click", () => {
+  if (selection.kind === "prop" || selection.kind === "dock") return;
   const seed = randomBuildingSeed();
   if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed, true); saveLastModel(); return; }
   if (els.presetSelect.value.startsWith("detailed:")) {
@@ -706,7 +735,7 @@ els.randomStyleBtn.addEventListener("click", () => {
   const modelScale = currentRecipe.modelScale ?? 1;
   const curated = curatedHomePalettes(currentRecipe);
   if (curated) {
-    currentRecipe = seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed);
+    currentRecipe = seedCuratedHome(PRESETS[selection.parkingKey] || currentRecipe, seed);
     currentRecipe.modelScale = modelScale;
     syncUIFromRecipe(currentRecipe);
     saveLastModel();
@@ -730,14 +759,19 @@ els.randomStyleBtn.addEventListener("click", () => {
 
 els.randomAnyBtn.addEventListener("click", () => {
   const seed = randomBuildingSeed();
-  studioParkingPreset = null;
+  selection.selectRandom();
+  setBuildingScaleStatus("Random recipe (preview only).");
+  els.presetSelect.value = "";
+  syncBuildingMenuSelection("");
   parkingPreview.clearRandomDraft();
   currentRecipe = generateRecipeFromSeed(seed, null);
   syncUIFromRecipe(currentRecipe);
   rebuildHouse();
+  syncHomeLink();
 });
 
 els.seedInput.addEventListener("change", () => {
+  if (selection.kind === "prop" || selection.kind === "dock") return;
   const seed = Math.max(1, parseInt(els.seedInput.value, 10) || 1);
   saveLastModel();
   if (currentHarbor) { showHarbor(currentHarbor.prefix, currentHarbor.id, seed, true); saveLastModel(); return; }
@@ -747,7 +781,7 @@ els.seedInput.addEventListener("change", () => {
   }
   const modelScale = currentRecipe.modelScale ?? 1;
   currentRecipe = curatedHomePalettes(currentRecipe)
-    ? seedCuratedHome(PRESETS[els.presetSelect.value.replace(/^detailed:/, "")], seed)
+    ? seedCuratedHome(PRESETS[selection.parkingKey] || currentRecipe, seed)
     : currentRecipe.burger?.format === "express" || currentRecipe.archetype === "floridaSuburban"
       ? { ...currentRecipe, seed } : generateRecipeFromSeed(seed, currentRecipe.archetype);
   currentRecipe.modelScale = modelScale;
@@ -770,7 +804,7 @@ const toggleMap = [
 
 for (const [checkbox, setter] of toggleMap) {
   checkbox.addEventListener("change", () => {
-    if (currentHarbor) return;
+    if (selection.kind !== "recipe") return;
     setter(checkbox.checked);
     rebuildHouse(true);
   });
@@ -808,6 +842,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
 });
 
 els.copyJsonBtn.addEventListener("click", async () => {
+  if (!selection.canExportRecipe) return;
   const json = currentHarbor
     ? JSON.stringify({ assetType: `house:${currentHarbor.prefix}-${currentHarbor.id}`, ...currentHarbor.spec }, null, 2)
     : JSON.stringify(parkingPreview.recipeForExport(currentRecipe), null, 2);
@@ -831,13 +866,12 @@ window.addEventListener("resize", () => {
 {
   let last = null;
   try { last = JSON.parse(window.localStorage.getItem(LAST_MODEL_KEY) || "null"); } catch { /* private mode */ }
-  const known = last && [...els.presetSelect.options].some((o) => o.value === last.value);
+  const known = last?.value && [...els.presetSelect.options].some((o) => o.value === last.value);
   if (known && last.value !== els.presetSelect.value) {
     if (Number.isFinite(last.seed)) els.seedInput.value = Math.max(1, last.seed);
     els.presetSelect.value = last.value;
     els.presetSelect.dispatchEvent(new Event("change"));
   } else {
-    if (known && Number.isFinite(last.seed)) els.seedInput.value = Math.max(1, last.seed);
     syncUIFromRecipe(currentRecipe);
     rebuildHouse();
   }
@@ -920,13 +954,16 @@ function showPreviewLine(actor,line,remaining) {
 
 function sendPreviewAction(action,actorId) {
   const visit = preview.interior;
+  if (!visit) return false;
   interactInside(previewStore,preview,{actorId,action,visitId:visit.visitId,txId:crypto.randomUUID()}).then(result => {
     if (preview.interior !== visit) return;
     if (result.playerMesh) player._setAppearance(resolveLookConfig(result.playerMesh, NPC_PRESETS_BY_ID) || result.playerMesh);
     if (result.actorId) room.people.respond(actorId,player);
     if (action !== "talk") return menu.receive(result);
     const actor = visit.cast.find(a => a.id === actorId);
-    showPreviewLine(actor,interiorFeedback(result),result.remaining ?? []);
+    if (actor) showPreviewLine(actor,interiorFeedback(result),result.remaining ?? []);
+  }).catch(() => {
+    if (preview.interior === visit && action !== "talk") menu.receive({ ok: false, code: "TX_FAILED" });
   });
   return true;
 }
@@ -1012,8 +1049,7 @@ window.addEventListener("keydown", (event) => {
     if (room.group.visible && !following) fitRoom();
     return;
   }
-  if (!room.group.visible || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.target.matches("input, select, textarea") && event.code.startsWith("Arrow")) return;
+  if (!room.group.visible || isEditing || event.ctrlKey || event.metaKey || event.altKey) return;
   if (movementCodes.has(event.code)) {
     held.add(event.code);
     if (event.code.startsWith("Arrow")) event.preventDefault();
@@ -1026,6 +1062,9 @@ window.addEventListener("keydown", (event) => {
 });
 window.addEventListener("keyup", event => held.delete(event.code));
 window.addEventListener("blur", () => held.clear());
+document.addEventListener("focusin", (event) => {
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches("input, textarea, select"))) held.clear();
+});
 renderer.onPan = () => setFollow(false);
 followButton.onclick = toggleFollow;
 document.getElementById("roomView").onclick = frameInterior;
@@ -1165,8 +1204,8 @@ for (const [type, { label, storyHome }] of Object.entries(INTERIOR_TYPES)) {
 }
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
-  const key = els.presetSelect.value.replace(/^detailed:/, "");
-  return !els.propSelect.value && isHomeInterior(key) ? key : null;
+  const key = selection.parkingKey;
+  return key && isHomeInterior(key) ? key : null;
 }
 function syncHomeLink() {
   showHomeInterior.hidden = !selectedHome();
