@@ -24,6 +24,8 @@ import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage, batchSmallGroundFoliage } from "./foliage-instances.js";
+import { createFruitTreeEffects } from "./fruit-tree-effects.js";
+import { canShakeTree, FRUIT_TREE_EVENT } from "../shared/fruit-trees.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
@@ -476,8 +478,9 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
   spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
+const fruitTreeEffects = createFruitTreeEffects(renderer.scene, world, regionMap, (x,z)=>surfaceHeight(x,z,regionMap));
 const foliageBatches = [];
-const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group)
+const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isFruitRoot(entry.obj))
   .map(entry => ({ entry, obj: entry.obj }));
 if (cityEnabled("cityFoliageInstances")) {
   // Shared whole-model palms keep a single copy of their detailed geometry.
@@ -1756,6 +1759,11 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
+    if (msg.event===FRUIT_TREE_EVENT) {
+      if (!interiorState && Math.hypot(player.x-msg.x,player.z-msg.z)<80) fruitTreeEffects.trigger(msg);
+      else fruitTreeEffects.applyCrop(msg);
+      return;
+    }
     if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
     if (msg.event===COMPANION_LOCATE_EVENT){receiveCompanionLocate(msg);return;}
     if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
@@ -1970,6 +1978,7 @@ const net = new NetClient({
     else showPickupToast(interiorFeedback(msg));
   },
   onWelcome(msg) {
+    fruitTreeEffects.sync(msg.fruitTrees);
     worldSpeech.clear();
     pendingStreetTalk = null;
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
@@ -4095,6 +4104,7 @@ function attemptFire() {
 
   const excludeVehId = inDriveBy ? player.vehicle?.id : null;
   const targets = buildCombatTargets(excludeVehId, weapon.range + 6);
+  if (!inDriveBy && !interiorState && canShakeTree(weaponId)) targets.push(...fruitTreeEffects.state.near(player.x,player.z));
   const assisted = previewArcadeAim(weapon, targets);
   const aimHeading = assisted?.heading ?? (isTouchDevice
     ? (aimAssist.steering ?? player.heading) : getPointerAimHeading());
@@ -4136,6 +4146,11 @@ function attemptFire() {
   const muzzle3d = { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z };
 
   if (weapon.category === "melee") {
+    if (!net.isOnline) for (const hit of result.hits) {
+      if (hit.targetType!=="fruitTree") continue;
+      const event=fruitTreeEffects.state.hit(hit.targetId,weaponId,now);
+      if(event) fruitTreeEffects.trigger(event);
+    }
     if (weapon.fx.slashColor) {
       shootingFx.spawnMeleeSlash(
         { x: player.x, y: player.y + 0.9, z: player.z },
@@ -5383,6 +5398,7 @@ function tick(now) {
   });
 
   updateSfx(dt, activeInput);
+  fruitTreeEffects.update(dt, !interiorState && world.group.visible);
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();
   let expX = 0;

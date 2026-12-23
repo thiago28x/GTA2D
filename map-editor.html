@@ -599,6 +599,7 @@
       <button id="btnRotR" title="E">⟳ 15° (E)</button>
       <button id="btnFocus" title="F">Focus (F)</button>
     </div>
+    <div id="fruitTreeControls" hidden><label>Tree fruit <select id="treeFruit"></select></label><p id="treeFruitHint" class="hint"></p></div>
     <details id="foundationControls" class="editor-fold" data-tone="terrain" hidden>
       <summary data-icon="mountains">Building plot</summary>
       <div class="row">
@@ -1067,6 +1068,8 @@ import {
   releaseProceduralHouseEditorResources,
 } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
+import { fruitChoices, fruitForTree } from "./shared/fruit-trees.js";
+import { COLLECTING_ITEMS } from "./shared/collecting-items.js";
 import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
@@ -1830,6 +1833,7 @@ function serializeState() {
       objects.push({
         id: rec.id, source: rec.source, name: rec.name, category: rec.category,
         assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
+        ...(rec.fruit !== undefined ? { fruit: rec.fruit } : {}),
         ...(rec.shopMassing ? { shopMassing: rec.shopMassing } : {}),
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
@@ -1982,6 +1986,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
       replaceBuilding(rec, entry);
     }
     rec.pad = entry.pad;
+    rec.fruit = entry.fruit;
     rec.foundation = entry.foundation === "flatten" ? "flatten" : "raise";
     rec.propertyPricing = entry.propertyPricing ? { ...entry.propertyPricing } : null;
     rec.interior = entry.interior ? { ...entry.interior } : null;
@@ -3333,6 +3338,14 @@ function refreshBuildingInteriorUI(rec) {
   $("resetBuildingInterior").hidden = !rec.interior;
 }
 
+$("treeFruit").addEventListener("change",()=>{
+  const recs=selectedRecords(),rec=recs.length===1?recs[0]:null,choice=$("treeFruit").value;
+  if(!fruitChoices(rec).length)return;
+  rec.fruit=choice==="auto"?undefined:choice;
+  pushHistory({refreshGround:false});
+  const chosen=fruitForTree(rec);
+  $("treeFruitHint").textContent="Current: "+(chosen?COLLECTING_ITEMS[chosen].label:"No fruit");
+});
 function refreshSelectionUI() {
   if (modelScaleEdit && !selection.has(modelScaleEdit.selectedId)) closeModelScale();
   refreshPadInspector(selectedRecords());
@@ -3356,6 +3369,17 @@ function refreshSelectionUI() {
   requestEditorDraw();
   const recs = selectedRecords();
   $("transformWrap").hidden = !recs.length;
+  const treeRec = recs.length===1 ? recs[0] : null;
+  const fruits = fruitChoices(treeRec);
+  $("fruitTreeControls").hidden = !fruits.length;
+  if(fruits.length){
+    const picker=$("treeFruit");
+    picker.replaceChildren(new Option("Auto (sparse defaults)","auto"),new Option("None","none"),
+      ...fruits.map(id=>new Option(COLLECTING_ITEMS[id].label,id)));
+    picker.value=treeRec.fruit??"auto";
+    const chosen=fruitForTree(treeRec);
+    $("treeFruitHint").textContent="Current: "+(chosen?COLLECTING_ITEMS[chosen].label:"No fruit");
+  }
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
   const interiorBuilding = selectedInteriorBuilding(recs);
   refreshBuildingInteriorUI(interiorBuilding);

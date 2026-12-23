@@ -486,6 +486,7 @@ export class GameRoom {
         money: player.money,
         ownedWeapons: Object.keys(player.loadout.weapons),
         collectibles: [...player.collected],
+        fruitTrees: this.combat.fruitTrees.snapshot(this.combat.time),
         collectibleTotal: this.collectibles.length,
         missions: this.missions?.view(player),
         npcs: this.npcs?.view(player),

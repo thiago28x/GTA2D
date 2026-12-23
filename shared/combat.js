@@ -8,6 +8,8 @@ import {
   intersectRayCircle,
 } from "./weapons.js";
 import { getSeatedVehicleConfig, isSeatedOpenVehicle } from "./rider-config.js";
+import { createFruitTrees, canShakeTree } from "./fruit-trees.js";
+import { S2C, encodeMessage } from "./protocol.js";
 import { createEjection } from "./ejection.js";
 import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
@@ -25,6 +27,7 @@ export class Combat {
     this.room = room;
     this.time = 0;
     this.rockets = [];
+    this.fruitTrees = createFruitTrees(room.map);
   }
 
   targets(p) {
@@ -101,7 +104,9 @@ export class Combat {
     const melee = weapon.category === "melee";
     const offset = melee ? 0.35 : 0.65;
     const origin = { x: p.x + Math.sin(heading) * offset, z: p.z + Math.cos(heading) * offset };
-    const result = fireWeapon(loadout, weaponId, origin, heading, this.targets(p), now, loadout.rng);
+    const targets = this.targets(p);
+    if (canShakeTree(weaponId) && !p.vehicleId) targets.push(...this.fruitTrees.near(p.x,p.z));
+    const result = fireWeapon(loadout, weaponId, origin, heading, targets, now, loadout.rng);
     if (!result.fired) return false;
     if (!melee) {
       // Gunfire is noticeable, but firing into empty space is not itself a crime.
@@ -119,6 +124,16 @@ export class Combat {
       }
     }
     if (result.projectile) this.rockets.push({ ...result.projectile, p, ...origin });
+    for (const hit of result.hits) {
+      if (hit.targetType !== "fruitTree") continue;
+      const event = this.fruitTrees.hit(hit.targetId,weaponId,this.time);
+      if (!event) continue;
+      const payload = encodeMessage({ type:S2C.PLAYER_EVENT,...event });
+      for (const other of this.room.players.values()) {
+        // Crop state is small and shared even for players outside the visual range.
+        try { other.sendFn(payload); } catch {}
+      }
+    }
     this.apply(p, result.hits, !melee && !weapon.explosive);
     return true;
   }

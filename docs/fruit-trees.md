@@ -1,0 +1,6 @@
+# Fruit trees (first gameplay pass)
+- Select an authored leafy tree or palm in Map Editor (Objects or Foliage). In Selection > Tree fruit, choose Auto, None or the appropriate catalog fruit, then save. Palms support Fresh Coconut, leafy trees support the other five fruit IDs. Auto deterministically assigns roughly one in eight compatible trees without altering the map data.
+- In the game, look for small fruit clusters, approach the trunk, and use normal aim/melee with Fists (weapon wheel 1) or Baseball Bat (3). Only an actual valid melee hit accepted by the existing combat resolver shakes the tree. A fist releases up to two fruit, a bat up to three.
+- Six fruit per crop, with stock depletion and a 45-second refill from the first accepted hit. Online stock is shared by the room and reconnects obtain current crop state; offline uses the same local logic. Falling fruit bounce, settle and disappear after 22 seconds. These are visual drops only: no item pickup, player balance, inventory, trading, or actual Items Lab stock writes.
+- Only configured fruit-bearing roots are excluded from static foliage instancing for shake animation. Crop markers are instanced by fruit type, and animations/drops are bounded; inactive trees require no per-frame simulation.
+- The standalone /fruit-tree-test.html remains available for visual review.

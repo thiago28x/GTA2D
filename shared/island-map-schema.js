@@ -1,4 +1,5 @@
 import { requestRegionMap } from "./region-map-request.js";
+import { validTreeFruit } from "./fruit-trees.js";
 import { mapAssetCategory } from "./map-asset-catalog.js";
 import { normalizePopulation, validPopulation } from "./population-authoring.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
@@ -462,6 +463,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       }
       if (source === "added") {
         normalized.assetType = typeof entry.assetType === "string" ? entry.assetType : null;
+        if (validTreeFruit(normalized, entry.fruit)) normalized.fruit = entry.fruit;
         const shopMassing = normalizeShopMassing(normalized.assetType, entry.shopMassing);
         if (shopMassing && normalized.category === "building") normalized.shopMassing = shopMassing;
         normalized.seed = Number.isFinite(Number(entry.seed)) ? Math.floor(Number(entry.seed)) : 1;
@@ -720,6 +722,7 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       }
       if (!object.deleted && object.source === "added") {
         const category = mapAssetCategory(object.assetType);
+        if (object.fruit !== undefined && !validTreeFruit(object, object.fruit)) errors.push("Invalid fruit selection for object '" + id + "'.");
         if (!category) errors.push(`Object '${id}' has an unknown asset type '${object.assetType ?? ""}'.`);
         else if (object.category !== undefined && object.category !== category) {
           errors.push(`Object '${id}' has category '${object.category}' but '${object.assetType}' is '${category}'.`);
