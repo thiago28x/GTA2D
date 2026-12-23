@@ -24,7 +24,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
   let selected, hover, anchor, preview, press;
   let ground, runs, hits = [];
   const projectionFrame=createEditorProjectionFrame(),pointCache=createEditorPointProjectionCache();
-  let projectionContext=null,drawStamp=null;
+  let projectionContext=null,drawStamp=null,previewStamp=null;
 
   // Palette fences are still normal objects until explicitly converted.
   function loadRuns() {
@@ -94,7 +94,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
       hedgeColor = run.color || "";
     }
     drawing = draw;
-    hover = anchor = preview = press = handle = null;
+    hover = anchor = preview = press = handle = previewStamp = null;
     canvas.style.cursor = "";
     update();
   }
@@ -264,25 +264,39 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
   }
 
   function move(e) {
-    if (press && press.id !== e.pointerId) return;
+    if (press && press.id !== e.pointerId) return false;
     if (!anchor) {
-      if (!drawing) {
-        const {run, end} = pick(e);
-        hover = run;
-        canvas.style.cursor = end != null ? "grab" : run ? "pointer" : "";
-      }
-      return;
+      if (drawing) return false;
+      const {run, end} = pick(e);
+      const changed = hover !== run;
+      hover = run;
+      const cursor = end != null ? "grab" : run ? "pointer" : "";
+      if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+      return changed;
     }
     const b = snapped(e);
-    if (!b || [...anchor, ...b].some(n => Math.abs(n) > 500)) {
+    const valid = Boolean(b && ![...anchor, ...b].some(n => Math.abs(n) > 500));
+    const stamp = [anchor, path, handle, selected, ground, valid, valid ? b[0] : null, valid ? b[1] : null];
+    if (sameProjectionValues(previewStamp,stamp)) return false;
+    previewStamp = stamp;
+    if (!valid) {
       preview = null;
-      return update("Keep both ends inside the map bounds.");
+      update("Keep both ends inside the map bounds.");
+      return true;
     }
     if (path) {
       const points = drawing ? [anchor,b] : handles(selected).map((p,i) => i === handle ? b : p);
       preview = pathRun({ ...selected?.walk, points:curvedPoints(points) });
     } else preview = {a:anchor, b, segments:ground.clipFenceLine(anchor,b)};
     update();
+    return true;
+  }
+
+  function leave() {
+    if (press || anchor || !hover) return false;
+    hover = null;
+    canvas.style.cursor = "";
+    return true;
   }
 
   function up(e) {
@@ -360,5 +374,5 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
       ctx.stroke();
     }
   }
-  return {setActive, reset, down, move, up, cancel, cancelPress, remove, render, get dragging() { return press; }};
+  return {setActive, reset, down, move, up, leave, cancel, cancelPress, remove, render, get dragging() { return press; }};
 }

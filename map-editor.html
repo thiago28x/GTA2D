@@ -6603,6 +6603,7 @@ function absolutePointerScope() {
   if (editorMode === "roads" && roadEditor.draggingNode) return roadEditor.draggingNode;
   if (editorMode === "terrain" && terrainEditor.dragging) return terrainEditor.dragging;
   if (editorMode === "poles" && poleEditor.dragging) return poleEditor.dragging;
+  if (editorMode === "fences") return fenceEditor.dragging ?? fenceEditor;
   return placingPreview;
 }
 
@@ -6662,7 +6663,7 @@ function applyEditorPointerMove(e) {
     return;
   }
   if (editorMode === "roads") roadPointer = { clientX: e.clientX, clientY: e.clientY };
-  if (editorMode === "fences" && !drag) { fenceEditor.move(e); return; }
+  if (editorMode === "fences" && !drag) { if (fenceEditor.move(e)) requestEditorDraw(); return; }
   if (editorMode === "poles" && !drag) { poleEditor.move(e); return; }
   if (!drag && editorMode === "foliage" && foliageBrushing) { queueBrushInput("foliage", e); return; }
   if (!drag && editorMode === "objects" && beachPropBrushing && beachPropStroke?.pointerId === e.pointerId) { queueBrushInput("beach-prop", e); return; }
@@ -6842,6 +6843,10 @@ canvas.addEventListener("pointerleave", () => {
   roadPointer = null;
   if (placingPreview) placingPreview.visible = false;
   if (editorMode === "roads") { roadEditor.updatePickHover(null); roadEditor.showCutPreview(null); }
+  if (editorMode === "fences" && !fenceEditor.dragging) {
+    pointerSamples.clear();
+    if (fenceEditor.leave()) requestEditorDraw();
+  }
   if (!drag) setGizmoHover(null);
 });
 
@@ -6861,7 +6866,11 @@ canvas.addEventListener("pointerup", (e) => {
     finishPropDrag(true);
     return;
   }
-  if (editorMode === "fences" && e.button === 0) { fenceEditor.up(e); return; }
+  if (editorMode === "fences" && e.button === 0) {
+    pointerSamples.clear(e.pointerId);
+    fenceEditor.up(e); // Controller applies this exact release point.
+    return;
+  }
   if (editorMode === "poles" && e.button === 0) {
     pointerSamples.drain(poleEditor.dragging, applyEditorPointerMove, e);
     poleEditor.up(e);
@@ -8730,7 +8739,7 @@ for (const ev of ["pointerdown", "pointerup", "pointercancel", "wheel", "keydown
 canvas.addEventListener("pointermove", () => {
   // Merely moving across the canvas in object mode does not alter the scene.
   if (drag?.mode === "selectRect") return; // the marquee is DOM-only until release
-  if (drag || placing || editorMode === "fences" || editorMode === "poles") requestEditorDraw();
+  if (drag || placing) requestEditorDraw();
 }, true);
 canvas.addEventListener("pointerleave", () => { requestEditorDraw(); });
 
