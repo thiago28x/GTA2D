@@ -1258,6 +1258,7 @@ export async function createGameServer(overrides = {}) {
                 spawnNearPlayerId: ws.data.spawnNearPlayerId ?? null,
                 spawnOverride: ws.data.editorPlaySpawn ?? null,
                 nearbyVehicleWelcome: msg.nearbyVehicleWelcome === true,
+                stillJoining: ownsJoin,
                 sendFn: (payload) => ws.send(payload),
                 closeFn: (code, reason) => ws.close(code, reason),
               });

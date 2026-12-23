@@ -1,4 +1,4 @@
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, privateHeaders } from "./util.js";
 import { getRegion } from "../../shared/regions.js";
 
 /**
@@ -37,6 +37,7 @@ export function createFriendRoutes({ auth, store, roomRegistry, getPresence, get
       return null;
     }
 
+    cors=privateHeaders(cors);
     const user = await auth.authenticate(bearer(req));
     if (!user) return err(401, "unauthorized", "Not logged in.", cors);
 

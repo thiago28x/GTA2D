@@ -1,4 +1,4 @@
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, privateHeaders } from "./util.js";
 import { DEFAULT_REGION_ID } from "../../shared/regions.js";
 
 /**
@@ -14,6 +14,7 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
       return null;
     }
 
+    cors=privateHeaders(cors);
     const user = await auth.authenticate(bearer(req));
     if (!user) return err(401, "unauthorized", "Not logged in.", cors);
 

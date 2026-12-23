@@ -6,6 +6,19 @@ import {
 } from "./npc-relationship.js";
 import { encodeMessage, S2C } from "./protocol.js";
 import { companionProfile } from "./companions.js";
+import { npcPersistenceState,loadNpcPersistence,queueNpcPersistence,retryNpcPersistence,detachNpcPersistence } from "./npc-persistence.js";
+
+function normalizeStoredState(raw) {
+  if (!raw || typeof raw.npcId!=="string" || (!getNpc(raw.npcId) && !companionProfile(raw.npcId))) return null;
+  const base=defaultNpcState(raw.npcId),state={...base,...raw};
+  // Preserve all valid persisted fields, including newer companion journal
+  // flags; fill only missing/malformed core values from older partial saves.
+  for (const key of ["affection","trust","respect","storyStep","talkCount","lastTalkedAt"])
+    if (!Number.isFinite(state[key])) state[key]=base[key];
+  if (!state.flags || typeof state.flags!=="object" || Array.isArray(state.flags)) state.flags=base.flags;
+  if (!Array.isArray(state.memories)) state.memories=base.memories;
+  return state;
+}
 
 /**
  * Authoritative NPC relationships. The client only *requests* a talk; the
@@ -35,22 +48,17 @@ export class NpcService {
   }
 
   async attach(player) {
-    player.npcs = {
-      states: new Map(), // npcId -> relationship state
-      ready: false,
-      detached: false,
-      companionWrites: new Map(),
-    };
-    if (this.store?.getNpcStates) {
-      try {
-        for (const state of await this.store.getNpcStates(player.id)) {
-          if (getNpc(state.npcId) || companionProfile(state.npcId)) player.npcs.states.set(state.npcId, state);
-        }
-      } catch (error) {
-        console.warn("[npcs] Could not load NPC state:", error.message);
-      }
-    }
-    player.npcs.ready = true;
+    player.npcs=npcPersistenceState();
+    await loadNpcPersistence(player,this.store,normalizeStoredState);
+  }
+
+  maintain(player,now=Date.now()) {
+    return retryNpcPersistence(player,this.store,normalizeStoredState,
+      ()=>this.publish(player),id=>this.publish(player,{companionSaved:id}),now);
+  }
+
+  queueRelationship(player,state) {
+    return queueNpcPersistence(player,this.store,state,id=>this.publish(player,{companionSaved:id}));
   }
 
   stateFor(player, npcId) {
@@ -59,6 +67,7 @@ export class NpcService {
 
   /** Contacts view: met NPCs first (by affection), then unmet locals/cast. */
   view(player) {
+    if (!player.npcs?.ready) return {ready:false,contacts:[]};
     const contacts = namedNpcs().filter((card) => !this.positions || this.positions[card.id]).map((card) => {
       const state = this.stateFor(player, card.id);
       const pos = this.position(card);
@@ -77,7 +86,7 @@ export class NpcService {
       };
     });
     for (const state of player.npcs.states.values()) {
-      if (!state.flags?.companionRide) continue;
+      if (state.flags?.companionRide!==true || !player.npcs.durableContacts.has(state.npcId)) continue;
       const card = companionProfile(state.npcId);
       if (!card) continue;
       contacts.push({id:card.id,name:card.name,bodyPreset:card.presetId,role:"Companion",tier:1,
@@ -95,8 +104,8 @@ export class NpcService {
   }
 
   publish(player, extra = {}) {
-    if (!player.npcs.detached) {
-      player.sendFn(encodeMessage({ type: S2C.NPC_STATE, ...this.view(player), ...extra }));
+    if (!player.npcs?.detached) {
+      try { player.sendFn(encodeMessage({type:S2C.NPC_STATE,...this.view(player),...extra})); } catch {}
     }
   }
 
@@ -118,6 +127,15 @@ export class NpcService {
       this.publish(player, { talk: { npcId, ok: false, reason: "too_far" } });
       return;
     }
+    if (!player.npcs?.ready) {
+      // Keep story/ordinary speech usable during a storage hiccup, but never
+      // mutate relationship state before the prior state has been read.
+      this.maintain(player);
+      this.publish(player,{talk:{npcId,ok:true,counted:false,relationshipPending:true,
+        line:story?.line??npcDialogueLine(card,"stranger",0),...(story?{story:true}:{}),
+        stageBefore:"stranger",stage:"stranger",card:npcCardSummary(card)}});
+      return;
+    }
     const prev = this.stateFor(player, npcId);
     const { state, counted, stageBefore, stageAfter } = applyTalk(prev);
     // Line is chosen by the stage you were at when you walked up, so the
@@ -125,10 +143,7 @@ export class NpcService {
     const line = story?.line ?? npcDialogueLine(card, stageBefore, prev.talkCount);
     state.lastLine = line;
     player.npcs.states.set(npcId, state);
-    if (counted && this.store?.saveNpcState) {
-      Promise.resolve(this.store.saveNpcState(player.id, state)).catch((error) =>
-        console.warn("[npcs] Could not save NPC state:", error.message));
-    }
+    if (counted) this.queueRelationship(player,state);
     this.publish(player, {
       talk: {
         npcId,
@@ -155,27 +170,12 @@ export class NpcService {
       flags:{...before.flags,companionRide:true,companionMemory:memory,
         companionLastOuting:outingId,companionLastAt:Date.now()}};
     state.stage=stageFor(state);
-    player.npcs.states.set(profile.id,state);
-    const writes=player.npcs.companionWrites;
-    const write=(writes.get(profile.id) ?? Promise.resolve())
-      .then(async()=>{
-        await this.store?.saveNpcState?.(player.id,state);
-        // The phone may open on the first, optimistic Contacts update.
-        // Let it retry authorized history once the earned contact is durable.
-        if(!before.flags?.companionRide && this.store?.saveNpcState)
-          this.publish(player,{companionSaved:profile.id});
-      })
-      .catch(error=>console.warn("[companions] Could not save outing:",error.message));
-    writes.set(profile.id,write);
-    write.finally(()=>{ if(writes.get(profile.id)===write) writes.delete(profile.id); });
+    this.queueRelationship(player,state);
     this.publish(player);
     return {affection:state.affection-before.affection,trust:state.trust-before.trust};
   }
 
   async detach(player) {
-    if (player.npcs) {
-      player.npcs.detached = true;
-      await Promise.all(player.npcs.companionWrites?.values() ?? []);
-    }
+    await detachNpcPersistence(player,this.store);
   }
 }
