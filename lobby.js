@@ -1,7 +1,8 @@
 import { API_URL, getToken, redirectToLanding, requireAuth } from "./game3d/auth.js";
 import { detectMissionLanguage } from "./game3d/vice-key-mission-i18n.js";
 import { entryTranslator, entryUrl } from "./shared/entry-i18n.js";
-import { REGIONS, getHighestUnlockedRegion } from "./shared/regions.js";
+import { REGIONS } from "./shared/regions.js";
+import { createLobbyDispatch, isLobbyAdmission, regionUnlocked, islandCardKey, friendCardKey } from "./shared/lobby-client-state.js";
 import { getAutoJoinRegion } from "./shared/auto-join.js";
 import { createStandaloneUiClickPlayer, installUiClickSounds } from "./game3d/ui-sfx.js";
 
@@ -36,7 +37,7 @@ const COPY = {
     queuePosition: "#{position} of {total}", queueWait: "Waiting for room capacity…", joinFail: "Unable to join island.",
     offline: "Cannot reach the lobby server. Please try again.", leaveFail: "Failed to leave queue. Please try again.",
     expired: "Session expired. Please log in again.", login: "Please log in to play.", requestFail: "Lobby request failed.",
-    anotherTab: "Lobby was opened in another tab. Refresh this page to reconnect here.",
+    anotherTab: "Lobby was opened in another tab. Refresh this page to reconnect here.", cancelling: "Cancelling…", story_crossing_only: "Continue the story to reach this island.",
   },
   pt: {
     rewardAdded: "Bônus diário recebido", nextReward: "Próximo bônus às {time}", heatBalance: "Saldo",
@@ -51,7 +52,7 @@ const COPY = {
     queuePosition: "#{position} de {total}", queueWait: "Aguardando vaga na sala…", joinFail: "Não foi possível entrar na ilha.",
     offline: "Não foi possível conectar ao servidor do lobby. Tente novamente.", leaveFail: "Não foi possível sair da fila. Tente novamente.",
     expired: "Sua sessão expirou. Entre novamente.", login: "Entre na sua conta para jogar.", requestFail: "Falha na solicitação do lobby.",
-    anotherTab: "O lobby foi aberto em outra aba. Atualize esta página para reconectar aqui.",
+    anotherTab: "O lobby foi aberto em outra aba. Atualize esta página para reconectar aqui.", cancelling: "Cancelando…", story_crossing_only: "Continue a história para chegar a esta ilha.",
   },
   es: {
     rewardAdded: "Recompensa diaria recibida", nextReward: "Próxima recompensa a las {time}", heatBalance: "Saldo",
@@ -66,7 +67,7 @@ const COPY = {
     queuePosition: "#{position} de {total}", queueWait: "Esperando un lugar en la sala…", joinFail: "No se pudo entrar en la isla.",
     offline: "No se pudo conectar con el servidor de la sala. Inténtalo de nuevo.", leaveFail: "No se pudo salir de la cola. Inténtalo de nuevo.",
     expired: "La sesión caducó. Vuelve a iniciar sesión.", login: "Inicia sesión para jugar.", requestFail: "Error en la solicitud de la sala.",
-    anotherTab: "La sala se abrió en otra pestaña. Actualiza esta página para conectarte de nuevo.",
+    anotherTab: "La sala se abrió en otra pestaña. Actualiza esta página para conectarte de nuevo.", cancelling: "Cancelando…", story_crossing_only: "Continúa la historia para llegar a esta isla.",
   },
   it: {
     rewardAdded: "Ricompensa giornaliera ricevuta", nextReward: "Prossima ricompensa alle {time}", heatBalance: "Saldo",
@@ -81,7 +82,7 @@ const COPY = {
     queuePosition: "#{position} di {total}", queueWait: "In attesa di un posto nella stanza…", joinFail: "Impossibile entrare nell'isola.",
     offline: "Impossibile raggiungere il server della lobby. Riprova.", leaveFail: "Impossibile uscire dalla coda. Riprova.",
     expired: "Sessione scaduta. Accedi di nuovo.", login: "Accedi per giocare.", requestFail: "Richiesta alla lobby fallita.",
-    anotherTab: "La lobby è stata aperta in un'altra scheda. Aggiorna questa pagina per riconnetterti qui.",
+    anotherTab: "La lobby è stata aperta in un'altra scheda. Aggiorna questa pagina per riconnetterti qui.", cancelling: "Annullamento…", story_crossing_only: "Continua la storia per raggiungere quest’isola.",
   },
 };
 let savedLanguage;
@@ -234,16 +235,22 @@ async function initLobby() {
   const { token, user: initialUser } = await requireAuth();
 
   const state = {
-    token: getToken() || token,
+    token,
     user: initialUser,
     selectedRegionId: null,
     visibleRegions: [],
     lobbyLoaded: false,
     regionStatsById: new Map(),
-    rooms: [],
     server: null,
-    queue: null,
-    joining: false,
+    dispatch:createLobbyDispatch(),
+    snapshotVersion:0,
+    socketFresh:false,
+    dispatchTimer:null,
+    statusRequest:null,
+    dispatchTargetRegion:null,
+    lastObservedTicket:null,
+    ignoreTicketForFriend:null,
+    pendingHttpIntent:null,
     ws: null,
     reconnectDelayMs: 1500,
     reconnectTimer: null,
@@ -255,8 +262,7 @@ async function initLobby() {
   }
 
   function isRegionUnlockedForUser(region) {
-    const live = region && state.regionStatsById.get(region.id);
-    return !!region && (live?.storyGate ? live.unlocked : userLevel() >= region.minLevel);
+    return regionUnlocked(region&&state.regionStatsById.get(region.id)||region,userLevel());
   }
 
   function getSelectedVisibleRegion() {
@@ -280,7 +286,7 @@ async function initLobby() {
     showAlert(initialBannerMsg);
   }
 
-  let heatWallet;
+  let heatWallet,heatPending=false;
   function renderHeat() {
     if (!heatWallet) return;
     const { dailyReward, balance } = heatWallet;
@@ -293,14 +299,16 @@ async function initLobby() {
   }
 
   async function refreshHeat() {
+    if(heatPending||state.unloading||document.hidden)return;
+    heatPending=true;
     try {
       const { ok, data } = await apiJson("/api/shop/wallet");
-      if (!ok || !data.dailyReward) return;
+      if (!ok || !data.dailyReward || !Number.isFinite(Number(data.balance))) return;
       heatWallet = data;
       renderHeat();
     } catch {
       // The lobby remains playable if the wallet service is unavailable.
-    }
+    } finally {heatPending=false;}
   }
 
   function renderPlayerInfo() {
@@ -312,7 +320,7 @@ async function initLobby() {
   }
 
   function renderServerHealth() {
-    const srv = state.server;
+    const srv = state.socketFresh ? state.server : null;
     const rawStatus = String(srv?.status || "").toLowerCase();
     const statusKey = ["healthy", "elevated", "saturated", "critical"].includes(rawStatus) ? rawStatus : "healthy";
     const label = t(srv ? statusKey : "connecting");
@@ -325,7 +333,14 @@ async function initLobby() {
     dom.serverHealthMeta.textContent = t("health", { players: totalPlayers, rooms: activeRooms });
   }
 
+  let islandRenderKey=null;
   function renderIslandGrid() {
+    const lastPlayedRegionId=getLastPlayedRegionId();
+    const key=state.lobbyLoaded?islandCardKey({language,regions:state.visibleRegions,selectedRegionId:state.selectedRegionId,lastPlayedRegionId,
+      phase:state.dispatch.phase,queueRegionId:state.dispatch.queue?.regionId,playerLevel:userLevel()}):"loading:"+language;
+    if(key===islandRenderKey)return;
+    islandRenderKey=key;
+    const focused=dom.islandGrid.contains(document.activeElement)?document.activeElement.dataset.regionId:null;
     if (!state.lobbyLoaded) {
       dom.unlockSummary.textContent = t("loading");
       dom.islandGrid.replaceChildren(el("div", "room-empty", t("loadingList")));
@@ -339,7 +354,6 @@ async function initLobby() {
       return;
     }
 
-    const lastPlayedRegionId = getLastPlayedRegionId();
     let unlockedCount = 0;
     const cards = regions.map((baseRegion) => {
       const live = state.regionStatsById.get(baseRegion.id) || baseRegion;
@@ -354,7 +368,8 @@ async function initLobby() {
         `island-card${selected ? " is-selected" : ""}${unlocked ? "" : " is-locked"}`
       );
       card.type = "button";
-      card.disabled = !unlocked;
+      card.disabled = !unlocked||!state.dispatch.canJoin;
+      card.dataset.regionId=baseRegion.id;
       card.setAttribute("aria-pressed", selected ? "true" : "false");
 
       const top = el("div", "island-top");
@@ -376,7 +391,7 @@ async function initLobby() {
 
       if (unlocked) {
         // Visual only: the whole card is the button, clicking anywhere plays.
-        const playBtn = el("span", "btn btn-primary island-play-btn", t(state.joining && selected ? "joining" : "play"));
+        const playBtn = el("span", "btn btn-primary island-play-btn", t(state.dispatch.phase==="joining"&&selected?"joining":state.dispatch.queue?.regionId===baseRegion.id?"queued":"play"));
         playBtn.setAttribute("aria-hidden", "true");
         footer.append(playBtn);
       } else {
@@ -388,7 +403,7 @@ async function initLobby() {
       if (unlocked) {
         card.setAttribute("aria-label", t("playIsland", { name: baseRegion.name }));
         card.addEventListener("click", () => {
-          if (state.joining) return;
+          if(!state.dispatch.canJoin)return;
           state.selectedRegionId = baseRegion.id;
           renderIslandGrid();
           requestJoin(baseRegion.id, null);
@@ -400,10 +415,13 @@ async function initLobby() {
 
     dom.unlockSummary.textContent = t("open", { unlocked: unlockedCount, total: regions.length });
     dom.islandGrid.replaceChildren(...cards);
+    if(focused)cards.find(card=>card.dataset.regionId===focused&&!card.disabled)?.focus({preventScroll:true});
   }
 
   function renderQueuePanel() {
-    const q = state.queue;
+    const q = state.dispatch.queue;
+    dom.cancelQueueBtn.disabled=!state.dispatch.canCancel;
+    dom.cancelQueueBtn.textContent=t(state.dispatch.phase==="cancelling"?"cancelling":"cancelQueue");
     if (!q) {
       dom.queuePanel.hidden = true;
       return;
@@ -436,12 +454,7 @@ async function initLobby() {
         state.regionStatsById.set(reg.id, reg);
       }
     }
-    if (Array.isArray(payload.rooms)) {
-      state.rooms = payload.rooms;
-    }
-    if (payload.server) {
-      state.server = payload.server;
-    }
+    if(payload.server){state.server=payload.server;state.socketFresh=true;}
 
     const selected = getSelectedVisibleRegion();
     if (!selected || !isRegionUnlockedForUser(selected)) {
@@ -454,117 +467,158 @@ async function initLobby() {
     renderIslandGrid();
   }
 
-  function handleQueueUpdate(msg) {
-    state.queue = {
-      position: msg.position,
-      queueLength: msg.queueLength,
-      regionPosition: msg.regionPosition,
-      regionQueueLength: msg.regionQueueLength,
-      estimatedWaitSec: msg.estimatedWaitSec,
-      regionId: msg.regionId,
-      reason: msg.reason,
-    };
-    renderQueuePanel();
+  function renderDispatch(){
+    renderIslandGrid();renderQueuePanel();renderLobbyFriends();
   }
-
-  function clearQueuePanel() {
-    state.queue = null;
-    renderQueuePanel();
+  function clearDispatchTimer(){if(state.dispatchTimer){clearTimeout(state.dispatchTimer);state.dispatchTimer=null;}}
+  function handleQueueUpdate(msg){
+    if(!state.dispatch.queueUpdate(msg))return false;
+    if(state.dispatch.phase!=="cancelling")clearDispatchTimer();
+    state.selectedRegionId=msg.regionId;renderDispatch();return true;
   }
-
-  function setJoining(flag) {
-    state.joining = flag;
-    renderIslandGrid();
+  function clearQueuePanel(){
+    if(state.dispatch.queueLeft()){clearDispatchTimer();renderDispatch();}
   }
-
-  async function apiJson(path, options = {}) {
-    const activeToken = getToken() || state.token;
-    const headers = {
-      Authorization: `Bearer ${activeToken}`,
-      ...(options.headers || {}),
-    };
-    const res = await fetch(`${API_URL}${path}`, { ...options, headers });
-    const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, data };
+  function admit(body,{explicit=false}={}){
+    if(!explicit){
+      const target=state.dispatch.phase==="joining"?state.dispatchTargetRegion:state.dispatch.phase==="queued"?state.dispatch.queue?.regionId:requestedRegionParam;
+      if(target&&body?.regionId!==target)return false;
+      if(state.dispatch.phase==="joining"&&state.ignoreTicketForFriend&&body?.ticket===state.ignoreTicketForFriend)return false;
+    }
+    if(!state.dispatch.admit(body))return false;
+    stopLobby();redirectToGame(body);return true;
   }
-
-  function handleHttpJoinResponse(res) {
-    if (!res.ok) {
-      if (res.status === 401 || res.status === 403 && res.data?.error === "unauthorized") {
-        redirectToLanding(t("expired"), true);
-        return;
-      }
-      showAlert(lobbyText(res.data, "joinFail"));
+  function failJoin(message){
+    if(state.unloading||state.dispatch.phase==="superseded")return;
+    state.dispatch.failJoin();clearDispatchTimer();renderDispatch();
+    if(message)showAlert(message);
+  }
+  function failCancel(message){
+    state.dispatch.cancelFailed();clearDispatchTimer();renderDispatch();
+    if(message)showAlert(message);
+  }
+  function stopLobby(){
+    if(state.unloading)return;
+    state.unloading=true;clearDispatchTimer();
+    if(state.reconnectTimer){clearTimeout(state.reconnectTimer);state.reconnectTimer=null;}
+    state.statusRequest?.controller.abort();friendsRequest?.abort();
+    if(state.ws){try{state.ws.close();}catch{}state.ws=null;}
+  }
+  function sessionCurrent(){
+    if(state.unloading)return false;
+    if(getToken()===state.token)return true;
+    stopLobby();redirectToLanding(t("login"),false);return false;
+  }
+  function expireSession(){
+    if(state.unloading)return;
+    const clear=getToken()===state.token;stopLobby();redirectToLanding(t("expired"),clear);
+  }
+  async function apiJson(path,options={}){
+    if(!sessionCurrent())throw new DOMException("Session changed","AbortError");
+    const headers={Authorization:"Bearer "+state.token,...(options.headers||{})};
+    const timeout=AbortSignal.timeout(10000);
+    const signal=options.signal?AbortSignal.any([options.signal,timeout]):timeout;
+    const res=await fetch(API_URL+path,{...options,headers,signal,cache:"no-store"});
+    let data;
+    try{data=await res.json();}catch(error){if(res.ok)throw error;data={};}
+    if(!sessionCurrent())throw new DOMException("Session changed","AbortError");
+    if(res.status===401){expireSession();throw new DOMException("Session expired","AbortError");}
+    if(res.ok&&(!data||typeof data!=="object"||Array.isArray(data)))throw new Error("Invalid response");
+    return {ok:res.ok,status:res.status,data:data??{}};
+  }
+  function handleHttpJoinResponse(res,fallback="joinFail"){
+    if(state.unloading||state.dispatch.phase==="superseded")return;
+    if(!res.ok){
+      if(res.status===403&&res.data?.error==="unauthorized"){expireSession();return;}
+      failJoin(lobbyText(res.data,fallback));return;
+    }
+    const body=res.data;
+    if(body.status==="admitted"&&isLobbyAdmission(body)){admit(body,{explicit:true});return;}
+    if(body.status==="queued"&&handleQueueUpdate(body))return;
+    failJoin(t(fallback));
+  }
+  async function syncLobbyStatus({recover=false}={}){
+    if(!sessionCurrent()||state.dispatch.phase==="superseded")return false;
+    if(state.statusRequest){if(!recover)return state.statusRequest.promise;state.statusRequest.controller.abort();}
+    const controller=new AbortController(),request={controller,promise:null};
+    const revision=state.dispatch.revision,snapshotVersion=state.snapshotVersion;
+    state.statusRequest=request;
+    request.promise=(async()=>{
+      try{
+        const res=await apiJson("/lobby/status",{method:"GET",signal:controller.signal});
+        if(!res.ok||state.statusRequest!==request)return false;
+        if(state.snapshotVersion===snapshotVersion)applyLobbyState(res.data);
+        const activeTicket=res.data.activeTicket;
+        state.lastObservedTicket=isLobbyAdmission(activeTicket)?activeTicket.ticket:null;
+        if(state.dispatch.revision!==revision||state.pendingHttpIntent!==null&&!recover)return true;
+        // Never resume an earlier region's ticket contrary to a direct
+        // selection, nor use a known stale ticket for a new friend request.
+        const target=state.dispatch.phase==="joining"?state.dispatchTargetRegion:state.dispatch.phase==="queued"?state.dispatch.queue?.regionId:state.dispatch.phase==="idle"?requestedRegionParam:null;
+        const allowTicket=(!target||activeTicket?.regionId===target)&&
+          !(state.dispatch.phase==="joining"&&state.ignoreTicketForFriend&&activeTicket?.ticket===state.ignoreTicketForFriend);
+        const outcome=state.dispatch.reconcile({...res.data,activeTicket:allowTicket?activeTicket:null},{recover});
+        if(outcome==="admission"){admit(activeTicket);return true;}
+        if(outcome==="queue"){if(state.dispatch.phase!=="cancelling")clearDispatchTimer();state.selectedRegionId=state.dispatch.queue?.regionId??state.selectedRegionId;}
+        if(outcome==="left"||outcome==="not-joined")clearDispatchTimer();
+        renderDispatch();
+        if(recover&&state.dispatch.phase==="cancelling")failCancel(t("leaveFail"));
+        else if(recover&&outcome==="not-joined")showAlert(t("joinFail"));
+        return true;
+      }catch{return false;}
+      finally{if(state.statusRequest===request)state.statusRequest=null;}
+    })();
+    return request.promise;
+  }
+  function armDispatchTimeout(){
+    clearDispatchTimer();
+    state.dispatchTimer=setTimeout(async()=>{
+      state.dispatchTimer=null;
+      const ok=await syncLobbyStatus({recover:true});
+      if(state.unloading)return;
+      if(ok){if(state.dispatch.busy)armDispatchTimeout();return;}
+      if(state.dispatch.phase==="cancelling")failCancel(t("leaveFail"));
+      else if(state.dispatch.phase==="joining")failJoin(t("offline"));
+    },10000);
+  }
+  async function requestJoin(regionId,roomId=null){
+    if(!sessionCurrent()||!state.dispatch.beginJoin())return;
+    hideAlert();state.selectedRegionId=regionId;state.dispatchTargetRegion=regionId;state.ignoreTicketForFriend=null;renderDispatch();
+    const ws=state.ws;
+    if(ws&&ws.readyState===WebSocket.OPEN){
+      const payload={type:"lobby_join",regionId};if(roomId)payload.roomId=roomId;
+      try{ws.send(JSON.stringify(payload));armDispatchTimeout();return;}
+      catch{} // The server may have seen the send. Reconcile before retrying.
+      if(!(await syncLobbyStatus({recover:true}))&&!state.unloading)failJoin(t("offline"));
       return;
     }
-
-    const body = res.data || {};
-    if (body.status === "admitted" && body.ticket) {
-      redirectToGame(body);
-      return;
-    }
-    if (body.status === "queued") {
-      handleQueueUpdate(body);
-    }
+    const intent=state.dispatch.intent;state.pendingHttpIntent=intent;
+    try{
+      const res=await apiJson("/lobby/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({regionId,roomId})});
+      if(intent===state.dispatch.intent)handleHttpJoinResponse(res);
+    }catch{
+      if(intent===state.dispatch.intent&&!state.unloading&&!(await syncLobbyStatus({recover:true})))failJoin(t("offline"));
+    }finally{if(state.pendingHttpIntent===intent)state.pendingHttpIntent=null;}
   }
-
-  async function requestJoin(regionId, roomId = null) {
-    if (state.joining) return;
-    hideAlert();
-
-    const ws = state.ws;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      const payload = { type: "lobby_join", regionId };
-      if (roomId) payload.roomId = roomId;
-      ws.send(JSON.stringify(payload));
-      return;
+  async function cancelQueue(){
+    if(!sessionCurrent()||!state.dispatch.beginCancel())return;
+    renderDispatch();
+    const ws=state.ws;
+    if(ws&&ws.readyState===WebSocket.OPEN){
+      try{ws.send(JSON.stringify({type:"lobby_leave_queue"}));armDispatchTimeout();return;}
+      catch{}
     }
-
-    setJoining(true);
-    try {
-      const res = await apiJson("/lobby/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ regionId, roomId }),
-      });
-      handleHttpJoinResponse(res);
-    } catch {
-      showAlert(t("offline"));
-    } finally {
-      setJoining(false);
-    }
-  }
-
-  async function cancelQueue() {
-    const ws = state.ws;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "lobby_leave_queue" }));
+    const intent=state.dispatch.intent;state.pendingHttpIntent=intent;
+    try{
+      const res=await apiJson("/lobby/leave-queue",{method:"POST"});
+      if(intent!==state.dispatch.intent)return;
+      if(!res.ok||res.data?.ok!==true){failCancel(t("leaveFail"));return;}
       clearQueuePanel();
-      return;
-    }
-
-    dom.cancelQueueBtn.disabled = true;
-    try {
-      await apiJson("/lobby/leave-queue", { method: "POST" });
-      clearQueuePanel();
-    } catch {
-      showAlert(t("leaveFail"));
-    } finally {
-      dom.cancelQueueBtn.disabled = false;
-    }
-  }
-
-  async function fetchInitialLobbyStatus() {
-    try {
-      const res = await apiJson("/lobby/status", { method: "GET" });
-      if (res.ok && res.data) {
-        applyLobbyState(res.data);
-      } else if (res.status === 401) {
-        redirectToLanding(t("expired"), true);
+    }catch{
+      if(intent===state.dispatch.intent&&!state.unloading){
+        await syncLobbyStatus({recover:true});
+        if(state.dispatch.phase==="cancelling")failCancel(t("leaveFail"));
       }
-    } catch {
-      // WebSocket connection or retry will populate once reachable.
-    }
+    }finally{if(state.pendingHttpIntent===intent)state.pendingHttpIntent=null;}
   }
 
   function scheduleWsReconnect() {
@@ -578,12 +632,8 @@ async function initLobby() {
   }
 
   function connectLobbyWs() {
-    if (state.unloading) return;
-    const activeToken = getToken() || state.token;
-    if (!activeToken) {
-      redirectToLanding(t("login"));
-      return;
-    }
+    if(!sessionCurrent()||state.dispatch.phase==="superseded"||state.ws)return;
+    const activeToken=state.token;
 
     let ws;
     try {
@@ -592,13 +642,19 @@ async function initLobby() {
       scheduleWsReconnect();
       return;
     }
-    state.ws = ws;
-
-    ws.addEventListener("open", () => {
-      state.reconnectDelayMs = 1500;
+    state.ws=ws;
+    const connectTimeout=setTimeout(()=>{
+      if(state.ws===ws&&ws.readyState===WebSocket.CONNECTING){try{ws.close();}catch{}}
+    },10000);
+    ws.addEventListener("open",()=>{
+      clearTimeout(connectTimeout);
+      if(state.ws!==ws||!sessionCurrent())return;
+      state.reconnectDelayMs=1500;
+      void syncLobbyStatus();
     });
 
     ws.addEventListener("message", (event) => {
+      if(state.ws!==ws||!sessionCurrent())return;
       let msg;
       try {
         msg = JSON.parse(event.data);
@@ -607,30 +663,35 @@ async function initLobby() {
       }
       if (!msg || typeof msg.type !== "string") return;
 
-      if (msg.type === "lobby_state") {
-        applyLobbyState(msg);
+      if(msg.type==="lobby_state"){
+        state.snapshotVersion++;applyLobbyState(msg);
       } else if (msg.type === "lobby_queue_update") {
         handleQueueUpdate(msg);
       } else if (msg.type === "lobby_admitted") {
-        if (msg.ticket) redirectToGame(msg);
+        admit(msg);
       } else if (msg.type === "lobby_queue_left") {
         clearQueuePanel();
       } else if (msg.type === "error") {
-        showAlert(lobbyText(msg, "requestFail"));
+        const message=lobbyText(msg,"requestFail");
+        if(state.dispatch.phase==="joining")failJoin(message);
+        else if(state.dispatch.phase==="cancelling")failCancel(message);
+        else showAlert(message);
       }
     });
 
-    ws.addEventListener("close", (event) => {
-      if (state.ws === ws) state.ws = null;
-      if (state.unloading) return;
-      if (event.code === 4001) {
-        redirectToLanding(t("expired"), true);
-        return;
+    ws.addEventListener("close",event=>{
+      clearTimeout(connectTimeout);
+      if(state.ws!==ws)return;
+      state.ws=null;state.socketFresh=false;renderServerHealth();
+      if(state.unloading)return;
+      if(event.code===4001){expireSession();return;}
+      if(event.code===4002){
+        clearDispatchTimer();state.dispatch.supersede();state.statusRequest?.controller.abort();
+        renderDispatch();showAlert(t("anotherTab"));return;
       }
-      if (event.code === 4002) {
-        showAlert(t("anotherTab"));
-        return;
-      }
+      // A response may have been lost during disconnect. Read the
+      // authoritative queue/ticket before offering another dispatch.
+      if(state.dispatch.busy)armDispatchTimeout();
       scheduleWsReconnect();
     });
 
@@ -639,24 +700,15 @@ async function initLobby() {
     });
   }
 
-  async function logout() {
-    dom.logoutBtn.disabled = true;
-    const activeToken = getToken() || state.token;
-    try {
-      if (activeToken) {
-        await fetch(`${API_URL}/auth/logout`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${activeToken}` },
-        });
-      }
-    } catch {
-      // Always clear local token and leave even if network request fails.
-    } finally {
-      try {
-        localStorage.removeItem(STORAGE_TOKEN_KEY);
-      } catch {}
-      state.unloading = true;
-      location.href = entryUrl("landing.html", language);
+  async function logout(){
+    if(state.unloading)return;
+    dom.logoutBtn.disabled=true;stopLobby();
+    try{
+      if(getToken()===state.token)await fetch(API_URL+"/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+state.token},signal:AbortSignal.timeout(5000)});
+    }catch{}
+    finally{
+      try{if(getToken()===state.token)localStorage.removeItem(STORAGE_TOKEN_KEY);}catch{}
+      location.href=entryUrl("landing.html",language);
     }
   }
 
@@ -682,22 +734,22 @@ async function initLobby() {
   dom.cancelQueueBtn.addEventListener("click", cancelQueue);
   dom.logoutBtn.addEventListener("click", logout);
 
-  window.addEventListener("beforeunload", () => {
-    state.unloading = true;
-    if (state.reconnectTimer) {
-      clearTimeout(state.reconnectTimer);
-      state.reconnectTimer = null;
-    }
-    if (state.ws) {
-      try { state.ws.close(); } catch {}
-    }
+  window.addEventListener("pagehide",stopLobby);
+  window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+  window.addEventListener("storage",event=>{
+    if(event.key===STORAGE_TOKEN_KEY&&event.newValue!==state.token)sessionCurrent();
   });
 
   // --- Friends: presence + join straight from the lobby ---
   const friendsListEl = document.getElementById("lobbyFriendsList");
-  let friendsData;
+  let friendsData,friendsRequest=null,friendRenderKey=null,friendFormBusy=false;
+  const busyFriends=new Set();
   function renderLobbyFriends() {
     if (!friendsListEl || !friendsData) return;
+    const key=friendCardKey({language,data:friendsData,phase:state.dispatch.phase,busyIds:busyFriends});
+    if(key===friendRenderKey)return;
+    friendRenderKey=key;
+    const focused=friendsListEl.contains(document.activeElement)?document.activeElement.dataset.friendAction:null;
     const { friends = [], incoming = [] } = friendsData;
     const rows = [];
     for (const person of incoming) {
@@ -705,9 +757,10 @@ async function initLobby() {
       const id = el("div", "lobby-friend-id");
       id.append(el("b", "", person.username), el("span", "", t("wants")));
       const accept = el("button", "btn btn-pink lobby-friend-btn", t("accept"));
-      accept.type = "button";
-      accept.addEventListener("click", async () => {
-        accept.disabled = true;
+      accept.type="button";accept.dataset.friendAction="accept:"+person.userId;accept.disabled=busyFriends.has(person.userId);
+      accept.addEventListener("click",async()=>{
+        if(busyFriends.has(person.userId)||!sessionCurrent())return;
+        busyFriends.add(person.userId);renderLobbyFriends();
         try {
           const res = await apiJson("/friends/respond", {
             method: "POST",
@@ -715,12 +768,9 @@ async function initLobby() {
             body: JSON.stringify({ userId: person.userId, accept: true }),
           });
           if (!res.ok) showAlert(lobbyText(res.data, "acceptFail"));
-          else void refreshLobbyFriends();
-        } catch {
-          showAlert(t("acceptFail"));
-        } finally {
-          accept.disabled = false;
-        }
+          else await refreshLobbyFriends(true);
+        }catch{if(!state.unloading)showAlert(t("acceptFail"));}
+        finally{busyFriends.delete(person.userId);renderLobbyFriends();}
       });
       row.append(id, accept);
       rows.push(row);
@@ -735,26 +785,17 @@ async function initLobby() {
       row.append(id);
       if (person.joinable) {
         const join = el("button", "btn btn-pink lobby-friend-btn", t("join"));
-        join.type = "button";
-        join.addEventListener("click", async () => {
-          join.disabled = true;
-          try {
-            const res = await apiJson("/friends/join", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ userId: person.userId }),
-            });
-            if (res.ok && res.data.status === "admitted" && res.data.ticket) {
-              redirectToGame(res.data);
-              return;
-            }
-            const queued = res.ok && res.data.status === "queued";
-            showAlert(queued ? queueText(res.data.reason) : lobbyText(res.data, "joinFriendFail"));
-          } catch {
-            showAlert(t("joinFriendFail"));
-          } finally {
-            join.disabled = false;
-          }
+        join.type="button";join.dataset.friendAction="join:"+person.userId;join.disabled=!state.dispatch.canJoin;
+        join.addEventListener("click",async()=>{
+          if(!sessionCurrent()||!state.dispatch.beginJoin())return;
+          hideAlert();state.dispatchTargetRegion=null;state.ignoreTicketForFriend=state.lastObservedTicket;
+          const intent=state.dispatch.intent;state.pendingHttpIntent=intent;renderDispatch();
+          try{
+            const res=await apiJson("/friends/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:person.userId})});
+            if(intent===state.dispatch.intent)handleHttpJoinResponse(res,"joinFriendFail");
+          }catch{
+            if(intent===state.dispatch.intent&&!state.unloading&&!(await syncLobbyStatus({recover:true})))failJoin(t("joinFriendFail"));
+          }finally{if(state.pendingHttpIntent===intent)state.pendingHttpIntent=null;}
         });
         row.append(join);
       }
@@ -763,21 +804,24 @@ async function initLobby() {
     friendsListEl.replaceChildren(...(rows.length
       ? rows
       : [el("div", "lobby-friend-empty", t("noFriends"))]));
+    if(focused)Array.from(friendsListEl.querySelectorAll("button")).find(b=>b.dataset.friendAction===focused&&!b.disabled)?.focus({preventScroll:true});
   }
-  async function refreshLobbyFriends() {
-    if (!friendsListEl || state.unloading) return;
-    try {
-      const res = await apiJson("/friends");
-      if (!res.ok) return;
-      friendsData = res.data;
-      renderLobbyFriends();
-    } catch {}
+  async function refreshLobbyFriends(force=false){
+    if(!friendsListEl||state.unloading||document.hidden)return;
+    if(friendsRequest){if(!force)return;friendsRequest.abort();}
+    const controller=new AbortController();friendsRequest=controller;
+    try{
+      const res=await apiJson("/friends",{signal:controller.signal});
+      if(!res.ok||friendsRequest!==controller)return;
+      friendsData=res.data;renderLobbyFriends();
+    }catch{}finally{if(friendsRequest===controller)friendsRequest=null;}
   }
   document.getElementById("lobbyFriendForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const input = document.getElementById("lobbyFriendInput");
     const username = input.value.trim();
-    if (!username) return;
+    if(!username||friendFormBusy||!sessionCurrent())return;
+    friendFormBusy=true;const submit=event.currentTarget.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
     try {
       const res = await apiJson("/friends/request", {
         method: "POST",
@@ -785,20 +829,23 @@ async function initLobby() {
         body: JSON.stringify({ username }),
       });
       if (res.ok) {
-        input.value = "";
+        if(input.value.trim()===username)input.value="";
         showAlert(res.data.status === "accepted"
           ? t("newFriend", { name: res.data.username })
           : t("sent", { name: res.data.username }), { info: true });
-        void refreshLobbyFriends();
+        void refreshLobbyFriends(true);
       } else {
         showAlert(lobbyText(res.data, "sendFail"));
       }
-    } catch {
-      showAlert(t("sendFail"));
-    }
+    }catch{if(!state.unloading)showAlert(t("sendFail"));}
+    finally{friendFormBusy=false;if(submit)submit.disabled=false;}
   });
   refreshLobbyFriends();
-  setInterval(refreshLobbyFriends, 15000);
+  setInterval(()=>{if(!state.unloading&&!document.hidden)void refreshLobbyFriends();},15000);
+  setInterval(()=>{
+    if(state.unloading||document.hidden||state.dispatch.phase==="superseded")return;
+    if(!state.ws||state.ws.readyState!==WebSocket.OPEN)void syncLobbyStatus();
+  },5000);
 
   renderPlayerInfo();
   renderServerHealth();
@@ -806,9 +853,9 @@ async function initLobby() {
 
   void refreshHeat();
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) void refreshHeat();
+    if(!document.hidden&&!state.unloading){void refreshHeat();void refreshLobbyFriends();if(state.dispatch.phase!=="superseded")void syncLobbyStatus();}
   });
-  await fetchInitialLobbyStatus();
+  await syncLobbyStatus();
 
   // Skip the island picker when the user already set up their 3D character,
   // can only access island #1 (low level), and a room there is free/empty/
@@ -821,14 +868,14 @@ async function initLobby() {
   });
   if (
     autoRegion &&
-    state.lobbyLoaded &&
+    state.dispatch.canJoin&&!state.unloading&&state.lobbyLoaded &&
     (!requestedRegionParam || requestedRegionParam === autoRegion.id)
   ) {
     state.selectedRegionId = autoRegion.id;
     await requestJoin(autoRegion.id, null);
   }
 
-  connectLobbyWs();
+  if(!state.unloading)connectLobbyWs();
 }
 
 initLobby();

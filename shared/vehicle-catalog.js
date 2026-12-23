@@ -2439,7 +2439,7 @@ const holidaySpecs=Object.fromEntries(Object.values(HOLIDAY_CAR_MODELS).map(mode
     acquisition:"premium",rarityWeight:0,pools:[],palettes:[model.color],
   })];
 }));
-export const VEHICLE_SPECS=Object.freeze({...baseVehicleSpecs,...holidaySpecs});
+export const VEHICLE_SPECS=Object.freeze(Object.assign(Object.create(null), baseVehicleSpecs, holidaySpecs));
 export const VEHICLE_IDS = Object.freeze(Object.keys(VEHICLE_SPECS));
 
 export function isPremiumVehicle(id) {

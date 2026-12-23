@@ -122,6 +122,7 @@ export const ENTRY_COPY = {
     "queueEarlier": ["Waiting in queue behind earlier players.", "Aguardando os jogadores que entraram na fila antes de você.", "Esperando a los jugadores que entraron antes en la cola.", "In coda dietro ai giocatori arrivati prima."],
     "queueCapacity": ["All rooms are currently at capacity.", "Todas as salas estão lotadas.", "Todas las salas están llenas.", "Tutte le stanze sono al completo."],
     "queueFriend": ["Your friend's room is full. You're in the queue for it.", "A sala do seu amigo está lotada. Você está na fila.", "La sala de tu amigo está llena. Estás en la cola.", "La stanza del tuo amico è piena. Sei in coda per entrarci."],
+    "map_unavailable": ["This island's map is unavailable. Please try again later.", "O mapa desta ilha está indisponível. Tente novamente mais tarde.", "El mapa de esta isla no está disponible. Inténtalo más tarde.", "La mappa di quest’isola non è disponibile. Riprova più tardi."],
     "regionDisabled": ["This island is currently disabled.", "Esta ilha está desativada no momento.", "Esta isla está desactivada en este momento.", "Quest'isola è disattivata al momento."],
     "unknownRegion": ["This island was not found.", "Essa ilha não foi encontrada.", "No se encontró esa isla.", "Isola non trovata."],
     "levelLocked": ["This island unlocks at level {level}.", "Esta ilha é desbloqueada no nível {level}.", "Esta isla se desbloquea en el nivel {level}.", "Quest'isola si sblocca al livello {level}."],

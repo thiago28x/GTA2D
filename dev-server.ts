@@ -1,7 +1,7 @@
-import { mkdirSync, writeFileSync } from "fs";
 import { extname, resolve } from "path";
-import { REGIONS_BY_ID } from "./shared/regions.js";
-import { loadRegionMap } from "./server/world/map-loader.js";
+import { clearMapCache, getRegionMapPath, inspectRegionMap } from "./server/world/map-loader.js";
+import { isDirectMapEditorRequest, mapSaveRegion } from "./server/http/map-save-guard.js";
+import { writeIslandMapFile } from "./server/world/map-writer.js";
 import { validatePropertyPlacements } from "./shared/property-map-validation.js";
 import { validateIslandMap } from "./shared/island-map-schema.js";
 import { createLocalReload } from "./server/local-reload.js";
@@ -59,10 +59,11 @@ Bun.serve({
     }
 
     if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
-      const regionId = decodeURIComponent(url.pathname.slice("/__save-map/".length)).trim();
-      if (!REGIONS_BY_ID[regionId]) {
-        return Response.json({ ok: false, error: `Unknown regionId '${regionId}'.` }, { status: 400 });
+      if (!isDirectMapEditorRequest(req, server.requestIP(req)?.address)) {
+        return Response.json({ ok: false, error: "Direct local editor only." }, { status: 403 });
       }
+      const regionId = mapSaveRegion(url.pathname);
+      if (!regionId) return Response.json({ ok: false, error: "Unknown regionId." }, { status: 400 });
       let rawBody: unknown;
       try {
         rawBody = await req.json();
@@ -73,12 +74,11 @@ Bun.serve({
       if (!check.ok) {
         return Response.json({ ok: false, errors: check.errors }, { status: 400 });
       }
-      const deedErrors = validatePropertyPlacements(check.map, { previousMap: loadRegionMap(regionId) });
+      const deedErrors = validatePropertyPlacements(check.map, { previousMap: inspectRegionMap(regionId).lastGood });
       if (deedErrors.length) return Response.json({ ok:false, errors:deedErrors }, { status:400 });
-      const mapsDir = resolve(ROOT, "data", "island-maps");
-      mkdirSync(mapsDir, { recursive: true });
-      const targetFile = resolve(mapsDir, `${regionId}.json`);
-      writeFileSync(targetFile, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+      try { writeIslandMapFile(getRegionMapPath(regionId), check.map); }
+      catch (error) { return Response.json({ ok: false, error: "Map write failed: " + String(error) }, { status: 500 }); }
+      clearMapCache(regionId);
       return Response.json({ ok: true, regionId, path: `data/island-maps/${regionId}.json` });
     }
     if (req.method === "PUT" && url.pathname === "/__save-vehicle-performance") {

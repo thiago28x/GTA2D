@@ -4,7 +4,9 @@ import { dailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
 import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
-import { appendFileSync, mkdirSync, writeFileSync } from "fs";
+import { appendFileSync, mkdirSync } from "fs";
+import { isDirectMapEditorRequest, mapSaveRegion } from "./http/map-save-guard.js";
+import { writeIslandMapFile } from "./world/map-writer.js";
 import { resolve } from "path";
 import { docksideLocations, DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { martaLocations } from "../shared/marta-locations.js";
@@ -36,13 +38,15 @@ import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { createSystemMonitor } from "./services/system-monitor.js";
 import { RoomRegistry } from "./services/room-registry.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
-import { DEFAULT_REGION_ID, REGIONS_BY_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
-import { validateIslandMap } from "../shared/island-map-schema.js";
+import { DEFAULT_REGION_ID, getRegion, isRegionUnlocked } from "../shared/regions.js";
+import { createDefaultIslandMap, validateIslandMap } from "../shared/island-map-schema.js";
 import { saveVehiclePerformance, saveVehiclePrice, VEHICLE_PRICE_ROUTE } from "./vehicle-performance-store.js";
 import {
   DEFAULT_REGION_STATUS_PATH,
   clearMapCache,
+  createRegionMapLoader,
   getRegionMapPath,
+  inspectRegionMap,
   loadRegionMap,
   loadRegionStatus,
   saveRegionStatus,
@@ -127,6 +131,14 @@ export async function createGameServer(overrides = {}) {
     ? "/game-ui/" + activeVersion.commit : null;
   const releaseAssets = config.serveStatic && productionRelease && config.releaseAssetsDirectory
     ? loadReleaseAssetIndex(config.releaseAssetsDirectory, activeVersion) : null;
+  // A sealed release must serve and simulate the same committed map. Local
+  // editor/legacy mode instead follows its mutable canonical source.
+  const mapSource = overrides.mapSource ?? (releaseAssets
+    ? createRegionMapLoader({ mapsDir: resolve(releaseAssets.current, "data", "island-maps") })
+    : { load: loadRegionMap, inspect: inspectRegionMap, path: getRegionMapPath, clear: clearMapCache });
+  // Do not register a production server or begin its heartbeat with an
+  // unavailable default world. Only local editor mode can start to repair it.
+  if (!localDev) mapSource.load(DEFAULT_REGION_ID, { strict: true });
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
   const housingFlags = housingPlaytestFlags(config,store,process.env,activeVersion);
@@ -154,7 +166,7 @@ export async function createGameServer(overrides = {}) {
   const isStoryProfile = (user) => !!user?.isTest && user.username?.startsWith("Dockside_");
   async function hasWorkshopCrossing(user, req, srv) {
     if (!user || (liveViceKeyStory && isStoryProfile(user)) || (!liveViceKeyStory && (!storyWorkshop || !isStoryProfile(user) || !isDirectLocalRequest(req, srv)))) return false;
-    const homeId = room.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER?.buildingId;
+    const homeId = currentDefaultRoom().docksidePlaytest?.workshopAnchors?.OWNED_TRAILER?.buildingId;
     if (!homeId) return false;
     const records = await store.getMissionProgress(user.id);
     const paid = records.some(({ missionId, status, progress }) =>
@@ -173,6 +185,8 @@ export async function createGameServer(overrides = {}) {
     return !enrolled && isRegionUnlocked(STORY_ARRIVAL_REGION, user.level);
   }
   const liveStory = Object.freeze({ snapshot: () => baseWorkshop });
+  const editorMapErrors = new Map();
+  let editorStoryError = null;
   let reviewMap = null;
   if (localDev?.readOnlyMap !== undefined) {
     if (!wakeUpBroke) throw new Error("Read-only map source is only supported for the local Wake Up Broke review.");
@@ -180,16 +194,43 @@ export async function createGameServer(overrides = {}) {
     if (!result.ok) throw new Error("Invalid read-only Vice Key map: " + result.errors.join(" "));
     reviewMap = result.map;
   }
-  if (wakeUpBroke) reviewMap = withTravisOpeningAssets(reviewMap ?? loadRegionMap(DOCKSIDE_REGION));
+  if (wakeUpBroke) {
+    try { reviewMap = withTravisOpeningAssets(reviewMap ?? mapSource.load(DOCKSIDE_REGION,{strict:true})); }
+    catch (error) {
+      if (!localDev || localDev.readOnlyMap !== undefined) throw error;
+      // A regular local editor can still repair a bad canonical source.
+      editorStoryError = error.message;
+    }
+  }
   const readMap = (id) => {
-    const map = id === DOCKSIDE_REGION && reviewMap ? reviewMap : loadRegionMap(id);
-    return liveViceKeyStory && id === DOCKSIDE_REGION ? withTravisOpeningAssets(map) : map;
+    if (id === DOCKSIDE_REGION && reviewMap) return reviewMap;
+    const map = mapSource.load(id,{strict:true});
+    return (wakeUpBroke || liveViceKeyStory) && id === DOCKSIDE_REGION ? withTravisOpeningAssets(map) : map;
+  };
+  const getRegionMapStatus = id => {
+    if (id === DOCKSIDE_REGION && reviewMap) return {ok:true, revision:"read-only-review"};
+    const state = mapSource.inspect(id);
+    if (state.ok) {
+      editorMapErrors.delete(id);
+      return {ok:true, revision:state.revision};
+    }
+    if (localDev) editorMapErrors.set(id,state.error.message);
+    return {ok:false, revision:state.revision, reason:"This island's map is unavailable. Please try again later."};
   };
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
-  let editorStoryError = null;
-  const layoutFactory = (regionId) => {
-    const map = readMap(regionId);
+  const layoutFactory = (regionId, {pinned = false} = {}) => {
+    let map;
+    try { map = readMap(regionId); }
+    catch (error) {
+      if (!localDev || !pinned) throw error;
+      if (error.code === "MAP_UNAVAILABLE") editorMapErrors.set(regionId,error.message);
+      else editorStoryError = `${getRegion(regionId)?.name ?? regionId}: ${error.message}`;
+      // Rescue only: keep the HTTP editor alive, with an explicitly
+      // unjoinable empty room. No player enters this surrogate world.
+      return { map: mapSource.load(regionId) ?? createDefaultIslandMap(regionId), colliders: [], buildingAnchors: [],
+        initialParkedVehicles: [], mapError: error.message };
+    }
     const isDocksideMap = (docksidePlaytest || liveViceKeyStory) && regionId === DOCKSIDE_REGION;
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
@@ -216,7 +257,7 @@ export async function createGameServer(overrides = {}) {
     } catch (error) {
       if (!localDev) throw error;
       editorStoryError = `${map.name}: ${error.message}`;
-      return layout;
+      return { ...layout, mapError: error.message };
     }
   };
 
@@ -305,6 +346,7 @@ export async function createGameServer(overrides = {}) {
     config,
     systemMonitor,
     layoutFactory,
+    getRegionMapStatus,
     defaultRoomOptions: {
       trafficCount: overrides.trafficCount,
       serverInstanceId,
@@ -329,6 +371,7 @@ export async function createGameServer(overrides = {}) {
     roomIdOverride: config.roomId,
   });
   const room = defaultEntry.room;
+  const currentDefaultRoom = () => roomRegistry.getRoom(config.roomId) ?? room;
   // Paid challenges have a separate session-owned escrow fence. Its
   // absence disables paid stakes, never ordinary gameplay or free matches.
   try { await store.openChallengeLease?.(serverInstanceId); }
@@ -551,12 +594,12 @@ export async function createGameServer(overrides = {}) {
       },
     },
     getSettings: () => ({
-      roomId: room.roomId,
-      maxPlayers: room.maxPlayers,
+      roomId: currentDefaultRoom().roomId,
+      maxPlayers: currentDefaultRoom().maxPlayers,
       maxRooms: systemMonitor.getMetrics(roomRegistry.rooms.size).maxRoomsHard,
       db: store.mode,
-      vehicles: room.vehicles.vehicles.size,
-      colliders: room.colliders.length,
+      vehicles: currentDefaultRoom().vehicles.vehicles.size,
+      colliders: currentDefaultRoom().colliders.length,
       http: `http://127.0.0.1:${server.port}`,
       ws: `ws://127.0.0.1:${server.port}/ws`,
       players: roomRegistry.getTotalPlayers(),
@@ -670,7 +713,7 @@ export async function createGameServer(overrides = {}) {
 
       if (url.pathname === "/__story-workshop") {
         if (!storyWorkshop || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
-        const layout = room.docksidePlaytest;
+        const layout = currentDefaultRoom().docksidePlaytest;
         const available = {
           MARINA: layout?.MARINA, BAIT_SHOP: layout?.BAIT_SHOP,
           ...layout?.workshopAnchors,
@@ -689,7 +732,8 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/__dockside-playtest") {
         if (!docksidePlaytest || !isDirectLocalRequest(req, srv)) return new Response("Not Found", { status: 404 });
         if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-        if (editorStoryError) return new Response(editorStoryError, { status: 503 });
+        const mapError = editorMapErrors.get(DOCKSIDE_REGION);
+        if (editorStoryError || mapError) return new Response(editorStoryError || mapError, { status: 503 });
         const token = bearer(req);
         const existing = token ? await auth.authenticate(token) : null;
         if (isStoryProfile(existing)) {
@@ -741,7 +785,7 @@ export async function createGameServer(overrides = {}) {
       if (localDev && req.method === "GET") {
         if (url.pathname === "/__dev") return Response.json(localDev.checkout);
         if (url.pathname === "/__editor-errors" && isDirectLocalRequest(req, srv)) {
-          return Response.json(editorStoryError ? [editorStoryError] : [], { headers: { "Cache-Control": "no-store" } });
+          return Response.json([...editorMapErrors.values(), ...(editorStoryError ? [editorStoryError] : [])], { headers: { "Cache-Control": "no-store" } });
         }
         if (url.pathname === "/__reload") {
           srv.timeout(req, 0);
@@ -764,13 +808,11 @@ export async function createGameServer(overrides = {}) {
 
       if (req.method === "PUT" && url.pathname.startsWith("/__save-map/")) {
         if (reviewMap) return err(403, "read_only_map", "This preview cannot save map files. Save in your original editor, then start a new preview.", cors);
-        const directIp = srv.requestIP(req)?.address || "";
-        const isLocal = isLoopbackIp(directIp) && !req.headers.get("x-forwarded-for") && !req.headers.get("cf-connecting-ip");
-        if (!isLocal) return err(403, "forbidden", "Local loopback only.", cors);
-        const regionId = decodeURIComponent(url.pathname.slice("/__save-map/".length)).trim();
-        if (!REGIONS_BY_ID[regionId]) {
-          return err(400, "invalid_region", `Unknown regionId '${regionId}'.`, cors);
+        if (!localDev || !config.devMode || config.trustProxy || !isDirectMapEditorRequest(req, srv.requestIP(req)?.address)) {
+          return err(403, "forbidden", "Direct local editor only.", cors);
         }
+        const regionId = mapSaveRegion(url.pathname);
+        if (!regionId) return err(400, "invalid_region", "Unknown regionId.", cors);
         let rawBody;
         try {
           rawBody = await req.json();
@@ -781,17 +823,18 @@ export async function createGameServer(overrides = {}) {
         if (!check.ok) {
           return Response.json({ ok: false, errors: check.errors }, { status: 400, headers: cors });
         }
-        const deedErrors = validatePropertyPlacements(check.map, {previousMap:loadRegionMap(regionId)});
+        // Do not permit deed removal based on a surrogate default after a
+        // corrupt source. With no last-good version, protect all known lots.
+        const deedErrors = validatePropertyPlacements(check.map, {previousMap:mapSource.inspect(regionId).lastGood});
         if (deedErrors.length) return Response.json({ok:false,errors:deedErrors}, {status:400,headers:cors});
-        const targetPath = getRegionMapPath(regionId);
+        const targetPath = mapSource.path(regionId);
         try {
-          mkdirSync(resolve(ROOT, "data", "island-maps"), { recursive: true });
-          writeFileSync(targetPath, JSON.stringify(check.map, null, 2) + "\n", "utf8");
+          writeIslandMapFile(targetPath, check.map);
         } catch (error) {
           if (!localDev) throw error;
           return err(500, "map_write_failed", error.message, cors);
         }
-        clearMapCache(regionId);
+        mapSource.clear(regionId);
         roomRegistry.refreshEmptyRoomsForRegion(regionId);
         return Response.json(
           { ok: true, regionId, path: `data/island-maps/${regionId}.json` },
@@ -838,18 +881,20 @@ export async function createGameServer(overrides = {}) {
       if (url.pathname === "/version") return activeVersion(req.method, cors);
 
       if (url.pathname === "/health") {
-        const defaultStats = room.getStats();
+        const defaultStats = currentDefaultRoom().getStats();
+        const mapAvailable = getRegionMapStatus(DEFAULT_REGION_ID).ok && !roomRegistry.getRoomEntry(config.roomId)?.mapError;
         const totalPlayers = roomRegistry.getTotalPlayers();
         const detailed = isDirectLocalRequest(req, srv) ||
           Boolean(await remoteAdmin.getAdmin(req, resolvePublicOrigin(req, url, config)).catch(() => null));
         if (detailed) cors["Cache-Control"] = "private, no-store";
         if (!detailed) {
-          return Response.json({ ok: true, players: totalPlayers }, { headers: cors });
+          return Response.json({ ok: mapAvailable, players: totalPlayers }, { status: mapAvailable ? 200 : 503, headers: cors });
         }
         const mem = process.memoryUsage();
         return Response.json(
           {
-            ok: true,
+            ok: mapAvailable,
+            mapAvailable,
             dbMode: store.mode,
             uptimeSec: Math.round((Date.now() - startedAt) / 1000),
             memoryMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
@@ -867,7 +912,7 @@ export async function createGameServer(overrides = {}) {
             vps: systemMonitor.getMetrics(roomRegistry.rooms.size),
             rooms: roomRegistry.getAllRoomStats(),
           },
-          { headers: cors }
+          { status: mapAvailable ? 200 : 503, headers: cors }
         );
       }
 
@@ -1143,6 +1188,7 @@ export async function createGameServer(overrides = {}) {
             }
 
             if (preferredRoomId) {
+              roomRegistry.refreshEmptyRoomsForRegion(targetRegionId);
               const pref = roomRegistry.getRoomEntry(preferredRoomId);
               if (!pref || pref.regionId !== targetRegionId) {
                 sendWsErrorAndClose(ws, "ROOM_FULL", "Requested room is unavailable.", 1013);
@@ -1156,7 +1202,7 @@ export async function createGameServer(overrides = {}) {
             } else {
               const alloc = roomRegistry.tryAllocateRoom(targetRegionId, null, { excludePlayerId: user.id });
               if (!alloc.ok) {
-                const code = alloc.code === "SERVER_BUSY" ? "SERVER_BUSY" : "ROOM_FULL";
+                const code = ["SERVER_BUSY", "MAP_UNAVAILABLE"].includes(alloc.code) ? alloc.code : "ROOM_FULL";
                 sendWsErrorAndClose(ws, code, alloc.reason || "No room capacity available.", 1013);
                 return;
               }
@@ -1165,6 +1211,10 @@ export async function createGameServer(overrides = {}) {
           }
 
           const targetRoomId = targetRoom.roomId;
+          if (!roomRegistry.canJoinRoomMap(roomRegistry.getRoomEntry(targetRoomId))) {
+            sendWsErrorAndClose(ws, "MAP_UNAVAILABLE", "This room uses an older map. Please rejoin from the lobby.", 1013);
+            return;
+          }
           const alreadyOccupyingInRoom =
             sockets.get(user.id)?.roomId === targetRoomId ||
             pendingJoins.get(user.id)?.roomId === targetRoomId;
@@ -1383,7 +1433,7 @@ export async function createGameServer(overrides = {}) {
   const port = server.port;
   return {
     server,
-    room,
+    get room() { return currentDefaultRoom(); },
     roomRegistry,
     systemMonitor,
     store,

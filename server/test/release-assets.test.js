@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stageReleaseAssets } from "../../deploy/stage-release-assets.js";
 import { createGameServer } from "../index.js";
+import { createDefaultIslandMap } from "../../shared/island-map-schema.js";
 import { RELEASE_MANIFEST, loadReleaseAssetIndex } from "../http/release-assets.js";
 
 test("numbered snapshots bind HTML, lazy modules and authored data to their committed release", async () => {
@@ -40,7 +41,7 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
       await writeFile(join(root, "game3d/lazy.js"), `export const lazy = ${i};\n`);
       await writeFile(join(root, "auto-shop/garage.js"), `export const garage = ${i};\n`);
       await writeFile(join(root, "auto-shop/index.html"), `Customs fixture ${i}`);
-      await writeFile(join(root, "data/island-maps/vice-key-1.json"), JSON.stringify({ release: i }));
+      await writeFile(join(root, "data/island-maps/vice-key-1.json"), JSON.stringify({ ...createDefaultIslandMap("vice-key-1"), name: `Snapshot island ${i}`, release: i }));
       await writeFile(join(root, "server/private.js"), "not part of static assets");
       git("add", ".");
       git("commit", "-m", "Deploy fixture v" + i);
@@ -59,9 +60,10 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
 
     game = await createGameServer({
       host: "127.0.0.1", port: 0, databaseUrl: "", trafficCount: 0,
-      serveStatic: true, devMode: false, releaseAssetsDirectory: directory,
+      serveStatic: true, devMode: false, liveViceKeyStory: false, releaseAssetsDirectory: directory,
       serverVersion: { commit: current, release: "v14" },
     });
+    expect(game.room.map.name).toBe("Snapshot island 14");
     const rootPath = "/game-ui/" + current;
     const oldRoot = "/game-ui/" + prior;
     const read = (path, init) => fetch(game.url + path, init);
@@ -118,7 +120,7 @@ test("numbered snapshots bind HTML, lazy modules and authored data to their comm
     const mascotTexture = await fetch(mascotAsset);
     expect(mascotTexture.headers.get("content-type")).toBe("image/webp");
     expect(await mascotTexture.text()).toBe("mascot fixture 13");
-    expect(await (await read(oldRoot + "/data/island-maps/vice-key-1.json")).json()).toEqual({ release: 13 });
+    expect(await (await read(oldRoot + "/data/island-maps/vice-key-1.json")).json()).toMatchObject({ release: 13, name: "Snapshot island 13" });
     expect((await read(oldRoot + "/auto-shop/index.html")).status).toBe(403);
     expect(await (await read(oldRoot + "/customs/index.html")).text()).toBe("Customs fixture 13");
     expect((await read(oldRoot + "/server/private.js")).status).toBe(403);
