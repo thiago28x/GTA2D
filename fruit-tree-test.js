@@ -65,8 +65,9 @@ function reset() {
   }
   $("status").textContent="Ready — 6 fruit on the tree. Hit it!";
 }
+const swingDuration = () => tool === "bat" ? .34 : .27;
 function equip(next) {
-  if(performance.now()/1000-swing<.62)return;
+  if(performance.now()/1000-swing<swingDuration())return;
   tool=next;
   bat.group.visible=tool==="bat";
   $("bat").setAttribute("aria-pressed",String(tool==="bat"));
@@ -74,7 +75,7 @@ function equip(next) {
 }
 function hit(){
   const now=performance.now()/1000;
-  if(now-swing<.62)return;
+  if(now-swing<swingDuration())return;
   swing=now; struck=false;
 }
 function strike(now){
@@ -118,7 +119,7 @@ document.addEventListener("keydown",e=>{
 let last=performance.now()/1000;
 function frame(ms){
   const now=ms/1000,dt=Math.min(.035,Math.max(0,now-last));last=now;
-  const phase=Math.min(1,Math.max(0,(now-swing)/.62));
+  const phase=Math.min(1,Math.max(0,(now-swing)/swingDuration()));
   npc.setPose("idle",now,{weapon:{holdStyle:tool,aimActive:true,swingPhase:phase<1?phase:0,swingAlt:1}});
   if(swing>=0&&phase>=.39&&!struck){struck=true;strike(now);}
   const t=now-shake, w=t>=0&&t<1.4?Math.sin(t*28)*Math.exp(-t*4.6):0;
