@@ -166,9 +166,14 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
       node.addEventListener("focus",()=>{selectedIndex=i;});
       root.append(node);
     });
-    if(focus && !target.touch)buttons()[Math.min(selectedIndex,options.length-1)]?.focus({preventScroll:true});
+    if(focus && !target.touch)focusChoice(buttons()[Math.min(selectedIndex,options.length-1)]);
   }
   const buttons=()=>[...root.querySelectorAll("button:not(:disabled)")];
+  function focusChoice(node){
+    if(!node)return;
+    node.focus({preventScroll:true});
+    if(root.classList.contains("is-list"))node.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
   function update(now=performance.now()) {
     if(openId===null)return;
     const target=current(openId);
@@ -214,7 +219,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     const options=buttons();
     if(options.length<2)return false;
     const index=options.indexOf(document.activeElement);
-    options[(index+1)%options.length].focus({preventScroll:true});
+    focusChoice(options[(index+1)%options.length]);
     return true;
   }
   function confirm(){

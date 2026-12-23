@@ -18,6 +18,12 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
     el.addEventListener("click",event=>{event.stopPropagation();click();});
     return el;
   }
+  function focusChoice(node) {
+    if(!node)return;
+    node.focus({preventScroll:true});
+    if(node.parentElement?.scrollHeight>node.parentElement?.clientHeight)
+      node.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
   function render(){
     root.hidden=!visible || !members.length;
     if(root.hidden)return;
@@ -31,7 +37,7 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
       const card=button(null,()=>{
         if(selected===member.id){close();return;}
         selected=member.id;tree.reset();render();
-        root.querySelector(".party-hud-menu button")?.focus();
+        focusChoice(root.querySelector(".party-hud-menu button"));
       },"party-hud-member");
       const status=label("party_"+member.status);
       card.setAttribute("aria-expanded",String(member.id===selected));
@@ -54,7 +60,7 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
       const menu=document.createElement("div");
       menu.className="party-hud-menu";
       menu.setAttribute("aria-label",member.name);
-      const focusFirst=()=>root.querySelector(".party-hud-menu button")?.focus({preventScroll:true});
+      const focusFirst=()=>focusChoice(root.querySelector(".party-hud-menu button"));
       for(const choice of tree.choices()) {
         menu.append(button(choice.label,()=>{
           const next=tree.select(choice.id);
@@ -78,7 +84,7 @@ export function createPartyHud(root,{label,choiceLabel,getPortrait,onAction}) {
     const choices=Array.from(root.querySelectorAll(".party-hud-menu button:not(:disabled)"));
     if(choices.length<2)return false;
     const index=choices.indexOf(document.activeElement);
-    choices[(index+1)%choices.length].focus({preventScroll:true});
+    focusChoice(choices[(index+1)%choices.length]);
     return true;
   },confirm(){
     const menu=root.querySelector(".party-hud-menu");

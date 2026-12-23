@@ -99,8 +99,10 @@ export class NpcService {
   }
 
   publish(player, extra = {}) {
-    if (!player.npcs.detached) {
-      player.sendFn(encodeMessage({ type: S2C.NPC_STATE, ...this.view(player), ...extra }));
+    if (!player.npcs?.detached) {
+      // A socket may close between a durable write and this private update.
+      // It must not abort the room tick or prevent reload from showing the save.
+      try {player.sendFn(encodeMessage({type:S2C.NPC_STATE,...this.view(player),...extra}));} catch {}
     }
   }
 
@@ -155,7 +157,17 @@ export class NpcService {
     const writes=player.npcs.companionWrites;
     const write=(writes.get(profile.id) ?? Promise.resolve())
       .then(async()=>{
-        await this.store?.saveNpcState?.(player.id,state);
+        if(this.store?.saveNpcState){
+          // Writes for one player/contact are serialized; replaying this
+          // exact upsert can never overwrite a later note or award points twice.
+          for(let attempt=0;;attempt++){
+            try{await this.store.saveNpcState(player.id,state);break;}
+            catch(error){
+              if(attempt>=2)throw error;
+              await new Promise(resolve=>setTimeout(resolve,60*(attempt+1)));
+            }
+          }
+        }
         // The phone may open on the first, optimistic Contacts update.
         // Let it retry authorized history once the earned contact is durable.
         if(earned && this.store?.saveNpcState)this.publish(player,{companionSaved:profile.id});

@@ -128,7 +128,7 @@ const COPY={
   broke:["Not enough cash","Dinheiro insuficiente","Dinero insuficiente","Denaro insufficiente"],
   checkout:["Could not place the order","Não foi possível fazer o pedido","No se pudo hacer el pedido","Non è stato possibile effettuare l'ordine"],
   completed:["Date complete","Encontro concluído","Cita completada","Appuntamento completato"],
-  new_note:["Added to her date journal","Anotado no diário de encontros","Añadido a su diario de citas","Aggiunto al suo diario degli appuntamenti"],
+  new_note:["Added to the date journal","Anotado no diário de encontros","Añadido al diario de citas","Aggiunto al diario degli appuntamenti"],
   cancelled:["Outing cancelled","Passeio cancelado","Salida cancelada","Uscita annullata"],
   interrupted:["Outing ended","Passeio encerrado","Salida terminada","Uscita terminata"],
   left:["Outing ended","Passeio encerrado","Salida terminada","Uscita terminata"],
@@ -186,10 +186,12 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onSce
   }
   function action(sub,value) {
     const c=context();
-    const requestKey=sub+"|"+(value??"")+"|"+(c.interior?.visitId??"");
+    const npcId=state?.npcId??candidate?.wireId;
+    const requestKey=sub+"|"+(npcId??"")+"|"+(value??"")+"|"+(c.interior?.visitId??"")+"|"+(state?.dateId??"");
     if(requestKey===lastAction && performance.now()<requestedUntil) return false;
     if(!c.canUse)return false;
-    const ok=send(sub, state?.npcId ?? candidate?.wireId, {value,sessionId:state?.id,visitId:c.interior?.visitId});
+    const ok=send(sub,npcId,
+      {value,sessionId:state?.id,dateId:state?.dateId,visitId:c.interior?.visitId});
     if(ok){lastAction=requestKey;requestedUntil=performance.now()+220;}
     return ok;
   }

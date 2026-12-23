@@ -19,6 +19,12 @@ const ARRIVAL_RADIUS = 11;
 const COOLDOWN_MS = 25_000;
 const socialStages = new Set(["following","waiting","arrived","table","ordered","talked","browse","finish"]);
 const insideActions=new Set(["order","sit","talk","activity","browse","finish"]);
+const dateActions=new Set([...insideActions,"party_end_date"]);
+const closingActions=new Set(["party_end_date","party_leave","cancel"]);
+function missionOwnsAttention(player) {
+  const status=player.missions?.runner?.run?.status;
+  return status==="active" || status==="reward_pending" || player.storyFreeze || player.pendingRespawn;
+}
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
 const actorId = profile => "date/" + profile.id;
 
@@ -77,8 +83,8 @@ export function createRoomCompanions(room) {
   };
 
   function availableSocial(player,s){
-    if(!socialStages.has(s.stage) || s.car || s.npc.dead || player.pendingRespawn || player.storyFreeze ||
-        player.mode!==PLAYER_MODE.ON_FOOT || player.missions?.runner?.run?.status==="active")return [];
+    if(!socialStages.has(s.stage) || s.car || s.npc.dead || missionOwnsAttention(player) ||
+        player.mode!==PLAYER_MODE.ON_FOOT)return [];
     return socialChoices({seated:Boolean(s.actor?.seat),closeQuarters:Boolean(player.interior),
       affection:getRelationship(player,s.profile)?.affection??0,profile:s.profile});
   }
@@ -184,16 +190,18 @@ export function createRoomCompanions(room) {
       activityAge:s.activityStarts==null ? null : Math.max(0,now-s.activityStarts),
       activityMs:s.activityStarts==null ? null : s.activityUntil-s.activityStarts,
     } : null;
-    return emit(player,s.profile,{id:s.id,stage:s.stage,npcId:s.npc.id,visitId:s.visitId,venue:s.venue?.key,actions,
+    return emit(player,s.profile,{id:s.id,dateId:s.dateId,stage:s.stage,npcId:s.npc.id,visitId:s.visitId,venue:s.venue?.key,actions,
       target,spot:spot && {x:spot.x,z:spot.z,radius:spot.radius ?? 1.62},itemOptions,problem,actor,scene,...result},cue);
   }
   function clearSeats(s) {
     if (s.car?.companionSeat === s.id) s.car.companionSeat = null;
     s.car = null;
-    s.npc.inVehicle = false;
-    s.npc.vehicleId = null;
-    s.npc.companionVehicleId = null;
-    s.npc.companionBoarding = null;
+    if(s.npc.companionClaim===s.id){
+      s.npc.inVehicle=false;
+      s.npc.vehicleId=null;
+      s.npc.companionVehicleId=null;
+      s.npc.companionBoarding=null;
+    }
     s.board = null;
   }
   // Only place someone at an actual walkable point; reposition near the
@@ -216,9 +224,12 @@ export function createRoomCompanions(room) {
     player.companionQuietUntil=Date.now()+6500;
     clearSeats(s);
     const n = s.npc;
-    n.companionClaim = null;
-    n.companionHidden = false;
-    if (!n.dead) {
+    const ownsNpc=n.companionClaim===s.id;
+    if(ownsNpc){
+      n.companionClaim=null;
+      n.companionHidden=false;
+    }
+    if (ownsNpc && !n.dead) {
       const home = {x:n.routineState.homeX,z:n.routineState.homeZ};
       // A beach routine assumes its member remains on the same short shore route.
       // Restore where she paused, not a cross-island straight line back to it.
@@ -302,7 +313,7 @@ export function createRoomCompanions(room) {
     const n = typeof msg.npcId==="string" && room.police.people.npcById.get(msg.npcId);
     const profile = companionProfile(n?.companionId);
     if (!profile || n.dead || n.leavingForDawn || n.companionClaim || n._dayPresetId || n.inVehicle || n.reaction || n.ejection ||
-      player.interior || player.pendingRespawn || player.storyFreeze || !companionAvailable(room,profile)) return null;
+      player.interior || missionOwnsAttention(player) || !companionAvailable(room,profile)) return null;
     return {n,profile};
   }
   function begin(player, msg) {
@@ -524,10 +535,14 @@ export function createRoomCompanions(room) {
       typeof msg.value==="string" && msg.value.length>64)return;
     const s=sessions.get(player.id);
     const now=Date.now();
-    if (s?.stage==="alighting" || s && msg.sessionId!==s.id) return;
+    if (s?.stage==="alighting" || s && (msg.sessionId!==s.id || s.npc.companionClaim!==s.id))return;
+    if(missionOwnsAttention(player) && !closingActions.has(msg.sub))return;
+    if(s && dateActions.has(msg.sub) && msg.dateId!=null && msg.dateId!==s.dateId)return;
     if(s && insideActions.has(msg.sub) &&
-      (!player.interior || msg.visitId!==player.interior.visitId || msg.visitId!==s.visitId))return;
-    const requestKey=msg.sub+"|"+(typeof msg.value==="string"?msg.value:"")+"|"+(msg.visitId??"");
+      (player.mode!==PLAYER_MODE.ON_FOOT || player.vehicleId!=null ||
+        !player.interior || msg.visitId!==player.interior.visitId || msg.visitId!==s.visitId))return;
+    const requestKey=msg.sub+"|"+(typeof msg.npcId==="string"?msg.npcId:"")+"|"+
+      (typeof msg.value==="string"?msg.value:"")+"|"+(msg.visitId??"")+"|"+(msg.dateId??"");
     if (requestKey===player.companionLastAction && now-(player.companionActionAt??0)<180) return;
     player.companionLastAction=requestKey;
     player.companionActionAt=now;
@@ -663,8 +678,17 @@ export function createRoomCompanions(room) {
       if(s.lastVisit!==p.interior?.visitId || distance(current,s.lastActive)>.75){
         s.lastVisit=p.interior?.visitId;s.lastActive={x:current.x,z:current.z};s.idleSince=now;
       }
-      if(s.venue && s.visitId==null && !room.doorsById.has(s.venue.doorId)){
-        closeDateInPlace(p,s,"venue_unavailable");continue;
+      if(s.npc.companionClaim!==s.id){release(p,s,{reason:"interrupted"});continue;}
+      if(s.venue && s.visitId==null){
+        const liveDoor=room.doorsById.get(s.venue.doorId);
+        if(!liveDoor || liveDoor.type!==s.venue.type){
+          closeDateInPlace(p,s,"venue_unavailable");continue;
+        }
+        if(liveDoor!==s.venue.door){
+          const moved=distance(liveDoor,s.venue.door)>.15;
+          s.venue.door=liveDoor;
+          if(moved)present(p,s);
+        }
       }
       if(s.npc.dead || p.pendingRespawn || p.storyFreeze || p.mode===PLAYER_MODE.SWIMMING){
         release(p,s,{reason:"interrupted",quiet:false});continue;

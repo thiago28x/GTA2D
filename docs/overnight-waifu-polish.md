@@ -65,6 +65,12 @@ A private scene retains the ordinary walkable player coordinates. The chair only
 
 Verified phase 2: six targeted tests, 969 assertions. Real Solo loopback + local saved-state reload, disposable Postgres + WebSocket, all nine venue and dance routes, and actual Three scene-graph prop/pose disposal. Browser visual/manual gameplay still not performed.
 
-### Next pass
+### Phase 3: adversarial isolation and persistence
 
-Run adversarial multi-player contention/privacy checks, including same venue with two independent visits, stale/forged packets, mission and vehicle interruption, and reward/ledger separation. Don't add gifts unless an appropriate inventory grant/consume contract has been confirmed; do not create a separate item store for this feature.
+- **Two real game sockets:** complete the first ride with different adult companions, use the same diner door and table in separate visits, and confirm that each player's cast, contacts, two-seat checkout and finish stay private. An abandoned date in one visit doesn't disturb the other visit.
+- **Reject stale or forged actions before touching money or points.** A packet for the other player's session or visit, a prior outing ID, a wrong vehicle mode, or an active/reward-pending mission cannot start a date order. A rejected target no longer debounces a quick invite to the next companion. If a planned door is changed or removed, update or cancel the route without dissolving the party.
+- **Stay usable on keyboard and reconnect.** The two menu views scroll to the Q-selected option when a branch exceeds its viewport. Completed dates update Contacts once. A transient save retry reuses the same serialized upsert, never overwriting a newer note or replaying a reward. A socket closing during a Contact update cannot interrupt the room tick.
+
+Eight selected tests and 1,033 assertions passed on the isolated feature branch. The two-account regression used the real signed-in game WebSocket handler with disposable PostgreSQL, not live production, and exercised separate receipts, persisted journal entries, and exact stale/mission/vehicle guards. The pure scene-graph tests verify transforms and disposal, not how a real browser frame looks.
+
+**Not added:** collectible gifts, household items, home integration, or provider calls. The current inventory service is a stub with no atomic entitlement/consume contract. A real gift should wait for those foundations rather than pretending a checkout line granted an item.
