@@ -90,6 +90,7 @@ import { TurnMarkers } from "./turn-markers.js";
 import { WalkingTrail } from "./walking-trail.js";
 import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
+import { createCollectingPrototype } from "./collecting-prototype.js";
 import { createMissionRunner } from "../shared/missions.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
@@ -665,6 +666,13 @@ if (authUser?.username) {
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
+// Collecting prototype: client-only pickup/bag feel test (docs/collecting-system-plan.md).
+const collectingPrototype = createCollectingPrototype({
+  scene: renderer.scene,
+  getPlayer: () => player,
+  onToast: (text) => showPickupToast(text),
+  onPickupSound: () => sfxUiClick("confirm"),
+});
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
@@ -5430,6 +5438,7 @@ function tick(now) {
     fpsLastUpdatedAt = now;
   }
 
+  collectingPrototype.update(now);
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const run = missionState?.run;
   paintGarage?.update({
