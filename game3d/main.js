@@ -23,7 +23,7 @@ import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
 import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
-import { batchFoliageInstances, batchSeededFoliage } from "./foliage-instances.js";
+import { batchFoliageInstances, batchSeededFoliage, batchSmallGroundFoliage } from "./foliage-instances.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
@@ -634,6 +634,10 @@ if (cityEnabled("cityFoliageInstances")) {
 }
 if (cityEnabled("cityFoliageMerge")) {
   foliageBatches.push(batchSeededFoliage(world.group, treeSources));
+}
+if (cityEnabled("cityGroundFoliage")) {
+  const smallGround = batchSmallGroundFoliage(world.group, world.cullables, { map:regionMap });
+  if (smallGround.batches.length) foliageBatches.push(smallGround);
 }
 window.addEventListener("pagehide", event => {
   if (!event.persisted) {
