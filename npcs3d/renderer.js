@@ -189,19 +189,20 @@ export class PixelNpcRenderer {
   }
 
   _setupPointerControls() {
-    let dragging = false;
+    let owner = null;
     let lastX = 0;
     let lastY = 0;
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      dragging = true;
+      if (owner !== null || e.button !== 0) return;
+      owner = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
       this.canvas.setPointerCapture(e.pointerId);
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
+      if (owner !== e.pointerId) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -212,11 +213,12 @@ export class PixelNpcRenderer {
       this._updateCamera();
     });
 
-    const endDrag = () => {
-      dragging = false;
+    const endDrag = (e) => {
+      if (owner === e.pointerId) owner = null;
     };
     this.canvas.addEventListener("pointerup", endDrag);
     this.canvas.addEventListener("pointercancel", endDrag);
+    this.canvas.addEventListener("lostpointercapture", endDrag);
 
     this.canvas.addEventListener(
       "wheel",
@@ -231,13 +233,16 @@ export class PixelNpcRenderer {
   }
 
   setPixelScale(scale) {
-    this.pixelScale = Math.max(1, Math.min(6, Math.round(scale)));
+    const next = Math.max(1, Math.min(6, Math.round(scale)));
+    if (next === this.pixelScale) return;
+    this.pixelScale = next;
     this.resize();
   }
 
   setOutlineStrength(strength) {
     this.outlineStrength = strength;
     this.postUniforms.uOutlineStrength.value = strength;
+    this.onInvalidate?.();
   }
 
   setFocus(targetVec, zoom = 1.0, baseFrustumHalfH = null) {
@@ -264,6 +269,7 @@ export class PixelNpcRenderer {
       22,
       this.target.z + Math.sin(rad) * 16
     );
+    this.onInvalidate?.();
   }
 
   setLightingPreset(preset = "noon") {
@@ -292,6 +298,7 @@ export class PixelNpcRenderer {
       this.postUniforms.uTwilight.value = 0.0;
       this.postUniforms.uNightAmount.value = 0.0;
     }
+    this.onInvalidate?.();
   }
 
   _updateCamera() {
@@ -313,16 +320,25 @@ export class PixelNpcRenderer {
       this.target.z + this.distance * cosE * Math.cos(this.azimuth)
     );
     this.camera.lookAt(this.target);
+    this.onInvalidate?.();
   }
 
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    this.renderer.setSize(w, h, false);
+    if (w !== this.outputWidth || h !== this.outputHeight) {
+      this.renderer.setSize(w, h, false);
+      this.outputWidth = w;
+      this.outputHeight = h;
+    }
 
     const lowW = Math.max(64, Math.floor(w / this.pixelScale));
     const lowH = Math.max(64, Math.floor(h / this.pixelScale));
 
+    if (this.colorTarget?.width === lowW && this.colorTarget?.height === lowH && this.normalTarget) {
+      this._updateCamera();
+      return;
+    }
     if (this.colorTarget) this.colorTarget.dispose();
     if (this.normalTarget) this.normalTarget.dispose();
 
@@ -357,10 +373,13 @@ export class PixelNpcRenderer {
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
-    this.scene.overrideMaterial = this.normalMaterial;
-    this.renderer.setRenderTarget(this.normalTarget);
-    this.renderer.render(this.scene, this.camera);
-    this.scene.overrideMaterial = null;
+    // The zero-outline shader returns before any normal/depth edge sample.
+    if (this.outlineStrength > .001) {
+      this.scene.overrideMaterial = this.normalMaterial;
+      this.renderer.setRenderTarget(this.normalTarget);
+      this.renderer.render(this.scene, this.camera);
+      this.scene.overrideMaterial = null;
+    }
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCamera);
