@@ -1,3 +1,4 @@
+import { memoryProfileMethods,pgProfileMethods } from "./player-profile-store.js";
 import { drainDailyHeat } from "./heat.js";
 import { STREET_CASH_DAILY_CAP, STREET_CASH_COOLDOWN_MS, STREET_CASH_WINDOW_MS } from "../../shared/economy-balance.js";
 import { DEFAULT_REGION_ID } from "../../shared/regions.js";
@@ -690,8 +691,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

@@ -12,6 +12,22 @@ export function corsHeaders(req, config) {
   return h;
 }
 
+export function authorizationVary(headers={}) {
+  const result={...headers};
+  const parts=String(result.Vary??result.vary??"").split(",").map(x=>x.trim()).filter(Boolean);
+  delete result.vary;
+  if (!parts.includes("*") && !parts.some(x=>x.toLowerCase()==="authorization")) parts.push("Authorization");
+  result.Vary=parts.join(", ");
+  return result;
+}
+
+export function privateHeaders(headers={}) {
+  const result=authorizationVary(headers);
+  delete result["cache-control"];
+  result["Cache-Control"]="private, no-store";
+  return result;
+}
+
 export function json(data, status, cors) {
   return Response.json(data, { status, headers: cors });
 }

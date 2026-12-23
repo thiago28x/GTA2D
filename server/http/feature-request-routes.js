@@ -1,6 +1,6 @@
 import { createRateLimiter } from "../realtime/rate-limiter.js";
 import { FEATURE_CATEGORIES, FEATURE_STATUSES } from "../db/feature-requests-store.js";
-import { err, json, readJson, bearer } from "./util.js";
+import { err, json, readJson, bearer, privateHeaders, authorizationVary } from "./util.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -23,6 +23,9 @@ export function createFeatureRequestRoutes({ auth, store, verifyModerator = () =
 
   return async function handle(req, url, cors, moderationContext = {}) {
     if (url.pathname !== "/features" && !url.pathname.startsWith("/features/")) return null;
+    // The public board varies by viewer votes/ownership when authenticated.
+    // Anonymous cache behavior is retained, but never reuse it for a bearer.
+    cors=bearer(req)?privateHeaders(cors):authorizationVary(cors);
     const parts = url.pathname.split("/").filter(Boolean); // features, :id?, action?, :commentId?, upvote?
 
     if (parts.length === 1 && req.method === "GET") {
@@ -36,6 +39,7 @@ export function createFeatureRequestRoutes({ auth, store, verifyModerator = () =
       return json(features, 200, cors);
     }
 
+    cors=privateHeaders(cors);
     const user = await auth.authenticate(bearer(req));
     if (!user) return err(401, "unauthorized", "Log in to do that.", cors);
     if (user.banned) return err(403, "banned", "This account is banned.", cors);

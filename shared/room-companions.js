@@ -252,7 +252,7 @@ export function createRoomCompanions(room) {
     const hit = lookup(player,msg);
     if (!hit) return;
     const {n,profile} = hit;
-    if (!player.npcs?.ready) return reject(player,n,profile);
+    if (!player.npcs?.ready) return emit(player,profile,{stage:"closed",npcId:n.id,problem:"busy"});
     const car = drivenCar(player);
     if (!car || distance(car,n) > COMPANION_PICKUP.radius)
       return reject(player,n,profile,"ride_unavailable",true);

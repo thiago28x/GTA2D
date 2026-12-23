@@ -75,17 +75,23 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
  dialog.append(head,body,status);document.body.append(dialog);
  const propertyKeys=new Map();
  let selected=null,housing=null,housingAccount=null,housingRequest=0,housingPending=null,busy=false,generation=0;
+ let propertyIndex=new Map(),deedIndex=new Map(),ownedIndex=new Set(),ownedRef=null,ownedLength=-1;
  const ctx=()=>getContext()??{};
  function accountReady(c=ctx()){return Boolean(c.token&&c.account?.id&&c.token===c.walletToken);}
  function current(s,c=ctx()){return Boolean(s?.token&&s?.accountId&&s.token===c.token&&s.accountId===c.account?.id&&c.walletToken===s.token);}
  function sameHousing(c=ctx()){return accountReady(c)&&housingAccount?.token===c.token&&housingAccount?.id===c.account.id;}
- function getProperty(id,c=ctx()){return sameHousing(c)?housing?.properties?.find(p=>p.id===id&&!p.storyOnly&&p.regionId===REGION):null;}
+ function getProperty(id,c=ctx()){return sameHousing(c)?propertyIndex.get(id)??null:null;}
  function isOwned(kind,id){
   const c=ctx();
-  if(kind==="cosmetic")return accountReady(c)&&c.walletVerified&&Array.isArray(c.wallet?.owned)&&c.wallet.owned.includes(id);
+  if(kind==="cosmetic"){
+   if(!accountReady(c)||!c.walletVerified||!Array.isArray(c.wallet?.owned))return false;
+   const owned=c.wallet.owned;
+   if(owned!==ownedRef||owned.length!==ownedLength){ownedRef=owned;ownedLength=owned.length;ownedIndex=new Set(owned);}
+   return ownedIndex.has(id);
+  }
   return Boolean(getProperty(id,c)?.owned);
  }
- function receiptFor(kind,id){return kind==="home"&&sameHousing()?housing?.deeds?.find(d=>d.propertyId===id):null}
+ function receiptFor(kind,id){return kind==="home"&&sameHousing()?deedIndex.get(id)??null:null}
  function updateSelection(){if(dialog.open&&!busy&&selected)render();}
  function notifyChange(){onChange();}
  // Only read housing when the public shop has actual homes to purchase. A
@@ -93,7 +99,7 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
  async function refresh(){
   const c=ctx();
   if(!accountReady(c)||!c.catalog?.homes?.some(p=>p.available)){
-   const changed=Boolean(housing||housingAccount);housing=null;housingAccount=null;++housingRequest;housingPending=null;if(changed)notifyChange();updateSelection();return;
+   const changed=Boolean(housing||housingAccount);housing=null;housingAccount=null;propertyIndex.clear();deedIndex.clear();++housingRequest;housingPending=null;if(changed)notifyChange();updateSelection();return;
   }
   const key=JSON.stringify([c.token,c.account.id]);
   if(housingPending?.key===key)return housingPending.promise;
@@ -105,9 +111,11 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
     if(request!==housingRequest||!current({token,accountId:id}))return;
     if(!Array.isArray(data.properties)||!Array.isArray(data.deeds)||!integer(data.money))throw Error("Invalid property account");
     housing=data;housingAccount={token,id};
+    propertyIndex=new Map(data.properties.filter(p=>!p.storyOnly&&p.regionId===REGION).map(p=>[p.id,p]));
+    deedIndex=new Map(data.deeds.map(d=>[d.propertyId,d]));
    }catch{
     if(request!==housingRequest||!current({token,accountId:id}))return;
-    housing=null;housingAccount=null;
+    housing=null;housingAccount=null;propertyIndex.clear();deedIndex.clear();
    }finally{
     if(request===housingRequest&&current({token,accountId:id})){notifyChange();updateSelection();}
    }
@@ -133,6 +141,7 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
   put(outdoors?property.capacity===1?"outdoorOne":"outdoorMany":property.capacity===1?"garageOne":"garageMany",{count:fmt.format(property.capacity)});
  }
  function offer(s,c=ctx()){
+  if(c.catalogFresh===false)return null;
   const item=s.kind==="home"?c.catalog?.homes?.find(p=>p.id===s.id):c.catalog?.cosmetics?.find(p=>p.id===s.id);
   if(s.kind==="home")return item?.available?item:null;
   return item&&integer(item.heatPrice)&&item.heatPrice>0?item:null;
@@ -224,7 +233,7 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
   if(busy||!selected||selected.id!==quote.id||selected.kind!==quote.kind||!current(quote))return;
   const c=ctx(),home=quote.kind==="home",p=getProperty(quote.id,c);
   // Stale account, wallet response or quote invalidates the button.
-  if(home?(!p||p.owned||!housing.purchaseEnabled||(p.heatPrice>0&&!housing.premiumEnabled)||p.quoteVersion!==quote.quoteVersion||p.cashPrice!==quote.cashPrice||p.heatPrice!==quote.heatPrice||housing.money<quote.cashPrice||(quote.heatPrice>0&&housing.heat<quote.heatPrice)):(!c.walletVerified||!Array.isArray(c.wallet?.owned)||c.wallet?.prices?.[quote.id]!==quote.heatPrice||c.wallet.balance<quote.heatPrice||c.wallet.owned.includes(quote.id))){
+  if(!offer(quote,c)|| (home?(!p||p.owned||!housing.purchaseEnabled||(p.heatPrice>0&&!housing.premiumEnabled)||p.quoteVersion!==quote.quoteVersion||p.cashPrice!==quote.cashPrice||p.heatPrice!==quote.heatPrice||housing.money<quote.cashPrice||(quote.heatPrice>0&&housing.heat<quote.heatPrice)):(!c.walletVerified||!Array.isArray(c.wallet?.owned)||c.wallet?.prices?.[quote.id]!==quote.heatPrice||c.wallet.balance<quote.heatPrice||c.wallet.owned.includes(quote.id)))){
    await recheck();return;
   }
   busy=true;closeButton.disabled=true;body.querySelectorAll("button,a").forEach(node=>{if(node.tagName==="BUTTON")node.disabled=true;else node.removeAttribute("href");});
@@ -255,17 +264,22 @@ export function createDirectItemShop({api,lang="en",fmt=new Intl.NumberFormat(la
    render({message:acknowledged||recovered?"":message,success:acknowledged||recovered,receipt});
   }
  }
+ function controlState(kind,id){
+  const c=ctx(),owned=isOwned(kind,id);
+  return {owned,guest:!c.token,disabled:busy&&selected?.kind===kind&&selected?.id===id||!owned&&c.catalogFresh===false};
+ }
  function control(kind,item,{beforeOpen}={}){
-  const owned=isOwned(kind,item.id),c=ctx();
-  const b=button(t(owned?"owned":!c.token?"signIn":"get"),"primary",()=>{beforeOpen?.();open(kind,item)});
+  const {owned,guest,disabled}=controlState(kind,item.id);
+  const b=button(t(owned?"owned":guest?"signIn":"get"),"primary",()=>{beforeOpen?.();open(kind,item)});
   b.dataset.directItem=item.id;b.dataset.directKind=kind;
   b.setAttribute("aria-label",t(owned?"alreadyOwned":"confirm",{name:item.name}));
-  b.disabled=busy&&selected?.kind===kind&&selected?.id===item.id;
+  b.disabled=Boolean(disabled);
   return b;
  }
  function invalidateAccount(){
   ++generation;++housingRequest;selected=null;housing=null;housingAccount=null;housingPending=null;
+  propertyIndex.clear();deedIndex.clear();ownedIndex.clear();ownedRef=null;ownedLength=-1;
   if(dialog.open)dialog.close();title.textContent="";body.replaceChildren();status.textContent="";
  }
- return {control,open,refresh,isOwned,close,invalidateAccount};
+ return {control,controlState,open,refresh,isOwned,close,invalidateAccount};
 }
