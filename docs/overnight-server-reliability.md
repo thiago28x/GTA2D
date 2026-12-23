@@ -141,3 +141,16 @@ Review base: `cfb55e7e5fbfcbd7f36fa1f94acfd2368a22fce2` (isolated startup review
 **Measured:** Disposable local PostgreSQL 100 synthetic friendships, seven alternating query/projection blocks. Rows identical; median 1.970→0.480 ms (~76% less local query time), 101 queries→1. This is a local DB projection probe, not production latency or FPS.
 
 **Verification:** 10 targeted friend/lifecycle tests /89 assertions passed, including Memory/real PG projected accepted/pending/legacy duplicate rows, ordinary successful friend join, malformed ID rejection, and a real two-account loopback JOIN paused during account load while durable relationship was removed without local revocation hook: INVALID_TICKET, no WELCOME, no inserted actor. No browser, provider or production database.
+
+## Phase 13 — indexed/ batched session validation
+
+**Optimized, P2:** Active WebSocket session expiry/revocation sweep previously issued one DB query per transport, including duplicate game/lobby use of the same token. Index transports by hashed session and player, query distinct active hashes in bounded batches of 128, and close all matching principals through the same revocation fence. Cross-process revocation now fences upgrades raced with the sweep as well. Never kick on failed/malformed batch response; verify registered sockets at closure, preserve explicitly separate tokens, no raw token logging.
+
+**Measured:** Disposable local PG 256 synthetic token hashes including expired/revoked, nine alternating sweeps; exact equal active-token sets, 256 SQL statements→2, median 6.062→1.450ms (~76% less query time). This is once-minute validation workload, not live game FPS.
+
+**Verification:** 13 targeted session/auth/lobby tests /154 assertions passed, including Memory and real PG batch expiry, bans, revocation, duplicate hashes and unknown tokens; same token on two transports closes both, other token unaffected, race-fenced upgrade registration and transient DB failure no disconnect.
+
+## Measured but deliberately not adopted
+
+- **Traffic planner obstacle spatial broad-phase:** Experimental ordered AABB candidates preserved exact seeded vehicle state over 400 ticks, but measured slower than current simple scanner (authored 58 cars/67 obstacles, 0.099→0.127ms step; synthetic 160 cars/492 obstacles, 2.175→2.311ms). Candidate grid/sort overhead not a genuine win. Removed experiment; traffic logic unchanged.
+- **Migration digest shortcut:** Existing advisory-locked complete schema replay measured 23 nonempty SQL files/2,000 disposable PG players: fresh 112.42ms, nine identical repeats median 15.55ms (13.01–20.94). Some migrations still provide ongoing data repair (legacy credential-like vehicle checkout IDs, missing seasonal reservation request keys, JSONB NPC states, analytics/stat backfill), so skipping based solely on file hash or catalog fingerprint could suppress necessary repairs during mixed-version rolling restarts. Do not trade this correctness for the small measured local savings. Long-term separate versioned DDL application ledger and explicit recurring data-repair policy if remote roundtrip latency becomes measured material. Existing advisory lock remains.

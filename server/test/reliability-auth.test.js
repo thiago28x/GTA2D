@@ -118,3 +118,47 @@ test("single-token logout closes matching lobby only; game session survives unti
     await srv.stop();
   }
 },15000);
+
+import {sweepSessionTransports} from "../realtime/session-transports.js";
+
+test("session sweep deduplicates tokens, fences a cross-process revocation, and never disconnects on DB failure",async()=>{
+ const registry=createSessionTransports(),now=Date.now();
+ const socket=(hash,id)=>({data:{sessionHash:hash,user:{id},authStartedAt:now-1}});
+ const a=socket("active","p1"),b=socket("expired","p2"),c=socket("expired","p2"),d=socket("active","p1");
+ for(const ws of [a,b,c,d])expect(registry.register(ws)).toBe(true);
+ registry.remove(d);
+ const closed=[],queries=[];
+ await sweepSessionTransports({registry,close:ws=>{registry.remove(ws);closed.push(ws);},store:{
+   getActiveSessionHashes:async hashes=>{queries.push(hashes);return new Set(["active"]);},
+ }});
+ expect(queries).toEqual([["active","expired"]]);
+ expect(closed).toEqual([b,c]);
+ expect(registry.register(socket("expired","p2"))).toBe(false);
+ expect(registry.all()).toEqual([a]);
+ await sweepSessionTransports({registry,close:ws=>closed.push(ws),store:{
+   getActiveSessionHashes:async()=>{throw Error("temporary failure");},
+ }});
+ expect(registry.all()).toEqual([a]);
+ expect(closed).toEqual([b,c]);
+ expect(registry.revokePlayer("p1")).toEqual([a]);
+});
+
+for(const postgres of [false,true])test("batch session query rejects revoked, expired, banned and unknown tokens "+(postgres?"Postgres":"Memory"),async()=>{
+ const pg=postgres?await startDisposablePostgres():null;
+ const store=createStore({databaseUrl:pg?.databaseUrl??""});
+ try{
+  await store.init();expect(store.mode).toBe(postgres?"postgres":"memory");
+  for(const id of ["active-player","banned-player"])
+    await store.loadOrCreatePlayer({id,username:id,spawn:{x:0,z:0,heading:0},vehicleModel:"redHatchback"});
+  const future=new Date(Date.now()+60000),past=new Date(Date.now()-60000);
+  for(const [tokenHash,playerId,expiresAt] of [["active","active-player",future],["revoked","active-player",future],
+    ["expired","active-player",past],["banned","banned-player",future]])
+    await store.createSession({tokenHash,playerId,expiresAt:postgres&&tokenHash==="expired"?future:expiresAt});
+  if(postgres)await store.sql`UPDATE auth_sessions SET created_at=now()-INTERVAL '2 minutes',
+    expires_at=now()-INTERVAL '1 minute' WHERE token_hash='expired'`;
+  await store.revokeSession("revoked");await store.setBan("banned-player",true);
+  const active=await store.getActiveSessionHashes(["active","revoked","expired","banned","unknown","active"]);
+  expect([...active]).toEqual(["active"]);
+  expect(await store.getActiveSessionHashes([])).toEqual(new Set());
+ }finally{await store.close();await pg?.stop();}
+},15000);

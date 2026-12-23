@@ -18,7 +18,7 @@ import { serveStaticAsset } from "./static-cache.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
 import { createStore } from "./db/store.js";
 import { createAuthService, hashToken } from "./auth/auth-service.js";
-import { createSessionTransports } from "./realtime/session-transports.js";
+import { createSessionTransports, sweepSessionTransports } from "./realtime/session-transports.js";
 import { createRemoteAdmin } from "./auth/remote-admin.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
@@ -586,16 +586,10 @@ export async function createGameServer(overrides = {}) {
     if(stopping||sessionSweepBusy)return;
     sessionSweepBusy=true;
     try {
-      const current=sessionTransports.all();
-      for(let i=0;i<current.length;i+=16) {
-        if(stopping)break;
-        await Promise.all(current.slice(i,i+16).map(async ws=>{
-          try{
-            if(sessionTransports.has(ws)&&!await store.isSessionActive(ws.data.sessionHash)&&sessionTransports.has(ws))
-              closeTransport(ws,4001,"session_revoked");
-          }catch{} // a temporary DB outage is not proof of revocation
-        }));
-      }
+      await sweepSessionTransports({
+        registry:sessionTransports,store,isStopping:()=>stopping,
+        close:ws=>closeTransport(ws,4001,"session_revoked"),
+      });
     }finally{sessionSweepBusy=false;}
   },60_000);
   sessionSweepTimer.unref?.();
