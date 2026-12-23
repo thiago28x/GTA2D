@@ -1,3 +1,4 @@
+import { dispatchActiveRoomAction } from "./realtime/active-room-actions.js";
 import { validatePropertyPlacements } from "../shared/property-map-validation.js";
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { scheduleDailyHeat } from "./db/heat.js";
@@ -1466,39 +1467,8 @@ export async function createGameServer(overrides = {}) {
         const targetRoom = roomRegistry.getRoom(ws.data.roomId);
         if (sockets.get(playerId)?.ws !== ws || !targetRoom?.players.has(playerId)) return;
 
-        if (msg.type === C2S.INPUT) {
-          targetRoom.enqueueInput(playerId, msg);
-        } else if (msg.type === C2S.ATTACK) {
-          targetRoom.handleAttack(playerId, msg);
-        } else if (msg.type === C2S.VEHICLE_ENTER) {
-          targetRoom.handleVehicleEnter(playerId, msg.vehicleId);
-        } else if (msg.type === C2S.VEHICLE_EXIT) {
-          targetRoom.handleVehicleExit(playerId);
-        } else if (msg.type === C2S.DEV_SPAWN_CAR) {
-          if (config.devMode) targetRoom.handleDevSpawnCar(playerId);
-        } else if (msg.type === C2S.FOAM_REPAIR) {
-          void targetRoom.handleRespray(playerId, "repair", msg);
-        } else if (msg.type === C2S.RESPRAY_QUOTE || msg.type === C2S.RESPRAY_CONFIRM) {
-          void targetRoom.handleRespray(playerId, msg.type === C2S.RESPRAY_QUOTE ? "quote" : "confirm", msg);
-        } else if (msg.type === C2S.MISSION_ACTION) {
-          targetRoom.handleMissionAction(playerId, msg);
-        } else if (msg.type === C2S.NPC_ACTION) {
-          targetRoom.handleNpcAction(playerId, msg);
-        } else if (msg.type === C2S.INTERIOR_ENTER) {
-          targetRoom.handleInteriorEnter(playerId, msg.doorId);
-        } else if (msg.type === C2S.INTERIOR_MOVE) {
-          targetRoom.handleInteriorMove(playerId, msg);
-        } else if (msg.type === C2S.INTERIOR_EXIT) {
-          targetRoom.handleInteriorExit(playerId, msg.visitId);
-        } else if (msg.type === C2S.INTERIOR_TRANSACT) {
-          targetRoom.handleInteriorTransact(playerId, msg);
-        } else if (msg.type === C2S.PICKUP_CLAIM) {
-          targetRoom.handlePickupClaim(playerId, msg.pickupId);
-        } else if (msg.type === C2S.SHOP_BUY) {
-          void targetRoom.handleShopBuy(playerId, msg);
-        } else if (msg.type === C2S.PLAYER_ACTION) {
-          void targetRoom.interactions?.handleAction(playerId, msg);
-        } else if (msg.type === C2S.PING) {
+        if (dispatchActiveRoomAction(targetRoom, playerId, msg, config.devMode)) return;
+        if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
         } else if (msg.type === C2S.CHAT) {
           if (typeof msg.text !== "string" || !chatLimiter.check(playerId)) return;

@@ -72,7 +72,7 @@ import {
 import {
   buildRoadLaneGraph, resetTrafficRoute, spawnTrafficFleet, stepTraffic, trafficFromAbandonedCar,
 } from "./traffic-ai.js";
-import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
+import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE, wireNumber } from "./protocol.js";
 
 const IDLE_INPUT = Object.freeze({ up: false, down: false, left: false, right: false, brake: true });
 const WATER_VEHICLE_ENTER_RADIUS = 5.5;
@@ -432,7 +432,7 @@ export class VehicleRegistry {
     ) {
       return { ok: false, code: "ALREADY_IN_VEHICLE" };
     }
-    const v = this.vehicles.get(Number(vehicleNetId));
+    const v = this.vehicles.get(wireNumber(vehicleNetId));
     if (!v) return { ok: false, code: "VEHICLE_NOT_FOUND" };
     if (v.state === VEHICLE_STATE.WRECKED) return { ok: false, code: "VEHICLE_WRECKED" };
     if (v.state === VEHICLE_STATE.SINKING || v.sinking) return { ok: false, code: "VEHICLE_SINKING" };

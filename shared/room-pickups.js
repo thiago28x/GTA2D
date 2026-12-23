@@ -9,17 +9,17 @@ import { PICKUP_CLAIM_RADIUS, PICKUP_CLAIM_TOLERANCE, PICKUP_TYPES, POLICE_SIDEA
  */
 export async function handlePickupClaim(room, playerId, pickupId) {
   const player = room.players.get(playerId);
-  if (String(pickupId || "").startsWith("collectible:")) {
-    return handleCollectibleClaim(room, player, String(pickupId));
+  const id = typeof pickupId === "string" ? pickupId : "";
+  if (id.startsWith("collectible:")) {
+    return handleCollectibleClaim(room, player, id);
   }
-  const id = String(pickupId || "");
   const sidearmDrop = room.police.sidearmDrops.get(id);
   const pickup = sidearmDrop || room.pickupsById.get(id);
   const reply = (result) => {
     try {
       player?.sendFn(encodeMessage({
         type: S2C.PICKUP_RESULT,
-        pickupId: pickup?.id ?? String(pickupId || ""),
+        pickupId: pickup?.id ?? id,
         ok: Boolean(result.ok),
         code: result.code || null,
         pickupType: pickup?.type ?? null,
