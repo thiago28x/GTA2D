@@ -251,3 +251,27 @@ succeeded. Malformed accept did not discard an invite; valid reject did.
 Direct injected synchronous and asynchronous dispatch errors were observed
 once. Input-shape and movement-sync fixtures: 23 tests, 965 assertions, all
 passed, no browser or live service.
+
+### Phase 24: Feature board pagination and verified moderation
+
+The public board used to return at most 200 records, so older requests could
+never be reached. Added opt-in `GET /features?limit=30&offset=0` with a bounded
+limit (1–60) and offset (0–10000), returning
+`{items, hasMore, canModerate}`. Existing no-limit/no-offset GET returns its
+unchanged legacy array. Filters and popular/newest sorting retain their
+semantics; explicit pages break same-date ties by stable descending ID in
+both memory and PostgreSQL. SQL requests at most limit+1 features and fetches
+comments only for those feature IDs rather than the legacy 200-row page.
+The moderation flag is derived from the exact same verified admin-role,
+non-banned, request-context check as PATCH/DELETE; it is not an authorization
+bypass and bearer responses remain private/no-store. The coordinated UI
+agent owns the page/filter/navigation and optimistic-action generation guards.
+
+Disposable fixtures seeded 215 requests (tied dates, categories/status, votes,
+comments), traversed every page, found all records beyond the old ceiling,
+checked anonymous and personalized flags, bounded malformed paging, exact
+moderation vs real route authorization, and unchanged legacy behavior.
+Both actual PostgreSQL and memory passed, as did the existing feature HTTP
+suite: 3 tests / 552 assertions. Offset pagination is deliberately simple;
+new concurrent posts/votes can reorder the board between separate requests,
+so the UI reloads the relevant list after a mutation.
