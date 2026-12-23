@@ -553,8 +553,7 @@ async function refreshHomeGarageAccess() {
     if (!res.ok) return;
     const { propertyIds } = await res.json();
     if (request !== housingAccessRequest || !Array.isArray(propertyIds)) return;
-    const owned = new Set(propertyIds);
-    accessibleGarages = authoredGarages.filter(g => !g.propertyId || owned.has(g.propertyId));
+    applyOwnedProperties(new Set(propertyIds));
   } catch { /* Reconnect, tab focus, or the next purchase retries the same read. */ }
 }
 const authoredDealerships = extractDealershipsFromMap(regionMap);
@@ -5119,7 +5118,10 @@ const islandMap = new IslandMap({
         Number.isFinite(obj.pos?.[0]) && Number.isFinite(obj.pos?.[2]))
       .map((obj) => ({ x: obj.pos[0], z: obj.pos[2], name: obj.name || "Civic building" }));
     const npcs = namedNpcBodies.map((b) => ({ x: b.x, z: b.z, name: b.name }));
-    return { missions, shops, homes, civic, npcs, player };
+    const ownedHomes = listProperties(regionMap, activeRegionId)
+      .filter((p) => ownedPropertyIds.has(p.id))
+      .map((p) => ({ x: p.x, z: p.z, name: p.name }));
+    return { missions, shops, homes, ownedHomes, civic, npcs, player };
   },
   getNavigation: () => {
     const objective = getEffectiveMissionObjective() ?? companionUi.destination;

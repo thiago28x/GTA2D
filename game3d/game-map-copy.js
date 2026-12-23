@@ -3,6 +3,7 @@ export const GAME_MAP_COPY = [
   ["Island Map","Mapa da ilha","Mapa de la isla","Mappa dell'isola"],
   ["Shops","Lojas","Tiendas","Negozi"],
   ["Homes","Imóveis","Viviendas","Case"],
+  ["My Homes","Minhas casas","Mis casas","Le mie case"],
   ["Civic & Emergency","Serviços públicos e emergência","Servicios públicos y emergencias","Servizi pubblici ed emergenze"],
   ["Pick a pin to route / Drag to pan / Scroll to zoom / M or Esc to close","Toque num ponto pra traçar a rota / Arraste pra mover / Role pra dar zoom / M ou Esc pra fechar","Elige un punto para trazar una ruta / Arrastra para mover / Desplaza para acercar / M o Esc para cerrar","Scegli un punto per il percorso / Trascina per spostarti / Scorri per lo zoom / M o Esc per chiudere"],
   ["Close map","Fechar mapa","Cerrar mapa","Chiudi la mappa"],
