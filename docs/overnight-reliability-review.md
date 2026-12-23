@@ -246,3 +246,8 @@ a transform rather than changing layout width every frame.
 - Opening the map computed its mission catalog, building-anchor lookup, shop/home/civic pins and property matches on every overlay frame. The new `island-map-pins.js` builds static pins lazily once, then updates only the live NPC positions/player and the property/garage records when ownership changes. Order, labels and exact pin positions are unchanged.
 - On real authored maps with exactly equal pin data, 1,200 warm catalog calls (median of 7) fell from 69.51 → 0.31 ms on Vice Key, 63.39 → 0.28 ms on Rust Harbor and 21.14 → 0.23 ms on Mangrove. This is catalog CPU only, not all map rendering or FPS. Repeat with `bun scripts/benchmark-map-pins.mjs`.
 - 2 targeted checks / 314 assertions include 60 live-moving frames, lazy construction, filtering and purchase/access refresh. No browser.
+
+### 17. Place fullscreen map labels without rescanning distant pins
+
+- `map-label-layout.js` preserves the same slot, bounding box, pin and hit order. Reuses ring perimeter offsets, checks only the relevant X range for pin overlap in dense views, avoids per-candidate objects and remembers stable system-font widths in the overlay. A screen-grid prototype was rejected because its allocations cost more than the original loop.
+- Exact reference parity on 128 seeded layouts at desktop, narrow and mobile dimensions, plus cell/boundary cases (2 checks / 131 assertions). Synthetic CPU-only 120-pass medians at 24 / 70 / 130 / 220 visible pins: 2.26 → 1.48 ms, 29.84 → 12.48 ms, 249.27 → 113.19 ms, 401.54 → 177.35 ms. This is label packing with fixture text widths, not browser rendering, GPU or FPS. `bun scripts/benchmark-map-labels.mjs`.

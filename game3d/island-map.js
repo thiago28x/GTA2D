@@ -1,4 +1,5 @@
 import { gameText as t } from "./game-ui-locale.js";
+import { placeMapLabels } from "./map-label-layout.js";
 /**
  * Fullscreen island map (M key): literal top-down render of the actual
  * island (orthographic overview camera in renderer.js), with traffic /
@@ -48,6 +49,7 @@ export class IslandMap {
     this.onWaypoint = onWaypoint;
     this.filters = new Set(Object.keys(FILTER_LABELS).filter((kind) => !HIDDEN_FILTERS.has(kind)));
     this._hits = [];
+    this._labelWidths = new Map();
     this.open = false;
     this._drag = null;
     this._raf = 0;
@@ -287,39 +289,18 @@ export class IslandMap {
       return { pin: plate, sx, sy, label: null };
     }).filter(({ sx, sy }) => sx >= -80 && sy >= -40 && sx <= W + 80 && sy <= H + 40);
     this._hits.push(...visible);
-    const placed = [];
+    placeMapLabels(visible, W, H, name => {
+      if (this._labelWidths.has(name)) return this._labelWidths.get(name);
+      const width = ctx.measureText(name).width;
+      if (this._labelWidths.size >= 512) this._labelWidths.clear();
+      this._labelWidths.set(name, width);
+      return width;
+    });
     for (const hit of visible) {
-      const { pin: plate, sx, sy } = hit;
-      if (plate.plate === false) continue;
-      const style = PLATE_STYLES[plate.kind];
-      const textW = ctx.measureText(plate.name).width + 14;
-      const textH = 20;
-      let box = null;
-      for (let radius = 0; radius <= 10 && !box; radius++) {
-        for (let row = -radius; row <= radius && !box; row++) {
-          for (let column = -radius; column <= radius; column++) {
-            if (Math.max(Math.abs(row), Math.abs(column)) !== radius) continue;
-            const candidate = {
-              x: sx + column * (textW / 2 + 22) - textW / 2,
-              y: sy - 30 + row * 27,
-              w: textW, h: textH,
-            };
-            if (candidate.x < 8 || candidate.x + textW > W - 8 ||
-                candidate.y < 165 || candidate.y + textH > H - 38) continue;
-            if (placed.some((b) => candidate.x < b.x + b.w + 4 &&
-                candidate.x + textW + 4 > b.x && candidate.y < b.y + b.h + 4 &&
-                candidate.y + textH + 4 > b.y)) continue;
-            if (visible.some((other) =>
-                other.sx >= candidate.x - 9 && other.sx <= candidate.x + textW + 9 &&
-                other.sy >= candidate.y - 9 && other.sy <= candidate.y + textH + 9)) continue;
-            box = candidate;
-            break;
-          }
-        }
-      }
+      const { pin: plate, sx, sy, label: box } = hit;
       if (!box) continue;
-      placed.push(box);
-      hit.label = box;
+      const style = PLATE_STYLES[plate.kind];
+      const { w: textW, h: textH } = box;
       const endX = Math.max(box.x, Math.min(sx, box.x + box.w));
       const endY = Math.max(box.y, Math.min(sy, box.y + box.h));
       const distance = Math.hypot(endX - sx, endY - sy);
