@@ -88,3 +88,7 @@ The road tool's optional lot preview keeps exact generated geometry until its ro
 ## 15. Exact ground picking with fewer samples
 
 A terrain ray stops iterating only when the next horizontal plane is bit-identical to the one it just intersected. All 4,000 picks across the ten authored islands exactly matched the old four-iteration points, with 8,502 instead of 16,000 height samples. An unchanged terrain-handle or story-mode hover also no longer requests a world render; changed terrain targets, actual camera motion, brushes, fence and pole tools still wake the frame scheduler.
+
+## 16. Camera settings belong to each island
+
+Camera projection, view presets and saved-pose validation now live in their own module. A queued camera preference captures its island and coordinates rather than looking up whichever island is active when the timer fires. The outgoing committed island saves the latest movement before a valid switch; an island with no saved camera opens in its own Overview rather than inheriting another island's zoom/target. Same-map reloads keep the current camera, and two islands can save the same physical view independently. Tests exercised stale timer callbacks, missing/malformed values, clamps and exact orthographic projection.

@@ -1393,6 +1393,11 @@ import { EditorRoadPreview } from "./game3d/editor-road-preview.js";
 import { EditorRoadPlotOverlay } from "./game3d/editor-road-plot-overlay.js";
 import { EditorTerrainPreview } from "./game3d/editor-terrain-preview.js";
 import { EditorFrameScheduler } from "./game3d/editor-frame-scheduler.js";
+import {
+  EditorCameraMemory, DEFAULT_EDITOR_CAMERA, EDITOR_CAMERA_MIN_HALF_H as CAMERA_MIN_HALF_H,
+  EDITOR_CAMERA_MAX_HALF_H as CAMERA_MAX_HALF_H, editorCameraPose, applyEditorCameraPose,
+  projectEditorCamera, setEditorCameraView,
+} from "./game3d/editor-camera.js";
 import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
 import { EditorBrushInput } from "./game3d/editor-brush-input.js";
 import { refineEditorGroundHit } from "./game3d/editor-ground-pointer.js";
@@ -2331,6 +2336,7 @@ async function loadMapForRegion(mapId) {
   if (mapSession.loadedMapId && hasUnsavedChanges) autosave(JSON.stringify(serializeState()));
   showMapSaveState("Loading selected map…");
   const previousMapId = activeMapId;
+  if (mapSession.loadedMapId) flushCameraSave();
   const forceRebuild = !mapSession.loadedMapId || mapId !== previousMapId;
   try {
     const result = await mapSession.load(mapId, id => fetchRegionMap(id, { strict: true }), fileMap => {
@@ -2456,82 +2462,22 @@ function autosave(json) {
 }
 
 // ---------- camera ----------
-const CAMERA_MIN_HALF_H = 1;
-const CAMERA_MAX_HALF_H = 600;
-const cam = { target: new THREE.Vector3(0, 0, 2), azimuth: 0.08, elevation: 0.72, halfH: 76 };
-
-// Camera persistence: debounce-save 500ms after the last orbit/pan/zoom change
-// (detected in the render loop, so every way of moving the camera counts),
-// and restore the saved position on page load / map switch.
-const CAMERA_SAVE_DELAY_MS = 500;
-let cameraSaveTimer = null;
-let lastSeenCameraJson = "";
-let lastSavedCameraJson = "";
-
-function cameraState() {
-  return {
-    x: cam.target.x, y: cam.target.y, z: cam.target.z,
-    azimuth: cam.azimuth, elevation: cam.elevation, halfH: cam.halfH,
-  };
-}
-function scheduleCameraSave() {
-  clearTimeout(cameraSaveTimer);
-  cameraSaveTimer = setTimeout(saveCameraPosition, CAMERA_SAVE_DELAY_MS);
-}
-function saveCameraPosition() {
-  cameraSaveTimer = null;
-  try {
-    const json = JSON.stringify(cameraState());
-    if (json === lastSavedCameraJson) return;
-    localStorage.setItem(cameraAutosaveKey(activeMapId), json);
-    lastSavedCameraJson = json;
-  } catch { /* storage full/blocked: camera restore is best-effort */ }
-}
+const cam = { target: new THREE.Vector3(), azimuth: 0, elevation: 0, halfH: 0 };
+applyEditorCameraPose(cam, DEFAULT_EDITOR_CAMERA);
+const cameraMemory = new EditorCameraMemory({ key: cameraAutosaveKey });
+function scheduleCameraSave() { cameraMemory.schedule(activeMapId, editorCameraPose(cam)); }
 function flushCameraSave() {
-  if (!cameraSaveTimer) return;
-  clearTimeout(cameraSaveTimer);
-  saveCameraPosition();
+  if (mapSession.loadedMapId === activeMapId) cameraMemory.flush(activeMapId, editorCameraPose(cam));
+  else cameraMemory.flush();
 }
-function restoreCameraPosition(mapId) {
-  clearTimeout(cameraSaveTimer);
-  cameraSaveTimer = null;
-  try {
-    const raw = localStorage.getItem(cameraAutosaveKey(mapId));
-    if (!raw) return false;
-    const s = JSON.parse(raw);
-    if (!s || typeof s !== "object") return false;
-    const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
-    cam.target.set(num(s.x, cam.target.x), num(s.y, cam.target.y), num(s.z, cam.target.z));
-    cam.azimuth = num(s.azimuth, cam.azimuth);
-    cam.elevation = THREE.MathUtils.clamp(num(s.elevation, cam.elevation), 0.25, 1.45);
-    cam.halfH = THREE.MathUtils.clamp(num(s.halfH, cam.halfH), CAMERA_MIN_HALF_H, CAMERA_MAX_HALF_H);
-    lastSavedCameraJson = JSON.stringify(cameraState());
-    lastSeenCameraJson = lastSavedCameraJson;
-    return true;
-  } catch { return false; }
-}
+function restoreCameraPosition(mapId) { applyEditorCameraPose(cam, cameraMemory.restore(mapId)); }
 addEventListener("pagehide", flushCameraSave);
 let lastShadowX = 1e9, lastShadowZ = 1e9;
 const MOTION_SETTLE_MS = 120;
 let wheelPreviewUntil = 0, dragPreviewUntil = 0, showingMotionPreview = false;
 const isCameraDrag = () => drag?.mode === "pan" || drag?.mode === "orbit";
 function updateCamera() {
-  const w = canvas.clientWidth || innerWidth;
-  const h = canvas.clientHeight || innerHeight;
-  const aspect = w / Math.max(1, h);
-  const c = view.camera;
-  c.left = -cam.halfH * aspect; c.right = cam.halfH * aspect;
-  c.top = cam.halfH; c.bottom = -cam.halfH;
-  c.updateProjectionMatrix();
-  const dist = 260;
-  c.position.set(
-    cam.target.x + dist * Math.cos(cam.elevation) * Math.sin(cam.azimuth),
-    cam.target.y + dist * Math.sin(cam.elevation),
-    cam.target.z + dist * Math.cos(cam.elevation) * Math.cos(cam.azimuth)
-  );
-  c.lookAt(cam.target);
-  // Road overlays are projected before the renderer updates the camera.
-  c.updateMatrixWorld();
+  projectEditorCamera(view.camera, cam, canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
 }
 function updateEditorShadows() {
   view.sunLight.position.set(cam.target.x - 44, 72, cam.target.z + 42);
@@ -2542,12 +2488,7 @@ function updateEditorShadows() {
     view.requestShadowUpdate();
   }
 }
-function setView(name) {
-  if (name === "overview") Object.assign(cam, { azimuth: 0.08, elevation: 0.72, halfH: 76 });
-  if (name === "iso") Object.assign(cam, { azimuth: Math.PI / 4, elevation: 0.72, halfH: 22 });
-  if (name === "top") Object.assign(cam, { azimuth: 0, elevation: 1.45, halfH: 42 });
-  if (name === "overview") cam.target.set(0, 0, 2);
-}
+function setView(name) { setEditorCameraView(cam, name); }
 
 // ---------- selection ----------
 const selection = new Set();
@@ -7523,7 +7464,6 @@ $("selMap").replaceChildren(...MAPS.map((map) => {
 $("selMap").addEventListener("change", async (e) => {
   const mapId = e.currentTarget.value;
   if (!REGIONS_BY_ID[mapId] || (mapId === activeMapId && !mapSession.loading)) return;
-  flushCameraSave(); // persist any pending camera move for the outgoing map
   finishKeyboardRotation();
   keysDown.clear();
   finishStroke(); finishFoliageStroke(); finishBeachPropStroke(); finishZoneStroke();
