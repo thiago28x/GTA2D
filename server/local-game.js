@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { createLocalMissionStudio } from "./local-mission-studio.js";
 import { resolve } from "node:path";
 import { createGameServer } from "./index.js";
 import { REGIONS } from "../shared/regions.js";
@@ -11,9 +11,12 @@ const port = Number(process.argv[2]);
 const branch = Bun.spawnSync(["git", "branch", "--show-current"], {
   cwd: root, stderr: "ignore",
 }).stdout.toString().trim() || "(detached checkout)";
-const reload = createLocalReload(root);
-const missionStudio = process.argv[3] === "--mission-studio";
-const storyWorkshop = missionStudio || process.argv[3] === "--mission-workshop";
+
+if (process.argv[3] === "--mission-studio") {
+  console.log("Mission Studio is part of bun run dev: http://localhost:5173/missions.html");
+  process.exit(0);
+}
+const storyWorkshop = process.argv[3] === "--mission-workshop";
 const wakeUpBroke = storyWorkshop || process.argv[3] === "--wake-up-broke";
 const docksidePlaytest = wakeUpBroke || process.argv[3] === "--dockside-playtest";
 const extra = process.argv.slice(4);
@@ -22,9 +25,9 @@ if (extra.length && (!wakeUpBroke || extra.length !== 2 || extra[0] !== "--map-s
 }
 // Read exactly once, so the server simulation and client render always use
 // the same authored map. This preview never writes to the source file.
-const readOnlyMap = extra.length ? await Bun.file(resolve(extra[1])).json()
-  : missionStudio ? JSON.parse(readFileSync(resolve(root, "data/island-maps/vice-key-1.json"), "utf8"))
-  : undefined;
+const readOnlyMap = extra.length ? await Bun.file(resolve(extra[1])).json() : undefined;
+const reload = createLocalReload(root);
+const missionStudioRouter = docksidePlaytest ? null : createLocalMissionStudio({ root, branch, createRuntime: createGameServer });
 const game = await createGameServer({
   host: "127.0.0.1",
   port,
@@ -32,7 +35,7 @@ const game = await createGameServer({
   apiUrl: "",
   trustProxy: false,
   devMode: true,
-  localDev: { checkout: { root, branch }, reload, docksidePlaytest, wakeUpBroke, readOnlyMap, missionStudio,
+  localDev: { checkout: { root, branch }, reload, docksidePlaytest, wakeUpBroke, readOnlyMap, missionStudioRouter,
     // Normal dev serves the map editor alongside gameplay. Avoid running an
     // unseen world while the editor is open; story-only previews keep their
     // existing simulation contract. Any actual join resumes ambient AI.
@@ -42,11 +45,11 @@ const game = await createGameServer({
   },
   ...(docksidePlaytest ? { databaseUrl: "", googleClientId: "", metaPixelId: "",
     adminEmails: [], enabledRegions: Object.fromEntries(REGIONS.map(({ id }) =>
-      [id, id === DOCKSIDE_REGION || (storyWorkshop && !missionStudio && id === "mangrove-bay-2")])),
-    trafficCount: missionStudio ? 6 : 0, maxPlayers: 1 } : {}),
+      [id, id === DOCKSIDE_REGION || (storyWorkshop && id === "mangrove-bay-2")])),
+    trafficCount: 0, maxPlayers: 1 } : {}),
 });
 console.log(`[dev] ${branch} · ${root} · ${game.store.mode}`);
-console.log(`[dev] Play at http://localhost:${game.port}/${missionStudio ? "missions.html" : docksidePlaytest ? "game.html" : "landing.html"}`);
+console.log(`[dev] Play at http://localhost:${game.port}/${docksidePlaytest ? "game.html" : "landing.html"}`);
 
 async function stop() {
   process.removeListener("SIGINT", stop);

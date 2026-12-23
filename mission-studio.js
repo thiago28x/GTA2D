@@ -1,6 +1,7 @@
 import { currentLanguage, makeUiTranslator, translateStaticUi } from "./shared/ui-locale.js";
 import { viceKeyText } from "./game3d/vice-key-mission-i18n.js";
 import { STUDIO_COPY } from "./mission-studio-copy.js";
+import { docksideSessionKey } from "./game3d/dockside-session.js";
 
 const locale = currentLanguage();
 const t = makeUiTranslator(STUDIO_COPY);
@@ -18,8 +19,8 @@ let cards = [], mission = null, index = 0, selection = Object.create(null);
 let live = null, busy = false, connected = false, pollEpoch = 0;
 let viewTime = null, connectBy = Infinity;
 const scenario = byId("scenario");
-const backend = "/__mission-studio/";
-const tokenKey = "tv-dockside-playtest-v1";
+const backend = (config?.missionStudioMount || "") + "/__mission-studio/";
+const tokenKey = docksideSessionKey(config);
 document.documentElement.lang = locale === "pt" ? "pt-BR" : locale;
 translateStaticUi(document.body, t, locale);
 document.title = "Turbo Vice | " + t("Mission Studio");
@@ -208,6 +209,7 @@ async function start() {
     pickMission();
     const gameUrl = new URL("/game.html", location.href);
     gameUrl.searchParams.set("lang", locale);
+    if (config.missionStudioMount) gameUrl.searchParams.set("missionStudio", "1");
     frame.src = gameUrl.href;
     connectBy = performance.now() + 35_000;
     void poll();

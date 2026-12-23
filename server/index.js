@@ -132,6 +132,8 @@ export async function createGameServer(overrides = {}) {
   const config = { ...loadConfig(), ...overrides };
   const localDev = overrides.localDev;
   const missionStudio = localDev?.missionStudio === true;
+  const detachedLocalStudio = overrides.detachedLocalStudio === true;
+  if (detachedLocalStudio && !missionStudio) throw new Error("Only a local Mission Studio runtime can share the dev listener.");
   if (missionStudio && (!localDev.storyWorkshopPath || !localDev.docksidePlaytest || !localDev.wakeUpBroke ||
       !config.devMode || config.host !== "127.0.0.1" || config.trustProxy || config.databaseUrl ||
       (overrides.store && overrides.store.mode !== "memory"))) {
@@ -734,11 +736,20 @@ export async function createGameServer(overrides = {}) {
     isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles, missionStudio, allowLocalPlaytestControls,
   }) : null;
 
-  const server = Bun.serve({
-    hostname: config.host,
-    port: config.port,
-    async fetch(req, srv) {
+  const transport = {
+    async fetch(req, srv, mountedPath) {
       const url = new URL(req.url);
+      if (detachedLocalStudio) url.pathname = mountedPath;
+      if (allowLocalPlaytestControls && localDev.missionStudioRouter) {
+        const studioPath = localDev.missionStudioRouter.pathFor(url);
+        if (studioPath !== null) {
+          if (!studioPath || !isDirectLocalRequest(req, srv)
+              || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+            return new Response("Not Found", { status: 404 });
+          }
+          return localDev.missionStudioRouter.fetch(studioPath, req, srv);
+        }
+      }
       const cors = corsHeaders(req, config);
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
@@ -1019,6 +1030,7 @@ export async function createGameServer(overrides = {}) {
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "lobby",
+            ...(detachedLocalStudio ? { mountedHandlers: transport.websocket } : {}),
             sessionHash, authStartedAt,
             state: SOCKET_STATE.ACTIVE,
             user,
@@ -1044,6 +1056,7 @@ export async function createGameServer(overrides = {}) {
         const upgraded = srv.upgrade(req, {
           data: {
             kind: "game",
+            ...(detachedLocalStudio ? { mountedHandlers: transport.websocket } : {}),
             sessionHash, authStartedAt,
             state: SOCKET_STATE.HANDSHAKING,
             playerId: null,
@@ -1465,11 +1478,27 @@ export async function createGameServer(overrides = {}) {
         }
       },
     },
-  });
+  };
 
-  const port = server.port;
+  // The local studio owns its own room, sockets, and memory store, but the
+  // normal dev listener transports both. Its handler is assigned by the
+  // server at upgrade time, never by the client or a cookie.
+  const dispatch = (method, ws, ...args) => (ws.data.mountedHandlers ?? transport.websocket)[method](ws, ...args);
+  const server = detachedLocalStudio ? null : Bun.serve({
+    hostname: config.host,
+    port: config.port,
+    fetch: transport.fetch,
+    websocket: {
+      maxPayloadLength: transport.websocket.maxPayloadLength,
+      open: ws => dispatch("open", ws),
+      message: (ws, raw) => dispatch("message", ws, raw),
+      close: (ws, code, reason) => dispatch("close", ws, code, reason),
+    },
+  });
+  const port = server?.port;
   return {
     server,
+    ...(detachedLocalStudio ? { transport } : {}),
     get room() { return currentDefaultRoom(); },
     roomRegistry,
     systemMonitor,
@@ -1512,7 +1541,8 @@ export async function createGameServer(overrides = {}) {
       await challengeRecoveryPending;
       await store.refundOwnedChallengeEscrows?.(serverInstanceId)?.catch?.(()=>{});
       await store.unregisterServerInstance?.(serverInstanceId)?.catch?.(() => {});
-      server.stop(true);
+      await localDev?.missionStudioRouter?.stop();
+      server?.stop(true);
       await store.close();
     },
   };

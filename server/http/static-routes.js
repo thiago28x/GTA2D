@@ -134,7 +134,7 @@ export function createStaticRoutes({
       const gameConfig = {
         version: config.gameVersion,
         devMode: config.devMode,
-        apiUrl: resolvePublicOrigin(req, url, config),
+        apiUrl: resolvePublicOrigin(req, url, config) + (missionStudio ? (localDev.missionStudioMount || "") : ""),
         lang: acceptLanguage(req),
         ...(productionRelease ? { release: productionRelease } : {}),
         ...(relPath === "/admin.html" ? { localAdmin: isDirectLocalRequest(req, srv) } : {}),
@@ -142,7 +142,7 @@ export function createStaticRoutes({
         ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
         ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
         ...(reviewMap && !liveViceKeyStory ? { readOnlyMap: true } : {}),
-        ...(missionStudio && isDirectLocalRequest(req, srv) ? { missionStudio: true } : {}),
+        ...(missionStudio && isDirectLocalRequest(req, srv) ? { missionStudio: true, ...(localDev.missionStudioMount ? { missionStudioMount: localDev.missionStudioMount } : {}) } : {}),
         ...(liveViceKeyStory && !getStoryError() ? { liveViceKeyStory: true, storyArrivalRegion: storyArrivalRegion } : {}),
         ...(storyWorkshop && isDirectLocalRequest(req, srv)
           ? { storyWorkshop: true, ...(missionStudio ? {} : { storyArrivalRegion }), wakeCopy: storyWorkshop.snapshot().wake.copy } : {}),

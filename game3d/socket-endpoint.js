@@ -25,7 +25,7 @@ export function resolveDefaultWsUrl(view = globalThis.window) {
   // Only a loopback page may request a loopback test endpoint. A public
   // game link must not control where the authenticated browser sends WS.
   const override = params.get("ws");
-  if (override && LOOPBACK.has(location.hostname)) {
+  if (override && !view.__GAME_CONFIG__?.missionStudio && LOOPBACK.has(location.hostname)) {
     try {
       const testUrl = new URL(override, location.href);
       if (LOOPBACK.has(testUrl.hostname) && ["ws:", "wss:"].includes(testUrl.protocol) &&
@@ -37,7 +37,7 @@ export function resolveDefaultWsUrl(view = globalThis.window) {
       const configured = new URL(view.__GAME_CONFIG__.apiUrl);
       if (["http:", "https:"].includes(configured.protocol)) {
         configured.protocol = configured.protocol === "https:" ? "wss:" : "ws:";
-        configured.pathname = "/ws";
+        configured.pathname = (view.__GAME_CONFIG__?.missionStudioMount || "") + "/ws";
         configured.search = "";
         configured.hash = "";
         url = configured;

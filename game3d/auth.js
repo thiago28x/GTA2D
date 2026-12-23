@@ -12,10 +12,15 @@ export const API_URL =
     : "http://localhost:3001");
 
 export function getToken() {
+  if (cfg.missionStudio) return window.__AUTH__?.token || "";
   try { return localStorage.getItem(KEY) || ""; } catch { return ""; }
 }
 
 export function redirectToLanding(message, clearToken = false) {
+  if (cfg.missionStudio) {
+    if (window.frameElement?.id !== "missionStudioGame") gamePage().location.replace(entryUrl("missions.html"));
+    return;
+  }
   try {
     if (clearToken) localStorage.removeItem(KEY);
     if (message) sessionStorage.setItem("vk_msg", message);

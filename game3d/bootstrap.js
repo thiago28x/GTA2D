@@ -9,7 +9,8 @@ import { prepareDevResume } from "./dev-resume.js";
 
 function fetchMap(regionId) {
   performance.mark("tv:map-request-start");
-  return requestRegionMap(regionId).then(result => {
+  const config = window.__GAME_CONFIG__;
+  return requestRegionMap(regionId, { baseUrl: config?.missionStudioMount ? config.apiUrl : undefined }).then(result => {
     performance.mark("tv:map-request-end");
     return result;
   });
