@@ -17,6 +17,13 @@ export class SpatialGrid {
   }
 
   _cellKey(cx, cz) {
+    // Gameplay cells fit comfortably inside this signed 15-bit domain.
+    // Pack both coordinates into an exact, non-negative 30-bit integer;
+    // unusual coordinates retain the original string key without collision.
+    if (Number.isInteger(cx) && Number.isInteger(cz) &&
+        cx >= -16384 && cx < 16384 && cz >= -16384 && cz < 16384) {
+      return ((cx + 16384) << 15) | (cz + 16384);
+    }
     return `${cx},${cz}`;
   }
 
