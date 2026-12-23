@@ -1,0 +1,8 @@
+# In-game social/personal panels review
+
+## Friends: confirmed queue routing, account and mutation ownership
+- Previous refresh boolean dropped a post-mutation refresh if any older list GET was in flight. A late presence/request list could overwrite the just-added/removed/accepted friend or re-enable buttons mid-write. Latest read owner now aborts superseded GET; any successful mutation requests a new list, and stale completions cannot replace it.
+- Same target/action deduplicates while pending (including People or profile Add Friend). Incompatible relationship actions on that target and parallel Join actions are blocked until the first completes. Identical server arrays reuse the DOM; focused action is restored on changed data; new account clears old presence, draft, statuses, known IDs and pending requests. Read/write calls capture one token and use no-store/timeout.
+- In-game Join previously handled admitted tickets only; confirmed queued response showed a message but left the user in gameplay with an invisible queue. It now opens the authenticated lobby **only** for a confirmed valid queue response; existing lobby status/socket recovery resumes that exact server queue. Admitted ticket routes are still encoded and direct. Server reviewer verified game room disconnect does not revoke queue; no explicit cancellation, additional join or API shape change.
+- Generic account/read/action ownership helper is shared with Waifu's existing account scope (same behavior/reexport).
+- Verified 4 focused friend/account/route + 7 Waifu state tests (72 assertions total), browser-target Friends module. No real friend requests, relationships, room changes or browser playtest.
