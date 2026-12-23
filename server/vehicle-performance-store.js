@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeAtomicAuthoringFile } from "./world/map-writer.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 
 export const PERFORMANCE_FIELDS = Object.freeze(["maxSpeed", "accel"]);
@@ -17,8 +18,8 @@ function escapeRegExp(text) {
 }
 
 function normalizeFieldValue(field, rawValue) {
-  const num = Number(rawValue);
-  if (!Number.isFinite(num)) return null;
+  if (!Number.isFinite(rawValue)) return null;
+  const num = rawValue;
   const clamped = Math.min(PERFORMANCE_LIMITS[field], Math.max(0, num));
   return Number(clamped.toFixed(1));
 }
@@ -82,7 +83,7 @@ export function saveVehiclePerformance(catalogPath, rawBody) {
     const current = readFileSync(catalogPath, "utf8");
     const next = patchVehicleCatalogSource(current, check.id, check.values);
     if (next !== current) {
-      writeFileSync(catalogPath, next, "utf8");
+      writeAtomicAuthoringFile(catalogPath, next, { label: "Vehicle catalog" });
     }
     return {
       ok: true,
@@ -112,7 +113,8 @@ export function validateVehiclePricePayload(rawBody) {
   if (!Number.isFinite(VEHICLE_SPECS[id].price)) {
     return { ok: false, error: `'${id}' has no price to edit (premium).` };
   }
-  const price = Math.round(Number(rawBody.price));
+  if (!Number.isFinite(rawBody.price)) return { ok: false, error: "Price must be a finite number." };
+  const price = Math.round(rawBody.price);
   if (!Number.isFinite(price) || price < 0 || price > VEHICLE_PRICE_MAX) {
     return { ok: false, error: `Price must be between 0 and ${VEHICLE_PRICE_MAX}.` };
   }
@@ -125,7 +127,7 @@ export function saveVehiclePrice(catalogPath, rawBody) {
   const task = writeQueue.then(() => {
     const current = readFileSync(catalogPath, "utf8");
     const next = patchVehicleCatalogSource(current, check.id, check.values);
-    if (next !== current) writeFileSync(catalogPath, next, "utf8");
+    if (next !== current) writeAtomicAuthoringFile(catalogPath, next, { label: "Vehicle catalog" });
     return { ok: true, id: check.id, values: check.values, path: "shared/vehicle-catalog.js" };
   });
   writeQueue = task.catch(() => {});
