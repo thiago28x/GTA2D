@@ -1,3 +1,4 @@
+import { editorPreviewSampleMap } from "./editor-preview-map.js";
 import {
   HEIGHT_EDIT_CELL,
   baseLandHeight,
@@ -38,6 +39,7 @@ export function applyHeightBrushDab(terrain, {
   mode = "raise",
   shift = false,
   targetHeight = 0,
+  useSamplingSnapshot = true,
 }) {
   if (!terrain?.polygon) return { changed: false, heightEdits: terrain?.heightEdits ?? null, grassCuts: terrain?.grassCuts ?? null, bounds: null };
   const effective = resolveSculptMode(mode, shift);
@@ -52,7 +54,10 @@ export function applyHeightBrushDab(terrain, {
 
   const prevEdits = terrain.heightEdits || {};
   const nextEdits = { ...prevEdits };
-  const map = { terrain };
+  // One read-only coastline/grade snapshot for the synchronous dab. The
+  // source edits and grass cuts below retain their original ownership.
+  const sampleTerrain = useSamplingSnapshot ? editorPreviewSampleMap({ terrain }).terrain : terrain;
+  const map = { terrain: sampleTerrain };
   let changed = false;
 
   // Snapshot heights before smoothing so the 3x3 kernel is direction-independent.
@@ -64,7 +69,7 @@ export function applyHeightBrushDab(terrain, {
       for (let iz = minIz - 1; iz <= maxIz + 1; iz++) {
         if (Math.abs(iz) > 250) continue;
         const wx = ix * HEIGHT_EDIT_CELL, wz = iz * HEIGHT_EDIT_CELL;
-        if (!onCustomLand(wx, wz, 0, terrain)) continue;
+        if (!onCustomLand(wx, wz, 0, sampleTerrain)) continue;
         smoothSamples.set(ix + "," + iz, landHeight(wx, wz, map));
       }
     }
@@ -94,10 +99,10 @@ export function applyHeightBrushDab(terrain, {
         continue;
       }
 
-      if (!onCustomLand(wx, wz, 0, terrain)) continue;
+      if (!onCustomLand(wx, wz, 0, sampleTerrain)) continue;
 
       const baseH = baseLandHeight(wx, wz, map);
-      const maxH = Math.min(18, Math.max(baseH, sculptHeightCap(wx, wz, terrain)));
+      const maxH = Math.min(18, Math.max(baseH, sculptHeightCap(wx, wz, sampleTerrain)));
       const curH = Math.max(0, Math.min(maxH, baseH + oldDelta));
       let nextH = curH;
 

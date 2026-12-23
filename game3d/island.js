@@ -1,4 +1,5 @@
 import { registerStaticCoastline } from "../shared/coastline-index.js";
+import { editorPreviewSampleMap } from "./editor-preview-map.js";
 import { buildGameplayTerrainChunks } from "./terrain-render-chunks.js";
 import { addWaterContacts } from "../buildings3d/water-contact.js";
 import { MANGROVE_BAY_ID } from "../shared/mangrove-assets.js";
@@ -1289,11 +1290,14 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
       rebuildTerrain(nextMap);
       return;
     }
-    const updated = updateGradedCapHeights(gradedCap.geometry, nextMap, bounds);
+    // Reuse one copied, registered sample view across the cap, uncut grass
+    // and islets. Never register the editor's mutable terrain/rings.
+    const sampleMap = editorTerrainChunks ? editorPreviewSampleMap(nextMap) : nextMap;
+    const updated = updateGradedCapHeights(gradedCap.geometry, sampleMap, bounds);
     if (originalGrass && originalGrass !== gradedCap.geometry) {
-      updateGradedCapHeights(originalGrass, nextMap, bounds);
+      updateGradedCapHeights(originalGrass, sampleMap, bounds);
     }
-    const isletUpdated = isletGradedCap && updateGradedCapHeights(isletGradedCap.geometry, nextMap, bounds);
+    const isletUpdated = isletGradedCap && updateGradedCapHeights(isletGradedCap.geometry, sampleMap, bounds);
     if (updated) refreshChunkBounds(gradedChunks,bounds);
     if (isletUpdated) refreshChunkBounds(isletGradedChunks,bounds);
   }
