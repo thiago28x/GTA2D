@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
-import { createFoliageClearance, EditorRoadFootprints } from "../../game3d/editor-foliage.js";
+import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints } from "../../game3d/editor-foliage.js";
 import { createPalmMesh } from "../../game3d/palm-foliage-presets.js";
 import { createRoadPath } from "../../shared/road-network.js";
 import { createRoadPavementTest } from "../../shared/road-furniture.js";
@@ -93,4 +93,40 @@ test("a diagonal road uses its actual curb and allows a palm to lean away from i
   expect(place(palm)).toBe(true);
   expect(palm.position.toArray()).toEqual([-offset, 0, offset]);
   expect(palm.rotation.y).not.toBe(Math.PI/4);
+});
+
+test("ordered indexed placement keeps first pavement heading, same-stroke reservations and revisioned rebuilds",()=>{
+ const roads=new EditorRoadFootprints();
+ // Put many unrelated spans first, then two diagonal overlaps in opposite
+ // directions. Index must preserve the original first SAT hit.
+ for(let i=0;i<300;i++)roads.addStrip([[i*16+200,0,0,1],[i*16+208,0,0,1]],-3,3);
+ for(let i=0;i<400;i++)roads.addStrip([[i*16+200,100,0,1],[i*16+208,100,0,1]],-3,3);
+ for(let i=0;i<350;i++)roads.addStrip([[i*16+200,200,0,1],[i*16+208,200,0,1]],-3,3);
+ roads.addStrip([[-20,-20,Math.SQRT1_2,-Math.SQRT1_2],[20,20,Math.SQRT1_2,-Math.SQRT1_2]],-3,3);
+ roads.addStrip([[20,20,-Math.SQRT1_2,Math.SQRT1_2],[-20,-20,-Math.SQRT1_2,Math.SQRT1_2]],-3,3);
+ const indexed=createFoliageClearance(roads,[],obj=>preview.bounds(obj),()=>false);
+ const linear=createFoliageClearance(roads,[],obj=>preview.bounds(obj),()=>false,{indexed:false});
+ function check(x,z,yaw){
+  const a=at(createPalmMesh(THREE,"windward-low-lean"),x,z,yaw);
+  const b=at(createPalmMesh(THREE,"windward-low-lean"),x,z,yaw);
+  expect(indexed(a)).toBe(linear(b));
+  expect(a.rotation.y).toBe(b.rotation.y);
+ }
+ for(let i=0;i<15;i++)check(-70+i*6,40,Math.PI/4);
+ check(-3,3,Math.PI/4);check(-3,3,Math.PI/4);
+ roads.clear();
+ for(let i=0;i<1100;i++)roads.addStrip([[i*16+200,0,0,1],[i*16+208,0,0,1]],-3,3);
+ roads.addStrip([[-10,70,0,1],[10,70,0,1]],-4,4);
+ check(0,70,0);
+});
+test("erase stroke returns original-order candidates through lazy indexing and large-sweep fallback",()=>{
+ const records=Array.from({length:600},(_,i)=>({id:i,obj:{position:{x:(i%30)*8,z:Math.floor(i/30)*8}}}));
+ const q=createFoliageEraseQuery(records);
+ for(let i=0;i<20;i++){
+  const bounds={minX:i*2-8,maxX:i*2+8,minZ:16,maxZ:32};
+  const inside=r=>r.obj.position.x>=bounds.minX&&r.obj.position.x<=bounds.maxX&&r.obj.position.z>=bounds.minZ&&r.obj.position.z<=bounds.maxZ;
+  expect(q(bounds).filter(inside).map(r=>r.id)).toEqual(records.filter(inside).map(r=>r.id));
+ }
+ const huge={minX:-100,maxX:1000,minZ:-100,maxZ:1000};
+ expect(q(huge)).toEqual(records);
 });
