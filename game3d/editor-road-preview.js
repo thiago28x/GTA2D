@@ -2,15 +2,14 @@ import * as THREE from "three";
 import {bridgeProfiles,getIslandHalfLen,hasTerrainGrade,landHeight} from "../shared/island-math.js";
 import {getEffectiveRoadPaths,getRoadTypeSpec,getSidewalkSpec,sampleRoadCurve} from "../shared/road-network.js";
 import {joinedRoadSections} from "./road-joins.js";
-import {editorPreviewSampleMap} from "./editor-preview-map.js";
+import {editorPreviewSampleMap,sameEditorPreviewTerrain} from "./editor-preview-map.js";
 
 const SURFACE={asphalt:0x56585e,dirt:0x987a58,sand:0xc8ad7c,cobble:0x77777a};
 const SIDEWALK=0xb6b6ac,WOOD=0xa98a65;
 
 // Same sampled curves and bridge profiles as detailed road construction,
 // without intersections/furniture/decoration or thousands of mesh builds.
-export function buildLiveEditorRoadSource(map) {
-  const sampleMap=editorPreviewSampleMap(map);
+export function buildLiveEditorRoadSource(map,{sampleMap=editorPreviewSampleMap(map)}={}) {
   const bridges=bridgeProfiles(sampleMap);
   const sampledRoads=getEffectiveRoadPaths(sampleMap).map(road=>{
     const spec=getRoadTypeSpec(road.type);
@@ -23,7 +22,7 @@ export function buildLiveEditorRoadSource(map) {
 // A single colored schematic mesh uses actual road stations, offsets and
 // bridge lifts. No highway paint, poles, planters, railings or curbs. The
 // actual road editor/handles and saved road geometry remain untouched.
-export function buildEditorRoadGeometry(source,{keepRoadIds=new Set(),sampleMap=null}={}) {
+export function buildEditorRoadGeometry(source,{keepRoadIds=new Set(),sampleMap=null,heightAt=landHeight}={}) {
   const map=sampleMap??editorPreviewSampleMap(source.map);
   const positions=[],colors=[],indices=[];
   const graded=hasTerrainGrade(map),halfLen=getIslandHalfLen(map);
@@ -31,7 +30,7 @@ export function buildEditorRoadGeometry(source,{keepRoadIds=new Set(),sampleMap=
     let c=colorCache.get(hex);if(!c)colorCache.set(hex,c=new THREE.Color(hex));return c;
   };
   const put=(x,z,bridge,top,color)=>{
-    positions.push(x,bridge+landHeight(x,z,map)+top,z);
+    positions.push(x,bridge+heightAt(x,z,map)+top,z);
     colors.push(color.r,color.g,color.b);
   };
   const strip=(row,width,top,hex)=>{
@@ -88,20 +87,62 @@ export function buildEditorRoadGeometry(source,{keepRoadIds=new Set(),sampleMap=
   return geo;
 }
 
+// During one road drag most road-edge XZ samples are identical every
+// frame. Retain exact land heights against a copied and value-checked
+// terrain snapshot, not a mutable editor map. Bounded; no quantization.
+const NEGATIVE_ZERO=Symbol("negative-zero");
+const coordKey=n=>Object.is(n,-0)?NEGATIVE_ZERO:n;
+export class EditorRoadLiveSampling {
+  constructor(limit=32768) {
+    this.limit=limit;this.samples=new Map();this.count=0;this.terrain=null;this.region=null;
+  }
+  forMap(map) {
+    if(this.region!==map?.regionId || !sameEditorPreviewTerrain(map?.terrain,this.terrain)){
+      this.clear();
+      this.region=map?.regionId;
+      this.terrain=editorPreviewSampleMap(map)?.terrain;
+    }
+    return {...map,terrain:this.terrain};
+  }
+  heightAt(x,z,map) {
+    // The sparse/flat maps already have a very cheap landHeight path.
+    if(!this.terrain?.elevationZones?.length&&!this.terrain?.flattenZones?.length)return landHeight(x,z,map);
+    const kx=coordKey(x),kz=coordKey(z);
+    let row=this.samples.get(kx),value=row?.get(kz);
+    if(value!==undefined)return value;
+    if(this.count>=this.limit){this.samples.clear();this.count=0;row=null;}
+    if(!row){row=new Map();this.samples.set(kx,row);}
+    value=landHeight(x,z,map);row.set(kz,value);this.count++;
+    return value;
+  }
+  clear(){this.samples.clear();this.count=0;this.terrain=null;this.region=null;}
+}
+
 // Render-time wrapper, never replaces actual roadGroup or road records.
 // The selected road can remain fully detailed outside active node dragging.
 export class EditorRoadPreview {
-  constructor(scene){
+  constructor(scene,{reuseLiveTerrain}={}){
     this.group=new THREE.Group();
     this.group.name="Editor fast road preview";this.group.visible=false;scene.add(this.group);
     this.material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
     this.mesh=null;this.dirty=true;this.lastKeep=new Set();this.lastLive=false;
+    this.reuseLiveTerrain=reuseLiveTerrain;
+    this.liveSampling=reuseLiveTerrain===true?new EditorRoadLiveSampling():null;
+    this.disposed=false;
   }
   invalidate(){this.dirty=true;}
   update(island,map,{live,keepRoadIds}){
-    const source=live?buildLiveEditorRoadSource(map):island.editorRoadSource;
+    if(this.lastIsland!==island||!this.lastLive||!live)this.liveSampling?.clear();
+    // Measured base-zone terrain benefits substantially; sparse-only and
+    // ungraded maps keep the cheaper original schematic sampling path.
+    const useMemo=this.reuseLiveTerrain??Boolean(map?.terrain?.elevationZones?.length||map?.terrain?.flattenZones?.length);
+    if(live&&useMemo&&!this.liveSampling)this.liveSampling=new EditorRoadLiveSampling();
+    const sampling=useMemo?this.liveSampling:null;
+    const sampleMap=live&&sampling?sampling.forMap(map):null;
+    const source=live?buildLiveEditorRoadSource(map,sampleMap?{sampleMap}:undefined):island.editorRoadSource;
     if(!source)return false;
-    const geometry=buildEditorRoadGeometry(source,{keepRoadIds,sampleMap:live?source.map:null});
+    const heightAt=live&&sampling?sampling.heightAt.bind(sampling):landHeight;
+    const geometry=buildEditorRoadGeometry(source,{keepRoadIds,sampleMap:live?source.map:null,heightAt});
     if(this.mesh){
       this.mesh.geometry.dispose();this.mesh.geometry=geometry;
     }else{
@@ -113,6 +154,8 @@ export class EditorRoadPreview {
     return true;
   }
   render(island,map,draw,{enabled=true,live=false,keepRoadIds=new Set()}={}){
+    if(this.disposed)return draw();
+    if(!live&&this.lastLive){this.liveSampling?.clear();this.lastLive=false;this.dirty=true;}
     const actual=island?.roadGroup;
     if(!enabled||!actual?.visible||!island.group?.visible)return draw();
     if(live)keepRoadIds=new Set(); // old detailed mesh would show a stale spline
@@ -130,8 +173,9 @@ export class EditorRoadPreview {
     finally{this.group.visible=false;for(const obj of hidden)obj.visible=true;}
   }
   dispose(){
+    if(this.disposed)return;this.disposed=true;
     this.group.removeFromParent();
     this.mesh?.geometry.dispose();this.material.dispose();this.mesh=null;
-    this.lastSource=null;this.lastIsland=null;this.lastMap=null;
+    this.lastSource=null;this.lastIsland=null;this.lastMap=null;this.liveSampling?.clear();
   }
 }
