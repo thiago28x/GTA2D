@@ -19,9 +19,11 @@ export class EditorBrushInput {
 
   clear() { this.#batch = null; }
 
-  finish() {
-    for (const tool of this.#tools.values()) tool.finish?.();
-    this.clear();
+  finish(pointerId) {
+    for (const tool of this.#tools.values()) {
+      if (pointerId == null || tool.stroke()?.pointerId === pointerId) tool.finish?.();
+    }
+    if (pointerId == null || this.#batch?.samples.at(-1)?.pointerId === pointerId) this.clear();
   }
 
   queue(id, e) {

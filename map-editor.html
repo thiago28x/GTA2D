@@ -1403,7 +1403,7 @@ import {
   EDITOR_CAMERA_MAX_HALF_H as CAMERA_MAX_HALF_H, editorCameraPose, applyEditorCameraPose,
   projectEditorCamera, setEditorCameraView,
 } from "./game3d/editor-camera.js";
-import { EditorPointerSamples } from "./game3d/editor-pointer-samples.js";
+import { EditorPointerSamples, editorPointerMayStart, shouldCancelEditorPointer } from "./game3d/editor-pointer-samples.js";
 import { EditorBrushInput } from "./game3d/editor-brush-input.js";
 import { refineEditorGroundHit } from "./game3d/editor-ground-pointer.js";
 import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
@@ -2790,18 +2790,13 @@ function hitModelScale(e) {
   raycaster.setFromCamera(pointerNDC(e), view.camera);
   return raycaster.intersectObject(modelScaleCube).length > 0;
 }
-canvas.addEventListener("pointercancel", (e) => {
-  if (modelScaleDrag?.pointerId !== e.pointerId) return;
+function cancelModelScaleDrag(pointerId) {
+  if (!modelScaleDrag || pointerId != null && modelScaleDrag.pointerId !== pointerId) return false;
   const start = modelScaleDrag.percent;
   modelScaleDrag = null;
   previewModelScale(start);
-});
-window.addEventListener("blur", () => {
-  if (!modelScaleDrag) return;
-  const start = modelScaleDrag.percent;
-  modelScaleDrag = null;
-  previewModelScale(start);
-});
+  return true;
+}
 function pickGizmo(e) {
   if (!gizmo.visible) return null;
   gizmo.updateMatrixWorld(true);
@@ -3154,9 +3149,6 @@ $("resetProp").onclick = () => {
   pushHistory({ refreshGround: false });
   refreshSelectionUI();
 };
-canvas.addEventListener("lostpointercapture", e => {
-  if (propDrag?.pointerId === e.pointerId) finishPropDrag(false);
-});
 canvas.addEventListener("pointerleave", () => {
   if (!propDrag && !buildingMenu.hidden) outlineProp(selectedProp);
 });
@@ -5529,14 +5521,6 @@ function finishTerrainPreview() {
   rebuildRoadsLive();
   rebuildGround(serializeState());
 }
-function finishCapturedBrush(e) {
-  if (stroke?.pointerId === e.pointerId) finishStroke();
-  if (foliageStroke?.pointerId === e.pointerId) finishFoliageStroke();
-  if (beachPropStroke?.pointerId === e.pointerId) finishBeachPropStroke();
-  if (zoneStroke?.pointerId === e.pointerId) finishZoneStroke();
-}
-canvas.addEventListener("lostpointercapture", finishCapturedBrush);
-canvas.addEventListener("pointercancel", finishCapturedBrush);
 canvas.addEventListener("pointerleave", () => {
   if (!brushInput.painting) brushInput.clear();
   brushPreview.visible = false;
@@ -6648,7 +6632,9 @@ canvas.addEventListener("dblclick", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
-  if ([drag, modelScaleDrag, propDrag, roadEditor.draggingNode, terrainEditor.dragging, poleEditor.dragging].some(d => d && d.pointerId !== e.pointerId)) return;
+  if (!editorPointerMayStart(e.pointerId, drag, modelScaleDrag, propDrag, roadEditor.draggingNode,
+    terrainEditor.dragging, poleEditor.dragging, fenceEditor.dragging, parkingMove,
+    stroke, foliageStroke, beachPropStroke, zoneStroke)) return;
   if (modelScaleEdit) {
     if (!modelScaleEdit.saving && e.button === 0 && hitModelScale(e)) {
       canvas.setPointerCapture(e.pointerId);
@@ -6932,7 +6918,7 @@ canvas.addEventListener("pointerdown", (e) => {
 }, { capture: true });
 
 function hasLiveEditorGesture() {
-  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || terrainEditor.dragging || poleEditor.dragging || parkingMove?.isDragging ||
+  return Boolean(modelScaleDrag || propDrag || roadEditor.draggingNode || terrainEditor.dragging || poleEditor.dragging || fenceEditor.dragging || parkingMove?.isDragging ||
     drag?.mode === "move" || drag?.mode === "gizmo");
 }
 
@@ -6952,7 +6938,9 @@ function cancelEditorDrag(pointerId) {
   const cancelledCoast = terrainEditor.cancelVertexDrag(pointerId);
   const cancelledRoad = roadEditor.cancelNodeDrag(pointerId);
   const cancelledPole = poleEditor.cancel(pointerId);
-  let cancelled = cancelledRoad || cancelledCoast || cancelledPole;
+  const cancelledFence = fenceEditor.cancelPress(pointerId);
+  const cancelledScale = cancelModelScaleDrag(pointerId);
+  let cancelled = cancelledRoad || cancelledCoast || cancelledPole || cancelledFence || cancelledScale;
   if (propDrag && (pointerId == null || pointerId === propDrag.pointerId)) {
     finishPropDrag(false);
     cancelled = true;
@@ -7289,9 +7277,8 @@ canvas.addEventListener("pointerup", (e) => {
   requestEditorDraw();
 }, { capture: true });
 
-// A release can emit a delayed lostpointercapture for the same mouse. Cancel
-// only on actual pointer cancellation or if the release happens off the canvas.
-canvas.addEventListener("pointercancel", e => parkingMove?.pointerLost(e.pointerId));
+// A parked spot can be carried without an owning pointer. Off-canvas
+// release only cancels an active pointer-owned move.
 window.addEventListener("pointerup", e => {
   if (e.target !== canvas) parkingMove?.pointerLost(e.pointerId);
 }, true);
@@ -8985,15 +8972,21 @@ addEventListener("blur", () => {
   finishKeyboardRotation();
   keysDown.clear();
   cancelEditorDrag();
+  brushInput.finish();
   wheelPreviewUntil = dragPreviewUntil = 0;
   requestEditorDraw();
 });
-canvas.addEventListener("pointercancel", e => cancelEditorDrag(e.pointerId));
-canvas.addEventListener("lostpointercapture", (e) => {
+function loseEditorPointer(e) {
+  if (!shouldCancelEditorPointer(canvas, e)) return;
   cancelEditorDrag(e.pointerId);
+  parkingMove?.pointerLost(e.pointerId);
+  // Paint already applied by this stroke remains one coherent undo entry.
+  brushInput.finish(e.pointerId);
   dragPreviewUntil = 0;
   requestEditorDraw();
-});
+}
+canvas.addEventListener("pointercancel", loseEditorPointer);
+canvas.addEventListener("lostpointercapture", loseEditorPointer);
 
 // ---------- boot: restore active map, load from file/draft, render loop ----------
 try {
@@ -9063,6 +9056,7 @@ document.addEventListener("visibilitychange", () => {
     finishKeyboardRotation();
     keysDown.clear();
     cancelEditorDrag();
+    brushInput.finish();
     editorFrames.suspend();
     if (idleMeterTimer !== null) clearTimeout(idleMeterTimer);
     idleMeterTimer = null;

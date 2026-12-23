@@ -34,3 +34,13 @@ test("cancelled or previous-map gestures cannot affect a new scope with the same
   expect(samples.drain(second, apply)).toBe(false);
   expect(applied).toEqual([sample(14)]);
 });
+
+test("a foreign pointer cannot interrupt a brush or parking owner, and recapture fences delayed loss",async()=>{
+  const {editorPointerMayStart,shouldCancelEditorPointer}=await import("../../game3d/editor-pointer-samples.js");
+  expect(editorPointerMayStart(9, null, {pointerId:4})).toBe(false);
+  expect(editorPointerMayStart(4, undefined, {pointerId:null}, {pointerId:4})).toBe(true);
+  const canvas={hasPointerCapture:id=>id===4};
+  expect(shouldCancelEditorPointer(canvas,{type:"lostpointercapture",pointerId:4})).toBe(false);
+  expect(shouldCancelEditorPointer(canvas,{type:"lostpointercapture",pointerId:9})).toBe(true);
+  expect(shouldCancelEditorPointer(canvas,{type:"pointercancel",pointerId:4})).toBe(true);
+});

@@ -259,11 +259,12 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     const first = !anchor;
     anchor ??= snapped(e);
     if (!anchor) return;
-    press = {id:e.pointerId, x:e.clientX, y:e.clientY, first};
+    press = {id:e.pointerId, pointerId:e.pointerId, x:e.clientX, y:e.clientY, first};
     update();
   }
 
   function move(e) {
+    if (press && press.id !== e.pointerId) return;
     if (!anchor) {
       if (!drawing) {
         const {run, end} = pick(e);
@@ -296,9 +297,11 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     if (!drawing) anchor = preview = null;
     if (line) save(line, drawing && e.shiftKey);
   }
-  canvas.addEventListener("lostpointercapture", e => {
-    if (press?.id === e.pointerId) cancel();
-  });
+  function cancelPress(pointerId) {
+    if (!press || pointerId != null && press.id !== pointerId) return false;
+    cancel();
+    return true;
+  }
 
   function stroke(a, b, color, width) {
     ctx.beginPath();
@@ -357,5 +360,5 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
       ctx.stroke();
     }
   }
-  return {setActive, reset, down, move, up, cancel, remove, render};
+  return {setActive, reset, down, move, up, cancel, cancelPress, remove, render, get dragging() { return press; }};
 }

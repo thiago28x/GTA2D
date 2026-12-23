@@ -60,3 +60,20 @@ test("leaving a map finishes an accepted stroke before clearing the queue and wi
   expect(applied).toEqual(["old:12"]);
   expect(queue.pending).toBe(false);
 });
+
+test("loss of capture finishes only the owning pointer and preserves accepted paint",()=>{
+  const queue=new EditorBrushInput(), stamped=[];
+  let scope={pointerId:8};
+  queue.register("terrain",{
+    stroke:()=>scope,apply:point=>stamped.push(point),
+    finish:()=>{if(scope){queue.drain("terrain",event=>event.clientX);scope=null;}},
+  });
+  queue.queue("terrain",sample(15));
+  queue.finish(4);
+  expect(queue.pending).toBe(true);
+  expect(stamped).toEqual([]);
+  queue.finish(8);
+  queue.finish(8);
+  expect(stamped).toEqual([15]);
+  expect(queue.pending).toBe(false);
+});
