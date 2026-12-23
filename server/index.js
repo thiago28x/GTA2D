@@ -852,6 +852,7 @@ export async function createGameServer(overrides = {}) {
           enabled:Boolean(localDev && config.devMode && !config.trustProxy),
           remoteAddress:srv.requestIP(req)?.address,
           catalogPath:localDev?.vehicleCatalogPath || resolve(ROOT,"shared","vehicle-catalog.js"),
+          trafficPath:localDev?.trafficPopulationPath || resolve(ROOT,"shared","vehicle-traffic-overrides-data.js"),
           headers:cors,
         });
       }
