@@ -2,7 +2,7 @@
 import { homeStorageKind } from "../shared/trailer-parking.js";
 import { HOME_LISTINGS, homeListingImage } from "../shared/home-listings.js";
 import { createAccountRequestScope, createLatestAccountRead } from "./account-request-state.js";
-import { matchingPropertyQuote, indexPropertyMarket, PropertyPurchaseIntents, validPropertyMarketStatus } from "./property-market-state.js";
+import { matchingPropertyQuote, indexPropertyMarket, PropertyPurchaseIntents, validPropertyMarketStatus, propertyWalletKnown } from "./property-market-state.js";
 
 const COPY = {
   addresses:["Addresses","Endereços","Direcciones","Indirizzi"],
@@ -217,7 +217,8 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
   }
   function summary() {
     const wrap=el("div","vice-property-wallet");
-    wrap.append(el("span","",t("wallet")),el("strong","",money(data.money)+" · "+data.heat.toLocaleString("en-US")+" HEAT"),
+    const walletText=propertyWalletKnown(data)?money(data.money)+" · "+data.heat.toLocaleString("en-US")+" HEAT":t("preview");
+    wrap.append(el("span","",t("wallet")),el("strong","",walletText),
       el("span","",t("garage")),el("strong","",data.totalCapacity+" ("+data.publicCapacity+" "+t("public")+" + "+(data.totalCapacity-data.publicCapacity)+" "+t("homes")+")"));
     return wrap;
   }

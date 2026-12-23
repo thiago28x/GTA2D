@@ -41,8 +41,15 @@ export class PropertyPurchaseIntents {
   clear(){this.entries.clear();}
 }
 
+export function propertyWalletKnown(data) {
+  return Number.isSafeInteger(data?.money)&&Number.isSafeInteger(data?.heat);
+}
 export function validPropertyMarketStatus(data) {
+  // The purchase-disabled in-memory backend intentionally withholds balances
+  // while still returning authored addresses for preview.
+  const previewOnly=data?.purchaseEnabled===false&&data.money===null&&data.heat===null;
   return Array.isArray(data?.properties)&&Array.isArray(data?.deeds)&&
-    [data.money,data.heat,data.totalCapacity,data.publicCapacity].every(Number.isSafeInteger)&&
+    (propertyWalletKnown(data)||previewOnly)&&
+    [data.totalCapacity,data.publicCapacity].every(Number.isSafeInteger)&&
     data.publicCapacity>=0&&data.totalCapacity>=data.publicCapacity;
 }
