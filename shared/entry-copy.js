@@ -3,6 +3,7 @@ export const ENTRY_COPY = {
     "title": ["Choose Your Look", "Escolha seu visual", "Elige tu aspecto", "Scegli il tuo look"],
     "doc": ["Turbo Vice – Character Setup", "Turbo Vice – Criar personagem", "Turbo Vice – Crear personaje", "Turbo Vice – Creazione personaggio"],
     "change": ["Change Your Look", "Mude seu visual", "Cambia tu aspecto", "Cambia il tuo look"],
+    "previewUnavailable": ["3D preview unavailable. You can still choose and save a look.", "Prévia 3D indisponível. Você ainda pode escolher e salvar um visual.", "Vista 3D no disponible. Aún puedes elegir y guardar un aspecto.", "Anteprima 3D non disponibile. Puoi comunque scegliere e salvare un look."],
     "hint": ["Tap hair / skin / shirt / pants to recolor", "Toque no cabelo, na pele ou na roupa para mudar a cor", "Toca el pelo, la piel o la ropa para cambiar el color", "Tocca capelli / pelle / maglietta / pantaloni per cambiare colore"],
     "priorBody": ["Previous body", "Corpo anterior", "Cuerpo anterior", "Corpo precedente"],
     "nextBody": ["Next body", "Próximo corpo", "Siguiente cuerpo", "Corpo successivo"],

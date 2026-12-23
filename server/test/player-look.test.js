@@ -55,3 +55,19 @@ describe("custom player look", () => {
     expect(resolveLookConfig("no_such_preset", NPC_PRESETS_BY_ID)).toBeNull();
   });
 });
+
+test("malformed index representations cannot silently become different cosmetic choices",()=>{
+  for(const raw of [""," ","00","01","+1","-0","1e0","0.0","0x1","Infinity","NaN"]){
+    const look=`look1:beach_surfer:${raw}:-:-:-:-:-`;
+    expect(decodePlayerLook(look)).toBeNull();expect(isValidMesh(look)).toBe(false);
+  }
+});
+test("legacy mesh remaps and preset configs never accept inherited object properties",()=>{
+  for(const id of ["constructor","__proto__","prototype"]){
+    expect(normalizePlayerMesh(id)).toBeNull();
+    expect(resolveLookConfig(id,{})).toBeNull();
+  }
+  const prototype={beach_surfer:{skin:"#f5cba7"}};
+  expect(resolveLookConfig("beach_surfer",Object.create(prototype))).toBeNull();
+  expect(resolveLookConfig("beach_surfer",{...prototype})).toEqual(prototype.beach_surfer);
+});
