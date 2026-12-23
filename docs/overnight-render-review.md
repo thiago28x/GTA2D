@@ -280,3 +280,15 @@ Two focused real-Three tests compare complete authored layouts on all ten maps (
 | Mangrove Bay | 13 / 219 | .34 / .19ms |
 
 Exact join rows and all metadata compared every round. No actual browser/FPS measurement.
+## Phase 28 — aggressive render-only editor Fast object proxies (fixed; editor wiring separate)
+
+At the user's updated direction prioritizing fast editor dragging/navigation over graphics fidelity, extend existing EditorMotionPreview with `proxyMode: "all" | "foliage" | "none"`. Fast all substitutes unselected buildings/cars/props/fences/piers/beach objects with colored local-bound instanced boxes and existing foliage canopies; selected/nested-selected originals, standalone flat pads, and actual embedded pad subtrees stay real. Parent transforms, object IDs, records, collision, selection raycasts, pad/parking/gizmo data unchanged. Proxy group is outside editableRoot, has no raycast, never serialized. Hide only real non-pad render subtrees during synchronous draw, restore only visibility states actually changed even on exception. Complex mesh ancestor of a pad conservatively keeps its actual object. Reuse respects selection, root/record/proxy mode, bounds invalidation and hidden layer changes. Detail bypasses proxies; prior foliage-only path remains.
+
+Two focused real-Three tests prove original record identity, transforms, exact Float32 instance matrix, selected/pad/nested selection actual visibility, no proxy picking, exceptions and invalidation. `node scripts/benchmark-editor-fast-proxies.mjs` builds real authored world meshes with editor-like record-local batching (no gameplay city batching), not browser/UI. Two selected originals retained:
+| Map | Object layer triangles Detail / Fast | Draw groups Detail / Fast | Close-camera triangles / draw groups Detail → Fast |
+| --- | ---: | ---: | ---: |
+| VP1 | 930,374 / 50,744 | 11,759 / 808 | 274,050 / 3,817 → 19,884 / 196 |
+| Rust Harbor | 1,263,006 / 386,630 | 7,894 / 1,143 | 42,062 / 456 → 20,860 / 89 |
+| Mangrove Bay | 283,197 / 15,006 | 2,829 / 279 | 252,980 / 2,595 → 14,906 / 277 |
+
+Actual pad/flat graphics retained (substantial Rust lot geometry). Cold proxy builds ~56.8/45.27/11.16ms respectively; reused visibility mask .027/.042/.014ms per draw. CPU-only traversal+full matrix update simulation medians VP1 10.173→6.012ms, Rust12.095→10.151ms, Mangrove2.237→.947ms. Locked island still expensive (VP1 350,161 triangles/4,819 groups, Rust 1,036,496/15,207, Mangrove 24,169/828); road preview and editor-only render policy are separate work. No actual GPU/FPS measurement. No saved-map or gameplay visuals changed.
