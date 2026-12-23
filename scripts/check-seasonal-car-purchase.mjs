@@ -40,7 +40,7 @@ try{
  await call("Runtime.enable");await call("Page.enable");await size(1366,900);
  await call("Page.navigate",{url:server.url+"/showroom.html?lang=en&from=game#christmas"});
  await wait("document.querySelectorAll('[data-purchase-state=signin]').length===4","active guest offers");
- expect(await evalJS("[...document.querySelectorAll('[data-purchase-state=signin]')].every(b=>b.textContent==='Sign in to buy')&&!document.querySelector('[data-purchase-state=buy]')"),"guest cannot see a Buy CTA");
+ expect(await evalJS("[...document.querySelectorAll('[data-purchase-state=signin]')].every(b=>b.textContent==='Sign in')&&!document.querySelector('[data-purchase-state=buy]')"),"guest cannot see a Buy CTA");
  const guestPurchase=await fetch(server.url+"/api/shop/seasonal/buy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sku:"xmas-santas-getaway",quoteVersion:"invalid",idempotencyKey:"guest-fixture"})});expect(guestPurchase.status===401,"guest purchase API rejects unauthorized transaction");
  await wait("[...document.querySelectorAll('.holiday-art img')].every(i=>i.complete&&i.naturalWidth>0)","thumbnail loads");
  expect(await evalJS("[...document.querySelectorAll('.holiday-price')].slice(0,4).map(x=>x.textContent.trim()).join(',')==='◈ 2,800HEAT,◈ 1,200HEAT,◈ 800HEAT,◈ 500HEAT'"),"four price tags");
@@ -127,7 +127,7 @@ try{
  expect(await evalJS("location.pathname==='/payments.html'"),"pending receipt does not redirect before credit");
  expect((await state()).balance===0,"no HEAT from pending order");
  await processEvent(server.store.sql,{}, {id:"evt_test_seasonal_browser",type:"checkout.session.completed",data:{object:{id:mockSession.id,metadata:{heat_order:mockOrder.orderId},payment_status:"paid",amount_total:999,currency:"usd",mode:"payment",payment_intent:"pi_test_seasonal_browser",livemode:false}}});
- await wait("location.pathname==='/showroom.html'&&document.querySelector('#seasonalDialog')?.open&&document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Buy for 1,200 HEAT')","verified receipt returns to exact purchase confirmation");
+ await wait("location.pathname==='/showroom.html'&&document.querySelector('#seasonalDialog')?.open&&document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Get Skyline Arctic')","verified receipt returns to exact purchase confirmation");
  let afterTopup=await state();expect(afterTopup.balance===1200&&afterTopup.owned.length===2,"verified HEAT credited but not spent automatically");
  await shot("topup-return");
  await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
@@ -137,15 +137,15 @@ try{
  // The current token expires while the authenticated purchase modal is open.
  await post("/api/shop/grant",{playerId:player.user.id,amount:800,idempotencyKey:"seasonal-expiry-grant"},admin.token);
  await call("Page.navigate",{url:server.url+"/showroom.html?lang=en&item=xmas-mistletoe-lowrider&from=game#christmas"});
- await wait("document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Buy for 800 HEAT')","verified lowrider confirmation");
+ await wait("document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Get Mistletoe Lowrider')","verified lowrider confirmation");
  await post("/auth/logout",{},player.token);
  await evalJS("document.querySelector('#seasonalDialogBody .primary').click()");
- await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Session expired')&&document.querySelector('#seasonalDialogBody a.primary')?.textContent==='Sign in to buy'","expired purchase session prompts sign-in");
+ await wait("document.querySelector('#seasonalDialogBody').textContent.includes('Session expired')&&document.querySelector('#seasonalDialogBody a.primary')?.textContent==='Sign in'","expired purchase session prompts sign-in");
  expect(await evalJS("!localStorage.getItem('vk_token')"),"expired token cleared only after confirmed 401");await shot("expired-session");
  await evalJS("document.querySelector('#seasonalDialogBody a.primary').click()");
  await wait("location.pathname==='/landing.html'&&location.search.includes('xmas-mistletoe-lowrider')&&document.querySelector('#authEmail')","reauth resumes selected item");await Bun.sleep(500);
  await evalJS("document.querySelector('#authEmail').value='seasonplayer@test.dev';document.querySelector('#authPassword').value='Password123!';document.querySelector('#authForm').requestSubmit()");
- await wait("document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Buy for 800 HEAT')","same account verified after reauth");player.token=await evalJS("localStorage.getItem('vk_token')");
+ await wait("document.querySelector('#seasonalDialogBody .primary')?.textContent.includes('Get Mistletoe Lowrider')","same account verified after reauth");player.token=await evalJS("localStorage.getItem('vk_token')");
  expect((await state()).balance===800&& (await state()).owned.length===3,"expired checkout made no debit");
  // The server commits, but transport drops the successful response. Browser
  // must recover ownership by querying the receipt rather than charging again.

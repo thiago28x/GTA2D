@@ -1839,7 +1839,7 @@
         title.textContent = m === 'login' ? I18N.t('authWelcome', 'Welcome back') : I18N.t('authJoin', 'Join Turbo Vice');
         hint.textContent = m === 'login' ? I18N.t('authHintLogin', 'Log in to save your cash, cars and chaos.')
           : I18N.t('authHintSignup', 'Free account. Save progress, cash and your garage.');
-        if (showroomReturn) hint.textContent = I18N.t('authShowroomHint', 'Sign in to buy with HEAT. You will return to the showroom.');
+        if (showroomReturn) hint.textContent = I18N.t('authShowroomHint', 'You’ll return to the showroom after signing in.');
         if (paymentReturn) hint.textContent = I18N.t('authPaymentHint', 'Sign in to view your payment receipt.');
         submit.textContent = m === 'login' ? I18N.t('authSubmitLogin', 'Log in') : I18N.t('authSubmitSignup', 'Create free account');
         if (testBtn) testBtn.hidden = m !== 'signup';

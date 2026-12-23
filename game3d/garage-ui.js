@@ -241,7 +241,7 @@ export function createGarageUI({
       paintLabel.textContent=t("Paint included") + "  ·  " + color.toUpperCase();
       const free=remaining(garage);
       const currentCash=getMoney?.(), shortfall=Number.isFinite(currentCash)?Math.max(0,item.price-currentCash):0;
-      buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):shortfall>0?t("More cash needed")+"  •  "+cash(shortfall):t("Buy & drive")+"  •  "+cash(item.price);
+      buy.textContent=free<=0?t("Garage full"):busy?t("Purchasing…"):shortfall>0?t("More cash needed")+"  •  "+cash(shortfall):t("Get & drive")+"  •  "+cash(item.price);
       buy.disabled=busy || free<=0 || shortfall>0;
       buy.dataset.buyModel=item.modelId;
       for (const row of options.children) row.setAttribute("aria-pressed",String(row.dataset.model===item.modelId));
@@ -318,8 +318,8 @@ export function createGarageUI({
       const buyCard = el("div", "vk-garage-card");
       const info = el("div", "vk-garage-card-info");
       info.appendChild(el("div", "vk-garage-card-title", `Purchase Garage Access — $${garage.garage.price.toLocaleString()}`));
-      info.appendChild(el("div", "vk-garage-card-meta", "Buy private storage slots at this address."));
-      const buyBtn = el("button", "vk-garage-btn is-primary", "Buy Garage");
+      info.appendChild(el("div", "vk-garage-card-meta", "Unlock private parking at this address."));
+      const buyBtn = el("button", "vk-garage-btn is-primary", "Unlock garage");
       buyBtn.type = "button";
       buyBtn.setAttribute("aria-keyshortcuts", "E");
       buyBtn.disabled = busy;
@@ -342,7 +342,7 @@ export function createGarageUI({
 
     const vehicles = state?.vehicles || [];
     if (!vehicles.length) {
-      body.appendChild(el("p", "vk-garage-note", "You don't own any vehicles yet. Visit Vice Key Auto Sales to buy your first car."));
+      body.appendChild(el("p", "vk-garage-note", "Visit Vice Key Auto Sales for your first car."));
       return;
     }
 
@@ -564,7 +564,7 @@ export function createGarageUI({
       if (!owned.length) {
         const lowest = Math.min(...(state.catalog || []).map(item => item.price));
         const price = Number.isFinite(lowest) ? " Cars start at $" + lowest.toLocaleString("en-US") + "." : "";
-        note("1. Buy a car at Vice Key Auto Sales with in-game cash." + price);
+        note("1. Get a car at Vice Key Auto Sales." + price);
         note("2. Drive your new car here from Auto Sales. If the lot was full, pick it up at the public garage.");
       } else if (owned.some(v => v.status === "stored")) {
         note("Select your car at the garage where it’s stored. Choose Afterhours Customs there, or retrieve it and drive back here.");

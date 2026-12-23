@@ -164,7 +164,7 @@ function holidayBuyControl(item,fromPreview=false){
  b.disabled=disabled;
  if(owned?.garageId)b.classList.add("is-owned");
  if(signin)b.setAttribute("aria-label",t("holidaySignIn")+" · "+item.name);
- else if(!owned&&item.kind==="car"&&purchaseReady()&&offer?.available)b.setAttribute("aria-label",t("holidayBuyFor",{n:fmt.format(offer.heatPrice)})+" · "+item.name);
+ else if(!owned&&item.kind==="car"&&purchaseReady()&&offer?.available)b.setAttribute("aria-label",t("holidayGetProduct",{name:item.name})+" · "+fmt.format(offer.heatPrice)+" HEAT");
  return b;
 }
 function showHolidayRow(){
@@ -300,7 +300,7 @@ function renderSeasonalDialog(id,{success=false,claimed=false,message="",receipt
   }
  }else{
   seasonalBody.append(el("p","purchase-copy",t(availableGarages().length?"holidayDeliveryNext":"holidayFullReserve")),el("p","purchase-copy",t("holidayRemaining",{n:fmt.format(heatBalance()-offer.heatPrice)})));
-  seasonalActions(seasonalCancel(),button(t("holidayBuyFor",{n:fmt.format(offer.heatPrice)}),"primary",buySeasonal));
+  seasonalActions(seasonalCancel(),button(t("holidayGetProduct",{name:item.name}),"primary",buySeasonal));
  }
 }
 function openSeasonal(id,verified=false){

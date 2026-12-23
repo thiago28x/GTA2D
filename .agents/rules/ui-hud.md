@@ -53,3 +53,11 @@ Desktop dialogue stays 640px.
   Avoid hiding prices behind detail modals or adding unnecessary
   steps between selecting, confirming and buying. Keep genuine
   account, transaction and payment confirmation boundaries intact.
+
+
+- Storefront action copy: use **Get** (or **Get {product name}** when the
+  confirmation benefits from a specific label), **Get HEAT**, **Unlock**
+  for access, and exactly **Sign in** for guests. Never label player-facing
+  commercial actions “Buy”, “Buy now”, or “Sign in to buy/get”. Keep
+  the displayed price, confirmation, factual receipts and ownership terms
+  clear; this is a copy rule, not a change to authorization or payments.
