@@ -66,6 +66,8 @@ const serverVersion = createVersionRoute(ROOT);
 const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
 const MIME = {
   ".html": "text/html; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
@@ -87,6 +89,8 @@ const MIME = {
 const PUBLIC_ROOT_FILES = new Set([
   "game.html",
   "landing.html",
+  "robots.txt",
+  "sitemap.xml",
   "lobby.html",
   "payments.html",
   "showroom.html",
