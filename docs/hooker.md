@@ -1,4 +1,55 @@
-# Night Worker ("Hooker") System
+# Waifus, Companion Outings, and Night Workers
+
+This document defines the proposed **Waifus** feature and preserves the existing companion and night-worker reference below. **The Waifu inbox, AI messages, push, and subscription are planned, not implemented.**
+
+## Waifus: product definition
+
+**A Waifu is an ordinary adult NPC explicitly enabled for private AI texting.** Waifus are a separate contact category, not a new street population, occupation, or spawn routine. Eligible night workers, beachgoers, and town NPCs can use the same profile and inbox without changing where or when they appear. In this feature, **dateable** means the player can send messages to that NPC and receive LLM-generated replies or optional check-ins. It does not mean all adults are eligible, that a purchase unlocks a character, or that a conversation automatically starts a relationship.
+
+Reuse each eligible NPC's stable contact ID, name, portrait, and preferences. Use the existing earned-contact flow, such as exchanging numbers after a completed ride or date, to unlock **Text**. Hearts, trust, rides, and diner/bar outings continue to follow existing game rules. Players can enjoy those mechanics without switching on AI chat or subscribing.
+
+### A. Player-started chats
+
+- **Phone → Messages → Waifus → contact**, or **Contacts → Text**. Upgrade the existing phone inbox for the first release instead of creating a standalone chat screen. Keep it to a list of threads, name and portrait, messages, an input and Send, unread status, and a clear pending/retry state. Existing mission SMS stays separate.
+- Create one private, persistent thread per signed-in player and Waifu ID. Players can switch between NPCs while a reply is pending; each thread resumes where it left off across devices, islands, and reconnects. No group chat, MMO broadcast, or cross-thread memories. Keep mute and delete controls simple.
+- **The conversation doesn't have to be about the game.** Players can chat about music, bad movies, snacks, jokes, or whatever comes up. Give each NPC a short character profile and preferences so they sound different. Use a few recent turns from that thread. A verified game detail can be used when relevant, but don't funnel players toward dates, objectives, or game lore.
+- Chat is fictional and playful. No AI message can award hearts, alter an NPC's schedule, spend money, grant an item, or confirm an outing or relationship. Real game actions remain separate, explicit, and server-validated.
+
+### B. Waifu-started flirty texts
+
+- An occasional short, sweet or silly check-in is a real message saved in the same private thread. For example: “Important question: pineapple on pizza. Your answer may affect our very serious friendship.” It can start a conversation without claiming the player did anything in the game. No guilt about being away, pressure to subscribe, or automated chains of follow-ups.
+- Separate the **message** from how it's announced. Start with an optional in-game phone badge or small toast. Save the message even if the banner is suppressed, but never interrupt a mission, cutscene, or conversation with a pop-up, sound, or voice line. Use a quiet unread badge afterward rather than replaying a pile of alerts.
+- **Device push is a separate opt-in**, not a real SMS or a phone-number requirement. Ask for notification permission only after the player enables push. Default the lock-screen preview to generic text such as “New message in Turbo Vice”; opening it goes to the private thread after sign-in. Coalesce in-game and device alerts, suppress duplicate push while active in the game, and respect quiet hours, account settings, per-thread mute and unsubscribed devices. No push transport is assumed to exist yet.
+- **Proposed defaults:** unsolicited texts off until explicitly enabled, at most one proactive text per account per day across all Waifus, no second nudge in an unanswered thread, and no backlog of expired nudges. Don't silently spend demo messages: demo check-ins are off unless the player explicitly enables them after being told they use the same 10-message allowance. Recheck preferences, remaining allowance, and timing before generation. A matching in-game alert and device push for one saved message never generate two copies.
+
+### Access, pricing, and reliability
+
+| Access | Waifu chat entitlement |
+| --- | --- |
+| Free demo | **10 successful LLM-generated NPC messages total per account**, shared across contacts and both flows. No reset from switching NPCs, deleting threads, reinstalling, or reconnecting. Show remaining messages before sending and on the paywall. |
+| Paid | **$3.99 USD/month via Stripe**, with unlimited player-started Waifu chat (no monthly message quota). Bound message length, reply length, and request frequency for reliability and abuse prevention, not an undisclosed recurring quota. Optional AI check-ins remain capped. |
+
+- A player-authored text, curated system notice, notification delivery, duplicate retry, or failed/rejected generation is not an extra generated message. Reserve capacity atomically before making the provider call, count once when a valid NPC message is saved, and release failed/expired reservations. Two tabs at nine used messages must not both take the final slot. Deduplicate sends and proactive triggers on the server. Don't accept a new send when the allowance is exhausted and invent a reply afterward.
+- Preserve existing contacts and readable chat history when the demo ends or the subscription lapses. Show a clear subscribe/manage action, disclose the recurring price and cancellation, and check server-owned subscription status on every generation. Plan hosted checkout and account management, with verified, idempotent Stripe event handling and reconciliation. Don't grant access from a checkout return URL. Cancellation stops renewal; access stays until the paid period ends. Then fall back to any unused demo balance without resetting it. Keep this separate from existing Heat purchases.
+- Call OpenRouter from the server only. Authorize the owner and earned Waifu contact before reading or generating; keep the key out of browsers and client builds. Send only the character profile, chosen language, and bounded recent thread context. Explain that selected chat content is sent to the model provider. Prefer verified no-retention routing, avoid logging chat contents, and never send billing info, account IDs, public chat, or other threads as prompt context. Clearing a thread removes its saved dialogue and future model context, not the quota count.
+- Store messages as plain text, validate and moderate generated content before display, and keep the cast explicitly adult. Add server-wide cost/health safeguards, short timeouts and duplicate-safe retries. If the provider or feature is paused, show a temporary-unavailable state; no charge against the demo and no effect on the core game. No generation on browsing a contact or opening a thread. UI, consent, alerts, paywall, and authored copy ship in **EN, PT-BR, ES, and IT**; request the player's current language for each new reply without rewriting old history.
+
+### Implementation sequence (future work only)
+
+1. **Private chat demo.** Tag a small adult pilot roster, reuse earned contact identity in the existing phone, and add server-owned message threads and the 10-message ledger. Integrate OpenRouter behind a feature flag. Verify owner isolation, concurrent sends, reconnect, locale switching, and the exact 10th/11th-message boundary.
+2. **Paid access.** Add the separate Stripe subscription and entitlement in test mode before any live setup. Verify purchase, renewal, duplicate or out-of-order events, cancellation, expired entitlement, no surprise quota reset, and read-only history.
+3. **Optional NPC check-ins.** Add sparse, deduplicated in-game texts and quiet unread delivery first. Add separately opted-in device push afterward, including preview privacy, opt-out, and mission/foreground suppression. Expand the roster only after checking reply quality and cost in all four languages.
+
+### Existing systems to reuse
+
+- [NPC service](../shared/npc-service.js) and [Contacts UI](../game3d/npc-ui.js): persistent companion contacts and relationship display. Add Waifu eligibility and the Text action; keep relationships separate from message history and billing.
+- [Phone inbox](../game3d/dockside-phone.js): the existing surface for scripted messages. Extend it to select and compose private threads; don't treat story SMS storage as a Waifu chat backend.
+- [Room companions](../shared/room-companions.js): existing rides and playable outings. These are optional gameplay and do not depend on the AI service.
+- [Heat payments](../server/services/heat-payments.js): existing Stripe integration for a different product, not an existing Waifu subscription or entitlement.
+
+---
+
+## Night worker implementation reference
 
 Current status of the implemented night-worker NPC mechanics. All simulation runs authoritatively on the server inside `NpcManager` (owned by `shared/police.js`) and syncs to clients over the existing pedestrian snapshot and `S2C.PLAYER_EVENT` channels.
 
@@ -129,6 +180,8 @@ On `vice-key-1.json`, this currently selects **13 spots**: 8 clubs/bars, 1 suspi
 ---
 
 ## 6. Companion system
+
+The implementation summary below describes existing outing gameplay. The detailed design notes that follow it are retained for context; their original proposals and dependency audit do not supersede the Waifus plan above.
 
 **Implementation:** Every street night worker can accept a ride. Kandy (Midnight Bar) and Peaches (Salty Parrot) keep their established identities and relationship histories. Slow down in an eligible car within about 10 meters, then press **E** or tap **Invite for a ride**. Parking in an exact spot, aligning the passenger door, and unblemished health are not required. The companion walks to the passenger-side door and climbs in. Traffic and obstacles do not cancel a reserved pickup. If she rejects the car, the pickup panel says why. All sports cars, exotics, hypercars, and ordinary road cars with a passenger cabin have a front passenger seat; the NPC can still refuse beaters, police vehicles, bikes or an undriveable car. An accepted invitation adds the companion to the party HUD next to health. The portrait opens Talk, activity invite, wait/follow, and Leave Party. Parking and ordinary door transitions keep the party together; leaving a seat or ending a ride does not dismiss the companion. The first completed ride unlocks diner and bar outings with that contact. Meet inside or drive there together, order for two, talk, and share coffee/a meal or dance/chat. Companion UI and all 153 dialogue alternatives support English, PT-BR and Spanish. House dates, move-in and gifts are out of scope; home ownership is developed separately.
 
