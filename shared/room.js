@@ -1,3 +1,4 @@
+import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from "./room-join.js";
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
 import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, checkpointRoom, checkpointDepartedPlayer } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
@@ -249,7 +250,8 @@ export class GameRoom {
     return mod / this.dayCycleSeconds;
   }
 
-  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null, spawnOverride = null }) {
+  async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null, spawnOverride = null, stillJoining = ()=>true }) {
+    if (!stillJoining()) return cancelledJoin();
     if (!this.players.has(id) && this.players.size >= this.maxPlayers) {
       return {
         ok: false,
@@ -261,6 +263,7 @@ export class GameRoom {
     if (this.players.has(id)) {
       await this.removePlayer(id);
     }
+    if (!stillJoining()) return cancelledJoin();
 
     const fallbackSpawn = this.docksidePlaytest?.wakeUpBroke?.spawn ?? this.docksidePlaytest?.spawn
       ?? getRandomRoadsideSpawn(Math.random, this.map);
@@ -274,14 +277,21 @@ export class GameRoom {
       vehicleModel: "redHatchback",
     });
 
+    if (!stillJoining()) return cancelledJoin();
     // A private friend-spawn ticket can outlive a friendship removal on
     // another process. Validate the durable relationship again after the
     // account load, before sampling the target actor's position.
     if(spawnNearPlayerId && (spawnNearPlayerId===id ||
         !await this.store.areFriends?.(id,spawnNearPlayerId) ||
         !this.players.has(spawnNearPlayerId))) {
-      return {ok:false,code:"INVALID_TICKET",message:"Target room is no longer active."};
+      return invalidFriendJoin();
     }
+    if (!stillJoining()) return cancelledJoin();
+    const [inventory,collectedFlags] = await joinTasks([
+      ()=>this.store.getInventory?.(saved.id),
+      ()=>this.store.getPlayerFlags?.(saved.id,"collectible:") ?? [],
+    ]);
+    if (!stillJoining()) return cancelledJoin();
 
     // A previous save must never load the character into water: the map
     // may have been edited (or the save made) since that position was
@@ -295,6 +305,7 @@ export class GameRoom {
     const friend = spawnNearPlayerId && spawnNearPlayerId !== id
       ? this.players.get(spawnNearPlayerId)
       : null;
+    if (spawnNearPlayerId && !friend) return invalidFriendJoin();
     if (friend && !friend.interior) {
       const side = Math.random() < 0.5 ? -1 : 1;
       const near = {
@@ -313,10 +324,6 @@ export class GameRoom {
       };
     }
 
-    const inventory = await this.store.getInventory?.(saved.id);
-    const collectedFlags = this.store.getPlayerFlags
-      ? await this.store.getPlayerFlags(saved.id, "collectible:")
-      : [];
     const netId = this.nextPlayerNetId++;
     const crime = createCrimeState(saved.crime ?? profile.crime ?? {});
     // Banked points are the ONLY source of level. Never seed points from a
@@ -379,8 +386,35 @@ export class GameRoom {
         this.awardJob(p, mission.steps?.some((step) => step.vehicleModel === "yellowTaxiCab"));
       };
     }
-    await this.missions?.attach(player);
-    await this.npcs?.attach(player);
+    try {
+      // Mission attachment reconciles the player's mission receipts; the
+      // relationship attachment only reads NPC rows. Neither consumes the
+      // other's state, and both finish before any story vehicle or WELCOME.
+      await joinTasks([()=>this.missions?.attach(player),()=>this.npcs?.attach(player)]);
+      if (!stillJoining()) {
+        await discardPreparedPlayer(this,player);
+        return cancelledJoin();
+      }
+      if (spawnNearPlayerId && (!await this.store.areFriends?.(id,spawnNearPlayerId) ||
+          this.players.get(spawnNearPlayerId)!==friend)) {
+        await discardPreparedPlayer(this,player);
+        return invalidFriendJoin();
+      }
+      if (!stillJoining()) {
+        await discardPreparedPlayer(this,player);
+        return cancelledJoin();
+      }
+      // Direct/in-process callers also cannot overfill a room or install two
+      // actors after concurrent async preparation. The transport additionally
+      // reserves pending capacity and serializes same-account joins.
+      if (this.players.has(id) || this.players.size >= this.maxPlayers) {
+        await discardPreparedPlayer(this,player);
+        return {ok:false,code:"ROOM_FULL",message:`Room is full (${this.players.size}/${this.maxPlayers}).`};
+      }
+    } catch(error) {
+      await discardPreparedPlayer(this,player);
+      throw error;
+    }
 
     if (this.docksidePlaytest?.live) {
       if (!player.missions?.completed.has(TRAVIS_CAR_MISSION)) this.travisCar?.recover(player, player.missions?.runner.run);

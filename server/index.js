@@ -1402,6 +1402,7 @@ export async function createGameServer(overrides = {}) {
                 playtestMissionId: jump?.regionId === targetRoom.regionId ? jump.missionId : undefined,
                 spawnNearPlayerId: ws.data.spawnNearPlayerId ?? null,
                 spawnOverride: ws.data.editorPlaySpawn ?? null,
+                stillJoining: ownsJoin,
                 sendFn: (payload) => ws.send(payload),
                 closeFn: (code, reason) => ws.close(code, reason),
               });
