@@ -11,3 +11,5 @@ She arrives at the front entrance, then picks short activities from furniture th
 - `shared/home-dialogue.js` contains authored EN/PT-BR/ES/IT barks. They aren't generated and never change the relationship.
 - Guest visits are private and transient, even when two players own deeds to the same address. Player identity and the actual deed stay on the server. A persistent contact is required, but no public street actor is created for a guest.
 - Visual actions do not create, consume or move any inventory. Fridge storage is a separate player-directed transaction, not part of the visitor AI.
+
+The same articulated NPC rig used for diner dates animates the home actions. The guest reaches for the fridge, takes a sip, stirs at the stove, flips through her book, and settles onto the actual cushion. The fridge hinge, stovetop pan and CRT react to the current fixture; nothing animates on the server every frame. Run `node scripts/check-home-guest-rigs.mjs` to check all action clips, sip alignment and furniture transitions without a browser or GPU.

@@ -7,6 +7,7 @@ import { buildHomeFurniture } from "./home-furniture.js";
 import { buildServiceFurniture } from "./service-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
+import {activityFixtureKey,buildHingedFridge,buildHomeActivityProp,createHomeFurnitureMotion} from "./home-furniture-motion.js";
 
 export const HOME_ATMOSPHERE = Object.freeze({
   background: new THREE.Color("#191921"), sunColor: 0xffe6c9,
@@ -523,8 +524,9 @@ export function buildHomeInterior(plan,parent){
   const extraPools=[];
   // Group elevated wall-mounted fixtures by facade normal, so cutaway
   // walls hide their own attachments rather than leaving floating lamps.
-  const wallFurniture=new Map();
-  for(const p of props) {
+  const wallFurniture=new Map(),motions=new Map();
+  const makeBatch=()=>new Batch(lights,walls);
+  for(const [i,p] of props.entries()) {
     let batch=furniture;
     if(p.cutawayFixture){
       const {normalX,normalZ}=p.cutawayFixture,key=normalX.toFixed(4)+","+normalZ.toFixed(4);
@@ -532,7 +534,13 @@ export function buildHomeInterior(plan,parent){
       batch=wallFurniture.get(key).batch;
     }
     const b=batch.api(p,extraPools);
-    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+    const entry={p,api:b,makeBatch,group};
+    if(p.type==="fridge")motions.set(activityFixtureKey(i),buildHingedFridge(entry));
+    else {
+      if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+      const motion=buildHomeActivityProp(entry);
+      if(motion)motions.set(activityFixtureKey(i),motion);
+    }
   }
   for(const {batch,normalX,normalZ} of wallFurniture.values()){
     const mesh=batch.addTo(group,"Wall-mounted residential fixtures");
@@ -547,7 +555,9 @@ export function buildHomeInterior(plan,parent){
     for(const item of uppers) item.mesh.visible=x*item.normalX+z*item.normalZ<-.08;
   };
   updateCutaway();
-  return {group,updateCutaway,dispose(){
+  const furnitureMotion=createHomeFurnitureMotion(motions);
+  return {group,updateCutaway,furnitureMotion,dispose(){
+    furnitureMotion.dispose();
     texture.dispose();
     group.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});
     parent.remove(group);
