@@ -41,6 +41,11 @@ missions, interiors, when driving, in a companion party or when pursued.
   hinged lunchbox follows the wrist and the free hand meets the real latch.
   Only those two hand-contact scenes request a two-bone street rig. The
   mosquito is a temporary pose detail, not wildlife, a collectible or loot.
+- `shared/ambient-retail.js`: Laurel Bay Outfitters, Mudlark Bait & Ice and
+  Deadbolt Pawn have their own localized jokes. A solo walker can compare a
+  receipt with the posted price; two walkers may disagree about the deal
+  if both routes fit. The receipt is cosmetic. No purchase or shopkeeper
+  interaction is simulated.
 - `shared/ambient-bench.js` and `game3d/ambient-bench-pose.js`: Rust benches and the existing picnic
   tables use the same slat height as the actual rendered asset. Approach from the
   open side, reserve one seat, back onto it with networked XZ, then stand
@@ -85,6 +90,10 @@ behind the player avatar or props; repositioned views make the scenes legible.
 The real room broadcast does not deliver any outdoor snapshot to a private
 home or date interior. The renderer also disposes props from its last
 outdoor snapshot while hidden instead of animating them in the background.
+Direct conversations and gameplay prompts suppress scenery lines, rather
+than replaying them when the player closes the conversation. The scene
+planner avoids authored mission positions and reserved story building
+aprons. Normal foot traffic remains unchanged in those areas.
 
 ## Reproducible coverage and CPU spot checks
 

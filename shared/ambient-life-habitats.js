@@ -1,5 +1,6 @@
 import { ambientTowelPlacement } from "./ambient-towel.js";
 import { ambientBenchPlacement } from "./ambient-bench.js";
+import { ambientRetailTheme } from "./ambient-retail.js";
 import { AMBIENT_ISLANDS } from "./ambient-life-activities.js";
 import { sandTest } from "./beach-routes.js";
 import { onCustomLand, surfaceHeight, getPierDefs, isOnPier } from "./island-math.js";
@@ -169,7 +170,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
 
   const sites=[], perKind={}, candidates=[];
-  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null,towel=null,partnerBench=null}={}) {
+  function offer(kind,key,x,z,heading,{pair=false,requirePair=false,long=false,waterHeading=null,bench=null,towel=null,partnerBench=null,retailTheme=null}={}) {
     if(!profile[kind]||!canWalk(x,z,{seat:true}))return false;
     const p={x,z,heading};
     if(long&&!towel){
@@ -181,11 +182,13 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
           Math.abs(surfaceHeight(q.x,q.z,map)-surfaceHeight(x,z,map))>.16){long=false;break;}
       }
     }
-    const partner=partnerBench?.front??(pair?local(p,1.35,.42):null);
-    const safePartner=partner&&canWalk(partner.x,partner.z,{seat:true})&&clearSegment(p,partner);
+    const choices=partnerBench?[partnerBench.front]:pair?[local(p,1.35,.42)]:[];
+    if(pair&&retailTheme)choices.push(local(p,-1.35,.42));
+    const partner=choices.find(q=>canWalk(q.x,q.z,{seat:true})&&clearSegment(p,q))??null;
+    if(requirePair&&!partner)return false;
     const kindKey=kind+":"+key;
-    candidates.push({id:kindKey,kind,...p,long,waterHeading,bench,towel,
-      pair:safePartner?partner:null,partnerBench:safePartner?partnerBench:null,
+    candidates.push({id:kindKey,kind,...p,long,waterHeading,bench,towel,retailTheme,
+      pair:partner,partnerBench:partner?partnerBench:null,
       rank:ambientHash(map.regionId+":"+kindKey)});
     return true;
   }
@@ -194,20 +197,24 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   for(const a of buildingAnchors) {
     if(!a||![a.x,a.z].every(Number.isFinite)||(map.regionId==="vice-key-1"&&RESERVED_BUILDINGS.has(a.id)))continue;
     const o=byId.get(a.id), tag=[o?.assetType,a.presetKey,a.signText,o?.name].filter(Boolean).join(" ").toLowerCase();
+    const retailTheme=ambientRetailTheme(map.regionId,o?.assetType);
     const kind=WORKPLACE.test(tag)&&profile.industrial?"industrial":EATERY.test(tag)?"cafe":GEAR.test(tag)&&profile.gear?"gear":
-      (MARKET.test(tag)||["commercial","shops"].includes(a.category))?"market":null;
+      (retailTheme||MARKET.test(tag)||["commercial","shops"].includes(a.category))?"market":null;
     if(!kind||NON_RETAIL.test(tag)&&kind!=="industrial")continue;
     const angle=a.rotY||0, base={x:a.x,z:a.z,heading:angle};
     const width=Math.max(.7,a.bodyHalfW||0), front=(a.bodyOffsetZ||0)+Math.max(.6,a.bodyHalfD||0);
     const side=ambientHash(a.id)%2?1:-1;
-    let placed=false;
-    for(const forward of [1.65,3.15,4.85,6.4]){
-      for(const u of [side*(width*.70+.55),-side*(width*.7+.55),side*(width+1.45),-side*(width+1.45)]){
-        const q=local(base,u,front+forward);
-        if(offer(kind,a.id,q.x,q.z,Math.atan2(a.x-q.x,a.z-q.z),{pair:kind==="cafe"})){placed=true;break;}
+    const stageFront=requirePair=>{
+      for(const forward of [1.65,3.15,4.85,6.4]){
+        for(const u of [side*(width*.70+.55),-side*(width*.7+.55),side*(width+1.45),-side*(width+1.45)]){
+          const q=local(base,u,front+forward);
+          if(offer(kind,a.id,q.x,q.z,Math.atan2(a.x-q.x,a.z-q.z),
+            {pair:kind==="cafe"||Boolean(retailTheme),retailTheme,requirePair}))return true;
+        }
       }
-      if(placed)break;
-    }
+      return false;
+    };
+    if(!retailTheme||!stageFront(true))stageFront(false);
   }
   for(const o of objects){
     const tag=String(o.assetType??"").toLowerCase(), point=objectPoint(o), heading=o.rotY||0,scale=Math.min(2,Number(o.scale)||1);

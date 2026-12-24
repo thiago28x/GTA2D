@@ -46,6 +46,7 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
     "mangrove-bay-2":["bank","gear","market","promenade"],
     "rust-harbor-3":["industrial","cafe","market","social","bench"],
   };
+  const expectedShops={"vice-key-1":"fashion","mangrove-bay-2":"bait","rust-harbor-3":"pawn"};
   for(const [id, kinds] of Object.entries(kindExpectations)){
     const map=mapFor(id), {colliders,buildingAnchors}=buildIslandStaticLayout({map});
     const m=new NpcManager({map,colliders});
@@ -63,6 +64,13 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
     expect(director.inspect().residents.length).toBeLessThanOrEqual(6);
     const categories=new Set(habitat.sites.map(s=>s.kind));
     for(const k of kinds)expect(categories.has(k)).toBe(true);
+    const stagedShops=habitat.sites.filter(s=>s.retailTheme&&s.pair);
+    expect(stagedShops.some(s=>s.retailTheme===expectedShops[id])).toBe(true);
+    for(const s of stagedShops){
+      expect(s.kind).toBe("market");
+      expect(doors.every(d=>Math.hypot(d.x-s.x,d.z-s.z)>2.55)).toBe(true);
+      expect(doors.every(d=>Math.hypot(d.x-s.pair.x,d.z-s.pair.z)>2.55)).toBe(true);
+    }
     const paved=createRoadPavementTest(map);
     for(const s of habitat.sites){
       expect(s.id).not.toBe("market:story-pay-n-spray");
@@ -413,6 +421,35 @@ test("small island-specific vignettes respect role and hours, use the normal act
     expect(translations.every(Boolean)).toBe(true);
   }
   expect(ambientRoleWeight(AMBIENT_ACTIVITIES.sunblock,makeNpc("outfit",0,0,"dock_worker"))).toBe(0);
+});
+
+test("only real themed retail aprons host price checks; a sparse shop does not need a second walker",()=>{
+  const shop={id:"pair-shop",kind:"market",x:0,z:0,heading:0,pair:{x:1.4,z:.35}};
+  const generic=fakeDirector({sites:[shop],activities:["pricecheck","haggle"]});
+  generic.ticks(.05,7);
+  expect(generic.director.inspect().scenes).toEqual([]);
+  const solo=fakeDirector({sites:[{...shop,retailTheme:"bait"}],activities:["pricecheck","haggle"],people:[makeNpc("alone",-2,0)]});
+  solo.ticks(.05,5);
+  expect(solo.npcs[0].pose).toBe("life:pricecheck");
+  for(const retailTheme of ["fashion","bait","pawn"]){
+    const live=fakeDirector({sites:[{...shop,retailTheme}],activities:["haggle"]});
+    const line=[];
+    live.ticks(.05,7.8,{onLine:(actor,id,kind,random,theme)=>line.push({actor,id,kind,random,theme})});
+    expect(live.npcs.map(a=>a.pose).sort()).toEqual(["life:haggle","life:haggle.consider"]);
+    expect(line).toHaveLength(1);
+    expect(line[0].theme).toBe(retailTheme);
+    const out=[];
+    const grid=new SpatialGrid(12);
+    grid.upsert("recipient",0,4);
+    createAmbientLifeChatter({grid,tickCount:1000,players:new Map([["recipient",{mode:"foot",sendFn:w=>out.push(JSON.parse(w))}]])})
+      (line[0].actor,"haggle","market",()=>0,retailTheme);
+    expect(out[0].activity).toBe("haggle."+retailTheme);
+    expect(["en","pt","es","it"].every(lang=>ambientLineText(out[0].activity,out[0].index,lang))).toBe(true);
+    live.npcs[0].companionClaim="another-player";
+    live.ticks(.05,.2);
+    expect(live.npcs.every(n=>!n.pose.startsWith("life:haggle"))).toBe(true);
+    expect(live.npcs[0].companionClaim).toBe("another-player");
+  }
 });
 
 test("a saved rotation or removed fixture produces no stale real-map rest anchor",()=>{

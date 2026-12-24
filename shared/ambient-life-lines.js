@@ -18,6 +18,18 @@ const lines={
     ["One pickle. Someone packed a dare.", "Um picles. Isso é marmita ou desafio?", "Un pepinillo. Esto es un reto, no un almuerzo.", "Un cetriolino. Più che un pranzo, è una sfida."],
     ["Whoever took the sandwich left the note that says 'Enjoy!'.", "Quem pegou o sanduíche deixou o bilhete: ‘Bom apetite!’", "Quien se llevó el sándwich dejó la nota de «¡Buen provecho!».", "Chi ha preso il panino ha lasciato il biglietto ‘Buon appetito!’."],
   ],
+  "haggle.fashion":[
+    ["Is the price for both flip-flops or do I pick a foot?", "Esse preço é pros dois chinelos ou tenho que escolher o pé?", "¿El precio es por las dos chanclas o tengo que elegir un pie?", "Il prezzo è per entrambe le infradito o devo scegliere un piede?"],
+    ["It's not a sale if the discount costs more.", "Não é promoção se o desconto custa mais caro.", "No es una oferta si con el descuento sale más caro.", "Non è un'offerta se con lo sconto costa di più."],
+  ],
+  "haggle.bait":[
+    ["Does the big bait come with a promise or just a bigger price?", "A isca grande vem com garantia ou só custa mais?", "¿El cebo grande trae garantía o solo cuesta más?", "L'esca grossa ha la garanzia o solo il prezzo più alto?"],
+    ["Two for one? I caught nothing on the last two.", "Dois pelo preço de um? Com os últimos dois não peguei nada.", "¿Dos por uno? Con los últimos dos no pesqué nada.", "Due per uno? Con gli ultimi due non ho preso niente."],
+  ],
+  "haggle.pawn":[
+    ["It says 'rare'. So does the price I was hoping for.", "Tá escrito ‘raro’. Raro mesmo é achar o preço que eu queria.", "Pone «raro». Raro sería encontrar el precio que yo quería.", "C'è scritto ‘raro’. Raro è il prezzo che speravo di trovare."],
+    ["They want more for the box than what's inside it.", "Querem mais pela caixa do que pelo que tá dentro.", "Piden más por la caja que por lo que hay dentro.", "Vogliono più per la scatola che per quello che c'è dentro."],
+  ],
   stretch:[
     ["If my knees pop, that counts as applause.","Se meu joelho estalar, conta como aplauso.","Si me crujen las rodillas, cuenta como aplauso.","Se mi scricchiolano le ginocchia, vale come applauso."],
     ["One more stretch. Then absolutely nothing.","Só mais um alongamento. Depois, absolutamente nada.","Un estiramiento más. Luego, absolutamente nada.","Un altro allungamento. Poi, assolutamente niente."],
@@ -107,7 +119,8 @@ export function ambientLineText(id, index, language="en") {
 
 export function createAmbientLifeChatter(room) {
   const lastByPlayer=new WeakMap();
-  return (actor,id,_kind,random)=>{
+  return (actor,id,_kind,random,retailTheme)=>{
+    if(id==="haggle"||id==="pricecheck")id="haggle."+retailTheme;
     if(!Object.hasOwn(lines,id)||random()>.39||!room.grid)return;
     const now=room.tickCount,ticks=Math.round((room.tickRate||20)*31);
     const index=Math.floor(random()*lines[id].length);

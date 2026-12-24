@@ -11,6 +11,8 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
   seasnap: rule("seasnap", [5, 9], day, 5),
   sunblock: rule("sunblock", [7, 9], [.38,.69], 3, "swim"),
   shop: rule("shop", [7, 14], broadDay, 8),
+  pricecheck: rule("pricecheck", [6, 9], [.31,.82], 6),
+  haggle: rule("haggle", [9, 14], [.31,.82], 9, null, true),
   snack: rule("snack", [10, 18], [.27, .9], 7),
   gossip: rule("gossip", [9, 17], [.28, .92], 6, null, true),
   danceoff: rule("danceoff", [8, 14], late, 8, "social", true),
@@ -38,13 +40,14 @@ export const AMBIENT_ACTIVITY_BY_POSE = Object.freeze(Object.assign(
   {"life:shop.exit":AMBIENT_ACTIVITIES.shop,"life:sunbathe.towel":AMBIENT_ACTIVITIES.sunbathe,
     "life:doze.seated":AMBIENT_ACTIVITIES.doze,"life:breaktime.seated":AMBIENT_ACTIVITIES.breaktime,"life:snack.seated":AMBIENT_ACTIVITIES.snack,
     "life:benchchat.left":AMBIENT_ACTIVITIES.benchchat,"life:benchchat.right":AMBIENT_ACTIVITIES.benchchat,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
-    "life:coinflip.watch":AMBIENT_ACTIVITIES.coinflip},
+    "life:coinflip.watch":AMBIENT_ACTIVITIES.coinflip,"life:haggle.consider":AMBIENT_ACTIVITIES.haggle},
 ));
 
 // Pairs share elapsed scene time but never mirror the exact same role.
 export function ambientPairPose(activity, actorIndex, elapsed){
   if(activity.id==="benchchat")return actorIndex===0?"life:benchchat.left":"life:benchchat.right";
   if(activity.id==="coinflip")return actorIndex===0?activity.pose:"life:coinflip.watch";
+  if(activity.id==="haggle")return actorIndex===0?activity.pose:"life:haggle.consider";
   if(activity.id==="gossip"||activity.id==="grumble"){
     const speaker=Math.floor(elapsed/4.9)%2;
     if(speaker!==actorIndex)return activity.pose+".listen";
@@ -57,7 +60,7 @@ export const AMBIENT_ISLANDS = Object.freeze({
     beach: ["sunbathe", "stretch", "seasnap", "sunblock"],
     towel: ["sunbathe"],
     promenade: ["stretch", "seasnap", "lookwater"],
-    market: ["shop", "snack"],
+    market: ["shop", "snack", "pricecheck", "haggle"],
     cafe: ["snack", "gossip"],
     bench: ["snack"],
     social: ["gossip", "danceoff", "coinflip"],
@@ -67,7 +70,7 @@ export const AMBIENT_ISLANDS = Object.freeze({
   "mangrove-bay-2": {
     beach: ["lookwater", "birdwatch", "fish"],
     promenade: ["birdwatch", "lookwater", "swat"],
-    market: ["baitcheck", "shop"],
+    market: ["baitcheck", "shop", "pricecheck", "haggle"],
     cafe: ["snack", "gossip"],
     bench: ["snack"],
     social: ["gossip", "birdwatch", "coinflip"],
@@ -77,7 +80,7 @@ export const AMBIENT_ISLANDS = Object.freeze({
   "rust-harbor-3": {
     beach: ["lookwater", "breaktime"],
     promenade: ["lookwater", "breaktime"],
-    market: ["shop", "inspect"],
+    market: ["shop", "inspect", "pricecheck", "haggle"],
     cafe: ["breaktime", "snack", "grumble"],
     social: ["grumble", "gossip", "breaktime", "coinflip"],
     bench: ["doze", "breaktime", "benchchat"],

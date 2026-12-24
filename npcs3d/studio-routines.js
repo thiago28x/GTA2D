@@ -19,6 +19,9 @@ const translate=makeUiTranslator([
   ["Swat a mosquito","Espantar um mosquito","Espantar un mosquito","Scacciare una zanzara"],
   ["Check a lunchbox","Abrir a marmita","Abrir la fiambrera","Aprire il portapranzo"],
   ["Window-shop","Olhar a vitrine","Mirar escaparates","Guardare le vetrine"],
+  ["Compare prices outside","Comparar preços na calçada","Comparar precios en la acera","Confrontare i prezzi sul marciapiede"],
+  ["Double-check a price","Conferir o preço de novo","Volver a mirar un precio","Ricontrollare il prezzo"],
+  ["React to the price","Reagir ao preço","Reaccionar al precio","Reagire al prezzo"],
   ["Leave with a shopping bag","Sair com a sacola","Salir con la bolsa","Andarsene con la borsa"],
   ["Sip a drink","Beber um gole","Dar un sorbo","Sorseggiare"],
   ["Tell a story","Contar uma história","Contar una historia","Raccontare una storia"],
@@ -49,6 +52,7 @@ const translate=makeUiTranslator([
 const labels={
   sunbathe:"Sunbathe","sunbathe.towel":"Rest on an umbrella towel",stretch:"Stretch",seasnap:"Retake the selfie",sunblock:"Apply sunscreen",
   swat:"Swat a mosquito",lunchbox:"Check a lunchbox",shop:"Window-shop","shop.exit":"Leave with a shopping bag",snack:"Sip a drink",
+  pricecheck:"Double-check a price",haggle:"Compare prices outside","haggle.consider":"React to the price",
   gossip:"Tell a story","gossip.listen":"Listen to gossip",danceoff:"Dance-off",fish:"Fish from shore",
   birdwatch:"Birdwatch",netmend:"Mend a net",baitcheck:"Check bait",clipboard:"Check the clipboard",
   inspect:"Inspect equipment",breaktime:"Take a break",grumble:"Grumble about work","grumble.listen":"Listen to the complaint",
