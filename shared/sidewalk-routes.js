@@ -1,12 +1,34 @@
 import { roadAIAccessRange } from "./road-ai-access.js";
 import { bridgeHeight, isOnLandOrBridge } from "./island-math.js";
 import { getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
+import { hasRegisteredStaticColliders, staticColliderCandidates } from "./static-collider-index.js";
 
 // Match the road renderer's centerline samples and the middle of each curb strip.
 // Keep each side independent so a walker turns around at a gap or dead end.
 export function sidewalkRoutes(map, colliders) {
   const routes = [];
-  const obstacles = colliders.filter(c => c.halfW >= 1 || c.halfD >= 1);
+  const indexed=hasRegisteredStaticColliders(colliders);
+  let obstacles;
+  function sweptBlocked(a,x,z){
+    const midX=(a.x+x)/2, midZ=(a.z+z)/2;
+    const halfX=Math.abs(a.x-x)/2, halfZ=Math.abs(a.z-z)/2;
+    // Segments longer than 6m are rejected before this check. Either
+    // swept-axis expansion is therefore at most 3.45m, within the
+    // registered world's 4m broad-phase margin. Keep the original AABB
+    // test; the index only removes impossible entries from the scan.
+    const candidates=indexed?staticColliderCandidates(colliders,midX,midZ,.45+Math.max(halfX,halfZ)):null;
+    const overlaps=c=>Math.abs(midX-c.x)<(c.halfW??.5)+.45+halfX &&
+      Math.abs(midZ-c.z)<(c.halfD??.5)+.45+halfZ;
+    if(candidates){
+      for(const i of candidates){
+        const c=colliders[i];
+        if((c.halfW>=1||c.halfD>=1)&&overlaps(c))return true;
+      }
+      return false;
+    }
+    obstacles??=colliders.filter(c=>c.halfW>=1||c.halfD>=1);
+    return obstacles.some(overlaps);
+  }
   for (const road of map.roads.paths) {
     // Sand tracks carry no foot traffic either, even if given a sidewalk.
     if (road.type === "sand" || road.allowPedestrians === false) continue;
@@ -34,10 +56,7 @@ export function sidewalkRoutes(map, colliders) {
         const length = prev ? Math.hypot(x - prev.x, z - prev.z) : 0;
         if (prev && length < 0.35) continue;
         // Reject the whole segment if its swept bounds touch a building.
-        if (prev && (length > 6 || obstacles.some(c =>
-          Math.abs((prev.x + x) / 2 - c.x) < (c.halfW ?? 0.5) + 0.45 + Math.abs(prev.x - x) / 2 &&
-          Math.abs((prev.z + z) / 2 - c.z) < (c.halfD ?? 0.5) + 0.45 + Math.abs(prev.z - z) / 2
-        ))) finish();
+        if (prev && (length > 6 || sweptBlocked(prev,x,z))) finish();
         if (!isOnLandOrBridge(x, z, 1.2, map) || (road.skipSidewalkAtBridge && bridgeHeight(x, z, map))) {
           finish();
           continue;

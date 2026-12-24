@@ -105,6 +105,9 @@ not a boot failure and does not imply that every walk will show the scene.
 The real room broadcast does not deliver any outdoor snapshot to a private
 home or date interior. The renderer also disposes props from its last
 outdoor snapshot while hidden instead of animating them in the background.
+An isolated two-WebSocket test verifies that ordinary clients receive the
+same live actor row and a player who actually goes through a grocery door
+stops receiving outdoor snapshots while the remaining observer still does.
 Direct conversations and gameplay prompts suppress scenery lines, rather
 than replaying them when the player closes the conversation. The scene
 planner avoids authored mission positions and reserved story building
@@ -172,6 +175,16 @@ Rust, and 10/8/10 unique reserved actors (pairs reserve two), no duplicates.
 The measured whole-tick p95 with routines was .85/.25/1.67 ms on the cloud
 fixture, not a client FPS number or a performance guarantee.
 
+`bun scripts/audit-travel-ambient-life.mjs --mixed-soak` adds 30 normal
+traffic vehicles to the 30 scripted room participants and follows those
+rooms for three simulated minutes each. At 87.5 seconds, all remaining
+public observers become quiet for 25 seconds. In all three maps the
+outdoor reservations drained and new scenes could start after the quiet
+period. Across two runs the maximum simultaneous scenes were 9/9/8,
+with 10–11/9/9 distinct reserved NPCs and no duplicate reservation.
+The two mixed runs had no incidental lines; the separate paused-foot
+audit above verifies positive delivery to eligible listeners.
+
 ### Longer cadence pass
 
 Run `bun scripts/audit-ambient-cadence.mjs --minutes=3` to spend three
@@ -184,11 +197,11 @@ handling or FPS test.
 
 | Island | Day (foot / cruise / brisk) | Dusk | Night | After midnight | Peak nearby |
 |---|---:|---:|---:|---:|---:|
-| Vice Key | 3 / 6 / 6 | 4 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 |
-| Mangrove Bay | 5 / 6 / 6 | 4 / 5 / 6 | 0 / 1 / 1 | 0 / 1 / 1 | 2 |
-| Rust Harbor | 5 / 6 / 3 | 5 / 6 / 3 | 2 / 1 / 0 | 2 / 1 / 0 | 2 |
+| Vice Key | 3 / 4 / 5 | 3 / 7 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 |
+| Mangrove Bay | 4 / 8 / 6 | 5 / 6 / 6 | 0 / 1 / 1 | 0 / 1 / 1 | 2 |
+| Rust Harbor | 5 / 4 / 3 | 5 / 4 / 3 | 2 / 1 / 0 | 2 / 1 / 0 | 2 |
 
-The sample found long ordinary gaps: 32–106 seconds even on some routes
+The sample found long ordinary gaps: 35–159 seconds even on some routes
 that did see activity in daylight or at dusk. It caught a Vice receipt
 check from the brisk scripted route even though the shorter browser probe
 did not. Mangrove's late activity was a lantern; Harbor's was coffee and
@@ -232,3 +245,20 @@ timers. An editor save uses a new map identity and rebuilds the static layout;
 mutable test/editor overrides do not share it. This avoids rebuilding the
 full storefront and shoreline sample set when a second room fills, while
 leaving the first build and live choreography unchanged.
+
+Sidewalk setup also uses the already registered static collider broad
+phase. The original swept-box comparisons still decide whether each
+segment fits. Collider overrides and mutable editor layouts use the
+unindexed path, and all ten maps produced byte-for-byte identical routes.
+An authored walker starting exactly at a node uses the first matching
+node without scanning the remaining network; tied nodes keep their
+original order and filtered lookups retain the ordinary scan.
+
+Run `bun scripts/benchmark-sidewalk-routes.mjs` to compare the exact
+unindexed and indexed solvers. In one ten-sample median run, the Rust
+route calculation took 12.52 ms without the index, 1.81 ms with a cold
+index, and 1.63 ms with the index already built. Vice was 3.12 / 1.12 /
+.92 ms; Mangrove was .35 / .28 / .23 ms. Four hundred exact spawn-point
+queries at Rust took 18.93 ms with the full scan and 9.99 ms with the
+early match. These are local CPU measurements for just these functions,
+not total room startup time or a client frame-rate result.

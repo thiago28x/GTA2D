@@ -12,9 +12,11 @@ import { registerStaticPierCollisionMap } from "../shared/island-math.js";
 import { registerStaticColliders } from "../shared/static-collider-index.js";
 import { getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "../shared/road-network.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
+import { REGIONS_BY_ID } from "../shared/regions.js";
 
 const regions=["vice-key-1","mangrove-bay-2","rust-harbor-3"];
 const stress=process.argv.includes("--stress");
+const mixedSoak=process.argv.includes("--mixed-soak");
 const requested=import.meta.main?process.argv.slice(2).find(arg=>!arg.startsWith("--")):null;
 if(requested&&!regions.includes(requested))throw Error("Unknown island: "+requested);
 const DT=.05;
@@ -143,28 +145,47 @@ async function runRoute(region,layout,habitat,route,[mode,speed],worldHour,rever
     peakNear:Math.max(0,...seenPeaks),peakRoom,optionalLines:wire.length};
 }
 
-async function stressRoom(region,layout,habitat,routes,withRoutines){
-  const room=makeRoom(region,layout), people=room.police.people;
+async function stressRoom(region,layout,habitat,routes,withRoutines,{mixed=false}={}){
+  const room=makeRoom(region,layout,mixed?REGIONS_BY_ID[region].trafficCount:0), people=room.police.people;
   const participants=[];
   const director=people.ambientLife;
   if(!withRoutines)people.ambientLife=null;
-  let sends=0;
+  let sends=0, incidental=0, allQuiet=false, worldTime=.49, priorLine=new Map();
+  const prohibited=[];
+  room.getWorldTime=()=>worldTime;
   for(let i=0;i<30;i++){
     const track=samplesFor(routes[(i*7)%routes.length].road,i%3===0);
-    const {player}=await room.addPlayer({id:"stress"+i,username:"Stress"+i,sendFn:()=>{sends++;}});
     const inactive=i%8===0, quiet=i%8===1;
+    const party=mixed&&i%8===2;
+    const nominalDriver=!inactive&&i%3!==0;
+    const {player}=await room.addPlayer({id:"stress"+i,username:"Stress"+i,sendFn:value=>{
+      sends++;
+      if(!mixed)return;
+      const packet=JSON.parse(value);
+      if(packet.event!=="ambient_life_line")return;
+      incidental++;
+      if(inactive||quiet||party||room.players.get("stress"+i)?.mode===PLAYER_MODE.IN_VEHICLE||allQuiet)prohibited.push(i);
+      if(room.tickCount-(priorLine.get(i)??-Infinity)<room.tickRate*31)prohibited.push(i);
+      priorLine.set(i,room.tickCount);
+    }});
     if(inactive)player.interior={roomId:"private-"+i,type:"diner",cast:[]};
     if(quiet)player.storyFreeze=true;
-    const car=inactive||i%3===0?null:room.vehicles.spawnVehicle({modelId:"redHatchback",
+    if(party)player.companionQuietUntil=Date.now()+3600000;
+    const car=!nominalDriver?null:room.vehicles.spawnVehicle({modelId:"redHatchback",
       ...track[0],state:VEHICLE_STATE.DRIVEN});
     if(car){car.driverId=player.id;player.vehicleId=car.netId;player.mode=PLAYER_MODE.IN_VEHICLE;}
-    participants.push({player,car,track,length:track.at(-1).distance,offset:(i/30)*track.at(-1).distance,
+    participants.push({player,car,track,quiet,length:track.at(-1).distance,offset:(i/30)*track.at(-1).distance,
       speed:car?7+(i%4)*2.75:1.55});
   }
-  const timings=[];let peakRoom=0,peakReserved=0;
-  for(let tick=0;tick<1000;tick++){
-    for(const {player,car,track,length,offset,speed} of participants){
+  const timings=[];let peakRoom=0,peakReserved=0,peakAfterQuiet=0,quietDrained=false;
+  for(let tick=0;tick<(mixed?3600:1000);tick++){
+    if(mixed){
+      worldTime=tick<1200?.49:tick<2250?.77:.91;
+      allQuiet=tick>=1750&&tick<2250;
+    }
+    for(const {player,car,track,quiet,length,offset,speed} of participants){
       if(player.interior)continue;
+      if(mixed)player.storyFreeze=quiet||allQuiet;
       // Reverse at endpoints; don't teleport an observer to the other
       // end of a road while measuring the scene concurrency budget.
       const progress=(offset+tick*DT*speed)%(length*2);
@@ -180,18 +201,25 @@ async function stressRoom(region,layout,habitat,routes,withRoutines){
     const s=director.inspect().scenes, ids=s.flatMap(scene=>scene.actors);
     peakRoom=Math.max(peakRoom,s.length);peakReserved=Math.max(peakReserved,ids.length);
     if(s.length>9||new Set(ids).size!==ids.length)throw Error(region+" exceeded room capacity or double-booked an NPC");
+    if(mixed&&tick>=2120&&allQuiet){
+      if(s.length)throw Error(region+" retained choreography after leaving only quiet observers");
+      quietDrained=true;
+    }
+    if(mixed&&tick>=2250)peakAfterQuiet=Math.max(peakAfterQuiet,s.length);
   }
+  if(prohibited.length)throw Error(region+" incidental line reached an ineligible listener");
   const data=timings.sort((a,b)=>a-b);
   return {peakRoom,peakReserved,p50:q(data[Math.floor(data.length*.5)]),p95:q(data[Math.floor(data.length*.95)]),
-    p99:q(data[Math.floor(data.length*.99)]),sends};
+    p99:q(data[Math.floor(data.length*.99)]),sends,
+    ...(mixed?{minutes:3,traffic:REGIONS_BY_ID[region].trafficCount,incidental,quietDrained,peakAfterQuiet}:{})};
 }
 
 if(import.meta.main)for(const region of requested?[requested]:regions){
   const layout=makeMap(region),room=makeRoom(region,layout),habitat=getHabitat(room);
   const routes=getRoutes(habitat,layout.map);
-  if(stress){
-    const without=await stressRoom(region,layout,habitat,routes,false);
-    const withRoutines=await stressRoom(region,layout,habitat,routes,true);
+  if(stress||mixedSoak){
+    const without=await stressRoom(region,layout,habitat,routes,false,{mixed:mixedSoak});
+    const withRoutines=await stressRoom(region,layout,habitat,routes,true,{mixed:mixedSoak});
     console.log(JSON.stringify({region,thirtyPlayers:{without,withRoutines}}));
     continue;
   }
