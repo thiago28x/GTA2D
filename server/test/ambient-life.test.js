@@ -12,6 +12,7 @@ import { packPedestrian, unpackPedestrian } from "../../shared/police-wire.js";
 import { createRoadPavementTest } from "../../shared/road-furniture.js";
 import { registerStaticColliders } from "../../shared/static-collider-index.js";
 import { SpatialGrid } from "../../shared/spatial-grid.js";
+import { isCivilianCompanionPreset } from "../../shared/companions.js";
 
 const mapFor=id=>JSON.parse(readFileSync(new URL("../../data/island-maps/"+id+".json",import.meta.url),"utf8"));
 const makeNpc=(id,x,z,presetId="dock_worker")=>({id,x,z,heading:0,animPhase:0,pose:"walk",presetId,routineId:"stroll",routineState:{phase:"walk"}});
@@ -57,11 +58,14 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
     const director=m.configureAmbientLife(beaches,buildingAnchors,doors);
     expect(m.npcs.length).toBe(before);
     expect(m.npcs.filter(n=>n.companionId).map(({id,companionId,x,z})=>[id,companionId,x,z])).toEqual(originalCompanions);
+    expect(m.npcs.filter(n=>["stroll","beach"].includes(n.routineId)&&isCivilianCompanionPreset(n.presetId))
+      .every(n=>Boolean(n.companionId))).toBe(true);
     expect(director.inspect().residents.length).toBeLessThanOrEqual(6);
     const categories=new Set(habitat.sites.map(s=>s.kind));
     for(const k of kinds)expect(categories.has(k)).toBe(true);
     const paved=createRoadPavementTest(map);
     for(const s of habitat.sites){
+      expect(s.id).not.toBe("market:story-pay-n-spray");
       expect(onCustomLand(s.x,s.z,.45,map.terrain)).toBe(true);
       expect(paved(s.x,s.z,.19)).toBe(false);
       expect(habitat.canWalk(s.x,s.z,{seat:true})).toBe(true);
@@ -105,6 +109,11 @@ test("habitats follow actual props, refuse unsafe paths and honor painted no-pop
   expect(habitat.routeBetween({x:6,z:9},{x:9,z:9})).toBeTruthy();
   const occupied={anchors:[],humans:{"0,0":{preset:"beach_aunt",count:0},"0,-1":{preset:"beach_aunt",count:0}}};
   expect(createAmbientHabitats({...config,population:occupied}).sites).toHaveLength(0);
+  const storyAt=habitat.sites[0], savedStory={...map,storyAnchors:{"vicekey.ray_surf":{x:storyAt.x,z:storyAt.z}}};
+  const protectedArea=createAmbientHabitats({...config,map:savedStory});
+  expect(protectedArea.canWalk(storyAt.x,storyAt.z,{seat:true})).toBe(false);
+  expect(protectedArea.canWalk(storyAt.x,storyAt.z)).toBe(true); // Normal foot traffic is unaffected.
+  expect(protectedArea.sites.every(p=>Math.hypot(p.x-storyAt.x,p.z-storyAt.z)>3.5)).toBe(true);
   map.objects[0].deleted=true;
   expect(createAmbientHabitats(config).sites).toHaveLength(0);
   expect(createAmbientHabitats({map:{...map,regionId:"a-quiet-new-island"}})).toBeNull();
@@ -160,6 +169,16 @@ test("parked vehicles, blockers and lack of observers prevent detour and occupan
   const wall=fakeDirector({blocked:()=>true});
   wall.ticks(.1,12);
   expect(wall.director.inspect().scenes).toHaveLength(0);
+});
+
+test("the full yacht footprint can block a shoreline scene but an aircraft overhead does not",()=>{
+  const shoreline=fakeDirector({kind:"bank",activities:["lookwater"]});
+  const yacht={x:0,z:-5.55,heading:0,speed:0,modelId:"pierPressure"};
+  shoreline.ticks(.05,5,{traffic:[yacht]});
+  expect(shoreline.director.inspect().scenes).toHaveLength(0);
+  const above={x:0,z:0,heading:0,speed:0,altitude:7,spec:{category:"aircraft",radius:2}};
+  shoreline.ticks(.05,5,{traffic:[above]});
+  expect(shoreline.director.inspect().scenes[0]?.stage).toBe("perform");
 });
 
 test("private party, mission and indoor spectators never receive optional ambient lines",()=>{

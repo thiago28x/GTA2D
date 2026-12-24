@@ -11,6 +11,7 @@ import { createRoadPavementTest, getRoadLayout, isNearJunction } from "./road-fu
 import { hasHumanOverride } from "./population-authoring.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { hasRegisteredStaticColliders, registerStaticColliders } from "./static-collider-index.js";
+import { STORY_POINTS, validStoryOverride } from "./story-anchors.js";
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const objectPoint = o => ({x:o.pos[0],z:o.pos[2]});
@@ -23,6 +24,8 @@ const EATERY = /diner|donut|cafe|coffee|tiki.?bar|fish.?bar|neon.?bar|gator.?gal
 const WORKPLACE = /rh-drydock|rh-surplus|rh-bond|rh-dockstack|rh-gate|rh-customs|rh-container|rh-parts/;
 const GEAR = /fishcleaningtable|fishing-traps|fishing-gear|mb-net|mb-crate|mb-coop|dockbuoyrope|seagrapebaitcrates|mb-outboard/;
 const SEATS = /(?:^|:)(?:(?:rh-)?bench|picnic|beachumbrellaset|hammock)$/i;
+const RESERVED_BUILDINGS=new Set(Object.values(STORY_POINTS).filter(p=>["Vehicle","Handoff","Scene","Spawn"].includes(p.role)).map(p=>p.buildingId).filter(Boolean));
+const NON_RETAIL = /ammo|hangar|police|fire.?station|bank|depot|office|hospital|pay.?n.?spray|respray/;
 const canonicalHabitats = new WeakMap();
 const FEW = /beach:|foliage|bench|picnic|trash|poler|crate|rail|container|mb-net|mb-crate|mailbox|planter/;
 
@@ -114,6 +117,10 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   for(const p of authoredPeople)block(p,1.35);
   const doorGrid=new SpatialGrid(12);
   doors.forEach((door,i)=>doorGrid.upsert(i,door.x,door.z));
+  const storyStages=new SpatialGrid(12);
+  for(const [id,p] of Object.entries(map.storyAnchors??{})){
+    if(validStoryOverride(map.regionId,id,p))storyStages.upsert(id,p.x,p.z);
+  }
   const pavement=createRoadPavementTest(map), {junctions}=getRoadLayout(map);
   const junctionGrid=new SpatialGrid(16);
   let widest=0;
@@ -128,7 +135,8 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       if(ignoreDecoration&&ignoreDecoration===decorationId)continue;
       if(spot?spotContains(x,z,spot,margin):(x-point.x)**2+(z-point.z)**2<(r+margin)**2)return false;
     }
-    if(seat&&(hasHumanOverride(population,x,z)||doorGrid.queryRadius(x,z,2.1+margin).length))return false;
+    if(seat&&(hasHumanOverride(population,x,z)||doorGrid.queryRadius(x,z,2.1+margin).length||
+        (storyStages.size&&storyStages.queryRadius(x,z,3.15+margin).length)))return false;
     return true;
   }
   function clearSegment(a,b,walkOptions) {
@@ -184,11 +192,11 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   // Front facade, +Z in the existing building recipes. Windows are off the
   // door axis; sample outward, then sideways for irregular storefronts.
   for(const a of buildingAnchors) {
-    if(!a||![a.x,a.z].every(Number.isFinite))continue;
+    if(!a||![a.x,a.z].every(Number.isFinite)||(map.regionId==="vice-key-1"&&RESERVED_BUILDINGS.has(a.id)))continue;
     const o=byId.get(a.id), tag=[o?.assetType,a.presetKey,a.signText,o?.name].filter(Boolean).join(" ").toLowerCase();
     const kind=WORKPLACE.test(tag)&&profile.industrial?"industrial":EATERY.test(tag)?"cafe":GEAR.test(tag)&&profile.gear?"gear":
       (MARKET.test(tag)||["commercial","shops"].includes(a.category))?"market":null;
-    if(!kind||/ammo|hangar|police|fire.?station|bank|depot|office|hospital/.test(tag) && kind!=="industrial")continue;
+    if(!kind||NON_RETAIL.test(tag)&&kind!=="industrial")continue;
     const angle=a.rotY||0, base={x:a.x,z:a.z,heading:angle};
     const width=Math.max(.7,a.bodyHalfW||0), front=(a.bodyOffsetZ||0)+Math.max(.6,a.bodyHalfD||0);
     const side=ambientHash(a.id)%2?1:-1;

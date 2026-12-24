@@ -3,6 +3,7 @@ import { TOWEL_SETTLE_SECONDS } from "./ambient-towel.js";
 import { BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientPairPose, ambientRoleWeight } from "./ambient-life-activities.js";
 import { ambientHash } from "./ambient-life-habitats.js";
+import { isCivilianCompanionPreset } from "./companions.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { vehicleObstacle } from "./player-physics.js";
 
@@ -90,7 +91,12 @@ function useResidents(habitat, npcs, regionId, random) {
         : kind==="gear" ? ["dock_worker","marina_fisher","trailer_jim"]
         : kind==="industrial" ? ["mechanic_bob","dock_worker","postman_al"]
         : null;
-      if(looks)npc.presetId=pick(looks,random);
+      if(looks){
+        const look=pick(looks,random);
+        // A borrowed non-companion walker must not acquire a dateable
+        // appearance without the corresponding stable contact identity.
+        if(!isCivilianCompanionPreset(look))npc.presetId=look;
+      }
       residents.set(npc.id,{site,path,index:1,wait:1.6+random()*4,speed:.88+random()*.32});
       break;
     }
@@ -110,27 +116,32 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
   const scenes=new Map(), claims=new Map(), siteCooldown=new Map(), actorCooldown=new WeakMap();
   const actors=new SpatialGrid(13), vehicles=new SpatialGrid(12), obstacles=new Map();
   const actorById=new Map();
-  let time=0, nextPick=1.1, clock=.5, nextTraffic=0, trafficPresent=false;
+  let time=0, nextPick=1.1, clock=.5, nextTraffic=0, trafficReach=0;
   const feet=[];
   const history=new Map();
 
   function refreshTraffic(traffic){
     if(time<nextTraffic)return;
     nextTraffic=time+.7;
-    vehicles.clear();obstacles.clear();
+    vehicles.clear();obstacles.clear();trafficReach=0;
     for(let i=0;i<traffic.length;i++){
       const v=traffic[i];
       if(!Number.isFinite(v?.x)||!Number.isFinite(v?.z)||Math.abs(v.speed||0)>2.2)continue;
+      if(v.spec?.category==="aircraft"&&v.altitude>2.45)continue;
       // Passing cars are handled by the current collision/dodge code. A
       // parked car or stopped truck blocks the detour and its standing area.
       const barrier=vehicleObstacle(v);
+      const reach=Math.hypot(barrier.halfW,barrier.halfD);
+      if(!Number.isFinite(reach))continue;
+      trafficReach=Math.max(trafficReach,reach);
       vehicles.upsert(i,v.x,v.z);obstacles.set(i,barrier);
     }
-    trafficPresent=vehicles.size>0;
   }
   function trafficClear(x,z,r=.43){
-    if(!trafficPresent)return true;
-    for(const i of vehicles.queryRadius(x,z,5.3)){
+    if(!vehicles.size)return true;
+    // A moored hull can reach dry ground from beyond a regular car's
+    // query radius. Resolve actual footprint after the broad phase.
+    for(const i of vehicles.queryRadius(x,z,Math.max(5.3,trafficReach+r))){
       const b=obstacles.get(i);
       if(!b)continue;
       const dx=x-b.x,dz=z-b.z;
