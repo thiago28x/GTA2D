@@ -329,6 +329,38 @@ test("blocked paths do not warp; talking pauses the walk; guest leaves by a real
   expect(visit.homeGuestFixture).toBeNull();
 });
 
+test("Biscayne guest reuses her actual walk endpoint when a mid-stride exit search cannot launch",async()=>{
+  const {makeDateWalk}=await import("../../shared/date-venues.js");
+  const type="biscayne_l_wing",visit=createVisit(type,"fixture");
+  Object.assign(visit,{propertyAccess:"owner",property:{id:"deed",access:"owner"}});
+  Object.assign(visit.position,interiorRoom(type).spawn);
+  const actor={x:.6089211621782646,z:-1.3191077775080622,seat:0,companion:true};
+  const previous={x:-.1012576756434711,z:-1.2682155550161243};
+  const later={x:1.3191,z:-1.37};
+  const site=homeFurnitureSites(type).find(s=>s.action.id==="snack");
+  const guest=createHomeGuest(visit,{personality:"competitor"},0,()=>.34,{present:true});
+  Object.assign(guest,{phase:"walking",site,point:later,walkAt:419_500,lastTick:419_900,
+    walk:makeDateWalk(previous,[later],1.78)});
+  visit.homeGuestFixture=site.fixtureId;
+  const clear=p=>Math.hypot(p.x-visit.position.x,p.z-visit.position.z)>=.64;
+  expect(homeCanStand(visit,actor)).toBe(true);
+  expect(homeRoute(visit,actor,{x:-1.42,z:-.79},clear)).toBeNull();
+  const started=stepHomeGuest(guest,visit,actor,420_000);
+  expect(started).toMatchObject({kind:"actor",cue:"home_goodbye"});
+  expect([previous,later]).toContainEqual(guest.walk.track[0].to);
+  expect(visit.homeGuestFixture).toBeNull();
+  let result;
+  for(let t=420_050;t<433_000;t+=50){
+    const from={x:actor.x,z:actor.z};
+    result=stepHomeGuest(guest,visit,actor,t);
+    if(result?.kind==="done")break;
+    expect(homeCanStand(visit,actor)).toBe(true);
+    expect(clear(actor)).toBe(true);
+    expect(Math.hypot(actor.x-from.x,actor.z-from.z)).toBeLessThan(.090);
+  }
+  expect(result).toEqual({kind:"done",doorway:true});
+});
+
 test("narrow Coral and Jacaranda exits route around a host standing at the spawn marker",()=>{
   for(const [type,x,z] of [["coral_split_level",-3.82533,.4339],["jacaranda_ranch",-.26846,-.43433]]){
     const v=createVisit(type,"door");

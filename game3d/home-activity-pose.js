@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import {HOME_ACTIONS} from "../shared/home-routines.js";
 import {orientNpcHand,reachNpcHand} from "../npcs3d/arm-reach.js";
+import {applyNpcEmote} from "../npcs3d/emotes.js";
+import {NPC_EMOTE_BY_ID} from "../shared/npc-emote-catalog.js";
 import { animateDateGrip, DATE_HAND_OFFSET } from "./date-grips.js";
 import { applyDateSeat, disposeDateProp, makeDateServing } from "./date-scene.js";
 
@@ -120,6 +122,13 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
   const id=entry.actor.homeRoutine?.id;
   if(!id){clearHomeAccessories(entry);entry.homeBagChecked=false;return false;}
   const {built,actor}=entry,p=built.parts;
+  if(id==="improv"){
+    clearHomeHand(entry);
+    setDownHomeBag(entry,actor.homeRoutine.bagPoint);
+    const clip=actor.homeRoutine.clip;
+    if(Object.hasOwn(NPC_EMOTE_BY_ID,clip))applyNpcEmote(built,NPC_EMOTE_BY_ID[clip],t);
+    return true;
+  }
   if(actor.seat)applyDateSeat(p,seatWeight);
   if(seatWeight>.94)setDownHomeBag(entry,actor.homeRoutine.bagPoint);
   p.headPivot.rotation.y += .09*Math.sin(t*1.36);

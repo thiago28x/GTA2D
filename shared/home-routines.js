@@ -137,6 +137,7 @@ function clearSight(room,from,to) {
   }
   return true;
 }
+export const homeSharesSight=(type,a,b)=>isHomeInterior(type) && clearSight(interiorRoom(type),a,b);
 function nearTv(type,seat,p,all) {
   const room=interiorRoom(type);
   return all.filter(o=>isHomeTelevision(o.type) && distance(seat,o)<=5.5)
