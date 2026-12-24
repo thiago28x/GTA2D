@@ -1638,7 +1638,7 @@ export const PRESETS = {
   bobMechanicShop: {
     archetype:"commercialHall", category:"commercial", label:"Bob's Garage", seed:6517,
     palette:{...PALETTES.redbanMarina,wall:"#d8cfac",roof:"#65736e",roofTrim:"#477b75",bayDoor:"#838e88",signBg:"#273e42",signText:"#fff0ce"},
-    commercial:{variant:"bobMechanic",width:8.2,depth:5.0,wallHeight:3.2,flatRoof:true,signText:"BOB'S GARAGE"},
+    commercial:{variant:"bobMechanic",width:8.2,depth:7.0,wallHeight:3.2,flatRoof:true,signText:"BOB'S GARAGE"},
     features:{yardBase:false},
   },
   viceNetLoft: {

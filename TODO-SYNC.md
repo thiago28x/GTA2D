@@ -17,7 +17,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
-- Bob’s Garage has its own `bobMechanicShop` exterior at existing `vk-lot-90`; keep that site-bound door and mission/parts-counter links. Other Net Loft buildings remain unchanged.
+- Bob's Garage is full-size (8.2 x 7 m) at its existing `vk-lot-90` pose; preserve the site-bound door, drive/foot approaches and mission/parts-counter links. Bank and neighbors are unchanged. 16 focused mission/collection/interior checks pass.
 
 - Ambient watercraft choose random navigable piers, reroute around blockers and preserve player boats. See `docs/pier-boat-traffic.md`.
 
