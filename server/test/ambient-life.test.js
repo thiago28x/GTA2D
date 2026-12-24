@@ -13,6 +13,7 @@ import { createRoadPavementTest } from "../../shared/road-furniture.js";
 import { registerStaticColliders } from "../../shared/static-collider-index.js";
 import { SpatialGrid } from "../../shared/spatial-grid.js";
 import { isCivilianCompanionPreset } from "../../shared/companions.js";
+import { GATOR_GALS } from "../../shared/gator-gals.js";
 
 const mapFor=id=>JSON.parse(readFileSync(new URL("../../data/island-maps/"+id+".json",import.meta.url),"utf8"));
 const makeNpc=(id,x,z,presetId="dock_worker")=>({id,x,z,heading:0,animPhase:0,pose:"walk",presetId,routineId:"stroll",routineState:{phase:"walk"}});
@@ -65,6 +66,16 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
     expect(director.inspect().residents.filter(r=>r.site.startsWith("market:")).length).toBeLessThanOrEqual(1);
     const categories=new Set(habitat.sites.map(s=>s.kind));
     for(const k of kinds)expect(categories.has(k)).toBe(true);
+    const driveThru=map.objects.find(o=>!o.deleted&&o.assetType==="house:gatorGals");
+    if(driveThru){
+      const x=GATOR_GALS.lane.x*driveThru.scale,z=GATOR_GALS.lotD*.35*driveThru.scale;
+      const c=Math.cos(driveThru.rotY||0),s=Math.sin(driveThru.rotY||0);
+      expect(habitat.inVehicleApron(driveThru.pos[0]+x*c+z*s,driveThru.pos[2]-x*s+z*c)).toBe(true);
+    }
+    for(const paved of map.objects.filter(o=>!o.deleted&&o.assetType==="house:parkingSmall"))
+      expect(habitat.inVehicleApron(paved.pos[0],paved.pos[2])).toBe(true);
+    expect(habitat.sites.every(site=>!habitat.inVehicleApron(site.x,site.z)&&
+      (!site.pair||!habitat.inVehicleApron(site.pair.x,site.pair.z)))).toBe(true);
     const stagedShops=habitat.sites.filter(s=>s.retailTheme&&s.pair);
     expect(stagedShops.some(s=>s.retailTheme===expectedShops[id])).toBe(true);
     for(const s of stagedShops){
@@ -126,6 +137,32 @@ test("habitats follow actual props, refuse unsafe paths and honor painted no-pop
   map.objects[0].deleted=true;
   expect(createAmbientHabitats(config).sites).toHaveLength(0);
   expect(createAmbientHabitats({map:{...map,regionId:"a-quiet-new-island"}})).toBeNull();
+});
+
+test("rotated full drive-through aprons forbid lingering but allow ordinary pedestrian passage",()=>{
+  const object={id:"drive-through",assetType:"house:gatorGals",category:"building",pos:[4,0,6],rotY:1.1,scale:.81};
+  const map={regionId:"vice-key-1",terrain:{authoredOnly:true,polygon:[[-40,-40],[40,-40],[40,40],[-40,40]]},
+    roads:{paths:[]},objects:[object]};
+  const c=Math.cos(object.rotY),s=Math.sin(object.rotY);
+  const point=(x,z)=>({x:object.pos[0]+(x*c+z*s)*object.scale,z:object.pos[2]+(-x*s+z*c)*object.scale});
+  const lane=point(GATOR_GALS.lane.x,6), bay=point(3.3,5.7), walk=point(.2,GATOR_GALS.lotD*.5+1);
+  const staged=createAmbientHabitats({map});
+  for(const p of [lane,bay]){
+    expect(staged.inVehicleApron(p.x,p.z)).toBe(true);
+    expect(staged.canWalk(p.x,p.z,{seat:true})).toBe(false);
+    expect(staged.canWalk(p.x,p.z)).toBe(true);
+  }
+  expect(staged.canWalk(walk.x,walk.z,{seat:true})).toBe(true);
+  const express={...map,objects:[{...object,assetType:"house:gatorGalsExpress"}]};
+  expect(createAmbientHabitats({map:express}).canWalk(bay.x,bay.z,{seat:true})).toBe(true);
+  const removed={...map,objects:[{...object,deleted:true}]};
+  expect(createAmbientHabitats({map:removed}).canWalk(lane.x,lane.z,{seat:true})).toBe(true);
+  const parking={...map,objects:[{...object,category:"flat",assetType:"house:parkingSmall"}]};
+  const painted=createAmbientHabitats({map:parking});
+  const center=point(0,0);
+  expect(painted.canWalk(center.x,center.z)).toBe(true);
+  expect(painted.canWalk(center.x,center.z,{seat:true})).toBe(false);
+  expect(painted.canWalk(walk.x,walk.z,{seat:true})).toBe(true);
 });
 
 test("existing actors walk to a reservation, pose through the real wire, and return to their saved walking state",()=>{

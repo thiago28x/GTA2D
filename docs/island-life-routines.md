@@ -112,6 +112,11 @@ Direct conversations and gameplay prompts suppress scenery lines, rather
 than replaying them when the player closes the conversation. The scene
 planner avoids authored mission positions and reserved story building
 aprons. Normal foot traffic remains unchanged in those areas.
+Actual browser review caught an optional pair lingering on unconfigured
+parking paint at Gator Gal's. The full drive-through and standalone parking
+prefabs now supply their exact asphalt dimensions to the linger checks,
+including rotated/scaled placements. This does not create a new wall or
+prohibit pedestrian crossings; it only keeps routine stops off car aisles.
 
 ## Reproducible coverage and CPU spot checks
 
