@@ -1863,7 +1863,8 @@ const namedNpcBodies = namedNpcs()
 const namedNpcTags = new Map();
 let lastIntroAck = -Infinity;
 const wakeIntro = wakeLayout ? createWakeIntro({
-  renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, playerGroup: player.group, profileId: authUser?.id,
+  renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, playerGroup: player.group,
+  getPlayerLook: () => player.npcConfig, profileId: authUser?.id,
   replayable: inMissionStudio,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
   impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
