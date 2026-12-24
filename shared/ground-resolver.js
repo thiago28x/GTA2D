@@ -29,6 +29,7 @@ import { LEGAL_CATCH, legalCatchBodyParts } from "./legal-catch.js";
 import { KNOT_YOUR_YACHT, knotYourYachtBodyParts } from "./knot-your-yacht.js";
 import { WHISPER_QUIET_AIRBOATS, whisperQuietAirboatsBodyParts } from "./whisper-quiet-airboats.js";
 import { WRONG_TRAILER_RAMP } from "./wrong-trailer-ramp.js";
+import { isTrailerParkingTarget,trailerParkingWorld } from "./trailer-parking.js";
 import { WALK_IT_OFF } from "./walk-it-off.js";
 import { DEFINITELY_YOURS } from "./definitely-yours.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
@@ -903,7 +904,7 @@ function computeSignature(map, extraSites, overrides, options, geometryObjects) 
     o.pad?.mode, o.pad?.restoreMode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
     // Shop proportion mutations alter actual lot/blocker dimensions, and
     // generated cars must not reuse the authored bridge exception.
-    o.shopMassing?.width, o.shopMassing?.roof, o.roadGen,
+    o.shopMassing?.width, o.shopMassing?.roof, o.roadGen,o.trailerParking,
     o.halfW, o.halfD, o.offsetZ, o.kind,
     Number.isFinite(o.halfW) && Number.isFinite(o.halfD) ? o.color : null,
   ];
@@ -1428,7 +1429,13 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
       const frontZ = owner.halfD + 0.05;
       const sideX = owner.halfW + 0.05;
       const garage = owner.fp.garageDrive;
-      if (garage) {
+      const trailer=isTrailerParkingTarget(owner.entry);
+      const trailerBay=trailer?trailerParkingWorld(owner.entry):null;
+      if(trailer){
+        if(!trailerBay)continue;
+        const {x,z,heading,length}=trailerBay, s=Math.sin(heading),c=Math.cos(heading);
+        for(const d of [length/2-.25,-length/2+.25,0])portCandidates.push([x+d*s,z+d*c]);
+      } else if (garage) {
         // Join the actual garage apron to the nearest permissible road. If the
         // lot is tight, start from the middle of the same apron, never the front door.
         for (const t of [.96,.68,.30,0,-.40]) {
@@ -1459,7 +1466,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
         });
         continue;
       }
-      const material = override?.material || "concrete";
+      const material = override?.material || (trailer?"gravel":"concrete");
       const patch = {
         id: `driveway:${owner.id}`,
         objectId: owner.id,

@@ -18341,6 +18341,7 @@
     },
     {
       "id": "vk-lot-3",
+      "trailerParking": {"x":-10.15,"z":1.9,"heading":1.5707963267948966},
       "source": "added",
       "name": "Travis's Trailer",
       "category": "building",
@@ -18389,6 +18390,7 @@
     },
     {
       "id": "vk-lot-9",
+      "trailerParking": {"x":-1.7,"z":-6.55,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -18461,6 +18463,7 @@
     },
     {
       "id": "vk-lot-13",
+      "trailerParking": {"x":-2.2,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -18485,6 +18488,7 @@
     },
     {
       "id": "vk-lot-15",
+      "trailerParking": {"x":-2.2,"z":5.5,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -18912,6 +18916,7 @@
     },
     {
       "id": "vk-lot-69",
+      "trailerParking": {"x":-2.2,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -18984,6 +18989,7 @@
     },
     {
       "id": "vk-lot-76",
+      "trailerParking": {"x":-3.8,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19035,6 +19041,7 @@
     },
     {
       "id": "vk-lot-78",
+      "trailerParking": {"x":-2.2,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19059,6 +19066,7 @@
     },
     {
       "id": "vk-lot-79",
+      "trailerParking": false,
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19402,6 +19410,7 @@
     },
     {
       "id": "vk-lot-116",
+      "trailerParking": {"x":12.6,"z":3.85,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19798,6 +19807,7 @@
     },
     {
       "id": "vk-lot-192",
+      "trailerParking": false,
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -32711,6 +32721,7 @@
     },
     {
       "id": "added-42-house-trailer-single-wide",
+      "trailerParking": {"x":6.2,"z":1.9,"heading":1.5707963267948966},
       "source": "added",
       "name": "Single-Wide",
       "category": "building",

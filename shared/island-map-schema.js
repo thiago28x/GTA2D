@@ -1,3 +1,4 @@
+import { validTrailerParking } from "./trailer-parking.js";
 import { requestRegionMap } from "./region-map-request.js";
 import { validTreeFruit } from "./fruit-tree-config.js";
 import { mapAssetCategory } from "./map-asset-catalog.js";
@@ -479,6 +480,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
       if (typeof entry.parentId === "string" && entry.parentId.trim()) {
         normalized.parentId = entry.parentId.trim().slice(0, 160);
       }
+      if (entry.trailerParking!=null && validTrailerParking(entry)) normalized.trailerParking=entry.trailerParking===false?false:{...entry.trailerParking};
       if (entry.propertyPricing && validPropertyPricing(base.regionId,entry.id,entry.propertyPricing)) {
         normalized.propertyPricing = {cashPrice:entry.propertyPricing.cashPrice, heatPrice:entry.propertyPricing.heatPrice};
       }
@@ -734,6 +736,7 @@ export function validateIslandMap(raw, expectedRegionId = null) {
       if ([object.rotY, object.scale].some(value => value !== undefined && !Number.isFinite(value))) {
         errors.push(`Object '${id}' rotation and scale must be finite numbers.`);
       }
+      if (!validTrailerParking(object)) errors.push("Invalid trailer parking override for "+id+".");
       if (!validPropertyPricing(regionId,object?.id,object?.propertyPricing)) {
         errors.push("Invalid residential deed pricing for " + object?.id + ".");
       }

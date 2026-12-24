@@ -2,7 +2,7 @@
 // Keep retired IDs reserved; migrating a deed requires an explicit save migration.
 import { FLORIDA_HOME_LAYOUTS, suburbanDrive, suburbanGarageBays } from "./florida-suburban.js";
 
-import { GULFSTREAM_PARKING, homeStorageKind } from "./trailer-parking.js";
+import { trailerParkingLocal, homeStorageKind } from "./trailer-parking.js";
 import { hasOpenableGarageDoor } from "./home-listings.js";
 import { deriveDoors } from "./interiors.js";
 
@@ -24,8 +24,9 @@ const layouts = {palm_bend_garage_house:"palmBend", coral_split_level:"coral", b
   kingfisher_split:"kingfisherSplit",buttonwood_bend:"buttonwoodBend"};
 
 // Mirrors the built driveway at the front of each recipe, including splayed garages.
-function driveway(model) {
-  if (model === "trailer_gulfstream") { const p=GULFSTREAM_PARKING; return {capacity:1,doorOffset:[p.x,p.accessZ],spawnOffset:[p.x,p.z],spawnHeadingOffset:0}; }
+function driveway(model, entry) {
+  if (model === "trailer_gulfstream") { const p=trailerParkingLocal(entry); if(!p)return null;
+    return {capacity:1,doorOffset:[p.x,p.z],spawnOffset:[p.x,p.z],spawnHeadingOffset:p.heading}; }
   const layout = FLORIDA_HOME_LAYOUTS[layouts[model]];
   const drive = suburbanDrive(layout), g = layout.parts.find(p=>p.role==="garage");
   const along = d => [drive.x + Math.sin(drive.heading)*d, drive.z + Math.cos(drive.heading)*d];
@@ -63,7 +64,9 @@ export function propertyForPlacement(entry,regionId) {
       !Number.isFinite(entry.rotY??0) || !Number.isFinite(entry.scale??1) || (entry.scale??1)<=0 ||
       entry.interior?.enabled===false || (entry.interior?.type && entry.interior.type!==modelId)) return null;
   const {id:placementId}=entry, id=regionId+":"+placementId, garageId=placementId;
-  const {capacity,...geometry}=driveway(modelId);
+  const parking=driveway(modelId,entry);
+  if(!parking)return null;
+  const {capacity,...geometry}=parking;
   const [door]=deriveDoors([{id:placementId,presetKey:modelId,rotY:entry.rotY,scale:entry.scale,x:entry.pos[0],z:entry.pos[2],interior:entry.interior}]);
   if (!door || door.type!==modelId) return null;
   const name=defaultName, cashPrice=entry.propertyPricing?.cashPrice??defaultCash, heatPrice=entry.propertyPricing?.heatPrice??defaultHeat;

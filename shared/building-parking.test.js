@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import rawMap from "../data/island-maps/vice-key-1.json" with { type: "json" };
 import { normalizeIslandMap } from "./island-map-schema.js";
 import { listProperties } from "./property-catalog.js";
-import { GULFSTREAM_PARKING } from "./trailer-parking.js";
+import { TRAILER_BAY_WIDTH, TRAILER_BAY_LENGTH } from "./trailer-parking.js";
 import {
   DEFAULT_CAR_PARKING_SIZE,
   isCarParkingObjective,
@@ -20,7 +20,7 @@ const map = normalizeIslandMap(rawMap, "vice-key-1");
 const properties = listProperties(map);
 
 describe("standardized building parking spot resolution", () => {
-  test("resolves Gulfstream starter trailers to their exact GULFSTREAM_PARKING box", () => {
+  test("resolves Gulfstream starter trailers to their exact full-size parking box", () => {
     const prop = properties.find((p) => p.placementId === "vk-lot-78");
     const entry = map.objects.find((o) => o.id === "vk-lot-78");
     const box = resolveBuildingParkingSpot(entry, { map, property: prop });
@@ -28,8 +28,8 @@ describe("standardized building parking spot resolution", () => {
     expect(box.source).toBe("trailer-pad");
     expect(box.x).toBeCloseTo(prop.garagePoint.spawnX, 3);
     expect(box.z).toBeCloseTo(prop.garagePoint.spawnZ, 3);
-    expect(box.width).toBeCloseTo(GULFSTREAM_PARKING.width * entry.scale, 1);
-    expect(box.length).toBeCloseTo(GULFSTREAM_PARKING.depth * entry.scale, 1);
+    expect(box.width).toBeCloseTo(TRAILER_BAY_WIDTH, 1);
+    expect(box.length).toBeCloseTo(TRAILER_BAY_LENGTH, 1);
     expect(box.heading).toBeCloseTo(prop.garagePoint.spawnHeading, 4);
   });
 

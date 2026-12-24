@@ -53,6 +53,7 @@ import {
 } from "../shared/island-layout.js";
 import { getRoadLayout, registerStaticRoadLayout } from "../shared/road-furniture.js";
 import { createAssetObject } from "./editor-assets.js";
+import { addPlacedTrailerParking } from "./trailer-parking-view.js";
 import { batchMarshWaterPlants } from "./marsh-water-plants.js";
 import {
   createPalmTree,
@@ -723,6 +724,7 @@ export function populateIslandWorld(
         obj.rotation.y = rotY;
         const recipeScale = entry.assetType?.startsWith("house:") ? (obj.userData?.modelScale ?? 1) : 1;
         obj.scale.setScalar(scale * recipeScale);
+        addPlacedTrailerParking(obj,entry);
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
         if (def.surface === "water") {

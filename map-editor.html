@@ -632,6 +632,18 @@
         </div>
       </div>
     </details>
+    <details id="trailerBayControls" class="editor-fold" data-tone="roads" hidden>
+      <summary>Trailer parking</summary>
+      <div class="inspector-options">
+        <label><input id="trailerBayEnabled" type="checkbox"> Full-size gravel bay</label>
+        <div class="fields">
+          <label>Local X<input id="trailerBayX" type="number" min="-30" max="30" step=".1"></label>
+          <label>Local Z<input id="trailerBayZ" type="number" min="-30" max="30" step=".1"></label>
+          <label>Angle (degrees)<input id="trailerBayHeading" type="number" min="-360" max="360" step="5"></label>
+        </div>
+        <p class="hint" id="trailerBayStatus">Use 90° to park parallel to the trailer.</p>
+      </div>
+    </details>
     <details id="propertyDeedControls" class="editor-fold" data-tone="objects" hidden>
       <summary data-icon="house">Vice Homes · property deed</summary>
       <div class="inspector-options" style="padding:8px">
@@ -1071,6 +1083,8 @@ import {
   releaseProceduralHouseEditorResources,
 } from "./buildings3d/generator.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
+import { addPlacedTrailerParking } from "./game3d/trailer-parking-view.js";
+import { isTrailerParkingTarget, trailerParkingLocal, validTrailerParking } from "./shared/trailer-parking.js";
 import { createEditorFruitInspector } from "./game3d/editor-fruit-tree.js";
 import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
@@ -1670,7 +1684,7 @@ function claimObjectId(savedId, prefix, suffix) {
   return id;
 }
 
-function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null, shopMassing) {
+function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null, savedId = null, shopMassing, trailerParking) {
   const property = npcPropertyForAssetType(assetType);
   if (property && !savedId && (roadGen || activeMapId !== property.regionId || records.has(property.id))) {
     setStatus("NPC property: authored once on its home island.");
@@ -1679,8 +1693,9 @@ function addAssetObject(assetType, seed, transform, nameOverride, roadGen = null
   const created = createAssetObject(assetType, seed ?? 1, undefined, undefined, undefined, undefined,
     { regionId: activeMapId, stableId: savedId ?? property?.id ?? nextObjectId("added", addedAssetSuffix(assetType)).id, shopMassing, trackEditorResources: true });
   if (!created) return null;
+  addPlacedTrailerParking(created.obj,{assetType,scale:transform?.scale??1,trailerParking});
   const rec = insertAssetObject(created, seed, transform, nameOverride, roadGen, savedId ?? property?.id);
-  if (rec) rec.shopMassing = shopMassing;
+  if (rec) {rec.shopMassing = shopMassing;rec.trailerParking=trailerParking;}
   return rec;
 }
 
@@ -1836,6 +1851,7 @@ function serializeState() {
         id: rec.id, source: rec.source, name: rec.name, category: rec.category,
         assetType: rec.assetType, seed: rec.seed, cloneFrom: rec.cloneFrom,
         ...(rec.fruit !== undefined ? { fruit: rec.fruit } : {}),
+        ...(rec.trailerParking!==undefined?{trailerParking:rec.trailerParking}:{}),
         ...(rec.shopMassing ? { shopMassing: rec.shopMassing } : {}),
         deleted: false, ...(rec.roadGen ? { roadGen: rec.roadGen } : {}),
         ...(rec.parentId ? { parentId: rec.parentId } : {}),
@@ -1973,7 +1989,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
       rec.obj.rotation.y = t.rotY;
       rec.obj.scale.setScalar(t.scale * getObjectModelScale(rec.obj));
     } else if (entry.source === "added") {
-      rec = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id, entry.shopMassing);
+      rec = addAssetObject(entry.assetType, entry.seed, t, entry.name, entry.roadGen || null, entry.id, entry.shopMassing,entry.trailerParking);
     } else if (entry.source === "clone") {
       rec = addCloneObject(entry.cloneFrom, t, entry.name, entry.category, entry.id);
     }
@@ -1983,13 +1999,14 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
       records.linkParent(rec, entry.parentId);
     }
     const massingChanged = rec.shopMassing?.width !== entry.shopMassing?.width || rec.shopMassing?.roof !== entry.shopMassing?.roof;
-    if (massingChanged || entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
+    if (JSON.stringify(rec.trailerParking)!==JSON.stringify(entry.trailerParking) || massingChanged || entry.buildingProps || entry.propOffsets || entry.randomBuildingSeed || entry.shopSignText || entry.accent !== undefined ||
         rec.buildingProps || rec.propOffsets || rec.randomBuildingSeed || rec.shopSignText || rec.accent !== undefined) {
       replaceBuilding(rec, entry);
     }
     rec.pad = entry.pad;
     rec.fruit = entry.fruit;
     rec.foundation = entry.foundation === "flatten" ? "flatten" : "raise";
+    rec.trailerParking=entry.trailerParking;
     rec.propertyPricing = entry.propertyPricing ? { ...entry.propertyPricing } : null;
     rec.interior = entry.interior ? { ...entry.interior } : null;
     rec.garage = entry.garage?.enabled ? { ...entry.garage } : null;
@@ -3214,6 +3231,7 @@ function replaceBuilding(rec, settings) {
   const previous = rec.obj;
   const transform = snapshotMapTransform(previous);
   const { group, dispose } = buildProceduralHouse(recipe);
+  addPlacedTrailerParking(group,{assetType:settings.assetType??rec.assetType,scale:transform.scale,trailerParking:settings.trailerParking});
   buildingDisposers.set(group, dispose);
   group.position.fromArray(transform.pos);
   group.rotation.y = transform.rotY;
@@ -3231,6 +3249,7 @@ function replaceBuilding(rec, settings) {
   if (previous !== defaultObjects.get(rec.id)) disposeRecordBatch(previous);
   editableRoot.add(group);
   rec.obj = group;
+  rec.trailerParking=settings.trailerParking;
   rec.buildingProps = settings.buildingProps;
   rec.propOffsets = settings.propOffsets;
   rec.shopSignText = settings.shopSignText;
@@ -3265,7 +3284,32 @@ function interiorAnchorForRecord(rec) {
   });
 }
 
+function refreshTrailerBayUI(rec){
+  $("trailerBayControls").hidden=!isTrailerParkingTarget(rec);
+  if(!isTrailerParkingTarget(rec))return;
+  const pose=trailerParkingLocal({...rec,...snapshotMapTransform(rec.obj),trailerParking:rec.trailerParking===false?undefined:rec.trailerParking});
+  const enabled=rec.trailerParking!==false;
+  $("trailerBayEnabled").checked=enabled;
+  $("trailerBayEnabled").disabled=isPropertyPlacement(activeMapId,rec.id);
+  $("trailerBayX").value=pose.x.toFixed(2);
+  $("trailerBayZ").value=pose.z.toFixed(2);
+  $("trailerBayHeading").value=(pose.heading*180/Math.PI).toFixed(1);
+}
+function editTrailerBay(){
+  const rec=selectedInteriorBuilding();
+  if(window.__GAME_CONFIG__?.readOnlyMap===true || !isTrailerParkingTarget(rec))return;
+  const trailerParking=$("trailerBayEnabled").checked?{
+    x:$("trailerBayX").valueAsNumber,z:$("trailerBayZ").valueAsNumber,heading:$("trailerBayHeading").valueAsNumber*Math.PI/180
+  }:false;
+  if(!validTrailerParking({...rec,trailerParking}))return;
+  replaceBuilding(rec,{...rec,trailerParking});
+  pushHistory({refreshGround:false});
+  selectRecord(rec);
+  setStatus("Trailer parking updated. Save the map to apply.");
+}
+for(const id of ["trailerBayEnabled","trailerBayX","trailerBayZ","trailerBayHeading"])$(id).onchange=editTrailerBay;
 function refreshPropertyDeedUI(rec) {
+  refreshTrailerBayUI(rec);
   const reserved = isPropertyPlacement(activeMapId,rec?.id);
   $("propertyDeedControls").hidden = !reserved;
   if (!reserved) return;

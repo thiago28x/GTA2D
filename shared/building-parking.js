@@ -1,6 +1,6 @@
 import { FLORIDA_HOME_LAYOUTS, suburbanDrive, suburbanGarageBays } from "./florida-suburban.js";
 import { luxuryEstateSpec, luxuryGarageParts } from "./luxury-estates.js";
-import { GULFSTREAM_PARKING } from "./trailer-parking.js";
+import { isTrailerParkingTarget, trailerParkingWorld } from "./trailer-parking.js";
 import {
   getEffectiveParkingSpots,
   getPresetRecipeForAssetType,
@@ -126,12 +126,8 @@ export function resolveBuildingParkingSpot(entry, {
   const scale = validScale(entry);
   const modelId = property?.modelId ?? modelIdForEntry(entry);
 
-  // 1a. Gulfstream starter trailer outdoor pad
-  if (modelId === "trailer_gulfstream") {
-    const p = GULFSTREAM_PARKING;
-    const pose = localOffsetToWorldSpot(entry, { offset: [p.x, p.z], headingOffset: 0 });
-    return makeBox(pose.x, pose.z, p.width * scale, p.depth * scale, pose.heading, "trailer-pad");
-  }
+  // 1a. A trailer's actual full-size, per-placement gravel parking pad.
+  if (isTrailerParkingTarget(entry)) return trailerParkingWorld(entry);
 
   // 1b. Florida suburban garage homes (mirrors suburbanDrive)
   const suburbanKey = modelId && SUBURBAN_LAYOUT_BY_MODEL[modelId];
