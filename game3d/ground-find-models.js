@@ -21,7 +21,9 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
   const c=materials;
   const glints = createPickupGlints();
   function create(id, source){
-    const item=COLLECTING_ITEMS[id], model=item.model;
+    const item=Object.hasOwn(COLLECTING_ITEMS,id) ? COLLECTING_ITEMS[id] : null;
+    if (!item?.model || item.retired || item.previewOnly) return null;
+    const model=item.model;
     const mesh=new THREE.Group();
     const {main,legs:shade,accent,belly}=palette(id);
     const add=(geo,material,pos,scale)=>part(mesh,geo,material,pos,scale);

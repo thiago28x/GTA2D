@@ -14,7 +14,7 @@ export const RARE_COLLECTION_ROTATION_MS = 6 * 60 * 60 * 1000;
 export const BEACH_PROTECTION_RADIUS = 30;
 
 function idsFor(habitat, filter=()=>true) {
-  const items=Object.entries(COLLECTING_ITEMS).filter(([,item])=>item.worldSpawn===habitat && item.spawn?.enabled && !item.previewOnly && !item.spawn.window && filter(item));
+  const items=Object.entries(COLLECTING_ITEMS).filter(([,item])=>item.worldSpawn===habitat && item.spawn?.enabled && !item.previewOnly && !item.retired && !item.spawn.window && filter(item));
   const ids=[];
   // Interleave weights, keeping the smaller common/rare assortment varied
   // even when a room has a sparse habitat. Seasonal policies remain lab-only.
@@ -157,8 +157,10 @@ function createRotatingFinds(slots, habitat, limit, random, nowUtc=Date.now) {
       if (!safe.length) continue; // Player lingering? Retry, don't force it.
       const path = safe[Math.min(safe.length - 1, Math.floor(random() * safe.length))];
       const point = path[0];
+      const itemId = chosen.get(slot);
+      if (!Object.hasOwn(COLLECTING_ITEMS,itemId)) continue;
       const drop = { id: (habitat==="beach"?"beach:":"wildfind:") + crypto.randomUUID(), slot, wave,
-        itemId: chosen.get(slot),
+        itemId,
         x: point.x, z: point.z, heading: random() * Math.PI * 2,
         rewardFlag:path.rewardFlag, path, speed: .68 + random() * .28, idle: .8 + random() * 1.4, phase: random() * 8 };
       stock.set(drop.id, drop);
@@ -176,7 +178,8 @@ function createRotatingFinds(slots, habitat, limit, random, nowUtc=Date.now) {
     advance, snapshot, due,
     reserve(id, player, now) {
       const drop = stock.get(id);
-      if (!drop || COLLECTING_ITEMS[drop.itemId]?.observationOnly || drop.pending || !Number.isFinite(player.x) || !Number.isFinite(player.z)) return null;
+      const item = drop && COLLECTING_ITEMS[drop.itemId];
+      if (!drop || !item || item.observationOnly || item.retired || item.previewOnly || drop.pending || !Number.isFinite(player.x) || !Number.isFinite(player.z)) return null;
       const position = worldFindMotion(drop, now);
       if (Math.hypot(player.x - position.x, player.z - position.z) > COLLECTING_PICKUP_RADIUS + 0.35) return null;
       drop.pending = true;

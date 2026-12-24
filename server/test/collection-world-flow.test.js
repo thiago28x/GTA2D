@@ -4,7 +4,7 @@ import {normalizeIslandMap} from "../../shared/island-map-schema.js";
 import {buildIslandStaticLayout} from "../../shared/island-layout.js";
 import {COLLECTION_VENUES} from "../../shared/collection-venues.js";
 import {interiorRoom} from "../../shared/interiors.js";
-import {getCollectionSinkOffer} from "../../shared/collecting-items.js";
+import {COLLECTING_ITEMS,getCollectionSinkOffer} from "../../shared/collecting-items.js";
 import {createStore} from "../db/store.js";
 const map=normalizeIslandMap(await Bun.file(new URL('../../data/island-maps/vice-key-1.json',import.meta.url)).json(),"vice-key-1");
 const layout=buildIslandStaticLayout({map});
@@ -20,6 +20,18 @@ test("Map 1 collection transactions originate at actual recipients and storage f
   try{
     expect(welcomePayload.collectionCollectors.length).toBeGreaterThan(0);
     expect(welcomePayload.collectionWildlife.birds.length).toBeGreaterThan(15);
+    // Use the real online welcome payload and actual pickup/recipient path.
+    expect(welcomePayload.beachFinds.every(d=>Object.hasOwn(COLLECTING_ITEMS,d.itemId))).toBe(true);
+    const crab=welcomePayload.beachFinds.find(d=>d.itemId.startsWith("crab-"));
+    expect(crab).toBeDefined();
+    const {worldFindMotion}=await import("../../shared/world-find-motion.js");
+    const {handleCollectingClaim}=await import("../../shared/room-collecting-pickups.js");
+    Object.assign(player,worldFindMotion(crab,room.combat.time));
+    expect((await handleCollectingClaim(room,player,crab.id)).ok).toBe(true);
+    expect((await handleCollectingClaim(room,player,crab.id)).ok).toBe(false);
+    enter('fishMarket');near('fishMarket');
+    const crabSale=await action({op:'deliver',sinkId:'fishMarket',itemId:crab.itemId,qty:1,action:'sale'});
+    expect(crabSale.ok).toBe(true);expect(crabSale.receipt.xp).toBe(0);leave();
     await give('doubloon');await give('conch-blue');
     expect((await action({op:'deliver',sinkId:'museum',itemId:'doubloon',qty:1,action:'donation'})).ok).toBe(false);
     const collector=room.collectionCollectors[0];Object.assign(player,{x:collector.x,z:collector.z});
