@@ -1562,13 +1562,14 @@ const companionUi = createCompanionUi({
   },
   showLine(msg,text){
     if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
+    if(msg.cue?.startsWith("home_") && msg.visitId!==interiorState?.visitId)return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
     if(msg.emote?.pair==="high_five" && player.weaponMesh?.group.visible)text=companionText("high_five_hands_free");
     const voice=companionVoiceCue(msg.cue);
     const boardingVisible=msg.stage==="boarding" && !interiorState;
     if(boardingVisible || (!player.isInVehicle && (actor || !interiorState))){
-      const primary=["party_chat","warm","neutral","awkward"].includes(msg.cue) || msg.cue?.startsWith("discover_");
+      const primary=["party_chat","warm","neutral","awkward"].includes(msg.cue) || msg.cue?.startsWith("discover_") || msg.cue?.startsWith("home_request_");
       if(primary)docksidePhone.closeForDialogue();
       worldSpeech.companion({id:msg.messageId,npcId:msg.npcId,actorId:actor?.id,visitId:msg.visitId,
         name:msg.name,presetId:msg.presetId,text,voice},{primary});

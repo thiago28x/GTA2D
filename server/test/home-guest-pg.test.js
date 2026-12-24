@@ -124,6 +124,13 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     expect(b.inbox.some(msg=>guestMsg(msg,actorA))).toBe(false);
     expect(c.inbox.some(msg=>guestMsg(msg,actorA)||guestMsg(msg,actorB))).toBe(false);
     expect(server.room.npcs.stateFor(a.p,kandy)).toEqual(relationship);
+    const aState=await until(()=>a.inbox.findLast(m=>m.event==="companion" && m.stage==="home_guest" && m.actor?.id===actorA.id),"home guest ready for request");
+    expect(aState.party[0].actions.find(action=>action.id==="party_home")?.choices).toContain("cook");
+    const waitForRequest=a.since();
+    a.send({type:C2S.NPC_ACTION,action:"companion",sub:"party_home",value:"cook",npcId:actorA.id,
+      sessionId:aState.id,visitId:sa.visitId});
+    expect((await waitForRequest(m=>m.event==="companion" && m.cue==="home_request_cook","actual cook request")).problem).toBe(null);
+    expect(server.room.npcs.stateFor(a.p,kandy)).toEqual(relationship);
     const publicClaim=server.room.police.people.npcs.some(n=>n.id===actorA.id || n.id===actorB.id || n.companionClaim===actorA.id.slice(5) || n.companionClaim===actorB.id.slice(5));
     expect(publicClaim).toBe(false);
     const aVisit=a.p.interior,bVisit=b.p.interior;
@@ -150,6 +157,19 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     expect(take).toMatchObject({ok:true,bag:[{itemId:"mango",quantity:2}],stored:[]});
     expect(await server.store.getInventory(reopened.p.id)).toEqual([{itemId:"mango",quantity:2}]);
     expect(server.room.npcs.stateFor(reopened.p,kandy)).toEqual(relationship);
+    const id=reopened.p.id;
+    await server.store.applyEconomyTx({playerId:id,idempotencyKey:"guava-seed",itemId:"guava",deltaQty:2,reason:"test_grant"});
+    const move=(txId,op="put",itemId="guava")=>server.store.transactHomeFridge({playerId:id,propertyId:prop.id,op,itemId,txId});
+    const concurrent=await Promise.all([move("fridge-race-key"),move("fridge-race-key"),move("fridge-race-2"),move("fridge-race-3")]);
+    expect(concurrent.filter(r=>r.ok&&!r.idempotentReplay)).toHaveLength(2);
+    expect(concurrent.filter(r=>r.ok&&r.idempotentReplay)).toHaveLength(1);
+    expect(concurrent.filter(r=>r.code==="FRIDGE_MISSING_ITEM")).toHaveLength(1);
+    await server.store.applyEconomyTx({playerId:id,idempotencyKey:"conch-seed",itemId:"conch-blue",deltaQty:88,reason:"test_grant"});
+    expect((await move("fridge-bag-full","take")).code).toBe("BAG_FULL");
+    expect((await move("fridge-bag-check","list",null)).stored).toEqual([{itemId:"guava",quantity:2}]);
+    const entries=await server.store.sql`SELECT SUM(delta_qty) AS total FROM economy_ledger
+      WHERE player_id=${id} AND reason='home_fridge_put' AND item_id='guava'`;
+    expect(Number(entries[0].total)).toBe(-2);
   }finally{
     for(const client of clients)client.ws.close();
     if(server)await server.stop();

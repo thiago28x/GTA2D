@@ -41,6 +41,48 @@ export const HOME_DIALOGUE = Object.freeze({
     ["I came to hang out, not alphabetize your wrenches. And yet.","Vim pra ficar de boa, não organizar suas chaves por ordem alfabética. E olha só.","Vine a pasar el rato, no a ordenar tus llaves alfabéticamente. Y aquí estoy.","Sono venuta per stare con te, non per mettere in ordine alfabetico le chiavi inglesi. Eppure."],
     ["You’ve got a proper workbench. I respect that.","Você tem uma bancada de verdade. Respeito.","Tienes un banco de trabajo de verdad. Mis respetos.","Hai un vero banco da lavoro. Rispetto."],
   ],
+  home_relax:[
+    ["Oh wow. This couch has a little me-shaped dent already.","Nossa. Esse sofá já tem um buraquinho do meu tamanho.","Anda. Este sofá ya tiene un huequito de mi tamaño.","Caspita. Questo divano ha già un incavo a forma di me."],
+    ["The couch squeaked. That's between me and the couch.","O sofá rangeu. Isso fica entre mim e o sofá.","El sofá crujió. Eso queda entre el sofá y yo.","Il divano ha scricchiolato. Resta tra me e lui."],
+    ["I think my shoulders finally got the memo.","Acho que meus ombros finalmente entenderam que é pra relaxar.","Creo que por fin les llegó el aviso a mis hombros.","Credo che finalmente le mie spalle abbiano capito."],
+  ],
+  home_water:[
+    ["Hey, leaf. Blink twice if they forget to water you.","Oi, folhinha. Pisca duas vezes se esquecem de te regar.","Hola, hojita. Parpadea dos veces si se olvidan de regarte.","Ehi, fogliolina. Batti due volte le palpebre se si scordano di annaffiarti."],
+    ["You and I are keeping this one alive. Secret pact.","Eu e você vamos manter essa viva. Pacto secreto.","Tú y yo vamos a mantener viva a esta. Pacto secreto.","Io e te la teniamo in vita. Patto segreto."],
+  ],
+  home_wipe:[
+    ["I didn't see that ring from your cup. Neither did you.","Não vi essa marca do seu copo. Você também não.","Yo no vi el cerco de tu vaso. Tú tampoco.","Non ho visto l’alone del tuo bicchiere. Neanche tu."],
+    ["I bet this was hiding a whole second table.","Aposto que tinha uma segunda mesa escondida aqui.","Seguro que aquí debajo había otra mesa entera.","Scommetto che qui sotto c’era un secondo tavolo intero."],
+  ],
+  home_request_relax:[
+    ["Okay. You, me, and a world-class amount of nothing.","Tá. Eu, você e uma dose monumental de coisa nenhuma.","Vale. Tú, yo y una cantidad monumental de nada.","Va bene. Io, te e una quantità monumentale di niente."],
+    ["A bit of quiet with you sounds nice.","Um pouquinho de sossego com você parece bom.","Un ratito tranquilo contigo suena bien.","Un po’ di pace con te non mi dispiace."],
+    ["But if the couch eats my keys, I'm making you negotiate.","Mas, se o sofá engolir minhas chaves, é você que negocia.","Pero si el sofá se traga mis llaves, tú negocias.","Ma se il divano si mangia le chiavi, tratti tu."],
+  ],
+  home_request_watch:[
+    ["Pick something with a scandal. No, bigger than that.","Escolhe algo com escândalo. Não, um maior.","Pon algo con escándalo. No, uno más grande.","Metti qualcosa con uno scandalo. No, uno più grosso."],
+    ["I'll try the good chair. You work the remote.","Vou experimentar a cadeira boa. Você cuida do controle.","Yo pruebo la silla buena. Tú encárgate del control.","Io provo la sedia buona. Tu pensa al telecomando."],
+    ["Local news first. I like playing 'did we pass that today?'","Notícia local primeiro. Adoro brincar de ‘a gente passou ali hoje?’","Noticias locales primero. Me gusta jugar a «¿pasamos por ahí hoy?».","Prima le notizie locali. Mi piace giocare a «oggi siamo passati lì?»."],
+  ],
+  home_request_cook:[
+    ["I'll improvise. If I name it first, you can't say it's wrong.","Vou improvisar. Se eu batizar primeiro, você não pode dizer que tá errado.","Voy a improvisar. Si le pongo nombre primero, no puedes decir que salió mal.","Improvviso. Se gli do prima un nome, non puoi dire che è sbagliato."],
+    ["Sure. Just promise not to supervise from six centimeters away.","Claro. Só promete não fiscalizar a seis centímetros de distância.","Claro. Solo promete no supervisar a seis centímetros de distancia.","Certo. Prometti solo di non sorvegliarmi da sei centimetri."],
+    ["Fine, but our alibi is that the pan started it.","Tá, mas nosso álibi é que a frigideira começou.","Vale, pero nuestra coartada es que empezó la sartén.","Ok, ma il nostro alibi è che ha cominciato la padella."],
+  ],
+  home_request_look:[
+    ["Show me the thing you're weirdly proud of.","Me mostra a coisa da qual você tem um orgulho meio estranho.","Enséñame de qué cosa tienes un orgullo un poco raro.","Fammi vedere la cosa di cui vai stranamente fiera."],
+    ["Okay, I want to know what's in this corner.","Tá, quero ver o que tem nesse cantinho.","Vale, quiero ver qué hay en este rinconcito.","Va bene, voglio vedere che cosa c’è in quest’angolino."],
+    ["I'll behave like a respectful museum visitor. For a minute.","Vou me comportar como numa visita a um museu. Por um minuto.","Me portaré como en un museo. Durante un minuto.","Mi comporterò come al museo. Per un minuto."],
+  ],
+  home_request_tidy:[
+    ["Only the little stuff. I'm a guest, not a whole cleaning crew.","Só as coisinhas. Sou visita, não equipe de limpeza.","Solo lo pequeño. Soy una invitada, no un equipo de limpieza.","Solo le cose piccole. Sono un’ospite, non un’impresa di pulizie."],
+    ["All right, but you get one of these spots, too.","Tá bom, mas você pega um desses cantinhos também.","Vale, pero tú te encargas de uno de estos rincones también.","D’accordo, ma uno di questi angoli tocca anche a te."],
+    ["Okay. Let's make it look like nothing ever happened here.","Tá. Vamos deixar com cara de que nunca aconteceu nada aqui.","Vale. Dejemos esto como si aquí nunca hubiera pasado nada.","Ok. Facciamo sembrare che qui non sia mai successo niente."],
+  ],
+  home_request_cancel:[
+    ["Let's leave that one for later. No rush.","Deixa isso pra depois. Sem pressa.","Dejemos eso para luego. Sin prisa.","Lasciamolo per dopo. Senza fretta."],
+    ["I'll wait till there's a bit more room.","Vou esperar abrir mais um espacinho.","Esperaré a que haya un poco más de espacio.","Aspetto che ci sia un po’ più di spazio."],
+  ],
   home_goodbye:[
     ["I should go. I had a really good time doing practically nothing.","Tenho que ir. Foi muito bom não fazer quase nada.","Me tengo que ir. Me la pasé genial sin hacer casi nada.","Devo andare. Mi sono divertita un sacco a non fare quasi niente."],
     ["I'll take the long way home. See you soon?","Vou pelo caminho mais longo. Até logo?","Voy a volver por el camino largo. ¿Nos vemos pronto?","Torno per la strada più lunga. Ci vediamo presto?"],
@@ -48,10 +90,10 @@ export const HOME_DIALOGUE = Object.freeze({
   ],
 });
 export const HOME_PERSONA_DIALOGUE = Object.freeze({
-  foodie:{home_cook:[["I can make dinner on one burner. Watch and learn.","Faço jantar com uma boca só. Olha e aprende.","Puedo hacer la cena con un quemador. Mira y aprende.","Faccio la cena con un solo fornello. Guarda e impara."]]},
+  foodie:{home_request_cook:[["Deal. I was already planning two options in my head.","Fechado. Eu já tava pensando em duas opções.","Trato. Ya se me habían ocurrido dos opciones.","Affare fatto. Avevo già in mente due idee."]],home_cook:[["I can make dinner on one burner. Watch and learn.","Faço jantar com uma boca só. Olha e aprende.","Puedo hacer la cena con un quemador. Mira y aprende.","Faccio la cena con un solo fornello. Guarda e impara."]]},
   carnival:{home_fridge:[["Ten seconds in here and I'm already raiding the fridge. Personal best.","Dez segundos aqui e já tô atacando a geladeira. Recorde pessoal.","Diez segundos aquí y ya estoy saqueando la nevera. Récord personal.","Dieci secondi qui e sto già saccheggiando il frigo. Record personale."]]},
   crateDigger:{home_watch:[["We could put an old music video on instead. I know a good one.","Podíamos botar um clipe antigo. Conheço um bom.","Podríamos poner un videoclip viejo. Conozco uno bueno.","Potremmo mettere un vecchio videoclip. Ne conosco uno bello."]]},
-  quiet:{home_read:[["This is nice. There should be more plans that come with a book.","Isso é bom. Devia ter mais programas que vêm com um livro.","Esto está bien. Debería haber más planes que incluyan un libro.","Che bello. Dovrebbero esserci più programmi con un libro."]]},
-  daydreamer:{home_arrive:[["I saw the lights on from the street. Made me smile.","Vi as luzes acesas da rua. Fiquei sorrindo.","Vi las luces encendidas desde la calle. Me sacaron una sonrisa.","Ho visto le luci accese dalla strada. Mi è venuto da sorridere."]]},
+  quiet:{home_request_relax:[["I don't need a big night. This is good.","Não preciso de uma noite daquelas. Assim tá bom.","No necesito una noche de locura. Esto está bien.","Non mi serve una serata folle. Mi piace così."]],home_read:[["This is nice. There should be more plans that come with a book.","Isso é bom. Devia ter mais programas que vêm com um livro.","Esto está bien. Debería haber más planes que incluyan un libro.","Che bello. Dovrebbero esserci più programmi con un libro."]]},
+  daydreamer:{home_request_look:[["Let's pick the best spot to spend a rainy afternoon.","Vamos achar o melhor canto pra passar uma tarde de chuva.","Busquemos el mejor rincón para una tarde de lluvia.","Cerchiamo l’angolo migliore per un pomeriggio di pioggia."]],home_arrive:[["I saw the lights on from the street. Made me smile.","Vi as luzes acesas da rua. Fiquei sorrindo.","Vi las luces encendidas desde la calle. Me sacaron una sonrisa.","Ho visto le luci accese dalla strada. Mi è venuto da sorridere."]]},
   competitor:{home_laundry:[["I bet I can fold that faster than you can unfold it.","Aposto que dobro isso mais rápido do que você desdobra.","Apuesto a que puedo doblar eso más rápido de lo que tú lo desdoblas.","Scommetto che lo piego più in fretta di quanto tu riesca a spiegarlo."]]},
 });

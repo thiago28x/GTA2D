@@ -1,3 +1,4 @@
+import {HOME_REQUESTS} from "./home-requests.js";
 import { interiorRoom } from "./interiors.js";
 import { makeDateWalk, sampleDateWalk } from "./date-venues.js";
 import {
@@ -10,6 +11,7 @@ const free = (visit,p,margin=.67) => gap(visit.position,p)>margin &&
   !visit.cast.some(a=>!a.companion && gap(a,p)<margin);
 const MAX_ROUTE = 11_000;
 const STEP_AWAY_MS=520;
+const REQUEST_COOLDOWN_MS=11_000;
 
 export function homeGuestAccess(visit,doorId,propertyId) {
   return Boolean(visit && visit.doorId===doorId && visit.propertyAccess==="owner" &&
@@ -20,7 +22,7 @@ export function createHomeGuest(visit,profile,now,random=Math.random,{present=fa
     persona:profile.personality,arriveAt:now+(present?0:HOME_VISIT_ARRIVAL_MS),
     leaveAt:now+HOME_VISIT_DURATION_MS,phase:present?"idle":"arriving",
     options:homeFurnitureSites(visit.type), state:createHomeRoutineState(now,random),
-    random,site:null,point:null,walk:null,blockedSince:null,lastTick:now};
+    random,site:null,point:null,walk:null,blockedSince:null,queued:null,lastRequestAt:-Infinity,lastTick:now};
 }
 function doorSpots(visit) {
   const {spawn}=interiorRoom(visit.type);
@@ -43,11 +45,12 @@ const weight = (random,list) => {
   let pick=random()*total;
   return list.findIndex(row=>(pick-=row.weight)<=0);
 };
-function pickRoutine(guest,visit,actor) {
+function pickRoutine(guest,visit,actor,request=null) {
   // Draw a few plausible destinations, not a route to every fixture.
   const list=guest.options.map(site=>({
-    site,weight:homeSiteWeight(guest.state,site,guest.persona,actor),
-  })).filter(row=>row.weight>0 && visit.homeStorageFixture!==row.site.fixtureId);
+    site,weight:request ? Math.max(.45,homeSiteWeight(guest.state,site,guest.persona,actor)) : homeSiteWeight(guest.state,site,guest.persona,actor),
+  })).filter(row=>row.weight>0 && visit.homeStorageFixture!==row.site.fixtureId &&
+    (!request || request.acts.includes(row.site.action.id)));
   for(let tries=0;tries<6 && list.length;tries++){
     const index=weight(guest.random,list);
     if(index<0)return null;
@@ -94,8 +97,40 @@ function stopUsing(guest,visit,actor,now,complete=true) {
   clearSite(guest,visit);
   return standing(actor,point);
 }
+function walkToFixture(guest,visit,actor,found,now) {
+  Object.assign(guest,found,{phase:"walking",walkAt:now,blockedSince:null});
+  visit.homeGuestFixture=found.site.fixtureId;
+  if(!found.walk.track.length)return useFixture(guest,actor,now);
+  return standing(actor,actor);
+}
+export function homeGuestRequest(guest,visit,actor,key,now){
+  if(!Object.hasOwn(HOME_REQUESTS,key) || !guest || !actor || guest.leaving ||
+     guest.visitId!==visit?.visitId || !homeGuestAccess(visit,guest.doorId,guest.propertyId))
+    return {problem:"home_request_unavailable"};
+  if(visit.busy || guest.phase==="yielding" || guest.queued || now-guest.lastRequestAt<REQUEST_COOLDOWN_MS)
+    return {problem:"home_request_wait"};
+  const request=HOME_REQUESTS[key];
+  const current=guest.site?.action.id;
+  if(current && request.acts.includes(current) && ["walking","using"].includes(guest.phase))
+    return {problem:"home_request_already"};
+  const from=guest.phase==="using" && actor.seat ? guest.point : actor;
+  if(!from || (actor.seat && !free(visit,from,.52)))return {problem:"home_request_make_room"};
+  const found=pickRoutine(guest,visit,from,request);
+  if(!found)return {problem:"home_request_make_room"};
+  guest.lastRequestAt=now;
+  let update;
+  if(guest.phase==="using" || guest.phase==="standing"){
+    update=guest.phase==="using"?stopUsing(guest,visit,actor,now,false):null;
+    guest.queued=found;
+  }else{
+    clearSite(guest,visit);
+    update=walkToFixture(guest,visit,actor,found,now);
+  }
+  guest.state.spokenAt=now;
+  return {changed:update?.kind==="actor",cue:request.cue};
+}
 export function homeGuestPause(guest,visit,actor,now) {
-  if(!guest || !actor || guest.leaving)return null;
+  if(!guest || !actor || guest.leaving || guest.queued)return null;
   if(guest.phase==="using"){
     // Seated talks answer in place; do not stand up halfway through a joke.
     if(actor.seat)return null;
@@ -112,8 +147,54 @@ export function homeGuestPause(guest,visit,actor,now) {
 export function homeGuestLeave(guest,now) {
   if(!guest.leaving){
     guest.leaving=true;
+    guest.queued=null;
     guest.leaveDeadline=now+13_000;
   }
+}
+
+function finishYield(guest,visit,actor,now,ready) {
+  const intent=visit.homeStorageIntent;
+  guest.walk=null;
+  guest.phase="idle";
+  guest.blockedSince=null;
+  guest.state.nextAt=now+7200;
+  clearSite(guest,visit);
+  if(intent){
+    // Release the occupancy before the waiting economy task can resume.
+    visit.homeStorageIntent=null;
+    intent.finish(ready);
+  }
+  return standing(actor,actor);
+}
+function guestMakesRoom(guest,visit,actor,now,elapsed) {
+  const intent=visit.homeStorageIntent,site=guest.site;
+  if(!intent || !site || intent.fixtureId!==site.fixtureId)return null;
+  if(guest.phase==="walking" && site.approach.every(point=>gap(actor,point)>.61))
+    return finishYield(guest,visit,actor,now,true);
+  if(guest.phase!=="yielding") {
+    const forward=Math.atan2(actor.x-site.target.x,actor.z-site.target.z);
+    let walk=null;
+    for(const offset of [.68,-.68,1.25,-1.25,0,1.81,-1.81]){
+      const h=forward+offset,r=.96;
+      const point={x:actor.x+Math.sin(h)*r,z:actor.z+Math.cos(h)*r};
+      if(gap(point,site.target)<gap(actor,site.target)+.29 || !free(visit,point,.70))continue;
+      walk=routeFrom(visit,actor,point);
+      if(walk && walk.ms<=1350)break;
+      walk=null;
+    }
+    if(!walk)return finishYield(guest,visit,actor,now,false);
+    guest.phase="yielding";
+    guest.walk=walk;guest.walkAt=now;
+    return standing(actor,actor);
+  }
+  const next=sampleDateWalk(guest.walk,now-guest.walkAt);
+  if(!next?.moving)return finishYield(guest,visit,actor,now,true);
+  if(!free(visit,next,.57) && gap(visit.position,next)<gap(visit.position,actor)+.01){
+    guest.walkAt+=Math.min(elapsed,160);
+    return {kind:"pose",moving:false};
+  }
+  Object.assign(actor,{x:next.x,z:next.z,heading:next.heading});
+  return {kind:"pose",moving:true};
 }
 
 // Bounded private interior simulation. The caller handles claim/lease and
@@ -130,10 +211,14 @@ export function stepHomeGuest(guest,visit,actor,now) {
     if(now<guest.arriveAt)return null;
     const point=doorSpots(visit).find(p=>homeCanStand(visit,p) && free(visit,p));
     if(!point)return now>guest.arriveAt+12500?{kind:"done",problem:"home_door_blocked"}:null;
-    guest.phase="idle";guest.state.nextAt=now+4_800;guest.state.spokenAt=now;
+    guest.phase="idle";guest.state.nextAt=now+3_600+guest.random()*2_400;guest.state.spokenAt=now;
     return {kind:"arrive",point,cue:"home_arrive"};
   }
   if(!actor)return {kind:"done"};
+  if(guest.phase==="yielding" && (!visit.homeStorageIntent || now>=visit.homeStorageIntent.until))
+    return finishYield(guest,visit,actor,now,false);
+  const yieldSpace=guestMakesRoom(guest,visit,actor,now,elapsed);
+  if(yieldSpace)return yieldSpace;
   if(guest.leaving && guest.phase!=="departing"){
     if(guest.phase==="using")return stopUsing(guest,visit,actor,now,false);
     if(guest.phase==="standing" && now<guest.until)return null;
@@ -151,6 +236,13 @@ export function stepHomeGuest(guest,visit,actor,now) {
   if(guest.phase==="standing"){
     if(now<guest.until)return null;
     guest.phase="idle";
+    if(guest.queued){
+      const next=guest.queued;
+      guest.queued=null;
+      if(free(visit,next.point) && (!next.site.seat || free(visit,next.site.seat,.82)))
+        return walkToFixture(guest,visit,actor,next,now);
+      return {...standing(actor,actor),cue:"home_request_cancel"};
+    }
   }
   if(guest.phase==="using")return now>=guest.until?stopUsing(guest,visit,actor,now):null;
   if(guest.phase==="walking" || guest.phase==="departing"){
@@ -181,8 +273,5 @@ export function stepHomeGuest(guest,visit,actor,now) {
   if(now<guest.state.nextAt)return null;
   const found=pickRoutine(guest,visit,actor);
   if(!found){guest.state.nextAt=now+5000+guest.random()*3200;return null;}
-  Object.assign(guest,found,{phase:"walking",walkAt:now,blockedSince:null});
-  visit.homeGuestFixture=found.site.fixtureId;
-  if(!found.walk.track.length)return useFixture(guest,actor,now);
-  return standing(actor,actor);
+  return walkToFixture(guest,visit,actor,found,now);
 }
