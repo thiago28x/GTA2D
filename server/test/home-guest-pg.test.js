@@ -5,7 +5,7 @@ import {C2S,S2C,PROTOCOL_VERSION} from "../../shared/protocol.js";
 import {companionProfile} from "../../shared/companions.js";
 import {homeFurnitureSites} from "../../shared/home-routines.js";
 import {HOME_FRIDGE_ACTION} from "../../shared/home-storage.js";
-import {HOME_SEAT_ACTION,homePlayerSeats} from "../../shared/home-seats.js";
+import {HOME_SEAT_ACTION,homePlayerSeats,homeSeatAt} from "../../shared/home-seats.js";
 import {interiorRoom} from "../../shared/interiors.js";
 
 const regionId="vice-key-1", kandy="companion:kandy";
@@ -84,8 +84,13 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     expect(sa.visitId).not.toBe(sb.visitId);
     const sendSeat=async (actor,op="sit",visitId=actor.p.interior.visitId)=>{
       const wait=actor.since(),txId=crypto.randomUUID();
-      const fixture=homePlayerSeats(actor.p.interior.type)[0];
-      if(op==="sit")Object.assign(actor.p.interior.position,fixture.approach[0]);
+      if(op==="sit"){
+        const visit=actor.p.interior;
+        const nearby=homePlayerSeats(visit.type).flatMap(seat=>seat.approach).find(p=>
+          homeSeatAt(visit.type,p,{guestFixture:visit.homeGuestFixture,cast:visit.cast}));
+        expect(nearby).toBeDefined();
+        Object.assign(visit.position,nearby);
+      }
       actor.send({type:C2S.INTERIOR_TRANSACT,action:HOME_SEAT_ACTION,op,txId,visitId,fixtureId:"forged"});
       return await wait(msg=>msg.type===S2C.INTERIOR_RESULT && msg.txId===txId,"home seating");
     };
@@ -147,7 +152,20 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     const waitForRequest=a.since();
     a.send({type:C2S.NPC_ACTION,action:"companion",sub:"party_home",value:"cook",npcId:actorA.id,
       sessionId:aState.id,visitId:sa.visitId});
-    expect((await waitForRequest(m=>m.event==="companion" && m.cue==="home_request_cook","actual cook request")).problem).toBe(null);
+    const accepted=await waitForRequest(m=>m.event==="companion" && m.id===aState.id &&
+      (m.problem || m.cue?.startsWith("home_request_")),"actual kitchen request");
+    expect(accepted.problem).toBe(null);
+    expect(["home_request_cook","home_request_prep"]).toContain(accepted.cue);
+    const chosen=accepted.cue==="home_request_prep"?"prep":"cook";
+    const expectPose=a.since(),at=Date.now();
+    for(let step=1;step<=230 && actorA.homeRoutine?.id!==chosen;step++)
+      server.room.companions.step(.05,at+step*50);
+    const actualSite=homeFurnitureSites(a.p.interior.type).find(site=>site.action.id===chosen);
+    expect(actorA.homeRoutine).toMatchObject({id:chosen,fixtureId:actualSite.fixtureId,workPoint:actualSite.workPoint});
+    const delivered=await expectPose(m=>m.event==="companion" && m.actor?.id===actorA.id &&
+      m.actor.homeRoutine?.id===chosen,"actual selected kitchen pose");
+    expect(delivered.actor.homeRoutine.workPoint).toEqual(actualSite.workPoint);
+    expect(b.inbox.some(msg=>guestMsg(msg,actorA))).toBe(false);
     expect(server.room.npcs.stateFor(a.p,kandy)).toEqual(relationship);
     const publicClaim=server.room.police.people.npcs.some(n=>n.id===actorA.id || n.id===actorB.id || n.companionClaim===actorA.id.slice(5) || n.companionClaim===actorB.id.slice(5));
     expect(publicClaim).toBe(false);
