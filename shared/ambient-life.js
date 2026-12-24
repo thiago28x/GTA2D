@@ -157,9 +157,10 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
   function end(scene, interruption=false) {
     if(!scene||scene.stage==="return")return;
     scene.stage="return";scene.stamp=time;
+    scene.carryBag=!interruption&&scene.activity.id==="shop";
     for(const a of scene.actors){
       a.path=null;a.index=0;
-      if(typeof a.actor.pose==="string"&&a.actor.pose.startsWith("life:"))a.actor.pose="idle";
+      if(typeof a.actor.pose==="string"&&a.actor.pose.startsWith("life:"))a.actor.pose=scene.carryBag?"life:shop.exit":"idle";
       actorCooldown.set(a.actor,time+(interruption?18:32)+random()*31);
     }
     history.set(scene.site.kind,scene.activity.id);
@@ -174,6 +175,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     const scene=claims.get(npc.id);
     if(!scene)return;
     end(scene,true);
+    scene.carryBag=false;
     if(skipReturn) {
       const link=scene.actors.find(a=>a.actor===npc);
       if(link)removeActor(scene,link);
@@ -306,8 +308,10 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     }
     if(scene.stage==="perform"){
       const pair=scene.actors.find(a=>a!==link);
-      const heading=pair ? Math.atan2(pair.actor.x-npc.x,pair.actor.z-npc.z)
+      const coastal=Number.isFinite(scene.site.waterHeading);
+      const solo=scene.activity.id==="seasnap"&&coastal?scene.site.waterHeading+Math.PI
         : (scene.activity.waterFacing?scene.site.waterHeading:null)??scene.site.heading;
+      const heading=pair ? Math.atan2(pair.actor.x-npc.x,pair.actor.z-npc.z):solo;
       face(npc,heading,dt);
       const slot=scene.actors[0]===link?0:1;
       // Derive both actors' elapsed time from the same room stamp. The
@@ -332,7 +336,13 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       if(!link.path){removeActor(scene,link);return false;}
     }
     const status=move(npc,link.path[link.index],1.42,dt);
-    if(status&&++link.index>=link.path.length)removeActor(scene,link);
+    if(scene.carryBag&&status!==null){
+      npc.pose="life:shop.exit";
+    }
+    if(status&&++link.index>=link.path.length){
+      if(scene.carryBag)npc.pose="walk";
+      removeActor(scene,link);
+    }
     return true;
   }
 
@@ -374,12 +384,14 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
   return {
     tick,interrupt,
     nightResidents(){
-      // Two ordinary Rust Harbor locals can work late within the existing
-      // night cap. Don't make the industrial shift drop its uniform or add
-      // extra people, and don't change other islands' night-worker balance.
-      if(regionId!=="rust-harbor-3")return [];
-      return [...residents].filter(([,v])=>v.site.kind==="industrial"||v.site.kind==="cafe")
-        .slice(0,2).map(([id])=>id);
+      // Keep the small late-night shift in the existing headcount. Rust
+      // gets an industrial/local diner shift; Mangrove keeps one person
+      // on the waterfront. Vice's night crowd keeps its usual mix.
+      const kinds=regionId==="rust-harbor-3"?["industrial","cafe"]
+        :regionId==="mangrove-bay-2"?["gear","bank"]:[];
+      if(!kinds.length)return [];
+      return [...residents].filter(([,v])=>kinds.includes(v.site.kind))
+        .slice(0,regionId==="rust-harbor-3"?2:1).map(([id])=>id);
     },
     isBusy:npc=>claims.has(npc.id)||residents.has(npc.id),
     step(npc,dt,observers,onLine){

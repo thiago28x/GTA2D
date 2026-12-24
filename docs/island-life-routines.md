@@ -7,11 +7,11 @@ entry. Existing authored/painted actors keep their authored choices.
 | Island | Examples | Map inputs |
 |---|---|---|
 | Vice Key | Sunbathe by the surf, stretch, retake a bad selfie, study a shop window, sip coffee, gossip or dance off after dark | Sand routes, beachfront furnishings, real retail fronts, cafés and fishing piers |
-| Mangrove Bay | Watch a bird, fish from a bank, fiddle with bait, mend a net, stop for a snack | Fishing docks' dry landings, real bait and gear objects, gravel walks and storefronts |
+| Mangrove Bay | Watch a bird, fish from a bank, fiddle with bait, mend a net, or check the water by lantern after dark | Fishing docks' dry landings, real bait and gear objects, gravel walks and storefronts |
 | Rust Harbor | Clipboard counts, flashlight inspections, nodding off on break, flipping a coin, pawn-shop browsing or grumbling about work | Warehouse/repair yards, diners, markets, benches and canal walks |
 
 Activities start in their time window and selected nearby pockets, with
-chance/cooldowns and a strict room budget. A district's first usable spot of each kind is considered before adding extra choices to a crowded district. Fishing requires dry footing and genuinely open water in front of the actor. Rust Harbor retains up to two ordinary shift locals within the existing nighttime cap. Returning later or on a different
+chance/cooldowns and a strict room budget. A district's first usable spot of each kind is considered before adding extra choices to a crowded district. Fishing requires dry footing and genuinely open water in front of the actor. Rust Harbor retains up to two ordinary shift locals within the existing nighttime cap; Mangrove retains one waterfront local. Vice's crowd mix remains unchanged after dark. Returning later or on a different
 route can reveal different people doing different things. Dialogue is brief
 overhead-only, localized (EN, PT-BR, ES, IT) and scarce. It is suppressed in
 missions, interiors, when driving, in a companion party or when pursued.
@@ -33,19 +33,53 @@ missions, interiors, when driving, in a companion party or when pursued.
   clipboard, shopping bag, binoculars, towel and fishing rod props are visual
   only and disposed with the activity. The same snapshot-fed renderer is used
   by solo and online play.
+- `game3d/ambient-interior-browse.js`: existing grocery/surf patrons inspect
+  small cosmetic samples and return to idle. Their authored locations,
+  collisions, dialogue and inventory are unchanged. The preview in
+  `npcs3d/index.html` → Emote viewer → World routines uses these same meshes
+  and clips. It cannot start live routines or affect any save.
 
 ## QA and boundaries
 
 Focused test command:
 
-    bun test server/test/{ambient-life,npc-manager,beach-routes,authored-population,night-workers,reliability-snapshot-frame}.test.js game3d/ambient-life-pose.test.js
+    bun test server/test/{ambient-life,npc-manager,beach-routes,authored-population,night-workers,reliability-snapshot-frame,interior-service}.test.js game3d/{ambient-life-pose,ambient-interior-browse}.test.js
 
 Actual-map coverage validates the three regions' current semantic assets and
 safe footprints rather than pinning incidental object counts or coordinates.
 Synthetic tests cover blocked routes/parking, time gating, partner interruption,
 unchanged actor state, limited chatter and costume render bounds. The standard
 game bundle compiles. No release deployment or live account data was used.
-This layer does not change existing indoor customer behavior, quest-locked
-NPCs, map files, or named characters. On a tiny/blocked/dark patch, a scene may
-not happen at all. Existing foot paths, shops, authored crowds and waterfront
-scenery remain intact.
+A six-panel staged local Chromium review used the real outdoor NPC renderer,
+existing stage props and grocery interior, not production. It led to fixes
+for a floating fishing bobber, towels intersecting loungers, night lens
+readability, and a coin arc that was hidden at the game's camera angle.
+The existing NPC Studio preview was also checked with Spanish selected.
+
+## Reproducible coverage and CPU spot checks
+
+Run `bun scripts/audit-island-life.mjs` for actual map assets and three
+deterministic seeds. Set a region ID argument to check one map. Four survey
+observers sample different neighborhoods every 35 simulated seconds; noise,
+collision and corresponding room-budget edge cases are covered separately by
+the unit tests. Each line reports a single 62.5-second trial at each listed
+time, repeated for three seeds. There is no server, auth, live service, save
+data or simulated traffic involved.
+
+| Map | Day observed by seed | Late observed by seed | Deep night by seed | NPC simulation p50, off → on | p95, off → on |
+|---|---:|---:|---:|---:|---:|
+| Vice Key | 15 / 15 / 14 | 7 / 2 / 5 | 0 / 0 / 1 | .100 → .105 ms | .130 → .161 ms |
+| Mangrove Bay | 15 / 18 / 16 | 2 / 3 / 3 | 2 / 2 / 3 | .016 → .017 ms | .018 → .036 ms |
+| Rust Harbor | 9 / 17 / 9 | 3 / 2 / 1 | 3 / 2 / 1 | .171 → .192 ms | .210 → .274 ms |
+
+Example CPU timing is the median across runs of each run's percentile, with
+the canonical collider indices enabled and only the ambient layer toggled.
+It is not whole-room/network timing, a client FPS claim or a guarantee on
+specific hardware. Mangrove produced 20 distinct fishing observations in
+the dawn/day/after-work survey and seven lantern observations across the
+three late runs. Vice is intentionally quiet past midnight; don't solve
+that by flooding the island with shift characters or dialogue.
+
+Quest-locked NPCs, authored crowds, map files, inventory, and named
+characters are unchanged. On a tiny, blocked or dark patch, a scene may not
+happen at all. Existing shops and waterfront scenery remain intact.

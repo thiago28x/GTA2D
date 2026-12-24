@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createNpcFishingRod, settleNpcFishingLine } from "./npc-fishing-prop.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
 
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -13,7 +14,17 @@ function box(group,coords,size,color){
   mesh.position.set(...coords);group.add(mesh);return mesh;
 }
 
-function item(built,id,addSceneryProp) {
+const tossStart=1.63,tossEnd=2.45;
+const tossArm=t=>-.31-1.27*pulse(t,6,1.08,1.94)-1.03*pulse(t,6,2.08,2.9)-.86*pulse(t,6,2.8,5.1);
+const wristPoint = new THREE.Vector3();
+const wristFrame = new THREE.Quaternion(), rigFrame = new THREE.Quaternion();
+function wristInRig(built,out){
+  const {rightHandMount:wrist}=built.parts;
+  wrist.localToWorld(out.set(0,.026,.039));
+  return built.group.worldToLocal(out);
+}
+
+function item(built,id,addSceneryProp,role) {
   const root=new THREE.Group();
   root.name="AmbientProp:"+id;
   const right=built.parts.rightHandMount,left=built.parts.leftHandMount;
@@ -42,10 +53,11 @@ function item(built,id,addSceneryProp) {
       right.add(root);return root;
     }
     case "clipboard":
-      box(root,[0,.06,.042],[.182,.251,.029],"#875742");
-      box(root,[0,.06,.062],[.153,.202,.013],"#e5d7b9");
-      for(const y of [.01,.052,.09])box(root,[0,y,.071],[.111,.008,.004],"#638682");
-      box(root,[0,.174,.071],[.071,.025,.014],"#b3aa94");
+      box(root,[0,.103,.088],[.275,.35,.041],"#956947");
+      box(root,[0,.103,.109],[.237,.298,.014],"#f7e5b5");
+      for(const y of [.019,.077,.134])box(root,[0,y,.118],[.171,.012,.005],"#437477");
+      box(root,[0,.267,.115],[.103,.034,.022],"#e0be73");
+      root.position.set(.046,.014,.072);
       left.add(root);return root;
     case "birdwatch":
       for(const x of [-.047,.047]){
@@ -66,9 +78,33 @@ function item(built,id,addSceneryProp) {
       box(root,[0,.025,.037],[.067,.07,.174],"#5b6155");
       box(root,[0,.025,.139],[.076,.08,.038],id==="nightshift"?"#fff3b1":"#c0b18e");
       right.add(root);return root;
+    case "lantern":{
+      box(root,[0,-.220,.027],[.217,.248,.190],"#4d504b");
+      for(const [x,z,w,d] of [[0,.125,.175,.014],[0,-.071,.175,.014],[.111,.027,.014,.163],[-.111,.027,.014,.163]]){
+        const pane=box(root,[x,-.219,z],[w,.161,d],"#ffdb8a");
+        pane.material.emissive.set("#efb369");
+        pane.material.emissiveIntensity=1.26;
+      }
+      const cap=box(root,[0,-.082,.027],[.158,.030,.144],"#c09959");
+      cap.material.emissive.set("#9b5d2b");cap.material.emissiveIntensity=.27;
+      for(const x of [-.073,.073])box(root,[x,-.024,.027],[.025,.141,.030],"#6b6b60");
+      box(root,[0,.046,.027],[.168,.029,.032],"#6b6b60");
+      right.add(root);return root;
+    }
     case "coinflip": {
-      const coin=new THREE.Mesh(new THREE.CylinderGeometry(.059,.059,.019,8),
-        new THREE.MeshStandardMaterial({color:"#ffc855",metalness:.27,roughness:.64}));
+      if(role==="watch")return null;
+      // Calibrate the small airborne arc to the actual closed-hand
+      // anatomy of this preset, including body scale. No visible coin
+      // should first appear in midair or sit well beyond the catching hand.
+      const rightArm=built.parts.rightArmPivot;
+      built.setPose("idle",0);
+      rightArm.rotation.set(tossArm(tossStart),.21,-.25);
+      const from=wristInRig(built,new THREE.Vector3());
+      rightArm.rotation.set(tossArm(tossEnd),.21,-.25);
+      const to=wristInRig(built,new THREE.Vector3());
+      root.userData.flight={from,to};
+      const coin=new THREE.Mesh(new THREE.CylinderGeometry(.070,.070,.022,8),
+        new THREE.MeshStandardMaterial({color:"#ffc855",metalness:.14,roughness:.64,emissive:"#9c4f0c",emissiveIntensity:.23}));
       root.add(coin);built.group.add(root);return root;
     }
     default:return null;
@@ -85,14 +121,14 @@ export function clearAmbientLifePose(entry) {
   entry.ambient=null;
 }
 
-export function applyAmbientLifePose(entry,npc,addSceneryProp) {
+export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod) {
   const activity=AMBIENT_ACTIVITY_BY_POSE[npc.pose];
   if(!activity){clearAmbientLifePose(entry);return false;}
   const {id}=activity,built=entry.built;
   const role=npc.pose.split(".")[1];
   if(entry.ambient?.id!==id){
     clearAmbientLifePose(entry);
-    entry.ambient={id,prop:item(built,id,addSceneryProp)};
+    entry.ambient={id,prop:item(built,id,addSceneryProp,role)};
   }
   const age=Number.isFinite(npc.animPhase)?npc.animPhase:0;
   if(age>=0)entry.ambient.lastPhase=age;
@@ -101,6 +137,13 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
   const {bodyPivot:h,headPivot:head,leftArmPivot:l,rightArmPivot:r,leftLegPivot:ll,rightLegPivot:rl,hipY}=built.parts;
   const prop=entry.ambient.prop;
   if(prop)prop.visible=amount>.17;
+  if(role==="exit"){
+    built.setPose("walk",age);
+    built.parts.leftArmPivot.rotation.x=-.16+.17*Math.sin(age);
+    built.parts.leftArmPivot.rotation.z=.18;
+    if(prop)prop.visible=true;
+    return true;
+  }
   built.setPose(id==="fish"?"fish":"idle",t);
   const sway=Math.sin(t*2.2), other=Math.sin(t*1.17);
   const arm=(a,x,y=0,z=0)=>a.rotation.set(x*amount,y*amount,z*amount);
@@ -110,7 +153,8 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
       // as one hinge; head, torso and boots stay above the towel.
       const angle=-Math.PI/2*amount;
       h.rotation.x=angle;
-      h.position.y=Math.max(.28+.011*sway,hipY*Math.cos(angle)+.038*amount);
+      const restHip=(built.config.body==="woman"||built.config.body==="glam")?.329:.28;
+      h.position.y=Math.max(restHip+.007*sway,hipY*Math.cos(angle)+.038*amount);
       h.rotation.z=.018*other*amount;
       head.rotation.set(.084*amount,.09*other*amount,0);
       arm(l,-.12,0,.31);arm(r,.10,0,-.28);
@@ -187,6 +231,7 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
       r.rotation.x=lerp(0,r.rotation.x-.35*tug,amount);
       l.rotation.x=lerp(0,l.rotation.x-.23*tug,amount);
       h.rotation.x=-.06*tug*amount;
+      if(prop?.visible)settleNpcFishingLine(prop,built,t,tug,npc.previewWaterY);
       break;
     }
     case "birdwatch":{
@@ -217,21 +262,44 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
     case "coinflip":{
       const seconds=t%6, focus=pulse(t,6,1,4.8);
       if(role==="watch"){
-        arm(r,-.17-.65*pulse(t,6,3.65,5.25),.32,-.28);arm(l,-.61,-.16,.18);
-        head.rotation.set((.12*focus-.28*pulse(t,6,1.4,2.2))*amount,0,-.15*focus*amount);
-        h.rotation.x=.16*focus*amount;
+        const sky=pulse(t,6,1.32,2.79), react=pulse(t,6,3.27,5.24);
+        arm(r,-.26-.81*sky-.43*react,.37,-.23);arm(l,-.31-.56*react,-.23,.30);
+        head.rotation.set((.17*focus-.63*sky)*amount,.10*react*amount,-.17*focus*amount);
+        h.rotation.x=(.17*focus-.18*sky)*amount;
       }else{
-        const throwUp=pulse(t,6,1.08,1.94), catchIt=pulse(t,6,2.08,2.9), show=pulse(t,6,2.8,5.1);
-        arm(r,-.31-1.27*throwUp-1.03*catchIt-.86*show,.21,-.25);arm(l,-.18-.42*show,-.33,.17);
+        const throwUp=pulse(t,6,1.08,1.94), show=pulse(t,6,2.8,5.1);
+        arm(r,tossArm(t),.21,-.25);arm(l,-.18-.42*show,-.33,.17);
         head.rotation.set((.22*show-.33*throwUp)*amount,.1*other*amount,0);
         if(prop){
-          const flight=Math.max(0,Math.min(1,(seconds-1.61)/.83));
-          prop.visible=amount>.6&&seconds>=1.61&&seconds<2.44;
-          prop.position.set(-.35,hipY+1.18+.88*4*flight*(1-flight),.22+.40*flight);
-          prop.rotation.set(flight*7*Math.PI,.17,flight*2);
+          const inAir=seconds>=tossStart&&seconds<tossEnd;
+          const flight=(seconds-tossStart)/(tossEnd-tossStart);
+          prop.visible=amount>.6&&seconds>=.95&&seconds<5.04;
+          if(inAir){
+            const {from,to}=prop.userData.flight;
+            prop.position.lerpVectors(from,to,flight);
+            prop.position.y+=1.20*4*flight*(1-flight);
+            prop.rotation.set(flight*6*Math.PI,.17,flight*.5);
+          }else if(prop.visible){
+            prop.position.copy(wristInRig(built,wristPoint));
+            prop.rotation.set(Math.PI/2,0,0);
+          }
         }
       }
       if(role==="watch"&&prop)prop.visible=false;
+      break;
+    }
+    case "lantern":{
+      const peek=pulse(t,8,1.7,6.5), bug=pulse(t,8,5.9,7.55);
+      arm(r,-.75-1.29*peek,.19*peek,-.20);
+      arm(l,-.20-(.84+.39*Math.sin(t*14))*bug,-.26,.21+.17*bug);
+      head.rotation.set((-.09*peek+.15*bug)*amount,.48*other*peek*amount,.06*amount);
+      if(prop?.visible){
+        // The handle follows the wrist, but a hanging lantern remains
+        // upright as the actor lifts it and looks over the water.
+        built.parts.rightHandMount.getWorldQuaternion(wristFrame);
+        built.group.getWorldQuaternion(rigFrame);
+        prop.quaternion.copy(wristFrame.invert().multiply(rigFrame));
+      }
       break;
     }
     case "nightshift":{

@@ -66,6 +66,10 @@ const lines={
     ["I was checking the inside of my eyelids.","Eu tava conferindo a parte de dentro das pálpebras.","Estaba revisando mis párpados por dentro.","Stavo controllando l'interno delle palpebre."],
     ["The bench and I have an arrangement.","Eu e o banco temos um acordo.","El banco y yo tenemos un trato.","Io e la panchina abbiamo un accordo."],
   ],
+  lantern:[
+    ["The mosquitoes told their friends I was coming.","Os mosquitos avisaram os amigos que eu vinha.","Los mosquitos avisaron a sus amigos de que venía.","Le zanzare hanno avvisato gli amici che arrivavo."],
+    ["Two eyes out there. Probably a very small boat.","Tem dois olhos ali. Deve ser um barquinho bem pequeno.","Hay dos ojitos ahí. Será un barquito diminuto.","Laggiù ci sono due occhietti. Sarà una barchetta minuscola."],
+  ],
   nightshift:[
     ["I'll check it again when the seagulls clock in.","Eu confiro de novo quando as gaivotas baterem o ponto.","Lo reviso otra vez cuando fichen las gaviotas.","Ricontrollo quando timbrano i gabbiani."],
     ["Pretty sure this flashlight is my supervisor.","Acho que essa lanterna é minha chefe.","Creo que esta linterna es mi supervisora.","Mi sa che la mia capa è questa torcia."],
