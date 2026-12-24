@@ -14,6 +14,16 @@ const MUSIC_TRACKS = {
       title: "Aquatic Kisses",
       src: new URL("../assets/music/beach/aquatic-kisses.m4a", import.meta.url).href,
     },
+    {
+      id: "beach-island-breezes",
+      title: "Island Breezes",
+      src: new URL("../assets/music/beach/Island Breezes.m4a", import.meta.url).href,
+    },
+    {
+      id: "beach-seaside-drift",
+      title: "Seaside Drift",
+      src: new URL("../assets/music/beach/Seaside Drift.m4a", import.meta.url).href,
+    },
   ],
   saltyParrot: {
     id: "salty-parrot-neon-tropicana",
@@ -29,6 +39,10 @@ const MUSIC_TRACKS = {
     id: "morning",
     title: "Miami Sunrise Loop",
     src: new URL("../assets/music/morning/Miami Sunrise Loop.mp3", import.meta.url).href,
+  }, {
+    id: "morning-neon-skyline",
+    title: "Neon Skyline",
+    src: new URL("../assets/music/morning/neon-skyline.m4a", import.meta.url).href,
   }],
   day: [
     {
@@ -54,9 +68,19 @@ const MUSIC_TRACKS = {
       src: new URL("../assets/music/night/night-Foggy Boulevard.m4a", import.meta.url).href,
     },
     {
+      id: "night-magenta-dusk-roam",
+      title: "Magenta Dusk Roam",
+      src: new URL("../assets/music/night/MagentaDuskRoam.m4a", import.meta.url).href,
+    },
+    {
       id: "night-midnight-highway",
       title: "Midnight Highway",
       src: new URL("../assets/music/night/Midnight Highway.m4a", import.meta.url).href,
+    },
+    {
+      id: "night-neon-drift",
+      title: "Neon Drift",
+      src: new URL("../assets/music/night/NeonDrift.m4a", import.meta.url).href,
     },
     {
       id: "night-blade-driver",

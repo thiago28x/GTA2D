@@ -50,7 +50,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome, homeInviteProblem, onCamera, hudDirector = null }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, hudDirector = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -221,6 +221,13 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     if (state?.run?.missionId === entry.id && ["failed", "abandoned"].includes(state.run.status)) return state.run.status;
     if (state?.run?.status === "active") return "busy";
     return "available";
+  }
+  function contactPortrait(contact) {
+    if (contact?.portrait) return contact.portrait;
+    const presetId = contact?.bodyPreset ?? contact?.presetId;
+    if (!presetId) return null;
+    try { return (getPortrait ?? waifuOptions?.getPortrait)?.(presetId) ?? null; }
+    catch { return null; }
   }
   function portrait(name, src) {
     const wrap = el("span", "dockside-avatar");
@@ -402,7 +409,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           const rating=el("small","","♥".repeat(hearts)+"♡".repeat(5-hearts));
           rating.setAttribute("aria-label",waifuText(locale,"hearts",{n:hearts}));
           details.append(el("strong","",contact.name),rating);
-          card.append(portrait(contact.name,contact.portrait),details);
+          card.append(portrait(contact.name,contactPortrait(contact)),details);
           if(onInviteHome){
             const invite=button("dockside-btn",homeGuestText("invite",locale));
             const blocked=homeInviteProblem?.(contact);

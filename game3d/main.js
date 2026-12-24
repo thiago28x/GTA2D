@@ -1800,20 +1800,30 @@ function inviteCompanionHome(contactId) {
   showPickupToast(homeGuestText("home_busy"));
   return false;
 }
+const presetPortraitCache = new Map();
+const getPresetPortrait = (presetId) => {
+  if (!presetId) return null;
+  if (presetPortraitCache.has(presetId)) return presetPortraitCache.get(presetId);
+  const built = buildNpc(presetId);
+  let src = null;
+  try { src = renderNpcPortrait(built); } finally { built.dispose(); }
+  if (src) {
+    if (presetPortraitCache.size >= 128) presetPortraitCache.delete(presetPortraitCache.keys().next().value);
+    presetPortraitCache.set(presetId, src);
+  }
+  return src;
+};
 const docksidePhone = createDocksidePhone({
   hudDirector,
   onCamera:()=>{if(!interiorState&&!player.isInVehicle&&!player.isSwimming)wildlifeView.openCamera();else showPickupToast("Camera available outdoors on foot");},
   onInviteHome:inviteCompanionHome,homeInviteProblem,
+  getPortrait:getPresetPortrait,
   waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
     onAvailability:()=>npcUi.updateContacts(npcUi.contacts),
     canAlert:()=>!missionBlocksSocialMessages() && !wakeIntro?.playing && !missionState?.travisScene &&
       !npcUi.dialogueOpen && !npcChat.focused && !worldSpeech.talking && !interiorState && !islandMap.open,
-    getPortrait:presetId=>{
-      if (!presetId) return null;
-      const built=buildNpc(presetId);
-      try {return renderNpcPortrait(built);} finally {built.dispose();}
-    },
+    getPortrait:getPresetPortrait,
   } : null,
   propertyService,
   onNewMessage: () => {
