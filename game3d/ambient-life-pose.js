@@ -54,6 +54,14 @@ function item(built,id,addSceneryProp,role) {
       box(root,[0,-.144,.079],[.17,.026,.008],"#ddba7b");
       for(const x of [-.058,.058])box(root,[x,.055,.022],[.023,.071,.025],"#67422d");
       left.add(root);return root;
+    case "pricecheck":
+    case "haggle":{
+      if(role==="consider")return null;
+      box(root,[0,.067,.043],[.153,.225,.016],"#efc97d");
+      box(root,[0,.097,.054],[.103,.030,.005],"#cb7456");
+      for(const y of [.022,.051,.122])box(root,[0,y,.054],[.105,.008,.005],"#625544");
+      right.add(root);return root;
+    }
     case "snack":
     case "benchchat":
     case "breaktime":{
@@ -206,6 +214,25 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
       arm(r,-.2-1.19*read-.45*nope,.37*read,-.17-.28*nope);
       head.rotation.set((.33*squint-.16*read)*amount,(.22*other+.35*nope*Math.sin(t*7.5))*amount,.08*nope*amount);
       h.rotation.x=(.18*squint-.055*nope)*amount;break;
+    }
+    case "pricecheck":
+    case "haggle":{
+      const beat=t%9;
+      const compare=pulse(beat,9,.30,2.62);
+      const point=pulse(beat,9,2.2,4.86);
+      const disbelief=pulse(beat,9,4.51,7.51);
+      if(role==="consider"){
+        arm(l,-.24-.57*point,-.42*point,.24+.39*disbelief);
+        arm(r,-.27-.57*disbelief,.07,-.20-.30*disbelief);
+        head.rotation.set((.34*point-.16*disbelief)*amount,.28*Math.sin(beat*8)*disbelief*amount,.16*compare*amount);
+        h.rotation.x=(.20*point-.06*disbelief)*amount;
+      }else{
+        arm(r,-.75-.60*compare-.55*point+.32*disbelief,.20*point,-.16-.26*disbelief);
+        arm(l,-.22-.61*point-.61*disbelief,-.23,.15+.30*disbelief);
+        head.rotation.set((.34*compare-.17*disbelief-(id==="pricecheck"?.24*point:0))*amount,-.14*point*amount,.12*disbelief*amount);
+        h.rotation.z=.075*point*amount;
+      }
+      break;
     }
     case "snack":
     case "breaktime":{

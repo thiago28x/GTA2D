@@ -278,6 +278,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       for(const id of habitat.profile[site.kind]??[]){
         const activity=AMBIENT_ACTIVITIES[id];
         if(!ambientHourAllowed(activity,clock)||(activity.id==="sunbathe"&&!site.long)||
+          ((activity.id==="haggle"||activity.id==="pricecheck")&&!site.retailTheme)||
           (activity.id==="fish"&&!Number.isFinite(site.waterHeading))||(activity.id==="doze"&&!site.bench)||
           (activity.id==="benchchat"&&(!site.partnerBench||!trafficClear(site.partnerBench.seat.x,site.partnerBench.seat.z,.58)))||
           (activity.pair&&(!site.pair||people.length<2||!trafficClear(site.pair.x,site.pair.z))))continue;
@@ -384,7 +385,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       npc.pose=pair?ambientPairPose(scene.activity,slot,safeTime):scene.activity.pose+modifier;
       if(slot===0&&scene.lineAt&&time>=scene.lineAt){
         scene.lineAt=0;
-        onLine?.(npc,scene.activity.id,scene.site.kind,random);
+        onLine?.(npc,scene.activity.id,scene.site.kind,random,scene.site.retailTheme);
       }
       // Negative phase encodes easing out using the existing wire tuple.
       const stagger=scene.activity.id==="danceoff"&&slot===1?.62:0;
