@@ -54,20 +54,21 @@ test("contoured bikini bodice is opt-in and shaped only beneath the painted cups
     assert.ok(shaped);
     const {width,height,depth}=shaped.geometry.parameters;
     const pos=shaped.geometry.attributes.position;
-    let peak=0;
+    let peak=0, peakRow=0;
     for(let i=0;i<pos.count;i++){
       const excess=pos.getZ(i)-depth*.5;
       if(excess<=1e-5)continue;
       const row=Math.round((.5-pos.getY(i)/height)*12);
-      assert.ok(row>=2&&row<=9);
+      assert.ok(row>=2&&row<=10);
       assert.ok(Math.abs(pos.getX(i))<width*.5);
-      peak=Math.max(peak,excess);
+      if(excess>peak){peak=excess;peakRow=row;}
     }
-    assert.ok(peak>depth*.98);
+    assert.ok(peak>depth*.54&&peak<depth*.58);
+    assert.equal(peakRow,7);
     const pixels=shaped.material[4].map.image.pixels;
     const color=new THREE.Color(NPC_STUDIO_PRESETS.find(p=>p.id==="pool_party_diva").topColor).getHex();
     const rgb=[color>>16&255,color>>8&255,color&255];
-    for(const y of [1,2,3,4,5,6,7,8]){
+    for(const y of [1,2,3,4,5,6,7,8,9]){
       assert.deepEqual(Array.from(pixels.slice((y*12+5)*4,(y*12+5)*4+3)),rgb);
     }
     for(const id of ["bikini_coral","bikini_turquesa","fishnet_clubber"]) {

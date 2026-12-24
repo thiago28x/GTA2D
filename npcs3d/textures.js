@@ -238,9 +238,9 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
           if (config.bustShape === "contoured") {
             // The deeper cup fabric completely covers the contoured front surface;
             // a continuous side/back band avoids the previous abrupt shelf edge.
-            const inCup = isFront ? y >= 1 && y <= 9 : w === 8 ? y >= 2 && y <= 9 : y >= 4 && y <= 8;
+            const inCup = isFront ? y >= 1 && y <= 10 : w === 8 ? y >= 2 && y <= 10 : y >= 4 && y <= 8;
             const inStrap = isFront && y === 0 && (x === 2 || x === 3 || x === 8 || x === 9);
-            ctx.fillStyle = inCup || inStrap ? (y === 9 ? shadeHex(baseHex,-0.06) : baseHex) : skinBase;
+            ctx.fillStyle = inCup || inStrap ? (y === 10 ? shadeHex(baseHex,-0.06) : baseHex) : skinBase;
             ctx.fillRect(x,y,1,1);
             continue;
           }
