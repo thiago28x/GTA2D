@@ -1,4 +1,4 @@
-import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientRoleWeight } from "./ambient-life-activities.js";
+import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientPairPose, ambientRoleWeight } from "./ambient-life-activities.js";
 import { ambientHash } from "./ambient-life-habitats.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { vehicleObstacle } from "./player-physics.js";
@@ -19,6 +19,8 @@ const POCKET_KINDS = {
 const sq = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2;
 const wrap = a=>Math.atan2(Math.sin(a),Math.cos(a));
 const face=(npc,heading,dt)=>{npc.heading+=wrap(heading-npc.heading)*Math.min(1,dt*9);};
+const eligibleViewer = o => !o.interior && !o.pendingRespawn && !o.companionQuiet && !o.ambientQuiet;
+const footViewer = o => !o.interior && !o.pendingRespawn && (o.mode==null || o.mode==="foot");
 const walkingActor = npc => npc && (npc.routineId==="stroll"||npc.routineId==="beach") &&
   !npc.authoredPopulation && !npc.nightWorker && !npc.companionClaim && !npc.companionHidden &&
   !npc.dispatched && !npc.armed && !npc.dead && !npc.inVehicle && !npc.ejection && !npc.reaction &&
@@ -106,6 +108,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
   const actors=new SpatialGrid(13), vehicles=new SpatialGrid(12), obstacles=new Map();
   const actorById=new Map();
   let time=0, nextPick=1.1, clock=.5, nextTraffic=0, trafficPresent=false;
+  const feet=[];
   const history=new Map();
 
   function refreshTraffic(traffic){
@@ -141,7 +144,12 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     if(d<.085)return true;
     face(npc,Math.atan2(dx,dz),dt);
     const length=Math.min(d,dt*speed), x=npc.x+dx/d*length,z=npc.z+dz/d*length;
-    if(!trafficClear(x,z)) {npc.pose="idle";npc.animPhase+=dt;return null;}
+    // Don't march through somebody who stops to watch. If they overlap
+    // the NPC, allow steps that move away from them, not steps towards them.
+    if(!trafficClear(x,z)||feet.some(p=>{
+      const next=(x-p.x)**2+(z-p.z)**2;
+      return next<.9**2&&next<sq(p,npc);
+    })) {npc.pose="idle";npc.animPhase+=dt;return null;}
     npc.x=x;npc.z=z;npc.pose="walk";npc.animPhase+=length*5.3;
     return d<length+.085;
   }
@@ -192,28 +200,34 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     if(!observers.length||scenes.size>=MAX_ROOMS_SCENES)return;
     // At most one reservation attempt per interval. Build candidate
     // positions on this coarse cadence only, not the 20 Hz movement loop.
-    const viewers=observers.filter(o=>!o.interior&&!o.pendingRespawn&&!o.companionQuiet&&!o.ambientQuiet&&
+    const viewers=observers.filter(o=>eligibleViewer(o)&&
       Number.isFinite(o.x)&&Number.isFinite(o.z)&&(Math.abs(o.speed||0)<14));
     if(!viewers.length)return;
     refreshTraffic(traffic);
-    const siteIds=new Set();
+    const siteIds=new Set(), saturated=[];
     for(const viewer of viewers) {
       let active=0;
       for(const scene of scenes.values())if(sq(viewer,scene.site)<DRAW_NEAR**2)active++;
-      if(active>=MAX_NEAR_SCENES)continue;
-      for(const i of habitat.spatial.queryRadius(viewer.x,viewer.z,VIEW_RADIUS))siteIds.add(i);
+      if(active>=MAX_NEAR_SCENES)saturated.push(viewer);
+      else for(const i of habitat.spatial.queryRadius(viewer.x,viewer.z,VIEW_RADIUS))siteIds.add(i);
     }
-    if(!siteIds.size)return;
+    const activeSites=[...scenes.values()].map(s=>s.site);
+    const sites=[];
+    for(const i of siteIds){
+      const site=habitat.sites[i];
+      if(scenes.has(site.id)||(siteCooldown.get(site.id)??0)>time||!trafficClear(site.x,site.z,.65))continue;
+      if(observers.some(o=>!o.interior&&sq(o,site)<2.35**2)||saturated.some(o=>sq(o,site)<DRAW_NEAR**2)||
+        activeSites.some(p=>sq(p,site)<3.6**2))continue;
+      sites.push(site);
+    }
+    if(!sites.length)return;
     actors.clear();actorById.clear();
     for(const npc of npcs){
       if(!walkingActor(npc)||claims.has(npc.id)||(actorCooldown.get(npc)??0)>time)continue;
       actors.upsert(npc.id,npc.x,npc.z);actorById.set(npc.id,npc);
     }
     const options=[];
-    for(const i of siteIds){
-      const site=habitat.sites[i];
-      if(scenes.has(site.id)||(siteCooldown.get(site.id)??0)>time||!trafficClear(site.x,site.z,.65))continue;
-      if(observers.some(o=>sq(o,site)<2.35**2)||[...scenes.values()].some(s=>sq(s.site,site)<3.6**2))continue;
+    for(const site of sites){
       const people=actors.queryRadius(site.x,site.z,ATTRACTION)
         .map(id=>actorById.get(id))
         .filter(actor=>!residents.has(actor.id)||sq(residents.get(actor.id).site,site)<8**2)
@@ -222,6 +236,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       for(const id of habitat.profile[site.kind]??[]){
         const activity=AMBIENT_ACTIVITIES[id];
         if(!ambientHourAllowed(activity,clock)||(activity.id==="sunbathe"&&!site.long)||
+          (activity.id==="fish"&&!Number.isFinite(site.waterHeading))||(activity.id==="doze"&&!site.bench)||
           (activity.pair&&(!site.pair||people.length<2||!trafficClear(site.pair.x,site.pair.z))))continue;
         const sorted=people.filter(n=>ambientRoleWeight(activity,n)>0)
           .sort((a,b)=>ambientRoleWeight(activity,b)-ambientRoleWeight(activity,a)||sq(a,site)-sq(b,site));
@@ -246,7 +261,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
         }
       }
       if(roles.length!==(activity.pair?2:1))continue;
-      const scene={site,activity,actors:roles,stage:"approach",stamp:time,remaining:0,duration:0};
+      const scene={site,activity,actors:roles,stage:"approach",stamp:time,duration:0};
       siteCooldown.set(site.id,time+36+random()*29);
       scenes.set(site.id,scene);
       for(const role of roles)claims.set(role.actor.id,scene);
@@ -257,6 +272,8 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
   function tick(dt,{npcs,observers=[],traffic=[],worldTime,lookup}){
     time+=dt;
     if(Number.isFinite(worldTime))clock=worldTime;
+    feet.length=0;
+    if(residents.size||scenes.size)for(const observer of observers)if(footViewer(observer))feet.push(observer);
     // Only active or locally roaming NPCs use dynamic obstacles. Keeping
     // this on the same coarse clock avoids work in every ordinary NPC step.
     if(observers.length&&(residents.size||scenes.size))refreshTraffic(traffic);
@@ -273,7 +290,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     const link=scene.actors.find(x=>x.actor===npc);
     if(!link||link.finished)return false;
     if(scene.stage!=="return"&&(!ambientHourAllowed(scene.activity,clock)||
-      !observers.some(o=>!o.companionQuiet&&!o.ambientQuiet&&sq(o,scene.site)<70**2)||
+      !observers.some(o=>eligibleViewer(o)&&sq(o,scene.site)<70**2)||
       !trafficClear(link.spot.x,link.spot.z,.52)))end(scene,true);
     if(scene.stage==="approach"){
       if(!link.arrived){
@@ -282,24 +299,31 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       }else{npc.pose="idle";npc.animPhase+=dt;}
       if(scene.actors.every(a=>a.arrived)){
         scene.stage="perform";scene.stamp=time;
-        const [a,b]=scene.activity.seconds;scene.remaining=scene.duration=a+random()*(b-a);
+        const [a,b]=scene.activity.seconds;scene.duration=a+random()*(b-a);
         scene.lineAt=time+1.7+random()*3.2;
       }
       return true;
     }
     if(scene.stage==="perform"){
       const pair=scene.actors.find(a=>a!==link);
-      const heading=pair ? Math.atan2(pair.actor.x-npc.x,pair.actor.z-npc.z):scene.site.heading;
+      const heading=pair ? Math.atan2(pair.actor.x-npc.x,pair.actor.z-npc.z)
+        : (scene.activity.waterFacing?scene.site.waterHeading:null)??scene.site.heading;
       face(npc,heading,dt);
-      if(scene.actors[0]===link){
-        scene.remaining-=dt;
-        if(scene.lineAt&&time>=scene.lineAt){scene.lineAt=0;onLine?.(npc,scene.activity.id,scene.site.kind,random);}
+      const slot=scene.actors[0]===link?0:1;
+      // Derive both actors' elapsed time from the same room stamp. The
+      // order of NPC updates must not desynchronize the toss/watch cycle.
+      const elapsed=Math.max(0,time-scene.stamp);
+      const left=scene.duration-elapsed;
+      const safeTime=Math.min(elapsed,scene.duration-.61);
+      npc.pose=pair?ambientPairPose(scene.activity,slot,safeTime):scene.activity.pose;
+      if(slot===0&&scene.lineAt&&time>=scene.lineAt){
+        scene.lineAt=0;
+        onLine?.(npc,scene.activity.id,scene.site.kind,random);
       }
-      const elapsed=Math.max(0,scene.duration-scene.remaining);
-      npc.pose=scene.activity.pose;
       // Negative phase encodes easing out using the existing wire tuple.
-      npc.animPhase=scene.remaining>.6?elapsed+(pair && scene.actors[1]===link ? .62 : 0):-Math.max(.01,scene.remaining);
-      if(scene.remaining<=0)end(scene);
+      const stagger=scene.activity.id==="danceoff"&&slot===1?.62:0;
+      npc.animPhase=left>.6?elapsed+stagger:-Math.max(.01,left);
+      if(left<=0)end(scene);
       return true;
     }
     if(!link.path){
@@ -315,40 +339,55 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
   function stepResident(npc,dt,observers){
     const local=residents.get(npc.id);
     if(!local)return false;
-    if(!observers.some(o=>sq(o,local.site)<72**2))return true; // no idle motion where nobody can see
+    if(!observers.some(o=>!o.interior&&!o.pendingRespawn&&sq(o,local.site)<72**2)){
+      npc.pose="idle";
+      return true;
+    } // no idle motion where nobody can see
     if(local.wait>0){
       local.wait-=dt;npc.pose="idle";npc.animPhase+=dt;return true;
     }
     const to=local.path[local.index];
     // Existing danger reactions or a partner may have displaced someone.
     // Never cut blindly through a fence to get back to a local loop.
-    if(local.redirect||sq(npc,to)>24){
-      const route=habitat.routeBetween(npc,to);
-      if(!route){
-        local.index=(local.index+1)%local.path.length;local.wait=1.5;
+    if(!local.activeRoute&&(local.needsRoute||sq(npc,to)>24)){
+      local.activeRoute=habitat.routeBetween(npc,to);
+      local.routeIndex=0;
+      local.needsRoute=false;
+      if(!local.activeRoute){
+        local.index=(local.index+1)%local.path.length;local.wait=1.5;local.needsRoute=true;
         npc.pose="idle";return true;
       }
-      local.redirect=route.length>1?route[0]:null;
     }
-    const status=move(npc,local.redirect??to,local.speed,dt);
+    const status=move(npc,local.activeRoute?.[local.routeIndex]??to,local.speed,dt);
     if(status){
-      if(local.redirect)local.redirect=null;
-      else {local.index=(local.index+1)%local.path.length;local.wait=2+random()*5;}
+      if(local.activeRoute&&++local.routeIndex<local.activeRoute.length)return true;
+      local.activeRoute=null;
+      local.index=(local.index+1)%local.path.length;local.wait=2+random()*5;
     }else if(status===null){
-      local.index=(local.index+1)%local.path.length;local.wait=2;local.redirect=null;
+      local.wait=1.6;
+      local.activeRoute=null;
+      local.needsRoute=true;
     }
     return true;
   }
 
   return {
     tick,interrupt,
+    nightResidents(){
+      // Two ordinary Rust Harbor locals can work late within the existing
+      // night cap. Don't make the industrial shift drop its uniform or add
+      // extra people, and don't change other islands' night-worker balance.
+      if(regionId!=="rust-harbor-3")return [];
+      return [...residents].filter(([,v])=>v.site.kind==="industrial"||v.site.kind==="cafe")
+        .slice(0,2).map(([id])=>id);
+    },
     isBusy:npc=>claims.has(npc.id)||residents.has(npc.id),
     step(npc,dt,observers,onLine){
       return stepScene(npc,dt,observers,onLine)||stepResident(npc,dt,observers);
     },
     markDisplaced(npc){
       const p=residents.get(npc.id);
-      if(p)p.redirect={x:npc.x,z:npc.z};
+      if(p){p.activeRoute=null;p.needsRoute=true;}
     },
     inspect:()=>({residents:[...residents].map(([id,v])=>({id,site:v.site.id})),
       scenes:[...scenes.values()].map(s=>({site:s.site.id,activity:s.activity.id,stage:s.stage,actors:s.actors.map(a=>a.actor.id)}))}),

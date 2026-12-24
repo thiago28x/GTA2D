@@ -13,6 +13,7 @@ import { registerStaticColliders } from "./static-collider-index.js";
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const objectPoint = o => ({x:o.pos[0],z:o.pos[2]});
 const MAX_SITES = 88;
+const DISTRICT_SIZE = 72;
 const SITE_LIMIT = {beach:16, promenade:10, market:17, cafe:12, social:13, bank:14, gear:10, industrial:19};
 
 const MARKET = /grocery|sundries|netmarket|surfshop|bait|fishstand|fishermanstrophy|beach.?hut|fish.?hut|storefront|retail|rh-market|rh-pawn|rh-parts/;
@@ -31,6 +32,16 @@ export function ambientHash(value) {
 function local(base, u, v, heading = base.heading || 0) {
   const c=Math.cos(heading), s=Math.sin(heading);
   return {x:base.x+u*c+v*s,z:base.z-u*s+v*c};
+}
+
+// The caster stands on dry ground; the end of the rod has to be over
+// genuine water rather than sidewalk, an opposite shore or a pier deck.
+function shoreFacing(x,z,map,shore=nearestPierShore(x,z,map,2.25)) {
+  if(!shore)return null;
+  for(const d of [1.75,2.7]){
+    if(onCustomLand(x+shore.nx*d,z+shore.nz*d,0,map.terrain))return null;
+  }
+  return Math.atan2(shore.nx,shore.nz);
 }
 
 function spotContains(x,z,spot,pad=.45) {
@@ -121,7 +132,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
 
   const sites=[], perKind={}, candidates=[];
-  function offer(kind,key,x,z,heading,{pair=false,long=false}={}) {
+  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=false}={}) {
     if(!profile[kind]||!canWalk(x,z,{seat:true}))return false;
     const p={x,z,heading};
     if(long){
@@ -130,12 +141,12 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       for(const offset of [-.95,.85]){
         const q=local(p,0,offset);
         if(!canWalk(q.x,q.z,{margin:.52,seat:true}) ||
-          Math.abs(surfaceHeight(q.x,q.z,map)-surfaceHeight(x,z,map))>.16)return false;
+          Math.abs(surfaceHeight(q.x,q.z,map)-surfaceHeight(x,z,map))>.16){long=false;break;}
       }
     }
     const partner=pair?local(p,1.35,.42):null;
     const kindKey=kind+":"+key;
-    candidates.push({id:kindKey,kind,...p,long,
+    candidates.push({id:kindKey,kind,...p,long,waterHeading,bench,
       pair:partner&&canWalk(partner.x,partner.z,{seat:true})&&clearSegment(p,partner)?partner:null,
       rank:ambientHash(map.regionId+":"+kindKey)});
     return true;
@@ -166,7 +177,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
     if(!kind)continue;
     for(const [u,v] of [[1.5,1],[-1.5,1],[1.8,-.4],[-1.8,-.4],[0,2.1],[0,-2.1]]){
       const q=local(point,u*scale,v*scale,heading);
-      if(offer(kind,o.id,q.x,q.z,Math.atan2(point.x-q.x,point.z-q.z),{pair:kind==="social"}))break;
+      if(offer(kind,o.id,q.x,q.z,Math.atan2(point.x-q.x,point.z-q.z),{pair:kind==="social",bench:tag.endsWith("rh-bench")}))break;
     }
   }
   const sand=sandTest(terrain.beachStrokes??[]);
@@ -181,7 +192,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
         if(!sand(q.x,q.z,true))continue;
         // Long footprint faces along shore to avoid feet in the wash.
         if(offer("beach",Math.round(point.x*10)+","+Math.round(point.z*10),q.x,q.z,angle,
-             {long:map.regionId==="vice-key-1"})){
+             {long:map.regionId==="vice-key-1",waterHeading:shoreFacing(q.x,q.z,map)})){
           lastDistance=point.distance;
           break;
         }
@@ -199,7 +210,9 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       const [x,z]=pts[i], a=pts[i-1], b=pts[i+1], angle=Math.atan2(b[0]-a[0],b[1]-a[1]);
       for(const side of [1,-1]){
         const q=local({x,z},(walk.width*.5+.8)*side,0,angle);
-        if(offer("promenade",walk.id+":"+i,q.x,q.z,angle+side*Math.PI/2))break;
+        const waterHeading=walk.surface==="boardwalk"?shoreFacing(q.x,q.z,map):null;
+        if(Number.isFinite(waterHeading))offer("bank",walk.id+":"+i,q.x,q.z,waterHeading,{waterHeading});
+        if(offer("promenade",walk.id+":"+i,q.x,q.z,angle+side*Math.PI/2,{waterHeading}))break;
       }
     }
   }
@@ -215,16 +228,29 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       const shore=nearestPierShore(q.x,q.z,map,3);
       if(!shore)continue;
       const spot={x:shore.x-shore.nx*.95,z:shore.z-shore.nz*.95};
-      if(offer("bank",p.id,spot.x,spot.z,Math.atan2(shore.nx,shore.nz)))break;
+      const waterHeading=shoreFacing(spot.x,spot.z,map,shore);
+      if(Number.isFinite(waterHeading)&&offer("bank",p.id,spot.x,spot.z,waterHeading,{waterHeading}))break;
     }
   }
-  // Keep distinct choices when shops/promenades cluster together. Rank
-  // stable by authored source; these are opportunities, never new spawns.
+  // Give the scattered outlying neighborhoods their first opportunity
+  // before keeping a second activity of the same kind in a dense block.
+  const districts=new Map();
   for(const site of candidates.sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id))){
-    if(sites.length>=MAX_SITES)break;
-    if((perKind[site.kind]??0)>=SITE_LIMIT[site.kind]||sites.some(p=>p.kind===site.kind&&distance(p,site)<5.2))continue;
-    perKind[site.kind]=(perKind[site.kind]??0)+1;
-    sites.push(site);
+    const district=site.kind+":"+Math.floor(site.x/DISTRICT_SIZE)+":"+Math.floor(site.z/DISTRICT_SIZE);
+    const list=districts.get(district)??[];
+    if(!list.length)districts.set(district,list);
+    list.push(site);
+  }
+  const queues=[...districts.values()];
+  for(let i=0;queues.length&&sites.length<MAX_SITES;i++){
+    for(let j=0;j<queues.length&&sites.length<MAX_SITES;){
+      const site=queues[j][i];
+      if(!site){queues.splice(j,1);continue;}
+      j++;
+      if((perKind[site.kind]??0)>=SITE_LIMIT[site.kind]||sites.some(p=>p.kind===site.kind&&distance(p,site)<5.2))continue;
+      perKind[site.kind]=(perKind[site.kind]??0)+1;
+      sites.push(site);
+    }
   }
   const spatial=new SpatialGrid(16);
   sites.forEach((s,i)=>spatial.upsert(i,s.x,s.z));

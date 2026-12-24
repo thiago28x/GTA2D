@@ -66,6 +66,20 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
       expect(habitat.canWalk(s.x,s.z,{seat:true})).toBe(true);
       expect(AMBIENT_ISLANDS[id][s.kind].every(a=>Object.hasOwn(AMBIENT_ACTIVITIES,a))).toBe(true);
       if(s.pair)expect(habitat.routeBetween(s,s.pair,{bends:false})).toBeTruthy();
+      if(Number.isFinite(s.waterHeading)){
+        for(const d of [1.75,2.70])expect(onCustomLand(s.x+d*Math.sin(s.waterHeading),s.z+d*Math.cos(s.waterHeading),0,map.terrain)).toBe(false);
+      }
+    }
+    if(id==="rust-harbor-3"){
+      const sunsetKeep=director.nightResidents(), prior=new Map(m.npcs.map(n=>[n.id,n.presetId]));
+      const civilians=m.npcs.filter(n=>!n.authoredPopulation&&n.routineId!=="police_patrol");
+      expect(sunsetKeep.length).toBeGreaterThan(0);
+      expect(sunsetKeep.length).toBeLessThanOrEqual(2);
+      m.syncNightWorkers(true);
+      expect(m.npcs.filter(n=>civilians.includes(n)).length).toBe(Math.max(1,Math.round(civilians.length*.3)));
+      for(const npcId of sunsetKeep)expect(m.npcById.get(npcId)?.presetId).toBe(prior.get(npcId));
+      m.syncNightWorkers(false);
+      expect(m.npcs.filter(n=>civilians.includes(n))).toHaveLength(civilians.length);
     }
   }
 },15000);
@@ -109,10 +123,10 @@ test("a paired reservation aborts when claimed or interrupted; unavailable house
   expect(director.inspect().scenes).toHaveLength(0);
   ticks(.1,5);
   expect(director.inspect().scenes[0]?.actors).toHaveLength(2);
-  expect(npcs.filter(n=>n.pose==="life:gossip")).toHaveLength(2);
+  expect(npcs.map(n=>n.pose).sort()).toEqual(["life:gossip","life:gossip.listen"]);
   npcs[0].companionClaim="owner";
   ticks(.1,.1);
-  expect(npcs.every(n=>n.pose!=="life:gossip")).toBe(true);
+  expect(npcs.every(n=>!n.pose.startsWith("life:gossip"))).toBe(true);
   ticks(.1,18);
   expect(director.inspect().scenes).toHaveLength(0);
   expect(npcs[0].companionClaim).toBe("owner");
@@ -157,4 +171,51 @@ test("private party, mission and indoor spectators never receive optional ambien
   expect(output[0][1].activity).toBe("shop");
   for(const lang of ["en","pt","es","it"])expect(ambientLineText("shop",0,lang)).toBeTruthy();
   expect(new Set(["en","pt","es","it"].map(lang=>ambientLineText("shop",0,lang))).size).toBe(4);
+});
+
+test("overlapping observers cannot schedule a third nearby scene for a saturated observer",()=>{
+  const sites=[{id:"a",kind:"market",x:-16,z:0,heading:0},{id:"b",kind:"market",x:0,z:0,heading:0},
+    {id:"c",kind:"market",x:16,z:0,heading:0}];
+  const test=fakeDirector({sites,people:sites.map((p,i)=>makeNpc(String(i),p.x-1,p.z))});
+  test.ticks(.05,9,{observers:[{x:0,z:12},{x:36,z:12}]});
+  expect(test.director.inspect().scenes).toHaveLength(2);
+});
+
+test("approaching NPCs yield to a person in the path, then continue when they step aside",()=>{
+  const test=fakeDirector({people:[makeNpc("walker",-4,0)]});
+  const viewer={x:-2,z:0};
+  test.ticks(.05,5,{observers:[{x:0,z:8},viewer]});
+  expect(test.director.inspect().scenes).toHaveLength(0); // too close now; no scene starts under them
+  viewer.x=-4;viewer.z=6;
+  test.ticks(.05,2,{observers:[{x:0,z:8},viewer]});
+  expect(test.director.inspect().scenes[0]?.stage).toBe("approach");
+  viewer.x=-.96;viewer.z=0;
+  test.ticks(.05,3,{observers:[{x:0,z:8},viewer]});
+  expect(test.npcs[0].x).toBeLessThan(-1.83);
+  expect(test.npcs[0].pose).toBe("idle");
+  viewer.z=4;
+  test.ticks(.05,4,{observers:[{x:0,z:8},viewer]});
+  expect(test.director.inspect().scenes[0]?.stage).toBe("perform");
+});
+
+test("the fishing rod only appears at a verified water-facing spot, even if the shoreline site faces sideways",()=>{
+  const site={id:"bank",kind:"bank",x:0,z:0,heading:0};
+  const land=fakeDirector({kind:"bank",sites:[site],activities:["fish"]});
+  land.ticks(.05,10);
+  expect(land.director.inspect().scenes).toHaveLength(0);
+  const water=fakeDirector({kind:"bank",sites:[{...site,waterHeading:Math.PI/2}],activities:["fish"]});
+  water.ticks(.05,7.5);
+  const fisher=water.npcs.find(n=>n.pose==="life:fish");
+  expect(fisher?.heading).toBeCloseTo(Math.PI/2,1);
+});
+
+test("paired gossip swaps speaker and listener; coin flip gives the witness a different pose",()=>{
+  const gossip=fakeDirector({kind:"social",activities:["gossip"]});
+  gossip.ticks(.05,5);
+  const before=gossip.npcs.map(n=>n.pose);
+  gossip.ticks(.05,4.75);
+  expect(gossip.npcs.map(n=>n.pose)).toEqual(before.reverse());
+  const flip=fakeDirector({kind:"social",activities:["coinflip"]});
+  flip.ticks(.05,5);
+  expect(flip.npcs.map(n=>n.pose).sort()).toEqual(["life:coinflip","life:coinflip.watch"]);
 });
