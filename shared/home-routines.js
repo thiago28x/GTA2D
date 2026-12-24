@@ -1,6 +1,7 @@
 import { interiorRoom, isHomeInterior } from "./interiors.js";
 import { homePropSpec,mountHomeFixture,homeKitchenContacts,isHomeTelevision } from "./home-prop-catalog.js";
 import { insideWalkable, dateRoute } from "./date-venues.js";
+import { homeRouteColliderQuery } from "./home-route-probe.js";
 
 export const HOME_VISIT_TRUST = 12;
 export const HOME_VISIT_ARRIVAL_MS = 3_200;
@@ -62,7 +63,7 @@ function floorContains(floor,p) {
   }
   return inside;
 }
-export function homeCanStand(visit,p,radius=HOME_GUEST_RADIUS) {
+export function homeCanStand(visit,p,radius=HOME_GUEST_RADIUS,colliders=visit?.obstacles) {
   if(!p || !Number.isFinite(p.x) || !Number.isFinite(p.z) || !isHomeInterior(visit?.type))return false;
   const {floors}=interiorRoom(visit.type);
   // Walkable rooms may be a concave union (angled garages, lanai). Never
@@ -71,7 +72,7 @@ export function homeCanStand(visit,p,radius=HOME_GUEST_RADIUS) {
   return floors?.some(f=>floorContains(f,p)) && !garageMats.some(mat=>{
     const h=mat.heading??0,c=Math.cos(h),s=Math.sin(h),x=p.x-mat.x,z=p.z-mat.z;
     return Math.abs(x*c-z*s)<mat.w*.55+radius && Math.abs(x*s+z*c)<mat.d*.72+radius;
-  }) && insideWalkable(visit,p,radius);
+  }) && insideWalkable(visit,p,radius,null,colliders);
 }
 
 function adjacent(type,p,x,seat,actionId,contact=null) {
@@ -194,8 +195,12 @@ export function homeFurnitureSites(type) {
 }
 
 export function homeRoute(visit,from,to,extraWalkable=null) {
+  const radius=HOME_GUEST_RADIUS+.015;
+  const obstacles=visit?.obstacles;
+  let candidates=null;
   return dateRoute(visit,from,to,HOME_GUEST_RADIUS,p=>
-    homeCanStand(visit,p,HOME_GUEST_RADIUS+.015) && (!extraWalkable || extraWalkable(p)));
+    homeCanStand(visit,p,radius,candidates?.(p.x,p.z)??obstacles) && (!extraWalkable || extraWalkable(p)),
+    ()=>{candidates=homeRouteColliderQuery(obstacles,radius);});
 }
 export function homeApproachNear(type,pos,point,radius=.63) {
   if(!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z) || distance(pos,point)>radius)return false;
