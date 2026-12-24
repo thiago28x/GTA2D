@@ -1,6 +1,7 @@
 // The tower, courtyard loggia and carriage wing form three sides of a patio.
 export const spec = {
   lot:[26,22],
+  entry:{doorOffsetX:-1.29,doorWidth:1.24,loggia:{count:4,opening:1.87,pitch:2.10}},
   parts:[
     {role:"main",x:-1.8,z:-3.45,w:10.9,d:6,h:5.18,roof:"gableX",ridge:1.12},
     {role:"wing",x:-7.68,z:-.93,w:3.48,d:3.8,h:5.78,roof:"flat",ridge:0},

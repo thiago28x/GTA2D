@@ -14,6 +14,7 @@ export function detail(root,{spec,p}) {
   }
   const ink="#414947", terracotta="#bb7957", tile=p.accent, bronze="#987842";
   const [main,tower,garage,porch]=spec.parts;
+  const {doorOffsetX,doorWidth,loggia}=spec.entry;
   const turn=(x,z,angle)=>(u,y,v)=>[x+u*Math.cos(angle)+v*Math.sin(angle),y,z-u*Math.sin(angle)+v*Math.cos(angle)];
   const id=(x,y,z)=>[x,y,z];
   function box(x,y,z,w,h,d,color,tr=id) {
@@ -63,8 +64,8 @@ export function detail(root,{spec,p}) {
     }
   }
   const front=turn(main.x,main.z+main.d/2,0);
-  for(const x of [-3.57,-1.29, .99,3.27]){
-    if(x===-1.29) {
+  for(const x of [-3.57,doorOffsetX,.99,3.27]){
+    if(x===doorOffsetX) {
       // Recess-colored, arched entrance distinguishes the hall from the
       // neighboring French doors even beneath the deep arcade shadow.
       function portal(rad,top,depth,col) {
@@ -72,7 +73,7 @@ export function detail(root,{spec,p}) {
         for(let i=1;i<=10;i++)q.push(front(x+rad*Math.cos(i*Math.PI/10),1.80+top*Math.sin(i*Math.PI/10),depth));
         face(q,col);
       }
-      portal(.88,.76,.023,p.trim);portal(.72,.59,.033,tile);portal(.62,.52,.043,p.door);
+      portal(.88,.76,.023,p.trim);portal(.72,.59,.033,tile);portal(doorWidth/2,.52,.043,p.door);
       box(x,1.12,.062,.047,1.94,.037,ink,front);
       for(const s of [-1,1]) {
         box(x+s*.19,1.13,.081,.079,.14,.042,bronze,front);
@@ -86,7 +87,7 @@ export function detail(root,{spec,p}) {
   // A full-length usable balcony over the arched walk, with one solid
   // stucco end and low, widely spaced wrought-iron rail panels.
   const street=turn(porch.x,porch.z+porch.d/2+.07,0);
-  const count=4, opening=1.87, step=2.10;
+  const {count,opening,pitch:step}=loggia;
   for(let i=0;i<count;i++) arch(street,(i-1.5)*step,.11,opening,1.70,.75,2.80,.31);
   box(0,2.81,-.055,8.85,.22,.37,p.trim,street);
   box(0,2.99,-.055,8.83,.095,.34,tile,street);
