@@ -18,3 +18,9 @@ On the cloud integration checkout, 41 tests across authored population, NPC mana
 ## Integration and handoff
 
 Pending branch implementations. Do not treat the acceptance list as a list of shipped features. Record exact commits, tests, concrete limitations and remaining manual review here after integration.
+
+### First integration checkpoint
+
+Merged the home visitor milestone `5ac7c3d` and island activity milestone `1566c53` into the isolated branch without conflicts. The combined suite (13 test files, including home, ambient, housing and companion flows) passed 58 tests / 9,123 assertions, including disposable-Postgres transactions. In a pure renderer-free workload, 30 private guests over 420 simulated seconds each attempted 6–11 distinct activity types per visit, with 12 unique activity types overall and no premature departures. Combined per-step p50 was ~0.0012 ms and p95 ~0.12 ms; one maximum of 51.4 ms means cold path/GC timing still deserves scrutiny. This is not a client FPS or a full server-tick measure.
+
+The first pass includes private trusted guests and actual fixture-derived actions, and reuse of existing outdoor NPCs instead of adding a new population. Further rendering and storage integration, island diversity, and critique are ongoing.
