@@ -53,6 +53,7 @@ export const DEFAULT_NPC_CONFIG = {
   necklace: false,
   handbagColor: null,
   shoesStyle: "shoes",
+  stockings: "none",
 };
 
 /**
@@ -163,10 +164,14 @@ export const NPC_PRESETS = [
   { id: "bouncer_club", name: "Club Bouncer", body: "heavy", skin: "#5e3824", topStyle: "tshirt", topColor: "#282a30", patternColor: "#282a30", undershirtColor: "#282a30", bottomStyle: "pants", bottomColor: "#222832", shoesColor: "#161a20", hair: "none", hairColor: "#14141c", beard: "stubble", hat: "none", hatColor: "#303645", glasses: "sunglasses" },
 ];
 
-// Studio-only uniforms remain out of the regular crowd, player and storyline rosters.
+// Studio-only looks remain out of the regular crowd, player and storyline rosters.
 export const NPC_STUDIO_PRESETS = [
   ...NPC_PRESETS,
   { id: "firefighter", name: "Firefighter", body: "heavy", skin: "#b87a50", topStyle: "turnoutCoat", topColor: "#ad7841", patternColor: "#e2ed55", undershirtColor: "#353238", bottomStyle: "turnoutPants", bottomColor: "#a27446", shoesColor: "#292930", hair: "short", hairColor: "#382725", beard: "none", hat: "fireHelmet", hatColor: "#e4a521", glasses: "none" },
+  { id: "fishnet_clubber", name: "Fishnet Clubber", body: "glam", skin: "#e8b48a",
+    topStyle: "clubCorset", topColor: "#292331", patternColor: "#4af0d6", bottomStyle: "miniSkirt", bottomColor: "#23202e",
+    stockings: "fishnet", shoesStyle: "platformBoots", shoesColor: "#2c2836",
+    hair: "bob", hairColor: "#69429a", makeup: "glam", lipColor: "#b02f65", earrings: true, necklace: true },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.assign(Object.create(null), Object.fromEntries(
@@ -205,7 +210,7 @@ export function generateRandomNpcConfig(seed = Date.now()) {
   const rng = makeRng(seed);
   const body = pick(NPC_BODY_ORDER, rng);
   const skin = pick(NPC_PALETTES.skin, rng);
-  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress", "turnoutCoat"].includes(t)), rng);
+  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress", "turnoutCoat", "clubCorset"].includes(t)), rng);
   const topColor = topStyle === "police" ? "#3b5880" : pick(NPC_PALETTES.top, rng);
   let patternColor = pick(NPC_PALETTES.top, rng);
   if (patternColor === topColor) patternColor = "#f2f0e6";
@@ -259,10 +264,12 @@ export function serializeNpcOneLine(config) {
     body: c.body,
     skin: c.skin,
     top: `${c.topStyle}:${c.topColor}`,
-    ...(c.topStyle === "hawaiian" || c.topStyle === "striped" || c.topStyle === "turnoutCoat" || c.bottomStyle === "turnoutPants" ? { pat: c.patternColor } : {}),
+    ...(c.topStyle === "hawaiian" || c.topStyle === "striped" || c.topStyle === "turnoutCoat" || c.topStyle === "clubCorset" || c.bottomStyle === "turnoutPants" ? { pat: c.patternColor } : {}),
     ...(c.topStyle === "hawaiian" || c.topStyle === "openShirt" || c.topStyle === "jacket" || c.topStyle === "turnoutCoat" ? { under: c.undershirtColor } : {}),
     bottom: `${c.bottomStyle}:${c.bottomColor}`,
     shoes: c.shoesColor,
+    ...(c.shoesStyle === "platformBoots" ? { shoesStyle: c.shoesStyle } : {}),
+    ...(c.stockings === "fishnet" ? { stockings: c.stockings } : {}),
     hair: c.hair === "none" ? "none" : `${c.hair}:${c.hairColor}`,
     ...(c.beard !== "none" ? { beard: c.beard } : {}),
     ...(c.hat !== "none" ? { hat: `${c.hat}:${c.hatColor}` } : {}),

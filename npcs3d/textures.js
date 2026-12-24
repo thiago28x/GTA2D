@@ -200,6 +200,17 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
             : baseHex;
           ctx.fillRect(x, y, 1, 1);
           continue;
+        } else if (style === "clubCorset") {
+          const strap = x === 1 || x === w - 2;
+          const neckline = isFront && y === 3 && x >= 2 && x < w - 2;
+          const seam = isFront && y > 3 && (x === 2 || x === w - 3);
+          ctx.fillStyle = y < 3 && !strap ? skinBase
+            : neckline || (isFront && y === 6 && x === Math.floor(w / 2)) ? patternHex
+            : seam ? shadeHex(baseHex, 0.11)
+            : y === h - 1 ? shadeHex(baseHex, -0.06)
+            : baseHex;
+          ctx.fillRect(x, y, 1, 1);
+          continue;
         } else if (style === "striped" && y >= 2 && y <= 9 && y % 2 === 1) {
           code = "P";
         } else if (style === "police") {
@@ -453,6 +464,28 @@ export function getLimbMaterial(baseHex, { bandHex = null, bandCoreHex = null, b
 
   const tex = finalizePixelTexture(canvas, false);
   const mat = new THREE.MeshLambertMaterial({ map: tex });
+  storeNpcPaint(key, mat);
+  return mat;
+}
+
+/** Coarse diamond knit on every leg face, shared across both legs and joints. */
+export function getFishnetMaterial(skinHex) {
+  const key = "fishnet|" + skinHex;
+  if (_materialCache.has(key)) return _materialCache.get(key);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 12;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = shadeHex(skinHex, -0.12, 0.32);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#382d45";
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      if ((x + y) % 4 === 0 || (x - y + 2) % 4 === 0) ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const mat = new THREE.MeshLambertMaterial({ map: finalizePixelTexture(canvas) });
   storeNpcPaint(key, mat);
   return mat;
 }

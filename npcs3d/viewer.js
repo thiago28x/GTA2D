@@ -292,6 +292,7 @@ const TOP_LABELS = {
   striped: "Listrada",
   police: "Farda Policial",
   turnoutCoat: "Jaqueta de Bombeiro",
+  clubCorset: "Corpete de Balada",
   dress: "Vestido",
   shirtless: "Sem Camisa",
 };

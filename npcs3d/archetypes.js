@@ -93,6 +93,7 @@ export const NPC_TOP_STYLES = [
   "bikiniTop",
   "sundress",
   "turnoutCoat",
+  "clubCorset",
 ];
 
 export const NPC_BOTTOM_STYLES = [

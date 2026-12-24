@@ -14,6 +14,7 @@ import { normalizeNpcConfig } from "./presets.js";
 import {
   TURNOUT_TAPE_CORE,
   createCachedSolidMaterial,
+  getFishnetMaterial,
   getHeadMaterials,
   getLimbMaterial,
   getTorsoMaterials,
@@ -66,7 +67,7 @@ function resolveSlotColors(config, debugPlaceholder) {
 
   const isBareUpperArm =
     topStyle === "tank" || topStyle === "shirtless" ||
-    topStyle === "cropTop" || topStyle === "bikiniTop" || topStyle === "sundress";
+    topStyle === "cropTop" || topStyle === "bikiniTop" || topStyle === "sundress" || topStyle === "clubCorset";
   const isLongSleeve = topStyle === "longsleeve" || topStyle === "jacket" ||
     topStyle === "police" || topStyle === "turnoutCoat";
   const isDress = topStyle === "dress" || topStyle === "sundress";
@@ -131,8 +132,10 @@ export function buildNpc(configOrId = {}, options = {}) {
     config.topStyle !== "dress" && config.topStyle !== "sundress" ? config.patternColor : null;
   const lowerArmMat = getLimbMaterial(slots.lowerArm, { bandHex: sleeveTape, bandCoreHex: TURNOUT_TAPE_CORE });
   const handMat = createCachedSolidMaterial(slots.hand);
-  const upperLegMat = getLimbMaterial(slots.upperLeg);
-  const lowerLegMat = getLimbMaterial(slots.lowerLeg, {
+  const fishnet = !debugPlaceholder && config.stockings === "fishnet" &&
+    (config.bottomStyle === "miniSkirt" || config.bottomStyle === "skirt") ? getFishnetMaterial(slots.skin) : null;
+  const upperLegMat = fishnet || getLimbMaterial(slots.upperLeg);
+  const lowerLegMat = fishnet || getLimbMaterial(slots.lowerLeg, {
     bandHex: legTape || slots.sockBand,
     bandCoreHex: legTape ? TURNOUT_TAPE_CORE : null,
     bandAtBottom: true,
@@ -341,7 +344,24 @@ export function buildNpc(configOrId = {}, options = {}) {
 
     // Shoe (extends slightly forward along +Z so facing direction reads clearly!)
     const shoeBaseY = -(arch.leg.upperH + arch.leg.lowerH + arch.leg.shoeH) + 0.02;
-    if (config.shoesStyle === "heels") {
+    if (config.shoesStyle === "platformBoots") {
+      const { w, d, shoeD, shoeH } = arch.leg;
+      const toeZ = (shoeD - d) * 0.5;
+      const soleMat = debugPlaceholder ? shoeMat : createCachedSolidMaterial("#161421");
+      const buckleMat = debugPlaceholder ? shoeMat : createCachedSolidMaterial(config.patternColor);
+      // These four pieces move together on the calf when the knee bends.
+      const parts = [
+        [makeBox(w * 1.10, shoeH * 0.44, shoeD * 1.03, soleMat), shoeH * 0.22, toeZ],
+        [makeBox(w * 1.04, shoeH * 0.60, shoeD, shoeMat), shoeH * 0.73, toeZ],
+        [makeBox(w, shoeH * 1.04, d * 1.03, shoeMat), shoeH * 1.39, 0],
+        [makeBox(w * 0.28, shoeH * 0.18, 0.015, buckleMat), shoeH * 1.50, d * 0.52],
+      ];
+      for (const [piece, y, z] of parts) {
+        piece.userData.part = "shoes";
+        piece.position.set(0, shoeBaseY + y, z);
+        pivot.add(piece);
+      }
+    } else if (config.shoesStyle === "heels") {
       // Raised sole on a slim heel post at the back
       const sole = makeBox(arch.leg.w * 0.92, arch.leg.shoeH * 0.5, arch.leg.shoeD, shoeMat);
       sole.position.set(0, shoeBaseY + arch.leg.shoeH * 0.75, (arch.leg.shoeD - arch.leg.d) * 0.5);
