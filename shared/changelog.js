@@ -3,6 +3,7 @@
 // match deploy/release-number.txt, use the deploy date, and describe what
 // players/admins actually got in that release in one or two plain sentences.
 export const CHANGELOG = [
+  { version: "v24", date: "2026-12-24", description: "Discord join reward: join the Turbo Vice Discord server from the showroom HEAT section and get 100 free HEAT, once per account." },
   { version: "v21", date: "2026-12-23", description: "Load speed: cold world startup roughly halved with split release bundles and sparse terrain sampling. My Homes pill and home icons on the map, bigger pulsing player chevron, contacts saving fix." },
   { version: "v20", date: "2026-12-22", description: "Street dialogue stays close and is dismissible, NPC and player chat routed through world speech bubbles, road chevrons extended along the driving route, animated pool water on High graphics, hotel ground pad no longer collides with cars." },
   { version: "v19", date: "2026-12-22", description: "Lobby fix: deduped REGIONS import so auto-join matches production." },
