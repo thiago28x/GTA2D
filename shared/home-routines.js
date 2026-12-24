@@ -1,5 +1,5 @@
 import { interiorRoom, isHomeInterior } from "./interiors.js";
-import { homePropSpec } from "./home-prop-catalog.js";
+import { homePropSpec,mountHomeFixture } from "./home-prop-catalog.js";
 import { insideWalkable, dateRoute } from "./date-venues.js";
 
 export const HOME_VISIT_TRUST = 12;
@@ -11,15 +11,15 @@ export const HOME_GUEST_RADIUS = .23;
 // consume, or move a player's inventory. Local +Z is the furniture front.
 const action = (id, need, seconds, options = {}) => Object.freeze({id,need,ms:seconds*1000,...options});
 export const HOME_ACTIONS = Object.freeze({
-  fridge: action("fridge","snack",5,{hand:"juice",cue:"home_fridge"}),
-  cook: action("cook","snack",9,{offset:.30,cue:"home_cook"}),
+  fridge: action("fridge","snack",5,{hand:"cooler",cue:"home_fridge"}),
+  cook: action("cook","snack",9,{offset:.30,hand:"spoon",cue:"home_cook"}),
   dishes: action("dishes","tidy",6,{offset:-.11}),
   relax: action("relax","rest",12,{seated:true,cue:"home_relax"}),
   read: action("read","curiosity",10,{seated:true,hand:"book",cue:"home_read"}),
   browse: action("browse","curiosity",6),
-  watch: action("watch","rest",15,{seated:true,cue:"home_watch"}),
-  snack: action("snack","snack",8,{hand:"snack",seated:true}),
-  wipe: action("wipe","tidy",6,{cue:"home_wipe"}),
+  watch: action("watch","rest",15,{seated:true,hand:"remote",cue:"home_watch"}),
+  snack: action("snack","snack",8,{hand:"meal",seated:true}),
+  wipe: action("wipe","tidy",6,{hand:"cloth",cue:"home_wipe"}),
   freshen: action("freshen","tidy",6,{cue:"home_mirror"}),
   laundry: action("laundry","tidy",7,{cue:"home_laundry"}),
   admire: action("admire","curiosity",5,{cue:"home_art"}),
@@ -74,13 +74,30 @@ export function homeCanStand(visit,p,radius=HOME_GUEST_RADIUS) {
   }) && insideWalkable(visit,p,radius);
 }
 
-function adjacent(type,p,x,seat) {
+function adjacent(type,p,x,seat,actionId) {
   const room=interiorRoom(type), visit={type,obstacles:room.colliders,cast:[]};
   const points=[];
   const add=(a,b)=>{
     const pos=toWorld(p,a,b);
     if(homeCanStand(visit,pos,.32) && !points.some(pt=>distance(pt,pos)<.12))points.push(pos);
   };
+  if(actionId==="water"){
+    // Round pots have no "back": a plant in a corner can be tended from
+    // whichever side is open. Never move the authored prop or its collider.
+    for(const angle of [0,.78,-.78,1.57,-1.57,2.36,-2.36,3.14]) {
+      add(Math.sin(angle)*(p.w/2+.37), Math.cos(angle)*(p.d/2+.37));
+    }
+    return Object.freeze(points.slice(0,4));
+  }
+  if(actionId==="admire"){
+    // Read a print from a natural viewing distance using its actual mounted
+    // orientation; touching a wall directly should not be the only option.
+    for(const distance of [.72,.99,1.22,1.49,1.76,2.03])for(const side of [0,-.25,.25,-.47,.47,-.69,.69]){
+      const view=toWorld(p,side,p.d*.5+distance);
+      if(clearSight(room,view,toWorld(p,0,p.d*.5+.12)))add(side,p.d*.5+distance);
+    }
+    return Object.freeze(points.slice(0,4));
+  }
   for(const forward of [.36,.47]){
     for(const side of [0,-.20,.20,-.40,.40,-.54,.54]){
       // A cook can step diagonally around a counter corner, but still stands
@@ -108,22 +125,23 @@ function seatFor(p) {
   const x=p.type==="sofa" && p.w>1.3 ? -(p.w-2*Math.min(.24,p.w*.18))*.23 : 0;
   return {x,z:p.d*.08,y:p.h*.5425};
 }
+function clearSight(room,from,to) {
+  for(let i=1;i<12;i++){
+    const f=i/12,point={x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f};
+    if(room.walls?.some(w=>wallDistance(w,point)<.08))return false;
+  }
+  return true;
+}
 function nearTv(type,seat,p,all) {
+  const room=interiorRoom(type);
   return all.filter(o=>tvTypes.has(o.type) && distance(seat,o)<=5.5)
     .filter(o=>{
-      // Face the screen only if a seating pocket actually looks in that
-      // direction; no 180-degree twist through a sofa's backrest.
-      const h=p.heading??0,angle=headingTo(seat,o)-h;
+      // Face the screen only if the seat actually looks that way and
+      // there's no partition separating the sofa from the glass.
+      const h=p.heading??0, angle=headingTo(seat,o)-h;
       if(Math.cos(angle)<.48)return false;
       const arm=toWorld(o,0,o.d/2+.22);
-      const room=interiorRoom(type);
-      // Don't watch a television through a partition or in another room.
-      for(let i=1;i<10;i++){
-        const f=i/10;
-        const pt={x:seat.x+(arm.x-seat.x)*f,z:seat.z+(arm.z-seat.z)*f};
-        if(room.walls?.some(w=>wallDistance(w,pt)<.08))return false;
-      }
-      return room.floors?.some(f=>floorContains(f,arm));
+      return clearSight(room,seat,arm) && room.floors?.some(f=>floorContains(f,arm));
     })
     .sort((a,b)=>distance(a,seat)-distance(b,seat))[0]??null;
 }
@@ -139,7 +157,11 @@ export const homeFixtureId = index => "furniture:"+index;
 export function homeFurnitureSites(type) {
   if(!isHomeInterior(type))return [];
   if(cache.has(type))return cache.get(type);
-  const specs=(interiorRoom(type).props??[]).map((p,i)=>({ ...homePropSpec(p),id:homeFixtureId(i) }));
+  const room=interiorRoom(type);
+  const specs=(room.props??[]).map((p,i)=>{
+    const spec={...homePropSpec(p),id:homeFixtureId(i)};
+    return room.rooms?mountHomeFixture(spec,room.walls):spec;
+  });
   const sites=[];
   for(const p of specs){
     if(!Object.hasOwn(propActions,p.type))continue;
@@ -147,14 +169,16 @@ export function homeFurnitureSites(type) {
       const action=HOME_ACTIONS[id];
       const mount=action.seated?seatFor(p):null;
       const x=mount?.x??p.w*(action.offset??0);
-      const approach=adjacent(type,p,x,mount);
+      const approach=adjacent(type,p,x,mount,id);
       if(!approach.length)continue;
-      const focal=toWorld(p,x,p.d*.12);
+      const focal=toWorld(p,x,id==="water"?0:p.d*.12);
       const seat=mount && {...toWorld(p,x,mount.z),seat:mount.y+(p.y??0),heading:p.heading??0};
       const tv=id==="watch" ? nearTv(type,seat,p,specs) : null;
       if(id==="watch" && !tv)continue;
+      const litCorner=id==="read" && specs.some(o=>o.light && o.type!=="utilityLamp" &&
+        distance(seat,o)<Math.min(2.05,o.light.radius*.83) && clearSight(room,seat,o));
       sites.push(Object.freeze({id:p.id+":"+id,fixtureId:p.id,triggers:tv?.id??p.id,fixtureType:p.type,
-        action,approach, target:focal, seat:seat&&{...seat,heading:tv?headingTo(seat,tv):seat.heading}}));
+        action,approach, target:focal,litCorner,seat:seat&&{...seat,heading:tv?headingTo(seat,tv):seat.heading}}));
     }
   }
   const result=Object.freeze(sites);
@@ -201,19 +225,22 @@ export function homeMoment(time) {
 export function homeSiteWeight(state,site,persona,position,moment=null) {
   if(state.recent[0]===site.action.id && state.recent.length>0)return 0;
   const need=state.needs[site.action.need]??0.4;
-  const score=(.14+need)**2*(interests[persona]?.[site.action.id]??1)*(momentWeights[moment]?.[site.action.id]??1);
+  const lampBoost=site.litCorner && ["quiet","daydreamer"].includes(persona) ? (moment==="quiet"?1.62:1.22):1;
+  const score=(.14+need)**2*(interests[persona]?.[site.action.id]??1)*(momentWeights[moment]?.[site.action.id]??1)*lampBoost;
   return score * (state.recent.includes(site.action.id)?.26:1) / (1 + distance(position,site.approach[0])*.085);
 }
 const followUps=Object.freeze({
-  cook:{foodie:"snack",competitor:"dishes",default:"dishes"},
-  fridge:{foodie:"snack",default:"relax"},
-  browse:{quiet:"read",crateDigger:"read"},
-  water:{daydreamer:"admire",default:"wipe"},
+  cook:{foodie:["snack"],competitor:["dishes"],default:["dishes"]},
+  fridge:{foodie:["cook","snack"],default:["relax"]},
+  browse:{quiet:["read"],crateDigger:["watch","read"],daydreamer:["admire"]},
+  water:{daydreamer:["admire"],default:["wipe"]},
+  dishes:{competitor:["tinkering"]},
 });
-export function homeFollowup(state,action,persona,roll){
+export function homeFollowup(state,action,persona,roll,options=null){
   const candidates=followUps[action];
-  const next=candidates?.[persona]??candidates?.default;
-  return next && roll<(candidates[persona] ? .42 : .24) && !state.recent.includes(next) ? next : null;
+  if(!candidates || roll>=(candidates[persona] ? .42 : .24))return null;
+  return (candidates[persona]??candidates.default??[]).find(id=>
+    !state.recent.includes(id) && (!options || options.some(site=>site.action.id===id)))??null;
 }
 export function homeRoutineDone(state,action,now,roll=.5) {
   for(const key of Object.keys(state.needs))state.needs[key]=Math.min(1,state.needs[key]+.12);

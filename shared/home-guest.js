@@ -148,7 +148,7 @@ function stopUsing(guest,visit,actor,now,complete=true,point=guestStandPoint(vis
     homeRoutineDone(guest.state,action,now,guest.random());
     // A short sequel gives occasional kitchen/sitting sequences a beginning
     // and an end. No need can chain forever or block the player's requests.
-    guest.followup=guest.linked?null:homeFollowup(guest.state,action.id,guest.persona,guest.random());
+    guest.followup=guest.linked?null:homeFollowup(guest.state,action.id,guest.persona,guest.random(),guest.options);
     if(guest.followup)guest.state.nextAt=now+2750+900*guest.random();
   }else{
     guest.followup=null;

@@ -1,8 +1,8 @@
 import * as THREE from "three";
+import {HOME_ACTIONS} from "../shared/home-routines.js";
 import { animateDateGrip, DATE_HAND_OFFSET } from "./date-grips.js";
 import { applyDateSeat, disposeDateProp, makeDateServing } from "./date-scene.js";
 
-const handFor=Object.freeze({fridge:"cooler",snack:"meal",read:"book",water:"water",cook:"spoon",wipe:"cloth",watch:"remote"});
 const smooth=THREE.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 const pulse=(t,hz)=>(Math.sin(t*hz*Math.PI*2)+1)/2;
@@ -108,7 +108,7 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
   };
   const ease=smooth(t,0,.55);
   const beat=Math.sin(t*4.6)*ease;
-  hand(entry,handFor[id],(id!=="fridge" || t>1.27) && (id!=="watch" || t<3.29));
+  hand(entry,Object.hasOwn(HOME_ACTIONS,id)?HOME_ACTIONS[id].hand:null,(id!=="fridge" || t>1.27) && (id!=="watch" || t<3.29));
   if(id==="fridge"){
     const pull=envelope(t,0,.58,1.19,1.56);
     const sip=envelope(t,1.76,2.3,3.16,3.77);

@@ -355,3 +355,27 @@ test("a truly blocked door gets a single quiet wait line and bounded departure",
   expect(actor.x).toBe(p.x);
   expect(actor.z).toBe(p.z);
 });
+
+test("safely reachable décor reflects the actual mounted room, not a raw prop heading",async()=>{
+  const {homePropSpec,mountHomeFixture}=await import("../../shared/home-prop-catalog.js");
+  const {homeFollowup}=await import("../../shared/home-routines.js");
+  let roomsWithArt=0,roomsWithPlants=0,roomsWithLight=0;
+  for(const type of types()){
+    const visit=createVisit(type,"fixture"),room=interiorRoom(type);
+    const reachable=homeFurnitureSites(type).filter(site=>site.approach.some(p=>homeRoute(visit,room.spawn,p)));
+    for(const site of reachable.filter(site=>site.action.id==="admire")){
+      const index=Number(site.fixtureId.split(":")[1]),raw=homePropSpec(room.props[index]);
+      const mounted=room.rooms?mountHomeFixture(raw,room.walls):raw;
+      expect(Math.hypot(site.target.x-mounted.x,site.target.z-mounted.z),type).toBeLessThan(.06);
+    }
+    roomsWithArt+=Number(reachable.some(site=>site.action.id==="admire"));
+    roomsWithPlants+=Number(reachable.some(site=>site.action.id==="water"));
+    roomsWithLight+=Number(reachable.some(site=>site.litCorner));
+    const noCook=reachable.filter(site=>site.action.id!=="cook");
+    const follow=homeFollowup({recent:["fridge"]},"fridge","foodie",.2, noCook);
+    expect(follow,null).not.toBe("cook");
+  }
+  expect(roomsWithArt).toBeGreaterThanOrEqual(4);
+  expect(roomsWithPlants).toBeGreaterThanOrEqual(6);
+  expect(roomsWithLight).toBeGreaterThanOrEqual(6);
+});

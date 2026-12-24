@@ -101,3 +101,35 @@ export function homePropSpec(placement) {
   if (!placement || !Object.hasOwn(HOME_PROP_CATALOG, placement.type)) return null;
   return { ...HOME_PROP_CATALOG[placement.type], ...placement };
 }
+
+// Upgraded rooms use genuinely wall-mounted sconces, prints and garage
+// task lights. Put the mounting face on the nearest wall and keep upper
+// wall fixtures in the same cutaway visibility group as that wall.
+export function mountHomeFixture(p,walls) {
+  const mountY={artwork:1.21,wallSconce:1.43,utilityLamp:1.82}[p.type];
+  if(mountY===undefined||p.y!==undefined)return p;
+  let best;
+  const facing=[Math.sin(p.heading??0),Math.cos(p.heading??0)];
+  for(const w of walls){
+    if(w.entryDoor||w.garageDoor||w.door||w.kind==="rail"||w.kind==="screen")continue;
+    const dx=w.x2-w.x1,dz=w.z2-w.z1,length=Math.hypot(dx,dz);
+    if(length<p.w+.08)continue;
+    let nx=-dz/length,nz=dx/length;
+    if(Math.abs(nx*facing[0]+nz*facing[1])<.8)continue;
+    // The fixture is on the prop's actual side of the wall, even when an
+    // original garage strip-light placement has the opposite facing.
+    if(nx*(p.x-w.x1)+nz*(p.z-w.z1)<0){nx=-nx;nz=-nz;}
+    const raw=((p.x-w.x1)*dx+(p.z-w.z1)*dz)/(length*length);
+    const t=Math.max(p.w*.54/length,Math.min(1-p.w*.54/length,raw));
+    const x=w.x1+t*dx,z=w.z1+t*dz;
+    const distance=Math.hypot(x-p.x,z-p.z);
+    if(distance>.58||best&&distance>=best.distance)continue;
+    best={w,x,z,nx,nz,distance};
+  }
+  if(!best)return p;
+  const {w,x,z,nx,nz}=best;
+  const outer=w.kind!=="partition", offset=(outer?.145:.115)/2+p.d/2+.012;
+  return {...p,x:x+nx*offset,z:z+nz*offset,heading:Math.atan2(nx,nz),
+    y:outer?Math.min(mountY,w.height-p.h-.09):Math.min(mountY,1-p.h-.06),
+    ...(outer?{cutawayFixture:{normalX:-nx,normalZ:-nz}}:{})};
+}
