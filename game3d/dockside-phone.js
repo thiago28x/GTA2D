@@ -549,9 +549,12 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   const receiptScreen = el("div", "dockside-screen");
   const receiptHeader = el("div", "dockside-status", "VICE MOBILE · MESSAGE");
   const receiptBody = el("div", "dockside-body");
+  const receiptFrom = el("div", "dockside-from");
+  const receiptAvatar = el("span", "dockside-receipt-avatar");
   const receiptName = el("strong", "dockside-receipt-name");
+  receiptFrom.append(receiptAvatar, receiptName);
   const receiptCopy = el("div", "dockside-thread");
-  receiptBody.append(receiptName, receiptCopy);
+  receiptBody.append(receiptFrom, receiptCopy);
   receiptScreen.append(receiptHeader, receiptBody);
   receipt.append(receiptScreen);
   document.body.append(receipt);
@@ -561,7 +564,13 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     clearTimeout(receiptTimer);
     if (activeReceiptToastId) hudDirector?.dismissToast(activeReceiptToastId);
   });
-  function showReceipt(sender, text, { toastId = "sms:receipt", dedupeKey = null, priority = TOAST_PRIORITY.AMBIENT, durationMs = 6500, header = "VICE MOBILE · MESSAGE" } = {}) {
+  function showReceipt(sender, text, { avatar = null, toastId = "sms:receipt", dedupeKey = null, priority = TOAST_PRIORITY.AMBIENT, durationMs = 6500, header = "VICE MOBILE · MESSAGE" } = {}) {
+    const populate = () => {
+      receiptHeader.textContent = header;
+      receiptAvatar.replaceChildren(portrait(sender, avatar));
+      receiptName.textContent = sender;
+      receiptCopy.textContent = text;
+    };
     if (hudDirector) {
       hudDirector.enqueueToast({
         id: toastId,
@@ -570,9 +579,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         durationMs,
         show: () => {
           activeReceiptToastId = toastId;
-          receiptHeader.textContent = header;
-          receiptName.textContent = sender;
-          receiptCopy.textContent = text;
+          populate();
           receipt.hidden = false;
         },
         hide: () => {
@@ -585,9 +592,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       return;
     }
     clearTimeout(receiptTimer);
-    receiptHeader.textContent = header;
-    receiptName.textContent = sender;
-    receiptCopy.textContent = text;
+    populate();
     receipt.hidden = false;
     receiptTimer = setTimeout(() => { receipt.hidden = true; }, durationMs);
   }
@@ -604,6 +609,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       // Historical/reloaded SMS stay silent; live SMS queue through the HUD Director.
       if (hudDirector || (stage === "closed" && !dialogueOpen())) {
         showReceipt(sender, message.text, {
+          avatar: message.portrait || null,
           toastId: "sms:" + message.id,
           priority: TOAST_PRIORITY.AMBIENT,
           durationMs: 7000,
@@ -634,6 +640,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     seen.add(msgId);
     if (!silent) {
       showReceipt(from, fullText, {
+        avatar: avatar || null,
         toastId: msgId,
         dedupeKey: msgId,
         priority: TOAST_PRIORITY.OBJECTIVE,

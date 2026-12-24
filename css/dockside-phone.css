@@ -102,7 +102,10 @@ body.th-game .dockside-actions .is-primary { background:#075ac4; border-color:#0
 body.th-game .dockside-actions .is-primary:hover { background:#004390; color:#fff; }
 body.th-game .dockside-actions button:disabled { opacity:.6; }
 .dockside-respray-sms { --phone-peek:min(220px, calc(100dvh - 24px)); z-index:78; pointer-events:none; }
-.dockside-receipt-name { display:block; padding:9px 0 5px; }
+.dockside-respray-sms .dockside-from { padding:8px 0 6px; gap:8px; }
+.dockside-respray-sms .dockside-from .dockside-avatar { width:34px; height:34px; font-size:13px; }
+.dockside-receipt-avatar { display:contents; }
+.dockside-receipt-name { display:block; font-size:15px; line-height:1.2; }
 @keyframes phone-rise { from { transform:translateY(36px); opacity:0; } to { transform:none; opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .dockside-phone { animation:none; transition:none; } }
 @media (pointer:coarse) { .dockside-sms-pill kbd { display:none; } }
