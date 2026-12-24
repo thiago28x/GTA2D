@@ -1,3 +1,4 @@
+import { collectionEffect } from "./collection-progression.js";
 import { COLLECTING_ITEMS } from "./collecting-items.js";
 
 export const BAG_SLOTS = 12;
@@ -14,10 +15,15 @@ export function bagSlots(rows) {
   }, 0);
 }
 
+export const bagCapacity = ranks => BAG_SLOTS + collectionEffect(ranks,"capacity");
+export function canFitBagQuantity(rows, itemId, deltaQty, ranks={}) {
+  const stack=bagStackSize(itemId);
+  if(!stack || !Number.isSafeInteger(deltaQty) || deltaQty<1)return false;
+  const current=rows.find(row=>row.itemId===itemId)?.quantity||0;
+  return bagSlots(rows)-Math.ceil(current/stack)+Math.ceil((current+deltaQty)/stack)<=bagCapacity(ranks);
+}
 export function collectingGrantAllowed(rows, itemId, deltaQty, reason = "pickup_fruit", ranks = {}) {
   const item = Object.hasOwn(COLLECTING_ITEMS, itemId) ? COLLECTING_ITEMS[itemId] : null;
   if (!item || !bagStackSize(itemId) || deltaQty !== 1 || !(reason === "pickup_fruit" ? item.subtype === "treeFruit" : Boolean(item.worldSpawn && item.model))) return false;
-  const stack = bagStackSize(itemId);
-  const current = rows.find(row => row.itemId === itemId)?.quantity || 0;
-  return bagSlots(rows) - Math.ceil(current / stack) + Math.ceil((current + 1) / stack) <= BAG_SLOTS + 2 * (ranks.capacity ?? 0);
+  return canFitBagQuantity(rows,itemId,deltaQty,ranks);
 }

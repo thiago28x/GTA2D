@@ -1,3 +1,4 @@
+import { collectionEffect } from "./collection-progression.js";
 import { staticColliderCandidates } from "./static-collider-index.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { getYacht } from "./yachts.js";
@@ -303,6 +304,7 @@ export function stepPlayerOnFoot(
     allowWater = true,
     map = null,
     interior = false,
+    collectionRanks,
   } = {}
 ) {
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
@@ -313,8 +315,8 @@ export function stepPlayerOnFoot(
   const dir = getCameraRelativeMoveDir(input, azimuth);
   const sprinting = Boolean(input?.sprint) && dir.moving;
   const maxSpeed = wasInWater
-    ? (spec.swimSpeed ?? spec.runSpeed)
-    : (sprinting ? spec.runSpeed : spec.walkSpeed);
+    ? (spec.swimSpeed ?? spec.runSpeed)*(1+collectionEffect(collectionRanks,"swimming"))
+    : (sprinting ? spec.runSpeed*(1+collectionEffect(collectionRanks,"endurance")) : spec.walkSpeed);
 
   const targetVx = dir.moving ? dir.x * maxSpeed : 0;
   const targetVz = dir.moving ? dir.z * maxSpeed : 0;

@@ -1,4 +1,4 @@
-import { initialCollection, recordFind, spendCollection } from "../shared/collection-state.js";
+import { initialCollection, recordFind, spendCollection, planCollectionGrant, collectionReplay } from "../shared/collection-state.js";
 import { collectingGrantAllowed } from "../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../shared/crime-reward-receipts.js";
@@ -42,7 +42,7 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
           if (n) inventory.set(key,n); else inventory.delete(key);
         }
       }
-      return {ok:!!change,collection,bagInventory:await this.getInventory(id)};
+      return {ok:!!change||collectionReplay(collection,request),collection,bagInventory:await this.getInventory(id)};
     },
     getInventory: async () => [...inventory].map(([itemId,quantity]) => ({itemId,quantity})),
     getPlayerFlags:async(_id,prefix="")=>[...flags].filter(key=>key.startsWith(prefix)),
@@ -51,12 +51,12 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
       if(typeof id!=="string"||!id.startsWith("wildfind:")||typeof key!=="string"||!key.startsWith("collectible:")||!key.endsWith(":back"))return{ok:false,error:"UNKNOWN_PICKUP"};
       const itemId="goldenFlamingo",quantity=inventory.get(itemId)??0,prior=this.ledger.get(id);
       if(prior)return prior.playerId===playerId&&prior.itemId===itemId&&prior.reason==="collectible_flamingo"?
-        {ok:true,money,itemQuantity:quantity,amount:prior.deltaMoney,rewardFlag:prior.meta.rewarded?key:null}:{ok:false,error:"IDEMPOTENCY_CONFLICT"};
+        {ok:true,money,collection,itemQuantity:quantity,amount:prior.deltaMoney,rewardFlag:prior.meta.rewarded?key:null}:{ok:false,error:"IDEMPOTENCY_CONFLICT"};
       if(!collectingGrantAllowed([...inventory].map(([itemId,quantity])=>({itemId,quantity})),itemId,1,"pickup_collecting",collection.ranks))return{ok:false,error:"BAG_FULL"};
       const first=!flags.has(key),count=[...flags].filter(flag=>flag.startsWith("collectible:")).length+1;
       const amount=first?COLLECTIBLE_REWARD+(COLLECTIBLE_MILESTONES[count]||0):0;
       if(!validWalletBalance(money)||!validWalletBalance(money+amount)||!validInventoryQuantity(quantity+1))return{ok:false,error:"INVALID_TRANSACTION"};
-      const progress=recordFind(collection,itemId);
+      const progress=recordFind(collection,itemId,Date.now(),{firstFlamingoMilestone:first});
       if(!progress)return{ok:false,error:"WINDOW_LIMIT"};
       collection=progress;
       if(first){flags.add(key);const p=this.players.get("solo");p.stats??={};p.stats.flamingosCollected=(p.stats.flamingosCollected||0)+1;recordEconomyStats(p,{deltaMoney:amount});}
@@ -83,9 +83,15 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
         const existing=this.ledger.get(idempotencyKey);
         if(existing && (existing.playerId!==playerId || (existing.reason!=="tx"&&existing.reason!==reason) || existing.itemId!==itemId))
           return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
-        return {ok:true,idempotentReplay:true,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{itemQuantity:inventory.get(itemId)??0}:{}),...(includeReceipt&&existing?{details:economyReceiptDetails(existing.deltaMoney,existing.meta)}:{})};
+        return {ok:true,idempotentReplay:true,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{collection,itemQuantity:inventory.get(itemId)??0,grantedQuantity:existing?.deltaQty??1}:{}),...(includeReceipt&&existing?{details:economyReceiptDetails(existing.deltaMoney,existing.meta)}:{})};
       }
-      if ((reason === "pickup_fruit" || reason === "pickup_collecting") && !collectingGrantAllowed([...inventory].map(([itemId, quantity])=>({itemId,quantity})),itemId,deltaQty,reason,collection.ranks)) return {ok:false,error:"BAG_FULL"};
+      let plan;
+      if(reason==="pickup_fruit"||reason==="pickup_collecting"){
+        if(deltaQty!==1)return {ok:false,error:"INVALID_TRANSACTION"};
+        plan=planCollectionGrant([...inventory].map(([itemId,quantity])=>({itemId,quantity})),collection,itemId,reason);
+        if(plan.error)return {ok:false,error:plan.error};
+        deltaQty=plan.quantity;
+      }
       const nextMoney=money+deltaMoney;
       if(!Number.isSafeInteger(nextMoney))return {ok:false,error:"INVALID_TRANSACTION"};
       if (nextMoney<0) return {ok:false,error:"INSUFFICIENT_FUNDS"};
@@ -95,11 +101,7 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
       if (quantity>maxQty) return {ok:false,error:"ALREADY_OWNED"};
       if (quantity<0) return {ok:false,error:"INSUFFICIENT_ITEMS"};
       if(!validInventoryQuantity(quantity))return {ok:false,error:"INVALID_TRANSACTION"};
-      if (reason==="pickup_fruit" || reason==="pickup_collecting") {
-        const progress=recordFind(collection,itemId);
-        if(!progress)return{ok:false,error:"WINDOW_LIMIT"};
-        collection=progress;
-      }
+      if(plan)collection=plan.state;
       if (itemId) inventory.set(itemId,quantity);
       if (idempotencyKey) {
         ledger.add(idempotencyKey);
@@ -109,7 +111,7 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
       if(playerMesh) await this.setPlayerMesh(playerId,playerMesh);
       recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0,
         finesPaid:reason==="police_fine"&&deltaMoney<0?-deltaMoney:0});
-      return {ok:true,idempotentReplay:false,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{collection,itemQuantity:quantity}:{}),...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
+      return {ok:true,idempotentReplay:false,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{collection,itemQuantity:quantity,grantedQuantity:deltaQty}:{}),...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
         ...(includeReceipt?{details:economyReceiptDetails(deltaMoney,preparedMeta.value)}:{})};
     },
   };

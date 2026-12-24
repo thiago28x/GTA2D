@@ -32,6 +32,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 
+- Collection V1: isolated feature/collection-progression; permanent 27-item compendium, six-hour pools, XP and six upgrade paths. Playtest before any dev merge; docs/collection-progression-v1.md.
+
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
 
 - Local test tools on normal dev port 5173: `/missions.html` has a read-only map snapshot and disposable story runtime; `/items.html` simulates rotations and storage in memory. Neither has a production endpoint. See `docs/mission-studio.md` and `docs/items-lab.md`.

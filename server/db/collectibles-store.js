@@ -23,13 +23,13 @@ export const memoryCollectibleMethods = {
     if(!player)return{ok:false,error:"PLAYER_NOT_FOUND"};
     const inv=this.inventory.get(playerId)??new Map(),quantity=inv.get(flamingoItem)??0;
     const prior=this.ledger.get(id);
-    if(prior)return replay(prior,playerId,player.money,quantity);
+    if(prior)return {...replay(prior,playerId,player.money,quantity),collection:this.readCollection(playerId)};
     const progress=this.readCollection(playerId);
     if(!collectingGrantAllowed([...inv].map(([itemId,quantity])=>({itemId,quantity})),flamingoItem,1,"pickup_collecting",progress.ranks))return{ok:false,error:"BAG_FULL"};
-    const collection=recordFind(progress,flamingoItem);
-    if(!collection)return{ok:false,error:"WINDOW_LIMIT"};
     const flags=this.flags.get(playerId)??new Set();
     const first=!flags.has(flagKey);
+    const collection=recordFind(progress,flamingoItem,Date.now(),{firstFlamingoMilestone:first});
+    if(!collection)return{ok:false,error:"WINDOW_LIMIT"};
     const amount=first?amountFor([...flags].filter(key=>key.startsWith(prefix)).length+1):0;
     if(!validWalletBalance(player.money)||!validWalletBalance(player.money+amount)||!validInventoryQuantity(quantity+1))return{ok:false,error:"INVALID_TRANSACTION"};
     if(first){
@@ -87,13 +87,13 @@ export const pgCollectibleMethods = {
       const rows=bagRows.map(row=>({itemId:row.itemId,quantity:Number(row.quantity)}));
       const quantity=rows.find(row=>row.itemId===flamingoItem)?.quantity??0;
       const [prior]=await tx`SELECT player_id AS "playerId",item_id AS "itemId",reason,delta_money AS "deltaMoney",meta FROM economy_ledger WHERE idempotency_key=${id}`;
-      if(prior)return replay(prior,playerId,money,quantity);
+      if(prior)return {...replay(prior,playerId,money,quantity),collection:await loadCollection(tx,playerId,rows)};
       const progress=await loadCollection(tx,playerId,rows);
       if(!collectingGrantAllowed(rows,flamingoItem,1,"pickup_collecting",progress.ranks))return{ok:false,error:"BAG_FULL"};
-    const collection=recordFind(progress,flamingoItem);
-    if(!collection)return{ok:false,error:"WINDOW_LIMIT"};
       const [existing]=await tx`SELECT flag_key FROM player_flags WHERE player_id=${playerId} AND flag_key=${flagKey}`;
       const first=!existing;
+      const collection=recordFind(progress,flamingoItem,Date.now(),{firstFlamingoMilestone:first});
+      if(!collection)return{ok:false,error:"WINDOW_LIMIT"};
       let amount=0;
       if(first){
         const [{count}]=await tx`SELECT count(*)::int AS count FROM player_flags WHERE player_id=${playerId} AND flag_key LIKE 'collectible:%'`;

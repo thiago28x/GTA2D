@@ -25,7 +25,7 @@ test("recipes use playable items and scale through the rank cap", () => {
 });
 
 test("shared hubcaps cannot pay twice and failures leave inventory intact", () => {
-  const state = { ranks: {}, inventory: { hubcap: 3, sparkPlug: 5, goldenFlamingo: 1 } };
+  const state = { ranks: {}, inventory: { hubcap: 3, sparkPlug: 5, goldenFlamingo: 1, seaGlass:5 } };
   const result = previewUpgrade(state, "motorhead", 0);
   expect(result.inventory.hubcap).toBe(0);
   expect(previewUpgrade(result, "capacity", 0)).toBeNull();

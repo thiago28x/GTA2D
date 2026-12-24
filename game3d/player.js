@@ -808,6 +808,7 @@ export class UserPlayer {
       colliders,
       vehicleObstacles,
       spec: this.spec,
+      collectionRanks:this.collectionRanks,
       map: this.map,
       interior: this.interiorMode,
     };
@@ -927,6 +928,7 @@ export class UserPlayer {
         colliders,
         vehicleObstacles,
         spec: this.spec,
+        collectionRanks:this.collectionRanks,
         map: this.map,
       });
     }

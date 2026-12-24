@@ -1,16 +1,38 @@
 # Incremental collecting V1
 
-Work on feature/collection-progression only. Keep this isolated from dev and production. The earlier collecting-system-plan is background. Skip quests, NPCs, stories, dates, location history, trading, cooking and payments.
+**Review branch:** `feature/collection-progression`, based on dev `eeeaf36`. Keep isolated until Ana has playtested it. No production deploy, quests, NPC/story dependencies, trading, dates, cooking, payments, discovery dates or location history.
 
-## Current checkpoint
+## Player loop
 
-Shared rules and focused unit tests only. No active gameplay changes yet. Costs, XP thresholds and effect sizes are provisional. Run DATABASE_URL="" bun test server/test/collection-progression.test.js.
+Find materials → unlock entries in the permanent Compendium → spend materials on competing upgrades or convert duplicates into collector XP → return for the next six-hour pool. Bag (B or touch icon) contains Inventory, Compendium and Upgrades. The 27 currently obtainable catalog types have rarity, stack size, at least one material recipe, and an XP/disposal path. Unavailable clothing/seasonal-preview entries do not count against completion.
 
-## Integration order and acceptance criteria
+- Collector level is separate from existing crime progression. First discovery: 25 XP. Convert one or all duplicates (keeps one): common 5, uncommon 10, rare 20 XP per unit. Consuming the last unit requires explicit confirmation; discoveries remain unlocked. Only physically gathered honeycomb can grant conversion XP.
+- Six-hour UTC **eligibility** windows (00/06/12/18 UTC); one-minute bounded replenishment still moves and refills eligible shared stock only away from observers. Beaches, shore, salvage, treasure, wetland and grove cycles cover all variants. Fruit trees retain stable crop types and ordinary 45-second crop recovery. Auto trees supplement missing fruit varieties without altering existing assigned or authored fruit/None choices or writing map JSON. Golden flamingos retain existing yard milestones.
+- A player can claim up to three copies per rare item per window across rooms and restarts; a genuinely new golden-flamingo yard milestone is exempt (existing once-only cash receipt remains intact). Luck never increases shared stock or bypasses the rare cap.
+- No new cash or HEAT generation, premium multipliers, paid materials or trading. Bag begins at 12 stack slots; progression can reach 32 without any purchase.
 
-1. Add persistent player discoveries, XP, ranks and window counters to memory and database stores. Bootstrap from inventory and existing flamingo flags once. Preserve discoveries permanently after spending. Award first-find XP once inside the pickup transaction. Allow conversion of spare quantities for XP so a full 12-slot bag always has a way out. Confirm last-copy spending. Never let purchased honeycomb generate unlimited XP.
-2. Use a six-hour UTC featured pool per habitat. Keep common supplies available between changes. Vary eligible species so one five-minute sweep cannot finish the book. Separate pool selection from replenishment so a busy room cannot empty for six hours. Keep current clearance and player proximity safeguards. Limit rare grants per account per window across reconnects, rooms and restarts. Verify coverage over a simulated week.
-3. Add authenticated upgrade and XP conversion actions. Lock the account, check idempotency key and expected rank, recompute costs from server inventory, debit and award atomically. Return authoritative balances and ranks. Preserve existing flamingo milestone flags and wallet. Test duplicate requests, concurrent pickup and spend, stale state, restart, rollback and invalid quantities.
-4. Apply capacity at every inventory grant and in bag UI. Apply endurance, swimming and acceleration in authoritative simulation and prediction. Check for actual stamina support before exposing endurance. Use bounded relative rare bonus for personal rolls only. Extend detection with visible hints while respecting nearby spawn protection. Verify each effect against rank zero and cap. Never require a limited item to progress.
-5. Expand the bag into mobile and desktop Inventory, Compendium and Upgrades tabs. Show owned quantities, rarity, locked silhouettes, category completion, XP progress, next pool countdown, current and next effect, missing ingredients and alternate uses. Translate EN, PT-BR, ES, IT. Support touch, keyboard, close and input restoration.
-6. Audit all playable materials for at least two spending choices, including duplicate XP. Add overlapping recipes where most needed. Verify high ranks can be afforded within attainable bag capacity and flamingo limits. Playtest early progression, full bag recovery and reconnect on isolated local data. Record tests and remaining issues before handoff.
+## Permanent upgrades (10 ranks each)
+
+Each has three alternative recipes. The current rank determines ingredient cost and effects. Costs scale by `ceil(base × (1 + 0.24 × rank))` except one-copy dress/ornament shortcuts. Every upgrade has an attainable non-premium route from the initial bag, verified at all ranks. Ingredients overlap across recipes and competing XP conversion.
+
+| Upgrade | Effect per rank | Rank 1 example |
+| --- | --- | --- |
+| Endurance | +3% sprint speed (there is no stamina simulation yet) | 10 mango + 5 honeycomb |
+| Lucky Hands | +2 percentage points chance of an extra personal rare copy, within the same claim cap | 5 blue conch + 1 pearl |
+| Motorhead | +2% road vehicle acceleration, no top-speed or aircraft/boat bonus | 5 spark plug + 3 hubcap |
+| Deep Pockets | +2 stack slots | 3 hubcap + 5 sea glass |
+| Island Native | +5% swim speed | 5 coconut + 3 red crab |
+| Treasure Hunter | +10% detection radius for small world finds; physical pickup range unchanged | 8 sea glass + 1 doubloon |
+
+The authoritative on-foot/indoor/swim/road-vehicle simulation and client prediction apply the same bounded ranks. Distant hints use shared tiny glint geometry rather than additional detailed models. These are V1 tuning values, not measured economy balance; adjust after representative play sessions.
+
+## Persistence and authority
+
+Collection metadata is additive in the existing JSONB player_flags row `collection:v1`, initialized once from existing inventory and flamingo flags behind the account lock. First discovery and personal bonus are committed with the physical pickup inventory/receipt. Mutations require the authenticated room player, exact revision, relevant quantities/rank, allowed recipe and request ID. Debits, rank/XP and receipt are atomic; recent receipts replay without another debit and older stale revisions cannot spend. Player data is delivered only to that player. Solo uses the same rules in its disposable session; online database state survives reconnect and process restart. No destructive database migration.
+
+## Validation and review
+
+- Real authored Vice Key simulation: all six fruit types are harvestable; all 27 playable entries appear across a simulated week. Each six-hour window exposes 20 distinct items including fruit, so one sweep cannot complete the book. Existing roads and map geometry were untouched.
+- Focused tests exercise alternate recipe coverage and bag affordability at every rank, clock windows, personal bonus/cap, first-time flamingo flags, last-copy and bulk conversion, duplicate/stale/concurrent requests, private WebSocket receipts and rejoin, disposable PostgreSQL rollback and restart, and real movement effects.
+- Actual Chromium game: used the E interaction for an animated crab, opened the bag, confirmed last-copy conversion (25→30 XP), saw the entry remain unlocked, used seeded recipe materials to click Deep Pockets and observed 12→14 slots. Escape restored control. Desktop 1280×800 and actual touch-mode landscape iframe 844×390 render checked; no browser runtime exceptions. Recipe seed was a QA fixture, not a claim of a full grind playthrough.
+- Deferred after V1: actual handheld performance and session-length balance, player-facing storage/display, additional recipes, market and story integration. No production or dev merge in this feature branch.

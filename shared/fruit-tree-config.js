@@ -40,3 +40,25 @@ export function fruitForTree(entry) {
   const hash = stableHash(entry.id);
   return hash % 8 === 0 ? choices[(hash >>> 8) % choices.length] : null;
 }
+// Auto fruit assignments must keep collection completion possible when the
+// current authored map has enough compatible trees. Preserve every explicit
+// fruit/none choice and every previous sparse auto crop; only supplement
+// genuinely unassigned auto trees. IDs, not object ordering, choose the trees.
+export function resolveFruitAssignments(records, minimum=2) {
+  const candidates=[], result=new Map(), counts=new Map();
+  for(const entry of records ?? []){
+    if(!fruitChoices(entry).length || entry.deleted || typeof entry.id!=="string")continue;
+    const fruit=fruitForTree(entry);
+    if(fruit){result.set(entry.id,fruit);counts.set(fruit,(counts.get(fruit)??0)+1);}
+    else if(entry.fruit==null)candidates.push(entry);
+  }
+  candidates.sort((a,b)=>stableHash(a.id)-stableHash(b.id)||a.id.localeCompare(b.id));
+  for(const fruit of [...palms,...leafy]){
+    for(const entry of candidates){
+      if((counts.get(fruit)??0)>=minimum)break;
+      if(result.has(entry.id)||!fruitChoices(entry).includes(fruit))continue;
+      result.set(entry.id,fruit);counts.set(fruit,(counts.get(fruit)??0)+1);
+    }
+  }
+  return result;
+}

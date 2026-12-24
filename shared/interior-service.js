@@ -44,7 +44,7 @@ export function createVisit(type, doorId) {
 
 // Same substeps as UserPlayer.update. Only inputs cross the wire, never
 // trusted coordinates. Accumulated movement time is capped after a pause.
-export function moveInside(visit, {visitId, steps}, now = Date.now()) {
+export function moveInside(visit, {visitId, steps}, now = Date.now(), collectionRanks) {
   if (!visit || visitId !== visit.visitId || !Array.isArray(steps) || steps.length > 48) return false;
   let total = 0;
   for (const step of steps) {
@@ -61,7 +61,7 @@ export function moveInside(visit, {visitId, steps}, now = Date.now()) {
   const tick = 1/NET_DEFAULTS.TICK_RATE;
   for (const [dt,azimuth,keys] of steps) {
     const input = {up:keys&1, down:keys&2, left:keys&4, right:keys&8, sprint:keys&16};
-    const opts = {interior:true, colliders:visit.obstacles, azimuth};
+    const opts = {interior:true, colliders:visit.obstacles, azimuth, collectionRanks};
     if(keys&15)visit.lastWalkInput=now;
     for (let left=dt; left>1e-9; left-=tick) stepPlayerOnFoot(visit.position,input,Math.min(left,tick),opts);
   }

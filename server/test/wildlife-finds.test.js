@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { wildlifeFindHabitats } from "../../shared/wildlife-find-habitats.js";
-import { createWorldCollectibles, BEACH_ROTATION_MS, BEACH_PROTECTION_RADIUS, WILDLIFE_FIND_LIMITS } from "../../shared/beach-collectibles.js";
+import { createWorldCollectibles, findPool, BEACH_ROTATION_MS, BEACH_PROTECTION_RADIUS, WILDLIFE_FIND_LIMITS } from "../../shared/beach-collectibles.js";
 import { worldFindMotion } from "../../shared/world-find-motion.js";
 import { onCustomLand } from "../../shared/island-math.js";
 import { COLLECTING_ITEMS } from "../../shared/collecting-items.js";
@@ -26,13 +26,13 @@ test("habitats match wet banks and dry groves; walking and hopping paths stay on
   const habitats=wildlifeFindHabitats(map,colliders);
   expect(habitats.wetland.length).toBeGreaterThan(1);
   expect(habitats.grove.length).toBeGreaterThan(1);
-  const stock=createWorldCollectibles([],habitats,()=>.4).snapshot();
+  const stock=createWorldCollectibles([],habitats,()=>.4,()=>0).snapshot();
   const frogs=stock.filter(s=>COLLECTING_ITEMS[s.itemId].model==="frog");
   const lizards=stock.filter(s=>COLLECTING_ITEMS[s.itemId].model==="lizard");
   expect(frogs.length).toBeLessThanOrEqual(WILDLIFE_FIND_LIMITS.wetland);
   expect(lizards.length).toBeLessThanOrEqual(WILDLIFE_FIND_LIMITS.grove);
-  expect(new Set(frogs.map(s=>s.itemId)).size).toBe(2);
-  expect(new Set(lizards.map(s=>s.itemId)).size).toBe(2);
+  expect(new Set(frogs.map(s=>s.itemId))).toEqual(new Set(findPool("wetland",0)));
+  expect(new Set(lizards.map(s=>s.itemId))).toEqual(new Set(findPool("grove",0)));
   for(const drop of stock){
     const item=COLLECTING_ITEMS[drop.itemId];
     const poses=Array.from({length:60},(_,i)=>worldFindMotion(drop,i*100));

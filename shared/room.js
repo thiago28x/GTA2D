@@ -503,7 +503,7 @@ export class GameRoom {
         fruitTrees: this.combat.fruitTrees.snapshot(this.combat.time),
         fruitDrops: this.combat.fruitTrees.drops.snapshot(this.combat.time),
         beachFinds: this.beachFinds.snapshot(), beachTime: Math.round(this.combat.time),
-        collection,
+        collection, collectionServerTime:Date.now(),
         bagInventory: (inventory ?? []).filter(row => bagStackSize(row.itemId) > 0),
         collectibleTotal: this.flamingoYardCount,
         missions: this.missions?.view(player),
@@ -800,7 +800,7 @@ export class GameRoom {
 
   handleInteriorMove(playerId, msg) {
     const player = this.players.get(playerId);
-    return moveInside(player?.interior, msg);
+    return moveInside(player?.interior, msg, Date.now(), player?.collection?.ranks);
   }
 
   handleInteriorExit(playerId, visitId) {
@@ -989,14 +989,18 @@ export class GameRoom {
   handleCollectionAction(playerId,request) {
     const player = this.players.get(playerId);
     if (!player || player.departing) return;
-    const reply = result => player.sendFn(encodeMessage({type:S2C.PICKUP_RESULT,pickupType:"progress",...result}));
-    if (player.pickupPending || player.storyFreeze || !this.store.collectionAction) return reply({ok:false});
+    const reply = result => {
+      try { player.sendFn(encodeMessage({type:S2C.PICKUP_RESULT,pickupType:"progress",collectionServerTime:Date.now(),requestId:typeof request?.requestId==="string"?request.requestId.slice(0,64):null,...result})); } catch {}
+      return result;
+    };
+    if (player.pickupPending || player.storyFreeze || player.pendingRespawn || !this.store.collectionAction) return reply({ok:false,code:"UNAVAILABLE"});
     const pending = trackPlayerWork(this,player,(async()=>{
       let result;
       try { result = await this.store.collectionAction(playerId,request); }
       catch { result = {ok:false}; }
       if (result.collection) player.collection = result.collection;
       if (!player.departing) reply(result);
+      return result;
     })());
     player.pickupPending = pending;
     const clear = () => { if (player.pickupPending === pending) player.pickupPending = null; };
@@ -1175,7 +1179,7 @@ export class GameRoom {
             v.turretHeading = (v.turretHeading ?? v.heading) +
               Math.max(-maxTurn, Math.min(maxTurn, diff));
           }
-          const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map);
+          const res = stepVehicle(v, input, seconds, colliders, v.spec, this.map, player.collection?.ranks);
           if (res?.crashed) {
             this.police.report(player, WANTED_POINTS.vehicleCrash);
             this.awardCrime(player, "destroyVehicle");
@@ -1219,7 +1223,7 @@ export class GameRoom {
             azimuth: input.azimuth ?? 0,
             colliders,
             vehicleObstacles: vehicleObs,
-            map: this.map,
+            map: this.map, collectionRanks:player.collection?.ranks,
           });
         });
       }

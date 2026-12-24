@@ -228,6 +228,7 @@ export class WorldVehiclesManager {
   }
 
   _reconcileDriven(v, serverState, pendingInputs, colliders, map = this.map) {
+    v.collectionRanks=this.collectionRanks;
     const sim = replayDriving(v, serverState, pendingInputs, this.list, colliders, map);
 
     if (!isWaterCapableVehicle(v.spec) && !canMoveTo(sim.x, sim.z, colliders, v.spec.radius, 0, map, { allowWater: true })) {

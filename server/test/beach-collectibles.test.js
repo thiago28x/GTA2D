@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createStore } from "../db/store.js";
 import { beachRoutes } from "../../shared/beach-routes.js";
 import { beachCrabMotion } from "../../shared/beach-crab-motion.js";
-import { createBeachCollectibles, BEACH_ROTATION_MS, BEACH_REFILL_RETRY_MS, BEACH_PROTECTION_RADIUS, MAX_BEACH_FINDS } from "../../shared/beach-collectibles.js";
+import { createBeachCollectibles, findPool, BEACH_ROTATION_MS, BEACH_REFILL_RETRY_MS, BEACH_PROTECTION_RADIUS, MAX_BEACH_FINDS } from "../../shared/beach-collectibles.js";
 import { handleCollectingClaim } from "../../shared/room-collecting-pickups.js";
 import { onCustomLand } from "../../shared/island-math.js";
 import { PLAYER_MODE } from "../../shared/protocol.js";
@@ -19,11 +19,12 @@ const colliders = [{ x: 0, z: 37, halfW: 4, halfD: 5 }];
 
 test("crabs populate sandy, unobstructed coast; every wave rotates with bounded shared stock", () => {
   const routes = beachRoutes(map, colliders, { minFrontage: 3 });
-  const stock = createBeachCollectibles(routes, () => 0.4);
+  const clock=()=>0;
+  const stock = createBeachCollectibles(routes, () => 0.4,clock);
   const initial = stock.snapshot();
   expect(initial.length).toBeGreaterThanOrEqual(3);
   expect(initial.length).toBeLessThanOrEqual(MAX_BEACH_FINDS);
-  expect(new Set(initial.map(item => item.itemId))).toEqual(new Set(["crab-blue", "crab-yellow", "crab-red"]));
+  expect(new Set(initial.map(item => item.itemId))).toEqual(new Set(findPool("beach",0)));
   for (const drop of initial) {
     expect(onCustomLand(drop.x, drop.z, 1, map.terrain)).toBe(true);
     expect(drop.z).toBeGreaterThan(37);

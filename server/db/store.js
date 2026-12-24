@@ -1,6 +1,5 @@
 import { memoryProgress, pgProgress, loadCollection, saveCollection } from "./collection-state.js";
-import { recordFind } from "../../shared/collection-state.js";
-import { collectingGrantAllowed } from "../../shared/collecting-bag.js";
+import { planCollectionGrant } from "../../shared/collection-state.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../../shared/crime-reward-receipts.js";
 import { commitPgCrimeStats } from "./crime-rewards-store.js";
@@ -183,7 +182,8 @@ class MemoryStore {
         idempotentReplay: true,
         money: player.money,
         itemQuantity: itemId ? (inv.get(itemId) || 0) : null,
-        ...(includeReceipt ? { details: economyReceiptDetails(existing.deltaMoney, existing.meta) } : {}),
+        ...((reason==="pickup_fruit"||reason==="pickup_collecting")?{collection:this.readCollection(playerId),grantedQuantity:existing.deltaQty}:{}),
+      ...(includeReceipt ? { details: economyReceiptDetails(existing.deltaMoney, existing.meta) } : {}),
       };
     }
 
@@ -194,8 +194,13 @@ class MemoryStore {
     }
 
     const gathering = reason === "pickup_fruit" || reason === "pickup_collecting";
-    const progress = gathering ? this.readCollection(playerId) : null;
-    if (gathering && !collectingGrantAllowed([...inv].map(([itemId, quantity]) => ({itemId, quantity})), itemId, deltaQty, reason,progress.ranks)) return {ok:false,error:"BAG_FULL"};
+    let plan;
+    if(gathering){
+      if(deltaQty!==1)return {ok:false,error:"INVALID_TRANSACTION"};
+      plan=planCollectionGrant([...inv].map(([itemId,quantity])=>({itemId,quantity})),this.readCollection(playerId),itemId,reason);
+      if(plan.error)return {ok:false,error:plan.error};
+      deltaQty=plan.quantity;
+    }
     const nextMoney = player.money + deltaMoney;
     if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
     if (nextMoney < 0) {
@@ -214,11 +219,7 @@ class MemoryStore {
       if (!validInventoryQuantity(nextQty)) return { ok:false, error:"INVALID_TRANSACTION" };
     }
 
-    if (gathering) {
-      const next = recordFind(progress,itemId);
-      if (!next) return {ok:false,error:"WINDOW_LIMIT"};
-      player.collection = next;
-    }
+    if (plan) player.collection = plan.state;
     player.money = nextMoney;
     recordEconomyStats(player,{deltaMoney,resprays:reason === "pay_n_spray" ? 1 : 0,
       finesPaid:reason === "police_fine" && deltaMoney < 0 ? -deltaMoney : 0});
@@ -246,7 +247,7 @@ class MemoryStore {
       ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
       money: player.money,
       itemQuantity: nextQty,
-      ...(gathering ? {collection:player.collection} : {}),
+      ...(gathering ? {collection:player.collection,grantedQuantity:deltaQty} : {}),
       ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
     };
   }
@@ -544,7 +545,7 @@ class PostgresStore {
       const curMoney = Number(playerRows[0].money);
       if (!validWalletBalance(curMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
       const existing = await tx`
-        SELECT player_id,reason,item_id,delta_money,meta FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
+        SELECT player_id,reason,item_id,delta_money,delta_qty,meta FROM economy_ledger WHERE idempotency_key = ${idempotencyKey} LIMIT 1
       `;
 
       if (existing.length > 0) {
@@ -557,7 +558,10 @@ class PostgresStore {
           `;
           itemQuantity = itemRows.length ? Number(itemRows[0].quantity) : 0;
         }
+        const progress = (reason==="pickup_fruit"||reason==="pickup_collecting")?
+          await loadCollection(tx,playerId,await tx`SELECT item_id AS "itemId",quantity FROM inventory_items WHERE player_id=${playerId} AND quantity>0`):null;
         return { ok: true, idempotentReplay: true, money: curMoney, itemQuantity,
+          ...(progress?{collection:progress,grantedQuantity:Number(existing[0].delta_qty)}:{}),
           ...(includeReceipt ? { details: economyReceiptDetails(existing[0].delta_money, existing[0].meta) } : {}),
         };
       }
@@ -576,10 +580,12 @@ class PostgresStore {
       let collection;
       if ((reason === "pickup_fruit" || reason === "pickup_collecting")) {
         const bagRows = await tx`SELECT item_id AS "itemId", quantity FROM inventory_items WHERE player_id = ${playerId} AND quantity > 0`;
+        if(deltaQty!==1)return {ok:false,error:"INVALID_TRANSACTION"};
         const progress = await loadCollection(tx,playerId,bagRows);
-        if (!collectingGrantAllowed(bagRows.map(row => ({itemId:row.itemId,quantity:Number(row.quantity)})), itemId, deltaQty, reason,progress.ranks)) return {ok:false,error:"BAG_FULL"};
-        collection = recordFind(progress,itemId);
-        if (!collection) return {ok:false,error:"WINDOW_LIMIT"};
+        const plan=planCollectionGrant(bagRows.map(row=>({itemId:row.itemId,quantity:Number(row.quantity)})),progress,itemId,reason);
+        if(plan.error)return {ok:false,error:plan.error};
+        collection=plan.state;
+        deltaQty=plan.quantity;
       }
       const nextMoney = curMoney + deltaMoney;
       if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
@@ -640,7 +646,7 @@ class PostgresStore {
         ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
         money: nextMoney,
         itemQuantity: nextQty,
-        ...(collection ? {collection} : {}),
+        ...(collection ? {collection,grantedQuantity:deltaQty} : {}),
         ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
       };
     });

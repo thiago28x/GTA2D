@@ -132,7 +132,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
         case C2S.RESPRAY_CONFIRM:
           return room.handleRespray(id, msg.type === C2S.RESPRAY_QUOTE ? "quote" : "confirm", msg);
         case C2S.COLLECTION_ACTION: return room.handleCollectionAction(id,msg);
-      case C2S.PICKUP_CLAIM:
+        case C2S.PICKUP_CLAIM:
           return room.handlePickupClaim(id, msg.pickupId);
       }
     },

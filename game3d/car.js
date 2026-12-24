@@ -276,7 +276,7 @@ export class DrivableVehicle {
   update(dt, input, colliders, map = null) {
     this.prevSpeed = this.speed;
     this.speedMultiplier = getDamageSpeedMultiplier(this.damage.stage);
-    const res = stepVehicle(this, input, dt, colliders, this.spec, map);
+    const res = stepVehicle(this, input, dt, colliders, this.spec, map, this.collectionRanks);
     const steer = vehicleSteer(input);
     const throttle = vehicleThrottle(input);
 
@@ -491,7 +491,7 @@ export class PlayerCar extends DrivableVehicle {
     };
 
     for (let i = 0; i < pendingInputs.length; i++) {
-      stepVehicle(sim, pendingInputs[i], pendingInputs[i].dt, colliders, this.spec);
+      stepVehicle(sim, pendingInputs[i], pendingInputs[i].dt, colliders, this.spec, null, this.collectionRanks);
     }
 
     if (!canMoveTo(sim.x, sim.z, colliders, this.spec.radius, 0, null, { allowWater: true })) {

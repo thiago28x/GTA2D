@@ -1,3 +1,4 @@
+import { collectionEffect } from "../shared/collection-progression.js";
 import * as THREE from "three";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
@@ -26,6 +27,8 @@ export function createBeachCollectiblesView(scene, ground) {
   const box = new THREE.BoxGeometry(1, 1, 1);
   const dark = new THREE.MeshLambertMaterial({ color: "#211719" });
   const materials = new Map();
+  const glintGeometry=new THREE.OctahedronGeometry(.14);
+  const glintMaterial=new THREE.MeshBasicMaterial({color:0xffdf86});
 
   function palette(id) {
     if (!materials.has(id)) {
@@ -107,6 +110,7 @@ export function createBeachCollectiblesView(scene, ground) {
   function remove(id) {
     const entry = entries.get(id);
     entry?.mesh.removeFromParent();
+    entry?.glint?.removeFromParent();
     entries.delete(id);
   }
 
@@ -122,7 +126,8 @@ export function createBeachCollectiblesView(scene, ground) {
         model==="frog"?makeFrog(primitives,item.itemId):
         model==="lizard"?makeLizard(primitives,item.itemId):groundModels.create(item.itemId);
       if(!rig)continue;
-      const entry = { item, ...rig };
+      const glint=new THREE.Mesh(glintGeometry,glintMaterial); glint.visible=false; group.add(glint);
+      const entry = { item, ...rig, glint };
       entry.mesh.visible = false;
       group.add(entry.mesh);
       entries.set(item.id, entry);
@@ -142,19 +147,22 @@ export function createBeachCollectiblesView(scene, ground) {
     return closest;
   }
 
-  function update(player, visible) {
+  function update(player, visible, ranks) {
     group.visible = visible;
     if (!visible) return;
     const time = roomTime();
+    const hintRadius=DRAW_RADIUS*(1+collectionEffect(ranks,"detection"));
     for (const entry of entries.values()) {
-      const { item, mesh } = entry;
-      if ((player.x - item.x)**2 + (player.z - item.z)**2 > (DRAW_RADIUS + 2.4)**2) {
-        mesh.visible = false;
+      const { item, mesh, glint } = entry;
+      if ((player.x - item.x)**2 + (player.z - item.z)**2 > (hintRadius + 2.4)**2) {
+        mesh.visible = false; glint.visible=false;
         continue;
       }
       const pose = worldFindMotion(item, time);
       const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
       mesh.visible = distance <= DRAW_RADIUS;
+      glint.visible=distance>DRAW_RADIUS && distance<=hintRadius;
+      if(glint.visible){glint.position.set(pose.x,ground(pose.x,pose.z)+.7,pose.z);glint.rotation.y=time*.002;glint.scale.setScalar(1+.18*Math.sin(time*.004));}
       if (!mesh.visible) continue;
       if (entry.animate) entry.animate(pose,time,ground,distance); else animateCrab(entry, pose, time);
       // At the last metre of the draw radius taper the silhouette instead
@@ -169,6 +177,7 @@ export function createBeachCollectiblesView(scene, ground) {
     shell.dispose();
     box.dispose();
     dark.dispose();
+    glintGeometry.dispose(); glintMaterial.dispose();
     groundModels.dispose();
     for (const pair of materials.values()) for (const material of Object.values(pair)) material.dispose();
     materials.clear();

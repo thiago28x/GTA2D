@@ -16,7 +16,9 @@ export function findPool(habitat, windowId) {
   const items=Object.entries(COLLECTING_ITEMS).filter(([,item])=>item.worldSpawn===habitat && item.spawn?.enabled && !item.previewOnly && !item.spawn.window);
   // Keep a common staple, then rotate the other ground finds. Each
   // consecutive pair of windows covers the pool even on sparse maps.
-  if (items.length >= 3 && Object.hasOwn(GROUND_FIND_LIMITS, habitat)) {
+  if (items.length === 2 && Object.hasOwn(WILDLIFE_FIND_LIMITS,habitat)) {
+    items.splice((windowId+1)%2,1);
+  } else if (items.length >= 3 && (Object.hasOwn(GROUND_FIND_LIMITS, habitat)||habitat==="beach")) {
     const staple = items.findIndex(([,item]) => item.rarity === "common");
     if (staple > 0) items.unshift(...items.splice(staple, 1));
     const cycle = items.length - 1;
@@ -68,20 +70,20 @@ function laneFor({ route, index }) {
   return path;
 }
 
-export function createBeachCollectibles(routes, random = Math.random) {
+export function createBeachCollectibles(routes, random = Math.random, clock = Date.now) {
   const slots = beachFindSlots(routes).map(points => points.map(candidate => laneFor(candidate)));
-  return createRotatingFinds(slots, "beach", MAX_BEACH_FINDS, random);
+  return createRotatingFinds(slots, "beach", MAX_BEACH_FINDS, random,clock);
 }
 
 export function createWorldCollectibles(routes, habitats, random = Math.random, clock = Date.now) {
-  const beach = createBeachCollectibles(routes,random);
+  const beach = createBeachCollectibles(routes,random,clock);
   const wildlife = Object.entries(WILDLIFE_FIND_LIMITS).map(([habitat,limit]) =>
     createRotatingFinds(habitats[habitat]??[],habitat,limit,random,clock));
   const shorelineSlots=beachFindSlots(routes).map(points=>
     points.map(({point:p})=>[{x:p.x,z:p.z,d:0}]));
   const ground=Object.entries(GROUND_FIND_LIMITS).map(([habitat,limit])=>
     createRotatingFinds(habitat==="shore"?shorelineSlots:habitats[habitat]??[],habitat,limit,random,clock));
-  const lawns=createRotatingFinds(habitats.lawn??[],"lawn",FLAMINGO_FIND_LIMIT,random);
+  const lawns=createRotatingFinds(habitats.lawn??[],"lawn",FLAMINGO_FIND_LIMIT,random,clock);
   const registries = [beach,...wildlife,...ground,lawns];
   return {
     advance(now,players=[]) {

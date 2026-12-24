@@ -1,4 +1,4 @@
-import { initialCollection, spendCollection } from "../../shared/collection-state.js";
+import { initialCollection, spendCollection, collectionReplay, sanitizeCollection } from "../../shared/collection-state.js";
 import { bagStackSize } from "../../shared/collecting-bag.js";
 
 function response(state, inventory, ok) {
@@ -18,7 +18,7 @@ export const memoryProgress = {
     const state = this.readCollection(id);
     const inventory = Object.fromEntries(this.inventory.get(id) ?? []);
     const change = spendCollection(state, inventory, request);
-    if (!change) return response(state,inventory,false);
+    if (!change) return response(state,inventory,collectionReplay(state,request));
     this.players.get(id).collection = change.state;
     this.inventory.set(id,new Map(Object.entries(change.inventory).filter(([,n])=>n>0)));
     return response(change.state, change.inventory,true);
@@ -33,9 +33,12 @@ export async function saveCollection(tx,id,state) {
 // Caller holds the player row lock, also used by pickup and shop grants.
 export async function loadCollection(tx,id,rows) {
   const [saved] = await tx`SELECT value FROM player_flags WHERE player_id=${id} AND flag_key='collection:v1'`;
-  if (saved) return saved.value;
+  const parsed=sanitizeCollection(saved?.value);
+  if (parsed) return parsed;
   const [flag] = await tx`SELECT 1 FROM player_flags WHERE player_id=${id} AND flag_key LIKE 'collectible:%' LIMIT 1`;
-  return initialCollection(Object.fromEntries(rows.map(r=>[r.itemId,Number(r.quantity)])),Boolean(flag));
+  const initial=initialCollection(Object.fromEntries(rows.map(r=>[r.itemId,Number(r.quantity)])),Boolean(flag));
+  await saveCollection(tx,id,initial);
+  return initial;
 }
 
 export const pgProgress = {
@@ -50,7 +53,7 @@ export const pgProgress = {
       const state = await loadCollection(tx,id,rows);
       const inventory = Object.fromEntries(rows.map(r=>[r.itemId,Number(r.quantity)]));
       const change = spendCollection(state,inventory,request);
-      if (!change) return response(state,inventory,false);
+      if (!change) return response(state,inventory,collectionReplay(state,request));
       for (const [key,n] of Object.entries(change.inventory)) {
         if (inventory[key] !== n) await tx`UPDATE inventory_items SET quantity=${n},updated_at=NOW()
           WHERE player_id=${id} AND item_id=${key}`;

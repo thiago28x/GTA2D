@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { createDefaultIslandMap, normalizeIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
 import { createFruitTrees, createFruitTreeCrop } from "../../shared/fruit-trees.js";
-import { fruitChoices, fruitForTree, TREE_REFILL_MS } from "../../shared/fruit-tree-config.js";
+import { fruitChoices, fruitForTree, resolveFruitAssignments, TREE_REFILL_MS } from "../../shared/fruit-tree-config.js";
 import { Combat } from "../../shared/combat.js";
 import { readFileSync } from "node:fs";
 
@@ -65,4 +65,14 @@ test("server melee contact emits bounded shared crop events but no rewards",()=>
   expect(a[4].remaining).toBe(4);
   p.z=-20;combat.time=47000;combat.attack(p,{weaponId:"bat",heading:0});
   expect(a).toHaveLength(5);
+});
+
+test("sparse automatic crops fill missing varieties without mutating explicit fruit or none",()=>{
+  const objects=[{...tree,id:"authored-mango",fruit:"mango"},{...tree,id:"authored-nothing",fruit:"none"},...Array.from({length:20},(_,i)=>({...tree,id:"auto-"+i,fruit:undefined}))];
+  const before=JSON.stringify(objects);
+  const plan=resolveFruitAssignments(objects);
+  expect(plan.get("authored-mango")).toBe("mango");expect(plan.has("authored-nothing")).toBe(false);
+  expect(new Set(plan.values())).toEqual(new Set(fruitChoices(tree)));
+  expect([...resolveFruitAssignments([...objects].reverse()).entries()].sort()).toEqual([...plan.entries()].sort());
+  expect(JSON.stringify(objects)).toBe(before);
 });

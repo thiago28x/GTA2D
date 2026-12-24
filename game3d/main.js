@@ -575,7 +575,13 @@ renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
 // Actual server-authoritative bag UI.
-const collectingBag = createCollectingBag();
+const collectingBag = createCollectingBag({
+  sendAction:request=>net.sendCollectionAction(request),
+  canOpen:()=>!handoffLocked&&!isCrossingDoor()&&!wardrobeMenu?.open&&!missionReactionOpen()&&!docksidePhone.isOpen&&settingsOverlay.hidden&&!islandMap.open&&!shopMenu.open&&!garageUI.isOpen(),
+  onOpen:()=>{clearGameplayInput();pointerAim.fireHeld=false;sfxHornStop();},
+  onClose:()=>canvas.focus({preventScroll:true}),
+  onState:state=>{player.collectionRanks=state.ranks;worldVehicles.collectionRanks=state.ranks;},
+});
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
@@ -2074,16 +2080,18 @@ const net = new NetClient({
     paintGarage?.receive(msg);
   },
   onPickupResult(msg) {
+    if(msg.pickupType==="progress"){collectingBag.receive(msg);return;}
     if (msg.pickupType === "fruit" || msg.pickupType === "collecting") {
       if (msg.ok) {
         fruitTreeEffects.removePickup(msg.pickupId);
         beachCollectibles.remove(msg.pickupId);
-        collectingBag.setItemQuantity(msg.itemId, msg.quantity);
+        collectingBag.setItemQuantity(msg.itemId, msg.quantity,msg.collection,msg.collectionServerTime);
         if(Number.isFinite(msg.money)){profileMoney=msg.money;updateProfilePanel();}
         if(msg.rewardFlag){collectedFlamingos.add(msg.rewardFlag);updateFlamingoHud();}
-        showPickupToast("+1 " + collectingItemName(msg.itemId) + (msg.amount>0?" +$"+msg.amount:""));
+        showPickupToast("+"+(msg.grantedQuantity??1)+" " + collectingItemName(msg.itemId) + (msg.amount>0?" +$"+msg.amount:""));
         sfxUiClick("confirm");
       } else if (msg.code === "BAG_FULL") showPickupToast(bagText("full"));
+      else if(msg.code==="WINDOW_LIMIT")showPickupToast(bagText("limit"));
       return;
     }
     if (Number.isFinite(msg.money)) {
@@ -2216,7 +2224,7 @@ const net = new NetClient({
   onWelcome(msg) {
     fruitTreeEffects.sync(msg.fruitTrees, msg.fruitDrops);
     beachCollectibles.sync(msg.beachFinds, msg.beachTime);
-    collectingBag.syncInventory(msg.bagInventory);
+    collectingBag.syncInventory(msg.bagInventory,msg.collection,msg.collectionServerTime);
     worldSpeech.clear();
     pendingStreetTalk = null;
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
@@ -4866,6 +4874,7 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  { open:()=>collectingBag.open, close:collectingBag.close, sound:false },
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
   { open: () => garageUI.isOpen(), close: garageUI.close, confirm: garageUI.confirmMenu },
   { open: () => islandMap.open, close: () => islandMap.setOpen(false), sound: false },
@@ -4915,7 +4924,7 @@ window.addEventListener("keydown", e => {
 
 window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!isPlainGameKey(e) || wardrobeMenu?.open || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
+  if (!isPlainGameKey(e) || collectingBag.open || wardrobeMenu?.open || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
 
   const k = e.key.toLowerCase();
   if (handoffLocked && ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift","f","e","r","q","h"].includes(k)) {e.preventDefault();return;}
@@ -5350,7 +5359,7 @@ function tick(now) {
       ? (aimAssist.steering ?? activeVehicle.heading)
       : (pointerAim.hasPointer ? getPointerAimHeading() : activeVehicle.targetTurretHeading);
   }
-  const baseInput = handoffScene ? {brake:true}
+  const baseInput = (handoffScene||collectingBag.open) ? (activeVehicle?{brake:true}:{})
     : (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
@@ -5369,6 +5378,7 @@ function tick(now) {
   if (activeVehicle) {
     const prevActivePlayerDriven = activeVehicle.isPlayerDriven;
     activeVehicle.isPlayerDriven = true;
+    activeVehicle.collectionRanks=collectingBag.ranks;
     let res;
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     try {
@@ -5478,7 +5488,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const footInput = (handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || wardrobeMenu?.open) ? {} : footControls;
+  const footInput = (collectingBag.open || handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || wardrobeMenu?.open) ? {} : footControls;
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
@@ -5800,7 +5810,7 @@ function tick(now) {
 
   updateSfx(dt, activeInput);
   fruitTreeEffects.update(dt, !interiorState && world.group.visible);
-  beachCollectibles.update(player, !interiorState && world.group.visible);
+  beachCollectibles.update(player, !interiorState && world.group.visible,collectingBag.ranks);
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();
   let expX = 0;

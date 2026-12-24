@@ -1,3 +1,4 @@
+import { collectionEffect } from "./collection-progression.js";
 import { staticColliderCandidates, staticColliderCursor } from "./static-collider-index.js";
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
@@ -430,7 +431,7 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
  * push-out / slide deflection so driving feels lively and cars never get stuck.
  * Mutates state.x, state.z, state.heading, and state.speed in place.
  */
-export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC, map = null) {
+export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEHICLE_SPEC, map = null, collectionRanks) {
   if (isPlaneVehicle(spec)) {
     return stepPlane(state, input, dt, colliders, spec, map);
   }
@@ -468,7 +469,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   const effectiveMaxSpeed = (spec.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * speedMult;
   const effectiveReverse = (spec.reverseMax ?? DEFAULT_VEHICLE_SPEC.reverseMax) * Math.max(0.4, speedMult);
-  const accel = (spec.accel ?? DEFAULT_VEHICLE_SPEC.accel) * VEHICLE_ACCEL_SCALE * (0.65 + 0.35 * speedMult);
+  const accel = (spec.accel ?? DEFAULT_VEHICLE_SPEC.accel) * (1+collectionEffect(collectionRanks,"motorhead")) * VEHICLE_ACCEL_SCALE * (0.65 + 0.35 * speedMult);
   const brakeDecel = spec.brakeDecel ?? DEFAULT_VEHICLE_SPEC.brakeDecel;
   const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
   const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;

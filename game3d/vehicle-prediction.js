@@ -42,7 +42,7 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     });
   }
   for (const input of pendingInputs) {
-    stepVehicle(sim, input, input.dt, colliders, v.spec, map);
+    stepVehicle(sim, input, input.dt, colliders, v.spec, map, v.collectionRanks);
     for (const body of nearby) {
       if ((sim.altitude || 0) > 3.5 || (body.altitude || 0) > 3.5) continue;
       const hit = resolveVehiclePairCollision(sim, body, map, colliders, input);
