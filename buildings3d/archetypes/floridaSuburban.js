@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
 import { suburbanGarageBays, suburbanDrive, suburbanHasFence, suburbanLayout } from "../../shared/florida-suburban.js";
+import { suburbanYard } from "../../shared/florida-suburban.js";
 import { createGableRoof, createGroundPad, createHipRoof, createLeanToRoof, createWorldBox } from "../geometry.js";
 import { buildGarageShellAndInterior } from "../garage-interior.js";
 import { createConcreteTexture, createDrivewayTexture, createGrassTexture, createShingleTexture, createPixelMaterial } from "../textures.js";
@@ -26,6 +27,7 @@ export function buildFloridaSuburban(recipe, textures) {
   const main=layout.parts[0];
   root.userData.supportSize=[main.w,main.d,main.x,main.z];
   const [lotW,lotD]=layout.lot;
+  const parcel=suburbanYard(layout);
   const slab=.14;
 
   const tex=(create,tone,n,options)=>{
@@ -64,7 +66,7 @@ export function buildFloridaSuburban(recipe, textures) {
   const yard=new THREE.Group();
   root.add(yard);
   if (!detail || recipe.studioPreview || recipe.features?.yardBase) {
-    const lawn=ground(yard,lotW,.065,lotD,0,-.034,0,grass);
+    const lawn=ground(yard,parcel.width,.065,parcel.depth,0,-.034,parcel.centerZ,grass);
     lawn.userData.lawn=true;
   }
   const aisle=suburbanDrive(layout);
@@ -98,7 +100,7 @@ export function buildFloridaSuburban(recipe, textures) {
       : shape==="gableX" || shape==="gableZ"
         ? createGableRoof({...options,overhangX:.24,overhangZ:.29,thickness:.13,
           gableWallMaterial:side,ridgeAxis:shape==="gableX"?"x":"z"})
-        : createHipRoof({...options,overhang:.25,fasciaHeight:.135});
+        : createHipRoof({...options,overhang:.25,fasciaHeight:.135,rearExtension:part.roofRearExtension});
     roof.position.y=slab+h;
     local.add(roof);
 
@@ -182,6 +184,13 @@ export function buildFloridaSuburban(recipe, textures) {
     // Accent shutters flank each front window, matching the front door.
     for(const side of [-1,1])
       box(groups[i],.26,h*.94,.05,x+side*(w/2+.17),y,room.d/2+.03,shutterMat);
+  }
+  const mainRear=main.z-main.d/2;
+  for(const [x,y,w,h,glassColor] of layout.rearWindows??[]){
+    const win=createWindow({width:w,height:h,frameColor:p.trim,glassColor});
+    win.rotation.y=Math.PI;
+    win.position.set(x-main.x,y,mainRear-main.z-.007);
+    groups[0].add(win);
   }
   // Breezy windows on the side of the main living space.
   if (!detail) for(const side of [-1,1]){

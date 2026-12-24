@@ -44,7 +44,7 @@ import { NO_QUESTIONS_STORAGE, noQuestionsStorageBodyParts } from "./no-question
 import { SOFA_KING_TIRED, sofaKingTiredBodyParts } from "./sofa-king-tired.js";
 import { BEIGE_COMPLIANCE, beigeComplianceBodyParts } from "./beige-compliance.js";
 import { SUDDEN_FOAM, suddenFoamBodyParts } from "./sudden-foam.js";
-import { suburbanBodyBounds, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
+import { suburbanBodyBounds, suburbanLayout, suburbanPartBoxes, suburbanYard } from "./florida-suburban.js";
 
 // Parking and vehicle clearance use lot bounds. Foot traffic only collides
 // with the oriented body, leaving the surrounding yard accessible.
@@ -265,8 +265,9 @@ function lotSize(recipe, scale) {
     return { w, d, radiusX: w / 2, radiusZ: d / 2 };
   }
   if (arch === "floridaSuburban") {
-    const [w, d] = suburbanLayout(recipe).lot.map(n => n * effectiveScale);
-    return { w, d, radiusX: w / 2, radiusZ: d / 2 };
+    const {width, depth, centerZ} = suburbanYard(suburbanLayout(recipe));
+    const w = width * effectiveScale, d = depth * effectiveScale;
+    return { w, d, radiusX: w / 2, radiusZ: d / 2 + Math.abs(centerZ) * effectiveScale };
   }
   if (arch === "pelicanBank") {
     const w=PELICAN_BANK.lotW*effectiveScale,d=PELICAN_BANK.lotD*effectiveScale;

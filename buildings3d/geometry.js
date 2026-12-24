@@ -120,7 +120,7 @@ export function createGableRoof({
 }) {
   const group = new THREE.Group();
 
-  // If ridge runs along Z, build along X with swapped width/depth then rotate Y 90°
+  // If ridge runs along Z, build along X with swapped width/depth then rotate Y 90┬░
   const w = ridgeAxis === "x" ? width : depth;
   const d = ridgeAxis === "x" ? depth : width;
 
@@ -249,6 +249,7 @@ export function createHipRoof({
   roofMaterial,
   trimMaterial,
   tileWorldSize = 2.0,
+  rearExtension = 0,
 }) {
   const group = new THREE.Group();
 
@@ -257,17 +258,19 @@ export function createHipRoof({
   const hw = w * 0.5;
   const hd = d * 0.5;
 
-  // Ridge length runs along whichever axis is longer
-  const alongX = w >= d;
-  const ridgeHalf = alongX ? Math.max(0.05, (w - d) * 0.5) : Math.max(0.05, (d - w) * 0.5);
+  // Keep the original ridge and front slope when only the rear eave is extended.
+  const originalDepth = d - rearExtension;
+  const ridgeZ = rearExtension * 0.5;
+  const alongX = w >= originalDepth;
+  const ridgeHalf = Math.max(0.05, Math.abs(w - originalDepth) * 0.5);
 
   const pFL = [-hw, fasciaHeight, hd];
   const pFR = [hw, fasciaHeight, hd];
   const pBR = [hw, fasciaHeight, -hd];
   const pBL = [-hw, fasciaHeight, -hd];
 
-  const rA = alongX ? [-ridgeHalf, fasciaHeight + ridgeHeight, 0] : [0, fasciaHeight + ridgeHeight, ridgeHalf];
-  const rB = alongX ? [ridgeHalf, fasciaHeight + ridgeHeight, 0] : [0, fasciaHeight + ridgeHeight, -ridgeHalf];
+  const rA = alongX ? [-ridgeHalf, fasciaHeight + ridgeHeight, ridgeZ] : [0, fasciaHeight + ridgeHeight, ridgeZ + ridgeHalf];
+  const rB = alongX ? [ridgeHalf, fasciaHeight + ridgeHeight, ridgeZ] : [0, fasciaHeight + ridgeHeight, ridgeZ - ridgeHalf];
 
   const positions = [];
   const uvs = [];

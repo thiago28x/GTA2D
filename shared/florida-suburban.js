@@ -4,6 +4,10 @@ import { layout as kingfisherSplit } from "./kingfisher-split.js";
 import { layout as buttonwoodBend } from "./buttonwood-bend.js";
 import { layout as evergreenFamilyHouse } from "./evergreen-family-house.js";
 
+// The rear rooms use the same shell as the exterior; the street-facing edge
+// stays at z=.61, including its door and adjoining angled garage.
+const palmBendRearDepth = 2.65;
+
 // Label and palette live in the building preset. Keep these dimensions shared
 // by the renderer, editor ground resolver and authoritative collision.
 export const FLORIDA_HOME_LAYOUTS = {
@@ -46,17 +50,28 @@ export const FLORIDA_HOME_LAYOUTS = {
   },
   palmBend: {
     lot: [16.0,13.25],
+    // Extend only the rear lawn; lot[1] still sets the original driveway edge.
+    rearYardDepth: 1.75,
     parts: [
-      { role:"main", x:1.39, z:-2.23, w:7.9, d:5.68, h:2.93, ridge:1.0 },
+      { role:"main", x:1.39, z:-2.23-palmBendRearDepth/2, w:7.9, d:5.68+palmBendRearDepth,
+        h:2.93, ridge:1.0, roofRearExtension:palmBendRearDepth },
       { role:"wing", x:3.89, z:-.04, w:3.43, d:3.36, h:2.51, ridge:.79 },
       { role:"garage", x:-2.99, z:.02, w:3.51, d:5.36, h:2.34, ridge:1.09, heading:-.465 },
     ],
     entry: [1.08,.61,2.29,1.4,"flat"],
     palms: [[4.9,4.26,.74],[3.1,4.97,.54]],
     windows: [[0,-1.64,1.44,1.13,.96],[1,-.05,1.41,2.09,.98]],
+    // Rear bedroom and frosted bath; leave the storage-room wall blank.
+    rearWindows: [[-.81,1.85,1.60,.53,"#73a2ac"],[2.065,1.98,.80,.42,"#b6cacc"]],
     palette: { wall:"#b3d4db", wing:"#89b3bb", roof:"#557376", trim:"#f2e6d3", door:"#b96855", garage:"#d8e7df" },
   },
 };
+
+export function suburbanYard(layout) {
+  const [width, frontDepth] = layout.lot;
+  const rear = layout.rearYardDepth ?? 0;
+  return {width, depth:frontDepth+rear, centerZ:-rear/2};
+}
 
 export function suburbanLayout(recipe) {
   return FLORIDA_HOME_LAYOUTS[recipe.suburban];

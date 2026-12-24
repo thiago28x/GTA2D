@@ -1,10 +1,9 @@
 // Ground-floor refinements keep the distinctive front entries and angled
-// garage shells; only the two splayed garages gain rear living depth.
+// garage shells. Palm Bend's rear depth is now part of the shared shell.
 const q=Math.PI/2, pi=Math.PI;
 const room=(role,x1,z1,x2,z2,finish="wood")=>({role,x:(x1+x2)/2,z:(z1+z2)/2,w:x2-x1,d:z2-z1,finish});
 export const homeUpgradesAngle={
   palm_bend_garage_house:{
-    rearExtension:2.65,
     dividers:[
       [-2.56,-4.85,.94,-4.85,1.23,.76],
       [.94,-4.85,3.19,-4.85,1.23,.50],
