@@ -122,7 +122,8 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   tabs.append(inboxTab, missionsTab, taxiTab, homesTab, showroomTab);
   let realEstate, waifuApp, waifuTarget=null, waifuMounted=false, wantWaifu=false, waifuAlertTimer;
   let companionContacts=[];
-  const hasWaifus=()=>companionContacts.length>0 || waifuApp?.status?.enabled;
+  // Home invitations use gameplay contacts, not mission readiness or AI texting.
+  const hasWaifus=()=>Boolean(onInviteHome) || companionContacts.length>0 || waifuApp?.status?.enabled;
   let waifuAlertNpc=null, pendingWaifuNpc=null, waifuUnread=false;
   const waifuAlert=button("waifu-toast","");
   waifuAlert.hidden=true;
@@ -388,7 +389,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           }
           list.append(card);
         }
-        body.replaceChildren(el("p","dockside-note",waifuText(locale,"savedOnly")));
+        body.replaceChildren(el("p","dockside-note",companionContacts.length ? waifuText(locale,"savedOnly") : homeGuestText("home_empty_contacts",locale)));
         if(needHome)body.append(el("p","dockside-note",homeGuestText("home_not_owner",locale)));
         body.append(list);
       }

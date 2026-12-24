@@ -1,6 +1,7 @@
 import { currentLanguage } from "../shared/ui-locale.js";
 import { HOME_VISIT_TRUST } from "../shared/home-routines.js";
 const copy = {
+  home_empty_contacts:["No Waifus saved yet. Finish a ride with a companion to save her contact. At 12 trust, invite her from inside a home you own.","Nenhuma Waifu salva ainda. Termine um passeio de carro com uma companhia para salvar o contato. Com 12 pontos de confiança, convide-a de dentro de uma casa sua.","Todavía no hay Waifus guardadas. Completa un paseo en coche con una compañera para guardar su contacto. Con 12 puntos de confianza, invítala desde dentro de una casa propia.","Non hai ancora Waifu salvate. Completa un giro in auto con una compagna per salvare il suo contatto. Con 12 punti di fiducia, invitala da una casa di tua proprietà."],
   invite:["Invite over","Convidar pra casa","Invitar a casa","Invita a casa"],
   home_invite_hint:["Phone → Messages → Waifus → Invite over","Celular → Mensagens → Waifus → Convidar pra casa","Teléfono → Mensajes → Waifus → Invitar a casa","Telefono → Messaggi → Waifus → Invita a casa"],
   invited:["She's on her way.","Ela tá a caminho.","Ya va en camino.","Sta arrivando."],
