@@ -293,6 +293,11 @@ const TOP_LABELS = {
   police: "Farda Policial",
   turnoutCoat: "Jaqueta de Bombeiro",
   clubCorset: "Corpete de Balada",
+  laceDress: "Vestido de Renda",
+  halter: "Frente Única",
+  leopardDress: "Vestido Oncinha",
+  raveSuit: "Body Neon",
+  leatherVest: "Colete de Couro",
   dress: "Vestido",
   shirtless: "Sem Camisa",
 };
@@ -303,6 +308,8 @@ const BOTTOM_LABELS = {
   skirt: "Saia",
   turnoutPants: "Calça de Bombeiro",
   swim: "Sunga / Praia",
+  flareJeans: "Jeans Flare",
+  sarong: "Canga",
 };
 
 const HAIR_LABELS = {

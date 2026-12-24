@@ -172,6 +172,12 @@ export const NPC_STUDIO_PRESETS = [
     topStyle: "clubCorset", topColor: "#292331", patternColor: "#4af0d6", bottomStyle: "miniSkirt", bottomColor: "#23202e",
     stockings: "fishnet", shoesStyle: "platformBoots", shoesColor: "#2c2836",
     hair: "bob", hairColor: "#69429a", makeup: "glam", lipColor: "#b02f65", earrings: true, necklace: true },
+  { id: "goth_baddie", name: "Goth Baddie", body: "glam", skin: "#f5cba7", topStyle: "laceDress", topColor: "#35283c", patternColor: "#171321", bottomStyle: "miniSkirt", bottomColor: "#35283c", stockings: "fishnet", shoesStyle: "thighHighBoots", shoesColor: "#24202e", hair: "sidePartLong", hairColor: "#181322", makeup: "glam", lipColor: "#3a183d", choker: true, earrings: true },
+  { id: "y2k_party", name: "Y2K Party Girl", body: "glam", skin: "#e8b48a", topStyle: "halter", topColor: "#f3469d", patternColor: "#ffd2ed", bottomStyle: "flareJeans", bottomColor: "#6485b7", shoesStyle: "platformSandals", shoesColor: "#f66fb9", hair: "highPonytail", hairColor: "#b97949", makeup: "glam", lipColor: "#e66aaf", earrings: true, handbagColor: "#e980c8" },
+  { id: "miami_glam", name: "Miami Glam", body: "glam", skin: "#d69a6c", topStyle: "leopardDress", topColor: "#d7a46b", patternColor: "#59362e", bottomStyle: "miniSkirt", bottomColor: "#d7a46b", shoesStyle: "heels", shoesColor: "#f054a5", hair: "longWavy", hairColor: "#f4d582", bigHair: true, makeup: "glam", lipColor: "#f057a6", earrings: true, necklace: true, handbagColor: "#ef57ac" },
+  { id: "rave_girl", name: "Rave Girl", body: "glam", skin: "#8d5636", topStyle: "raveSuit", topColor: "#6242d9", patternColor: "#adf24b", bottomStyle: "cuteShorts", bottomColor: "#6242d9", shoesStyle: "platformBoots", shoesColor: "#3c2659", legWarmers: true, hair: "twinBraids", hairColor: "#2dd6d2", bowColor: "#ef51a4", makeup: "glam", lipColor: "#f055a7" },
+  { id: "biker_babe", name: "Biker Babe", body: "woman", skin: "#b87a50", topStyle: "leatherVest", topColor: "#302d36", patternColor: "#dcb48a", undershirtColor: "#993b42", bottomStyle: "cuteShorts", bottomColor: "#497092", shoesStyle: "tallBoots", shoesColor: "#2c242a", hair: "long", hairColor: "#412b26", bandanaColor: "#ad383d", makeup: "soft", lipColor: "#933b49" },
+  { id: "pool_party_diva", name: "Pool Party Diva", body: "glam", skin: "#d69a6c", topStyle: "bikiniTop", topColor: "#f46b96", patternColor: "#f5df75", bottomStyle: "sarong", bottomColor: "#65d8c8", shoesStyle: "wedges", shoesColor: "#d9b787", hair: "bun", hairColor: "#3b2630", glasses: "sunglasses", oversizedGlasses: true, earrings: true, makeup: "glam", lipColor: "#e65c84", handbagColor: "#66c7bf" },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.assign(Object.create(null), Object.fromEntries(
@@ -210,14 +216,14 @@ export function generateRandomNpcConfig(seed = Date.now()) {
   const rng = makeRng(seed);
   const body = pick(NPC_BODY_ORDER, rng);
   const skin = pick(NPC_PALETTES.skin, rng);
-  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress", "turnoutCoat", "clubCorset"].includes(t)), rng);
+  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress", "turnoutCoat", "clubCorset", "laceDress", "halter", "leopardDress", "raveSuit", "leatherVest"].includes(t)), rng);
   const topColor = topStyle === "police" ? "#3b5880" : pick(NPC_PALETTES.top, rng);
   let patternColor = pick(NPC_PALETTES.top, rng);
   if (patternColor === topColor) patternColor = "#f2f0e6";
 
   const bottomStyle = topStyle === "dress"
     ? "skirt"
-    : (topStyle === "police" ? "pants" : pick(NPC_BOTTOM_STYLES.filter((b) => !["miniSkirt", "cuteShorts", "bikiniBottom", "turnoutPants"].includes(b)), rng));
+    : (topStyle === "police" ? "pants" : pick(NPC_BOTTOM_STYLES.filter((b) => !["miniSkirt", "cuteShorts", "bikiniBottom", "turnoutPants", "flareJeans", "sarong"].includes(b)), rng));
   const bottomColor = topStyle === "dress"
     ? topColor
     : (topStyle === "police" ? "#283347" : pick(NPC_PALETTES.bottom, rng));
@@ -264,12 +270,13 @@ export function serializeNpcOneLine(config) {
     body: c.body,
     skin: c.skin,
     top: `${c.topStyle}:${c.topColor}`,
-    ...(c.topStyle === "hawaiian" || c.topStyle === "striped" || c.topStyle === "turnoutCoat" || c.topStyle === "clubCorset" || c.bottomStyle === "turnoutPants" ? { pat: c.patternColor } : {}),
+    ...(c.topStyle === "hawaiian" || c.topStyle === "striped" || c.topStyle === "turnoutCoat" || c.topStyle === "clubCorset" || ["laceDress","halter","leopardDress","raveSuit","leatherVest"].includes(c.topStyle) || ["turnoutPants","sarong"].includes(c.bottomStyle) ? { pat: c.patternColor } : {}),
     ...(c.topStyle === "hawaiian" || c.topStyle === "openShirt" || c.topStyle === "jacket" || c.topStyle === "turnoutCoat" ? { under: c.undershirtColor } : {}),
     bottom: `${c.bottomStyle}:${c.bottomColor}`,
     shoes: c.shoesColor,
-    ...(c.shoesStyle === "platformBoots" ? { shoesStyle: c.shoesStyle } : {}),
+    ...(["platformBoots","thighHighBoots","tallBoots","platformSandals","wedges"].includes(c.shoesStyle) ? { shoesStyle: c.shoesStyle } : {}),
     ...(c.stockings === "fishnet" ? { stockings: c.stockings } : {}),
+    ...Object.fromEntries(["choker","bigHair","legWarmers","bandanaColor","oversizedGlasses"].filter(k => c[k]).map(k => [k,c[k]])),
     hair: c.hair === "none" ? "none" : `${c.hair}:${c.hairColor}`,
     ...(c.beard !== "none" ? { beard: c.beard } : {}),
     ...(c.hat !== "none" ? { hat: `${c.hat}:${c.hatColor}` } : {}),

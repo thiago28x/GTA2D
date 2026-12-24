@@ -11,10 +11,12 @@ import {
   buildHatAccessory,
 } from "./accessories.js";
 import { normalizeNpcConfig } from "./presets.js";
+import { FASHION_DRESS_STYLES } from "./fashion-patterns.js";
 import {
   TURNOUT_TAPE_CORE,
   createCachedSolidMaterial,
   getFishnetMaterial,
+  getFashionFabricMaterial,
   getHeadMaterials,
   getLimbMaterial,
   getTorsoMaterials,
@@ -67,20 +69,20 @@ function resolveSlotColors(config, debugPlaceholder) {
 
   const isBareUpperArm =
     topStyle === "tank" || topStyle === "shirtless" ||
-    topStyle === "cropTop" || topStyle === "bikiniTop" || topStyle === "sundress" || topStyle === "clubCorset";
+    topStyle === "cropTop" || topStyle === "bikiniTop" || topStyle === "sundress" || topStyle === "clubCorset" || ["laceDress","halter","leopardDress","raveSuit","leatherVest"].includes(topStyle);
   const isLongSleeve = topStyle === "longsleeve" || topStyle === "jacket" ||
     topStyle === "police" || topStyle === "turnoutCoat";
-  const isDress = topStyle === "dress" || topStyle === "sundress";
+  const isDress = topStyle === "dress" || topStyle === "sundress" || FASHION_DRESS_STYLES.includes(topStyle);
 
   const upperArm = isBareUpperArm ? skin : topColor;
   const lowerArm = isLongSleeve ? topColor : skin;
   const hand = topStyle === "turnoutCoat" ? "#363139" : skin;
 
   const effectiveBottomColor = isDress ? topColor : bottomColor;
-  const isPants = (bottomStyle === "pants" || bottomStyle === "turnoutPants") && !isDress;
+  const isPants = (bottomStyle === "pants" || bottomStyle === "turnoutPants" || bottomStyle === "flareJeans") && !isDress;
   // Bikini bottom / skirts paint only the pelvis; thighs stay skin
   const upperLeg =
-    bottomStyle === "bikiniBottom" || bottomStyle === "skirt" || bottomStyle === "miniSkirt"
+    bottomStyle === "bikiniBottom" || bottomStyle === "skirt" || bottomStyle === "miniSkirt" || bottomStyle === "sarong"
       ? skin
       : effectiveBottomColor;
   const lowerLeg = isPants ? effectiveBottomColor : skin;
@@ -122,7 +124,8 @@ export function buildNpc(configOrId = {}, options = {}) {
   root.add(bodyPivot);
 
   // Materials
-  const pelvisMat = getLimbMaterial(slots.pelvis);
+  const fashionFabric = !debugPlaceholder && (FASHION_DRESS_STYLES.includes(config.topStyle) ? config.topStyle : config.bottomStyle === "sarong" ? "sarong" : null);
+  const pelvisMat = fashionFabric ? getFashionFabricMaterial(fashionFabric, slots.pelvis, config.patternColor) : getLimbMaterial(slots.pelvis);
   const torsoMats = getTorsoMaterials(config, debugPlaceholder);
   const headMats = getHeadMaterials(config, debugPlaceholder);
   const skinMat = createCachedSolidMaterial(slots.skin);
@@ -135,7 +138,8 @@ export function buildNpc(configOrId = {}, options = {}) {
   const fishnet = !debugPlaceholder && config.stockings === "fishnet" &&
     (config.bottomStyle === "miniSkirt" || config.bottomStyle === "skirt") ? getFishnetMaterial(slots.skin) : null;
   const upperLegMat = fishnet || getLimbMaterial(slots.upperLeg);
-  const lowerLegMat = fishnet || getLimbMaterial(slots.lowerLeg, {
+  const tallBoot = !debugPlaceholder && ["tallBoots","thighHighBoots"].includes(config.shoesStyle);
+  const lowerLegMat = tallBoot ? getLimbMaterial(slots.shoe) : fishnet || getLimbMaterial(slots.lowerLeg, {
     bandHex: legTape || slots.sockBand,
     bandCoreHex: legTape ? TURNOUT_TAPE_CORE : null,
     bandAtBottom: true,
@@ -153,8 +157,8 @@ export function buildNpc(configOrId = {}, options = {}) {
 
   // Optional flared skirt/dress overlay block for skirt or dress styles
   const useSkirt =
-    config.bottomStyle === "skirt" || config.bottomStyle === "miniSkirt" ||
-    config.topStyle === "dress" || config.topStyle === "sundress";
+    config.bottomStyle === "skirt" || config.bottomStyle === "miniSkirt" || config.bottomStyle === "sarong" ||
+    config.topStyle === "dress" || config.topStyle === "sundress" || FASHION_DRESS_STYLES.includes(config.topStyle);
   if (useSkirt) {
     const skirtH = arch.skirt.h *
       (config.bottomStyle === "miniSkirt" ? 0.62 : config.topStyle === "sundress" ? 1.18 : 1.0);
@@ -167,7 +171,15 @@ export function buildNpc(configOrId = {}, options = {}) {
     );
     skirtGeo.rotateY(Math.PI * 0.25);
     skirtGeo.scale(1.0, 1.0, arch.skirt.d / arch.skirt.bottomW);
-    const skirtMesh = new THREE.Mesh(skirtGeo, getLimbMaterial(slots.pelvis));
+    const skirtMesh = new THREE.Mesh(skirtGeo, pelvisMat);
+    if (config.bottomStyle === "sarong") {
+      const knot = makeBox(.095,.075,.065,pelvisMat);
+      knot.position.set(arch.pelvis.w*.42,arch.pelvis.h-.04,arch.skirt.d*.45); knot.rotation.z=-.35;
+      bodyPivot.add(knot);
+      const tail = makeBox(.11,skirtH*.9,.04,pelvisMat);
+      tail.position.set(arch.pelvis.w*.42,arch.pelvis.h-skirtH*.58,arch.skirt.d*.47); tail.rotation.z=.21;
+      bodyPivot.add(tail);
+    }
     skirtMesh.userData.part = "bottom";
     skirtMesh.position.set(0, arch.pelvis.h - skirtH * 0.5 + 0.02, 0);
     skirtMesh.castShadow = true;
@@ -185,8 +197,8 @@ export function buildNpc(configOrId = {}, options = {}) {
     chestMesh.position.set(0, arch.pelvis.h + arch.torso.h - chestH * 0.5 - 0.01, 0);
     bodyPivot.add(chestMesh);
     const bareWaist = config.topStyle === "cropTop" || config.topStyle === "bikiniTop" ||
-      config.topStyle === "shirtless";
-    const waistMat = bareWaist
+      config.topStyle === "shirtless" || config.topStyle === "halter";
+    const waistMat = FASHION_DRESS_STYLES.includes(config.topStyle) && fashionFabric ? pelvisMat : bareWaist
       ? skinMat
       : createCachedSolidMaterial(debugPlaceholder ? PLACEHOLDER_COLORS.torsoBase : config.topColor);
     const waistMesh = makeBox(arch.waistW, waistH, arch.torso.d * 0.9, waistMat);
@@ -206,6 +218,12 @@ export function buildNpc(configOrId = {}, options = {}) {
   neckMesh.userData.part = "skin";
   neckMesh.position.set(0, shoulderTopY + arch.neckH * 0.5, 0);
   bodyPivot.add(neckMesh);
+  if (config.choker && !debugPlaceholder) {
+    const collar = makeBox(arch.head.w * .46,.033,arch.head.d*.46,createCachedSolidMaterial("#17131d"));
+    collar.position.copy(neckMesh.position); collar.name="Choker"; bodyPivot.add(collar);
+    const stud=makeBox(.036,.028,.02,createCachedSolidMaterial("#b7acbc"));
+    stud.position.copy(collar.position); stud.position.z=arch.head.d*.24; bodyPivot.add(stud);
+  }
 
   const headPivot = new THREE.Group();
   headPivot.position.set(0, shoulderTopY + arch.neckH + arch.head.h * 0.5, 0);
@@ -222,13 +240,14 @@ export function buildNpc(configOrId = {}, options = {}) {
     if (config.hat && config.hat !== "none" && config.hair === "spiky") {
       hairGroup.scale.set(0.95, 0.72, 0.95);
     }
+    if (config.bigHair) hairGroup.scale.set(1.24,1.10,1.13);
     headPivot.add(hairGroup);
   }
 
   const hatGroup = buildHatAccessory(config.hat, config.hatColor, arch.head, debugPlaceholder);
   if (hatGroup) headPivot.add(hatGroup);
 
-  const glassesGroup = buildGlassesAccessory(config.glasses, arch.head, debugPlaceholder);
+  const glassesGroup = buildGlassesAccessory(config.glasses, arch.head, debugPlaceholder, config.oversizedGlasses);
   if (glassesGroup) headPivot.add(glassesGroup);
 
   const glamExtras = buildGlamExtras(config, arch.head, debugPlaceholder);
@@ -335,16 +354,44 @@ export function buildNpc(configOrId = {}, options = {}) {
       pivot.add(upper);
     }
 
+    if (config.shoesStyle === "thighHighBoots") {
+      const cuff=makeBox(arch.leg.w*1.03,arch.leg.upperH*.58,arch.leg.d*1.03,shoeMat);
+      cuff.name="ThighBoot"; cuff.position.y=-arch.leg.upperH*.71; pivot.add(cuff);
+    }
     const firstCalf = pivot.children.length;
     // Lower leg (calf / pants / sock stripe slot)
     const lower = makeBox(arch.leg.w * 0.92, arch.leg.lowerH, arch.leg.d * 0.92, lowerLegMat);
+    if (config.bottomStyle === "flareJeans") {
+      lower.geometry.dispose();
+      const geo = new THREE.CylinderGeometry(arch.leg.w*.64,arch.leg.w*.88,arch.leg.lowerH,4);
+      geo.rotateY(Math.PI/4); geo.scale(1,1,arch.leg.d/arch.leg.w); lower.geometry=geo; lower.name="FlaredDenim";
+    }
     lower.userData.part = "bottom";
     lower.position.set(0, -(arch.leg.upperH + arch.leg.lowerH * 0.5) + 0.01, 0);
     pivot.add(lower);
+    if (config.legWarmers) {
+      const warmMat = debugPlaceholder ? shoeMat : getLimbMaterial(config.patternColor,{bandHex:"#fc76b7"});
+      for (let i=0;i<3;i++) {
+        const puff=makeBox(arch.leg.w*(1.13+i*.036),arch.leg.lowerH*.36,arch.leg.d*(1.13+i*.036),warmMat);
+        puff.position.y=-arch.leg.upperH-arch.leg.lowerH*(.19+i*.30); puff.name="LegWarmer"; pivot.add(puff);
+      }
+    }
 
     // Shoe (extends slightly forward along +Z so facing direction reads clearly!)
     const shoeBaseY = -(arch.leg.upperH + arch.leg.lowerH + arch.leg.shoeH) + 0.02;
-    if (config.shoesStyle === "platformBoots") {
+    if (["platformSandals","wedges"].includes(config.shoesStyle)) {
+      const {w,d,shoeD,shoeH}=arch.leg;
+      const toeZ=(shoeD-d)*.5;
+      const wedge=config.shoesStyle==="wedges";
+      const sole=makeBox(w*1.06,shoeH*.54,shoeD,shoeMat);
+      sole.position.set(0,shoeBaseY+shoeH*.27,toeZ); sole.name="SandalsSole"; pivot.add(sole);
+      const heel=makeBox(w,shoeH*.35,shoeD*(wedge ? .58 : .91),shoeMat);
+      heel.position.set(0,shoeBaseY+shoeH*.68,wedge?-d*.12:toeZ); pivot.add(heel);
+      const foot=makeBox(w*.91,shoeH*.36,shoeD*.88,skinMat);
+      foot.position.set(0,shoeBaseY+shoeH*.85,toeZ); pivot.add(foot);
+      const strap=makeBox(w*1.03,shoeH*.31,shoeD*.26,shoeMat);
+      strap.position.set(0,shoeBaseY+shoeH*.96,toeZ+shoeD*.18); pivot.add(strap);
+    } else if (["platformBoots","tallBoots","thighHighBoots"].includes(config.shoesStyle)) {
       const { w, d, shoeD, shoeH } = arch.leg;
       const toeZ = (shoeD - d) * 0.5;
       const soleMat = debugPlaceholder ? shoeMat : createCachedSolidMaterial("#161421");

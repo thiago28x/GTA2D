@@ -94,6 +94,11 @@ export const NPC_TOP_STYLES = [
   "sundress",
   "turnoutCoat",
   "clubCorset",
+  "laceDress",
+  "halter",
+  "leopardDress",
+  "raveSuit",
+  "leatherVest",
 ];
 
 export const NPC_BOTTOM_STYLES = [
@@ -105,6 +110,8 @@ export const NPC_BOTTOM_STYLES = [
   "cuteShorts",
   "bikiniBottom",
   "turnoutPants",
+  "flareJeans",
+  "sarong",
 ];
 
 export const NPC_HAIRS = [

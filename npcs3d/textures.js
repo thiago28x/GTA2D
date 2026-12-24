@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { PLACEHOLDER_COLORS } from "./archetypes.js";
+import { fashionFabricColor, fashionTorsoColor } from "./fashion-patterns.js";
 
 /**
  * Pixel-art slot-repainted texture generator for modular 3D NPCs.
@@ -188,6 +189,12 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
 
       // Custom pattern overrides per top style (when not in debug mode)
       if (!debugPlaceholder) {
+        const fashionColor = fashionTorsoColor(style,x,y,w,h,isFront,skinBase,baseHex,patternHex,config.undershirtColor,shadeHex);
+        if (fashionColor !== null) {
+          ctx.fillStyle = fashionColor;
+          ctx.fillRect(x,y,1,1);
+          continue;
+        }
         if (isTurnoutCoat) {
           // Lime-silver reflective tape wraps the chest and waist.
           const center = isFront && x === Math.floor(w / 2);
@@ -465,6 +472,21 @@ export function getLimbMaterial(baseHex, { bandHex = null, bandCoreHex = null, b
   const tex = finalizePixelTexture(canvas, false);
   const mat = new THREE.MeshLambertMaterial({ map: tex });
   storeNpcPaint(key, mat);
+  return mat;
+}
+
+export function getFashionFabricMaterial(style, base, accent) {
+  const key = "fashion-fabric|" + [style,base,accent].join("|");
+  if (_materialCache.has(key)) return _materialCache.get(key);
+  const canvas = document.createElement("canvas");
+  canvas.width = 12; canvas.height = 12;
+  const ctx = canvas.getContext("2d");
+  for (let y=0;y<12;y++) for (let x=0;x<12;x++) {
+    ctx.fillStyle = fashionFabricColor(style,x,y,base,accent,shadeHex);
+    ctx.fillRect(x,y,1,1);
+  }
+  const mat = new THREE.MeshLambertMaterial({ map: finalizePixelTexture(canvas) });
+  storeNpcPaint(key,mat);
   return mat;
 }
 
