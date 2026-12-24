@@ -74,6 +74,7 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
   for(const pack of packs) sink("HEAT · packs","pack:"+pack.heat,count(pack.heat)+" HEAT pack",hasWallet?"Provider gated":"Wallet gated",
     {usdCents:pack.cents},"Grants "+count(pack.heat)+" HEAT. Requires configured checkout; never game cash.","server/services/heat-payments.js");
   income("heat:daily","Daily HEAT login",hasWallet?"Wallet":"Wallet gated",{heat:DAILY_LOGIN_HEAT},"Once per UTC day, not once per play session.","server/db/heat.js");
+  income("heat:discord","Discord join HEAT",hasWallet?"Wallet":"Wallet gated",{heat:100},"One-time per game account and per Discord account; OAuth guilds.join verified.","server/db/discord-reward.js");
 
   const addMenu=(id,label,menu,source)=>{for (const [key,p] of Object.entries(menu)) if (Number.isFinite(p.price))
     sink("Shops & venues",id+":"+key,p.label,"Gameplay",{cash:p.price},label+" · per item; venue price after any menu override.",source);};

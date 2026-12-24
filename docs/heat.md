@@ -37,6 +37,23 @@ Open the Heat balance and select a USD pack. The launch offers are 200 for $1.99
 
 Refunds reverse Heat proportionally to cumulative refunded cents. A dispute reverses Heat on a final loss. Recovery stops at zero, unlocks remain, and later top-ups do not repay the shortfall. Review this policy as the player base grows. Monitor `payment_orders.reversed - payment_orders.recovered` for forgiven Heat. Investigate failed webhook deliveries in Stripe and retry after resolving the error.
 
+## Discord join reward
+
+Joining the Turbo Vice Discord server awards 100 HEAT, once per game account
+and once per Discord account. The showroom HEAT section shows the banner when
+configured. Flow: `POST /api/discord/start` (signed-in player) returns a
+Discord OAuth2 authorize URL (`identify guilds.join`, HMAC state bound to the
+player); `GET /api/discord/callback` exchanges the code, adds the player to
+the guild with the bot token (201 joined / 204 already member both count),
+then credits the ledger (`reason='discord_join'`, idempotency key
+`heat:discord:<discord_user_id>`) in the same transaction as the
+`discord_links` row (migration 025), so leave/rejoin and alt accounts cannot
+farm it. Env: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
+`DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_INVITE_URL`,
+`DISCORD_REWARD_HEAT` (default 100). The Discord app needs redirect URI
+`https://turbovice.online/api/discord/callback` and its bot must be in the
+guild with Create Instant Invite permission.
+
 ## Adding other item types
 
 Register a permanent unlock with a stable `category:item` ID and positive Heat price in `server/services/heat-catalog.js`. The current registry imports only premium decals, neons and vinyls. Keep performance and tradeable goods out of this catalog. Use `GET /api/shop/wallet` for balance, prices and owned IDs, and `POST /api/shop/buy` with `{ "itemId": "vinyl:itasha-ember", "expectedHeat": 800 }` to purchase. The optional displayed quote is strictly validated against the current server price; stale prices return `PRICE_CHANGED` before any debit (legacy callers may omit it). The player and item identify a permanent purchase. Each future feature must check `player_entitlements` on the server before equipping or using an item. Consumables would require separate quantity tracking and per-purchase keys.

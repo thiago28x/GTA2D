@@ -682,4 +682,38 @@ window.addEventListener("storage",event=>{if(event.key==="vk_token"){
  invalidateAccountDialogs();
  if(catalog){showPacks();showCustomGrid();showHolidayRow();showCarGrid();showHomeGrid()}refreshWallet().then(async()=>{await directShop.refresh();if(catalog){showHomeGrid();showCustomGrid()}});
 }});
+
+// Discord join reward banner (HEAT section). Server verifies membership via
+// OAuth guilds.join and credits once per account; this only renders state.
+async function initDiscordReward(){
+ const box=$("discordReward");if(!box)return;
+ const result=new URLSearchParams(location.search).get("discord");
+ let status;
+ try{status=await api("/api/discord/status");}catch{return;}
+ if(!status.configured)return;
+ const n=fmt.format(status.amount);
+ $("discordTitle").textContent=t("discordTitle",{n});
+ $("discordLead").textContent=t("discordLead");
+ const note=$("discordStatus"),action=$("discordAction");
+ if(result==="rewarded")note.textContent=t("discordRewarded",{n});
+ else if(result==="already")note.textContent=t("discordAlready");
+ else if(result==="conflict")note.textContent=t("discordConflict");
+ else if(result==="error")note.textContent=t("discordError");
+ if(result){const clean=new URL(location.href);clean.searchParams.delete("discord");history.replaceState(null,"",clean.href);}
+ if(status.linked||result==="rewarded"||result==="already"){
+  action.replaceChildren(link("Discord ↗","outline",status.inviteUrl));
+  if(!note.textContent)note.textContent=t("discordDone");
+ }else if(!getToken()){
+  action.replaceChildren(link(t("login"),"primary",loginUrl));
+ }else{
+  const join=button(t("discordJoin",{n}),"primary",async()=>{
+   join.disabled=true;
+   try{const started=await api("/api/discord/start",{method:"POST",body:"{}"});location.href=started.url;}
+   catch{join.disabled=false;note.textContent=t("discordError");}
+  });
+  action.replaceChildren(join);
+ }
+ box.hidden=false;
+}
+initDiscordReward();
 load();
