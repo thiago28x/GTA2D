@@ -94,3 +94,21 @@ Use a signed-in session and a real shop door to test account purchases. Rejoin w
 ### Pelican Federal Bank
 
 The `house:pelicanBank` asset is available in the Commercial catalog and automatically links to the `pelicanBank` interior on placement. Both meshes share the footprint in `shared/pelican-bank.js`. Preview in `/models.html#pelicanBank` or solo `/game.html?offline=1&interior=pelicanBank`. The fictional branch includes a lobby, teller furniture, office and stylized vault décor. No authored map placement, NPC cast, transactions, or mission logic is included.
+
+### Five Vice Key mission-location art previews
+
+Open Models → Interiors → **Mission locations**. The normal solo game also supports each room with `/game.html?offline=1&interior=<type>`.
+
+| Type | Room | Walkable footprint | Existing exterior reference |
+| --- | --- | --- | --- |
+| `fishPacking` | Citrus Fish Packing Warehouse | 9.2 × 5.4 m | `viceFishPacking` |
+| `redbanHangar` | Redban Marina & Boatyard, with office | 6.5 × 8.5 m | `redban` |
+| `bobGarage` | Bob’s mechanic garage, empty service platform | 8.1 × 6.6 m | standalone, dedicated entry not yet authored |
+| `laurelLobby` | Laurel Bay Art Deco hotel lobby + linen storage | 11.4 × 7.1 m | `colony_deco_street` |
+| `sundialBait` | Sundial Bait & Ice + compact rear stock pocket | 3.5 × 4.3 m | `baitShop` (walk-up kiosk; rear pocket is a preview extension) |
+
+These are walkable art previews, not newly opened outdoor-world doors. No authored maps, missions, NPCs, combat, vehicle servicing, payments or mission interactions were changed. Review and author actual entrances/placements before enabling the shared door binding; avoid entrances through shutters, counters or decorative window faces. The Models exterior selector offers the corresponding preview on matching presets except standalone Bob's garage.
+
+The shared metric furniture catalog is still `shared/home-prop-catalog.js` (version 3); commercial/industrial props are part of the same registry, not separately copied meshes. `game3d/service-furniture.js` shares the grocery stockroom pallet recipe and reuses the native Redban exterior boat on its cradle. Steel and linen shelves, cartons, plastic totes, fish trays, coolers, desks, counters, lamps, workshop fixtures and luggage carts use catalog-defined dimensions. Existing residential chairs, lamps, plants, workbenches and tackle racks are reused directly. `shared/service-room-layout.js` derives collision from catalog placements and cutaway partitions. `game3d/service-interior.js` batches the props and masonry, and bakes local lighting, floor weathering and contact shade; no per-fixture dynamic lights.
+
+All five regions were checked with the actual shared player-collision rules, and visually reviewed in the Models studio and in the solo game. A normal walk and exit worked in every preview. See `docs/vice-key-mission-location-audit.md` for the later mission interaction plan.

@@ -7,6 +7,7 @@ import { interactionAt } from "../shared/interior-life.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
+import { SERVICE_INTERIORS, isServiceInterior } from "../shared/service-interiors.js";
 import { interiorRoom, INTERIOR_TYPES, isHomeInterior } from "../shared/interiors.js";
 import { updateNameTags } from "../game3d/nametag.js";
 import { curatedHomePalettes, randomBuildingSeed, seedCuratedHome } from "./building-options.js";
@@ -1222,6 +1223,7 @@ function interiorSection(label) {
   return buttons;
 }
 const venueButtons = interiorSection("Shops & bars");
+const missionButtons = interiorSection("Mission locations");
 const homeButtons = interiorSection("Middle-class homes");
 const storyHomeButtons = interiorSection("Story homes");
 for (const [type, { label, storyHome }] of Object.entries(INTERIOR_TYPES)) {
@@ -1233,15 +1235,18 @@ for (const [type, { label, storyHome }] of Object.entries(INTERIOR_TYPES)) {
     if (location.hash === "#" + type) frameInterior();
     else location.hash = type;
   };
-  (storyHome ? storyHomeButtons : isHomeInterior(type) ? homeButtons : venueButtons).append(button);
+  (storyHome ? storyHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) ? missionButtons : venueButtons).append(button);
 }
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
   const key = selection.parkingKey;
-  return key && isHomeInterior(key) ? key : null;
+  if(key&&isHomeInterior(key))return key;
+  return Object.keys(SERVICE_INTERIORS).find(type=>{const ext=SERVICE_INTERIORS[type].exterior;return key&&(ext?.presetKey??ext?.preset)===key;})??null;
 }
 function syncHomeLink() {
-  showHomeInterior.hidden = !selectedHome();
+  const type=selectedHome();
+  showHomeInterior.hidden = !type;
+  showHomeInterior.textContent=isServiceInterior(type)?"View Mission Interior":"View Ground-Floor Interior";
 }
 showHomeInterior.onclick = () => {
   const key = selectedHome();
@@ -1251,7 +1256,7 @@ for (const control of [els.presetSelect, els.propSelect]) control.addEventListen
 syncHomeLink();
 function filterInteriorCatalog() {
   const term = els.buildingMenuSearch.value.trim().toLowerCase();
-  for (const list of [venueButtons, homeButtons, storyHomeButtons]) {
+  for (const list of [venueButtons, missionButtons, homeButtons, storyHomeButtons]) {
     let any = false;
     for (const button of list.children) {
       const matches = button.textContent.toLowerCase().includes(term);

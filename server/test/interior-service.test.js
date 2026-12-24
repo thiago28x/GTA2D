@@ -22,6 +22,7 @@ async function session(type) {
   const sent = [];
   const profile = {id:"visitor",username:"visitor",sendFn:data => sent.push(JSON.parse(data))};
   const {player} = await room.addPlayer(profile);
+  if (INTERIOR_TYPES[type].previewOnly) room.doorsById.set("door:shop",{doorId:"door:shop",type,x:0,z:0,exitHeading:0});
   const door = room.doorsById.get("door:shop");
   player.x = door.x;
   player.z = door.z;

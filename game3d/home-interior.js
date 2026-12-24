@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { buildJakeProp, buildJakeLining } from "./jake-stilt-props.js";
 import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildHomeFurniture } from "./home-furniture.js";
+import { buildServiceFurniture } from "./service-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
 
@@ -85,7 +86,7 @@ function cylinderShape(top,bottom,height) {
   if(!cylinders.has(key))cylinders.set(key,new THREE.CylinderGeometry(a,b,1,10,1));
   return [cylinders.get(key),r,height,r];
 }
-class Batch {
+export class Batch {
   constructor(lights,walls){this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;}
   push(geometry,w,h,d,x,y,z,color,o={}){
     if(!geometry||w<=0||h<=0||d<=0)return;
@@ -121,6 +122,23 @@ class Batch {
       cyl:(top,bottom,h,x,y,z,color,o)=>{
         const g=cylinderShape(top,bottom,h);
         if(g)decorate(...g,x,y,z,color,o);
+      },
+      // A catalog prop may reuse an existing native low-poly mesh. Bake its
+      // positioned parts into this same colored batch, then discard the
+      // private temporary geometry/materials.
+      model:(model,w,h,d)=>{
+        model.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        const geometries=new Set(),materials=new Set();
+        model.traverse(node=>{
+          if(!node.isMesh||!node.geometry||Array.isArray(node.material))return;
+          const geom=node.geometry.clone().applyMatrix4(node.matrixWorld);
+          geom.translate(-center.x,-bounds.min.y,-center.z);
+          geom.scale(w/Math.max(.001,size.x),h/Math.max(.001,size.y),d/Math.max(.001,size.z));
+          decorate(geom,1,1,1,0,0,0,node.material.color.getHex(),{sampleVertices:true});
+          geom.dispose();geometries.add(node.geometry);materials.add(node.material);
+        });
+        geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
       },
       pool:(x,z,rx,rz,color,alpha=.35)=>{
         const [fx,fz]=toWorld(origin,x,z);
@@ -514,7 +532,7 @@ export function buildHomeInterior(plan,parent){
       batch=wallFurniture.get(key).batch;
     }
     const b=batch.api(p,extraPools);
-    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
   }
   for(const {batch,normalX,normalZ} of wallFurniture.values()){
     const mesh=batch.addTo(group,"Wall-mounted residential fixtures");

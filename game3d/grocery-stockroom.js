@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { STOCKROOM, INTERIOR_ROOM } from "../shared/interiors.js";
+import { buildPalletCartons } from "./service-furniture.js";
 import { InteriorFinishes } from "./interior-finishes.js";
 
 export function buildStockroom(group, rear, finish, box) {
@@ -94,23 +95,9 @@ export function buildStockroom(group, rear, finish, box) {
     for(let i=-2;i<=2;i++) part(.055,.02,.4,iron,x+i*.12,.03,-6.64);
   }
 
-  const cartons=[0x967c60,0x74665b,0x9a8974,0x706963,0x998265];
   for (const {x,z,tiers} of pallets) {
-    part(1.34,.01,1.24,0x37353b,x,.02,z);
-    for (const dx of [-.5,0,.5]) part(.16,.12,1.16,0x493832,x+dx,.075,z);
-    for (let i=-2;i<=2;i++) part(1.26,.06,.19,0x725541,x,.16,z+i*.238);
-    for (let level=0;level<tiers;level++) {
-      for (const dx of [-.31,.31]) for (const dz of [-.29,.29]) {
-        if (level===tiers-1 && random()<.21) continue;
-        const cx=x+dx, cz=z+dz, y=.19+level*.53;
-        const color=cartons[Math.floor(random()*cartons.length)];
-        part(.60,.515,.56,color,cx,y+.258,cz);
-        part(.115,.012,.57,0xb7a281,cx,y+.521,cz);
-        part(.115,.14,.015,0xb7a281,cx,y+.45,cz+.282);
-        part(.25,.135,.02,0xd4cfb8,cx+.09,y+.19,cz+.282);
-        for(let i=0;i<3;i++) part(.025,.073,.025,ink,cx+.04+i*.05,y+.19,cz+.286);
-      }
-    }
+    buildPalletCartons({box:(w,h,d,dx,y,dz,color)=>part(w,h,d,color,x+dx,y,z+dz)},
+      {w:1.28,d:1.18,h:.19+tiers*.53,tiers,random});
   }
   // Discarded packing slips and torn tape in the aisle.
   for(let i=0;i<19;i++) {
