@@ -2170,7 +2170,8 @@ export class NpcManager {
         // Party members are already here; never shelve them at sunset.
         // Otherwise retain the existing night crowd ordering and budget.
         const claimed = civilians.filter(n=>n.companionClaim);
-        const prioritized = [...new Set([...claimed,
+        const lateResidents = new Set(this.ambientLife?.nightResidents());
+        const prioritized = [...new Set([...claimed, ...civilians.filter(n=>lateResidents.has(n.id)),
           ...civilians.filter((n) => isShadyNightPreset(n.presetId)), ...civilians])];
         const keepSet = new Set(prioritized.slice(0, Math.max(keepCount,claimed.length)));
         let shadyIdx = 0;
@@ -2180,7 +2181,7 @@ export class NpcManager {
             continue;
           }
           if (keepSet.has(npc)) {
-            if (!npc.companionClaim && !isShadyNightPreset(npc.presetId)) {
+            if (!npc.companionClaim && !lateResidents.has(npc.id) && !isShadyNightPreset(npc.presetId)) {
               npc._dayPresetId = npc.presetId;
               npc.presetId = SHADY_NIGHT_PRESET_IDS[shadyIdx++ % SHADY_NIGHT_PRESET_IDS.length];
             }

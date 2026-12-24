@@ -1,6 +1,6 @@
 import { mock, expect, test } from "bun:test";
 import * as THREE from "./vendor/three.module.min.js";
-import { AMBIENT_ACTIVITIES } from "../shared/ambient-life-activities.js";
+import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
 mock.module("three",()=>THREE);
 const { buildNpc } = await import("../npcs3d/builders.js");
 const { installNpcPixelCanvas } = await import("../scripts/test-fixtures/npc-pixel-canvas.mjs");
@@ -15,9 +15,9 @@ test("outdoor activities use current NPC rigs, finite silhouettes and disposable
     for(const preset of ["bikini_coral","jogger_woman","dock_worker","grandma_hat"]){
       const built=buildNpc(preset);
       const entry={built};
-      for(const activity of Object.values(AMBIENT_ACTIVITIES)){
+      for(const pose of Object.keys(AMBIENT_ACTIVITY_BY_POSE)){
         for(const phase of [0,.38,1.05,3.72,6.38,-.38]){
-          expect(applyAmbientLifePose(entry,{pose:activity.pose,animPhase:phase},rod)).toBe(true);
+          expect(applyAmbientLifePose(entry,{pose,animPhase:phase},rod)).toBe(true);
           const b=new THREE.Box3().setFromObject(built.group);
           expect([...b.min.toArray(),...b.max.toArray()].every(Number.isFinite)).toBe(true);
           expect(b.min.y).toBeGreaterThan(-.45);

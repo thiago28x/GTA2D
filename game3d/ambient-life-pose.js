@@ -62,9 +62,15 @@ function item(built,id,addSceneryProp) {
       left.add(root);return root;
     }
     case "inspect":
+    case "nightshift":
       box(root,[0,.025,.037],[.067,.07,.174],"#5b6155");
-      box(root,[0,.025,.139],[.076,.08,.038],"#c0b18e");
+      box(root,[0,.025,.139],[.076,.08,.038],id==="nightshift"?"#fff3b1":"#c0b18e");
       right.add(root);return root;
+    case "coinflip": {
+      const coin=new THREE.Mesh(new THREE.CylinderGeometry(.059,.059,.019,8),
+        new THREE.MeshStandardMaterial({color:"#ffc855",metalness:.27,roughness:.64}));
+      root.add(coin);built.group.add(root);return root;
+    }
     default:return null;
   }
 }
@@ -83,12 +89,15 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
   const activity=AMBIENT_ACTIVITY_BY_POSE[npc.pose];
   if(!activity){clearAmbientLifePose(entry);return false;}
   const {id}=activity,built=entry.built;
+  const role=npc.pose.split(".")[1];
   if(entry.ambient?.id!==id){
     clearAmbientLifePose(entry);
     entry.ambient={id,prop:item(built,id,addSceneryProp)};
   }
   const age=Number.isFinite(npc.animPhase)?npc.animPhase:0;
-  const t=Math.abs(age), amount=eased(t/(id==="sunbathe"?.78:.48));
+  if(age>=0)entry.ambient.lastPhase=age;
+  const t=age<0?(entry.ambient.lastPhase??.6):age;
+  const amount=eased(Math.abs(age)/(id==="sunbathe"?.78:.48));
   const {bodyPivot:h,headPivot:head,leftArmPivot:l,rightArmPivot:r,leftLegPivot:ll,rightLegPivot:rl,hipY}=built.parts;
   const prop=entry.ambient.prop;
   if(prop)prop.visible=amount>.17;
@@ -116,15 +125,19 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
       head.rotation.x=-.15*amount;break;
     }
     case "seasnap":{
-      const take=.4+.6*pulse(t,5,1.1,4.1);
-      arm(r,-.95-.84*take,.06,-.14);arm(l,-.75-.4*take,-.2,.16);
-      head.rotation.set(-.15*take*amount,.25*other*amount,-.09*amount);break;
+      const frame=pulse(t,7,.32,2.95), review=pulse(t,7,3.05,4.9), retake=pulse(t,7,4.85,6.65);
+      const take=Math.max(frame,retake);
+      arm(r,-.72-1.28*take-.4*review,.17*retake,-.13-.28*retake);
+      arm(l,-.17-.64*review,-.2,.16);
+      head.rotation.set((-.13*take+.39*review)*amount,.24*other*amount,(-.07-.22*retake)*amount);
+      h.rotation.z=.14*retake*amount;break;
     }
     case "shop":{
-      const point=pulse(t,6,.9,3.9);
-      arm(l,-.15,.03,.11);arm(r,-1.5*point,.37*point,-.16);
-      head.rotation.set(-.09*sway*amount,.42*other*amount,.06*amount);
-      h.rotation.x=.07*point*amount;break;
+      const squint=pulse(t,8,.58,2.95), read=pulse(t,8,2.25,5.35), nope=pulse(t,8,5.25,7.9);
+      arm(l,-.16-.13*nope,.03,.12+.22*nope);
+      arm(r,-.2-1.19*read-.45*nope,.37*read,-.17-.28*nope);
+      head.rotation.set((.33*squint-.16*read)*amount,(.22*other+.35*nope*Math.sin(t*7.5))*amount,.08*nope*amount);
+      h.rotation.x=(.18*squint-.055*nope)*amount;break;
     }
     case "snack":
     case "breaktime":{
@@ -134,14 +147,26 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
       h.rotation.z=.055*amount;break;
     }
     case "gossip":{
-      const talk=pulse(t,4.4,.1,3.25), point=Math.sin(t*5);
+      if(role==="listen"){
+        const react=pulse(t,4.9,2.1,4.2);
+        arm(r,-.25-.36*react,.14,-.16);arm(l,-.40,-.18,.16);
+        head.rotation.set(.20*Math.sin(t*7.1)*react*amount,.09*other*amount,.14*amount);
+        h.rotation.x=.06*amount;break;
+      }
+      const talk=pulse(t,4.9,.1,4.75), point=Math.sin(t*5);
       arm(r,-.26-(.79+.20*point)*talk,.23*talk,-.10-.2*talk);
       arm(l,-.18-.52*talk,-.12,.12+.20*talk);
       head.rotation.set(.16*Math.sin(t*6.4)*talk*amount,.12*other*amount,.16*talk*amount);
       h.rotation.z=.07*other*amount;break;
     }
     case "grumble":{
-      const rant=pulse(t,5.2,.65,4.4);
+      if(role==="listen"){
+        const sigh=pulse(t,4.9,2.8,4.7);
+        arm(r,-.71,.25,-.1);arm(l,-.74,-.25,.1);
+        head.rotation.set((.22*sigh-.11)*amount,.28*sigh*amount,-.10*amount);
+        h.rotation.z=-.08*sigh*amount;break;
+      }
+      const rant=pulse(t,4.9,.25,4.5);
       arm(r,-.18-1.08*rant,.18,-.25-.31*rant);
       arm(l,-.16-1.02*rant,-.16,.25+.26*rant);
       head.rotation.set(.14*sway*amount,.21*other*amount,.05*rant*amount);
@@ -181,6 +206,40 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp) {
       arm(l,-1.16,-.22,.16);
       arm(r,-.46-.88*note,.43*note,-.15);
       head.rotation.set((.37-.17*other)*amount,.22*other*amount,.05*amount);break;
+    }
+    case "doze":{
+      const nod=pulse(t,8,.5,5.05), snap=pulse(t,8,5,5.8);
+      arm(l,-.63,-.41,.24);arm(r,-.59,.37,-.16);
+      head.rotation.set((.68*nod-.39*snap)*amount,.10*other*amount,.13*nod*amount);
+      h.rotation.x=.16*nod*amount;h.rotation.z=(.05+.09*nod)*amount;
+      break;
+    }
+    case "coinflip":{
+      const seconds=t%6, focus=pulse(t,6,1,4.8);
+      if(role==="watch"){
+        arm(r,-.17-.65*pulse(t,6,3.65,5.25),.32,-.28);arm(l,-.61,-.16,.18);
+        head.rotation.set((.12*focus-.28*pulse(t,6,1.4,2.2))*amount,0,-.15*focus*amount);
+        h.rotation.x=.16*focus*amount;
+      }else{
+        const throwUp=pulse(t,6,1.08,1.94), catchIt=pulse(t,6,2.08,2.9), show=pulse(t,6,2.8,5.1);
+        arm(r,-.31-1.27*throwUp-1.03*catchIt-.86*show,.21,-.25);arm(l,-.18-.42*show,-.33,.17);
+        head.rotation.set((.22*show-.33*throwUp)*amount,.1*other*amount,0);
+        if(prop){
+          const flight=Math.max(0,Math.min(1,(seconds-1.61)/.83));
+          prop.visible=amount>.6&&seconds>=1.61&&seconds<2.44;
+          prop.position.set(-.35,hipY+1.18+.88*4*flight*(1-flight),.22+.40*flight);
+          prop.rotation.set(flight*7*Math.PI,.17,flight*2);
+        }
+      }
+      if(role==="watch"&&prop)prop.visible=false;
+      break;
+    }
+    case "nightshift":{
+      const check=pulse(t,7,.44,4.6), wake=pulse(t,7,4.55,6.4);
+      arm(r,-.28-1.15*check,.47*Math.sin(t*1.2)*check,-.18);
+      arm(l,-.3-.71*wake,-.22,.17);
+      head.rotation.set((.17*check-.14*wake)*amount,.42*other*check*amount,.08*amount);
+      h.rotation.x=.11*check*amount;break;
     }
     case "inspect":{
       const check=pulse(t,5.4,.5,3.65);
