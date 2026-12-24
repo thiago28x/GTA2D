@@ -55,6 +55,8 @@ const css=`
   .home-fridge footer [data-status]{min-height:1.25em}
   .home-fridge [data-retry]{margin-top:4px}
   .touch-device .home-fridge [data-help]{display:none}
+  body.touch-device dialog.home-fridge .fridge-row,body.touch-device dialog.home-fridge [data-close]{min-height:44px}
+  body.touch-device dialog.home-fridge [data-close]{min-width:44px}
 `;
 
 export class HomeFridgeMenu {
@@ -63,17 +65,15 @@ export class HomeFridgeMenu {
     this.onFixture=onFixture;
     this.element=document.createElement("dialog");
     this.element.className="home-fridge";
-    this.element.setAttribute("aria-label",fridgeText("title"));
     this.element.innerHTML='<header><h2></h2><button type="button" data-close>×</button></header><div class="fridge-grid"></div><footer><p data-status role="status"></p><button data-retry type="button" hidden></button><small data-help></small></footer>';
-    this.element.querySelector("h2").textContent=fridgeText("title");
+    this.heading=this.element.querySelector("h2");
     this.grid=this.element.querySelector(".fridge-grid");
     this.status=this.element.querySelector("[data-status]");
     this.closeButton=this.element.querySelector("[data-close]");
-    this.closeButton.setAttribute("aria-label",fridgeText("close"));
     this.closeButton.onclick=()=>this.close();
     this.retryButton=this.element.querySelector("[data-retry]");
     this.retryButton.onclick=()=>this.check();
-    this.element.querySelector("[data-help]").textContent=fridgeText("help");
+    this.help=this.element.querySelector("[data-help]");
     this.element.addEventListener("cancel",e=>{e.preventDefault();this.close();});
     document.body.append(this.element);
     const sheet=document.createElement("style");
@@ -82,8 +82,19 @@ export class HomeFridgeMenu {
     this.cursor=0;
   }
   get open(){return this.element.open;}
+  refreshCopy(){
+    const title=fridgeText("title");
+    const close=fridgeText("close");
+    this.heading.textContent=title;
+    this.element.setAttribute("aria-label",title);
+    this.closeButton.setAttribute("aria-label",close);
+    this.help.textContent=fridgeText("help");
+  }
   show(visitId,{guestHere=false}={}) {
     if(this.open || !visitId)return;
+    // Settings can change the language without restarting the game or
+    // recreating this panel. Refresh its persistent controls as well as rows.
+    this.refreshCopy();
     this.visitId=visitId;
     this.snapshot=null;
     this.cursor=0;
