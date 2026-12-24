@@ -70,7 +70,7 @@ export function homeDecorationCue(site,moment){
 }
 
 export function homeSeatNotice(guest,visit,actor,now){
-  if(guest.noticedSeat)return null;
+  if(guest.noticedSeat || ["sleep","shower","toilet","washFace"].includes(actor.homeRoutine?.id))return null;
   // Notice a player actually settling on the furniture, not just crossing
   // the sofa marker. This never cancels a book or other ongoing routine.
   const seat=visit.hostSeat;

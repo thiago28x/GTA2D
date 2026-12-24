@@ -460,14 +460,19 @@ export function createRoomCompanions(room) {
     if(s.stage==="meetup") s.stage="following";
     const p=insideSpot(visit);
     if(p) setActor(visit,s,p,"party_follow");
-    if(s.invited && !s.venue && canHost(player,visit) && canInvite(player,s.profile) &&
-       !missionOwnsAttention(player)) {
-      if(p && !homeCanStand(visit,p)){
-        visit.cast=visit.cast.filter(a=>a!==s.actor);
-        s.actor=null;
-      }
-      startHomeVisit(s,visit,Date.now());
+    resumeHome(player,visit);
+  }
+  // Solo resolves the deed on entry. Online, ownership is verified later.
+  function resumeHome(player,visit) {
+    const s=sessions.get(player.id);
+    if(!s?.invited || s.home || s.venue || s.stage!=="following" || player.interior!==visit ||
+       !canHost(player,visit) || !canInvite(player,s.profile) || missionOwnsAttention(player))return false;
+    if(s.actor && !homeCanStand(visit,s.actor)){
+      visit.cast=visit.cast.filter(a=>a!==s.actor);
+      s.actor=null;
     }
+    startHomeVisit(s,visit,Date.now());
+    return true;
   }
   function entered(player) {
     const s=sessions.get(player.id);
@@ -1032,7 +1037,7 @@ export function createRoomCompanions(room) {
     return true;
   }
 
-  return {handle,find,step,enter,entered,exit,exited,driverExit,
+  return {handle,find,step,enter,entered,exit,exited,driverExit,resumeHome,
     privateFollower(player) {
       const s=sessions.get(player.id);
       return s?.privateGuest && !player.interior && !s.npc.companionHidden ? s.npc : null;

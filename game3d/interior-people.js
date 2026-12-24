@@ -7,7 +7,7 @@ import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from ".
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {AmbientInteriorService} from "./ambient-interior-service.js";
-import {applyHomeActivityPose,clearHomeAccessories} from "./home-activity-pose.js";
+import {applyHomeActivityPose,clearHomeAccessories,reclineOnBed} from "./home-activity-pose.js";
 import { applyInteriorBrowse, createBrowseSample, interiorBrowseProfile } from "./ambient-interior-browse.js";
 
 function handProp(built, routine, serving) {
@@ -77,7 +77,7 @@ export class InteriorPeople {
     const old=entry.actor,g=entry.built.group;
     if(Boolean(old.seat)!==Boolean(actor.seat)) {
       entry.seatMove={at:this.time??0,from:g.position.clone(),heading:g.rotation.y,
-        seated:Boolean(actor.seat),wasSeated:Boolean(old.seat)};
+        seated:Boolean(actor.seat),wasSeated:Boolean(old.seat),previous:old.homeRoutine?.id};
     } else if(!entry.seatMove && actor.routine!=="party_follow"){
       g.position.set(actor.x,actor.seat||.04,actor.z);g.rotation.y=actor.heading;
     }
@@ -86,7 +86,7 @@ export class InteriorPeople {
     }
     entry.actor=actor;entry.partyMoving=false;
     entry.dance=actor.routine==="dance" && !actor.seat ? dancerTiming(actor):null;
-    if(entry.tag)entry.tag.position.y=actor.seat?1.2:1.75;
+    if(entry.tag)entry.tag.position.y=actor.homeRoutine?.id==="sleep"?.63:actor.homeRoutine?.id==="shower"?1.95:actor.seat?1.2:1.75;
   }
 
   moveCompanion(pose) {
@@ -157,10 +157,11 @@ export class InteriorPeople {
       const {seated,routine,beat,turn,responding}=motion;
       this.ambientService.guestGrip(entry,motion);
       const p = built.parts;
-      let seatWeight=1,standingWeight=0;
+      let seatWeight=1,standingWeight=0,previous;
       if(entry.seatMove){
         const m=entry.seatMove,g=built.group,lr=THREE.MathUtils.lerp;
-        const ease=THREE.MathUtils.smoothstep(time-m.at,0,.43);
+        previous=m.previous;
+        const ease=THREE.MathUtils.smoothstep(time-m.at,0,actor.homeRoutine?.id==="sleep"?.86:.43);
         g.position.set(lr(m.from.x,actor.x,ease),lr(m.from.y,actor.seat||.04,ease),lr(m.from.z,actor.z,ease));
         g.rotation.y=m.heading+Math.atan2(Math.sin(actor.heading-m.heading),Math.cos(actor.heading-m.heading))*ease;
         seatWeight=m.seated?ease:1;standingWeight=m.wasSeated?1-ease:0;
@@ -173,7 +174,10 @@ export class InteriorPeople {
         g.rotation.y+=turn*blend;
       }
       built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
-      if(standingWeight>0)applyDateSeat(p,standingWeight);
+      if(standingWeight>0 && previous!=="shower"){
+        if(previous==="sleep")reclineOnBed(p,standingWeight);
+        else applyDateSeat(p,standingWeight);
+      }
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;

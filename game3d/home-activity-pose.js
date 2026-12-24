@@ -72,6 +72,10 @@ function makeHand(kind){
     box(.085,.044,.064,0,.085,.075,0x387a76);
     box(.04,.04,.12,0,.062,.216,0x4a8b86);
     box(.025,.096,.024,0,.086,.006,0x315655);
+    const pour=new THREE.Group();
+    pour.position.set(0,.06,.275);
+    for(let i=0;i<3;i++)box(.011,.48,.011,(i-1)*.017,-.24,0,0x97e3ef,pour);
+    group.add(pour);group.userData.pour=pour;
   }
   return group;
 }
@@ -116,6 +120,35 @@ function hand(entry,kind,visible=true){
   if(entry.homeHand)entry.homeHand.visible=visible;
 }
 
+// The root remains on the mattress mount. Only the articulated body reclines,
+// so the heading still points toward the foot of the bed and tags stay upright.
+export function reclineOnBed(p,weight,t=0){
+  const breath=Math.sin(t*1.56);
+  p.bodyPivot.position.y=THREE.MathUtils.lerp(p.bodyPivot.position.y,.155+.007*breath,weight);
+  p.bodyPivot.rotation.set((-Math.PI/2-.012*breath)*weight,0,.045*weight);
+  p.headPivot.rotation.set(.15*weight,(-.26+.04*Math.sin(t*.55))*weight,0);
+  p.leftLegPivot.rotation.x=-.18*weight;p.leftKnee.rotation.x=.38*weight;
+  p.rightLegPivot.rotation.x=-.065*weight;p.rightKnee.rotation.x=.12*weight;
+  p.leftArmPivot.rotation.set(-.14*weight,-.2*weight,.25*weight);
+  p.rightArmPivot.rotation.set(-.13*weight,.21*weight,-.16*weight);
+  p.leftElbow.rotation.x=(-.54+.04*breath)*weight;
+  p.rightElbow.rotation.x=-.22*weight;
+}
+
+function washFace(p,t){
+  const phase=t%3.5, splash=envelope(phase,.55,1.29,2.1,2.85);
+  p.bodyPivot.rotation.x=.27+.16*splash;
+  p.leftLegPivot.rotation.x=p.rightLegPivot.rotation.x=-p.bodyPivot.rotation.x;
+  p.headPivot.rotation.x=.18+.12*splash;
+  for(const side of [-1,1]){
+    const arm=side>0?p.leftArmPivot:p.rightArmPivot;
+    const elbow=side>0?p.leftElbow:p.rightElbow,hand=side>0?p.leftHandMount:p.rightHandMount;
+    workGoal.set(side*.095,-.08+.022*Math.sin(9*t),.26).applyQuaternion(p.headPivot.quaternion).add(p.headPivot.position);
+    reachNpcHand(arm,elbow,hand,side*.10,THREE.MathUtils.lerp(.39,workGoal.y,splash),
+      THREE.MathUtils.lerp(.47,workGoal.z,splash),side,-1,.04);
+  }
+}
+
 // Overlay authored actions onto the same articulated rig as dates. No pose
 // messages per frame; the authoritative actor only sends the current act.
 export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
@@ -129,7 +162,7 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     if(Object.hasOwn(NPC_EMOTE_BY_ID,clip))applyNpcEmote(built,NPC_EMOTE_BY_ID[clip],t);
     return true;
   }
-  if(actor.seat)applyDateSeat(p,seatWeight);
+  if(actor.seat && id!=="sleep" && id!=="shower")applyDateSeat(p,seatWeight);
   if(seatWeight>.94)setDownHomeBag(entry,actor.homeRoutine.bagPoint);
   p.headPivot.rotation.y += .09*Math.sin(t*1.36);
   const reach=(x,y=0,elbow=-.45)=>{
@@ -140,12 +173,35 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     p.leftArmPivot.rotation.set(x,y,.08);
     p.leftElbow.rotation.x=elbow;
   };
+  const duration=(actor.homeRoutine.ms??HOME_ACTIONS[id]?.ms??6000)/1000;
   const ease=smooth(t,0,.55);
   const beat=Math.sin(t*4.6)*ease;
   const remoteNeeded=id!=="watch" || !actor.homeRoutine.screenAlreadyOn;
   hand(entry,Object.hasOwn(HOME_ACTIONS,id) && remoteNeeded?HOME_ACTIONS[id].hand:null,
     (id!=="fridge" || t>1.27) && (id!=="watch" || t<3.29));
-  if(id==="fridge"){
+  if(id==="sleep"){
+    reclineOnBed(p,seatWeight,t);
+  } else if(id==="shower"){
+    // The curtain closes over a fully dressed, standing rig.
+    const scrub=.5+.5*Math.sin(4.7*t);
+    p.bodyPivot.rotation.y=.19*Math.sin(t*1.9);
+    p.headPivot.rotation.x=.10+.08*beat;
+    reach(-2.3-.38*scrub,-.2,-.56);
+    left(-2.63+.37*scrub,.2,-.52);
+  } else if(id==="toilet"){
+    p.bodyPivot.rotation.x=seatWeight*(.20+.022*Math.sin(2.2*t));
+    p.headPivot.rotation.x=.23*seatWeight;
+    reach(-.24,.09,-.36);left(-.21,-.09,-.38);
+  } else if(id==="washFace"){
+    washFace(p,t);
+  } else if(id==="wardrobe"){
+    const cycle=t%5.9, pull=envelope(cycle,.24,1.22,2.32,3.36),check=envelope(cycle,2.15,3.16,4.26,5.65);
+    p.bodyPivot.rotation.y=.16*pull-.17*check;
+    reach(-.28-.98*pull,.20*pull,-.31-.33*pull);
+    left(-.18-.72*check,-.17,-.38-.64*check);
+    p.headPivot.rotation.x=.28*check-.12*pull;
+    p.headPivot.rotation.y=.37*Math.sin(t*1.37);
+  } else if(id==="fridge"){
     const pull=envelope(t,0,.58,1.19,1.56);
     const sip=envelope(t,1.76,2.3,3.16,3.77);
     reach(-.25-1.01*pull,.2*pull,-.52-.30*pull);
@@ -160,26 +216,27 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     p.rightHandMount.rotation.x=1.36+.18*beat;
     p.bodyPivot.rotation.x=.27+.018*beat;p.bodyPivot.rotation.z=.018*beat;
     p.headPivot.rotation.x=.24;
-    reachWorkPoint(entry,id==="prep"?t*.82:t,envelope(t,.20,.76,id==="prep"?7.2:8.2,id==="prep"?7.82:8.82),true);
-    if(id==="prep")p.headPivot.rotation.y+=.23*envelope(t,4.45,4.81,5.35,5.58);
-    if(t>5.9 && t<7.1)p.headPivot.rotation.y+=.47*envelope(t,5.9,6.12,6.8,7.1);
+    reachWorkPoint(entry,id==="prep"?t*.82:t,envelope(t,.20,.76,duration-.8,duration-.18),true);
+    const cycle=t%8;
+    if(id==="prep")p.headPivot.rotation.y+=.23*envelope(cycle,4.45,4.81,5.35,5.58);
+    p.headPivot.rotation.y+=.47*envelope(cycle,5.9,6.12,6.8,7.1);
   } else if(id==="dishes" || id==="wipe"){
     reach(-.84,.31*beat,-.54-.22*beat);
     left(-.69,-.13,-.68);
     if(id==="wipe")p.rightHandMount.rotation.x=1.23;
     p.bodyPivot.rotation.x=.23+.035*beat;
     p.headPivot.rotation.x=.23;
-    if(id==="dishes")reachWorkPoint(entry,t,envelope(t,.20,.67,5.24,5.88),false);
+    if(id==="dishes")reachWorkPoint(entry,t,envelope(t,.20,.67,duration-.76,duration-.12),false);
   } else if(id==="read"){
-    const turn=envelope(t,2.0,2.33,2.83,3.12);
+    const cycle=t%6.4,turn=envelope(cycle,2.0,2.33,2.83,3.12);
     reach(-.49,.32,-1.19-.07*beat);left(-.46-.15*turn,-.25-.27*turn,-1.09-.13*turn);
     p.rightHandMount.rotation.x=1.10;
     const page=entry.homeHand?.userData.homePage;
     if(page){
-      page.visible=t>2.12 && t<2.91;
-      page.rotation.z=2.9*smooth(t,2.12,2.91);
+      page.visible=cycle>2.12 && cycle<2.91;
+      page.rotation.z=2.9*smooth(cycle,2.12,2.91);
     }
-    p.headPivot.rotation.x=.31-.13*envelope(t,4,4.4,5.3,5.7);
+    p.headPivot.rotation.x=.31-.13*envelope(cycle,4,4.4,5.3,5.7);
     p.headPivot.rotation.y=.17*Math.sin(t*.92);
   } else if(id==="snack"){
     animateDateGrip(built,"meal",pulse(Math.max(0,t-.4),.39)**2,{clearance:.049});
@@ -190,13 +247,20 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
       reach(-.44-.69*a,.09,-.91+.41*a);
       p.rightHandMount.rotation.x=1.38;
     }
-    if(t>5.5 && t<6.9){const a=envelope(t,5.5,5.8,6.55,6.9);reach(-.48-.51*a,.14,-1.03+.37*a);}
+    if(t%8>5.5 && t%8<6.9){const a=envelope(t%8,5.5,5.8,6.55,6.9);reach(-.48-.51*a,.14,-1.03+.37*a);}
   } else if(id==="water"){
-    reach(-.62,.18,-.83);
-    p.rightHandMount.rotation.x=.94*envelope(t,.81,1.5,4.14,5.1);
+    const pour=envelope(t%6,.68,1.52,4.18,5.21),tilt=.48*pour,stream=entry.homeHand.userData.pour;
+    p.bodyPivot.rotation.x=.20*pour;
+    p.leftLegPivot.rotation.x=p.rightLegPivot.rotation.x=-p.bodyPivot.rotation.x;
+    reachNpcHand(p.rightArmPivot,p.rightElbow,p.rightHandMount,-.23+.055*beat,.45,.39,-1,-.66,.04);
+    workRotation.setFromEuler(workTilt.set(tilt-p.bodyPivot.rotation.x,0,0));
+    orientNpcHand(p.rightArmPivot,p.rightElbow,p.rightHandMount,workRotation);
+    stream.visible=pour>.46;
+    stream.rotation.x=-tilt;
+    stream.scale.y=pour*(1+.08*beat);
     p.headPivot.rotation.x=.25;
   } else if(id==="browse" || id==="laundry" || id==="freshen" || id==="tinkering"){
-    const amount=envelope(t,.18,1.18,3.85,5.6);
+    const amount=envelope(t%6,.18,1.18,3.85,5.6);
     const lift=id==="freshen"?-1.6:-1.0;
     reach(-.28+lift*amount,.13*Math.sin(t*2.8),-.36-.63*amount);
     left(-.43-.39*amount,-.08,-.66);
@@ -207,9 +271,9 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     if(t>2 && t<3.8)reach(-.35-.7*envelope(t,2,2.6,3,3.8),.18,-.55);
   } else if(id==="relax"){
     p.headPivot.rotation.x=-.035+.04*Math.sin(t*1.7);
-    const flex=envelope(t,4,4.5,5.4,5.9);
+    const flex=envelope(t%8,4,4.5,5.4,5.9);
     if(flex>.01)left(-.2-.9*flex,-.08,-1.0+.24*flex);
   }
-  if(responding)left(-.65-.13*Math.sin(t*6),-.1,-.65);
+  if(responding && !["sleep","shower","toilet","washFace"].includes(id))left(-.65-.13*Math.sin(t*6),-.1,-.65);
   return true;
 }

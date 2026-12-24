@@ -7,7 +7,11 @@ export const HOME_REQUESTS=Object.freeze({
   watch:request(["watch"],"home_request_watch"),
   cook:request(["cook","prep"],"home_request_cook"),
   look:request(["admire","browse","tinkering"],"home_request_look"),
-  tidy:request(["wipe","water","dishes"],"home_request_tidy"),
+  tidy:request(["wipe","dishes"],"home_request_tidy"),
+  water:request(["water"],"home_water"),
+  sleep:request(["sleep"],"home_nap"),
+  wardrobe:request(["wardrobe"],"home_wardrobe"),
+  washFace:request(["washFace"],"home_wash"),
 });
 
 export function homeGuestChoices(guest){

@@ -178,6 +178,14 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     await until(()=>a.inbox.some(msg=>msg.type===S2C.INTERIOR_STATE&&!msg.inside),"owner exits");
     expect(a.p.interior).toBe(null);
     expect(aVisit.hostSeat).toBeNull();
+    const outside=await until(()=>a.inbox.findLast(m=>m.event==="companion" && m.stage==="following" && m.id===aState.id),"same party outside");
+    expect(outside.party).toHaveLength(1);
+    await until(()=>a.inbox.some(m=>m.police?.people?.some(n=>n[0]===actorA.id)),"private follow snapshot");
+    expect(b.inbox.some(m=>m.police?.people?.some(n=>n[0]===actorA.id))).toBe(false);
+    const rejoin=a.since();
+    await enter(a);
+    await rejoin(m=>m.event==="companion" && m.id===aState.id && m.stage==="home_guest","resume after online deed check");
+    expect(a.p.interior.cast.filter(n=>n.companion).map(n=>n.id)).toEqual([actorA.id]);
     expect(bVisit.cast.some(n=>n.id===actorB.id)).toBe(true);
     expect((await sendSeat(b)).ok).toBe(true);
     b.ws.close();

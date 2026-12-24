@@ -188,7 +188,8 @@ for(const type of Object.keys(INTERIOR_TYPES).filter(isHomeInterior)){
       built.group.rotation.y=Math.atan2(site.target.x-point.x,site.target.z-point.z);
       const entry={built,actor:{seat:0,homeRoutine:{id,workPoint:site.workPoint}}};
       for(let frame=10;frame<=51;frame++){
-        const t=frame/10;
+        // Include late work cycles, after the original fixed reach envelope.
+        const t=frame>42 ? site.action.ms/1000-1-(51-frame)/10 : frame/10;
         built.setPose("idle",t);
         applyHomeActivityPose(entry,t);
         const tip=built.parts.rightHandMount.localToWorld(vec().set(0,dish?-.016:.013,dish?.234:.288));

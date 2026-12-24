@@ -1,5 +1,8 @@
 // Local VO-style barks. No LLM, relationship gain or inventory effects.
 export const HOME_DIALOGUE = Object.freeze({
+  home_nap:[["Wake me in a bit.","Me acorda daqui a pouco.","Despiértame en un rato.","Svegliami tra un po’."]],
+  home_wardrobe:[["Let’s see what’s in here.","Deixa eu ver o que tem aqui.","A ver qué hay aquí.","Vediamo cosa c’è qui."]],
+  home_wash:[["A splash of cold water sounds good.","Uma água fria no rosto vai cair bem.","Me vendrá bien un poco de agua fría.","Ci vuole un po’ d’acqua fresca."]],
   home_arrive:[
     ["Hey. I brought myself and absolutely no gossip.","Oi. Só trouxe a mim mesma e fofoca nenhuma.","Hola. Vine sola y sin nada de chisme.","Ciao. Sono venuta da sola e senza alcun pettegolezzo."],
     ["I like it here. The whole island feels quieter from your place.","Gosto daqui. A ilha inteira parece mais tranquila na sua casa.","Me gusta aquí. Desde tu casa, toda la isla se siente más tranquila.","Mi piace qui. Da casa tua tutta l’isola sembra più tranquilla."],

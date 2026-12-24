@@ -12,6 +12,12 @@ const translate=makeUiTranslator([
   ["Turn a page","Virar a página","Pasar la página","Gira la pagina"],
   ["Put the TV on","Ligar a TV","Encender la tele","Accendi la TV"],
   ["Settle onto the couch","Relaxar no sofá","Acomodarse en el sofá","Accomodati sul divano"],
+  ["Lie down for a nap","Deitar para uma soneca","Tumbarse a dormir","Sdraiati per un pisolino"],
+  ["Look through the wardrobe","Olhar o guarda-roupa","Revisar el armario","Guarda nel guardaroba"],
+  ["Take a shower","Tomar banho","Ducharse","Fai la doccia"],
+  ["Bathroom break","Usar o banheiro","Ir al baño","Pausa in bagno"],
+  ["Wash face","Lavar o rosto","Lavarse la cara","Lavati il viso"],
+  ["Water the plant","Regar a planta","Regar la planta","Annaffia la pianta"],
   ["Wipe the table","Limpar a mesa","Limpiar la mesa","Pulisci il tavolo"],
 ]);
 export const HOME_STUDIO_CLIPS=[
@@ -21,6 +27,12 @@ export const HOME_STUDIO_CLIPS=[
   ["watch","biscayne_l_wing","Put the TV on",7.1],
   ["relax","palm_bend_garage_house","Settle onto the couch",6.3],
   ["wipe","palm_bend_garage_house","Wipe the table",5.7],
+  ["sleep","palm_bend_garage_house","Lie down for a nap",8],
+  ["wardrobe","kingfisher_split","Look through the wardrobe",7],
+  ["shower","palm_bend_garage_house","Take a shower",7],
+  ["toilet","kingfisher_split","Bathroom break",5],
+  ["washFace","palm_bend_garage_house","Wash face",7],
+  ["water","kingfisher_split","Water the plant",6],
 ].map(([routine,type,label,duration])=>Object.freeze({id:"home:"+routine,homePreview:true,routine,type,label,duration}));
 const byId=new Map(HOME_STUDIO_CLIPS.map(clip=>[clip.id,clip]));
 export const studioHomeClip=id=>byId.get(id)??null;
@@ -46,9 +58,13 @@ function makeStage(entry,clip) {
   const toIndex=id=>Number(id.split(":")[1]);
   const first=site.approach[0];
   const position=site.seat??{...first,heading:Math.atan2(site.target.x-first.x,site.target.z-first.z)};
-  const angle=position.heading-(entry.npc.group.rotation.y||0),cos=Math.cos(angle),sin=Math.sin(angle);
   const origin=entry.npc.group.position.clone(),root=entry.npc.group.parent;
   if(!root)return null;
+  // Rotate the complete working pair so the default camera sees the hands
+  // and the face of each cabinet rather than its solid back.
+  const heading=entry.npc.group.rotation.y;
+  if(["wardrobe","washFace","cook","fridge","water"].includes(clip.routine))entry.npc.group.rotation.y+=2.36;
+  const angle=position.heading-entry.npc.group.rotation.y,cos=Math.cos(angle),sin=Math.sin(angle);
   const toStage=({x,z})=>{
     const dx=x-position.x,dz=z-position.z;
     return {x:dx*cos-dz*sin,z:dx*sin+dz*cos};
@@ -75,7 +91,7 @@ function makeStage(entry,clip) {
   const state={built:entry.npc,actor:{seat:position.seat??0,homeRoutine:{
     id:clip.routine,fixtureId,ms:HOME_ACTIONS[clip.routine].ms,bagPoint,...(workPoint?{workPoint}:{}),
   }}};
-  return {clip,stage,origin,state,seat:position.seat??0,span};
+  return {clip,stage,origin,heading,state,seat:position.seat??0,span};
 }
 
 export function clearStudioHome(entry) {
@@ -84,6 +100,7 @@ export function clearStudioHome(entry) {
   clearHomeAccessories(preview.state);
   preview.stage.dispose();
   entry.npc.group.position.copy(preview.origin);
+  entry.npc.group.rotation.y=preview.heading;
   entry.homeStudio=null;
 }
 export function applyStudioHome(entry,clip,elapsed,dt=0) {

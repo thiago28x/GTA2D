@@ -185,7 +185,7 @@ function useFixture(guest,visit,actor,now) {
   const speak=cue && now-guest.state.spokenAt>=(quiet?35_000:24_000) && guest.random()<(play?.60:quiet?.25:.43);
   if(speak)guest.state.spokenAt=now;
   const focus=site.seat??{...point,heading:Math.atan2(site.target.x-point.x,site.target.z-point.z),seat:0};
-  const handsBusy=play || site.seat || ["cook","prep","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
+  const handsBusy=play || site.seat || ["cook","prep","dishes","wipe","water","laundry","tinkering","washFace","wardrobe"].includes(site.action.id);
   const bagPoint=handsBusy?homeBagPoint(visit,focus):null;
   const homeRoutine={id:site.action.id,fixtureId:site.triggers,seatFixtureId:site.seat?site.fixtureId:null,ms:site.action.ms,
     ...(site.workPoint?{workPoint:site.workPoint}:{}),...(bagPoint?{bagPoint}:{}),
@@ -230,17 +230,17 @@ function stopUsing(guest,visit,actor,now,complete=true,point=guestStandPoint(vis
   guest.seatBlockedSince=null;
   if(complete && guest.site.action.id==="improv"){
     guest.followup=null;
-    guest.state.nextAt=now+4500;
+    guest.state.nextAt=now+1800;
   }else if(complete){
     const action=guest.site.action;
     homeRoutineDone(guest.state,action,now,guest.random());
     // A short sequel gives occasional kitchen/sitting sequences a beginning
     // and an end. No need can chain forever or block the player's requests.
     guest.followup=guest.linked?null:homeFollowup(guest.state,action.id,guest.persona,guest.random(),guest.options);
-    if(guest.followup)guest.state.nextAt=now+2750+900*guest.random();
+    if(guest.followup)guest.state.nextAt=now+850+500*guest.random();
   }else{
     guest.followup=null;
-    guest.state.nextAt=now+11_000;
+    guest.state.nextAt=now+3500;
   }
   guest.linked=false;
   guest.phase="standing";
@@ -313,7 +313,7 @@ export function homeGuestPause(guest,visit,actor,now) {
   }
   if(guest.phase==="walking"){
     clearSite(guest,visit);
-    guest.phase="idle";guest.walk=null;guest.linked=false;guest.state.nextAt=now+7_500;
+    guest.phase="idle";guest.walk=null;guest.linked=false;guest.state.nextAt=now+3200;
     return standing(actor,actor);
   }
   guest.state.nextAt=Math.max(guest.state.nextAt,now+3700);
@@ -341,7 +341,7 @@ function finishYield(guest,visit,actor,now,ready) {
   guest.linked=false;
   guest.phase="idle";
   guest.blockedSince=null;
-  guest.state.nextAt=now+7200;
+  guest.state.nextAt=now+2800;
   clearSite(guest,visit);
   if(intent){
     // Release the occupancy before the waiting economy task can resume.
@@ -395,7 +395,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
     if(now<guest.arriveAt)return null;
     const point=doorSpots(visit).find(p=>homeCanStand(visit,p) && free(visit,p));
     if(!point)return now>guest.arriveAt+12500?{kind:"done",problem:"home_door_blocked"}:null;
-    guest.phase="idle";guest.state.nextAt=now+3_600+guest.random()*2_400;guest.state.spokenAt=now;
+    guest.phase="idle";guest.state.nextAt=now+1_650+guest.random()*900;guest.state.spokenAt=now;
     return {kind:"arrive",point,cue:"home_arrive"};
   }
   if(!actor)return {kind:"done"};
@@ -504,6 +504,6 @@ export function stepHomeGuest(guest,visit,actor,now) {
   const linked=follow?pickRoutine(guest,visit,actor,{acts:[follow]}):null;
   guest.linked=Boolean(linked);
   const found=linked??maybeHomeImprov(guest,visit,actor,now,point=>routeFrom(visit,actor,point))??pickRoutine(guest,visit,actor);
-  if(!found){guest.state.nextAt=now+5000+guest.random()*3200;return null;}
+  if(!found){guest.state.nextAt=now+2200+guest.random()*1500;return null;}
   return walkToFixture(guest,visit,actor,found,now);
 }

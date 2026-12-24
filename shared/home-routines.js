@@ -1,3 +1,4 @@
+import {isWardrobeFixture} from "./home-wardrobe.js";
 import { interiorRoom, isHomeInterior } from "./interiors.js";
 import { homePropSpec,mountHomeFixture,homeKitchenContacts,isHomeTelevision } from "./home-prop-catalog.js";
 import { insideWalkable, dateRoute } from "./date-venues.js";
@@ -12,20 +13,25 @@ export const HOME_GUEST_RADIUS = .23;
 const action = (id, need, seconds, options = {}) => Object.freeze({id,need,ms:seconds*1000,...options});
 export const HOME_ACTIONS = Object.freeze({
   fridge: action("fridge","snack",5,{hand:"cooler",cue:"home_fridge"}),
-  cook: action("cook","snack",9,{hand:"spoon",cue:"home_cook"}),
-  prep: action("prep","snack",8,{hand:"spoon",cue:"home_prep"}),
-  dishes: action("dishes","tidy",6,{hand:"dishBrush"}),
-  relax: action("relax","rest",12,{seated:true,cue:"home_relax"}),
-  read: action("read","curiosity",10,{seated:true,hand:"book",cue:"home_read"}),
-  browse: action("browse","curiosity",6),
-  watch: action("watch","rest",15,{seated:true,hand:"remote",cue:"home_watch"}),
-  snack: action("snack","snack",8,{hand:"meal",seated:true}),
-  wipe: action("wipe","tidy",6,{hand:"cloth",cue:"home_wipe"}),
+  cook: action("cook","snack", 26,{hand:"spoon",cue:"home_cook"}),
+  prep: action("prep","snack", 21,{hand:"spoon",cue:"home_prep"}),
+  dishes: action("dishes","tidy", 15,{hand:"dishBrush"}),
+  relax: action("relax","rest", 21,{seated:true,cue:"home_relax"}),
+  read: action("read","curiosity", 23,{seated:true,hand:"book",cue:"home_read"}),
+  browse: action("browse","curiosity", 12),
+  watch: action("watch","rest", 32,{seated:true,hand:"remote",cue:"home_watch"}),
+  snack: action("snack","snack", 14,{hand:"meal",seated:true}),
+  wipe: action("wipe","tidy", 13,{hand:"cloth",cue:"home_wipe"}),
+  sleep: action("sleep","rest",38,{mounted:true}),
+  wardrobe: action("wardrobe","curiosity",12),
+  shower: action("shower","tidy",9,{mounted:true}),
+  toilet: action("toilet","rest",5,{seated:true}),
+  washFace: action("washFace","tidy",8),
   freshen: action("freshen","tidy",6,{cue:"home_mirror"}),
-  laundry: action("laundry","tidy",7,{cue:"home_laundry"}),
+  laundry: action("laundry","tidy", 14,{cue:"home_laundry"}),
   admire: action("admire","curiosity",5,{cue:"home_art"}),
-  water: action("water","tidy",6,{hand:"water",cue:"home_water"}),
-  tinkering: action("tinkering","curiosity",8,{cue:"home_bench"}),
+  water: action("water","tidy", 12,{hand:"water",cue:"home_water"}),
+  tinkering: action("tinkering","curiosity", 16,{cue:"home_bench"}),
 });
 const kitchen = ["cook","prep","dishes"];
 const seats = ["relax","read","watch","snack"];
@@ -33,7 +39,8 @@ const propActions = Object.freeze({
   fridge:["fridge"], kitchenRun:kitchen, trailerGalley:kitchen,
   sofa:seats, loungeChair:seats, trailerBench:seats, entryBench:["relax","read"],
   bookshelf:["browse"], storageShelf:["browse"], coffeeTable:["wipe"],
-  diningSet:["wipe"], patioSet:["wipe"], vanity:["freshen"],
+  diningSet:["wipe"], patioSet:["wipe"], vanity:["freshen","washFace"],
+  bed:["sleep"], trailerBunk:["sleep"], wardrobe:["wardrobe"], shower:["shower"], toilet:["toilet"],
   washerDryer:["laundry"], artwork:["admire"], boatingBoard:["admire"],
   plant:["water"], snakePlant:["water"], parlorPalm:["water"],
   workbench:["tinkering"], tackleRack:["browse"],
@@ -82,13 +89,24 @@ function adjacent(type,p,x,seat,actionId,contact=null) {
     // Sidesteps work for most actions, but not if the spoon would miss
     // the dish altogether. Don't make the player watch a fake air stir.
     if(contact && Math.hypot(a-contact.x,b-contact.z)>(actionId==="dishes"?.65:.625))return;
+    if(["sleep","shower","toilet","washFace","wardrobe","water"].includes(actionId) && !clearSight(room,pos,p))return;
+    if(actionId==="washFace" && Math.hypot(a,b-.024)>.726)return;
     if(homeCanStand(visit,pos,.32) && !points.some(pt=>distance(pt,pos)<.12))points.push(pos);
   };
+  if(actionId==="sleep"){
+    // Approach from beside the mattress where possible, not through its headboard.
+    for(const z of [0,p.d*.22,-p.d*.19])for(const side of [-1,1])add(side*(p.w/2+.37),z);
+    for(const side of [0,-.29,.29])add(side,p.d/2+.36);
+    return Object.freeze(points.slice(0,6));
+  }
   if(actionId==="water"){
     // Round pots have no "back": a plant in a corner can be tended from
     // whichever side is open. Never move the authored prop or its collider.
-    for(const angle of [0,.78,-.78,1.57,-1.57,2.36,-2.36,3.14]) {
-      add(Math.sin(angle)*(p.w/2+.37), Math.cos(angle)*(p.d/2+.37));
+    for(const margin of [.37,.41,.34]){
+      for(let i=0;i<24 && points.length<4;i++){
+        const a=i*Math.PI/12;
+        add(Math.sin(a)*(p.w/2+margin),Math.cos(a)*(p.d/2+margin));
+      }
     }
     return Object.freeze(points.slice(0,4));
   }
@@ -99,6 +117,16 @@ function adjacent(type,p,x,seat,actionId,contact=null) {
       const view=toWorld(p,side,p.d*.5+distance);
       if(clearSight(room,view,toWorld(p,0,p.d*.5+.12)))add(side,p.d*.5+distance);
     }
+    return Object.freeze(points.slice(0,4));
+  }
+  // Some bathrooms have a basin directly in front of the toilet. Keep a
+  // sideways transfer available on the open side of the seat.
+  if(actionId==="toilet"){
+    for(const sign of [-1,1])for(const z of [.08,.17,0,.35,.57,.76,.82])
+      add(sign*(p.w/2+.33),z);
+  }
+  if(actionId==="washFace"){
+    for(const offset of [.34,.32])for(const x of [0,-.20,.20,-.46,.46,-.50,.50])add(x,p.d/2+offset);
     return Object.freeze(points.slice(0,4));
   }
   const forWork=Boolean(contact);
@@ -112,7 +140,7 @@ function adjacent(type,p,x,seat,actionId,contact=null) {
     }
     if(points.length>=4)break;
   }
-  if((seat || p.type==="fridge") && points.length<2){
+  if((seat && p.type!=="shower" || p.type==="fridge") && points.length<2){
     for(const side of [-1,1]){
       for(const z of [p.d*.34,p.d*.58,p.d*.79]){
         add(side*(p.w/2+.37),z);
@@ -123,6 +151,11 @@ function adjacent(type,p,x,seat,actionId,contact=null) {
   return Object.freeze(points);
 }
 function seatFor(p) {
+  // Align the hip pivot with the authored quilt, shower tray or porcelain lid.
+  if(p.type==="bed")return {x:-p.w*.20,z:p.d*.05,y:p.h*.684+.01};
+  if(p.type==="trailerBunk")return {x:0,z:p.d*.06,y:.39};
+  if(p.type==="shower")return {x:p.w*.10,z:0,y:.078};
+  if(p.type==="toilet")return {x:0,z:p.d*.135,y:p.h*.619};
   if(p.type==="trailerBench")return {x:0,z:p.d*.06,y:p.h*.52};
   if(p.type==="entryBench")return {x:0,z:p.d*.04,y:p.h*.56};
   // The upholstered cushion top is h * (.47 + .145/2).
@@ -169,11 +202,12 @@ export function homeFurnitureSites(type) {
   });
   const sites=[];
   for(const p of specs){
-    if(!Object.hasOwn(propActions,p.type))continue;
+    const actions=isWardrobeFixture(room,p)?propActions.wardrobe:propActions[p.type];
+    if(!actions)continue;
     const kitchen=homeKitchenContacts(p);
-    for(const id of propActions[p.type]){
+    for(const id of actions){
       const action=HOME_ACTIONS[id];
-      const mount=action.seated?seatFor(p):null;
+      const mount=action.seated || action.mounted ? seatFor(p):null;
       const contact=id==="cook"?kitchen?.pan:id==="dishes"?kitchen?.sink:id==="prep"?kitchen?.prep:null;
       const x=mount?.x??contact?.x??0;
       const approach=adjacent(type,p,x,mount,id,contact);
@@ -224,14 +258,14 @@ const interests = Object.freeze({
 });
 export function createHomeRoutineState(now,random=Math.random) {
   return {needs:Object.fromEntries(["snack","rest","curiosity","tidy"].map(k=>[k,.28+random()*.45])),
-    recent:[],nextAt:now+3200,spokenAt:-Infinity};
+    recent:[],nextAt:now+1700,spokenAt:-Infinity};
 }
 // Time of day gently changes what looks natural; nothing disappears or
 // becomes a lockout. Keep explicit asks available on either side of midnight.
 const momentWeights=Object.freeze({
-  daylight:{fridge:1.27,prep:1.23,water:1.34,admire:1.16},
+  daylight:{sleep:.34,washFace:1.42,wardrobe:1.25,fridge:1.27,prep:1.23,water:1.34,admire:1.16},
   evening:{cook:1.39,watch:1.44,snack:1.25},
-  quiet:{read:1.53,relax:1.61,watch:1.15,laundry:.64,tinkering:.76},
+  quiet:{sleep:2.35,read:1.53,relax:1.61,watch:1.15,laundry:.64,tinkering:.76},
 });
 export function homeMoment(time) {
   if(!Number.isFinite(time))return null;
@@ -246,6 +280,9 @@ export function homeSiteWeight(state,site,persona,position,moment=null) {
   return score * (state.recent.includes(site.action.id)?.26:1) / (1 + distance(position,site.approach[0])*.085);
 }
 const followUps=Object.freeze({
+  sleep:{default:["washFace","wardrobe"]},
+  shower:{default:["wardrobe"]},
+  toilet:{default:["washFace"]},
   cook:{foodie:["snack"],competitor:["dishes"],default:["dishes"]},
   prep:{foodie:["snack"],default:["dishes"]},
   fridge:{foodie:["cook","prep","snack"],default:["relax"]},
@@ -263,5 +300,5 @@ export function homeRoutineDone(state,action,now,roll=.5) {
   for(const key of Object.keys(state.needs))state.needs[key]=Math.min(1,state.needs[key]+.12);
   state.needs[action.need]=Math.max(.07,state.needs[action.need]-.59);
   state.recent=[action.id,...state.recent.filter(id=>id!==action.id)].slice(0,4);
-  state.nextAt=now+6600+3600*roll;
+  state.nextAt=now+1300+1600*roll;
 }

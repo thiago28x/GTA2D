@@ -50,6 +50,36 @@ export function buildHomeActivityProp({p,makeBatch,group}){
   const {w,h,d,type}=p;
   const kitchen=homeKitchenContacts(p);
   const tv=isHomeTelevision(type);
+  if(type==="vanity"){
+    const tap=makeBatch(),b=tap.api(p),rim=h*.66;
+    b.cyl(.011,.009,rim*.092,0,rim*1.052,-d*.116,"#80d7ee",{glow:.32});
+    b.cyl(w*.134,w*.144,.006,0,rim*1.023,.024,"#91d5df",{glow:.16});
+    const node=tap.addTo(group,"Running bathroom faucet");
+    node.visible=false;
+    return {kind:"washFace",node,amount:0};
+  }
+  if(type==="shower"){
+    // Draw the existing gathered curtain across the front of the stall.
+    const node=new THREE.Group(),fabric=makeBatch(),drops=makeBatch();
+    node.name="Shower in use";
+    node.position.set(p.x,p.y??0,p.z);node.rotation.y=p.heading??0;
+    group.add(node);
+    const fold=fabric.api({x:0,z:0}),spray=drops.api({x:0,z:0});
+    for(let i=0;i<10;i++){
+      const x=w*(.03+i*.059),z=d*.405+(i%2)*.021;
+      fold.box(w*.064,h*.699,.036,x,h*.573,z,i%2?p.palette.trim:p.color??p.palette.accent);
+      fold.box(w*.064,h*.035,.039,x,h*.765,z,"#fff0cd");
+    }
+    for(let i=0;i<15;i++){
+      const offset=i%5-2;
+      spray.box(.012,.11,.012,w*.24+offset*.042,h*(.77-.155*Math.floor(i/5)-.027*(i%3)),
+        -d*.461+.217+.064*Math.floor(i/5),"#abedff",{rotX:-.21,glow:.52});
+    }
+    const curtain=fabric.addTo(node,"Pleated shower curtain"),water=drops.addTo(node,"Shower spray");
+    curtain.position.x=-w*.114;
+    node.visible=false;
+    return {kind:"shower",node,curtain,water,amount:0};
+  }
   if(!kitchen && !tv)return null;
   const batch=makeBatch(),b=batch.api(p);
   if(kitchen){
@@ -106,7 +136,8 @@ export function createHomeFurnitureMotion(nodes){
       // The guest closes the refrigerator after the sip; the homeowner
       // can keep it open until the real storage panel closes.
       const guestFridgeDone=routine?.id==="fridge" && (routine.age??0)>=3.49;
-      const guestSinkDone=routine?.id==="dishes" && ((routine.age??0)<.35 || (routine.age??0)>5.31);
+      const guestSinkDone=(routine?.id==="dishes" || routine?.id==="washFace") &&
+        ((routine.age??0)<.35 || (routine.age??0)>(routine.ms??6000)/1000-.69);
       const keyOn=guestFridgeDone || guestSinkDone?null:routine?.fixtureId;
       if(keyOn)visible.add(keyOn);
       if(playerFridge)visible.add(playerFridge);
@@ -125,6 +156,11 @@ export function createHomeFurnitureMotion(nodes){
           if(layer.kind==="fridge")layer.node.rotation.y=layer.base+layer.amount*1.19;
           else {
             layer.node.visible=layer.amount>.12;
+            if(layer.kind==="shower"){
+              layer.curtain.scale.x=layer.amount;
+              layer.water.position.y=-(time*1.3%.24);
+              layer.water.visible=layer.amount>.81;
+            }
             if(layer.kind==="watch")layer.node.material.opacity=layer.amount*(.82+.08*Math.sin(time*7.4));
           }
         }

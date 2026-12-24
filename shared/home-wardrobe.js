@@ -5,6 +5,13 @@ export const WARDROBE_ACTION = "change_outfit";
 export const WARDROBE_DEFAULT_LOOK = "jason_coastal";
 const wardrobeCache = new WeakMap();
 
+// Compact trailers have a bedside clothes drawer instead of a tall cabinet.
+// Keep the same front-of-fixture, wall and distance checks for both.
+export function isWardrobeFixture(room,placement){
+  return placement.type==="wardrobe" || (placement.type==="nightstand" &&
+    !room.props.some(p=>p.type==="wardrobe") && room.props.some(p=>p.type==="bed"));
+}
+
 function crossesWall(from, to, wall) {
   const dx = to.x - from.x, dz = to.z - from.z;
   const wx = wall.x2 - wall.x1, wz = wall.z2 - wall.z1;
@@ -21,7 +28,7 @@ export function wardrobeAt(type, pos) {
   if (!isHomeInterior(type) || !Number.isFinite(pos?.x) || !Number.isFinite(pos?.z)) return null;
   const room = interiorRoom(type);
   if (!wardrobeCache.has(room)) wardrobeCache.set(room,(room.props??[]).flatMap(placement=>{
-    if(placement.type!=="wardrobe")return [];
+    if(!isWardrobeFixture(room,placement))return [];
     const p=homePropSpec(placement);
     return p?[{placement,p}]:[];
   }));

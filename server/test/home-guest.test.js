@@ -37,6 +37,40 @@ test("home affordances are attached to existing fixtures and reachable by an adu
   }
 });
 
+test("the new routines reach their authored fixtures and return to walkable floor",()=>{
+  for(const type of types()){
+    const room=interiorRoom(type);
+    const visit=Object.assign(createVisit(type,"home"),{propertyAccess:"owner",property:{id:"deed",access:"owner"}});
+    const ids={sleep:["bed","trailerBunk"],wardrobe:["wardrobe","nightstand"],shower:["shower"],toilet:["toilet"],
+      washFace:["vanity"],water:["plant","snakePlant","parlorPalm"]};
+    for(const [id,props] of Object.entries(ids)){
+      if(!room.props.some(p=>props.includes(p.type)))continue;
+      const guest=createHomeGuest(visit,companionProfile(kandy),0,()=>.33,{present:true});
+      const reachable=guest.options.filter(s=>s.action.id===id && s.approach.some(p=>homeRoute(visit,room.spawn,p)));
+      expect(reachable.length,type+" "+id).toBeGreaterThan(0);
+      guest.options=reachable;
+      const actor={...room.spawn,seat:0,companion:true};
+      // Isolate each autonomous choice with a host clear of its approach.
+      Object.assign(visit.position,{x:100,z:100});
+      let used=false,finished=false;
+      for(let now=0;now<=56_000;now+=100){
+        stepHomeGuest(guest,visit,actor,now);
+        if(actor.homeRoutine){
+          expect(actor.homeRoutine.id).toBe(id);
+          expect(props).toContain(guest.site.fixtureType);
+          if(["shower","toilet","sleep"].includes(id))expect(actor.seat).toBeGreaterThan(0);
+          used=true;
+        }else if(used){
+          expect(homeCanStand(visit,actor)).toBe(true);
+          expect(visit.homeGuestFixture).toBeNull();
+          finished=true;break;
+        }
+      }
+      expect(finished,type+" "+id).toBe(true);
+    }
+  }
+});
+
 test("guarded doorway, small idle gaps, and bounded walk cycles don't walk through a player or leave floor",()=>{
   const visit=createVisit("trailer_gulfstream","home");
   visit.propertyAccess="owner";visit.property={id:"deed",access:"owner"};
