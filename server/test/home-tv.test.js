@@ -62,9 +62,14 @@ test("quiet guest starts reading on the same cushion when the host switches off 
   const tv=homeTelevisions(type)[0],visit=owned(),player={id:"host",interior:visit};
   Object.assign(visit.position,tv.approach[0]);
   await set(player,tv,true);
-  Object.assign(visit.position,{x:100,z:100});
   const guest=createHomeGuest(visit,companionProfile("companion:kandy"),0,()=>.3);
   const arrived=stepHomeGuest(guest,visit,null,3500),actor={...arrived.point,companion:true,seat:0};
+  // The host at the switch is in conversation range and leaves the actual
+  // walk clear. Standing in the guest's doorway space must not accept it.
+  Object.assign(visit.position,arrived.point);
+  expect(homeGuestRequest(guest,visit,actor,"watch",3550)).toEqual({problem:"home_request_make_room"});
+  expect(visit.homeGuestFixture).toBeUndefined();
+  Object.assign(visit.position,tv.approach[0]);
   expect(homeGuestRequest(guest,visit,actor,"watch",3600).cue).toBe("home_request_watch");
   for(let t=3650;t<=16000 && !actor.homeRoutine;t+=50)stepHomeGuest(guest,visit,actor,t);
   expect(actor.homeRoutine).toMatchObject({id:"watch",fixtureId:tv.fixtureId,screenAlreadyOn:true});
