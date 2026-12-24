@@ -79,6 +79,69 @@ describe("Seaplane driving module & marina pier spawn", () => {
     expect(state.speed).toBeLessThanOrEqual(SEAPLANE_LANDING_SPEED);
   });
 
+  it("braking from cruise decelerates at full brakeDecel and lands promptly", () => {
+    const spec = getVehicleSpec("seaplane");
+    const state = {
+      x: 0, z: 500, heading: 0, speed: 48,
+      altitude: SEAPLANE_CRUISE_ALTITUDE, flightPhase: "cruise", bumpVx: 0, bumpVz: 0,
+    };
+    const dt = 1 / 60;
+    // 0.5s of S/Down sheds at least ~12 m/s (full brakeDecel, not a fraction of it).
+    for (let i = 0; i < 30; i++) stepVehicle(state, { down: true }, dt, [], spec, null);
+    expect(state.speed).toBeLessThanOrEqual(48 - spec.brakeDecel * 0.5 + 0.5);
+    expect(state.flightPhase).toBe("cruise");
+
+    let landed = false;
+    let steps = 30;
+    for (; steps < 240 && !landed; steps++) {
+      landed = stepVehicle(state, { down: true }, dt, [], spec, null).landed;
+    }
+    expect(landed).toBe(true);
+    expect(steps * dt).toBeLessThan(3.2);
+    expect(Math.hypot(state.x, state.z - 500)).toBeLessThan(65);
+    expect(state.flightPhase).toBe("water");
+    expect(state.speed).toBeLessThanOrEqual(SEAPLANE_LANDING_SPEED);
+  });
+
+  it("Space brake decelerates a cruising plane like S/Down instead of doing nothing airborne", () => {
+    const spec = getVehicleSpec("seaplane");
+    const state = {
+      x: 0, z: 500, heading: 0, speed: 48,
+      altitude: SEAPLANE_CRUISE_ALTITUDE, flightPhase: "cruise", bumpVx: 0, bumpVz: 0,
+    };
+    const dt = 1 / 60;
+    for (let i = 0; i < 60; i++) stepVehicle(state, { brake: true }, dt, [], spec, null);
+    expect(state.speed).toBeLessThan(40);
+
+    let landed = false;
+    for (let i = 0; i < 240 && !landed; i++) {
+      landed = stepVehicle(state, { brake: true }, dt, [], spec, null).landed;
+    }
+    expect(landed).toBe(true);
+    expect(state.flightPhase).toBe("water");
+    expect(state.altitude).toBe(0);
+  });
+
+  it("coasting in the landing descent slows promptly instead of creeping down in speed", () => {
+    const spec = getVehicleSpec("seaplane");
+    const state = {
+      x: 0, z: 500, heading: 0, speed: SEAPLANE_LANDING_SPEED,
+      altitude: SEAPLANE_CRUISE_ALTITUDE, flightPhase: "landing", bumpVx: 0, bumpVz: 0,
+    };
+    const dt = 1 / 60;
+    // After 1s with no input the plane is at the touchdown floor, not still near 13 m/s.
+    for (let i = 0; i < 60; i++) stepVehicle(state, {}, dt, [], spec, null);
+    expect(state.speed).toBeLessThanOrEqual(8.5);
+    expect(state.flightPhase).toBe("landing");
+
+    let landed = false;
+    for (let i = 0; i < 180 && !landed; i++) {
+      landed = stepVehicle(state, {}, dt, [], spec, null).landed;
+    }
+    expect(landed).toBe(true);
+    expect(state.speed).toBeLessThanOrEqual(8.5);
+  });
+
   it("crashes and explodes when landing on or colliding with land", () => {
     const spec = getVehicleSpec("seaplane");
     const state = {
