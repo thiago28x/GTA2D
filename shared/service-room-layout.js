@@ -6,10 +6,38 @@ export const serviceProp=(type,x,z,heading=0,extra={})=>({type,x,z,heading,...ex
 export const segment=(x1,z1,x2,z2,extra={})=>({x1,z1,x2,z2,...extra});
 export const zone=(x,z,w,d,finish,color)=>({x,z,w,d,finish,color});
 
+// The outdoor stilt-deck physics already handles an elevated platform and
+// stair ramp. Use the same pure-data contract for an indoor mezzanine,
+// with a strict stair-height transition so ground movement cannot snap up
+// through the side of a flight. Coordinates are relative to the stair.
+function mezzanineCollider(level,props){
+  const s=level.stairs,halfW=s.w/2,halfD=s.d/2;
+  const rel=(x,z,w,d)=>({minX:x-s.x-w/2,maxX:x-s.x+w/2,minZ:z-s.z-d/2,maxZ:z-s.z+d/2});
+  const deck=rel(level.x,level.z,level.w,level.d);
+  const obstacles=props.flatMap(o=>{
+    const p=homePropSpec(o);
+    const elevated=p.solid&&p.level==="mezzanine";
+    const column=p.type==="steelColumn"&&p.h>level.y+.30&&Math.abs(p.x-level.x)<level.w/2&&Math.abs(p.z-level.z)<level.d/2;
+    if(!elevated&&!column)return [];
+    const c=Math.abs(Math.cos(p.heading??0)),sin=Math.abs(Math.sin(p.heading??0));
+    return [rel(p.x,p.z,p.w*c+p.d*sin,p.w*sin+p.d*c)];
+  });
+  const landing={minX:-halfW+.11,maxX:halfW-.11,minZ:-halfD-.55,maxZ:-halfD+.035};
+  const stair={
+    topY:level.y,dirX:0,dirZ:1,
+    minX:-halfW,maxX:halfW,minZ:-halfD-.55,maxZ:halfD+.48,
+    rampMinX:-halfW,rampMaxX:halfW,rampMinZ:-halfD,rampMaxZ:halfD+.48,
+    rampStart:-halfD,rampEnd:halfD,landing,
+  };
+  const boundRadius=Math.max(...[deck.minX,deck.maxX].flatMap(x=>[deck.minZ,deck.maxZ].map(z=>Math.hypot(x,z))),s.d);
+  return {x:s.x,z:s.z,halfW,halfD,rotY:0,body:{halfW,halfD,offsetZ:0},
+    platform:{floorY:level.y,deck,stairs:[stair],deckObstacles:obstacles,boundRadius,strictStairHeight:true}};
+}
+
 export function serviceRoom({
   label,width,depth,wallHeight=3,entryX=0,entryWidth=1.3,previewElevation=.84,previewAzimuth=.35,
   palette={},style="industrial",props=[],partitions=[],zones=[],signs=[],regions=[],
-  exterior=null,
+  exterior=null,mezzanine=null,
 }){
   const hw=width/2,hd=depth/2, t=.16;
   const walls=[
@@ -33,11 +61,11 @@ export function serviceRoom({
     const spec=homePropSpec(p);
     if(!spec)throw Error("Unknown service room prop: "+p.type);
     return spec;
-  }).filter(p=>p.solid).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
-  return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,regions,exterior,
+  }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type==="steelStair")).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
+  return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,regions,exterior,mezzanine,
     previewElevation,previewAzimuth,
     spawn:Object.freeze({x:entryX,z:hd-.82,heading:Math.PI}),
     exit:Object.freeze({x:entryX,z:hd-.52,radius:Math.min(1.05,entryWidth*.69)}),
-    colliders:Object.freeze([...hull,...partitions.map(wallCollision),...furnishing]),
+    colliders:Object.freeze([...hull,...partitions.map(wallCollision),...furnishing,...(mezzanine?[mezzanineCollider(mezzanine,props)]:[])]),
   });
 }

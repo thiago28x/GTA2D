@@ -30,7 +30,7 @@ function floorTexture(plan,p,props,lamps){
   const data=new Uint8Array(px*pz*4), hw=plan.width/2,hd=plan.depth/2;
   const zones=[{x:0,z:0,w:plan.width,d:plan.depth,finish:"concrete",color:p.floor},...plan.zones]
     .map(z=>({...z,rgb:channels(z.color??p.floor)}));
-  const obstacles=props.filter(p=>p.solid).map(p=>({...p,c:Math.cos(p.heading||0),s:Math.sin(p.heading||0)}));
+  const obstacles=props.filter(p=>p.solid&&p.level!=="mezzanine").map(p=>({...p,c:Math.cos(p.heading||0),s:Math.sin(p.heading||0)}));
   const lampColors=lamps.map(l=>({...l,colors:channels(l.tintCss)}));
   for(let j=0;j<pz;j++)for(let i=0;i<px;i++){
     const x=(i+.5)*plan.width/px-hw,z=(pz-j-.5)*plan.depth/pz-hd;
@@ -148,7 +148,7 @@ export function buildServiceInterior(plan,parent){
   const p=palette(plan.palette);
   const props=plan.props.map(o=>({...homePropSpec(o),palette:p}));
   const lights=props.flatMap(o=>o.light?[{x:o.x,z:o.z,y:(o.y??0)+o.light.y,radius:o.light.radius,strength:o.light.strength,
-    tint:new THREE.Color(o.color??o.light.color).toArray(),tintCss:o.color??o.light.color}]:[]);
+    tint:new THREE.Color(o.color??o.light.color).toArray(),tintCss:o.color??o.light.color,level:o.level}]:[]);
   const uppers=[],base=new Batch(lights,plan.walls);
   for(const w of plan.walls)wallMesh(w,plan,p,lights,group,uppers,base);
   // Door lintels are cut away to show furniture; the bait counter's
@@ -164,7 +164,7 @@ export function buildServiceInterior(plan,parent){
     for(const x of [-.75,.75])b.box(.10,1.52,.17,x,1.34,0,p.trim);
   }
   base.addTo(group,"Low cutaway partitions");
-  const texture=floorTexture(plan,p,props,lights);
+  const texture=floorTexture(plan,p,props,lights.filter(l=>l.level!=="mezzanine"));
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(plan.width,plan.depth),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
   floor.rotation.x=-Math.PI/2;floor.position.y=.003;group.add(floor);
   const furniture=new Batch(lights,plan.walls),mounts=new Map();
