@@ -41,7 +41,8 @@ async function wait(label,expression,n=130){
   }
   const observed=await evaluate(`({title:document.title,status:document.querySelector("#loadingStatus")?.textContent,
     prompt:document.querySelector("#interactPrompt")?.textContent,toast:document.querySelector(".pickup-toast")?.textContent,
-    room:window.qa?.p.interior?.type,guest:window.qa?.p.interior?.cast.find(a=>a.companion)?.homeRoutine?.id})`);
+    room:window.qa?.p.interior?.type,host:window.qa?.p.interior?.position,
+    guest:window.qa?.p.interior?.cast.filter(a=>a.companion).map(({x,z,seat,homeRoutine})=>({x,z,seat,routine:homeRoutine?.id}))})`);
   throw Error("Timed out: "+label+" "+JSON.stringify(observed));
 }
 async function key(k){
@@ -120,8 +121,15 @@ try {
   await wait("eligible home invitation",`document.querySelector("[data-home-invite]")?.disabled===false`);
   await evaluate(`document.querySelector("[data-home-invite]").click()`);
   await wait("Kandy enters through the door",`Boolean(qa.p.interior.cast.find(a=>a.companion))`);
+  // Stay at the switch, within conversational range but clear of her path.
+  // Moving the host back to the entrance spawn would put them at Kandy's
+  // exact coordinates, where the real request correctly asks for room.
+  await wait("guest and host have space to talk by the TV",`(()=>{
+    const actor=qa.p.interior.cast.find(a=>a.companion), host=qa.p.interior.position;
+    const gap=Math.hypot(actor.x-host.x,actor.z-host.z);
+    return gap>.67 && gap<4 && Boolean(document.querySelector("#partyHud .party-hud-member"));
+  })()`);
   await evaluate(`(()=>{
-    qa.go(qa.interiorRoom(qa.p.interior.type).spawn);
     document.querySelector("#partyHud .party-hud-member").click();
     [...document.querySelectorAll("#partyHud .party-hud-menu button")].find(b=>b.textContent==="Em casa").click();
     [...document.querySelectorAll("#partyHud .party-hud-menu button")].find(b=>b.textContent==="Colocar algo na TV").click();
