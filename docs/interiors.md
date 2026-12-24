@@ -102,7 +102,7 @@ Open Models → Interiors → **Mission locations**. The normal solo game also s
 | Type | Room | Walkable footprint | Existing exterior reference |
 | --- | --- | --- | --- |
 | `fishPacking` | Citrus Fish Packing Warehouse | 9.2 × 5.4 m | `viceFishPacking` |
-| `redbanHangar` | Redban Marina & Boatyard, with office | 11.3 × 14.7 m, 6.3 m high + 3.05 m mezzanine | `redban` |
+| `redbanHangar` | Redban Marina & Boatyard, with office | 11.3 × 14.7 m, 5.67 m high + 2.745 m mezzanine | `redban` |
 | `bobGarage` | Bob’s mechanic garage, empty service platform | 8.1 × 6.6 m | standalone, dedicated entry not yet authored |
 | `laurelLobby` | Laurel Bay Art Deco hotel lobby + linen storage | 11.4 × 7.1 m | `colony_deco_street` |
 | `sundialBait` | Sundial Bait & Ice + compact rear stock pocket | 3.5 × 4.3 m | `baitShop` (walk-up kiosk; rear pocket is a preview extension) |
@@ -113,4 +113,4 @@ The shared metric furniture catalog is still `shared/home-prop-catalog.js` (vers
 
 All five regions were checked with the actual shared player-collision rules, and visually reviewed in the Models studio and in the solo game. A normal walk and exit worked in every preview. See `docs/vice-key-mission-location-audit.md` for the later mission interaction plan.
 
-Redban’s expanded art pocket is roughly three times the original ground area and twice the height. Structural columns, girders, tall cargo pallets, steel stairs and an elevated office deck are reusable catalog props. The staircase and mezzanine use the existing shared elevated-platform movement on client/server, including upper-level furniture clearance; the exterior and mission/combat systems remain unchanged.
+Redban’s expanded art pocket is roughly three times the original ground area and 1.8 times the height, with a shorter 4.275 m stair flight. Structural columns, girders, tall cargo pallets, steel stairs and an elevated office deck are reusable catalog props. The staircase and mezzanine use the existing shared elevated-platform movement on client/server, including upper-level furniture clearance; the exterior and mission/combat systems remain unchanged.
