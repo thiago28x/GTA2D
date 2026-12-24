@@ -103,7 +103,7 @@ Open Models → Interiors → **Mission locations**. The normal solo game also s
 | --- | --- | --- | --- |
 | `fishPacking` | Citrus Fish Packing Warehouse | 9.2 × 5.4 m | `viceFishPacking` |
 | `redbanHangar` | Redban Marina & Boatyard, with office | 11.3 × 14.7 m, 5.67 m high + 2.745 m mezzanine | `redban` |
-| `bobGarage` | Bob’s mechanic garage, empty service platform | 8.1 × 6.6 m | `viceNetLoft` (Redban Net Loft) |
+| `bobGarage` | Bob’s mechanic garage, empty service platform | 8.1 × 6.6 m | `bobMechanicShop` (Bob’s Garage) |
 | `laurelLobby` | Laurel Bay Art Deco hotel lobby + linen storage | 11.4 × 7.1 m | `colony_deco_street` |
 | `sundialBait` | Sundial Bait & Ice + compact rear stock pocket | 3.5 × 4.3 m | `baitShop` (walk-up kiosk with a staff entrance) |
 

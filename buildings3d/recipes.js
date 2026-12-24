@@ -1635,6 +1635,12 @@ export const PRESETS = {
     features: { doorAwning: true, yardBase: true },
   },
 
+  bobMechanicShop: {
+    archetype:"commercialHall", category:"commercial", label:"Bob's Garage", seed:6517,
+    palette:{...PALETTES.redbanMarina,wall:"#d8cfac",roof:"#65736e",roofTrim:"#477b75",bayDoor:"#838e88",signBg:"#273e42",signText:"#fff0ce"},
+    commercial:{variant:"bobMechanic",width:8.2,depth:5.0,wallHeight:3.2,flatRoof:true,signText:"BOB'S GARAGE"},
+    features:{yardBase:false},
+  },
   viceNetLoft: {
     archetype:"commercialHall", category:"marina", label:"Redban Net Loft & Rigging", seed:6511,
     palette:{...PALETTES.redbanMarina,wall:"#ac7c62",roof:"#445d60",roofTrim:"#294348",bayDoor:"#517473",signBg:"#ead4a0",signText:"#28373a"},
