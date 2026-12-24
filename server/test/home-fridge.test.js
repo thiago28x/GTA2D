@@ -123,3 +123,23 @@ test("opening a taken fridge makes the guest step away before the same request c
   expect(doors).toBeGreaterThanOrEqual(3);
   expect(yielded).toBeGreaterThanOrEqual(2);
 });
+
+test("a detached guest settles a held fixture request without moving an item",async()=>{
+  const {clearHomeGuest}=await import("../../shared/home-guest.js");
+  const store=soloEconomy(),id="solo";
+  await setup(store,id);
+  await store.applyEconomyTx({playerId:id,idempotencyKey:"detachment-food",itemId:"mango",deltaQty:1,reason:"pickup_fruit"});
+  const interior=createVisit(seed.modelId,"door");
+  const site=homeFurnitureSites(seed.modelId).find(s=>s.action.id==="fridge");
+  Object.assign(interior,{propertyAccess:"owner",property:{id:seed.propertyId,access:"owner"},homeGuestFixture:site.fixtureId});
+  Object.assign(interior.position,site.approach[0]);
+  const player={id,interior};
+  const pending=interactInside(store,player,{action:HOME_FRIDGE_ACTION,op:"put",itemId:"mango",txId:crypto.randomUUID(),visitId:interior.visitId});
+  expect(interior.homeStorageIntent?.fixtureId).toBe(site.fixtureId);
+  clearHomeGuest({site},interior,{detached:true});
+  expect((await pending).code).toBe("FRIDGE_IN_USE");
+  expect(await store.getInventory()).toEqual([row("mango",1)]);
+  expect(interior.homeGuestFixture).toBeNull();
+  expect(interior.homeStorageIntent).toBeNull();
+  expect(interior.busy).toBe(false);
+});

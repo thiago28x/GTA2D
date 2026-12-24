@@ -7,7 +7,7 @@ import {interiorRoom} from "../../shared/interiors.js";
 import {listProperties} from "../../shared/property-catalog.js";
 import {companionProfile} from "../../shared/companions.js";
 import {homeCanStand,homeFurnitureSites,homeRoute,homeTrustsVisitor} from "../../shared/home-routines.js";
-import {createHomeGuest,stepHomeGuest} from "../../shared/home-guest.js";
+import {createHomeGuest,homeGuestLeave,homeGuestPause,stepHomeGuest} from "../../shared/home-guest.js";
 import {COMPANION_LINES,pickCompanionLine} from "../../shared/companion-copy.js";
 
 const map=JSON.parse(readFileSync(new URL("../../data/island-maps/vice-key-1.json",import.meta.url)));
@@ -99,6 +99,9 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved
     invite("stale");expect(last(net,"home_invitation").problem).toBe("home_not_owner");
     invite();expect(last(net,"home_invitation").problem).toBe(null);
     expect(last(net,"companion").stage).toBe("home_arrival");
+    const sessionId=last(net,"companion").id;
+    invite();expect(last(net,"home_invitation").problem).toBe("home_party");
+    expect(last(net,"companion").id).toBe(sessionId);
     const old=player.interior, prior=room.npcs.stateFor(player,kandy);
     for(let t=Date.now(),i=0;i<1100;i++)room.companions.step(.05,t+i*50);
     expect(last(net,"companion").stage).toBe("home_guest");
@@ -110,6 +113,27 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved
     expect(old.cast.some(a=>a.companion)).toBe(false);
     expect(old.homeGuestFixture??null).toBeNull();
     expect(last(net,"companion").party).toEqual([]);
+    expect(entering().ok).toBe(true);
+    expect(player.interior.visitId).not.toBe(old.visitId);
+    expect(player.interior.cast.some(actor=>actor.companion)).toBe(false);
+    invite();expect(last(net,"home_invitation").problem).toBe("home_cooldown");
+    player.homeInviteAgainAt=0;
+    const previousMissions=player.missions;
+    player.missions={...previousMissions,runner:{run:{status:"active"}}};
+    invite();expect(last(net,"home_invitation").problem).toBe("home_busy");
+    player.missions=previousMissions;
+    invite();expect(last(net,"home_invitation").problem).toBe(null);
+    room.companions.step(.05,Date.now()+3600);
+    expect(player.interior.cast.filter(actor=>actor.companion)).toHaveLength(1);
+    expect(last(net,"companion").id).not.toBe(sessionId);
+    const ownerVisit=player.interior;
+    player.missions={...previousMissions,runner:{run:{status:"reward_pending"}}};
+    room.companions.step(.05,Date.now()+3700);
+    expect(ownerVisit.cast.some(actor=>actor.companion)).toBe(false);
+    expect(last(net,"companion")).toMatchObject({stage:"closed",reason:"interrupted",party:[]});
+    expect(last(net,"companion").lineId).toBeUndefined();
+    expect(room.npcs.stateFor(player,kandy)).toEqual(prior);
+    player.missions=previousMissions;
   }finally{
     room?.stop();
     if(descriptor)Object.defineProperty(globalThis,"localStorage",descriptor);else delete globalThis.localStorage;
@@ -123,6 +147,9 @@ test("phone explains invite gates rather than offering an impossible action",asy
   expect(homeInviteBlocked({owner:true,contact:{trust:"100"}})).toBe("home_trust");
   expect(homeInviteBlocked({owner:true,busy:true,contact:{trust:12}})).toBe("home_busy");
   expect(homeInviteBlocked({owner:true,contact:{trust:12}})).toBeNull();
+  expect(homeInviteBlocked({owner:true,contact:{id:"a",trust:12},party:{id:"b"}})).toBe("home_party");
+  expect(homeInviteBlocked({owner:true,contact:{id:"a",trust:12},party:{id:"a",status:"home_guest"}})).toBe("home_already");
+  expect(homeInviteBlocked({owner:true,contact:{id:"a",trust:12},party:{id:"a",status:"following"}})).toBeNull();
   for(const locale of ["en","pt-BR","es","it"]){
     expect(homeGuestText("home_invite_hint",locale)).toContain("Waifus");
     expect(homeGuestText("home_trust",locale)).toContain("12");
@@ -225,5 +252,62 @@ test("guest waits for an unblocked standing point rather than clipping through a
   expect(stepHomeGuest(g,visit,actor,1480)?.kind).toBe("actor");
   expect(actor.seat).toBe(0);
   expect(homeCanStand(visit,actor)).toBe(true);
+  expect(visit.homeGuestFixture).toBeNull();
+});
+
+test("all normal entrance positions allow arrival; blocked entrances wait and emit a bounded failure",()=>{
+  for(const type of types()){
+    const visit=createVisit(type,"entry"),s=interiorRoom(type).spawn;
+    visit.propertyAccess="owner";visit.property={id:"deed",access:"owner"};
+    Object.assign(visit.position,s);
+    const newGuest=()=>createHomeGuest(visit,companionProfile(kandy),0,()=>.6);
+    expect(stepHomeGuest(newGuest(),visit,null,3500)?.kind,type).toBe("arrive");
+    const c=Math.cos(s.heading??0),v=Math.sin(s.heading??0);
+    visit.cast=[[-.4,.44],[.4,.44],[0,0]].map(([x,z])=>({x:s.x+c*x+v*z,z:s.z-v*x+c*z}));
+    const blocked=newGuest();
+    expect(stepHomeGuest(blocked,visit,null,3500),type).toBeNull();
+    expect(stepHomeGuest(blocked,visit,null,15701),type).toEqual({kind:"done",problem:"home_door_blocked"});
+    const delayed=newGuest();
+    expect(stepHomeGuest(delayed,visit,null,3500),type).toBeNull();
+    visit.cast=[];
+    expect(stepHomeGuest(delayed,visit,null,3600)?.kind,type).toBe("arrive");
+  }
+});
+
+test("blocked paths do not warp; talking pauses the walk; guest leaves by a real doorway",()=>{
+  const type="kingfisher_split",visit=createVisit(type,"host");
+  visit.propertyAccess="owner";visit.property={id:"deed",access:"owner"};
+  Object.assign(visit.position,{x:100,z:100});
+  const guest=createHomeGuest(visit,companionProfile(kandy),0,()=>.34);
+  guest.options=guest.options.filter(s=>s.action.id==="fridge");
+  const actor={...stepHomeGuest(guest,visit,null,3500).point,seat:0,routine:"party_follow"};
+  let time=3500;
+  while(guest.phase!=="walking" && time<10_000)stepHomeGuest(guest,visit,actor,time+=50);
+  expect(guest.phase).toBe("walking");
+  const pause=homeGuestPause(guest,visit,actor,time);
+  expect(pause?.kind).toBe("actor");
+  expect(guest.phase).toBe("idle");
+  expect(visit.homeGuestFixture).toBeNull();
+  expect(guest.state.nextAt).toBeGreaterThan(time+1000);
+  // Reselect a route and occupy the planned approach with the host.
+  while(guest.phase!=="walking" && time<25_000)stepHomeGuest(guest,visit,actor,time+=50);
+  expect(guest.phase).toBe("walking");
+  const start={x:actor.x,z:actor.z};
+  Object.assign(visit.position,guest.point);
+  time+=1500;
+  stepHomeGuest(guest,visit,actor,time);
+  expect(Math.hypot(actor.x-start.x,actor.z-start.z)).toBeLessThan(.35);
+  for(let i=0;i<66;i++){
+    stepHomeGuest(guest,visit,actor,time+=50);
+    expect(homeCanStand(visit,actor)).toBe(true);
+    expect(actor.homeRoutine).toBeNull();
+  }
+  // Restore the normal host space and exercise an explicit departure.
+  Object.assign(visit.position,{x:100,z:100});
+  homeGuestLeave(guest,time);
+  let result;
+  for(let i=0;i<260&&result?.kind!=="done";i++)result=stepHomeGuest(guest,visit,actor,time+=50);
+  expect(result?.kind).toBe("done");
+  expect(Math.hypot(actor.x-interiorRoom(type).spawn.x,actor.z-interiorRoom(type).spawn.z)).toBeLessThan(.86);
   expect(visit.homeGuestFixture).toBeNull();
 });

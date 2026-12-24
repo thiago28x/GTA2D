@@ -258,7 +258,7 @@ export function createRoomCompanions(room) {
     sessions.delete(player.id);
     player.companionQuietUntil=Date.now()+6500;
     clearSeats(s);
-    clearHomeGuest(s.home,player.interior);
+    clearHomeGuest(s.home,player.interior,{detached:true});
     const n = s.npc;
     const ownsNpc=n.companionClaim===s.id;
     if(ownsNpc){

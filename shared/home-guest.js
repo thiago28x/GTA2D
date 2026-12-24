@@ -83,6 +83,8 @@ function homeBagPoint(visit,focus){
 function useFixture(guest,visit,actor,now) {
   const {site,point}=guest;
   guest.phase="using";
+  guest.walk=null;
+  guest.blockedSince=null;
   guest.until=now+site.action.ms;
   const speak=site.action.cue && now-guest.state.spokenAt>=24_000 && guest.random()<.43;
   if(speak)guest.state.spokenAt=now;
@@ -93,8 +95,15 @@ function useFixture(guest,visit,actor,now) {
   return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?site.action.cue:null};
 }
 
-export function clearHomeGuest(guest,visit) {
-  if(guest && visit?.homeGuestFixture===guest.site?.fixtureId)visit.homeGuestFixture=null;
+export function clearHomeGuest(guest,visit,{detached=false}={}) {
+  const fixtureId=guest?.site?.fixtureId;
+  if(!fixtureId || visit?.homeGuestFixture!==fixtureId)return;
+  visit.homeGuestFixture=null;
+  if(detached && visit.homeStorageIntent?.fixtureId===fixtureId){
+    const intent=visit.homeStorageIntent;
+    visit.homeStorageIntent=null;
+    intent.finish(false);
+  }
 }
 function clearSite(guest,visit) {
   clearHomeGuest(guest,visit);
