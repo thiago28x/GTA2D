@@ -2,6 +2,8 @@ import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar } from "./bar-interiors.js";
+import { buildServiceInterior, SERVICE_ATMOSPHERE } from "./service-interior.js";
+import { isServiceInterior } from "../shared/service-interiors.js";
 import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
 import { buildHomeInterior, HOME_ATMOSPHERE } from "./home-interior.js";
@@ -182,7 +184,7 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = home ? HOME_ATMOSPHERE : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = home ? HOME_ATMOSPHERE : isServiceInterior(type) ? SERVICE_ATMOSPHERE : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
@@ -239,7 +241,9 @@ export class InteriorWorld {
   _build(type, placement) {
     this._clear();
     const plan = BAR_LAYOUTS[type];
-    if (isHomeInterior(type)) {
+    if (isServiceInterior(type)) {
+      this.homeRoom = buildServiceInterior(interiorRoom(type), this.group);
+    } else if (isHomeInterior(type)) {
       this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
     } else if (type === "pelicanBank") {
       this.floorMap = buildPelicanBankInterior(interiorRoom(type), this.group).map;
@@ -254,11 +258,11 @@ export class InteriorWorld {
     }
     const { exit } = interiorRoom(type);
     const home = isHomeInterior(type);
-    this.exitRing = ring(home ? .37 : EXIT_RING_RADIUS, 0x5bf4ed);
+    this.exitRing = ring(home ? .37 : isServiceInterior(type) ? Math.min(.72,exit.radius*.65) : EXIT_RING_RADIUS, 0x5bf4ed);
     this.exitRing.name = "InteriorExitRing";
     // The smaller home marker sits fully on the threshold's inside edge.
     // The interaction region remains centered on the actual door.
-    this.exitRing.position.set(exit.x, 0.06, exit.z - (home ? .27 : 0));
+    this.exitRing.position.set(exit.x, 0.06, exit.z - (home ? .27 : isServiceInterior(type) ? .18 : 0));
     this.exitRing.visible = false;
     this.group.add(this.exitRing);
   }

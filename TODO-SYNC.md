@@ -12,7 +12,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
 - [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
 - [ ] **P1 performance:** profile Map 1 slow frames on Lenovo/phone at fixed visuals; distinguish GPU, simulation/network and cold mesh builds. No big visually safe gain proven yet; `docs/city-rendering-visual-first-plan.md`.
-- [ ] **P1 Vice Key missions:** location/interaction audit covers every live card; prioritize diner/hotel, marina office/workshop, bait shop and actual beach rescue. See `docs/vice-key-mission-location-audit.md`; planning only.
+- [ ] **P1 Vice Key missions:** location/interaction audit covers every live card; five walkable art previews now in Models → Interiors → Mission locations; entrance/mission binding and actual beach rescue remain pending. See `docs/vice-key-mission-location-audit.md`.
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
 
 ## Verified / regression traps

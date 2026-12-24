@@ -1,6 +1,7 @@
 import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { isServiceInterior } from "./service-interiors.js";
 import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "./interiors.js";
 
 // Local names and roles dress the registry's tier-0 characters for a venue.
@@ -106,7 +107,7 @@ function residentServing(type,routine) {
 
 export function interiorCast(type) {
   // Residential rooms are explorable but do not create storefront vendors.
-  if (isHomeInterior(type) || type === "pelicanBank") return [];
+  if (isHomeInterior(type) || type === "pelicanBank" || isServiceInterior(type)) return [];
   const [name,presetId,role,greeting] = hosts[type];
   const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
   const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, cashier.x, cashier.z];

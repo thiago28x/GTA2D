@@ -1,5 +1,6 @@
 import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
+import { SERVICE_INTERIORS, isServiceInterior } from "./service-interiors.js";
 import { PELICAN_BANK, PELICAN_BANK_ROOM } from "./pelican-bank.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
@@ -74,6 +75,7 @@ export function interiorRoom(type) {
   if (type === "grocery") return groceryRoom;
   if (type === "gatorGals") return GATOR_GALS_ROOM;
   if (type === "pelicanBank") return PELICAN_BANK_ROOM;
+  if (isServiceInterior(type)) return SERVICE_INTERIORS[type];
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
@@ -132,6 +134,7 @@ export const INTERIOR_TYPES = Object.freeze({
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: resolveMenu("surf"),
   }),
+  ...Object.fromEntries(Object.entries(SERVICE_INTERIORS).map(([type,plan])=>[type,Object.freeze({label:plan.label,kind:"service",previewOnly:true,transactions:Object.freeze({})})])),
   ...homeTypes,
   [GULFSTREAM_PRESET]: Object.freeze({label:GULFSTREAM_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
@@ -249,6 +252,9 @@ export function hasEnterableSign(signText) {
  */
 export function canLinkInteriorType(anchor,type) {
   if (!anchor || !Object.hasOwn(INTERIOR_TYPES,type)) return false;
+  // Mesh staging only: authored exterior entry anchors will be linked after
+  // review. Do not invent entrances through a shutter or service window.
+  if (isServiceInterior(type)) return false;
   if (type === JAKE_STILT_PRESET) return anchor.presetKey === type && anchor.platformFloorY > 0;
   if (type === "gatorGals" || type === "pelicanBank" || isHomeInterior(type)) return anchor.presetKey === type;
   return true;
@@ -395,6 +401,7 @@ export function interiorColliders(type) {
   if (isHomeInterior(type)) return interiorRoom(type).colliders;
   if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
   if (type === "pelicanBank") return PELICAN_BANK_ROOM.colliders;
+  if (isServiceInterior(type)) return SERVICE_INTERIORS[type].colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
   const { width, depth } = INTERIOR_ROOM;
   const hw = width / 2;
