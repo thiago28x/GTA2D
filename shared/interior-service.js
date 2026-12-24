@@ -1,6 +1,6 @@
 import { INTERIOR_TYPES, interiorRoom, interiorColliders } from "./interiors.js";
 import { withHairLook, withOutfitLook } from "./player-look.js";
-import { normalizePlayerMesh } from "../data/player-meshes.js";
+import { isValidMesh, normalizePlayerMesh } from "../data/player-meshes.js";
 import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardrobe.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
@@ -94,8 +94,13 @@ export async function interactInside(store, player, message) {
     if (visit.busy || now - (player.lastTransactAt || 0) < 400) return fail("RATE_LIMITED");
     if (typeof txId !== "string" || !txId || txId.length > 64) return fail("INVALID_TRANSACTION");
     const previous = normalizePlayerMesh(player.playerMesh) || WARDROBE_DEFAULT_LOOK;
-    const nextLook = withOutfitLook(previous, message.outfit);
-    if (!nextLook || !message.outfit || typeof store.setPlayerMesh !== "function") return fail("INVALID_TRANSACTION");
+    // Setup's full look (including body, skin and hair) uses the same
+    // playable preset allowlist as /me/setup. Keep legacy outfit requests
+    // compatible without accepting arbitrary identity/preset changes.
+    const nextLook = Object.hasOwn(message,"playerMesh")
+      ? (typeof message.playerMesh==="string" && message.playerMesh.length<=200 && isValidMesh(message.playerMesh) ? normalizePlayerMesh(message.playerMesh) : null)
+      : (message.outfit ? withOutfitLook(previous,message.outfit) : null);
+    if (!nextLook || typeof store.setPlayerMesh !== "function") return fail("INVALID_TRANSACTION");
     visit.busy = true;
     player.lastTransactAt = now;
     try {

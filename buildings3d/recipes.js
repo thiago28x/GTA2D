@@ -1978,6 +1978,13 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  pelicanBank: {
+    archetype:"pelicanBank", category:"commercial", label:"Pelican Federal Bank",
+    seed:6153, palette:{...PALETTES.policeCivic, name:"Limestone & Sea Glass", wall:"#e8dfc7", roof:"#c2b9a7", roofTrim:"#285d61"},
+    signText:"PELICAN FEDERAL BANK",
+    roofStyle:"flat", features:{yardBase:false},
+  },
+
   gatorGals: {
     archetype:"gatorGals",
     category:"commercial",
@@ -2323,7 +2330,7 @@ export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
   if (archetype === "brainFreezeBureau") return { ...structuredClone(PRESETS.brain_freeze_bureau), seed };
   if (archetype === "threeSips") return { ...structuredClone(PRESETS.three_sips), seed };
-  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals" || archetype === "melons" || archetype === "tacoTantrum" || archetype === "cluckTilDawn") {
+  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "pelicanBank" || archetype === "gatorGals" || archetype === "melons" || archetype === "tacoTantrum" || archetype === "cluckTilDawn") {
     return { ...structuredClone(PRESETS[archetype]), seed };
   }
   if (archetype === "crustIssues") return { ...structuredClone(PRESETS.crust_issues), seed };

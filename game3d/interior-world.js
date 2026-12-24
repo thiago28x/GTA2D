@@ -2,6 +2,7 @@ import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar, buildJukebox } from "./bar-interiors.js";
+import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
 import { buildHomeInterior, HOME_ATMOSPHERE } from "./home-interior.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
@@ -181,7 +182,7 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = home ? HOME_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = home ? HOME_ATMOSPHERE : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
@@ -240,6 +241,8 @@ export class InteriorWorld {
     const plan = BAR_LAYOUTS[type];
     if (isHomeInterior(type)) {
       this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
+    } else if (type === "pelicanBank") {
+      this.floorMap = buildPelicanBankInterior(interiorRoom(type), this.group).map;
     } else if (type === "gatorGals") {
       this.gatorRoom = buildGatorGalsInterior(interiorRoom(type), this.group);
       this.floorMap = this.gatorRoom.map;

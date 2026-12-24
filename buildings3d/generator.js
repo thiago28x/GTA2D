@@ -41,6 +41,7 @@ import { buildBadCoconut, buildBurnNotice, buildLastResort } from "./archetypes/
 import { buildBluthsFrozenBanana } from "./archetypes/bluthsFrozenBanana.js";
 import { buildGatorCrossing } from "./archetypes/gatorCrossing.js";
 import { buildFloridaSuburban } from "./archetypes/floridaSuburban.js";
+import { buildPelicanBank } from "./archetypes/pelicanBank.js";
 import { buildGatorGals } from "./archetypes/gatorGals.js";
 import { buildMelons } from "./archetypes/melons.js";
 import { buildTacoTantrum } from "./archetypes/tacoTantrum.js";
@@ -121,6 +122,7 @@ const ARCHETYPE_BUILDERS = {
   gatorCrossing: buildGatorCrossing,
   floridaSuburban: buildFloridaSuburban,
   gatorGals: buildGatorGals,
+  pelicanBank: buildPelicanBank,
   melons: buildMelons,
   tacoTantrum: buildTacoTantrum,
   cluckTilDawn: buildCluckTilDawn,

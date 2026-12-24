@@ -3,6 +3,7 @@ import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } fr
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { WardrobeMenu } from "./wardrobe-menu.js";
 import { WARDROBE_ACTION, wardrobeAt } from "../shared/home-wardrobe.js";
+import { homePropSpec } from "../shared/home-prop-catalog.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { HarborAfterDark } from "./harbor-after-dark.js";
@@ -940,14 +941,9 @@ const shopMenu = new InteriorMenu(
 let wardrobeMenu = null;
 function openWardrobeMenu() {
   if (!wardrobeMenu) {
-    const renderOutfitPortrait = createNpcPortraits(renderer.renderer,{fullBody:true});
     wardrobeMenu = new WardrobeMenu({
       getLook: () => currentLookValue,
-      renderPreview: value => {
-        const built = buildNpc(resolveLookConfig(value,NPC_PRESETS_BY_ID) || value);
-        try {return renderOutfitPortrait(built);} finally {built.dispose();}
-      },
-      send: (txId,outfit) => net.sendInteriorTransact(WARDROBE_ACTION,txId,null,{outfit}),
+      send: (txId,playerMesh) => net.sendInteriorTransact(WARDROBE_ACTION,txId,null,{playerMesh}),
     });
   }
   wardrobeMenu.show();
@@ -1071,10 +1067,11 @@ function atInteriorExit() {
 function interiorPrompt() {
   if (!interiorState?.cast || shopMenu.open || wardrobeMenu?.open) return null;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
-  if (prompt?.kind !== "exit" && interiorState.propertyAccess !== "tour" && interiorState.property?.access !== "tour" &&
-      wardrobeAt(interiorState.type, player)) {
+  const wardrobe = prompt?.kind !== "exit" && interiorState.propertyAccess !== "tour" &&
+    interiorState.property?.access !== "tour" ? wardrobeAt(interiorState.type, player) : null;
+  if (wardrobe) {
     const label=t("Change outfit");
-    return {kind:"wardrobe",text:isTouchDevice?label:"E · "+label};
+    return {kind:"wardrobe",wardrobe,text:isTouchDevice?label:"E · "+label};
   }
   if (!prompt) {
     if (isBarInterior(interiorState.type) && !npcUi.conversation) {
@@ -1634,6 +1631,26 @@ function positionInteractPromptBesideNpc(worldPos) {
 
   interactPrompt.classList.add("interact-prompt--floating");
   interactPrompt.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+  return true;
+}
+
+// Anchor the prompt just above the actual wardrobe mesh. The shared plan
+// supplies its placement and catalog height, so rotated wardrobes and
+// different house layouts need no hard-coded screen coordinates.
+function positionInteractPromptAboveWardrobe(placement) {
+  const prop = homePropSpec(placement);
+  if (!prop || !renderer.camera) return false;
+  interactProj.set(prop.x,(prop.y??0)+prop.h,prop.z).project(renderer.camera);
+  if (interactProj.z < -1 || interactProj.z > 1 ||
+      Math.abs(interactProj.x)>1 || Math.abs(interactProj.y)>1) return false;
+  const w=window.innerWidth,h=window.innerHeight;
+  interactPrompt.classList.add("interact-prompt--floating","interact-prompt--wardrobe");
+  const width=interactPrompt.offsetWidth,height=interactPrompt.offsetHeight;
+  const edge=isTouchDevice?6:12, gap=isTouchDevice?6:9;
+  const sx=(interactProj.x*.5+.5)*w,sy=(-interactProj.y*.5+.5)*h;
+  const left=Math.max(edge,Math.min(w-width-edge,sx-width/2));
+  const top=Math.max(edge,Math.min(h-height-edge,sy-height-gap));
+  interactPrompt.style.transform=`translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
   return true;
 }
 
@@ -5473,21 +5490,25 @@ function tick(now) {
       }
     }
     const dialogueOpen = npcUi.dialogueOpen || npcChat.focused || worldSpeech.talking;
-    if (sideNpcPos && dialogueOpen) {
+    if ((sideNpcPos || prompt?.kind==="wardrobe") && dialogueOpen) {
       text = null;
       sideNpcPos = null;
       sideNpcId = null;
     }
     let activeSideNpcTagId = null;
+    if (prompt?.kind !== "wardrobe") interactPrompt.classList.remove("interact-prompt--wardrobe");
     if (text && !(isTouchDevice && vehicleEnterPrompt)) {
       renderInteractPrompt(interactPrompt, text);
-      if (sideNpcPos && positionInteractPromptBesideNpc(sideNpcPos)) {
+      if (prompt?.kind === "wardrobe") {
+        const positioned=positionInteractPromptAboveWardrobe(prompt.wardrobe);
+        interactPrompt.classList.toggle("hidden",!positioned);
+      } else if (sideNpcPos && positionInteractPromptBesideNpc(sideNpcPos)) {
         activeSideNpcTagId = sideNpcId;
       } else {
         interactPrompt.classList.remove("interact-prompt--floating");
         interactPrompt.style.transform = "";
       }
-      interactPrompt.classList.remove("hidden");
+      if (prompt?.kind !== "wardrobe") interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
     }
