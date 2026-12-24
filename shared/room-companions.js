@@ -812,7 +812,7 @@ export function createRoomCompanions(room) {
           s.stage="home_guest";present(p,s,result.cue);
         }else if(result?.kind==="actor"){
           if(s.home.leaving)s.stage="home_leaving";
-          s.dirtyActor=true;present(p,s,result.cue);
+          s.dirtyActor=true;present(p,s,result.cue,result.problem);
         }else if(result?.kind==="note"){
           present(p,s,result.cue);
         }else if(result?.kind==="pose")sendActorMotion(p,s,result.moving,now);

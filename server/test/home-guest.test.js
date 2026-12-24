@@ -79,6 +79,54 @@ test("a tight kitchen can offer a real counter snack without pretending a stove 
   expect(visit.homeGuestFixture).toBe(guest.site.fixtureId);
 });
 
+test("both Gulfstream kitchen requests route around a host at the fridge before accepting",async()=>{
+  const {homeGuestRequest}=await import("../../shared/home-guest.js");
+  for(const [roll,id] of [[.08,"cook"],[.99,"prep"]]){
+    const visit=createVisit("trailer_gulfstream","fixture");
+    Object.assign(visit,{propertyAccess:"owner",property:{id:"deed",access:"owner"}});
+    const sites=homeFurnitureSites(visit.type),site=sites.find(s=>s.action.id===id);
+    Object.assign(visit.position,sites.find(s=>s.action.id==="fridge").approach[0]);
+    const guest=createHomeGuest(visit,companionProfile(kandy),0,()=>roll);
+    const actor={...stepHomeGuest(guest,visit,null,4500).point,seat:0,companion:true};
+    expect(homeGuestRequest(guest,visit,actor,"cook",4750)).toMatchObject({cue:"home_request_"+id});
+    expect(guest.walk.track.length).toBeGreaterThan(1);
+    for(let now=4800;now<12_000&&!actor.homeRoutine;now+=50){
+      const update=stepHomeGuest(guest,visit,actor,now);
+      if(update?.moving)expect(Math.hypot(actor.x-visit.position.x,actor.z-visit.position.z)).toBeGreaterThanOrEqual(.639);
+    }
+    expect(actor.homeRoutine).toMatchObject({id,fixtureId:site.fixtureId,workPoint:site.workPoint});
+  }
+});
+
+test("a directed home action asks for room if blocked before or during the approved approach",async()=>{
+  const {homeGuestRequest}=await import("../../shared/home-guest.js");
+  const setup=()=>{
+    const visit=createVisit("trailer_gulfstream","fixture");
+    Object.assign(visit,{propertyAccess:"owner",property:{id:"deed",access:"owner"}});
+    const guest=createHomeGuest(visit,companionProfile(kandy),0,()=>.99);
+    const site=guest.options.find(s=>s.action.id==="prep");
+    guest.options=[site];
+    const actor={...stepHomeGuest(guest,visit,null,4500).point,seat:0,companion:true};
+    return {visit,guest,site,actor};
+  };
+  const blocked=setup();
+  Object.assign(blocked.visit.position,blocked.site.approach[1]);
+  expect(homeGuestRequest(blocked.guest,blocked.visit,blocked.actor,"cook",4750)).toEqual({problem:"home_request_make_room"});
+  expect(blocked.visit.homeGuestFixture??null).toBeNull();
+  const after=setup();
+  expect(homeGuestRequest(after.guest,after.visit,after.actor,"cook",4750)).toMatchObject({cue:"home_request_prep"});
+  Object.assign(after.visit.position,after.guest.point);
+  let cancelled;
+  for(let now=4800;now<12_000&&!cancelled;now+=50){
+    const update=stepHomeGuest(after.guest,after.visit,after.actor,now);
+    if(update?.problem)cancelled=update;
+    if(update?.moving)expect(Math.hypot(after.actor.x-after.visit.position.x,after.actor.z-after.visit.position.z)).toBeGreaterThanOrEqual(.59);
+  }
+  expect(cancelled).toMatchObject({problem:"home_request_make_room"});
+  expect(after.visit.homeGuestFixture).toBeNull();
+  expect(after.actor.homeRoutine).toBeNull();
+});
+
 test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved trust and deed allow private visit and remove it on exit",async()=>{
   const descriptor=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
   const saved=new Map();
