@@ -1449,8 +1449,7 @@ body.th-lobby .back-link {
   font-weight: 900;
 }
 body.th-lobby .back-link:hover { background: var(--th-yellow); color: var(--th-ink); transform: translateX(2px); }
-body.th-lobby .player-pill,
-body.th-lobby .health-badge {
+body.th-lobby .player-pill {
   background: var(--th-cream);
   color: var(--th-ink);
   border: 3px solid var(--th-ink);
@@ -1468,9 +1467,6 @@ body.th-lobby .player-cash {
   font-family: var(--th-display);
   font-style: italic;
 }
-body.th-lobby .health-dot { border: 2px solid var(--th-ink); box-shadow: none; }
-body.th-lobby .health-meta { color: var(--th-muted); }
-
 body.th-lobby .btn {
   border: 0;
   clip-path: var(--th-slant);

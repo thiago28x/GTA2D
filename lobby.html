@@ -175,56 +175,6 @@ a {
   font-weight: 900;
 }
 
-.health-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--card);
-  border: 2px solid var(--line);
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.health-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--muted);
-  box-shadow: 0 0 8px currentColor;
-  flex-shrink: 0;
-}
-
-.health-badge.status-healthy .health-dot {
-  background: var(--teal);
-  color: var(--teal);
-}
-
-.health-badge.status-elevated .health-dot {
-  background: var(--yellow);
-  color: var(--yellow);
-}
-
-.health-badge.status-saturated .health-dot {
-  background: var(--orange);
-  color: var(--orange);
-}
-
-.health-badge.status-critical .health-dot {
-  background: var(--pink);
-  color: var(--pink);
-}
-
-.health-label {
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-}
-
-.health-meta {
-  color: var(--muted);
-  font-weight: 600;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -826,12 +776,6 @@ a {
           <span class="player-name" id="playerName">Driver</span>
           <span class="player-lv" id="playerLevel">Lv 1</span>
           <span class="player-cash" id="playerCash">$0</span>
-        </div>
-
-        <div class="health-badge" id="serverHealthBadge" aria-live="polite">
-          <span class="health-dot"></span>
-          <span class="health-label" id="serverHealthLabel">Connecting</span>
-          <span class="health-meta" id="serverHealthMeta">0 players · 0 rooms</span>
         </div>
 
         <a class="back-link showroom-link" id="showroomLink" href="showroom.html" data-lobby-copy="showroom" style="color:var(--yellow);border-color:var(--yellow)">Showroom</a>
