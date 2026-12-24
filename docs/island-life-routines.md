@@ -45,6 +45,14 @@ The listener cooldown still imposes at least 31 seconds between lines.
   hinged lunchbox follows the wrist and the free hand meets the real latch.
   Only those two hand-contact scenes request a two-bone street rig. The
   mosquito is a temporary pose detail, not wildlife, a collectible or loot.
+- `game3d/ambient-colored-boxes.js`: rigid prop faces share one
+  vertex-colored mesh, with a separate movable lunchbox lid. Six poses'
+  separate prop meshes drop from 34 to 7 overall, retaining all 408
+  triangles. A direct before/after Chromium render of sunscreen, open
+  lunchbox, clipboard and receipt changed zero pixels in each 292×260
+  view; measured draw calls for those complete local preview frames
+  went 179→173, 135→119, 143→133 and 143→133. That's draw submission,
+  not a game FPS number.
 - `shared/ambient-retail.js`: Laurel Bay Outfitters, Mudlark Bait & Ice and
   Deadbolt Pawn have their own localized jokes. A solo walker can compare a
   receipt with the posted price; two walkers may disagree about the deal

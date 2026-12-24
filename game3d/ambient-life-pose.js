@@ -3,6 +3,7 @@ import { TOWEL_SETTLE_SECONDS } from "../shared/ambient-towel.js";
 import { ambientBenchPose, BENCH_SETTLE_SECONDS } from "../shared/ambient-bench.js";
 import { createDockRoutineProp, updateDockRoutineProp } from "./ambient-dock-props.js";
 import { makeIslandRoutineProp, updateIslandRoutinePose } from "./ambient-island-small-props.js";
+import { ambientColoredBoxes } from "./ambient-colored-boxes.js";
 import { applyAmbientBenchSeat } from "./ambient-bench-pose.js";
 import { createNpcFishingRod, settleNpcFishingLine } from "./npc-fishing-prop.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
@@ -40,8 +41,10 @@ function item(built,id,addSceneryProp,role) {
       return makeIslandRoutineProp(id,built);
     case "sunbathe":
       if(role==="towel")return null; // The world already has the cloth mesh.
-      box(root,[0,-.048,.04],[1.02,.016,2.69],"#e7cab0");
-      for(const z of [-1.09,-.92,.96,1.13])box(root,[0,-.036,z],[1.02,.008,.078],"#db6557");
+      root.add(ambientColoredBoxes([
+        [0,-.048,.04,1.02,.016,2.69,"#e7cab0"],
+        ...[-1.09,-.92,.96,1.13].map(z=>[0,-.036,z,1.02,.008,.078,"#db6557"]),
+      ]));
       built.group.add(root);return root;
     case "fish":
       return addSceneryProp(built,"rod");
@@ -57,10 +60,12 @@ function item(built,id,addSceneryProp,role) {
     case "pricecheck":
     case "haggle":{
       if(role==="consider")return null;
-      box(root,[0,.090,.073],[.178,.237,.023],"#f4e9bc");
-      box(root,[0,.155,.087],[.145,.043,.007],"#d75c56");
-      for(const y of [.041,.073,.107])box(root,[0,y,.087],[.115,.010,.006],"#625544");
-      box(root,[0,-.011,.087],[.133,.013,.006],"#567f6d");
+      root.add(ambientColoredBoxes([
+        [0,.090,.073,.178,.237,.023,"#f4e9bc"],
+        [0,.155,.087,.145,.043,.007,"#d75c56"],
+        ...[.041,.073,.107].map(y=>[0,y,.087,.115,.010,.006,"#625544"]),
+        [0,-.011,.087,.133,.013,.006,"#567f6d"],
+      ]));
       right.add(root);return root;
     }
     case "snack":
@@ -73,10 +78,12 @@ function item(built,id,addSceneryProp,role) {
       right.add(root);return root;
     }
     case "clipboard":
-      box(root,[0,.103,.088],[.275,.35,.041],"#956947");
-      box(root,[0,.103,.109],[.237,.298,.014],"#f7e5b5");
-      for(const y of [.019,.077,.134])box(root,[0,y,.118],[.171,.012,.005],"#437477");
-      box(root,[0,.267,.115],[.103,.034,.022],"#e0be73");
+      root.add(ambientColoredBoxes([
+        [0,.103,.088,.275,.35,.041,"#956947"],
+        [0,.103,.109,.237,.298,.014,"#f7e5b5"],
+        ...[.019,.077,.134].map(y=>[0,y,.118,.171,.012,.005,"#437477"]),
+        [0,.267,.115,.103,.034,.022,"#e0be73"],
+      ]));
       root.position.set(.046,.014,.072);
       left.add(root);return root;
     case "birdwatch":

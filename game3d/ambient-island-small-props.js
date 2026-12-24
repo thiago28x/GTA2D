@@ -1,47 +1,49 @@
 import * as THREE from "three";
 import { NPC_BODY_TYPES } from "../npcs3d/archetypes.js";
 import { reachNpcHand } from "../npcs3d/arm-reach.js";
+import { ambientColoredBoxes } from "./ambient-colored-boxes.js";
 
 const point=new THREE.Vector3(), wristQ=new THREE.Quaternion(), rigQ=new THREE.Quaternion();
 const u01=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=u01(x);return x*x*(3-2*x);};
 const gesture=(t,begin,up,hold,end)=>smooth((t-begin)/(up-begin))*smooth((end-t)/(end-hold));
 
-function box(root,size,color,x,y,z){
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(...size),new THREE.MeshStandardMaterial({color,roughness:.84}));
-  mesh.position.set(x,y,z);
-  root.add(mesh);
-  return mesh;
-}
-
 export function makeIslandRoutineProp(id,built){
   const prop=new THREE.Group();
   prop.name="AmbientProp:"+id;
   if(id==="sunblock"){
-    box(prop,[.111,.179,.073],"#fba44f",0,.083,.026);
-    box(prop,[.086,.117,.005],"#ffed9d",0,.093,.064);
-    box(prop,[.060,.027,.006],"#e6694d",0,.113,.067);
-    box(prop,[.084,.042,.071],"#f6eee1",0,-.023,.026);
+    prop.add(ambientColoredBoxes([
+      [0,.083,.026,.111,.179,.073,"#fba44f"],
+      [0,.093,.064,.086,.117,.005,"#ffed9d"],
+      [0,.113,.067,.060,.027,.006,"#e6694d"],
+      [0,-.023,.026,.084,.042,.071,"#f6eee1"],
+    ],.84));
   }else if(id==="lunchbox"){
-    box(prop,[.358,.134,.261],"#2e6861",0,-.065,.084);
-    box(prop,[.367,.036,.267],"#518479",0,-.018,.084);
-    box(prop,[.274,.022,.197],"#253d35",0,.003,.084);
-    for(const side of [-1,1])box(prop,[.015,.025,.199],"#8ba99b",.158*side,.001,.083);
     // Deliberately underwhelming lunch. Nothing enters the item catalog.
-    box(prop,[.105,.031,.036],"#a6a449",.04,.025,.093);
-    box(prop,[.088,.011,.022],"#d9bd74",.04,.043,.093);
+    prop.add(ambientColoredBoxes([
+      [0,-.065,.084,.358,.134,.261,"#2e6861"],
+      [0,-.018,.084,.367,.036,.267,"#518479"],
+      [0,.003,.084,.274,.022,.197,"#253d35"],
+      [-.158,.001,.083,.015,.025,.199,"#8ba99b"],[.158,.001,.083,.015,.025,.199,"#8ba99b"],
+      [.04,.025,.093,.105,.031,.036,"#a6a449"],
+      [.04,.043,.093,.088,.011,.022,"#d9bd74"],
+    ],.84));
     const lid=new THREE.Group();
     lid.position.set(0,.013,-.051);
-    box(lid,[.371,.031,.271],"#8bba9c",0,0,.133);
-    box(lid,[.072,.039,.028],"#deab66",-.102,-.009,.269);
-    box(lid,[.102,.023,.045],"#353f38",0,.022,.128);
+    lid.add(ambientColoredBoxes([
+      [0,0,.133,.371,.031,.271,"#8bba9c"],
+      [-.102,-.009,.269,.072,.039,.028,"#deab66"],
+      [0,.022,.128,.102,.023,.045,"#353f38"],
+    ],.84));
     const grip=new THREE.Object3D();
     grip.position.set(-.102,.050,.237);
     lid.add(grip);prop.add(lid);prop.userData.lid=lid;prop.userData.grip=grip;
   }else if(id==="swat"){
-    const mote=box(prop,[.036,.028,.038],"#674b25",0,0,0);
-    box(mote,[.017,.008,.035],"#d7cc83",-.013,.016,.009);
-    box(mote,[.017,.008,.035],"#d7cc83",.013,.016,.009);
+    prop.add(ambientColoredBoxes([
+      [0,0,0,.036,.028,.038,"#674b25"],
+      [-.013,.016,.009,.017,.008,.035,"#d7cc83"],
+      [.013,.016,.009,.017,.008,.035,"#d7cc83"],
+    ],.84));
     built.parts.headPivot.add(prop);
     return prop;
   }else return null;
