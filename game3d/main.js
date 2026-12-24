@@ -1,3 +1,4 @@
+import { AMBIENT_LIFE_HEARING, AMBIENT_LIFE_LINE_EVENT, ambientLineText } from "../shared/ambient-life-lines.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
@@ -2224,6 +2225,14 @@ const net = new NetClient({
     if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
       if (!interiorState && !pendingInteriorDoor) {
         sfxNpcVoice(msg, Math.hypot(msg.x - player.x, msg.z - player.z));
+      }
+      return;
+    }
+    if (msg.event === AMBIENT_LIFE_LINE_EVENT) {
+      if (!missionBlocksSocialMessages() && !companionUi.hasParty && !interiorState && !pendingInteriorDoor &&
+          !player.isInVehicle && !wakeIntro?.playing && !travisCinematics?.hidesTravis) {
+        const text=ambientLineText(msg.activity,msg.index,GAME_LANGUAGE);
+        if(text)worldSpeech.npc({...msg,kind:"ambient_life",text},AMBIENT_LIFE_HEARING,{overheadOnly:true});
       }
       return;
     }

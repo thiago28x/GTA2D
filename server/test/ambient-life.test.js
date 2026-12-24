@@ -1,0 +1,160 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { AMBIENT_ACTIVITIES, AMBIENT_ISLANDS, ambientHourAllowed, ambientRoleWeight } from "../../shared/ambient-life-activities.js";
+import { createAmbientHabitats } from "../../shared/ambient-life-habitats.js";
+import { ambientLineText, createAmbientLifeChatter } from "../../shared/ambient-life-lines.js";
+import { createAmbientLife } from "../../shared/ambient-life.js";
+import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { onCustomLand } from "../../shared/island-math.js";
+import { deriveDoors } from "../../shared/interiors.js";
+import { NpcManager } from "../../shared/npc-manager.js";
+import { packPedestrian, unpackPedestrian } from "../../shared/police-wire.js";
+import { createRoadPavementTest } from "../../shared/road-furniture.js";
+import { SpatialGrid } from "../../shared/spatial-grid.js";
+
+const mapFor=id=>JSON.parse(readFileSync(new URL("../../data/island-maps/"+id+".json",import.meta.url),"utf8"));
+const makeNpc=(id,x,z,presetId="dock_worker")=>({id,x,z,heading:0,animPhase:0,pose:"walk",presetId,routineId:"stroll",routineState:{phase:"walk"}});
+
+function fakeDirector({kind="market",activities=["shop"],sites,people,blocked=()=>false}={}) {
+  const plan=sites??[{id:"shop",kind,x:0,z:0,heading:0,pair:{x:1.35,z:.42}}];
+  const npcs=people??[makeNpc("a",-3,0),makeNpc("b",3,0)];
+  const spatial=new SpatialGrid(16);
+  plan.forEach((s,i)=>spatial.upsert(i,s.x,s.z));
+  const director=createAmbientLife({sites:plan,profile:{[kind]:activities},spatial,
+    routeBetween:(a,b)=>blocked(a,b)?null:[b]},npcs,{regionId:"test-map",initialResidents:false});
+  const lookup=id=>npcs.find(n=>n.id===id);
+  const viewers=[{id:"viewer",x:0,z:6}];
+  let now=0;
+  function ticks(dt,total,{observers=viewers,worldTime=.45,traffic=[],onLine}={}){
+    for(let i=0;i<Math.round(total/dt);i++){
+      now+=dt;
+      director.tick(dt,{npcs,observers,traffic,worldTime,lookup});
+      for(const n of npcs){
+        if(n.reaction||n.companionClaim||n.dead)director.interrupt(n,Boolean(n.dead||n.companionClaim));
+        else director.step(n,dt,observers,onLine);
+      }
+    }
+  }
+  return {director,npcs,ticks,viewers,get now(){return now;}};
+}
+
+test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct habitats without adding NPCs",()=>{
+  const kindExpectations={
+    "vice-key-1":["beach","market","bank","cafe"],
+    "mangrove-bay-2":["bank","gear","market","promenade"],
+    "rust-harbor-3":["industrial","cafe","market","social"],
+  };
+  for(const [id, kinds] of Object.entries(kindExpectations)){
+    const map=mapFor(id), {colliders,buildingAnchors}=buildIslandStaticLayout({map});
+    const m=new NpcManager({map,colliders});
+    m.spawnDefaultPopulation({police:3,drivers:0});
+    const beaches=m.spawnBeachPopulation(), doors=deriveDoors(buildingAnchors);
+    const before=m.npcs.length;
+    const originalCompanions=m.npcs.filter(n=>n.companionId).map(({id,companionId,x,z})=>[id,companionId,x,z]);
+    const habitat=createAmbientHabitats({map,colliders,buildingAnchors,doors,beaches,population:m.authoredPopulation,
+      authoredPeople:m.authoredPlan.people});
+    const director=m.configureAmbientLife(beaches,buildingAnchors,doors);
+    expect(m.npcs.length).toBe(before);
+    expect(m.npcs.filter(n=>n.companionId).map(({id,companionId,x,z})=>[id,companionId,x,z])).toEqual(originalCompanions);
+    expect(director.inspect().residents.length).toBeLessThanOrEqual(6);
+    const categories=new Set(habitat.sites.map(s=>s.kind));
+    for(const k of kinds)expect(categories.has(k)).toBe(true);
+    const paved=createRoadPavementTest(map);
+    for(const s of habitat.sites){
+      expect(onCustomLand(s.x,s.z,.45,map.terrain)).toBe(true);
+      expect(paved(s.x,s.z,.19)).toBe(false);
+      expect(habitat.canWalk(s.x,s.z,{seat:true})).toBe(true);
+      expect(AMBIENT_ISLANDS[id][s.kind].every(a=>Object.hasOwn(AMBIENT_ACTIVITIES,a))).toBe(true);
+      if(s.pair)expect(habitat.routeBetween(s,s.pair,{bends:false})).toBeTruthy();
+    }
+  }
+},15000);
+
+test("habitats follow actual props, refuse unsafe paths and honor painted no-population",()=>{
+  const map={regionId:"vice-key-1",terrain:{authoredOnly:true,polygon:[[-20,-20],[20,-20],[20,20],[-20,20]]},roads:{paths:[]},
+    objects:[{id:"picnic",assetType:"picnic",category:"prop",pos:[7,0,0],scale:1}]};
+  const config={map,colliders:[{x:0,z:0,halfW:.8,halfD:5}]};
+  const habitat=createAmbientHabitats(config);
+  expect(habitat.sites.some(s=>s.kind==="social")).toBe(true);
+  expect(habitat.routeBetween({x:-3,z:0},{x:3,z:0})).toBeNull();
+  expect(habitat.routeBetween({x:6,z:9},{x:9,z:9})).toBeTruthy();
+  const occupied={anchors:[],humans:{"0,0":{preset:"beach_aunt",count:0},"0,-1":{preset:"beach_aunt",count:0}}};
+  expect(createAmbientHabitats({...config,population:occupied}).sites).toHaveLength(0);
+  map.objects[0].deleted=true;
+  expect(createAmbientHabitats(config).sites).toHaveLength(0);
+  expect(createAmbientHabitats({map:{...map,regionId:"a-quiet-new-island"}})).toBeNull();
+});
+
+test("existing actors walk to a reservation, pose through the real wire, and return to their saved walking state",()=>{
+  const {director,npcs,ticks}=fakeDirector();
+  const originals=npcs.map(n=>({x:n.x,z:n.z,heading:n.heading,routineState:n.routineState}));
+  ticks(.1,5.5);
+  expect(director.inspect().scenes).toHaveLength(1);
+  const pose=npcs.find(n=>n.pose==="life:shop");
+  expect(pose).toBeTruthy();
+  expect(Math.hypot(pose.x,pose.z)).toBeLessThan(.10);
+  expect(unpackPedestrian(packPedestrian(pose)).pose).toBe("life:shop");
+  expect(pose.routineId).toBe("stroll");
+  ticks(.1,17);
+  expect(director.inspect().scenes).toHaveLength(0);
+  for(let i=0;i<npcs.length;i++){
+    expect(Math.hypot(npcs[i].x-originals[i].x,npcs[i].z-originals[i].z)).toBeLessThan(.11);
+    expect(npcs[i].routineState).toBe(originals[i].routineState);
+  }
+});
+
+test("a paired reservation aborts when claimed or interrupted; unavailable houses/players don't start a scene",()=>{
+  const {director,npcs,ticks}=fakeDirector({kind:"social",activities:["gossip"]});
+  ticks(.1,10,{observers:[{x:1,z:5,ambientQuiet:true}]});
+  expect(director.inspect().scenes).toHaveLength(0);
+  ticks(.1,5);
+  expect(director.inspect().scenes[0]?.actors).toHaveLength(2);
+  expect(npcs.filter(n=>n.pose==="life:gossip")).toHaveLength(2);
+  npcs[0].companionClaim="owner";
+  ticks(.1,.1);
+  expect(npcs.every(n=>n.pose!=="life:gossip")).toBe(true);
+  ticks(.1,18);
+  expect(director.inspect().scenes).toHaveLength(0);
+  expect(npcs[0].companionClaim).toBe("owner");
+
+  const quiet=fakeDirector({activities:["sunbathe"]});
+  quiet.ticks(.1,12,{worldTime:.92});
+  expect(quiet.director.inspect().scenes).toHaveLength(0);
+  expect(ambientHourAllowed(AMBIENT_ACTIVITIES.danceoff,.92)).toBe(true);
+  expect(ambientRoleWeight(AMBIENT_ACTIVITIES.sunbathe,makeNpc("beach",0,0,"bikini_coral"))).toBeGreaterThan(0);
+});
+
+test("parked vehicles, blockers and lack of observers prevent detour and occupancy",()=>{
+  const a=fakeDirector();
+  a.ticks(.1,12,{observers:[]});
+  expect(a.director.inspect().scenes).toHaveLength(0);
+  a.ticks(.1,12,{traffic:[{x:0,z:0,heading:0,speed:0,halfW:1,halfD:2}]});
+  expect(a.director.inspect().scenes).toHaveLength(0);
+  a.ticks(.1,5);
+  expect(a.director.inspect().scenes).toHaveLength(1);
+  const wall=fakeDirector({blocked:()=>true});
+  wall.ticks(.1,12);
+  expect(wall.director.inspect().scenes).toHaveLength(0);
+});
+
+test("private party, mission and indoor spectators never receive optional ambient lines",()=>{
+  const output=[];
+  const grid=new SpatialGrid(12);
+  const players=new Map();
+  for(const [id,patch] of [
+    ["walk",{}],["active",{missions:{runner:{run:{status:"active"}}}}],["inside",{interior:{}}],
+    ["drive",{mode:"vehicle"}],["party",{party:true}],["far",{x:20}],
+  ]){
+    const player={x:0,z:4,mode:"foot",...patch,sendFn:data=>output.push([id,JSON.parse(data)])};
+    grid.upsert(id,player.x,player.z);players.set(id,player);
+  }
+  const room={grid,players,tickCount:1100,tickRate:20,companions:{suppressStreetTalk:p=>p.party}};
+  const emit=createAmbientLifeChatter(room), actor=makeNpc("speaker",0,0);
+  emit(actor,"shop","market",()=>0);
+  emit(actor,"shop","market",()=>0);
+  expect(output).toHaveLength(1);
+  expect(output[0][0]).toBe("walk");
+  expect(output[0][1].activity).toBe("shop");
+  for(const lang of ["en","pt","es","it"])expect(ambientLineText("shop",0,lang)).toBeTruthy();
+  expect(new Set(["en","pt","es","it"].map(lang=>ambientLineText("shop",0,lang))).size).toBe(4);
+});
