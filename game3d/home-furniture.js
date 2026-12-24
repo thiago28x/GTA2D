@@ -29,8 +29,9 @@ export function buildHomeFurniture(type,b,p) {
   }
   function book(x,y,z,k=.2,col=accent,ry=.03) {
     B(x,y,z,k,.032,k*.68,col,{rotY:ry});
-    B(x,y+.012,z+.009,k*.91,.012,k*.62,ivory,{rotY:ry});
-    B(x,y+.024,z,k,.016,k*.68,col,{rotY:ry});
+    // Distinct cover/page heights rather than almost coincident top faces.
+    B(x,y+.014,z+.006,k*.91,.020,k*.62,ivory,{rotY:ry});
+    B(x,y+.030,z,k,.016,k*.68,col,{rotY:ry});
   }
   function lampShade(y,z,rad,th,c=cream) {
     C(0,y,z,rad*.68,th,rad,c);
@@ -48,7 +49,9 @@ export function buildHomeFurniture(type,b,p) {
   }
   const casework=(rows,cols=1)=>{
     feet(.052,.104,w,d,.06);
-    B(0,(h+.1)/2,0,w-.04,h-.1,d-.045,woodDark);
+    // End the carcass inside the cap, not at the same top Y. This fixes
+    // the large coplanar faces shared by every dresser and nightstand.
+    B(0,(h+.056)/2,0,w-.04,h-.144,d-.045,woodDark);
     B(0,h-.024,0,w,.048,d,wood);
     const hh=(h-.14)/rows, ww=(w-.04)/cols;
     for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
@@ -124,7 +127,7 @@ export function buildHomeFurniture(type,b,p) {
         B(side*w*.335,y+.019,0,w*.062,.009,d*.84,welt);
         B(side*w*.247,y+.021,0,w*.028,.008,d*.78,0x5c5558);
         for(let i=0;i<6;i++)
-          B(side*w*.29,y+.022,(i-2.5)*d*.137,w*.169,.007,d*.009,0x373538);
+          B(side*w*.29,y+.030,(i-2.5)*d*.137,w*.169,.027,d*.009,0x373538);
       }
       for(const side of [-1,1]) B(0,y+.019,side*d*.429,w*.88,.009,d*.023,welt);
       break;
@@ -368,14 +371,17 @@ export function buildHomeFurniture(type,b,p) {
       break;
     }
     case "bookshelf": {
-      B(0,h*.50,-d*.42,w,h,d*.15,woodDark);
-      for(const side of [-1,1])B(side*w*.462,h*.5,0,w*.076,h,d,wood);
+      const cap=.064, caseH=h-cap;
+      // Back and sides meet edge-to-edge; the top shelf alone owns the
+      // visible top surface. Internal shelves stop at the side panels.
+      B(0,caseH/2,-d*.425,w,caseH,d*.15,woodDark);
+      for(const side of [-1,1])B(side*w*.462,caseH/2,d*.075,w*.076,caseH,d*.85,wood);
       const rows=h>1.25?4:3;
       const bookColors=[ivory,accent,clay,textile,woodLight,ink,0x59768a];
       for(let row=0;row<=rows;row++){
-        const y=.032+(h-.067)*row/rows;
-        B(0,y,0,w,.064,d,woodLight);
-        if(row>=rows)continue;
+        const y=.032+(h-.064)*row/rows;
+        if(row===rows){B(0,h-cap/2,0,w,cap,d,woodLight);continue;}
+        B(0,y,d*.075,w*.848,cap,d*.85,woodLight);
         for(let j=0;j<6;j++){
           if((row+j*3)%7===5)continue;
           const bw=w*(.084+((j+row)%3)*.013),bh=(h/rows)*(.48+((j+row*2)%4)*.09);

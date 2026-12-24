@@ -106,10 +106,10 @@ function shower(b,{w,d,h,color,palette}) {
   // Tile seam lines stay legible in the 2px render.
   split(5,i=>q(w*.965,.019,.009,0,h*(.184+i*.151),z+.026,"#898f87"));
   split(4,i=>q(.009,.019,d*.868,-w*.444,h*(.225+i*.186),-.015,"#898f87"));
-  for(const x of [-wallW,-wallW*.49,0,wallW*.49,wallW]) q(.018,h*.94,.010,x,h*.48,z+.027,"#979f93");
+  for(const x of [-wallW,-wallW*.49,0,wallW*.49,wallW]) q(.018,h*.92,.010,x,h*.48,z+.027,"#979f93");
   q(w*.995,.027,.024,0,h*.94,d*.399,steel);
   // Curtain gathered to the left. The rest remains visually open.
-  split(7,i=>q(w*.067,h*.69,.047,-w*.453+w*i*.056,h*.573,d*.392+(i%2)*.017,i%3 ? trim : palette.trim));
+  split(7,i=>q(w*.056,h*.69,.047,-w*.453+w*i*.056,h*.573,d*.392+(i%2)*.017,i%3 ? trim : palette.trim));
   q(.026,h*.14,.025,w*.24,h*.824,z+.06,steel);
   q(.029,.031,.162,w*.24,h*.88,z+.109,steel);
   c(.068,.048,.045,w*.24,h*.865,z+.195,silver,{rotX:-.28});
