@@ -14,8 +14,7 @@ function reloadScript(page) {
     if (["landscapeGame", "missionStudioGame"].includes(window.frameElement?.id)) return;
     const page = ${JSON.stringify(page)};
     const protectedPage = ["/game.html", "/map-editor.html", "/cars.html", "/missions.html"].includes(page);
-    const events = new EventSource("/__reload");
-    let connected = false;
+    let instanceId;
     function offerReload(message) {
       let button = document.getElementById("dev-update-ready");
       if (!button) {
@@ -28,13 +27,14 @@ function reloadScript(page) {
       }
       button.textContent = message;
     }
-    events.onopen = () => {
-      // A server restart shouldn't tear down the current WebGL scene or editor.
-      if (connected && protectedPage) offerReload("Reload");
-      connected = true;
-    };
-    events.onmessage = ({ data }) => {
-      const files = JSON.parse(data);
+    function handleReload({ data }) {
+      const { files, serverId } = JSON.parse(data);
+      if (serverId) {
+        // An actual server restart shouldn't tear down the current scene or editor.
+        if (instanceId && instanceId !== serverId && protectedPage) offerReload("Reload");
+        instanceId = serverId;
+        return;
+      }
       const regionId = new URLSearchParams(location.search).get("regionId") || "vice-key-1";
       const applies = files.some((file) => {
         if (file.startsWith("data/island-maps/")) {
@@ -50,7 +50,18 @@ function reloadScript(page) {
       if (!applies) return;
       if (protectedPage) offerReload("Reload");
       else location.reload();
-    };
+    }
+    // A persistent EventSource consumes an HTTP/1.1 socket per tab. Browsers
+    // opening several editors can then queue even an ordinary lobby request.
+    function connect() {
+      const url = new URL("/__reload", location.href);
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(url);
+      socket.onmessage = handleReload;
+      socket.onclose = () => setTimeout(connect, 1500);
+    }
+    if (document.readyState === "complete") connect();
+    else window.addEventListener("load", connect, { once: true });
   })();
 </script>`;
 }
@@ -58,7 +69,7 @@ function reloadScript(page) {
 export function createLocalReload(root) {
   const clients = new Set();
   const changed = new Set();
-  const encoder = new TextEncoder();
+  const ready = JSON.stringify({ serverId: crypto.randomUUID() });
   let timer;
   const watchers = [".", ...clientRoots].flatMap((dir) => {
     try {
@@ -71,10 +82,10 @@ export function createLocalReload(root) {
         changed.add(dir === "." ? filename : `${dir}/${filename}`);
         clearTimeout(timer);
         timer = setTimeout(() => {
-          const notice = encoder.encode(`data: ${JSON.stringify([...changed])}\n\n`);
+          const notice = JSON.stringify({ files: [...changed] });
           changed.clear();
           for (const client of clients) {
-            try { client.enqueue(notice); }
+            try { client.send(notice); }
             catch { clients.delete(client); }
           }
         }, 125);
@@ -90,29 +101,17 @@ export function createLocalReload(root) {
       const script = reloadScript(path);
       return html.includes("</body>") ? html.replace("</body>", `${script}</body>`) : html + script;
     },
-    subscribe(signal) {
-      let client;
-      const remove = () => {
-        signal.removeEventListener("abort", remove);
-        clients.delete(client);
-      };
-      const stream = new ReadableStream({
-        start(controller) {
-          client = controller;
-          clients.add(client);
-          signal.addEventListener("abort", remove, { once: true });
-          client.enqueue(encoder.encode(": connected\n\n"));
-        },
-        cancel: remove,
-      });
-      return new Response(stream, {
-        headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
-      });
+    connect(client) {
+      clients.add(client);
+      client.send(ready);
+    },
+    disconnect(client) {
+      clients.delete(client);
     },
     close() {
       clearTimeout(timer);
       for (const watcher of watchers) watcher.close();
-      for (const client of clients) client.close();
+      for (const client of clients) client.close(1001, "dev reload shutdown");
       clients.clear();
     },
   };

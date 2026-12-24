@@ -870,8 +870,14 @@ export async function createGameServer(overrides = {}) {
           return Response.json([...editorMapErrors.values(), ...(editorStoryError ? [editorStoryError] : [])], { headers: { "Cache-Control": "no-store" } });
         }
         if (url.pathname === "/__reload") {
-          srv.timeout(req, 0);
-          return localDev.reload.subscribe(req.signal);
+          // Stop old EventSource tabs from re-opening an HTTP stream. The new
+          // watcher uses a separate same-origin, loopback-only socket.
+          if (!isDirectLocalRequest(req, srv) || req.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+            return new Response("Not Found", { status: 404 });
+          }
+          if (stopping) return new Response("Server shutting down", { status: 503 });
+          if (srv.upgrade(req, { data: { kind: "dev-reload" } })) return undefined;
+          return new Response("WebSocket upgrade failed", { status: 400 });
         }
       }
 
@@ -1084,6 +1090,7 @@ export async function createGameServer(overrides = {}) {
       maxPayloadLength: 8192,
       open(ws) {
         if (stopping) { try { ws.close(1001, "shutdown"); } catch {} return; }
+        if (ws.data.kind === "dev-reload") { localDev.reload.connect(ws); return; }
         if(!sessionTransports.register(ws)) {
           ws.data.state=SOCKET_STATE.CLOSING;
           try{ws.close(4001,"session_revoked");}catch{}
@@ -1112,6 +1119,7 @@ export async function createGameServer(overrides = {}) {
         }, NET_DEFAULTS.HANDSHAKE_TIMEOUT_MS);
       },
       async message(ws, raw) {
+        if (ws.data.kind === "dev-reload") return;
         wsInbound.messages += 1;
         wsInbound.bytes += typeof raw === "string" ? raw.length : (raw?.byteLength ?? raw?.length ?? 0);
         if (ws.data.state === SOCKET_STATE.CLOSING || ws.data.state === SOCKET_STATE.CLOSED || ws.data.state === SOCKET_STATE.ABORTED) {
@@ -1434,6 +1442,7 @@ export async function createGameServer(overrides = {}) {
         }
       },
       async close(ws, code, reason) {
+        if (ws.data.kind === "dev-reload") { localDev.reload.disconnect(ws); return; }
         sessionTransports.remove(ws);
         if (ws.data?.kind === "lobby") {
                 ws.data.state = SOCKET_STATE.CLOSED;

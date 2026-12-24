@@ -10,7 +10,7 @@ test("one local origin serves the game, map editor, API, and live-reload events"
   const reload = createLocalReload(root);
   const checkout = { root, branch: "local-test" };
   let game;
-  let events;
+  const observers = [];
   try {
     game = await createGameServer({
       host: "127.0.0.1", port: 0, serveStatic: true, apiUrl: "", databaseUrl: "",
@@ -18,12 +18,12 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     });
     const status = await fetch(`${game.url}/__dev`);
     expect(await status.json()).toEqual(checkout);
-    for (const page of ["landing.html", "game.html", "map-editor.html"]) {
+    for (const page of ["landing.html", "lobby.html", "game.html", "map-editor.html"]) {
       const response = await fetch(`${game.url}/${page}`);
       expect(response.status).toBe(200);
       const html = await response.text();
       expect(html).toContain(`"apiUrl":"${game.url}"`);
-      expect(html).toContain('new EventSource("/__reload")');
+      expect(html).not.toContain("new EventSource");
       if (page === "map-editor.html") expect(html).toContain('href="./css/map-editor.css"');
       if (page === "game.html") {
         expect(html).toContain('"branch":"local-test"');
@@ -79,16 +79,34 @@ test("one local origin serves the game, map editor, API, and live-reload events"
       expect(await repeated.text()).toBe("");
     }
 
-    const response = await fetch(`${game.url}/__reload`, { signal: AbortSignal.timeout(2500) });
-    expect(response.headers.get("content-type")).toContain("text/event-stream");
-    events = response.body.getReader();
-    const decoder = new TextDecoder();
-    expect(decoder.decode((await events.read()).value)).toContain("connected");
+    // Old EventSource tabs must release the HTTP connection instead of
+    // restarting a permanent load stream. Cross-origin upgrades are denied.
+    expect((await fetch(game.url + "/__reload")).status).toBe(404);
+    const reloadUrl = game.url.replace("http:", "ws:") + "/__reload";
+    const foreign = new WebSocket(reloadUrl, { headers: { Origin: "https://example.com" } });
+    observers.push(foreign);
+    await new Promise((resolve, reject) => {
+      foreign.addEventListener("error", resolve, { once: true });
+      foreign.addEventListener("open", () => reject(new Error("cross-origin reload socket accepted")), { once: true });
+    });
+    const nextMessage = (ws) => new Promise((resolve, reject) => {
+      ws.addEventListener("message", ({ data }) => resolve(JSON.parse(data)), { once: true });
+      ws.addEventListener("error", () => reject(new Error("dev reload socket failed")), { once: true });
+    });
+    const tabs = Array.from({ length: 8 }, () => new WebSocket(reloadUrl, { headers: { Origin: game.url } }));
+    observers.push(...tabs);
+    const ready = await Promise.all(tabs.map(nextMessage));
+    expect(ready[0].serverId).toBeTruthy();
+    expect(ready.every(({ serverId }) => serverId === ready[0].serverId)).toBe(true);
+    const notices = Promise.all(tabs.map(nextMessage));
+    const lobby = await fetch(game.url + "/lobby.js", { signal: AbortSignal.timeout(1000) });
+    expect(lobby.status).toBe(200);
+    await lobby.text();
     await writeFile(join(root, "notes.json"), "{}"); // Not a client file: do not announce it.
     await writeFile(join(root, "game.html"), "<!doctype html>");
-    expect(decoder.decode((await events.read()).value)).toBe('data: ["game.html"]\n\n');
+    expect(await notices).toEqual(Array.from({ length: tabs.length }, () => ({ files: ["game.html"] })));
   } finally {
-    await events?.cancel().catch(() => {});
+    for (const ws of observers) if (ws.readyState === WebSocket.OPEN) ws.close();
     reload.close();
     await game?.stop();
     await rm(join(root, "game.html"), { force: true });
