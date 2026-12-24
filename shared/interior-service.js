@@ -44,7 +44,7 @@ export function createVisit(type, doorId, { viaGarage = false } = {}) {
     type, doorId, enteredAt, visitId:crypto.randomUUID(), cast,
     position:{...spawn, vx:0, vz:0, animPhase:0},
     obstacles:[...interiorColliders(type), ...residentColliders(cast)], conversations:new Map(),
-    credit:.2, lastMove:enteredAt, busy:false,
+    credit:.2, lastMove:enteredAt, busy:false, hostSeat:null,
   };
 }
 

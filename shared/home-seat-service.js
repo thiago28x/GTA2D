@@ -9,7 +9,8 @@ export function interactHomeSeat(player,visit,message) {
   if((op!=="sit" && op!=="stand") || typeof txId!=="string" || !/^[\w-]{8,64}$/.test(txId))
     return fail("INVALID_TRANSACTION");
   if(op==="stand"){visit.hostSeat=null;return {ok:true,seat:null};}
-  if(visit.busy || player.pendingRespawn || player.storyFreeze || player.vehicleId!=null)
+  const missionStatus=player.missions?.runner?.run?.status;
+  if(missionStatus==="active" || missionStatus==="reward_pending" || visit.busy || player.pendingRespawn || player.storyFreeze || player.vehicleId!=null)
     return fail("HOME_SEAT_UNAVAILABLE");
   const seat=homeSeatAt(visit.type,visit.position,{guestFixture:visit.homeGuestFixture,cast:visit.cast});
   if(!seat)return fail("HOME_SEAT_UNAVAILABLE");
