@@ -55,7 +55,12 @@ test("owned-home seating uses current fixture reach; leaves the authoritative pl
   expect(seated).toMatchObject({ok:true,seat:{x:first.x,z:first.z,seat:first.seat}});
   expect(interior.position).toEqual(initial);
   expect(interior.hostSeat.id).toBe(first.id);
+  player.missions={runner:{run:{status:"active"}}};
   expect((await action("stand")).seat).toBeNull();
+  expect((await action()).code).toBe("HOME_SEAT_UNAVAILABLE");
+  player.missions.runner.run.status="reward_pending";
+  expect((await action()).code).toBe("HOME_SEAT_UNAVAILABLE");
+  player.missions=null;
   expect(interior.hostSeat).toBeNull();
   expect((await action()).ok).toBe(true);
   expect(moveInside(interior,{visitId:interior.visitId,steps:[[.02,0,1]]})).toBe(true);
@@ -75,14 +80,17 @@ test("controller drops late receipts after walking or changing room and handles 
       if(sync)ui.receive({ok:true,visitId:state.visitId,txId,seat:op==="sit"?p:null});
       return true;
     }});
-  expect(ui.prompt(p.approach[0])).toMatchObject({kind:"sitHomeSeat"});
+  expect(ui.prompt(p.approach[0])).toMatchObject({kind:"sitHomeSeat",text:"E · Sit down"});
+  expect(ui.prompt(p.approach[0],{touch:true})).toMatchObject({kind:"sitHomeSeat",text:"Sit down",label:"Sit down"});
   expect(ui.request("sit")).toBe(true);
   ui.update({moving:true});
+  expect(calls.map(c=>c.op)).toEqual(["sit","stand"]);
   expect(ui.receive({ok:true,visitId:state.visitId,txId:calls[0].txId,seat:p})).toBe(false);
   expect(visual.active).toBe(false);
   expect(ui.request("sit")).toBe(true);
+  const secondSit=calls.at(-1);
   state.visitId="room-2";
-  expect(ui.receive({ok:true,visitId:"room-1",txId:calls[1].txId,seat:p})).toBe(false);
+  expect(ui.receive({ok:true,visitId:"room-1",txId:secondSit.txId,seat:p})).toBe(false);
   ui.clear();sync=true;
   expect(ui.request("sit")).toBe(true);
   expect(visual.active).toBe(true);
@@ -91,4 +99,45 @@ test("controller drops late receipts after walking or changing room and handles 
   expect(calls.at(-1).op).toBe("stand");
   expect(visual.active).toBe(false);
   expect(messages).toEqual([]);
+});
+
+test("lost seat receipt or authoritative displacement releases its fixture without locking input",()=>{
+  const type="trailer_gulfstream",p=homePlayerSeats(type)[0],state={type,visitId:"room-1",
+    propertyAccess:"owner",property:{id:"deed",access:"owner"},cast:[]};
+  const visual={active:false,seat:null,set(seat){this.seat=seat;this.active=Boolean(seat);},clear(){this.set(null);}};
+  const sent=[];
+  let now=500,receipts=0,broken=true;
+  const ui=createHomeSeatController({visit:()=>state,visual,notify:()=>{},clock:()=>now,
+    receipt:()=>"receipt-"+(++receipts),send:(op,txId)=>{
+      if(broken)throw new Error("socket switched");
+      sent.push({op,txId});return true;
+    }});
+  expect(ui.request("sit")).toBe(false);
+  broken=false;
+  expect(ui.request("sit")).toBe(true);
+  now+=2501;
+  ui.update({});
+  expect(sent.map(c=>c.op)).toEqual(["sit","stand"]);
+  expect(ui.receive({ok:true,visitId:state.visitId,txId:sent[0].txId,seat:p})).toBe(false);
+  ui.update({});expect(sent).toHaveLength(2);
+  expect(ui.request("sit")).toBe(true);
+  ui.update({jumping:true});
+  expect(sent.map(c=>c.op)).toEqual(["sit","stand","sit","stand"]);
+  expect(ui.request("sit")).toBe(true);
+  expect(ui.receive({ok:true,visitId:state.visitId,txId:sent.at(-1).txId,seat:homeSeatAt(type,p.approach[0])})).toBe(true);
+  expect(visual.active).toBe(true);
+  visual.clear(); // The renderer may already have dropped an obstructed pose.
+  ui.update({position:{x:99,z:99}});
+  expect(visual.active).toBe(false);
+  expect(sent.at(-1).op).toBe("stand");
+  expect(ui.request("sit")).toBe(true);
+  state.visitId="room-2";
+  ui.invalidate();
+  expect(sent.at(-1).op).toBe("sit"); // never release furniture belonging to a replacement visit
+  expect(ui.request("sit")).toBe(true);
+  expect(ui.receive({ok:true,visitId:state.visitId,txId:sent.at(-1).txId,seat:homeSeatAt(type,p.approach[0])})).toBe(true);
+  state.visitId="room-3";
+  ui.invalidate();
+  expect(sent.at(-1).op).toBe("sit"); // a settled seat belongs to its former visit too
+  expect(visual.active).toBe(false);
 });

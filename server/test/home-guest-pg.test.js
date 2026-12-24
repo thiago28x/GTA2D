@@ -5,6 +5,7 @@ import {C2S,S2C,PROTOCOL_VERSION} from "../../shared/protocol.js";
 import {companionProfile} from "../../shared/companions.js";
 import {homeFurnitureSites} from "../../shared/home-routines.js";
 import {HOME_FRIDGE_ACTION} from "../../shared/home-storage.js";
+import {HOME_SEAT_ACTION,homePlayerSeats} from "../../shared/home-seats.js";
 import {interiorRoom} from "../../shared/interiors.js";
 
 const regionId="vice-key-1", kandy="companion:kandy";
@@ -81,6 +82,22 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     };
     const sa=await enter(a),sb=await enter(b),sc=await enter(c,false);
     expect(sa.visitId).not.toBe(sb.visitId);
+    const sendSeat=async (actor,op="sit",visitId=actor.p.interior.visitId)=>{
+      const wait=actor.since(),txId=crypto.randomUUID();
+      const fixture=homePlayerSeats(actor.p.interior.type)[0];
+      if(op==="sit")Object.assign(actor.p.interior.position,fixture.approach[0]);
+      actor.send({type:C2S.INTERIOR_TRANSACT,action:HOME_SEAT_ACTION,op,txId,visitId,fixtureId:"forged"});
+      return await wait(msg=>msg.type===S2C.INTERIOR_RESULT && msg.txId===txId,"home seating");
+    };
+    expect((await sendSeat(a,"sit",sb.visitId)).code).toBe("STALE_VISIT");
+    expect((await sendSeat(c)).ok).toBe(false);
+    expect((await sendSeat(a)).seat?.id).toBeTruthy();
+    expect((await sendSeat(b)).seat.id).toBe(a.p.interior.hostSeat.id); // same physical seat type, distinct visit
+    a.send({type:C2S.INTERIOR_MOVE,visitId:sa.visitId,steps:[[.02,0,1]]});
+    expect(await until(()=>a.p.interior.hostSeat===null,"walk releases the current player's seat")).toBe(true);
+    expect(b.p.interior.hostSeat?.id).toBeTruthy();
+    expect((await sendSeat(b,"stand")).ok).toBe(true);
+    expect(b.p.interior.hostSeat).toBeNull();
     const fridge=c=>homeFurnitureSites(c.p.interior.type).find(site=>site.action.id==="fridge");
     const sendStorage=async (actor,op,itemId=null,txId=crypto.randomUUID(),visitId=actor.p.interior.visitId)=>{
       const wait=actor.since();
@@ -137,20 +154,25 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     const aVisit=a.p.interior,bVisit=b.p.interior;
     aVisit.homeGuestFixture=fridge(a).fixtureId;
     expect((await sendStorage(a,"list")).code).toBe("FRIDGE_IN_USE");
+    expect((await sendSeat(a)).ok).toBe(true);
     Object.assign(aVisit.position,interiorRoom(aVisit.type).exit);
     a.send({type:C2S.INTERIOR_EXIT,visitId:sa.visitId});
     await until(()=>a.inbox.some(msg=>msg.type===S2C.INTERIOR_STATE&&!msg.inside),"owner exits");
     expect(a.p.interior).toBe(null);
+    expect(aVisit.hostSeat).toBeNull();
     expect(bVisit.cast.some(n=>n.id===actorB.id)).toBe(true);
+    expect((await sendSeat(b)).ok).toBe(true);
     b.ws.close();
     await until(()=>!server.room.players.has(b.p.id),"visitor owner disconnect");
     expect(bVisit.homeGuestFixture).toBeFalsy();
+    expect(bVisit.hostSeat).toBeNull();
     a.ws.close();c.ws.close();
     await server.stop();server=null;
 
     server=await boot();
     const reopened=await connect(aa);
     await enter(reopened);
+    expect(reopened.p.interior.hostSeat).toBeNull();
     expect(reopened.p.interior.cast.some(n=>n.companion)).toBe(false);
     expect((await sendStorage(reopened,"list")).stored).toEqual([{itemId:"mango",quantity:1}]);
     expect(await server.store.getInventory(reopened.p.id)).toEqual([{itemId:"mango",quantity:1}]);

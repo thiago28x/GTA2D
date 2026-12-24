@@ -1304,7 +1304,7 @@ function interiorPrompt() {
     const label=fridgeText("open");
     return {kind:"fridge",placement,text:isTouchDevice?label:"E · "+label};
   }
-  const sit=prompt?.kind!=="exit" && homeSeatController.prompt(player,{touch:isTouchDevice,
+  const sit=prompt?.kind!=="exit" && !missionBlocksSocialMessages() && homeSeatController.prompt(player,{touch:isTouchDevice,
     guestFixture:interiorWorld.people?.homeActivity?.seatFixtureId,
   });
   if(sit)return sit;
@@ -2459,6 +2459,7 @@ const net = new NetClient({
     }
     if (msg.action === "exit") pendingInteriorExit = false;
     if (msg.position) {
+      homeSeatController.invalidate();
       net.beginVisit(msg.visitId);
       player.setPosition(msg.position.x,msg.position.z,msg.position.heading);
       shopMenu.close();
@@ -5807,7 +5808,7 @@ function tick(now) {
   const footInput = (handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || homeMenuOpen()) ? {} : footControls;
   if(interiorState)homeSeatController.update({
     moving:Boolean(footInput.up||footInput.down||footInput.left||footInput.right),
-    jumping:player.isJumping,interrupted:missionBlocksSocialMessages(),
+    jumping:player.isJumping,interrupted:missionBlocksSocialMessages(),position:player,
   });
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
