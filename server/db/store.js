@@ -1,4 +1,5 @@
 import {memoryFridgeMethods} from "../../shared/home-storage.js";
+import {pgCompanionWardrobeMethods} from "./companion-wardrobe-store.js";
 import {pgFridgeMethods} from "./home-fridge-store.js";
 import { collectingGrantAllowed } from "../../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../../shared/economy-validation.js";
@@ -713,7 +714,7 @@ class PostgresStore {
 }
 
 Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods, memoryFridgeMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods, pgCompanionWardrobeMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

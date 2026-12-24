@@ -16,6 +16,10 @@ export function packPedestrian(n) {
   if(n.companionId) {
     const companion=[n.companionId,n.companionVehicleId ?? null,Number(!!n.companionClaim),n.displayName ?? null];
     if(n.companionBoarding) companion.push([n.companionBoarding.vehicleId,round(n.companionBoarding.t)]);
+    if(n.outfitId && n.companionClaim){
+      if(!n.companionBoarding)companion.push(null);
+      companion.push(n.outfitId);
+    }
     row.push(companion);
   }
   return row;
@@ -29,7 +33,8 @@ export function unpackPedestrian([id, x, z, heading, presetId, pose, animPhase, 
     dead: !!dead,
     shotDown: dead === SHOT_DOWN,
     ...(companion ? {wireId:id,companionId:companion[0],vehicleId:companion[1],inVehicle:!!companion[1],
-      companionBusy:!!companion[2],companionName:companion[3] ?? null,companionBoarding:companion[4] ?? null} : {}),
+      companionBusy:!!companion[2],companionName:companion[3] ?? null,companionBoarding:companion[4] ?? null,
+      ...(companion[5]?{outfitId:companion[5]}:{})} : {}),
     routineId: patrol ? "police_patrol" : "stroll",
     ...(parked ? { parked: { x: parked[0], z: parked[1], heading: parked[2] }, heavy: !!parked[3] } : {}),
   };

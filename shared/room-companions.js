@@ -9,6 +9,7 @@ import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,social
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
 import {highFiveRange,HIGH_FIVE_MAX} from "./paired-social.js";
 import {COMPANION_LOCATE_EVENT,locateCompanion} from "./companion-locator.js";
+import {companionOutfit} from "./companion-wardrobe.js";
 import {homeCanStand,homeTrustsVisitor} from "./home-routines.js";
 import {homeGuestChoices} from "./home-requests.js";
 import {createHomeGuest,clearHomeGuest,homeGuestAccess,homeGuestLeave,homeGuestPause,homeGuestRequest,stepHomeGuest} from "./home-guest.js";
@@ -148,7 +149,7 @@ export function createRoomCompanions(room) {
       atTable ? "at_table" :
       s.venue && s.visitId ? "on_date" : quiet ? "waiting" : "following";
     return [{ id:s.profile.id,memberType:"npc",name:s.profile.name,presetId:s.profile.presetId,
-      npcId:s.npc.id,status,bodyInteraction,actions }];
+      npcId:s.npc.id,status,bodyInteraction,actions,...(s.npc.outfitId?{outfitId:s.npc.outfitId}:{}) }];
   }
   function emit(player, profile, payload = {}, cue = null, context) {
     const lineId = cue && pickCompanionLine(profile.id,cue,player.companionLineBags ??= new Map(),Math.random,profile.personality,context);
@@ -263,6 +264,7 @@ export function createRoomCompanions(room) {
     const ownsNpc=n.companionClaim===s.id;
     if(ownsNpc){
       n.companionClaim=null;
+      delete n.outfitId;
       n.companionHidden=false;
     }
     if (ownsNpc && !n.dead && !s.privateGuest) {
@@ -380,6 +382,7 @@ export function createRoomCompanions(room) {
       venue:def,dateId:def && crypto.randomUUID(),idleSince:now,distance:0,lastActive:{x:player.x,z:player.z},
       origin:{x:n.x,z:n.z,heading:n.heading}};
     n.companionClaim = s.id;
+    n.outfitId=companionOutfit(player,profile.id);
     player.companionOffer = null;
     sessions.set(player.id,s);
     if (s.stage === "meetup") {
@@ -402,7 +405,7 @@ export function createRoomCompanions(room) {
   }
   function setActor(visit,s,p,routine) {
     const actor={id:s.privateGuest?s.npc.id:actorId(s.profile),npcId:s.profile.id,presetId:s.profile.presetId,name:s.profile.name,
-      companion:true,routine, ...p};
+      companion:true,routine,...(s.npc.outfitId?{outfitId:s.npc.outfitId}:{}), ...p};
     const i=visit.cast.findIndex(a=>a.id===actor.id);
     if(i<0)visit.cast.push(actor);
     else visit.cast[i]=actor;
@@ -646,6 +649,7 @@ export function createRoomCompanions(room) {
       s={id,npc:privateNpc,privateGuest:true,profile,rideRecorded:true,idleSince:now,distance:0,lastActive:visit.position};
       sessions.set(player.id,s);
     }
+    s.npc.outfitId=companionOutfit(player,profile.id);
     startHomeVisit(s,visit,now);
     player.homeInviteAgainAt=now+30_000;
     finish(null,Boolean(s.actor));
@@ -1038,6 +1042,15 @@ export function createRoomCompanions(room) {
   }
 
   return {handle,find,step,enter,entered,exit,exited,driverExit,resumeHome,
+    refreshOutfit(player) {
+      const s=sessions.get(player.id);
+      if(!s || s.npc.companionClaim!==s.id)return;
+      const outfitId=companionOutfit(player,s.profile.id);
+      if((s.npc.outfitId??null)===outfitId)return;
+      s.npc.outfitId=outfitId;
+      if(s.actor){s.actor.outfitId=outfitId;s.dirtyActor=true;}
+      present(player,s);
+    },
     privateFollower(player) {
       const s=sessions.get(player.id);
       return s?.privateGuest && !player.interior && !s.npc.companionHidden ? s.npc : null;

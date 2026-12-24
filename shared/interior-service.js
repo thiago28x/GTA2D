@@ -6,6 +6,7 @@ import {HOME_SEAT_ACTION} from "./home-seats.js";
 import {HOME_TV_ACTION,setHomeTelevision} from "./home-tv.js";
 import {interactHomeSeat} from "./home-seat-service.js";
 import {interactHomeFridge} from "./home-storage-service.js";
+import {COMPANION_WARDROBE_ACTION,interactCompanionWardrobe} from "./companion-wardrobe.js";
 import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardrobe.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
@@ -100,6 +101,7 @@ export async function interactInside(store, player, message) {
   if(action===HOME_FRIDGE_ACTION)return interactHomeFridge(store,player,visit,message);
   if(action===HOME_SEAT_ACTION)return interactHomeSeat(player,visit,message);
   if(action===HOME_TV_ACTION)return setHomeTelevision(player,visit,message);
+  if(action===COMPANION_WARDROBE_ACTION)return interactCompanionWardrobe(store,player,visit,message);
   if (action === WARDROBE_ACTION) {
     if (!wardrobeAt(visit.type, visit.position)) return fail("TOO_FAR");
     const now = Date.now();

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildNpc } from "../npcs3d/builders.js";
+import {buildCompanionLook,readyOutfit} from "./companion-look.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
@@ -10,6 +10,7 @@ import {AmbientInteriorService} from "./ambient-interior-service.js";
 import {applyHomeActivityPose,clearHomeAccessories,reclineOnBed} from "./home-activity-pose.js";
 import { applyInteriorBrowse, createBrowseSample, interiorBrowseProfile } from "./ambient-interior-browse.js";
 
+const tagHeight=actor=>actor.homeRoutine?.id==="sleep"?.63:actor.homeRoutine?.id==="shower"?1.95:actor.seat?1.2:1.75;
 function handProp(built, routine, serving) {
   if(serving){
     const food=makeDateServing(serving,true);
@@ -44,16 +45,17 @@ export class InteriorPeople {
   }
 
   makeActor(actor){
-      const built = buildNpc(actor.presetId,{articulated:true, scale:actor.vendor ? .86 : undefined});
+      const outfitId=actor.companion?readyOutfit(actor.outfitId):null;
+      const built = buildCompanionLook(actor.presetId,outfitId,{articulated:true, scale:actor.vendor ? .86 : undefined});
       built.group.name = actor.id;
       built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
       built.group.rotation.y = actor.heading;
       this.parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
-      const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
+      const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:tagHeight(actor), maxDist:16}) : null;
       if (tag) built.group.add(tag);
       const browseProfile=!actor.companion && actor.routine==="browse"?interiorBrowseProfile(this.type,actor):null;
-      return {actor,built,tag,browseProfile,browseSample:createBrowseSample(built,browseProfile),prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      return {actor,built,outfitId,tag,browseProfile,browseSample:createBrowseSample(built,browseProfile),prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -71,8 +73,11 @@ export class InteriorPeople {
 
   syncCompanion(actor){
     const entry=this.actors.find(e=>e.actor.id===actor.id && e.actor.companion);
-    if(!entry || entry.actor.presetId!==actor.presetId){
-      this.removeCompanion(actor.id);this.actors.push(this.makeActor(actor));return;
+    if(!entry || entry.actor.presetId!==actor.presetId || entry.outfitId!==readyOutfit(actor.outfitId)){
+      this.removeCompanion(actor.id);
+      const next=this.makeActor(actor);
+      if(entry && entry.actor.homeRoutine?.id===actor.homeRoutine?.id)next.homeActivityAt=entry.homeActivityAt;
+      this.actors.push(next);return;
     }
     const old=entry.actor,g=entry.built.group;
     if(Boolean(old.seat)!==Boolean(actor.seat)) {
@@ -86,7 +91,7 @@ export class InteriorPeople {
     }
     entry.actor=actor;entry.partyMoving=false;
     entry.dance=actor.routine==="dance" && !actor.seat ? dancerTiming(actor):null;
-    if(entry.tag)entry.tag.position.y=actor.homeRoutine?.id==="sleep"?.63:actor.homeRoutine?.id==="shower"?1.95:actor.seat?1.2:1.75;
+    if(entry.tag)entry.tag.position.y=tagHeight(actor);
   }
 
   moveCompanion(pose) {
@@ -148,6 +153,8 @@ export class InteriorPeople {
     // Stage animations follow a real elapsed clock, not the room's capped
     // frame delta. Returning from a hidden tab must not replay old service.
     const dateTime=performance.now()/1000;
+    const pending=this.actors.find(e=>e.actor.companion && !e.outfitId && e.actor.outfitId);
+    if(pending && readyOutfit(pending.actor.outfitId))this.syncCompanion(pending.actor);
     this.dateScene.tick(dateTime,player);
     const ambientHost=this.ambientService.tick(time,dt,player,this.actors,Boolean(this.dateScene.scene));
     this.actors.forEach((entry,i) => {

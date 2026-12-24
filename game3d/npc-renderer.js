@@ -21,7 +21,7 @@ import { isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
 import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
-import { buildNpc } from "../npcs3d/builders.js";
+import {buildCompanionLook,readyOutfit} from "./companion-look.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { padHeight } from "./ground-pads.js";
 import { batchNpcBody } from "./static-batches.js";
@@ -193,11 +193,12 @@ export class NpcRenderer {
       const benchPose=outdoorVisible&&ambientBenchPose(npc.pose);
       const preciseHands=outdoorVisible&&ambientPrecisionHands(npc.pose);
       const articulated = Boolean(benchPose||preciseHands||npc.dance||npc.companionBusy||(npc.companionId&&npc.inVehicle));
-      const newlySeen = !entry || entry.presetId !== npc.presetId;
+      const outfitId=npc.companionBusy?readyOutfit(npc.outfitId):null;
+      const newlySeen = !entry || entry.presetId !== npc.presetId || entry.outfitId!==outfitId;
       if (newlySeen || entry.articulated !== articulated) {
         if (entry) this._remove(entry);
         const dance = npc.dance ? dancerTiming(npc) : null;
-        const built = buildNpc(npc.presetId,articulated ? {articulated:true} : undefined);
+        const built = buildCompanionLook(npc.presetId,outfitId,articulated ? {articulated:true} : undefined);
         if (dance) built.group.name = npc.id;
         built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;
@@ -205,7 +206,9 @@ export class NpcRenderer {
         // Reuse only ordinary immutable preset paint atlases. Companion/
         // articulated actors keep their fully private texture path.
         const atlasCache = !articulated && !npc.companionId && !npc.companionName && !npc.displayName && !npc.npcId && !npc.name && typeof npc.presetId === "string" ? this.atlasCache : null;
-        entry = { presetId: npc.presetId, built, dance, articulated, disposeAtlas: batchNpcBody(built,{atlasCache}) };
+        // Tailored fabric uses colored geometry without the ordinary UV atlas.
+        entry = { presetId: npc.presetId, outfitId, built, dance, articulated,
+          disposeAtlas: built.garment ? null : batchNpcBody(built,{atlasCache}) };
         if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");

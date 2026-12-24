@@ -2,6 +2,7 @@ import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from 
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
 import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, queueLevelRewards, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import {COMPANION_WARDROBE_ACTION,loadCompanionOutfits} from "./companion-wardrobe.js";
 import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
 import { normalizePlayerMesh } from "../data/player-meshes.js";
@@ -429,7 +430,8 @@ export class GameRoom {
       // Mission attachment reconciles the player's mission receipts; the
       // relationship attachment only reads NPC rows. Neither consumes the
       // other's state, and both finish before any story vehicle or WELCOME.
-      await joinTasks([()=>this.missions?.attach(player),()=>this.npcs?.attach(player)]);
+      await joinTasks([()=>this.missions?.attach(player),()=>this.npcs?.attach(player),
+        ()=>loadCompanionOutfits(this.store,player)]);
       if (!stillJoining()) {
         await discardPreparedPlayer(this,player);
         return cancelledJoin();
@@ -1126,6 +1128,8 @@ export class GameRoom {
     if (!player || player.departing) return Promise.resolve({ok:false,code:"PLAYER_NOT_FOUND"});
     return trackPlayerWork(this,player,(async()=>{
       const result=await interactInside(this.store,player,message);
+      if(result.ok && message.action===COMPANION_WARDROBE_ACTION && this.players.get(playerId)===player)
+        this.companions.refreshOutfit(player);
       return this.players.get(playerId)===player ? this._interiorResult(player,message,result) : result;
     })());
   }
