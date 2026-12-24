@@ -13,7 +13,7 @@ export function discordConfig(env = process.env) {
     clientSecret: String(env.DISCORD_CLIENT_SECRET || "").trim(),
     botToken: String(env.DISCORD_BOT_TOKEN || "").trim(),
     guildId: String(env.DISCORD_GUILD_ID || "1585674308804681811").trim(),
-    inviteUrl: String(env.DISCORD_INVITE_URL || "https://discord.gg/kBVuVz7E").trim(),
+    inviteUrl: String(env.DISCORD_INVITE_URL || "https://discord.gg/EK69MAPy2w").trim(),
     origin: String(env.DISCORD_PUBLIC_ORIGIN || env.HEAT_PUBLIC_ORIGIN || "https://turbovice.online").trim().replace(/\/+$/, ""),
     amount: Number.isSafeInteger(amount) && amount > 0 ? amount : DISCORD_JOIN_HEAT,
   };
