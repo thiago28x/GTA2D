@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { animateDateGrip, DATE_HAND_OFFSET } from "./date-grips.js";
 import { applyDateSeat, disposeDateProp, makeDateServing } from "./date-scene.js";
 
-const handFor=Object.freeze({fridge:"cooler",snack:"meal",read:"book",water:"water"});
+const handFor=Object.freeze({fridge:"cooler",snack:"meal",read:"book",water:"water",cook:"spoon",wipe:"cloth",watch:"remote"});
 const smooth=THREE.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 const pulse=(t,hz)=>(Math.sin(t*hz*Math.PI*2)+1)/2;
@@ -14,15 +14,32 @@ function makeHand(kind){
     return food;
   }
   const group=new THREE.Group();
-  const box=(w,h,d,x,y,z,color)=>{
+  const box=(w,h,d,x,y,z,color,parent=group)=>{
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));
-    mesh.position.set(x,y,z);group.add(mesh);
+    mesh.position.set(x,y,z); parent.add(mesh);return mesh;
   };
   if(kind==="book"){
-    box(.21,.025,.163,0,0,.085,0x813848);
-    box(.183,.024,.143,0,.018,.087,0xf0dbb6);
-    box(.013,.035,.165,0,.021,.086,0x663741);
-    for(const side of [-1,1])for(let i=0;i<3;i++)box(.059,.002,.003,side*.045,.032,.059+i*.031,0xae8f77);
+    box(.259,.035,.190,0,0,.098,0x348e84);
+    box(.112,.034,.163,-.062,.031,.106,0xffe8b9);
+    box(.112,.034,.163,.062,.031,.106,0xffedc6);
+    box(.013,.041,.188,0,.024,.101,0x245f62);
+    for(const side of [-1,1])for(let i=0;i<3;i++)box(.070,.002,.005,side*.064,.049,.071+i*.037,0xa78572);
+    const page=new THREE.Group();
+    page.position.set(0,.052,.106);
+    box(.111,.006,.158,.057,0,0,0xffedc6,page);
+    for(let i=0;i<3;i++)box(.067,.001,.005,.062,.004,-.04+i*.036,0xaf927a,page);
+    group.add(page);
+    group.userData.homePage=page;
+  }else if(kind==="spoon"){
+    box(.027,.025,.168,0,.018,.116,0xba7444);
+    box(.052,.018,.072,0,.013,.226,0xd6a068);
+  }else if(kind==="cloth"){
+    box(.158,.025,.133,0,.014,.068,0x8ac2b5);
+    box(.031,.003,.125,-.04,.028,.068,0xd3dfac);
+  }else if(kind==="remote"){
+    box(.08,.033,.154,0,.015,.085,0x424048);
+    box(.027,.004,.018,-.017,.034,.127,0xd9796a);
+    for(let i=0;i<3;i++)box(.049,.004,.009,0,.034,.064+i*.018,0xd5c9ad);
   }else {
     box(.146,.14,.17,0,.018,.083,0x538883);
     box(.085,.044,.064,0,.085,.075,0x387a76);
@@ -34,6 +51,31 @@ function makeHand(kind){
 export function clearHomeHand(entry){
   if(entry.homeHand)disposeDateProp(entry.homeHand);
   entry.homeHand=null;entry.homeHandKind=null;
+}
+function restoreHomeBag(entry) {
+  const saved=entry.homeBag;
+  if(!saved)return;
+  saved.parent.add(saved.bag);
+  saved.bag.position.copy(saved.position);
+  saved.bag.quaternion.copy(saved.quaternion);
+  saved.bag.scale.copy(saved.scale);
+  entry.homeBag=null;
+}
+export function clearHomeAccessories(entry){
+  clearHomeHand(entry);
+  restoreHomeBag(entry);
+}
+function setDownHomeBag(entry,point) {
+  if(!point){restoreHomeBag(entry);return;}
+  if(entry.homeBagChecked || entry.homeBag)return;
+  entry.homeBagChecked=true;
+  const root=entry.built.group,bag=entry.built.parts.leftArmPivot.getObjectByName("Handbag");
+  if(!bag || !root.parent)return;
+  entry.homeBag={bag,parent:bag.parent,position:bag.position.clone(),quaternion:bag.quaternion.clone(),scale:bag.scale.clone()};
+  root.parent.add(bag);
+  bag.position.set(point.x,.474*root.scale.y+.021,point.z);
+  bag.rotation.set(0,point.heading,0);
+  bag.scale.multiply(root.scale);
 }
 function hand(entry,kind,visible=true){
   if(entry.homeHandKind!==kind){
@@ -51,9 +93,10 @@ function hand(entry,kind,visible=true){
 // messages per frame; the authoritative actor only sends the current act.
 export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
   const id=entry.actor.homeRoutine?.id;
-  if(!id){clearHomeHand(entry);return false;}
+  if(!id){clearHomeAccessories(entry);entry.homeBagChecked=false;return false;}
   const {built,actor}=entry,p=built.parts;
   if(actor.seat)applyDateSeat(p,seatWeight);
+  if(seatWeight>.94)setDownHomeBag(entry,actor.homeRoutine.bagPoint);
   p.headPivot.rotation.y += .09*Math.sin(t*1.36);
   const reach=(x,y=0,elbow=-.45)=>{
     p.rightArmPivot.rotation.set(x,y,-.075);
@@ -65,7 +108,7 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
   };
   const ease=smooth(t,0,.55);
   const beat=Math.sin(t*4.6)*ease;
-  hand(entry,handFor[id],id!=="fridge" || t>1.27);
+  hand(entry,handFor[id],(id!=="fridge" || t>1.27) && (id!=="watch" || t<3.29));
   if(id==="fridge"){
     const pull=envelope(t,0,.58,1.19,1.56);
     const sip=envelope(t,1.76,2.3,3.16,3.77);
@@ -78,23 +121,36 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     // One hand steadies the pan while the other makes a small stirring oval.
     reach(-.77-.07*beat,.14+.27*Math.cos(t*4.8)*ease,-.78+.19*beat);
     left(-.78,-.08,-.92);
+    p.rightHandMount.rotation.x=1.36+.18*beat;
     p.bodyPivot.rotation.x=.14+.018*beat;p.bodyPivot.rotation.z=.018*beat;
     p.headPivot.rotation.x=.24;
     if(t>5.9 && t<7.1)p.headPivot.rotation.y+=.47*envelope(t,5.9,6.12,6.8,7.1);
   } else if(id==="dishes" || id==="wipe"){
     reach(-.84,.31*beat,-.54-.22*beat);
     left(-.69,-.13,-.68);
+    if(id==="wipe")p.rightHandMount.rotation.x=1.23;
     p.bodyPivot.rotation.x=.23+.035*beat;
     p.headPivot.rotation.x=.23;
   } else if(id==="read"){
-    reach(-.48,.30,-1.12-.07*beat);left(-.40,-.32,-1.17+.08*beat);
-    p.rightHandMount.rotation.x=1.12;
+    const turn=envelope(t,2.0,2.33,2.83,3.12);
+    reach(-.49,.32,-1.19-.07*beat);left(-.46-.15*turn,-.25-.27*turn,-1.09-.13*turn);
+    p.rightHandMount.rotation.x=1.10;
+    const page=entry.homeHand?.userData.homePage;
+    if(page){
+      page.visible=t>2.12 && t<2.91;
+      page.rotation.z=2.9*smooth(t,2.12,2.91);
+    }
     p.headPivot.rotation.x=.31-.13*envelope(t,4,4.4,5.3,5.7);
     p.headPivot.rotation.y=.17*Math.sin(t*.92);
   } else if(id==="snack"){
     animateDateGrip(built,"meal",pulse(Math.max(0,t-.4),.39)**2,{clearance:.049});
   } else if(id==="watch"){
     p.headPivot.rotation.x=-.055+.08*Math.sin(t*1.6);
+    if(t<3.29){
+      const a=envelope(t,.36,.71,1.44,2.8);
+      reach(-.44-.69*a,.09,-.91+.41*a);
+      p.rightHandMount.rotation.x=1.38;
+    }
     if(t>5.5 && t<6.9){const a=envelope(t,5.5,5.8,6.55,6.9);reach(-.48-.51*a,.14,-1.03+.37*a);}
   } else if(id==="water"){
     reach(-.62,.18,-.83);

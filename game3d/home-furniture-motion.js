@@ -47,29 +47,31 @@ export function buildHingedFridge({p,api,makeBatch,group}){
 
 export function buildHomeActivityProp({p,makeBatch,group}){
   const {w,h,d,type}=p;
-  if(type!=="kitchenRun" && type!=="mediaConsole")return null;
+  const cook=type==="kitchenRun" || type==="trailerGalley";
+  const tv=type==="mediaConsole" || type==="trailerTV";
+  if(!cook && !tv)return null;
   const batch=makeBatch(),b=batch.api(p);
-  if(type==="kitchenRun"){
-    const x=w*.31,y=h*.62*1.024;
-    b.cyl(.121,.093,.042,x,y+.025,.014,"#36343a");
-    b.cyl(.104,.101,.013,x,y+.049,.014,"#e2b471");
-    b.box(.138,.027,.033,x+.163,y+.046,.014,"#383036");
-  }else if(type==="mediaConsole"){
+  if(cook){
+    const old=type==="trailerGalley";
+    const x=w*(old ? .23 : .31)-(old ? .12 : 0),y=old ? .919 : h*.62*1.024,z=old ? .12 : .014;
+    b.cyl(.121,.093,.042,x,y+.025,z,"#36343a");
+    b.cyl(.104,.101,.013,x,y+.049,z,"#e2b471");
+    b.box(.138,.027,.033,x+.163,y+.046,z,"#383036");
+  }else{
     // CRT itself is modeled by the main furniture batch, so just lift its
     // glass with a few chunky streaks for a convincingly powered screen.
-    const y=h*(.48+.53/2),z=d*.309+.019;
-    b.box(w*.57*.64,h*.53*.63,.008,-w*.095,y,z,"#75aeb1",{glow:.65});
-    b.box(w*.57*.57,.018,.009,-w*.099,y+.101*h,z+.005,"#d0dfb0",{glow:.45});
-    b.box(w*.57*.43,.024,.009,-w*.120,y-.070*h,z+.005,"#5694ae",{glow:.50});
-  }else return null;
-  const node=batch.addTo(group,type==="mediaConsole"?"Active television screen":"Stovetop pan");
+    const old=type==="trailerTV";
+    const x=old?-.054:-w*.095,y=old ? .505 : h*(.48+.53/2),z=old?d*.558:d*.309+.019;
+    const sw=old?w*.54:w*.57*.64, sh=old ? .282 : h*.53*.63;
+    b.box(sw,sh,.008,x,y,z,"#75aeb1",{glow:.65});
+    b.box(sw*.89,.018,.009,x-.004,y+.30*sh,z+.005,"#d0dfb0",{glow:.45});
+    b.box(sw*.68,.024,.009,x-.025,y-.21*sh,z+.005,"#5694ae",{glow:.50});
+  }
+  const node=batch.addTo(group,tv?"Active television screen":"Stovetop pan");
   if(!node)return null;
   node.visible=false;
-  if(type==="mediaConsole"){
-    node.material.transparent=true;
-    node.material.depthWrite=false;
-  }
-  return {kind:type==="mediaConsole"?"watch":"cook",node,amount:0};
+  if(tv){node.material.transparent=true;node.material.depthWrite=false;}
+  return {kind:tv?"watch":"cook",node,amount:0};
 }
 
 export function createHomeFurnitureMotion(nodes){
@@ -77,7 +79,8 @@ export function createHomeFurnitureMotion(nodes){
   let visible=new Set();
   return {
     tick(dt,routine=null,playerFridge=null){
-      time+=Math.max(0,Math.min(.15,dt));
+      dt=Math.max(0,Math.min(.15,dt));
+      time+=dt;
       const keyOn=routine?.fixtureId;
       if(keyOn)visible.add(keyOn);
       if(playerFridge)visible.add(playerFridge);
@@ -85,7 +88,7 @@ export function createHomeFurnitureMotion(nodes){
         const entry=nodes.get(key);
         if(!entry){visible.delete(key);continue;}
         const on=(key===keyOn && routine.id===entry.kind) || (key===playerFridge && entry.kind==="fridge");
-        entry.amount+=(Number(on)-entry.amount)*(1-Math.exp(-Math.min(.15,dt)*7.5));
+        entry.amount+=(Number(on)-entry.amount)*(1-Math.exp(-dt*7.5));
         if(entry.kind==="fridge")entry.node.rotation.y=entry.base+entry.amount*1.19;
         else {
           entry.node.visible=entry.amount>.12;

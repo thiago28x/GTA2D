@@ -7,7 +7,7 @@ import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from ".
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {AmbientInteriorService} from "./ambient-interior-service.js";
-import {applyHomeActivityPose,clearHomeHand} from "./home-activity-pose.js";
+import {applyHomeActivityPose,clearHomeAccessories} from "./home-activity-pose.js";
 
 function handProp(built, routine, serving) {
   if(serving){
@@ -61,7 +61,7 @@ export class InteriorPeople {
     old.tag?.removeFromParent();
     old.built.group.removeFromParent();
     disposeDateProp(old.prop);
-    clearHomeHand(old);
+    clearHomeAccessories(old);
     old.built.dispose();
   }
 
@@ -78,7 +78,7 @@ export class InteriorPeople {
       g.position.set(actor.x,actor.seat||.04,actor.z);g.rotation.y=actor.heading;
     }
     if(old.homeRoutine?.id!==actor.homeRoutine?.id || old.homeRoutine?.fixtureId!==actor.homeRoutine?.fixtureId){
-      clearHomeHand(entry);entry.homeActivityAt=this.time??0;
+      clearHomeAccessories(entry);entry.homeBagChecked=false;entry.homeActivityAt=this.time??0;
     }
     entry.actor=actor;entry.partyMoving=false;
     entry.dance=actor.routine==="dance" && !actor.seat ? dancerTiming(actor):null;
@@ -169,6 +169,7 @@ export class InteriorPeople {
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;
+      if(raining && entry.homeHand)entry.homeHand.visible=false;
       const rainWeight = raining ? Math.min(1,(time-rainFrom)/.16,(rainUntil-time)/.35) : 0;
       if(this.dateScene.partnerDance(entry,dateTime))return;
       if (dance && !raining) {
@@ -186,7 +187,10 @@ export class InteriorPeople {
         if(responding)p.leftArmPivot.rotation.x=-.48-.12*Math.sin(time*5);
         return;
       }
-      if(!partyMoving && !raining && activeCompanionEmote(entry.socialEmote,time,built,{seated}))return;
+      if(!partyMoving && !raining && activeCompanionEmote(entry.socialEmote,time,built,{seated})){
+        if(entry.homeHand)entry.homeHand.visible=false;
+        return;
+      }
       if(!raining && actor.homeRoutine && applyHomeActivityPose(entry,
         Math.max(0,time-(entry.homeActivityAt??=time)),seatWeight,responding))return;
       if (seated) {
@@ -265,7 +269,7 @@ export class InteriorPeople {
     this.stopServing();
     for (const entry of this.actors) {
       const {built,prop,tag}=entry;
-      clearHomeHand(entry);
+      clearHomeAccessories(entry);
       tag?.userData.dispose();
       tag?.removeFromParent();
       built.group.removeFromParent();
