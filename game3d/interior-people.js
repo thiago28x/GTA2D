@@ -7,6 +7,7 @@ import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from ".
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {AmbientInteriorService} from "./ambient-interior-service.js";
+import {applyHomeActivityPose,clearHomeHand} from "./home-activity-pose.js";
 
 function handProp(built, routine, serving) {
   if(serving){
@@ -60,6 +61,7 @@ export class InteriorPeople {
     old.tag?.removeFromParent();
     old.built.group.removeFromParent();
     disposeDateProp(old.prop);
+    clearHomeHand(old);
     old.built.dispose();
   }
 
@@ -74,6 +76,9 @@ export class InteriorPeople {
         seated:Boolean(actor.seat),wasSeated:Boolean(old.seat)};
     } else if(!entry.seatMove && actor.routine!=="party_follow"){
       g.position.set(actor.x,actor.seat||.04,actor.z);g.rotation.y=actor.heading;
+    }
+    if(old.homeRoutine?.id!==actor.homeRoutine?.id || old.homeRoutine?.fixtureId!==actor.homeRoutine?.fixtureId){
+      clearHomeHand(entry);entry.homeActivityAt=this.time??0;
     }
     entry.actor=actor;entry.partyMoving=false;
     entry.dance=actor.routine==="dance" && !actor.seat ? dancerTiming(actor):null;
@@ -113,6 +118,8 @@ export class InteriorPeople {
     }
     return reacting;
   }
+
+  get homeActivity(){return this.actors.find(e=>e.actor.companion && e.actor.homeRoutine)?.actor.homeRoutine??null;}
 
   setDateScene(scene) {
     if(scene)this.ambientService.clear(this.time??0);
@@ -180,6 +187,8 @@ export class InteriorPeople {
         return;
       }
       if(!partyMoving && !raining && activeCompanionEmote(entry.socialEmote,time,built,{seated}))return;
+      if(!raining && actor.homeRoutine && applyHomeActivityPose(entry,
+        Math.max(0,time-(entry.homeActivityAt??=time)),seatWeight,responding))return;
       if (seated) {
         p.bodyPivot.position.y = .083 + .012*Math.sin(time*2+i);
         p.leftLegPivot.rotation.x = p.rightLegPivot.rotation.x = -1.49;
@@ -254,7 +263,9 @@ export class InteriorPeople {
 
   dispose() {
     this.stopServing();
-    for (const {built,prop,tag} of this.actors) {
+    for (const entry of this.actors) {
+      const {built,prop,tag}=entry;
+      clearHomeHand(entry);
       tag?.userData.dispose();
       tag?.removeFromParent();
       built.group.removeFromParent();

@@ -11,3 +11,14 @@ She arrives at the front entrance, then picks short activities from furniture th
 - `shared/home-dialogue.js` contains authored EN/PT-BR/ES/IT barks. They aren't generated and never change the relationship.
 - Guest visits are private and transient, even when two players own deeds to the same address. Player identity and the actual deed stay on the server. A persistent contact is required, but no public street actor is created for a guest.
 - Visual actions do not create, consume or move any inventory. Fridge storage is a separate player-directed transaction, not part of the visitor AI.
+
+The same articulated NPC rig used for diner dates animates the home actions. The guest reaches for the fridge, takes a sip, stirs at the stove, flips through her book, and settles onto the actual cushion. The fridge hinge, stovetop pan and CRT react to the current fixture; nothing animates on the server every frame. Run `node scripts/check-home-guest-rigs.mjs` to check all action clips, sip alignment and furniture transitions without a browser or GPU.
+
+## Player fridge
+
+Walk up to the refrigerator in a home you own and press **E** (or tap **Open fridge**). **Q** cycles through the available item rows, **E** moves one, and **Esc** closes it. The left side lists edible bag items, the right side lists your stored items. You can retrieve or store them without buying food or using AI chat. The fridge itself opens and shuts when used. Let a guest finish if she's already there.
+
+- Eight cold-storage stack slots per deed. Stack size and bag limits come from the original catalog. Currently storable: the existing fruit and pantry finds, including honeycomb. Drinks become storable when represented as a stackable food/drink in the catalog; existing shops' instant-use drinks are not inventory items. No new item IDs or recipe rewards are added.
+- The console and protocol cannot access a neighbor's fridge, even at the same exterior address. The server checks the current owned visit, actual fixture reach, and the real holder of the deed. The ordinary bag and home compartments change together in the same database transaction and create one zero-cash receipt. A timed-out move can be rechecked with the same request; it cannot be applied twice.
+- Inventory contents are durable with Postgres, scoped to one deed, and tested across a game-server restart. Solo storage uses the same rules and the active save session's bag/deed lifetime. Tours and mission preview copies never share your storage.
+- The visitor's drink, snack and cooking props are cosmetic. She can't take ingredients or make free items from your inventory. No freshness or decay timers.
