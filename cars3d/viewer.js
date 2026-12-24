@@ -12,6 +12,7 @@ import {
   hasLaunchWheelie,
   isMotorbike,
   setVehicleAccelScale,
+  VEHICLE_ACCEL_SCALE,
 } from "../shared/vehicle-physics.js";
 import {
   applySeatedRiderTransform,

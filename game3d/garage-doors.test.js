@@ -78,8 +78,8 @@ describe("openable garage doors", () => {
     const ctrl = createGarageDoorController(world);
     expect(ctrl.doors).toHaveLength(1);
 
-    // Car behind the house wall (z = 21 < door z = 24) should not open the door.
-    ctrl.update(0.2, [], { x: 10, z: 21 });
+    // Car behind the house wall (z = 17, > 4.8 m behind door at z = 24) should not open the door.
+    ctrl.update(0.2, [], { x: 10, z: 17 });
     expect(ctrl.doors[0].open).toBe(0);
     expect(leaf.scale.y).toBe(1);
 
@@ -94,6 +94,37 @@ describe("openable garage doors", () => {
     expect(leaf.scale.y).toBeCloseTo(1, 5);
 
     dispose();
+  });
+
+  test("auto-opens on foot only when the player owns the home", () => {
+    const world = new THREE.Group();
+    const house = new THREE.Group();
+    house.position.set(0, 0, 0);
+    house.userData.stableId = "added-2-house-cypress-screen-court";
+    const leaf = new THREE.Group();
+    leaf.position.set(0, 2.1, 4);
+    leaf.userData.openableGarageDoor = { bayIndex: 1, width: 2.7, height: 2.02, open: 0 };
+    house.add(leaf);
+    world.add(house);
+
+    const ctrl = createGarageDoorController(world);
+    expect(ctrl.doors[0].placementId).toBe("added-2-house-cypress-screen-court");
+
+    // Unowned home: walking up on foot does not open the door.
+    for (let i = 0; i < 8; i++) ctrl.update(0.15, [], null, { x: 0, z: 7, isInVehicle: false });
+    expect(ctrl.doors[0].open).toBe(0);
+
+    // Owned home: walking up on foot auto-opens the door.
+    ctrl.setOwnedPlacements(["added-2-house-cypress-screen-court"]);
+    for (let i = 0; i < 8; i++) ctrl.update(0.15, [], null, { x: 0, z: 7, isInVehicle: false });
+    expect(ctrl.doors[0].open).toBe(1);
+    expect(leaf.scale.y).toBeCloseTo(0.08, 3);
+
+    // Walking inside the garage keeps it open; walking away closes it.
+    ctrl.update(0.15, [], null, { x: 0, z: 2, isInVehicle: false });
+    expect(ctrl.doors[0].open).toBe(1);
+    for (let i = 0; i < 8; i++) ctrl.update(0.15, [], null, { x: 0, z: 20, isInVehicle: false });
+    expect(ctrl.doors[0].open).toBe(0);
   });
 
   test("OwnedGarageBayMarkers renders 2 separate green dashed rectangles for a 2-bay home and highlights when parked inside", () => {

@@ -402,7 +402,8 @@ const authoredGarages = extractGaragesFromMap(regionMap);
 let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
 const regionProperties = listProperties(regionMap, activeRegionId);
 const propertyDoors = new Map(regionProperties.map(p => [p.id, p.doorId]));
-let ownedPropertyIds = new Set(), doorMarkers = null, ownedBayMarkers = null;
+let ownedPropertyIds = new Set(), doorMarkers = null, ownedBayMarkers = null, garageDoors = null;
+const propertyPlacements = new Map(regionProperties.map(p => [p.id, p.placementId]));
 const mapObjectById = new Map((regionMap?.objects || []).filter(o => o && !o.deleted && o.id).map(o => [o.id, o]));
 function syncOwnedGarageBayMarkers() {
   if (!ownedBayMarkers) return;
@@ -421,6 +422,7 @@ function applyOwnedProperties(ids) {
   ownedPropertyIds=new Set(ids);
   accessibleGarages=authoredGarages.filter(g=>!g.propertyId || ownedPropertyIds.has(g.propertyId));
   doorMarkers?.setOwnedDoors(new Set([...ownedPropertyIds].map(id=>propertyDoors.get(id)).filter(Boolean)));
+  garageDoors?.setOwnedPlacements([...ownedPropertyIds].map(id=>propertyPlacements.get(id)).filter(Boolean));
   syncOwnedGarageBayMarkers();
 }
 let housingAccessRequest = 0;
@@ -534,7 +536,8 @@ window.addEventListener("pagehide", event => {
 renderer.scene.add(world.group);
 performance.mark("tv:city-ready");
 const animateFerrisWheels = createFerrisAnimation(world.group);
-const garageDoors = createGarageDoorController(world.group);
+garageDoors = createGarageDoorController(world.group);
+garageDoors.setOwnedPlacements([...ownedPropertyIds].map(id => propertyPlacements.get(id)).filter(Boolean));
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
@@ -5749,7 +5752,7 @@ function tick(now) {
     walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
       player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
-    garageDoors.update(dt, worldVehicles.list, activeVehicle);
+    garageDoors.update(dt, worldVehicles.list, activeVehicle, player);
     renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
       renderer.target, player, worldVehicles.list, npcRenderer.entries);
     if (measureMovement) {

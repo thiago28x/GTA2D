@@ -13,7 +13,9 @@ import {
 import { isWaterCapableVehicle, SEAPLANE_RESPAWN_DELAY } from "./seaplane-physics.js";
 import { DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "./player-physics.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
-import { AFTERHOURS_UPGRADE_BY_ID } from "./vehicle-ownership.js";
+import { AFTERHOURS_UPGRADE_BY_ID, extractGaragesFromMap } from "./vehicle-ownership.js";
+import { listProperties } from "./property-catalog.js";
+import { resolveBuildingParkingBays } from "./building-parking.js";
 
 // Only cash performance slots affect simulation. Keep street tiers compatible
 // with the original garage. These factors are shared by server and prediction.
@@ -108,6 +110,7 @@ export class VehicleRegistry {
     this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph(map, colliderGrid?.all) : null;
     this.trafficCount = trafficCount;
     this.pendingRespawns = [];
+    this.protectedGarageZones = this._buildProtectedGarageZones(map);
 
     for (let i = 0; i < parkedVehicles.length; i++) {
       const p = parkedVehicles[i];
@@ -209,6 +212,7 @@ export class VehicleRegistry {
       parkingSpot: state === VEHICLE_STATE.PARKED ? { x, z, heading } : null,
       respawnDelay: Number(respawnDelay) || 0,
       abandoned: false,
+      garageProtected: false,
       sinking: state === VEHICLE_STATE.SINKING,
       sinkTimer: 0,
     };
@@ -414,7 +418,9 @@ export class VehicleRegistry {
         }
       } else if (other.state === VEHICLE_STATE.PARKED) {
         other.state = VEHICLE_STATE.COASTING;
-        other.abandoned = true;
+        if (!other.garageProtected && !this.isInProtectedGarageZone(other.x, other.z)) {
+          other.abandoned = true;
+        }
         other.idleTimer = 0;
       }
       if (!isWaterCapableVehicle(other.spec) && isVehicleInWater(other.x, other.z, this.map)) {
@@ -450,6 +456,7 @@ export class VehicleRegistry {
     v.driverNetId = player.netId;
     v.trafficData = null;
     v.abandoned = false;
+    v.garageProtected = false;
     v.riderDead = false;
     v.idleTimer = 0;
     v.fallAngle = 0;
@@ -497,7 +504,22 @@ export class VehicleRegistry {
         v.driverNetId = 0;
       }
       if (v.state === VEHICLE_STATE.DRIVEN) {
-        v.abandoned = true;
+        const inGarageZone = this.isInProtectedGarageZone(v.x, v.z);
+        if (inGarageZone) {
+          // Anything the player parks inside a garage or home parking bay is sacred:
+          // detach from ambient traffic / street-bay recycling so GC never wipes or moves it.
+          v.garageProtected = true;
+          v.abandoned = false;
+          v.originalTraffic = null;
+          if (v.parkingSpot && v.respawnDelay > 0) {
+            this.detachParkingSpot(v);
+          } else {
+            v.parkingSpot = null;
+            v.respawnDelay = 0;
+          }
+        } else {
+          v.abandoned = true;
+        }
         v.state = Math.abs(v.speed) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
         v.idleTimer = 0;
         v.dirtyTick = tick;
@@ -537,10 +559,61 @@ export class VehicleRegistry {
     return true;
   }
 
+  _buildProtectedGarageZones(map) {
+    if (!map) return [];
+    const zones = [];
+    const objById = new Map((map.objects || []).filter(o => o && !o.deleted && o.id).map(o => [o.id, o]));
+    for (const p of listProperties(map)) {
+      const entry = objById.get(p.placementId);
+      const bays = entry ? resolveBuildingParkingBays(entry, { map, property: p }) : [];
+      for (const bay of bays) {
+        zones.push({
+          x: bay.x,
+          z: bay.z,
+          halfW: bay.width * 0.5 + 1.5,
+          halfL: bay.length * 0.5 + 1.5,
+          heading: bay.heading || 0,
+        });
+      }
+      if (p.garagePoint) {
+        zones.push({ x: p.garagePoint.x, z: p.garagePoint.z, radius: 4.5 });
+        zones.push({ x: p.garagePoint.spawnX, z: p.garagePoint.spawnZ, radius: 4.5 });
+      }
+    }
+    for (const g of extractGaragesFromMap(map, { includeProperties: false })) {
+      zones.push({ x: g.x, z: g.z, radius: 5.5 });
+      if (Number.isFinite(g.spawnX) && Number.isFinite(g.spawnZ)) {
+        zones.push({ x: g.spawnX, z: g.spawnZ, radius: 5.5 });
+      }
+    }
+    return zones;
+  }
+
+  isInProtectedGarageZone(x, z) {
+    if (!this.protectedGarageZones?.length || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    for (let i = 0; i < this.protectedGarageZones.length; i++) {
+      const zone = this.protectedGarageZones[i];
+      const dx = x - zone.x;
+      const dz = z - zone.z;
+      if (zone.radius != null) {
+        if (dx * dx + dz * dz <= zone.radius * zone.radius) return true;
+        continue;
+      }
+      const c = Math.cos(zone.heading);
+      const s = Math.sin(zone.heading);
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+      if (Math.abs(lx) <= zone.halfW && Math.abs(lz) <= zone.halfL) return true;
+    }
+    return false;
+  }
+
   // Reuse the existing vehicle slot. A recent driver can always get back
   // in. Relocation is allowed only outside every player's interest area.
   recoverAbandoned(v, tick, observers) {
-    if (v.pursuitCruiser || v.ownedVehicleId || v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
+    if (v.pursuitCruiser || v.ownedVehicleId || v.garageProtected ||
+        this.isInProtectedGarageZone(v.x, v.z) ||
+        v.state === VEHICLE_STATE.WRECKED || v.damage?.exploded) return;
     const fallen = Math.abs(v.fallAngle || 0) > 0.1 || Math.abs(v.fallTarget || 0) > 0.1;
     const visible = point => observers.some(p =>
       Math.hypot(p.x - point.x, p.z - point.z) <= NET_DEFAULTS.INTEREST_RADIUS);
@@ -667,7 +740,8 @@ export class VehicleRegistry {
     const toRemove = [];
     for (const v of this.vehicles.values()) {
       if (v.storyScripted) continue;
-      if (v.pursuitCruiser === "taken" && v.abandoned &&
+      if (v.pursuitCruiser === "taken" && v.abandoned && !v.garageProtected &&
+          !this.isInProtectedGarageZone(v.x, v.z) &&
           v.state === VEHICLE_STATE.PARKED && v.driverId == null && !isVisible(v)) {
         toRemove.push(v.netId);
         continue;
@@ -779,7 +853,10 @@ export class VehicleRegistry {
           }
           this.pendingRespawns.splice(i, 1);
           if (entry.replaceNetId) {
-            this.removeVehicle(entry.replaceNetId);
+            const existing = this.vehicles.get(entry.replaceNetId);
+            if (existing && !existing.ownedVehicleId && !existing.garageProtected && !this.isInProtectedGarageZone(existing.x, existing.z)) {
+              this.removeVehicle(entry.replaceNetId);
+            }
           }
           this.spawnVehicle({
             modelId: entry.modelId,

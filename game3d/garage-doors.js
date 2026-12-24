@@ -3,7 +3,10 @@ import * as THREE from "three";
 const OPEN_DIST = 9.5;
 const CLOSE_DIST = 11.5;
 const MAX_LATERAL = 5.5;
-const MIN_FORWARD = -1.2;
+const MIN_FORWARD = -4.8; // stays open while pulled inside the garage bay
+const FOOT_OPEN_DIST = 6.5;
+const FOOT_CLOSE_DIST = 8.2;
+const FOOT_MAX_LATERAL = 4.5;
 const ANIM_SPEED = 1.45;
 const MIN_SCALE_Y = 0.08;
 
@@ -11,13 +14,25 @@ function smoothstep(t) {
   return t * t * (3 - 2 * t);
 }
 
+function findPlacementId(node) {
+  let cur = node;
+  while (cur) {
+    if (cur.userData?.stableId) return cur.userData.stableId;
+    if (cur.userData?.lotId) return cur.userData.lotId;
+    cur = cur.parent;
+  }
+  return null;
+}
+
 /**
- * Animates openable sectional garage doors on suburban & luxury homes
- * when a driven car pulls up in front of the garage bay.
+ * Animates openable sectional garage doors on suburban & luxury homes:
+ * - Opens when a driven car pulls up in front of (or inside) the garage bay.
+ * - Opens when the homeowner approaches on foot.
  */
 export function createGarageDoorController(worldGroup) {
   const doors = [];
-  if (!worldGroup) return { doors, update() {} };
+  let ownedPlacements = new Set();
+  if (!worldGroup) return { doors, setOwnedPlacements() {}, update() {} };
 
   worldGroup.updateMatrixWorld(true);
   const origin = new THREE.Vector3();
@@ -31,6 +46,7 @@ export function createGarageDoorController(worldGroup) {
     doors.push({
       leaf: node,
       state: node.userData.openableGarageDoor,
+      placementId: findPlacementId(node),
       x: origin.x,
       z: origin.z,
       fx: ahead.x / len,
@@ -40,21 +56,25 @@ export function createGarageDoorController(worldGroup) {
     });
   });
 
-  function isCarInFront(door, car, limit) {
-    const cx = car?.x ?? car?.group?.position?.x;
-    const cz = car?.z ?? car?.group?.position?.z;
+  function setOwnedPlacements(ids) {
+    ownedPlacements = new Set(ids || []);
+  }
+
+  function isActorInZone(door, actor, maxDist, maxLateral) {
+    const cx = actor?.x ?? actor?.group?.position?.x;
+    const cz = actor?.z ?? actor?.group?.position?.z;
     if (!Number.isFinite(cx) || !Number.isFinite(cz)) return false;
     const dx = cx - door.x;
     const dz = cz - door.z;
     const distSq = dx * dx + dz * dz;
-    if (distSq > limit * limit) return false;
+    if (distSq > maxDist * maxDist) return false;
     const forward = dx * door.fx + dz * door.fz;
-    if (forward < MIN_FORWARD || forward > limit) return false;
+    if (forward < MIN_FORWARD || forward > maxDist) return false;
     const lateral = Math.abs(dx * -door.fz + dz * door.fx);
-    return lateral <= MAX_LATERAL;
+    return lateral <= maxLateral;
   }
 
-  function update(dt, vehicles = [], activeVehicle = null) {
+  function update(dt, vehicles = [], activeVehicle = null, footPlayer = null) {
     if (!doors.length) return;
     const step = Math.min(0.25, Math.max(0, dt || 0)) * ANIM_SPEED;
 
@@ -67,14 +87,21 @@ export function createGarageDoorController(worldGroup) {
         if (v.driverId != null) cars.push(v);
       }
     }
+    const walker = footPlayer && !footPlayer.isInVehicle ? footPlayer : null;
 
     for (const door of doors) {
-      const limit = door.targetOpen ? CLOSE_DIST : OPEN_DIST;
+      const carLimit = door.targetOpen ? CLOSE_DIST : OPEN_DIST;
       let shouldOpen = false;
       for (let i = 0; i < cars.length; i++) {
-        if (isCarInFront(door, cars[i], limit)) {
+        if (isActorInZone(door, cars[i], carLimit, MAX_LATERAL)) {
           shouldOpen = true;
           break;
+        }
+      }
+      if (!shouldOpen && walker && door.placementId && ownedPlacements.has(door.placementId)) {
+        const footLimit = door.targetOpen ? FOOT_CLOSE_DIST : FOOT_OPEN_DIST;
+        if (isActorInZone(door, walker, footLimit, FOOT_MAX_LATERAL)) {
+          shouldOpen = true;
         }
       }
       door.targetOpen = shouldOpen;
@@ -92,5 +119,5 @@ export function createGarageDoorController(worldGroup) {
     }
   }
 
-  return { doors, update };
+  return { doors, setOwnedPlacements, update };
 }

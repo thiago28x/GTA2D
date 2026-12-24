@@ -12,6 +12,8 @@ import {
   resolveDestinationParkingSpot,
 } from "./building-parking.js";
 import { FLORIDA_HOME_LAYOUTS, suburbanPartBoxes } from "./florida-suburban.js";
+import { VehicleRegistry } from "./vehicle-registry.js";
+import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { buildMissionRoadGraph, findMissionRoadRoute } from "../game3d/mission-road-route.js";
 
 const map = normalizeIslandMap(rawMap, "vice-key-1");
@@ -155,5 +157,49 @@ describe("standardized building parking spot resolution", () => {
     expect(isCarParkingObjective({ kind: "talk", mode: "vehicle" })).toBe(false);
     expect(isCarParkingObjective({ kind: "take_car", vehicleModel: "cargoVan" })).toBe(false);
     expect(isCarParkingObjective({ x: 10, z: 20, radius: 5, role: "dropoff" })).toBe(false);
+  });
+
+  test("vehicles parked inside a home garage or parking pad are sacred and never wiped or recycled by world GC", () => {
+    const registry = new VehicleRegistry({ map, trafficCount: 4, seed: 42 });
+    const home = properties.find((p) => p.modelId === "cypress_screen_court");
+    const entry = map.objects.find((o) => o.id === home.placementId);
+    const [bay1, bay2] = resolveBuildingParkingBays(entry, { map, property: home });
+
+    expect(registry.isInProtectedGarageZone(bay1.x, bay1.z)).toBe(true);
+    expect(registry.isInProtectedGarageZone(bay2.x, bay2.z)).toBe(true);
+
+    // Take an ambient traffic car, drive it into Bay 1, and exit.
+    const car = registry.spawnVehicle({
+      modelId: "tanCompactSedan",
+      colorHex: "#c44536",
+      x: bay1.x,
+      z: bay1.z,
+      heading: bay1.heading,
+      state: VEHICLE_STATE.TRAFFIC,
+      trafficData: { id: "t-1", carId: "tanCompactSedan", x: bay1.x, z: bay1.z, heading: bay1.heading, speed: 5, cruiseSpeed: 10 },
+    });
+    const player = {
+      id: "p1", netId: 1, mode: PLAYER_MODE.ON_FOOT, vehicleId: null,
+      x: bay1.x, z: bay1.z, heading: 0, vx: 0, vz: 0, speed: 0,
+    };
+    expect(registry.enterVehicle(car.netId, player, 1).ok).toBe(true);
+    expect(registry.exitVehicle(player, 2).ok).toBe(true);
+
+    expect(car.garageProtected).toBe(true);
+    expect(car.abandoned).toBe(false);
+    expect(car.originalTraffic).toBeNull();
+    expect(car.parkingSpot).toBeNull();
+
+    // Move player far outside INTEREST_RADIUS and advance 60 seconds of world simulation.
+    const playersMap = new Map([["p1", { ...player, x: bay1.x + 500, z: bay1.z + 500 }]]);
+    for (let i = 0; i < 120; i++) registry.step(0.5, 10 + i, playersMap);
+
+    // Car must still exist at the exact bay coordinates, never recycled into traffic or removed.
+    const after = registry.get(car.netId);
+    expect(after).toBeTruthy();
+    expect(after.state).toBe(VEHICLE_STATE.PARKED);
+    expect(after.x).toBeCloseTo(bay1.x, 3);
+    expect(after.z).toBeCloseTo(bay1.z, 3);
+    expect(after.garageProtected).toBe(true);
   });
 });

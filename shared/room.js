@@ -582,7 +582,9 @@ export class GameRoom {
     const last = player.devCarNetId != null ? this.vehicles.get(player.devCarNetId) : null;
     const lastModel = last?.modelId ?? null;
     if (player.vehicleId != null) this.vehicles.exitVehicle(player, this.tickCount);
-    if (last && last.driverId === null) this.vehicles.removeVehicle(last.netId);
+    if (last && last.driverId === null && !last.garageProtected && !this.vehicles.isInProtectedGarageZone(last.x, last.z)) {
+      this.vehicles.removeVehicle(last.netId);
+    }
     player.devCarNetId = null;
     // Back to the exact spot (exitVehicle may have stepped the player aside).
     player.x = x; player.z = z; player.heading = heading;
