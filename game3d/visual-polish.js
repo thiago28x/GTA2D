@@ -299,7 +299,7 @@ export const BLOOM_EXTRACT_FRAG = /* glsl */ `
     float knee = 0.24;
     float soft = clamp((energy - effectiveThresh + knee) / (2.0 * knee), 0.0, 1.0);
     soft = soft * soft * knee;
-    float contrib = max(energy - effectiveThresh, 0.0) + soft;
+    float contrib = min(max(energy - effectiveThresh, 0.0) + soft, 0.85);
     float weight = contrib / max(energy, 0.0001);
 
     // Keep bright midday sky & clouds from blooming over the horizon,

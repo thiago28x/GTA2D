@@ -204,9 +204,10 @@ const POST_FRAG = /* glsl */ `
 
       // Wide multi-pass selective bloom with soft highlight rolloff so neon/lamps keep rich color.
       vec3 wideBloom = texture2D(tBloom, vUv).rgb;
-      float bloomGain = mix(0.24, 0.56, uTwilight);
-      bloomGain = mix(bloomGain, 0.88, max(uNightAmount, uInteriorMode));
-      vec3 softBloom = (wideBloom * bloomGain) / (1.0 + wideBloom * 0.32);
+      float bloomGain = mix(0.24, 0.52, uTwilight);
+      bloomGain = mix(bloomGain, 0.72, uNightAmount);
+      bloomGain = mix(bloomGain, 0.84, uInteriorMode);
+      vec3 softBloom = (wideBloom * bloomGain) / (1.0 + wideBloom * 0.36);
       base += softBloom;
 
       // Soft highlight shoulder + very light viewport framing vignette.

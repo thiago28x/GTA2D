@@ -236,8 +236,12 @@ const OCEAN_FRAG = /* glsl */ `
     float shoreDist = islandShoreDist(p);
     // Slightly modulate shallow edge with wave noise so the reef feels organic
     float organicShore = shoreDist + (nA - 0.5) * 1.4;
-    float shallowToMid = smoothstep(5.5, 13.0, organicShore);
-    float midToDeep = smoothstep(28.0, 95.0, organicShore);
+    float shallowToMid = uEnhancedWater > 0.5
+      ? smoothstep(12.0, 32.0, organicShore)
+      : smoothstep(5.5, 13.0, organicShore);
+    float midToDeep = uEnhancedWater > 0.5
+      ? smoothstep(42.0, 95.0, organicShore)
+      : smoothstep(28.0, 95.0, organicShore);
 
     vec3 waterBase = mix(uShallowColor, uMidColor, shallowToMid);
     waterBase = mix(waterBase, uDeepColor, midToDeep);
@@ -264,25 +268,25 @@ const OCEAN_FRAG = /* glsl */ `
 
     vec3 col = waterBase;
     col = mix(col, troughCol, bandTrough * (uEnhancedWater > 0.5 ? 0.56 : 0.72) * waveContrast);
-    col = mix(col, midLightCol, bandMidLight * 0.68 * waveContrast);
-    col = mix(col, crestCol, bandCrest * 0.78 * waveContrast);
+    col = mix(col, midLightCol, bandMidLight * (uEnhancedWater > 0.5 ? 0.56 : 0.68) * waveContrast);
+    col = mix(col, crestCol, bandCrest * (uEnhancedWater > 0.5 ? 0.52 : 0.78) * waveContrast);
 
     // 3b. Enhanced dreamy transparent shallows: visible sandy floor, dancing caustics & swimming fish
     if (uEnhancedWater > 0.5) {
-      float clearZone = (1.0 - smoothstep(1.2, 17.5, organicShore))
+      float clearZone = (1.0 - smoothstep(2.5, 31.0, organicShore))
                       * (1.0 - backwater * 0.92)
                       * (1.0 - marshMask);
-      float nearCam = 1.0 - smoothstep(34.0, 82.0, dist);
+      float nearCam = 1.0 - smoothstep(42.0, 96.0, dist);
       float shallowVis = clearZone * nearCam;
 
       if (shallowVis > 0.005) {
         // Refractive parallax offset makes seabed & fish genuinely sit below the surface as you move.
-        float waterDepthM = clamp(organicShore * 0.13, 0.08, 2.2);
-        vec2 refrOffset = (-viewDir.xz / max(viewDir.y, 0.32)) * (waterDepthM * 0.52);
+        float waterDepthM = clamp(organicShore * 0.095, 0.08, 2.5);
+        vec2 refrOffset = (-viewDir.xz / max(viewDir.y, 0.32)) * (waterDepthM * 0.50);
         vec2 bedP = p + refrOffset;
 
         // Sunlit golden sand shelf with subtle underwater ripples
-        float sandRipple = sin(organicShore * 2.4 + nA * 3.8) * 0.5 + 0.5;
+        float sandRipple = sin(organicShore * 2.1 + nA * 3.8) * 0.5 + 0.5;
         float bedGrain = vnoise(bedP * 1.6) * 0.62 + vnoise(bedP * 4.8) * 0.38;
         vec3 sandTint = mix(vec3(0.84, 0.78, 0.58), vec3(0.97, 0.92, 0.74), bedGrain * 0.68 + sandRipple * 0.32);
         vec3 bedCol = sandTint * mix(vec3(1.0), uSunColor * 1.12, 0.25 + uTwilight * 0.35);
@@ -300,7 +304,7 @@ const OCEAN_FRAG = /* glsl */ `
         bedCol += mix(vec3(0.58, 1.0, 0.96), uSunColor, 0.32) * caustic * causticStrength;
 
         // Animated schools of stylized fish swimming beneath the clear water near beaches, piers & islets
-        float fishZone = smoothstep(0.9, 2.6, shoreDist) * (1.0 - smoothstep(10.5, 16.5, shoreDist));
+        float fishZone = smoothstep(0.9, 2.8, shoreDist) * (1.0 - smoothstep(18.0, 28.0, shoreDist));
         if (fishZone > 0.01) {
           vec2 fishP = p + refrOffset * 0.65;
           float sh1 = 0.0, sh2 = 0.0;
@@ -315,8 +319,8 @@ const OCEAN_FRAG = /* glsl */ `
         }
 
         // Dreamy aquamarine glass absorption + subtle Fresnel sky reflection at grazing angles
-        float fresnel = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 2.6) * 0.55;
-        float tintDepth = clamp(0.24 + smoothstep(0.3, 14.5, organicShore) * 0.62 + fresnel, 0.24, 0.94);
+        float fresnel = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 2.6) * 0.52;
+        float tintDepth = clamp(0.20 + smoothstep(0.5, 27.0, organicShore) * 0.68 + fresnel, 0.20, 0.94);
         vec3 translucentCol = mix(bedCol * mix(vec3(0.86, 1.0, 0.98), uShallowColor * 1.18, 0.36), col, tintDepth);
         col = mix(col, translucentCol, shallowVis * 0.92);
       }
@@ -370,14 +374,14 @@ const OCEAN_FRAG = /* glsl */ `
     // Animated shoreline foam + rolling inward foamy surf waves (enhanced mode)
     float calmFactor = (1.0 - backwater * 0.86) * (1.0 - marshMask * 0.90);
     if (uEnhancedWater > 0.5) {
-      float surfDistFade = 1.0 - smoothstep(85.0, 210.0, dist);
-      float surfEnvelope = smoothstep(0.6, 2.8, shoreDist) * (1.0 - smoothstep(17.5, 29.0, shoreDist));
+      float surfDistFade = 1.0 - smoothstep(95.0, 225.0, dist);
+      float surfEnvelope = smoothstep(0.6, 2.8, shoreDist) * (1.0 - smoothstep(24.0, 38.0, shoreDist));
       if (surfEnvelope * surfDistFade * calmFactor > 0.005) {
         // Organic curved wave fronts rolling steadily INWARD toward every beach and islet
-        float coastWarp = (nA - 0.5) * 2.1 + sin(p.x * 0.08 + p.y * 0.07) * 0.85;
+        float coastWarp = (nA - 0.5) * 2.4 + sin(p.x * 0.08 + p.y * 0.07) * 0.95;
         float warpedShore = shoreDist + coastWarp;
-        float waveSpacing = 8.4;
-        float cycle = fract(warpedShore / waveSpacing + uTime * 0.23);
+        float waveSpacing = 9.6;
+        float cycle = fract(warpedShore / waveSpacing + uTime * 0.22);
 
         // Frothy bubbly edge breakup
         float frothTex = vnoise(p * 1.1 + vec2(uTime * 0.25, -uTime * 0.18)) * 0.60
@@ -398,7 +402,7 @@ const OCEAN_FRAG = /* glsl */ `
         float lacyWake = wakeSpan * smoothstep(0.46, 0.72, frothTex) * 0.58;
 
         // Waves grow slightly frothier as they approach the beach shallows
-        float shoreBoost = mix(1.0, 0.58, smoothstep(6.0, 24.0, shoreDist));
+        float shoreBoost = mix(1.0, 0.52, smoothstep(8.0, 34.0, shoreDist));
         float surfFoam = clamp(max(rollerCore * 0.95, lacyWake), 0.0, 1.0) * surfEnvelope * shoreBoost * surfDistFade * calmFactor;
         vec3 surfColor = mix(uFoamColor, vec3(1.0, 0.99, 0.98), 0.38 * (1.0 - uNightAmount));
         col = mix(col, surfColor, surfFoam * (0.94 - uNightAmount * 0.38));
