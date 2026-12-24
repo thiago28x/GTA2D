@@ -157,5 +157,5 @@ export function createCollectingBag({sendAction=()=>false,onOpen=()=>{},onClose=
   });
   bagButton.addEventListener("click",()=>setOpen(!isOpen));
   window.addEventListener("keydown",event=>{if(event.key.toLowerCase()!=="b"||event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.target?.matches("input,textarea,select,[contenteditable=true]"))return;event.preventDefault();setOpen(!isOpen);});
-  return{syncInventory,setItemQuantity,receive,setOpen,close:()=>setOpen(false),get ranks(){return state.ranks;},get open(){return isOpen;},setButtonVisible(visible){bagButton.hidden=!visible;}};
+  return{syncInventory,setItemQuantity,receive,setOpen,close:()=>setOpen(false),get ranks(){return state.ranks;},get open(){return isOpen;},setButtonVisible(visible){if(bagButton.hidden===visible)bagButton.hidden=!visible;}};
 }
