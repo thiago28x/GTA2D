@@ -177,7 +177,7 @@ export const NPC_STUDIO_PRESETS = [
   { id: "miami_glam", name: "Miami Glam", body: "glam", skin: "#d69a6c", topStyle: "leopardDress", topColor: "#d7a46b", patternColor: "#59362e", bottomStyle: "miniSkirt", bottomColor: "#d7a46b", shoesStyle: "heels", shoesColor: "#f054a5", hair: "longWavy", hairColor: "#f4d582", bigHair: true, makeup: "glam", lipColor: "#f057a6", earrings: true, necklace: true, handbagColor: "#ef57ac" },
   { id: "rave_girl", name: "Rave Girl", body: "glam", skin: "#8d5636", topStyle: "raveSuit", topColor: "#6242d9", patternColor: "#adf24b", bottomStyle: "cuteShorts", bottomColor: "#6242d9", shoesStyle: "platformBoots", shoesColor: "#3c2659", legWarmers: true, hair: "twinBraids", hairColor: "#2dd6d2", bowColor: "#ef51a4", makeup: "glam", lipColor: "#f055a7" },
   { id: "biker_babe", name: "Biker Babe", body: "woman", skin: "#b87a50", topStyle: "leatherVest", topColor: "#302d36", patternColor: "#dcb48a", undershirtColor: "#993b42", bottomStyle: "cuteShorts", bottomColor: "#497092", shoesStyle: "tallBoots", shoesColor: "#2c242a", hair: "long", hairColor: "#412b26", bandanaColor: "#ad383d", makeup: "soft", lipColor: "#933b49" },
-  { id: "pool_party_diva", name: "Pool Party Diva", body: "glam", skin: "#d69a6c", topStyle: "bikiniTop", topColor: "#f46b96", patternColor: "#f5df75", bottomStyle: "sarong", bottomColor: "#65d8c8", shoesStyle: "wedges", shoesColor: "#d9b787", hair: "bun", hairColor: "#3b2630", glasses: "sunglasses", oversizedGlasses: true, earrings: true, makeup: "glam", lipColor: "#e65c84", handbagColor: "#66c7bf" },
+  { id: "pool_party_diva", name: "Pool Party Diva", body: "glam", bustShape: "contoured", skin: "#d69a6c", topStyle: "bikiniTop", topColor: "#f46b96", patternColor: "#f5df75", bottomStyle: "sarong", bottomColor: "#65d8c8", shoesStyle: "wedges", shoesColor: "#d9b787", hair: "bun", hairColor: "#3b2630", glasses: "sunglasses", oversizedGlasses: true, earrings: true, makeup: "glam", lipColor: "#e65c84", handbagColor: "#66c7bf" },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.assign(Object.create(null), Object.fromEntries(
@@ -276,7 +276,7 @@ export function serializeNpcOneLine(config) {
     shoes: c.shoesColor,
     ...(["platformBoots","thighHighBoots","tallBoots","platformSandals","wedges"].includes(c.shoesStyle) ? { shoesStyle: c.shoesStyle } : {}),
     ...(c.stockings === "fishnet" ? { stockings: c.stockings } : {}),
-    ...Object.fromEntries(["choker","bigHair","legWarmers","bandanaColor","oversizedGlasses"].filter(k => c[k]).map(k => [k,c[k]])),
+    ...Object.fromEntries(["choker","bigHair","legWarmers","bandanaColor","oversizedGlasses","bustShape"].filter(k => c[k]).map(k => [k,c[k]])),
     hair: c.hair === "none" ? "none" : `${c.hair}:${c.hairColor}`,
     ...(c.beard !== "none" ? { beard: c.beard } : {}),
     ...(c.hat !== "none" ? { hat: `${c.hat}:${c.hatColor}` } : {}),

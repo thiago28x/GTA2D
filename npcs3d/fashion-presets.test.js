@@ -45,3 +45,32 @@ test("new fashion looks have distinctive rig accessories and stay studio-only", 
     }
   } finally { fixture.restore(); }
 });
+
+test("contoured bikini bodice is opt-in and shaped only beneath the painted cups", () => {
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    const diva=buildNpc("pool_party_diva",{articulated:true});
+    const shaped=diva.group.getObjectByName("ContouredBikiniBodice");
+    assert.ok(shaped);
+    const {width,height,depth}=shaped.geometry.parameters;
+    const pos=shaped.geometry.attributes.position;
+    let peak=0;
+    for(let i=0;i<pos.count;i++){
+      const excess=pos.getZ(i)-depth*.5;
+      if(excess<=1e-5)continue;
+      const row=Math.round((.5-pos.getY(i)/height)*12);
+      assert.ok(row>=4&&row<=6);
+      assert.ok(Math.abs(pos.getX(i))<width*.5);
+      peak=Math.max(peak,excess);
+    }
+    assert.ok(peak>depth*.3);
+    for(const id of ["bikini_coral","bikini_turquesa","fishnet_clubber"]) {
+      const npc=buildNpc(id,{articulated:true});
+      assert.ok(!npc.group.getObjectByName("ContouredBikiniBodice")); npc.dispose();
+    }
+    const preset=NPC_STUDIO_PRESETS.find(p=>p.id==="pool_party_diva");
+    const changed=buildNpc({...preset,topStyle:"shirtless"},{articulated:true});
+    assert.ok(!changed.group.getObjectByName("ContouredBikiniBodice")); changed.dispose();
+    diva.dispose();
+  } finally { fixture.restore(); }
+});
