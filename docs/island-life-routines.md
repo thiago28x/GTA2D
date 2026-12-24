@@ -98,3 +98,53 @@ that by flooding the island with shift characters or dialogue.
 Quest-locked NPCs, authored crowds, map files, inventory, and named
 characters are unchanged. On a tiny, blocked or dark patch, a scene may not
 happen at all. Existing shops and waterfront scenery remain intact.
+
+
+## Traveling through the world
+
+Use `bun scripts/audit-travel-ambient-life.mjs` to replay short sections of
+actual authored streets in isolated game rooms. It uses the real room tick,
+NPC logic, vehicle observer mode and wall visibility check; positions along
+the road are scripted, not a vehicle handling test. Each island has three
+independent route types, tested both ways at midday/after-work and at foot,
+cruising and brisk speed (1.55, 10 and 16.1 m/s). An encounter means a
+performing scene within 24m and visible through the room's collision shells
+for at least 0.8 seconds of sampling, not just an NPC walking to a spot.
+It is a scripted visibility audit, not a count of what every camera sees.
+
+| Map | Foot, before → after | Cruise, before → after | Brisk, before → after |
+|---|---:|---:|---:|
+| Vice Key | 8 → 8 | 1 → 5 | 0 → 1 |
+| Mangrove Bay | 8 → 8 | 2 → 2 | 0 → 0 |
+| Rust Harbor | 10 → 10 | 4 → 3 | 0 → 3 |
+
+The original viewer radius often discovered a venue too late for an NPC to
+finish approaching while the driver passed. The lead is now bounded and
+ahead-only for ordinary urban speeds. It does not increase the two nearby
+planned scenes per observer or the nine-scene room budget. Fast traffic,
+missions, quiet parties and private interiors still don't initiate extra
+scenes. Mangrove's short streets remain deliberately sparse at brisk speed.
+With thirty real room participants (mixed moving/quiet/private roles),
+`--stress` recorded a peak of 9/8/9 simultaneous scenes in Vice/Mangrove/
+Rust, and 10/8/10 unique reserved actors (pairs reserve two), no duplicates.
+The measured whole-tick p95 with routines was .85/.25/1.67 ms on the cloud
+fixture, not a client FPS number or a performance guarantee.
+
+**Good places to walk through for a quick visual check:**
+
+- Vice Key: Seagrape Crescent toward the coast and Sundial Lookout for sand,
+  towels and picnic props, or Aster Coast Road/Myrtle Loop for storefronts.
+- Mangrove Bay: Dock Row's dry dock approaches for bait and net activity,
+  then Cove Ridge Avenue or Bayfront Loop for the quiet picnic and bird
+  moments. The lantern is a late-night chance encounter.
+- Rust Harbor: Grayside Boulevard for waterfront breaks, Electric Avenue
+  for the shops, Freightway and the North Steps area for shift workers
+  and public bench rests.
+
+The audit derives the sampled sections from nearby eligible fixtures; these
+are street/area names, not fixed quest markers or guaranteed spawns. Rotation
+and deletion tests rebuild the actual layout with an edited copy of a bench
+and umbrella. A valid rotated prop gets the new pose and approach; a blocked
+or removed prop cannot leave an old active anchor behind. Worlds already in
+use retain the map revision that they were loaded with until the normal
+room reload.

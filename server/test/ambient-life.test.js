@@ -343,3 +343,44 @@ test("an empty room leaves local routines idle with no path evaluations",()=>{
   expect(resident.pose).toBe("idle");
   expect({x:resident.x,z:resident.z}).toEqual(at);
 });
+
+test("a moderate driver can stage a scene ahead; going past it or speeding does not schedule one behind",()=>{
+  const forward=fakeDirector();
+  const motor={x:0,z:-76,mode:"vehicle",speed:16,vehicle:{heading:0,spec:{category:"road"}}};
+  forward.ticks(.05,2,{observers:[motor]});
+  expect(forward.director.inspect().scenes[0]?.stage).toBe("approach");
+  motor.vehicle.heading=Math.PI;
+  forward.ticks(.05,.2,{observers:[motor]});
+  expect(forward.director.inspect().scenes[0]?.stage).toBe("return");
+  for(const update of [
+    {z:76,vehicle:{heading:0}},{speed:22,vehicle:{heading:0}},
+    {speed:10,vehicle:{heading:0,spec:{category:"watercraft"}}},{ambientQuiet:true,vehicle:{heading:0}},
+  ]){
+    const bypass=fakeDirector();
+    bypass.ticks(.05,5,{observers:[{x:0,z:-76,mode:"vehicle",speed:16,...update}]});
+    expect(bypass.director.inspect().scenes).toHaveLength(0);
+  }
+});
+
+test("a saved rotation or removed fixture produces no stale real-map rest anchor",()=>{
+  for(const [region,kind] of [["vice-key-1","towel"],["rust-harbor-3","bench"]]){
+    const map=mapFor(region);
+    function build(m){
+      const {colliders,buildingAnchors}=buildIslandStaticLayout({map:m});
+      return createAmbientHabitats({map:m,colliders,buildingAnchors,doors:deriveDoors(buildingAnchors)});
+    }
+    const previous=build(map).sites.find(s=>s.kind===kind);
+    expect(previous).toBeTruthy();
+    const key=previous[kind].id;
+    const changed={...map,objects:map.objects.map(o=>o.id===key?{...o,rotY:(o.rotY??0)+Math.PI/2}:o)};
+    const rotated=build(changed).sites.find(s=>s.id===previous.id);
+    // Either the new clear approach fits the new geometry, or it is
+    // skipped. Never retain the prior authored orientation or seat.
+    if(rotated){
+      expect(rotated.heading-previous.heading).toBeCloseTo(Math.PI/2,4);
+      expect(Math.hypot(rotated.x-previous.x,rotated.z-previous.z)).toBeGreaterThan(.15);
+    }
+    const removed={...map,objects:map.objects.map(o=>o.id===key?{...o,deleted:true}:o)};
+    expect(build(removed).sites.some(s=>s.id===previous.id)).toBe(false);
+  }
+},15000);
