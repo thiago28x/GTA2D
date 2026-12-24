@@ -1,3 +1,4 @@
+import { ambientTowelPlacement } from "./ambient-towel.js";
 import { ambientBenchPlacement } from "./ambient-bench.js";
 import { AMBIENT_ISLANDS } from "./ambient-life-activities.js";
 import { sandTest } from "./beach-routes.js";
@@ -15,7 +16,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const objectPoint = o => ({x:o.pos[0],z:o.pos[2]});
 const MAX_SITES = 88;
 const DISTRICT_SIZE = 72;
-const SITE_LIMIT = {beach:16, promenade:10, market:17, cafe:12, social:13, bank:14, gear:10, industrial:19, bench:8};
+const SITE_LIMIT = {beach:16, promenade:10, market:17, cafe:12, social:13, bank:14, gear:10, industrial:19, bench:8, towel:7};
 
 const MARKET = /grocery|sundries|netmarket|surfshop|bait|fishstand|fishermanstrophy|beach.?hut|fish.?hut|storefront|retail|rh-market|rh-pawn|rh-parts/;
 const EATERY = /diner|donut|cafe|coffee|tiki.?bar|fish.?bar|neon.?bar|gator.?gals|juice|taco|rh-diner/;
@@ -61,6 +62,8 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   if(!profile||!terrain?.polygon?.length) return null;
   const objects=(map.objects??[]).filter(o=>!o.deleted && [o.pos?.[0],o.pos?.[2]].every(Number.isFinite));
   const byId=new Map(objects.map(o=>[o.id,o]));
+  const sand=sandTest(terrain.beachStrokes??[]);
+  const towels=new Map();
   const blockers=new SpatialGrid(12), blockData=[];
   function block(point,r=1,spot=null,decorationId=null) {
     blockers.upsert(blockData.length,point.x,point.z);
@@ -75,6 +78,13 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
     if(o.category==="car"||o.category==="prop"||o.category==="foliage"||o.category==="beach"||FEW.test(kind)) {
       if(o.category==="car")block(objectPoint(o),2.65*scale);
       else if(o.category!=="building")block(objectPoint(o),(.68+(kind.includes("umbrell")?.64:0))*scale,null,o.id);
+    }
+    if(profile.towel){
+      const towel=ambientTowelPlacement(o,map);
+      if(towel){
+        towels.set(o.id,towel);
+        for(const p of towel.canopyParts)block(p,p.r);
+      }
     }
     if((o.category==="building"||o.parkingSpots?.length)&&!kind.startsWith("pier:")){
       for(const spot of getEffectiveParkingSpots(o)) {
@@ -135,10 +145,10 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
 
   const sites=[], perKind={}, candidates=[];
-  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null}={}) {
+  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null,towel=null}={}) {
     if(!profile[kind]||!canWalk(x,z,{seat:true}))return false;
     const p={x,z,heading};
-    if(long){
+    if(long&&!towel){
       // Reclining person & towel follow deck/ground, not roads or a steep
       // beach slope. Also reserve head/foot clearances from other props.
       for(const offset of [-.95,.85]){
@@ -149,7 +159,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
     }
     const partner=pair?local(p,1.35,.42):null;
     const kindKey=kind+":"+key;
-    candidates.push({id:kindKey,kind,...p,long,waterHeading,bench,
+    candidates.push({id:kindKey,kind,...p,long,waterHeading,bench,towel,
       pair:partner&&canWalk(partner.x,partner.z,{seat:true})&&clearSegment(p,partner)?partner:null,
       rank:ambientHash(map.regionId+":"+kindKey)});
     return true;
@@ -176,7 +186,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
   for(const o of objects){
     const tag=String(o.assetType??"").toLowerCase(), point=objectPoint(o), heading=o.rotY||0,scale=Math.min(2,Number(o.scale)||1);
-    if(profile.bench&&tag==="house:rh-bench"){
+    if(profile.bench&&(tag==="house:rh-bench"||tag==="picnic")){
       const bench=ambientBenchPlacement(o,map);
       // The final step backs onto this specific bench only. Never ignore
       // another prop, real collision shell, asphalt, paint, or door.
@@ -185,6 +195,18 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
         offer("bench",o.id,bench.front.x,bench.front.z,bench.heading,{bench});
       }
     }
+    const towel=towels.get(o.id);
+    if(towel&&sand(towel.center.x,towel.center.z,true)){
+      const walk={margin:.34,seat:true,ignoreDecoration:o.id};
+      const ground=surfaceHeight(towel.seat.x,towel.seat.z,map);
+      // Test both the backed-in footpath and the length of the reclining
+      // body. Ignore only this set's broad blocker; its three actual prop
+      // parts stay protected (post, cooler and ball).
+      if(clearSegment(towel.front,towel.seat,walk)&&[-.89,.45].every(d=>{
+        const p=local(towel.seat,0,d,towel.heading);
+        return canWalk(p.x,p.z,walk)&&Math.abs(surfaceHeight(p.x,p.z,map)-ground)<.075;
+      }))offer("towel",o.id,towel.front.x,towel.front.z,towel.heading,{long:true,towel});
+    }
     const kind=SEATS.test(tag)?"social":GEAR.test(tag)?"gear":null;
     if(!kind)continue;
     for(const [u,v] of [[1.5,1],[-1.5,1],[1.8,-.4],[-1.8,-.4],[0,2.1],[0,-2.1]]){
@@ -192,7 +214,6 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       if(offer(kind,o.id,q.x,q.z,Math.atan2(point.x-q.x,point.z-q.z),{pair:kind==="social"}))break;
     }
   }
-  const sand=sandTest(terrain.beachStrokes??[]);
   for(const route of beaches){
     let lastDistance=-Infinity;
     for(let i=3;i<route.length-3;i++){

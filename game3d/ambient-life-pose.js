@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { TOWEL_SETTLE_SECONDS } from "../shared/ambient-towel.js";
 import { BENCH_SETTLE_SECONDS } from "../shared/ambient-bench.js";
+import { createDockRoutineProp, updateDockRoutineProp } from "./ambient-dock-props.js";
 import { applyAmbientBenchSeat } from "./ambient-bench-pose.js";
 import { createNpcFishingRod, settleNpcFishingLine } from "./npc-fishing-prop.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
@@ -32,6 +34,7 @@ function item(built,id,addSceneryProp,role) {
   const right=built.parts.rightHandMount,left=built.parts.leftHandMount;
   switch(id){
     case "sunbathe":
+      if(role==="towel")return null; // The world already has the cloth mesh.
       box(root,[0,-.048,.04],[1.02,.016,2.69],"#e7cab0");
       for(const z of [-1.09,-.92,.96,1.13])box(root,[0,-.036,z],[1.02,.008,.078],"#db6557");
       built.group.add(root);return root;
@@ -70,11 +73,8 @@ function item(built,id,addSceneryProp,role) {
       box(root,[0,.055,.04],[.13,.029,.035],"#333c38");
       right.add(root);return root;
     case "baitcheck":
-    case "netmend": {
-      const bound=new THREE.Mesh(new THREE.TorusGeometry(.074,.025,4,9),new THREE.MeshStandardMaterial({color:(id==="baitcheck"?"#bd8f56":"#afbc97"),roughness:.93}));
-      bound.position.set(0,0,.04);root.add(bound);
-      left.add(root);return root;
-    }
+    case "netmend":
+      return createDockRoutineProp(id,built);
     case "inspect":
     case "nightshift":
       box(root,[0,.025,.037],[.067,.07,.174],"#5b6155");
@@ -123,19 +123,20 @@ export function clearAmbientLifePose(entry) {
   entry.ambient=null;
 }
 
-export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod,benchY) {
+export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod,fixtureY) {
   const activity=AMBIENT_ACTIVITY_BY_POSE[npc.pose];
   if(!activity){clearAmbientLifePose(entry);return false;}
   const {id}=activity,built=entry.built;
   const role=npc.pose.split(".")[1];
-  if(entry.ambient?.id!==id){
+  const actualTowel=role==="towel";
+  if(entry.ambient?.id!==id||entry.ambient.actualTowel!==actualTowel){
     clearAmbientLifePose(entry);
-    entry.ambient={id,prop:item(built,id,addSceneryProp,role)};
+    entry.ambient={id,actualTowel,prop:item(built,id,addSceneryProp,role)};
   }
   const age=Number.isFinite(npc.animPhase)?npc.animPhase:0;
   if(age>=0)entry.ambient.lastPhase=age;
   const t=age<0?(entry.ambient.lastPhase??.6):age;
-  const amount=eased(Math.abs(age)/(role==="seated"?BENCH_SETTLE_SECONDS:id==="sunbathe"?.78:.48));
+  const amount=eased(Math.abs(age)/(role==="seated"?BENCH_SETTLE_SECONDS:id==="sunbathe"?TOWEL_SETTLE_SECONDS:.48));
   const {bodyPivot:h,headPivot:head,leftArmPivot:l,rightArmPivot:r,leftLegPivot:ll,rightLegPivot:rl,hipY}=built.parts;
   const prop=entry.ambient.prop;
   if(prop)prop.visible=amount>.17;
@@ -147,7 +148,7 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
     return true;
   }
   built.setPose(id==="fish"?"fish":"idle",t);
-  const seated=role==="seated"&&applyAmbientBenchSeat(built,benchY,amount);
+  const seated=role==="seated"&&applyAmbientBenchSeat(built,fixtureY,amount);
   const sway=Math.sin(t*2.2), other=Math.sin(t*1.17);
   const arm=(a,x,y=0,z=0)=>a.rotation.set(x*amount,y*amount,z*amount);
   switch(id){
@@ -158,6 +159,13 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
       h.rotation.x=angle;
       const restHip=(built.config.body==="woman"||built.config.body==="glam")?.329:.28;
       h.position.y=Math.max(restHip+.007*sway,hipY*Math.cos(angle)+.038*amount);
+      if(actualTowel&&Number.isFinite(fixtureY)){
+        const scale=built.group.scale.y;
+        const actualSurface=(fixtureY-built.group.position.y)/scale;
+        // Own towels top out at local y=-.032. Match that same contact
+        // relationship on the authored cloth, including its true scale.
+        h.position.y+=amount*Math.max(-.04,Math.min(.24,actualSurface+.032));
+      }
       h.rotation.z=.018*other*amount;
       head.rotation.set(.084*amount,.09*other*amount,0);
       arm(l,-.12,0,.31);arm(r,.10,0,-.28);
@@ -243,17 +251,26 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
       arm(r,-1.17-.89*up,.03,-.11);arm(l,-1.19-.88*up,-.18,.15);
       head.rotation.set((-.12+.1*sway)*amount,.32*other*amount,.03*amount);break;
     }
-    case "baitcheck":
+    case "baitcheck":{
+      const lid=pulse(t,6.7,.55,4.66), sniff=pulse(t,6.7,2.27,3.74), nope=pulse(t,6.7,3.42,5.02);
+      arm(l,-.71-.48*lid,-.1,-.10);arm(r,-.36-.76*lid,.21,.10+.28*nope);
+      head.rotation.set((.44*sniff-.40*nope)*amount,.35*nope*amount,.08*other*amount);
+      h.rotation.x=(.18*sniff-.13*nope)*amount;
+      updateDockRoutineProp(id,prop,built,lid*amount);
+      break;
+    }
     case "netmend":{
-      const pull=pulse(t,4.2,.5,3.65);
-      arm(l,-1.03-.19*pull,-.16,.12);
-      arm(r,-.96-.31*pull,.35+.30*sway,-.09);
-      h.rotation.x=.12*pull*amount; head.rotation.x=(.25+.12*pull)*amount;break;
+      const tug=pulse(t,5.6,1,4.20), finish=pulse(t,5.6,4.02,5.36);
+      arm(l,-.86-.15*finish,-.08,-.15);arm(r,-.96-.43*tug,.28,.17-.54*tug);
+      head.rotation.set((.27+.11*finish)*amount,.17*other*amount,.07*finish*amount);
+      h.rotation.z=-.06*tug*amount;
+      updateDockRoutineProp(id,prop,built,tug*amount);
+      break;
     }
     case "clipboard":{
       const note=pulse(t,4.2,.7,3.4);
-      arm(l,-1.16,-.22,.16);
-      arm(r,-.46-.88*note,.43*note,-.15);
+      arm(l,-1.15,-.13,-.28);
+      arm(r,-.54-.74*note,.16,.24+.25*note);
       head.rotation.set((.37-.17*other)*amount,.22*other*amount,.05*amount);break;
     }
     case "doze":{

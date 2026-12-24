@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PICNIC_BENCH_SEAT } from "../shared/ambient-furniture-data.js";
 import { createWorldBox, createLeanToRoof } from "./geometry.js";
 import { createPixelMaterial, createWoodPlankTexture } from "./textures.js";
 import { createSignPanel } from "./world-sign.js";
@@ -463,9 +464,10 @@ export function createPicnicTable({ woodColor = "#8c5733", darkColor = "#5e3820"
   group.add(top);
 
   // Two benches
-  for (const bz of [-0.54, 0.54]) {
-    const bench = createWorldBox(1.35, 0.08, 0.24, topMat);
-    bench.position.set(0, 0.36, bz);
+  const slat=PICNIC_BENCH_SEAT;
+  for (const bz of [-slat.side, slat.side]) {
+    const bench = createWorldBox(slat.width, slat.thickness, slat.depth, topMat);
+    bench.position.set(0, slat.centerY, bz);
     group.add(bench);
   }
 

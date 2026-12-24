@@ -12,8 +12,14 @@ test("public shoppers inspect samples without moving their real talk/collision p
       const cast=interiorCast(type), parent=new THREE.Group();
       const before=JSON.stringify(cast), colliders=residentColliders(cast);
       const rendered=new InteriorPeople(parent,cast,type);
-      const e=rendered.actors.find(a=>a.actor.routine==="browse");
+      const shoppers=rendered.actors.filter(a=>a.actor.routine==="browse");
+      const e=shoppers[0];
       expect(e).toBeTruthy();
+      if(type==="grocery"){
+        expect(shoppers.map(a=>a.browseProfile.id)).toEqual(["bakery","label"]);
+        expect(shoppers.map(a=>a.browseSample.name)).toEqual([
+          "Non-interactive shopper sample: bakery","Non-interactive shopper sample: label"]);
+      }
       let sampleFrames=0;
       const viewer={x:e.actor.x+.4,z:e.actor.z};
       expect(interactionAt(type,cast,viewer)?.actor).toBe(e.actor);

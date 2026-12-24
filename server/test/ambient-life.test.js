@@ -71,6 +71,11 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
         expect(onCustomLand(s.bench.seat.x,s.bench.seat.z,.45,map.terrain)).toBe(true);
         expect(Math.abs(s.bench.height)).toBeLessThan(100);
       }
+      if(s.towel){
+        expect(s.kind).toBe("towel");
+        expect(onCustomLand(s.towel.seat.x,s.towel.seat.z,.45,map.terrain)).toBe(true);
+        expect(paved(s.towel.seat.x,s.towel.seat.z,.19)).toBe(false);
+      }
       if(Number.isFinite(s.waterHeading)){
         for(const d of [1.75,2.70])expect(onCustomLand(s.x+d*Math.sin(s.waterHeading),s.z+d*Math.cos(s.waterHeading),0,map.terrain)).toBe(false);
       }
@@ -271,4 +276,70 @@ test("a diner-bench resident backs onto the seat then uses the same guarded fron
   bench.ticks(.05,5,{worldTime,observers:[{x:0,z:6,ambientQuiet:true}]});
   expect(bench.director.inspect().scenes).toHaveLength(0);
   expect(Math.hypot(npc.x+2,npc.z)).toBeLessThan(.10);
+});
+
+test("only a fitting swim outfit uses a small existing towel, and the resting actor returns",()=>{
+  const t={id:"authored-umbrella",kind:"towel",x:0,z:0,heading:0,long:true,
+    towel:{scale:.80,height:.04,seat:{x:0,z:-1.22}}};
+  const beach=fakeDirector({kind:"towel",sites:[t],activities:["sunbathe"],people:[
+    makeNpc("surfer",-3,0,"swimmer_max"),makeNpc("bikini",3,0,"bikini_coral"),
+  ]});
+  beach.ticks(.05,6);
+  expect(beach.npcs[0].pose).toBe("walk");
+  expect(beach.npcs[1].pose).toBe("life:sunbathe.towel");
+  expect(beach.npcs[1].z).toBeCloseTo(-1.22,2);
+  beach.ticks(.05,6,{worldTime:.92});
+  expect(beach.director.inspect().scenes).toHaveLength(0);
+  expect(Math.hypot(beach.npcs[1].x-3,beach.npcs[1].z)).toBeLessThan(.10);
+});
+
+test("overlapping missions, parties and interior spectators cannot create extra or stale claims",()=>{
+  const plan=Array.from({length:16},(_,i)=>({id:"p"+i,kind:"market",x:(i%4)*28,z:Math.floor(i/4)*28,heading:0}));
+  const people=plan.map((p,i)=>makeNpc("town"+i,p.x-2,p.z));
+  const originalIds=people.map(n=>n.id);
+  const {director,npcs,ticks}=fakeDirector({sites:plan,people});
+  const observers=plan.flatMap(({x,z},i)=>[
+    {id:"viewer"+i,x:x+.15,z:z+5,mode:"foot"},
+    {id:"quiet"+i,x:x+3,z:z+8,mode:"foot",ambientQuiet:i%2===0,companionQuiet:i%2===1},
+    {id:"indoor"+i,x,z,interior:true,mode:"foot"},
+  ]);
+  ticks(.05,11,{observers});
+  const start=director.inspect().scenes;
+  expect(start.length).toBeGreaterThan(2);
+  expect(start.length).toBeLessThanOrEqual(9);
+  expect(new Set(start.flatMap(s=>s.actors)).size).toBe(start.flatMap(s=>s.actors).length);
+  expect(new Set(start.map(s=>s.site)).size).toBe(start.length);
+  // Hand two scenes over to other gameplay, block another scene and
+  // leave the rest with only quiet/indoor observers.
+  const a=npcs.find(n=>n.id===start[0].actors[0]), b=npcs.find(n=>n.id===start[1].actors[0]);
+  const c=plan.find(p=>p.id===start[2].site);
+  a.reaction={type:"panic"};b.companionClaim="active-party";
+  ticks(.05,2,{observers:observers.filter(o=>!o.id.startsWith("viewer")),
+    traffic:[{x:c.x,z:c.z,speed:0,halfW:1.5,halfD:3,heading:0}]});
+  expect(npcs.every(n=>!n.pose.startsWith("life:"))).toBe(true);
+  expect(b.companionClaim).toBe("active-party");
+  ticks(.05,21,{observers:[]});
+  expect(director.inspect().scenes).toHaveLength(0);
+  expect(npcs.map(n=>n.id)).toEqual(originalIds);
+});
+
+test("an empty room leaves local routines idle with no path evaluations",()=>{
+  const npcs=Array.from({length:6},(_,i)=>makeNpc("neighbor"+i,30+i,6)), site={id:"local",kind:"cafe",x:0,z:0,heading:0};
+  const spatial=new SpatialGrid(16);spatial.upsert(0,site.x,site.z);
+  let routeCalls=0;
+  const life=createAmbientLife({sites:[site],profile:{cafe:["snack"]},spatial,routeBetween:(p,q)=>{
+    routeCalls++;return Math.hypot(p.x-q.x,p.z-q.z)<=14?[q]:null;
+  }},npcs,{regionId:"vice-key-1"});
+  const active=life.inspect().residents[0];
+  expect(active).toBeTruthy();
+  const resident=npcs.find(n=>n.id===active.id), at={x:resident.x,z:resident.z};
+  routeCalls=0;
+  const lookup=id=>npcs.find(n=>n.id===id);
+  for(let i=0;i<400;i++){
+    life.tick(.05,{npcs,lookup,observers:[],worldTime:.49});
+    life.step(resident,.05,[]);
+  }
+  expect(routeCalls).toBe(0);
+  expect(resident.pose).toBe("idle");
+  expect({x:resident.x,z:resident.z}).toEqual(at);
 });

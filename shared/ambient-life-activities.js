@@ -31,8 +31,8 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
 export const AMBIENT_ACTIVITY_BY_POSE = Object.freeze(Object.assign(
   Object.create(null),
   Object.fromEntries(Object.values(AMBIENT_ACTIVITIES).map(activity => [activity.pose, activity])),
-  {"life:shop.exit":AMBIENT_ACTIVITIES.shop,
-    "life:doze.seated":AMBIENT_ACTIVITIES.doze,"life:breaktime.seated":AMBIENT_ACTIVITIES.breaktime,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
+  {"life:shop.exit":AMBIENT_ACTIVITIES.shop,"life:sunbathe.towel":AMBIENT_ACTIVITIES.sunbathe,
+    "life:doze.seated":AMBIENT_ACTIVITIES.doze,"life:breaktime.seated":AMBIENT_ACTIVITIES.breaktime,"life:snack.seated":AMBIENT_ACTIVITIES.snack,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
     "life:coinflip.watch":AMBIENT_ACTIVITIES.coinflip},
 ));
 
@@ -49,9 +49,11 @@ export function ambientPairPose(activity, actorIndex, elapsed){
 export const AMBIENT_ISLANDS = Object.freeze({
   "vice-key-1": {
     beach: ["sunbathe", "stretch", "seasnap"],
+    towel: ["sunbathe"],
     promenade: ["stretch", "seasnap", "lookwater"],
     market: ["shop", "snack"],
     cafe: ["snack", "gossip"],
+    bench: ["snack"],
     social: ["gossip", "danceoff", "coinflip"],
     bank: ["fish", "lookwater"],
     gear: ["baitcheck", "netmend"],
@@ -61,6 +63,7 @@ export const AMBIENT_ISLANDS = Object.freeze({
     promenade: ["birdwatch", "lookwater"],
     market: ["baitcheck", "shop"],
     cafe: ["snack", "gossip"],
+    bench: ["snack"],
     social: ["gossip", "birdwatch", "coinflip"],
     bank: ["fish", "birdwatch", "lantern"],
     gear: ["netmend", "baitcheck", "lantern"],

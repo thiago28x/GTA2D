@@ -1,4 +1,4 @@
-import { HARBOR_BENCH_SEAT } from "../../shared/ambient-bench.js";
+import { HARBOR_BENCH_SEAT } from "../../shared/ambient-furniture-data.js";
 import { buildTinwaterTrailer } from "./mobileHome.js";
 import { harborMascot } from "../harbor-mascots.js";
 import * as THREE from "three";

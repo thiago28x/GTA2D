@@ -30,17 +30,20 @@ missions, interiors, when driving, in a companion party or when pursued.
   wire tuple fields. At room boot a few generic walkers can be assigned to
   local foot loops around otherwise disconnected working waterfront/yard sites.
 - `game3d/ambient-life-pose.js`: reusable existing rig pivots; temporary cup,
-  clipboard, shopping bag, binoculars, towel and fishing rod props are visual
+  clipboard, shopping bag, binoculars, towel, bait tin, hand-tracked net
+  strand and fishing rod props are visual
   only and disposed with the activity. The same snapshot-fed renderer is used
   by solo and online play.
-- `shared/ambient-bench.js` and `game3d/ambient-bench-pose.js`: Rust benches
-  use the same slat height as the actual rendered asset. Approach from the
+- `shared/ambient-bench.js` and `game3d/ambient-bench-pose.js`: Rust benches and the existing picnic
+  tables use the same slat height as the actual rendered asset. Approach from the
   open side, reserve one seat, back onto it with networked XZ, then stand
   before returning. The articulated knee pose adapts to the bench height.
   A moved, deleted, blocked or nonstandard-height bench remains decoration
   rather than forcing NPCs into a bad seat. Other actors keep their usual rig.
 - `game3d/ambient-interior-browse.js`: existing grocery/surf patrons inspect
-  small cosmetic samples and return to idle. Their authored locations,
+  small cosmetic samples and return to idle. One compares bakery stock,
+  another checks a carton label, and the surf shopper compares boards and
+  turns a box of wax. Their authored locations,
   collisions, dialogue and inventory are unchanged. The preview in
   `npcs3d/index.html` → Emote viewer → World routines uses these same meshes
   and clips. It cannot start live routines or affect any save.
@@ -61,9 +64,12 @@ existing stage props and grocery interior, not production. It led to fixes
 for a floating fishing bobber, towels intersecting loungers, night lens
 readability, and a coin arc that was hidden at the game's camera angle.
 The existing NPC Studio preview was also checked with Spanish selected.
-A separate local contact sheet checked actual seated Rust meshes and the
-coffee/rest poses at multiple viewpoints. Real-map tests cover bench access,
-posture, exclusivity through an interruption and release.
+Separate local contact sheets checked actual seated Rust benches, two sizes
+of authored beach towel, picnic seating and distinct dock/indoor poses. Tests
+cover the clear approaches, posture, exclusivity, interruptions and release.
+The real room broadcast does not deliver any outdoor snapshot to a private
+home or date interior. The renderer also disposes props from its last
+outdoor snapshot while hidden instead of animating them in the background.
 
 ## Reproducible coverage and CPU spot checks
 
@@ -77,16 +83,16 @@ data or simulated traffic involved.
 
 | Map | Day observed by seed | Late observed by seed | Deep night by seed | NPC simulation p50, off → on | p95, off → on |
 |---|---:|---:|---:|---:|---:|
-| Vice Key | 15 / 15 / 14 | 7 / 2 / 5 | 0 / 0 / 1 | .100 → .105 ms | .130 → .161 ms |
-| Mangrove Bay | 15 / 18 / 16 | 2 / 3 / 3 | 2 / 2 / 3 | .016 → .017 ms | .018 → .036 ms |
-| Rust Harbor | 16 / 10 / 11 | 4 / 2 / 1 | 4 / 2 / 1 | see current audit | see current audit |
+| Vice Key | 15 / 16 / 18 | 6 / 3 / 4 | 0 / 0 / 1 | .100 → .107 ms | .134 → .175 ms |
+| Mangrove Bay | 17 / 18 / 19 | 4 / 5 / 3 | 2 / 2 / 2 | .017 → .018 ms | .019 → .038 ms |
+| Rust Harbor | 16 / 10 / 11 | 4 / 2 / 1 | 4 / 2 / 1 | .177 → .201 ms | .224 → .320 ms |
 
 Example CPU timing is the median across runs of each run's percentile, with
 the canonical collider indices enabled and only the ambient layer toggled.
 It is not whole-room/network timing, a client FPS claim or a guarantee on
-specific hardware. Mangrove produced 20 distinct fishing observations in
-the dawn/day/after-work survey and seven lantern observations across the
-three late runs. Vice is intentionally quiet past midnight; don't solve
+specific hardware. That survey saw 22 Mangrove fishing episodes across
+dawn/day/after-work, six Mangrove lantern checks in the late trials, and
+five uses of existing Vice umbrella towels across midday and after-work. Vice is intentionally quiet past midnight; don't solve
 that by flooding the island with shift characters or dialogue.
 
 Quest-locked NPCs, authored crowds, map files, inventory, and named
