@@ -20,6 +20,7 @@ class MediaFixture {
 const track = name => ({ id: name, title: name, src: `about:blank#${name}` });
 const tracks = { morning: [track("morning")], day: [track("day")], night: [track("night")],
   beach: [track("Island Breezes"), track("Seaside Drift")],
+  safehouse: track("Safehouse Lounge"),
   rustyAnchor: track("rusty"), saltyParrot: track("salty") };
 
 function setup(overrides = {}) {
@@ -223,4 +224,28 @@ test("water vehicle predicate requires a water-capable vehicle afloat on the sur
     altitude: 10.5, flightPhase: "cruise" })).toBe(false);
   expect(isWaterVehicleAfloat({ spec: { id: "seaplane", flight: "water" }, x: 0, z: 500,
     altitude: 0, flightPhase: "water" })).toBe(true);
+});
+
+test("entering a home interior fades in the Safehouse Lounge track from silence", async () => {
+  const f = setup();
+  f.music.unlock(0.55);
+  const [a, b] = f.decks;
+  a.calls[0].allow();
+  await Promise.resolve();
+  expect(f.caption.value).toBe("day");
+
+  f.music.update(0.55, "biscayne_l_wing", 0, false);
+  expect(f.caption.value).toBe("Safehouse Lounge");
+  expect(b.calls).toHaveLength(1);
+  b.calls[0].allow();
+  await Promise.resolve();
+  // The fade-in starts from volume 0.
+  expect(b.volume).toBe(0);
+  f.time(1500);
+  f.music.update(0.55, "biscayne_l_wing", 1500, false);
+  expect(b.volume).toBeCloseTo(0.175);
+  f.time(3000);
+  f.music.update(0.55, "biscayne_l_wing", 3000, false);
+  expect(b.volume).toBe(0.35);
+  expect(a.paused).toBe(true);
 });

@@ -1,7 +1,13 @@
 import { isOnLandOrBridge } from "../shared/island-math.js";
+import { isHomeInterior } from "../shared/interiors.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 
 const MUSIC_TRACKS = {
+  safehouse: {
+    id: "safehouse-lounge",
+    title: "Safehouse Lounge",
+    src: new URL("../assets/music/safehouse/Safehouse-Lounge.m4a", import.meta.url).href,
+  },
   beach: [
     {
       id: "beach-island-breezes",
@@ -107,7 +113,10 @@ export function createMusicController({
 
   function select(time, interiorType, onWater = false) {
     let track, nextStation;
-    if (interiorType === "neonBar") {
+    if (tracks.safehouse && isHomeInterior(interiorType)) {
+      track = tracks.safehouse;
+      nextStation = "home";
+    } else if (interiorType === "neonBar") {
       track = tracks.rustyAnchor;
       nextStation = "neonBar";
     } else if (interiorType === "tikiBar") {
@@ -222,14 +231,20 @@ export function createMusicController({
     const outgoing = same ? null : active?.player;
     const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
     const exclusive = tracks.rustyAnchor.id;
+    const isSafehouse = tracks.safehouse && track.id === tracks.safehouse.id;
     const crossfade = Boolean(outgoing && !outgoing.paused && (isBeach(active?.track.id) || isBeach(track.id)
-      || (active?.track.id !== exclusive && track.id !== exclusive)));
+      || (active?.track.id !== exclusive && track.id !== exclusive) || isSafehouse));
     if (!same) {
       player.pause();
       player.src = track.src;
     }
     if (outgoing && !crossfade) { outgoing.pause(); outgoing.volume = 0; }
     player.volume = crossfade ? 0 : volume;
+    // When entering a safehouse, always fade in from 0 volume.
+    if (isSafehouse) {
+      player.volume = 0;
+      fade = { from: player, to: player, startedAt: now(), fromVolume: 0 };
+    }
     const attempt = { player, track, outgoing, crossfade, requestedAt: now() };
     pending = attempt;
     try {

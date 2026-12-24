@@ -23,6 +23,7 @@ import { fetchRegionMap } from "../shared/island-map-schema.js";
 import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
+import { createGarageDoorController } from "./garage-doors.js";
 import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
@@ -70,6 +71,7 @@ import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { listProperties } from "../shared/property-catalog.js";
+import { resolveDestinationParkingSpot } from "../shared/building-parking.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
@@ -247,6 +249,9 @@ let measureMovement = false;
 let correctionCount = 0;
 let peakCorrection = 0;
 const settingsOverlay = document.getElementById("settingsOverlay");
+const settingsModal = settingsOverlay.querySelector(".settings-modal");
+const settingsSubnav = document.getElementById("settingsSubnav");
+const settingsBackBtn = document.getElementById("settingsBackBtn");
 const settingsTabs = [...document.querySelectorAll(".settings-tab")];
 const settingsPanels = [...document.querySelectorAll(".settings-panel")];
 const peopleList = document.getElementById("peopleList");
@@ -513,6 +518,7 @@ window.addEventListener("pagehide", event => {
 renderer.scene.add(world.group);
 performance.mark("tv:city-ready");
 const animateFerrisWheels = createFerrisAnimation(world.group);
+const garageDoors = createGarageDoorController(world.group);
 drawDistance.addMany(world.cullables);
 const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
 
@@ -836,8 +842,22 @@ let missionState = null;
 function missionBlocksSocialMessages(state = missionState) {
   return state?.run?.status === "active" || state?.run?.status === "reward_pending";
 }
+const resolveObjectiveParkingBox = (objective) => resolveDestinationParkingSpot(objective, {
+  map: regionMap,
+  properties: regionProperties,
+  garages: authoredGarages,
+  dealerships: authoredDealerships,
+  customs: authoredCustoms,
+  garageLocation,
+  sampledRoads: minimapRoads,
+  fallbackToRoadStall: true,
+});
 const missionMarker = new MissionMarker(renderer.scene,
-  inDocksidePlaytest ? (x, z) => surfaceHeight(x, z, regionMap) : null);
+  (x, z) => surfaceHeight(x, z, regionMap),
+  { resolveParkingBox: resolveObjectiveParkingBox });
+const waypointMarker = new MissionMarker(renderer.scene,
+  (x, z) => surfaceHeight(x, z, regionMap),
+  { showChevron: false });
 const raceMarker = new MissionMarker(renderer.scene, null);
 const companionMarker = new MissionMarker(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap));
 const companionSpotRing = new THREE.Mesh(new THREE.RingGeometry(.53,.60,26),
@@ -934,6 +954,7 @@ function setOutdoorVisible(visible) {
   pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
     && !["talk", "take_car"].includes(missionState.run.objective.kind);
+  waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox);
   if (nightLights?.group) nightLights.group.visible = visible;
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
@@ -1169,6 +1190,9 @@ function syncInteriorCompanionActor({actor,removedActor,visitId}){
     people.removeCompanion(removedActor);
   }
 }
+const REJECT_SPEECH_COOLDOWN_MS = 20_000;
+let nextRejectLineAt = 0;
+
 const companionUi = createCompanionUi({
   send: (sub,npcId,extras)=>{
     if(extras?.visitId)net.flushInteriorInput();
@@ -1256,9 +1280,12 @@ const companionUi = createCompanionUi({
   },
   onActor:syncInteriorCompanionActor,
   onCash(money){profileMoney=money;updateProfilePanel();},
-  onCarRefusal(npcId,problem){
+  onCarRefusal(npcId,problem,{explicit=false}={}){
     if (missionBlocksSocialMessages() || interiorState || pendingInteriorDoor ||
       !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
+    // Keep slow-down hints and explicit player-triggered refusals responsive,
+    // but skip passive drive-by text clutter for rejected vehicles (NPCs show disgusted emojis).
+    if (problem !== "pull_over" && !explicit) return;
     worldSpeech.npc({npcId,kind:"reject",reason:problem?.replace(/^reject_/, ""),text:companionText(problem)},
       NIGHT_WORKER_LINE_RADIUS,{overheadOnly:true});
   },
@@ -1295,7 +1322,7 @@ function receiveCompanionLocate(msg){
   const contact=npcUi.contacts.find(c=>c.id===msg.contactId && c.companion);
   const reason=missionBlocksSocialMessages()?"mission":msg.reason;
   if(reason==="sighting" && contact && Number.isFinite(msg.point?.x) && Number.isFinite(msg.point?.z)){
-    mapWaypoint={x:msg.point.x,z:msg.point.z,name:contact.name};
+    setMapWaypoint({x:msg.point.x,z:msg.point.z,name:contact.name},{snapToParking:false});
     npcUi.showLocateFeedback(contact.id);
     setSettingsOpen(false);
     showPickupToast(t(COMPANION_LOCATE_COPY.sighting)+" · "+contact.name);
@@ -1324,7 +1351,7 @@ function homePurchased({money,heat,deed}) {
 }
 function homeWaypoint(p) {
   if(p.regionId!==activeRegionId)return;
-  mapWaypoint={x:p.x,z:p.z,name:p.name};
+  setMapWaypoint({ x: p.x, z: p.z, name: p.name, propertyId: p.id, garageId: p.garageId, isCarTarget: true });
   docksidePhone.close();
 }
 const docksidePhone = createDocksidePhone({
@@ -1406,7 +1433,12 @@ function syncNamedNpcs(now, dt = 0) {
   for (const body of bodies) body.animPhase = now / 1000;
   const scenery = (interiorState || wakeIntro?.playing || travisCinematics?.hidesTravis)
     ? [] : waterfrontActivity(player.x, player.z, now);
-  npcRenderer.sync([...npcManager.npcs, ...policeView.people, ...bodies, ...scenery], worldVehicles.list);
+  npcRenderer.sync(
+    [...npcManager.npcs, ...policeView.people, ...bodies, ...scenery],
+    worldVehicles.list,
+    undefined,
+    player.isInVehicle ? player.vehicle : null,
+  );
   syncNamedNpcNameTags(namedNpcTags, bodies, npcRenderer.entries);
 }
 function nearestNamedNpc(maxDist = 4) {
@@ -1824,6 +1856,11 @@ const net = new NetClient({
     }
     if (msg.event === NIGHT_WORKER_LINE_EVENT) {
       if (!missionBlocksSocialMessages() && !companionUi.hasParty && !interiorState && !pendingInteriorDoor) {
+        if (msg.kind === "reject") {
+          const nowMs = performance.now();
+          if (nowMs < nextRejectLineAt) return;
+          nextRejectLineAt = nowMs + REJECT_SPEECH_COOLDOWN_MS;
+        }
         worldSpeech.npc(msg,NIGHT_WORKER_LINE_RADIUS,{overheadOnly:msg.kind==="reject"});
       }
       return;
@@ -2432,16 +2469,22 @@ if (mobilePaintButton) {
   });
 }
 
+function isLandscapeTouchRail() {
+  return isTouchDevice && window.matchMedia("(orientation: landscape) and (pointer: coarse)").matches;
+}
+
+function setSettingsView(view) {
+  if (settingsModal) settingsModal.dataset.view = view;
+  if (settingsSubnav) settingsSubnav.hidden = view !== "panel";
+}
+
 function setSettingsOpen(open) {
   settingsOverlay.hidden = !open;
   sfxTone({ type: "triangle", f0: open ? 520 : 760, f1: open ? 780 : 520, dur: 0.07, vol: 0.03 });
   if (open) {
+    setSettingsView("menu");
     updatePeoplePanel();
-    const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true");
-    if (activeTab?.getAttribute("aria-controls") === "profilePanel") {
-      void refreshHeatBalance();
-      void collectorGarageUI?.refresh();
-    }
+    const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true") || settingsTabs[0];
     if (isTouchDevice) clearTouchMovement();
     input.up = input.down = input.left = input.right = input.brake = input.sprint = false;
     if (input.horn) {
@@ -2454,6 +2497,24 @@ function setSettingsOpen(open) {
     canvas.focus({ preventScroll: true });
   }
 }
+
+function closeOrBackSettings() {
+  if (settingsModal?.dataset.view === "panel" && !isLandscapeTouchRail()) {
+    sfxUiClick("back");
+    setSettingsView("menu");
+    const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true") || settingsTabs[0];
+    activeTab?.focus();
+    return;
+  }
+  setSettingsOpen(false);
+}
+
+settingsBackBtn?.addEventListener("click", () => {
+  sfxUiClick("back");
+  setSettingsView("menu");
+  const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true") || settingsTabs[0];
+  activeTab?.focus();
+});
 
 document.getElementById("closeSettings").addEventListener("click", () => setSettingsOpen(false));
 document.getElementById("dismissSettings").addEventListener("click", () => setSettingsOpen(false));
@@ -2470,6 +2531,9 @@ function activateSettingsTab(tab, focus = false) {
   for (const panel of settingsPanels) {
     panel.hidden = panel.id !== tab.getAttribute("aria-controls");
   }
+  setSettingsView("panel");
+  const content = settingsOverlay.querySelector(".settings-content");
+  if (content) content.scrollTop = 0;
   updatePeoplePanel();
   if (tab.getAttribute("aria-controls") === "friendsPanel") {
     friendsPanel.refresh();
@@ -2482,7 +2546,10 @@ function activateSettingsTab(tab, focus = false) {
   if (tab.getAttribute("aria-controls") === "leaderboardPanel") {
     loadLeaderboard(authUser?.username);
   }
-  if (focus) tab.focus();
+  if (focus) {
+    if (isLandscapeTouchRail()) tab.focus();
+    else settingsBackBtn?.focus();
+  }
 }
 
 const missionsTab = document.getElementById("missionsTab");
@@ -2493,24 +2560,31 @@ function openCurrentMission() {
   if (wakeIntro?.playing || npcUi.storyOpen || missionState?.travisScene || paintGarage?.active) return;
   setSettingsOpen(true);
   activateSettingsTab(missionsTab, true);
-  settingsOverlay.querySelector(".settings-content").scrollTop = 0;
 }
 
 document.getElementById("missionShortcut").addEventListener("click", openCurrentMission);
 
 for (const tab of settingsTabs) {
-  tab.addEventListener("click", () => activateSettingsTab(tab));
+  tab.addEventListener("click", () => activateSettingsTab(tab, true));
   tab.addEventListener("keydown", (event) => {
     const currentIndex = settingsTabs.indexOf(tab);
     let nextIndex = currentIndex;
-    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % settingsTabs.length;
-    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + settingsTabs.length) % settingsTabs.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") nextIndex = (currentIndex + 1) % settingsTabs.length;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + settingsTabs.length) % settingsTabs.length;
     else if (event.key === "Home") nextIndex = 0;
     else if (event.key === "End") nextIndex = settingsTabs.length - 1;
     else return;
     event.preventDefault();
     sfxUiClick("tab");
-    activateSettingsTab(settingsTabs[nextIndex], true);
+    const nextTab = settingsTabs[nextIndex];
+    if (isLandscapeTouchRail()) {
+      activateSettingsTab(nextTab, true);
+    } else {
+      for (const item of settingsTabs) {
+        item.tabIndex = item === nextTab ? 0 : -1;
+      }
+      nextTab.focus();
+    }
   });
 }
 
@@ -3690,7 +3764,7 @@ window.addEventListener("pointerdown", () => {
 window.addEventListener("keydown", event => {
   if (!document.hidden) windowBlurred = false;
   ensureAudio();
-  if (!event.repeat) music.unlock(dayNight.worldTime, interiorState?.type);
+  if (!event.repeat) music.unlock(dayNight.worldTime, interiorState?.type, isNavigatingWater());
   resumeAudioForActiveTab();
 });
 
@@ -4660,7 +4734,7 @@ const menuLayers = [
   { open: () => garageUI.isOpen(), close: garageUI.close, confirm: garageUI.confirmMenu },
   { open: () => islandMap.open, close: () => islandMap.setOpen(false), sound: false },
   { open: () => paintGarage?.active, close: () => paintGarage.cancelMenu(), confirm: () => paintGarage.confirmMenu() },
-  { open: () => !settingsOverlay.hidden, close: () => setSettingsOpen(false), confirm: () => setSettingsOpen(false), sound: false },
+  { open: () => !settingsOverlay.hidden, close: closeOrBackSettings, confirm: () => setSettingsOpen(false), sound: false },
   { open: () => chat.isVisible && isEditingMenuField(document.activeElement), close: () => chat.setVisible(false) },
   { open: () => missionChoiceUI?.isOpen, close: () => missionChoiceUI.close(), confirm: () => missionChoiceUI.confirmMenu() },
   { open: () => docksidePhone.isOpen, close: docksidePhone.close, confirm: docksidePhone.confirmMenu },
@@ -4817,11 +4891,47 @@ const minimapHud = createMinimapHud({
 // full-resolution rendering, name plates for missions / named NPCs / enterable
 // interiors. SFX pause while it is open.
 let mapWaypoint = null;
-initResprayShowroomLink({accountId:authUser?.id,garageLocation,getRegion:()=>activeRegionId,onWaypoint:point=>{mapWaypoint=point;showPickupToast(t("Garage waypoint set")+" · "+point.name);}});
+function setMapWaypoint(point, { snapToParking = true } = {}) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) {
+    mapWaypoint = null;
+    waypointMarker.update(null);
+    return;
+  }
+  const box = snapToParking ? resolveDestinationParkingSpot(point, {
+    map: regionMap,
+    properties: regionProperties,
+    garages: authoredGarages,
+    dealerships: authoredDealerships,
+    customs: authoredCustoms,
+    garageLocation,
+    sampledRoads: minimapRoads,
+    fallbackToRoadStall: Boolean(point.isCarTarget || player?.isInVehicle),
+  }) : null;
+  if (box) {
+    mapWaypoint = {
+      ...point,
+      x: box.x,
+      z: box.z,
+      parkingBox: box,
+      isCarTarget: true,
+      radius: Math.max(2.5, Math.max(box.width, box.length) * 0.5),
+    };
+    waypointMarker.update({
+      status: "active",
+      stepIndex: 0,
+      objective: { x: box.x, z: box.z, parkingBox: box, isCarTarget: true },
+    });
+    waypointMarker.group.visible = !interiorState && renderer.mode !== "overview";
+  } else {
+    mapWaypoint = { x: point.x, z: point.z, name: point.name };
+    waypointMarker.update(null);
+  }
+}
+initResprayShowroomLink({accountId:authUser?.id,garageLocation,getRegion:()=>activeRegionId,onWaypoint:point=>{setMapWaypoint({...point,isCarTarget:true});showPickupToast(t("Garage waypoint set")+" · "+point.name);}});
 collectorGarageUI=createCollectorGarageUI({
   apiUrl:API_URL,getToken:()=>urlParams.get("offline")==="1"?null:window.__AUTH__?.token||getToken(),
   userId:authUser?.id,getRegion:()=>activeRegionId,getGarage:id=>authoredGarages.find(g=>g.id===id),
-  onWaypoint:(point,closeMenu)=>{mapWaypoint=point;if(closeMenu)setSettingsOpen(false)},
+  onWaypoint:(point,closeMenu)=>{setMapWaypoint({...point,isCarTarget:true});if(closeMenu)setSettingsOpen(false)},
   notify:showPickupToast,t,getLang:()=>GAME_LANGUAGE,
   onBalance:balance=>{document.getElementById("profileHeat").textContent=new Intl.NumberFormat("en-US").format(balance)},
 });
@@ -4840,10 +4950,10 @@ const islandMap = new IslandMap({
     return {
       waypoint: mapWaypoint,
       objective,
-      route: missionNav.route(player, mapWaypoint ?? objective, { connectDestination: !mapWaypoint }),
+      route: missionNav.route(player, mapWaypoint ?? objective, { connectDestination: true }),
     };
   },
-  onWaypoint: (waypoint) => { mapWaypoint = waypoint; },
+  onWaypoint: (waypoint) => { setMapWaypoint(waypoint); },
   project(wx, wz) {
     const v = mapProjectedPoint.set(wx, 0, wz).project(renderer.camera);
     return [(v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight];
@@ -4880,6 +4990,7 @@ const islandMap = new IslandMap({
       doorMarkers.setVisible(false);
       pickupWorld.setVisible(false);
       missionMarker.group.visible = false;
+      waypointMarker.group.visible = false;
       player.group.visible = false;
     } else {
       setCameraMode("thirdPerson");
@@ -4892,6 +5003,7 @@ const islandMap = new IslandMap({
       doorMarkers.setVisible(!interiorState);
       pickupWorld.setVisible(!interiorState);
       missionMarker.group.visible = !interiorState && Boolean(missionState?.run?.objective);
+      waypointMarker.group.visible = !interiorState && Boolean(mapWaypoint?.parkingBox);
       player.group.visible = true;
     }
     if (sfxMaster && audioCtx) {
@@ -5571,8 +5683,9 @@ function tick(now) {
     const showRoute = !interiorState && !crossingDoor && !islandMap.open && settingsOverlay.hidden && navDestination &&
       !cinematic && !document.body.classList.contains("game-ui-hidden");
     const navRoute = showRoute
-      ? missionNav.route(player, navDestination, { connectDestination: !mapWaypoint })
+      ? missionNav.route(player, navDestination, { connectDestination: true })
       : null;
+    if (waypointMarker.group.visible) waypointMarker.tick(dt, player);
     const cue = routeChevron.update({
       dt,
       roadStart: missionNav.cached?.roadStart,
@@ -5589,6 +5702,7 @@ function tick(now) {
     walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
       player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
+    garageDoors.update(dt, worldVehicles.list, activeVehicle);
     renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
       renderer.target, player, worldVehicles.list, npcRenderer.entries);
     if (measureMovement) {
