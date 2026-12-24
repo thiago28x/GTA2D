@@ -115,3 +115,16 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved
     if(descriptor)Object.defineProperty(globalThis,"localStorage",descriptor);else delete globalThis.localStorage;
   }
 });
+
+test("phone explains invite gates rather than offering an impossible action",async()=>{
+  const {homeInviteBlocked,homeGuestText}=await import("../../game3d/home-guest-copy.js");
+  expect(homeInviteBlocked({owner:false,contact:{trust:20}})).toBe("home_not_owner");
+  expect(homeInviteBlocked({owner:true,contact:{trust:11}})).toBe("home_trust");
+  expect(homeInviteBlocked({owner:true,contact:{trust:"100"}})).toBe("home_trust");
+  expect(homeInviteBlocked({owner:true,busy:true,contact:{trust:12}})).toBe("home_busy");
+  expect(homeInviteBlocked({owner:true,contact:{trust:12}})).toBeNull();
+  for(const locale of ["en","pt-BR","es","it"]){
+    expect(homeGuestText("home_invite_hint",locale)).toContain("Waifus");
+    expect(homeGuestText("home_trust",locale)).toContain("12");
+  }
+});

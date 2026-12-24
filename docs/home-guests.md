@@ -1,6 +1,6 @@
 # Home visits and furniture routines
 
-Inside a home you own, open **Phone → Messages → Waifus** and choose **Invite over** for a saved companion. She needs 12 trust and a recorded ride. A normal first ride gives eight, and a completed outing can earn the rest. The invitation is entirely gameplay: it does not require AI texting, change hearts, or spend anything.
+Inside a home you own, open **Phone → Messages → Waifus** and choose **Invite over** for a saved companion. She needs 12 trust and a recorded ride. A normal first ride gives eight, and a completed outing can earn the rest. Your first eligible entry shows a phone hint, and the phone explains when the trust or ownership requirement isn't met. The invitation is entirely gameplay: it does not require AI texting, change hearts, or spend anything.
 
 She arrives at the front entrance, then picks short activities from furniture the house actually has. Her tastes influence what she does, but she takes breaks and does not repeat the same task back to back. A visitor can leave on her own, you can end the visit from the party card, or leaving the interior ends the visit. No visits during active missions.
 
