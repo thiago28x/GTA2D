@@ -211,12 +211,12 @@ test("private party, mission and indoor spectators never receive optional ambien
   const players=new Map();
   for(const [id,patch] of [
     ["walk",{}],["active",{missions:{runner:{run:{status:"active"}}}}],["inside",{interior:{}}],
-    ["drive",{mode:"vehicle"}],["party",{party:true}],["far",{x:20}],
+    ["drive",{mode:"vehicle"}],["party",{party:true}],["far",{x:20}],["behindWall",{walled:true}],
   ]){
     const player={x:0,z:4,mode:"foot",...patch,sendFn:data=>output.push([id,JSON.parse(data)])};
     grid.upsert(id,player.x,player.z);players.set(id,player);
   }
-  const room={grid,players,tickCount:1100,tickRate:20,companions:{suppressStreetTalk:p=>p.party}};
+  const room={grid,players,tickCount:1100,tickRate:20,companions:{suppressStreetTalk:p=>p.party},police:{visible:p=>!p.walled}};
   const emit=createAmbientLifeChatter(room), actor=makeNpc("speaker",0,0);
   emit(actor,"shop","market",()=>0);
   emit(actor,"shop","market",()=>0);
@@ -225,6 +225,37 @@ test("private party, mission and indoor spectators never receive optional ambien
   expect(output[0][1].activity).toBe("shop");
   for(const lang of ["en","pt","es","it"])expect(ambientLineText("shop",0,lang)).toBeTruthy();
   expect(new Set(["en","pt","es","it"].map(lang=>ambientLineText("shop",0,lang))).size).toBe(4);
+});
+
+test("an incidental line gets one audible opportunity instead of firing before the player arrives",()=>{
+  const round=fakeDirector({activities:["shop"],people:[makeNpc("window-shopper",-.9,0)]});
+  const listener={x:0,z:12,mode:"foot"}, heard=[];
+  const onLine=(actor,id)=>{heard.push([actor.id,id]);return true;};
+  round.ticks(.05,7,{observers:[listener],onLine});
+  expect(round.director.inspect().scenes[0]?.stage).toBe("perform");
+  expect(heard).toHaveLength(0);
+  listener.z=5;listener.companionQuiet=true;
+  round.ticks(.05,.30,{observers:[listener,{x:0,z:12,mode:"foot"}],onLine});
+  expect(heard).toHaveLength(0);
+  listener.companionQuiet=false;
+  round.ticks(.05,1.3,{observers:[listener],onLine});
+  expect(heard).toEqual([["window-shopper","shop"]]);
+  round.ticks(.05,5,{observers:[listener],onLine});
+  expect(heard).toHaveLength(1);
+});
+
+test("a blocked listener can come into earshot later without receiving replayed barks",()=>{
+  const grid=new SpatialGrid(12), wire=[];
+  const player={id:"listener",x:0,z:4,mode:"foot",walled:true,sendFn:m=>wire.push(JSON.parse(m))};
+  const room={grid,tickCount:1000,players:new Map([[player.id,player]]),police:{visible:p=>!p.walled}};
+  grid.upsert(player.id,player.x,player.z);
+  const emit=createAmbientLifeChatter(room), actor=makeNpc("speaker",0,0);
+  expect(emit(actor,"shop","market",()=>0)).toBe(false);
+  expect(wire).toHaveLength(0);
+  player.walled=false;
+  expect(emit(actor,"shop","market",()=>0)).toBe(true);
+  expect(emit(actor,"shop","market",()=>0)).toBe(false);
+  expect(wire).toHaveLength(1);
 });
 
 test("overlapping observers cannot schedule a third nearby scene for a saturated observer",()=>{

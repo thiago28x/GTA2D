@@ -3,6 +3,7 @@ import { TOWEL_SETTLE_SECONDS } from "./ambient-towel.js";
 import { BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientPairPose, ambientRoleWeight } from "./ambient-life-activities.js";
 import { ambientHash } from "./ambient-life-habitats.js";
+import { AMBIENT_LIFE_HEARING } from "./ambient-life-lines.js";
 import { isCivilianCompanionPreset } from "./companions.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { vehicleObstacle } from "./player-physics.js";
@@ -118,6 +119,7 @@ function useResidents(habitat, npcs, regionId, random) {
 export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialResidents=true}={}){
   if(!habitat?.sites.length)return null;
   const random=seeded(ambientHash(String(regionId)+":"+seed));
+  const lineRandom=seeded(ambientHash(String(regionId)+":"+seed+":incidental-speech"));
   const residents=initialResidents?useResidents(habitat,npcs,regionId,random):new Map();
   const scenes=new Map(), claims=new Map(), siteCooldown=new Map(), actorCooldown=new WeakMap();
   const actors=new SpatialGrid(13), vehicles=new SpatialGrid(12), obstacles=new Map();
@@ -389,9 +391,13 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       }
       const modifier=scene.site.towel?".towel":scene.site.bench?".seated":"";
       npc.pose=pair?ambientPairPose(scene.activity,slot,safeTime):scene.activity.pose+modifier;
-      if(slot===0&&scene.lineAt&&time>=scene.lineAt){
-        scene.lineAt=0;
-        onLine?.(npc,scene.activity.id,scene.site.kind,random,scene.site.retailTheme);
+      if(slot===0&&onLine&&scene.lineAt&&time>=scene.lineAt&&left>.7){
+        // Don't spend the scene's one chance while the viewer is driving
+        // past, down the block, or focused on a mission. This uses an
+        // independent random stream so overhearing doesn't steer the world.
+        const nearby=observers.some(o=>footViewer(o)&&eligibleViewer(o)&&sq(o,npc)<=AMBIENT_LIFE_HEARING**2);
+        const tried=nearby&&onLine(npc,scene.activity.id,scene.site.kind,lineRandom,scene.site.retailTheme)!==false;
+        scene.lineAt=tried?0:time+.35;
       }
       // Negative phase encodes easing out using the existing wire tuple.
       const stagger=scene.activity.id==="danceoff"&&slot===1?.62:0;
