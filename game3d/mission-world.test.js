@@ -23,14 +23,17 @@ const { LOAD_WALK_MS, LOAD_PAUSE_MS, UNLOAD_MS } = await import("../shared/docks
 
 const viceKeyMap = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
 
-test("Dockside Drop uses green parking-spot squares for both drop places and keeps rings for other missions", () => {
+test("Dockside Drop and car-required missions use green dashed parking rectangles while on-foot steps keep rings", () => {
   const loc = docksideLocations(viceKeyMap);
   expect(loc.MARINA_LOAD.parkingBox).toEqual({ width: 2.57, length: 4.24, heading: 0 });
   expect(loc.BAIT_SHOP.parkingBox.width).toBeCloseTo(2.57, 2);
   expect(loc.BAIT_SHOP.parkingBox.length).toBeCloseTo(4.24, 2);
 
   const scene = new THREE.Scene();
-  const marker = new MissionMarker(scene, () => 0);
+  const resolvedBox = { x: 42, z: -18, width: 3.1, length: 5.4, heading: 0.75 };
+  const marker = new MissionMarker(scene, () => 0, {
+    resolveParkingBox: (obj) => (obj.vehicleModel === "yellowTaxiCab" ? resolvedBox : null),
+  });
 
   for (const [stage, anchor] of [["load", loc.MARINA_LOAD], ["delivery", loc.BAIT_SHOP]]) {
     marker.update({
@@ -40,13 +43,27 @@ test("Dockside Drop uses green parking-spot squares for both drop places and kee
     });
     marker.tick(0.05, { x: anchor.x, z: anchor.z });
     expect(marker.parkGroup.visible).toBe(true);
+    expect(marker.parkBorders.length).toBeGreaterThan(4); // dashed perimeter segments, not 4 solid bars
     expect(marker.ring.visible).toBe(false);
     expect(marker.disc.visible).toBe(false);
     expect(marker.color).toBe(0x22f06a);
     expect(marker.parkGroup.rotation.y).toBeCloseTo(anchor.parkingBox.heading, 4);
   }
 
-  // Non-Dockside mission objectives still use the circular ring.
+  // Car-required mission steps (e.g. taxi dropoff) also use the green dashed parking rectangle.
+  marker.update({
+    status: "active",
+    stepIndex: 2,
+    objective: { x: 40, z: -20, radius: 6, mode: "vehicle", role: "dropoff", vehicleModel: "yellowTaxiCab" },
+  });
+  expect(marker.parkGroup.visible).toBe(true);
+  expect(marker.ring.visible).toBe(false);
+  expect(marker.color).toBe(0x22f06a);
+  expect(marker.group.position.x).toBeCloseTo(resolvedBox.x, 4);
+  expect(marker.group.position.z).toBeCloseTo(resolvedBox.z, 4);
+  expect(marker.parkGroup.rotation.y).toBeCloseTo(resolvedBox.heading, 4);
+
+  // Non-vehicle mission objectives still use the circular ring.
   marker.update({
     status: "active",
     stepIndex: 1,

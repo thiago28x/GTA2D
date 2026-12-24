@@ -83,8 +83,8 @@ const dancers = {
     ["Tess","diva_noite","shoulder-roll",2.8,-1.96,-1.12,"Don't tell Val I danced through my turn.","I was going to miss that shot anyway."],
   ],
   bar: [
-    ["Gia","garota_cidade","shoulder-roll",-2.57,.19,.44,"This one's been on the jukebox forever.","I still know the whole thing."],
-    ["Rico","afro_groove","two-step",2.53,1.85,-.65,"Two steps, then start over.","Don't think about it too hard."],
+    ["Gia","garota_cidade","shoulder-roll",-3.55,4.65,-1.3,"This one's been on the jukebox forever.","I still know the whole thing."],
+    ["Rico","afro_groove","two-step",-2.55,5.45,-1.9,"Two steps, then start over.","Don't think about it too hard."],
   ],
   fishBar: [
     ["Bree","sailor_girl","two-step",-.52,1.44,.44,"Couldn't sit still for this one.","Cap's got surprisingly good taste."],

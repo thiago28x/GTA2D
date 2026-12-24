@@ -192,6 +192,7 @@ export function getMissionState(runner) {
     objective: step ? {
       ...(run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
       label: step.label,
+      ...(step.mode ? { mode: step.mode } : {}),
       ...(step.type === "choice" ? {
         kind: "choice", stepId: step.id, mode: step.mode,
         options: step.options.map(({ id, label }) => ({ id, label })),
@@ -209,6 +210,7 @@ export function getMissionState(runner) {
       ...(step.modifiers?.travisStage === "take" ? { kind: "take_car" } : {}),
       ...(step.passenger ? { passenger: resolveMissionNpc(step.passenger) } : {}),
       ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
+      ...(step.vehicleKind ? { vehicleKind: step.vehicleKind } : {}),
     } : null,
     remainingSec: limit === undefined || run.late ? null : Math.max(0, Math.ceil(limit - elapsed)),
     ...(run.late ? { late: true } : {}),

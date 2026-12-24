@@ -1,7 +1,7 @@
 import {expect,mock,test} from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 mock.module("three",()=>THREE);
-const {NpcHeartParticles}=await import("../../game3d/npc-heart-particles.js");
+const {DISGUST_EMOJI_DEFS,NpcHeartParticles}=await import("../../game3d/npc-heart-particles.js");
 const {computeSeatedRiderWorldTransform,getSeatedVehicleConfig}=await import("../../game3d/seated-rider.js");
 
 test("heart material reuse keeps original color, position, sway, pop, fade, lifetime and new sprite order",()=>{
@@ -71,6 +71,56 @@ test("busy crowd retains every active heart but dramatically reduces material ch
   tiny.update(2,0);
   expect(tiny.active).toHaveLength(0);expect(tiny.free).toHaveLength(2);
   tiny.dispose();
+});
+
+test("custom blue hearts and random disgusted face emojis share material pool and dispose cleanly",()=>{
+  expect(DISGUST_EMOJI_DEFS.length).toBeGreaterThanOrEqual(4);
+  for(const def of DISGUST_EMOJI_DEFS){
+    expect(def.rows).toHaveLength(16);
+    for(const row of def.rows){
+      expect(row).toHaveLength(16);
+      for(const ch of row) if(ch!==".") expect(def.palette[ch],`${def.id}:${ch}`).toBeTruthy();
+    }
+  }
+  const group=new THREE.Group();
+  const heartTex=new THREE.Texture();
+  const disgustTex=[new THREE.Texture(),new THREE.Texture(),new THREE.Texture()];
+  let seq=0;
+  const rndValues=[0.0,0.5,0.5,0.5,0.5,0.5, 0.7,0.5,0.5,0.5,0.5,0.5, 0.0,0.5,0.5,0.5,0.5,0.5];
+  const particles=new NpcHeartParticles(group,{
+    texture:heartTex,
+    disgustTextures:disgustTex,
+    random:()=>rndValues[seq++%rndValues.length],
+    maxFree:2,
+  });
+
+  // Blue heart for budget cars
+  const blue=particles.spawn(0,0,0,0,{colors:["#4da6ff"]});
+  expect(blue.material.color.getHexString()).toBe("4da6ff");
+  expect(blue.material.map).toBe(heartTex);
+  particles.update(2,0);
+  expect(particles.free).toHaveLength(1);
+
+  // Reuses pooled material for a random disgusted face emoji with white tint (full-color pixel art)
+  const mat=blue.material;
+  const ew=particles.spawnDisgust(0,0,0,3);
+  expect(ew.material).toBe(mat);
+  expect(ew.material.map).toBe(disgustTex[2]);
+  expect(ew.material.color.getHexString()).toBe("ffffff");
+  expect(ew.scale.x).toBeGreaterThan(0.28);
+
+  // Switching back to a heart restores the heart map on the pooled material
+  particles.update(5,0);
+  const backToHeart=particles.spawn(0,0,0,6,{colors:["#ff4f8b"]});
+  expect(backToHeart.material).toBe(mat);
+  expect(backToHeart.material.map).toBe(heartTex);
+  expect(backToHeart.material.color.getHexString()).toBe("ff4f8b");
+
+  let disgustDisposals=0;
+  for(const t of disgustTex) t.addEventListener("dispose",()=>disgustDisposals++);
+  particles.dispose();
+  expect(disgustDisposals).toBe(disgustTex.length);
+  expect(group.children).toHaveLength(0);
 });
 
 function rig(){

@@ -212,20 +212,21 @@ export class InteriorFinishes {
     group.add(panel);
   }
 
-  decorate(group) {
+  decorate(group, room = { depth: 9, centerZ: 0 }) {
     const part = this.part.bind(this);
     const metal = 0xa2adbb;
     const dark = 0x272239;
     const gold = 0xffbc60;
     const paper = 0xffefcf;
+    const { depth = 9, centerZ = 0 } = room;
     // Edge caps and inset skirting.
     for (const s of [-1,1]) {
-      part(.34, .065, 9.6, dark, s*6.15, 2.63, 0);
-      part(.08, .16, 9, dark, s*5.97, .08, 0);
-      part(.08, .065, 9, this.skin.tileColor ?? this.skin.trim, s*5.97, .96, 0);
+      part(.34, .065, depth + .6, dark, s*6.15, 2.63, centerZ);
+      part(.08, .16, depth, dark, s*5.97, .08, centerZ);
+      part(.08, .065, depth, this.skin.tileColor ?? this.skin.trim, s*5.97, .96, centerZ);
       if (this.type !== "grocery" && !(this.type === "donut" && s < 0)) this.poster(group, s*5.1, s);
     }
-    if (this.type !== "grocery") part(12, .065, .34, dark, 0, 2.63, -4.65);
+    if (this.type !== "grocery") part(12, .065, .34, dark, 0, 2.63, centerZ - depth / 2 - .15);
     if (this.type === "bar") {
       for (const s of [-1,1]) {
         const neon = new THREE.Mesh(
@@ -237,7 +238,7 @@ export class InteriorFinishes {
         const light = new THREE.PointLight(s < 0 ? 0xff347c : 0x4354ff, 6, 4, 1.4);
         light.position.set(s*2.25, 1.8, -3.18);
         group.add(light);
-        for (const z of [.35, 1.48]) {
+        for (const z of [.95, 2.08]) {
           part(.27,.025,.27, paper, s*4.35,.838,z);
           part(.145,.24,.145, gold, s*4.35,.97,z);
           part(.15,.04,.15, paper, s*4.35,1.1,z);

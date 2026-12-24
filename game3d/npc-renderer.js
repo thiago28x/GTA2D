@@ -6,6 +6,8 @@ import { NpcAtlasCache } from "./npc-atlas-cache.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
 import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile, isRooflessCompanionCar } from "../shared/companions.js";
+import { carReactionHeartProfile } from "../shared/night-workers.js";
+import { VEHICLE_STATE } from "../shared/protocol.js";
 import { createNameTag } from "./nametag.js";
 import { CAR_SPECS } from "../cars3d/builders.js";
 import { BOAT_OVERBOARD } from "../shared/boat-takeover.js";
@@ -50,7 +52,8 @@ function aimPassengerDoor(vehicle, target) {
   }
 }
 
-const HEART_SPAWN_INTERVAL = 0.34;
+const DISGUST_SPAWN_INTERVAL = 1.65;
+const REACTION_VEHICLE_MAX_DIST_SQ = 16 * 16;
 
 function addSceneryProp(built, type) {
   if (type === "rod") {
@@ -117,6 +120,7 @@ export class NpcRenderer {
     this.wildlife = new WildlifeRenderer(this.group,map);
     this._seenIds = new Set();
     this._vehiclesById = new Map();
+    this._drivenVehicles = [];
     this._overboardVehicleIds = new Set();
     this._openPassengerDoors = new Set();
     this._enteringPassengerDoors = new Set();
@@ -127,8 +131,29 @@ export class NpcRenderer {
     this.onWaterImpact = onWaterImpact;
   }
 
-  _spawnHeart(x, y, z, now) {
-    this.heartParticles.spawn(x, y, z, now);
+  _spawnHeart(x, y, z, now, options) {
+    this.heartParticles.spawn(x, y, z, now, options);
+  }
+
+  _spawnDisgust(x, y, z, now) {
+    this.heartParticles.spawnDisgust(x, y, z, now);
+  }
+
+  _nearestDrivenVehicle(x, z) {
+    let best = null;
+    let bestDistSq = REACTION_VEHICLE_MAX_DIST_SQ;
+    const list = this._drivenVehicles;
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      const dx = (v.x ?? 0) - x;
+      const dz = (v.z ?? 0) - z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= bestDistSq) {
+        bestDistSq = dSq;
+        best = v;
+      }
+    }
+    return best;
   }
 
   _updateHearts(now, dt) {
@@ -140,7 +165,7 @@ export class NpcRenderer {
     if(entry?.articulated)entry.socialEmote=companionEmote(clip,performance.now()/1000,delay);
   }
 
-  sync(npcs = [], vehicles = [], now = performance.now() / 1000) {
+  sync(npcs = [], vehicles = [], now = performance.now() / 1000, playerVehicle = null) {
     // Small cohorts retain the original path. Once a renderer sees a large
     // population, retain its bounded cache across smaller interest windows.
     if (this.autoAtlasCache && !this.atlasCache && npcs.length >= 128) this.atlasCache = new NpcAtlasCache();
@@ -153,13 +178,21 @@ export class NpcRenderer {
     seen.clear();
     const vehiclesById = this._vehiclesById;
     vehiclesById.clear();
+    const drivenVehicles = this._drivenVehicles;
+    drivenVehicles.length = 0;
+    let hasPlayerVehicle = false;
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
       if (!v) continue;
       vehiclesById.set(v.id, v);
       // Network passengers carry the numeric netId, unlike ambient driver IDs.
       if (v.netId != null) vehiclesById.set(v.netId, v);
+      if (v === playerVehicle || v.netState === VEHICLE_STATE.DRIVEN || v.driverNetId > 0) {
+        drivenVehicles.push(v);
+        if (v === playerVehicle) hasPlayerVehicle = true;
+      }
     }
+    if (playerVehicle && !hasPlayerVehicle) drivenVehicles.push(playerVehicle);
 
     const overboardVehicleIds = this._overboardVehicleIds;
     overboardVehicleIds.clear();
@@ -273,10 +306,32 @@ export class NpcRenderer {
           } else {
             entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
               ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
-            // Emit floating heart particles only while actively interacting (beckoning).
-            if (npc.pose === "beckon" && now >= (entry.nextHeartAt || 0)) {
-              this._spawnHeart(npc.x, floor, npc.z, now);
-              entry.nextHeartAt = now + HEART_SPAWN_INTERVAL;
+            // Emit car-price-scaled hearts when beckoning and random disgusted
+            // face emojis when rejecting a nearby vehicle.
+            if (npc.pose === "beckon") {
+              const profile = carReactionHeartProfile(this._nearestDrivenVehicle(npc.x, npc.z));
+              if (entry.lastReactionPose !== "beckon") {
+                entry.lastReactionPose = "beckon";
+                entry.lastHeartTier = profile.tier;
+                entry.nextHeartAt = Math.min(entry.nextHeartAt || 0, now);
+              } else if (entry.lastHeartTier !== profile.tier) {
+                entry.lastHeartTier = profile.tier;
+                entry.nextHeartAt = Math.min(entry.nextHeartAt || 0, now + profile.interval);
+              }
+              if (now >= (entry.nextHeartAt || 0)) {
+                this._spawnHeart(npc.x, floor, npc.z, now, profile);
+                entry.nextHeartAt = now + profile.interval;
+              }
+            } else if (npc.pose === "reject") {
+              entry.lastReactionPose = "reject";
+              entry.lastHeartTier = null;
+              if (this._nearestDrivenVehicle(npc.x, npc.z) && now >= (entry.nextDisgustAt || 0)) {
+                this._spawnDisgust(npc.x, floor, npc.z, now);
+                entry.nextDisgustAt = now + DISGUST_SPAWN_INTERVAL;
+              }
+            } else {
+              entry.lastReactionPose = null;
+              entry.lastHeartTier = null;
             }
           }
         }

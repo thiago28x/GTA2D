@@ -420,8 +420,13 @@ export function createGarageUI({
         actions.appendChild(retBtn);
       }
       if (!pendingDelivery && out && !waitingForReturn(v) && (!atHome || v.nearHome !== false)) {
-        const storeBtn = el("button", "vk-garage-btn", "Store");
+        const drivingHere = v.id === activeDrivenVehicleId || v.garageState === "driving";
+        const storeBtn = el("button", `vk-garage-btn${drivingHere ? " is-primary" : ""}`, drivingHere ? "Store here" : "Store");
         storeBtn.type = "button";
+        if (drivingHere && isSelected) {
+          storeBtn.setAttribute("aria-keyshortcuts", "E");
+          primaryAction = storeBtn;
+        }
         storeBtn.disabled = busy;
         storeBtn.dataset.storeId = v.id;
         storeBtn.addEventListener("click", () => {

@@ -115,7 +115,7 @@ function batchGroup(root, boundaries, spatial = false, owned = null, {
   function visit(obj) {
     // Terrain cells share the complete cap vertex/index buffers with
     // distinct draw ranges. Never bake those full attributes per cell.
-    if (boundaries.has(obj) || obj.userData.terrainChunk || !obj.visible || obj.renderOrder !== 0) return;
+    if (boundaries.has(obj) || obj.userData.terrainChunk || obj.userData.openableGarageDoor || !obj.visible || obj.renderOrder !== 0) return;
     if (!obj.isMesh) {
       for (const child of obj.children) visit(child);
       return;
@@ -192,7 +192,7 @@ export function batchEditableModel(root) {
   const excluded = new Set();
   root.traverse(mesh => {
     // Foundation supports and loose props move independently after batching.
-    if (mesh.userData.footing || mesh.userData.groundY !== undefined) excluded.add(mesh);
+    if (mesh.userData.footing || mesh.userData.groundY !== undefined || mesh.userData.openableGarageDoor) excluded.add(mesh);
     if (mesh.userData.lawn) for (const prop of mesh.parent.children) excluded.add(prop);
     if (mesh !== root && (mesh.userData.groundPad || mesh.userData.picketFence || mesh.userData.editorId)) excluded.add(mesh);
   });
@@ -235,6 +235,12 @@ export function batchStaticCity(island, world, {
     // Both render passes otherwise recompose every static transform each frame.
     group.updateMatrixWorld(true);
     group.traverse(obj => {
+      if (obj.userData.openableGarageDoor) return;
+      let parent = obj.parent;
+      while (parent) {
+        if (parent.userData.openableGarageDoor) return;
+        parent = parent.parent;
+      }
       obj.matrixAutoUpdate = false;
       obj.matrixWorldAutoUpdate = false;
     });

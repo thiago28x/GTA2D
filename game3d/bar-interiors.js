@@ -98,6 +98,44 @@ function createGlowTexture() {
   return texture;
 }
 
+function stampJukebox(shop, w, trim, c, isJukebox = true) {
+  const sides = [-1, 1];
+  const box = (x,y,z,bw,bh,bd,color,ry=0,rz=0) => shop.part("box",x,y,z,bw,bh,bd,color,ry,rz);
+  const glow = (x,y,z,bw,bh,bd,color) => shop.part("lit",x,y,z,bw,bh,bd,color);
+  const disc = (x,y,z,r,bh,color) => shop.part("round",x,y,z,r*2,bh,r*2,color);
+  box(0,1,-.12,w,2,.74,ink);
+  box(0,.61,.11,w,1.22,.77,0x383353);
+  box(0,2.04,-.02,w+.04,.22,.97,trim);
+  glow(0,2.06,.48,w-.13,.112,.04,c);
+  glow(0,1.59,.27,w-.17,.61,.05,c);
+  box(0,1.59,.31,w-.25,.53,.05,0x10142d);
+  for (let i=-2;i<=2;i++) {
+    const h = .11+((i+3)*7%5)*.067;
+    shop.part("meter",i*.122,1.36+h/2,.344,.07,h,.02,i%2?pink:cyan);
+  }
+  for (const s of sides) {
+    glow(s*(w/2-.06),.68,.52,.058,1.09,.05,c);
+    disc(s*.19,1.26,.406,.08,.083,s<0?red:cyan);
+    glow(s*(w/2-.026),1.94,-.11,.051,.088,.79,c);
+    glow(s*(w/2-.026),1.33,.21,.051,1.28,.075,c);
+  }
+  if (isJukebox) {
+    for (let i=0;i<6;i++) box(0,.33+i*.118,.516,.79,.048,.076,brass);
+    glow(0,2.21,0,.87,.12,.67,pink);
+  }
+}
+
+export function buildJukebox(group, x, z, angle = 0, trim = 0x4a3a30) {
+  const shop = new Workshop(group);
+  shop.at(x, z, angle);
+  stampJukebox(shop, 1.35, trim, brass, true);
+  const p = shop.worldPos(0, 1.65, 0.75);
+  const lamp = new THREE.PointLight(0xff6b9d, 4.5, 4.2, 1.5);
+  lamp.position.copy(p);
+  group.add(lamp);
+  return shop.finish();
+}
+
 export function buildBar(type, plan, group) {
   const map = barFloor(type,plan,group);
   const emblems = [];
@@ -387,26 +425,7 @@ export function buildBar(type, plan, group) {
       case "arcade":
       case "jukebox": {
         const juke = kind === "jukebox", c = juke?brass:z< -1?cyan:pink;
-        box(0,1,-.12,w,2,.74,ink);
-        box(0,.61,.11,w,1.22,.77,0x383353);
-        box(0,2.04,-.02,w+.04,.22,.97,style.trim);
-        glow(0,2.06,.48,w-.13,.112,.04,c);
-        glow(0,1.59,.27,w-.17,.61,.05,c);
-        box(0,1.59,.31,w-.25,.53,.05,0x10142d);
-        for (let i=-2;i<=2;i++) {
-          const h = .11+((i+3)*7%5)*.067;
-          shop.part("meter",i*.122,1.36+h/2,.344,.07,h,.02,i%2?pink:cyan);
-        }
-        for (const s of sides) {
-          glow(s*(w/2-.06),.68,.52,.058,1.09,.05,c);
-          disc(s*.19,1.26,.406,.08,.083,s<0?red:cyan);
-          glow(s*(w/2-.026),1.94,-.11,.051,.088,.79,c);
-          glow(s*(w/2-.026),1.33,.21,.051,1.28,.075,c);
-        }
-        if (juke) {
-          for (let i=0;i<6;i++) box(0,.33+i*.118,.516,.79,.048,.076,brass);
-          glow(0,2.21,0,.87,.12,.67,pink);
-        }
+        stampJukebox(shop, w, style.trim, c, juke);
         break;
       }
       case "tank":

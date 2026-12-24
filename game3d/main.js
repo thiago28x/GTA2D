@@ -68,10 +68,10 @@ import {
 import { NpcUI, findMeshPortraitBuilt } from "./npc-ui.js";
 import { namedNpcs } from "../shared/npc-registry.js";
 import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
-import { DocksideCarMarker, DocksideLoader, MissionMarker } from "./mission-world.js";
+import { DocksideCarMarker, DocksideLoader, MissionMarker, OwnedGarageBayMarkers } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { listProperties } from "../shared/property-catalog.js";
-import { resolveDestinationParkingSpot } from "../shared/building-parking.js";
+import { resolveBuildingParkingBays, resolveDestinationParkingSpot } from "../shared/building-parking.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
@@ -401,11 +401,26 @@ const authoredGarages = extractGaragesFromMap(regionMap);
 let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
 const regionProperties = listProperties(regionMap, activeRegionId);
 const propertyDoors = new Map(regionProperties.map(p => [p.id, p.doorId]));
-let ownedPropertyIds = new Set(), doorMarkers = null;
+let ownedPropertyIds = new Set(), doorMarkers = null, ownedBayMarkers = null;
+const mapObjectById = new Map((regionMap?.objects || []).filter(o => o && !o.deleted && o.id).map(o => [o.id, o]));
+function syncOwnedGarageBayMarkers() {
+  if (!ownedBayMarkers) return;
+  const bays = [];
+  for (const p of regionProperties) {
+    if (!ownedPropertyIds.has(p.id)) continue;
+    const entry = mapObjectById.get(p.placementId);
+    const resolved = entry ? resolveBuildingParkingBays(entry, { map: regionMap, property: p }) : [];
+    for (const box of resolved) {
+      bays.push({ ...box, propertyId: p.id, garageId: p.garageId, capacity: p.capacity });
+    }
+  }
+  ownedBayMarkers.setBays(bays);
+}
 function applyOwnedProperties(ids) {
   ownedPropertyIds=new Set(ids);
   accessibleGarages=authoredGarages.filter(g=>!g.propertyId || ownedPropertyIds.has(g.propertyId));
   doorMarkers?.setOwnedDoors(new Set([...ownedPropertyIds].map(id=>propertyDoors.get(id)).filter(Boolean)));
+  syncOwnedGarageBayMarkers();
 }
 let housingAccessRequest = 0;
 async function refreshHomeGarageAccess() {
@@ -858,6 +873,9 @@ const missionMarker = new MissionMarker(renderer.scene,
 const waypointMarker = new MissionMarker(renderer.scene,
   (x, z) => surfaceHeight(x, z, regionMap),
   { showChevron: false });
+ownedBayMarkers = new OwnedGarageBayMarkers(renderer.scene,
+  (x, z) => surfaceHeight(x, z, regionMap));
+syncOwnedGarageBayMarkers();
 const raceMarker = new MissionMarker(renderer.scene, null);
 const companionMarker = new MissionMarker(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap));
 const companionSpotRing = new THREE.Mesh(new THREE.RingGeometry(.53,.60,26),
@@ -954,7 +972,8 @@ function setOutdoorVisible(visible) {
   pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
     && !["talk", "take_car"].includes(missionState.run.objective.kind);
-  waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox);
+  waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
+  ownedBayMarkers?.setVisible(visible);
   if (nightLights?.group) nightLights.group.visible = visible;
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
@@ -4921,7 +4940,8 @@ function setMapWaypoint(point, { snapToParking = true } = {}) {
       stepIndex: 0,
       objective: { x: box.x, z: box.z, parkingBox: box, isCarTarget: true },
     });
-    waypointMarker.group.visible = !interiorState && renderer.mode !== "overview";
+    // Owned homes already render their exact 1- or 2-bay dashed rectangles via ownedBayMarkers.
+    waypointMarker.group.visible = !interiorState && renderer.mode !== "overview" && !ownedPropertyIds.has(point.propertyId);
   } else {
     mapWaypoint = { x: point.x, z: point.z, name: point.name };
     waypointMarker.update(null);
@@ -4991,6 +5011,7 @@ const islandMap = new IslandMap({
       pickupWorld.setVisible(false);
       missionMarker.group.visible = false;
       waypointMarker.group.visible = false;
+      ownedBayMarkers?.setVisible(false);
       player.group.visible = false;
     } else {
       setCameraMode("thirdPerson");
@@ -5003,7 +5024,8 @@ const islandMap = new IslandMap({
       doorMarkers.setVisible(!interiorState);
       pickupWorld.setVisible(!interiorState);
       missionMarker.group.visible = !interiorState && Boolean(missionState?.run?.objective);
-      waypointMarker.group.visible = !interiorState && Boolean(mapWaypoint?.parkingBox);
+      waypointMarker.group.visible = !interiorState && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
+      ownedBayMarkers?.setVisible(!interiorState);
       player.group.visible = true;
     }
     if (sfxMaster && audioCtx) {
@@ -5413,7 +5435,10 @@ function tick(now) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
     } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
-      text = isTouchDevice ? authoredSpot.spot.label : `E: ${authoredSpot.spot.label}`;
+      const canStoreDriven = authoredSpot.mode === "garage" && player.isInVehicle && Boolean(player.vehicle?.ownedVehicleId);
+      text = isTouchDevice
+        ? (canStoreDriven ? "STORE CAR" : authoredSpot.spot.label)
+        : (canStoreDriven ? `E: Store car · ${authoredSpot.spot.label}` : `E: ${authoredSpot.spot.label}`);
     } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
@@ -5686,6 +5711,7 @@ function tick(now) {
       ? missionNav.route(player, navDestination, { connectDestination: true })
       : null;
     if (waypointMarker.group.visible) waypointMarker.tick(dt, player);
+    ownedBayMarkers?.update(player, dt, !interiorState && renderer.mode !== "overview");
     const cue = routeChevron.update({
       dt,
       roadStart: missionNav.cached?.roadStart,

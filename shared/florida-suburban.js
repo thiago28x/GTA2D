@@ -63,9 +63,28 @@ export function suburbanLayout(recipe) {
 }
 
 export function suburbanPartBoxes(layout, scale = 1) {
-  return [...layout.parts, ...(layout.projections ?? [])].map(({x,z,w,d,heading=0})=>({
-    x:x*scale,z:z*scale,halfW:w*scale/2,halfD:d*scale/2,heading,
-  }));
+  const wallT = 0.28;
+  const out = [];
+  for (const part of [...layout.parts, ...(layout.projections ?? [])]) {
+    const { x, z, w, d, heading = 0, role } = part;
+    if (role === "garage") {
+      // Hollow 3-wall garage collider (open front) so players can pull inside.
+      const c = Math.cos(heading), s = Math.sin(heading);
+      const addWall = (lx, lz, hw, hd) => out.push({
+        x: (x + lx * c + lz * s) * scale,
+        z: (z - lx * s + lz * c) * scale,
+        halfW: hw * scale,
+        halfD: hd * scale,
+        heading,
+      });
+      addWall(-w / 2 + wallT / 2, 0, wallT / 2, d / 2);
+      addWall(w / 2 - wallT / 2, 0, wallT / 2, d / 2);
+      addWall(0, -d / 2 + wallT / 2, w / 2, wallT / 2);
+    } else {
+      out.push({ x: x * scale, z: z * scale, halfW: w * scale / 2, halfD: d * scale / 2, heading });
+    }
+  }
+  return out;
 }
 
 export function suburbanBodyBounds(layout) {

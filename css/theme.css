@@ -870,25 +870,57 @@ body.th-game .settings-close {
 }
 body.th-game .settings-close:hover { background: var(--th-red); color: #fff; transform: none; }
 body.th-game .settings-tabs {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  border-bottom: 3px dashed #d8cdb2;
-  padding-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin: 18px 0 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--th-pink) var(--th-cream);
 }
 body.th-game .settings-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   background: var(--th-ink);
   color: var(--th-cream);
   border: 0;
-  font-size: 11px;
-  padding: 9px 4px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 13px 18px;
+  text-align: left;
 }
-body.th-game .settings-tab:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(2px); }
+body.th-game .settings-tab::after {
+  content: "›";
+  font-size: 20px;
+  line-height: 1;
+  opacity: 0.8;
+}
+body.th-game .settings-tab:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(4px); }
 body.th-game .settings-tab[aria-selected="true"] {
   background: var(--th-yellow);
   color: var(--th-ink);
   border: 0;
   box-shadow: inset 0 -4px 0 var(--th-red);
 }
+body.th-game .settings-subnav {
+  border-bottom: 3px dashed #d8cdb2;
+  padding-bottom: 12px;
+  margin: 14px 0 12px;
+}
+body.th-game .settings-back-btn {
+  background: var(--th-ink);
+  color: var(--th-cream);
+  border: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 7px 14px;
+}
+body.th-game .settings-back-btn:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(-2px); }
 body.th-game .settings-panel h3 {
   font-family: var(--th-display);
   font-style: italic;
@@ -2180,7 +2212,7 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
   body.th-game.touch-device .settings-tabs {
     grid-column: 1;
     grid-row: 2;
-    display: flex;
+    display: flex !important;
     flex-direction: column;
     gap: 8px;
     margin: 10px 0 0;
@@ -2189,6 +2221,7 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
     border-right: 3px dashed #d8cdb2;
     overflow-y: auto;
   }
+  body.th-game.touch-device .settings-subnav { display: none !important; }
   body.th-game.touch-device .settings-tab {
     flex: 1 1 0;
     min-height: 40px;
@@ -2196,7 +2229,9 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
     text-align: left;
     padding: 8px 16px;
   }
+  body.th-game.touch-device .settings-tab::after { display: none; }
   body.th-game.touch-device .settings-content {
+    display: block !important;
     grid-column: 2;
     grid-row: 1 / 3;
     padding-top: 64px;
@@ -2218,13 +2253,12 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
   body.th-game.touch-device #settingsPanel > .settings-footer { grid-column: 1 / -1; }
 }
 
-/* Portrait phones: heading, big 3-across tabs, scrolling content. */
+/* Portrait phones: heading, 1-column drill-down tabs, scrolling content. */
 @media (orientation: portrait) and (pointer: coarse) {
   body.th-game.touch-device .settings-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-    margin: 16px 0 12px;
-    padding-bottom: 12px;
+    margin: 16px 0 0;
+    padding-bottom: 0;
   }
   body.th-game.touch-device .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

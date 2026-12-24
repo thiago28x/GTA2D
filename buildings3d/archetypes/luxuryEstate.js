@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { luxuryEstateFootprint, luxuryEstateSpec, luxuryGarageParts } from "../../shared/luxury-estates.js";
 import { createGableRoof, createGroundPad, createHipRoof, createLeanToRoof, createWorldBox } from "../geometry.js";
+import { buildGarageShellAndInterior } from "../garage-interior.js";
 import { createConcreteTexture, createDrivewayTexture, createGrassTexture, createPixelMaterial, createShingleTexture } from "../textures.js";
 import { detail as maravilla } from "./estateMaravilla.js";
 import { detail as magnolia } from "./estateMagnolia.js";
@@ -16,6 +17,7 @@ export function buildLuxuryEstate(recipe, textures) {
   const root = new THREE.Group();
   const main = spec.parts[0];
   root.userData.fitFoundation = true;
+  root.userData.hasOpenableGarageDoor = true;
   root.userData.supportSize = [main.w, main.d, main.x, main.z];
   const cache = new Map();
   const mat = c => {
@@ -61,6 +63,7 @@ export function buildLuxuryEstate(recipe, textures) {
     local.name = role === "garage" ? "Attached two-bay garage" : role;
     root.add(local);
     if (role === "porch") box(local,w,.15,d,0,.075,0,slabMat);
+    else if (role === "garage") buildGarageShellAndInterior(local, { w, d, h, slab: 0, wallMat: wingWall, bays: luxuryGarageParts(spec) });
     else if (!open) box(local,w,h,d,0,h/2,0,role==="main" ? wall : wingWall);
     const sides = role === "main" ? wall : wingWall;
     const common = { width:w, depth:d, ridgeHeight:ridge, roofMaterial:roofMat, trimMaterial:trim,
@@ -80,25 +83,31 @@ export function buildLuxuryEstate(recipe, textures) {
       const rim = mat(modern ? "#394548" : "#5b4d43"), face = mat(p.garage);
       const shadow = mat(modern ? "#5e6767" : "#746a5c");
       const glazing = mat("#526c73");
+      const darkInterior = mat("#202528");
       const front = d/2;
       const bays = luxuryGarageParts(spec);
       for (const [i, bay] of bays.entries()) {
         const { x,w,h } = bay;
-        box(local,w+.21,h+.11,.17,x,h/2+.04,front+.067,rim);
-        const door = box(local,w,h,.105,x,h/2+.025,front+.145,face);
+        const topY = h + .025;
+        const leaf = new THREE.Group();
+        leaf.name = `Garage door leaf ${i+1}`;
+        leaf.position.set(x, topY, front+.05);
+        leaf.userData.openableGarageDoor = { bayIndex: i+1, width: w, height: h, open: 0 };
+        local.add(leaf);
+        const door = box(leaf,w,h,.105,0,-h/2,0,face);
         door.name = `Garage door ${i+1}`;
         door.userData.garageBay = i+1;
-        for (const y of [.50,.99,1.48]) box(local,w-.09,.035,.021,x,y,front+.204,shadow);
+        for (const y of [.50,.99,1.48]) box(leaf,w-.09,.035,.021,0,y-topY,.059,shadow);
         if (modern) {
-          box(local,w-.14,.42,.034,x,1.92,front+.208,glazing);
-          for (const u of [-.24,0,.24]) box(local,.045,.42,.05,x+u*w,1.92,front+.220,face);
+          box(leaf,w-.14,.42,.034,0,1.92-topY,.063,glazing);
+          for (const u of [-.24,0,.24]) box(leaf,.045,.42,.05,u*w,1.92-topY,.075,face);
         } else {
           for (const u of [-.32,0,.32]) {
-            box(local,w*.26,.31,.047,x+u*w,1.92,front+.208,trim);
-            box(local,w*.215,.237,.03,x+u*w,1.92,front+.237,glazing);
+            box(leaf,w*.26,.31,.047,u*w,1.92-topY,.063,trim);
+            box(leaf,w*.215,.237,.03,u*w,1.92-topY,.092,glazing);
           }
         }
-        box(local,.18,.06,.06,x,.34,front+.21,rim);
+        box(leaf,.18,.06,.06,0,.34-topY,.065,rim);
       }
     }
     return local;

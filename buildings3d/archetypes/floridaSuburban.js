@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
 import { suburbanGarageBays, suburbanDrive, suburbanHasFence, suburbanLayout } from "../../shared/florida-suburban.js";
 import { createGableRoof, createGroundPad, createHipRoof, createLeanToRoof, createWorldBox } from "../geometry.js";
+import { buildGarageShellAndInterior } from "../garage-interior.js";
 import { createConcreteTexture, createDrivewayTexture, createGrassTexture, createShingleTexture, createPixelMaterial } from "../textures.js";
 import { createFrontDoor, createMailbox, createPicketFence, createWindow } from "../props.js";
 import { createHedge, createPalm } from "../shop-exterior.js";
@@ -21,6 +22,7 @@ export function buildFloridaSuburban(recipe, textures) {
   const seed=recipe.seed;
   const root=new THREE.Group();
   root.userData.fitFoundation=true;
+  root.userData.hasOpenableGarageDoor=true;
   const main=layout.parts[0];
   root.userData.supportSize=[main.w,main.d,main.x,main.z];
   const [lotW,lotD]=layout.lot;
@@ -83,7 +85,11 @@ export function buildFloridaSuburban(recipe, textures) {
     groups.push(local);
     box(local,w+.095,slab,d+.09,0,slab/2,0,slabMat).userData.footing="slab";
     const side=role==="main"?wall:wingWall;
-    if (role !== "lanai") box(local,w,h,d,0,slab+h/2,0,role==="screen"?darkScreen:side);
+    if (role === "garage") {
+      buildGarageShellAndInterior(local, { w, d, h, slab, wallMat: side, bays: suburbanGarageBays(part) });
+    } else if (role !== "lanai") {
+      box(local,w,h,d,0,slab+h/2,0,role==="screen"?darkScreen:side);
+    }
     const options={width:w,depth:d,ridgeHeight:ridge,roofMaterial:shingle,trimMaterial:roofEdge,tileWorldSize:1.6};
     const shape=part.roof ?? (heading ? "gableZ" : "hip");
     const roof=shape==="shed"
@@ -98,6 +104,7 @@ export function buildFloridaSuburban(recipe, textures) {
 
     if(role==="garage") {
       const front=d/2;
+      const darkInterior=mat("#202528");
       if (part.bays===2) {
         const casing=mat(p.trim);
         const recess=mat("#414948");
@@ -106,18 +113,23 @@ export function buildFloridaSuburban(recipe, textures) {
         box(local,w-.18,.16,.15,0,lintelY,front+.095,casing);
         for (const [i,bay] of suburbanGarageBays(part).entries()) {
           const {x,w:width,h:height}=bay;
-          const doorY=slab+height/2;
-          box(local,width+.15,height+.06,.13,x,doorY+.015,front+.03,recess);
-          const door=box(local,width,height,.07,x,doorY,front+.09,doorSlats);
+          const topY=slab+height;
+          // Top-pivoted sectional door leaf: rolls smoothly up into the lintel.
+          const leaf=new THREE.Group();
+          leaf.name=`Garage door leaf ${i+1}`;
+          leaf.position.set(x,topY,front+.04);
+          leaf.userData.openableGarageDoor={bayIndex:i+1,width,height,open:0};
+          local.add(leaf);
+          const door=box(leaf,width,height,.07,0,-height/2,0,doorSlats);
           door.name=`Garage door ${i+1}`;
           door.userData.garageBay=i+1;
           for (const dy of [.42,.84,1.26,1.69])
-            box(local,width-.08,.027,.021,x,slab+dy,front+.133,panelShade);
+            box(leaf,width-.08,.027,.021,0,slab+dy-topY,.043,panelShade);
           for (const dx of [-.31,0,.31]) {
-            box(local,width*.22,.25,.026,x+dx*width,slab+1.88,front+.136,casing);
-            box(local,width*.19,.179,.021,x+dx*width,slab+1.88,front+.152,glass);
+            box(leaf,width*.22,.25,.026,dx*width,slab+1.88-topY,.046,casing);
+            box(leaf,width*.19,.179,.021,dx*width,slab+1.88-topY,.062,glass);
           }
-          box(local,.14,.06,.05,x,slab+.34,front+.153,recess);
+          box(leaf,.14,.06,.05,0,slab+.34-topY,.063,recess);
         }
         for (const x of [-w/2+.17,0,w/2-.17]) {
           box(local,.14,.24,.15,x,slab+1.67,front+.102,recess);
@@ -126,16 +138,21 @@ export function buildFloridaSuburban(recipe, textures) {
         continue;
       }
       const { w: doorW, h: doorH }=suburbanGarageBays(part)[0];
-      box(local,doorW+.2,doorH+.12,.10,0,slab+doorH/2+.055,front+.015,garageRim);
-      const mainDoor=box(local,doorW,doorH,.075,0,slab+doorH/2,front+.073,doorSlats);
+      const topY=slab+doorH;
+      const leaf=new THREE.Group();
+      leaf.name="Garage door leaf 1";
+      leaf.position.set(0,topY,front+.04);
+      leaf.userData.openableGarageDoor={bayIndex:1,width:doorW,height:doorH,open:0};
+      local.add(leaf);
+      const mainDoor=box(leaf,doorW,doorH,.075,0,-doorH/2,0,doorSlats);
       mainDoor.name="Closed sectional garage door";
-      for(let y=.38;y<1.88;y+=.33) box(local,doorW-.06,.025,.024,0,slab+y,front+.118,garageRim);
+      for(let y=.38;y<1.88;y+=.33) box(leaf,doorW-.06,.025,.024,0,slab+y-topY,.045,garageRim);
       const frontGlass=[-.92,-.46,0,.46,.92];
       if (!part.plainDoor) for(const wx of frontGlass){
-        box(local,.35,.25,.024,wx,slab+1.74,front+.118,trim);
-        box(local,.29,.192,.018,wx,slab+1.74,front+.132,glass);
+        box(leaf,.35,.25,.024,wx,slab+1.74-topY,.045,trim);
+        box(leaf,.29,.192,.018,wx,slab+1.74-topY,.059,glass);
       }
-      box(local,.115,.045,.045,0,slab+.39,front+.144,garageRim);
+      box(leaf,.115,.045,.045,0,slab+.39-topY,.071,garageRim);
       if (!part.plainDoor) for(const sx of [-1,1]) {
         box(local,.13,.23,.126,sx*1.57,1.93,front+.067,garageRim);
         box(local,.091,.13,.128,sx*1.57,1.91,front+.092,trim);

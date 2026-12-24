@@ -39,6 +39,15 @@ export const INTERIOR_ROOM = Object.freeze({
   exit: Object.freeze({ x: 0, z: 3.9, radius: 1.5 }),
 });
 
+const MIDNIGHT_BAR_ROOM = Object.freeze({
+  width: 12,
+  depth: 12,
+  wallHeight: 2.6,
+  centerZ: 1.5,
+  spawn: Object.freeze({ x: 0, z: 6.3, heading: Math.PI }),
+  exit: Object.freeze({ x: 0, z: 6.9, radius: 1.5 }),
+});
+
 // Stockroom shares the shop coordinate system. The partition is the old back wall.
 const partitionZ = -INTERIOR_ROOM.depth / 2;
 const doorX = -3.32, opening = 1.4;
@@ -72,6 +81,7 @@ export function interiorRoom(type) {
   if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
   if (type === "grocery") return groceryRoom;
   if (type === "gatorGals") return GATOR_GALS_ROOM;
+  if (type === "bar") return MIDNIGHT_BAR_ROOM;
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
@@ -391,16 +401,16 @@ export function interiorColliders(type) {
   if (isHomeInterior(type)) return interiorRoom(type).colliders;
   if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
-  const { width, depth } = INTERIOR_ROOM;
+  const { width, depth, centerZ = 0 } = type === "grocery" ? INTERIOR_ROOM : interiorRoom(type);
   const hw = width / 2;
   const hd = depth / 2;
   const t = 0.3;
   const colliders = [
     ...(type === "grocery" ? [...partition,...walls,...pallets] :
-      [{ x: 0, z: -hd - t / 2, halfW: hw + t, halfD: t / 2 }]), // back
-    { x: 0, z: hd + t / 2, halfW: hw + t, halfD: t / 2 }, // front (door wall)
-    { x: -hw - t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // left
-    { x: hw + t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // right
+      [{ x: 0, z: centerZ - hd - t / 2, halfW: hw + t, halfD: t / 2 }]), // back
+    { x: 0, z: centerZ + hd + t / 2, halfW: hw + t, halfD: t / 2 }, // front (door wall)
+    { x: -hw - t / 2, z: centerZ, halfW: t / 2, halfD: hd + t }, // left
+    { x: hw + t / 2, z: centerZ, halfW: t / 2, halfD: hd + t }, // right
   ];
   const {z,depth:counterDepth,halfWidths} = SHOP_COUNTER;
   if (halfWidths[type]) colliders.push({x:0,z,halfW:halfWidths[type],halfD:counterDepth/2}, SHOP_COUNTER.cashier);
@@ -443,11 +453,12 @@ export function interiorColliders(type) {
     }
     colliders.push({ x: 0, z: 2.2, halfW: 1.4, halfD: 0.4 });
   } else if (type === "bar") {
-    // Long counter, pool table mid-room, booths on the side walls.
-    colliders.push({ x: 0, z: 0.9, halfW: 1.5, halfD: 0.85 });
+    // Long counter, rotated snooker table mid-room, booths on side walls, jukebox front-left.
+    colliders.push({ x: 0, z: 1.5, halfW: 0.95, halfD: 1.6 });
     for (const sx of [-4.9, 4.9]) {
-      colliders.push({ x: sx, z: 0.9, halfW: 0.8, halfD: 1.6 });
+      colliders.push({ x: sx, z: 1.5, halfW: 0.8, halfD: 1.6 });
     }
+    colliders.push({ x: -5.35, z: 5.0, halfW: 0.6, halfD: 0.7 });
   } else if (type === "surf") {
     // Counter, surfboard racks on side walls, clothing racks mid-room.
     for (const sx of [-4.9, 4.9]) {

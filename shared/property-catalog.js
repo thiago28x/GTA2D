@@ -3,6 +3,7 @@
 import { FLORIDA_HOME_LAYOUTS, suburbanDrive, suburbanGarageBays } from "./florida-suburban.js";
 
 import { GULFSTREAM_PARKING, homeStorageKind } from "./trailer-parking.js";
+import { hasOpenableGarageDoor } from "./home-listings.js";
 import { deriveDoors } from "./interiors.js";
 
 const VICE_KEY = "vice-key-1";
@@ -67,12 +68,13 @@ export function propertyForPlacement(entry,regionId) {
   if (!door || door.type!==modelId) return null;
   const name=defaultName, cashPrice=entry.propertyPricing?.cashPrice??defaultCash, heatPrice=entry.propertyPricing?.heatPrice??defaultHeat;
   const storageKind=homeStorageKind(modelId);
+  const openableGarageDoor=hasOpenableGarageDoor(modelId);
   const label=name+(storageKind==="outdoor"?" · Outdoor parking":" · Garage");
-  const garage={enabled:true,buyable:true,price:0,label,capacity,storageKind,allowedKinds:["car"],propertyId:id,...geometry};
+  const garage={enabled:true,buyable:true,price:0,label,capacity,storageKind,hasOpenableGarageDoor:openableGarageDoor,allowedKinds:["car"],propertyId:id,...geometry};
   const [x,z]=world(entry,garage.doorOffset),[spawnX,spawnZ]=world(entry,garage.spawnOffset);
   const garagePoint={id:garageId,label,x,z,spawnX,spawnZ,spawnHeading:(entry.rotY??0)+garage.spawnHeadingOffset,
     radius:10,propertyId:id,garage};
-  return {id,regionId,placementId,modelId,name,cashPrice,heatPrice,capacity,storageKind,garageId,garage,garagePoint,storyOnly,doorId:door.doorId,x:door.x,z:door.z};
+  return {id,regionId,placementId,modelId,name,cashPrice,heatPrice,capacity,storageKind,hasOpenableGarageDoor:openableGarageDoor,garageId,garage,garagePoint,storyOnly,doorId:door.doorId,x:door.x,z:door.z};
 }
 export function listProperties(map,regionId=map?.regionId) {
   if (regionId!==VICE_KEY || map?.regionId!==regionId || !Array.isArray(map.objects)) return [];

@@ -1,7 +1,7 @@
 import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
-import { buildBar } from "./bar-interiors.js";
+import { buildBar, buildJukebox } from "./bar-interiors.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
 import { buildHomeInterior, HOME_ATMOSPHERE } from "./home-interior.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
@@ -261,9 +261,12 @@ export class InteriorWorld {
   }
 
   _buildShop(type, placement) {
-    const { width, depth, wallHeight } = INTERIOR_ROOM;
+    const room = type === "grocery" ? INTERIOR_ROOM : interiorRoom(type);
+    const { width, depth, wallHeight, centerZ = 0, exit } = room;
     const hw = width / 2;
     const hd = depth / 2;
+    const minZ = centerZ - hd;
+    const maxZ = centerZ + hd;
     const skin = {
       grocery: { floor: 0xd8cfb8, wall: 0xf2e8ce, trim: 0x3f7a4e },
       diner: { floor: 0x9fb6bd, wall: 0xf6e3c8, trim: 0xc22e3e },
@@ -276,7 +279,7 @@ export class InteriorWorld {
 
     if (type === "grocery") skin.tileColor = placement.previewTileColor ?? groceryTileColor(placement.id, placement.seed);
     this.finish = new InteriorFinishes(type, skin);
-    const floor = box(width + 0.6, 0.12, depth + 0.6, skin.floor, 0, -0.06, 0);
+    const floor = box(width + 0.6, 0.12, depth + 0.6, skin.floor, 0, -0.06, centerZ);
     floor.castShadow = false;
     this.group.add(floor);
     this.floorMap = interiorFloor(type, width, depth);
@@ -285,24 +288,24 @@ export class InteriorWorld {
       new THREE.MeshLambertMaterial({ map: this.floorMap, emissiveMap: this.floorMap }),
     );
     surface.rotation.x = -Math.PI / 2;
-    surface.position.y = 0.006;
+    surface.position.set(0, 0.006, centerZ);
     surface.receiveShadow = true;
     this.group.add(surface);
 
     const t = 0.3;
     const walls = [
-      type === "grocery" ? null : box(width + t * 2, wallHeight, t, skin.wall, 0, wallHeight / 2, -hd - t / 2),
-      box(depth, wallHeight, t, skin.wall, -hw - t / 2, wallHeight / 2, 0),
-      box(depth, wallHeight, t, skin.wall, hw + t / 2, wallHeight / 2, 0),
+      type === "grocery" ? null : box(width + t * 2, wallHeight, t, skin.wall, 0, wallHeight / 2, minZ - t / 2),
+      box(depth, wallHeight, t, skin.wall, -hw - t / 2, wallHeight / 2, centerZ),
+      box(depth, wallHeight, t, skin.wall, hw + t / 2, wallHeight / 2, centerZ),
     ];
     walls.forEach((wall, i) => wall && this.group.add(this.finish.wall(wall, i > 0)));
     // Leave room for the exit ring at its widest pulse.
     const halfOpening = EXIT_RING_RADIUS + 0.15;
     for (const side of [-1, 1]) {
-      const edge = INTERIOR_ROOM.exit.x + side * halfOpening;
+      const edge = exit.x + side * halfOpening;
       const span = hw + t - side * edge;
       const x = edge + side * span / 2;
-      const z = hd + t / 2;
+      const z = maxZ + t / 2;
       this.group.add(this.finish.wall(box(span, 0.85, t, skin.wall, x, 0.425, z)));
       this.finish.part(span, 0.05, t + 0.02, 0x272239, x, 0.875, z);
     }
@@ -314,11 +317,11 @@ export class InteriorWorld {
       buildStockroom(this.group, rear, this.finish, box);
     }
     const wallAccent = skin.tileColor ?? skin.trim;
-    rear.add(box(width, 0.32, 0.06, wallAccent, 0, wallHeight - 0.35, -hd + 0.04));
-    const sign = box(4.6, 0.85, 0.08, wallAccent, 0, wallHeight - 0.95, -hd + 0.06);
+    rear.add(box(width, 0.32, 0.06, wallAccent, 0, wallHeight - 0.35, minZ + 0.04));
+    const sign = box(4.6, 0.85, 0.08, wallAccent, 0, wallHeight - 0.95, minZ + 0.06);
     rear.add(sign);
     const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: 0, color: "#ffffff" });
-    tag.position.set(0, wallHeight - 0.73, -hd + 0.25);
+    tag.position.set(0, wallHeight - 0.73, minZ + 0.25);
     rear.add(tag);
     this.signTag = tag;
 
@@ -331,8 +334,8 @@ export class InteriorWorld {
     else if (type === "bar") this._buildBar(skin);
     else this._buildCounter(skin);
 
-    shadeInteriorFloor(this.floorMap, this.group.children);
-    this.finish.decorate(this.group);
+    shadeInteriorFloor(this.floorMap, this.group.children, centerZ);
+    this.finish.decorate(this.group, room);
     this.finish.build(this.group);
   }
 
@@ -618,46 +621,49 @@ export class InteriorWorld {
       this.group.add(box(0.12, 0.76, 0.12, 0x2f3542, sx, 0.38, SHOP_COUNTER.stoolZ));
       this.finish.part(.45,.048,.31,0x8e8790,sx,.585,SHOP_COUNTER.stoolZ-.07);
     }
-    // Pool table mid-room with balls.
-    this.group.add(box(3.0, 0.22, 1.7, 0x1f6a4a, 0, 0.82, 0.9));
-    this.group.add(box(3.2, 0.3, 1.9, 0x5e3a22, 0, 0.62, 0.9));
-    for (const [lx, lz] of [[-1.4, 0.2], [1.4, 0.2], [-1.4, 1.6], [1.4, 1.6]]) {
+    // Snooker table mid-room (rotated 90 degrees, centered at z = 1.5) with balls.
+    this.group.add(box(1.7, 0.22, 3.0, 0x1f6a4a, 0, 0.82, 1.5));
+    this.group.add(box(1.9, 0.3, 3.2, 0x5e3a22, 0, 0.62, 1.5));
+    for (const [lx, lz] of [[-0.7, 0.1], [0.7, 0.1], [-0.7, 2.9], [0.7, 2.9]]) {
       this.group.add(box(0.16, 0.55, 0.16, 0x3a2a1e, lx, 0.28, lz));
     }
     const ballColors = [0xffffff, 0xf2c144, 0xc22e3e, 0x22262e, 0x4688d9];
     ballColors.forEach((c, i) => {
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshLambertMaterial({ color: c }));
-      ball.position.set(-0.9 + i * 0.42, 1.0, 0.75 + (i % 2) * 0.3);
+      ball.position.set(-0.15 + (i % 2) * 0.3, 1.0, 0.6 + i * 0.42);
       this.group.add(ball);
     });
     // Raised rails and six recessed pockets.
     for (const side of [-1, 1]) {
-      this.finish.part(3.2, .2, .12, 0x613342, 0, .88, .9 + side * .89);
-      this.finish.part(.12, .2, 1.7, 0x613342, side * 1.54, .88, .9);
-      for (const x of [-1.45, 0, 1.45]) {
-        this.finish.part(.2, .025, .2, 0x19172b, x, .99, .9 + side * .82);
+      this.finish.part(1.9, .2, .12, 0x613342, 0, .88, 1.5 + side * 1.54);
+      this.finish.part(.12, .2, 3.0, 0x613342, side * .89, .88, 1.5);
+      for (const z of [0.05, 1.5, 2.95]) {
+        this.finish.part(.2, .025, .2, 0x19172b, side * .82, .99, z);
       }
     }
     // Booths on side walls.
     for (const sx of [-4.9, 4.9]) {
-      this.group.add(this.finish.cushion(box(1.6, 0.55, 3.2, 0x7a2d3a, sx, 0.28, 0.9), 0x7a2d3a));
-      this.group.add(this.finish.cushion(box(0.2, 1.05, 3.2, 0x5e2230, sx + (sx < 0 ? -0.75 : 0.75), 0.55, 0.9), 0x5e2230));
-      this.group.add(box(1.1, 0.08, 2.4, 0x8a6a44, sx + (sx < 0 ? 0.55 : -0.55), 0.78, 0.9));
+      this.group.add(this.finish.cushion(box(1.6, 0.55, 3.2, 0x7a2d3a, sx, 0.28, 1.5), 0x7a2d3a));
+      this.group.add(this.finish.cushion(box(0.2, 1.05, 3.2, 0x5e2230, sx + (sx < 0 ? -0.75 : 0.75), 0.55, 1.5), 0x5e2230));
+      this.group.add(box(1.1, 0.08, 2.4, 0x8a6a44, sx + (sx < 0 ? 0.55 : -0.55), 0.78, 1.5));
     }
-    // Hanging lamps over the pool table.
-    for (const sx of [-1.1, 0, 1.1]) {
-      this.group.add(box(0.04, 0.7, 0.04, 0x22262e, sx, 2.85, 0.9));
+    // Hanging lamps over the snooker table.
+    for (const sz of [0.4, 1.5, 2.6]) {
+      this.group.add(box(0.04, 0.7, 0.04, 0x22262e, 0, 2.85, sz));
       const shade = new THREE.Mesh(
         new THREE.ConeGeometry(0.4, 0.38, 12, 1, true),
         new THREE.MeshLambertMaterial({ color: 0x1f6a4a, side: THREE.DoubleSide }),
       );
-      shade.position.set(sx, 2.42, 0.9);
+      shade.position.set(0, 2.42, sz);
       this.group.add(shade);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
-      bulb.position.set(sx, 2.3, 0.9);
+      bulb.position.set(0, 2.3, sz);
       this.group.add(bulb);
       this.finish.lamp(this.group, bulb.position);
     }
+    // Jukebox on the front-left wall for NPCs to dance to.
+    const animateJukebox = buildJukebox(this.group, -5.35, 5.0, Math.PI / 2, skin.trim);
+    if (animateJukebox) this.bar = { animate: animateJukebox, dispose() {} };
   }
 
   makeItRain(player, multiplier = 1) {

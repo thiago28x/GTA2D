@@ -43,7 +43,7 @@ export const COMPANION_VENUES = Object.freeze({
   diner: venue("diner","Seagrape Diner","shoreline-diner","diner","diner",["coffee","meal"],cafe),
   bar: venue("bar","Midnight Bar","added-12-house-midnightBar","bar","bar",["beer","rum"],[
     counterPair("midnight-stools",-1.3,0,SHOP_COUNTER.stoolZ,.86,-2.90,SHOP_COUNTER.height+.002,point(-.65,-3.72),-1.53),
-  ],point(-1.35,2.42)),
+  ],point(-2.3,4.0)),
   donut: venue("donut","Glazed","added-5-house-donutShop","donut","diner",["coffee","glazedDonut"],cafe),
   gator: venue("gator","Gator Gal’s","added-1-house-gatorGals","gatorGals","diner",["swampStack","keyLimeShake"],gator),
   tiki: venue("tiki","Salty Parrot","added-2-house-tikiBar","tikiBar","bar",["rum","special"],[tiki],point(.10,2.72)),

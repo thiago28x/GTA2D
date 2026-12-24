@@ -179,7 +179,16 @@ export class IslandMap {
   }
 
   selectWaypoint(pin) {
-    this.onWaypoint(pin && { x: pin.x, z: pin.z, name: pin.name });
+    this.onWaypoint(pin && {
+      x: pin.x,
+      z: pin.z,
+      name: pin.name,
+      ...(pin.parkingBox ? { parkingBox: pin.parkingBox } : {}),
+      ...(pin.buildingId ? { buildingId: pin.buildingId } : {}),
+      ...(pin.propertyId ? { propertyId: pin.propertyId } : {}),
+      ...(pin.garageId ? { garageId: pin.garageId } : {}),
+      ...(pin.isCarTarget ? { isCarTarget: true } : {}),
+    });
   }
 
   hitPin(x, y) {

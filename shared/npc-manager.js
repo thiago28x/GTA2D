@@ -127,39 +127,76 @@ function isNpcDriveableVehicle(vehicle) {
   return Boolean(vehicle && !isAircraft && !NON_DRIVING_VEHICLE_CATEGORIES.has(category));
 }
 
+const CIVILIAN_PASSIVE_REJECT_CHANCE = 0.3;
+
 // Ambient civilians pause to acknowledge a nearby driver's invitation, then
 // return to their ordinary routine. No on-foot rejection or ambient solicitation.
+// Rejected vehicles trigger far less often passively and rely on disgusted
+// emoji reactions rather than cluttering the screen with overhead text.
 function stepCivilianApproach(npc, dt, ctx) {
   if (!npc.civilianCompanion || npc._dayPresetId || npc.reaction || npc.inVehicle || npc.ejection) return false;
   let trigger = null;
   for (const obs of ctx.observers) {
     if (!obs?.vehicle || obs.companionQuiet || obs.interior || obs.pendingRespawn) continue;
-    const radius = obs.honking ? NIGHT_WORKER_RADII.honk : NIGHT_WORKER_RADII.pullUp;
-    const speedLimit = obs.honking ? 10 : 4.5;
+    const approach = companionVehicleApproach(obs, ctx.map);
+    const rejected = approach.verdict === "reject";
+    const radius = obs.honking
+      ? NIGHT_WORKER_RADII.honk
+      : (rejected ? NIGHT_WORKER_RADII.rejectPullUp : NIGHT_WORKER_RADII.pullUp);
+    const speedLimit = obs.honking ? 10 : (rejected ? 2.6 : 4.5);
     const d = dist2D(obs.x, obs.z, npc.x, npc.z);
     if (d <= radius && Math.abs(obs.speed || 0) <= speedLimit &&
       (!trigger || (obs.honking && !trigger.obs.honking) ||
-        (Boolean(obs.honking) === Boolean(trigger.obs.honking) && d < trigger.d))) trigger = {obs,d};
+        (Boolean(obs.honking) === Boolean(trigger.obs.honking) && d < trigger.d))) {
+      trigger = { obs, d, approach };
+    }
   }
   const prev = npc.socialApproach;
   if (prev) prev.cooldown = Math.max(0, prev.cooldown - dt);
   if (!trigger) {
-    if (prev) prev.active = false;
+    if (prev) {
+      prev.active = false;
+      prev.ignored = false;
+    }
     return false;
   }
-  const {obs} = trigger;
-  const {verdict, reason} = companionVehicleApproach(obs,ctx.map);
+  const { obs, approach } = trigger;
+  const { verdict, reason } = approach;
+  if (verdict === "reject" && !obs.honking) {
+    const sameApproach = prev?.active && prev.target === obs.id && prev.reason === reason;
+    if (sameApproach && prev.ignored) return false;
+    if (!sameApproach && ctx.rng() >= CIVILIAN_PASSIVE_REJECT_CHANCE) {
+      npc.socialApproach = {
+        active: true,
+        ignored: true,
+        target: obs.id,
+        reason,
+        cooldown: prev?.cooldown ?? 0,
+        lastLine: prev?.lastLine ?? null,
+      };
+      return false;
+    }
+  }
   const pose = verdict === "accept" ? "beckon" : "reject";
-  npc.heading = lerpAngle(npc.heading, Math.atan2(obs.x-npc.x,obs.z-npc.z), Math.min(1,dt*8));
+  npc.heading = lerpAngle(npc.heading, Math.atan2(obs.x - npc.x, obs.z - npc.z), Math.min(1, dt * 8));
   npc.pose = pose;
-  npc.animPhase += dt*(pose === "beckon" ? 2.4 : 2.6);
-  if (!prev || (prev.reason !== reason && prev.cooldown <= 4.5) ||
-    ((!prev.active || prev.target !== obs.id || obs.honking) && prev.cooldown <= 0)) {
-    const text = pickNightWorkerLine(civilianApproachBank(verdict,reason),ctx.rng,prev?.lastLine);
-    npc.socialApproach = {active:true, target:obs.id, reason, cooldown:NIGHT_WORKER_TIMERS.reactionLineCooldown, lastLine:text};
-    ctx.onNightWorkerLine?.({npc,kind:pose,reason,text});
+  npc.animPhase += dt * (pose === "beckon" ? 2.4 : 2.6);
+  const shouldEmitLine = verdict === "accept" || Boolean(obs.honking);
+  if (shouldEmitLine && (!prev || (prev.reason !== reason && prev.cooldown <= 4.5) ||
+    ((!prev.active || prev.target !== obs.id || obs.honking) && prev.cooldown <= 0))) {
+    const text = pickNightWorkerLine(civilianApproachBank(verdict, reason), ctx.rng, prev?.lastLine);
+    const cooldown = verdict === "reject"
+      ? NIGHT_WORKER_TIMERS.rejectReactionLineCooldown
+      : NIGHT_WORKER_TIMERS.reactionLineCooldown;
+    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown, lastLine: text };
+    ctx.onNightWorkerLine?.({ npc, kind: pose, reason, text });
   } else if (prev) {
     prev.active = true;
+    prev.ignored = false;
+    prev.target = obs.id;
+    prev.reason = reason;
+  } else {
+    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown: 0, lastLine: null };
   }
   return true;
 }
@@ -640,7 +677,12 @@ registerRoutine({
       if (obs.honking && d <= NIGHT_WORKER_RADII.honk && speed <= 10) {
         if (!honkMatch || d < honkMatch.d) honkMatch = { obs, d, isHonk: true };
       } else if (obs.vehicle && d <= NIGHT_WORKER_RADII.pullUp && speed <= 4.5) {
-        if (!pullUpMatch || d < pullUpMatch.d) pullUpMatch = { obs, d, isHonk: false };
+        const approach = companionVehicleApproach(obs, ctx.map);
+        const allowPullUp = approach.verdict === "accept" ||
+          (d <= NIGHT_WORKER_RADII.rejectPullUp && speed <= 2.6);
+        if (allowPullUp && (!pullUpMatch || d < pullUpMatch.d)) {
+          pullUpMatch = { obs, d, isHonk: false, approach };
+        }
       } else if (!obs.vehicle && d <= NIGHT_WORKER_RADII.onFootReject) {
         if (!onFootMatch || d < onFootMatch.d) onFootMatch = { obs, d, isHonk: false };
       }
@@ -652,7 +694,7 @@ registerRoutine({
     const trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
     if (trigger) {
       const { obs, isHonk } = trigger;
-      const { verdict, reason } = companionVehicleApproach(obs,ctx.map);
+      const { verdict, reason } = trigger.approach ?? companionVehicleApproach(obs, ctx.map);
       const desiredPhase = verdict === "accept" ? "beckon" : "reject";
       const prevPhase = st.phase;
       const targetChanged = st.reactionTargetId !== obs.id;
@@ -677,7 +719,9 @@ registerRoutine({
       if (canEmit) {
         const text = pickNightWorkerLine(lineBankForReaction(verdict, reason), ctx.rng, st.lastLine);
         st.lastLine = text;
-        st.reactionCooldown = NIGHT_WORKER_TIMERS.reactionLineCooldown;
+        st.reactionCooldown = verdict === "reject"
+          ? NIGHT_WORKER_TIMERS.rejectReactionLineCooldown
+          : NIGHT_WORKER_TIMERS.reactionLineCooldown;
         st.ambientCooldown = NIGHT_WORKER_TIMERS.ambientLineCooldown;
         ctx.onNightWorkerLine?.({ npc, kind: desiredPhase, reason, text });
       }

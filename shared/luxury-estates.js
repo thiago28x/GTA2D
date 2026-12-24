@@ -20,9 +20,22 @@ export function luxuryGarageParts(spec) {
 export function luxuryEstateFootprint(spec, scale = 1) {
   // The yard and open porch are not walls; roof-only/elevated masses aren't
   // ground obstacles unless they also have a lower structural part.
-  const parts = spec.parts.filter(p => p.role !== "porch" && !(p.baseY >= 3.1)).map(({ x, z, w, d }) => ({
-    x: x * scale, z: z * scale, halfW: w * scale / 2, halfD: d * scale / 2, heading: 0,
-  }));
+  const wallT = 0.28;
+  const parts = [];
+  for (const p of spec.parts) {
+    if (p.role === "porch" || p.baseY >= 3.1) continue;
+    const { x, z, w, d, role } = p;
+    if (role === "garage") {
+      // Hollow 3-wall garage collider (open front) so players can drive inside.
+      parts.push(
+        { x: (x - w / 2 + wallT / 2) * scale, z: z * scale, halfW: wallT * scale / 2, halfD: d * scale / 2, heading: 0 },
+        { x: (x + w / 2 - wallT / 2) * scale, z: z * scale, halfW: wallT * scale / 2, halfD: d * scale / 2, heading: 0 },
+        { x: x * scale, z: (z - d / 2 + wallT / 2) * scale, halfW: w * scale / 2, halfD: wallT * scale / 2, heading: 0 },
+      );
+    } else {
+      parts.push({ x: x * scale, z: z * scale, halfW: w * scale / 2, halfD: d * scale / 2, heading: 0 });
+    }
+  }
   const minZ = Math.min(...parts.map(p => p.z - p.halfD));
   const maxZ = Math.max(...parts.map(p => p.z + p.halfD));
   const halfW = Math.max(...parts.map(p => Math.abs(p.x) + p.halfW));

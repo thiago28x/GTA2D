@@ -233,7 +233,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onSce
     if (c.canUse && candidate?.problem && !active) {
       if (lastRefusal?.id!==candidate.id || lastRefusal?.problem!==candidate.problem) {
         lastRefusal={id:candidate.id,problem:candidate.problem};
-        onCarRefusal?.(candidate.wireId,candidate.problem);
+        onCarRefusal?.(candidate.wireId,candidate.problem,{explicit:false});
       }
     } else lastRefusal=null;
     const shouldShow=c.canUse && Boolean((active && !passiveParty) || candidate && !candidate.problem);
@@ -295,7 +295,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onSce
     if(Number.isFinite(msg.money))onCash?.(msg.money);
     const carRefusal=msg.carRefusal || (msg.stage==="closed" && typeof msg.problem==="string" &&
       (msg.problem.startsWith("reject_") || ["ride_unavailable","unsupported_car","pull_over"].includes(msg.problem)));
-    if(carRefusal)onCarRefusal?.(msg.npcId,msg.problem);
+    if(carRefusal)onCarRefusal?.(msg.npcId,msg.problem,{explicit:true});
     if(!carRefusal && msg.stage!=="closed" && (msg.delta || msg.reason || msg.problem))onResult?.(msg);
     if(msg.actor || msg.removedActor)onActor?.(msg);
     if(Object.hasOwn(msg,"scene"))onScene?.(msg.scene);
