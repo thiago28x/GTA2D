@@ -7,20 +7,22 @@ import { bagText, collectingItemName } from "./collecting-ui-copy.js";
 // family (#e03c3c), one pale highlight pixel cluster, crisp edges, hard
 // drop shadow. Drawn from a pixel grid so it stays chunky at any size.
 const BAG_PIXELS = [
-  "....KKKK....",
-  "...K....K...",
-  "..KKKKKKKK..",
-  ".KRRRRRRRRK.",
-  "KRWWRRRRRRRK",
-  "KRRDDDDDDRRK",
-  "KRRDDDDDDRRK",
-  ".KRRRRRRRRK.",
-  ".KRCCCCCCRK.",
-  ".KRCccccCRK.",
-  ".KRCCCCCCRK.",
-  "..KKKKKKKK..",
+  ".....KKKK.....",
+  "....K....K....",
+  "...KKKKKKKK...",
+  "..KBBBBBBBBK..",
+  ".KBWWBBBBBBBK.",
+  ".KBBBBBBBBBBK.",
+  ".KDDDDDDDDDDK.",
+  ".KBBBBBBBBBBK.",
+  "KKBBKKKKKKBBKK",
+  "KBKBKPPPPKBKBK",
+  "KBKBKPPPPKBKBK",
+  "KKBBKPPPPKBBKK",
+  ".KBBKKKKKKBBK.",
+  "..KKKKKKKKKK..",
 ];
-const BAG_PALETTE = { K: "#1c1821", R: "#e03c3c", D: "#a11f2e", W: "#ffd7d7", C: "#ffe3b3", c: "#f2b25c" };
+const BAG_PALETTE = { K: "#1c1821", B: "#2ea88a", D: "#1d7a63", W: "#fff3d6", P: "#f2c14e" };
 function bagIconSvg(size) {
   let rects = "";
   BAG_PIXELS.forEach((row, y) => {
@@ -29,7 +31,7 @@ function bagIconSvg(size) {
       if (fill) rects += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
     }
   });
-  return '<svg viewBox="0 0 12 12" width="' + size + '" height="' + size + '" shape-rendering="crispEdges" ' +
+  return '<svg viewBox="0 0 14 14" width="' + size + '" height="' + size + '" shape-rendering="crispEdges" ' +
     'aria-hidden="true" style="display:block;filter:drop-shadow(2px 2px 0 #1c1821)">' + rects + "</svg>";
 }
 
