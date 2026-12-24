@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { COLLECTION_BIRDS,COLLECTION_FISH,PHOTO_RANGE,PHOTO_HALF_ANGLE,FISH_RANGE,FISH_CAST_MS,FISH_WINDOW_MS } from "../shared/collection-wildlife-catalog.js";
-import { OCEAN_SURFACE_Y } from "../shared/island-math.js";
+import { createFishingPresentation,FISH_TROPHY_MS } from "./fishing-presentation.js";
+import { bagText } from "./collecting-ui-copy.js";
 
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node;};
 const angleDiff=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
@@ -12,23 +13,33 @@ const active=(b,time)=>{
   return s<e?h>=s&&h<e:h>=s||h<e;
 };
 const css=`
-.collection-camera{position:fixed;inset:0;z-index:85;pointer-events:none;font:600 15px/1.35 system-ui,sans-serif;color:#fff}
-.collection-camera[hidden],.collection-fishing[hidden]{display:none}
-.collection-camera .viewfinder{position:absolute;left:18%;right:18%;top:22%;bottom:22%;border:2px solid rgba(255,255,255,.76);border-radius:14px;box-shadow:0 0 0 100vmax #05161f33;display:grid;place-items:center}
-.collection-camera .viewfinder::before{content:"+";font:200 27px/1 system-ui;color:#eaf9ffba;text-shadow:0 1px 4px #000}
-.collection-camera.target .viewfinder{border-color:#a9ffd9}
-.collection-camera .subject-marker{position:absolute;width:30px;height:30px;transform:translate(-50%,-50%);border:1.5px dashed #a9ffd9;border-radius:5px;box-shadow:0 0 3px #142a32;pointer-events:none}.collection-camera .subject-marker[hidden]{display:none}
-.collection-camera .camera-copy{position:absolute;top:11%;left:50%;transform:translateX(-50%);padding:8px 13px;border-radius:8px;background:#102028d9;text-align:center;max-width:80vw;white-space:nowrap}
+.collection-camera{position:fixed;inset:0;z-index:85;pointer-events:none;font:600 15px/1.35 var(--th-body,system-ui);color:var(--th-ink,#23203a)}
+.collection-camera[hidden],.collection-fishing[hidden],.collection-fishing [hidden]{display:none!important}
+.collection-camera .viewfinder{position:absolute;left:18%;right:18%;top:22%;bottom:22%;border:2px solid var(--th-cream,#fff6e5);border-radius:5px;box-shadow:0 0 0 100vmax #23203a35;display:grid;place-items:center}
+.collection-camera .viewfinder::before{content:"+";font:200 27px/1 system-ui;color:var(--th-cream,#fff6e5);text-shadow:0 1px 4px #23203a}
+.collection-camera.target .viewfinder{border-color:var(--th-teal,#12b5a5)}
+.collection-camera .subject-marker{position:absolute;width:30px;height:30px;transform:translate(-50%,-50%);border:2px dashed var(--th-teal,#12b5a5);border-radius:4px;box-shadow:0 0 3px #23203a;pointer-events:none}.collection-camera .subject-marker[hidden]{display:none}
+.collection-camera .camera-copy{position:absolute;top:11%;left:50%;transform:translateX(-50%);padding:8px 13px;background:var(--th-cream,#fff6e5);border:2px solid var(--th-ink,#23203a);box-shadow:var(--th-shadow-sm,3px 3px #23203a);text-align:center;max-width:80vw;white-space:nowrap}
 .collection-camera .camera-controls{position:absolute;bottom:max(9%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center}
-.collection-camera button,.collection-fishing button{pointer-events:auto;color:#fff;border:1px solid #a6e8e4;border-radius:22px;background:#132b35ed;padding:10px 17px;font:650 14px system-ui;cursor:pointer;min-height:44px}
-.collection-camera .shutter{background:#ecf9f0;color:#1a3032;min-width:88px;border:3px solid #99d5c4}
-.collection-camera .shutter:disabled{opacity:.55}
-.collection-camera .flash{position:absolute;inset:0;background:white;opacity:0;transition:opacity .20s}
-.collection-camera .flash.on{opacity:.8;transition:none}
-.collection-fishing{position:fixed;bottom:max(13%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:75;display:flex;gap:10px;align-items:center;padding:10px 15px;background:#122731ed;color:#fff;border:1px solid #527f81;border-radius:10px;font:600 14px system-ui;pointer-events:none;white-space:nowrap}
-.collection-fishing button:disabled{opacity:.6}
-.collection-fishing.ready{border-color:#9ff2c3}
-@media(max-width:650px){.collection-camera .viewfinder{left:11%;right:11%;top:18%;bottom:20%}.collection-camera .camera-copy{top:6%}.collection-camera .camera-controls{bottom:5%}.collection-fishing{bottom:17%;max-width:90vw}}
+body.th-game .collection-camera button,body.th-game .collection-fishing button,.collection-camera button,.collection-fishing button{pointer-events:auto;color:var(--th-ink,#23203a);border:2px solid var(--th-ink,#23203a);border-radius:3px;background:var(--th-cream,#fff6e5);padding:7px 13px;font:800 13px var(--th-body,system-ui);text-transform:none;clip-path:none;transform:none;box-shadow:var(--th-shadow-sm,3px 3px #23203a);cursor:pointer;min-height:42px;white-space:nowrap}
+body.th-game .collection-camera .shutter,.collection-camera .shutter{background:var(--th-yellow,#ffc61a);min-width:88px}
+.collection-camera .shutter:disabled,.collection-fishing button:disabled{opacity:.55;cursor:default}
+.collection-camera .flash{position:absolute;inset:0;background:white;opacity:0;transition:opacity .20s}.collection-camera .flash.on{opacity:.8;transition:none}
+.collection-fishing{position:static;align-self:flex-end;z-index:75;width:min(256px,calc(100vw - 24px));background:var(--th-cream,#fff6e5);color:var(--th-ink,#23203a);border:2px solid var(--th-ink,#23203a);box-shadow:var(--th-shadow-sm,3px 3px #23203a);font:700 13px/1.25 var(--th-body,Verdana);pointer-events:none;overflow:hidden}
+.collection-fishing .fish-stripe{height:6px;background:var(--th-checker,repeating-linear-gradient(90deg,#f43f7f 0 12px,#12b5a5 12px 24px))}
+.collection-fishing .fish-body{display:grid;grid-template-columns:1fr auto;gap:6px 9px;padding:10px;align-items:center}
+.collection-fishing .fish-title{font:italic 900 17px/1.1 var(--th-display,Arial Black);text-transform:uppercase;letter-spacing:-.02em;color:var(--th-ink,#23203a);grid-column:1/-1}
+.collection-fishing .fish-copy{font-size:12px;color:var(--th-muted,#6f6890);min-width:0}
+.collection-fishing .fish-meter{grid-column:1/-1;background:#e9dfd1;height:7px;overflow:hidden;border:1px solid var(--th-ink,#23203a);border-radius:2px}.collection-fishing .fish-meter i{display:block;height:100%;width:100%;transform-origin:left;background:var(--th-teal,#12b5a5)}
+.collection-fishing.ready .fish-title{color:var(--th-teal-dark,#0b7c74)}.collection-fishing.ready button,body.th-game .collection-fishing.ready button{background:var(--th-yellow,#ffc61a);animation:fish-bite .55s ease-in-out 2}
+.collection-fishing.ready .fish-meter i{background:var(--th-yellow,#ffc61a)}
+.collection-fishing.caught .fish-title{color:var(--th-pink,#f43f7f);font-size:19px}.collection-fishing.caught .fish-copy{font-size:14px;font-weight:900;color:var(--th-ink,#23203a);grid-column:1/-1}.collection-fishing .fish-result{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:6px;border-top:1px dashed #b8a8a4;color:var(--th-teal-dark,#0b7c74);font-size:11px}.collection-fishing .fish-rarity{padding:3px 5px;background:#d5efe5;color:#145849;font-weight:900;text-transform:uppercase}.collection-fishing .fish-rarity[data-rarity=uncommon]{background:#fee6b1;color:#965e11}.collection-fishing .fish-rarity[data-rarity=rare]{background:#ffd6e4;color:#a32e64}
+.collection-fishing.caught .fish-body{animation:fish-catch .24s ease-out}.collection-fishing.missed .fish-title{color:var(--th-red,#e83a2a)}
+@keyframes fish-bite{50%{box-shadow:0 0 0 3px #f43f7f}}@keyframes fish-catch{from{transform:translateY(5px);opacity:.4}to{transform:none;opacity:1}}
+@media(max-width:650px){.collection-camera .viewfinder{left:11%;right:11%;top:18%;bottom:20%}.collection-camera .camera-copy{top:6%}.collection-camera .camera-controls{bottom:5%}}
+body.touch-device .collection-fishing{position:fixed;top:calc(env(safe-area-inset-top,0px) + var(--touch-map-width,216px) * .452 + 8px);left:max(var(--hud-edge,6px),env(safe-area-inset-left));right:auto;width:min(220px,30vw)}body.touch-device .collection-fishing .fish-body{padding:var(--hud-pad,6px);gap:var(--hud-pad-sm,4px)}body.touch-device .collection-fishing .fish-title{font-size:14px}body.touch-device .collection-fishing button{padding:5px 7px;min-height:38px}
+body.touch-device.collection-fishing-active #mobileFire,body.touch-device.collection-fishing-active .mobile-aim-reticle,body.touch-device.collection-catch-showcase #mobileAction{visibility:hidden!important}
+.collection-fishing.is-undocked{position:fixed;top:150px;right:16px}
 `;
 
 export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish,onStatus=()=>{}}){
@@ -85,26 +96,18 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
   const controls=el("div","camera-controls"),capture=el("button","shutter","Capture"),close=el("button","","Close");
   capture.type=close.type="button";capture.disabled=true;
   controls.append(close,capture);const flash=el("div","flash"); overlay.append(frame,marker,copy,controls,flash);document.body.append(overlay);
-  const fishPanel=el("div","collection-fishing"),fishCopy=el("span","","Casting…"),fishButton=el("button","","Reel in");
-  fishPanel.hidden=true;fishButton.type="button";fishButton.disabled=true;fishPanel.append(fishCopy,fishButton);document.body.append(fishPanel);
-
-  // Physical fishing rod, line and float exist only while the current player
-  // is casting. No per-site geometry or idle scene cost.
-  const rod=new THREE.Group(),rodStick=part(rod,cylinder,"#695442",0,.55,0,.021,1.10,.021);
-  rodStick.rotation.x=.55;rodStick.position.z=.29;
-  part(rod,ellipsoid,"#6a7c76",0,.20,.08,.055,.065,.04);
-  rod.visible=false;root.add(rod);
-  const lineGeometry=new THREE.BufferGeometry(),linePositions=new Float32Array(9);
-  lineGeometry.setAttribute("position",new THREE.BufferAttribute(linePositions,3));
-  const lineMat=new THREE.LineBasicMaterial({color:0xcdd8d7,transparent:true,opacity:.86});
-  const line=new THREE.Line(lineGeometry,lineMat);line.frustumCulled=false;line.visible=false;root.add(line);
-  const float=part(root,ellipsoid,"#df634f",0,0,0,.055,.09,.055);float.visible=false;
+  const fishPanel=el("div","collection-fishing"),fishStripe=el("div","fish-stripe"),fishBody=el("div","fish-body"),fishTitle=el("strong","fish-title","Fishing"),fishCopy=el("span","fish-copy","Casting…"),fishButton=el("button","","Reel in");
+  const meter=el("div","fish-meter"),meterFill=el("i");meter.append(meterFill);
+  const fishResult=el("div","fish-result"),fishRarity=el("span","fish-rarity"),fishBag=el("span","","+1 in bag");fishResult.append(fishRarity,fishBag);fishResult.hidden=true;
+  fishPanel.hidden=true;fishPanel.setAttribute("role","status");fishButton.type="button";fishButton.disabled=true;fishBody.append(fishTitle,fishCopy,fishButton,meter,fishResult);fishPanel.append(fishStripe,fishBody);const hudDock=document.querySelector(".hud-top-right");if(hudDock)hudDock.append(fishPanel);else{fishPanel.classList.add("is-undocked");document.body.append(fishPanel);}
+  const presentation=createFishingPresentation(root);
   const project=new THREE.Vector3();
-  let birds=[],spots=[],worldTime=0,cameraOpen=false,interior=false,selected=null,photoPending=false,photoTimeout=0,fishSession=null,fishPending=false,fishTimeout=0;
+  let birds=[],spots=[],worldTime=0,cameraOpen=false,interior=false,selected=null,photoPending=false,photoTimeout=0,fishSession=null,fishPending=false,fishTimeout=0,caught=null,noticeUntil=0,noticeMode=null,pendingSpot=null;
   const getPlayer=()=>typeof player==="function"?player():player;
   const getCamera=()=>typeof camera==="function"?camera():camera;
   const usable=()=>{const p=getPlayer();return p&&!interior&&!p.isSwimming&&!p.isInVehicle&&(p.mode==null||p.mode==="foot");};
   function sync(snapshot={}){
+    if(fishSession||fishPending||caught||noticeMode)endFish();
     birds=(snapshot.birds??[]).filter(b=>COLLECTION_BIRDS[b.speciesId]&&[b.x,b.y,b.z,b.heading].every(Number.isFinite));
     spots=(snapshot.fishingSpots??[]).filter(s=>typeof s.id==="string"&&[s.x,s.z,s.y,s.heading,s.waterX,s.waterZ].every(Number.isFinite));
     const ids=new Set(birds.map(b=>b.id));
@@ -129,7 +132,7 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     return best?.b??null;
   }
   function openCamera(){
-    if(!usable()||fishSession||fishPending)return false;
+    if(!usable()||fishSession||fishPending||caught)return false;
     cameraOpen=true;overlay.hidden=false;return true;
   }
   function closeCamera(){cameraOpen=false;overlay.hidden=true;selected=null;return true;}
@@ -154,38 +157,56 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     for(const s of spots){const delta=dist(p,s);if(delta<=d){d=delta;closest=s;}}
     return closest;
   }
-  function endFish(){
-    fishSession=null;fishPending=false;fishPanel.hidden=true;rod.visible=line.visible=float.visible=false;
+  function showFishState(mode,title,copy){
+    if(fishPanel.dataset.state!==mode){fishPanel.dataset.state=mode;fishPanel.className="collection-fishing "+mode;document.body.classList.toggle("collection-fishing-active",mode!=="missed");document.body.classList.toggle("collection-catch-showcase",mode==="caught");}
+    fishPanel.hidden=false;if(fishTitle.textContent!==title)fishTitle.textContent=title;if(fishCopy.textContent!==copy)fishCopy.textContent=copy;
+    fishButton.hidden=mode!=="casting"&&mode!=="ready"&&mode!=="reeling";
+    fishButton.disabled=mode!=="ready";meter.hidden=mode==="caught"||mode==="missed";
+    fishResult.hidden=mode!=="caught";
   }
+  function setMeter(value){const transform=`scaleX(${Math.round(Math.max(0,Math.min(1,value))*100)/100})`;if(meterFill.style.transform!==transform)meterFill.style.transform=transform;}
+  function endFish(){fishSession=null;fishPending=false;pendingSpot=null;caught=null;noticeUntil=0;noticeMode=null;fishPanel.hidden=true;delete fishPanel.dataset.state;document.body.classList.remove("collection-fishing-active","collection-catch-showcase");presentation.stop();}
+  function failFish(message){endFish();noticeMode="missed";noticeUntil=performance.now()+1900;showFishState("missed",message,"");}
   function fishAtNearest(){
+    if(caught||fishPending)return true;
     const spot=nearFishingSpot();
-    if(!spot||fishPending)return false;
+    if(!spot)return false;
     if(fishSession){
-      if(spot.id!==fishSession.spot.id||performance.now()<fishSession.ready||performance.now()>fishSession.expires)return false;
-      fishPending=true;fishTimeout=performance.now()+5000;fishButton.disabled=true;
-      try{const sent=onFish?.({action:"finish",token:fishSession.token});if(sent===false)endFish();}catch{endFish();}
+      const now=performance.now();
+      if(spot.id!==fishSession.spot.id||now<fishSession.ready||now>fishSession.expires)return true;
+      fishPending=true;fishTimeout=now+5000;showFishState("reeling","Reeling in…","Hold tight");
+      try{const sent=onFish?.({action:"finish",token:fishSession.token});if(sent===false)failFish("Fishing unavailable");}catch{failFish("Fishing unavailable");}
       return true;
     }
-    fishPending=true;fishTimeout=performance.now()+5000;
-    try{const sent=onFish?.({action:"start",spotId:spot.id});if(sent===false){fishPending=false;return false;}}
-    catch{fishPending=false;return false;}
+    noticeMode=null;noticeUntil=0;pendingSpot=spot;fishPending=true;fishTimeout=performance.now()+5000;
+    showFishState("casting","Casting…","Sending the line");setMeter(0);
+    try{const sent=onFish?.({action:"start",spotId:spot.id});if(sent===false){endFish();return false;}}
+    catch{endFish();return false;}
     return true;
   }
   function fishingResult(result={}){
     fishPending=false;
     if(!result.ok){
-      const msg={BAG_FULL:"Bag full",WAIT:"Wait for a bite",MISSED:"The fish got away",UNAVAILABLE:"Fishing unavailable"}[result.code]??"Fishing unavailable";
-      onStatus(msg);if(result.code!=="WAIT")endFish();return;
+      if(result.code==="WAIT"&&fishSession)return;
+      failFish({BAG_FULL:"Bag full",WAIT:"Wait a moment",MISSED:"The fish got away",UNAVAILABLE:"Fishing unavailable"}[result.code]??"Fishing unavailable");return;
     }
     if(result.token&&!result.itemId){
-      const spot=nearFishingSpot();if(!spot)return;
+      const spot=pendingSpot??nearFishingSpot();pendingSpot=null;if(!spot||!usable())return endFish();
       const readyMs=Number.isFinite(result.serverNow)&&Number.isFinite(result.readyAt)?Math.max(0,result.readyAt-result.serverNow):FISH_CAST_MS;
       const duration=Number.isFinite(result.expiresAt)&&Number.isFinite(result.readyAt)?Math.max(0,result.expiresAt-result.readyAt):FISH_WINDOW_MS;
       const now=performance.now();
-      fishSession={token:result.token,spot,ready:now+readyMs,expires:now+readyMs+duration};
-      fishPanel.hidden=false;fishButton.disabled=true;return;
+      fishSession={token:result.token,spot,started:now,ready:now+readyMs,expires:now+readyMs+duration};
+      showFishState("casting","Fishing","Waiting for a bite…");setMeter(0);return;
     }
-    if(result.itemId)onStatus("Caught "+(COLLECTION_FISH[result.itemId.replace(/^fish-/,"")]?.name??"a fish"));
+    if(result.itemId){
+      const id=result.itemId.replace(/^fish-/,""),def=COLLECTION_FISH[id],spot=fishSession?.spot;
+      if(result.idempotentReplay||!def){endFish();return;}
+      fishSession=null;pendingSpot=null;
+      if(!usable()){endFish();onStatus("Caught "+def.name);return;}
+      caught={id,def,spot,start:performance.now()};
+      showFishState("caught","Catch secured!",def.name);fishRarity.textContent=bagText(def.rarity);fishRarity.dataset.rarity=def.rarity;
+      return;
+    }
     endFish();
   }
   fishButton.onclick=fishAtNearest;
@@ -209,30 +230,29 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     }
     if(cameraOpen&&!usable())closeCamera();
     if(photoPending&&now>photoTimeout)photoResult({ok:false});
-    if(fishPending&&now>fishTimeout){endFish();onStatus("Fishing timed out");}
+    if(fishPending&&now>fishTimeout)failFish("Fishing timed out");
     if(cameraOpen){
       selected=targetBird();
       overlay.classList.toggle("target",Boolean(selected));marker.hidden=!selected;
       capture.disabled=photoPending||!selected;
       copy.textContent=photoPending?"Capturing…":selected?"Bird in frame":"Find a bird · face the subject";
     }
+    if(caught){
+      if(!usable()||args.blocked||p.speed>.6||p.isJumping||now-caught.start>=FISH_TROPHY_MS){endFish();return;}
+      presentation.celebrate(p,caught,now,getCamera());return;
+    }
+    if(noticeMode&&now>=noticeUntil){noticeMode=null;fishPanel.hidden=true;}
     if(fishSession){
       const spot=fishSession.spot;
-      if(!usable()||dist(p,spot)>FISH_RANGE+.12||now>fishSession.expires){endFish();onStatus("Cast cancelled");return;}
+      if(!usable()||args.blocked||dist(p,spot)>FISH_RANGE+.12||p.speed>.6||p.isJumping){endFish();return;}
+      if(now>fishSession.expires&&!fishPending){failFish("The fish got away");return;}
       const ready=now>=fishSession.ready;
-      fishPanel.classList.toggle("ready",ready);
-      fishCopy.textContent=fishPending?"Reeling in…":ready?"Fish on the line!":"Waiting for a bite…";
-      fishButton.disabled=!ready||fishPending;
-      const y=Number.isFinite(p.group?.position?.y)?p.group.position.y:spot.y;
-      const sn=Math.sin(spot.heading),cs=Math.cos(spot.heading);
-      rod.position.set(p.x+sn*.20,y+.64,p.z+cs*.20);rod.rotation.y=spot.heading;
-      const bob=OCEAN_SURFACE_Y+.08+Math.sin(now*.007)*.025+(ready?Math.sin(now*.021)*.065:0);
-      linePositions.set([p.x+sn*.78,y+1.62,p.z+cs*.78,(p.x+spot.waterX)/2,y+.52,(p.z+spot.waterZ)/2,spot.waterX,bob,spot.waterZ]);
-      lineGeometry.attributes.position.needsUpdate=true;
-      float.position.set(spot.waterX,bob,spot.waterZ);
-      rod.visible=line.visible=float.visible=true;
+      if(fishPending){showFishState("reeling","Reeling in…","Hold tight");setMeter(1);}
+      else if(ready){showFishState("ready","Fish on the line!","Reel in before it escapes");setMeter((fishSession.expires-now)/(fishSession.expires-fishSession.ready));}
+      else{showFishState("casting",now-fishSession.started<720?"Casting…":"Fishing","Waiting for a bite…");setMeter((now-fishSession.started)/Math.max(1,fishSession.ready-fishSession.started));}
+      presentation.casting(p,fishSession,now,fishPending);
     }
   }
-  function dispose(){closeCamera();endFish();root.removeFromParent();for(const geo of [ellipsoid,box,cone,cylinder,lineGeometry])geo.dispose();for(const mat of materials.values())mat.dispose();lineMat.dispose();overlay.remove();fishPanel.remove();style.remove();rigs.clear();}
-  return {sync,update,openCamera,closeCamera,get cameraOpen(){return cameraOpen;},get fishing(){return Boolean(fishSession||fishPending);},capturePhoto,photoResult,nearFishingSpot,fishAtNearest,fishingResult,dispose};
+  function dispose(){closeCamera();endFish();root.removeFromParent();presentation.dispose();for(const geo of [ellipsoid,box,cone,cylinder])geo.dispose();for(const mat of materials.values())mat.dispose();overlay.remove();fishPanel.remove();style.remove();rigs.clear();}
+  return {sync,update,openCamera,closeCamera,get cameraOpen(){return cameraOpen;},get fishing(){return Boolean(fishSession||fishPending||caught);},get fishingPrompt(){return fishSession&&!fishPending&&performance.now()>=fishSession.ready?"Reel in":fishSession||fishPending||caught?null:"Fish";},cancelFishing:endFish,capturePhoto,photoResult,nearFishingSpot,fishAtNearest,fishingResult,dispose};
 }

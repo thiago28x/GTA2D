@@ -42,16 +42,15 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
   let progress = {}, learned = new Set(), activeTab = "bag", selected = null, family = "";
   // ---- inventory menu (B / bag button) ----
   const root = document.createElement("div");
-  root.style.cssText =
-    "position:fixed;inset:0;z-index:85;display:none;align-items:center;justify-content:center;" +
-    "background:rgba(4,10,16,.55);font-family:system-ui,sans-serif";
+  root.className = "collect-bag-overlay";
+  root.style.display = "none";
   root.innerHTML =
     '<section class="collect-bag-panel" role="dialog" aria-modal="true" aria-label="Bag">' +
     '<header class="collect-bag-head"><b style="font-size:20px;display:flex;align-items:center;gap:8px">' + bagIconSvg(24) + '<span data-bag-title>Bag</span></b><span data-slots></span><button type="button" data-bag-close aria-label="Close">×</button></header>' +
     '<nav class="collect-bag-tabs"><button type="button" data-bag-tab="bag"></button><button type="button" data-bag-tab="compendium"></button></nav>' +
     '<div data-progress class="collect-bag-progress"></div>' +
-    '<div data-filter class="collect-bag-filter" hidden><select aria-label="Category"></select></div>' +
-    '<div data-grid class="collect-bag-grid"></div><div data-details class="collect-bag-details"></div>' +
+    '<div class="collect-bag-content"><div class="collect-bag-browser"><div data-filter class="collect-bag-filter" hidden><select aria-label="Category"></select></div>' +
+    '<div data-grid class="collect-bag-grid"></div></div><div data-details class="collect-bag-details"></div></div>' +
     '<small data-bag-keys class="collect-bag-keys">B / Esc</small></section>';
   document.body.appendChild(root);
   const grid = root.querySelector("[data-grid]");
@@ -79,27 +78,81 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
     ".collecting-bag-button.bag-storing{animation:bag-store-pulse .55s ease-out}" +
     ".bag-store-arrow{position:absolute;left:50%;top:-14px;pointer-events:none;" +
     "animation:bag-store-arrow .55s ease-out forwards}" +
-    `.collect-bag-panel{width:min(500px,94vw);max-height:90dvh;display:flex;flex-direction:column;background:#101b25;border:1px solid #536975;border-radius:15px;color:#fff;box-shadow:0 12px 52px #0009;padding:14px;gap:8px;overflow:hidden}
-    .collect-bag-head{display:flex;align-items:center;gap:8px}.collect-bag-head [data-slots]{margin-left:auto;font-size:12px;color:#b6c6c8;font-weight:700}
-    body.th-game .collect-bag-panel button,.collect-bag-panel button{clip-path:none;transform:none;box-shadow:none;text-transform:none;letter-spacing:normal;font:inherit;border:1px solid #455f6b;color:#e7f4f1;background:#21323b;border-radius:8px;cursor:pointer}
-    .collect-bag-head button{font-size:24px!important;width:36px;height:36px;padding:0}
-    .collect-bag-tabs{display:flex;gap:6px}.collect-bag-tabs button{flex:1;min-height:36px;font-size:13px!important;font-weight:800!important}
-    .collect-bag-tabs button[aria-selected=true]{background:#276955!important;color:#e1ffed!important;border-color:#54bd9e!important}
-    .collect-bag-progress{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:#c1d0cf}
-    .collect-bag-progress b{color:#83ead4}.collect-bag-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(64px,max-content);align-content:start;gap:6px;overflow:auto;overscroll-behavior:contain;min-height:0}.collect-bag-grid.is-compendium{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(42px,max-content)}
-    .collect-bag-cell{min-height:64px;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px;word-break:normal;overflow-wrap:anywhere}
-    button.collect-bag-cell{font-size:11px!important;text-align:center}.collect-bag-cell[aria-pressed=true]{border-color:#60d5ba!important;background:#1d5347!important}
-    .collect-bag-grid.is-compendium .collect-bag-cell{display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto;gap:1px 6px;align-content:center;justify-items:start;aspect-ratio:auto;min-height:42px;text-align:left;padding:5px 6px;line-height:1.2}
-    .collect-bag-grid.is-compendium .icon{grid-row:1/3;align-self:center;justify-self:center}
-    .collect-bag-grid.is-compendium .collect-bag-cell strong{font-size:12px;overflow-wrap:break-word}
-    .collect-bag-cell small{line-height:1.15}.collect-bag-cell:not(button){border:1px dashed #40535b;border-radius:8px;opacity:.45}.collect-bag-cell .icon{font-size:25px;line-height:1}.collect-bag-cell small{color:#80dfc6;font-size:11px;font-weight:800}
-    .collect-bag-cell.unknown{opacity:.5}.collect-bag-details{min-height:45px;color:#c6d1cf;font-size:12px;border-top:1px solid #3a4d56;padding-top:7px}
-    .collect-bag-details b{color:#f4e9cb}.collect-bag-details p{margin:3px 0}.collect-bag-destinations{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-    body.th-game .collect-bag-panel .collect-bag-destinations button,.collect-bag-destinations button{padding:4px 7px;font-size:11px;min-height:28px;font-weight:700;color:#9cf3db;border-color:#3d8d7a}
-    .collect-bag-keys{color:#8c9b9b;font-size:11px}
-    .collect-bag-filter select{color:#e9f4ed;background:#263c43;border:1px solid #526b75;padding:6px 9px;border-radius:6px;width:100%;font:inherit}
+    `
+    .collect-bag-overlay{position:fixed;inset:0;z-index:85;display:flex;align-items:center;justify-content:center;background:rgba(23,20,43,.45);padding:16px;font:13px/1.35 var(--th-body);color:var(--th-ink);box-sizing:border-box}
+    .collect-bag-panel,.collect-bag-panel *{box-sizing:border-box}
+    .collect-bag-panel{position:relative;width:min(650px,100%);max-height:90dvh;display:flex;flex-direction:column;background:var(--th-cream);border:3px solid var(--th-ink);box-shadow:var(--th-shadow);padding:22px 14px 12px;gap:10px;overflow:hidden}
+    .collect-bag-panel::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:var(--th-checker);border-bottom:2px solid var(--th-ink)}
+    .collect-bag-head{display:flex;align-items:center;gap:10px;flex:none}
+    .collect-bag-head [data-bag-title]{font-family:var(--th-display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:24px;line-height:1;color:var(--th-ink);text-shadow:2px 2px 0 var(--th-yellow)}
+    .collect-bag-head [data-slots]{margin-left:auto;font-size:12px;font-weight:900;white-space:nowrap;background:var(--th-white);border:2px solid var(--th-ink);padding:4px 8px}
+    body.th-game .collect-bag-panel button,.collect-bag-panel button{clip-path:none;transform:none;box-shadow:none;text-transform:none;letter-spacing:normal;font:inherit;border:2px solid var(--th-ink);color:var(--th-ink);background:var(--th-white);border-radius:4px;cursor:pointer;transition:background .12s}
+    body.th-game .collect-bag-head button,.collect-bag-head button{font-size:24px;font-weight:900;background:var(--th-yellow);width:36px;height:36px;flex:none;padding:0;line-height:1;box-shadow:var(--th-shadow-sm)}
+    body.th-game .collect-bag-head button:hover,.collect-bag-head button:hover{background:var(--th-pink-soft)}
+    .collect-bag-tabs{display:flex;gap:8px;flex:none}
+    body.th-game .collect-bag-tabs button,.collect-bag-tabs button{flex:1;min-height:35px;padding:5px 10px;font-family:var(--th-display);font-style:italic;text-transform:uppercase;font-size:13px;font-weight:900;background:#f0e6d8;border-radius:0;clip-path:var(--th-slant)}
+    body.th-game .collect-bag-tabs button[aria-selected=true],.collect-bag-tabs button[aria-selected=true]{background:var(--th-teal);color:var(--th-ink)}
+    body.th-game .collect-bag-tabs button:not([aria-selected=true]):hover{background:var(--th-yellow)}
+    .collect-bag-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex:none}
+    .collect-bag-progress>span{display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 8px;border:1.5px solid var(--th-ink);background:#fce0df;color:var(--th-muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.035em}
+    .collect-bag-progress>span:nth-child(2){background:#d9f0e5}.collect-bag-progress>span:nth-child(3){background:#ffebbc}
+    .collect-bag-progress b{color:var(--th-ink);font-size:12px;font-weight:900;text-transform:none;letter-spacing:0}
+    .collect-bag-content{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:10px;min-height:0;flex:1}
+    .collect-bag-browser{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
+    .collect-bag-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:85px;align-content:start;gap:6px;overflow:auto;overscroll-behavior:contain;min-height:0;padding:1px 3px 3px 1px;scrollbar-width:thin;scrollbar-color:var(--th-pink) var(--th-paper)}
+    .collect-bag-grid.is-compendium{grid-template-columns:1fr;grid-auto-rows:minmax(46px,max-content);max-height:340px}
+    .collect-bag-cell{min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;overflow-wrap:anywhere}
+    body.th-game .collect-bag-cell,.collect-bag-cell{font-size:11px;text-align:center;padding:4px}
+    body.th-game button.collect-bag-cell:hover,button.collect-bag-cell:hover{background:#ffedcf}
+    body.th-game button.collect-bag-cell[aria-pressed=true],button.collect-bag-cell[aria-pressed=true]{border-color:var(--th-ink);background:#d9f0e5;box-shadow:2px 2px 0 var(--th-teal-dark);outline:2px solid var(--th-teal);outline-offset:-4px}
+    .collect-bag-grid.is-compendium .collect-bag-cell{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:6px;min-height:42px;text-align:left;padding:5px 8px;line-height:1.2}
+    .collect-bag-grid.is-compendium .icon{justify-self:center}
+    .collect-bag-grid.is-compendium .collect-bag-cell strong{font-size:12px}
+    .collect-bag-cell strong{font-weight:800;line-height:1.2}
+    .collect-bag-grid:not(.is-compendium) .collect-bag-cell strong{flex:none;display:-webkit-box;max-width:100%;font-size:10px;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal}
+    .collect-bag-grid:not(.is-compendium) .collect-bag-cell small{flex:none}
+    .collect-bag-cell small{line-height:1.15;color:var(--th-teal-dark);font-size:10px;font-weight:900}
+    .collect-bag-cell:not(button){border:2px dashed #c6b89d;border-radius:4px;background:#f7ecd9}
+    .collect-bag-cell .icon{flex:none;font-size:24px;line-height:1}
+    .collect-bag-cell.unknown{background:#f6ecd9;color:var(--th-muted)}
+    .collect-bag-cell.unknown .icon{font-family:var(--th-display);font-size:21px;color:#978da9}
+    .collect-bag-cell.unknown small{color:var(--th-muted)}
+    .collect-bag-details{min-width:0;overflow:auto;min-height:0;color:var(--th-muted);font-size:12px;border:2px solid var(--th-ink);background:var(--th-paper);padding:12px;scrollbar-width:thin}
+    .collect-bag-details-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+    .collect-bag-detail-icon{width:42px;height:42px;flex:none;display:grid;place-items:center;font-size:27px;background:#f0dce8;border:2px solid var(--th-ink);border-radius:4px}
+    .collect-bag-details b{display:block;color:var(--th-ink);font-size:15px;line-height:1.25;font-weight:900}
+    .collect-bag-details .collect-rarity{display:inline-block;color:var(--th-muted);font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
+    .collect-bag-details .collect-rarity.rare{color:#b22258}.collect-bag-details .collect-rarity.uncommon{color:var(--th-teal-dark)}
+    .collect-bag-details p{margin:6px 0;line-height:1.35}
+    .collect-bag-details p strong{display:block;font-size:10px;color:var(--th-ink);font-weight:900;text-transform:uppercase;letter-spacing:.05em}
+    .collect-bag-destinations{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+    body.th-game .collect-bag-panel .collect-bag-destinations button,.collect-bag-destinations button{padding:5px 7px;font-size:11px;min-height:30px;font-weight:900;color:var(--th-ink);background:#d9f0e5;text-align:left}
+    body.th-game .collect-bag-destinations button:hover{background:var(--th-yellow)}
+    .collect-bag-keys{color:var(--th-muted);font-size:10px;text-align:right;font-weight:800;flex:none}
+    .collect-bag-filter select{color:var(--th-ink);background:var(--th-white);border:2px solid var(--th-ink);border-radius:0;padding:5px 8px;width:100%;font:inherit;font-weight:800}
     .collect-bag-panel [hidden]{display:none!important}
-    @media(max-height:480px){.collect-bag-panel{max-height:94dvh;padding:8px;gap:5px}.collect-bag-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(48px,max-content)}.collect-bag-grid.is-compendium{grid-template-columns:repeat(2,minmax(0,1fr))}.collect-bag-cell{min-height:48px}.collect-bag-cell .icon{font-size:19px}.collect-bag-details{min-height:30px;font-size:11px}.collect-bag-tabs button{min-height:28px}}
+    body.th-game.touch-device .collect-bag-overlay{padding:max(var(--hud-edge),env(safe-area-inset-top)) max(var(--hud-edge),env(safe-area-inset-right)) max(var(--hud-edge),env(safe-area-inset-bottom)) max(var(--hud-edge),env(safe-area-inset-left))}
+    body.th-game.touch-device .collect-bag-panel{width:min(690px,100%);max-height:100%;padding:calc(var(--hud-pad) + 8px) var(--hud-pad) var(--hud-pad);gap:var(--hud-gap)}
+    body.th-game.touch-device .collect-bag-head [data-bag-title]{font-size:20px}
+    body.th-game.touch-device .collect-bag-head button{width:32px;height:32px}
+    body.th-game.touch-device .collect-bag-tabs button{min-height:30px}
+    body.th-game.touch-device .collect-bag-progress>span{padding:var(--hud-pad-sm);gap:0}
+    body.th-game.touch-device .collect-bag-content{gap:var(--hud-gap)}
+    body.th-game.touch-device .collect-bag-details{padding:var(--hud-pad)}
+    body.th-game.touch-device .collect-bag-keys{display:none}
+    body.th-game.touch-device .collect-bag-grid{gap:var(--hud-gap);grid-auto-rows:62px}
+    body.th-game.touch-device .collect-bag-cell{min-height:44px}
+    body.th-game.touch-device .collect-bag-cell .icon{font-size:21px}
+    body.th-game.touch-device .collect-bag-grid.is-compendium .collect-bag-cell{min-height:36px;padding:var(--hud-pad-sm)}
+    body.th-game.touch-device .collect-bag-grid:not(.is-compendium) .collect-bag-cell strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:10px}
+    body.th-game.touch-device .collect-bag-grid.is-compendium{grid-auto-rows:minmax(36px,max-content)}
+    @media(max-width:500px) and (orientation:portrait){
+      body.th-game.touch-device .collect-bag-content{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+      body.th-game.touch-device .collect-bag-details{max-height:188px}
+      body.th-game.touch-device .collect-bag-grid.is-compendium{max-height:44dvh}
+      body.th-game.touch-device .collect-bag-destinations{flex-direction:row;flex-wrap:wrap}
+    }
+    @media(prefers-reduced-motion:reduce){.collect-bag-panel button{transition:none}}
     `;
   document.head.appendChild(bagStyle);
   function animateStored() {
@@ -174,11 +227,16 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
     const item=COLLECTING_ITEMS[selected];
     if(!item){addText(details,"span",bagText("selectItem"));return;}
     const name=collectingItemName(selected);
-    addText(details,"b",name+" · "+bagText(item.rarity??"common"));
-    if(item.sourceLabel)addText(details,"p",bagText("source")+": "+item.sourceLabel);
+    const top=addText(details,"div","","collect-bag-details-top");
+    addText(top,"span",item.icon||"◆","collect-bag-detail-icon");
+    const heading=addText(top,"div","");
+    addText(heading,"b",name);
+    addText(heading,"span",bagText(item.rarity??"common"),"collect-rarity "+(item.rarity??"common"));
+    if(item.sourceLabel){const source=addText(details,"p","");addText(source,"strong",bagText("source"));addText(source,"span",item.sourceLabel);}
     const sinks=[...new Set((item.sinks??[]).map(s=>s.id))];
     if(!sinks.length)return;
     if(!onLocateSink){addText(details,"p",bagText("destination")+": "+sinks.map(collectionSinkName).join(" · "));return;}
+    const dest=addText(details,"p","");addText(dest,"strong",bagText("destination"));
     const group=addText(details,"div","","collect-bag-destinations");
     for(const id of sinks){
       const button=addText(group,"button",collectionSinkName(id)+" · "+bagText("locate"));
@@ -220,6 +278,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
     grid.replaceChildren();grid.classList.toggle("is-compendium",activeTab==="compendium");
     filter.hidden=activeTab!=="compendium";
     if(activeTab==="bag"){
+      if(!stacks.some(([id])=>id===selected))selected=stacks[0]?.[0]??null;
       for(const [id,qty] of stacks)renderCell(id,qty);
       for(let i=stacks.length;i<BAG_SLOTS;i++){const blank=document.createElement("div");blank.className="collect-bag-cell";grid.append(blank);}
     }else{
@@ -229,7 +288,9 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
       if(!families.includes(family))family="";
       category.value=family;
       const filtered=entries.filter(([,item])=>!family||categoryOf(item)===family);
-      for(const [id] of filtered.sort((a,b)=>Number(discovered(b[0]))-Number(discovered(a[0]))||collectingItemName(a[0]).localeCompare(collectingItemName(b[0]))))renderCell(id,null,discovered(id));
+      filtered.sort((a,b)=>Number(discovered(b[0]))-Number(discovered(a[0]))||collectingItemName(a[0]).localeCompare(collectingItemName(b[0])));
+      if(!filtered.some(([id])=>id===selected))selected=filtered[0]?.[0]??null;
+      for(const [id] of filtered)renderCell(id,null,discovered(id));
     }
     renderDetails();
   }

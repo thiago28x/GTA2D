@@ -639,6 +639,7 @@ function collectionOutdoorPrompt(){
   return collectionOutdoorAt(collectionCollectors,player);
 }
 function tryCollectionOutdoor(){
+  if(wildlifeView.fishing)return wildlifeView.fishAtNearest();
   const site=collectionOutdoorPrompt();
   if(site)return openCollectionVenue(site);
   return Boolean(wildlifeView.fishAtNearest?.());
@@ -4807,7 +4808,7 @@ function fireTankCannon() {
 }
 
 function attemptFire() {
-  if (isCrossingDoor() || handoffLocked) return false;
+  if (wildlifeView.fishing || wildlifeView.cameraOpen || isCrossingDoor() || handoffLocked) return false;
   if (captureUntil) return;
   if (characterMenu.open || characterMenu.waitingForTap) return false;
   if (interiorState) return false; // holstered indoors
@@ -5153,6 +5154,7 @@ if (isTouchDevice) {
     if (characterMenu.open) {characterMenu.confirm();return;}
     if (companionUi.partyMenuOpen) {companionUi.confirmPartyMenu();return;}
     if (paintGarage?.active) return;
+    if (wildlifeView.fishing) { wildlifeView.fishAtNearest();return; }
     if (tryMissionInteraction()) return;
     if (!npcUi.dialogueOpen && worldSpeech.companionTalking && atInteriorExit() && toggleInteriorInteraction(true))return;
     if (interiorState && !interiorPrompt() && tryEnterInteriorVehicle()) return;
@@ -5397,6 +5399,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (k === "e" && !e.repeat) {
+    if (wildlifeView.fishing) { wildlifeView.fishAtNearest();return; }
     if (tryMissionInteraction()) return;
     const foamCar = getFoamVehicle();
     if (foamCar) return requestFoamRepair(foamCar);
@@ -6050,8 +6053,10 @@ function tick(now) {
       mobileLabel=label;
     } else if(collectorNear){
       text=isTouchDevice?collectorNear.label:`E · ${collectorNear.label}`;mobileLabel=collectorNear.label;
-    } else if(fishNear){
-      text=isTouchDevice?"Fish":"E · Fish";mobileLabel="FISH";
+    } else if(fishNear || wildlifeView.fishing){
+      const label=wildlifeView.fishingPrompt;
+      if(label){text=isTouchDevice?label:`E · ${label}`;mobileLabel=label.toUpperCase();}
+      else if(wildlifeView.fishing)mobileLabel="WAIT";
     } else if (fruitNear) {
       const label = collectingPickupLabel(fruitNear.itemId);
       text = isTouchDevice ? label : "[E] " + label;
@@ -6166,7 +6171,7 @@ function tick(now) {
   hudDirector.setLock("travis-cinematic", HUD_TIER.CUTSCENE, Boolean(travisCinematics?.playing || missionState?.travisScene));
   hudDirector.setLock("handoff", HUD_TIER.CUTSCENE, Boolean(handoffScene));
   hudDirector.setLock("overlay", HUD_TIER.OVERLAY, Boolean(
-    islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open || collectionVenue.open || standMenu.open || paintGarage?.active
+    islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open || collectionVenue.open || collectingBag.open || wildlifeView.cameraOpen || wildlifeView.fishing || standMenu.open || paintGarage?.active
   ));
   hudDirector.setLock("dialogue", HUD_TIER.DIALOGUE, Boolean(npcUi.dialogueOpen || missionChoiceUI?.open));
   docksidePhone?.refreshAvailability();
@@ -6203,7 +6208,7 @@ function tick(now) {
     else if (aimAssist.lastTurn !== player.heading || player.isInVehicle) aimAssist.steering = player.heading;
   }
   const equipped = WEAPONS_BY_ID[loadout.selected];
-  const canFireNow = !wildlifeView.cameraOpen && !handoffScene &&
+  const canFireNow = !wildlifeView.fishing && !wildlifeView.cameraOpen && !handoffScene &&
     !captureUntil && !interiorState && !weaponWheel.isOpen && settingsOverlay.hidden &&
     !characterMenu.open && !characterMenu.waitingForTap &&
     !paintGarage?.active && renderer.mode !== "overview" && !player.isSwimming &&
@@ -6268,7 +6273,7 @@ function tick(now) {
   beachCollectibles.update(player, !interiorState && world.group.visible);
   collectorView.update(player,!interiorState&&world.group.visible);
   collectionStorageView.update(player,performance.now(),Boolean(interiorState?.cast));
-  wildlifeView.update({worldTime:dayNight.worldTime,interior:Boolean(interiorState)});
+  wildlifeView.update({worldTime:dayNight.worldTime,interior:Boolean(interiorState),blocked:handoffScene||crossingDoor||islandMap.open||!settingsOverlay.hidden||shopMenu.open||homeMenuOpen()||collectingBag.open||npcUi.dialogueOpen||docksidePhone.isOpen||wakeIntro?.playing||missionState?.travisScene});
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();
   let expX = 0;
