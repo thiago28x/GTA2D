@@ -6,6 +6,7 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
   const cylinder=new THREE.CylinderGeometry(1,1,1,12);
   const hex=new THREE.CylinderGeometry(1,1,1,6);
   const shard=new THREE.OctahedronGeometry(1);
+  const ring=new THREE.TorusGeometry(1,.19,5,14);
   const materials={
     ceramic:new THREE.MeshLambertMaterial({color:"#e7dfc6"}),
     steel:new THREE.MeshLambertMaterial({color:"#9caeb6"}),
@@ -75,6 +76,65 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
       const lip=add(shell,belly,[.13,.058,.105],[.125,.054,.09]);lip.rotation.y=.55;
       add(shell,shade,[.14,.087,.12],[.074,.025,.05]);
       for(let i=0;i<3;i++)add(shell,main,[.075-i*.077,.13-i*.018,-.055+i*.015],[.022,.038,.024]);
+    }else if(model==="scallop" || model==="cockle"){
+      // A scallop has a broad fan and a tiny hinge; cockles have a thick,
+      // round profile with short raised ribs across their dome.
+      const scallop=model==="scallop";
+      const ribCount=scallop?9:7;
+      add(shell,shade,[0,.035,scallop?.04:0],[scallop?.19:.19,.04,scallop?.155:.165]);
+      for(let i=0;i<ribCount;i++){
+        const a=(i-(ribCount-1)/2)*Math.PI/(ribCount+1), r=scallop?.094:.062;
+        const x=Math.sin(a)*r,z=Math.cos(a)*r;
+        const rib=add(shell,i%2===0?main:accent,[x,.055,z-.025],[scallop?.055:.05,scallop?.034:.075,scallop?.145:.142]);
+        rib.rotation.y=a;
+      }
+      bar(scallop?accent:shade,0,.047,-.108,.09,.045,.052);
+      if(item.variant==="prickly")for(let i=-2;i<=2;i++)add(shard,accent,[i*.055,.112,.055],[.016,.028,.021]);
+    }else if(model==="olive" || model==="cowrie"){
+      const olive=model==="olive";
+      add(shell,main,[0,.076,0],[olive?.108:.128,.078,olive?.202:.153]);
+      const seam=bar(shade,0,.122,.008,.017,.014,olive?.30:.21);
+      seam.rotation.y=.22;
+      if(olive){
+        for(let i=0;i<4;i++){
+          const band=bar(accent,0,.111,-.09+i*.06,.155,.013,.023);
+          band.rotation.y=(i%2?.27:-.27);
+        }
+        add(shell,accent,[0,.07,-.168],[.074,.072,.082]);
+      }else{
+        for(const side of [-1,1])for(let i=0;i<5;i++)bar(belly,side*.046,.124,-.081+i*.04,.031,.012,.012);
+        add(shell,accent,[.07,.121,-.066],[.025,.015,.025]);
+      }
+    }else if(model==="whelk" || model==="queenConch"){
+      // Long tapered spindle, flared aperture and raised whorl tips.
+      const queen=model==="queenConch";
+      for(let i=0;i<5;i++){
+        const r=.13*(1-i*.15);
+        const p=add(shell,i%2?accent:main,[.10-i*.079,.065+i*.006,-.025],[r,r*.67,r*.86]);
+        p.rotation.y=i*.65;
+        for(let j=0;j<3;j++)add(shard,main,[.10-i*.079,.122-i*.012,-.07+j*.048],[.018,.027,.014]);
+      }
+      add(shell,queen?accent:belly,[.105,.039,.105],[queen?.205:.12,.043,queen?.17:.095]);
+      add(shell,shade,[.126,.068,.12],[queen?.108:.075,.022,.052]);
+      add(shard,accent,[-.225,.045,-.025],[.075,.044,.036]);
+    }else if(model==="sandDollar"){
+      disc(shade,.019,.162,.037);disc(main,.04,.152,.023);
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*2/5;
+        const petal=add(shell,accent,[Math.sin(a)*.055,.057,Math.cos(a)*.055],[.018,.012,.046]);petal.rotation.y=a;
+      }
+      disc(belly,.058,.018,.01);
+    }else if(model==="nautilus"){
+      // The broad round spiral and alternating chamber stripes are a very
+      // different silhouette from the pointed whelk and conch.
+      add(shell,main,[0,.088,0],[.186,.088,.174]);
+      for(let i=0;i<9;i++){
+        const a=i*.66,r=.022+i*.014;
+        const p=add(shell,i%2?shade:belly,[Math.cos(a)*r,.16-i*.005,Math.sin(a)*r],[.032+i*.003,.019,.047+i*.005]);
+        p.rotation.y=-a;
+      }
+      add(shell,belly,[.133,.047,.069],[.105,.035,.092]);
+      add(shell,shade,[.156,.083,.086],[.069,.014,.054]);
     }else if(model==="pearl"){
       add(shell,c.ceramic,[0,.038,0],[.18,.044,.15]);
       const upper=add(shell,c.ceramic,[0,.075,-.105],[.18,.05,.13]);upper.rotation.x=-.45;
@@ -93,9 +153,62 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
       disc(dark,.044,.167,.016);disc(c.steel,.053,.128,.003);disc(dark,.056,.125,.008);
       disc(c.coral,.063,.058,.007);disc(shade,.069,.012,.006);
     }else if(model==="doubloon"){
-      disc(c.bronze,.019,.14,.033);disc(main,.041,.128,.021);disc(c.honey,.055,.105,.011);
+      disc(shade,.019,.14,.033);disc(main,.041,.128,.021);disc(accent,.055,.105,.011);
       bar(c.bronze,0,.065,0,.025,.009,.117);bar(c.bronze,0,.065,0,.087,.009,.026);
       for(let i=0;i<8;i++){const a=i*Math.PI/4;add(cylinder,c.bronze,[.106*Math.cos(a),.064,.106*Math.sin(a)],[.009,.006,.009]);}
+    }else if(model==="medallion"){
+      disc(shade,.022,.13,.04);disc(main,.052,.113,.023);
+      const loop=add(ring,main,[0,.029,-.144],[.037,.037,.037]);loop.rotation.x=-Math.PI/2;
+      bar(accent,0,.071,0,.025,.012,.14);bar(accent,0,.071,.03,.09,.012,.024);
+    }else if(model==="ingot"){
+      bar(shade,0,.04,0,.30,.08,.145);
+      bar(main,0,.087,0,.278,.025,.129);
+      bar(accent,0,.103,0,.227,.011,.096);
+      for(let i=0;i<3;i++)bar(shade,-.075+i*.075,.112,0,.041,.006,.013);
+    }else if(model==="compass"){
+      disc(shade,.033,.14,.062);disc(main,.075,.128,.022);
+      disc(c.ceramic,.09,.102,.012);
+      const needle=bar(c.ink,0,.104,0,.022,.013,.159);needle.rotation.y=.54;
+      bar(accent,0,.106,0,.108,.012,.014).rotation.y=.54;
+      disc(c.bronze,.115,.02,.012);
+    }else if(model==="ring"||model==="gemRing"||model==="bracelet"||model==="pendant"||model==="bearing"){
+      const r=model==="bracelet"?.162:model==="bearing"?.125:.095;
+      const material=model==="bearing"?c.steel:main;
+      const body=add(ring,material,[0,.051,0],[r,r,model==="bearing"?.20:r]);body.rotation.x=-Math.PI/2;
+      if(model==="gemRing")add(shard,accent,[0,.104,-r],[.048,.053,.047]);
+      if(model==="pendant")add(shell,belly,[0,.075,-.115],[.058,.058,.058]);
+      if(model==="bracelet")for(let i=0;i<8;i++){const a=i*Math.PI/4;add(shell,accent,[r*Math.cos(a),.078,r*Math.sin(a)],[.028,.018,.028]);}
+      if(model==="bearing")for(let i=0;i<8;i++){const a=i*Math.PI/4;add(shell,c.edge,[.102*Math.cos(a),.09,.102*Math.sin(a)],[.023,.022,.023]);}
+    }else if(model==="watch"){
+      bar(shade,0,.029,0,.081,.035,.38);disc(main,.063,.115,.047);
+      disc(c.ceramic,.096,.088,.011);
+      bar(dark,0,.107,-.023,.015,.008,.058).rotation.y=.39;
+      bar(dark,.028,.109,0,.047,.009,.012);
+      for(const side of [-1,1])for(let i=0;i<3;i++)bar(accent,0,.05,side*(.12+i*.027),.071,.008,.013);
+    }else if(model==="brakePad"){
+      bar(shade,0,.038,0,.32,.061,.155);bar(main,0,.079,0,.265,.024,.138);
+      for(const side of [-1,1])bar(c.steel,side*.159,.035,0,.054,.044,.069);
+      bar(c.edge,0,.096,0,.012,.006,.127);
+    }else if(model==="oilFilter"){
+      disc(shade,.051,.115,.099);disc(main,.117,.11,.075);disc(c.steel,.157,.105,.022);
+      disc(dark,.172,.043,.009);for(let j=0;j<6;j++){const a=j*Math.PI/3;add(cylinder,c.steel,[.074*Math.cos(a),.172,.074*Math.sin(a)],[.013,.012,.013]);}
+    }else if(model==="alternator"){
+      const body=add(cylinder,c.steel,[0,.12,0],[.13,.27,.13]);body.rotation.z=Math.PI/2;
+      const wheel=add(cylinder,shade,[.17,.12,0],[.088,.065,.088]);wheel.rotation.z=Math.PI/2;
+      for(let i=0;i<6;i++){const a=i*Math.PI/3;bar(dark,0,.12+.123*Math.sin(a),.123*Math.cos(a),.155,.025,.037).rotation.x=a;}
+      bar(main,-.02,.03,0,.21,.046,.21);
+    }else if(model==="catalyticConverter"){
+      // Recognizable oval metal canister with a pipe extending at either end.
+      // All variants share the same small static stockroom prop geometry.
+      const pipe=(mat,x,r,length)=>{const p=add(cylinder,mat,[x,.107,0],[r,length,r]);p.rotation.z=Math.PI/2;return p;};
+      pipe(c.steel,-.31,.045,.20);pipe(c.steel,.31,.045,.20);
+      const casing=add(cylinder,main,[0,.107,0],[.104,.37,.128]);casing.rotation.z=Math.PI/2;
+      for(const side of [-1,1]){
+        const taper=add(shell,shade,[side*.176,.107,0],[.087,.094,.109]);taper.rotation.y=.12*side;
+        pipe(c.edge,side*.09,.11,.021);
+        pipe(c.steel,side*.373,.055,.03);
+      }
+      bar(accent,0,.208,0,.19,.012,.067);
     }else if(model==="flamingo"){
       const rod=(mat,a,b,r)=>{
         const v=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
@@ -136,5 +249,5 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
       glints.update(sparkle,pose.x,pose.z,time,distance,available);
     }};
   }
-  return {create,dispose(){cylinder.dispose();hex.dispose();shard.dispose();glints.dispose();for(const m of Object.values(materials))m.dispose();}};
+  return {create,dispose(){cylinder.dispose();hex.dispose();shard.dispose();ring.dispose();glints.dispose();for(const m of Object.values(materials))m.dispose();}};
 }

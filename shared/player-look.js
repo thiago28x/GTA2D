@@ -9,6 +9,14 @@
 // "-" means preset default.
 // Server validates by decoding; clients resolve to a builder config.
 
+import { COLLECTING_ITEMS } from "./collecting-items.js";
+
+export function collectionOutfit(id) {
+  if(typeof id!=="string" || !Object.hasOwn(COLLECTING_ITEMS,id))return null;
+  const item=COLLECTING_ITEMS[id];
+  return item.family==="clothing" && !item.previewOnly && item.outfit && (item.sinks??[]).some(s=>s.id==="clothes"&&s.kind==="wardrobe")?item.outfit:null;
+}
+
 export const SKIN_TONES = ["#f5cba7", "#e8b48a", "#d69a6c", "#b87a50", "#8d5636", "#5e3824"];
 export const HAIR_COLORS = ["#241f29", "#5c3b24", "#9e6835", "#dec268", "#a8442a", "#c9ced6", "#d95b8f", "#2eb8a6"];
 export const TOP_COLORS = ["#f2f0e6", "#2eb8a6", "#e85d52", "#f2c144", "#4688d9", "#8e63c9", "#54a852", "#f28b50", "#e66ca4", "#3d4c66", "#23252d", "#f0644a"];
@@ -43,15 +51,17 @@ const FIELDS = [
 
 const OUTFIT_FIELDS = [...FIELDS.slice(2,4), FIELDS[5], ["bottomStyle", BOTTOM_STYLES.map(([id]) => id)]];
 const ALL_FIELDS = [...FIELDS, OUTFIT_FIELDS[3]];
-const EMPTY = Object.fromEntries(ALL_FIELDS.map(([field]) => [field, null]));
+const EMPTY = {...Object.fromEntries(ALL_FIELDS.map(([field]) => [field, null])),outfitId:null};
 
 export function encodePlayerLook(presetId, overrides = {}) {
-  const fields = BOTTOM_STYLES.some(([id]) => id === overrides.bottomStyle) ? ALL_FIELDS : FIELDS;
+  const outfitId=collectionOutfit(overrides.outfitId)?overrides.outfitId:null;
+  const fields = outfitId || BOTTOM_STYLES.some(([id]) => id === overrides.bottomStyle) ? ALL_FIELDS : FIELDS;
   const parts = fields.map(([field, options]) => {
     const value = overrides[field] ?? null;
     const idx = value === null ? -1 : options.indexOf(value);
     return idx < 0 ? "-" : String(idx);
   });
+  if(outfitId)return `look3:${presetId}:${parts.join(":")}:${outfitId}`;
   if (parts.every((p) => p === "-")) return presetId;
   return `${fields === ALL_FIELDS ? "look2" : "look1"}:${presetId}:${parts.join(":")}`;
 }
@@ -59,12 +69,14 @@ export function encodePlayerLook(presetId, overrides = {}) {
 /** -> { presetId, skin, hairColor, topColor, bottomColor, hair, topStyle, bottomStyle } or null if malformed. */
 export function decodePlayerLook(value) {
   if (typeof value !== "string" || !value) return null;
-  if (!value.startsWith("look1:") && !value.startsWith("look2:")) {
+  if (!value.startsWith("look1:") && !value.startsWith("look2:") && !value.startsWith("look3:")) {
     return /^[a-z0-9_]+$/.test(value) ? { presetId: value, ...EMPTY } : null;
   }
   const parts = value.split(":");
-  const fields = parts[0] === "look2" ? ALL_FIELDS : FIELDS;
-  if (parts.length !== 2 + fields.length) return null;
+  const hasOutfit=parts[0]==="look3";
+  const fields = parts[0] === "look2" || hasOutfit ? ALL_FIELDS : FIELDS;
+  if (parts.length !== 2 + fields.length + Number(hasOutfit)) return null;
+  if(hasOutfit&&!collectionOutfit(parts.at(-1)))return null;
   const presetId = parts[1];
   if (!/^[a-z0-9_]+$/.test(presetId)) return null;
   const out = { presetId, ...EMPTY };
@@ -77,7 +89,22 @@ export function decodePlayerLook(value) {
     if (!Number.isInteger(idx) || idx < 0 || idx >= options.length) return null;
     out[field] = options[idx];
   }
+  if(hasOutfit)out.outfitId=parts.at(-1);
   return out;
+}
+
+export function lookOutfitId(value) {
+  return decodePlayerLook(value)?.outfitId ?? null;
+}
+
+// Both the normal character setup endpoint and in-world wardrobe use this
+// same authoritative entitlement check. Client previews do not prove ownership.
+export async function canWearPlayerLook(store,playerId,value) {
+  const decoded=decodePlayerLook(value);
+  if(!decoded)return false;
+  if(!decoded.outfitId)return true;
+  const progress=await store?.getCollectionProgress?.(playerId);
+  return Array.isArray(progress?.ownedClothes)&&progress.ownedClothes.includes(decoded.outfitId);
 }
 
 export function lookPresetId(value) {
@@ -98,6 +125,14 @@ export function resolveLookConfig(value, presetsById) {
   if (decoded.topColor !== null) {
     config.patternColor = decoded.topColor;
     config.undershirtColor = decoded.topColor;
+  }
+  // A purchased look has a unique authored palette/style; cosmetic swatches
+  // remain free but cannot produce this protected outfit id.
+  const outfit=collectionOutfit(decoded.outfitId);
+  if(outfit){
+    Object.assign(config,outfit);
+    config.patternColor=outfit.patternColor??outfit.topColor??config.patternColor;
+    config.undershirtColor=outfit.undershirtColor??outfit.topColor??config.undershirtColor;
   }
   // Shirtless torso is painted with topColor: follow the skin tone.
   if (config.topStyle === "shirtless" && decoded.topColor === null) {
@@ -120,6 +155,7 @@ export function withHairLook(value, { hair, hairColor } = {}) {
       && !HAIR_COLORS.includes(hairColor)) return null;
   return encodePlayerLook(decoded.presetId, {
     skin: decoded.skin,
+    outfitId: decoded.outfitId,
     topColor: decoded.topColor,
     bottomColor: decoded.bottomColor,
     topStyle: decoded.topStyle,
@@ -139,6 +175,7 @@ export function withOutfitLook(value, choices = {}) {
     if (choices[field] !== null && !options.includes(choices[field])) return null;
     decoded[field] = choices[field];
   }
+  if (Object.keys(choices).length)decoded.outfitId=null;
   if (decoded.topStyle === "shirtless") decoded.topColor = null;
   return encodePlayerLook(decoded.presetId, decoded);
 }

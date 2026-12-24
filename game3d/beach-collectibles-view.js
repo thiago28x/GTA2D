@@ -142,7 +142,7 @@ export function createBeachCollectiblesView(scene, ground) {
     if (!group.visible) return null;
     const time = roomTime();
     for (const { item } of entries.values()) {
-      if (item.available === false || (player.x - item.x)**2 + (player.z - item.z)**2 > (COLLECTING_PICKUP_RADIUS + 2.4)**2) continue;
+      if (COLLECTING_ITEMS[item.itemId]?.observationOnly || item.available === false || (player.x - item.x)**2 + (player.z - item.z)**2 > (COLLECTING_PICKUP_RADIUS + 2.4)**2) continue;
       const pose = worldFindMotion(item, time);
       const d = Math.hypot(player.x - pose.x, player.z - pose.z);
       if (d <= distance) { closest = { ...item, x: pose.x, z: pose.z }; distance = d; }

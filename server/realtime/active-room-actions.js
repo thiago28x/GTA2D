@@ -34,6 +34,7 @@ export function dispatchActiveRoomAction(room, playerId, msg, devMode, onError =
       case C2S.INTERIOR_EXIT: result = room.handleInteriorExit(playerId, msg.visitId, { vehicleId: msg.vehicleId ?? null }); break;
       case C2S.INTERIOR_TRANSACT: result = room.handleInteriorTransact(playerId, msg); break;
       case C2S.PICKUP_CLAIM: result = room.handlePickupClaim(playerId, msg.pickupId); break;
+      case C2S.COLLECTION_ACTION: result = room.handleCollectionAction(playerId, msg); break;
       case C2S.SHOP_BUY: result = room.handleShopBuy(playerId, msg); break;
       case C2S.PLAYER_ACTION: result = room.interactions?.handleAction(playerId, msg); break;
       default: return false;

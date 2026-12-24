@@ -33,6 +33,7 @@ import { isTrailerParkingTarget,trailerParkingWorld } from "./trailer-parking.js
 import { WALK_IT_OFF } from "./walk-it-off.js";
 import { DEFINITELY_YOURS } from "./definitely-yours.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
+import {COLLECTION_MUSEUM,collectionMuseumBody} from "./collection-museum.js";
 import { PELICAN_BANK, pelicanBankBody } from "./pelican-bank.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
@@ -485,6 +486,10 @@ function recipeFootprint(assetType, seed, scale, shopMassing) {
       garageDrive: { x: drive.x*factor, z: drive.z*factor, halfW: drive.halfW*factor,
         halfD: drive.halfD*factor, heading: drive.heading },
     };
+  }
+  if (arch === "collectionMuseum") {
+    const w=COLLECTION_MUSEUM.lotW*factor,d=COLLECTION_MUSEUM.lotD*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:[collectionMuseumBody(factor)]};
   }
   if (arch === "pelicanBank") {
     const w=PELICAN_BANK.lotW*factor,d=PELICAN_BANK.lotD*factor;

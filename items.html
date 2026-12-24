@@ -24,6 +24,32 @@
       <div class="control"><small id="clockLabel">Server clock • UTC</small><time id="clock">—</time></div>
     </section>
     <div id="status" class="status" role="status" aria-live="polite">Connecting to local Items Lab…</div>
+    <section class="panel" aria-labelledby="sinksHeading" id="collection-plan">
+      <div class="heading">
+        <div><p class="eyebrow">DESIGN PLAN</p><h2 id="sinksHeading">Collection sources &amp; sinks</h2>
+        <p>Map 1 collection system. Each item has a location, a real recipient or use, and a meaningful reward.</p></div>
+        <span class="pill local">IMPLEMENTED ON DEV</span>
+      </div>
+      <div class="sink-table-wrap" tabindex="0" role="region" aria-label="Collection sources and sinks">
+        <table class="sink-table">
+          <thead><tr><th scope="col">Item category</th><th scope="col">Source</th><th scope="col">Sink</th><th scope="col">Reward</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Common shells</th><td>Beaches</td><td>NPC shell collectors (small quantities)</td><td>Small cash</td></tr>
+            <tr><th scope="row">Rare shells</th><td>Beaches, tidal pools</td><td>Museum</td><td>Cash + <span class="xp-tag">Collector XP</span></td></tr>
+            <tr><th scope="row">Doubloons, historic coins, gold artifacts</th><td>Beaches, shallow water</td><td>Museum</td><td>Cash + <span class="xp-tag">Collector XP</span></td></tr>
+            <tr><th scope="row">Rings, jewelry, watches</th><td>Rare beach finds, including lost wedding rings</td><td>Pawn shop</td><td>Cash; XP for rare commissions</td></tr>
+            <tr><th scope="row">Fruit</th><td>Fruit trees</td><td>Home kitchen, grocery juice machines, fruit vendors</td><td>Juice or cash</td></tr>
+            <tr><th scope="row">Honey</th><td>Beehives</td><td>Home kitchen, grocery vendors</td><td>Food ingredients or cash</td></tr>
+            <tr><th scope="row">Bird photographs</th><td>Phone camera in parks, coast and wetlands</td><td>Wildlife researcher</td><td>Cash + <span class="xp-tag">Collector XP</span> for new species</td></tr>
+            <tr><th scope="row">Fish</th><td>Fishing spots</td><td>Fish market, home kitchen, wildlife researcher</td><td>Cash or food; XP for rare research specimens</td></tr>
+            <tr><th scope="row">Common car parts</th><td>Garages, scrapyards</td><td>Mechanic</td><td>Cash</td></tr>
+            <tr><th scope="row">CATs (catalytic converters) and rare car parts</th><td>Rotating storage-room finds in groceries, warehouses and workshops</td><td>Bob’s Garage</td><td>Cash + <span class="xp-tag">Mechanic XP</span></td></tr>
+            <tr><th scope="row">Clothing</th><td>Clothing store interiors only</td><td>Player wardrobe</td><td>Permanent outfit ownership</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sink-rule"><strong>Progression:</strong> award XP for meaningful rare deliveries and completed commissions; common repeat sales earn cash only. The Compendium tracks discoveries, not transactions. No menu-based item conversion.</p>
+    </section>
     <section class="panel" aria-labelledby="liveHeading">
       <div class="heading">
         <div><p class="eyebrow">01 / SERVER SIMULATION</p><h2 id="liveHeading">Treasure hunt</h2>

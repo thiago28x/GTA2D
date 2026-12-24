@@ -1,6 +1,7 @@
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
-import { BAG_SLOTS, bagStackSize } from "../shared/collecting-bag.js";
-import { bagText, collectingItemName } from "./collecting-ui-copy.js";
+import { BAG_SLOTS, bagStackSize, bagPhysicalStackSize } from "../shared/collecting-bag.js";
+import { bagText, collectingItemName, collectionSinkName } from "./collecting-ui-copy.js";
+import { collectionDiscoveries, collectionXp } from "./collection-venue-ui.js";
 
 
 // Pixel backpack matching the HUD heart: same dark outline (#1c1821), red
@@ -36,23 +37,28 @@ function bagIconSvg(size) {
 }
 
 // Server-owned collectible inventory; no client-only world drops.
-export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
+export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSink=null}={}) {
   const inventory = new Map();
+  let progress = {}, learned = new Set(), activeTab = "bag", selected = null, family = "";
   // ---- inventory menu (B / bag button) ----
   const root = document.createElement("div");
   root.style.cssText =
     "position:fixed;inset:0;z-index:85;display:none;align-items:center;justify-content:center;" +
     "background:rgba(4,10,16,.55);font-family:system-ui,sans-serif";
   root.innerHTML =
-    '<div style="background:rgba(10,18,28,.96);border:1px solid rgba(255,255,255,.25);border-radius:16px;' +
-    'padding:18px;width:min(430px,92vw);color:#fff">' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
-    '<b style="font-size:20px;display:flex;align-items:center;gap:8px">' + bagIconSvg(24) + '<span data-bag-title>Bag</span></b><span data-slots style="opacity:.75;font-weight:700"></span></div>' +
-    '<div data-grid style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div>' +
-    '<div data-bag-keys style="margin-top:12px;opacity:.65;font-size:13px">B / Esc</div></div>';
+    '<section class="collect-bag-panel" role="dialog" aria-modal="true" aria-label="Bag">' +
+    '<header class="collect-bag-head"><b style="font-size:20px;display:flex;align-items:center;gap:8px">' + bagIconSvg(24) + '<span data-bag-title>Bag</span></b><span data-slots></span><button type="button" data-bag-close aria-label="Close">×</button></header>' +
+    '<nav class="collect-bag-tabs"><button type="button" data-bag-tab="bag"></button><button type="button" data-bag-tab="compendium"></button></nav>' +
+    '<div data-progress class="collect-bag-progress"></div>' +
+    '<div data-filter class="collect-bag-filter" hidden><select aria-label="Category"></select></div>' +
+    '<div data-grid class="collect-bag-grid"></div><div data-details class="collect-bag-details"></div>' +
+    '<small data-bag-keys class="collect-bag-keys">B / Esc</small></section>';
   document.body.appendChild(root);
   const grid = root.querySelector("[data-grid]");
   const slotsEl = root.querySelector("[data-slots]");
+  const details = root.querySelector("[data-details]");
+  const filter = root.querySelector("[data-filter]");
+  const category = filter.querySelector("select");
 
   const bagButton = document.createElement("button");
   bagButton.type = "button";
@@ -72,7 +78,29 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
     "70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,5px)}}" +
     ".collecting-bag-button.bag-storing{animation:bag-store-pulse .55s ease-out}" +
     ".bag-store-arrow{position:absolute;left:50%;top:-14px;pointer-events:none;" +
-    "animation:bag-store-arrow .55s ease-out forwards}";
+    "animation:bag-store-arrow .55s ease-out forwards}" +
+    `.collect-bag-panel{width:min(500px,94vw);max-height:90dvh;display:flex;flex-direction:column;background:#101b25;border:1px solid #536975;border-radius:15px;color:#fff;box-shadow:0 12px 52px #0009;padding:14px;gap:8px;overflow:hidden}
+    .collect-bag-head{display:flex;align-items:center;gap:8px}.collect-bag-head [data-slots]{margin-left:auto;font-size:12px;color:#b6c6c8;font-weight:700}
+    body.th-game .collect-bag-panel button,.collect-bag-panel button{clip-path:none;transform:none;box-shadow:none;text-transform:none;letter-spacing:normal;font:inherit;border:1px solid #455f6b;color:#e7f4f1;background:#21323b;border-radius:8px;cursor:pointer}
+    .collect-bag-head button{font-size:24px!important;width:36px;height:36px;padding:0}
+    .collect-bag-tabs{display:flex;gap:6px}.collect-bag-tabs button{flex:1;min-height:36px;font-size:13px!important;font-weight:800!important}
+    .collect-bag-tabs button[aria-selected=true]{background:#276955!important;color:#e1ffed!important;border-color:#54bd9e!important}
+    .collect-bag-progress{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:#c1d0cf}
+    .collect-bag-progress b{color:#83ead4}.collect-bag-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(64px,max-content);align-content:start;gap:6px;overflow:auto;overscroll-behavior:contain;min-height:0}.collect-bag-grid.is-compendium{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(42px,max-content)}
+    .collect-bag-cell{min-height:64px;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px;word-break:normal;overflow-wrap:anywhere}
+    button.collect-bag-cell{font-size:11px!important;text-align:center}.collect-bag-cell[aria-pressed=true]{border-color:#60d5ba!important;background:#1d5347!important}
+    .collect-bag-grid.is-compendium .collect-bag-cell{display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto;gap:1px 6px;align-content:center;justify-items:start;aspect-ratio:auto;min-height:42px;text-align:left;padding:5px 6px;line-height:1.2}
+    .collect-bag-grid.is-compendium .icon{grid-row:1/3;align-self:center;justify-self:center}
+    .collect-bag-grid.is-compendium .collect-bag-cell strong{font-size:12px;overflow-wrap:break-word}
+    .collect-bag-cell small{line-height:1.15}.collect-bag-cell:not(button){border:1px dashed #40535b;border-radius:8px;opacity:.45}.collect-bag-cell .icon{font-size:25px;line-height:1}.collect-bag-cell small{color:#80dfc6;font-size:11px;font-weight:800}
+    .collect-bag-cell.unknown{opacity:.5}.collect-bag-details{min-height:45px;color:#c6d1cf;font-size:12px;border-top:1px solid #3a4d56;padding-top:7px}
+    .collect-bag-details b{color:#f4e9cb}.collect-bag-details p{margin:3px 0}.collect-bag-destinations{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+    body.th-game .collect-bag-panel .collect-bag-destinations button,.collect-bag-destinations button{padding:4px 7px;font-size:11px;min-height:28px;font-weight:700;color:#9cf3db;border-color:#3d8d7a}
+    .collect-bag-keys{color:#8c9b9b;font-size:11px}
+    .collect-bag-filter select{color:#e9f4ed;background:#263c43;border:1px solid #526b75;padding:6px 9px;border-radius:6px;width:100%;font:inherit}
+    .collect-bag-panel [hidden]{display:none!important}
+    @media(max-height:480px){.collect-bag-panel{max-height:94dvh;padding:8px;gap:5px}.collect-bag-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(48px,max-content)}.collect-bag-grid.is-compendium{grid-template-columns:repeat(2,minmax(0,1fr))}.collect-bag-cell{min-height:48px}.collect-bag-cell .icon{font-size:19px}.collect-bag-details{min-height:30px;font-size:11px}.collect-bag-tabs button{min-height:28px}}
+    `;
   document.head.appendChild(bagStyle);
   function animateStored() {
     bagButton.classList.remove("bag-storing");
@@ -106,48 +134,108 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
     bagButton.setAttribute("aria-label",label);
     root.querySelector("[data-bag-title]").textContent=label;
     root.querySelector("[data-bag-keys]").hidden=Boolean(buttonDock);
+    root.querySelector("[data-bag-close]").setAttribute("aria-label",bagText("close"));
+    for (const btn of root.querySelectorAll("[data-bag-tab]")) btn.textContent=bagText(btn.dataset.bagTab);
   }
   refreshCopy();
 
   function syncInventory(rows = []) {
     inventory.clear();
-    for (const { itemId, quantity } of rows) if (bagStackSize(itemId) && quantity > 0) inventory.set(itemId, quantity);
+    for (const { itemId, quantity } of rows) if (bagStackSize(itemId) && !COLLECTING_ITEMS[itemId]?.retired && !COLLECTING_ITEMS[itemId]?.observationOnly && quantity > 0) { inventory.set(itemId, quantity); learned.add(itemId); }
     if (isOpen) renderBag();
   }
   function setItemQuantity(itemId, quantity) {
     if (!bagStackSize(itemId) || !Number.isSafeInteger(quantity) || quantity < 0) return;
     const grew = quantity > (inventory.get(itemId) || 0);
     if (quantity) inventory.set(itemId, quantity); else inventory.delete(itemId);
-    if (grew) animateStored();
+    if (grew) { learned.add(itemId); animateStored(); }
     if (isOpen) renderBag();
   }
-  function renderBag() {
-    const stacks = [];
-    for (const [id, quantity] of inventory) {
-      const size = bagStackSize(id);
-      for (let remaining = quantity; remaining > 0; remaining -= size) stacks.push([id, Math.min(size, remaining)]);
-    }
-    const used = stacks.length;
-    slotsEl.textContent = used + " / " + BAG_SLOTS + " " + bagText("slots");
-    root.querySelector("[data-bag-title]").textContent = bagText("bag");
-    grid.innerHTML = "";
-    for (let i = 0; i < BAG_SLOTS; i++) {
-      const cell = document.createElement("div");
-      cell.style.cssText =
-        "aspect-ratio:1;border-radius:12px;border:1px solid rgba(255,255,255,.18);" +
-        "background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;" +
-        "justify-content:center;gap:2px;text-align:center;padding:4px";
-      const entry = stacks[i];
-      if (entry) {
-        const item = COLLECTING_ITEMS[entry[0]];
-        cell.innerHTML =
-          '<div style="font-size:30px;line-height:1">' + item.icon + "</div>" +
-          '<div style="font-size:11px;font-weight:700;line-height:1.15">' + collectingItemName(entry[0]) + "</div>" +
-          '<div style="font-size:12px;font-weight:800;color:' + item.color + '">×' + entry[1] + "</div>";
-      }
-      grid.appendChild(cell);
+  function syncProgress(value) {
+    if (!value || typeof value!=="object")return;
+    progress=value; learned=collectionDiscoveries(progress);
+    if(isOpen)renderBag();
+  }
+  function discover(itemId) {
+    if (!Object.hasOwn(COLLECTING_ITEMS,itemId)) return;
+    learned.add(itemId); if(isOpen)renderBag();
+  }
+  function discovered(id) { return learned.has(id) || inventory.has(id); }
+  function categoryOf(item){ return item.subtype==="birdPhoto"?"photo":item.subtype==="fish"?"fish":item.family; }
+  function catalogEntries() {
+    return Object.entries(COLLECTING_ITEMS).filter(([id,item])=>!item.previewOnly && !item.retired && !item.observationOnly &&
+      (discovered(id)||((item.sinks??[]).length>0 && item.family!=="clothing" && !item.legacyOnly && !item.retired && !item.observationOnly)));
+  }
+  function addText(parent,tag,value,cls="") {
+    const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;
+  }
+  function renderDetails() {
+    details.replaceChildren();
+    const item=COLLECTING_ITEMS[selected];
+    if(!item){addText(details,"span",bagText("selectItem"));return;}
+    const name=collectingItemName(selected);
+    addText(details,"b",name+" · "+bagText(item.rarity??"common"));
+    if(item.sourceLabel)addText(details,"p",bagText("source")+": "+item.sourceLabel);
+    const sinks=[...new Set((item.sinks??[]).map(s=>s.id))];
+    if(!sinks.length)return;
+    if(!onLocateSink){addText(details,"p",bagText("destination")+": "+sinks.map(collectionSinkName).join(" · "));return;}
+    const group=addText(details,"div","","collect-bag-destinations");
+    for(const id of sinks){
+      const button=addText(group,"button",collectionSinkName(id)+" · "+bagText("locate"));
+      button.type="button";
+      button.onclick=()=>{
+        if(onLocateSink(id))setOpen(false);
+        else{button.textContent=collectionSinkName(id)+" · "+bagText("notLocated");button.disabled=true;}
+      };
     }
   }
+  function renderCell(id,quantity,seen=true) {
+    const cell=document.createElement("button");cell.type="button";
+    cell.className="collect-bag-cell"+(seen?"":" unknown");cell.dataset.itemId=id;
+    cell.setAttribute("aria-pressed",String(selected===id));
+    const item=COLLECTING_ITEMS[id];
+    addText(cell,"span",seen?(item.icon||"◆"):"?", "icon");
+    addText(cell,"strong",collectingItemName(id));
+    addText(cell,"small",quantity!==null?"×"+quantity:(seen?"✓":bagText("unknown")));
+    cell.onclick=()=>{
+      selected=id;renderDetails();
+      for(const el of grid.querySelectorAll("[data-item-id]"))el.setAttribute("aria-pressed",String(el.dataset.itemId===id));
+    };
+    grid.append(cell);
+  }
+  function renderBag() {
+    const stacks=[];
+    for (const [id,quantity] of inventory) {
+      const size=bagPhysicalStackSize(id);if(!size)continue;
+      for(let remaining=quantity;remaining>0;remaining-=size)stacks.push([id,Math.min(size,remaining)]);
+    }
+    slotsEl.textContent=stacks.length+" / "+BAG_SLOTS+" "+bagText("slots");
+    root.querySelector("[data-bag-title]").textContent=bagText("bag");
+    for (const btn of root.querySelectorAll("[data-bag-tab]")) btn.setAttribute("aria-selected",String(btn.dataset.bagTab===activeTab));
+    const entries=catalogEntries(),xp=collectionXp(progress),progressEl=root.querySelector("[data-progress]");
+    progressEl.replaceChildren();
+    for(const [label,value] of [[bagText("discovered"),entries.filter(([id])=>discovered(id)).length+"/"+entries.length],[bagText("collector"),xp.collectorText],[bagText("mechanicTrack"),xp.mechanicText]]) {
+      const group=addText(progressEl,"span",label+": ");addText(group,"b",String(value));
+    }
+    grid.replaceChildren();grid.classList.toggle("is-compendium",activeTab==="compendium");
+    filter.hidden=activeTab!=="compendium";
+    if(activeTab==="bag"){
+      for(const [id,qty] of stacks)renderCell(id,qty);
+      for(let i=stacks.length;i<BAG_SLOTS;i++){const blank=document.createElement("div");blank.className="collect-bag-cell";grid.append(blank);}
+    }else{
+      const families=[...new Set(entries.map(([,item])=>categoryOf(item)))].sort();
+      category.replaceChildren();
+      for(const f of ["",...families]){const option=document.createElement("option");option.value=f;option.textContent=f?bagText(f):bagText("collection");category.append(option);}
+      if(!families.includes(family))family="";
+      category.value=family;
+      const filtered=entries.filter(([,item])=>!family||categoryOf(item)===family);
+      for(const [id] of filtered.sort((a,b)=>Number(discovered(b[0]))-Number(discovered(a[0]))||collectingItemName(a[0]).localeCompare(collectingItemName(b[0]))))renderCell(id,null,discovered(id));
+    }
+    renderDetails();
+  }
+  root.querySelector("[data-bag-close]").onclick=()=>setOpen(false);
+  for(const btn of root.querySelectorAll("[data-bag-tab]"))btn.onclick=()=>{activeTab=btn.dataset.bagTab;selected=null;renderBag();};
+  category.onchange=()=>{family=category.value;selected=null;renderBag();};
 
   let isOpen = false;
   function setOpen(open) {
@@ -169,7 +257,9 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
     else if (k === "escape" && isOpen) setOpen(false);
   });
 
-  return { syncInventory, setItemQuantity, close:()=>setOpen(false),
+  return { syncInventory, setItemQuantity, syncProgress, discover, close:()=>setOpen(false),
+    get inventory() { return [...inventory].map(([itemId,quantity])=>({itemId,quantity})); },
+    get progress() { return progress; },
     setButtonVisible(visible) { if (bagButton.hidden === visible) bagButton.hidden=!visible; },
     get open() { return isOpen; } };
 }

@@ -38,6 +38,7 @@ export const C2S = {
   CHAT: "chat",
   PLAYER_ACTION: "player_action",
   SHOP_BUY: "shop_buy",
+  COLLECTION_ACTION: "collection_action",
 };
 
 export const S2C = {

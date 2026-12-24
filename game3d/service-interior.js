@@ -107,6 +107,15 @@ function wallMesh(w,plan,p,lights,group,uppers,lowBatch){
       b.box(.105,h-1.07,.055,x,(h+1.02)/2,.108,tint(p.wall,17));
       b.box(.035,h-1.15,.068,x,(h+1.02)/2,.124,p.trim);
     }
+  }else if(plan.style==="gallery" || plan.style==="retail"){
+    // Public venues get painted paneling, a clean dado, and fine crown trim.
+    b.box(l,.48,.045,0,.80,.096,tint(p.accent,24));
+    b.box(l,.07,.09,0,1.05,.115,p.trim);
+    b.box(l,.07,.085,0,h-.26,.102,p.accent);
+    for(let j=1;j<Math.ceil(l/2.15);j++){
+      const x=-l/2+j*l/Math.ceil(l/2.15);
+      b.box(.105,h-1.33,.042,x,(h+1.06)/2-.06,.098,tint(p.wall,18));
+    }
   }else if(corrugated){
     for(let j=0;j<Math.floor(l/.20);j++){
       const x=-l/2+.095+j*.20;

@@ -140,3 +140,35 @@ test("wardrobe UI cannot settle a new pending selection with an old acknowledgem
   expect(menu.pending).toBeNull();
   expect(menu.closed).toBe(true);
 });
+
+test("clothing shop entitlement unlocks a distinctive outfit; forged wardrobe requests do not",async()=>{
+  const {COLLECTING_ITEMS}=await import("../../shared/collecting-items.js");
+  const {canWearPlayerLook,lookOutfitId}=await import("../../shared/player-look.js");
+  const itemId="islandHawaiian";
+  const bought=encodePlayerLook("jason_coastal",{skin:"#5e3824",hair:"afro",hairColor:"#d95b8f",outfitId:itemId});
+  expect(bought.startsWith("look3:")).toBe(true);
+  expect(isValidMesh(bought)).toBe(true);
+  expect(normalizePlayerMesh(bought)).toBe(bought);
+  expect(lookOutfitId(bought)).toBe(itemId);
+  expect(resolveLookConfig(bought,NPC_PRESETS_BY_ID)).toMatchObject(COLLECTING_ITEMS[itemId].outfit);
+  expect(lookOutfitId(withHairLook(bought,{hair:"short"}))).toBe(itemId);
+  expect(lookOutfitId(withOutfitLook(bought,{topColor:"#f2f0e6"}))).toBeNull();
+  expect(decodePlayerLook(bought.replace(itemId,"constructor"))).toBeNull();
+
+  const store=soloEconomy(500,{playerMesh:base});
+  const [type]=homes[0];
+  const player={id:"solo",money:500,playerMesh:base,interior:createVisit(type,"door:home")};
+  Object.assign(player.interior.position,approaches(type).values().next().value);
+  player.interior.propertyAccess="owner";
+  const request=()=>({action:WARDROBE_ACTION,visitId:player.interior.visitId,playerMesh:bought,txId:crypto.randomUUID()});
+  expect(await canWearPlayerLook(store,player.id,bought)).toBe(false);
+  expect(await interactInside(store,player,request())).toMatchObject({ok:false,code:"OUTFIT_NOT_OWNED"});
+  expect(player.playerMesh).toBe(base);
+  const delivery=await store.applyCollectionDelivery({playerId:player.id,nonce:crypto.randomUUID(),sinkId:"clothes",itemId,qty:1,action:"wardrobe"});
+  expect(delivery.ok).toBe(true);
+  expect(delivery.collection.ownedClothes).toContain(itemId);
+  expect(await canWearPlayerLook(store,player.id,bought)).toBe(true);
+  player.lastTransactAt=0;
+  expect(await interactInside(store,player,request())).toMatchObject({ok:true,playerMesh:bought});
+  expect((await store.loadOrCreatePlayer({id:"solo",username:"Driver",spawn:{x:0,z:0}})).playerMesh).toBe(bought);
+});

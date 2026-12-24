@@ -1,3 +1,4 @@
+import {COLLECTION_VENUES} from "./collection-venues.js";
 import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
@@ -105,9 +106,17 @@ function residentServing(type,routine) {
   return undefined;
 }
 
+function collectionCast(type){
+  return (COLLECTION_VENUES[type]??[]).filter(v=>!v.existingActor&&!v.machine).map(v=>({
+    id:"collection/"+v.id,name:v.actorName,...character(v.presetId),vendor:false,
+    collectionSink:true,sinkId:v.id,role:v.label,greeting:v.greeting,x:v.actorX,z:v.actorZ,
+    heading:v.heading??0,routine:"wait",seat:0,
+  }));
+}
 export function interiorCast(type) {
   // Residential rooms are explorable but do not create storefront vendors.
-  if (isHomeInterior(type) || type === "pelicanBank" || isServiceInterior(type)) return [];
+  if (isHomeInterior(type) || type === "pelicanBank") return [];
+  if (isServiceInterior(type)) return collectionCast(type);
   const [name,presetId,role,greeting] = hosts[type];
   const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
   const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, cashier.x, cashier.z];
@@ -126,10 +135,11 @@ export function interiorCast(type) {
       vendor:false,role:routine === "cut" ? "Stylist" : "Guest",serving:residentServing(type,routine)})),
     ...(dancers[type] ?? []).map(([name,presetId,dance,x,z,heading],i) =>
       ({id:type+"/dancer/"+i,name,...character(presetId),routine:"dance",dance,x,z,heading,seat:0,
-        vendor:false,role:"Guest"}))];
+        vendor:false,role:"Guest"})),...collectionCast(type)];
 }
 
 export function guestLines(type, actor, count) {
+  if(actor.collectionSink)return [actor.greeting??"How can I help?"];
   const lines = actor.routine === "dance"
     ? dancers[type].find(row => row[0] === actor.name).slice(6)
     : residents[type].find(row => row[0] === actor.name).slice(7);
@@ -149,6 +159,7 @@ export function interactionAt(type, cast, pos) {
   if (Math.hypot(pos.x-exit.x,pos.z-exit.z) <= exit.radius) return {kind:"exit"};
   let best = null, distance = Infinity;
   for (const actor of cast) {
+    if(actor.collectionSink)continue; // Dedicated collection UI owns this recipient.
     if (!canTalk(type,actor,pos)) continue;
     const vendor = actor.vendor;
     const point = vendor ? INTERIOR_TYPES[type].counter : actor;

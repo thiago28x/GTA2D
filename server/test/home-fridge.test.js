@@ -17,10 +17,11 @@ const setup=async (store,id)=>{
 const request=(playerId,op,itemId=null,txId=crypto.randomUUID())=>({playerId,propertyId:seed.propertyId,op,itemId,txId});
 const row=(itemId,quantity)=>({itemId,quantity});
 
-test("cold storage reuses catalog stack rules without storing wildlife, clothing or instant-use drinks",()=>{
+test("cold storage reuses food stack rules without storing live wildlife, photos, clothing or instant-use drinks",()=>{
   expect(fridgeStackSize("mango")).toBe(10);
   expect(fridgeStackSize("honeycomb")).toBe(10);
-  for(const id of [null,"juice","__proto__","constructor","crab-red","vintageDress","sparkPlug","rarePearl"])
+  expect(fridgeStackSize("fish-snook")).toBe(8);
+  for(const id of [null,"juice","__proto__","constructor","crab-red","birdPhoto-laughing-gull","vintageDress","sparkPlug","rarePearl"])
     expect(fridgeStackSize(id),id).toBe(0);
   expect(planFridgeTransfer([],[],{op:"take",itemId:"mango"}).code).toBe("FRIDGE_MISSING_ITEM");
   expect(planFridgeTransfer([row("mango",1)],[row("honeycomb",HOME_FRIDGE_SLOTS*10)],{op:"put",itemId:"mango"}).code).toBe("FRIDGE_FULL");

@@ -3,8 +3,7 @@ import { onCustomLand, isPointInPolygon2D } from "./island-math.js";
 
 const directions=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const staticPath=(x,z)=>[{x,z,d:0}];
-const garageTag=/auto.?sales|auto.?dealership|auto.?reclamation|almost.?new.?auto|enclosed.?garage|public.?garage|afterhours.?custom|pay.?n.?spray|repair|mechanic|body.?shop|outboard|salvage|rh.?chop|rh.?surplus/;
-const marketTag=/flea.?market|antique|thrift|vintage|pawn|record.?shop|second.?hand|dumpster|trash|litter.?bin/;
+const garageTag=/auto.?sales|auto.?dealership|auto.?reclamation|almost.?new.?auto|enclosed.?garage|public.?garage|afterhours.?custom|pay.?n.?spray|repair|mechanic|body.?shop|outboard|salvage|workshop|net.?loft|rigging|rh.?chop|rh.?surplus/;
 
 export function groundFindHabitats(map,colliders=[],anchors=[]) {
   const terrain=map?.terrain;
@@ -30,22 +29,25 @@ export function groundFindHabitats(map,colliders=[],anchors=[]) {
       }
       if(paths.length>=4)break;
     }
-    if(paths.length)slots[habitat].push(paths);
+    if(paths.length>=3&&habitat==="garage"){
+      // Two different clusters per large workshop retain physical clearance
+      // and keep neighbourhood salvage from becoming one lonely bolt.
+      const split=Math.ceil(paths.length/2);
+      slots[habitat].push(paths.slice(0,split),paths.slice(split));
+    }else if(paths.length)slots[habitat].push(paths);
   }
   for(const a of anchors){
     const o=objectById.get(a.id), name=tag(o,a);
     const radius=Math.max(a.radiusX??3,a.radiusZ??3)+2;
     if(a.category==="commercial"||a.category==="marina"||a.category==="industrial"||garageTag.test(name)){
       if(garageTag.test(name)&&!/garage.?house|palm.?bend/.test(name))addAround("garage",a.x,a.z,radius,a.rotY);
-      if(marketTag.test(name))addAround("treasure",a.x,a.z,radius,a.rotY);
     }
   }
   for(const o of objects){
     const name=tag(o);
-    if(o.category==="prop"&&marketTag.test(name))addAround("treasure",o.pos[0],o.pos[2],2*(o.scale??1));
     if(o.category==="flat"&&/salvage|scrap|junkyard/.test(name))addAround("garage",o.pos[0],o.pos[2],2.5);
   }
-  // A washed-up or abandoned treasure can also be found on existing small
+  // A washed-up historic treasure can be found on existing small
   // islets. Sample naturally clear ground on their own polygon, never water.
   for(const [ring] of terrain.islets??[]){
     if(!ring?.length)continue;

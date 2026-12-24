@@ -7,7 +7,6 @@ export const REGIONS = Object.freeze([
   Object.freeze({ id: "beach", label: "Vice Key Beaches", limit: 3 }),
   Object.freeze({ id: "islet", label: "Small Islands", limit: 2 }),
   Object.freeze({ id: "grove", label: "Town Groves", limit: 1 }),
-  Object.freeze({ id: "wetland", label: "Wetlands", limit: 2 }),
   Object.freeze({ id: "lawn", label: "Residential Lawns", limit: 1 }),
   Object.freeze({ id: "garage", label: "Garage District", limit: 1 }),
 ]);
@@ -43,7 +42,7 @@ const error = code => ({ ok: false, code });
 
 export function createItemsLab({ now = Date.now, duration = ROTATION_MS, runId = crypto.randomUUID() } = {}) {
   const catalog = Object.keys(COLLECTING_ITEMS).map(id => ({ id, ...ITEMS[id] }));
-  const policies = new Map(catalog.filter(item => item.spawn).map(item => [item.id, {
+  const policies = new Map(catalog.filter(item => item.spawn && !item.observationOnly).map(item => [item.id, {
     enabled: item.spawn.enabled,
     from: item.spawn.window ? windowTime(item.spawn.window.startsAt) : -Infinity,
     to: item.spawn.window ? windowTime(item.spawn.window.endsAt) : Infinity,

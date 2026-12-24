@@ -34,7 +34,10 @@ export async function handleCollectingClaim(room, player, id) {
       if(tx.rewardFlag)player.collected.add(tx.rewardFlag);
       player.money=tx.money;
     }
-    return reply({ok:true,itemId:drop.itemId,quantity:tx.itemQuantity,
+    // Existing receipt is durable even if a progress read fails. A future
+    // inventory/ledger sync recovers the permanent discovery.
+    let collection;try{await room.store.recordCollectionDiscovery?.(player.id,drop.itemId);collection=await room.store.getCollectionProgress?.(player.id);}catch{}
+    return reply({ok:true,itemId:drop.itemId,quantity:tx.itemQuantity,collection,
       ...(flamingo?{money:tx.money,amount:tx.amount,rewardFlag:tx.rewardFlag}: {})});
   } catch (error) {
     console.warn("[collecting] Grant failed", error?.message);

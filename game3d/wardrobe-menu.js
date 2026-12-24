@@ -8,12 +8,13 @@ const channel = "tv-wardrobe-setup";
 const messages = {
   TOO_FAR:"Move closer to the wardrobe.", PROPERTY_TOUR_READ_ONLY:"Wardrobe available to the homeowner.",
   RATE_LIMITED:"One moment, please.", STALE_VISIT:"Re-enter the home.",
-  TX_FAILED:"Could not change outfit. Try again.", INVALID_TRANSACTION:"Could not change outfit. Try again.",
+  TX_FAILED:"Could not change outfit. Try again.", INVALID_TRANSACTION:"Could not change outfit. Try again.", OUTFIT_NOT_OWNED:"Get this outfit from the clothing shop first.",
 };
 
 export class WardrobeMenu {
-  constructor({getLook, send,sendCompanion,activeContact}) {
+  constructor({getLook, send,sendCompanion,activeContact,getCollectionProgress=()=>null}) {
     this.getLook = getLook;
+    this.getCollectionProgress=getCollectionProgress;
     this.send = send;
     this.element = document.createElement("dialog");
     this.element.className = "wardrobe-menu";
@@ -108,7 +109,7 @@ export class WardrobeMenu {
     if(!this.open||this.frameHost.hidden||!this.frame||event.origin!==location.origin||event.source!==this.frame.contentWindow||event.data?.channel!==channel)return;
     const {type,playerMesh}=event.data;
     if(type==="ready"){
-      this.post("init",{playerMesh:this.getLook()||WARDROBE_DEFAULT_LOOK});
+      this.post("init",{playerMesh:this.getLook()||WARDROBE_DEFAULT_LOOK,ownedClothes:this.getCollectionProgress()?.ownedClothes??[]});
     }else if(type==="cancel"){
       this.close();
     }else if(type==="save"){
