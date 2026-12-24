@@ -6397,21 +6397,54 @@ function tick(now) {
       player.x, player.z);
     animateFerrisWheels(now, nightLights.lampFactor);
     garageDoors.update(dt, worldVehicles.list, activeVehicle, player);
-    renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
-      renderer.target, player, worldVehicles.list, npcRenderer.entries);
-    if (measureMovement) {
-      const { info } = renderer.renderer;
-      const autoReset = info.autoReset;
-      info.autoReset = false;
-      info.reset();
-      try {
-        renderer.render();
-      } finally {
-        // Report all passes, not just the last native-resolution sign pass.
-        info.autoReset = autoReset;
+    // Cinema is local presentation, not a change to the shared room simulation.
+    // Mask only ambient actors for the rendered frame, including contact shadows,
+    // after the scene and draw-distance updates have established normal visibility.
+    const missionCinema = wakeIntro?.playing || travisCinematics?.playing ||
+      missionState?.travisScene || handoffScene || npcUi.storyOpen ||
+      missionReactionOpen() || missionChoiceUI?.isOpen;
+    const hiddenBackground = [];
+    if (missionCinema && !interiorState && !islandMap.open) {
+      const hide = group => {
+        if (!group?.visible) return;
+        group.visible = false;
+        hiddenBackground.push(group);
+      };
+      for (const npc of npcManager.npcs) {
+        // Party actors and the named/staged mission cast stay in the shot.
+        if (!npc.companionBusy && !npc.npcId) hide(npcRenderer.entries.get(npc.id)?.built.group);
       }
-    } else {
-      renderer.render();
+      for (const [id, entry] of npcRenderer.entries) {
+        if (id.startsWith("waterfront_")) hide(entry.built.group);
+      }
+      for (const vehicle of worldVehicles.list) {
+        if (vehicle.netState === VEHICLE_STATE.TRAFFIC && vehicle !== activeVehicle &&
+            vehicle.netId !== missionState?.storyVehicleId &&
+            vehicle.netId !== missionState?.travisScene?.vehicleId &&
+            vehicle.netId !== run?.ride?.vehicleId && vehicle.netId !== run?.curbside?.vehicleId) {
+          hide(vehicle.group);
+        }
+      }
+    }
+    try {
+      renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
+        renderer.target, player, worldVehicles.list, npcRenderer.entries);
+      if (measureMovement) {
+        const { info } = renderer.renderer;
+        const autoReset = info.autoReset;
+        info.autoReset = false;
+        info.reset();
+        try {
+          renderer.render();
+        } finally {
+          // Report all passes, not just the last native-resolution sign pass.
+          info.autoReset = autoReset;
+        }
+      } else {
+        renderer.render();
+      }
+    } finally {
+      for (const group of hiddenBackground) group.visible = true;
     }
     // The markers must project the very same overview pose just drawn.
     // Do not run a second rAF while this world frame is throttled or hidden.
