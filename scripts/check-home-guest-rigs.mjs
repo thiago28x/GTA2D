@@ -4,7 +4,7 @@ const threeUrl=new URL("../game3d/vendor/three.module.min.js",import.meta.url).h
 registerHooks({resolve(spec,ctx,next){return spec==="three"?{url:threeUrl,shortCircuit:true}:next(spec,ctx);}});
 globalThis.document={createElement(){return {width:1,height:1,getContext:()=>({fillRect(){}})};}};
 
-const [THREE,{buildNpc},{NPC_BODY_TYPES},{applyHomeActivityPose,clearHomeHand},
+const [THREE,{buildNpc},{NPC_BODY_TYPES},{applyHomeActivityPose,clearHomeHand,clearHomeAccessories},
   {dateMouthTarget,dateHeldServingPoint},{HOME_ACTIONS},{Batch},{buildHingedFridge,buildHomeActivityProp,createHomeFurnitureMotion}]=await Promise.all([
   import(threeUrl),import("../npcs3d/builders.js"),import("../npcs3d/archetypes.js"),
   import("../game3d/home-activity-pose.js"),import("../game3d/date-grips.js"),import("../shared/home-routines.js"),
@@ -46,6 +46,53 @@ for(const [body,arch] of Object.entries(NPC_BODY_TYPES)){
   }
   built.dispose();
 }
+
+// Preserve the authored bag and keep it out of the page-turn silhouette.
+const bagRig=buildNpc({body:"glam",handbagColor:"#ed3630"},{articulated:true});
+const scene=new THREE.Group();scene.add(bagRig.group);
+const bag=bagRig.parts.leftArmPivot.getObjectByName("Handbag");
+assert.ok(bag);const parent=bag.parent,original=bag.position.clone();
+const entry={built:bagRig,actor:{seat:.46,homeRoutine:{id:"read",bagPoint:{x:1.1,z:-1.8,heading:.9}}}};
+bagRig.setPose("idle",0);
+applyHomeActivityPose(entry,2.50);
+assert.equal(bag.parent,scene);
+assert.equal(bag.position.x,1.1);
+assert.ok(entry.homeHand.userData.homePage.visible && entry.homeHand.userData.homePage.rotation.z>0);
+clearHomeAccessories(entry);
+assert.equal(bag.parent,parent);assert.ok(bag.position.equals(original));
+scene.remove(bagRig.group);bagRig.dispose();
+
+// A social animation takes the hands briefly; the reading prop returns
+// without being recreated or retained after the guest leaves the scene.
+const [{InteriorPeople},{NPC_EMOTE_BY_ID}]=await Promise.all([
+  import("../game3d/interior-people.js"),import("../shared/npc-emote-catalog.js"),
+]);
+const people=new InteriorPeople(scene,[{id:"private-guest",companion:true,presetId:"diva_noite",x:0,z:0,heading:.4,
+  seat:.46,routine:"home_routine",homeRoutine:{id:"read",bagPoint:{x:.7,z:.7,heading:0}}}],"trailer_gulfstream");
+const reading=people.actors[0];
+people.tick(10,{x:2,z:0});
+const book=reading.homeHand;
+assert.ok(book?.visible && reading.homeBag);
+const emote=Object.values(NPC_EMOTE_BY_ID).find(clip=>clip.seated);
+assert.ok(emote);
+people.playCompanionEmote(reading.actor.id,emote.id);
+people.tick(10.3,{x:2,z:0});
+assert.equal(book.visible,false);
+const after=11+emote.duration;
+people.tick(after,{x:2,z:0});
+assert.equal(reading.homeHand,book);
+assert.equal(book.visible,true);
+reading.rainFrom=after;reading.rainUntil=after+1;
+people.tick(after+.3,{x:2,z:0});
+assert.equal(book.visible,false);
+people.tick(after+1.1,{x:2,z:0});
+assert.equal(reading.homeHand,book);
+assert.equal(book.visible,true);
+people.removeCompanion(reading.actor.id);
+assert.equal(people.actors.length,0);
+assert.equal(book.parent,null);
+assert.ok(!scene.getObjectByName("Handbag"));
+people.dispose();
 
 // Real mesh and batch, rotated by a non-cardinal authored heading.
 const group=new THREE.Group(),makeBatch=()=>new Batch([],[]);

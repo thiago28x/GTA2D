@@ -185,15 +185,38 @@ export function createHomeRoutineState(now,random=Math.random) {
   return {needs:Object.fromEntries(["snack","rest","curiosity","tidy"].map(k=>[k,.28+random()*.45])),
     recent:[],nextAt:now+3200,spokenAt:-Infinity};
 }
-export function homeSiteWeight(state,site,persona,position) {
+// Time of day gently changes what looks natural; nothing disappears or
+// becomes a lockout. Keep explicit asks available on either side of midnight.
+const momentWeights=Object.freeze({
+  daylight:{fridge:1.27,water:1.34,admire:1.16},
+  evening:{cook:1.39,watch:1.44,snack:1.25},
+  quiet:{read:1.53,relax:1.61,watch:1.15,laundry:.64,tinkering:.76},
+});
+export function homeMoment(time) {
+  if(!Number.isFinite(time))return null;
+  const value=((time%1)+1)%1;
+  return value<.22 || value>=.89 ? "quiet" : value>=.73 ? "evening" : "daylight";
+}
+export function homeSiteWeight(state,site,persona,position,moment=null) {
   if(state.recent[0]===site.action.id && state.recent.length>0)return 0;
   const need=state.needs[site.action.need]??0.4;
-  const score=(.14+need)**2*(interests[persona]?.[site.action.id]??1);
+  const score=(.14+need)**2*(interests[persona]?.[site.action.id]??1)*(momentWeights[moment]?.[site.action.id]??1);
   return score * (state.recent.includes(site.action.id)?.26:1) / (1 + distance(position,site.approach[0])*.085);
 }
-export function homeRoutineDone(state,action,now) {
+const followUps=Object.freeze({
+  cook:{foodie:"snack",competitor:"dishes",default:"dishes"},
+  fridge:{foodie:"snack",default:"relax"},
+  browse:{quiet:"read",crateDigger:"read"},
+  water:{daydreamer:"admire",default:"wipe"},
+});
+export function homeFollowup(state,action,persona,roll){
+  const candidates=followUps[action];
+  const next=candidates?.[persona]??candidates?.default;
+  return next && roll<(candidates[persona] ? .42 : .24) && !state.recent.includes(next) ? next : null;
+}
+export function homeRoutineDone(state,action,now,roll=.5) {
   for(const key of Object.keys(state.needs))state.needs[key]=Math.min(1,state.needs[key]+.12);
   state.needs[action.need]=Math.max(.07,state.needs[action.need]-.59);
   state.recent=[action.id,...state.recent.filter(id=>id!==action.id)].slice(0,4);
-  state.nextAt=now+8500;
+  state.nextAt=now+6600+3600*roll;
 }

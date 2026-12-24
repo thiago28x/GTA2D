@@ -3,7 +3,7 @@ import { interiorRoom } from "./interiors.js";
 import { makeDateWalk, sampleDateWalk } from "./date-venues.js";
 import {
   HOME_VISIT_ARRIVAL_MS, HOME_VISIT_DURATION_MS, createHomeRoutineState,
-  homeCanStand, homeFurnitureSites, homeRoute, homeSiteWeight, homeRoutineDone,
+  homeCanStand, homeFurnitureSites, homeRoute, homeSiteWeight, homeRoutineDone,homeFollowup,homeMoment,
 } from "./home-routines.js";
 
 const gap = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -14,15 +14,16 @@ const STEP_AWAY_MS=520;
 const REQUEST_COOLDOWN_MS=11_000;
 
 export function homeGuestAccess(visit,doorId,propertyId) {
-  return Boolean(visit && visit.doorId===doorId && visit.propertyAccess==="owner" &&
+  return Boolean(visit && typeof propertyId==="string" && propertyId && visit.doorId===doorId && visit.propertyAccess==="owner" &&
     visit.property?.id===propertyId && visit.property?.access==="owner");
 }
-export function createHomeGuest(visit,profile,now,random=Math.random,{present=false}={}) {
+export function createHomeGuest(visit,profile,now,random=Math.random,{present=false,getWorldTime=null}={}) {
   return {visitId:visit.visitId,doorId:visit.doorId,propertyId:visit.property.id,
     persona:profile.personality,arriveAt:now+(present?0:HOME_VISIT_ARRIVAL_MS),
     leaveAt:now+HOME_VISIT_DURATION_MS,phase:present?"idle":"arriving",
     options:homeFurnitureSites(visit.type), state:createHomeRoutineState(now,random),
-    random,site:null,point:null,walk:null,blockedSince:null,queued:null,lastRequestAt:-Infinity,lastTick:now};
+    getWorldTime,random,site:null,point:null,walk:null,blockedSince:null,queued:null,followup:null,
+    linked:false,nextExitProbe:0,lastRequestAt:-Infinity,lastTick:now};
 }
 function doorSpots(visit) {
   const {spawn}=interiorRoom(visit.type);
@@ -46,9 +47,10 @@ const weight = (random,list) => {
   return list.findIndex(row=>(pick-=row.weight)<=0);
 };
 function pickRoutine(guest,visit,actor,request=null) {
+  const moment=homeMoment(guest.getWorldTime?.(guest.lastTick));
   // Draw a few plausible destinations, not a route to every fixture.
   const list=guest.options.map(site=>({
-    site,weight:request ? Math.max(.45,homeSiteWeight(guest.state,site,guest.persona,actor)) : homeSiteWeight(guest.state,site,guest.persona,actor),
+    site,weight:request ? Math.max(.45,homeSiteWeight(guest.state,site,guest.persona,actor,moment)) : homeSiteWeight(guest.state,site,guest.persona,actor,moment),
   })).filter(row=>row.weight>0 && visit.homeStorageFixture!==row.site.fixtureId &&
     (!request || request.acts.includes(row.site.action.id)));
   for(let tries=0;tries<6 && list.length;tries++){
@@ -70,14 +72,24 @@ function actorPatch(actor,fields) {
 function standing(actor,point) {
   return actorPatch(actor,{...point,seat:0,routine:"party_follow",homeRoutine:null});
 }
-function useFixture(guest,actor,now) {
+function homeBagPoint(visit,focus){
+  const c=Math.cos(focus.heading),s=Math.sin(focus.heading);
+  for(const [x,z] of [[.54,.24],[-.54,.24],[.44,.51],[-.44,.51],[.58,.06],[-.58,.06]]){
+    const point={x:focus.x+c*x+s*z,z:focus.z-s*x+c*z,heading:focus.heading+.24};
+    if(free(visit,point,.44) && homeCanStand(visit,point,.17))return point;
+  }
+  return null;
+}
+function useFixture(guest,visit,actor,now) {
   const {site,point}=guest;
   guest.phase="using";
   guest.until=now+site.action.ms;
   const speak=site.action.cue && now-guest.state.spokenAt>=24_000 && guest.random()<.43;
   if(speak)guest.state.spokenAt=now;
   const focus=site.seat??{...point,heading:Math.atan2(site.target.x-point.x,site.target.z-point.z),seat:0};
-  const homeRoutine={id:site.action.id,fixtureId:site.triggers,ms:site.action.ms};
+  const handsBusy=site.seat || ["cook","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
+  const bagPoint=handsBusy?homeBagPoint(visit,focus):null;
+  const homeRoutine={id:site.action.id,fixtureId:site.triggers,ms:site.action.ms,...(bagPoint?{bagPoint}:{})};
   return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?site.action.cue:null};
 }
 
@@ -88,10 +100,30 @@ function clearSite(guest,visit) {
   clearHomeGuest(guest,visit);
   guest.site=null;guest.point=null;
 }
-function stopUsing(guest,visit,actor,now,complete=true) {
-  if(complete)homeRoutineDone(guest.state,guest.site.action,now);
-  else guest.state.nextAt=now+11_000;
-  const point=guest.point;
+function guestStandPoint(visit,guest,actor){
+  if(!actor.seat)return guest.point;
+  if(!guest.site)return null;
+  return [guest.point,...guest.site.approach].find(point=>point && free(visit,point,.55))??null;
+}
+function stopUsing(guest,visit,actor,now,complete=true,point=guestStandPoint(visit,guest,actor)) {
+  if(!point) {
+    // Never stand up inside a player who walked onto the approach while she
+    // was seated. She may talk in place until an alternate step is clear.
+    guest.until=now+450;
+    return null;
+  }
+  if(complete){
+    const action=guest.site.action;
+    homeRoutineDone(guest.state,action,now,guest.random());
+    // A short sequel gives occasional kitchen/sitting sequences a beginning
+    // and an end. No need can chain forever or block the player's requests.
+    guest.followup=guest.linked?null:homeFollowup(guest.state,action.id,guest.persona,guest.random());
+    if(guest.followup)guest.state.nextAt=now+2750+900*guest.random();
+  }else{
+    guest.followup=null;
+    guest.state.nextAt=now+11_000;
+  }
+  guest.linked=false;
   guest.phase="standing";
   guest.until=now+STEP_AWAY_MS;
   clearSite(guest,visit);
@@ -100,7 +132,7 @@ function stopUsing(guest,visit,actor,now,complete=true) {
 function walkToFixture(guest,visit,actor,found,now) {
   Object.assign(guest,found,{phase:"walking",walkAt:now,blockedSince:null});
   visit.homeGuestFixture=found.site.fixtureId;
-  if(!found.walk.track.length)return useFixture(guest,actor,now);
+  if(!found.walk.track.length)return useFixture(guest,visit,actor,now);
   return standing(actor,actor);
 }
 export function homeGuestRequest(guest,visit,actor,key,now){
@@ -113,14 +145,16 @@ export function homeGuestRequest(guest,visit,actor,key,now){
   const current=guest.site?.action.id;
   if(current && request.acts.includes(current) && ["walking","using"].includes(guest.phase))
     return {problem:"home_request_already"};
-  const from=guest.phase==="using" && actor.seat ? guest.point : actor;
-  if(!from || (actor.seat && !free(visit,from,.52)))return {problem:"home_request_make_room"};
+  const from=guest.phase==="using" && actor.seat ? guestStandPoint(visit,guest,actor) : actor;
+  if(!from)return {problem:"home_request_make_room"};
   const found=pickRoutine(guest,visit,from,request);
   if(!found)return {problem:"home_request_make_room"};
   guest.lastRequestAt=now;
+  guest.followup=null;
+  guest.linked=false;
   let update;
   if(guest.phase==="using" || guest.phase==="standing"){
-    update=guest.phase==="using"?stopUsing(guest,visit,actor,now,false):null;
+    update=guest.phase==="using"?stopUsing(guest,visit,actor,now,false,from):null;
     guest.queued=found;
   }else{
     clearSite(guest,visit);
@@ -138,7 +172,7 @@ export function homeGuestPause(guest,visit,actor,now) {
   }
   if(guest.phase==="walking"){
     clearSite(guest,visit);
-    guest.phase="idle";guest.walk=null;guest.state.nextAt=now+7_500;
+    guest.phase="idle";guest.walk=null;guest.linked=false;guest.state.nextAt=now+7_500;
     return standing(actor,actor);
   }
   guest.state.nextAt=Math.max(guest.state.nextAt,now+3700);
@@ -148,6 +182,7 @@ export function homeGuestLeave(guest,now) {
   if(!guest.leaving){
     guest.leaving=true;
     guest.queued=null;
+    guest.followup=null;
     guest.leaveDeadline=now+13_000;
   }
 }
@@ -155,6 +190,7 @@ export function homeGuestLeave(guest,now) {
 function finishYield(guest,visit,actor,now,ready) {
   const intent=visit.homeStorageIntent;
   guest.walk=null;
+  guest.linked=false;
   guest.phase="idle";
   guest.blockedSince=null;
   guest.state.nextAt=now+7200;
@@ -220,11 +256,20 @@ export function stepHomeGuest(guest,visit,actor,now) {
   const yieldSpace=guestMakesRoom(guest,visit,actor,now,elapsed);
   if(yieldSpace)return yieldSpace;
   if(guest.leaving && guest.phase!=="departing"){
-    if(guest.phase==="using")return stopUsing(guest,visit,actor,now,false);
+    if(guest.phase==="using"){
+      if(now<guest.nextExitProbe)return null;
+      guest.nextExitProbe=now+450;
+      return stopUsing(guest,visit,actor,now,false);
+    }
     if(guest.phase==="standing" && now<guest.until)return null;
+    if(now<guest.nextExitProbe)return null;
+    guest.nextExitProbe=now+620;
     clearSite(guest,visit);
-    const walks=doorSpots(visit).map(p=>routeFrom(visit,actor,p)).filter(Boolean);
-    const walk=walks.sort((a,b)=>a.ms-b.ms)[0];
+    let walk=null;
+    for(const point of doorSpots(visit).sort((a,b)=>gap(a,actor)-gap(b,actor))){
+      walk=routeFrom(visit,actor,point);
+      if(walk)break;
+    }
     if(!walk)return null; // Host can clear the door before the timeout.
     guest.phase="departing";guest.walk=walk;guest.walkAt=now;guest.blockedSince=null;
     return {...standing(actor,actor),cue:"home_goodbye"};
@@ -252,7 +297,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
       guest.walkAt+=Math.min(160,elapsed);
       guest.blockedSince??=now;
       if(now-guest.blockedSince>1850){
-        guest.phase="idle";guest.walk=null;guest.blockedSince=null;
+        guest.phase="idle";guest.walk=null;guest.blockedSince=null;guest.linked=false;
         clearSite(guest,visit);guest.state.nextAt=now+3800;
         return standing(actor,actor);
       }
@@ -268,10 +313,14 @@ export function stepHomeGuest(guest,visit,actor,now) {
       clearSite(guest,visit);guest.phase="idle";guest.state.nextAt=now+3800;
       return standing(actor,actor);
     }
-    return useFixture(guest,actor,now);
+    return useFixture(guest,visit,actor,now);
   }
   if(now<guest.state.nextAt)return null;
-  const found=pickRoutine(guest,visit,actor);
+  const follow=guest.followup;
+  guest.followup=null;
+  const linked=follow?pickRoutine(guest,visit,actor,{acts:[follow]}):null;
+  guest.linked=Boolean(linked);
+  const found=linked??pickRoutine(guest,visit,actor);
   if(!found){guest.state.nextAt=now+5000+guest.random()*3200;return null;}
   return walkToFixture(guest,visit,actor,found,now);
 }

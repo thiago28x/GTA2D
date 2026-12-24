@@ -179,3 +179,51 @@ test("At home request options match real furniture; existing tree routes selecti
   expect(directed).toBeGreaterThanOrEqual(5);
   expect(availableTv).toBeGreaterThan(0);
 });
+
+test("night preferences and short routine follow-through are variety, not new lockouts",async()=>{
+  const {homeFollowup,homeMoment,homeSiteWeight}=await import("../../shared/home-routines.js");
+  const type="trailer_gulfstream",visit=createVisit(type,"fixture");
+  visit.propertyAccess="owner";visit.property={id:"deed",access:"owner"};
+  const actor={...interiorRoom(type).spawn,seat:0,routine:"party_follow"};
+  Object.assign(visit.position,{x:100,z:100});
+  const g=createHomeGuest(visit,{personality:"competitor"},1000,()=>.12,{present:true});
+  const cook=g.options.find(s=>s.action.id==="cook"), read=g.options.find(s=>s.action.id==="read");
+  expect(homeMoment(.75)).toBe("evening");
+  expect(homeMoment(.33)).toBe("daylight");
+  expect(homeMoment(.05)).toBe("quiet");
+  expect(homeMoment(1.05)).toBe("quiet");
+  expect(homeMoment(undefined)).toBeNull();
+  expect(homeSiteWeight(g.state,read,"quiet",actor,"quiet")).toBeGreaterThan(homeSiteWeight(g.state,read,"quiet",actor,"daylight"));
+  expect(homeSiteWeight(g.state,cook,"foodie",actor,"evening")).toBeGreaterThan(homeSiteWeight(g.state,cook,"foodie",actor,"quiet"));
+  expect(homeFollowup(g.state,"cook","foodie",.2)).toBe("snack");
+  expect(homeFollowup(g.state,"cook","competitor",.2)).toBe("dishes");
+  expect(homeFollowup(g.state,"cook","quiet",.7)).toBeNull();
+  Object.assign(g,{phase:"using",site:cook,point:cook.approach[0],until:2000});
+  Object.assign(actor,{...g.point,homeRoutine:{id:"cook"}});
+  stepHomeGuest(g,visit,actor,2100);
+  expect(g.followup).toBe("dishes");
+  for(let time=2150;time<=16_000&&!actor.homeRoutine;time+=50)stepHomeGuest(g,visit,actor,time);
+  expect(actor.homeRoutine?.id).toBe("dishes");
+  expect(g.followup).toBeNull();
+  expect(g.linked).toBe(true);
+});
+
+test("guest waits for an unblocked standing point rather than clipping through a host by the couch",()=>{
+  const type="palm_bend_garage_house",visit=createVisit(type,"fixture");
+  visit.propertyAccess="owner";visit.property={id:"deed",access:"owner"};
+  const g=createHomeGuest(visit,companionProfile(kandy),0,()=>.5,{present:true});
+  const site=g.options.find(s=>s.action.id==="relax"),point=site.approach[0];
+  const actor={...site.seat,routine:"home_routine",homeRoutine:{id:"relax"}};
+  Object.assign(g,{site,point,phase:"using",until:1000});
+  visit.homeGuestFixture=site.fixtureId;
+  Object.assign(visit.position,point);
+  for(const p of site.approach)expect(Math.hypot(p.x-point.x,p.z-point.z)).toBeLessThan(.55);
+  expect(stepHomeGuest(g,visit,actor,1000)).toBeNull();
+  expect(actor.seat).toBe(site.seat.seat);
+  expect(visit.homeGuestFixture).toBe(site.fixtureId);
+  Object.assign(visit.position,{x:100,z:100});
+  expect(stepHomeGuest(g,visit,actor,1480)?.kind).toBe("actor");
+  expect(actor.seat).toBe(0);
+  expect(homeCanStand(visit,actor)).toBe(true);
+  expect(visit.homeGuestFixture).toBeNull();
+});

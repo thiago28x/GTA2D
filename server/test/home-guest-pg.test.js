@@ -160,9 +160,11 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     const id=reopened.p.id;
     await server.store.applyEconomyTx({playerId:id,idempotencyKey:"guava-seed",itemId:"guava",deltaQty:2,reason:"test_grant"});
     const move=(txId,op="put",itemId="guava")=>server.store.transactHomeFridge({playerId:id,propertyId:prop.id,op,itemId,txId});
-    const concurrent=await Promise.all([move("fridge-race-key"),move("fridge-race-key"),move("fridge-race-2"),move("fridge-race-3")]);
-    expect(concurrent.filter(r=>r.ok&&!r.idempotentReplay)).toHaveLength(2);
-    expect(concurrent.filter(r=>r.ok&&r.idempotentReplay)).toHaveLength(1);
+    const duplicate=await Promise.all([move("fridge-race-key"),move("fridge-race-key")]);
+    expect(duplicate.filter(r=>r.ok&&!r.idempotentReplay)).toHaveLength(1);
+    expect(duplicate.filter(r=>r.ok&&r.idempotentReplay)).toHaveLength(1);
+    const concurrent=await Promise.all([move("fridge-race-2"),move("fridge-race-3")]);
+    expect(concurrent.filter(r=>r.ok&&!r.idempotentReplay)).toHaveLength(1);
     expect(concurrent.filter(r=>r.code==="FRIDGE_MISSING_ITEM")).toHaveLength(1);
     await server.store.applyEconomyTx({playerId:id,idempotencyKey:"conch-seed",itemId:"conch-blue",deltaQty:88,reason:"test_grant"});
     expect((await move("fridge-bag-full","take")).code).toBe("BAG_FULL");

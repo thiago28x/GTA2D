@@ -606,7 +606,7 @@ export function createRoomCompanions(room) {
         visitId:visit.visitId,idleSince:now,distance:0,lastActive:visit.position};
       sessions.set(player.id,s);
     }else s.stage="home_guest";
-    s.home=createHomeGuest(visit,profile,now,Math.random,{present:Boolean(s.actor)});
+    s.home=createHomeGuest(visit,profile,now,Math.random,{present:Boolean(s.actor),getWorldTime:at=>room.getWorldTime?.(at)});
     player.homeInviteAgainAt=now+30_000;
     finish(null);
     return present(player,s,s.actor?"home_arrive":null);
