@@ -59,11 +59,17 @@ test("contoured bikini bodice is opt-in and shaped only beneath the painted cups
       const excess=pos.getZ(i)-depth*.5;
       if(excess<=1e-5)continue;
       const row=Math.round((.5-pos.getY(i)/height)*12);
-      assert.ok(row>=4&&row<=6);
+      assert.ok(row>=2&&row<=8);
       assert.ok(Math.abs(pos.getX(i))<width*.5);
       peak=Math.max(peak,excess);
     }
-    assert.ok(peak>depth*.3);
+    assert.ok(peak>depth*.44);
+    const pixels=shaped.material[4].map.image.pixels;
+    const color=new THREE.Color(NPC_STUDIO_PRESETS.find(p=>p.id==="pool_party_diva").topColor).getHex();
+    const rgb=[color>>16&255,color>>8&255,color&255];
+    for(const y of [1,2,3,4,5,6,7]){
+      assert.deepEqual(Array.from(pixels.slice((y*12+5)*4,(y*12+5)*4+3)),rgb);
+    }
     for(const id of ["bikini_coral","bikini_turquesa","fishnet_clubber"]) {
       const npc=buildNpc(id,{articulated:true});
       assert.ok(!npc.group.getObjectByName("ContouredBikiniBodice")); npc.dispose();

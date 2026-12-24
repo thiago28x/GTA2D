@@ -235,6 +235,15 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
           else if (isFront && y <= 1 && x >= 3 && x <= 8) code = "K";
           else if (code === "C" || code === "P") code = "B";
         } else if (style === "bikiniTop") {
+          if (config.bustShape === "contoured") {
+            // The deeper cup fabric completely covers the contoured front surface;
+            // a continuous side/back band avoids the previous abrupt shelf edge.
+            const inCup = isFront ? y >= 1 && y <= 8 : w === 8 ? y >= 2 && y <= 8 : y >= 4 && y <= 7;
+            const inStrap = isFront && y === 0 && (x === 2 || x === 3 || x === 8 || x === 9);
+            ctx.fillStyle = inCup || inStrap ? (y === 8 ? shadeHex(baseHex,-0.06) : baseHex) : skinBase;
+            ctx.fillRect(x,y,1,1);
+            continue;
+          }
           // Skin everywhere except two cups + straps (front) / back band
           if (isFront) {
             const inCup = y >= 3 && y <= 6 && ((x >= 0 && x <= 5) || (x >= 6 && x <= 11));
@@ -303,6 +312,7 @@ export function getTorsoMaterials(config, debugPlaceholder = false) {
     "torso",
     debugPlaceholder ? "dbg" : "real",
     config.topStyle,
+    config.topStyle === "bikiniTop" ? config.bustShape || "none" : "none",
     config.skin,
     config.topColor,
     config.patternColor,
