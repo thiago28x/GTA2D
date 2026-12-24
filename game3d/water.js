@@ -289,12 +289,15 @@ const OCEAN_FRAG = /* glsl */ `
         bedCol *= (1.0 - uNightAmount * 0.76);
 
         // Shimmering underwater caustic net projected onto the sandy seabed
+        // Bright & crisp in midday sun, soft at sunset, subtle moonlit shimmer at night.
         vec2 cUv1 = bedP * 0.72 + vec2(uTime * 0.34, -uTime * 0.21);
         vec2 cUv2 = bedP * 0.94 + vec2(-uTime * 0.26, uTime * 0.29);
         float c1 = abs(vnoise(cUv1) - 0.5) * 2.0;
         float c2 = abs(vnoise(cUv2) - 0.5) * 2.0;
-        float caustic = pow(1.0 - min(c1, c2), 3.4);
-        bedCol += mix(vec3(0.58, 1.0, 0.96), uSunColor, 0.32) * caustic * (0.52 * uSunIntensity + 0.08 * uNightAmount);
+        float caustic = pow(1.0 - min(c1, c2), 3.6);
+        float causticStrength = (0.50 * uSunIntensity * (1.0 - uTwilight * 0.50)) * (1.0 - uNightAmount * 0.88)
+                              + 0.035 * uNightAmount;
+        bedCol += mix(vec3(0.58, 1.0, 0.96), uSunColor, 0.32) * caustic * causticStrength;
 
         // Animated schools of stylized fish swimming beneath the clear water near beaches, piers & islets
         float fishZone = smoothstep(0.9, 2.6, shoreDist) * (1.0 - smoothstep(10.5, 16.5, shoreDist));
@@ -324,13 +327,20 @@ const OCEAN_FRAG = /* glsl */ `
     vec2 viewXZ = normalize(-viewDir.xz + vec2(0.0001));
     float sunAlign = max(dot(viewXZ, sunDir), 0.0);
 
-    // Fine ~0.4m pixel-snapped cells gated by wave crest peaks so glints stay tiny even in foreground
-    vec2 glintCell = floor((p + vec2(uTime * 0.55, uTime * 0.22)) * 2.4);
+    // Fine specular glints gated by wave crest peaks (finer & softer dots in Enhanced mode
+    // so near-shore water doesn't show big square tiles right next to piers).
+    float glintFreq = uEnhancedWater > 0.5 ? 5.2 : 2.4;
+    vec2 glintPos = (p + vec2(uTime * 0.55, uTime * 0.22)) * glintFreq;
+    vec2 glintCell = floor(glintPos);
     float cellRnd = hash21(glintCell);
     float twinkle = sin(uTime * 3.4 + cellRnd * 62.8318) * 0.5 + 0.5;
     float sunBias = pow(sunAlign, 3.0) * uSunIntensity;
     float crestGate = smoothstep(0.64 - sunBias * 0.10, 0.78, waveRaw);
-    float sparkle = step(0.91 - sunBias * 0.06, cellRnd) * step(0.68, twinkle) * crestGate;
+    float glintShape = uEnhancedWater > 0.5
+      ? (1.0 - smoothstep(0.16, 0.42, length(fract(glintPos) - 0.5)))
+      : 1.0;
+    float shallowGlintFade = uEnhancedWater > 0.5 ? smoothstep(2.5, 9.0, shoreDist) : 1.0;
+    float sparkle = step(0.91 - sunBias * 0.06, cellRnd) * step(0.68, twinkle) * crestGate * glintShape * shallowGlintFade;
     sparkle *= (1.0 - smoothstep(45.0, 185.0, dist));
 
     vec3 glintColor = mix(vec3(1.0, 0.99, 0.93), uSunColor, 0.40 + uTwilight * 0.45);

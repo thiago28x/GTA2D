@@ -78,29 +78,25 @@ const POST_FRAG = /* glsl */ `
     );
   }
 
-  // Stylized low-res SSAO: darkens corners, under-car gaps, wall foundations, and eaves
-  // with a strict depth range-check so foreground silhouettes never halo onto the sky/sea.
+  // Stylized low-res SSAO: darkens real corners, under-car gaps, wall foundations, and eaves
+  // with a fixed symmetric kernel (zero checkerboard dithering) and strict range/slope guards.
   float computeStylizedAO(vec2 uv, float viewDist) {
     float aoFade = 1.0 - smoothstep(42.0, 82.0, viewDist);
     if (aoFade <= 0.001) return 0.0;
 
-    float worldRadius = mix(1.38, 0.92, uInteriorMode);
+    float worldRadius = mix(1.32, 0.88, uInteriorMode);
     vec2 uvRadius = vec2(0.5 * worldRadius) / max(vec2(viewDist) * uProjScale, vec2(0.01));
-    uvRadius = clamp(uvRadius, uTexelSize * 1.6, uTexelSize * 13.0);
+    uvRadius = clamp(uvRadius, uTexelSize * 1.5, uTexelSize * 11.0);
 
     vec3 posC = vec3((uv * 2.0 - 1.0) * uProjScale * viewDist, -viewDist);
     vec3 nC = uNormalEdges ? normalize(readNormal(uv)) : vec3(0.0, 0.0, 1.0);
 
-    // 2x2 ordered rotation avoids temporal shimmer at low pixel scales.
-    vec2 cell = mod(floor(gl_FragCoord.xy), 2.0);
-    float rotIdx = cell.x + cell.y * 2.0;
-    float baseAngle = rotIdx * 0.3926991;
-
+    // Fixed symmetric 8-tap ring (cardinals inner, diagonals outer): zero screen-space stipple.
     float occ = 0.0;
     for (int i = 0; i < 8; i++) {
       float fi = float(i);
-      float angle = baseAngle + fi * 0.7853982;
-      float ring = (mod(fi, 2.0) < 0.5) ? 0.52 : 1.0;
+      float angle = fi * 0.7853982;
+      float ring = (mod(fi, 2.0) < 0.5) ? 0.48 : 1.0;
       vec2 dir = vec2(cos(angle), sin(angle));
       vec2 uvS = clamp(uv + dir * uvRadius * ring, uTexelSize, vec2(1.0) - uTexelSize);
       float zS = readDepth(uvS) * uCameraFar;
@@ -108,18 +104,21 @@ const POST_FRAG = /* glsl */ `
         vec3 posS = vec3((uvS * 2.0 - 1.0) * uProjScale * zS, -zS);
         vec3 diff = posS - posC;
         float dist = length(diff);
-        float rangeCheck = smoothstep(worldRadius * 1.45, worldRadius * 0.22, dist);
-        float horizon = max(0.0, dot(nC, diff / max(dist, 0.0001)) - 0.15);
+        float rangeCheck = smoothstep(worldRadius * 1.40, worldRadius * 0.22, dist);
+        // Reject gentle slopes & flat sand/roads (normal quantization noise); keep true crevices.
+        float nd = dot(nC, diff / max(dist, 0.0001));
+        float horizon = smoothstep(0.24, 0.78, nd);
         occ += horizon * rangeCheck;
       } else {
         float dz = viewDist - zS;
-        float rangeCheck = smoothstep(worldRadius * 1.35, worldRadius * 0.20, abs(dz));
-        occ += smoothstep(0.05, worldRadius * 0.42, dz) * rangeCheck * 0.55;
+        float rangeCheck = smoothstep(worldRadius * 1.30, worldRadius * 0.20, abs(dz));
+        occ += smoothstep(0.08, worldRadius * 0.45, dz) * rangeCheck * 0.55;
       }
     }
 
-    float strength = mix(1.50, 1.85, uInteriorMode);
-    return clamp((occ / 8.0) * strength, 0.0, 0.68) * aoFade;
+    float rawOcc = (occ / 8.0) * mix(1.42, 1.78, uInteriorMode);
+    float cleanOcc = smoothstep(0.05, 0.68, rawOcc) * 0.62;
+    return cleanOcc * aoFade;
   }
 
   void main() {
