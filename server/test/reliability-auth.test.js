@@ -29,6 +29,37 @@ for (const postgres of [false,true]) test("Google-only account appears once in a
   } finally { await store.close(); await pg?.stop(); }
 },15000);
 
+for (const postgres of [false,true]) test("admin user list sorts by last online and signup, default most recent online "+(postgres?"Postgres":"Memory"), async()=>{
+  const pg=postgres?await startDisposablePostgres():null;
+  const store=createStore({databaseUrl:pg?.databaseUrl ?? ""});
+  try {
+    await store.init();
+    const auth=createAuthService({store,googleClientId:"test",devMode:false,
+      verifyGoogleToken:async()=>({ok:true,sub:"unused",email:"unused@example.test",emailVerified:true})});
+    const stamps={
+      Aaa:{created:"2026-01-01T00:00:00.000Z",seen:"2026-03-01T00:00:00.000Z"},
+      Bbb:{created:"2026-02-01T00:00:00.000Z",seen:null},
+      Ccc:{created:"2026-03-01T00:00:00.000Z",seen:"2026-02-01T00:00:00.000Z"},
+    };
+    const labels=new Map();
+    for(const [name,stamp] of Object.entries(stamps)){
+      const res=await auth.signup({email:`sort${name.toLowerCase()}@example.test`,password:"password123",username:`Sort${name}`});
+      expect(res.ok).toBe(true);
+      labels.set(res.user.id,name);
+      if(postgres) await store.sql.unsafe("UPDATE players SET created_at=$1,last_login_at=$2 WHERE id=$3",[stamp.created,stamp.seen,res.user.id]);
+      else { const p=store.players.get(res.user.id); p.createdAt=stamp.created; p.lastLoginAt=stamp.seen; }
+    }
+    const order=async(sort,extra={})=>{ const r=await store.listUsers({q:"Sort",...extra,sort}); return {names:r.users.map(u=>labels.get(u.id)),total:r.total}; };
+    expect((await order("online-desc")).names).toEqual(["Aaa","Ccc","Bbb"]);
+    expect((await order()).names).toEqual(["Aaa","Ccc","Bbb"]);
+    expect((await order("bogus")).names).toEqual(["Aaa","Ccc","Bbb"]);
+    expect((await order("online-asc")).names).toEqual(["Ccc","Aaa","Bbb"]);
+    expect((await order("signup-desc")).names).toEqual(["Ccc","Bbb","Aaa"]);
+    expect((await order("signup-asc")).names).toEqual(["Aaa","Bbb","Ccc"]);
+    expect(await order("online-desc",{limit:1,offset:1})).toEqual({names:["Ccc"],total:3});
+  } finally { await store.close(); await pg?.stop(); }
+},15000);
+
 test("remote feature moderation requires verified operator even for legacy admin roles", async()=>{
   const srv=await createGameServer({port:0,databaseUrl:"",devMode:false,adminEmails:["boss@gmail.com"],trafficCount:0,colliders:[],parkedVehicles:[]});
   const post=(path,body,token,headers={})=>fetch(srv.url+path,{method:"POST",

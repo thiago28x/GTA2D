@@ -48,8 +48,8 @@ export function computeSeatedRiderWorldTransform(vehicle, outPos = new THREE.Vec
   return {
     position: outPos,
     heading: vehicle.heading || 0,
-    pitch: -(vehicle.suspension?.pitch || 0),
-    roll: -(vehicle.suspension?.roll || 0),
+    pitch: -(vehicle.suspension?.pitch || 0) + (vehicle.wavePitch || 0),
+    roll: -(vehicle.suspension?.roll || 0) + (vehicle.waveRoll || 0),
     tagOffsetY: cfg.tagOffsetY,
   };
 }

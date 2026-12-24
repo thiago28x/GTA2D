@@ -1,5 +1,5 @@
 import {test,expect} from "bun:test";
-import {createAdminReadScope,changedUserPatch,updateAdminDraft,reconcileAdminDraft,changedSettingsPatch,userPage,adminInteger} from "../../shared/admin-ui-state.js";
+import {createAdminReadScope,changedUserPatch,updateAdminDraft,reconcileAdminDraft,changedSettingsPatch,userPage,adminInteger,compareUsers,normalizeUserSort,DEFAULT_USER_SORT} from "../../shared/admin-ui-state.js";
 
 const user={username:"PlayerOne",level:5,role:"player",money:8972,avatar:"",playerMesh:"body"};
 
@@ -33,6 +33,25 @@ test("settings draft fills the untouched cap from a fresh read",()=>{
   expect(changedSettingsPatch({maxPlayers:40,maxRooms:14},draft)).toEqual({patch:{maxPlayers:48,maxRooms:14},conflict:[]});
   expect(changedSettingsPatch({maxPlayers:50,maxRooms:14},draft)).toEqual({patch:{maxPlayers:48,maxRooms:14},conflict:["maxPlayers"]});
   expect(changedSettingsPatch({maxPlayers:48,maxRooms:14},draft)).toEqual({patch:null,conflict:[]});
+});
+test("user sorting defaults to most recent online and sinks never-online last",()=>{
+  const users=[
+    {id:"b",createdAt:"2026-02-01T00:00:00Z",lastLoginAt:null},
+    {id:"a",createdAt:"2026-01-01T00:00:00Z",lastLoginAt:"2026-03-01T00:00:00Z"},
+    {id:"c",createdAt:"2026-03-01T00:00:00Z",lastLoginAt:"2026-02-01T00:00:00Z"},
+  ];
+  const order=sort=>[...users].sort((x,y)=>compareUsers(x,y,sort)).map(u=>u.id);
+  expect(DEFAULT_USER_SORT).toBe("online-desc");
+  expect(normalizeUserSort(undefined)).toBe("online-desc");
+  expect(normalizeUserSort("bogus")).toBe("online-desc");
+  expect(normalizeUserSort("signup-asc")).toBe("signup-asc");
+  expect(order("online-desc")).toEqual(["a","c","b"]);
+  expect(order(undefined)).toEqual(["a","c","b"]);
+  expect(order("online-asc")).toEqual(["c","a","b"]);
+  expect(order("signup-desc")).toEqual(["c","b","a"]);
+  expect(order("signup-asc")).toEqual(["a","b","c"]);
+  const tied=[{id:"z",lastLoginAt:"2026-01-01T00:00:00Z"},{id:"y",lastLoginAt:"2026-01-01T00:00:00Z"}];
+  expect([...tied].sort((x,y)=>compareUsers(x,y,"online-desc")).map(u=>u.id)).toEqual(["y","z"]);
 });
 test("users are accessible beyond the original 200-user limit",()=>{
   expect(userPage(253,200,50)).toEqual({offset:200,total:253,page:5,pages:6,first:201,last:250,previous:true,next:true});

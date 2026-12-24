@@ -1,4 +1,4 @@
-import { USER_PAGE_SIZE, USER_EDIT_FIELDS, SETTINGS_EDIT_FIELDS, createAdminReadScope, reconcileAdminDraft, updateAdminDraft, changedUserPatch, changedSettingsPatch, adminInteger, userPage, dailyFunnelSeries, sampleServerRates, shouldPollAdminHealth } from "./shared/admin-ui-state.js";
+import { USER_PAGE_SIZE, DEFAULT_USER_SORT, USER_EDIT_FIELDS, SETTINGS_EDIT_FIELDS, createAdminReadScope, reconcileAdminDraft, updateAdminDraft, changedUserPatch, changedSettingsPatch, adminInteger, userPage, dailyFunnelSeries, sampleServerRates, shouldPollAdminHealth } from "./shared/admin-ui-state.js";
 import { CHANGELOG } from "./shared/changelog.js";
 
 (function () {
@@ -14,6 +14,7 @@ import { CHANGELOG } from "./shared/changelog.js";
   const usersPrev = document.getElementById("users-prev"), usersNext = document.getElementById("users-next"), usersPage = document.getElementById("users-page");
   var rowsEl = document.getElementById("rows"), islandRowsEl = document.getElementById("island-rows");
   var qEl = document.getElementById("q");
+  var userSortEl = document.getElementById("user-sort");
   var settingsFields = {
     roomId: document.getElementById("setting-room"), maxPlayers: document.getElementById("setting-cap"),
     maxRooms: document.getElementById("setting-max-rooms"), db: document.getElementById("setting-db"),
@@ -691,13 +692,13 @@ import { CHANGELOG } from "./shared/changelog.js";
       }
   }
   async function loadUsers() {
-    const query=qEl.value.trim(), offset=userOffset;
+    const query=qEl.value.trim(), offset=userOffset, sort=userSortEl?.value||DEFAULT_USER_SORT;
     const total=document.getElementById("total");
     usersPrev.disabled=usersNext.disabled=true;
     total.textContent="Loading users…";
     try {
-      await readLane("users","/admin/users?"+new URLSearchParams({limit:USER_PAGE_SIZE,offset,q:query}),b=>{
-        if(qEl.value.trim()!==query)return;
+      await readLane("users","/admin/users?"+new URLSearchParams({limit:USER_PAGE_SIZE,offset,q:query,sort}),b=>{
+        if(qEl.value.trim()!==query||(userSortEl?.value||DEFAULT_USER_SORT)!==sort)return;
         if(!Array.isArray(b.users))throw new Error("Unexpected user list response.");
         const page=userPage(b.total??b.users.length,offset,b.users.length);
         if(page.offset!==offset){userOffset=page.offset;return loadUsers();}
@@ -1234,6 +1235,10 @@ import { CHANGELOG } from "./shared/changelog.js";
   qEl.addEventListener("input", function () {
     clearTimeout(timer);reads.invalidate("users");userOffset=0;rowsEl.replaceChildren();usersPrev.disabled=usersNext.disabled=true;document.getElementById("total").textContent="Loading users…";
     timer=setTimeout(()=>{if(window.__adminOk)loadUsers();},250);
+  });
+  userSortEl?.addEventListener("change", function () {
+    clearTimeout(timer);reads.invalidate("users");userOffset=0;rowsEl.replaceChildren();usersPrev.disabled=usersNext.disabled=true;document.getElementById("total").textContent="Loading users…";
+    if(window.__adminOk)loadUsers();
   });
   usersPrev.onclick=()=>{if(!usersPageState.previous)return;userOffset=Math.max(0,userOffset-USER_PAGE_SIZE);rowsEl.replaceChildren();loadUsers();};
   usersNext.onclick=()=>{if(!usersPageState.next)return;userOffset+=USER_PAGE_SIZE;rowsEl.replaceChildren();loadUsers();};

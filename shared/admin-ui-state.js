@@ -1,6 +1,24 @@
 // Pure state helpers for the admin client. Keep authorization on the server;
 // these are UI consistency, validation, and request-lifecycle guards only.
 export const USER_PAGE_SIZE = 50;
+export const USER_SORTS = Object.freeze(["online-desc", "online-asc", "signup-desc", "signup-asc"]);
+export const DEFAULT_USER_SORT = "online-desc";
+export function normalizeUserSort(sort) {
+  return USER_SORTS.includes(sort) ? sort : DEFAULT_USER_SORT;
+}
+export function compareUsers(a, b, sort) {
+  const key = normalizeUserSort(sort);
+  const field = key.startsWith("online") ? "lastLoginAt" : "createdAt";
+  const dir = key.endsWith("desc") ? -1 : 1;
+  const at = a?.[field] ? Date.parse(a[field]) : NaN, bt = b?.[field] ? Date.parse(b[field]) : NaN;
+  const aMissing = Number.isNaN(at), bMissing = Number.isNaN(bt);
+  if (aMissing || bMissing) {
+    if (aMissing && bMissing) return String(a?.id ?? "").localeCompare(String(b?.id ?? ""));
+    return aMissing ? 1 : -1; // never-online / unknown timestamps sink last in both directions
+  }
+  if (at !== bt) return dir * (at - bt);
+  return String(a?.id ?? "").localeCompare(String(b?.id ?? ""));
+}
 export const USER_EDIT_FIELDS = Object.freeze(["username", "level", "role", "money", "avatar", "playerMesh"]);
 export const SETTINGS_EDIT_FIELDS = Object.freeze(["maxPlayers", "maxRooms"]);
 const stringValue = value => value == null ? "" : String(value).trim();

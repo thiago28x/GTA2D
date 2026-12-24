@@ -153,7 +153,8 @@ export function createAdminRoutes({
       const limit = Math.max(1, Math.min(200, Number(url.searchParams.get("limit")) || 50));
       const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
       const q = String(url.searchParams.get("q") || "").slice(0, 60);
-      const { users, total } = await store.listUsers({ q, limit, offset });
+      const sort = String(url.searchParams.get("sort") || "");
+      const { users, total } = await store.listUsers({ q, limit, offset, sort });
       return json({ users: users.map((u) => ({ ...u, online: online.has(u.id) })), total,
         ...(isLocalRequest && missionPlaytest ? { missionPlaytest: true } : {}),
       }, 200, cors);
