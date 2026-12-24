@@ -62,7 +62,8 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
 
   function npc(message, radius, { overheadOnly = false } = {}) {
     const speakerId = "town_"+message.npcId;
-    if (message.npcId == null || focused?.message.speakerId === speakerId) return;
+    if (message.npcId == null || focused?.message.speakerId === speakerId ||
+        message.kind==="ambient_life"&&(focused||npcChat.focused)) return;
     const previous=lines.get("npc:"+speakerId);
     // The local pickup hint and the authoritative reaction can describe the
     // same refusal. Do not redraw or extend that one line when both arrive.
@@ -166,8 +167,12 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     occupied.length = 0;
     let directInRange = null;
     for (const [key,line] of lines) {
+      // Scenery jokes never compete with an active conversation or an
+      // interaction using the same screen space. Don't replay them later.
+      const muteRoutine=line.message.kind==="ambient_life" &&
+        (focused||npcChat.focused||blockPrimary||blockAmbient||!allowNpc);
       if(line.expires<=now || line.kind==="companion" && !allowCompanion ||
-         line.kind==="npc" && !line.direct && !allowNpc){
+         line.kind==="npc" && !line.direct && !allowNpc || muteRoutine){
         remove(key,line);
         continue;
       }
