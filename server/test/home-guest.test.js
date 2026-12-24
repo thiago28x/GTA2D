@@ -128,3 +128,54 @@ test("phone explains invite gates rather than offering an impossible action",asy
     expect(homeGuestText("home_trust",locale)).toContain("12");
   }
 });
+
+test("At home request options match real furniture; existing tree routes selections",async()=>{
+  const {HOME_REQUESTS,homeGuestChoices}=await import("../../shared/home-requests.js");
+  const {homeGuestRequest}=await import("../../shared/home-guest.js");
+  const {createInteractionTree,partyInteractionTree}=await import("../../game3d/interaction-tree.js");
+  let directed=0,availableTv=0;
+  for(const type of types()){
+    const visit=createVisit(type,"owned-property");
+    visit.propertyAccess="owner";visit.property={id:"deed",access:"owner"};
+    const guest=createHomeGuest(visit,companionProfile(kandy),0,()=>.28);
+    const site=homeFurnitureSites(type).find(s=>s.action.id==="fridge");
+    // Host not taking up a chair or the only stove approach.
+    Object.assign(visit.position,{x:99,z:99});
+    const start=site.approach.find(p=>homeRoute(visit,interiorRoom(type).spawn,p));
+    const actor={...start,seat:0,routine:"party_follow"};
+    guest.phase="idle";
+    const choices=homeGuestChoices(guest);
+    if(choices.includes("watch"))availableTv++;
+    expect(choices,type).toContain("relax");
+    expect(choices.includes("cook"),type).toBe(guest.options.some(s=>s.action.id==="cook"));
+    for(const key of choices){
+      expect(guest.options.some(site=>HOME_REQUESTS[key].acts.includes(site.action.id))).toBe(true);
+      const nodes=partyInteractionTree([{id:"party_home",choices}],key=>key,key=>key);
+      const tree=createInteractionTree();
+      tree.set(nodes);
+      expect(tree.select("party_home")).toEqual({branch:true});
+      expect(tree.select(key)).toEqual({action:"party_home",value:key});
+      const cue=COMPANION_LINES[pickCompanionLine(kandy,HOME_REQUESTS[key].cue,new Map(),()=>.21,"foodie")];
+      expect(cue,key).toHaveLength(4);
+      expect(cue.every(text=>text.length>4)).toBe(true);
+    }
+    const result=homeGuestRequest(guest,visit,actor,"relax",1000);
+    if(result.problem){expect(result.problem).toBe("home_request_make_room");continue;}
+    expect(result.cue).toBe("home_request_relax");
+    expect(homeGuestRequest(guest,visit,actor,"cook",1010).problem).toBe("home_request_wait");
+    for(let now=1050;now<12_000&&!actor.homeRoutine;now+=50)stepHomeGuest(guest,visit,actor,now);
+    expect(actor.homeRoutine?.id,type).toBe("relax");
+    expect(actor.seat,type).toBeGreaterThan(.2);
+    if(!choices.includes("cook"))continue;
+    const next=homeGuestRequest(guest,visit,actor,"cook",13_000);
+    if(next.problem){expect(next.problem).toBe("home_request_make_room");continue;}
+    expect(next.cue).toBe("home_request_cook");
+    expect(guest.queued?.site.action.id).toBe("cook");
+    expect(actor.seat).toBe(0);
+    for(let now=13_050;now<28_000&&!actor.homeRoutine;now+=50)stepHomeGuest(guest,visit,actor,now);
+    expect(actor.homeRoutine?.id,type).toBe("cook");
+    directed++;
+  }
+  expect(directed).toBeGreaterThanOrEqual(5);
+  expect(availableTv).toBeGreaterThan(0);
+});

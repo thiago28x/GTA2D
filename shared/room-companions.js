@@ -10,7 +10,8 @@ import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
 import {highFiveRange,HIGH_FIVE_MAX} from "./paired-social.js";
 import {COMPANION_LOCATE_EVENT,locateCompanion} from "./companion-locator.js";
 import {homeTrustsVisitor} from "./home-routines.js";
-import {createHomeGuest,clearHomeGuest,homeGuestAccess,homeGuestLeave,homeGuestPause,stepHomeGuest} from "./home-guest.js";
+import {homeGuestChoices} from "./home-requests.js";
+import {createHomeGuest,clearHomeGuest,homeGuestAccess,homeGuestLeave,homeGuestPause,homeGuestRequest,stepHomeGuest} from "./home-guest.js";
 
 // Orders always cover the player and their companion. Used by checkout and its admin audit.
 export const companionOrderCost = unitPrice => unitPrice * 2;
@@ -127,6 +128,8 @@ export function createRoomCompanions(room) {
     const bodyInteraction=!["riding","boarding","alighting","home_arrival","home_leaving"].includes(s.stage) &&
       !s.npc.dead && (!s.npc.companionHidden || Boolean(s.actor));
     if(bodyInteraction){
+      const homeChoices=homeGuestChoices(s.home);
+      if(homeChoices.length)actions.push({id:"party_home",choices:homeChoices});
       const choices=availableSocial(player,s);
       if(choices.length){
         if(getRelationship(player,s.profile)?.flags?.companionRide===true)
@@ -641,6 +644,18 @@ export function createRoomCompanions(room) {
       if(s.stage==="riding") return attemptDrop(player,s,true);
       const saved=completedDate(player,s);
       return release(player,s,saved?{...saved,reason:"completed"}:{reason:"left"});
+    }
+    if(msg.sub==="party_home"){
+      const visit=player.interior;
+      if(!s.home || !s.actor || s.stage!=="home_guest" || !visit ||
+        msg.visitId!==visit.visitId || msg.visitId!==s.visitId ||
+        player.mode!==PLAYER_MODE.ON_FOOT || player.vehicleId!=null ||
+        distance(s.actor,visit.position)>4)return undefined;
+      if(now-(s.homeRequestAt??-Infinity)<850)return undefined;
+      s.homeRequestAt=now;
+      const result=homeGuestRequest(s.home,visit,s.actor,msg.value,now);
+      if(result.changed)s.dirtyActor=true;
+      return present(player,s,result.cue,result.problem??null);
     }
     if(["party_talk","party_discover","party_social","party_joke","party_flirt"].includes(msg.sub)){
       if(now<(s.talkAt??0)) return;

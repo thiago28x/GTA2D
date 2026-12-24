@@ -1,4 +1,6 @@
 import {expect,test} from "bun:test";
+import {readFileSync} from "node:fs";
+import {listProperties} from "../../shared/property-catalog.js";
 import {createStore} from "../db/store.js";
 import {soloEconomy} from "../../game3d/solo-economy.js";
 import {createVisit,interactInside} from "../../shared/interior-service.js";
@@ -78,4 +80,46 @@ test("solo fridge moves the same items as pickups; range, owner, reservation and
   expect((await move("take","banana")).bag).toEqual([row("banana",1)]);
   expect(interior.homeStorageFixture).toBe(null);
   expect(interior.busy).toBe(false);
+});
+
+test("opening a taken fridge makes the guest step away before the same request completes",async()=>{
+  const {createHomeGuest,stepHomeGuest}=await import("../../shared/home-guest.js");
+  const {companionProfile}=await import("../../shared/companions.js");
+  const {homeCanStand}=await import("../../shared/home-routines.js");
+  const store=soloEconomy(), id="solo";
+  await setup(store,id);
+  let yielded=0,doors=0;
+  // Test all current fridge affordances, including tight and rotated trailers.
+  const map=JSON.parse(readFileSync(new URL("../../data/island-maps/vice-key-1.json",import.meta.url)));
+  for(const type of new Set(listProperties(map).map(p=>p.modelId))){
+    const interior=createVisit(type,"yield-door");
+    const site=homeFurnitureSites(type).find(s=>s.action.id==="fridge");
+    if(!site || site.approach.length<2)continue;
+    doors++;
+    const guestPoint=site.approach[0],playerPoint=site.approach.at(-1);
+    const actor={...guestPoint,seat:0,routine:"home_routine",homeRoutine:{id:"fridge",fixtureId:site.fixtureId}};
+    Object.assign(interior,{propertyAccess:"owner",property:{id:seed.propertyId,access:"owner"},homeGuestFixture:site.fixtureId});
+    Object.assign(interior.position,playerPoint);
+    const now=Date.now(),guest=createHomeGuest(interior,companionProfile("companion:kandy"),now,()=>.4,{present:true});
+    Object.assign(guest,{site,phase:"using",point:guestPoint,until:now+4200});
+    const player={id,interior};
+    const pending=interactInside(store,player,{action:HOME_FRIDGE_ACTION,op:"list",txId:crypto.randomUUID(),visitId:interior.visitId});
+    expect(interior.homeStorageIntent?.fixtureId).toBe(site.fixtureId);
+    for(let t=now+40;interior.homeStorageIntent && t<now+2300;t+=40){
+      stepHomeGuest(guest,interior,actor,t);
+      expect(homeCanStand(interior,actor),type).toBe(true);
+    }
+    const result=await pending;
+    if(result.ok){
+      yielded++;
+      expect(result.fixtureId).toBe(site.fixtureId);
+      expect(Math.hypot(actor.x-guestPoint.x,actor.z-guestPoint.z)).toBeGreaterThan(.5);
+    }else expect(result.code).toBe("FRIDGE_IN_USE");
+    expect(actor.homeRoutine).toBeNull();
+    expect(interior.homeGuestFixture).toBeNull();
+    expect(interior.homeStorageIntent).toBeNull();
+    expect(interior.busy).toBe(false);
+  }
+  expect(doors).toBeGreaterThanOrEqual(3);
+  expect(yielded).toBeGreaterThanOrEqual(2);
 });

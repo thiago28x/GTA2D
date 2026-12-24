@@ -2,7 +2,7 @@
 
 Inside a home you own, open **Phone → Messages → Waifus** and choose **Invite over** for a saved companion. She needs 12 trust and a recorded ride. A normal first ride gives eight, and a completed outing can earn the rest. Your first eligible entry shows a phone hint, and the phone explains when the trust or ownership requirement isn't met. The invitation is entirely gameplay: it does not require AI texting, change hearts, or spend anything.
 
-She arrives at the front entrance, then picks short activities from furniture the house actually has. Her tastes influence what she does, but she takes breaks and does not repeat the same task back to back. A visitor can leave on her own, you can end the visit from the party card, or leaving the interior ends the visit. No visits during active missions.
+She arrives at the front entrance, then picks short activities from furniture the house actually has. Click her in the room, press **E** nearby, or open her party portrait, then choose **At home**. Ask her to settle in, switch on the TV, cook, look around, or tidy up. Options only appear for plausible authored furniture; a blocked approach may need space. She sits on the original furniture and you can talk to her there. The player is not automatically seated. Her tastes influence what she does, but she takes breaks and does not repeat the same task back to back. A visitor can leave on her own, you can end the visit from the party card, or leaving the interior ends the visit. No visits during active missions. Passive activity barks are short overhead lines, not a persistent dialogue panel.
 
 ## Authoring
 
@@ -16,7 +16,7 @@ The same articulated NPC rig used for diner dates animates the home actions. The
 
 ## Player fridge
 
-Walk up to the refrigerator in a home you own and press **E** (or tap **Open fridge**). **Q** cycles through the available item rows, **E** moves one, and **Esc** closes it. The left side lists edible bag items, the right side lists your stored items. You can retrieve or store them without buying food or using AI chat. The fridge itself opens and shuts when used. Let a guest finish if she's already there.
+Walk up to the refrigerator in a home you own and press **E** (or tap **Open fridge**). **Q** cycles through the available item rows, **E** moves one, and **Esc** closes it. The left side lists edible bag items, the right side lists your stored items. You can retrieve or store them without buying food or using AI chat. The fridge itself opens and shuts when used. If a guest is opening it, she'll step away if there is room. This same request continues when she moves; if the space is too tight, clear it and try again.
 
 - Eight cold-storage stack slots per deed. Stack size and bag limits come from the original catalog. Currently storable: the existing fruit and pantry finds, including honeycomb. Drinks become storable when represented as a stackable food/drink in the catalog; existing shops' instant-use drinks are not inventory items. No new item IDs or recipe rewards are added.
 - The console and protocol cannot access a neighbor's fridge, even at the same exterior address. The server checks the current owned visit, actual fixture reach, and the real holder of the deed. The ordinary bag and home compartments change together in the same database transaction and create one zero-cash receipt. A timed-out move can be rechecked with the same request; it cannot be applied twice.
