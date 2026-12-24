@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import { AMBIENT_BOAT_ROUTES, AmbientBoatTraffic, ambientBoatPose, buildAmbientBoatRoutes } from "../../shared/boat-traffic.js";
+import { AMBIENT_BOAT_MODELS, AMBIENT_BOAT_ROUTES, AmbientBoatTraffic, ambientBoatPose, buildAmbientBoatRoutes } from "../../shared/boat-traffic.js";
 import { validateIslandMap } from "../../shared/island-map-schema.js";
 import { buildIslandStaticLayout, StaticColliderGrid } from "../../shared/island-layout.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
@@ -43,7 +43,7 @@ describe("ambient coastal boats", () => {
       });
       const both = await Promise.all(["a","b"].map(name=>room.addPlayer({id:name,username:name})));
       const [boat] = fleet(room.vehicles);
-      expect(fleet(room.vehicles)).toHaveLength(2);
+      expect(fleet(room.vehicles)).toHaveLength(6);
       for(const {player} of both) {
         player.x=boat.x+Math.cos(boat.heading)*12;
         player.z=boat.z-Math.sin(boat.heading)*12;
@@ -78,10 +78,15 @@ describe("ambient coastal boats", () => {
     }
   });
 
-  test("the normal seed visibly matches all five island themes",()=>{
-    for (const [i, representative] of ["speedboat","airboat","speedboat","jetSki","sailboat"].entries()) {
-      expect(fleet(makeRegistry(cases[i])).some(v => v.modelId === representative)).toBe(true);
+  test("routes spawn a random mix of all ambient boat types",()=>{
+    const seen = new Set();
+    for (const seed of [7, 42, 100, 2027]) {
+      for (const boat of fleet(makeRegistry(cases[0], seed))) {
+        expect(AMBIENT_BOAT_MODELS).toContain(boat.modelId);
+        seen.add(boat.modelId);
+      }
     }
+    expect(seen.size).toBe(AMBIENT_BOAT_MODELS.length);
   });
 
 
@@ -110,13 +115,13 @@ describe("ambient coastal boats", () => {
     }
   });
 
-  test("seeded mixes and headings vary; do not add more than two slots or change parked craft",()=>{
+  test("seeded mixes and headings vary; triple frequency caps at six slots without changing parked craft",()=>{
     const bay = cases[1];
     const same=makeRegistry(bay,100);
     const a=fleet(same).map(samePose),b=fleet(makeRegistry(bay,100)).map(samePose);
     expect(a).toEqual(b);
     expect(a).not.toEqual(fleet(makeRegistry(bay,141)).map(samePose));
-    expect(a.length).toBe(2);
+    expect(a.length).toBe(6);
     expect(fleet(makeRegistry(bay,100,0))).toHaveLength(0);
     expect([...same.vehicles.values()].filter(v=>v.state===VEHICLE_STATE.PARKED).map(v=>[v.modelId,v.x,v.z]))
       .toEqual(bay.layout.initialParkedVehicles.map(v=>[v.modelId,v.x,v.z]));
@@ -143,8 +148,8 @@ describe("ambient coastal boats", () => {
     for(let i=0;i<540;i++)r.step(.05,70+i,new Map([[player.id,player]]));
     expect(first.state).toBe(VEHICLE_STATE.DRIVEN);
     expect(dist(stopped,first)).toBe(0);
-    expect(fleet(r)).toHaveLength(1);
-    expect(r.boatTraffic.slots).toHaveLength(2);
+    expect(fleet(r)).toHaveLength(5);
+    expect(r.boatTraffic.slots).toHaveLength(6);
   });
 
   test("visible abandoned hulls are never teleported and pilots appear only on moving boats",()=>{
@@ -158,7 +163,7 @@ describe("ambient coastal boats", () => {
     expect(dist(pos,first)).toBe(0);
     for(let i=0;i<600;i++)r.step(.05,601+i,new Map());
     expect(r.get(first.netId)).toBeNull();
-    expect(fleet(r)).toHaveLength(2);
+    expect(fleet(r)).toHaveLength(6);
     const carId="airboat", spec=getVehicleSpec(carId);
     const visible={id:1,x:15,z:16,heading:0,netState:"traffic",speed:6,spec,carId};
     const moored={...visible,id:2,netState:"parked"};

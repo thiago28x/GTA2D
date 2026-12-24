@@ -33,7 +33,15 @@ export const AMBIENT_BOAT_ROUTES = Object.freeze({
   ],
 });
 
-const MAX_FLEET = 2;
+export const AMBIENT_BOAT_MODELS = Object.freeze(["speedboat", "jetSki", "airboat", "sailboat"]);
+const AMBIENT_BOAT_CRUISE = Object.freeze({
+  jetSki: 7.2,
+  speedboat: 5.8,
+  airboat: 5.2,
+  sailboat: 4.1,
+});
+const BOATS_PER_ROUTE = 3;
+const MAX_FLEET = 6;
 const WAKE_CLEARANCE = 6;
 const MAX_QUERY = 13;
 const BOAT_REFILL_DELAY = 24;
@@ -162,13 +170,20 @@ export class AmbientBoatTraffic {
     const rng = seeded((seed || 2027) ^ 0x8d1367ab);
     this.rng = rng;
     const routes = buildAmbientBoatRoutes(map,parkedVehicles,colliders);
-    for (const route of routes.slice(0,MAX_FLEET)) {
+    for (const route of routes) {
+      if (this.slots.length >= MAX_FLEET) break;
       const direction = rng() < .5 ? -1 : 1;
-      const hull = route.hulls[Math.floor(rng() * route.hulls.length)];
-      const slot = { route, hull, direction, offset: rng()*route.length, id: null, refill: BOAT_REFILL_DELAY,
-        cruise: hull.speed * (.90 + rng() * .19), blocked: 0 };
-      this.slots.push(slot);
-      this.refill(registry,slot,0,[]);
+      const baseOffset = rng() * route.length;
+      for (let k = 0; k < BOATS_PER_ROUTE && this.slots.length < MAX_FLEET; k++) {
+        const modelId = AMBIENT_BOAT_MODELS[Math.floor(rng() * AMBIENT_BOAT_MODELS.length)];
+        const speed = AMBIENT_BOAT_CRUISE[modelId];
+        const hull = { modelId, speed };
+        const offset = wrap(baseOffset + (route.length * k) / BOATS_PER_ROUTE, route.length);
+        const slot = { route, hull, direction, offset, id: null, refill: BOAT_REFILL_DELAY,
+          cruise: speed * (.90 + rng() * .19), blocked: 0 };
+        this.slots.push(slot);
+        this.refill(registry,slot,0,[]);
+      }
     }
   }
 

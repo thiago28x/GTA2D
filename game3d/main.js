@@ -150,6 +150,7 @@ import { extractCustomsFromMap, extractDealershipsFromMap, extractGaragesFromMap
 import { clearDevResume, rememberDevRegion } from "./dev-resume.js";
 import { DayNightController } from "./day-night.js";
 import { SkyWeatherSystem } from "./sky.js";
+import { AmbientPlaneSystem } from "./ambient-plane.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
@@ -391,6 +392,7 @@ for (const [key, input] of Object.entries(hudToggleInputs)) {
   });
 }
 const skyWeather = new SkyWeatherSystem(renderer.scene);
+const ambientPlane = new AmbientPlaneSystem(renderer.scene);
 const dayNight = new DayNightController({
   scene: renderer.scene,
   sunLight: renderer.sunLight,
@@ -1135,6 +1137,7 @@ function setOutdoorVisible(visible) {
   ownedBayMarkers?.setVisible(visible);
   if (nightLights?.group) nightLights.group.visible = visible;
   if (skyWeather?.group) skyWeather.group.visible = visible;
+  ambientPlane?.setVisible(visible);
 }
 function enterInteriorLocal(msg) {
   homeTvController.clear();
@@ -6261,6 +6264,7 @@ function tick(now) {
     extraSirenVehicles: policeView.getActiveSirenRigs(),
   });
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+  ambientPlane.update(dt, { isOverview: renderer.mode === "overview" });
   island.water.update(dt, renderer.camera);
   // Visible but unfocused window: keep sim/network at full rate, draw at
   // ~10 FPS so a backgrounded game doesn't burn GPU. Hidden tabs already
