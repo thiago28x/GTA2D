@@ -366,6 +366,9 @@ export function createPedestrianNetwork(map = null, colliders = []) {
       for (const n of nodes) {
         if (filterFn && !filterFn(n)) continue;
         const d = dist2D(x, z, n.x, n.z);
+        // Authored walkers usually spawn on the exact sampled point.
+        // Zero cannot be improved; retain the first node on a tie.
+        if (d === 0 && !filterFn) return n;
         if (d < bestDist) {
           bestDist = d;
           best = n;

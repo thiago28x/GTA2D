@@ -235,3 +235,20 @@ timers. An editor save uses a new map identity and rebuilds the static layout;
 mutable test/editor overrides do not share it. This avoids rebuilding the
 full storefront and shoreline sample set when a second room fills, while
 leaving the first build and live choreography unchanged.
+
+Sidewalk setup also uses the already registered static collider broad
+phase. The original swept-box comparisons still decide whether each
+segment fits. Collider overrides and mutable editor layouts use the
+unindexed path, and all ten maps produced byte-for-byte identical routes.
+An authored walker starting exactly at a node uses the first matching
+node without scanning the remaining network; tied nodes keep their
+original order and filtered lookups retain the ordinary scan.
+
+Run `bun scripts/benchmark-sidewalk-routes.mjs` to compare the exact
+unindexed and indexed solvers. In one ten-sample median run, the Rust
+route calculation took 12.52 ms without the index, 1.81 ms with a cold
+index, and 1.63 ms with the index already built. Vice was 3.12 / 1.12 /
+.92 ms; Mangrove was .35 / .28 / .23 ms. Four hundred exact spawn-point
+queries at Rust took 18.93 ms with the full scan and 9.99 ms with the
+early match. These are local CPU measurements for just these functions,
+not total room startup time or a client frame-rate result.
