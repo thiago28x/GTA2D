@@ -105,6 +105,9 @@ not a boot failure and does not imply that every walk will show the scene.
 The real room broadcast does not deliver any outdoor snapshot to a private
 home or date interior. The renderer also disposes props from its last
 outdoor snapshot while hidden instead of animating them in the background.
+An isolated two-WebSocket test verifies that ordinary clients receive the
+same live actor row and a player who actually goes through a grocery door
+stops receiving outdoor snapshots while the remaining observer still does.
 Direct conversations and gameplay prompts suppress scenery lines, rather
 than replaying them when the player closes the conversation. The scene
 planner avoids authored mission positions and reserved story building
@@ -184,11 +187,11 @@ handling or FPS test.
 
 | Island | Day (foot / cruise / brisk) | Dusk | Night | After midnight | Peak nearby |
 |---|---:|---:|---:|---:|---:|
-| Vice Key | 3 / 6 / 6 | 4 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 |
-| Mangrove Bay | 5 / 6 / 6 | 4 / 5 / 6 | 0 / 1 / 1 | 0 / 1 / 1 | 2 |
-| Rust Harbor | 5 / 6 / 3 | 5 / 6 / 3 | 2 / 1 / 0 | 2 / 1 / 0 | 2 |
+| Vice Key | 3 / 4 / 5 | 3 / 7 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 |
+| Mangrove Bay | 4 / 8 / 6 | 5 / 6 / 6 | 0 / 1 / 1 | 0 / 1 / 1 | 2 |
+| Rust Harbor | 5 / 4 / 3 | 5 / 4 / 3 | 2 / 1 / 0 | 2 / 1 / 0 | 2 |
 
-The sample found long ordinary gaps: 32–106 seconds even on some routes
+The sample found long ordinary gaps: 35–159 seconds even on some routes
 that did see activity in daylight or at dusk. It caught a Vice receipt
 check from the brisk scripted route even though the shorter browser probe
 did not. Mangrove's late activity was a lantern; Harbor's was coffee and
