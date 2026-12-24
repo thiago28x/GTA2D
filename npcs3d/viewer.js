@@ -11,6 +11,7 @@ import {
 } from "./archetypes.js";
 import { buildNpc } from "./builders.js";
 import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
+import {addStudioHomeOptions,applyStudioHome,clearStudioHome,studioHomeClip} from "./studio-home-routines.js";
 import { addStudioRoutineOptions, applyStudioRoutine, clearStudioRoutine, studioRoutineClip } from "./studio-routines.js";
 import {
   NPC_PALETTES,
@@ -184,6 +185,7 @@ function clearActiveNpcs() {
   for (const entry of activeNpcEntries) {
     npcGroup.remove(entry.npc.group);
     clearStudioRoutine(entry);
+    clearStudioHome(entry);
     entry.npc.dispose();
   }
   activeNpcEntries = [];
@@ -199,7 +201,7 @@ function rebuildSceneNpcs(refocus = false) {
     npcGroup.add(npc.group);
     activeNpcEntries.push({ npc, phaseOffset: 0, baseX: 0, baseZ: 0.25 });
 
-    referenceCar.group.visible = els.chkShowCar.checked;
+    referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
     referenceCar.group.position.set(1.85, -0.14, 3.35);
 
     els.hudTitle.textContent = currentConfig.name || "Custom Citizen";
@@ -221,7 +223,7 @@ function rebuildSceneNpcs(refocus = false) {
       activeNpcEntries.push({ npc, phaseOffset: i * 0.9, baseX: x, baseZ: 0.2 });
     });
 
-    referenceCar.group.visible = els.chkShowCar.checked;
+    referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
     referenceCar.group.position.set(2.6, -0.14, 3.45);
 
     els.hudTitle.textContent = "4 Arquétipos — Regular • Mulher • Grande • Glam";
@@ -256,7 +258,7 @@ function rebuildSceneNpcs(refocus = false) {
       });
     });
 
-    referenceCar.group.visible = els.chkShowCar.checked;
+    referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
     referenceCar.group.position.set(4.5, -0.14, 3.7);
 
     els.hudTitle.textContent = `${NPC_STUDIO_PRESETS.length} Cidadãos Modulares (Crowd Showcase)`;
@@ -356,6 +358,7 @@ fillSelect(els.selEmote, ["", ...NPC_EMOTES.map(clip => clip.id)], {
   ...Object.fromEntries(NPC_EMOTES.map(clip => [clip.id, clip.label])),
 });
 addStudioRoutineOptions(els.selEmote);
+addStudioHomeOptions(els.selEmote);
 fillSelect(els.selTop, NPC_TOP_STYLES, TOP_LABELS);
 fillSelect(els.selBottom, NPC_BOTTOM_STYLES, BOTTOM_LABELS);
 fillSelect(els.selHair, NPC_HAIRS, HAIR_LABELS);
@@ -418,6 +421,7 @@ document.querySelectorAll("[data-mode]").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (viewMode === btn.dataset.mode) return;
     viewMode = btn.dataset.mode;
+    if(viewMode!=="single" && activeEmote?.homePreview)selectEmote(null);
     document.querySelectorAll("[data-mode]").forEach((b) => {
       b.classList.toggle("active", b === btn);
     });
@@ -432,7 +436,7 @@ els.chkPlaceholder.addEventListener("change", () => {
 });
 
 els.chkShowCar.addEventListener("change", () => {
-  referenceCar.group.visible = els.chkShowCar.checked;
+  referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
   studioLoop.invalidate();
 });
 
@@ -505,7 +509,9 @@ function setPlaying(playing) {
 }
 
 function selectEmote(clip) {
+  const returning=activeEmote?.homePreview && !clip?.homePreview;
   activeEmote = clip;
+  referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
   emoteTime = 0;
   els.selEmote.value = clip?.id ?? "";
   els.btnReplayEmote.disabled = els.chkLoopEmote.disabled = !clip;
@@ -513,7 +519,17 @@ function selectEmote(clip) {
     btn.classList.toggle("active", !clip && btn.dataset.anim === animState);
   });
   if (clip) setPlaying(true);
+  if(clip?.homePreview && viewMode!=="single"){
+    viewMode="single";
+    document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode==="single"));
+    rebuildSceneNpcs(false);
+  }
   updatePoseAll(simTime);
+  if(clip?.homePreview){
+    const preview=activeNpcEntries[0]?.homeStudio;
+    if(preview)renderer.setFocus(new THREE.Vector3(0,.83,.57),1,Math.max(1.84,preview.span*.52));
+  }else if(returning && viewMode==="single")renderer.setFocus(new THREE.Vector3(.45,.72,.95),1,2.95);
+
   studioLoop.invalidate();
 }
 
@@ -525,7 +541,7 @@ document.querySelectorAll("[data-anim]").forEach((btn) => {
 });
 
 els.selEmote.addEventListener("change", () => {
-  selectEmote(NPC_EMOTES.find(clip => clip.id === els.selEmote.value) ?? studioRoutineClip(els.selEmote.value));
+  selectEmote(NPC_EMOTES.find(clip => clip.id === els.selEmote.value) ?? studioRoutineClip(els.selEmote.value) ?? studioHomeClip(els.selEmote.value));
 });
 els.btnReplayEmote.addEventListener("click", () => selectEmote(activeEmote));
 
@@ -587,12 +603,14 @@ window.addEventListener("resize", () => {
 let simTime = 0;
 
 
-function updatePoseAll(t) {
+function updatePoseAll(t,dt=0) {
   for (let i=0;i<activeNpcEntries.length;i++) {
     const entry=activeNpcEntries[i];
+    if(activeEmote?.homePreview && i===0){clearStudioRoutine(entry);applyStudioHome(entry,activeEmote,emoteTime,dt);continue;}
+    clearStudioHome(entry);
     if(activeEmote?.previewRoutine&&i<4){applyStudioRoutine(entry,activeEmote,emoteTime);continue;}
     clearStudioRoutine(entry);
-    if (activeEmote && !activeEmote.previewRoutine) applyNpcEmote(entry.npc, activeEmote, emoteTime);
+    if (activeEmote && !activeEmote.previewRoutine && !activeEmote.homePreview) applyNpcEmote(entry.npc, activeEmote, emoteTime);
     else entry.npc.setPose(animState, t * 5.2 + entry.phaseOffset);
   }
 }
@@ -609,7 +627,7 @@ function advanceAnimation(dt) {
       }
     }
   }
-  updatePoseAll(simTime);
+  updatePoseAll(simTime,dt);
 }
 
 // The roster and current body counts are sourced from actual authored data.

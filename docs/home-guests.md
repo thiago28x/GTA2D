@@ -22,3 +22,8 @@ Walk up to the refrigerator in a home you own and press **E** (or tap **Open fri
 - The console and protocol cannot access a neighbor's fridge, even at the same exterior address. The server checks the current owned visit, actual fixture reach, and the real holder of the deed. The ordinary bag and home compartments change together in the same database transaction and create one zero-cash receipt. A timed-out move can be rechecked with the same request; it cannot be applied twice.
 - Inventory contents are durable with Postgres, scoped to one deed, and tested across a game-server restart. Solo storage uses the same rules and the active save session's bag/deed lifetime. Tours and mission preview copies never share your storage.
 - The visitor's drink, snack and cooking props are cosmetic. She can't take ingredients or make free items from your inventory. No freshness or decay timers.
+
+
+## Studio preview
+
+Use the existing **NPC Studio → Emote viewer → Home life (visual preview)** picker to replay six poses, including the fridge sip, page turn, TV, stove and seating. It uses clipped excerpts of the same prop mesh and NPC pose code on the selected rig, with only the relevant props. It does not call a guest, test ownership, or change your save. To test the actual gameplay route, invite a trusted contact from a deed-owned home instead.
