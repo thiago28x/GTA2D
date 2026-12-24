@@ -122,7 +122,11 @@ export class InteriorPeople {
     return reacting;
   }
 
-  get homeActivity(){return this.actors.find(e=>e.actor.companion && e.actor.homeRoutine)?.actor.homeRoutine??null;}
+  get homeActivity(){
+    const entry=this.actors.find(e=>e.actor.companion && e.actor.homeRoutine);
+    const now=this.time??0;
+    return entry?{...entry.actor.homeRoutine,age:Math.max(0,now-(entry.homeActivityAt??now))}:null;
+  }
 
   setDateScene(scene) {
     if(scene)this.ambientService.clear(this.time??0);

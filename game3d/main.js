@@ -1685,7 +1685,7 @@ if(saleSignWorld){
 let pendingHomeInvite=null,homeHintShown=false;
 const homeInviteProblem=contact=>homeInviteBlocked({contact,
   owner:interiorState?.property?.access==="owner" && interiorState?.propertyAccess==="owner",
-  busy:!net.isOnline || missionBlocksSocialMessages()});
+  busy:!net.isOnline || missionBlocksSocialMessages(),party:companionUi.activeMember});
 function maybeShowHomeInviteHint(){
   if(homeHintShown || !wakeContacts.some(contact=>contact.companion && contact.met && !homeInviteProblem(contact)))return false;
   homeHintShown=true;
@@ -2256,7 +2256,13 @@ const net = new NetClient({
       }
       return;
     }
-    if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
+    if (msg.event === COMPANION_EVENT) {
+      const before=companionUi.activeMember;
+      companionUi.receive(msg);
+      const after=companionUi.activeMember;
+      if(before?.id!==after?.id || before?.status!==after?.status)docksidePhone.refreshHomeInvite();
+      return;
+    }
     if (msg.event === "home_invitation") {
       if(msg.requestId===null){
         if(msg.problem && interiorState?.visitId && msg.visitId===interiorState.visitId)showPickupToast(homeGuestText(msg.problem));
