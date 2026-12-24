@@ -1,4 +1,5 @@
 import { surfaceHeight } from "../shared/island-math.js";
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { vehicleSteer, vehicleThrottle } from "../shared/vehicle-physics.js";
 import * as THREE from "three";
 
@@ -100,7 +101,7 @@ export class SkidmarkManager {
    * drifting through corners, or doing a high-torque launch.
    */
   recordVehicle(vehicle, input, dt) {
-    if (!vehicle || vehicle.damage?.exploded) {
+    if (!vehicle || vehicle.damage?.exploded || vehicle.sinking || isWaterCapableVehicle(vehicle.spec)) {
       this._prevTirePos.delete(vehicle?.id);
       return false;
     }
