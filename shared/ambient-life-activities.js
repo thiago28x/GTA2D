@@ -31,7 +31,8 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
 export const AMBIENT_ACTIVITY_BY_POSE = Object.freeze(Object.assign(
   Object.create(null),
   Object.fromEntries(Object.values(AMBIENT_ACTIVITIES).map(activity => [activity.pose, activity])),
-  {"life:shop.exit":AMBIENT_ACTIVITIES.shop,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
+  {"life:shop.exit":AMBIENT_ACTIVITIES.shop,
+    "life:doze.seated":AMBIENT_ACTIVITIES.doze,"life:breaktime.seated":AMBIENT_ACTIVITIES.breaktime,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
     "life:coinflip.watch":AMBIENT_ACTIVITIES.coinflip},
 ));
 
@@ -69,7 +70,8 @@ export const AMBIENT_ISLANDS = Object.freeze({
     promenade: ["lookwater", "breaktime"],
     market: ["shop", "inspect"],
     cafe: ["breaktime", "snack", "grumble"],
-    social: ["grumble", "gossip", "breaktime", "doze", "coinflip"],
+    social: ["grumble", "gossip", "breaktime", "coinflip"],
+    bench: ["doze", "breaktime"],
     bank: ["fish", "lookwater", "breaktime"],
     industrial: ["clipboard", "inspect", "breaktime", "nightshift"],
   },

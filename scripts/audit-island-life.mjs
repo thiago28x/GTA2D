@@ -77,7 +77,7 @@ function run(manager,habitat,seed,enabled,hour,playersCount=4,ticks=1250){
     for(const scene of frame.scenes){
       const site=sitesById.get(scene.site);
       if(scene.stage!=="perform"||!players.some(p=>distance(p,site)<44))continue;
-      counts.set(scene.site+":"+scene.activity+":"+scene.actors.join(","),scene.activity);
+      counts.set(scene.site+":"+scene.activity+":"+scene.actors.join(","),site.bench?scene.activity+" (seated)":scene.activity);
     }
   }
   times.sort((a,b)=>a-b);

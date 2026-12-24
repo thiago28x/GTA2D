@@ -1,3 +1,6 @@
+import { ambientBenchPose, BENCH_SETTLE_SECONDS, HARBOR_BENCH_SEAT } from "../shared/ambient-bench.js";
+import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { applyAmbientLifePose, clearAmbientLifePose } from "../game3d/ambient-life-pose.js";
 import { applyInteriorBrowse, createBrowseSample } from "../game3d/ambient-interior-browse.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
@@ -24,6 +27,8 @@ const translate=makeUiTranslator([
   ["Grumble about work","Reclamar do trabalho","Quejarse del trabajo","Brontolare per il lavoro"],
   ["Listen to the complaint","Ouvir a reclamação","Escuchar la queja","Ascoltare il lamento"],
   ["Nod off","Cochilar","Dar una cabezada","Appisolarsi"],
+  ["Doze on a bench","Cochilar no banco","Dormitar en un banco","Appisolarsi sulla panchina"],
+  ["Bench coffee break","Tomar café no banco","Tomar café en el banco","Bere un caffè sulla panchina"],
   ["Night inspection","Inspeção noturna","Inspección nocturna","Ispezione notturna"],
   ["Hold up a lantern","Erguer a lanterna","Alzar un farol","Alzare la lanterna"],
   ["Flip a coin","Jogar cara ou coroa","Lanzar una moneda","Lanciare una moneta"],
@@ -36,7 +41,7 @@ const labels={
   gossip:"Tell a story","gossip.listen":"Listen to gossip",danceoff:"Dance-off",fish:"Fish from shore",
   birdwatch:"Birdwatch",netmend:"Mend a net",baitcheck:"Check bait",clipboard:"Check the clipboard",
   inspect:"Inspect equipment",breaktime:"Take a break",grumble:"Grumble about work","grumble.listen":"Listen to the complaint",
-  doze:"Nod off",nightshift:"Night inspection",lantern:"Hold up a lantern",coinflip:"Flip a coin",
+  doze:"Nod off","doze.seated":"Doze on a bench","breaktime.seated":"Bench coffee break",nightshift:"Night inspection",lantern:"Hold up a lantern",coinflip:"Flip a coin",
   "coinflip.watch":"Watch the coin toss",lookwater:"Look out at the water",
 };
 const clips=new Map(Object.keys(AMBIENT_ACTIVITY_BY_POSE).map(pose=>[
@@ -63,6 +68,8 @@ export function clearStudioRoutine(entry){
   clearAmbientLifePose(preview);
   preview.sample?.removeFromParent();
   preview.sample?.traverse(part=>{part.geometry?.dispose();part.material?.dispose();});
+  preview.bench?.removeFromParent();
+  preview.bench?.traverse(part=>{part.geometry?.dispose();part.material?.dispose();});
   entry.routinePreview=null;
 }
 
@@ -71,12 +78,22 @@ export function applyStudioRoutine(entry,clip,elapsed){
     clearStudioRoutine(entry);
     entry.routinePreview={id:clip.id,built:entry.npc,sample:clip.previewRoutine==="grocery"?
       createBrowseSample(entry.npc,"grocery",0):null};
+    if(ambientBenchPose(clip.id)){
+      const fixture=buildHarborAsset(HARBOR_ASSETS.bench,1),scale=.76;
+      const bench=fixture.group??fixture;
+      bench.position.x=.41*scale/entry.npc.group.scale.x;
+      bench.scale.setScalar(scale/entry.npc.group.scale.x);
+      entry.npc.group.add(bench);
+      entry.routinePreview.bench=bench;
+      entry.routinePreview.benchY=(HARBOR_BENCH_SEAT.centerY+HARBOR_BENCH_SEAT.thickness*.5)*scale+entry.npc.group.position.y;
+    }
   }
   if(clip.previewRoutine==="grocery"){
     entry.npc.setPose("idle",elapsed);
     applyInteriorBrowse(entry.npc.parts,entry.routinePreview.sample,elapsed,0,false);
   }else{
     const remaining=clip.duration-elapsed;
-    applyAmbientLifePose(entry.routinePreview,{pose:clip.id,animPhase:remaining>.6?elapsed:-Math.max(.01,remaining),previewWaterY:0});
+    const seated=Boolean(entry.routinePreview.bench), settle=seated?BENCH_SETTLE_SECONDS:.6;
+    applyAmbientLifePose(entry.routinePreview,{pose:clip.id,animPhase:remaining>settle?elapsed:-Math.max(.01,remaining),previewWaterY:0},undefined,entry.routinePreview.benchY);
   }
 }

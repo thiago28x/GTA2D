@@ -1,3 +1,4 @@
+import { ambientBenchPlacement } from "./ambient-bench.js";
 import { AMBIENT_ISLANDS } from "./ambient-life-activities.js";
 import { sandTest } from "./beach-routes.js";
 import { onCustomLand, surfaceHeight, getPierDefs, isOnPier } from "./island-math.js";
@@ -14,7 +15,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const objectPoint = o => ({x:o.pos[0],z:o.pos[2]});
 const MAX_SITES = 88;
 const DISTRICT_SIZE = 72;
-const SITE_LIMIT = {beach:16, promenade:10, market:17, cafe:12, social:13, bank:14, gear:10, industrial:19};
+const SITE_LIMIT = {beach:16, promenade:10, market:17, cafe:12, social:13, bank:14, gear:10, industrial:19, bench:8};
 
 const MARKET = /grocery|sundries|netmarket|surfshop|bait|fishstand|fishermanstrophy|beach.?hut|fish.?hut|storefront|retail|rh-market|rh-pawn|rh-parts/;
 const EATERY = /diner|donut|cafe|coffee|tiki.?bar|fish.?bar|neon.?bar|gator.?gals|juice|taco|rh-diner/;
@@ -61,9 +62,9 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   const objects=(map.objects??[]).filter(o=>!o.deleted && [o.pos?.[0],o.pos?.[2]].every(Number.isFinite));
   const byId=new Map(objects.map(o=>[o.id,o]));
   const blockers=new SpatialGrid(12), blockData=[];
-  function block(point,r=1,spot=null) {
+  function block(point,r=1,spot=null,decorationId=null) {
     blockers.upsert(blockData.length,point.x,point.z);
-    blockData.push({point,r,spot});
+    blockData.push({point,r,spot,decorationId});
   }
   // Large static shells, walls, railings and gameplay props already come
   // from the level. Include small stylistic props and explicit marked bays
@@ -73,7 +74,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
     const kind=String(o.assetType??"").toLowerCase(), scale=Math.min(3,Number(o.scale)||1);
     if(o.category==="car"||o.category==="prop"||o.category==="foliage"||o.category==="beach"||FEW.test(kind)) {
       if(o.category==="car")block(objectPoint(o),2.65*scale);
-      else if(o.category!=="building")block(objectPoint(o),(.68+(kind.includes("umbrell")?.64:0))*scale);
+      else if(o.category!=="building")block(objectPoint(o),(.68+(kind.includes("umbrell")?.64:0))*scale,null,o.id);
     }
     if((o.category==="building"||o.parkingSpots?.length)&&!kind.startsWith("pier:")){
       for(const spot of getEffectiveParkingSpots(o)) {
@@ -91,26 +92,27 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   const junctionGrid=new SpatialGrid(16);
   let widest=0;
   junctions.forEach((j,i)=>{ junctionGrid.upsert(i,j.x,j.z); widest=Math.max(widest,j.radius??0); });
-  function canWalk(x,z,{margin=.45,seat=false}={}) {
+  function canWalk(x,z,{margin=.45,seat=false,ignoreDecoration=null}={}) {
     if (!Number.isFinite(x)||!Number.isFinite(z)||!onCustomLand(x,z,Math.max(.48,margin),terrain) ||
         pavement(x,z,margin*.57) ||
         (widest&&isNearJunction(x,z,junctionGrid.queryRadius(x,z,widest+margin+1.2).map(i=>junctions[i]),margin*.5)) ||
         !canPlayerMoveTo(x,z,collision,[],margin,.35,{map})) return false;
     for(const i of blockers.queryRadius(x,z,8.7+margin)){
-      const {point,r,spot}=blockData[i];
+      const {point,r,spot,decorationId}=blockData[i];
+      if(ignoreDecoration&&ignoreDecoration===decorationId)continue;
       if(spot?spotContains(x,z,spot,margin):(x-point.x)**2+(z-point.z)**2<(r+margin)**2)return false;
     }
     if(seat&&(hasHumanOverride(population,x,z)||doorGrid.queryRadius(x,z,2.1+margin).length))return false;
     return true;
   }
-  function clearSegment(a,b) {
+  function clearSegment(a,b,walkOptions) {
     const count=Math.ceil(distance(a,b)/.50);
     // Start can be right at a sidewalk corner or slightly inside a prop's
     // conservative margin. Verify all points the detour will move *to*.
     let y=surfaceHeight(a.x,a.z,map);
     for(let i=1;i<=count;i++){
       const x=a.x+(b.x-a.x)*i/count, z=a.z+(b.z-a.z)*i/count;
-      if(!canWalk(x,z))return false;
+      if(!canWalk(x,z,walkOptions))return false;
       const next=surfaceHeight(x,z,map);
       if(Math.abs(next-y)>.23)return false;
       y=next;
@@ -133,7 +135,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
 
   const sites=[], perKind={}, candidates=[];
-  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=false}={}) {
+  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null}={}) {
     if(!profile[kind]||!canWalk(x,z,{seat:true}))return false;
     const p={x,z,heading};
     if(long){
@@ -174,11 +176,20 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
   for(const o of objects){
     const tag=String(o.assetType??"").toLowerCase(), point=objectPoint(o), heading=o.rotY||0,scale=Math.min(2,Number(o.scale)||1);
+    if(profile.bench&&tag==="house:rh-bench"){
+      const bench=ambientBenchPlacement(o,map);
+      // The final step backs onto this specific bench only. Never ignore
+      // another prop, real collision shell, asphalt, paint, or door.
+      if(bench&&Math.abs(surfaceHeight(bench.front.x,bench.front.z,map)-surfaceHeight(bench.seat.x,bench.seat.z,map))<.08&&
+        clearSegment(bench.front,bench.seat,{seat:true,ignoreDecoration:o.id})){
+        offer("bench",o.id,bench.front.x,bench.front.z,bench.heading,{bench});
+      }
+    }
     const kind=SEATS.test(tag)?"social":GEAR.test(tag)?"gear":null;
     if(!kind)continue;
     for(const [u,v] of [[1.5,1],[-1.5,1],[1.8,-.4],[-1.8,-.4],[0,2.1],[0,-2.1]]){
       const q=local(point,u*scale,v*scale,heading);
-      if(offer(kind,o.id,q.x,q.z,Math.atan2(point.x-q.x,point.z-q.z),{pair:kind==="social",bench:tag.endsWith("rh-bench")}))break;
+      if(offer(kind,o.id,q.x,q.z,Math.atan2(point.x-q.x,point.z-q.z),{pair:kind==="social"}))break;
     }
   }
   const sand=sandTest(terrain.beachStrokes??[]);

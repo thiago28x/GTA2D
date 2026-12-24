@@ -1,3 +1,4 @@
+import { BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientPairPose, ambientRoleWeight } from "./ambient-life-activities.js";
 import { ambientHash } from "./ambient-life-habitats.js";
 import { SpatialGrid } from "./spatial-grid.js";
@@ -13,7 +14,7 @@ const POCKET_LIMIT = 6;
 const POCKET_KINDS = {
   "vice-key-1": ["cafe", "bank", "social", "gear"],
   "mangrove-bay-2": ["gear", "bank", "market", "cafe", "promenade", "social"],
-  "rust-harbor-3": ["industrial", "cafe", "social", "industrial", "market", "promenade"],
+  "rust-harbor-3": ["industrial", "cafe", "bench", "industrial", "market", "promenade"],
 };
 
 const sq = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2;
@@ -139,17 +140,22 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     return true;
   }
 
+  function canAdvance(npc,x,z){
+    if(!trafficClear(x,z))return false;
+    // Don't walk or back onto somebody who stops to watch. If they
+    // already overlap the NPC, allow steps away, not steps towards them.
+    return !feet.some(p=>{
+      const next=(x-p.x)**2+(z-p.z)**2;
+      return next<.9**2&&next<sq(p,npc);
+    });
+  }
+
   function move(npc,to,speed,dt){
     const dx=to.x-npc.x,dz=to.z-npc.z,d=Math.hypot(dx,dz);
     if(d<.085)return true;
     face(npc,Math.atan2(dx,dz),dt);
     const length=Math.min(d,dt*speed), x=npc.x+dx/d*length,z=npc.z+dz/d*length;
-    // Don't march through somebody who stops to watch. If they overlap
-    // the NPC, allow steps that move away from them, not steps towards them.
-    if(!trafficClear(x,z)||feet.some(p=>{
-      const next=(x-p.x)**2+(z-p.z)**2;
-      return next<.9**2&&next<sq(p,npc);
-    })) {npc.pose="idle";npc.animPhase+=dt;return null;}
+    if(!canAdvance(npc,x,z)) {npc.pose="idle";npc.animPhase+=dt;return null;}
     npc.x=x;npc.z=z;npc.pose="walk";npc.animPhase+=length*5.3;
     return d<length+.085;
   }
@@ -217,7 +223,8 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     const sites=[];
     for(const i of siteIds){
       const site=habitat.sites[i];
-      if(scenes.has(site.id)||(siteCooldown.get(site.id)??0)>time||!trafficClear(site.x,site.z,.65))continue;
+      if(scenes.has(site.id)||(siteCooldown.get(site.id)??0)>time||!trafficClear(site.x,site.z,.65)||
+        (site.bench&&!trafficClear(site.bench.seat.x,site.bench.seat.z,.65)))continue;
       if(observers.some(o=>!o.interior&&sq(o,site)<2.35**2)||saturated.some(o=>sq(o,site)<DRAW_NEAR**2)||
         activeSites.some(p=>sq(p,site)<3.6**2))continue;
       sites.push(site);
@@ -259,7 +266,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
           if(roles.some(a=>a.actor===actor))continue;
           const origin={x:actor.x,z:actor.z};
           const path=habitat.routeBetween(origin,spot);
-          if(path){roles.push({actor,origin,path,index:0,spot,arrived:false,finished:false,turn:0});break;}
+          if(path){roles.push({actor,origin,path,index:0,spot,arrived:false,finished:false,seated:0});break;}
         }
       }
       if(roles.length!==(activity.pair?2:1))continue;
@@ -319,19 +326,36 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       const elapsed=Math.max(0,time-scene.stamp);
       const left=scene.duration-elapsed;
       const safeTime=Math.min(elapsed,scene.duration-.61);
-      npc.pose=pair?ambientPairPose(scene.activity,slot,safeTime):scene.activity.pose;
+      const bench=scene.site.bench;
+      if(bench){
+        // The final step and rising motion use the same reserved clear
+        // segment. XZ follows the chair for the gameplay hit/talk checks.
+        const t=Math.max(0,Math.min(1,elapsed/BENCH_SETTLE_SECONDS,left/BENCH_SETTLE_SECONDS));
+        const ease=t*t*(3-2*t);
+        const x=scene.site.x+(bench.seat.x-scene.site.x)*ease;
+        const z=scene.site.z+(bench.seat.z-scene.site.z)*ease;
+        if(!canAdvance(npc,x,z)){end(scene,true);return true;}
+        npc.x=x;npc.z=z;link.seated=ease;
+      }
+      npc.pose=bench?scene.activity.pose+".seated":pair?ambientPairPose(scene.activity,slot,safeTime):scene.activity.pose;
       if(slot===0&&scene.lineAt&&time>=scene.lineAt){
         scene.lineAt=0;
         onLine?.(npc,scene.activity.id,scene.site.kind,random);
       }
       // Negative phase encodes easing out using the existing wire tuple.
       const stagger=scene.activity.id==="danceoff"&&slot===1?.62:0;
-      npc.animPhase=left>.6?elapsed+stagger:-Math.max(.01,left);
+      npc.animPhase=left>(bench?BENCH_SETTLE_SECONDS:.6)?elapsed+stagger:-Math.max(.01,left);
       if(left<=0)end(scene);
       return true;
     }
     if(!link.path){
-      link.path=habitat.routeBetween(npc,link.origin);
+      // If a dodge or companion solicitation interrupts the bench clip,
+      // leave via its reserved clear apron before rejoining the foot path.
+      const b=scene.site.bench;
+      const stoppedOnBench=b&&link.seated>0&&sq(npc,b.seat)<1.1**2;
+      link.path=habitat.routeBetween(stoppedOnBench?scene.site:npc,link.origin);
+      if(stoppedOnBench)link.path=[scene.site,...(link.path??[])];
+      link.seated=0;
       link.index=0;
       if(!link.path){removeActor(scene,link);return false;}
     }
@@ -387,11 +411,15 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       // Keep the small late-night shift in the existing headcount. Rust
       // gets an industrial/local diner shift; Mangrove keeps one person
       // on the waterfront. Vice's night crowd keeps its usual mix.
-      const kinds=regionId==="rust-harbor-3"?["industrial","cafe"]
+      const kinds=regionId==="rust-harbor-3"?["industrial","bench","cafe"]
         :regionId==="mangrove-bay-2"?["gear","bank"]:[];
       if(!kinds.length)return [];
-      return [...residents].filter(([,v])=>kinds.includes(v.site.kind))
-        .slice(0,regionId==="rust-harbor-3"?2:1).map(([id])=>id);
+      const locals=[];
+      for(const kind of kinds){
+        const local=[...residents].find(([,v])=>v.site.kind===kind);
+        if(local)locals.push(local[0]);
+      }
+      return locals.slice(0,regionId==="rust-harbor-3"?2:1);
     },
     isBusy:npc=>claims.has(npc.id)||residents.has(npc.id),
     step(npc,dt,observers,onLine){

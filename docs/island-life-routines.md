@@ -8,7 +8,7 @@ entry. Existing authored/painted actors keep their authored choices.
 |---|---|---|
 | Vice Key | Sunbathe by the surf, stretch, retake a bad selfie, study a shop window, sip coffee, gossip or dance off after dark | Sand routes, beachfront furnishings, real retail fronts, cafés and fishing piers |
 | Mangrove Bay | Watch a bird, fish from a bank, fiddle with bait, mend a net, or check the water by lantern after dark | Fishing docks' dry landings, real bait and gear objects, gravel walks and storefronts |
-| Rust Harbor | Clipboard counts, flashlight inspections, nodding off on break, flipping a coin, pawn-shop browsing or grumbling about work | Warehouse/repair yards, diners, markets, benches and canal walks |
+| Rust Harbor | Clipboard counts, late flashlight inspections, a bench nap or coffee break, a coin toss, pawn-shop browsing | Warehouse/repair yards, diners, markets, real bench seats and canal walks |
 
 Activities start in their time window and selected nearby pockets, with
 chance/cooldowns and a strict room budget. A district's first usable spot of each kind is considered before adding extra choices to a crowded district. Fishing requires dry footing and genuinely open water in front of the actor. Rust Harbor retains up to two ordinary shift locals within the existing nighttime cap; Mangrove retains one waterfront local. Vice's crowd mix remains unchanged after dark. Returning later or on a different
@@ -33,6 +33,12 @@ missions, interiors, when driving, in a companion party or when pursued.
   clipboard, shopping bag, binoculars, towel and fishing rod props are visual
   only and disposed with the activity. The same snapshot-fed renderer is used
   by solo and online play.
+- `shared/ambient-bench.js` and `game3d/ambient-bench-pose.js`: Rust benches
+  use the same slat height as the actual rendered asset. Approach from the
+  open side, reserve one seat, back onto it with networked XZ, then stand
+  before returning. The articulated knee pose adapts to the bench height.
+  A moved, deleted, blocked or nonstandard-height bench remains decoration
+  rather than forcing NPCs into a bad seat. Other actors keep their usual rig.
 - `game3d/ambient-interior-browse.js`: existing grocery/surf patrons inspect
   small cosmetic samples and return to idle. Their authored locations,
   collisions, dialogue and inventory are unchanged. The preview in
@@ -55,6 +61,9 @@ existing stage props and grocery interior, not production. It led to fixes
 for a floating fishing bobber, towels intersecting loungers, night lens
 readability, and a coin arc that was hidden at the game's camera angle.
 The existing NPC Studio preview was also checked with Spanish selected.
+A separate local contact sheet checked actual seated Rust meshes and the
+coffee/rest poses at multiple viewpoints. Real-map tests cover bench access,
+posture, exclusivity through an interruption and release.
 
 ## Reproducible coverage and CPU spot checks
 
@@ -70,7 +79,7 @@ data or simulated traffic involved.
 |---|---:|---:|---:|---:|---:|
 | Vice Key | 15 / 15 / 14 | 7 / 2 / 5 | 0 / 0 / 1 | .100 → .105 ms | .130 → .161 ms |
 | Mangrove Bay | 15 / 18 / 16 | 2 / 3 / 3 | 2 / 2 / 3 | .016 → .017 ms | .018 → .036 ms |
-| Rust Harbor | 9 / 17 / 9 | 3 / 2 / 1 | 3 / 2 / 1 | .171 → .192 ms | .210 → .274 ms |
+| Rust Harbor | 16 / 10 / 11 | 4 / 2 / 1 | 4 / 2 / 1 | see current audit | see current audit |
 
 Example CPU timing is the median across runs of each run's percentile, with
 the canonical collider indices enabled and only the ambient layer toggled.
