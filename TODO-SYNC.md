@@ -8,7 +8,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - [ ] **P0 Waifus:** verify actual OpenRouter, Stripe test subscription/webhook/portal and browser push opt-in before enabling paid access. Providers were mocked in smoke. See `docs/hooker.md`; no live charges or credentials in repo.
 - [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds. Unmapped estates stay off the shop.
-- [ ] **P1 seasonal dresses:** three meshes exist (not shown until purchasable); wardrobe entitlement, dress pricing and application to eligible partners still pending. No relationship progress for purchases. No seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
+- [ ] **P1 seasonal dresses** — pricing and checkout pending. Existing account unlocks work from home wardrobes. No relationship progress or seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
 - [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
 - [ ] **P1 performance:** profile Map 1 slow frames on Lenovo/phone at fixed visuals; distinguish GPU, simulation/network and cold mesh builds. No big visually safe gain proven yet; `docs/city-rendering-visual-first-plan.md`.
@@ -17,6 +17,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
+- Home visits stay in the party until **Send her home**. Routines, owned dresses and re-entry verified on dev with 56 focused tests and 324 visits. See `docs/home-guests.md` for migration 024 and controls.
 - Residential garages: all ten enclosed interior pockets widened independently of exterior lots and bay counts; actual parked cars use matching oriented client/server collisions. See docs/interiors.md.
 
 - `00f2944`: real ride → contact → diner date; Waifu quota/retry/billing/push ownership; 21 targeted tests pass. Housing/parking and seasonal garage delivery included. Migrations must be restart-safe: crime points 014; NPC JSONB 020. See `docs/server.md`.
@@ -35,8 +36,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
-
-- Codex: longer home routines, continuing invited parties, and deed wardrobe access for owned companion dresses. No sales or deployment.
 
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
 

@@ -10,6 +10,7 @@ import {HOME_TV_ACTION} from "../shared/home-tv.js";
 import {homeTvPrompt,createHomeTvController} from "./home-tv-ui.js";
 import {fridgeAt} from "../shared/home-routines.js";
 import { WardrobeMenu } from "./wardrobe-menu.js";
+import {COMPANION_WARDROBE_ACTION} from "../shared/companion-wardrobe.js";
 import { WARDROBE_ACTION, wardrobeAt } from "../shared/home-wardrobe.js";
 import {homeGuestText,homeInviteBlocked} from "./home-guest-copy.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
@@ -1009,6 +1010,8 @@ function openWardrobeMenu() {
   if (!wardrobeMenu) {
     wardrobeMenu = new WardrobeMenu({
       getLook: () => currentLookValue,
+      activeContact:()=>companionUi.activeMember?.id,
+      sendCompanion:(txId,request)=>net.sendInteriorTransact(COMPANION_WARDROBE_ACTION,txId,null,request),
       send: (txId,playerMesh) => net.sendInteriorTransact(WARDROBE_ACTION,txId,null,{playerMesh}),
     });
   }
@@ -2468,6 +2471,7 @@ const net = new NetClient({
   },
   onInteriorResult(msg) {
     if (!interiorState || msg.visitId !== interiorState.visitId) return;
+    if(msg.action===COMPANION_WARDROBE_ACTION){wardrobeMenu?.companions.receive(msg);return;}
     if(msg.action===HOME_SEAT_ACTION){homeSeatController.receive(msg);return;}
     if(msg.action===HOME_TV_ACTION){homeTvController.receive(msg);return;}
     if(msg.action===HOME_FRIDGE_ACTION){

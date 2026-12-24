@@ -1,6 +1,6 @@
 # Turbo Vice: Living islands and home life — quick playtest
 
-**Review build only:** `overnight/sims-integration-20261224`. This is not a production release. Keep the separate items/RPG work intact when integrating.
+**Development playtest.** Use a disposable profile for home checks. The original overnight integration notes are linked below.
 
 ## 1. Watch the streets for a few minutes
 
@@ -23,7 +23,7 @@ Want to inspect a rare animation right away? **NPC Studio → Emote viewer → W
 5. Press **E** nearby or use her party portrait → **At home** to make a request. A narrow blocked route should produce a space request, not a teleport or unexplained acceptance. Let her choose a real action instead of issuing rapid repeated commands.
 6. Check a free seat with **E**, then move or press **E** to stand. Use a different real seat while she occupies the sofa. At a real TV cabinet, **E** switches it on/off; a quiet guest watching can switch to reading on the same cushion when switched off. All of this stays private to the current visit.
 
-A normal visit lasts up to around seven minutes. Ending it from the party menu or leaving the home ends the visit. She should not return automatically when re-entering. Leave clear space by the door if you'd like to watch her depart naturally. **NPC Studio → Emote viewer → Home life (visual preview)** is a shortcut for the poses, not a way to unlock a guest.
+Stay past seven minutes. Walk outside and check that she follows with one portrait. Re-enter an owned home, check **E → Wardrobe → Waifus** at a wardrobe, then choose **Send her home** from the portrait and wait for her to leave. She should stay gone on the next entry. **NPC Studio → Emote viewer → Home life (visual preview)** shows individual poses without unlocking a contact.
 
 ## 3. Fridge and touch controls
 

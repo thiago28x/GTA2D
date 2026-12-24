@@ -1,6 +1,18 @@
 // Player-facing text for game services, HUD, prompts and authored indoor NPCs.
 export const GAME_SERVICE_COPY = [
   ["Wardrobe","Guarda-roupa","Armario","Guardaroba"],
+  ["My outfit","Minha roupa","Mi ropa","Il mio abito"],
+  ["Waifus","Waifus","Waifus","Waifus"],
+  ["Original outfit","Roupa original","Ropa original","Abito originale"],
+  ["Wearing","Em uso","En uso","Indossato"],
+  ["Locked","Bloqueado","Bloqueado","Bloccato"],
+  ["Owned","Na coleção","En tu colección","In collezione"],
+  ["Choose a trusted companion.","Escolha uma companhia de confiança.","Elige una acompañante de confianza.","Scegli una compagna di fiducia."],
+  ["Outfit changed elsewhere. Refresh to continue.","A roupa mudou. Atualize para continuar.","La ropa cambió. Actualiza para continuar.","Abito cambiato. Aggiorna per continuare."],
+  ["Refresh","Atualizar","Actualizar","Aggiorna"],
+  ["Loading…","Carregando…","Cargando…","Caricamento…"],
+  ["Preview only","Só prévia","Solo vista previa","Solo anteprima"],
+  ["Preview unavailable","Prévia indisponível","Vista previa no disponible","Anteprima non disponibile"],
   ["Change outfit","Trocar roupa","Cambiar ropa","Cambia abito"],
   ["CHANGE OUTFIT","TROCAR ROUPA","CAMBIAR ROPA","CAMBIA ABITO"],
   ["Wear outfit","Usar roupa","Usar conjunto","Indossa abito"],

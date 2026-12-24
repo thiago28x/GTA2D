@@ -1,6 +1,6 @@
 # Christmas in Vice ’26 — purchase and wardrobe integration plan
 
-Status: **design only**, based on dev at `fe71771`. The public showroom already displays seven actual assets. No transaction routes, item prices, live payments, dates, NPC behavior or gameplay have been changed by this plan. The three festive house prototypes are deliberately excluded; no seasonal deed or garage-capacity effect. Keep `main` and live deployment separate from dev.
+**Development status, 24 December 2026.** The [home wardrobe](home-guests.md#new-routines-and-dresses) reads existing account dress entitlements and saves an outfit per eligible contact. Dressing is free and does not grant items or relationship progress. Dress prices and checkout remain pending. The original design below is historical where superseded.
 
 ## Implementation decisions (2026-12-22, supersede earlier proposal below)
 
