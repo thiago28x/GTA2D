@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { PLACEHOLDER_COLORS } from "./archetypes.js";
 import { fashionFabricColor, fashionTorsoColor } from "./fashion-patterns.js";
+import { hasContouredBodice, bodiceChestFraction } from "./fashion-fit.js";
 
 /**
  * Pixel-art slot-repainted texture generator for modular 3D NPCs.
@@ -146,6 +147,10 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
   const style = config.topStyle;
   const isShirtless = style === "shirtless";
   const isTurnoutCoat = style === "turnoutCoat";
+  const contoured = !debugPlaceholder && hasContouredBodice(config);
+  const fraction = bodiceChestFraction(config);
+  const bodiceStart = Math.floor(fraction);
+  const bodiceEnd = Math.ceil(11*fraction)-1;
 
   const skinBase = debugPlaceholder ? PLACEHOLDER_COLORS.skin : config.skin;
   const baseHex = debugPlaceholder
@@ -187,11 +192,12 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
     for (let x = 0; x < w; x++) {
       let code = row[x];
 
+      const covered = contoured && isFront && y>=bodiceStart && y<=bodiceEnd;
       // Custom pattern overrides per top style (when not in debug mode)
       if (!debugPlaceholder) {
         const fashionColor = fashionTorsoColor(style,x,y,w,h,isFront,skinBase,baseHex,patternHex,config.undershirtColor,shadeHex);
         if (fashionColor !== null) {
-          ctx.fillStyle = fashionColor;
+          ctx.fillStyle = covered && fashionColor === skinBase ? baseHex : fashionColor;
           ctx.fillRect(x,y,1,1);
           continue;
         }
@@ -211,7 +217,7 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
           const strap = x === 1 || x === w - 2;
           const neckline = isFront && y === 3 && x >= 2 && x < w - 2;
           const seam = isFront && y > 3 && (x === 2 || x === w - 3);
-          ctx.fillStyle = y < 3 && !strap ? skinBase
+          ctx.fillStyle = y < 3 && !strap && !covered ? skinBase
             : neckline || (isFront && y === 6 && x === Math.floor(w / 2)) ? patternHex
             : seam ? shadeHex(baseHex, 0.11)
             : y === h - 1 ? shadeHex(baseHex, -0.06)
@@ -235,12 +241,12 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
           else if (isFront && y <= 1 && x >= 3 && x <= 8) code = "K";
           else if (code === "C" || code === "P") code = "B";
         } else if (style === "bikiniTop") {
-          if (config.bustShape === "contoured") {
+          if (contoured) {
             // The deeper cup fabric completely covers the contoured front surface;
             // a continuous side/back band avoids the previous abrupt shelf edge.
-            const inCup = isFront ? y >= 1 && y <= 10 : w === 8 ? y >= 2 && y <= 10 : y >= 4 && y <= 8;
+            const inCup = isFront ? covered : w === 8 ? y >= Math.floor(2*fraction) && y <= bodiceEnd : y >= Math.floor(4*fraction) && y <= Math.ceil(9*fraction)-1;
             const inStrap = isFront && y === 0 && (x === 2 || x === 3 || x === 8 || x === 9);
-            ctx.fillStyle = inCup || inStrap ? (y === 10 ? shadeHex(baseHex,-0.06) : baseHex) : skinBase;
+            ctx.fillStyle = inCup || inStrap ? (y === bodiceEnd ? shadeHex(baseHex,-0.06) : baseHex) : skinBase;
             ctx.fillRect(x,y,1,1);
             continue;
           }
@@ -269,6 +275,7 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
         }
       }
 
+      if (covered && code === "K") code = "B";
       let color;
       switch (code) {
         case "K":
@@ -312,7 +319,7 @@ export function getTorsoMaterials(config, debugPlaceholder = false) {
     "torso",
     debugPlaceholder ? "dbg" : "real",
     config.topStyle,
-    config.topStyle === "bikiniTop" ? config.bustShape || "none" : "none",
+    hasContouredBodice(config) ? "contoured-" + config.body : "none",
     config.skin,
     config.topColor,
     config.patternColor,

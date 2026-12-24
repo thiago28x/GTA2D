@@ -12,7 +12,7 @@ import {
 } from "./accessories.js";
 import { normalizeNpcConfig } from "./presets.js";
 import { FASHION_DRESS_STYLES } from "./fashion-patterns.js";
-import { createContouredBikiniBodice } from "./fashion-fit.js";
+import { createContouredBodice, hasContouredBodice, bodiceChestFraction } from "./fashion-fit.js";
 import {
   TURNOUT_TAPE_CORE,
   createCachedSolidMaterial,
@@ -194,10 +194,10 @@ export function buildNpc(configOrId = {}, options = {}) {
     const chestH = arch.torso.h * 0.6;
     const waistH = arch.torso.h * 0.44;
     const chestMesh = makeBox(arch.torso.w, chestH, arch.torso.d, torsoMats);
-    if (config.bustShape === "contoured" && config.topStyle === "bikiniTop") {
+    if (hasContouredBodice(config)) {
       chestMesh.geometry.dispose();
-      chestMesh.geometry = createContouredBikiniBodice(arch.torso.w,chestH,arch.torso.d);
-      chestMesh.name = "ContouredBikiniBodice";
+      chestMesh.geometry = createContouredBodice(arch.torso.w,chestH,arch.torso.d);
+      chestMesh.name = "ContouredBodice";
     }
     chestMesh.userData.part = "top";
     chestMesh.position.set(0, arch.pelvis.h + arch.torso.h - chestH * 0.5 - 0.01, 0);
@@ -213,6 +213,11 @@ export function buildNpc(configOrId = {}, options = {}) {
     bodyPivot.add(waistMesh);
   } else {
     const torsoMesh = makeBox(arch.torso.w, arch.torso.h, arch.torso.d, torsoMats);
+    if (hasContouredBodice(config)) {
+      torsoMesh.geometry.dispose();
+      torsoMesh.geometry = createContouredBodice(arch.torso.w,arch.torso.h,arch.torso.d,bodiceChestFraction(config));
+      torsoMesh.name = "ContouredBodice";
+    }
     torsoMesh.userData.part = "top";
     torsoMesh.position.set(0, torsoY, 0);
     bodyPivot.add(torsoMesh);

@@ -50,7 +50,7 @@ test("contoured bikini bodice is opt-in and shaped only beneath the painted cups
   const fixture=installNpcPixelCanvas(THREE);
   try {
     const diva=buildNpc("pool_party_diva",{articulated:true});
-    const shaped=diva.group.getObjectByName("ContouredBikiniBodice");
+    const shaped=diva.group.getObjectByName("ContouredBodice");
     assert.ok(shaped);
     const {width,height,depth}=shaped.geometry.parameters;
     const pos=shaped.geometry.attributes.position;
@@ -78,13 +78,57 @@ test("contoured bikini bodice is opt-in and shaped only beneath the painted cups
     for(const y of [1,2,3,4,5,6,7,8,9]){
       assert.deepEqual(Array.from(pixels.slice((y*12+5)*4,(y*12+5)*4+3)),rgb);
     }
-    for(const id of ["bikini_coral","bikini_turquesa","fishnet_clubber"]) {
+    for(const id of ["grandma_hat","beach_aunt","jason_coastal","firefighter"]) {
       const npc=buildNpc(id,{articulated:true});
-      assert.ok(!npc.group.getObjectByName("ContouredBikiniBodice")); npc.dispose();
+      assert.ok(!npc.group.getObjectByName("ContouredBodice")); npc.dispose();
     }
     const preset=NPC_STUDIO_PRESETS.find(p=>p.id==="pool_party_diva");
     const changed=buildNpc({...preset,topStyle:"shirtless"},{articulated:true});
-    assert.ok(!changed.group.getObjectByName("ContouredBikiniBodice")); changed.dispose();
+    assert.ok(!changed.group.getObjectByName("ContouredBodice")); changed.dispose();
     diva.dispose();
+  } finally { fixture.restore(); }
+});
+
+test("every opted-in adult female preset shares the covered round shape and original outfit", () => {
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    const eligible=NPC_STUDIO_PRESETS.filter(p=>p.bustShape==="contoured");
+    assert.equal(eligible.length,32);
+    for(const preset of eligible){
+      const npc=buildNpc(preset.id,{articulated:true});
+      const mesh=npc.group.getObjectByName("ContouredBodice");
+      assert.ok(mesh,preset.id);
+      const {width,height,depth}=mesh.geometry.parameters;
+      const fraction=preset.body==="woman"?.6:1;
+      const pos=mesh.geometry.attributes.position;
+      let peak=0, peakRow=0;
+      for(let i=0;i<pos.count;i++){
+        const excess=pos.getZ(i)-depth*.5;
+        if(excess<=1e-5)continue;
+        const row=(.5-pos.getY(i)/height)*12/fraction;
+        assert.ok(row>1&&row<11,preset.id);
+        assert.ok(Math.abs(pos.getX(i))<width*.5,preset.id);
+        if(excess>peak){peak=excess;peakRow=row;}
+      }
+      assert.ok(Math.abs(peak-depth*.56)<1e-5,preset.id);
+      assert.ok(Math.abs(peakRow-6.5)<1e-4,preset.id);
+      assert.deepEqual(mesh.geometry.groups.filter(g=>g.materialIndex!==4).map(g=>g.count),[6,6,6,6,6]);
+      const image=mesh.material[4].map.image;
+      const skin=new THREE.Color(preset.skin).getHex();
+      const rgb=[skin>>16&255,skin>>8&255,skin&255];
+      for(let y=Math.floor(fraction);y<Math.ceil(fraction*11);y++)for(let x=0;x<image.width;x++){
+        const pixel=Array.from(image.pixels.slice((y*image.width+x)*4,(y*image.width+x)*4+3));
+        assert.notDeepEqual(pixel,rgb,preset.id+" skin inside the fitted garment");
+      }
+      for(const [pose,t] of [["idle",.1],["walk",.7],["run",1.4],["sitting",2.1]]){
+        npc.setPose(pose,t); const bounds=new THREE.Box3().setFromObject(npc.group);
+        assert.ok([...bounds.min.toArray(),...bounds.max.toArray()].every(Number.isFinite));
+      }
+      npc.dispose();
+    }
+    const custom=buildNpc({body:"woman",topStyle:"tshirt"},{articulated:true});
+    assert.ok(!custom.group.getObjectByName("ContouredBodice")); custom.dispose();
+    const masculine=buildNpc({body:"regular",bustShape:"contoured",topStyle:"tshirt"});
+    assert.ok(!masculine.group.getObjectByName("ContouredBodice")); masculine.dispose();
   } finally { fixture.restore(); }
 });
