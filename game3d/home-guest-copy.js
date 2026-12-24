@@ -1,0 +1,17 @@
+import { currentLanguage } from "../shared/ui-locale.js";
+import { HOME_VISIT_TRUST } from "../shared/home-routines.js";
+const copy = {
+  invite:["Invite over","Convidar pra casa","Invitar a casa","Invita a casa"],
+  invited:["She's on her way.","Ela tá a caminho.","Ya va en camino.","Sta arrivando."],
+  home_not_owner:["Go inside a home you own to invite her.","Entre numa casa sua pra convidá-la.","Entra en una casa que sea tuya para invitarla.","Entra in una casa di tua proprietà per invitarla."],
+  home_trust:[`Get to know her better first (${HOME_VISIT_TRUST} trust).`,`Conheça melhor ela primeiro (${HOME_VISIT_TRUST} de confiança).`,`Conócela mejor primero (${HOME_VISIT_TRUST} de confianza).`,`Conoscila meglio prima (${HOME_VISIT_TRUST} di fiducia).`],
+  home_party:["End your current hangout first.","Encerre o encontro atual primeiro.","Termina el encuentro actual primero.","Concludi prima l'incontro in corso."],
+  home_busy:["Try again when you're free.","Tente de novo quando estiver livre.","Vuelve a intentarlo cuando estés libre.","Riprova quando sei libero."],
+  home_cooldown:["Give her a moment before inviting again.","Dê um tempinho antes de convidar de novo.","Dale un momento antes de volver a invitarla.","Aspetta un momento prima di invitarla di nuovo."],
+  home_door_blocked:["She couldn't get in. Clear the doorway and try again.","Ela não conseguiu entrar. Libere a entrada e tente de novo.","No pudo entrar. Despeja la entrada y vuelve a intentarlo.","Non è riuscita a entrare. Libera l'ingresso e riprova."],
+};
+export function homeGuestText(key,locale=currentLanguage()){
+  if(!Object.hasOwn(copy,key))return copy.home_busy[0];
+  const lang=String(locale).toLowerCase().split("-")[0];
+  return copy[key][["en","pt","es","it"].indexOf(lang)]??copy[key][0];
+}

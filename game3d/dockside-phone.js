@@ -1,6 +1,7 @@
 import { loadDocksideProfile } from "./dockside-session.js";
 import { createWaifuApp } from "./waifu-app.js";
 import { waifuText } from "./waifu-copy.js";
+import {homeGuestText} from "./home-guest-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
 import { gamePage } from "./mobile-orientation.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
@@ -47,7 +48,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -135,7 +136,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     mobilePhone.setAttribute("aria-expanded", "false");
   }
   document.body.append(pill, replay, panel);
-  if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,
+  if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,onInviteHome,
     onStatus(before,after) {
       const unread=Boolean(after.threads?.some(t=>t.unread&&!t.muted));
       mobilePhone?.classList.toggle("waifu-unread",unread);
@@ -375,6 +376,11 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           rating.setAttribute("aria-label",waifuText(locale,"hearts",{n:hearts}));
           details.append(el("strong","",contact.name),rating);
           card.append(portrait(contact.name,contact.portrait),details);
+          if(onInviteHome){
+            const invite=button("dockside-btn",homeGuestText("invite",locale));
+            invite.onclick=()=>onInviteHome(contact.id);
+            card.append(invite);
+          }
           list.append(card);
         }
         body.replaceChildren(el("p","dockside-note",waifuText(locale,"savedOnly")),list);

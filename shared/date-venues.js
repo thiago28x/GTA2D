@@ -111,10 +111,10 @@ function clearLine(a,b,stand) {
 // Bounded, deterministic room-local routing only for a date escort/service.
 // No global navigation system or per-tick pathfinding. Smooth the result
 // using the exact same obstacle checks as the grid edges.
-export function dateRoute(visit,from,to,radius=.24) {
+export function dateRoute(visit,from,to,radius=.24,walkable=null) {
   // A small sweep margin plus sub-cell samples prevents corner grazing
   // between the otherwise valid A* grid points.
-  const stand=p=>insideWalkable(visit,p,radius+.012);
+  const stand=walkable??(p=>insideWalkable(visit,p,radius+.012));
   if (!stand(to)) return null;
   if (clearLine(from,to,stand)) return [point(to.x,to.z)];
   const cell=.38;

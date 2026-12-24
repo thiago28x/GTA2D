@@ -3,6 +3,7 @@ import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } fr
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { WardrobeMenu } from "./wardrobe-menu.js";
 import { WARDROBE_ACTION, wardrobeAt } from "../shared/home-wardrobe.js";
+import {homeGuestText} from "./home-guest-copy.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
@@ -1653,7 +1654,19 @@ if(saleSignWorld){
     catch{/* Keep the last known stock on a brief connection failure. */}
   };
 }
+let pendingHomeInvite=null;
+function inviteCompanionHome(contactId){
+  if(!net.isOnline || missionBlocksSocialMessages()) {showPickupToast(homeGuestText("home_busy"));return false;}
+  if(interiorState?.property?.access!=="owner"){showPickupToast(homeGuestText("home_not_owner"));return false;}
+  if(pendingHomeInvite && performance.now()-pendingHomeInvite.at<4500)return false;
+  const requestId=crypto.randomUUID();
+  net.flushInteriorInput();
+  if(!net.sendNpcAction("companion",contactId,{sub:"invite_home",visitId:interiorState.visitId,requestId}))return false;
+  pendingHomeInvite={requestId,visitId:interiorState.visitId,at:performance.now()};
+  return true;
+}
 const docksidePhone = createDocksidePhone({
+  onInviteHome:inviteCompanionHome,
   waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
     onAvailability:()=>npcUi.updateContacts(npcUi.contacts),
@@ -2197,6 +2210,16 @@ const net = new NetClient({
       return;
     }
     if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
+    if (msg.event === "home_invitation") {
+      if(msg.requestId===null && msg.problem){showPickupToast(homeGuestText(msg.problem));return;}
+      if(msg.requestId!==pendingHomeInvite?.requestId)return;
+      const sameRoom=pendingHomeInvite.visitId===interiorState?.visitId;
+      pendingHomeInvite=null;
+      if(!sameRoom)return;
+      if(!msg.problem)docksidePhone.close();
+      showPickupToast(homeGuestText(msg.problem??"invited"));
+      return;
+    }
     if (msg.event===COMPANION_LOCATE_EVENT){receiveCompanionLocate(msg);return;}
     if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
       if (!interiorState && !pendingInteriorDoor) {
@@ -2443,6 +2466,7 @@ const net = new NetClient({
     docksidePhone.refreshProperties();
     versionBanner.observe(msg.serverRelease);
     companionUi.reset();
+    pendingHomeInvite=null;
     worldVehicles.motionClock.reset(msg.tickRate);
     pickupWorld.syncPoliceDrops([]);
     shopMenu.close();
