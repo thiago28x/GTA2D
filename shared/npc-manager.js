@@ -1,3 +1,5 @@
+import { createAmbientHabitats } from "./ambient-life-habitats.js";
+import { createAmbientLife } from "./ambient-life.js";
 import { createFixedNpcTrafficCandidates } from "./npc-traffic-candidates.js";
 import { staticColliderCursor } from "./static-collider-index.js";
 import { normalizePopulation, planPopulation, hasHumanOverride, activePopulationSchedule, WILDLIFE, isWildlife } from "./population-authoring.js";
@@ -1454,6 +1456,18 @@ export class NpcManager {
     return routes;
   }
 
+  // Opt in after the room has seeded its normal street/beach population.
+  // Client-only drivers and the map editor keep their original behavior.
+  configureAmbientLife(beaches, buildingAnchors, doors) {
+    if (this.ambientLife) return this.ambientLife;
+    const habitats = createAmbientHabitats({
+      map:this.map, colliders:this.colliders, buildingAnchors, doors, beaches,
+      population:this.authoredPopulation, authoredPeople:this.authoredPlan.people,
+    });
+    this.ambientLife = createAmbientLife(habitats,this.npcs,{regionId:this.map?.regionId});
+    return this.ambientLife;
+  }
+
   _spawnBeachVisitor(points, presetId) {
     if(points.length<3)return;
     const index = 1 + Math.floor(this.rng() * (points.length - 2));
@@ -1807,7 +1821,7 @@ export class NpcManager {
   /**
    * Main simulation tick.
    */
-  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null, onNpcDodge = null, onNightWorkerLine = null, fixedTrafficPositions = false } = {}) {
+  update(dt, { player = null, players = null, trafficVehicles = [], activePlayerVehicleId = null, onNpcHit = null, onNpcDodge = null, onNightWorkerLine = null, fixedTrafficPositions = false, worldTime, onAmbientLifeLine } = {}) {
     if (!dt || dt <= 0) return;
     const observers = Array.isArray(players) ? players : player ? [player] : [];
 
@@ -1842,6 +1856,9 @@ export class NpcManager {
     const candidates = fixedTrafficPositions && !this.drivableVehicles.length && this.npcs.length >= 64
       ? createFixedNpcTrafficCandidates(movingVehicles, DODGE_DISTANCE) : null;
     const ctx = this._makeContext(activePlayerVehicleId, trafficVehicles, player, observers, onNightWorkerLine);
+    const ambientLife = this.ambientLife;
+    ambientLife?.tick(dt, { npcs:this.npcs, observers, traffic:trafficVehicles, worldTime,
+      lookup:ctx.getNpcById });
 
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
@@ -1895,6 +1912,8 @@ export class NpcManager {
       // 1) Check vehicle-to-NPC impact (running over NPCs)
       if (!npc.inVehicle && (!npc.hitCooldown || npc.hitCooldown <= 0)) {
         if (this._checkVehicleImpact(npc, nearbyMoving, onNpcHit)) {
+          ambientLife?.interrupt(npc,npc.dead);
+          ambientLife?.markDisplaced(npc);
           continue;
         }
       }
@@ -1907,12 +1926,21 @@ export class NpcManager {
       }
 
       // Beach visitors handle threats along the shore in their routine.
+      if (npc.reaction) {
+        ambientLife?.interrupt(npc);
+        ambientLife?.markDisplaced(npc);
+      }
       if (npc.reaction && npc.routineId !== "beach") {
         this._stepReaction(npc, dt);
         continue;
       }
 
-      if (stepCivilianApproach(npc,dt,ctx)) continue;
+      if (stepCivilianApproach(npc,dt,ctx)) {
+        ambientLife?.interrupt(npc);
+        continue;
+      }
+      if (!npc.reaction && !npc.routineState?.talkTimer &&
+          ambientLife?.step(npc,dt,observers,onAmbientLifeLine)) continue;
 
       // 3) Step assigned routine
       if(npc.authoredPopulation){this.stepAuthored(npc,dt);continue;}
@@ -2318,7 +2346,7 @@ export class NpcManager {
       findChatPartner: (npc, maxDist = 2.3) => {
         for (const other of this.npcs) {
           if (other.id === npc.id || other.inVehicle || other.reaction) continue;
-          if (other.routineId !== "stroll") continue;
+          if (other.routineId !== "stroll"||this.ambientLife?.isBusy(other)) continue;
           if (other.routineState?.phase !== "walk") continue;
           if ((other.routineState?.chatCooldown ?? 0) > 0) continue;
           if (dist2D(npc.x, npc.z, other.x, other.z) <= maxDist) {

@@ -1,3 +1,4 @@
+import { applyAmbientLifePose, clearAmbientLifePose } from "./ambient-life-pose.js";
 import { WildlifeRenderer } from "./wildlife-renderer.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
@@ -252,6 +253,7 @@ export class NpcRenderer {
       }
       // On-foot companions are labelled; don't stack two names above the same car.
       if (entry.tag) entry.tag.visible = visible && !seated && !boardingSeat;
+      if (!visible || seated || boardingSeat || npc.dead || npc.ejection || npc.companionBusy) clearAmbientLifePose(entry);
       if (visible) {
         if (seated) {
           entry.built.group.position.copy(seated.position);
@@ -303,7 +305,7 @@ export class NpcRenderer {
           } else if (entry.dance) {
             entry.built.setPose("idle",npc.animPhase);
             applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
-          } else {
+          } else if (!applyAmbientLifePose(entry,npc,addSceneryProp)) {
             entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
               ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
             // Emit car-price-scaled hearts when beckoning and random disgusted
@@ -353,6 +355,7 @@ export class NpcRenderer {
   }
 
   _remove(entry) {
+    clearAmbientLifePose(entry);
     entry.tag?.userData.dispose();
     entry.tag?.removeFromParent();
     clearNpcFall(entry);

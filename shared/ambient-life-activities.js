@@ -1,0 +1,84 @@
+// Presentation-only outdoor habits. They never award items, money, affection
+// or quest progress. The server chooses and reserves; the client animates pose.
+const day = [.29, .78], broadDay = [.23, .84], late = [.69, 1, 0, .15];
+const rule = (id, seconds, hours, weight, role = null, pair = false) =>
+  Object.freeze({ id, pose: "life:" + id, seconds, hours, weight, role, pair });
+
+export const AMBIENT_ACTIVITIES = Object.freeze({
+  sunbathe: rule("sunbathe", [18, 34], day, 8, "swim"),
+  stretch: rule("stretch", [5, 10], broadDay, 6, "active"),
+  seasnap: rule("seasnap", [5, 9], day, 5),
+  shop: rule("shop", [7, 14], broadDay, 8),
+  snack: rule("snack", [10, 18], [.27, .9], 7),
+  gossip: rule("gossip", [9, 17], [.28, .92], 6, null, true),
+  danceoff: rule("danceoff", [8, 14], late, 8, "social", true),
+  fish: rule("fish", [17, 30], [.2, .82], 10, "water"),
+  birdwatch: rule("birdwatch", [10, 18], [.18, .68], 6),
+  netmend: rule("netmend", [10, 18], broadDay, 9, "work"),
+  baitcheck: rule("baitcheck", [6, 12], [.2, .78], 6),
+  clipboard: rule("clipboard", [9, 17], [.25, .76], 8, "work"),
+  inspect: rule("inspect", [7, 13], [.23, .8], 7, "work"),
+  breaktime: rule("breaktime", [12, 23], [.23, 1, 0, .06], 8),
+  grumble: rule("grumble", [8, 16], late, 9, null, true),
+  lookwater: rule("lookwater", [8, 16], [.18, .88], 5),
+});
+
+export const AMBIENT_ACTIVITY_BY_POSE = Object.freeze(Object.fromEntries(
+  Object.values(AMBIENT_ACTIVITIES).map(activity => [activity.pose, activity]),
+));
+
+export const AMBIENT_ISLANDS = Object.freeze({
+  "vice-key-1": {
+    beach: ["sunbathe", "stretch", "seasnap"],
+    promenade: ["stretch", "seasnap", "lookwater"],
+    market: ["shop", "snack"],
+    cafe: ["snack", "gossip"],
+    social: ["gossip", "danceoff"],
+    bank: ["fish", "lookwater"],
+    gear: ["baitcheck", "netmend"],
+  },
+  "mangrove-bay-2": {
+    beach: ["lookwater", "birdwatch", "fish"],
+    promenade: ["birdwatch", "lookwater"],
+    market: ["baitcheck", "shop"],
+    cafe: ["snack", "gossip"],
+    social: ["gossip", "birdwatch"],
+    bank: ["fish", "birdwatch"],
+    gear: ["netmend", "baitcheck", "fish"],
+  },
+  "rust-harbor-3": {
+    beach: ["lookwater", "breaktime"],
+    promenade: ["lookwater", "breaktime"],
+    market: ["shop", "inspect"],
+    cafe: ["breaktime", "snack", "grumble"],
+    social: ["grumble", "gossip", "breaktime"],
+    bank: ["fish", "lookwater", "breaktime"],
+    industrial: ["clipboard", "inspect", "breaktime"],
+  },
+});
+
+const roles = {
+  swim: new Set(["bikini_coral","bikini_turquesa","bikini_vermelho","bikini_lilas","swimmer_max","beach_surfer","lifeguard_ray"]),
+  active: new Set(["jogger_woman","yoga_maya","swimmer_max","beach_surfer","lifeguard_ray","skater_kid","hiker_sam"]),
+  work: new Set(["dock_worker","marina_fisher","mechanic_bob","trailer_jim","postman_al","biker_heavy","pawn_clerk","chef_heavy"]),
+  water: new Set(["marina_fisher","dock_worker","sailor_girl","trailer_jim","tropical_dad","hiker_sam"]),
+  social: new Set(["night_clubber","retro_rocker","neon_club","diva_noite","afro_groove","garota_cidade","biker_heavy"]),
+};
+
+export function ambientRoleWeight(activity, actor) {
+  if (!activity.role) return 1;
+  if (roles[activity.role]?.has(actor.presetId)) return 1;
+  // Sunbathing and exercise are outfit/role-specific. A passer-by may
+  // still try their hand at a rod or help a worker; rare, not forbidden.
+  if (activity.role === "swim" || activity.role === "active") return 0;
+  if (actor.routineId === "beach" && activity.role === "work") return 0;
+  return .27;
+}
+
+export function ambientHourAllowed(activity, worldTime) {
+  if (!Number.isFinite(worldTime)) return false;
+  for (let i = 0; i < activity.hours.length; i += 2) {
+    if (worldTime >= activity.hours[i] && worldTime < activity.hours[i + 1]) return true;
+  }
+  return false;
+}
