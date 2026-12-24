@@ -363,6 +363,20 @@ test("a moderate driver can stage a scene ahead; going past it or speeding does 
   }
 });
 
+test("the same coordinates in a plane or boat do not start, block, or sustain a street routine",()=>{
+  for(const category of ["aircraft","watercraft"]){
+    const round=fakeDirector();
+    const vehicle={x:0,z:0,mode:"vehicle",speed:0,vehicle:{heading:0,spec:{category}}};
+    round.ticks(.05,5,{observers:[vehicle]});
+    expect(round.director.inspect().scenes).toHaveLength(0);
+    round.ticks(.05,5,{observers:[vehicle,{x:0,z:5,mode:"foot"}]});
+    expect(round.director.inspect().scenes[0]?.stage).toBe("perform");
+    round.ticks(.05,.2,{observers:[vehicle]});
+    expect(round.director.inspect().scenes[0]?.stage).toBe("return");
+    expect(round.npcs.some(n=>n.pose.startsWith("life:"))).toBe(false);
+  }
+});
+
 test("a saved rotation or removed fixture produces no stale real-map rest anchor",()=>{
   for(const [region,kind] of [["vice-key-1","towel"],["rust-harbor-3","bench"]]){
     const map=mapFor(region);

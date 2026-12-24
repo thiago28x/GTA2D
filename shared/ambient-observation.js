@@ -1,10 +1,16 @@
 // A moving driver can pass a shop in less time than its walker needs to
 // reach a window. Look a bounded distance ahead of ordinary urban traffic;
 // don't fill streets for somebody speeding or start scenes in their wake.
+export function isAmbientGroundObserver(observer){
+  if(observer?.mode!=="vehicle")return true;
+  const category=observer.vehicle?.spec?.category;
+  return category!=="aircraft"&&category!=="watercraft";
+}
+
 export function ambientVehicleForecast(observer){
   const vehicle=observer?.vehicle,speed=observer?.speed;
   if(observer?.mode!=="vehicle"||!Number.isFinite(vehicle?.heading)||
-    vehicle.spec?.category==="watercraft"||Math.abs(speed)<4.2||Math.abs(speed)>19||!Number.isFinite(speed))return null;
+    !isAmbientGroundObserver(observer)||Math.abs(speed)<4.2||Math.abs(speed)>19||!Number.isFinite(speed))return null;
   const sign=Math.sign(speed), dx=Math.sin(vehicle.heading)*sign,dz=Math.cos(vehicle.heading)*sign;
   const metersPerSec=Math.abs(speed),lead=Math.min(52,Math.max(27,metersPerSec*4.1));
   return {dx,dz,metersPerSec,x:observer.x+dx*lead,z:observer.z+dz*lead,radius:34};
