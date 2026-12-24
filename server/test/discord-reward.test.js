@@ -100,7 +100,7 @@ test("discord status reports configuration without leaking secrets", async () =>
   );
   const data = await res.json();
   expect(data).toEqual({
-    configured: true, amount: 100, inviteUrl: "https://discord.gg/kBVuVz7E",
+    configured: true, amount: 100, inviteUrl: "https://discord.gg/EK69MAPy2w",
     signedIn: true, linked: true,
   });
 });
