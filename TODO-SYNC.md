@@ -30,6 +30,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Middle-class interiors: nine renovated layouts, shared wardrobe/outfit saving and storage-room geometry; future collectible storage remains pending. Small home plans and exterior garage bays unchanged. See `docs/interiors.md`.
 
+- Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
+
 ## In progress / claims
 
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
