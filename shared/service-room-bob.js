@@ -2,10 +2,10 @@ import { serviceRoom, serviceProp as p, zone } from "./service-room-layout.js";
 
 // A compact working garage, not a showroom. The central service bay remains
 // empty (no static car) so a future mission can supply the actual vehicle.
-// Enter via the personnel door at the authored Redban Net Loft & Rigging.
+// Enter via the personnel door at the authored Bob’s Garage.
 const label = "Bob’s Mechanic Garage";
 export const bobGarageRoom = serviceRoom({
-  label, exterior:{presetKey:"viceNetLoft",siteId:"vk-lot-90"}, width: 8.1, depth: 6.6, wallHeight: 3.2,
+  label, exterior:{presetKey:"bobMechanicShop",siteId:"vk-lot-90"}, width: 8.1, depth: 6.6, wallHeight: 3.2,
   style: "industrial", entryX: -.55, entryWidth: 2.8,
   previewElevation: .83,
   palette: {

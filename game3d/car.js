@@ -26,6 +26,7 @@ import { VehicleSuspension } from "./suspension.js";
 import { vehicleWaterY } from "./vehicle-waterline.js";
 import { getYacht } from "../shared/yachts.js";
 import { canEmitYachtBubbles, createYachtWake } from "./yacht-wake.js";
+import { WatercraftWaveMotion } from "./water-waves.js";
 
 function computeOrientedAabb(x, z, heading, halfW, halfD) {
   const cosH = Math.abs(Math.cos(heading || 0));
@@ -116,6 +117,11 @@ export class DrivableVehicle {
     this.spinVel = 0;
     this.bounceY = 0;
     this.bounceVy = 0;
+    this.waveY = 0;
+    this.waveSurfaceY = 0;
+    this.wavePitch = 0;
+    this.waveRoll = 0;
+    this.waveAirborne = 0;
     this.group.rotation.order = "YXZ";
 
     this.halfW = (model.meta?.width ?? 1.52) * 0.52;
@@ -154,6 +160,7 @@ export class DrivableVehicle {
     this.yachtWakeSpec = getYacht(carId) ?? (isWaterCapableVehicle(this.spec)
       ? { length: this.halfD * 2, width: this.halfW * 2 } : null);
     this.yachtWake = null;
+    this.waveMotion = isWaterCapableVehicle(this.spec) ? new WatercraftWaveMotion(carId, this.spec) : null;
     this.syncTransform();
   }
 
@@ -415,21 +422,48 @@ export class DrivableVehicle {
       }
     }
     const fallLift = Math.abs(Math.sin(fallAngle)) * 0.22;
+    const waveY = this.sinking ? 0 : (this.waveY || 0);
+    const wavePitch = this.sinking ? 0 : (this.wavePitch || 0);
+    const waveRoll = this.sinking ? 0 : (this.waveRoll || 0);
     this.group.position.set(
       this.x,
-      this.groundY + (this.altitude || 0) + (this.bounceY || 0) + fallLift,
+      this.groundY + (this.altitude || 0) + (this.bounceY || 0) + waveY + fallLift,
       this.z
     );
     this.group.rotation.y = this.heading;
     if (this.bodyGroup) this.bodyGroup.scale.y = this.crushed ? 0.45 : 1;
     this.applyTurretTransform();
     if (!this.sinking) {
-      if (terrainGraded) {
+      if (terrainGraded || wavePitch || waveRoll) {
         this.group.rotation.order = "YXZ";
-        this.group.rotation.x = pitch;
+        this.group.rotation.x = pitch + wavePitch;
       }
-      this.group.rotation.z = fallAngle + roll;
+      this.group.rotation.z = fallAngle + roll + waveRoll;
     }
+  }
+
+  updateWaterMotion(dt, waveTime, waveMask = null) {
+    if (!this.waveMotion) return 0;
+    const res = this.waveMotion.update(dt, this, waveTime, waveMask);
+    const changed =
+      Math.abs(res.y - this.waveY) > 0.0002 ||
+      Math.abs(res.pitch - this.wavePitch) > 0.0002 ||
+      Math.abs(res.roll - this.waveRoll) > 0.0002;
+    this.waveY = res.y;
+    this.waveSurfaceY = res.surfaceY;
+    this.wavePitch = res.pitch;
+    this.waveRoll = res.roll;
+    this.waveAirborne = res.airborne;
+    if (res.splashIntensity > 0) {
+      this.suspension?.triggerImpact?.(res.splashIntensity * 0.42, 0);
+      if (this.yachtWakeSpec && !this.yachtWake) {
+        this.yachtWake = createYachtWake(this.yachtWakeSpec);
+        this.group.add(this.yachtWake.mesh);
+      }
+      this.yachtWake?.triggerWaveSplash?.(this, res.splashIntensity);
+    }
+    if (changed) this.syncTransform();
+    return res.splashIntensity;
   }
 
   updateYachtWake(dt) {

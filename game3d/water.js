@@ -1,11 +1,96 @@
 import * as THREE from "three";
 import { saturatedShoreBounds, SATURATED_SHORE_DISTANCE } from "./water-shore-bounds.js";
+import { OCEAN_SWELL_GLSL, WAVE_MASK_SIZE, buildWaveMaskData } from "./water-waves.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_COAST_EDGES, landParts } from "../shared/island-map-schema.js";
 
+export const OCEAN_GRID_SNAP = 3.0;
+
+/**
+ * Compact concentric ocean geometry (73x73 = 5,329 vertices, 1 draw call).
+ * Inner ±96m uses uniform 3.0m spacing for crisp 3D wave silhouettes with
+ * zero vertex swimming when snapped to OCEAN_GRID_SNAP around the player;
+ * 4 outer skirt rings reach ±1400m completely flat at OCEAN_SURFACE_Y.
+ */
+export function createOceanWaveGeometry() {
+  const coords = [-1400, -520, -240, -130];
+  for (let v = -96; v <= 96; v += OCEAN_GRID_SNAP) coords.push(v);
+  coords.push(130, 240, 520, 1400);
+
+  const n = coords.length;
+  const positions = new Float32Array(n * n * 3);
+  const normals = new Float32Array(n * n * 3);
+  let p = 0;
+  for (let iy = 0; iy < n; iy++) {
+    const y = coords[iy];
+    for (let ix = 0; ix < n; ix++) {
+      positions[p] = coords[ix];
+      positions[p + 1] = y;
+      positions[p + 2] = 0;
+      normals[p] = 0;
+      normals[p + 1] = 0;
+      normals[p + 2] = 1;
+      p += 3;
+    }
+  }
+
+  const cells = n - 1;
+  const indices = new Uint16Array(cells * cells * 6);
+  let idx = 0;
+  for (let iy = 0; iy < cells; iy++) {
+    const row = iy * n;
+    const nextRow = row + n;
+    for (let ix = 0; ix < cells; ix++) {
+      const a = row + ix;
+      const b = a + 1;
+      const c = nextRow + ix;
+      const d = c + 1;
+      indices[idx++] = a;
+      indices[idx++] = b;
+      indices[idx++] = d;
+      indices[idx++] = a;
+      indices[idx++] = d;
+      indices[idx++] = c;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 const OCEAN_VERT = /* glsl */ `
+  uniform float uTime;
+  uniform bool uMotionPreview;
+  uniform bool uEditorFlatPreview;
+  uniform float uVertexWaves;
+  uniform bool uWaveMaskValid;
+  uniform vec4 uWaveMaskBounds;
+  uniform sampler2D uWaveMask;
+
   varying vec3 vWorldPos;
+  varying float vWaveMask;
+${OCEAN_SWELL_GLSL}
   void main() {
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    float mask = 1.0;
+    if (uWaveMaskValid) {
+      vec2 mUv = (worldPos.xz - uWaveMaskBounds.xy) / max(uWaveMaskBounds.zw - uWaveMaskBounds.xy, vec2(0.001));
+      if (mUv.x >= 0.0 && mUv.x <= 1.0 && mUv.y >= 0.0 && mUv.y <= 1.0) {
+        mask = texture2D(uWaveMask, mUv).r;
+      }
+    }
+    vWaveMask = mask;
+    if (uVertexWaves > 0.5 && !uEditorFlatPreview && !uMotionPreview) {
+      float dLocal = max(abs(position.x), abs(position.y));
+      float gridFade = 1.0 - smoothstep(70.0, 93.0, dLocal);
+      if (gridFade > 0.001 && mask > 0.001) {
+        vec3 swell = sampleOceanSwell(worldPos.xz, uTime);
+        worldPos.y += swell.x * mask * gridFade;
+      }
+    }
     vWorldPos = worldPos.xyz;
     gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
@@ -56,6 +141,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform highp sampler2D uEdges;
 
   varying vec3 vWorldPos;
+  varying float vWaveMask;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
@@ -73,7 +159,7 @@ const OCEAN_FRAG = /* glsl */ `
     float d = hash21(i + vec2(1.0, 1.0));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
-
+${OCEAN_SWELL_GLSL}
   // Exact near-shore distance. Beyond the padded coast bounds every
   // consumer is already fully saturated, so the costly edge loop cannot
   // change the final color, foam, AO, or wetland tint.
@@ -217,7 +303,7 @@ const OCEAN_FRAG = /* glsl */ `
     float dist = length(toCam);
     vec3 viewDir = toCam / max(dist, 0.001);
 
-    // 1. Dual scrolling value-noise wave layers at different angles, scales, and speeds
+    // 1. Dual scrolling value-noise wave layers + synchronized 3-wave directional swells
     // Stretched slightly to form organic coastal swells rather than grid blobs
     mat2 rotA = mat2(0.927, -0.375, 0.375, 0.927);  // +22 deg
     mat2 rotB = mat2(0.857,  0.515, -0.515, 0.857); // -31 deg
@@ -227,11 +313,10 @@ const OCEAN_FRAG = /* glsl */ `
     float nA = vnoise(uvA);
     float nB = vnoise(uvB);
     // Combine by difference + product so crests break up naturally without repeating rows
-    float waveRaw = clamp(0.5 + (nA - nB) * 0.65 + (nA * nB - 0.25) * 0.55, 0.0, 1.0);
+    float noiseWave = clamp(0.5 + (nA - nB) * 0.65 + (nA * nB - 0.25) * 0.55, 0.0, 1.0);
 
     // Fade wave contrast smoothly with distance so far water stays calm with zero aliasing
     float waveContrast = 1.0 - smoothstep(55.0, 210.0, dist);
-    float wave = mix(0.46, waveRaw, waveContrast);
 
     // 2. Depth-based coastal color gradient: shallow turquoise -> mid teal/cerulean -> deep offshore
     float shoreDist = islandShoreDist(p);
@@ -258,19 +343,47 @@ const OCEAN_FRAG = /* glsl */ `
       marshMask = (1.0 - smoothstep(0.64, 1.14, dMarshCheck)) * 0.95;
     }
 
-    // 3. Posterize/step wave field into 4 crisp 2.5D pixel-art color bands
-    float bandTrough = 1.0 - smoothstep(0.31, 0.34, wave);
-    float bandMidLight = smoothstep(0.57, 0.60, wave);
-    float bandCrest = smoothstep(0.75, 0.78, wave);
+    // Directional ocean swells synchronized with 3D vertex displacement and CPU watercraft.
+    // Calm near beaches/piers and in sheltered marshes/backwaters; fuller offshore.
+    float swellCalm = (1.0 - marshMask * 0.90) * (1.0 - backwater * 0.86);
+    float shoreSwell = smoothstep(2.0, 22.0, shoreDist);
+    float swellStrength = min(shoreSwell, vWaveMask) * swellCalm;
+    vec3 swell = sampleOceanSwell(p, uTime) * swellStrength;
+    float swellNorm = clamp(0.5 + swell.x * 1.45, 0.0, 1.0);
+    float waveRaw = mix(noiseWave, clamp(swellNorm * 0.72 + noiseWave * 0.34, 0.0, 1.0), 0.25 + swellStrength * 0.70);
+    float wave = mix(0.46, waveRaw, waveContrast);
 
-    vec3 troughCol = waterBase * (uEnhancedWater > 0.5 ? 0.89 : 0.84);
-    vec3 midLightCol = mix(waterBase, uCrestColor, uEnhancedWater > 0.5 ? 0.34 : 0.30);
-    vec3 crestCol = mix(uCrestColor, skyTint, 0.22 + uTwilight * 0.22);
+    // 3. Posterize/step wave field into 4 crisp 2.5D pixel-art color bands
+    float bandTrough = 1.0 - smoothstep(0.32, 0.36, wave);
+    float bandMidLight = smoothstep(0.56, 0.60, wave);
+    float bandCrest = smoothstep(0.73, 0.77, wave);
+
+    vec3 troughCol = waterBase * (uEnhancedWater > 0.5 ? 0.82 : 0.78);
+    vec3 midLightCol = mix(waterBase, uCrestColor, uEnhancedWater > 0.5 ? 0.42 : 0.36);
+    vec3 crestCol = mix(uCrestColor, skyTint, 0.16 + uTwilight * 0.22);
 
     vec3 col = waterBase;
-    col = mix(col, troughCol, bandTrough * (uEnhancedWater > 0.5 ? 0.56 : 0.72) * waveContrast);
-    col = mix(col, midLightCol, bandMidLight * (uEnhancedWater > 0.5 ? 0.56 : 0.68) * waveContrast);
-    col = mix(col, crestCol, bandCrest * (uEnhancedWater > 0.5 ? 0.52 : 0.78) * waveContrast);
+    col = mix(col, troughCol, bandTrough * (uEnhancedWater > 0.5 ? 0.72 : 0.78) * waveContrast);
+    col = mix(col, midLightCol, bandMidLight * (uEnhancedWater > 0.5 ? 0.64 : 0.72) * waveContrast);
+    col = mix(col, crestCol, bandCrest * (uEnhancedWater > 0.5 ? 0.68 : 0.84) * waveContrast);
+
+    // Bold 3D swell slope lighting + crisp foamy ridge crests so 3D waves read clearly
+    vec3 waveNormal = normalize(vec3(-swell.y * 2.8, 1.0, -swell.z * 2.8));
+    vec3 lightDir = normalize(vec3(uSunDir.x, max(0.35, uSunDir.y), uSunDir.z));
+    float slopeLight = dot(waveNormal, lightDir);
+    float slopeShade = clamp((slopeLight - 0.68) * 2.1, -0.28, 0.26) * waveContrast * swellStrength;
+    // Extra deep shadow tucked into the trough face right behind each steep crest
+    float troughDepth = smoothstep(-0.04, -0.28, swell.x) * swellStrength * waveContrast;
+    col *= (1.0 + slopeShade - troughDepth * 0.16);
+
+    float steepness = length(swell.yz);
+    float ridgeHighlight = smoothstep(0.14, 0.32, swell.x) * smoothstep(0.05, 0.18, steepness) * swellStrength * waveContrast;
+    col = mix(col, mix(uCrestColor, uFoamColor, 0.45), ridgeHighlight * (0.48 - uNightAmount * 0.22));
+
+    float whitecap = smoothstep(0.20, 0.34, swell.x + (nB - 0.5) * 0.13)
+                   * smoothstep(0.08, 0.22, steepness)
+                   * swellStrength * waveContrast;
+    col = mix(col, mix(uFoamColor, vec3(1.0, 0.99, 0.98), 0.30 * (1.0 - uNightAmount)), whitecap * (0.82 - uNightAmount * 0.40));
 
     // 3b. Enhanced dreamy transparent shallows: visible sandy floor, dancing caustics & swimming fish
     if (uEnhancedWater > 0.5) {
@@ -493,6 +606,18 @@ export class WaterSystem {
       uTwilight: { value: 0.0 },
       uNightAmount: { value: 0.0 },
       uEnhancedWater: { value: 1.0 },
+      uVertexWaves: { value: 1.0 },
+      uWaveMaskValid: { value: false },
+      uWaveMaskBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uWaveMask: { value: (() => {
+        const tex = new THREE.DataTexture(new Uint8Array(WAVE_MASK_SIZE * WAVE_MASK_SIZE * 4),
+          WAVE_MASK_SIZE, WAVE_MASK_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        return tex;
+      })() },
       uHalfLen: { value: tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen },
       uBridgeExtent: { value: tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent },
       uHalfWidth: { value: tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth },
@@ -513,6 +638,9 @@ export class WaterSystem {
         MAX_COAST_EDGES, 1, THREE.RGBAFormat, THREE.FloatType) },
     };
 
+    this.oceanMesh = null;
+    this.waveMask = null;
+    this._lastMap = null;
     this.updateTerrain(map);
 
     this.oceanMaterial = new THREE.ShaderMaterial({
@@ -521,6 +649,28 @@ export class WaterSystem {
       uniforms: this.sharedUniforms,
       fog: false,
     });
+  }
+
+  attachOceanMesh(mesh) {
+    this.oceanMesh = mesh || null;
+  }
+
+  setVertexWavesEnabled(enabled) {
+    const next = enabled ? 1.0 : 0.0;
+    this.sharedUniforms.uVertexWaves.value = next;
+    if (next > 0.5 && !this.waveMask && this._lastMap !== null) {
+      this._refreshWaveMask(this._lastMap);
+    }
+  }
+
+  _refreshWaveMask(map) {
+    const u = this.sharedUniforms;
+    const mask = buildWaveMaskData(map, WAVE_MASK_SIZE);
+    this.waveMask = mask;
+    u.uWaveMaskValid.value = mask.valid;
+    u.uWaveMaskBounds.value.set(...mask.bounds);
+    u.uWaveMask.value.image.data.set(mask.rgba);
+    u.uWaveMask.value.needsUpdate = true;
   }
 
   setCoastalHazeMask(enabled) {
@@ -583,6 +733,14 @@ export class WaterSystem {
     // Zero selects the analytical island. No coast at all means open ocean.
     u.uPolyCount.value = tCfg.polygon?.length === 0 ? -1 : count;
     u.uEdges.value.needsUpdate = true;
+
+    this._lastMap = map;
+    if (u.uVertexWaves.value > 0.5) {
+      this._refreshWaveMask(map);
+    } else {
+      this.waveMask = null;
+      u.uWaveMaskValid.value = false;
+    }
   }
 
   setAtmosphere({
@@ -619,17 +777,35 @@ export class WaterSystem {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.oceanMesh = null;
     this.oceanMaterial.dispose();
     this.sharedUniforms.uEdges.value.dispose();
+    this.sharedUniforms.uWaveMask.value.dispose();
   }
 
-  update(dt, camera) {
+  update(dt, camera, focus = null) {
     const elapsed = Math.max(0, Number(dt) || 0);
     this.elapsedTime += elapsed;
     this.sharedUniforms.uTime.value = this.elapsedTime;
 
     if (camera) {
       this.sharedUniforms.uCameraPos.value.copy(camera.position);
+    }
+
+    // Keep the fine 3D wave grid centered around the player/camera snapped to exact
+    // grid cells so vertices never swim and outer flat skirt reaches the horizon.
+    const mesh = this.oceanMesh;
+    const anchor = focus || camera?.position;
+    if (mesh && anchor && mesh.matrixAutoUpdate &&
+        this.sharedUniforms.uVertexWaves.value > 0.5 &&
+        !this.sharedUniforms.uEditorFlatPreview.value &&
+        !this.sharedUniforms.uMotionPreview.value) {
+      const sx = Math.round(anchor.x / OCEAN_GRID_SNAP) * OCEAN_GRID_SNAP;
+      const sz = Math.round(anchor.z / OCEAN_GRID_SNAP) * OCEAN_GRID_SNAP;
+      if (mesh.position.x !== sx || mesh.position.z !== sz) {
+        mesh.position.x = sx;
+        mesh.position.z = sz;
+      }
     }
   }
 }

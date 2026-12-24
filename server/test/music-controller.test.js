@@ -249,3 +249,58 @@ test("entering a home interior fades in the Safehouse Lounge track from silence"
   expect(b.volume).toBe(0.35);
   expect(a.paused).toBe(true);
 });
+
+test("re-entering a water vehicle resumes the beach track from where it left off with a fade-in", async () => {
+  const singleBeachTracks = { ...tracks, beach: [track("Aquatic Kisses")] };
+  const f = setup({ tracks: singleBeachTracks });
+  const { music } = f;
+  music.unlock(0.55, undefined, true);
+  const [a, b] = f.decks;
+  a.calls[0].allow();
+  await Promise.resolve();
+  expect(f.caption.value).toBe("Aquatic Kisses");
+
+  // Simulate playback advancing, then leaving the water vehicle.
+  a.currentTime = 42.5;
+  music.update(0.55, undefined, 0, false);
+  expect(f.caption.value).toBe("day");
+  b.calls[0].allow();
+  await Promise.resolve();
+  f.time(3000);
+  music.update(0.55, undefined, 3000, false);
+  expect(a.paused).toBe(true);
+  expect(a.currentTime).toBe(42.5);
+
+  // Re-entering the water vehicle resumes from 42.5 and fades in from silence.
+  music.update(0.55, undefined, 3000, true);
+  expect(f.caption.value).toBe("Aquatic Kisses");
+  expect(a.currentTime).toBe(42.5);
+  expect(a.volume).toBe(0);
+  a.calls[1].allow();
+  await Promise.resolve();
+  f.time(4500);
+  music.update(0.55, undefined, 4500, true);
+  expect(a.volume).toBeCloseTo(0.175);
+  expect(b.volume).toBeCloseTo(0.175);
+  f.time(6000);
+  music.update(0.55, undefined, 6000, true);
+  expect(a.volume).toBe(0.35);
+  expect(b.paused).toBe(true);
+
+  // Even after the beach deck is reused by another station, returning restores saved playback time.
+  a.currentTime = 87.25;
+  music.update(0.55, undefined, 6000, false);
+  b.calls[1].allow();
+  await Promise.resolve();
+  f.time(9000);
+  music.update(0.55, undefined, 9000, false);
+  music.update(0.55, "biscayne_l_wing", 9000, false);
+  a.calls[2].allow();
+  await Promise.resolve();
+  f.time(12000);
+  music.update(0.55, "biscayne_l_wing", 12000, false);
+  // Deck a now holds Safehouse Lounge; returning to water loads Aquatic Kisses onto deck b.
+  b.currentTime = 0;
+  music.update(0.55, undefined, 12000, true);
+  expect(b.currentTime).toBe(87.25);
+});

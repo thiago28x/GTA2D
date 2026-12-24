@@ -59,7 +59,9 @@ test("authored mission venues use their actual pedestrian doors and a clear appr
   const authored=map.objects.filter(o=>!o.deleted&&o.source==="added");
   const inWorld=deriveDoors(buildingAnchors);
   const inEditor=deriveDoors(authored.map(o=>authoredBuildingAnchor(o)).filter(Boolean));
-  for(const [type,{siteId,presetKey}] of Object.entries(SERVICE_EXTERIOR_LINKS)){
+  for(const [type,{siteId,presetKey,allPlacements}] of Object.entries(SERVICE_EXTERIOR_LINKS)){
+    // Retail links apply to every matching exterior, not a single mission site.
+    if(allPlacements)continue;
     const door=inWorld.find(d=>d.buildingId===siteId&&d.type===type);
     expect(door).toBeDefined();
     expect(inEditor.find(d=>d.doorId===door.doorId)).toEqual(door);

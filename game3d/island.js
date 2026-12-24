@@ -26,7 +26,7 @@ import {
 import { createWorldBox } from "../buildings3d/geometry.js";
 import { createStreetlight } from "../buildings3d/props.js";
 import { createPalmTree, createLeafyTree } from "./foliage.js";
-import { WaterSystem } from "./water.js";
+import { WaterSystem, createOceanWaveGeometry } from "./water.js";
 
 import {
   OCEAN_SURFACE_Y,
@@ -864,12 +864,19 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   };
 
   // =========================================================
-  // 1. STYLIZED 2.5D OCEAN PLANE (includes analytical shallow reef, foam, and bridge/seawall AO)
+  // 1. STYLIZED 2.5D OCEAN (compact 3D wave grid in gameplay, flat 2-tri plane in editor)
   // =========================================================
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), oceanMat);
+  const oceanGeo = editorTerrainChunks ? new THREE.PlaneGeometry(2400, 2400) : createOceanWaveGeometry();
+  const ocean = new THREE.Mesh(oceanGeo, oceanMat);
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.y = OCEAN_SURFACE_Y;
   ocean.receiveShadow = true;
+  if (!editorTerrainChunks) {
+    ocean.frustumCulled = false;
+    water.attachOceanMesh(ocean);
+  } else {
+    water.setVertexWavesEnabled(false);
+  }
   root.add(ocean);
 
   // =========================================================

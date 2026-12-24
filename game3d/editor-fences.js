@@ -9,6 +9,8 @@ import { createEditorProjectionFrame, sameProjectionValues, createEditorPointPro
 const length = ({a, b}) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const $ = id => document.getElementById(id);
 const END_SNAP_PX = 16;
+const surfaceLabel = value => value ? value[0].toUpperCase()+value.slice(1) : "Path";
+const walkLabel = walk => surfaceLabel(walk.surface)+(walk.color ? " · "+walk.color : "");
 const isHedgeKind = k => k === "hedge" || k === "box-hedge" || k === "bushy-hedge";
 const HEDGE_COLORS = [
   ["", "Natural", "#468234"],
@@ -23,7 +25,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
   let active = false, drawing = false, kind = "picket", hedgeColor = "";
   let path = false, surface = "brick", color = "", handle = null;
   let selected, hover, anchor, preview, press, snapPoint;
-  let ground, runs, hits = [];
+  let ground, runs, hits = [], labelHits = [];
   const projectionFrame=createEditorProjectionFrame(),pointCache=createEditorPointProjectionCache();
   let projectionContext=null,drawStamp=null,previewStamp=null;
 
@@ -60,8 +62,8 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
 
   function update(message) {
     const line = preview || selected;
-    const label = drawing ? selected ? "Redraw" : path ? "New path" : "New fence"
-      : selected?.walk?.name || (selected?.key ? "Automatic" : selected?.objectId ? "Placed object" : selected ? "Drawn line" : "Select a fence or path");
+    const label = drawing ? selected ? "Redraw" : path ? "New "+surfaceLabel(surface).toLowerCase()+" path" : "New fence"
+      : selected?.walk ? `${selected.walk.name} · ${walkLabel(selected.walk)}` : (selected?.key ? "Automatic" : selected?.objectId ? "Placed object" : selected ? "Drawn line" : "Select a fence or path");
     const meters = line?.walk ? line.segments.reduce((sum,s) => sum+length(s),0) : line && length(line);
     $("fenceInfo").textContent = label + (line ? " · " + meters.toFixed(1) + " m" : "");
     $("fenceHint").textContent = message || (drawing
@@ -102,7 +104,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
 
   function reset() {
     runs = ground = null;
-    hits = [];
+    hits = []; labelHits = [];
     pointCache.clear();drawStamp=null;
     if (active) select();
   }
@@ -186,7 +188,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     };
     $(group).append(btn);
   }
-  for (const name of WALK_SURFACES) addOption("pathPatterns",name,name[0].toUpperCase()+name.slice(1));
+  for (const name of WALK_SURFACES) addOption("pathPatterns",name,surfaceLabel(name));
   addOption("pathColors","","Natural");
   for (const [name,tint] of Object.entries(WALK_COLORS)) addOption("pathColors",name,name,tint);
   for (const [val,label,tint] of HEDGE_COLORS) addOption("hedgeColors",val,label,tint);
@@ -218,6 +220,12 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
         const [x,y] = project(p);
         if (Math.hypot(e.clientX-x, e.clientY-y) <= 10) return {run: selected, end};
       }
+    }
+    // Labels are drawn on the noninteractive canvas overlay, but their boxes
+    // are also selectable, just like the visible path itself.
+    for (let i=labelHits.length-1;i>=0;i--) {
+      const {run,x,y,w,h}=labelHits[i];
+      if (e.clientX>=x && e.clientX<=x+w && e.clientY>=y && e.clientY<=y+h) return {run};
     }
     let best = 8, run = null;
     for (const hit of hits) {
@@ -350,6 +358,67 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     ctx.stroke();
   }
 
+  // Center each badge on the sampled curve, not the straight line between
+  // its endpoints. If the midpoint is offscreen, use a visible stretch.
+  function labelAnchor(run,width,height) {
+    const segments=run.segments;
+    if (!segments.length) return null;
+    const total=segments.reduce((sum,s)=>sum+length(s),0);
+    let remaining=total/2, mid;
+    for (const s of segments) {
+      const len=length(s);
+      if (remaining<=len) {
+        const t=len ? remaining/len : 0;
+        mid=project([s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t],.041);
+        break;
+      }
+      remaining-=len;
+    }
+    const visible=([x,y])=>x>=0&&x<=width&&y>=0&&y<=height;
+    if (mid && visible(mid)) return mid;
+    let best=null, distance=Infinity;
+    for (const s of segments) {
+      const a=project(s.a,.041),b=project(s.b,.041), p=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      if (!visible(p)) continue;
+      const d=mid ? Math.hypot(p[0]-mid[0],p[1]-mid[1]) : 0;
+      if (d<distance) { best=p; distance=d; }
+    }
+    return best;
+  }
+
+  function drawPathLabels(width,height) {
+    labelHits=[];
+    ctx.font="600 11px system-ui, sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    const candidates=runs.filter(run=>run.walk).sort((a,b)=>(b===selected||b===hover)-(a===selected||a===hover));
+    const intersects=(a,b)=>a.x<b.x+b.w+3&&a.x+a.w+3>b.x&&a.y<b.y+b.h+3&&a.y+a.h+3>b.y;
+    for (const run of candidates) {
+      const anchor=labelAnchor(run,width,height);
+      if (!anchor) continue;
+      const [ax,ay]=anchor,text=walkLabel(run.walk),w=Math.ceil(ctx.measureText(text).width)+12,h=18;
+      // Prefer just above the path, then nearby spots for adjacent paths.
+      const positions=[[0,-13],[0,13],[0,-34],[0,34],[-w*.62,-13],[w*.62,-13]];
+      const boxes=positions.map(([dx,dy])=>({run,text,w,h,
+        x:Math.max(1,Math.min(width-w-1,ax+dx-w/2)),
+        y:Math.max(1,Math.min(height-h-1,ay+dy-h/2))}));
+      const box=boxes.find(a=>!labelHits.some(b=>intersects(a,b)))??boxes[0];
+      labelHits.push(box);
+    }
+    // The selected/hovered labels remain legible even at a crowded overview.
+    labelHits.reverse();
+    for (const {run,text,x,y,w,h} of labelHits) {
+      const highlight=run===selected, hot=run===hover;
+      ctx.fillStyle=highlight?"#ffd15a":hot?"#fff1d0":"#192531e8";
+      ctx.strokeStyle=highlight?"#192531":"#87eaffb0";
+      ctx.lineWidth=1;
+      ctx.fillRect(x,y,w,h);
+      ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+      ctx.fillStyle=highlight||hot?"#192531":"#f5f5f0";
+      ctx.fillText(text,x+w/2,y+h/2);
+    }
+  }
+
   function render() {
     if (!runs) loadRuns();
     camera.updateMatrixWorld();
@@ -397,6 +466,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
       ctx.strokeStyle = "#192531";
       ctx.stroke();
     }
+    drawPathLabels(width,height);
     if (snapPoint) {
       ctx.beginPath();
       ctx.arc(...project(snapPoint),10,0,Math.PI*2);

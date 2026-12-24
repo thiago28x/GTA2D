@@ -3,6 +3,7 @@
 // banReason, money, createdAt, lastLoginAt }. Never contains password hashes.
 
 import { normalizePlayerMesh } from "../../data/player-meshes.js";
+import { compareUsers, normalizeUserSort } from "../../shared/admin-ui-state.js";
 
 const lc = (s) => String(s || "").toLowerCase();
 
@@ -262,7 +263,7 @@ export const memoryAccountMethods = {
     for (const s of this.sessions.values()) if (s.playerId === playerId) s.revoked = true;
   },
 
-  async listUsers({ q = "", limit = 50, offset = 0 } = {}) {
+  async listUsers({ q = "", limit = 50, offset = 0, sort } = {}) {
     const needle = lc(q);
     const all = [];
     for (const id of this.players.keys()) {
@@ -271,7 +272,7 @@ export const memoryAccountMethods = {
       if (needle && !lc(u.username).includes(needle) && !lc(u.email).includes(needle)) continue;
       all.push(u);
     }
-    all.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    all.sort((a, b) => compareUsers(a, b, sort));
     return { users: all.slice(offset, offset + limit), total: all.length };
   },
 
@@ -571,8 +572,14 @@ export const pgAccountMethods = {
     await this.sql`UPDATE auth_sessions SET revoked_at = NOW() WHERE player_id = ${playerId} AND revoked_at IS NULL`;
   },
 
-  async listUsers({ q = "", limit = 50, offset = 0 } = {}) {
+  async listUsers({ q = "", limit = 50, offset = 0, sort } = {}) {
     const like = `%${String(q).toLowerCase().replace(/[%_\\]/g, "")}%`;
+    const orderBy = {
+      "online-desc": "p.last_login_at DESC NULLS LAST,p.id",
+      "online-asc": "p.last_login_at ASC NULLS LAST,p.id",
+      "signup-desc": "p.created_at DESC,p.id",
+      "signup-asc": "p.created_at ASC,p.id",
+    }[normalizeUserSort(sort)];
     const where = `WHERE (c.player_id IS NOT NULL OR EXISTS (
       SELECT 1 FROM auth_identities i WHERE i.player_id=p.id))
       AND (LOWER(p.username) LIKE $1 OR LOWER(${ACCOUNT_EMAIL}) LIKE $1)`;
@@ -580,7 +587,7 @@ export const pgAccountMethods = {
       await tx`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
       const rows = await tx.unsafe(
         `SELECT ${USER_COLS} FROM players p LEFT JOIN auth_credentials c ON c.player_id = p.id
-         ${where} ORDER BY p.created_at DESC,p.id LIMIT $2 OFFSET $3`,
+         ${where} ORDER BY ${orderBy} LIMIT $2 OFFSET $3`,
         [like, limit, offset]
       );
       const cnt = await tx.unsafe(

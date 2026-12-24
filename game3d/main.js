@@ -4381,6 +4381,7 @@ installUiClickSounds(sfxUiClick, {
       el.classList?.contains("weapon-wheel-slot")) && !el.disabled),
 });
 
+let lastWaveSplashSfxAt = 0;
 function playVehicleSound(kind = "bump", intensity = 1.0) {
   if (kind === "explosion") {
     sfxNoise({ dur: 0.65, vol: Math.min(0.32, 0.24 * intensity), freq: 520, freqEnd: 75 });
@@ -4390,6 +4391,12 @@ function playVehicleSound(kind = "bump", intensity = 1.0) {
   if (kind === "splash") {
     sfxNoise({ dur: 0.48, vol: Math.min(0.28, 0.16 + 0.08 * intensity), filterType: "bandpass", freq: 920, freqEnd: 260, q: 0.8 });
     sfxTone({ type: "sine", f0: 150, f1: 48, dur: 0.26, vol: Math.min(0.2, 0.12 * intensity) });
+    return;
+  }
+  if (kind === "waveSplash") {
+    const k = Math.max(0.2, Math.min(1.0, intensity));
+    sfxNoise({ dur: 0.22, vol: 0.045 + 0.065 * k, filterType: "bandpass", freq: 1350, freqEnd: 460, q: 0.9 });
+    sfxTone({ type: "sine", f0: 115 + 30 * k, f1: 46, dur: 0.11, vol: 0.03 + 0.04 * k });
     return;
   }
   sfxTone({
@@ -5890,6 +5897,11 @@ function tick(now) {
     }
   }
 
+  const waveSplash = worldVehicles.updateWaterMotion(dt, island.water.elapsedTime + dt, activeVehicle, island.water.waveMask);
+  if (waveSplash >= 0.32 && now - lastWaveSplashSfxAt > 340) {
+    lastWaveSplashSfxAt = now;
+    playVehicleSound("waveSplash", waveSplash);
+  }
   worldVehicles.updateYachtWakes(dt);
 
   // Record dual rear-tire skidmarks for the driven vehicle
@@ -6379,7 +6391,7 @@ function tick(now) {
   });
   skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
   ambientPlane.update(dt, { isOverview: renderer.mode === "overview" });
-  island.water.update(dt, renderer.camera);
+  island.water.update(dt, renderer.camera, renderer.target);
   // Visible but unfocused window: keep sim/network at full rate, draw at
   // ~10 FPS so a backgrounded game doesn't burn GPU. Hidden tabs already
   // get no rAF at all from the browser.

@@ -118,6 +118,12 @@ export class WorldVehiclesManager {
         v.speed = sv.s;
         v.fallAngle = sv.fa ?? 0;
         v.bounceY = sv.by ?? 0;
+        v.waveY = 0;
+        v.waveSurfaceY = 0;
+        v.wavePitch = 0;
+        v.waveRoll = 0;
+        v.waveAirborne = 0;
+        v.waveMotion?.reset();
         v.ownerEjected = false;
         v.ownerEjectedAt = 0;
         v.riderDead = Boolean(sv.rd);
@@ -324,6 +330,17 @@ export class WorldVehiclesManager {
         v.syncTransform();
       }
     }
+  }
+
+  updateWaterMotion(dt, waveTime, activeVehicle = null, waveMask = null) {
+    let activeSplash = 0;
+    for (const vehicle of this.list) {
+      if (!vehicle.waveMotion) continue;
+      if (!vehicle.group.visible && vehicle !== activeVehicle) continue;
+      const splash = vehicle.updateWaterMotion(dt, waveTime, waveMask);
+      if (vehicle === activeVehicle && splash > activeSplash) activeSplash = splash;
+    }
+    return activeSplash;
   }
 
   updateYachtWakes(dt) {
