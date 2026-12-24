@@ -62,6 +62,7 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
     expect(m.npcs.filter(n=>["stroll","beach"].includes(n.routineId)&&isCivilianCompanionPreset(n.presetId))
       .every(n=>Boolean(n.companionId))).toBe(true);
     expect(director.inspect().residents.length).toBeLessThanOrEqual(6);
+    expect(director.inspect().residents.filter(r=>r.site.startsWith("market:")).length).toBeLessThanOrEqual(1);
     const categories=new Set(habitat.sites.map(s=>s.kind));
     for(const k of kinds)expect(categories.has(k)).toBe(true);
     const stagedShops=habitat.sites.filter(s=>s.retailTheme&&s.pair);
