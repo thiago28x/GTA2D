@@ -148,3 +148,15 @@ Replayed the exact final product after touch/locale changes on restored cloud Ch
 ### Final Studio preview contact critique
 
 A last source comparison showed the gameplay spoon reach fix required an actual fixture work point, but the standalone NPC Studio pose stage had not passed the translated work point. The home worker confirmed actual browser preview misalignment: five matched frames showed max horizontal/vertical spoon-to-pan-sauce error 0.443/0.363 m. `46cbe94` applies the same mount transform to the preview point only; in identical frames the error was 0.078/0.015 m after the correction, zero JS errors. The actual controller/scene/gameplay code is unchanged. Root reran the independent geometry test in `check-home-guest-rigs.mjs` against the real baked preview pan across four bodies, two headings and translated parent: 344 frames, worst 0.0943 m lateral / 0.0485 m vertical. Existing 4,740 general rig frames, 17,304 actual kitchen contact frames, four walking anchors and six silent emotes on 73 outfits also passed. NPC Studio's browser-target viewer bundle built successfully. Camera behavior is unchanged; orbit from the side if the pan is hidden behind the stove. This is a visual preview correction only, not a new gameplay feature or release.
+
+### Final matched cold game-entry sanity check
+
+Compared the unchanged `993a52f8` and final reviewed product (`f8c7bdd`, gameplay previously frozen, last Studio-only change) with fresh browser profiles and cache disabled, 1280×720 local Chromium/SwiftShader, ephemeral loopback memory servers and muted audio. Alternating baseline → integration → integration → baseline per map yielded 12 successful actual game boots, 100%/Welcome to Turbo Vice, with no captured exceptions or failed resource requests. Time to game-ready in seconds (two samples each; central midpoint shown for convenience):
+
+| Map | Baseline samples | Integrated samples | Midpoints |
+|---|---|---|---|
+| Vice Key | 5.698 / 5.082 | 5.834 / 5.055 | 5.390 → 5.445 |
+| Mangrove Bay | 4.331 / 4.435 | 4.524 / 3.965 | 4.383 → 4.245 |
+| Rust Harbor | 5.378 / 5.316 | 5.430 / 5.545 | 5.347 → 5.488 |
+
+The module additions increased observed local request IDs from 603→639 (Vice/Mangrove) and 604→640 (Rust), but no large cold-entry difference appeared in this small local sample. Do not extrapolate these twelve boots to production/network load, device FPS, a statistically significant speedup, or capacity guarantees. The static source graph and existing import map remain unchanged in principle; no production bundle was published.
