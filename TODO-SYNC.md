@@ -36,3 +36,5 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Population editor: shared exact placements + two paint layers, replaces road/beach spawn sites only, bounded decorative wildlife. See `docs/population-editor.md`. No authored map additions or production rollout.
 
 - Beach water music (OpenCode): `assets/music/beach/*` streamed in `game3d/music-controller.js` when navigating on water in a water-capable vehicle; two tracks rotate with crossfade in/out. `50b1d3b`; 8 focused tests pass. Committed on local `dev` only (not pushed; concurrent edits/behind origin).
+
+- Home safehouse music (OpenCode): `assets/music/safehouse/Safehouse-Lounge.m4a` fades in whenever the player enters any home interior view. Fixed a keydown-unlock path that restarted the beach track while driving on water (missing `onWater` argument). `1be0b9db`; 9 focused tests pass. Not pushed; other agents' edits uncommitted.
