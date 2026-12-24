@@ -33,7 +33,7 @@ for(const [typeIndex,type] of types.entries()){
         {getWorldTime:()=>worldTime});
       const approaches=homeFurnitureSites(type).flatMap(s=>s.approach);
       const spawn={...visit.position};
-      let actor=null,done=false,current=null,finish=null;
+      let actor=null,done=false,current=null,finish=null,completion=null;
       const activityCounts={};
       for(let time=0;time<deadline;time+=interval){
         // Adversarial host stands near different furniture, including likely
@@ -48,7 +48,7 @@ for(const [typeIndex,type] of types.entries()){
         if(result?.kind==='arrive'){
           actor={...result.point,companion:true};visit.cast.push(actor);
         }
-        if(result?.kind==='done'){done=true;finish=time;break;}
+        if(result?.kind==='done'){done=true;finish=time;completion=result.doorway?'doorway':result.timedOut?'timeout':'other';break;}
         if(actor && !actor.seat && !homeCanStand(visit,actor)){
           problems.push({...ctx,time,problem:'standing position invalid',x:actor.x,z:actor.z});break;
         }
@@ -58,9 +58,10 @@ for(const [typeIndex,type] of types.entries()){
       }
       if(!done)problems.push({...ctx,problem:'departure did not complete within bounded audit window'});
       if(done && finish<leaveAt)problems.push({...ctx,problem:'early termination before requested departure',finish});
+      if(done && completion!=='doorway')problems.push({...ctx,problem:'did not depart at a real doorway',completion,finish});
       const unique=Object.keys(activityCounts).length;
       if(!unique)problems.push({...ctx,problem:'no observable activity'});
-      runs.push({...ctx,unique,activityCounts,finish});
+      runs.push({...ctx,unique,activityCounts,finish,completion});
     }
   }
 }
@@ -74,6 +75,8 @@ const personaBreakdown=Object.fromEntries(personas.map(personality=>{
 }));
 console.log(JSON.stringify({seed,runs:runs.length,types,phases,violations:problems.length,problems:problems.slice(0,12),
   uniqueActivitiesPerVisit:{min:sorted[0],median:q(sorted,.5),max:sorted.at(-1)},
+  realDoorDepartures:runs.filter(r=>r.completion==='doorway').length,
+  deadlineRemovals:runs.filter(r=>r.completion==='timeout').length,
   maxDepartureDelayMs:Math.max(...runs.map(r=>Math.max(0,(r.finish??deadline)-leaveAt))),
   singleGuestStepMs:{p50:q(timings,.5),p95:q(timings,.95),max:timings.at(-1)},personaBreakdown,
   note:'CPU-only individual simulation steps in a local audit; not live server or GPU FPS.'},null,2));
