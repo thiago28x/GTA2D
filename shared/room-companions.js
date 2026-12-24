@@ -398,7 +398,7 @@ export function createRoomCompanions(room) {
     return null;
   }
   function setActor(visit,s,p,routine) {
-    const actor={id:actorId(s.profile),npcId:s.profile.id,presetId:s.profile.presetId,name:s.profile.name,
+    const actor={id:s.privateGuest?s.npc.id:actorId(s.profile),npcId:s.profile.id,presetId:s.profile.presetId,name:s.profile.name,
       companion:true,routine, ...p};
     const i=visit.cast.findIndex(a=>a.id===actor.id);
     if(i<0)visit.cast.push(actor);
@@ -573,15 +573,15 @@ export function createRoomCompanions(room) {
     } catch { if (sessions.get(player.id)===s && player.interior===visit) return present(player,s,null,"checkout"); }
     finally {visit.busy=false;}
   }
-  function homeInvitationResult(player,requestId,problem=null){
-    try{player.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:"home_invitation",requestId,problem}));}catch{}
+  function homeInvitationResult(player,requestId,problem=null,visitId=null){
+    try{player.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:"home_invitation",requestId,problem,visitId}));}catch{}
     return !problem;
   }
   function inviteHome(player,msg,s,now) {
     if(typeof msg.npcId!=="string" || msg.npcId.length>240 ||
-        typeof msg.requestId!=="string" || msg.requestId.length>64)return false;
-    const finish=problem=>homeInvitationResult(player,msg.requestId,problem);
-    if(now-(player.homeInviteAttemptAt??-Infinity)<600)return finish("busy");
+        typeof msg.requestId!=="string" || !msg.requestId.length || msg.requestId.length>64)return false;
+    const finish=problem=>homeInvitationResult(player,msg.requestId,problem,msg.visitId);
+    if(now-(player.homeInviteAttemptAt??-Infinity)<600)return finish("home_busy");
     player.homeInviteAttemptAt=now;
     const visit=player.interior;
     if(player.isImpersonation || !visit || msg.visitId!==visit.visitId || !isHomeInterior(visit.type) ||
@@ -791,7 +791,7 @@ export function createRoomCompanions(room) {
         const result=stepHomeGuest(s.home,p.interior,s.actor,now);
         if(result?.kind==="done"){
           release(p,s,{reason:"left",cue:null});
-          if(result.problem)homeInvitationResult(p,null,result.problem);
+          if(result.problem)homeInvitationResult(p,null,result.problem,s.home.visitId);
         }else if(result?.kind==="arrive"){
           setActor(p.interior,s,{...result.point,seat:0},"party_follow");
           s.stage="home_guest";present(p,s,result.cue);

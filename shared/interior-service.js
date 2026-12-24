@@ -1,6 +1,8 @@
 import { INTERIOR_TYPES, interiorRoom, interiorColliders } from "./interiors.js";
 import { withHairLook, withOutfitLook } from "./player-look.js";
 import { isValidMesh, normalizePlayerMesh } from "../data/player-meshes.js";
+import {HOME_FRIDGE_ACTION} from "./home-storage.js";
+import {interactHomeFridge} from "./home-storage-service.js";
 import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardrobe.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
@@ -90,6 +92,7 @@ export async function interactInside(store, player, message) {
   if (message.visitId !== visit.visitId) return fail("STALE_VISIT");
   if (visit.propertyAccess === "tour" && message.action !== "talk") return fail("PROPERTY_TOUR_READ_ONLY");
   const {actorId, action, txId} = message;
+  if(action===HOME_FRIDGE_ACTION)return interactHomeFridge(store,player,visit,message);
   if (action === WARDROBE_ACTION) {
     if (!wardrobeAt(visit.type, visit.position)) return fail("TOO_FAR");
     const now = Date.now();

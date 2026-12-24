@@ -1,3 +1,4 @@
+import {memoryFridgeMethods} from "../shared/home-storage.js";
 import { collectingGrantAllowed } from "../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../shared/crime-reward-receipts.js";
@@ -12,6 +13,8 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
   const ledger = new Set(), inventory = new Map(), flags=new Set();
   const store={
     ...memoryVehicleMethods,
+    ...memoryFridgeMethods,
+    inventory:new Map([["solo",inventory]]),
     housingPlaytest:true,
     players:new Map([["solo",{stats:{},playerMesh,get money(){return money;},set money(value){money=value;}}]]),
     ledger:new Map(),
