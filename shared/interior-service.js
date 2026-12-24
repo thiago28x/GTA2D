@@ -10,6 +10,7 @@ import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardr
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
+import { residentialGarageCarCollider } from "./residential-garage-vehicles.js";
 import { stepPlayerOnFoot } from "./player-physics.js";
 import { NET_DEFAULTS } from "./protocol.js";
 
@@ -36,7 +37,7 @@ function isBarVenue(type) {
   return type === "bar" || Object.hasOwn(BAR_LAYOUTS, type);
 }
 
-export function createVisit(type, doorId, { viaGarage = false } = {}) {
+export function createVisit(type, doorId, { viaGarage = false, garageParkedVehicles = [] } = {}) {
   const enteredAt = Date.now();
   const cast = interiorCast(type);
   const room = interiorRoom(type);
@@ -44,7 +45,8 @@ export function createVisit(type, doorId, { viaGarage = false } = {}) {
   return {
     type, doorId, enteredAt, visitId:crypto.randomUUID(), cast,
     position:{...spawn, vx:0, vz:0, animPhase:0},
-    obstacles:[...interiorColliders(type), ...residentColliders(cast)], conversations:new Map(),
+    obstacles:[...interiorColliders(type), ...residentColliders(cast), ...garageParkedVehicles.map(residentialGarageCarCollider)],
+    garageParkedVehicles, conversations:new Map(),
     credit:.2, lastMove:enteredAt, busy:false, hostSeat:null,
   };
 }

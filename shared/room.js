@@ -70,6 +70,7 @@ import {
   deriveDoors,
 } from "./interiors.js";
 import { listProperties } from "./property-catalog.js";
+import { projectResidentialGarageVehicles } from "./residential-garage-vehicles.js";
 import {
   alignVehicleInGarageBay,
   findFreeGarageBay,
@@ -758,6 +759,7 @@ export class GameRoom {
         visitId: player.interior?.visitId,
         cast: player.interior?.cast,
         ...(player.interior?.enteredViaGarage ? { viaGarage: true } : {}),
+        ...(player.interior && isHomeInterior(player.interior.type) ? { garageParkedVehicles: player.interior.garageParkedVehicles??[] } : {}),
         ...(player.interior?.property ? {property:player.interior.property} : {}),
         ...(player.interior?.propertyAccess ? {propertyAccess:player.interior.propertyAccess} : {}),
         doorId: player.interior?.doorId ?? null,
@@ -849,8 +851,13 @@ export class GameRoom {
         return reject("TOO_FAR");
       }
     }
+    const home= isHomeInterior(door.type)?this.homePropsByDoor.get(door.doorId):null;
+    const homeEntry=home?this.mapObjectsById.get(home.placementId):null;
+    const garageMats=interiorRoom(door.type)?.garageMats??[];
+    const garageBays=homeEntry&&garageMats.length?resolveBuildingParkingBays(homeEntry,{map:this.map,property:home}):[];
+    const garageParkedVehicles=projectResidentialGarageVehicles(garageBays,garageMats,this.vehicles.vehicles.values(),tidiedVehicle?.netId);
     player.interior = {
-      ...createVisit(door.type,door.doorId,{viaGarage}),
+      ...createVisit(door.type,door.doorId,{viaGarage,garageParkedVehicles}),
       enteredViaGarage: Boolean(viaGarage),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };

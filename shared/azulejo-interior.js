@@ -1,9 +1,10 @@
 import { spec } from "./estate-azulejo.js";
-import { luxuryGarageParts } from "./luxury-estates.js";
+import { expandResidentialGarage,residentialInteriorBays,RESIDENTIAL_GARAGE_SPACE } from "./residential-garage-space.js";
 import { homePropSpec } from "./home-prop-catalog.js";
 
 export const AZULEJO_PRESET = "mansion_azulejo";
-const [main,tower,garage,porch]=spec.parts;
+const [main,tower,exteriorGarage,porch]=spec.parts;
+const garage=expandResidentialGarage({...exteriorGarage,interiorDoorHeight:2.38},main);
 const edges=({x,z,w,d})=>({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2});
 const a=edges(main), b=edges(tower), g=edges(garage), p=edges(porch);
 const {doorOffsetX,doorWidth,loggia}=spec.entry;
@@ -105,7 +106,7 @@ walls.push(
   line(g.l,g.n,g.r,g.n,{role:"garage",height:garageHeight,window:true}),
   line(g.r,g.n,g.r,g.s,{role:"garage",height:garageHeight,window:true}),
 );
-const garageBays=luxuryGarageParts(spec);
+const garageBays=residentialInteriorBays(garage);
 let start=g.l;
 for(const bay of garageBays){
   const x=garage.x+bay.x,l=x-bay.w/2,r=x+bay.w/2;
@@ -147,13 +148,13 @@ const props=[
   prop("toilet",-6.79,-4.70,{heading:q}),
   prop("vanity",-5.54,-6.06,{w:.91,d:.56}),
   prop("wallSconce",-5.65,-6.35,{color:"#ffdda8"}),
-  ...garageBays.map(({x,w})=>prop("garageMat",garage.x+x,garage.z+.07,{w:w-.53,d:4.48})),
-  prop("workbench",6.39,-5.80,{w:1.55,d:.58}),
+  ...garageBays.map(({x})=>prop("garageMat",garage.x+x,garage.z+RESIDENTIAL_GARAGE_SPACE.matZ,{w:RESIDENTIAL_GARAGE_SPACE.matWidth,d:RESIDENTIAL_GARAGE_SPACE.matDepth})),
+  prop("workbench",6.39,g.n+.37,{w:1.55,d:.58}),
   prop("garageRack",8.58,-5.84,{w:1.18,d:.44}),
-  prop("washerDryer",9.86,-4.45,{heading:-q,w:1.24,d:.62}),
+  prop("washerDryer",g.r-1.0,g.n+.44,{w:1.24,d:.62}),
   prop("utilityLamp",6.42,-6.10),
   prop("utilityLamp",8.80,-6.10),
-  prop("wallSconce",9.95,-3.88,{heading:-q,color:"#ffe0a5"}),
+  prop("wallSconce",g.r-.18,g.n+1.45,{heading:-q,color:"#ffe0a5"}),
 ];
 
 function collider(x,z,halfW,halfD,rotY=0){
@@ -171,7 +172,7 @@ const colliders=[
 
 export const AZULEJO_INTERIOR = Object.freeze({
   label:"Casa del Azulejo",style:"azulejo",
-  width:g.r-b.l, depth:p.s-a.n, centerX:(b.l+g.r)/2, centerZ:(a.n+p.s)/2,
+  width:g.r-b.l, depth:Math.max(p.s,g.s)-a.n, centerX:(b.l+g.r)/2, centerZ:(a.n+Math.max(p.s,g.s))/2,
   wallHeight:H, previewAzimuth:.16, previewElevation:1.02,
   palette:{wall:"#ecdec2",trim:"#f3e4c6",wood:"#815139",accent:cobalt,textile:"#bb805c",
     floorWood:"#ab7754",floorTile:"#dcc8a9",floorCeramic:ivory,ceramicBlue:cobalt,ceramicInk:oldBlue,terracotta:clay},
@@ -181,5 +182,5 @@ export const AZULEJO_INTERIOR = Object.freeze({
   exit:{x:entryX,z:a.s+.18,radius:.91},
   garageBays:garageBays.length,
   garageMats:props.filter(p=>p.type==="garageMat").map(({x,z,w,d})=>({x,z,w,d,heading:0})),
-  garageSpawn:{x:g.l+.49,z:carriageZ,heading:q},
+  garageSpawn:{x:g.l+.55,z:carriageZ,heading:q},
 });

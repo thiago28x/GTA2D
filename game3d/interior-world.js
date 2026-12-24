@@ -20,6 +20,9 @@ import { CashRainFX, isBarInterior } from "./make-it-rain.js";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
 import { installedPaintFinish } from "../shared/respray-paints.js";
+import { installedAfterhoursDecal } from "../shared/afterhours-decals.js";
+import { installedMoonlightWing } from "../shared/moonlight.js";
+import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
@@ -264,8 +267,8 @@ export class InteriorWorld {
         const model = buildCar(pv.carId, {
           forwardAxis: "z",
           color: pv.colorHex,
-          decal: pv.appearanceDecal,
-          wing: pv.appearanceWing,
+          decal: pv.appearanceDecal??installedAfterhoursDecal(pv.upgrades),
+          wing: pv.appearanceWing??installedMoonlightWing(pv.carId,pv.upgrades),
           finish: installedPaintFinish(pv.upgrades),
         });
         batchVehicleBody(model);
@@ -276,7 +279,7 @@ export class InteriorWorld {
         this.vehicles.push({
           netId: pv.netId,
           carId: pv.carId,
-          spec: pv.spec,
+          spec: pv.spec??getVehicleSpec(pv.carId),
           x: pv.x,
           z: pv.z,
           heading: pv.heading ?? 0,

@@ -12,7 +12,7 @@ import { homePropSpec } from "../../shared/home-prop-catalog.js";
 
 const footprint=(p,x,z,margin=0)=>Math.abs(x-p.x)<=p.w/2+margin&&Math.abs(z-p.z)<=p.d/2+margin;
 
-test("the exact arched exterior door and carriage leaves stay linked under an authored transform",()=>{
+test("the exact arched exterior door and interior carriage bay count stay linked under an authored transform",()=>{
   const anchor=authoredBuildingAnchor({id:"azulejo-qa",source:"added",name:"QA",category:"building",
     assetType:"house:"+type,pos:[37,0,22],rotY:1.12,scale:1.21,seed:7643});
   const [main,,garage]=spec.parts;
@@ -31,16 +31,15 @@ test("the exact arched exterior door and carriage leaves stay linked under an au
   expect(walls).toHaveLength(expected.length);
   expect(plan.garageBays).toBe(expected.length);
   for(let i=0;i<expected.length;i++){
-    const {x,w,h}=expected[i], leaf=walls[i];
-    expect((leaf.x1+leaf.x2)/2).toBeCloseTo(garage.x+x);
-    expect(leaf.x2-leaf.x1).toBeCloseTo(w);
+    const {w,h}=expected[i], leaf=walls[i];
+    expect((leaf.x1+leaf.x2)/2).toBeCloseTo(plan.garageMats[i].x);
+    expect(leaf.x2-leaf.x1).toBeGreaterThan(w);
     expect(leaf.doorHeight).toBe(h);
-    expect(leaf.z1).toBeCloseTo(garage.z+garage.d/2);
-    expect(plan.garageMats[i].x).toBeCloseTo(garage.x+x);
+    expect(leaf.z1).toBeGreaterThan(garage.z+garage.d/2);
   }
 });
 
-test("the ground-floor cutaway shares the real footprint and every intended space is connected",()=>{
+test("the ground-floor cutaway preserves the house footprint plus the roomy garage pocket",()=>{
   const {cast,position,obstacles}=createVisit(type,"door:azulejo-qa");
   const garage=createVisit(type,"door:azulejo-qa",{viaGarage:true});
   expect(interiorRoom(type)).toBe(plan);
@@ -54,7 +53,7 @@ test("the ground-floor cutaway shares the real footprint and every intended spac
   while(queue.length){
     const [i,j]=queue.pop(),x=position.x+i*step,z=position.z+j*step;
     const floor=plan.floors.find(f=>footprint(f,x,z));
-    if(!floor || !spec.parts.some(p=>footprint(p,x,z))){outside={x,z};break;}
+    if(!floor || (floor.role!=="garage"&&!spec.parts.some(p=>footprint(p,x,z)))){outside={x,z};break;}
     rooms.add(floor.room);
     exit ||= Math.hypot(x-plan.exit.x,z-plan.exit.z)<plan.exit.radius;
     wardrobe ||= Boolean(wardrobeAt(type,{x,z}));

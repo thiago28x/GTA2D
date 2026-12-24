@@ -90,7 +90,6 @@ import {
   alignVehicleInGarageBay,
   doesVehicleCrossGarageBay,
   findFreeGarageBay,
-  isPointInParkingBay,
   resolveBuildingParkingBays,
   resolveDestinationParkingSpot,
 } from "../shared/building-parking.js";
@@ -102,7 +101,7 @@ import { PickupWorld } from "./pickup-world.js";
 import { derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
-import { vehicleObstacle } from "../shared/player-physics.js";
+import { projectResidentialGarageVehicles,residentialGarageCarCollider } from "../shared/residential-garage-vehicles.js";
 import {
   INTERIOR_ENTER_RADIUS,
   INTERIOR_TYPES,
@@ -1040,40 +1039,7 @@ function getGarageParkedVehicles(property, priorityNetId = null) {
   const entry = mapObjectById.get(property.placementId);
   if (!entry) return [];
   const bays = resolveBuildingParkingBays(entry, { map: regionMap, property });
-  const room = interiorRoom(property.modelId);
-  const mats = room?.garageMats ?? [];
-  if (!bays.length || !mats.length) return [];
-  const usedNetIds = new Set();
-  const parked = [];
-  for (let i = 0; i < bays.length && i < mats.length; i++) {
-    const bay = bays[i];
-    const mat = mats[i];
-    const h = bay.heading ?? 0;
-    let match = null;
-    for (const v of worldVehicles.list) {
-      if (!v || usedNetIds.has(v.netId) || v.sinking || v.netState === VEHICLE_STATE.WRECKED) continue;
-      if (v.driverNetId && v.netId !== priorityNetId) continue;
-      if (isPointInParkingBay(bay, v.x, v.z, 0.35, 0.45)) {
-        if (!match || v.netId === priorityNetId) match = v;
-      }
-    }
-    if (!match) continue;
-    usedNetIds.add(match.netId);
-    const noseIn = Math.cos((match.heading || 0) - h) < 0;
-    parked.push({
-      netId: match.netId,
-      carId: match.carId,
-      colorHex: match.colorHex,
-      upgrades: match.upgrades,
-      appearanceDecal: match.appearanceDecal,
-      appearanceWing: match.appearanceWing,
-      spec: match.spec,
-      x: mat.x,
-      z: mat.z,
-      heading: (mat.heading ?? 0) + (noseIn ? Math.PI : 0),
-    });
-  }
-  return parked;
+  return projectResidentialGarageVehicles(bays,interiorRoom(property.modelId)?.garageMats,worldVehicles.list,priorityNetId);
 }
 
 function tryAutoEnterOwnedGarage() {
@@ -1197,9 +1163,9 @@ function enterInteriorLocal(msg) {
       snapWorldVehiclePose(worldVehicles.get(msg.tidiedVehicle.netId), msg.tidiedVehicle);
     }
     const property = door ? regionProperties.find(p => p.doorId === door.doorId) : null;
-    const parkedVehicles = property && isHomeInterior(msg.interiorType)
+    const parkedVehicles = msg.garageParkedVehicles ?? (property && isHomeInterior(msg.interiorType)
       ? getGarageParkedVehicles(property, msg.tidiedVehicle?.netId ?? pendingGarageEnterVehicleId)
-      : [];
+      : []);
     pendingGarageEnterVehicleId = null;
     interiorWorld.show(msg.interiorType, msg.cast, {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
@@ -1212,7 +1178,7 @@ function enterInteriorLocal(msg) {
     visit.obstacles = [
       ...interiorColliders(visit.type),
       ...residentColliders(visit.cast),
-      ...interiorWorld.vehicles.map(v => vehicleObstacle(v)),
+      ...interiorWorld.vehicles.map(residentialGarageCarCollider),
     ];
     player.interiorMode = true;
     player.setHolstered(true);
