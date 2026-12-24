@@ -4,7 +4,7 @@ export function beachCrabMotion(item, now) {
   const path = item.path;
   if (!path || path.length < 2) return { x: item.x, z: item.z, heading: item.heading, gait: 0, phase: 0 };
   const length = path.at(-1).d;
-  const speed = item.speed ?? .85;
+  const speed = (item.speed ?? .85) * 2.65;
   const travel = length / speed;
   const idle = item.idle ?? 1.4;
   const cycle = 2 * (travel + idle);
@@ -27,6 +27,6 @@ export function beachCrabMotion(item, now) {
     z: a.z + (b.z - a.z) * alpha,
     // Local X axis follows the shore, including while backtracking.
     heading: Math.atan2(a.z - b.z, b.x - a.x),
-    gait, phase: (movingTime * 9 + item.phase) * Math.PI * 2,
+    gait, phase: (movingTime * 13 + item.phase) * Math.PI * 2,
   };
 }

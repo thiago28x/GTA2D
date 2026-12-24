@@ -2,6 +2,7 @@ import { COLLECTING_ITEMS } from "./collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
 import { worldFindMotion } from "./world-find-motion.js";
 import { FLAMINGO_FIND_LIMIT } from "./flamingo-yards.js";
+import { createHoneyFinds } from "./honey-finds.js";
 
 export const BEACH_ROTATION_MS = 60_000;
 export const BEACH_REFILL_RETRY_MS = 3_000;
@@ -21,7 +22,7 @@ function idsFor(habitat) {
   return ids;
 }
 export const WILDLIFE_FIND_LIMITS = Object.freeze({ wetland: 16, grove: 20 });
-export const GROUND_FIND_LIMITS=Object.freeze({shore:18,garage:10,treasure:12,groveFind:4});
+export const GROUND_FIND_LIMITS=Object.freeze({shore:18,garage:10,treasure:12});
 
 // Choose a few points on every usable beach before filling longer shores.
 export function beachFindSlots(routes) {
@@ -70,7 +71,8 @@ export function createWorldCollectibles(routes, habitats, random = Math.random) 
   const ground=Object.entries(GROUND_FIND_LIMITS).map(([habitat,limit])=>
     createRotatingFinds(habitat==="shore"?shorelineSlots:habitats[habitat]??[],habitat,limit,random));
   const lawns=createRotatingFinds(habitats.lawn??[],"lawn",FLAMINGO_FIND_LIMIT,random);
-  const registries = [beach,...wildlife,...ground,lawns];
+  const honey = createHoneyFinds(habitats.honey ?? [], BEACH_PROTECTION_RADIUS);
+  const registries = [beach,...wildlife,...ground,lawns,honey];
   return {
     advance(now,players=[]) {
       if(!registries.some(registry=>registry.due(now)))return false;

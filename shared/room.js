@@ -42,6 +42,7 @@ import { handlePickupClaim } from "./room-pickups.js";
 import { createWorldCollectibles } from "./beach-collectibles.js";
 import { wildlifeFindHabitats } from "./wildlife-find-habitats.js";
 import { groundFindHabitats } from "./ground-find-habitats.js";
+import { honeyFindSources } from "./honey-finds.js";
 import { flamingoYardHabitats } from "./flamingo-yards.js";
 import { bagStackSize } from "./collecting-bag.js";
 import {
@@ -184,7 +185,8 @@ export class GameRoom {
     const lawn=flamingoYardHabitats(this.map,this.colliders,this.buildingAnchors);
     this.flamingoYardCount=lawn.length;
     this.beachFinds = createWorldCollectibles(this.police.people.beachFindRoutes ?? [], {
-      ...wildlifeHabitats,...groundFindHabitats(this.map,this.colliders,this.buildingAnchors,wildlifeHabitats),lawn,
+      ...wildlifeHabitats,...groundFindHabitats(this.map,this.colliders,this.buildingAnchors),lawn,
+      honey: honeyFindSources(this.map,this.colliders),
     });
     this.companions = createRoomCompanions(this);
     if (this.missions && this.docksidePlaytest?.workshop) {

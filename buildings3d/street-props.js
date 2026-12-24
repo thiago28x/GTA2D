@@ -5,6 +5,7 @@ import { createWorldBox } from "./geometry.js";
 import { createManateeMailbox } from "./manatee-mailbox.js";
 import { ROAD_CLOSURE_MESHES } from "./road-closure-props.js";
 import { POOL_PROP_MESHES } from "./pool-props.js";
+import { BEEHIVE_PROP_MESH } from "./beehive-prop.js";
 import { FISHING_CAMP_MESHES } from "./fishing-camp-props.js";
 import { createFenderBenderBillboard } from "./fender-bender-billboard.js";
 import {
@@ -1419,6 +1420,7 @@ export const STREET_PROP_ROSTER = [
       { id: "inflatableFlamingo", label: "Inflatable flamingo", make: createInflatableFlamingo },
       { id: "bbqGrill", label: "BBQ grill", make: createBbqGrill },
       { id: "hammock", label: "Hammock", make: createHammock },
+      BEEHIVE_PROP_MESH,
       { id: "propaneTank", label: "Propane tank", make: createPropaneTank },
       { id: "dockBuoyRope", label: "Dock buoy + rope coil", make: createDockBuoyRope },
       { id: "canalGolfCart", label: "Half-submerged Golf Cart", surface: "water", make: createCanalGolfCart },

@@ -7,6 +7,7 @@ import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
 import { beachShowerColliders } from "../shared/beach-shower.js";
 import { roadClosureCollider } from "../shared/road-closure-props.js";
 import { poolPropCollider } from "../shared/pool-props.js";
+import { beehivePropCollider } from "../shared/beehive-prop.js";
 import { fishingCampCollider } from "../shared/fishing-camp-props.js";
 import { fenderBenderColliders } from "../shared/fender-bender-billboard.js";
 import { lotRecipe } from "../buildings3d/building-options.js";
@@ -755,7 +756,7 @@ export function populateIslandWorld(
         if (mailbox) colliders.push(mailbox);
         colliders.push(...beachShowerColliders(entry));
         colliders.push(...fenderBenderColliders(entry));
-        const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry);
+        const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry) ?? beehivePropCollider(entry);
         if (propObstacle) colliders.push(propObstacle);
         if (entry.assetType?.startsWith("house:")) {
           colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)));

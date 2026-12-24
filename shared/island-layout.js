@@ -26,6 +26,7 @@ import { manateeMailboxCollider } from "./manatee-mailbox.js";
 import { beachShowerColliders } from "./beach-shower.js";
 import { roadClosureCollider } from "./road-closure-props.js";
 import { poolPropCollider } from "./pool-props.js";
+import { beehivePropCollider } from "./beehive-prop.js";
 import { fishingCampCollider } from "./fishing-camp-props.js";
 import { fenderBenderColliders } from "./fender-bender-billboard.js";
 
@@ -426,7 +427,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     if (mailbox) colliders.push(mailbox);
     colliders.push(...beachShowerColliders(entry));
     colliders.push(...fenderBenderColliders(entry));
-    const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry);
+    const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry) ?? beehivePropCollider(entry);
     if (propObstacle) colliders.push(propObstacle);
     if (entry.assetType?.startsWith("house:")) {
       const x = Number(entry.pos?.[0]) || 0;

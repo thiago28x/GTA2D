@@ -104,8 +104,12 @@ export function createBeachCollectiblesView(scene, ground) {
     mesh.rotation.y = pose.heading;
   }
 
-  function remove(id) {
+  function remove(id, discardSource = false) {
     const entry = entries.get(id);
+    if (!discardSource && entry?.item.sourceKind) {
+      entry.item.available = false;
+      return;
+    }
     entry?.mesh.removeFromParent();
     entries.delete(id);
   }
@@ -113,14 +117,18 @@ export function createBeachCollectiblesView(scene, ground) {
   function sync(items = [], time) {
     syncClock(time);
     const ids = new Set(items.map(item => item.id));
-    for (const id of entries.keys()) if (!ids.has(id)) remove(id);
+    for (const id of entries.keys()) if (!ids.has(id)) remove(id, true);
     for (const item of items) {
-      if (entries.has(item.id)) continue;
+      const existing = entries.get(item.id);
+      if (existing) {
+        existing.item.available = item.available;
+        continue;
+      }
       const model=COLLECTING_ITEMS[item.itemId]?.model;
       const primitives={part,shell,box,dark,palette};
       const rig=model==="crab"?makeCrab(item.itemId):
         model==="frog"?makeFrog(primitives,item.itemId):
-        model==="lizard"?makeLizard(primitives,item.itemId):groundModels.create(item.itemId);
+        model==="lizard"?makeLizard(primitives,item.itemId):groundModels.create(item.itemId, item);
       if(!rig)continue;
       const entry = { item, ...rig };
       entry.mesh.visible = false;
@@ -134,7 +142,7 @@ export function createBeachCollectiblesView(scene, ground) {
     if (!group.visible) return null;
     const time = roomTime();
     for (const { item } of entries.values()) {
-      if ((player.x - item.x)**2 + (player.z - item.z)**2 > (COLLECTING_PICKUP_RADIUS + 2.4)**2) continue;
+      if (item.available === false || (player.x - item.x)**2 + (player.z - item.z)**2 > (COLLECTING_PICKUP_RADIUS + 2.4)**2) continue;
       const pose = worldFindMotion(item, time);
       const d = Math.hypot(player.x - pose.x, player.z - pose.z);
       if (d <= distance) { closest = { ...item, x: pose.x, z: pose.z }; distance = d; }
@@ -156,10 +164,11 @@ export function createBeachCollectiblesView(scene, ground) {
       const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
       mesh.visible = distance <= DRAW_RADIUS;
       if (!mesh.visible) continue;
-      if (entry.animate) entry.animate(pose,time,ground,distance); else animateCrab(entry, pose, time);
+      if (entry.animate) entry.animate(pose,time,ground,distance,item.available !== false); else animateCrab(entry, pose, time);
       // At the last metre of the draw radius taper the silhouette instead
       // of snapping a full-sized crab onto the sand.
-      mesh.scale.setScalar(THREE.MathUtils.smoothstep(DRAW_RADIUS - distance, 0, 1));
+      const modelScale = item.sourceKind === "treeHive" ? item.scale : 1;
+      mesh.scale.setScalar(modelScale * THREE.MathUtils.smoothstep(DRAW_RADIUS - distance, 0, 1));
     }
   }
 

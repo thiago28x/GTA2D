@@ -6,11 +6,10 @@ const staticPath=(x,z)=>[{x,z,d:0}];
 const garageTag=/auto.?sales|auto.?dealership|auto.?reclamation|almost.?new.?auto|enclosed.?garage|public.?garage|afterhours.?custom|pay.?n.?spray|repair|mechanic|body.?shop|outboard|salvage|rh.?chop|rh.?surplus/;
 const marketTag=/flea.?market|antique|thrift|vintage|pawn|record.?shop|second.?hand|dumpster|trash|litter.?bin/;
 
-export function groundFindHabitats(map,colliders=[],anchors=[],wildlife={}) {
+export function groundFindHabitats(map,colliders=[],anchors=[]) {
   const terrain=map?.terrain;
-  if(!terrain?.polygon?.length)return {garage:[],treasure:[],groveFind:[]};
+  if(!terrain?.polygon?.length)return {garage:[],treasure:[]};
   const clear=clearanceTest(map,colliders,{allowPavement:true});
-  const naturalClear=clearanceTest(map,colliders);
   const objects=(map.objects??[]).filter(o=>!o.deleted&&o.pos?.length>=3);
   const objectById=new Map(objects.map(o=>[o.id,o]));
   const props=objects.filter(o=>o.category==="prop"||o.category==="car"||o.category==="fence");
@@ -19,7 +18,7 @@ export function groundFindHabitats(map,colliders=[],anchors=[],wildlife={}) {
     const r=(o.category==="car"?2.6:.8)*(o.scale??1);
     return (o.pos[0]-x)**2+(o.pos[2]-z)**2<r*r;
   });
-  const slots={garage:[],treasure:[],groveFind:[]};
+  const slots={garage:[],treasure:[]};
   const tag=(o,a={})=>[o?.name,o?.assetType,a.assetType,a.signText,a.presetKey].filter(Boolean).join(" ").toLowerCase();
   function addAround(habitat,x,z,r,angle=0) {
     const paths=[];
@@ -57,18 +56,6 @@ export function groundFindHabitats(map,colliders=[],anchors=[],wildlife={}) {
       if(isPointInPolygon2D(x,z,ring)&&onCustomLand(x,z,1.25,terrain)&&empty(x,z)&&paths.length<12)paths.push(staticPath(x,z));
     }
     if(paths.length)slots.treasure.unshift(paths);
-  }
-  // A dropped honeycomb chunk belongs around trees, outside the actual
-  // lizard walking lane; no invented beehive or vendor in a road.
-  for(const candidates of wildlife.grove??[]){
-    const paths=[];
-    for(const lane of candidates){
-      const a=lane[0], b=lane.at(-1);
-      const length=Math.hypot(b.x-a.x,b.z-a.z)||1;
-      const x=a.x+(b.z-a.z)/length,z=a.z-(b.x-a.x)/length;
-      if(naturalClear(x,z))paths.push(staticPath(x,z));
-    }
-    if(paths.length)slots.groveFind.push(paths);
   }
   return slots;
 }

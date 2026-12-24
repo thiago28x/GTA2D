@@ -11,8 +11,8 @@ export function worldFindMotion(item, now) {
   const length = path.at(-1).d;
   const frog = model === "frog";
   const steps = frog ? Math.max(1, Math.ceil(length/.65)) : 2;
-  const move = frog ? .46 : length/(item.speed??.85)/steps;
-  const pause = frog ? .38 : .28;
+  const move = frog ? .46 : length/((item.speed??.85)*2.8)/steps;
+  const pause = frog ? .38 : .19;
   const unit = move+pause, travel = steps*unit;
   const half = travel+(item.idle??1.4), cycle = 2*half;
   const t = (((now/1000+item.phase)%cycle)+cycle)%cycle;
@@ -31,7 +31,7 @@ export function worldFindMotion(item, now) {
     x:a.x+(b.x-a.x)*alpha,z:a.z+(b.z-a.z)*alpha,
     heading:Math.atan2(direction*(b.x-a.x),direction*(b.z-a.z)),
     gait:active?Math.min(1,u*8,(1-u)*8):0,
-    phase:local*9*Math.PI*2,
+    phase:local*(frog?9:14)*Math.PI*2,
     hop:frog&&active?Math.sin(Math.PI*u):0,
     crouch:frog&&!active&&stepTime>move?Math.sin(Math.PI*Math.min(1,(stepTime-move)/pause))*.75:0,
   };

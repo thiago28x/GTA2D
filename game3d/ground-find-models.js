@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
+import { createPickupGlints } from "./pickup-glint.js";
 
 export function createGroundFindModels({part,shell,box,dark,palette}) {
   const cylinder=new THREE.CylinderGeometry(1,1,1,12);
@@ -13,17 +14,33 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
     honey:new THREE.MeshLambertMaterial({color:"#e6a231"}),
     ink:new THREE.MeshLambertMaterial({color:"#396b77"}),
     coral:new THREE.MeshLambertMaterial({color:"#e6ae72"}),
-    sparkle:new THREE.MeshBasicMaterial({color:"#fff1b0",transparent:true,opacity:.7,depthWrite:false}),
+    hiveFiber:new THREE.MeshLambertMaterial({color:"#b69a68"}),
+    hiveBand:new THREE.MeshLambertMaterial({color:"#997944"}),
   };
   const c=materials;
-  function create(id){
+  const glints = createPickupGlints();
+  function create(id, source){
     const item=COLLECTING_ITEMS[id], model=item.model;
     const mesh=new THREE.Group();
     const {main,legs:shade,accent,belly}=palette(id);
     const add=(geo,material,pos,scale)=>part(mesh,geo,material,pos,scale);
     const disc=(mat,y,r,h)=>add(cylinder,mat,[0,y,0],[r,h,r]);
     const bar=(mat,x,y,z,sx,sy,sz)=>add(box,mat,[x,y,z],[sx,sy,sz]);
-    if(model==="sparkPlug"){
+    if (source?.sourceKind === "treeHive") {
+      mesh.name = "Hanging wild beehive";
+      // The dark opening and stacked papery bands read even at game scale.
+      add(shell,c.hiveFiber,[0,.31,0],[.255,.31,.22]);
+      for (const [y,r] of [[.11,.19],[.20,.241],[.30,.26],[.40,.247],[.50,.205]]) {
+        add(cylinder,c.hiveBand,[0,y,0],[r,.048,r*.87]);
+        add(cylinder,c.hiveFiber,[0,y+.033,0],[r*.985,.026,r*.85]);
+      }
+      bar(c.hiveBand,0,.665,0,.075,.27,.073).rotation.z=.10;
+      add(shell,dark,[0,.174,.197],[.058,.045,.032]);
+    } else if (source?.sourceKind === "apiary") {
+      // A placed box already has its full permanent model in the world.
+      // The harvest view supplies only its ready glint.
+      mesh.name = "Beehive harvest";
+    } else if(model==="sparkPlug"){
       const rod=(geo,mat,x,r,len)=>{const p=add(geo,mat,[x,.075,0],[r,len,r]);p.rotation.z=Math.PI/2;return p;};
       rod(cylinder,c.ceramic,-.07,.061,.24);
       for(let i=0;i<4;i++)rod(cylinder,c.ceramic,-.15+i*.045,.079,.022);
@@ -64,13 +81,6 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
       add(shell,shade,[0,.05,.04],[.13,.028,.09]);
       add(shell,main,[0,.108,.04],[.068,.068,.068]);
       add(shell,c.edge,[-.028,.157,.045],[.019,.014,.019]);
-    }else if(model==="honeycomb"){
-      add(hex,c.bronze,[0,.037,0],[.205,.07,.16]);
-      for(let i=0;i<7;i++){
-        const a=(i-1)*Math.PI/3, x=i?Math.cos(a)*.102:0,z=i?Math.sin(a)*.102:0;
-        add(hex,c.honey,[x,.083,z],[.058,.04,.058]);
-        add(hex,c.bronze,[x,.107,z],[.035,.01,.035]);
-      }
     }else if(model==="postcard"){
       bar(c.ceramic,0,.012,0,.40,.023,.27);
       bar(c.ink,-.065,.027,0,.235,.009,.208);
@@ -111,26 +121,20 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
       for(let i=0;i<4;i++)bar(accent,-.11+i*.073,.113,.08,.033,.015,.25);
       bar(main,0,.115,-.10,.23,.042,.12);bar(c.ceramic,.11,.141,-.09,.07,.011,.06);
     }else return null;
-    // A short pin-sized glint, never a beam/marker. Only uncommon/rare loot.
-    let sparkle=null;
-    if(item.rarity==="rare"||item.rarity==="uncommon"){
-      sparkle=new THREE.Group();sparkle.position.set(.05,model==="flamingo"?.42:.18,.04);
-      part(sparkle,box,c.sparkle,[0,0,0],[.008,.095,.008]);
-      part(sparkle,box,c.sparkle,[0,0,0],[.073,.008,.008]);
-      mesh.add(sparkle);sparkle.visible=false;
-    }
-    // The base of irregular shell/glass geometry, not its origin, touches
-    // terrain. Calculate once at construction, including rotated pieces.
-    const groundOffset=.008-new THREE.Box3().setFromObject(mesh,true).min.y;
+    // Compute terrain alignment before adding the cosmetic glint.
+    const bounds = source?.sourceKind ? null : new THREE.Box3().setFromObject(mesh,true);
+    const groundOffset = bounds ? .008 - bounds.min.y : 0;
+    const sparkle = glints.attach(mesh, bounds ? bounds.max.y+.06 : source.sourceKind==="treeHive" ? .28 : .13);
+    if (source?.sourceKind === "treeHive") sparkle.position.z = .24;
     let placed=false;
-    return {mesh,animate(pose,time,ground,distance){
-      if(!placed){mesh.position.set(pose.x,ground(pose.x,pose.z)+groundOffset,pose.z);mesh.rotation.y=pose.heading;placed=true;}
-      if(sparkle){
-        const t=(time+pose.x*111+pose.z*73+6000000)%4800;
-        sparkle.visible=distance<6 && t>=0 && t<240;
-        if(sparkle.visible){sparkle.rotation.y=time*.009;sparkle.scale.setScalar(Math.sin(t/240*Math.PI));}
+    return {mesh,animate(pose,time,ground,distance,available){
+      if (!placed) {
+        mesh.position.set(pose.x, source?.y ?? (ground(pose.x,pose.z)+groundOffset), pose.z);
+        mesh.rotation.y=pose.heading;
+        placed=true;
       }
+      glints.update(sparkle,pose.x,pose.z,time,distance,available);
     }};
   }
-  return {create,dispose(){cylinder.dispose();hex.dispose();shard.dispose();for(const m of Object.values(materials))m.dispose();}};
+  return {create,dispose(){cylinder.dispose();hex.dispose();shard.dispose();glints.dispose();for(const m of Object.values(materials))m.dispose();}};
 }

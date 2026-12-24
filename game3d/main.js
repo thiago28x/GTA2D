@@ -5646,7 +5646,7 @@ function tick(now) {
   });
 
   updateSfx(dt, activeInput);
-  fruitTreeEffects.update(dt, !interiorState && world.group.visible);
+  fruitTreeEffects.update(dt, !interiorState && world.group.visible, player);
   beachCollectibles.update(player, !interiorState && world.group.visible);
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();

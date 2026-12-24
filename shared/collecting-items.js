@@ -50,7 +50,7 @@ export const COLLECTING_ITEMS = Object.freeze({
     color: "#ff8438", rarity: "uncommon", spawn: spawn(["grove", "islet"], 2),
   }),
   honeycomb: find(labels("Honeycomb chunk", "Pedaço de favo de mel", "Trozo de panal", "Pezzo di favo"), "pantry", "🍯", {
-    model: "honeycomb", worldSpawn: "groveFind", color: "#d89523", buyFrom: list("honeyStand"), sellTo: list("honeyStand"), favorites: list("foodie"),
+    model: "honeycomb", worldSpawn: "hive", color: "#d89523", buyFrom: list("honeyStand"), sellTo: list("honeyStand"), favorites: list("foodie"),
     uses: list("eat", "gift", "sell"), spawn: spawn(["grove"], 3),
   }),
   "conch-blue": conch(labels("Blue Conch", "Concha azul", "Caracola azul", "Conchiglia blu"), "#60a5fa", "blue"),

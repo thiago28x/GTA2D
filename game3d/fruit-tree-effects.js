@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
 import { TREE_CROP_SIZE } from "../shared/fruit-tree-config.js";
+import { createPickupGlints } from "./pickup-glint.js";
 
 const MAX_DROPS = 90;
 const MAX_LEAVES = 60;
@@ -32,6 +33,7 @@ export function createFruitTreeEffects(scene, trees, {
   scene.add(group);
 
   const drops = [];
+  const pickupGlints = createPickupGlints();
   const leaves = [];
   const rows = new Map();
   const shakes = new Map();
@@ -147,7 +149,8 @@ export function createFruitTreeEffects(scene, trees, {
     }
     group.add(mesh);
     const at = now();
-    drops.push({ ...drop, mesh, velocity: velocity ?? new THREE.Vector3(), age: 0, bounces: 0,
+    const glint = pickupGlints.attach(mesh, DROP_RADIUS+.055);
+    drops.push({ ...drop, mesh, glint, velocity: velocity ?? new THREE.Vector3(), age: 0, bounces: 0,
       landed: !velocity, squash: 0, readyAt: at + drop.readyInMs, expiresAt: at + drop.ttlMs,
       startX: mesh.position.x, startZ: mesh.position.z });
   }
@@ -249,12 +252,13 @@ export function createFruitTreeEffects(scene, trees, {
     }
   }
 
-  function animateDrops(dt) {
+  function animateDrops(dt, player) {
+    const at = now();
     for (let i = drops.length - 1; i >= 0; i--) {
       const drop = drops[i];
       const { mesh, velocity } = drop;
       drop.age += dt;
-      if (drop.id ? now() >= drop.expiresAt : drop.age > dropLifetime) {
+      if (drop.id ? at >= drop.expiresAt : drop.age > dropLifetime) {
         mesh.removeFromParent();
         drops.splice(i, 1);
         continue;
@@ -288,6 +292,10 @@ export function createFruitTreeEffects(scene, trees, {
         const squash = Math.sin(drop.squash / IMPACT_DURATION * Math.PI) * 0.3;
         mesh.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
       }
+      if (drop.glint) {
+        const show = player && drop.landed && at >= drop.readyAt;
+        pickupGlints.update(drop.glint,drop.x,drop.z,at,show ? Math.hypot(player.x-drop.x,player.z-drop.z) : Infinity);
+      }
     }
   }
 
@@ -307,7 +315,7 @@ export function createFruitTreeEffects(scene, trees, {
     }
   }
 
-  function update(delta, visible = true) {
+  function update(delta, visible = true, player = null) {
     if (disposed) return;
     group.visible = visible;
     if (!visible) {
@@ -320,7 +328,7 @@ export function createFruitTreeEffects(scene, trees, {
     if (!shakes.size && !drops.length && !leaves.length) return;
     const dt = Math.max(0, Math.min(0.05, delta));
     animateShakes(dt);
-    animateDrops(dt);
+    animateDrops(dt, player);
     animateLeaves(dt);
   }
 
@@ -334,6 +342,7 @@ export function createFruitTreeEffects(scene, trees, {
       material.dispose();
     }
     dropShape.dispose();
+    pickupGlints.dispose();
     leafShape.dispose();
     leafMaterial.dispose();
     rows.clear();

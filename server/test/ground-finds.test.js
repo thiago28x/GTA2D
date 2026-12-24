@@ -16,9 +16,8 @@ const map={
 };
 const colliders=[{x:25,z:5,halfW:3,halfD:3}];
 const anchors=[{id:"garage",assetType:"house:autoDealership",category:"commercial",x:25,z:5,radiusX:3,radiusZ:3,rotY:0}];
-const wildlife={grove:[[[{x:-12,z:-14,d:0},{x:-11.4,z:-14,d:.6}]]]};
 function registry(){
- const habitats=groundFindHabitats(map,colliders,anchors,wildlife);
+ const habitats=groundFindHabitats(map,colliders,anchors);
  return createWorldCollectibles(beachRoutes(map,colliders,{minFrontage:3}),habitats,()=>.4);
 }
 test("physical catalog finds use safe habitat slots and rotate across all nonseasonal variants",()=>{

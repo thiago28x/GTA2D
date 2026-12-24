@@ -10,6 +10,7 @@ import { HARBOR_ASSETS } from "./rust-harbor.js";
 import { MANGROVE_ASSETS } from "./mangrove-assets.js";
 import { ROAD_CLOSURE_PROPS } from "./road-closure-props.js";
 import { POOL_PROPS } from "./pool-props.js";
+import { BEEHIVE_PROP } from "./beehive-prop.js";
 import { FISHING_CAMP_PROPS } from "./fishing-camp-props.js";
 import { FENDER_BENDER_ASSET } from "./fender-bender-billboard.js";
 import { MANATEE_MAILBOX_ASSET } from "./manatee-mailbox.js";
@@ -34,7 +35,7 @@ add("foliage", ["mangrove-tree", "rust-oak", "rust-poplar", "rust-reed", "marsh-
 add("fence", ["hedge", "fence"]);
 add("prop", ["picnic", "trash", FENDER_BENDER_ASSET, "streetlight", "mailbox", MANATEE_MAILBOX_ASSET, BEACH_SHOWER_ASSET,
   "barrel", "crates", "lawnChair", "hoop", "shrubPot", "clothesline", "dish", BOAT_RAMP_ASSET, "marsh-water-rushes", "marsh-water-pads",
-  "prop:canal-golf-cart", "prop:moored-skiff", ...[...ROAD_CLOSURE_PROPS, ...POOL_PROPS, ...FISHING_CAMP_PROPS].map(({type}) => type)]);
+  "prop:canal-golf-cart", "prop:moored-skiff", BEEHIVE_PROP.type, ...[...ROAD_CLOSURE_PROPS, ...POOL_PROPS, ...FISHING_CAMP_PROPS].map(({type}) => type)]);
 // island-math imports the map schema, so don't import it back here. The
 // parity regression checks these IDs alongside the editor's actual presets.
 add("pier", ["pier:short", "pier:medium", "pier:long", "pier:wide"]);
