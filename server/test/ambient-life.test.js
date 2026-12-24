@@ -190,6 +190,21 @@ test("the full yacht footprint can block a shoreline scene but an aircraft overh
   expect(shoreline.director.inspect().scenes[0]?.stage).toBe("perform");
 });
 
+test("a car stopping on only the second participant clears both gestures and releases the reserved pair",()=>{
+  const site={id:"crowd-corner",kind:"social",x:0,z:0,heading:0,pair:{x:1.55,z:.3}};
+  const pair=fakeDirector({kind:"social",sites:[site],activities:["gossip"],people:[makeNpc("a",-.9,0),makeNpc("b",2.5,.3)]});
+  pair.ticks(.05,4);
+  expect(pair.director.inspect().scenes[0]?.stage).toBe("perform");
+  const pullOver={x:2.13,z:.58,heading:0,speed:0,halfW:.30,halfD:.71};
+  pair.ticks(.05,.85,{traffic:[pullOver]});
+  expect(pair.director.inspect().scenes[0]?.stage).toBe("return");
+  expect(pair.npcs.every(n=>!n.pose.startsWith("life:"))).toBe(true);
+  pair.ticks(.05,7,{traffic:[]});
+  expect(pair.director.inspect().scenes).toHaveLength(0);
+  expect(Math.hypot(pair.npcs[0].x+.9,pair.npcs[0].z)).toBeLessThan(.11);
+  expect(Math.hypot(pair.npcs[1].x-2.5,pair.npcs[1].z-.3)).toBeLessThan(.11);
+});
+
 test("private party, mission and indoor spectators never receive optional ambient lines",()=>{
   const output=[];
   const grid=new SpatialGrid(12);
