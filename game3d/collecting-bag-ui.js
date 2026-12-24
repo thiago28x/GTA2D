@@ -23,12 +23,23 @@ export function createCollectingBag() {
 
   const bagButton = document.createElement("button");
   bagButton.type = "button";
+  bagButton.className = "collecting-bag-button";
   bagButton.textContent = "🎒";
   bagButton.title = bagText("bag") + " (B)";
   bagButton.style.cssText =
-    "position:fixed;right:14px;bottom:96px;z-index:60;width:48px;height:48px;border-radius:50%;" +
-    "border:1px solid rgba(255,255,255,.4);background:rgba(10,18,28,.8);font-size:22px;cursor:pointer";
-  document.body.appendChild(bagButton);
+    "width:48px;height:48px;flex:0 0 auto;padding:0;border-radius:50%;" +
+    "border:1px solid rgba(255,255,255,.4);background:rgba(10,18,28,.8);font-size:22px;line-height:1;cursor:pointer;" +
+    "pointer-events:auto";
+  // Sit in the vitals row, left of any companion party card and the heart /
+  // health bar. Flex order (not a fixed offset) keeps the bag clear of the
+  // optional companion HUD when it appears, and it inherits the top-right
+  // HUD's hidden states (cutscenes, mobile chat).
+  const hudRow = document.querySelector(".hud-hp-row");
+  if (hudRow) hudRow.prepend(bagButton);
+  else {
+    bagButton.style.cssText += ";position:fixed;right:14px;bottom:96px;z-index:60";
+    document.body.appendChild(bagButton);
+  }
 
   function syncInventory(rows = []) {
     inventory.clear();

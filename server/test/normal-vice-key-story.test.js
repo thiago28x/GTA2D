@@ -170,3 +170,57 @@ test("two normal accounts can reserve and board separate Marta cabs while ambien
     await server.stop();
   }
 }, 20000);
+
+test("existing players with legacy or partial progress never deadlock on Wake Up Broke and see one merged Mission 1", async () => {
+  const store = createStore();
+  const server = await createGameServer({ ...options, store, liveViceKeyStory: true });
+  const sessions = [];
+  try {
+    // Case 1: veteran player with an older completed mission and no v3 wake_up_broke row (e.g. tuffy).
+    const veteran = await signup(server, "legacy_veteran");
+    await store.saveMissionProgress(veteran.id, WAKE_UP_BROKE, "succeeded", { version: 1, stepIndex: 1 });
+    await store.saveMissionProgress(veteran.id, "dockside_drop", "succeeded", { version: 1, cash: 750 });
+    const vetSession = await enter(server, veteran);
+    sessions.push(vetSession.socket);
+    expect(vetSession.welcome.missions.wakeUpBroke).toMatchObject({ completed: true });
+    expect(vetSession.welcome.missions.catalog.some(m => m.id === WAKE_UP_BROKE)).toBe(false);
+    const vetMission1 = vetSession.welcome.missions.catalog.find(m => m.id === "get_travis_a_car");
+    expect(vetMission1).toMatchObject({ id: "get_travis_a_car", title: "Wake Up Broke", completed: false });
+    expect(vetMission1.story).toBeUndefined();
+    expect(vetSession.welcome.missions.run).toMatchObject({ missionId: "get_travis_a_car", status: "active", stepIndex: 0 });
+
+    // Case 2: existing player who completed get_travis_a_car on an older wake version advances straight to Dockside Drop.
+    const completedFirst = await signup(server, "legacy_after_m1");
+    await store.saveMissionProgress(completedFirst.id, WAKE_UP_BROKE, "succeeded", { version: 1, stepIndex: 1 });
+    await store.saveMissionProgress(completedFirst.id, "get_travis_a_car", "succeeded", {
+      version: 2, cash: 0, respraySms: { id: "travis-respray-paid", sender: "Travis", text: "this guy owes me a favor, paint job is already paid" },
+    });
+    const afterSession = await enter(server, completedFirst);
+    sessions.push(afterSession.socket);
+    expect(afterSession.welcome.missions.wakeUpBroke).toMatchObject({ completed: true });
+    expect(afterSession.welcome.missions.respraySms).toMatchObject({ id: "travis-respray-paid", historical: true });
+    expect(afterSession.welcome.missions.catalog.some(m => m.id === WAKE_UP_BROKE)).toBe(false);
+    expect(afterSession.welcome.missions.catalog.find(m => m.id === "get_travis_a_car")).toMatchObject({
+      id: "get_travis_a_car", title: "Wake Up Broke", completed: true,
+    });
+    expect(afterSession.welcome.missions.offer?.missionId).toBe("dockside_drop");
+
+    // Case 3: brand-new player sees the intro, then transitions seamlessly into merged Mission 1 without a duplicate cutscene card.
+    const newcomer = await signup(server, "fresh_newcomer");
+    const newSession = await enter(server, newcomer);
+    sessions.push(newSession.socket);
+    expect(newSession.welcome.missions.wakeUpBroke).toMatchObject({ completed: false });
+    expect(newSession.welcome.missions.run).toMatchObject({ missionId: WAKE_UP_BROKE, status: "active" });
+    const started = receive(newSession.socket, x => x.type === S2C.MISSION_STATE && x.run?.missionId === "get_travis_a_car");
+    send(newSession.socket, { type: C2S.MISSION_ACTION, action: "finish_intro", missionId: WAKE_UP_BROKE });
+    const afterIntro = await started;
+    expect(afterIntro.wakeUpBroke).toMatchObject({ completed: true });
+    expect(afterIntro.catalog.some(m => m.id === WAKE_UP_BROKE)).toBe(false);
+    expect(afterIntro.catalog.find(m => m.id === "get_travis_a_car")).toMatchObject({
+      id: "get_travis_a_car", title: "Wake Up Broke", completed: false,
+    });
+  } finally {
+    for (const socket of sessions) socket.close();
+    await server.stop();
+  }
+}, 20000);

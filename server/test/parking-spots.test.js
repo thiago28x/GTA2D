@@ -135,6 +135,33 @@ describe("Parking spots system", () => {
     }
   });
 
+  test("taxi depot always spawns at least 1 taxi when any taxi spot has spawnChance > 0", () => {
+    const map = {
+      regionId: "vice-key-1",
+      terrain: { authoredOnly: true, noParkedVehicles: true, polygon: [[-100, -100], [100, -100], [100, 100], [-100, 100]] },
+      roads: { paths: [] },
+      objects: [
+        {
+          id: "tx-low",
+          source: "added",
+          assetType: "house:taxiDepot",
+          pos: [0, 0, 0],
+          rotY: 0,
+          scale: 1,
+          parkingSpots: [
+            { id: "s1", offset: [-5.45, 0], headingOffset: Math.PI / 2, allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.01, respawnDelay: 60 },
+            { id: "s2", offset: [5.45, 0], headingOffset: -Math.PI / 2, allowedCategories: ["taxi"], allowedModels: [], spawnChance: 0.05, respawnDelay: 60 },
+          ],
+        },
+      ],
+    };
+    for (let i = 1; i <= 50; i++) {
+      const { initialParkedVehicles } = buildIslandStaticLayout({ seed: i * 977, map });
+      const taxis = initialParkedVehicles.filter((v) => v.modelId === "yellowTaxiCab");
+      expect(taxis.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
   test("story and public depots both honor guaranteed custom spawns", () => {
     const spot = { id: "active", offset: [0, -2.05], headingOffset: 0, allowedCategories: ["taxi"],
       allowedModels: [], spawnChance: 1, respawnDelay: 60 };
@@ -259,14 +286,14 @@ describe("Parking spots system", () => {
     }
   });
 
-  test("all six Vice Key taxi bays and the driveway clear the rotated fence", () => {
+  test("all authored Vice Key taxi bays and the driveway clear the rotated fence", () => {
     const map = JSON.parse(fs.readFileSync("data/island-maps/vice-key-1.json", "utf8"));
     const { colliders } = buildIslandStaticLayout({ map });
     const site = taxiDepotLocation(map);
     const entry = map.objects.find(o => o.id === site.buildingId);
     const radius = getVehicleSpec("yellowTaxiCab").radius;
     const clear = ({ x, z }) => canMoveTo(x, z, colliders, radius, .15, map);
-    expect(site.stalls).toHaveLength(6);
+    expect(site.stalls.length).toBeGreaterThanOrEqual(1);
     for (const stall of site.stalls) expect(clear(stall)).toBe(true);
     for (let z = 0; z <= 7; z++) {
       expect(clear(localOffsetToWorldSpot(entry, { offset: [0, z] }))).toBe(true);

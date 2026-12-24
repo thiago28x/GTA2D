@@ -74,7 +74,6 @@ export const GAME_SERVICE_COPY = [
   ["Music: Off","Música: desligada","Música: desactivada","Musica: spenta"],
   ["Play music","Tocar música","Reproducir música","Riproduci musica"],
   ["RELOADING...","RECARREGANDO…","RECARGANDO…","RICARICANDO..."],
-  ["EXIT CAR TO SHOOT","SAIA DO CARRO PRA ATIRAR","SAL DEL AUTO PARA DISPARAR","ESCI DALL'AUTO PER SPARARE"],
   ["SWIMMING","NADANDO","NADANDO","NUOTANDO"],
   ["OUT OF AMMO","SEM MUNIÇÃO","SIN MUNICIÓN","MUNIZIONI FINITE"],
   ["Gyro on","Giroscópio ligado","Giroscopio activado","Giroscopio attivo"],

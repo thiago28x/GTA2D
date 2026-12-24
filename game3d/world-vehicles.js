@@ -284,6 +284,18 @@ export class WorldVehiclesManager {
         }
       }
 
+      if (v.wheels?.length > 0 && !v.damage?.exploded && Math.abs(v.speed) > 0.05) {
+        v.suspension?.animateWheels(v.wheels, v.speed, dt);
+      }
+      if (v.suspension && v.bodyGroup && (
+        Math.abs(v.suspension.pitch) > 1e-4 || Math.abs(v.suspension.roll) > 1e-4 ||
+        Math.abs(v.suspension.bounceY) > 1e-4 || Math.abs(v.suspension.wheelie) > 1e-4 ||
+        Math.abs(v.suspension.stoppie) > 1e-4
+      )) {
+        v.suspension.update(dt, { speed: v.speed, prevSpeed: v.speed, steer: 0, throttle: 0, brake: false });
+        v.suspension.applyToMesh(v.bodyGroup, "x");
+      }
+
       if (v.kickstand) {
         v.suspension.animateKickstand(v.kickstand, v.speed, dt);
       }

@@ -1183,7 +1183,7 @@ import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
 import { createMapParkingMove, mapToParkingOffset } from "./game3d/editor-parking-move.js";
 import { alignNewPierToShore, pierSeawardSign } from "./shared/pier-shore.js";
-import { makePierDirectionArrow } from "./game3d/parking-spot-gizmos.js";
+import { clearParkingSpotMeshes, makeParkingSpotMesh, makePierDirectionArrow } from "./game3d/parking-spot-gizmos.js";
 import { EditorParkingOverlay } from "./game3d/editor-parking-overlay.js";
 
 const $ = (id) => document.getElementById(id);

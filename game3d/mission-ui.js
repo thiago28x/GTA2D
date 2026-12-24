@@ -12,6 +12,7 @@ import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { isRoadMissionCar } from "../shared/missions.js";
 import { wakeText } from "../shared/wake-up-broke.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
+import { TOAST_PRIORITY } from "./hud-director.js";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
@@ -207,9 +208,13 @@ export function missionVehicleRequirement(run, player, translate = t) {
 }
 
 export class MissionHUD {
-  constructor({ list, banner, current, shortcut, onAction }) {
+  constructor({ list, banner, current, shortcut, onAction, hudDirector = null, phoneObjectives = false, onObjectiveNotice = null }) {
     this.list = list;
     this.banner = banner;
+    this.hudDirector = hudDirector;
+    this.phoneObjectives = Boolean(phoneObjectives);
+    this.onObjectiveNotice = onObjectiveNotice;
+    this.lastObjective = null;
     this.title = banner.querySelector("strong");
     this.objective = banner.querySelector("[role=status]");
     this.clock = banner.querySelector("time");
@@ -248,10 +253,27 @@ export class MissionHUD {
       updateText(this.requirement,requirement);
       this.requirement.hidden = !requirement;
       updateText(this.shortcutLabel,requirement || viceKeyText("Current mission"));
+      if (this.phoneObjectives && requirement && this.lastObjective && run?.status === "active") {
+        this.onObjectiveNotice?.({
+          ...this.lastObjective,
+          requirement,
+          key: `${this.lastObjective.key}|req:${requirement}`,
+        });
+      }
     }
   }
 
-  updateNotice(key) {
+  updateNotice(key, payload = null) {
+    if (this.phoneObjectives) {
+      this.banner.hidden = true;
+      if (key !== this.noticeKey) {
+        this.noticeKey = key;
+        if (key !== null && payload) this.onObjectiveNotice?.(payload);
+      }
+      const timed = this.hasCurrentMission && !this.shortcutClock.hidden;
+      this.shortcut.hidden = !timed;
+      return;
+    }
     if (key !== this.noticeKey) {
       this.noticeKey = key;
       clearTimeout(this.clearTimer);
@@ -288,7 +310,10 @@ export class MissionHUD {
     this.receiptThanks = document.createElement("div");
     this.receiptThanks.className = "receipt-thanks";
     el.append(kicker, this.receiptTitle, this.receiptMission, paidBar, this.receiptThanks);
-    el.addEventListener("click", () => { el.hidden = true; });
+    el.addEventListener("click", () => {
+      el.hidden = true;
+      this.hudDirector?.dismissToast("mission-receipt");
+    });
     document.body.append(el);
     return el;
   }
@@ -297,49 +322,64 @@ export class MissionHUD {
     const key = `${mission.id}:${variant}:${paid}`;
     if (key === this.lastReceiptKey && !this.receipt.hidden) return;
     this.lastReceiptKey = key;
-    this.receipt.className = `mission-receipt is-${variant}`;
-    this.receiptMission.textContent = mission.title;
-    if (variant === "done") {
-      this.receiptTitle.textContent = t("Job Done");
-      if (mission.debtPaid) {
-        this.receiptBarLabel.textContent = t("Debt paid");
-        this.receiptAmount.textContent = t(dollars.format(mission.debtCash));
-        this.receiptThanks.textContent = t(viceKeyText("Your Oyster Mill trailer is now your safehouse."));
-      } else if (mission.noPayout) {
-        this.receiptBarLabel.textContent = t("Delivered");
-        this.receiptAmount.textContent = t("Caminbro");
-        this.receiptThanks.textContent = t(viceKeyText("Travis took the repainted Caminbro."));
-      } else if (paid) {
-        this.receiptBarLabel.textContent = t("Paid");
-        this.receiptAmount.textContent = t(dollars.format(mission.rewardCash));
-        this.receiptThanks.textContent = t(mission.late ? "Late arrival · reduced payout" : "Thank you, come again");
+    const applyReceipt = () => {
+      this.receipt.className = `mission-receipt is-${variant}`;
+      this.receiptMission.textContent = mission.title;
+      if (variant === "done") {
+        this.receiptTitle.textContent = t("Job Done");
+        if (mission.debtPaid) {
+          this.receiptBarLabel.textContent = t("Debt paid");
+          this.receiptAmount.textContent = t(dollars.format(mission.debtCash));
+          this.receiptThanks.textContent = t(viceKeyText("Your Oyster Mill trailer is now your safehouse."));
+        } else if (mission.noPayout) {
+          this.receiptBarLabel.textContent = t("Delivered");
+          this.receiptAmount.textContent = t("Caminbro");
+          this.receiptThanks.textContent = t(viceKeyText("Travis took the repainted Caminbro."));
+        } else if (paid) {
+          this.receiptBarLabel.textContent = t("Paid");
+          this.receiptAmount.textContent = t(dollars.format(mission.rewardCash));
+          this.receiptThanks.textContent = t(mission.late ? "Late arrival · reduced payout" : "Thank you, come again");
+        } else {
+          this.receiptBarLabel.textContent = t("Crime pts");
+          this.receiptAmount.textContent = t("Banked");
+          this.receiptThanks.textContent = t("First-clear cash already collected");
+        }
+      } else if (variant === "failed") {
+        this.receiptTitle.textContent = t("Job Failed");
+        this.receiptBarLabel.textContent = t("Payout");
+        this.receiptAmount.textContent = t(dollars.format(0));
+        this.receiptThanks.textContent = t(missionFailureText(mission.failureReason));
       } else {
-        this.receiptBarLabel.textContent = t("Crime pts");
-        this.receiptAmount.textContent = t("Banked");
-        this.receiptThanks.textContent = t("First-clear cash already collected");
+        this.receiptTitle.textContent = t("Job Dropped");
+        this.receiptBarLabel.textContent = t("Payout");
+        this.receiptAmount.textContent = t(dollars.format(0));
+        this.receiptThanks.textContent = t("No hard feelings");
       }
-    } else if (variant === "failed") {
-      this.receiptTitle.textContent = t("Job Failed");
-      this.receiptBarLabel.textContent = t("Payout");
-      this.receiptAmount.textContent = t(dollars.format(0));
-      this.receiptThanks.textContent = t(missionFailureText(mission.failureReason));
-    } else {
-      this.receiptTitle.textContent = t("Job Dropped");
-      this.receiptBarLabel.textContent = t("Payout");
-      this.receiptAmount.textContent = t(dollars.format(0));
-      this.receiptThanks.textContent = t("No hard feelings");
+    };
+    if (this.hudDirector) {
+      this.hudDirector.enqueueToast({
+        id: "mission-receipt",
+        dedupeKey: `mission-receipt:${key}`,
+        priority: TOAST_PRIORITY.RECEIPT,
+        durationMs: 4500,
+        show: () => { applyReceipt(); this.receipt.hidden = false; },
+        hide: () => { this.receipt.hidden = true; },
+      });
+      return;
     }
+    applyReceipt();
     this.receipt.hidden = false;
     clearTimeout(this.receiptTimer);
     this.receiptTimer = setTimeout(() => { this.receipt.hidden = true; }, 4500);
   }
 
-  update(state, { paid = false } = {}) {
+  update(state, { paid = false, notify = false } = {}) {
     const { run, catalog } = state || {};
     const mission = catalog?.find(({ id }) => id === run?.missionId);
     this.hasCurrentMission = Boolean(mission && (run.status === "active" || run.status === "reward_pending"));
     this.current.hidden = !this.hasCurrentMission;
     let noticeKey = null;
+    let noticePayload = null;
     if (mission) {
       updateText(this.title, mission.title);
       const line = (run.settlementShortfall > 0 ? "You still need " + dollars.format(run.settlementShortfall) + ". You can leave this attempt and take Redban's extra courier work." : null)
@@ -360,6 +400,17 @@ export class MissionHUD {
         updateText(this.currentObjective, localizedLine);
         updateClock(this.currentClock, run.remainingSec);
         updateClock(this.shortcutClock, run.remainingSec);
+        noticePayload = {
+          mission,
+          run,
+          text: localizedLine,
+          requirement: this.lastRequirement || "",
+          key: noticeKey,
+          silent: false,
+        };
+        this.lastObjective = noticePayload;
+      } else {
+        this.lastObjective = null;
       }
 
       // Outcome receipts on every transition, whatever the mission type.
@@ -372,8 +423,10 @@ export class MissionHUD {
       } else if (sameRun && prev.status === "active" && run.status === "abandoned") {
         this.showReceipt(mission, "abandoned");
       }
+    } else {
+      this.lastObjective = null;
     }
-    this.updateNotice(noticeKey);
+    this.updateNotice(noticeKey, noticePayload);
     this.prevRun = run ? { missionId: run.missionId, status: run.status } : null;
 
     const menuKey = JSON.stringify([catalog, state?.ready, run?.missionId, run?.status]);

@@ -6,6 +6,7 @@ import { gamePage } from "./mobile-orientation.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText, sortMissionsForList } from "./mission-ui.js";
+import { HUD_TIER, TOAST_PRIORITY } from "./hud-director.js";
 const t = (key, vars) => viceKeyText(docksideText(key, vars));
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
@@ -47,7 +48,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, hudDirector = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -125,7 +126,11 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   let waifuAlertNpc=null, pendingWaifuNpc=null, waifuUnread=false;
   const waifuAlert=button("waifu-toast","");
   waifuAlert.hidden=true;
-  waifuAlert.onclick=()=>{waifuAlert.hidden=true;openWaifus(waifuAlertNpc);};
+  waifuAlert.onclick=()=>{
+    waifuAlert.hidden=true;
+    hudDirector?.dismissToast("waifu-alert");
+    openWaifus(waifuAlertNpc);
+  };
   document.body.append(waifuAlert);
   const mobilePhone = document.getElementById("mobilePhone");
   if (mobilePhone) {
@@ -146,9 +151,22 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     },
     onAlert(npc,message) {
       if (!canUse() || dialogueOpen() || !waifuOptions.canAlert() || stage!=="closed" || document.hidden) return;
-      waifuAlertNpc=npc;waifuAlert.textContent=message;waifuAlert.hidden=false;
-      clearTimeout(waifuAlertTimer);
-      waifuAlertTimer=setTimeout(()=>{waifuAlert.hidden=true;},4000);
+      waifuAlertNpc=npc;waifuAlert.textContent=message;
+      if (hudDirector) {
+        hudDirector.enqueueToast({
+          id: "waifu-alert",
+          priority: TOAST_PRIORITY.AMBIENT,
+          durationMs: 4000,
+          requeueOnInterrupt: false,
+          isValid: () => Boolean(waifuOptions.canAlert() && canUse() && !dialogueOpen() && stage === "closed" && !document.hidden),
+          show: () => { waifuAlert.hidden = false; },
+          hide: () => { waifuAlert.hidden = true; },
+        });
+      } else {
+        waifuAlert.hidden=false;
+        clearTimeout(waifuAlertTimer);
+        waifuAlertTimer=setTimeout(()=>{waifuAlert.hidden=true;},4000);
+      }
     },
   });
 
@@ -236,6 +254,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     lastError = "";
     panel.dataset.stage = stage;
     panel.hidden = stage === "closed";
+    hudDirector?.setLock("phone", HUD_TIER.PHONE, stage !== "closed");
     pill.setAttribute("aria-expanded", String(!panel.hidden));
     mobilePhone?.setAttribute("aria-expanded", String(!panel.hidden));
     if (panel.hidden) {
@@ -522,25 +541,92 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   receiptScreen.append(receiptHeader, receiptBody);
   receipt.append(receiptScreen);
   document.body.append(receipt);
-  function showReceipt() {
+  let activeReceiptToastId = null;
+  receipt.addEventListener("click", () => {
+    receipt.hidden = true;
     clearTimeout(receiptTimer);
+    if (activeReceiptToastId) hudDirector?.dismissToast(activeReceiptToastId);
+  });
+  function showReceipt(sender, text, { toastId = "sms:receipt", dedupeKey = null, priority = TOAST_PRIORITY.AMBIENT, durationMs = 6500, header = "VICE MOBILE · MESSAGE" } = {}) {
+    if (hudDirector) {
+      hudDirector.enqueueToast({
+        id: toastId,
+        dedupeKey: dedupeKey ?? toastId,
+        priority,
+        durationMs,
+        show: () => {
+          activeReceiptToastId = toastId;
+          receiptHeader.textContent = header;
+          receiptName.textContent = sender;
+          receiptCopy.textContent = text;
+          receipt.hidden = false;
+        },
+        hide: () => {
+          if (activeReceiptToastId === toastId) {
+            receipt.hidden = true;
+            activeReceiptToastId = null;
+          }
+        },
+      });
+      return;
+    }
+    clearTimeout(receiptTimer);
+    receiptHeader.textContent = header;
+    receiptName.textContent = sender;
+    receiptCopy.textContent = text;
     receipt.hidden = false;
-    receiptTimer = setTimeout(() => { receipt.hidden = true; }, 7800);
+    receiptTimer = setTimeout(() => { receipt.hidden = true; }, durationMs);
   }
-  function receiveText(message) {
+  function receiveText(message, { silent = false } = {}) {
     if (!message?.id || !message.text || message.id === latestReceiptId || messages.has(message.id)) return;
     latestReceiptId = message.id;
     const sender = message.sender || "Travis";
+    const isSilent = Boolean(silent || message.historical);
     messages.set(message.id, { ...message, sender });
-    receiptName.textContent = sender;
-    receiptCopy.textContent = message.text;
-    if (!seen.has(message.id)) {
+    if (isSilent) {
+      seen.add(message.id);
+    } else if (!seen.has(message.id)) {
       onNewMessage?.();
-      // No receipt pop over an NPC dialogue; the text waits in Messages.
-      if (stage === "closed" && !dialogueOpen()) showReceipt();
+      // Historical/reloaded SMS stay silent; live SMS queue through the HUD Director.
+      if (hudDirector || (stage === "closed" && !dialogueOpen())) {
+        showReceipt(sender, message.text, {
+          toastId: "sms:" + message.id,
+          priority: TOAST_PRIORITY.AMBIENT,
+          durationMs: 7000,
+        });
+      }
     }
     if (stage === "detail" && selected?.messageId === message.id) writeSeen(message.id);
     updatePill();
+    render();
+  }
+  let lastMissionTipKey = "";
+  function receiveMissionUpdate({ missionId, sender, portrait: avatar, title: missionTitle, text, requirement = "", key: tipKey = "", silent = false } = {}) {
+    if (!missionId || !text) return;
+    const fullText = requirement ? `${text} · ${requirement}` : text;
+    const dedupe = tipKey || `${missionId}:${fullText}`;
+    if (dedupe === lastMissionTipKey) return;
+    lastMissionTipKey = dedupe;
+    const msgId = `mission-tip:${missionId}`;
+    const from = sender || missionTitle || "Vice Mobile";
+    messages.set(msgId, {
+      id: msgId,
+      missionId,
+      sender: from,
+      portrait: avatar || null,
+      text: fullText,
+    });
+    // Keep the inbox clean: mission tips update in place without faking unread spam.
+    seen.add(msgId);
+    if (!silent) {
+      showReceipt(from, fullText, {
+        toastId: msgId,
+        dedupeKey: msgId,
+        priority: TOAST_PRIORITY.OBJECTIVE,
+        durationMs: 5500,
+        header: missionTitle ? `VICE MOBILE · ${missionTitle.toUpperCase()}` : "VICE MOBILE · MISSION",
+      });
+    }
     render();
   }
   function updatePill() {
@@ -574,8 +660,9 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       else if (waifuOptions?.canAlert() && openWaifus(pendingWaifuNpc)) {wantWaifu=false;pendingWaifuNpc=null;return;}
     }
     const offer = currentOffer();
+    const canPopPhone = hudDirector ? hudDirector.canPresent(HUD_TIER.PHONE) : !dialogueOpen();
     if (state?.ready && offer && messages.has(offer.id) && !seen.has(offer.id)
-        && stage === "closed" && canUse() && canAccept() && !dialogueOpen()) {
+        && stage === "closed" && canUse() && canAccept() && canPopPhone) {
       receipt.hidden = true;
       incoming = offer.id;
       change("incoming");
@@ -653,6 +740,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     refreshProperties: () => realEstate?.refreshStatus(),
     get isOpen() { return stage !== "closed"; },
     receiveText,
+    receiveMissionUpdate,
     refreshAvailability,
     resetPlaytest() {
       close();
