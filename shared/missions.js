@@ -249,7 +249,8 @@ export function getMissionState(runner) {
     stepCount: mission.steps.length,
     ...(cargo ? {cargo:true} : {}),
     objective: step ? {
-      ...(run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
+      ...(step.modifiers?.docksideStage==="van"&&run.docksideVanObjective ? run.docksideVanObjective
+        : run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
       label: step.label,
       ...(step.mode ? { mode: step.mode } : {}),
       ...(step.type === "interaction" ? {kind:"interaction", stepId:step.id} : {}),

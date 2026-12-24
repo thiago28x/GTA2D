@@ -92,3 +92,18 @@ test("follower removal fails in the same room and the regular game never spawns 
   expect(ordinaryRun.escort).toBeUndefined();
   expect(normal.vehicles.vehicles.size).toBe(1);
 });
+
+test("explicit restart retires a previously repaired mission car without removing it under the driver",()=>{
+  const {vehicles,player,adapter}=roomStub();
+  const run={};adapter.step(player,run,target,.05);
+  const car=vehicles.get(run.escort.netId);
+  run.escort.repaired=true;car.missionEscortLocked=false;
+  adapter.cleanup(player,run,{restart:true});
+  expect(vehicles.get(car.netId)).toBeNull();
+  const next={};adapter.step(player,next,target,.05);
+  const driven=vehicles.get(next.escort.netId);
+  next.escort.repaired=true;driven.driverId=player.id;
+  adapter.cleanup(player,next,{restart:true});
+  expect(vehicles.get(driven.netId)).toBe(driven);
+  expect(driven.retireMissionEscort).toBe(true);
+});

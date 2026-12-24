@@ -932,7 +932,7 @@ export class GameRoom {
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
       this.companions.driverExit(player, car);
-      if (car?.retireDepotCab) this.vehicles.removeVehicle(car.netId);
+      if (car?.retireDepotCab || car?.retireMissionEscort) this.vehicles.removeVehicle(car.netId);
       player.elevY = 0;
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
@@ -1048,7 +1048,7 @@ export class GameRoom {
   handleMissionAction(playerId, message) {
     const player = this.players.get(playerId);
     if (!player || player.departing ||
-        (player.interior && !["interact","choose","abandon"].includes(message.action))) return;
+        (player.interior && !["interact","choose","abandon","phone_resume","phone_restart","phone_start"].includes(message.action))) return;
     const before = player.missions?.runner.run;
     this.missions?.action(player, message);
     const after = player.missions?.runner.run;
@@ -1075,7 +1075,9 @@ export class GameRoom {
     this.travisCar?.pause(player, player.missions?.runner.run);
 
     if (player.mode === PLAYER_MODE.IN_VEHICLE) {
+      const car=this.vehicles.get(player.vehicleId);
       this.vehicles.exitVehicle(player, this.tickCount);
+      if(car?.retireMissionEscort&&car.driverId==null)this.vehicles.removeVehicle(car.netId);
     }
 
     this.taxiDepot?.pause(player, player.missions?.runner.run);

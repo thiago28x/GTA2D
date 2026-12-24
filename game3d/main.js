@@ -1457,7 +1457,18 @@ const docksidePhone = createDocksidePhone({
     missionMessageSound.play().catch(() => {});
   },
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
-  missionAction: (action, missionId) => net.sendMissionAction(action, missionId),
+  missionAction: (action, missionId, options) => net.sendMissionAction(action, missionId, options),
+  onMissionNavigate: state => {
+    // A selected mission takes priority over a stale manually chosen map pin.
+    setMapWaypoint(null);
+    missionNav.cached=null;
+    pendingMissionAction=null;
+    missionChoiceUI?.update(null,player);
+    clearTimeout(missionHud.receiptTimer);
+    missionHud.receipt.hidden=true;
+    missionHud.updateNotice(null);
+    missionHud.update(state);
+  },
   canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
   canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,

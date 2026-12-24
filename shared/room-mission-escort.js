@@ -134,10 +134,11 @@ export function createRoomMissionEscort(room) {
     return { arrived };
   }
 
-  function cleanup(player, run) {
-    if (!enabled() || !run?.escort || run.escort.repaired) return;
+  function cleanup(player, run, {restart=false}={}) {
+    if (!enabled() || !run?.escort || (run.escort.repaired&&!restart)) return;
     const car = knownVehicle(player, run.escort);
     if (car && car.driverId == null) room.vehicles.removeVehicle(car.netId);
+    else if(car&&restart&&car.driverId===player.id)car.retireMissionEscort=true;
   }
 
   return { step, cleanup, restore };

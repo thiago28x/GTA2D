@@ -243,6 +243,7 @@ export class MissionService {
     } : null;
     return {
       ready,
+      ...(player.missions.phoneResult ? {phoneResult:player.missions.phoneResult} : {}),
       ...(player.missions.playtestJump ? { playtestJump: player.missions.playtestJump } : {}),
       ...(wake ? { wakeUpBroke: {
         index: wake.index, completed: !waking,
@@ -357,8 +358,81 @@ export class MissionService {
       console.warn("[missions] Could not save Wake Up Broke:", error.message);
     }).finally(() => { wake.saving = null; });
   }
+  // Phone navigation is explicit and acknowledged. A resume never replaces
+  // the current attempt; restart discards only that attempt, not its receipt,
+  // prior chapter completions, actual wanted level or the player's location.
+  phoneAction(player, message) {
+    const session=player.missions, {runner,pending,completed}=session;
+    const {action,missionId,requestId}=message;
+    if(typeof requestId!=="string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(requestId) ||
+       typeof missionId!=="string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(missionId)) return;
+    const reply=(ok,code)=>{
+      const result={requestId,action,missionId,ok,...(code?{code}:{})};
+      session.phoneResults??=new Map();
+      session.phoneResults.set(requestId,result);
+      if(session.phoneResults.size>24)session.phoneResults.delete(session.phoneResults.keys().next().value);
+      session.phoneResult=result;
+      this.publish(player);
+      session.phoneResult=null;
+      return ok;
+    };
+    const previous=session.phoneResults?.get(requestId);
+    if(previous){
+      if(previous.action!==action||previous.missionId!==missionId)return;
+      session.phoneResult=previous;this.publish(player);session.phoneResult=null;
+      return previous.ok;
+    }
+    const old=runner.run;
+    if(!session.ready||pending.size||this.wakeUpBrokeInProgress(player))return reply(false,"NOT_READY");
+    if(action==="phone_resume"){
+      // No reset of a timer, passenger, cargo or chosen buyer on resume.
+      return old?.status==="active"&&old.mission.id===missionId
+        ? reply(true) : reply(false,"NOT_ACTIVE");
+    }
+    if(player.pendingRespawn||player.storyFreeze)return reply(false,"SCENE_ACTIVE");
+    const mission=runner.catalog.find(m=>m.id===missionId);
+    if(!mission||this.missingAnchor(player,mission))return reply(false,"UNAVAILABLE");
+    if(old?.status==="active"&&(action!=="phone_restart"||old.mission.id!==missionId))return reply(false,"ANOTHER_MISSION");
+    if(action==="phone_restart"&&(!old||old.mission.id!==missionId||!["active","failed","abandoned"].includes(old.status)))return reply(false,"NOT_ACTIVE");
+    const fare=this.live&&repeatableFare(session,mission);
+    const firstClear=!!(session.story||session.wake||this.docksidePlaytest)&&!fare;
+    if(firstClear&&completed.has(mission.id))return reply(false,"COMPLETED");
+    if(fare&&!taxiUnlocked(session))return reply(false,"LOCKED");
+    // A current server-owned attempt was already authorized. In particular
+    // Studio checkpoints may deliberately omit prerequisite receipts.
+    const retryCurrent=action==="phone_restart"&&old?.mission.id===missionId;
+    if((session.story||session.wake)&&!retryCurrent&&!this.unlocked(player,mission))return reply(false,"LOCKED");
+    if(!["menu","sms"].includes(mission.trigger.type))return reply(false,"UNAVAILABLE");
+    const studioRun=old&&session.playtestRun===old;
+    // Retain a legitimate taxi shift cab; all mission-only transient state
+    // belongs to the old attempt and must never leak into the fresh one.
+    if(old&&old.mission.id===missionId&&["active","failed","abandoned"].includes(old.status)){
+      if(fare)this.retainTaxiCab(player,old);
+      else this.stepsAuthority?.cleanupDepotCab?.(player,old);
+      this.stepsAuthority?.cleanupEscort?.(player,old,{restart:true});
+      this.stepsAuthority?.cleanupDockside?.(player,old);
+      if(mission.id===TRAVIS_CAR_MISSION)this.stepsAuthority?.cleanupTravis?.(player,old);
+    }
+    if(old?.status==="active")abandonMission(runner);
+    // A newly started foot step naturally routes to the door; driving steps
+    // display their actual vehicle requirement instead of silently failing.
+    if(!startMission(runner,mission.id,player,{allowVehicleSetup:true}))return reply(false,"UNAVAILABLE");
+    runner.uiCard=null;
+    session.venueReaction=null;session.martaReaction=null;session.overtimeSuggested=false;
+    if(studioRun)session.playtestRun=runner.run;
+    if(fare){
+      const shift=session.taxiShift??{};
+      Object.assign(runner.run,shift,{attemptId:crypto.randomUUID()});
+      session.taxiShift=shift;
+    }
+    if(mission.id===TRAVIS_CAR_MISSION&&old?.mission.id!==missionId)this.stepsAuthority?.cleanupTravis?.(player,runner.run);
+    session.nextCheckpointAt=0;
+    return reply(true);
+  }
+
   action(player, message) {
     const { runner, ready, pending } = player.missions;
+    if (["phone_resume","phone_restart","phone_start"].includes(message.action)) return this.phoneAction(player,message);
     if (!ready) return;
     if (message.action === "finish_intro" && message.missionId === WAKE_UP_BROKE) {
       this.finishWakeIntro(player);
