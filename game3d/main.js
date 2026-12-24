@@ -75,7 +75,14 @@ import { CrimeUI, loadLeaderboard } from "./crime-ui.js";
 import { DocksideCarMarker, DocksideLoader, MissionMarker, OwnedGarageBayMarkers } from "./mission-world.js";
 import { createWakeIntro } from "./wake-intro-scene.js";
 import { listProperties } from "../shared/property-catalog.js";
-import { resolveBuildingParkingBays, resolveDestinationParkingSpot } from "../shared/building-parking.js";
+import {
+  alignVehicleInGarageBay,
+  doesVehicleCrossGarageBay,
+  findFreeGarageBay,
+  isPointInParkingBay,
+  resolveBuildingParkingBays,
+  resolveDestinationParkingSpot,
+} from "../shared/building-parking.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
 import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
@@ -84,6 +91,7 @@ import { PickupWorld } from "./pickup-world.js";
 import { derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
+import { vehicleObstacle } from "../shared/player-physics.js";
 import {
   INTERIOR_ENTER_RADIUS,
   INTERIOR_TYPES,
@@ -417,7 +425,15 @@ function syncOwnedGarageBayMarkers() {
     const entry = mapObjectById.get(p.placementId);
     const resolved = entry ? resolveBuildingParkingBays(entry, { map: regionMap, property: p }) : [];
     for (const box of resolved) {
-      bays.push({ ...box, propertyId: p.id, garageId: p.garageId, capacity: p.capacity });
+      bays.push({
+        ...box,
+        propertyId: p.id,
+        garageId: p.garageId,
+        capacity: p.capacity,
+        doorId: p.doorId,
+        modelId: p.modelId,
+        placementId: p.placementId,
+      });
     }
   }
   ownedBayMarkers.setBays(bays);
@@ -966,6 +982,131 @@ function openWardrobeMenu() {
 }
 let pendingInteriorDoor = null;
 let pendingInteriorExit = false;
+let pendingGarageEnterVehicleId = null;
+let suppressGarageAutoEnter = null;
+
+function snapWorldVehiclePose(veh, pose) {
+  if (!veh || !pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return;
+  veh.x = pose.x;
+  veh.z = pose.z;
+  if (Number.isFinite(pose.heading)) veh.heading = pose.heading;
+  veh.speed = 0;
+  veh.vx = 0;
+  veh.vz = 0;
+  veh.targetX = veh.x;
+  veh.targetZ = veh.z;
+  veh.targetHeading = veh.heading;
+  veh.targetSpeed = 0;
+  veh.syncTransform?.();
+}
+
+function getGarageParkedVehicles(property, priorityNetId = null) {
+  if (!property) return [];
+  const entry = mapObjectById.get(property.placementId);
+  if (!entry) return [];
+  const bays = resolveBuildingParkingBays(entry, { map: regionMap, property });
+  const room = interiorRoom(property.modelId);
+  const mats = room?.garageMats ?? [];
+  if (!bays.length || !mats.length) return [];
+  const usedNetIds = new Set();
+  const parked = [];
+  for (let i = 0; i < bays.length && i < mats.length; i++) {
+    const bay = bays[i];
+    const mat = mats[i];
+    const h = bay.heading ?? 0;
+    let match = null;
+    for (const v of worldVehicles.list) {
+      if (!v || usedNetIds.has(v.netId) || v.sinking || v.netState === VEHICLE_STATE.WRECKED) continue;
+      if (v.driverNetId && v.netId !== priorityNetId) continue;
+      if (isPointInParkingBay(bay, v.x, v.z, 0.35, 0.45)) {
+        if (!match || v.netId === priorityNetId) match = v;
+      }
+    }
+    if (!match) continue;
+    usedNetIds.add(match.netId);
+    const noseIn = Math.cos((match.heading || 0) - h) < 0;
+    parked.push({
+      netId: match.netId,
+      carId: match.carId,
+      colorHex: match.colorHex,
+      upgrades: match.upgrades,
+      appearanceDecal: match.appearanceDecal,
+      appearanceWing: match.appearanceWing,
+      spec: match.spec,
+      x: mat.x,
+      z: mat.z,
+      heading: (mat.heading ?? 0) + (noseIn ? Math.PI : 0),
+    });
+  }
+  return parked;
+}
+
+function tryAutoEnterOwnedGarage() {
+  if (
+    !net.isOnline || interiorState || isCrossingDoor() || garageUI.isOpen() ||
+    paintGarage?.active || wakeIntro?.playing || missionBlocksSocialMessages() ||
+    !player.isInVehicle || player.isEnteringVehicle || !player.vehicle ||
+    isWaterCapableVehicle(player.vehicle.spec) || !ownedBayMarkers?.entries?.length
+  ) {
+    if (!player.isInVehicle) suppressGarageAutoEnter = null;
+    return;
+  }
+  const veh = player.vehicle;
+  let crossedEntry = null;
+  for (const entry of ownedBayMarkers.entries) {
+    const bay = entry.bay;
+    if (bay.source !== "garage-bay" || !bay.doorId) continue;
+    if (!(interiorRoom(bay.modelId)?.garageBays > 0)) continue;
+    if (doesVehicleCrossGarageBay(bay, veh)) {
+      crossedEntry = entry;
+      break;
+    }
+  }
+  if (!crossedEntry) {
+    suppressGarageAutoEnter = null;
+    return;
+  }
+  if (suppressGarageAutoEnter) {
+    if (suppressGarageAutoEnter.vehicleNetId === veh.netId) return;
+    suppressGarageAutoEnter = null;
+  }
+  const homeBays = ownedBayMarkers.entries
+    .filter(e => e.bay.propertyId === crossedEntry.bay.propertyId && e.bay.source === "garage-bay")
+    .map(e => e.bay);
+  const targetBay = findFreeGarageBay(homeBays, worldVehicles.list, {
+    excludeNetId: veh.netId,
+    preferredBayIndex: crossedEntry.bay.bayIndex,
+    near: veh,
+  });
+  if (!targetBay) return;
+  const door = interiorDoors.find(d => d.doorId === crossedEntry.bay.doorId);
+  if (!door) return;
+  const aligned = alignVehicleInGarageBay(targetBay, veh.heading);
+  pendingGarageEnterVehicleId = veh.netId;
+  lastUsedVehicle = veh;
+  player.exitVehicle(world.colliders, worldVehicles.list, { animate: false });
+  snapWorldVehiclePose(veh, aligned);
+  pendingVehicleActionUntil = performance.now() + 450;
+  expectedVehicleMode = PLAYER_MODE.ON_FOOT;
+  sfxHornStop();
+  sfxEngineStop();
+  pendingInteriorDoor = door;
+  if (!net.sendInteriorEnter(door.doorId, { viaGarage: true, bayIndex: targetBay.bayIndex })) {
+    pendingInteriorDoor = null;
+    pendingGarageEnterVehicleId = null;
+  }
+  updateControlsHud();
+}
+
+function tryEnterInteriorVehicle() {
+  if (!interiorState || !isHomeInterior(interiorState.type) || isCrossingDoor() || pendingInteriorExit) return false;
+  if (shopMenu.open || wardrobeMenu?.open || npcUi.dialogueOpen || npcChat.focused) return false;
+  const nearby = player.findNearbyVehicle(interiorWorld.vehicles);
+  if (!nearby) return false;
+  pendingInteriorExit = true;
+  if (!net.sendInteriorExit({ vehicleId: nearby.netId })) pendingInteriorExit = false;
+  return true;
+}
 const interiorFade = document.createElement("div");
 interiorFade.style.cssText =
   "position:fixed;inset:0;background:#0b0e16;opacity:0;pointer-events:none;transition:opacity 200ms ease;z-index:60";
@@ -1013,17 +1154,31 @@ function enterInteriorLocal(msg) {
     const door = interiorDoors.find(d => d.doorId === msg.doorId);
     const placement = door?.type === "grocery"
       ? regionMap?.objects?.find(obj => obj.id === door.buildingId) : null;
+    if (msg.tidiedVehicle?.netId) {
+      snapWorldVehiclePose(worldVehicles.get(msg.tidiedVehicle.netId), msg.tidiedVehicle);
+    }
+    const property = door ? regionProperties.find(p => p.doorId === door.doorId) : null;
+    const parkedVehicles = property && isHomeInterior(msg.interiorType)
+      ? getGarageParkedVehicles(property, msg.tidiedVehicle?.netId ?? pendingGarageEnterVehicleId)
+      : [];
+    pendingGarageEnterVehicleId = null;
     interiorWorld.show(msg.interiorType, msg.cast, {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
+      parkedVehicles,
     });
     visit.cast = interiorWorld.people.cast;
     for(const patch of visit.companionActors??[])syncInteriorCompanionActor(patch);
     visit.companionActors=null;
     if(visit.dateScene)interiorWorld.people.setDateScene(visit.dateScene);
-    visit.obstacles = [...interiorColliders(visit.type), ...residentColliders(visit.cast)];
+    visit.obstacles = [
+      ...interiorColliders(visit.type),
+      ...residentColliders(visit.cast),
+      ...interiorWorld.vehicles.map(v => vehicleObstacle(v)),
+    ];
     player.interiorMode = true;
     player.setHolstered(true);
-    const { spawn } = interiorRoom(msg.interiorType);
+    const room = interiorRoom(msg.interiorType);
+    const spawn = msg.viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
     player.setPosition(spawn.x, spawn.z, spawn.heading);
     renderer.interiorCamera = true;
     renderer.azimuth = 0; // behind player, looking toward the counter (-Z)
@@ -1045,9 +1200,25 @@ function exitInteriorLocal(msg) {
   interiorState = null;
   applyHudSettings();
   pendingInteriorExit = false;
+  const enteredVehicleId = msg?.enteredVehicleId ?? null;
+  const vehiclePose = msg?.vehiclePose ?? null;
+  if (enteredVehicleId) {
+    pendingVehicleActionUntil = performance.now() + 450;
+    expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
+  }
   interiorTransition.run("exit", pose => {
     restoreExteriorScene();
-    player.setPosition(pose.x, pose.z, pose.heading, pose.elevY);
+    const car = enteredVehicleId ? worldVehicles.get(enteredVehicleId) : null;
+    if (car) {
+      if (vehiclePose) snapWorldVehiclePose(car, vehiclePose);
+      player.enterVehicle(car, { animate: false });
+      lastUsedVehicle = car;
+      suppressGarageAutoEnter = { vehicleNetId: car.netId };
+      renderer.azimuth = car.heading + Math.PI;
+      updateWeaponHud();
+    } else {
+      player.setPosition(pose.x, pose.z, pose.heading, pose.elevY);
+    }
     renderer.target.set(player.x, player.y + 0.6, player.z);
     renderer.desiredTarget.copy(renderer.target);
     updateControlsHud();
@@ -4670,6 +4841,7 @@ if (isTouchDevice) {
     if (companionUi.partyMenuOpen) {companionUi.confirmPartyMenu();return;}
     if (paintGarage?.active) return;
     if (!npcUi.dialogueOpen && worldSpeech.companionTalking && atInteriorExit() && toggleInteriorInteraction(true))return;
+    if (interiorState && !interiorPrompt() && tryEnterInteriorVehicle()) return;
     if (worldSpeech.advance() || isStreetTalkPending() || (!atInteriorExit() && companionUi.contextual()) ||
       toggleInteriorInteraction(true))return;
     if (tryPropertySaleSign() || tryCollectingPickup()) return;
@@ -4897,7 +5069,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "shift") input.sprint = true;
   if (k === "f" && !e.repeat) {
-    if (!interiorState) toggleVehicleInteraction();
+    if (interiorState) tryEnterInteriorVehicle();
+    else toggleVehicleInteraction();
     updateWeaponHud();
     return;
   }
@@ -5415,8 +5588,9 @@ function tick(now) {
     azimuth: renderer.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
     vehicles: interiorState ? [] : worldVehicles.list,
-    enterable: interiorState ? [] : allVehicles,
+    enterable: interiorState ? (isHomeInterior(interiorState.type) ? interiorWorld.vehicles : []) : allVehicles,
   });
+  tryAutoEnterOwnedGarage();
   const districtPosition = player.isInVehicle && player.vehicle ? player.vehicle : player;
   updateDistrictHud(districtPosition.x, districtPosition.z, now);
 

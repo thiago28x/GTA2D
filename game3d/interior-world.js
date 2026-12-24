@@ -16,6 +16,9 @@ import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
 import { interiorCast } from "../shared/interior-life.js";
 import { CashRainFX, isBarInterior } from "./make-it-rain.js";
+import { buildCar } from "../cars3d/builders.js";
+import { batchVehicleBody } from "./static-batches.js";
+import { installedPaintFinish } from "../shared/respray-paints.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
@@ -162,6 +165,7 @@ export class InteriorWorld {
     scene.add(this.group);
     this.type = null;
     this.people = null;
+    this.vehicles = [];
     this.time = 0;
     this.atmosphere = null;
     this._purpleBackdrop = null;
@@ -227,6 +231,8 @@ export class InteriorWorld {
     this.bar = null;
     this.finish?.dispose();
     this.finish = null;
+    for (const v of this.vehicles) v.dispose?.();
+    this.vehicles = [];
     for (const child of [...this.group.children]) {
       this.group.remove(child);
       child.traverse?.((node) => {
@@ -245,6 +251,30 @@ export class InteriorWorld {
       this.homeRoom = buildServiceInterior(interiorRoom(type), this.group);
     } else if (isHomeInterior(type)) {
       this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
+      for (const pv of placement.parkedVehicles ?? []) {
+        const model = buildCar(pv.carId, {
+          forwardAxis: "z",
+          color: pv.colorHex,
+          decal: pv.appearanceDecal,
+          wing: pv.appearanceWing,
+          finish: installedPaintFinish(pv.upgrades),
+        });
+        batchVehicleBody(model);
+        model.group.rotation.order = "YXZ";
+        model.group.position.set(pv.x, 0.02, pv.z);
+        model.group.rotation.y = pv.heading ?? 0;
+        this.group.add(model.group);
+        this.vehicles.push({
+          netId: pv.netId,
+          carId: pv.carId,
+          spec: pv.spec,
+          x: pv.x,
+          z: pv.z,
+          heading: pv.heading ?? 0,
+          group: model.group,
+          dispose: model.dispose,
+        });
+      }
     } else if (type === "pelicanBank") {
       this.floorMap = buildPelicanBankInterior(interiorRoom(type), this.group).map;
     } else if (type === "gatorGals") {

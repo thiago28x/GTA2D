@@ -1,8 +1,16 @@
 import * as THREE from "three";
 import { addViceKeyWallDetail } from "../vice-key-building-looks.js";
-import { suburbanGarageBays, suburbanDrive, suburbanHasFence, suburbanLayout } from "../../shared/florida-suburban.js";
+import {
+  suburbanClippedPolygons,
+  suburbanDrive,
+  suburbanGarageBays,
+  suburbanHasFence,
+  suburbanLayout,
+  suburbanPartsOverlap,
+  suburbanPointInPart,
+} from "../../shared/florida-suburban.js";
 import { suburbanYard } from "../../shared/florida-suburban.js";
-import { createGableRoof, createGroundPad, createHipRoof, createLeanToRoof, createWorldBox } from "../geometry.js";
+import { createGableRoof, createGroundPad, createHipRoof, createLeanToRoof, createWorldBox, createWorldPolygonPrism } from "../geometry.js";
 import { buildGarageShellAndInterior } from "../garage-interior.js";
 import { createConcreteTexture, createDrivewayTexture, createGrassTexture, createShingleTexture, createPixelMaterial } from "../textures.js";
 import { createFrontDoor, createMailbox, createPicketFence, createWindow } from "../props.js";
@@ -76,6 +84,7 @@ export function buildFloridaSuburban(recipe, textures) {
   driveway.userData.isDriveway=true;
   driveway.userData.keepPad=true;
 
+  const garages=layout.parts.filter(part=>part.role==="garage");
   const groups=[];
   for (const part of layout.parts) {
     const {x,z,w,d,h,ridge,role,heading=0}=part;
@@ -85,12 +94,44 @@ export function buildFloridaSuburban(recipe, textures) {
     local.name=role==="garage" ? (part.bays===2 ? "Attached two-bay garage" : "Attached enclosed single-car garage") : role;
     root.add(local);
     groups.push(local);
-    box(local,w+.095,slab,d+.09,0,slab/2,0,slabMat).userData.footing="slab";
+    const overlappingSlabGarages=role==="garage" ? [] : garages.filter(g=>suburbanPartsOverlap(part,g,.095,.09));
+    if (!overlappingSlabGarages.length) {
+      box(local,w+.095,slab,d+.09,0,slab/2,0,slabMat).userData.footing="slab";
+    } else {
+      for (const poly of suburbanClippedPolygons(part,overlappingSlabGarages,.095,.09)) {
+        const m=createWorldPolygonPrism(poly,slab,slabMat,{uOrigin:[-(w+.095)/2,-(d+.09)/2]});
+        m.userData.footing="slab";
+        local.add(m);
+      }
+    }
     const side=role==="main"?wall:wingWall;
     if (role === "garage") {
       buildGarageShellAndInterior(local, { w, d, h, slab, wallMat: side, bays: suburbanGarageBays(part) });
     } else if (role !== "lanai") {
-      box(local,w,h,d,0,slab+h/2,0,role==="screen"?darkScreen:side);
+      const bodyMat=role==="screen"?darkScreen:side;
+      const overlappingGarages=garages.filter(g=>suburbanPartsOverlap(part,g));
+      if (!overlappingGarages.length) {
+        box(local,w,h,d,0,slab+h/2,0,bodyMat);
+      } else {
+        // Clip the lower wall below the garage ceiling so the main/wing volume
+        // never intrudes into the full garage bay, while keeping any upper
+        // story or attic band sealed under the main roof.
+        const clipH=Math.min(h,Math.min(...overlappingGarages.map(g=>g.h)));
+        const uOrigin=[-w/2,-d/2];
+        for (const poly of suburbanClippedPolygons(part,overlappingGarages)) {
+          const m=createWorldPolygonPrism(poly,clipH,bodyMat,{uOrigin});
+          m.position.y=slab;
+          local.add(m);
+        }
+        if (h-clipH>.02) {
+          const upper=createWorldPolygonPrism(
+            [[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]],
+            h-clipH,bodyMat,{vOffset:clipH,uOrigin},
+          );
+          upper.position.y=slab+clipH;
+          local.add(upper);
+        }
+      }
     }
     const options={width:w,depth:d,ridgeHeight:ridge,roofMaterial:shingle,trimMaterial:roofEdge,tileWorldSize:1.6};
     const shape=part.roof ?? (heading ? "gableZ" : "hip");
@@ -194,9 +235,12 @@ export function buildFloridaSuburban(recipe, textures) {
   }
   // Breezy windows on the side of the main living space.
   if (!detail) for(const side of [-1,1]){
+    const wx=main.x+side*main.w/2, wz=main.z-main.d*.22;
+    const wy=main.h>4?3.55:1.44;
+    if (garages.some(g=>wy<slab+g.h && suburbanPointInPart(wx,wz,g,.05))) continue;
     const win=createWindow({width:1.08,height:1.0,frameColor:p.trim,glassColor:"#73a2ac",hasAC:false});
     win.rotation.y=side*Math.PI/2;
-    win.position.set(side*(main.w/2+.011),main.h>4?3.55:1.44,-main.d*.22);
+    win.position.set(side*(main.w/2+.011),wy,-main.d*.22);
     groups[0].add(win);
   }
 

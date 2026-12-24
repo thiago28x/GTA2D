@@ -9,7 +9,13 @@ import {
 } from "./parking-spots.js";
 import { getApproxBuildingSize } from "./building-footprints.js";
 import { isOnLandOrBridge } from "./island-math.js";
-import { closestPointOnSegment2D } from "./road-network.js";
+import {
+  closestPointOnSegment2D,
+  getEffectiveRoadPaths,
+  getRoadTypeSpec,
+  sampleRoadCurve,
+} from "./road-network.js";
+import { canMoveTo } from "./vehicle-physics.js";
 
 export const DEFAULT_CAR_PARKING_SIZE = Object.freeze({ width: 2.6, length: 5.0 });
 export const DEFAULT_GARAGE_BAY_SIZE = Object.freeze({ width: 3.0, length: 5.4 });
@@ -400,4 +406,231 @@ export function isCarParkingObjective(objective) {
     || objective.vehicleKind === "roadCar"
     || objective.isCarTarget,
   );
+}
+
+function normalizeAngleRad(angle) {
+  let a = angle;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+/**
+ * True when world point `(x, z)` lies within a parking bay box (plus optional margins).
+ */
+export function isPointInParkingBay(bay, x, z, marginX = 0.35, marginZ = 0.35) {
+  if (!bay || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const dx = x - bay.x;
+  const dz = z - bay.z;
+  const h = bay.heading ?? 0;
+  const c = Math.cos(h);
+  const s = Math.sin(h);
+  const localX = dx * c - dz * s;
+  const localZ = dx * s + dz * c;
+  const halfW = (bay.width || DEFAULT_GARAGE_BAY_SIZE.width) * 0.5;
+  const halfL = (bay.length || DEFAULT_GARAGE_BAY_SIZE.length) * 0.5;
+  return Math.abs(localX) <= halfW + marginX && Math.abs(localZ) <= halfL + marginZ;
+}
+
+/**
+ * True as soon as a vehicle's front bumper (or rear bumper when reversing in, or center)
+ * crosses the garage doorway threshold into `bay`.
+ */
+export function doesVehicleCrossGarageBay(bay, vehicle, {
+  marginX = 0.4,
+  frontMargin = 0.35,
+  backMargin = 0.5,
+} = {}) {
+  if (!bay || !vehicle || !Number.isFinite(vehicle.x) || !Number.isFinite(vehicle.z)) return false;
+  const halfD = (vehicle.spec?.length ?? 4.2) * 0.5;
+  const halfW = Math.max(0.35, (vehicle.spec?.width ?? 1.8) * 0.5 - 0.18);
+  const vh = vehicle.heading || 0;
+  const sinV = Math.sin(vh);
+  const cosV = Math.cos(vh);
+  const fx = vehicle.x + sinV * halfD;
+  const fz = vehicle.z + cosV * halfD;
+  const probes = [
+    [fx, fz],
+    [fx + cosV * halfW, fz - sinV * halfW],
+    [fx - cosV * halfW, fz + sinV * halfW],
+    [vehicle.x - sinV * halfD, vehicle.z - cosV * halfD],
+    [vehicle.x, vehicle.z],
+  ];
+  const h = bay.heading ?? 0;
+  const c = Math.cos(h);
+  const s = Math.sin(h);
+  const maxLocalX = (bay.width || DEFAULT_GARAGE_BAY_SIZE.width) * 0.5 + marginX;
+  const halfL = (bay.length || DEFAULT_GARAGE_BAY_SIZE.length) * 0.5;
+  for (const [px, pz] of probes) {
+    const dx = px - bay.x;
+    const dz = pz - bay.z;
+    const localX = dx * c - dz * s;
+    const localZ = dx * s + dz * c;
+    if (Math.abs(localX) <= maxLocalX && localZ <= halfL + frontMargin && localZ >= -halfL - backMargin) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Computes a neatly centered, straight pose inside a garage bay so any vehicle
+ * (even wide/long or parked crooked) sits cleanly inside the garage.
+ */
+export function alignVehicleInGarageBay(bay, vehicleHeading = 0) {
+  const h = bay?.heading ?? 0;
+  // bay.heading points outward toward the driveway (+localZ).
+  // Shift slightly inward (-0.18 m) from the +0.15 m bay offset so even long cars
+  // sit well clear of the garage door panel and back wall.
+  const inward = 0.18;
+  const noseIn = Math.cos((vehicleHeading || 0) - h) < 0;
+  return {
+    x: bay.x - Math.sin(h) * inward,
+    z: bay.z - Math.cos(h) * inward,
+    heading: normalizeAngleRad(noseIn ? h + Math.PI : h),
+  };
+}
+
+/**
+ * Picks an unoccupied garage bay from `bays`, preferring `preferredBayIndex` if free
+ * or the free bay closest to `near`. Returns `null` if all bays are occupied.
+ */
+export function findFreeGarageBay(bays = [], vehicles = [], {
+  excludeNetId = null,
+  preferredBayIndex = null,
+  near = null,
+} = {}) {
+  const occupied = (bay) => {
+    for (const v of vehicles) {
+      if (!v || v.netId === excludeNetId || v.sinking || v.state === "wrecked" || v.netState === "wrecked") continue;
+      if (isPointInParkingBay(bay, v.x, v.z, 0.25, 0.35)) return true;
+    }
+    return false;
+  };
+  const freeBays = bays.filter((bay) => !occupied(bay));
+  if (!freeBays.length) return null;
+  if (preferredBayIndex != null) {
+    const preferred = freeBays.find((b) => b.bayIndex === preferredBayIndex);
+    if (preferred) return preferred;
+  }
+  if (near && Number.isFinite(near.x) && Number.isFinite(near.z)) {
+    let best = freeBays[0];
+    let bestDist = Math.hypot(best.x - near.x, best.z - near.z);
+    for (let i = 1; i < freeBays.length; i++) {
+      const d = Math.hypot(freeBays[i].x - near.x, freeBays[i].z - near.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = freeBays[i];
+      }
+    }
+    return best;
+  }
+  return freeBays[0];
+}
+
+const sampledRoadCache = new WeakMap();
+
+function getSampledRoadsForMap(map) {
+  if (!map) return [];
+  let cached = sampledRoadCache.get(map);
+  if (!cached) {
+    cached = getEffectiveRoadPaths(map).map((r) => ({
+      samples: sampleRoadCurve(r.points, r.smooth !== false, 3.0, r.spans),
+      width: r.width || getRoadTypeSpec(r.type).width,
+    }));
+    sampledRoadCache.set(map, cached);
+  }
+  return cached;
+}
+
+/**
+ * Resolves a clear, road-aligned spawn pose in front of a home's driveway
+ * so exiting a home interior into a garage vehicle places the player on the road ready to drive.
+ */
+export function resolveGarageRoadExitPose(map, property, entry, {
+  vehicles = [],
+  excludeNetId = null,
+  colliderGrid = null,
+  vehicleSpec = null,
+} = {}) {
+  const drive = entry ? resolveBuildingParkingSpot(entry, { map, property }) : null;
+  const anchorX = drive?.x ?? property?.garagePoint?.spawnX ?? property?.garagePoint?.x ?? entry?.pos?.[0] ?? 0;
+  const anchorZ = drive?.z ?? property?.garagePoint?.spawnZ ?? property?.garagePoint?.z ?? entry?.pos?.[2] ?? 0;
+  const fallbackHeading = drive?.heading ?? property?.garagePoint?.spawnHeading ?? entry?.rotY ?? 0;
+
+  const sampledRoads = getSampledRoadsForMap(map);
+  let best = null;
+  for (const road of sampledRoads) {
+    const samples = road.samples;
+    if (!Array.isArray(samples) || samples.length < 2) continue;
+    for (let i = 0; i + 1 < samples.length; i++) {
+      const [ax, az] = samples[i];
+      const [bx, bz] = samples[i + 1];
+      const near = closestPointOnSegment2D(anchorX, anchorZ, ax, az, bx, bz);
+      if (near.dist < 42 && (!best || near.dist < best.dist)) {
+        const dx = bx - ax;
+        const dz = bz - az;
+        const len = Math.hypot(dx, dz);
+        if (len > 1e-4) {
+          best = {
+            dist: near.dist,
+            x: near.x,
+            z: near.z,
+            tx: dx / len,
+            tz: dz / len,
+            width: road.width || 5.8,
+          };
+        }
+      }
+    }
+  }
+
+  if (!best) {
+    return { x: anchorX, z: anchorZ, heading: fallbackHeading };
+  }
+
+  // Orient road tangent so the house's driveway sits on the right-hand (curb) side.
+  // Forward = (tx, tz), right-hand vector = (-tz, tx).
+  let { tx, tz } = best;
+  const hx = anchorX - best.x;
+  const hz = anchorZ - best.z;
+  if (hx * -tz + hz * tx < 0) {
+    tx = -tx;
+    tz = -tz;
+  }
+  const roadHeading = Math.atan2(tx, tz);
+  const rx = -tz;
+  const rz = tx;
+  const laneOffset = best.width >= 5.2 ? Math.min(1.45, best.width * 0.22) : 0;
+
+  const isClear = (cx, cz) => {
+    if (map && !isOnLandOrBridge(cx, cz, 0.5, map)) return false;
+    for (const v of vehicles) {
+      if (!v || v.netId === excludeNetId || v.sinking) continue;
+      if (Math.hypot(v.x - cx, v.z - cz) < 4.2) return false;
+    }
+    if (colliderGrid && vehicleSpec) {
+      const nearbyColliders = colliderGrid.query(cx, cz, 8);
+      if (!canMoveTo(cx, cz, roadHeading, vehicleSpec, nearbyColliders, map)) return false;
+    }
+    return true;
+  };
+
+  const alongOffsets = [0, 5, -5, 10, -10, 15, -15];
+  const lateralOffsets = laneOffset > 0 ? [laneOffset, 0] : [0];
+  for (const lat of lateralOffsets) {
+    for (const along of alongOffsets) {
+      const cx = best.x + rx * lat + tx * along;
+      const cz = best.z + rz * lat + tz * along;
+      if (isClear(cx, cz)) {
+        return { x: cx, z: cz, heading: roadHeading };
+      }
+    }
+  }
+
+  return {
+    x: best.x + rx * laneOffset,
+    z: best.z + rz * laneOffset,
+    heading: roadHeading,
+  };
 }

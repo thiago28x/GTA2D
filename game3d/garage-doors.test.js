@@ -149,4 +149,54 @@ describe("openable garage doors", () => {
     expect(bays.entries[0].holder.visible).toBe(false);
     expect(bays.entries[1].holder.visible).toBe(false);
   });
+
+  test("Palm Bend exterior mesh clips main house walls and slab around its full garage interior", async () => {
+    const prevDoc = globalThis.document;
+    globalThis.document = {
+      createElement: () => ({
+        width: 32, height: 32,
+        getContext: () => ({
+          fillStyle: "", strokeStyle: "", lineWidth: 1,
+          fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {}, arc() {},
+        }),
+      }),
+    };
+    try {
+      const { PRESETS } = await import("../buildings3d/recipes.js");
+      const { buildFloridaSuburban } = await import("../buildings3d/archetypes/floridaSuburban.js");
+      const { FLORIDA_HOME_LAYOUTS } = await import("../shared/florida-suburban.js");
+      const textures = [];
+      const root = buildFloridaSuburban(PRESETS.palm_bend_garage_house, textures);
+      root.updateMatrixWorld(true);
+      const garage = FLORIDA_HOME_LAYOUTS.palmBend.parts.find((p) => p.role === "garage");
+      const cg = Math.cos(garage.heading), sg = Math.sin(garage.heading);
+      const mainGroup = root.children.find((c) => c.name === "main");
+      expect(mainGroup).toBeTruthy();
+
+      let intruding = 0;
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
+      mainGroup.traverse((node) => {
+        if (!node.isMesh || !node.geometry) return;
+        const pos = node.geometry.attributes.position, idx = node.geometry.index;
+        const count = idx ? idx.count : pos.count;
+        for (let i = 0; i < count; i += 3) {
+          const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+          a.fromBufferAttribute(pos, ia).applyMatrix4(node.matrixWorld);
+          b.fromBufferAttribute(pos, ib).applyMatrix4(node.matrixWorld);
+          c.fromBufferAttribute(pos, ic).applyMatrix4(node.matrixWorld);
+          for (const [u, v, w] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3]]) {
+            p.set(a.x * u + b.x * v + c.x * w, a.y * u + b.y * v + c.y * w, a.z * u + b.z * v + c.z * w);
+            if (p.y < 0.02 || p.y >= 0.14 + garage.h - 0.02) continue;
+            const dx = p.x - garage.x, dz = p.z - garage.z;
+            const lx = dx * cg - dz * sg, lz = dx * sg + dz * cg;
+            if (Math.abs(lx) < garage.w / 2 - 0.05 && Math.abs(lz) < garage.d / 2 - 0.05) intruding++;
+          }
+        }
+      });
+      expect(intruding).toBe(0);
+      for (const tex of textures) tex.dispose?.();
+    } finally {
+      globalThis.document = prevDoc;
+    }
+  });
 });

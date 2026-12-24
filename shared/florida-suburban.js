@@ -77,8 +77,190 @@ export function suburbanLayout(recipe) {
   return FLORIDA_HOME_LAYOUTS[recipe.suburban];
 }
 
+const POLY_EPS = 1e-6;
+
+function partPoint(part, lx, lz) {
+  const h = part.heading || 0;
+  const c = Math.cos(h), s = Math.sin(h);
+  return [part.x + lx * c + lz * s, part.z - lx * s + lz * c];
+}
+
+function toPartLocal(part, [wx, wz]) {
+  const h = part.heading || 0;
+  const dx = wx - part.x, dz = wz - part.z;
+  const c = Math.cos(h), s = Math.sin(h);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+export function suburbanPartPolygon(part, padW = 0, padD = 0) {
+  const hw = (part.w + padW) / 2, hd = (part.d + padD) / 2;
+  return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => partPoint(part, x, z));
+}
+
+function polyEdges(poly) {
+  return poly.map((p, i) => [p, poly[(i + 1) % poly.length]]);
+}
+
+function polyCross(a, b, q) {
+  return (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+}
+
+function polyLerp(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+function polyArea(poly) {
+  return Math.abs(polyEdges(poly).reduce((sum, [[x, z], [u, v]]) => sum + x * v - u * z, 0)) / 2;
+}
+
+function cutPoly(poly, a, b, side) {
+  const out = [];
+  for (const [p, q] of polyEdges(poly)) {
+    const m = polyCross(a, b, p) * side;
+    const n = polyCross(a, b, q) * side;
+    const keepP = m >= -POLY_EPS, keepQ = n >= -POLY_EPS;
+    if (keepP) out.push(p);
+    if (keepP !== keepQ && Math.abs(m - n) > POLY_EPS) {
+      out.push(polyLerp(p, q, m / (m - n)));
+    }
+  }
+  const deduped = out.filter((p, i) => i === 0 || Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > POLY_EPS);
+  if (deduped.length > 1 && Math.hypot(deduped[deduped.length - 1][0] - deduped[0][0], deduped[deduped.length - 1][1] - deduped[0][1]) <= POLY_EPS) {
+    deduped.pop();
+  }
+  return deduped;
+}
+
+function polyOverlaps(poly, mask) {
+  let cur = poly;
+  for (const [a, b] of polyEdges(mask)) {
+    if (cur.length < 3) return false;
+    cur = cutPoly(cur, a, b, 1);
+  }
+  return cur.length >= 3 && polyArea(cur) > 1e-4;
+}
+
+function subtractPoly(poly, mask) {
+  if (!polyOverlaps(poly, mask)) return [poly];
+  const pieces = [];
+  let cur = poly;
+  for (const [a, b] of polyEdges(mask)) {
+    if (cur.length < 3) break;
+    const outside = cutPoly(cur, a, b, -1);
+    if (outside.length >= 3 && polyArea(outside) > 1e-4) pieces.push(outside);
+    cur = cutPoly(cur, a, b, 1);
+  }
+  return pieces;
+}
+
+export function suburbanPartsOverlap(partA, partB, padW = 0, padD = 0) {
+  return polyOverlaps(suburbanPartPolygon(partA, padW, padD), suburbanPartPolygon(partB, padW, padD));
+}
+
+export function suburbanPointInPart(wx, wz, part, margin = 0) {
+  const [lx, lz] = toPartLocal(part, [wx, wz]);
+  return Math.abs(lx) <= part.w / 2 + margin && Math.abs(lz) <= part.d / 2 + margin;
+}
+
+/**
+ * Returns `part`'s 2D polygons (in `part`-local space) after subtracting any
+ * overlapping `garages` so garage bays remain completely unobstructed.
+ */
+export function suburbanClippedPolygons(part, garages, padW = 0, padD = 0) {
+  let polys = [suburbanPartPolygon(part, padW, padD)];
+  for (const g of garages) {
+    const mask = suburbanPartPolygon(g, padW, padD);
+    polys = polys.flatMap((poly) => subtractPoly(poly, mask));
+  }
+  return polys.map((poly) => poly.map((pt) => toPartLocal(part, pt)));
+}
+
+function maskXRangeOverZStrip(mask, za, zb) {
+  const xs = [];
+  for (const [p, q] of polyEdges(mask)) {
+    const minZ = Math.min(p[1], q[1]), maxZ = Math.max(p[1], q[1]);
+    if (maxZ < za - POLY_EPS || minZ > zb + POLY_EPS) continue;
+    if (p[1] >= za - POLY_EPS && p[1] <= zb + POLY_EPS) xs.push(p[0]);
+    if (q[1] >= za - POLY_EPS && q[1] <= zb + POLY_EPS) xs.push(q[0]);
+    const dz = q[1] - p[1];
+    if (Math.abs(dz) > POLY_EPS) {
+      for (const zLine of [za, zb]) {
+        const t = (zLine - p[1]) / dz;
+        if (t >= -POLY_EPS && t <= 1 + POLY_EPS) {
+          xs.push(p[0] + (q[0] - p[0]) * Math.max(0, Math.min(1, t)));
+        }
+      }
+    }
+  }
+  if (!xs.length) return null;
+  return [Math.min(...xs), Math.max(...xs)];
+}
+
+function clippedPartBoxes(part, garages, scale) {
+  const { w, d, heading = 0 } = part;
+  const overlapping = garages.filter((g) => suburbanPartsOverlap(part, g));
+  if (!overlapping.length) {
+    return [{
+      x: part.x * scale, z: part.z * scale,
+      halfW: w * scale / 2, halfD: d * scale / 2, heading,
+    }];
+  }
+  const localMasks = overlapping.map((g) => suburbanPartPolygon(g).map((pt) => toPartLocal(part, pt)));
+  const zBreaks = new Set([-d / 2, d / 2]);
+  for (const mask of localMasks) {
+    const zs = mask.map((p) => p[1]);
+    const lo = Math.max(-d / 2, Math.min(...zs)), hi = Math.min(d / 2, Math.max(...zs));
+    for (const [, pz] of mask) {
+      if (pz > -d / 2 + POLY_EPS && pz < d / 2 - POLY_EPS) zBreaks.add(pz);
+    }
+    if (hi - lo > 0.2) {
+      const steps = 8;
+      for (let i = 1; i < steps; i++) zBreaks.add(lo + (hi - lo) * (i / steps));
+    }
+  }
+  const sortedZ = [...zBreaks].sort((a, b) => a - b).filter((z, i, arr) => i === 0 || z - arr[i - 1] > 1e-4);
+  const strips = [];
+  for (let i = 0; i < sortedZ.length - 1; i++) {
+    const za = sortedZ[i], zb = sortedZ[i + 1];
+    if (zb - za < 0.04) continue;
+    let spans = [[-w / 2, w / 2]];
+    for (const mask of localMasks) {
+      const cut = maskXRangeOverZStrip(mask, za, zb);
+      if (!cut) continue;
+      const [gxMin, gxMax] = cut;
+      const next = [];
+      for (const [xa, xb] of spans) {
+        if (gxMax <= xa + POLY_EPS || gxMin >= xb - POLY_EPS) {
+          next.push([xa, xb]);
+        } else {
+          if (gxMin - xa > 0.05) next.push([xa, gxMin]);
+          if (xb - gxMax > 0.05) next.push([gxMax, xb]);
+        }
+      }
+      spans = next;
+    }
+    for (const [xa, xb] of spans) {
+      if (xb - xa < 0.05) continue;
+      const prev = strips.find((s) => Math.abs(s.zb - za) < 1e-4 && Math.abs(s.xa - xa) < 1e-4 && Math.abs(s.xb - xb) < 1e-4);
+      if (prev) prev.zb = zb;
+      else strips.push({ xa, xb, za, zb });
+    }
+  }
+  return strips.map(({ xa, xb, za, zb }) => {
+    const [wx, wz] = partPoint(part, (xa + xb) / 2, (za + zb) / 2);
+    return {
+      x: wx * scale,
+      z: wz * scale,
+      halfW: ((xb - xa) * scale) / 2,
+      halfD: ((zb - za) * scale) / 2,
+      heading,
+    };
+  });
+}
+
 export function suburbanPartBoxes(layout, scale = 1) {
   const wallT = 0.28;
+  const garages = layout.parts.filter((p) => p.role === "garage");
   const out = [];
   for (const part of [...layout.parts, ...(layout.projections ?? [])]) {
     const { x, z, w, d, heading = 0, role } = part;
@@ -96,7 +278,7 @@ export function suburbanPartBoxes(layout, scale = 1) {
       addWall(w / 2 - wallT / 2, 0, wallT / 2, d / 2);
       addWall(0, -d / 2 + wallT / 2, w / 2, wallT / 2);
     } else {
-      out.push({ x: x * scale, z: z * scale, halfW: w * scale / 2, halfD: d * scale / 2, heading });
+      out.push(...clippedPartBoxes(part, garages, scale));
     }
   }
   return out;

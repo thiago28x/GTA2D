@@ -588,6 +588,10 @@
     <h2 data-icon="sliders">Selection</h2>
     <div id="selName">Nothing selected</div>
     <div id="selMeta">Click a house, tree, car or prop.</div>
+    <details id="selectionMembersFold" class="editor-fold" data-tone="objects" open hidden>
+      <summary data-icon="list-bullets">In selection <span class="editor-count" id="selectionMembersCount"></span></summary>
+      <div id="selectionMembersList"></div>
+    </details>
     <div id="transformWrap" hidden>
     <div class="section-title">Transform</div>
     <div class="fields">
@@ -3391,6 +3395,34 @@ const fruitInspector = createEditorFruitInspector({
   getSelection: selectedRecords,
   onChange: () => pushHistory({ refreshGround: false }),
 });
+function refreshSelectionMembers(recs) {
+  const fold = $("selectionMembersFold");
+  const list = $("selectionMembersList");
+  const count = $("selectionMembersCount");
+  const show = recs.length > 1;
+  fold.hidden = !show;
+  if (!show) {
+    list.replaceChildren();
+    count.textContent = "";
+    return;
+  }
+  count.textContent = String(recs.length);
+  const frag = document.createDocumentFragment();
+  for (const rec of recs) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "item";
+    const name = document.createElement("span");
+    name.textContent = rec.name;
+    const cat = document.createElement("span");
+    cat.textContent = CATEGORY_LABEL[rec.category] || rec.category;
+    btn.append(name, cat);
+    btn.addEventListener("click", () => selectRecord(rec, { lot: false }));
+    btn.addEventListener("dblclick", () => { selectRecord(rec, { lot: false }); focusSelection(); });
+    frag.append(btn);
+  }
+  list.replaceChildren(frag);
+}
 function refreshSelectionUI() {
   if (modelScaleEdit && !selection.has(modelScaleEdit.selectedId)) closeModelScale();
   refreshPadInspector(selectedRecords());
@@ -3413,7 +3445,9 @@ function refreshSelectionUI() {
   updateSelectionBounds();
   requestEditorDraw();
   const recs = selectedRecords();
+  $("editorObjectBrowser").hidden = Boolean(recs.length || selectedGroundPad);
   $("transformWrap").hidden = !recs.length;
+  refreshSelectionMembers(recs);
   fruitInspector.refresh(recs);
   const building = recs.length === 1 && (recs[0].category === "building" || recs[0].obj.userData.isBuilding || recs[0].obj.userData.modelScale);
   const interiorBuilding = selectedInteriorBuilding(recs);

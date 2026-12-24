@@ -119,11 +119,11 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
         case C2S.NPC_ACTION:
           return room.handleNpcAction(id, msg);
         case C2S.INTERIOR_ENTER:
-          return room.handleInteriorEnter(id, msg.doorId);
+          return room.handleInteriorEnter(id, msg.doorId, { viaGarage: Boolean(msg.viaGarage), bayIndex: msg.bayIndex ?? null });
         case C2S.INTERIOR_MOVE:
           return room.handleInteriorMove(id, msg);
         case C2S.INTERIOR_EXIT:
-          return room.handleInteriorExit(id, msg.visitId);
+          return room.handleInteriorExit(id, msg.visitId, { vehicleId: msg.vehicleId ?? null });
         case C2S.INTERIOR_TRANSACT:
           return room.handleInteriorTransact(id, msg);
         case C2S.FOAM_REPAIR:

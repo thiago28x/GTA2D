@@ -194,9 +194,11 @@
   .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .row button { flex: 1; }
   #listTools { display: grid; grid-template-columns: 1fr 108px; gap: 6px; margin-bottom: 8px; }
-  #objectList { overflow-y: auto; flex: none; min-height: 80px; max-height: 42vh; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
-  #objectList .item { display: flex; justify-content: space-between; gap: 6px; width: 100%;
+  #objectList, #selectionMembersList { overflow-y: auto; flex: none; min-height: 80px; max-height: 42vh; border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; }
+  #selectionMembersList { min-height: 0; max-height: 220px; }
+  #objectList .item, #selectionMembersList .item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;
     text-align: left; background: transparent; border: 0; border-radius: 5px; padding: 7px 9px; font-size: 13px; }
+  #selectionMembersList .item span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .windowed-list-host { padding-top: 0 !important; }
   .windowed-list-content .item { box-sizing: border-box; align-items: center; min-width: 0; overflow: hidden; }
   .windowed-list-content .item span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -206,9 +208,9 @@
   #vertexList .item { display: flex; justify-content: space-between; width: 100%; text-align: left; background: transparent; border:0; border-radius:5px; padding:7px 9px; font-size:13px; color:#eef2f6; }
   #vertexList .item.selected { background:#d96b27; font-weight:800; color:#fff; }
   #vertexList .item span:last-child { opacity:.8; font-size:11px; }
-  #objectList .item:hover { background: rgba(255,255,255,.09); }
+  #objectList .item:hover, #selectionMembersList .item:hover { background: rgba(255,255,255,.09); }
   #objectList .item.selected { background: #d96b27; color: #fff; font-weight: 800; }
-  #objectList .item span:last-child { color: #a9bacd; font-size: 11px; }
+  #objectList .item span:last-child, #selectionMembersList .item span:last-child { color: #a9bacd; font-size: 11px; flex: none; }
   #objectList .item.selected span:last-child { color: #ffe1c4; }
   #statusbar { left: 64px; bottom: 10px; right: 300px; padding: 8px 12px; font-size: 12px; font-weight: 600;
     color: #dbe4ef; display: flex; justify-content: space-between; gap: 14px; }

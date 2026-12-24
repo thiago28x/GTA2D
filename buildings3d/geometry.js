@@ -55,6 +55,65 @@ export function createWorldBox(width, height, depth, material, tileWorldSize = 2
 }
 
 /**
+ * Extrudes an arbitrary 2D `[x, z]` polygon upward from `y = 0` to `height`
+ * with seamless world-unit UVs matching `createWorldBox`.
+ */
+export function createWorldPolygonPrism(polygon, height, material, {
+  tileWorldSize = 2.0,
+  vOffset = 0,
+  uOrigin = [0, 0],
+} = {}) {
+  const shape = new THREE.Shape();
+  polygon.forEach(([px, pz], i) => {
+    if (i === 0) shape.moveTo(px, -pz);
+    else shape.lineTo(px, -pz);
+  });
+  shape.closePath();
+
+  const geo = privateResource(new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: false,
+    curveSegments: 1,
+  }));
+  geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+
+  const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+  const uv = geo.attributes.uv;
+  const [ox, oz] = uOrigin;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = norm.getX(i);
+    const ny = norm.getY(i);
+    const nz = norm.getZ(i);
+    let u, v;
+    if (Math.abs(ny) > 0.5) {
+      u = (x - ox) / tileWorldSize;
+      v = (z - oz) / tileWorldSize;
+    } else if (Math.abs(nx) > 0.99) {
+      u = (z - oz) / tileWorldSize;
+      v = (y + vOffset) / tileWorldSize;
+    } else if (Math.abs(nz) > 0.99) {
+      u = (x - ox) / tileWorldSize;
+      v = (y + vOffset) / tileWorldSize;
+    } else {
+      u = (-(x - ox) * nz + (z - oz) * nx) / tileWorldSize;
+      v = (y + vOffset) / tileWorldSize;
+    }
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
  * Builds a solid triangular gable end wall prism (fills the triangle under a gable roof).
  * Ridge runs along the X axis by default (gable triangles at +X and -X ends).
  */
@@ -120,7 +179,7 @@ export function createGableRoof({
 }) {
   const group = new THREE.Group();
 
-  // If ridge runs along Z, build along X with swapped width/depth then rotate Y 90┬░
+  // If ridge runs along Z, build along X with swapped width/depth then rotate Y 90°
   const w = ridgeAxis === "x" ? width : depth;
   const d = ridgeAxis === "x" ? depth : width;
 

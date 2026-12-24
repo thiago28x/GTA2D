@@ -546,18 +546,23 @@ export class NetClient {
     this.indoorTime = 0;
   }
 
-  sendInteriorEnter(doorId) {
+  sendInteriorEnter(doorId, { viaGarage = false, bayIndex = null } = {}) {
     if (!this.isOnline) return false;
     this.unsentInput = null;
-    this.ws.send(encodeMessage({ type: C2S.INTERIOR_ENTER, doorId }));
+    this.ws.send(encodeMessage({
+      type: C2S.INTERIOR_ENTER,
+      doorId,
+      ...(viaGarage ? { viaGarage: true } : {}),
+      ...(Number.isInteger(bayIndex) ? { bayIndex } : {}),
+    }));
     return true;
   }
 
-  sendInteriorExit() {
+  sendInteriorExit({ vehicleId = null } = {}) {
     if (!this.isOnline) return false;
     this.unsentInput = null;
     this.flushInteriorInput();
-    this.ws.send(encodeMessage({ type: C2S.INTERIOR_EXIT, visitId:this.visitId }));
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_EXIT, visitId:this.visitId, ...(vehicleId != null ? { vehicleId } : {}) }));
     return true;
   }
 

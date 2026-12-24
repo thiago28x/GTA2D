@@ -31,12 +31,14 @@ function isBarVenue(type) {
   return type === "bar" || Object.hasOwn(BAR_LAYOUTS, type);
 }
 
-export function createVisit(type, doorId) {
+export function createVisit(type, doorId, { viaGarage = false } = {}) {
   const enteredAt = Date.now();
   const cast = interiorCast(type);
+  const room = interiorRoom(type);
+  const spawn = viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
   return {
     type, doorId, enteredAt, visitId:crypto.randomUUID(), cast,
-    position:{...interiorRoom(type).spawn, vx:0, vz:0, animPhase:0},
+    position:{...spawn, vx:0, vz:0, animPhase:0},
     obstacles:[...interiorColliders(type), ...residentColliders(cast)], conversations:new Map(),
     credit:.2, lastMove:enteredAt, busy:false,
   };

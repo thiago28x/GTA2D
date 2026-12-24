@@ -298,7 +298,7 @@ function garageProps(part,def){
     prop(["workbench",...point(part,part.w/2-.29,part.d/2-1.1),heading-q,.91,.43]),
     prop(["garageRack",...point(part,-part.w/2+.25,part.d/2-.92),heading+q,.73,.31]),
     placed("toolChest",part.w/2-.34,part.d/2-.47,.48,.33),
-    placed("utilityLamp",0,part.d/2-.24),
+    prop(["utilityLamp",...point(part,part.w/2-.22,part.d/2-1.1),heading-q]),
   ];
   return [
     ...mats,
@@ -384,6 +384,25 @@ export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entri
   const walls=roomWallWindows(geometry.walls,def.rooms);
   const floors=labelRooms(geometry.floors,def.rooms);
   const props=[...def.props.map(prop),...(def.plants??housePlants[preset]??[]).map(prop),...(garage?garageProps(garage,def):[])];
+  const garageMats = garage ? props.filter(p => p.type === "garageMat").map(p => ({
+    x: p.x, z: p.z, heading: p.heading ?? 0, w: p.w, d: p.d,
+  })) : [];
+  const garagePortal = garage ? portals.find(pt => pt.role === "garage") : null;
+  let garageSpawn = null;
+  if (garage && garagePortal) {
+    const gx = (garagePortal.x1 + garagePortal.x2) / 2;
+    const gz = (garagePortal.z1 + garagePortal.z2) / 2;
+    const target = garageMats[0] ?? garage;
+    const toCenterDist = Math.hypot(garage.x - gx, garage.z - gz);
+    const step = toCenterDist > 0.25 ? 0.18 / toCenterDist : 0;
+    const sx = gx + (garage.x - gx) * step;
+    const sz = gz + (garage.z - gz) * step;
+    garageSpawn = {
+      x: sx,
+      z: sz,
+      heading: Math.atan2(target.x - sx, target.z - sz),
+    };
+  }
   const exteriorEntry={x:entry[0],z:entry[1],...(def.approachZ?{approachZ:def.approachZ}:{})};
   const spawn={x:entry[0],z:entry[1]-.89,heading:pi};
   const exit={x:entry[0],z:entry[1]-.23,radius:.94};
@@ -395,5 +414,7 @@ export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entri
     floors,walls,portals,props,palette:def.palette,colliders,
     ...(def.rooms?{rooms:def.rooms,storage:floors.filter(f=>f.room==="storage").map(f=>({x:f.x,z:f.z,w:f.w,d:f.d,polygon:f.polygon}))}:{}),
     spawn,exit,exteriorEntry,garageBays:garage?suburbanGarageBays(garage).length:0,
+    ...(garageMats.length ? { garageMats } : {}),
+    ...(garageSpawn ? { garageSpawn } : {}),
   })];
 })));

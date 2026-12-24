@@ -17462,6 +17462,14 @@
       {
         "objectId": "added-3-house-mansion-magnolia",
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-buttonwood-bend",
+        "autoFence": false
+      },
+      {
+        "objectId": "added-2-house-ref6",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -18005,6 +18013,193 @@
         "b": [
           181.5,
           73.5
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          157,
+          31.5
+        ],
+        "b": [
+          154,
+          4
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          154.056,
+          4.515
+        ],
+        "b": [
+          164,
+          6.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          164,
+          6.5
+        ],
+        "b": [
+          163.5,
+          8
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          163.5,
+          8
+        ],
+        "b": [
+          165.5,
+          8.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          165.5,
+          8.5
+        ],
+        "b": [
+          166,
+          7
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          166,
+          7
+        ],
+        "b": [
+          171,
+          8
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          171,
+          8
+        ],
+        "b": [
+          172,
+          11.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          172,
+          11.5
+        ],
+        "b": [
+          173.5,
+          13.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          173.5,
+          13.5
+        ],
+        "b": [
+          176.5,
+          17
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          176.363,
+          16.84
+        ],
+        "b": [
+          169.5,
+          22.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          169.5,
+          22.5
+        ],
+        "b": [
+          162,
+          27.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          157,
+          30.5
+        ],
+        "b": [
+          158.5,
+          29.5
+        ],
+        "kind": "hedge"
+      },
+      {
+        "a": [
+          136,
+          1.5
+        ],
+        "b": [
+          136,
+          14
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          136,
+          1.5
+        ],
+        "b": [
+          140,
+          2
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          143,
+          2.5
+        ],
+        "b": [
+          154.056,
+          4.515
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          155,
+          16
+        ],
+        "b": [
+          141.5,
+          17
+        ],
+        "kind": "picket"
+      },
+      {
+        "a": [
+          141.5,
+          17
+        ],
+        "b": [
+          136,
+          14
         ],
         "kind": "picket"
       }
@@ -18747,30 +18942,6 @@
       ]
     },
     {
-      "id": "vk-lot-47",
-      "source": "added",
-      "name": "Aster 99",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        132.02,
-        0,
-        29.57
-      ],
-      "rotY": 0.3,
-      "scale": 0.979,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_ref4",
-      "seed": 6247
-    },
-    {
       "id": "vk-lot-49",
       "source": "added",
       "name": "Aster 103",
@@ -18795,41 +18966,17 @@
       "seed": 6249
     },
     {
-      "id": "vk-lot-50",
-      "source": "added",
-      "name": "Aster 105",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        143.81,
-        0,
-        29.4
-      ],
-      "rotY": 0.46,
-      "scale": 0.984,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_ref3",
-      "seed": 6250
-    },
-    {
       "id": "vk-lot-52",
       "source": "added",
       "name": "Aster 109",
       "category": "building",
       "deleted": false,
       "pos": [
-        155.74,
+        162,
         0,
-        23.5
+        19
       ],
-      "rotY": 0.614,
+      "rotY": 0.598,
       "scale": 1,
       "pad": {
         "mode": "hidden",
@@ -19335,30 +19482,6 @@
       },
       "assetType": "house:detailed_coastal_stilt",
       "seed": 6308
-    },
-    {
-      "id": "vk-lot-109",
-      "source": "added",
-      "name": "Juniper 223",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        136.39,
-        0,
-        9.42
-      ],
-      "rotY": -2.54,
-      "scale": 1.044,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:detailed_ref4",
-      "seed": 6309
     },
     {
       "id": "vk-lot-113",
@@ -21040,22 +21163,6 @@
       "seed": 7568
     },
     {
-      "id": "vk-green-1094",
-      "source": "added",
-      "name": "grass",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        157.074,
-        0,
-        7.873
-      ],
-      "rotY": 2.93,
-      "scale": 1.12,
-      "assetType": "grass",
-      "seed": 7569
-    },
-    {
       "id": "vk-green-1136",
       "source": "added",
       "name": "grass",
@@ -22112,22 +22219,6 @@
       "seed": 8566
     },
     {
-      "id": "vk-polish-ridge-lot-edge-368",
-      "source": "added",
-      "name": "ridge lot edge",
-      "category": "fence",
-      "deleted": false,
-      "pos": [
-        150.199,
-        0,
-        27.833
-      ],
-      "rotY": 0.46,
-      "scale": 0.84,
-      "assetType": "hedge",
-      "seed": 8567
-    },
-    {
       "id": "vk-polish-west-lot-edge-369",
       "source": "added",
       "name": "west lot edge",
@@ -22950,40 +23041,6 @@
       "parentId": "vk-lot-17"
     },
     {
-      "id": "vk-street-drive-479",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        137.924,
-        0,
-        36.53
-      ],
-      "rotY": 1.936,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11478,
-      "parentId": "vk-lot-47"
-    },
-    {
-      "id": "vk-street-drive-481",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        162.804,
-        0,
-        23.215
-      ],
-      "rotY": 2.16,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11480,
-      "parentId": "vk-lot-52"
-    },
-    {
       "id": "vk-street-drive-488",
       "source": "added",
       "name": "Empty private parking pad",
@@ -23050,23 +23107,6 @@
       "assetType": "house:rh-porch-walk",
       "seed": 11490,
       "parentId": "vk-lot-81"
-    },
-    {
-      "id": "vk-street-drive-500",
-      "source": "added",
-      "name": "Empty private parking pad",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        143.118,
-        0,
-        5.976
-      ],
-      "rotY": 4.511,
-      "scale": 0.65,
-      "assetType": "house:rh-porch-walk",
-      "seed": 11499,
-      "parentId": "vk-lot-109"
     },
     {
       "id": "vk-street-drive-501",
@@ -23461,22 +23501,6 @@
       "scale": 1,
       "assetType": "leafy",
       "seed": 11541
-    },
-    {
-      "id": "vk-street-road-green-543",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        160.693,
-        0,
-        27.485
-      ],
-      "rotY": -2.583,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11542
     },
     {
       "id": "vk-street-road-green-544",
@@ -25511,22 +25535,6 @@
       "seed": 11677
     },
     {
-      "id": "vk-street-road-green-679",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        166.832,
-        0,
-        8.099
-      ],
-      "rotY": -0.198,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11678
-    },
-    {
       "id": "vk-street-road-green-680",
       "source": "added",
       "name": "Roadside planter",
@@ -26337,23 +26345,6 @@
       "parentId": "vk-lot-18"
     },
     {
-      "id": "vk-home-pad-747",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        132.02,
-        0,
-        29.57
-      ],
-      "rotY": 0.3,
-      "scale": 1.037,
-      "assetType": "house:rh-homepad",
-      "seed": 26746,
-      "parentId": "vk-lot-47"
-    },
-    {
       "id": "vk-home-pad-748",
       "source": "added",
       "name": "Tan house foundation",
@@ -26369,40 +26360,6 @@
       "assetType": "house:rh-homepad",
       "seed": 26747,
       "parentId": "vk-lot-49"
-    },
-    {
-      "id": "vk-home-pad-749",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        143.81,
-        0,
-        29.4
-      ],
-      "rotY": 0.46,
-      "scale": 0.91,
-      "assetType": "house:rh-homepadsquare",
-      "seed": 26748,
-      "parentId": "vk-lot-50"
-    },
-    {
-      "id": "vk-home-pad-751",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        155.74,
-        0,
-        23.5
-      ],
-      "rotY": 0.53,
-      "scale": 0.92,
-      "assetType": "house:rh-homepad",
-      "seed": 26750,
-      "parentId": "vk-lot-52"
     },
     {
       "id": "vk-home-pad-752",
@@ -26624,23 +26581,6 @@
       "assetType": "house:rh-homepadsquare",
       "seed": 26780,
       "parentId": "vk-lot-108"
-    },
-    {
-      "id": "vk-home-pad-782",
-      "source": "added",
-      "name": "Tan house foundation",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        136.16,
-        0,
-        10.039
-      ],
-      "rotY": -2.54,
-      "scale": 1.095,
-      "assetType": "house:rh-homepad",
-      "seed": 26781,
-      "parentId": "vk-lot-109"
     },
     {
       "id": "vk-home-pad-783",
@@ -27391,40 +27331,6 @@
       "parentId": "vk-lot-18"
     },
     {
-      "id": "vk-home-yard-895",
-      "source": "added",
-      "name": "trash",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        128.536,
-        0,
-        32.49
-      ],
-      "rotY": 0.101,
-      "scale": 0.911,
-      "assetType": "trash",
-      "seed": 26894,
-      "parentId": "vk-lot-47"
-    },
-    {
-      "id": "vk-home-yard-896",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        128.997,
-        0,
-        33.979
-      ],
-      "rotY": 0.247,
-      "scale": 1.07,
-      "assetType": "shrubPot",
-      "seed": 26895,
-      "parentId": "vk-lot-47"
-    },
-    {
       "id": "vk-home-yard-897",
       "source": "added",
       "name": "Porch planter",
@@ -27457,91 +27363,6 @@
       "assetType": "shrubPot",
       "seed": 26897,
       "parentId": "vk-lot-49"
-    },
-    {
-      "id": "vk-home-yard-899",
-      "source": "added",
-      "name": "mailbox",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        139.652,
-        0,
-        33.029
-      ],
-      "rotY": 0.433,
-      "scale": 0.988,
-      "assetType": "mailbox",
-      "seed": 26898,
-      "parentId": "vk-lot-50"
-    },
-    {
-      "id": "vk-home-yard-900",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        140.272,
-        0,
-        34.28
-      ],
-      "rotY": 0.335,
-      "scale": 0.857,
-      "assetType": "shrubPot",
-      "seed": 26899,
-      "parentId": "vk-lot-50"
-    },
-    {
-      "id": "vk-home-yard-903",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        152.674,
-        0,
-        26.936
-      ],
-      "rotY": 0.563,
-      "scale": 1.018,
-      "assetType": "shrubPot",
-      "seed": 26902,
-      "parentId": "vk-lot-52"
-    },
-    {
-      "id": "vk-home-yard-904",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        153.3,
-        0,
-        28.004
-      ],
-      "rotY": 0.641,
-      "scale": 0.891,
-      "assetType": "shrubPot",
-      "seed": 26903,
-      "parentId": "vk-lot-52"
-    },
-    {
-      "id": "vk-home-yard-905",
-      "source": "added",
-      "name": "mailbox",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        151.791,
-        0,
-        25.428
-      ],
-      "rotY": 0.662,
-      "scale": 1.095,
-      "assetType": "mailbox",
-      "seed": 26904,
-      "parentId": "vk-lot-52"
     },
     {
       "id": "vk-home-yard-906",
@@ -28069,40 +27890,6 @@
       "assetType": "lawnChair",
       "seed": 26973,
       "parentId": "vk-lot-108"
-    },
-    {
-      "id": "vk-home-yard-975",
-      "source": "added",
-      "name": "lawnChair",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        138.933,
-        0,
-        5.398
-      ],
-      "rotY": -2.481,
-      "scale": 1.014,
-      "assetType": "lawnChair",
-      "seed": 26974,
-      "parentId": "vk-lot-109"
-    },
-    {
-      "id": "vk-home-yard-976",
-      "source": "added",
-      "name": "Porch planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        137.993,
-        0,
-        4.028
-      ],
-      "rotY": -2.356,
-      "scale": 1.09,
-      "assetType": "shrubPot",
-      "seed": 26975,
-      "parentId": "vk-lot-109"
     },
     {
       "id": "vk-home-yard-977",
@@ -29416,22 +29203,6 @@
       "seed": 27159
     },
     {
-      "id": "vk-home-brush-1161",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        143.677,
-        0,
-        21.769
-      ],
-      "rotY": 2.58,
-      "scale": 1.147,
-      "assetType": "leafy",
-      "seed": 27160
-    },
-    {
       "id": "vk-home-brush-1163",
       "source": "added",
       "name": "Island foliage brush",
@@ -29494,22 +29265,6 @@
       "scale": 0.834,
       "assetType": "bush",
       "seed": 27168
-    },
-    {
-      "id": "vk-home-brush-1170",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        146.011,
-        0,
-        10.328
-      ],
-      "rotY": 5.776,
-      "scale": 0.721,
-      "assetType": "grass",
-      "seed": 27169
     },
     {
       "id": "vk-home-brush-1171",
@@ -31030,38 +30785,6 @@
       "scale": 0.859,
       "assetType": "grass",
       "seed": 27345
-    },
-    {
-      "id": "added-1-house-parkingSmall",
-      "source": "added",
-      "name": "Small Parking Lot",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        168,
-        0,
-        21.5
-      ],
-      "rotY": 2.16,
-      "scale": 1,
-      "assetType": "house:parkingSmall",
-      "seed": 20365
-    },
-    {
-      "id": "added-2-house-parkingSmall",
-      "source": "added",
-      "name": "Small Parking Lot",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        162.5,
-        0,
-        6
-      ],
-      "rotY": 0,
-      "scale": 1,
-      "assetType": "house:parkingSmall",
-      "seed": 77433
     },
     {
       "id": "vk-redban-drive",
@@ -34208,22 +33931,6 @@
       "scale": 1,
       "assetType": "rust-poplar",
       "seed": 12991
-    },
-    {
-      "id": "added-87-foliage-palm-windward-s-bend",
-      "source": "added",
-      "name": "Windward • Tidal S-Bend",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        149.5,
-        0,
-        10.5
-      ],
-      "rotY": 4.513,
-      "scale": 1,
-      "assetType": "foliage:palm-windward-s-bend",
-      "seed": 27640
     },
     {
       "id": "added-88-foliage-palm-windward-low-lean",
@@ -38253,6 +37960,54 @@
       "scale": 1,
       "assetType": "car:helicopter",
       "seed": 89062
+    },
+    {
+      "id": "added-1-prop-pool-splash",
+      "source": "added",
+      "name": "Pool — inflatable splash",
+      "category": "prop",
+      "deleted": false,
+      "pos": [
+        158.5,
+        0,
+        10
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "prop:pool-splash",
+      "seed": 2986
+    },
+    {
+      "id": "added-1-house-buttonwood-bend",
+      "source": "added",
+      "name": "Buttonwood Bend",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        144,
+        0,
+        25.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "house:buttonwood_bend",
+      "seed": 3976
+    },
+    {
+      "id": "added-2-house-ref6",
+      "source": "added",
+      "name": "Coastal Bungalow",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        140.895,
+        0,
+        8.925
+      ],
+      "rotY": -3.128,
+      "scale": 1,
+      "assetType": "house:ref6",
+      "seed": 59240
     }
   ],
   "population": {

@@ -717,7 +717,7 @@ export class UserPlayer {
     this.heading = renderEjection(this.group, this.npc, e, this.x, this.y, this.z);
   }
 
-  exitVehicle(colliders = [], otherVehicles = []) {
+  exitVehicle(colliders = [], otherVehicles = [], { animate = true } = {}) {
     if (!this.isInVehicle) return false;
     const wasEntering = Boolean(this.entering);
     this.entering = null;
@@ -739,7 +739,7 @@ export class UserPlayer {
           preferWater,
         });
     const inWater = preferWater || isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
-    if (!wasEntering && !inWater && !prevVehicle.damage?.exploded && Math.abs(prevSpeed) < EJECT_MIN_SPEED) {
+    if (animate && !wasEntering && !inWater && !prevVehicle.damage?.exploded && Math.abs(prevSpeed) < EJECT_MIN_SPEED) {
       prevVehicle.pulseDriverDoorExit?.();
     }
 
@@ -758,7 +758,7 @@ export class UserPlayer {
     this.rainTimer = 0;
     this.group.visible = true;
     this.npc.setPose(this.animState, 0);
-    if (!wasEntering || prevVehicle?.damage?.exploded) {
+    if (animate && (!wasEntering || prevVehicle?.damage?.exploded)) {
       this._startEject(prevVehicle, spot, inWater, prevSpeed);
     }
     this.syncTransform();

@@ -64,9 +64,17 @@ import {
   INTERIOR_ENTER_TOLERANCE,
   INTERIOR_TYPES,
   interiorRoom,
+  isHomeInterior,
   matchesInteriorDoorHeight,
   deriveDoors,
 } from "./interiors.js";
+import { listProperties } from "./property-catalog.js";
+import {
+  alignVehicleInGarageBay,
+  findFreeGarageBay,
+  resolveBuildingParkingBays,
+  resolveGarageRoadExitPose,
+} from "./building-parking.js";
 
 
 function round2(n) {
@@ -147,6 +155,13 @@ export class GameRoom {
     this.buildingAnchors = buildingAnchors;
     this.doors = deriveDoors(buildingAnchors);
     this.doorsById = new Map(this.doors.map((d) => [d.doorId, d]));
+    this.mapObjectsById = new Map((map?.objects || []).filter(o => o && !o.deleted && o.id).map(o => [o.id, o]));
+    this.homePropsByDoor = new Map();
+    if (map) {
+      for (const prop of listProperties(map)) {
+        if (prop.doorId) this.homePropsByDoor.set(prop.doorId, prop);
+      }
+    }
     this.pickups = derivePickups(buildingAnchors);
     this.pickupsById = new Map(this.pickups.map((p) => [p.id, p]));
     // pickupId -> { respawnAt, epoch } (epoch makes money grants idempotent)
@@ -727,7 +742,7 @@ export class GameRoom {
     return !!p && !p.interior && !p.storyFreeze && !p.pendingRespawn && this.combat.attack(p, message);
   }
 
-  _sendInteriorState(player) {
+  _sendInteriorState(player, extra = {}) {
     try {
       player.sendFn(encodeMessage({
         type: S2C.INTERIOR_STATE,
@@ -735,6 +750,7 @@ export class GameRoom {
         interiorType: player.interior?.type ?? null,
         visitId: player.interior?.visitId,
         cast: player.interior?.cast,
+        ...(player.interior?.enteredViaGarage ? { viaGarage: true } : {}),
         ...(player.interior?.property ? {property:player.interior.property} : {}),
         ...(player.interior?.propertyAccess ? {propertyAccess:player.interior.propertyAccess} : {}),
         doorId: player.interior?.doorId ?? null,
@@ -746,11 +762,12 @@ export class GameRoom {
         money: player.money,
         hp: player.law.hp,
         armor: player.armor,
+        ...extra,
       }));
     } catch {}
   }
 
-  handleInteriorEnter(playerId, doorId) {
+  handleInteriorEnter(playerId, doorId, { viaGarage = false, bayIndex = null } = {}) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     const reject = code => {
@@ -759,18 +776,75 @@ export class GameRoom {
     };
     if (player.interior) return reject("ALREADY_INSIDE");
     if (player.pendingRespawn) return reject("SCENE_ACTIVE");
-    if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
-      return reject("NOT_ON_FOOT");
-    }
     const door = typeof doorId === "string" ? this.doorsById.get(doorId) : null;
     if (!door) return reject("UNKNOWN_DOOR");
     const dist = Math.hypot(player.x - door.x, player.z - door.z);
-    if (!matchesInteriorDoorHeight(door,player.elevY) ||
-        dist > (door.enterRadius ?? INTERIOR_ENTER_RADIUS) + INTERIOR_ENTER_TOLERANCE) {
-      return reject("TOO_FAR");
+    let tidiedVehicle = null;
+    if (viaGarage) {
+      if (!isHomeInterior(door.type)) return reject("UNKNOWN_DOOR");
+      if (dist > 40) return reject("TOO_FAR");
+      if (player.vehicleId != null) {
+        const car = this.vehicles.get(player.vehicleId);
+        const prop = this.homePropsByDoor.get(door.doorId);
+        const entry = prop ? this.mapObjectsById.get(prop.placementId) : null;
+        const bays = entry ? resolveBuildingParkingBays(entry, { map: this.map, property: prop }) : [];
+        let targetBay = null;
+        if (bays.length > 0 && car) {
+          const prefIdx = Number.isInteger(bayIndex) ? bayIndex : null;
+          targetBay = findFreeGarageBay(bays, this.vehicles.vehicles.values(), {
+            excludeNetId: car.netId,
+            preferredBayIndex: prefIdx,
+            near: car,
+          });
+          if (!targetBay) return reject("GARAGE_FULL");
+        }
+        this.handleVehicleExit(playerId);
+        if (car && targetBay) {
+          const aligned = alignVehicleInGarageBay(targetBay, car.heading);
+          car.x = aligned.x;
+          car.z = aligned.z;
+          car.heading = aligned.heading;
+          car.speed = 0;
+          car.vx = 0;
+          car.vz = 0;
+          car.angularVelocity = 0;
+          car.bumpVx = 0;
+          car.bumpVz = 0;
+          car.state = VEHICLE_STATE.PARKED;
+          car.garageProtected = true;
+          car.abandoned = false;
+          car.originalTraffic = null;
+          if (car.parkingSpot && car.respawnDelay > 0) this.vehicles.detachParkingSpot(car);
+          else {
+            car.parkingSpot = null;
+            car.respawnDelay = 0;
+          }
+          car.dirtyTick = this.tickCount;
+          this.vehicles.grid.upsert(car.netId, car.x, car.z);
+          tidiedVehicle = {
+            netId: car.netId,
+            x: round2(car.x),
+            z: round2(car.z),
+            heading: round3(car.heading),
+            bayIndex: targetBay.bayIndex,
+          };
+        }
+      }
+      if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
+        return reject("NOT_ON_FOOT");
+      }
+    } else {
+      if (player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) {
+        return reject("NOT_ON_FOOT");
+      }
+      if (!matchesInteriorDoorHeight(door,player.elevY) ||
+          dist > (door.enterRadius ?? INTERIOR_ENTER_RADIUS) + INTERIOR_ENTER_TOLERANCE) {
+        return reject("TOO_FAR");
+      }
     }
     player.interior = {
-      ...createVisit(door.type,door.doorId),
+      ...createVisit(door.type,door.doorId,{viaGarage}),
+      enteredViaGarage: Boolean(viaGarage),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
     this.configurePropertyVisit?.(player,door,player.interior);
@@ -787,9 +861,9 @@ export class GameRoom {
     this.grid.remove(player.id);
     player.dirtyCheckpoint = true;
     this.companions.enter(player, player.interior);
-    this._sendInteriorState(player);
+    this._sendInteriorState(player, tidiedVehicle ? { tidiedVehicle } : {});
     this.companions.entered(player);
-    return { ok: true, type: door.type, doorId: door.doorId };
+    return { ok: true, type: door.type, doorId: door.doorId, ...(tidiedVehicle ? { tidiedVehicle } : {}) };
   }
 
   handleInteriorMove(playerId, msg) {
@@ -797,7 +871,7 @@ export class GameRoom {
     return moveInside(player?.interior, msg);
   }
 
-  handleInteriorExit(playerId, visitId) {
+  handleInteriorExit(playerId, visitId, { vehicleId = null } = {}) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
     if (!player.interior || visitId !== player.interior.visitId) {
@@ -807,6 +881,66 @@ export class GameRoom {
       return { ok: false, code: player.interior ? "STALE_VISIT" : "NOT_INSIDE" };
     }
     const { position, type, busy } = player.interior;
+    if (vehicleId != null) {
+      if (busy || !isHomeInterior(type)) {
+        return this._interiorResult(player, { action: "exit" }, { ok: false, code: busy ? "RATE_LIMITED" : "UNAVAILABLE" });
+      }
+      const id = wireNumber(vehicleId);
+      const car = Number.isSafeInteger(id) && id > 0 ? this.vehicles.get(id) : null;
+      if (!car || car.driverId != null || car.storyLocked || car.missionEscortLocked ||
+          (car.storyVehicleOwner && car.storyVehicleOwner !== player.id) ||
+          (car.depotCabOwner && car.depotCabOwner !== player.id)) {
+        return this._interiorResult(player, { action: "exit" }, { ok: false, code: "VEHICLE_UNAVAILABLE" });
+      }
+      const anchor = player.interior.returnAnchor;
+      if (!this.vehicles.isInProtectedGarageZone(car.x, car.z) ||
+          Math.hypot(car.x - anchor.x, car.z - anchor.z) > 40) {
+        return this._interiorResult(player, { action: "exit" }, { ok: false, code: "TOO_FAR" });
+      }
+      const prop = this.homePropsByDoor.get(player.interior.doorId);
+      const entry = prop ? this.mapObjectsById.get(prop.placementId) : null;
+      if (prop || entry) {
+        const roadPose = resolveGarageRoadExitPose(this.map, prop, entry, {
+          vehicles: this.vehicles.vehicles.values(),
+          excludeNetId: car.netId,
+          colliderGrid: this.colliderGrid,
+          vehicleSpec: car.spec,
+        });
+        if (roadPose) {
+          car.x = roadPose.x;
+          car.z = roadPose.z;
+          car.heading = roadPose.heading;
+          car.speed = 0;
+          car.vx = 0;
+          car.vz = 0;
+          car.angularVelocity = 0;
+          car.bumpVx = 0;
+          car.bumpVz = 0;
+          car.garageProtected = false;
+          car.dirtyTick = this.tickCount;
+          this.vehicles.grid.upsert(car.netId, car.x, car.z);
+        }
+      }
+      this.companions.exit(player);
+      player.interior = null;
+      player.x = car.x;
+      player.z = car.z;
+      player.heading = car.heading;
+      player.elevY = 0;
+      player.vx = 0;
+      player.vz = 0;
+      player.speed = 0;
+      player.mode = PLAYER_MODE.ON_FOOT;
+      player.animState = "idle";
+      resetMovement(player);
+      const enterRes = this.handleVehicleEnter(playerId, id);
+      if (!enterRes.ok) this.grid.upsert(player.id, player.x, player.z);
+      player.dirtyCheckpoint = true;
+      const vehiclePose = { x: round2(car.x), z: round2(car.z), heading: round3(car.heading) };
+      this._sendInteriorState(player, enterRes.ok ? { enteredVehicleId: id, vehiclePose } : {});
+      this.companions.exited(player);
+      return { ok: true, ...(enterRes.ok ? { enteredVehicleId: id, vehiclePose } : {}) };
+    }
     const { exit } = interiorRoom(type);
     if (busy || Math.hypot(position.x-exit.x,position.z-exit.z) > exit.radius+.05) {
       return this._interiorResult(player, {action:"exit"}, {ok:false,code:busy ? "RATE_LIMITED" : "TOO_FAR"});
