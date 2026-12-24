@@ -124,6 +124,7 @@ export class DrivableVehicle {
       ...DEFAULT_VEHICLE_SPEC,
       id: catalogSpec.id || carId,
       category: catalogSpec.category,
+      flight: catalogSpec.flight,
       maxSpeed: catalogSpec.maxSpeed,
       reverseMax: catalogSpec.reverseMax,
       accel: catalogSpec.accel,
@@ -149,7 +150,9 @@ export class DrivableVehicle {
     if (canVehicleWheelie(this)) {
       this.suspension.setWheeliePivotFromWheels(this.wheels);
     }
-    this.yachtWakeSpec = getYacht(carId);
+    // Reuse the bounded stern-water FX for every water-capable craft.
+    this.yachtWakeSpec = getYacht(carId) ?? (isWaterCapableVehicle(this.spec)
+      ? { length: this.halfD * 2, width: this.halfW * 2 } : null);
     this.yachtWake = null;
     this.syncTransform();
   }

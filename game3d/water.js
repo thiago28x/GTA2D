@@ -17,6 +17,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uTime;
   uniform bool uMotionPreview;
   uniform bool uEditorFlatPreview;
+  uniform vec3 uEditorFlatColor;
   uniform vec3 uShallowColor;
   uniform vec3 uMidColor;
   uniform vec3 uDeepColor;
@@ -34,6 +35,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uSunIntensity;
   uniform float uTwilight;
   uniform float uNightAmount;
+  uniform float uEnhancedWater;
   uniform float uHalfLen;
   uniform float uBridgeExtent;
   uniform float uHalfWidth;
@@ -134,11 +136,66 @@ const OCEAN_FRAG = /* glsl */ `
     return 1.0 - smoothstep(0.48, 1.0, dot(offset, offset));
   }
 
+  // Stylized submerged fish silhouette + soft seabed shadow in clear coastal shallows.
+  // Returns vec4(fishColor.rgb, fishAlpha) and writes seabed shadow into shadowOut.
+  vec4 sampleFishLayer(vec2 bedP, float cellSize, float seedOffset, out float shadowOut) {
+    vec2 scaled = bedP / cellSize;
+    vec2 cellId = floor(scaled);
+    vec2 local = fract(scaled) - 0.5;
+    float h = hash21(cellId + vec2(seedOffset, seedOffset * 1.73));
+    shadowOut = 0.0;
+    if (h < 0.46) return vec4(0.0);
+
+    float spd = 0.48 + fract(h * 13.7) * 0.44;
+    float ang = uTime * spd + h * 6.28318;
+    float freqY = 0.68 + fract(h * 7.3) * 0.24;
+    vec2 center = vec2(sin(ang) * 0.26, cos(ang * freqY + h * 4.2) * 0.24);
+    vec2 vel = vec2(cos(ang) * 0.26 * spd, -sin(ang * freqY + h * 4.2) * 0.24 * freqY * spd);
+    vec2 fwd = normalize(vel + vec2(0.0001));
+    vec2 right = vec2(-fwd.y, fwd.x);
+
+    vec2 rel = (local - center) * cellSize;
+    float lx = dot(rel, fwd);
+    float ly = dot(rel, right);
+
+    float sizeScale = 0.80 + fract(h * 29.1) * 0.55;
+    lx /= sizeScale;
+    ly /= sizeScale;
+
+    float wiggle = sin(uTime * 9.0 + h * 45.0) * smoothstep(0.10, -0.34, lx) * 0.055;
+    float fy = abs(ly + wiggle);
+
+    // Tapered body + small forked tail fin
+    float bodyHalfW = 0.072 * smoothstep(-0.24, 0.06, lx) * smoothstep(0.24, 0.04, lx);
+    float body = 1.0 - smoothstep(bodyHalfW * 0.65, bodyHalfW + 0.014, fy);
+    body *= step(-0.24, lx) * step(lx, 0.24);
+
+    float tailHalfW = mix(0.015, 0.068, clamp((-lx - 0.18) / 0.16, 0.0, 1.0));
+    float tail = 1.0 - smoothstep(tailHalfW * 0.65, tailHalfW + 0.012, fy);
+    tail *= step(-0.34, lx) * step(lx, -0.17);
+
+    float mask = clamp(max(body, tail), 0.0, 1.0);
+
+    // Soft cast shadow slightly offset on the sandy floor below the fish
+    vec2 sRel = (local - center - vec2(0.032, 0.036)) * cellSize / sizeScale;
+    float slx = dot(sRel, fwd);
+    float sly = dot(sRel, right);
+    shadowOut = (1.0 - smoothstep(0.05, 0.18, length(vec2(slx * 0.62, sly * 1.65)))) * 0.34;
+
+    float species = fract(h * 19.3);
+    vec3 col = species < 0.55
+      ? vec3(0.09, 0.30, 0.38)       // reef snapper / teal silhouette
+      : (species < 0.82
+        ? vec3(0.76, 0.42, 0.20)     // warm tropical coral-gold fish
+        : vec3(0.24, 0.56, 0.60));   // silver-aqua bonefish
+    return vec4(col, mask);
+  }
+
   void main() {
     // Editor Fast mode intentionally skips every shoreline edge, animation
     // and shading sample. Gameplay never sets this uniform.
     if (uEditorFlatPreview) {
-      gl_FragColor = vec4(uMidColor, uPostSceneAlpha);
+      gl_FragColor = vec4(uEditorFlatColor, uPostSceneAlpha);
       return;
     }
     vec2 p = vWorldPos.xz;
@@ -180,8 +237,12 @@ const OCEAN_FRAG = /* glsl */ `
     float shoreDist = islandShoreDist(p);
     // Slightly modulate shallow edge with wave noise so the reef feels organic
     float organicShore = shoreDist + (nA - 0.5) * 1.4;
-    float shallowToMid = smoothstep(5.5, 13.0, organicShore);
-    float midToDeep = smoothstep(28.0, 95.0, organicShore);
+    float shallowToMid = uEnhancedWater > 0.5
+      ? smoothstep(12.0, 32.0, organicShore)
+      : smoothstep(5.5, 13.0, organicShore);
+    float midToDeep = uEnhancedWater > 0.5
+      ? smoothstep(42.0, 95.0, organicShore)
+      : smoothstep(28.0, 95.0, organicShore);
 
     vec3 waterBase = mix(uShallowColor, uMidColor, shallowToMid);
     waterBase = mix(waterBase, uDeepColor, midToDeep);
@@ -191,32 +252,100 @@ const OCEAN_FRAG = /* glsl */ `
     float skyTintAmt = 0.16 + uTwilight * 0.28 + uNightAmount * 0.14;
     waterBase = mix(waterBase, waterBase * 0.45 + skyTint * 0.55, skyTintAmt);
 
+    float marshMask = 0.0;
+    if (uMarshEnabled > 0.5) {
+      float dMarshCheck = length((p - uMarshTint.xy) / uMarshTint.zw);
+      marshMask = (1.0 - smoothstep(0.64, 1.14, dMarshCheck)) * 0.95;
+    }
+
     // 3. Posterize/step wave field into 4 crisp 2.5D pixel-art color bands
     float bandTrough = 1.0 - smoothstep(0.31, 0.34, wave);
     float bandMidLight = smoothstep(0.57, 0.60, wave);
     float bandCrest = smoothstep(0.75, 0.78, wave);
 
-    vec3 troughCol = waterBase * 0.84;
-    vec3 midLightCol = mix(waterBase, uCrestColor, 0.30);
+    vec3 troughCol = waterBase * (uEnhancedWater > 0.5 ? 0.89 : 0.84);
+    vec3 midLightCol = mix(waterBase, uCrestColor, uEnhancedWater > 0.5 ? 0.34 : 0.30);
     vec3 crestCol = mix(uCrestColor, skyTint, 0.22 + uTwilight * 0.22);
 
     vec3 col = waterBase;
-    col = mix(col, troughCol, bandTrough * 0.72 * waveContrast);
-    col = mix(col, midLightCol, bandMidLight * 0.68 * waveContrast);
-    col = mix(col, crestCol, bandCrest * 0.78 * waveContrast);
+    col = mix(col, troughCol, bandTrough * (uEnhancedWater > 0.5 ? 0.56 : 0.72) * waveContrast);
+    col = mix(col, midLightCol, bandMidLight * (uEnhancedWater > 0.5 ? 0.56 : 0.68) * waveContrast);
+    col = mix(col, crestCol, bandCrest * (uEnhancedWater > 0.5 ? 0.52 : 0.78) * waveContrast);
+
+    // 3b. Enhanced dreamy transparent shallows: visible sandy floor, dancing caustics & swimming fish
+    if (uEnhancedWater > 0.5) {
+      float clearZone = (1.0 - smoothstep(2.5, 31.0, organicShore))
+                      * (1.0 - backwater * 0.92)
+                      * (1.0 - marshMask);
+      float nearCam = 1.0 - smoothstep(42.0, 96.0, dist);
+      float shallowVis = clearZone * nearCam;
+
+      if (shallowVis > 0.005) {
+        // Refractive parallax offset makes seabed & fish genuinely sit below the surface as you move.
+        float waterDepthM = clamp(organicShore * 0.095, 0.08, 2.5);
+        vec2 refrOffset = (-viewDir.xz / max(viewDir.y, 0.32)) * (waterDepthM * 0.50);
+        vec2 bedP = p + refrOffset;
+
+        // Sunlit golden sand shelf with subtle underwater ripples
+        float sandRipple = sin(organicShore * 2.1 + nA * 3.8) * 0.5 + 0.5;
+        float bedGrain = vnoise(bedP * 1.6) * 0.62 + vnoise(bedP * 4.8) * 0.38;
+        vec3 sandTint = mix(vec3(0.84, 0.78, 0.58), vec3(0.97, 0.92, 0.74), bedGrain * 0.68 + sandRipple * 0.32);
+        vec3 bedCol = sandTint * mix(vec3(1.0), uSunColor * 1.12, 0.25 + uTwilight * 0.35);
+        bedCol *= (1.0 - uNightAmount * 0.76);
+
+        // Shimmering underwater caustic net projected onto the sandy seabed
+        // Bright & crisp in midday sun, soft at sunset, subtle moonlit shimmer at night.
+        vec2 cUv1 = bedP * 0.72 + vec2(uTime * 0.34, -uTime * 0.21);
+        vec2 cUv2 = bedP * 0.94 + vec2(-uTime * 0.26, uTime * 0.29);
+        float c1 = abs(vnoise(cUv1) - 0.5) * 2.0;
+        float c2 = abs(vnoise(cUv2) - 0.5) * 2.0;
+        float caustic = pow(1.0 - min(c1, c2), 3.6);
+        float causticStrength = (0.50 * uSunIntensity * (1.0 - uTwilight * 0.50)) * (1.0 - uNightAmount * 0.88)
+                              + 0.035 * uNightAmount;
+        bedCol += mix(vec3(0.58, 1.0, 0.96), uSunColor, 0.32) * caustic * causticStrength;
+
+        // Animated schools of stylized fish swimming beneath the clear water near beaches, piers & islets
+        float fishZone = smoothstep(0.9, 2.8, shoreDist) * (1.0 - smoothstep(18.0, 28.0, shoreDist));
+        if (fishZone > 0.01) {
+          vec2 fishP = p + refrOffset * 0.65;
+          float sh1 = 0.0, sh2 = 0.0;
+          vec4 f1 = sampleFishLayer(fishP, 4.6, 1.3, sh1);
+          vec4 f2 = sampleFishLayer(fishP + vec2(2.3, 1.7), 6.2, 7.9, sh2);
+          float fishShadow = clamp(sh1 + sh2, 0.0, 0.45) * fishZone;
+          bedCol *= (1.0 - fishShadow);
+          vec3 fishCol = mix(f1.rgb, f2.rgb, f2.a / max(f1.a + f2.a, 0.001));
+          fishCol *= (1.0 - uNightAmount * 0.62);
+          float fishAlpha = clamp(max(f1.a, f2.a), 0.0, 1.0) * fishZone;
+          bedCol = mix(bedCol, fishCol, fishAlpha * 0.88);
+        }
+
+        // Dreamy aquamarine glass absorption + subtle Fresnel sky reflection at grazing angles
+        float fresnel = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 2.6) * 0.52;
+        float tintDepth = clamp(0.20 + smoothstep(0.5, 27.0, organicShore) * 0.68 + fresnel, 0.20, 0.94);
+        vec3 translucentCol = mix(bedCol * mix(vec3(0.86, 1.0, 0.98), uShallowColor * 1.18, 0.36), col, tintDepth);
+        col = mix(col, translucentCol, shallowVis * 0.92);
+      }
+    }
 
     // 4. Pixel-snapped 1-2px specular sparkles twinkling on the highest dual-wave peaks
     vec2 sunDir = normalize(uSunDir.xz);
     vec2 viewXZ = normalize(-viewDir.xz + vec2(0.0001));
     float sunAlign = max(dot(viewXZ, sunDir), 0.0);
 
-    // Fine ~0.4m pixel-snapped cells gated by wave crest peaks so glints stay tiny even in foreground
-    vec2 glintCell = floor((p + vec2(uTime * 0.55, uTime * 0.22)) * 2.4);
+    // Fine specular glints gated by wave crest peaks (finer & softer dots in Enhanced mode
+    // so near-shore water doesn't show big square tiles right next to piers).
+    float glintFreq = uEnhancedWater > 0.5 ? 5.2 : 2.4;
+    vec2 glintPos = (p + vec2(uTime * 0.55, uTime * 0.22)) * glintFreq;
+    vec2 glintCell = floor(glintPos);
     float cellRnd = hash21(glintCell);
     float twinkle = sin(uTime * 3.4 + cellRnd * 62.8318) * 0.5 + 0.5;
     float sunBias = pow(sunAlign, 3.0) * uSunIntensity;
     float crestGate = smoothstep(0.64 - sunBias * 0.10, 0.78, waveRaw);
-    float sparkle = step(0.91 - sunBias * 0.06, cellRnd) * step(0.68, twinkle) * crestGate;
+    float glintShape = uEnhancedWater > 0.5
+      ? (1.0 - smoothstep(0.16, 0.42, length(fract(glintPos) - 0.5)))
+      : 1.0;
+    float shallowGlintFade = uEnhancedWater > 0.5 ? smoothstep(2.5, 9.0, shoreDist) : 1.0;
+    float sparkle = step(0.91 - sunBias * 0.06, cellRnd) * step(0.68, twinkle) * crestGate * glintShape * shallowGlintFade;
     sparkle *= (1.0 - smoothstep(45.0, 185.0, dist));
 
     vec3 glintColor = mix(vec3(1.0, 0.99, 0.93), uSunColor, 0.40 + uTwilight * 0.45);
@@ -243,17 +372,66 @@ const OCEAN_FRAG = /* glsl */ `
     float contactAO = clamp(max(seawallAO * 0.42, bridgeDeckAO * 0.46), 0.0, 0.52);
     col *= (1.0 - contactAO);
 
-    // Animated 1-2px white/cyan shoreline foam pulsing inward & outward with sin(time + worldPos)
-    float foamPulse = sin(uTime * 2.3 + p.x * 0.35 + p.y * 0.32) * 0.34 + (nB - 0.5) * 0.55;
-    float shoreFoamOuter = 1.15 + foamPulse;
-    float shoreFoamInner = max(0.0, shoreFoamOuter - 0.72);
-    float shoreFoam = (1.0 - smoothstep(shoreFoamOuter - 0.14, shoreFoamOuter, shoreDist))
-                    * smoothstep(shoreFoamInner - 0.12, shoreFoamInner + 0.08, shoreDist);
-    // Keep a crisp thin inner foam kiss right on the seawall too
-    float seawallKiss = 1.0 - smoothstep(0.28, 0.55, shoreDist);
-    float foamMask = clamp(max(shoreFoam, seawallKiss * 0.85), 0.0, 1.0);
-    foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
-    col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35) * (1.0 - backwater * 0.76));
+    // Animated shoreline foam + rolling inward foamy surf waves (enhanced mode)
+    float calmFactor = (1.0 - backwater * 0.86) * (1.0 - marshMask * 0.90);
+    if (uEnhancedWater > 0.5) {
+      float surfDistFade = 1.0 - smoothstep(95.0, 225.0, dist);
+      float surfEnvelope = smoothstep(0.6, 2.8, shoreDist) * (1.0 - smoothstep(24.0, 38.0, shoreDist));
+      if (surfEnvelope * surfDistFade * calmFactor > 0.005) {
+        // Organic curved wave fronts rolling steadily INWARD toward every beach and islet
+        float coastWarp = (nA - 0.5) * 2.4 + sin(p.x * 0.08 + p.y * 0.07) * 0.95;
+        float warpedShore = shoreDist + coastWarp;
+        float waveSpacing = 9.6;
+        float cycle = fract(warpedShore / waveSpacing + uTime * 0.22);
+
+        // Frothy bubbly edge breakup
+        float frothTex = vnoise(p * 1.1 + vec2(uTime * 0.25, -uTime * 0.18)) * 0.60
+                       + vnoise(p * 2.7 - vec2(uTime * 0.16, uTime * 0.22)) * 0.40;
+        float edgeJitter = (frothTex - 0.5) * 0.09;
+
+        // Subtle aqua shadow/curl trough just ahead (shoreward) of each breaking crest for 3D roll volume
+        float curlTrough = smoothstep(0.06, 0.15, cycle) * (1.0 - smoothstep(0.16, 0.24, cycle));
+        col = mix(col, col * vec3(0.76, 0.90, 0.95), curlTrough * surfEnvelope * surfDistFade * calmFactor * 0.55);
+
+        // Crisp bright rolling white-aqua foam crest band (inspired by coastal surf rollers)
+        float crestFront = smoothstep(0.17 + edgeJitter, 0.22 + edgeJitter, cycle);
+        float crestBack = 1.0 - smoothstep(0.28 + edgeJitter, 0.37 + edgeJitter * 1.4, cycle);
+        float rollerCore = crestFront * crestBack;
+
+        // Lacy receding bubbly foam wake trailing behind each breaking wave
+        float wakeSpan = smoothstep(0.26, 0.33, cycle) * (1.0 - smoothstep(0.36, 0.60, cycle));
+        float lacyWake = wakeSpan * smoothstep(0.46, 0.72, frothTex) * 0.58;
+
+        // Waves grow slightly frothier as they approach the beach shallows
+        float shoreBoost = mix(1.0, 0.52, smoothstep(8.0, 34.0, shoreDist));
+        float surfFoam = clamp(max(rollerCore * 0.95, lacyWake), 0.0, 1.0) * surfEnvelope * shoreBoost * surfDistFade * calmFactor;
+        vec3 surfColor = mix(uFoamColor, vec3(1.0, 0.99, 0.98), 0.38 * (1.0 - uNightAmount));
+        col = mix(col, surfColor, surfFoam * (0.94 - uNightAmount * 0.38));
+      }
+
+      // Soft pulsing lacy shore-wash rim right along beaches & islet edges
+      float swashCycle = sin(uTime * 2.1 + p.x * 0.22 + p.y * 0.20) * 0.55 + (nB - 0.5) * 0.65;
+      float swashOuter = 1.65 + swashCycle;
+      float swashLace = smoothstep(0.34, 0.66, vnoise(p * 1.9 + vec2(uTime * 0.18, 0.0)));
+      float swashBand = (1.0 - smoothstep(swashOuter - 0.22, swashOuter, shoreDist))
+                      * smoothstep(max(0.0, swashOuter - 1.15), max(0.08, swashOuter - 0.55), shoreDist);
+      float shoreKiss = 1.0 - smoothstep(0.26, 0.68, shoreDist);
+      float swashMask = clamp(max(swashBand * (0.55 + swashLace * 0.45), shoreKiss * 0.88), 0.0, 1.0);
+      swashMask *= (1.0 - smoothstep(95.0, 220.0, dist)) * calmFactor;
+      col = mix(col, uFoamColor, swashMask * (0.92 - uNightAmount * 0.36));
+    } else {
+      // Animated 1-2px white/cyan shoreline foam pulsing inward & outward with sin(time + worldPos)
+      float foamPulse = sin(uTime * 2.3 + p.x * 0.35 + p.y * 0.32) * 0.34 + (nB - 0.5) * 0.55;
+      float shoreFoamOuter = 1.15 + foamPulse;
+      float shoreFoamInner = max(0.0, shoreFoamOuter - 0.72);
+      float shoreFoam = (1.0 - smoothstep(shoreFoamOuter - 0.14, shoreFoamOuter, shoreDist))
+                      * smoothstep(shoreFoamInner - 0.12, shoreFoamInner + 0.08, shoreDist);
+      // Keep a crisp thin inner foam kiss right on the seawall too
+      float seawallKiss = 1.0 - smoothstep(0.28, 0.55, shoreDist);
+      float foamMask = clamp(max(shoreFoam, seawallKiss * 0.85), 0.0, 1.0);
+      foamMask *= (1.0 - smoothstep(90.0, 220.0, dist));
+      col = mix(col, uFoamColor, foamMask * (0.92 - uNightAmount * 0.35) * (1.0 - backwater * 0.76));
+    }
 
     if (backwater > 0.0) {
       vec3 silt = mix(vec3(0.045, 0.126, 0.097), vec3(0.185, 0.249, 0.094),
@@ -296,6 +474,7 @@ export class WaterSystem {
       uPostSceneAlpha: { value: 1 },
       uMotionPreview: { value: false },
       uEditorFlatPreview: { value: false },
+      uEditorFlatColor: { value: new THREE.Color("#133357") },
       uShallowColor: { value: new THREE.Color("#45d4cc") },
       uMidColor: { value: new THREE.Color("#20a8b5") },
       uDeepColor: { value: new THREE.Color("#147b96") },
@@ -313,6 +492,7 @@ export class WaterSystem {
       uSunIntensity: { value: 1.0 },
       uTwilight: { value: 0.0 },
       uNightAmount: { value: 0.0 },
+      uEnhancedWater: { value: 1.0 },
       uHalfLen: { value: tCfg.halfLen ?? DEFAULT_TERRAIN.halfLen },
       uBridgeExtent: { value: tCfg.bridgeExtent ?? DEFAULT_TERRAIN.bridgeExtent },
       uHalfWidth: { value: tCfg.halfWidth ?? DEFAULT_TERRAIN.halfWidth },
@@ -418,6 +598,7 @@ export class WaterSystem {
     sunIntensity = 1,
     twilight = 0,
     nightAmount = 0,
+    enhanced = true,
   }) {
     const u = this.sharedUniforms;
     if (shoalColor) u.uShallowColor.value.copy(shoalColor);
@@ -432,6 +613,7 @@ export class WaterSystem {
     u.uSunIntensity.value = sunIntensity;
     u.uTwilight.value = twilight;
     u.uNightAmount.value = nightAmount;
+    u.uEnhancedWater.value = enhanced ? 1.0 : 0.0;
   }
 
   dispose() {

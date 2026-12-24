@@ -2,7 +2,7 @@
 // include HEAT in USD/cash, or treat escrow and gifts as generated income.
 const TRANSFER = new Set(["give_money","receive_money","give_money_refund","challenge_stake","challenge_refund","challenge_win"]);
 const CASH_FLOW = new Set(["mission_reward","mission_debt_settlement","level_up_bonus","pickup_money","collectible_flamingo",
-  "vehicle_buy","vehicle_upgrade","garage_buy","property_purchase","police_fine","pay_n_spray","sudden_foam","companion_order_for_two"]);
+  "vehicle_buy","vehicle_upgrade","garage_buy","property_purchase","police_fine","pay_n_spray","sudden_foam","companion_order_for_two","collection_sale","collection_donation","collection_wardrobe"]);
 
 export function categorizeCashReason(reason) {
   if (TRANSFER.has(reason)) return "transfer";

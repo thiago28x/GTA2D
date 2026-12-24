@@ -148,6 +148,7 @@ export class WorldVehiclesManager {
       v.spec = applyUpgradesToSpec(getVehicleSpec(v.carId), m.upgrades);
       v.engineLocked = Boolean(m.engineLocked);
       v.storyUnavailable = Boolean(m.storyUnavailable);
+      v.syncTransform();
       this.group.add(v.group);
       this.byNetId.set(m.n, v);
       changed = true;

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createStore } from "../db/store.js";
 import { beachRoutes } from "../../shared/beach-routes.js";
 import { beachCrabMotion } from "../../shared/beach-crab-motion.js";
-import { createBeachCollectibles, BEACH_ROTATION_MS, BEACH_REFILL_RETRY_MS, BEACH_PROTECTION_RADIUS, MAX_BEACH_FINDS } from "../../shared/beach-collectibles.js";
+import { createBeachCollectibles, createWorldCollectibles, BEACH_ROTATION_MS, BEACH_REFILL_RETRY_MS, BEACH_PROTECTION_RADIUS, MAX_BEACH_FINDS } from "../../shared/beach-collectibles.js";
 import { handleCollectingClaim } from "../../shared/room-collecting-pickups.js";
 import { onCustomLand } from "../../shared/island-math.js";
 import { PLAYER_MODE } from "../../shared/protocol.js";
@@ -47,11 +47,11 @@ test("crabs populate sandy, unobstructed coast; every wave rotates with bounded 
   expect(createBeachCollectibles([]).snapshot()).toEqual([]);
 });
 
-test("crab claims share the real bag transaction, only one winner and full bag does not take stock", async () => {
+test("shore finds share the real bag transaction, only one winner and full bag does not take stock", async () => {
   const store = createStore();
   await store.init();
-  const beachFinds = createBeachCollectibles(beachRoutes(map, colliders, { minFrontage: 3 }), () => 0.4);
-  const [first, second] = beachFinds.snapshot().map(drop => ({...drop, ...beachCrabMotion(drop,0)}));
+  const beachFinds = createWorldCollectibles(beachRoutes(map, colliders, { minFrontage: 3 }),{}, () => 0.4,()=>0);
+  const [first, second] = beachFinds.snapshot().filter(drop => COLLECTING_ITEMS[drop.itemId].worldSpawn==="shore" && COLLECTING_ITEMS[drop.itemId].rarity!=="rare");
   const players = new Map();
   for (const id of ["a", "b"]) {
     await store.loadOrCreatePlayer({ id, username: id, spawn: { x: first.x, z: first.z, heading: 0 } });
@@ -69,7 +69,7 @@ test("crab claims share the real bag transaction, only one winner and full bag d
   await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill",itemId:"mango",deltaQty:110});
   Object.assign(a,{x:second.x,z:second.z});
   // Fill the first color stack too, even if the next drop has the same color.
-  await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill-crabs",itemId:first.itemId,deltaQty:9});
+  await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill-shells",itemId:first.itemId,deltaQty:COLLECTING_ITEMS[first.itemId].inventory.max-1});
   expect((await handleCollectingClaim(room,a,second.id)).code).toBe("BAG_FULL");
   expect(beachFinds.snapshot().some(drop => drop.id === second.id)).toBe(true);
   Object.assign(b,{x:second.x,z:second.z});
@@ -90,11 +90,11 @@ test("observed crabs survive rotations and refill stays away from every outdoor 
   const target = observed[0];
   const at = BEACH_ROTATION_MS + 500;
   const position = beachCrabMotion(target, at);
-  const reserved = stock.reserve(target.id, position, at);
-  expect(reserved?.id).toBe(target.id);
-  stock.finish(reserved, true);
+  const reservation = stock.reserve(target.id, position, at);
+  expect(reservation?.itemId).toBe(target.itemId);
+  stock.finish(reservation, false);
   stock.advance(BEACH_ROTATION_MS + BEACH_REFILL_RETRY_MS, watchers);
-  expect(stock.snapshot().some(item => item.id === target.id)).toBe(false);
+  expect(stock.snapshot().some(item => item.id === target.id)).toBe(true);
   expect(stock.snapshot().filter(item => !next.some(drop => drop.id === item.id)).every(item => !near(item))).toBe(true);
 
   // Interior occupants cannot see the coast; once all watchers are indoors,

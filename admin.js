@@ -12,7 +12,7 @@ import { CHANGELOG } from "./shared/changelog.js";
   const userDrafts = new Map(), grantIntents = new Map(), userActions = new Map();
   let userOffset = 0, userPageState = userPage(0,0,0);
   const usersPrev = document.getElementById("users-prev"), usersNext = document.getElementById("users-next"), usersPage = document.getElementById("users-page");
-  var rowsEl = document.getElementById("rows"), islandRowsEl = document.getElementById("island-rows"), msgEl = document.getElementById("msg");
+  var rowsEl = document.getElementById("rows"), islandRowsEl = document.getElementById("island-rows");
   var qEl = document.getElementById("q");
   var settingsFields = {
     roomId: document.getElementById("setting-room"), maxPlayers: document.getElementById("setting-cap"),
@@ -78,13 +78,12 @@ import { CHANGELOG } from "./shared/changelog.js";
     editorLink.setAttribute("aria-disabled", "true");
     editorLink.textContent = "Map editor (local editor only)";
   }
-  let settingsRecord=null,settingsDraft=null,settingsSaving=false;
-  const settingsButton=document.getElementById("save-settings"),settingsStatus=document.getElementById("settings-edit-status");
+  let settingsRecord=null,settingsDraft=null,settingsSaving=false,settingsQueued=false,settingsSaveTimer=null;
+  const settingsStatus=document.getElementById("settings-edit-status");
   function renderSettingsDraft(){
     const state=settingsRecord?reconcileAdminDraft(settingsRecord,settingsDraft,SETTINGS_EDIT_FIELDS):null;
     settingsDraft=state?.draft??null;
     for(const key of SETTINGS_EDIT_FIELDS){settingsFields[key].disabled=!settingsRecord;if(state)settingsFields[key].value=state.values[key];}
-    settingsButton.disabled=!(settingsRecord&&settingsDraft)||settingsSaving;
     settingsStatus.textContent=state?.draft?(state.conflict.length?"Unsaved settings · server changed: "+state.conflict.join(", "):"Unsaved settings"):"";
   }
   for(const key of SETTINGS_EDIT_FIELDS){
@@ -92,12 +91,14 @@ import { CHANGELOG } from "./shared/changelog.js";
     settingsFields[key].addEventListener("input",()=>{
       if(!settingsRecord)return;
       settingsDraft=updateAdminDraft(settingsRecord,settingsDraft,key,settingsFields[key].value);
-      settingsButton.disabled=!settingsDraft||settingsSaving;
       const conflict=reconcileAdminDraft(settingsRecord,settingsDraft,SETTINGS_EDIT_FIELDS).conflict;
       settingsStatus.textContent=settingsDraft?(conflict.length?"Unsaved settings · server changed: "+conflict.join(", "):"Unsaved settings"):"";
     });
+    settingsFields[key].addEventListener("change",()=>{
+      clearTimeout(settingsSaveTimer);
+      settingsSaveTimer=setTimeout(saveSettings,250);
+    });
   }
-  settingsButton.disabled=true;
   function applySettings(values) {
     const http=new URL(API),ws=new URL("/ws",http);
     ws.protocol=http.protocol==="https:"?"wss:":"ws:";
@@ -212,7 +213,16 @@ import { CHANGELOG } from "./shared/changelog.js";
     };
   }
 
-  function say(t, ok) { msgEl.textContent = t || ""; msgEl.className = ok ? "ok" : ""; }
+  function say(t, ok) {
+    if (!t) return;
+    const host = document.getElementById("toasts");
+    if (!host) return;
+    const toast = el("div", { className: "toast" + (ok ? "" : " error"), textContent: t, role: ok ? "status" : "alert" });
+    toast.onclick = () => toast.remove();
+    host.appendChild(toast);
+    while (host.children.length > 4) host.firstElementChild.remove();
+    setTimeout(() => { toast.classList.add("out"); setTimeout(() => toast.remove(), 200); }, ok ? 4000 : 6500);
+  }
   function staleAdminRequest() { return new DOMException("Admin request no longer current.", "AbortError"); }
   async function api(method, path, body, options = {}) {
     const epoch = reads.epoch;
@@ -272,8 +282,8 @@ import { CHANGELOG } from "./shared/changelog.js";
     }
   }
   function lockButtons(group, button) {
-    if (group?.busy || button.disabled) return null;
-    if (!group) { button.disabled=true; return ()=>{button.disabled=false;}; }
+    if (group?.busy || button?.disabled) return null;
+    if (!group) { if(button)button.disabled=true; return ()=>{if(button)button.disabled=false;}; }
     group.busy=true;group.disabled=new Map();userActions.set(group.id,group);disableGroup(group);
     return ()=>{
       group.busy=false;
@@ -294,27 +304,24 @@ import { CHANGELOG } from "./shared/changelog.js";
     return button;
   }
 
-  async function grantUserHeat(u,button) {
+  async function grantUserHeat(u,button,amountInput) {
     let intent = grantIntents.get(u.id);
-    if (intent) {
-      if (!confirm("The previous grant of " + intent.amount + " HEAT to " + u.username + " was not confirmed. Retry the same grant safely?")) return false;
-    } else {
-      const input=prompt("HEAT to grant " + u.username + " (1–100000)");
-      if (input===null) return false;
-      const amount=adminInteger(input,"HEAT",1,100000);
-      if (!confirm("Grant " + amount + " HEAT to " + u.username + "?")) return false;
+    if (!intent) {
+      const amount=adminInteger(amountInput?.value,"HEAT",1,100000);
       intent={amount,key:crypto.randomUUID()}; grantIntents.set(u.id,intent);
     }
     try {
       const result=await api("POST","/api/shop/grant",{playerId:u.id,amount:intent.amount,idempotencyKey:intent.key});
       if(!Number.isFinite(Number(result.balance))||result.balance==null)throw new Error("Grant response did not include a balance.");
       grantIntents.delete(u.id); button.textContent="Grant Heat";
+      if(amountInput){amountInput.disabled=false;if(amountInput.value.trim()===String(intent.amount))amountInput.value="";}
       say("Granted " + intent.amount + " HEAT to " + u.username + ". Balance: " + result.balance, true);
       return true;
     } catch (error) {
-      if (error.status && error.status<500) { grantIntents.delete(u.id); button.textContent="Grant Heat"; }
+      if (error.status && error.status<500) { grantIntents.delete(u.id); button.textContent="Grant Heat"; if(amountInput)amountInput.disabled=false; }
       else if (error.name!=="AbortError") {
         button.textContent="Retry HEAT grant";
+        if(amountInput){amountInput.value=String(intent.amount);amountInput.disabled=true;}
         throw new Error("Grant outcome unconfirmed. Retry this same grant, not a new grant. " + error.message);
       }
       throw error;
@@ -357,7 +364,7 @@ import { CHANGELOG } from "./shared/changelog.js";
     button.onclick = function () {
       var missionId = select.value;
       var mission = choices?.missions.find(function (m) { return m.id === missionId; });
-      if (!mission || !confirm("Clear the current mission and start " + mission.title + " for " + u.username + "? This playtest won't award permanent rewards.")) return;
+      if (!mission) return;
       select.disabled = button.disabled = true;
       api("POST", path, { missionId: missionId, regionId: choices.regionId }).then(function (b) {
         say(b.queued ? mission.title + " will start when " + u.username + " joins " + choices.regionName + "."
@@ -405,7 +412,6 @@ import { CHANGELOG } from "./shared/changelog.js";
     updateNote();
     const loginAs=act("Login as...",async()=>{
       if(!storageReadable){say("Browser storage is unavailable; login-as requires it.");return false;}
-      if(!confirm("Login as "+u.username+"? This replaces the active game session in this browser."))return false;
       const b=await api("POST",path+"/login-as");
       if(typeof b.token!=="string"||!b.token)throw new Error("Login-as response did not contain a session.");
       try{localStorage.setItem("vk_token",b.token);}catch{throw new Error("The login-as session was issued, but browser storage could not save it. Enable storage before retrying.");}
@@ -416,35 +422,51 @@ import { CHANGELOG } from "./shared/changelog.js";
       loginAs.disabled=true;loginAs.title="The live console can only log in as ordinary player accounts.";loginAs.textContent="Login as... (players only)";
     }
     actions.appendChild(loginAs);
-    actions.appendChild(act("Save",async()=>{
-      const values=Object.fromEntries(USER_EDIT_FIELDS.map(key=>[key,fields[key].value]));
-      const edits=changedUserPatch(u,values);
-      if(!Object.keys(edits).length){say("No changes to save.",true);return false;}
-      const latest=(await api("GET",path)).user;
-      if(!latest||latest.id!==u.id)throw new Error("User changed or disappeared; refresh and retry.");
-      const edited=Object.fromEntries(Object.keys(edits).map(key=>[key,values[key]]));
-      const patch=changedUserPatch(latest,edited);
-      if(!Object.keys(patch).length){say("Changes already present on the server.",true);return true;}
-      const conflict=reconcileAdminDraft(latest,userDrafts.get(u.id)).conflict;
-      const sensitive=Object.keys(patch).filter(key=>["level","money","role"].includes(key));
-      if((sensitive.length||conflict.length)&&!confirm("Save changes to "+latest.username+"? "+(sensitive.map(key=>`${key}: ${latest[key]} → ${patch[key]}`).join(", ")||"")+(conflict.length?" Server changed since editing: "+conflict.join(", ")+".":"")))return false;
-      await api("PATCH",path,patch);
-      // Only discard fields submitted by this save. Any typing during its
-      // response remains a visible draft and will be reconciled on refresh.
-      const remaining={...userDrafts.get(u.id)};
-      for(const key of Object.keys(patch)) if(remaining[key]?.value===String(values[key]).trim())delete remaining[key];
-      if(Object.keys(remaining).length)userDrafts.set(u.id,remaining);else userDrafts.delete(u.id);
-      say("Saved "+u.username+".",true);
-      return true;
-    },"",{group}));
-    actions.appendChild(act(grantIntents.has(u.id)?"Retry HEAT grant":"Grant Heat",button=>grantUserHeat(u,button),"",{group,refresh:null}));
-    if(u.banned)actions.appendChild(act("Unban",()=>api("POST",path+"/unban"),"btn-good",{group}));
-    else actions.appendChild(act("Ban",()=>{
-      const reason=prompt("Ban reason for "+u.username+"?");if(reason===null)return false;
-      return api("POST",path+"/ban",{reason});
-    },"btn-danger",{group}));
-    actions.appendChild(act("Kick",()=>confirm("Disconnect "+u.username+" from the current game?")?api("POST",path+"/kick"):false,"",{group}));
-    actions.appendChild(act("Logout",()=>confirm("End "+u.username+"'s active login sessions?")?api("POST",path+"/logout"):false,"",{group}));
+    let saveQueued=false,saveTimer=null;
+    async function saveRow(){
+      if(group.busy){saveQueued=true;return;}
+      const release=lockButtons(group,null); if(!release)return;
+      const epoch=reads.epoch;
+      try{
+        const values=Object.fromEntries(USER_EDIT_FIELDS.map(key=>[key,fields[key].value]));
+        const edits=changedUserPatch(u,values);
+        let result=false;
+        if(Object.keys(edits).length){
+          const latest=(await api("GET",path)).user;
+          if(!latest||latest.id!==u.id)throw new Error("User changed or disappeared; refresh and retry.");
+          const edited=Object.fromEntries(Object.keys(edits).map(key=>[key,values[key]]));
+          const patch=changedUserPatch(latest,edited);
+          if(!Object.keys(patch).length){say("Changes already present on the server.",true);result=true;}
+          else{
+            await api("PATCH",path,patch);
+            // Only discard fields submitted by this save. Any typing during its
+            // response remains a visible draft and will be reconciled on refresh.
+            const remaining={...userDrafts.get(u.id)};
+            for(const key of Object.keys(patch)) if(remaining[key]?.value===String(values[key]).trim())delete remaining[key];
+            if(Object.keys(remaining).length)userDrafts.set(u.id,remaining);else userDrafts.delete(u.id);
+            say("Saved "+u.username+".",true);
+            result=true;
+          }
+        }
+        if(result!==false&&epoch===reads.epoch)await loadUsers();
+      }catch(e){if(e.name!=="AbortError"&&epoch===reads.epoch)say(e.message);}
+      finally{release();if(saveQueued){saveQueued=false;saveRow();}}
+    }
+    function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(saveRow,250);}
+    for(const key of USER_EDIT_FIELDS)fields[key].addEventListener("change",scheduleSave);
+    const heatAmount=el("input",{type:"number",inputMode:"numeric",min:"1",max:"100000",step:"1",placeholder:"HEAT amount",className:"heat-amount",ariaLabel:"HEAT amount to grant "+u.username,disabled:grantIntents.has(u.id)});
+    const grantButton=act(grantIntents.has(u.id)?"Retry HEAT grant":"Grant Heat",button=>grantUserHeat(u,button,heatAmount),"",{group,refresh:null});
+    heatAmount.addEventListener("keydown",e=>{if(e.key==="Enter")grantButton.click();});
+    actions.append(heatAmount,grantButton);
+    if(u.banned)actions.appendChild(act("Unban",()=>api("POST",path+"/unban").then(()=>say("Unbanned "+u.username+".",true)),"btn-good",{group}));
+    else {
+      const banReason=el("input",{type:"text",maxLength:"200",placeholder:"Ban reason (optional)",className:"ban-reason-field",ariaLabel:"Ban reason for "+u.username});
+      const banButton=act("Ban",()=>api("POST",path+"/ban",{reason:banReason.value}).then(()=>say("Banned "+u.username+".",true)),"btn-danger",{group});
+      banReason.addEventListener("keydown",e=>{if(e.key==="Enter")banButton.click();});
+      actions.append(banReason,banButton);
+    }
+    actions.appendChild(act("Kick",()=>api("POST",path+"/kick").then(()=>say("Kicked "+u.username+".",true)),"",{group}));
+    actions.appendChild(act("Logout",()=>api("POST",path+"/logout").then(()=>say("Ended login sessions for "+u.username+".",true)),"",{group}));
     actions.appendChild(missionPicker(u,canJumpMissions));if(group.busy)disableGroup(group);tr.appendChild(actions);return tr;
   }
 
@@ -461,9 +483,8 @@ import { CHANGELOG } from "./shared/changelog.js";
     td(el("span", { className: "badge " + (r.enabled ? "badge-ok" : "badge-off"), textContent: r.enabled ? "Enabled" : "Disabled" }));
     var actions = el("td");
     actions.appendChild(act(r.enabled ? "Disable" : "Enable", function () {
-      if(r.enabled && !confirm("Disable " + r.name + " for new players? Active sessions can continue.")) return false;
       return api("PATCH", "/admin/regions/" + encodeURIComponent(r.id), { enabled: !r.enabled }).then(function () {
-        say((r.enabled ? "Disabled " : "Enabled ") + r.name + ".");
+        say((r.enabled ? "Disabled " : "Enabled ") + r.name + ".", true);
       });
     }, r.enabled ? "btn-danger" : "btn-good", {refresh:loadRegions}));
     tr.appendChild(actions);
@@ -899,27 +920,29 @@ import { CHANGELOG } from "./shared/changelog.js";
       activatePanel(tab);
     });
   });
-  settingsButton.addEventListener("click",async()=>{
-    if(!settingsDraft||settingsSaving)return;
+  async function saveSettings(){
+    if(settingsSaving){settingsQueued=true;return;}
+    if(!settingsDraft)return;
     const epoch=reads.epoch,sent={...settingsDraft};
-    settingsSaving=true;reads.invalidate("settings");renderSettingsDraft();say("");
+    settingsSaving=true;reads.invalidate("settings");renderSettingsDraft();
     try{
       // Both server caps are required by the PATCH contract, so obtain the
       // untouched counterpart immediately before sending the explicit edit.
       const latest=await api("GET","/admin/settings");
-      const {patch,conflict}=changedSettingsPatch(latest,sent);
+      const {patch}=changedSettingsPatch(latest,sent);
       applySettings(latest);
-      if(!patch){applySettings(latest);say("No settings changes to save.",true);return;}
-      if(!confirm("Save server capacity settings? Players per room "+latest.maxPlayers+" → "+patch.maxPlayers+
-        "; maximum rooms "+latest.maxRooms+" → "+patch.maxRooms+(conflict.length?". Server changed since editing: "+conflict.join(", "):"")))return;
+      if(!patch){applySettings(latest);return;}
       const result=await api("PATCH","/admin/settings",patch);
       const remaining={...settingsDraft};
       for(const key of SETTINGS_EDIT_FIELDS)if(remaining[key]?.value===sent[key]?.value)delete remaining[key];
       settingsDraft=Object.keys(remaining).length?remaining:null;
       applySettings(result);say("Server settings saved.",true);
     }catch(error){if(epoch===reads.epoch&&error.name!=="AbortError")say(error.message);}
-    finally{if(epoch===reads.epoch){settingsSaving=false;renderSettingsDraft();}}
-  });
+    finally{
+      if(epoch===reads.epoch){settingsSaving=false;renderSettingsDraft();}
+      if(settingsQueued){settingsQueued=false;if(epoch===reads.epoch)saveSettings();}
+    }
+  }
 
   /* ---------- server load dashboard ---------- */
   var loadCardsEl = document.getElementById("load-cards");

@@ -4,6 +4,14 @@ import { normalizePixelScale } from "./graphics-quality.js";
 import { SceneRenderTargets } from "./scene-render-targets.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 import { computeWalkCameraAutoFollowDelta } from "./camera-follow.js";
+import {
+  BLOOM_BLUR_FRAG,
+  BLOOM_EXTRACT_FRAG,
+  beginVisualPolishPass,
+  endVisualPolishPass,
+  installVisualPolishShader,
+  normalizeVisualPolishMode,
+} from "./visual-polish.js";
 
 const NORMAL_FADE_END = 82;
 
@@ -21,7 +29,10 @@ const POST_FRAG = /* glsl */ `
   uniform sampler2D tColor;
   uniform sampler2D tDepth;
   uniform sampler2D tNormal;
+  uniform sampler2D tBloom;
   uniform vec2 uTexelSize;
+  uniform vec2 uProjScale;
+  uniform float uVisualPolish;
   uniform float uOutlineStrength;
   uniform float uDepthThreshold;
   uniform float uNormalThreshold;
@@ -67,11 +78,72 @@ const POST_FRAG = /* glsl */ `
     );
   }
 
+  vec3 viewPosFromDepth(vec2 uv, float viewDist) {
+    return vec3((uv * 2.0 - 1.0) * uProjScale * viewDist, -viewDist);
+  }
+
+  // Stylized low-res contact/crevice AO using depth-reconstructed plane normals.
+  // Works identically on Low/Medium/High quality with zero flat-ground bias or foreground halos.
+  float computeStylizedAO(vec2 uv, float viewDist) {
+    float aoFade = 1.0 - smoothstep(38.0, 74.0, viewDist);
+    if (aoFade <= 0.001) return 0.0;
+
+    float worldRadius = mix(0.72, 0.78, uInteriorMode);
+    vec2 uvRadius = vec2(0.5 * worldRadius) / max(vec2(viewDist) * uProjScale, vec2(0.01));
+    uvRadius = clamp(uvRadius, uTexelSize * 1.2, uTexelSize * 6.5);
+
+    vec3 posC = viewPosFromDepth(uv, viewDist);
+    vec2 uvR = clamp(uv + vec2(uTexelSize.x, 0.0), uTexelSize, vec2(1.0) - uTexelSize);
+    vec2 uvL = clamp(uv - vec2(uTexelSize.x, 0.0), uTexelSize, vec2(1.0) - uTexelSize);
+    vec2 uvU = clamp(uv + vec2(0.0, uTexelSize.y), uTexelSize, vec2(1.0) - uTexelSize);
+    vec2 uvD = clamp(uv - vec2(0.0, uTexelSize.y), uTexelSize, vec2(1.0) - uTexelSize);
+    vec3 posR = viewPosFromDepth(uvR, readDepth(uvR) * uCameraFar);
+    vec3 posL = viewPosFromDepth(uvL, readDepth(uvL) * uCameraFar);
+    vec3 posU = viewPosFromDepth(uvU, readDepth(uvU) * uCameraFar);
+    vec3 posD = viewPosFromDepth(uvD, readDepth(uvD) * uCameraFar);
+    vec3 ddx = abs(posR.z - posC.z) < abs(posL.z - posC.z) ? (posR - posC) : (posC - posL);
+    vec3 ddy = abs(posU.z - posC.z) < abs(posD.z - posC.z) ? (posU - posC) : (posC - posD);
+    vec3 nRaw = cross(ddx, ddy);
+    float nLen = length(nRaw);
+    if (nLen < 1e-6) return 0.0;
+    vec3 nC = nRaw / nLen;
+
+    float occ = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float fi = float(i);
+      float angle = fi * 0.7853982;
+      float ring = (mod(fi, 2.0) < 0.5) ? 0.50 : 1.0;
+      vec2 dir = vec2(cos(angle), sin(angle));
+      vec2 uvS = clamp(uv + dir * uvRadius * ring, uTexelSize, vec2(1.0) - uTexelSize);
+      float zS = readDepth(uvS) * uCameraFar;
+      vec3 posS = viewPosFromDepth(uvS, zS);
+      vec3 diff = posS - posC;
+      float dist = length(diff);
+      float rangeCheck = smoothstep(worldRadius * 1.05, worldRadius * 0.15, dist);
+      float nd = dot(nC, diff / max(dist, 0.0001));
+      float horizon = smoothstep(0.22, 0.76, nd);
+      occ += horizon * rangeCheck;
+    }
+
+    float rawOcc = (occ / 8.0) * mix(1.35, 1.72, uInteriorMode);
+    float cleanOcc = smoothstep(0.06, 0.65, rawOcc) * 0.58;
+    return cleanOcc * aoFade;
+  }
+
   void main() {
     vec4 sceneColor = texture2D(tColor, vUv);
     vec3 base = linearToSRGB(sceneColor.rgb);
     float dC = readDepth(vUv);
     float skyMask = smoothstep(0.992, 0.9999, dC);
+    float viewDist = dC * uCameraFar;
+    bool openWater = abs(sceneColor.a - 0.25) < 0.012;
+
+    if (uVisualPolish > 0.5 && uIsPerspective > 0.5 && skyMask < 0.98 && !openWater) {
+      float ao = computeStylizedAO(vUv, viewDist);
+      vec3 aoTint = mix(vec3(0.30, 0.27, 0.52), vec3(0.44, 0.24, 0.50), uTwilight);
+      aoTint = mix(aoTint, vec3(0.32, 0.26, 0.44), uInteriorMode);
+      base *= mix(vec3(1.0), aoTint, ao * (1.0 - skyMask));
+    }
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
     if (uInteriorMode < 0.5 && uIsPerspective > 0.5) {
@@ -90,14 +162,69 @@ const POST_FRAG = /* glsl */ `
       base = mix(streetGrade, skyGrade, skyMask);
     }
 
-    vec2 blurStep = uTexelSize * 2.0;
-    vec3 bloom = vec3(0.0);
-    float bloomThresh = mix(0.78, 0.68, uInteriorMode);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
-    bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
-    base += bloom * mix(0.10 + uTwilight * 0.24, 0.18, uInteriorMode);
+    if (uVisualPolish > 0.5) {
+      vec3 worldGraded = base;
+      float gLum = dot(worldGraded, vec3(0.2126, 0.7152, 0.0722));
+      float maxC = max(worldGraded.r, max(worldGraded.g, worldGraded.b));
+      float minC = min(worldGraded.r, min(worldGraded.g, worldGraded.b));
+      float sat = maxC - minC;
+
+      if (uInteriorMode < 0.5) {
+        // Lift murky olive-brown sunset foliage/grass while preserving golden warmth.
+        float greenDom = smoothstep(0.01, 0.14, worldGraded.g - max(worldGraded.r, worldGraded.b) * 0.80);
+        worldGraded = mix(
+          worldGraded,
+          worldGraded * vec3(0.92, 1.14, 1.16) + vec3(0.0, 0.016, 0.018),
+          greenDom * uTwilight * 0.72
+        );
+
+        // Warm-key / cool-shadow split-tone tied to time of day.
+        float shMask = 1.0 - smoothstep(0.10, 0.56, gLum);
+        float hiMask = smoothstep(0.46, 0.92, gLum);
+        vec3 shadowSplit = mix(vec3(0.94, 0.97, 1.08), vec3(0.93, 0.87, 1.11), uTwilight);
+        shadowSplit = mix(shadowSplit, vec3(0.91, 0.96, 1.08), uNightAmount);
+        vec3 hiSplit = mix(vec3(1.04, 1.015, 0.965), vec3(1.07, 0.95, 0.94), uTwilight);
+        hiSplit = mix(hiSplit, vec3(1.03, 1.00, 0.96), uNightAmount);
+        worldGraded *= mix(vec3(1.0), shadowSplit, shMask * 0.75);
+        worldGraded *= mix(vec3(1.0), hiSplit, hiMask * 0.65);
+
+        // Vibrance: gently boost muted surfaces without clipping already-vivid colors.
+        float vibAmt = (0.14 + uTwilight * 0.10) * (1.0 - clamp(sat, 0.0, 1.0) * 0.65);
+        worldGraded = mix(vec3(gLum), worldGraded, 1.0 + vibAmt);
+      } else {
+        float vibAmt = 0.10 * (1.0 - clamp(sat, 0.0, 1.0) * 0.65);
+        worldGraded = mix(vec3(gLum), worldGraded, 1.0 + vibAmt);
+      }
+
+      // Gentle S-curve micro-contrast for punchy sunlit/shaded separation.
+      vec3 sCurve = clamp(worldGraded, 0.0, 1.0);
+      sCurve = sCurve * sCurve * (3.0 - 2.0 * sCurve);
+      worldGraded = mix(worldGraded, sCurve, mix(0.15, 0.12, uNightAmount));
+      base = mix(worldGraded, base, skyMask * (1.0 - uInteriorMode));
+
+      // Wide multi-pass selective bloom with soft highlight rolloff so neon/lamps keep rich color.
+      vec3 wideBloom = texture2D(tBloom, vUv).rgb;
+      float bloomGain = mix(0.24, 0.52, uTwilight);
+      bloomGain = mix(bloomGain, 0.72, uNightAmount);
+      bloomGain = mix(bloomGain, 0.84, uInteriorMode);
+      vec3 softBloom = (wideBloom * bloomGain) / (1.0 + wideBloom * 0.36);
+      base += softBloom;
+
+      // Soft highlight shoulder + very light viewport framing vignette.
+      base = base / (1.0 + max(base - vec3(0.88), vec3(0.0)) * 0.30);
+      vec2 vCentered = vUv * 2.0 - 1.0;
+      float vig = 1.0 - dot(vCentered, vCentered) * mix(0.055, 0.095, max(uNightAmount, uInteriorMode));
+      base *= clamp(vig, 0.82, 1.0);
+    } else {
+      vec2 blurStep = uTexelSize * 2.0;
+      vec3 bloom = vec3(0.0);
+      float bloomThresh = mix(0.78, 0.68, uInteriorMode);
+      bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
+      bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
+      bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
+      bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
+      base += bloom * mix(0.10 + uTwilight * 0.24, 0.18, uInteriorMode);
+    }
 
     if (uInteriorMode < 0.5 && uIsPerspective > 0.5) {
       vec2 sunDelta = (vUv - uSunScreenPosition) * vec2(uAspect, 1.0);
@@ -108,7 +235,6 @@ const POST_FRAG = /* glsl */ `
     }
 
     vec3 horizonSRGB = linearToSRGB(uHorizonColor);
-    float viewDist = dC * uCameraFar;
     float haze = 0.0;
     if (uIsPerspective > 0.5 && uInteriorMode < 0.5) {
       haze = smoothstep(78.0, 145.0, viewDist) * 0.34;
@@ -117,7 +243,6 @@ const POST_FRAG = /* glsl */ `
         vec2 cameraOffset = viewDist * (uHazeRayCenter + ndc.x * uHazeRayX + ndc.y * uHazeRayY);
         // Water marks itself in alpha. Keep surf and the near bay unchanged;
         // only the open sea melts into the horizon, regardless of city settings.
-        bool openWater = abs(sceneColor.a - 0.25) < 0.012;
         if (openWater) {
           float seaMist = smoothstep(155.0, 390.0, length(cameraOffset));
           haze = mix(haze, 0.73, seaMist);
@@ -190,8 +315,12 @@ export class PixelGameRenderer {
     this.pixelScale = normalizePixelScale(pixelScale);
     this.normalOutlines = quality.normalOutlines ?? true;
     this.outlineStrength = 0.78;
+    this.visualPolish = "enhanced";
     this.worldTime = 11 / 24;
     this.twilightAmount = 0;
+    this.nightAmount = 0;
+    this._bloomTexelSize = new THREE.Vector2(1 / 160, 1 / 90);
+    installVisualPolishShader();
     this._sunDirection = new THREE.Vector3();
     this._sunProjection = new THREE.Vector3();
     this._raycaster = new THREE.Raycaster();
@@ -280,7 +409,10 @@ export class PixelGameRenderer {
       tColor: { value: null },
       tDepth: { value: null },
       tNormal: { value: null },
+      tBloom: { value: null },
       uTexelSize: { value: new THREE.Vector2(1 / 320, 1 / 180) },
+      uProjScale: { value: new THREE.Vector2(0.85, 0.5) },
+      uVisualPolish: { value: 1.0 },
       uOutlineStrength: { value: this.outlineStrength },
       uDepthThreshold: { value: 0.0014 },
       uNormalThreshold: { value: 0.72 },
@@ -314,6 +446,38 @@ export class PixelGameRenderer {
     });
     const screenQuad = new THREE.PlaneGeometry(2, 2);
     this.postScene.add(new THREE.Mesh(screenQuad, postMat));
+
+    this.bloomExtractUniforms = {
+      tColor: { value: null },
+      tDepth: { value: null },
+      uIsPerspective: this.postUniforms.uIsPerspective,
+      uCameraNear: this.postUniforms.uCameraNear,
+      uCameraFar: this.postUniforms.uCameraFar,
+      uTwilight: this.postUniforms.uTwilight,
+      uNightAmount: this.postUniforms.uNightAmount,
+      uInteriorMode: this.postUniforms.uInteriorMode,
+    };
+    this.bloomExtractScene = new THREE.Scene();
+    this.bloomExtractScene.add(new THREE.Mesh(screenQuad, new THREE.ShaderMaterial({
+      vertexShader: POST_VERT,
+      fragmentShader: BLOOM_EXTRACT_FRAG,
+      uniforms: this.bloomExtractUniforms,
+      depthTest: false,
+      depthWrite: false,
+    })));
+
+    this.bloomBlurUniforms = {
+      tInput: { value: null },
+      uStep: { value: new THREE.Vector2(1 / 160, 0) },
+    };
+    this.bloomBlurScene = new THREE.Scene();
+    this.bloomBlurScene.add(new THREE.Mesh(screenQuad, new THREE.ShaderMaterial({
+      vertexShader: POST_VERT,
+      fragmentShader: BLOOM_BLUR_FRAG,
+      uniforms: this.bloomBlurUniforms,
+      depthTest: false,
+      depthWrite: false,
+    })));
     // The post shader already outputs sRGB. Copy those pixels verbatim and
     // leave the native drawing buffer available for sharp sign lettering.
     this.copyScene = new THREE.Scene();
@@ -491,6 +655,14 @@ export class PixelGameRenderer {
     this.requestShadowUpdate();
   }
 
+  setVisualPolish(mode) {
+    const next = normalizeVisualPolishMode(mode);
+    if (this.visualPolish === next) return;
+    this.visualPolish = next;
+    this.postUniforms.uVisualPolish.value = next === "enhanced" ? 1.0 : 0.0;
+    this.resize();
+  }
+
   setPixelScale(scale) {
     const next = normalizePixelScale(scale);
     if (this.pixelScale === next) return;
@@ -603,6 +775,7 @@ export class PixelGameRenderer {
       : -Math.sin(Math.PI * Math.min(1, Math.max(0, (this.worldTime - sunset) / (1 - sunset + sunrise))));
     const daylight = THREE.MathUtils.smoothstep(solarHeight, -0.15, 1.0);
     const nightAmount = (1 - daylight) * (1 - this.twilightAmount * 0.75);
+    this.nightAmount = nightAmount;
     this.postUniforms.uTwilight.value = this.twilightAmount;
     this.postUniforms.uNightAmount.value = nightAmount;
   }
@@ -613,19 +786,27 @@ export class PixelGameRenderer {
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    const { screenChanged, passesChanged, lowWidth, lowHeight } = this.targets.resize(w, h, this.pixelScale, this.normalOutlines);
+    const useBloom = this.visualPolish === "enhanced";
+    const { screenChanged, passesChanged, lowWidth, lowHeight, bloomWidth, bloomHeight } =
+      this.targets.resize(w, h, this.pixelScale, this.normalOutlines, useBloom);
     if (screenChanged) {
       this.renderer.setSize(w, h, false);
       this.perspectiveCamera.aspect = w / h;
       this.perspectiveCamera.updateProjectionMatrix();
     }
     if (!passesChanged) return;
-    const { colorTarget, normalTarget, postTarget } = this.targets;
+    const { colorTarget, normalTarget, postTarget, bloomA } = this.targets;
     this.copyMaterial.uniforms.pixels.value = postTarget?.texture ?? null;
     this.postUniforms.tColor.value = colorTarget.texture;
     this.postUniforms.tDepth.value = colorTarget.depthTexture;
     this.postUniforms.tNormal.value = normalTarget?.texture ?? null;
+    if (this.postUniforms.tBloom) this.postUniforms.tBloom.value = bloomA?.texture ?? null;
     this.postUniforms.uTexelSize.value.set(1 / lowWidth, 1 / lowHeight);
+    if (this.bloomExtractUniforms) {
+      this.bloomExtractUniforms.tColor.value = colorTarget.texture;
+      this.bloomExtractUniforms.tDepth.value = colorTarget.depthTexture;
+    }
+    this._bloomTexelSize?.set(1 / Math.max(1, bloomWidth || 1), 1 / Math.max(1, bloomHeight || 1));
   }
 
   updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0, targetY = 0, cinematic = false, walkOptions = null) {
@@ -817,7 +998,19 @@ export class PixelGameRenderer {
       this._shadowNeedsUpdate = false;
     }
     this.renderer.setRenderTarget(this.targets.colorTarget);
-    this.renderer.render(this.scene, this.camera);
+    beginVisualPolishPass({
+      mode: this.visualPolish,
+      twilight: this.twilightAmount,
+      nightAmount: this.nightAmount,
+      interior: this.interiorCamera,
+      overview: this.mode === "overview",
+      camera: this.camera,
+    });
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      endVisualPolishPass();
+    }
     observePass?.("color", this.renderer.info.render);
 
     // Near keeps the silhouette ink from the color pass's depth texture.
@@ -846,6 +1039,46 @@ export class PixelGameRenderer {
     }
 
     this.scene.background = worldBackground;
+
+    if (this.camera.isPerspectiveCamera) {
+      const p = this.camera.projectionMatrix.elements;
+      this.postUniforms.uProjScale.value.set(
+        1 / Math.max(0.0001, p[0]),
+        1 / Math.max(0.0001, p[5]),
+      );
+    }
+
+    const enhanced = this.visualPolish === "enhanced";
+    if (this.postUniforms.uVisualPolish) this.postUniforms.uVisualPolish.value = enhanced ? 1.0 : 0.0;
+    if (enhanced && this.targets.bloomA && this.targets.bloomB) {
+      const { bloomA, bloomB } = this.targets;
+      const bx = this._bloomTexelSize.x;
+      const by = this._bloomTexelSize.y;
+      this.renderer.setRenderTarget(bloomA);
+      this.renderer.render(this.bloomExtractScene, this.postCamera);
+
+      // Two-stage separable blur: tight core halo + wide atmospheric glow.
+      this.bloomBlurUniforms.tInput.value = bloomA.texture;
+      this.bloomBlurUniforms.uStep.value.set(bx * 1.4, 0);
+      this.renderer.setRenderTarget(bloomB);
+      this.renderer.render(this.bloomBlurScene, this.postCamera);
+
+      this.bloomBlurUniforms.tInput.value = bloomB.texture;
+      this.bloomBlurUniforms.uStep.value.set(0, by * 1.4);
+      this.renderer.setRenderTarget(bloomA);
+      this.renderer.render(this.bloomBlurScene, this.postCamera);
+
+      this.bloomBlurUniforms.tInput.value = bloomA.texture;
+      this.bloomBlurUniforms.uStep.value.set(bx * 2.5, 0);
+      this.renderer.setRenderTarget(bloomB);
+      this.renderer.render(this.bloomBlurScene, this.postCamera);
+
+      this.bloomBlurUniforms.tInput.value = bloomB.texture;
+      this.bloomBlurUniforms.uStep.value.set(0, by * 2.5);
+      this.renderer.setRenderTarget(bloomA);
+      this.renderer.render(this.bloomBlurScene, this.postCamera);
+      observePass?.("bloom", this.renderer.info.render);
+    }
 
     this.renderer.setRenderTarget(this.targets.postTarget);
     this.renderer.render(this.postScene, this.postCamera);

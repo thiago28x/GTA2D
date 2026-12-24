@@ -1,5 +1,5 @@
 import { INTERIOR_TYPES, interiorRoom, interiorColliders } from "./interiors.js";
-import { withHairLook, withOutfitLook } from "./player-look.js";
+import { withHairLook, withOutfitLook, canWearPlayerLook } from "./player-look.js";
 import { isValidMesh, normalizePlayerMesh } from "../data/player-meshes.js";
 import {HOME_FRIDGE_ACTION} from "./home-storage.js";
 import {HOME_SEAT_ACTION} from "./home-seats.js";
@@ -122,6 +122,7 @@ export async function interactInside(store, player, message) {
       // Retrying a settled receipt must not revert a later wardrobe choice.
       visit.outfitReceipts ??= new Set();
       if (visit.outfitReceipts.has(txId)) return {ok:true,playerMesh:previous,idempotentReplay:true,line:"Outfit changed"};
+      if(!await canWearPlayerLook(store,player.id,nextLook))return fail("OUTFIT_NOT_OWNED");
       await store.setPlayerMesh(player.id,nextLook);
       player.playerMesh = nextLook;
       visit.outfitReceipts.add(txId);

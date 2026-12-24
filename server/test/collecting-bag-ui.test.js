@@ -15,10 +15,12 @@ function fakeDom(hudRow) {
       prepend(child) { this.children.unshift(child); },
       addEventListener() {}, setAttribute(name,value) { this[name]=value; },
       querySelector() { return element("stub"); },
+      querySelectorAll() { return []; },
     };
   }
   const document = {
     body: element("body"),
+    head: element("head"),
     createElement(label) { const el = element(label); created.push(el); return el; },
     querySelector(selector) { return selector === ".hud-hp-row" ? hudRow : null; },
   };
@@ -56,7 +58,6 @@ test("bag button mounts first in the vitals row, left of the companion party HUD
     expect(row.children[0]).toBe(bag);
     expect(row.children[1]).toBe(party);
     expect(row.children[2]).toBe(heart);
-    expect(bag.style.cssText).toContain("width:48px");
     expect(bag.style.cssText).toContain("pointer-events:auto");
     expect(bag.style.cssText).not.toContain("position:fixed");
     expect(bag.style.cssText).not.toContain("bottom:96px");

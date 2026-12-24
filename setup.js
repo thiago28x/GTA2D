@@ -4,9 +4,10 @@ import { createSetupGesture, setupPreviewFrame } from "./shared/setup-preview-st
 import { buildNpc } from "./npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "./npcs3d/presets.js";
 import { PLAYER_MESH_IDS, isValidMesh } from "./data/player-meshes.js";
+import { COLLECTING_ITEMS } from "./shared/collecting-items.js";
 import {
   SKIN_TONES, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES,
-  decodePlayerLook, encodePlayerLook, resolveLookConfig,
+  decodePlayerLook, encodePlayerLook, resolveLookConfig, collectionOutfit,
 } from "./shared/player-look.js";
 
 import { entryLanguage, entryTranslator, entryUrl, translateEntryPage } from "./shared/entry-i18n.js";
@@ -29,7 +30,7 @@ function awaitWardrobeLook(){
     const receive=event=>{
       if(event.source!==window.parent||event.origin!==location.origin||event.data?.channel!==wardrobeChannel||event.data?.type!=="init"||!isValidMesh(event.data.playerMesh))return;
       window.removeEventListener("message",receive);
-      resolve(event.data.playerMesh);
+      resolve({playerMesh:event.data.playerMesh,ownedClothes:Array.isArray(event.data.ownedClothes)?event.data.ownedClothes.filter(id=>collectionOutfit(id)):[],onboarded:true});
     };
     window.addEventListener("message",receive);
     postWardrobe("ready");
@@ -37,7 +38,7 @@ function awaitWardrobeLook(){
 }
 if(wardrobeMode)document.body.classList.add("wardrobe-setup");
 const { token, user } = wardrobeMode
-  ? {token:null,user:{playerMesh:await awaitWardrobeLook(),onboarded:true}}
+  ? {token:null,user:await awaitWardrobeLook()}
   : await requireAuth({ allowNotOnboarded: true });
 const returnToLanding = new URLSearchParams(location.search).get("return") === "landing";
 
@@ -53,7 +54,10 @@ const overrides = {
   hair: savedLook?.hair ?? null,
   topStyle: savedLook?.topStyle ?? null,
   bottomStyle: savedLook?.bottomStyle ?? null,
+  outfitId: savedLook?.outfitId ?? null,
 };
+const ownedOutfitIds=new Set(user.ownedClothes??[]);
+if(savedLook?.outfitId)ownedOutfitIds.add(savedLook.outfitId);
 
 const usernameInput = document.getElementById("usernameInput");
 const lookCounter = document.getElementById("lookCounter");
@@ -177,13 +181,17 @@ window.addEventListener("pageshow",event=>{
 });
 
 function effective(field) {
-  return overrides[field] ?? presets[selectedIdx]?.[field];
+  const outfit=collectionOutfit(overrides.outfitId);
+  return outfit?.[field] ?? overrides[field] ?? presets[selectedIdx]?.[field];
 }
 
 function refreshControls() {
   for (const el of document.querySelectorAll("[data-swatch-field]")) {
     const active=effective(el.dataset.swatchField)===el.dataset.swatchValue;
     el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));
+  }
+  for (const el of document.querySelectorAll("[data-owned-outfit]")) {
+    const active=el.dataset.ownedOutfit===overrides.outfitId;el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));
   }
   for (const el of document.querySelectorAll("[data-step-value]")) {
     const field = el.dataset.stepValue;
@@ -262,6 +270,7 @@ function swatchRow(parent, label, field, colors) {
     btn.dataset.swatchValue = color;
     btn.setAttribute("aria-label", `${label} ${color}`);
     btn.addEventListener("click", () => {
+      if(field==="topColor"||field==="bottomColor")overrides.outfitId=null;
       overrides[field] = color === presets[selectedIdx][field] ? null : color;
       select(selectedIdx);
     });
@@ -284,6 +293,7 @@ function stepperRow(parent, label, field, options) {
     const ids = options.map(([id]) => id);
     const cur = ids.indexOf(effective(field));
     const next=ids[cur<0?(dir<0?ids.length-1:0):(cur+dir+ids.length)%ids.length];
+    if(field==="topStyle"||field==="bottomStyle")overrides.outfitId=null;
     overrides[field] = next === presets[selectedIdx][field] ? null : next;
     select(selectedIdx);
   };
@@ -296,6 +306,21 @@ function stepperRow(parent, label, field, options) {
   row.append(prev, value, next);
   wrap.append(lab, row);
   parent.appendChild(wrap);
+}
+if(wardrobeMode&&ownedOutfitIds.size){
+  const container=document.createElement("div"), label=document.createElement("label"), buttons=document.createElement("div");
+  const text={en:"Purchased outfits",pt:"Roupas adquiridas",es:"Ropa adquirida",it:"Abiti acquistati"};
+  label.className="opt-label";label.textContent=text[language]??text.en;
+  buttons.className="owned-outfit-options";
+  buttons.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px;margin-bottom:6px";
+  for(const id of ownedOutfitIds){
+    const item=COLLECTING_ITEMS[id];if(!item||!collectionOutfit(id))continue;
+    const btn=document.createElement("button");btn.type="button";btn.dataset.ownedOutfit=id;
+    btn.textContent=item.labels?.[language==="pt"?"pt-BR":language]??item.label;
+    btn.style.cssText="padding:7px 5px;line-height:1.2;font-size:12px;min-height:34px;border-left:5px solid "+item.outfit.topColor;
+    btn.onclick=()=>{overrides.outfitId=id;select(selectedIdx);};buttons.append(btn);
+  }
+  if(buttons.children.length){container.append(label,buttons);panels.outfit.append(container);}
 }
 swatchRow(panels.hair, t("skin"), "skin", SKIN_TONES);
 swatchRow(panels.hair, t("hairColor"), "hairColor", HAIR_COLORS);
@@ -331,6 +356,7 @@ function cyclePartColor(part) {
   if (!spec) return;
   const [field, colors, panel] = spec;
   const next = colors[(colors.indexOf(effective(field)) + 1) % colors.length];
+  if(field==="topColor"||field==="bottomColor")overrides.outfitId=null;
   overrides[field] = next === presets[selectedIdx][field] ? null : next;
   showPanel(panel);
   select(selectedIdx);

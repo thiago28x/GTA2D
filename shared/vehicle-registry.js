@@ -678,7 +678,7 @@ export class VehicleRegistry {
     const observers = playersMap
       ? Array.from(playersMap.values(), p => ({
           x: p.x, z: p.z, heading: p.heading, speed: p.speed, radius: 0.5,
-          observer: true, passive: p.mode !== PLAYER_MODE.ON_FOOT,
+          observer: true, mode: p.mode, passive: p.mode !== PLAYER_MODE.ON_FOOT,
         }))
       : [];
     const isVisible = (point) => observers.some(

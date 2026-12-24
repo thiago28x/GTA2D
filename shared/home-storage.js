@@ -11,7 +11,7 @@ const deny=code=>({ok:false,code});
 export function fridgeStackSize(id) {
   const item=typeof id==="string" && Object.hasOwn(COLLECTING_ITEMS,id) ? COLLECTING_ITEMS[id] : null;
   return item && (["fruit","pantry","drink","beverage"].includes(item.family) ||
-    item.subtype==="treeFruit" || item.subtype==="drink") ? bagStackSize(id) : 0;
+    item.subtype==="treeFruit" || item.subtype==="drink" || item.subtype==="fish") ? bagStackSize(id) : 0;
 }
 const storableId=(id,op)=>typeof id==="string" && (op==="put"?fridgeStackSize(id):op==="take"?bagStackSize(id):0)>0;
 export const validFridgeOperation=({op,itemId,txId})=>typeof txId==="string" && /^[\w-]{8,64}$/.test(txId) &&

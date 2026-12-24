@@ -1,4 +1,4 @@
-import { fruitForTree, TREE_CROP_SIZE, TREE_HIT_INTERVAL_MS, TREE_REFILL_MS } from "./fruit-tree-config.js";
+import { resolveFruitAssignments, TREE_CROP_SIZE, TREE_HIT_INTERVAL_MS, TREE_REFILL_MS } from "./fruit-tree-config.js";
 
 import { createFruitDrops } from "./fruit-drops.js";
 import { createCollectibleRoadGuard } from "./collectible-road-guard.js";
@@ -47,8 +47,9 @@ export function createFruitTrees(map) {
     (map.terrain.polygon?.length ? onCustomLand(x,z,.4,map.terrain) : isOnLandOrBridge(x,z,.4,map)))});
   const key = (x, z) => Math.floor(x / CELL_SIZE) + ":" + Math.floor(z / CELL_SIZE);
 
+  const assignments=resolveFruitAssignments(map?.objects);
   for (const entry of map?.objects ?? []) {
-    const fruit = fruitForTree(entry);
+    const fruit = assignments.get(entry.id);
     if (!fruit) continue;
     const [x, , z] = entry.pos;
     const tree = { id: entry.id, type: "fruitTree", fruit, x, z, radius: Math.max(0.15, 0.28 * (entry.scale || 1)) };

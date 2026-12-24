@@ -1,4 +1,5 @@
 import {expect,test} from "bun:test";
+import {COLLECTION_VENUES} from "../../shared/collection-venues.js";
 import {SERVICE_INTERIORS} from "../../shared/service-interiors.js";
 import {HOME_PROP_CATALOG,homePropSpec} from "../../shared/home-prop-catalog.js";
 import {INTERIOR_TYPES,interiorRoom,interiorColliders,canLinkInteriorType} from "../../shared/interiors.js";
@@ -13,7 +14,8 @@ for(const [type,plan] of Object.entries(SERVICE_INTERIORS)){
     expect(canLinkInteriorType({presetKey:plan.exterior.presetKey},type)).toBe(true);
     expect(canLinkInteriorType({presetKey:"trailer_double_wide"},type)).toBe(false);
     const visit=createVisit(type,"preview");
-    expect(visit.cast).toEqual([]);
+    const recipients=(COLLECTION_VENUES[type]??[]).filter(v=>!v.existingActor&&!v.machine);
+    expect(visit.cast.map(a=>a.sinkId)).toEqual(recipients.map(v=>v.id));
     expect(INTERIOR_TYPES[type].transactions).toEqual({});
     const walk=(x,z)=>canPlayerMoveTo(x,z,visit.obstacles,[],undefined,undefined,{interior:true});
     expect(walk(plan.spawn.x,plan.spawn.z)).toBe(true);
@@ -48,11 +50,12 @@ for(const [type,plan] of Object.entries(SERVICE_INTERIORS)){
 }
 
 test("industrial pieces are reused between distinct interior plans",()=>{
-  const users=type=>Object.values(SERVICE_INTERIORS).filter(plan=>plan.props.some(p=>p.type===type)).length;
-  expect(users("steelShelf")).toBe(Object.keys(SERVICE_INTERIORS).length);
-  expect(users("serviceStrip")).toBe(Object.keys(SERVICE_INTERIORS).length);
+  const industrial=Object.values(SERVICE_INTERIORS).filter(plan=>plan.style!=="gallery"&&plan.style!=="retail");
+  const users=type=>industrial.filter(plan=>plan.props.some(p=>p.type===type)).length;
+  expect(users("steelShelf")).toBe(industrial.length);
+  expect(users("serviceStrip")).toBe(industrial.length);
   expect(users("officeDesk")).toBeGreaterThanOrEqual(3);
-  expect(users("plasticTotes")).toBe(Object.keys(SERVICE_INTERIORS).length);
+  expect(users("plasticTotes")).toBe(industrial.length);
   expect(users("palletStack")).toBeGreaterThanOrEqual(2);
   expect(users("fishCrates")).toBeGreaterThanOrEqual(2);
 });

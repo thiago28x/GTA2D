@@ -31,6 +31,7 @@ import { DEFINITELY_YOURS, definitelyYoursBodyParts } from "./definitely-yours.j
 import { HUMAN_TOAST, humanToastBodyParts } from "./human-toast.js";
 import { REFUND_PELICAN, refundPelicanBodyParts } from "./refund-pelican.js";
 import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
+import {COLLECTION_MUSEUM,collectionMuseumBody} from "./collection-museum.js";
 import { PELICAN_BANK, pelicanBankBody } from "./pelican-bank.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
@@ -174,6 +175,10 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
   if (arch === "walkItOff") size.bodyParts = walkItOffBodyParts(factor);
   if (arch === "definitelyYours") size.bodyParts = definitelyYoursBodyParts(factor);
   if (arch === "cherryPoppers") size.bodyParts = cherryPoppersBodyParts(factor);
+  if (arch === "collectionMuseum") {
+    const body=collectionMuseumBody(factor);size.bodyParts=[body];size.skipLegacyParking=true;
+    size.body={halfW:body.halfW,halfD:body.halfD,offsetZ:body.z};
+  }
   if (arch === "pelicanBank") {
     const body=pelicanBankBody(factor);
     size.bodyParts=[body];
@@ -268,6 +273,10 @@ function lotSize(recipe, scale) {
     const {width, depth, centerZ} = suburbanYard(suburbanLayout(recipe));
     const w = width * effectiveScale, d = depth * effectiveScale;
     return { w, d, radiusX: w / 2, radiusZ: d / 2 + Math.abs(centerZ) * effectiveScale };
+  }
+  if (arch === "collectionMuseum") {
+    const w=COLLECTION_MUSEUM.lotW*effectiveScale,d=COLLECTION_MUSEUM.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
   }
   if (arch === "pelicanBank") {
     const w=PELICAN_BANK.lotW*effectiveScale,d=PELICAN_BANK.lotD*effectiveScale;

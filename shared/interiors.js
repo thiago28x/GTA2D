@@ -1,3 +1,4 @@
+import {GROCERY_JUICE_MACHINE,GROCERY_PRODUCE_STAND} from "./collection-venues.js";
 import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { SERVICE_INTERIORS, isServiceInterior } from "./service-interiors.js";
@@ -440,6 +441,7 @@ export function interiorColliders(type) {
   if (type === "grocery") {
     // Entrance bins, coolers and four long aisles.
     for (const x of GROCERY_LAYOUT.bins) colliders.push({x,z:3.3,halfW:.56,halfD:.46});
+    for(const fixture of [GROCERY_JUICE_MACHINE,GROCERY_PRODUCE_STAND])colliders.push({x:fixture.x,z:fixture.z,halfW:fixture.w/2,halfD:fixture.d/2});
     for (const sx of [-4.4, -2.2, 2.2, 4.4]) {
       colliders.push({ x: sx, z: GROCERY_LAYOUT.rackZ, halfW: 0.55, halfD: GROCERY_LAYOUT.rackDepth/2 });
     }

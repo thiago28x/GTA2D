@@ -29,6 +29,8 @@ export const SEAPLANE_LANDING_SPEED = 15;
 export const SEAPLANE_CRUISE_HOLD_SPEED = 28;
 export const SEAPLANE_CLIMB_RATE = 5.5;
 export const SEAPLANE_DESCENT_RATE = 4.5;
+/** Sink rate while actively braking (S/Down or Space) in the landing phase. */
+export const SEAPLANE_BRAKING_DESCENT_RATE = 8;
 export const SEAPLANE_WATER_DRAG = 3.2;
 export const SEAPLANE_LAND_CRASH_SPEED = 8.0;
 export const SEAPLANE_RESPAWN_DELAY = 20.0;
@@ -64,7 +66,8 @@ function checkBuildingCollision(x, z, radius, colliders) {
  * - On the surface: W/Up accelerates; reaching takeoff speed lifts off.
  * - In air: steady cruising altitude (no ascend/descend controls);
  *   A/D (left/right) steers with banking.
- * - Landing: S/Down slows below the landing threshold, then descends.
+ * - Landing: S/Down (or Space brake) slows at full brakeDecel below the
+ *   landing threshold, then descends — faster while braking is held.
  *   Touching down on the wrong surface (or a building while low) crashes.
  * The surface phase keeps its legacy name "water" for every plane.
  */
@@ -99,6 +102,8 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
 
   const throttle = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
   const steer = (input?.left ? 1 : 0) - (input?.right ? 1 : 0);
+  // Airborne, Space brake decelerates just like S/Down (handled separately on the surface).
+  const braking = throttle < 0 || Boolean(input?.brake);
 
   const maxSpeed = (spec.maxSpeed ?? 48) * speedMult;
   const reverseMax = -6.5 * Math.max(0.4, speedMult);
@@ -134,8 +139,8 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
   } else if (phase === "takeoff") {
     if (throttle > 0) {
       state.speed = clamp(state.speed + accel * 0.85 * clampedDt, SEAPLANE_TAKEOFF_SPEED, maxSpeed);
-    } else if (throttle < 0) {
-      state.speed = clamp(state.speed - brakeDecel * 0.8 * clampedDt, 0, maxSpeed);
+    } else if (braking) {
+      state.speed = clamp(state.speed - brakeDecel * clampedDt, 0, maxSpeed);
       if (state.speed <= SEAPLANE_LANDING_SPEED) {
         phase = "landing";
       }
@@ -157,8 +162,8 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
 
     if (throttle > 0) {
       state.speed = clamp(state.speed + accel * 0.75 * clampedDt, SEAPLANE_LANDING_SPEED, maxSpeed);
-    } else if (throttle < 0) {
-      state.speed = clamp(state.speed - brakeDecel * 0.72 * clampedDt, 0, maxSpeed);
+    } else if (braking) {
+      state.speed = clamp(state.speed - brakeDecel * clampedDt, 0, maxSpeed);
       if (state.speed <= SEAPLANE_LANDING_SPEED) {
         phase = "landing";
       }
@@ -176,14 +181,16 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
       if (state.speed >= SEAPLANE_TAKEOFF_SPEED) {
         phase = "takeoff";
       }
-    } else if (throttle < 0) {
-      state.speed = clamp(state.speed - brakeDecel * 0.55 * clampedDt, 8, maxSpeed);
+    } else if (braking) {
+      state.speed = clamp(state.speed - brakeDecel * clampedDt, SEAPLANE_LAND_CRASH_SPEED, maxSpeed);
     } else {
-      state.speed = clamp(Math.max(8, state.speed - 2.0 * clampedDt), 8, maxSpeed);
+      // Coast-down in the descent: gentler than held braking, far quicker than a creep.
+      state.speed = clamp(Math.max(SEAPLANE_LAND_CRASH_SPEED, state.speed - brakeDecel * 0.35 * clampedDt), SEAPLANE_LAND_CRASH_SPEED, maxSpeed);
     }
 
     if (phase === "landing") {
-      state.altitude = Math.max(0, state.altitude - SEAPLANE_DESCENT_RATE * clampedDt);
+      const descentRate = braking ? SEAPLANE_BRAKING_DESCENT_RATE : SEAPLANE_DESCENT_RATE;
+      state.altitude = Math.max(0, state.altitude - descentRate * clampedDt);
     }
   }
 

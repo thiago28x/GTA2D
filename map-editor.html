@@ -2134,11 +2134,13 @@ async function loadMapForRegion(mapId) {
       document.title = mapName ? mapName + " | Map Editor" : "Map Editor";
       const fileJson = JSON.stringify(serializeState());
       const conflictDraft = editorDrafts.readConflict(mapId);
-      if (conflictDraft) mapAuthoring.requireManualSave(mapId);
-      const draft = chooseOrdinaryRecoveryDraft(fileJson, conflictDraft,
-        mapAuthoring.latestAccepted(mapId), mapAuthoring.ordinaryDraft(mapId), editorDrafts.read(mapId));
       const conflictJson = conflictDraft && JSON.stringify(conflictDraft);
-      setPendingMapDrafts(draft, conflictJson && conflictJson !== fileJson ? conflictDraft : null);
+      const hasDistinctConflict = Boolean(conflictJson && conflictJson !== fileJson);
+      if (hasDistinctConflict) mapAuthoring.requireManualSave(mapId);
+      else if (conflictDraft) editorDrafts.clearConflict(mapId);
+      const draft = chooseOrdinaryRecoveryDraft(fileJson, hasDistinctConflict ? conflictDraft : null,
+        mapAuthoring.latestAccepted(mapId), mapAuthoring.ordinaryDraft(mapId), editorDrafts.read(mapId));
+      setPendingMapDrafts(draft, hasDistinctConflict ? conflictDraft : null);
       setDirty(false);
       return { source: "file", applied, hasDraft: Boolean(pendingDraft || pendingConflictDraft) };
     });
@@ -3393,6 +3395,7 @@ const fruitInspector = createEditorFruitInspector({
   picker: $("treeFruit"),
   hint: $("treeFruitHint"),
   getSelection: selectedRecords,
+  getRecords: () => records.values(),
   onChange: () => pushHistory({ refreshGround: false }),
 });
 function refreshSelectionMembers(recs) {
@@ -8448,11 +8451,11 @@ async function saveToServer({ auto = false } = {}) {
     }
     editorDrafts.clear(activeMapId);
     mapAuthoring.discardAccepted(activeMapId);
-    if (!auto && !pendingConflictDraft) {
+    if (!auto) {
       editorDrafts.clearConflict(activeMapId);
       mapAuthoring.finishManualSave(activeMapId);
     }
-    setPendingMapDrafts(null,pendingConflictDraft);
+    setPendingMapDrafts(null, auto ? pendingConflictDraft : null);
     setDirty(false);
     showMapSaveState(`Map file saved · ${new Date().toLocaleTimeString()}`, "#81e6be");
     setStatus(`${auto ? "Auto-saved" : "Saved"} ${state.name} to ${body.path} (${state.objects.length} object edit(s)). Reload game.html to see it.`);
@@ -9140,8 +9143,8 @@ function frame(now, dt) {
     const liveTerrain = Boolean(terrainEditor.dragging);
     const previewTerrain = liveTerrain || !options.terrainDetail && !brushing;
     island.setTerrainChunksVisible(closeView && !terrainPreviewActive && !previewTerrain);
-    island.water.setMotionPreview(!options.waterDetail || options.fast && moving);
-    island.water.setEditorFlatPreview(!options.waterDetail);
+    island.water.setMotionPreview(true);
+    island.water.setEditorFlatPreview(true);
     const protectedIds = selectedEditorRenderIds();
     if (brushObjectsChanged) lastObjectProxyMask = null;
     const proxyMask = `${options.buildings}|${options.foliage}|${options.cars}|${options.props}`;

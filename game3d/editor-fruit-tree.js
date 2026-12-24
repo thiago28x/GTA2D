@@ -1,12 +1,12 @@
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
-import { fruitChoices, fruitForTree, validTreeFruit } from "../shared/fruit-tree-config.js";
+import { fruitChoices, fruitForTree, validTreeFruit, resolveFruitAssignments } from "../shared/fruit-tree-config.js";
 
 const singleTree = records => records.length === 1 ? records[0] : null;
 const labelFor = id => COLLECTING_ITEMS[id].label;
 
-export function createEditorFruitInspector({ panel, picker, hint, getSelection, onChange }) {
+export function createEditorFruitInspector({ panel, picker, hint, getSelection, getRecords, onChange }) {
   function updateHint(tree) {
-    const fruit = fruitForTree(tree);
+    const fruit = getRecords ? resolveFruitAssignments(getRecords()).get(tree.id) : fruitForTree(tree);
     hint.textContent = "Current: " + (fruit ? labelFor(fruit) : "No fruit");
   }
 

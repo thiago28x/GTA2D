@@ -32,8 +32,8 @@ const COPY = {
     dismiss: "Dismiss", progression: "10-Island Progression", selectIsland: "Select Your Island", loading: "Loading islands…",
     loadingList: "Loading available islands…", autoQueue: "Live Auto-Queue", island: "Island", queued: "In Queue",
     position: "Queue Position", wait: "Estimated Wait", cancelQueue: "Cancel Queue", dispatch: "Island dispatch and rooms",
-    driver: "Driver", level: "Lv", healthy: "Healthy", elevated: "Elevated", saturated: "Saturated", critical: "Critical",
-    connecting: "Connecting", health: "{players} players · {rooms} rooms", open: "{unlocked} of {total} open islands unlocked",
+    driver: "Driver", level: "Lv",
+    open: "{unlocked} of {total} open islands unlocked",
     none: "No islands are currently enabled.", last: "Last played", story: "Story", online: "{count} online",
     joining: "Dispatching…", play: "Play", playIsland: "Play {name}", finish: "Finish Vice Key", locked: "Locked",
     queuePosition: "#{position} of {total}", queueWait: "Waiting for room capacity…", joinFail: "Unable to join island.",
@@ -47,8 +47,8 @@ const COPY = {
     dismiss: "Fechar", progression: "Progressão em 10 ilhas", selectIsland: "Escolha sua ilha", loading: "Carregando ilhas…",
     loadingList: "Carregando ilhas disponíveis…", autoQueue: "Fila automática ao vivo", island: "Ilha", queued: "Na fila",
     position: "Posição na fila", wait: "Espera estimada", cancelQueue: "Cancelar fila", dispatch: "Acesso às ilhas e salas",
-    driver: "Motorista", level: "Nv", healthy: "Normal", elevated: "Movimentado", saturated: "Lotado", critical: "Crítico",
-    connecting: "Conectando", health: "{players} jogadores · {rooms} salas", open: "{unlocked} de {total} ilhas abertas desbloqueadas",
+    driver: "Motorista", level: "Nv",
+    open: "{unlocked} de {total} ilhas abertas desbloqueadas",
     none: "Nenhuma ilha está disponível no momento.", last: "Última jogada", story: "História", online: "{count} online",
     joining: "Entrando…", play: "Jogar", playIsland: "Jogar em {name}", finish: "Conclua Vice Key", locked: "Bloqueada",
     queuePosition: "#{position} de {total}", queueWait: "Aguardando vaga na sala…", joinFail: "Não foi possível entrar na ilha.",
@@ -62,8 +62,8 @@ const COPY = {
     dismiss: "Cerrar", progression: "Progresión de 10 islas", selectIsland: "Elige tu isla", loading: "Cargando islas…",
     loadingList: "Cargando islas disponibles…", autoQueue: "Cola automática en vivo", island: "Isla", queued: "En cola",
     position: "Posición en la cola", wait: "Espera estimada", cancelQueue: "Cancelar cola", dispatch: "Acceso a islas y salas",
-    driver: "Conductor", level: "Nv", healthy: "Normal", elevated: "Con actividad", saturated: "Saturado", critical: "Crítico",
-    connecting: "Conectando", health: "{players} jugadores · {rooms} salas", open: "{unlocked} de {total} islas abiertas desbloqueadas",
+    driver: "Conductor", level: "Nv",
+    open: "{unlocked} de {total} islas abiertas desbloqueadas",
     none: "No hay islas disponibles en este momento.", last: "Última partida", story: "Historia", online: "{count} en línea",
     joining: "Entrando…", play: "Jugar", playIsland: "Jugar en {name}", finish: "Completa Vice Key", locked: "Bloqueada",
     queuePosition: "#{position} de {total}", queueWait: "Esperando un lugar en la sala…", joinFail: "No se pudo entrar en la isla.",
@@ -77,8 +77,8 @@ const COPY = {
     dismiss: "Chiudi", progression: "Progressione in 10 isole", selectIsland: "Scegli la tua isola", loading: "Caricamento delle isole…",
     loadingList: "Caricamento delle isole disponibili…", autoQueue: "Coda automatica in diretta", island: "Isola", queued: "In coda",
     position: "Posizione in coda", wait: "Attesa stimata", cancelQueue: "Annulla coda", dispatch: "Accesso a isole e stanze",
-    driver: "Pilota", level: "Lv", healthy: "Normale", elevated: "Affollato", saturated: "Saturo", critical: "Critico",
-    connecting: "Connessione", health: "{players} giocatori · {rooms} stanze", open: "{unlocked} di {total} isole aperte sbloccate",
+    driver: "Pilota", level: "Lv",
+    open: "{unlocked} di {total} isole aperte sbloccate",
     none: "Al momento nessuna isola è attiva.", last: "Ultima partita", story: "Storia", online: "{count} online",
     joining: "Ingresso…", play: "Gioca", playIsland: "Gioca su {name}", finish: "Completa Vice Key", locked: "Bloccata",
     queuePosition: "#{position} di {total}", queueWait: "In attesa di un posto nella stanza…", joinFail: "Impossibile entrare nell'isola.",
@@ -143,9 +143,6 @@ const dom = {
   playerName: document.getElementById("playerName"),
   playerLevel: document.getElementById("playerLevel"),
   playerCash: document.getElementById("playerCash"),
-  serverHealthBadge: document.getElementById("serverHealthBadge"),
-  serverHealthLabel: document.getElementById("serverHealthLabel"),
-  serverHealthMeta: document.getElementById("serverHealthMeta"),
   logoutBtn: document.getElementById("logoutBtn"),
   alertBanner: document.getElementById("alertBanner"),
   alertText: document.getElementById("alertText"),
@@ -246,7 +243,6 @@ async function initLobby() {
     server: null,
     dispatch:createLobbyDispatch(),
     snapshotVersion:0,
-    socketFresh:false,
     dispatchTimer:null,
     statusRequest:null,
     dispatchTargetRegion:null,
@@ -319,20 +315,6 @@ async function initLobby() {
     dom.playerName.textContent = state.user?.username || t("driver");
     dom.playerLevel.textContent = `${t("level")} ${lvl}`;
     dom.playerCash.textContent = formatCash(cash);
-  }
-
-  function renderServerHealth() {
-    const srv = state.socketFresh ? state.server : null;
-    const rawStatus = String(srv?.status || "").toLowerCase();
-    const statusKey = ["healthy", "elevated", "saturated", "critical"].includes(rawStatus) ? rawStatus : "healthy";
-    const label = t(srv ? statusKey : "connecting");
-
-    dom.serverHealthBadge.className = `health-badge${srv ? ` status-${statusKey}` : ""}`;
-    dom.serverHealthLabel.textContent = label;
-
-    const totalPlayers = Number(srv?.totalPlayers ?? 0);
-    const activeRooms = Number(srv?.activeRooms ?? 0);
-    dom.serverHealthMeta.textContent = t("health", { players: totalPlayers, rooms: activeRooms });
   }
 
   let islandRenderKey=null;
@@ -456,7 +438,7 @@ async function initLobby() {
         state.regionStatsById.set(reg.id, reg);
       }
     }
-    if(payload.server){state.server=payload.server;state.socketFresh=true;}
+    if(payload.server)state.server=payload.server;
 
     const selected = getSelectedVisibleRegion();
     if (!selected || !isRegionUnlockedForUser(selected)) {
@@ -465,7 +447,6 @@ async function initLobby() {
       );
     }
 
-    renderServerHealth();
     renderIslandGrid();
   }
 
@@ -684,7 +665,7 @@ async function initLobby() {
     ws.addEventListener("close",event=>{
       clearTimeout(connectTimeout);
       if(state.ws!==ws)return;
-      state.ws=null;state.socketFresh=false;renderServerHealth();
+      state.ws=null;
       if(state.unloading)return;
       if(event.code===4001){expireSession();return;}
       if(event.code===4002){
@@ -726,7 +707,6 @@ async function initLobby() {
     renderStaticCopy();
     renderHeat();
     renderPlayerInfo();
-    renderServerHealth();
     renderIslandGrid();
     renderQueuePanel();
     renderLobbyFriends();
@@ -850,7 +830,6 @@ async function initLobby() {
   },5000);
 
   renderPlayerInfo();
-  renderServerHealth();
   renderIslandGrid();
 
   void refreshHeat();

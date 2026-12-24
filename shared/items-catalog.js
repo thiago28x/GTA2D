@@ -22,6 +22,7 @@ export const ITEMS = Object.freeze({
   soda: item("Chilled guava soda", 7, { heal: 20, icon: "🥤" }),
   coffee: item("Coffee", 6, { heal: 15, icon: "☕" }),
   juice: item("Fresh-squeezed juice", 8, { heal: 22, icon: "🧃" }),
+  honeyTea: item("Honey tea", 8, { heal: 22, icon: "🍵" }),
   smoothie: item("Mango smoothie", 11, { heal: 30, icon: "🥭" }),
   limeCooler: item("Fresh lime cooler", 9, { heal: 20, alwaysServe: true, icon: "🍋‍🟩" }),
   gingerAle: item("House ginger ale", 8, { heal: 18, alwaysServe: true, icon: "🫚" }),

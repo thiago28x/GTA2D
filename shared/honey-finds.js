@@ -3,7 +3,7 @@ import { clearanceTest } from "./beach-routes.js";
 import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
 import { COLLECTING_ITEMS } from "./collecting-items.js";
 import { createCollectibleRoadGuard } from "./collectible-road-guard.js";
-import { fruitForTree } from "./fruit-tree-config.js";
+import { resolveFruitAssignments } from "./fruit-tree-config.js";
 import { landHeight, onCustomLand } from "./island-math.js";
 
 export const HONEY_REFILL_MS = 60_000;
@@ -22,7 +22,8 @@ export function honeyFindSources(map, colliders = []) {
   if (!COLLECTING_ITEMS.honeycomb.spawn?.enabled || !map?.terrain?.polygon?.length) return [];
   const objects = (map.objects ?? []).filter(o => o.source === "added" && !o.deleted && typeof o.id === "string" &&
     Array.isArray(o.pos) && o.pos.length >= 3 && o.pos.slice(0,3).every(Number.isFinite));
-  const trees = objects.filter(o => leafyTypes.has(o.assetType) && !fruitForTree(o))
+  const fruitAssignments=resolveFruitAssignments(map.objects);
+  const trees = objects.filter(o => leafyTypes.has(o.assetType) && !fruitAssignments.has(o.id))
     .sort((a,b) => hashId(a.id) - hashId(b.id) || a.id.localeCompare(b.id));
   const boxes = objects.filter(o => o.assetType === BEEHIVE_PROP.type);
   if (!trees.length && !boxes.length) return [];

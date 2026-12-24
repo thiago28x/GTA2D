@@ -49,7 +49,7 @@ test("habitats match wet banks and dry groves; walking and hopping paths stay on
   }
 });
 
-test("actual pickup dispatcher awards animated wildlife once and retains nearby stock at rollover",async()=>{
+test("actual pickup dispatcher never grants frogs or lizards but retains nearby scenic fauna at rollover",async()=>{
   const store=createStore();await store.init();
   const beachFinds=createWorldCollectibles([],wildlifeFindHabitats(map,colliders),()=>.4);
   const initial=beachFinds.snapshot();
@@ -63,8 +63,8 @@ test("actual pickup dispatcher awards animated wildlife once and retains nearby 
   }
   const room={store,players,beachFinds,combat:{time:now}};
   const result=await Promise.all(["a","b"].map(id=>handlePickupClaim(room,id,frog.id)));
-  expect(result.filter(r=>r.ok)).toHaveLength(1);
-  expect(await store.getInventory("a")).toEqual([{itemId:frog.itemId,quantity:1}]);
+  expect(result.filter(r=>r.ok)).toHaveLength(0);
+  expect(await store.getInventory("a")).toEqual([]);
   expect(await store.getInventory("b")).toEqual([]);
   const observer={x:lizard.x,z:lizard.z};
   beachFinds.advance(BEACH_ROTATION_MS,[observer]);
@@ -73,6 +73,6 @@ test("actual pickup dispatcher awards animated wildlife once and retains nearby 
   expect(after.filter(d=>!initial.some(old=>old.id===d.id)).every(d=>
     Math.hypot(d.x-observer.x,d.z-observer.z)>BEACH_PROTECTION_RADIUS)).toBe(true);
   Object.assign(players.get("b"),worldFindMotion(lizard,now));
-  expect((await handlePickupClaim(room,"b",lizard.id)).ok).toBe(true);
-  expect(await store.getInventory("b")).toEqual([{itemId:lizard.itemId,quantity:1}]);
+  expect((await handlePickupClaim(room,"b",lizard.id)).ok).toBe(false);
+  expect(await store.getInventory("b")).toEqual([]);
 });

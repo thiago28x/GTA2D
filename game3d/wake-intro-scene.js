@@ -12,8 +12,13 @@ const END = WAKE_INTRO_END;
 const EXIT_START = 3.12;
 const EXIT_END = 4.42;
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
+const addressCue = WAKE_INTRO_CUES.findIndex(([, , key]) => key === "wake.intro.travis.jake");
+const addressAt = WAKE_INTRO_CUES[addressCue][0];
+const addressEnd = WAKE_INTRO_CUES[addressCue + 1][0];
+const look = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+const turnToward = (from, to, amount) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * amount;
 
-export function createWakeIntro({ replayable = false, renderer, layout, map, actors, playerGroup, ground, profileId, impactSfx, clearInput }) {
+export function createWakeIntro({ replayable = false, renderer, layout, map, actors, playerGroup, getPlayerLook, ground, profileId, impactSfx, clearInput }) {
   const wrapper = document.createElement("section");
   wrapper.className = "wake-intro";
   wrapper.hidden = true;
@@ -53,6 +58,11 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
   document.body.append(wrapper);
 
   const stage = wakeCrashStage(map, layout.crash);
+  const travisMark = stage.point(-.3, 2.15);
+  // Stand on the driver's side, behind Travis as he faces Luana. Offset
+  // along the stopped car so the two silhouettes do not overlap on camera.
+  const playerMark = stage.point(.55, 4.1);
+  let playerActor = null;
   const rig = new THREE.Group();
   rig.name = "Wake Up Broke / Corsa hits Travis's trailer";
   const car = buildCar("corsaWind", { forwardAxis: "z", color: "#299890" });
@@ -110,6 +120,11 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
     if (remember) try { sessionStorage.setItem(seenKey, "1"); } catch {}
     wrapper.hidden = true;
     if (playerGroup) playerGroup.visible = wasPlayerVisible;
+    if (playerActor) {
+      rig.remove(playerActor.group);
+      playerActor.dispose();
+      playerActor = null;
+    }
     document.body.classList.remove("wake-cinematic");
     if (!hadHiddenHud) document.body.classList.remove("game-ui-hidden");
     if (oldMode && renderer.mode !== oldMode) renderer.setMode(oldMode);
@@ -139,6 +154,16 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
       startedAt = now;
       rig.visible = true;
       if (playerGroup) wasPlayerVisible = playerGroup.visible;
+      // Use the player's current selected appearance, not a generic stand-in.
+      // The cinematic duplicate has no weapon or physics/network state.
+      const avatar = getPlayerLook?.();
+      if (avatar) {
+        playerActor = buildNpc(avatar);
+        playerActor.group.name = "Player / opening cast";
+        position(playerActor.group, playerMark, .025);
+        playerActor.group.rotation.y = look(playerMark, travisMark);
+        rig.add(playerActor.group);
+      }
       wrapper.hidden = false;
       hadHiddenHud = document.body.classList.contains("game-ui-hidden");
       document.body.classList.add("game-ui-hidden", "wake-cinematic");
@@ -149,6 +174,7 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
     if (!playing) return;
     if (playerGroup) playerGroup.visible = false;
     const t = (now - startedAt) / 1000;
+    playerActor?.setPose("idle", t);
     const drive = stage.atTime(t);
     const hit = drive.hit;
     const jolt = hit ? Math.max(0, 1 - (t - WAKE_CRASH_AT) / .38) : 0;
@@ -186,9 +212,13 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
         model.group.rotation.y = stage.heading + side * Math.PI / 2;
         model.setPose("walk", t * 9);
       } else if (driver) {
-        position(model.group, stage.point(-.3, 2.15), .025);
-        model.group.rotation.y = Math.atan2(luanaPosition.x - model.group.position.x,
-          luanaPosition.z - model.group.position.z);
+        position(model.group, travisMark, .025);
+        const towardLuana = look(travisMark, luanaPosition);
+        // Turn during "I need a new ride" so he is looking directly at
+        // the player for "Hey, kid", then return to Luana for her reply.
+        const address = ease((t - addressAt - .5) / .72) *
+          (1 - ease((t - addressEnd) / .62));
+        model.group.rotation.y = turnToward(towardLuana, look(travisMark, playerMark), address);
         model.setPose("idle", t);
       } else {
         position(model.group, luanaPosition, .025);
@@ -227,9 +257,9 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
     const take = ease((t - 2.65) / 1.0);
     // The wide camera stays put as the Corsa cuts across it in one shot.
     const approachCamera = stage.point(-6.6, 11.0);
-    const wide = stage.point(-7.0, 7.5);
+    const wide = stage.point(-7.8, 8.3);
     const approachFocus = stage.point(-3.2, -.15);
-    const sceneCenter = stage.point(.10, -.42);
+    const sceneCenter = stage.point(.20, .45);
     const cx = THREE.MathUtils.lerp(approachCamera.x, wide.x, take);
     const cz = THREE.MathUtils.lerp(approachCamera.z, wide.z, take);
     const tx = THREE.MathUtils.lerp(approachFocus.x, sceneCenter.x, take);

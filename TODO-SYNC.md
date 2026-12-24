@@ -17,6 +17,10 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
+- Ambient watercraft choose random navigable piers, reroute around blockers and preserve player boats. See `docs/pier-boat-traffic.md`.
+
+- Grounded collection v2 replaces the rejected menu-XP branch: real museum/pawn/clothing/fish/garage/grocery recipients, rare deliveries XP, physical stockroom CATs, fruit juice, 18 photo birds and 15 fish. No conversion or street clothes. Unknown catalog IDs from mixed-version welcome packets must not abort world sync; crabs sell at fish markets without XP. Fishing now has held rod, bite meter/ripples, overhead catch pose and themed Bag/Compendium/venue UI. See `docs/collection-venues.md`; keep the old feature branch unmerged.
+
 - Home visits stay in the party until **Send her home**. Routines, owned dresses and re-entry verified on dev with 56 focused tests and 324 visits. See `docs/home-guests.md` for migration 024 and controls.
 - Residential garages: all ten enclosed interior pockets widened independently of exterior lots and bay counts; actual parked cars use matching oriented client/server collisions. Social areas and tight corridors subsequently widened in ten enclosed-garage homes; compact homes and exterior meshes unchanged. See docs/interiors.md.
 
@@ -46,3 +50,5 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Beach water music (OpenCode): `assets/music/beach/*` streamed in `game3d/music-controller.js` when navigating on water in a water-capable vehicle; two tracks rotate with crossfade in/out. `50b1d3b`; 8 focused tests pass. Committed on local `dev` only (not pushed; concurrent edits/behind origin).
 
 - Home safehouse music (OpenCode): `assets/music/safehouse/Safehouse-Lounge.m4a` fades in whenever the player enters any home interior view. Fixed a keydown-unlock path that restarted the beach track while driving on water (missing `onWater` argument). `1be0b9db`; 9 focused tests pass. Not pushed; other agents' edits uncommitted.
+
+- Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).

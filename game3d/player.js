@@ -110,6 +110,7 @@ export class UserPlayer {
     this.equippedWeaponId = "pistol";
     this.interiorMode = false;
     this.holstered = false;
+    this.activityWeaponHidden = false;
     this.weaponMesh = null;
     this.weaponAnim = {
       aimTimer: 0,
@@ -227,7 +228,7 @@ export class UserPlayer {
 
   _syncWeaponVisibility() {
     if (!this.weaponMesh) return;
-    if (this.holstered || this.isSwimming || this.isEnteringVehicle || this.eject) {
+    if (this.holstered || this.activityWeaponHidden || this.isSwimming || this.isEnteringVehicle || this.eject) {
       this.weaponMesh.group.visible = false;
       return;
     }
@@ -243,6 +244,12 @@ export class UserPlayer {
 
   setHolstered(holstered) {
     this.holstered = Boolean(holstered);
+    this._syncWeaponVisibility();
+  }
+
+  setActivityWeaponHidden(hidden) {
+    if (this.activityWeaponHidden === Boolean(hidden)) return;
+    this.activityWeaponHidden = Boolean(hidden);
     this._syncWeaponVisibility();
   }
 
@@ -331,6 +338,7 @@ export class UserPlayer {
   }
 
   _buildWeaponPoseOpts(driveBy = false) {
+    if (this.activityWeaponHidden) return null;
     const weapon = WEAPONS_BY_ID[this.equippedWeaponId];
     if (!weapon) return null;
     const a = this.weaponAnim;

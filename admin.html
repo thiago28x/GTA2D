@@ -79,7 +79,7 @@
     #server-version[data-known="true"] { color: var(--accent); border-color: var(--accent); }
 
     #online[hidden], #local-admin-links[hidden], #payments-tab[hidden],
-    #create-test-user[hidden], #save-settings[hidden], #remote-admin-logout[hidden],
+    #create-test-user[hidden], #remote-admin-logout[hidden],
     .top-links a[aria-disabled="true"] { opacity: .65; cursor: not-allowed; }
     #online {
       display: inline-flex;
@@ -114,22 +114,39 @@
     }
     .top-links a:hover { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
 
-    /* ---------- message banner ---------- */
-    #msg:empty { display: none; }
-    #msg {
-      margin: 16px 0 0;
+    /* ---------- toasts ---------- */
+    #toasts {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(440px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      cursor: pointer;
       padding: 11px 16px;
-      border: 1px solid rgba(248, 113, 113, .45);
+      border: 1px solid rgba(52, 211, 153, .5);
       border-radius: var(--radius);
-      background: rgba(248, 113, 113, .1);
-      color: #fecaca;
-      font-weight: 600;
-    }
-    #msg.ok {
-      border-color: rgba(52, 211, 153, .45);
-      background: rgba(52, 211, 153, .1);
+      background: #12241c;
       color: #a7f3d0;
+      font-weight: 600;
+      line-height: 1.4;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+      animation: toast-in .18s ease-out;
+      transition: opacity .18s ease-out, transform .18s ease-out;
     }
+    .toast.error {
+      border-color: rgba(248, 113, 113, .55);
+      background: #2a1418;
+      color: #fecaca;
+    }
+    .toast.out { opacity: 0; transform: translateY(4px); }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
     /* ---------- tabs ---------- */
     .tabs {
@@ -239,7 +256,6 @@
     .btn-good { background: transparent; border-color: rgba(52, 211, 153, .45); color: var(--green); }
     .btn-good:hover { background: rgba(52, 211, 153, .12); border-color: var(--green); }
     #refresh, #create-test-user { padding: 11px 18px; border-radius: var(--radius); font-size: 14px; }
-    #save-settings { margin-top: 16px; padding: 11px 26px; border-radius: var(--radius); font-size: 14.5px; }
 
     /* ---------- header user stats ---------- */
     #user-stats { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
@@ -316,6 +332,10 @@
     }
     td.actions { min-width: 308px; }
     td.actions button { margin: 2px 3px 2px 0; }
+    td.actions input { display: inline-block; width: auto; margin: 2px 3px 2px 0; vertical-align: middle; }
+    td.actions input.heat-amount { width: 122px; }
+    td.actions input.ban-reason-field { width: 178px; }
+    td.actions input:disabled { opacity: .55; }
 
     td input, td select {
       width: 100%;
@@ -492,7 +512,6 @@
     <div id="remote-admin-google"></div>
   </section>
   <main id="local-admin" hidden>
-  <div id="msg" role="status"></div>
   <nav class="tabs" role="tablist" aria-label="Admin sections">
     <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
     <button class="tab" id="payments-tab" role="tab" aria-controls="payments-panel" aria-selected="false">Payments</button>
@@ -681,7 +700,7 @@
       <label class="setting">HTTP<input id="setting-http" readonly><small>Game HTTP endpoint</small></label>
       <label class="setting">WS<input id="setting-ws" readonly><small>Game WebSocket endpoint</small></label>
     </div>
-    <button id="save-settings" class="btn-primary" type="button" disabled>Save settings</button> <span id="settings-edit-status" role="status"></span>
+    <span id="settings-edit-status" role="status"></span>
   </section>
   <section class="panel" id="changelog-panel" role="tabpanel" aria-labelledby="changelog-tab" hidden>
     <h2>Changelog</h2>
@@ -690,6 +709,7 @@
     <div id="changelog-list"></div>
   </section>
   </main>
+  <div id="toasts" aria-live="polite"></div>
   <script type="module" src="admin.js"></script>
 </body>
 

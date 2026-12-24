@@ -1,4 +1,5 @@
 import { DrawDistanceManager } from "./culling.js";
+import { VISUAL_POLISH_SETTINGS_KEY, normalizeVisualPolishMode } from "./visual-polish.js";
 import {
   GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY, GraphicsQualityManager,
   loadGraphicsSettings, loadPixelScale, normalizePixelScale, normalizeShadowMode, recommendedGraphics, resolveShadowMode,
@@ -46,6 +47,7 @@ export function createRenderSettings({
   const saved = missionStudio ? { limit: "low", auto: false, target: 60 } : loadGraphicsSettings(storage, graphicsDefaults);
   const graphicsQuality = new GraphicsQualityManager(saved.limit, saved.auto, saved.target);
   let shadowMode = missionStudio ? "auto" : normalizeShadowMode(read(SHADOW_MODE_SETTINGS_KEY));
+  let visualPolish = missionStudio ? "classic" : normalizeVisualPolishMode(read(VISUAL_POLISH_SETTINGS_KEY));
   const pixelScale = missionStudio ? 3 : loadPixelScale(storage);
   const drawDistance = new DrawDistanceManager(missionStudio ? 0 : (read(DRAW_DISTANCE_KEY) ?? (conservative ? 1 : 2)), { staticWindowMeters: 8 });
 
@@ -60,6 +62,7 @@ export function createRenderSettings({
     const pixelInput = byId("pixelScale");
     const pixelOutput = byId("pixelScaleValue");
     const shadowInput = byId("shadowMode");
+    const visualPolishInput = byId("visualPolish");
     const hdToggle = byId("hdCarsToggle");
     const mobileAutoFollow = byId("mobileAutoFollow");
 
@@ -132,20 +135,41 @@ export function createRenderSettings({
     }
     updateTargetAvailability();
     autoDrawDistance.addEventListener("change", updateTargetAvailability);
+    let contactActive = false;
     function applyGraphicsQuality() {
       const { profile, limit, auto } = graphicsQuality;
       const resolved = resolveShadowMode(shadowMode, profile);
       renderer.setGraphicsQuality({ ...profile, shadows: resolved === "sun" });
       setAnimatedPools(profile.animatedPools);
-      if (resolved === "contact") contacts ??= makeContactShadows(renderer.scene);
-      else contacts?.hide();
+      const pairContactWithSun = Boolean(renderer.setVisualPolish) && visualPolish === "enhanced" && resolved === "sun";
+      contactActive = resolved === "contact" || pairContactWithSun;
+      if (contactActive) {
+        contacts ??= makeContactShadows(renderer.scene);
+        contacts.setStrength?.(resolved === "contact" ? 1.0 : 0.58);
+      } else {
+        contacts?.hide();
+      }
       byId("shadowModeValue").value = shadowMode === "auto"
         ? translate(resolved === "sun" ? "Currently sun shadows" : "Currently off") : "";
       byId("graphicsQualityLabel").textContent = translate(auto ? "Graphics quality limit" : "Graphics quality");
       byId("graphicsQualityValue").value = profile.id === limit.id ? "" : translate(`Currently ${translate(profile.label)}`);
       byId("graphicsQualityHint").textContent = translate(profile.description);
     }
+    function applyVisualPolish(nextMode, persist = false) {
+      visualPolish = normalizeVisualPolishMode(nextMode);
+      renderer.setVisualPolish?.(visualPolish);
+      if (visualPolishInput) visualPolishInput.value = visualPolish;
+      applyGraphicsQuality();
+      if (persist) write(VISUAL_POLISH_SETTINGS_KEY, visualPolish);
+      return visualPolish;
+    }
+    renderer.setVisualPolish?.(visualPolish);
     applyGraphicsQuality();
+    if (visualPolishInput) {
+      visualPolishInput.value = visualPolish;
+      if (missionStudio) visualPolishInput.disabled = true;
+      else visualPolishInput.addEventListener("change", () => applyVisualPolish(visualPolishInput.value, true));
+    }
     if (hdToggle) {
       hdToggle.checked = hdCarsEnabled();
       if (missionStudio) hdToggle.disabled = true;
@@ -174,6 +198,9 @@ export function createRenderSettings({
 
     return {
       applyDrawDistance, applyGraphicsQuality,
+      toggleVisualPolish() {
+        return applyVisualPolish(visualPolish === "enhanced" ? "classic" : "enhanced", true);
+      },
       setMissionStudioFast(fast) {
         if (!missionStudio) return;
         graphicsQuality.setSettings(fast ? "low" : "balanced", false, 60);
@@ -201,7 +228,7 @@ export function createRenderSettings({
         if (qualityChanged) applyGraphicsQuality();
       },
       updateContactShadows(hidden, ...args) {
-        if (!contacts || shadowMode !== "contact") return;
+        if (!contacts || !contactActive) return;
         if (hidden) contacts.hide();
         else contacts.update(...args);
       },
