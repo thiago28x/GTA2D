@@ -175,6 +175,16 @@ Rust, and 10/8/10 unique reserved actors (pairs reserve two), no duplicates.
 The measured whole-tick p95 with routines was .85/.25/1.67 ms on the cloud
 fixture, not a client FPS number or a performance guarantee.
 
+`bun scripts/audit-travel-ambient-life.mjs --mixed-soak` adds 30 normal
+traffic vehicles to the 30 scripted room participants and follows those
+rooms for three simulated minutes each. At 87.5 seconds, all remaining
+public observers become quiet for 25 seconds. In all three maps the
+outdoor reservations drained and new scenes could start after the quiet
+period. Across two runs the maximum simultaneous scenes were 9/9/8,
+with 10–11/9/9 distinct reserved NPCs and no duplicate reservation.
+The two mixed runs had no incidental lines; the separate paused-foot
+audit above verifies positive delivery to eligible listeners.
+
 ### Longer cadence pass
 
 Run `bun scripts/audit-ambient-cadence.mjs --minutes=3` to spend three
