@@ -101,15 +101,15 @@
 <div id="topbar" class="panel">
   <div class="tb-row">
     <strong>MAP EDITOR</strong>
-    <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads, 3: Terrain, 4: Zones)">
+    <div class="mode-group" title="Switch editor mode (1: Objects, 2: Roads, 3: Terrain, 4: Zones, 5: Foliage, 6: Paths, 7: Population)">
       <button id="btnModeObjects" data-icon="cube" data-tone="objects" class="active" title="Objects mode (1)">Objects (1)</button>
       <button id="btnModeRoads" data-icon="road-horizon" data-tone="roads" title="Roads mode (2)">Roads (2)</button>
       <button id="btnModeTerrain" data-icon="mountains" data-tone="terrain" title="Terrain mode (3)">Terrain (3)</button>
       <button id="btnModeZones" data-icon="squares-four" data-tone="zones" title="Zones mode (4): paint districts for vehicle spawns and road auto-populate">Zones (4)</button>
-      <button id="btnModeFoliage" data-icon="tree" data-tone="foliage" title="Place, paint or erase foliage (B opens the mixed tree brush)">Foliage</button>
-      <button id="btnModeFences" data-icon="path" data-tone="fences" title="Edit pedestrian paths, fences, hedges and walls">Paths</button>
+      <button id="btnModeFoliage" data-icon="tree" data-tone="foliage" title="Place, paint or erase foliage (5; B opens the mixed tree brush)">Foliage (5)</button>
+      <button id="btnModeFences" data-icon="path" data-tone="fences" title="Edit pedestrian paths, fences, hedges and walls (6)">Paths (6)</button>
       <button id="btnModePoles" data-icon="lightbulb" data-tone="poles" title="Add, move or delete utility poles and streetlights">Poles</button>
-      <button id="btnPeds" data-icon="shapes" data-tone="population" aria-pressed="false" aria-controls="pedPanel" title="Author NPCs and wildlife, or preview road pedestrians">Population</button>
+      <button id="btnPeds" data-icon="shapes" data-tone="population" aria-pressed="false" aria-controls="pedPanel" title="Author NPCs and wildlife, or preview road pedestrians (7)">Population (7)</button>
       <button id="btnModeStory" data-icon="book-open" data-tone="story" title="Edit mission points and see building names">Story</button>
     </div>
     <label class="check">Map
@@ -120,7 +120,7 @@
   <div class="tb-row">
     <span class="tb-group"><span class="tb-label">Edit</span>
       <button id="groundIssues" hidden></button>
-      <button id="btnUndo" title="Undo (Ctrl+Z; Objects mode: 8)">Undo (8)</button>
+      <button id="btnUndo" title="Undo (Ctrl+Z; Objects mode: Shift+8)">Undo (Shift+8)</button>
       <button id="btnRedo" title="Redo (Ctrl+Y; Objects mode: 9)">Redo (9)</button>
       <button id="btnDuplicate" title="Ctrl+D">Duplicate (Ctrl+D)</button>
       <button id="btnDelete" class="danger" title="Delete (Del)">Delete (Del)</button>
@@ -139,10 +139,10 @@
       <summary title="View and file tools" data-icon="folder-open">View / File</summary>
       <div class="misc-popover">
         <div class="misc-section"><span class="misc-heading">View</span>
-          <button id="btnOverview" title="Whole island (Objects mode: 4)">Overview (4)</button>
-          <button id="btnIso" title="Isometric close-up (Objects mode: 5)">Iso (5)</button>
-          <button id="btnTop" title="Top-down (Objects mode: 6)">Top (6)</button>
-          <button id="btnGrid" title="Toggle grid (Objects mode: 7)">Grid (7)</button>
+          <button id="btnOverview" title="Whole island (Objects mode: Shift+4)">Overview (Shift+4)</button>
+          <button id="btnIso" title="Isometric close-up (Objects mode: Shift+5)">Iso (Shift+5)</button>
+          <button id="btnTop" title="Top-down (Objects mode: Shift+6)">Top (Shift+6)</button>
+          <button id="btnGrid" title="Toggle grid (Objects mode: Shift+7)">Grid (Shift+7)</button>
         </div>
         <div class="misc-section"><span class="misc-heading">File</span>
           <button id="btnRestoreDraft" hidden title="Restore unsaved local browser draft for this island">Restore Draft</button>
@@ -160,7 +160,7 @@
       </div>
     </details>
     <span class="tb-group"><span class="tb-label" data-tone="roads">Sim</span>
-      <button id="btnTraffic" data-icon="road-horizon" aria-controls="trafficPanel" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: ;">Traffic (;)</button>
+      <button id="btnTraffic" data-icon="road-horizon" aria-controls="trafficPanel" aria-pressed="false" title="Run or stop AI cars on the current map. Editing the map restarts traffic. Shortcut: 8 (or ;)">Traffic (8)</button>
       <button id="btnVehicleRoster" data-icon="car-profile" type="button" aria-haspopup="dialog" title="List parked, placed, and preview traffic vehicles on this map">Vehicle Roster</button>
       <button id="btnFlow" data-icon="squares-four" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
@@ -369,15 +369,15 @@
       </select>
     </label>
     <div class="row">
-      <button id="btnTerrainAddVert" title="Insert a new vertex after the selected vertex">+ Vertex (4)</button>
-      <button id="btnTerrainDelVert" class="danger" title="Delete selected vertex (5 / Del)">Del Vertex (5)</button>
+      <button id="btnTerrainAddVert" title="Insert a new vertex after the selected vertex (Shift+4)">+ Vertex (Shift+4)</button>
+      <button id="btnTerrainDelVert" class="danger" title="Delete selected vertex (Shift+5 / Del)">Del Vertex (Shift+5)</button>
     </div>
     <div class="row">
-      <button id="btnTerrainSubdivide" title="Add midpoints between coastline vertices (6)">Subdivide (6)</button>
-      <button id="btnTerrainSmooth" title="Gently smooth jagged coastline corners (7)">Smooth (7)</button>
+      <button id="btnTerrainSubdivide" title="Add midpoints between coastline vertices (Shift+6)">Subdivide (Shift+6)</button>
+      <button id="btnTerrainSmooth" title="Gently smooth jagged coastline corners (Shift+7)">Smooth (Shift+7)</button>
     </div>
     <div class="row">
-      <button id="btnTerrainReseed" title="Reset polygon outline from the parametric sliders below (8)">Re-seed from Sliders (8)</button>
+      <button id="btnTerrainReseed" title="Reset polygon outline from the parametric sliders below (Shift+8)">Re-seed from Sliders (Shift+8)</button>
     </div>
     <p class="note" style="margin-top:4px">Drag green vertices outward to expand land or inward to carve water · Shift+click any border edge to insert a vertex · Del removes selected vertex · Arrows nudge.</p>
     </div>
@@ -408,7 +408,7 @@
       <button id="btnCancelCut" title="Esc">Cancel Cut (Esc)</button>
     </div>
     <div id="drawRoadConfig" hidden>
-      <label class="road-field">New Road Type (4–9)
+      <label class="road-field">New Road Type (Shift+4–9)
         <select id="selDrawRoadType"></select>
       </label>
       <label class="road-field">Sidewalk (O cycles)
@@ -861,7 +861,7 @@
 
 <div id="statusbar" style="display: none;" class="panel">
   <span id="status">Loading…</span>
-  <span id="help">I: toggle UI · 1/2/3: mode · 4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · C: accent color · Arrows: nudge · F: focus</span>
+  <span id="help">I: toggle UI · 1–7: mode · 8: traffic · Shift+4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · C: accent color · Arrows: nudge · F: focus</span>
 </div>
 <script>
 const editorErrors = new Map();
@@ -1280,7 +1280,7 @@ view.scene.add(grid);
 
 const flowWarnings = new EditorFlowWarnings($("flowWarnings"));
 const traffic = new EditorTraffic(view.scene, serializeState, (count, target) => {
-  $("btnTraffic").textContent = count == null ? "Traffic (;)" : `Stop (${count}/${target}) (;)`;
+  $("btnTraffic").textContent = count == null ? "Traffic (8)" : `Stop (${count}/${target}) (8)`;
   vehicleRoster.refresh();
 }, setStatus, settings => {
   currentTraffic = settings;
@@ -4470,7 +4470,7 @@ function actOnStoryBuildingIssue(issue) {
     lot.name = issue.name;
     refreshList();
     pushHistory();
-    setStatus(issue.name + " restored at the existing lot. Undo (8) to revert.");
+    setStatus(issue.name + " restored at the existing lot. Undo (Ctrl+Z) to revert.");
     return true;
   }
   if (lot && (!lot.deleted || lot.source !== "added")) {
@@ -6252,8 +6252,8 @@ function populateRoadSelects() {
   grid.replaceChildren(...ROAD_TYPE_LIST.map((spec, idx) => {
     const btn = document.createElement("button");
     btn.dataset.roadType = spec.id;
-    btn.innerHTML = `${spec.shortLabel} <span class="kbd">(${idx + 4})</span>`;
-    btn.title = `${spec.label} (${spec.width}m wide) — shortcut ${idx + 4} in Roads mode`;
+    btn.innerHTML = `${spec.shortLabel} <span class="kbd">(Shift+${idx + 4})</span>`;
+    btn.title = `${spec.label} (${spec.width}m wide) — shortcut Shift+${idx + 4} in Roads mode`;
     btn.addEventListener("click", () => {
       roadEditor.updateSelectedRoad(
         { type: spec.id },
@@ -8596,7 +8596,14 @@ addEventListener("keydown", (e) => {
     }
     return;
   }
-  const modeKey = (key === "1" || key === "2" || key === "3" || key === "4") && !e.ctrlKey && !e.metaKey && !e.altKey;
+  const modeShortcuts = {"1":"objects", "2":"roads", "3":"terrain", "4":"zones", "5":"foliage", "6":"fences", "7":"population"};
+  const plainNumber = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+  const modeKey = plainNumber && Object.hasOwn(modeShortcuts,key);
+  const trafficKey = plainNumber && key === "8";
+  // Shift changes the top-row key character (e.g. 4 becomes $). Use its
+  // physical digit to keep the old contextual actions accessible.
+  const shiftedDigit = e.shiftKey && /^Digit[4-9]$/.test(e.code) ? e.code.slice(-1) : null;
+  const contextKey = shiftedDigit ?? key;
   if (key === "escape" && parkingManager?.isPlacing) {
     parkingManager.setPlaceMode(false);
     setStatus("Cancelled parking spot placement.");
@@ -8607,10 +8614,13 @@ addEventListener("keydown", (e) => {
   if (key === "escape" && editorMode === "story" && storyEditor.cancelPlacement()) { e.preventDefault(); return; }
   const activeType = document.activeElement?.type;
   const typing = tag === "TEXTAREA" || (tag === "INPUT" && ["text", "number", "search"].includes(activeType));
-  if (modeKey && !typing) {
+  if ((modeKey || trafficKey) && !typing && !document.activeElement?.isContentEditable) {
     e.preventDefault();
     if (tag === "SELECT" || tag === "INPUT") document.activeElement.blur();
-    setEditorMode(key === "1" ? "objects" : key === "2" ? "roads" : key === "3" ? "terrain" : "zones");
+    if (!e.repeat) {
+      if (trafficKey) $("btnTraffic").click();
+      else setEditorMode(modeShortcuts[key]);
+    }
     return;
   }
   const brushSlider = document.activeElement === $("brushRadius") || document.activeElement === $("landBlend");
@@ -8664,10 +8674,6 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (key === "i") { if (!e.repeat) toggleEditorUI(); return; }
-  if (key === "1" && !e.ctrlKey && !e.metaKey) { setEditorMode("objects"); return; }
-  if (key === "2" && !e.ctrlKey && !e.metaKey) { setEditorMode("roads"); return; }
-  if (key === "3" && !e.ctrlKey && !e.metaKey) { setEditorMode("terrain"); return; }
-  if (key === "4" && !e.ctrlKey && !e.metaKey) { setEditorMode("zones"); return; }
   if (editorMode === "zones" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (key === "e" && !e.repeat) { selectedZone = selectedZone === null ? "housing-rich" : null; refreshZoneUI(); return; }
     if (key === "[" || key === "]") {
@@ -8712,13 +8718,13 @@ addEventListener("keydown", (e) => {
     else keysDown.add(key);
     return;
   }
-  // Contextual number/letter shortcuts: 1/2/3 above always switch modes; the
+  // Contextual number/letter shortcuts: 1–7 above always switch modes; the
   // keys below dispatch the corresponding buttons, gated by the active mode
   // (and, in Roads mode, by Select vs Draw tool / a road being selected).
   if (editorMode === "roads" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const isDraw = roadEditor.tool === "draw";
     const hasRoad = Boolean(roadEditor.getSelectedRoad());
-    const typeIdx = key >= "4" && key <= "9" ? Number(key) - 4 : -1;
+    const typeIdx = shiftedDigit ? Number(shiftedDigit) - 4 : -1;
     if (typeIdx >= 0) {
       if (!e.repeat) {
         if (isDraw) {
@@ -8785,7 +8791,7 @@ addEventListener("keydown", (e) => {
     }
   }
   if (editorMode === "terrain" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    switch (key) {
+    switch (contextKey) {
       case "4": if (!e.repeat) $("btnTerrainAddVert").click(); return;
       case "5": if (!e.repeat) $("btnTerrainDelVert").click(); return;
       case "6": if (!e.repeat) $("btnTerrainSubdivide").click(); return;
@@ -8812,7 +8818,7 @@ addEventListener("keydown", (e) => {
     }
   }
   if (editorMode === "objects" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    switch (key) {
+    switch (contextKey) {
       case "4": if (!e.repeat) $("btnOverview").click(); return;
       case "5": if (!e.repeat) $("btnIso").click(); return;
       case "6": if (!e.repeat) $("btnTop").click(); return;
