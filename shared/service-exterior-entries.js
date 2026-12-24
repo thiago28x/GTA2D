@@ -5,7 +5,7 @@ import {DEFINITELY_YOURS} from "./definitely-yours.js";
 // merely placing a decorative copy must not add a mission location.
 export const SERVICE_EXTERIOR_LINKS = Object.freeze({
   redbanHangar: Object.freeze({siteId:"added-1-house-redban",presetKey:"redban"}),
-  bobGarage: Object.freeze({siteId:"vk-lot-90",presetKey:"viceNetLoft"}),
+  bobGarage: Object.freeze({siteId:"vk-lot-90",presetKey:"bobMechanicShop"}),
   fishPacking: Object.freeze({siteId:"vk-lot-91",presetKey:"viceFishPacking"}),
   laurelLobby: Object.freeze({siteId:"laurel-inn",presetKey:"colony_deco_street"}),
   sundialBait: Object.freeze({siteId:"vk-lot-198",presetKey:"baitShop"}),

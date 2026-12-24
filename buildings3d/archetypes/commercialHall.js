@@ -1,3 +1,4 @@
+import { buildBobMechanic } from "./bobMechanic.js";
 import { BOB_PERSONNEL_DOOR } from "../../shared/service-exterior-entries.js";
 import * as THREE from "three";
 import { addViceKeyWallDetail, viceKeyDockSupplies } from "../vice-key-building-looks.js";
@@ -45,6 +46,7 @@ export function buildCommercialHall(recipe, textures) {
   const root = new THREE.Group();
   const pal = recipe.palette;
   const cfg = recipe.commercial || {};
+  if (cfg.variant === "bobMechanic") return buildBobMechanic(recipe);
   const isBoatShed = cfg.variant === "boatShed";
   const isSevenEleven = cfg.variant === "sevenEleven";
 

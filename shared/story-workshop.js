@@ -20,7 +20,7 @@ export const WORKSHOP_ANCHORS = Object.freeze({
   ROSA_DINER: "Seagrape Diner", RAY_SURF: "Laurel Surf Club",
   BEACH_CHECKPOINT_1: "Legacy beach checkpoint 1", BEACH_CHECKPOINT_2: "Legacy beach checkpoint 2",
   BEACH_CHECKPOINT_3: "Legacy beach checkpoint 3", BEACH_CHECKPOINT_4: "Pearl Inlet · swimmer pickup curb",
-  BOB_MARINA: "Redban Marina • workshop", BOB_TEST_DRIVE: "Marina test drive",
+  BOB_MARINA: "Bob’s Garage • workshop", BOB_TEST_DRIVE: "Marina test drive",
   JAKE_DINER_BACK: "Road behind Seagrape Diner",
   JAKE_MARINA: "Redban Marina • Jake's pickup",
   LUANA_CHECKPOINT_1: "Getaway checkpoint 1", LUANA_CHECKPOINT_2: "Getaway checkpoint 2",

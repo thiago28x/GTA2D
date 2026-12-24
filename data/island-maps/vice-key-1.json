@@ -19379,7 +19379,7 @@
     {
       "id": "vk-lot-90",
       "source": "added",
-      "name": "Redban Net Loft & Rigging",
+      "name": "Bob's Garage",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19389,7 +19389,7 @@
       ],
       "rotY": 0.06,
       "scale": 0.8,
-      "assetType": "house:viceNetLoft",
+      "assetType": "house:bobMechanicShop",
       "seed": 1
     },
     {
