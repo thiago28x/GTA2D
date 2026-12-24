@@ -97,6 +97,8 @@ export function createMusicController({
 } = {}) {
   const indexes = { morning: 0, day: 0, night: 0, beach: 0 }, heard = new Set();
   const reported = new Set();
+  const deckTracks = new WeakMap(), savedTimes = new Map();
+  const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
   let period = null, station = null;
   let decks, active = null, selected = null, pending = null, fade = null;
   let needsGesture = null;
@@ -153,10 +155,18 @@ export function createMusicController({
     return decks;
   }
 
+  function saveBeachTime(player) {
+    const id = deckTracks.get(player);
+    if (id && isBeach(id) && Number.isFinite(player.currentTime) && player.currentTime > 0) {
+      savedTimes.set(id, player.currentTime);
+    }
+  }
+
   function endFade(reset = false, settleVolume = true) {
     if (!fade) return;
     fade.from.pause();
-    if (reset) {
+    saveBeachTime(fade.from);
+    if (reset && !isBeach(deckTracks.get(fade.from))) {
       try { fade.from.currentTime = 0; } catch { /* The media may already be closing. */ }
     }
     fade.from.volume = 0;
@@ -177,6 +187,7 @@ export function createMusicController({
     endFade();
     for (const player of decks ?? []) {
       player.pause();
+      saveBeachTime(player);
       player.volume = 0;
     }
   }
@@ -205,7 +216,7 @@ export function createMusicController({
     if (attempt.crossfade && !attempt.outgoing.paused) {
       fade = { from: attempt.outgoing, to: attempt.player, startedAt: now(), fromVolume: attempt.outgoing.volume };
     } else {
-      if (attempt.outgoing) { attempt.outgoing.pause(); attempt.outgoing.volume = 0; }
+      if (attempt.outgoing) { attempt.outgoing.pause(); saveBeachTime(attempt.outgoing); attempt.outgoing.volume = 0; }
       attempt.player.volume = volume;
     }
   }
@@ -224,16 +235,31 @@ export function createMusicController({
     const same = active?.track.id === track.id;
     const player = same ? active.player : active?.player === a ? b : a;
     const outgoing = same ? null : active?.player;
-    const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
     const exclusive = tracks.rustyAnchor.id;
     const isSafehouse = tracks.safehouse && track.id === tracks.safehouse.id;
     const crossfade = Boolean(outgoing && !outgoing.paused && (isBeach(active?.track.id) || isBeach(track.id)
       || (active?.track.id !== exclusive && track.id !== exclusive) || isSafehouse));
     if (!same) {
       player.pause();
-      player.src = track.src;
+      saveBeachTime(player);
+      const alreadyLoaded = deckTracks.get(player) === track.id && player.src === track.src;
+      if (!alreadyLoaded) {
+        player.src = track.src;
+        deckTracks.set(player, track.id);
+        if (isBeach(track.id)) {
+          const resumeAt = savedTimes.get(track.id);
+          if (Number.isFinite(resumeAt) && resumeAt > 0) {
+            const seek = () => {
+              if (deckTracks.get(player) !== track.id) return;
+              try { player.currentTime = resumeAt; } catch { /* Ignore seek errors before metadata. */ }
+            };
+            seek();
+            player.addEventListener?.("loadedmetadata", seek, { once: true });
+          }
+        }
+      }
     }
-    if (outgoing && !crossfade) { outgoing.pause(); outgoing.volume = 0; }
+    if (outgoing && !crossfade) { outgoing.pause(); saveBeachTime(outgoing); outgoing.volume = 0; }
     player.volume = crossfade ? 0 : volume;
     // When entering a safehouse, always fade in from 0 volume.
     if (isSafehouse) {

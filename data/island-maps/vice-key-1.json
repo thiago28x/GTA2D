@@ -19130,6 +19130,10 @@
       [
         "added-5-car-beachBuggy",
         "carPad"
+      ],
+      [
+        "added-4-car-beachBuggy",
+        "carPad"
       ]
     ]
   },
@@ -38858,6 +38862,38 @@
       "scale": 1,
       "assetType": "car:beachBuggy",
       "seed": 35725
+    },
+    {
+      "id": "added-3-car-sandBuggy",
+      "source": "added",
+      "name": "Polar-Ice RZR Buggy",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -209,
+        0.06,
+        1
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "car:sandBuggy",
+      "seed": 86520
+    },
+    {
+      "id": "added-4-car-beachBuggy",
+      "source": "added",
+      "name": "Meyers Minx Buggy",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -125.985,
+        0.06,
+        66.073
+      ],
+      "rotY": -0.95,
+      "scale": 1,
+      "assetType": "car:beachBuggy",
+      "seed": 61650
     }
   ],
   "population": {
