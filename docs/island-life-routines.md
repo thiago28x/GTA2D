@@ -88,6 +88,16 @@ clipboard round in front of Harrow Shop. QA held the time and stepped the
 room clock forward; no actor was placed, assigned a test pose or awarded
 anything. The real-world camera pass immediately caught shots hidden
 behind the player avatar or props; repositioned views make the scenes legible.
+The optional browser audit can repeat this with a disposable profile:
+
+    CHROMIUM_BIN=/path/to/chromium bun scripts/audit-island-life-browser.mjs mangrove-bay-2 retail review.png
+
+The default mode looks for each island's signature scene. Retail mode
+verified a naturally scheduled receipt check at Mudlark Bait & Ice and
+Deadbolt Pawn in the real game. The short Vice Key boutique probe did not
+see a receipt check; exact authored positions, the solo/pair state machine,
+and the conversation hints were tested separately. A missed encounter is
+not a boot failure and does not imply that every walk will show the scene.
 The real room broadcast does not deliver any outdoor snapshot to a private
 home or date interior. The renderer also disposes props from its last
 outdoor snapshot while hidden instead of animating them in the background.
