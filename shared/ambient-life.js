@@ -15,9 +15,9 @@ const ATTRACTION = 12;
 const DRAW_NEAR = 45;
 const POCKET_LIMIT = 6;
 const POCKET_KINDS = {
-  "vice-key-1": ["cafe", "bank", "social", "gear"],
-  "mangrove-bay-2": ["gear", "bank", "market", "cafe", "promenade", "social"],
-  "rust-harbor-3": ["industrial", "cafe", "bench", "industrial", "market", "promenade"],
+  "vice-key-1": ["market", "cafe", "bank", "social", "gear"],
+  "mangrove-bay-2": ["market", "gear", "bank", "cafe", "promenade", "social"],
+  "rust-harbor-3": ["industrial", "cafe", "market", "bench", "industrial", "promenade"],
 };
 
 const sq = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2;
@@ -65,9 +65,15 @@ function useResidents(habitat, npcs, regionId, random) {
   const eligible=npcs.filter(n=>walkingActor(n)&&n.routineId==="stroll"&&!n.companionId);
   const used=new Set(), occupied=[];
   for(const kind of kinds.slice(0,POCKET_LIMIT)){
-    for(const site of habitat.sites){
+    // Shop actors on the far side of an apron often have a fleeting route
+    // from a straight sidewalk. Reuse one normal walker at an isolated real
+    // storefront, not a second queue or a special shopper spawn.
+    const sites=kind==="market"?habitat.sites.filter(s=>s.kind===kind)
+      .sort((a,b)=>Number(Boolean(b.retailTheme))-Number(Boolean(a.retailTheme))):habitat.sites;
+    for(const site of sites){
+      const immediate=site.retailTheme?4.5:ATTRACTION;
       if(site.kind!==kind||occupied.some(p=>sq(p,site)<22**2)||
-        crowd.queryRadius(site.x,site.z,ATTRACTION).some(i=>walkingActor(npcs[i])&&habitat.routeBetween(npcs[i],site,{bends:false})))continue;
+        crowd.queryRadius(site.x,site.z,immediate).some(i=>walkingActor(npcs[i])&&habitat.routeBetween(npcs[i],site,{bends:false})))continue;
       const path=getLocalPath(site,habitat);
       if(!path)continue;
       // Borrow from well-connected walkers, never move a companion or one

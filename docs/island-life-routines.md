@@ -45,7 +45,8 @@ missions, interiors, when driving, in a companion party or when pursued.
   Deadbolt Pawn have their own localized jokes. A solo walker can compare a
   receipt with the posted price; two walkers may disagree about the deal
   if both routes fit. The receipt is cosmetic. No purchase or shopkeeper
-  interaction is simulated.
+  interaction is simulated. At most one existing walker can use a local
+  market loop if the sidewalk does not reliably serve the storefront.
 - `shared/ambient-bench.js` and `game3d/ambient-bench-pose.js`: Rust benches and the existing picnic
   tables use the same slat height as the actual rendered asset. Approach from the
   open side, reserve one seat, back onto it with networked XZ, then stand

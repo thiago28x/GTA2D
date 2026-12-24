@@ -57,9 +57,10 @@ function item(built,id,addSceneryProp,role) {
     case "pricecheck":
     case "haggle":{
       if(role==="consider")return null;
-      box(root,[0,.067,.043],[.153,.225,.016],"#efc97d");
-      box(root,[0,.097,.054],[.103,.030,.005],"#cb7456");
-      for(const y of [.022,.051,.122])box(root,[0,y,.054],[.105,.008,.005],"#625544");
+      box(root,[0,.090,.073],[.178,.237,.023],"#f4e9bc");
+      box(root,[0,.155,.087],[.145,.043,.007],"#d75c56");
+      for(const y of [.041,.073,.107])box(root,[0,y,.087],[.115,.010,.006],"#625544");
+      box(root,[0,-.011,.087],[.133,.013,.006],"#567f6d");
       right.add(root);return root;
     }
     case "snack":
