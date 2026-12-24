@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createStoryRouter, routeLines, storyCatalog, storyScene, storySteps } from "../../game3d/editor-story-routes.js";
+import { createStoryRouter, routeLines, storyCatalog, storyPinForAnchor, storyScene, storySteps } from "../../game3d/editor-story-routes.js";
 import { WORKSHOP_ANCHORS } from "../../shared/story-workshop.js";
 import { STORY_POINTS } from "../../shared/story-anchors.js";
 import { PAY_N_SPRAY_ID, travisOpeningLocations } from "../../shared/travis-opening-layout.js";
@@ -23,9 +23,18 @@ test("the editor resolves the Workshop catalog and both optional courier jobs", 
   expect(route(steps("wake_up_broke")).markers).toHaveLength(1);
   expect(steps("dockside_drop").map(s => s.pin)).toEqual(
     ["wake.redban", "dockside.car", "dockside.load", "dockside.drop"]);
-  expect(steps("dockside_drop")[0].label).toContain("Talk to Redban");
-  expect(steps("luanas_getaway_test")).toHaveLength(7);
-  expect(steps("bob_fixes_it")[2].modifiers.escort).toBe(true);
+  expect(steps("dockside_drop").some(s => s.modifiers?.docksideStage === "meet")).toBe(true);
+  expect(steps("luanas_getaway_test").some(s => s.modifiers?.requireWantedClear)).toBe(true);
+  expect(steps("bob_fixes_it").some(s => s.modifiers?.escort)).toBe(true);
+  expect(steps("bob_fixes_it").some(s => s.modifiers?.repairedEscortCar)).toBe(true);
+  const indoor = catalog.flatMap(m => storySteps(m, places).stops).filter(s => s.point?.venue);
+  expect(indoor.length).toBeGreaterThan(0);
+  for (const stop of indoor) {
+    expect(STORY_POINTS[stop.pin].siteBound).toBe(true);
+    expect(["interaction", "choice"]).toContain(stop.type);
+    expect(typeof stop.point.venue.doorId).toBe("string");
+    expect(Number.isFinite(stop.point.venue.x) && Number.isFinite(stop.point.venue.z)).toBe(true);
+  }
 });
 
 test("the truck route follows streets into the garage approach and back to the shared handoff", () => {
@@ -61,8 +70,9 @@ test("a deleted stilt house flags the theft but preserves the garage and trailer
 test("the authored bait-shop pin stays visible and shared car routes enter its delivery zone", () => {
   const saved = base.storyAnchors["dockside.drop"];
   expect(places["dockside.drop"]).toMatchObject(saved);
-  for (const id of ["dockside_drop", "jakes_boat_run", "pay_redban"]) {
-    const preview = steps(id), index = preview.findIndex(stop => stop.pin === "dockside.drop");
+  for (const mission of catalog) {
+    const preview = steps(mission.id), index = preview.findIndex(stop => stop.pin === "dockside.drop");
+    if (index <= 0) continue;
     const { legs } = route(preview.slice(index - 1, index + 1));
     const [x, , z] = legs[0].at(-1);
     expect(Math.hypot(x - saved.x, z - saved.z)).toBeLessThan(places["dockside.drop"].radius);
@@ -74,22 +84,27 @@ test("Ray and Jake share the current SUNDIAL storefront, not the old deleted sho
   expect(ray).toMatchObject({ assetType: "house:surfShop", shopSignText: "SUNDIAL" });
   const rayRoute = steps("rays_beach_rescue");
   const jakeStop = steps("jakes_boat_run").find(stop => stop.pin === "vicekey.ray_surf");
-  expect(rayRoute[0].name).toBe("Sundial Surf Repair");
-  expect(rayRoute[0].label).toContain(rayRoute[0].name);
-  expect(rayRoute[0].point).toEqual(jakeStop.point);
-  expect(rayRoute.at(-1).point).toEqual(jakeStop.point);
+  const indoor = rayRoute.find(stop => stop.point?.venue?.doorId === "door:" + ray.id);
+  expect(indoor).toBeDefined();
+  expect(indoor.point.venue.type).toBe("surf");
+  expect(STORY_POINTS[jakeStop.pin].buildingId).toBe(ray.id);
+  expect(rayRoute.some(stop => stop.point === jakeStop.point)).toBe(true);
 });
 
 test("Pay Redban previews the selected buyer and reports missing alternatives and reward locations", () => {
   const mission = job("pay_redban");
   const clean = storySteps(mission, places), skim = storySteps(mission, places, { delivery_choice: "skim" });
-  expect(clean.stops[2].pin).toBe("dockside.drop");
-  expect(skim.stops[2].pin).toBe("marta.hotel");
-  expect(skim.stops[2].modifiers.startWantedStars).toBe(2);
-  expect(skim.stops[3].pin).toBe("dockside.pickup");
+  const cleanStop = clean.stops.find(s => s.id === "delivery");
+  const skimStop = skim.stops.find(s => s.id === "delivery");
+  const choice = mission.steps.find(s => s.id === "delivery_choice");
+  const skimAnchor = choice.options.find(o => o.id === "skim").route.anchor;
+  expect(cleanStop.point.venue.doorId).not.toBe(skimStop.point.venue.doorId);
+  expect(skimStop.pin).toBe(storyPinForAnchor(skimAnchor));
+  expect(skimStop.modifiers.startWantedStars).toBe(2);
+  expect(skim.stops.find(s => s.id === "return").point.venue.doorId).toBe(clean.stops[0].point.venue.doorId);
   expect(route(skim.stops).gaps).toEqual([]);
-  const incomplete = { ...places, "marta.hotel": undefined, "vicekey.owned_trailer": undefined };
-  expect(storySteps(mission, incomplete).missing).toEqual([WORKSHOP_ANCHORS.MARTA_HOTEL, WORKSHOP_ANCHORS.OWNED_TRAILER]);
+  const incomplete = { ...places, [skimStop.pin]: undefined, "vicekey.owned_trailer": undefined };
+  expect(storySteps(mission, incomplete).missing).toEqual([WORKSHOP_ANCHORS[skimAnchor], WORKSHOP_ANCHORS.OWNED_TRAILER]);
 });
 
 test("missing and invalid stops break the line and disconnected roads never get a shortcut", () => {
@@ -105,7 +120,11 @@ test("missing and invalid stops break the line and disconnected roads never get 
 });
 
 test("repeat visits retain their numbers and mileage without painting over the dashes", () => {
-  const { markers, legs, distance, distances } = route(steps("rosas_diner_run"));
+  // A synthetic loop tests route-line de-duplication without pinning the
+  // current authored diner contract to three particular steps.
+  const pointA = { x: 1, z: 2 }, pointB = { x: 4, z: 8 };
+  const { markers, legs, distance, distances } = route([pointA, pointB, pointA]
+    .map((point, i) => ({ point, mode: "foot", number: i + 1 })));
   expect(markers[0].stops.map(s => s.number)).toEqual([1, 3]);
   expect(distance).toBeCloseTo(distances.get(2) * 2);
   expect(routeLines(legs)).toEqual([legs[0]]);

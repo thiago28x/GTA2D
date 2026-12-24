@@ -1,6 +1,7 @@
 import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { SERVICE_INTERIORS, isServiceInterior } from "./service-interiors.js";
+import { SERVICE_EXTERIOR_LINKS, serviceExteriorType, serviceDoorLocal } from "./service-exterior-entries.js";
 import { PELICAN_BANK, PELICAN_BANK_ROOM } from "./pelican-bank.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
@@ -144,7 +145,7 @@ export const INTERIOR_TYPES = Object.freeze({
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: resolveMenu("surf"),
   }),
-  ...Object.fromEntries(Object.entries(SERVICE_INTERIORS).map(([type,plan])=>[type,Object.freeze({label:plan.label,kind:"service",previewOnly:true,transactions:Object.freeze({})})])),
+  ...Object.fromEntries(Object.entries(SERVICE_INTERIORS).map(([type,plan])=>[type,Object.freeze({label:plan.label,kind:"service",transactions:Object.freeze({})})])),
   ...homeTypes,
   [GULFSTREAM_PRESET]: Object.freeze({label:GULFSTREAM_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
@@ -262,9 +263,7 @@ export function hasEnterableSign(signText) {
  */
 export function canLinkInteriorType(anchor,type) {
   if (!anchor || !Object.hasOwn(INTERIOR_TYPES,type)) return false;
-  // Mesh staging only: authored exterior entry anchors will be linked after
-  // review. Do not invent entrances through a shutter or service window.
-  if (isServiceInterior(type)) return false;
+  if (isServiceInterior(type)) return anchor.presetKey === SERVICE_EXTERIOR_LINKS[type]?.presetKey;
   if (type === JAKE_STILT_PRESET) return anchor.presetKey === type && anchor.platformFloorY > 0;
   if (type === "gatorGals" || type === "pelicanBank" || isHomeInterior(type)) return anchor.presetKey === type;
   return true;
@@ -275,6 +274,8 @@ export function interiorTypeForAnchor(anchor) {
   const override = normalizeInteriorConfig(anchor.interior);
   if (override?.enabled === false) return null;
   if (override && canLinkInteriorType(anchor,override.type)) return override.type;
+  const service=serviceExteriorType(anchor);
+  if(service) return service;
   if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
   if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
   if (anchor.presetKey === GULFSTREAM_PRESET) return GULFSTREAM_PRESET;
@@ -317,6 +318,12 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
   // Exact body extents when the layout provides them; radiusX/Z are inflated
   // lot bounds, so strip the known commercialHall inflation as a fallback.
   const scale = anchor.scale || 1;
+  const serviceType=interiorTypeForAnchor(anchor);
+  const service=isServiceInterior(serviceType) ? serviceDoorLocal(serviceType,anchor,pad) : null;
+  if(service) return {
+    x:anchor.x+Math.cos(rotY)*service.x+Math.sin(rotY)*service.z,
+    z:anchor.z-Math.sin(rotY)*service.x+Math.cos(rotY)*service.z,
+  };
   if (anchor.presetKey === JAKE_STILT_PRESET) {
     const slider = jakeUpperSlider();
     const x = slider.x * scale, z = slider.porchZ * scale;
@@ -380,6 +387,7 @@ export function deriveDoors(buildingAnchors = []) {
     const type = interiorTypeForAnchor(anchor);
     if (!type) continue;
     const point = doorPointForAnchor(anchor);
+    const facing = (anchor.rotY || 0) + (isServiceInterior(type) ? serviceDoorLocal(type,anchor)?.yaw ?? 0 : 0);
     doors.push({
       doorId: `door:${anchor.id}`,
       buildingId: anchor.id,
@@ -390,8 +398,8 @@ export function deriveDoors(buildingAnchors = []) {
       ...(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0
         ? {elevY:anchor.platformFloorY, enterRadius:1.35} : {}),
       // Heading that faces the building from the doorstep / faces the street.
-      heading: normalizeAngle((anchor.rotY || 0) + Math.PI),
-      exitHeading: normalizeAngle(anchor.rotY || 0),
+      heading: normalizeAngle(facing + Math.PI),
+      exitHeading: normalizeAngle(facing),
     });
   }
   return doors;

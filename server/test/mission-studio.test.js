@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { createGameServer } from "../index.js";
 import { createStore } from "../db/store.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
+import { storyCatalog } from "../../game3d/editor-story-routes.js";
 
 const boot = studio => createGameServer({
   host: "127.0.0.1", port: 0, store: createStore(), databaseUrl: "", maxPlayers: 1, trafficCount: 0,
@@ -58,6 +59,10 @@ test("the dedicated Studio serves real game checkpoints on a disposable player",
     const catalog = await (await request("/__mission-studio/catalog")).json();
     expect(catalog.missions.map(m => m.id)).toContain("wake_up_broke");
     expect(catalog.missions.map(m => m.id)).toContain("taxi_diner_shift");
+    // Do not let the checkpoint loop silently skip newly broken live cards.
+    const liveIds = new Set([...storyCatalog().map(m => m.id), "taxi_diner_shift"]);
+    expect([...liveIds].filter(id => !catalog.missions.some(m => m.id === id))).toEqual([]);
+    expect(catalog.missions.filter(m => liveIds.has(m.id) && m.blocked).map(m => [m.id, m.blocked])).toEqual([]);
     const normalProgress = await server.store.getMissionProgress("real-profile-fixture");
     const { token, user } = await (await request("/__dockside-playtest", { method: "POST" })).json();
     socket = await join(server, { token });
@@ -71,7 +76,7 @@ test("the dedicated Studio serves real game checkpoints on a disposable player",
     const player = room.players.get(user.id);
     expect(player).toBeTruthy();
     const failures = [];
-    let visited = 0;
+    let visited = 0, venueVisits = 0, curbsideVisits = 0;
     for (const card of catalog.missions.filter(m => !m.blocked)) {
       for (const beat of card.steps) {
         const result = await jump(card.id, beat.id);
@@ -83,20 +88,48 @@ test("the dedicated Studio serves real game checkpoints on a disposable player",
           if (beat.type !== "intro") expect(result.state.step.id).toBe(beat.id);
           expect(Number.isFinite(result.state.player.x)).toBe(true);
           expect(Number.isFinite(result.state.player.z)).toBe(true);
+          const venue = result.state.run.objective?.venue;
+          if (result.state.run.objective?.curbside) {
+            curbsideVisits++;
+            expect(result.state.player.mode).toBe("vehicle");
+            expect(result.state.phase).toBe("waiting");
+            room.missions.step(player, .05);
+            expect(player.missions.runner.run.mission.steps[player.missions.runner.run.stepIndex].id).toBe(beat.id);
+          }
+          if (venue) {
+            // The real entrance, not a synthetic indoor teleport. All such
+            // checkpoints start outside and stay active until their action.
+            venueVisits++;
+            expect(player.interior).toBeNull();
+            expect(result.state.player.mode).toBe("foot");
+            const door = room.doorsById.get(venue.doorId);
+            expect(door).toMatchObject({ type: venue.type });
+            expect(room.handleInteriorEnter(player.id, door.doorId)).toMatchObject({ ok: true, doorId: venue.doorId });
+            expect(player.interior).toMatchObject({ type: venue.type, doorId: venue.doorId });
+            room.missions.step(player, .05);
+            expect(player.missions.runner.run.status).toBe("active");
+            expect(player.missions.runner.run.mission.steps[player.missions.runner.run.stepIndex].id).toBe(beat.id);
+          }
         }
       }
     }
     expect(visited).toBeGreaterThan(25);
     expect(failures).toEqual([]);
+    expect(venueVisits).toBeGreaterThan(0);
+    expect(curbsideVisits).toBeGreaterThan(0);
 
+    const delivery = catalog.missions.find(m => m.id === "pay_redban");
+    const choices = delivery.steps.find(s => s.id === "delivery_choice").options;
+    const cleanAnchor = choices.find(c => c.id === "clean").route?.anchor ?? delivery.steps.find(s => s.id === "delivery").anchor;
+    const skimAnchor = choices.find(c => c.id === "skim").route.anchor;
     const clean = await jump("pay_redban", "delivery", { delivery_choice: "clean" });
     const skim = await jump("pay_redban", "delivery", { delivery_choice: "skim" });
-    expect(clean.state.step.anchor).toBe("BAIT_SHOP");
-    expect(skim.state.step).toMatchObject({ anchor: "MARTA_HOTEL", rewardBonus: 500,
+    expect(clean.state.step.anchor).toBe(cleanAnchor);
+    expect(skim.state.step).toMatchObject({ anchor: skimAnchor, rewardBonus: 500,
       modifiers: { startWantedStars: 2, requireWantedClear: true } });
     const invalid = await jump("pay_redban", "delivery", { delivery_choice: "invalid" });
     expect(invalid).toMatchObject({ ok: false, code: "invalid_choice" });
-    expect(player.missions.runner.run.choiceRoute.anchor).toBe("MARTA_HOTEL");
+    expect(player.missions.runner.run.choiceRoute.anchor).toBe(skimAnchor);
 
     const timed = await jump("dockside_drop", "delivery");
     expect(timed.state.run.remainingSec).toBe(45);

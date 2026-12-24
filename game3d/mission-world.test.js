@@ -63,6 +63,21 @@ test("Dockside Drop and car-required missions use green dashed parking rectangle
   expect(marker.group.position.z).toBeCloseTo(resolvedBox.z, 4);
   expect(marker.parkGroup.rotation.y).toBeCloseTo(resolvedBox.heading, 4);
 
+  // Passing a checkpoint is not parking, even if the car is required and
+  // its authored stop shares an underlying parking location.
+  marker.update({
+    status:"active",stepIndex:2,objective:{ x:40,z:-20,radius:6,
+      mode:"vehicle",vehicleKind:"roadCar",role:"ride",parkingBox:resolvedBox },
+  });
+  expect(marker.parkGroup.visible).toBe(false);
+  expect(marker.ring.visible).toBe(true);
+  marker.update({
+    status:"active",stepIndex:2,objective:{ x:40,z:-20,radius:6,
+      mode:"vehicle",vehicleModel:"yellowTaxiCab",driveThrough:true,parkingBox:resolvedBox },
+  });
+  expect(marker.parkGroup.visible).toBe(false);
+  expect(marker.ring.visible).toBe(true);
+
   // Non-vehicle mission objectives still use the circular ring.
   marker.update({
     status: "active",

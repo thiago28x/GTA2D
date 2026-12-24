@@ -184,7 +184,7 @@ function routeStops(item) {
       place: (item.kind === "legacy" ? menuPlaces[step.anchor] : meta.anchors[step.anchor]) ?? "Location not set",
       action: (travisSceneMission(item) && TRAVIS_CAR_PHASES.find(({ id }) => id === step.id)?.action)
         || (item.id==="dockside_drop"&&DOCKSIDE_PHASES.find(({id})=>id===step.id)?.action)
-        || (step.type === "choice" ? "Make a choice"
+        || (step.modifiers?.curbsideHandoff ? "Park for a handoff" : step.modifiers?.driveThrough ? "Drive through checkpoint" : step.type === "interaction" ? "Interact on foot" : step.type === "choice" ? "Make a choice"
         : step.role === "ride" ? "Keep " + (person(step.passenger?.npcId) ?? "passenger") + " aboard"
         : step.modifiers?.escort ? "Escort the repair vehicle"
         : step.role === "pickup" ? "Pick up " + (person(step.passenger?.npcId) ?? "passenger")
@@ -426,7 +426,13 @@ function addMissionStep(mission, type) {
   let n = 1;
   while (ids.has("step_" + n)) n++;
   const step = soloStep("step_" + n, Object.keys(meta.anchors)[0]);
-  if (type === "choice") {
+  if (type === "interaction") {
+    step.type = "interaction";
+    step.anchor = Object.keys(meta.anchors).find(key => key.startsWith("VENUE_") && !(meta.unplacedAnchors ?? []).includes(key)) ?? step.anchor;
+    step.mode = "foot";
+    step.label = "Speak to the mission contact.";
+    step.interaction = { action: "talk", npcId: mission.giver.npcId };
+  } else if (type === "choice") {
     step.type = "choice";
     step.label = "What do you choose?";
     step.options = [{ id: "first", label: "First option" }, { id: "second", label: "Second option" }];
@@ -476,7 +482,7 @@ function renderStory(mission) {
   );
   detail.append(overview);
   if (sceneLocked) detail.append(el("p", "hint section", "The four scene beats stay in order for the garage and Travis’s departure. Edit the wording here and move the pins in Map Editor."));
-  const steps = section("Ordered steps", "Reuse the same reach-location step for deliveries, drives and passenger jobs. Set the physical pin in Map Editor → Story Mode.");
+  const steps = section("Ordered steps", "Use arrival steps for drives, and interaction steps for real people or props. Set outdoor pins in Map Editor → Story Mode; venue doors follow their buildings.");
   const rows = el("div", "step-list");
   for (const [index, step] of mission.steps.entries()) rows.append(stepEditor(mission, step, index));
   steps.append(rows);
@@ -484,6 +490,7 @@ function renderStory(mission) {
   actions.style.marginTop = ".65rem";
   if (!sceneLocked) actions.append(
     button("+ Step", () => addMissionStep(mission, "reach_zone"), { disabled: mission.steps.length >= 12 }),
+    button("+ Interaction", () => addMissionStep(mission, "interaction"), { disabled: mission.steps.length >= 12 }),
     button("+ Choice", () => addMissionStep(mission, "choice"), { disabled: mission.steps.length >= 12 }),
   );
   if (mission.id !== "dockside_drop" && !sceneLocked) {
@@ -520,8 +527,11 @@ function changeRoute(option, key, value) {
 function choiceOptions(mission, step, index) {
   const box = el("section", "section");
   box.append(el("h3", "", "Player options"),
-    el("p", "hint", "Two to four options. Route settings affect only the immediately following reach-location step."));
-  const canRoute = mission.steps[index + 1]?.type === "reach_zone";
+    el("p", "hint", "Two to four options. Routes affect only the immediately following arrival or interaction."));
+  const nextType = mission.steps[index + 1]?.type;
+  const canRoute = ["reach_zone", "interaction"].includes(nextType);
+  const routeLocations = Object.entries(meta.anchors)
+    .filter(([key]) => nextType === "interaction" || !key.startsWith("VENUE_"));
   const list = el("div", "step-list");
   for (const [i, option] of step.options.entries()) {
     const row = el("fieldset", "fieldset");
@@ -535,7 +545,7 @@ function choiceOptions(mission, step, index) {
     );
     if (canRoute || option.route) {
       fields.append(
-        choice("Next location override", option.route?.anchor, [["", "Use next step location"], ...Object.entries(meta.anchors)],
+        choice("Next location override", option.route?.anchor, [["", "Use next step location"], ...routeLocations],
           (value) => changeRoute(option, "anchor", value)),
         field("Bonus cash ($)", option.route?.bonusCash, (value) => changeRoute(option, "bonusCash", value),
           { type: "number", min: 0, max: 5000, hint: "Added to the base reward on success." }),
@@ -545,7 +555,7 @@ function choiceOptions(mission, step, index) {
         toggleField("Next step requires losing wanted level", !!option.route?.requireWantedClear,
           (value) => changeRoute(option, "requireWantedClear", value ? true : undefined)),
       );
-      if (!canRoute) fields.append(el("p", "hint full", "Move a reach-location step after this choice or clear these route settings before saving."));
+      if (!canRoute) fields.append(el("p", "hint full", "Move an arrival or interaction after this choice, or clear its route settings before saving."));
     }
     const actions = el("div", "actions");
     actions.append(button("Remove option", () => {
@@ -570,6 +580,9 @@ function choiceOptions(mission, step, index) {
 }
 function stepEditor(mission, step, index) {
   const isChoice = step.type === "choice";
+  const isInteraction = step.type === "interaction";
+  const isCurbside = Boolean(step.modifiers?.curbsideHandoff);
+  const venueBound = step.anchor.startsWith("VENUE_");
   const sceneLocked = travisSceneMission(mission);
   const node = el("div", "step");
   node.tabIndex=-1;node.dataset.stepId=step.id;
@@ -594,17 +607,23 @@ function stepEditor(mission, step, index) {
       focusStep(Math.min(index, mission.steps.length - 1));
     }, { classes: "danger", disabled: sceneLocked || mission.steps.length <= 1 }),
   );
-  heading.append(el("h3", "", "Step " + (index + 1) + " · " + (isChoice ? "Player choice" : "Reach location")), actions);
+  heading.append(el("h3", "", "Step " + (index + 1) + " · " + (isChoice ? "Player choice" : isInteraction ? "Interaction" : isCurbside ? "Curbside handoff" : "Reach location")), actions);
   const fields = el("div", "grid");
   fields.append(
     field("Objective text", step.label, (value) => { step.label = value; },
       { full: true, required: true, maxLength: 240, spellcheck: true }),
     field("Step ID", step.id, (value) => { step.id = value; },
       { required: true, readOnly: sceneLocked, maxLength: 48, pattern: "[a-z][a-z0-9_]{0,47}" }),
-    choice("Location", step.anchor, Object.entries(meta.anchors), (value) => { step.anchor = value; }, { disabled: sceneLocked }),
-    choice("How to arrive", step.mode, isChoice
-      ? [["", "Any"], ["foot", "On foot"]]
-      : [["", "Any"], ["foot", "On foot"], ["vehicle", "In a vehicle"], ["swim", "Swimming"]], (value) => {
+    choice("Location", step.anchor, Object.entries(meta.anchors)
+      .filter(([key]) => isChoice || isInteraction || !key.startsWith("VENUE_")), value => {
+        step.anchor = value;
+        if (value.startsWith("VENUE_")) step.mode = "foot";
+      }, { disabled: sceneLocked, rerender: true }),
+    choice("How to arrive", step.mode, isInteraction || venueBound
+      ? [["foot", "On foot"]]
+      : isCurbside ? [["vehicle", "In a vehicle"]]
+      : isChoice ? [["", "Any"], ["foot", "On foot"]]
+        : [["", "Any"], ["foot", "On foot"], ["vehicle", "In a vehicle"], ["swim", "Swimming"]], (value) => {
       const vehicleFields = ["vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger"];
       if (value !== "vehicle" && (vehicleFields.some((key) => Object.hasOwn(step, key)) || step.modifiers?.escort || step.modifiers?.repairedEscortCar)) {
         if (!window.confirm("Changing arrival mode clears the car, passenger and escort/test-drive settings on this step. Continue?")) return;
@@ -612,10 +631,56 @@ function stepEditor(mission, step, index) {
         modify(step, "escort", undefined);
         modify(step, "repairedEscortCar", undefined);
       }
+      if (value !== "vehicle") modify(step, "driveThrough", undefined);
       optional(step, "mode", value);
-    }, { disabled: sceneLocked, rerender: true }),
+    }, { disabled: sceneLocked || isInteraction || isCurbside || venueBound, rerender: true }),
   );
-  if (!isChoice) fields.append(
+  const special = step.role || step.passenger || step.modifiers?.escort || step.modifiers?.repairedEscortCar
+    || step.modifiers?.depotCab || step.modifiers?.docksideStage || step.modifiers?.travisStage;
+  if (!isChoice && !isInteraction) fields.append(toggleField(
+    "Curbside handoff (stop in the arrival bay)", isCurbside,
+    enabled => {
+      modify(step, "curbsideHandoff", enabled ? true : undefined);
+      if (enabled) {
+        modify(step, "driveThrough", undefined);
+        step.interaction ??= { action: "receive", npcId: mission.giver.npcId };
+      } else delete step.interaction;
+      // Re-render once toggleField edits the draft, refreshing type-specific
+      // fields without exposing incompatible passenger/escort settings.
+      queueMicrotask(renderDetail);
+    }, { disabled: sceneLocked || step.mode !== "vehicle" || (!isCurbside && !!special), hint: "Requires a real parking approach; the contact walks to the stopped car." }
+  ));
+  if (!isChoice && !isInteraction) fields.append(toggleField(
+    "Drive through without stopping", !!step.modifiers?.driveThrough || step.role === "ride",
+    enabled => modify(step, "driveThrough", enabled ? true : undefined),
+    { disabled: sceneLocked || step.mode !== "vehicle" || isCurbside || !!step.role
+      || !!step.modifiers?.depotCab || !!step.modifiers?.docksideStage || !!step.modifiers?.travisStage,
+      hint: "Use for route checkpoints instead of parking arrivals." }
+  ));
+  if (isChoice || isInteraction || isCurbside) {
+    const getInteraction = () => (step.interaction ??= { action: "talk" });
+    const npcList = [["", "Mission giver"], ...npcOptions(), ...(meta.additionalPassengers ?? []).map(({ id, name }) => [id, name])];
+    const currentActor = step.interaction?.npcId;
+    if (currentActor && !npcList.some(([id]) => id === currentActor)) npcList.push([currentActor, currentActor]);
+    fields.append(
+      choice("Interaction action", step.interaction?.action ?? "", [
+        ...(!isCurbside ? [["", "Default"]] : []), ["talk", "Talk"], ["receive", "Receive item"], ["deliver", "Deliver item"], ["inspect", "Inspect"],
+      ], value => {
+        if (!value) delete step.interaction;
+        else {
+          getInteraction().action = value;
+          if (value !== "deliver") delete getInteraction().cargoAfter;
+        }
+      }, { rerender: true, disabled: sceneLocked }),
+      choice("Interaction NPC", step.interaction?.npcId ?? "", npcList,
+        value => optional(getInteraction(), "npcId", value), { disabled: sceneLocked }),
+      field("NPC message", step.interaction?.line, value => optional(getInteraction(), "line", value),
+        { maxLength: 140, full: true, spellcheck: true, disabled: sceneLocked, hint: "Optional, one short message." }),
+      ...(step.interaction?.action === "deliver" ? [toggleField("Receive return cargo in this handoff", !!step.interaction.cargoAfter,
+        enabled => optional(getInteraction(), "cargoAfter", enabled ? true : undefined), { disabled: sceneLocked })] : []),
+    );
+  }
+  if (!isChoice && !isInteraction) fields.append(
     choice("Vehicle class", step.vehicleKind, [["", "Any"], ["roadCar", "Road car"]], (value) => optional(step, "vehicleKind", value),
       { disabled: sceneLocked || step.mode !== "vehicle" }),
     choice("Specific vehicle model", step.vehicleModel, [["", "Any"], ...meta.cars.map((id) => [id, id])],
@@ -625,21 +690,23 @@ function stepEditor(mission, step, index) {
       { pattern: "#[a-f0-9A-F]{6}", disabled: sceneLocked || !step.vehicleModel, hint: "Optional #RRGGBB." }),
     choice("Passenger action", step.role, [["", "None"], ["pickup", "Pick up"], ["ride", "Keep aboard"], ["dropoff", "Drop off"]], (value) => {
       optional(step, "role", value);
-      if (value) step.passenger ??= { npcId: mission.giver.npcId };
-      else delete step.passenger;
-    }, { disabled: sceneLocked || step.mode !== "vehicle", rerender: true }),
+      if (value) {
+        step.passenger ??= { npcId: mission.giver.npcId };
+        if (value !== "ride") modify(step, "driveThrough", undefined);
+      } else delete step.passenger;
+    }, { disabled: sceneLocked || isCurbside || step.mode !== "vehicle", rerender: true }),
     choice("Passenger", step.passenger?.npcId, [["", "None"], ...npcOptions(),
       ...(meta.additionalPassengers ?? []).map(({ id, name }) => [id, name])], (value) => {
       if (value) step.passenger = { npcId: value };
       else delete step.passenger;
-    }, { disabled: sceneLocked || !step.role }),
+    }, { disabled: sceneLocked || isCurbside || !step.role }),
     toggleField("Escort the mission vehicle to this checkpoint", !!step.modifiers?.escort,
       (value) => modify(step, "escort", value ? true : undefined),
-      { disabled: sceneLocked || step.mode !== "vehicle", hint: "Uses the escort mechanic, not a physical tow." }),
+      { disabled: sceneLocked || isCurbside || step.mode !== "vehicle", hint: "Uses the escort mechanic, not a physical tow." }),
     ...(step.modifiers?.repairedEscortCar || mission.steps.some((item) => item.modifiers?.escort) ? [
       toggleField("Require the actual repaired escort car", !!step.modifiers?.repairedEscortCar,
         (value) => modify(step, "repairedEscortCar", value ? true : undefined),
-        { disabled: sceneLocked || step.mode !== "vehicle", hint: "Use at a test-drive checkpoint after the escort." }),
+        { disabled: sceneLocked || isCurbside || step.mode !== "vehicle", hint: "Use at a test-drive checkpoint after the escort." }),
     ] : []),
   );
   fields.append(

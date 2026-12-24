@@ -1,7 +1,6 @@
 import {serviceRoom, serviceProp as prop, zone} from "./service-room-layout.js";
 
-// Expanded art-only warehouse pocket. The existing exterior on Vice Key is
-// deliberately unchanged until the location author picks a matching shell.
+// Expanded warehouse pocket. Enter at the authored Redban gable personnel door.
 // Floor 166.1 m² (previously 55.25); double-height 5.67 m. The upper deck is
 // explicit metadata and model geometry, not an extra ground collision layer.
 const width=11.3,depth=14.7,height=5.67,deckY=2.745;

@@ -9,7 +9,7 @@ export const fishPackingRoom=serviceRoom({
   width:9.2,depth:5.4,wallHeight:2.95,
   entryX:-.95,entryWidth:1.65,previewElevation:.86,
   style:"industrial",
-  exterior:{presetKey:"viceFishPacking"},
+  exterior:{presetKey:"viceFishPacking",siteId:"vk-lot-91"},
   palette:{
     wall:"#929b96",trim:"#39464c",accent:"#477b79",
     floor:"#737c80",wood:"#8d7156",textile:"#778b83",

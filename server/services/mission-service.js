@@ -1,5 +1,5 @@
 import {
-  abandonMission, chooseMissionOption, createMissionRunner, getMissionState, requiredVehicleModel,
+  abandonMission, chooseMissionOption, createMissionRunner, curbsideParkingBox, effectiveStep, getMissionState, interactMission, requiredVehicleModel,
   startMission, stepMission,
 } from "../../shared/missions.js";
 import { encodeMessage, S2C } from "../../shared/protocol.js";
@@ -25,11 +25,10 @@ const TAXI_NOTICE = "Marta made her shift. You're on the list. Open Phone → Ta
 const taxiUnlocked = (session) => session.completed.has(MARTA_TRIAL);
 const repeatableFare = (session, mission) => !!session.story && mission?.id === ALVAREZ_FARE;
 const MARTA_FARES = new Set(['martas_check_in', 'taxi_hotel_run']);
-const MARTA_RIDE_LINES = [
-  "Hey, cutie. I’m Marta. Luana said you were trouble. What do I call you when I’m not paying by the mile?",
-  "Are you always this quiet, or am I making you nervous? What brought you to Vice Key, anyway?",
-  "I’d better clock in. Are you free after my shift? The beach is nicer when nobody’s running the meter."
-];
+const MARTA_RIDE_LINES = {
+  0: "Hey, cutie. I’m Marta. Laurel Bay, please.",
+  2: "Thanks! I’ve got to clock in. Text me later?",
+};
 
 
 export class MissionService {
@@ -172,6 +171,15 @@ export class MissionService {
           player.travisCarPose = saved.travisCarPose;
         }
         else this.docksideRuns?.delete(player.id);
+      } else if (this.live && saved?.missionId && !mission && !session.completed.has(saved.missionId)) {
+        // New version means the authored step sequence or route may differ.
+        // Offer this mission again from the beginning; never resume at an
+        // obsolete numeric index or carry old bonus/receipt state forward.
+        const current = runner.catalog.find(({id}) => id === saved.missionId);
+        if (current && current.trigger.type === "sms") {
+          runner.run = {mission:current,status:"abandoned",stepIndex:0,elapsed:0,failureReason:"mission_updated"};
+          session.nextCheckpointAt = 0;
+        }
       }
     }
     if (wakeLayout && !this.wakeUpBrokeInProgress(player)) this.startTravisCar(player);
@@ -190,9 +198,12 @@ export class MissionService {
 
   missingAnchor(player, mission) {
     if (mission.reward.debtCash && !this.docksidePlaytest?.workshopAnchors?.OWNED_TRAILER) return "OWNED_TRAILER";
-    for (const step of mission.steps) {
-      if (!player.missions.runner.anchors[step.anchor]) return step.anchor;
-      const missing = step.options?.find(({ route }) => route?.anchor && !player.missions.runner.anchors[route.anchor]);
+    for (const [index,step] of mission.steps.entries()) {
+      const anchor = player.missions.runner.anchors[step.anchor];
+      if (!anchor || (step.modifiers?.curbsideHandoff && !curbsideParkingBox(anchor))) return step.anchor;
+      const missing = step.options?.find(({ route }) => route?.anchor &&
+        (!player.missions.runner.anchors[route.anchor] ||
+          (mission.steps[index+1]?.modifiers?.curbsideHandoff && !curbsideParkingBox(player.missions.runner.anchors[route.anchor]))));
       if (missing) return missing.route.anchor;
     }
     return null;
@@ -259,7 +270,9 @@ export class MissionService {
           startedAt: runner.run.dockside.caption.startedAt,
           durationMs: runner.run.dockside.caption.durationMs,
         },
-      } : player.missions.martaReaction?.run === runner.run && player.missions.martaReaction?.caption
+      } : player.missions.venueReaction?.run === runner.run && player.missions.venueReaction?.caption
+        ? { storyReaction: player.missions.venueReaction.caption } :
+      player.missions.martaReaction?.run === runner.run && player.missions.martaReaction?.caption
         ? { storyReaction: player.missions.martaReaction.caption } :
       player.missions.docksideAfter && Date.now() < player.missions.docksideAfter - 250 ? {
         storyReaction: {
@@ -361,8 +374,19 @@ export class MissionService {
       this.publish(player);
       return;
     }
+    if (message.action === "interact") {
+      const run = runner.run;
+      const before = run?.stepIndex;
+      const step = run?.status === "active" ? effectiveStep(run) : null;
+      if (interactMission(runner, player, message, this.stepsAuthority)) {
+        this.interactionReaction(player, run, step, before);
+        this.handleTransition(player,before);
+      }
+      return;
+    }
     if (message.action === "choose") {
-      if (player.missions.story && chooseMissionOption(runner, player, message)) this.handleTransition(player);
+      const before=runner.run?.stepIndex;
+      if (player.missions.story && chooseMissionOption(runner, player, message)) this.handleTransition(player,before);
       return;
     }
     if ((player.missions.story || player.missions.wake) && message.action !== "abandon") {
@@ -463,7 +487,7 @@ export class MissionService {
       id: 'marta:' + phase + ':' + startedAt,
       line: MARTA_RIDE_LINES[phase],
       speaker: resolveMissionNpc({ npcId: 'marta' }),
-      startedAt, durationMs: 6200,
+      startedAt, durationMs: 3500,
     } };
   }
 
@@ -478,12 +502,13 @@ export class MissionService {
     }
   }
 
-  handleTransition(player) {
+  handleTransition(player, previousIndex) {
     const session = player.missions;
     const { mission, status, choices } = session.runner.run;
     if (MARTA_FARES.has(mission.id)) {
       const step = mission.steps[session.runner.run.stepIndex];
-      if (status === "active" && step?.role === "dropoff" && session.martaReaction?.run !== session.runner.run) {
+      if (status === "active" && step?.role === "dropoff" && previousIndex !== session.runner.run.stepIndex &&
+          session.martaReaction?.run !== session.runner.run) {
         this.martaRideLine(player, 0);
       }
       if (status === "succeeded") this.martaRideLine(player, 2);
@@ -549,18 +574,28 @@ export class MissionService {
       .catch(error => console.warn("[analytics] mission event failed:", error.message));
   }
 
+  interactionReaction(player, run, step, previousIndex) {
+    if (run?.stepIndex === previousIndex || !step?.interaction?.line) return;
+    const {line,npcId} = step.interaction;
+    player.missions.venueReaction = {run,caption:{
+      id:"venue:"+crypto.randomUUID(),line,
+      speaker:resolveMissionNpc(npcId ? {npcId} : run.mission.giver),
+      startedAt:Date.now(),durationMs:3200,
+    }};
+  }
+
   step(player, dt) {
     const session = player.missions;
-    if (stepMission(session.runner, player, dt, this.stepsAuthority)) this.handleTransition(player);
-    const run = session.runner.run;
-    if (run?.status === "active" && MARTA_FARES.has(run.mission.id) &&
-        run.mission.steps[run.stepIndex]?.role === "dropoff" && run.elapsed >= 12 &&
-        (session.martaReaction?.run !== run || session.martaReaction.phase < 1)) {
-      this.martaRideLine(player, 1);
-      this.publish(player);
+    const current = session.runner.run;
+    const before = current?.stepIndex;
+    const step = current?.status === "active" ? effectiveStep(current) : null;
+    if (stepMission(session.runner, player, dt, this.stepsAuthority)) {
+      if (step?.modifiers?.curbsideHandoff) this.interactionReaction(player,current,step,before);
+      this.handleTransition(player,before);
     }
+    const run = session.runner.run;
     const activeFare = run?.status === "active" && repeatableFare(session, run.mission);
-    if (this.live && session.taxiShift && !activeFare && run !== session.playtestRun) {
+    if (!player.interior && this.live && session.taxiShift && !activeFare && run !== session.playtestRun) {
       const { stepDepotCab, depotCabPose, cleanupDepotCab } = this.stepsAuthority ?? {};
       const shift = session.taxiShift;
       if (shift.depotCabId != null && !depotCabPose?.(player, shift)) {

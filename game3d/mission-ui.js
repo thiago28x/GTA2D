@@ -8,6 +8,8 @@ import { gameText as t } from "./game-ui-locale.js";
  * server/services/mission-service.js.
  */
 import { portraitElement, prettyRole } from "./npc-ui.js";
+import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
+import { isRoadMissionCar } from "../shared/missions.js";
 import { wakeText } from "../shared/wake-up-broke.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 
@@ -192,6 +194,18 @@ function updateClock(element, remainingSec) {
   updateText(element, element.hidden ? "" : `${remainingSec}s`);
 }
 
+/** Correct car, not a hidden negative requirement in a parking indicator. */
+export function missionVehicleRequirement(run, player, translate = t) {
+  const objective = run?.status === "active" && run.objective;
+  if (!objective || !(objective.vehicleModel || objective.vehicleKind || objective.mode === "vehicle")) return "";
+  const model = player?.isInVehicle && (player.vehicle?.carId ?? player.vehicle?.modelId);
+  if (objective.vehicleModel) {
+    if (model === objective.vehicleModel) return "";
+    return translate(`${VEHICLE_SPECS[objective.vehicleModel]?.name ?? objective.vehicleModel} required`);
+  }
+  return player?.isInVehicle && (objective.vehicleKind !== "roadCar" || isRoadMissionCar(model)) ? "" : translate("Car required");
+}
+
 export class MissionHUD {
   constructor({ list, banner, current, shortcut, onAction }) {
     this.list = list;
@@ -209,7 +223,12 @@ export class MissionHUD {
     const label = viceKeyText("Current mission");
     this.banner.setAttribute("aria-label", label);
     this.currentHeading.textContent = label;
-    this.shortcut.querySelector("span").textContent = label;
+    this.shortcutLabel = this.shortcut.querySelector("span");
+    this.shortcutLabel.textContent = label;
+    this.requirement = document.createElement("small");
+    this.requirement.style.cssText = "color:#a03e24;font-weight:900";
+    this.requirement.hidden = true;
+    this.objective.insertAdjacentElement("afterend", this.requirement);
     this.onAction = onAction;
     this.menuKey = "";
     this.clearTimer = null;
@@ -220,6 +239,16 @@ export class MissionHUD {
     this.lastReceiptKey = "";
     this.receipt = this.buildReceipt();
     this.update(null);
+  }
+
+  setVehicleRequirement(run, player) {
+    const requirement = missionVehicleRequirement(run,player);
+    if (requirement !== this.lastRequirement) {
+      this.lastRequirement = requirement;
+      updateText(this.requirement,requirement);
+      this.requirement.hidden = !requirement;
+      updateText(this.shortcutLabel,requirement || viceKeyText("Current mission"));
+    }
   }
 
   updateNotice(key) {

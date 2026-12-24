@@ -26,7 +26,8 @@ test("shared buildings list missions and choice branches; Dockside pin stays in 
   expect(titles(shop)).toContain("Pay Redban");
   expect(titles(shop).filter(title => title.includes("Courier Overtime"))).toHaveLength(2);
   expect(shop.effect).toContain("saved delivery pin stays in use");
-  expect(inn.missions.find(m => m.title === "Pay Redban").roles.some(role => role.includes("skim"))).toBe(true);
+  expect(shop.effect).toContain("Indoor mission actions require the actual venue");
+  expect(inn.missions.find(m => m.title === "Pay Redban").roles.some(role => /skim|hotel/i.test(role))).toBe(true);
   expect(titles(pier)).toContain("Wake Up Broke");
   expect(titles(pier)).toContain("Dockside Drop");
   expect(titles(pier)).toContain("Leave Vice Key");

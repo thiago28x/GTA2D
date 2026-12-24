@@ -9,9 +9,12 @@ import {
   createPixelMaterial,
 } from "../textures.js";
 import { createGroundPad, createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { createSignPanel } from "../world-sign.js";
 import { hasEnterableSign } from "../../shared/interiors.js";
+import { BAIT_PERSONNEL_DOOR } from "../../shared/service-exterior-entries.js";
 import {
   createWindow,
+  createFrontDoor,
   createRooftopSign,
   createPicnicTable,
   createLawnChair,
@@ -149,6 +152,23 @@ export function buildRoadsideStand(recipe, textures) {
     });
     sign.group.position.set(0, slabH + wallH + roofH + 0.04, 0.05);
     root.add(sign.group);
+  }
+
+  // The Sundial-model counter is a walk-up window, not an entrance.
+  // Add a real side door, preserving counter access and the loading bays.
+  if(cfg.serviceEntrance===true) {
+    const door=createFrontDoor({width:.92,height:1.85,doorColor:"#486b64",frameColor:"#e8e1cd",hasAwning:false});
+    door.rotation.y=BAIT_PERSONNEL_DOOR.yaw;
+    door.position.set(-w/2,slabH,BAIT_PERSONNEL_DOOR.z);
+    root.add(door);
+    const lamp=createWorldBox(.13,.10,.48,bulbMat);
+    lamp.position.set(-w/2-.08,slabH+1.78,BAIT_PERSONNEL_DOOR.z+.72);
+    root.add(lamp);
+    // Small gable nameplate rather than a second large billboard.
+    const sign=createSignPanel("BAIT",1.10,.25,{bgColor:"#324a4e",textColor:"#e9e2c5",depth:.04});
+    sign.rotation.y=BAIT_PERSONNEL_DOOR.yaw;
+    sign.position.set(-w/2-.12,slabH+wallH-.035,BAIT_PERSONNEL_DOOR.z);
+    root.add(sign);
   }
 
   // Side window + wooden crate awning on +X side

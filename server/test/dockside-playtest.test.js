@@ -141,7 +141,9 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     let { socket, welcome } = await join();
     expect(welcome.missions.offer).toEqual({ id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION });
     expect(welcome.missions.catalog).toHaveLength(1);
-    expect(welcome.missions.catalog[0].briefing).toContain("in person");
+    // Copy is authored and may change; the offer must identify the actual job and reward.
+    expect(welcome.missions.catalog[0].briefing).toContain("Redban Marina");
+    expect(welcome.missions.catalog[0].briefing).toContain("$750");
     expect(welcome.missions.catalog[0].giver.portrait).toContain("redban");
     expect(welcome.vehicles).toHaveLength(1);
     const loc = docksideLocations(loadRegionMap(DOCKSIDE_REGION));

@@ -3,6 +3,7 @@ import { DOCKSIDE_MISSION, docksideLocations } from "../shared/dockside-playtest
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { surfaceHeight } from "../shared/island-math.js";
 import { martaLocations } from "../shared/marta-locations.js";
+import { missionSiteContext, venueArrival } from "../shared/mission-site-locations.js";
 import { effectiveStep } from "../shared/missions.js";
 import { getRoadLayout, roadFurnitureColliders } from "../shared/road-furniture.js";
 import { STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
@@ -108,8 +109,35 @@ export function storySteps(mission, places, choices = {}) {
 
 export function createStoryRouter(map) {
   const nav = new MissionNav();
-  nav.setMap(map, getRoadLayout(map).sampledRoads,
-    [...buildIslandStaticLayout({ map }).colliders, ...roadFurnitureColliders(map)]);
+  const layout = buildIslandStaticLayout({ map });
+  nav.setMap(map, getRoadLayout(map).sampledRoads, [...layout.colliders, ...roadFurnitureColliders(map)]);
+  const arrivals = new Map();
+  let siteContext;
+  function roadArrival(point) {
+    if (!point.venue) return point;
+    if (!arrivals.has(point.venue.doorId)) {
+      const site = map.objects?.find(o => o.id === point.buildingId && !o.deleted);
+      const approach = venueArrival(siteContext ??= missionSiteContext(map, layout), site);
+      arrivals.set(point.venue.doorId, approach ? { ...approach, radius: 2.4 } : null);
+    }
+    return arrivals.get(point.venue.doorId);
+  }
+  const xy = p => [p.x, p.z];
+  function driveBetween(from, to) {
+    // The shared location resolver may certify a road access segment longer
+    // than the road graph's normal snap range. Use that actual road endpoint
+    // rather than increasing the global snap limit or drawing a blind hop.
+    const a = from.roadAccess ?? from, b = to.roadAccess ?? to;
+    const road = nav.route(a, b, { connectDestination: true });
+    if (!road) return null;
+    return [...(from.roadAccess ? [xy(from)] : []), ...road,
+      ...(to.roadAccess ? [xy(b), xy(to)] : [])];
+  }
+  const footConnector = (point, arrival, reversed = false) => {
+    if (!point.venue || point === arrival) return [];
+    const curb = arrival.passengerCurb;
+    return reversed ? [...(curb ? [xy(curb)] : []), xy(point)] : [xy(point), ...(curb ? [xy(curb)] : [])];
+  };
   const world = ([x, z]) => [x, surfaceHeight(x, z, map) + .15, z];
   return stops => {
     const legs = [], gaps = [], markers = [], distances = new Map();
@@ -124,9 +152,25 @@ export function createStoryRouter(map) {
       if (previous && !same(previous.point)) {
         // A handoff on foot can be moved off the road. Never invent a
         // drive across water, or connect the neighbors of a missing stop.
-        const path = stop.mode === "foot"
-          ? [[previous.point.x, previous.point.z], [point.x, point.z]]
-          : nav.route(previous.point, point, { connectDestination: true });
+        // Short on-foot approaches stay direct. A journey between
+        // distant venues is a street route, not a literal walking shortcut
+        // through the island or the rooms (which use local coordinates).
+        const near = Math.hypot(previous.point.x - point.x, previous.point.z - point.z) <= 30;
+        const footApproach = stop.mode === "foot" && (near || (!point.venue && !previous.point.venue));
+        let path;
+        if (footApproach) path = [xy(previous.point), xy(point)];
+        else if (!near && (point.venue || (previous.point.venue && stop.mode === "vehicle"))) {
+          const from = roadArrival(previous.point), to = roadArrival(point);
+          // Drive between real approach bays, with short foot connectors to
+          // doors. The car road router should never start inside a doorway.
+          const drive = from && to && driveBetween(from, to);
+          if (drive) path = [...footConnector(previous.point, from), ...drive, ...footConnector(point, to, true)];
+          else path = nav.route({ ...previous.point, isInVehicle: false }, point, { connectDestination: true });
+        } else if (stop.mode === "vehicle" && !previous.point.venue && !point.venue) {
+          path = driveBetween(previous.point, point);
+        } else path = nav.route(previous.point.venue || point.venue
+          ? { ...previous.point, isInVehicle: false }
+          : previous.point, point, { connectDestination: true });
         const leg = path?.map(world);
         if (leg?.length > 1 && leg.every(p => p.every(Number.isFinite))) {
           legs.push(leg);

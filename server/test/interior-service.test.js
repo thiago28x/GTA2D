@@ -7,6 +7,7 @@ import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
 import { INTERIOR_TYPES, isHomeInterior, interiorRoom, SHOP_COUNTER, STOCKROOM } from "../../shared/interiors.js";
 import { guestLines, interactionAt, routinePose } from "../../shared/interior-life.js";
 import { createVisit } from "../../shared/interior-service.js";
+import { SERVICE_EXTERIOR_LINKS } from "../../shared/service-exterior-entries.js";
 import { canPlayerMoveTo } from "../../shared/player-physics.js";
 import { selectWeapon } from "../../shared/weapons.js";
 
@@ -15,6 +16,7 @@ async function session(type) {
   await store.init();
   const building = {id:"shop", interior:{enabled:true,type}, x:0,z:0,rotY:0,bodyHalfW:5,bodyHalfD:3};
   if (isHomeInterior(type) || type === "gatorGals" || type === "pelicanBank") building.presetKey = type;
+  if (SERVICE_EXTERIOR_LINKS[type]) building.presetKey=SERVICE_EXTERIOR_LINKS[type].presetKey;
   if (type === "jake_blue_stilt") building.platformFloorY = 2.71;
   const room = new GameRoom({store, trafficCount:0, colliders:[], buildingAnchors:[
     building,

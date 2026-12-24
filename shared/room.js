@@ -11,6 +11,7 @@ import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomTaxiDepot } from "./room-taxi-depot.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { createRoomDockside } from "./room-dockside.js";
+import { missionCurbsideLocked } from "./missions.js";
 import { Police, WANTED_POINTS, newCase } from "./police.js";
 import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
 import { Combat } from "./combat.js";
@@ -540,6 +541,10 @@ export class GameRoom {
     }
     player.lastReceivedSeq = input.seq;
     // A visit uses its own input stream and leaves the street position at the door.
+    if (missionCurbsideLocked(player)) {
+      resetMovement(player);
+      return true;
+    }
     if (player.interior || player.storyFreeze || player.pendingRespawn) return true;
     if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
       player.inputQueue.shift();
@@ -555,7 +560,7 @@ export class GameRoom {
     const id = wireNumber(vehicleNetId);
     if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, code: "VEHICLE_NOT_FOUND" };
     const target = this.vehicles.get(id);
-    if (player.pendingRespawn || player.storyFreeze || target?.missionEscortLocked || target?.storyLocked ||
+    if (player.pendingRespawn || player.storyFreeze || missionCurbsideLocked(player) || target?.missionEscortLocked || target?.storyLocked ||
         (target?.storyVehicleOwner && target.storyVehicleOwner !== player.id) ||
         (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
@@ -576,7 +581,7 @@ export class GameRoom {
   // random one, keeping position, heading and speed.
   handleDevSpawnCar(playerId) {
     const player = this.players.get(playerId);
-    if ((this.docksidePlaytest && !this.docksidePlaytest.live) || !player || player.interior) return { ok: false, code: "UNAVAILABLE" };
+    if ((this.docksidePlaytest && !this.docksidePlaytest.live) || !player || player.interior || missionCurbsideLocked(player)) return { ok: false, code: "UNAVAILABLE" };
     const { x, z, heading } = player;
     const speed = player.vehicleId != null ? (player.speed || 0) : 0;
     const last = player.devCarNetId != null ? this.vehicles.get(player.devCarNetId) : null;
@@ -642,7 +647,7 @@ export class GameRoom {
 
   deliverOwnedVehicle(playerId, ownedVehicle, location, offsets) {
     const player = this.players.get(playerId);
-    if (!player || player.interior || player.storyFreeze || player.pendingRespawn ||
+    if (!player || player.interior || player.storyFreeze || player.pendingRespawn || missionCurbsideLocked(player) ||
         ![PLAYER_MODE.ON_FOOT, PLAYER_MODE.IN_VEHICLE].includes(player.mode) ||
         Math.hypot(player.x-location.x, player.z-location.z) > location.radius) return null;
     const heading = location.spawnHeading;
@@ -722,7 +727,7 @@ export class GameRoom {
     const p = this.players.get(playerId);
     // TODO(cashier robbery): allow threats at eligible counters (e.g. grocery)
     // through a validated robbery action. Never route indoor shots to street combat.
-    return !!p && !p.interior && !p.storyFreeze && !p.pendingRespawn && this.combat.attack(p, message);
+    return !!p && !p.interior && !p.storyFreeze && !p.pendingRespawn && !missionCurbsideLocked(p) && this.combat.attack(p, message);
   }
 
   _sendInteriorState(player) {
@@ -901,6 +906,8 @@ export class GameRoom {
   }
 
   respawn(p, spawn) {
+    // Forced death/capture exit must not inherit the voluntary handoff lock.
+    if (p.missions?.runner?.run?.curbside) delete p.missions.runner.run.curbside;
     if (p.vehicleId != null) this.handleVehicleExit(p.id);
     resetMovement(p);
     p.pendingRespawn = { spawn, remaining: NET_DEFAULTS.RESPAWN_DELAY_SECONDS };
@@ -920,7 +927,7 @@ export class GameRoom {
   handleVehicleExit(playerId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
-    if (player.storyFreeze) return { ok: false, code: "SCENE_ACTIVE" };
+    if (player.storyFreeze || missionCurbsideLocked(player)) return { ok: false, code: "SCENE_ACTIVE" };
     const car = this.vehicles.get(player.vehicleId);
     const res = this.vehicles.exitVehicle(player, this.tickCount);
     if (res.ok) {
@@ -1040,7 +1047,8 @@ export class GameRoom {
 
   handleMissionAction(playerId, message) {
     const player = this.players.get(playerId);
-    if (!player || player.interior) return;
+    if (!player || player.departing ||
+        (player.interior && !["interact","choose","abandon"].includes(message.action))) return;
     const before = player.missions?.runner.run;
     this.missions?.action(player, message);
     const after = player.missions?.runner.run;
@@ -1134,7 +1142,7 @@ export class GameRoom {
         }
         player.honkTimer = Math.max(0, (player.honkTimer || 0) - clampedDt);
         const colliders = this.colliderGrid.query(v.x, v.z, 10);
-        advanceInputs(player, clampedDt, (input, seconds) => {
+        const simulateDrive = (input, seconds) => {
           if (input.horn) player.honkTimer = 0.65;
           if (v.washLeft) input = { brake: true };
           if (v.modelId === "tank" && Number.isFinite(input.turret)) {
@@ -1162,7 +1170,13 @@ export class GameRoom {
             this.vehicles.startSinking(v, this.tickCount, this.players);
             resetMovement(player);
           }
-        });
+        };
+        if (missionCurbsideLocked(player)) {
+          // Drop stale queued throttle; normal physics still brake, collide
+          // and process water/damage. No position or damage immunity.
+          resetMovement(player);
+          simulateDrive({brake:true},clampedDt);
+        } else advanceInputs(player, clampedDt, simulateDrive);
         v.dirtyTick = this.tickCount;
         if (this.vehicles.get(v.netId)) {
           this.vehicles.grid.upsert(v.netId, v.x, v.z);
@@ -1228,7 +1242,9 @@ export class GameRoom {
     this.police.step(clampedDt);
     this.companions.step(clampedDt);
     this.interactions?.step();
-    for (const player of this.players.values()) if (!player.interior) this.missions?.step(player, clampedDt);
+    // Explicit indoor story actions use authoritative local movement and
+    // still need receipt persistence while the player remains in the room.
+    for (const player of this.players.values()) this.missions?.step(player, clampedDt);
 
     this.lastTickMs = performance.now() - start;
     this._tickSamplesMs.push(this.lastTickMs);

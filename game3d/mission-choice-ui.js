@@ -1,5 +1,5 @@
 import { gameText as t } from "./game-ui-locale.js";
-import { PLAYER_MODE } from "../shared/protocol.js";
+import { missionTargetInRange } from "./mission-interaction.js";
 import { portraitElement } from "./npc-ui.js";
 
 const STYLE = `
@@ -39,7 +39,7 @@ const STYLE = `
 const hasText = (value) => typeof value === "string" && value.trim().length > 0;
 
 /** UI gate only. The server re-checks the mission, step, mode and position. */
-export function visibleMissionChoice(run, player) {
+export function visibleMissionChoice(run, player, visit = null) {
   const objective = run?.objective;
   if (run?.status !== "active" || !hasText(run.missionId) || !player ||
       objective?.kind !== "choice" || !hasText(objective.stepId) || !hasText(objective.label) ||
@@ -47,13 +47,7 @@ export function visibleMissionChoice(run, player) {
       !objective.options.every((option) => hasText(option?.id) && hasText(option?.label)) ||
       new Set(objective.options.map(({ id }) => id)).size !== objective.options.length) return null;
 
-  const mode = player.mode ?? (player.isInVehicle ? PLAYER_MODE.IN_VEHICLE
-    : player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT);
-  if (objective.mode && objective.mode !== mode) return null;
-  const { x, z } = (mode === PLAYER_MODE.IN_VEHICLE && player.vehicle) || player;
-  const { radius } = objective;
-  if (![x, z, objective.x, objective.z, radius].every(Number.isFinite) || radius <= 0 ||
-      Math.hypot(x - objective.x, z - objective.z) > radius) return null;
+  if (!missionTargetInRange(objective, player, visit)) return null;
   return objective;
 }
 
@@ -99,8 +93,8 @@ export function createMissionChoiceUI({ send }) {
   function choose(event, optionId, renderedKey) {
     event.stopPropagation();
     if (!current || current.key !== renderedKey || panel.hidden || pending) return;
-    const { missionId, stepId } = current;
-    if (!send({ missionId, stepId, optionId })) {
+    const { missionId, stepId, visitId } = current;
+    if (!send({ missionId, stepId, optionId, ...(visitId ? { visitId } : {}) })) {
       status.textContent = t("Not connected. Try again.");
       return;
     }
@@ -110,11 +104,12 @@ export function createMissionChoiceUI({ send }) {
     retryTimer = setTimeout(() => allowRetry("No confirmation yet. Try again."), 2200);
   }
 
-  function update(run, player, giver = null) {
-    const objective = visibleMissionChoice(run, player);
+  function update(run, player, giver = null, visit = null) {
+    const objective = visibleMissionChoice(run, player, visit);
     if (!objective) {
       current = null;
       dismissed = "";
+      if (pending) allowRetry();
       if (!panel.hidden && panel.contains(document.activeElement)) {
         document.getElementById("gameCanvas")?.focus({ preventScroll: true });
       }
@@ -123,8 +118,9 @@ export function createMissionChoiceUI({ send }) {
     }
     const { missionId, stepIndex } = run;
     const { stepId, label, options } = objective;
-    const key = JSON.stringify([missionId, stepIndex, stepId, label, options, giver?.name, giver?.portrait]);
-    current = { key, missionId, stepId };
+    const visitId = visit?.visitId ?? null;
+    const key = JSON.stringify([missionId, stepIndex, stepId, label, options, giver?.name, giver?.portrait, visitId]);
+    current = { key, missionId, stepId, visitId };
     panel.hidden = key === dismissed;
     if (key === rendered) return;
     dismissed = "";

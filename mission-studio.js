@@ -58,18 +58,19 @@ function inspect(view) {
   };
   const { run, step, phase, speaker, player, vehicle } = view ?? {};
   const words = { active: "Active", succeeded: "Completed", failed: "Failed", abandoned: "Abandoned",
-    foot: "On foot", vehicle: "In vehicle", choice: "Choice", reach_zone: "Reach zone", intro: "Intro" };
+    foot: "On foot", vehicle: "In vehicle", choice: "Choice", interaction: "Interaction", reach_zone: "Reach zone", intro: "Intro" };
   const describe = key => words[key] ? t(words[key]) : key;
-  const trigger = [describe(step?.type ?? run?.objective?.kind), step?.anchor, describe(step?.mode)]
+  const trigger = [run?.objective?.curbside ? t("Curbside handoff") : describe(step?.type ?? run?.objective?.kind), step?.anchor, describe(step?.mode)]
     .filter(Boolean).join(" · ");
   const fmt = Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   dl.replaceChildren(
     ...definition("Status", [describe(run?.status), run?.failureReason].filter(Boolean).join(" · ")),
     ...definition("Objective", run?.objective?.label ? storyText(run.objective.label) : null),
     ...definition("Trigger", trigger),
+    ...definition("Venue", (step?.venue ?? run?.objective?.venue)?.type),
     ...definition("Time remaining", Number.isFinite(run?.remainingSec) ? run.remainingSec + " s" : null),
     ...definition("Phase", phase),
-    ...definition("NPC", speaker ?? run?.objective?.passenger?.name ?? run?.objective?.npcId),
+    ...definition("NPC", speaker ?? run?.objective?.passenger?.name ?? run?.objective?.interaction?.speaker?.name ?? run?.objective?.interaction?.npcId ?? run?.objective?.npcId),
     ...definition("Vehicle", vehicle?.modelId),
     ...definition("Health", player?.hp === undefined ? null : fmt.format(player.hp)),
     ...definition("Cash", player?.money === undefined ? null : "$" + fmt.format(player.money)),
@@ -148,7 +149,15 @@ async function command(body, done) {
       byId("wanted").value = result.state.player.wanted;
     }
     settings();
-    feedback(t(done));
+    const objective = result.state?.run?.objective;
+    const checkpointHint = body.action === "jump" && objective?.curbside
+      ? "Checkpoint loaded. Park and stop for the handoff."
+      : body.action === "jump" && objective?.venue
+      ? "Checkpoint loaded. Enter the venue and interact with the objective."
+      : body.action === "jump" && ["interaction", "choice"].includes(objective?.kind)
+        ? "Checkpoint loaded. Approach and interact with the objective."
+        : done;
+    feedback(t(checkpointHint));
     frame.contentWindow?.focus();
   } catch (error) { feedback(message(error), true); }
   finally { busy = false; setControls(); }

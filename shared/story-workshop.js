@@ -3,28 +3,30 @@ import { MISSIONS, isRoadMissionCar, validateMissionSteps } from "./missions.js"
 import { DOCKSIDE_CAR_NAME, DOCKSIDE_MISSION, DOCKSIDE_OFFER } from "./dockside-playtest.js";
 import { WAKE_ENGLISH, WAKE_INTRO_CUES, WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION, WAKE_DEBT, WAKE_CAR_ID, WAKE_CAR_PAINT } from "./wake-up-broke.js";
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
+import { VENUE_ANCHOR_LABELS } from "./vice-key-locations.js";
 
 export const MISSION_CATEGORIES = Object.freeze({
   story: "Story", composite: "Composite", fetch: "Fetch / delivery", passenger: "Passenger",
   drive_car: "Drive a car", combat: "Combat", drive_boat: "Drive a boat", drive_plane: "Fly a plane",
 });
 export const WORKSHOP_ANCHORS = Object.freeze({
+  ...VENUE_ANCHOR_LABELS,
   MARINA: "Redban Marina • pickup", BAIT_SHOP: "Sundial Bait & Ice • delivery",
   REDBAN_MEET: "Redban Marina • meet Redban", MARINA_VAN: "Redban Marina • Redban's van",
   MARINA_LOAD: "Citrus Fish Packing • loading dock",
   TAXI_DEPOT: "Vice Key Taxi Depot",
   MARTA_TRAILER: "Trailer Row • Bellflower Bend", MARTA_HOTEL: "Laurel Bay Art Deco Hotel",
   JAKE_BLUE_STILT: "Jake Blue Stilt", PAY_N_SPRAY: "Pay ’n Spray", TRAVIS_TRAILER: "Travis's motorhome", TRAVIS_HANDOFF: "Travis's motorhome • handoff",
-  ROSA_DINER: "Seagrape Diner", RAY_SURF: "Sundial Surf Repair",
-  BEACH_CHECKPOINT_1: "Beach circuit 1", BEACH_CHECKPOINT_2: "Beach circuit 2",
-  BEACH_CHECKPOINT_3: "Beach circuit 3", BEACH_CHECKPOINT_4: "Beach circuit 4",
+  ROSA_DINER: "Seagrape Diner", RAY_SURF: "Laurel Surf Club",
+  BEACH_CHECKPOINT_1: "Legacy beach checkpoint 1", BEACH_CHECKPOINT_2: "Legacy beach checkpoint 2",
+  BEACH_CHECKPOINT_3: "Legacy beach checkpoint 3", BEACH_CHECKPOINT_4: "Pearl Inlet · swimmer pickup curb",
   BOB_MARINA: "Redban Marina • workshop", BOB_TEST_DRIVE: "Marina test drive",
   JAKE_DINER_BACK: "Road behind Seagrape Diner",
   JAKE_MARINA: "Redban Marina • Jake's pickup",
   LUANA_CHECKPOINT_1: "Getaway checkpoint 1", LUANA_CHECKPOINT_2: "Getaway checkpoint 2",
   LUANA_CHECKPOINT_3: "Getaway checkpoint 3", LUANA_CHECKPOINT_4: "Getaway checkpoint 4",
   LUANA_CHECKPOINT_5: "Getaway checkpoint 5", STEPHANIE_DINER: "Seagrape Diner • parole stop",
-  MARINA_CROSSING: "Marina crossing", OWNED_TRAILER: "Your Oyster Mill trailer",
+  MARINA_CROSSING: "Redban Marina · departure pier", OWNED_TRAILER: "Your Oyster Mill trailer",
 });
 const ID = /^[a-z][a-z0-9_]{0,47}$/;
 const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
@@ -73,13 +75,13 @@ export function validateWorkshop(input) {
     validateMissionSteps(mission);
     let passenger = null;
     for (const [index, step] of mission.steps.entries()) {
-      if (!shape(step, ["id", "type", "anchor", "mode", "vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger", "label", "modifiers", "options"])
+      if (!shape(step, ["id", "type", "anchor", "mode", "vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger", "label", "modifiers", "options", "interaction"])
           || typeof step.id !== "string" || !ID.test(step.id) || !text(step.label, 240)
           || !Object.hasOwn(WORKSHOP_ANCHORS, step.anchor)
           || (step.vehicleModel !== undefined && (!VEHICLE_IDS.includes(step.vehicleModel) || !isRoadMissionCar(step.vehicleModel)))
-          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage", "depotCab", "docksideStage"])
+          || (step.modifiers !== undefined && (!shape(step.modifiers, ["timeLimitSec", "latePayoutPercent", "startWantedStars", "requireWantedClear", "failIfWanted", "escort", "repairedEscortCar", "travisStage", "depotCab", "docksideStage", "curbsideHandoff", "driveThrough"])
             || step.modifiers.timeLimitSec > 7200))
-          || placeholders(step.label).split(",").some((token) => token && !legalTokens.includes(token))) {
+          || [step.label, step.interaction?.line ?? ""].some(line => placeholders(line).split(",").some((token) => token && !legalTokens.includes(token)))) {
         fail(mission.id + ": invalid step " + (index + 1) + ".");
       }
       if (step.type === "choice") {
@@ -133,6 +135,7 @@ export function materializeWorkshop(snapshot) {
       ...mission, trigger: { type: "sms" }, briefing: format(mission.briefing), preview: format(mission.preview),
       steps: mission.steps.map(step=>({
         ...step,label:format(step.label),
+        ...(step.interaction?.line ? {interaction:{...step.interaction,line:format(step.interaction.line)}} : {}),
         ...(step.options?{options:step.options.map(option=>({...option,label:format(option.label)}))}:{}),
       })),
     };
@@ -146,14 +149,14 @@ export function addCourierOvertime(catalog) {
   const cash = Math.ceil(Math.max(0, settlement.reward.debtCash - settlement.reward.cash) / 2);
   if (!cash) return catalog;
   return [...catalog,...GENERATED_OVERTIME_IDS.map((id,index)=>({
-    ...dockside,id, overtime: true, requires: ["parole_check"],
+    ...dockside,id, version:dockside.version+1, overtime: true, requires: ["parole_check"],
     title: "Redban's Courier Overtime " + (index+1),
     preview: "An optional paid run if you're short of Redban's settlement.",
-    briefing: "If you're short, take an extra parcel from the marina to Sundial Bait & Ice. Pays $" + cash + ".",
+    briefing: "Run another parcel to Sundial Bait & Ice for $" + cash + ".",
     reward: { cash },
     steps: [
-      { id: "pickup", type: "reach_zone", anchor: "MARINA", mode: "vehicle", vehicleKind: "roadCar", label: "Pick up Redban's extra parcel at the marina." },
-      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Deliver the extra parcel to Sundial Bait & Ice.", modifiers: { timeLimitSec: 50 } },
+      { id: "pickup", type: "reach_zone", anchor: "JAKE_MARINA", mode: "vehicle", vehicleKind: "roadCar", label: "Park at Redban's marina for the parcel.", interaction:{action:"receive",npcId:"redban",line:"Here you go. Sundial Bait & Ice."},modifiers:{curbsideHandoff:true} },
+      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Park at Sundial Bait & Ice for the handoff.", interaction:{action:"deliver",npcId:"archetype-dock_worker",line:"Got it. Thanks."},modifiers: {curbsideHandoff:true,timeLimitSec: 50} },
     ],
   }))];
 }

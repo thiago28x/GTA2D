@@ -82,5 +82,7 @@ export function createCollectingBag() {
     else if (k === "escape" && isOpen) setOpen(false);
   });
 
-  return { syncInventory, setItemQuantity, get open() { return isOpen; } };
+  return { syncInventory, setItemQuantity,
+    setButtonVisible(visible) { if (bagButton.hidden === visible) bagButton.hidden=!visible; },
+    get open() { return isOpen; } };
 }

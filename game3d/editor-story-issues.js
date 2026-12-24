@@ -1,4 +1,5 @@
-import { storyPoint, STORY_REGION } from "../shared/story-anchors.js";
+import { storyPoint, STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
+import { DOCKSIDE_MARINA_ID, soleDocksideMarina } from "../shared/dockside-playtest.js";
 
 // These stops have a runtime relationship with one authored ID. A nearby
 // building of the correct model with an arbitrary ID won't satisfy it.
@@ -18,9 +19,24 @@ const sites = {
   },
 };
 
-export function storyBuildingIssue(map, id, modelName = () => "") {
+export function storyBuildingIssue(map, id, modelName = () => "", places) {
+  if (map?.regionId !== STORY_REGION) return null;
+  const def = STORY_POINTS[id];
+  if (id?.startsWith("vicekey.venue_") && def?.siteBound) {
+    const buildingId = def.buildingId === DOCKSIDE_MARINA_ID ? soleDocksideMarina(map)?.id : def.buildingId;
+    const lot = map.objects?.find(o => o.id === buildingId && !o.deleted);
+    // Only a resolved door can satisfy an interior action. An outdoor pin
+    // with the same coordinates, or a nearby ordinary shop, is insufficient.
+    if (!lot || (places && !places[id]?.venue)) return {
+      id, buildingId, lot, kind: lot ? "venue-door" : "missing-building", blocking: true,
+      name: def.label, message: lot
+        ? def.label + " has no usable mission entrance. Check its building model and interior link."
+        : def.label + " needs its actual building and entrance. A saved pin cannot replace it.",
+    };
+    return null;
+  }
   const site = sites[id];
-  if (!site || map?.regionId !== STORY_REGION) return null;
+  if (!site) return null;
   const lot = map.objects?.find(o => o.id === site.buildingId && !o.deleted);
   const saved = storyPoint(map, id, null);
   const issue = { ...site, id, lot };
@@ -44,5 +60,6 @@ export function storyBuildingIssue(map, id, modelName = () => "") {
   return null;
 }
 
-export const storyBuildingIssues = (map, modelName) =>
-  Object.keys(sites).map(id => storyBuildingIssue(map, id, modelName)).filter(Boolean);
+export const storyBuildingIssues = (map, modelName, places) =>
+  [...Object.keys(sites), ...(places ? Object.keys(STORY_POINTS).filter(id => id.startsWith("vicekey.venue_")) : [])]
+    .map(id => storyBuildingIssue(map, id, modelName, places)).filter(Boolean);

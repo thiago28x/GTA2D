@@ -14,7 +14,7 @@ export const laurelRoom=serviceRoom({
     wall:cream, trim:brass, accent:teal, floor:stone, wood:walnut,
     textile:coral, floorTile:stone, floorCarpet:"#7d9d91",
   },
-  exterior:{presetKey:"colony_deco_street"},
+  exterior:{presetKey:"colony_deco_street",siteId:"laurel-inn"},
   // A discreet linen room; only the short return wall and split frontage.
   // Full-size 1.4m doorway, usable from the lobby's service aisle.
   partitions:[
