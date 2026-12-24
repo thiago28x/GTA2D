@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { BENCH_SETTLE_SECONDS } from "../shared/ambient-bench.js";
+import { createDockRoutineProp, updateDockRoutineProp } from "./ambient-dock-props.js";
 import { applyAmbientBenchSeat } from "./ambient-bench-pose.js";
 import { createNpcFishingRod, settleNpcFishingLine } from "./npc-fishing-prop.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
@@ -70,11 +71,8 @@ function item(built,id,addSceneryProp,role) {
       box(root,[0,.055,.04],[.13,.029,.035],"#333c38");
       right.add(root);return root;
     case "baitcheck":
-    case "netmend": {
-      const bound=new THREE.Mesh(new THREE.TorusGeometry(.074,.025,4,9),new THREE.MeshStandardMaterial({color:(id==="baitcheck"?"#bd8f56":"#afbc97"),roughness:.93}));
-      bound.position.set(0,0,.04);root.add(bound);
-      left.add(root);return root;
-    }
+    case "netmend":
+      return createDockRoutineProp(id,built);
     case "inspect":
     case "nightshift":
       box(root,[0,.025,.037],[.067,.07,.174],"#5b6155");
@@ -243,17 +241,26 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
       arm(r,-1.17-.89*up,.03,-.11);arm(l,-1.19-.88*up,-.18,.15);
       head.rotation.set((-.12+.1*sway)*amount,.32*other*amount,.03*amount);break;
     }
-    case "baitcheck":
+    case "baitcheck":{
+      const lid=pulse(t,6.7,.55,4.66), sniff=pulse(t,6.7,2.27,3.74), nope=pulse(t,6.7,3.42,5.02);
+      arm(l,-.71-.48*lid,-.1,-.10);arm(r,-.36-.76*lid,.21,.10+.28*nope);
+      head.rotation.set((.44*sniff-.40*nope)*amount,.35*nope*amount,.08*other*amount);
+      h.rotation.x=(.18*sniff-.13*nope)*amount;
+      updateDockRoutineProp(id,prop,built,lid*amount);
+      break;
+    }
     case "netmend":{
-      const pull=pulse(t,4.2,.5,3.65);
-      arm(l,-1.03-.19*pull,-.16,.12);
-      arm(r,-.96-.31*pull,.35+.30*sway,-.09);
-      h.rotation.x=.12*pull*amount; head.rotation.x=(.25+.12*pull)*amount;break;
+      const tug=pulse(t,5.6,1,4.20), finish=pulse(t,5.6,4.02,5.36);
+      arm(l,-.86-.15*finish,-.08,-.15);arm(r,-.96-.43*tug,.28,.17-.54*tug);
+      head.rotation.set((.27+.11*finish)*amount,.17*other*amount,.07*finish*amount);
+      h.rotation.z=-.06*tug*amount;
+      updateDockRoutineProp(id,prop,built,tug*amount);
+      break;
     }
     case "clipboard":{
       const note=pulse(t,4.2,.7,3.4);
-      arm(l,-1.16,-.22,.16);
-      arm(r,-.46-.88*note,.43*note,-.15);
+      arm(l,-1.15,-.13,-.28);
+      arm(r,-.54-.74*note,.16,.24+.25*note);
       head.rotation.set((.37-.17*other)*amount,.22*other*amount,.05*amount);break;
     }
     case "doze":{

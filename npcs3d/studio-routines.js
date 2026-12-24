@@ -2,7 +2,7 @@ import { ambientBenchPose, BENCH_SETTLE_SECONDS, HARBOR_BENCH_SEAT } from "../sh
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { applyAmbientLifePose, clearAmbientLifePose } from "../game3d/ambient-life-pose.js";
-import { applyInteriorBrowse, createBrowseSample } from "../game3d/ambient-interior-browse.js";
+import { applyInteriorBrowse, createBrowseSample, interiorBrowseProfile } from "../game3d/ambient-interior-browse.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
 import { currentLanguage, makeUiTranslator } from "../shared/ui-locale.js";
 
@@ -77,7 +77,7 @@ export function applyStudioRoutine(entry,clip,elapsed){
   if(entry.routinePreview?.id!==clip.id){
     clearStudioRoutine(entry);
     entry.routinePreview={id:clip.id,built:entry.npc,sample:clip.previewRoutine==="grocery"?
-      createBrowseSample(entry.npc,"grocery",0):null};
+      createBrowseSample(entry.npc,interiorBrowseProfile("grocery")):null};
     if(ambientBenchPose(clip.id)){
       const fixture=buildHarborAsset(HARBOR_ASSETS.bench,1),scale=.76;
       const bench=fixture.group??fixture;

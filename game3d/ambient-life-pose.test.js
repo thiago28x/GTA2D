@@ -105,3 +105,25 @@ test("occupied real bench resolves the right fixture and keeps articulated shoes
     }
   } finally {fixture.restore();}
 });
+
+test("bait stays upright and opens; the net's taut strand meets the real pulling hand",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    const built=buildNpc("dock_worker");
+    built.group.rotation.y=1.23;
+    const entry={built};
+    applyAmbientLifePose(entry,{pose:"life:baitcheck",animPhase:2.7});
+    const tin=entry.ambient.prop, upright=new THREE.Vector3(0,1,0).applyQuaternion(tin.getWorldQuaternion(new THREE.Quaternion()));
+    expect(tin.userData.hinge.rotation.x).toBeLessThan(-.65);
+    expect(upright.y).toBeGreaterThan(.98);
+    applyAmbientLifePose(entry,{pose:"life:baitcheck",animPhase:4.18});
+    expect(built.parts.headPivot.rotation.x).toBeLessThan(-.12);
+    applyAmbientLifePose(entry,{pose:"life:netmend",animPhase:2.5});
+    const net=entry.ambient.prop, strand=net.userData.pull;
+    expect(tin.parent).toBeNull();
+    expect(strand.visible).toBe(true);
+    const target=net.localToWorld(new THREE.Vector3().fromBufferAttribute(strand.geometry.attributes.position,1));
+    expect(target.distanceTo(built.parts.rightHandMount.localToWorld(new THREE.Vector3(0,-.013,.06)))).toBeLessThan(.002);
+    clearAmbientLifePose(entry);built.dispose();
+  } finally {fixture.restore();}
+});

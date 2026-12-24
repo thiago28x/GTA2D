@@ -30,7 +30,8 @@ missions, interiors, when driving, in a companion party or when pursued.
   wire tuple fields. At room boot a few generic walkers can be assigned to
   local foot loops around otherwise disconnected working waterfront/yard sites.
 - `game3d/ambient-life-pose.js`: reusable existing rig pivots; temporary cup,
-  clipboard, shopping bag, binoculars, towel and fishing rod props are visual
+  clipboard, shopping bag, binoculars, towel, bait tin, hand-tracked net
+  strand and fishing rod props are visual
   only and disposed with the activity. The same snapshot-fed renderer is used
   by solo and online play.
 - `shared/ambient-bench.js` and `game3d/ambient-bench-pose.js`: Rust benches
@@ -40,7 +41,9 @@ missions, interiors, when driving, in a companion party or when pursued.
   A moved, deleted, blocked or nonstandard-height bench remains decoration
   rather than forcing NPCs into a bad seat. Other actors keep their usual rig.
 - `game3d/ambient-interior-browse.js`: existing grocery/surf patrons inspect
-  small cosmetic samples and return to idle. Their authored locations,
+  small cosmetic samples and return to idle. One compares bakery stock,
+  another checks a carton label, and the surf shopper compares boards and
+  turns a box of wax. Their authored locations,
   collisions, dialogue and inventory are unchanged. The preview in
   `npcs3d/index.html` → Emote viewer → World routines uses these same meshes
   and clips. It cannot start live routines or affect any save.

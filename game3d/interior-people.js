@@ -7,7 +7,7 @@ import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from ".
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {AmbientInteriorService} from "./ambient-interior-service.js";
-import { applyInteriorBrowse, createBrowseSample } from "./ambient-interior-browse.js";
+import { applyInteriorBrowse, createBrowseSample, interiorBrowseProfile } from "./ambient-interior-browse.js";
 
 function handProp(built, routine, serving) {
   if(serving){
@@ -37,12 +37,12 @@ export class InteriorPeople {
     this.cast = cast;
     this.parent=parent;
     this.type=type;
-    this.actors = cast.map((actor,i) => this.makeActor(actor,i));
+    this.actors = cast.map(actor => this.makeActor(actor));
     this.dateScene=new DateSceneVisual(parent);
     this.ambientService=new AmbientInteriorService(parent,type,cast);
   }
 
-  makeActor(actor,index=0){
+  makeActor(actor){
       const built = buildNpc(actor.presetId,{articulated:true, scale:actor.vendor ? .86 : undefined});
       built.group.name = actor.id;
       built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
@@ -51,7 +51,8 @@ export class InteriorPeople {
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
       const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
       if (tag) built.group.add(tag);
-      return {actor,built,tag,browseSample:actor.routine==="browse"?createBrowseSample(built,this.type,index):null,prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      const browseProfile=actor.routine==="browse"?interiorBrowseProfile(this.type,actor):null;
+      return {actor,built,tag,browseProfile,browseSample:createBrowseSample(built,browseProfile),prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -217,7 +218,7 @@ export class InteriorPeople {
         p.leftElbow.rotation.x = -.93;
         p.bodyPivot.rotation.y = .25*Math.sin(time*1.6);
       } else if (routine === "browse") {
-        applyInteriorBrowse(p,entry.browseSample,time,i,responding||raining);
+        applyInteriorBrowse(p,entry.browseSample,time,i,responding||raining,entry.browseProfile);
       }
       if (responding) p.leftArmPivot.rotation.x = -.7-.19*Math.sin(time*5);
       if (rainWeight > 0) {
