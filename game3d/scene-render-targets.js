@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+const LINEAR = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
 
 function createColorTarget(width, height) {
   const depthTexture = new THREE.DepthTexture(width, height);
@@ -19,9 +20,10 @@ export class SceneRenderTargets {
   constructor() {
     this.screenWidth = this.screenHeight = 0;
     this.colorTarget = this.normalTarget = this.postTarget = null;
+    this.bloomA = this.bloomB = null;
   }
 
-  resize(width, height, pixelScale, normalOutlines) {
+  resize(width, height, pixelScale, normalOutlines, useBloom = false) {
     const screenChanged = width !== this.screenWidth || height !== this.screenHeight;
     this.screenWidth = width;
     this.screenHeight = height;
@@ -52,6 +54,20 @@ export class SceneRenderTargets {
       this.postTarget = null;
       passesChanged = true;
     }
-    return { screenChanged, passesChanged, lowWidth, lowHeight };
+    const bloomWidth = Math.max(1, Math.floor(lowWidth / 2));
+    const bloomHeight = Math.max(1, Math.floor(lowHeight / 2));
+    if (useBloom && !matches(this.bloomA, bloomWidth, bloomHeight)) {
+      this.bloomA?.dispose();
+      this.bloomB?.dispose();
+      this.bloomA = new THREE.WebGLRenderTarget(bloomWidth, bloomHeight, { ...LINEAR, depthBuffer: false });
+      this.bloomB = new THREE.WebGLRenderTarget(bloomWidth, bloomHeight, { ...LINEAR, depthBuffer: false });
+      passesChanged = true;
+    } else if (!useBloom && (this.bloomA || this.bloomB)) {
+      this.bloomA?.dispose();
+      this.bloomB?.dispose();
+      this.bloomA = this.bloomB = null;
+      passesChanged = true;
+    }
+    return { screenChanged, passesChanged, lowWidth, lowHeight, bloomWidth, bloomHeight };
   }
 }

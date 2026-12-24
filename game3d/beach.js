@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bindVisualPolishUniforms } from "./visual-polish.js";
 import { isTurfSurface, createTurfMask, paintSoftSegment } from "./turf-surface.js";
 
 // Paint a multi-surface mask on the existing plateau (R=sand, G=concrete, B=asphalt).
@@ -27,6 +28,7 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
   const material = grass.clone();
   material.customProgramCacheKey = () => "terrain-surface-v3:"+uvMeters+":"+showTide+":"+showTurf;
   material.onBeforeCompile = shader => {
+    bindVisualPolishUniforms(shader);
     shader.uniforms.beachMask = { value: mask };
     shader.uniforms.beachTide = { value: tideTexture };
     shader.uniforms.beachBounds = { value: bounds };
@@ -38,6 +40,19 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
       uniform sampler2D beachMask, beachSand, beachTide, surfaceConcrete, surfaceAsphalt;
       uniform vec4 beachBounds;
       ${showTurf ? "uniform sampler2D surfaceTurf;" : ""}
+      float _vpHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float _vpNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(_vpHash(i), _vpHash(i + vec2(1.0, 0.0)), u.x),
+          mix(_vpHash(i + vec2(0.0, 1.0)), _vpHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
     ` + shader.fragmentShader.replace("#include <map_fragment>", `
       vec2 ground = vMapUv * ${uvMeters.toFixed(3)};
       vec2 maskUv = (ground - beachBounds.xy) / beachBounds.zw;
@@ -70,6 +85,18 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
       vec4 surfaceCol = mix(baseGrass, ${uvMeters===4?"diffuseColor * wetSand":"wetSand"}, sandBlend);
       surfaceCol = mix(surfaceCol, concreteCol, concreteAmount);
       surfaceCol = mix(surfaceCol, asphaltCol, asphaltAmount);
+      if (uVpEnabled > 0.5) {
+        float grassWeight = (1.0 - sandBlend) * (1.0 - urbanAmount);
+        float macroA = _vpNoise(ground * 0.048);
+        float macroB = _vpNoise(ground * 0.135 + vec2(17.3, 9.1));
+        float macro = macroA * 0.65 + macroB * 0.35;
+        // Calm uniform neon-lime lawns into richer warm-olive / cool-emerald patches.
+        vec3 grassVar = mix(vec3(0.84, 0.92, 0.94), vec3(1.04, 0.97, 0.85), macro);
+        surfaceCol.rgb *= mix(vec3(1.0), grassVar, grassWeight * 0.82);
+        // Subtle tonal wear across concrete driveways and asphalt.
+        float wear = mix(0.94, 1.05, _vpNoise(ground * 0.11 + vec2(3.7, 21.4)));
+        surfaceCol.rgb *= mix(1.0, wear, urbanAmount * 0.85);
+      }
       diffuseColor = surfaceCol;
     `);
     if(uvMeters!==4) shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>", `

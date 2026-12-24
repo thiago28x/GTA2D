@@ -23,7 +23,7 @@ export class ContactShadows {
     const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.texture = makeBlob();
     const material = new THREE.MeshBasicMaterial({
-      map: this.texture, color: 0x12151d, transparent: true, depthWrite: false,
+      map: this.texture, color: 0x161226, transparent: true, opacity: 1, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     this.mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
@@ -36,6 +36,10 @@ export class ContactShadows {
     this.pose = new THREE.Object3D();
     this.pose.rotation.order = "YXZ";
     scene.add(this.mesh);
+  }
+
+  setStrength(opacity = 1) {
+    this.mesh.material.opacity = THREE.MathUtils.clamp(opacity, 0, 1);
   }
 
   hide() {
