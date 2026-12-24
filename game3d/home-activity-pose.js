@@ -133,7 +133,9 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
   };
   const ease=smooth(t,0,.55);
   const beat=Math.sin(t*4.6)*ease;
-  hand(entry,Object.hasOwn(HOME_ACTIONS,id)?HOME_ACTIONS[id].hand:null,(id!=="fridge" || t>1.27) && (id!=="watch" || t<3.29));
+  const remoteNeeded=id!=="watch" || !actor.homeRoutine.screenAlreadyOn;
+  hand(entry,Object.hasOwn(HOME_ACTIONS,id) && remoteNeeded?HOME_ACTIONS[id].hand:null,
+    (id!=="fridge" || t>1.27) && (id!=="watch" || t<3.29));
   if(id==="fridge"){
     const pull=envelope(t,0,.58,1.19,1.56);
     const sip=envelope(t,1.76,2.3,3.16,3.77);
@@ -174,7 +176,7 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     animateDateGrip(built,"meal",pulse(Math.max(0,t-.4),.39)**2,{clearance:.049});
   } else if(id==="watch"){
     p.headPivot.rotation.x=-.055+.08*Math.sin(t*1.6);
-    if(t<3.29){
+    if(remoteNeeded && t<3.29){
       const a=envelope(t,.36,.71,1.44,2.8);
       reach(-.44-.69*a,.09,-.91+.41*a);
       p.rightHandMount.rotation.x=1.38;

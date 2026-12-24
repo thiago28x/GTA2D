@@ -166,6 +166,7 @@ export class InteriorWorld {
     scene.add(this.group);
     this.type = null;
     this.localFridge = null;
+    this.localTv = new Map();
     this.localSeat = new HomeSeatVisual();
     this.people = null;
     this.vehicles = [];
@@ -212,6 +213,7 @@ export class InteriorWorld {
   hide() {
     this.people?.stopServing();
     this.localFridge=null;
+    this.localTv.clear();
     this.localSeat.clear();
     this.group.visible = false;
     this.type = null;
@@ -220,6 +222,7 @@ export class InteriorWorld {
 
   _clear() {
     this.localSeat.clear();
+    this.localTv.clear();
     this.partition = null;
     this.cashRain?.dispose();
     this.cashRain = null;
@@ -721,7 +724,7 @@ export class InteriorWorld {
   tick(dt, player, azimuth = 0) {
     if (!this.group.visible) return;
     this.homeRoom?.updateCutaway?.(azimuth);
-    this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge);
+    this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;
       this.partition.visible = !inside;

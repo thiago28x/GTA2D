@@ -26,6 +26,7 @@ export const COMPANION_UI_COPY={
   home_ask_look:["Show off the place","Mostrar a casa","Enseñarle la casa","Mostrale la casa"],
   home_ask_tidy:["Tidy up a bit","Dar uma arrumada","Ordenar un poco","Riordinate un po’"],
   home_request_wait:["Give her a little time.","Dê um tempinho pra ela.","Dale un poco de tiempo.","Dalle un po’ di tempo."],
+  home_request_tv_off:["The TV’s off. Switch it on first.","A TV tá desligada. Liga ela primeiro.","La tele está apagada. Enciéndela primero.","La TV è spenta. Accendila prima."],
   home_request_already:["She's already on it.","Ela já tá fazendo isso.","Ya se puso a ello.","Lo sta già facendo."],
   home_request_make_room:["Make a little room at the furniture.","Abra um espacinho perto do móvel.","Deja un poco de espacio junto al mueble.","Fai un po’ di spazio vicino al mobile."],
   home_request_unavailable:["Not an option here.","Aqui não tem como.","Aquí no se puede.","Qui non si può."],

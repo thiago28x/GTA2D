@@ -1,5 +1,5 @@
 import { interiorRoom, isHomeInterior } from "./interiors.js";
-import { homePropSpec,mountHomeFixture,homeKitchenContacts } from "./home-prop-catalog.js";
+import { homePropSpec,mountHomeFixture,homeKitchenContacts,isHomeTelevision } from "./home-prop-catalog.js";
 import { insideWalkable, dateRoute } from "./date-venues.js";
 
 export const HOME_VISIT_TRUST = 12;
@@ -38,7 +38,6 @@ const propActions = Object.freeze({
   plant:["water"], snakePlant:["water"], parlorPalm:["water"],
   workbench:["tinkering"], tackleRack:["browse"],
 });
-const tvTypes = new Set(["mediaConsole","trailerTV"]);
 const cache = new Map();
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const toWorld = (p,x,z) => {
@@ -139,7 +138,7 @@ function clearSight(room,from,to) {
 }
 function nearTv(type,seat,p,all) {
   const room=interiorRoom(type);
-  return all.filter(o=>tvTypes.has(o.type) && distance(seat,o)<=5.5)
+  return all.filter(o=>isHomeTelevision(o.type) && distance(seat,o)<=5.5)
     .filter(o=>{
       // Face the screen only if the seat actually looks that way and
       // there's no partition separating the sofa from the glass.

@@ -3,6 +3,7 @@ import { withHairLook, withOutfitLook } from "./player-look.js";
 import { isValidMesh, normalizePlayerMesh } from "../data/player-meshes.js";
 import {HOME_FRIDGE_ACTION} from "./home-storage.js";
 import {HOME_SEAT_ACTION} from "./home-seats.js";
+import {HOME_TV_ACTION,setHomeTelevision} from "./home-tv.js";
 import {interactHomeSeat} from "./home-seat-service.js";
 import {interactHomeFridge} from "./home-storage-service.js";
 import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardrobe.js";
@@ -96,6 +97,7 @@ export async function interactInside(store, player, message) {
   const {actorId, action, txId} = message;
   if(action===HOME_FRIDGE_ACTION)return interactHomeFridge(store,player,visit,message);
   if(action===HOME_SEAT_ACTION)return interactHomeSeat(player,visit,message);
+  if(action===HOME_TV_ACTION)return setHomeTelevision(player,visit,message);
   if (action === WARDROBE_ACTION) {
     if (!wardrobeAt(visit.type, visit.position)) return fail("TOO_FAR");
     const now = Date.now();

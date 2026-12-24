@@ -105,12 +105,15 @@ function guestSeatFree(visit,site){
   return free(visit,site.seat,.82) &&
     (!visit.hostSeat || visit.hostSeat.fixtureId!==site.fixtureId && gap(visit.hostSeat,site.seat)>=HOME_PAIRED_SEAT_GAP);
 }
+const tvOff=(visit,site)=>site?.action.id==="watch" && visit.homeTvSettings?.get(site.triggers)===false;
 function pickRoutine(guest,visit,actor,request=null) {
   const moment=homeMoment(guest.getWorldTime?.(guest.lastTick));
   // Draw a few plausible destinations, not a route to every fixture.
   const list=guest.options.map(site=>({
-    site,weight:request ? Math.max(.45,homeSiteWeight(guest.state,site,guest.persona,actor,moment)) : homeSiteWeight(guest.state,site,guest.persona,actor,moment),
-  })).filter(row=>row.weight>0 && visit.homeStorageFixture!==row.site.fixtureId &&
+    site,weight:(request ? Math.max(.45,homeSiteWeight(guest.state,site,guest.persona,actor,moment)) :
+      homeSiteWeight(guest.state,site,guest.persona,actor,moment)) *
+      (site.action.id==="watch" && visit.homeTvSettings?.get(site.triggers)===true?1.63:1),
+  })).filter(row=>row.weight>0 && visit.homeStorageFixture!==row.site.fixtureId && !tvOff(visit,row.site) &&
     (!request || request.acts.includes(row.site.action.id)));
   for(let tries=0;tries<6 && list.length;tries++){
     const index=weight(guest.random,list);
@@ -151,7 +154,8 @@ function useFixture(guest,visit,actor,now) {
   const handsBusy=site.seat || ["cook","prep","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
   const bagPoint=handsBusy?homeBagPoint(visit,focus):null;
   const homeRoutine={id:site.action.id,fixtureId:site.triggers,seatFixtureId:site.seat?site.fixtureId:null,ms:site.action.ms,
-    ...(site.workPoint?{workPoint:site.workPoint}:{}),...(bagPoint?{bagPoint}:{})};
+    ...(site.workPoint?{workPoint:site.workPoint}:{}),...(bagPoint?{bagPoint}:{}),
+    ...(site.action.id==="watch" && visit.homeTvSettings?.get(site.triggers)===true?{screenAlreadyOn:true}:{})};
   return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?site.action.cue:null};
 }
 
@@ -204,12 +208,33 @@ function walkToFixture(guest,visit,actor,found,now) {
   if(!found.walk.track.length)return useFixture(guest,visit,actor,now);
   return standing(actor,actor);
 }
+function screenWentDark(guest,visit,actor,now){
+  if(guest.phase==="walking"){
+    clearSite(guest,visit);guest.phase="idle";guest.walk=null;guest.linked=false;guest.state.nextAt=now+3800;
+    return standing(actor,actor);
+  }
+  // Don't get up and sit down again in order to switch activities.
+  const preferred=guest.persona==="quiet" || guest.persona==="daydreamer"?"read":"relax";
+  const next=[preferred,"relax"].map(id=>guest.options.find(s=>s.fixtureId===guest.site.fixtureId && s.action.id===id)).find(Boolean);
+  if(!next)return stopUsing(guest,visit,actor,now,false);
+  guest.site=next;
+  guest.until=now+Math.min(next.action.ms,9200);
+  const cue=now-guest.state.spokenAt>=16_000?"home_tv_off":null;
+  if(cue)guest.state.spokenAt=now;
+  const bagPoint=actor.homeRoutine?.bagPoint;
+  return {...actorPatch(actor,{homeRoutine:{id:next.action.id,fixtureId:next.triggers,seatFixtureId:next.fixtureId,
+    ms:guest.until-now,...(bagPoint?{bagPoint}:{})}}),cue};
+}
 export function homeGuestRequest(guest,visit,actor,key,now){
   if(!Object.hasOwn(HOME_REQUESTS,key) || !guest || !actor || guest.leaving ||
      guest.visitId!==visit?.visitId || !homeGuestAccess(visit,guest.doorId,guest.propertyId))
     return {problem:"home_request_unavailable"};
   if(visit.busy || guest.phase==="yielding" || guest.queued || now-guest.lastRequestAt<REQUEST_COOLDOWN_MS)
     return {problem:"home_request_wait"};
+  if(key==="watch"){
+    const screens=guest.options.filter(s=>s.action.id==="watch");
+    if(screens.length && screens.every(s=>tvOff(visit,s)))return {problem:"home_request_tv_off"};
+  }
   const request=HOME_REQUESTS[key];
   const current=guest.site?.action.id;
   if(current && request.acts.includes(current) && ["walking","using"].includes(guest.phase))
@@ -375,11 +400,13 @@ export function stepHomeGuest(guest,visit,actor,now) {
     if(guest.queued){
       const next=guest.queued;
       guest.queued=null;
-      if(free(visit,next.point) && (!next.site.seat || guestSeatFree(visit,next.site)))
+      if(!tvOff(visit,next.site) && free(visit,next.point) && (!next.site.seat || guestSeatFree(visit,next.site)))
         return walkToFixture(guest,visit,actor,next,now);
       return {...standing(actor,actor),cue:"home_request_cancel"};
     }
   }
+  if(tvOff(visit,guest.site) && (guest.phase==="using" || guest.phase==="walking"))
+    return screenWentDark(guest,visit,actor,now);
   if(guest.phase==="using")return now>=guest.until?stopUsing(guest,visit,actor,now):null;
   if(guest.phase==="walking" || guest.phase==="departing"){
     const next=sampleDateWalk(guest.walk,now-guest.walkAt);

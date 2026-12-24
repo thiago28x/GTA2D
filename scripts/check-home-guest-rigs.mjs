@@ -128,6 +128,15 @@ for(let i=0;i<20;i++)motions.tick(.05,{id:"dishes",fixtureId:"cook",age:2});
 assert.ok(faucet.node.visible && !snackBowl.node.visible);
 for(let i=0;i<20;i++)motions.tick(.05,{id:"dishes",fixtureId:"cook",age:5.7});
 assert.equal(faucet.node.visible,false);
+const manualTv=new Map([["watch",true]]);
+for(let i=0;i<20;i++)motions.tick(.05,null,null,manualTv);
+assert.equal(watch.node.visible,true);
+manualTv.set("watch",false);
+for(let i=0;i<20;i++)motions.tick(.05,{id:"watch",fixtureId:"watch"},null,manualTv);
+assert.equal(watch.node.visible,false);
+manualTv.clear();
+for(let i=0;i<20;i++)motions.tick(.05,{id:"watch",fixtureId:"watch"},null,manualTv);
+assert.equal(watch.node.visible,true);
 motions.dispose();
 console.log(`${frames} real home-action rig frames, max hand penetration ${maxDepth.toFixed(3)}m, max fridge sip error ${maxSip.toFixed(3)}m; motion transitions pass.`);
 
