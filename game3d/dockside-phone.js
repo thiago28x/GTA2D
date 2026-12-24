@@ -271,6 +271,11 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     if (!canUse() || dialogueOpen() || stage !== "closed") return;
     goHome(state?.ready ? tab : hasWaifus() ? (tab==="homes"||tab==="waifus"?tab:"inbox") : "homes", [pill, mobilePhone].includes(document.activeElement));
   }
+  function openProperty(id) {
+    if (!propertyService || !canUse() || dialogueOpen()) return false;
+    goHome("homes", true);
+    return realEstate?.showAddress(id) ?? false;
+  }
   function openWaifus(npc=null) {
     if ((!hasWaifus() && (!waifuApp || waifuApp.status?.enabled===false)) || !canUse() || dialogueOpen()) return false;
     waifuTarget=typeof npc==="string" && npc.length<=240 ? npc : null;waifuAlert.hidden=true;
@@ -615,7 +620,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   }, true);
   window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
-    show, close, closeForDialogue, confirmMenu, openWaifus,
+    show, close, closeForDialogue, confirmMenu, openWaifus, openProperty,
     get waifusEnabled() { return Boolean(waifuApp?.status?.enabled); },
     setCompanionContacts(contacts) {
       companionContacts=contacts;

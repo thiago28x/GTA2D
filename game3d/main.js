@@ -50,6 +50,9 @@ import { mountVersionBanner } from "./version-banner.js";
 import { MissionHUD } from "./mission-ui.js";
 import { soloPropertyClient } from "../shared/session-housing.js";
 import { propertyClient } from "./property-market.js";
+import { validPropertyMarketStatus } from "./property-market-state.js";
+import { propertySaleSignSites, availablePropertySignIds } from "../shared/property-sale-signs.js";
+import { createPropertySaleSignWorld, propertySalePrompt } from "./property-sale-sign-world.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createCharacterInteraction } from "./character-interaction.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
@@ -403,6 +406,7 @@ let accessibleGarages = authoredGarages.filter(g => !g.propertyId);
 const regionProperties = listProperties(regionMap, activeRegionId);
 const propertyDoors = new Map(regionProperties.map(p => [p.id, p.doorId]));
 let ownedPropertyIds = new Set(), doorMarkers = null, ownedBayMarkers = null, garageDoors = null;
+let saleSignWorld=null, refreshSignMarket=null;
 const propertyPlacements = new Map(regionProperties.map(p => [p.id, p.placementId]));
 const mapObjectById = new Map((regionMap?.objects || []).filter(o => o && !o.deleted && o.id).map(o => [o.id, o]));
 function syncOwnedGarageBayMarkers() {
@@ -420,6 +424,7 @@ function syncOwnedGarageBayMarkers() {
 }
 function applyOwnedProperties(ids) {
   ownedPropertyIds=new Set(ids);
+  saleSignWorld?.setOwned(ownedPropertyIds);
   accessibleGarages=authoredGarages.filter(g=>!g.propertyId || ownedPropertyIds.has(g.propertyId));
   doorMarkers?.setOwnedDoors(new Set([...ownedPropertyIds].map(id=>propertyDoors.get(id)).filter(Boolean)));
   garageDoors?.setOwnedPlacements([...ownedPropertyIds].map(id=>propertyPlacements.get(id)).filter(Boolean));
@@ -428,6 +433,7 @@ function applyOwnedProperties(ids) {
 let housingAccessRequest = 0;
 async function refreshHomeGarageAccess() {
   const request = ++housingAccessRequest;
+  void refreshSignMarket?.();
   if(urlParams.get("offline")==="1") {
     const owned=new Set(net.soloRoom?.store.sessionHousing.deeds("solo").map(d=>d.propertyId) || []);
     applyOwnedProperties(owned);
@@ -899,6 +905,13 @@ const staticLayout = buildIslandStaticLayout({ map: regionMap });
 const buildingAnchors = staticLayout.buildingAnchors || [];
 const interiorDoors = deriveDoors(buildingAnchors);
 doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
+const saleSignSites=propertySaleSignSites(regionMap,world.colliders,regionProperties);
+if(saleSignSites.length){
+  saleSignWorld=createPropertySaleSignWorld(world.group,saleSignSites,
+    (x,z)=>Math.max(surfaceHeight(x,z,regionMap),padHeight(regionMap,x,z)),
+    ()=>GAME_LANGUAGE);
+  window.addEventListener("pagehide",event=>{if(!event.persisted)saleSignWorld.dispose();});
+}
 applyOwnedProperties(ownedPropertyIds);
 const worldPickups = derivePickups(buildingAnchors);
 const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
@@ -1103,6 +1116,17 @@ function nearbyCollectingPickup() {
   if (!fruit || !beach) return fruit ?? beach;
   return Math.hypot(player.x - fruit.x, player.z - fruit.z) <= Math.hypot(player.x - beach.x, player.z - beach.z) ? fruit : beach;
 
+}
+
+function nearbyPropertySaleSign() {
+  if(!saleSignWorld || !net.isOnline || interiorState || isCrossingDoor() ||
+    player.isInVehicle || player.isEnteringVehicle || player.isSwimming || docksidePhone.isOpen ||
+    islandMap.open || renderer.mode==="overview")return null;
+  return saleSignWorld.nearest(player);
+}
+function tryPropertySaleSign() {
+  const sale=nearbyPropertySaleSign();
+  return !!sale && docksidePhone.openProperty(sale.id);
 }
 
 function tryCollectingPickup() {
@@ -1373,6 +1397,30 @@ function homeWaypoint(p) {
   setMapWaypoint({ x: p.x, z: p.z, name: p.name, propertyId: p.id, garageId: p.garageId, isCarTarget: true });
   docksidePhone.close();
 }
+const propertyService = urlParams.get("offline") === "1"
+  ? soloPropertyClient({map:regionMap,regionId:activeRegionId,getRoom:()=>net.soloRoom,onPurchase:homePurchased,onWaypoint:homeWaypoint})
+  : propertyClient({apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),regionId:activeRegionId,onPurchase:homePurchased,onWaypoint:homeWaypoint});
+if(saleSignWorld){
+  const load=propertyService.load;
+  let started=0,accepted=0;
+  let postedScope=propertyService.sessionScope?.();
+  // Phone refreshes and world reconnects use the same authenticated market.
+  // Read-only; signs do not grant access or create a quote.
+  propertyService.load=async (owner=propertyService.sessionScope?.(),signal)=>{
+    if(postedScope!==owner){postedScope=owner;saleSignWorld.setAvailable([]);}
+    const request=++started;
+    const status=await load(owner,signal);
+    if(request>accepted && postedScope===owner && validPropertyMarketStatus(status)){
+      accepted=request;
+      saleSignWorld.setAvailable(availablePropertySignIds(status,activeRegionId));
+    }
+    return status;
+  };
+  refreshSignMarket=async ()=>{
+    try{await propertyService.load();}
+    catch{/* Keep the last known stock on a brief connection failure. */}
+  };
+}
 const docksidePhone = createDocksidePhone({
   waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
@@ -1385,9 +1433,7 @@ const docksidePhone = createDocksidePhone({
       try {return renderNpcPortrait(built);} finally {built.dispose();}
     },
   } : null,
-  propertyService: urlParams.get("offline") === "1"
-    ? soloPropertyClient({map:regionMap,regionId:activeRegionId,getRoom:()=>net.soloRoom,onPurchase:homePurchased,onWaypoint:homeWaypoint})
-    : propertyClient({apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),regionId:activeRegionId,onPurchase:homePurchased,onWaypoint:homeWaypoint}),
+  propertyService,
   onNewMessage: () => {
     // Silent while an NPC dialogue is open; the offer pops after it closes.
     if (sfxVolume <= 0 || npcUi.dialogueOpen) return;
@@ -4626,7 +4672,7 @@ if (isTouchDevice) {
     if (!npcUi.dialogueOpen && worldSpeech.companionTalking && atInteriorExit() && toggleInteriorInteraction(true))return;
     if (worldSpeech.advance() || isStreetTalkPending() || (!atInteriorExit() && companionUi.contextual()) ||
       toggleInteriorInteraction(true))return;
-    if (tryCollectingPickup()) return;
+    if (tryPropertySaleSign() || tryCollectingPickup()) return;
     if (!player.isInVehicle && openNearestShop()) return;
     if(!player.isInVehicle && !nearestNamedNpc(2.7) && characterMenu.openNearby())return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
@@ -4866,7 +4912,7 @@ window.addEventListener("keydown", (e) => {
     const door = nearestDoor();
     if (spot && (!door || spot.dist <= door.dist) && openAuthoredVehicleSpot()) return;
     if((atInteriorExit() || !companionUi.contextual()) && !toggleInteriorInteraction() &&
-      !player.isInVehicle && !tryCollectingPickup() && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
+      !player.isInVehicle && !tryPropertySaleSign() && !tryCollectingPickup() && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
       talkToNearestNpc();
     updateWeaponHud();
     return;
@@ -5414,6 +5460,7 @@ function tick(now) {
     if (!nearby) npcUi.hideDialogue();
   }
   companionUi.update();
+  saleSignWorld?.update(player,!interiorState && !islandMap.open && renderer.mode!=="overview");
   if (interactPrompt) {
     const prompt = interiorPrompt();
     const near = prompt ? null : nearestDoor();
@@ -5421,6 +5468,7 @@ function tick(now) {
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
+    const saleNear = nearbyPropertySaleSign();
     const fruitNear = nearbyCollectingPickup();
     const shopNear = !near && !authoredSpot ? nearestShop() : null;
     if (standMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) standMenu.close();
@@ -5462,6 +5510,10 @@ function tick(now) {
     } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
+    } else if (saleNear) {
+      const label=propertySalePrompt(saleNear,GAME_LANGUAGE);
+      text=isTouchDevice?label:"[E] "+label;
+      mobileLabel=label;
     } else if (fruitNear) {
       const label = collectingPickupLabel(fruitNear.itemId);
       text = isTouchDevice ? label : "[E] " + label;

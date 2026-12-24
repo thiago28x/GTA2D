@@ -7,6 +7,7 @@ import { matchingPropertyQuote, indexPropertyMarket, PropertyPurchaseIntents, va
 const COPY = {
   addresses:["Addresses","Endereços","Direcciones","Indirizzi"],
   models:["Model catalog","Modelos","Modelos","Modelli"],
+  backAddresses:["Back to addresses","Voltar aos endereços","Volver a las direcciones","Torna agli indirizzi"],
   deeds:["My homes","Meus imóveis","Mis viviendas","Le mie case"],
   available:["For sale","À venda","En venta","In vendita"],
   owned:["Owned","Seu imóvel","En propiedad","Di proprietà"],
@@ -93,7 +94,7 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
   panel.append(feedback,contents);
   let tab="addresses",data=null,dataIndex=null,dataSignature="",mounted=false,loading=false;
   let unavailable=false,feedbackKey="",reviewing=null,write=null;
-  let focusOnRender=null,scopeModel="",reviewReturn=null;
+  let focusOnRender=null,scopeModel="",scopeAddress="",reviewReturn=null;
   const reads=createLatestAccountRead(),intents=new PropertyPurchaseIntents(),choices={};
   const localScope=Object.freeze({});
   let marketScope=client.sessionScope?.()??localScope;
@@ -103,7 +104,7 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
     if(next!==marketScope){
       marketScope=next;reads.clear();intents.clear();write=null;
       data=null;dataIndex=null;dataSignature="";reviewing=null;loading=false;
-      unavailable=false;feedbackKey="";reviewReturn=null;focusOnRender=null;scopeModel="";tab="addresses";
+      unavailable=false;feedbackKey="";reviewReturn=null;focusOnRender=null;scopeModel="";scopeAddress="";tab="addresses";
       if(mounted){onView(tab);render();}
     }
     return marketScope;
@@ -118,7 +119,7 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
   function choose(next) {
     syncScope();
     if (writing()) return;
-    tab = next; scopeModel = ""; reviewing = null; reviewReturn=null; feedbackKey = "";
+    tab = next; scopeModel = ""; scopeAddress = ""; reviewing = null; reviewReturn=null; feedbackKey = "";
     if(mounted)onView(tab); render();
   }
   for(const id of ["addresses","deeds","models"]) {
@@ -155,7 +156,7 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
         unavailable=false;
         const recovered=intents.recover(next.deeds);
         if(recovered.length){
-          reviewing=null;reviewReturn=null;tab="deeds";scopeModel="";feedbackKey="verified";onView(tab);rebuild=true;
+          reviewing=null;reviewReturn=null;tab="deeds";scopeModel="";scopeAddress="";feedbackKey="verified";onView(tab);rebuild=true;
           for(const deed of recovered)notifyPurchase({money:next.money,heat:next.heat,deed},owner);
         }
         if(reviewing&&!matchingPropertyQuote(reviewing,next)){
@@ -192,7 +193,7 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
       const res=await client.buy(p,intent.key,owner);
       if(!currentScope(owner)||write!==operation)return;
       if(res?.ok!==true||res.deed?.propertyId!==p.id)throw Error("FAILED");
-      confirmed=true;intents.clearEntry(intent);feedbackKey="recorded";tab="deeds";scopeModel="";
+      confirmed=true;intents.clearEntry(intent);feedbackKey="recorded";tab="deeds";scopeModel="";scopeAddress="";
       // The old wallet and capacity are now known stale. Reload exact deeds.
       data=null;dataIndex=null;dataSignature="";unavailable=false;
       notifyPurchase(res,owner);
@@ -300,8 +301,9 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
       review.append(el("small","",t("review")),heading,quote,no,yes);contents.append(review);
     }else{
       contents.append(summary());
+      if(scopeAddress)contents.prepend(control("vice-property-route",t("backAddresses"),()=>choose("addresses"),"back:addresses",marketScope));
       const rows=tab==="deeds"?data.deeds.map(d=>card({...d,...dataIndex.byId.get(d.propertyId)},d)):
-        dataIndex.byAddress.filter(p=>!scopeModel||p.modelId===scopeModel).map(p=>card(p));
+        dataIndex.byAddress.filter(p=>(!scopeModel||p.modelId===scopeModel)&&(!scopeAddress||p.id===scopeAddress)).map(p=>card(p));
       contents.append(...(rows.length?rows:[el("p","vice-homes-empty",t(tab==="deeds"?"noDeeds":"empty"))]));
       contents.append(control("vice-property-refresh",t("refresh"),()=>refresh(true),"refresh",marketScope));
     }
@@ -326,14 +328,18 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
     },
     unmount(){
       mounted=false;reads.clear();data=null;dataIndex=null;dataSignature="";loading=false;
-      reviewing=null;reviewReturn=null;focusOnRender=null;feedbackKey="";unavailable=false;
+      reviewing=null;reviewReturn=null;focusOnRender=null;feedbackKey="";unavailable=false;scopeAddress="";
       contents.replaceChildren();feedback.textContent="";
       document.removeEventListener("visibilitychange",onResume);window.removeEventListener("online",onResume);window.removeEventListener("storage",onStorage);
     },
     onResume,
     hasModel(id){syncScope();return !!dataIndex?.byAddress.some(p=>p.modelId===id);},
     showModel(id){syncScope();if(writing())return;choose("addresses");scopeModel=id;render();},
-    back(){syncScope();if(writing())return true;return cancelReview();},
+    showAddress(id){
+      syncScope();if(writing()||typeof id!=="string"||!id.startsWith(client.regionId+":"))return false;
+      choose("addresses");scopeAddress=id;render();return true;
+    },
+    back(){syncScope();if(writing()||cancelReview())return true;if(!scopeAddress)return false;choose("addresses");return true;},
     setLanguage(next){syncScope();if(locale!==next){locale=next;if(mounted)render();}},
   };
 }
