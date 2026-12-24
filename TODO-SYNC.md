@@ -17,6 +17,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
+- Ambient watercraft choose random navigable piers, reroute around blockers and preserve player boats. See `docs/pier-boat-traffic.md`.
+
 - Grounded collection v2 replaces the rejected menu-XP branch: real museum/pawn/clothing/fish/garage/grocery recipients, rare deliveries XP, physical stockroom CATs, fruit juice, 18 photo birds and 15 fish. No conversion or street clothes. Unknown catalog IDs from mixed-version welcome packets must not abort world sync; crabs sell at fish markets without XP. Fishing now has held rod, bite meter/ripples, overhead catch pose and themed Bag/Compendium/venue UI. See `docs/collection-venues.md`; keep the old feature branch unmerged.
 
 - Home visits stay in the party until **Send her home**. Routines, owned dresses and re-entry verified on dev with 56 focused tests and 324 visits. See `docs/home-guests.md` for migration 024 and controls.

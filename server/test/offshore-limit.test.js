@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { AMBIENT_BOAT_ROUTES } from "../../shared/boat-traffic.js";
 import { getBridgeExtent, getIslandPolygon, getPierDefs } from "../../shared/island-math.js";
 import { createDefaultIslandMap } from "../../shared/island-map-schema.js";
 import { getOffshoreBounds, limitOffshoreMove, nearOffshoreLimit, OFFSHORE_WARNING_DISTANCE } from "../../shared/offshore-limit.js";
@@ -17,7 +16,7 @@ const viceKey = JSON.parse(readFileSync(new URL("../../data/island-maps/vice-key
 const dt = 0.05;
 
 describe("offshore travel limits", () => {
-  it("leaves an offshore buffer for all islands, including piers, bridges and existing boat routes", () => {
+  it("leaves an offshore buffer for all islands, including piers and bridges", () => {
     for (const region of REGIONS) {
       const map = JSON.parse(readFileSync(new URL("../../data/island-maps/" + region.id + ".json", import.meta.url)));
       const { minX, minZ, maxX, maxZ } = getOffshoreBounds(map);
@@ -27,7 +26,6 @@ describe("offshore travel limits", () => {
         ...(map.terrain.islets ?? []).flatMap(([outer]) => outer),
         ...getPierDefs(map, true).map((p) => [p.x, p.zCenter]),
         ...(map.roads.paths ?? []).flatMap((road) => road.points),
-        ...(AMBIENT_BOAT_ROUTES[region.id] ?? []).flatMap((route) => route.nodes),
         [-bridge, 0],
         [bridge, 0],
       ];

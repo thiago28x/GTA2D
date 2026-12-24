@@ -1,7 +1,6 @@
-import { AMBIENT_BOAT_ROUTES } from "./boat-traffic.js";
 import { getBridgeExtent, getIslandPolygon, getPierDefs } from "./island-math.js";
 
-// Leave room for takeoffs, landings and turning at speed, even beyond authored routes.
+// Leave room for takeoffs, landings and turning at speed beyond the authored coast.
 export const OFFSHORE_BUFFER = 350;
 export const OFFSHORE_WARNING_DISTANCE = 140;
 const cachedBounds = new WeakMap();
@@ -49,9 +48,6 @@ export function getOffshoreBounds(map = null) {
     const dz = (sin * pier.width + cos * pier.length) / 2;
     include(pier.x - dx, pier.zCenter - dz);
     include(pier.x + dx, pier.zCenter + dz);
-  }
-  for (const route of AMBIENT_BOAT_ROUTES[map?.regionId] ?? []) {
-    for (const [x, z] of route.nodes) include(x, z);
   }
   const result = Object.freeze({
     minX: minX - OFFSHORE_BUFFER, maxX: maxX + OFFSHORE_BUFFER,
