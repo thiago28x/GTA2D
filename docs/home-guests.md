@@ -7,7 +7,7 @@ She arrives at the front entrance, then picks short activities from furniture th
 ## Quick manual check
 
 1. Complete a ride with a dateable NPC, then finish an outing if you need to reach **12 trust**. Enter a home you actually own, not an open-house tour. Open **Phone → Messages → Waifus → her contact → Invite over**. No AI key, texts or paid plan are required.
-2. Leave a little room by the door. After a few seconds her portrait and name should show up. Let her start a routine, or click her in the room and choose **At home**. **E** opens the nearby choices; **Q** cycles a menu. Try a Gulfstream trailer for the kitchen/seat or Palm Bend for the couch/TV. Some layouts intentionally don't offer Cook if their stove approach is blocked.
+2. Leave a little room by the door. After a few seconds her portrait and name should show up. Let her start a routine, or click her in the room and choose **At home**. **E** opens the nearby choices; **Q** cycles a menu. Try a Gulfstream trailer for the kitchen/seat or Palm Bend for the couch/TV. She may use the real stove or make a snack at the counter. If a layout has neither reachable work spot, the cooking option is absent.
 3. Bring a mango or other fruit in your bag. Walk up to the fridge and press **E**. **Q** highlights a row; **E** moves one item; **Esc** closes the panel. Put one mango away, then pick it back up from the right column and verify the bag count. Leave one item there and return later to verify persistence in an online save.
 4. Try **E · Sit down** by a free seat and **E · Stand up** or movement to get back up. If the guest is on the sofa, use a separate bench if there is one. End the visit from her portrait or leave the house. Returning to the same home should not restore the visitor. In **NPC Studio → Emote viewer → Home life (visual preview)** you can replay individual poses without unlocking a contact.
 
@@ -19,7 +19,12 @@ She arrives at the front entrance, then picks short activities from furniture th
 - Guest visits are private and transient, even when two players own deeds to the same address. Player identity and the actual deed stay on the server. A persistent contact is required, but no public street actor is created for a guest.
 - Visual actions do not create, consume or move any inventory. Fridge storage is a separate player-directed transaction, not part of the visitor AI.
 
-The same articulated NPC rig used for diner dates animates the home actions. The guest reaches for the fridge, takes a sip, stirs at the stove, flips through her book, and settles onto the actual cushion. The fridge hinge, stovetop pan and CRT react to the current fixture; nothing animates on the server every frame. Run `node scripts/check-home-guest-rigs.mjs` to check all action clips, sip alignment and furniture transitions without a browser or GPU.
+The same articulated NPC rig used for diner dates animates the home actions. The guest reaches for the fridge, takes a sip, stirs at the stove, mixes a cold snack, flips through her book, and settles onto the actual cushion. The fridge hinge, stovetop pan, countertop bowl, sink faucet and CRT react to the current fixture. The stove ring and safe working positions are defined against the furnishings and obstacles, not invented points in the room. In the tight Palm Bend kitchen, the guest can use the prep counter instead of reaching through another prop to use the stove. The guest never touches the player's item stacks. Run `node scripts/check-home-guest-rigs.mjs` to check all action clips, sip alignment, spoon/brush reach across the existing floor plans, and furniture transitions without a browser or GPU.
+
+## Review checks
+
+- Chromium on the real local `game.html` in PT-BR: seeded only a disposable Solo deed, saved contact, and two mangoes; used the normal E entry, phone invitation, keyboard furniture and bag controls, and E exit. The invite was disabled at 8 trust and available at 12. Different guests chose activities independently. Neither the browser nor the screenshots relied on a live account, payment, or provider.
+- Disposable PostgreSQL and real WebSockets: two owners at the same address kept their visitors, seats and fridge contents separate; movement and leaving released seats, and the fridge survived a server restart.
 
 ## Player fridge
 

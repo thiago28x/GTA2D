@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {homeFixtureId} from "../shared/home-routines.js";
+import {homeKitchenContacts} from "../shared/home-prop-catalog.js";
 
 function cabinetDrinks(b,{w,h,d}){
   // Background dressing only; these details do not represent stored items.
@@ -47,13 +48,12 @@ export function buildHingedFridge({p,api,makeBatch,group}){
 
 export function buildHomeActivityProp({p,makeBatch,group}){
   const {w,h,d,type}=p;
-  const cook=type==="kitchenRun" || type==="trailerGalley";
+  const kitchen=homeKitchenContacts(p);
   const tv=type==="mediaConsole" || type==="trailerTV";
-  if(!cook && !tv)return null;
+  if(!kitchen && !tv)return null;
   const batch=makeBatch(),b=batch.api(p);
-  if(cook){
-    const old=type==="trailerGalley";
-    const x=w*(old ? .23 : .31)-(old ? .12 : 0),y=old ? .919 : h*.62*1.024,z=old ? .12 : .014;
+  if(kitchen){
+    const {x,y,z}=kitchen.pan;
     b.cyl(.121,.093,.042,x,y+.025,z,"#36343a");
     b.cyl(.104,.101,.013,x,y+.049,z,"#e2b471");
     b.box(.138,.027,.033,x+.163,y+.046,z,"#383036");
@@ -71,12 +71,34 @@ export function buildHomeActivityProp({p,makeBatch,group}){
   if(!node)return null;
   node.visible=false;
   if(tv){node.material.transparent=true;node.material.depthWrite=false;}
-  return {kind:tv?"watch":"cook",node,amount:0};
+  const entry={kind:tv?"watch":"cook",node,amount:0};
+  if(kitchen){
+    const bowl=makeBatch(),sink=makeBatch(),b=bowl.api(p),f=sink.api(p);
+    const {x,y,z}=kitchen.prep,{x:sx,y0,y1,z:sz}=kitchen.flow;
+    b.cyl(.113,.067,.040,x,y+.019,z,"#3e6175");
+    b.cyl(.092,.086,.014,x,y+.042,z,"#f0d184");
+    for(let i=0;i<5;i++){
+      const a=i*2.399;
+      b.box(.035,.019,.025,x+Math.cos(a)*.057,y+.052,z+Math.sin(a)*.057,i%2?"#79a65b":"#f4b45a",{rotY:a});
+    }
+    f.cyl(.015,.011,y1-y0,sx,(y0+y1)*.5,sz,"#7ac6cf",{glow:.20});
+    f.box(.056,.007,.032,sx,y0,sz,"#c2e2d5",{glow:.23});
+    const bowlNode=bowl.addTo(group,"Countertop snack bowl"),sinkNode=sink.addTo(group,"Running faucet");
+    bowlNode.visible=false;sinkNode.visible=false;
+    entry.alternates=[{kind:"prep",node:bowlNode,amount:0},{kind:"dishes",node:sinkNode,amount:0}];
+  }
+  return entry;
 }
 
 export function createHomeFurnitureMotion(nodes){
   let time=0;
-  let visible=new Set();
+  const visible=new Set();
+  for(const entry of nodes.values())entry.layers=entry.alternates?[entry,...entry.alternates]:[entry];
+  const reset=entry=>{
+    entry.amount=0;
+    if(entry.kind==="fridge")entry.node.rotation.y=entry.base;
+    else entry.node.visible=false;
+  };
   return {
     tick(dt,routine=null,playerFridge=null){
       dt=Math.max(0,Math.min(.15,dt));
@@ -84,34 +106,33 @@ export function createHomeFurnitureMotion(nodes){
       // The guest closes the refrigerator after the sip; the homeowner
       // can keep it open until the real storage panel closes.
       const guestFridgeDone=routine?.id==="fridge" && (routine.age??0)>=3.49;
-      const keyOn=guestFridgeDone?null:routine?.fixtureId;
+      const guestSinkDone=routine?.id==="dishes" && ((routine.age??0)<.35 || (routine.age??0)>5.31);
+      const keyOn=guestFridgeDone || guestSinkDone?null:routine?.fixtureId;
       if(keyOn)visible.add(keyOn);
       if(playerFridge)visible.add(playerFridge);
       for(const key of visible){
         const entry=nodes.get(key);
         if(!entry){visible.delete(key);continue;}
-        const on=(key===keyOn && routine.id===entry.kind) || (key===playerFridge && entry.kind==="fridge");
-        entry.amount+=(Number(on)-entry.amount)*(1-Math.exp(-dt*7.5));
-        if(entry.kind==="fridge")entry.node.rotation.y=entry.base+entry.amount*1.19;
-        else {
-          entry.node.visible=entry.amount>.12;
-          if(entry.kind==="watch")entry.node.material.opacity=entry.amount*(.74+.17*Math.sin(time*7.4));
+        let active=false;
+        for(const layer of entry.layers){
+          const on=(key===keyOn && routine.id===layer.kind) || (key===playerFridge && layer.kind==="fridge");
+          layer.amount+=(Number(on)-layer.amount)*(1-Math.exp(-dt*7.5));
+          if(!on && layer.amount<.004){reset(layer);continue;}
+          active=true;
+          if(layer.kind==="fridge")layer.node.rotation.y=layer.base+layer.amount*1.19;
+          else {
+            layer.node.visible=layer.amount>.12;
+            if(layer.kind==="watch")layer.node.material.opacity=layer.amount*(.74+.17*Math.sin(time*7.4));
+          }
         }
-        if(!on && entry.amount<.004){
-          entry.amount=0;
-          if(entry.kind==="fridge")entry.node.rotation.y=entry.base;
-          else entry.node.visible=false;
-          visible.delete(key);
-        }
+        if(!active)visible.delete(key);
       }
     },
     reset(){
       for(const key of visible){
         const entry=nodes.get(key);
         if(!entry)continue;
-        entry.amount=0;
-        if(entry.kind==="fridge")entry.node.rotation.y=entry.base;
-        else entry.node.visible=false;
+        for(const layer of entry.layers)reset(layer);
       }
       visible.clear();
     },

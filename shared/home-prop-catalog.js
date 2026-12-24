@@ -102,6 +102,22 @@ export function homePropSpec(placement) {
   return { ...HOME_PROP_CATALOG[placement.type], ...placement };
 }
 
+// Local contacts on the actual front stove ring and sink basin. Both the
+// furniture mesh and the visitor use these metre offsets.
+export function homeKitchenContacts({type,w,d,h}) {
+  if(type==="trailerGalley")return {
+    pan:{x:w*.23-.12,y:.919,z:.12},sink:{x:-w*.245,y:.93,z:.098},
+    prep:{x:.015,y:.875,z:.105},flow:{x:-w*.245,y0:.910,y1:1.005,z:-.069},
+  };
+  if(type==="kitchenRun")return {
+    pan:{x:w*.31-Math.min(w*.057,.128),y:h*.62*1.024,z:.035+d*.145},
+    sink:{x:-w*.11,y:h*.62*.985+.034,z:d*.14},
+    prep:{x:-w*.36,y:h*.62*.997+.013,z:Math.max(.045,d*.29)},
+    flow:{x:-w*.11,y0:h*.62*.992,y1:h*.62*1.12-.017,z:-d*.102},
+  };
+  return null;
+}
+
 // Upgraded rooms use genuinely wall-mounted sconces, prints and garage
 // task lights. Put the mounting face on the nearest wall and keep upper
 // wall fixtures in the same cutaway visibility group as that wall.

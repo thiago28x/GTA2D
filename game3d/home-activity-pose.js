@@ -1,11 +1,32 @@
 import * as THREE from "three";
 import {HOME_ACTIONS} from "../shared/home-routines.js";
+import {orientNpcHand,reachNpcHand} from "../npcs3d/arm-reach.js";
 import { animateDateGrip, DATE_HAND_OFFSET } from "./date-grips.js";
 import { applyDateSeat, disposeDateProp, makeDateServing } from "./date-scene.js";
 
 const smooth=THREE.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
 const pulse=(t,hz)=>(Math.sin(t*hz*Math.PI*2)+1)/2;
+const workRotation=new THREE.Quaternion(),bodyRotation=new THREE.Quaternion();
+const workGoal=new THREE.Vector3(),workOffset=new THREE.Vector3(),workTilt=new THREE.Euler();
+
+function reachWorkPoint(entry,t,amount,stirring){
+  const {built,actor}=entry,point=actor.homeRoutine.workPoint;
+  if(!point || amount<=0)return;
+  const p=built.parts,heading=built.group.rotation.y;
+  const spin=t*(stirring?4.8:3.6),radius=stirring?.058:.062;
+  workGoal.set(point.x+Math.cos(spin)*radius,point.y+.006*Math.sin(spin*2),point.z+Math.sin(spin)*radius);
+  // Aim the spoon down into the actual pan instead of stirring in the air.
+  // The torso conversion accounts for different rigs and angled approaches.
+  p.bodyPivot.worldToLocal(workGoal);
+  p.bodyPivot.getWorldQuaternion(bodyRotation).invert();
+  workRotation.setFromEuler(workTilt.set(stirring?.49:.57,heading,0,"YXZ"));
+  workRotation.premultiply(bodyRotation);
+  workGoal.sub(workOffset.set(0,stirring?.013:-.016,stirring?.288:.234).applyQuaternion(workRotation));
+  if(reachNpcHand(p.rightArmPivot,p.rightElbow,p.rightHandMount,
+      workGoal.x,workGoal.y,workGoal.z,-1,-.65,.06,amount))
+    orientNpcHand(p.rightArmPivot,p.rightElbow,p.rightHandMount,workRotation,amount);
+}
 
 function makeHand(kind){
   if(kind==="meal" || kind==="cooler") {
@@ -31,8 +52,12 @@ function makeHand(kind){
     group.add(page);
     group.userData.homePage=page;
   }else if(kind==="spoon"){
-    box(.027,.025,.168,0,.018,.116,0xba7444);
-    box(.052,.018,.072,0,.013,.226,0xd6a068);
+    box(.027,.025,.218,0,.018,.151,0xba7444);
+    box(.052,.018,.072,0,.013,.288,0xd6a068);
+  }else if(kind==="dishBrush"){
+    box(.026,.024,.157,0,.018,.104,0x7aa9a1);
+    box(.066,.025,.077,0,.012,.234,0x42766e);
+    box(.058,.033,.071,0,-.017,.234,0xffdb96);
   }else if(kind==="cloth"){
     box(.158,.025,.133,0,.014,.068,0x8ac2b5);
     box(.031,.003,.125,-.04,.028,.068,0xd3dfac);
@@ -117,13 +142,15 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     p.bodyPivot.rotation.x=.11*envelope(t,.43,.92,1.48,1.95);
     p.headPivot.rotation.x=.15*pull;
     animateDateGrip(built,"cooler",sip);
-  } else if(id==="cook") {
+  } else if(id==="cook" || id==="prep") {
     // One hand steadies the pan while the other makes a small stirring oval.
     reach(-.77-.07*beat,.14+.27*Math.cos(t*4.8)*ease,-.78+.19*beat);
     left(-.78,-.08,-.92);
     p.rightHandMount.rotation.x=1.36+.18*beat;
-    p.bodyPivot.rotation.x=.14+.018*beat;p.bodyPivot.rotation.z=.018*beat;
+    p.bodyPivot.rotation.x=.27+.018*beat;p.bodyPivot.rotation.z=.018*beat;
     p.headPivot.rotation.x=.24;
+    reachWorkPoint(entry,id==="prep"?t*.82:t,envelope(t,.20,.76,id==="prep"?7.2:8.2,id==="prep"?7.82:8.82),true);
+    if(id==="prep")p.headPivot.rotation.y+=.23*envelope(t,4.45,4.81,5.35,5.58);
     if(t>5.9 && t<7.1)p.headPivot.rotation.y+=.47*envelope(t,5.9,6.12,6.8,7.1);
   } else if(id==="dishes" || id==="wipe"){
     reach(-.84,.31*beat,-.54-.22*beat);
@@ -131,6 +158,7 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     if(id==="wipe")p.rightHandMount.rotation.x=1.23;
     p.bodyPivot.rotation.x=.23+.035*beat;
     p.headPivot.rotation.x=.23;
+    if(id==="dishes")reachWorkPoint(entry,t,envelope(t,.20,.67,5.24,5.88),false);
   } else if(id==="read"){
     const turn=envelope(t,2.0,2.33,2.83,3.12);
     reach(-.49,.32,-1.19-.07*beat);left(-.46-.15*turn,-.25-.27*turn,-1.09-.13*turn);

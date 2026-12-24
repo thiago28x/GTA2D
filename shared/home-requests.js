@@ -5,7 +5,7 @@ const request=(acts,cue)=>Object.freeze({acts:Object.freeze(acts),cue});
 export const HOME_REQUESTS=Object.freeze({
   relax:request(["relax"],"home_request_relax"),
   watch:request(["watch"],"home_request_watch"),
-  cook:request(["cook"],"home_request_cook"),
+  cook:request(["cook","prep"],"home_request_cook"),
   look:request(["admire","browse","tinkering"],"home_request_look"),
   tidy:request(["wipe","water","dishes"],"home_request_tidy"),
 });

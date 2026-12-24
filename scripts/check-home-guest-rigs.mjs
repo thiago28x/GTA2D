@@ -5,7 +5,7 @@ registerHooks({resolve(spec,ctx,next){return spec==="three"?{url:threeUrl,shortC
 globalThis.document={createElement(){return {width:1,height:1,getContext:()=>({fillRect(){}})};}};
 
 const [THREE,{buildNpc},{NPC_BODY_TYPES},{applyHomeActivityPose,clearHomeHand,clearHomeAccessories},
-  {dateMouthTarget,dateHeldServingPoint},{HOME_ACTIONS},{Batch},{buildHingedFridge,buildHomeActivityProp,createHomeFurnitureMotion}]=await Promise.all([
+  {dateMouthTarget,dateHeldServingPoint},{HOME_ACTIONS,homeFurnitureSites},{Batch},{buildHingedFridge,buildHomeActivityProp,createHomeFurnitureMotion}]=await Promise.all([
   import(threeUrl),import("../npcs3d/builders.js"),import("../npcs3d/archetypes.js"),
   import("../game3d/home-activity-pose.js"),import("../game3d/date-grips.js"),import("../shared/home-routines.js"),
   import("../game3d/home-interior.js"),import("../game3d/home-furniture-motion.js"),
@@ -121,6 +121,13 @@ motions.tick(.15,null,"fridge");
 assert.ok(fridge.node.rotation.y>heading);
 motions.reset();
 assert.equal(fridge.node.rotation.y,heading);
+const [snackBowl,faucet]=cook.alternates;
+for(let i=0;i<20;i++)motions.tick(.05,{id:"prep",fixtureId:"cook",age:1});
+assert.ok(snackBowl.node.visible && !cook.node.visible && !faucet.node.visible);
+for(let i=0;i<20;i++)motions.tick(.05,{id:"dishes",fixtureId:"cook",age:2});
+assert.ok(faucet.node.visible && !snackBowl.node.visible);
+for(let i=0;i<20;i++)motions.tick(.05,{id:"dishes",fixtureId:"cook",age:5.7});
+assert.equal(faucet.node.visible,false);
 motions.dispose();
 console.log(`${frames} real home-action rig frames, max hand penetration ${maxDepth.toFixed(3)}m, max fridge sip error ${maxSip.toFixed(3)}m; motion transitions pass.`);
 
@@ -155,3 +162,37 @@ for(const body of Object.keys(NPC_BODY_TYPES)){
   player.npc.dispose();
 }
 console.log("Home standing clearance: all four real player body rigs returned to their unchanged walking anchors.");
+
+// Work point audit at every enabled approach on the actual house plans.
+// Compare the end of the wooden spoon/brush, not the forearm, with its
+// countertop mesh contact; verify height separately from the stir arc.
+const {INTERIOR_TYPES,isHomeInterior}=await import("../shared/interiors.js");
+const bounds={cook:[.108,.060],prep:[.100,.051],dishes:[.161,.061]};
+const maxWork={cook:[0,0,0],prep:[0,0,0],dishes:[0,0,0]};
+for(const type of Object.keys(INTERIOR_TYPES).filter(isHomeInterior)){
+  const sites=homeFurnitureSites(type).filter(s=>s.workPoint);
+  for(const body of Object.keys(NPC_BODY_TYPES)){
+    const built=buildNpc({body},{articulated:true});
+    for(const site of sites)for(const point of site.approach){
+      const {id}=site.action,dish=id==="dishes";
+      built.group.position.set(point.x,.04,point.z);
+      built.group.rotation.y=Math.atan2(site.target.x-point.x,site.target.z-point.z);
+      const entry={built,actor:{seat:0,homeRoutine:{id,workPoint:site.workPoint}}};
+      for(let frame=10;frame<=51;frame++){
+        const t=frame/10;
+        built.setPose("idle",t);
+        applyHomeActivityPose(entry,t);
+        const tip=built.parts.rightHandMount.localToWorld(vec().set(0,dish?-.016:.013,dish?.234:.288));
+        const lateral=Math.hypot(tip.x-site.workPoint.x,tip.z-site.workPoint.z),vertical=Math.abs(tip.y-site.workPoint.y);
+        const detail=JSON.stringify({type,id,body,t,point,lateral,vertical});
+        assert.ok(lateral<bounds[id][0],detail);
+        assert.ok(vertical<bounds[id][1],detail);
+        maxWork[id]=[Math.max(maxWork[id][0],lateral),Math.max(maxWork[id][1],vertical),maxWork[id][2]+1];
+      }
+      clearHomeAccessories(entry);
+    }
+    built.dispose();
+  }
+}
+console.log("Actual fixture contact: maximum lateral/vertical error and sampled frames",Object.fromEntries(
+  Object.entries(maxWork).map(([key,[x,y,n]])=>[key,[+x.toFixed(3),+y.toFixed(3),n]])));
