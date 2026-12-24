@@ -606,7 +606,10 @@ renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
 // Actual server-authoritative bag UI.
-const collectingBag = createCollectingBag({canOpen:()=>!homeMenuOpen() && !docksidePhone.isOpen && !shopMenu.open});
+const collectingBag = createCollectingBag({
+  buttonDock:isTouchDevice?mobileActionButton?.parentElement:null,
+  canOpen:()=>!homeMenuOpen() && !docksidePhone.isOpen && !shopMenu.open,
+});
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
@@ -5900,9 +5903,8 @@ function tick(now) {
     const venueDoor = missionState?.run?.objective?.venue?.doorId;
     const missionControl = Boolean(missionAction || (near && venueDoor===near.door.doorId) ||
       missionReactionOpen() || missionChoiceUI?.isOpen || handoffScene);
-    // The collecting-bag icon shares the outside touch Action hit area on
-    // short landscape screens. Essential mission input takes priority only
-    // while approaching or performing the active mission action.
+    // Clear the extra bag chrome only while an active mission needs the
+    // touch controls. Normal home, street and vehicle actions coexist.
     collectingBag.setButtonVisible(!isTouchDevice || !missionControl);
     const nearby = playerState?.nearbyVehicle;
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
