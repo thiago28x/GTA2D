@@ -1,7 +1,7 @@
 // Presentation-only outdoor habits. They never award items, money, affection
 // or quest progress. The server chooses and reserves; the client animates pose.
 const day = [.29, .78], broadDay = [.23, .84], late = [.69, 1, 0, .15], lateShift = [.76, 1, 0, .23];
-const waterFacing = new Set(["fish","birdwatch","lookwater"]);
+const waterFacing = new Set(["fish","birdwatch","lookwater","lantern"]);
 const rule = (id, seconds, hours, weight, role = null, pair = false) =>
   Object.freeze({ id, pose: "life:" + id, seconds, hours, weight, role, pair, waterFacing:waterFacing.has(id) });
 
@@ -23,6 +23,7 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
   grumble: rule("grumble", [8, 16], late, 9, null, true),
   doze: rule("doze", [12, 23], lateShift, 8),
   nightshift: rule("nightshift", [8, 15], lateShift, 8, "work"),
+  lantern: rule("lantern", [9, 17], [.80, 1, 0, .24], 8, "water"),
   coinflip: rule("coinflip", [7, 13], [.20, 1], 5, null, true),
   lookwater: rule("lookwater", [8, 16], [.18, .88], 5),
 });
@@ -30,7 +31,7 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
 export const AMBIENT_ACTIVITY_BY_POSE = Object.freeze(Object.assign(
   Object.create(null),
   Object.fromEntries(Object.values(AMBIENT_ACTIVITIES).map(activity => [activity.pose, activity])),
-  {"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
+  {"life:shop.exit":AMBIENT_ACTIVITIES.shop,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
     "life:coinflip.watch":AMBIENT_ACTIVITIES.coinflip},
 ));
 
@@ -60,8 +61,8 @@ export const AMBIENT_ISLANDS = Object.freeze({
     market: ["baitcheck", "shop"],
     cafe: ["snack", "gossip"],
     social: ["gossip", "birdwatch", "coinflip"],
-    bank: ["fish", "birdwatch"],
-    gear: ["netmend", "baitcheck"],
+    bank: ["fish", "birdwatch", "lantern"],
+    gear: ["netmend", "baitcheck", "lantern"],
   },
   "rust-harbor-3": {
     beach: ["lookwater", "breaktime"],

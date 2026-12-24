@@ -70,11 +70,11 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
         for(const d of [1.75,2.70])expect(onCustomLand(s.x+d*Math.sin(s.waterHeading),s.z+d*Math.cos(s.waterHeading),0,map.terrain)).toBe(false);
       }
     }
-    if(id==="rust-harbor-3"){
+    if(id==="rust-harbor-3"||id==="mangrove-bay-2"){
       const sunsetKeep=director.nightResidents(), prior=new Map(m.npcs.map(n=>[n.id,n.presetId]));
       const civilians=m.npcs.filter(n=>!n.authoredPopulation&&n.routineId!=="police_patrol");
       expect(sunsetKeep.length).toBeGreaterThan(0);
-      expect(sunsetKeep.length).toBeLessThanOrEqual(2);
+      expect(sunsetKeep.length).toBeLessThanOrEqual(id==="rust-harbor-3"?2:1);
       m.syncNightWorkers(true);
       expect(m.npcs.filter(n=>civilians.includes(n)).length).toBe(Math.max(1,Math.round(civilians.length*.3)));
       for(const npcId of sunsetKeep)expect(m.npcById.get(npcId)?.presetId).toBe(prior.get(npcId));
@@ -218,4 +218,23 @@ test("paired gossip swaps speaker and listener; coin flip gives the witness a di
   const flip=fakeDirector({kind:"social",activities:["coinflip"]});
   flip.ticks(.05,5);
   expect(flip.npcs.map(n=>n.pose).sort()).toEqual(["life:coinflip","life:coinflip.watch"]);
+});
+
+test("a shopper visibly carries the same bag while walking out, but not if a reaction interrupts",()=>{
+  const test=fakeDirector({people:[makeNpc("shopper",-3,0)]});
+  test.ticks(.05,5);
+  expect(test.npcs[0].pose).toBe("life:shop");
+  for(let k=0;k<24&&test.director.inspect().scenes[0]?.stage==="perform";k++)test.ticks(.05,.5);
+  expect(test.director.inspect().scenes[0]?.stage).toBe("return");
+  expect(test.npcs[0].pose).toBe("life:shop.exit");
+  test.ticks(.05,4);
+  expect(test.npcs[0].pose).toBe("walk");
+
+  const hit=fakeDirector();
+  hit.ticks(.05,5);
+  const shopper=hit.npcs.find(n=>n.pose==="life:shop");
+  expect(shopper).toBeTruthy();
+  shopper.reaction={type:"panic"};
+  hit.ticks(.05,.05);
+  expect(shopper.pose).not.toBe("life:shop.exit");
 });

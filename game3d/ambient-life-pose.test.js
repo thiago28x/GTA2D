@@ -1,5 +1,6 @@
 import { mock, expect, test } from "bun:test";
 import * as THREE from "./vendor/three.module.min.js";
+import { OCEAN_SURFACE_Y } from "../shared/island-math.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
 mock.module("three",()=>THREE);
 const { buildNpc } = await import("../npcs3d/builders.js");
@@ -27,6 +28,46 @@ test("outdoor activities use current NPC rigs, finite silhouettes and disposable
         expect(applyAmbientLifePose(entry,{pose:"walk",animPhase:0},rod)).toBe(false);
         if(storedProp)expect(storedProp.parent).toBeNull();
         expect(entry.ambient).toBeNull();
+      }
+      clearAmbientLifePose(entry);built.dispose();
+    }
+  } finally {fixture.restore();}
+});
+
+test("fishing float stays on the actual water plane through tugs and different arm rigs",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    for(const preset of ["marina_fisher","sailor_girl","dock_worker","bikini_lilas"]){
+      const entry={built:buildNpc(preset)};
+      const g=entry.built.group;
+      g.position.set(100,.18,70);g.rotation.y=Math.PI*.64;
+      for(const phase of [.48,1.65,3.3,6.1,8.7]){
+        applyAmbientLifePose(entry,{pose:"life:fish",animPhase:phase});
+        const {float,linePositions}=entry.ambient.prop.userData;
+        const p=float.getWorldPosition(new THREE.Vector3());
+        expect(p.y).toBeGreaterThan(OCEAN_SURFACE_Y+.02);
+        expect(p.y).toBeLessThan(OCEAN_SURFACE_Y+.14);
+        expect(Math.hypot(g.position.x-p.x,g.position.z-p.z)).toBeLessThan(2.55);
+        expect(Math.abs(linePositions.getY(1)-float.position.y)).toBeLessThan(.001);
+      }
+      clearAmbientLifePose(entry);entry.built.dispose();
+    }
+  } finally {fixture.restore();}
+});
+
+test("eligible sunbathers settle above, not through, their towels",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    for(const preset of ["bikini_lilas","bikini_coral","swimmer_max","beach_surfer","lifeguard_ray"]){
+      const built=buildNpc(preset),entry={built};
+      built.group.position.y=.04;
+      for(const t of [1.2,2.8,6.1]){
+        applyAmbientLifePose(entry,{pose:"life:sunbathe",animPhase:t});
+        built.group.updateMatrixWorld(true);
+        const body=new THREE.Box3().setFromObject(built.parts.bodyPivot);
+        const towel=new THREE.Box3().setFromObject(entry.ambient.prop);
+        expect(body.min.y).toBeGreaterThan(towel.max.y-.01);
+        expect(body.min.y).toBeLessThan(towel.max.y+.07);
       }
       clearAmbientLifePose(entry);built.dispose();
     }

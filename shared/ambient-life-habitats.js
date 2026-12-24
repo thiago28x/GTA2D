@@ -1,6 +1,6 @@
 import { AMBIENT_ISLANDS } from "./ambient-life-activities.js";
 import { sandTest } from "./beach-routes.js";
-import { onCustomLand, surfaceHeight, getPierDefs } from "./island-math.js";
+import { onCustomLand, surfaceHeight, getPierDefs, isOnPier } from "./island-math.js";
 import { sampleWalkway } from "./island-walks.js";
 import { pierSeawardSign, nearestPierShore } from "./pier-shore.js";
 import { canPlayerMoveTo } from "./player-physics.js";
@@ -38,8 +38,9 @@ function local(base, u, v, heading = base.heading || 0) {
 // genuine water rather than sidewalk, an opposite shore or a pier deck.
 function shoreFacing(x,z,map,shore=nearestPierShore(x,z,map,2.25)) {
   if(!shore)return null;
-  for(const d of [1.75,2.7]){
-    if(onCustomLand(x+shore.nx*d,z+shore.nz*d,0,map.terrain))return null;
+  for(const d of [1.75,2.7])for(const side of [0,-.27]){
+    const px=x+shore.nx*d+shore.nz*side,pz=z+shore.nz*d-shore.nx*side;
+    if(onCustomLand(px,pz,0,map.terrain)||isOnPier(px,pz,.12,map))return null;
   }
   return Math.atan2(shore.nx,shore.nz);
 }

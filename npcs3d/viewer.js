@@ -11,6 +11,7 @@ import {
 } from "./archetypes.js";
 import { buildNpc } from "./builders.js";
 import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
+import { addStudioRoutineOptions, applyStudioRoutine, clearStudioRoutine, studioRoutineClip } from "./studio-routines.js";
 import {
   NPC_PALETTES,
   NPC_STUDIO_PRESETS,
@@ -182,6 +183,7 @@ renderer.scene.add(npcGroup);
 function clearActiveNpcs() {
   for (const entry of activeNpcEntries) {
     npcGroup.remove(entry.npc.group);
+    clearStudioRoutine(entry);
     entry.npc.dispose();
   }
   activeNpcEntries = [];
@@ -353,6 +355,7 @@ fillSelect(els.selEmote, ["", ...NPC_EMOTES.map(clip => clip.id)], {
   "": "Sem emote",
   ...Object.fromEntries(NPC_EMOTES.map(clip => [clip.id, clip.label])),
 });
+addStudioRoutineOptions(els.selEmote);
 fillSelect(els.selTop, NPC_TOP_STYLES, TOP_LABELS);
 fillSelect(els.selBottom, NPC_BOTTOM_STYLES, BOTTOM_LABELS);
 fillSelect(els.selHair, NPC_HAIRS, HAIR_LABELS);
@@ -522,7 +525,7 @@ document.querySelectorAll("[data-anim]").forEach((btn) => {
 });
 
 els.selEmote.addEventListener("change", () => {
-  selectEmote(NPC_EMOTES.find(clip => clip.id === els.selEmote.value) ?? null);
+  selectEmote(NPC_EMOTES.find(clip => clip.id === els.selEmote.value) ?? studioRoutineClip(els.selEmote.value));
 });
 els.btnReplayEmote.addEventListener("click", () => selectEmote(activeEmote));
 
@@ -585,8 +588,11 @@ let simTime = 0;
 
 
 function updatePoseAll(t) {
-  for (const entry of activeNpcEntries) {
-    if (activeEmote) applyNpcEmote(entry.npc, activeEmote, emoteTime);
+  for (let i=0;i<activeNpcEntries.length;i++) {
+    const entry=activeNpcEntries[i];
+    if(activeEmote?.previewRoutine&&i<4){applyStudioRoutine(entry,activeEmote,emoteTime);continue;}
+    clearStudioRoutine(entry);
+    if (activeEmote && !activeEmote.previewRoutine) applyNpcEmote(entry.npc, activeEmote, emoteTime);
     else entry.npc.setPose(animState, t * 5.2 + entry.phaseOffset);
   }
 }

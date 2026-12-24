@@ -7,6 +7,7 @@ import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from ".
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {AmbientInteriorService} from "./ambient-interior-service.js";
+import { applyInteriorBrowse, createBrowseSample } from "./ambient-interior-browse.js";
 
 function handProp(built, routine, serving) {
   if(serving){
@@ -35,12 +36,13 @@ export class InteriorPeople {
   constructor(parent, cast, type) {
     this.cast = cast;
     this.parent=parent;
-    this.actors = cast.map(actor => this.makeActor(actor));
+    this.type=type;
+    this.actors = cast.map((actor,i) => this.makeActor(actor,i));
     this.dateScene=new DateSceneVisual(parent);
     this.ambientService=new AmbientInteriorService(parent,type,cast);
   }
 
-  makeActor(actor){
+  makeActor(actor,index=0){
       const built = buildNpc(actor.presetId,{articulated:true, scale:actor.vendor ? .86 : undefined});
       built.group.name = actor.id;
       built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
@@ -49,7 +51,7 @@ export class InteriorPeople {
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
       const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
       if (tag) built.group.add(tag);
-      return {actor,built,tag,prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      return {actor,built,tag,browseSample:actor.routine==="browse"?createBrowseSample(built,this.type,index):null,prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -215,8 +217,7 @@ export class InteriorPeople {
         p.leftElbow.rotation.x = -.93;
         p.bodyPivot.rotation.y = .25*Math.sin(time*1.6);
       } else if (routine === "browse") {
-        p.rightArmPivot.rotation.x = -1.35*beat;
-        p.headPivot.rotation.x += .32*beat;
+        applyInteriorBrowse(p,entry.browseSample,time,i,responding||raining);
       }
       if (responding) p.leftArmPivot.rotation.x = -.7-.19*Math.sin(time*5);
       if (rainWeight > 0) {
@@ -254,11 +255,12 @@ export class InteriorPeople {
 
   dispose() {
     this.stopServing();
-    for (const {built,prop,tag} of this.actors) {
+    for (const {built,prop,browseSample,tag} of this.actors) {
       tag?.userData.dispose();
       tag?.removeFromParent();
       built.group.removeFromParent();
       disposeDateProp(prop);
+      disposeDateProp(browseSample);
       built.dispose();
     }
   }

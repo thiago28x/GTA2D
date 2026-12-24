@@ -1,4 +1,5 @@
 import { applyAmbientLifePose, clearAmbientLifePose } from "./ambient-life-pose.js";
+import { createNpcFishingRod } from "./npc-fishing-prop.js";
 import { WildlifeRenderer } from "./wildlife-renderer.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
@@ -57,30 +58,7 @@ const DISGUST_SPAWN_INTERVAL = 1.65;
 const REACTION_VEHICLE_MAX_DIST_SQ = 16 * 16;
 
 function addSceneryProp(built, type) {
-  if (type === "rod") {
-    const rod = new THREE.Group();
-    const tip = new THREE.Vector3(0, 0.49, 1.88);
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.031, tip.length(), 5),
-      new THREE.MeshStandardMaterial({ color: "#614227", roughness: 0.88 }),
-    );
-    shaft.position.copy(tip).multiplyScalar(0.5);
-    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().normalize());
-    rod.add(shaft);
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([tip, new THREE.Vector3(0.05, -1.24, 2.7)]),
-      new THREE.LineBasicMaterial({ color: "#d8e8c9", transparent: true, opacity: 0.78 }),
-    );
-    rod.add(line);
-    const float = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.055),
-      new THREE.MeshStandardMaterial({ color: "#e65350", roughness: 0.85 }),
-    );
-    float.position.set(0.05, -1.24, 2.7);
-    rod.add(float);
-    built.parts.rightHandMount.add(rod);
-    return rod;
-  }
+  if (type === "rod") return createNpcFishingRod(built);
   if (type === "board") {
     const gear = new THREE.Group();
     const board = new THREE.Mesh(
