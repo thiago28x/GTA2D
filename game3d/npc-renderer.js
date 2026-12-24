@@ -1,4 +1,5 @@
 import { applyAmbientLifePose, clearAmbientLifePose } from "./ambient-life-pose.js";
+import { ambientPrecisionHands } from "../shared/ambient-life-activities.js";
 import { ambientTowelPose, nearestAmbientTowel } from "../shared/ambient-towel.js";
 import { ambientBenchPose, nearestAmbientBench } from "../shared/ambient-bench.js";
 import { createNpcFishingRod } from "./npc-fishing-prop.js";
@@ -190,7 +191,8 @@ export class NpcRenderer {
 
       let entry = this.entries.get(npc.id);
       const benchPose=outdoorVisible&&ambientBenchPose(npc.pose);
-      const articulated = Boolean(benchPose||npc.dance || npc.companionBusy || (npc.companionId && npc.inVehicle));
+      const preciseHands=outdoorVisible&&ambientPrecisionHands(npc.pose);
+      const articulated = Boolean(benchPose||preciseHands||npc.dance||npc.companionBusy||(npc.companionId&&npc.inVehicle));
       const newlySeen = !entry || entry.presetId !== npc.presetId;
       if (newlySeen || entry.articulated !== articulated) {
         if (entry) this._remove(entry);

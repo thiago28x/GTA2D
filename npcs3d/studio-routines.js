@@ -15,6 +15,9 @@ const translate=makeUiTranslator([
   ["Rest on an umbrella towel","Descansar na toalha do guarda-sol","Descansar en la toalla de la sombrilla","Riposare sul telo sotto l'ombrellone"],
   ["Stretch","Alongar","Estirarse","Fare stretching"],
   ["Retake the selfie","Refazer a selfie","Repetir el selfi","Rifare il selfie"],
+  ["Apply sunscreen","Passar protetor solar","Ponerse protector solar","Mettersi la crema solare"],
+  ["Swat a mosquito","Espantar um mosquito","Espantar un mosquito","Scacciare una zanzara"],
+  ["Check a lunchbox","Abrir a marmita","Abrir la fiambrera","Aprire il portapranzo"],
   ["Window-shop","Olhar a vitrine","Mirar escaparates","Guardare le vetrine"],
   ["Leave with a shopping bag","Sair com a sacola","Salir con la bolsa","Andarsene con la borsa"],
   ["Sip a drink","Beber um gole","Dar un sorbo","Sorseggiare"],
@@ -44,7 +47,8 @@ const translate=makeUiTranslator([
   ["Read a grocery label","Ler o rótulo no mercado","Leer una etiqueta en el súper","Leggere un'etichetta al supermercato"],
 ]);
 const labels={
-  sunbathe:"Sunbathe","sunbathe.towel":"Rest on an umbrella towel",stretch:"Stretch",seasnap:"Retake the selfie",shop:"Window-shop","shop.exit":"Leave with a shopping bag",snack:"Sip a drink",
+  sunbathe:"Sunbathe","sunbathe.towel":"Rest on an umbrella towel",stretch:"Stretch",seasnap:"Retake the selfie",sunblock:"Apply sunscreen",
+  swat:"Swat a mosquito",lunchbox:"Check a lunchbox",shop:"Window-shop","shop.exit":"Leave with a shopping bag",snack:"Sip a drink",
   gossip:"Tell a story","gossip.listen":"Listen to gossip",danceoff:"Dance-off",fish:"Fish from shore",
   birdwatch:"Birdwatch",netmend:"Mend a net",baitcheck:"Check bait",clipboard:"Check the clipboard",
   inspect:"Inspect equipment",breaktime:"Take a break",grumble:"Grumble about work","grumble.listen":"Listen to the complaint",

@@ -3,6 +3,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { ambientTowelPlacement } from "../shared/ambient-towel.js";
 import { OCEAN_SURFACE_Y } from "../shared/island-math.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
+import { NPC_BODY_TYPES } from "../npcs3d/archetypes.js";
 mock.module("three",()=>THREE);
 const { buildNpc } = await import("../npcs3d/builders.js");
 const { installNpcPixelCanvas } = await import("../scripts/test-fixtures/npc-pixel-canvas.mjs");
@@ -34,6 +35,42 @@ test("outdoor activities use current NPC rigs, finite silhouettes and disposable
       clearAmbientLifePose(entry);built.dispose();
     }
   } finally {fixture.restore();}
+});
+
+test("new island gestures contact real cheek or latch positions and disappear when the scene ends",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try{
+    const rendered=new NpcRenderer(new THREE.Group(),null,{reuseNpcAtlases:false});
+    for(const presetId of ["bikini_coral","swimmer_max","biker_heavy","diva_noite"]){
+      const actor={id:presetId,presetId,x:1,z:0,heading:1.34,floorY:0,pose:"life:sunblock",animPhase:4.23};
+      rendered.sync([actor]);
+      const skin=rendered.entries.get(actor.id);
+      expect(skin.articulated).toBe(true);
+      const {built}=skin, parts=built.parts, arch=NPC_BODY_TYPES[built.config.body];
+      const cheek=parts.headPivot.localToWorld(new THREE.Vector3(-arch.head.w*.28,-arch.head.h*.19,arch.head.d*.5+.047));
+      expect(parts.rightHandMount.getWorldPosition(new THREE.Vector3()).distanceTo(cheek)).toBeLessThan(.10);
+      expect(skin.ambient.prop.parent).toBe(parts.leftHandMount);
+      const tube=skin.ambient.prop;
+      rendered.sync([{...actor,pose:"life:lunchbox",animPhase:1.28}]);
+      const lunch=rendered.entries.get(actor.id), tray=lunch.ambient.prop;
+      expect(tube.parent).toBeNull();
+      expect(tray.userData.lid.rotation.x).toBeLessThan(-.65);
+      const trayUp=new THREE.Vector3(0,1,0).applyQuaternion(tray.getWorldQuaternion(new THREE.Quaternion()));
+      expect(trayUp.y).toBeGreaterThan(.98);
+      const latch=tray.userData.grip.getWorldPosition(new THREE.Vector3());
+      expect(lunch.built.parts.rightHandMount.getWorldPosition(new THREE.Vector3()).distanceTo(latch)).toBeLessThan(.11);
+      rendered.sync([{...actor,pose:"life:swat",animPhase:1.51}]);
+      expect(tray.parent).toBeNull();
+      const swat=rendered.entries.get(actor.id);
+      expect(swat.articulated).toBe(false);
+      expect(swat.ambient.prop.visible).toBe(true);
+      rendered.sync([{...actor,pose:"life:swat",animPhase:2.26}]);
+      expect(swat.ambient.prop.visible).toBe(false);
+      rendered.sync([{...actor,pose:"walk",animPhase:0}]);
+      expect(swat.ambient).toBeNull();
+    }
+    rendered.sync([]);
+  }finally{fixture.restore();}
 });
 
 test("fishing float stays on the actual water plane through tugs and different arm rigs",()=>{

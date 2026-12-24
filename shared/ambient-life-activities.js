@@ -9,6 +9,7 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
   sunbathe: rule("sunbathe", [18, 34], day, 8, "swim"),
   stretch: rule("stretch", [5, 10], broadDay, 6, "active"),
   seasnap: rule("seasnap", [5, 9], day, 5),
+  sunblock: rule("sunblock", [7, 9], [.38,.69], 3, "swim"),
   shop: rule("shop", [7, 14], broadDay, 8),
   snack: rule("snack", [10, 18], [.27, .9], 7),
   gossip: rule("gossip", [9, 17], [.28, .92], 6, null, true),
@@ -17,7 +18,9 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
   birdwatch: rule("birdwatch", [10, 18], [.18, .68], 6),
   netmend: rule("netmend", [10, 18], broadDay, 9, "work"),
   baitcheck: rule("baitcheck", [6, 12], [.2, .78], 6),
+  swat: rule("swat", [6, 8], [.20,.38,.67,.87], 3),
   clipboard: rule("clipboard", [9, 17], [.25, .76], 8, "work"),
+  lunchbox: rule("lunchbox", [8, 11], [.44,.59], 4, "work"),
   inspect: rule("inspect", [7, 13], [.23, .8], 7, "work"),
   breaktime: rule("breaktime", [12, 23], [.23, 1, 0, .06], 8),
   grumble: rule("grumble", [8, 16], late, 9, null, true),
@@ -51,7 +54,7 @@ export function ambientPairPose(activity, actorIndex, elapsed){
 
 export const AMBIENT_ISLANDS = Object.freeze({
   "vice-key-1": {
-    beach: ["sunbathe", "stretch", "seasnap"],
+    beach: ["sunbathe", "stretch", "seasnap", "sunblock"],
     towel: ["sunbathe"],
     promenade: ["stretch", "seasnap", "lookwater"],
     market: ["shop", "snack"],
@@ -63,12 +66,12 @@ export const AMBIENT_ISLANDS = Object.freeze({
   },
   "mangrove-bay-2": {
     beach: ["lookwater", "birdwatch", "fish"],
-    promenade: ["birdwatch", "lookwater"],
+    promenade: ["birdwatch", "lookwater", "swat"],
     market: ["baitcheck", "shop"],
     cafe: ["snack", "gossip"],
     bench: ["snack"],
     social: ["gossip", "birdwatch", "coinflip"],
-    bank: ["fish", "birdwatch", "lantern"],
+    bank: ["fish", "birdwatch", "lantern", "swat"],
     gear: ["netmend", "baitcheck", "lantern"],
   },
   "rust-harbor-3": {
@@ -79,7 +82,7 @@ export const AMBIENT_ISLANDS = Object.freeze({
     social: ["grumble", "gossip", "breaktime", "coinflip"],
     bench: ["doze", "breaktime", "benchchat"],
     bank: ["fish", "lookwater", "breaktime"],
-    industrial: ["clipboard", "inspect", "breaktime", "nightshift"],
+    industrial: ["clipboard", "inspect", "breaktime", "nightshift", "lunchbox"],
   },
 });
 
@@ -107,4 +110,10 @@ export function ambientHourAllowed(activity, worldTime) {
     if (worldTime >= activity.hours[i] && worldTime < activity.hours[i + 1]) return true;
   }
   return false;
+}
+
+// These gestures require two-bone hand contact. Other standing ambient
+// poses retain the ordinary lightweight street rig.
+export function ambientPrecisionHands(pose){
+  return pose==="life:sunblock"||pose==="life:lunchbox";
 }
