@@ -382,13 +382,14 @@ export const artReady=kind=>{
 export class Garage {
   constructor(canvas){
     this.canvas=canvas;
-    imageVinylWaiters.add(()=>{
+    this.artListener=()=>{
+      if(this.disposed)return;
       this.onArtReady?.();
       const entry=IMAGE_VINYLS[this.current?.setup.options.vinyl];
       if(entry&&(entry.imageReady||entry.hoodImageReady)&&this.pendingImageVinyl===this.current.setup.options.vinyl){
         this.pendingImageVinyl=null;this.setCar(this.current.car,this.current.setup);
       }
-    });
+    };
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.19;
@@ -418,13 +419,16 @@ export class Garage {
       this.neonLastDraw=now;
       this.draw(false);
     };
-    const updateMotion=()=>{this.updateNeonMotion();this.draw();};
-    this.reducedMotion.addEventListener("change",updateMotion);
-    document.addEventListener("visibilitychange",updateMotion);
-    new IntersectionObserver(([entry])=>{
+    this.events=new AbortController();
+    const listener={signal:this.events.signal};
+    const updateMotion=()=>{this.updateNeonMotion();if(!document.hidden)this.draw();};
+    this.reducedMotion.addEventListener("change",updateMotion,listener);
+    document.addEventListener("visibilitychange",updateMotion,listener);
+    this.intersectionObserver=new IntersectionObserver(([entry])=>{
       this.glowVisible=entry.isIntersecting;
       this.updateNeonMotion();
-    }).observe(canvas);
+    });
+    this.intersectionObserver.observe(canvas);
     this.ambient=new THREE.HemisphereLight("#d5deff","#71607d",2.0);this.scene.add(this.ambient);
     this.key=new THREE.DirectionalLight("#fff0d9",2.4);this.key.position.set(2.5,6,4);this.key.castShadow=true;
     this.key.shadow.mapSize.set(1024,1024);Object.assign(this.key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.2,far:20});
@@ -467,20 +471,48 @@ export class Garage {
     this.neonLamp=new THREE.PointLight("#ff43a5",0,4,2);this.neonLamp.position.set(0,.23,0);this.scene.add(this.neonLamp);
     this.fx=new THREE.Group();this.scene.add(this.fx);
     let p;
-    canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);p=[e.clientX,e.clientY];});
-    canvas.addEventListener("pointermove",e=>{if(!p)return;this.az-=(e.clientX-p[0])*.009;this.el=THREE.MathUtils.clamp(this.el+(e.clientY-p[1])*.009,.05,1.25);p=[e.clientX,e.clientY];this.draw();});
-    for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{p=null;});
+    canvas.addEventListener("pointerdown",e=>{if(p||e.button!==0)return;canvas.setPointerCapture(e.pointerId);p={id:e.pointerId,x:e.clientX,y:e.clientY};},listener);
+    canvas.addEventListener("pointermove",e=>{if(p?.id!==e.pointerId)return;this.az-=(e.clientX-p.x)*.009;this.el=THREE.MathUtils.clamp(this.el+(e.clientY-p.y)*.009,.05,1.25);p={id:e.pointerId,x:e.clientX,y:e.clientY};this.queueDraw();},listener);
+    for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(p?.id===e.pointerId)p=null;},listener);
     canvas.addEventListener("wheel",e=>{
       e.preventDefault();
       const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
       const step=THREE.MathUtils.clamp(pixels*.001,-.22,.22);
       this.distance=THREE.MathUtils.clamp(this.distance*Math.exp(step),5,13);
-      this.draw();
-    },{passive:false});
-    new ResizeObserver(()=>this.draw()).observe(canvas);
+      this.queueDraw();
+    },{...listener,passive:false});
+    this.resizeObserver=new ResizeObserver(()=>this.queueDraw());
+    this.resizeObserver.observe(canvas);
+    imageVinylWaiters.add(this.artListener);
+  }
+  queueDraw(){
+    if(this.disposed||this.drawFrame)return;
+    this.drawFrame=requestAnimationFrame(()=>{this.drawFrame=0;this.draw();});
+  }
+  dispose(){
+    if(this.disposed)return;
+    this.disposed=true;
+    for(const f of [this.drawFrame,this.neonFrame,this.frame])cancelAnimationFrame(f);
+    this.events.abort();this.resizeObserver.disconnect();this.intersectionObserver.disconnect();
+    imageVinylWaiters.delete(this.artListener);this.onArtReady=null;
+    if(this.built){this.scene.remove(this.built.group);this.built.dispose();this.built=null;}
+    // Remaining meshes are owned exclusively by this preview bay.
+    const geometries=new Set(),materials=new Set(),textures=new Set([this.glow]);
+    this.scene.traverse(obj=>{
+      if(obj.geometry)geometries.add(obj.geometry);
+      for(const mat of (Array.isArray(obj.material)?obj.material:[obj.material]))if(mat){
+        materials.add(mat);
+        for(const value of Object.values(mat))if(value?.isTexture)textures.add(value);
+      }
+    });
+    for(const g of geometries)g.dispose();
+    for(const m of materials)m.dispose();
+    for(const tex of textures)tex.dispose();
+    this.key.shadow.map?.dispose();this.roomEnv.dispose();
+    this.renderer.dispose();this.renderer.forceContextLoss();
   }
   canAnimateNeon(){
-    return this.animatedNeon&&this.glowVisible&&!document.hidden&&!this.reducedMotion.matches;
+    return !this.disposed&&this.animatedNeon&&this.glowVisible&&!document.hidden&&!this.reducedMotion.matches;
   }
   updateNeonMotion(){
     if(this.canAnimateNeon()){
@@ -491,6 +523,7 @@ export class Garage {
     }
   }
   draw(refreshShadows=true){
+    if(this.disposed)return;
     const width=this.captureSize?.width ?? this.canvas.clientWidth;
     const height=this.captureSize?.height ?? this.canvas.clientHeight;
     if(width<1||height<1)return;
@@ -547,9 +580,10 @@ export class Garage {
     else this.pool.material.opacity=this.hasNeon?(this.night?.85:.64):0;
   }
   setCar(car,setup){
+    if(this.disposed)return;
     this.current={car,setup};
     const _e=IMAGE_VINYLS[setup.options.vinyl];this.pendingImageVinyl=_e&&!(_e.imageReady||_e.hoodImageReady)?setup.options.vinyl:null;
-    if(this.built){this.scene.remove(this.built.group);this.built.dispose();}
+    if(this.built){this.scene.remove(this.built.group);this.built.dispose();this.built=null;}
     if(this.frame){cancelAnimationFrame(this.frame);this.frame=0;}
     for(const x of [...this.fx.children]){this.fx.remove(x);x.geometry.dispose();x.material.dispose();}
     const o=setup.options;

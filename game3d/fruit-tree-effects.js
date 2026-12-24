@@ -1,0 +1,354 @@
+import * as THREE from "three";
+import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
+import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
+import { TREE_CROP_SIZE } from "../shared/fruit-tree-config.js";
+import { createPickupGlints } from "./pickup-glint.js";
+
+const MAX_DROPS = 90;
+const MAX_LEAVES = 60;
+const DROP_LIFETIME = 22;
+const SHAKE_DURATION = 1.15;
+const DROP_RADIUS = 0.15;
+const IMPACT_DURATION = 0.2;
+const DEFAULT_ANCHOR = { center: [0, 1.94, 0], radius: 0.95 };
+
+// Local foliage coordinates keep fruit against the crown even on tilted,
+// rotated, scaled, or actively shaking trees. Only changed rows are rewritten.
+function cropPoints(root) {
+  const { center: [x, y, z], radius } = root.userData.fruitAnchor ?? DEFAULT_ANCHOR;
+  return Array.from({ length: TREE_CROP_SIZE }, (_, i) => {
+    const angle = i * Math.PI * 2 / TREE_CROP_SIZE + 0.16;
+    return new THREE.Vector3(x + Math.cos(angle) * radius, y + (i % 2) * 0.14, z + Math.sin(angle) * radius);
+  });
+}
+
+export function createFruitTreeEffects(scene, trees, {
+  ground = () => 0,
+  now = () => performance.now(),
+  random = Math.random,
+  dropLifetime = DROP_LIFETIME,
+} = {}) {
+  const group = new THREE.Group();
+  group.name = "Fruit tree effects";
+  scene.add(group);
+
+  const drops = [];
+  const pickupGlints = createPickupGlints();
+  const leaves = [];
+  const rows = new Map();
+  const shakes = new Map();
+  const buckets = new Map();
+  const refills = new Map();
+  const dropShape = new THREE.DodecahedronGeometry(DROP_RADIUS, 0);
+  const leafShape = new THREE.BoxGeometry(0.14, 0.025, 0.08);
+  const leafMaterial = new THREE.MeshLambertMaterial({ color: 0x86bd42 });
+  const instanceMatrix = new THREE.Matrix4();
+  const worldPoint = new THREE.Vector3();
+  let disposed = false;
+
+  function writeCrop(row) {
+    for (let i = 0; i < TREE_CROP_SIZE; i++) {
+      const scale = i < row.remaining ? 1 : 0;
+      worldPoint.copy(row.points[i]).applyMatrix4(row.root.matrixWorld);
+      instanceMatrix.makeScale(scale, scale, scale).setPosition(worldPoint);
+      row.bucket.mesh.setMatrixAt(row.offset + i, instanceMatrix);
+    }
+    row.bucket.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  for (const { id, fruit, root } of trees) {
+    const item = COLLECTING_ITEMS[fruit];
+    if (!item?.treeKind || !root) continue;
+    root.updateWorldMatrix(true, false);
+    if (!buckets.has(fruit)) {
+      buckets.set(fruit, { material: new THREE.MeshLambertMaterial({ color: item.color }), rows: [] });
+    }
+    const bucket = buckets.get(fruit);
+    const row = { root, fruit, bucket, points: cropPoints(root), offset: bucket.rows.length * TREE_CROP_SIZE, remaining: TREE_CROP_SIZE };
+    bucket.rows.push(row);
+    rows.set(id, row);
+  }
+
+  for (const bucket of buckets.values()) {
+    const mesh = new THREE.InstancedMesh(dropShape, bucket.material, bucket.rows.length * TREE_CROP_SIZE);
+    bucket.mesh = mesh;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (const row of bucket.rows) writeCrop(row);
+    mesh.computeBoundingSphere();
+    mesh.boundingSphere.radius += 1; // Small sway beyond static bounds.
+    group.add(mesh);
+  }
+
+  function setRemaining(row, remaining) {
+    if (row.remaining === remaining) return;
+    row.remaining = remaining;
+    writeCrop(row);
+  }
+
+  function refillCrops(at) {
+    for (const [id, readyAt] of refills) {
+      if (at < readyAt) continue;
+      setRemaining(rows.get(id), TREE_CROP_SIZE);
+      refills.delete(id);
+    }
+  }
+
+  function applyCrop(event, at = now()) {
+    const row = rows.get(event.treeId);
+    if (!row || !Number.isInteger(event.remaining)) return;
+    const remaining = Math.max(0, Math.min(TREE_CROP_SIZE, event.remaining));
+    setRemaining(row, remaining);
+    // A finite server-provided interval is authoritative. Null is the
+    // manually refilled preview; it has no timer.
+    if (remaining < TREE_CROP_SIZE && Number.isFinite(event.refillMs)) {
+      refills.set(event.treeId, at + Math.max(0, event.refillMs));
+    } else {
+      refills.delete(event.treeId);
+    }
+  }
+
+  function beginShake(row) {
+    const { root } = row;
+    const current = shakes.get(root);
+    if (current) {
+      current.elapsed = 0;
+      return;
+    }
+    const matrixFlags = [];
+    root.traverse(node => {
+      matrixFlags.push([node, node.matrixAutoUpdate, node.matrixWorldAutoUpdate]);
+      node.matrixWorldAutoUpdate = true;
+    });
+    root.matrixAutoUpdate = true;
+    shakes.set(root, { row, rotationX: root.rotation.x, rotationZ: root.rotation.z, matrixFlags, elapsed: 0 });
+  }
+
+  function restoreShake(shake) {
+    const { root } = shake.row;
+    root.rotation.x = shake.rotationX;
+    root.rotation.z = shake.rotationZ;
+    root.updateMatrix();
+    root.updateMatrixWorld(true);
+    for (const [node, local, world] of shake.matrixFlags) {
+      node.matrixAutoUpdate = local;
+      node.matrixWorldAutoUpdate = world;
+    }
+    writeCrop(shake.row);
+  }
+
+  function addPickup(drop, mesh = null, velocity = null) {
+    if (drops.some(entry => entry.id === drop.id)) return;
+    const item = COLLECTING_ITEMS[drop.itemId];
+    if (!item?.treeKind || !drop.id || !Number.isFinite(drop.x) || !Number.isFinite(drop.z)) return;
+    const bucket = buckets.get(drop.itemId);
+    if (!bucket) return;
+    if (!mesh) {
+      mesh = new THREE.Mesh(dropShape, bucket.material);
+      mesh.castShadow = true;
+      mesh.position.set(drop.x, ground(drop.x, drop.z) + DROP_RADIUS, drop.z);
+    }
+    group.add(mesh);
+    const at = now();
+    const glint = pickupGlints.attach(mesh, DROP_RADIUS+.055);
+    drops.push({ ...drop, mesh, glint, velocity: velocity ?? new THREE.Vector3(), age: 0, bounces: 0,
+      landed: !velocity, squash: 0, readyAt: at + drop.readyInMs, expiresAt: at + drop.ttlMs,
+      startX: mesh.position.x, startZ: mesh.position.z });
+  }
+
+  function removePickup(id) {
+    const index = drops.findIndex(drop => drop.id === id);
+    if (index < 0) return;
+    drops[index].mesh.removeFromParent();
+    drops.splice(index, 1);
+  }
+
+  function nearestPickup(player) {
+    if (!group.visible) return null;
+    let nearest = null, distance = COLLECTING_PICKUP_RADIUS;
+    for (const drop of drops) {
+      if (!drop.id || !drop.landed || now() < drop.readyAt || now() >= drop.expiresAt) continue;
+      const d = Math.hypot(player.x - drop.x, player.z - drop.z);
+      if (d <= distance) { distance = d; nearest = drop; }
+    }
+    return nearest;
+  }
+
+  function spawnDrops(row, count, releasedDrops = null) {
+    for (let i = 0; i < count; i++) {
+      if (!releasedDrops && drops.length >= MAX_DROPS) drops.shift().mesh.removeFromParent();
+      const mesh = new THREE.Mesh(dropShape, row.bucket.material);
+      mesh.position.copy(row.points[row.remaining + i]).applyMatrix4(row.root.matrixWorld);
+      mesh.castShadow = true;
+      const angle = random() * Math.PI * 2;
+      const velocity = new THREE.Vector3(Math.cos(angle) * (1.2 + random()), 0.65 + random(), Math.sin(angle) * (1.2 + random()));
+      if (releasedDrops?.[i]) addPickup(releasedDrops[i], mesh, velocity);
+      else drops.push({ mesh, velocity, age: 0, bounces: 0, landed: false, squash: 0 });
+      group.add(mesh);
+    }
+  }
+
+  function scatterLeaves(row) {
+    worldPoint.copy(row.points[0]).applyMatrix4(row.root.matrixWorld);
+    for (let i = 0; i < 6; i++) {
+      if (leaves.length >= MAX_LEAVES) leaves.shift().mesh.removeFromParent();
+      const mesh = new THREE.Mesh(leafShape, leafMaterial);
+      mesh.position.set(worldPoint.x + random() - 0.5, worldPoint.y, worldPoint.z + random() - 0.5);
+      leaves.push({ mesh, velocity: new THREE.Vector3(random() * 2 - 1, 0.8, random() * 2 - 1), age: 0 });
+      group.add(mesh);
+    }
+  }
+
+  function trigger(event) {
+    const row = rows.get(event.treeId);
+    if (!row || row.fruit !== event.fruit || !Number.isInteger(event.remaining)) return;
+    const at = now();
+    refillCrops(at);
+    const before = row.remaining;
+    applyCrop(event, at);
+    beginShake(row);
+    // Never recreate fruit if a crop update was already applied.
+    const released = Math.max(0, Math.min(before - row.remaining, event.count || 0));
+    spawnDrops(row, Array.isArray(event.drops)?Math.min(released,event.drops.length):released, event.drops);
+    for (const drop of event.drops ?? []) addPickup(drop);
+    scatterLeaves(row);
+  }
+
+  function clearMotion(keepPickups = false) {
+    for (const shake of shakes.values()) restoreShake(shake);
+    shakes.clear();
+    for (const effect of leaves) effect.mesh.removeFromParent();
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const drop = drops[i];
+      if (keepPickups && drop.id) {
+        drop.mesh.position.set(drop.x, ground(drop.x, drop.z) + DROP_RADIUS, drop.z); drop.landed = true;
+      } else { drop.mesh.removeFromParent(); drops.splice(i, 1); }
+    }
+
+    leaves.length = 0;
+  }
+
+  function sync(events = [], pickups = []) {
+    clearMotion();
+    refills.clear();
+    for (const row of rows.values()) setRemaining(row, TREE_CROP_SIZE);
+    const at = now();
+    for (const event of events) applyCrop(event, at);
+    for (const drop of pickups) addPickup(drop);
+  }
+
+  function animateShakes(dt) {
+    for (const [root, shake] of shakes) {
+      shake.elapsed += dt;
+      if (shake.elapsed > SHAKE_DURATION) {
+        restoreShake(shake);
+        shakes.delete(root);
+        continue;
+      }
+      const wave = Math.sin(shake.elapsed * 29) * Math.exp(-shake.elapsed * 5);
+      root.rotation.x = shake.rotationX + wave * 0.032;
+      root.rotation.z = shake.rotationZ + wave * 0.055;
+      root.updateMatrixWorld(true);
+      writeCrop(shake.row);
+    }
+  }
+
+  function animateDrops(dt, player) {
+    const at = now();
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const drop = drops[i];
+      const { mesh, velocity } = drop;
+      drop.age += dt;
+      if (drop.id ? at >= drop.expiresAt : drop.age > dropLifetime) {
+        mesh.removeFromParent();
+        drops.splice(i, 1);
+        continue;
+      }
+      if (!drop.landed) {
+        velocity.y -= 9 * dt;
+        mesh.position.addScaledVector(velocity, dt);
+        if (drop.id) {
+          const t = Math.min(1, drop.age / 0.85);
+          mesh.position.x = drop.startX + (drop.x - drop.startX) * t;
+          mesh.position.z = drop.startZ + (drop.z - drop.startZ) * t;
+        }
+        mesh.rotation.x += dt * 4;
+        mesh.rotation.z += dt * 3;
+        const floor = ground(mesh.position.x, mesh.position.z) + DROP_RADIUS;
+        if (mesh.position.y <= floor) {
+          mesh.position.y = floor;
+          drop.squash = IMPACT_DURATION;
+          drop.bounces++;
+          velocity.y = Math.abs(velocity.y) * 0.38;
+          velocity.x *= 0.57;
+          velocity.z *= 0.57;
+          if (drop.bounces >= 4 || velocity.y < 0.3) {
+            drop.landed = true;
+            if (drop.id) mesh.position.set(drop.x, ground(drop.x, drop.z) + DROP_RADIUS, drop.z);
+          }
+        }
+      }
+      if (drop.squash > 0) {
+        drop.squash = Math.max(0, drop.squash - dt);
+        const squash = Math.sin(drop.squash / IMPACT_DURATION * Math.PI) * 0.3;
+        mesh.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
+      }
+      if (drop.glint) {
+        const show = player && drop.landed && at >= drop.readyAt;
+        pickupGlints.update(drop.glint,drop.x,drop.z,at,show ? Math.hypot(player.x-drop.x,player.z-drop.z) : Infinity);
+      }
+    }
+  }
+
+  function animateLeaves(dt) {
+    for (let i = leaves.length - 1; i >= 0; i--) {
+      const leaf = leaves[i];
+      const { mesh, velocity } = leaf;
+      leaf.age += dt;
+      velocity.y -= 4 * dt;
+      mesh.position.addScaledVector(velocity, dt);
+      mesh.rotation.x += dt * 8;
+      mesh.rotation.z += dt * 5;
+      if (leaf.age > 1.5) {
+        mesh.removeFromParent();
+        leaves.splice(i, 1);
+      }
+    }
+  }
+
+  function update(delta, visible = true, player = null) {
+    if (disposed) return;
+    group.visible = visible;
+    if (!visible) {
+      // No exterior motion should linger or consume time while indoors.
+      if (shakes.size || leaves.length || drops.some(drop => !drop.landed)) clearMotion(true);
+      for (const drop of [...drops]) if (drop.id && now() >= drop.expiresAt) removePickup(drop.id);
+      return;
+    }
+    if (refills.size) refillCrops(now());
+    if (!shakes.size && !drops.length && !leaves.length) return;
+    const dt = Math.max(0, Math.min(0.05, delta));
+    animateShakes(dt);
+    animateDrops(dt, player);
+    animateLeaves(dt);
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    clearMotion();
+    group.removeFromParent();
+    for (const { material, mesh } of buckets.values()) {
+      mesh.dispose();
+      material.dispose();
+    }
+    dropShape.dispose();
+    pickupGlints.dispose();
+    leafShape.dispose();
+    leafMaterial.dispose();
+    rows.clear();
+    buckets.clear();
+    refills.clear();
+  }
+
+  return { trigger, update, sync, applyCrop, addPickup, removePickup, nearestPickup, dispose };
+}

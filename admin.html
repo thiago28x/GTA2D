@@ -280,6 +280,8 @@
     }
     table { border-collapse: separate; border-spacing: 0; width: 100%; }
     #users-table { min-width: 1240px; }
+    #users-table .dirty-user { outline: 1px solid #f3b84d; outline-offset: -1px; }
+    #users-table .user-edit-state { color: #f3b84d; display: block; margin-top: 4px; font-size: 11px; }
     #islands-table { min-width: 880px; }
 
     th {
@@ -437,6 +439,20 @@
     .setting input[readonly] { color: var(--muted); background: #10141f; }
     .setting small { color: var(--muted); font-weight: 400; line-height: 1.45; }
 
+    /* ---------- changelog ---------- */
+    #changelog-list { display: flex; flex-direction: column; gap: 10px; max-width: 920px; }
+    .changelog-entry {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel-2);
+    }
+    .changelog-entry.current { border-color: var(--accent); }
+    .changelog-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 5px; }
+    .changelog-version { font: 800 16px ui-monospace, "SF Mono", Consolas, monospace; color: var(--accent); }
+    .changelog-date { color: var(--muted); font: 600 12.5px ui-monospace, "SF Mono", Consolas, monospace; }
+    .changelog-entry p { margin: 0; color: var(--text); }
+
     @media (max-width: 900px) {
       body { padding: 0 14px 36px; }
       .panel { padding: 14px; }
@@ -476,7 +492,7 @@
     <div id="remote-admin-google"></div>
   </section>
   <main id="local-admin" hidden>
-  <div id="msg"></div>
+  <div id="msg" role="status"></div>
   <nav class="tabs" role="tablist" aria-label="Admin sections">
     <button class="tab" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true">Users</button>
     <button class="tab" id="payments-tab" role="tab" aria-controls="payments-panel" aria-selected="false">Payments</button>
@@ -484,13 +500,14 @@
     <button class="tab" id="funnel-tab" role="tab" aria-controls="funnel-panel" aria-selected="false">Funnel</button>
     <button class="tab" id="islands-tab" role="tab" aria-controls="islands-panel" aria-selected="false">Islands</button>
     <button class="tab" id="server-tab" role="tab" aria-controls="server-panel" aria-selected="false">Server</button>
+    <button class="tab" id="changelog-tab" role="tab" aria-controls="changelog-panel" aria-selected="false">Changelog</button>
   </nav>
   <section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
     <div class="users-tools">
-      <input id="q" type="search" placeholder="Search username or email…" autocomplete="off">
+      <input id="q" type="search" placeholder="Search username or email…" aria-label="Search users" autocomplete="off">
       <button id="refresh">Refresh</button>
       <button id="create-test-user" class="btn-primary" type="button">Create test user</button>
-      <span id="total"></span>
+      <span id="total" role="status"></span>
     </div>
     <div class="table-wrap">
       <table id="users-table">
@@ -511,6 +528,9 @@
         </thead>
         <tbody id="rows"></tbody>
       </table>
+    </div>
+    <div class="users-tools" aria-label="Users pagination">
+      <button id="users-prev" type="button" disabled>Previous</button><span id="users-page" role="status"></span><button id="users-next" type="button" disabled>Next</button>
     </div>
   </section>
   <section class="panel" id="payments-panel" role="tabpanel" aria-labelledby="payments-tab" hidden>
@@ -621,8 +641,8 @@
       <span id="load-admission"></span>
       <span id="load-updated"></span>
     </div>
-    <p class="panel-desc">Live MMO load, refreshed every 2 seconds. Sparklines and peaks cover
-      the last ~5 minutes / since this page opened. The game loop is single-threaded, so
+    <p class="panel-desc">Live MMO load, refreshed every 2 seconds while this tab is open. Sparklines and peaks cover
+      the last 150 active samples / since this page opened. The online header refreshes less often on other admin tabs. The game loop is single-threaded, so
       <b>Game CPU</b> (100% = one full core) and <b>tick p95</b> are the numbers that saturate
       first as players join — whole-box CPU can look calm while the game core is pegged.</p>
     <div class="load-cards" id="load-cards"></div>
@@ -661,10 +681,16 @@
       <label class="setting">HTTP<input id="setting-http" readonly><small>Game HTTP endpoint</small></label>
       <label class="setting">WS<input id="setting-ws" readonly><small>Game WebSocket endpoint</small></label>
     </div>
-    <button id="save-settings" class="btn-primary" type="button">Save settings</button>
+    <button id="save-settings" class="btn-primary" type="button" disabled>Save settings</button> <span id="settings-edit-status" role="status"></span>
+  </section>
+  <section class="panel" id="changelog-panel" role="tabpanel" aria-labelledby="changelog-tab" hidden>
+    <h2>Changelog</h2>
+    <p class="panel-desc">What shipped in each production version, newest first. The version this
+      server is running is marked <b>current</b>.</p>
+    <div id="changelog-list"></div>
   </section>
   </main>
-  <script src="admin.js"></script>
+  <script type="module" src="admin.js"></script>
 </body>
 
 </html>

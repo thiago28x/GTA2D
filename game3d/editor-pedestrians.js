@@ -1,47 +1,72 @@
 import * as THREE from "three";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
-import { surfaceHeight } from "../shared/island-math.js";
+import { surfaceHeight, OCEAN_SURFACE_Y, isOnLandOrBridge } from "../shared/island-math.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { NpcManager } from "../shared/npc-manager.js";
 import { pedestrianSettings } from "../shared/pedestrian-settings.js";
+import { bindPopulationNumber, populationSettingEdit } from "./editor-population-setting.js";
+import { EditorPopulationModels } from "./editor-population-models.js";
+import { createPopulationFields } from "./editor-population-panel.js";
 
 const el = id => document.getElementById(id);
 
-// Run the room's pedestrian simulation with inexpensive markers visible at island scale.
+// Display the real population, with optional movement, routes and island-scale markers.
 export class EditorPedestrians {
-  constructor(scene, readMap, save, redraw) {
+  constructor(scene, readMap, save, redraw, readSettings=readMap) {
     this.scene = scene;
+    this.redraw=redraw;
     this.readMap = readMap;
-    this.active = false;
-    const toggle = el("btnPeds");
-    toggle.onclick = () => {
-      this.active = !this.active;
-      el("pedPanel").hidden = !this.active;
-      toggle.classList.toggle("active", this.active);
-      toggle.setAttribute("aria-pressed", String(this.active));
-      if (!this.active) this.invalidate();
-      redraw();
+    this.readSettings=readSettings;
+    this.populationFields=createPopulationFields("ped",pedestrianSettings,{statsId:"pedRoadStats"});
+    this.previewPaused=false;this.panelFrame=0;
+    this.active = false; this.running=false;
+    this.models=new EditorPopulationModels(scene,redraw);
+    el("pedRun").onclick=()=>{
+      this.running=!this.running;
+      el("pedRun").textContent=this.running?"Pause movement":"Play movement";
+      this.syncPanel();redraw();
     };
-    el("pedClose").onclick = () => toggle.click();
+    el("pedTime").onchange=()=>{this.invalidate();redraw();};
     el("pedRoad").onchange = () => this.highlight();
-    el("pedLines").onchange = () => { if (this.lines) this.lines.visible = el("pedLines").checked; };
-    el("pedRestart").onclick = () => this.invalidate();
+    el("pedLines").onchange = () => { if (this.lines) this.lines.visible = el("pedLines").checked; redraw(); };
+    el("pedDots").onchange=()=>{if(this.dots)this.dots.visible=el("pedDots").checked;el("pedDotLegend").hidden=!el("pedDots").checked;redraw();};
+    el("pedRestart").onclick = () => {this.invalidate();redraw();};
     for (const id of ["pedSpacing", "pedLimit", "pedWeight"]) {
       const input = el(id);
-      const apply = () => {
-        if (!this.manager) return;
-        const val = input.valueAsNumber;
-        if (!Number.isFinite(val)) return;
-        const settings = pedestrianSettings(this.map.pedestrians, this.map.roads.paths);
-        if (id === "pedWeight") settings.roads[el("pedRoad").value] = val;
-        else settings[id === "pedSpacing" ? "spacing" : "limit"] = val;
-        save(pedestrianSettings(settings, this.map.roads.paths));
+      bindPopulationNumber(input,()=>{
+        if(el("trafficPanel").hidden)return;
+        const map=this.readSettings(),paths=map.roads?.paths??[];
+        const field=id==="pedWeight"?"weight":id==="pedSpacing"?"spacing":"limit";
+        const result=populationSettingEdit(pedestrianSettings,map.pedestrians,paths,field,input.valueAsNumber,el("pedRoad").value);
+        input.value=result.value;
+        if(!result.changed)return;
+        save(result.settings);
         this.invalidate();
         redraw();
-      };
-      input.oninput = apply;
-      input.onchange = apply;
+      });
     }
+  }
+
+  get wantsFrame(){return this.active&&(!this.manager||this.visualDirty||this.running&&Number(el("pedSpeed").value)>0);}
+  actorPosition(id){
+    const a=this.manager?.authoredActors.get("anchor:"+id);
+    if(a)return {x:a.x,z:a.z,heading:a.heading,presetId:a.presetId};
+    const plan=[...(this.manager?.authoredPlan.people??[]),...(this.manager?.authoredPlan.wildlife??[])].find(s=>s.id==="anchor:"+id);
+    return plan?{x:plan.x,z:plan.z,heading:plan.heading,presetId:plan.preset}:null;
+  }
+  previewActor(id,pos){
+    this.dragOverride=pos?{id:"anchor:"+id,...pos}:null;
+    this.visualDirty=true;
+    this.redraw();
+  }
+
+  setActive(active){
+    this.active=active;
+    el("pedPanel").hidden=!active;
+    el("btnPeds").classList.toggle("active",active);
+    el("btnPeds").setAttribute("aria-pressed",String(active));
+    if(!active){this.dragOverride=null;this.visualDirty=false;this.running=false;el("pedRun").textContent="Play movement";this.invalidate();this.models.hide();}
+    else {this.models.group.visible=true;this.syncPanel();}
   }
 
   invalidate() {
@@ -52,31 +77,45 @@ export class EditorPedestrians {
       mesh.material.dispose();
     }
     this.manager = this.lines = this.dots = null;
+    this.requestPanelSync();
+  }
+
+  requestPanelSync(){
+    if((!this.active&&el("trafficPanel").hidden)||this.panelFrame)return;
+    this.panelFrame=requestAnimationFrame(()=>{this.panelFrame=0;this.syncPanel();});
+  }
+
+  setPreviewPaused(paused){
+    if(this.previewPaused===paused)return;
+    this.previewPaused=paused;this.requestPanelSync();
+  }
+
+  syncPanel(){
+    if(this.active)el("pedStats").textContent=this.manager?this.previewStats:"Preparing population…";
+    this.syncRoadPanel();
+  }
+
+  syncRoadPanel(){
+    if(el("trafficPanel").hidden&&!this.active)return;
+    const state=this.populationFields.sync(this.readSettings());
+    if(!this.manager||this.previewPaused){
+      this.populationFields.authoringHint(state,true);
+      el("pedRoadStats").textContent="Density settings save with the map.";
+    }else this.highlight();
   }
 
   start() {
     const map = this.map = this.readMap();
+    this.models.setMap(map);
     const { colliders } = buildIslandStaticLayout({ map });
     const manager = this.manager = new NpcManager({ map, colliders });
     const people = manager.spawnDefaultPopulation({ drivers: 0 });
-    const streetCount = people.length;
     const beaches = manager.spawnBeachPopulation();
+    manager.syncNightWorkers(el("pedTime").value==="night");
     const { nodes, sidewalkLength, population } = manager.network;
     const settings = pedestrianSettings(map.pedestrians, map.roads.paths);
-    if (document.activeElement !== el("pedSpacing")) el("pedSpacing").value = settings.spacing;
-    if (document.activeElement !== el("pedLimit")) el("pedLimit").value = settings.limit;
-    const road = el("pedRoad");
-    const previous = road.value;
-    road.replaceChildren(new Option("All roads", ""));
-    for (const r of map.roads.paths ?? []) {
-      road.add(new Option((r.name || r.id) + (settings.roads[r.id] != null ? " · " + settings.roads[r.id] + "×" : ""), r.id));
-    }
-    if (map.roads.paths?.some(r => r.id === previous)) road.value = previous;
-    const count = people.filter(n => n.routineId === "stroll").length;
-    el("pedStats").textContent = count + " civilians · " + (streetCount - count) + " patrols · " +
-      (people.length - streetCount) + " beach · " +
-      (sidewalkLength / 1000).toFixed(1) + " km" + (population === settings.limit ? " · At limit" : "");
-
+    this.populationFields.sync(map,settings);
+    this.previewStats="";
     const vertices = [];
     this.segments = [];
     for (const a of nodes) {
@@ -100,16 +139,20 @@ export class EditorPedestrians {
     this.lines.visible = el("pedLines").checked;
     this.lines.renderOrder = 100;
     const points = new THREE.BufferGeometry();
-    points.setAttribute("position", new THREE.BufferAttribute(new Float32Array(people.length * 3), 3));
-    this.dots = new THREE.Points(points, new THREE.PointsMaterial({ ...overlay, color: 0xffde52, size: 5, sizeAttenuation: false }));
+    const capacity=Math.max(1,manager.npcs.length+manager.wildlife.length+64);
+    points.setAttribute("position", new THREE.BufferAttribute(new Float32Array(capacity*3), 3));
+    points.setAttribute("color",new THREE.BufferAttribute(new Float32Array(capacity*3),3));
+    this.dots = new THREE.Points(points, new THREE.PointsMaterial({ ...overlay, vertexColors:true, size: 3, sizeAttenuation: false }));
     this.dots.frustumCulled = false;
+    this.dots.visible = el("pedDots").checked;
     this.dots.renderOrder = 101;
     this.scene.add(this.lines, this.dots);
+    this.updateMarkers();
     this.highlight();
   }
 
   highlight() {
-    if (!this.manager) return;
+    if(!this.manager||this.previewPaused){this.populationFields.authoringHint(this.populationFields.sync(this.readSettings()),true);el("pedRoadStats").textContent="Density settings save with the map.";return;}
     const id = el("pedRoad").value;
     const settings = pedestrianSettings(this.map.pedestrians, this.map.roads.paths);
     const colors = this.lines.geometry.attributes.color;
@@ -122,6 +165,7 @@ export class EditorPedestrians {
     const available = this.segments.includes(id);
     const localCount = this.manager.npcs.filter(n => n.routineId === "stroll" &&
       this.manager.network.nodes[n.routineState.currentNodeId]?.roadId === id).length;
+    el("pedRoadStats").textContent=this.manager.npcs.filter(n=>n.routineId==="stroll").length+" road pedestrians in the preview";
     el("pedWeight").disabled = !id || !available;
     if (document.activeElement !== el("pedWeight")) el("pedWeight").value = settings.roads[id] ?? 1;
     el("pedHint").textContent = !id ? "Select a road to adjust its share of civilians." :
@@ -132,14 +176,40 @@ export class EditorPedestrians {
   update(dt, fleet) {
     if (!this.active) return;
     if (!this.manager) this.start();
-    const speed = Number(el("pedSpeed").value);
+    const speed = this.running&&!this.previewPaused&&!this.dragOverride?Number(el("pedSpeed").value):0;
     // Editor cars are raw traffic data, without the room's vehicle state wrapper.
     const trafficVehicles = fleet?.map(({ id, x, z, speed, heading }) =>
       ({ id, x, z, speed, heading, state: VEHICLE_STATE.TRAFFIC })) ?? [];
     const options = { trafficVehicles };
-    for (let i = 0; i < speed; i++) this.manager.update(dt, options);
-    const positions = this.dots.geometry.attributes.position;
-    this.manager.npcs.forEach(({ x, z }, i) => positions.setXYZ(i, x, surfaceHeight(x, z, this.map) + 0.5, z));
-    positions.needsUpdate = true;
+    for(let i=0;i<speed;i++)this.manager.update(dt,options);
+    if(speed>0||this.visualDirty)this.updateMarkers();
+  }
+
+  updateMarkers(){
+    const manager=this.manager,override=this.dragOverride;
+    const actors=[...manager.npcs,...manager.wildlife].map(a=>override&&a.authoredPopulation?.id===override.id?{...a,x:override.x,z:override.z,pose:"idle"}:a);
+    if(override&&!actors.some(a=>a.authoredPopulation?.id===override.id)&&override.presetId){
+      actors.push({id:"editor-drag:"+override.id,presetId:override.presetId,x:override.x,z:override.z,heading:override.heading??0,pose:"idle",animPhase:0,authoredPopulation:{id:override.id}});
+    }
+    this.visualDirty=false;
+    this.models.sync(actors);
+    const g=this.dots.geometry;
+    if(g.attributes.position.count<actors.length){
+      g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(actors.length*3),3));
+      g.setAttribute("color",new THREE.BufferAttribute(new Float32Array(actors.length*3),3));
+    }
+    const positions=g.attributes.position,colors=g.attributes.color,color=new THREE.Color();
+    let authored=0,automatic=0,wild=0;
+    actors.forEach((npc,i)=>{
+      const animal=npc.presetId?.startsWith("wildlife_");if(animal)wild++;else if(npc.authoredPopulation)authored++;else automatic++;
+      color.setHex(animal?0x94e18e:npc.authoredPopulation?0xff9848:0xffde52);
+      colors.setXYZ(i,color.r,color.g,color.b);
+      const y=animal&&!isOnLandOrBridge(npc.x,npc.z,0,this.map)?OCEAN_SURFACE_Y:surfaceHeight(npc.x,npc.z,this.map);
+      positions.setXYZ(i,npc.x,y+.5,npc.z);
+    });
+    g.setDrawRange(0,actors.length);positions.needsUpdate=colors.needsUpdate=true;
+    const {rejected,capped}=manager.authoredPlan;
+    const text=actors.length+" active · "+automatic+" automatic · "+authored+" placed · "+wild+" wildlife"+(rejected?" · "+rejected+" blocked sites":"")+(capped?" · "+capped+" capped":"");
+    if(text!==this.previewStats){this.previewStats=text;el("pedStats").textContent=text;}
   }
 }

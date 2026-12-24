@@ -1,7 +1,7 @@
 import { prepareBuild } from "./customs.js";
 import { withResprayFinish } from "../../shared/respray-paints.js";
 import crypto from "crypto";
-import { canGarageStoreKind, getVehicleKind } from "../../shared/vehicle-ownership.js";
+import { canGarageStoreKind, canGarageStoreSavedVehicle, getVehicleKind } from "../../shared/vehicle-ownership.js";
 
 function parseJsonObj(val) {
   if (!val) return {};
@@ -108,6 +108,7 @@ export const pgVehicleMethods = {
   },
 
   async getOwnedVehicle(vehicleId) {
+    if(typeof vehicleId!=="string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(vehicleId))return null;
     const rows = await this.sql`
       SELECT id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       FROM owned_vehicles
@@ -170,7 +171,9 @@ export const pgVehicleMethods = {
       if (Number(player.money) < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
       const nextMoney = Number(player.money) - cost;
-      await tx`UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}`;
+      await tx`UPDATE players SET money = ${nextMoney},
+        stats = stats || jsonb_build_object('cashSpent',COALESCE((stats->>'cashSpent')::bigint,0)+${cost}),
+        updated_at = NOW() WHERE id = ${playerId}`;
       await tx`INSERT INTO player_garages (player_id, garage_id) VALUES (${playerId}, ${garageId})`;
       await tx`
         INSERT INTO economy_ledger (idempotency_key, player_id, delta_money, reason, meta)
@@ -244,7 +247,10 @@ export const pgVehicleMethods = {
       if (Number(player.money) < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
       const nextMoney = Number(player.money) - cost;
       const vehicleId = crypto.randomUUID();
-      await tx`UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}`;
+      await tx`UPDATE players SET money = ${nextMoney},
+        stats = stats || jsonb_build_object('cashSpent',COALESCE((stats->>'cashSpent')::bigint,0)+${cost})
+        || jsonb_build_object('carsBought',COALESCE((stats->>'carsBought')::bigint,0)+1),
+        updated_at = NOW() WHERE id = ${playerId}`;
       const [inserted] = await tx`
         INSERT INTO owned_vehicles (id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type)
         VALUES (${vehicleId}::uuid, ${playerId}, ${modelId}, ${kind}, ${paint}, '{}'::jsonb, ${garageId}, 'stored', 'dealership')
@@ -326,7 +332,9 @@ export const pgVehicleMethods = {
       }
       const customization = prepared?.customization ?? (prevCust.upgrades
         ? {...prevCust,upgrades:nextUpgrades} : nextUpgrades);
-      await tx`UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}`;
+      await tx`UPDATE players SET money = ${nextMoney},
+        stats = stats || jsonb_build_object('cashSpent',COALESCE((stats->>'cashSpent')::bigint,0)+${cost}),
+        updated_at = NOW() WHERE id = ${playerId}`;
       const [updated] = await tx`
         UPDATE owned_vehicles
         SET customization = ${JSON.stringify(customization)}::jsonb, color_hex = ${prepared?.color ?? vehicle.color_hex}, updated_at = NOW()
@@ -386,7 +394,10 @@ export const pgVehicleMethods = {
       const upgrades = withResprayFinish(rowToPublicVehicle(vehicle).upgrades, finish);
       const customization = oldCustomization.upgrades && typeof oldCustomization.upgrades === "object"
         ? { ...oldCustomization, upgrades } : upgrades;
-      await tx`UPDATE players SET money = ${nextMoney}, updated_at = NOW() WHERE id = ${playerId}`;
+      await tx`UPDATE players SET money = ${nextMoney},
+        stats = stats || jsonb_build_object('cashSpent',COALESCE((stats->>'cashSpent')::bigint,0)+${cost})
+        || jsonb_build_object('resprays',COALESCE((stats->>'resprays')::bigint,0)+1),
+        updated_at = NOW() WHERE id = ${playerId}`;
       const [updated] = await tx`
         UPDATE owned_vehicles
         SET color_hex = ${color}, customization = ${JSON.stringify(customization)}::jsonb,
@@ -401,6 +412,7 @@ export const pgVehicleMethods = {
       return {
         ok: true,
         idempotentReplay: false,
+        statsCommitted: true,
         money: nextMoney,
         vehicle: rowToPublicVehicle(updated),
       };
@@ -489,7 +501,7 @@ export const pgVehicleMethods = {
         return { ok: false, error: "VEHICLE_NOT_ACTIVE_HERE" };
       }
       const kind = vehicle.kind || getVehicleKind(vehicle.vehicle_model);
-      if (garageConfig && !canGarageStoreKind(garageConfig, kind)) {
+      if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, vehicle.vehicle_model, kind)) {
         return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
       }
       if (garageConfig && Number.isFinite(garageConfig.capacity)) {
@@ -508,6 +520,44 @@ export const pgVehicleMethods = {
         RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       `;
       return { ok: true, vehicle: rowToPublicVehicle(updated) };
+    });
+  },
+
+  async claimAndStoreVehicle({
+    playerId,
+    modelId,
+    paint = null,
+    garageId,
+    garageConfig,
+  }) {
+    const kind = getVehicleKind(modelId);
+    return this.sql.begin(async (tx) => {
+      const [player] = await tx`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+      if (!player) return { ok: false, error: "PLAYER_NOT_FOUND" };
+      if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, modelId, kind)) {
+        return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
+      }
+      if (garageConfig && Number.isFinite(garageConfig.capacity)) {
+        const [{ count }] = await tx`
+          SELECT COUNT(*)::int AS count FROM owned_vehicles
+          WHERE owner_player_id = ${playerId} AND garage_id = ${garageId}
+        `;
+        if (count >= garageConfig.capacity) {
+          return { ok: false, error: "GARAGE_FULL", capacity: garageConfig.capacity };
+        }
+      }
+      const vehicleId = crypto.randomUUID();
+      const [inserted] = await tx`
+        INSERT INTO owned_vehicles (
+          id, owner_player_id, vehicle_model, kind, color_hex, customization,
+          garage_id, status, acquisition_type, acquisition_reference
+        ) VALUES (
+          ${vehicleId}::uuid, ${playerId}, ${modelId}, ${kind}, ${paint}, '{}'::jsonb,
+          ${garageId}, 'stored', 'garage_park', ${garageId}
+        )
+        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
+      `;
+      return { ok: true, vehicle: rowToPublicVehicle(inserted) };
     });
   },
 

@@ -1,0 +1,7 @@
+.controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+.controls label { display:flex; gap:7px; align-items:center; color:var(--dim); }
+.controls button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); }
+#viewport { height:min(65vh, 560px); min-height:280px; background:#9cc6d4; border-radius:8px; overflow:hidden; cursor:pointer; }
+#viewport canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
+#status { color:var(--accent); min-height:28px; }
+a { color:var(--accent); }

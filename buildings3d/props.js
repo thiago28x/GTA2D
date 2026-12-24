@@ -492,9 +492,19 @@ export function createPicnicTable({ woodColor = "#8c5733", darkColor = "#5e3820"
 /**
  * Plastic / metal patio lawn chair (Refs #5 & #7)
  */
+const chairSeatMatCache = new Map();
+function getChairSeatMat(seatColor) {
+  let mat = chairSeatMatCache.get(seatColor);
+  if (!mat) {
+    mat = createPixelMaterial(createWoodPlankTexture(seatColor, 419));
+    chairSeatMatCache.set(seatColor, mat);
+  }
+  return mat;
+}
+
 export function createLawnChair({ seatColor = "#e6e8ea", frameColor = "#d0d4d9" } = {}) {
   const group = new THREE.Group();
-  const seatMat = createPixelMaterial(seatColor);
+  const seatMat = getChairSeatMat(seatColor);
   const frameMat = createPixelMaterial(frameColor);
 
   const seat = createWorldBox(0.52, 0.08, 0.48, seatMat);

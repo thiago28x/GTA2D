@@ -101,3 +101,7 @@ own `storyline: true` preset named after the character; add it to
 Validation throws on duplicate ids, unknown presets/anchors/missions,
 incomplete cards, or missing tier-2 portraits. Run
 `bun test server/test/npc-registry.test.js`.
+
+## Future visual polish: female torso contour
+
+The current rounded profile is approved. If a more squared, tapered silhouette is preferred later, adjust the shared `createContouredBodice` profile in `npcs3d/fashion-fit.js` (the arc and column depth weights). Keep the preset-level opt-in, garment fit, existing size and excluded body presets intact. No change is planned yet.

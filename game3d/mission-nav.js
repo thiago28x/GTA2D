@@ -164,7 +164,7 @@ export class MissionNav {
 
   drawMinimap(ctx, worldToMap, player, objective, waypoint = null, { dashed = false } = {}) {
     const destination = waypoint ?? objective;
-    const route = this.route(player, destination, { connectDestination: !waypoint });
+    const route = this.route(player, destination, { connectDestination: true });
     const color = waypoint ? WAYPOINT_COLOR : undefined;
     drawRoadRoute(ctx, worldToMap, route, color, { dashed });
     drawRoadApproach(ctx, worldToMap, route, destination, color);

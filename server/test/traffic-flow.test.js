@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { buildIslandStaticLayout, StaticColliderGrid } from "../../shared/island-layout.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
+import { trafficPopulation } from "../../shared/traffic-settings.js";
 import { REGIONS } from "../../shared/regions.js";
 import { buildRoadLaneGraph, samplePathAt, spawnTrafficFleet, stepTraffic } from "../../shared/traffic-ai.js";
 import { loadRegionMap } from "../world/map-loader.js";
@@ -108,7 +109,8 @@ for (const region of REGIONS) {
       trafficCount: region.trafficCount, parkedVehicles: initialParkedVehicles,
     });
     const cars = [...registry.vehicles.values()].filter(v => v.trafficData);
-    expect(cars.length).toBe(region.trafficCount);
+    const target = map.traffic ? trafficPopulation(registry.trafficGraph.lanes,map.traffic,map.roads.paths,region.trafficCount).population : region.trafficCount;
+    expect(cars.length).toBe(target);
     const players = new Map();
     let longestStop = 0, speedSum = 0, maxTravel = 0, closestSq = Infinity;
     for (let i = 0; i < 3600; i++) {

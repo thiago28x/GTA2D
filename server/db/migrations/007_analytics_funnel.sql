@@ -79,8 +79,14 @@ WHERE p.signup_method IS NULL
   AND EXISTS (SELECT 1 FROM auth_credentials c WHERE c.player_id = p.id);
 UPDATE players SET setup_completed_at = created_at
 WHERE setup_completed_at IS NULL AND onboarded = TRUE;
-UPDATE players SET first_play_at = COALESCE(last_login_at, created_at)
-WHERE first_play_at IS NULL AND onboarded = TRUE;
+-- Only recover first play from actual non-impersonated gameplay records.
+-- The previous approximation (onboarded = played) ran at every boot and
+-- incorrectly counted new players who had only finished character setup.
+UPDATE players p SET first_play_at = s.first_play_at
+FROM (
+  SELECT player_id, MIN(started_at) AS first_play_at FROM play_sessions
+  WHERE is_impersonation = FALSE GROUP BY player_id
+) s WHERE p.id = s.player_id AND p.first_play_at IS NULL;
 UPDATE players SET activated_at = created_at
 WHERE activated_at IS NULL AND crime_missions > 0;
 UPDATE players SET last_active_at = last_login_at

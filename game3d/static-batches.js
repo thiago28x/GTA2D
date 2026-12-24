@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { optimizeViceKeyStaticRendering } from "./vice-key-static-render.js";
+import { uncachedNpcAtlas } from "./npc-atlas-cache.js";
 
 // Distinct material objects are common in procedural buildings even when
 // they reference the same immutable paint/texture. Only coalesce a conservative
@@ -103,14 +104,18 @@ function mergeMeshes(root, meshes, owned, vertexPaint) {
 
 function batchGroup(root, boundaries, spatial = false, owned = null, {
   editable = false, equivalentMaterials = false, styleKeys = new WeakMap(),
+  spatialGeometryCenters = false, spatialCellMeters = 24,
 } = {}) {
   const batches = new Map();
+  const spatialCenter = new THREE.Vector3(), spatialSize = new THREE.Vector3();
   const lookup = (material) => {
     if (!styleKeys.has(material)) styleKeys.set(material, equivalentStaticPaintKey(material));
     return styleKeys.get(material);
   };
   function visit(obj) {
-    if (boundaries.has(obj) || !obj.visible || obj.renderOrder !== 0) return;
+    // Terrain cells share the complete cap vertex/index buffers with
+    // distinct draw ranges. Never bake those full attributes per cell.
+    if (boundaries.has(obj) || obj.userData.terrainChunk || obj.userData.openableGarageDoor || !obj.visible || obj.renderOrder !== 0) return;
     if (!obj.isMesh) {
       for (const child of obj.children) visit(child);
       return;
@@ -139,7 +144,37 @@ function batchGroup(root, boundaries, spatial = false, owned = null, {
     // Keep long roads and ground decorations independently frustum-cullable.
     if (spatial) {
       const e = obj.matrixWorld.elements;
-      key += "/" + Math.floor(e[12] / 24) + "/" + Math.floor(e[14] / 24);
+      let x = e[12], z = e[14], cellMeters = 24;
+      const centered = spatialGeometryCenters &&
+        material.opacity === 1 && material.depthWrite && material.depthTest && material.colorWrite &&
+        material.blending === THREE.NormalBlending && material.depthFunc === THREE.LessEqualDepth &&
+        !material.stencilWrite && !material.alphaHash && !material.alphaTest && !material.premultipliedAlpha &&
+        material.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+      if (centered) {
+        cellMeters = spatialCellMeters;
+        // Road strips and other procedural meshes can store already-world
+        // coordinates in their vertex buffers, leaving their transform at
+        // the origin. Their actual geometry center, not that origin, belongs
+        // in the intended spatial batch.
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        const box = geometry.boundingBox;
+        if (box && !box.isEmpty()) {
+          box.getCenter(spatialCenter).applyMatrix4(obj.matrixWorld);
+          box.getSize(spatialSize);
+          const width = Math.abs(e[0])*spatialSize.x + Math.abs(e[4])*spatialSize.y + Math.abs(e[8])*spatialSize.z;
+          const depth = Math.abs(e[2])*spatialSize.x + Math.abs(e[6])*spatialSize.y + Math.abs(e[10])*spatialSize.z;
+          if ([spatialCenter.x,spatialCenter.z,width,depth].every(Number.isFinite)) {
+            // A very long piece keeps its own bound rather than dragging
+            // many small cell-local meshes into every frustum.
+            if (width > spatialCellMeters*2 || depth > spatialCellMeters*2) return;
+            x = spatialCenter.x;
+            z = spatialCenter.z;
+          }
+        }
+      }
+      // Preserve the old origin/cell grouping for non-standard material
+      // semantics whose painter/depth order may matter.
+      key += "/" + (centered ? "center/" : "origin/") + Math.floor(x / cellMeters) + "/" + Math.floor(z / cellMeters);
     }
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(obj);
@@ -157,7 +192,7 @@ export function batchEditableModel(root) {
   const excluded = new Set();
   root.traverse(mesh => {
     // Foundation supports and loose props move independently after batching.
-    if (mesh.userData.footing || mesh.userData.groundY !== undefined) excluded.add(mesh);
+    if (mesh.userData.footing || mesh.userData.groundY !== undefined || mesh.userData.openableGarageDoor) excluded.add(mesh);
     if (mesh.userData.lawn) for (const prop of mesh.parent.children) excluded.add(prop);
     if (mesh !== root && (mesh.userData.groundPad || mesh.userData.picketFence || mesh.userData.editorId)) excluded.add(mesh);
   });
@@ -167,7 +202,10 @@ export function batchEditableModel(root) {
 }
 
 // Run once after authored map edits in gameplay.
-export function batchStaticCity(island, world, { optimizeViceKey = false, cityMaterialBatching = false } = {}) {
+export function batchStaticCity(island, world, {
+  optimizeViceKey = false, cityMaterialBatching = false,
+  spatialGeometryCenters = true, spatialCellMeters = 48,
+} = {}) {
   const owned = [];
   const styleKeys = new WeakMap();
   for (const { group, cullables } of [island, world]) {
@@ -193,10 +231,16 @@ export function batchStaticCity(island, world, { optimizeViceKey = false, cityMa
         batchGroup(root, boundaries, false, owned, { equivalentMaterials: cityMaterialBatching && eligible.has(root), styleKeys });
       }
     }
-    batchGroup(group, boundaries, true, owned, { styleKeys });
+    batchGroup(group, boundaries, true, owned, { styleKeys, spatialGeometryCenters, spatialCellMeters });
     // Both render passes otherwise recompose every static transform each frame.
     group.updateMatrixWorld(true);
     group.traverse(obj => {
+      if (obj.userData.openableGarageDoor) return;
+      let parent = obj.parent;
+      while (parent) {
+        if (parent.userData.openableGarageDoor) return;
+        parent = parent.parent;
+      }
       obj.matrixAutoUpdate = false;
       obj.matrixWorldAutoUpdate = false;
     });
@@ -210,7 +254,7 @@ export function batchStaticCity(island, world, { optimizeViceKey = false, cityMa
 // Street NPCs have a rigid hierarchy. Pack the tiny face/clothing textures
 // and solid paints into one strip, then merge only within each animated joint.
 // Run before equipping props, so the hand mounts stay independent.
-export function batchNpcBody({ group, parts }) {
+export function batchNpcBody({ group, parts }, {atlasCache=null}={}) {
   const meshes = [];
   const tiles = new Map();
   let width = 0, height = 1;
@@ -227,57 +271,53 @@ export function batchNpcBody({ group, parts }) {
     }
   });
 
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  for (const [mat, { x }] of tiles) {
-    if (mat.map) ctx.drawImage(mat.map.image, x, 0);
-    else {
-      ctx.fillStyle = mat.color.getStyle();
-      ctx.fillRect(x, 0, 1, 1);
-    }
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.minFilter = map.magFilter = THREE.NearestFilter;
-  map.generateMipmaps = false;
+  const lease=atlasCache?.acquire(tiles,width,height)??uncachedNpcAtlas(tiles,width,height);
+  const map=lease.texture;
   const material = new THREE.MeshLambertMaterial({ map });
 
-  function remap(uv, start, count, mat) {
-    const { x, w, h } = tiles.get(mat);
-    // Keep boundary samples inside their tile without shrinking pixel art.
-    const inset = 0.001;
-    for (let i = start; i < start + count; i++) {
-      const u = inset + uv.getX(i) * (w - 2 * inset);
-      const v = inset + (1 - uv.getY(i)) * (h - 2 * inset);
-      uv.setXY(i, (x + u) / width, 1 - v / height);
-    }
-  }
-  for (const mesh of meshes) {
-    // Head and shirt boxes have six separate material groups. Expand their
-    // indices so each face can have its own UV range.
-    if (Array.isArray(mesh.material)) {
-      const geo = mesh.geometry.toNonIndexed();
-      for (const face of geo.groups) {
-        remap(geo.attributes.uv, face.start, face.count, mesh.material[face.materialIndex]);
+  try {
+    function remap(uv, start, count, mat) {
+      const { x, w, h } = tiles.get(mat);
+      // Keep boundary samples inside their tile without shrinking pixel art.
+      const inset = 0.001;
+      for (let i = start; i < start + count; i++) {
+        const u = inset + uv.getX(i) * (w - 2 * inset);
+        const v = inset + (1 - uv.getY(i)) * (h - 2 * inset);
+        uv.setXY(i, (x + u) / width, 1 - v / height);
       }
-      geo.clearGroups();
-      mesh.geometry = geo;
-    } else {
-      const uv = mesh.geometry.attributes.uv;
-      remap(uv, 0, uv.count, mesh.material);
     }
-    mesh.material = material;
-  }
-  group.updateMatrixWorld(true);
-  const joints = new Set(Object.values(parts).filter(part => part?.isObject3D));
-  for (const joint of joints) batchGroup(joint, joints);
-  // buildNpc owns the geometries, but its usual materials are shared.
-  return () => {
+    for (const mesh of meshes) {
+      // Head and shirt boxes have six separate material groups. Expand their
+      // indices so each face can have its own UV range.
+      if (Array.isArray(mesh.material)) {
+        const geo = mesh.geometry.toNonIndexed();
+        for (const face of geo.groups) {
+          remap(geo.attributes.uv, face.start, face.count, mesh.material[face.materialIndex]);
+        }
+        geo.clearGroups();
+        mesh.geometry = geo;
+      } else {
+        const uv = mesh.geometry.attributes.uv;
+        remap(uv, 0, uv.count, mesh.material);
+      }
+      mesh.material = material;
+    }
+    group.updateMatrixWorld(true);
+    const joints = new Set(Object.values(parts).filter(part => part?.isObject3D));
+    for (const joint of joints) batchGroup(joint, joints);
+    // buildNpc owns the geometries, but its usual materials are shared.
+    let released=false;
+    return () => {
+      if(released)return;
+      released=true;
+      material.dispose();
+      lease.release();
+    };
+  } catch(error) {
     material.dispose();
-    map.dispose();
-  };
+    lease.release();
+    throw error;
+  }
 }
 
 // Only the rigid parts inside the sprung body can share its transform.

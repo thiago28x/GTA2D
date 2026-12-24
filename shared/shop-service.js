@@ -20,8 +20,10 @@ export async function buyAtShop(store, player, anchor, { itemId, txId, hair, hai
   if (dist > SHOP_BUY_RADIUS + Math.max(anchor.radiusX || 0, anchor.radiusZ || 0)) {
     return fail("TOO_FAR");
   }
-  const def = resolveMenu(shop.menuId)[itemId];
-  if (!def) return fail("UNKNOWN_ITEM");
+  const menu = resolveMenu(shop.menuId);
+  if (typeof itemId !== "string" || !Object.hasOwn(menu, itemId)) return fail("UNKNOWN_ITEM");
+  const def = menu[itemId];
+  if (!def || !Number.isSafeInteger(def.price) || def.price < 0) return fail("UNKNOWN_ITEM");
   if (typeof txId !== "string" || !txId || txId.length > 64) return fail("INVALID_TRANSACTION");
   const now = Date.now();
   if (now - (player.lastTransactAt || 0) < 400) return fail("RATE_LIMITED");

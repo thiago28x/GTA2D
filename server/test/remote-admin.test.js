@@ -44,6 +44,10 @@ test("remote console requires a verified Google challenge and only opens scoped 
       return r.json();
     };
     const adminRoleByPassword = await signup(email, "AdminFixture");
+    // An unverified live password signup no longer gains a role from email.
+    // Model an existing/manual admin account to retain impersonation coverage.
+    expect(adminRoleByPassword.user.role).toBe("player");
+    await game.store.setRole(adminRoleByPassword.user.id,"admin");
     const player = await signup("ordinary@example.test", "PlayerFixture");
     for (const token of [adminRoleByPassword.token, player.token]) {
       expect((await req("/admin/users", "GET", { Authorization: "Bearer " + token })).status).toBe(403);

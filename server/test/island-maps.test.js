@@ -9,6 +9,7 @@ import { closestPointOnSegment2D } from "../../shared/road-network.js";
 import { getRoadLayout } from "../../shared/road-furniture.js";
 import { buildIslandStaticLayout, isVehicleFootprintClearOfRoads } from "../../shared/island-layout.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
+import {isSeaplaneParkingModel} from "../../shared/parking-spots.js";
 import { C2S, PROTOCOL_VERSION, S2C, decodeMessage, encodeMessage } from "../../shared/protocol.js";
 import { clearMapCache, loadRegionMap } from "../world/map-loader.js";
 import { createGameServer } from "../index.js";
@@ -153,8 +154,10 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
 
       let landCarCount = 0;
       for (const vehicle of initialParkedVehicles) {
-        const isWatercraft = ["jetSki", "speedboat", "sailboat"].includes(vehicle.modelId);
-        if (isWatercraft) continue;
+        const spec=getVehicleSpec(vehicle.modelId);
+        if(spec.category==="watercraft"||isSeaplaneParkingModel(spec)) continue;
+        // Authored roadblocks are intentional map objects, not ambient spawns.
+        if(map.objects.some(o=>!o.deleted&&o.assetType==="car:"+vehicle.modelId&&Math.hypot(o.pos[0]-vehicle.x,o.pos[2]-vehicle.z)<.02))continue;
         landCarCount++;
         const radius = getVehicleSpec(vehicle.modelId).radius || 1.44;
         expect(isVehicleFootprintClearOfRoads(
@@ -238,8 +241,8 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
       regionStatusPath: statusPath,
       enabledRegions: {
         "vice-key-1": true,
-        "mangrove-bay-2": false,
-        "rust-harbor-3": true,
+        "mangrove-bay-2": true,
+        "rust-harbor-3": false,
         "pelican-strip-4": true,
         "coral-heights-5": true,
         "neon-marina-6": true,
@@ -264,7 +267,7 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
       });
       const lobbyData1 = await lobbyRes1.json();
       expect(lobbyData1.regions.length).toBe(9);
-      expect(lobbyData1.regions.some((r) => r.id === "mangrove-bay-2")).toBe(false);
+      expect(lobbyData1.regions.some((r) => r.id === "rust-harbor-3")).toBe(false);
 
       // 2. High-level player cannot join disabled island via HTTP or direct WS
       const joinDisabledHttp = await fetch(`${srv.url}/lobby/join`, {
@@ -273,22 +276,22 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
           "Content-Type": "application/json",
           Authorization: `Bearer ${player.token}`,
         },
-        body: JSON.stringify({ regionId: "mangrove-bay-2" }),
+        body: JSON.stringify({ regionId: "rust-harbor-3" }),
       });
       expect(joinDisabledHttp.status).toBe(403);
       const joinDisabledBody = await joinDisabledHttp.json();
       expect(joinDisabledBody.error).toBe("REGION_DISABLED");
 
-      const ws = new WebSocket(`${srv.wsUrl}?token=${encodeURIComponent(player.token)}&regionId=mangrove-bay-2`);
+      const ws = new WebSocket(`${srv.wsUrl}?token=${encodeURIComponent(player.token)}&regionId=rust-harbor-3`);
       await new Promise((resolvePromise) => ws.addEventListener("open", resolvePromise, { once: true }));
       const errP = waitForMessage(ws, (m) => m.type === S2C.ERROR);
-      ws.send(encodeMessage({ type: C2S.JOIN, protocol: PROTOCOL_VERSION, regionId: "mangrove-bay-2" }));
+      ws.send(encodeMessage({ type: C2S.JOIN, protocol: PROTOCOL_VERSION, regionId: "rust-harbor-3" }));
       const errMsg = await errP;
       expect(errMsg.code).toBe("REGION_DISABLED");
       ws.close();
 
       // 3. Forwarded remote clients cannot toggle islands
-      const nonAdminRes = await fetch(`${srv.url}/admin/regions/mangrove-bay-2`, {
+      const nonAdminRes = await fetch(`${srv.url}/admin/regions/rust-harbor-3`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -299,16 +302,16 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
       });
       expect(nonAdminRes.status).toBe(403);
 
-      // 4. Admin lists and re-enables mangrove-bay-2
+      // 4. Admin lists and re-enables rust-harbor-3
       const listRes = await fetch(`${srv.url}/admin/regions`, {
         headers: { Authorization: `Bearer ${admin.token}` },
       });
       expect(listRes.status).toBe(200);
       const listData = await listRes.json();
       expect(listData.regions.length).toBe(10);
-      expect(listData.regions.find((r) => r.id === "mangrove-bay-2").enabled).toBe(false);
+      expect(listData.regions.find((r) => r.id === "rust-harbor-3").enabled).toBe(false);
 
-      const enableRes = await fetch(`${srv.url}/admin/regions/mangrove-bay-2`, {
+      const enableRes = await fetch(`${srv.url}/admin/regions/rust-harbor-3`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -322,15 +325,15 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
 
       // Verify persistence file updated
       const persisted = JSON.parse(readFileSync(statusPath, "utf8"));
-      expect(persisted["mangrove-bay-2"]).toBe(true);
+      expect(persisted["rust-harbor-3"]).toBe(true);
 
-      // 5. Lobby now shows all 10 islands and player can join mangrove-bay-2
+      // 5. Lobby now shows all 10 islands and player can join rust-harbor-3
       const lobbyRes2 = await fetch(`${srv.url}/lobby/status`, {
         headers: { Authorization: `Bearer ${player.token}` },
       });
       const lobbyData2 = await lobbyRes2.json();
       expect(lobbyData2.regions.length).toBe(10);
-      expect(lobbyData2.regions.some((r) => r.id === "mangrove-bay-2")).toBe(true);
+      expect(lobbyData2.regions.some((r) => r.id === "rust-harbor-3")).toBe(true);
 
       const joinEnabledHttp = await fetch(`${srv.url}/lobby/join`, {
         method: "POST",
@@ -338,12 +341,12 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
           "Content-Type": "application/json",
           Authorization: `Bearer ${player.token}`,
         },
-        body: JSON.stringify({ regionId: "mangrove-bay-2" }),
+        body: JSON.stringify({ regionId: "rust-harbor-3" }),
       });
       expect(joinEnabledHttp.status).toBe(200);
       const joinEnabledBody = await joinEnabledHttp.json();
       expect(joinEnabledBody.status).toBe("admitted");
-      expect(joinEnabledBody.regionId).toBe("mangrove-bay-2");
+      expect(joinEnabledBody.regionId).toBe("rust-harbor-3");
     } finally {
       await srv.stop();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -357,6 +360,7 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
     // Isolate backyard spawns from driveway cars by using a single added house and a single commercial stand
     const isolatedMap = {
       ...baseMap,
+      terrain:{...baseMap.terrain,authoredOnly:true},
       objects: [
         ...Array.from({ length: 34 }, (_, i) => {
           const ids = [
@@ -376,7 +380,7 @@ describe("10-island maps, parametric geometry, layout overrides & admin region t
           id: "added-house-test",
           source: "added",
           category: "building",
-          assetType: "house:ref1",
+          assetType: "house:ref4",
           seed: 1,
           deleted: false,
           pos: [0, 0, -34],

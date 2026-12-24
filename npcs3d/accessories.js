@@ -207,6 +207,14 @@ export function buildGlamExtras(config, headDims, debugPlaceholder = false) {
     addBox(group, 0.06, 0.06, 0.06, bx, by, bz + 0.01, bowMat);
     any = true;
   }
+  if (config.bandanaColor) {
+    const scarf = createCachedSolidMaterial(config.bandanaColor);
+    const trim = createCachedSolidMaterial(shadeHex(config.bandanaColor,-0.15));
+    addBox(group,w+.12,h*.19,d+.12,0,h*.39,0,scarf);
+    addBox(group,w+.14,.025,d+.13,0,h*.30,0,trim);
+    addBox(group,.1,.15,.07,.09,-h*.01,-d*.55,scarf);
+    any=true;
+  }
   if (config.necklace) {
     const gold = createCachedSolidMaterial("#f4cc4d");
     addBox(group, 0.2, 0.035, 0.035, 0, -h * 0.5 - 0.07, d * 0.34, gold);
@@ -277,6 +285,20 @@ export function buildHatAccessory(hatStyle, hatColor, headDims, debugPlaceholder
       addBox(group, w + 0.03, 0.16, d + 0.03, 0, topY + 0.14, -0.02, mat);
       break;
     }
+    case "fireHelmet": {
+      const shieldMat = createCachedSolidMaterial("#482a28");
+      const flapMat = createCachedSolidMaterial("#3c393c");
+      const badgeMat = createCachedSolidMaterial("#f8e4a1");
+      // Stepped crown and longer rear brim distinguish the helmet from a hard hat.
+      addBox(group, w + 0.10, 0.15, d + 0.11, 0, topY + 0.086, -0.015, mat);
+      addBox(group, w * 0.77, 0.078, d * 0.81, 0, topY + 0.183, -0.03, mat);
+      addBox(group, w * 0.34, 0.025, d * 0.92, 0, topY + 0.222, -0.048, trimMat);
+      addBox(group, w + 0.26, 0.047, d + 0.26, 0, topY + 0.003, -0.052, trimMat);
+      addBox(group, w + 0.045, 0.15, 0.055, 0, topY - 0.078, -frontZ - 0.034, flapMat);
+      addBox(group, w * 0.29, 0.132, 0.034, 0, topY + 0.079, frontZ + 0.052, shieldMat);
+      addBox(group, w * 0.10, 0.056, 0.018, 0, topY + 0.086, frontZ + 0.075, badgeMat);
+      break;
+    }
     case "policeCap": {
       const navyMat = createCachedSolidMaterial(debugPlaceholder ? PLACEHOLDER_COLORS.hat : "#21314d");
       const visorMat = createCachedSolidMaterial("#181b22");
@@ -293,7 +315,7 @@ export function buildHatAccessory(hatStyle, hatColor, headDims, debugPlaceholder
   return group;
 }
 
-export function buildGlassesAccessory(glassesStyle, headDims, debugPlaceholder = false) {
+export function buildGlassesAccessory(glassesStyle, headDims, debugPlaceholder = false, oversized = false) {
   if (!glassesStyle || glassesStyle === "none") return null;
 
   const group = new THREE.Group();
@@ -311,7 +333,10 @@ export function buildGlassesAccessory(glassesStyle, headDims, debugPlaceholder =
 
   if (glassesStyle === "sunglasses") {
     // Bold retro shades bar across eyes
-    addBox(group, w * 0.86, 0.10, 0.04, 0, eyeY, frontZ, frameMat);
+    if (oversized) {
+      for (const side of [-1,1]) addBox(group,w*.50,.155,.05,side*w*.26,eyeY,frontZ,frameMat);
+      addBox(group,w*.12,.035,.045,0,eyeY+.025,frontZ,frameMat);
+    } else addBox(group, w * 0.86, 0.10, 0.04, 0, eyeY, frontZ, frameMat);
     // Side temples
     addBox(group, 0.03, 0.04, d * 0.58, -(w * 0.5 + 0.01), eyeY + 0.01, 0.02, frameMat);
     addBox(group, 0.03, 0.04, d * 0.58, w * 0.5 + 0.01, eyeY + 0.01, 0.02, frameMat);

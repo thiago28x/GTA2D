@@ -1,6 +1,6 @@
 import { pointInParts, resolveMapGround } from "./ground-resolver.js";
 import { isPointInPolygon2D, onCustomLand } from "./island-math.js";
-import { createRoadPavementTest } from "./road-furniture.js";
+import { createCollectibleRoadGuard } from "./collectible-road-guard.js";
 import { closestPointOnSegment2D } from "./road-network.js";
 
 const MIN_FRONTAGE = 10;
@@ -8,7 +8,7 @@ const STEP = .65;
 
 // Replay the land mask in reverse paint order. Bounds keep long brush
 // histories cheap, and erase/paving can cut a route through older sand.
-function sandTest(strokes) {
+export function sandTest(strokes) {
   const layers = [];
   for (const stroke of strokes) {
     const { points, surface, blend, erase } = stroke;
@@ -49,8 +49,8 @@ function sandTest(strokes) {
   };
 }
 
-function clearanceTest(map, colliders) {
-  const paved = createRoadPavementTest(map);
+export function clearanceTest(map, colliders, {allowPavement=false}={}) {
+  const paved = createCollectibleRoadGuard(map);
   const ground = map.objects?.length ? resolveMapGround(map) : null;
   // Open lot masks can extend all the way across public sand. Respect
   // fenced yards, building setbacks and the actual paved/yard surfaces.
@@ -58,20 +58,20 @@ function clearanceTest(map, colliders) {
     ["family", "trailer", "stilt", "rich"].includes(o.fp.recipe?.category)) ?? [];
   const props = (map.objects ?? []).filter(o => !o.deleted && (o.category === "beach" || o.category === "foliage"));
   return (x, z) => {
-    if (!onCustomLand(x, z, 1.25, map.terrain) || paved(x, z, .8)) return false;
+    if (!onCustomLand(x, z, 1.25, map.terrain) || paved(x, z)) return false;
     if (colliders.some(c => Math.abs(x-c.x) < c.halfW + 1.5 && Math.abs(z-c.z) < c.halfD + 1.5)) return false;
     if (props.some(o => {
       const r = .65 + (o.category === "beach" ? 1.2 : .35) * (o.scale || 1);
       return (x-o.pos[0])**2 + (z-o.pos[2])**2 < r*r;
     })) return false;
     if (yards.some(o => pointInParts(x, z, o.lot, .55))) return false;
-    return !ground?.patches.some(p => pointInParts(x, z, p.parts));
+    return allowPavement || !ground?.patches.some(p => pointInParts(x, z, p.parts));
   };
 }
 
 // Sample by metres, independent of the editor's vertex density. Use the
 // outer rings only: inland pools and holes are not ocean frontage.
-function coastSamples(ring, widths) {
+function coastSamples(ring, widths, minFrontage) {
   let area = 0, length = 0;
   const edges = ring.map(([x,z], i) => {
     const j = (i + 1) % ring.length, [bx,bz] = ring[j];
@@ -80,7 +80,7 @@ function coastSamples(ring, widths) {
     length += size;
     return { x,z,dx,dz,size,end:length, a:widths?.[i] ?? 0, b:widths?.[j] ?? 0 };
   });
-  if (length < MIN_FRONTAGE) return [];
+  if (length < minFrontage) return [];
   const count = Math.ceil(length / STEP), points = [];
   let index = 0;
   for (let i = 0; i < count; i++) {
@@ -98,13 +98,13 @@ function coastSamples(ring, widths) {
   });
 }
 
-export function beachRoutes(map, colliders = []) {
+export function beachRoutes(map, colliders = [], { minFrontage = MIN_FRONTAGE } = {}) {
   const { polygon, islets = [], beachWidths, beachStrokes = [] } = map?.terrain ?? {};
   if (!polygon || (!beachWidths?.some(Boolean) && !beachStrokes.length)) return [];
   const sand = sandTest(beachStrokes), clear = clearanceTest(map, colliders);
   const routes = [];
   for (const ring of [polygon, ...islets.map(part => part[0])]) {
-    const coast = coastSamples(ring, ring === polygon ? beachWidths : null);
+    const coast = coastSamples(ring, ring === polygon ? beachWidths : null, minFrontage);
     const candidates = coast.map(({ x,z,nx,nz,width }, i) => {
       const sandy = d => sand(x+nx*d, z+nz*d, width >= d);
       // Require a continuous strip from the water, not a nearby painted yard.
@@ -117,7 +117,7 @@ export function beachRoutes(map, colliders = []) {
     const gap = candidates.indexOf(null);
     let points = [];
     function finish() {
-      if (points.at(-1)?.distance >= MIN_FRONTAGE) routes.push(points);
+      if (points.at(-1)?.distance >= minFrontage) routes.push(points);
       points = [];
     }
     for (let i = 1; i <= candidates.length; i++) {
@@ -126,7 +126,7 @@ export function beachRoutes(map, colliders = []) {
       const prev = points.at(-1);
       const d = prev ? Math.hypot(p.x-prev.x,p.z-prev.z) : 0;
       if (prev && d < .18) continue;
-      if (d > 1.2) finish();
+      if (d > 1.2 || (prev && !clear((prev.x+p.x)/2,(prev.z+p.z)/2))) finish();
       p.distance = points.length ? prev.distance + d : 0;
       points.push(p);
     }

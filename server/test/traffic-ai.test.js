@@ -369,4 +369,87 @@ describe("Traffic simulation", () => {
     expect(car.collisionBypassTimer).toBe(0);
     expect(car.lateralOffset).toBeCloseTo(0, 2);
   });
+
+  test("honks probabilistically with a longer cooldown instead of on every pass", () => {
+    const graph = buildRoadLaneGraph();
+    const lane = mainEastLaneToward(graph, "main:-82");
+    let honkCount = 0;
+    const trials = 40;
+    for (let t = 0; t < trials; t++) {
+      const [car] = spawnTrafficFleet(1, graph, seededRng(100 + t));
+      const start = samplePathAt(lane, 12);
+      Object.assign(car, {
+        pathId: lane.id,
+        laneId: lane.id,
+        pathKind: "lane",
+        pathS: 12,
+        x: start.x,
+        z: start.z,
+        heading: start.heading,
+        speed: 9,
+        cruiseSpeed: 9,
+        radius: 1.44,
+        honkTimer: 0,
+        honkCooldown: 0,
+      });
+      const obstacle = { ...samplePathAt(lane, 26), speed: 0, radius: 0.5 };
+      const rng = seededRng(500 + t * 17);
+      let honked = false;
+      for (let i = 0; i < 60; i++) {
+        stepTraffic([car], graph, 0.05, [obstacle], rng);
+        if (car.honkTimer > 0) {
+          honked = true;
+          expect(car.honkCooldown).toBeGreaterThanOrEqual(6.0);
+          break;
+        }
+      }
+      if (honked) honkCount++;
+    }
+    expect(honkCount).toBeGreaterThan(0);
+    expect(honkCount).toBeLessThan(trials * 0.5);
+  });
+
+  test("prefers passing toward the road centerline over climbing the outer sidewalk", () => {
+    const graph = buildRoadLaneGraph();
+    const lane = mainEastLaneToward(graph, "main:-82");
+    // Simulate an undivided 8 m road where negative lateral offset hits the outer curb.
+    lane.divided = null;
+    lane.halfWidth = 4;
+    lane.laneOffset = 2;
+
+    const [car] = spawnTrafficFleet(1, graph, seededRng(41));
+    const start = samplePathAt(lane, 12);
+    Object.assign(car, {
+      pathId: lane.id,
+      laneId: lane.id,
+      pathKind: "lane",
+      pathS: 12,
+      x: start.x,
+      z: start.z,
+      heading: start.heading,
+      speed: 9,
+      cruiseSpeed: 9,
+      radius: 1.44,
+    });
+    // Slightly toward the centerline (side > 0): old code always swerved negative onto the sidewalk.
+    const centerPoint = samplePathAt(lane, 26);
+    const obstacle = {
+      x: centerPoint.x + centerPoint.dz * 0.3,
+      z: centerPoint.z - centerPoint.dx * 0.3,
+      speed: 0,
+      radius: 0.5,
+    };
+
+    let minOffset = 0;
+    let maxOffset = 0;
+    for (let i = 0; i < 120; i++) {
+      stepTraffic([car], graph, 0.05, [obstacle], () => 0.9);
+      minOffset = Math.min(minOffset, car.lateralOffset);
+      maxOffset = Math.max(maxOffset, car.lateralOffset);
+      if (car.pathId === lane.id && car.pathS > 36) break;
+    }
+
+    expect(maxOffset).toBeGreaterThan(1.0);
+    expect(minOffset).toBeGreaterThan(-0.1);
+  });
 });

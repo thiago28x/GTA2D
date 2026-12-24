@@ -20,7 +20,7 @@ const SCENES = [
     pier: "vk-coastal-pass-pier-2", range: 58,
     actors: [
       { key: "sundial-counter", body: "beach_aunt", at: [3.35, -8.55], direction: Math.PI },
-      { key: "sundial-walker", body: "resort_sunhat", at: [2.4, -4.219], to: [4.6, -4.219], period: 9 },
+      { key: "sundial-walker", body: "resort_sunhat", at: [2.9, -6.219], to: [5.1, -6.219], period: 9 },
       { key: "sundial-surfer", body: "beach_surfer", at: [5.7, -13.32], to: [7.9, -12.75], period: 11.5, prop: "board" },
       { key: "sundial-pier", body: "tropical_dad", at: [0.72, 3.3], direction: 0.85, deck: true },
     ],

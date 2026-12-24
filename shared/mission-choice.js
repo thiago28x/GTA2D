@@ -37,11 +37,32 @@ export function validateChoiceStep(step, hasNextStep) {
   }
 }
 
-export function choiceInRange(step, anchor, player) {
-  if (!step || !anchor || !player || player.interior ||
-      (step.mode !== undefined && (!Object.values(PLAYER_MODE).includes(step.mode) || step.mode !== player.mode)) ||
+/** Position for a mission action is authoritative and belongs to exactly one
+ * coordinate space. Outdoor world coordinates can never satisfy an indoor
+ * action, and a visit ID from a different (or previous) room is invalid. */
+export function missionActionInRange(step, anchor, player, visitId) {
+  if (!step || !anchor || !player || player.pendingRespawn || player.storyFreeze ||
+      (step.mode !== undefined && (!Object.values(PLAYER_MODE).includes(step.mode) || step.mode !== player.mode))) return false;
+  const venue = anchor.venue;
+  if (venue) {
+    const visit = player.interior;
+    const pos = visit?.position;
+    if (!visit || !pos || typeof visitId !== "string" || visitId !== visit.visitId ||
+        visit.doorId !== venue.doorId || visit.type !== venue.type ||
+        player.mode !== PLAYER_MODE.ON_FOOT || player.vehicleId != null) return false;
+    const expectedY = venue.elevY ?? 0;
+    const actualY = pos.elevY ?? 0;
+    if (![expectedY, actualY, pos.x, pos.z, venue.x, venue.z, venue.radius].every(Number.isFinite) ||
+        venue.radius <= 0 || Math.abs(actualY - expectedY) > .55) return false;
+    return Math.hypot(pos.x - venue.x, pos.z - venue.z) <= venue.radius;
+  }
+  if (player.interior || visitId != null || (step.type === "interaction" && player.vehicleId != null) ||
       ![anchor.x, anchor.z, anchor.radius, player.x, player.z].every(Number.isFinite) || anchor.radius <= 0) return false;
   return Math.hypot(player.x - anchor.x, player.z - anchor.z) <= anchor.radius;
+}
+
+export function choiceInRange(step, anchor, player, visitId) {
+  return missionActionInRange(step, anchor, player, visitId);
 }
 
 // Call only after verifying the player and current active step. The runner

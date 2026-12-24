@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { createGroundPad, createWorldBox } from "../geometry.js";
-import { GULFSTREAM_PARKING } from "../../shared/trailer-parking.js";
-import { createDrivewayTexture, createPixelMaterial } from "../textures.js";
+// Outdoor parking is added from the shared placed-trailer geometry.
+import { createPixelMaterial } from "../textures.js";
 import {
   createTrailerDetail, paintedTrailerMetal, trailerDoor, trailerGable, trailerShell, trailerWindow,
 } from "./trailerDetails.js";
@@ -93,14 +93,6 @@ function lot(g, detail, v, { padW, padD, rigW = padW - 1.2, rigD = padD - 1.2, r
     path.castShadow = false;
     path.userData.isDriveway = true;
     g.add(path);
-  } else if (v.pathStyle === "narrowDrive") {
-    const startZ = rigZ + rigD * 0.25;
-    const len = Math.max(2.6, frontZ - startZ);
-    const drive = createGroundPad(2.8, 0.04, len, M(v.driveColor));
-    drive.position.set(driveX, 0.02, startZ + len * 0.5);
-    drive.castShadow = false;
-    drive.userData.isDriveway = true;
-    g.add(drive);
   }
 }
 function steps(g, x, z, topY, ry = 0) {
@@ -348,16 +340,7 @@ function doubleWide(g, detail, metal, prop, v) {
 
 function gulfstream(g, detail, metal, prop, v) {
   lot(g, detail, v, { padW: 10, padD: 4.6, rigW: 8.2, rigD: 2.8, rigZ: -0.7, doorX: 1.9, doorZ: 1.6, driveX: -2.9, frontZ: 4.0 });
-  // A modest gravel space, not a garage. It aligns exactly with the deed's
-  // car reservation and spawn, independent of paint/prop randomization.
-  const parking=GULFSTREAM_PARKING;
-  const pad=createGroundPad(parking.width,.035,parking.depth,createPixelMaterial(createDrivewayTexture(v.driveColor,603)));
-  pad.position.set(parking.x,.018,parking.z);
-  pad.name="Single outdoor parking space";
-  pad.userData.parking=true;
-  pad.userData.isDriveway=true;
-  pad.userData.keepPad=true;
-  g.add(pad);
+  // The placed trailer adds its own full-sized parking pad.
   // Long low travel trailer with chamfered nose and varied two-tone stripe.
   const siding = metal(v.siding[0], v.siding[1], { repeat: 2, rough: true });
   const top = metal(v.roof[0], v.roof[1], { repeat: 2 });

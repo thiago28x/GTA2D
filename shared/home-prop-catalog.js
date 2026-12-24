@@ -1,7 +1,7 @@
 // Shared, versioned furnishing definitions. Footprints are metres; local +Z
 // faces the room. Keep visual recipes out of this module: server movement and
 // editor tools can consume the same metadata without a renderer.
-export const HOME_PROP_CATALOG_VERSION = 1;
+export const HOME_PROP_CATALOG_VERSION = 4;
 
 const prop = (label, category, w, d, h, extra = {}) =>
   Object.freeze({ label, category, w, d, h, solid: true, ...extra });
@@ -34,6 +34,8 @@ export const HOME_PROP_CATALOG = Object.freeze({
   bed: prop("Made double bed", "Bedroom", 1.53, 1.96, .90),
   nightstand: prop("Bedside cabinet", "Bedroom", .46, .43, .49),
   dresser: prop("Dresser", "Bedroom", 1.02, .42, .86),
+  wardrobe: prop("Wardrobe", "Bedroom", 1.12, .58, 1.92),
+  storageShelf: prop("Storage shelving", "Utility", .88, .40, 1.65),
   vanity: prop("Vanity, basin and mirror", "Bathroom", .74, .48, 1.30),
   toilet: prop("Porcelain toilet", "Bathroom", .43, .63, .77),
   shower: prop("Shower stall", "Bathroom", .85, .85, 1.88),
@@ -55,6 +57,42 @@ export const HOME_PROP_CATALOG = Object.freeze({
   trailerTrash: prop("Overfilled trailer trash", "Utility", .37, .38, .49),
   trailerLitter: prop("Flattened floor litter", "Decor", .76, .56, .095, decorative),
   patioSet: prop("Lanai chairs and side table", "Porch", 1.45, 1.43, .80),
+  // Shared service and industrial furniture. The same mesh and footprint
+  // work in commercial interiors, residential storage and future locations.
+  palletStack: prop("Pallet with taped cartons", "Industrial", 1.28, 1.18, 1.78),
+  steelShelf: prop("Loaded steel shelving", "Industrial", 1.48, .50, 1.86),
+  steelCabinet: prop("Industrial locker cabinet", "Industrial", .89, .48, 1.80),
+  serviceCounter: prop("Service counter", "Service", 1.74, .67, 1.10),
+  officeDesk: prop("Desk with papers and terminal", "Office", 1.45, .69, 1.16),
+  officeChair: prop("Vinyl swivel chair", "Office", .56, .57, .98),
+  fileCabinet: prop("Metal filing drawers", "Office", .51, .57, 1.30),
+  oilDrum: prop("Painted steel drum", "Industrial", .58, .58, .90),
+  plasticTotes: prop("Stacked plastic totes", "Industrial", .78, .56, .85),
+  handTruck: prop("Hand truck with carton", "Industrial", .51, .58, 1.18),
+  fishCrates: prop("Fish trays on a pallet", "Industrial", 1.05, .77, .82),
+  packingTable: prop("Stainless packing table", "Industrial", 1.60, .74, 1.10),
+  coldCabinet: prop("Tall commercial cooler", "Service", .90, .72, 1.95),
+  utilitySink: prop("Stainless wash station", "Industrial", .88, .60, 1.30),
+  serviceCart: prop("Rolling utility cart", "Service", .80, .46, .98),
+  boatCradle: prop("Small boat on workshop cradle", "Marine", 1.85, 3.85, 1.48),
+  engineStand: prop("Workshop engine stand", "Garage", .75, .69, 1.08),
+  carLift: prop("Empty low-rise vehicle service platform", "Garage", 2.55, 4.30, .24, decorative),
+  tireRack: prop("Stacked tires on steel rack", "Garage", 1.26, .54, 1.25),
+  hotelReception: prop("Art Deco reception desk", "Service", 2.65, .86, 1.24),
+  luggageCart: prop("Brass luggage trolley", "Service", .73, .52, 1.52),
+  baitFreezer: prop("Insulated chest freezer", "Service", 1.03, .54, .84),
+  noticeBoard: prop("Pinned notices and clipboard", "Decor", .97, .10, .65, decorative),
+  wallVent: prop("Louvered wall vent", "Industrial", .74, .12, .50, decorative),
+  serviceStrip: prop("Caged fluorescent fixture", "Lighting", 1.42, .20, .23,
+    { solid:false, light:light(.08,3.4,"#cde7f0",.82) }),
+  floorDrain: prop("Recessed floor drain", "Industrial", .54, .42, .012, decorative),
+  shutterPanel: prop("Ribbed industrial shutter", "Industrial", 2.7, .13, 2.65, decorative),
+  steelColumn: prop("Structural steel I-column", "Architecture", .48, .48, 6.2),
+  steelGirder: prop("Exposed steel roof girder", "Architecture", 8.4, .35, .36, decorative),
+  mezzanineDeck: prop("Steel mezzanine deck and guardrails", "Architecture", 5.30, 4.60, .28, decorative),
+  steelStair: prop("Steel industrial staircase", "Architecture", 1.45, 4.75, 3.05),
+
+
 });
 
 // Placed instances reference a stable type, not a mesh. Position, rotation,

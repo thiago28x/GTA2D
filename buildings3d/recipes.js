@@ -1,3 +1,4 @@
+import { REDBAN_PERSONNEL_DOOR } from "../shared/service-exterior-entries.js";
 import { JAKE_BLUE_STILT_SHELL } from "../shared/stilt-house-layout.js";
 import { FOAM_SCALE } from "../shared/sudden-foam.js";
 import savedModelScales from "./model-scales-data.js";
@@ -1520,7 +1521,7 @@ export const PRESETS = {
     palette: PALETTES.redbanMarina,
     marina: {
       width: 5.2,
-      depth: 7.6,
+      depth: REDBAN_PERSONNEL_DOOR.depth,
       wallHeight: 3.1,
       roofHeight: 1.55,
       signText: "REDBAN",
@@ -1577,6 +1578,7 @@ export const PRESETS = {
       wallHeight: 2.05,
       roofHeight: 1.15,
       signText: "BAIT",
+      serviceEntrance: true,
       hasStreetlight: false,
     },
     roofStyle: "corrugated",
@@ -1636,13 +1638,13 @@ export const PRESETS = {
   viceNetLoft: {
     archetype:"commercialHall", category:"marina", label:"Redban Net Loft & Rigging", seed:6511,
     palette:{...PALETTES.redbanMarina,wall:"#ac7c62",roof:"#445d60",roofTrim:"#294348",bayDoor:"#517473",signBg:"#ead4a0",signText:"#28373a"},
-    commercial:{variant:"boatShed",width:8.2,depth:5.0,wallHeight:2.95,roofHeight:1.07,signText:"NET & LINE",neon:"#e6bc80"},
+    commercial:{variant:"boatShed",forceSign:true,serviceEntrance:true,width:8.2,depth:5.0,wallHeight:2.95,roofHeight:1.07,signText:"NET & LINE",neon:"#e6bc80"},
     roofStyle:"corrugated",features:{yardBase:false},
   },
   viceFishPacking: {
     archetype:"commercialHall", category:"marina", label:"Citrus Fish Packing", seed:6512,
     palette:{...PALETTES.redbanMarina,wall:"#8ea39a",roof:"#677a78",roofTrim:"#314947",bayDoor:"#4c6570",signBg:"#d3e4d5",signText:"#234f55"},
-    commercial:{variant:"boatShed",width:9.8,depth:5.8,wallHeight:3.15,roofHeight:1.12,signText:"FISH PACKING",neon:"#aae2d8"},
+    commercial:{variant:"boatShed",forceSign:true,width:9.8,depth:5.8,wallHeight:3.15,roofHeight:1.12,signText:"FISH PACKING",neon:"#aae2d8"},
     roofStyle:"corrugated",features:{yardBase:false},
   },
   viceIceHouse: {
@@ -1976,6 +1978,13 @@ export const PRESETS = {
     },
     roofStyle: "corrugated",
     features: { yardBase: false },
+  },
+
+  pelicanBank: {
+    archetype:"pelicanBank", category:"commercial", label:"Pelican Federal Bank",
+    seed:6153, palette:{...PALETTES.policeCivic, name:"Limestone & Sea Glass", wall:"#e8dfc7", roof:"#c2b9a7", roofTrim:"#285d61"},
+    signText:"PELICAN FEDERAL BANK",
+    roofStyle:"flat", features:{yardBase:false},
   },
 
   gatorGals: {
@@ -2323,7 +2332,7 @@ export function generateRecipeFromSeed(seed, archetype = null) {
   const rng = makeRng(seed);
   if (archetype === "brainFreezeBureau") return { ...structuredClone(PRESETS.brain_freeze_bureau), seed };
   if (archetype === "threeSips") return { ...structuredClone(PRESETS.three_sips), seed };
-  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "gatorGals" || archetype === "melons" || archetype === "tacoTantrum" || archetype === "cluckTilDawn") {
+  if (archetype === "donutShop" || archetype === "midnightBar" || archetype === "pelicanBank" || archetype === "gatorGals" || archetype === "melons" || archetype === "tacoTantrum" || archetype === "cluckTilDawn") {
     return { ...structuredClone(PRESETS[archetype]), seed };
   }
   if (archetype === "crustIssues") return { ...structuredClone(PRESETS.crust_issues), seed };

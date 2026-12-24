@@ -23,22 +23,6 @@
       }
     }
   </script>
-  <!-- GAME_LOAD_PRELOAD_START -->
-  <script>
-    (() => {
-      // The mobile outer shell never builds a world. Its frame owns loading.
-      if (window === window.top && navigator.maxTouchPoints > 0 &&
-          matchMedia("(pointer: coarse)").matches) return;
-      const entries = ["./game3d/boot.js", "./game3d/main.js", "./game3d/vendor/three.module.min.js"];
-      if (new URLSearchParams(location.search).get("offline") === "1") entries.push("./game3d/solo.js");
-      for (const href of entries) {
-        const link = document.createElement("link");
-        link.rel = "modulepreload"; link.href = href;
-        document.head.append(link);
-      }
-    })();
-  </script>
-  <!-- GAME_LOAD_PRELOAD_END -->
   <style>
     * {
       box-sizing: border-box;
@@ -856,23 +840,65 @@
     }
 
     .settings-tabs {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 5px;
-      margin: 20px 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 20px 0 0;
+      padding: 0;
+      overflow-y: auto;
+    }
+
+    .settings-tab {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-width: 0;
+      padding: 12px 14px;
+      color: #aeb8c6;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .settings-tab::after {
+      content: "›";
+      font-size: 18px;
+      line-height: 1;
+      opacity: 0.7;
+      margin-left: 12px;
+    }
+
+    .settings-subnav {
+      display: flex;
+      align-items: center;
+      margin: 14px 0 12px;
       padding-bottom: 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    .settings-tab {
-      min-width: 0;
-      padding: 8px 3px;
-      color: #aeb8c6;
-      background: transparent;
-      border: 1px solid transparent;
+    .settings-subnav[hidden] {
+      display: none;
+    }
+
+    .settings-back-btn {
       font: inherit;
-      font-size: 10px;
-      white-space: nowrap;
+      font-size: 13px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .settings-modal[data-view="menu"] .settings-content,
+    .settings-modal[data-view="menu"] .settings-subnav {
+      display: none;
+    }
+
+    .settings-modal[data-view="panel"] .settings-tabs {
+      display: none;
     }
 
     :is(html[lang="pt-BR"], html[lang="es"], html[lang="it"]) body.th-game .settings-tab {
@@ -1668,11 +1694,12 @@
       }
 
       .settings-tabs {
-        gap: 2px;
+        gap: 4px;
       }
 
       .settings-tab {
-        font-size: 9px;
+        font-size: 12px;
+        padding: 10px 12px;
       }
     }
 
@@ -2363,7 +2390,7 @@
     aria-keyshortcuts="J" hidden><span>Current mission</span><time hidden></time><kbd>J</kbd></button>
 
   <div id="settingsOverlay" class="settings-overlay" hidden>
-    <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <section class="settings-modal" data-view="menu" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="settings-heading">
         <div>
           <h2 id="settingsTitle">Island</h2>
@@ -2388,6 +2415,9 @@
           aria-controls="leaderboardPanel" tabindex="-1">Most Wanted</button>
         <button class="settings-tab" id="settingsTab" type="button" role="tab" aria-selected="false"
           aria-controls="settingsPanel" tabindex="-1">Settings</button>
+      </div>
+      <div id="settingsSubnav" class="settings-subnav" hidden>
+        <button id="settingsBackBtn" class="settings-back-btn" type="button">&lt; Back to Menu</button>
       </div>
       <div class="settings-content">
         <section id="profilePanel" class="settings-panel" role="tabpanel" aria-labelledby="profileTab">
@@ -2681,20 +2711,7 @@
   </script>
 
   <script defer src="attribution.js"></script>
-  <script type="module">
-    import { mountLandscapeGame } from "./game3d/mobile-orientation.js";
-    // Mobile outer shell has no game world; fetch the boot graph only inside
-    // the landscape frame instead of downloading the whole game twice.
-    if (!mountLandscapeGame()) {
-      try { await import("./game3d/boot.js"); }
-      catch (error) {
-        console.error("Game boot failed.", error);
-        document.getElementById("loadingScreen")?.classList.add("error");
-        const status = document.getElementById("loadingStatus");
-        if (status) status.textContent = "Could not load the game. Please refresh and try again.";
-      }
-    }
-  </script>
+  <script type="module" src="./game3d/page-entry.js"></script>
 </body>
 
 </html>

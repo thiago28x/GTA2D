@@ -1,67 +1,20 @@
 import { NET_DEFAULTS, C2S, S2C, PROTOCOL_VERSION, decodeMessage, encodeMessage } from "../shared/protocol.js";
 import { RESUME_WINDOW_MS } from "./dev-resume.js";
 
-export function buildJoinUrl(wsUrl, resumeRegionId) {
-  if (!resumeRegionId) return wsUrl;
-  const url = new URL(wsUrl);
-  // Lobby tickets are single-use. Re-enter the same island through normal
-  // admission; the old room instance may no longer exist after a restart.
-  url.searchParams.delete("ticket");
-  url.searchParams.delete("roomId");
-  url.searchParams.delete("spawnX");
-  url.searchParams.delete("spawnZ");
-  url.searchParams.delete("spawnHeading");
-  url.searchParams.set("regionId", resumeRegionId);
-  return url.toString();
-}
+import { buildJoinUrl, resolveDefaultWsUrl, withSocketSession } from "./socket-endpoint.js";
+export { buildJoinUrl } from "./socket-endpoint.js";
 
-function resolveDefaultWsUrl() {
-  if (typeof window === "undefined") return "ws://localhost:3001/ws";
-  const params = new URLSearchParams(window.location.search);
-  const override = params.get("ws");
-  const ticket = params.get("ticket");
-  const roomId = params.get("roomId");
-  const regionId = params.get("regionId");
-  const spawnX = params.get("spawnX");
-  const spawnZ = params.get("spawnZ");
-  const spawnHeading = params.get("spawnHeading");
-
-  let base;
-  if (override) {
-    base = override;
-  } else {
-    const apiUrl = window.__GAME_CONFIG__?.apiUrl;
-    if (apiUrl) {
-      try {
-        const u = new URL(apiUrl);
-        u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
-        u.pathname = "/ws";
-        u.search = "";
-        base = u.toString();
-      } catch {}
-    }
-    if (!base) {
-      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const host = window.location.hostname || "localhost";
-      base = window.location.port !== "5173"
-        ? `${proto}//${window.location.host}/ws`
-        : `${proto}//${host}:3001/ws`;
-    }
-  }
-
-  try {
-    const u = new URL(base, window.location.href);
-    if (ticket && !u.searchParams.has("ticket")) u.searchParams.set("ticket", ticket);
-    if (roomId && !u.searchParams.has("roomId")) u.searchParams.set("roomId", roomId);
-    if (regionId && !u.searchParams.has("regionId")) u.searchParams.set("regionId", regionId);
-    if (spawnX && !u.searchParams.has("spawnX")) u.searchParams.set("spawnX", spawnX);
-    if (spawnZ && !u.searchParams.has("spawnZ")) u.searchParams.set("spawnZ", spawnZ);
-    if (spawnHeading && !u.searchParams.has("spawnHeading")) u.searchParams.set("spawnHeading", spawnHeading);
-    return u.toString();
-  } catch {
-    return base;
-  }
-}
+const SOCKET_OPEN = 1;
+const CONNECTION_TIMEOUT = "Connection timed out";
+const PING_INTERVAL_MS = 4000;
+const systemClock = {
+  now: () => Date.now(),
+  renderTime: () => performance.now(),
+  setTimeout: (fn, delay) => setTimeout(fn, delay),
+  clearTimeout: timer => clearTimeout(timer),
+  setInterval: (fn, delay) => setInterval(fn, delay),
+  clearInterval: timer => clearInterval(timer),
+};
 
 // Explicit network lifecycle state machine
 export const NET_STATE = {
@@ -79,6 +32,13 @@ export class NetClient {
     token = "",
     localDev = false,
     initialResume = null,
+    nearbyVehicleWelcome = true,
+    openTimeoutMs = 10000,
+    welcomeTimeoutMs = NET_DEFAULTS.HANDSHAKE_TIMEOUT_MS + 7000,
+    silenceTimeoutMs = 24000,
+    isVisible = () => !globalThis.document?.hidden,
+    createSocket = url => new WebSocket(url),
+    clock = systemClock,
     onWelcome,
     onSnapshot,
     onPlayerMeta,
@@ -102,6 +62,13 @@ export class NetClient {
   } = {}) {
     this.wsUrl = wsUrl;
     this.token = token;
+    this.nearbyVehicleWelcome = nearbyVehicleWelcome;
+    this.openTimeoutMs = openTimeoutMs;
+    this.welcomeTimeoutMs = welcomeTimeoutMs;
+    this.silenceTimeoutMs = silenceTimeoutMs;
+    this.isVisible = isVisible;
+    this.createSocket = createSocket;
+    this.clock = clock;
     this.onAuthClosed = onAuthClosed || (() => {});
     this.onLobbyRedirect = onLobbyRedirect || (() => {});
     this.onWelcome = onWelcome || (() => {});
@@ -143,10 +110,14 @@ export class NetClient {
     this._reconnectTimer = null;
     this._resumeTimer = null;
     this._pingTimer = null;
+    this._connectionTimer = null;
+    this._sentInitialTicket = false;
+    this._lastServerActivity = null;
+    this._lastPingAt = null;
   }
 
   get isOnline() {
-    return this.state === NET_STATE.ONLINE && this.ws?.readyState === WebSocket.OPEN;
+    return this.state === NET_STATE.ONLINE && this.ws?.readyState === SOCKET_OPEN;
   }
 
   _transition(nextState, detail = "") {
@@ -167,7 +138,7 @@ export class NetClient {
   }
 
   _clearResumeTimer() {
-    clearTimeout(this._resumeTimer);
+    this.clock.clearTimeout(this._resumeTimer);
     this._resumeTimer = null;
   }
 
@@ -176,6 +147,53 @@ export class NetClient {
     this.disconnect();
     this._transition(NET_STATE.AUTH_TERMINATED, "resume_expired");
     this.onLobbyRedirect("RESUME_EXPIRED", "Connection timed out. Choose an island to rejoin.");
+  }
+
+  _clearConnectionTimer() {
+    this.clock.clearTimeout(this._connectionTimer);
+    this._connectionTimer = null;
+  }
+
+  _armConnectionTimer(ws, expectedState, delay) {
+    this._clearConnectionTimer();
+    this._connectionTimer = this.clock.setTimeout(() => {
+      if (this.ws !== ws || this.state !== expectedState) return;
+      this._failConnection(ws, CONNECTION_TIMEOUT);
+    }, delay);
+  }
+
+  _dropConnection(ws) {
+    if (this.ws !== ws) return false;
+    this.ws = null;
+    this._clearConnectionTimer();
+    this._stopPingLoop();
+    this.rttMs = null;
+    this.unsentInput = null;
+    this.playerCount = 1;
+    this.pendingInputs = [];
+    this.beginVisit(null);
+    return true;
+  }
+
+  _failConnection(ws, detail) {
+    if (!this._dropConnection(ws)) return;
+    // Ignore late open, WELCOME and close events from this superseded attempt.
+    try { ws.close(); } catch {}
+    this._retryAfterClose(detail);
+  }
+
+  _retryAfterClose(detail) {
+    if (this.state === NET_STATE.AUTH_TERMINATED || this.state === NET_STATE.DISCONNECTED) return;
+    if (!this.resumeRegionId && this._sentInitialTicket) {
+      // The server may have consumed the ticket even though its WELCOME was
+      // lost. Re-enter via the lobby; do not silently drop its room/friend.
+      this._clearResumeTimer();
+      this._transition(NET_STATE.AUTH_TERMINATED, detail);
+      this.onLobbyRedirect("JOIN_INTERRUPTED", "Room connection interrupted. Choose a room to rejoin.");
+      return;
+    }
+    if (this.resumeRegionId && !this.resumeUntil) this.resumeUntil = this.clock.now() + RESUME_WINDOW_MS;
+    this._scheduleReconnect(detail);
   }
 
   connect() {
@@ -188,45 +206,57 @@ export class NetClient {
       return;
     }
 
-    if (this._reconnectTimer) {
-      clearTimeout(this._reconnectTimer);
+    if (this._reconnectTimer !== null) {
+      this.clock.clearTimeout(this._reconnectTimer);
       this._reconnectTimer = null;
     }
 
     if (this.resumeUntil) {
-      const remaining = this.resumeUntil - Date.now();
+      const remaining = this.resumeUntil - this.clock.now();
       if (remaining <= 0) return this._expireResume();
-      if (this._resumeTimer === null) this._resumeTimer = setTimeout(() => this._expireResume(), remaining);
+      if (this._resumeTimer === null) this._resumeTimer = this.clock.setTimeout(() => this._expireResume(), remaining);
     }
 
     this._transition(NET_STATE.CONNECTING);
-    let ws;
+    if (this.state !== NET_STATE.CONNECTING) return;
+    let ws, usesTicket;
     try {
       const joinUrl = buildJoinUrl(this.wsUrl, this.resumeRegionId);
-      const sep = joinUrl.includes("?") ? "&" : "?";
-      ws = new WebSocket(`${joinUrl}${sep}token=${encodeURIComponent(this.token)}`);
+      usesTicket = Boolean(new URL(joinUrl).searchParams.get("ticket"));
+      ws = this.createSocket(withSocketSession(joinUrl, this.token));
     } catch {
       this._scheduleReconnect();
       return;
     }
     this.ws = ws;
+    this._armConnectionTimer(ws, NET_STATE.CONNECTING, this.openTimeoutMs);
 
     ws.addEventListener("open", () => {
-      if (this.ws !== ws) return;
-      this._reconnectDelayMs = this.reconnectBaseMs;
+      if (this.ws !== ws || this.state !== NET_STATE.CONNECTING) return;
       this.seq = 0;
       this.pendingInputs = [];
       this._transition(NET_STATE.AWAITING_WELCOME);
-      ws.send(encodeMessage({ type: C2S.JOIN, protocol: PROTOCOL_VERSION }));
+      if (this.ws !== ws || this.state !== NET_STATE.AWAITING_WELCOME) return;
+      this._armConnectionTimer(ws, NET_STATE.AWAITING_WELCOME, this.welcomeTimeoutMs);
+      try {
+        ws.send(encodeMessage({ type: C2S.JOIN, protocol: PROTOCOL_VERSION,
+          ...(this.nearbyVehicleWelcome ? { nearbyVehicleWelcome: true } : {}),
+        }));
+        this._sentInitialTicket = usesTicket;
+      } catch { this._failConnection(ws, CONNECTION_TIMEOUT); }
     });
 
     ws.addEventListener("message", (ev) => {
       if (this.ws !== ws) return;
       const msg = decodeMessage(ev.data);
       if (!msg) return;
+      this._lastServerActivity = this.clock.renderTime();
 
       if (msg.type === S2C.WELCOME) {
         if (this.state !== NET_STATE.AWAITING_WELCOME) return;
+        this._clearConnectionTimer();
+        this._reconnectDelayMs = this.reconnectBaseMs;
+        this._sentInitialTicket = false;
         this.resumeRegionId = msg.regionId || this.resumeRegionId;
         this.resumeUntil = 0;
         this._clearResumeTimer();
@@ -235,18 +265,20 @@ export class NetClient {
         this.pendingInputs = [];
         this._startPingLoop();
         this._transition(NET_STATE.ONLINE);
+        if (this.ws !== ws || this.state !== NET_STATE.ONLINE) return;
         this.unsentInput = null;
         this.onWelcome(msg);
         return;
       }
 
       if (msg.type === S2C.ERROR) {
-        this._stopPingLoop();
+        this._dropConnection(ws);
         const detail = msg.message || msg.code || "server_error";
         if (msg.code === "PROTOCOL_MISMATCH") {
           this.onProtocolMismatch(msg);
         }
-        const lobbyCodes = new Set(["ROOM_FULL", "SERVER_BUSY", "INVALID_TICKET", "LEVEL_LOCKED"]);
+        const lobbyCodes = new Set(["ROOM_FULL", "SERVER_BUSY", "INVALID_TICKET", "LEVEL_LOCKED",
+          "UNKNOWN_REGION", "REGION_DISABLED", "MAP_UNAVAILABLE"]);
         if (lobbyCodes.has(msg.code)) {
           this._clearResumeTimer();
           this.state = NET_STATE.AUTH_TERMINATED;
@@ -289,7 +321,7 @@ export class NetClient {
         this.onSnapshot(msg, this.predictedInputs());
         if (previousCount !== this.playerCount) this._transition(NET_STATE.ONLINE);
       } else if (msg.type === S2C.PONG && typeof msg.t === "number") {
-        this.rttMs = Math.max(0, Math.round(performance.now() - msg.t));
+        this.rttMs = Math.max(0, Math.round(this.clock.renderTime() - msg.t));
         this._transition(NET_STATE.ONLINE);
       } else if (msg.type === S2C.CHAT) {
         this.onChat(msg);
@@ -303,13 +335,7 @@ export class NetClient {
     });
 
     ws.addEventListener("close", (ev) => {
-      if (this.ws !== ws) return;
-      this.ws = null;
-      this._stopPingLoop();
-      this.rttMs = null;
-      this.unsentInput = null;
-      this.playerCount = 1;
-      this.pendingInputs = [];
+      if (!this._dropConnection(ws)) return;
 
       if (ev && (ev.code === 4001 || ev.code === 4002)) {
         this._clearResumeTimer();
@@ -325,10 +351,7 @@ export class NetClient {
         return;
       }
 
-      if (this.state !== NET_STATE.AUTH_TERMINATED && this.state !== NET_STATE.DISCONNECTED) {
-        if (this.resumeRegionId && !this.resumeUntil) this.resumeUntil = Date.now() + RESUME_WINDOW_MS;
-        this._scheduleReconnect();
-      }
+      this._retryAfterClose();
     });
 
     ws.addEventListener("error", () => {
@@ -338,26 +361,42 @@ export class NetClient {
 
   _startPingLoop() {
     this._stopPingLoop();
-    this._pingTimer = setInterval(() => {
-      if (this.ws?.readyState === WebSocket.OPEN && this.state === NET_STATE.ONLINE) {
-        this.ws.send(encodeMessage({ type: C2S.PING, t: performance.now() }));
+    this._pingTimer = this.clock.setInterval(() => {
+      const ws = this.ws;
+      if (ws?.readyState === SOCKET_OPEN && this.state === NET_STATE.ONLINE) {
+        const now = this.clock.renderTime();
+        // Hidden/suspended tabs (or a long main-thread stall) should have a
+        // fresh observation window, not an immediate false timeout on resume.
+        if (!this.isVisible() || this._lastPingAt === null || now - this._lastPingAt > PING_INTERVAL_MS * 2) {
+          this._lastServerActivity = now;
+        }
+        this._lastPingAt = now;
+        if (now - this._lastServerActivity >= this.silenceTimeoutMs) {
+          this._failConnection(ws, CONNECTION_TIMEOUT);
+          return;
+        }
+        try { ws.send(encodeMessage({ type: C2S.PING, t: now })); }
+        catch { this._failConnection(ws, CONNECTION_TIMEOUT); }
       }
-    }, 4000);
+    }, PING_INTERVAL_MS);
   }
 
   _stopPingLoop() {
-    if (this._pingTimer) {
-      clearInterval(this._pingTimer);
+    this._lastPingAt = null;
+    this._lastServerActivity = null;
+    if (this._pingTimer !== null) {
+      this.clock.clearInterval(this._pingTimer);
       this._pingTimer = null;
     }
   }
 
-  _scheduleReconnect() {
-    if (this.state === NET_STATE.AUTH_TERMINATED || this._reconnectTimer) return;
-    this._transition(NET_STATE.RECONNECT_WAIT);
-    const delay = this.resumeUntil ? Math.max(0, Math.min(this._reconnectDelayMs, this.resumeUntil - Date.now())) : this._reconnectDelayMs;
+  _scheduleReconnect(detail = "") {
+    if (this.state === NET_STATE.AUTH_TERMINATED || this._reconnectTimer !== null) return;
+    this._transition(NET_STATE.RECONNECT_WAIT, detail);
+    if (this.state !== NET_STATE.RECONNECT_WAIT) return;
+    const delay = this.resumeUntil ? Math.max(0, Math.min(this._reconnectDelayMs, this.resumeUntil - this.clock.now())) : this._reconnectDelayMs;
     this._reconnectDelayMs = Math.min(this.reconnectMaxMs, Math.round(this._reconnectDelayMs * 1.4));
-    this._reconnectTimer = setTimeout(() => {
+    this._reconnectTimer = this.clock.setTimeout(() => {
       this._reconnectTimer = null;
       if (this.state === NET_STATE.RECONNECT_WAIT) {
         this.connect();
@@ -464,9 +503,16 @@ export class NetClient {
 
   sendMissionAction(action, missionId, choice = null) {
     if (!this.isOnline) return false;
+    const interaction = action === "interact" || action === "choose";
+    if (interaction && this.visitId) this.flushInteriorInput();
     this.ws.send(encodeMessage({
       type: C2S.MISSION_ACTION, action, missionId,
-      ...(choice && action === "choose" ? { stepId: choice.stepId, optionId: choice.optionId } : {}),
+      ...(choice?.requestId && ["phone_resume","phone_restart","phone_start"].includes(action) ? {requestId:choice.requestId} : {}),
+      ...(choice && interaction ? {
+        stepId: choice.stepId,
+        ...(action === "choose" ? { optionId: choice.optionId } : {}),
+        ...(choice.visitId ? { visitId: choice.visitId } : {}),
+      } : {}),
     }));
     return true;
   }
@@ -507,18 +553,23 @@ export class NetClient {
     this.indoorTime = 0;
   }
 
-  sendInteriorEnter(doorId) {
+  sendInteriorEnter(doorId, { viaGarage = false, bayIndex = null } = {}) {
     if (!this.isOnline) return false;
     this.unsentInput = null;
-    this.ws.send(encodeMessage({ type: C2S.INTERIOR_ENTER, doorId }));
+    this.ws.send(encodeMessage({
+      type: C2S.INTERIOR_ENTER,
+      doorId,
+      ...(viaGarage ? { viaGarage: true } : {}),
+      ...(Number.isInteger(bayIndex) ? { bayIndex } : {}),
+    }));
     return true;
   }
 
-  sendInteriorExit() {
+  sendInteriorExit({ vehicleId = null } = {}) {
     if (!this.isOnline) return false;
     this.unsentInput = null;
     this.flushInteriorInput();
-    this.ws.send(encodeMessage({ type: C2S.INTERIOR_EXIT, visitId:this.visitId }));
+    this.ws.send(encodeMessage({ type: C2S.INTERIOR_EXIT, visitId:this.visitId, ...(vehicleId != null ? { vehicleId } : {}) }));
     return true;
   }
 
@@ -576,14 +627,16 @@ export class NetClient {
   }
 
   disconnect() {
+    this._clearConnectionTimer();
     this._stopPingLoop();
     this._clearResumeTimer();
-    if (this._reconnectTimer) {
-      clearTimeout(this._reconnectTimer);
+    if (this._reconnectTimer !== null) {
+      this.clock.clearTimeout(this._reconnectTimer);
       this._reconnectTimer = null;
     }
     const ws = this.ws;
-    this.ws = null;
+    if (ws) this._dropConnection(ws);
+    this._sentInitialTicket = false;
     this._transition(NET_STATE.DISCONNECTED);
     if (ws) {
       try { ws.close(); } catch {}

@@ -33,7 +33,14 @@ export function createCollectorGarageUI({apiUrl,getToken,userId,getRegion,getGar
     if(!garage || !Number.isFinite(garage.x) || !Number.isFinite(garage.z)){
       status.textContent=translated("Garage unavailable. Check your collection.");return false;
     }
-    onWaypoint({x:garage.x,z:garage.z,name:garage.label},closeMenu);
+    onWaypoint({
+      x: garage.spawnX ?? garage.x,
+      z: garage.spawnZ ?? garage.z,
+      name: garage.label,
+      garageId: garage.id,
+      ...(garage.propertyId ? { propertyId: garage.propertyId } : {}),
+      isCarTarget: true,
+    }, closeMenu);
     status.textContent=translated("At the garage, interact and choose Retrieve & drive.");
     notify(translated("Garage waypoint set")+" · "+garage.label);
     return true;

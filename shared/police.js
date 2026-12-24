@@ -2,7 +2,8 @@ import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { VEHICLE_STATE } from "./protocol.js";
 import { isPlayerInWater } from "./player-physics.js";
 import { POLICE_SIDEARM_DROP } from "./pickups.js";
-import { packPedestrian, packUnit } from "./police-wire.js";
+import { packUnit } from "./police-wire.js";
+import { visiblePedestrianRows } from "./room-snapshot-frame.js";
 import { NpcManager } from "./npc-manager.js";
 import { createNightWorkerLineEmitter, isNightTime } from "./night-workers.js";
 import { createNpcTrafficVoiceEvents } from "./npc-traffic-voice.js";
@@ -856,6 +857,10 @@ export class Police {
     this.people.update(dt, {
       players: observers,
       trafficVehicles: [...vehicles.vehicles.values()],
+      // VehicleRegistry has finished its tick, and the server callbacks
+      // below only queue voice/stat/law events (no vehicle movement).
+      // Offline/local NpcManagers retain the original mutable scan.
+      fixedTrafficPositions: Boolean(this.room.serverInstanceId),
       onNightWorkerLine: ({ npc, kind, text, reason }) => this.nightWorkerLines.queue(npc, kind, text, reason),
       onNpcDodge: (npc, vehicle) => this.trafficVoiceEvents.queue("near", npc, vehicle),
       onNpcHit: ({ npc, vehicle, killed }) => {
@@ -959,9 +964,10 @@ export class Police {
     this.resolveCarCollisions();
   }
 
-  snapshot(p) {
+  snapshot(p, frame = null) {
     const c = p.law;
-    const nearby = (a) => distance(p, a) < Math.min(68, this.room.interestRadius);
+    const radius = Math.min(68, this.room.interestRadius);
+    const nearby = (a) => distance(p, a) < radius;
     // At most ten entity updates per second. Always send personal timers.
     const send = p.nextPoliceTick == null || this.room.tickCount >= p.nextPoliceTick;
     if (send) p.nextPoliceTick = this.room.tickCount + Math.ceil(this.room.tickRate / 10);
@@ -991,13 +997,15 @@ export class Police {
       arrest: round(c.arrest / 1.5),
       search: c.stars && c.unseen > 1 ? round(RESPONSE[c.stars - 1][3] - c.unseen) : 0,
       last: c.stars && c.unseen > 1 ? c.last : null,
-      units: send ? units.map(packUnit) : undefined,
+      units: send ? units.map(unit=>{
+        const cached=frame?.unitRows.get(unit);
+        if(cached)return cached;
+        const row=packUnit(unit);
+        frame?.unitRows.set(unit,row);
+        return row;
+      }) : undefined,
       sidearmDrops,
-      people: send
-        ? this.people.npcs.concat(this.fallenResponders, this.overboardPilots)
-            .filter((n) => !n.dispatched && !n.companionHidden && nearby(n))
-            .map(packPedestrian)
-        : undefined,
+      people: send ? visiblePedestrianRows(this,p,nearby,radius,frame) : undefined,
     };
   }
 }

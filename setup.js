@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import { API_URL, requireAuth } from "./game3d/auth.js";
+import { API_URL, getToken, redirectToLanding, requireAuth } from "./game3d/auth.js";
+import { createSetupGesture, setupPreviewFrame } from "./shared/setup-preview-state.js";
 import { buildNpc } from "./npcs3d/builders.js";
 import { NPC_PRESETS_BY_ID } from "./npcs3d/presets.js";
-import { PLAYER_MESH_IDS } from "./data/player-meshes.js";
+import { PLAYER_MESH_IDS, isValidMesh } from "./data/player-meshes.js";
 import {
-  SKIN_TONES, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, HAIR_STYLES, TOP_STYLES,
+  SKIN_TONES, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES,
   decodePlayerLook, encodePlayerLook, resolveLookConfig,
 } from "./shared/player-look.js";
 
@@ -16,8 +17,28 @@ installUiClickSounds(createStandaloneUiClickPlayer());
 
 const language = entryLanguage();
 const t = entryTranslator("setup", language);
+const authText=entryTranslator("auth",language);
 translateEntryPage(t, language);
-const { token, user } = await requireAuth({ allowNotOnboarded: true });
+// In an in-game wardrobe, the parent provides only the current look.
+// Do not authenticate again, edit the username, or navigate away from play.
+const wardrobeMode = window.parent!==window && new URLSearchParams(location.search).get("wardrobe")==="1";
+const wardrobeChannel="tv-wardrobe-setup";
+const postWardrobe=(type,extra={})=>window.parent.postMessage({channel:wardrobeChannel,type,...extra},location.origin);
+function awaitWardrobeLook(){
+  return new Promise(resolve=>{
+    const receive=event=>{
+      if(event.source!==window.parent||event.origin!==location.origin||event.data?.channel!==wardrobeChannel||event.data?.type!=="init"||!isValidMesh(event.data.playerMesh))return;
+      window.removeEventListener("message",receive);
+      resolve(event.data.playerMesh);
+    };
+    window.addEventListener("message",receive);
+    postWardrobe("ready");
+  });
+}
+if(wardrobeMode)document.body.classList.add("wardrobe-setup");
+const { token, user } = wardrobeMode
+  ? {token:null,user:{playerMesh:await awaitWardrobeLook(),onboarded:true}}
+  : await requireAuth({ allowNotOnboarded: true });
 const returnToLanding = new URLSearchParams(location.search).get("return") === "landing";
 
 const presets = PLAYER_MESH_IDS.map((id) => NPC_PRESETS_BY_ID[id]).filter(Boolean);
@@ -31,13 +52,17 @@ const overrides = {
   bottomColor: savedLook?.bottomColor ?? null,
   hair: savedLook?.hair ?? null,
   topStyle: savedLook?.topStyle ?? null,
+  bottomStyle: savedLook?.bottomStyle ?? null,
 };
 
 const usernameInput = document.getElementById("usernameInput");
 const lookCounter = document.getElementById("lookCounter");
 const setupMsg = document.getElementById("setupMsg");
 const saveBtn = document.getElementById("saveBtn");
+const previewStatus=document.getElementById("previewStatus");
+let saving=false,leaving=false,activeSave=null;
 usernameInput.value = user.username || "";
+if(wardrobeMode){usernameInput.parentElement.hidden=true;usernameInput.disabled=true;document.querySelector(".preview-col > div:first-child").hidden=true;}
 const saveLabel = user.onboarded ? "save" : "enter";
 if (user.onboarded) document.querySelector(".preview-col h1").textContent = t("change");
 saveBtn.textContent = t(saveLabel);
@@ -47,7 +72,7 @@ saveBtn.textContent = t(saveLabel);
 const canvas = document.getElementById("previewCanvas");
 let renderer = null;
 let scene = null;
-let camera = null;
+let camera=null,pedestal=null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -61,61 +86,130 @@ try {
   dir.position.set(2.5, 4, 3);
   scene.add(dir);
 
-  const pedestal = new THREE.Mesh(
+  pedestal = new THREE.Mesh(
     new THREE.CylinderGeometry(0.75, 0.85, 0.14, 24),
     new THREE.MeshLambertMaterial({ color: 0xd8c49a })
   );
   pedestal.position.y = -0.07;
   scene.add(pedestal);
-} catch {
-  renderer = null;
-  scene = null;
-  camera = null;
+}catch{
+  renderer?.dispose();pedestal?.geometry.dispose();pedestal?.material.dispose();
+  renderer=null;scene=null;camera=null;pedestal=null;
+  previewStatus.textContent=t("previewUnavailable");previewStatus.hidden=false;
 }
 
-let npcBuilt = null;
-let npcGroup = null;
-function resize() {
-  if (!renderer) return;
-  const w = canvas.clientWidth || 300;
-  const h = canvas.clientHeight || 300;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+let npcBuilt=null,npcGroup=null,lastLookKey=null;
+const gesture=createSetupGesture();
+const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+let lastInteract=performance.now(),lastPaint=-Infinity,raf=null,idleTimer=null,dirty=true,contextLost=false,previewVisible=true;
+let renderWidth=0,renderHeight=0,renderDpr=0;
+function previewCanRender(){return !!renderer&&!contextLost&&!document.hidden&&previewVisible&&!leaving;}
+function cancelPreviewFrame(){
+  if(raf!==null){cancelAnimationFrame(raf);raf=null;}
+  if(idleTimer!==null){clearTimeout(idleTimer);idleTimer=null;}
+}
+function schedulePreviewFrame(){
+  if(!previewCanRender()||raf!==null)return;
+  if(idleTimer!==null){clearTimeout(idleTimer);idleTimer=null;}
+  raf=requestAnimationFrame(tick);
+}
+function markPreviewDirty(){dirty=true;schedulePreviewFrame();}
+function markInteraction(){lastInteract=performance.now();markPreviewDirty();}
+function previewFailed(){
+  cancelPreviewFrame();
+  npcBuilt?.dispose?.();npcBuilt=null;npcGroup=null;lastLookKey=null;
+  pedestal?.geometry.dispose();pedestal?.material.dispose();pedestal=null;
+  renderer?.dispose();renderer=null;scene=null;camera=null;
+  previewStatus.textContent=t("previewUnavailable");previewStatus.hidden=false;
+}
+function tick(now){
+  raf=null;
+  const next=setupPreviewFrame({now,lastPaint,lastInteract,pointerActive:gesture.active,hasModel:!!npcGroup,
+    dirty,visible:previewCanRender(),reducedMotion:reducedMotion.matches});
+  if(next.paint){
+    if(next.deltaSec&&npcGroup)npcGroup.rotation.y+=next.deltaSec*0.6;
+    try{renderer.render(scene,camera);}catch{previewFailed();return;}
+    lastPaint=now;dirty=false;
+  }
+  if(next.spin)schedulePreviewFrame();
+  else if(next.idleWait!==null&&previewCanRender()){
+    idleTimer=setTimeout(()=>{idleTimer=null;schedulePreviewFrame();},next.idleWait);
+  }
+}
+function resize(){
+  if(!renderer||contextLost)return;
+  const w=canvas.clientWidth||300,h=canvas.clientHeight||300,dpr=Math.min(window.devicePixelRatio||1,2);
+  if(w===renderWidth&&h===renderHeight&&dpr===renderDpr)return;
+  renderWidth=w;renderHeight=h;renderDpr=dpr;
+  renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  markPreviewDirty();
 }
 resize();
-window.addEventListener("resize", resize);
+window.addEventListener("resize",resize);
+canvas.addEventListener("webglcontextlost",event=>{event.preventDefault();contextLost=true;cancelPreviewFrame();previewStatus.textContent=t("previewUnavailable");previewStatus.hidden=false;});
+canvas.addEventListener("webglcontextrestored",()=>{
+  if(!renderer)return;
+  contextLost=false;renderWidth=renderHeight=0;lastPaint=-Infinity;
+  previewStatus.hidden=true;resize();markPreviewDirty();
+});
+const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
+  const visible=entries.some(entry=>entry.target===canvas&&entry.isIntersecting);
+  if(visible===previewVisible)return;
+  previewVisible=visible;
+  if(visible){lastPaint=-Infinity;markPreviewDirty();}else cancelPreviewFrame();
+}):null;
+observer?.observe(canvas);
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){gesture.reset();cancelPreviewFrame();}
+  else{lastPaint=-Infinity;markPreviewDirty();}
+});
+reducedMotion.addEventListener?.("change",()=>{cancelPreviewFrame();markPreviewDirty();});
+window.addEventListener("pagehide",event=>{
+  leaving=true;gesture.reset();cancelPreviewFrame();activeSave?.controller.abort();
+  if(!event.persisted){observer?.disconnect();npcBuilt?.dispose?.();pedestal?.geometry.dispose();pedestal?.material.dispose();renderer?.dispose();}
+});
+window.addEventListener("pageshow",event=>{
+  if(!event.persisted)return;
+  leaving=false;
+  if(activeSave){const {controls}=activeSave;activeSave=null;saving=false;toggleSaveControls(false,controls);saveBtn.textContent=t(saveLabel);}
+  if(!currentSession())return;
+  lastPaint=-Infinity;markPreviewDirty();
+});
 
 function effective(field) {
-  return overrides[field] ?? presets[selectedIdx][field];
+  return overrides[field] ?? presets[selectedIdx]?.[field];
 }
 
 function refreshControls() {
   for (const el of document.querySelectorAll("[data-swatch-field]")) {
-    el.classList.toggle("active", effective(el.dataset.swatchField) === el.dataset.swatchValue);
+    const active=effective(el.dataset.swatchField)===el.dataset.swatchValue;
+    el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));
   }
   for (const el of document.querySelectorAll("[data-step-value]")) {
     const field = el.dataset.stepValue;
-    const options = field === "hair" ? HAIR_STYLES : TOP_STYLES;
+    const options = field === "hair" ? HAIR_STYLES : field === "bottomStyle" ? BOTTOM_STYLES : TOP_STYLES;
     const id = effective(field);
     el.textContent = t(id) ?? options.find(([optionId]) => optionId === id)?.[1] ?? id;
   }
 }
 
-function select(idx) {
-  selectedIdx = (idx + presets.length) % presets.length;
-  const p = presets[selectedIdx];
-  lookCounter.textContent = `${selectedIdx + 1} / ${presets.length}`;
+function select(idx){
+  if(saving||!presets.length)return;
+  selectedIdx=(idx+presets.length)%presets.length;
+  const p=presets[selectedIdx],key=encodePlayerLook(p.id,overrides);
+  lookCounter.textContent=`${selectedIdx+1} / ${presets.length}`;
   refreshControls();
-  if (!scene) return;
-  const angle = npcGroup?.rotation.y ?? 0;
-  if (npcGroup) scene.remove(npcGroup);
-  npcBuilt?.dispose?.();
-  npcBuilt = buildNpc(resolveLookConfig(encodePlayerLook(p.id, overrides), NPC_PRESETS_BY_ID));
-  npcBuilt.setPose?.("idle", 0);
-  npcGroup = npcBuilt.group;
-  npcGroup.rotation.y = angle;
-  scene.add(npcGroup);
+  if(!scene||key===lastLookKey)return;
+  const angle=npcGroup?.rotation.y??0;
+  let next;
+  try{
+    next=buildNpc(resolveLookConfig(key,NPC_PRESETS_BY_ID));
+    next.setPose?.("idle",0);
+  }catch{next?.dispose?.();previewFailed();return;}
+  if(npcGroup)scene.remove(npcGroup);
+  npcBuilt?.dispose?.();npcBuilt=next;npcGroup=next.group;
+  npcGroup.rotation.y=angle;scene.add(npcGroup);lastLookKey=key;
+  markInteraction();
 }
 
 // --- Customization controls (mobile-first: big swatches + steppers) ---
@@ -147,10 +241,10 @@ customizeEl.append(tabBar, panels.hair, panels.outfit);
 function showPanel(id) {
   for (const [pid, panel] of Object.entries(panels)) panel.hidden = pid !== id;
   for (const btn of tabBar.querySelectorAll("[data-tab]")) {
-    btn.classList.toggle("active", btn.dataset.tab === id);
+    const active=btn.dataset.tab===id;btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));
   }
 }
-showPanel("hair");
+showPanel(wardrobeMode?"outfit":"hair");
 
 function swatchRow(parent, label, field, colors) {
   const wrap = document.createElement("div");
@@ -189,7 +283,7 @@ function stepperRow(parent, label, field, options) {
   const step = (dir) => {
     const ids = options.map(([id]) => id);
     const cur = ids.indexOf(effective(field));
-    const next = ids[(cur + dir + ids.length) % ids.length];
+    const next=ids[cur<0?(dir<0?ids.length-1:0):(cur+dir+ids.length)%ids.length];
     overrides[field] = next === presets[selectedIdx][field] ? null : next;
     select(selectedIdx);
   };
@@ -207,21 +301,24 @@ swatchRow(panels.hair, t("skin"), "skin", SKIN_TONES);
 swatchRow(panels.hair, t("hairColor"), "hairColor", HAIR_COLORS);
 stepperRow(panels.hair, t("hairStyle"), "hair", HAIR_STYLES);
 stepperRow(panels.outfit, t("outfit"), "topStyle", TOP_STYLES);
+stepperRow(panels.outfit, t("bottomStyle"), "bottomStyle", BOTTOM_STYLES);
 swatchRow(panels.outfit, t("topColor"), "topColor", TOP_COLORS);
 swatchRow(panels.outfit, t("bottomColor"), "bottomColor", BOTTOM_COLORS);
 
 select(selectedIdx);
+if(!presets.length){saveBtn.disabled=true;setupMsg.textContent=t("invalid_mesh");}
 
 document.getElementById("prevBtn").addEventListener("click", () => select(selectedIdx - 1));
 document.getElementById("nextBtn").addEventListener("click", () => select(selectedIdx + 1));
 document.getElementById("randBtn").addEventListener("click", () => {
   select(Math.floor(Math.random() * presets.length));
 });
-window.addEventListener("keydown", (e) => {
-  if (e.target === usernameInput) return;
-  if (e.key === "ArrowLeft") select(selectedIdx - 1);
-  if (e.key === "ArrowRight") select(selectedIdx + 1);
+window.addEventListener("keydown",e=>{
+  if(saving||e.isComposing||e.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+  if(wardrobeMode&&e.key==="Escape"){e.preventDefault();postWardrobe("cancel");return;}
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();select(selectedIdx+(e.key==="ArrowLeft"?-1:1));}
 });
+usernameInput.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();saveBtn.click();}});
 
 const PART_FIELDS = {
   hair: ["hairColor", HAIR_COLORS, "hair"],
@@ -238,89 +335,95 @@ function cyclePartColor(part) {
   showPanel(panel);
   select(selectedIdx);
 }
-let lastInteract = 0;
-let pointerDown = null;
-canvas.addEventListener("pointerdown", (e) => {
-  pointerDown = { x: e.clientX, y: e.clientY, moved: 0 };
-  lastInteract = performance.now();
+const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2();
+canvas.addEventListener("pointerdown",e=>{
+  if(saving||!npcGroup||!e.isPrimary||e.button!==0||!gesture.start(e.pointerId,e.clientX,e.clientY))return;
+  try{canvas.setPointerCapture(e.pointerId);}catch{}
+  markInteraction();
 });
-canvas.addEventListener("pointermove", (e) => {
-  if (!pointerDown || !npcGroup) return;
-  const dx = e.clientX - pointerDown.x;
-  pointerDown.moved += Math.abs(dx) + Math.abs(e.clientY - pointerDown.y);
-  if (Math.abs(dx) > 2) {
-    npcGroup.rotation.y += dx * 0.012;
-    pointerDown.x = e.clientX;
-    pointerDown.y = e.clientY;
-    lastInteract = performance.now();
+canvas.addEventListener("pointermove",e=>{
+  const move=gesture.move(e.pointerId,e.clientX,e.clientY);
+  if(!move||!npcGroup)return;
+  if(move.deltaX)npcGroup.rotation.y+=move.deltaX*0.012;
+  markInteraction();
+});
+function cancelPointer(e){if(gesture.cancel(e.pointerId))markInteraction();}
+canvas.addEventListener("pointercancel",cancelPointer);
+canvas.addEventListener("lostpointercapture",cancelPointer);
+canvas.addEventListener("pointerup",e=>{
+  const result=gesture.end(e.pointerId,e.clientX,e.clientY);
+  if(!result)return;
+  if(result.deltaX&&npcGroup)npcGroup.rotation.y+=result.deltaX*0.012;
+  markInteraction();
+  if(!result.tap||saving||!scene||!camera||!npcGroup)return;
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height||e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)return;
+  ndc.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+  raycaster.setFromCamera(ndc,camera);
+  for(const hit of raycaster.intersectObject(npcGroup,true)){
+    let node=hit.object;
+    while(node&&!node.userData.part)node=node.parent;
+    if(node?.userData.part){cyclePartColor(node.userData.part);return;}
   }
 });
-canvas.addEventListener("pointerup", (e) => {
-  const wasTap = pointerDown && pointerDown.moved < 8;
-  pointerDown = null;
-  lastInteract = performance.now();
-  if (!wasTap || !scene || !camera || !npcGroup) return;
-  const rect = canvas.getBoundingClientRect();
-  const ndc = new THREE.Vector2(
-    ((e.clientX - rect.left) / rect.width) * 2 - 1,
-    -((e.clientY - rect.top) / rect.height) * 2 + 1,
-  );
-  const hits = new THREE.Raycaster();
-  hits.setFromCamera(ndc, camera);
-  for (const hit of hits.intersectObject(npcGroup, true)) {
-    let node = hit.object;
-    while (node && !node.userData.part) node = node.parent;
-    if (node?.userData.part) {
-      cyclePartColor(node.userData.part);
-      return;
-    }
-  }
-});
-
-let tPrev = performance.now();
-function tick(now) {
-  const dt = Math.min(0.05, (now - tPrev) / 1000);
-  tPrev = now;
-  if (npcGroup && !pointerDown && now - lastInteract > 2500) {
-    npcGroup.rotation.y += dt * 0.6;
-  }
-  if (renderer) renderer.render(scene, camera);
-  requestAnimationFrame(tick);
+function currentSession(){
+  if(wardrobeMode||getToken()===token)return true;
+  leaving=true;cancelPreviewFrame();redirectToLanding(authText("login"),false);return false;
 }
-requestAnimationFrame(tick);
-
-saveBtn.addEventListener("click", async () => {
-  setupMsg.textContent = "";
-  const username = usernameInput.value.trim();
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
-    setupMsg.textContent = t("invalid_username");
-    return;
+window.addEventListener("storage",event=>{if(!wardrobeMode&&event.key==="vk_token"&&event.newValue!==token)currentSession();});
+function toggleSaveControls(disabled,previous){
+  if(disabled){
+    const fields=new Map([...document.querySelectorAll("button,input")].map(field=>[field,field.disabled]));
+    for(const field of fields.keys())field.disabled=true;
+    return fields;
   }
-  saveBtn.disabled = true;
-  saveBtn.textContent = t(user.onboarded ? "saving" : "spawning");
-  try {
-    const res = await fetch(`${API_URL}/me/setup`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        playerMesh: encodePlayerLook(presets[selectedIdx].id, overrides),
-        username,
-      }),
+  for(const [field,wasDisabled] of previous)field.disabled=wasDisabled;
+}
+
+saveBtn.addEventListener("click",async()=>{
+  if(saving||leaving||!currentSession())return;
+  setupMsg.textContent="";
+  const username=usernameInput.value.trim();
+  if(!wardrobeMode&&!/^[A-Za-z0-9_]{3,20}$/.test(username)){setupMsg.textContent=t("invalid_username");return;}
+  if(!presets[selectedIdx]){setupMsg.textContent=t("invalid_mesh");return;}
+  const playerMesh=encodePlayerLook(presets[selectedIdx].id,overrides);
+  saving=true;gesture.reset();
+  const controls=toggleSaveControls(true),controller=new AbortController(),request={controls,controller};
+  activeSave=request;saveBtn.textContent=t(user.onboarded?"saving":"spawning");
+  if(wardrobeMode){postWardrobe("save",{playerMesh});return;}
+  try{
+    const res=await fetch(API_URL+"/me/setup",{
+      method:"POST",cache:"no-store",signal:AbortSignal.any([AbortSignal.timeout(12000),controller.signal]),
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+      body:JSON.stringify({playerMesh,username}),
     });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setupMsg.textContent = t(body.error) || (language === "en" && body.message) || t("saveFailed");
-      saveBtn.disabled = false;
-      saveBtn.textContent = t(saveLabel);
-      return;
+    if(activeSave!==request||leaving||!currentSession())return;
+    if(res.status===401||res.status===403){
+      leaving=true;cancelPreviewFrame();redirectToLanding(authText("expired"),getToken()===token);return;
     }
-    location.replace(entryUrl(returnToLanding ? "landing.html" : "lobby.html", language));
-  } catch {
-    setupMsg.textContent = t("offline");
-    saveBtn.disabled = false;
-    saveBtn.textContent = t(saveLabel);
+    const body=await res.json().catch(error=>{if(res.ok)throw error;return{};});
+    if(activeSave!==request||leaving||!currentSession())return;
+    if(!res.ok){setupMsg.textContent=t(body.error)||(language==="en"&&body.message)||t("saveFailed");return;}
+    if(!body.user||body.user.id!==user.id||body.user.onboarded!==true){setupMsg.textContent=t("saveFailed");return;}
+    leaving=true;cancelPreviewFrame();
+    location.replace(entryUrl(returnToLanding?"landing.html":"lobby.html",language));
+  }catch{
+    if(!leaving&&activeSave===request)setupMsg.textContent=t("offline");
+  }finally{
+    if(activeSave===request&&!leaving){activeSave=null;saving=false;toggleSaveControls(false,controls);saveBtn.textContent=t(saveLabel);}
+  }
+});
+
+
+// In-game confirmation and failure responses come only from our same-origin
+// parent. A successful save closes the frame; a failed one unlocks controls.
+if(wardrobeMode)window.addEventListener("message",event=>{
+  if(event.source!==window.parent||event.origin!==location.origin||event.data?.channel!==wardrobeChannel)return;
+  if(event.data.type==="confirm"){saveBtn.click();return;}
+  if(event.data.type==="result"&&activeSave&&!event.data.ok){
+    const {controls}=activeSave;
+    activeSave=null;saving=false;
+    toggleSaveControls(false,controls);saveBtn.textContent=t(saveLabel);
+    setupMsg.textContent=event.data.message||t("saveFailed");
   }
 });

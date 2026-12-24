@@ -1,6 +1,7 @@
 import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { isServiceInterior } from "./service-interiors.js";
 import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "./interiors.js";
 
 // Local names and roles dress the registry's tier-0 characters for a venue.
@@ -83,8 +84,8 @@ const dancers = {
     ["Tess","diva_noite","shoulder-roll",2.8,-1.96,-1.12,"Don't tell Val I danced through my turn.","I was going to miss that shot anyway."],
   ],
   bar: [
-    ["Gia","garota_cidade","shoulder-roll",-2.57,.19,.44,"This one's been on the jukebox forever.","I still know the whole thing."],
-    ["Rico","afro_groove","two-step",2.53,1.85,-.65,"Two steps, then start over.","Don't think about it too hard."],
+    ["Gia","garota_cidade","shoulder-roll",-3.55,4.65,-1.3,"This one's been on the jukebox forever.","I still know the whole thing."],
+    ["Rico","afro_groove","two-step",-2.55,5.45,-1.9,"Two steps, then start over.","Don't think about it too hard."],
   ],
   fishBar: [
     ["Bree","sailor_girl","two-step",-.52,1.44,.44,"Couldn't sit still for this one.","Cap's got surprisingly good taste."],
@@ -98,9 +99,15 @@ function character(presetId) {
   return {npcId:card.id,presetId:card.bodyPreset};
 }
 
+function residentServing(type,routine) {
+  if(routine==="eat")return type==="donut"?"donut":type==="fishBar"?"fish":"meal";
+  if(routine==="sip")return ({diner:"coffee",donut:"coffee",tikiBar:"rum",gatorGals:"shake"})[type]??"beer";
+  return undefined;
+}
+
 export function interiorCast(type) {
   // Residential rooms are explorable but do not create storefront vendors.
-  if (isHomeInterior(type)) return [];
+  if (isHomeInterior(type) || type === "pelicanBank" || isServiceInterior(type)) return [];
   const [name,presetId,role,greeting] = hosts[type];
   const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
   const [model,x,z] = BAR_LAYOUTS[type]?.keeper ?? [presetId, cashier.x, cashier.z];
@@ -116,7 +123,7 @@ export function interiorCast(type) {
     routine:role === "Bartender" ? "pour" : "serve", seat:0 };
   return [staff, ...residents[type].map(([name,,routine,x,z,heading,seat], i) =>
     ({id:type+"/"+i,name,...character(looks[i+1]),routine,x,z,heading,seat,
-      vendor:false,role:routine === "cut" ? "Stylist" : "Guest"})),
+      vendor:false,role:routine === "cut" ? "Stylist" : "Guest",serving:residentServing(type,routine)})),
     ...(dancers[type] ?? []).map(([name,presetId,dance,x,z,heading],i) =>
       ({id:type+"/dancer/"+i,name,...character(presetId),routine:"dance",dance,x,z,heading,seat:0,
         vendor:false,role:"Guest"}))];

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { buildJakeProp, buildJakeLining } from "./jake-stilt-props.js";
 import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildHomeFurniture } from "./home-furniture.js";
+import { buildServiceFurniture } from "./service-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
 
@@ -85,7 +86,7 @@ function cylinderShape(top,bottom,height) {
   if(!cylinders.has(key))cylinders.set(key,new THREE.CylinderGeometry(a,b,1,10,1));
   return [cylinders.get(key),r,height,r];
 }
-class Batch {
+export class Batch {
   constructor(lights,walls){this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;}
   push(geometry,w,h,d,x,y,z,color,o={}){
     if(!geometry||w<=0||h<=0||d<=0)return;
@@ -122,6 +123,23 @@ class Batch {
         const g=cylinderShape(top,bottom,h);
         if(g)decorate(...g,x,y,z,color,o);
       },
+      // A catalog prop may reuse an existing native low-poly mesh. Bake its
+      // positioned parts into this same colored batch, then discard the
+      // private temporary geometry/materials.
+      model:(model,w,h,d)=>{
+        model.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        const geometries=new Set(),materials=new Set();
+        model.traverse(node=>{
+          if(!node.isMesh||!node.geometry||Array.isArray(node.material))return;
+          const geom=node.geometry.clone().applyMatrix4(node.matrixWorld);
+          geom.translate(-center.x,-bounds.min.y,-center.z);
+          geom.scale(w/Math.max(.001,size.x),h/Math.max(.001,size.y),d/Math.max(.001,size.z));
+          decorate(geom,1,1,1,0,0,0,node.material.color.getHex(),{sampleVertices:true});
+          geom.dispose();geometries.add(node.geometry);materials.add(node.material);
+        });
+        geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
+      },
       pool:(x,z,rx,rz,color,alpha=.35)=>{
         const [fx,fz]=toWorld(origin,x,z);
         lights.push({x:fx,z:fz,radius:Math.max(rx,rz),strength:alpha});
@@ -147,8 +165,11 @@ function floorSwatch(f,p) {
 }
 function floorSample(f,x,z) {
   const a=Math.cos(f.heading??0),b=Math.sin(f.heading??0);
-  const ox=x-(f.x??0),oz=z-(f.z??0);
-  const u=a*ox-b*oz+(f.w??0)/2,v=b*ox+a*oz+(f.d??0)/2;
+  // A room finish may split an original floor polygon; keep its wood-plank
+  // UV frame coherent across adjoining open kitchen and living areas.
+  const frame=f.sampleFrame??f;
+  const ox=x-(frame.x??0),oz=z-(frame.z??0);
+  const u=a*ox-b*oz+(frame.w??0)/2,v=b*ox+a*oz+(frame.d??0)/2;
   const n=noise(Math.floor(u*72),Math.floor(v*72));
   if(f.finish==="trailerVinyl"||f.finish==="trailerCarpet"){
     const xx=Math.floor((x+5)*3.1),zz=Math.floor((z+2)*3.8);
@@ -386,9 +407,10 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
     }
     if(pane){
       const candidates=length>4.35?[-.26,.26,0]:[0,-.17,.17];
-      const fw=trailer&&w.role==="windshield"?length*.84:Math.min(1.50,length*.52),fy=Math.min(1.57,hi-.50);
+      const fw=w.privacyWindow?Math.min(.86,length*.47):trailer&&w.role==="windshield"?length*.84:Math.min(1.50,length*.52),fy=Math.min(w.privacyWindow?1.87:1.57,hi-.50);
       const layer=inward*(thickness*.5+.016),selected=[];
-      const blockers=props.filter(p=>p.h>1.12&&p.solid&&["kitchenRun","fridge","bookshelf","shower","garageRack","workbench"].includes(p.type));
+      const blockers=props.filter(p=>(p.h>1.12&&p.solid&&["kitchenRun","fridge","bookshelf","shower","garageRack","workbench","wardrobe","storageShelf","vanity"].includes(p.type))||
+        (p.cutawayFixture&&["artwork","wallSconce"].includes(p.type)));
       for(const k of candidates) {
         const wx=k*length;
         if(selected.length>=(length>6.3?2:1))break;
@@ -403,6 +425,13 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
       for(const wx of selected){
         const mode=Math.round(Math.abs(x*1.27+z*1.83+wx*3.3))%3;
         const frameTint=trailer?"#675842":stilt?"#776b55":mode===2?style.wood:frame;
+        if(w.privacyWindow){
+          upper.box(fw+.10,.52,.055,wx,fy,layer,frameTint);
+          upper.box(fw,.41,.064,wx,fy,layer+inward*.014,"#9eb9b9");
+          upper.box(fw-.08,.14,.07,wx,fy+.10,layer+inward*.02,"#bfd3d0");
+          upper.box(.035,.42,.08,wx,fy,layer+inward*.025,frameTint);
+          continue;
+        }
         upper.box(fw+.10,.89,.055,wx,fy,layer,frameTint);
         upper.box(fw,.77,.064,wx,fy,layer+inward*.014,mode===1?"#526b76":"#58797a");
         upper.box(fw-.09,.29,.070,wx,fy+.17,layer+inward*.018,mode===2?"#a0b7a0":"#87a4a2");
@@ -445,6 +474,37 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
 function lookupProp(p,palette) {
   return {...homePropSpec(p),palette};
 }
+// Upgraded rooms use genuinely wall-mounted sconces, prints and garage
+// task lights. Put the mounting face on the nearest wall and keep upper
+// wall fixtures in the same cutaway visibility group as that wall.
+function mountFixture(p,walls) {
+  const mountY={artwork:1.21,wallSconce:1.43,utilityLamp:1.82}[p.type];
+  if(mountY===undefined||p.y!==undefined)return p;
+  let best;
+  const facing=[Math.sin(p.heading??0),Math.cos(p.heading??0)];
+  for(const w of walls){
+    if(w.entryDoor||w.garageDoor||w.door||w.kind==="rail"||w.kind==="screen")continue;
+    const dx=w.x2-w.x1,dz=w.z2-w.z1,length=Math.hypot(dx,dz);
+    if(length<p.w+.08)continue;
+    let nx=-dz/length,nz=dx/length;
+    if(Math.abs(nx*facing[0]+nz*facing[1])<.8)continue;
+    // The fixture is on the prop's actual side of the wall, even when an
+    // original garage strip-light placement has the opposite facing.
+    if(nx*(p.x-w.x1)+nz*(p.z-w.z1)<0){nx=-nx;nz=-nz;}
+    const raw=((p.x-w.x1)*dx+(p.z-w.z1)*dz)/(length*length);
+    const t=clamp(raw,p.w*.54/length,1-p.w*.54/length);
+    const x=w.x1+t*dx,z=w.z1+t*dz;
+    const distance=Math.hypot(x-p.x,z-p.z);
+    if(distance>.58||best&&distance>=best.distance)continue;
+    best={w,x,z,nx,nz,distance};
+  }
+  if(!best)return p;
+  const {w,x,z,nx,nz}=best;
+  const outer=w.kind!=="partition", offset=(outer?.145:.115)/2+p.d/2+.012;
+  return {...p,x:x+nx*offset,z:z+nz*offset,heading:Math.atan2(nx,nz),
+    y:outer?Math.min(mountY,w.height-p.h-.09):Math.min(mountY,1-p.h-.06),
+    ...(outer?{cutawayFixture:{normalX:-nx,normalZ:-nz}}:{})};
+}
 function lampsFor(all){
   return all.flatMap(p=>p.light?[{x:p.x,z:p.z,y:(p.y??0)+p.light.y,radius:p.light.radius,strength:p.light.strength,
     tint:srgb(p.color??p.light.color)}]:[]);
@@ -454,16 +514,29 @@ export function buildHomeInterior(plan,parent){
   group.name=`${plan.label} · ground floor`;
   parent.add(group);
   const palette=makePalette(plan.palette),style={...palette,style:plan.style,wallHeight:plan.wallHeight??2.36};
-  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>lookupProp(p,palette));
+  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountFixture(spec,plan.walls):spec;});
   const lights=lampsFor(props),walls=plan.walls,uppers=[];
   const base=new Batch(lights,walls);
   for(const wall of walls)wallParts(wall,style,lights,walls,base,uppers,group,polys,props);
   base.addTo(group,"Cutaway walls, trim, and thresholds");
   const furniture=new Batch(lights,walls);
   const extraPools=[];
+  // Group elevated wall-mounted fixtures by facade normal, so cutaway
+  // walls hide their own attachments rather than leaving floating lamps.
+  const wallFurniture=new Map();
   for(const p of props) {
-    const b=furniture.api(p,extraPools);
-    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+    let batch=furniture;
+    if(p.cutawayFixture){
+      const {normalX,normalZ}=p.cutawayFixture,key=normalX.toFixed(4)+","+normalZ.toFixed(4);
+      if(!wallFurniture.has(key))wallFurniture.set(key,{batch:new Batch(lights,walls),normalX,normalZ});
+      batch=wallFurniture.get(key).batch;
+    }
+    const b=batch.api(p,extraPools);
+    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+  }
+  for(const {batch,normalX,normalZ} of wallFurniture.values()){
+    const mesh=batch.addTo(group,"Wall-mounted residential fixtures");
+    if(mesh)uppers.push({mesh,normalX,normalZ});
   }
   furniture.addTo(group,"Batched residential furnishings");
   const obstacles=props.filter(p=>p.solid)

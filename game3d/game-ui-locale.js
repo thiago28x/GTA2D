@@ -1,3 +1,4 @@
+import { BOOT_COPY } from "./boot-copy.js";
 import { currentLanguage, makeUiTranslator, normalizeUiLanguage, translateStaticUi, UI_LANGUAGE_STORAGE_KEY } from "../shared/ui-locale.js";
 import { GAME_UI_COPY } from "./game-ui-copy.js";
 import { GAME_SERVICE_COPY } from "./game-service-copy.js";
@@ -9,7 +10,7 @@ import { setMissionLanguage, viceKeyText } from "./vice-key-mission-i18n.js";
 
 export let GAME_LANGUAGE = currentLanguage();
 const LOCALES = ["pt", "es", "it"];
-const copy = [...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY,
+const copy = [...BOOT_COPY, ...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY,
   ...Object.values(COMPANION_LINES)];
 const exact = makeUiTranslator(copy);
 const reverse = new Map(); // translated -> english (first row wins)

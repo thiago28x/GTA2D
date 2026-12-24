@@ -95,6 +95,9 @@ test("the same authoritative car survives the scene and the shutter moves after 
     expect(reactionCard.children[0].children[0].src).toBe("/luana-test.png");
     expect(reactionCard.children[1].children[0].textContent).toBe("LUANA");
     expect(reactionCard.children[1].children[1].textContent).toBe("Fine. I saw nothing.");
+    control.update(1900,{storyReaction:{id:"venue:receipt",line:"One action, one box."}});
+    expect(document.body.children[1].hidden).toBe(true);
+
     expect(scene.children).toHaveLength(2);
     control.dispose();
   } finally {

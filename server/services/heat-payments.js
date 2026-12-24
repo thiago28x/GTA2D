@@ -24,9 +24,13 @@ export function paymentProvider(env = process.env) {
   return { stripe: new Stripe(key, { timeout: 10000 }), secret, origin: url.origin };
 }
 
-export async function checkout(sql, provider, player, heat, key) {
+export async function checkout(sql, provider, player, heat, key, expectedCents) {
   const pack = packs.find((p) => p.heat === heat);
   if (!pack) return { error: "INVALID_PACK" };
+  // Older clients may omit the quote. A current client must not open a
+  // different-price checkout than the pack price the player confirmed.
+  if (expectedCents!==undefined && (!Number.isSafeInteger(expectedCents) || expectedCents!==pack.cents))
+    return {error:"PRICE_CHANGED"};
   const [order] = await sql`INSERT INTO payment_orders(player_id,client_key,heat,cents)
     VALUES (${player},${key},${heat},${pack.cents})
     ON CONFLICT (player_id,client_key) DO UPDATE SET client_key=EXCLUDED.client_key

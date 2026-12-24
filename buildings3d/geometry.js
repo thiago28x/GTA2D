@@ -1,12 +1,24 @@
 import * as THREE from "three";
 
+// An editor builder may explicitly capture only fresh allocations from
+// these geometry helpers. Module-level cached primitives/materials never
+// enter the scope. Gameplay callers do not allocate tracking sets.
+let activePrivateCapture=null;
+export function capturePrivateBuildingResources(build){
+  const previous=activePrivateCapture,resources=new Set();
+  activePrivateCapture=resources;
+  try{return {value:build(),resources};}
+  finally{activePrivateCapture=previous;}
+}
+function privateResource(resource){activePrivateCapture?.add(resource);return resource;}
+
 /**
  * Builds a box whose UVs are scaled strictly in world units (meters),
  * so repeating pixel textures (32x32 = 2x2 world units) maintain identical
  * texel density across walls, chimneys, trim, and roofs of any size.
  */
 export function createWorldBox(width, height, depth, material, tileWorldSize = 2.0) {
-  const geo = new THREE.BoxGeometry(width, height, depth);
+  const geo = privateResource(new THREE.BoxGeometry(width, height, depth));
   const uv = geo.attributes.uv;
   const pos = geo.attributes.position;
   const norm = geo.attributes.normal;
@@ -43,6 +55,65 @@ export function createWorldBox(width, height, depth, material, tileWorldSize = 2
 }
 
 /**
+ * Extrudes an arbitrary 2D `[x, z]` polygon upward from `y = 0` to `height`
+ * with seamless world-unit UVs matching `createWorldBox`.
+ */
+export function createWorldPolygonPrism(polygon, height, material, {
+  tileWorldSize = 2.0,
+  vOffset = 0,
+  uOrigin = [0, 0],
+} = {}) {
+  const shape = new THREE.Shape();
+  polygon.forEach(([px, pz], i) => {
+    if (i === 0) shape.moveTo(px, -pz);
+    else shape.lineTo(px, -pz);
+  });
+  shape.closePath();
+
+  const geo = privateResource(new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: false,
+    curveSegments: 1,
+  }));
+  geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+
+  const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+  const uv = geo.attributes.uv;
+  const [ox, oz] = uOrigin;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = norm.getX(i);
+    const ny = norm.getY(i);
+    const nz = norm.getZ(i);
+    let u, v;
+    if (Math.abs(ny) > 0.5) {
+      u = (x - ox) / tileWorldSize;
+      v = (z - oz) / tileWorldSize;
+    } else if (Math.abs(nx) > 0.99) {
+      u = (z - oz) / tileWorldSize;
+      v = (y + vOffset) / tileWorldSize;
+    } else if (Math.abs(nz) > 0.99) {
+      u = (x - ox) / tileWorldSize;
+      v = (y + vOffset) / tileWorldSize;
+    } else {
+      u = (-(x - ox) * nz + (z - oz) * nx) / tileWorldSize;
+      v = (y + vOffset) / tileWorldSize;
+    }
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
  * Builds a solid triangular gable end wall prism (fills the triangle under a gable roof).
  * Ridge runs along the X axis by default (gable triangles at +X and -X ends).
  */
@@ -55,10 +126,10 @@ export function createGableEndWalls(width, depth, ridgeHeight, wallMaterial, til
   shape.lineTo(0, ridgeHeight);
   shape.closePath();
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
+  const geo = privateResource(new THREE.ExtrudeGeometry(shape, {
     depth: width,
     bevelEnabled: false,
-  });
+  }));
 
   // Center along extrusion axis (Z) and rotate so extrusion runs along X
   geo.translate(0, 0, -width * 0.5);
@@ -205,7 +276,7 @@ export function createLeanToRoof({
     shape.lineTo(depth * 0.5, 0);
     shape.lineTo(-depth * 0.5, slopeDrop + 0.03);
     shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: fw, bevelEnabled: false });
+    const geo = privateResource(new THREE.ExtrudeGeometry(shape, { depth: fw, bevelEnabled: false }));
     geo.translate(0, 0, -fw * 0.5);
     geo.rotateY(-Math.PI / 2); // shape X (depth) -> world Z, extrusion -> world X
     const uv = geo.attributes.uv;
@@ -213,7 +284,7 @@ export function createLeanToRoof({
       uv.setXY(i, uv.getX(i) / tileWorldSize, uv.getY(i) / tileWorldSize);
     }
     uv.needsUpdate = true;
-    const mat = fillMaterial.clone();
+    const mat = privateResource(fillMaterial.clone());
     mat.side = THREE.DoubleSide;
     const wedge = new THREE.Mesh(geo, mat);
     wedge.castShadow = true;
@@ -237,6 +308,7 @@ export function createHipRoof({
   roofMaterial,
   trimMaterial,
   tileWorldSize = 2.0,
+  rearExtension = 0,
 }) {
   const group = new THREE.Group();
 
@@ -245,17 +317,19 @@ export function createHipRoof({
   const hw = w * 0.5;
   const hd = d * 0.5;
 
-  // Ridge length runs along whichever axis is longer
-  const alongX = w >= d;
-  const ridgeHalf = alongX ? Math.max(0.05, (w - d) * 0.5) : Math.max(0.05, (d - w) * 0.5);
+  // Keep the original ridge and front slope when only the rear eave is extended.
+  const originalDepth = d - rearExtension;
+  const ridgeZ = rearExtension * 0.5;
+  const alongX = w >= originalDepth;
+  const ridgeHalf = Math.max(0.05, Math.abs(w - originalDepth) * 0.5);
 
   const pFL = [-hw, fasciaHeight, hd];
   const pFR = [hw, fasciaHeight, hd];
   const pBR = [hw, fasciaHeight, -hd];
   const pBL = [-hw, fasciaHeight, -hd];
 
-  const rA = alongX ? [-ridgeHalf, fasciaHeight + ridgeHeight, 0] : [0, fasciaHeight + ridgeHeight, ridgeHalf];
-  const rB = alongX ? [ridgeHalf, fasciaHeight + ridgeHeight, 0] : [0, fasciaHeight + ridgeHeight, -ridgeHalf];
+  const rA = alongX ? [-ridgeHalf, fasciaHeight + ridgeHeight, ridgeZ] : [0, fasciaHeight + ridgeHeight, ridgeZ + ridgeHalf];
+  const rB = alongX ? [ridgeHalf, fasciaHeight + ridgeHeight, ridgeZ] : [0, fasciaHeight + ridgeHeight, ridgeZ - ridgeHalf];
 
   const positions = [];
   const uvs = [];
@@ -303,7 +377,7 @@ export function createHipRoof({
     pushTri(pBR, pBL, rB);
   }
 
-  const geo = new THREE.BufferGeometry();
+  const geo = privateResource(new THREE.BufferGeometry());
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();

@@ -8,8 +8,10 @@ import { SUDDEN_FOAM } from "./sudden-foam.js";
 import clip from "../game3d/vendor/polygon-clipping.js";
 import { BEIGE_COMPLIANCE } from "./beige-compliance.js";
 import { landParts, usesOriginalPadLayout } from "./island-map-schema.js";
+import { applyFoliageOverlay, clearFoliageOverlays, separatePassiveFoliage } from "./ground-foliage-cache.js";
 import { bridgeHeight, landHeight, getCustomIslandPolygon, getIslandBoundsZ, getIslandHalfLen, isPointInPolygon2D } from "./island-math.js";
 import { getRoadLayout } from "./road-furniture.js";
+import { clearGroundClipCache, createGroundSiteClipper } from "./ground-clip-cache.js";
 import { getSidewalkSpec } from "./road-network.js";
 import { sampleWalkway } from "./island-walks.js";
 import { getHarborAsset } from "./rust-harbor.js";
@@ -27,9 +29,11 @@ import { LEGAL_CATCH, legalCatchBodyParts } from "./legal-catch.js";
 import { KNOT_YOUR_YACHT, knotYourYachtBodyParts } from "./knot-your-yacht.js";
 import { WHISPER_QUIET_AIRBOATS, whisperQuietAirboatsBodyParts } from "./whisper-quiet-airboats.js";
 import { WRONG_TRAILER_RAMP } from "./wrong-trailer-ramp.js";
+import { isTrailerParkingTarget,trailerParkingWorld } from "./trailer-parking.js";
 import { WALK_IT_OFF } from "./walk-it-off.js";
 import { DEFINITELY_YOURS } from "./definitely-yours.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
+import { PELICAN_BANK, pelicanBankBody } from "./pelican-bank.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
 import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
@@ -38,7 +42,7 @@ import { SUNBURN_DEPOT, sunburnDepotBodyParts } from "./sunburn-depot.js";
 import { BAD_DECISIONS_DELI, badDecisionsDeliBodyParts } from "./bad-decisions-deli.js";
 import { suburbanBodyBounds, suburbanDrive, suburbanHasFence, suburbanLayout, suburbanPartBoxes } from "./florida-suburban.js";
 
-export const GROUND_RESOLVER_VERSION = 5;
+export const GROUND_RESOLVER_VERSION = 7;
 export const GROUND_SURFACE_KINDS = new Set([
   "paving", "yard", "gravel", "hardstand", "quay", "rail", "playcourt", "boardwalk",
 ]);
@@ -482,6 +486,10 @@ function recipeFootprint(assetType, seed, scale, shopMassing) {
         halfD: drive.halfD*factor, heading: drive.heading },
     };
   }
+  if (arch === "pelicanBank") {
+    const w=PELICAN_BANK.lotW*factor,d=PELICAN_BANK.lotD*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:[pelicanBankBody(factor)]};
+  }
   if (arch === "gatorGals") {
     const layout=gatorGalsLayout(recipe), w=layout.lotW*factor, d=layout.lotD*factor;
     return { w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:gatorGalsBodyParts(factor,layout) };
@@ -728,19 +736,27 @@ function segmentIntersectionParams(a, b, c, d) {
 
 function buildEdgeGrid(mask, cellSize = 16) {
   const grid = new Map();
-  const insert = (x, z, item) => {
-    const key = Math.floor(x / cellSize) + "," + Math.floor(z / cellSize);
-    let bucket = grid.get(key);
-    if (!bucket) { bucket = []; grid.set(key, bucket); }
-    bucket.push(item);
+  // Index every cell an edge touches, not just its endpoints and midpoint:
+  // long shoreline/road/opening edges otherwise vanish from cells crossed by
+  // a fence line, leaving intersections undetected and the fence cut short.
+  const insert = (edge) => {
+    const [a, b] = edge;
+    const minX = Math.floor(Math.min(a[0], b[0]) / cellSize);
+    const maxX = Math.floor(Math.max(a[0], b[0]) / cellSize);
+    const minZ = Math.floor(Math.min(a[1], b[1]) / cellSize);
+    const maxZ = Math.floor(Math.max(a[1], b[1]) / cellSize);
+    for (let cx = minX; cx <= maxX; cx++) {
+      for (let cz = minZ; cz <= maxZ; cz++) {
+        const key = cx + "," + cz;
+        let bucket = grid.get(key);
+        if (!bucket) { bucket = []; grid.set(key, bucket); }
+        bucket.push(edge);
+      }
+    }
   };
   for (const part of mask || []) {
     for (const ring of part) {
-      for (const [a, b] of ringEdges(ring)) {
-        insert(a[0], a[1], [a, b]);
-        insert(b[0], b[1], [a, b]);
-        insert((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, [a, b]);
-      }
+      for (const edge of ringEdges(ring)) insert(edge);
     }
   }
   return { grid, cellSize };
@@ -830,7 +846,11 @@ function overridesFor(map, options) {
 const cache = new Map();
 const CACHE_LIMIT = 6;
 
-export function clearGroundCache() { cache.clear(); }
+export function clearGroundCache() {
+  cache.clear();
+  clearGroundClipCache();
+  clearFoliageOverlays();
+}
 
 // Existing regions retain their authored parking and landscaping until opted in.
 export function resolveMapGround(map) {
@@ -847,20 +867,24 @@ export function resolveGround(map, options = {}) {
   if (!map) return emptyResolver();
   const extraSites = options.extraSites || [];
   const overrides = overridesFor(map, options);
-  const baseKey = computeSignature(map, extraSites, overrides, options);
+  const { geometry, passive, passiveIds } = separatePassiveFoliage(map, extraSites, overrides);
+  const baseKey = computeSignature(map, extraSites, overrides, options, geometry);
   // Line edits reuse the lot solution and opening mask, including during undo.
-  const base = cachedGround(baseKey, () => computeGround(map, options, extraSites, overrides, baseKey));
+  const base = cachedGround(baseKey, () => computeGround(map, options, extraSites, overrides, baseKey, passiveIds));
   const { fenceLines = [], hiddenFences = [] } = map.ground || {};
-  if (!fenceLines.length && !hiddenFences.length) return base;
-  const signature = hashString(JSON.stringify([baseKey, fenceLines, hiddenFences]));
-  return cachedGround(signature, () => {
-    const hidden = new Set(hiddenFences);
-    const fenceRuns = base.fenceRuns.filter(run => !hidden.has(run.key));
-    for (const [index, line] of fenceLines.entries()) {
-      fenceRuns.push({ ...line, index, owners: [], segments: base.clipFenceLine(line.a, line.b) });
-    }
-    return { ...base, signature, fenceRuns, fences: splitFenceRuns(fenceRuns) };
-  });
+  let ground = base;
+  if (fenceLines.length || hiddenFences.length) {
+    const signature = hashString(JSON.stringify([baseKey, fenceLines, hiddenFences]));
+    ground = cachedGround(signature, () => {
+      const hidden = new Set(hiddenFences);
+      const fenceRuns = base.fenceRuns.filter(run => !hidden.has(run.key));
+      for (const [index, line] of fenceLines.entries()) {
+        fenceRuns.push({ ...line, index, owners: [], segments: base.clipFenceLine(line.a, line.b) });
+      }
+      return { ...base, signature, fenceRuns, fences: splitFenceRuns(fenceRuns) };
+    });
+  }
+  return applyFoliageOverlay(ground, passive, pointInParts, hashString);
 }
 
 function cachedGround(signature, build) {
@@ -871,15 +895,23 @@ function cachedGround(signature, build) {
   return result;
 }
 
-function computeSignature(map, extraSites, overrides, options) {
+function computeSignature(map, extraSites, overrides, options, geometryObjects) {
   const terrain = map?.terrain || null;
   const roads = map?.roads || null;
-  const objects = (map?.objects || []).filter((o) => o && typeof o === "object").map((o) => [
+  const objectGeometryKey = (o) => [
     o.id, o.source, o.deleted, o.category, o.assetType, o.seed,
     o.pos?.[0], o.pos?.[1], o.pos?.[2], o.rotY, o.scale, o.parentId, o.foundation,
     o.pad?.mode, o.pad?.restoreMode, o.pad?.setback, o.pad?.width, o.pad?.depth, o.pad?.x, o.pad?.z,
+    // Shop proportion mutations alter actual lot/blocker dimensions, and
+    // generated cars must not reuse the authored bridge exception.
+    o.shopMassing?.width, o.shopMassing?.roof, o.roadGen,o.trailerParking,
+    o.halfW, o.halfD, o.offsetZ, o.kind,
+    Number.isFinite(o.halfW) && Number.isFinite(o.halfD) ? o.color : null,
+  ];
+  const objects = geometryObjects.filter((o) => o && typeof o === "object").map(objectGeometryKey);
+  const extras = extraSites.filter(s => s && typeof s === "object").map(s => [
+    ...objectGeometryKey(s), s.x, s.z,
   ]);
-  const extras = extraSites.map((s) => [s.id, s.x, s.z, s.rotY, s.halfW, s.halfD, s.assetType, s.scale]);
   return hashString(JSON.stringify([
     GROUND_RESOLVER_VERSION, terrain, roads, objects, extras, overrides,
     map.ground?.hiddenPads, map.regionId, map.mapScale, [...(options.ignoreBuildings || [])], options.roadLayout, options.lotPadding, options.maxLotRadius,
@@ -933,7 +965,7 @@ function splitFenceRuns(runs) {
   return pieces;
 }
 
-function computeGround(map, options, extraSites, overrides, signature) {
+function computeGround(map, options, extraSites, overrides, signature, passiveIds) {
   const diagnostics = [];
   const addDiagnostic = (d) => diagnostics.push({ severity: "warning", ...d });
   const overrideById = new Map();
@@ -971,10 +1003,12 @@ function computeGround(map, options, extraSites, overrides, signature) {
     buildable = [];
   }
 
+  const clipSiteToBuildable = createGroundSiteClipper(buildable, intersectParts);
+
   // ---- owners and ground requests ----------------------------------------
   const mapEntries = new Map();
   for (const raw of map?.objects || []) {
-    if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || raw.deleted) continue;
+    if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || raw.deleted || passiveIds.has(raw.id)) continue;
     mapEntries.set(raw.id, raw);
   }
   const extraById = new Map();
@@ -1129,7 +1163,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   const higherAllowed = [];
   for (const surface of surfaces) {
     const override = surface.override;
-    let parts = intersectParts(surface.rect, buildable);
+    let parts = clipSiteToBuildable(surface.rect);
     const baseArea = partsArea(parts);
     const rectArea = surface.fp.w * surface.fp.d;
     if (parts.length && higherAllowed.length) {
@@ -1201,7 +1235,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
   for (const owner of owners) {
     if (owner.type !== "building") continue;
     const cap = owner.cap;
-    let parts = intersectParts(boxPart(owner.x, owner.z, cap, cap), buildable);
+    let parts = clipSiteToBuildable(boxPart(owner.x, owner.z, cap, cap));
     if (parts.length) {
       const reach = cap * 2.9 + 0.5;
       const neighbors = queryOwners(owner.x - reach, owner.z - reach, owner.x + reach, owner.z + reach);
@@ -1395,7 +1429,13 @@ function computeGround(map, options, extraSites, overrides, signature) {
       const frontZ = owner.halfD + 0.05;
       const sideX = owner.halfW + 0.05;
       const garage = owner.fp.garageDrive;
-      if (garage) {
+      const trailer=isTrailerParkingTarget(owner.entry);
+      const trailerBay=trailer?trailerParkingWorld(owner.entry):null;
+      if(trailer){
+        if(!trailerBay)continue;
+        const {x,z,heading,length}=trailerBay, s=Math.sin(heading),c=Math.cos(heading);
+        for(const d of [length/2-.25,-length/2+.25,0])portCandidates.push([x+d*s,z+d*c]);
+      } else if (garage) {
         // Join the actual garage apron to the nearest permissible road. If the
         // lot is tight, start from the middle of the same apron, never the front door.
         for (const t of [.96,.68,.30,0,-.40]) {
@@ -1426,7 +1466,7 @@ function computeGround(map, options, extraSites, overrides, signature) {
         });
         continue;
       }
-      const material = override?.material || "concrete";
+      const material = override?.material || (trailer?"gravel":"concrete");
       const patch = {
         id: `driveway:${owner.id}`,
         objectId: owner.id,

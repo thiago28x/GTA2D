@@ -1,4 +1,6 @@
+import { coastMarginCandidates, coastRayCandidates, coastSculptDistanceCandidates, maySkipZeroSparseTerrain, staticTerrainHasEdits } from "./coastline-index.js";
 import { boatRampAt, BOAT_RAMP_WATERLINE } from "./boat-ramp.js";
+import { createRoadSpanIndex, sampleRoadHeight } from "./road-height-index.js";
 import { RUST_HARBOR_ID } from "./rust-harbor.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS } from "./island-map-schema.js";
 import { exposedRoadEnd, getRoadTypeSpec, getSidewalkSpec, sampleRoadCurve } from "./road-network.js";
@@ -127,7 +129,20 @@ export function getIslandPolygon(map = null, analyticalVertexCount = 72) {
  */
 export function isPointInPolygon2D(x, z, poly) {
   let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+  const candidates = coastRayCandidates(poly, z);
+  if (!candidates) {
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0];
+      const zi = poly[i][1];
+      const xj = poly[j][0];
+      const zj = poly[j][1];
+      const intersects = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+      if (intersects) inside = !inside;
+    }
+    return inside;
+  }
+  for (const i of candidates) {
+    const j = i === 0 ? poly.length - 1 : i - 1;
     const xi = poly[i][0];
     const zi = poly[i][1];
     const xj = poly[j][0];
@@ -158,6 +173,42 @@ export function distanceToPolygonEdges2D(x, z, poly) {
     if (dSq < minDistSq) minDistSq = dSq;
   }
   return Math.sqrt(minDistSq);
+}
+
+// The sculpt coast fade is saturated at 16m. On an explicitly opted-in
+// editor snapshot, calculate the same minimum squared edge distance inside
+// that support and return 16 for every farther point. The raw public
+// distance function and all non-registered rings keep exact full distance.
+function sculptShoreDistance(x,z,poly) {
+  const candidates=coastSculptDistanceCandidates(poly,x,z);
+  if(!candidates)return distanceToPolygonEdges2D(x,z,poly);
+  let minDistSq=16**2;
+  for(const i of candidates){
+    const j=i===0?poly.length-1:i-1,ax=poly[j][0],az=poly[j][1],bx=poly[i][0],bz=poly[i][1];
+    const abx=bx-ax,abz=bz-az,lenSq=abx*abx+abz*abz;
+    const t=lenSq>1e-12?Math.max(0,Math.min(1,((x-ax)*abx+(z-az)*abz)/lenSq)):0;
+    const dx=x-(ax+t*abx),dz=z-(az+t*abz),dSq=dx*dx+dz*dz;
+    if(dSq<minDistSq)minDistSq=dSq;
+  }
+  return Math.sqrt(minDistSq);
+}
+
+// Margin checks only need to know whether any segment is within the radius.
+// Preserve the original rounded sqrt comparison at tangencies.
+function withinPolygonMargin(x, z, poly, margin) {
+  const candidates = coastMarginCandidates(poly, x, z, margin);
+  if (!candidates) return distanceToPolygonEdges2D(x, z, poly) < margin;
+  for (const i of candidates) {
+    const j = i === 0 ? poly.length - 1 : i - 1;
+    const ax = poly[j][0], az = poly[j][1];
+    const bx = poly[i][0], bz = poly[i][1];
+    const abx = bx - ax, abz = bz - az;
+    const lenSq = abx * abx + abz * abz;
+    const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / lenSq)) : 0;
+    const dx = x - (ax + t * abx), dz = z - (az + t * abz);
+    if (Math.sqrt(dx * dx + dz * dz) < margin) return true;
+  }
+  return false;
 }
 
 /**
@@ -401,8 +452,43 @@ export function getPierDefs(map = null, includeLandmarks = false) {
 
 const CACHED_PIERS = getPierDefs();
 
+// A room's authored map is fixed for its lifetime. Avoid rescanning hundreds
+// of unrelated placed objects on every pedestrian/vehicle water check. The
+// ordinary public getPierDefs API, including mutable editor/preview callers,
+// still returns the freshly authored list and supports both landmark modes.
+// This cache is private to the collision query, so callers cannot mutate it.
+const staticPierCollisionMaps = new WeakMap();
+
+export function registerStaticPierCollisionMap(map) {
+  if (!map || typeof map !== "object") return;
+  // Explicit re-registration also refreshes legacy maps with no objects.
+  PIER_CACHE.delete(map);
+  staticPierCollisionMaps.set(map,{
+    objects:map.objects, count:map.objects?.length,
+    terrain:map.terrain, polygon:map.terrain?.polygon, islets:map.terrain?.islets,
+    halfLen:map.terrain?.halfLen, authoredOnly:map.terrain?.authoredOnly, regionId:map.regionId,
+    piers:getPierDefs(map,true).map(p=>({x:p.x,zCenter:p.zCenter,width:p.width,length:p.length,rotY:p.rotY})),
+  });
+}
+
+function pierCollisionDefs(map) {
+  const cached=staticPierCollisionMaps.get(map);
+  if (!cached) return getPierDefs(map,true);
+  // Registered maps are immutable within a room; a replacement is detected
+  // defensively too. In-place edits must use the public unregistered path or
+  // explicitly re-register the authored snapshot.
+  if (cached.objects!==map.objects || cached.count!==map.objects?.length ||
+      cached.terrain!==map.terrain || cached.polygon!==map.terrain?.polygon ||
+      cached.islets!==map.terrain?.islets || cached.halfLen!==map.terrain?.halfLen ||
+      cached.authoredOnly!==map.terrain?.authoredOnly || cached.regionId!==map.regionId) {
+    registerStaticPierCollisionMap(map);
+    return staticPierCollisionMaps.get(map).piers;
+  }
+  return cached.piers;
+}
+
 export function isOnPier(x, z, margin = 0.4, map = null) {
-  const piers = map ? getPierDefs(map, true) : CACHED_PIERS;
+  const piers = map ? pierCollisionDefs(map) : CACHED_PIERS;
   for (let i = 0; i < piers.length; i++) {
     const p = piers[i];
     const halfW = Math.max(0.25, p.width * 0.5 - margin * 0.25);
@@ -426,9 +512,9 @@ export function isOnPier(x, z, margin = 0.4, map = null) {
  */
 function insidePart(x, z, margin, outer, holes) {
   if (!isPointInPolygon2D(x, z, outer)) return false;
-  if (margin > 0 && distanceToPolygonEdges2D(x, z, outer) < margin) return false;
+  if (margin > 0 && withinPolygonMargin(x, z, outer, margin)) return false;
   return !holes?.some(h => isPointInPolygon2D(x, z, h) ||
-    (margin > 0 && distanceToPolygonEdges2D(x, z, h) < margin));
+    (margin > 0 && withinPolygonMargin(x, z, h, margin)));
 }
 
 export function onCustomLand(x, z, margin, terrain) {
@@ -567,36 +653,14 @@ export function bridgeProfiles(map) {
   return data;
 }
 
+// Build the broad phase once per immutable road profile. Editor samples use
+// a stable map view until a real terrain/road edit invalidates that view.
+const roadSpanIndices = new WeakMap();
 function roadHeight(x, z, map) {
   const data = bridgeProfiles(map);
   if (!data) return -1;
-  let height = -1;
-  for (const joint of data.joints) {
-    // Inclusive convex containment also supports the exact seam and curb edges.
-    const ring = joint.deck;
-    let inside = true;
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i+1) % ring.length];
-      if ((b[0]-a[0])*(z-a[1]) - (b[1]-a[1])*(x-a[0]) < -1e-6) {
-        inside = false;
-        break;
-      }
-    }
-    if (inside) height = Math.max(height, joint.height);
-  }
-  for (const s of data.spans) {
-    const dx = x-s.x, dz = z-s.z;
-    const along = dx*s.ux+dz*s.uz;
-    const lateral = dx*s.uz-dz*s.ux;
-    if (Math.abs(lateral) > s.half+1e-6) continue;
-    const raised = s.heights[s.i] || s.heights[s.i+1];
-    const start = raised ? -lateral*s.start : -s.pad;
-    const end = s.len + (raised ? -lateral*s.end : s.pad);
-    if (along < start-1e-6 || along > end+1e-6) continue;
-    const t = Math.max(0, Math.min(1, (along-start)/Math.max(1e-6,end-start)));
-    height = Math.max(height, s.heights[s.i]*(1-t)+s.heights[s.i+1]*t);
-  }
-  return height;
+  if (!roadSpanIndices.has(data)) roadSpanIndices.set(data, createRoadSpanIndex(data.spans));
+  return sampleRoadHeight(x,z,data,roadSpanIndices.get(data));
 }
 
 export function bridgeHeight(x, z, map) {
@@ -616,6 +680,8 @@ export function hasTerrainGrade(source) {
   if (!terrain) return false;
   if (terrain.elevationZones?.length || terrain.flattenZones?.length) return true;
   if (terrain.heightEdits) {
+    const cached = staticTerrainHasEdits(terrain);
+    if (cached !== undefined) return cached;
     for (const _ in terrain.heightEdits) return true;
   }
   return false;
@@ -636,6 +702,18 @@ function heightEditBounds(edits) {
   bounds = { minX, maxX, minZ, maxZ };
   heightEditBoundsCache.set(edits, bounds);
   return bounds;
+}
+
+// A conservative closed support for all bilinear sculpt samples. Only used
+// during a registered immutable no-base-zone cap build. The extra centimeter
+// encloses old 5-decimal gradeY cache aliases along the exact cell boundary.
+export function sparseTerrainSupportBounds(terrain) {
+  if (!terrain?.heightEdits || terrain.elevationZones?.length || terrain.flattenZones?.length ||
+      !maySkipZeroSparseTerrain(terrain)) return null;
+  const {minX,maxX,minZ,maxZ}=heightEditBounds(terrain.heightEdits);
+  if (![minX,maxX,minZ,maxZ].every(v=>Number.isSafeInteger(v) && Math.abs(v)<1e6)) return null;
+  return [(minX-1)*HEIGHT_EDIT_CELL-.01,(minZ-1)*HEIGHT_EDIT_CELL-.01,
+    (maxX+1)*HEIGHT_EDIT_CELL+.01,(maxZ+1)*HEIGHT_EDIT_CELL+.01];
 }
 
 function sampleHeightEdit(edits, x, z) {
@@ -712,30 +790,32 @@ export function sculptHeightCap(x, z, terrain) {
   const rings = landRingsAt(x, z, terrain);
   if (!rings) return 0;
   let shoreDistance = Infinity;
-  for (const ring of rings) shoreDistance = Math.min(shoreDistance, distanceToPolygonEdges2D(x, z, ring));
+  for (const ring of rings) shoreDistance = Math.min(shoreDistance, sculptShoreDistance(x,z,ring));
   return gradeEase((shoreDistance - 2) / 14) * 18;
 }
 
 /** Authored ground height; the shore and all navigable water stay at the old datum. */
 export function landHeight(x, z, map = null) {
   const terrain = map?.terrain;
-  if (!terrain?.polygon) return 0;
-  // Most sculpted terrain is perfectly flat. Sampling the sparse edit grid
-  // first avoids a full coastline/hole/islet ray cast for every terrain
-  // vertex (and every road vertex) that cannot have a nonzero height.
-  // Negative edits on a flat base clamp to zero, even outside the island.
-  const delta = sampleHeightEdit(terrain.heightEdits, x, z);
-  if (!terrain.elevationZones?.length && !terrain.flattenZones?.length && delta <= 0) return 0;
+  if (!terrain?.polygon || !hasTerrainGrade(terrain)) return 0;
+  // Without base elevation/flatten zones, nonpositive/zero/NaN edits all
+  // produce exactly +0 on both land and water. Leave every positive edit
+  // on the original land membership and shore-distance path.
+  const sparseOnly = !terrain.elevationZones?.length && !terrain.flattenZones?.length && maySkipZeroSparseTerrain(terrain);
+  const earlyDelta = sparseOnly ? sampleHeightEdit(terrain.heightEdits, x, z) : undefined;
+  if (sparseOnly && !(earlyDelta > 0)) return 0;
   const rings = landRingsAt(x, z, terrain);
   if (!rings) return 0;
   let shoreDistance = -1;
   const getShoreDistance = () => {
     if (shoreDistance >= 0) return shoreDistance;
     shoreDistance = Infinity;
-    for (const ring of rings) shoreDistance = Math.min(shoreDistance, distanceToPolygonEdges2D(x, z, ring));
+    for (const ring of rings) shoreDistance = Math.min(shoreDistance, (terrain.elevationZones==null||Array.isArray(terrain.elevationZones)&&!terrain.elevationZones.length)
+      ? sculptShoreDistance(x,z,ring) : distanceToPolygonEdges2D(x,z,ring));
     return shoreDistance;
   };
   let groundHeight = computeBaseLandHeight(x, z, terrain, getShoreDistance);
+  const delta = sparseOnly ? earlyDelta : sampleHeightEdit(terrain.heightEdits, x, z);
   if (delta) {
     let edited = Math.max(0, Math.min(18, groundHeight + delta));
     if (edited > groundHeight) {

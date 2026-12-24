@@ -1,3 +1,4 @@
+import { loadDocksideProfile } from "./dockside-session.js";
 import { createWaifuApp } from "./waifu-app.js";
 import { waifuText } from "./waifu-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
@@ -6,9 +7,6 @@ import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText, sortMissionsForList } from "./mission-ui.js";
 const t = (key, vars) => viceKeyText(docksideText(key, vars));
-import { loadDocksideProfile } from "./dockside-auth.js";
-export { DOCKSIDE_SESSION, loadDocksideProfile } from "./dockside-auth.js";
-
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
   "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],
@@ -30,6 +28,9 @@ const phoneLabels = {
   "NEW MESSAGE": ["NOVA MENSAGEM", "NUEVO MENSAJE", "NUOVO MESSAGGIO"], "Text message": ["Mensagem de texto", "Mensaje de texto", "Messaggio di testo"],
   "Read / Accept · E": ["Ler / Aceitar · E", "Leer / Aceptar · E", "Leggi / Accetta · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc", "Ignora · Esc"],
   "Starting mission…": ["Iniciando missão…", "Iniciando misión…", "Avvio missione…"], "Start mission": ["Iniciar missão", "Iniciar misión", "Inizia missione"],
+  "Resume mission": ["Retomar missão", "Continuar misión", "Riprendi missione"], "Restart from beginning": ["Reiniciar do começo", "Reiniciar desde el principio", "Ricomincia da capo"],
+  "Mission unavailable.": ["Missão indisponível.", "Misión no disponible.", "Missione non disponibile."],
+  "Finish or abandon the current mission first.": ["Termine ou abandone a missão atual primeiro.", "Termina o abandona la misión actual primero.", "Completa o abbandona la missione attuale prima."],
   "Try again": ["Tentar de novo", "Reintentar", "Riprova"], "Replay mission": ["Repetir missão", "Repetir misión", "Ripeti missione"],
   "INBOX": ["CAIXA DE ENTRADA", "BANDEJA DE ENTRADA", "POSTA IN ARRIVO"], "MISSION LOG": ["REGISTRO DE MISSÕES", "REGISTRO DE MISIONES", "REGISTRO MISSIONI"],
   "No messages yet.": ["Nenhuma mensagem por enquanto.", "Todavía no hay mensajes.", "Ancora nessun messaggio."],
@@ -46,7 +47,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -174,6 +175,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
 
   let state = null, stage = "closed", tab = "inbox", selected = null, incoming = null;
   let key = "", latestReceiptId, receiptTimer, submitting = null, lastError = "";
+  let phonePending=null,phoneTimer=null;
   const messages = new Map();
   let seen = new Set();
   try { seen = new Set((sessionStorage.getItem(storageKey) || "").split("|").filter(Boolean)); } catch {}
@@ -273,6 +275,11 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     if (!canUse() || dialogueOpen() || stage !== "closed") return;
     goHome(state?.ready ? tab : hasWaifus() ? (tab==="homes"||tab==="waifus"?tab:"inbox") : "homes", [pill, mobilePhone].includes(document.activeElement));
   }
+  function openProperty(id) {
+    if (!propertyService || !canUse() || dialogueOpen()) return false;
+    goHome("homes", true);
+    return realEstate?.showAddress(id) ?? false;
+  }
   function openWaifus(npc=null) {
     if ((!hasWaifus() && (!waifuApp || waifuApp.status?.enabled===false)) || !canUse() || dialogueOpen()) return false;
     waifuTarget=typeof npc==="string" && npc.length<=240 ? npc : null;waifuAlert.hidden=true;
@@ -303,6 +310,20 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     // Accepting a mission closes the phone: the player goes straight to
     // the objective (often an NPC conversation) with a clean screen.
     close();
+  }
+  function requestMission(verb,entry) {
+    if(phonePending||!entry||!canUse())return;
+    const requestId=globalThis.crypto?.randomUUID?.()??("phone-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+    const offer=currentOffer();
+    if(!missionAction(verb,entry.id,{requestId})){
+      lastError=t("dockside.sendFailed");key="";render();return;
+    }
+    phonePending={requestId,missionId:entry.id,verb,offerId:offer?.missionId===entry.id?offer.id:null};
+    lastError="";key="";render();
+    clearTimeout(phoneTimer);
+    phoneTimer=setTimeout(()=>{
+      phonePending=null;lastError=t("dockside.sendFailed");key="";render();
+    },6000);
   }
   function readIncoming() {
     const offer = currentOffer();
@@ -368,7 +389,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     const entry = card(stage === "incoming" ? message?.missionId : selected?.missionId) || message?.entry;
     const run = state?.run;
     const signature = JSON.stringify([stage, tab, state?.taxiJobs, selected, incoming, entry, offer, run?.missionId, run?.status, run?.failureReason,
-      run?.objective?.label, lastError, submitting, catalog(), [...messages.keys()], [...seen]]);
+      run?.objective?.label, lastError, submitting, phonePending?.requestId, catalog(), [...messages.keys()], [...seen]]);
     if (key === signature) return;
     key = signature;
     body.replaceChildren();
@@ -403,7 +424,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
         addActions(read, ignore);
         return;
       }
-      const note = el("p", "dockside-note", lastError || (entry && ({
+      const note = el("p", "dockside-note", lastError || (phonePending&&phonePending.missionId===entry?.id?ui("Starting mission…"):null) || (entry && ({
         active: run?.objective?.label || t("phone.accepted"),
         failed: entry.id === DOCKSIDE_MISSION && run?.failureReason === "timeout"
           ? t("dockside.timeout") : missionFailureText(run?.failureReason),
@@ -415,23 +436,27 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
       const back = button("", ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions"));
       back.prepend(icon("back"));
       back.onclick = () => goHome(tab, true);
-      const offered = entry && offer?.missionId === entry.id;
       if (message?.app === "taxi" && state?.taxiJobs) {
         const openJobs = button("is-primary", ui("Taxi Jobs"));
         openJobs.onclick = () => goHome("taxi", true);
         addActions(openJobs, back);
+      } else if (entry && !entry.story && status(entry)==="active") {
+        const resume=button("is-primary",ui("Resume mission"));
+        const restart=button("",ui("Restart from beginning"));
+        resume.disabled=restart.disabled=!!phonePending;
+        resume.onclick=()=>requestMission("phone_resume",entry);
+        restart.onclick=()=>requestMission("phone_restart",entry);
+        addActions(resume,restart,back);
       } else if (entry && !entry.story && !entry.blocked && ["available", "failed", "abandoned"].includes(status(entry))) {
-        const play = button("is-primary", ui(status(entry) === "available" ? (entry.taxiJob ? "Start fare" : "Start mission") : "Try again"));
-        play.disabled = submitting === entry.id;
-        play.onclick = () => {
-          if (offered) accept(offer);
-          else if (!canUse() || !missionAction("start", entry.id)) { lastError = t("dockside.sendFailed"); key = ""; render(); }
-          else close();
-        };
-        addActions(play, back);
+        const failed=["failed","abandoned"].includes(status(entry));
+        const play=button("is-primary",ui(failed?"Try again":entry.taxiJob?"Start fare":"Start mission"));
+        play.disabled=submitting===entry.id||!!phonePending;
+        play.onclick=()=>requestMission(failed?"phone_restart":"phone_start",entry);
+        addActions(play,back);
       } else if (entry && !entry.story && status(entry) === "completed" && !entry.firstClearOnly && !beforeReplay) {
         const play = button("is-primary", ui("Replay mission"));
-        play.onclick = () => { if (canUse() && missionAction("start", entry.id)) close(); };
+        play.disabled=!!phonePending;
+        play.onclick = () => requestMission("phone_start",entry);
         addActions(play, back);
       } else addActions(back);
       return;
@@ -617,7 +642,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
   }, true);
   window.addEventListener("blur", () => heldPhoneKeys.clear());
   return {
-    show, close, closeForDialogue, confirmMenu, openWaifus,
+    show, close, closeForDialogue, confirmMenu, openWaifus, openProperty,
     get waifusEnabled() { return Boolean(waifuApp?.status?.enabled); },
     setCompanionContacts(contacts) {
       companionContacts=contacts;
@@ -632,7 +657,7 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
     resetPlaytest() {
       close();
       messages.clear();
-      submitting = null;
+      submitting = null;phonePending=null;clearTimeout(phoneTimer);
       clearTimeout(receiptTimer);
       receipt.hidden = true;
       latestReceiptId = null;
@@ -659,6 +684,18 @@ export function createDocksidePhone({ action, missionAction, canUse, canAccept, 
         if (isNew) onNewMessage?.();
       }
       if (submitting && (state?.run?.missionId === submitting || previous?.offer?.id !== offer?.id)) submitting = null;
+      const result=state?.phoneResult;
+      if(phonePending&&result?.requestId===phonePending.requestId){
+        const request=phonePending;phonePending=null;clearTimeout(phoneTimer);
+        if(result.ok&&result.missionId===request.missionId&&state.run?.missionId===request.missionId&&state.run.status==="active"){
+          writeSeen(request.offerId);
+          onMissionNavigate?.(state);
+          close();
+        }else{
+          lastError=result.code==="ANOTHER_MISSION"?ui("Finish or abandon the current mission first."):ui("Mission unavailable.");
+          key="";
+        }
+      }
       // A failed/abandoned run re-offers the same mission under the same
       // offer id the player already read once. Un-see it so the retry
       // text pops again instead of silently waiting in the inbox.

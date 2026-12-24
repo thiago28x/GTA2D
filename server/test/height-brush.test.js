@@ -112,8 +112,8 @@ test("shoreline stays sealed at y = 0 when raising near the coast", () => {
   expect(landHeight(112, 0, map)).toBeGreaterThan(0.1);
 });
 
-test("islands 1 and 2 are flat at y = 0 and graded hills on other islands can be leveled cleanly", () => {
-  for (const id of ["vice-key-1", "mangrove-bay-2"]) {
+test("Mangrove remains flat and graded hills on Coral Heights can be leveled cleanly", () => {
+  for (const id of ["mangrove-bay-2"]) {
     const p = resolve(import.meta.dir, "..", "..", "data", "island-maps", `${id}.json`);
     const flatMap = validateIslandMap(JSON.parse(readFileSync(p, "utf8")), id).map;
     expect(hasTerrainGrade(flatMap)).toBe(false);
@@ -176,7 +176,7 @@ test("polygon surface strokes validate and Fill Block finds Mangrove Bay Hospita
   const blocks = computeIslandBlocks(map);
   expect(blocks.length).toBeGreaterThan(5);
 
-  const hospital = map.objects.find(o => /hospital/i.test(o.name || o.id || ""));
+  const hospital = map.objects.find(o => !o.deleted && o.assetType === "house:hospital");
   expect(hospital).toBeTruthy();
   const block = findBlockAt(hospital.pos[0], hospital.pos[2], map);
   expect(block).toBeTruthy();

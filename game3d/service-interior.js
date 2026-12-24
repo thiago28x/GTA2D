@@ -1,0 +1,193 @@
+import * as THREE from "three";
+import {Batch} from "./home-interior.js";
+import {buildHomeFurniture} from "./home-furniture.js";
+import {buildHomeUtilityProp} from "./home-utility-props.js";
+import {buildJakeProp} from "./jake-stilt-props.js";
+import {buildServiceFurniture} from "./service-furniture.js";
+import {homePropSpec} from "../shared/home-prop-catalog.js";
+import {createSignPanel} from "../buildings3d/world-sign.js";
+
+export const SERVICE_ATMOSPHERE=Object.freeze({
+  background:new THREE.Color("#20252d"),sunColor:0xffe8c5,
+  sunIntensity:.16,hemiIntensity:.72,
+});
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const noise=(x,z)=>((Math.imul(x+173,1597334677)^Math.imul(z+127,2246822519))>>>0)/4294967296;
+const channels=c=>{const a=new THREE.Color(c);a.convertLinearToSRGB();return [a.r*255,a.g*255,a.b*255];};
+const tint=(c,n)=>{
+  const v=new THREE.Color(c);v.convertLinearToSRGB();
+  const f=x=>clamp(Math.round(x*255+n),0,255);
+  return (f(v.r)<<16)|(f(v.g)<<8)|f(v.b);
+};
+const inside=(x,z,p)=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2;
+const palette=p=>({wall:"#8d9694",trim:"#485957",accent:"#5c7c78",floor:"#7d817c",
+  textile:"#858c80",wood:"#987652",...p});
+
+// A single room-local floor print, including contact shadows and localized
+// cool/warm pools. No individual floor tiles or extra light pass.
+function floorTexture(plan,p,props,lamps){
+  const px=Math.min(576,Math.ceil(plan.width*23)),pz=Math.min(576,Math.ceil(plan.depth*23));
+  const data=new Uint8Array(px*pz*4), hw=plan.width/2,hd=plan.depth/2;
+  const zones=[{x:0,z:0,w:plan.width,d:plan.depth,finish:"concrete",color:p.floor},...plan.zones]
+    .map(z=>({...z,rgb:channels(z.color??p.floor)}));
+  const obstacles=props.filter(p=>p.solid&&p.level!=="mezzanine").map(p=>({...p,c:Math.cos(p.heading||0),s:Math.sin(p.heading||0)}));
+  const lampColors=lamps.map(l=>({...l,colors:channels(l.tintCss)}));
+  for(let j=0;j<pz;j++)for(let i=0;i<px;i++){
+    const x=(i+.5)*plan.width/px-hw,z=(pz-j-.5)*plan.depth/pz-hd;
+    let zone=zones[0];for(let k=1;k<zones.length;k++)if(inside(x,z,zones[k]))zone=zones[k];
+    const n=noise(i,j), grain=noise(Math.floor(i/4),Math.floor(j/6)),fx=x+hw,fz=z+hd;
+    const mod=(v,m)=>((v%m)+m)%m;
+    let shade=.91+(n-.5)*.095+grain*.06;
+    if(zone.finish==="tile"){
+      const cell=plan.style==="hotel"?.56:.42;
+      if(mod(fx,cell)<.022||mod(fz,cell)<.022)shade*=.72;
+      else if((Math.floor(fx/cell)+Math.floor(fz/cell))&1)shade*=.94;
+      if(plan.style==="hotel"&&n>.965)shade*=n>.988?.79:1.09;
+    }else if(zone.finish==="wood"){
+      const row=Math.floor(fz/.24);
+      if(mod(fz,.24)<.019||mod(fx+row*.57,1.28)<.016)shade*=.66;
+      else shade*=.92+noise(row,Math.floor(fx/1.2))*.17;
+    }else if(zone.finish==="carpet"){
+      shade*=n>.84?1.04:.98;
+      if(mod(fx,.19)<.012&&mod(fz,.19)<.012)shade*=.70;
+    }else{
+      if(mod(fx,2.4)<.025||mod(fz,2.10)<.023)shade*=.66;
+      const stain=noise(Math.floor(fx*3.7),Math.floor(fz*4.2));
+      if(stain>.78)shade*=.83+n*.13;
+      if(n>.976)shade*=.68;
+    }
+    const edge=Math.min(hw-Math.abs(x),hd-Math.abs(z));
+    if(edge<.12)shade*=.75;
+    for(const o of obstacles){
+      const dx=x-o.x,dz=z-o.z,u=o.c*dx-o.s*dz,v=o.s*dx+o.c*dz;
+      if(Math.abs(u)<o.w/2+.11&&Math.abs(v)<o.d/2+.11){shade*=.75;break;}
+    }
+    let r=zone.rgb[0]*shade,g=zone.rgb[1]*shade,b=zone.rgb[2]*shade;
+    for(const l of lampColors){
+      const a=Math.max(0,1-((x-l.x)**2+(z-l.z)**2)/(l.radius*l.radius))**2*l.strength*.19;
+      r+=l.colors[0]*a;g+=l.colors[1]*a;b+=l.colors[2]*a;
+    }
+    const k=(j*px+i)*4;
+    data[k]=clamp(r,0,255);data[k+1]=clamp(g,0,255);data[k+2]=clamp(b,0,255);data[k+3]=255;
+  }
+  const tex=new THREE.DataTexture(data,px,pz);tex.colorSpace=THREE.SRGBColorSpace;
+  tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;
+  tex.generateMipmaps=false;tex.needsUpdate=true;return tex;
+}
+const sideNormals={rear:[0,-1],left:[-1,0],right:[1,0],front:[0,1]};
+function wallOrigin(w,plan){
+  const dx=w.x2-w.x1,dz=w.z2-w.z1,x=(w.x1+w.x2)/2,z=(w.z1+w.z2)/2;
+  const len=Math.hypot(dx,dz);
+  let heading=Math.atan2(-dz,dx);
+  const n=sideNormals[w.side];
+  // Local +Z always faces the room for exterior walls.
+  if(n&&(Math.sin(heading)*n[0]+Math.cos(heading)*n[1])>0)heading+=Math.PI;
+  return {x,z,heading,length:len};
+}
+
+function wallMesh(w,plan,p,lights,group,uppers,lowBatch){
+  const origin=wallOrigin(w,plan),{length:l}=origin;
+  const low=lowBatch.api(origin), h=plan.wallHeight,
+    isPart=w.side==="partition", isHotel=plan.style==="hotel", corrugated=plan.style==="corrugated";
+  const base=isPart?.78:.52, upperH=h-base;
+  low.box(l+.008,base,.16,0,base/2,0,tint(p.wall,-13));
+  low.box(l,.07,.19,0,.065,.013,p.trim);
+  low.box(l,.045,.185,0,base-.025,.012,p.accent);
+  if(isPart)return;
+  if(w.side==="front")return;
+  const batch=new Batch(lights,plan.walls),b=batch.api(origin);
+  b.box(l,upperH,.16,0,base+upperH/2,0,p.wall,{sampleVertices:true});
+  b.box(l+.018,.10,.20,0,h-.05,0,p.trim);
+  if(isHotel){
+    b.box(l,.42,.045,0,.77,.093,p.accent);
+    b.box(l,.055,.08,0,1.0,.105,p.trim);
+    b.box(l,.055,.09,0,h-.24,.10,p.accent);
+    for(let j=1;j<Math.ceil(l/2.0);j++){
+      const x=-l/2+j*l/Math.ceil(l/2.0);
+      b.box(.105,h-1.07,.055,x,(h+1.02)/2,.108,tint(p.wall,17));
+      b.box(.035,h-1.15,.068,x,(h+1.02)/2,.124,p.trim);
+    }
+  }else if(corrugated){
+    for(let j=0;j<Math.floor(l/.20);j++){
+      const x=-l/2+.095+j*.20;
+      b.box(.045,upperH-.10,.047,x,base+upperH/2,.094,tint(p.wall,-19));
+      if(j%7===1)b.box(.016,.49,.014,x+.057,base+.26,.120,tint(p.wall,-27));
+    }
+    b.box(l,.105,.065,0,h-.31,.105,p.accent);
+  }else {
+    // Cinderblock seams, subtly stained patches, horizontal conduit rails.
+    const rowH=.35;
+    for(let row=0;row<Math.floor(upperH/rowH);row++){
+      const y=base+.08+row*rowH;
+      b.box(l-.025,.020,.021,0,y,.092,tint(p.wall,-31));
+      for(let j=0;j<Math.ceil(l/.65);j++){
+        const x=-l/2+.20+j*.65+(row%2?.32:0);
+        if(x>-l/2&&x<l/2-.040)b.box(.014,.34,.021,x,y+.174,.095,tint(p.wall,-27));
+        if(j%4===0&&x<l/2-.14&&y<h-.55)b.box(.075,.12,.014,x+.035,y+.16,.101,tint(p.wall,-16));
+      }
+    }
+    for(const y of [h-.34,h-.51])b.box(l-.065,.044,.063,0,y,.11,p.trim);
+    for(let j=1;j<Math.ceil(l/1.6);j++){
+      const x=-l/2+j*l/Math.ceil(l/1.6);
+      b.box(.08,.32,.072,x,h-.43,.134,tint(p.trim,25));
+    }
+  }
+  const mesh=batch.addTo(group,"Service wall · "+w.side);
+  if(mesh)uppers.push({mesh,side:w.side});
+}
+
+function mountedSide(p,plan){
+  if((p.y??0)<.8)return null;
+  const hw=plan.width/2,hd=plan.depth/2;
+  const candidates=[["rear",Math.abs(p.z+hd)],["left",Math.abs(p.x+hw)],["right",Math.abs(p.x-hw)],["front",Math.abs(p.z-hd)]].sort((a,b)=>a[1]-b[1]);
+  return candidates[0][1]<.36?candidates[0][0]:null;
+}
+
+export function buildServiceInterior(plan,parent){
+  const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
+  const p=palette(plan.palette);
+  const props=plan.props.map(o=>({...homePropSpec(o),palette:p}));
+  const lights=props.flatMap(o=>o.light?[{x:o.x,z:o.z,y:(o.y??0)+o.light.y,radius:o.light.radius,strength:o.light.strength,
+    tint:new THREE.Color(o.color??o.light.color).toArray(),tintCss:o.color??o.light.color,level:o.level}]:[]);
+  const uppers=[],base=new Batch(lights,plan.walls);
+  for(const w of plan.walls)wallMesh(w,plan,p,lights,group,uppers,base);
+  // Door lintels are cut away to show furniture; the bait counter's
+  // suspended signage has a real header across the timber partition.
+  if(plan.label==="Citrus Fish Packing Warehouse"){
+    const b=base.api({x:-plan.width/2+.16,z:1.06,heading:Math.PI/2});
+    // Weathered painted loading lane: a low floor accent, not an obstacle.
+    for(let i=0;i<7;i++)b.box(.11,.012,.28,-.75+i*.24,.013,.72,i%2?"#a58a53":"#51565b");
+  }
+  if(plan.label==="Sundial Bait & Ice"){
+    const b=base.api({x:0,z:-.44});
+    b.box(plan.width,.28,.16,0,2.18,0,p.trim);
+    for(const x of [-.75,.75])b.box(.10,1.52,.17,x,1.34,0,p.trim);
+  }
+  base.addTo(group,"Low cutaway partitions");
+  const texture=floorTexture(plan,p,props,lights.filter(l=>l.level!=="mezzanine"));
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(plan.width,plan.depth),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+  floor.rotation.x=-Math.PI/2;floor.position.y=.003;group.add(floor);
+  const furniture=new Batch(lights,plan.walls),mounts=new Map();
+  for(const o of props){
+    const side=mountedSide(o,plan);
+    if(side&&!mounts.has(side))mounts.set(side,new Batch(lights,plan.walls));
+    const b=(side?mounts.get(side):furniture).api(o);
+    if(!buildServiceFurniture(o.type,b,o)&&!buildHomeFurniture(o.type,b,o)&&!buildHomeUtilityProp(o.type,b,o)&&!buildJakeProp(o.type,b,o))
+      throw Error("No renderer for "+o.type);
+  }
+  furniture.addTo(group,"Shared furniture catalog");
+  for(const [side,b] of mounts){const mesh=b.addTo(group,"Wall fixtures · "+side);if(mesh)uppers.push({mesh,side});}
+  for(const s of plan.signs){
+    const panel=createSignPanel(s.text,s.w,s.h,{bgColor:plan.style==="hotel"?"#284e4c":"#2b393d",textColor:s.color??"#f4e5c3",depth:.045,compact:true});
+    const heading=s.heading||0;panel.position.set(s.x+Math.sin(heading)*.096,s.y,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;group.add(panel);
+    const side=mountedSide(s,plan);if(side)uppers.push({mesh:panel,side});
+  }
+  const updateCutaway=(angle=0)=>{
+    const x=Math.sin(angle),z=Math.cos(angle);
+    for(const {mesh,side} of uppers)mesh.visible=side!=="front"&&(sideNormals[side]?.[0]*x+sideNormals[side]?.[1]*z<.28);
+  };
+  updateCutaway();
+  return {group,updateCutaway,dispose(){
+    texture.dispose();group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();
+  }};
+}

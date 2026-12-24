@@ -3,6 +3,8 @@ import map from "../../data/island-maps/vice-key-1.json" with { type: "json" };
 import { WAKE_CRASH_AT, WAKE_CRASH_SPEED, WAKE_SEAT_SIDE, wakeCrashStage, wakeLuanaLoop } from "../../game3d/wake-crash-stage.js";
 import { WAKE_TRAILER_ID, wakeUpBrokeLocations } from "../../shared/wake-up-broke.js";
 import { PRESETS } from "../../buildings3d/recipes.js";
+import { withTravisOpeningAssets } from "../../shared/travis-opening-layout.js";
+const storyMap = withTravisOpeningAssets(map);
 
 function verifyStrikesTrailer(region, { rearLocal = -3.12, halfWidth = 5.2 } = {}) {
   const trailer = region.objects.find(({ id }) => id === WAKE_TRAILER_ID);
@@ -30,10 +32,10 @@ describe("Wake Up Broke trailer staging", () => {
     verifyStrikesTrailer(legacy);
   });
   test("hits the actual 1970s motorhome panel on the canonical map", () => {
-    verifyStrikesTrailer(map,motorhome);
+    verifyStrikesTrailer(storyMap,motorhome);
   });
   test("the crash follows the trailer when its saved position, rotation and scale change", () => {
-    const moved = structuredClone(map);
+    const moved = structuredClone(storyMap);
     const trailer = moved.objects.find(({ id }) => id === WAKE_TRAILER_ID);
     trailer.pos[0] += 7;
     trailer.pos[2] -= 3;
@@ -42,7 +44,7 @@ describe("Wake Up Broke trailer staging", () => {
     verifyStrikesTrailer(moved,motorhome);
   });
   test("the Corsa enters at full speed and follows one heading directly to impact", () => {
-    const stage = verifyStrikesTrailer(map,motorhome);
+    const stage = verifyStrikesTrailer(storyMap,motorhome);
     const enter = WAKE_CRASH_AT - stage.runIn / WAKE_CRASH_SPEED;
     const steps = [enter + .02, enter + .12, enter + .22, WAKE_CRASH_AT].map(stage.atTime);
     expect(stage.atTime(enter - .02).visible).toBe(false);

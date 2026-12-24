@@ -70,6 +70,7 @@ export function createPalmTree(heightScale = 1.0, leanDir = 0) {
     crown.add(frond);
   }
   group.add(crown);
+  group.userData.fruitAnchor = { center: [curX, curY - 0.27 * heightScale, 0], radius: 0.33 * heightScale };
   group.rotation.y = leanDir;
 
   return group;
@@ -116,6 +117,7 @@ export function createLeafyTree(variant = "green", scale = 1.0) {
   c4.position.set(0.15, 3.25, -0.3);
   c4.castShadow = true;
   group.add(c4);
+  group.userData.fruitAnchor = { center: [0, 1.94, 0], radius: 0.95 };
 
   group.scale.setScalar(scale);
   return group;

@@ -10,7 +10,7 @@ test("one local origin serves the game, map editor, API, and live-reload events"
   const reload = createLocalReload(root);
   const checkout = { root, branch: "local-test" };
   let game;
-  let events;
+  const observers = [];
   try {
     game = await createGameServer({
       host: "127.0.0.1", port: 0, serveStatic: true, apiUrl: "", databaseUrl: "",
@@ -18,12 +18,13 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     });
     const status = await fetch(`${game.url}/__dev`);
     expect(await status.json()).toEqual(checkout);
-    for (const page of ["landing.html", "game.html", "map-editor.html"]) {
+    for (const page of ["landing.html", "lobby.html", "game.html", "map-editor.html"]) {
       const response = await fetch(`${game.url}/${page}`);
       expect(response.status).toBe(200);
       const html = await response.text();
       expect(html).toContain(`"apiUrl":"${game.url}"`);
-      expect(html).toContain('new EventSource("/__reload")');
+      expect(html).not.toContain("new EventSource");
+      if (page === "map-editor.html") expect(html).toContain('href="./css/map-editor.css"');
       if (page === "game.html") {
         expect(html).toContain('"branch":"local-test"');
         expect(html).toContain('id="branchOut"');
@@ -66,7 +67,8 @@ test("one local origin serves the game, map editor, API, and live-reload events"
     const adminPage = await fetch(`${game.url}/admin.html`);
     expect(adminPage.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     expect((await fetch(`${game.url}/me`)).status).toBe(401);
-    for (const asset of ["/game3d/main.js", "/data/island-maps/vice-key-1.json"]) {
+    for (const asset of ["/game3d/main.js", "/data/island-maps/vice-key-1.json", "/css/map-editor.css",
+      "/game3d/editor-map-authoring.js", "/game3d/editor-performance-diagnostics.js"]) {
       const initial = await fetch(game.url + asset);
       const etag = initial.headers.get("etag");
       expect(initial.headers.get("cache-control")).toBe("public, no-cache");
@@ -77,16 +79,34 @@ test("one local origin serves the game, map editor, API, and live-reload events"
       expect(await repeated.text()).toBe("");
     }
 
-    const response = await fetch(`${game.url}/__reload`, { signal: AbortSignal.timeout(2500) });
-    expect(response.headers.get("content-type")).toContain("text/event-stream");
-    events = response.body.getReader();
-    const decoder = new TextDecoder();
-    expect(decoder.decode((await events.read()).value)).toContain("connected");
+    // Old EventSource tabs must release the HTTP connection instead of
+    // restarting a permanent load stream. Cross-origin upgrades are denied.
+    expect((await fetch(game.url + "/__reload")).status).toBe(404);
+    const reloadUrl = game.url.replace("http:", "ws:") + "/__reload";
+    const foreign = new WebSocket(reloadUrl, { headers: { Origin: "https://example.com" } });
+    observers.push(foreign);
+    await new Promise((resolve, reject) => {
+      foreign.addEventListener("error", resolve, { once: true });
+      foreign.addEventListener("open", () => reject(new Error("cross-origin reload socket accepted")), { once: true });
+    });
+    const nextMessage = (ws) => new Promise((resolve, reject) => {
+      ws.addEventListener("message", ({ data }) => resolve(JSON.parse(data)), { once: true });
+      ws.addEventListener("error", () => reject(new Error("dev reload socket failed")), { once: true });
+    });
+    const tabs = Array.from({ length: 8 }, () => new WebSocket(reloadUrl, { headers: { Origin: game.url } }));
+    observers.push(...tabs);
+    const ready = await Promise.all(tabs.map(nextMessage));
+    expect(ready[0].serverId).toBeTruthy();
+    expect(ready.every(({ serverId }) => serverId === ready[0].serverId)).toBe(true);
+    const notices = Promise.all(tabs.map(nextMessage));
+    const lobby = await fetch(game.url + "/lobby.js", { signal: AbortSignal.timeout(1000) });
+    expect(lobby.status).toBe(200);
+    await lobby.text();
     await writeFile(join(root, "notes.json"), "{}"); // Not a client file: do not announce it.
     await writeFile(join(root, "game.html"), "<!doctype html>");
-    expect(decoder.decode((await events.read()).value)).toBe('data: ["game.html"]\n\n');
+    expect(await notices).toEqual(Array.from({ length: tabs.length }, () => ({ files: ["game.html"] })));
   } finally {
-    await events?.cancel().catch(() => {});
+    for (const ws of observers) if (ws.readyState === WebSocket.OPEN) ws.close();
     reload.close();
     await game?.stop();
     await rm(join(root, "game.html"), { force: true });
@@ -182,17 +202,27 @@ test("versioned game imports its public Customs assets without exposing the offl
     const { commit } = await (await fetch(production.url + "/version")).json();
     const assetRoot = commit ? "/game-ui/" + commit : ".";
     const game = new URL(assetRoot + "/game3d/main.js", page);
-    expect(html).toContain('from "' + assetRoot + '/game3d/mobile-orientation.js"');
+    const entry = new URL(assetRoot + "/game3d/page-entry.js", page);
+    if (!commit) expect(html).toContain('src="' + assetRoot + '/game3d/page-entry.js"');
+    expect(html).not.toContain('rel="modulepreload"');
     if (commit) {
-      const entry = html.match(/import\("([^"]*\/game3d\/bundle-[a-f0-9]+\/boot\.js)"\)/)?.[1];
-      expect(entry).toBeTruthy();
-      const bundle = await fetch(new URL(entry,page));
+      const bundleBase = html.match(/window\.__GAME_BUNDLE_BASE__ = "([^"]+)"/)?.[1];
+      expect(bundleBase).toBeTruthy();
+      expect(html).toContain('src="' + bundleBase + 'page-entry.js"');
+      const viewport = await fetch(new URL(bundleBase + "page-entry.js", page));
+      expect(viewport.status).toBe(200);
+      expect((await viewport.text()).length).toBeLessThan(32768);
+      const bundle = await fetch(new URL(bundleBase + "bootstrap.js", page));
       expect(bundle.status).toBe(200);
       expect(bundle.headers.get("cache-control")).toContain("immutable");
-      expect(await bundle.text()).toContain("Loading game modules");
-      expect((await fetch(new URL(entry,page),{method:"POST"})).status).toBe(405);
-      expect((await fetch(new URL(entry.replace(commit,"0".repeat(40)),page))).status).toBe(404);
-    } else expect(html).toContain('import("./game3d/boot.js")');
+      expect((await fetch(new URL(bundleBase + "bootstrap.js", page), { method:"POST" })).status).toBe(405);
+      expect((await fetch(new URL(bundleBase.replace(commit, "0".repeat(40)) + "bootstrap.js", page))).status).toBe(404);
+    }
+    const entrySource = await (await fetch(entry)).text();
+    expect(entrySource).toContain('from "./mobile-orientation.js"');
+    expect(entrySource).toContain('import("./bootstrap.js")');
+    const bootstrap = await (await fetch(new URL("./bootstrap.js", entry))).text();
+    expect(bootstrap).toContain('import("./main.js")');
     expect((await fetch(new URL("./mobile-orientation.js", game))).status).toBe(200);
     const { imports } = JSON.parse(html.split('<script type="importmap">')[1].split("</script>")[0]);
     const carViewer = new URL("./vehicle-closeups.js", game);

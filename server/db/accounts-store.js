@@ -43,13 +43,14 @@ export const memoryAccountMethods = {
     this.credentials = new Map(); // playerId -> { email, emailNorm, passwordHash }
     this.emailIndex = new Map(); // emailNorm -> playerId
     this.sessions = new Map(); // tokenHash -> { playerId, expiresAt, revoked }
+    this.identityEmails = new Map(); // playerId -> verified provider email (or null)
     this.verifiedAdminSessions = new Map();
   },
 
   _userOf(id) {
     const p = this.players.get(id);
     if (!p) return null;
-    return publicFields(p, this.credentials.get(id)?.email);
+    return publicFields(p, this.credentials.get(id)?.email ?? this.identityEmails.get(id));
   },
 
   _usernameTaken(username, exceptId = null) {
@@ -118,9 +119,9 @@ export const memoryAccountMethods = {
   async linkIdentity({ playerId, provider, providerSubject, providerEmail, providerEmailVerified }) {
     if (!this.identities) this.identities = new Map();
     const key = `${provider}:${providerSubject}`;
-    if (!this.identities.has(key)) {
-      this.identities.set(key, playerId);
-    }
+    if (this.identities.has(key)) return {ok:this.identities.get(key) === playerId};
+    this.identities.set(key, playerId);
+    this.identityEmails.set(playerId, providerEmailVerified ? providerEmail : null);
     return { ok: true };
   },
 
@@ -166,13 +167,15 @@ export const memoryAccountMethods = {
     this.missions.set(a.id, new Map());
     this.emailIndex.set(a.emailNorm, a.id);
     this.identities.set(`${a.provider}:${a.providerSubject}`, a.id);
+    this.identityEmails.set(a.id, a.providerEmailVerified ? a.email : null);
     return { ok: true, user: this._userOf(a.id) };
   },
 
   async getCredentialsByEmail(emailNorm) {
     const id = this.emailIndex.get(emailNorm);
-    if (!id) return null;
-    return { user: this._userOf(id), passwordHash: this.credentials.get(id).passwordHash };
+    const credential = id && this.credentials.get(id);
+    if (!credential) return null;
+    return { user: this._userOf(id), passwordHash: credential.passwordHash };
   },
 
   async getUserById(id) {
@@ -235,7 +238,24 @@ export const memoryAccountMethods = {
 
   async revokeSession(tokenHash) {
     const s = this.sessions.get(tokenHash);
-    if (s) s.revoked = true;
+    if (!s || s.revoked) return false;
+    s.revoked = true;
+    return true;
+  },
+
+  async isSessionActive(tokenHash) {
+    const s=this.sessions.get(tokenHash);
+    const player=s && this.players.get(s.playerId);
+    return !!player && !player.banned && !s.revoked && s.expiresAt>Date.now();
+  },
+
+  async getActiveSessionHashes(tokenHashes) {
+    const active=new Set(),now=Date.now();
+    for(const hash of tokenHashes){
+      const session=this.sessions.get(hash),player=session&&this.players.get(session.playerId);
+      if(player&&!player.banned&&!session.revoked&&session.expiresAt>now)active.add(hash);
+    }
+    return active;
   },
 
   async revokeSessions(playerId) {
@@ -247,7 +267,7 @@ export const memoryAccountMethods = {
     const all = [];
     for (const id of this.players.keys()) {
       const u = this._userOf(id);
-      if (!u.email) continue; // legacy guest rows without an account
+      if (!this.credentials.has(id) && !this.identityEmails.has(id)) continue; // legacy guest rows without an account
       if (needle && !lc(u.username).includes(needle) && !lc(u.email).includes(needle)) continue;
       all.push(u);
     }
@@ -298,8 +318,13 @@ export const memoryAccountMethods = {
   },
 };
 
+// One canonical provider email in account views. A scalar lookup keeps
+// pagination and totals correct even if a player has multiple identities.
+const ACCOUNT_EMAIL = `COALESCE(c.email,(SELECT i.provider_email FROM auth_identities i
+  WHERE i.player_id=p.id AND i.provider_email_verified AND i.provider_email IS NOT NULL
+  ORDER BY i.linked_at DESC,i.id DESC LIMIT 1))`;
 const USER_COLS = `p.id, p.username, p.level, p.avatar, p.player_mesh, p.role, p.banned,
-  p.ban_reason, p.onboarded, p.money, p.created_at, p.last_login_at, c.email,
+  p.ban_reason, p.onboarded, p.money, p.created_at, p.last_login_at, ${ACCOUNT_EMAIL} AS email,
   p.is_test, p.signup_method, p.utm_source, p.utm_campaign, p.utm_content,
   p.device_type, p.country_code, p.setup_completed_at, p.first_play_at,
   p.activated_at, p.last_active_at, p.session_count, p.total_play_seconds`;
@@ -389,12 +414,14 @@ export const pgAccountMethods = {
   },
 
   async linkIdentity({ playerId, provider, providerSubject, providerEmail, providerEmailVerified }) {
-    await this.sql`
+    const [inserted] = await this.sql`
       INSERT INTO auth_identities (player_id, provider, provider_subject, provider_email, provider_email_verified)
       VALUES (${playerId}, ${provider}, ${providerSubject}, ${providerEmail || null}, ${Boolean(providerEmailVerified)})
-      ON CONFLICT (provider, provider_subject) DO NOTHING
+      ON CONFLICT (provider, provider_subject) DO NOTHING RETURNING player_id
     `;
-    return { ok: true };
+    if (inserted) return {ok:true};
+    const [existing] = await this.sql`SELECT player_id FROM auth_identities WHERE provider=${provider} AND provider_subject=${providerSubject}`;
+    return {ok:existing?.player_id === playerId};
   },
 
   async createOAuthAccount(a) {
@@ -517,7 +544,27 @@ export const pgAccountMethods = {
   },
 
   async revokeSession(tokenHash) {
-    await this.sql`UPDATE auth_sessions SET revoked_at = NOW() WHERE token_hash = ${tokenHash} AND revoked_at IS NULL`;
+    const rows=await this.sql`UPDATE auth_sessions SET revoked_at=NOW() WHERE token_hash=${tokenHash}
+      AND revoked_at IS NULL RETURNING token_hash`;
+    return rows.length>0;
+  },
+
+  async isSessionActive(tokenHash) {
+    const [row]=await this.sql`SELECT 1 FROM auth_sessions s JOIN players p ON p.id=s.player_id
+      WHERE s.token_hash=${tokenHash} AND s.revoked_at IS NULL AND s.expires_at>NOW() AND NOT p.banned`;
+    return !!row;
+  },
+
+  async getActiveSessionHashes(tokenHashes) {
+    const hashes=[...new Set(tokenHashes)],active=new Set();
+    for(let i=0;i<hashes.length;i+=128){
+      const batch=hashes.slice(i,i+128);
+      const placeholders=batch.map((_,index)=>"$"+(index+1)).join(",");
+      const rows=await this.sql.unsafe(`SELECT s.token_hash FROM auth_sessions s JOIN players p ON p.id=s.player_id
+        WHERE s.token_hash IN (${placeholders}) AND s.revoked_at IS NULL AND s.expires_at>NOW() AND NOT p.banned`,batch);
+      for(const row of rows)active.add(row.token_hash);
+    }
+    return active;
   },
 
   async revokeSessions(playerId) {
@@ -526,17 +573,22 @@ export const pgAccountMethods = {
 
   async listUsers({ q = "", limit = 50, offset = 0 } = {}) {
     const like = `%${String(q).toLowerCase().replace(/[%_\\]/g, "")}%`;
-    const where = `WHERE (LOWER(p.username) LIKE $1 OR c.email_normalized LIKE $1)`;
-    const rows = await this.sql.unsafe(
-      `SELECT ${USER_COLS} FROM players p JOIN auth_credentials c ON c.player_id = p.id
-       ${where} ORDER BY p.created_at DESC LIMIT $2 OFFSET $3`,
-      [like, limit, offset]
-    );
-    const cnt = await this.sql.unsafe(
-      `SELECT COUNT(*)::int AS n FROM players p JOIN auth_credentials c ON c.player_id = p.id ${where}`,
-      [like]
-    );
-    return { users: rows.map(rowToUser), total: Number(cnt[0].n) };
+    const where = `WHERE (c.player_id IS NOT NULL OR EXISTS (
+      SELECT 1 FROM auth_identities i WHERE i.player_id=p.id))
+      AND (LOWER(p.username) LIKE $1 OR LOWER(${ACCOUNT_EMAIL}) LIKE $1)`;
+    return this.sql.begin(async tx => {
+      await tx`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
+      const rows = await tx.unsafe(
+        `SELECT ${USER_COLS} FROM players p LEFT JOIN auth_credentials c ON c.player_id = p.id
+         ${where} ORDER BY p.created_at DESC,p.id LIMIT $2 OFFSET $3`,
+        [like, limit, offset]
+      );
+      const cnt = await tx.unsafe(
+        `SELECT COUNT(*)::int AS n FROM players p LEFT JOIN auth_credentials c ON c.player_id = p.id ${where}`,
+        [like]
+      );
+      return { users: rows.map(rowToUser), total: Number(cnt[0].n) };
+    });
   },
 
   async updateUser(id, patch) {
@@ -562,14 +614,19 @@ export const pgAccountMethods = {
   },
 
   async setBan(id, banned, reason = null) {
-    const rows = await this.sql`
-      UPDATE players SET banned = ${banned}, ban_reason = ${banned ? reason : null},
-        banned_at = ${banned ? new Date() : null}, updated_at = NOW()
-      WHERE id = ${id} RETURNING id
-    `;
-    if (!rows.length) return false;
-    if (banned) await this.revokeSessions(id);
-    return true;
+    return this.sql.begin(async tx=>{
+      const rows = await tx`
+        UPDATE players SET banned = ${banned}, ban_reason = ${banned ? reason : null},
+          banned_at = ${banned ? new Date() : null}, updated_at = NOW()
+        WHERE id = ${id} RETURNING id
+      `;
+      if (!rows.length) return false;
+      if (banned) {
+        await tx`UPDATE auth_sessions SET revoked_at=NOW() WHERE player_id=${id} AND revoked_at IS NULL`;
+        await tx`UPDATE waifu_requests SET status='failed' WHERE player_id=${id} AND status='pending'`;
+      }
+      return true;
+    });
   },
 
   async completeSetup(id, { playerMesh, username, spawn }) {

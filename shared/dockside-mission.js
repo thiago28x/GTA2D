@@ -9,13 +9,10 @@ export const DOCKSIDE_STAGES = Object.freeze(["meet", "van", "load", "delivery"]
 // first meeting establishes who he is, why he trusts the player, and what
 // the run is — in person, not over text.
 export const REDBAN_INTRO_LINES = Object.freeze([
-  { line: "So you're Travis's new driver. I'm Redban Sunburn. Boats, bait, and favors nobody writes down — that's my marina.", durationMs: 4600 },
-  { line: "Travis owes me for a paint job, so consider this your audition. One package, no questions, and Sundial Bait & Ice needs it while it's still cold.", durationMs: 5000 },
-  { line: "My van's out front. Take it to the fish packing warehouse and my guy will load you up. Then you drive — fast, but not interesting.", durationMs: 5000 },
-  { line: "Do it clean and there's more work where this came from. Screw it up and, well… that boat was already like that.", durationMs: 4600 },
+  { line: "I'm Redban Sunburn. Take my van to Citrus Fish Packing, then deliver the cold crate to Sundial Bait & Ice.", durationMs: 5800 },
 ]);
 export const REDBAN_LOADED_LINE = "Package is in. Sundial Bait & Ice — clock's ticking, kid.";
-export const WORKER_LOAD_LINE = "One crate, coming up. Keep her running.";
+export const WORKER_LOAD_LINE = "One crate for Sundial Bait & Ice. Keep her running.";
 
 export const TALK_RANGE = 3.4;
 export const TALK_LEAVE_RANGE = 8;
@@ -47,7 +44,17 @@ export function stepDocksideStage(player, run, stage, ctx) {
   const { now, target } = ctx;
 
   if (stage === "meet") {
+    // Old same-version checkpoints could be partway through the former
+    // four-box introduction. Restart its one short box, rather than
+    // indexing a removed line or skipping the stage.
+    if (!Number.isInteger(state.lineIndex) || state.lineIndex < 0 || state.lineIndex >= REDBAN_INTRO_LINES.length) {
+      state.lineIndex = 0;
+      state.phase = "waiting";
+      state.caption = null;
+      state.phaseStartedAt = 0;
+    }
     const near = player.mode === "foot" && target && dist(player, target) <= TALK_RANGE;
+    if (state.phase === "talking" && !state.caption) state.phase = "waiting"; // restored visit
     if (state.phase === "waiting") {
       if (!near) return {};
       state.phase = "talking";
@@ -108,7 +115,7 @@ export function stepDocksideStage(player, run, stage, ctx) {
       return { changed: true };
     }
     if (now - state.phaseStartedAt >= LOAD_TOTAL_MS) {
-      setCaption(state, "dockside:loaded", REDBAN_LOADED_LINE, now, 4200);
+      state.caption = null; // The next objective gives the destination; do not repeat it in another box.
       return { complete: true, changed: true };
     }
     return {};

@@ -379,6 +379,33 @@ export function createDrivewayTexture(baseColor = "#dfd4b6", seed = 606) {
 }
 
 /**
+ * Subtle fine-grain asphalt texture for roads (low contrast to avoid visual noise and junction seams)
+ */
+export function createAsphaltTexture(baseColor = "#4d535e", seed = 909) {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(seed);
+
+  ctx.fillStyle = shadeHex(baseColor, 0);
+  ctx.fillRect(0, 0, size, size);
+
+  const light = shadeHex(baseColor, 0.024);
+  const dark = shadeHex(baseColor, -0.024, 0.08);
+
+  for (let i = 0; i < 110; i++) {
+    const x = Math.floor(rng() * size);
+    const y = Math.floor(rng() * size);
+    ctx.fillStyle = rng() > 0.5 ? light : dark;
+    ctx.fillRect(x, y, 1, 1);
+  }
+
+  return finalizeTexture(canvas, true);
+}
+
+/**
  * Warm concrete slab texture with subtle expansion joints for pads, driveways & parking lots
  */
 export function createConcreteTexture(baseColor = "#ddd3b8", seed = 616, { joints = true } = {}) {

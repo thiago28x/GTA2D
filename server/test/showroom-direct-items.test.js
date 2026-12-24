@@ -118,3 +118,29 @@ test("failed HTTP response reconciles ownership, and account change hides anothe
   expect(f.dialog.open).toBe(false);
  }finally{f.restore()}
 });
+
+test("immediate account invalidation clears private direct-item content even during a pending operation",async()=>{
+ const f=fixture();try{
+  f.shop.open("cosmetic",decal);await tick();
+  let release;f.setDelay(new Promise(ok=>release=ok));const pending=f.click("Get Limited Decal");
+  f.c.token=f.c.walletToken="other";f.c.account={id:"player-b",username:"Bob"};
+  f.shop.invalidateAccount();
+  expect(f.dialog.open).toBe(false);expect(texts(f.dialog)).not.toContain("Alice");
+  release();await pending;
+  expect(f.dialog.open).toBe(false);expect(texts(f.dialog)).not.toContain("Purchased successfully");
+ }finally{f.restore()}
+});
+
+test("stale public catalog keeps owned receipts but blocks an earlier confirmation before any debit",async()=>{
+ const f=fixture();try{
+  f.c.catalogFresh=true;
+  f.shop.open("cosmetic",decal);await tick();
+  const confirm=find(f.dialog,n=>n.tagName==="BUTTON"&&n.textContent==="Get Limited Decal")[0];
+  expect(confirm).toBeTruthy();
+  f.c.catalogFresh=false;
+  await confirm.onclick();
+  expect(f.calls.some(([path])=>path==="/api/shop/buy")).toBe(false);
+  expect(f.shop.controlState("cosmetic",decal.id).disabled).toBe(true);
+  f.c.wallet.owned=[decal.id];expect(f.shop.controlState("cosmetic",decal.id).disabled).toBe(false);
+ }finally{f.restore()}
+});

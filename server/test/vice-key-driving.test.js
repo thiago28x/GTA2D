@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import {clearRoadApproach} from "./map-reachability.js";
 import { loadRegionMap } from "../world/map-loader.js";
-import { resolveMapGround } from "../../shared/ground-resolver.js";
 import { PRESETS } from "../../buildings3d/recipes.js";
 import { buildIslandStaticLayout, buildingDrivingFootprint, getApproxBuildingSize, getBuildingColliderExtents } from "../../shared/island-layout.js";
 import { getRoadLayout, roadFurnitureColliders } from "../../shared/road-furniture.js";
@@ -8,17 +8,17 @@ import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { canMoveTo, DEFAULT_VEHICLE_SPEC, stepVehicle } from "../../shared/vehicle-physics.js";
 import { sampleRoadCurve } from "../../shared/road-network.js";
 
-test("Citrus Market keeps its real walls without blocking Garden Terrace", () => {
+test("Windlass grocery keeps its real walls without blocking Cicada Walk", () => {
   const map = loadRegionMap("vice-key-1");
-  const market = map.objects.find(({ id }) => id === "citrus-grocery");
+  const market = map.objects.find(({ id }) => id === "vk-lot-280");
   const staticLayout = buildIslandStaticLayout({ map });
   const colliders = staticLayout.colliders.concat(roadFurnitureColliders(map));
   const collider = colliders.find((c) => c.x === market.pos[0] && c.z === market.pos[2]);
   expect(collider.drivingFootprint).toEqual(collider.body);
   const oldShape = { ...collider, drivingFootprint: undefined };
   const spec = { ...DEFAULT_VEHICLE_SPEC, ...getVehicleSpec("elCamino"), maxSpeed: 5 };
-  const road = getRoadLayout(map).sampledRoads.find(({ id }) => id === "blue-mid-terrace").road;
-  const route = sampleRoadCurve(road.points, road.smooth, 0.65).filter(([x]) => x > -21 && x < -2);
+  const road = getRoadLayout(map).sampledRoads.find(({ id }) => id === "blue-south-er").road;
+  const route = sampleRoadCurve(road.points, road.smooth, 0.65).filter(([x,z]) => Math.hypot(x-market.pos[0],z-market.pos[2])<17);
   const phantom = route.filter(([x, z]) => !canMoveTo(x, z, [oldShape], spec.radius, 0.1, map));
   expect(phantom.length).toBeGreaterThan(8);
   expect(route.every(([x, z]) => canMoveTo(x, z, colliders, spec.radius, 0.1, map))).toBe(true);
@@ -46,28 +46,21 @@ const localPoint = (a, x, z) => [
   a.x + x * Math.cos(a.rotY) + z * Math.sin(a.rotY),
   a.z - x * Math.sin(a.rotY) + z * Math.cos(a.rotY),
 ];
-function sampleSegment(from, to, step = 0.2) {
-  const n = Math.max(1, Math.ceil(Math.hypot(from[0] - to[0], from[1] - to[1]) / step));
-  return Array.from({ length: n + 1 }, (_, i) =>
-    from.map((v, axis) => v + (to[axis] - v) * i / n));
-}
 
-test("Salty Parrot's real driveway, approach and every stall are clear, but its deck is solid", () => {
+test("Salty Parrot's current road approaches and every stall are clear, but its deck is solid", () => {
   const map = loadRegionMap("vice-key-1");
   const { buildingAnchors, colliders: buildings } = buildIslandStaticLayout({ map });
   const a = buildingAnchors.find(({ presetKey }) => presetKey === "tikiBar");
   expect(a).toBeDefined();
   const collider = buildings.find(({ x, z }) => x === a.x && z === a.z);
   const all = buildings.concat(roadFurnitureColliders(map));
-  const driveway = resolveMapGround(map).getOwner(a.id).driveway;
-  const { lotDepth, stalls } = PRESETS.tikiBar.bar;
-  const paths = [
-    sampleSegment(driveway.target, driveway.port),
-    ...Array.from({ length: stalls }, (_, i) =>
-      sampleSegment(driveway.port, localPoint(a, (i - (stalls - 1) / 2) * 2.6 * a.scale, (lotDepth / 2 - 2.4) * a.scale))),
-  ];
-  const radius = getVehicleSpec("elCamino").radius;
-  expect(paths.flat().every(([x, z]) => canMoveTo(x, z, all, radius, 0.1, map))).toBeTrue();
+  const {lotDepth,stalls}=PRESETS.tikiBar.bar;
+  const radius=getVehicleSpec("elCamino").radius;
+  for(let i=0;i<stalls;i++){
+    const stall=localPoint(a,(i-(stalls-1)/2)*2.6*a.scale,(lotDepth/2-2.4)*a.scale);
+    expect(canMoveTo(...stall,all,radius,.1,map)).toBe(true);
+    expect(clearRoadApproach(map,stall,all,radius),String(i)).not.toBeNull();
+  }
   const [x, z] = localPoint(a, 0, (collider.body.offsetZ + collider.body.halfD + 0.35));
   expect(canMoveTo(x, z, [collider], radius, 0, map, { allowWater: true })).toBeFalse();
 });

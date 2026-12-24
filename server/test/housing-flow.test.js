@@ -116,6 +116,41 @@ test("housing purchase increases usable home storage and persists vehicle identi
     expect(retrieved.status, JSON.stringify(retrieved.value)).toBe(200);
     expect(retrieved.value.vehicle.id).toBe(vehicle.id);
     expect(srv.room.getOwnedVehicleEntity(vehicle.id)).toBeTruthy();
+
+    // Park a street vehicle at the second owned home garage and persist it to owned_vehicles in Postgres.
+    srv.room.handleVehicleExit(a.user.id);
+    const secondGarage = (await garageState(a.token)).garages.find(g => g.id === second.garageId);
+    expect(secondGarage?.hasAccess).toBe(true);
+    mv(playerA, secondGarage.x, secondGarage.z);
+    const streetCar = srv.room.vehicles.spawnVehicle({
+      modelId: "tanCompactSedan",
+      colorHex: "#d94f30",
+      x: secondGarage.spawnX,
+      z: secondGarage.spawnZ,
+      heading: secondGarage.spawnHeading,
+      tick: srv.room.tickCount,
+    });
+    const beforeSave = await garageState(a.token);
+    const listedStorable = beforeSave.storableVehicles.find(v => v.garageId === secondGarage.id && v.netId === streetCar.netId);
+    expect(listedStorable).toBeDefined();
+    expect(listedStorable.modelId).toBe("tanCompactSedan");
+
+    // Non-owner cannot save a vehicle into someone else's home garage.
+    mv(playerB, secondGarage.x, secondGarage.z);
+    const deniedSave = await call("/api/garages/" + encodeURIComponent(secondGarage.id) + "/store", b.token, { netId: streetCar.netId });
+    expect(deniedSave.status).toBe(403);
+
+    // Owner saves the parked street vehicle directly into PostgreSQL owned_vehicles.
+    const savedStreet = await call("/api/garages/" + encodeURIComponent(secondGarage.id) + "/store", a.token, { netId: streetCar.netId });
+    expect(savedStreet.status, JSON.stringify(savedStreet.value)).toBe(200);
+    const parkedVehicle = savedStreet.value.vehicle;
+    expect(parkedVehicle.modelId).toBe("tanCompactSedan");
+    expect(parkedVehicle.paint).toBe("#d94f30");
+    expect(parkedVehicle.garageId).toBe(secondGarage.id);
+    expect(parkedVehicle.status).toBe("stored");
+    expect(parkedVehicle.acquisitionType).toBe("garage_park");
+    expect(srv.room.vehicles.vehicles.has(streetCar.netId)).toBe(false);
+
     wsA.close(); wsA = null;
     wsB.close(); wsB = null;
     await srv.stop(); srv = null;
@@ -131,12 +166,23 @@ test("housing purchase increases usable home storage and persists vehicle identi
     expect(persisted.garageId).toBe(first.garageId);
     expect(persisted.paint).toBe(vehicle.paint);
     expect(persisted.status).toBe("stored");
+    const persistedParked = restored.vehicles.find(v => v.id === parkedVehicle.id);
+    expect(persistedParked).toBeDefined();
+    expect(persistedParked.garageId).toBe(secondGarage.id);
+    expect(persistedParked.modelId).toBe("tanCompactSedan");
+    expect(persistedParked.paint).toBe("#d94f30");
+    expect(persistedParked.status).toBe("stored");
     expect(srv.room.getOwnedVehicleEntity(vehicle.id)).toBeFalsy();
     const restartedPlayer=srv.room.players.get(a.user.id);
     mv(restartedPlayer,homeGarage.x,homeGarage.z);
     const recalled=await call("/api/garages/"+encodeURIComponent(homeGarage.id)+"/retrieve",a.token,{vehicleId:vehicle.id,recall:true});
     expect(recalled.status,JSON.stringify(recalled.value)).toBe(200);
     expect(recalled.value.vehicle.id).toBe(vehicle.id);
+    srv.room.handleVehicleExit(a.user.id);
+    mv(restartedPlayer,secondGarage.x,secondGarage.z);
+    const retrievedParked=await call("/api/garages/"+encodeURIComponent(secondGarage.id)+"/retrieve",a.token,{vehicleId:parkedVehicle.id});
+    expect(retrievedParked.status,JSON.stringify(retrievedParked.value)).toBe(200);
+    expect(retrievedParked.value.vehicle.id).toBe(parkedVehicle.id);
   } finally {
     wsA?.close(); wsB?.close();
     if (srv) await srv.stop();

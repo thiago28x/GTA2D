@@ -3,6 +3,7 @@ import { buildIslandStaticLayout } from "./island-layout.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { getRoadTypeSpec, sampleRoadCurve } from "./road-network.js";
 import { canMoveTo } from "./vehicle-physics.js";
+import { missionSiteContext, venueArrival, parkingMetadata } from "./mission-site-locations.js";
 
 export const MARTA_TRAILER_ID = "vk-lot-116";
 export const MARTA_HOTEL_ID = "laurel-inn";
@@ -63,19 +64,24 @@ function nearestHotelRoad(map, buildingId) {
   return best;
 }
 
-export function martaLocations(map, { allowUnplaced = false } = {}) {
+export function martaLocations(map, { allowUnplaced = false, layout } = {}) {
   if (map?.regionId !== "vice-key-1") return {};
+  const ctx=missionSiteContext(map,layout);
   function location(pin, building, road, radius) {
     const saved = storyPoint(map, pin, null);
     const fallback = saved ? null : roadside(map, building, road);
-    const spot = saved ?? (pin === "marta.hotel" ? (clearHotelApproach(map, fallback, road) ?? nearestHotelRoad(map, building)) : fallback);
+    const landmark=map.objects.find(({id,deleted})=>id===building&&!deleted);
+    const actualHotel=(!saved&&pin==="marta.hotel"&&landmark)?venueArrival(ctx,landmark):null;
+    const spot = saved ?? (pin === "marta.hotel" ? (actualHotel ?? clearHotelApproach(map, fallback, road) ?? nearestHotelRoad(map, building)) : fallback);
     if (!spot && !allowUnplaced) throw new Error("Marta's Check-In needs story pin " + pin + " or its live roadside landmark.");
     if (!spot) return undefined;
     const site = map.objects.find(({ id, deleted }) => id === building && !deleted);
     const dx = site ? site.pos[0] - spot.x : 0, dz = site ? site.pos[2] - spot.z : 0;
     const distance = Math.hypot(dx, dz);
     const curbRatio = distance ? Math.min(4, distance * .6) / distance : 0;
-    return { ...spot, radius, passengerCurb: { x: spot.x + dx * curbRatio, z: spot.z + dz * curbRatio } };
+    const curb={x:spot.x+dx*curbRatio,z:spot.z+dz*curbRatio};
+    const target=site&&(ctx.doors.get(site.id)??{x:site.pos[0],z:site.pos[2]});
+    return { ...(spot.parkingBox?spot:parkingMetadata(ctx,spot,target??curb)), radius };
   }
   return {
     MARTA_TRAILER: location("marta.pickup", MARTA_TRAILER_ID, "blue-west-cap", 3.8),

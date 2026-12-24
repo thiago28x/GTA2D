@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { coastalHazeBand } from "./culling.js";
 import { normalizePixelScale } from "./graphics-quality.js";
+import { SceneRenderTargets } from "./scene-render-targets.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
 import { computeWalkCameraAutoFollowDelta } from "./camera-follow.js";
 
@@ -329,9 +330,7 @@ export class PixelGameRenderer {
     });
     this.copyScene.add(new THREE.Mesh(screenQuad, this.copyMaterial));
 
-    this.colorTarget = null;
-    this.normalTarget = null;
-    this.postTarget = null;
+    this.targets = new SceneRenderTargets();
 
     this._setupPointerControls();
     this.resize();
@@ -608,54 +607,25 @@ export class PixelGameRenderer {
     this.postUniforms.uNightAmount.value = nightAmount;
   }
 
+  // Used by the opt-in real frame/city profiling probes.
+  get colorTarget() { return this.targets.colorTarget; }
+
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    // Keep the display buffer fixed across graphics quality changes. Only the
-    // player's pixel scale divides the scene and post-processing render targets.
-    this.renderer.setSize(w, h, false);
-    this.perspectiveCamera.aspect = w / Math.max(1, h);
-    this.perspectiveCamera.updateProjectionMatrix();
-
-    const lowW = Math.max(1, Math.floor(w / this.pixelScale));
-    const lowH = Math.max(1, Math.floor(h / this.pixelScale));
-
-    if (this.colorTarget) this.colorTarget.dispose();
-    if (this.normalTarget) this.normalTarget.dispose();
-    this.postTarget?.dispose();
-
-    const depthTex = new THREE.DepthTexture(lowW, lowH);
-    // WebGL2 DEPTH_COMPONENT24 keeps close ground layers distinct at map zoom.
-    depthTex.type = THREE.UnsignedIntType;
-    depthTex.minFilter = THREE.NearestFilter;
-    depthTex.magFilter = THREE.NearestFilter;
-
-    this.colorTarget = new THREE.WebGLRenderTarget(lowW, lowH, {
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      format: THREE.RGBAFormat,
-      depthTexture: depthTex,
-    });
-
-    this.normalTarget = this.normalOutlines ? new THREE.WebGLRenderTarget(lowW, lowH, {
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      format: THREE.RGBAFormat,
-    }) : null;
-
-    // Shade each world pixel once, including bloom, depth edges and fog.
-    // At native resolution skip the copy entirely.
-    this.postTarget = this.pixelScale > 1 ? new THREE.WebGLRenderTarget(lowW, lowH, {
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: false,
-    }) : null;
-    this.copyMaterial.uniforms.pixels.value = this.postTarget?.texture ?? null;
-
-    this.postUniforms.tColor.value = this.colorTarget.texture;
-    this.postUniforms.tDepth.value = depthTex;
-    this.postUniforms.tNormal.value = this.normalTarget?.texture ?? null;
-    this.postUniforms.uTexelSize.value.set(1 / lowW, 1 / lowH);
+    const { screenChanged, passesChanged, lowWidth, lowHeight } = this.targets.resize(w, h, this.pixelScale, this.normalOutlines);
+    if (screenChanged) {
+      this.renderer.setSize(w, h, false);
+      this.perspectiveCamera.aspect = w / h;
+      this.perspectiveCamera.updateProjectionMatrix();
+    }
+    if (!passesChanged) return;
+    const { colorTarget, normalTarget, postTarget } = this.targets;
+    this.copyMaterial.uniforms.pixels.value = postTarget?.texture ?? null;
+    this.postUniforms.tColor.value = colorTarget.texture;
+    this.postUniforms.tDepth.value = colorTarget.depthTexture;
+    this.postUniforms.tNormal.value = normalTarget?.texture ?? null;
+    this.postUniforms.uTexelSize.value.set(1 / lowWidth, 1 / lowHeight);
   }
 
   updateCamera(carX, carZ, dt, heading = 0, isWalking = false, speed = 0, targetY = 0, cinematic = false, walkOptions = null) {
@@ -663,7 +633,11 @@ export class PixelGameRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
 
-    const constrainCamera = this.mode !== "overview" && !this.interiorCamera && !cinematic;
+    const actorFocus = THREE.MathUtils.clamp(walkOptions?.actorFocus ?? 0,0,1);
+    // The short, deliberately framed handoff follows the open approach at a
+    // higher angle; the ordinary street collision camera would collapse to
+    // a huge close-up beside a door or canopy.
+    const constrainCamera = this.mode !== "overview" && !this.interiorCamera && !cinematic && actorFocus<.08;
     if (!constrainCamera) this.cameraCollision?.reset();
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
@@ -697,8 +671,14 @@ export class PixelGameRenderer {
       // Keep the desktop walking camera's orbit stable: foot movement is camera-relative,
       // so unconditional auto-rotation would create a spin feedback loop. Touch devices
       // opt into damped auto-follow that pauses on backward movement, aiming, and manual orbit.
-      if (!isWalking && !this.isOrbiting) {
-        const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
+      if (!isWalking && (!this.isOrbiting || actorFocus>0)) {
+        let followAzimuth = this.isOrbiting
+          ? (Number.isFinite(walkOptions?.actorBaseAzimuth)?walkOptions.actorBaseAzimuth:this.azimuth)
+          : Math.atan2(-Math.sin(heading), -Math.cos(heading));
+        if (actorFocus>0 && Number.isFinite(walkOptions?.actorAzimuth)) {
+          const delta=Math.atan2(Math.sin(walkOptions.actorAzimuth-followAzimuth),Math.cos(walkOptions.actorAzimuth-followAzimuth));
+          followAzimuth+=delta*actorFocus;
+        }
         const angleDelta = Math.atan2(
           Math.sin(followAzimuth - this.azimuth),
           Math.cos(followAzimuth - this.azimuth),
@@ -721,10 +701,12 @@ export class PixelGameRenderer {
         });
       }
 
-      if (!this.isOrbiting) {
-        const targetElevation = isWalking || this.interiorCamera
+      if (!this.isOrbiting || actorFocus>0) {
+        const ordinaryElevation = this.isOrbiting && Number.isFinite(walkOptions?.actorBaseElevation)
+          ? walkOptions.actorBaseElevation : isWalking || this.interiorCamera
           ? THREE.MathUtils.degToRad(this.cameraSettings.walkingTilt)
           : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+        const targetElevation = ordinaryElevation+(Math.PI*.285-ordinaryElevation)*actorFocus;
         this.elevation += (targetElevation - this.elevation) * (1 - Math.exp(-4 * dt));
       }
 
@@ -750,7 +732,8 @@ export class PixelGameRenderer {
         ? this.cameraSettings.walkingViewHeight
         : this.cameraSettings.drivingViewHeight;
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
-      const camDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
+      const ordinaryDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
+      const camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
 
       const cosE = Math.cos(this.elevation);
       const sinA = Math.sin(this.azimuth);
@@ -773,8 +756,9 @@ export class PixelGameRenderer {
       // lower third of the frame and the player has a full sightline to the horizon.
       // When elevation goes negative and camY clamps at ground level, pitch the look
       // target upward so the player can orbit up to see signs, rooftops, and sky.
-      const lookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
-      const baseLookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
+      const defaultLookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
+      const lookAhead = defaultLookAhead * (1-actorFocus);
+      const baseLookY = this.target.y + (isWalking ? 0.1 : 1.05)*(1-actorFocus);
       const clampRise = camY - desiredCamY;
       const lookY = baseLookY + clampRise;
       this.lookTarget.set(
@@ -818,7 +802,7 @@ export class PixelGameRenderer {
     this._shadowNeedsUpdate = true;
   }
 
-  render({ skipShadowUpdate = false } = {}) {
+  render({ skipShadowUpdate = false, nativeSigns = true, observePass } = {}) {
     this.postUniforms.uInteriorMode.value = this.interiorCamera ? 1.0 : 0.0;
     if (this.postUniforms.uUseCoastalHaze.value && this.camera.isPerspectiveCamera && !this.interiorCamera) {
       this._updateCoastalHazeRays();
@@ -832,8 +816,9 @@ export class PixelGameRenderer {
       this.renderer.shadowMap.needsUpdate = true;
       this._shadowNeedsUpdate = false;
     }
-    this.renderer.setRenderTarget(this.colorTarget);
+    this.renderer.setRenderTarget(this.targets.colorTarget);
     this.renderer.render(this.scene, this.camera);
+    observePass?.("color", this.renderer.info.render);
 
     // Near keeps the silhouette ink from the color pass's depth texture.
     const normalEdges = this.normalOutlines && this.outlineStrength > 0.001 && (!this.depthOnly || this.mode === "overview");
@@ -850,23 +835,28 @@ export class PixelGameRenderer {
       }
       camera.layers.disable(1);
       this.scene.overrideMaterial = this.normalMaterial;
-      this.renderer.setRenderTarget(this.normalTarget);
+      this.renderer.setRenderTarget(this.targets.normalTarget);
       // Reuse the color pass transforms for the identical scene.
       this.scene.matrixWorldAutoUpdate = false;
       this.renderer.render(this.scene, camera);
       this.scene.matrixWorldAutoUpdate = true;
       this.scene.overrideMaterial = null;
       camera.layers.enable(1);
+      observePass?.("normal", this.renderer.info.render);
     }
 
     this.scene.background = worldBackground;
 
-    this.renderer.setRenderTarget(this.postTarget);
+    this.renderer.setRenderTarget(this.targets.postTarget);
     this.renderer.render(this.postScene, this.postCamera);
-    if (this.postTarget) {
+    observePass?.("post", this.renderer.info.render);
+    if (this.targets.postTarget) {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.copyScene, this.postCamera);
+      observePass?.("copy", this.renderer.info.render);
     }
+
+    if (!nativeSigns) return;
 
     // The scene remains pixelated; only sign glyphs are sampled at native
     // resolution. They are still geometry, using this camera and world depth.
@@ -879,7 +869,7 @@ export class PixelGameRenderer {
     this.renderer.autoClear = false;
     this.scene.matrixWorldAutoUpdate = false;
     const viewport = this.renderer.getDrawingBufferSize(this._worldSignBufferSize);
-    setWorldSignDepth(this.colorTarget.depthTexture, viewport.x, viewport.y, this.pixelScale);
+    setWorldSignDepth(this.targets.colorTarget.depthTexture, viewport.x, viewport.y, this.pixelScale);
     try {
       this.renderer.render(this.scene, this.camera);
     } finally {
@@ -889,5 +879,6 @@ export class PixelGameRenderer {
       this.scene.background = background;
       this.camera.layers.mask = previousLayerMask;
     }
+    observePass?.("nativeSigns", this.renderer.info.render);
   }
 }

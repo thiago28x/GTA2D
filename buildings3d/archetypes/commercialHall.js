@@ -1,3 +1,4 @@
+import { BOB_PERSONNEL_DOOR } from "../../shared/service-exterior-entries.js";
 import * as THREE from "three";
 import { addViceKeyWallDetail, viceKeyDockSupplies } from "../vice-key-building-looks.js";
 import {
@@ -269,6 +270,18 @@ export function buildCommercialHall(recipe, textures) {
         [-w * 0.12 + bayW / 2, slabH + bayH + 0.02, faceDir * (d * 0.5 + 0.12)],
         Math.round(bayW / 0.42), { r: 0.05 }
       );
+    }
+
+    // The Net Loft's dedicated pedestrian entrance opens Bob's service room.
+    // Keep the loading shutters and the office on the working side of the
+    // building; the entrance is in the clear aisle at the opposite end.
+    if(cfg.serviceEntrance===true){
+      const door=createFrontDoor({width:.90,height:2.02,doorColor:"#637674",frameColor:"#e9d8b8",hasAwning:false});
+      door.position.set(w*BOB_PERSONNEL_DOOR.lateralFraction,slabH,d*.5);
+      root.add(door);
+      const light=createWorldBox(.56,.12,.14,bulbMat);
+      light.position.set(w*BOB_PERSONNEL_DOOR.lateralFraction,slabH+2.27,d*.5+.1);
+      root.add(light);
     }
 
     // Small attached side office / bait counter on +X front corner

@@ -1,5 +1,6 @@
 import { withResprayFinish } from "./respray-paints.js";
-import { canGarageStoreKind, getVehicleKind } from "./vehicle-ownership.js";
+import { recordEconomyStats } from "./player-stats.js";
+import { canGarageStoreKind, canGarageStoreSavedVehicle, getVehicleKind } from "./vehicle-ownership.js";
 
 export function toPublicVehicle(v) {
   if (!v) return null;
@@ -138,6 +139,7 @@ export const memoryVehicleMethods = {
     const cost = Math.max(0, Math.floor(Number(price) || 0));
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost });
     owned.add(garageId);
     const ledgerKey = `garage_buy:${playerId}:${clientKey}`;
     this.ledger.set(ledgerKey, { playerId, deltaMoney: -cost, reason: "garage_buy", meta: { garageId } });
@@ -194,6 +196,7 @@ export const memoryVehicleMethods = {
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost, carsBought: 1 });
     const now = new Date().toISOString();
     const vehicle = {
       id: globalThis.crypto.randomUUID(),
@@ -259,6 +262,7 @@ export const memoryVehicleMethods = {
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
 
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost });
     if (upgrade?.slot && upgrade?.id) {
       vehicle.upgrades = { ...(vehicle.upgrades || {}), [upgrade.slot]: upgrade.id };
     }
@@ -306,6 +310,7 @@ export const memoryVehicleMethods = {
     const cost = Math.max(0, Math.floor(Number(price) || 0));
     if (player.money < cost) return { ok: false, error: "INSUFFICIENT_FUNDS" };
     player.money -= cost;
+    recordEconomyStats(player, { deltaMoney: -cost, resprays: 1 });
     vehicle.paint = color;
     vehicle.upgrades = withResprayFinish(vehicle.upgrades, finish);
     vehicle.updatedAt = new Date().toISOString();
@@ -318,6 +323,7 @@ export const memoryVehicleMethods = {
     return {
       ok: true,
       idempotentReplay: false,
+      statsCommitted: true,
       money: player.money,
       vehicle: toPublicVehicle(vehicle),
     };
@@ -390,7 +396,7 @@ export const memoryVehicleMethods = {
     ) {
       return { ok: false, error: "VEHICLE_NOT_ACTIVE_HERE" };
     }
-    if (garageConfig && !canGarageStoreKind(garageConfig, vehicle.kind)) {
+    if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, vehicle.modelId, vehicle.kind)) {
       return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind: vehicle.kind };
     }
     if (garageConfig && Number.isFinite(garageConfig.capacity)) {
@@ -410,6 +416,48 @@ export const memoryVehicleMethods = {
     vehicle.activeRoomId = null;
     vehicle.activeServerId = null;
     vehicle.updatedAt = new Date().toISOString();
+    return { ok: true, vehicle: toPublicVehicle(vehicle) };
+  },
+
+  async claimAndStoreVehicle({
+    playerId,
+    modelId,
+    paint = null,
+    garageId,
+    garageConfig,
+  }) {
+    if (!this.players.has(playerId)) return { ok: false, error: "PLAYER_NOT_FOUND" };
+    const kind = getVehicleKind(modelId);
+    if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, modelId, kind)) {
+      return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
+    }
+    if (garageConfig && Number.isFinite(garageConfig.capacity)) {
+      let count = 0;
+      for (const v of this.ownedVehicles.values()) {
+        if (v.ownerId === playerId && v.garageId === garageId) count++;
+      }
+      if (count >= garageConfig.capacity) {
+        return { ok: false, error: "GARAGE_FULL", capacity: garageConfig.capacity };
+      }
+    }
+    const now = new Date().toISOString();
+    const vehicle = {
+      id: newId(),
+      ownerId: playerId,
+      modelId,
+      kind,
+      paint,
+      upgrades: {},
+      garageId,
+      status: "stored",
+      acquisitionType: "garage_park",
+      activeSessionId: null,
+      activeRoomId: null,
+      activeServerId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.ownedVehicles.set(vehicle.id, vehicle);
     return { ok: true, vehicle: toPublicVehicle(vehicle) };
   },
 

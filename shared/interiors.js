@@ -1,5 +1,8 @@
 import { ITEMS, resolveMenu } from "./items-catalog.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
+import { SERVICE_INTERIORS, isServiceInterior } from "./service-interiors.js";
+import { SERVICE_EXTERIOR_LINKS, serviceExteriorType, serviceDoorLocal } from "./service-exterior-entries.js";
+import { PELICAN_BANK, PELICAN_BANK_ROOM } from "./pelican-bank.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
@@ -39,6 +42,15 @@ export const INTERIOR_ROOM = Object.freeze({
   exit: Object.freeze({ x: 0, z: 3.9, radius: 1.5 }),
 });
 
+const MIDNIGHT_BAR_ROOM = Object.freeze({
+  width: 12,
+  depth: 12,
+  wallHeight: 2.6,
+  centerZ: 1.5,
+  spawn: Object.freeze({ x: 0, z: 6.3, heading: Math.PI }),
+  exit: Object.freeze({ x: 0, z: 6.9, radius: 1.5 }),
+});
+
 // Stockroom shares the shop coordinate system. The partition is the old back wall.
 const partitionZ = -INTERIOR_ROOM.depth / 2;
 const doorX = -3.32, opening = 1.4;
@@ -72,6 +84,9 @@ export function interiorRoom(type) {
   if (isHomeInterior(type)) return HOME_INTERIOR_PLANS[type];
   if (type === "grocery") return groceryRoom;
   if (type === "gatorGals") return GATOR_GALS_ROOM;
+  if (type === "bar") return MIDNIGHT_BAR_ROOM;
+  if (type === "pelicanBank") return PELICAN_BANK_ROOM;
+  if (isServiceInterior(type)) return SERVICE_INTERIORS[type];
   return Object.hasOwn(BAR_LAYOUTS, type) ? BAR_LAYOUTS[type] : INTERIOR_ROOM;
 }
 
@@ -91,6 +106,7 @@ export const INTERIOR_TYPES = Object.freeze({
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: resolveMenu("grocery"),
   }),
+  pelicanBank: Object.freeze({label:PELICAN_BANK.label,kind:"venue",transactions:Object.freeze({})}),
   gatorGals: Object.freeze({
     label: "Gator Gal’s",
     counter: Object.freeze({ x: GATOR_GALS_ROOM.counter.x, z: -1.94, radius: 1.55 }),
@@ -129,6 +145,7 @@ export const INTERIOR_TYPES = Object.freeze({
     counter: Object.freeze({ x: 0, z: -2.6, radius: 2.2 }),
     transactions: resolveMenu("surf"),
   }),
+  ...Object.fromEntries(Object.entries(SERVICE_INTERIORS).map(([type,plan])=>[type,Object.freeze({label:plan.label,kind:"service",transactions:Object.freeze({})})])),
   ...homeTypes,
   [GULFSTREAM_PRESET]: Object.freeze({label:GULFSTREAM_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
@@ -158,6 +175,7 @@ const PRESET_INTERIORS = Object.freeze({
   sevenEleven: "grocery",
   diner: "diner",
   gatorGals: "gatorGals",
+  pelicanBank: "pelicanBank",
   ammuNation: "ammuNation",
   donutShop: "donut",
   barberShop: "barber",
@@ -245,8 +263,9 @@ export function hasEnterableSign(signText) {
  */
 export function canLinkInteriorType(anchor,type) {
   if (!anchor || !Object.hasOwn(INTERIOR_TYPES,type)) return false;
+  if (isServiceInterior(type)) return anchor.presetKey === SERVICE_EXTERIOR_LINKS[type]?.presetKey;
   if (type === JAKE_STILT_PRESET) return anchor.presetKey === type && anchor.platformFloorY > 0;
-  if (type === "gatorGals" || isHomeInterior(type)) return anchor.presetKey === type;
+  if (type === "gatorGals" || type === "pelicanBank" || isHomeInterior(type)) return anchor.presetKey === type;
   return true;
 }
 
@@ -255,6 +274,8 @@ export function interiorTypeForAnchor(anchor) {
   const override = normalizeInteriorConfig(anchor.interior);
   if (override?.enabled === false) return null;
   if (override && canLinkInteriorType(anchor,override.type)) return override.type;
+  const service=serviceExteriorType(anchor);
+  if(service) return service;
   if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
   if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
   if (anchor.presetKey === GULFSTREAM_PRESET) return GULFSTREAM_PRESET;
@@ -297,6 +318,12 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
   // Exact body extents when the layout provides them; radiusX/Z are inflated
   // lot bounds, so strip the known commercialHall inflation as a fallback.
   const scale = anchor.scale || 1;
+  const serviceType=interiorTypeForAnchor(anchor);
+  const service=isServiceInterior(serviceType) ? serviceDoorLocal(serviceType,anchor,pad) : null;
+  if(service) return {
+    x:anchor.x+Math.cos(rotY)*service.x+Math.sin(rotY)*service.z,
+    z:anchor.z-Math.sin(rotY)*service.x+Math.cos(rotY)*service.z,
+  };
   if (anchor.presetKey === JAKE_STILT_PRESET) {
     const slider = jakeUpperSlider();
     const x = slider.x * scale, z = slider.porchZ * scale;
@@ -360,6 +387,7 @@ export function deriveDoors(buildingAnchors = []) {
     const type = interiorTypeForAnchor(anchor);
     if (!type) continue;
     const point = doorPointForAnchor(anchor);
+    const facing = (anchor.rotY || 0) + (isServiceInterior(type) ? serviceDoorLocal(type,anchor)?.yaw ?? 0 : 0);
     doors.push({
       doorId: `door:${anchor.id}`,
       buildingId: anchor.id,
@@ -370,8 +398,8 @@ export function deriveDoors(buildingAnchors = []) {
       ...(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0
         ? {elevY:anchor.platformFloorY, enterRadius:1.35} : {}),
       // Heading that faces the building from the doorstep / faces the street.
-      heading: normalizeAngle((anchor.rotY || 0) + Math.PI),
-      exitHeading: normalizeAngle(anchor.rotY || 0),
+      heading: normalizeAngle(facing + Math.PI),
+      exitHeading: normalizeAngle(facing),
     });
   }
   return doors;
@@ -390,17 +418,19 @@ export function matchesInteriorDoorHeight(door, elevY = 0) {
 export function interiorColliders(type) {
   if (isHomeInterior(type)) return interiorRoom(type).colliders;
   if (type === "gatorGals") return GATOR_GALS_ROOM.colliders;
+  if (type === "pelicanBank") return PELICAN_BANK_ROOM.colliders;
+  if (isServiceInterior(type)) return SERVICE_INTERIORS[type].colliders;
   if (Object.hasOwn(BAR_LAYOUTS, type)) return BAR_LAYOUTS[type].colliders;
-  const { width, depth } = INTERIOR_ROOM;
+  const { width, depth, centerZ = 0 } = type === "grocery" ? INTERIOR_ROOM : interiorRoom(type);
   const hw = width / 2;
   const hd = depth / 2;
   const t = 0.3;
   const colliders = [
     ...(type === "grocery" ? [...partition,...walls,...pallets] :
-      [{ x: 0, z: -hd - t / 2, halfW: hw + t, halfD: t / 2 }]), // back
-    { x: 0, z: hd + t / 2, halfW: hw + t, halfD: t / 2 }, // front (door wall)
-    { x: -hw - t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // left
-    { x: hw + t / 2, z: 0, halfW: t / 2, halfD: hd + t }, // right
+      [{ x: 0, z: centerZ - hd - t / 2, halfW: hw + t, halfD: t / 2 }]), // back
+    { x: 0, z: centerZ + hd + t / 2, halfW: hw + t, halfD: t / 2 }, // front (door wall)
+    { x: -hw - t / 2, z: centerZ, halfW: t / 2, halfD: hd + t }, // left
+    { x: hw + t / 2, z: centerZ, halfW: t / 2, halfD: hd + t }, // right
   ];
   const {z,depth:counterDepth,halfWidths} = SHOP_COUNTER;
   if (halfWidths[type]) colliders.push({x:0,z,halfW:halfWidths[type],halfD:counterDepth/2}, SHOP_COUNTER.cashier);
@@ -443,11 +473,12 @@ export function interiorColliders(type) {
     }
     colliders.push({ x: 0, z: 2.2, halfW: 1.4, halfD: 0.4 });
   } else if (type === "bar") {
-    // Long counter, pool table mid-room, booths on the side walls.
-    colliders.push({ x: 0, z: 0.9, halfW: 1.5, halfD: 0.85 });
+    // Long counter, rotated snooker table mid-room, booths on side walls, jukebox front-left.
+    colliders.push({ x: 0, z: 1.5, halfW: 0.95, halfD: 1.6 });
     for (const sx of [-4.9, 4.9]) {
-      colliders.push({ x: sx, z: 0.9, halfW: 0.8, halfD: 1.6 });
+      colliders.push({ x: sx, z: 1.5, halfW: 0.8, halfD: 1.6 });
     }
+    colliders.push({ x: -5.35, z: 5.0, halfW: 0.6, halfD: 0.7 });
   } else if (type === "surf") {
     // Counter, surfboard racks on side walls, clothing racks mid-room.
     for (const sx of [-4.9, 4.9]) {

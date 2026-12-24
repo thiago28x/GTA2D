@@ -22,3 +22,16 @@ test("Dockside permits a saved pin, but ordinary shop IDs do not replace the can
   expect(storyBuildingIssues(make([trailer, shop]))).toEqual([]);
   expect(storyBuildingIssues({ ...make([]), regionId: "mangrove-bay-2" })).toEqual([]);
 });
+
+test("an indoor venue cannot be replaced by an outdoor pin or a missing door", () => {
+  const venue = "vicekey.venue_bait";
+  const saved = { [venue]: { x: 10, z: 20 } };
+  const wrong = { ...shop, assetType: "house:randomAny" };
+  expect(storyBuildingIssue(make([wrong], saved), venue, undefined, {}))
+    .toMatchObject({ kind: "venue-door", blocking: true, lot: wrong });
+  expect(storyBuildingIssue(make([], saved), venue, undefined, {}))
+    .toMatchObject({ kind: "missing-building", blocking: true });
+  expect(storyBuildingIssue(make([shop]), venue, undefined, {
+    [venue]: { x: 10, z: 20, venue: { doorId: "door:" + shop.id, type: "sundialBait" } },
+  })).toBeNull();
+});

@@ -13,7 +13,7 @@ test("the palm catalog contains only the requested designs and distinct curved v
     "foliage:palm-paper-lagoon",
     "foliage:palm-poolside-pop",
   ]);
-  const retained = { "vk-coconut":710, "windward-surf":768, "retro-sunset":144, "paper-lagoon":242 };
+  const retained = { "vk-coconut":602, "windward-surf":660, "retro-sunset":144, "paper-lagoon":242 };
   const fingerprints=new Set();
   for (const {id} of PALM_VARIANTS) {
     const data=palmMeshData(id);
@@ -46,6 +46,9 @@ test("map instances use shared buffers, but independent maps can rotate and scal
   expect(a.rotation.y).toBe(.35);
   expect(b.rotation.y).toBe(2.10);
   expect(a.scale.x).toBe(1.02);
+  const crown = palmMeshData("windward-low-lean").crownRoot;
+  expect(a.userData.fruitAnchor.center).toEqual([crown[0], crown[1] - 0.27, crown[2]]);
+  expect(a.userData.fruitAnchor.center[0]).toBeGreaterThan(2);
   expect(b.scale.x).toBe(.86);
   a.position.x=12;
   expect(b.position.x).toBe(0);

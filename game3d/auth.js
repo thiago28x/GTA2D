@@ -12,10 +12,15 @@ export const API_URL =
     : "http://localhost:3001");
 
 export function getToken() {
+  if (cfg.missionStudio) return window.__AUTH__?.token || "";
   try { return localStorage.getItem(KEY) || ""; } catch { return ""; }
 }
 
 export function redirectToLanding(message, clearToken = false) {
+  if (cfg.missionStudio) {
+    if (window.frameElement?.id !== "missionStudioGame") gamePage().location.replace(entryUrl("missions.html"));
+    return;
+  }
   try {
     if (clearToken) localStorage.removeItem(KEY);
     if (message) sessionStorage.setItem("vk_msg", message);
@@ -33,7 +38,7 @@ export async function requireAuth({ allowNotOnboarded = false, retryUntil = 0 } 
       if (retryUntil && remainingMs <= 0) break;
       const res = await fetch(`${API_URL}/me`, {
         headers: { Authorization: `Bearer ${token}` },
-        ...(remainingMs > 0 ? { signal: AbortSignal.timeout(Math.min(2000, remainingMs)) } : {}),
+        signal: AbortSignal.timeout(remainingMs > 0 ? Math.min(2000, remainingMs) : 8000),
       });
       if (res.ok) {
         const body = await res.json();

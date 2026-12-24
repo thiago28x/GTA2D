@@ -6,13 +6,16 @@ import { districtAt } from "../../shared/island-zones.js";
 import { NpcManager } from "../../shared/npc-manager.js";
 import { companionProfile } from "../../shared/companions.js";
 import {
+  HEART_REACTION_PALETTES,
   NIGHT_CROWD_RATIO,
   NIGHT_WORKER_LINES,
   NIGHT_WORKER_LINE_EVENT,
   NIGHT_WORKER_NAMES,
   NIGHT_WORKER_PRESET_IDS,
+  NIGHT_WORKER_RADII,
   NIGHT_WORKER_TIMERS,
   SHADY_NIGHT_PRESET_IDS,
+  carReactionHeartProfile,
   classifyClientVehicle,
   classifyNightVenue,
   collectNightWorkerSpots,
@@ -96,7 +99,7 @@ describe("night workers", () => {
 
   test("syncNightWorkers spawns only at night, caps civilians at 30% shady presets, and restores at dawn", () => {
     const map = JSON.parse(readFileSync(resolve(ROOT, "data/island-maps/vice-key-1.json"), "utf8"));
-    const manager = new NpcManager({ map });
+    const manager = new NpcManager({ map: {...map, population: undefined} });
     // Seed a mix of normal daytime NPCs (including beach_aunt) and shady ones + 1 police
     const totalCivilians = 10;
     const daytimePresets = [
@@ -323,5 +326,104 @@ describe("night workers", () => {
     expect(sentOutdoor.slice(1).map(({npcId,kind})=>[npcId,kind]))
       .toEqual([["npc_2","ambient"],["npc_1","reject"]]);
     expect(sentIndoor.length).toBe(0);
+
+    // Repeat reject lines from other NPCs are throttled per-listener so screen
+    // text stays uncluttered when driving a rejected vehicle past a crowd.
+    room.tickCount += 20;
+    emitter.queue({ ...npc, id:"npc_3", x:3 }, "reject", "Call a tow truck, not me.");
+    emitter.queue({ ...npc, id:"npc_4", x:5 }, "reject", "Hard pass.");
+    emitter.flush();
+    expect(sentOutdoor.filter((m) => m.kind === "reject").length).toBe(1);
+
+    // Once the per-listener reject cooldown elapses, at most one reject line fires per flush.
+    room.tickCount += NIGHT_WORKER_TIMERS.rejectListenerCooldownSec * room.tickRate;
+    emitter.queue({ ...npc, id:"npc_3", x:3 }, "reject", "Call a tow truck, not me.");
+    emitter.queue({ ...npc, id:"npc_4", x:5 }, "reject", "Hard pass.");
+    emitter.flush();
+    expect(sentOutdoor.filter((m) => m.kind === "reject").length).toBe(2);
+  });
+
+  test("carReactionHeartProfile scales heart color and spawn rate by driving car price", () => {
+    const gulf = carReactionHeartProfile({ carId: "redHatchback" });
+    expect(gulf.tier).toBe("budget");
+    expect(gulf.colors).toEqual(HEART_REACTION_PALETTES.blue);
+    expect(gulf.interval).toBeGreaterThan(1.35);
+
+    const muscle = carReactionHeartProfile({ carId: "classicMuscle" });
+    expect(muscle.tier).toBe("fast");
+    expect(muscle.colors).toEqual(HEART_REACTION_PALETTES.pink);
+    expect(muscle.interval).toBeLessThan(gulf.interval);
+
+    const skyline = carReactionHeartProfile({ carId: "r34Skyline" });
+    const moonlight = carReactionHeartProfile({ carId: "moonlight" });
+    expect(skyline.tier).toBe("sport");
+    expect(moonlight.tier).toBe("sport");
+    expect(skyline.interval).toBeLessThan(muscle.interval);
+
+    const countach = carReactionHeartProfile({ carId: "redWedgeSuper" });
+    const holidayCountach = carReactionHeartProfile({ carId: "xmas-countash-noel" });
+    expect(countach.tier).toBe("exotic");
+    expect(holidayCountach.tier).toBe("exotic");
+    expect(countach.colors).toEqual(HEART_REACTION_PALETTES.exotic);
+    expect(countach.interval).toBeLessThan(skyline.interval / 2);
+
+    const hyper = carReactionHeartProfile({ carId: "bugattiHypercar" });
+    expect(hyper.tier).toBe("hypercar");
+    expect(hyper.interval).toBeLessThan(countach.interval);
+  });
+
+  test("rejected vehicles trigger far fewer passive reactions and no passive civilian reject text", () => {
+    const map = {
+      terrain: { polygon: [[-100, -100], [100, -100], [100, 100], [-100, 100]] },
+      roads: { paths: [] },
+      objects: [{ id: "club-1", assetType: "house:rh-club", pos: [0, 0, 0], rotY: 0 }],
+    };
+    const manager = new NpcManager({ map, seed: 13 });
+    expect(manager.syncNightWorkers(true)).toBe(1);
+    const worker = manager.npcs[0];
+    const events = [];
+    const onNightWorkerLine = (e) => events.push(e);
+
+    // Night worker ignores a rejected vehicle outside the tighter rejectPullUp radius (e.g. 8.5m)
+    // or moving faster than slow pull-up speed (e.g. 3.8 m/s).
+    manager.update(0.1, {
+      players: [{ id: "p1", x: worker.x + 8.5, z: worker.z, speed: 0, vehicle: { modelId: "beachBuggy", x: worker.x + 8.5, z: worker.z } }],
+      onNightWorkerLine,
+    });
+    expect(worker.pose).not.toBe("reject");
+    expect(events.filter((e) => e.kind === "reject")).toHaveLength(0);
+
+    manager.update(0.1, {
+      players: [{ id: "p1", x: worker.x + 5, z: worker.z, speed: 3.8, vehicle: { modelId: "beachBuggy", x: worker.x + 5, z: worker.z } }],
+      onNightWorkerLine,
+    });
+    expect(worker.pose).not.toBe("reject");
+    expect(events.filter((e) => e.kind === "reject")).toHaveLength(0);
+
+    // Spawn 20 ambient civilian companions near a slow buggy: only a minority react,
+    // and passive rejects emit zero text lines (leaving the reaction to disgusted face emojis).
+    const civilians = [];
+    for (let i = 0; i < 20; i++) {
+      const npc = manager.spawnNpc({ presetId: "lucia_casual", routineId: "stroll", x: 30, z: 0 });
+      npc.civilianCompanion = true;
+      civilians.push(npc);
+    }
+    events.length = 0;
+    manager.update(0.1, {
+      players: [{ id: "p2", x: 30 + NIGHT_WORKER_RADII.rejectPullUp - 1, z: 0, speed: 0, vehicle: { modelId: "beachBuggy", x: 35, z: 0 } }],
+      onNightWorkerLine,
+    });
+    const rejectingCivilians = civilians.filter((n) => n.pose === "reject").length;
+    expect(rejectingCivilians).toBeGreaterThan(0);
+    expect(rejectingCivilians).toBeLessThan(14);
+    expect(events.filter((e) => e.kind === "reject")).toHaveLength(0);
+
+    // Honking at a civilian in a rejected buggy still gets a reaction and a line.
+    manager.update(0.1, {
+      players: [{ id: "p2", x: 35, z: 0, speed: 0, honking: true, vehicle: { modelId: "beachBuggy", x: 35, z: 0 } }],
+      onNightWorkerLine,
+    });
+    expect(civilians.every((n) => n.pose === "reject")).toBe(true);
+    expect(events.some((e) => e.kind === "reject" && e.reason === "roofless")).toBe(true);
   });
 });

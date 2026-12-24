@@ -1,3 +1,5 @@
+import { hashToken } from "../auth/auth-service.js";
+import { dailyHeat } from "../db/heat.js";
 import { getProperty, listProperties } from "../../shared/property-catalog.js";
 import { REGIONS_BY_ID } from "../../shared/regions.js";
 import { normalizeGarageConfig } from "../../shared/vehicle-ownership.js";
@@ -68,6 +70,7 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
     const def=getProperty(readMap(body.regionId),body.regionId,body.propertyId);
     if (!def) return fail("UNKNOWN_PROPERTY",404);
     if (def.heatPrice && !premiumEnabled) return fail("PREMIUM_DISABLED",403);
+    if (store.sql && def.heatPrice && !user.isImpersonation && !await dailyHeat(store.sql,user.id,{tokenHash:await hashToken(bearer(req))})) return fail("UNAUTHORIZED",401);
     const result=store.sql ? await buyProperty(store.sql,user.id,def,body) : store.sessionHousing.buy(user.id,def,body);
     if (!result.ok) return fail(result.error,statuses[result.error] ?? 400);
     await syncMoney?.(user.id); // reloads committed SQL balance, including on retry

@@ -135,6 +135,25 @@ export function canGarageStoreKind(garageConfig, kind) {
   return allowed.includes(kind);
 }
 
+const EXCLUDED_GARAGE_PARK_CATEGORIES = new Set(["watercraft", "aircraft", "heavy", "bicycle"]);
+const EXCLUDED_GARAGE_PARK_MODELS = new Set([
+  "bicycle", "bmxBike", "tractor", "tank", "excavator", "forklift", "cityBus", "garbageTruck", "fireTruck",
+]);
+
+/** Road vehicles (cars, SUVs/pickups, motorcycles) that fit in a land garage bay. */
+export function isLandGarageStorableModel(modelId) {
+  const spec = Object.hasOwn(VEHICLE_SPECS, modelId) ? VEHICLE_SPECS[modelId] : null;
+  if (!spec || spec.premiumOnly || spec.heatPrice > 0) return false;
+  if (EXCLUDED_GARAGE_PARK_CATEGORIES.has(spec.category) || EXCLUDED_GARAGE_PARK_MODELS.has(modelId)) return false;
+  const kind = getVehicleKind(modelId);
+  return kind === "car" || kind === "truck" || kind === "bike";
+}
+
+export function canGarageStoreSavedVehicle(garageConfig, modelId, kind) {
+  if (canGarageStoreKind(garageConfig, kind)) return true;
+  return Boolean(garageConfig?.enabled && garageConfig?.allowedKinds?.includes("car") && isLandGarageStorableModel(modelId));
+}
+
 export function isV1LiveVehicleKind(kind) {
   return V1_LIVE_VEHICLE_KINDS.includes(kind);
 }

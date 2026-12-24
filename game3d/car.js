@@ -1,3 +1,4 @@
+import { StaticVehicleGroundPose } from "./vehicle-ground-pose.js";
 import { DOOR_SWING, buildCar } from "../cars3d/builders.js";
 import { attachVehicleDeformation, isHoodDeformableCar } from "../cars3d/deformations.js";
 import { OCEAN_SURFACE_Y, hasTerrainGrade, isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
@@ -54,6 +55,7 @@ export class DrivableVehicle {
     speed = 0,
     groundY = 0.05,
     map = null,
+    staticGround = false,
     spec = {},
     built = null,
     isNpc = false,
@@ -101,6 +103,10 @@ export class DrivableVehicle {
       : groundY;
     this.groundY = this.baseGroundY;
     this.map = map;
+    // Only the finalized gameplay vehicle registry opts in. Editable or
+    // standalone vehicles always use live terrain samples.
+    this._groundPoseCache = staticGround && catalogSpec.category !== "watercraft" &&
+      catalogSpec.category !== "aircraft" ? new StaticVehicleGroundPose() : null;
     this.sinking = false;
     this.sinkTimer = 0;
     this.bumpVx = 0;
@@ -200,6 +206,15 @@ export class DrivableVehicle {
   updateDeformation(dt) {
     if (!this.deformation) return;
     this.deformation.update(dt);
+  }
+
+  disposeDeformation(model = null) {
+    // A closeup replacement must only release a controller that used that
+    // model. Base-model controllers can remain live through other cleanup.
+    if (model && this.detailed !== model) return;
+    this.deformation?.dispose();
+    this.deformation = null;
+    this.detailed = null;
   }
 
   // Tank turret: world-space heading, traversed at a limited rate toward
@@ -367,24 +382,34 @@ export class DrivableVehicle {
   }
 
   syncTransform() {
-    if (!this.sinking) {
-      if (this.spec.flight === "water" || this.spec.flight === "amphibian") {
-        this.groundY = isOnLandOrBridge(this.x, this.z, 0, this.map)
-          ? this.baseGroundY + surfaceHeight(this.x, this.z, this.map)
-          : vehicleWaterY(this.carId);
-      } else if (!isWaterCapableVehicle(this.spec)) {
-        this.groundY = this.baseGroundY + surfaceHeight(this.x, this.z, this.map);
-      }
-    }
+    const waterCapable = isWaterCapableVehicle(this.spec);
+    const terrainGraded = hasTerrainGrade(this.map);
+    const graded = terrainGraded && !this.sinking && !waterCapable && (this.altitude || 0) < .10;
     const fallAngle = this.fallAngle || 0;
-    const graded = hasTerrainGrade(this.map) &&
-      !this.sinking && !isWaterCapableVehicle(this.spec) && (this.altitude || 0) < .10;
     let pitch = 0, roll = 0;
-    if (graded) {
-      const f = Math.sin(this.heading), g = Math.cos(this.heading);
-      const h = (x,z) => surfaceHeight(this.x+x,this.z+z,this.map);
-      pitch = -Math.atan2(h(f*1.65,g*1.65)-h(-f*1.65,-g*1.65),3.3);
-      roll = Math.atan2(h(g*.84,-f*.84)-h(-g*.84,f*.84),1.68);
+    if (this._groundPoseCache && terrainGraded && this.map && !this.sinking &&
+        !waterCapable && this.spec.category !== "aircraft" &&
+        this.spec.flight !== "water" && this.spec.flight !== "amphibian") {
+      const pose = this._groundPoseCache.resolve(this.map,this.x,this.z,this.heading,this.baseGroundY,graded);
+      this.groundY = pose.groundY;
+      pitch = pose.pitch;
+      roll = pose.roll;
+    } else {
+      if (!this.sinking) {
+        if (this.spec.flight === "water" || this.spec.flight === "amphibian") {
+          this.groundY = isOnLandOrBridge(this.x, this.z, 0, this.map)
+            ? this.baseGroundY + surfaceHeight(this.x, this.z, this.map)
+            : vehicleWaterY(this.carId);
+        } else if (!waterCapable) {
+          this.groundY = this.baseGroundY + surfaceHeight(this.x, this.z, this.map);
+        }
+      }
+      if (graded) {
+        const f = Math.sin(this.heading), g = Math.cos(this.heading);
+        const h = (x,z) => surfaceHeight(this.x+x,this.z+z,this.map);
+        pitch = -Math.atan2(h(f*1.65,g*1.65)-h(-f*1.65,-g*1.65),3.3);
+        roll = Math.atan2(h(g*.84,-f*.84)-h(-g*.84,f*.84),1.68);
+      }
     }
     const fallLift = Math.abs(Math.sin(fallAngle)) * 0.22;
     this.group.position.set(
@@ -396,7 +421,7 @@ export class DrivableVehicle {
     if (this.bodyGroup) this.bodyGroup.scale.y = this.crushed ? 0.45 : 1;
     this.applyTurretTransform();
     if (!this.sinking) {
-      if (hasTerrainGrade(this.map)) {
+      if (terrainGraded) {
         this.group.rotation.order = "YXZ";
         this.group.rotation.x = pitch;
       }
@@ -415,9 +440,13 @@ export class DrivableVehicle {
   }
 
   dispose() {
+    this.disposeDeformation();
+    this._disposeLightRig?.();
     this.yachtWake?.dispose();
     this.yachtWake = null;
-    if (this._disposeModel) this._disposeModel();
+    const releaseModel = this._disposeModel;
+    this._disposeModel = null;
+    releaseModel?.();
   }
 }
 
@@ -494,9 +523,5 @@ export class PlayerCar extends DrivableVehicle {
     return canMoveTo(x, z, colliders, this.spec.radius);
   }
 
-  dispose() {
-    this.deformation?.dispose();
-    this.deformation = null;
-    this._disposeModel?.();
-  }
+
 }

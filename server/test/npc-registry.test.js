@@ -110,8 +110,8 @@ describe("npc registry", () => {
     expect(npcCardForBodyPreset("no_such_preset")).toBeNull();
   });
 
-  test("every one of the 76 cards is complete", () => {
-    expect(NPC_CARDS).toHaveLength(76);
+  test("every registry card is complete", () => {
+    expect(NPC_CARDS).toHaveLength(77);
     for (const card of NPC_CARDS) {
       for (const field of ["name", "role", "voice", "faction", "perk",
         "home", "work", "spawn"]) {

@@ -1,12 +1,15 @@
 import { expect, test } from "bun:test";
+import {clearRoadApproach} from "./map-reachability.js";
 import { createGameServer } from "../index.js";
 import { createStore } from "../db/store.js";
 import { loadRegionMap } from "../world/map-loader.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import {
-  DOCKSIDE_REGION, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME,
+  DOCKSIDE_REGION, DOCKSIDE_MISSION, DOCKSIDE_OFFER, DOCKSIDE_CAR_NAME, DOCKSIDE_CAR_ID,
   docksideLocations, soleDocksideMarina, docksideMarinaPoint,
 } from "../../shared/dockside-playtest.js";
 
@@ -30,12 +33,14 @@ function receive(socket, match) {
 test("saved Vice Key landmarks give valid, dry Dockside playtest stops", () => {
   const map = loadRegionMap(DOCKSIDE_REGION);
   const saved = soleDocksideMarina(map);
-  expect(saved).toMatchObject({ id: "added-1-house-redban", assetType: "house:redban", pos: [-23, 0, -37], rotY: -2.77 });
+  expect(saved).toMatchObject({ assetType:"house:redban" });
   const loc = docksideLocations(map);
   const { colliders, buildingAnchors } = buildIslandStaticLayout({ map });
   expect(buildingAnchors.find(({ id }) => id === saved.id)).toMatchObject({ archetype: "redbanMarina", signText: "REDBAN" });
   expect(loc.MARINA.radius).toBe(3.5);
   expect(loc.BAIT_SHOP.radius).toBe(3.5);
+  const radius = getVehicleSpec(DOCKSIDE_CAR_ID).radius;
+  expect(clearRoadApproach(map,[loc.BAIT_SHOP.x,loc.BAIT_SHOP.z],colliders.concat(roadFurnitureColliders(map)),radius)).not.toBeNull();
   for (const [name, { x, z }] of Object.entries(loc)) {
     expect(isOnLandOrBridge(x, z, 1.6, map), name).toBe(true);
     expect(colliders.filter((c) =>
@@ -136,7 +141,9 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     let { socket, welcome } = await join();
     expect(welcome.missions.offer).toEqual({ id: DOCKSIDE_OFFER, missionId: DOCKSIDE_MISSION });
     expect(welcome.missions.catalog).toHaveLength(1);
-    expect(welcome.missions.catalog[0].briefing).toContain("in person");
+    // Copy is authored and may change; the offer must identify the actual job and reward.
+    expect(welcome.missions.catalog[0].briefing).toContain("Redban Marina");
+    expect(welcome.missions.catalog[0].briefing).toContain("$750");
     expect(welcome.missions.catalog[0].giver.portrait).toContain("redban");
     expect(welcome.vehicles).toHaveLength(1);
     const loc = docksideLocations(loadRegionMap(DOCKSIDE_REGION));

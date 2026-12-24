@@ -9,6 +9,7 @@ import { DOCKSIDE_CAR_ID } from "../../shared/dockside-playtest.js";
 import { WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION } from "../../shared/wake-up-broke.js";
 import { loadRegionMap } from "../world/map-loader.js";
 import { isOnLandOrBridge } from "../../shared/island-math.js";
+import { interiorRoom } from "../../shared/interiors.js";
 
 const PAY = "pay_redban", LEAVE = "leave_vice_key", VICE = "vice-key-1", MANGROVE = "mangrove-bay-2";
 const send = (socket, packet) => socket.send(JSON.stringify(packet));
@@ -96,6 +97,30 @@ test("Redban's real branch survives reconnect, settles $2500 once, and makes the
       send(socket, { type: C2S.VEHICLE_EXIT });
       await result;
     };
+    const exitVenue = async () => {
+      if(!player().interior) return;
+      const visit=player().interior;
+      Object.assign(visit.position,interiorRoom(visit.type).exit,{elevY:0});
+      const done=receive(socket,p=>p.type===S2C.INTERIOR_STATE&&!p.inside,"venue exit");
+      send(socket,{type:C2S.INTERIOR_EXIT,visitId:visit.visitId});
+      await done;
+    };
+    const approachVenue = async ({venue}) => {
+      expect(venue).toBeTruthy();
+      await exit();
+      if(player().interior?.doorId!==venue.doorId){
+        await exitVenue();
+        const d=server.room.doorsById.get(venue.doorId);
+        expect(d?.type).toBe(venue.type);
+        Object.assign(player(),{x:d.x,z:d.z,elevY:d.elevY??0});
+        const done=receive(socket,p=>p.type===S2C.INTERIOR_STATE&&p.inside&&p.doorId===d.doorId,"enter "+venue.type);
+        send(socket,{type:C2S.INTERIOR_ENTER,doorId:d.doorId});
+        await done;
+      }
+      const visit=player().interior;
+      Object.assign(visit.position,{x:venue.x,z:venue.z,elevY:venue.elevY??0});
+      return visit.visitId;
+    };
     const rejoin = async () => {
       socket.close();
       await until(() => !player(), "checkpoint after disconnect");
@@ -118,46 +143,60 @@ test("Redban's real branch survives reconnect, settles $2500 once, and makes the
     action("accept_offer", first.state.missions.offer.id);
     const initial = (await next).run.objective;
     let car = gulf();
-    await seat(car);
-    next = incoming("Redban choice", ({ run }) => run?.missionId === PAY && run.objective?.kind === "choice");
-    park(car, initial);
-    const choice = (await next).run.objective;
-    expect(choice.options.map(({ id }) => id)).toEqual(["clean", "skim"]);
-    action("choose", PAY, { stepId: choice.stepId, optionId: "skim" });
+    // A packet at the outdoor door (or in a car) cannot collect an indoor
+    // parcel. Nor can a valid visit ID from another room or stale visit.
+    Object.assign(player(),{x:initial.x,z:initial.z});
+    action("interact",PAY,{stepId:initial.stepId});
     await Bun.sleep(100);
-    expect(lastState().run.stepIndex).toBe(1); // Server rejects the choice while driving.
-    await exit();
-    Object.assign(player(), { x: choice.x, z: choice.z });
-    next = incoming("hotel branch", ({ run }) => run?.missionId === PAY && run.stepIndex === 2);
-    action("choose", PAY, { stepId: choice.stepId, optionId: "skim" });
-    const route = (await next).run.objective;
-    expect(route).toMatchObject({ x: player().missions.runner.anchors.MARTA_HOTEL.x, z: player().missions.runner.anchors.MARTA_HOTEL.z });
-    await until(() => player().law.stars === 2, "skim pursuit");
-    action("choose", PAY, { stepId: choice.stepId, optionId: "clean" });
-    expect(player().missions.runner.run.choices).toMatchObject({ delivery_choice: "skim" });
-
-    let welcome = await rejoin();
-    expect(welcome.missions.run).toMatchObject({ missionId: PAY, status: "active", stepIndex: 2, objective: { x: route.x, z: route.z } });
-    expect(player().missions.runner.run.choices).toMatchObject({ delivery_choice: "skim" });
-    expect(player().missions.runner.run.rewardBonus).toBe(500);
-    car = gulf();
+    expect(lastState().run.stepIndex).toBe(0);
+    const pickupVisit=await approachVenue(initial);
+    action("interact",PAY,{stepId:initial.stepId,visitId:"stale"});
+    await Bun.sleep(100);
+    expect(lastState().run.stepIndex).toBe(0);
+    next=incoming("Redban choice",({run})=>run?.missionId===PAY&&run.objective?.kind==="choice");
+    action("interact",PAY,{stepId:initial.stepId,visitId:pickupVisit});
+    const choice=(await next).run.objective;
+    expect(choice.options.map(({id})=>id)).toEqual(["clean","skim"]);
+    await exitVenue();
     await seat(car);
-    park(car, route);
-    await until(() => player().law.stars === 2, "pursuit restored after reconnect");
-    expect(lastState().run.stepIndex).toBe(2);
-    next = incoming("route delivery", ({ run }) => run?.missionId === PAY && run.stepIndex === 3);
-    server.room.police.clear(player(), "ESCAPED");
-    const returnTo = (await next).run.objective;
+    action("choose",PAY,{stepId:choice.stepId,optionId:"skim",visitId:pickupVisit});
+    await Bun.sleep(100);
+    expect(lastState().run.stepIndex).toBe(1);
+    const choiceVisit=await approachVenue(choice);
+    next=incoming("hotel branch",({run})=>run?.missionId===PAY&&run.stepIndex===2);
+    action("choose",PAY,{stepId:choice.stepId,optionId:"skim",visitId:choiceVisit});
+    const route=(await next).run.objective;
+    const hotel=player().missions.runner.anchors.VENUE_HOTEL;
+    expect(route).toMatchObject({x:hotel.x,z:hotel.z,venue:hotel.venue});
+    await exitVenue();
+    await until(()=>player().law.stars===2,"skim pursuit");
+    action("choose",PAY,{stepId:choice.stepId,optionId:"clean",visitId:choiceVisit});
+    expect(player().missions.runner.run.choices).toMatchObject({delivery_choice:"skim"});
 
-    next = incoming("debt shortfall", ({ run }) => run?.missionId === PAY && run.settlementShortfall === 500);
-    park(car, returnTo);
-    const short = await next;
-    expect(short).toMatchObject({ money: 0, offer: null, chapter: { debtDue: 2500, trailer: null }, run: { status: "active" } });
+    let welcome=await rejoin();
+    expect(welcome.missions.run).toMatchObject({missionId:PAY,status:"active",stepIndex:2,objective:{x:route.x,z:route.z}});
+    expect(player().missions.runner.run.choices).toMatchObject({delivery_choice:"skim"});
+    expect(player().missions.runner.run.rewardBonus).toBe(500);
+    await until(()=>player().law.stars===2,"pursuit restored after reconnect");
+    expect(lastState().run.stepIndex).toBe(2);
+    server.room.police.clear(player(),"ESCAPED");
+    const dropVisit=await approachVenue(route);
+    next=incoming("route delivery",({run})=>run?.missionId===PAY&&run.stepIndex===3);
+    action("interact",PAY,{stepId:route.stepId,visitId:dropVisit});
+    const returnTo=(await next).run.objective;
+    const returnVisit=await approachVenue(returnTo);
+    next=incoming("debt shortfall",({run})=>run?.missionId===PAY&&run.settlementShortfall===500);
+    action("interact",PAY,{stepId:returnTo.stepId,visitId:returnVisit});
+    const short=await next;
+    expect(short).toMatchObject({money:0,offer:null,chapter:{debtDue:2500,trailer:null},run:{status:"active"}});
     expect(store.ledger.has(payment)).toBe(false);
-    expect((await enter(MANGROVE)).state).toMatchObject({ type: S2C.ERROR, code: "LEVEL_LOCKED" });
-    const added = await store.applyEconomyTx({ playerId, idempotencyKey: "fixture-earnings-" + playerId, deltaMoney: 600, reason: "test_earnings" });
-    player().money = added.money;
-    const paid = await incoming("paid Redban and own trailer", ({ offer }) => offer?.missionId === LEAVE);
+    expect((await enter(MANGROVE)).state).toMatchObject({type:S2C.ERROR,code:"LEVEL_LOCKED"});
+    const added=await store.applyEconomyTx({playerId,idempotencyKey:"fixture-earnings-"+playerId,deltaMoney:600,reason:"test_earnings"});
+    player().money=added.money;
+    const paidResult=incoming("paid Redban and own trailer",({offer})=>offer?.missionId===LEAVE);
+    action("interact",PAY,{stepId:returnTo.stepId,visitId:returnVisit});
+    const paid=await paidResult;
+    await exitVenue();
     expect(paid).toMatchObject({ money: 100, chapter: { debtDue: 0, trailer: { id: "vk-lot-15" } } });
     expect(store.ledger.get(payment)).toMatchObject({ deltaMoney: -500, reason: "mission_debt_settlement", meta: { gross: 2000, debt: 2500 } });
     expect((await records()).find(({ missionId }) => missionId === PAY)).toMatchObject({

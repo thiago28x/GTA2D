@@ -231,6 +231,7 @@ export function createRealEstateApp({ locale: initialLocale, profileId, el, butt
       scrollRoot = null;
     },
     backToListings,
+    showAddress: id => market?.showAddress(id) ?? false,
     refreshStatus: () => market?.onResume(),
     setLanguage(next) {
       locale = next;

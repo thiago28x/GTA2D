@@ -93,6 +93,11 @@ export function storyDeletionImpacts(map, candidates) {
 function effectsForBuilding(buildingId, pins, map) {
   if (pins.has(DEED_PIN)) return "Pay Redban needs the actual trailer to award the safehouse. A saved pin does not replace it.";
   if (pins.has(TAXI_PIN)) return "The assigned cab needs the actual Taxi Depot and its stalls. A saved pin does not replace it.";
+  if ([...pins].some(id => id.startsWith("vicekey.venue_"))) {
+    const extra = pins.has("dockside.drop") && storyPoint(map, "dockside.drop", null)
+      ? " The saved delivery pin stays in use for Dockside." : "";
+    return "Indoor mission actions require the actual venue and entrance. A saved pin does not replace them." + extra;
+  }
   if (buildingId === STORY_POINTS["wake.spawn"].buildingId || buildingId === STORY_POINTS["wake.car"].buildingId)
     return "The opening requires this building even if its pins are saved.";
   if (pins.has("travis.spray")) return "The truck needs a respray bay, not just a pin. The authored garage will be removed.";

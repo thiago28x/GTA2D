@@ -163,7 +163,7 @@ export class UserPlayer {
   }
 
   _getTargetY() {
-    if (this.interiorMode) return 0.04;
+    if (this.interiorMode) return 0.04 + Math.max(0,this.elevY || 0);
     if ((this.elevY || 0) > 0.01) {
       const lift = surfaceHeight(this.x, this.z, this.map) || 0;
       return 0.04 + lift + this.elevY;
@@ -195,7 +195,9 @@ export class UserPlayer {
     }
 
     this.npcConfig = normalizeNpcConfig(config);
-    this.npc = buildNpc(this.npcConfig);
+    // The local avatar also sits, holds cups, and plays social clips.
+    // Hinges preserve the neutral limb geometry and ordinary movement.
+    this.npc = buildNpc(this.npcConfig,{articulated:true});
     this._attachWeaponMesh();
     this.npc.setPose(this.animState, this.animPhase, { weapon: this._buildWeaponPoseOpts(false) });
     this.group.add(this.npc.group);
@@ -715,7 +717,7 @@ export class UserPlayer {
     this.heading = renderEjection(this.group, this.npc, e, this.x, this.y, this.z);
   }
 
-  exitVehicle(colliders = [], otherVehicles = []) {
+  exitVehicle(colliders = [], otherVehicles = [], { animate = true } = {}) {
     if (!this.isInVehicle) return false;
     const wasEntering = Boolean(this.entering);
     this.entering = null;
@@ -737,7 +739,7 @@ export class UserPlayer {
           preferWater,
         });
     const inWater = preferWater || isPlayerInWater(spot.x, spot.z, this.spec.boundsMargin, this.map);
-    if (!wasEntering && !inWater && !prevVehicle.damage?.exploded && Math.abs(prevSpeed) < EJECT_MIN_SPEED) {
+    if (animate && !wasEntering && !inWater && !prevVehicle.damage?.exploded && Math.abs(prevSpeed) < EJECT_MIN_SPEED) {
       prevVehicle.pulseDriverDoorExit?.();
     }
 
@@ -756,7 +758,7 @@ export class UserPlayer {
     this.rainTimer = 0;
     this.group.visible = true;
     this.npc.setPose(this.animState, 0);
-    if (!wasEntering || prevVehicle?.damage?.exploded) {
+    if (animate && (!wasEntering || prevVehicle?.damage?.exploded)) {
       this._startEject(prevVehicle, spot, inWater, prevSpeed);
     }
     this.syncTransform();

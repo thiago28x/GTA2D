@@ -58,33 +58,6 @@ function buildIcon(type) {
     group.add(box(0.8, 0.22, 0.5, 0x2e7d4f));
     group.add(box(0.84, 0.1, 0.54, 0x54d17a, 0, 0.14, 0));
     group.add(box(0.2, 0.3, 0.56, 0xf2c144));
-  } else if (type === "flamingo") {
-    // Golden flamingo collectible: body, S-neck, head, beak, one leg.
-    const gold = 0xf2b33d;
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(gold));
-    body.scale.set(1.25, 0.85, 0.8);
-    body.castShadow = true;
-    group.add(body);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.75, 8), mat(gold));
-    neck.position.set(0.48, 0.42, 0);
-    neck.rotation.z = -0.35;
-    neck.castShadow = true;
-    group.add(neck);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), mat(gold));
-    head.position.set(0.66, 0.82, 0);
-    head.castShadow = true;
-    group.add(head);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 8), mat(0x2f3542));
-    beak.position.set(0.88, 0.76, 0);
-    beak.rotation.z = -Math.PI / 2.4;
-    group.add(beak);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 6), mat(gold));
-    leg.position.set(0, -0.72, 0);
-    group.add(leg);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), mat(0xd98e2b));
-    tail.position.set(-0.55, 0.18, 0);
-    tail.rotation.z = Math.PI / 2.4;
-    group.add(tail);
   }
   return group;
 }
@@ -105,7 +78,7 @@ export class PickupWorld {
     const y = pickup.type === POLICE_SIDEARM_DROP.type ? surfaceHeight(pickup.x, pickup.z, this.map) : 0;
     holder.position.set(pickup.x, y, pickup.z);
     const color = pickup.type === POLICE_SIDEARM_DROP.type ? POLICE_SIDEARM_DROP.color :
-      pickup.type === "flamingo" ? 0xf2b33d : PICKUP_TYPES[pickup.type]?.color ?? 0xffffff;
+      PICKUP_TYPES[pickup.type]?.color ?? 0xffffff;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.62, 0.78, 32),
       new THREE.MeshBasicMaterial({
@@ -120,7 +93,7 @@ export class PickupWorld {
     ring.position.y = 0.07;
     holder.add(ring);
     const icon = buildIcon(pickup.type === POLICE_SIDEARM_DROP.type ? "weapon" : pickup.type);
-    icon.position.y = pickup.type === "flamingo" ? 1.15 : 0.85;
+    icon.position.y = 0.85;
     holder.add(icon);
     holder.visible = false;
     this.group.add(holder);
@@ -132,13 +105,6 @@ export class PickupWorld {
       lastClaimAt: 0,
       collected: false,
     });
-  }
-
-  addCollectibles(collectibles = [], collectedIds = new Set()) {
-    for (const item of collectibles) {
-      this._add({ ...item, type: "flamingo" });
-      if (collectedIds.has(item.id)) this.entries.get(item.id).collected = true;
-    }
   }
 
   syncPoliceDrops(rows) {
@@ -191,7 +157,7 @@ export class PickupWorld {
       if (!entry.holder.visible) continue;
       entry.icon.rotation.y = this.time * 2.2;
       entry.icon.position.y =
-        (entry.pickup.type === "flamingo" ? 1.15 : 0.85) + Math.sin(this.time * 3 + entry.pickup.x) * 0.09;
+        0.85 + Math.sin(this.time * 3 + entry.pickup.x) * 0.09;
       if (canClaim && d <= PICKUP_CLAIM_RADIUS && now - entry.lastClaimAt > 1200) {
         entry.lastClaimAt = now;
         onClaim(entry.pickup);

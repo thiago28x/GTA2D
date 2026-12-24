@@ -57,12 +57,14 @@ Select the exterior, then open **Selection → Building interior** to see its au
 
 ### Middle Class ground floors
 
-In Models, open **Interiors → Middle-class homes**, or use **View Ground-Floor Interior** from the exterior. For example, try [Buttonwood Bend](../models.html#buttonwood_bend) with its angled two-bay garage or [Suncoast Lanai Court](../models.html#suncoast_lanai_court) with its screened wing. Placed copies have a short-range marker at the real front entry. These are walk-through visits, not owned or purchasable properties. Cars stay outdoors. Original one-bay garages and the Coastal Bungalow’s open carport are not turned into two-bay garages; cottages without garages stay that way. No upper floors are generated.
+In Models, open **Interiors → Middle-class homes**, or use **View Ground-Floor Interior** from the exterior. For example, try [Buttonwood Bend](../models.html#buttonwood_bend) with its angled two-bay garage or [Suncoast Lanai Court](../models.html#suncoast_lanai_court) with its screened wing. Placed copies have a short-range marker at the real front entry. Property access follows the current home ownership/tour rules. Cars stay outdoors. Original one-bay garages and the Coastal Bungalow’s open carport are not turned into two-bay garages; cottages without garages stay that way. No upper floors are generated.
 
-- [Home plans](../shared/home-interior-plans.js) are keyed by the exact building preset key. The Florida suburban floor envelopes share the exterior’s part geometry, including angled garage wings. Author room divisions and placements there; player collision uses the same partitions and prop dimensions as the visual scene.
+- [Home plans](../shared/home-interior-plans.js) are keyed by the exact building preset key. The Florida suburban floor envelopes retain the exterior entry, garage size/heading and front silhouette. Nine larger homes have authored kitchens, living rooms, two bedrooms, bathroom and storage; six extend the interior-only rear wall (Biscayne, Coral, Suncoast, Palm Bend, Jacaranda, Buttonwood) to recover space consumed by attached garage overlap. Cypress, Kingfisher and Evergreen retain their original envelope; the three compact references retain their exact plans. Author room divisions and placements in the three `home-interior-upgrades-*.js` modules. Player collision uses the same partitions and prop dimensions as the visual scene. Room finish polygons are clipped to habitable floors, never garage bays.
 - [Home prop catalog](../shared/home-prop-catalog.js) defines versioned IDs, category, default dimensions, solidity, and optional local light output. Place a prop by `type`, `x`, `z` and optional `heading`, color, size or height offset. Share catalog IDs rather than copying geometry into each room. The [furniture](../game3d/home-furniture.js) and [utility](../game3d/home-utility-props.js) renderers own the visuals.
 - [Home rendering](../game3d/home-interior.js) bakes bounce from small fixture lights into local surfaces. Keep light pools isolated, provide enough contrast to read doors, and don't use a bright ambient boost to compensate for an underlit room.
-- Run `bun test server/test/home-interiors.test.js` after moving a door, partition or solid furnishing. Walk the real route in-game and inspect a 2px cutaway screenshot before publishing visual changes.
+- Wardrobe: stand in front of a wardrobe and interact to open the same character customizer as setup.html, including the live 3D preview, body, skin, hair, clothing and colors. The username stays unchanged. The owner/normal permitted visit saves the look to the account (offline saves locally); read-only tours cannot change outfits. No cash or HEAT is charged. See `shared/home-wardrobe.js` and `shared/player-look.js`.
+- Storage: the interior plan exposes actual clipped `storage` floor polygons and reusable `storageShelf` instances. These are physical rooms only; no collectible capacity, stockpiling, ownership grants, persistence or inventory transactions are added yet.
+- Run `bun test server/test/home-interiors.test.js server/test/home-wardrobe.test.js` after moving a door, partition or solid furnishing. Walk the real route in-game and inspect a 2px cutaway screenshot before publishing visual changes.
 
 ### Grocery tile colors
 
@@ -88,3 +90,27 @@ Use a signed-in session and a real shop door to test account purchases. Rejoin w
 2. Match room geometry and collision footprints. The three custom bars use `shared/bar-layouts.js` and `game3d/bar-interiors.js`. Gator Gal’s uses `shared/gator-gals-room.js` and `game3d/gator-gals-interior.js`. Other shops use `game3d/interior-world.js` and `interiorColliders`.
 3. Add a host and a resident list in `shared/interior-life.js`. Match seat heights to the furniture. Use an existing crowd preset and check the aisle near each occupied seat.
 4. Run `bun test server/test/interior-service.test.js server/test/interiors-pickups.test.js`. The reachability test walks a grid from each entrance using the actual prompt selection rules. The economy test uses a disposable local PostgreSQL instance.
+
+### Pelican Federal Bank
+
+The `house:pelicanBank` asset is available in the Commercial catalog and automatically links to the `pelicanBank` interior on placement. Both meshes share the footprint in `shared/pelican-bank.js`. Preview in `/models.html#pelicanBank` or solo `/game.html?offline=1&interior=pelicanBank`. The fictional branch includes a lobby, teller furniture, office and stylized vault décor. No authored map placement, NPC cast, transactions, or mission logic is included.
+
+### Five Vice Key mission-location interiors
+
+Open Models → Interiors → **Mission locations**. The normal solo game also supports each room with `/game.html?offline=1&interior=<type>`.
+
+| Type | Room | Walkable footprint | Existing exterior reference |
+| --- | --- | --- | --- |
+| `fishPacking` | Citrus Fish Packing Warehouse | 9.2 × 5.4 m | `viceFishPacking` |
+| `redbanHangar` | Redban Marina & Boatyard, with office | 11.3 × 14.7 m, 5.67 m high + 2.745 m mezzanine | `redban` |
+| `bobGarage` | Bob’s mechanic garage, empty service platform | 8.1 × 6.6 m | `viceNetLoft` (Redban Net Loft) |
+| `laurelLobby` | Laurel Bay Art Deco hotel lobby + linen storage | 11.4 × 7.1 m | `colony_deco_street` |
+| `sundialBait` | Sundial Bait & Ice + compact rear stock pocket | 3.5 × 4.3 m | `baitShop` (walk-up kiosk with a staff entrance) |
+
+The existing Vice Key placements now have genuine shared entrance bindings: Redban Boatyard, Bob's Redban Net Loft, Citrus Fish Packing, Laurel Bay Hotel and Sundial Bait & Ice. The new pedestrian doors are modeled in the exterior meshes. The same door IDs and transforms resolve in game, in Mission Studio and in the map editor; optional authored overrides remain supported. Existing maps were not rewritten. The Models selector and solo preview remain available independently.
+
+The shared metric furniture catalog is still `shared/home-prop-catalog.js` (version 4); commercial/industrial props are part of the same registry, not separately copied meshes. `game3d/service-furniture.js` shares the grocery stockroom pallet recipe and reuses the native Redban exterior boat on its cradle. Steel and linen shelves, cartons, plastic totes, fish trays, coolers, desks, counters, lamps, workshop fixtures and luggage carts use catalog-defined dimensions. Existing residential chairs, lamps, plants, workbenches and tackle racks are reused directly. `shared/service-room-layout.js` derives collision from catalog placements and cutaway partitions. `game3d/service-interior.js` batches the props and masonry, and bakes local lighting, floor weathering and contact shade; no per-fixture dynamic lights.
+
+All five regions were checked with the actual shared player-collision rules, and visually reviewed in the Models studio and in the solo game. A normal walk and exit worked in every preview. See `docs/vice-key-mission-location-audit.md` for the later mission interaction plan.
+
+Redban’s expanded art pocket is roughly three times the original ground area and 1.8 times the height, with a shorter 4.275 m stair flight. Structural columns, girders, tall cargo pallets, steel stairs and an elevated office deck are reusable catalog props. The staircase and mezzanine use the existing shared elevated-platform movement on client/server, including upper-level furniture clearance; the entrance is now linked to the existing Redban exterior. No combat system was introduced.

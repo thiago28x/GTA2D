@@ -1,3 +1,5 @@
+import { registerStaticCoastline } from "../shared/coastline-index.js";
+import { registerStaticColliders } from "../shared/static-collider-index.js";
 import { prepareCityBuildingLod } from "./city-building-lod.js";
 import { taxiDepotColliders } from "../shared/taxi-depot.js";
 import { impoundColliders } from "../shared/impound-yard.js";
@@ -5,6 +7,7 @@ import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
 import { beachShowerColliders } from "../shared/beach-shower.js";
 import { roadClosureCollider } from "../shared/road-closure-props.js";
 import { poolPropCollider } from "../shared/pool-props.js";
+import { beehivePropCollider } from "../shared/beehive-prop.js";
 import { fishingCampCollider } from "../shared/fishing-camp-props.js";
 import { fenderBenderColliders } from "../shared/fender-bender-billboard.js";
 import { lotRecipe } from "../buildings3d/building-options.js";
@@ -17,7 +20,7 @@ import { drapeMeshes, fitHouseFoundation } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { indexPadFloors, padMeshes, padTerrain, updatePads } from "./ground-pads.js";
 import * as THREE from "three";
-import { buildProceduralHouse } from "../buildings3d/generator.js";
+import { buildProceduralHouse, retainProceduralHouseEditorResources } from "../buildings3d/generator.js";
 import {
   createConcreteTexture,
   createDrivewayTexture,
@@ -48,8 +51,9 @@ import {
   getViceKeyLots,
   isVehicleFootprintClearOfRoads,
 } from "../shared/island-layout.js";
-import { getRoadLayout } from "../shared/road-furniture.js";
+import { getRoadLayout, registerStaticRoadLayout } from "../shared/road-furniture.js";
 import { createAssetObject } from "./editor-assets.js";
+import { addPlacedTrailerParking } from "./trailer-parking-view.js";
 import { batchMarshWaterPlants } from "./marsh-water-plants.js";
 import {
   createPalmTree,
@@ -131,8 +135,14 @@ export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading },
 
 export function populateIslandWorld(
   poleColliders = [],
-  { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null } = {}
+  { spawnLocalParkedCars = true, map = null, applyMapObjects = true, cityDetail = null, trackEditorResources = false } = {}
 ) {
+  if (applyMapObjects) {
+    // Reuse the final gameplay map's startup caches if terrain construction
+    // already registered them; standalone world construction may register here.
+    registerStaticCoastline(map?.terrain, { preserveExisting: true });
+    registerStaticRoadLayout(map, { preserveExisting: true });
+  }
   const ground = applyMapObjects && map ? resolveMapGround(map) : null;
   const derived = ground ? createGroundLayer(map, ground, { deferDriveways: true }) : applyMapObjects && standaloneTerraces(map);
   const root = new THREE.Group();
@@ -240,7 +250,7 @@ export function populateIslandWorld(
     const childStartIdx = root.children.length;
     const cleanRecipe = lotRecipe(recipe, lotOverrides.get(lotId));
 
-    const { group } = buildProceduralHouse(cleanRecipe);
+    const { group } = buildProceduralHouse(cleanRecipe,{trackEditorResources});
     group.position.set(x, 0, z);
     group.rotation.y = rotY;
     group.scale.setScalar(scale * (cleanRecipe.modelScale ?? 1));
@@ -706,7 +716,7 @@ export function populateIslandWorld(
         }
         const created = createAssetObject(
           entry.assetType, entry.seed ?? 1, entry.buildingProps, entry.propOffsets, entry.shopSignText, entry.accent,
-          { regionId: map.regionId, stableId: entry.id, shopMassing: entry.shopMassing },
+          { regionId: map.regionId, stableId: entry.id, shopMassing: entry.shopMassing, trackEditorResources },
         );
         if (!created) continue;
         const { obj, def } = created;
@@ -714,6 +724,7 @@ export function populateIslandWorld(
         obj.rotation.y = rotY;
         const recipeScale = entry.assetType?.startsWith("house:") ? (obj.userData?.modelScale ?? 1) : 1;
         obj.scale.setScalar(scale * recipeScale);
+        addPlacedTrailerParking(obj,entry);
         if (entry.pad) padSettings.set(obj, entry.pad);
         obj.userData.stableId = entry.id;
         if (def.surface === "water") {
@@ -747,7 +758,7 @@ export function populateIslandWorld(
         if (mailbox) colliders.push(mailbox);
         colliders.push(...beachShowerColliders(entry));
         colliders.push(...fenderBenderColliders(entry));
-        const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry);
+        const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry) ?? beehivePropCollider(entry);
         if (propObstacle) colliders.push(propObstacle);
         if (entry.assetType?.startsWith("house:")) {
           colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)));
@@ -789,7 +800,8 @@ export function populateIslandWorld(
         }
         const srcLot = lotEntriesById.get(src.userData?.stableId);
         const recipe = srcLot && lotRecipe(srcLot.lot.recipe, entry);
-        const obj = recipe ? buildProceduralHouse(recipe).group : src.clone(true);
+        const obj = recipe ? buildProceduralHouse(recipe,{trackEditorResources}).group : src.clone(true);
+        if(trackEditorResources&&!recipe)retainProceduralHouseEditorResources(src,obj);
         obj.visible = true;
         obj.userData.deletedByMap = false;
         obj.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
@@ -888,6 +900,9 @@ export function populateIslandWorld(
 
   if (applyMapObjects && cityDetail) prepareCityBuildingLod({ group: root, cullables }, cityDetail);
 
+  // Gameplay geometry is fixed after population; the editor still owns
+  // mutable layout arrays and does not opt into the physics cache.
+  if (applyMapObjects) registerStaticColliders(colliders);
   return {
     group: root,
     colliders,

@@ -1,17 +1,9 @@
-import { detectMissionLanguage } from "../game3d/vice-key-mission-i18n.js";
+import { currentLanguage } from "./ui-locale.js";
 import { ENTRY_COPY } from "./entry-copy.js";
 
 export const ENTRY_LOCALES = { en: "en-US", pt: "pt-BR", es: "es", it: "it-IT" };
-const ENTRY_LANGUAGE_KEY = "turboViceLang.v2";
 
-export function entryLanguage() {
-  let saved;
-  try { saved = localStorage.getItem(ENTRY_LANGUAGE_KEY); } catch {}
-  return detectMissionLanguage({
-    search: location.search, saved, browser: navigator.languages?.length ? navigator.languages : [navigator.language],
-    server: window.__GAME_CONFIG__?.lang,
-  });
-}
+export const entryLanguage = currentLanguage;
 
 export function entryUrl(path, language = entryLanguage()) {
   const url = new URL(path, location.href);

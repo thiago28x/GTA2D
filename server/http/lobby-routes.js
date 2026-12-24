@@ -1,4 +1,4 @@
-import { bearer, err, json, readJson } from "./util.js";
+import { bearer, err, json, readJson, privateHeaders } from "./util.js";
 import { DEFAULT_REGION_ID } from "../../shared/regions.js";
 
 /**
@@ -7,24 +7,31 @@ import { DEFAULT_REGION_ID } from "../../shared/regions.js";
  * - POST /lobby/join
  * - POST /lobby/leave-queue
  */
-export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess }) {
+export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess, hasLobbyConnection }) {
   return async function handle(req, url, cors) {
     const p = url.pathname;
     if (p !== "/lobby/status" && p !== "/lobby/join" && p !== "/lobby/leave-queue") {
       return null;
     }
 
+    cors=privateHeaders(cors);
     const user = await auth.authenticate(bearer(req));
     if (!user) return err(401, "unauthorized", "Not logged in.", cors);
 
     if (p === "/lobby/status") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
-      const state = roomRegistry.getLobbyState(user.level, await getArrivalAccess?.(user));
-      const ticket = roomRegistry.getPlayerTicket(user.id);
+      // Renew a fallback poll immediately after authentication, before
+      // potentially slow story access, then fetch the newest state.
+      roomRegistry.getPlayerQueueState(user.id);
+      const access=await getArrivalAccess?.(user);
+      const queue=roomRegistry.getPlayerQueueState(user.id);
+      const ticket=roomRegistry.getPlayerTicket(user.id);
+      const state=roomRegistry.getLobbyState(user.level,access);
       return json(
         {
           user,
           ...state,
+          queue,
           activeTicket: ticket
             ? {
                 ticket: ticket.ticketId,
@@ -35,7 +42,7 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
             : null,
         },
         200,
-        cors
+        {...cors,"Cache-Control":"private, no-store"}
       );
     }
 
@@ -44,8 +51,11 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
       const body = await readJson(req);
       if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
 
-      const regionId = String(body.value?.regionId || DEFAULT_REGION_ID).trim() || DEFAULT_REGION_ID;
-      const preferredRoomId = body.value?.roomId ? String(body.value.roomId).trim() : null;
+      if ((body.value.regionId!=null&&typeof body.value.regionId!=="string")||
+          (body.value.roomId!=null&&typeof body.value.roomId!=="string"))
+        return err(400,"bad_request","Invalid JSON body.",cors);
+      const regionId=body.value.regionId?.trim()||DEFAULT_REGION_ID;
+      const preferredRoomId=body.value.roomId?.trim()||null;
 
       const res = roomRegistry.requestJoin({
         playerId: user.id,
@@ -54,6 +64,7 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
         storyArrivalAccess: await getArrivalAccess?.(user),
         regionId,
         preferredRoomId,
+        queueAttached: Boolean(hasLobbyConnection?.(user.id)),
         notifyFn: (payload) => notifyLobbyPlayer?.(user.id, payload),
       });
 
@@ -68,8 +79,7 @@ export function createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getAr
 
     if (p === "/lobby/leave-queue") {
       if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
-      const removed = roomRegistry.cancelQueue(user.id);
-      return json({ ok: true, removed }, 200, cors);
+      return json(roomRegistry.cancelLobbyRequest(user.id),200,cors);
     }
 
     return null;

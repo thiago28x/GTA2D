@@ -8,11 +8,14 @@
  * (a soda can, a beer bottle, ...) shown on counters and in hands.
  */
 import { WEAPONS_BY_ID } from "./weapons.js";
+import { COLLECTING_ITEMS } from "./collecting-items.js";
 
 const item = (label, price, extra = {}) =>
   Object.freeze({ label, price, model: null, ...extra });
 
 export const ITEMS = Object.freeze({
+  // Registered for the Items Lab; no changes to real shop menus.
+  ...COLLECTING_ITEMS,
   // Drinks
   beer: item("Cold Beer", 12, { heal: 15, icon: "🍺" }),
   rum: item("Rum Runner", 20, { heal: 35, icon: "🍹" }),
@@ -36,7 +39,7 @@ export const ITEMS = Object.freeze({
   taco: item("Fish taco", 9, { heal: 28, icon: "🌮" }),
   burrito: item("Vice burrito", 14, { heal: 45, icon: "🌯" }),
   honeyJar: item("Jar of local honey", 13, { heal: 35, icon: "🍯" }),
-  honeycomb: item("Honeycomb chunk", 7, { heal: 18, icon: "🐝" }),
+  honeycomb: item("Honeycomb chunk", 7, { ...COLLECTING_ITEMS.honeycomb, price: 7, heal: 18, icon: "🐝" }),
   fruitCup: item("Tropical fruit cup", 9, { heal: 26, icon: "🍍" }),
   coconut: item("Chilled coconut", 6, { heal: 20, icon: "🥥" }),
   grilledFish: item("Grilled catch sandwich", 15, { heal: 48, icon: "🥪" }),
@@ -152,11 +155,11 @@ const STAND_LABELS = Object.freeze({
 
 /** Resolves a menu id to the transactions shape shops have always used. */
 export function resolveMenu(menuId) {
-  const entries = SHOP_MENUS[menuId] || [];
+  const entries = Object.hasOwn(SHOP_MENUS, menuId) ? SHOP_MENUS[menuId] : [];
   const out = {};
   for (const entry of entries) {
     const id = typeof entry === "string" ? entry : entry.id;
-    const def = ITEMS[id];
+    const def = Object.hasOwn(ITEMS, id) ? ITEMS[id] : null;
     if (!def) continue;
     out[id] = Object.freeze(
       typeof entry === "string" ? def : { ...def, price: entry.price },
@@ -167,7 +170,7 @@ export function resolveMenu(menuId) {
 
 /** Outdoor vending info for a building anchor, or null if not a little shop. */
 export function shopForAnchor(anchor) {
-  const menuId = STAND_MENUS[anchor?.presetKey];
+  const menuId = Object.hasOwn(STAND_MENUS, anchor?.presetKey) ? STAND_MENUS[anchor.presetKey] : null;
   if (!menuId) return null;
   return { menuId, label: anchor.signText || STAND_LABELS[menuId] || "Shop" };
 }

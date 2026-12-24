@@ -193,7 +193,7 @@ export function dividedRoadLayout(spec) {
   return { medianWidth, stripe, innerEdge, offset, turnSetback: offset, clearLength: offset + 3.5 };
 }
 
-function joinDistance(sourceWidth, targetWidth) {
+export function joinDistance(sourceWidth, targetWidth) {
   return Math.max((sourceWidth + targetWidth) * 0.35, targetWidth / 2);
 }
 

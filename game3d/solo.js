@@ -3,6 +3,8 @@ import { DEALERSHIP_CATALOG, AFTERHOURS_LIVE_UPGRADES } from "../shared/vehicle-
 import { RESPRAY_PRICE } from "../shared/respray-checkout.js";
 import { CARS } from "../auto-shop/catalog.js";
 import { listProperties } from "../shared/property-catalog.js";
+import { normalizePlayerMesh } from "../data/player-meshes.js";
+import { WARDROBE_DEFAULT_LOOK } from "../shared/home-wardrobe.js";
 import { soloEconomy } from "./solo-economy.js";
 import { GameRoom } from "../shared/room.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
@@ -13,8 +15,14 @@ import { NET_STATE } from "./net.js";
 // Loop back the same input stream and snapshots without a socket or account.
 export async function connectSolo(net, map, regionId, staticLayout = null) {
   const { colliders, buildingAnchors, initialParkedVehicles } = staticLayout || buildIslandStaticLayout({ map });
-  const flags = new Map();
   const storageKey = "turboVice.soloCompanions.v1";
+  // The offline appearance is local to this browser; never modify the account
+  // used by the signed-in game. Keep it across solo reloads.
+  const lookKey = "turboVice.soloLook.v1";
+  let look = WARDROBE_DEFAULT_LOOK;
+  try {look = normalizePlayerMesh(localStorage.getItem(lookKey)) || look;} catch {}
+  const onPlayerMesh = value => {try {localStorage.setItem(lookKey,value);} catch {}};
+
   let contacts = {};
   try { contacts = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch {}
   const companionStore = {
@@ -34,14 +42,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
     maxPlayers: 1,
     npcs: new NpcService(companionStore, regionId, map),
     store: {
-      ...soloEconomy(),
-      getPlayerFlags: async (_playerId, prefix = "") =>
-        [...flags.keys()].filter((k) => k.startsWith(prefix)),
-      setPlayerFlag: async (_playerId, flagKey) => {
-        if (flags.has(flagKey)) return { ok: true, alreadySet: true };
-        flags.set(flagKey, true);
-        return { ok: true, alreadySet: false };
-      },
+      ...soloEconomy(500,{playerMesh:look,onPlayerMesh}),
       savePlayerCheckpoint: async () => {},
       savePlayerCheckpointsBatch: async () => {},
     },
@@ -118,11 +119,11 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
         case C2S.NPC_ACTION:
           return room.handleNpcAction(id, msg);
         case C2S.INTERIOR_ENTER:
-          return room.handleInteriorEnter(id, msg.doorId);
+          return room.handleInteriorEnter(id, msg.doorId, { viaGarage: Boolean(msg.viaGarage), bayIndex: msg.bayIndex ?? null });
         case C2S.INTERIOR_MOVE:
           return room.handleInteriorMove(id, msg);
         case C2S.INTERIOR_EXIT:
-          return room.handleInteriorExit(id, msg.visitId);
+          return room.handleInteriorExit(id, msg.visitId, { vehicleId: msg.vehicleId ?? null });
         case C2S.INTERIOR_TRANSACT:
           return room.handleInteriorTransact(id, msg);
         case C2S.FOAM_REPAIR:

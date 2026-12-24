@@ -1,0 +1,103 @@
+import { expect, mock, test } from "bun:test";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
+import { BEEHIVE_PROP, beehivePropCollider } from "../../shared/beehive-prop.js";
+import { mapAssetCategory } from "../../shared/map-asset-catalog.js";
+import { createWorldCollectibles, BEACH_PROTECTION_RADIUS } from "../../shared/beach-collectibles.js";
+import { HONEY_REFILL_MS, honeyFindSources } from "../../shared/honey-finds.js";
+import { groundFindHabitats } from "../../shared/ground-find-habitats.js";
+import { worldFindMotion } from "../../shared/world-find-motion.js";
+import { handlePickupClaim } from "../../shared/room-pickups.js";
+import { PLAYER_MODE } from "../../shared/protocol.js";
+import { createStore } from "../db/store.js";
+
+mock.module("three",()=>THREE);
+const { createBackyardBeehive } = await import("../../buildings3d/beehive-prop.js");
+const { createBeachCollectiblesView } = await import("../../game3d/beach-collectibles-view.js");
+
+const placed = { id:"yard-bees", source:"added", category:"prop", assetType:BEEHIVE_PROP.type,
+  pos:[30,0,10], rotY:Math.PI/2, scale:1.4 };
+const tree = { id:"fixture-leaf", source:"added", category:"foliage", assetType:"poinciana",
+  pos:[-28,0,-12], scale:1.3 };
+const map = { terrain:{polygon:[[-60,-40],[60,-40],[60,40],[-60,40]]}, roads:{paths:[]},
+  objects:[tree,placed,{...placed,id:"deleted",deleted:true},{...placed,id:"water",pos:[65,0,0]}] };
+
+test("sources attach under leafy canopies or on authored beehive boxes; no loose honeycomb",()=>{
+  const collider = beehivePropCollider(placed);
+  expect(collider.ownerId).toBe(placed.id);
+  expect(mapAssetCategory(BEEHIVE_PROP.type)).toBe("prop");
+  const sources = honeyFindSources(map,[collider]);
+  expect(sources).toHaveLength(2);
+  expect(sources[0].sourceKind).toBe("treeHive");
+  expect(Math.hypot(sources[0].x+28,sources[0].z+12)).toBeCloseTo(.59*1.3);
+  expect(sources[0].y).toBeCloseTo(1.02*1.3);
+  expect(sources[1].sourceKind).toBe("apiary");
+  expect(sources[1].x).toBeCloseTo(30+(.33+.1)*1.4);
+  const model = createBackyardBeehive();
+  const bounds = new THREE.Box3().setFromObject(model);
+  expect(bounds.min.y).toBeCloseTo(0);
+  expect(bounds.max.y).toBeCloseTo(BEEHIVE_PROP.h);
+  expect(createWorldCollectibles([],groundFindHabitats(map,[])).snapshot().some(d=>d.itemId==="honeycomb")).toBe(false);
+});
+
+test("honey harvest uses the real bag claim, preserves the hive and refills only offscreen",async()=>{
+  const beachFinds = createWorldCollectibles([],{honey:honeyFindSources(map)});
+  const hive = beachFinds.snapshot().find(d=>d.sourceKind==="treeHive");
+  const store = createStore(), players = new Map();
+  await store.init();
+  for(const id of ["a","b"]) {
+    await store.loadOrCreatePlayer({id,username:id,spawn:{x:hive.x,z:hive.z,heading:0}});
+    players.set(id,{id,x:hive.x,z:hive.z,mode:PLAYER_MODE.ON_FOOT,sendFn(){}});
+  }
+  const room={store,players,beachFinds,combat:{time:300}};
+  const claims=await Promise.all(["a","b"].map(id=>handlePickupClaim(room,id,hive.id)));
+  expect(claims.filter(r=>r.ok)).toHaveLength(1);
+  const winner=claims[0].ok?"a":"b";
+  expect(await store.getInventory(winner)).toEqual([{itemId:"honeycomb",quantity:1}]);
+  expect(beachFinds.snapshot().find(d=>d.id===hive.id).available).toBe(false);
+  expect(beachFinds.advance(300+HONEY_REFILL_MS,players.values())).toBe(false);
+  expect(beachFinds.advance(3300+HONEY_REFILL_MS,[{x:hive.x+BEACH_PROTECTION_RADIUS+1,z:hive.z}])).toBe(true);
+  const fresh=beachFinds.snapshot().find(d=>d.sourceKind==="treeHive");
+  expect(fresh.available).toBe(true);
+  expect(fresh.id).not.toBe(hive.id);
+  expect([fresh.x,fresh.y,fresh.z]).toEqual([hive.x,hive.y,hive.z]);
+});
+
+test("common pickups glint nearby, animals never glint, and spent hives remain visible",()=>{
+  const scene = new THREE.Scene();
+  const view = createBeachCollectiblesView(scene,()=>0);
+  const player = {x:0,z:0};
+  view.sync([{id:"plug",itemId:"sparkPlug",x:0,z:0,heading:0},
+    {id:"crab",itemId:"crab-blue",x:0,z:0,heading:0,phase:0},
+    {id:"hive",itemId:"honeycomb",x:1,z:0,y:1,heading:0,scale:1,sourceKind:"treeHive",available:true}],100);
+  view.update(player,true);
+  const [,crab,hive] = scene.children[0].children;
+  const findGlint = root => root.children.find(c=>c.isGroup && c.children.some(m=>m.material?.isMeshBasicMaterial));
+  expect(findGlint(scene.children[0].children[0]).visible).toBe(true);
+  expect(findGlint(crab)).toBeUndefined();
+  view.update({x:7,z:0},true);
+  expect(findGlint(scene.children[0].children[0]).visible).toBe(false);
+  view.remove("plug");view.remove("crab");view.remove("hive");
+  view.update(player,true);
+  expect(scene.children[0].children).toEqual([hive]);
+  expect(hive.visible).toBe(true);
+  expect(findGlint(hive).visible).toBe(false);
+  expect(view.nearestPickup(player)).toBeNull();
+  view.dispose();
+});
+
+test("crabs and lizards travel much faster on the same lanes, while frogs still hop",()=>{
+  const base={x:0,z:0,heading:0,speed:.85,idle:1.4,phase:0,path:[{x:0,z:0,d:0},{x:1.8,z:0,d:1.8}]};
+  const crab = worldFindMotion({...base,itemId:"crab-red"},400);
+  const lizard = worldFindMotion({...base,itemId:"lizard-green"},400);
+  const frog = worldFindMotion({...base,itemId:"frog-green"},400);
+  expect(crab.x).toBeGreaterThan(.85);
+  expect(lizard.x).toBeGreaterThan(.85);
+  expect(frog.x).toBeCloseTo(.6*.4/.46);
+  expect(frog.hop).toBeGreaterThan(0);
+  for (const itemId of ["crab-red","lizard-green","frog-green"]) {
+    for (let now=0;now<5000;now+=16) {
+      const pose=worldFindMotion({...base,itemId},now);
+      if (pose.x<0 || pose.x>1.8 || pose.z!==0) throw new Error("Movement left the validated lane");
+    }
+  }
+});

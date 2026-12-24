@@ -1,5 +1,7 @@
 import { INTERIOR_TYPES, interiorRoom, interiorColliders } from "./interiors.js";
-import { withHairLook } from "./player-look.js";
+import { withHairLook, withOutfitLook } from "./player-look.js";
+import { isValidMesh, normalizePlayerMesh } from "../data/player-meshes.js";
+import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardrobe.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
@@ -29,12 +31,14 @@ function isBarVenue(type) {
   return type === "bar" || Object.hasOwn(BAR_LAYOUTS, type);
 }
 
-export function createVisit(type, doorId) {
+export function createVisit(type, doorId, { viaGarage = false } = {}) {
   const enteredAt = Date.now();
   const cast = interiorCast(type);
+  const room = interiorRoom(type);
+  const spawn = viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
   return {
     type, doorId, enteredAt, visitId:crypto.randomUUID(), cast,
-    position:{...interiorRoom(type).spawn, vx:0, vz:0, animPhase:0},
+    position:{...spawn, vx:0, vz:0, animPhase:0},
     obstacles:[...interiorColliders(type), ...residentColliders(cast)], conversations:new Map(),
     credit:.2, lastMove:enteredAt, busy:false,
   };
@@ -60,6 +64,7 @@ export function moveInside(visit, {visitId, steps}, now = Date.now()) {
   for (const [dt,azimuth,keys] of steps) {
     const input = {up:keys&1, down:keys&2, left:keys&4, right:keys&8, sprint:keys&16};
     const opts = {interior:true, colliders:visit.obstacles, azimuth};
+    if(keys&15)visit.lastWalkInput=now;
     for (let left=dt; left>1e-9; left-=tick) stepPlayerOnFoot(visit.position,input,Math.min(left,tick),opts);
   }
   return true;
@@ -85,6 +90,38 @@ export async function interactInside(store, player, message) {
   if (message.visitId !== visit.visitId) return fail("STALE_VISIT");
   if (visit.propertyAccess === "tour" && message.action !== "talk") return fail("PROPERTY_TOUR_READ_ONLY");
   const {actorId, action, txId} = message;
+  if (action === WARDROBE_ACTION) {
+    if (!wardrobeAt(visit.type, visit.position)) return fail("TOO_FAR");
+    const now = Date.now();
+    if (visit.busy || now - (player.lastTransactAt || 0) < 400) return fail("RATE_LIMITED");
+    if (typeof txId !== "string" || !txId || txId.length > 64) return fail("INVALID_TRANSACTION");
+    const previous = normalizePlayerMesh(player.playerMesh) || WARDROBE_DEFAULT_LOOK;
+    // Setup's full look (including body, skin and hair) uses the same
+    // playable preset allowlist as /me/setup. Keep legacy outfit requests
+    // compatible without accepting arbitrary identity/preset changes.
+    const nextLook = Object.hasOwn(message,"playerMesh")
+      ? (typeof message.playerMesh==="string" && message.playerMesh.length<=200 && isValidMesh(message.playerMesh) ? normalizePlayerMesh(message.playerMesh) : null)
+      : (message.outfit ? withOutfitLook(previous,message.outfit) : null);
+    if (!nextLook || typeof store.setPlayerMesh !== "function") return fail("INVALID_TRANSACTION");
+    visit.busy = true;
+    player.lastTransactAt = now;
+    try {
+      // A free outfit uses the existing profile store, not the cash ledger.
+      // Retrying a settled receipt must not revert a later wardrobe choice.
+      visit.outfitReceipts ??= new Set();
+      if (visit.outfitReceipts.has(txId)) return {ok:true,playerMesh:previous,idempotentReplay:true,line:"Outfit changed"};
+      await store.setPlayerMesh(player.id,nextLook);
+      player.playerMesh = nextLook;
+      visit.outfitReceipts.add(txId);
+      if (visit.outfitReceipts.size > 64) visit.outfitReceipts.delete(visit.outfitReceipts.values().next().value);
+      return {ok:true,playerMesh:nextLook,line:"Outfit changed"};
+    } catch (error) {
+      console.warn("Wardrobe save failed", error);
+      return fail("TX_FAILED");
+    } finally {
+      visit.busy = false;
+    }
+  }
   if (action === MAKE_IT_RAIN_ACTION) {
     if (!isBarVenue(visit.type)) return fail("UNKNOWN_TRANSACTION");
     const now = Date.now();
@@ -102,7 +139,9 @@ export async function interactInside(store, player, message) {
         idempotencyKey: "interior:" + player.id + ":" + txId,
         reason: "interior_" + visit.type + "_make_it_rain",
         deltaMoney: -tier.cost,
-        meta: { doorId: visit.doorId, combo: nextCombo, multiplier: tier.multiplier, tier: tier.label },
+        includeReceipt: true,
+        meta: { doorId: visit.doorId, combo: nextCombo, multiplier: tier.multiplier, tier: tier.label,
+          tierColor: tier.color, comboWindowMs: MAKE_IT_RAIN_COMBO_WINDOW_MS, visitId: visit.visitId, at: now },
       });
       if (!receipt.ok) {
         return {
@@ -114,9 +153,32 @@ export async function interactInside(store, player, message) {
         };
       }
       player.money = receipt.money;
-      if (!receipt.idempotentReplay) {
-        visit.rainCombo = { count: nextCombo, lastAt: now };
+      if (receipt.idempotentReplay) {
+        const original = receipt.details?.meta;
+        const cost = -receipt.details?.deltaMoney;
+        if (!original || !Number.isSafeInteger(original.combo) || original.combo < 1 ||
+            !Number.isSafeInteger(cost) || cost <= 0) {
+          // Unknown old metadata: never invent a different price or combo.
+          return { ok: true, idempotentReplay: true };
+        }
+        const originalTier = makeItRainTier(original.combo);
+        // Recover the authoritative combo if the commit succeeded but the
+        // original call failed before updating this same visit. Never
+        // overwrite a newer combo or restart the old window.
+        if (original.visitId === visit.visitId && Number.isFinite(original.at) &&
+            (!visit.rainCombo || original.at > visit.rainCombo.lastAt)) {
+          visit.rainCombo = { count: original.combo, lastAt: original.at };
+        }
+        return {
+          ok: true, cost, combo: original.combo,
+          multiplier: original.multiplier ?? originalTier.multiplier,
+          tierLabel: original.tier ?? originalTier.label,
+          tierColor: original.tierColor ?? originalTier.color,
+          comboWindowMs: original.comboWindowMs ?? MAKE_IT_RAIN_COMBO_WINDOW_MS,
+          idempotentReplay: true,
+        };
       }
+      visit.rainCombo = { count: nextCombo, lastAt: now };
       return {
         ok: true,
         cost: tier.cost,
@@ -125,7 +187,7 @@ export async function interactInside(store, player, message) {
         tierLabel: tier.label,
         tierColor: tier.color,
         comboWindowMs: MAKE_IT_RAIN_COMBO_WINDOW_MS,
-        idempotentReplay: Boolean(receipt.idempotentReplay),
+        idempotentReplay: false,
       };
     } catch (error) {
       console.warn("Make it rain checkout failed", error);

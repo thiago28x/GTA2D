@@ -12,14 +12,19 @@ import {
 } from "../shared/vehicle-catalog.js";
 import { buildRoadLaneGraph, samplePathAt } from "../shared/traffic-ai.js";
 import { trafficPopulation, trafficSettings } from "../shared/traffic-settings.js";
-import { vehicleSpawnZoneAt, vehicleZoneWeight } from "../shared/vehicle-zones.js";
+import { vehicleSpawnZoneAt } from "../shared/vehicle-zones.js";
 import { ZONE_TYPES } from "../shared/island-zones.js";
 import {
   TRAFFIC_OVERRIDES, canEnableInTraffic,
 } from "../shared/vehicle-traffic-overrides.js";
 import {
-  computeTrafficShares, solveTrafficWeight,
+  computeTrafficShares, createTrafficWeightSolver,
 } from "../shared/traffic-population.js";
+
+import { trafficDraftSpawnWeight, setTrafficDraftWeight } from "./studio-traffic-draft.js";
+import { createTrafficAuthoringSession } from "./studio-traffic-session.js";
+import { createStudioSaveQueue } from "./studio-save-queue.js";
+import { createStudioPointerDrag } from "./studio-pointer-drag.js";
 
 const MAP_URL = "./data/island-maps/vice-key-1.json";
 const SAVE_URL = "/__save-traffic-population";
@@ -40,8 +45,13 @@ const formatPrice = (price) => price === null || price === undefined
   ? "premium" : "$" + price.toLocaleString("en-US");
 const catalogById = new Map(CAR_CATALOG.map((car) => [car.id, car]));
 
-async function loadMapBuckets() {
-  const map = await (await fetch(MAP_URL)).json();
+async function loadMapBuckets(previous) {
+  const response=await fetch(MAP_URL,{cache:"no-store",signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error("Map request failed: HTTP "+response.status);
+  const source=await response.text();
+  if(previous?.source===source)return previous;
+  const map=JSON.parse(source);
+  if(map?.regionId!=="vice-key-1"||!Array.isArray(map.roads?.paths))throw Error("Invalid Vice Key map source.");
   const graph = buildRoadLaneGraph(map, []);
   const settings = trafficSettings(map.traffic, map.roads?.paths);
   const { population } = trafficPopulation(graph.lanes, map.traffic, map.roads?.paths);
@@ -73,7 +83,7 @@ async function loadMapBuckets() {
       pct: weight * 100,
     }))
     .sort((a, b) => b.pct - a.pct);
-  return { buckets, zones, population };
+  return { source,buckets,zones,population };
 }
 
 export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {}) {
@@ -106,6 +116,8 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
         <button type="button" class="tpm-mode" data-mode="prices">Prices</button>
       </span>
       <button type="button" class="tpm-reset">Reset all</button>
+      <button type="button" class="tpm-reload">Reload saved</button>
+      <button type="button" class="tpm-retry" hidden>Retry save</button>
       <span class="tpm-status" role="status"></span>
     </div>
     <div class="tpm-chart" role="list"></div>
@@ -120,46 +132,84 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
   const sortEl = dialog.querySelector(".tpm-sort");
   const zerosEl = dialog.querySelector(".tpm-zeros");
   const statusEl = dialog.querySelector(".tpm-status");
-  let mapData = null;
-  let loading = null;
-  // Working copy of overrides; saved on drag end / reset.
-  let overrides = structuredClone(TRAFFIC_OVERRIDES);
-  let mode = "population";
-  const prices = Object.fromEntries(
-    VEHICLE_IDS.map((id) => [id, VEHICLE_SPECS[id].price ?? null]));
+  const reloadEl=dialog.querySelector(".tpm-reload"),retryEl=dialog.querySelector(".tpm-retry"),resetEl=dialog.querySelector(".tpm-reset");
+  let mapData=null,mapLoading=null,mapFresh=false,mapError=null,openSequence=0;
+  let mode="population";
+  const prices=Object.fromEntries(VEHICLE_IDS.map(id=>[id,VEHICLE_SPECS[id].price??null]));
+  const priceFailed=new Set();
+  let priceStatus="";
+  async function authoringRequest(url,payload=null){
+    const response=await fetch(url,{method:payload?"PUT":"GET",cache:"no-store",
+      ...(payload?{headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}:{}),
+      signal:AbortSignal.timeout(15000)});
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok||body.ok!==true)throw Object.assign(Error(body.message||body.error||"HTTP "+response.status),{code:body.error});
+    return body;
+  }
+  const trafficSession=createTrafficAuthoringSession(TRAFFIC_OVERRIDES,{
+    read:()=>authoringRequest(SAVE_URL),
+    write:payload=>authoringRequest(SAVE_URL,payload)
+  });
+  const priceWrites=createStudioSaveQueue(async payload=>{
+    const body=await authoringRequest(PRICE_SAVE_URL,payload);
+    if(body.id!==payload.id||body.values?.price!==payload.price)throw Error("Appraisal receipt did not match the requested price.");
+    return body;
+  });
+  const drag=createStudioPointerDrag();
+  const populationEditable=()=>mapFresh&&Boolean(mapData?.buckets.length)&&trafficSession.writable;
   let scaleMax = 10;
   const rowEls = new Map();
 
   const isEnableable = (id) => canEnableInTraffic(VEHICLE_SPECS[id]);
   const isEditable = (id) => {
     const spec = VEHICLE_SPECS[id];
-    return isEnableable(id) || Boolean(overrides[id])
+    return isEnableable(id) || Boolean(trafficSession.draft[id])
       || (spec.pools?.includes("traffic") && !isPremiumVehicle(id));
   };
   // Spawn weight of a vehicle in a zone. trialWeight overrides its rarity
   // weight (used by the drag solver); null means current effective weight.
-  function spawnWeight(id, trialWeight, zoneId) {
-    const spec = VEHICLE_SPECS[id];
-    const override = overrides[id];
-    const eligible = override?.traffic || isEnableable(id) && trialWeight !== null
-      || (spec.pools?.includes("traffic") && !isPremiumVehicle(id));
-    if (!eligible) return 0;
-    const rarity = trialWeight !== null && trialWeight !== undefined
-      ? trialWeight
-      : override ? Number(override.weight) || 0 : Number(spec.rarityWeight) || 0;
-    if (!(rarity > 0)) return 0;
-    // vehicleZoneWeight consults saved overrides for pool eligibility; an
-    // enableable car being dragged in is not saved yet, so mirror its
-    // category zone rule directly in that case.
-    const zoneMultiplier = override?.traffic || spec.pools?.includes("traffic")
-      ? vehicleZoneWeight(spec, zoneId)
-      : vehicleZoneWeight({ ...spec, pools: ["traffic"] }, zoneId);
-    return rarity * zoneMultiplier;
+  function spawnWeight(id,trialWeight,zoneId){
+    return trafficDraftSpawnWeight(VEHICLE_SPECS[id],trafficSession.draft[id],trialWeight,zoneId);
   }
   const currentShares = () => computeTrafficShares(
     VEHICLE_IDS, mapData.buckets, (id, zoneId) => spawnWeight(id, null, zoneId));
 
-  function updateBars() {
+  let metaMap=null,modelCountEl=null;
+  function updateMeta(shares){
+    if(!mapData)return;
+    if(metaMap!==mapData){
+      metaMap=mapData;
+      metaEl.innerHTML=`<span><strong>${mapData.population}</strong> traffic cars on map 1</span>
+        <span class="tpm-model-count"></span><span class="tpm-zones">${mapData.zones.map(zone=>
+        `<span class="tpm-zone"><i style="background:${zone.color}"></i>${zone.label} ${zone.pct.toFixed(1)}%</span>`).join("")}</span>`;
+      modelCountEl=metaEl.querySelector(".tpm-model-count");
+    }
+    const count=[...shares.values()].filter(v=>v>0).length;
+    const text=`${count} of ${VEHICLE_IDS.length} vehicles appear`;
+    if(modelCountEl&&modelCountEl.textContent!==text)modelCountEl.textContent=text;
+  }
+  function renderStatus(){
+    reloadEl.hidden=mode==="prices";metaEl.hidden=mode==="prices";
+    reloadEl.disabled=trafficSession.loading||trafficSession.pending>0||!!mapLoading;
+    resetEl.disabled=!populationEditable();
+    retryEl.hidden=mode==="prices"?priceFailed.size===0:!trafficSession.dirty||!populationEditable();
+    retryEl.disabled=mode==="prices"?priceWrites.pending>0:trafficSession.pending>0;
+    let message="";
+    if(mode==="prices"){
+      message=priceWrites.pending?"Saving…":priceFailed.size?`${priceFailed.size} appraisal edit(s) not saved. ${priceStatus} Retry or edit again.`:priceStatus;
+    }else if(mapLoading||trafficSession.loading)message="Loading current map and saved overrides…";
+    else if(trafficSession.conflict)message="Saved overrides changed elsewhere. Unsaved draft retained; reload saved to continue.";
+    else if(!mapFresh)message="Population chart is read-only: "+(mapError?.message??"current map unavailable.");
+    else if(!mapData?.buckets.length)message="No traffic lanes available to calculate population shares.";
+    else if(!trafficSession.writable)message="Population chart is read-only: "+(trafficSession.error?.message??"current overrides unavailable.");
+    else if(trafficSession.pending)message="Saving…";
+    else if(trafficSession.error)message=`Not saved (${trafficSession.error.message}). Retry save.`;
+    else if(trafficSession.dirty)message="Unsaved traffic edits.";
+    else message="Saved ✓ applies to new traffic spawns";
+    statusEl.textContent=message;
+    statusEl.classList.toggle("tpm-status-error",mode==="prices"?priceFailed.size>0:trafficSession.conflict||!!mapError||!!trafficSession.error);
+  }
+  function updateBars(knownShares=null) {
     if (mode === "prices") {
       for (const [id, els] of rowEls) {
         const pct = priceFraction(prices[id]) * 100;
@@ -174,7 +224,9 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
       }
       return null;
     }
-    const shares = currentShares();
+    if(!mapData)return null;
+    const shares=knownShares??currentShares();
+    updateMeta(shares);
     for (const [id, els] of rowEls) {
       const per100 = (shares.get(id) || 0) * 100;
       const pct = Math.min(100, (per100 / scaleMax) * 100);
@@ -186,10 +238,11 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
     return shares;
   }
 
-  function render() {
+  function render(){
+    drag.cancel();
     rowEls.clear();
-    if (!mapData) { chartEl.textContent = "Computing from map 1 roads and zones…"; return; }
-    const shares = currentShares();
+    if(!mapData&&mode==="population"){chartEl.textContent=mapError?`Could not compute population: ${mapError.message}`:"Computing from map 1 roads and zones…";renderStatus();return;}
+    const shares=mode==="prices"?new Map():currentShares();
     const term = searchEl.value.trim().toLowerCase();
     const rows = VEHICLE_IDS
       .map((id) => ({
@@ -210,7 +263,7 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
           : mode === "prices" ? (prices[b.id] ?? -1) - (prices[a.id] ?? -1)
           : b.per100 - a.per100 || a.name.localeCompare(b.name));
     chartEl.replaceChildren(...rows.map((row, index) => {
-      const editable = mode === "prices" ? prices[row.id] !== null : isEditable(row.id);
+      const editable=mode==="prices"?prices[row.id]!==null:populationEditable()&&isEditable(row.id);
       const el = document.createElement("div");
       el.className = "tpm-row" + (editable ? "" : " tpm-locked");
       el.title = mode === "prices"
@@ -239,81 +292,84 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
       return el;
     }));
     if (!rows.length) chartEl.textContent = "No cars match.";
-    updateBars();
+    updateBars(shares);renderStatus();
   }
 
-  function attachDrag(track, id) {
-    track.addEventListener("pointerdown", (event) => {
+  function attachDrag(track,id){
+    track.addEventListener("pointerdown",event=>{
+      if(event.button!==0||drag.active||mode==="population"&&!populationEditable())return;
       event.preventDefault();
-      track.setPointerCapture(event.pointerId);
-      const apply = (clientX) => {
-        const rect = track.getBoundingClientRect();
-        const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-        if (mode === "prices") {
-          prices[id] = fractionPrice(fraction);
-          updateBars();
-          return;
-        }
-        const targetPer100 = fraction * scaleMax;
-        const weight = solveTrafficWeight(
-          VEHICLE_IDS, id, targetPer100 / 100, mapData.buckets,
-          (otherId, trialWeight, zoneId) => spawnWeight(otherId, trialWeight, zoneId));
-        if (weight <= 0) {
-          if (isEnableable(id)) delete overrides[id];
-          else overrides[id] = { weight: 0 };
-        } else {
-          overrides[id] = isEnableable(id) ? { weight, traffic: true } : { weight };
+      const dragMode=mode,pointerId=event.pointerId;
+      const before=dragMode==="prices"?prices[id]:structuredClone(trafficSession.draft[id]);
+      const solve=dragMode==="population"?createTrafficWeightSolver(
+        VEHICLE_IDS,id,mapData.buckets,(otherId,trialWeight,zoneId)=>spawnWeight(otherId,trialWeight,zoneId)):null;
+      const apply=clientX=>{
+        const rect=track.getBoundingClientRect();if(rect.width<=0)return;
+        const fraction=Math.max(0,Math.min(1,(clientX-rect.left)/rect.width));
+        if(dragMode==="prices")prices[id]=fractionPrice(fraction);
+        else {
+          if(!populationEditable())return;
+          setTrafficDraftWeight(trafficSession.draft,VEHICLE_SPECS[id],solve(fraction*scaleMax/100));
         }
         updateBars();
       };
-      apply(event.clientX);
-      const move = (e) => apply(e.clientX);
-      const up = () => {
-        track.removeEventListener("pointermove", move);
-        track.removeEventListener("pointerup", up);
-        track.removeEventListener("pointercancel", up);
-        if (mode === "prices") savePrice(id);
-        else save();
-      };
-      track.addEventListener("pointermove", move);
-      track.addEventListener("pointerup", up);
-      track.addEventListener("pointercancel", up);
+      if(!drag.start({pointerId,clientX:event.clientX,apply,
+        release:()=>{if(track.hasPointerCapture?.(pointerId))track.releasePointerCapture(pointerId);},
+        rollback:()=>{
+          if(dragMode==="prices")prices[id]=before;
+          else if(before===undefined)delete trafficSession.draft[id];
+          else trafficSession.draft[id]=before;
+          updateBars();renderStatus();
+        },
+        commit:()=>{
+          if(dragMode==="prices"){
+            if(prices[id]!==before||priceFailed.has(id))void savePrice(id);
+          }else if(JSON.stringify(trafficSession.draft[id])!==JSON.stringify(before)||trafficSession.dirty)void save();
+          if(!drag.active)render();
+        }
+      }))return;
+      try{track.setPointerCapture(pointerId);}catch{drag.cancelPointer(pointerId);}
     });
+    track.addEventListener("pointermove",e=>drag.move(e.pointerId,e.clientX));
+    track.addEventListener("pointerup",e=>drag.end(e.pointerId,e.clientX));
+    track.addEventListener("pointercancel",e=>drag.cancelPointer(e.pointerId));
+    track.addEventListener("lostpointercapture",e=>drag.cancelPointer(e.pointerId));
   }
 
-  async function save() {
-    statusEl.textContent = "Saving…";
-    try {
-      const res = await fetch(SAVE_URL, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overrides }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      statusEl.textContent = "Saved ✓ applies to new traffic spawns";
-    } catch (error) {
-      statusEl.textContent = `Not saved (${error.message}) — needs the local dev server`;
-    }
+  async function save(){
+    const pending=trafficSession.save();renderStatus();
+    const result=await pending;
+    if(result.superseded)return;
+    if(trafficSession.conflict){drag.cancel();if(dialog.open)render();}
+    renderStatus();
   }
 
-  async function savePrice(id) {
-    statusEl.textContent = "Saving…";
-    try {
-      const res = await fetch(PRICE_SAVE_URL, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, price: prices[id] }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      statusEl.textContent = `Saved ✓ ${catalogById.get(id)?.label.replace(/^\d+\.\s*/, "") ?? id} appraisal ${formatPrice(prices[id])}`;
-    } catch (error) {
-      statusEl.textContent = `Not saved (${error.message}) — needs the local dev server`;
-    }
+  async function savePrice(id){
+    const price=prices[id],pending=priceWrites.enqueue(id,{id,price});renderStatus();
+    const result=await pending;if(result.superseded)return;
+    if(result.ok){
+      priceFailed.delete(id);
+      priceStatus=`Saved ✓ ${catalogById.get(id)?.label.replace(/^\d+\.\s*/,"")??id} appraisal ${formatPrice(price)}`;
+    }else {priceFailed.add(id);priceStatus=`Not saved (${result.error.message})`;}
+    renderStatus();
+  }
+
+  function refreshMap(){
+    if(mapLoading)return mapLoading;
+    mapFresh=false;mapError=null;
+    mapLoading=Promise.resolve().then(async()=>{
+      try{
+        mapData=await loadMapBuckets(mapData);mapFresh=true;
+      }catch(error){mapError=error;}
+      finally{mapLoading=null;}
+    });
+    return mapLoading;
   }
 
   function setMode(next) {
+    if(next===mode)return;
+    drag.cancel();
+    if(next==="prices")openSequence++;
     mode = next;
     dialog.dataset.mode = mode;
     dialog.querySelectorAll(".tpm-mode").forEach((btn) =>
@@ -336,8 +392,8 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
       : "Edits apply to ambient traffic on every map (zones still filter where "
         + "each car can spawn); parked cars are untouched. Traffic respawns keep their "
         + "model, so spawn share = population share. Spawn-gap spacing is ignored — it favors no model.";
-    statusEl.textContent = "";
     render();
+    if(mode==="population"&&dialog.open)void refreshSources();
   }
   dialog.querySelectorAll(".tpm-mode").forEach((btn) =>
     btn.addEventListener("click", () => setMode(btn.dataset.mode)));
@@ -351,30 +407,21 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
     setTimeout(() => els.row.classList.remove("tpm-selected"), 1600);
   }
 
-  async function open() {
-    if (!dialog.open) dialog.showModal();
+  async function refreshSources({discard=false,center=false}={}){
+    drag.cancel();const seq=++openSequence;
+    const source=trafficSession.refresh({discard}),map=refreshMap();
     render();
-    scrollToSelected();
-    if (!mapData) {
-      loading ??= loadMapBuckets();
-      try {
-        mapData = await loading;
-        const shares = currentShares();
-        scaleMax = Math.max(10, Math.max(...shares.values()) * 100 * 1.4);
-        const inTraffic = [...shares.values()].filter((v) => v > 0).length;
-        metaEl.innerHTML = `
-          <span><strong>${mapData.population}</strong> traffic cars on map 1</span>
-          <span><strong>${inTraffic}</strong> of ${VEHICLE_IDS.length} vehicles appear</span>
-          <span class="tpm-zones">${mapData.zones.map((zone) =>
-            `<span class="tpm-zone"><i style="background:${zone.color}"></i>${zone.label} ${zone.pct.toFixed(1)}%</span>`).join("")}</span>`;
-      } catch (error) {
-        chartEl.textContent = `Could not compute population: ${error.message}`;
-        loading = null;
-        return;
-      }
-      render();
-      scrollToSelected();
+    await Promise.allSettled([source,map]);
+    if(dialog.open&&seq===openSequence){
+      if(mapData&&mapFresh){const shares=currentShares();scaleMax=Math.max(10,Math.max(0,...shares.values())*100*1.4);}
+      render();if(center)scrollToSelected();
     }
+  }
+
+  async function open(){
+    if(!dialog.open)dialog.showModal();
+    if(mode==="prices"){render();scrollToSelected();return;}
+    await refreshSources({center:true});
   }
 
   dialog.querySelector(".tpm-close").addEventListener("click", () => dialog.close());
@@ -383,10 +430,20 @@ export function installTrafficPopulationModal({ onPick, getSelectedCarId } = {})
     if (event.clientX < rect.left || event.clientX > rect.right
         || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
-  dialog.querySelector(".tpm-reset").addEventListener("click", async () => {
-    overrides = {};
-    render();
-    await save();
+  dialog.addEventListener("close",()=>{openSequence++;drag.cancel();});
+  resetEl.addEventListener("click",()=>{
+    if(!populationEditable())return;
+    drag.cancel();
+    if(!confirm("Reset all ambient traffic population overrides to catalog defaults?"))return;
+    trafficSession.resetDraft();render();void save();
+  });
+  reloadEl.addEventListener("click",()=>{
+    if(trafficSession.dirty&&!confirm("Discard unsaved traffic edits and reload the saved overrides?"))return;
+    void refreshSources({discard:true});
+  });
+  retryEl.addEventListener("click",()=>{
+    if(mode==="prices"){for(const id of priceFailed)void savePrice(id);}
+    else if(populationEditable())void save();
   });
   searchEl.addEventListener("input", render);
   sortEl.addEventListener("change", render);

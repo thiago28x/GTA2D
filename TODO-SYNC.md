@@ -10,8 +10,9 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds. Unmapped estates stay off the shop.
 - [ ] **P1 seasonal dresses:** three meshes exist (not shown until purchasable); wardrobe entitlement, dress pricing and application to eligible partners still pending. No relationship progress for purchases. No seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
-- [ ] **P1 load:** QA branch cold-start median −53% desktop / −57% emulated mobile; compare actual live and real phone after review; `docs/game-load-performance.md`. No production changes.
+- [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
 - [ ] **P1 performance:** profile Map 1 slow frames on Lenovo/phone at fixed visuals; distinguish GPU, simulation/network and cold mesh builds. No big visually safe gain proven yet; `docs/city-rendering-visual-first-plan.md`.
+- [ ] **P1 Vice Key missions:** live cards now use real linked venue actions, beach rescue and curbside NPC handoffs; Phone Missions supports server-acknowledged resume/restart/retry; preserve mission version/receipts, parking and player control restoration. Manual full drive-through on target devices remains pending. See `docs/vice-key-mission-location-audit.md`.
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
 
 ## Verified / regression traps
@@ -23,6 +24,20 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Fast regression: `bun test server/test/{companion-flow,waifu-backend,housing-flow,night-workers}.test.js`; browser scripts `scripts/check-{waifu-smoke,seasonal-car-purchase,seasonal-car-gameplay,showroom-navigation}.mjs`. Use disposable DB/mocked payments; two legacy building-art assertions previously failed independently.
 - Keep pixel scale 1–3 independent of graphics presets; no visual degradation for speed. Map 2 only if explicitly requested.
 
+- Test debt: full suite 1,338 pass / 3 fail (traffic overlaps only); dynamic layout policy in AGENTS.md; `docs/test-debt.md`.
+
+- Pelican Federal Bank: linked exterior/interior assets in Commercial and Interiors catalogs; no map placement, cast or mission logic. See `docs/interiors.md`.
+
+- Middle-class interiors: nine renovated layouts, shared wardrobe/outfit saving and storage-room geometry; future collectible storage remains pending. Small home plans and exterior garage bays unchanged. See `docs/interiors.md`.
+
 ## In progress / claims
 
-- None as of snapshot. Claim here before overlapping work; clear when committed.
+- Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
+
+- Local test tools on normal dev port 5173: `/missions.html` has a read-only map snapshot and disposable story runtime; `/items.html` simulates rotations and storage in memory. Neither has a production endpoint. See `docs/mission-studio.md` and `docs/items-lab.md`.
+
+- Population editor: shared exact placements + two paint layers, replaces road/beach spawn sites only, bounded decorative wildlife. See `docs/population-editor.md`. No authored map additions or production rollout.
+
+- Beach water music (OpenCode): `assets/music/beach/*` streamed in `game3d/music-controller.js` when navigating on water in a water-capable vehicle; two tracks rotate with crossfade in/out. `50b1d3b`; 8 focused tests pass. Committed on local `dev` only (not pushed; concurrent edits/behind origin).
+
+- Home safehouse music (OpenCode): `assets/music/safehouse/Safehouse-Lounge.m4a` fades in whenever the player enters any home interior view. Fixed a keydown-unlock path that restarted the beach track while driving on water (missing `onWater` argument). `1be0b9db`; 9 focused tests pass. Not pushed; other agents' edits uncommitted.

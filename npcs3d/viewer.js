@@ -13,12 +13,13 @@ import { buildNpc } from "./builders.js";
 import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
 import {
   NPC_PALETTES,
-  NPC_PRESETS,
+  NPC_STUDIO_PRESETS,
   generateRandomNpcConfig,
   normalizeNpcConfig,
   serializeNpcOneLine,
 } from "./presets.js";
 import { PixelNpcRenderer } from "./renderer.js";
+import { createNpcStudioScheduler, npcStudioConfigChangeNeedsRebuild } from "./studio-scheduler.js";
 import { createCachedSolidMaterial, createCoastalGroundTexture } from "./textures.js";
 
 const canvas = document.getElementById("viewport");
@@ -29,6 +30,9 @@ const renderer = new PixelNpcRenderer(canvas, {
   sunAngle: 130,
   background: "#6aad3b",
 });
+
+let studioLoop = null;
+renderer.onInvalidate = () => studioLoop?.invalidate();
 
 const els = {
   hudTitle: document.getElementById("hudTitle"),
@@ -169,7 +173,7 @@ let emoteTime = 0;
 let isPlaying = true;
 let debugPlaceholder = false;
 let currentPresetIndex = 1; // Start on the iconic Hawaiian Heavy Tourist!
-let currentConfig = normalizeNpcConfig(NPC_PRESETS[currentPresetIndex]);
+let currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
 let activeNpcEntries = [];
 let npcGroup = new THREE.Group();
 npcGroup.name = "ActiveNPCs";
@@ -231,10 +235,10 @@ function rebuildSceneNpcs(refocus = false) {
     const cols = 12;
     const spacingX = 1.55;
     const spacingZ = 1.65;
-    NPC_PRESETS.forEach((preset, idx) => {
+    NPC_STUDIO_PRESETS.forEach((preset, idx) => {
       const row = Math.floor(idx / cols);
       const col = idx % cols;
-      const itemsInRow = Math.min(cols, NPC_PRESETS.length - row * cols);
+      const itemsInRow = Math.min(cols, NPC_STUDIO_PRESETS.length - row * cols);
       const x = (col - (itemsInRow - 1) * 0.5) * spacingX;
       const z = -2.4 + row * spacingZ;
       const npc = buildNpc(preset, options);
@@ -253,7 +257,7 @@ function rebuildSceneNpcs(refocus = false) {
     referenceCar.group.visible = els.chkShowCar.checked;
     referenceCar.group.position.set(4.5, -0.14, 3.7);
 
-    els.hudTitle.textContent = `${NPC_PRESETS.length} Cidadãos Modulares (Crowd Showcase)`;
+    els.hudTitle.textContent = `${NPC_STUDIO_PRESETS.length} Cidadãos Modulares (Crowd Showcase)`;
     els.hudSub.textContent =
       "Todos gerados de 4 bases + 1 linha de configuração cada" +
       (debugPlaceholder ? " • [SLOTS PLACEHOLDER]" : "");
@@ -287,6 +291,13 @@ const TOP_LABELS = {
   jacket: "Jaqueta Aberta",
   striped: "Listrada",
   police: "Farda Policial",
+  turnoutCoat: "Jaqueta de Bombeiro",
+  clubCorset: "Corpete de Balada",
+  laceDress: "Vestido de Renda",
+  halter: "Frente Única",
+  leopardDress: "Vestido Oncinha",
+  raveSuit: "Body Neon",
+  leatherVest: "Colete de Couro",
   dress: "Vestido",
   shirtless: "Sem Camisa",
 };
@@ -295,7 +306,10 @@ const BOTTOM_LABELS = {
   shorts: "Shorts / Bermuda",
   pants: "Calça Comprida",
   skirt: "Saia",
+  turnoutPants: "Calça de Bombeiro",
   swim: "Sunga / Praia",
+  flareJeans: "Jeans Flare",
+  sarong: "Canga",
 };
 
 const HAIR_LABELS = {
@@ -317,6 +331,7 @@ const HAT_LABELS = {
   sunHat: "Chapéu de Sol",
   beanie: "Gorro / Beanie",
   policeCap: "Quepe Policial",
+  fireHelmet: "Capacete de Bombeiro",
   visor: "Viseira",
 };
 
@@ -346,7 +361,7 @@ fillSelect(els.selHat, NPC_HATS, HAT_LABELS);
 fillSelect(els.selGlasses, NPC_GLASSES, GLASSES_LABELS);
 
 // Preset selector (all townspeople)
-NPC_PRESETS.forEach((p, idx) => {
+NPC_STUDIO_PRESETS.forEach((p, idx) => {
   const opt = document.createElement("option");
   opt.value = String(idx);
   opt.textContent = p.name;
@@ -363,7 +378,7 @@ NPC_PALETTES.skin.forEach((hex) => {
   btn.addEventListener("click", () => {
     currentConfig = normalizeNpcConfig({ ...currentConfig, skin: hex });
     syncControlsFromConfig();
-    rebuildSceneNpcs(false);
+    scheduleConfigChange();
   });
   els.skinSwatches.appendChild(btn);
 });
@@ -398,51 +413,53 @@ function syncControlsFromConfig() {
 // Event bindings
 document.querySelectorAll("[data-mode]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    if (viewMode === btn.dataset.mode) return;
     viewMode = btn.dataset.mode;
     document.querySelectorAll("[data-mode]").forEach((b) => {
       b.classList.toggle("active", b === btn);
     });
-    rebuildSceneNpcs(true);
+    studioLoop.queueRebuild(true);
   });
 });
 
 els.chkPlaceholder.addEventListener("change", () => {
   debugPlaceholder = els.chkPlaceholder.checked;
   els.slotLegend.style.display = debugPlaceholder ? "grid" : "none";
-  rebuildSceneNpcs(false);
+  studioLoop.queueRebuild(false);
 });
 
 els.chkShowCar.addEventListener("change", () => {
   referenceCar.group.visible = els.chkShowCar.checked;
+  studioLoop.invalidate();
 });
 
 els.presetSelect.addEventListener("change", () => {
   currentPresetIndex = Number(els.presetSelect.value);
-  currentConfig = normalizeNpcConfig(NPC_PRESETS[currentPresetIndex]);
+  currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
   syncControlsFromConfig();
-  rebuildSceneNpcs(false);
+  scheduleConfigChange();
 });
 
 els.btnNextPreset.addEventListener("click", () => {
-  currentPresetIndex = (currentPresetIndex + 1) % NPC_PRESETS.length;
+  currentPresetIndex = (currentPresetIndex + 1) % NPC_STUDIO_PRESETS.length;
   els.presetSelect.value = String(currentPresetIndex);
-  currentConfig = normalizeNpcConfig(NPC_PRESETS[currentPresetIndex]);
+  currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
   syncControlsFromConfig();
-  rebuildSceneNpcs(false);
+  scheduleConfigChange();
 });
 
 els.btnRandom.addEventListener("click", () => {
   const seed = Math.floor(Math.random() * 1e9);
   currentConfig = generateRandomNpcConfig(seed);
   syncControlsFromConfig();
-  rebuildSceneNpcs(false);
+  scheduleConfigChange();
 });
 
 document.querySelectorAll("[data-body]").forEach((btn) => {
   btn.addEventListener("click", () => {
     currentConfig = normalizeNpcConfig({ ...currentConfig, body: btn.dataset.body });
     syncControlsFromConfig();
-    rebuildSceneNpcs(false);
+    scheduleConfigChange();
   });
 });
 
@@ -469,13 +486,19 @@ for (const [el, key] of fieldBindings) {
       name: "Custom Citizen",
       [key]: el.value,
     });
-    rebuildSceneNpcs(false);
+    scheduleConfigChange();
   });
+}
+
+function scheduleConfigChange() {
+  els.jsonOutput.textContent = serializeNpcOneLine(currentConfig);
+  if (npcStudioConfigChangeNeedsRebuild(viewMode)) studioLoop.queueRebuild(false);
 }
 
 function setPlaying(playing) {
   isPlaying = playing;
   els.btnPlayPause.textContent = playing ? "Pausar" : "Tocar";
+  studioLoop?.invalidate();
 }
 
 function selectEmote(clip) {
@@ -488,6 +511,7 @@ function selectEmote(clip) {
   });
   if (clip) setPlaying(true);
   updatePoseAll(simTime);
+  studioLoop.invalidate();
 }
 
 document.querySelectorAll("[data-anim]").forEach((btn) => {
@@ -558,7 +582,7 @@ window.addEventListener("resize", () => {
 
 // Animation loop
 let simTime = 0;
-let lastTs = performance.now();
+
 
 function updatePoseAll(t) {
   for (const entry of activeNpcEntries) {
@@ -567,29 +591,33 @@ function updatePoseAll(t) {
   }
 }
 
-function tick(now) {
-  const dt = Math.min(0.05, (now - lastTs) / 1000);
-  lastTs = now;
-  if (isPlaying) {
-    simTime += dt;
-    if (activeEmote) {
-      emoteTime += dt;
-      if (emoteTime >= activeEmote.duration) {
-        if (els.chkLoopEmote.checked) emoteTime %= activeEmote.duration;
-        else {
-          emoteTime = activeEmote.duration;
-          setPlaying(false);
-        }
+function advanceAnimation(dt) {
+  simTime += dt;
+  if (activeEmote) {
+    emoteTime += dt;
+    if (emoteTime >= activeEmote.duration) {
+      if (els.chkLoopEmote.checked) emoteTime %= activeEmote.duration;
+      else {
+        emoteTime = activeEmote.duration;
+        setPlaying(false);
       }
     }
-    updatePoseAll(simTime);
   }
-  renderer.render();
-  requestAnimationFrame(tick);
+  updatePoseAll(simTime);
 }
+
+// The roster and current body counts are sourced from actual authored data.
+document.querySelector('[data-mode="archetypes"]').textContent = `${NPC_BODY_ORDER.length} Corpos`;
+document.querySelector('[data-mode="crowd"]').textContent = `${NPC_STUDIO_PRESETS.length} NPCs`;
+studioLoop = createNpcStudioScheduler({
+  requestFrame: (fn) => requestAnimationFrame(fn), cancelFrame: (id) => cancelAnimationFrame(id),
+  render: () => renderer.render(), rebuild: rebuildSceneNpcs,
+  advance: advanceAnimation, playing: () => isPlaying,
+});
+document.addEventListener("visibilitychange", () => studioLoop.setVisible(!document.hidden));
+studioLoop.setVisible(!document.hidden);
 
 // Initial boot
 els.presetSelect.value = String(currentPresetIndex);
 syncControlsFromConfig();
-rebuildSceneNpcs(true);
-requestAnimationFrame(tick);
+studioLoop.queueRebuild(true);

@@ -126,7 +126,7 @@ export function turnaroundMeshes(shape, station, start, spec, walk, walkTop, mat
   const edge = shape.edge.map(([a,b,c,d]) =>
     [x+u*a-v*b, z+v*a+u*b, u*c-v*d, v*c+u*d, h]);
   footprints?.addPolygon(edge);
-  const top = spec.yOffset;
+  const top = spec.yOffset - 0.05;
   const vertices = [x-v*shape.center, top+h, z+u*shape.center];
   const indices = [];
   let length = 0;
@@ -141,15 +141,21 @@ export function turnaroundMeshes(shape, station, start, spec, walk, walkTop, mat
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices,3));
   const uv = [];
-  for (let i = 0; i < vertices.length; i += 3) uv.push(vertices[i]/4, vertices[i+2]/4);
+  const colors = [];
+  for (let i = 0; i < vertices.length; i += 3) {
+    uv.push(vertices[i]/4, vertices[i+2]/4);
+    const shade = i === 0 ? 1 : 0.84;
+    colors.push(shade, shade, shade);
+  }
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv,2));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors,3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const surface = new THREE.Mesh(geo, materials.asphalt);
   surface.receiveShadow = true;
   const meshes = [surface];
   if (walk && materials.walk) {
-    meshes.push(roadStrip(edge, walk/2, walk, walkTop, 0.06, materials.walk, 0, length));
+    meshes.push(roadStrip(edge, walk/2, walk, walkTop, Math.max(0.06, walkTop - top + 0.06), materials.walk, 0, length));
   }
   if (spec.shoulder) {
     meshes.push(roadStrip(edge, -0.36, 0.16, top+0.003, 0.02, materials.paint, 0, length));
@@ -182,20 +188,32 @@ function gradedStripStations(stations) {
   return result;
 }
 
-export function roadStrip(row, offset, width, top, thickness, material, distance, length, graded = false, refineGrade = false) {
+export function roadStrip(row, offset, width, top, thickness, material, distance, length, graded = false, refineGrade = false, worldUv = false, gutterAo = false) {
   if (refineGrade) row = gradedStripStations(row);
   const steps = row.length - 1;
-  // Graded roads sample along and across the lane.
-  const geo = new THREE.BoxGeometry(1, 1, 1, graded ? Math.max(1, Math.ceil(width / 1.2)) : 1, 1, steps);
+  // Graded roads sample along and across the lane; gutter AO needs interior vertices so only the curb edges darken.
+  const widthSegs = Math.max(gutterAo ? 4 : 1, graded ? Math.ceil(width / 1.2) : 1);
+  const geo = new THREE.BoxGeometry(1, 1, 1, widthSegs, 1, steps);
   const { position, uv } = geo.attributes;
+  const colors = gutterAo ? new Float32Array(position.count * 3) : null;
   for (let i = 0; i < position.count; i++) {
     const t = position.getZ(i) + 0.5;
+    const lx = position.getX(i);
     const [x,z,rx,rz,lift] = row[Math.round(t * steps)];
-    const side = offset + position.getX(i)*width;
+    const side = offset + lx*width;
     const y = top + lift + (position.getY(i)-0.5)*thickness;
-    position.setXYZ(i, x + rx*side, y, z + rz*side);
-    uv.setXY(i, (side + width/2)/4, (distance + t*length)/4);
+    const wx = x + rx*side, wz = z + rz*side;
+    position.setXYZ(i, wx, y, wz);
+    if (worldUv) uv.setXY(i, wx/4, wz/4);
+    else uv.setXY(i, (side + width/2)/4, (distance + t*length)/4);
+    if (colors) {
+      const curb = Math.max(0, (Math.abs(lx) * 2 - 0.5) / 0.5);
+      const shade = 1 - 0.16 * curb * curb;
+      const c = i * 3;
+      colors[c] = colors[c + 1] = colors[c + 2] = shade;
+    }
   }
+  if (colors) geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;

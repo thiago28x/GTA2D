@@ -1,0 +1,34 @@
+import {test,expect} from "bun:test";
+import {editorBeachPoint} from "../../game3d/editor-beach-classifier.js";
+test("live beach classifier preserves paint precedence, exact segment boundaries, flat polygon and in-place edits",()=>{
+ const sand={points:[0,0,20,0],radius:4,surface:"sand"};
+ const terrain={beachStrokes:[sand]};
+ expect(editorBeachPoint(0,4,terrain)).toBe(true);
+ expect(editorBeachPoint(0,4.00001,terrain)).toBe(false);
+ expect(editorBeachPoint(24,0,terrain)).toBe(true);
+ expect(editorBeachPoint(24.00001,0,terrain)).toBe(false);
+ const erase={shape:"polygon",points:[1,-3,17,-3,17,3,1,3],erase:true};
+ terrain.beachStrokes.push(erase);
+ expect(editorBeachPoint(10,0,terrain)).toBe(false);
+ expect(editorBeachPoint(20,0,terrain)).toBe(true);
+ erase.points[0]=30;erase.points[2]=40;erase.points[4]=40;erase.points[6]=30;
+ expect(editorBeachPoint(10,0,terrain)).toBe(true);
+ terrain.beachStrokes.push({points:[[10,0]],radius:2,surface:"turf-lush",blend:0});
+ expect(editorBeachPoint(10,0,terrain)).toBe(true);
+ terrain.beachStrokes.at(-1).blend=.5;expect(editorBeachPoint(10,0,terrain)).toBe(false);
+ terrain.beachStrokes=terrain.beachStrokes.slice(0,1);
+ sand.points[0]=-20;sand.points[1]=20;sand.points[2]=0;sand.points[3]=20;
+ expect(editorBeachPoint(10,0,terrain)).toBe(false);
+ expect(editorBeachPoint(-10,20,terrain)).toBe(true);
+});
+test("shoreline widths remain live and no-coordinate masks do not replace prior paint",()=>{
+ const terrain={polygon:[[0,0],[20,0],[20,20],[0,20]],beachWidths:[2,2,2,2],beachStrokes:[{points:[],radius:100}]};
+ expect(editorBeachPoint(10,1,terrain)).toBe(true);
+ expect(editorBeachPoint(10,5,terrain)).toBe(false);
+ terrain.beachWidths[0]=terrain.beachWidths[1]=6;
+ expect(editorBeachPoint(10,5,terrain)).toBe(true);
+ terrain.beachStrokes.push({points:[10,5],radius:1,surface:"asphalt"});
+ expect(editorBeachPoint(10,5,terrain)).toBe(false);
+ terrain.beachStrokes.pop();
+ expect(editorBeachPoint(10,5,terrain)).toBe(true);
+});

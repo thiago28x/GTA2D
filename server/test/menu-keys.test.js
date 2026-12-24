@@ -50,3 +50,40 @@ describe("game menu keyboard routing", () => {
   });
 });
 
+
+test("Q never falls through a focused menu to cycle a lower menu or spend money in gameplay", () => {
+  const seen = [];
+  let top = true;
+  const layers = [
+    { open: () => top },
+    { open: () => true, cycle: () => { seen.push("cycle"); return true; } },
+  ];
+  const options = { cycle: true, playSound: cue => seen.push(cue) };
+  const blocked = event("q");
+  expect(routeMenuKey(blocked, layers, null, options)).toBe(true);
+  expect(blocked).toMatchObject({ defaultPrevented: true, stopped: true });
+  expect(seen).toHaveLength(0);
+  top = false;
+  expect(routeMenuKey(event("q", { repeat: true }), layers, null, options)).toBe(true);
+  expect(routeMenuKey(event("q", { target: { closest: () => true } }), layers, null, options)).toBe(false);
+  expect(routeMenuKey(event("q"), [], null, options)).toBe(false);
+  expect(routeMenuKey(event("q"), layers, null, options)).toBe(true);
+  expect(seen).toEqual(["cycle", "confirm"]);
+});
+
+test("menu sound ownership and passive fallback follow actions rather than numeric precedence", () => {
+  const seen = [];
+  const options = { playSound: cue => seen.push(cue) };
+  const layer = {
+    open: () => true,
+    close: () => seen.push("close"),
+    confirm: () => seen.push("my-own-confirm"),
+    sound: { confirm: false },
+  };
+  const layers = [{ open: () => false }, layer];
+  routeMenuKey(event("e"), layers, null, options);
+  routeMenuKey(event("Escape"), layers, null, options);
+  routeMenuKey(event("Escape"), [], () => false, options); // pause already sounded
+  routeMenuKey(event("Escape"), [], () => true, options); // passive overlay closed
+  expect(seen).toEqual(["my-own-confirm", "close", "menuClose", "menuClose"]);
+});

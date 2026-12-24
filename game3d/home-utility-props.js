@@ -64,7 +64,8 @@ function fridge(b, {w,d,h,color,palette}) {
   q(.026,.025,.019,w*.266,h*.448,d*.521,"#7da8a6");
 }
 
-function vanity(b,{w,d,h,color,palette}) {
+function vanity(b,{w,d,h:height,color,palette}) {
+  const h=height*.66;
   const {box:q,cyl:c}=b, body=color ?? palette.wood;
   q(w*.94,h*.89,d*.91,0,h*.454,-d*.02,body);
   q(w,h*.083,d,0,h*.947,0,enamel);
@@ -78,6 +79,9 @@ function vanity(b,{w,d,h,color,palette}) {
   c(w*.159,w*.16,.021,0,h*1.006,.024,steel);
   q(.024,h*.117,.028,0,h*1.042,-d*.30,steel);
   q(.026,.028,d*.21,0,h*1.101,-d*.213,silver);
+  q(w*.85,height*.29,.034,0,height*.853,-d*.465,body);
+  q(w*.74,height*.235,.024,0,height*.853,-d*.436,"#8da3a7");
+  q(w*.67,.026,.013,0,height*.931,-d*.415,"#c0ceca");
 }
 
 function toilet(b,{w,d,h}) {

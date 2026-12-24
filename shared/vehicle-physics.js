@@ -1,3 +1,4 @@
+import { staticColliderCandidates, staticColliderCursor } from "./static-collider-index.js";
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
 import { isPlaneVehicle, stepPlane } from "./seaplane-physics.js";
@@ -24,6 +25,20 @@ export const DEFAULT_SPAWN_POINTS = [-6, -16, 4, -26, 14, -36, 24, -46].map((x) 
 const MIN_HARD_COLLIDER_EXTENT = 0.36;
 const LAUNCH_BIKE_ACCEL_TAPER = 0.55;
 const VEHICLE_ACCEL_TAPER = 0.92;
+/** Global acceleration scale shared by world physics and the cars3d studio (0.8 = 20% slower). */
+export let VEHICLE_ACCEL_SCALE = 0.8;
+export const VEHICLE_ACCEL_SCALE_LIMITS = Object.freeze({ min: 0.4, max: 1.2 });
+
+/** Runtime adjustment for tuning (e.g. the cars.html slider); clamps to sane bounds. */
+export function setVehicleAccelScale(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return VEHICLE_ACCEL_SCALE;
+  VEHICLE_ACCEL_SCALE = Math.max(
+    VEHICLE_ACCEL_SCALE_LIMITS.min,
+    Math.min(VEHICLE_ACCEL_SCALE_LIMITS.max, n)
+  );
+  return VEHICLE_ACCEL_SCALE;
+}
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -156,8 +171,9 @@ export function isVehicleInWater(x, z, map = null) {
  */
 export function canMoveTo(x, z, colliders = [], radius = 1.44, boundsMargin = 1.5, map = null, { allowWater = false, crushSmallProps = false } = {}) {
   if (!allowWater && !isOnLandOrBridge(x, z, boundsMargin, map)) return false;
-  for (let i = 0; i < colliders.length; i++) {
-    const c = colliders[i];
+  const candidates = staticColliderCandidates(colliders, x, z, radius);
+  for (let i = 0; i < (candidates?.length ?? colliders.length); i++) {
+    const c = colliders[candidates ? candidates[i] : i];
     if (!c) continue;
     const extent = crushSmallProps ? 0.55 : MIN_HARD_COLLIDER_EXTENT;
     if ((c.halfW ?? 0) < extent && (c.halfD ?? 0) < extent) {
@@ -452,7 +468,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   const effectiveMaxSpeed = (spec.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * speedMult;
   const effectiveReverse = (spec.reverseMax ?? DEFAULT_VEHICLE_SPEC.reverseMax) * Math.max(0.4, speedMult);
-  const accel = (spec.accel ?? DEFAULT_VEHICLE_SPEC.accel) * (0.65 + 0.35 * speedMult);
+  const accel = (spec.accel ?? DEFAULT_VEHICLE_SPEC.accel) * VEHICLE_ACCEL_SCALE * (0.65 + 0.35 * speedMult);
   const brakeDecel = spec.brakeDecel ?? DEFAULT_VEHICLE_SPEC.brakeDecel;
   const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
   const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
@@ -588,7 +604,9 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   // 1. Multi-pass smooth push-out against static solids (buildings, walls)
   for (let pass = 0; pass < 3; pass++) {
     let anyHit = false;
-    for (let i = 0; i < colliders.length; i++) {
+    const cursor = staticColliderCursor(colliders, radius);
+    for (let i = cursor ? cursor(nextX, nextZ, 0) : 0; i < colliders.length;
+      i = cursor ? cursor(nextX, nextZ, i + 1) : i + 1) {
       const c = colliders[i];
       if (!c) continue;
       // Tank tracks roll straight over small props (poles, fence posts).

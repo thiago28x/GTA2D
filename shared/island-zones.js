@@ -68,7 +68,7 @@ export function isProtectedZone(id){return !!id&&Object.hasOwn(PROTECTED_BY_ID,i
 
 // Brush changes districts only. Erasing a district never removes the
 // separate protection mask; only protection tools can change that mask.
-export function paintZoneCells(zones,x,z,radius,zoneId){
+export function paintZoneCells(zones,x,z,radius,zoneId,onChanged){
   if(!zones||![x,z,radius].every(Number.isFinite)||radius<0)return 0;
   const id=Object.hasOwn(LEGACY,zoneId)?LEGACY[zoneId]:zoneId;
   if(id!==null&&(!Object.hasOwn(ZONE_BY_ID,id)||isProtectedZone(id)))return 0;
@@ -81,8 +81,8 @@ export function paintZoneCells(zones,x,z,radius,zoneId){
     const key=zoneCellKey(cx,cz);
     if(zones.protected?.[key]||Math.hypot((cx+.5)*cell-x,(cz+.5)*cell-z)>radius)continue;
     if(id!==null){
-      if(zones.cells[key]!==id){zones.cells[key]=id;changed++;}
-    }else if(Object.hasOwn(zones.cells,key)){delete zones.cells[key];changed++;}
+      if(zones.cells[key]!==id){zones.cells[key]=id;changed++;onChanged?.(key);}
+    }else if(Object.hasOwn(zones.cells,key)){delete zones.cells[key];changed++;onChanged?.(key);}
   }
   return changed;
 }

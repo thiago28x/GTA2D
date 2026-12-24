@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { PLACEHOLDER_COLORS } from "./archetypes.js";
+import { fashionFabricColor, fashionTorsoColor } from "./fashion-patterns.js";
+import { hasContouredBodice, bodiceChestFraction } from "./fashion-fit.js";
 
 /**
  * Pixel-art slot-repainted texture generator for modular 3D NPCs.
@@ -7,7 +9,30 @@ import { PLACEHOLDER_COLORS } from "./archetypes.js";
  * texels stay razor-sharp under PixelNpcRenderer and PixelGameRenderer.
  */
 
+export const TURNOUT_TAPE_CORE = "#dce1d8";
+
 const _materialCache = new Map();
+// Cached NPC paints are authored immutable source pixels, unlike materials
+// assigned by a viewer, named/custom actor or a runtime effect. Remember the
+// exact source identity/version so even a later replacement misses sharing.
+const _immutableNpcPaints = new WeakMap();
+function storeNpcPaint(key,value) {
+  _materialCache.set(key,value);
+  for (const mat of Array.isArray(value)?value:[value]) {
+    const map=mat.map,image=map?.image;
+    _immutableNpcPaints.set(mat,{map,image,version:map?.version,width:image?.width,height:image?.height,
+      r:mat.color.r,g:mat.color.g,b:mat.color.b});
+  }
+}
+export function isImmutableNpcPaintMaterial(mat) {
+  const source=_immutableNpcPaints.get(mat);
+  if(!source)return false;
+  const map=mat.map,image=map?.image;
+  return source.map===map && source.image===image && source.version===map?.version &&
+    source.width===image?.width && source.height===image?.height &&
+    Object.is(source.r,mat.color.r) && Object.is(source.g,mat.color.g) && Object.is(source.b,mat.color.b);
+}
+
 
 function hexToRgb(hex) {
   const clean = String(hex || "#ffffff").replace("#", "");
@@ -50,7 +75,7 @@ export function createCachedSolidMaterial(hex) {
   const key = `solid:${hex}`;
   if (_materialCache.has(key)) return _materialCache.get(key);
   const mat = new THREE.MeshLambertMaterial({ color: hex });
-  _materialCache.set(key, mat);
+  storeNpcPaint(key, mat);
   return mat;
 }
 
@@ -121,6 +146,11 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
 
   const style = config.topStyle;
   const isShirtless = style === "shirtless";
+  const isTurnoutCoat = style === "turnoutCoat";
+  const contoured = !debugPlaceholder && hasContouredBodice(config);
+  const fraction = bodiceChestFraction(config);
+  const bodiceStart = Math.floor(fraction);
+  const bodiceEnd = Math.ceil(11*fraction)-1;
 
   const skinBase = debugPlaceholder ? PLACEHOLDER_COLORS.skin : config.skin;
   const baseHex = debugPlaceholder
@@ -162,9 +192,39 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
     for (let x = 0; x < w; x++) {
       let code = row[x];
 
+      const covered = contoured && isFront && y>=bodiceStart && y<=bodiceEnd;
       // Custom pattern overrides per top style (when not in debug mode)
       if (!debugPlaceholder) {
-        if (style === "striped" && y >= 2 && y <= 9 && y % 2 === 1) {
+        const fashionColor = fashionTorsoColor(style,x,y,w,h,isFront,skinBase,baseHex,patternHex,config.undershirtColor,shadeHex);
+        if (fashionColor !== null) {
+          ctx.fillStyle = covered && fashionColor === skinBase ? baseHex : fashionColor;
+          ctx.fillRect(x,y,1,1);
+          continue;
+        }
+        if (isTurnoutCoat) {
+          // Lime-silver reflective tape wraps the chest and waist.
+          const center = isFront && x === Math.floor(w / 2);
+          const pocket = isFront && y >= 5 && y <= 7 && (x === 2 || x === 3 || x === w - 4 || x === w - 3);
+          ctx.fillStyle = y === 3 || y === 9 ? TURNOUT_TAPE_CORE
+            : y === 4 || y === 10 ? config.patternColor
+            : center ? config.undershirtColor
+            : pocket || y === h - 1 ? shadeHex(baseHex, -0.15)
+            : y === 1 ? shadeHex(baseHex, 0.07)
+            : baseHex;
+          ctx.fillRect(x, y, 1, 1);
+          continue;
+        } else if (style === "clubCorset") {
+          const strap = x === 1 || x === w - 2;
+          const neckline = isFront && y === 3 && x >= 2 && x < w - 2;
+          const seam = isFront && y > 3 && (x === 2 || x === w - 3);
+          ctx.fillStyle = y < 3 && !strap && !covered ? skinBase
+            : neckline || (isFront && y === 6 && x === Math.floor(w / 2)) ? patternHex
+            : seam ? shadeHex(baseHex, 0.11)
+            : y === h - 1 ? shadeHex(baseHex, -0.06)
+            : baseHex;
+          ctx.fillRect(x, y, 1, 1);
+          continue;
+        } else if (style === "striped" && y >= 2 && y <= 9 && y % 2 === 1) {
           code = "P";
         } else if (style === "police") {
           // Police uniform: tie down middle (x=5..6 on front), gold badge on left chest (x=8,y=3..4)
@@ -181,6 +241,15 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
           else if (isFront && y <= 1 && x >= 3 && x <= 8) code = "K";
           else if (code === "C" || code === "P") code = "B";
         } else if (style === "bikiniTop") {
+          if (contoured) {
+            // The deeper cup fabric completely covers the contoured front surface;
+            // a continuous side/back band avoids the previous abrupt shelf edge.
+            const inCup = isFront ? covered : w === 8 ? y >= Math.floor(2*fraction) && y <= bodiceEnd : y >= Math.floor(4*fraction) && y <= Math.ceil(9*fraction)-1;
+            const inStrap = isFront && y === 0 && (x === 2 || x === 3 || x === 8 || x === 9);
+            ctx.fillStyle = inCup || inStrap ? (y === bodiceEnd ? shadeHex(baseHex,-0.06) : baseHex) : skinBase;
+            ctx.fillRect(x,y,1,1);
+            continue;
+          }
           // Skin everywhere except two cups + straps (front) / back band
           if (isFront) {
             const inCup = y >= 3 && y <= 6 && ((x >= 0 && x <= 5) || (x >= 6 && x <= 11));
@@ -206,6 +275,7 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
         }
       }
 
+      if (covered && code === "K") code = "B";
       let color;
       switch (code) {
         case "K":
@@ -249,6 +319,7 @@ export function getTorsoMaterials(config, debugPlaceholder = false) {
     "torso",
     debugPlaceholder ? "dbg" : "real",
     config.topStyle,
+    hasContouredBodice(config) ? "contoured-" + config.body : "none",
     config.skin,
     config.topColor,
     config.patternColor,
@@ -276,7 +347,7 @@ export function getTorsoMaterials(config, debugPlaceholder = false) {
 
   // BoxGeometry face order: +X, -X, +Y, -Y, +Z (front), -Z (back)
   const mats = [sideMat, sideMat, topMat, botMat, frontMat, backMat];
-  _materialCache.set(key, mats);
+  storeNpcPaint(key, mats);
   return mats;
 }
 
@@ -378,15 +449,15 @@ export function getHeadMaterials(config, debugPlaceholder = false) {
 
   // +X, -X, +Y, -Y, +Z (front face), -Z (back)
   const mats = [skinSideMat, skinSideMat, skinMat, skinSideMat, faceMat, skinSideMat];
-  _materialCache.set(key, mats);
+  storeNpcPaint(key, mats);
   return mats;
 }
 
 /**
  * Subtle pixel-textured limb material (adds sock stripe near ankle or cuff near wrist).
  */
-export function getLimbMaterial(baseHex, { bandHex = null, bandAtBottom = true, dither = true } = {}) {
-  const key = `limb|${baseHex}|${bandHex || "none"}|${bandAtBottom ? "b" : "t"}|${dither ? 1 : 0}`;
+export function getLimbMaterial(baseHex, { bandHex = null, bandCoreHex = null, bandAtBottom = true, dither = true } = {}) {
+  const key = `limb|${baseHex}|${bandHex || "none"}|${bandHex ? bandCoreHex || "none" : "none"}|${bandAtBottom ? "b" : "t"}|${dither ? 1 : 0}`;
   if (_materialCache.has(key)) return _materialCache.get(key);
 
   const canvas = document.createElement("canvas");
@@ -407,16 +478,54 @@ export function getLimbMaterial(baseHex, { bandHex = null, bandAtBottom = true, 
 
   if (bandHex) {
     ctx.fillStyle = bandHex;
-    if (bandAtBottom) {
-      ctx.fillRect(0, 6, 6, 2);
-    } else {
-      ctx.fillRect(0, 0, 6, 2);
+    const row = bandAtBottom ? 6 : 0;
+    ctx.fillRect(0, row, 6, 2);
+    if (bandCoreHex) {
+      ctx.fillStyle = bandCoreHex;
+      ctx.fillRect(0, row, 6, 1);
     }
   }
 
   const tex = finalizePixelTexture(canvas, false);
   const mat = new THREE.MeshLambertMaterial({ map: tex });
-  _materialCache.set(key, mat);
+  storeNpcPaint(key, mat);
+  return mat;
+}
+
+export function getFashionFabricMaterial(style, base, accent) {
+  const key = "fashion-fabric|" + [style,base,accent].join("|");
+  if (_materialCache.has(key)) return _materialCache.get(key);
+  const canvas = document.createElement("canvas");
+  canvas.width = 12; canvas.height = 12;
+  const ctx = canvas.getContext("2d");
+  for (let y=0;y<12;y++) for (let x=0;x<12;x++) {
+    ctx.fillStyle = fashionFabricColor(style,x,y,base,accent,shadeHex);
+    ctx.fillRect(x,y,1,1);
+  }
+  const mat = new THREE.MeshLambertMaterial({ map: finalizePixelTexture(canvas) });
+  storeNpcPaint(key,mat);
+  return mat;
+}
+
+/** Coarse diamond knit on every leg face, shared across both legs and joints. */
+export function getFishnetMaterial(skinHex) {
+  const key = "fishnet|" + skinHex;
+  if (_materialCache.has(key)) return _materialCache.get(key);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 12;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = shadeHex(skinHex, -0.12, 0.32);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#382d45";
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      if ((x + y) % 4 === 0 || (x - y + 2) % 4 === 0) ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const mat = new THREE.MeshLambertMaterial({ map: finalizePixelTexture(canvas) });
+  storeNpcPaint(key, mat);
   return mat;
 }
 

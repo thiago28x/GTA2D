@@ -40,13 +40,20 @@ const ACCEL = 9;
 const BRAKE_DECEL = 17;
 // Steering limits for obstacle passing: lateral motion is strictly coupled
 // to longitudinal travel so cars carve smooth S-curves instead of sliding sideways.
-const MAX_LATERAL_SLOPE = 0.62; // ~32 deg max angle relative to lane
-const SQUEEZE_LATERAL_SLOPE = 0.88; // ~41 deg max angle during tight obstacle escape
-const LATERAL_CURVATURE = 0.38; // max |d(slope)/ds| per metre (~2.6 m turn radius)
-const SQUEEZE_CURVATURE = 0.68; // tighter curve (~1.47 m turn radius) on escape attempt
+const MAX_LATERAL_SLOPE = 0.56; // ~29 deg max angle relative to lane
+const SQUEEZE_LATERAL_SLOPE = 0.85; // ~40 deg max angle during tight obstacle escape
+const LATERAL_CURVATURE = 0.34; // max |d(slope)/ds| per metre (~2.9 m turn radius)
+const SQUEEZE_CURVATURE = 0.65; // tighter curve (~1.54 m turn radius) on escape attempt
 const ESCAPE_COLLISION_BYPASS_SECS = 1.4; // brief collision bypass window during escape
 const REVERSE_SPEED = 2.6;
-const PASS_APPROACH_DIST = 14;
+const PASS_APPROACH_DIST = 11.5;
+const PASS_MARGIN = 0.42;
+const MAX_PASS_OFFSET = 2.95;
+const CURB_MARGIN = 0.85;
+const HONK_PASS_CHANCE = 0.2;
+const HONK_ESCAPE_CHANCE = 0.4;
+const HONK_COOLDOWN_MIN = 6.0;
+const HONK_COOLDOWN_SPAN = 6.0;
 const TURN_SPEED = Object.freeze({
   straight: Infinity,
   right: 8.0,
@@ -222,9 +229,13 @@ export function buildRoadLaneGraph(map = null, colliders = [], diagnostics) {
 
   function addLane(id, corridor, direction, from, to, points, segment) {
     const lane = buildLane({ id, corridor, direction, from, to, samples: points });
-    if (segment?.divided) {
-      lane.divided = segment.divided;
-      lane.halfWidth = segment.width / 2;
+    if (segment) {
+      if (segment.width > 0) lane.halfWidth = segment.width / 2;
+      if (segment.divided) {
+        lane.divided = segment.divided;
+      } else if (segment.width > 0) {
+        lane.laneOffset = Math.max(1.4, segment.width * 0.25);
+      }
     }
     lanes.push(lane);
     lanesById.set(id, lane);
@@ -581,7 +592,17 @@ function junctionOwners(vehicles, graph, groups) {
   return owners;
 }
 
-// Positive lateral offsets point toward the center divider. Keep the body
+function maybeHonk(v, rng, chance) {
+  if (v.honkCooldown > 0) return;
+  if (rng() < chance) {
+    v.honkTimer = rng() < 0.15 ? 0.45 + rng() * 0.4 : 0.16 + rng() * 0.2;
+    v.honkCooldown = HONK_COOLDOWN_MIN + rng() * HONK_COOLDOWN_SPAN;
+  } else {
+    v.honkCooldown = 2.0 + rng() * 2.0;
+  }
+}
+
+// Positive lateral offsets point toward the road centerline. Keep the body
 // between the curbs and ease back onto the turn path before a junction.
 function roadOffset(path, s, offset, graph) {
   if (path.kind === "turn") {
@@ -595,15 +616,21 @@ function roadOffset(path, s, offset, graph) {
     Math.min((center - innerEdge - margin) * taper, offset));
 }
 
+function outerCurbLimit(path) {
+  if (!path || path.kind !== "lane" || path.divided || !path.halfWidth || !path.laneOffset) return null;
+  // Negative offset points toward the outer curb/sidewalk.
+  return -Math.max(0.45, path.halfWidth - path.laneOffset - CURB_MARGIN);
+}
+
 function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid) {
   const { side, width, distance } = obstacle;
-  // Prefer the side away from the blocker. Check both the approach and
-  // the space beyond it, including approaching traffic on the other side.
-  const preferred = side > 0 ? -1 : 1;
-  for (const sign of [preferred, -preferred]) {
-    const offset = side + sign * (width + 0.55);
-    if (Math.abs(offset) > 3.45) continue;
-    if (roadOffset(graph.pathsById[v.pathId], v.pathS, offset, graph) !== offset) continue;
+  const path = graph.pathsById[v.pathId];
+  const curbMin = outerCurbLimit(path);
+  const candidates = [];
+  for (const sign of [1, -1]) {
+    const offset = side + sign * (width + PASS_MARGIN);
+    if (Math.abs(offset) > MAX_PASS_OFFSET) continue;
+    if (roadOffset(path, v.pathS, offset, graph) !== offset) continue;
     let clear = true;
     const checks = distance > 3 ? [Math.min(2, distance * 0.4), distance * 0.65, distance, distance + 3] : [0, distance, distance + 3];
     for (const d of checks) {
@@ -628,9 +655,15 @@ function passOffset(v, obstacle, here, vehicles, obstacles, graph, colliderGrid)
         }
       }
     }
-    if (clear) return offset;
+    if (!clear) continue;
+    // Strongly prefer staying off the sidewalk/outer curb, then prefer the smaller swerve.
+    const curbOverhang = curbMin != null ? Math.max(0, curbMin - offset) : 0;
+    const score = curbOverhang * 4 + Math.abs(offset);
+    candidates.push({ offset, score });
   }
-  return 0;
+  if (!candidates.length) return 0;
+  candidates.sort((a, b) => a.score - b.score);
+  return candidates[0].offset;
 }
 
 function rearClearance(v, path, here, vehicles, obstacles, graph, colliderGrid) {
@@ -1030,18 +1063,22 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
       }
     }
     const startSqueezeEscape = (obs, oRad) => {
-      const direction = obs.side > 0 ? -1 : 1;
-      const offset = obs.side + direction * (obs.width + 0.6);
-      v.targetLateralOffset = Math.max(-3.2, Math.min(3.2, offset));
+      const curbMin = outerCurbLimit(path);
+      const preferred = obs.side > 0 ? -1 : 1;
+      let direction = preferred;
+      let offset = obs.side + direction * (obs.width + 0.45);
+      // Avoid jumping the outer sidewalk during escape when the centerline side works.
+      if (curbMin != null && offset < curbMin && preferred === -1) {
+        const alt = obs.side + (obs.width + 0.45);
+        if (Math.abs(alt) <= 2.95) offset = alt;
+      }
+      v.targetLateralOffset = Math.max(-2.95, Math.min(2.95, offset));
       v.passRemaining = v.squeezeRemaining = obs.distance + v.radius + oRad + 0.8;
       v.reverseRemaining = 0;
       v.passTime = 0;
       v.passAttempts = 0;
       v.collisionBypassTimer = Math.max(v.collisionBypassTimer || 0, ESCAPE_COLLISION_BYPASS_SECS);
-      if (v.honkCooldown <= 0) {
-        v.honkTimer = rng() < 0.3 ? 0.75 + rng() * 0.65 : 0.22 + rng() * 0.33;
-        v.honkCooldown = 2.4 + rng() * 2.6;
-      }
+      maybeHonk(v, rng, HONK_ESCAPE_CHANCE);
     };
     const obstacle = findObstacle(v, here, obstacles);
     if (obstacle && !v.squeezeRemaining) {
@@ -1072,10 +1109,7 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
             v.targetLateralOffset = offset;
             v.passRemaining = obstacle.distance + v.radius + oRadius + 0.8;
             v.passTime = 0;
-            if (v.honkCooldown <= 0) {
-              v.honkTimer = rng() < 0.3 ? 0.75 + rng() * 0.65 : 0.22 + rng() * 0.33;
-              v.honkCooldown = 2.4 + rng() * 2.6;
-            }
+            maybeHonk(v, rng, HONK_PASS_CHANCE);
             const needLat = Math.max(0, obstacle.width + 0.15 - Math.abs(obstacle.side - v.lateralOffset));
             const minRunway = needLat / (MAX_LATERAL_SLOPE * 0.82) + 0.9;
             if (physicalGap < minRunway) {

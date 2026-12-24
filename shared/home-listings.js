@@ -4,6 +4,30 @@ import { HARBOR_ASSETS } from "./rust-harbor.js";
 
 export const HOME_LISTING_TYPES = Object.freeze(["trailer", "stilt", "family", "rich"]);
 
+// Middle-class Florida suburban homes and luxury estates with an attached
+// enclosed garage have animated openable garage doors. Small cottages,
+// carports, trailers, stilt homes, and garage-less mansions do not.
+export const OPENABLE_GARAGE_DOOR_MODELS = Object.freeze(new Set([
+  "biscayne_l_wing",
+  "coral_split_level",
+  "suncoast_lanai_court",
+  "palm_bend_garage_house",
+  "evergreen_family_house",
+  "jacaranda_ranch",
+  "cypress_screen_court",
+  "kingfisher_split",
+  "buttonwood_bend",
+  "mansion_maravilla",
+  "mansion_magnolia",
+  "mansion_azulejo",
+  "mansion_tidelens",
+  "mansion_aurelia",
+]));
+
+export function hasOpenableGarageDoor(modelId) {
+  return typeof modelId === "string" && OPENABLE_GARAGE_DOOR_MODELS.has(modelId);
+}
+
 // Asking prices in game dollars, not purchase prices. Tune by condition, size
 // and amenities. Keyed by model so aliases and paint jobs don't duplicate listings.
 const askingPrices = {
@@ -65,7 +89,13 @@ export const HOME_LISTINGS = Object.freeze(models.map((model) => {
   // New residential assets remain discoverable immediately. A test requires
   // an explicit price/copy and thumbnail before an updated catalog ships.
   const [price, description] = authored ?? [{ trailer: 35000, stilt: 110000, family: 250000, rich: 900000 }[model.type], ""];
-  return Object.freeze({ ...model, price, description, curated: Boolean(authored) });
+  return Object.freeze({
+    ...model,
+    price,
+    description,
+    curated: Boolean(authored),
+    hasOpenableGarageDoor: hasOpenableGarageDoor(model.id),
+  });
 }));
 
 export function homeListingImage(id) {

@@ -80,13 +80,17 @@ export function makeParkingSpotMesh(worldPose, spot, isActive, isSelectedBuildin
   return group;
 }
 
+export function disposeParkingSpotMesh(marker) {
+  marker.removeFromParent();
+  const geometries = new Set(), materials = new Set();
+  marker.traverse(node => {
+    if (node.geometry) geometries.add(node.geometry);
+    if (node.material) materials.add(node.material);
+  });
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) material.dispose();
+}
+
 export function clearParkingSpotMeshes(parkingOverlayGroup) {
-  while (parkingOverlayGroup.children.length) {
-    const child = parkingOverlayGroup.children.at(-1);
-    child.removeFromParent();
-    child.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) o.material.dispose();
-    });
-  }
+  while (parkingOverlayGroup.children.length) disposeParkingSpotMesh(parkingOverlayGroup.children.at(-1));
 }

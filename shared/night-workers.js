@@ -1,4 +1,5 @@
 import { ROOFLESS_RIDE_COPY } from "./companion-copy.js";
+import { HOLIDAY_CAR_MODELS } from "./holiday-car-models.js";
 import { districtAt } from "./island-zones.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { encodeMessage, S2C } from "./protocol.js";
@@ -161,6 +162,7 @@ export const NIGHT_WORKER_LINE_RADIUS = 22;
 
 export const NIGHT_WORKER_RADII = Object.freeze({
   pullUp: 10,
+  rejectPullUp: 6.5,
   honk: 14,
   onFootReject: 5.5,
   ambient: 11,
@@ -171,14 +173,119 @@ export const NIGHT_WORKER_RADII = Object.freeze({
 
 export const NIGHT_WORKER_TIMERS = Object.freeze({
   beckonHold: 4.0,
-  rejectHold: 3.2,
+  rejectHold: 2.6,
   reactionLineCooldown: 8.5,
+  rejectReactionLineCooldown: 24,
+  rejectListenerCooldownSec: 20,
   ambientLineCooldown: 16,
   dawnMaxSeconds: 22,
   listenerCooldownSec: 3.5,
   idleMin: 2.5,
   idleMax: 5.8,
 });
+
+export const HEART_REACTION_PALETTES = Object.freeze({
+  blue: Object.freeze(["#4da6ff", "#6ec1ff", "#2f86ff"]),
+  pink: Object.freeze(["#ff4f8b", "#ff7aa8", "#ff2f73"]),
+  exotic: Object.freeze(["#ff2f73", "#ff4f8b", "#ff7aa8", "#ff1464"]),
+});
+
+const PREMIUM_CATEGORY_PRICES = Object.freeze({
+  hypercar: 2_000_000,
+  exotic: 400_000,
+  sports: 160_000,
+  luxury: 120_000,
+});
+
+export function effectiveVehiclePrice(vehicle) {
+  if (!vehicle) return null;
+  const modelId = vehicle.carId ?? vehicle.modelId ?? vehicle.spec?.id ?? null;
+  const catalogSpec = modelId ? VEHICLE_SPECS[modelId] : null;
+  const spec = vehicle.spec ?? catalogSpec ?? null;
+  const directPrice = Number(spec?.price ?? catalogSpec?.price);
+  if (Number.isFinite(directPrice) && directPrice > 0) return directPrice;
+  const donorId = modelId ? HOLIDAY_CAR_MODELS[modelId]?.donor : null;
+  if (donorId) {
+    const donorPrice = Number(VEHICLE_SPECS[donorId]?.price);
+    if (Number.isFinite(donorPrice) && donorPrice > 0) return donorPrice;
+  }
+  const category = spec?.category ?? catalogSpec?.category ?? vehicle.category ?? "";
+  if (spec?.acquisition === "premium" || catalogSpec?.acquisition === "premium") {
+    return PREMIUM_CATEGORY_PRICES[category] ?? 35_000;
+  }
+  return null;
+}
+
+/**
+ * Scales beckoning heart color & emission rate from the current driving car's
+ * catalog price:
+ * - Budget/everyday cars (< $25k, e.g. Folkswagen Gulf): 1 blue heart
+ * - Fast mid-tier cars ($25k–$99k): 2–3 pink hearts
+ * - High-end sports cars ($100k–$249k): 3–4 pink hearts
+ * - Exotic supercars ($250k–$999k): lush fountain of pink hearts (~9–10)
+ * - Hypercars ($1M+): overflowing shower of pink hearts (~14–15)
+ */
+export function carReactionHeartProfile(vehicle) {
+  const price = effectiveVehiclePrice(vehicle);
+  if (price == null) {
+    return Object.freeze({
+      tier: "sport",
+      price: null,
+      colors: HEART_REACTION_PALETTES.pink,
+      interval: 0.34,
+      spreadX: 0.44,
+      spreadZ: 0.34,
+    });
+  }
+  if (price < 25_000) {
+    return Object.freeze({
+      tier: "budget",
+      price,
+      colors: HEART_REACTION_PALETTES.blue,
+      interval: 1.5,
+      spreadX: 0.32,
+      spreadZ: 0.24,
+    });
+  }
+  if (price < 100_000) {
+    return Object.freeze({
+      tier: "fast",
+      price,
+      colors: HEART_REACTION_PALETTES.pink,
+      interval: 0.5,
+      spreadX: 0.44,
+      spreadZ: 0.34,
+    });
+  }
+  if (price < 250_000) {
+    return Object.freeze({
+      tier: "sport",
+      price,
+      colors: HEART_REACTION_PALETTES.pink,
+      interval: 0.34,
+      spreadX: 0.48,
+      spreadZ: 0.36,
+    });
+  }
+  if (price < 1_000_000) {
+    return Object.freeze({
+      tier: "exotic",
+      price,
+      colors: HEART_REACTION_PALETTES.exotic,
+      interval: 0.14,
+      spreadX: 0.66,
+      spreadZ: 0.48,
+    });
+  }
+  return Object.freeze({
+    tier: "hypercar",
+    price,
+    colors: HEART_REACTION_PALETTES.exotic,
+    interval: 0.09,
+    spreadX: 0.74,
+    spreadZ: 0.54,
+  });
+}
 
 const BIKE_VEHICLE_IDS = new Set([
   "bicycle", "bmxBike", "scooter", "harleyCruiser", "dirtBike", "sportBike", "quadBike",
@@ -347,6 +454,7 @@ export function evaluateNightWorkerApproach(observer) {
  */
 export function createNightWorkerLineEmitter(room) {
   const speakerCooldowns = new WeakMap();
+  const rejectCooldowns = new WeakMap();
   const maxLinesPerTick = 5;
   const candidates = [];
 
@@ -361,6 +469,7 @@ export function createNightWorkerLineEmitter(room) {
     const priority = { ambient: 0, dawn: 1, beckon: 2, reject: 3 };
     const chosenByListener = new Map();
     const cooldownTicks = Math.ceil((room.tickRate || 20) * NIGHT_WORKER_TIMERS.listenerCooldownSec);
+    const rejectListenerCooldownTicks = Math.ceil((room.tickRate || 20) * NIGHT_WORKER_TIMERS.rejectListenerCooldownSec);
 
     for (const item of candidates) {
       for (const id of room.grid.queryRadius(item.x, item.z, NIGHT_WORKER_LINE_RADIUS)) {
@@ -369,6 +478,7 @@ export function createNightWorkerLineEmitter(room) {
           room.companions?.suppressStreetTalk(listener)) continue;
         const d = (listener.x - item.x) ** 2 + (listener.z - item.z) ** 2;
         if (d > NIGHT_WORKER_LINE_RADIUS ** 2) continue;
+        if (item.kind === "reject" && now < (rejectCooldowns.get(listener) ?? 0)) continue;
         // Honk reactions can interrupt the same speaker's ambient chatter.
         const isDirect = item.kind === "beckon" || item.kind === "reject";
         const speaker = item.npc.id;
@@ -388,7 +498,9 @@ export function createNightWorkerLineEmitter(room) {
       if (!cooldowns) speakerCooldowns.set(listener, cooldowns = new Map());
       for (const [speaker, times] of cooldowns) if (times.until <= now) cooldowns.delete(speaker);
       const nearest = [...chosen.values()].sort((a,b) => a.d-b.d).slice(0,maxLinesPerTick);
+      let sentReject = false;
       for (const {item, isDirect} of nearest) {
+        if (item.kind === "reject" && sentReject) continue;
         item.payload ??= encodeMessage({
           type: S2C.PLAYER_EVENT,
           event: NIGHT_WORKER_LINE_EVENT,
@@ -402,6 +514,10 @@ export function createNightWorkerLineEmitter(room) {
           z: Math.round(item.z * 100) / 100,
         });
         try { listener.sendFn(item.payload); } catch { break; }
+        if (item.kind === "reject") {
+          sentReject = true;
+          rejectCooldowns.set(listener, now + rejectListenerCooldownTicks);
+        }
         cooldowns.set(item.npc.id, {
           until: now + cooldownTicks,
           directUntil: isDirect ? now + Math.ceil((room.tickRate || 20) * .35) : now,

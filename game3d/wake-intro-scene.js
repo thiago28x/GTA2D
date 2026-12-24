@@ -13,7 +13,7 @@ const EXIT_START = 3.12;
 const EXIT_END = 4.42;
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 
-export function createWakeIntro({ renderer, layout, map, actors, playerGroup, ground, profileId, impactSfx, clearInput }) {
+export function createWakeIntro({ replayable = false, renderer, layout, map, actors, playerGroup, ground, profileId, impactSfx, clearInput }) {
   const wrapper = document.createElement("section");
   wrapper.className = "wake-intro";
   wrapper.hidden = true;
@@ -115,11 +115,14 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
     if (oldMode && renderer.mode !== oldMode) renderer.setMode(oldMode);
     clearInput();
     // The cinematic car is not a live road obstacle or a change to the map.
-    renderer.scene.remove(rig);
-    car.dispose?.();
-    for (const { model } of people) model.dispose();
-    smokeGeo.dispose();
-    for (const particle of puffs) particle.material.dispose();
+    rig.visible = false;
+    if (!replayable) {
+      renderer.scene.remove(rig);
+      car.dispose?.();
+      for (const { model } of people) model.dispose();
+      smokeGeo.dispose();
+      for (const particle of puffs) particle.material.dispose();
+    }
   }
   skip.addEventListener("click", finish);
   window.addEventListener("keydown", (event) => {
@@ -237,5 +240,14 @@ export function createWakeIntro({ renderer, layout, map, actors, playerGroup, gr
     if (t >= END) finish();
   }
 
-  return { update, cancel: () => finish(false), get playing() { return playing; }, get finished() { return seen; } };
+  return {
+    update, cancel: () => finish(false),
+    reset() {
+      if (!replayable) return;
+      finish(false);
+      seen = didImpact = false;
+      lastCue = -2;
+    },
+    get playing() { return playing; }, get finished() { return seen; },
+  };
 }

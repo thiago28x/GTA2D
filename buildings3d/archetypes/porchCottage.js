@@ -6,6 +6,7 @@ import {
   createWoodPlankTexture,
   createBrickTexture,
   createGrassTexture,
+  createHedgeTexture,
   createDrivewayTexture,
   pickDrivewayColor,
   createPixelMaterial,
@@ -308,6 +309,11 @@ export function buildPorchCottage(recipe, textures) {
     const frontZ = d * 0.5 + pDepth;
     const flowerColors = ["#f0705b", "#f5cb4c", "#f064a8", "#ffffff", "#e65038"];
     const soilMat = createPixelMaterial("#5d4226");
+    const bushTexLight = createHedgeTexture("#5eb844", recipe.seed + 91);
+    const bushTexDark = createHedgeTexture("#429138", recipe.seed + 92);
+    textures.push(bushTexLight, bushTexDark);
+    const bushMatLight = createPixelMaterial(bushTexLight);
+    const bushMatDark = createPixelMaterial(bushTexDark);
 
     // Foundation flower beds along porch front and +X side wall.
     const bed = (bx, bz, len, rotY) => {
@@ -320,7 +326,7 @@ export function buildPorchCottage(recipe, textures) {
         const x = -len / 2 + (i + 0.5) * (len / n);
         const bush = new THREE.Mesh(
           new THREE.DodecahedronGeometry(0.24, 0),
-          createPixelMaterial(i % 2 ? "#5eb844" : "#429138")
+          i % 2 ? bushMatLight : bushMatDark
         );
         bush.position.set(x, 0.3, (i % 3 - 1) * 0.1);
         bush.castShadow = true;
@@ -336,8 +342,14 @@ export function buildPorchCottage(recipe, textures) {
       g.rotation.y = rotY;
       yardGroup.add(g);
     };
-    bed(w * 0.18, frontZ + 0.42, w * 0.72, 0);
-    bed(w * 0.5 + 0.42, -0.2, d * 0.72, Math.PI / 2);
+    if (f.yardBase) {
+      bed(w * 0.18, frontZ + 0.42, w * 0.72, 0);
+      bed(w * 0.5 + 0.42, -0.2, d * 0.72, Math.PI / 2);
+    } else {
+      // Compact lot without yardBase: hug the porch/wall edges so beds stay inside the lot apron.
+      bed(w * 0.22, frontZ + 0.28, w * 0.52, 0);
+      bed(w * 0.5 + 0.36, -0.15, d * 0.65, Math.PI / 2);
+    }
 
     // Stepping-stone path from porch step to the fence gap.
     for (let i = 0; f.yardBase && i < 4; i++) {
@@ -376,32 +388,47 @@ export function buildPorchCottage(recipe, textures) {
     yardGroup.add(mailbox);
     if (chance(0.75)) {
       const bench = createParkBench(pick(woodTones));
-      bench.position.set(w * 0.5 + 0.95, 0, frontZ + 1.25);
-      bench.rotation.y = jitter * 0.3;
+      if (f.yardBase) {
+        bench.position.set(w * 0.5 + 0.95, 0, frontZ + 1.25);
+        bench.rotation.y = jitter * 0.3;
+      } else {
+        // Keep the bench square to the house and clear of the front flower bed.
+        bench.position.set(w * 0.5 + 0.85, 0, frontZ + 0.92);
+        bench.rotation.y = 0;
+      }
       bench.userData.buildingProp = "bench";
       yardGroup.add(bench);
     }
     const chairCount = chance(0.85) ? (chance(0.7) ? 2 : 1) : 0;
     for (let i = 0; i < chairCount; i++) {
       const chair = createLawnChair({ seatColor: pick(propColors) });
-      chair.position.set(0.55 + i * 0.9, 0, frontZ + 1.3);
-      chair.rotation.y = -0.18 + i * 0.3 + jitter * 0.2;
+      if (f.yardBase) {
+        chair.position.set(0.55 + i * 0.9, 0, frontZ + 1.3);
+        chair.rotation.y = -0.18 + i * 0.3 + jitter * 0.2;
+      } else {
+        chair.position.set(0.55 + i * 0.9, 0, frontZ + 1.05);
+        chair.rotation.y = -0.14 + i * 0.28;
+      }
       chair.userData.buildingProp = "chair:" + i;
       yardGroup.add(chair);
     }
 
     // Side-yard clutter: bins, barrel, planter by the porch steps.
     const bin = createTrashCan(pick(["#2e5c4e", "#4a5a48", "#3a3f44", "#2b4c7e", "#6d452c"]));
-    bin.position.set(w * 0.5 + 0.72, 0, -d * 0.5 - 0.45);
+    bin.position.set(w * 0.5 + (f.yardBase ? 0.72 : 0.45), 0, -d * 0.5 - (f.yardBase ? 0.45 : 0.35));
     bin.userData.buildingProp = "bin";
     yardGroup.add(bin);
     const barrel = createBarrel({ color: pick(["#2c7a73", "#7a4a2c", "#b03030", "#2b4c7e", "#c98f10"]) });
-    barrel.position.set(w * 0.5 + 1.45, 0, -d * 0.5 - 0.45);
+    if (f.yardBase) {
+      barrel.position.set(w * 0.5 + 1.45, 0, -d * 0.5 - 0.45);
+    } else {
+      barrel.position.set(w * 0.5 - 0.25, 0, -d * 0.5 - 0.45);
+    }
     barrel.userData.buildingProp = "barrel";
     yardGroup.add(barrel);
     if (chance(0.8)) {
       const planter = createPlanterBox();
-      planter.position.set(-w * 0.26 + 1.05, 0, frontZ + 0.42);
+      planter.position.set(f.yardBase ? -w * 0.26 + 1.55 : -w * 0.26 + 1.45, 0, frontZ + (f.yardBase ? 0.42 : 0.28));
       planter.userData.buildingProp = "planter";
       yardGroup.add(planter);
     }

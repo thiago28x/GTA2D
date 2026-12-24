@@ -11,6 +11,8 @@ import {
   detectMotorbikeLaunch,
   hasLaunchWheelie,
   isMotorbike,
+  setVehicleAccelScale,
+  VEHICLE_ACCEL_SCALE,
 } from "../shared/vehicle-physics.js";
 import {
   applySeatedRiderTransform,
@@ -30,6 +32,9 @@ import { PixelCarRenderer } from "./renderer.js";
 import { installPerformanceModal } from "./performance-modal.js";
 import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
+import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
+import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
+import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from "./studio-polygon-badges.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
@@ -41,6 +46,7 @@ import {
 } from "./deformations.js";
 
 const performanceTuning = createPerformanceTuning(() => window.localStorage);
+const ACCEL_SCALE_STORAGE_KEY = "cars3d.accel-scale.v1";
 const canvas = document.getElementById("viewport");
 const renderer = new PixelCarRenderer(canvas, {
   pixelScale: 2,
@@ -69,8 +75,26 @@ const els = {
   btnCrashCorrala: document.getElementById("btnCrashCorrala"),
   btnCrashReset: document.getElementById("btnCrashReset"),
   btnBikeLights: document.getElementById("btnBikeLights"),
+  rngAccelScale: document.getElementById("rngAccelScale"),
+  valAccelScale: document.getElementById("valAccelScale"),
   crashStatus: document.getElementById("crashStatus"),
 };
+
+function applyAccelScale(percent) {
+  const clamped = Math.max(40, Math.min(120, Math.round(Number(percent) || 80)));
+  if (els.rngAccelScale) els.rngAccelScale.value = String(clamped);
+  if (els.valAccelScale) els.valAccelScale.textContent = String(clamped);
+  setVehicleAccelScale(clamped / 100);
+  try { window.localStorage.setItem(ACCEL_SCALE_STORAGE_KEY, String(clamped)); } catch {}
+}
+
+try {
+  const saved = Number(window.localStorage.getItem(ACCEL_SCALE_STORAGE_KEY));
+  applyAccelScale(Number.isFinite(saved) && saved > 0 ? saved : 80);
+} catch {
+  applyAccelScale(80);
+}
+els.rngAccelScale?.addEventListener("input", () => applyAccelScale(els.rngAccelScale.value));
 
 /**
  * Builds the checkered asphalt road pad + raised sidewalk curb matching the reference showcase.
@@ -235,8 +259,9 @@ renderer.scene.add(crashWall.group);
 const carEntries = [];
 const bikeGlowTex = radialGlowTexture();
 const bikeBeamTex = beamTexture();
-const bikeLightRigs = [];
+const bikeLightRigs = new Map();
 let bikeLightsOn = true;
+let studioLightRevision=0;
 
 const DAY_BACKGROUND = "#76777a";
 const NIGHT_BACKGROUND = "#161e36";
@@ -249,6 +274,7 @@ const NIGHT_LIGHT = {
   sunColor: 0xaab8e8, sunIntensity: 0.35,
 };
 let nightMode = false;
+let detailedLightsOn=true;
 let bikeLightsBeforeNight = bikeLightsOn;
 
 /** Adds glowing head/tail lamps + a road pool to a car that has no bike rig. */
@@ -328,6 +354,7 @@ function attachNightLights(entry) {
 }
 
 function applyNightMode() {
+  detailedLightsOn=nightMode;
   const light = nightMode ? NIGHT_LIGHT : DAY_LIGHT;
   renderer.scene.background.set(nightMode ? NIGHT_BACKGROUND : DAY_BACKGROUND);
   renderer.hemiLight.color.setHex(light.hemiSky);
@@ -354,20 +381,26 @@ function applyNightMode() {
   }
 }
 
-function applyBikeLightsState() {
-  for (const rigEntry of bikeLightRigs) {
-    rigEntry.rig.visible = bikeLightsOn;
-    if (rigEntry.bodyRig) rigEntry.bodyRig.visible = bikeLightsOn;
-    rigEntry.lensMat.emissiveIntensity = bikeLightsOn ? 2.2 : 0;
-    rigEntry.beamMat.opacity = bikeLightsOn ? 0.18 : 0;
-    rigEntry.poolMat.opacity = bikeLightsOn ? 0.16 : 0;
-    rigEntry.headGlowMat.opacity = bikeLightsOn ? 0.4 : 0;
-    rigEntry.brakeMat.emissiveIntensity = bikeLightsOn ? 1.35 : 0.25;
-    rigEntry.tailGlowMat.opacity = bikeLightsOn ? 0.28 : 0;
-  }
-  if (els.btnBikeLights) {
-    els.btnBikeLights.textContent = `Bike Lights: ${bikeLightsOn ? "ON" : "OFF"}`;
-  }
+function applyBikeRigState(rigEntry){
+  rigEntry.rig.visible=bikeLightsOn;
+  if(rigEntry.bodyRig)rigEntry.bodyRig.visible=bikeLightsOn;
+  rigEntry.lensMat.emissiveIntensity=bikeLightsOn?2.2:0;
+  rigEntry.beamMat.opacity=bikeLightsOn ? .18 : 0;
+  rigEntry.poolMat.opacity=bikeLightsOn ? .16 : 0;
+  rigEntry.headGlowMat.opacity=bikeLightsOn ? .4 : 0;
+  rigEntry.brakeMat.emissiveIntensity=bikeLightsOn?1.35:.25;
+  rigEntry.tailGlowMat.opacity=bikeLightsOn ? .28 : 0;
+}
+function applyBikeLightsState(){
+  studioLightRevision++;
+  for(const rigEntry of bikeLightRigs.values())applyBikeRigState(rigEntry);
+}
+function attachStudioLights(entry){
+  const spec=BIKE_LIGHT_RIGS[entry.carId];
+  if(spec){
+    const rig=createMountedLightRig(entry,spec,{glowTex:bikeGlowTex,beamTex:bikeBeamTex,glowLayer:0});
+    bikeLightRigs.set(entry.carId,rig);applyBikeRigState(rig);
+  }else attachNightLights(entry);
 }
 
 els.btnBikeLights?.addEventListener("click", () => {
@@ -419,17 +452,7 @@ CAR_ORDER.forEach((carId, idx) => {
     entryObj.suspension.setWheeliePivotFromWheels(built.wheels);
   }
   entryObj.deformation = attachVehicleDeformation(entryObj, renderer.scene);
-  const bikeSpec = BIKE_LIGHT_RIGS[carId];
-  if (bikeSpec) {
-    const bikeRig = createMountedLightRig(entryObj, bikeSpec, {
-      glowTex: bikeGlowTex,
-      beamTex: bikeBeamTex,
-      glowLayer: 0,
-    });
-    bikeLightRigs.push(bikeRig);
-  } else {
-    attachNightLights(entryObj);
-  }
+  attachStudioLights(entryObj);
   carEntries.push(entryObj);
 });
 applyBikeLightsState();
@@ -455,7 +478,7 @@ const labelProjection = new THREE.Matrix4(), labelCameraPose = new THREE.Matrix4
 let labelWidth = 0, labelHeight = 0;
 const labelCenter = new THREE.Vector3(), labelEdge = new THREE.Vector3();
 function updateLotBadges() {
-  badgeLayer.hidden = !lotPaint.visible;
+  if(badgeLayer.hidden===lotPaint.visible)badgeLayer.hidden=!lotPaint.visible;
   if (!lotPaint.visible) return;
   const { camera } = renderer;
   const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -645,38 +668,37 @@ function catalogStatsHtml(item) {
 }
 
 /** Rebuild one roster car in a palette color (null = builder default). */
-function recolorCar(idx, color) {
-  const entry = carEntries[idx];
-  if (!entry) return;
-  const built = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
-  const detailed = buildStockShowCar(entry.carId, { color: color || null });
-  let doors = built.doors;
-  if (detailed) {
-    detailed.group.rotation.y = -Math.PI / 2;
-    built.group.children.forEach(child => { child.visible = false; });
+function recolorCar(idx,color){
+  const entry=carEntries[idx];
+  const paint=color||null;
+  if(!entry||(entry.colorHex??null)===paint)return;
+  const built=buildCar(entry.carId,{forwardAxis:"z",color:paint});
+  const detailed=buildStockShowCar(entry.carId,{color:paint,lights:detailedLightsOn});
+  let doors=built.doors;
+  if(detailed){
+    detailed.group.rotation.y=-Math.PI/2;
+    built.group.children.forEach(child=>{child.visible=false;});
     built.group.add(detailed.group);
-    doors = buildShowModelOpeningDoors(detailed.bodyGroup, entry.carId, color || null);
+    doors=buildShowModelOpeningDoors(detailed.bodyGroup,entry.carId,paint);
   }
   built.group.position.copy(entry.group.position);
   built.group.rotation.copy(entry.group.rotation);
-  built.group.visible = entry.group.visible;
-  renderer.scene.remove(entry.group);
-  entry.dispose?.();
-  if (entry.lowPolyClone) {
-    const clone = buildCar(entry.carId, { forwardAxis: "z", color: color || null });
-    clone.group.position.copy(entry.lowPolyClone.group.position);
-    clone.group.rotation.copy(entry.lowPolyClone.group.rotation);
-    clone.group.visible = entry.lowPolyClone.group.visible;
-    renderer.scene.remove(entry.lowPolyClone.group);
-    entry.lowPolyClone.dispose?.();
-    entry.lowPolyClone = clone;
-    renderer.scene.add(clone.group);
+  built.group.visible=entry.group.visible;
+  let lowPolyClone=null;
+  if(entry.lowPolyClone){
+    lowPolyClone=buildCar(entry.carId,{forwardAxis:"z",color:paint});
+    lowPolyClone.group.position.copy(entry.lowPolyClone.group.position);
+    lowPolyClone.group.rotation.copy(entry.lowPolyClone.group.rotation);
+    lowPolyClone.group.visible=entry.lowPolyClone.group.visible;
   }
-  Object.assign(entry, built, { doors, detailed });
-  entry.colorHex = color || null; // hood deformation rig paints from this
-  entry.deformation = attachVehicleDeformation(entry, renderer.scene);
-  if (MOUNTED_LIGHT_RIGS[entry.carId] || TRUCK_LAMPS[entry.carId]) attachNightLights(entry);
+  releaseStudioCarModel(entry,renderer.scene,bikeLightRigs);
+  Object.assign(entry,built,{doors,detailed,lowPolyClone});
+  entry.colorHex=paint;
+  if(canVehicleWheelie(entry.spec))entry.suspension.setWheeliePivotFromWheels(built.wheels);
+  entry.deformation=attachVehicleDeformation(entry,renderer.scene);
+  attachStudioLights(entry);
   renderer.scene.add(entry.group);
+  if(lowPolyClone)renderer.scene.add(lowPolyClone.group);
 }
 
 for (const lot of lots) {
@@ -770,8 +792,11 @@ function clearRider() {
   riderNpc = null;
 }
 
+var studioRenderGate;
 function resetEntryPose(entry, at = null) {
   if (!entry) return;
+  studioRenderGate?.invalidate();
+  entry.polyRevision=(entry.polyRevision??0)+1;
   entry.x = at ? at.x : entry.homeX;
   entry.z = at ? at.z : entry.homeZ;
   entry.heading = at ? at.heading : entry.homeHeading;
@@ -813,7 +838,9 @@ function resetEntryPose(entry, at = null) {
     if (door.doorway) door.doorway.visible = false;
   }
   if (entry.detailed) {
-    for (const child of entry.group.children) child.visible = child === entry.detailed.group;
+    for(const child of entry.group.children)child.visible=child===entry.detailed.group||
+      child===entry.nightLights&&nightMode||child===entry.mountedLights?.rig&&nightMode||
+      child===bikeLightRigs.get(entry.carId)?.rig&&bikeLightsOn;
     entry.detailed.bodyGroup.position.y = entry.bodyGroup.position.y;
     entry.detailed.bodyGroup.rotation.copy(entry.bodyGroup.rotation);
     for (const wheel of entry.detailed.wheels) wheel.rotation.set(0, 0, 0);
@@ -911,7 +938,7 @@ function stepStudioDrive(entry, dt) {
   const spec = entry.spec || {};
   const maxSpeed = spec.maxSpeed ?? 22;
   const reverseMax = spec.reverseMax ?? -8;
-  const accel = spec.accel ?? 18;
+  const accel = (spec.accel ?? 18) * VEHICLE_ACCEL_SCALE;
   const brakeDecel = spec.brakeDecel ?? 30;
   const drag = spec.drag ?? 6.5;
   const turnRate = spec.turnRate ?? 2.4;
@@ -1170,6 +1197,8 @@ function carFocusZoom(entry) {
 const LAST_CAR_KEY = "cars3d.lastCar";
 
 function focusTarget(val) {
+  polyOverviewEpoch=-1;
+  studioRenderGate?.invalidate();
   els.focusSelect.value = val;
   try {
     window.localStorage.setItem(LAST_CAR_KEY,
@@ -1387,77 +1416,87 @@ renderer.render();
 const polyLayer = document.getElementById("polyBadges");
 let polyBadgesOn = false;
 const polyBadgeEls = new Map();
-function countTriangles(group) {
-  let tris = 0;
-  group.traverse((node) => {
-    if (!node.isMesh || !node.visible) return;
-    const geo = node.geometry;
-    if (!geo) return;
-    const count = geo.index ? geo.index.count : geo.attributes.position?.count || 0;
-    tris += (count / 3) * (node.isInstancedMesh ? node.count : 1);
-  });
-  return Math.round(tris);
-}
-function polyBadgeFor(key, group) {
-  let badge = polyBadgeEls.get(key);
-  if (!badge) {
-    badge = document.createElement("span");
-    badge.className = "poly-badge";
-    polyLayer.append(badge);
-    polyBadgeEls.set(key, badge);
+function polyBadgeFor(key,group,stamp){
+  let badge=polyBadgeEls.get(key);
+  if(!badge){
+    badge=document.createElement("span");
+    badge.className="poly-badge";
+    polyLayer.append(badge);polyBadgeEls.set(key,badge);
   }
-  if (badge._group !== group) {
-    badge._group = group;
-    badge.textContent = countTriangles(group).toLocaleString("en-US") + " tris";
+  if(!sameStudioValues(badge._triangleStamp,stamp)){
+    badge._triangleStamp=stamp;
+    const text=visibleStudioTriangles(group).toLocaleString("en-US")+" tris";
+    if(badge.textContent!==text)badge.textContent=text;
   }
   return badge;
 }
-const polyAnchor = new THREE.Vector3();
-function placePolyBadge(badge, x, y, z) {
-  polyAnchor.set(x, y, z).project(renderer.camera);
-  const off = polyAnchor.z > 1 || polyAnchor.x < -1.05 || polyAnchor.x > 1.05
-    || polyAnchor.y < -1.05 || polyAnchor.y > 1.05;
-  badge.hidden = off;
-  if (off) return;
-  badge.style.left = ((1 + polyAnchor.x) / 2 * canvas.clientWidth) + "px";
-  badge.style.top = ((1 - polyAnchor.y) / 2 * canvas.clientHeight) + "px";
+const polyAnchor=new THREE.Vector3();
+const polyProjection=new THREE.Matrix4(),polyCameraPose=new THREE.Matrix4();
+let polyWidth=0,polyHeight=0,polyEpoch=0;
+var polyOverviewEpoch=-1,polyOverviewLightRevision=-1;
+function placePolyBadge(badge,x,y,z){
+  const stamp=[polyEpoch,x,y,z];
+  if(sameStudioValues(badge._pose,stamp))return;
+  badge._pose=stamp;
+  polyAnchor.set(x,y,z).project(renderer.camera);
+  const off=Math.abs(polyAnchor.z)>1||polyAnchor.x< -1.05||polyAnchor.x>1.05||
+    polyAnchor.y< -1.05||polyAnchor.y>1.05;
+  if(badge.hidden!==off)badge.hidden=off;
+  if(off)return;
+  const left=((1+polyAnchor.x)/2*polyWidth)+"px",top=((1-polyAnchor.y)/2*polyHeight)+"px";
+  if(badge.style.left!==left)badge.style.left=left;
+  if(badge.style.top!==top)badge.style.top=top;
 }
-function updatePolyBadges() {
-  if (!polyBadgesOn) return;
-  const seen = new Set();
-  for (const entry of carEntries) {
-    if (!entry.group.visible) continue;
+function updatePolyBadges(){
+  if(!polyBadgesOn)return;
+  const {camera}=renderer,width=canvas.clientWidth,height=canvas.clientHeight;
+  if(width!==polyWidth||height!==polyHeight||!polyProjection.equals(camera.projectionMatrix)||!polyCameraPose.equals(camera.matrixWorldInverse)){
+    polyWidth=width;polyHeight=height;polyEpoch++;
+    polyProjection.copy(camera.projectionMatrix);polyCameraPose.copy(camera.matrixWorldInverse);
+  }
+  if(!activeEntry&&polyOverviewEpoch===polyEpoch&&polyOverviewLightRevision===studioLightRevision)return;
+  polyOverviewEpoch=activeEntry?-1:polyEpoch;polyOverviewLightRevision=studioLightRevision;
+  const seen=new Set();
+  for(const entry of (activeEntry?[activeEntry]:carEntries)){
+    if(!entry.group.visible)continue;
     seen.add(entry.carId);
-    placePolyBadge(polyBadgeFor(entry.carId, entry.group),
-      entry.x, entry.meta.height + 0.45, entry.z);
-    if (entry.lowPolyClone?.group.visible) {
-      const key = entry.carId + ":low";
+    const stamp=studioTriangleStamp(entry,entry.group,studioLightRevision,entry===activeEntry);
+    placePolyBadge(polyBadgeFor(entry.carId,entry.group,stamp),entry.x,entry.group.position.y+entry.meta.height+.45,entry.z);
+    if(entry.lowPolyClone?.group.visible){
+      const key=entry.carId+":low",group=entry.lowPolyClone.group;
       seen.add(key);
-      const pos = entry.lowPolyClone.group.position;
-      placePolyBadge(polyBadgeFor(key, entry.lowPolyClone.group),
-        pos.x, entry.meta.height + 0.45, pos.z);
+      placePolyBadge(polyBadgeFor(key,group,[group]),group.position.x,group.position.y+entry.meta.height+.45,group.position.z);
     }
   }
-  for (const [key, badge] of polyBadgeEls) {
-    if (!seen.has(key)) badge.hidden = true;
+  for(const [key,badge] of polyBadgeEls)if(!seen.has(key)){
+    if(!badge.hidden)badge.hidden=true;
+    badge._pose=null;
   }
 }
 function togglePolyBadges() {
   polyBadgesOn = !polyBadgesOn;
+  polyOverviewEpoch=-1;
   polyLayer.hidden = !polyBadgesOn;
   if (polyBadgesOn) updatePolyBadges();
 }
 
+studioRenderGate=createStudioRenderGate();
 let lastFrameAt = performance.now();
+document.addEventListener("visibilitychange",()=>{clearDriveKeys();studioRenderGate.invalidate();});
 function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
-  if (performanceModal.dialog.open) return;
+  if(document.hidden||performanceModal.dialog.open||trafficPopulationModal.dialog.open){studioRenderGate.invalidate();return;}
 
-  updateLotBadges();
-  updatePolyBadges();
-  if (!activeEntry) return;
+  if(!activeEntry){
+    // Exhaust emitted just before returning to the lots still has to expire;
+    // paint its remaining life (including the last removal) then idle.
+    const vfx=studioVfx.group.children.length>0;
+    if(studioNeedsContinuousFrame(null,{vfx})){studioVfx.update(dt);renderer.render();}
+    updateLotBadges();updatePolyBadges();
+    return;
+  }
   // Door swing animation: ease toward open/closed; hide door meshes when closed (0 GPU cost).
   for (const door of activeEntry.doors || []) {
     if (door.damageStatus === "loose" || door.damageStatus === "detached") continue;
@@ -1473,6 +1512,7 @@ function animateStudio(now) {
     door.group.visible = isOpen;
     if (door.doorway) door.doorway.visible = isOpen;
   }
+  const hadVfx=studioVfx.group.children.length>0;
   stepStudioDrive(activeEntry, dt);
   studioVfx.update(dt);
   activeEntry.deformation?.update(dt);
@@ -1489,7 +1529,14 @@ function animateStudio(now) {
   renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
   renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
-  renderer._updateCamera();
-  renderer.render();
+  const moving=studioNeedsContinuousFrame(activeEntry,{
+    keys:driveKeys,rider:!!riderNpc,vfx:hadVfx||studioVfx.group.children.length>0,
+    target:renderer.target,targetY
+  });
+  if(studioRenderGate.shouldRender(activeEntry,moving)){
+    renderer._updateCamera();
+    renderer.render();
+  }
+  updateLotBadges();updatePolyBadges();
 }
 requestAnimationFrame(animateStudio);

@@ -3,7 +3,7 @@
     "id": "dockside_drop",
     "version": 2,
     "title": "Dockside Drop",
-    "briefing": "Travis says you can drive and keep your mouth shut. Come see me at the marina — in person. I don't hire over text. Pays $750 if you're as good as he says. — Redban",
+    "briefing": "Come see me at Redban Marina. I've got a cold parcel to move. Pays $750.",
     "giver": {
       "npcId": "redban"
     },
@@ -30,7 +30,7 @@
         "anchor": "MARINA_VAN",
         "mode": "vehicle",
         "vehicleModel": "cargoVan",
-        "label": "Take Redban's van outside the marina (F).",
+        "label": "Get into Redban's van outside the marina.",
         "modifiers": {
           "docksideStage": "van"
         }
@@ -41,7 +41,7 @@
         "anchor": "MARINA_LOAD",
         "mode": "vehicle",
         "vehicleModel": "cargoVan",
-        "label": "Park at the Citrus Fish Packing loading dock and wait for the package.",
+        "label": "Park at Citrus Fish Packing. Wait for the worker.",
         "modifiers": {
           "docksideStage": "load"
         }
@@ -52,7 +52,7 @@
         "anchor": "BAIT_SHOP",
         "mode": "vehicle",
         "vehicleModel": "cargoVan",
-        "label": "Package loaded. Get it to Sundial Bait & Ice and stop out front.",
+        "label": "Park at Sundial Bait & Ice before time runs out.",
         "modifiers": {
           "docksideStage": "delivery",
           "timeLimitSec": 45
@@ -64,7 +64,7 @@
     "id": "taxi_hotel_run",
     "version": 2,
     "title": "Taxi: Hotel Run",
-    "briefing": "Nico here. Take the yellow cab I set aside at the depot. Pick up Marta near Trailer Row and get her to her night shift at the Vice Key Hotel.",
+    "briefing": "Take your assigned cab. Pick Marta up at Trailer Row and drop her at Laurel Bay.",
     "giver": {
       "npcId": "nico-belic"
     },
@@ -81,7 +81,7 @@
         "anchor": "TAXI_DEPOT",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
-        "label": "Take the yellow cab Nico set aside at the Vice Key Taxi Depot.",
+        "label": "Take your assigned cab at Nico's depot.",
         "modifiers": {
           "depotCab": true
         }
@@ -111,7 +111,7 @@
         "modifiers": {
           "timeLimitSec": 120
         },
-        "label": "Drop Marta at the Vice Key Hotel"
+        "label": "Drop Marta at the Laurel Bay hotel entrance."
       }
     ]
   },
@@ -119,7 +119,7 @@
     "id": "taxi_surf_shop",
     "version": 2,
     "title": "Taxi: Surf Shop Fare",
-    "briefing": "Kai is waiting at his North Loop house with a busted board. Run him down to the surf shop on the South Beach Loop.",
+    "briefing": "Kai's board broke. Pick him up at North Loop and take him to the surf shop.",
     "giver": {
       "npcId": "kai"
     },
@@ -136,7 +136,7 @@
         "anchor": "TAXI_DEPOT",
         "mode": "vehicle",
         "vehicleModel": "yellowTaxiCab",
-        "label": "Steal a yellow cab from the Vice Key Taxi Depot.",
+        "label": "Take your assigned cab at Nico's depot.",
         "modifiers": {
           "depotCab": true
         }
@@ -174,7 +174,7 @@
     "id": "taxi_diner_shift",
     "version": 2,
     "title": "Taxi: Diner Shift",
-    "briefing": "Nico dispatch here. Take your assigned cab, pick up Mrs. Alvarez at Fig Tree Lane, and get her to Seagrape Diner for her shift.",
+    "briefing": "Pick up Mrs. Alvarez on Fig Tree Lane and take her to Seagrape Diner.",
     "giver": {
       "npcId": "nico-belic"
     },
@@ -221,7 +221,7 @@
         "modifiers": {
           "timeLimitSec": 120
         },
-        "label": "Drop Mrs. Alvarez at the Seagrape Diner"
+        "label": "Drop Mrs. Alvarez at the diner entrance."
       }
     ]
   }

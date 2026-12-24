@@ -84,7 +84,7 @@ export function interiorFloor(type, width, depth) {
 
 // Stamp cool contact shadows into the floor once per room. Combining by
 // maximum coverage keeps overlapping legs from producing black patches.
-export function shadeInteriorFloor(map, furniture) {
+export function shadeInteriorFloor(map, furniture, centerZ = 0) {
   const { width, height, data } = map.image;
   const mask = new Float32Array(width * height);
   for (const mesh of furniture) {
@@ -96,7 +96,7 @@ export function shadeInteriorFloor(map, furniture) {
     const rz = (shape.depth / 2 || shape.radiusBottom || 0) * 16;
     if (!rx || !rz) continue;
     const cx = width / 2 + x * 16;
-    const cy = height / 2 - z * 16;
+    const cy = height / 2 - (z - centerZ) * 16;
     for (let j = Math.max(0, Math.floor(cy-rz-4)); j < Math.min(height, cy+rz+4); j++) {
       for (let i = Math.max(0, Math.floor(cx-rx-4)); i < Math.min(width, cx+rx+4); i++) {
         const dx = Math.max(0, Math.abs(i+.5-cx)-rx);

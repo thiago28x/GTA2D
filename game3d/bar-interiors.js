@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {BAR_COUNTER_SURFACE_Y} from "../shared/bar-layouts.js";
 import { parrot, anchorBadge } from "../buildings3d/bar-emblems.js";
 import { createSignLettering } from "../buildings3d/world-sign.js";
 import { barFloor } from "./bar-floor.js";
@@ -95,6 +96,44 @@ function createGlowTexture() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = false;
   return texture;
+}
+
+function stampJukebox(shop, w, trim, c, isJukebox = true) {
+  const sides = [-1, 1];
+  const box = (x,y,z,bw,bh,bd,color,ry=0,rz=0) => shop.part("box",x,y,z,bw,bh,bd,color,ry,rz);
+  const glow = (x,y,z,bw,bh,bd,color) => shop.part("lit",x,y,z,bw,bh,bd,color);
+  const disc = (x,y,z,r,bh,color) => shop.part("round",x,y,z,r*2,bh,r*2,color);
+  box(0,1,-.12,w,2,.74,ink);
+  box(0,.61,.11,w,1.22,.77,0x383353);
+  box(0,2.04,-.02,w+.04,.22,.97,trim);
+  glow(0,2.06,.48,w-.13,.112,.04,c);
+  glow(0,1.59,.27,w-.17,.61,.05,c);
+  box(0,1.59,.31,w-.25,.53,.05,0x10142d);
+  for (let i=-2;i<=2;i++) {
+    const h = .11+((i+3)*7%5)*.067;
+    shop.part("meter",i*.122,1.36+h/2,.344,.07,h,.02,i%2?pink:cyan);
+  }
+  for (const s of sides) {
+    glow(s*(w/2-.06),.68,.52,.058,1.09,.05,c);
+    disc(s*.19,1.26,.406,.08,.083,s<0?red:cyan);
+    glow(s*(w/2-.026),1.94,-.11,.051,.088,.79,c);
+    glow(s*(w/2-.026),1.33,.21,.051,1.28,.075,c);
+  }
+  if (isJukebox) {
+    for (let i=0;i<6;i++) box(0,.33+i*.118,.516,.79,.048,.076,brass);
+    glow(0,2.21,0,.87,.12,.67,pink);
+  }
+}
+
+export function buildJukebox(group, x, z, angle = 0, trim = 0x4a3a30) {
+  const shop = new Workshop(group);
+  shop.at(x, z, angle);
+  stampJukebox(shop, 1.35, trim, brass, true);
+  const p = shop.worldPos(0, 1.65, 0.75);
+  const lamp = new THREE.PointLight(0xff6b9d, 4.5, 4.2, 1.5);
+  lamp.position.copy(p);
+  group.add(lamp);
+  return shop.finish();
 }
 
 export function buildBar(type, plan, group) {
@@ -252,7 +291,7 @@ export function buildBar(type, plan, group) {
         for (let i=-w/2+.1; i<w/2; i += tiki ? .17 : .43) {
           box(i,.61,d/2,.056,.78,.044,tiki?0xefad58:style.trim);
         }
-        box(0,1.13,0,w+.08,.19,d+.15,style.top);
+        box(0,BAR_COUNTER_SURFACE_Y-.095,0,w+.08,.19,d+.15,style.top);
         glow(0,1.015,d/2+.045,w,.055,.05,style.light);
         box(0,1.194,d/2+.077,w,.035,.045,neon?cyan:brass);
         box(0,.29,d/2+.12,w,.055,.065,brass);
@@ -286,6 +325,8 @@ export function buildBar(type, plan, group) {
         disc(0,.067,0,.49,.115,ink);
         disc(0,.39,0,.115,.67,neon?0x92849a:timber);
         disc(0,.25,0,.32,.055,brass);
+        // Slim step ring: shorter stylized rigs rest their toes beneath the counter.
+        disc(0,.59,0,.47,.048,style.trim);
         disc(0,.72,0,w,.085,style.trim);
         disc(0,.808,0,w-.04,.12,style.seat);
         disc(0,.876,0,w-.15,.024,tiki?0xfe7740:neon?0xe75684:0xe27247);
@@ -384,26 +425,7 @@ export function buildBar(type, plan, group) {
       case "arcade":
       case "jukebox": {
         const juke = kind === "jukebox", c = juke?brass:z< -1?cyan:pink;
-        box(0,1,-.12,w,2,.74,ink);
-        box(0,.61,.11,w,1.22,.77,0x383353);
-        box(0,2.04,-.02,w+.04,.22,.97,style.trim);
-        glow(0,2.06,.48,w-.13,.112,.04,c);
-        glow(0,1.59,.27,w-.17,.61,.05,c);
-        box(0,1.59,.31,w-.25,.53,.05,0x10142d);
-        for (let i=-2;i<=2;i++) {
-          const h = .11+((i+3)*7%5)*.067;
-          shop.part("meter",i*.122,1.36+h/2,.344,.07,h,.02,i%2?pink:cyan);
-        }
-        for (const s of sides) {
-          glow(s*(w/2-.06),.68,.52,.058,1.09,.05,c);
-          disc(s*.19,1.26,.406,.08,.083,s<0?red:cyan);
-          glow(s*(w/2-.026),1.94,-.11,.051,.088,.79,c);
-          glow(s*(w/2-.026),1.33,.21,.051,1.28,.075,c);
-        }
-        if (juke) {
-          for (let i=0;i<6;i++) box(0,.33+i*.118,.516,.79,.048,.076,brass);
-          glow(0,2.21,0,.87,.12,.67,pink);
-        }
+        stampJukebox(shop, w, style.trim, c, juke);
         break;
       }
       case "tank":

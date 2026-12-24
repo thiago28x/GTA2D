@@ -2,10 +2,134 @@ import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
 import { createNameTag } from "./nametag.js";
 import { LOAD_PAUSE_MS, LOAD_WALK_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
+import { DEFAULT_CAR_PARKING_SIZE, isCarParkingObjective } from "../shared/building-parking.js";
 
 const PICKUP = 0xffc61a;
 const DESTINATION = 0xf43f7f;
 const PARKING_DROP = 0x22f06a;
+const DASH_LEN = 0.52;
+const DASH_GAP = 0.34;
+const DASH_THICKNESS = 0.13;
+
+function buildDashedRectMeshes(dashGroup, dashGeo, borderMat, w, l) {
+  const t = DASH_THICKNESS;
+  const borders = [];
+  const addEdge = (edgeLen, horizontal, fixedCoord) => {
+    const count = Math.max(2, Math.floor((edgeLen + DASH_GAP) / (DASH_LEN + DASH_GAP)));
+    const dashLen = Math.max(0.24, (edgeLen - (count - 1) * DASH_GAP) / count);
+    const step = dashLen + DASH_GAP;
+    const start = -edgeLen * 0.5 + dashLen * 0.5;
+    for (let i = 0; i < count; i++) {
+      const along = start + i * step;
+      const dash = new THREE.Mesh(dashGeo, borderMat);
+      dash.rotation.x = -Math.PI / 2;
+      if (horizontal) {
+        dash.scale.set(dashLen, t, 1);
+        dash.position.set(along, 0, fixedCoord);
+      } else {
+        dash.scale.set(t, dashLen, 1);
+        dash.position.set(fixedCoord, 0, along);
+      }
+      dashGroup.add(dash);
+      borders.push(dash);
+    }
+  };
+  addEdge(w, true, -l * 0.5 + t * 0.5);
+  addEdge(w, true, l * 0.5 - t * 0.5);
+  const sideLen = Math.max(0.6, l - t * 2);
+  addEdge(sideLen, false, -w * 0.5 + t * 0.5);
+  addEdge(sideLen, false, w * 0.5 - t * 0.5);
+  return borders;
+}
+
+/**
+ * Renders one green dashed parking-bay rectangle per owned home storage bay
+ * (1 bay for 1-car homes / trailers, 2 separate bays for 2-car garage homes).
+ */
+export class OwnedGarageBayMarkers {
+  constructor(scene, groundHeight = null) {
+    this.groundHeight = groundHeight;
+    this.group = new THREE.Group();
+    this.group.name = "OwnedGarageBays";
+    this.entries = [];
+    this.animTime = 0;
+    this._dashGeo = new THREE.PlaneGeometry(1, 1);
+    this._fillGeo = new THREE.PlaneGeometry(1, 1);
+    scene.add(this.group);
+  }
+
+  _clear() {
+    for (const entry of this.entries) {
+      this.group.remove(entry.holder);
+      entry.fillMat.dispose();
+      entry.borderMat.dispose();
+    }
+    this.entries = [];
+  }
+
+  setBays(bays = []) {
+    this._clear();
+    for (const bay of bays) {
+      if (!Number.isFinite(bay?.x) || !Number.isFinite(bay?.z)) continue;
+      const w = Math.max(1.2, (bay.width || 2.6) - 0.14);
+      const l = Math.max(1.8, (bay.length || 4.8) - 0.14);
+      const holder = new THREE.Group();
+      const y = (this.groundHeight?.(bay.x, bay.z) ?? 0) + (bay.source === "garage-bay" ? 0.19 : 0.14);
+      holder.position.set(bay.x, y, bay.z);
+      holder.rotation.y = bay.heading ?? 0;
+
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: PARKING_DROP, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide,
+      });
+      const fill = new THREE.Mesh(this._fillGeo, fillMat);
+      fill.rotation.x = -Math.PI / 2;
+      fill.position.y = -0.01;
+      fill.scale.set(Math.max(0.4, w - DASH_THICKNESS * 2), Math.max(0.4, l - DASH_THICKNESS * 2), 1);
+
+      const borderMat = new THREE.MeshBasicMaterial({
+        color: PARKING_DROP, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide,
+      });
+      const dashGroup = new THREE.Group();
+      const dashes = buildDashedRectMeshes(dashGroup, this._dashGeo, borderMat, w, l);
+
+      holder.add(fill, dashGroup);
+      holder.visible = false;
+      this.group.add(holder);
+      this.entries.push({ bay, holder, fillMat, borderMat, dashes, halfW: w * 0.5, halfL: l * 0.5 });
+    }
+  }
+
+  isInsideBay(entry, x, z) {
+    const dx = x - entry.bay.x;
+    const dz = z - entry.bay.z;
+    const h = entry.bay.heading ?? 0;
+    const c = Math.cos(h), s = Math.sin(h);
+    const localX = dx * c - dz * s;
+    const localZ = dx * s + dz * c;
+    return Math.abs(localX) <= entry.halfW + 0.35 && Math.abs(localZ) <= entry.halfL + 0.35;
+  }
+
+  update(player, dt = 0, visible = true, maxDist = 48) {
+    this.animTime += dt;
+    this.group.visible = visible && this.entries.length > 0;
+    if (!this.group.visible || !player) return;
+    const px = player.isInVehicle && player.vehicle ? player.vehicle.x : player.x;
+    const pz = player.isInVehicle && player.vehicle ? player.vehicle.z : player.z;
+    for (const entry of this.entries) {
+      const dist = Math.hypot(px - entry.bay.x, pz - entry.bay.z);
+      entry.holder.visible = dist <= maxDist;
+      if (!entry.holder.visible) continue;
+      const inside = player.isInVehicle && this.isInsideBay(entry, px, pz);
+      const pulse = Math.sin(this.animTime * 3.2) * 0.04;
+      entry.fillMat.opacity = (inside ? 0.28 : 0.11) + pulse;
+      entry.borderMat.opacity = inside ? 1.0 : 0.88;
+    }
+  }
+
+  setVisible(visible) {
+    this.group.visible = visible && this.entries.length > 0;
+  }
+}
 
 // Curb spot inside the objective ring where the passenger waits / gets out.
 function curbSpot(objective) {
@@ -13,8 +137,10 @@ function curbSpot(objective) {
 }
 
 export class MissionMarker {
-  constructor(scene, groundHeight = null) {
+  constructor(scene, groundHeight = null, { resolveParkingBox = null, showChevron = true } = {}) {
     this.groundHeight = groundHeight;
+    this.resolveParkingBox = resolveParkingBox;
+    this.showChevron = showChevron;
     this.group = new THREE.Group();
     this.group.visible = false;
     this.ring = new THREE.Mesh(
@@ -29,25 +155,23 @@ export class MissionMarker {
     this.disc.rotation.x = -Math.PI / 2;
     this.disc.position.y = -0.02;
 
-    // Rectangular green parking-spot marker for Dockside Drop bays.
+    // Dashed green rectangular parking-spot marker for car/parking objectives & paths.
     this.parkGroup = new THREE.Group();
     this.parkGroup.visible = false;
     this.parkFillMat = new THREE.MeshBasicMaterial({
-      color: PARKING_DROP, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide,
+      color: PARKING_DROP, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide,
     });
     this.parkFill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.parkFillMat);
     this.parkFill.rotation.x = -Math.PI / 2;
     this.parkFill.position.y = -0.01;
     this.parkBorderMat = new THREE.MeshBasicMaterial({
-      color: PARKING_DROP, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide,
+      color: PARKING_DROP, transparent: true, opacity: 0.94, depthWrite: false, side: THREE.DoubleSide,
     });
-    const borderGeo = new THREE.PlaneGeometry(1, 1);
-    this.parkBorders = Array.from({ length: 4 }, () => {
-      const bar = new THREE.Mesh(borderGeo, this.parkBorderMat);
-      bar.rotation.x = -Math.PI / 2;
-      return bar;
-    });
-    this.parkGroup.add(this.parkFill, ...this.parkBorders);
+    this.parkDashGeo = new THREE.PlaneGeometry(1, 1);
+    this.parkBorders = [];
+    this.parkDashGroup = new THREE.Group();
+    this.parkGroup.add(this.parkFill, this.parkDashGroup);
+    this._parkSizeKey = "";
 
     // Small floating chevron: readable at distance without the old
     // 12-unit beacon cylinder swallowing the street.
@@ -60,6 +184,7 @@ export class MissionMarker {
     stem.position.y = 0.44;
     this.chevron.add(tip, stem);
     this.chevron.position.y = 2.7;
+    this.chevron.visible = showChevron;
     this.chevMat = chevMat;
     this.group.add(this.ring, this.disc, this.parkGroup, this.chevron);
     scene.add(this.group);
@@ -104,21 +229,62 @@ export class MissionMarker {
   }
 
   _layoutParkBox(width, length) {
-    // Slightly inset inside the painted stall stripes so the green frame reads
-    // cleanly inside the bay without overlapping the white paint.
-    const w = Math.max(1.2, width - 0.18);
-    const l = Math.max(1.8, length - 0.18);
-    const t = 0.13;
-    this.parkFill.scale.set(w - t * 2, l - t * 2, 1);
-    const [north, south, west, east] = this.parkBorders;
-    north.scale.set(w, t, 1);
-    north.position.set(0, 0, -l * 0.5 + t * 0.5);
-    south.scale.set(w, t, 1);
-    south.position.set(0, 0, l * 0.5 - t * 0.5);
-    west.scale.set(t, l - t * 2, 1);
-    west.position.set(-w * 0.5 + t * 0.5, 0, 0);
-    east.scale.set(t, l - t * 2, 1);
-    east.position.set(w * 0.5 - t * 0.5, 0, 0);
+    // Slightly inset inside the painted stall stripes so the dashed green frame
+    // reads cleanly inside the bay without overlapping curb/stall paint.
+    const w = Math.max(1.2, width - 0.14);
+    const l = Math.max(1.8, length - 0.14);
+    const t = DASH_THICKNESS;
+    const key = w.toFixed(2) + "x" + l.toFixed(2);
+    if (this._parkSizeKey === key) return;
+    this._parkSizeKey = key;
+
+    this.parkFill.scale.set(Math.max(0.4, w - t * 2), Math.max(0.4, l - t * 2), 1);
+
+    // Rebuild evenly spaced dashed segments along all 4 perimeter edges.
+    while (this.parkDashGroup.children.length) {
+      this.parkDashGroup.remove(this.parkDashGroup.children.at(-1));
+    }
+    this.parkBorders = [];
+
+    const addEdge = (edgeLen, horizontal, fixedCoord) => {
+      const count = Math.max(2, Math.floor((edgeLen + DASH_GAP) / (DASH_LEN + DASH_GAP)));
+      const dashLen = Math.max(0.24, (edgeLen - (count - 1) * DASH_GAP) / count);
+      const step = dashLen + DASH_GAP;
+      const start = -edgeLen * 0.5 + dashLen * 0.5;
+      for (let i = 0; i < count; i++) {
+        const along = start + i * step;
+        const dash = new THREE.Mesh(this.parkDashGeo, this.parkBorderMat);
+        dash.rotation.x = -Math.PI / 2;
+        if (horizontal) {
+          dash.scale.set(dashLen, t, 1);
+          dash.position.set(along, 0, fixedCoord);
+        } else {
+          dash.scale.set(t, dashLen, 1);
+          dash.position.set(fixedCoord, 0, along);
+        }
+        this.parkDashGroup.add(dash);
+        this.parkBorders.push(dash);
+      }
+    };
+
+    addEdge(w, true, -l * 0.5 + t * 0.5);
+    addEdge(w, true, l * 0.5 - t * 0.5);
+    const sideLen = Math.max(0.6, l - t * 2);
+    addEdge(sideLen, false, -w * 0.5 + t * 0.5);
+    addEdge(sideLen, false, w * 0.5 - t * 0.5);
+  }
+
+  _resolveParkBox(objective) {
+    if (!objective || objective.driveThrough || objective.role==="ride") return null;
+    if (objective.parkingBox) return objective.parkingBox;
+    const dockStage = objective.dockside?.stage;
+    if (dockStage === "load" || dockStage === "delivery") {
+      return { width: 2.57, length: 4.24, heading: 0 };
+    }
+    if (!isCarParkingObjective(objective)) return null;
+    const resolved = this.resolveParkingBox?.(objective);
+    if (resolved) return resolved;
+    return { width: DEFAULT_CAR_PARKING_SIZE.width, length: DEFAULT_CAR_PARKING_SIZE.length, heading: 0 };
   }
 
   update(run) {
@@ -128,19 +294,18 @@ export class MissionMarker {
     // NPC, take_car is owned by the car marker, everything else ring/bay+chevron.
     this.group.visible = Boolean(objective && objective.kind !== "intro" && objective.kind !== "take_car");
     if (objective) {
-      const dockStage = objective.dockside?.stage;
-      const parkBox = objective.parkingBox
-        ?? ((dockStage === "load" || dockStage === "delivery")
-          ? { width: 2.57, length: 4.24, heading: 0 }
-          : null);
+      const parkBox = this._resolveParkBox(objective);
       this.parkBox = parkBox;
       this.color = parkBox ? PARKING_DROP : (objective.role === "dropoff" || run.stepIndex > 0 ? DESTINATION : PICKUP);
-      const ground = this.groundHeight?.(objective.x, objective.z) ?? 0;
-      const zoneVisible = objective.kind !== "talk";
-      this.group.position.set(objective.x, ground + (parkBox ? 0.14 : 0.2), objective.z);
+      const px = Number.isFinite(parkBox?.x) ? parkBox.x : objective.x;
+      const pz = Number.isFinite(parkBox?.z) ? parkBox.z : objective.z;
+      const ground = this.groundHeight?.(px, pz) ?? 0;
+      const zoneVisible = objective.kind !== "talk" && !objective.venue;
+      this.group.position.set(px, ground + (parkBox ? 0.14 : 0.2), pz);
       this.ring.visible = zoneVisible && !parkBox;
       this.disc.visible = zoneVisible && !parkBox;
       this.parkGroup.visible = zoneVisible && Boolean(parkBox);
+      this.chevron.visible = this.showChevron;
       if (parkBox) {
         this._layoutParkBox(parkBox.width, parkBox.length);
         this.parkGroup.rotation.y = parkBox.heading ?? 0;
@@ -306,7 +471,7 @@ const WORKER_CONFIG = {
   hair: "short", hairColor: "#241f29", hat: "cap", hatColor: "#2c6ea8",
 };
 
-function crateMesh(size = 0.72) {
+export function crateMesh(size = 0.72) {
   const group = new THREE.Group();
   const wood = new THREE.MeshLambertMaterial({ color: 0xa9743f });
   const dark = new THREE.MeshLambertMaterial({ color: 0x7d5228 });

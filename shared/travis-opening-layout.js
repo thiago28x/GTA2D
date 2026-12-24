@@ -13,7 +13,7 @@ export const REDBAN_HANDOFF_DELAY_MS = 4000;
 export const TRAVIS_REACTION = Object.freeze({
   id: "luana-caminos:get_travis_a_car:2",
   npcId: "luana-caminos", sender: "Luana",
-  text: "He repainted Jake’s truck and still peeled out like everyone knew it was him. Thanks for taking care of it.",
+  text: "Travis liked the truck. Thanks for getting it here.",
 });
 
 export function withTravisOpeningAssets(map) {

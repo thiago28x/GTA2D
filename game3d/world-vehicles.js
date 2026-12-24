@@ -45,18 +45,22 @@ export class WorldVehiclesManager {
   }
 
   applyMetaList(metaList = []) {
-    // Welcome describes the entire island. Build meshes lazily when the
-    // first nearby snapshot arrives, including parked vehicles.
+    // Welcome and interest messages share the same metadata path. Build
+    // meshes only once a nearby snapshot arrives, including parked vehicles.
     for (const m of metaList) {
       if (!m?.n) continue;
       const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
+      if (!vehicle) {
+        this.metadata.set(m.n, m);
+        continue;
+      }
       const finish = installedPaintFinish(m.upgrades);
       const decal = installedAfterhoursDecal(m.upgrades);
       const wing = installedMoonlightWing(m.model, m.upgrades);
-      if (vehicle && JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
+      if (JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
         this.closeups.remove(vehicle);
       }
-      if (vehicle && ((m.color !== undefined && vehicle.colorHex !== m.color) || installedPaintFinish(vehicle.upgrades) !== finish || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing)) {
+      if ((m.color !== undefined && vehicle.colorHex !== m.color) || installedPaintFinish(vehicle.upgrades) !== finish || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing) {
         this.closeups.remove(vehicle);
         const color = m.color === undefined ? vehicle.colorHex : m.color;
         const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal, wing, finish });
@@ -76,12 +80,10 @@ export class WorldVehiclesManager {
         if (parent) parent.add(vehicle.group);
         vehicle.syncTransform();
       }
-      if (vehicle) {
-        vehicle.storyUnavailable = Boolean(m.storyUnavailable);
-        vehicle.ownedVehicleId = m.ownedVehicleId || null;
-        vehicle.upgrades = m.upgrades || null;
-        vehicle.spec = applyUpgradesToSpec(getVehicleSpec(vehicle.carId), m.upgrades);
-      }
+      vehicle.storyUnavailable = Boolean(m.storyUnavailable);
+      vehicle.ownedVehicleId = m.ownedVehicleId || null;
+      vehicle.upgrades = m.upgrades || null;
+      vehicle.spec = applyUpgradesToSpec(getVehicleSpec(vehicle.carId), m.upgrades);
       this.metadata.set(m.n, m);
     }
   }
@@ -125,6 +127,7 @@ export class WorldVehiclesManager {
         batchVehicleBody(built);
         v = new DrivableVehicle({
           map: this.map,
+          staticGround: true,
           id: `veh_${m.n}`,
           carId: m.model,
           colorHex: m.color ?? null,
@@ -265,8 +268,6 @@ export class WorldVehiclesManager {
       const v = this.list[i];
       if (v.netId === localDrivenNetId) continue;
 
-      const prevX = v.x;
-      const prevZ = v.z;
       const prevAlt = v.altitude || 0;
       const prevFall = v.fallAngle || 0;
       const prevBounce = v.bounceY || 0;
@@ -294,7 +295,13 @@ export class WorldVehiclesManager {
         v.updateSinking(dt);
       } else if (
         dt > 0.0001 &&
-        (Math.hypot(v.x - prevX, v.z - prevZ) > 0.0005 ||
+        // Compare to the rendered pose, rather than only this frame's
+        // delta: a parked correction can change yaw or accumulate subpixel
+        // translation without changing net state. Crush/repair snapshots
+        // can also change body height while the car remains stationary.
+        (Math.hypot(v.x - v.group.position.x, v.z - v.group.position.z) > 0.0005 ||
+          Math.abs(shortestAngleDiff(v.group.rotation.y, v.heading)) > 0.0005 ||
+          (v.bodyGroup && v.bodyGroup.scale.y !== (v.crushed ? 0.45 : 1)) ||
           Math.abs((v.altitude || 0) - prevAlt) > 0.0005 ||
           Math.abs((v.fallAngle || 0) - prevFall) > 0.001 ||
           Math.abs((v.bounceY || 0) - prevBounce) > 0.001)

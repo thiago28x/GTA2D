@@ -24,7 +24,9 @@ test("Rust Harbor street lamps follow the authored streets without duplicating p
 });
 
 test("legacy standalone streetlights still match their collision on Pelican Strip", () => {
-  const map = readMap("pelican-strip-4");
+  const current = readMap("pelican-strip-4");
+  const {paths: _paths, ...legacyRoads} = current.roads;
+  const map = {...current, roads: legacyRoads, terrain: {...current.terrain, roadsideLights: false}};
   const lamps = getLampSpots(map);
   expect(lamps.length).toBeGreaterThan(0);
   expect(lamps.every(lamp => !lamp.onUtilityPole)).toBe(true);

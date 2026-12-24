@@ -1,4 +1,4 @@
-import { dailyHeat } from "../db/heat.js";
+import { scheduleDailyHeat } from "../db/heat.js";
 import { PLAYER_MESH_IDS, DEFAULT_AVATARS, isValidMesh } from "../../data/player-meshes.js";
 import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
 import { verifyGoogleIdToken } from "./providers/google-oidc.js";
@@ -11,8 +11,8 @@ const SESSION_RENEW_WHEN_UNDER_MS = SESSION_TTL_MS - DAY_MS;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
-export const normalizeEmail = (e) => String(e || "").trim().toLowerCase();
-export const validUsername = (u) => USERNAME_RE.test(String(u || ""));
+export const normalizeEmail = (e) => typeof e === "string" ? e.trim().toLowerCase() : "";
+export const validUsername = (u) => typeof u === "string" && USERNAME_RE.test(u);
 
 export async function hashToken(token) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
@@ -40,15 +40,16 @@ export function createAuthService({
   const admins = new Set(adminEmails.map(normalizeEmail));
 
   async function issueSession(user, ttlMs = SESSION_TTL_MS, opts = {}) {
-    if (!opts.isImpersonation) await dailyHeat(store.sql, user.id);
     const token = newToken();
+    const tokenHash = await hashToken(token);
     await store.createSession({
       playerId: user.id,
-      tokenHash: await hashToken(token),
+      tokenHash,
       expiresAt: new Date(Date.now() + ttlMs),
       isImpersonation: !!opts.isImpersonation,
       impersonatedBy: opts.impersonatedBy ?? null,
     });
+    if (!opts.isImpersonation) scheduleDailyHeat(store.sql, user.id, tokenHash);
     return token;
   }
 
@@ -75,7 +76,9 @@ export function createAuthService({
 
       const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
       const id = crypto.randomUUID();
-      const role = admins.has(emailNorm) ? "admin" : "player";
+      // Password sign-up does not verify ownership of the asserted mailbox.
+      // Preserve the direct-local developer fixture behavior, not live role grants.
+      const role = devMode && admins.has(emailNorm) ? "admin" : "player";
       let base = wantsName ? username : derivedUsername(emailNorm);
       if (!wantsName && isReservedUsername(base)) base = "driver";
 
@@ -118,7 +121,7 @@ export function createAuthService({
       const good = await Bun.password.verify(password, hash).catch(() => false);
       if (!cred || !good) return generic;
       let user = cred.user;
-      if (admins.has(emailNorm) && user.role !== "admin") {
+      if (devMode && admins.has(emailNorm) && user.role !== "admin") {
         await store.setRole(user.id, "admin");
         user = { ...user, role: "admin" };
       }
@@ -139,6 +142,9 @@ export function createAuthService({
       }
 
       const emailNorm = normalizeEmail(verified.email);
+      const domain = emailNorm.split("@").at(-1);
+      const authoritativeAdmin = admins.has(emailNorm) && verified.emailVerified === true &&
+        (domain === "gmail.com" || domain === "googlemail.com" || verified.hostedDomain?.toLowerCase() === domain);
       let user = await store.findAccountByIdentity("google", verified.sub);
 
       if (!user) {
@@ -152,19 +158,22 @@ export function createAuthService({
               message: "Google email must be verified to link this account.",
             };
           }
-          await store.linkIdentity({
+          const linked = await store.linkIdentity({
             playerId: existing.id,
             provider: "google",
             providerSubject: verified.sub,
             providerEmail: verified.email,
             providerEmailVerified: verified.emailVerified,
           });
-          user = existing;
+          // A concurrent first OAuth login may have linked this subject
+          // elsewhere; never issue a session for an identity not actually bound.
+          user = linked.ok ? existing : await store.findAccountByIdentity("google", verified.sub);
+          if (!user) return {ok:false,status:409,error:"signup_failed",message:"Could not create Google account."};
         }
       }
 
       if (user) {
-        if (admins.has(emailNorm) && user.role !== "admin") {
+        if (authoritativeAdmin && user.role !== "admin") {
           await store.setRole(user.id, "admin");
           user = { ...user, role: "admin" };
         }
@@ -184,7 +193,7 @@ export function createAuthService({
       }
 
       const id = crypto.randomUUID();
-      const role = admins.has(emailNorm) ? "admin" : "player";
+      const role = authoritativeAdmin ? "admin" : "player";
       let base = wantsName ? username : derivedUsername(emailNorm);
       if (!wantsName && isReservedUsername(base)) base = "driver";
 
@@ -267,7 +276,9 @@ export function createAuthService({
     },
 
     async logout(token) {
-      await store.revokeSession(await hashToken(token));
+      if(typeof token!=="string"||token.length<20||token.length>100)return null;
+      const digest=await hashToken(token);
+      return await store.revokeSession(digest)?digest:null;
     },
 
     /** Returns the user for a valid, non-banned session token, else null. */
@@ -286,8 +297,8 @@ export function createAuthService({
       if (!isValidMesh(playerMesh)) {
         return { ok: false, status: 400, error: "invalid_mesh", message: "Invalid character selection." };
       }
-      const wantsName = username !== undefined && username !== null && String(username).trim() !== "";
-      const cleanName = wantsName ? String(username).trim() : undefined;
+      const wantsName = username != null && (typeof username !== "string" || username.trim() !== "");
+      const cleanName = wantsName && typeof username === "string" ? username.trim() : undefined;
       if (wantsName && !validUsername(cleanName)) {
         return { ok: false, status: 400, error: "invalid_username", message: "Username: 3-20 letters, numbers or _." };
       }

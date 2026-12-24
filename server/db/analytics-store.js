@@ -18,7 +18,7 @@ const MAX_SESSION_SECONDS = 4 * 3600; // crashed tabs must not inflate playtime
 const TZ = "America/Sao_Paulo";
 
 const clean = (v, max = 120) => {
-  const s = String(v ?? "").trim().slice(0, max);
+  const s = typeof v === "string" ? v.trim().slice(0, max) : "";
   return s || null;
 };
 
@@ -36,7 +36,7 @@ export function cleanAttribution(raw = {}) {
     }
   }
   const device = clean(a.deviceType ?? a.device_type, 20)?.toLowerCase();
-  const countryRaw = String(a.countryCode ?? a.country_code ?? "").trim().toUpperCase();
+  const countryRaw = clean(a.countryCode ?? a.country_code, 120)?.toUpperCase() ?? "";
   const country = countryRaw.length === 2 ? countryRaw : null;
   return {
     utmSource: clean(a.utmSource ?? a.utm_source),
@@ -161,57 +161,67 @@ export const memoryAnalyticsMethods = {
   },
 
   async getAnalyticsSummary({ days = 30 } = {}) {
-    const since = Date.now() - days * 86400_000;
-    const today = spDay(Date.now());
-    const groups = new Map();
-    for (const p of this.players.values()) {
-      if (!p.createdAt || p.isTest || p.role === "admin") continue;
-      if (!this.credentials?.has(p.id) && ![...(this.identities?.values() || [])].includes(p.id)) continue;
-      if (Date.parse(p.createdAt) < since) continue;
-      const date = spDay(p.createdAt);
-      const key = [date, p.utmSource || "", p.utmCampaign || "", p.utmContent || ""].join("|");
-      let g = groups.get(key);
-      if (!g) {
-        g = {
-          date, utmSource: p.utmSource ?? null, utmCampaign: p.utmCampaign ?? null,
-          utmContent: p.utmContent ?? null, signups: 0, setupDone: 0, played: 0,
-          activated: 0, d1: 0, d1Eligible: 0, d7: 0, d7Eligible: 0,
-          sessions: 0, sessionSeconds: 0,
-        };
-        groups.set(key, g);
+    const now=Date.now();
+    const since=now-days*86400_000;
+    const today=spDay(now),d1Cutoff=addDays(today,-1),d7Cutoff=addDays(today,-8);
+    const groups=new Map(),cohort=[],cohortIds=new Set();
+    const identities=new Set(this.identities?.values()??[]);
+    const recent={signups1h:0,signups24h:0,signups7d:0,activated24h:0};
+    for(const p of this.players.values()){
+      if(!p.createdAt||p.isTest||p.role==="admin")continue;
+      if(!this.credentials?.has(p.id)&&!identities.has(p.id))continue;
+      const created=Date.parse(p.createdAt);
+      if(!Number.isFinite(created))continue;
+      const age=now-created;
+      if(age<3600_000)recent.signups1h++;
+      if(age<86400_000)recent.signups24h++;
+      if(age<7*86400_000)recent.signups7d++;
+      if(p.activatedAt&&now-Date.parse(p.activatedAt)<86400_000)recent.activated24h++;
+      if(created>=since){cohort.push(p);cohortIds.add(p.id);}
+    }
+
+    // Scan sessions once rather than scanning every historical session for
+    // each account. An unfinished session still counts for retention, but
+    // only completed durations count toward time/mean-session metrics.
+    const byPlayer=new Map();
+    for(const session of this.playSessions.values()){
+      if(session.isTest||session.isImpersonation||!cohortIds.has(session.playerId))continue;
+      const started=Date.parse(session.startedAt);
+      if(!Number.isFinite(started))continue;
+      let aggregate=byPlayer.get(session.playerId);
+      if(!aggregate){aggregate={days:new Set(),count:0,seconds:0};byPlayer.set(session.playerId,aggregate);}
+      aggregate.days.add(spDay(started));
+      if(session.durationSeconds!=null){aggregate.count++;aggregate.seconds+=session.durationSeconds;}
+    }
+
+    for(const p of cohort){
+      const date=spDay(p.createdAt);
+      // Attribution values may contain the old "|" separator; structured
+      // keys distinguish those cohorts like the PostgreSQL GROUP BY does.
+      const key=JSON.stringify([date,p.utmSource??null,p.utmCampaign??null,p.utmContent??null]);
+      let g=groups.get(key);
+      if(!g){
+        g={date,utmSource:p.utmSource??null,utmCampaign:p.utmCampaign??null,utmContent:p.utmContent??null,
+          signups:0,setupDone:0,played:0,activated:0,d1:0,d1Eligible:0,d7:0,d7Eligible:0,sessions:0,sessionSeconds:0};
+        groups.set(key,g);
       }
       g.signups++;
-      if (p.setupCompletedAt || p.onboarded) g.setupDone++;
-      if (p.firstPlayAt) g.played++;
-      if (p.activatedAt) g.activated++;
-      if (date <= addDays(today, -1)) g.d1Eligible++;
-      if (date <= addDays(today, -8)) g.d7Eligible++;
-      const sessionDays = new Set();
-      for (const s of this.playSessions.values()) {
-        if (s.playerId !== p.id || s.isTest || s.isImpersonation) continue;
-        sessionDays.add(spDay(s.startedAt));
-        if (s.durationSeconds != null) {
-          g.sessions++;
-          g.sessionSeconds += s.durationSeconds;
-        }
+      if(p.setupCompletedAt||p.onboarded)g.setupDone++;
+      if(p.firstPlayAt)g.played++;
+      if(p.activatedAt)g.activated++;
+      const aggregate=byPlayer.get(p.id);
+      if(date<=d1Cutoff){
+        g.d1Eligible++;
+        if(aggregate?.days.has(addDays(date,1)))g.d1++;
       }
-      if (sessionDays.has(addDays(date, 1))) g.d1++;
-      if ([6, 7, 8].some((n) => sessionDays.has(addDays(date, n)))) g.d7++;
+      if(date<=d7Cutoff){
+        g.d7Eligible++;
+        if(aggregate&&[6,7,8].some(n=>aggregate.days.has(addDays(date,n))))g.d7++;
+      }
+      if(aggregate){g.sessions+=aggregate.count;g.sessionSeconds+=aggregate.seconds;}
     }
-    const rows = [...groups.values()].map(shapeRow)
-      .sort((a, b) => b.date.localeCompare(a.date) || b.signups - a.signups);
-    const now = Date.now();
-    const recent = { signups1h: 0, signups24h: 0, signups7d: 0, activated24h: 0 };
-    for (const p of this.players.values()) {
-      if (!p.createdAt || p.isTest || p.role === "admin") continue;
-      if (!this.credentials?.has(p.id) && ![...(this.identities?.values() || [])].includes(p.id)) continue;
-      const age = now - Date.parse(p.createdAt);
-      if (age < 3600_000) recent.signups1h++;
-      if (age < 86400_000) recent.signups24h++;
-      if (age < 7 * 86400_000) recent.signups7d++;
-      if (p.activatedAt && now - Date.parse(p.activatedAt) < 86400_000) recent.activated24h++;
-    }
-    return { days, timezone: TZ, totals: totalsOf(rows), rows, recent };
+    const rows=[...groups.values()].map(shapeRow).sort((a,b)=>b.date.localeCompare(a.date)||b.signups-a.signups);
+    return {days,timezone:TZ,totals:totalsOf(rows),rows,recent};
   },
 };
 
@@ -226,55 +236,54 @@ export const pgAnalyticsMethods = {
   },
 
   async startPlaySession({ playerId, regionId = null, isImpersonation = false }) {
-    const rows = await this.sql`
-      SELECT first_play_at, is_test FROM players WHERE id = ${playerId}
-    `;
-    const isTest = !!rows[0]?.is_test;
-    const firstPlay = !!rows.length && !rows[0].first_play_at && !isImpersonation;
-    const inserted = await this.sql`
-      INSERT INTO play_sessions (player_id, start_region_id, is_test, is_impersonation)
-      VALUES (${playerId}, ${regionId}, ${isTest}, ${!!isImpersonation})
-      RETURNING id
-    `;
-    if (!isImpersonation) {
-      await this.sql`
-        UPDATE players SET
-          first_play_at = COALESCE(first_play_at, NOW()),
-          last_active_at = NOW(),
-          session_count = session_count + 1,
-          updated_at = NOW()
-        WHERE id = ${playerId}
+    return this.sql.begin(async tx => {
+      const [row] = await tx`
+        SELECT first_play_at, is_test FROM players WHERE id = ${playerId} FOR NO KEY UPDATE
       `;
-      if (firstPlay) {
-        await this.recordAnalyticsEvent({ playerId, eventName: "first_play", regionId, isTest });
+      if (!row) return { sessionId: null, firstPlay: false };
+      const isTest = !!row.is_test;
+      const firstPlay = !row.first_play_at && !isImpersonation;
+      const [inserted] = await tx`
+        INSERT INTO play_sessions (player_id, start_region_id, is_test, is_impersonation)
+        VALUES (${playerId}, ${regionId}, ${isTest}, ${!!isImpersonation})
+        RETURNING id
+      `;
+      if (!isImpersonation) {
+        await tx`
+          UPDATE players SET first_play_at = COALESCE(first_play_at, NOW()),
+            last_active_at = GREATEST(last_active_at, NOW()), session_count = session_count + 1, updated_at = NOW()
+          WHERE id = ${playerId}
+        `;
+        if (firstPlay) await tx`
+          INSERT INTO analytics_events (player_id, event_name, region_id, is_test)
+          VALUES (${playerId}, 'first_play', ${regionId}, ${isTest})
+        `;
       }
-    }
-    return { sessionId: inserted[0].id, firstPlay };
+      return { sessionId: inserted.id, firstPlay };
+    });
   },
 
   async endPlaySession({ sessionId, regionId = null, endReason = "disconnect" }) {
     if (!sessionId) return false;
-    const rows = await this.sql`
-      UPDATE play_sessions SET
-        ended_at = NOW(),
-        duration_seconds = LEAST(${MAX_SESSION_SECONDS},
-          GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)),
-        end_reason = ${endReason},
-        end_region_id = ${regionId}
-      WHERE id = ${sessionId} AND ended_at IS NULL
-      RETURNING player_id, duration_seconds, is_impersonation
-    `;
-    if (!rows.length) return false;
-    if (!rows[0].is_impersonation) {
-      await this.sql`
-        UPDATE players SET
-          total_play_seconds = total_play_seconds + ${Number(rows[0].duration_seconds)},
-          last_active_at = NOW(),
-          updated_at = NOW()
-        WHERE id = ${rows[0].player_id}
+    return this.sql.begin(async tx => {
+      const [row] = await tx`
+        UPDATE play_sessions SET ended_at = NOW(),
+          duration_seconds = LEAST(${MAX_SESSION_SECONDS},
+            GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)),
+          end_reason = ${endReason}, end_region_id = ${regionId}
+        WHERE id = ${sessionId} AND ended_at IS NULL
+        RETURNING player_id, duration_seconds, is_impersonation
       `;
-    }
-    return true;
+      if (!row) return false;
+      if (!row.is_impersonation) {
+        await tx`
+          UPDATE players SET total_play_seconds = total_play_seconds + ${Number(row.duration_seconds)},
+            last_active_at = GREATEST(last_active_at, NOW()), updated_at = NOW()
+          WHERE id = ${row.player_id}
+        `;
+      }
+      return true;
+    });
   },
 
   async markActivated(playerId, { isImpersonation = false } = {}) {
@@ -307,26 +316,19 @@ export const pgAnalyticsMethods = {
          COUNT(*) FILTER (WHERE c.first_play_at IS NOT NULL)::int AS played,
          COUNT(*) FILTER (WHERE c.activated_at IS NOT NULL)::int AS activated,
          COUNT(*) FILTER (WHERE c.signup_date <= c.today - 1)::int AS d1_eligible,
-         COUNT(*) FILTER (WHERE EXISTS (
-           SELECT 1 FROM play_sessions s WHERE s.player_id = c.id
-             AND s.is_test = FALSE AND s.is_impersonation = FALSE
-             AND (s.started_at AT TIME ZONE '${TZ}')::date = c.signup_date + 1
-         ))::int AS d1,
+         COUNT(*) FILTER (WHERE c.signup_date <= c.today - 1 AND sess.d1)::int AS d1,
          COUNT(*) FILTER (WHERE c.signup_date <= c.today - 8)::int AS d7_eligible,
-         COUNT(*) FILTER (WHERE EXISTS (
-           SELECT 1 FROM play_sessions s WHERE s.player_id = c.id
-             AND s.is_test = FALSE AND s.is_impersonation = FALSE
-             AND (s.started_at AT TIME ZONE '${TZ}')::date
-                 BETWEEN c.signup_date + 6 AND c.signup_date + 8
-         ))::int AS d7,
+         COUNT(*) FILTER (WHERE c.signup_date <= c.today - 8 AND sess.d7)::int AS d7,
          COALESCE(SUM(sess.n), 0)::int AS sessions,
          COALESCE(SUM(sess.seconds), 0)::bigint AS session_seconds
        FROM cohort c
        LEFT JOIN LATERAL (
-         SELECT COUNT(*)::int AS n, COALESCE(SUM(duration_seconds), 0)::bigint AS seconds
+         SELECT COUNT(*) FILTER (WHERE duration_seconds IS NOT NULL)::int AS n,
+           COALESCE(SUM(duration_seconds), 0)::bigint AS seconds,
+           BOOL_OR((s.started_at AT TIME ZONE '${TZ}')::date = c.signup_date + 1) AS d1,
+           BOOL_OR((s.started_at AT TIME ZONE '${TZ}')::date BETWEEN c.signup_date + 6 AND c.signup_date + 8) AS d7
          FROM play_sessions s
-         WHERE s.player_id = c.id AND s.is_test = FALSE
-           AND s.is_impersonation = FALSE AND s.duration_seconds IS NOT NULL
+         WHERE s.player_id = c.id AND s.is_test = FALSE AND s.is_impersonation = FALSE
        ) sess ON TRUE
        GROUP BY c.signup_date, c.utm_source, c.utm_campaign, c.utm_content
        ORDER BY c.signup_date DESC, signups DESC`,

@@ -43,6 +43,24 @@ test("a line crossing water stays editable as one run with a gap", () => {
   expect(ground.clipFenceLine([-1,0],[1,0])).toEqual([]);
 });
 
+test("long mask edges are indexed across every cell they cross", () => {
+  const map = {
+    regionId: "vice-key-1",
+    terrain: {
+      polygon: [[-60,-120],[60,-120],[60,120],[-60,120]],
+      holes: [[[-1,-100],[1,-100],[1,100],[-1,100]]],
+    },
+    ground: { fenceLines: [{ a:[-10,60], b:[10,60], kind:"picket" }] },
+  };
+  const ground = resolveGround(map, options);
+  expect(ground.clipFenceLine([-10,60],[10,60])).toEqual([
+    {a:[-10,60], b:[-1,60]}, {a:[1,60], b:[10,60]},
+  ]);
+  expect(ground.fenceRuns[0].segments).toEqual([
+    {a:[-10,60], b:[-1,60]}, {a:[1,60], b:[10,60]},
+  ]);
+});
+
 test("drawing on an island without auto landscaping leaves it opted out", () => {
   const line = { a:[-10,12], b:[10,12], kind:"picket" };
   const ground = normalizeGround({fenceLines:[null, {...line,b:line.a}, {...line,kind:"bogus"}, line]});

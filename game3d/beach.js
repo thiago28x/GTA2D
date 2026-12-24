@@ -250,5 +250,15 @@ export function createBeachSurface(grass, sand, uvMeters=4, wetShore=false, extr
     ctx.fillStyle = "#ff0000";
     ctx.fill();
   }
-  return { rebuild, drawSegment, drawPolygon };
+  let disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    mask.dispose();
+    tideTexture.dispose();
+    turf?.texture.dispose();
+    turf = null;
+    material.dispose();
+  }
+  return { rebuild, drawSegment, drawPolygon, material, dispose };
 }

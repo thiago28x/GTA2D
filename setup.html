@@ -57,6 +57,7 @@
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
     #previewCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+    #previewStatus { position:absolute; inset:42px 50px auto; margin:0; padding:8px; text-align:center; background:#181723; color:#fff; font-size:12px; pointer-events:none; z-index:3; }
     .stage-hint {
       position: absolute; top: 8px; left: 8px; z-index: 2;
       background: rgba(10, 15, 20, 0.62); color: #fff;
@@ -166,6 +167,7 @@
       </div>
       <div class="stage">
         <canvas id="previewCanvas"></canvas>
+        <p id="previewStatus" role="status" hidden></p>
         <div class="stage-hint" data-entry-text="hint">Tap hair / skin / shirt / pants to recolor</div>
         <button type="button" class="stage-nav" id="prevBtn" aria-label="Previous body" data-entry-aria="priorBody">&#9664;</button>
         <button type="button" class="stage-nav" id="nextBtn" aria-label="Next body" data-entry-aria="nextBody">&#9654;</button>

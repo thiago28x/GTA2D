@@ -108,6 +108,7 @@ export function localizeViceKeyMissionState(state, locale = language) {
       run: { ...run, objective: {
         ...translateFields(objective, ["label"]),
         ...(objective.options ? { options: objective.options.map(o => translateFields(o, ["label"])) } : {}),
+        ...(objective.interaction ? { interaction: translateFields(objective.interaction, ["line"]) } : {}),
       } },
     } : {}),
     ...(state.travisScene ? { travisScene: translateFields(state.travisScene, ["line"]) } : {}),

@@ -27,8 +27,9 @@ in titles/meta/copy (see `.agents/rules/no-gta-mentions.md`).
 - [x] `noindex` on game/lobby/setup/payments/admin/models/cars (app + studio
       pages must not compete with the landing).
 - [x] Canonical + OG on showroom/features.
-- [ ] Google Search Console: verify property, submit sitemap, request
-      indexing for `/`. (Needs Thiago's Google account sign-in.)
+- [x] Google Search Console (lindathefi@gmail.com): property verified via
+      meta tag, sitemap submitted + processed (3 pages found), URL
+      Inspection says homepage is indexed, indexing re-requested 2026-12-23.
 - [ ] Bing Webmaster Tools: import from GSC (one click after GSC), plus
       IndexNow ping for Bing/Yandex.
 - [ ] Check `site:turbovice.online` weekly until indexed (expect days, not
@@ -53,7 +54,8 @@ e.g. controls/how to play, islands guide, cars list. No doorway pages.
 In order of value/effort. Each listing must link `https://turbovice.online/`
 with the same name/description/screenshots as the landing:
 
-1. itch.io page (free, instant, strong domain, gamers search there).
+1. [x] itch.io page live 2026-12-23: https://thiago28x.itch.io/turbo-vice
+   (HTML embed wrapper iframe to turbovice.online, free, 10 tags).
 2. GameJolt + Newgrounds (browser-game audiences, dofollow-ish profile links).
 3. CrazyGames / Poki developer submission (biggest traffic if accepted;
    needs SDK + quality bar, apply once the game is stable).
@@ -82,5 +84,8 @@ with the same name/description/screenshots as the landing:
 
 ## Log
 
-- 2026-12-23: Phase 1 code shipped to dev + prod (robots/sitemap/meta/noindex).
-  GSC verification pending Thiago sign-in.
+- 2026-12-23: Phase 1 shipped dev f055cc2 + prod ce84c8c, live verified.
+  GSC verified, sitemap processed (3 pages), homepage indexed per URL
+  Inspection, priority crawl requested. IndexNow key live; ping pending.
+
+- 2026-12-23: itch.io published https://thiago28x.itch.io/turbo-vice (embed verified playing live game).

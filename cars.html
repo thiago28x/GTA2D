@@ -314,9 +314,12 @@
       border-radius: 4px; pointer-events: none; box-shadow: 0 1px 5px rgba(0,0,0,.55); }
     .tpm-locked { opacity: .45; }
     .tpm-selected { background: #2a3c5c !important; outline: 1px solid #f6c667; }
-    .tpm-reset { background: #1b2637; color: #e8eef7; border: 1px solid #3a4a63;
+    .tpm-reset, .tpm-reload, .tpm-retry { background: #1b2637; color: #e8eef7; border: 1px solid #3a4a63;
       border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; }
     .tpm-status { color: #8fd6a4; font-size: 12px; }
+    .tpm-status.tpm-status-error { color: #ffb0a6; }
+    .traffic-population-modal [hidden] { display:none !important; }
+    .tpm-controls button:disabled { opacity:.5; cursor:default; }
     .tpm-modes { display: inline-flex; border: 1px solid #3a4a63; border-radius: 8px; overflow: hidden; }
     .tpm-mode { background: #0b111c; color: #9fb0c7; border: 0; padding: 7px 14px;
       cursor: pointer; font: inherit; }
@@ -389,6 +392,10 @@
 
     <div class="section">
       <div class="section-title">Test Track &amp; Crash Test</div>
+      <div class="row">
+        <span>Accel Scale (<span id="valAccelScale">80</span>%)</span>
+        <input type="range" id="rngAccelScale" min="40" max="120" step="5" value="80" aria-label="Global acceleration scale" />
+      </div>
       <div class="btn-grid">
         <button id="btnCrashCorrala" type="button">Test Corrala</button>
         <button id="btnCrashReset" type="button">Repair / Reset (R)</button>

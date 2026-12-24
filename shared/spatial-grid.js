@@ -1,3 +1,5 @@
+import { spatialCellKey } from "./spatial-cell-key.js";
+
 /**
  * Uniform 2D spatial hash grid for interest management on the XZ plane.
  */
@@ -17,7 +19,7 @@ export class SpatialGrid {
   }
 
   _cellKey(cx, cz) {
-    return `${cx},${cz}`;
+    return spatialCellKey(cx, cz);
   }
 
   upsert(id, x, z) {

@@ -107,6 +107,7 @@ describe("10-island lobby, multi-room scaling, VPS capacity guard & tickets", ()
     const srv = await createGameServer({
       port: 0,
       databaseUrl: "",
+      liveViceKeyStory:false,
       trafficCount: 0,
       colliders: [],
       parkedVehicles: [],
@@ -319,6 +320,7 @@ describe("10-island lobby, multi-room scaling, VPS capacity guard & tickets", ()
     const srv = await createGameServer({
       port: 0,
       databaseUrl: "",
+      liveViceKeyStory:false,
       maxPlayers: 1,
       ticketTtlMs: 80,
       emptyRoomTtlMs: 100,
