@@ -12,7 +12,9 @@ import {listProperties} from "../shared/property-catalog.js";
 const map=JSON.parse(readFileSync(new URL("../data/island-maps/vice-key-1.json",import.meta.url)));
 const types=[...new Set(listProperties(map).map(p=>p.modelId))];
 const people=["quiet","carnival","crateDigger","foodie","daydreamer","competitor"];
-const times=[.44,.78,.92],seeds=process.argv.includes("--quick")?[19,42]:[7,19,42,77,311,2026,2291,4944];
+const times=[.44,.78,.92],seeds=process.argv.includes("--quick")?[19,42]:
+  process.argv.includes("--extended")?[5,16,89,104,511,839,1013,2759,5249,7001,9203,12853,22349,47791,61403,89011]:
+  [7,19,42,77,311,2026,2291,4944];
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const random=(seed)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const summary={quiet:[],carnival:[],crateDigger:[],foodie:[],daydreamer:[],competitor:[]};
