@@ -13,7 +13,7 @@ import { buildNpc } from "./builders.js";
 import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
 import {
   NPC_PALETTES,
-  NPC_PRESETS,
+  NPC_STUDIO_PRESETS,
   generateRandomNpcConfig,
   normalizeNpcConfig,
   serializeNpcOneLine,
@@ -173,7 +173,7 @@ let emoteTime = 0;
 let isPlaying = true;
 let debugPlaceholder = false;
 let currentPresetIndex = 1; // Start on the iconic Hawaiian Heavy Tourist!
-let currentConfig = normalizeNpcConfig(NPC_PRESETS[currentPresetIndex]);
+let currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
 let activeNpcEntries = [];
 let npcGroup = new THREE.Group();
 npcGroup.name = "ActiveNPCs";
@@ -235,10 +235,10 @@ function rebuildSceneNpcs(refocus = false) {
     const cols = 12;
     const spacingX = 1.55;
     const spacingZ = 1.65;
-    NPC_PRESETS.forEach((preset, idx) => {
+    NPC_STUDIO_PRESETS.forEach((preset, idx) => {
       const row = Math.floor(idx / cols);
       const col = idx % cols;
-      const itemsInRow = Math.min(cols, NPC_PRESETS.length - row * cols);
+      const itemsInRow = Math.min(cols, NPC_STUDIO_PRESETS.length - row * cols);
       const x = (col - (itemsInRow - 1) * 0.5) * spacingX;
       const z = -2.4 + row * spacingZ;
       const npc = buildNpc(preset, options);
@@ -257,7 +257,7 @@ function rebuildSceneNpcs(refocus = false) {
     referenceCar.group.visible = els.chkShowCar.checked;
     referenceCar.group.position.set(4.5, -0.14, 3.7);
 
-    els.hudTitle.textContent = `${NPC_PRESETS.length} Cidadãos Modulares (Crowd Showcase)`;
+    els.hudTitle.textContent = `${NPC_STUDIO_PRESETS.length} Cidadãos Modulares (Crowd Showcase)`;
     els.hudSub.textContent =
       "Todos gerados de 4 bases + 1 linha de configuração cada" +
       (debugPlaceholder ? " • [SLOTS PLACEHOLDER]" : "");
@@ -291,6 +291,7 @@ const TOP_LABELS = {
   jacket: "Jaqueta Aberta",
   striped: "Listrada",
   police: "Farda Policial",
+  turnoutCoat: "Jaqueta de Bombeiro",
   dress: "Vestido",
   shirtless: "Sem Camisa",
 };
@@ -299,6 +300,7 @@ const BOTTOM_LABELS = {
   shorts: "Shorts / Bermuda",
   pants: "Calça Comprida",
   skirt: "Saia",
+  turnoutPants: "Calça de Bombeiro",
   swim: "Sunga / Praia",
 };
 
@@ -321,6 +323,7 @@ const HAT_LABELS = {
   sunHat: "Chapéu de Sol",
   beanie: "Gorro / Beanie",
   policeCap: "Quepe Policial",
+  fireHelmet: "Capacete de Bombeiro",
   visor: "Viseira",
 };
 
@@ -350,7 +353,7 @@ fillSelect(els.selHat, NPC_HATS, HAT_LABELS);
 fillSelect(els.selGlasses, NPC_GLASSES, GLASSES_LABELS);
 
 // Preset selector (all townspeople)
-NPC_PRESETS.forEach((p, idx) => {
+NPC_STUDIO_PRESETS.forEach((p, idx) => {
   const opt = document.createElement("option");
   opt.value = String(idx);
   opt.textContent = p.name;
@@ -424,15 +427,15 @@ els.chkShowCar.addEventListener("change", () => {
 
 els.presetSelect.addEventListener("change", () => {
   currentPresetIndex = Number(els.presetSelect.value);
-  currentConfig = normalizeNpcConfig(NPC_PRESETS[currentPresetIndex]);
+  currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
   syncControlsFromConfig();
   scheduleConfigChange();
 });
 
 els.btnNextPreset.addEventListener("click", () => {
-  currentPresetIndex = (currentPresetIndex + 1) % NPC_PRESETS.length;
+  currentPresetIndex = (currentPresetIndex + 1) % NPC_STUDIO_PRESETS.length;
   els.presetSelect.value = String(currentPresetIndex);
-  currentConfig = normalizeNpcConfig(NPC_PRESETS[currentPresetIndex]);
+  currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
   syncControlsFromConfig();
   scheduleConfigChange();
 });
@@ -597,7 +600,7 @@ function advanceAnimation(dt) {
 
 // The roster and current body counts are sourced from actual authored data.
 document.querySelector('[data-mode="archetypes"]').textContent = `${NPC_BODY_ORDER.length} Corpos`;
-document.querySelector('[data-mode="crowd"]').textContent = `${NPC_PRESETS.length} NPCs`;
+document.querySelector('[data-mode="crowd"]').textContent = `${NPC_STUDIO_PRESETS.length} NPCs`;
 studioLoop = createNpcStudioScheduler({
   requestFrame: (fn) => requestAnimationFrame(fn), cancelFrame: (id) => cancelAnimationFrame(id),
   render: () => renderer.render(), rebuild: rebuildSceneNpcs,

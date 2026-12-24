@@ -12,6 +12,7 @@ import {
 } from "./accessories.js";
 import { normalizeNpcConfig } from "./presets.js";
 import {
+  TURNOUT_TAPE_CORE,
   createCachedSolidMaterial,
   getHeadMaterials,
   getLimbMaterial,
@@ -42,6 +43,7 @@ function makeBox(w, h, d, mat) {
  *   - tank / shirtless => upper arm & forearm painted skin
  *   - tshirt / hawaiian / openShirt / striped / dress => upper arm painted shirt, forearm painted skin
  *   - longsleeve / jacket / police => upper arm & forearm painted shirt, hand painted skin
+ *   - turnout coat => long sleeves + dark gloves; turnout pants => full legs with cuff bands
  *   - shorts / swim / skirt => upper leg painted bottom, lower leg painted skin (+ sock stripe)
  *   - pants => upper leg & lower leg painted bottom
  */
@@ -65,15 +67,16 @@ function resolveSlotColors(config, debugPlaceholder) {
   const isBareUpperArm =
     topStyle === "tank" || topStyle === "shirtless" ||
     topStyle === "cropTop" || topStyle === "bikiniTop" || topStyle === "sundress";
-  const isLongSleeve = topStyle === "longsleeve" || topStyle === "jacket" || topStyle === "police";
+  const isLongSleeve = topStyle === "longsleeve" || topStyle === "jacket" ||
+    topStyle === "police" || topStyle === "turnoutCoat";
   const isDress = topStyle === "dress" || topStyle === "sundress";
 
   const upperArm = isBareUpperArm ? skin : topColor;
   const lowerArm = isLongSleeve ? topColor : skin;
-  const hand = skin;
+  const hand = topStyle === "turnoutCoat" ? "#363139" : skin;
 
   const effectiveBottomColor = isDress ? topColor : bottomColor;
-  const isPants = bottomStyle === "pants" && !isDress;
+  const isPants = (bottomStyle === "pants" || bottomStyle === "turnoutPants") && !isDress;
   // Bikini bottom / skirts paint only the pelvis; thighs stay skin
   const upperLeg =
     bottomStyle === "bikiniBottom" || bottomStyle === "skirt" || bottomStyle === "miniSkirt"
@@ -123,11 +126,15 @@ export function buildNpc(configOrId = {}, options = {}) {
   const headMats = getHeadMaterials(config, debugPlaceholder);
   const skinMat = createCachedSolidMaterial(slots.skin);
   const upperArmMat = getLimbMaterial(slots.upperArm);
-  const lowerArmMat = getLimbMaterial(slots.lowerArm);
+  const sleeveTape = !debugPlaceholder && config.topStyle === "turnoutCoat" ? config.patternColor : null;
+  const legTape = !debugPlaceholder && config.bottomStyle === "turnoutPants" &&
+    config.topStyle !== "dress" && config.topStyle !== "sundress" ? config.patternColor : null;
+  const lowerArmMat = getLimbMaterial(slots.lowerArm, { bandHex: sleeveTape, bandCoreHex: TURNOUT_TAPE_CORE });
   const handMat = createCachedSolidMaterial(slots.hand);
   const upperLegMat = getLimbMaterial(slots.upperLeg);
   const lowerLegMat = getLimbMaterial(slots.lowerLeg, {
-    bandHex: slots.sockBand,
+    bandHex: legTape || slots.sockBand,
+    bandCoreHex: legTape ? TURNOUT_TAPE_CORE : null,
     bandAtBottom: true,
   });
   const shoeMat = getLimbMaterial(slots.shoe, {
@@ -262,7 +269,7 @@ export function buildNpc(configOrId = {}, options = {}) {
     lower.position.set(0, -(arch.arm.upperH + arch.arm.lowerH * 0.5) + 0.04, 0);
     pivot.add(lower);
 
-    // Hand block at tip (always skin so long sleeves still show hands)
+    // Hand block at tip (skin, or dark gloves for turnout gear)
     const handY = -(arch.arm.upperH + arch.arm.lowerH + arch.arm.handH * 0.35) + 0.04;
     const hand = makeBox(arch.arm.w * 0.84, arch.arm.handH, arch.arm.d * 0.84, handMat);
     hand.userData.part = "skin";

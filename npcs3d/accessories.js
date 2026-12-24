@@ -277,6 +277,20 @@ export function buildHatAccessory(hatStyle, hatColor, headDims, debugPlaceholder
       addBox(group, w + 0.03, 0.16, d + 0.03, 0, topY + 0.14, -0.02, mat);
       break;
     }
+    case "fireHelmet": {
+      const shieldMat = createCachedSolidMaterial("#482a28");
+      const flapMat = createCachedSolidMaterial("#3c393c");
+      const badgeMat = createCachedSolidMaterial("#f8e4a1");
+      // Stepped crown and longer rear brim distinguish the helmet from a hard hat.
+      addBox(group, w + 0.10, 0.15, d + 0.11, 0, topY + 0.086, -0.015, mat);
+      addBox(group, w * 0.77, 0.078, d * 0.81, 0, topY + 0.183, -0.03, mat);
+      addBox(group, w * 0.34, 0.025, d * 0.92, 0, topY + 0.222, -0.048, trimMat);
+      addBox(group, w + 0.26, 0.047, d + 0.26, 0, topY + 0.003, -0.052, trimMat);
+      addBox(group, w + 0.045, 0.15, 0.055, 0, topY - 0.078, -frontZ - 0.034, flapMat);
+      addBox(group, w * 0.29, 0.132, 0.034, 0, topY + 0.079, frontZ + 0.052, shieldMat);
+      addBox(group, w * 0.10, 0.056, 0.018, 0, topY + 0.086, frontZ + 0.075, badgeMat);
+      break;
+    }
     case "policeCap": {
       const navyMat = createCachedSolidMaterial(debugPlaceholder ? PLACEHOLDER_COLORS.hat : "#21314d");
       const visorMat = createCachedSolidMaterial("#181b22");

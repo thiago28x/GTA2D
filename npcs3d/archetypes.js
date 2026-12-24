@@ -92,6 +92,7 @@ export const NPC_TOP_STYLES = [
   "cropTop",
   "bikiniTop",
   "sundress",
+  "turnoutCoat",
 ];
 
 export const NPC_BOTTOM_STYLES = [
@@ -102,6 +103,7 @@ export const NPC_BOTTOM_STYLES = [
   "miniSkirt",
   "cuteShorts",
   "bikiniBottom",
+  "turnoutPants",
 ];
 
 export const NPC_HAIRS = [
@@ -128,6 +130,7 @@ export const NPC_HATS = [
   "beanie",
   "policeCap",
   "visor",
+  "fireHelmet",
 ];
 
 export const NPC_GLASSES = [

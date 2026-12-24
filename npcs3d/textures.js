@@ -7,6 +7,8 @@ import { PLACEHOLDER_COLORS } from "./archetypes.js";
  * texels stay razor-sharp under PixelNpcRenderer and PixelGameRenderer.
  */
 
+export const TURNOUT_TAPE_CORE = "#dce1d8";
+
 const _materialCache = new Map();
 // Cached NPC paints are authored immutable source pixels, unlike materials
 // assigned by a viewer, named/custom actor or a runtime effect. Remember the
@@ -142,6 +144,7 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
 
   const style = config.topStyle;
   const isShirtless = style === "shirtless";
+  const isTurnoutCoat = style === "turnoutCoat";
 
   const skinBase = debugPlaceholder ? PLACEHOLDER_COLORS.skin : config.skin;
   const baseHex = debugPlaceholder
@@ -185,7 +188,19 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
 
       // Custom pattern overrides per top style (when not in debug mode)
       if (!debugPlaceholder) {
-        if (style === "striped" && y >= 2 && y <= 9 && y % 2 === 1) {
+        if (isTurnoutCoat) {
+          // Lime-silver reflective tape wraps the chest and waist.
+          const center = isFront && x === Math.floor(w / 2);
+          const pocket = isFront && y >= 5 && y <= 7 && (x === 2 || x === 3 || x === w - 4 || x === w - 3);
+          ctx.fillStyle = y === 3 || y === 9 ? TURNOUT_TAPE_CORE
+            : y === 4 || y === 10 ? config.patternColor
+            : center ? config.undershirtColor
+            : pocket || y === h - 1 ? shadeHex(baseHex, -0.15)
+            : y === 1 ? shadeHex(baseHex, 0.07)
+            : baseHex;
+          ctx.fillRect(x, y, 1, 1);
+          continue;
+        } else if (style === "striped" && y >= 2 && y <= 9 && y % 2 === 1) {
           code = "P";
         } else if (style === "police") {
           // Police uniform: tie down middle (x=5..6 on front), gold badge on left chest (x=8,y=3..4)
@@ -406,8 +421,8 @@ export function getHeadMaterials(config, debugPlaceholder = false) {
 /**
  * Subtle pixel-textured limb material (adds sock stripe near ankle or cuff near wrist).
  */
-export function getLimbMaterial(baseHex, { bandHex = null, bandAtBottom = true, dither = true } = {}) {
-  const key = `limb|${baseHex}|${bandHex || "none"}|${bandAtBottom ? "b" : "t"}|${dither ? 1 : 0}`;
+export function getLimbMaterial(baseHex, { bandHex = null, bandCoreHex = null, bandAtBottom = true, dither = true } = {}) {
+  const key = `limb|${baseHex}|${bandHex || "none"}|${bandHex ? bandCoreHex || "none" : "none"}|${bandAtBottom ? "b" : "t"}|${dither ? 1 : 0}`;
   if (_materialCache.has(key)) return _materialCache.get(key);
 
   const canvas = document.createElement("canvas");
@@ -428,10 +443,11 @@ export function getLimbMaterial(baseHex, { bandHex = null, bandAtBottom = true, 
 
   if (bandHex) {
     ctx.fillStyle = bandHex;
-    if (bandAtBottom) {
-      ctx.fillRect(0, 6, 6, 2);
-    } else {
-      ctx.fillRect(0, 0, 6, 2);
+    const row = bandAtBottom ? 6 : 0;
+    ctx.fillRect(0, row, 6, 2);
+    if (bandCoreHex) {
+      ctx.fillStyle = bandCoreHex;
+      ctx.fillRect(0, row, 6, 1);
     }
   }
 

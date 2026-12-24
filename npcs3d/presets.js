@@ -163,8 +163,14 @@ export const NPC_PRESETS = [
   { id: "bouncer_club", name: "Club Bouncer", body: "heavy", skin: "#5e3824", topStyle: "tshirt", topColor: "#282a30", patternColor: "#282a30", undershirtColor: "#282a30", bottomStyle: "pants", bottomColor: "#222832", shoesColor: "#161a20", hair: "none", hairColor: "#14141c", beard: "stubble", hat: "none", hatColor: "#303645", glasses: "sunglasses" },
 ];
 
+// Studio-only uniforms remain out of the regular crowd, player and storyline rosters.
+export const NPC_STUDIO_PRESETS = [
+  ...NPC_PRESETS,
+  { id: "firefighter", name: "Firefighter", body: "heavy", skin: "#b87a50", topStyle: "turnoutCoat", topColor: "#ad7841", patternColor: "#e2ed55", undershirtColor: "#353238", bottomStyle: "turnoutPants", bottomColor: "#a27446", shoesColor: "#292930", hair: "short", hairColor: "#382725", beard: "none", hat: "fireHelmet", hatColor: "#e4a521", glasses: "none" },
+];
+
 export const NPC_PRESETS_BY_ID = Object.assign(Object.create(null), Object.fromEntries(
-  NPC_PRESETS.map((p) => [p.id, p])
+  NPC_STUDIO_PRESETS.map((p) => [p.id, p])
 ));
 
 function makeRng(seed) {
@@ -199,14 +205,14 @@ export function generateRandomNpcConfig(seed = Date.now()) {
   const rng = makeRng(seed);
   const body = pick(NPC_BODY_ORDER, rng);
   const skin = pick(NPC_PALETTES.skin, rng);
-  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress"].includes(t)), rng);
+  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress", "turnoutCoat"].includes(t)), rng);
   const topColor = topStyle === "police" ? "#3b5880" : pick(NPC_PALETTES.top, rng);
   let patternColor = pick(NPC_PALETTES.top, rng);
   if (patternColor === topColor) patternColor = "#f2f0e6";
 
   const bottomStyle = topStyle === "dress"
     ? "skirt"
-    : (topStyle === "police" ? "pants" : pick(NPC_BOTTOM_STYLES.filter((b) => !["miniSkirt", "cuteShorts", "bikiniBottom"].includes(b)), rng));
+    : (topStyle === "police" ? "pants" : pick(NPC_BOTTOM_STYLES.filter((b) => !["miniSkirt", "cuteShorts", "bikiniBottom", "turnoutPants"].includes(b)), rng));
   const bottomColor = topStyle === "dress"
     ? topColor
     : (topStyle === "police" ? "#283347" : pick(NPC_PALETTES.bottom, rng));
@@ -219,7 +225,7 @@ export function generateRandomNpcConfig(seed = Date.now()) {
   const beard = body === "woman" || body === "glam" ? "none" : (rng() < 0.42 ? pick(NPC_BEARDS.slice(1), rng) : "none");
   const hat = topStyle === "police"
     ? "policeCap"
-    : (rng() < 0.48 ? pick(NPC_HATS.filter((h) => h !== "none" && h !== "policeCap"), rng) : "none");
+    : (rng() < 0.48 ? pick(NPC_HATS.filter((h) => !["none", "policeCap", "fireHelmet"].includes(h)), rng) : "none");
   const hatColor = pick(NPC_PALETTES.hat, rng);
   const glasses = rng() < 0.38 ? pick(NPC_GLASSES.slice(1), rng) : "none";
 
@@ -253,8 +259,8 @@ export function serializeNpcOneLine(config) {
     body: c.body,
     skin: c.skin,
     top: `${c.topStyle}:${c.topColor}`,
-    ...(c.topStyle === "hawaiian" || c.topStyle === "striped" ? { pat: c.patternColor } : {}),
-    ...(c.topStyle === "hawaiian" || c.topStyle === "openShirt" || c.topStyle === "jacket" ? { under: c.undershirtColor } : {}),
+    ...(c.topStyle === "hawaiian" || c.topStyle === "striped" || c.topStyle === "turnoutCoat" || c.bottomStyle === "turnoutPants" ? { pat: c.patternColor } : {}),
+    ...(c.topStyle === "hawaiian" || c.topStyle === "openShirt" || c.topStyle === "jacket" || c.topStyle === "turnoutCoat" ? { under: c.undershirtColor } : {}),
     bottom: `${c.bottomStyle}:${c.bottomColor}`,
     shoes: c.shoesColor,
     hair: c.hair === "none" ? "none" : `${c.hair}:${c.hairColor}`,
