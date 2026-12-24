@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createDefaultIslandMap } from "../../shared/island-map-schema.js";
+import { roomAmbientHabitats } from "../../shared/ambient-life-habitats.js";
 import { REGIONS } from "../../shared/regions.js";
 import { C2S, PROTOCOL_VERSION, S2C, decodeMessage, encodeMessage } from "../../shared/protocol.js";
 import { createRegionMapLoader, loadRegionMap } from "../world/map-loader.js";
@@ -143,4 +144,57 @@ test("locally boot a corrupted disposable map, deny gameplay, repair through the
     expect(goodJoin.status).toBe(200);
     expect((await goodJoin.json()).status).toBe("admitted");
   } finally { if(server) await server.stop();else await store.close();rmSync(dir,{recursive:true,force:true}); }
+},30000);
+
+test("a real editor save replaces shared ambient geometry but never shares live room state",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"ambient-map-revision-"));
+  const source=createRegionMapLoader({mapsDir:dir,warn:()=>{}});
+  const map=JSON.parse(readFileSync(authenticMap,"utf8"));
+  writeIslandMapFile(source.path(regionId),map);
+  let server;
+  const store=createStore({databaseUrl:""});
+  const habitats=room=>roomAmbientHabitats({
+    map:room.map,colliders:room.colliders,buildingAnchors:room.buildingAnchors,doors:room.doors,
+    beaches:room.police.people.beachFindRoutes, population:room.police.people.authoredPopulation,
+    authoredPeople:room.police.people.authoredPlan.people,
+  },room.reuseAmbientGeometry);
+  try {
+    server=await createGameServer({host:"127.0.0.1",port:0,databaseUrl:"",store,mapSource:source,
+      liveViceKeyStory:true,devMode:true,trustProxy:false,googleClientId:"",trafficCount:0,
+      localDev:{checkout:{branch:"ambient-fixture"},reload:{inject:html=>html}}});
+    const registry=server.roomRegistry, first=registry.getRoomEntry(regionId);
+    const second=registry.createRoom(regionId);
+    expect(first.mapRevision).toBe(second.mapRevision);
+    expect(first.room.map).toBe(second.room.map);
+    expect(first.room.colliders).toBe(second.room.colliders);
+    expect(first.room.doors).not.toBe(second.room.doors);
+    expect(first.room.police.people.ambientLife).not.toBe(second.room.police.people.ambientLife);
+    const firstNpc=first.room.police.people.npcs[0], secondNpc=second.room.police.people.npcs[0];
+    expect(firstNpc).not.toBe(secondNpc);
+    const firstVehicle=first.room.vehicles.vehicles.values().next().value;
+    const secondVehicle=second.room.vehicles.get(firstVehicle.netId);
+    firstVehicle.speed=7.5;
+    expect(secondVehicle.speed).toBe(0);
+    firstVehicle.speed=0;
+    const before=habitats(first.room);
+    expect(habitats(second.room)).toBe(before);
+    const site=before.sites.find(s=>s.kind==="towel");
+    expect(site).toBeTruthy();
+    const edited={...map,objects:map.objects.map(o=>o.id===site.towel.id?{...o,deleted:true}:o)};
+    const saved=await fetch(server.url+"/__save-map/"+regionId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(edited)});
+    expect(saved.status,await saved.text()).toBe(200);
+    // Retired or waiting rooms keep their original compiled geometry until
+    // the registry admits someone to the fresh revision.
+    expect(habitats(first.room)).toBe(before);
+    expect(registry.canJoinRoomMap(first)).toBe(false);
+    const third=registry.createRoom(regionId);
+    expect(third.mapRevision).not.toBe(first.mapRevision);
+    expect(third.room.colliders).not.toBe(first.room.colliders);
+    expect(habitats(third.room).sites.some(s=>s.id===site.id)).toBe(false);
+    expect(before.sites.some(s=>s.id===site.id)).toBe(true);
+  } finally {
+    if(server)await server.stop();
+    else await store.close();
+    rmSync(dir,{recursive:true,force:true});
+  }
 },30000);

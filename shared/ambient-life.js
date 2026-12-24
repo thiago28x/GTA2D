@@ -1,4 +1,4 @@
-import { ambientVehicleForecast, forecastAmbientSite } from "./ambient-observation.js";
+import { ambientVehicleForecast, forecastAmbientSite, isAmbientGroundObserver } from "./ambient-observation.js";
 import { TOWEL_SETTLE_SECONDS } from "./ambient-towel.js";
 import { BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientPairPose, ambientRoleWeight } from "./ambient-life-activities.js";
@@ -22,7 +22,7 @@ const POCKET_KINDS = {
 const sq = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2;
 const wrap = a=>Math.atan2(Math.sin(a),Math.cos(a));
 const face=(npc,heading,dt)=>{npc.heading+=wrap(heading-npc.heading)*Math.min(1,dt*9);};
-const eligibleViewer = o => !o.interior && !o.pendingRespawn && !o.companionQuiet && !o.ambientQuiet;
+const eligibleViewer = o => !o.interior && !o.pendingRespawn && !o.companionQuiet && !o.ambientQuiet && isAmbientGroundObserver(o);
 const footViewer = o => !o.interior && !o.pendingRespawn && (o.mode==null || o.mode==="foot");
 const walkingActor = npc => npc && (npc.routineId==="stroll"||npc.routineId==="beach") &&
   !npc.authoredPopulation && !npc.nightWorker && !npc.companionClaim && !npc.companionHidden &&
@@ -243,7 +243,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       const station=site.bench??site.towel;
       if(scenes.has(site.id)||(siteCooldown.get(site.id)??0)>time||!trafficClear(site.x,site.z,.65)||
         (station&&!trafficClear(station.seat.x,station.seat.z,.65)))continue;
-      if(observers.some(o=>!o.interior&&sq(o,site)<2.35**2)||saturated.some(({viewer,forecast})=>
+      if(observers.some(o=>!o.interior&&!o.pendingRespawn&&isAmbientGroundObserver(o)&&sq(o,site)<2.35**2)||saturated.some(({viewer,forecast})=>
         sq(viewer,site)<DRAW_NEAR**2||forecast&&forecastAmbientSite(viewer,forecast,site))||
         activeSites.some(p=>sq(p,site)<3.6**2))continue;
       sites.push({site,interest});
@@ -406,7 +406,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
   function stepResident(npc,dt,observers){
     const local=residents.get(npc.id);
     if(!local)return false;
-    if(!observers.some(o=>!o.interior&&!o.pendingRespawn&&sq(o,local.site)<72**2)){
+    if(!observers.some(o=>!o.interior&&!o.pendingRespawn&&isAmbientGroundObserver(o)&&sq(o,local.site)<72**2)){
       npc.pose="idle";
       return true;
     } // no idle motion where nobody can see

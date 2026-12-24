@@ -123,7 +123,7 @@ The original viewer radius often discovered a venue too late for an NPC to
 finish approaching while the driver passed. The lead is now bounded and
 ahead-only for ordinary urban speeds. It does not increase the two nearby
 planned scenes per observer or the nine-scene room budget. Fast traffic,
-missions, quiet parties and private interiors still don't initiate extra
+missions, quiet parties, boats, aircraft and private interiors don't initiate extra
 scenes. Mangrove's short streets remain deliberately sparse at brisk speed.
 With thirty real room participants (mixed moving/quiet/private roles),
 `--stress` recorded a peak of 9/8/9 simultaneous scenes in Vice/Mangrove/
