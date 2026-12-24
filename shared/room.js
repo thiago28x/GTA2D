@@ -135,6 +135,7 @@ export class GameRoom {
     trafficCount = 32,
     map = null,
     canIdleWhenEmpty = null,
+    reuseAmbientGeometry = false,
   }) {
     this.roomId = roomId;
     this.serverInstanceId=serverInstanceId;
@@ -151,6 +152,7 @@ export class GameRoom {
     this.docksidePlaytest = docksidePlaytest;
     this.npcs = npcs;
     this.map = map;
+    this.reuseAmbientGeometry=reuseAmbientGeometry;
 
     this.colliders = colliders;
     this.buildingAnchors = buildingAnchors;
@@ -926,6 +928,7 @@ export class GameRoom {
           this.vehicles.grid.upsert(car.netId, car.x, car.z);
         }
       }
+      player.interior.hostSeat=null;
       this.companions.exit(player);
       player.interior = null;
       player.x = car.x;
@@ -951,6 +954,7 @@ export class GameRoom {
       return this._interiorResult(player, {action:"exit"}, {ok:false,code:busy ? "RATE_LIMITED" : "TOO_FAR"});
     }
     const anchor = player.interior.returnAnchor;
+    player.interior.hostSeat=null;
     this.companions.exit(player);
     player.interior = null;
     player.x = anchor.x;
@@ -1231,6 +1235,7 @@ export class GameRoom {
         if (car.storyVehicleOwner === playerId) this.vehicles.removeVehicle(car.netId);
       }
     }
+    if(player.interior)player.interior.hostSeat=null;
     this.companions.detach(player);
     this.respray?.onPlayerLeave?.(playerId);
     this.police.remove(player);

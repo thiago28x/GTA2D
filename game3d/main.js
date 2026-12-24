@@ -1,8 +1,17 @@
+import { AMBIENT_LIFE_HEARING, AMBIENT_LIFE_LINE_EVENT, ambientLineText } from "../shared/ambient-life-lines.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
+import {HomeFridgeMenu,fridgeText} from "./home-fridge-menu.js";
+import {createHomeSeatController} from "./home-seat-controller.js";
+import {HOME_SEAT_ACTION} from "../shared/home-seats.js";
+import {HOME_FRIDGE_ACTION} from "../shared/home-storage.js";
+import {HOME_TV_ACTION} from "../shared/home-tv.js";
+import {homeTvPrompt,createHomeTvController} from "./home-tv-ui.js";
+import {fridgeAt} from "../shared/home-routines.js";
 import { WardrobeMenu } from "./wardrobe-menu.js";
 import { WARDROBE_ACTION, wardrobeAt } from "../shared/home-wardrobe.js";
+import {homeGuestText,homeInviteBlocked} from "./home-guest-copy.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
@@ -598,7 +607,10 @@ renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
 // Actual server-authoritative bag UI.
-const collectingBag = createCollectingBag();
+const collectingBag = createCollectingBag({
+  buttonDock:isTouchDevice?mobileActionButton?.parentElement:null,
+  canOpen:()=>!homeMenuOpen() && !docksidePhone.isOpen && !shopMenu.open,
+});
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
@@ -951,11 +963,11 @@ pickupToast.style.cssText =
   "position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(18,22,34,0.85);color:#ffd166;font:700 16px system-ui,sans-serif;padding:8px 16px;border-radius:6px;border:1px solid rgba(255,209,102,0.5);opacity:0;transition:opacity 180ms ease;pointer-events:none;z-index:55";
 document.body.appendChild(pickupToast);
 let pickupToastTimer = 0;
-function showPickupToast(text) {
+function showPickupToast(text,duration=1800) {
   pickupToast.textContent = t(text);
   pickupToast.style.opacity = "1";
   clearTimeout(pickupToastTimer);
-  pickupToastTimer = setTimeout(() => { pickupToast.style.opacity = "0"; }, 1800);
+  pickupToastTimer = setTimeout(() => { pickupToast.style.opacity = "0"; }, duration);
 }
 function updateArmorHud(armor) {
   const fill = document.getElementById("hudArmorFill");
@@ -976,6 +988,24 @@ const shopMenu = new InteriorMenu(
   },
 );
 let wardrobeMenu = null;
+let fridgeMenu = null;
+function openHomeFridge() {
+  fridgeMenu ??= new HomeFridgeMenu({
+    send:(op,itemId,txId)=>net.sendInteriorTransact(HOME_FRIDGE_ACTION,txId,null,{op,itemId}),
+    onFixture:key=>{interiorWorld.localFridge=key;},
+  });
+  collectingBag.close();
+  fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld.people?.homeActivity?.id==="fridge"});
+}
+const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open);
+const homeSeatController=createHomeSeatController({
+  visit:()=>interiorState,visual:interiorWorld.localSeat,notify:showPickupToast,
+  send:(op,txId)=>net.sendInteriorTransact(HOME_SEAT_ACTION,txId,null,{op}),
+});
+const homeTvController=createHomeTvController({
+  visit:()=>interiorState,settings:interiorWorld.localTv,notify:showPickupToast,
+  send:(change,txId)=>net.sendInteriorTransact(HOME_TV_ACTION,txId,null,change),
+});
 function openWardrobeMenu() {
   if (!wardrobeMenu) {
     wardrobeMenu = new WardrobeMenu({
@@ -1105,7 +1135,7 @@ function tryAutoEnterOwnedGarage() {
 
 function tryEnterInteriorVehicle() {
   if (!interiorState || !isHomeInterior(interiorState.type) || isCrossingDoor() || pendingInteriorExit) return false;
-  if (shopMenu.open || wardrobeMenu?.open || npcUi.dialogueOpen || npcChat.focused) return false;
+  if (shopMenu.open || homeMenuOpen() || npcUi.dialogueOpen || npcChat.focused) return false;
   const nearby = player.findNearbyVehicle(interiorWorld.vehicles);
   if (!nearby) return false;
   pendingInteriorExit = true;
@@ -1138,6 +1168,8 @@ function setOutdoorVisible(visible) {
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
+  homeTvController.clear();
+  homeSeatController.clear();
   worldSpeech.clear();
   pendingStreetTalk = null;
   const visit = {
@@ -1196,6 +1228,9 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  homeTvController.clear();
+  homeSeatController.clear();
+  pendingHomeInvite=null;
   worldSpeech.clear();
   companionUi.closePartyMenu();
   npcChat.hide();
@@ -1203,8 +1238,10 @@ function exitInteriorLocal(msg) {
   npcUi.hideDialogue();
   shopMenu.close();
   wardrobeMenu?.close(true);
+  fridgeMenu?.close(true);
   net.beginVisit(null);
   interiorState = null;
+  docksidePhone.refreshHomeInvite();
   applyHudSettings();
   pendingInteriorExit = false;
   const enteredVehicleId = msg?.enteredVehicleId ?? null;
@@ -1232,7 +1269,9 @@ function exitInteriorLocal(msg) {
   }, msg);
 }
 function restoreExteriorScene() {
+  homeSeatController.clear();
   wardrobeMenu?.close(true);
+  fridgeMenu?.close(true);
   interiorWorld.hide();
   player.interiorMode = false;
   player.setHolstered(false);
@@ -1261,7 +1300,9 @@ function atInteriorExit() {
   return Math.hypot(player.x-exit.x,player.z-exit.z)<=exit.radius;
 }
 function interiorPrompt() {
-  if (!interiorState?.cast || shopMenu.open || wardrobeMenu?.open) return null;
+  if (!interiorState?.cast || shopMenu.open || homeMenuOpen() || collectingBag.open) return null;
+  const stand=homeSeatController.prompt(player,{standOnly:true,touch:isTouchDevice});
+  if(stand)return stand;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
   const wardrobe = prompt?.kind !== "exit" && interiorState.propertyAccess !== "tour" &&
     interiorState.property?.access !== "tour" ? wardrobeAt(interiorState.type, player) : null;
@@ -1269,6 +1310,20 @@ function interiorPrompt() {
     const label=t("Change outfit");
     return {kind:"wardrobe",wardrobe,text:isTouchDevice?label:"E · "+label};
   }
+  const fridge = prompt?.kind !== "exit" && interiorState.propertyAccess==="owner" &&
+    interiorState.property?.access==="owner" ? fridgeAt(interiorState.type,player) : null;
+  if(fridge){
+    const placement=interiorRoom(interiorState.type).props[Number(fridge.fixtureId.split(":")[1])];
+    const label=fridgeText("open");
+    return {kind:"fridge",placement,text:isTouchDevice?label:"E · "+label};
+  }
+  const sit=prompt?.kind!=="exit" && !missionBlocksSocialMessages() && homeSeatController.prompt(player,{touch:isTouchDevice,
+    guestFixture:interiorWorld.people?.homeActivity?.seatFixtureId,
+  });
+  if(sit)return sit;
+  const tv=prompt?.kind!=="exit" && !missionBlocksSocialMessages() &&
+    homeTvPrompt(interiorState,player,interiorWorld.localTv,interiorWorld.people?.homeActivity,{touch:isTouchDevice});
+  if(tv)return tv;
   if (!prompt) {
     if (isBarInterior(interiorState.type) && !npcUi.conversation) {
       return { kind: "rain", text: isTouchDevice ? "Make it rain!" : "E · Make it rain!" };
@@ -1328,6 +1383,13 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     } else if (prompt.kind === "wardrobe") {
       npcUi.hideDialogue();
       openWardrobeMenu();
+    } else if(prompt.kind==="fridge"){
+      npcUi.hideDialogue();
+      openHomeFridge();
+    } else if(prompt.kind==="sitHomeSeat" || prompt.kind==="standHomeSeat"){
+      homeSeatController.request(prompt.kind==="sitHomeSeat"?"sit":"stand");
+    } else if(prompt.kind==="homeTV"){
+      homeTvController.request(prompt);
     } else if (prompt.kind === "companion") {
       if(!characterMenu.openNearby())companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
@@ -1413,7 +1475,7 @@ function missionReactionOpen() {
 }
 function currentMissionInteraction() {
   if (isCrossingDoor() || (interiorState && !interiorState.cast) || missionReactionOpen()
-      || shopMenu.open || wardrobeMenu?.open || npcUi.dialogueOpen || worldSpeech.talking
+      || shopMenu.open || homeMenuOpen() || npcUi.dialogueOpen || worldSpeech.talking
       || !settingsOverlay.hidden || islandMap.open || docksidePhone.isOpen) return null;
   return visibleMissionInteraction(missionState?.run, player, interiorState);
 }
@@ -1491,7 +1553,7 @@ const companionUi = createCompanionUi({
   },
   getContext: ()=>{
     const canUse=net.isOnline && !missionBlocksSocialMessages() && settingsOverlay.hidden && !islandMap.open && !paintGarage?.active &&
-      (!interiorState || Boolean(interiorState.cast)) && !shopMenu.open && !wardrobeMenu?.open && !pendingInteriorExit &&
+      (!interiorState || Boolean(interiorState.cast)) && !shopMenu.open && !homeMenuOpen() && !pendingInteriorExit &&
       !wakeIntro?.playing && !npcUi.storyOpen && !waitingForSpawn && !docksidePhone.isOpen && !weaponWheel.isOpen;
     const car=player.isInVehicle && player.vehicle;
     let candidate = null;
@@ -1550,21 +1612,23 @@ const companionUi = createCompanionUi({
   },
   showLine(msg,text){
     if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
+    if(msg.cue?.startsWith("home_") && msg.visitId!==interiorState?.visitId)return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
     if(msg.emote?.pair==="high_five" && player.weaponMesh?.group.visible)text=companionText("high_five_hands_free");
     const voice=companionVoiceCue(msg.cue);
+    const silent=/^home_(?:moment_|notice_|tv_off$|prep$|request_prep$)/.test(msg.cue??"");
     const boardingVisible=msg.stage==="boarding" && !interiorState;
     if(boardingVisible || (!player.isInVehicle && (actor || !interiorState))){
-      const primary=["party_chat","warm","neutral","awkward"].includes(msg.cue) || msg.cue?.startsWith("discover_");
+      const primary=["party_chat","warm","neutral","awkward"].includes(msg.cue) || msg.cue?.startsWith("discover_") || msg.cue?.startsWith("home_request_");
       if(primary)docksidePhone.closeForDialogue();
       worldSpeech.companion({id:msg.messageId,npcId:msg.npcId,actorId:actor?.id,visitId:msg.visitId,
-        name:msg.name,presetId:msg.presetId,text,voice},{primary});
+        name:msg.name,presetId:msg.presetId,text,voice,silent},{primary});
       return;
     }
     let stop;
     if(npcChat.showLine({id:"town_"+msg.npcId,presetId:msg.presetId,name:msg.name},
-      text,3400,false,()=>stop?.(),()=>npcChat.hide()) && canPlayNpcVoice()){
+      text,3400,false,()=>stop?.(),()=>npcChat.hide()) && !silent && canPlayNpcVoice()){
       stop=playNpcVoice(audioCtx,sfxMaster,{cue:voice,npcId:msg.contact,presetId:msg.presetId},0,{handle:true});
       if(!stop)stop=null;
     }
@@ -1669,8 +1733,39 @@ if(saleSignWorld){
     catch{/* Keep the last known stock on a brief connection failure. */}
   };
 }
+let pendingHomeInvite=null,homeHintShown=false;
+const homeInviteProblem=contact=>homeInviteBlocked({contact,
+  owner:interiorState?.property?.access==="owner" && interiorState?.propertyAccess==="owner",
+  busy:!net.isOnline || missionBlocksSocialMessages(),party:companionUi.activeMember});
+function maybeShowHomeInviteHint(){
+  if(homeHintShown || !wakeContacts.some(contact=>contact.companion && contact.met && !homeInviteProblem(contact)))return false;
+  homeHintShown=true;
+  const key="tv-home-visitor-hint:"+(authUser?.id??"solo");
+  try{
+    if(localStorage.getItem(key))return false;
+    localStorage.setItem(key,"1");
+  }catch{}
+  showPickupToast(homeGuestText("home_invite_hint"),4300);
+  return true;
+}
+function inviteCompanionHome(contactId) {
+  const problem=homeInviteProblem(wakeContacts.find(c=>c.id===contactId && c.companion && c.met));
+  if(problem){showPickupToast(homeGuestText(problem));return false;}
+  if(pendingHomeInvite && performance.now()-pendingHomeInvite.at<4500)return false;
+  const requestId=crypto.randomUUID();
+  // Solo loopback can deliver its acknowledgement inside sendNpcAction().
+  const request=pendingHomeInvite={requestId,visitId:interiorState.visitId,at:performance.now()};
+  try{
+    net.flushInteriorInput();
+    if(net.sendNpcAction("companion",contactId,{sub:"invite_home",visitId:request.visitId,requestId}))return true;
+  }catch{}
+  if(pendingHomeInvite===request)pendingHomeInvite=null;
+  showPickupToast(homeGuestText("home_busy"));
+  return false;
+}
 const docksidePhone = createDocksidePhone({
   hudDirector,
+  onInviteHome:inviteCompanionHome,homeInviteProblem,
   waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
     onAvailability:()=>npcUi.updateContacts(npcUi.contacts),
@@ -1704,7 +1799,7 @@ const docksidePhone = createDocksidePhone({
     missionHud.updateNotice(null);
     missionHud.update(state);
   },
-  canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
+  canUse: () => settingsOverlay.hidden && !homeMenuOpen() && !collectingBag.open && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
   canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,
   beforeReplay: inLocalStoryPlaytest ? async () => {
@@ -1818,6 +1913,7 @@ const worldSpeech = createWorldSpeech({
       ? { root:entry.root, height:(entry.tag?.position.y ?? 1.75)+.37 } : null;
   },
   onNpcVoice(message, distance) {
+    if(message.silent)return;
     sfxNpcVoice({cue:message.voice??(message.kind==="reject"?"near":message.kind==="next"?"companion":"greet"),
       npcId:message.npcId, presetId:message.presetId },distance);
   },
@@ -1955,7 +2051,7 @@ function positionInteractPromptBesideNpc(worldPos) {
 // Anchor the prompt just above the actual wardrobe mesh. The shared plan
 // supplies its placement and catalog height, so rotated wardrobes and
 // different house layouts need no hard-coded screen coordinates.
-function positionInteractPromptAboveWardrobe(placement) {
+function positionInteractPromptAboveHomeProp(placement) {
   const prop = homePropSpec(placement);
   if (!prop || !renderer.camera) return false;
   interactProj.set(prop.x,(prop.y??0)+prop.h,prop.z).project(renderer.camera);
@@ -2048,6 +2144,7 @@ function setWakeContacts(contacts) {
   const storyUnlocked=!inWakeUpBroke || !!missionState?.wakeUpBroke?.completed;
   npcUi.updateContacts(storyUnlocked ? contacts : companions);
   docksidePhone.setCompanionContacts(companions);
+  maybeShowHomeInviteHint();
   if(inWakeUpBroke){
     const button=document.getElementById("contactsButton");
     if(button)button.disabled=!storyUnlocked && !companions.length;
@@ -2175,6 +2272,10 @@ const net = new NetClient({
   onStatusChange({ status, detail, rttMs, playerCount, netState }) {
     if (status !== "online") {
       wardrobeMenu?.close(true);
+      fridgeMenu?.close(true);
+      homeTvController.clear();
+      homeSeatController.clear();
+      pendingHomeInvite=null;
       worldSpeech.clear();
       pendingStreetTalk = null;
     }
@@ -2216,11 +2317,38 @@ const net = new NetClient({
       }
       return;
     }
-    if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
+    if (msg.event === COMPANION_EVENT) {
+      const before=companionUi.activeMember;
+      companionUi.receive(msg);
+      const after=companionUi.activeMember;
+      if(before?.id!==after?.id || before?.status!==after?.status)docksidePhone.refreshHomeInvite();
+      return;
+    }
+    if (msg.event === "home_invitation") {
+      if(msg.requestId===null){
+        if(msg.problem && interiorState?.visitId && msg.visitId===interiorState.visitId)showPickupToast(homeGuestText(msg.problem));
+        return;
+      }
+      if(msg.requestId!==pendingHomeInvite?.requestId)return;
+      const sameRoom=pendingHomeInvite.visitId===interiorState?.visitId && msg.visitId===pendingHomeInvite.visitId;
+      pendingHomeInvite=null;
+      if(!sameRoom)return;
+      if(!msg.problem)docksidePhone.close();
+      showPickupToast(homeGuestText(msg.problem??(msg.alreadyInside?"invited_here":"invited")));
+      return;
+    }
     if (msg.event===COMPANION_LOCATE_EVENT){receiveCompanionLocate(msg);return;}
     if (msg.event === NPC_TRAFFIC_VOICE_EVENT) {
       if (!interiorState && !pendingInteriorDoor) {
         sfxNpcVoice(msg, Math.hypot(msg.x - player.x, msg.z - player.z));
+      }
+      return;
+    }
+    if (msg.event === AMBIENT_LIFE_LINE_EVENT) {
+      if (!missionBlocksSocialMessages() && !companionUi.hasParty && !interiorState && !pendingInteriorDoor &&
+          !player.isInVehicle && !wakeIntro?.playing && !travisCinematics?.hidesTravis) {
+        const text=ambientLineText(msg.activity,msg.index,GAME_LANGUAGE);
+        if(text)worldSpeech.npc({...msg,kind:"ambient_life",text},AMBIENT_LIFE_HEARING,{overheadOnly:true});
       }
       return;
     }
@@ -2292,9 +2420,10 @@ const net = new NetClient({
     if (msg.inside && msg.visitId === interiorState?.visitId && msg.property &&
         interiorState.property?.access !== msg.property.access) {
       interiorState.property = msg.property;
-      if(msg.property.access === "tour")wardrobeMenu?.close(true);
+      if(msg.property.access === "tour"){wardrobeMenu?.close(true);fridgeMenu?.close(true);homeSeatController.clear();homeTvController.clear();}
       const prefix = t(msg.property.access === "owner" ? "Your home" : "Open house tour");
-      showPickupToast(prefix + " · " + msg.property.name);
+      if(!maybeShowHomeInviteHint())showPickupToast(prefix + " · " + msg.property.name);
+      docksidePhone.refreshHomeInvite();
     }
   },
   onResprayResult(msg) {
@@ -2373,8 +2502,16 @@ const net = new NetClient({
   },
   onInteriorResult(msg) {
     if (!interiorState || msg.visitId !== interiorState.visitId) return;
+    if(msg.action===HOME_SEAT_ACTION){homeSeatController.receive(msg);return;}
+    if(msg.action===HOME_TV_ACTION){homeTvController.receive(msg);return;}
+    if(msg.action===HOME_FRIDGE_ACTION){
+      if(msg.ok && msg.itemId)collectingBag.setItemQuantity(msg.itemId,msg.itemQuantity);
+      fridgeMenu?.receive(msg);
+      return;
+    }
     if (msg.action === "exit") pendingInteriorExit = false;
     if (msg.position) {
+      homeSeatController.invalidate();
       net.beginVisit(msg.visitId);
       player.setPosition(msg.position.x,msg.position.z,msg.position.heading);
       shopMenu.close();
@@ -2463,6 +2600,7 @@ const net = new NetClient({
     docksidePhone.refreshProperties();
     versionBanner.observe(msg.serverRelease);
     companionUi.reset();
+    pendingHomeInvite=null;
     worldVehicles.motionClock.reset(msg.tickRate);
     pickupWorld.syncPoliceDrops([]);
     shopMenu.close();
@@ -4750,7 +4888,7 @@ const characterMenu=createCharacterInteraction({
     const blocked=member.bodyInteraction===false || !settingsOverlay.hidden || islandMap.open ||
       missionBlocksSocialMessages() || wakeIntro?.playing || travisCinematics?.playing || missionState?.travisScene ||
       npcUi.dialogueOpen || worldSpeech.talking || isStreetTalkPending() ||
-      paintGarage?.active || garageUI.isOpen() || weaponWheel.isOpen || shopMenu.open || wardrobeMenu?.open || standMenu.open ||
+      paintGarage?.active || garageUI.isOpen() || weaponWheel.isOpen || shopMenu.open || homeMenuOpen() || standMenu.open ||
       docksidePhone.isOpen || pendingInteriorDoor || pendingInteriorExit ||
       document.body.classList.contains("game-ui-hidden") || isEditingMenuField(document.activeElement);
     if(interiorState){
@@ -5105,6 +5243,8 @@ worldTimeSelect.addEventListener("change", () => {
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
+  { open: () => fridgeMenu?.open, close: () => fridgeMenu?.close(), confirm: () => fridgeMenu?.confirm(), cycle: () => fridgeMenu?.cycle() },
+  { open: () => collectingBag.open, close: collectingBag.close },
   { open: () => garageUI.isOpen(), close: garageUI.close, confirm: garageUI.confirmMenu },
   { open: () => islandMap.open, close: () => islandMap.setOpen(false), sound: false },
   { open: () => paintGarage?.active, close: () => paintGarage.cancelMenu(), confirm: () => paintGarage.confirmMenu() },
@@ -5153,7 +5293,7 @@ window.addEventListener("keydown", e => {
 
 window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!isPlainGameKey(e) || wardrobeMenu?.open || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
+  if (!isPlainGameKey(e) || homeMenuOpen() || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
 
   const k = e.key.toLowerCase();
   if (handoffLocked && ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift","f","e","r","q","h"].includes(k)) {e.preventDefault();return;}
@@ -5718,7 +5858,11 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const footInput = (handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || wardrobeMenu?.open) ? {} : footControls;
+  const footInput = (handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || homeMenuOpen()) ? {} : footControls;
+  if(interiorState)homeSeatController.update({
+    moving:Boolean(footInput.up||footInput.down||footInput.left||footInput.right),
+    jumping:player.isJumping,interrupted:missionBlocksSocialMessages(),position:player,
+  });
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
@@ -5821,7 +5965,8 @@ function tick(now) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
         : prompt.kind==="exit" ? "LEAVE" : prompt.kind==="companion" ? companionText("open_companion_menu")
-          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : "SHOP";
+          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : prompt.kind==="fridge" ? fridgeText("open")
+            : prompt.label??"SHOP";
       if (!isTouchDevice && prompt.kind === "talk" && isSidePromptNpc(prompt.actor)) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
@@ -5868,17 +6013,18 @@ function tick(now) {
       }
     }
     const dialogueOpen = npcUi.dialogueOpen || npcChat.focused || worldSpeech.talking;
-    if ((sideNpcPos || prompt?.kind==="wardrobe") && dialogueOpen) {
+    const homeFixture=prompt?.wardrobe??prompt?.placement;
+    if ((sideNpcPos || homeFixture) && dialogueOpen) {
       text = null;
       sideNpcPos = null;
       sideNpcId = null;
     }
     let activeSideNpcTagId = null;
-    if (prompt?.kind !== "wardrobe" || missionAction) interactPrompt.classList.remove("interact-prompt--wardrobe");
+    if (!homeFixture || missionAction) interactPrompt.classList.remove("interact-prompt--wardrobe");
     if (text && !(isTouchDevice && (vehicleEnterPrompt || missionAction))) {
       renderInteractPrompt(interactPrompt, text);
-      if (prompt?.kind === "wardrobe" && !missionAction) {
-        const positioned=positionInteractPromptAboveWardrobe(prompt.wardrobe);
+      if (homeFixture && !missionAction) {
+        const positioned=positionInteractPromptAboveHomeProp(homeFixture);
         interactPrompt.classList.toggle("hidden",!positioned);
       } else if (sideNpcPos && positionInteractPromptBesideNpc(sideNpcPos)) {
         activeSideNpcTagId = sideNpcId;
@@ -5886,7 +6032,7 @@ function tick(now) {
         interactPrompt.classList.remove("interact-prompt--floating");
         interactPrompt.style.transform = "";
       }
-      if (prompt?.kind !== "wardrobe" || missionAction) interactPrompt.classList.remove("hidden");
+      if (!homeFixture || missionAction) interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
     }
@@ -5942,7 +6088,7 @@ function tick(now) {
   }
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !crossingDoor && !islandMap.open &&
-      !missionReactionOpen() && !npcUi.dialogueOpen && !shopMenu.open && !wardrobeMenu?.open &&
+      !missionReactionOpen() && !npcUi.dialogueOpen && !shopMenu.open && !homeMenuOpen() &&
       (!interiorState || Boolean(interiorState.cast)) ? missionState?.run : null;
     missionChoiceUI.update(run, player, run?.objective?.kind === "choice" ? actionGiver : null, interiorState);
   }
@@ -6211,7 +6357,7 @@ function tick(now) {
     worldSpeech.update(renderer.camera,player,{
       enabled:(!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
         settingsOverlay.hidden && !islandMap.open && renderer.mode!=="overview" && !cinematic &&
-        !paintGarage?.active && !shopMenu.open && !wardrobeMenu?.open && !standMenu.open && !docksidePhone.isOpen,
+        !paintGarage?.active && !shopMenu.open && !homeMenuOpen() && !standMenu.open && !docksidePhone.isOpen,
       allowNpc:!interiorState && !missionBlocksSocialMessages() && !companionUi.hasParty,
       allowCompanion:!missionBlocksSocialMessages() && companionUi.hasParty,
       blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen,

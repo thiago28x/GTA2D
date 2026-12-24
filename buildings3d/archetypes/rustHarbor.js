@@ -1,3 +1,4 @@
+import { HARBOR_BENCH_SEAT } from "../../shared/ambient-furniture-data.js";
 import { buildTinwaterTrailer } from "./mobileHome.js";
 import { harborMascot } from "../harbor-mascots.js";
 import * as THREE from "three";
@@ -661,9 +662,9 @@ export function buildHarborAsset(spec, seed = 1) {
     wayfinding(spec.sign,0,h-.35,d*.41,w*.77,.36,color);
   } else if(kind==="bench"||kind==="planter"){
     if(kind==="bench"){
-      const length=w*.68;
-      for(const x of [-length*.36,length*.36])box(x,.25,0,.12,.49,.48,STEEL);
-      for(const z of [-.18,0,.18])box(0,.49,z,length,.082,.12,color);
+      const seat=HARBOR_BENCH_SEAT,length=w*seat.widthRatio;
+      for(const x of [-length*.36,length*.36])box(x,.25,0,.12,seat.centerY,seat.depth,STEEL);
+      for(const z of [-.18,0,.18])box(0,seat.centerY,z,length,seat.thickness,.12,color);
       for(const y of [.70,.91])box(0,y,-.23,length,.119,.105,color);
       cyl(w*.40,.38,.02,.47,.76,STEEL);cyl(w*.40,.78,.02,.49,.14,DARK);
     }else{

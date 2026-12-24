@@ -1,3 +1,4 @@
+import { createAmbientLifeChatter } from "./ambient-life-lines.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { VEHICLE_STATE } from "./protocol.js";
 import { isPlayerInWater } from "./player-physics.js";
@@ -177,7 +178,9 @@ export class Police {
     this.isInGarageArrestZone = garageArrestProtection(room.map);
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
-    this.people.spawnBeachPopulation();
+    const beaches = this.people.spawnBeachPopulation();
+    this.people.configureAmbientLife(beaches,room.buildingAnchors,room.doors,room.reuseAmbientGeometry);
+    this.onAmbientLifeLine = this.people.ambientLife ? createAmbientLifeChatter(room) : undefined;
     this.people.syncNightWorkers(isNightTime(room.getWorldTime?.()));
     this.trafficVoiceEvents = createNpcTrafficVoiceEvents(room);
     this.nightWorkerLines = createNightWorkerLineEmitter(room);
@@ -850,12 +853,16 @@ export class Police {
         speed: veh ? veh.speed || 0 : p.speed || 0,
         honking: Boolean(veh && (p.honkTimer || 0) > 0),
         companionQuiet: this.room.companions?.suppressStreetTalk(p),
+        ambientQuiet: Boolean(p.storyFreeze || p.law?.stars || ["active","reward_pending"].includes(p.missions?.runner?.run?.status)),
         vehicle: veh,
       });
     }
-    this.people.syncNightWorkers(isNightTime(this.room.getWorldTime?.()), observers);
+    const worldTime=this.room.getWorldTime?.();
+    this.people.syncNightWorkers(isNightTime(worldTime), observers);
     this.people.update(dt, {
       players: observers,
+      worldTime,
+      onAmbientLifeLine:this.onAmbientLifeLine,
       trafficVehicles: [...vehicles.vehicles.values()],
       // VehicleRegistry has finished its tick, and the server callbacks
       // below only queue voice/stat/law events (no vehicle movement).

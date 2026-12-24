@@ -3,7 +3,7 @@ import { BAG_SLOTS, bagStackSize } from "../shared/collecting-bag.js";
 import { bagText, collectingItemName } from "./collecting-ui-copy.js";
 
 // Server-owned collectible inventory; no client-only world drops.
-export function createCollectingBag() {
+export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
   const inventory = new Map();
   // ---- inventory menu (B / bag button) ----
   const root = document.createElement("div");
@@ -16,7 +16,7 @@ export function createCollectingBag() {
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
     '<b style="font-size:20px">🎒 Bag</b><span data-slots style="opacity:.75;font-weight:700"></span></div>' +
     '<div data-grid style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div>' +
-    '<div style="margin-top:12px;opacity:.65;font-size:13px">B / Esc</div></div>';
+    '<div data-bag-keys style="margin-top:12px;opacity:.65;font-size:13px">B / Esc</div></div>';
   document.body.appendChild(root);
   const grid = root.querySelector("[data-grid]");
   const slotsEl = root.querySelector("[data-slots]");
@@ -25,7 +25,7 @@ export function createCollectingBag() {
   bagButton.type = "button";
   bagButton.className = "collecting-bag-button";
   bagButton.textContent = "🎒";
-  bagButton.title = bagText("bag") + " (B)";
+  bagButton.id = "collectingBagButton";
   bagButton.style.cssText =
     "width:48px;height:48px;flex:0 0 auto;padding:0;border-radius:50%;" +
     "border:1px solid rgba(255,255,255,.4);background:rgba(10,18,28,.8);font-size:22px;line-height:1;cursor:pointer;" +
@@ -40,6 +40,14 @@ export function createCollectingBag() {
     bagButton.style.cssText += ";position:fixed;right:14px;bottom:96px;z-index:60";
     document.body.appendChild(bagButton);
   }
+  function refreshCopy(){
+    const label=bagText("bag");
+    bagButton.title=label+(buttonDock?"":" (B)");
+    bagButton.setAttribute("aria-label",label);
+    root.querySelector("b").textContent=label;
+    root.querySelector("[data-bag-keys]").hidden=Boolean(buttonDock);
+  }
+  refreshCopy();
 
   function syncInventory(rows = []) {
     inventory.clear();
@@ -81,19 +89,25 @@ export function createCollectingBag() {
 
   let isOpen = false;
   function setOpen(open) {
+    if(open && !canOpen())return false;
     isOpen = open;
     root.style.display = open ? "flex" : "none";
     if (open) renderBag();
+    return true;
   }
   bagButton.addEventListener("click", () => setOpen(!isOpen));
   root.addEventListener("click", (e) => { if (e.target === root) setOpen(false); });
+  window.addEventListener("turbo-language-change",()=>{
+    refreshCopy();
+    if(isOpen)renderBag();
+  });
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (k === "b" && !e.repeat && !e.ctrlKey && !e.metaKey) setOpen(!isOpen);
     else if (k === "escape" && isOpen) setOpen(false);
   });
 
-  return { syncInventory, setItemQuantity,
+  return { syncInventory, setItemQuantity, close:()=>setOpen(false),
     setButtonVisible(visible) { if (bagButton.hidden === visible) bagButton.hidden=!visible; },
     get open() { return isOpen; } };
 }

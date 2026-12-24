@@ -6,6 +6,7 @@ import {insideWalkable} from "../../shared/date-venues.js";
 import {INTERIOR_TYPES,interiorRoom} from "../../shared/interiors.js";
 import {C2S,VEHICLE_STATE} from "../../shared/protocol.js";
 import {extractGaragesFromMap} from "../../shared/vehicle-ownership.js";
+import {listProperties} from "../../shared/property-catalog.js";
 
 test("actual Solo loopback: current-venue date, paired dance, disconnect and reload",async()=>{
   const map=JSON.parse(readFileSync(new URL("../../data/island-maps/vice-key-1.json",import.meta.url),"utf8"));
@@ -18,6 +19,7 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     onVehicleMeta(){},onNpcState(m){this.contacts=m.contacts;},onPlayerEvent(e){
       if(e.event==="companion" && e.stage)this.event=e;
       if(e.event==="companion_locate")this.locate=e;
+      if(e.event==="home_invitation")this.homeInvite=e;
     },
     onInteriorState(){},onInteriorResult(){},onResprayResult(){},onPickupResult(){},onPickupTaken(){},
     onSnapshot(){},acknowledge(){},predictedInputs(){return [];},onWelcome(){},onStatusChange(){},
@@ -190,6 +192,24 @@ test("actual Solo loopback: current-venue date, paired dance, disconnect and rel
     } finally {Date.now=actualClock;}
     expect(fresh.event.lineId).toContain("high_five_seated");
     expect(fresh.event.emote).toBeUndefined();
+    expect(reloaded.npcs.stateFor(again,npc.companionId).affection).toBe(originalAffinity);
+
+    // The follower is already in this house; the phone should not promise
+    // another arrival or add a duplicate cast entry to the same visit.
+    const property=listProperties(reloaded.map).find(p=>p.modelId==="trailer_gulfstream"&&!p.storyOnly);
+    reloaded.store.sessionHousing.grant(again.id,property,"test-home");
+    Object.assign(roomVisit.position,interiorRoom("diner").exit);
+    expect(fresh.ws.send(JSON.stringify({type:C2S.INTERIOR_EXIT,visitId:roomVisit.visitId})).ok).toBe(true);
+    const homeDoor=reloaded.doorsById.get(property.doorId);
+    Object.assign(again,{x:homeDoor.x,z:homeDoor.z,elevY:homeDoor.elevY??0});
+    expect(fresh.ws.send(JSON.stringify({type:C2S.INTERIOR_ENTER,doorId:homeDoor.doorId})).ok).toBe(true);
+    const home=again.interior,existing=home.cast.find(a=>a.companion);
+    expect(existing?.npcId).toBe(familiar.companionId);
+    fresh.ws.send(JSON.stringify({type:C2S.NPC_ACTION,action:"companion",sub:"invite_home",
+      npcId:familiar.companionId,visitId:home.visitId,requestId:"follower-already-here"}));
+    expect(fresh.homeInvite).toMatchObject({problem:null,alreadyInside:true,visitId:home.visitId});
+    expect(fresh.event).toMatchObject({stage:"home_guest",id:socialize});
+    expect(home.cast.filter(a=>a.companion)).toEqual([existing]);
     expect(reloaded.npcs.stateFor(again,npc.companionId).affection).toBe(originalAffinity);
   }finally{
     room?.stop();reloaded?.stop();

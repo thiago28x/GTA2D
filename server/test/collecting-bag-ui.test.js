@@ -13,7 +13,7 @@ function fakeDom(hudRow) {
       hidden: false,
       appendChild(child) { this.children.push(child); return child; },
       prepend(child) { this.children.unshift(child); },
-      addEventListener() {},
+      addEventListener() {}, setAttribute(name,value) { this[name]=value; },
       querySelector() { return element("stub"); },
     };
   }

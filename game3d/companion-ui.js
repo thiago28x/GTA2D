@@ -10,12 +10,26 @@ export const COMPANION_UI_COPY={
   party_riding:["Riding","No carro","En el auto","In auto"],
   party_waiting:["Waiting","Esperando","Esperando","In attesa"],
   party_on_date:["On an outing","No passeio","De paseo","In uscita"],
+  party_home_arrival:["On her way","A caminho","En camino","In arrivo"],
+  party_home_guest:["Visiting","De visita","De visita","In visita"],
+  party_home_leaving:["Heading home","Indo pra casa","Volviendo a casa","Torna a casa"],
   party_at_table:["At your table","Na mesa de vocês","En su mesa","Al vostro tavolo"],
   open_companion_menu:["Companion options","Opções da companhia","Opciones de compañía","Opzioni della compagna"],
   high_five_hands_free:["Hands free first.","Mãos livres primeiro.","Primero, manos libres.","Prima, mani libere."],
   date_options:["Date options","Opções do encontro","Opciones de cita","Opzioni dell’appuntamento"],
   go_to_seats:["Go to your seats","Vá até os lugares de vocês","Vayan a sus asientos","Andate ai vostri posti"],
   completed_hint:["Ready to wrap up","Prontos para encerrar","Listos para terminar","Pronti a concludere"],
+  party_home:["At home","Em casa","En casa","A casa"],
+  home_ask_relax:["Hang out here","Ficar de boa aqui","Descansar aquí","Rilassatevi qui"],
+  home_ask_watch:["Put something on TV","Colocar algo na TV","Poner algo en la tele","Metti qualcosa in TV"],
+  home_ask_cook:["Ask her to cook","Perguntar se ela topa cozinhar","Preguntar si quiere cocinar","Chiedile se vuole cucinare"],
+  home_ask_look:["Show off the place","Mostrar a casa","Enseñarle la casa","Mostrale la casa"],
+  home_ask_tidy:["Tidy up a bit","Dar uma arrumada","Ordenar un poco","Riordinate un po’"],
+  home_request_wait:["Give her a little time.","Dê um tempinho pra ela.","Dale un poco de tiempo.","Dalle un po’ di tempo."],
+  home_request_tv_off:["The TV’s off. Switch it on first.","A TV tá desligada. Liga ela primeiro.","La tele está apagada. Enciéndela primero.","La TV è spenta. Accendila prima."],
+  home_request_already:["She's already on it.","Ela já tá fazendo isso.","Ya se puso a ello.","Lo sta già facendo."],
+  home_request_make_room:["Make a little room at the furniture.","Abra um espacinho perto do móvel.","Deja un poco de espacio junto al mueble.","Fai un po’ di spazio vicino al mobile."],
+  home_request_unavailable:["Not an option here.","Aqui não tem como.","Aquí no se puede.","Qui non si può."],
   party_talk:["Talk","Conversar","Hablar","Parla"],
   party_discover:["Get to know her","Conhecer melhor","Conocerla mejor","Conoscila meglio"],
   discover_food:["Ask what she'd order","Perguntar o que ela pediria","Preguntar qué pediría","Chiedile cosa ordinerebbe"],
@@ -229,7 +243,7 @@ export function createCompanionUi({send,getContext,showLine,onActor,onPose,onSce
     }
     const near=nearSpot(c);
     const active=state && state.stage!=="closed";
-    const passiveParty=members.length && ["following","waiting","riding","boarding","alighting"].includes(state?.stage) && !state?.target;
+    const passiveParty=members.length && ["following","waiting","riding","boarding","alighting","home_arrival","home_guest","home_leaving"].includes(state?.stage) && !state?.target;
     if (c.canUse && candidate?.problem && !active) {
       if (lastRefusal?.id!==candidate.id || lastRefusal?.problem!==candidate.problem) {
         lastRefusal={id:candidate.id,problem:candidate.problem};

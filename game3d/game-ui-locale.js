@@ -7,6 +7,7 @@ import { GAME_MAP_COPY } from "./game-map-copy.js";
 import { NPC_UI_COPY } from "./npc-ui-copy.js";
 import { COMPANION_LINES } from "../shared/companion-copy.js";
 import { setMissionLanguage, viceKeyText } from "./vice-key-mission-i18n.js";
+import { gamePage } from "./mobile-orientation.js";
 
 export let GAME_LANGUAGE = currentLanguage();
 const LOCALES = ["pt", "es", "it"];
@@ -84,6 +85,23 @@ export function translateGameMarkup(scope) {
   translateStaticUi(scope, gameText, GAME_LANGUAGE);
 }
 
+export function syncLiveGameLanguageUrl(view,language){
+  const locale=normalizeUiLanguage(language);
+  if(!view || !locale)return;
+  // An explicit parameter chooses the initial language. An in-game switch
+  // must not leave dynamic panels or the touch wrapper pinned to that old
+  // parameter, and never changes other join/preview arguments.
+  for(const page of new Set([view,gamePage(view)])){
+    try{
+      const url=new URL(page.location.href);
+      if(url.searchParams.has("lang") && url.searchParams.get("lang")!==locale){
+        url.searchParams.set("lang",locale);
+        page.history.replaceState(page.history.state,"",url.href);
+      }
+    }catch{}
+  }
+}
+
 // Switch language in place: future gameText/viceKeyText calls and the
 // saved choice update immediately, listeners re-render their panels,
 // and the caller re-translates the visible markup. No page refresh.
@@ -93,6 +111,7 @@ export function setGameLanguage(next) {
   GAME_LANGUAGE = language;
   setMissionLanguage(language);
   try { globalThis.localStorage?.setItem(UI_LANGUAGE_STORAGE_KEY, language); } catch {}
+  syncLiveGameLanguageUrl(globalThis.window,language);
   if (globalThis.document) {
     document.documentElement.lang = language === "pt" ? "pt-BR" : language === "it" ? "it-IT" : language;
   }

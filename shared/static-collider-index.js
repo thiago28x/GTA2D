@@ -8,6 +8,8 @@ const MAX_RADIUS = 4;
 const EMPTY = [];
 const MAX_BUCKETS_PER_COLLIDER = 1024;
 
+export function hasRegisteredStaticColliders(colliders){return registered.has(colliders);}
+
 export function registerStaticColliders(colliders) {
   registered.set(colliders, { length: -1, cells: null });
   return colliders;

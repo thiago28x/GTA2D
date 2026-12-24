@@ -143,6 +143,7 @@ export class RoomRegistry {
       trafficCount: layout.mapError ? 0 : trafficCount,
       map: layout.map || null,
       docksidePlaytest: layout.docksidePlaytest ?? null,
+      reuseAmbientGeometry:layout.reuseAmbientGeometry===true&&!layout.mapError,
       canIdleWhenEmpty:this.defaultRoomOptions.pauseEmptySimulation===true ? ()=>{
         const entry=this.rooms.get(roomId);
         return entry?.room===room && !this.hasRoomWork(roomId,entry);

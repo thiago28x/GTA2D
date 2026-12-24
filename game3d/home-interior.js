@@ -6,7 +6,8 @@ import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildHomeFurniture } from "./home-furniture.js";
 import { buildServiceFurniture } from "./service-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
-import { homePropSpec } from "../shared/home-prop-catalog.js";
+import { homePropSpec,mountHomeFixture } from "../shared/home-prop-catalog.js";
+import {activityFixtureKey,buildHingedFridge,buildHomeActivityProp,createHomeFurnitureMotion} from "./home-furniture-motion.js";
 import { azulejoInk, buildAzulejoArch, buildAzulejoDado } from "./azulejo-interior-details.js";
 
 export const HOME_ATMOSPHERE = Object.freeze({
@@ -491,37 +492,6 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
 function lookupProp(p,palette) {
   return {...homePropSpec(p),palette};
 }
-// Upgraded rooms use genuinely wall-mounted sconces, prints and garage
-// task lights. Put the mounting face on the nearest wall and keep upper
-// wall fixtures in the same cutaway visibility group as that wall.
-function mountFixture(p,walls) {
-  const mountY={artwork:1.21,wallSconce:1.43,utilityLamp:1.82}[p.type];
-  if(mountY===undefined||p.y!==undefined)return p;
-  let best;
-  const facing=[Math.sin(p.heading??0),Math.cos(p.heading??0)];
-  for(const w of walls){
-    if(w.entryDoor||w.garageDoor||w.door||w.kind==="rail"||w.kind==="screen"||w.kind==="sill")continue;
-    const dx=w.x2-w.x1,dz=w.z2-w.z1,length=Math.hypot(dx,dz);
-    if(length<p.w+.08)continue;
-    let nx=-dz/length,nz=dx/length;
-    if(Math.abs(nx*facing[0]+nz*facing[1])<.8)continue;
-    // The fixture is on the prop's actual side of the wall, even when an
-    // original garage strip-light placement has the opposite facing.
-    if(nx*(p.x-w.x1)+nz*(p.z-w.z1)<0){nx=-nx;nz=-nz;}
-    const raw=((p.x-w.x1)*dx+(p.z-w.z1)*dz)/(length*length);
-    const t=clamp(raw,p.w*.54/length,1-p.w*.54/length);
-    const x=w.x1+t*dx,z=w.z1+t*dz;
-    const distance=Math.hypot(x-p.x,z-p.z);
-    if(distance>.58||best&&distance>=best.distance)continue;
-    best={w,x,z,nx,nz,distance};
-  }
-  if(!best)return p;
-  const {w,x,z,nx,nz}=best;
-  const outer=w.kind!=="partition", offset=(outer?.145:.115)/2+p.d/2+.012;
-  return {...p,x:x+nx*offset,z:z+nz*offset,heading:Math.atan2(nx,nz),
-    y:outer?Math.min(mountY,w.height-p.h-.09):Math.min(mountY,1-p.h-.06),
-    ...(outer?{cutawayFixture:{normalX:-nx,normalZ:-nz}}:{})};
-}
 function lampsFor(all){
   return all.flatMap(p=>p.light?[{x:p.x,z:p.z,y:(p.y??0)+p.light.y,radius:p.light.radius,strength:p.light.strength,
     tint:srgb(p.color??p.light.color)}]:[]);
@@ -531,7 +501,7 @@ export function buildHomeInterior(plan,parent){
   group.name=`${plan.label} · ground floor`;
   parent.add(group);
   const palette=makePalette(plan.palette),style={...palette,style:plan.style,wallHeight:plan.wallHeight??2.36};
-  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountFixture(spec,plan.walls):spec;});
+  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountHomeFixture(spec,plan.walls):spec;});
   const lights=lampsFor(props),walls=plan.walls,uppers=[];
   const base=new Batch(lights,walls);
   for(const wall of walls)wallParts(wall,style,lights,walls,base,uppers,group,polys,props);
@@ -546,8 +516,9 @@ export function buildHomeInterior(plan,parent){
   const extraPools=[];
   // Group elevated wall-mounted fixtures by facade normal, so cutaway
   // walls hide their own attachments rather than leaving floating lamps.
-  const wallFurniture=new Map();
-  for(const p of props) {
+  const wallFurniture=new Map(),motions=new Map();
+  const makeBatch=()=>new Batch(lights,walls);
+  for(const [i,p] of props.entries()) {
     let batch=furniture;
     if(p.cutawayFixture){
       const {normalX,normalZ}=p.cutawayFixture,key=normalX.toFixed(4)+","+normalZ.toFixed(4);
@@ -555,7 +526,13 @@ export function buildHomeInterior(plan,parent){
       batch=wallFurniture.get(key).batch;
     }
     const b=batch.api(p,extraPools);
-    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+    const entry={p,api:b,makeBatch,group};
+    if(p.type==="fridge")motions.set(activityFixtureKey(i),buildHingedFridge(entry));
+    else {
+      if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+      const motion=buildHomeActivityProp(entry);
+      if(motion)motions.set(activityFixtureKey(i),motion);
+    }
   }
   for(const {batch,normalX,normalZ} of wallFurniture.values()){
     const mesh=batch.addTo(group,"Wall-mounted residential fixtures");
@@ -570,7 +547,9 @@ export function buildHomeInterior(plan,parent){
     for(const item of uppers) item.mesh.visible=x*item.normalX+z*item.normalZ<-.08;
   };
   updateCutaway();
-  return {group,updateCutaway,dispose(){
+  const furnitureMotion=createHomeFurnitureMotion(motions);
+  return {group,updateCutaway,furnitureMotion,dispose(){
+    furnitureMotion.dispose();
     texture.dispose();
     group.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});
     parent.remove(group);
