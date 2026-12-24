@@ -14045,26 +14045,6 @@
         ]
       },
       {
-        "id": "vk-polish-crosscut-8",
-        "name": "Laurel Steps",
-        "width": 1.55,
-        "surface": "brick",
-        "points": [
-          [
-            20.244,
-            -23.179
-          ],
-          [
-            27.112,
-            -15.321
-          ],
-          [
-            37.172,
-            -12.542
-          ]
-        ]
-      },
-      {
         "id": "drive-vk-lot-11",
         "name": "Private approach",
         "width": 1.65,
@@ -17470,6 +17450,11 @@
       {
         "objectId": "added-2-house-ref6",
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-pelicanBank",
+        "driveway": false,
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -18229,30 +18214,6 @@
   },
   "objects": [
     {
-      "id": "vk-collection-museum",
-      "source": "added",
-      "name": "Aster Coast Museum",
-      "category": "building",
-      "deleted": false,
-      "pos": [31.28, 0, -20.13],
-      "rotY": -2.842,
-      "scale": 1,
-      "assetType": "house:collectionMuseum",
-      "seed": 927411
-    },
-    {
-      "id": "vk-collection-pawn",
-      "source": "added",
-      "name": "Definitely Yours — Pawn & Trade",
-      "category": "building",
-      "deleted": false,
-      "pos": [-25.17, 0, 9.49],
-      "rotY": 0.345,
-      "scale": 1,
-      "assetType": "house:definitelyYours",
-      "seed": 92039
-    },
-    {
       "id": "parked-car-13",
       "source": "default",
       "name": "BM-Ex Bike",
@@ -18279,6 +18240,38 @@
       ],
       "rotY": 3.687,
       "scale": 1
+    },
+    {
+      "id": "vk-collection-museum",
+      "source": "added",
+      "name": "Aster Coast Museum",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        31.28,
+        0,
+        -20.13
+      ],
+      "rotY": -2.842,
+      "scale": 1,
+      "assetType": "house:collectionMuseum",
+      "seed": 927411
+    },
+    {
+      "id": "vk-collection-pawn",
+      "source": "added",
+      "name": "Definitely Yours — Pawn & Trade",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -10.977,
+        0,
+        27.509
+      ],
+      "rotY": -1.168,
+      "scale": 1,
+      "assetType": "house:definitelyYours",
+      "seed": 92039
     },
     {
       "id": "vk-dealership-1",
@@ -25733,22 +25726,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11687
-    },
-    {
-      "id": "vk-street-road-green-689",
-      "source": "added",
-      "name": "Street tree",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -6.857,
-        0,
-        32.744
-      ],
-      "rotY": -2.801,
-      "scale": 1,
-      "assetType": "leafy",
-      "seed": 11688
     },
     {
       "id": "vk-street-road-green-690",
@@ -36573,9 +36550,9 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -9,
+        -8,
         0,
-        -1
+        1
       ],
       "rotY": 0.278,
       "scale": 1,
@@ -37183,11 +37160,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -16.5,
+        -5.105,
         0,
-        -12
+        -14.932
       ],
-      "rotY": -2.862,
+      "rotY": 3.448,
       "scale": 1,
       "pad": {
         "mode": "hidden",
@@ -38008,6 +37985,22 @@
       "scale": 1,
       "assetType": "house:ref6",
       "seed": 59240
+    },
+    {
+      "id": "added-1-house-pelicanBank",
+      "source": "added",
+      "name": "Pelican Federal Bank",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -17,
+        0,
+        -10.5
+      ],
+      "rotY": -2.83,
+      "scale": 1,
+      "assetType": "house:pelicanBank",
+      "seed": 40241
     }
   ],
   "population": {

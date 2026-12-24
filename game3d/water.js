@@ -17,6 +17,7 @@ const OCEAN_FRAG = /* glsl */ `
   uniform float uTime;
   uniform bool uMotionPreview;
   uniform bool uEditorFlatPreview;
+  uniform vec3 uEditorFlatColor;
   uniform vec3 uShallowColor;
   uniform vec3 uMidColor;
   uniform vec3 uDeepColor;
@@ -194,7 +195,7 @@ const OCEAN_FRAG = /* glsl */ `
     // Editor Fast mode intentionally skips every shoreline edge, animation
     // and shading sample. Gameplay never sets this uniform.
     if (uEditorFlatPreview) {
-      gl_FragColor = vec4(uMidColor, uPostSceneAlpha);
+      gl_FragColor = vec4(uEditorFlatColor, uPostSceneAlpha);
       return;
     }
     vec2 p = vWorldPos.xz;
@@ -473,6 +474,7 @@ export class WaterSystem {
       uPostSceneAlpha: { value: 1 },
       uMotionPreview: { value: false },
       uEditorFlatPreview: { value: false },
+      uEditorFlatColor: { value: new THREE.Color("#133357") },
       uShallowColor: { value: new THREE.Color("#45d4cc") },
       uMidColor: { value: new THREE.Color("#20a8b5") },
       uDeepColor: { value: new THREE.Color("#147b96") },

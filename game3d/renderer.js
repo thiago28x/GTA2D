@@ -1049,7 +1049,7 @@ export class PixelGameRenderer {
     }
 
     const enhanced = this.visualPolish === "enhanced";
-    this.postUniforms.uVisualPolish.value = enhanced ? 1.0 : 0.0;
+    if (this.postUniforms.uVisualPolish) this.postUniforms.uVisualPolish.value = enhanced ? 1.0 : 0.0;
     if (enhanced && this.targets.bloomA && this.targets.bloomB) {
       const { bloomA, bloomB } = this.targets;
       const bx = this._bloomTexelSize.x;

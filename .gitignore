@@ -33,3 +33,5 @@ Thumbs.db
 .pgdata/
 VPS-ssh.txt
 /reference art
+/devlog-images
+/tmp
