@@ -48,6 +48,7 @@ function getLocalPath(site, habitat) {
   for(const dir of [-1,1])for(const d of [4,2.8]){
     const a={x:site.x+Math.cos(site.heading)*d*dir,z:site.z-Math.sin(site.heading)*d*dir};
     const b={x:a.x-Math.sin(site.heading)*2.25,z:a.z-Math.cos(site.heading)*2.25};
+    if(habitat.inVehicleApron?.(a.x,a.z)||habitat.inVehicleApron?.(b.x,b.z))continue;
     const aToB=habitat.routeBetween(a,b,{bends:false}), bToSite=habitat.routeBetween(b,site,{bends:false});
     if(habitat.routeBetween(site,a,{bends:false})&&aToB&&bToSite)return [a,b,site];
   }

@@ -1,6 +1,8 @@
 import { ambientTowelPlacement } from "./ambient-towel.js";
 import { ambientBenchPlacement } from "./ambient-bench.js";
 import { ambientRetailTheme } from "./ambient-retail.js";
+import { GATOR_GALS } from "./gator-gals.js";
+import { PRESETS } from "../buildings3d/recipes.js";
 import { AMBIENT_ISLANDS } from "./ambient-life-activities.js";
 import { sandTest } from "./beach-routes.js";
 import { onCustomLand, surfaceHeight, getPierDefs, isOnPier } from "./island-math.js";
@@ -84,6 +86,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   const byId=new Map(objects.map(o=>[o.id,o]));
   const sand=sandTest(terrain.beachStrokes??[]);
   const towels=new Map();
+  const vehicleAprons=[];
   const blockers=new SpatialGrid(12), blockData=[];
   function block(point,r=1,spot=null,decorationId=null) {
     blockers.upsert(blockData.length,point.x,point.z);
@@ -95,6 +98,17 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   const collision=hasRegisteredStaticColliders(colliders)?colliders:registerStaticColliders(colliders.slice());
   for(const o of objects) {
     const kind=String(o.assetType??"").toLowerCase(), scale=Math.min(3,Number(o.scale)||1);
+    const preset=kind.startsWith("house:")&&Object.hasOwn(PRESETS,o.assetType.slice(6))?PRESETS[o.assetType.slice(6)]:null;
+    const pavedLot=kind==="house:gatorgals"?GATOR_GALS:preset?.archetype==="parkingLot"?
+      {lotW:preset.parking?.width,lotD:preset.parking?.depth}:null;
+    if(pavedLot?.lotW>0&&pavedLot.lotD>0){
+      // The full drive-thru model draws its own circulation lanes and
+      // striped bays, as do standalone parking prefabs. Keep optional
+      // stops off that known asphalt parcel even with no parkingSpots.
+      const size=Number(o.scale)||1, angle=o.rotY||0;
+      vehicleAprons.push({...objectPoint(o),c:Math.cos(angle),s:Math.sin(angle),
+        hw:pavedLot.lotW*.5*size,hd:pavedLot.lotD*.5*size});
+    }
     if(o.category==="car"||o.category==="prop"||o.category==="foliage"||o.category==="beach"||FEW.test(kind)) {
       if(o.category==="car")block(objectPoint(o),2.65*scale);
       else if(o.category!=="building")block(objectPoint(o),(.68+(kind.includes("umbrell")?.64:0))*scale,null,o.id);
@@ -126,6 +140,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   const junctionGrid=new SpatialGrid(16);
   let widest=0;
   junctions.forEach((j,i)=>{ junctionGrid.upsert(i,j.x,j.z); widest=Math.max(widest,j.radius??0); });
+  const inVehicleApron=(x,z,margin=.45)=>vehicleAprons.some(apron=>spotContains(x,z,apron,margin));
   function canWalk(x,z,{margin=.45,seat=false,ignoreDecoration=null}={}) {
     if (!Number.isFinite(x)||!Number.isFinite(z)||!onCustomLand(x,z,Math.max(.48,margin),terrain) ||
         pavement(x,z,margin*.57) ||
@@ -136,7 +151,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       if(ignoreDecoration&&ignoreDecoration===decorationId)continue;
       if(spot?spotContains(x,z,spot,margin):(x-point.x)**2+(z-point.z)**2<(r+margin)**2)return false;
     }
-    if(seat&&(hasHumanOverride(population,x,z)||doorGrid.queryRadius(x,z,2.1+margin).length||
+    if(seat&&(inVehicleApron(x,z,margin)||hasHumanOverride(population,x,z)||doorGrid.queryRadius(x,z,2.1+margin).length||
         (storyStages.size&&storyStages.queryRadius(x,z,3.15+margin).length)))return false;
     return true;
   }
@@ -321,5 +336,5 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
   const spatial=new SpatialGrid(16);
   sites.forEach((s,i)=>spatial.upsert(i,s.x,s.z));
-  return {profile,sites,canWalk,routeBetween,spatial};
+  return {profile,sites,canWalk,routeBetween,spatial,inVehicleApron};
 }
