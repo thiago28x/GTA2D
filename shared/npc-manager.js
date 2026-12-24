@@ -1,4 +1,4 @@
-import { createAmbientHabitats } from "./ambient-life-habitats.js";
+import { roomAmbientHabitats } from "./ambient-life-habitats.js";
 import { createAmbientLife } from "./ambient-life.js";
 import { createFixedNpcTrafficCandidates } from "./npc-traffic-candidates.js";
 import { staticColliderCursor } from "./static-collider-index.js";
@@ -1458,12 +1458,12 @@ export class NpcManager {
 
   // Opt in after the room has seeded its normal street/beach population.
   // Client-only drivers and the map editor keep their original behavior.
-  configureAmbientLife(beaches, buildingAnchors, doors) {
+  configureAmbientLife(beaches, buildingAnchors, doors,reuseCanonicalGeometry=false) {
     if (this.ambientLife) return this.ambientLife;
-    const habitats = createAmbientHabitats({
+    const habitats = roomAmbientHabitats({
       map:this.map, colliders:this.colliders, buildingAnchors, doors, beaches,
       population:this.authoredPopulation, authoredPeople:this.authoredPlan.people,
-    });
+    },reuseCanonicalGeometry);
     this.ambientLife = createAmbientLife(habitats,this.npcs,{regionId:this.map?.regionId});
     return this.ambientLife;
   }

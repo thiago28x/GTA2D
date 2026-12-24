@@ -135,6 +135,7 @@ export class GameRoom {
     trafficCount = 32,
     map = null,
     canIdleWhenEmpty = null,
+    reuseAmbientGeometry = false,
   }) {
     this.roomId = roomId;
     this.serverInstanceId=serverInstanceId;
@@ -151,6 +152,7 @@ export class GameRoom {
     this.docksidePlaytest = docksidePlaytest;
     this.npcs = npcs;
     this.map = map;
+    this.reuseAmbientGeometry=reuseAmbientGeometry;
 
     this.colliders = colliders;
     this.buildingAnchors = buildingAnchors;

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { AMBIENT_ACTIVITIES, AMBIENT_ISLANDS, ambientHourAllowed, ambientRoleWeight } from "../../shared/ambient-life-activities.js";
-import { createAmbientHabitats } from "../../shared/ambient-life-habitats.js";
+import { createAmbientHabitats, roomAmbientHabitats } from "../../shared/ambient-life-habitats.js";
 import { ambientLineText, createAmbientLifeChatter } from "../../shared/ambient-life-lines.js";
 import { createAmbientLife } from "../../shared/ambient-life.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
@@ -10,6 +10,7 @@ import { deriveDoors } from "../../shared/interiors.js";
 import { NpcManager } from "../../shared/npc-manager.js";
 import { packPedestrian, unpackPedestrian } from "../../shared/police-wire.js";
 import { createRoadPavementTest } from "../../shared/road-furniture.js";
+import { registerStaticColliders } from "../../shared/static-collider-index.js";
 import { SpatialGrid } from "../../shared/spatial-grid.js";
 
 const mapFor=id=>JSON.parse(readFileSync(new URL("../../data/island-maps/"+id+".json",import.meta.url),"utf8"));
@@ -416,4 +417,23 @@ test("two real Rust bench slots reserve separate fronts, and either blocked slot
   expect(createAmbientHabitats({map}).sites.find(s=>s.id===site.id).partnerBench).toBeNull();
   o.assetType="picnic";o.scale=1.05;
   expect(createAmbientHabitats({map}).sites.find(s=>s.id===site.id).partnerBench).toBeNull();
+});
+
+test("only explicitly immutable canonical rooms share habitats, and an edited map has its own geometry",()=>{
+  const map={regionId:"vice-key-1",terrain:{authoredOnly:true,polygon:[[-20,-20],[20,-20],[20,20],[-20,20]]},
+    roads:{paths:[]},objects:[{id:"deck-picnic",assetType:"picnic",category:"prop",pos:[8,0,0],scale:1}]};
+  const options={map,colliders:registerStaticColliders([])};
+  const cached=roomAmbientHabitats(options,true);
+  expect(cached.sites.some(s=>s.kind==="bench")).toBe(true);
+  expect(roomAmbientHabitats({...options},true)).toBe(cached);
+  expect(roomAmbientHabitats(options,false)).not.toBe(cached);
+  const changed={...map,objects:map.objects.map(o=>({...o,deleted:true}))};
+  expect(roomAmbientHabitats({...options,map:changed},true).sites).toHaveLength(0);
+  const blockers=[{x:8,z:0,halfW:4,halfD:4}];
+  const injected=roomAmbientHabitats({...options,colliders:blockers},true);
+  expect(injected).not.toBe(cached);
+  expect(injected.sites).toHaveLength(0);
+  const registered=roomAmbientHabitats({...options,colliders:registerStaticColliders(blockers)},true);
+  expect(registered).not.toBe(cached);
+  expect(registered.sites).toHaveLength(0);
 });

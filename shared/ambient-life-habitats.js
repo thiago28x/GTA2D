@@ -10,7 +10,7 @@ import { getEffectiveParkingSpots, localOffsetToWorldSpot, parkingSpotStyle } fr
 import { createRoadPavementTest, getRoadLayout, isNearJunction } from "./road-furniture.js";
 import { hasHumanOverride } from "./population-authoring.js";
 import { SpatialGrid } from "./spatial-grid.js";
-import { registerStaticColliders } from "./static-collider-index.js";
+import { hasRegisteredStaticColliders, registerStaticColliders } from "./static-collider-index.js";
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const objectPoint = o => ({x:o.pos[0],z:o.pos[2]});
@@ -23,6 +23,7 @@ const EATERY = /diner|donut|cafe|coffee|tiki.?bar|fish.?bar|neon.?bar|gator.?gal
 const WORKPLACE = /rh-drydock|rh-surplus|rh-bond|rh-dockstack|rh-gate|rh-customs|rh-container|rh-parts/;
 const GEAR = /fishcleaningtable|fishing-traps|fishing-gear|mb-net|mb-crate|mb-coop|dockbuoyrope|seagrapebaitcrates|mb-outboard/;
 const SEATS = /(?:^|:)(?:(?:rh-)?bench|picnic|beachumbrellaset|hammock)$/i;
+const canonicalHabitats = new WeakMap();
 const FEW = /beach:|foliage|bench|picnic|trash|poler|crate|rail|container|mb-net|mb-crate|mailbox|planter/;
 
 export function ambientHash(value) {
@@ -57,6 +58,21 @@ function spotContains(x,z,spot,pad=.45) {
  * Compile a few usable pockets from actual map assets. No new actors or map
  * positions are authored. Runtime sees only compact points, never map scans.
  */
+export function roomAmbientHabitats(options,reuseCanonicalGeometry=false){
+  const {map,colliders}=options;
+  // Only the canonical server layout factory opts in. The validated map
+  // and the exact registered collider array identify the same geometry.
+  // Overrides, editor previews, old map editions, and direct fixtures
+  // cannot reuse an entry just because they name the same region.
+  if(!reuseCanonicalGeometry||!map||!hasRegisteredStaticColliders(colliders)){
+    return createAmbientHabitats(options);
+  }
+  let layouts=canonicalHabitats.get(map);
+  if(!layouts)canonicalHabitats.set(map,layouts=new WeakMap());
+  if(!layouts.has(colliders))layouts.set(colliders,createAmbientHabitats(options));
+  return layouts.get(colliders);
+}
+
 export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors=[],beaches=[],population=null,authoredPeople=[]}) {
   const profile=AMBIENT_ISLANDS[map?.regionId], terrain=map?.terrain;
   if(!profile||!terrain?.polygon?.length) return null;
@@ -72,7 +88,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   // Large static shells, walls, railings and gameplay props already come
   // from the level. Include small stylistic props and explicit marked bays
   // which often don't have player collision geometry.
-  const collision=registerStaticColliders(colliders.slice());
+  const collision=hasRegisteredStaticColliders(colliders)?colliders:registerStaticColliders(colliders.slice());
   for(const o of objects) {
     const kind=String(o.assetType??"").toLowerCase(), scale=Math.min(3,Number(o.scale)||1);
     if(o.category==="car"||o.category==="prop"||o.category==="foliage"||o.category==="beach"||FEW.test(kind)) {

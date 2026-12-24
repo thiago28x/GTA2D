@@ -64,9 +64,9 @@ function useResidents(habitat, npcs, regionId, random) {
   const eligible=npcs.filter(n=>walkingActor(n)&&n.routineId==="stroll"&&!n.companionId);
   const used=new Set(), occupied=[];
   for(const kind of kinds.slice(0,POCKET_LIMIT)){
-    const options=habitat.sites.filter(s=>s.kind===kind && !occupied.some(p=>sq(p,s)<22**2) &&
-      !crowd.queryRadius(s.x,s.z,ATTRACTION).some(i=>walkingActor(npcs[i])&&habitat.routeBetween(npcs[i],s,{bends:false})));
-    for(const site of options){
+    for(const site of habitat.sites){
+      if(site.kind!==kind||occupied.some(p=>sq(p,site)<22**2)||
+        crowd.queryRadius(site.x,site.z,ATTRACTION).some(i=>walkingActor(npcs[i])&&habitat.routeBetween(npcs[i],site,{bends:false})))continue;
       const path=getLocalPath(site,habitat);
       if(!path)continue;
       // Borrow from well-connected walkers, never move a companion or one

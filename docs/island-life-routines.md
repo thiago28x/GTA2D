@@ -19,7 +19,8 @@ missions, interiors, when driving, in a companion party or when pursued.
 ## Architecture
 
 - `shared/ambient-life-activities.js`: activity profiles by role, venue and clock.
-- `shared/ambient-life-habitats.js`: once-per-room map-derived spots. Checks
+- `shared/ambient-life-habitats.js`: map-derived spots shared only across
+  canonical server rooms on the same validated layout. Checks
   actual ground, road/turn safety, parking, authoring overrides, door and
   obstacle clearance. Missing/blocked objects are skipped. Routes are short
   sampled walk-up detours, not a second city navmesh. Actors yield to parked or stopped vehicles and to on-foot players.
@@ -148,3 +149,14 @@ and umbrella. A valid rotated prop gets the new pose and approach; a blocked
 or removed prop cannot leave an old active anchor behind. Worlds already in
 use retain the map revision that they were loaded with until the normal
 room reload.
+
+## Opening additional rooms
+
+The server reuses static layout and routine geometry when it opens multiple
+rooms on the same validated map revision. The map object and exact immutable
+collider array identify that geometry, not the island name. Each room still
+owns its own pedestrians, furniture reservations, parked vehicles, doors and
+timers. An editor save uses a new map identity and rebuilds the static layout;
+mutable test/editor overrides do not share it. This avoids rebuilding the
+full storefront and shoreline sample set when a second room fills, while
+leaving the first build and live choreography unchanged.
