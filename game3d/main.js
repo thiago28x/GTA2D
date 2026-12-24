@@ -7,7 +7,7 @@ import {HOME_FRIDGE_ACTION} from "../shared/home-storage.js";
 import {fridgeAt} from "../shared/home-routines.js";
 import { WardrobeMenu } from "./wardrobe-menu.js";
 import { WARDROBE_ACTION, wardrobeAt } from "../shared/home-wardrobe.js";
-import {homeGuestText} from "./home-guest-copy.js";
+import {homeGuestText,homeInviteBlocked} from "./home-guest-copy.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
 import { canTalk, interactionAt, residentColliders } from "../shared/interior-life.js";
 import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
@@ -955,11 +955,11 @@ pickupToast.style.cssText =
   "position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(18,22,34,0.85);color:#ffd166;font:700 16px system-ui,sans-serif;padding:8px 16px;border-radius:6px;border:1px solid rgba(255,209,102,0.5);opacity:0;transition:opacity 180ms ease;pointer-events:none;z-index:55";
 document.body.appendChild(pickupToast);
 let pickupToastTimer = 0;
-function showPickupToast(text) {
+function showPickupToast(text,duration=1800) {
   pickupToast.textContent = t(text);
   pickupToast.style.opacity = "1";
   clearTimeout(pickupToastTimer);
-  pickupToastTimer = setTimeout(() => { pickupToast.style.opacity = "0"; }, 1800);
+  pickupToastTimer = setTimeout(() => { pickupToast.style.opacity = "0"; }, duration);
 }
 function updateArmorHud(armor) {
   const fill = document.getElementById("hudArmorFill");
@@ -1209,6 +1209,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  pendingHomeInvite=null;
   worldSpeech.clear();
   companionUi.closePartyMenu();
   npcChat.hide();
@@ -1219,6 +1220,7 @@ function exitInteriorLocal(msg) {
   fridgeMenu?.close(true);
   net.beginVisit(null);
   interiorState = null;
+  docksidePhone.refreshHomeInvite();
   applyHudSettings();
   pendingInteriorExit = false;
   const enteredVehicleId = msg?.enteredVehicleId ?? null;
@@ -1679,19 +1681,35 @@ if(saleSignWorld){
     catch{/* Keep the last known stock on a brief connection failure. */}
   };
 }
-let pendingHomeInvite=null;
-function inviteCompanionHome(contactId){
-  if(!net.isOnline || missionBlocksSocialMessages()) {showPickupToast(homeGuestText("home_busy"));return false;}
-  if(interiorState?.property?.access!=="owner"){showPickupToast(homeGuestText("home_not_owner"));return false;}
+let pendingHomeInvite=null,homeHintShown=false;
+const homeInviteProblem=contact=>homeInviteBlocked({contact,
+  owner:interiorState?.property?.access==="owner" && interiorState?.propertyAccess==="owner",
+  busy:!net.isOnline || missionBlocksSocialMessages()});
+function maybeShowHomeInviteHint(){
+  if(homeHintShown || !wakeContacts.some(contact=>contact.companion && contact.met && !homeInviteProblem(contact)))return false;
+  homeHintShown=true;
+  const key="tv-home-visitor-hint:"+(authUser?.id??"solo");
+  try{
+    if(localStorage.getItem(key))return false;
+    localStorage.setItem(key,"1");
+  }catch{}
+  showPickupToast(homeGuestText("home_invite_hint"),4300);
+  return true;
+}
+function inviteCompanionHome(contactId) {
+  const problem=homeInviteProblem(wakeContacts.find(c=>c.id===contactId && c.companion && c.met));
+  if(problem){showPickupToast(homeGuestText(problem));return false;}
   if(pendingHomeInvite && performance.now()-pendingHomeInvite.at<4500)return false;
   const requestId=crypto.randomUUID();
   net.flushInteriorInput();
-  if(!net.sendNpcAction("companion",contactId,{sub:"invite_home",visitId:interiorState.visitId,requestId}))return false;
-  pendingHomeInvite={requestId,visitId:interiorState.visitId,at:performance.now()};
-  return true;
+  // Solo loopback can deliver its acknowledgement inside sendNpcAction().
+  const request=pendingHomeInvite={requestId,visitId:interiorState.visitId,at:performance.now()};
+  if(net.sendNpcAction("companion",contactId,{sub:"invite_home",visitId:request.visitId,requestId}))return true;
+  if(pendingHomeInvite===request)pendingHomeInvite=null;
+  return false;
 }
 const docksidePhone = createDocksidePhone({
-  onInviteHome:inviteCompanionHome,
+  onInviteHome:inviteCompanionHome,homeInviteProblem,
   waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
     onAvailability:()=>npcUi.updateContacts(npcUi.contacts),
@@ -2068,6 +2086,7 @@ function setWakeContacts(contacts) {
   const storyUnlocked=!inWakeUpBroke || !!missionState?.wakeUpBroke?.completed;
   npcUi.updateContacts(storyUnlocked ? contacts : companions);
   docksidePhone.setCompanionContacts(companions);
+  maybeShowHomeInviteHint();
   if(inWakeUpBroke){
     const button=document.getElementById("contactsButton");
     if(button)button.disabled=!storyUnlocked && !companions.length;
@@ -2194,6 +2213,7 @@ const net = new NetClient({
     if (status !== "online") {
       wardrobeMenu?.close(true);
       fridgeMenu?.close(true);
+      pendingHomeInvite=null;
       worldSpeech.clear();
       pendingStreetTalk = null;
     }
@@ -2238,7 +2258,7 @@ const net = new NetClient({
     if (msg.event === COMPANION_EVENT) { companionUi.receive(msg); return; }
     if (msg.event === "home_invitation") {
       if(msg.requestId===null){
-        if(msg.problem && msg.visitId===interiorState?.visitId)showPickupToast(homeGuestText(msg.problem));
+        if(msg.problem && interiorState?.visitId && msg.visitId===interiorState.visitId)showPickupToast(homeGuestText(msg.problem));
         return;
       }
       if(msg.requestId!==pendingHomeInvite?.requestId)return;
@@ -2334,7 +2354,8 @@ const net = new NetClient({
       interiorState.property = msg.property;
       if(msg.property.access === "tour"){wardrobeMenu?.close(true);fridgeMenu?.close(true);}
       const prefix = t(msg.property.access === "owner" ? "Your home" : "Open house tour");
-      showPickupToast(prefix + " · " + msg.property.name);
+      if(!maybeShowHomeInviteHint())showPickupToast(prefix + " · " + msg.property.name);
+      docksidePhone.refreshHomeInvite();
     }
   },
   onResprayResult(msg) {

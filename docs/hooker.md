@@ -2,6 +2,8 @@
 
 This document defines **Waifus** and preserves the existing companion and night-worker reference below. The Waifu inbox, AI messaging, billing, and optional device push are implemented behind a server flag. They are not live until configured and enabled.
 
+> **Homes:** Trusted Waifus can now visit deed-owned homes through the gameplay phone. See [home visits and furniture routines](home-guests.md) for the implemented home flow. The older dependency notes below describe the initial diner/bar release, not the current home system.
+
 ## Waifus: product definition
 
 **A Waifu is an ordinary adult NPC explicitly enabled for private AI texting.** Waifus are a separate contact category, not a new street population, occupation, or spawn routine. Eligible night workers, beachgoers, and town NPCs can use the same profile and inbox without changing where or when they appear. In this feature, **dateable** means the player can send messages to that NPC and receive LLM-generated replies or optional check-ins. It does not mean all adults are eligible, that a purchase unlocks a character, or that a conversation automatically starts a relationship.

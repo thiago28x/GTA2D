@@ -48,7 +48,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome, homeInviteProblem }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -136,7 +136,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     mobilePhone.setAttribute("aria-expanded", "false");
   }
   document.body.append(pill, replay, panel);
-  if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,onInviteHome,
+  if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,onInviteHome,homeInviteProblem,
     onStatus(before,after) {
       const unread=Boolean(after.threads?.some(t=>t.unread&&!t.muted));
       mobilePhone?.classList.toggle("waifu-unread",unread);
@@ -222,7 +222,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     if (!canUse() || stage === "closed") return;
     if (stage === "incoming") return readIncoming();
     const target = stage === "detail" ? body.querySelector(".dockside-actions .is-primary")
-      : document.activeElement?.closest(".dockside-list-row");
+      : document.activeElement?.closest(".dockside-list-row, [data-home-invite]");
     if (target && body.contains(target) && !target.disabled) target.click();
   }
   function addActions(...buttons) {
@@ -368,6 +368,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         // Gameplay contacts come from NPC_STATE, even in solo and when AI
         // texting is off or its separate endpoint is still loading.
         const list=el("div","dockside-list");
+        const needHome=companionContacts.length && homeInviteProblem?.(companionContacts[0])==="home_not_owner";
         for (const contact of companionContacts) {
           const card=el("div","dockside-from");
           const hearts=Math.min(5,Math.max(0,Math.round(Number(contact.hearts)||0)));
@@ -378,12 +379,18 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           card.append(portrait(contact.name,contact.portrait),details);
           if(onInviteHome){
             const invite=button("dockside-btn",homeGuestText("invite",locale));
+            const blocked=homeInviteProblem?.(contact);
+            invite.disabled=Boolean(blocked);
+            invite.dataset.homeInvite="";
             invite.onclick=()=>onInviteHome(contact.id);
+            if(blocked && !needHome)details.append(el("small","",homeGuestText(blocked,locale)));
             card.append(invite);
           }
           list.append(card);
         }
-        body.replaceChildren(el("p","dockside-note",waifuText(locale,"savedOnly")),list);
+        body.replaceChildren(el("p","dockside-note",waifuText(locale,"savedOnly")));
+        if(needHome)body.append(el("p","dockside-note",homeGuestText("home_not_owner",locale)));
+        body.append(list);
       }
       return;
     }
@@ -654,6 +661,12 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       companionContacts=contacts;
       waifuApp?.setContacts(contacts);
       if (tab==="inbox" || tab==="waifus") {key="";render();}
+    },
+    refreshHomeInvite() {
+      if(stage==="menu" && tab==="waifus"){
+        if(waifuMounted)waifuApp?.refreshHomeInvite();
+        else render();
+      }
     },
     refreshWaifuContacts:()=>waifuApp?.refreshContacts(),
     refreshProperties: () => realEstate?.refreshStatus(),
