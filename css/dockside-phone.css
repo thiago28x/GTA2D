@@ -102,6 +102,19 @@ body.th-game .dockside-actions .is-primary { background:#075ac4; border-color:#0
 body.th-game .dockside-actions .is-primary:hover { background:#004390; color:#fff; }
 body.th-game .dockside-actions button:disabled { opacity:.6; }
 .dockside-respray-sms { --phone-peek:min(220px, calc(100dvh - 24px)); z-index:78; pointer-events:none; }
+.dockside-respray-sms .dockside-status { gap:8px; padding:3px 10px 3px 15px; }
+.dockside-receipt-header-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.th-game .dockside-respray-sms .dockside-receipt-dismiss {
+  flex:none; pointer-events:auto; min-height:30px; padding:3px 7px; gap:4px;
+  background:#284158; color:#f1f8ff; border-color:#6a88a3; border-radius:6px;
+}
+body.th-game .dockside-respray-sms .dockside-receipt-dismiss:hover { background:#3b617d; color:#fff; }
+.dockside-receipt-dismiss kbd { font:700 10px/1 system-ui,sans-serif; }
+.dockside-receipt-dismiss svg { width:15px; height:15px; }
+@media (pointer:coarse) {
+  .dockside-receipt-dismiss kbd { display:none; }
+  body.th-game .dockside-respray-sms .dockside-receipt-dismiss { min-width:40px; min-height:40px; }
+}
 .dockside-respray-sms .dockside-from { padding:8px 0 6px; gap:8px; }
 .dockside-respray-sms .dockside-from .dockside-avatar { width:34px; height:34px; font-size:13px; }
 .dockside-receipt-avatar { display:contents; }

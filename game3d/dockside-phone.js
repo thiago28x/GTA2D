@@ -11,6 +11,7 @@ import { HUD_TIER, TOAST_PRIORITY } from "./hud-director.js";
 const t = (key, vars) => viceKeyText(docksideText(key, vars));
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
+  "Hide message": ["Ocultar mensagem", "Ocultar mensaje", "Nascondi messaggio"],
   "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],
   "Showroom": ["Vitrine", "Exposición", "Showroom"],
   "Homes": ["Imóveis", "Viviendas", "Case"],
@@ -71,6 +72,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     missions: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V4h6v2m-6 6h6m-6 4h4"/>',
     arrow: '<path d="m9 6 6 6-6 6"/>',
     close: '<path d="m7 7 10 10M17 7 7 17"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
     showroom: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V5h8v3M3 12h18M11 12v3h2v-3"/>',
     home: '<path d="m3 11 9-7 9 7M5.5 9v11h13V9M10 20v-6h4v6"/>',
     search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/>',
@@ -180,6 +182,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     pill.querySelector("span").textContent = ui("Phone");
     panel.setAttribute("aria-label", ui("Phone"));
     exit.setAttribute("aria-label", ui("Close phone"));
+    labelReceiptDismiss();
     tabs.setAttribute("aria-label", ui("Phone apps"));
     inboxTab.lastChild.textContent = ui("Messages");
     missionsTab.lastChild.textContent = ui("Missions");
@@ -543,14 +546,24 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     body.append(list);
   }
 
-  // During the respray cinematic the receipt is a passive handset, never
-  // a second interactive window. Its thread stays in Messages afterwards.
+  // The brief SMS handset stays non-modal. Only its collapse control is
+  // interactive, and dismissing it never removes the thread from Messages.
   const receipt = el("section", "dockside-phone dockside-respray-sms");
   receipt.dataset.stage = "incoming";
   receipt.hidden = true;
   receipt.setAttribute("role", "status");
   const receiptScreen = el("div", "dockside-screen");
-  const receiptHeader = el("div", "dockside-status", "VICE MOBILE · MESSAGE");
+  const receiptHeader = el("div", "dockside-status");
+  const receiptHeaderText = el("span", "dockside-receipt-header-label", "VICE MOBILE · MESSAGE");
+  const receiptDismiss = button("dockside-receipt-dismiss", "");
+  receiptDismiss.append(el("kbd", "", "Esc"), icon("down"));
+  function labelReceiptDismiss() {
+    const label = ui("Hide message");
+    receiptDismiss.title = label;
+    receiptDismiss.setAttribute("aria-label", label);
+  }
+  labelReceiptDismiss();
+  receiptHeader.append(receiptHeaderText, receiptDismiss);
   const receiptBody = el("div", "dockside-body");
   const receiptFrom = el("div", "dockside-from");
   const receiptAvatar = el("span", "dockside-receipt-avatar");
@@ -562,14 +575,19 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   receipt.append(receiptScreen);
   document.body.append(receipt);
   let activeReceiptToastId = null;
-  receipt.addEventListener("click", () => {
-    receipt.hidden = true;
+  function dismissReceipt() {
+    if (receipt.hidden) return false;
     clearTimeout(receiptTimer);
     if (activeReceiptToastId) hudDirector?.dismissToast(activeReceiptToastId);
-  });
+    activeReceiptToastId = null;
+    receipt.hidden = true;
+    if (document.activeElement === receiptDismiss) receiptDismiss.blur();
+    return true;
+  }
+  receiptDismiss.addEventListener("click", dismissReceipt);
   function showReceipt(sender, text, { avatar = null, toastId = "sms:receipt", dedupeKey = null, priority = TOAST_PRIORITY.AMBIENT, durationMs = 6500, header = "VICE MOBILE · MESSAGE" } = {}) {
     const populate = () => {
-      receiptHeader.textContent = header;
+      receiptHeaderText.textContent = header;
       receiptAvatar.replaceChildren(portrait(sender, avatar));
       receiptName.textContent = sender;
       receiptCopy.textContent = text;
@@ -731,9 +749,14 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       return;
     }
     if (isTextInput(event.target)) return;
+    if (key === "escape" && stage === "closed" && !receipt.hidden) {
+      ownKey(event, key);
+      if (!event.repeat) dismissReceipt();
+      return;
+    }
     const target = event.target;
     if ((key === "enter" || key === " ") && target instanceof HTMLButtonElement &&
-        (panel.contains(target) || target === pill || target === replay || target === mobilePhone)) {
+        (panel.contains(target) || target === pill || target === replay || target === mobilePhone || target === receiptDismiss)) {
       ownKey(event, key);
       if (!event.repeat) target.click();
       return;
