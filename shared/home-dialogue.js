@@ -83,6 +83,10 @@ export const HOME_DIALOGUE = Object.freeze({
     ["Let's leave that one for later. No rush.","Deixa isso pra depois. Sem pressa.","Dejemos eso para luego. Sin prisa.","Lasciamolo per dopo. Senza fretta."],
     ["I'll wait till there's a bit more room.","Vou esperar abrir mais um espacinho.","Esperaré a que haya un poco más de espacio.","Aspetto che ci sia un po’ più di spazio."],
   ],
+  home_exit_wait:[
+    ["I’ll head out when there’s room by the door.","Vou sair assim que der pra passar pela porta.","Me voy cuando haya sitio junto a la puerta.","Esco quando c’è spazio vicino alla porta."],
+    ["No rush. I’m just waiting for a little space to pass.","Sem pressa. Só tô esperando um espacinho pra passar.","Sin prisa. Solo espero un poco de espacio para pasar.","Nessuna fretta. Aspetto solo un po’ di spazio per passare."],
+  ],
   home_goodbye:[
     ["I should go. I had a really good time doing practically nothing.","Tenho que ir. Foi muito bom não fazer quase nada.","Me tengo que ir. Me la pasé genial sin hacer casi nada.","Devo andare. Mi sono divertita un sacco a non fare quasi niente."],
     ["I'll take the long way home. See you soon?","Vou pelo caminho mais longo. Até logo?","Voy a volver por el camino largo. ¿Nos vemos pronto?","Torno per la strada più lunga. Ci vediamo presto?"],

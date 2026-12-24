@@ -162,8 +162,9 @@ export function homeFurnitureSites(type) {
   return result;
 }
 
-export function homeRoute(visit,from,to) {
-  return dateRoute(visit,from,to,HOME_GUEST_RADIUS,p=>homeCanStand(visit,p,HOME_GUEST_RADIUS+.015));
+export function homeRoute(visit,from,to,extraWalkable=null) {
+  return dateRoute(visit,from,to,HOME_GUEST_RADIUS,p=>
+    homeCanStand(visit,p,HOME_GUEST_RADIUS+.015) && (!extraWalkable || extraWalkable(p)));
 }
 export function fridgeAt(type,pos) {
   if(!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z))return null;
