@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { COLLECTION_BIRDS,COLLECTION_FISH,PHOTO_RANGE,PHOTO_HALF_ANGLE,FISH_RANGE,FISH_CAST_MS,FISH_WINDOW_MS } from "../shared/collection-wildlife-catalog.js";
 import { createFishingPresentation,FISH_TROPHY_MS } from "./fishing-presentation.js";
 import { bagText } from "./collecting-ui-copy.js";
+import { collectionBirdMotion } from "../shared/collection-bird-motion.js";
 
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node;};
 const angleDiff=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
@@ -54,40 +55,42 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     const m=new THREE.Mesh(geo,material(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rotX,0,rotZ);g.add(m);return m;
   }
   function makeBird(b){
-    const def=COLLECTION_BIRDS[b.speciesId],g=new THREE.Group(),wingJoints=[];
+    const def=COLLECTION_BIRDS[b.speciesId],g=new THREE.Group(),body=new THREE.Group(),wingJoints=[],legs=[];
+    g.name=`Bird ${def.name}`;g.add(body);
     const wader=def.shape==="wader",song=def.shape==="songbird",s=def.size;
     const bodyY=wader?.48:song?.38:.30;
-    part(g,ellipsoid,def.body,0,bodyY,0,.19,.22,.36,-.1);
+    part(body,ellipsoid,def.body,0,bodyY,0,.19,.22,.36,-.1);
     for(const side of [-1,1]){
-      const joint=new THREE.Group();joint.position.set(side*.11,bodyY+.05,-.035);g.add(joint);
+      const joint=new THREE.Group();joint.position.set(side*.11,bodyY+.05,-.035);body.add(joint);
       part(joint,ellipsoid,def.wing,side*.075,-.02,-.085,.12,.065,.31,-.10,-side*.20);
-      wingJoints.push({joint,side});
-      // Alternating primary wing colors read well at pixel scale.
-      part(joint,box,def.head,side*.12,-.025,-.15,.07,.04,.16);
-      const legHeight=wader?.36:.13;
-      part(g,cylinder,wader?"#c9a786":"#9b8066",side*.083,legHeight*.5,.06,.016,legHeight,.016);
-      part(g,box,wader?"#c9a786":"#9b8066",side*.083,.014,.105,.060,.025,.105);
+      part(joint,box,def.head,side*.12,-.025,-.15,.07,.04,.16);wingJoints.push({joint,side});
+      const h=wader?.36:.13,leg=new THREE.Group(),foot=new THREE.Group(),color=wader?"#c9a786":"#9b8066";
+      leg.position.set(side*.083,h,.06);g.add(leg);
+      part(leg,cylinder,color,0,-h*.5,0,.016,h,.016);
+      foot.position.set(0,-h,0);leg.add(foot);part(foot,box,color,0,.014,.045,.060,.025,.105);
+      legs.push({leg,foot,side});
     }
+    const headY=wader?.94:bodyY+(song?.22:.15),headZ=wader?.22:song?.24:.26;
+    const head=new THREE.Group();head.position.set(0,headY,headZ);body.add(head);
     if(wader){
-      part(g,ellipsoid,def.body,0,.70,.15,.09,.28,.11,.16);
-      part(g,ellipsoid,def.head,0,.94,.22,.11,.10,.14);
+      part(body,ellipsoid,def.body,0,.70,.15,.09,.28,.11,.16);
+      part(head,ellipsoid,def.head,0,0,0,.11,.10,.14);
       const beakLen=b.speciesId==="roseate-spoonbill"?.31:.28;
-      part(g,cone,def.beak,0,.92,.23+beakLen*.72,.042,beakLen,.042,Math.PI/2);
-      if(b.speciesId==="roseate-spoonbill")part(g,ellipsoid,def.beak,0,.92,.23+beakLen*1.13,.055,.025,.055);
+      part(head,cone,def.beak,0,-.02,.01+beakLen*.72,.042,beakLen,.042,Math.PI/2);
+      if(b.speciesId==="roseate-spoonbill")part(head,ellipsoid,def.beak,0,-.02,.01+beakLen*1.13,.055,.025,.055);
     }else{
-      const headY=bodyY+(song?.22:.15),headZ=song?.24:.26;
-      part(g,ellipsoid,def.head,0,headY,headZ,song?.15:.13,song?.16:.13,.15);
+      part(head,ellipsoid,def.head,0,0,0,song?.15:.13,song?.16:.13,.15);
       const beakLen=song?.105:b.speciesId==="brown-pelican"?.38:.22;
-      part(g,cone,def.beak,0,headY-.025,headZ+.10+beakLen*.5,song?.045:.05,beakLen,.045,Math.PI/2);
-      if(b.speciesId==="brown-pelican")part(g,ellipsoid,"#d9baa0",0,headY-.12,headZ+.17,.095,.08,.20);
-      if(b.speciesId==="northern-cardinal"||b.speciesId==="blue-jay")part(g,cone,def.head,0,headY+.16,headZ-.03,.10,.15,.09,-.25);
-      if(b.speciesId==="eastern-screech-owl")for(const side of [-1,1])part(g,cone,def.head,side*.09,headY+.14,headZ,.06,.14,.065);
+      part(head,cone,def.beak,0,-.025,.10+beakLen*.5,song?.045:.05,beakLen,.045,Math.PI/2);
+      if(b.speciesId==="brown-pelican")part(head,ellipsoid,"#d9baa0",0,-.12,.17,.095,.08,.20);
+      if(b.speciesId==="northern-cardinal"||b.speciesId==="blue-jay")part(head,cone,def.head,0,.16,-.03,.10,.15,.09,-.25);
+      if(b.speciesId==="eastern-screech-owl")for(const side of [-1,1])part(head,cone,def.head,side*.09,.14,-.02,.06,.14,.065);
     }
     const eyeY=wader?.96:bodyY+(song?.24:.18),eyeZ=wader?.28:(song?.29:.31);
-    for(const side of [-1,1])part(g,ellipsoid,"#272522",side*(wader?.089:.113),eyeY,eyeZ,.018,.018,.018);
-    part(g,box,def.wing,0,bodyY-.02,-.40,.18,.045,song?.38:.29,-.22);
+    for(const side of [-1,1])part(head,ellipsoid,"#272522",side*(wader?.089:.113),eyeY-headY,eyeZ-headZ,.018,.018,.018);
+    part(body,box,def.wing,0,bodyY-.02,-.40,.18,.045,song?.38:.29,-.22);
     g.position.set(b.x,b.y,b.z);g.rotation.y=b.heading;g.scale.setScalar(song?s*1.25:s);g.visible=false;root.add(g);
-    return {b,mesh:g,wingJoints};
+    return {b,mesh:g,body,head,wingJoints,legs,wader,song};
   }
   const style=el("style");style.textContent=css;document.head.append(style);
   const overlay=el("section","collection-camera");overlay.hidden=true;overlay.setAttribute("aria-label","Wildlife camera");
@@ -106,7 +109,11 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
   const getPlayer=()=>typeof player==="function"?player():player;
   const getCamera=()=>typeof camera==="function"?camera():camera;
   const usable=()=>{const p=getPlayer();return p&&!interior&&!p.isSwimming&&!p.isInVehicle&&(p.mode==null||p.mode==="foot");};
-  function sync(snapshot={}){
+  let clock=0,clockAt=performance.now();
+  function syncClock(time,receivedAt=performance.now()){if(Number.isFinite(time)){clock=time;clockAt=receivedAt;}}
+  const roomTime=()=>clock+Math.min(350,Math.max(0,performance.now()-clockAt));
+  function sync(snapshot={},time){
+    syncClock(time);
     if(fishSession||fishPending||caught||noticeMode)endFish();
     birds=(snapshot.birds??[]).filter(b=>COLLECTION_BIRDS[b.speciesId]&&[b.x,b.y,b.z,b.heading].every(Number.isFinite));
     spots=(snapshot.fishingSpots??[]).filter(s=>typeof s.id==="string"&&[s.x,s.z,s.y,s.heading,s.waterX,s.waterZ].every(Number.isFinite));
@@ -118,11 +125,13 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     const p=getPlayer(),cam=getCamera();if(!usable()||!cam)return null;
     cam.updateMatrixWorld?.();
     let best=null;
+    const time=roomTime();
     for(const b of birds){
-      const d=dist(p,b);
-      if(d<.65||d>PHOTO_RANGE||!active(b,worldTime)||angleDiff(p.heading,Math.atan2(b.x-p.x,b.z-p.z))>PHOTO_HALF_ANGLE)continue;
+      if(!active(b,worldTime))continue;
+      const pose=collectionBirdMotion(b,time),d=dist(p,pose);
+      if(d<.65||d>PHOTO_RANGE||angleDiff(p.heading,Math.atan2(pose.x-p.x,pose.z-p.z))>PHOTO_HALF_ANGLE)continue;
       const def=COLLECTION_BIRDS[b.speciesId];
-      project.set(b.x,b.y+def.size*(def.shape==="wader"?.63:.42),b.z).project(cam);
+      project.set(pose.x,pose.y+pose.hop+def.size*(def.shape==="wader"?.63:.42),pose.z).project(cam);
       // Exactly the displayed viewfinder (with a slight safety inset).
       if(!Number.isFinite(project.x)||project.z< -1||project.z>1||Math.abs(project.x)>.61||Math.abs(project.y)>.53)continue;
       const score=Math.hypot(project.x,project.y)+d*.009;
@@ -216,16 +225,25 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     const p=getPlayer(),now=performance.now();
     const allowed=Boolean(p&&!interior);
     root.visible=allowed;
+    const birdTime=roomTime();
     for(const b of birds){
-      const show=allowed&&active(b,worldTime)&&dist(p,b)<32;
+      const show=allowed&&active(b,worldTime)&&dist(p,b)<34;
       let rig=rigs.get(b.id);
       if(show&&!rig){rig=makeBird(b);rigs.set(b.id,rig);}
       if(!rig)continue;
       rig.mesh.visible=show;
-      if(show){const phase=now*.001+b.heading*8;
-        rig.mesh.position.y=b.y+.01*Math.sin(phase*2.4);
-        rig.mesh.rotation.y=b.heading+.09*Math.sin(phase*.7);
-        for(const {joint,side} of rig.wingJoints)joint.rotation.z=side*.12*Math.pow(Math.max(0,Math.sin(phase*.45)),8)*Math.sin(phase*10);
+      if(show){
+        const pose=collectionBirdMotion(b,birdTime),beat=pose.stepPhase;
+        rig.mesh.position.set(pose.x,pose.y+pose.hop,pose.z);rig.mesh.rotation.y=pose.heading;
+        rig.body.position.y=pose.bob;rig.body.rotation.x=pose.peck*(rig.wader?.13:.30)+Math.sin(beat*2)*pose.gait*.035;
+        rig.body.rotation.z=rig.song?0:Math.sin(beat)*pose.gait*.045;
+        rig.head.rotation.x=pose.peck*(rig.wader?.48:.34)-Math.sin(beat*2)*pose.gait*.08;
+        rig.head.rotation.y=(1-pose.gait)*.12*Math.sin(birdTime*.002+b.heading);
+        for(const {leg,foot,side} of rig.legs){
+          const swing=rig.song?Math.sin(beat*2)*.20:Math.sin(beat)*side*(rig.wader?.46:.58);
+          leg.rotation.x=swing*pose.gait;foot.rotation.x=-leg.rotation.x*.75;
+        }
+        for(const {joint,side} of rig.wingJoints)joint.rotation.z=side*(pose.wing+pose.gait*.045*Math.sin(beat)+.10*Math.pow(Math.max(0,Math.sin(birdTime*.0008+b.heading)),8)*Math.sin(birdTime*.012));
       }
     }
     if(cameraOpen&&!usable())closeCamera();
@@ -254,5 +272,5 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     }
   }
   function dispose(){closeCamera();endFish();root.removeFromParent();presentation.dispose();for(const geo of [ellipsoid,box,cone,cylinder])geo.dispose();for(const mat of materials.values())mat.dispose();overlay.remove();fishPanel.remove();style.remove();rigs.clear();}
-  return {sync,update,openCamera,closeCamera,get cameraOpen(){return cameraOpen;},get fishing(){return Boolean(fishSession||fishPending||caught);},get fishingPrompt(){return fishSession&&!fishPending&&performance.now()>=fishSession.ready?"Reel in":fishSession||fishPending||caught?null:"Fish";},cancelFishing:endFish,capturePhoto,photoResult,nearFishingSpot,fishAtNearest,fishingResult,dispose};
+  return {sync,syncClock,update,openCamera,closeCamera,get cameraOpen(){return cameraOpen;},get fishing(){return Boolean(fishSession||fishPending||caught);},get fishingPrompt(){return fishSession&&!fishPending&&performance.now()>=fishSession.ready?"Reel in":fishSession||fishPending||caught?null:"Fish";},cancelFishing:endFish,capturePhoto,photoResult,nearFishingSpot,fishAtNearest,fishingResult,dispose};
 }

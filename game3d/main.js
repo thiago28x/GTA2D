@@ -2650,7 +2650,7 @@ const net = new NetClient({
     collectingBag.syncProgress(msg.collectionProgress);
     collectionVenue.syncProgress(msg.collectionProgress);
     collectionCollectors=msg.collectionCollectors??[];collectorView.sync(collectionCollectors);
-    wildlifeView.sync(msg.collectionWildlife??{});
+    wildlifeView.sync(msg.collectionWildlife??{},msg.beachTime);
     worldSpeech.clear();
     pendingStreetTalk = null;
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
@@ -2739,6 +2739,7 @@ const net = new NetClient({
   onSnapshot(msg, pendingInputs) {
     const receivedAt = performance.now();
     beachCollectibles.syncClock(msg.beachTime, receivedAt);
+    wildlifeView.syncClock(msg.beachTime, receivedAt);
     // Private interior: street snapshots must not reconcile the local room.
     if (interiorState || pendingInteriorDoor) return;
     const justExited = interiorTransition.phase === "exit";

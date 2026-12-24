@@ -3,6 +3,7 @@ import { COLLECTION_BIRDS,COLLECTION_FISH,WILDLIFE_COLLECTION_ITEMS } from "../.
 import { createCollectionWildlife,FISH_CAST_MS,FISH_WINDOW_MS } from "../../shared/collection-wildlife.js";
 import { normalizeIslandMap } from "../../shared/island-map-schema.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
+import { collectionBirdMotion } from "../../shared/collection-bird-motion.js";
 import { canPlayerMoveTo,isPlayerInWater } from "../../shared/player-physics.js";
 
 const map=normalizeIslandMap(await Bun.file(new URL("../../data/island-maps/vice-key-1.json",import.meta.url)).json(),"vice-key-1");
@@ -60,4 +61,23 @@ test("real fishing site requires cast duration and same-player token and conserv
   expect(wildlife.finishFishing(p,cast.token,1000+FISH_CAST_MS+100)).toEqual(caught);
   expect(wildlife.startFishing(p,site.id,1000+FISH_CAST_MS+200).ok).toBe(false);
   expect(wildlife.finishFishing(p,cast.token,1000+FISH_CAST_MS+FISH_WINDOW_MS+1).ok).toBe(false);
+});
+
+
+test("every bird walks or hops on its vetted lane and photographic authority follows the moving subject",()=>{
+  const moved=new Set();
+  for(const bird of snapshot.birds){
+    const poses=Array.from({length:81},(_,i)=>collectionBirdMotion(bird,i*150));
+    expect(bird.path.length,bird.id).toBeGreaterThan(1);
+    expect(poses.some(p=>p.gait===1),bird.id).toBe(true);
+    expect(poses.some(p=>p.peck>.3),bird.id).toBe(true);
+    expect(poses.some(p=>Math.hypot(p.x-bird.x,p.z-bird.z)>.45),bird.id).toBe(true);
+    expect(poses.every(p=>[p.x,p.y,p.z,p.heading].every(Number.isFinite)&&!isPlayerInWater(p.x,p.z,.3,map)),bird.id).toBe(true);
+    if(COLLECTION_BIRDS[bird.speciesId].shape==="songbird")expect(poses.some(p=>p.hop>.06),bird.id).toBe(true);
+    moved.add(bird.speciesId);
+  }
+  expect(moved.size).toBe(Object.keys(COLLECTION_BIRDS).length);
+  const bird=snapshot.birds.find(b=>b.habitat==="coast"),time=12/24,ms=2600,pose=collectionBirdMotion(bird,ms);
+  const p={...foot,id:"moving-photo",x:pose.x-2,z:pose.z,heading:Math.PI/2};
+  expect(wildlife.photoTarget(bird.id,p,time,8000,ms)).toMatchObject({x:pose.x,z:pose.z,itemId:bird.itemId});
 });

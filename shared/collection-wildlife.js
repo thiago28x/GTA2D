@@ -6,6 +6,7 @@ import { canPlayerMoveTo,isPlayerInWater } from "./player-physics.js";
 import { staticColliderCandidates } from "./static-collider-index.js";
 import { wildlifeFindHabitats } from "./wildlife-find-habitats.js";
 import { beachRoutes } from "./beach-routes.js";
+import { collectionBirdMotion } from "./collection-bird-motion.js";
 
 export {PHOTO_RANGE,PHOTO_HALF_ANGLE,FISH_RANGE,FISH_CAST_MS,FISH_WINDOW_MS,FISH_COOLDOWN_MS};
 const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
@@ -43,8 +44,14 @@ function distributed(candidates,max,spacing,seed) {
   return result;
 }
 function habitatPoints(beaches,habitats){
-  const coast=beaches.flatMap(route=>route.filter((_,i)=>i%7===0));
-  const from=habitat=>(habitats[habitat]??[]).flatMap(slot=>slot.map(path=>path[0]));
+  const coast=beaches.flatMap(route=>route.flatMap((p,i)=>{
+    if(i%7!==0)return [];
+    const lane=route.slice(i,i+4);
+    // Begin at the selected point and stay on consecutive cleared beach samples.
+    const path=lane.length>=2?lane:route.slice(Math.max(0,i-3),i+1).reverse();
+    return [{...p,path}];
+  }));
+  const from=habitat=>(habitats[habitat]??[]).flatMap(slot=>slot.map(path=>({...path[0],path})));
   return {
     coast:distributed(coast,13,12,"coast"),
     wetland:distributed(from("wetland"),11,14,"wetland"),
@@ -63,8 +70,10 @@ function makeBirdSites(map,source){
     for(let i=0;i<count;i++){
       const p=points[i%points.length], [speciesId,def]=species[i%species.length];
       const id=habitat+":"+speciesId+":"+i;
+      let d=0;
+      const path=(p.path??[p]).map((point,j,all)=>{if(j)d+=dist(point,all[j-1]);return {x:point.x,z:point.z,y:surfaceHeight(point.x,point.z,map),d};});
       sites.push({id:"bird:"+id,speciesId,itemId:"birdPhoto-"+speciesId,habitat,
-        x:p.x,z:p.z,y:surfaceHeight(p.x,p.z,map),heading:(hash(id)%360)*Math.PI/180,hours:def.hours});
+        x:p.x,z:p.z,y:surfaceHeight(p.x,p.z,map),heading:(hash(id)%360)*Math.PI/180,hours:def.hours,path,phase:hash(id+":gait")%5500/1000});
     }
   }
   return sites;
@@ -121,17 +130,17 @@ export function createCollectionWildlife(map,{colliders=[],beaches=null,habitats
   const byBird=new Map(birdSites.map(b=>[b.id,b]));
   const byFish=new Map(fishingSpots.map(s=>[s.id,s]));
   const pendingFishing=new Map(),photoTimes=new Map();
-  const birds=worldTime=>birdSites.filter(b=>isActive(b.hours,worldTime)).map(({hours,...b})=>b);
-  function photoTarget(id,player,worldTime,now=Date.now()){
+  const birds=(worldTime,motionMs=0)=>birdSites.filter(b=>isActive(b.hours,worldTime)).map(({hours,...b})=>({...b,...collectionBirdMotion(b,motionMs)}));
+  function photoTarget(id,player,worldTime,now=Date.now(),motionMs=0){
     const bird=byBird.get(id);
     if(!bird||!onFoot(player)||!isActive(bird.hours,worldTime))return null;
-    const d=dist(player,bird);
-    if(d<.65||d>PHOTO_RANGE||angleDiff(player.heading,headingTo(player,bird))>PHOTO_HALF_ANGLE||!lineClear(player,bird,colliders))return null;
+    const pose=collectionBirdMotion(bird,motionMs),d=dist(player,pose);
+    if(d<.65||d>PHOTO_RANGE||angleDiff(player.heading,headingTo(player,pose))>PHOTO_HALF_ANGLE||!lineClear(player,pose,colliders))return null;
     const key=player.id??player.netId;
     if(key==null)return null;
     const prior=photoTimes.get(key);
     if(prior&&now-prior.at<1100)return prior.id===id?prior.target:null;
-    const target={...bird,nonce:crypto.randomUUID()};
+    const target={...bird,...pose,nonce:crypto.randomUUID()};
     photoTimes.set(key,{at:now,id,target});
     return target;
   }

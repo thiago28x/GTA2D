@@ -43,7 +43,7 @@ export async function handleCollectionAction(room,player,message){
     if(visit||!room.collectionWildlife)return fail("UNAVAILABLE");
     if(message.op==="fishStart"){const now=Date.now();return {...room.collectionWildlife.startFishing(player,message.siteId,now),serverNow:now};}
     const photo=message.op==="photo";
-    const target=photo?room.collectionWildlife.photoTarget(message.targetId,player,room.getWorldTime(),Date.now()):room.collectionWildlife.finishFishing(player,message.token,Date.now());
+    const target=photo?room.collectionWildlife.photoTarget(message.targetId,player,room.getWorldTime(),Date.now(),room.combat.time):room.collectionWildlife.finishFishing(player,message.token,Date.now());
     if(!target||(target.ok===false))return fail(target?.code??"UNAVAILABLE");
     const tx=await room.store.applyEconomyTx({playerId:player.id,idempotencyKey:photo?`wildlife-photo:${player.id}:${target.itemId}`:`fishing:${target.nonce}`,itemId:target.itemId,deltaQty:1,maxQty:photo?1:Infinity,reason:photo?"pickup_wildlife_photo":"pickup_fishing"});
     if(!tx.ok)return fail(tx.error||"TX_FAILED");
