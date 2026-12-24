@@ -128,7 +128,7 @@ function companionName(first, key) {
   const b = (a + 1 + Math.floor(hash / count) % (count - 1)) % count;
   return first + " " + companionSurnames[a] + " " + companionSurnames[b];
 }
-function isCivilianCompanionPreset(id) {
+export function isCivilianCompanionPreset(id) {
   const preset = NPC_PRESETS_BY_ID[id];
   return Boolean(preset && !preset.storyline && (SOCIAL_CIVILIAN_PRESETS.has(id) ||
     ((preset.body === "glam" || preset.body === "woman") && preset.topStyle === "bikiniTop" && preset.bottomStyle === "bikiniBottom")));

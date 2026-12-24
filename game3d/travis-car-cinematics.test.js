@@ -105,3 +105,65 @@ test("the same authoritative car survives the scene and the shutter moves after 
     else globalThis.document = previousDocument;
   }
 });
+
+test("Travis is never rendered inside an enclosed car during boarding or departure, only in open-top vehicles", () => {
+  const previousDocument = globalThis.document;
+  const classes = new Set();
+  const el = (tag) => ({
+    tagName: tag.toUpperCase(), children: [], hidden: false, style: {},
+    classList: {
+      contains: (k) => classes.has(k),
+      add: (...keys) => keys.forEach((k) => classes.add(k)),
+      remove: (k) => classes.delete(k),
+    },
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+    setAttribute() {}, remove() {}, addEventListener() {},
+  });
+  globalThis.document = { createElement: el, body: el("body") };
+  try {
+    const runWithCar = (carId) => {
+      const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+      const car = { group: new THREE.Group(), netId: 7, carId };
+      scene.add(car.group);
+      let actorGroup = null;
+      const control = createTravisCarCinematics({
+        renderer: { scene, camera, mode: "thirdPerson", setMode() {} },
+        getVehicle: (id) => id === car.netId ? car : null,
+        ground: () => 0,
+        buildActor: () => {
+          actorGroup = new THREE.Group();
+          return { group: actorGroup, setPose() {}, dispose() {} };
+        },
+      });
+      const phase = (value, startedAt) => ({ travisScene: {
+        phase: value, startedAt, durationMs: 1000, vehicleId: 7, x: 0, z: 0, heading: 0,
+      } });
+      // Start phase at t=0, then check walking (t=500 -> enter=0) and stepping inside (t=900 -> enter>0.5)
+      control.update(0, phase("travis_enter", 0));
+      control.update(500, phase("travis_enter", 0));
+      const walkingVisible = actorGroup.visible;
+      control.update(900, phase("travis_enter", 0));
+      const enteringVisible = actorGroup.visible;
+      // Driving away
+      control.update(1200, phase("travis_depart", 1000));
+      const departVisible = actorGroup.visible;
+      control.dispose();
+      return { walkingVisible, enteringVisible, departVisible };
+    };
+
+    expect(runWithCar("elCamino")).toEqual({
+      walkingVisible: true,
+      enteringVisible: false,
+      departVisible: false,
+    });
+    expect(runWithCar("sandBuggy")).toEqual({
+      walkingVisible: true,
+      enteringVisible: true,
+      departVisible: true,
+    });
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+});

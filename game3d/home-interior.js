@@ -6,7 +6,9 @@ import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildHomeFurniture } from "./home-furniture.js";
 import { buildServiceFurniture } from "./service-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
-import { homePropSpec } from "../shared/home-prop-catalog.js";
+import { homePropSpec,mountHomeFixture } from "../shared/home-prop-catalog.js";
+import {activityFixtureKey,buildHingedFridge,buildHomeActivityProp,createHomeFurnitureMotion} from "./home-furniture-motion.js";
+import { azulejoInk, buildAzulejoArch, buildAzulejoDado } from "./azulejo-interior-details.js";
 
 export const HOME_ATMOSPHERE = Object.freeze({
   background: new THREE.Color("#191921"), sunColor: 0xffe6c9,
@@ -50,7 +52,7 @@ function floorPolygons(floors) {
 function lineBlocked(x,z,toX,toZ,walls){
   const ax=Math.min(x,toX),bx=Math.max(x,toX),az=Math.min(z,toZ),bz=Math.max(z,toZ);
   for(const {x1,z1,x2,z2,kind,loX=Math.min(x1,x2),hiX=Math.max(x1,x2),loZ=Math.min(z1,z2),hiZ=Math.max(z1,z2)} of walls){
-    if(kind==="screen"||kind==="rail")continue;
+    if(kind==="screen"||kind==="rail"||kind==="sill")continue;
     if (bx<loX||ax>hiX||bz<loZ||az>hiZ)continue;
     const ux=toX-x,uz=toZ-z,vx=x2-x1,vz=z2-z1,det=ux*vz-uz*vx;
     if(Math.abs(det)<1e-5)continue;
@@ -123,6 +125,7 @@ export class Batch {
         const g=cylinderShape(top,bottom,h);
         if(g)decorate(...g,x,y,z,color,o);
       },
+      meshShape:(geometry,color)=>decorate(geometry,1,1,1,0,0,0,color),
       // A catalog prop may reuse an existing native low-poly mesh. Bake its
       // positioned parts into this same colored batch, then discard the
       // private temporary geometry/materials.
@@ -159,6 +162,7 @@ export class Batch {
 function floorSwatch(f,p) {
   const base={
     wood:p.floorWood??"#b7815c",tile:p.floorTile??"#e5cab0",carpet:p.floorCarpet??"#bb9f82",
+    azulejo:p.floorCeramic??"#edddba",terracotta:p.terracotta??"#b16b50",
     concrete:"#797b77",lanai:"#a99d84",trailerVinyl:"#ad935b",trailerCarpet:"#8b693c",
   }[f.finish]??p.floorWood??"#b7815c";
   return srgb(f.color??base);
@@ -196,6 +200,11 @@ function floorSample(f,x,z) {
     const patch=noise(board,Math.floor(along/1.4));
     return mod(v,.265)<.018||mod(along,1.4)<.018 ? .66 : .89+patch*.17+(n-.5)*.056;
   }
+  if(f.finish==="azulejo"||f.finish==="terracotta"){
+    const cell=f.finish==="azulejo"?.48:.34, stagger=f.finish==="terracotta" ? (Math.floor(z/cell)&1)*cell/2 : 0;
+    const line=mod(x+stagger,cell)<.013||mod(z,cell)<.012;
+    return line?.66:.96+noise(Math.floor((x+stagger)/cell),Math.floor(z/cell))*.08+(n-.5)*.043;
+  }
   if(f.finish==="tile"||f.finish==="lanai"){
     const row=Math.floor(v/.43),col=Math.floor(u/.43);
     if(mod(u,.43)<.023||mod(v,.43)<.023)return .66;
@@ -222,6 +231,7 @@ function buildFloor(group,polys,palette,lights,walls,obstacles){
   const data=new Uint8Array(nx*nz*4);
   const floorSources=polys.map(f=>({...f,bounds:[Math.min(...f.poly.map(p=>p[0])),Math.max(...f.poly.map(p=>p[0])),Math.min(...f.poly.map(p=>p[1])),Math.max(...f.poly.map(p=>p[1]))],tint:floorSwatch(f,palette)}));
   const near=(w,x,z,r)=>x>w.loX-r&&x<w.hiX+r&&z>w.loZ-r&&z<w.hiZ+r;
+  const ceramic=polys.some(f=>f.finish==="azulejo")?[palette.floorCeramic??"#edddba",palette.ceramicInk??"#263f69",palette.ceramicBlue??"#346394","#b0824e"].map(srgb):null;
   const sample=[0,0,0],shadow=[0,.018,.034],glow=[.17,.15,.13];
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const x=left+(i+.5)*w/nx,z=back+(j+.5)*d/nz;
@@ -234,7 +244,8 @@ function buildFloor(group,polys,palette,lights,walls,obstacles){
     const k=((nz-j-1)*nx+i)*4;
     // Neutral falloff plus the actual catalog shade (incandescent orange,
     // opaline off-white, or cool utility strips).
-    for(let c=0;c<3;c++)data[k+c]=clamp(Math.round((f.tint[c]*fvalue+sample[c]*glow[c]+shadow[c]*(1-lit))*255),0,255);
+    const tint=f.finish==="azulejo"?ceramic[azulejoInk(x,z)]:f.tint;
+    for(let c=0;c<3;c++)data[k+c]=clamp(Math.round((tint[c]*fvalue+sample[c]*glow[c]+shadow[c]*(1-lit))*255),0,255);
     data[k+3]=255;
   }
   const texture=new THREE.DataTexture(data,nx,nz);
@@ -283,6 +294,11 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
   const thickness=outer?.145:.115;
   const isUtility=w.role==="garage"||w.role==="carport";
   const painted=(garage||isUtility)?"#969b8e":screens?"#8c9c87":wall;
+  if(w.kind==="sill"){
+    lower.box(length+.022,.125,.16,0,.062,0,wall);
+    lower.box(length+.022,.029,.18,0,.128,0,frame);
+    return;
+  }
   if(w.kind==="rail") {
     const railHeight=Math.min(.85,hi);
     const posts=Math.max(1,Math.round(length/.51));
@@ -303,6 +319,8 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
       lower.box(length,.048,.022,0,.414,-inward*(thickness*.5+.014),frame);
     }
   }
+  if(style.style==="azulejo"&&w.ceramic&&!door)
+    buildAzulejoDado(lower,length,inward,inward*(thickness*.5+.023),frame);
   if(stilt&&!door){
     const seed=Math.trunc(x*1477+z*9127);
     const lining={length,inward,outer,seed,region:w.lining,face:inward*(thickness*.5+.007)};
@@ -474,37 +492,6 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
 function lookupProp(p,palette) {
   return {...homePropSpec(p),palette};
 }
-// Upgraded rooms use genuinely wall-mounted sconces, prints and garage
-// task lights. Put the mounting face on the nearest wall and keep upper
-// wall fixtures in the same cutaway visibility group as that wall.
-function mountFixture(p,walls) {
-  const mountY={artwork:1.21,wallSconce:1.43,utilityLamp:1.82}[p.type];
-  if(mountY===undefined||p.y!==undefined)return p;
-  let best;
-  const facing=[Math.sin(p.heading??0),Math.cos(p.heading??0)];
-  for(const w of walls){
-    if(w.entryDoor||w.garageDoor||w.door||w.kind==="rail"||w.kind==="screen")continue;
-    const dx=w.x2-w.x1,dz=w.z2-w.z1,length=Math.hypot(dx,dz);
-    if(length<p.w+.08)continue;
-    let nx=-dz/length,nz=dx/length;
-    if(Math.abs(nx*facing[0]+nz*facing[1])<.8)continue;
-    // The fixture is on the prop's actual side of the wall, even when an
-    // original garage strip-light placement has the opposite facing.
-    if(nx*(p.x-w.x1)+nz*(p.z-w.z1)<0){nx=-nx;nz=-nz;}
-    const raw=((p.x-w.x1)*dx+(p.z-w.z1)*dz)/(length*length);
-    const t=clamp(raw,p.w*.54/length,1-p.w*.54/length);
-    const x=w.x1+t*dx,z=w.z1+t*dz;
-    const distance=Math.hypot(x-p.x,z-p.z);
-    if(distance>.58||best&&distance>=best.distance)continue;
-    best={w,x,z,nx,nz,distance};
-  }
-  if(!best)return p;
-  const {w,x,z,nx,nz}=best;
-  const outer=w.kind!=="partition", offset=(outer?.145:.115)/2+p.d/2+.012;
-  return {...p,x:x+nx*offset,z:z+nz*offset,heading:Math.atan2(nx,nz),
-    y:outer?Math.min(mountY,w.height-p.h-.09):Math.min(mountY,1-p.h-.06),
-    ...(outer?{cutawayFixture:{normalX:-nx,normalZ:-nz}}:{})};
-}
 function lampsFor(all){
   return all.flatMap(p=>p.light?[{x:p.x,z:p.z,y:(p.y??0)+p.light.y,radius:p.light.radius,strength:p.light.strength,
     tint:srgb(p.color??p.light.color)}]:[]);
@@ -514,17 +501,24 @@ export function buildHomeInterior(plan,parent){
   group.name=`${plan.label} · ground floor`;
   parent.add(group);
   const palette=makePalette(plan.palette),style={...palette,style:plan.style,wallHeight:plan.wallHeight??2.36};
-  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountFixture(spec,plan.walls):spec;});
+  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountHomeFixture(spec,plan.walls):spec;});
   const lights=lampsFor(props),walls=plan.walls,uppers=[];
   const base=new Batch(lights,walls);
   for(const wall of walls)wallParts(wall,style,lights,walls,base,uppers,group,polys,props);
+  if(plan.style==="azulejo"){
+    const loggia=new Batch(lights,walls);
+    for(const arch of plan.arches)buildAzulejoArch((arch.front?loggia:base).api(arch),arch);
+    const arcade=loggia.addTo(group,"Azulejo · ceramic architraves and loggia arches");
+    if(arcade)uppers.push({mesh:arcade,normalX:0,normalZ:1});
+  }
   base.addTo(group,"Cutaway walls, trim, and thresholds");
   const furniture=new Batch(lights,walls);
   const extraPools=[];
   // Group elevated wall-mounted fixtures by facade normal, so cutaway
   // walls hide their own attachments rather than leaving floating lamps.
-  const wallFurniture=new Map();
-  for(const p of props) {
+  const wallFurniture=new Map(),motions=new Map();
+  const makeBatch=()=>new Batch(lights,walls);
+  for(const [i,p] of props.entries()) {
     let batch=furniture;
     if(p.cutawayFixture){
       const {normalX,normalZ}=p.cutawayFixture,key=normalX.toFixed(4)+","+normalZ.toFixed(4);
@@ -532,7 +526,13 @@ export function buildHomeInterior(plan,parent){
       batch=wallFurniture.get(key).batch;
     }
     const b=batch.api(p,extraPools);
-    if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+    const entry={p,api:b,makeBatch,group};
+    if(p.type==="fridge")motions.set(activityFixtureKey(i),buildHingedFridge(entry));
+    else {
+      if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+      const motion=buildHomeActivityProp(entry);
+      if(motion)motions.set(activityFixtureKey(i),motion);
+    }
   }
   for(const {batch,normalX,normalZ} of wallFurniture.values()){
     const mesh=batch.addTo(group,"Wall-mounted residential fixtures");
@@ -547,7 +547,9 @@ export function buildHomeInterior(plan,parent){
     for(const item of uppers) item.mesh.visible=x*item.normalX+z*item.normalZ<-.08;
   };
   updateCutaway();
-  return {group,updateCutaway,dispose(){
+  const furnitureMotion=createHomeFurnitureMotion(motions);
+  return {group,updateCutaway,furnitureMotion,dispose(){
+    furnitureMotion.dispose();
     texture.dispose();
     group.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});
     parent.remove(group);

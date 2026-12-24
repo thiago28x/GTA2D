@@ -1,9 +1,10 @@
 import { waifuText } from "./waifu-copy.js";
+import {homeGuestText} from "./home-guest-copy.js";
 import { portraitElement } from "./npc-ui.js";
 import { gamePage } from "./mobile-orientation.js";
 import { createWaifuAccountScope, createWaifuStatusReads, WaifuHistoryReads, mergeWaifuHistory, waifuHistoryScroll, waifuPendingText, waifuMessageBaseline, waifuSendAttempt, retainWaifuAttempt } from "./waifu-app-state.js";
 
-export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,button}) {
+export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,button,onInviteHome,homeInviteProblem}) {
   let status=null, body=null, pane="inbox", current=null, locale="en", problem=null, loading=false;
   let hasLoaded=false, registration=null, pushLocal=false, initialized=false;
   const histories=new Map(), drafts=new Map(), pending=new Map(), attempts=new Map(), deleting=new Set();
@@ -327,7 +328,19 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
     const top=el("div","waifu-nav");
     if (pane!=="inbox") top.append(control("back",()=>enter()));
     if (pane!=="settings") top.append(control("settings",()=>{pane="settings";current=null;problem=null;preparePush();render();}));
+    const homeContact=pane==="thread" && earnedContacts.find(c=>c.id===current);
+    let inviteLocked=null;
+    if(onInviteHome && homeContact){
+      const inviteId=current;
+      const invite=button("",homeGuestText("invite",locale));
+      inviteLocked=homeInviteProblem?.(homeContact);
+      invite.disabled=Boolean(inviteLocked);
+      invite.dataset.homeInvite="";
+      invite.onclick=()=>{if(currentScope(owner) && current===inviteId)onInviteHome(inviteId);};
+      top.append(invite);
+    }
     root.append(top);
+    if(inviteLocked)root.append(bar(homeGuestText(inviteLocked,locale)));
     if (problem) {
       const note=bar(W(problem)); note.setAttribute("role","status");
       root.append(note);
@@ -461,6 +474,7 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
       if (signature===contactsSignature) return;
       contactsSignature=signature;earnedContacts=next;render();
     },
+    refreshHomeInvite(){if(pane==="thread")render();},
     refreshContacts(){
       const scope=syncAccount();
       if(status?.enabled===false)return;

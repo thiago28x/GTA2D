@@ -227,10 +227,17 @@ export async function createGameServer(overrides = {}) {
       editorStoryError = error.message;
     }
   }
+  // The opening decoration is a pure view of the validated map. Reuse
+  // that immutable result for other rooms on the exact same authored
+  // revision, or its fresh object identity forces every layout cache cold.
+  const openingMaps=new WeakMap();
   const readMap = (id) => {
     if (id === DOCKSIDE_REGION && reviewMap) return reviewMap;
     const map = mapSource.load(id,{strict:true});
-    return (wakeUpBroke || liveViceKeyStory) && id === DOCKSIDE_REGION ? withTravisOpeningAssets(map) : map;
+    if(!(wakeUpBroke||liveViceKeyStory)||id!==DOCKSIDE_REGION)return map;
+    let opening=openingMaps.get(map);
+    if(!opening){opening=withTravisOpeningAssets(map);openingMaps.set(map,opening);}
+    return opening;
   };
   const getRegionMapStatus = id => {
     if (id === DOCKSIDE_REGION && reviewMap) return {ok:true, revision:"read-only-review"};
@@ -244,6 +251,19 @@ export async function createGameServer(overrides = {}) {
   };
 
   const hasLayoutOverride = overrides.colliders !== undefined || overrides.parkedVehicles !== undefined;
+  const canonicalLayouts=new WeakMap();
+  function canonicalLayout(map){
+    let layout=canonicalLayouts.get(map);
+    if(layout)return layout;
+    registerStaticCoastline(map.terrain,{preserveExisting:true});
+    registerStaticPierCollisionMap(map);
+    layout={...buildIslandStaticLayout({map}),reuseAmbientGeometry:true};
+    // These are immutable placements, not live vehicles, doors, or NPCs.
+    // All mutable room state is constructed from them by RoomRegistry.
+    registerStaticColliders(layout.colliders);
+    canonicalLayouts.set(map,layout);
+    return layout;
+  }
   const layoutFactory = (regionId, {pinned = false} = {}) => {
     let map;
     try { map = readMap(regionId); }
@@ -257,17 +277,11 @@ export async function createGameServer(overrides = {}) {
         initialParkedVehicles: [], mapError: error.message };
     }
     const isDocksideMap = (docksidePlaytest || liveViceKeyStory) && regionId === DOCKSIDE_REGION;
-    if (!hasLayoutOverride) {
-      registerStaticCoastline(map.terrain,{preserveExisting:true});
-      registerStaticPierCollisionMap(map);
-    }
     const layout = hasLayoutOverride
       ? { colliders: overrides.colliders || [], buildingAnchors: overrides.buildingAnchors || [], initialParkedVehicles: overrides.parkedVehicles || [], map }
-      : buildIslandStaticLayout({ map });
-    // Each authored room owns a fixed layout; map edits replace empty rooms
-    // instead of mutating their existing collider arrays. Test/injected layouts
-    // may be mutable and deliberately remain unregistered.
-    if (!hasLayoutOverride) registerStaticColliders(layout.colliders);
+      : canonicalLayout(map);
+    // Injected fixtures may be mutable and remain uncached/unregistered.
+    // A validated file edit supplies a fresh immutable map object.
     if (!isDocksideMap) return layout;
     try {
       const locations = docksideLocations(map);

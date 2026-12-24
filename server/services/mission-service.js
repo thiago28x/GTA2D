@@ -228,8 +228,10 @@ export class MissionService {
   view(player) {
     const { runner, story, ready, completed, pending, paidCash, wake } = player.missions;
     const waking = this.wakeUpBrokeInProgress(player);
-    const run = getMissionState(runner)
-      ?? (wake ? wakeUpBrokeRun(wake.index, this.docksidePlaytest.wakeUpBroke, story?.wake.copy ?? null) : null);
+    const run = waking
+      ? wakeUpBrokeRun(wake.index, this.docksidePlaytest.wakeUpBroke, story?.wake.copy ?? null)
+      : (getMissionState(runner)
+        ?? (wake ? wakeUpBrokeRun(wake.index, this.docksidePlaytest.wakeUpBroke, story?.wake.copy ?? null) : null));
     if (run && pending.has(run.missionId)) run.status = "reward_pending";
     const wakeEntry = wake ? {
       id: WAKE_UP_BROKE,
@@ -252,14 +254,17 @@ export class MissionService {
       ...(this.live && story && taxiUnlocked(player.missions) ? {
         taxiJobs: { onShift: !!player.missions.taxiShift },
         taxiSms: { id: "nico-taxi-jobs-unlocked", sender: "Nico Jetlag",
-          portrait: resolveMissionNpc({ npcId: "nico-belic" }).portrait, text: TAXI_NOTICE, app: "taxi" },
+          portrait: resolveMissionNpc({ npcId: "nico-belic" }).portrait, text: TAXI_NOTICE, app: "taxi",
+          ...(!player.missions.taxiUnlockedLive ? { historical: true } : {}) },
       } : {}),
       ...(runner.run?.travis?.scene ? { travisScene: runner.run.travis.scene } : {}),
       ...(runner.run?.travis?.vehicleId ? { storyVehicleId: runner.run.travis.vehicleId } : {}),
       ...(runner.run?.travis?.pose ? { storyVehiclePose: runner.run.travis.pose } : {}),
       ...(runner.run?.travis?.selectedPaint ? { storyPaint: runner.run.travis.selectedPaint } : {}),
-      ...(runner.run?.travis?.respraySms || player.missions.respraySms ? {
-        respraySms: runner.run?.travis?.respraySms ?? player.missions.respraySms,
+      ...(runner.run?.travis?.respraySms ? {
+        respraySms: runner.run.travis.respraySms,
+      } : player.missions.respraySms ? {
+        respraySms: { ...player.missions.respraySms, historical: true },
       } : {}),
       ...(runner.run?.dockside?.caption && runner.run.status === "active" ? {
         storyReaction: {
@@ -287,13 +292,14 @@ export class MissionService {
       } : {}),
       // Vehicle-locked missions (taxi fares) are only visible while driving
       // that vehicle. The active run stays listed so it can be abandoned
-      // after stepping out mid-fare. Wake Up Broke leads the catalog: it is
-      // chronologically first, and clients sort mission lists newest-first
-      // by catalog position, so the catalog must stay in story order.
-      catalog: [...(wakeEntry ? [wakeEntry] : []), ...(waking ? [] : [
+      // after stepping out mid-fare. The opening cutscene (wake_up_broke) is
+      // only surfaced while it is playing; once finished, Mission 1
+      // (get_travis_a_car, titled "Wake Up Broke") leads the catalog in story
+      // order so clients can sort newest-first by catalog position.
+      catalog: waking ? (wakeEntry ? [wakeEntry] : []) : [
         ...runner.catalog.filter((m) => m.id !== runner.uiCard?.id),
         ...(runner.uiCard ? [runner.uiCard] : []),
-      ])
+      ]
         .filter((mission) => {
           if (this.live && repeatableFare(player.missions, mission) && !taxiUnlocked(player.missions)) return false;
           if (run?.missionId === mission.id) return true;
@@ -317,7 +323,7 @@ export class MissionService {
             completed: completed.has(id),
             rewardPending: pending.has(id),
           };
-        })],
+        }),
       run,
       money: player.money,
     };
@@ -712,6 +718,7 @@ export class MissionService {
     const session = player.missions;
     if (!session.ready) {
       const records = await this.store.getMissionProgress(player.id);
+      let wakeCompletedAnyVersion = false;
       for (const { missionId, status, progress } of records) {
         if (this.live && missionId === LIVE_CHECKPOINT) {
           if (status === "active") {
@@ -720,9 +727,14 @@ export class MissionService {
           }
           continue;
         }
-        if (session.wake && missionId === WAKE_UP_BROKE && progress?.version === WAKE_VERSION) {
-          const index = status === "succeeded" ? WAKE_STEPS.length : progress.stepIndex;
-          if (Number.isInteger(index) && index >= 0 && index <= WAKE_STEPS.length) session.wake.index = index;
+        if (session.wake && missionId === WAKE_UP_BROKE) {
+          if (status === "succeeded") {
+            wakeCompletedAnyVersion = true;
+            session.wake.index = WAKE_STEPS.length;
+          } else if (progress?.version === WAKE_VERSION) {
+            const index = progress.stepIndex;
+            if (Number.isInteger(index) && index >= 0 && index <= WAKE_STEPS.length) session.wake.index = index;
+          }
           continue;
         }
         if (!session.runner.catalog.some((mission) => mission.id === missionId)) continue;
@@ -743,7 +755,14 @@ export class MissionService {
         }
         if (status === "reward_pending") session.pending.set(missionId, { progress, saved: true });
       }
-      if (this.docksidePlaytest) {
+      // Never re-lock existing players behind the opening cutscene if they
+      // already finished any prior version of Wake Up Broke, completed any
+      // mission, have a pending payout, or have an active story checkpoint.
+      if (session.wake && (wakeCompletedAnyVersion || session.completed.size > 0
+          || session.pending.size > 0 || session.savedCheckpoint)) {
+        session.wake.index = WAKE_STEPS.length;
+      }
+      if (this.docksidePlaytest && !this.wakeUpBrokeInProgress(player)) {
         const mission = session.runner.catalog.findLast(({ id, overtime }) => !overtime && (session.completed.has(id) || session.pending.has(id)))
           ?? session.runner.catalog.findLast(({ id }) => session.completed.has(id) || session.pending.has(id));
         if (mission) {
@@ -792,6 +811,7 @@ export class MissionService {
         session.paidCash.set(missionId, pending.progress.cash);
       }
       if (missionId === TRAVIS_CAR_MISSION && Number.isFinite(pending.progress.docksideAfter)) session.docksideAfter = pending.progress.docksideAfter;
+      if (missionId === MARTA_TRIAL) session.taxiUnlockedLive = true;
       if (debt) await this.rememberTrailer(player, pending.progress, missionId);
       session.pending.delete(missionId);
       // Recovered legacy reward_pending receipts may already have awarded

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildNpc } from "../npcs3d/builders.js";
+import {buildCompanionLook,readyOutfit} from "./companion-look.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
@@ -7,7 +7,10 @@ import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from ".
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {AmbientInteriorService} from "./ambient-interior-service.js";
+import {applyHomeActivityPose,clearHomeAccessories,reclineOnBed} from "./home-activity-pose.js";
+import { applyInteriorBrowse, createBrowseSample, interiorBrowseProfile } from "./ambient-interior-browse.js";
 
+const tagHeight=actor=>actor.homeRoutine?.id==="sleep"?.63:actor.homeRoutine?.id==="shower"?1.95:actor.seat?1.2:1.75;
 function handProp(built, routine, serving) {
   if(serving){
     const food=makeDateServing(serving,true);
@@ -35,21 +38,24 @@ export class InteriorPeople {
   constructor(parent, cast, type) {
     this.cast = cast;
     this.parent=parent;
+    this.type=type;
     this.actors = cast.map(actor => this.makeActor(actor));
     this.dateScene=new DateSceneVisual(parent);
     this.ambientService=new AmbientInteriorService(parent,type,cast);
   }
 
   makeActor(actor){
-      const built = buildNpc(actor.presetId,{articulated:true, scale:actor.vendor ? .86 : undefined});
+      const outfitId=actor.companion?readyOutfit(actor.outfitId):null;
+      const built = buildCompanionLook(actor.presetId,outfitId,{articulated:true, scale:actor.vendor ? .86 : undefined});
       built.group.name = actor.id;
       built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
       built.group.rotation.y = actor.heading;
       this.parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
-      const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
+      const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:tagHeight(actor), maxDist:16}) : null;
       if (tag) built.group.add(tag);
-      return {actor,built,tag,prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      const browseProfile=!actor.companion && actor.routine==="browse"?interiorBrowseProfile(this.type,actor):null;
+      return {actor,built,outfitId,tag,browseProfile,browseSample:createBrowseSample(built,browseProfile),prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -60,24 +66,32 @@ export class InteriorPeople {
     old.tag?.removeFromParent();
     old.built.group.removeFromParent();
     disposeDateProp(old.prop);
+    disposeDateProp(old.browseSample);
+    clearHomeAccessories(old);
     old.built.dispose();
   }
 
   syncCompanion(actor){
     const entry=this.actors.find(e=>e.actor.id===actor.id && e.actor.companion);
-    if(!entry || entry.actor.presetId!==actor.presetId){
-      this.removeCompanion(actor.id);this.actors.push(this.makeActor(actor));return;
+    if(!entry || entry.actor.presetId!==actor.presetId || entry.outfitId!==readyOutfit(actor.outfitId)){
+      this.removeCompanion(actor.id);
+      const next=this.makeActor(actor);
+      if(entry && entry.actor.homeRoutine?.id===actor.homeRoutine?.id)next.homeActivityAt=entry.homeActivityAt;
+      this.actors.push(next);return;
     }
     const old=entry.actor,g=entry.built.group;
     if(Boolean(old.seat)!==Boolean(actor.seat)) {
       entry.seatMove={at:this.time??0,from:g.position.clone(),heading:g.rotation.y,
-        seated:Boolean(actor.seat),wasSeated:Boolean(old.seat)};
+        seated:Boolean(actor.seat),wasSeated:Boolean(old.seat),previous:old.homeRoutine?.id};
     } else if(!entry.seatMove && actor.routine!=="party_follow"){
       g.position.set(actor.x,actor.seat||.04,actor.z);g.rotation.y=actor.heading;
     }
+    if(old.homeRoutine?.id!==actor.homeRoutine?.id || old.homeRoutine?.fixtureId!==actor.homeRoutine?.fixtureId){
+      clearHomeAccessories(entry);entry.homeBagChecked=false;entry.homeActivityAt=this.time??0;
+    }
     entry.actor=actor;entry.partyMoving=false;
     entry.dance=actor.routine==="dance" && !actor.seat ? dancerTiming(actor):null;
-    if(entry.tag)entry.tag.position.y=actor.seat?1.2:1.75;
+    if(entry.tag)entry.tag.position.y=tagHeight(actor);
   }
 
   moveCompanion(pose) {
@@ -114,6 +128,12 @@ export class InteriorPeople {
     return reacting;
   }
 
+  get homeActivity(){
+    const entry=this.actors.find(e=>e.actor.companion && e.actor.homeRoutine);
+    const now=this.time??0;
+    return entry?{...entry.actor.homeRoutine,age:Math.max(0,now-(entry.homeActivityAt??now))}:null;
+  }
+
   setDateScene(scene) {
     if(scene)this.ambientService.clear(this.time??0);
     this.dateScene.set(scene,performance.now()/1000);
@@ -133,6 +153,8 @@ export class InteriorPeople {
     // Stage animations follow a real elapsed clock, not the room's capped
     // frame delta. Returning from a hidden tab must not replay old service.
     const dateTime=performance.now()/1000;
+    const pending=this.actors.find(e=>e.actor.companion && !e.outfitId && e.actor.outfitId);
+    if(pending && readyOutfit(pending.actor.outfitId))this.syncCompanion(pending.actor);
     this.dateScene.tick(dateTime,player);
     const ambientHost=this.ambientService.tick(time,dt,player,this.actors,Boolean(this.dateScene.scene));
     this.actors.forEach((entry,i) => {
@@ -142,10 +164,11 @@ export class InteriorPeople {
       const {seated,routine,beat,turn,responding}=motion;
       this.ambientService.guestGrip(entry,motion);
       const p = built.parts;
-      let seatWeight=1,standingWeight=0;
+      let seatWeight=1,standingWeight=0,previous;
       if(entry.seatMove){
         const m=entry.seatMove,g=built.group,lr=THREE.MathUtils.lerp;
-        const ease=THREE.MathUtils.smoothstep(time-m.at,0,.43);
+        previous=m.previous;
+        const ease=THREE.MathUtils.smoothstep(time-m.at,0,actor.homeRoutine?.id==="sleep"?.86:.43);
         g.position.set(lr(m.from.x,actor.x,ease),lr(m.from.y,actor.seat||.04,ease),lr(m.from.z,actor.z,ease));
         g.rotation.y=m.heading+Math.atan2(Math.sin(actor.heading-m.heading),Math.cos(actor.heading-m.heading))*ease;
         seatWeight=m.seated?ease:1;standingWeight=m.wasSeated?1-ease:0;
@@ -158,10 +181,14 @@ export class InteriorPeople {
         g.rotation.y+=turn*blend;
       }
       built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
-      if(standingWeight>0)applyDateSeat(p,standingWeight);
+      if(standingWeight>0 && previous!=="shower"){
+        if(previous==="sleep")reclineOnBed(p,standingWeight);
+        else applyDateSeat(p,standingWeight);
+      }
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
       const raining = time < rainUntil;
+      if(raining && entry.homeHand)entry.homeHand.visible=false;
       const rainWeight = raining ? Math.min(1,(time-rainFrom)/.16,(rainUntil-time)/.35) : 0;
       if(this.dateScene.partnerDance(entry,dateTime))return;
       if (dance && !raining) {
@@ -179,7 +206,12 @@ export class InteriorPeople {
         if(responding)p.leftArmPivot.rotation.x=-.48-.12*Math.sin(time*5);
         return;
       }
-      if(!partyMoving && !raining && activeCompanionEmote(entry.socialEmote,time,built,{seated}))return;
+      if(!partyMoving && !raining && activeCompanionEmote(entry.socialEmote,time,built,{seated})){
+        if(entry.homeHand)entry.homeHand.visible=false;
+        return;
+      }
+      if(!raining && actor.homeRoutine && applyHomeActivityPose(entry,
+        Math.max(0,time-(entry.homeActivityAt??=time)),seatWeight,responding))return;
       if (seated) {
         p.bodyPivot.position.y = .083 + .012*Math.sin(time*2+i);
         p.leftLegPivot.rotation.x = p.rightLegPivot.rotation.x = -1.49;
@@ -215,8 +247,7 @@ export class InteriorPeople {
         p.leftElbow.rotation.x = -.93;
         p.bodyPivot.rotation.y = .25*Math.sin(time*1.6);
       } else if (routine === "browse") {
-        p.rightArmPivot.rotation.x = -1.35*beat;
-        p.headPivot.rotation.x += .32*beat;
+        applyInteriorBrowse(p,entry.browseSample,time,i,responding||raining,entry.browseProfile);
       }
       if (responding) p.leftArmPivot.rotation.x = -.7-.19*Math.sin(time*5);
       if (rainWeight > 0) {
@@ -254,11 +285,14 @@ export class InteriorPeople {
 
   dispose() {
     this.stopServing();
-    for (const {built,prop,tag} of this.actors) {
+    for (const entry of this.actors) {
+      const {built,prop,browseSample,tag}=entry;
+      clearHomeAccessories(entry);
       tag?.userData.dispose();
       tag?.removeFromParent();
       built.group.removeFromParent();
       disposeDateProp(prop);
+      disposeDateProp(browseSample);
       built.dispose();
     }
   }

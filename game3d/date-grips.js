@@ -25,7 +25,7 @@ export function dateHeldServingPoint(kind,result=new THREE.Vector3()) {
   if(dateIsFood(kind))return result.set(-.01,.077+DATE_HAND_OFFSET.y,DATE_HAND_OFFSET.z-.041);
   return result.set(-.015,.178+DATE_HAND_OFFSET.y,DATE_HAND_OFFSET.z-.056);
 }
-export function animateDateGrip(rig,kind,lift,{toast=false}={}) {
+export function animateDateGrip(rig,kind,lift,{toast=false,clearance=0}={}) {
   const p=rig?.parts;
   if(!dateSeatRigReady(p) || !kind || !Number.isFinite(lift))return false;
   const amount=clamp(lift,0,1);
@@ -38,6 +38,7 @@ export function animateDateGrip(rig,kind,lift,{toast=false}={}) {
     p.headPivot.rotation.x+=.12*amount;
     dateMouthTarget(rig,mouth);
     goal.copy(mouth);
+    goal.z+=clearance;
   }
   const liftAngle=toast || hasStraw(kind) ? 0 : food ? .14 : -.31*amount;
   cup.setFromEuler(tilt.set(liftAngle,0,food?-.08:.065*amount));

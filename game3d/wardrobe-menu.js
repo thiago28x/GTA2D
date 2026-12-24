@@ -1,4 +1,5 @@
 import { gameText as t, GAME_LANGUAGE } from "./game-ui-locale.js";
+import {CompanionWardrobeMenu} from "./companion-wardrobe-menu.js";
 import { entryUrl } from "../shared/entry-i18n.js";
 import { isValidMesh } from "../data/player-meshes.js";
 import { WARDROBE_DEFAULT_LOOK } from "../shared/home-wardrobe.js";
@@ -11,7 +12,7 @@ const messages = {
 };
 
 export class WardrobeMenu {
-  constructor({getLook, send}) {
+  constructor({getLook, send,sendCompanion,activeContact}) {
     this.getLook = getLook;
     this.send = send;
     this.element = document.createElement("dialog");
@@ -23,6 +24,15 @@ export class WardrobeMenu {
     this.closeButton.setAttribute("aria-label",t("Close"));
     this.closeButton.onclick=()=>this.close();
     this.frameHost=this.element.querySelector(".wardrobe-frame");
+    this.tabs=document.createElement("nav");
+    this.tabs.className="wardrobe-tabs";
+    this.tabs.innerHTML='<button type="button" data-wardrobe-tab="self"></button><button type="button" data-wardrobe-tab="companions"></button>';
+    this.closeButton.before(this.tabs);
+    const host=document.createElement("section");
+    host.className="wardrobe-companions";
+    this.element.append(host);
+    this.companions=new CompanionWardrobeMenu(host,sendCompanion,activeContact);
+    for(const tab of this.tabs.children)tab.onclick=()=>this.switchTab(tab.dataset.wardrobeTab==="companions");
     this.element.addEventListener("cancel",e=>{e.preventDefault();this.close();});
     document.body.append(this.element);
     window.addEventListener("message",e=>this.onMessage(e));
@@ -34,6 +44,27 @@ export class WardrobeMenu {
       .wardrobe-menu header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:3px solid var(--th-ink,#14142b);background:var(--th-yellow,#ffd669)}
       .wardrobe-menu h2{font-family:var(--th-display,system-ui);font-style:italic;font-size:20px;text-transform:uppercase;margin:0}
       body.th-game dialog.wardrobe-menu .wardrobe-close{clip-path:none;transform:none;font-size:23px;line-height:1;min-width:34px;min-height:34px;padding:0 5px}
+      .wardrobe-menu [hidden]{display:none!important}
+      .wardrobe-tabs{display:flex;gap:var(--hud-gap,8px);margin-left:auto}
+      body.th-game .wardrobe-menu .wardrobe-tabs button,body.th-game .wardrobe-menu .wardrobe-companions button{
+        transform:none;clip-path:none;box-shadow:none;background:#fff5da;color:#1c1934;border:2px solid #1c1934;padding:7px 12px;
+        font:700 14px/1.2 system-ui;letter-spacing:normal;text-transform:none;min-height:36px;cursor:pointer}
+      body.th-game .wardrobe-menu button[aria-pressed=true]{background:#242039;color:#ffdf79}
+      .wardrobe-companions{display:grid;grid-template-columns:1fr 1.15fr;min-height:0;background:#fff1d4;font:600 15px/1.35 system-ui;color:#242039}
+      .wardrobe-stage{display:grid;place-items:center;min-height:0;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#508e87,#193448);border-right:3px solid #1c1934;color:white}
+      .wardrobe-stage canvas{width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab}
+      .wardrobe-options,.wardrobe-outfits,.wardrobe-message{display:flex;flex-direction:column;gap:var(--hud-gap,12px)}
+      .wardrobe-options{padding:var(--hud-pad,24px);margin-block:auto;overflow:auto;max-height:100%;box-sizing:border-box;min-width:0}
+      .wardrobe-contact{width:100%;padding:var(--hud-pad,10px);font:700 18px system-ui;background:white;color:#242039;border:2px solid #242039;min-height:42px}
+      .wardrobe-message{grid-column:1/-1;align-self:center;justify-self:center;text-align:center;padding:var(--hud-pad,14px)}
+      body.th-game .wardrobe-menu .wardrobe-companions .wardrobe-outfit{display:flex;align-items:center;justify-content:space-between;gap:var(--hud-gap,8px);min-height:54px;text-align:left}
+      body.th-game .wardrobe-menu .wardrobe-companions .wardrobe-outfit[aria-pressed=true]{background:#242039;color:#ffdf79}
+      .wardrobe-outfit small{font-weight:600;white-space:nowrap}
+      body.th-game .wardrobe-menu .wardrobe-companions .wardrobe-apply{background:#ffce50;min-height:46px}
+      body.th-game .wardrobe-menu .wardrobe-companions button:disabled{opacity:.62;cursor:default}
+      body.th-game.touch-device .wardrobe-menu .wardrobe-tabs button,body.th-game.touch-device .wardrobe-menu .wardrobe-companions button{padding:var(--hud-pad-sm) var(--hud-pad);font-size:12px}
+      body.th-game.touch-device .wardrobe-menu .wardrobe-companions .wardrobe-outfit{min-height:44px}
+      @media(max-width:560px){.wardrobe-menu h2{display:none}.wardrobe-tabs{margin:0}.wardrobe-companions{grid-template-columns:1fr;grid-template-rows:minmax(80px,1fr) auto}.wardrobe-stage{border-right:0}.wardrobe-options{margin:0}}
       .wardrobe-frame,.wardrobe-frame iframe{width:100%;height:100%;min-width:0;min-height:0;border:0;display:block}
       body.touch-device dialog.wardrobe-menu{width:calc(100vw - var(--hud-edge,6px)*2);height:calc(100dvh - var(--hud-edge,6px)*2)}
       body.touch-device .wardrobe-menu header{padding:var(--hud-pad-sm,4px) var(--hud-pad,6px)}
@@ -43,6 +74,17 @@ export class WardrobeMenu {
     document.head.append(css);
   }
   get open(){return this.element.open;}
+  switchTab(companion){
+    if(this.pending || this.companions.pending)return;
+    this.frameHost.hidden=companion;
+    for(const tab of this.tabs.children){
+      const self=tab.dataset.wardrobeTab==="self";
+      tab.textContent=t(self?"My outfit":"Waifus");
+      tab.setAttribute("aria-pressed",String(self!==companion));
+    }
+    if(companion)this.companions.show();
+    else this.companions.close();
+  }
   // The actual setup page owns all customization controls, rendering and
   // selection state. This host only bridges the private, in-game save.
   show(){
@@ -50,6 +92,7 @@ export class WardrobeMenu {
     this.pending=null;
     this.closeButton.disabled=false;
     this.element.showModal();
+    this.switchTab(false);
     const url=new URL(entryUrl("setup.html",GAME_LANGUAGE));
     url.searchParams.set("wardrobe","1");
     const frame=document.createElement("iframe");
@@ -62,7 +105,7 @@ export class WardrobeMenu {
     this.frame?.contentWindow?.postMessage({channel,type,...extra},location.origin);
   }
   onMessage(event){
-    if(!this.open||!this.frame||event.origin!==location.origin||event.source!==this.frame.contentWindow||event.data?.channel!==channel)return;
+    if(!this.open||this.frameHost.hidden||!this.frame||event.origin!==location.origin||event.source!==this.frame.contentWindow||event.data?.channel!==channel)return;
     const {type,playerMesh}=event.data;
     if(type==="ready"){
       this.post("init",{playerMesh:this.getLook()||WARDROBE_DEFAULT_LOOK});
@@ -83,6 +126,7 @@ export class WardrobeMenu {
     if(this.pending&&!force)return false;
     clearTimeout(this.timer);
     this.pending=null;
+    this.companions?.close();
     this.frame?.remove();
     this.frame=null;
     if(this.open)this.element.close();
@@ -90,6 +134,7 @@ export class WardrobeMenu {
   }
   confirm(){
     if(!this.open||this.pending)return false;
+    if(this.frameHost.hidden)return this.companions.confirm();
     this.post("confirm");
     return true;
   }

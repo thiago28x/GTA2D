@@ -1,5 +1,6 @@
 import { addWaterContacts } from "./water-contact.js";
 import * as THREE from "three";
+import { UMBRELLA_TOWEL, UMBRELLA_DRESSING } from "../shared/ambient-furniture-data.js";
 import { createBeachShower } from "./beach-shower.js";
 import { createWorldBox } from "./geometry.js";
 import { createManateeMailbox } from "./manatee-mailbox.js";
@@ -1002,12 +1003,13 @@ export function createBeachUmbrellaSet(seed) {
     });
     beachTowelTextures.set(palette, towelTex);
   }
+  const pad=UMBRELLA_TOWEL;
   const towel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.85, 0.045, 1.9),
+    new THREE.BoxGeometry(pad.width, pad.thickness, pad.length),
     createPixelMaterial(towelTex)
   );
-  towel.position.set(0.25, 0.025, 0.35);
-  towel.rotation.y = 0.18;
+  towel.position.set(pad.x,pad.y,pad.z);
+  towel.rotation.y = pad.angle;
   towel.receiveShadow = true;
   group.add(towel);
   // Tilted umbrella
@@ -1022,14 +1024,15 @@ export function createBeachUmbrellaSet(seed) {
     wedge.castShadow = true;
     umb.add(wedge);
   }
-  umb.position.set(-0.55, 0, -0.35);
+  const dressing=UMBRELLA_DRESSING, ice=dressing.cooler, toy=dressing.beachBall;
+  umb.position.set(dressing.pole.x,0,dressing.pole.z);
   umb.rotation.z = 0.22;
   group.add(umb);
   // Cooler + beach ball
-  box(group, 0.62, 0.44, 0.42, cooler, 0.95, 0.22, -0.3, 0, -0.2);
-  box(group, 0.66, 0.1, 0.46, trim, 0.95, 0.48, -0.3, 0, -0.2);
-  ball(group, 0.24, ballMain, -0.35, 0.24, 0.95);
-  ball(group, 0.245, ballStripe, -0.35, 0.24, 0.95, 0.45, 1, 1);
+  box(group, 0.62, 0.44, 0.42, cooler, ice.x, 0.22, ice.z, 0, -0.2);
+  box(group, 0.66, 0.1, 0.46, trim, ice.x, 0.48, ice.z, 0, -0.2);
+  ball(group, 0.24, ballMain, toy.x, 0.24, toy.z);
+  ball(group, 0.245, ballStripe, toy.x, 0.24, toy.z, 0.45, 1, 1);
   return group;
 }
 

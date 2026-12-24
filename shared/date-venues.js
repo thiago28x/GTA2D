@@ -82,13 +82,13 @@ function withinOutline(outline,p) {
   }
   return inside;
 }
-export function insideWalkable(visit,p,radius=.29,ignore=null) {
+export function insideWalkable(visit,p,radius=.29,ignore=null,colliders=visit.obstacles) {
   const rect=interiorRoom(visit.type);
   const outline=BAR_LAYOUTS[visit.type]?.outline;
   if (outline ? !withinOutline(outline,p) : (
     Math.abs(p.x-(rect.centerX??0))>=rect.width/2-radius ||
     Math.abs(p.z-(rect.centerZ??0))>=rect.depth/2-radius))return false;
-  return canPlayerMoveTo(p.x,p.z,visit.obstacles,[],radius,0,{interior:true}) &&
+  return canPlayerMoveTo(p.x,p.z,colliders,[],radius,0,{interior:true}) &&
     !visit.cast.some(a=>a!==ignore && !a.companion && !a.vendor && d(a,p)<.43+radius*.4);
 }
 
@@ -111,12 +111,13 @@ function clearLine(a,b,stand) {
 // Bounded, deterministic room-local routing only for a date escort/service.
 // No global navigation system or per-tick pathfinding. Smooth the result
 // using the exact same obstacle checks as the grid edges.
-export function dateRoute(visit,from,to,radius=.24) {
+export function dateRoute(visit,from,to,radius=.24,walkable=null,beginGridSearch=null) {
   // A small sweep margin plus sub-cell samples prevents corner grazing
   // between the otherwise valid A* grid points.
-  const stand=p=>insideWalkable(visit,p,radius+.012);
+  const stand=walkable??(p=>insideWalkable(visit,p,radius+.012));
   if (!stand(to)) return null;
   if (clearLine(from,to,stand)) return [point(to.x,to.z)];
+  beginGridSearch?.();
   const cell=.38;
   const grid=(i,j)=>point(i*cell,j*cell);
   const key=(i,j)=>i+","+j;

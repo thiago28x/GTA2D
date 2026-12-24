@@ -20,7 +20,7 @@ export const homeUpgradesAngle={
     ],
     props:[
       // L-shaped open kitchen; dining sits away from the garage portal.
-      ["kitchenRun",-2.18,-3.89,q,1.72,.6],["fridge",-1.57,-4.43,0,.57,.60],
+      ["kitchenRun",-2.18,-3.89,q,1.72,.6],["fridge",-2.18,-3.27,q,.57,.60],
       ["diningSet",.70,-3.12,0,1.05,1.0],["wallSconce",-2.48,-3.85,q],
       ["rug",3.65,-2.99,0,2.63,2.03,"#758e9c"],
       ["sofa",4.85,-3.19,-q,1.45,.75],["coffeeTable",3.74,-3.10,q,.73,.43],

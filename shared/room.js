@@ -2,6 +2,7 @@ import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from 
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
 import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, queueLevelRewards, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
 import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import {COMPANION_WARDROBE_ACTION,loadCompanionOutfits} from "./companion-wardrobe.js";
 import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
 import { normalizePlayerMesh } from "../data/player-meshes.js";
@@ -70,6 +71,7 @@ import {
   deriveDoors,
 } from "./interiors.js";
 import { listProperties } from "./property-catalog.js";
+import { projectResidentialGarageVehicles } from "./residential-garage-vehicles.js";
 import {
   alignVehicleInGarageBay,
   findFreeGarageBay,
@@ -135,6 +137,7 @@ export class GameRoom {
     trafficCount = 32,
     map = null,
     canIdleWhenEmpty = null,
+    reuseAmbientGeometry = false,
   }) {
     this.roomId = roomId;
     this.serverInstanceId=serverInstanceId;
@@ -151,6 +154,7 @@ export class GameRoom {
     this.docksidePlaytest = docksidePlaytest;
     this.npcs = npcs;
     this.map = map;
+    this.reuseAmbientGeometry=reuseAmbientGeometry;
 
     this.colliders = colliders;
     this.buildingAnchors = buildingAnchors;
@@ -426,7 +430,8 @@ export class GameRoom {
       // Mission attachment reconciles the player's mission receipts; the
       // relationship attachment only reads NPC rows. Neither consumes the
       // other's state, and both finish before any story vehicle or WELCOME.
-      await joinTasks([()=>this.missions?.attach(player),()=>this.npcs?.attach(player)]);
+      await joinTasks([()=>this.missions?.attach(player),()=>this.npcs?.attach(player),
+        ()=>loadCompanionOutfits(this.store,player)]);
       if (!stillJoining()) {
         await discardPreparedPlayer(this,player);
         return cancelledJoin();
@@ -756,6 +761,7 @@ export class GameRoom {
         visitId: player.interior?.visitId,
         cast: player.interior?.cast,
         ...(player.interior?.enteredViaGarage ? { viaGarage: true } : {}),
+        ...(player.interior && isHomeInterior(player.interior.type) ? { garageParkedVehicles: player.interior.garageParkedVehicles??[] } : {}),
         ...(player.interior?.property ? {property:player.interior.property} : {}),
         ...(player.interior?.propertyAccess ? {propertyAccess:player.interior.propertyAccess} : {}),
         doorId: player.interior?.doorId ?? null,
@@ -847,8 +853,13 @@ export class GameRoom {
         return reject("TOO_FAR");
       }
     }
+    const home= isHomeInterior(door.type)?this.homePropsByDoor.get(door.doorId):null;
+    const homeEntry=home?this.mapObjectsById.get(home.placementId):null;
+    const garageMats=interiorRoom(door.type)?.garageMats??[];
+    const garageBays=homeEntry&&garageMats.length?resolveBuildingParkingBays(homeEntry,{map:this.map,property:home}):[];
+    const garageParkedVehicles=projectResidentialGarageVehicles(garageBays,garageMats,this.vehicles.vehicles.values(),tidiedVehicle?.netId);
     player.interior = {
-      ...createVisit(door.type,door.doorId,{viaGarage}),
+      ...createVisit(door.type,door.doorId,{viaGarage,garageParkedVehicles}),
       enteredViaGarage: Boolean(viaGarage),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
@@ -926,6 +937,7 @@ export class GameRoom {
           this.vehicles.grid.upsert(car.netId, car.x, car.z);
         }
       }
+      player.interior.hostSeat=null;
       this.companions.exit(player);
       player.interior = null;
       player.x = car.x;
@@ -951,6 +963,7 @@ export class GameRoom {
       return this._interiorResult(player, {action:"exit"}, {ok:false,code:busy ? "RATE_LIMITED" : "TOO_FAR"});
     }
     const anchor = player.interior.returnAnchor;
+    player.interior.hostSeat=null;
     this.companions.exit(player);
     player.interior = null;
     player.x = anchor.x;
@@ -1115,6 +1128,8 @@ export class GameRoom {
     if (!player || player.departing) return Promise.resolve({ok:false,code:"PLAYER_NOT_FOUND"});
     return trackPlayerWork(this,player,(async()=>{
       const result=await interactInside(this.store,player,message);
+      if(result.ok && message.action===COMPANION_WARDROBE_ACTION && this.players.get(playerId)===player)
+        this.companions.refreshOutfit(player);
       return this.players.get(playerId)===player ? this._interiorResult(player,message,result) : result;
     })());
   }
@@ -1231,6 +1246,7 @@ export class GameRoom {
         if (car.storyVehicleOwner === playerId) this.vehicles.removeVehicle(car.netId);
       }
     }
+    if(player.interior)player.interior.hostSeat=null;
     this.companions.detach(player);
     this.respray?.onPlayerLeave?.(playerId);
     this.police.remove(player);

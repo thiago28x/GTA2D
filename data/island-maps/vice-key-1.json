@@ -18536,7 +18536,6 @@
     },
     {
       "id": "vk-lot-3",
-      "trailerParking": {"x":-10.15,"z":1.9,"heading":1.5707963267948966},
       "source": "added",
       "name": "Travis's Trailer",
       "category": "building",
@@ -18557,7 +18556,12 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_double_wide",
-      "seed": 6203
+      "seed": 6203,
+      "trailerParking": {
+        "x": -10.15,
+        "z": 1.9,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-7",
@@ -18585,7 +18589,6 @@
     },
     {
       "id": "vk-lot-9",
-      "trailerParking": {"x":-1.7,"z":-6.55,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -18606,7 +18609,12 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_double_wide",
-      "seed": 6209
+      "seed": 6209,
+      "trailerParking": {
+        "x": -1.7,
+        "z": -6.55,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-11",
@@ -18658,7 +18666,6 @@
     },
     {
       "id": "vk-lot-13",
-      "trailerParking": {"x":-2.2,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -18679,11 +18686,15 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_airstream",
-      "seed": 6213
+      "seed": 6213,
+      "trailerParking": {
+        "x": -2.2,
+        "z": 5.1,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-15",
-      "trailerParking": {"x":-2.2,"z":5.5,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -18704,7 +18715,12 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_gulfstream",
-      "seed": 6215
+      "seed": 6215,
+      "trailerParking": {
+        "x": -2.2,
+        "z": 5.5,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-16",
@@ -19063,7 +19079,6 @@
     },
     {
       "id": "vk-lot-69",
-      "trailerParking": {"x":-2.2,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19084,7 +19099,12 @@
         "z": 0
       },
       "assetType": "house:trailer_double_wide",
-      "seed": 6269
+      "seed": 6269,
+      "trailerParking": {
+        "x": -2.2,
+        "z": 5.1,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-70",
@@ -19136,7 +19156,6 @@
     },
     {
       "id": "vk-lot-76",
-      "trailerParking": {"x":-3.8,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19160,7 +19179,12 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_airstream",
-      "seed": 6276
+      "seed": 6276,
+      "trailerParking": {
+        "x": -3.8,
+        "z": 5.1,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-77",
@@ -19188,7 +19212,6 @@
     },
     {
       "id": "vk-lot-78",
-      "trailerParking": {"x":-2.2,"z":5.1,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19209,11 +19232,15 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_gulfstream",
-      "seed": 6278
+      "seed": 6278,
+      "trailerParking": {
+        "x": -2.2,
+        "z": 5.1,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-79",
-      "trailerParking": false,
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19234,7 +19261,8 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_teardrop",
-      "seed": 6279
+      "seed": 6279,
+      "trailerParking": false
     },
     {
       "id": "vk-lot-80",
@@ -19533,7 +19561,6 @@
     },
     {
       "id": "vk-lot-116",
-      "trailerParking": {"x":12.6,"z":3.85,"heading":1.5707963267948966},
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19554,7 +19581,12 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_double_wide",
-      "seed": 6316
+      "seed": 6316,
+      "trailerParking": {
+        "x": 12.6,
+        "z": 3.85,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "vk-lot-119",
@@ -19930,7 +19962,6 @@
     },
     {
       "id": "vk-lot-192",
-      "trailerParking": false,
       "source": "added",
       "name": "Oyster Mill Trailer",
       "category": "building",
@@ -19951,7 +19982,8 @@
         "z": 0
       },
       "assetType": "house:detailed_trailer_double_wide",
-      "seed": 6392
+      "seed": 6392,
+      "trailerParking": false
     },
     {
       "id": "vk-lot-215",
@@ -32335,21 +32367,6 @@
       "seed": 9104,
       "parkingSpots": [
         {
-          "id": "taxi-stall-1",
-          "offset": [
-            -6.37,
-            0.06
-          ],
-          "headingOffset": 1.571,
-          "label": "Taxi Stall 1",
-          "allowedCategories": [
-            "taxi"
-          ],
-          "allowedModels": [],
-          "spawnChance": 1,
-          "respawnDelay": 60
-        },
-        {
           "id": "taxi-stall-2",
           "offset": [
             5.99,
@@ -32361,7 +32378,7 @@
             "taxi"
           ],
           "allowedModels": [],
-          "spawnChance": 0.8,
+          "spawnChance": 1,
           "respawnDelay": 60
         },
         {
@@ -32376,52 +32393,7 @@
             "taxi"
           ],
           "allowedModels": [],
-          "spawnChance": 0.8,
-          "respawnDelay": 60
-        },
-        {
-          "id": "taxi-stall-4",
-          "offset": [
-            5.46,
-            2.81
-          ],
-          "headingOffset": -1.571,
-          "label": "Taxi Stall 4",
-          "allowedCategories": [
-            "taxi"
-          ],
-          "allowedModels": [],
-          "spawnChance": 0.8,
-          "respawnDelay": 60
-        },
-        {
-          "id": "taxi-stall-5",
-          "offset": [
-            -4.5,
-            -2.57
-          ],
-          "headingOffset": 1.571,
-          "label": "Taxi Stall 5",
-          "allowedCategories": [
-            "taxi"
-          ],
-          "allowedModels": [],
-          "spawnChance": 0.8,
-          "respawnDelay": 60
-        },
-        {
-          "id": "taxi-stall-6",
-          "offset": [
-            4.93,
-            -2.23
-          ],
-          "headingOffset": -1.571,
-          "label": "Taxi Stall 6",
-          "allowedCategories": [
-            "taxi"
-          ],
-          "allowedModels": [],
-          "spawnChance": 0.8,
+          "spawnChance": 1,
           "respawnDelay": 60
         }
       ]
@@ -32444,7 +32416,6 @@
     },
     {
       "id": "added-42-house-trailer-single-wide",
-      "trailerParking": {"x":6.2,"z":1.9,"heading":1.5707963267948966},
       "source": "added",
       "name": "Single-Wide",
       "category": "building",
@@ -32458,7 +32429,12 @@
       "scale": 1,
       "assetType": "house:trailer_single_wide",
       "seed": 60786,
-      "roadGen": "blue-north-long|residential"
+      "roadGen": "blue-north-long|residential",
+      "trailerParking": {
+        "x": 6.2,
+        "z": 1.9,
+        "heading": 1.5707963267948966
+      }
     },
     {
       "id": "added-1-house-ammuNation",

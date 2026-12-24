@@ -61,3 +61,14 @@ Desktop dialogue stays 640px.
   commercial actions “Buy”, “Buy now”, or “Sign in to buy/get”. Keep
   the displayed price, confirmation, factual receipts and ownership terms
   clear; this is a copy rule, not a change to authorization or payments.
+
+## HUD Director — hierarchy & staggered notifications (2026-12-24)
+
+All transient HUD popups and blocking layers plug into `game3d/hud-director.js`
+instead of managing ad-hoc timers or competing for screen corners:
+
+- **Priority tiers (`HUD_TIER`):** `CUTSCENE` (5) > `OVERLAY` (4) > `DIALOGUE` (3) > `PHONE` (2) > `TOAST` (1) > `HUD` (0).
+  New cutscenes, modals, shops, or dialogues register with `hudDirector.setLock(id, tier, active)`.
+- **Staggered toast queue (`TOAST_PRIORITY`):** `RECEIPT` (30) > `OBJECTIVE` (20) > `AMBIENT` (10).
+  Only one toast is visible at a time, with a 400ms breath gap between consecutive toasts; higher tiers pause and requeue active toasts automatically.
+- **Mission step notices & historical SMS:** In Vice Key, mission step/tip updates route into Vice Mobile via `docksidePhone.receiveMissionUpdate(...)` (keeping the top-left clear for `#routeChevron`). Persisted/reloaded texts from completed missions must carry `historical: true` (or `{ silent: true }`) so they populate the Phone Inbox without re-popping toasts on reload.

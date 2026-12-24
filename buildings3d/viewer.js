@@ -1225,8 +1225,9 @@ function interiorSection(label) {
 const venueButtons = interiorSection("Shops & bars");
 const missionButtons = interiorSection("Mission locations");
 const homeButtons = interiorSection("Middle-class homes");
+const premiumHomeButtons = interiorSection("Upscale homes");
 const storyHomeButtons = interiorSection("Story homes");
-for (const [type, { label, storyHome }] of Object.entries(INTERIOR_TYPES)) {
+for (const [type, { label, storyHome, premiumHome }] of Object.entries(INTERIOR_TYPES)) {
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.interior = type;
@@ -1235,7 +1236,7 @@ for (const [type, { label, storyHome }] of Object.entries(INTERIOR_TYPES)) {
     if (location.hash === "#" + type) frameInterior();
     else location.hash = type;
   };
-  (storyHome ? storyHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) ? missionButtons : venueButtons).append(button);
+  (storyHome ? storyHomeButtons : premiumHome ? premiumHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) ? missionButtons : venueButtons).append(button);
 }
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
@@ -1256,7 +1257,7 @@ for (const control of [els.presetSelect, els.propSelect]) control.addEventListen
 syncHomeLink();
 function filterInteriorCatalog() {
   const term = els.buildingMenuSearch.value.trim().toLowerCase();
-  for (const list of [venueButtons, missionButtons, homeButtons, storyHomeButtons]) {
+  for (const list of [venueButtons, missionButtons, homeButtons, premiumHomeButtons, storyHomeButtons]) {
     let any = false;
     for (const button of list.children) {
       const matches = button.textContent.toLowerCase().includes(term);

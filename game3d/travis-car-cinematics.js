@@ -1,6 +1,7 @@
 import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { portraitElement } from "./npc-ui.js";
+import { isSeatedOpenVehicle } from "./seated-rider.js";
 
 const TRAVIS = "travis-philips";
 const LUANA = "luana-caminos";
@@ -207,7 +208,12 @@ export function createTravisCarCinematics({ renderer, getVehicle, getTravis, gro
     const z = finite(mesh?.position.z) ? mesh.position.z : finite(live?.z) ? live.z : scene.z;
     const heading = finite(mesh?.rotation.y) ? mesh.rotation.y : finite(live?.heading) ? live.heading : scene.heading;
     if (![x, z, heading].every(finite)) return null;
-    return { x, z, heading, y: finite(mesh?.position.y) ? mesh.position.y : ground(x, z), live: !!live };
+    return {
+      x, z, heading,
+      y: finite(mesh?.position.y) ? mesh.position.y : ground(x, z),
+      live: !!live,
+      openTop: Boolean(live && isSeatedOpenVehicle(live)),
+    };
   }
 
   function updateTravis(scene, car, progress, now) {
@@ -225,13 +231,15 @@ export function createTravisCarCinematics({ renderer, getVehicle, getTravis, gro
       actor.group.position.set(pose.x, mix(ground(pose.x, pose.z) + .02, car.y + .37, pose.enter), pose.z);
       actor.group.rotation.y = pose.heading;
       actor.setPose(pose.enter > .20 ? "sit_speedboat_idle" : "walk", now / 150);
-      actor.group.visible = pose.enter < .94;
+      // Never render an NPC inside an enclosed cabin; hide once stepping past the door sill.
+      actor.group.visible = car.openTop ? true : pose.enter < .15;
     } else {
       const seat = travisSeatPoint(car, .36, .08);
       actor.group.position.set(seat.x, car.y + .31, seat.z);
       actor.group.rotation.y = car.heading;
       actor.setPose("sit_speedboat_idle", now / 250);
-      actor.group.visible = car.live;
+      // Enclosed cabins never show their occupants (only open-top/roofless vehicles do).
+      actor.group.visible = Boolean(car.live && car.openTop);
     }
     handoffSeen = true;
   }

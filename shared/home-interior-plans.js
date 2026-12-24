@@ -6,6 +6,7 @@ const upgrades = {...homeUpgradesWest,...homeUpgradesNew,...homeUpgradesAngle};
 // Ground-floor pocket geometry generated from the same local X/Z rectangles as
 // the exteriors. Keep the footprint seam, room art and shared movement in sync.
 import { FLORIDA_HOME_LAYOUTS, suburbanGarageBays } from "./florida-suburban.js";
+import { expandResidentialGarage, garageLocalCoordinates, residentialInteriorBays, RESIDENTIAL_GARAGE_SPACE } from "./residential-garage-space.js";
 
 const eps = 1e-7, thickness = .15;
 const point = (p,x,z) => {
@@ -126,7 +127,7 @@ function buildGeometry(parts, entry, options) {
         if(p.role==="garage" && edge===2){
           // Move left-to-right on the reversed edge, preserving exact bay
           // widths, piers, rotations, and number of exterior sectional doors.
-          const bays=suburbanGarageBays(p).map(({x,w,h})=>
+          const bays=(options.expandedGarage?residentialInteriorBays(p):suburbanGarageBays(p)).map(({x,w,h})=>
             ({from:(p.w/2-x-w/2)/p.w,to:(p.w/2-x+w/2)/p.w,h})).sort((u,v)=>u.from-v.from);
           let cursor=lo;
           for(const bay of bays){
@@ -160,13 +161,24 @@ function buildGeometry(parts, entry, options) {
     const orient=options.portalAxis?.[role];
     const along=(p)=>orient==="z"?Math.abs(p.a[0]-p.b[0])<eps:
       orient==="x"?Math.abs(p.a[1]-p.b[1])<eps:false;
-    seams.sort((a,b)=>Number(along(b))-Number(along(a))||dist(b.a,b.b)-dist(a.a,a.b));
+    const anchor=role==="garage"?options.garagePortalAnchor:null;
+    const anchorOffset=(seam)=>{const dx=seam.b[0]-seam.a[0],dz=seam.b[1]-seam.a[1];return ((anchor[0]-seam.a[0])*dx+(anchor[1]-seam.a[1])*dz)/(dx*dx+dz*dz);};
+    const anchorDist=(seam)=>dist(anchor,lerp(seam.a,seam.b,Math.max(0,Math.min(1,anchorOffset(seam)))));
+    // A tiny overlap along the outside edge can look like a shared wall
+    // but cannot actually lead into the neighboring room.
+    const accessible=({a,b})=>{
+      const len=dist(a,b),m=lerp(a,b,.5);
+      const outside=[m[0]+(b[1]-a[1])/len*.75,m[1]+(a[0]-b[0])/len*.75];
+      return masks.some((mask,j)=>i!==j&&contains(mask,outside));
+    };
+    seams.sort((a,b)=>(anchor?anchorDist(a)-anchorDist(b):0)||
+      (options.roomy?Number(accessible(b))-Number(accessible(a)):0)||Number(along(b))-Number(along(a))||dist(b.a,b.b)-dist(a.a,a.b));
     const [portal,...closed]=seams;
     const span=dist(portal.a,portal.b);
     if(span<1.32) continue;
-    const opening=Math.min(span-.255,role==="garage"?1.43:role==="porch"?1.34:1.55);
+    const opening=Math.min(span-.255,role==="garage"?1.43:role==="porch"?1.34:options.roomy?1.75:1.55);
     walls.push(...partition(portal,opening,
-      options.portalOffsets?.[role]??.5,(a,b)=>portals.push(wall(a,b,{height:2.06,role}))));
+      anchor?anchorOffset(portal):(options.portalOffsets?.[role]??.5),(a,b)=>portals.push(wall(a,b,{height:2.06,role}))));
     for(const {a,b,height} of closed) walls.push(wall(a,b,{height,kind:"partition",role}));
   }
   for(const [x1,z1,x2,z2,gap,off] of options.dividers??[])
@@ -290,25 +302,36 @@ const housePlants = {
   ref6: [["snakePlant",-1.72,2.39,0,.34,.34,"#ad644f"],["parlorPalm",1.59,-1.19,0,.48,.48,"#aa7f54"]],
 };
 
-function garageProps(part,def){
-  const heading = part.heading??0;
-  const placed=(type,x,z,w,d) => prop([type,...point(part,x,z),heading,w,d]);
-  const mats=suburbanGarageBays(part).map(b=>placed("garageMat",b.x,.57,Math.min(2.13,b.w-.38),Math.min(3.47,part.d-1.6)));
-  if(def.garageSide==="front") return [...mats,
-    prop(["workbench",...point(part,part.w/2-.29,part.d/2-1.1),heading-q,.91,.43]),
-    prop(["garageRack",...point(part,-part.w/2+.25,part.d/2-.92),heading+q,.73,.31]),
-    placed("toolChest",part.w/2-.34,part.d/2-.47,.48,.33),
-    prop(["utilityLamp",...point(part,part.w/2-.22,part.d/2-1.1),heading-q]),
-  ];
-  return [
-    ...mats,
-    placed("workbench",part.w*.19,-part.d/2+.42,Math.min(1.42,part.w*.46)),
-    placed("garageRack",-part.w*.26,-part.d/2+.33,Math.min(.93,part.w*.32)),
-    placed("toolChest",-.08,-part.d/2+.38,.54),
-    placed("utilityLamp",part.w*.19,-part.d/2+.20),
-    ...(part.bays===2?[prop(["washerDryer",...point(part,(def.washerSide??1)*(part.w/2-.38),-part.d/2+.86),heading-(def.washerSide??1)*q]),
-      placed("utilityLamp",-part.w*.29,-part.d/2+.20)]:[]),
-  ];
+function garageProps(part,portal){
+  const heading=part.heading??0;
+  const placed=(type,x,z,w,d)=>prop([type,...point(part,x,z),heading,w,d]);
+  const {matWidth,matDepth,matZ}=RESIDENTIAL_GARAGE_SPACE;
+  const mats=residentialInteriorBays(part).map(b=>placed("garageMat",b.x,matZ,matWidth,matDepth));
+  // Reserve the central parking rectangle and its surrounding aisles.
+  // All floor-solid utility furniture belongs in the rear .62m service strip.
+  const rear=-part.d/2;
+  const reserved=[];
+  if(portal){
+    const a=garageLocalCoordinates(part,portal.x1,portal.z1),b=garageLocalCoordinates(part,portal.x2,portal.z2);
+    if(Math.min(a[1],b[1])<rear+1.4){
+      const margin=Math.abs(a[0]-b[0])<.12?1.42:.60;
+      reserved.push([Math.min(a[0],b[0])-margin,Math.max(a[0],b[0])+margin]);
+    }
+  }
+  const furniture=[];
+  const fixtures=[["workbench",1.34,.48],["garageRack",.88,.34],["toolChest",.54,.34],...(part.bays===2?[["washerDryer",1.10,.56]]:[])];
+  for(const [type,w,d] of fixtures){
+    let pos=null;
+    for(let x=-part.w/2+.22+w/2;x<=part.w/2-.22-w/2+1e-6;x+=.08){
+      if(reserved.some(([l,r])=>x+w/2+.10>l&&x-w/2-.10<r))continue;
+      pos=x;break;
+    }
+    if(pos==null)continue;
+    furniture.push(placed(type,pos,rear+.13+d/2,w,d));
+    reserved.push([pos-w/2-.15,pos+w/2+.15]);
+  }
+  const lamps=part.bays===2?[-part.w*.24,part.w*.24]:[0];
+  return [...mats,...furniture,...lamps.map(x=>placed("utilityLamp",x,rear+.16))];
 }
 
 function furnishCollider(p) {
@@ -369,34 +392,119 @@ function roomWallWindows(walls,roomSpecs){
   });
 }
 
+// Pocket interiors can be roomier than the outside. The narrow open-plan
+// houses need extra circulation, not scaled furniture or exterior changes.
+// Keep the larger established layouts closer to their original proportions.
+const circulationScale = {
+  // [public width, public depth, start of private rear rooms]
+  biscayne_l_wing:[1.24,1.35,-4.9], coral_split_level:[1.24,1.35,-5.75], suncoast_lanai_court:[1.28,1.40,-5],
+  palm_bend_garage_house:[1.38,1.38,-4.85], jacaranda_ranch:[1.30,1.42,-4.8], cypress_screen_court:[1.30,1.55,-2.65],
+  kingfisher_split:[1.30,1.46,-1.74], buttonwood_bend:[1.40,1.40,-5.9], evergreen_family_house:[1.30,1.42,-1.04],
+};
+// Small, layout-specific furniture shifts after widening: keep each table
+// centered on its activity but out of the main circulation path.
+const circulationNudges = {
+  biscayne_l_wing:{diningSet:[0,-.60]},
+  coral_split_level:{coffeeTable:[.24,0],diningSet:[.84,.60]},
+  suncoast_lanai_court:{coffeeTable:[.24,0],mediaConsole:[.34,0]},
+  jacaranda_ranch:{diningSet:[.72,-.24],coffeeTable:[-.12,.12]},
+  kingfisher_split:{coffeeTable:[-.24,-.24]},
+  buttonwood_bend:{coffeeTable:[-.24,0]},
+  evergreen_family_house:{coffeeTable:[.24,0]},
+};
+function roomierBlueprint(parts,def,entry,scale,nudges){
+  if(!scale)return {parts,def};
+  const [sx,sz,rear]=scale;
+  const x=v=>entry[0]+(v-entry[0])*sx;
+  const z=v=>entry[1]+(Math.max(v,rear)-entry[1])*sz+Math.min(v-rear,0)*1.08;
+  const rect=p=>{
+    // The angled garage stays rectangular; its authored span is wholly in
+    // front of the rear bedroom strip, where sx and sz are equal.
+    if(p.heading)return {...p,x:x(p.x),z:z(p.z),w:p.w*sx,d:p.d*sz};
+    const l=x(p.x-p.w/2),r=x(p.x+p.w/2),n=z(p.z-p.d/2),s=z(p.z+p.d/2);
+    return {...p,x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n};
+  };
+  // Keep furniture at normal size and preserve its clearance from nearby
+  // walls (especially cabinets, beds, lights and framed prints). Stretch
+  // the empty space between furniture groups rather than the furniture.
+  const oldWalls=buildGeometry(parts,entry,def).walls;
+  const place=raw=>{
+    const [type,px,pz,...rest]=raw;
+    const spec=homePropSpec(prop(raw));
+    let nx=x(px),nz=z(pz);
+    if(!["rug","coffeeTable","diningSet","patioSet"].includes(type)){
+      const near={x:null,z:null};
+      for(const w of oldWalls){
+        if(w.entryDoor||w.garageDoor||w.role==="garage")continue;
+        const vertical=Math.abs(w.x1-w.x2)<eps,horizontal=Math.abs(w.z1-w.z2)<eps;
+        if(!vertical&&!horizontal)continue;
+        const axis=vertical?"x":"z", coord=vertical?px:pz, crossCoord=vertical?pz:px;
+        const fixed=vertical?w.x1:w.z1, lo=Math.min(vertical?w.z1:w.x1,vertical?w.z2:w.x2), hi=Math.max(vertical?w.z1:w.x1,vertical?w.z2:w.x2);
+        const h=spec.heading??0, halfX=(Math.abs(Math.cos(h))*spec.w+Math.abs(Math.sin(h))*spec.d)/2;
+        const halfZ=(Math.abs(Math.sin(h))*spec.w+Math.abs(Math.cos(h))*spec.d)/2;
+        const radius=vertical?halfX:halfZ, delta=coord-fixed;
+        const distance=Math.abs(delta);
+        const mounted=type==="wallSconce"||type==="artwork"||type==="utilityLamp";
+        if(crossCoord<lo-.04||crossCoord>hi+.04||distance>(mounted ? .40 : radius+.23))continue;
+        if(near[axis]===null||distance<near[axis].distance)near[axis]={fixed,delta,distance};
+      }
+      if(near.x)nx=x(near.x.fixed)+near.x.delta;
+      if(near.z)nz=z(near.z.fixed)+near.z.delta;
+    }
+    // Rugs are decorative; enlarge them modestly to tie the seating together.
+    if(type==="rug"){if(rest[1])rest[1]*=1.12;if(rest[2])rest[2]*=1.12;}
+    const [dx,dz]=nudges?.[type]??[0,0];
+    return [type,nx+dx,nz+dz,...rest];
+  };
+  const props=def.props.map(place);
+  // Table lamps must follow their cabinet exactly, even when wall clearance
+  // is preserved using the cabinet's larger collision footprint.
+  def.props.forEach((raw,i)=>{
+    if(raw[0]!=="tableLamp")return;
+    const j=def.props.findIndex(p=>p[0]==="nightstand"&&p[1]===raw[1]&&p[2]===raw[2]);
+    if(j>=0){props[i][1]=props[j][1];props[i][2]=props[j][2];}
+  });
+  const divider=([x1,z1,x2,z2,...rest])=>[x(x1),z(z1),x(x2),z(z2),...rest];
+  return {parts:parts.map(rect),def:{...def,
+    roomy:true,props,plants:(def.plants??[]).map(place),rooms:def.rooms?.map(rect),
+    dividers:def.dividers?.map(d=>{const v=divider(d);v[4]=Math.max(v[4],1.48);return v;}),
+    solidDividers:def.solidDividers?.map(divider),tilePatch:def.tilePatch?rect(def.tilePatch):null,
+  }};
+}
+
 export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entries(family).map(([preset,base])=>{
   const upgrade=upgrades[preset];
-  const def=upgrade?{...base,...upgrade}:base;
+  let def=upgrade?{...base,...upgrade}:base;
   const layout=FLORIDA_HOME_LAYOUTS[def.layout];
-  const parts=(layout?.parts??def.parts).map(p=>{
+  let baseParts=(layout?.parts??def.parts).map(p=>{
     const rear=p.role==="main"?(def.rearExtension??0):0;
     return {...p,z:p.z-rear/2,d:p.d+rear,h:Math.min(2.52,p.h)};
   });
   const entry=layout?.entry??def.entry;
+  ({parts:baseParts,def}=roomierBlueprint(baseParts,def,entry,circulationScale[preset],circulationNudges[preset]));
+  const oldGarage=baseParts.find(p=>p.role==="garage");
+  const oldPortal=oldGarage?buildGeometry(baseParts,entry,def).portals.find(p=>p.role==="garage"):null;
+  const parts=baseParts.map(p=>p===oldGarage?expandResidentialGarage(p,baseParts.find(p=>p.role==="main")):p);
   const garage=parts.find(p=>p.role==="garage");
-  const geometry=buildGeometry(parts,entry,def);
+  const geometry=buildGeometry(parts,entry,{...def,expandedGarage:Boolean(garage),
+    ...(oldPortal?{garagePortalAnchor:[(oldPortal.x1+oldPortal.x2)/2,(oldPortal.z1+oldPortal.z2)/2]}:{})});
   const {portals}=geometry;
   const walls=roomWallWindows(geometry.walls,def.rooms);
   const floors=labelRooms(geometry.floors,def.rooms);
-  const props=[...def.props.map(prop),...(def.plants??housePlants[preset]??[]).map(prop),...(garage?garageProps(garage,def):[])];
+  const garagePortal=garage?portals.find(pt=>pt.role==="garage"):null;
+  const props=[...def.props.map(prop),...(def.plants??housePlants[preset]??[]).map(prop),...(garage?garageProps(garage,garagePortal):[])];
   const garageMats = garage ? props.filter(p => p.type === "garageMat").map(p => ({
     x: p.x, z: p.z, heading: p.heading ?? 0, w: p.w, d: p.d,
   })) : [];
-  const garagePortal = garage ? portals.find(pt => pt.role === "garage") : null;
   let garageSpawn = null;
   if (garage && garagePortal) {
     const gx = (garagePortal.x1 + garagePortal.x2) / 2;
     const gz = (garagePortal.z1 + garagePortal.z2) / 2;
     const target = garageMats[0] ?? garage;
-    const toCenterDist = Math.hypot(garage.x - gx, garage.z - gz);
-    const step = toCenterDist > 0.25 ? 0.18 / toCenterDist : 0;
-    const sx = gx + (garage.x - gx) * step;
-    const sz = gz + (garage.z - gz) * step;
+    const dx=garagePortal.x2-garagePortal.x1,dz=garagePortal.z2-garagePortal.z1;
+    const len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len;
+    const sign=(garage.x-gx)*nx+(garage.z-gz)*nz>=0?1:-1;
+    const sx=gx+nx*sign*.68,sz=gz+nz*sign*.68;
     garageSpawn = {
       x: sx,
       z: sz,

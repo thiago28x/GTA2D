@@ -6,6 +6,7 @@ import { buildServiceInterior, SERVICE_ATMOSPHERE } from "./service-interior.js"
 import { isServiceInterior } from "../shared/service-interiors.js";
 import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
+import {HomeSeatVisual} from "./home-seat-visual.js";
 import { buildHomeInterior, HOME_ATMOSPHERE } from "./home-interior.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
 import { InteriorFinishes } from "./interior-finishes.js";
@@ -19,6 +20,9 @@ import { CashRainFX, isBarInterior } from "./make-it-rain.js";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
 import { installedPaintFinish } from "../shared/respray-paints.js";
+import { installedAfterhoursDecal } from "../shared/afterhours-decals.js";
+import { installedMoonlightWing } from "../shared/moonlight.js";
+import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
@@ -164,6 +168,9 @@ export class InteriorWorld {
     this.group.visible = false;
     scene.add(this.group);
     this.type = null;
+    this.localFridge = null;
+    this.localTv = new Map();
+    this.localSeat = new HomeSeatVisual();
     this.people = null;
     this.vehicles = [];
     this.time = 0;
@@ -208,12 +215,17 @@ export class InteriorWorld {
 
   hide() {
     this.people?.stopServing();
+    this.localFridge=null;
+    this.localTv.clear();
+    this.localSeat.clear();
     this.group.visible = false;
     this.type = null;
     this.atmosphere = null;
   }
 
   _clear() {
+    this.localSeat.clear();
+    this.localTv.clear();
     this.partition = null;
     this.cashRain?.dispose();
     this.cashRain = null;
@@ -255,8 +267,8 @@ export class InteriorWorld {
         const model = buildCar(pv.carId, {
           forwardAxis: "z",
           color: pv.colorHex,
-          decal: pv.appearanceDecal,
-          wing: pv.appearanceWing,
+          decal: pv.appearanceDecal??installedAfterhoursDecal(pv.upgrades),
+          wing: pv.appearanceWing??installedMoonlightWing(pv.carId,pv.upgrades),
           finish: installedPaintFinish(pv.upgrades),
         });
         batchVehicleBody(model);
@@ -267,7 +279,7 @@ export class InteriorWorld {
         this.vehicles.push({
           netId: pv.netId,
           carId: pv.carId,
-          spec: pv.spec,
+          spec: pv.spec??getVehicleSpec(pv.carId),
           x: pv.x,
           z: pv.z,
           heading: pv.heading ?? 0,
@@ -715,6 +727,7 @@ export class InteriorWorld {
   tick(dt, player, azimuth = 0) {
     if (!this.group.visible) return;
     this.homeRoom?.updateCutaway?.(azimuth);
+    this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;
       this.partition.visible = !inside;
@@ -731,6 +744,7 @@ export class InteriorWorld {
       }
     }
     this.people?.tick(this.time,player);
+    this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);
   }
 }

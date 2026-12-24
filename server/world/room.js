@@ -43,7 +43,9 @@ export class GameRoom extends SimulationRoom {
       if (!owned && !this.store.housingPlaytest) return; // original unowned visits unchanged when off
       visit.propertyAccess = owned ? "owner" : "tour";
       visit.property = {id:property.id,name:property.name,access:visit.propertyAccess};
+      const resumed=owned && this.companions.resumeHome(player,visit);
       this._sendInteriorState(player);
+      if(resumed)this.companions.entered(player);
     }).catch(error => console.warn("[housing] Could not verify a home visit:", error.message));
   }
 }

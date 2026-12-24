@@ -1,3 +1,8 @@
+import { applyAmbientLifePose, clearAmbientLifePose } from "./ambient-life-pose.js";
+import { ambientPrecisionHands } from "../shared/ambient-life-activities.js";
+import { ambientTowelPose, nearestAmbientTowel } from "../shared/ambient-towel.js";
+import { ambientBenchPose, nearestAmbientBench } from "../shared/ambient-bench.js";
+import { createNpcFishingRod } from "./npc-fishing-prop.js";
 import { WildlifeRenderer } from "./wildlife-renderer.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
@@ -16,7 +21,7 @@ import { isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
 import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
-import { buildNpc } from "../npcs3d/builders.js";
+import {buildCompanionLook,readyOutfit} from "./companion-look.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { padHeight } from "./ground-pads.js";
 import { batchNpcBody } from "./static-batches.js";
@@ -56,30 +61,7 @@ const DISGUST_SPAWN_INTERVAL = 1.65;
 const REACTION_VEHICLE_MAX_DIST_SQ = 16 * 16;
 
 function addSceneryProp(built, type) {
-  if (type === "rod") {
-    const rod = new THREE.Group();
-    const tip = new THREE.Vector3(0, 0.49, 1.88);
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.031, tip.length(), 5),
-      new THREE.MeshStandardMaterial({ color: "#614227", roughness: 0.88 }),
-    );
-    shaft.position.copy(tip).multiplyScalar(0.5);
-    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().normalize());
-    rod.add(shaft);
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([tip, new THREE.Vector3(0.05, -1.24, 2.7)]),
-      new THREE.LineBasicMaterial({ color: "#d8e8c9", transparent: true, opacity: 0.78 }),
-    );
-    rod.add(line);
-    const float = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.055),
-      new THREE.MeshStandardMaterial({ color: "#e65350", roughness: 0.85 }),
-    );
-    float.position.set(0.05, -1.24, 2.7);
-    rod.add(float);
-    built.parts.rightHandMount.add(rod);
-    return rod;
-  }
+  if (type === "rod") return createNpcFishingRod(built);
   if (type === "board") {
     const gear = new THREE.Group();
     const board = new THREE.Mesh(
@@ -172,6 +154,7 @@ export class NpcRenderer {
     this.wildlife.sync(npcs);
     const dt = this._lastSyncTime == null ? 0 : Math.min(0.1, Math.max(0, now - this._lastSyncTime));
     this._lastSyncTime = now;
+    const outdoorVisible=this.group.visible;
     const openingDoors = this._enteringPassengerDoors;
     openingDoors.clear();
     const seen = this._seenIds;
@@ -207,12 +190,15 @@ export class NpcRenderer {
         npc.dance ? padHeight(this.map,npc.x,npc.z) : -Infinity);
 
       let entry = this.entries.get(npc.id);
-      const articulated = Boolean(npc.dance || npc.companionBusy || (npc.companionId && npc.inVehicle));
-      const newlySeen = !entry || entry.presetId !== npc.presetId;
+      const benchPose=outdoorVisible&&ambientBenchPose(npc.pose);
+      const preciseHands=outdoorVisible&&ambientPrecisionHands(npc.pose);
+      const articulated = Boolean(benchPose||preciseHands||npc.dance||npc.companionBusy||(npc.companionId&&npc.inVehicle));
+      const outfitId=npc.companionBusy?readyOutfit(npc.outfitId):null;
+      const newlySeen = !entry || entry.presetId !== npc.presetId || entry.outfitId!==outfitId;
       if (newlySeen || entry.articulated !== articulated) {
         if (entry) this._remove(entry);
         const dance = npc.dance ? dancerTiming(npc) : null;
-        const built = buildNpc(npc.presetId,articulated ? {articulated:true} : undefined);
+        const built = buildCompanionLook(npc.presetId,outfitId,articulated ? {articulated:true} : undefined);
         if (dance) built.group.name = npc.id;
         built.group.position.set(npc.x, floor + 0.04, npc.z);
         built.group.rotation.y = npc.heading;
@@ -220,7 +206,9 @@ export class NpcRenderer {
         // Reuse only ordinary immutable preset paint atlases. Companion/
         // articulated actors keep their fully private texture path.
         const atlasCache = !articulated && !npc.companionId && !npc.companionName && !npc.displayName && !npc.npcId && !npc.name && typeof npc.presetId === "string" ? this.atlasCache : null;
-        entry = { presetId: npc.presetId, built, dance, articulated, disposeAtlas: batchNpcBody(built,{atlasCache}) };
+        // Tailored fabric uses colored geometry without the ordinary UV atlas.
+        entry = { presetId: npc.presetId, outfitId, built, dance, articulated,
+          disposeAtlas: built.garment ? null : batchNpcBody(built,{atlasCache}) };
         if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");
@@ -252,6 +240,7 @@ export class NpcRenderer {
       }
       // On-foot companions are labelled; don't stack two names above the same car.
       if (entry.tag) entry.tag.visible = visible && !seated && !boardingSeat;
+      if (!outdoorVisible || !visible || seated || boardingSeat || npc.dead || npc.ejection || npc.companionBusy) clearAmbientLifePose(entry);
       if (visible) {
         if (seated) {
           entry.built.group.position.copy(seated.position);
@@ -298,12 +287,19 @@ export class NpcRenderer {
         } else {
           entry.built.group.position.set(npc.x, floor + 0.04, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
+          if(benchPose&&(!entry.ambientBench||entry.ambientBench.map!==this.map)){
+            entry.ambientBench={map:this.map,height:nearestAmbientBench(this.map,npc)?.height};
+          }else if(!benchPose&&entry.ambientBench)entry.ambientBench=null;
+          const towelPose=outdoorVisible&&ambientTowelPose(npc.pose);
+          if(towelPose&&(!entry.ambientTowel||entry.ambientTowel.map!==this.map)){
+            entry.ambientTowel={map:this.map,height:nearestAmbientTowel(this.map,npc)?.height};
+          }else if(!towelPose&&entry.ambientTowel)entry.ambientTowel=null;
           if (npc.companionBusy && npc.pose!=="walk" && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
             // The emote is private, transient and never overrides locomotion or a fall.
           } else if (entry.dance) {
             entry.built.setPose("idle",npc.animPhase);
             applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
-          } else {
+          } else if (!outdoorVisible || !applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height??entry.ambientTowel?.height)) {
             entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
               ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
             // Emit car-price-scaled hearts when beckoning and random disgusted
@@ -353,6 +349,7 @@ export class NpcRenderer {
   }
 
   _remove(entry) {
+    clearAmbientLifePose(entry);
     entry.tag?.userData.dispose();
     entry.tag?.removeFromParent();
     clearNpcFall(entry);

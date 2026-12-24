@@ -34,6 +34,7 @@ export function createInteractionTree() {
 // disappear if the server did not advertise any of their actions.
 const PARTY_TREE=[
   {id:"party_talk", action:"party_talk"},
+  {id:"party_home",action:"party_home",choices:true,choicePrefix:"home_ask_"},
   {id:"party_discover",action:"party_discover",choices:true,choicePrefix:"discover_"},
   {id:"party_activity_here",action:"party_activity_here"},
   {id:"party_activity", action:"party_activity", choices:true},
@@ -65,7 +66,7 @@ export function partyInteractionTree(actions,label,choiceLabel) {
     }
     const action=available.get(def.action);
     if(!action)return [];
-    const text=label(def.id);
+    const text=label(def.action==="party_leave" && action.homeGuest?"send_her_home":def.id);
     if(def.choices){
       const children=(action.choices??[]).map(value=>({id:value,
         label:def.choicePrefix?label(def.choicePrefix+value):choiceLabel(value),action:action.id,value}));

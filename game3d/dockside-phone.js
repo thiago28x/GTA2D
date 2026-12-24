@@ -1,11 +1,13 @@
 import { loadDocksideProfile } from "./dockside-session.js";
 import { createWaifuApp } from "./waifu-app.js";
 import { waifuText } from "./waifu-copy.js";
+import {homeGuestText} from "./home-guest-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
 import { gamePage } from "./mobile-orientation.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText, sortMissionsForList } from "./mission-ui.js";
+import { HUD_TIER, TOAST_PRIORITY } from "./hud-director.js";
 const t = (key, vars) => viceKeyText(docksideText(key, vars));
 // Phone chrome follows the game language without rewriting mission dialogue.
 const phoneLabels = {
@@ -47,7 +49,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome, homeInviteProblem, hudDirector = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -121,11 +123,16 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   tabs.append(inboxTab, missionsTab, taxiTab, homesTab, showroomTab);
   let realEstate, waifuApp, waifuTarget=null, waifuMounted=false, wantWaifu=false, waifuAlertTimer;
   let companionContacts=[];
-  const hasWaifus=()=>companionContacts.length>0 || waifuApp?.status?.enabled;
+  // Home invitations use gameplay contacts, not mission readiness or AI texting.
+  const hasWaifus=()=>Boolean(onInviteHome) || companionContacts.length>0 || waifuApp?.status?.enabled;
   let waifuAlertNpc=null, pendingWaifuNpc=null, waifuUnread=false;
   const waifuAlert=button("waifu-toast","");
   waifuAlert.hidden=true;
-  waifuAlert.onclick=()=>{waifuAlert.hidden=true;openWaifus(waifuAlertNpc);};
+  waifuAlert.onclick=()=>{
+    waifuAlert.hidden=true;
+    hudDirector?.dismissToast("waifu-alert");
+    openWaifus(waifuAlertNpc);
+  };
   document.body.append(waifuAlert);
   const mobilePhone = document.getElementById("mobilePhone");
   if (mobilePhone) {
@@ -135,7 +142,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     mobilePhone.setAttribute("aria-expanded", "false");
   }
   document.body.append(pill, replay, panel);
-  if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,
+  if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,onInviteHome,homeInviteProblem,
     onStatus(before,after) {
       const unread=Boolean(after.threads?.some(t=>t.unread&&!t.muted));
       mobilePhone?.classList.toggle("waifu-unread",unread);
@@ -146,9 +153,22 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     },
     onAlert(npc,message) {
       if (!canUse() || dialogueOpen() || !waifuOptions.canAlert() || stage!=="closed" || document.hidden) return;
-      waifuAlertNpc=npc;waifuAlert.textContent=message;waifuAlert.hidden=false;
-      clearTimeout(waifuAlertTimer);
-      waifuAlertTimer=setTimeout(()=>{waifuAlert.hidden=true;},4000);
+      waifuAlertNpc=npc;waifuAlert.textContent=message;
+      if (hudDirector) {
+        hudDirector.enqueueToast({
+          id: "waifu-alert",
+          priority: TOAST_PRIORITY.AMBIENT,
+          durationMs: 4000,
+          requeueOnInterrupt: false,
+          isValid: () => Boolean(waifuOptions.canAlert() && canUse() && !dialogueOpen() && stage === "closed" && !document.hidden),
+          show: () => { waifuAlert.hidden = false; },
+          hide: () => { waifuAlert.hidden = true; },
+        });
+      } else {
+        waifuAlert.hidden=false;
+        clearTimeout(waifuAlertTimer);
+        waifuAlertTimer=setTimeout(()=>{waifuAlert.hidden=true;},4000);
+      }
     },
   });
 
@@ -221,7 +241,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     if (!canUse() || stage === "closed") return;
     if (stage === "incoming") return readIncoming();
     const target = stage === "detail" ? body.querySelector(".dockside-actions .is-primary")
-      : document.activeElement?.closest(".dockside-list-row");
+      : document.activeElement?.closest(".dockside-list-row, [data-home-invite]");
     if (target && body.contains(target) && !target.disabled) target.click();
   }
   function addActions(...buttons) {
@@ -236,6 +256,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     lastError = "";
     panel.dataset.stage = stage;
     panel.hidden = stage === "closed";
+    hudDirector?.setLock("phone", HUD_TIER.PHONE, stage !== "closed");
     pill.setAttribute("aria-expanded", String(!panel.hidden));
     mobilePhone?.setAttribute("aria-expanded", String(!panel.hidden));
     if (panel.hidden) {
@@ -367,6 +388,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         // Gameplay contacts come from NPC_STATE, even in solo and when AI
         // texting is off or its separate endpoint is still loading.
         const list=el("div","dockside-list");
+        const needHome=companionContacts.length && homeInviteProblem?.(companionContacts[0])==="home_not_owner";
         for (const contact of companionContacts) {
           const card=el("div","dockside-from");
           const hearts=Math.min(5,Math.max(0,Math.round(Number(contact.hearts)||0)));
@@ -375,9 +397,20 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           rating.setAttribute("aria-label",waifuText(locale,"hearts",{n:hearts}));
           details.append(el("strong","",contact.name),rating);
           card.append(portrait(contact.name,contact.portrait),details);
+          if(onInviteHome){
+            const invite=button("dockside-btn",homeGuestText("invite",locale));
+            const blocked=homeInviteProblem?.(contact);
+            invite.disabled=Boolean(blocked);
+            invite.dataset.homeInvite="";
+            invite.onclick=()=>onInviteHome(contact.id);
+            if(blocked && !needHome)details.append(el("small","",homeGuestText(blocked,locale)));
+            card.append(invite);
+          }
           list.append(card);
         }
-        body.replaceChildren(el("p","dockside-note",waifuText(locale,"savedOnly")),list);
+        body.replaceChildren(el("p","dockside-note",companionContacts.length ? waifuText(locale,"savedOnly") : homeGuestText("home_empty_contacts",locale)));
+        if(needHome)body.append(el("p","dockside-note",homeGuestText("home_not_owner",locale)));
+        body.append(list);
       }
       return;
     }
@@ -516,31 +549,105 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   const receiptScreen = el("div", "dockside-screen");
   const receiptHeader = el("div", "dockside-status", "VICE MOBILE · MESSAGE");
   const receiptBody = el("div", "dockside-body");
+  const receiptFrom = el("div", "dockside-from");
+  const receiptAvatar = el("span", "dockside-receipt-avatar");
   const receiptName = el("strong", "dockside-receipt-name");
+  receiptFrom.append(receiptAvatar, receiptName);
   const receiptCopy = el("div", "dockside-thread");
-  receiptBody.append(receiptName, receiptCopy);
+  receiptBody.append(receiptFrom, receiptCopy);
   receiptScreen.append(receiptHeader, receiptBody);
   receipt.append(receiptScreen);
   document.body.append(receipt);
-  function showReceipt() {
+  let activeReceiptToastId = null;
+  receipt.addEventListener("click", () => {
+    receipt.hidden = true;
     clearTimeout(receiptTimer);
+    if (activeReceiptToastId) hudDirector?.dismissToast(activeReceiptToastId);
+  });
+  function showReceipt(sender, text, { avatar = null, toastId = "sms:receipt", dedupeKey = null, priority = TOAST_PRIORITY.AMBIENT, durationMs = 6500, header = "VICE MOBILE · MESSAGE" } = {}) {
+    const populate = () => {
+      receiptHeader.textContent = header;
+      receiptAvatar.replaceChildren(portrait(sender, avatar));
+      receiptName.textContent = sender;
+      receiptCopy.textContent = text;
+    };
+    if (hudDirector) {
+      hudDirector.enqueueToast({
+        id: toastId,
+        dedupeKey: dedupeKey ?? toastId,
+        priority,
+        durationMs,
+        show: () => {
+          activeReceiptToastId = toastId;
+          populate();
+          receipt.hidden = false;
+        },
+        hide: () => {
+          if (activeReceiptToastId === toastId) {
+            receipt.hidden = true;
+            activeReceiptToastId = null;
+          }
+        },
+      });
+      return;
+    }
+    clearTimeout(receiptTimer);
+    populate();
     receipt.hidden = false;
-    receiptTimer = setTimeout(() => { receipt.hidden = true; }, 7800);
+    receiptTimer = setTimeout(() => { receipt.hidden = true; }, durationMs);
   }
-  function receiveText(message) {
+  function receiveText(message, { silent = false } = {}) {
     if (!message?.id || !message.text || message.id === latestReceiptId || messages.has(message.id)) return;
     latestReceiptId = message.id;
     const sender = message.sender || "Travis";
+    const isSilent = Boolean(silent || message.historical);
     messages.set(message.id, { ...message, sender });
-    receiptName.textContent = sender;
-    receiptCopy.textContent = message.text;
-    if (!seen.has(message.id)) {
+    if (isSilent) {
+      seen.add(message.id);
+    } else if (!seen.has(message.id)) {
       onNewMessage?.();
-      // No receipt pop over an NPC dialogue; the text waits in Messages.
-      if (stage === "closed" && !dialogueOpen()) showReceipt();
+      // Historical/reloaded SMS stay silent; live SMS queue through the HUD Director.
+      if (hudDirector || (stage === "closed" && !dialogueOpen())) {
+        showReceipt(sender, message.text, {
+          avatar: message.portrait || null,
+          toastId: "sms:" + message.id,
+          priority: TOAST_PRIORITY.AMBIENT,
+          durationMs: 7000,
+        });
+      }
     }
     if (stage === "detail" && selected?.messageId === message.id) writeSeen(message.id);
     updatePill();
+    render();
+  }
+  let lastMissionTipKey = "";
+  function receiveMissionUpdate({ missionId, sender, portrait: avatar, title: missionTitle, text, requirement = "", key: tipKey = "", silent = false } = {}) {
+    if (!missionId || !text) return;
+    const fullText = requirement ? `${text} · ${requirement}` : text;
+    const dedupe = tipKey || `${missionId}:${fullText}`;
+    if (dedupe === lastMissionTipKey) return;
+    lastMissionTipKey = dedupe;
+    const msgId = `mission-tip:${missionId}`;
+    const from = sender || missionTitle || "Vice Mobile";
+    messages.set(msgId, {
+      id: msgId,
+      missionId,
+      sender: from,
+      portrait: avatar || null,
+      text: fullText,
+    });
+    // Keep the inbox clean: mission tips update in place without faking unread spam.
+    seen.add(msgId);
+    if (!silent) {
+      showReceipt(from, fullText, {
+        avatar: avatar || null,
+        toastId: msgId,
+        dedupeKey: msgId,
+        priority: TOAST_PRIORITY.OBJECTIVE,
+        durationMs: 5500,
+        header: missionTitle ? `VICE MOBILE · ${missionTitle.toUpperCase()}` : "VICE MOBILE · MISSION",
+      });
+    }
     render();
   }
   function updatePill() {
@@ -574,8 +681,9 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       else if (waifuOptions?.canAlert() && openWaifus(pendingWaifuNpc)) {wantWaifu=false;pendingWaifuNpc=null;return;}
     }
     const offer = currentOffer();
+    const canPopPhone = hudDirector ? hudDirector.canPresent(HUD_TIER.PHONE) : !dialogueOpen();
     if (state?.ready && offer && messages.has(offer.id) && !seen.has(offer.id)
-        && stage === "closed" && canUse() && canAccept() && !dialogueOpen()) {
+        && stage === "closed" && canUse() && canAccept() && canPopPhone) {
       receipt.hidden = true;
       incoming = offer.id;
       change("incoming");
@@ -649,10 +757,17 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       waifuApp?.setContacts(contacts);
       if (tab==="inbox" || tab==="waifus") {key="";render();}
     },
+    refreshHomeInvite() {
+      if(stage==="menu" && tab==="waifus"){
+        if(waifuMounted)waifuApp?.refreshHomeInvite();
+        else render();
+      }
+    },
     refreshWaifuContacts:()=>waifuApp?.refreshContacts(),
     refreshProperties: () => realEstate?.refreshStatus(),
     get isOpen() { return stage !== "closed"; },
     receiveText,
+    receiveMissionUpdate,
     refreshAvailability,
     resetPlaytest() {
       close();

@@ -545,11 +545,14 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
 
   // Spawn authored / recipe-default parking spots first so they always claim their bays,
   // even on maps where ambient roadside parking is disabled (`noParkedVehicles: true`).
-  for (const { entry, spot } of authoredParkingSpots) {
-    const chance = Number.isFinite(spot.spawnChance) ? spot.spawnChance : 0.35;
-    if (chance <= 0 || rng() >= chance) continue;
+  const isTaxiSpot = (spot) =>
+    spot.allowedCategories?.includes("taxi") || spot.allowedModels?.includes("yellowTaxiCab");
+  const depotSpawnedTaxi = new Set();
+  const depotTaxiFallbackCandidates = new Map();
+
+  function tryPlaceAuthoredSpot(entry, spot) {
     const picked = pickVehicleForParkingSpot(rng, spot);
-    if (!picked) continue;
+    if (!picked) return null;
     const spec = getVehicleSpec(picked.modelId);
     const pose = localOffsetToWorldSpot(entry, spot);
     const heading = Math.round(pose.heading * 1000) / 1000;
@@ -560,13 +563,13 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const rotExt = getRotatedAabbExtents(halfWidth, halfLength, heading);
     const isWater = spec.category === "watercraft";
     if (isWater) {
-      if (isOnLandOrBridge(pose.x, pose.z, 0, map)) continue;
+      if (isOnLandOrBridge(pose.x, pose.z, 0, map)) return null;
     } else if (!canPlace(pose.x, pose.z, heading, halfLength, halfWidth, {
       colliderPad: 0.6,
       roadClearance: 0.05,
       ignoreOwnerId: entry.id,
     })) {
-      continue;
+      return null;
     }
     parkedCarBounds.push({ x: pose.x, z: pose.z, halfW: rotExt.halfW, halfD: rotExt.halfD });
     initialParkedVehicles.push({
@@ -577,6 +580,28 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       heading,
       ...(spot.respawnDelay > 0 ? { respawnDelay: spot.respawnDelay } : {}),
     });
+    return picked;
+  }
+
+  for (const { entry, spot } of authoredParkingSpots) {
+    const chance = Number.isFinite(spot.spawnChance) ? spot.spawnChance : 0.35;
+    const isDepotTaxi = entry.assetType === "house:taxiDepot" && isTaxiSpot(spot) && chance > 0;
+    if (isDepotTaxi) {
+      if (!depotTaxiFallbackCandidates.has(entry.id)) depotTaxiFallbackCandidates.set(entry.id, []);
+      depotTaxiFallbackCandidates.get(entry.id).push({ entry, spot, chance });
+    }
+    if (chance <= 0 || rng() >= chance) continue;
+    const picked = tryPlaceAuthoredSpot(entry, spot);
+    if (picked && isDepotTaxi) depotSpawnedTaxi.add(entry.id);
+  }
+
+  // Guarantee every taxi depot with at least one enabled taxi spot spawns at least 1 cab.
+  for (const [depotId, candidates] of depotTaxiFallbackCandidates) {
+    if (depotSpawnedTaxi.has(depotId)) continue;
+    const ordered = [...candidates].sort((a, b) => b.chance - a.chance);
+    for (const { entry, spot } of ordered) {
+      if (tryPlaceAuthoredSpot(entry, spot)) break;
+    }
   }
 
   const spawnZone = (x, z) => vehicleSpawnZoneAt(map?.zones, Math.round(x * 100) / 100, Math.round(z * 100) / 100);

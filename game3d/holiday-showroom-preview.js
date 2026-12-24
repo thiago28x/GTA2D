@@ -3,8 +3,11 @@ import { buildHoliday2026Mesh } from "./holiday-2026-meshes.js";
 import { createPreviewSurface } from "./preview-surface.js";
 
 // Public modal and offline thumbnail renderer: render only on demand.
-export async function createHolidayPreview(canvas,asset,{artwork=false}={}){
-  const model=await buildHoliday2026Mesh(asset.id);
+export async function createHolidayPreview(canvas,asset,{artwork=false,wearer=null}={}){
+  const model=wearer && asset.kind==="dress"
+    ? asset.id ? (await import("../npcs3d/holiday-dresses.js")).buildHolidayDress(asset.id,{wearer})
+      : (await import("../npcs3d/builders.js")).buildNpc(wearer,{articulated:true})
+    : await buildHoliday2026Mesh(asset.id);
   let renderer,surface,disposed=false;
   function dispose(){
     if(disposed)return;

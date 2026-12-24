@@ -1,10 +1,17 @@
 import { INTERIOR_TYPES, interiorRoom, interiorColliders } from "./interiors.js";
 import { withHairLook, withOutfitLook } from "./player-look.js";
 import { isValidMesh, normalizePlayerMesh } from "../data/player-meshes.js";
+import {HOME_FRIDGE_ACTION} from "./home-storage.js";
+import {HOME_SEAT_ACTION} from "./home-seats.js";
+import {HOME_TV_ACTION,setHomeTelevision} from "./home-tv.js";
+import {interactHomeSeat} from "./home-seat-service.js";
+import {interactHomeFridge} from "./home-storage-service.js";
+import {COMPANION_WARDROBE_ACTION,interactCompanionWardrobe} from "./companion-wardrobe.js";
 import { WARDROBE_ACTION, WARDROBE_DEFAULT_LOOK, wardrobeAt } from "./home-wardrobe.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
+import { residentialGarageCarCollider } from "./residential-garage-vehicles.js";
 import { stepPlayerOnFoot } from "./player-physics.js";
 import { NET_DEFAULTS } from "./protocol.js";
 
@@ -31,7 +38,7 @@ function isBarVenue(type) {
   return type === "bar" || Object.hasOwn(BAR_LAYOUTS, type);
 }
 
-export function createVisit(type, doorId, { viaGarage = false } = {}) {
+export function createVisit(type, doorId, { viaGarage = false, garageParkedVehicles = [] } = {}) {
   const enteredAt = Date.now();
   const cast = interiorCast(type);
   const room = interiorRoom(type);
@@ -39,8 +46,9 @@ export function createVisit(type, doorId, { viaGarage = false } = {}) {
   return {
     type, doorId, enteredAt, visitId:crypto.randomUUID(), cast,
     position:{...spawn, vx:0, vz:0, animPhase:0},
-    obstacles:[...interiorColliders(type), ...residentColliders(cast)], conversations:new Map(),
-    credit:.2, lastMove:enteredAt, busy:false,
+    obstacles:[...interiorColliders(type), ...residentColliders(cast), ...garageParkedVehicles.map(residentialGarageCarCollider)],
+    garageParkedVehicles, conversations:new Map(),
+    credit:.2, lastMove:enteredAt, busy:false, hostSeat:null,
   };
 }
 
@@ -64,7 +72,7 @@ export function moveInside(visit, {visitId, steps}, now = Date.now()) {
   for (const [dt,azimuth,keys] of steps) {
     const input = {up:keys&1, down:keys&2, left:keys&4, right:keys&8, sprint:keys&16};
     const opts = {interior:true, colliders:visit.obstacles, azimuth};
-    if(keys&15)visit.lastWalkInput=now;
+    if(keys&15){visit.lastWalkInput=now;visit.hostSeat=null;}
     for (let left=dt; left>1e-9; left-=tick) stepPlayerOnFoot(visit.position,input,Math.min(left,tick),opts);
   }
   return true;
@@ -90,6 +98,10 @@ export async function interactInside(store, player, message) {
   if (message.visitId !== visit.visitId) return fail("STALE_VISIT");
   if (visit.propertyAccess === "tour" && message.action !== "talk") return fail("PROPERTY_TOUR_READ_ONLY");
   const {actorId, action, txId} = message;
+  if(action===HOME_FRIDGE_ACTION)return interactHomeFridge(store,player,visit,message);
+  if(action===HOME_SEAT_ACTION)return interactHomeSeat(player,visit,message);
+  if(action===HOME_TV_ACTION)return setHomeTelevision(player,visit,message);
+  if(action===COMPANION_WARDROBE_ACTION)return interactCompanionWardrobe(store,player,visit,message);
   if (action === WARDROBE_ACTION) {
     if (!wardrobeAt(visit.type, visit.position)) return fail("TOO_FAR");
     const now = Date.now();
