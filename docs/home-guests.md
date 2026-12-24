@@ -28,6 +28,8 @@ The same articulated NPC rig used for diner dates animates the home actions. The
 - Disposable PostgreSQL and real WebSockets: two owners at the same address kept their visitors, seats and fridge contents separate; movement and leaving released seats, and the fridge survived a server restart.
 - The TV switch does not write to the database. It only lights the acknowledged screen in the current visit, so a late packet neither changes your next home nor another owner's room.
 
+For an optional repeatable real-game TV smoke, run `CHROMIUM_BIN=/path/to/chromium bun scripts/check-home-tv-browser.mjs`. It starts only a loopback server and temporary Solo profile, enters Palm Bend with the actual key prompt, and captures the TV, Kandy watching, and Kandy reading afterwards. It checks that the guest stays on the same seat and that a new visit has the TV off. PNGs are written to `gta2d-home-tv-qa` under your temporary folder, or to `HOME_BROWSER_OUT` if set.
+
 ## Player fridge
 
 Walk up to the refrigerator in a home you own and press **E** (or tap **Open fridge**). **Q** cycles through the available item rows, **E** moves one, and **Esc** closes it. The left side lists edible bag items, the right side lists your stored items. You can retrieve or store them without buying food or using AI chat. The fridge itself opens and shuts when used. If a guest is opening it, she'll step away if there is room. This same request continues when she moves; if the space is too tight, clear it and try again.
