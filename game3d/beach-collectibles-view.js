@@ -116,14 +116,21 @@ export function createBeachCollectiblesView(scene, ground) {
 
   function sync(items = [], time) {
     syncClock(time);
+    // A running room and a browser may briefly have different catalog versions.
+    // Ignore unsupported IDs without aborting the welcome packet or later finds.
+    items = (Array.isArray(items) ? items : []).filter(item => {
+      const def = item && Object.hasOwn(COLLECTING_ITEMS, item.itemId) && COLLECTING_ITEMS[item.itemId];
+      return def?.model && !def.retired && !def.previewOnly;
+    });
     const ids = new Set(items.map(item => item.id));
     for (const id of entries.keys()) if (!ids.has(id)) remove(id, true);
     for (const item of items) {
       const existing = entries.get(item.id);
-      if (existing) {
+      if (existing?.item.itemId === item.itemId) {
         existing.item.available = item.available;
         continue;
       }
+      if (existing) remove(item.id, true);
       const model=COLLECTING_ITEMS[item.itemId]?.model;
       const primitives={part,shell,box,dark,palette};
       const rig=model==="crab"?makeCrab(item.itemId):

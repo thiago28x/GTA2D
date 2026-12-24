@@ -51,7 +51,7 @@ test("shore finds share the real bag transaction, only one winner and full bag d
   const store = createStore();
   await store.init();
   const beachFinds = createWorldCollectibles(beachRoutes(map, colliders, { minFrontage: 3 }),{}, () => 0.4,()=>0);
-  const [first, second] = beachFinds.snapshot().filter(drop => !COLLECTING_ITEMS[drop.itemId].observationOnly && COLLECTING_ITEMS[drop.itemId].rarity!=="rare");
+  const [first, second] = beachFinds.snapshot().filter(drop => COLLECTING_ITEMS[drop.itemId].worldSpawn==="shore" && COLLECTING_ITEMS[drop.itemId].rarity!=="rare");
   const players = new Map();
   for (const id of ["a", "b"]) {
     await store.loadOrCreatePlayer({ id, username: id, spawn: { x: first.x, z: first.z, heading: 0 } });
@@ -90,7 +90,9 @@ test("observed crabs survive rotations and refill stays away from every outdoor 
   const target = observed[0];
   const at = BEACH_ROTATION_MS + 500;
   const position = beachCrabMotion(target, at);
-  expect(stock.reserve(target.id, position, at)).toBeNull();
+  const reservation = stock.reserve(target.id, position, at);
+  expect(reservation?.itemId).toBe(target.itemId);
+  stock.finish(reservation, false);
   stock.advance(BEACH_ROTATION_MS + BEACH_REFILL_RETRY_MS, watchers);
   expect(stock.snapshot().some(item => item.id === target.id)).toBe(true);
   expect(stock.snapshot().filter(item => !next.some(drop => drop.id === item.id)).every(item => !near(item))).toBe(true);

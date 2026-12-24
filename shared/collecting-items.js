@@ -44,7 +44,7 @@ const postcard = (name, variant, options = {}) => find(name, "treasure", "🏝�
 });
 const crab = (name, color, variant) => find(name, "beach", "🦀", {
   group: "crab", subtype: "crab", worldSpawn: "beach", model: "crab", variant, color,
-  inventory: stack(10), sourceLabel: "Living shore wildlife (observation only)", observationOnly: true, uses: list(), spawn: spawn(["beach"], 3),
+  inventory: stack(8), sourceLabel: "Catch on sandy beaches", sinks: offers(offer("fishMarket", 8)), uses: list("sell"), spawn: spawn(["beach"], 3),
 });
 const critter = (name, model, worldSpawn, color, options = {}) => find(name, "wildlife", model === "frog" ? "🐸" : "🦎", {
   group: model, subtype: model, model, worldSpawn, color, inventory: stack(10), uses: list(), observationOnly: true,
@@ -85,7 +85,7 @@ export const COLLECTING_ITEMS = Object.freeze({
   chamberedNautilus: rareShell(labels("Chambered Nautilus", "Náutilo", "Nautilo", "Nautilo"), "nautilus", "#d9a46f", "chambered", 165, 80),
   rarePearl: rareShell(labels("Rare Pearl", "Pérola rara", "Perla rara", "Perla rara"), "pearl", "#fff0d5", "pearl", 135, 65),
   seaGlass: shell(labels("Sea Glass", "Vidro do mar", "Vidrio marino", "Vetro di mare"), "seaGlass", "#43b5a8", "green", 7),
-  // Real shoreline animals remain animated; never picked up or paid for from the bag.
+  // Crabs are edible seafood traded at the fish market; frogs and lizards remain scenic.
   "crab-blue": crab(labels("Blue Crab", "Caranguejo azul", "Cangrejo azul", "Granchio blu"), "#3199e4", "blue"),
   "crab-yellow": crab(labels("Yellow Crab", "Caranguejo amarelo", "Cangrejo amarillo", "Granchio giallo"), "#f5c52e", "yellow"),
   "crab-red": crab(labels("Red Crab", "Caranguejo vermelho", "Cangrejo rojo", "Granchio rosso"), "#e64a35", "red"),

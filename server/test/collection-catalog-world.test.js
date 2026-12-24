@@ -5,7 +5,7 @@ import { rareCollectionPool, RARE_COLLECTION_ROTATION_MS } from "../../shared/be
 mock.module("three",()=>THREE);
 const {createBeachCollectiblesView}=await import("../../game3d/beach-collectibles-view.js");
 
-test("rare coastal variants rotate across UTC windows; clothes, wildlife and retired loot cannot become street pickups",()=>{
+test("rare coastal variants rotate across UTC windows; clothes, observation-only wildlife and retired loot stay out of pickups",()=>{
   const all=Object.entries(COLLECTING_ITEMS);
   const rareShore=all.filter(([,item])=>item.rarity==="rare"&&item.worldSpawn==="shore"&&item.spawn?.enabled).map(([id])=>id);
   const seen=new Set();
@@ -27,7 +27,7 @@ test("rare coastal variants rotate across UTC windows; clothes, wildlife and ret
   expect(getCollectionSinkOffer("conch-blue","museum")).toBeNull();
 });
 
-test("every physical catalog item has a real visible finite mesh; only grounded loot gets an E target",()=>{
+test("physical catalog meshes render safely and unknown welcome IDs never hide valid pickup targets",()=>{
   const scene=new THREE.Scene(), view=createBeachCollectiblesView(scene,()=>0);
   const entries=Object.entries(COLLECTING_ITEMS).filter(([,v])=>v.model&&["shore","garage","treasure","storage"].includes(v.worldSpawn));
   const items=entries.map(([itemId],i)=>({id:"find"+i,itemId,x:i*.25,z:0,heading:0}));
@@ -41,7 +41,14 @@ test("every physical catalog item has a real visible finite mesh; only grounded 
     expect(model.visible).toBe(true);
     expect(model.children.length).toBeGreaterThan(1);
   }
-  view.sync([{id:"crab",itemId:"crab-blue",x:0,z:0,heading:0,phase:0}],100);
+  // Mixed catalog versions on welcome must not prevent known finds from syncing.
+  view.sync([{id:"unknown",itemId:"future-find",x:0,z:0}, {id:"missing",x:0,z:0},
+    {id:"retired",itemId:"vintage45",x:0,z:0},
+    {id:"crab",itemId:"crab-blue",x:0,z:0,heading:0,phase:0}],100);
+  view.update({x:0,z:0},true);
+  expect(scene.children[0].children).toHaveLength(1);
+  expect(view.nearestPickup({x:0,z:0})?.itemId).toBe("crab-blue");
+  view.sync([{id:"frog",itemId:"frog-green",x:0,z:0,heading:0,phase:0}],100);
   view.update({x:0,z:0},true);
   expect(view.nearestPickup({x:0,z:0})).toBeNull();
   view.dispose();

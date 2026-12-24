@@ -49,7 +49,7 @@ test("habitats match wet banks and dry groves; walking and hopping paths stay on
   }
 });
 
-test("actual pickup dispatcher never grants living wildlife but retains nearby scenic fauna at rollover",async()=>{
+test("actual pickup dispatcher never grants frogs or lizards but retains nearby scenic fauna at rollover",async()=>{
   const store=createStore();await store.init();
   const beachFinds=createWorldCollectibles([],wildlifeFindHabitats(map,colliders),()=>.4);
   const initial=beachFinds.snapshot();
