@@ -50,6 +50,8 @@ Walk up to the refrigerator in a home you own and press **E** (or tap **Open fri
 
 Use the existing **NPC Studio → Emote viewer → Home life (visual preview)** picker to replay six poses, including the fridge sip, page turn, TV, stove and seating. It uses clipped excerpts of the same prop mesh and NPC pose code on the selected rig, with only the relevant props. It does not call a guest, test ownership, or change your save. To test the actual gameplay route, invite a trusted contact from a deed-owned home instead.
 
+For **Stir at the stove**, orbit to the side if the cabinet blocks the pan. The preview uses the pan's contact point on its own stage, not its original house coordinates. The rig check compares the spoon against the stage's rendered pan across all four body types and two angles.
+
 ### Future containers and catalog changes
 
 The fridge is the only durable item container in this pass. Shelves, dressers and displays are furnishing affordances, not extra inventory. Future storage can use the same owner/visit/range checks, deed scope, player-row lock and atomic bag receipt. Add new containers only after the items/RPG stack and entitlement rules are agreed, without duplicating the item catalog or creating a second currency. Any future property sale or deed transfer must explicitly handle the contents before deleting or moving a deed.

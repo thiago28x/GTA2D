@@ -49,10 +49,14 @@ function makeStage(entry,clip) {
   const angle=position.heading-(entry.npc.group.rotation.y||0),cos=Math.cos(angle),sin=Math.sin(angle);
   const origin=entry.npc.group.position.clone(),root=entry.npc.group.parent;
   if(!root)return null;
+  const toStage=({x,z})=>{
+    const dx=x-position.x,dz=z-position.z;
+    return {x:dx*cos-dz*sin,z:dx*sin+dz*cos};
+  };
   const indices=[...new Set([toIndex(site.fixtureId),toIndex(site.triggers)])];
   const props=indices.map(index=>{
-    const prop=plan.props[index],dx=prop.x-position.x,dz=prop.z-position.z;
-    return {...prop,x:dx*cos-dz*sin,z:dx*sin+dz*cos,heading:(prop.heading??0)-angle};
+    const prop=plan.props[index];
+    return {...prop,...toStage(prop),heading:(prop.heading??0)-angle};
   });
   const range=props.reduce((m,p)=>Math.max(m,Math.hypot(p.x,p.z)),.65);
   const span=Math.max(2.65,range*1.7+.6);
@@ -61,8 +65,15 @@ function makeStage(entry,clip) {
   stage.group.position.copy(origin);
   const bagPoint={x:origin.x+.57,y:origin.y,z:origin.z+.25,heading:.23};
   const fixtureId=homeFixtureId(indices.indexOf(toIndex(site.triggers)));
+  // Match the pan placed on this stage, not the original house coordinates.
+  // The arm solver consumes a world point; furniture is baked in stage space.
+  let workPoint;
+  if(site.workPoint){
+    const {x,z}=toStage(site.workPoint);
+    workPoint=stage.group.localToWorld(new THREE.Vector3(x,site.workPoint.y,z));
+  }
   const state={built:entry.npc,actor:{seat:position.seat??0,homeRoutine:{
-    id:clip.routine,fixtureId,ms:HOME_ACTIONS[clip.routine].ms,bagPoint,
+    id:clip.routine,fixtureId,ms:HOME_ACTIONS[clip.routine].ms,bagPoint,...(workPoint?{workPoint}:{}),
   }}};
   return {clip,stage,origin,state,seat:position.seat??0,span};
 }

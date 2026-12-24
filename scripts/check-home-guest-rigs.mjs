@@ -206,6 +206,50 @@ for(const type of Object.keys(INTERIOR_TYPES).filter(isHomeInterior)){
 console.log("Actual fixture contact: maximum lateral/vertical error and sampled frames",Object.fromEntries(
   Object.entries(maxWork).map(([key,[x,y,n]])=>[key,[+x.toFixed(3),+y.toFixed(3),n]])));
 
+// The Studio builds a separate stage. Check the animated spoon against the
+// visible pan mesh, not another application of the same coordinate math.
+const {applyStudioHome,clearStudioHome,studioHomeClip}=await import("../npcs3d/studio-home-routines.js");
+const cookClip=studioHomeClip("home:cook"),stageWork={lateral:0,vertical:0,frames:0};
+for(const body of Object.keys(NPC_BODY_TYPES))for(const heading of [0,.74]){
+  const root=new THREE.Group(),npc=buildNpc({body},{articulated:true}),entry={npc};
+  root.position.set(6,.3,-4);
+  npc.group.position.set(.35,.04,.25);
+  npc.group.rotation.y=heading;
+  root.add(npc.group);
+  const preview=applyStudioHome(entry,cookClip,1,.05);
+  const pan=preview.stage.group.getObjectByName("Stovetop pan");
+  const tiers=new Map(),vertices=pan.geometry.getAttribute("position");
+  for(let i=0;i<vertices.count;i++){
+    const y=Math.round(vertices.getY(i)*1e5);
+    if(!tiers.has(y))tiers.set(y,[]);
+    tiers.get(y).push([vertices.getX(i),vertices.getZ(i)]);
+  }
+  // The sauce top is the highest round cap, above the black pan walls.
+  // Its many cap vertices distinguish it from the rectangular handle.
+  const [top,ring]=[...tiers].filter(([,points])=>points.length>32).sort((a,b)=>b[0]-a[0])[0];
+  const mid=i=>{const axis=ring.map(p=>p[i]);return (Math.min(...axis)+Math.max(...axis))/2;};
+  const center=pan.localToWorld(vec().set(mid(0),top/1e5,mid(1)));
+  const {workPoint}=preview.state.actor.homeRoutine;
+  assert.ok(workPoint,body+" studio needs the actual pan contact");
+  assert.ok(Math.hypot(workPoint.x-center.x,workPoint.z-center.z)<.004);
+  assert.ok(Math.abs(workPoint.y-center.y)<.008);
+  for(let frame=10;frame<=52;frame++){
+    const t=frame/10;
+    applyStudioHome(entry,cookClip,t,.05);
+    assert.ok(pan.visible&&preview.state.homeHand.visible);
+    const tip=npc.parts.rightHandMount.localToWorld(vec().set(0,.013,.288));
+    const lateral=Math.hypot(tip.x-center.x,tip.z-center.z),vertical=Math.abs(tip.y-center.y);
+    const details=JSON.stringify({body,heading,t,lateral,vertical});
+    assert.ok(lateral<.12 && vertical<.073,details);
+    stageWork.lateral=Math.max(stageWork.lateral,lateral);
+    stageWork.vertical=Math.max(stageWork.vertical,vertical);
+    stageWork.frames++;
+  }
+  clearStudioHome(entry);
+  npc.dispose();
+}
+console.log("Studio spoon contact against its actual rendered pan",stageWork);
+
 // The whole animated silhouette matters, not just the body collision
 // capsule. Include carried handbags, hats, heels and all authored presets.
 const [{HOME_PLAYFUL_MOMENTS},{NPC_PRESETS}]=await Promise.all([
