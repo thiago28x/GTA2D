@@ -1,6 +1,7 @@
 import {DATE_PERSONA_BANKS,DATE_GENERAL_BANKS,DISCOVERY_BANKS} from "./date-dialogue.js";
 import {contextualDateBank,DATE_CONTEXT_BANKS} from "./date-context-copy.js";
 import {EXTRA_PERSONA_BANKS} from "./date-persona-extra.js";
+import {HOME_DIALOGUE,HOME_PERSONA_DIALOGUE} from "./home-dialogue.js";
 
 // Shared by both street populations and the pickup panel’s overhead fallback.
 export const ROOFLESS_RIDE_COPY = Object.freeze([
@@ -424,10 +425,11 @@ const personaLibraries=Object.fromEntries(Object.entries(DATE_PERSONA_BANKS).map
   const merged={...bank,...DISCOVERY_BANKS[id]};
   for(const [cue,lines] of Object.entries(EXTRA_PERSONA_BANKS[id]??{}))
     merged[cue]=[...(merged[cue]??[]),...lines];
+  for(const [cue,lines] of Object.entries(HOME_PERSONA_DIALOGUE[id]??{}))merged[cue]=[...lines,...HOME_DIALOGUE[cue]];
   return ["style:"+id,merged];
 }));
 const libraries = {"companion:kandy":kandy,"companion:peaches":peaches,street,civilian,
-  shared:{...shared,...DATE_GENERAL_BANKS,...DATE_CONTEXT_BANKS},...personaLibraries};
+  shared:{...shared,...DATE_GENERAL_BANKS,...DATE_CONTEXT_BANKS,...HOME_DIALOGUE},...personaLibraries};
 const keyFor = (speaker,kind,personality) => {
   if (Object.hasOwn(libraries[speaker] ?? {},kind)) return speaker;
   const style="style:"+personality;

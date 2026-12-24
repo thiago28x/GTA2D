@@ -1,0 +1,199 @@
+import { interiorRoom, isHomeInterior } from "./interiors.js";
+import { homePropSpec } from "./home-prop-catalog.js";
+import { insideWalkable, dateRoute } from "./date-venues.js";
+
+export const HOME_VISIT_TRUST = 12;
+export const HOME_VISIT_ARRIVAL_MS = 3_200;
+export const HOME_VISIT_DURATION_MS = 7 * 60_000;
+export const HOME_GUEST_RADIUS = .23;
+
+// Furniture affordances, not items or recipes. NPC routines never spend, grant,
+// consume, or move a player's inventory. Local +Z is the furniture front.
+const action = (id, need, seconds, options = {}) => Object.freeze({id,need,ms:seconds*1000,...options});
+export const HOME_ACTIONS = Object.freeze({
+  fridge: action("fridge","snack",5,{hand:"juice",cue:"home_fridge"}),
+  cook: action("cook","snack",9,{offset:.30,cue:"home_cook"}),
+  dishes: action("dishes","tidy",6,{offset:-.11}),
+  relax: action("relax","rest",12,{seated:true}),
+  read: action("read","curiosity",10,{seated:true,hand:"book",cue:"home_read"}),
+  browse: action("browse","curiosity",6),
+  watch: action("watch","rest",15,{seated:true,cue:"home_watch"}),
+  snack: action("snack","snack",8,{hand:"snack",seated:true}),
+  wipe: action("wipe","tidy",6),
+  freshen: action("freshen","tidy",6,{cue:"home_mirror"}),
+  laundry: action("laundry","tidy",7,{cue:"home_laundry"}),
+  admire: action("admire","curiosity",5,{cue:"home_art"}),
+  water: action("water","tidy",6,{hand:"water"}),
+  tinkering: action("tinkering","curiosity",8,{cue:"home_bench"}),
+});
+const kitchen = ["cook","dishes"];
+const seats = ["relax","read","watch","snack"];
+const propActions = Object.freeze({
+  fridge:["fridge"], kitchenRun:kitchen, trailerGalley:kitchen,
+  sofa:seats, loungeChair:seats, trailerBench:seats, entryBench:["relax","read"],
+  bookshelf:["browse"], storageShelf:["browse"], coffeeTable:["wipe"],
+  diningSet:["wipe"], patioSet:["wipe"], vanity:["freshen"],
+  washerDryer:["laundry"], artwork:["admire"], boatingBoard:["admire"],
+  plant:["water"], snakePlant:["water"], parlorPalm:["water"],
+  workbench:["tinkering"], tackleRack:["browse"],
+});
+const tvTypes = new Set(["mediaConsole","trailerTV"]);
+const cache = new Map();
+const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+const toWorld = (p,x,z) => {
+  const h=p.heading??0,c=Math.cos(h),s=Math.sin(h);
+  return {x:p.x+c*x+s*z,z:p.z-s*x+c*z};
+};
+const headingTo = (a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
+
+export function homeTrustsVisitor(relationship) {
+  return relationship?.flags?.companionRide === true && Number.isFinite(relationship.trust) &&
+    relationship.trust >= HOME_VISIT_TRUST;
+}
+function floorContains(floor,p) {
+  if(!floor.polygon) {
+    const h=floor.heading??0,c=Math.cos(h),s=Math.sin(h),x=p.x-floor.x,z=p.z-floor.z;
+    return Math.abs(x*c-z*s)<=floor.w*.5 && Math.abs(x*s+z*c)<=floor.d*.5;
+  }
+  let inside=false;
+  for(let i=0,j=floor.polygon.length-1;i<floor.polygon.length;j=i++){
+    const [x,z]=floor.polygon[i],[u,v]=floor.polygon[j];
+    if((z>p.z)!==(v>p.z) && p.x<(u-x)*(p.z-z)/(v-z)+x)inside=!inside;
+  }
+  return inside;
+}
+export function homeCanStand(visit,p,radius=HOME_GUEST_RADIUS) {
+  if(!p || !Number.isFinite(p.x) || !Number.isFinite(p.z) || !isHomeInterior(visit?.type))return false;
+  const {floors}=interiorRoom(visit.type);
+  // Walkable rooms may be a concave union (angled garages, lanai). Never
+  // route a guest over the cutaway void merely because the AABB includes it.
+  const garageMats=interiorRoom(visit.type).garageMats??[];
+  return floors?.some(f=>floorContains(f,p)) && !garageMats.some(mat=>{
+    const h=mat.heading??0,c=Math.cos(h),s=Math.sin(h),x=p.x-mat.x,z=p.z-mat.z;
+    return Math.abs(x*c-z*s)<mat.w*.55+radius && Math.abs(x*s+z*c)<mat.d*.72+radius;
+  }) && insideWalkable(visit,p,radius);
+}
+
+function adjacent(type,p,x,seat) {
+  const room=interiorRoom(type), visit={type,obstacles:room.colliders,cast:[]};
+  const points=[];
+  const add=(a,b)=>{
+    const pos=toWorld(p,a,b);
+    if(homeCanStand(visit,pos,.32) && !points.some(pt=>distance(pt,pos)<.12))points.push(pos);
+  };
+  for(const forward of [.36,.47]){
+    for(const side of [0,-.20,.20,-.40,.40,-.54,.54]){
+      // A cook can step diagonally around a counter corner, but still stands
+      // within arm's reach of her worktop, not on another furniture anchor.
+      if(Math.abs(x+side)>p.w/2+.20)continue;
+      add(x+side,p.d/2+forward);
+      if(points.length>=4)break;
+    }
+    if(points.length>=4)break;
+  }
+  if((seat || p.type==="fridge") && points.length<2){
+    for(const side of [-1,1]){
+      for(const z of [p.d*.34,p.d*.58,p.d*.79]){
+        add(side*(p.w/2+.37),z);
+        if(points.length>=4)break;
+      }
+    }
+  }
+  return Object.freeze(points);
+}
+function seatFor(p) {
+  if(p.type==="trailerBench")return {x:0,z:p.d*.06,y:p.h*.52};
+  if(p.type==="entryBench")return {x:0,z:p.d*.04,y:p.h*.56};
+  // The upholstered cushion top is h * (.47 + .145/2).
+  const x=p.type==="sofa" && p.w>1.3 ? -(p.w-2*Math.min(.24,p.w*.18))*.23 : 0;
+  return {x,z:p.d*.08,y:p.h*.5425};
+}
+function nearTv(type,seat,p,all) {
+  return all.filter(o=>tvTypes.has(o.type) && distance(seat,o)<=5.5)
+    .filter(o=>{
+      // Face the screen only if a seating pocket actually looks in that
+      // direction; no 180-degree twist through a sofa's backrest.
+      const h=p.heading??0,angle=headingTo(seat,o)-h;
+      if(Math.cos(angle)<.48)return false;
+      const arm=toWorld(o,0,o.d/2+.22);
+      const room=interiorRoom(type);
+      // Don't watch a television through a partition or in another room.
+      for(let i=1;i<10;i++){
+        const f=i/10;
+        const pt={x:seat.x+(arm.x-seat.x)*f,z:seat.z+(arm.z-seat.z)*f};
+        if(room.walls?.some(w=>wallDistance(w,pt)<.08))return false;
+      }
+      return room.floors?.some(f=>floorContains(f,arm));
+    })
+    .sort((a,b)=>distance(a,seat)-distance(b,seat))[0]??null;
+}
+function wallDistance(w,p){
+  if(w.entryDoor || w.door || w.kind==="rail")return Infinity;
+  const dx=w.x2-w.x1,dz=w.z2-w.z1;
+  const t=Math.max(0,Math.min(1,((p.x-w.x1)*dx+(p.z-w.z1)*dz)/(dx*dx+dz*dz||1)));
+  return Math.hypot(p.x-w.x1-dx*t,p.z-w.z1-dz*t);
+}
+
+export const homeFixtureId = index => "furniture:"+index;
+
+export function homeFurnitureSites(type) {
+  if(!isHomeInterior(type))return [];
+  if(cache.has(type))return cache.get(type);
+  const specs=(interiorRoom(type).props??[]).map((p,i)=>({ ...homePropSpec(p),id:homeFixtureId(i) }));
+  const sites=[];
+  for(const p of specs){
+    if(!Object.hasOwn(propActions,p.type))continue;
+    for(const id of propActions[p.type]){
+      const action=HOME_ACTIONS[id];
+      const mount=action.seated?seatFor(p):null;
+      const x=mount?.x??p.w*(action.offset??0);
+      const approach=adjacent(type,p,x,mount);
+      if(!approach.length)continue;
+      const focal=toWorld(p,x,p.d*.12);
+      const seat=mount && {...toWorld(p,x,mount.z),seat:mount.y+(p.y??0),heading:p.heading??0};
+      const tv=id==="watch" ? nearTv(type,seat,p,specs) : null;
+      if(id==="watch" && !tv)continue;
+      sites.push(Object.freeze({id:p.id+":"+id,fixtureId:p.id,triggers:tv?.id??p.id,fixtureType:p.type,
+        action,approach, target:focal, seat:seat&&{...seat,heading:tv?headingTo(seat,tv):seat.heading}}));
+    }
+  }
+  const result=Object.freeze(sites);
+  cache.set(type,result);
+  return result;
+}
+
+export function homeRoute(visit,from,to) {
+  return dateRoute(visit,from,to,HOME_GUEST_RADIUS,p=>homeCanStand(visit,p,HOME_GUEST_RADIUS+.015));
+}
+export function fridgeAt(type,pos) {
+  if(!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z))return null;
+  const room=interiorRoom(type);
+  return homeFurnitureSites(type).find(site=>site.action.id==="fridge" &&
+    site.approach.some(p=>distance(p,pos)<=.63 &&
+      !room.walls?.some(w=>[.25,.5,.75].some(f=>wallDistance(w,{x:pos.x+f*(p.x-pos.x),z:pos.z+f*(p.z-pos.z)})<.12))))??null;
+}
+
+const interests = Object.freeze({
+  quiet:{read:3,relax:1.8,admire:2},
+  carnival:{watch:2,fridge:2.2,cook:1.5},
+  crateDigger:{watch:3,read:1.8,browse:1.45},
+  foodie:{cook:3.1,fridge:2.6,snack:2.2},
+  daydreamer:{admire:3,read:2,water:1.7},
+  competitor:{tinkering:2.7,dishes:1.7,laundry:1.5},
+});
+export function createHomeRoutineState(now,random=Math.random) {
+  return {needs:Object.fromEntries(["snack","rest","curiosity","tidy"].map(k=>[k,.28+random()*.45])),
+    recent:[],nextAt:now+3200,spokenAt:-Infinity};
+}
+export function homeSiteWeight(state,site,persona,position) {
+  if(state.recent[0]===site.action.id && state.recent.length>0)return 0;
+  const need=state.needs[site.action.need]??0.4;
+  const score=(.14+need)**2*(interests[persona]?.[site.action.id]??1);
+  return score * (state.recent.includes(site.action.id)?.26:1) / (1 + distance(position,site.approach[0])*.085);
+}
+export function homeRoutineDone(state,action,now) {
+  for(const key of Object.keys(state.needs))state.needs[key]=Math.min(1,state.needs[key]+.12);
+  state.needs[action.need]=Math.max(.07,state.needs[action.need]-.59);
+  state.recent=[action.id,...state.recent.filter(id=>id!==action.id)].slice(0,4);
+  state.nextAt=now+8500;
+}

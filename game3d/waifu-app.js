@@ -1,9 +1,10 @@
 import { waifuText } from "./waifu-copy.js";
+import {homeGuestText} from "./home-guest-copy.js";
 import { portraitElement } from "./npc-ui.js";
 import { gamePage } from "./mobile-orientation.js";
 import { createWaifuAccountScope, createWaifuStatusReads, WaifuHistoryReads, mergeWaifuHistory, waifuHistoryScroll, waifuPendingText, waifuMessageBaseline, waifuSendAttempt, retainWaifuAttempt } from "./waifu-app-state.js";
 
-export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,button}) {
+export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,button,onInviteHome}) {
   let status=null, body=null, pane="inbox", current=null, locale="en", problem=null, loading=false;
   let hasLoaded=false, registration=null, pushLocal=false, initialized=false;
   const histories=new Map(), drafts=new Map(), pending=new Map(), attempts=new Map(), deleting=new Set();
@@ -327,6 +328,12 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
     const top=el("div","waifu-nav");
     if (pane!=="inbox") top.append(control("back",()=>enter()));
     if (pane!=="settings") top.append(control("settings",()=>{pane="settings";current=null;problem=null;preparePush();render();}));
+    if(pane==="thread" && current && onInviteHome && earnedContacts.some(c=>c.id===current)){
+      const inviteId=current;
+      const invite=button("",homeGuestText("invite",locale));
+      invite.onclick=()=>{if(currentScope(owner) && current===inviteId)onInviteHome(inviteId);};
+      top.append(invite);
+    }
     root.append(top);
     if (problem) {
       const note=bar(W(problem)); note.setAttribute("role","status");
