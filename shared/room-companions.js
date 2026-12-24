@@ -9,7 +9,7 @@ import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,social
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
 import {highFiveRange,HIGH_FIVE_MAX} from "./paired-social.js";
 import {COMPANION_LOCATE_EVENT,locateCompanion} from "./companion-locator.js";
-import {homeTrustsVisitor} from "./home-routines.js";
+import {homeCanStand,homeTrustsVisitor} from "./home-routines.js";
 import {homeGuestChoices} from "./home-requests.js";
 import {createHomeGuest,clearHomeGuest,homeGuestAccess,homeGuestLeave,homeGuestPause,homeGuestRequest,stepHomeGuest} from "./home-guest.js";
 
@@ -142,7 +142,7 @@ export function createRoomCompanions(room) {
     }
     if (riding && !s.venue) actions.push({id:"drop"});
     if (s.venue) actions.push({id:"party_end_date"});
-    actions.push({id:"party_leave"});
+    actions.push(s.invited?{id:"party_leave",homeGuest:true}:{id:"party_leave"});
     const atTable=Boolean(s.actor?.seat && s.table);
     const status=riding ? "riding" : s.home ? s.stage :
       atTable ? "at_table" :
@@ -321,7 +321,7 @@ export function createRoomCompanions(room) {
     clearSeats(s);
     s.stage=stage;
     s.autoWait=false;
-    s.npc.companionHidden=false;
+    s.npc.companionHidden=!p;
     if (p) Object.assign(s.npc,p);
     s.npc.pose="idle";
     s.idleSince=Date.now();
@@ -460,6 +460,14 @@ export function createRoomCompanions(room) {
     if(s.stage==="meetup") s.stage="following";
     const p=insideSpot(visit);
     if(p) setActor(visit,s,p,"party_follow");
+    if(s.invited && !s.venue && canHost(player,visit) && canInvite(player,s.profile) &&
+       !missionOwnsAttention(player)) {
+      if(p && !homeCanStand(visit,p)){
+        visit.cast=visit.cast.filter(a=>a!==s.actor);
+        s.actor=null;
+      }
+      startHomeVisit(s,visit,Date.now());
+    }
   }
   function entered(player) {
     const s=sessions.get(player.id);
@@ -508,7 +516,17 @@ export function createRoomCompanions(room) {
   function exit(player) {
     const s=sessions.get(player.id);
     const visit=player.interior;
-    if(s?.home){release(player,s,{reason:"left",cue:null});return;}
+    if(s?.home){
+      if(s.home.leaving)return release(player,s,{reason:"left",cue:null});
+      // A doorway ends the fixture reservation, not the invitation. This also
+      // handles walking out while the phone guest is still on her way.
+      clearHomeGuest(s.home,visit,{detached:true});
+      visit.cast=visit.cast.filter(a=>a!==s.actor);
+      s.home=null;
+      s.actor=null;s.visitId=null;s.dirtyActor=false;
+      const anchor=visit.returnAnchor;
+      return settleOutside(player,s,streetPoint(anchor,anchor.heading),"following",null,null,false);
+    }
     if(!s || s.visitId!==visit?.visitId || !s.actor)return;
     s.exitDate=completedDate(player,s);
     const wasDate=!["following","waiting"].includes(s.stage);
@@ -532,7 +550,7 @@ export function createRoomCompanions(room) {
     const s=sessions.get(player.id);
     if(!s || s.car!==car)return;
     const p=safeExit(car) ?? streetPoint(player,player.heading);
-    if(!p) return release(player,s,{reason:"interrupted"});
+    if(!p && !s.invited) return release(player,s,{reason:"interrupted"});
     return settleOutside(player,s,p,"following",null,recordRide(player,s));
   }
 
@@ -581,6 +599,21 @@ export function createRoomCompanions(room) {
       ...(alreadyInside?{alreadyInside:true}:{})}));}catch{}
     return !problem;
   }
+  function canHost(player,visit) {
+    return (!player.isImpersonation || room.store?.housingPlaytest===true) &&
+      isHomeInterior(visit?.type) && homeGuestAccess(visit,visit.doorId,visit.property?.id);
+  }
+  function canInvite(player,profile) {
+    return profile && player.npcs?.ready && player.npcs.durableContacts?.has(profile.id) &&
+      homeTrustsVisitor(getRelationship(player,profile));
+  }
+  function startHomeVisit(s,visit,now) {
+    s.invited=true;
+    s.visitId=visit.visitId;
+    s.npc.companionHidden=true;
+    s.stage=s.actor?"home_guest":"home_arrival";
+    s.home=createHomeGuest(visit,s.profile,now,Math.random,{present:Boolean(s.actor),getWorldTime:at=>room.getWorldTime?.(at)});
+  }
   function inviteHome(player,msg,s,now) {
     if(typeof msg.npcId!=="string" || msg.npcId.length>240 ||
         typeof msg.requestId!=="string" || !msg.requestId.length || msg.requestId.length>64)return false;
@@ -590,26 +623,25 @@ export function createRoomCompanions(room) {
     const visit=player.interior;
     // Play As participates in normal housing playtests; never allow it in a
     // release, and still require the exact current server-verified deed.
-    if((player.isImpersonation && room.store?.housingPlaytest!==true) || !visit || msg.visitId!==visit.visitId || !isHomeInterior(visit.type) ||
-      !homeGuestAccess(visit,visit.doorId,visit.property?.id))return finish("home_not_owner");
+    if(!visit || msg.visitId!==visit.visitId || !canHost(player,visit))return finish("home_not_owner");
     if(visit.busy || missionOwnsAttention(player) || player.mode!==PLAYER_MODE.ON_FOOT || player.vehicleId!=null)
       return finish("home_busy");
     const profile = companionProfile(msg.npcId);
-    if(!profile || !player.npcs?.ready || !player.npcs.durableContacts?.has(profile.id) ||
-      !homeTrustsVisitor(getRelationship(player,profile)))return finish("home_trust");
+    if(!canInvite(player,profile))return finish("home_trust");
     if(s?.home || s && (s.profile.id!==profile.id || !s.actor || s.visitId!==visit.visitId ||
       s.stage!=="following" || s.venue || s.npc.dead || s.npc.companionClaim!==s.id))return finish("home_party");
     if(now<(player.homeInviteAgainAt??0))return finish("home_cooldown");
-    // A phone guest is a private indoor actor, never a fabricated street NPC.
+    // The private companion belongs to this session, outside the public population.
     // A companion who already followed the player home reuses her alive session.
     if(!s){
       const id=crypto.randomUUID();
-      const privateNpc={id:"home/"+id,companionClaim:id,companionHidden:true,routineState:{}};
-      s={id,npc:privateNpc,privateGuest:true,profile,stage:"home_arrival",
-        visitId:visit.visitId,idleSince:now,distance:0,lastActive:visit.position};
+      const privateNpc={id:"home/"+id,companionClaim:id,companionHidden:true,companionId:profile.id,
+        presetId:profile.presetId,displayName:profile.name,pose:"idle",animPhase:0,
+        x:player.x,z:player.z,heading:player.heading??0};
+      s={id,npc:privateNpc,privateGuest:true,profile,rideRecorded:true,idleSince:now,distance:0,lastActive:visit.position};
       sessions.set(player.id,s);
-    }else s.stage="home_guest";
-    s.home=createHomeGuest(visit,profile,now,Math.random,{present:Boolean(s.actor),getWorldTime:at=>room.getWorldTime?.(at)});
+    }
+    startHomeVisit(s,visit,now);
     player.homeInviteAgainAt=now+30_000;
     finish(null,Boolean(s.actor));
     return present(player,s);
@@ -801,7 +833,7 @@ export function createRoomCompanions(room) {
           if(moved)present(p,s);
         }
       }
-      if(s.npc.dead || p.pendingRespawn || p.storyFreeze || p.mode===PLAYER_MODE.SWIMMING){
+      if(s.npc.dead || p.pendingRespawn || p.storyFreeze || (!s.invited && p.mode===PLAYER_MODE.SWIMMING)){
         release(p,s,{reason:"interrupted",quiet:false});continue;
       }
       if(s.home){
@@ -827,7 +859,7 @@ export function createRoomCompanions(room) {
         }else if(result?.kind==="pose")sendActorMotion(p,s,result.moving,now);
         continue;
       }
-      if(now-s.idleSince>=PARTY_IDLE_MS){
+      if(!s.invited && now-s.idleSince>=PARTY_IDLE_MS){
         // Her decision, with a voiced goodbye; ordinary parking/doors never dismiss her.
         release(p,s,{reason:"left",cue:"goodbye"});continue;
       }
@@ -897,6 +929,14 @@ export function createRoomCompanions(room) {
           continue;
         }
         const car=vehicle(p);
+        // Recover after a garage exit, swim, or unsupported vehicle. Wait for
+        // dry ground or a stopped, compatible cabin before rejoining.
+        if(s.invited && (s.npc.companionHidden || car && distance(s.npc,car)>COMPANION_PICKUP.radius)){
+          const point=car && !car.companionSeat && Math.abs(car.speed)<=MAX_DROP_SPEED
+            ? safeExit(car) : p.mode===PLAYER_MODE.ON_FOOT ? streetPoint(p,p.heading) : null;
+          if(point){Object.assign(s.npc,point);s.npc.companionHidden=false;}
+          else if(s.npc.companionHidden)continue;
+        }
         if(car && !car.companionSeat && distance(car,s.npc)<=COMPANION_PICKUP.radius &&
           Math.abs(car.speed)<=COMPANION_PICKUP.maxPickupSpeed){
           beginBoard(p,s,car,now);continue;
@@ -917,7 +957,9 @@ export function createRoomCompanions(room) {
       }
       const car=vehicle(p);
       if(car!==s.car || room.vehicles.get(s.car.netId)!==s.car){
-        release(p,s,{reason:"interrupted"});continue;
+        if(s.invited)settleOutside(p,s,p.mode===PLAYER_MODE.ON_FOOT?streetPoint(p,p.heading):null);
+        else release(p,s,{reason:"interrupted"});
+        continue;
       }
       const n=s.npc;
       if(s.stage==="boarding") {
@@ -991,6 +1033,10 @@ export function createRoomCompanions(room) {
   }
 
   return {handle,find,step,enter,entered,exit,exited,driverExit,
+    privateFollower(player) {
+      const s=sessions.get(player.id);
+      return s?.privateGuest && !player.interior && !s.npc.companionHidden ? s.npc : null;
+    },
     suppressStreetTalk(player) {return sessions.has(player.id) || Date.now()<(player.companionQuietUntil??0);},
     detach(player) {
       const s=sessions.get(player.id);

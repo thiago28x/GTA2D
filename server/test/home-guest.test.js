@@ -1,7 +1,10 @@
 import {expect,test} from "bun:test";
 import {readFileSync} from "node:fs";
 import {connectSolo} from "../../game3d/solo.js";
-import {C2S} from "../../shared/protocol.js";
+import {C2S,VEHICLE_STATE} from "../../shared/protocol.js";
+import {extractGaragesFromMap} from "../../shared/vehicle-ownership.js";
+import {unpackPedestrian} from "../../shared/police-wire.js";
+import {createSnapshotFrame} from "../../shared/room-snapshot-frame.js";
 import {createVisit} from "../../shared/interior-service.js";
 import {interiorRoom} from "../../shared/interiors.js";
 import {listProperties} from "../../shared/property-catalog.js";
@@ -127,7 +130,7 @@ test("a directed home action asks for room if blocked before or during the appro
   expect(after.actor.homeRoutine).toBeNull();
 });
 
-test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved trust and deed allow private visit and remove it on exit",async()=>{
+test("actual Solo ingress: visitor cannot invite from tour or stale visit; trusted invitation follows outside, rides, returns and ends on request",async()=>{
   const descriptor=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
   const saved=new Map();
   Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{
@@ -204,9 +207,52 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved
     expect(leave().ok).toBe(true);
     expect(old.cast.some(a=>a.companion)).toBe(false);
     expect(old.homeGuestFixture??null).toBeNull();
-    expect(last(net,"companion").party).toEqual([]);
+    const party=()=>last(net,"companion");
+    const confirmMember=stage=>{
+      expect(party()).toMatchObject({id:sessionId,stage});
+      expect(party().party).toHaveLength(1);
+      expect(party().party[0].actions).toContainEqual({id:"party_leave",homeGuest:true});
+    };
+    const outside=()=>{
+      player.nextPoliceTick=0;
+      return room.buildSnapshotFor(player.id,createSnapshotFrame(8)).snapshot.police.people
+        .map(unpackPedestrian).filter(n=>n.companionId===kandy);
+    };
+    confirmMember("following");
+    expect(outside()).toHaveLength(1);
+    const guest=outside()[0];
+    expect(guest.wireId).toBe(party().npcId);
+    const clock=Date.now()+800_000;
+    room.companions.step(.05,clock);
+    confirmMember("following");
+    const garage=extractGaragesFromMap(room.map).find(g=>Number.isFinite(g.spawnX));
+    const car=room.vehicles.spawnVehicle({modelId:"redWedgeSuper",x:garage.spawnX,z:garage.spawnZ,
+      heading:garage.spawnHeading,state:VEHICLE_STATE.PARKED});
+    Object.assign(player,{x:car.x,z:car.z,elevY:0});
+    for(let i=0;i<20;i++)room.companions.step(.05,clock+i*50);
+    expect(Math.hypot(outside()[0].x-player.x,outside()[0].z-player.z)).toBeLessThan(5);
+    for(let i=0;i<2;i++){
+      expect(room.handleVehicleEnter(player.id,car.netId).ok).toBe(true);
+      room.companions.step(.05,clock+1100+i*6000);
+      confirmMember("boarding");
+      room.companions.step(.05,clock+5400+i*6000);
+      confirmMember("riding");
+      expect(outside()[0].vehicleId).toBe(car.netId);
+      expect(room.handleVehicleExit(player.id).ok).toBe(true);
+      confirmMember("following");
+      expect(car.companionSeat).toBeNull();
+    }
     expect(entering().ok).toBe(true);
     expect(player.interior.visitId).not.toBe(old.visitId);
+    confirmMember("home_guest");
+    expect(player.interior.cast.filter(actor=>actor.companion)).toHaveLength(1);
+    for(let i=0;i<4500;i++)room.companions.step(.1,clock+15_000+i*100);
+    confirmMember("home_guest");
+    expect(player.interior.cast.find(actor=>actor.companion).id).toBe(guest.wireId);
+    net.ws.send(JSON.stringify({type:C2S.NPC_ACTION,action:"companion",sub:"party_leave",sessionId}));
+    expect(party().stage).toBe("home_leaving");
+    room.companions.step(.05,clock+500_000);
+    expect(party().party).toEqual([]);
     expect(player.interior.cast.some(actor=>actor.companion)).toBe(false);
     invite();expect(last(net,"home_invitation").problem).toBe("home_cooldown");
     player.homeInviteAgainAt=0;
@@ -424,6 +470,7 @@ test("Biscayne guest reuses her actual walk endpoint when a mid-stride exit sear
   const clear=p=>Math.hypot(p.x-visit.position.x,p.z-visit.position.z)>=.64;
   expect(homeCanStand(visit,actor)).toBe(true);
   expect(homeRoute(visit,actor,{x:-1.42,z:-.79},clear)).toBeNull();
+  homeGuestLeave(guest,420_000);
   const started=stepHomeGuest(guest,visit,actor,420_000);
   expect(started).toMatchObject({kind:"actor",cue:"home_goodbye"});
   expect([previous,later]).toContainEqual(guest.walk.track[0].to);

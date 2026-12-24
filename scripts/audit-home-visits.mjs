@@ -1,4 +1,4 @@
-// Deterministic seven-minute visits through the shared server behavior.
+// Simulate visits beyond the former seven-minute timeout, then ask the guest to leave.
 // No account, item ledger or browser. Defaults to 1,296 complete visits.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -6,7 +6,7 @@ import {interiorRoom} from "../shared/interiors.js";
 import {createVisit} from "../shared/interior-service.js";
 import {homeCanStand,homeRoute} from "../shared/home-routines.js";
 import {homeImprovClear,homeLoungeSpots} from "../shared/home-moments.js";
-import {createHomeGuest,stepHomeGuest} from "../shared/home-guest.js";
+import {createHomeGuest,stepHomeGuest,homeGuestLeave} from "../shared/home-guest.js";
 import {listProperties} from "../shared/property-catalog.js";
 
 const map=JSON.parse(readFileSync(new URL("../data/island-maps/vice-key-1.json",import.meta.url)));
@@ -44,9 +44,10 @@ function run(type,personality,timeOfDay,seed,stayByDoor){
   for(let now=0;now<440_000;now+=100){
     if(now===12_000 && lounge && actor && near(actor,lounge)>.9)Object.assign(visit.position,lounge);
     if(now===399_000 && lounge && actor && near(actor,room.spawn)>.9)Object.assign(visit.position,room.spawn);
+    if(now===425_000)homeGuestLeave(guest,now);
     const event=stepHomeGuest(guest,visit,actor,now);
     if(event?.kind==="arrive")actor={...event.point,companion:true,seat:0};
-    if(event?.kind==="done"){ends=event;break;}
+    if(event?.kind==="done"){assert.ok(now>=425_000,"Guest left without a request");ends=event;break;}
     if(!actor)continue;
     if(!actor.seat&&!homeCanStand(visit,actor))offFloor++;
     if(event?.moving && near(actor,visit.position)<.50)walkClose++;

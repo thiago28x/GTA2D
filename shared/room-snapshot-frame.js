@@ -20,8 +20,16 @@ export function createSnapshotFrame(observerCount = 4) {
 // cadence are not. Use the original list index, never a wire/NPC id, so
 // ordering and even a transient duplicate entity id remain identical.
 export function visiblePedestrianRows(police,player,nearby,radius,frame) {
-  if(!frame)return police.people.npcs.concat(police.fallenResponders,police.overboardPilots,police.people.wildlife??[])
-    .filter(n=>!n.dispatched&&!n.companionHidden&&nearby(n)).map(packPedestrian);
+  // Per-viewer only. Never add invited contacts to the public simulation
+  // or frame cache, or show the same contact twice near her street spawn.
+  const guest=police.room?.companions?.privateFollower?.(player);
+  const visible=n=>(!guest || n.companionId!==guest.companionId) && nearby(n);
+  const withGuest=rows=>{
+    if(guest && nearby(guest))rows.push(packPedestrian(guest));
+    return rows;
+  };
+  if(!frame)return withGuest(police.people.npcs.concat(police.fallenResponders,police.overboardPilots,police.people.wildlife??[])
+    .filter(n=>!n.dispatched&&!n.companionHidden&&visible(n)).map(packPedestrian));
   if(!frame.people){
     const entities=police.people.npcs.concat(police.fallenResponders,police.overboardPilots,police.people.wildlife??[])
       .filter(n=>!n.dispatched&&!n.companionHidden);
@@ -38,7 +46,7 @@ export function visiblePedestrianRows(police,player,nearby,radius,frame) {
   // rounding at the boundary; the original strict predicate decides.
   const append=i=>{
     const person=entities[i];
-    if(!nearby(person))return;
+    if(!visible(person))return;
     if(!rows[i])rows[i]=packPedestrian(person);
     result.push(rows[i]);
   };
@@ -47,7 +55,7 @@ export function visiblePedestrianRows(police,player,nearby,radius,frame) {
     ids.sort((a,b)=>a-b);
     for(const id of ids)append(id);
   }else for(let i=0;i<entities.length;i++)append(i);
-  return result;
+  return withGuest(result);
 }
 
 // The same public entity rows are commonly visible in many players' frames.

@@ -66,7 +66,7 @@ export function partyInteractionTree(actions,label,choiceLabel) {
     }
     const action=available.get(def.action);
     if(!action)return [];
-    const text=label(def.id);
+    const text=label(def.action==="party_leave" && action.homeGuest?"send_her_home":def.id);
     if(def.choices){
       const children=(action.choices??[]).map(value=>({id:value,
         label:def.choicePrefix?label(def.choicePrefix+value):choiceLabel(value),action:action.id,value}));

@@ -4,7 +4,7 @@ import { interiorRoom } from "./interiors.js";
 import { makeDateWalk, sampleDateWalk } from "./date-venues.js";
 import {homeDecorationCue,homeImprovClear,homeSeatNotice,maybeHomeImprov} from "./home-moments.js";
 import {
-  HOME_GUEST_RADIUS,HOME_VISIT_ARRIVAL_MS, HOME_VISIT_DURATION_MS, createHomeRoutineState,
+  HOME_GUEST_RADIUS,HOME_VISIT_ARRIVAL_MS, createHomeRoutineState,
   homeApproachNear,homeCanStand, homeFurnitureSites, homeRoute, homeSiteWeight, homeRoutineDone,homeFollowup,homeMoment,
 } from "./home-routines.js";
 
@@ -22,7 +22,7 @@ export function homeGuestAccess(visit,doorId,propertyId) {
 export function createHomeGuest(visit,profile,now,random=Math.random,{present=false,getWorldTime=null}={}) {
   return {visitId:visit.visitId,doorId:visit.doorId,propertyId:visit.property.id,
     persona:profile.personality,arriveAt:now+(present?0:HOME_VISIT_ARRIVAL_MS),
-    leaveAt:now+HOME_VISIT_DURATION_MS,phase:present?"idle":"arriving",
+    phase:present?"idle":"arriving",
     options:homeFurnitureSites(visit.type), state:createHomeRoutineState(now,random),
     getWorldTime,random,site:null,point:null,walk:null,blockedSince:null,queued:null,followup:null,
     linked:false,nextExitProbe:0,lastRequestAt:-Infinity,lastTick:now,
@@ -389,7 +389,6 @@ export function stepHomeGuest(guest,visit,actor,now) {
   // Advance on a small, wall-clock independent stride after a delayed tick,
   // rather than jumping through an occupied doorway after a background pause.
   if(guest.walk && elapsed>160)guest.walkAt+=elapsed-160;
-  if(now>=guest.leaveAt)homeGuestLeave(guest,now);
   if(guest.phase==="door_pause" && now>=guest.until)return {kind:"done",doorway:true};
   if(guest.leaving && (!actor || now>=guest.leaveDeadline))return actor?{kind:"done",timedOut:true}:{kind:"done"};
   if(guest.phase==="arriving"){

@@ -50,6 +50,7 @@ export const COMPANION_UI_COPY={
   party_flirt:["Give a compliment","Fazer um elogio","Hacer un cumplido","Fai un complimento"],
   party_wait:["Ask to wait","Pedir pra esperar","Pedir que espere","Chiedi di aspettare"],
   party_follow:["Ask to follow","Pedir pra seguir","Pedir que te siga","Chiedi di seguirti"],
+  send_her_home:["Send her home","Mandar ela pra casa","Enviar a casa","Mandala a casa"],
   party_leave:["Leave party","Encerrar companhia","Dejar el grupo","Lascia il gruppo"],
   party_end_date:["End outing, stay together","Encerrar o passeio e continuar juntos","Terminar la salida y seguir juntos","Termina l’uscita e restate insieme"],
   party_diner:["Go to the diner","Ir à lanchonete","Ir al restaurante","Vai alla tavola calda"],

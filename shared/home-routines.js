@@ -5,7 +5,6 @@ import { homeRouteColliderQuery } from "./home-route-probe.js";
 
 export const HOME_VISIT_TRUST = 12;
 export const HOME_VISIT_ARRIVAL_MS = 3_200;
-export const HOME_VISIT_DURATION_MS = 7 * 60_000;
 export const HOME_GUEST_RADIUS = .23;
 
 // Furniture affordances, not items or recipes. NPC routines never spend, grant,
