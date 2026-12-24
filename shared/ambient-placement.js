@@ -12,8 +12,11 @@ export function createAmbientPlacementLookup(readPlacement){
       for(const o of map.objects){
         const station=readPlacement(o,map);
         if(!station)continue;
-        bins.upsert(byIndex.length,station.seat.x,station.seat.z);
-        byIndex.push(station);
+        const slots=station.mate?[station,station.mate]:[station];
+        for(const slot of slots){
+          bins.upsert(byIndex.length,slot.seat.x,slot.seat.z);
+          byIndex.push(slot);
+        }
       }
       data={bins,byIndex};byMap.set(map,data);
     }

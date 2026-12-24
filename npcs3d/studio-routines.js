@@ -34,6 +34,8 @@ const translate=makeUiTranslator([
   ["Doze on a bench","Cochilar no banco","Dormitar en un banco","Appisolarsi sulla panchina"],
   ["Bench coffee break","Tomar café no banco","Tomar café en el banco","Bere un caffè sulla panchina"],
   ["Picnic drink","Beber no piquenique","Beber en el pícnic","Bere al picnic"],
+  ["Bench chat (left seat)","Papo no banco (esquerda)","Charla en el banco (izquierda)","Chiacchiere in panchina (sinistra)"],
+  ["Bench chat (right seat)","Papo no banco (direita)","Charla en el banco (derecha)","Chiacchiere in panchina (destra)"],
   ["Night inspection","Inspeção noturna","Inspección nocturna","Ispezione notturna"],
   ["Hold up a lantern","Erguer a lanterna","Alzar un farol","Alzare la lanterna"],
   ["Flip a coin","Jogar cara ou coroa","Lanzar una moneda","Lanciare una moneta"],
@@ -46,10 +48,10 @@ const labels={
   gossip:"Tell a story","gossip.listen":"Listen to gossip",danceoff:"Dance-off",fish:"Fish from shore",
   birdwatch:"Birdwatch",netmend:"Mend a net",baitcheck:"Check bait",clipboard:"Check the clipboard",
   inspect:"Inspect equipment",breaktime:"Take a break",grumble:"Grumble about work","grumble.listen":"Listen to the complaint",
-  doze:"Nod off","doze.seated":"Doze on a bench","breaktime.seated":"Bench coffee break","snack.seated":"Picnic drink",nightshift:"Night inspection",lantern:"Hold up a lantern",coinflip:"Flip a coin",
+  doze:"Nod off","doze.seated":"Doze on a bench","breaktime.seated":"Bench coffee break","snack.seated":"Picnic drink","benchchat.left":"Bench chat (left seat)","benchchat.right":"Bench chat (right seat)",nightshift:"Night inspection",lantern:"Hold up a lantern",coinflip:"Flip a coin",
   "coinflip.watch":"Watch the coin toss",lookwater:"Look out at the water",
 };
-const clips=new Map(Object.keys(AMBIENT_ACTIVITY_BY_POSE).map(pose=>[
+const clips=new Map(Object.keys(AMBIENT_ACTIVITY_BY_POSE).filter(pose=>pose!=="life:benchchat").map(pose=>[
   pose,{id:pose,previewRoutine:"outdoor",source:labels[pose.slice(5)]??pose,duration:9.25},
 ]));
 clips.set("public:grocery",{id:"public:grocery",previewRoutine:"grocery",source:"Read a grocery label",duration:11});
@@ -94,10 +96,11 @@ export function applyStudioRoutine(entry,clip,elapsed){
       entry.routinePreview.fixture=fixture;
       entry.routinePreview.fixtureY=built.group.position.y+station.height;
     }else if(ambientBenchPose(clip.id)){
-      const picnic=clip.id==="life:snack.seated",scale=picnic?.91:.76;
+      const picnic=clip.id==="life:snack.seated",scale=picnic?.91:.84;
       const bench=picnic?createPicnicTable():buildHarborAsset(HARBOR_ASSETS.bench,1);
       const slat=picnic?PICNIC_BENCH_SEAT:HARBOR_BENCH_SEAT;
-      bench.position.x=(picnic?.20:.41)*scale/entry.npc.group.scale.x;
+      const offset=clip.id==="life:benchchat.right"?-.58:.64;
+      bench.position.x=(picnic?.20:offset)*scale/entry.npc.group.scale.x;
       if(picnic)bench.position.z=-slat.side*scale/entry.npc.group.scale.z;
       bench.scale.setScalar(scale/entry.npc.group.scale.x);
       entry.npc.group.add(bench);

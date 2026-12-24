@@ -62,6 +62,10 @@ const lines={
     ["If you loved the night shift so much, you'd take it.","Se gosta tanto do turno da noite, faz você.","Si tanto te gusta el turno de noche, hazlo tú.","Se il turno di notte ti piace tanto, fallo tu."],
     ["The vending machine ate my dinner. We're not speaking.","A máquina comeu meu jantar. A gente não se fala.","La máquina se tragó mi cena. No nos hablamos.","Il distributore mi ha mangiato la cena. Non ci parliamo."],
   ],
+  benchchat:[
+    ["First one back has to talk to the foreman.","Quem voltar primeiro vai ter que falar com o encarregado.","El primero que vuelva habla con el encargado.","Chi torna per primo parla con il caposquadra."],
+    ["Is the clock on break too?","O relógio também tá no intervalo?","¿El reloj también está de descanso?","Anche l'orologio è in pausa?"],
+  ],
   doze:[
     ["I was checking the inside of my eyelids.","Eu tava conferindo a parte de dentro das pálpebras.","Estaba revisando mis párpados por dentro.","Stavo controllando l'interno delle palpebre."],
     ["The bench and I have an arrangement.","Eu e o banco temos um acordo.","El banco y yo tenemos un trato.","Io e la panchina abbiamo un accordo."],

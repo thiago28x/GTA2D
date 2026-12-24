@@ -145,7 +145,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
 
   const sites=[], perKind={}, candidates=[];
-  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null,towel=null}={}) {
+  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null,towel=null,partnerBench=null}={}) {
     if(!profile[kind]||!canWalk(x,z,{seat:true}))return false;
     const p={x,z,heading};
     if(long&&!towel){
@@ -157,10 +157,11 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
           Math.abs(surfaceHeight(q.x,q.z,map)-surfaceHeight(x,z,map))>.16){long=false;break;}
       }
     }
-    const partner=pair?local(p,1.35,.42):null;
+    const partner=partnerBench?.front??(pair?local(p,1.35,.42):null);
+    const safePartner=partner&&canWalk(partner.x,partner.z,{seat:true})&&clearSegment(p,partner);
     const kindKey=kind+":"+key;
     candidates.push({id:kindKey,kind,...p,long,waterHeading,bench,towel,
-      pair:partner&&canWalk(partner.x,partner.z,{seat:true})&&clearSegment(p,partner)?partner:null,
+      pair:safePartner?partner:null,partnerBench:safePartner?partnerBench:null,
       rank:ambientHash(map.regionId+":"+kindKey)});
     return true;
   }
@@ -190,9 +191,11 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       const bench=ambientBenchPlacement(o,map);
       // The final step backs onto this specific bench only. Never ignore
       // another prop, real collision shell, asphalt, paint, or door.
-      if(bench&&Math.abs(surfaceHeight(bench.front.x,bench.front.z,map)-surfaceHeight(bench.seat.x,bench.seat.z,map))<.08&&
-        clearSegment(bench.front,bench.seat,{seat:true,ignoreDecoration:o.id})){
-        offer("bench",o.id,bench.front.x,bench.front.z,bench.heading,{bench});
+      const usable=slot=>slot&&Math.abs(surfaceHeight(slot.front.x,slot.front.z,map)-surfaceHeight(slot.seat.x,slot.seat.z,map))<.08&&
+        canWalk(slot.front.x,slot.front.z,{seat:true})&&clearSegment(slot.front,slot.seat,{seat:true,ignoreDecoration:o.id});
+      if(usable(bench)){
+        const partnerBench=usable(bench.mate)?bench.mate:null;
+        offer("bench",o.id,bench.front.x,bench.front.z,bench.heading,{bench,partnerBench});
       }
     }
     const towel=towels.get(o.id);

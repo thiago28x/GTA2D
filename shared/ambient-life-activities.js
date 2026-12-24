@@ -22,6 +22,7 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
   breaktime: rule("breaktime", [12, 23], [.23, 1, 0, .06], 8),
   grumble: rule("grumble", [8, 16], late, 9, null, true),
   doze: rule("doze", [12, 23], lateShift, 8),
+  benchchat: rule("benchchat", [12, 19], [.29,.88], 5, null, true),
   nightshift: rule("nightshift", [8, 15], lateShift, 8, "work"),
   lantern: rule("lantern", [9, 17], [.80, 1, 0, .24], 8, "water"),
   coinflip: rule("coinflip", [7, 13], [.20, 1], 5, null, true),
@@ -32,12 +33,14 @@ export const AMBIENT_ACTIVITY_BY_POSE = Object.freeze(Object.assign(
   Object.create(null),
   Object.fromEntries(Object.values(AMBIENT_ACTIVITIES).map(activity => [activity.pose, activity])),
   {"life:shop.exit":AMBIENT_ACTIVITIES.shop,"life:sunbathe.towel":AMBIENT_ACTIVITIES.sunbathe,
-    "life:doze.seated":AMBIENT_ACTIVITIES.doze,"life:breaktime.seated":AMBIENT_ACTIVITIES.breaktime,"life:snack.seated":AMBIENT_ACTIVITIES.snack,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
+    "life:doze.seated":AMBIENT_ACTIVITIES.doze,"life:breaktime.seated":AMBIENT_ACTIVITIES.breaktime,"life:snack.seated":AMBIENT_ACTIVITIES.snack,
+    "life:benchchat.left":AMBIENT_ACTIVITIES.benchchat,"life:benchchat.right":AMBIENT_ACTIVITIES.benchchat,"life:gossip.listen":AMBIENT_ACTIVITIES.gossip,"life:grumble.listen":AMBIENT_ACTIVITIES.grumble,
     "life:coinflip.watch":AMBIENT_ACTIVITIES.coinflip},
 ));
 
 // Pairs share elapsed scene time but never mirror the exact same role.
 export function ambientPairPose(activity, actorIndex, elapsed){
+  if(activity.id==="benchchat")return actorIndex===0?"life:benchchat.left":"life:benchchat.right";
   if(activity.id==="coinflip")return actorIndex===0?activity.pose:"life:coinflip.watch";
   if(activity.id==="gossip"||activity.id==="grumble"){
     const speaker=Math.floor(elapsed/4.9)%2;
@@ -74,7 +77,7 @@ export const AMBIENT_ISLANDS = Object.freeze({
     market: ["shop", "inspect"],
     cafe: ["breaktime", "snack", "grumble"],
     social: ["grumble", "gossip", "breaktime", "coinflip"],
-    bench: ["doze", "breaktime"],
+    bench: ["doze", "breaktime", "benchchat"],
     bank: ["fish", "lookwater", "breaktime"],
     industrial: ["clipboard", "inspect", "breaktime", "nightshift"],
   },

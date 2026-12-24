@@ -268,6 +268,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
         const activity=AMBIENT_ACTIVITIES[id];
         if(!ambientHourAllowed(activity,clock)||(activity.id==="sunbathe"&&!site.long)||
           (activity.id==="fish"&&!Number.isFinite(site.waterHeading))||(activity.id==="doze"&&!site.bench)||
+          (activity.id==="benchchat"&&(!site.partnerBench||!trafficClear(site.partnerBench.seat.x,site.partnerBench.seat.z,.58)))||
           (activity.pair&&(!site.pair||people.length<2||!trafficClear(site.pair.x,site.pair.z))))continue;
         const sorted=people.filter(n=>ambientRoleWeight(activity,n)>0&&
             (!site.towel||site.towel.scale>=.90||(typeof n.presetId==="string"&&n.presetId.startsWith("bikini_"))))
@@ -285,11 +286,13 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       options.splice(options.indexOf(choice),1);
       const {site,activity,people}=choice, roles=[];
       for(const spot of activity.pair?[site,site.pair]:[site]){
-        for(const actor of people){
+        const station=spot===site?(site.bench??site.towel):site.partnerBench;
+        const nearby=activity.id==="benchchat"?[...people].sort((a,b)=>sq(a,spot)-sq(b,spot)):people;
+        for(const actor of nearby){
           if(roles.some(a=>a.actor===actor))continue;
           const origin={x:actor.x,z:actor.z};
           const path=habitat.routeBetween(origin,spot);
-          if(path){roles.push({actor,origin,path,index:0,spot,arrived:false,finished:false,seated:0});break;}
+          if(path){roles.push({actor,origin,path,index:0,spot,station,arrived:false,finished:false,seated:0});break;}
         }
       }
       if(roles.length!==(activity.pair?2:1))continue;
@@ -346,7 +349,8 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       const coastal=Number.isFinite(scene.site.waterHeading);
       const solo=scene.activity.id==="seasnap"&&coastal?scene.site.waterHeading+Math.PI
         : (scene.activity.waterFacing?scene.site.waterHeading:null)??scene.site.heading;
-      const heading=pair ? Math.atan2(pair.actor.x-npc.x,pair.actor.z-npc.z):solo;
+      const station=link.station;
+      const heading=station?.heading??(pair ? Math.atan2(pair.actor.x-npc.x,pair.actor.z-npc.z):solo);
       face(npc,heading,dt);
       const slot=scene.actors[0]===link?0:1;
       // Derive both actors' elapsed time from the same room stamp. The
@@ -354,15 +358,14 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       const elapsed=Math.max(0,time-scene.stamp);
       const left=scene.duration-elapsed;
       const safeTime=Math.min(elapsed,scene.duration-.61);
-      const station=scene.site.bench??scene.site.towel;
       const settle=scene.site.towel?TOWEL_SETTLE_SECONDS:BENCH_SETTLE_SECONDS;
       if(station){
         // The final step and rising motion use the same reserved clear
         // segment. XZ follows the chair for the gameplay hit/talk checks.
         const t=Math.max(0,Math.min(1,elapsed/settle,left/settle));
         const ease=t*t*(3-2*t);
-        const x=scene.site.x+(station.seat.x-scene.site.x)*ease;
-        const z=scene.site.z+(station.seat.z-scene.site.z)*ease;
+        const x=link.spot.x+(station.seat.x-link.spot.x)*ease;
+        const z=link.spot.z+(station.seat.z-link.spot.z)*ease;
         if(!canAdvance(npc,x,z)){end(scene,true);return true;}
         npc.x=x;npc.z=z;link.seated=ease;
       }
@@ -381,10 +384,10 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     if(!link.path){
       // If a dodge or companion solicitation interrupts the bench clip,
       // leave via its reserved clear apron before rejoining the foot path.
-      const b=scene.site.bench??scene.site.towel;
+      const b=link.station;
       const stoppedOnBench=b&&link.seated>0&&sq(npc,b.seat)<1.1**2;
-      link.path=habitat.routeBetween(stoppedOnBench?scene.site:npc,link.origin);
-      if(stoppedOnBench)link.path=[scene.site,...(link.path??[])];
+      link.path=habitat.routeBetween(stoppedOnBench?link.spot:npc,link.origin);
+      if(stoppedOnBench)link.path=[link.spot,...(link.path??[])];
       link.seated=0;
       link.index=0;
       if(!link.path){removeActor(scene,link);return false;}

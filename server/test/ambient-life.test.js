@@ -384,3 +384,36 @@ test("a saved rotation or removed fixture produces no stale real-map rest anchor
     expect(build(removed).sites.some(s=>s.id===previous.id)).toBe(false);
   }
 },15000);
+
+test("two real Rust bench slots reserve separate fronts, and either blocked slot falls back to solo",()=>{
+  const o={id:"wide-bench",assetType:"house:rh-bench",category:"flat",source:"added",pos:[6,0,0],scale:.84,rotY:0};
+  const map={regionId:"rust-harbor-3",terrain:{authoredOnly:true,polygon:[[-20,-20],[20,-20],[20,20],[-20,20]]},
+    roads:{paths:[]},objects:[o]};
+  const geometry=createAmbientHabitats({map});
+  const site=geometry.sites.find(s=>s.id==="bench:wide-bench");
+  expect(site?.partnerBench).toBeTruthy();
+  expect(site.partnerBench.seat.x-site.bench.seat.x).toBeGreaterThan(.97);
+  const left=makeNpc("left",site.x,site.z+.9,"biker_heavy"),right=makeNpc("right",site.pair.x,site.pair.z+.9,"swimmer_max");
+  const round=fakeDirector({kind:"bench",sites:[site],activities:["benchchat"],people:[left,right]});
+  round.ticks(.05,5,{observers:[{x:6,z:6}]});
+  expect([left.pose,right.pose]).toEqual(["life:benchchat.left","life:benchchat.right"]);
+  expect(left.x).toBeCloseTo(site.bench.seat.x,2);
+  expect(right.x).toBeCloseTo(site.partnerBench.seat.x,2);
+  expect(left.heading).toBeCloseTo(right.heading,2); // Both face out, not into each other's knees.
+  right.companionClaim="another-player";
+  round.ticks(.05,.2,{observers:[{x:6,z:6}]});
+  expect(round.director.inspect().scenes[0]?.stage).toBe("return");
+  expect(left.z).toBeGreaterThan(site.bench.seat.z);
+  expect(right.companionClaim).toBe("another-player");
+  round.ticks(.05,5,{observers:[]});
+  expect(round.director.inspect().scenes).toHaveLength(0);
+
+  const blocked=createAmbientHabitats({map,colliders:[{...site.pair,halfW:.10,halfD:.10}]}).sites
+    .find(s=>s.id===site.id);
+  expect(blocked.bench).toBeTruthy();
+  expect(blocked.partnerBench).toBeNull();
+  o.scale=.76;
+  expect(createAmbientHabitats({map}).sites.find(s=>s.id===site.id).partnerBench).toBeNull();
+  o.assetType="picnic";o.scale=1.05;
+  expect(createAmbientHabitats({map}).sites.find(s=>s.id===site.id).partnerBench).toBeNull();
+});
