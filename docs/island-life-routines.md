@@ -15,6 +15,10 @@ chance/cooldowns and a strict room budget. A district's first usable spot of eac
 route can reveal different people doing different things. Dialogue is brief
 overhead-only, localized (EN, PT-BR, ES, IT) and scarce. It is suppressed in
 missions, interiors, when driving, in a companion party or when pursued.
+An exchange gets one chance only after an on-foot observer is close enough
+and has a clear line of sight. This avoids spending the line down the block,
+repeating it as a player comes and goes, or playing it through a wall.
+The listener cooldown still imposes at least 31 seconds between lines.
 
 ## Architecture
 
@@ -190,6 +194,14 @@ check from the brisk scripted route even though the shorter browser probe
 did not. Mangrove's late activity was a lantern; Harbor's was coffee and
 breaks. The sampled Vice nighttime roads remained quiet. This is more
 useful than tuning every neighborhood to guarantee a scene on every pass.
+
+The matching `--linger` mode stands on three clear public aprons instead
+of driving or walking a circuit. After moving the optional line into an
+actual listening window, separate three-minute day/night trials yielded
+3/1 Vice Key lines, 2/0 Mangrove lines, and 3/1 Harbor lines. Both real
+mission-freeze and companion-quiet controls got zero scenes and lines on
+every island. The audit also rejects any driver's line or two lines within
+the listener cooldown.
 
 **Good places to walk through for a quick visual check:**
 

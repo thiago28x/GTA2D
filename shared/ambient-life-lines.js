@@ -121,18 +121,25 @@ export function createAmbientLifeChatter(room) {
   const lastByPlayer=new WeakMap();
   return (actor,id,_kind,random,retailTheme)=>{
     if(id==="haggle"||id==="pricecheck")id="haggle."+retailTheme;
-    if(!Object.hasOwn(lines,id)||random()>.39||!room.grid)return;
+    if(!Object.hasOwn(lines,id)||!room.grid)return true;
     const now=room.tickCount,ticks=Math.round((room.tickRate||20)*31);
-    const index=Math.floor(random()*lines[id].length);
-    let wire;
+    const listeners=[];
     for(const playerId of room.grid.queryRadius(actor.x,actor.z,AMBIENT_LIFE_HEARING)){
       const p=room.players.get(playerId), status=p?.missions?.runner?.run?.status;
       if(!p?.sendFn||p.mode!==PLAYER_MODE.ON_FOOT||p.interior||p.pendingRespawn||p.storyFreeze||
         p.law?.stars||status==="active"||status==="reward_pending"||room.companions?.suppressStreetTalk(p)||
+        (room.police?.visible&&!room.police.visible(p,actor))||
         now-(lastByPlayer.get(p)??-Infinity)<ticks)continue;
-      wire??=encodeMessage({type:S2C.PLAYER_EVENT,event:AMBIENT_LIFE_LINE_EVENT,
-        npcId:actor.id,presetId:actor.presetId,activity:id,index});
+      listeners.push(p);
+    }
+    if(!listeners.length)return false; // The reach window is still open.
+    if(random()>.39)return true; // Roll once when someone could actually hear.
+    const index=Math.floor(random()*lines[id].length);
+    const wire=encodeMessage({type:S2C.PLAYER_EVENT,event:AMBIENT_LIFE_LINE_EVENT,
+      npcId:actor.id,presetId:actor.presetId,activity:id,index});
+    for(const p of listeners){
       try {p.sendFn(wire);lastByPlayer.set(p,now);} catch {}
     }
+    return true;
   };
 }
