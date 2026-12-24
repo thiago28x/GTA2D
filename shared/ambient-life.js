@@ -1,3 +1,4 @@
+import { TOWEL_SETTLE_SECONDS } from "./ambient-towel.js";
 import { BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientPairPose, ambientRoleWeight } from "./ambient-life-activities.js";
 import { ambientHash } from "./ambient-life-habitats.js";
@@ -223,8 +224,9 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
     const sites=[];
     for(const i of siteIds){
       const site=habitat.sites[i];
+      const station=site.bench??site.towel;
       if(scenes.has(site.id)||(siteCooldown.get(site.id)??0)>time||!trafficClear(site.x,site.z,.65)||
-        (site.bench&&!trafficClear(site.bench.seat.x,site.bench.seat.z,.65)))continue;
+        (station&&!trafficClear(station.seat.x,station.seat.z,.65)))continue;
       if(observers.some(o=>!o.interior&&sq(o,site)<2.35**2)||saturated.some(o=>sq(o,site)<DRAW_NEAR**2)||
         activeSites.some(p=>sq(p,site)<3.6**2))continue;
       sites.push(site);
@@ -247,7 +249,8 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
         if(!ambientHourAllowed(activity,clock)||(activity.id==="sunbathe"&&!site.long)||
           (activity.id==="fish"&&!Number.isFinite(site.waterHeading))||(activity.id==="doze"&&!site.bench)||
           (activity.pair&&(!site.pair||people.length<2||!trafficClear(site.pair.x,site.pair.z))))continue;
-        const sorted=people.filter(n=>ambientRoleWeight(activity,n)>0)
+        const sorted=people.filter(n=>ambientRoleWeight(activity,n)>0&&
+            (!site.towel||site.towel.scale>=.90||n.presetId?.startsWith("bikini_")))
           .sort((a,b)=>ambientRoleWeight(activity,b)-ambientRoleWeight(activity,a)||sq(a,site)-sq(b,site));
         if(!sorted.length||activity.pair&&sorted.length<2)continue;
         const novelty=history.get(site.kind)===activity.id ? .36 : 1;
@@ -326,32 +329,34 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
       const elapsed=Math.max(0,time-scene.stamp);
       const left=scene.duration-elapsed;
       const safeTime=Math.min(elapsed,scene.duration-.61);
-      const bench=scene.site.bench;
-      if(bench){
+      const station=scene.site.bench??scene.site.towel;
+      const settle=scene.site.towel?TOWEL_SETTLE_SECONDS:BENCH_SETTLE_SECONDS;
+      if(station){
         // The final step and rising motion use the same reserved clear
         // segment. XZ follows the chair for the gameplay hit/talk checks.
-        const t=Math.max(0,Math.min(1,elapsed/BENCH_SETTLE_SECONDS,left/BENCH_SETTLE_SECONDS));
+        const t=Math.max(0,Math.min(1,elapsed/settle,left/settle));
         const ease=t*t*(3-2*t);
-        const x=scene.site.x+(bench.seat.x-scene.site.x)*ease;
-        const z=scene.site.z+(bench.seat.z-scene.site.z)*ease;
+        const x=scene.site.x+(station.seat.x-scene.site.x)*ease;
+        const z=scene.site.z+(station.seat.z-scene.site.z)*ease;
         if(!canAdvance(npc,x,z)){end(scene,true);return true;}
         npc.x=x;npc.z=z;link.seated=ease;
       }
-      npc.pose=bench?scene.activity.pose+".seated":pair?ambientPairPose(scene.activity,slot,safeTime):scene.activity.pose;
+      const modifier=scene.site.towel?".towel":scene.site.bench?".seated":"";
+      npc.pose=pair?ambientPairPose(scene.activity,slot,safeTime):scene.activity.pose+modifier;
       if(slot===0&&scene.lineAt&&time>=scene.lineAt){
         scene.lineAt=0;
         onLine?.(npc,scene.activity.id,scene.site.kind,random);
       }
       // Negative phase encodes easing out using the existing wire tuple.
       const stagger=scene.activity.id==="danceoff"&&slot===1?.62:0;
-      npc.animPhase=left>(bench?BENCH_SETTLE_SECONDS:.6)?elapsed+stagger:-Math.max(.01,left);
+      npc.animPhase=left>(station?settle:.6)?elapsed+stagger:-Math.max(.01,left);
       if(left<=0)end(scene);
       return true;
     }
     if(!link.path){
       // If a dodge or companion solicitation interrupts the bench clip,
       // leave via its reserved clear apron before rejoining the foot path.
-      const b=scene.site.bench;
+      const b=scene.site.bench??scene.site.towel;
       const stoppedOnBench=b&&link.seated>0&&sq(npc,b.seat)<1.1**2;
       link.path=habitat.routeBetween(stoppedOnBench?scene.site:npc,link.origin);
       if(stoppedOnBench)link.path=[scene.site,...(link.path??[])];

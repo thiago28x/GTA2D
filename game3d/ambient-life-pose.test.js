@@ -1,5 +1,6 @@
 import { mock, expect, test } from "bun:test";
 import * as THREE from "./vendor/three.module.min.js";
+import { ambientTowelPlacement } from "../shared/ambient-towel.js";
 import { OCEAN_SURFACE_Y } from "../shared/island-math.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
 mock.module("three",()=>THREE);
@@ -125,5 +126,52 @@ test("bait stays upright and opens; the net's taut strand meets the real pulling
     const target=net.localToWorld(new THREE.Vector3().fromBufferAttribute(strand.geometry.attributes.position,1));
     expect(target.distanceTo(built.parts.rightHandMount.localToWorld(new THREE.Vector3(0,-.013,.06)))).toBeLessThan(.002);
     clearAmbientLifePose(entry);built.dispose();
+  } finally {fixture.restore();}
+});
+
+test("a real umbrella towel supports the same rig without adding a second towel",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    for(const scale of [.80,1.008,1.087]){
+      const object={id:"oneUmbrella",assetType:"beach:beachUmbrellaSet",pos:[2,0,3],scale,rotY:.22};
+      const map={regionId:"vice-key-1",objects:[object],terrain:{}};
+      const slot=ambientTowelPlacement(object,map);
+      const renderer=new NpcRenderer(new THREE.Group(),map,{reuseNpcAtlases:false});
+      const n={id:"lounger",presetId:"bikini_lilas",pose:"life:sunbathe.towel",animPhase:3.2,heading:slot.heading,
+        x:slot.seat.x,z:slot.seat.z,floorY:0};
+      renderer.sync([n]);
+      const e=renderer.entries.get(n.id), b=e.built;
+      b.group.updateMatrixWorld(true);
+      const body=new THREE.Box3().setFromObject(b.parts.bodyPivot);
+      expect(e.ambient.prop).toBeNull();
+      expect(e.ambientTowel.height).toBeCloseTo(slot.height,5);
+      expect(body.min.y).toBeGreaterThan(slot.height-.016);
+      expect(body.min.y).toBeLessThan(slot.height+.06);
+      renderer.sync([{...n,pose:"walk"}]);
+      expect(e.ambient).toBeNull();
+      expect(e.ambientTowel).toBeNull();
+      renderer.sync([]);
+    }
+  } finally {fixture.restore();}
+});
+
+test("switching the world renderer off clears an existing pose and does not build outdoor props while inside",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    const renderer=new NpcRenderer(new THREE.Group(),null,{reuseNpcAtlases:false});
+    const npc={id:"outside-the-house",presetId:"dock_worker",x:0,z:0,heading:0,floorY:0,pose:"life:lantern",animPhase:2.5};
+    renderer.sync([npc]);
+    const entry=renderer.entries.get(npc.id), prop=entry.ambient.prop;
+    expect(prop.parent).toBeTruthy();
+    renderer.group.visible=false;
+    renderer.sync([npc]);
+    expect(entry.ambient).toBeNull();
+    expect(prop.parent).toBeNull();
+    renderer.sync([{...npc,pose:"life:coinflip"}]);
+    expect(entry.ambient).toBeNull();
+    renderer.group.visible=true;
+    renderer.sync([npc]);
+    expect(entry.ambient.id).toBe("lantern");
+    renderer.sync([]);
   } finally {fixture.restore();}
 });

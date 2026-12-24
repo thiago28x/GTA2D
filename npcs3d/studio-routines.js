@@ -1,5 +1,8 @@
-import { ambientBenchPose, BENCH_SETTLE_SECONDS, HARBOR_BENCH_SEAT } from "../shared/ambient-bench.js";
+import { ambientBenchPose, BENCH_SETTLE_SECONDS, HARBOR_BENCH_SEAT, PICNIC_BENCH_SEAT } from "../shared/ambient-bench.js";
+import { ambientTowelPlacement, ambientTowelPose, TOWEL_SETTLE_SECONDS } from "../shared/ambient-towel.js";
+import { createBeachUmbrellaSet } from "../buildings3d/street-props.js";
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { createPicnicTable } from "../buildings3d/props.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { applyAmbientLifePose, clearAmbientLifePose } from "../game3d/ambient-life-pose.js";
 import { applyInteriorBrowse, createBrowseSample, interiorBrowseProfile } from "../game3d/ambient-interior-browse.js";
@@ -9,6 +12,7 @@ import { currentLanguage, makeUiTranslator } from "../shared/ui-locale.js";
 const translate=makeUiTranslator([
   ["World routines (visual preview)","Rotinas do mundo (prévia visual)","Rutinas del mundo (vista previa)","Routine del mondo (anteprima)"],
   ["Sunbathe","Tomar sol","Tomar el sol","Prendere il sole"],
+  ["Rest on an umbrella towel","Descansar na toalha do guarda-sol","Descansar en la toalla de la sombrilla","Riposare sul telo sotto l'ombrellone"],
   ["Stretch","Alongar","Estirarse","Fare stretching"],
   ["Retake the selfie","Refazer a selfie","Repetir el selfi","Rifare il selfie"],
   ["Window-shop","Olhar a vitrine","Mirar escaparates","Guardare le vetrine"],
@@ -29,6 +33,7 @@ const translate=makeUiTranslator([
   ["Nod off","Cochilar","Dar una cabezada","Appisolarsi"],
   ["Doze on a bench","Cochilar no banco","Dormitar en un banco","Appisolarsi sulla panchina"],
   ["Bench coffee break","Tomar café no banco","Tomar café en el banco","Bere un caffè sulla panchina"],
+  ["Picnic drink","Beber no piquenique","Beber en el pícnic","Bere al picnic"],
   ["Night inspection","Inspeção noturna","Inspección nocturna","Ispezione notturna"],
   ["Hold up a lantern","Erguer a lanterna","Alzar un farol","Alzare la lanterna"],
   ["Flip a coin","Jogar cara ou coroa","Lanzar una moneda","Lanciare una moneta"],
@@ -37,11 +42,11 @@ const translate=makeUiTranslator([
   ["Read a grocery label","Ler o rótulo no mercado","Leer una etiqueta en el súper","Leggere un'etichetta al supermercato"],
 ]);
 const labels={
-  sunbathe:"Sunbathe",stretch:"Stretch",seasnap:"Retake the selfie",shop:"Window-shop","shop.exit":"Leave with a shopping bag",snack:"Sip a drink",
+  sunbathe:"Sunbathe","sunbathe.towel":"Rest on an umbrella towel",stretch:"Stretch",seasnap:"Retake the selfie",shop:"Window-shop","shop.exit":"Leave with a shopping bag",snack:"Sip a drink",
   gossip:"Tell a story","gossip.listen":"Listen to gossip",danceoff:"Dance-off",fish:"Fish from shore",
   birdwatch:"Birdwatch",netmend:"Mend a net",baitcheck:"Check bait",clipboard:"Check the clipboard",
   inspect:"Inspect equipment",breaktime:"Take a break",grumble:"Grumble about work","grumble.listen":"Listen to the complaint",
-  doze:"Nod off","doze.seated":"Doze on a bench","breaktime.seated":"Bench coffee break",nightshift:"Night inspection",lantern:"Hold up a lantern",coinflip:"Flip a coin",
+  doze:"Nod off","doze.seated":"Doze on a bench","breaktime.seated":"Bench coffee break","snack.seated":"Picnic drink",nightshift:"Night inspection",lantern:"Hold up a lantern",coinflip:"Flip a coin",
   "coinflip.watch":"Watch the coin toss",lookwater:"Look out at the water",
 };
 const clips=new Map(Object.keys(AMBIENT_ACTIVITY_BY_POSE).map(pose=>[
@@ -68,8 +73,8 @@ export function clearStudioRoutine(entry){
   clearAmbientLifePose(preview);
   preview.sample?.removeFromParent();
   preview.sample?.traverse(part=>{part.geometry?.dispose();part.material?.dispose();});
-  preview.bench?.removeFromParent();
-  preview.bench?.traverse(part=>{part.geometry?.dispose();part.material?.dispose();});
+  preview.fixture?.removeFromParent();
+  preview.fixture?.traverse(part=>{part.geometry?.dispose();part.material?.dispose();});
   entry.routinePreview=null;
 }
 
@@ -78,14 +83,26 @@ export function applyStudioRoutine(entry,clip,elapsed){
     clearStudioRoutine(entry);
     entry.routinePreview={id:clip.id,built:entry.npc,sample:clip.previewRoutine==="grocery"?
       createBrowseSample(entry.npc,interiorBrowseProfile("grocery")):null};
-    if(ambientBenchPose(clip.id)){
-      const fixture=buildHarborAsset(HARBOR_ASSETS.bench,1),scale=.76;
-      const bench=fixture.group??fixture;
-      bench.position.x=.41*scale/entry.npc.group.scale.x;
+    if(ambientTowelPose(clip.id)){
+      const scale=1.02,built=entry.npc,s=built.group.scale.x;
+      const station=ambientTowelPlacement({assetType:"beach:beachUmbrellaSet",pos:[0,0,0],scale},{terrain:{}});
+      const fixture=createBeachUmbrellaSet(2),c=Math.cos(station.heading),a=Math.sin(station.heading);
+      fixture.rotation.y=-station.heading;
+      fixture.position.set((-station.seat.x*c+station.seat.z*a)/s,0,(-station.seat.x*a-station.seat.z*c)/s);
+      fixture.scale.setScalar(scale/s);
+      built.group.add(fixture);
+      entry.routinePreview.fixture=fixture;
+      entry.routinePreview.fixtureY=built.group.position.y+station.height;
+    }else if(ambientBenchPose(clip.id)){
+      const picnic=clip.id==="life:snack.seated",scale=picnic?.91:.76;
+      const bench=picnic?createPicnicTable():buildHarborAsset(HARBOR_ASSETS.bench,1);
+      const slat=picnic?PICNIC_BENCH_SEAT:HARBOR_BENCH_SEAT;
+      bench.position.x=(picnic?.20:.41)*scale/entry.npc.group.scale.x;
+      if(picnic)bench.position.z=-slat.side*scale/entry.npc.group.scale.z;
       bench.scale.setScalar(scale/entry.npc.group.scale.x);
       entry.npc.group.add(bench);
-      entry.routinePreview.bench=bench;
-      entry.routinePreview.benchY=(HARBOR_BENCH_SEAT.centerY+HARBOR_BENCH_SEAT.thickness*.5)*scale+entry.npc.group.position.y;
+      entry.routinePreview.fixture=bench;
+      entry.routinePreview.fixtureY=(slat.centerY+slat.thickness*.5)*scale+entry.npc.group.position.y;
     }
   }
   if(clip.previewRoutine==="grocery"){
@@ -93,7 +110,7 @@ export function applyStudioRoutine(entry,clip,elapsed){
     applyInteriorBrowse(entry.npc.parts,entry.routinePreview.sample,elapsed,0,false);
   }else{
     const remaining=clip.duration-elapsed;
-    const seated=Boolean(entry.routinePreview.bench), settle=seated?BENCH_SETTLE_SECONDS:.6;
-    applyAmbientLifePose(entry.routinePreview,{pose:clip.id,animPhase:remaining>settle?elapsed:-Math.max(.01,remaining),previewWaterY:0},undefined,entry.routinePreview.benchY);
+    const settle=ambientTowelPose(clip.id)?TOWEL_SETTLE_SECONDS:ambientBenchPose(clip.id)?BENCH_SETTLE_SECONDS:.6;
+    applyAmbientLifePose(entry.routinePreview,{pose:clip.id,animPhase:remaining>settle?elapsed:-Math.max(.01,remaining),previewWaterY:0},undefined,entry.routinePreview.fixtureY);
   }
 }

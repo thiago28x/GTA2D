@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TOWEL_SETTLE_SECONDS } from "../shared/ambient-towel.js";
 import { BENCH_SETTLE_SECONDS } from "../shared/ambient-bench.js";
 import { createDockRoutineProp, updateDockRoutineProp } from "./ambient-dock-props.js";
 import { applyAmbientBenchSeat } from "./ambient-bench-pose.js";
@@ -33,6 +34,7 @@ function item(built,id,addSceneryProp,role) {
   const right=built.parts.rightHandMount,left=built.parts.leftHandMount;
   switch(id){
     case "sunbathe":
+      if(role==="towel")return null; // The world already has the cloth mesh.
       box(root,[0,-.048,.04],[1.02,.016,2.69],"#e7cab0");
       for(const z of [-1.09,-.92,.96,1.13])box(root,[0,-.036,z],[1.02,.008,.078],"#db6557");
       built.group.add(root);return root;
@@ -121,19 +123,20 @@ export function clearAmbientLifePose(entry) {
   entry.ambient=null;
 }
 
-export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod,benchY) {
+export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod,fixtureY) {
   const activity=AMBIENT_ACTIVITY_BY_POSE[npc.pose];
   if(!activity){clearAmbientLifePose(entry);return false;}
   const {id}=activity,built=entry.built;
   const role=npc.pose.split(".")[1];
-  if(entry.ambient?.id!==id){
+  const actualTowel=role==="towel";
+  if(entry.ambient?.id!==id||entry.ambient.actualTowel!==actualTowel){
     clearAmbientLifePose(entry);
-    entry.ambient={id,prop:item(built,id,addSceneryProp,role)};
+    entry.ambient={id,actualTowel,prop:item(built,id,addSceneryProp,role)};
   }
   const age=Number.isFinite(npc.animPhase)?npc.animPhase:0;
   if(age>=0)entry.ambient.lastPhase=age;
   const t=age<0?(entry.ambient.lastPhase??.6):age;
-  const amount=eased(Math.abs(age)/(role==="seated"?BENCH_SETTLE_SECONDS:id==="sunbathe"?.78:.48));
+  const amount=eased(Math.abs(age)/(role==="seated"?BENCH_SETTLE_SECONDS:id==="sunbathe"?TOWEL_SETTLE_SECONDS:.48));
   const {bodyPivot:h,headPivot:head,leftArmPivot:l,rightArmPivot:r,leftLegPivot:ll,rightLegPivot:rl,hipY}=built.parts;
   const prop=entry.ambient.prop;
   if(prop)prop.visible=amount>.17;
@@ -145,7 +148,7 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
     return true;
   }
   built.setPose(id==="fish"?"fish":"idle",t);
-  const seated=role==="seated"&&applyAmbientBenchSeat(built,benchY,amount);
+  const seated=role==="seated"&&applyAmbientBenchSeat(built,fixtureY,amount);
   const sway=Math.sin(t*2.2), other=Math.sin(t*1.17);
   const arm=(a,x,y=0,z=0)=>a.rotation.set(x*amount,y*amount,z*amount);
   switch(id){
@@ -156,6 +159,13 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
       h.rotation.x=angle;
       const restHip=(built.config.body==="woman"||built.config.body==="glam")?.329:.28;
       h.position.y=Math.max(restHip+.007*sway,hipY*Math.cos(angle)+.038*amount);
+      if(actualTowel&&Number.isFinite(fixtureY)){
+        const scale=built.group.scale.y;
+        const actualSurface=(fixtureY-built.group.position.y)/scale;
+        // Own towels top out at local y=-.032. Match that same contact
+        // relationship on the authored cloth, including its true scale.
+        h.position.y+=amount*Math.max(-.04,Math.min(.24,actualSurface+.032));
+      }
       h.rotation.z=.018*other*amount;
       head.rotation.set(.084*amount,.09*other*amount,0);
       arm(l,-.12,0,.31);arm(r,.10,0,-.28);

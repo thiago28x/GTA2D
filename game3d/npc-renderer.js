@@ -1,4 +1,5 @@
 import { applyAmbientLifePose, clearAmbientLifePose } from "./ambient-life-pose.js";
+import { ambientTowelPose, nearestAmbientTowel } from "../shared/ambient-towel.js";
 import { ambientBenchPose, nearestAmbientBench } from "../shared/ambient-bench.js";
 import { createNpcFishingRod } from "./npc-fishing-prop.js";
 import { WildlifeRenderer } from "./wildlife-renderer.js";
@@ -152,6 +153,7 @@ export class NpcRenderer {
     this.wildlife.sync(npcs);
     const dt = this._lastSyncTime == null ? 0 : Math.min(0.1, Math.max(0, now - this._lastSyncTime));
     this._lastSyncTime = now;
+    const outdoorVisible=this.group.visible;
     const openingDoors = this._enteringPassengerDoors;
     openingDoors.clear();
     const seen = this._seenIds;
@@ -187,7 +189,7 @@ export class NpcRenderer {
         npc.dance ? padHeight(this.map,npc.x,npc.z) : -Infinity);
 
       let entry = this.entries.get(npc.id);
-      const benchPose=ambientBenchPose(npc.pose);
+      const benchPose=outdoorVisible&&ambientBenchPose(npc.pose);
       const articulated = Boolean(benchPose||npc.dance || npc.companionBusy || (npc.companionId && npc.inVehicle));
       const newlySeen = !entry || entry.presetId !== npc.presetId;
       if (newlySeen || entry.articulated !== articulated) {
@@ -233,7 +235,7 @@ export class NpcRenderer {
       }
       // On-foot companions are labelled; don't stack two names above the same car.
       if (entry.tag) entry.tag.visible = visible && !seated && !boardingSeat;
-      if (!visible || seated || boardingSeat || npc.dead || npc.ejection || npc.companionBusy) clearAmbientLifePose(entry);
+      if (!outdoorVisible || !visible || seated || boardingSeat || npc.dead || npc.ejection || npc.companionBusy) clearAmbientLifePose(entry);
       if (visible) {
         if (seated) {
           entry.built.group.position.copy(seated.position);
@@ -283,12 +285,16 @@ export class NpcRenderer {
           if(benchPose&&(!entry.ambientBench||entry.ambientBench.map!==this.map)){
             entry.ambientBench={map:this.map,height:nearestAmbientBench(this.map,npc)?.height};
           }else if(!benchPose&&entry.ambientBench)entry.ambientBench=null;
+          const towelPose=outdoorVisible&&ambientTowelPose(npc.pose);
+          if(towelPose&&(!entry.ambientTowel||entry.ambientTowel.map!==this.map)){
+            entry.ambientTowel={map:this.map,height:nearestAmbientTowel(this.map,npc)?.height};
+          }else if(!towelPose&&entry.ambientTowel)entry.ambientTowel=null;
           if (npc.companionBusy && npc.pose!=="walk" && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
             // The emote is private, transient and never overrides locomotion or a fall.
           } else if (entry.dance) {
             entry.built.setPose("idle",npc.animPhase);
             applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
-          } else if (!applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height)) {
+          } else if (!outdoorVisible || !applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height??entry.ambientTowel?.height)) {
             entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
               ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
             // Emit car-price-scaled hearts when beckoning and random disgusted

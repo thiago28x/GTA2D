@@ -1,7 +1,7 @@
 import {test,expect} from "bun:test";
 import {createStore} from "../db/store.js";
 import {GameRoom} from "../world/room.js";
-import {VEHICLE_STATE} from "../../shared/protocol.js";
+import {S2C,VEHICLE_STATE} from "../../shared/protocol.js";
 import {createSnapshotFrame,encodeRoomSnapshot} from "../../shared/room-snapshot-frame.js";
 
 function tracks(player){
@@ -89,4 +89,22 @@ test("shared row encoder preserves omission, Unicode escaping and future scalar 
   const snap={type:"snapshot",police:{units:[row],people:undefined},players:[row],vehicles:[],
     future:{raw:strange},missing:undefined,self:{money:42}};
   expect(JSON.parse(encodeRoomSnapshot(snap,frame))).toEqual(JSON.parse(JSON.stringify(snap)));
+});
+
+test("home and date visitors get no stale exterior routine snapshots",async()=>{
+  const room=new GameRoom({store:createStore({databaseUrl:""}),trafficCount:0});
+  const outsideWire=[], homeWire=[], dateWire=[];
+  const rooms=[null,{roomId:"owned-home",type:"ranch"},{roomId:"date-table",type:"diner"}];
+  for(const [i,out] of [outsideWire,homeWire,dateWire].entries()){
+    const {player}=await room.addPlayer({id:"viewer"+i,username:"Viewer "+i});
+    player.sendFn=m=>out.push(JSON.parse(m));
+    player.x=0;player.z=0;player.interior=rooms[i];
+    room.grid.upsert(player.id,player.x,player.z);
+  }
+  room.police.people.npcs=[{id:"town-lantern",presetId:"dock_worker",x:1,z:1,heading:0,pose:"life:lantern",animPhase:3,
+    routineId:"stroll"}];
+  room.broadcastSnapshots();
+  expect(outsideWire.find(m=>m.type===S2C.SNAPSHOT)?.police.people[0][5]).toBe("life:lantern");
+  expect(homeWire).toHaveLength(0);
+  expect(dateWire).toHaveLength(0);
 });
