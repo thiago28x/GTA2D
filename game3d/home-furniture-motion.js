@@ -81,7 +81,10 @@ export function createHomeFurnitureMotion(nodes){
     tick(dt,routine=null,playerFridge=null){
       dt=Math.max(0,Math.min(.15,dt));
       time+=dt;
-      const keyOn=routine?.fixtureId;
+      // The guest closes the refrigerator after the sip; the homeowner
+      // can keep it open until the real storage panel closes.
+      const guestFridgeDone=routine?.id==="fridge" && (routine.age??0)>=3.49;
+      const keyOn=guestFridgeDone?null:routine?.fixtureId;
       if(keyOn)visible.add(keyOn);
       if(playerFridge)visible.add(playerFridge);
       for(const key of visible){
@@ -101,6 +104,16 @@ export function createHomeFurnitureMotion(nodes){
           visible.delete(key);
         }
       }
+    },
+    reset(){
+      for(const key of visible){
+        const entry=nodes.get(key);
+        if(!entry)continue;
+        entry.amount=0;
+        if(entry.kind==="fridge")entry.node.rotation.y=entry.base;
+        else entry.node.visible=false;
+      }
+      visible.clear();
     },
     dispose(){visible.clear();nodes.clear();},
   };
