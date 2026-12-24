@@ -6,6 +6,18 @@ const LOCALE={en:0,pt:1,es:2,it:3};
 const lines={
   // Sunbathers don't yell across the beach. Other activities can sometimes
   // be overheard when you're walking close enough to hear one person.
+  sunblock:[
+    ["I go from porcelain to parking cone.", "Eu passo de porcelana a cone de trânsito.", "Paso de porcelana a cono de tráfico.", "Passo da porcellana a cono stradale."],
+    ["Okay. One cheek done. Other cheek gets the good stuff.", "Pronto, uma bochecha. A outra ganha o protetor bom.", "Listo, un cachete. Al otro le toca el protector bueno.", "Pronta una guancia. All'altra tocca la crema buona."],
+  ],
+  swat:[
+    ["That's my third blood donation today.", "Essa é minha terceira doação de sangue hoje.", "Ya es mi tercera donación de sangre del día.", "È la terza volta che dono il sangue oggi."],
+    ["Hey. Take a number.", "Ei. Pega uma senha.", "Eh. Ponte en fila.", "Ehi. Prendi il numeretto."],
+  ],
+  lunchbox:[
+    ["One pickle. Someone packed a dare.", "Um picles. Isso é marmita ou desafio?", "Un pepinillo. Esto es un reto, no un almuerzo.", "Un cetriolino. Più che un pranzo, è una sfida."],
+    ["Whoever took the sandwich left the note that says 'Enjoy!'.", "Quem pegou o sanduíche deixou o bilhete: ‘Bom apetite!’", "Quien se llevó el sándwich dejó la nota de «¡Buen provecho!».", "Chi ha preso il panino ha lasciato il biglietto ‘Buon appetito!’."],
+  ],
   stretch:[
     ["If my knees pop, that counts as applause.","Se meu joelho estalar, conta como aplauso.","Si me crujen las rodillas, cuenta como aplauso.","Se mi scricchiolano le ginocchia, vale come applauso."],
     ["One more stretch. Then absolutely nothing.","Só mais um alongamento. Depois, absolutamente nada.","Un estiramiento más. Luego, absolutamente nada.","Un altro allungamento. Poi, assolutamente niente."],

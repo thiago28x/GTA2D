@@ -377,6 +377,25 @@ test("the same coordinates in a plane or boat do not start, block, or sustain a 
   }
 });
 
+test("small island-specific vignettes respect role and hours, use the normal actor wire, and are localized",()=>{
+  for(const [id,kind,hour,preset] of [
+    ["sunblock","beach",.53,"bikini_coral"],["swat","bank",.72,"marina_fisher"],["lunchbox","industrial",.49,"dock_worker"],
+  ]){
+    const definitions=Object.values(AMBIENT_ISLANDS).filter(profile=>profile[kind]?.includes(id));
+    expect(definitions).toHaveLength(1);
+    const actor=makeNpc(id,-1.42,0,preset);
+    const round=fakeDirector({kind,activities:[id],people:[actor]});
+    round.ticks(.05,3,{worldTime:.12});
+    expect(round.director.inspect().scenes).toHaveLength(0);
+    round.ticks(.05,5,{worldTime:hour});
+    expect(unpackPedestrian(packPedestrian(actor)).pose).toBe("life:"+id);
+    const translations=["en","pt","es","it"].map(lang=>ambientLineText(id,0,lang));
+    expect(new Set(translations).size).toBe(4);
+    expect(translations.every(Boolean)).toBe(true);
+  }
+  expect(ambientRoleWeight(AMBIENT_ACTIVITIES.sunblock,makeNpc("outfit",0,0,"dock_worker"))).toBe(0);
+});
+
 test("a saved rotation or removed fixture produces no stale real-map rest anchor",()=>{
   for(const [region,kind] of [["vice-key-1","towel"],["rust-harbor-3","bench"]]){
     const map=mapFor(region);

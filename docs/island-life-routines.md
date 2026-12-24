@@ -6,9 +6,9 @@ entry. Existing authored/painted actors keep their authored choices.
 
 | Island | Examples | Map inputs |
 |---|---|---|
-| Vice Key | Sunbathe by the surf, stretch, retake a bad selfie, study a shop window, sip coffee, gossip or dance off after dark | Sand routes, beachfront furnishings, real retail fronts, cafés and fishing piers |
-| Mangrove Bay | Watch a bird, fish from a bank, fiddle with bait, mend a net, or check the water by lantern after dark | Fishing docks' dry landings, real bait and gear objects, gravel walks and storefronts |
-| Rust Harbor | Clipboard counts, late flashlight inspections, a bench nap or coffee break, a coin toss, pawn-shop browsing | Warehouse/repair yards, diners, markets, real bench seats and canal walks |
+| Vice Key | Sunbathe by the surf, shake out a stubborn sunscreen tube, stretch, retake a bad selfie, study a shop window, sip coffee, gossip or dance off after dark | Sand routes, beachfront furnishings, real retail fronts, cafés and fishing piers |
+| Mangrove Bay | Watch a bird, fish from a bank, fiddle with bait, mend a net, shoo the same mosquito twice, or check the water by lantern after dark | Fishing docks' dry landings, real bait and gear objects, gravel walks and storefronts |
+| Rust Harbor | Clipboard counts, the lunchbox's lonely pickle, late flashlight inspections, a bench nap or coffee break, a coin toss, pawn-shop browsing | Warehouse/repair yards, diners, markets, real bench seats and canal walks |
 
 Activities start in their time window and selected nearby pockets, with
 chance/cooldowns and a strict room budget. A district's first usable spot of each kind is considered before adding extra choices to a crowded district. Fishing requires dry footing and genuinely open water in front of the actor. Rust Harbor retains up to two ordinary shift locals within the existing nighttime cap; Mangrove retains one waterfront local. Vice's crowd mix remains unchanged after dark. Returning later or on a different
@@ -35,6 +35,12 @@ missions, interiors, when driving, in a companion party or when pursued.
   strand and fishing rod props are visual
   only and disposed with the activity. The same snapshot-fed renderer is used
   by solo and online play.
+- `game3d/ambient-island-small-props.js`: sunscreen, mosquito and lunchbox
+  use short windows instead of replaying everywhere all day. The sunscreen
+  hand tracks the actor's cheek; the other hand steadies the bottle. A
+  hinged lunchbox follows the wrist and the free hand meets the real latch.
+  Only those two hand-contact scenes request a two-bone street rig. The
+  mosquito is a temporary pose detail, not wildlife, a collectible or loot.
 - `shared/ambient-bench.js` and `game3d/ambient-bench-pose.js`: Rust benches and the existing picnic
   tables use the same slat height as the actual rendered asset. Approach from the
   open side, reserve one seat, back onto it with networked XZ, then stand
@@ -68,6 +74,14 @@ The existing NPC Studio preview was also checked with Spanish selected.
 Separate local contact sheets checked actual seated Rust benches, two sizes
 of authored beach towel, picnic seating and distinct dock/indoor poses. Tests
 cover the clear approaches, posture, exclusivity, interruptions and release.
+An isolated Chromium pass also loaded the actual Solo game on all three
+maps and used its localhost player/camera hook to look from valid walking
+positions. A real nearby snapshot showed a Sundial Cove umbrella lounger,
+a worker mending a net beside Mangrove's working-yard racks, and a Harbor
+clipboard round in front of Harrow Shop. QA held the time and stepped the
+room clock forward; no actor was placed, assigned a test pose or awarded
+anything. The real-world camera pass immediately caught shots hidden
+behind the player avatar or props; repositioned views make the scenes legible.
 The real room broadcast does not deliver any outdoor snapshot to a private
 home or date interior. The renderer also disposes props from its last
 outdoor snapshot while hidden instead of animating them in the background.
@@ -84,17 +98,20 @@ data or simulated traffic involved.
 
 | Map | Day observed by seed | Late observed by seed | Deep night by seed | NPC simulation p50, off → on | p95, off → on |
 |---|---:|---:|---:|---:|---:|
-| Vice Key | 15 / 16 / 18 | 6 / 3 / 4 | 0 / 0 / 1 | .100 → .107 ms | .134 → .175 ms |
-| Mangrove Bay | 17 / 18 / 19 | 4 / 5 / 3 | 2 / 2 / 2 | .017 → .018 ms | .019 → .038 ms |
-| Rust Harbor | 16 / 10 / 11 | 4 / 2 / 1 | 4 / 2 / 1 | .177 → .201 ms | .224 → .320 ms |
+| Vice Key | 15 / 16 / 18 | 6 / 3 / 4 | 0 / 0 / 1 | .102 → .109 ms | .123 → .166 ms |
+| Mangrove Bay | 17 / 18 / 19 | 4 / 5 / 3 | 2 / 2 / 2 | .017 → .017 ms | .018 → .033 ms |
+| Rust Harbor | 16 / 10 / 12 | 4 / 2 / 1 | 4 / 2 / 1 | .169 → .191 ms | .199 → .289 ms |
 
 Example CPU timing is the median across runs of each run's percentile, with
 the canonical collider indices enabled and only the ambient layer toggled.
 It is not whole-room/network timing, a client FPS claim or a guarantee on
-specific hardware. That survey saw 22 Mangrove fishing episodes across
+specific hardware. That survey saw 23 Mangrove fishing episodes across
 dawn/day/after-work, six Mangrove lantern checks in the late trials, and
-five uses of existing Vice umbrella towels across midday and after-work. Vice is intentionally quiet past midnight; don't solve
-that by flooding the island with shift characters or dialogue.
+five uses of existing Vice umbrella towels across midday and after-work.
+The three smallest new scenes were intentionally rare: three sunscreen
+stops, five swats, and one lunchbox reveal across those trials. Vice is
+intentionally quiet past midnight; don't solve that by flooding the island
+with shift characters or dialogue.
 
 Quest-locked NPCs, authored crowds, map files, inventory, and named
 characters are unchanged. On a tiny, blocked or dark patch, a scene may not

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { TOWEL_SETTLE_SECONDS } from "../shared/ambient-towel.js";
 import { ambientBenchPose, BENCH_SETTLE_SECONDS } from "../shared/ambient-bench.js";
 import { createDockRoutineProp, updateDockRoutineProp } from "./ambient-dock-props.js";
+import { makeIslandRoutineProp, updateIslandRoutinePose } from "./ambient-island-small-props.js";
 import { applyAmbientBenchSeat } from "./ambient-bench-pose.js";
 import { createNpcFishingRod, settleNpcFishingLine } from "./npc-fishing-prop.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
@@ -33,6 +34,10 @@ function item(built,id,addSceneryProp,role) {
   root.name="AmbientProp:"+id;
   const right=built.parts.rightHandMount,left=built.parts.leftHandMount;
   switch(id){
+    case "sunblock":
+    case "swat":
+    case "lunchbox":
+      return makeIslandRoutineProp(id,built);
     case "sunbathe":
       if(role==="towel")return null; // The world already has the cloth mesh.
       box(root,[0,-.048,.04],[1.02,.016,2.69],"#e7cab0");
@@ -154,6 +159,12 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
   const sway=Math.sin(t*2.2), other=Math.sin(t*1.17);
   const arm=(a,x,y=0,z=0)=>a.rotation.set(x*amount,y*amount,z*amount);
   switch(id){
+    case "sunblock":
+    case "swat":
+    case "lunchbox":{
+      updateIslandRoutinePose(id,built,prop,t,amount);
+      break;
+    }
     case "sunbathe":{
       // Half-second physical settle and rise. Rotate the modular body
       // as one hinge; head, torso and boots stay above the towel.
