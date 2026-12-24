@@ -157,6 +157,29 @@ const props=[
   prop("wallSconce",g.r-.18,g.n+1.45,{heading:-q,color:"#ffe0a5"}),
 ];
 
+// Expand the salon/dining wing only; leave the tower bedroom, bath,
+// kitchen and the already roomy garage at their original sizes.
+const salonScale=1.40;
+const interiorX=x=>x>=g.l?x:x>=livingX?g.l+(x-g.l)*salonScale:x-(g.l-livingX)*(salonScale-1);
+for(const f of floors){
+  const l=interiorX(f.x-f.w/2),r=interiorX(f.x+f.w/2);
+  f.x=(l+r)/2;f.w=r-l;f.polygon=f.polygon.map(([x,z])=>[interiorX(x),z]);
+}
+for(const w of walls){w.x1=interiorX(w.x1);w.x2=interiorX(w.x2);}
+for(const arch of arches){
+  if(!arch.heading){const l=interiorX(arch.x-arch.width/2),r=interiorX(arch.x+arch.width/2);arch.width=r-l;arch.x=(l+r)/2;}
+  else arch.x=interiorX(arch.x);
+}
+for(const p of props){
+  p.x=interiorX(p.x);
+  // Reorient the dining table so the path from the kitchen to the garage
+  // goes past its long edge rather than squeezing around the chair ends.
+  if(p.type==="diningSet"){p.heading=0;p.d=1.44;p.x-=.72;p.z+=.48;}
+  if(p.type==="coffeeTable")p.z-=.60;
+  if(p.type==="rug"&&p.heading===q&&p.z===-4.91){p.heading=0;p.x-=.72;p.z+=.48;}
+  if(p.type==="rug"&&p.heading===q&&p.z===-1.69)p.z-=.25;
+}
+
 function collider(x,z,halfW,halfD,rotY=0){
   return {x,z,halfW,halfD,rotY,body:{halfW,halfD,offsetZ:0}};
 }
@@ -172,14 +195,14 @@ const colliders=[
 
 export const AZULEJO_INTERIOR = Object.freeze({
   label:"Casa del Azulejo",style:"azulejo",
-  width:g.r-b.l, depth:Math.max(p.s,g.s)-a.n, centerX:(b.l+g.r)/2, centerZ:(a.n+Math.max(p.s,g.s))/2,
+  width:g.r-interiorX(b.l), depth:Math.max(p.s,g.s)-a.n, centerX:(interiorX(b.l)+g.r)/2, centerZ:(a.n+Math.max(p.s,g.s))/2,
   wallHeight:H, previewAzimuth:.16, previewElevation:1.02,
   palette:{wall:"#ecdec2",trim:"#f3e4c6",wood:"#815139",accent:cobalt,textile:"#bb805c",
     floorWood:"#ab7754",floorTile:"#dcc8a9",floorCeramic:ivory,ceramicBlue:cobalt,ceramicInk:oldBlue,terracotta:clay},
   floors,walls,arches,props,colliders,rooms:[...new Set(floors.map(f=>f.room))].map(role=>({role})),
   exteriorEntry:{x:entryX,z:a.s},
-  spawn:{x:entryX,z:a.s-1.00,heading:Math.PI},
-  exit:{x:entryX,z:a.s+.18,radius:.91},
+  spawn:{x:interiorX(entryX),z:a.s-1.00,heading:Math.PI},
+  exit:{x:interiorX(entryX),z:a.s+.18,radius:.91},
   garageBays:garageBays.length,
   garageMats:props.filter(p=>p.type==="garageMat").map(({x,z,w,d})=>({x,z,w,d,heading:0})),
   garageSpawn:{x:g.l+.55,z:carriageZ,heading:q},
