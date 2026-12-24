@@ -2,6 +2,7 @@ import {HOME_PAIRED_SEAT_GAP} from "./home-seats.js";
 import {HOME_REQUESTS} from "./home-requests.js";
 import { interiorRoom } from "./interiors.js";
 import { makeDateWalk, sampleDateWalk } from "./date-venues.js";
+import {homeDecorationCue,homeImprovClear,homeSeatNotice,maybeHomeImprov} from "./home-moments.js";
 import {
   HOME_GUEST_RADIUS,HOME_VISIT_ARRIVAL_MS, HOME_VISIT_DURATION_MS, createHomeRoutineState,
   homeApproachNear,homeCanStand, homeFurnitureSites, homeRoute, homeSiteWeight, homeRoutineDone,homeFollowup,homeMoment,
@@ -24,7 +25,8 @@ export function createHomeGuest(visit,profile,now,random=Math.random,{present=fa
     leaveAt:now+HOME_VISIT_DURATION_MS,phase:present?"idle":"arriving",
     options:homeFurnitureSites(visit.type), state:createHomeRoutineState(now,random),
     getWorldTime,random,site:null,point:null,walk:null,blockedSince:null,queued:null,followup:null,
-    linked:false,nextExitProbe:0,lastRequestAt:-Infinity,lastTick:now};
+    linked:false,nextExitProbe:0,lastRequestAt:-Infinity,lastTick:now,
+    didImprov:false,improvProbes:0,nextImprovAt:now+51_000,noticedSeat:false,seenSeat:null,nextSeatProbe:0};
 }
 function doorSpots(visit) {
   const {spawn}=interiorRoom(visit.type);
@@ -95,6 +97,32 @@ function routeFrom(visit,from,point,escapeStarts=null) {
   }
   return null;
 }
+function resumeExitFromWalk(visit,actor,interruptedWalk,exits){
+  if(!exits.length || !interruptedWalk?.track.length || gap(visit.position,actor)<HOST_EXIT_CLEARANCE)return null;
+  // A mid-stride point in a narrow, diagonal gap may have no adjacent
+  // A* lattice node. Rejoin a real endpoint of the already-approved walk
+  // before attempting the usual doorway route. Recheck the entire leg
+  // against the host's CURRENT position; this is not a warp or new radius.
+  const hostFree=p=>gap(visit.position,p)>=HOST_EXIT_CLEARANCE;
+  const nearby=[];
+  for(const leg of interruptedWalk.track)for(const point of [leg.from,leg.to]){
+    const distance=gap(actor,point);
+    if(distance>.012 && distance<=1.55 && hostFree(point) && !nearby.some(a=>gap(a.point,point)<.03))
+      nearby.push({point,distance});
+  }
+  nearby.sort((a,b)=>a.distance-b.distance);
+  for(const {point} of nearby.slice(0,3)){
+    const leg=homeRoute(visit,actor,point,hostFree);
+    if(leg?.length!==1)continue;
+    for(const exit of exits.slice(0,3)){
+      const route=homeRoute(visit,point,exit,hostFree);
+      if(!route)continue;
+      const walk=makeDateWalk(actor,[point,...route],1.78);
+      if(walk.ms<=MAX_ROUTE)return walk;
+    }
+  }
+  return null;
+}
 const weight = (random,list) => {
   const total=list.reduce((n,row)=>n+row.weight,0);
   if(total<=0)return -1;
@@ -148,15 +176,20 @@ function useFixture(guest,visit,actor,now) {
   guest.walk=null;
   guest.blockedSince=null;
   guest.until=now+site.action.ms;
-  const speak=site.action.cue && now-guest.state.spokenAt>=24_000 && guest.random()<.43;
+  const cue=homeDecorationCue(site,homeMoment(guest.getWorldTime?.(now)));
+  const play=site.action.id==="improv";
+  const quiet=guest.persona==="quiet" || guest.persona==="daydreamer";
+  if(play)guest.didImprov=true;
+  const speak=cue && now-guest.state.spokenAt>=(quiet?35_000:24_000) && guest.random()<(play?.60:quiet?.25:.43);
   if(speak)guest.state.spokenAt=now;
   const focus=site.seat??{...point,heading:Math.atan2(site.target.x-point.x,site.target.z-point.z),seat:0};
-  const handsBusy=site.seat || ["cook","prep","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
+  const handsBusy=play || site.seat || ["cook","prep","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
   const bagPoint=handsBusy?homeBagPoint(visit,focus):null;
   const homeRoutine={id:site.action.id,fixtureId:site.triggers,seatFixtureId:site.seat?site.fixtureId:null,ms:site.action.ms,
     ...(site.workPoint?{workPoint:site.workPoint}:{}),...(bagPoint?{bagPoint}:{}),
+    ...(play?{clip:site.action.clip}:{}),
     ...(site.action.id==="watch" && visit.homeTvSettings?.get(site.triggers)===true?{screenAlreadyOn:true}:{})};
-  return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?site.action.cue:null};
+  return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?cue:null};
 }
 
 export function clearHomeGuest(guest,visit,{detached=false}={}) {
@@ -185,7 +218,10 @@ function stopUsing(guest,visit,actor,now,complete=true,point=guestStandPoint(vis
     guest.until=now+450;
     return null;
   }
-  if(complete){
+  if(complete && guest.site.action.id==="improv"){
+    guest.followup=null;
+    guest.state.nextAt=now+4500;
+  }else if(complete){
     const action=guest.site.action;
     homeRoutineDone(guest.state,action,now,guest.random());
     // A short sequel gives occasional kitchen/sitting sequences a beginning
@@ -370,11 +406,12 @@ export function stepHomeGuest(guest,visit,actor,now) {
     guest.nextExitProbe=now+620;
     clearSite(guest,visit);
     let walk=null;
-    const starts=outwardStarts(visit,actor);
-    for(const point of nearExit(visit,actor).slice(0,5)){
+    const starts=outwardStarts(visit,actor),exits=nearExit(visit,actor).slice(0,5);
+    for(const point of exits){
       walk=routeFrom(visit,actor,point,starts);
       if(walk)break;
     }
+    walk??=resumeExitFromWalk(visit,actor,guest.walk,exits);
     if(!walk){
       // A guest already standing over the doorway may use it as-is instead
       // of walking back through the host to reach another approach marker.
@@ -407,7 +444,13 @@ export function stepHomeGuest(guest,visit,actor,now) {
   }
   if(tvOff(visit,guest.site) && (guest.phase==="using" || guest.phase==="walking"))
     return screenWentDark(guest,visit,actor,now);
-  if(guest.phase==="using")return now>=guest.until?stopUsing(guest,visit,actor,now):null;
+  const note=homeSeatNotice(guest,visit,actor,now);
+  if(note)return note;
+  if(guest.phase==="using"){
+    const interrupted=guest.site.action.id==="improv" &&
+      (gap(visit.position,actor)<guest.site.action.radius+.33 || gap(visit.position,actor)>4.15);
+    return interrupted || now>=guest.until?stopUsing(guest,visit,actor,now,!interrupted):null;
+  }
   if(guest.phase==="walking" || guest.phase==="departing"){
     const next=sampleDateWalk(guest.walk,now-guest.walkAt);
     const hostDistance=gap(visit.position,actor);
@@ -429,7 +472,8 @@ export function stepHomeGuest(guest,visit,actor,now) {
       return {kind:"pose",moving:true};
     }
     if(guest.phase==="departing")return {kind:"done",doorway:true};
-    if(!free(visit,guest.point,.63) || guest.site.seat && !guestSeatFree(visit,guest.site)){
+    if(!free(visit,guest.point,.63) || guest.site.seat && !guestSeatFree(visit,guest.site) ||
+      guest.site.action.id==="improv" && !homeImprovClear(visit,guest.point,guest.site.action.radius)){
       clearSite(guest,visit);guest.phase="idle";guest.state.nextAt=now+3800;
       return standing(actor,actor);
     }
@@ -440,7 +484,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
   guest.followup=null;
   const linked=follow?pickRoutine(guest,visit,actor,{acts:[follow]}):null;
   guest.linked=Boolean(linked);
-  const found=linked??pickRoutine(guest,visit,actor);
+  const found=linked??maybeHomeImprov(guest,visit,actor,now,point=>routeFrom(visit,actor,point))??pickRoutine(guest,visit,actor);
   if(!found){guest.state.nextAt=now+5000+guest.random()*3200;return null;}
   return walkToFixture(guest,visit,actor,found,now);
 }

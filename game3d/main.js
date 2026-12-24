@@ -1598,17 +1598,18 @@ const companionUi = createCompanionUi({
     if(actor) interiorWorld.people?.respond(actor.id,player);
     if(msg.emote?.pair==="high_five" && player.weaponMesh?.group.visible)text=companionText("high_five_hands_free");
     const voice=companionVoiceCue(msg.cue);
+    const silent=/^home_(?:moment_|notice_|tv_off$|prep$|request_prep$)/.test(msg.cue??"");
     const boardingVisible=msg.stage==="boarding" && !interiorState;
     if(boardingVisible || (!player.isInVehicle && (actor || !interiorState))){
       const primary=["party_chat","warm","neutral","awkward"].includes(msg.cue) || msg.cue?.startsWith("discover_") || msg.cue?.startsWith("home_request_");
       if(primary)docksidePhone.closeForDialogue();
       worldSpeech.companion({id:msg.messageId,npcId:msg.npcId,actorId:actor?.id,visitId:msg.visitId,
-        name:msg.name,presetId:msg.presetId,text,voice},{primary});
+        name:msg.name,presetId:msg.presetId,text,voice,silent},{primary});
       return;
     }
     let stop;
     if(npcChat.showLine({id:"town_"+msg.npcId,presetId:msg.presetId,name:msg.name},
-      text,3400,false,()=>stop?.(),()=>npcChat.hide()) && canPlayNpcVoice()){
+      text,3400,false,()=>stop?.(),()=>npcChat.hide()) && !silent && canPlayNpcVoice()){
       stop=playNpcVoice(audioCtx,sfxMaster,{cue:voice,npcId:msg.contact,presetId:msg.presetId},0,{handle:true});
       if(!stop)stop=null;
     }
@@ -1888,6 +1889,7 @@ const worldSpeech = createWorldSpeech({
       ? { root:entry.root, height:(entry.tag?.position.y ?? 1.75)+.37 } : null;
   },
   onNpcVoice(message, distance) {
+    if(message.silent)return;
     sfxNpcVoice({cue:message.voice??(message.kind==="reject"?"near":message.kind==="next"?"companion":"greet"),
       npcId:message.npcId, presetId:message.presetId },distance);
   },

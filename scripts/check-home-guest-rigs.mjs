@@ -205,3 +205,37 @@ for(const type of Object.keys(INTERIOR_TYPES).filter(isHomeInterior)){
 }
 console.log("Actual fixture contact: maximum lateral/vertical error and sampled frames",Object.fromEntries(
   Object.entries(maxWork).map(([key,[x,y,n]])=>[key,[+x.toFixed(3),+y.toFixed(3),n]])));
+
+// The whole animated silhouette matters, not just the body collision
+// capsule. Include carried handbags, hats, heels and all authored presets.
+const [{HOME_PLAYFUL_MOMENTS},{NPC_PRESETS}]=await Promise.all([
+  import("../shared/home-moments.js"),import("../npcs3d/presets.js"),
+]);
+const outfits=[...Object.keys(NPC_BODY_TYPES).map(body=>({body,handbagColor:"#bc6673"})),...NPC_PRESETS.map(p=>p.id)];
+const playful=Object.values(HOME_PLAYFUL_MOMENTS).flatMap(p=>p.options),extent={},vertex=vec();
+for(const outfit of outfits){
+  const built=buildNpc(outfit,{articulated:true});
+  for(const action of playful){
+    const entry={built,actor:{seat:0,homeRoutine:{id:"improv",clip:action.clip}}};
+    for(let sample=0;sample<=action.ms/50;sample++){
+      const t=sample*.05;
+      built.setPose("idle",0);
+      applyHomeActivityPose(entry,t);
+      built.group.updateMatrixWorld(true);
+      built.group.traverse(mesh=>{
+        const points=mesh.geometry?.getAttribute("position");
+        if(!points)return;
+        for(let i=0;i<points.count;i++){
+          vertex.fromBufferAttribute(points,i).applyMatrix4(mesh.matrixWorld);
+          const radius=Math.hypot(vertex.x,vertex.z);
+          extent[action.clip]=Math.max(extent[action.clip]??0,radius);
+          if(radius>=action.radius-.025)assert.fail(JSON.stringify({outfit:built.config.id,clip:action.clip,t,radius}));
+        }
+      });
+    }
+    clearHomeAccessories(entry);
+  }
+  built.dispose();
+}
+console.log(`Silent home moments: ${outfits.length} outfits, six existing emotes, maximum swept radius (metres)`,
+  Object.fromEntries(Object.entries(extent).map(([clip,radius])=>[clip,+radius.toFixed(3)])));

@@ -35,6 +35,44 @@ export const HOME_DIALOGUE = Object.freeze({
     ["There goes the mayor's twelve-minute apology.","Lá se vão os doze minutos de desculpas do prefeito.","Adiós a los doce minutos de disculpas del alcalde.","Addio ai dodici minuti di scuse del sindaco."],
     ["The quiet looks good on us.","O sossego combina com a gente.","Nos sienta bien el silencio.","Il silenzio ci dona."],
   ],
+  home_moment_robot:[
+    ["My audition to be replaced by a toaster.", "Meu teste pra ser substituída por uma torradeira.", "Mi audición para que me sustituya una tostadora.", "Il mio provino per farmi sostituire da un tostapane."],
+    ["If anybody asks, I was rebooting.", "Se alguém perguntar, eu tava reiniciando.", "Si alguien pregunta, me estaba reiniciando.", "Se qualcuno chiede, mi stavo riavviando."],
+  ],
+  home_moment_guitar:[
+    ["That solo was for an audience of one. Don't encourage me.", "Esse solo foi pra uma pessoa só. Não me dá corda.", "Ese solo era para una sola persona. No me animes.", "Quell'assolo era per una persona sola. Non incoraggiarmi."],
+    ["The band is on an indefinite imaginary hiatus.", "A banda tá num hiato imaginário por tempo indeterminado.", "La banda se tomó un descanso imaginario indefinido.", "La band si è presa una pausa immaginaria a tempo indeterminato."],
+  ],
+  home_moment_flex:[
+    ["I can carry every grocery bag in one trip. Probably.", "Eu carrego todas as sacolas numa viagem só. Provavelmente.", "Puedo cargar todas las bolsas de una vez. Probablemente.", "Porto tutte le buste in un viaggio solo. Probabilmente."],
+    ["Those furniture instructions said two people. I took that personally.", "O manual do móvel dizia duas pessoas. Levei pro lado pessoal.", "Las instrucciones del mueble decían dos personas. Me lo tomé a lo personal.", "Le istruzioni del mobile dicevano due persone. L'ho presa sul personale."],
+  ],
+  home_moment_sass:[
+    ["I'm practicing looking innocent. How bad is it?", "Tô praticando uma cara de inocente. Tá tão ruim assim?", "Estoy practicando mi cara de inocente. ¿Tan mal me sale?", "Mi sto esercitando a sembrare innocente. Va così male?"],
+  ],
+  home_moment_rehearsal:[
+    ["Sorry. I just remembered the worst encore I've ever seen.", "Foi mal. Lembrei do pior bis que já vi na vida.", "Perdón. Acabo de acordarme del peor bis que he visto.", "Scusa. Mi è tornato in mente il peggior bis che abbia mai visto."],
+  ],
+  home_moment_clap:[
+    ["A round of applause for whoever figured out those furniture instructions.", "Uma salva de palmas pra quem conseguiu entender o manual desse móvel.", "Un aplauso para quien entendió las instrucciones del mueble.", "Un applauso a chi ha capito le istruzioni del mobile."],
+  ],
+  home_notice_seat:[
+    ["Good. I thought we'd both be on our feet all night.", "Ainda bem. Achei que a gente fosse ficar de pé a noite toda.", "Qué bien. Pensé que íbamos a estar los dos de pie toda la noche.", "Meno male. Pensavo che saremmo rimasti in piedi tutta la notte."],
+    ["My favorite part of coming over is when there's no plan.", "Minha parte favorita de vir aqui é quando não tem plano nenhum.", "Mi parte favorita de venir es cuando no hay ningún plan.", "La cosa che preferisco delle visite è quando non c'è nessun programma."],
+    ["Comfy? That's your whole assignment for tonight.", "Tá confortável? Essa é sua missão de hoje.", "¿Estás a gusto? Esa es toda tu misión de hoy.", "Stai comodo? È tutta la tua missione di stasera."],
+  ],
+  home_notice_lamplight:[
+    ["Do you mind if I keep this lamp on? It's my favorite kind of quiet.", "Tudo bem se eu deixar essa luz acesa? É o tipo de sossego que eu gosto.", "¿Te importa si dejo esta lámpara encendida? Es el tipo de calma que me gusta.", "Ti dispiace se lascio accesa questa lampada? È il mio tipo di quiete."],
+    ["This lamp makes everything look like a good idea.", "Essa luz faz qualquer coisa parecer uma boa ideia.", "Con esta lámpara todo parece una buena idea.", "Con questa lampada tutto sembra una buona idea."],
+  ],
+  home_notice_boats:[
+    ["These boats have better pictures than anybody in my phone.", "Esses barcos têm fotos melhores que qualquer pessoa no meu celular.", "Estos barcos tienen mejores fotos que nadie en mi teléfono.", "Queste barche hanno foto migliori di chiunque nel mio telefono."],
+    ["I love that the boats get their own family photo wall.", "Adoro que os barcos têm uma parede de fotos de família só pra eles.", "Me encanta que los barcos tengan su propia pared de fotos familiares.", "Mi piace che le barche abbiano una parete di foto di famiglia tutta loro."],
+  ],
+  home_notice_entry:[
+    ["This is a dangerously convincing place to not leave yet.", "Esse banquinho é um argumento perigoso pra ficar mais um pouco.", "Este banco es un argumento peligroso para quedarme un rato más.", "Questa panca è un argomento pericolosamente convincente per restare ancora."],
+    ["I'm just sitting here while I forget what I came to say.", "Vou sentar aqui enquanto esqueço o que vim dizer.", "Me siento aquí mientras se me olvida lo que venía a decir.", "Mi siedo qui mentre dimentico quello che ero venuta a dire."],
+  ],
   home_mirror:[
     ["Hair: fine. Eyeliner: still dangerous.","Cabelo: ok. Delineado: ainda perigoso.","Pelo: bien. Delineado: sigue siendo peligroso.","Capelli: a posto. Eyeliner: ancora pericoloso."],
     ["This mirror is kinder than the one in my bathroom.","Esse espelho é mais gentil que o do meu banheiro.","Este espejo es más amable que el de mi baño.","Questo specchio è più gentile di quello del mio bagno."],
