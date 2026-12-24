@@ -63,6 +63,31 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
     "width:38px;height:38px;flex:0 0 auto;padding:4px;border:0;border-radius:8px;" +
     "background:transparent;line-height:1;cursor:pointer;pointer-events:auto;" +
     "display:flex;align-items:center;justify-content:center;transition:transform .12s";
+  bagButton.style.position = "relative";
+  const bagStyle = document.createElement("style");
+  bagStyle.textContent =
+    "@keyframes bag-store-pulse{0%{transform:scale(1)}30%{transform:scale(1.38) rotate(-4deg)}" +
+    "55%{transform:scale(.9) rotate(3deg)}78%{transform:scale(1.16)}100%{transform:scale(1)}}" +
+    "@keyframes bag-store-arrow{0%{opacity:0;transform:translate(-50%,-16px)}25%{opacity:1}" +
+    "70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,5px)}}" +
+    ".collecting-bag-button.bag-storing{animation:bag-store-pulse .55s ease-out}" +
+    ".bag-store-arrow{position:absolute;left:50%;top:-14px;pointer-events:none;" +
+    "animation:bag-store-arrow .55s ease-out forwards}";
+  document.head.appendChild(bagStyle);
+  function animateStored() {
+    bagButton.classList.remove("bag-storing");
+    void bagButton.offsetWidth; // restart animation on rapid pickups
+    bagButton.classList.add("bag-storing");
+    const arrow = document.createElement("span");
+    arrow.className = "bag-store-arrow";
+    arrow.innerHTML =
+      '<svg viewBox="0 0 9 7" width="18" height="14" shape-rendering="crispEdges" aria-hidden="true" ' +
+      'style="display:block;filter:drop-shadow(2px 2px 0 #1c1821)">' +
+      '<path fill="#1c1821" d="M3 0h3v3h3L4.5 7 0 3h3V0z"/>' +
+      '<path fill="#f2c14e" d="M4 1h1v3h2L4.5 6 2 4h2V1z"/></svg>';
+    bagButton.appendChild(arrow);
+    setTimeout(() => { arrow.remove(); bagButton.classList.remove("bag-storing"); }, 600);
+  }
   bagButton.addEventListener("mouseenter", () => { bagButton.style.transform = "scale(1.15)"; });
   bagButton.addEventListener("mouseleave", () => { bagButton.style.transform = ""; });
   // Sit in the vitals row, left of any companion party card and the heart /
@@ -91,7 +116,9 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
   }
   function setItemQuantity(itemId, quantity) {
     if (!bagStackSize(itemId) || !Number.isSafeInteger(quantity) || quantity < 0) return;
+    const grew = quantity > (inventory.get(itemId) || 0);
     if (quantity) inventory.set(itemId, quantity); else inventory.delete(itemId);
+    if (grew) animateStored();
     if (isOpen) renderBag();
   }
   function renderBag() {
