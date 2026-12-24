@@ -3,6 +3,7 @@ import { validatePropertyPlacements } from "../shared/property-map-validation.js
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { scheduleDailyHeat } from "./db/heat.js";
 import { createShopRoutes } from "./http/shop-routes.js";
+import { createDiscordRoutes } from "./http/discord-routes.js";
 import { createWaifuRoutes } from "./http/waifu-routes.js";
 import baseWorkshop from "../data/missions/story-workshop.json" with { type: "json" };
 import { appendFileSync, mkdirSync } from "fs";
@@ -689,6 +690,7 @@ export async function createGameServer(overrides = {}) {
     },
   });
   const shopRoutes = createShopRoutes({auth,store,readMap,seasonalClock:overrides.seasonalClock});
+  const discordRoutes = createDiscordRoutes({auth,store});
   const waifuRoutes = createWaifuRoutes({auth,store,
     isInGame: id => sockets.get(id)?.ws?.data?.state===SOCKET_STATE.ACTIVE,
   });
@@ -1038,6 +1040,7 @@ export async function createGameServer(overrides = {}) {
           (await leaderboardRoutes(req, url, cors)) ||
           (await featureRequestRoutes(req, url, cors, {isLocalRequest,publicOrigin})) ||
           (await shopRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
+          (await discordRoutes(req, url, cors)) ||
           (await propertyRoutes(req, url, cors)) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
