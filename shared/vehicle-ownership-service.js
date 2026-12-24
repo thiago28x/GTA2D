@@ -5,9 +5,12 @@ import {
   GARAGE_INTERACT_RADIUS,
   GARAGE_STORE_VEHICLE_RADIUS,
   canGarageStoreKind,
+  canGarageStoreSavedVehicle,
   extractDealershipsFromMap,
   extractGaragesFromMap,
   extractCustomsFromMap,
+  getVehicleKind,
+  isLandGarageStorableModel,
   isV1LiveVehicleKind,
 } from "./vehicle-ownership.js";
 import { VEHICLE_STATE } from "./protocol.js";
@@ -190,9 +193,53 @@ export function createVehicleOwnershipService({
         return { ...g, garage:cfg, hasAccess, reserved, free: Math.max(0, cfg.capacity - reserved) };
       });
       const dealerships = extractDealershipsFromMap(map);
+      const storableVehicles = [];
+      const liveCtx = resolveLiveContext(playerId);
+      if (liveCtx.ok && liveCtx.room?.vehicles?.vehicles) {
+        const accessible = garages.filter((g) => g.hasAccess);
+        const canClaimEntity = (entity, g) => {
+          if (!entity || entity.ownedVehicleId) return false;
+          if (entity.storyScripted || entity.storyVehicleOwner || entity.depotCabOwner || entity.escortVehicle) return false;
+          if (isPremiumVehicle(entity.modelId)) return false;
+          if (entity.state === VEHICLE_STATE.WRECKED || entity.state === VEHICLE_STATE.SINKING || entity.damage?.exploded) return false;
+          if (entity.driverId != null && entity.driverId !== playerId) return false;
+          const kind = getVehicleKind(entity.modelId);
+          if (!canGarageStoreSavedVehicle(g.garage, entity.modelId, kind)) return false;
+          return Math.hypot(entity.x - g.x, entity.z - g.z) <= GARAGE_STORE_VEHICLE_RADIUS;
+        };
+        const driven = liveCtx.player.vehicleId != null
+          ? liveCtx.room.vehicles.vehicles.get(liveCtx.player.vehicleId)
+          : null;
+        for (const g of accessible) {
+          if (Math.hypot(liveCtx.player.x - g.x, liveCtx.player.z - g.z) > GARAGE_INTERACT_RADIUS) continue;
+          let picked = driven && canClaimEntity(driven, g) ? driven : null;
+          if (!picked) {
+            let bestDist = GARAGE_STORE_VEHICLE_RADIUS;
+            for (const entity of liveCtx.room.vehicles.vehicles.values()) {
+              if (!canClaimEntity(entity, g)) continue;
+              const d = Math.hypot(entity.x - liveCtx.player.x, entity.z - liveCtx.player.z);
+              if (d <= 9 && d < bestDist) {
+                bestDist = d;
+                picked = entity;
+              }
+            }
+          }
+          if (picked) {
+            storableVehicles.push({
+              netId: picked.netId,
+              garageId: g.id,
+              modelId: picked.modelId,
+              kind: getVehicleKind(picked.modelId),
+              paint: picked.colorHex ?? null,
+              driving: picked.driverId === playerId,
+            });
+          }
+        }
+      }
       return {
         regionId: map?.regionId || regionId,
         vehicles,
+        storableVehicles,
         customsEnabled: !!store.sql,
         ownedGarages: garages.filter(g => g.hasAccess && g.garage.buyable).map(g => g.id),
         garages,
@@ -406,11 +453,17 @@ export function createVehicleOwnershipService({
       return withLock(`player:${playerId}`, async () => {
         const vehicle = await store.getOwnedVehicle(vehicleId);
         if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-        if (!isV1LiveVehicleKind(vehicle.kind)) {
-          return { ok: false, error: "VEHICLE_KIND_EDITOR_ONLY", kind: vehicle.kind };
-        }
-        if (!canGarageStoreKind(garage.garage, vehicle.kind)) {
-          return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind: vehicle.kind };
+        const canStoreSaved = vehicle.acquisitionType === "garage_park"
+          ? canGarageStoreSavedVehicle(garage.garage, vehicle.modelId, vehicle.kind)
+          : (isV1LiveVehicleKind(vehicle.kind) && canGarageStoreKind(garage.garage, vehicle.kind));
+        if (!canStoreSaved) {
+          return {
+            ok: false,
+            error: isV1LiveVehicleKind(vehicle.kind) || vehicle.acquisitionType === "garage_park"
+              ? "VEHICLE_KIND_NOT_ALLOWED"
+              : "VEHICLE_KIND_EDITOR_ONLY",
+            kind: vehicle.kind,
+          };
         }
         if (vehicle.garageId && vehicle.garageId !== garage.id) {
           return { ok: false, error: "WRONG_GARAGE", storedGarageId: vehicle.garageId };
@@ -429,8 +482,9 @@ export function createVehicleOwnershipService({
       });
     },
 
-    async storeVehicle({ playerId, vehicleId, garageId }) {
-      if(!validVehicleId(vehicleId))return{ok:false,error:"VEHICLE_NOT_FOUND"};
+    async storeVehicle({ playerId, vehicleId, netId, garageId }) {
+      const hasNetId = netId !== undefined && netId !== null && Number.isInteger(Number(netId));
+      if (!hasNetId && !validVehicleId(vehicleId)) return { ok: false, error: "VEHICLE_NOT_FOUND" };
       const ctx = resolveLiveContext(playerId);
       if (!ctx.ok) return ctx;
 
@@ -446,13 +500,66 @@ export function createVehicleOwnershipService({
       }
 
       return withLock(`player:${playerId}`, async () => {
+        // Claim and save a driven/parked world vehicle into the player's garage DB record.
+        if (hasNetId && !validVehicleId(vehicleId)) {
+          const entity = ctx.room.vehicles?.vehicles?.get(Number(netId));
+          if (!entity) return { ok: false, error: "VEHICLE_NOT_FOUND" };
+          if (entity.ownedVehicleId) {
+            if (entity.ownerId !== playerId) return { ok: false, error: "VEHICLE_IN_USE" };
+            vehicleId = entity.ownedVehicleId;
+          } else {
+            if (entity.storyScripted || entity.storyVehicleOwner || entity.depotCabOwner || entity.escortVehicle) {
+              return { ok: false, error: "VEHICLE_UNAVAILABLE" };
+            }
+            if (isPremiumVehicle(entity.modelId)) {
+              return { ok: false, error: "VEHICLE_UNAVAILABLE" };
+            }
+            if (entity.state === VEHICLE_STATE.WRECKED || entity.state === VEHICLE_STATE.SINKING || entity.damage?.exploded) {
+              return { ok: false, error: "VEHICLE_WRECKED" };
+            }
+            if (entity.driverId != null && entity.driverId !== playerId) {
+              return { ok: false, error: "VEHICLE_IN_USE" };
+            }
+            if (Math.hypot(entity.x - garage.x, entity.z - garage.z) > GARAGE_STORE_VEHICLE_RADIUS) {
+              return { ok: false, error: "VEHICLE_TOO_FAR" };
+            }
+            const kind = getVehicleKind(entity.modelId);
+            if (!canGarageStoreSavedVehicle(garage.garage, entity.modelId, kind)) {
+              return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
+            }
+            const valid = checkLiveContext(playerId, ctx, garage);
+            if (!valid.ok) return valid;
+            const stored = await store.claimAndStoreVehicle({
+              playerId,
+              modelId: entity.modelId,
+              paint: entity.colorHex ?? null,
+              garageId: garage.id,
+              garageConfig,
+            });
+            if (stored.ok) {
+              if (entity.driverId != null) {
+                const driver = ctx.room.players.get(entity.driverId);
+                if (driver?.vehicleId === entity.netId) ctx.room.vehicles.exitVehicle(driver, ctx.room.tickCount);
+              }
+              ctx.room.vehicles.removeVehicle(entity.netId);
+            }
+            return stored;
+          }
+        }
+
         const vehicle = await store.getOwnedVehicle(vehicleId);
         if (!vehicle || vehicle.ownerId !== playerId) return { ok: false, error: "VEHICLE_NOT_FOUND" };
-        if (!isV1LiveVehicleKind(vehicle.kind)) {
-          return { ok: false, error: "VEHICLE_KIND_EDITOR_ONLY", kind: vehicle.kind };
-        }
-        if (!canGarageStoreKind(garage.garage, vehicle.kind)) {
-          return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind: vehicle.kind };
+        const canStoreSaved = vehicle.acquisitionType === "garage_park"
+          ? canGarageStoreSavedVehicle(garage.garage, vehicle.modelId, vehicle.kind)
+          : (isV1LiveVehicleKind(vehicle.kind) && canGarageStoreKind(garage.garage, vehicle.kind));
+        if (!canStoreSaved) {
+          return {
+            ok: false,
+            error: isV1LiveVehicleKind(vehicle.kind) || vehicle.acquisitionType === "garage_park"
+              ? "VEHICLE_KIND_NOT_ALLOWED"
+              : "VEHICLE_KIND_EDITOR_ONLY",
+            kind: vehicle.kind,
+          };
         }
 
         let valid=checkLiveContext(playerId,ctx,garage);

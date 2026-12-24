@@ -5452,10 +5452,10 @@ function tick(now) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
     } else if (authoredSpot && (!near || authoredSpot.dist <= near.dist)) {
-      const canStoreDriven = authoredSpot.mode === "garage" && player.isInVehicle && Boolean(player.vehicle?.ownedVehicleId);
+      const canStoreDriven = authoredSpot.mode === "garage" && player.isInVehicle && Boolean(player.vehicle);
       text = isTouchDevice
         ? (canStoreDriven ? "STORE CAR" : authoredSpot.spot.label)
-        : (canStoreDriven ? `E: Store car · ${authoredSpot.spot.label}` : `E: ${authoredSpot.spot.label}`);
+        : (canStoreDriven ? `E: Store vehicle · ${authoredSpot.spot.label}` : `E: ${authoredSpot.spot.label}`);
     } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
       text = `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";

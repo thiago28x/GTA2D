@@ -342,9 +342,51 @@ export function createGarageUI({
       return;
     }
 
+    const storable = (state?.storableVehicles || []).find((c) => c.garageId === garage.id);
+    if (storable) {
+      const full = reserved >= garage.garage.capacity;
+      const saveCard = el("div", "vk-garage-card");
+      const info = el("div", "vk-garage-card-info");
+      info.append(el("div", "vk-garage-card-title", `${vehicleName(storable.modelId)} (${storable.kind})`));
+      const meta = el("div", "vk-garage-card-meta");
+      meta.append(el("span", null, full ? "Garage full · free a bay to store this vehicle" : "Parked here · Save to this garage"));
+      if (storable.paint) {
+        const swatch = el("span", "vk-garage-swatch");
+        swatch.style.backgroundColor = storable.paint;
+        meta.append(swatch);
+      }
+      info.append(meta);
+      const actions = el("div", "vk-garage-actions");
+      const saveBtn = el("button", "vk-garage-btn is-primary", full ? "Garage full" : "Store in garage");
+      saveBtn.type = "button";
+      saveBtn.disabled = busy || full;
+      saveBtn.dataset.storeNetId = String(storable.netId);
+      if (!full) {
+        saveBtn.setAttribute("aria-keyshortcuts", "E");
+        primaryAction = saveBtn;
+      }
+      saveBtn.addEventListener("click", () => {
+        runAction(null, async () => {
+          const res = await api(`/api/garages/${encodeURIComponent(garage.id)}/store`, {
+            method: "POST",
+            body: JSON.stringify({ netId: storable.netId }),
+          });
+          if (res?.vehicle?.id) selectedVehicleId = res.vehicle.id;
+          statusErrorCode = null;
+          statusText = `Saved ${vehicleName(res.vehicle?.modelId || storable.modelId)} to ${garage.label}.`;
+          return res;
+        });
+      });
+      actions.append(saveBtn);
+      saveCard.append(info, actions);
+      body.append(saveCard);
+    }
+
     const vehicles = state?.vehicles || [];
     if (!vehicles.length) {
-      body.appendChild(el("p", "vk-garage-note", "Visit Vice Key Auto Sales for your first car."));
+      if (!storable) {
+        body.appendChild(el("p", "vk-garage-note", "Drive a car into this garage to store it, or visit Vice Key Auto Sales."));
+      }
       return;
     }
 
@@ -420,10 +462,10 @@ export function createGarageUI({
         actions.appendChild(retBtn);
       }
       if (!pendingDelivery && out && !waitingForReturn(v) && (!atHome || v.nearHome !== false)) {
-        const drivingHere = v.id === activeDrivenVehicleId || v.garageState === "driving";
+        const drivingHere = v.id === drivenVehicleId || v.garageState === "driving";
         const storeBtn = el("button", `vk-garage-btn${drivingHere ? " is-primary" : ""}`, drivingHere ? "Store here" : "Store");
         storeBtn.type = "button";
-        if (drivingHere && isSelected) {
+        if (drivingHere && isSelected && !primaryAction) {
           storeBtn.setAttribute("aria-keyshortcuts", "E");
           primaryAction = storeBtn;
         }

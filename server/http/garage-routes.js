@@ -145,6 +145,7 @@ export function createGarageRoutes({ auth, vehicleService, store }) {
       const result = await vehicleService.storeVehicle({
         playerId: a.user.id,
         vehicleId: body.value.vehicleId,
+        netId: body.value.netId,
         garageId: decodePathSegment(storeMatch[1]),
       });
       if (!result.ok) return err(errorStatus(result.error), result.error, garageMessage(result.error), cors);

@@ -1,7 +1,7 @@
 import { prepareBuild } from "./customs.js";
 import { withResprayFinish } from "../../shared/respray-paints.js";
 import crypto from "crypto";
-import { canGarageStoreKind, getVehicleKind } from "../../shared/vehicle-ownership.js";
+import { canGarageStoreKind, canGarageStoreSavedVehicle, getVehicleKind } from "../../shared/vehicle-ownership.js";
 
 function parseJsonObj(val) {
   if (!val) return {};
@@ -501,7 +501,7 @@ export const pgVehicleMethods = {
         return { ok: false, error: "VEHICLE_NOT_ACTIVE_HERE" };
       }
       const kind = vehicle.kind || getVehicleKind(vehicle.vehicle_model);
-      if (garageConfig && !canGarageStoreKind(garageConfig, kind)) {
+      if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, vehicle.vehicle_model, kind)) {
         return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
       }
       if (garageConfig && Number.isFinite(garageConfig.capacity)) {
@@ -520,6 +520,44 @@ export const pgVehicleMethods = {
         RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
       `;
       return { ok: true, vehicle: rowToPublicVehicle(updated) };
+    });
+  },
+
+  async claimAndStoreVehicle({
+    playerId,
+    modelId,
+    paint = null,
+    garageId,
+    garageConfig,
+  }) {
+    const kind = getVehicleKind(modelId);
+    return this.sql.begin(async (tx) => {
+      const [player] = await tx`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+      if (!player) return { ok: false, error: "PLAYER_NOT_FOUND" };
+      if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, modelId, kind)) {
+        return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
+      }
+      if (garageConfig && Number.isFinite(garageConfig.capacity)) {
+        const [{ count }] = await tx`
+          SELECT COUNT(*)::int AS count FROM owned_vehicles
+          WHERE owner_player_id = ${playerId} AND garage_id = ${garageId}
+        `;
+        if (count >= garageConfig.capacity) {
+          return { ok: false, error: "GARAGE_FULL", capacity: garageConfig.capacity };
+        }
+      }
+      const vehicleId = crypto.randomUUID();
+      const [inserted] = await tx`
+        INSERT INTO owned_vehicles (
+          id, owner_player_id, vehicle_model, kind, color_hex, customization,
+          garage_id, status, acquisition_type, acquisition_reference
+        ) VALUES (
+          ${vehicleId}::uuid, ${playerId}, ${modelId}, ${kind}, ${paint}, '{}'::jsonb,
+          ${garageId}, 'stored', 'garage_park', ${garageId}
+        )
+        RETURNING id, owner_player_id, vehicle_model, kind, color_hex, customization, garage_id, status, acquisition_type, acquired_at, updated_at
+      `;
+      return { ok: true, vehicle: rowToPublicVehicle(inserted) };
     });
   },
 

@@ -1,6 +1,6 @@
 import { withResprayFinish } from "./respray-paints.js";
 import { recordEconomyStats } from "./player-stats.js";
-import { canGarageStoreKind, getVehicleKind } from "./vehicle-ownership.js";
+import { canGarageStoreKind, canGarageStoreSavedVehicle, getVehicleKind } from "./vehicle-ownership.js";
 
 export function toPublicVehicle(v) {
   if (!v) return null;
@@ -396,7 +396,7 @@ export const memoryVehicleMethods = {
     ) {
       return { ok: false, error: "VEHICLE_NOT_ACTIVE_HERE" };
     }
-    if (garageConfig && !canGarageStoreKind(garageConfig, vehicle.kind)) {
+    if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, vehicle.modelId, vehicle.kind)) {
       return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind: vehicle.kind };
     }
     if (garageConfig && Number.isFinite(garageConfig.capacity)) {
@@ -416,6 +416,48 @@ export const memoryVehicleMethods = {
     vehicle.activeRoomId = null;
     vehicle.activeServerId = null;
     vehicle.updatedAt = new Date().toISOString();
+    return { ok: true, vehicle: toPublicVehicle(vehicle) };
+  },
+
+  async claimAndStoreVehicle({
+    playerId,
+    modelId,
+    paint = null,
+    garageId,
+    garageConfig,
+  }) {
+    if (!this.players.has(playerId)) return { ok: false, error: "PLAYER_NOT_FOUND" };
+    const kind = getVehicleKind(modelId);
+    if (garageConfig && !canGarageStoreSavedVehicle(garageConfig, modelId, kind)) {
+      return { ok: false, error: "VEHICLE_KIND_NOT_ALLOWED", kind };
+    }
+    if (garageConfig && Number.isFinite(garageConfig.capacity)) {
+      let count = 0;
+      for (const v of this.ownedVehicles.values()) {
+        if (v.ownerId === playerId && v.garageId === garageId) count++;
+      }
+      if (count >= garageConfig.capacity) {
+        return { ok: false, error: "GARAGE_FULL", capacity: garageConfig.capacity };
+      }
+    }
+    const now = new Date().toISOString();
+    const vehicle = {
+      id: newId(),
+      ownerId: playerId,
+      modelId,
+      kind,
+      paint,
+      upgrades: {},
+      garageId,
+      status: "stored",
+      acquisitionType: "garage_park",
+      activeSessionId: null,
+      activeRoomId: null,
+      activeServerId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.ownedVehicles.set(vehicle.id, vehicle);
     return { ok: true, vehicle: toPublicVehicle(vehicle) };
   },
 
