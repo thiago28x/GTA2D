@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { BENCH_SETTLE_SECONDS } from "../shared/ambient-bench.js";
+import { applyAmbientBenchSeat } from "./ambient-bench-pose.js";
 import { createNpcFishingRod, settleNpcFishingLine } from "./npc-fishing-prop.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
 
@@ -121,7 +123,7 @@ export function clearAmbientLifePose(entry) {
   entry.ambient=null;
 }
 
-export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod) {
+export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod,benchY) {
   const activity=AMBIENT_ACTIVITY_BY_POSE[npc.pose];
   if(!activity){clearAmbientLifePose(entry);return false;}
   const {id}=activity,built=entry.built;
@@ -133,7 +135,7 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
   const age=Number.isFinite(npc.animPhase)?npc.animPhase:0;
   if(age>=0)entry.ambient.lastPhase=age;
   const t=age<0?(entry.ambient.lastPhase??.6):age;
-  const amount=eased(Math.abs(age)/(id==="sunbathe"?.78:.48));
+  const amount=eased(Math.abs(age)/(role==="seated"?BENCH_SETTLE_SECONDS:id==="sunbathe"?.78:.48));
   const {bodyPivot:h,headPivot:head,leftArmPivot:l,rightArmPivot:r,leftLegPivot:ll,rightLegPivot:rl,hipY}=built.parts;
   const prop=entry.ambient.prop;
   if(prop)prop.visible=amount>.17;
@@ -145,6 +147,7 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
     return true;
   }
   built.setPose(id==="fish"?"fish":"idle",t);
+  const seated=role==="seated"&&applyAmbientBenchSeat(built,benchY,amount);
   const sway=Math.sin(t*2.2), other=Math.sin(t*1.17);
   const arm=(a,x,y=0,z=0)=>a.rotation.set(x*amount,y*amount,z*amount);
   switch(id){
@@ -186,8 +189,9 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
     case "snack":
     case "breaktime":{
       const sip=pulse(t,5.8,.8,3.6);
-      arm(r,-.62-1.37*sip,.19*sip,-.09);
+      arm(r,seated?-.42-.88*sip:-.62-1.37*sip,.19*sip,-.09);
       arm(l,-.18,0,.14);head.rotation.x=(-.16*sip+.07*other)*amount;
+      if(seated)built.parts.rightElbow.rotation.x=(-.31-1.13*sip)*amount;
       h.rotation.z=.055*amount;break;
     }
     case "gossip":{
@@ -254,7 +258,10 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
     }
     case "doze":{
       const nod=pulse(t,8,.5,5.05), snap=pulse(t,8,5,5.8);
-      arm(l,-.63,-.41,.24);arm(r,-.59,.37,-.16);
+      if(seated){
+        arm(l,-.26,-.06,.07);arm(r,-.24,.08,-.07);
+        built.parts.leftElbow.rotation.x=built.parts.rightElbow.rotation.x=-.43*amount;
+      }else{arm(l,-.63,-.41,.24);arm(r,-.59,.37,-.16);}
       head.rotation.set((.68*nod-.39*snap)*amount,.10*other*amount,.13*nod*amount);
       h.rotation.x=.16*nod*amount;h.rotation.z=(.05+.09*nod)*amount;
       break;

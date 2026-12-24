@@ -6,6 +6,7 @@ mock.module("three",()=>THREE);
 const { buildNpc } = await import("../npcs3d/builders.js");
 const { installNpcPixelCanvas } = await import("../scripts/test-fixtures/npc-pixel-canvas.mjs");
 const { applyAmbientLifePose, clearAmbientLifePose } = await import("./ambient-life-pose.js");
+const { NpcRenderer } = await import("./npc-renderer.js");
 
 test("outdoor activities use current NPC rigs, finite silhouettes and disposable cosmetic props",()=>{
   const fixture=installNpcPixelCanvas(THREE);
@@ -70,6 +71,37 @@ test("eligible sunbathers settle above, not through, their towels",()=>{
         expect(body.min.y).toBeLessThan(towel.max.y+.07);
       }
       clearAmbientLifePose(entry);built.dispose();
+    }
+  } finally {fixture.restore();}
+});
+
+test("occupied real bench resolves the right fixture and keeps articulated shoes by the pavement",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    for(const scale of [.70,.76,.84]){
+      const map={regionId:"rust-harbor-3",terrain:{},objects:[
+        {id:"missing",assetType:"house:rh-bench",pos:[0,0,0],scale:.88,deleted:true},
+        {id:"authored",assetType:"house:rh-bench",pos:[0,0,0],scale,rotY:0}
+      ]};
+      const r=new NpcRenderer(new THREE.Group(),map,{reuseNpcAtlases:false});
+      for(const presetId of ["dock_worker","biker_heavy","jogger_woman","neon_club"]){
+        const at={id:presetId,presetId,pose:"life:doze.seated",animPhase:3.5,heading:0,x:-.41*scale,z:.032*scale,floorY:0};
+        r.sync([at]);
+        const e=r.entries.get(presetId), p=e.built.parts;
+        e.built.group.updateMatrixWorld(true);
+        expect(e.articulated).toBe(true);
+        expect(e.ambientBench.height).toBeCloseTo(.531*scale,4);
+        expect(p.bodyPivot.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(e.ambientBench.height);
+        expect(p.bodyPivot.getWorldPosition(new THREE.Vector3()).y).toBeLessThan(e.ambientBench.height+.025);
+        const shoe=new THREE.Box3().setFromObject(p.leftLegPivot);
+        expect(shoe.min.y).toBeGreaterThan(-.05);
+        expect(shoe.min.y).toBeLessThan(.09);
+        expect(p.leftKnee.rotation.x).toBeGreaterThan(.7);
+        r.sync([{...at,pose:"walk",animPhase:1}]);
+        expect(r.entries.get(presetId).articulated).toBe(false);
+        expect(r.entries.get(presetId).ambient?.id).toBeUndefined();
+      }
+      r.sync([]);
     }
   } finally {fixture.restore();}
 });

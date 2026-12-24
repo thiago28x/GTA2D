@@ -1,4 +1,5 @@
 import { applyAmbientLifePose, clearAmbientLifePose } from "./ambient-life-pose.js";
+import { ambientBenchPose, nearestAmbientBench } from "../shared/ambient-bench.js";
 import { createNpcFishingRod } from "./npc-fishing-prop.js";
 import { WildlifeRenderer } from "./wildlife-renderer.js";
 import { isWildlife } from "../shared/population-authoring.js";
@@ -186,7 +187,8 @@ export class NpcRenderer {
         npc.dance ? padHeight(this.map,npc.x,npc.z) : -Infinity);
 
       let entry = this.entries.get(npc.id);
-      const articulated = Boolean(npc.dance || npc.companionBusy || (npc.companionId && npc.inVehicle));
+      const benchPose=ambientBenchPose(npc.pose);
+      const articulated = Boolean(benchPose||npc.dance || npc.companionBusy || (npc.companionId && npc.inVehicle));
       const newlySeen = !entry || entry.presetId !== npc.presetId;
       if (newlySeen || entry.articulated !== articulated) {
         if (entry) this._remove(entry);
@@ -278,12 +280,15 @@ export class NpcRenderer {
         } else {
           entry.built.group.position.set(npc.x, floor + 0.04, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
+          if(benchPose&&(!entry.ambientBench||entry.ambientBench.map!==this.map)){
+            entry.ambientBench={map:this.map,height:nearestAmbientBench(this.map,npc)?.height};
+          }else if(!benchPose&&entry.ambientBench)entry.ambientBench=null;
           if (npc.companionBusy && npc.pose!=="walk" && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
             // The emote is private, transient and never overrides locomotion or a fall.
           } else if (entry.dance) {
             entry.built.setPose("idle",npc.animPhase);
             applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
-          } else if (!applyAmbientLifePose(entry,npc,addSceneryProp)) {
+          } else if (!applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height)) {
             entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
               ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
             // Emit car-price-scaled hearts when beckoning and random disgusted

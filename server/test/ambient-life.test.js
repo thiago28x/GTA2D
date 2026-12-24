@@ -42,7 +42,7 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
   const kindExpectations={
     "vice-key-1":["beach","market","bank","cafe"],
     "mangrove-bay-2":["bank","gear","market","promenade"],
-    "rust-harbor-3":["industrial","cafe","market","social"],
+    "rust-harbor-3":["industrial","cafe","market","social","bench"],
   };
   for(const [id, kinds] of Object.entries(kindExpectations)){
     const map=mapFor(id), {colliders,buildingAnchors}=buildIslandStaticLayout({map});
@@ -66,6 +66,11 @@ test("real Vice Key, Mangrove Bay and Rust Harbor derive usable and distinct hab
       expect(habitat.canWalk(s.x,s.z,{seat:true})).toBe(true);
       expect(AMBIENT_ISLANDS[id][s.kind].every(a=>Object.hasOwn(AMBIENT_ACTIVITIES,a))).toBe(true);
       if(s.pair)expect(habitat.routeBetween(s,s.pair,{bends:false})).toBeTruthy();
+      if(s.bench){
+        expect(s.kind).toBe("bench");
+        expect(onCustomLand(s.bench.seat.x,s.bench.seat.z,.45,map.terrain)).toBe(true);
+        expect(Math.abs(s.bench.height)).toBeLessThan(100);
+      }
       if(Number.isFinite(s.waterHeading)){
         for(const d of [1.75,2.70])expect(onCustomLand(s.x+d*Math.sin(s.waterHeading),s.z+d*Math.cos(s.waterHeading),0,map.terrain)).toBe(false);
       }
@@ -237,4 +242,33 @@ test("a shopper visibly carries the same bag while walking out, but not if a rea
   shopper.reaction={type:"panic"};
   hit.ticks(.05,.05);
   expect(shopper.pose).not.toBe("life:shop.exit");
+});
+
+test("a bench uses its real authored height and safe front, and is skipped when obstructed",()=>{
+  const map={regionId:"rust-harbor-3",terrain:{authoredOnly:true,polygon:[[-20,-20],[20,-20],[20,20],[-20,20]]},
+    roads:{paths:[]},objects:[{id:"bench-model",assetType:"house:rh-bench",category:"flat",source:"added",pos:[6,0,0],scale:.76,rotY:Math.PI/2}]};
+  const where=createAmbientHabitats({map}).sites.find(s=>s.kind==="bench");
+  expect(where).toBeTruthy();
+  expect(where.bench.height).toBeCloseTo(.531*.76);
+  expect(where.x).toBeGreaterThan(where.bench.seat.x+.8);
+  expect(createAmbientHabitats({map,colliders:[{x:where.x,z:where.z,halfW:.25,halfD:.25}]}).sites.find(s=>s.kind==="bench")).toBeUndefined();
+  map.objects[0].scale=.45;
+  expect(createAmbientHabitats({map}).sites.find(s=>s.kind==="bench")).toBeUndefined();
+});
+
+test("a diner-bench resident backs onto the seat then uses the same guarded front when interrupted",()=>{
+  const site={id:"bench-demo",kind:"bench",x:0,z:0,heading:0,bench:{height:.40,seat:{x:0,z:-.91}}};
+  const bench=fakeDirector({kind:"bench",sites:[site],activities:["doze"],people:[makeNpc("dozing",-2,0)]});
+  const worldTime=.9;
+  bench.ticks(.05,6,{worldTime});
+  const npc=bench.npcs[0];
+  expect(npc.pose).toBe("life:doze.seated");
+  expect(npc.z).toBeCloseTo(site.bench.seat.z,2);
+  expect(unpackPedestrian(packPedestrian(npc)).pose).toBe("life:doze.seated");
+  bench.ticks(.05,.2,{worldTime,observers:[{x:0,z:6,ambientQuiet:true}]});
+  expect(bench.director.inspect().scenes[0]?.stage).toBe("return");
+  expect(npc.z).toBeGreaterThan(site.bench.seat.z);
+  bench.ticks(.05,5,{worldTime,observers:[{x:0,z:6,ambientQuiet:true}]});
+  expect(bench.director.inspect().scenes).toHaveLength(0);
+  expect(Math.hypot(npc.x+2,npc.z)).toBeLessThan(.10);
 });
