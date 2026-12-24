@@ -18,7 +18,7 @@ export const upgrades = Object.freeze({
   endurance: rule(.03, {mango:10,honeycomb:5}, {keyLime:8,banana:8}, {guava:8,papaya:4}),
   luck: rule(.02, {"conch-blue":5,rarePearl:1}, {"conch-white":8,vintagePostcard:4}, {"conch-orange":8,vintage45:3}),
   motorhead: rule(.02, {sparkPlug:5,hubcap:3}, {chromeTrim:4,sparkPlug:4}, {hubcap:5,seaGlass:5}),
-  capacity: rule(2, {hubcap:3,seaGlass:5}, {hubcap:2,goldenFlamingo:1}, {chromeTrim:3,vintageDress:1}),
+  capacity: rule(2, {hubcap:3,seaGlass:5}, {sparkPlug:3,goldenFlamingo:1}, {chromeTrim:3,vintageDress:1}),
   swimming: rule(.05, {freshCoconut:5,"crab-red":3}, {"crab-yellow":4,"frog-marsh":4}, {"crab-blue":4,"frog-green":4}),
   detection: rule(.10, {seaGlass:8,doubloon:1}, {"lizard-green":6,vintagePostcard:3}, {"lizard-blue-tail":6,vintage45:2}),
 });

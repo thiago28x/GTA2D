@@ -577,7 +577,7 @@ renderer.target.set(player.x, 0.6, player.z);
 // Actual server-authoritative bag UI.
 const collectingBag = createCollectingBag({
   sendAction:request=>net.sendCollectionAction(request),
-  canOpen:()=>!handoffLocked&&!isCrossingDoor()&&!wardrobeMenu?.open&&!missionReactionOpen()&&!docksidePhone.isOpen&&settingsOverlay.hidden&&!islandMap.open&&!shopMenu.open&&!garageUI.isOpen(),
+  canOpen:()=>!handoffLocked&&!isCrossingDoor()&&!wardrobeMenu?.open&&!missionReactionOpen()&&!npcUi.conversation&&!npcUi.storyOpen&&!worldSpeech.talking&&!docksidePhone.isOpen&&settingsOverlay.hidden&&!islandMap.open&&!shopMenu.open&&!garageUI.isOpen(),
   onOpen:()=>{clearGameplayInput();pointerAim.fireHeld=false;sfxHornStop();},
   onClose:()=>canvas.focus({preventScroll:true}),
   onState:state=>{player.collectionRanks=state.ranks;worldVehicles.collectionRanks=state.ranks;},
@@ -5333,6 +5333,7 @@ function tick(now) {
   const wasHandoffScene=handoffLocked;
   const handoffScene = updateHandoffLock(run,now);
   if (handoffScene) {
+    if(collectingBag.open)collectingBag.close();
     doorMarkers.setVisible(false);
     pickupWorld.setVisible(false);
     waypointMarker.group.visible=false;

@@ -221,6 +221,11 @@ test("current Vice Key supports every playable collectible over rotating pools; 
       for(const item of world.snapshot()){seen.add(item.itemId);global.add(item.itemId);}
     }
     expect(seen.size).toBeLessThan(collectionIds.length);
+    // Even the starter bag can be upgraded in every window. No six-hour
+    // dead ends: at least one of each skill's recipes uses present items.
+    for(const definition of Object.values(upgrades)){
+      expect(definition.recipes.some(recipe=>Object.keys(recipe).every(id=>seen.has(id)))).toBe(true);
+    }
   }
   expect([...global].sort()).toEqual([...collectionIds].sort());
 },30000);

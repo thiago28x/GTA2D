@@ -13,7 +13,7 @@ Find materials → unlock entries in the permanent Compendium → spend material
 
 ## Permanent upgrades (10 ranks each)
 
-Each has three alternative recipes. The current rank determines ingredient cost and effects. Costs scale by `ceil(base × (1 + 0.24 × rank))` except one-copy dress/ornament shortcuts. Every upgrade has an attainable non-premium route from the initial bag, verified at all ranks. Ingredients overlap across recipes and competing XP conversion.
+Each has three alternative recipes. The current rank determines ingredient cost and effects. Costs scale by `ceil(base × (1 + 0.24 × rank))` except one-copy dress/ornament shortcuts. Every upgrade has an attainable non-premium route from the initial bag, verified at all ranks, and at least one recipe uses available materials in every Vice Key rotation. Ingredients overlap across recipes and competing XP conversion.
 
 | Upgrade | Effect per rank | Rank 1 example |
 | --- | --- | --- |
@@ -34,5 +34,10 @@ Collection metadata is additive in the existing JSONB player_flags row `collecti
 
 - Real authored Vice Key simulation: all six fruit types are harvestable; all 27 playable entries appear across a simulated week. Each six-hour window exposes 20 distinct items including fruit, so one sweep cannot complete the book. Existing roads and map geometry were untouched.
 - Focused tests exercise alternate recipe coverage and bag affordability at every rank, clock windows, personal bonus/cap, first-time flamingo flags, last-copy and bulk conversion, duplicate/stale/concurrent requests, private WebSocket receipts and rejoin, disposable PostgreSQL rollback and restart, and real movement effects.
-- Actual Chromium game: used the E interaction for an animated crab, opened the bag, confirmed last-copy conversion (25→30 XP), saw the entry remain unlocked, used seeded recipe materials to click Deep Pockets and observed 12→14 slots. Escape restored control. Desktop 1280×800 and actual touch-mode landscape iframe 844×390 render checked; no browser runtime exceptions. Recipe seed was a QA fixture, not a claim of a full grind playthrough.
+- Actual Chromium game: used the E interaction for an animated crab, opened the bag, confirmed last-copy conversion (25→30 XP), saw the entry remain unlocked, used seeded recipe materials to click Deep Pockets and observed 12→14 slots. Treasure Hunter also updated the actual player rank to 1, and Escape restored control. Desktop 1280×800 and real touch taps on the 844×390 landscape game (Bag and Upgrades) checked; no browser runtime exceptions. Recipe seed was a QA fixture, not a claim of a full grind playthrough.
 - Deferred after V1: actual handheld performance and session-length balance, player-facing storage/display, additional recipes, market and story integration. No production or dev merge in this feature branch.
+
+### Regression results
+
+- Final focused run: **41 passed, 0 failed** (3,128 assertions, 12 files), including real WebSocket account isolation, PostgreSQL rollback/restart, all recipe paths present in each Map 1 rotation, lazy detection rendering and release bundling.
+- The broader run on the immediately preceding integrated candidate: **1,411 passed / 14 failed** (1,425 tests). Ten failures match previously documented map/art/traffic/steering debt. Two WebSocket lifecycle failures were reproduced on untouched `eeeaf36` in the same cloud environment; the remaining story admission and global-chat timing failures both passed the final focused rerun. No new reproducible collectibles regression was found. The whole suite is not green.

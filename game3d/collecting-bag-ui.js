@@ -76,7 +76,7 @@ body.touch-device .collection-tabs button{padding:8px 2px}
 body.touch-device .collection-card{min-height:75px;padding:5px}
 body.touch-device .collection-icon{font-size:25px}
 body.touch-device .collection-grid{grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:5px}
-body.touch-device .collection-upgrade-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}body.touch-device .collection-upgrade{padding:var(--hud-pad,6px);gap:5px}body.touch-device .collection-empty{min-height:75px}
+body.touch-device .collection-upgrade-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}body.touch-device .collection-upgrade{padding:var(--hud-pad,6px);gap:5px}body.touch-device .collection-panel .collection-option{min-height:32px}body.touch-device .collection-panel .collection-action{min-height:36px}body.touch-device .collection-empty{min-height:75px}
 body.touch-device .collection-status{padding:4px var(--hud-pad,6px);min-height:20px}
 @media(max-width:600px){.collection-upgrade-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:470px){.collection-upgrade-grid,body.touch-device .collection-upgrade-grid{grid-template-columns:1fr}.collection-head h2{font-size:17px}.collection-level-label{font-size:10px}.collection-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}}
 `;
@@ -121,9 +121,9 @@ export function createCollectingBag({sendAction=()=>false,onOpen=()=>{},onClose=
   function render(){
     const level=collectionLevel(state.xp),floor=collectionLevelFloor(level),next=collectionLevelFloor(level+1);
     root.querySelector("[data-level]").textContent=t("level")+" "+level;
-    root.querySelector("[data-xp]").textContent=state.xp+" XP";
+    root.querySelector("[data-xp]").textContent=state.xp+" / "+next+" XP";
     root.querySelector("[data-meter]").style.width=(100*(state.xp-floor)/(next-floor))+"%";
-    root.querySelector("[data-slots]").textContent=bagSlots([...inventory].map(([itemId,quantity])=>({itemId,quantity})))+" / "+bagCapacity(state.ranks)+" "+t("slots")+"  ·  "+state.found.length+"/"+collectionIds.length;
+    root.querySelector("[data-slots]").textContent=bagSlots([...inventory].map(([itemId,quantity])=>({itemId,quantity})))+" / "+bagCapacity(state.ranks)+" "+t("slots")+"  ·  "+state.found.length+"/"+collectionIds.length+" "+t("discoveries");
     for(const button of root.querySelectorAll("[data-tab]"))button.setAttribute("aria-selected",String(button.dataset.tab===tab));
     root.querySelector("[data-status]").textContent=pending?t("pending"):status;
     const scroll=body.scrollTop;
@@ -131,7 +131,8 @@ export function createCollectingBag({sendAction=()=>false,onOpen=()=>{},onClose=
       const ids=collectionIds.filter(id=>inventory.has(id));
       const used=bagSlots([...inventory].map(([itemId,quantity])=>({itemId,quantity})));
       const empty=Math.max(0,bagCapacity(state.ranks)-used);
-      body.innerHTML=`<div class="collection-grid">${ids.map(id=>itemMarkup(id,inventory.get(id),id===selected)).join("")}${Array.from({length:empty},()=>'<div class="collection-empty" aria-hidden="true">+</div>').join("")}</div>`+(!ids.length?`<p>${t("empty")}</p>`:"")+renderDetail();
+      const stacks=ids.flatMap(id=>{const size=bagStackSize(id), cards=[];for(let remaining=inventory.get(id);remaining>0&&cards.length<bagCapacity(state.ranks);remaining-=size)cards.push(itemMarkup(id,Math.min(size,remaining),id===selected));return cards;});
+      body.innerHTML=`<div class="collection-grid">${stacks.join("")}${Array.from({length:empty},()=>'<div class="collection-empty" aria-hidden="true">+</div>').join("")}</div>`+(!ids.length?`<p>${t("empty")}</p>`:"")+renderDetail();
     } else if(tab==="compendium"){
       const families=[...new Set(collectionIds.map(id=>COLLECTING_ITEMS[id].family))];
       body.innerHTML=families.map(family=>{const ids=collectionIds.filter(id=>COLLECTING_ITEMS[id].family===family);return `<h3 class="collection-group"><span>${t(family)}</span><span>${ids.filter(id=>state.found.includes(id)).length}/${ids.length}</span></h3><div class="collection-grid">${ids.map(id=>itemMarkup(id,inventory.get(id)||0,id===selected,!state.found.includes(id))).join("")}</div>`;}).join("")+renderDetail();
