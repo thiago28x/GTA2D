@@ -110,6 +110,9 @@ Deadbolt Pawn in the real game. The short Vice Key boutique probe did not
 see a receipt check; exact authored positions, the solo/pair state machine,
 and the conversation hints were tested separately. A missed encounter is
 not a boot failure and does not imply that every walk will show the scene.
+Actual local Chrome also rendered a seeded Vice shoreline quip in PT-BR
+and Spanish. With the quip on screen, the real keyboard E action opened
+the normal portrait conversation and removed the incidental line.
 The real room broadcast does not deliver any outdoor snapshot to a private
 home or date interior. The renderer also disposes props from its last
 outdoor snapshot while hidden instead of animating them in the background.
@@ -210,16 +213,18 @@ handling or FPS test.
 
 | Island | Day (foot / cruise / brisk) | Dusk | Night | After midnight | Peak nearby |
 |---|---:|---:|---:|---:|---:|
-| Vice Key | 3 / 4 / 5 | 3 / 7 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 |
+| Vice Key | 5 / 5 / 5 | 4 / 6 / 5 | 1 / 0 / 0 | 1 / 0 / 0 | 2 |
 | Mangrove Bay | 4 / 8 / 6 | 5 / 6 / 6 | 0 / 1 / 1 | 0 / 1 / 1 | 2 |
 | Rust Harbor | 5 / 4 / 3 | 5 / 4 / 3 | 2 / 1 / 0 | 2 / 1 / 0 | 2 |
 
 The sample found long ordinary gaps: 35–159 seconds even on some routes
 that did see activity in daylight or at dusk. It caught a Vice receipt
-check from the brisk scripted route even though the shorter browser probe
-did not. Mangrove's late activity was a lantern; Harbor's was coffee and
-breaks. The sampled Vice nighttime roads remained quiet. This is more
-useful than tuning every neighborhood to guarantee a scene on every pass.
+check in Vice's longer run even though the shorter browser probe did not.
+By night the Vice foot passes saw one coin toss each, Mangrove's observed
+late scenes were lanterns, and Rust's were coffee breaks or night
+inspections. None of the Vice nighttime driving passes saw a vignette.
+This is more useful than tuning every neighborhood to guarantee a scene
+on every pass.
 
 The matching `--linger` mode stands on three clear public aprons instead
 of driving or walking a circuit. After moving the optional line into an
