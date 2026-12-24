@@ -18,7 +18,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 ## Verified / regression traps
 
 - Home visits stay in the party until **Send her home**. Routines, owned dresses and re-entry verified on dev with 56 focused tests and 324 visits. See `docs/home-guests.md` for migration 024 and controls.
-- Residential garages: all ten enclosed interior pockets widened independently of exterior lots and bay counts; actual parked cars use matching oriented client/server collisions. See docs/interiors.md.
+- Residential garages: all ten enclosed interior pockets widened independently of exterior lots and bay counts; actual parked cars use matching oriented client/server collisions. Social areas and tight corridors subsequently widened in ten enclosed-garage homes; compact homes and exterior meshes unchanged. See docs/interiors.md.
 
 - `00f2944`: real ride → contact → diner date; Waifu quota/retry/billing/push ownership; 21 targeted tests pass. Housing/parking and seasonal garage delivery included. Migrations must be restart-safe: crime points 014; NPC JSONB 020. See `docs/server.md`.
 - Showroom photo art: real Map 1 sunrise/sunset/midnight scenes; bold paint matches delivered color. Vice Rosa always Miami pink; seasonal liveries unchanged. 38 fitted customization photos cover all 21 HEAT cosmetics + 17 cash paint presets. See `docs/showroom-photography.md`.

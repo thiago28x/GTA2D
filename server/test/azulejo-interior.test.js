@@ -39,7 +39,7 @@ test("the exact arched exterior door and interior carriage bay count stay linked
   }
 });
 
-test("the ground-floor cutaway preserves the house footprint plus the roomy garage pocket",()=>{
+test("the ground-floor cutaway contains and connects the expanded interior pocket",()=>{
   const {cast,position,obstacles}=createVisit(type,"door:azulejo-qa");
   const garage=createVisit(type,"door:azulejo-qa",{viaGarage:true});
   expect(interiorRoom(type)).toBe(plan);
@@ -53,7 +53,7 @@ test("the ground-floor cutaway preserves the house footprint plus the roomy gara
   while(queue.length){
     const [i,j]=queue.pop(),x=position.x+i*step,z=position.z+j*step;
     const floor=plan.floors.find(f=>footprint(f,x,z));
-    if(!floor || (floor.role!=="garage"&&!spec.parts.some(p=>footprint(p,x,z)))){outside={x,z};break;}
+    if(!floor){outside={x,z};break;}
     rooms.add(floor.room);
     exit ||= Math.hypot(x-plan.exit.x,z-plan.exit.z)<plan.exit.radius;
     wardrobe ||= Boolean(wardrobeAt(type,{x,z}));
