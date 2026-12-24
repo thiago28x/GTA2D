@@ -2,6 +2,37 @@ import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { BAG_SLOTS, bagStackSize } from "../shared/collecting-bag.js";
 import { bagText, collectingItemName } from "./collecting-ui-copy.js";
 
+
+// Pixel backpack matching the HUD heart: same dark outline (#1c1821), red
+// family (#e03c3c), one pale highlight pixel cluster, crisp edges, hard
+// drop shadow. Drawn from a pixel grid so it stays chunky at any size.
+const BAG_PIXELS = [
+  "....KKKK....",
+  "...K....K...",
+  "..KKKKKKKK..",
+  ".KRRRRRRRRK.",
+  "KRWWRRRRRRRK",
+  "KRRDDDDDDRRK",
+  "KRRDDDDDDRRK",
+  ".KRRRRRRRRK.",
+  ".KRCCCCCCRK.",
+  ".KRCccccCRK.",
+  ".KRCCCCCCRK.",
+  "..KKKKKKKK..",
+];
+const BAG_PALETTE = { K: "#1c1821", R: "#e03c3c", D: "#a11f2e", W: "#ffd7d7", C: "#ffe3b3", c: "#f2b25c" };
+function bagIconSvg(size) {
+  let rects = "";
+  BAG_PIXELS.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const fill = BAG_PALETTE[row[x]];
+      if (fill) rects += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
+    }
+  });
+  return '<svg viewBox="0 0 12 12" width="' + size + '" height="' + size + '" shape-rendering="crispEdges" ' +
+    'aria-hidden="true" style="display:block;filter:drop-shadow(2px 2px 0 #1c1821)">' + rects + "</svg>";
+}
+
 // Server-owned collectible inventory; no client-only world drops.
 export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
   const inventory = new Map();
@@ -14,7 +45,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
     '<div style="background:rgba(10,18,28,.96);border:1px solid rgba(255,255,255,.25);border-radius:16px;' +
     'padding:18px;width:min(430px,92vw);color:#fff">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
-    '<b style="font-size:20px">🎒 Bag</b><span data-slots style="opacity:.75;font-weight:700"></span></div>' +
+    '<b style="font-size:20px;display:flex;align-items:center;gap:8px">' + bagIconSvg(24) + '<span data-bag-title>Bag</span></b><span data-slots style="opacity:.75;font-weight:700"></span></div>' +
     '<div data-grid style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div>' +
     '<div data-bag-keys style="margin-top:12px;opacity:.65;font-size:13px">B / Esc</div></div>';
   document.body.appendChild(root);
@@ -24,12 +55,14 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
   const bagButton = document.createElement("button");
   bagButton.type = "button";
   bagButton.className = "collecting-bag-button";
-  bagButton.textContent = "🎒";
+  bagButton.innerHTML = bagIconSvg(30);
   bagButton.id = "collectingBagButton";
   bagButton.style.cssText =
-    "width:48px;height:48px;flex:0 0 auto;padding:0;border-radius:50%;" +
-    "border:1px solid rgba(255,255,255,.4);background:rgba(10,18,28,.8);font-size:22px;line-height:1;cursor:pointer;" +
-    "pointer-events:auto";
+    "width:38px;height:38px;flex:0 0 auto;padding:4px;border:0;border-radius:8px;" +
+    "background:transparent;line-height:1;cursor:pointer;pointer-events:auto;" +
+    "display:flex;align-items:center;justify-content:center;transition:transform .12s";
+  bagButton.addEventListener("mouseenter", () => { bagButton.style.transform = "scale(1.15)"; });
+  bagButton.addEventListener("mouseleave", () => { bagButton.style.transform = ""; });
   // Sit in the vitals row, left of any companion party card and the heart /
   // health bar. Flex order (not a fixed offset) keeps the bag clear of the
   // optional companion HUD when it appears, and it inherits the top-right
@@ -44,7 +77,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
     const label=bagText("bag");
     bagButton.title=label+(buttonDock?"":" (B)");
     bagButton.setAttribute("aria-label",label);
-    root.querySelector("b").textContent=label;
+    root.querySelector("[data-bag-title]").textContent=label;
     root.querySelector("[data-bag-keys]").hidden=Boolean(buttonDock);
   }
   refreshCopy();
@@ -67,7 +100,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null}={}) {
     }
     const used = stacks.length;
     slotsEl.textContent = used + " / " + BAG_SLOTS + " " + bagText("slots");
-    root.querySelector("b").textContent = bagText("bag");
+    root.querySelector("[data-bag-title]").textContent = bagText("bag");
     grid.innerHTML = "";
     for (let i = 0; i < BAG_SLOTS; i++) {
       const cell = document.createElement("div");
