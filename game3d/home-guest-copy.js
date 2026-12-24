@@ -4,6 +4,7 @@ const copy = {
   invite:["Invite over","Convidar pra casa","Invitar a casa","Invita a casa"],
   home_invite_hint:["Phone → Messages → Waifus → Invite over","Celular → Mensagens → Waifus → Convidar pra casa","Teléfono → Mensajes → Waifus → Invitar a casa","Telefono → Messaggi → Waifus → Invita a casa"],
   invited:["She's on her way.","Ela tá a caminho.","Ya va en camino.","Sta arrivando."],
+  invited_here:["She’ll hang out here with you.","Ela vai ficar por aqui com você.","Se queda aquí contigo.","Si ferma qui con te."],
   home_not_owner:["Go inside a home you own to invite her.","Entre numa casa sua pra convidá-la.","Entra en una casa que sea tuya para invitarla.","Entra in una casa di tua proprietà per invitarla."],
   home_trust:[`Get to know her better first (${HOME_VISIT_TRUST} trust).`,`Conheça ela melhor primeiro (${HOME_VISIT_TRUST} pontos de confiança).`,`Conócela mejor primero (${HOME_VISIT_TRUST} puntos de confianza).`,`Conoscila meglio prima (${HOME_VISIT_TRUST} punti di fiducia).`],
   home_already:["She's already visiting.","Ela já tá de visita.","Ya está de visita.","È già in visita."],

@@ -79,7 +79,7 @@ test("localized home asides actually describe the selected furnishing",()=>{
   expect(homeDecorationCue({action:{id:"relax"},fixtureType:"entryBench"},"daylight")).toBe("home_notice_entry");
   expect(homeDecorationCue({action:{id:"admire"},fixtureType:"boatingBoard"},"daylight")).toBe("home_notice_boats");
   expect(homeDecorationCue({action:{id:"admire",cue:"home_art"},fixtureType:"artwork"},"daylight")).toBe("home_art");
-  for(const cue of [...Object.values(HOME_PLAYFUL_MOMENTS).flatMap(x=>x.options.map(y=>y.cue)),"home_notice_seat","home_notice_lamplight","home_notice_entry","home_notice_boats"]){
+  for(const cue of [...Object.values(HOME_PLAYFUL_MOMENTS).flatMap(x=>x.options.map(y=>y.cue)),"home_notice_seat","home_notice_seat_space","home_notice_lamplight","home_notice_entry","home_notice_boats"]){
     const line=COMPANION_LINES[pickCompanionLine("companion:kandy",cue,new Map(),()=>.1,"quiet")];
     expect(line,cue).toHaveLength(4);
     expect(line.every(text=>text.length>10),cue).toBe(true);

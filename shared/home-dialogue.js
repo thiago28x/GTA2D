@@ -61,6 +61,9 @@ export const HOME_DIALOGUE = Object.freeze({
     ["My favorite part of coming over is when there's no plan.", "Minha parte favorita de vir aqui é quando não tem plano nenhum.", "Mi parte favorita de venir es cuando no hay ningún plan.", "La cosa che preferisco delle visite è quando non c'è nessun programma."],
     ["Comfy? That's your whole assignment for tonight.", "Tá confortável? Essa é sua missão de hoje.", "¿Estás a gusto? Esa es toda tu misión de hoy.", "Stai comodo? È tutta la tua missione di stasera."],
   ],
+  home_notice_seat_space:[
+    ["Could you leave me a little room to get up?", "Me dá um espacinho pra levantar?", "¿Me dejas un poquito de sitio para levantarme?", "Mi lasci un po' di spazio per alzarmi?"],
+  ],
   home_notice_lamplight:[
     ["Do you mind if I keep this lamp on? It's my favorite kind of quiet.", "Tudo bem se eu deixar essa luz acesa? É o tipo de sossego que eu gosto.", "¿Te importa si dejo esta lámpara encendida? Es el tipo de calma que me gusta.", "Ti dispiace se lascio accesa questa lampada? È il mio tipo di quiete."],
     ["This lamp makes everything look like a good idea.", "Essa luz faz qualquer coisa parecer uma boa ideia.", "Con esta lámpara todo parece una buena idea.", "Con questa lampada tutto sembra una buona idea."],

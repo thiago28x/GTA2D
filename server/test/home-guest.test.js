@@ -161,7 +161,29 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved
     room.npcs.recordCompanion(player,profile,"fixture-date","diner_date",3,4);
     await Promise.all(player.npcs.companionWrites.values());
     invite("stale");expect(last(net,"home_invitation").problem).toBe("home_not_owner");
+    // Genuine doorway blockage didn't consume a visit. After clearing it
+    // the host can try again without the full repeat-invitation delay.
     invite();expect(last(net,"home_invitation").problem).toBe(null);
+    const spawn=interiorRoom(player.interior.type).spawn;
+    player.interior.cast=[
+      {id:"center",x:spawn.x,z:spawn.z},
+      {id:"left",x:spawn.x-.43,z:spawn.z+.55},
+      {id:"right",x:spawn.x+.43,z:spawn.z+.55},
+      {id:"back-left",x:spawn.x-.43,z:spawn.z-.55},
+      {id:"back-right",x:spawn.x+.43,z:spawn.z-.55},
+    ];
+    const beforeCooldown=player.homeInviteAgainAt,blockedAt=Date.now()+16_000;
+    room.companions.step(.05,blockedAt);
+    expect(last(net,"home_invitation")).toMatchObject({problem:"home_door_blocked",requestId:null});
+    expect(player.homeInviteAgainAt).toBe(blockedAt+1800);
+    expect(player.homeInviteAgainAt).toBeLessThan(beforeCooldown);
+    player.interior.cast=[];
+    const realClock=Date.now;
+    try{
+      Date.now=()=>blockedAt+1850;
+      invite();
+    }finally{Date.now=realClock;}
+    expect(last(net,"home_invitation").problem).toBe(null);
     expect(last(net,"companion").stage).toBe("home_arrival");
     const sessionId=last(net,"companion").id;
     invite();expect(last(net,"home_invitation").problem).toBe("home_party");
@@ -313,8 +335,11 @@ test("guest waits for an unblocked standing point rather than clipping through a
   expect(stepHomeGuest(g,visit,actor,1000)).toBeNull();
   expect(actor.seat).toBe(site.seat.seat);
   expect(visit.homeGuestFixture).toBe(site.fixtureId);
+  for(let t=1450;t<3250;t+=450)expect(stepHomeGuest(g,visit,actor,t)).toBeNull();
+  expect(stepHomeGuest(g,visit,actor,3250)).toEqual({kind:"note",cue:"home_notice_seat_space"});
+  expect(stepHomeGuest(g,visit,actor,3700)).toBeNull();
   Object.assign(visit.position,{x:100,z:100});
-  expect(stepHomeGuest(g,visit,actor,1480)?.kind).toBe("actor");
+  expect(stepHomeGuest(g,visit,actor,4150)?.kind).toBe("actor");
   expect(actor.seat).toBe(0);
   expect(homeCanStand(visit,actor)).toBe(true);
   expect(visit.homeGuestFixture).toBeNull();

@@ -218,8 +218,16 @@ function stopUsing(guest,visit,actor,now,complete=true,point=guestStandPoint(vis
     // Never stand up inside a player who walked onto the approach while she
     // was seated. She may talk in place until an alternate step is clear.
     guest.until=now+450;
+    guest.seatBlockedSince??=now;
+    if(!guest.seatBlockedWarned && now-guest.seatBlockedSince>=2250){
+      guest.seatBlockedWarned=true;
+      if(guest.leaving)guest.notedExitWait=true;
+      guest.state.spokenAt=now;
+      return {kind:"note",cue:"home_notice_seat_space"};
+    }
     return null;
   }
+  guest.seatBlockedSince=null;
   if(complete && guest.site.action.id==="improv"){
     guest.followup=null;
     guest.state.nextAt=now+4500;
