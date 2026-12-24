@@ -19113,6 +19113,24 @@
       "hl71sdu4rh4",
       "exi3eo1pv7d0m",
       "1o81wy1eu9zoa"
+    ],
+    "hiddenPads": [
+      [
+        "added-1-car-beachBuggy",
+        "carPad"
+      ],
+      [
+        "added-2-car-sandBuggy",
+        "carPad"
+      ],
+      [
+        "added-3-car-sandBuggy",
+        "carPad"
+      ],
+      [
+        "added-5-car-beachBuggy",
+        "carPad"
+      ]
     ]
   },
   "objects": [
@@ -20286,11 +20304,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -10.8,
+        -4.499,
         0,
-        -43.5
+        -12.488
       ],
-      "rotY": 0.06,
+      "rotY": 1.821,
       "scale": 0.8,
       "assetType": "house:bobMechanicShop",
       "seed": 1
@@ -37967,11 +37985,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -5.105,
+        -23.5,
         0,
-        -14.932
+        13
       ],
-      "rotY": 3.448,
+      "rotY": 0.343,
       "scale": 1,
       "pad": {
         "mode": "hidden",
@@ -38808,6 +38826,38 @@
       "scale": 1,
       "assetType": "house:pelicanBank",
       "seed": 40241
+    },
+    {
+      "id": "added-2-car-sandBuggy",
+      "source": "added",
+      "name": "Polar-Ice RZR Buggy",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        165.5,
+        0.06,
+        86.5
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "car:sandBuggy",
+      "seed": 33134
+    },
+    {
+      "id": "added-5-car-beachBuggy",
+      "source": "added",
+      "name": "Meyers Minx Buggy",
+      "category": "car",
+      "deleted": false,
+      "pos": [
+        -52.5,
+        0.06,
+        92
+      ],
+      "rotY": 0,
+      "scale": 1,
+      "assetType": "car:beachBuggy",
+      "seed": 35725
     }
   ],
   "population": {

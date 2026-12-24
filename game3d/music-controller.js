@@ -10,14 +10,9 @@ const MUSIC_TRACKS = {
   },
   beach: [
     {
-      id: "beach-island-breezes",
-      title: "Island Breezes",
-      src: new URL("../assets/music/beach/Island Breezes.m4a", import.meta.url).href,
-    },
-    {
-      id: "beach-seaside-drift",
-      title: "Seaside Drift",
-      src: new URL("../assets/music/beach/Seaside Drift.m4a", import.meta.url).href,
+      id: "beach-aquatic-kisses",
+      title: "Aquatic Kisses",
+      src: new URL("../assets/music/beach/aquatic-kisses.m4a", import.meta.url).href,
     },
   ],
   saltyParrot: {
@@ -300,7 +295,7 @@ export function createMusicController({
     setVolume(value) {
       if (!Number.isFinite(value)) return;
       volume = Math.max(0, Math.min(1, value));
-      try { getStorage().setItem(VOLUME_KEY, String(volume)); } catch {}
+      try { getStorage().setItem(VOLUME_KEY, String(volume)); } catch { }
       if (!enabled || inactive()) return;
       if (fade) updateFade(now());
       else if (active && !active.player.paused) active.player.volume = volume;

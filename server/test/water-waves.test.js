@@ -227,6 +227,29 @@ test("airboat and nearshore watercraft never submerge below the 3D water surface
   }
   expect(minDockedY).toBeGreaterThan(-0.04);
 
+  // Idle jetski in open ocean trough (low tide): stays clearly above water surface, never submerging
+  const idleJetSki = new DrivableVehicle({
+    carId: "jetSki",
+    map: syntheticMap,
+    x: 140,
+    z: 95,
+    heading: 0.7,
+    speed: 0,
+    built: builtVehicle("jetSki", 2.8, 1.15),
+  });
+  let sawDeepTrough = false;
+  let worstTroughClearance = Infinity;
+  for (let i = 0; i < 600; i++) {
+    idleJetSki.updateWaterMotion(dt, i * dt, mask);
+    if (idleJetSki.waveSurfaceY < -0.18) {
+      sawDeepTrough = true;
+      worstTroughClearance = Math.min(worstTroughClearance, idleJetSki.waveY - idleJetSki.waveSurfaceY);
+    }
+  }
+  expect(sawDeepTrough).toBe(true);
+  expect(worstTroughClearance).toBeGreaterThan(0.08);
+
   airboat.dispose();
   dockedAirboat.dispose();
+  idleJetSki.dispose();
 });

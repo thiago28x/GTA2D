@@ -18,11 +18,11 @@ import { getYacht } from "../shared/yachts.js";
  */
 export const OCEAN_WAVE_COMPONENTS = Object.freeze([
   // Primary coastal groundswell (~23m wavelength)
-  Object.freeze({ dx: 0.86, dz: 0.51, k: 0.27, w: 1.85, amp: 0.28, sharp: 0.30 }),
+  Object.freeze({ dx: 0.86, dz: 0.51, k: 0.27, w: 1.85, amp: 0.28, sharp: 0.36 }),
   // Secondary cross-swell (~13.6m wavelength) creating sculpted 3D peaks
-  Object.freeze({ dx: -0.44, dz: 0.898, k: 0.46, w: 2.35, amp: 0.16, sharp: 0.25 }),
+  Object.freeze({ dx: -0.44, dz: 0.898, k: 0.46, w: 2.35, amp: 0.16, sharp: 0.30 }),
   // Brisk wind chop (~7.5m wavelength) for lively high-speed jetski bounce
-  Object.freeze({ dx: 0.34, dz: -0.94, k: 0.84, w: 3.10, amp: 0.075, sharp: 0.20 }),
+  Object.freeze({ dx: 0.34, dz: -0.94, k: 0.84, w: 3.10, amp: 0.075, sharp: 0.24 }),
 ]);
 
 export const OCEAN_WAVE_MAX_AMP = OCEAN_WAVE_COMPONENTS.reduce(
@@ -420,8 +420,9 @@ export function targetWaveCalmFactor(x, z, map = null, waveMask = null) {
 const PROFILES = Object.freeze({
   jetSki: Object.freeze({
     heaveScale: 1.05,
-    freeboardBias: 0.055,
-    maxSubmerge: 0.035,
+    troughHeaveScale: 0.68,
+    freeboardBias: 0.10,
+    maxSubmerge: 0.01,
     pitchScale: 1.25,
     maxPitch: 0.42,
     rollScale: 1.05,
@@ -432,17 +433,18 @@ const PROFILES = Object.freeze({
     gravity: 13.5,
     maxAirY: 1.25,
     splashThreshold: 1.25,
-    springK: 44,
-    damping: 8.6,
+    springK: 48,
+    damping: 9.2,
     planeBowLift: 0.075,
     turnBankGain: 0.22,
     airPitchGain: 0.085,
     idleBobAmp: 0.018,
   }),
   speedboat: Object.freeze({
-    heaveScale: 0.95,
-    freeboardBias: 0.075,
-    maxSubmerge: 0.035,
+    heaveScale: 0.98,
+    troughHeaveScale: 0.70,
+    freeboardBias: 0.105,
+    maxSubmerge: 0.01,
     pitchScale: 0.92,
     maxPitch: 0.28,
     rollScale: 0.80,
@@ -453,17 +455,18 @@ const PROFILES = Object.freeze({
     gravity: 15.5,
     maxAirY: 0.52,
     splashThreshold: 1.55,
-    springK: 30,
-    damping: 7.8,
+    springK: 34,
+    damping: 8.4,
     planeBowLift: 0.055,
     turnBankGain: 0.14,
     airPitchGain: 0.06,
     idleBobAmp: 0.015,
   }),
   airboat: Object.freeze({
-    heaveScale: 0.96,
-    freeboardBias: 0.085,
-    maxSubmerge: 0.02,
+    heaveScale: 0.98,
+    troughHeaveScale: 0.66,
+    freeboardBias: 0.115,
+    maxSubmerge: 0.008,
     pitchScale: 0.78,
     maxPitch: 0.22,
     rollScale: 0.78,
@@ -474,17 +477,18 @@ const PROFILES = Object.freeze({
     gravity: 16.0,
     maxAirY: 0.36,
     splashThreshold: 1.45,
-    springK: 38,
-    damping: 8.6,
+    springK: 42,
+    damping: 9.2,
     planeBowLift: 0.04,
     turnBankGain: 0.08,
     airPitchGain: 0.05,
     idleBobAmp: 0.012,
   }),
   sailboat: Object.freeze({
-    heaveScale: 0.86,
-    freeboardBias: 0.06,
-    maxSubmerge: 0.03,
+    heaveScale: 0.90,
+    troughHeaveScale: 0.72,
+    freeboardBias: 0.09,
+    maxSubmerge: 0.01,
     pitchScale: 0.58,
     maxPitch: 0.16,
     rollScale: 0.74,
@@ -495,17 +499,18 @@ const PROFILES = Object.freeze({
     gravity: 14,
     maxAirY: 0,
     splashThreshold: 99,
-    springK: 16,
-    damping: 5.2,
+    springK: 18,
+    damping: 5.6,
     planeBowLift: 0,
     turnBankGain: 0.06,
     airPitchGain: 0,
     idleBobAmp: 0.016,
   }),
   yachtSmall: Object.freeze({
-    heaveScale: 0.76,
-    freeboardBias: 0.07,
-    maxSubmerge: 0.03,
+    heaveScale: 0.80,
+    troughHeaveScale: 0.68,
+    freeboardBias: 0.10,
+    maxSubmerge: 0.01,
     pitchScale: 0.44,
     maxPitch: 0.13,
     rollScale: 0.50,
@@ -516,17 +521,18 @@ const PROFILES = Object.freeze({
     gravity: 14,
     maxAirY: 0,
     splashThreshold: 99,
-    springK: 13,
-    damping: 4.8,
+    springK: 15,
+    damping: 5.2,
     planeBowLift: 0.02,
     turnBankGain: 0.04,
     airPitchGain: 0,
     idleBobAmp: 0.012,
   }),
   yachtLarge: Object.freeze({
-    heaveScale: 0.62,
-    freeboardBias: 0.08,
-    maxSubmerge: 0.025,
+    heaveScale: 0.68,
+    troughHeaveScale: 0.62,
+    freeboardBias: 0.11,
+    maxSubmerge: 0.01,
     pitchScale: 0.32,
     maxPitch: 0.09,
     rollScale: 0.36,
@@ -537,17 +543,18 @@ const PROFILES = Object.freeze({
     gravity: 14,
     maxAirY: 0,
     splashThreshold: 99,
-    springK: 10,
-    damping: 4.5,
+    springK: 12,
+    damping: 4.8,
     planeBowLift: 0.01,
     turnBankGain: 0.025,
     airPitchGain: 0,
     idleBobAmp: 0.01,
   }),
   seaplane: Object.freeze({
-    heaveScale: 0.75,
-    freeboardBias: 0.05,
-    maxSubmerge: 0.025,
+    heaveScale: 0.80,
+    troughHeaveScale: 0.68,
+    freeboardBias: 0.08,
+    maxSubmerge: 0.01,
     pitchScale: 0.48,
     maxPitch: 0.13,
     rollScale: 0.52,
@@ -558,8 +565,8 @@ const PROFILES = Object.freeze({
     gravity: 14,
     maxAirY: 0,
     splashThreshold: 99,
-    springK: 18,
-    damping: 5.8,
+    springK: 20,
+    damping: 6.2,
     planeBowLift: 0,
     turnBankGain: 0.03,
     airPitchGain: 0,
@@ -613,6 +620,8 @@ export class WatercraftWaveMotion {
     this._sampleC = { h: 0, dhdx: 0, dhdz: 0, dhdt: 0 };
     this._sampleBow = { h: 0, dhdx: 0, dhdz: 0, dhdt: 0 };
     this._sampleStern = { h: 0, dhdx: 0, dhdz: 0, dhdt: 0 };
+    this._samplePort = { h: 0, dhdx: 0, dhdz: 0, dhdt: 0 };
+    this._sampleStbd = { h: 0, dhdx: 0, dhdz: 0, dhdt: 0 };
   }
 
   reset() {
@@ -680,31 +689,37 @@ export class WatercraftWaveMotion {
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
     const halfSpan = clamp((vehicle.halfD || 1.6) * 0.78, 0.85, 4.5);
+    const halfBeam = clamp((vehicle.halfW || 0.8) * 0.80, 0.45, 2.5);
 
     if (!this._initialized) {
       this.calmFactor = effectiveTargetCalm;
       const s0 = evaluateOceanWave(vehicle.x, vehicle.z, waveTime, this.calmFactor, this._sampleC);
+      const initWaveH = s0.h >= 0 ? s0.h * p.heaveScale : s0.h * p.troughHeaveScale;
       this.surfaceY = s0.h;
-      this.y = s0.h * p.heaveScale + p.freeboardBias * this.calmFactor;
+      this.y = initWaveH + p.freeboardBias * this.calmFactor;
       this.vy = s0.dhdt * p.heaveScale;
       this._lastHeading = heading;
       this._initialized = true;
     } else if (step > 0) {
-      this.calmFactor += (effectiveTargetCalm - this.calmFactor) * Math.min(1, step * 3.5);
+      this.calmFactor += (effectiveTargetCalm - this.calmFactor) * Math.min(1, step * 14);
     }
 
-    // 3-point hull wave sampling: bow, center, stern.
-    // Bridging max(center, avg(bow, stern)) + freeboardBias keeps flat/long hulls
-    // riding proudly above 3D crests and troughs without submerging decks.
+    // 5-point hull wave sampling (center, bow, stern, port, starboard).
+    // Riding above the max hull corner + cushioning negative troughs prevents
+    // low-tide wave troughs and 3m mesh chords from ever submerging hulls.
     const sC = evaluateOceanWave(vehicle.x, vehicle.z, waveTime, this.calmFactor, this._sampleC);
     const sBow = evaluateOceanWave(vehicle.x + fx * halfSpan, vehicle.z + fz * halfSpan, waveTime, this.calmFactor, this._sampleBow);
     const sStern = evaluateOceanWave(vehicle.x - fx * halfSpan, vehicle.z - fz * halfSpan, waveTime, this.calmFactor, this._sampleStern);
+    const sPort = evaluateOceanWave(vehicle.x + fz * halfBeam, vehicle.z - fx * halfBeam, waveTime, this.calmFactor, this._samplePort);
+    const sStbd = evaluateOceanWave(vehicle.x - fz * halfBeam, vehicle.z + fx * halfBeam, waveTime, this.calmFactor, this._sampleStbd);
 
     const spanAvgH = 0.5 * (sBow.h + sStern.h);
-    const hullWaveH = Math.max(sC.h, spanAvgH);
+    const beamAvgH = 0.5 * (sPort.h + sStbd.h);
+    const maxCornerH = Math.max(sC.h, sBow.h, sStern.h, sPort.h, sStbd.h);
+    const hullWaveH = Math.max(sC.h, spanAvgH, beamAvgH, maxCornerH - 0.06);
     const hullWaveDhdt = 0.5 * sC.dhdt + 0.25 * (sBow.dhdt + sStern.dhdt);
     const slopeFwd = (sBow.h - sStern.h) / (2 * halfSpan);
-    const slopeLeft = sC.dhdx * fz - sC.dhdz * fx;
+    const slopeLeft = (sPort.h - sStbd.h) / (2 * halfBeam);
 
     // Gentle non-submerging dockside shimmer when moored in calm nearshore water.
     const idleRipple = p.idleBobAmp * (1 - this.calmFactor) * planeFade *
@@ -719,11 +734,12 @@ export class WatercraftWaveMotion {
     }
     this._lastHeading = heading;
 
-    this.surfaceY = hullWaveH;
-    // Freeboard lift ensures the hull sits slightly proud on choppy waves so
-    // water triangles never cut through low decks like the airboat or jetSki.
+    this.surfaceY = maxCornerH;
+    // Asymmetric buoyancy: full height on wave crests, cushioned in negative
+    // troughs (low tide) so hulls stay visibly proud above the 3D water mesh.
+    const scaledWaveH = hullWaveH >= 0 ? hullWaveH * p.heaveScale : hullWaveH * p.troughHeaveScale;
     const freeboard = p.freeboardBias * this.calmFactor + idleRipple;
-    const surfaceY = hullWaveH * p.heaveScale + freeboard;
+    const surfaceY = scaledWaveH + freeboard;
     const surfaceVy = (hullWaveDhdt + slopeFwd * speed) * p.heaveScale;
     const maxSpeed = Math.max(1, vehicle.spec?.maxSpeed || 28);
     const speedNorm = clamp(absSpeed / maxSpeed, 0, 1.15);
