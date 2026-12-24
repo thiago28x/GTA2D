@@ -54,13 +54,29 @@ test("guarded doorway, small idle gaps, and bounded walk cycles don't walk throu
 });
 
 test("home visit barks resolve in every supported language",()=>{
-  for(const cue of ["home_arrive","home_fridge","home_cook","home_read","home_watch","home_mirror","home_laundry","home_art","home_bench","home_goodbye"]){
+  for(const cue of ["home_arrive","home_fridge","home_cook","home_prep","home_request_prep","home_read","home_watch","home_mirror","home_laundry","home_art","home_bench","home_goodbye"]){
     const line=COMPANION_LINES[pickCompanionLine(kandy,cue,new Map(),()=>.2,"foodie")];
     expect(line,cue).toHaveLength(4);
     expect(line.every(text=>text.length>5)).toBe(true);
   }
   expect(homeTrustsVisitor({trust:100,flags:{}})).toBe(false);
   expect(homeTrustsVisitor({trust:11,flags:{companionRide:true}})).toBe(false);
+});
+
+test("a tight kitchen can offer a real counter snack without pretending a stove has clearance",async()=>{
+  const type="palm_bend_garage_house",visit=createVisit(type,"home");
+  Object.assign(visit,{propertyAccess:"owner",property:{id:"deed",access:"owner"}});
+  const guest=createHomeGuest(visit,companionProfile(kandy),0,()=>.4);
+  const arrived=stepHomeGuest(guest,visit,null,3500);
+  const actor={...arrived.point,companion:true};
+  const {homeGuestRequest}=await import("../../shared/home-guest.js");
+  expect(guest.options.some(s=>s.action.id==="cook")).toBe(false);
+  expect(guest.options.some(s=>s.action.id==="prep")).toBe(true);
+  expect(homeGuestRequest(guest,visit,actor,"cook",3500)).toMatchObject({cue:"home_request_prep"});
+  for(let now=3550;now<16000 && !actor.homeRoutine;now+=50)stepHomeGuest(guest,visit,actor,now);
+  expect(actor.homeRoutine).toMatchObject({id:"prep",workPoint:guest.site.workPoint});
+  expect(actor.homeRoutine.workPoint.y).toBeGreaterThan(.8);
+  expect(visit.homeGuestFixture).toBe(guest.site.fixtureId);
 });
 
 test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved trust and deed allow private visit and remove it on exit",async()=>{
@@ -174,7 +190,7 @@ test("At home request options match real furniture; existing tree routes selecti
     const choices=homeGuestChoices(guest);
     if(choices.includes("watch"))availableTv++;
     expect(choices,type).toContain("relax");
-    expect(choices.includes("cook"),type).toBe(guest.options.some(s=>s.action.id==="cook"));
+    expect(choices.includes("cook"),type).toBe(guest.options.some(s=>["cook","prep"].includes(s.action.id)));
     for(const key of choices){
       expect(guest.options.some(site=>HOME_REQUESTS[key].acts.includes(site.action.id))).toBe(true);
       const nodes=partyInteractionTree([{id:"party_home",choices}],key=>key,key=>key);
@@ -196,11 +212,12 @@ test("At home request options match real furniture; existing tree routes selecti
     if(!choices.includes("cook"))continue;
     const next=homeGuestRequest(guest,visit,actor,"cook",13_000);
     if(next.problem){expect(next.problem).toBe("home_request_make_room");continue;}
-    expect(next.cue).toBe("home_request_cook");
-    expect(guest.queued?.site.action.id).toBe("cook");
+    const meal=guest.queued?.site.action.id;
+    expect(["cook","prep"]).toContain(meal);
+    expect(next.cue).toBe(meal==="prep"?"home_request_prep":"home_request_cook");
     expect(actor.seat).toBe(0);
     for(let now=13_050;now<28_000&&!actor.homeRoutine;now+=50)stepHomeGuest(guest,visit,actor,now);
-    expect(actor.homeRoutine?.id,type).toBe("cook");
+    expect(actor.homeRoutine?.id,type).toBe(meal);
     directed++;
   }
   expect(directed).toBeGreaterThanOrEqual(5);

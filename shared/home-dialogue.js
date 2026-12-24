@@ -16,6 +16,11 @@ export const HOME_DIALOGUE = Object.freeze({
     ["Don't judge it until I've turned the stove off.","Não julga antes de eu desligar o fogão.","No juzgues hasta que apague la estufa.","Non giudicare prima che spenga il fornello."],
     ["This burner has two settings: off and felony.","Essa boca só tem duas regulagens: desligado e caso de polícia.","Este quemador tiene dos modos: apagado y delito.","Questo fornello ha due modalità: spento e reato."],
   ],
+  home_prep:[
+    ["You're getting the good pieces. Don't read too much into it.","Vou separar os melhores pedaços pra você. Não vai se achando.","Te tocan los mejores pedazos. Tampoco te hagas ilusiones.","A te toccano i pezzi migliori. Non montarti la testa."],
+    ["A recipe this good should not need a witness.","Uma receita tão boa não devia precisar de testemunha.","Una receta tan buena no debería necesitar testigos.","Una ricetta così buona non dovrebbe avere bisogno di testimoni."],
+    ["No stove, no smoke alarm drama. Look at us growing as people.","Sem fogão, sem drama com o alarme de fumaça. Olha a gente amadurecendo.","Sin estufa, sin líos con la alarma de humo. Mira qué maduros.","Niente fornelli, niente scenate col rilevatore di fumo. Come siamo maturi."],
+  ],
   home_read:[
     ["I only meant to read one page.","Era pra eu ler só uma página.","Solo iba a leer una página.","Volevo leggere una pagina sola."],
     ["The detective did it. I'm on page two.","Foi o detetive. Tô na segunda página.","Fue el detective. Voy por la página dos.","È stato il detective. Sono a pagina due."],
@@ -68,6 +73,10 @@ export const HOME_DIALOGUE = Object.freeze({
     ["I'll improvise. If I name it first, you can't say it's wrong.","Vou improvisar. Se eu batizar primeiro, você não pode dizer que tá errado.","Voy a improvisar. Si le pongo nombre primero, no puedes decir que salió mal.","Improvviso. Se gli do prima un nome, non puoi dire che è sbagliato."],
     ["Sure. Just promise not to supervise from six centimeters away.","Claro. Só promete não fiscalizar a seis centímetros de distância.","Claro. Solo promete no supervisar a seis centímetros de distancia.","Certo. Prometti solo di non sorvegliarmi da sei centimetri."],
     ["Fine, but our alibi is that the pan started it.","Tá, mas nosso álibi é que a frigideira começou.","Vale, pero nuestra coartada es que empezó la sartén.","Ok, ma il nostro alibi è che ha cominciato la padella."],
+  ],
+  home_request_prep:[
+    ["I can throw a snack together with what’s on the counter.","Dá pra improvisar um lanche com o que tem na bancada.","Puedo improvisar algo de picar con lo que hay en la encimera.","Posso improvvisare uno spuntino con quello che c'è sul piano."],
+    ["I’m making it look fancy. That's at least half of cooking.","Vou caprichar na aparência. Isso já é metade de cozinhar.","Lo voy a dejar bonito. Eso ya es la mitad de cocinar.","Lo faccio sembrare elegante. È almeno metà del lavoro."],
   ],
   home_request_look:[
     ["Show me the thing you're weirdly proud of.","Me mostra a coisa da qual você tem um orgulho meio estranho.","Enséñame de qué cosa tienes un orgullo un poco raro.","Fammi vedere la cosa di cui vai stranamente fiera."],

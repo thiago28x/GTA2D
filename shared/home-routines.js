@@ -1,5 +1,5 @@
 import { interiorRoom, isHomeInterior } from "./interiors.js";
-import { homePropSpec,mountHomeFixture } from "./home-prop-catalog.js";
+import { homePropSpec,mountHomeFixture,homeKitchenContacts } from "./home-prop-catalog.js";
 import { insideWalkable, dateRoute } from "./date-venues.js";
 
 export const HOME_VISIT_TRUST = 12;
@@ -12,8 +12,9 @@ export const HOME_GUEST_RADIUS = .23;
 const action = (id, need, seconds, options = {}) => Object.freeze({id,need,ms:seconds*1000,...options});
 export const HOME_ACTIONS = Object.freeze({
   fridge: action("fridge","snack",5,{hand:"cooler",cue:"home_fridge"}),
-  cook: action("cook","snack",9,{offset:.30,hand:"spoon",cue:"home_cook"}),
-  dishes: action("dishes","tidy",6,{offset:-.11}),
+  cook: action("cook","snack",9,{hand:"spoon",cue:"home_cook"}),
+  prep: action("prep","snack",8,{hand:"spoon",cue:"home_prep"}),
+  dishes: action("dishes","tidy",6,{hand:"dishBrush"}),
   relax: action("relax","rest",12,{seated:true,cue:"home_relax"}),
   read: action("read","curiosity",10,{seated:true,hand:"book",cue:"home_read"}),
   browse: action("browse","curiosity",6),
@@ -26,7 +27,7 @@ export const HOME_ACTIONS = Object.freeze({
   water: action("water","tidy",6,{hand:"water",cue:"home_water"}),
   tinkering: action("tinkering","curiosity",8,{cue:"home_bench"}),
 });
-const kitchen = ["cook","dishes"];
+const kitchen = ["cook","prep","dishes"];
 const seats = ["relax","read","watch","snack"];
 const propActions = Object.freeze({
   fridge:["fridge"], kitchenRun:kitchen, trailerGalley:kitchen,
@@ -74,11 +75,14 @@ export function homeCanStand(visit,p,radius=HOME_GUEST_RADIUS) {
   }) && insideWalkable(visit,p,radius);
 }
 
-function adjacent(type,p,x,seat,actionId) {
+function adjacent(type,p,x,seat,actionId,contact=null) {
   const room=interiorRoom(type), visit={type,obstacles:room.colliders,cast:[]};
   const points=[];
   const add=(a,b)=>{
     const pos=toWorld(p,a,b);
+    // Sidesteps work for most actions, but not if the spoon would miss
+    // the dish altogether. Don't make the player watch a fake air stir.
+    if(contact && Math.hypot(a-contact.x,b-contact.z)>(actionId==="dishes"?.65:.625))return;
     if(homeCanStand(visit,pos,.32) && !points.some(pt=>distance(pt,pos)<.12))points.push(pos);
   };
   if(actionId==="water"){
@@ -98,7 +102,8 @@ function adjacent(type,p,x,seat,actionId) {
     }
     return Object.freeze(points.slice(0,4));
   }
-  for(const forward of [.36,.47]){
+  const forWork=Boolean(contact);
+  for(const forward of forWork?[.30,.39,.47]:[.36,.47]){
     for(const side of [0,-.20,.20,-.40,.40,-.54,.54]){
       // A cook can step diagonally around a counter corner, but still stands
       // within arm's reach of her worktop, not on another furniture anchor.
@@ -165,20 +170,23 @@ export function homeFurnitureSites(type) {
   const sites=[];
   for(const p of specs){
     if(!Object.hasOwn(propActions,p.type))continue;
+    const kitchen=homeKitchenContacts(p);
     for(const id of propActions[p.type]){
       const action=HOME_ACTIONS[id];
       const mount=action.seated?seatFor(p):null;
-      const x=mount?.x??p.w*(action.offset??0);
-      const approach=adjacent(type,p,x,mount,id);
+      const contact=id==="cook"?kitchen?.pan:id==="dishes"?kitchen?.sink:id==="prep"?kitchen?.prep:null;
+      const x=mount?.x??contact?.x??0;
+      const approach=adjacent(type,p,x,mount,id,contact);
       if(!approach.length)continue;
-      const focal=toWorld(p,x,id==="water"?0:p.d*.12);
+      const focal=toWorld(p,x,contact?.z??(id==="water"?0:p.d*.12));
+      const workPoint=contact&&Object.freeze({...focal,y:(p.y??0)+contact.y+(id==="cook"?.062:id==="prep"?.047:0)});
       const seat=mount && {...toWorld(p,x,mount.z),seat:mount.y+(p.y??0),heading:p.heading??0};
       const tv=id==="watch" ? nearTv(type,seat,p,specs) : null;
       if(id==="watch" && !tv)continue;
       const litCorner=id==="read" && specs.some(o=>o.light && o.type!=="utilityLamp" &&
         distance(seat,o)<Math.min(2.05,o.light.radius*.83) && clearSight(room,seat,o));
       sites.push(Object.freeze({id:p.id+":"+id,fixtureId:p.id,triggers:tv?.id??p.id,fixtureType:p.type,
-        action,approach, target:focal,litCorner,seat:seat&&{...seat,heading:tv?headingTo(seat,tv):seat.heading}}));
+        action,approach, target:focal,litCorner,workPoint,seat:seat&&{...seat,heading:tv?headingTo(seat,tv):seat.heading}}));
     }
   }
   const result=Object.freeze(sites);
@@ -206,7 +214,7 @@ const interests = Object.freeze({
   quiet:{read:3,relax:1.8,admire:2},
   carnival:{watch:2,fridge:2.2,cook:1.5},
   crateDigger:{watch:3,read:1.8,browse:1.45},
-  foodie:{cook:3.1,fridge:2.6,snack:2.2},
+  foodie:{cook:3.1,prep:2.35,fridge:2.6,snack:2.2},
   daydreamer:{admire:3,read:2,water:1.7},
   competitor:{tinkering:2.7,dishes:1.7,laundry:1.5},
 });
@@ -217,7 +225,7 @@ export function createHomeRoutineState(now,random=Math.random) {
 // Time of day gently changes what looks natural; nothing disappears or
 // becomes a lockout. Keep explicit asks available on either side of midnight.
 const momentWeights=Object.freeze({
-  daylight:{fridge:1.27,water:1.34,admire:1.16},
+  daylight:{fridge:1.27,prep:1.23,water:1.34,admire:1.16},
   evening:{cook:1.39,watch:1.44,snack:1.25},
   quiet:{read:1.53,relax:1.61,watch:1.15,laundry:.64,tinkering:.76},
 });
@@ -235,7 +243,8 @@ export function homeSiteWeight(state,site,persona,position,moment=null) {
 }
 const followUps=Object.freeze({
   cook:{foodie:["snack"],competitor:["dishes"],default:["dishes"]},
-  fridge:{foodie:["cook","snack"],default:["relax"]},
+  prep:{foodie:["snack"],default:["dishes"]},
+  fridge:{foodie:["cook","prep","snack"],default:["relax"]},
   browse:{quiet:["read"],crateDigger:["watch","read"],daydreamer:["admire"]},
   water:{daydreamer:["admire"],default:["wipe"]},
   dishes:{competitor:["tinkering"]},

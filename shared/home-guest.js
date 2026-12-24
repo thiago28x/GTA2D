@@ -148,9 +148,10 @@ function useFixture(guest,visit,actor,now) {
   const speak=site.action.cue && now-guest.state.spokenAt>=24_000 && guest.random()<.43;
   if(speak)guest.state.spokenAt=now;
   const focus=site.seat??{...point,heading:Math.atan2(site.target.x-point.x,site.target.z-point.z),seat:0};
-  const handsBusy=site.seat || ["cook","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
+  const handsBusy=site.seat || ["cook","prep","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
   const bagPoint=handsBusy?homeBagPoint(visit,focus):null;
-  const homeRoutine={id:site.action.id,fixtureId:site.triggers,seatFixtureId:site.seat?site.fixtureId:null,ms:site.action.ms,...(bagPoint?{bagPoint}:{})};
+  const homeRoutine={id:site.action.id,fixtureId:site.triggers,seatFixtureId:site.seat?site.fixtureId:null,ms:site.action.ms,
+    ...(site.workPoint?{workPoint:site.workPoint}:{}),...(bagPoint?{bagPoint}:{})};
   return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?site.action.cue:null};
 }
 
@@ -229,7 +230,8 @@ export function homeGuestRequest(guest,visit,actor,key,now){
     update=walkToFixture(guest,visit,actor,found,now);
   }
   guest.state.spokenAt=now;
-  return {changed:update?.kind==="actor",cue:request.cue};
+  const cue=key==="cook" && found.site.action.id==="prep"?"home_request_prep":request.cue;
+  return {changed:update?.kind==="actor",cue};
 }
 export function homeGuestPause(guest,visit,actor,now) {
   if(!guest || !actor || guest.leaving || guest.queued)return null;
