@@ -576,14 +576,15 @@ export function createRoomCompanions(room) {
     } catch { if (sessions.get(player.id)===s && player.interior===visit) return present(player,s,null,"checkout"); }
     finally {visit.busy=false;}
   }
-  function homeInvitationResult(player,requestId,problem=null,visitId=null){
-    try{player.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:"home_invitation",requestId,problem,visitId}));}catch{}
+  function homeInvitationResult(player,requestId,problem=null,visitId=null,alreadyInside=false){
+    try{player.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:"home_invitation",requestId,problem,visitId,
+      ...(alreadyInside?{alreadyInside:true}:{})}));}catch{}
     return !problem;
   }
   function inviteHome(player,msg,s,now) {
     if(typeof msg.npcId!=="string" || msg.npcId.length>240 ||
         typeof msg.requestId!=="string" || !msg.requestId.length || msg.requestId.length>64)return false;
-    const finish=problem=>homeInvitationResult(player,msg.requestId,problem,msg.visitId);
+    const finish=(problem,alreadyInside=false)=>homeInvitationResult(player,msg.requestId,problem,msg.visitId,alreadyInside);
     if(now-(player.homeInviteAttemptAt??-Infinity)<600)return finish("home_busy");
     player.homeInviteAttemptAt=now;
     const visit=player.interior;
@@ -608,8 +609,8 @@ export function createRoomCompanions(room) {
     }else s.stage="home_guest";
     s.home=createHomeGuest(visit,profile,now,Math.random,{present:Boolean(s.actor),getWorldTime:at=>room.getWorldTime?.(at)});
     player.homeInviteAgainAt=now+30_000;
-    finish(null);
-    return present(player,s,s.actor?"home_arrive":null);
+    finish(null,Boolean(s.actor));
+    return present(player,s);
   }
   function handle(player,msg) {
     if(typeof msg.sub!=="string" || msg.sub.length>48 ||
@@ -806,6 +807,11 @@ export function createRoomCompanions(room) {
         const result=stepHomeGuest(s.home,p.interior,s.actor,now);
         if(result?.kind==="done"){
           release(p,s,{reason:"left",cue:null});
+          if(result.problem==="home_door_blocked"){
+            // They never got a visit. Once the doorway is clear, don't
+            // make the player wait out the rest of the usual repeat delay.
+            p.homeInviteAgainAt=Math.min(p.homeInviteAgainAt??Infinity,now+1800);
+          }
           if(result.problem)homeInvitationResult(p,null,result.problem,s.home.visitId);
         }else if(result?.kind==="arrive"){
           setActor(p.interior,s,{...result.point,seat:0},"party_follow");
@@ -814,6 +820,7 @@ export function createRoomCompanions(room) {
           if(s.home.leaving)s.stage="home_leaving";
           s.dirtyActor=true;present(p,s,result.cue,result.problem);
         }else if(result?.kind==="note"){
+          if(s.home.leaving)s.stage="home_leaving";
           present(p,s,result.cue);
         }else if(result?.kind==="pose")sendActorMotion(p,s,result.moving,now);
         continue;

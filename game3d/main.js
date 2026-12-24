@@ -1734,11 +1734,14 @@ function inviteCompanionHome(contactId) {
   if(problem){showPickupToast(homeGuestText(problem));return false;}
   if(pendingHomeInvite && performance.now()-pendingHomeInvite.at<4500)return false;
   const requestId=crypto.randomUUID();
-  net.flushInteriorInput();
   // Solo loopback can deliver its acknowledgement inside sendNpcAction().
   const request=pendingHomeInvite={requestId,visitId:interiorState.visitId,at:performance.now()};
-  if(net.sendNpcAction("companion",contactId,{sub:"invite_home",visitId:request.visitId,requestId}))return true;
+  try{
+    net.flushInteriorInput();
+    if(net.sendNpcAction("companion",contactId,{sub:"invite_home",visitId:request.visitId,requestId}))return true;
+  }catch{}
   if(pendingHomeInvite===request)pendingHomeInvite=null;
+  showPickupToast(homeGuestText("home_busy"));
   return false;
 }
 const docksidePhone = createDocksidePhone({
@@ -2304,11 +2307,11 @@ const net = new NetClient({
         return;
       }
       if(msg.requestId!==pendingHomeInvite?.requestId)return;
-      const sameRoom=pendingHomeInvite.visitId===interiorState?.visitId;
+      const sameRoom=pendingHomeInvite.visitId===interiorState?.visitId && msg.visitId===pendingHomeInvite.visitId;
       pendingHomeInvite=null;
       if(!sameRoom)return;
       if(!msg.problem)docksidePhone.close();
-      showPickupToast(homeGuestText(msg.problem??"invited"));
+      showPickupToast(homeGuestText(msg.problem??(msg.alreadyInside?"invited_here":"invited")));
       return;
     }
     if (msg.event===COMPANION_LOCATE_EVENT){receiveCompanionLocate(msg);return;}
