@@ -3,7 +3,7 @@ import { BAG_SLOTS, bagStackSize } from "../shared/collecting-bag.js";
 import { bagText, collectingItemName } from "./collecting-ui-copy.js";
 
 // Server-owned collectible inventory; no client-only world drops.
-export function createCollectingBag() {
+export function createCollectingBag({canOpen=()=>true}={}) {
   const inventory = new Map();
   // ---- inventory menu (B / bag button) ----
   const root = document.createElement("div");
@@ -70,9 +70,11 @@ export function createCollectingBag() {
 
   let isOpen = false;
   function setOpen(open) {
+    if(open && !canOpen())return false;
     isOpen = open;
     root.style.display = open ? "flex" : "none";
     if (open) renderBag();
+    return true;
   }
   bagButton.addEventListener("click", () => setOpen(!isOpen));
   root.addEventListener("click", (e) => { if (e.target === root) setOpen(false); });
@@ -82,7 +84,7 @@ export function createCollectingBag() {
     else if (k === "escape" && isOpen) setOpen(false);
   });
 
-  return { syncInventory, setItemQuantity,
+  return { syncInventory, setItemQuantity, close:()=>setOpen(false),
     setButtonVisible(visible) { if (bagButton.hidden === visible) bagButton.hidden=!visible; },
     get open() { return isOpen; } };
 }

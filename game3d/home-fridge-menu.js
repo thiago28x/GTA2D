@@ -16,6 +16,7 @@ const copy={
   reload:["Refresh","Atualizar","Actualizar","Aggiorna"],
   retry:["Check that move","Conferir a mudança","Comprobar el traslado","Verifica il trasferimento"],
   waiting:["One moment…","Um momento…","Un momento…","Un momento…"],
+  yielding:["She’s moving out of the way…","Ela tá dando espaço…","Se está apartando…","Si sta spostando…"],
   help:["Q Select · E Move · Esc Close","Q Selecionar · E Mover · Esc Fechar","Q Elegir · E Mover · Esc Cerrar","Q Seleziona · E Sposta · Esc Chiudi"],
   generic:["Couldn't open the fridge. Try again.","Não deu pra abrir a geladeira. Tente de novo.","No se pudo abrir la nevera. Inténtalo de nuevo.","Non riesco ad aprire il frigo. Riprova."],
   FRIDGE_IN_USE:["She's using the fridge right now.","Ela tá usando a geladeira agora.","Ahora mismo está usando la nevera.","Sta usando il frigo."],
@@ -80,7 +81,7 @@ export class HomeFridgeMenu {
     this.cursor=0;
   }
   get open(){return this.element.open;}
-  show(visitId) {
+  show(visitId,{guestHere=false}={}) {
     if(this.open || !visitId)return;
     this.visitId=visitId;
     this.snapshot=null;
@@ -88,9 +89,10 @@ export class HomeFridgeMenu {
     this.grid.replaceChildren();
     this.element.showModal();
     this.request("list");
+    if(guestHere && this.pending?.op==="list")this.paintState("yielding");
   }
   close(force=false) {
-    if(this.pending&&!force)return false;
+    if(this.pending && this.pending.op!=="list" && !force)return false;
     clearTimeout(this.timer);
     this.visitId=this.pending=this.retry=this.snapshot=null;
     this.onFixture(null);
@@ -128,7 +130,7 @@ export class HomeFridgeMenu {
   paintState(message=null) {
     this.statusKey=message;
     const suspended=Boolean(this.pending || this.retry);
-    this.closeButton.disabled=Boolean(this.pending);
+    this.closeButton.disabled=Boolean(this.pending && this.pending.op!=="list");
     this.retryButton.hidden=Boolean(this.pending) || (!message && !this.retry);
     this.retryButton.textContent=fridgeText(this.retry?"retry":"reload");
     this.status.textContent=message?fridgeText(message):"";
@@ -168,6 +170,7 @@ export class HomeFridgeMenu {
         button.className="fridge-row";
         label.textContent=item.icon+" "+collectingItemName(itemId)+" ×"+quantity;
         verb.textContent=fridgeText(op);
+        button.setAttribute("aria-label",verb.textContent+": "+label.textContent);
         button.append(label,verb);
         button.onclick=()=>this.request(op,itemId);
         button.onfocus=()=>{
