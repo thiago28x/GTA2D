@@ -150,6 +150,8 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved
       return net.ws.send(JSON.stringify({type:C2S.NPC_ACTION,action:"companion",sub:"invite_home",npcId:kandy,
         visitId,requestId:crypto.randomUUID()}));};
     const profile=companionProfile(kandy);
+    // Local admin Play As must pass the exact same deed and trust gates.
+    player.isImpersonation=true;
     room.npcs.recordCompanion(player,profile,"fixture-ride","first_ride",3,8);
     await Promise.all(player.npcs.companionWrites.values());
     expect(entering().ok).toBe(true);
@@ -161,9 +163,13 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; saved
     room.npcs.recordCompanion(player,profile,"fixture-date","diner_date",3,4);
     await Promise.all(player.npcs.companionWrites.values());
     invite("stale");expect(last(net,"home_invitation").problem).toBe("home_not_owner");
+    room.store.housingPlaytest=false;
+    invite();expect(last(net,"home_invitation").problem).toBe("home_not_owner");
+    room.store.housingPlaytest=true;
     // Genuine doorway blockage didn't consume a visit. After clearing it
     // the host can try again without the full repeat-invitation delay.
     invite();expect(last(net,"home_invitation").problem).toBe(null);
+    player.isImpersonation=false;
     const spawn=interiorRoom(player.interior.type).spawn;
     player.interior.cast=[
       {id:"center",x:spawn.x,z:spawn.z},

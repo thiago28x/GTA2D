@@ -588,7 +588,9 @@ export function createRoomCompanions(room) {
     if(now-(player.homeInviteAttemptAt??-Infinity)<600)return finish("home_busy");
     player.homeInviteAttemptAt=now;
     const visit=player.interior;
-    if(player.isImpersonation || !visit || msg.visitId!==visit.visitId || !isHomeInterior(visit.type) ||
+    // Play As participates in normal housing playtests; never allow it in a
+    // release, and still require the exact current server-verified deed.
+    if((player.isImpersonation && room.store?.housingPlaytest!==true) || !visit || msg.visitId!==visit.visitId || !isHomeInterior(visit.type) ||
       !homeGuestAccess(visit,visit.doorId,visit.property?.id))return finish("home_not_owner");
     if(visit.busy || missionOwnsAttention(player) || player.mode!==PLAYER_MODE.ON_FOOT || player.vehicleId!=null)
       return finish("home_busy");
