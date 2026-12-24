@@ -1,3 +1,5 @@
+import { loadCollection, saveCollection } from "./collection-state.js";
+import { recordFind } from "../../shared/collection-state.js";
 // Durable golden-flamingo claim. Flag #N, milestone, wallet and receipt are
 // committed together; a transaction failure leaves the item claimable.
 import { COLLECTIBLE_MILESTONES, COLLECTIBLE_REWARD } from "../../shared/pickups.js";
@@ -22,7 +24,10 @@ export const memoryCollectibleMethods = {
     const inv=this.inventory.get(playerId)??new Map(),quantity=inv.get(flamingoItem)??0;
     const prior=this.ledger.get(id);
     if(prior)return replay(prior,playerId,player.money,quantity);
-    if(!collectingGrantAllowed([...inv].map(([itemId,quantity])=>({itemId,quantity})),flamingoItem,1,"pickup_collecting"))return{ok:false,error:"BAG_FULL"};
+    const progress=this.readCollection(playerId);
+    if(!collectingGrantAllowed([...inv].map(([itemId,quantity])=>({itemId,quantity})),flamingoItem,1,"pickup_collecting",progress.ranks))return{ok:false,error:"BAG_FULL"};
+    const collection=recordFind(progress,flamingoItem);
+    if(!collection)return{ok:false,error:"WINDOW_LIMIT"};
     const flags=this.flags.get(playerId)??new Set();
     const first=!flags.has(flagKey);
     const amount=first?amountFor([...flags].filter(key=>key.startsWith(prefix)).length+1):0;
@@ -35,10 +40,11 @@ export const memoryCollectibleMethods = {
       stats.flamingosCollected=(stats.flamingosCollected||0)+1;
     }
     player.money+=amount;
+    player.collection=collection;
     inv.set(flamingoItem,quantity+1);this.inventory.set(playerId,inv);
     this.ledger.set(id,{playerId,idempotencyKey:id,deltaMoney:amount,itemId:flamingoItem,deltaQty:1,
       reason,meta:{collectibleId:flagKey,rewarded:first,milestone:first?amount-COLLECTIBLE_REWARD:0},createdAt:Date.now()});
-    return{ok:true,money:player.money,itemQuantity:quantity+1,amount,rewardFlag:first?flagKey:null};
+    return{ok:true,money:player.money,collection,itemQuantity:quantity+1,amount,rewardFlag:first?flagKey:null};
   },
   async claimCollectible(playerId,flagKey) {
     if(!valid(flagKey))return{ok:false,error:"UNKNOWN_PICKUP"};
@@ -82,7 +88,10 @@ export const pgCollectibleMethods = {
       const quantity=rows.find(row=>row.itemId===flamingoItem)?.quantity??0;
       const [prior]=await tx`SELECT player_id AS "playerId",item_id AS "itemId",reason,delta_money AS "deltaMoney",meta FROM economy_ledger WHERE idempotency_key=${id}`;
       if(prior)return replay(prior,playerId,money,quantity);
-      if(!collectingGrantAllowed(rows,flamingoItem,1,"pickup_collecting"))return{ok:false,error:"BAG_FULL"};
+      const progress=await loadCollection(tx,playerId,rows);
+      if(!collectingGrantAllowed(rows,flamingoItem,1,"pickup_collecting",progress.ranks))return{ok:false,error:"BAG_FULL"};
+    const collection=recordFind(progress,flamingoItem);
+    if(!collection)return{ok:false,error:"WINDOW_LIMIT"};
       const [existing]=await tx`SELECT flag_key FROM player_flags WHERE player_id=${playerId} AND flag_key=${flagKey}`;
       const first=!existing;
       let amount=0;
@@ -99,13 +108,14 @@ export const pgCollectibleMethods = {
           'flamingosCollected',COALESCE((stats->>'flamingosCollected')::bigint,0)+1),
           updated_at=NOW() WHERE id=${playerId}`;
       }
+      await saveCollection(tx,playerId,collection);
       await tx`INSERT INTO inventory_items(player_id,item_id,quantity,updated_at)
         VALUES(${playerId},${flamingoItem},${quantity+1},NOW())
         ON CONFLICT(player_id,item_id) DO UPDATE SET quantity=${quantity+1},updated_at=NOW()`;
       await tx`INSERT INTO economy_ledger(player_id,idempotency_key,delta_money,item_id,delta_qty,reason,meta)
         VALUES(${playerId},${id},${amount},${flamingoItem},1,${reason},jsonb_build_object(
           'collectibleId',${flagKey}::text,'rewarded',${first}::boolean,'milestone',${first?amount-COLLECTIBLE_REWARD:0}::int))`;
-      return{ok:true,money:money+amount,itemQuantity:quantity+1,amount,rewardFlag:first?flagKey:null};
+      return{ok:true,money:money+amount,collection,itemQuantity:quantity+1,amount,rewardFlag:first?flagKey:null};
     });
   },
   async claimCollectible(playerId,flagKey) {

@@ -306,9 +306,10 @@ export class GameRoom {
       return invalidFriendJoin();
     }
     if (!stillJoining()) return cancelledJoin();
-    const [inventory,collectedFlags] = await joinTasks([
+    const [inventory,collectedFlags,collection] = await joinTasks([
       ()=>this.store.getInventory?.(saved.id),
       ()=>this.store.getPlayerFlags?.(saved.id,"collectible:") ?? [],
+      ()=>this.store.readCollection?.(saved.id),
     ]);
     if (!stillJoining()) return cancelledJoin();
 
@@ -356,6 +357,7 @@ export class GameRoom {
       netId,
       username: saved.username,
       money: saved.money,
+      collection,
       loadout: playerLoadout(inventory),
       level: levelFromPoints(crime.points),
       avatar: saved.avatar ?? profile.avatar ?? null,
@@ -501,6 +503,7 @@ export class GameRoom {
         fruitTrees: this.combat.fruitTrees.snapshot(this.combat.time),
         fruitDrops: this.combat.fruitTrees.drops.snapshot(this.combat.time),
         beachFinds: this.beachFinds.snapshot(), beachTime: Math.round(this.combat.time),
+        collection,
         bagInventory: (inventory ?? []).filter(row => bagStackSize(row.itemId) > 0),
         collectibleTotal: this.flamingoYardCount,
         missions: this.missions?.view(player),
@@ -981,6 +984,24 @@ export class GameRoom {
       const result=await interactInside(this.store,player,message);
       return this.players.get(playerId)===player ? this._interiorResult(player,message,result) : result;
     })());
+  }
+
+  handleCollectionAction(playerId,request) {
+    const player = this.players.get(playerId);
+    if (!player || player.departing) return;
+    const reply = result => player.sendFn(encodeMessage({type:S2C.PICKUP_RESULT,pickupType:"progress",...result}));
+    if (player.pickupPending || player.storyFreeze || !this.store.collectionAction) return reply({ok:false});
+    const pending = trackPlayerWork(this,player,(async()=>{
+      let result;
+      try { result = await this.store.collectionAction(playerId,request); }
+      catch { result = {ok:false}; }
+      if (result.collection) player.collection = result.collection;
+      if (!player.departing) reply(result);
+    })());
+    player.pickupPending = pending;
+    const clear = () => { if (player.pickupPending === pending) player.pickupPending = null; };
+    pending.then(clear,clear);
+    return pending;
   }
 
   handlePickupClaim(playerId,pickupId) {

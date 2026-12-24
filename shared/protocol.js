@@ -33,6 +33,7 @@ export const C2S = {
   INTERIOR_MOVE: "interior_move",
   INTERIOR_EXIT: "interior_exit",
   INTERIOR_TRANSACT: "interior_transact",
+  COLLECTION_ACTION: "collection_action",
   PICKUP_CLAIM: "pickup_claim",
   PING: "ping",
   CHAT: "chat",

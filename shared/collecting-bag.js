@@ -14,10 +14,10 @@ export function bagSlots(rows) {
   }, 0);
 }
 
-export function collectingGrantAllowed(rows, itemId, deltaQty, reason = "pickup_fruit") {
+export function collectingGrantAllowed(rows, itemId, deltaQty, reason = "pickup_fruit", ranks = {}) {
   const item = Object.hasOwn(COLLECTING_ITEMS, itemId) ? COLLECTING_ITEMS[itemId] : null;
   if (!item || !bagStackSize(itemId) || deltaQty !== 1 || !(reason === "pickup_fruit" ? item.subtype === "treeFruit" : Boolean(item.worldSpawn && item.model))) return false;
   const stack = bagStackSize(itemId);
   const current = rows.find(row => row.itemId === itemId)?.quantity || 0;
-  return bagSlots(rows) - Math.ceil(current / stack) + Math.ceil((current + 1) / stack) <= BAG_SLOTS;
+  return bagSlots(rows) - Math.ceil(current / stack) + Math.ceil((current + 1) / stack) <= BAG_SLOTS + 2 * (ranks.capacity ?? 0);
 }

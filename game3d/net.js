@@ -597,6 +597,12 @@ export class NetClient {
     return true;
   }
 
+  sendCollectionAction(action) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ ...action, type:C2S.COLLECTION_ACTION }));
+    return true;
+  }
+
   sendPickupClaim(pickupId) {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.PICKUP_CLAIM, pickupId }));

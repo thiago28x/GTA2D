@@ -1,3 +1,4 @@
+import { initialCollection, recordFind, spendCollection } from "../shared/collection-state.js";
 import { collectingGrantAllowed } from "../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../shared/crime-reward-receipts.js";
@@ -9,6 +10,7 @@ import { COLLECTIBLE_MILESTONES, COLLECTIBLE_REWARD } from "../shared/pickups.js
 // Each offline session or building preview owns its own wallet and ledger.
 export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=()=>{}} = {}) {
   let money = startingMoney;
+  let collection = initialCollection({});
   const ledger = new Set(), inventory = new Map(), flags=new Set();
   const store={
     ...memoryVehicleMethods,
@@ -31,6 +33,17 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
       onPlayerMesh(look);
     },
     async saveCrimeStats(playerId,snapshot){return commitSessionCrimeStats(this,playerId,snapshot);},
+    readCollection: () => collection,
+    async collectionAction(id,request) {
+      const change = spendCollection(collection,Object.fromEntries(inventory),request);
+      if (change) {
+        collection = change.state;
+        for (const [key,n] of Object.entries(change.inventory)) {
+          if (n) inventory.set(key,n); else inventory.delete(key);
+        }
+      }
+      return {ok:!!change,collection,bagInventory:await this.getInventory(id)};
+    },
     getInventory: async () => [...inventory].map(([itemId,quantity]) => ({itemId,quantity})),
     getPlayerFlags:async(_id,prefix="")=>[...flags].filter(key=>key.startsWith(prefix)),
     async setPlayerFlag(_id,key) {const alreadySet=flags.has(key);flags.add(key);return{ok:true,alreadySet};},
@@ -39,14 +52,17 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
       const itemId="goldenFlamingo",quantity=inventory.get(itemId)??0,prior=this.ledger.get(id);
       if(prior)return prior.playerId===playerId&&prior.itemId===itemId&&prior.reason==="collectible_flamingo"?
         {ok:true,money,itemQuantity:quantity,amount:prior.deltaMoney,rewardFlag:prior.meta.rewarded?key:null}:{ok:false,error:"IDEMPOTENCY_CONFLICT"};
-      if(!collectingGrantAllowed([...inventory].map(([itemId,quantity])=>({itemId,quantity})),itemId,1,"pickup_collecting"))return{ok:false,error:"BAG_FULL"};
+      if(!collectingGrantAllowed([...inventory].map(([itemId,quantity])=>({itemId,quantity})),itemId,1,"pickup_collecting",collection.ranks))return{ok:false,error:"BAG_FULL"};
       const first=!flags.has(key),count=[...flags].filter(flag=>flag.startsWith("collectible:")).length+1;
       const amount=first?COLLECTIBLE_REWARD+(COLLECTIBLE_MILESTONES[count]||0):0;
       if(!validWalletBalance(money)||!validWalletBalance(money+amount)||!validInventoryQuantity(quantity+1))return{ok:false,error:"INVALID_TRANSACTION"};
+      const progress=recordFind(collection,itemId);
+      if(!progress)return{ok:false,error:"WINDOW_LIMIT"};
+      collection=progress;
       if(first){flags.add(key);const p=this.players.get("solo");p.stats??={};p.stats.flamingosCollected=(p.stats.flamingosCollected||0)+1;recordEconomyStats(p,{deltaMoney:amount});}
       money+=amount;inventory.set(itemId,quantity+1);ledger.add(id);
       this.ledger.set(id,{playerId,itemId,reason:"collectible_flamingo",deltaMoney:amount,deltaQty:1,meta:{collectibleId:key,rewarded:first}});
-      return{ok:true,money,itemQuantity:quantity+1,amount,rewardFlag:first?key:null};
+      return{ok:true,money,collection,itemQuantity:quantity+1,amount,rewardFlag:first?key:null};
     },
     async claimCollectible(playerId,key) {
       if(typeof key!=="string"||!key.startsWith("collectible:"))return{ok:false,error:"UNKNOWN_PICKUP"};
@@ -69,7 +85,7 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
           return {ok:false,error:"IDEMPOTENCY_CONFLICT"};
         return {ok:true,idempotentReplay:true,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{itemQuantity:inventory.get(itemId)??0}:{}),...(includeReceipt&&existing?{details:economyReceiptDetails(existing.deltaMoney,existing.meta)}:{})};
       }
-      if ((reason === "pickup_fruit" || reason === "pickup_collecting") && !collectingGrantAllowed([...inventory].map(([itemId, quantity])=>({itemId,quantity})),itemId,deltaQty,reason)) return {ok:false,error:"BAG_FULL"};
+      if ((reason === "pickup_fruit" || reason === "pickup_collecting") && !collectingGrantAllowed([...inventory].map(([itemId, quantity])=>({itemId,quantity})),itemId,deltaQty,reason,collection.ranks)) return {ok:false,error:"BAG_FULL"};
       const nextMoney=money+deltaMoney;
       if(!Number.isSafeInteger(nextMoney))return {ok:false,error:"INVALID_TRANSACTION"};
       if (nextMoney<0) return {ok:false,error:"INSUFFICIENT_FUNDS"};
@@ -79,6 +95,11 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
       if (quantity>maxQty) return {ok:false,error:"ALREADY_OWNED"};
       if (quantity<0) return {ok:false,error:"INSUFFICIENT_ITEMS"};
       if(!validInventoryQuantity(quantity))return {ok:false,error:"INVALID_TRANSACTION"};
+      if (reason==="pickup_fruit" || reason==="pickup_collecting") {
+        const progress=recordFind(collection,itemId);
+        if(!progress)return{ok:false,error:"WINDOW_LIMIT"};
+        collection=progress;
+      }
       if (itemId) inventory.set(itemId,quantity);
       if (idempotencyKey) {
         ledger.add(idempotencyKey);
@@ -88,7 +109,7 @@ export function soloEconomy(startingMoney = 500, {playerMesh=null,onPlayerMesh=(
       if(playerMesh) await this.setPlayerMesh(playerId,playerMesh);
       recordEconomyStats(this.players.get("solo"),{deltaMoney,resprays:reason==="pay_n_spray"?1:0,
         finesPaid:reason==="police_fine"&&deltaMoney<0?-deltaMoney:0});
-      return {ok:true,idempotentReplay:false,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{itemQuantity:quantity}:{}),...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
+      return {ok:true,idempotentReplay:false,money,...((reason==="pickup_fruit"||reason==="pickup_collecting")?{collection,itemQuantity:quantity}:{}),...(reason==="pay_n_spray"||reason==="police_fine"?{statsCommitted:true}:{}),
         ...(includeReceipt?{details:economyReceiptDetails(deltaMoney,preparedMeta.value)}:{})};
     },
   };

@@ -34,7 +34,8 @@ export async function handleCollectingClaim(room, player, id) {
       if(tx.rewardFlag)player.collected.add(tx.rewardFlag);
       player.money=tx.money;
     }
-    return reply({ok:true,itemId:drop.itemId,quantity:tx.itemQuantity,
+    if (tx.collection) player.collection = tx.collection;
+    return reply({ok:true,collection:tx.collection,itemId:drop.itemId,quantity:tx.itemQuantity,
       ...(flamingo?{money:tx.money,amount:tx.amount,rewardFlag:tx.rewardFlag}: {})});
   } catch (error) {
     console.warn("[collecting] Grant failed", error?.message);

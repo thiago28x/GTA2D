@@ -1,3 +1,5 @@
+import { memoryProgress, pgProgress, loadCollection, saveCollection } from "./collection-state.js";
+import { recordFind } from "../../shared/collection-state.js";
 import { collectingGrantAllowed } from "../../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../../shared/crime-reward-receipts.js";
@@ -191,7 +193,9 @@ class MemoryStore {
       if(denied)return denied;
     }
 
-    if ((reason === "pickup_fruit" || reason === "pickup_collecting") && !collectingGrantAllowed([...inv].map(([itemId, quantity]) => ({itemId, quantity})), itemId, deltaQty, reason)) return {ok:false,error:"BAG_FULL"};
+    const gathering = reason === "pickup_fruit" || reason === "pickup_collecting";
+    const progress = gathering ? this.readCollection(playerId) : null;
+    if (gathering && !collectingGrantAllowed([...inv].map(([itemId, quantity]) => ({itemId, quantity})), itemId, deltaQty, reason,progress.ranks)) return {ok:false,error:"BAG_FULL"};
     const nextMoney = player.money + deltaMoney;
     if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
     if (nextMoney < 0) {
@@ -210,6 +214,11 @@ class MemoryStore {
       if (!validInventoryQuantity(nextQty)) return { ok:false, error:"INVALID_TRANSACTION" };
     }
 
+    if (gathering) {
+      const next = recordFind(progress,itemId);
+      if (!next) return {ok:false,error:"WINDOW_LIMIT"};
+      player.collection = next;
+    }
     player.money = nextMoney;
     recordEconomyStats(player,{deltaMoney,resprays:reason === "pay_n_spray" ? 1 : 0,
       finesPaid:reason === "police_fine" && deltaMoney < 0 ? -deltaMoney : 0});
@@ -237,6 +246,7 @@ class MemoryStore {
       ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
       money: player.money,
       itemQuantity: nextQty,
+      ...(gathering ? {collection:player.collection} : {}),
       ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
     };
   }
@@ -563,9 +573,13 @@ class PostgresStore {
         if(denied)return denied;
       }
 
+      let collection;
       if ((reason === "pickup_fruit" || reason === "pickup_collecting")) {
         const bagRows = await tx`SELECT item_id AS "itemId", quantity FROM inventory_items WHERE player_id = ${playerId} AND quantity > 0`;
-        if (!collectingGrantAllowed(bagRows.map(row => ({itemId:row.itemId,quantity:Number(row.quantity)})), itemId, deltaQty, reason)) return {ok:false,error:"BAG_FULL"};
+        const progress = await loadCollection(tx,playerId,bagRows);
+        if (!collectingGrantAllowed(bagRows.map(row => ({itemId:row.itemId,quantity:Number(row.quantity)})), itemId, deltaQty, reason,progress.ranks)) return {ok:false,error:"BAG_FULL"};
+        collection = recordFind(progress,itemId);
+        if (!collection) return {ok:false,error:"WINDOW_LIMIT"};
       }
       const nextMoney = curMoney + deltaMoney;
       if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
@@ -596,6 +610,7 @@ class PostgresStore {
         `;
       }
 
+      if (collection) await saveCollection(tx,playerId,collection);
       await tx`
         UPDATE players SET money = ${nextMoney}, player_mesh = COALESCE(${playerMesh}, player_mesh),
           stats = (CASE
@@ -625,6 +640,7 @@ class PostgresStore {
         ...(reason === "pay_n_spray" || reason === "police_fine" ? { statsCommitted: true } : {}),
         money: nextMoney,
         itemQuantity: nextQty,
+        ...(collection ? {collection} : {}),
         ...(includeReceipt ? { details: economyReceiptDetails(deltaMoney, preparedMeta.value) } : {}),
       };
     });
@@ -710,8 +726,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods);
+Object.assign(MemoryStore.prototype, memoryProgress, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods);
+Object.assign(PostgresStore.prototype, pgProgress, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

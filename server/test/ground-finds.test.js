@@ -17,13 +17,15 @@ const map={
 const colliders=[{x:25,z:5,halfW:3,halfD:3}];
 const anchors=[{id:"garage",assetType:"house:autoDealership",category:"commercial",x:25,z:5,radiusX:3,radiusZ:3,rotY:0}];
 const wildlife={grove:[[[{x:-12,z:-14,d:0},{x:-11.4,z:-14,d:.6}]]]};
-function registry(){
+function registry(clock = Date.now){
  const habitats=groundFindHabitats(map,colliders,anchors,wildlife);
- return createWorldCollectibles(beachRoutes(map,colliders,{minFrontage:3}),habitats,()=>.4);
+ return createWorldCollectibles(beachRoutes(map,colliders,{minFrontage:3}),habitats,()=>.4,clock);
 }
 test("physical catalog finds use safe habitat slots and rotate across all nonseasonal variants",()=>{
- const stock=registry(), seen=new Set();
+ let time=0;
+ const stock=registry(()=>time), seen=new Set();
  for(let wave=0;wave<30;wave++){
+  time=wave*6*3600000;
   stock.advance(wave*BEACH_ROTATION_MS);
   const drops=stock.snapshot();
   for(const [habitat,limit] of Object.entries(GROUND_FIND_LIMITS)){
@@ -60,4 +62,15 @@ test("ordinary grounded finds use exclusive authoritative claims and protected r
  expect(results.filter(r=>r.ok)).toHaveLength(1);
  expect(await store.getInventory("a")).toEqual([{itemId:item.itemId,quantity:1}]);
  expect(await store.getInventory("b")).toEqual([]);
+});
+import {findPool} from "../../shared/beach-collectibles.js";
+test("ground pools vary across six-hour windows with complete coverage for a week",()=>{
+ for(const habitat of ["shore","garage","treasure"]){
+  const all = Object.keys(COLLECTING_ITEMS).filter(id=>COLLECTING_ITEMS[id].worldSpawn===habitat);
+  for(let window=0;window<28;window++){
+   const pool=findPool(habitat,window);
+   expect(new Set(pool).size).toBeLessThan(all.length);
+   expect(new Set([...pool,...findPool(habitat,window+1)])).toEqual(new Set(all));
+  }
+ }
 });

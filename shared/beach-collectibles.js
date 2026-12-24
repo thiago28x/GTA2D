@@ -1,3 +1,4 @@
+import { rotationId } from "./collection-progression.js";
 import { COLLECTING_ITEMS } from "./collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
 import { worldFindMotion } from "./world-find-motion.js";
@@ -11,8 +12,19 @@ export const BEACH_DRAW_RADIUS = 12;
 // between server ticks and delivery, including in a moving vehicle.
 export const BEACH_PROTECTION_RADIUS = 30;
 
-function idsFor(habitat) {
+export function findPool(habitat, windowId) {
   const items=Object.entries(COLLECTING_ITEMS).filter(([,item])=>item.worldSpawn===habitat && item.spawn?.enabled && !item.previewOnly && !item.spawn.window);
+  // Keep a common staple, then rotate the other ground finds. Each
+  // consecutive pair of windows covers the pool even on sparse maps.
+  if (items.length >= 3 && Object.hasOwn(GROUND_FIND_LIMITS, habitat)) {
+    const staple = items.findIndex(([,item]) => item.rarity === "common");
+    if (staple > 0) items.unshift(...items.splice(staple, 1));
+    const cycle = items.length - 1;
+    const count = Math.ceil(cycle / 2);
+    const start = (windowId * count) % cycle;
+    const rotating = items.splice(1);
+    for (let i = 0; i < count; i++) items.push(rotating[(start + i) % cycle]);
+  }
   const ids=[];
   // Interleave weights, keeping the smaller common/rare assortment varied
   // even when a room has a sparse habitat. Seasonal policies remain lab-only.
@@ -61,14 +73,14 @@ export function createBeachCollectibles(routes, random = Math.random) {
   return createRotatingFinds(slots, "beach", MAX_BEACH_FINDS, random);
 }
 
-export function createWorldCollectibles(routes, habitats, random = Math.random) {
+export function createWorldCollectibles(routes, habitats, random = Math.random, clock = Date.now) {
   const beach = createBeachCollectibles(routes,random);
   const wildlife = Object.entries(WILDLIFE_FIND_LIMITS).map(([habitat,limit]) =>
-    createRotatingFinds(habitats[habitat]??[],habitat,limit,random));
+    createRotatingFinds(habitats[habitat]??[],habitat,limit,random,clock));
   const shorelineSlots=beachFindSlots(routes).map(points=>
     points.map(({point:p})=>[{x:p.x,z:p.z,d:0}]));
   const ground=Object.entries(GROUND_FIND_LIMITS).map(([habitat,limit])=>
-    createRotatingFinds(habitat==="shore"?shorelineSlots:habitats[habitat]??[],habitat,limit,random));
+    createRotatingFinds(habitat==="shore"?shorelineSlots:habitats[habitat]??[],habitat,limit,random,clock));
   const lawns=createRotatingFinds(habitats.lawn??[],"lawn",FLAMINGO_FIND_LIMIT,random);
   const registries = [beach,...wildlife,...ground,lawns];
   return {
@@ -94,8 +106,9 @@ export function createWorldCollectibles(routes, habitats, random = Math.random) 
 }
 
 // One bounded rotation/pickup implementation for every small world find.
-function createRotatingFinds(slots, habitat, limit, random) {
-  const itemIds=idsFor(habitat);
+function createRotatingFinds(slots, habitat, limit, random, clock = Date.now) {
+  let windowId = rotationId(clock());
+  let itemIds = findPool(habitat, windowId);
   let nextWave = 0, nextCheck = 0, wave = 0, desired = [], colorOffset = 0;
   const stock = new Map();
   const filled = new Set();
@@ -105,6 +118,11 @@ function createRotatingFinds(slots, habitat, limit, random) {
     if (!due(now)) return false;
     nextCheck = now + BEACH_REFILL_RETRY_MS;
     if (now >= nextWave) {
+      const current = rotationId(clock());
+      if (current !== windowId) {
+        windowId = current;
+        itemIds = findPool(habitat, windowId);
+      }
       wave++;
       nextWave = now + BEACH_ROTATION_MS;
       filled.clear();
