@@ -216,6 +216,21 @@ const GROUND_KEYS = [
 const HARBOR_HAZE = new THREE.Color("#9baab4");
 const HARBOR_ZENITH = new THREE.Color("#68829b");
 
+// Sky-matched hemisphere bounce targets for Enhanced visual mode (midday cool sky + sunset violet).
+const VP_HEMI_DAY_SKY = new THREE.Color("#cde6ff");
+const VP_HEMI_SUNSET_SKY = new THREE.Color("#e8a5c8");
+const VP_HEMI_NIGHT_SKY = new THREE.Color("#7f96c8");
+const VP_HEMI_DAY_GROUND = new THREE.Color("#8d99ad");
+const VP_HEMI_SUNSET_GROUND = new THREE.Color("#6e4d82");
+const VP_HEMI_NIGHT_GROUND = new THREE.Color("#525c7a");
+
+// Dreamy tropical turquoise water lift for Enhanced mode (brighter aquamarine shallows & teal open sea).
+const VP_WATER_SHOAL = new THREE.Color("#72f8ef");
+const VP_WATER_MID = new THREE.Color("#29d6dc");
+const VP_WATER_DEEP = new THREE.Color("#1ba8c0");
+const VP_WATER_CREST = new THREE.Color("#b4fff6");
+const VP_WATER_FOAM = new THREE.Color("#f6fffe");
+
 function wrapTime(time) {
   return ((time % 1) + 1) % 1;
 }
@@ -437,11 +452,21 @@ export class DayNightController {
       });
 
       if (this.waterSystem) {
+        const enhancedWater = this.renderer?.visualPolish === "enhanced";
         colorAt(WATER_DEEP_KEYS, time, this.waterDeepColor);
         colorAt(WATER_MID_KEYS, time, this.waterMidColor);
         colorAt(WATER_SHOAL_KEYS, time, this.waterShoalColor);
         colorAt(WATER_CREST_KEYS, time, this.waterCrestColor);
         colorAt(WATER_FOAM_KEYS, time, this.waterFoamColor);
+
+        if (enhancedWater) {
+          const dayLift = daylight * (1 - twilight * 0.45);
+          this.waterShoalColor.lerp(VP_WATER_SHOAL, dayLift * 0.62);
+          this.waterMidColor.lerp(VP_WATER_MID, dayLift * 0.56);
+          this.waterDeepColor.lerp(VP_WATER_DEEP, dayLift * 0.54);
+          this.waterCrestColor.lerp(VP_WATER_CREST, dayLift * 0.50);
+          this.waterFoamColor.lerp(VP_WATER_FOAM, dayLift * 0.55);
+        }
 
         this.waterSystem.setAtmosphere({
           deepColor: this.waterDeepColor,
@@ -456,14 +481,19 @@ export class DayNightController {
           sunIntensity,
           twilight,
           nightAmount,
+          enhanced: enhancedWater,
         });
       }
     }
 
+    const enhanced = this.renderer?.visualPolish === "enhanced";
+    const nightAmount = (1 - daylight) * (1 - twilight * 0.75);
+
     if (this.sunLight) {
       colorAt(SUN_KEYS, time, this.sunColor);
       this.sunLight.color.copy(this.sunColor);
-      this.sunLight.intensity = this.sunBaseIntensity * (0.035 + daylight * 0.82 + twilight * 0.34);
+      const sunScale = enhanced ? (1.16 + twilight * 0.12) : 1.0;
+      this.sunLight.intensity = this.sunBaseIntensity * (0.035 + daylight * 0.82 + twilight * 0.34) * sunScale;
 
       const solarAngle = Math.PI * daylightProgress;
       this.sunLight.position.set(
@@ -473,18 +503,31 @@ export class DayNightController {
       );
       if (this.sunLight.target?.position) this.sunLight.target.position.set(0, 0, 0);
       if (this.sunLight.shadow && "intensity" in this.sunLight.shadow) {
-        this.sunLight.shadow.intensity = 0.12 + daylight * 0.88;
+        this.sunLight.shadow.intensity = enhanced
+          ? (0.20 + daylight * 0.80)
+          : (0.12 + daylight * 0.88);
       }
     }
 
     if (this.ambientLight) {
       colorAt(HEMI_SKY_KEYS, time, this.hemisphereSkyColor);
+      if (enhanced) {
+        this.hemisphereSkyColor.lerp(VP_HEMI_DAY_SKY, daylight * 0.45);
+        this.hemisphereSkyColor.lerp(VP_HEMI_SUNSET_SKY, twilight * 0.52);
+        this.hemisphereSkyColor.lerp(VP_HEMI_NIGHT_SKY, nightAmount * 0.40);
+      }
       this.ambientLight.color?.copy(this.hemisphereSkyColor);
       if (this.ambientLight.groundColor?.isColor) {
         colorAt(GROUND_KEYS, time, this.hemisphereGroundColor);
+        if (enhanced) {
+          this.hemisphereGroundColor.lerp(VP_HEMI_DAY_GROUND, daylight * 0.55);
+          this.hemisphereGroundColor.lerp(VP_HEMI_SUNSET_GROUND, twilight * 0.65);
+          this.hemisphereGroundColor.lerp(VP_HEMI_NIGHT_GROUND, nightAmount * 0.45);
+        }
         this.ambientLight.groundColor.copy(this.hemisphereGroundColor);
       }
-      this.ambientLight.intensity = this.ambientBaseIntensity * (1.06 + daylight * 0.14);
+      const hemiScale = enhanced ? (0.82 + nightAmount * 0.16) : 1.0;
+      this.ambientLight.intensity = this.ambientBaseIntensity * (1.06 + daylight * 0.14) * hemiScale;
     }
 
     const nightGlow = smoothstep(THREE.MathUtils.clamp((0.30 - daylight) / 0.30, 0, 1));

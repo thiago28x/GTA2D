@@ -116,7 +116,8 @@ function paintShaderHook(finish) {
 
   return {
     customProgramCacheKey: () => `paint-finish-v2-${finish}`,
-    onBeforeCompile: (shader) => {
+    onBeforeCompile(shader, renderer) {
+      THREE.Material.prototype.onBeforeCompile.call(this, shader, renderer);
       shader.vertexShader =
         "varying vec3 vPaintPos;\n" +
         shader.vertexShader.replace(

@@ -5378,6 +5378,12 @@ window.addEventListener("keydown", (e) => {
       if (!e.repeat && player.jump()) sfxJump();
     }
   }
+  if (k === "v" && e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && !isEditingMenuField(e.target)) {
+    e.preventDefault();
+    const nextStyle = renderControls.toggleVisualPolish();
+    showPickupToast(`Visual style: ${nextStyle === "enhanced" ? "Enhanced" : "Classic"}`);
+    return;
+  }
   if (k === "r" && !e.repeat && (!player.isInVehicle || player.canDriveBy())) {
     startReload();
   }
