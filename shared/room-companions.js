@@ -649,10 +649,10 @@ export function createRoomCompanions(room) {
       const visit=player.interior;
       if(!s.home || !s.actor || s.stage!=="home_guest" || !visit ||
         msg.visitId!==visit.visitId || msg.visitId!==s.visitId ||
-        player.mode!==PLAYER_MODE.ON_FOOT || player.vehicleId!=null ||
-        distance(s.actor,visit.position)>4)return undefined;
+        player.mode!==PLAYER_MODE.ON_FOOT || player.vehicleId!=null)return undefined;
       if(now-(s.homeRequestAt??-Infinity)<850)return undefined;
       s.homeRequestAt=now;
+      if(distance(s.actor,visit.position)>4)return present(player,s,null,"too_far");
       const result=homeGuestRequest(s.home,visit,s.actor,msg.value,now);
       if(result.changed)s.dirtyActor=true;
       return present(player,s,result.cue,result.problem??null);

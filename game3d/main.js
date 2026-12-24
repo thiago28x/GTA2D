@@ -6,6 +6,8 @@ import {HomeFridgeMenu,fridgeText} from "./home-fridge-menu.js";
 import {createHomeSeatController} from "./home-seat-controller.js";
 import {HOME_SEAT_ACTION} from "../shared/home-seats.js";
 import {HOME_FRIDGE_ACTION} from "../shared/home-storage.js";
+import {HOME_TV_ACTION} from "../shared/home-tv.js";
+import {homeTvPrompt,createHomeTvController} from "./home-tv-ui.js";
 import {fridgeAt} from "../shared/home-routines.js";
 import { WardrobeMenu } from "./wardrobe-menu.js";
 import { WARDROBE_ACTION, wardrobeAt } from "../shared/home-wardrobe.js";
@@ -996,6 +998,10 @@ const homeSeatController=createHomeSeatController({
   visit:()=>interiorState,visual:interiorWorld.localSeat,notify:showPickupToast,
   send:(op,txId)=>net.sendInteriorTransact(HOME_SEAT_ACTION,txId,null,{op}),
 });
+const homeTvController=createHomeTvController({
+  visit:()=>interiorState,settings:interiorWorld.localTv,notify:showPickupToast,
+  send:(change,txId)=>net.sendInteriorTransact(HOME_TV_ACTION,txId,null,change),
+});
 function openWardrobeMenu() {
   if (!wardrobeMenu) {
     wardrobeMenu = new WardrobeMenu({
@@ -1158,6 +1164,7 @@ function setOutdoorVisible(visible) {
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
+  homeTvController.clear();
   homeSeatController.clear();
   worldSpeech.clear();
   pendingStreetTalk = null;
@@ -1217,6 +1224,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  homeTvController.clear();
   homeSeatController.clear();
   pendingHomeInvite=null;
   worldSpeech.clear();
@@ -1309,6 +1317,9 @@ function interiorPrompt() {
     guestFixture:interiorWorld.people?.homeActivity?.seatFixtureId,
   });
   if(sit)return sit;
+  const tv=prompt?.kind!=="exit" && !missionBlocksSocialMessages() &&
+    homeTvPrompt(interiorState,player,interiorWorld.localTv,interiorWorld.people?.homeActivity,{touch:isTouchDevice});
+  if(tv)return tv;
   if (!prompt) {
     if (isBarInterior(interiorState.type) && !npcUi.conversation) {
       return { kind: "rain", text: isTouchDevice ? "Make it rain!" : "E · Make it rain!" };
@@ -1373,6 +1384,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
       openHomeFridge();
     } else if(prompt.kind==="sitHomeSeat" || prompt.kind==="standHomeSeat"){
       homeSeatController.request(prompt.kind==="sitHomeSeat"?"sit":"stand");
+    } else if(prompt.kind==="homeTV"){
+      homeTvController.request(prompt);
     } else if (prompt.kind === "companion") {
       if(!characterMenu.openNearby())companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
@@ -2232,6 +2245,7 @@ const net = new NetClient({
     if (status !== "online") {
       wardrobeMenu?.close(true);
       fridgeMenu?.close(true);
+      homeTvController.clear();
       homeSeatController.clear();
       pendingHomeInvite=null;
       worldSpeech.clear();
@@ -2378,7 +2392,7 @@ const net = new NetClient({
     if (msg.inside && msg.visitId === interiorState?.visitId && msg.property &&
         interiorState.property?.access !== msg.property.access) {
       interiorState.property = msg.property;
-      if(msg.property.access === "tour"){wardrobeMenu?.close(true);fridgeMenu?.close(true);homeSeatController.clear();}
+      if(msg.property.access === "tour"){wardrobeMenu?.close(true);fridgeMenu?.close(true);homeSeatController.clear();homeTvController.clear();}
       const prefix = t(msg.property.access === "owner" ? "Your home" : "Open house tour");
       if(!maybeShowHomeInviteHint())showPickupToast(prefix + " · " + msg.property.name);
       docksidePhone.refreshHomeInvite();
@@ -2461,6 +2475,7 @@ const net = new NetClient({
   onInteriorResult(msg) {
     if (!interiorState || msg.visitId !== interiorState.visitId) return;
     if(msg.action===HOME_SEAT_ACTION){homeSeatController.receive(msg);return;}
+    if(msg.action===HOME_TV_ACTION){homeTvController.receive(msg);return;}
     if(msg.action===HOME_FRIDGE_ACTION){
       if(msg.ok && msg.itemId)collectingBag.setItemQuantity(msg.itemId,msg.itemQuantity);
       fridgeMenu?.receive(msg);

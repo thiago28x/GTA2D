@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {homeFixtureId} from "../shared/home-routines.js";
-import {homeKitchenContacts} from "../shared/home-prop-catalog.js";
+import {homeKitchenContacts,isHomeTelevision} from "../shared/home-prop-catalog.js";
 
 function cabinetDrinks(b,{w,h,d}){
   // Background dressing only; these details do not represent stored items.
@@ -49,7 +49,7 @@ export function buildHingedFridge({p,api,makeBatch,group}){
 export function buildHomeActivityProp({p,makeBatch,group}){
   const {w,h,d,type}=p;
   const kitchen=homeKitchenContacts(p);
-  const tv=type==="mediaConsole" || type==="trailerTV";
+  const tv=isHomeTelevision(type);
   if(!kitchen && !tv)return null;
   const batch=makeBatch(),b=batch.api(p);
   if(kitchen){
@@ -100,7 +100,7 @@ export function createHomeFurnitureMotion(nodes){
     else entry.node.visible=false;
   };
   return {
-    tick(dt,routine=null,playerFridge=null){
+    tick(dt,routine=null,playerFridge=null,playerTvs=null){
       dt=Math.max(0,Math.min(.15,dt));
       time+=dt;
       // The guest closes the refrigerator after the sip; the homeowner
@@ -110,19 +110,22 @@ export function createHomeFurnitureMotion(nodes){
       const keyOn=guestFridgeDone || guestSinkDone?null:routine?.fixtureId;
       if(keyOn)visible.add(keyOn);
       if(playerFridge)visible.add(playerFridge);
+      if(playerTvs)for(const [key,enabled] of playerTvs)if(enabled)visible.add(key);
       for(const key of visible){
         const entry=nodes.get(key);
         if(!entry){visible.delete(key);continue;}
         let active=false;
         for(const layer of entry.layers){
-          const on=(key===keyOn && routine.id===layer.kind) || (key===playerFridge && layer.kind==="fridge");
+          const auto=key===keyOn && routine.id===layer.kind;
+          const on=layer.kind==="watch" ? playerTvs?.get(key)??auto
+            : auto || key===playerFridge && layer.kind==="fridge";
           layer.amount+=(Number(on)-layer.amount)*(1-Math.exp(-dt*7.5));
           if(!on && layer.amount<.004){reset(layer);continue;}
           active=true;
           if(layer.kind==="fridge")layer.node.rotation.y=layer.base+layer.amount*1.19;
           else {
             layer.node.visible=layer.amount>.12;
-            if(layer.kind==="watch")layer.node.material.opacity=layer.amount*(.74+.17*Math.sin(time*7.4));
+            if(layer.kind==="watch")layer.node.material.opacity=layer.amount*(.82+.08*Math.sin(time*7.4));
           }
         }
         if(!active)visible.delete(key);

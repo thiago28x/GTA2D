@@ -10,6 +10,7 @@ She arrives at the front entrance, then picks short activities from furniture th
 2. Leave a little room by the door. After a few seconds her portrait and name should show up. Let her start a routine, or click her in the room and choose **At home**. **E** opens the nearby choices; **Q** cycles a menu. Try a Gulfstream trailer for the kitchen/seat or Palm Bend for the couch/TV. She may use the real stove or make a snack at the counter. If a layout has neither reachable work spot, the cooking option is absent.
 3. Bring a mango or other fruit in your bag. Walk up to the fridge and press **E**. **Q** highlights a row; **E** moves one item; **Esc** closes the panel. Put one mango away, then pick it back up from the right column and verify the bag count. Leave one item there and return later to verify persistence in an online save.
 4. Try **E · Sit down** by a free seat and **E · Stand up** or movement to get back up. If the guest is on the sofa, use a separate bench if there is one. End the visit from her portrait or leave the house. Returning to the same home should not restore the visitor. In **NPC Studio → Emote viewer → Home life (visual preview)** you can replay individual poses without unlocking a contact.
+5. In Palm Bend, walk up to the TV cabinet and press **E** (or tap its action) to turn the screen on or off. It's silent and the setting lasts for this visit only. A guest may join a TV that's already on. Turning it off while a guest is watching changes what she does without making her get up. Homes with no authored TV don't get this prompt.
 
 ## Authoring
 
@@ -25,6 +26,7 @@ The same articulated NPC rig used for diner dates animates the home actions. The
 
 - Chromium on the real local `game.html` in PT-BR: seeded only a disposable Solo deed, saved contact, and two mangoes; used the normal E entry, phone invitation, keyboard furniture and bag controls, and E exit. The invite was disabled at 8 trust and available at 12. Different guests chose activities independently. Neither the browser nor the screenshots relied on a live account, payment, or provider.
 - Disposable PostgreSQL and real WebSockets: two owners at the same address kept their visitors, seats and fridge contents separate; movement and leaving released seats, and the fridge survived a server restart.
+- The TV switch does not write to the database. It only lights the acknowledged screen in the current visit, so a late packet neither changes your next home nor another owner's room.
 
 ## Player fridge
 

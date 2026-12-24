@@ -30,6 +30,11 @@ export const HOME_DIALOGUE = Object.freeze({
     ["This channel again? All right, it’s growing on me.","Esse canal de novo? Tá, tô começando a gostar.","¿Otra vez este canal? Bueno, ya le estoy agarrando el gusto.","Ancora questo canale? Va bene, comincia a piacermi."],
     ["Sit a minute? You don't have to be doing something all the time.","Senta um minuto? Você não precisa fazer alguma coisa o tempo todo.","¿Te sientas un minuto? No tienes que estar haciendo algo todo el tiempo.","Ti siedi un minuto? Non devi sempre fare qualcosa."],
   ],
+  home_tv_off:[
+    ["Honestly? I only wanted the weather map.","Sinceramente? Só queria ver o mapa do tempo.","¿La verdad? Solo quería ver el mapa del tiempo.","Sinceramente? Volevo solo vedere la mappa del meteo."],
+    ["There goes the mayor's twelve-minute apology.","Lá se vão os doze minutos de desculpas do prefeito.","Adiós a los doce minutos de disculpas del alcalde.","Addio ai dodici minuti di scuse del sindaco."],
+    ["The quiet looks good on us.","O sossego combina com a gente.","Nos sienta bien el silencio.","Il silenzio ci dona."],
+  ],
   home_mirror:[
     ["Hair: fine. Eyeliner: still dangerous.","Cabelo: ok. Delineado: ainda perigoso.","Pelo: bien. Delineado: sigue siendo peligroso.","Capelli: a posto. Eyeliner: ancora pericoloso."],
     ["This mirror is kinder than the one in my bathroom.","Esse espelho é mais gentil que o do meu banheiro.","Este espejo es más amable que el de mi baño.","Questo specchio è più gentile di quello del mio bagno."],

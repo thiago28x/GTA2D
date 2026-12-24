@@ -101,6 +101,7 @@ export function homePropSpec(placement) {
   if (!placement || !Object.hasOwn(HOME_PROP_CATALOG, placement.type)) return null;
   return { ...HOME_PROP_CATALOG[placement.type], ...placement };
 }
+export const isHomeTelevision=type=>type==="mediaConsole" || type==="trailerTV";
 
 // Local contacts on the actual front stove ring and sink basin. Both the
 // furniture mesh and the visitor use these metre offsets.
