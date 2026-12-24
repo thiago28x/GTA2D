@@ -58,13 +58,20 @@ test("contoured bikini bodice is opt-in and shaped only beneath the painted cups
     for(let i=0;i<pos.count;i++){
       const excess=pos.getZ(i)-depth*.5;
       if(excess<=1e-5)continue;
-      const row=Math.round((.5-pos.getY(i)/height)*12);
-      assert.ok(row>=2&&row<=10);
+      const row=(.5-pos.getY(i)/height)*12;
+      assert.ok(row>1&&row<11);
       assert.ok(Math.abs(pos.getX(i))<width*.5);
       if(excess>peak){peak=excess;peakRow=row;}
     }
     assert.ok(peak>depth*.54&&peak<depth*.58);
-    assert.equal(peakRow,7);
+    assert.ok(Math.abs(peakRow-6.5)<1e-4);
+    // Check the real front mesh's side silhouette follows the half-ellipse.
+    for (const row of [1.5,2.5,4.5,6.5,8.5,10.5]) {
+      const t=(row-6.5)/(row<6.5?5.5:4.5);
+      let observed=0;
+      for(let i=0;i<pos.count;i++)if(Math.abs((.5-pos.getY(i)/height)*12-row)<1e-5)observed=Math.max(observed,pos.getZ(i)-depth*.5);
+      assert.ok(Math.abs(observed-depth*.56*Math.sqrt(1-t*t))<1e-5);
+    }
     const pixels=shaped.material[4].map.image.pixels;
     const color=new THREE.Color(NPC_STUDIO_PRESETS.find(p=>p.id==="pool_party_diva").topColor).getHex();
     const rgb=[color>>16&255,color>>8&255,color&255];

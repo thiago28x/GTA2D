@@ -6,18 +6,21 @@ import * as THREE from "three";
  * and tapers to zero at the original chest edges. No extra overlapping meshes.
  */
 export function createContouredBikiniBodice(w,h,d) {
-  const geometry = new THREE.BoxGeometry(w,h,d,8,12,1);
+  const geometry = new THREE.BoxGeometry(w,h,d,8,24,1);
   const position = geometry.attributes.position;
-  // Tear-shaped profile: long upper slope, fullness below center, then a rounded return.
-  const rowDepth = [0,0,.12,.29,.47,.68,.87,1,.96,.72,.29,0,0];
+  // True half-ellipse with the same attachment heights and slightly lower center.
+  const topRow=1, peakRow=6.5, bottomRow=11;
   // Wider outer transitions and a shallow central contour avoid pointed wedges.
   const widthDepth = [.87,.97,1,.76,0];
   for(let i=0;i<position.count;i++) {
     const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
     if (Math.abs(z-d*.5)>1e-5) continue;
-    const row=Math.round((.5-y/h)*12);
+    const row=(.5-y/h)*12;
+    if(row<=topRow+1e-5 || row>=bottomRow-1e-5)continue;
+    const t=(row-peakRow)/(row<peakRow ? peakRow-topRow : bottomRow-peakRow);
+    const arc=Math.sqrt(Math.max(0,1-t*t));
     const column=Math.min(4,Math.round(Math.abs(x/w)*8));
-    position.setZ(i,z+d*.56*rowDepth[row]*widthDepth[column]);
+    position.setZ(i,z+d*.56*arc*widthDepth[column]);
   }
   position.needsUpdate=true;
   geometry.computeVertexNormals();
