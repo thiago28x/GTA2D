@@ -1,3 +1,4 @@
+import {HOME_PAIRED_SEAT_GAP} from "./home-seats.js";
 import {HOME_REQUESTS} from "./home-requests.js";
 import { interiorRoom } from "./interiors.js";
 import { makeDateWalk, sampleDateWalk } from "./date-venues.js";
@@ -100,6 +101,10 @@ const weight = (random,list) => {
   let pick=random()*total;
   return list.findIndex(row=>(pick-=row.weight)<=0);
 };
+function guestSeatFree(visit,site){
+  return free(visit,site.seat,.82) &&
+    (!visit.hostSeat || visit.hostSeat.fixtureId!==site.fixtureId && gap(visit.hostSeat,site.seat)>=HOME_PAIRED_SEAT_GAP);
+}
 function pickRoutine(guest,visit,actor,request=null) {
   const moment=homeMoment(guest.getWorldTime?.(guest.lastTick));
   // Draw a few plausible destinations, not a route to every fixture.
@@ -111,7 +116,7 @@ function pickRoutine(guest,visit,actor,request=null) {
     const index=weight(guest.random,list);
     if(index<0)return null;
     const {site}=list.splice(index,1)[0];
-    if(site.seat && !free(visit,site.seat,.82))continue;
+    if(site.seat && !guestSeatFree(visit,site))continue;
     for(const point of [...site.approach].sort((a,b)=>gap(a,actor)-gap(b,actor)).slice(0,3)){
       const walk=routeFrom(visit,actor,point);
       if(walk)return {site,point,walk};
@@ -145,7 +150,7 @@ function useFixture(guest,visit,actor,now) {
   const focus=site.seat??{...point,heading:Math.atan2(site.target.x-point.x,site.target.z-point.z),seat:0};
   const handsBusy=site.seat || ["cook","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
   const bagPoint=handsBusy?homeBagPoint(visit,focus):null;
-  const homeRoutine={id:site.action.id,fixtureId:site.triggers,ms:site.action.ms,...(bagPoint?{bagPoint}:{})};
+  const homeRoutine={id:site.action.id,fixtureId:site.triggers,seatFixtureId:site.seat?site.fixtureId:null,ms:site.action.ms,...(bagPoint?{bagPoint}:{})};
   return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?site.action.cue:null};
 }
 
@@ -368,7 +373,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
     if(guest.queued){
       const next=guest.queued;
       guest.queued=null;
-      if(free(visit,next.point) && (!next.site.seat || free(visit,next.site.seat,.82)))
+      if(free(visit,next.point) && (!next.site.seat || guestSeatFree(visit,next.site)))
         return walkToFixture(guest,visit,actor,next,now);
       return {...standing(actor,actor),cue:"home_request_cancel"};
     }
@@ -395,7 +400,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
       return {kind:"pose",moving:true};
     }
     if(guest.phase==="departing")return {kind:"done",doorway:true};
-    if(!free(visit,guest.point,.63)){
+    if(!free(visit,guest.point,.63) || guest.site.seat && !guestSeatFree(visit,guest.site)){
       clearSite(guest,visit);guest.phase="idle";guest.state.nextAt=now+3800;
       return standing(actor,actor);
     }
