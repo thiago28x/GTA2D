@@ -7,8 +7,8 @@ const {EditorPointerSamples}=await import("../../game3d/editor-pointer-samples.j
 function domFixture(){
   const nodes=new Map(), zero=()=>{};
   const make=()=>{
-    const children=[];
-    return {children,style:{},classList:{toggle:zero},append:el=>children.push(el),prepend:el=>children.unshift(el),
+    const children=[],classes=new Set();
+    return {children,style:{},classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name),contains:name=>classes.has(name)},append:el=>children.push(el),prepend:el=>children.unshift(el),
       querySelectorAll:()=>[],getContext:()=>new Proxy({}, {get:()=>zero})};
   };
   const get=id=>{ if(!nodes.has(id)) nodes.set(id,make());return nodes.get(id); };
@@ -124,5 +124,43 @@ test("new fences and paths snap their ends onto nearby existing ends",()=>{
     editor.up(screen(16,3,-3,-3));
     expect(pathWrites[0][0].points[0]).toEqual([8,3]);
     expect(pathWrites[0][0].points.at(-1)).toEqual([16,3]);
+  }finally{globalThis.document=old;}
+});
+
+
+test("visible path badges identify the exact surface and selecting one seeds the draw picker",()=>{
+  const dom=domFixture(), old=globalThis.document;
+  globalThis.document=dom.document;
+  const labels=[], zero=()=>{};
+  const ctx={setLineDash:zero,clearRect:()=>{labels.length=0;},beginPath:zero,moveTo:zero,lineTo:zero,stroke:zero,arc:zero,fill:zero,fillRect:zero,strokeRect:zero,
+    measureText:text=>({width:text.length*7}),fillText:(text,x,y)=>labels.push({text,x,y})};
+  dom.get("fenceOverlay").getContext=()=>ctx;
+  const canvas={...dom.make(),clientWidth:600,clientHeight:400};
+  const camera=new THREE.OrthographicCamera(-25,25,20,-20,.1,200);
+  camera.position.set(40,40,40);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  const terrain={polygon:[[-30,-30],[30,-30],[30,30],[-30,30]],walkways:[
+    {id:"boardwalk-a",name:"Beach walk",width:1.65,surface:"boardwalk",color:"Sand",points:[[-15,-10],[-6,-8]]},
+    {id:"gravel-b",name:"Footpath",width:1.65,surface:"gravel",points:[[6,7],[15,9]]}
+  ]};
+  const written=[];
+  const ground={fenceRuns:[],authoredFences:[]};
+  try{
+    const editor=createFenceEditor({canvas,camera,groundPoint:event=>({x:event.clientX/20,z:event.clientY/20}),
+      snapValue:Math.round,records:new Map(),readMap:()=>({regionId:"vice-key-1",terrain,ground:{}}),readGround:()=>ground,
+      commit:()=>{},commitPaths:walks=>{written.push(walks);terrain.walkways=walks;}});
+    editor.setActive(true);editor.render();
+    expect(labels.map(l=>l.text).sort()).toEqual(["Boardwalk · Sand","Gravel"]);
+    const badge=labels.find(l=>l.text.startsWith("Boardwalk"));
+    editor.down({clientX:badge.x,clientY:badge.y,pointerId:4});
+    expect(dom.get("pathStyles").hidden).toBe(false);
+    expect(dom.get("pathPatterns").children.find(b=>b.classList.contains("active")).value).toBe("boardwalk");
+    expect(dom.get("pathColors").children.find(b=>b.classList.contains("active")).value).toBe("Sand");
+    expect(written.length).toBe(0);
+    dom.get("pathDraw").onclick();
+    expect(dom.get("pathPatterns").children.find(b=>b.classList.contains("active")).value).toBe("boardwalk");
+    editor.down({clientX:20,clientY:30,pointerId:4});
+    editor.move({clientX:100,clientY:40,pointerId:4});
+    editor.up({clientX:100,clientY:40,pointerId:4});
+    expect(written[0].at(-1)).toMatchObject({surface:"boardwalk",color:"Sand"});
   }finally{globalThis.document=old;}
 });
