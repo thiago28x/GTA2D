@@ -1,3 +1,4 @@
+import {GROCERY_JUICE_MACHINE,GROCERY_PRODUCE_STAND} from "../shared/collection-venues.js";
 import { GROCERY_LAYOUT } from "../shared/interiors.js";
 
 // Floor-standing pieces cast contact shadows. Small stock and trim share
@@ -123,6 +124,27 @@ export function stockGrocery(group, finish, box) {
     }));
   }
 
+  // A compact fresh-juice machine on the entrance wall. Its shared fixture
+  // dimensions are also used by the authoritative collision/interaction.
+  const juice=GROCERY_JUICE_MACHINE,jx=juice.x,jz=juice.z;
+  floorPiece(juice.w,juice.h,juice.d,0xeccda0,jx,juice.h/2,jz);
+  part(juice.w*.92,.51,.06,0x286867,jx,1.13,jz-juice.d/2-.013);
+  part(.50,.16,.065,0xe7a332,jx,1.31,jz-juice.d/2-.045);
+  for(let j=0;j<3;j++){
+    part(.14,.12,.07,[0xf3d45b,0xf18f4c,0x7eb67b][j],jx+(j-1)*.19,1.10,jz-juice.d/2-.053);
+    part(.11,.26,.07,0xffd580,jx+(j-1)*.19,.87,jz-juice.d/2-.053);
+  }
+  part(.54,.36,.08,0x455e5a,jx,.48,jz-juice.d/2-.03);
+  part(.56,.075,.22,0xb2c0a4,jx,.29,jz-juice.d/2-.12);
+  part(.07,.11,.16,0xe4e7cc,jx,.68,jz-juice.d/2-.10);
+  // Dedicated produce intake desk away from the main register.
+  const intake=GROCERY_PRODUCE_STAND,ix=intake.x,iz=intake.z;
+  floorPiece(intake.w,.74,intake.d,0x53775b,ix,.37,iz);
+  part(intake.w,.095,intake.d,0xd8b17a,ix,.78,iz);
+  part(.68,.27,.035,0x355d43,ix,.51,iz-intake.d/2-.023);
+  part(.52,.06,.06,0xf3e5b1,ix,.51,iz-intake.d/2-.052);
+  part(.44,.09,.33,0x9d7544,ix,.88,iz+.02);
+  fruit(ix-.12,.92,iz,0xf4a533);fruit(ix+.12,.92,iz,0x85b65b);
   // Low entrance bins keep the view of the register clear.
   for (const x of bins) {
     floorPiece(1.1,.48,.9,wood,x,.24,3.3);

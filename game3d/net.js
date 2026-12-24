@@ -517,6 +517,13 @@ export class NetClient {
     return true;
   }
 
+  sendCollectionAction(payload) {
+    if (!this.isOnline) return false;
+    this.flushInteriorInput();
+    this.ws.send(encodeMessage({type:C2S.COLLECTION_ACTION,...payload,visitId:this.visitId}));
+    return true;
+  }
+
   sendPlayerAction(payload) {
     if (!this.isOnline) return false;
     this.ws.send(encodeMessage({ type: C2S.PLAYER_ACTION, ...payload }));

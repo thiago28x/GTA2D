@@ -1,15 +1,83 @@
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
+import { ITEMS } from "../shared/items-catalog.js";
 import { GAME_LANGUAGE } from "./game-ui-locale.js";
 
-const copy = {
-  en: { bag: "Bag", pick: "Pick up", harvest: "Harvest", full: "Bag full", slots: "slots" },
-  pt: { bag: "Mochila", pick: "Pegar", harvest: "Colher", full: "Mochila cheia", slots: "espaços" },
-  es: { bag: "Mochila", pick: "Recoger", harvest: "Cosechar", full: "Mochila llena", slots: "espacios" },
-  it: { bag: "Borsa", pick: "Raccogli", harvest: "Preleva", full: "Borsa piena", slots: "spazi" },
+const words = {
+  bag: ["Bag","Mochila","Mochila","Borsa"],
+  pick:["Pick up","Pegar","Recoger","Raccogli"],
+  harvest:["Harvest","Colher","Cosechar","Preleva"],
+  full:["Bag full","Mochila cheia","Mochila llena","Borsa piena"],
+  slots:["slots","espaços","espacios","spazi"],
+  collection:["Collections","Coleções","Colecciones","Collezioni"],
+  compendium:["Compendium","Compêndio","Compendio","Compendio"],
+  collector:["Collector","Colecionador","Coleccionista","Collezionista"],
+  mechanicTrack:["Mechanic","Mecânico","Mecánico","Meccanico"],
+  levelShort:["Lv","Nív","Niv","Liv"],
+  collectorXp:["Collector XP","XP de colecionador","XP de coleccionista","XP da collezionista"],
+  mechanicXp:["Mechanic XP","XP de mecânico","XP de mecánico","XP da meccanico"],
+  cash:["Cash","Dinheiro","Efectivo","Contanti"],
+  close:["Close","Fechar","Cerrar","Chiudi"],
+  discovered:["Discovered","Descobertos","Descubiertos","Scoperti"],
+  unknown:["Undiscovered","Não descoberto","Por descubrir","Da scoprire"],
+  inBag:["In bag:","Na mochila:","En mochila:","In borsa:"],
+  common:["Common","Comum","Común","Comune"],
+  uncommon:["Uncommon","Incomum","Poco común","Non comune"],
+  rare:["Rare","Raro","Raro","Raro"],
+  limited:["Limited","Limitado","Limitado","Limitato"],
+  source:["Found at","Onde encontrar","Dónde encontrar","Dove trovare"],
+  locate:["Locate","Localizar","Localizar","Trova"],
+  notLocated:["Unavailable","Indisponível","No disponible","Non disponibile"],
+  destination:["Bring to","Entregar em","Llevar a","Porta a"],
+  selectItem:["Select an item to inspect it.","Selecione um item para ver detalhes.","Selecciona un objeto.","Seleziona un oggetto."],
+  wardrobe:["Wardrobe outfit","Roupa do guarda-roupa","Ropa del armario","Abito da guardaroba"],
+  owned:["Owned","Adquirido","Adquirido","Posseduto"],
+  sell:["Sell","Vender","Vender","Vendi"],
+  deliver:["Deliver","Entregar","Entregar","Consegna"],
+  juice:["Make juice","Fazer suco","Hacer jugo","Fai succo"],
+  get:["Get","Obter","Obtener","Ottieni"],
+  freshJuice:["Fresh juice","Suco fresco","Jugo fresco","Succo fresco"],
+  noOffers:["No offers here yet.","Sem ofertas por enquanto.","No hay ofertas aún.","Nessuna offerta."],
+  alreadyDelivered:["Already recorded","Já registrado","Ya registrado","Già registrato"],
+  less:["Less","Menos","Menos","Meno"],
+  more:["More","Mais","Más","Più"],
+  pending:["One moment…","Um momento…","Un momento…","Un momento…"],
+  retry:["Connection lost. Try again.","Conexão perdida. Tente novamente.","Conexión perdida. Reintenta.","Connessione persa. Riprova."],
+  success:["Done","Concluído","Listo","Fatto"],
+  notEnoughCash:["Not enough cash","Dinheiro insuficiente","Dinero insuficiente","Denaro insufficiente"],
+  notEnoughItems:["Not enough items","Itens insuficientes","Objetos insuficientes","Oggetti insufficienti"],
+  tooFar:["Move closer","Aproxime-se","Acércate","Avvicinati"],
+  limitReached:["Today's limit reached","Limite diário atingido","Límite de hoy alcanzado","Limite giornaliero raggiunto"],
+  deliveryFailed:["Could not complete. Try again.","Não foi possível concluir.","No se pudo completar.","Impossibile completare."],
+  commission:["Today’s request","Pedido de hoje","Pedido de hoy","Richiesta di oggi"],
+  dailySales:["Daily sales","Vendas de hoje","Ventas de hoy","Vendite odierne"],
+  cook:["Cook","Cozinhar","Cocinar","Cucina"],
+  oneIngredient:["1 ingredient","1 ingrediente","1 ingrediente","1 ingrediente"],
+  twoFruit:["2 fruit per juice","2 frutas por suco","2 frutas por jugo","2 frutti per succo"],
+  beach:["Shells & beach finds","Conchas e achados","Conchas y hallazgos","Conchiglie e ritrovamenti"],
+  treasure:["Valuables","Tesouros","Tesoros","Tesori"],
+  fruit:["Fruit","Frutas","Frutas","Frutta"],
+  pantry:["Ingredients","Ingredientes","Ingredientes","Ingredienti"],
+  salvage:["Car parts","Peças de carro","Piezas de coche","Ricambi auto"],
+  wildlife:["Wildlife","Vida selvagem","Fauna","Fauna"],
+  fish:["Fish","Peixes","Peces","Pesci"],
+  photo:["Photos","Fotos","Fotos","Foto"],
+  clothing:["Clothing","Roupas","Ropa","Abbigliamento"],
+  ornament:["Ornaments","Enfeites","Adornos","Decorazioni"],
+  museum:["Museum","Museu","Museo","Museo"],
+  beachCollector:["Beach collector","Colecionador de praia","Coleccionista de playa","Collezionista della spiaggia"],
+  pawn:["Pawn shop","Casa de penhores","Casa de empeños","Banco dei pegni"],
+  grocer:["Grocery","Mercado","Tienda de comestibles","Alimentari"],
+  mechanic:["Bob’s Garage","Garagem do Bob","Taller de Bob","Officina di Bob"],
+  fishMarket:["Fish market","Peixaria","Pescadería","Pescheria"],
+  researcher:["Wildlife researcher","Pesquisador de fauna","Investigador de fauna","Ricercatore di fauna"],
+  clothes:["Clothing shop","Loja de roupas","Tienda de ropa","Negozio d'abbigliamento"],
+  juiceSink:["Juice station","Estação de sucos","Estación de jugos","Postazione succhi"],
 };
-export function bagText(key) { return (copy[GAME_LANGUAGE] ?? copy.en)[key]; }
+const indexes={en:0,pt:1,es:2,it:3};
+export function bagText(key) { return words[key]?.[indexes[GAME_LANGUAGE] ?? 0] ?? words[key]?.[0] ?? key; }
+export function collectionSinkName(id) { return bagText(id==="juice"?"juiceSink":id); }
 export function collectingItemName(id) {
-  const item = COLLECTING_ITEMS[id];
-  return item?.labels[GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE] || item?.label || id;
+  const item = COLLECTING_ITEMS[id] ?? ITEMS[id];
+  return item?.labels?.[GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE] || item?.label || id;
 }
 export function collectingPickupLabel(id) { return bagText(id === "honeycomb" ? "harvest" : "pick") + " · " + collectingItemName(id); }

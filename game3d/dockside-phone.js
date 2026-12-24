@@ -49,7 +49,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome, homeInviteProblem, hudDirector = null }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome, homeInviteProblem, onCamera, hudDirector = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -65,6 +65,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     return node;
   };
   const icons = {
+    camera: '<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-3h4l2 3"/>',
     phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
     inbox: '<path d="M20 11.5a7 7 0 0 1-7 7H8l-4 2v-7a7 7 0 0 1 7-7h2a7 7 0 0 1 7 5Z"/><path d="M9 12h6"/>',
     missions: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V4h6v2m-6 6h6m-6 4h4"/>',
@@ -120,7 +121,9 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     url.hash="christmas";
     gamePage().open(url.href, "_blank", "noopener,noreferrer");
   };
-  tabs.append(inboxTab, missionsTab, taxiTab, homesTab, showroomTab);
+  const cameraTab=button("", "Camera");cameraTab.prepend(icon("camera"));
+  cameraTab.hidden=!onCamera;cameraTab.onclick=()=>{close();onCamera?.();};
+  tabs.append(inboxTab, missionsTab, taxiTab, homesTab, cameraTab, showroomTab);
   let realEstate, waifuApp, waifuTarget=null, waifuMounted=false, wantWaifu=false, waifuAlertTimer;
   let companionContacts=[];
   // Home invitations use gameplay contacts, not mission readiness or AI texting.

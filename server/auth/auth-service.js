@@ -1,3 +1,4 @@
+import { canWearPlayerLook } from "../../shared/player-look.js";
 import { scheduleDailyHeat } from "../db/heat.js";
 import { PLAYER_MESH_IDS, DEFAULT_AVATARS, isValidMesh } from "../../data/player-meshes.js";
 import { getRandomRoadsideSpawn } from "../../shared/island-math.js";
@@ -294,7 +295,7 @@ export function createAuthService({
     },
 
     async completeSetup(user, { playerMesh, username }) {
-      if (!isValidMesh(playerMesh)) {
+      if (!isValidMesh(playerMesh) || !await canWearPlayerLook(store,user.id,playerMesh)) {
         return { ok: false, status: 400, error: "invalid_mesh", message: "Invalid character selection." };
       }
       const wantsName = username != null && (typeof username !== "string" || username.trim() !== "");

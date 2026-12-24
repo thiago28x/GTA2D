@@ -1,3 +1,5 @@
+import { COLLECTING_ITEMS } from "../../shared/collecting-items.js";
+import { COLLECTION_CASH_DAILY_CAP } from "../../shared/collection-delivery.js";
 import { ECONOMY_BALANCE_VERSION, vehicleRetailPrice, STREET_CASH_DAILY_CAP } from "../../shared/economy-balance.js";
 // Read-only Map 1 economy projection. Amounts stay in their native units, not exchange rates.
 // Never read player records, create wallets or call a checkout to build this report.
@@ -80,6 +82,10 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
     sink("Shops & venues",id+":"+key,p.label,"Gameplay",{cash:p.price},label+" · per item; venue price after any menu override.",source);};
   for(const [id,v] of Object.entries(INTERIOR_TYPES)) addMenu("interior:"+id,v.label,v.transactions||{},"shared/interiors.js → shared/items-catalog.js");
   for(const [preset,id] of Object.entries(STAND_MENUS)) addMenu("stand:"+preset,shopForAnchor({presetKey:preset}).label,resolveMenu(id),"shared/items-catalog.js");
+  for(const [itemId,item] of Object.entries(COLLECTING_ITEMS)) for(const offer of item.sinks??[]){
+    if(offer.kind==="wardrobe")sink("Clothing",offer.id+":"+itemId,item.label,"Gameplay",{cash:offer.price},"Permanent wardrobe ownership at the outfitters.","shared/collecting-items.js");
+    else if(offer.kind!=="recipe"&&offer.price>0)income("collection:"+offer.id+":"+itemId,item.label+" · "+offer.id,"Capped delivery",{cash:offer.price},"Per item delivered in person. Total collection cash capped at "+cashText(COLLECTION_CASH_DAILY_CAP)+"/UTC day.","shared/collecting-items.js");
+  }
   const browseLabels = { boards:"Compare surfboards", colors:"Compare colors", day_off:"Plan a day off",
     snack:"Choose a snack", picnic:"Plan a picnic" };
   for(const v of Object.values(COMPANION_VENUES)) for(const id of v.items) {

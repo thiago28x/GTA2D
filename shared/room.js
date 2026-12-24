@@ -40,6 +40,9 @@ import {
 import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { playerLoadout } from "./weapons.js";
+import {createCollectionWildlife} from "./collection-wildlife.js";
+import {collectionBeachCollectors} from "./collection-interaction.js";
+import {collectionResult,collectionVisitDrops,handleCollectionAction} from "./room-collection-delivery.js";
 import { handlePickupClaim } from "./room-pickups.js";
 import { createWorldCollectibles } from "./beach-collectibles.js";
 import { wildlifeFindHabitats } from "./wildlife-find-habitats.js";
@@ -208,6 +211,8 @@ export class GameRoom {
       ...wildlifeHabitats,...groundFindHabitats(this.map,this.colliders,this.buildingAnchors),lawn,
       honey: honeyFindSources(this.map,this.colliders),
     });
+    this.collectionWildlife=createCollectionWildlife(this.map,{colliders:this.colliders,beaches:this.police.people.beachFindRoutes??[],habitats:wildlifeHabitats});
+    this.collectionCollectors=regionId==="vice-key-1"?collectionBeachCollectors(this.police.people.beachFindRoutes??[]):[];
     this.companions = createRoomCompanions(this);
     if (this.missions && this.docksidePlaytest?.workshop) {
       const escort = createRoomMissionEscort(this);
@@ -327,9 +332,11 @@ export class GameRoom {
       return invalidFriendJoin();
     }
     if (!stillJoining()) return cancelledJoin();
-    const [inventory,collectedFlags] = await joinTasks([
+    const [inventory,collectedFlags,collectionStorageFlags,collectionProgress] = await joinTasks([
       ()=>this.store.getInventory?.(saved.id),
       ()=>this.store.getPlayerFlags?.(saved.id,"collectible:") ?? [],
+      ()=>this.store.getPlayerFlags?.(saved.id,"collection-storage:") ?? [],
+      ()=>this.store.getCollectionProgress?.(saved.id) ?? null,
     ]);
     if (!stillJoining()) return cancelledJoin();
 
@@ -388,6 +395,7 @@ export class GameRoom {
       interior: null,
       armor: 0,
       collected: new Set(collectedFlags),
+      collectionStorageClaims:new Set(collectionStorageFlags),
       x: start.x,
       z: start.z,
       elevY: 0,
@@ -524,6 +532,8 @@ export class GameRoom {
         fruitDrops: this.combat.fruitTrees.drops.snapshot(this.combat.time),
         beachFinds: this.beachFinds.snapshot(), beachTime: Math.round(this.combat.time),
         bagInventory: (inventory ?? []).filter(row => bagStackSize(row.itemId) > 0),
+        collectionProgress, collectionCollectors:this.collectionCollectors,
+        collectionWildlife:this.collectionWildlife.snapshot(this.getWorldTime(nowMs)),
         collectibleTotal: this.flamingoYardCount,
         missions: this.missions?.view(player),
         npcs: this.npcs?.view(player),
@@ -760,6 +770,7 @@ export class GameRoom {
         interiorType: player.interior?.type ?? null,
         visitId: player.interior?.visitId,
         cast: player.interior?.cast,
+        collectionDrops:player.interior?.collectionDrops??[],
         ...(player.interior?.enteredViaGarage ? { viaGarage: true } : {}),
         ...(player.interior && isHomeInterior(player.interior.type) ? { garageParkedVehicles: player.interior.garageParkedVehicles??[] } : {}),
         ...(player.interior?.property ? {property:player.interior.property} : {}),
@@ -864,6 +875,7 @@ export class GameRoom {
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
     this.configurePropertyVisit?.(player,door,player.interior);
+    player.interior.collectionDrops=collectionVisitDrops(player,player.interior);
     // Park at the doorstep: street position, checkpoint and grid all keep
     // pointing at the door while the client runs the room locally.
     player.x = door.x;
@@ -1134,6 +1146,22 @@ export class GameRoom {
     })());
   }
 
+  handleCollectionAction(playerId,message={}) {
+    const player=this.players.get(playerId);
+    if(!player||player.departing)return Promise.resolve({ok:false,code:"PLAYER_NOT_FOUND"});
+    if(player.collectionPending)return Promise.resolve(collectionResult(player,{ok:false,code:"RATE_LIMITED"},message));
+    const pending=trackPlayerWork(this,player,(async()=>{
+      let result;
+      try{result=await handleCollectionAction(this,player,message);}
+      catch(error){console.warn("Collection transaction failed",error?.name);result={ok:false,code:"TX_FAILED"};}
+      return this.players.get(playerId)===player?collectionResult(player,result,message):result;
+    })());
+    player.collectionPending=pending;
+    const clear=()=>{if(player.collectionPending===pending)player.collectionPending=null;};
+    pending.then(clear,clear);
+    return pending;
+  }
+
   handlePickupClaim(playerId,pickupId) {
     const player=this.players.get(playerId);
     if (player?.departing) return Promise.resolve({ok:false,code:"PLAYER_NOT_FOUND"});
@@ -1219,6 +1247,7 @@ export class GameRoom {
   }
 
   async removePlayer(playerId) {
+    this.collectionWildlife?.forgetPlayer(playerId);
     const player = this.players.get(playerId);
     if (!player || player.departing) return false;
     player.departing=true;

@@ -1,7 +1,9 @@
+import {memoryCollectionDeliveryMethods} from "../../shared/memory-collection-delivery.js";
+import {pgCollectionDeliveryMethods} from "./collection-delivery-store.js";
 import {memoryFridgeMethods} from "../../shared/home-storage.js";
 import {pgCompanionWardrobeMethods} from "./companion-wardrobe-store.js";
 import {pgFridgeMethods} from "./home-fridge-store.js";
-import { collectingGrantAllowed } from "../../shared/collecting-bag.js";
+import { collectingGrantAllowed, isCollectingGrantReason, collectingGrantKey } from "../../shared/collecting-bag.js";
 import { validEconomyRequest, validWalletBalance, validInventoryQuantity, prepareEconomyMeta } from "../../shared/economy-validation.js";
 import { commitSessionCrimeStats } from "../../shared/crime-reward-receipts.js";
 import { commitPgCrimeStats } from "./crime-rewards-store.js";
@@ -167,6 +169,11 @@ class MemoryStore {
     if (!validEconomyRequest({playerId,idempotencyKey,deltaMoney,itemId,deltaQty,maxQty,playerMesh,reason})) {
       return { ok:false, error:"INVALID_TRANSACTION" };
     }
+    if(isCollectingGrantReason(reason)){
+      if(deltaMoney!==0||deltaQty!==1||!collectingGrantAllowed([],itemId,deltaQty,reason))return {ok:false,error:"INVALID_TRANSACTION"};
+      idempotencyKey=collectingGrantKey(reason,idempotencyKey,playerId,itemId);
+      if(reason==="pickup_wildlife_photo")maxQty=1;
+    }
     const preparedMeta = prepareEconomyMeta(meta);
     if (!preparedMeta) return { ok:false, error:"INVALID_TRANSACTION" };
     const player = this.players.get(playerId);
@@ -194,7 +201,7 @@ class MemoryStore {
       if(denied)return denied;
     }
 
-    if ((reason === "pickup_fruit" || reason === "pickup_collecting") && !collectingGrantAllowed([...inv].map(([itemId, quantity]) => ({itemId, quantity})), itemId, deltaQty, reason)) return {ok:false,error:"BAG_FULL"};
+    if (isCollectingGrantReason(reason) && !collectingGrantAllowed([...inv].map(([itemId, quantity]) => ({itemId, quantity})), itemId, deltaQty, reason)) return {ok:false,error:"BAG_FULL"};
     const nextMoney = player.money + deltaMoney;
     if (!Number.isSafeInteger(nextMoney)) return { ok:false, error:"INVALID_TRANSACTION" };
     if (nextMoney < 0) {
@@ -523,6 +530,11 @@ class PostgresStore {
     if (!validEconomyRequest({playerId,idempotencyKey,deltaMoney,itemId,deltaQty,maxQty,playerMesh,reason})) {
       return { ok:false, error:"INVALID_TRANSACTION" };
     }
+    if(isCollectingGrantReason(reason)){
+      if(deltaMoney!==0||deltaQty!==1||!collectingGrantAllowed([],itemId,deltaQty,reason))return {ok:false,error:"INVALID_TRANSACTION"};
+      idempotencyKey=collectingGrantKey(reason,idempotencyKey,playerId,itemId);
+      if(reason==="pickup_wildlife_photo")maxQty=1;
+    }
     const preparedMeta = prepareEconomyMeta(meta);
     if (!preparedMeta) return { ok:false, error:"INVALID_TRANSACTION" };
 
@@ -566,7 +578,7 @@ class PostgresStore {
         if(denied)return denied;
       }
 
-      if ((reason === "pickup_fruit" || reason === "pickup_collecting")) {
+      if (isCollectingGrantReason(reason)) {
         const bagRows = await tx`SELECT item_id AS "itemId", quantity FROM inventory_items WHERE player_id = ${playerId} AND quantity > 0`;
         if (!collectingGrantAllowed(bagRows.map(row => ({itemId:row.itemId,quantity:Number(row.quantity)})), itemId, deltaQty, reason)) return {ok:false,error:"BAG_FULL"};
       }
@@ -713,8 +725,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods, memoryFridgeMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods, pgCompanionWardrobeMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods, memoryFridgeMethods, memoryCollectionDeliveryMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods, pgCompanionWardrobeMethods, pgCollectionDeliveryMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

@@ -17,7 +17,9 @@ test("fruit overrides survive normalization and reject inappropriate assets or I
     expect(validateIslandMap(makeMap(entry),"vice-key-1").errors.some(e=>e.includes("Invalid fruit selection"))).toBe(true);
   }
   const map=JSON.parse(readFileSync(new URL("../../data/island-maps/vice-key-1.json",import.meta.url),"utf8"));
-  const auto=createFruitTrees(map).entries.size;
+  const treeEntries=createFruitTrees(map).entries;
+  expect(new Set([...treeEntries.values()].map(t=>t.fruit))).toEqual(new Set(["keyLime","mango","guava","banana","papaya","freshCoconut"]));
+  const auto=treeEntries.size;
   expect(auto).toBeGreaterThan(5);
   expect(auto).toBeLessThan(100);
   console.log("Existing Vice Key fruit trees:",auto);

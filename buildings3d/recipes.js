@@ -1980,6 +1980,12 @@ export const PRESETS = {
     features: { yardBase: false },
   },
 
+  collectionMuseum: {
+    archetype:"collectionMuseum", category:"commercial", label:"Aster Coast Museum",
+    seed:927411, palette:{...PALETTES.policeCivic,wall:"#e3d7b8",roof:"#a8b4a9",roofTrim:"#376e73"},
+    signText:"ASTER COAST MUSEUM",roofStyle:"flat",features:{yardBase:false},
+  },
+
   pelicanBank: {
     archetype:"pelicanBank", category:"commercial", label:"Pelican Federal Bank",
     seed:6153, palette:{...PALETTES.policeCivic, name:"Limestone & Sea Glass", wall:"#e8dfc7", roof:"#c2b9a7", roofTrim:"#285d61"},

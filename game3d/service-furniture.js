@@ -1,5 +1,6 @@
 // One low-poly furniture mesh recipe per catalog type. Coordinates use
 // +Z as the front; the caller batches parts and applies room-local transforms.
+import {buildCollectionFurniture} from "./collection-furniture.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 
 const ink=0x34353b, steel=0x656b70, steelLight=0xa7b0ad, steelDark=0x424d50,
@@ -378,7 +379,7 @@ export function buildServiceFurniture(type,b,p){
       B(0,h*.50,d*.39,w*.92,h*.93,.035,color);
       for(let i=0;i<Math.ceil(h/.17);i++)B(0,.09+i*.17,d*.57,w*.90,.041,.027,steel);
       break;
-    default:return false;
+    default:return buildCollectionFurniture(type,b,p);
   }
   return true;
 }

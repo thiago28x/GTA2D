@@ -130,6 +130,12 @@ import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
 import { createIslandMapPins } from "./island-map-pins.js";
 import { createCollectingBag } from "./collecting-bag-ui.js";
+import { createCollectionVenueUI } from "./collection-venue-ui.js";
+import { createCollectionCollectorView } from "./collection-collector-view.js";
+import { createCollectionStorageView } from "./collection-storage-view.js";
+import { createCollectionWildlifeView } from "./collection-wildlife-view.js";
+import { collectionIndoorAt,collectionOutdoorAt } from "../shared/collection-interaction.js";
+import { COLLECTION_VENUES } from "../shared/collection-venues.js";
 import { bagText, collectingItemName, collectingPickupLabel } from "./collecting-ui-copy.js";
 import { createChat } from "./chat.js";
 import { createFriendsPanel } from "./friends.js";
@@ -606,10 +612,53 @@ if (authUser?.username) {
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
-// Actual server-authoritative bag UI.
+// Actual server-authoritative bag and in-world collection UI.
+let collectionCollectors=[],activeCollectionSite=null;
+const collectorView=createCollectionCollectorView(world.group,(x,z)=>surfaceHeight(x,z,regionMap));
+const collectionStorageView=createCollectionStorageView(renderer.scene);
+const collectionVenue=createCollectionVenueUI({
+  send:payload=>net.sendCollectionAction({op:"deliver",...payload,siteId:activeCollectionSite?.id}),
+  canOpen:()=>!shopMenu.open&&!wardrobeMenu?.open&&!fridgeMenu?.open,
+  onClose:()=>{activeCollectionSite=null;},
+});
+const wildlifeView=createCollectionWildlifeView({scene:renderer.scene,camera:()=>renderer.camera,player:()=>player,
+  onPhoto:({birdId})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce:crypto.randomUUID()}),
+  onFish:({action,spotId,token})=>net.sendCollectionAction({op:action==="start"?"fishStart":"fishFinish",siteId:spotId,token,nonce:crypto.randomUUID()}),
+  onStatus:showPickupToast,
+});
+function openCollectionVenue(site){
+  if(!site)return false;
+  activeCollectionSite=site;
+  collectingBag.close();npcUi.hideDialogue();
+  return collectionVenue.openAt({...site,inventory:collectingBag.inventory,progress:collectingBag.progress,money:profileMoney});
+}
+function collectionOutdoorPrompt(){
+  if(!net.isOnline||interiorState||player.isInVehicle||player.isSwimming||homeMenuOpen())return null;
+  return collectionOutdoorAt(collectionCollectors,player);
+}
+function tryCollectionOutdoor(){
+  const site=collectionOutdoorPrompt();
+  if(site)return openCollectionVenue(site);
+  return Boolean(wildlifeView.fishAtNearest?.());
+}
+
+function locateCollectionSink(sinkId){
+  const inside=interiorState?.type;
+  if(inside&&(COLLECTION_VENUES[inside]??[]).some(s=>s.id===sinkId)||inside&&isHomeInterior(inside)&&["juice","cook"].includes(sinkId)){
+    showPickupToast("You're already here");return true;
+  }
+  const ownedDoorIds=new Set(regionProperties.filter(p=>ownedPropertyIds.has(p.id)).map(p=>p.doorId));
+  const sites=sinkId==="beachCollector"?collectionCollectors.map(c=>({...c,name:c.actorName+" · "+c.label})):
+    interiorDoors.filter(d=>(COLLECTION_VENUES[d.type]??[]).some(s=>s.id===sinkId)||
+      ["juice","cook"].includes(sinkId)&&isHomeInterior(d.type)&&ownedDoorIds.has(d.doorId)).map(d=>({...d,name:d.label}));
+  if(!sites.length){showPickupToast(sinkId==="cook"?"Use a home kitchen":"No recipient on this map");return false;}
+  const near=sites.reduce((best,s)=>Math.hypot(s.x-player.x,s.z-player.z)<Math.hypot(best.x-player.x,best.z-player.z)?s:best,sites[0]);
+  setMapWaypoint({x:near.x,z:near.z,name:near.name},{snapToParking:false});showPickupToast("Waypoint set · "+near.name);return true;
+}
 const collectingBag = createCollectingBag({
+  onLocateSink:locateCollectionSink,
   buttonDock:isTouchDevice?mobileActionButton?.parentElement:null,
-  canOpen:()=>!homeMenuOpen() && !docksidePhone.isOpen && !shopMenu.open,
+  canOpen:()=>!homeMenuOpen() && !docksidePhone.isOpen && !shopMenu.open && !wildlifeView.cameraOpen,
 });
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
@@ -997,7 +1046,7 @@ function openHomeFridge() {
   collectingBag.close();
   fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld.people?.homeActivity?.id==="fridge"});
 }
-const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open);
+const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open || collectionVenue.open);
 const homeSeatController=createHomeSeatController({
   visit:()=>interiorState,visual:interiorWorld.localSeat,notify:showPickupToast,
   send:(op,txId)=>net.sendInteriorTransact(HOME_SEAT_ACTION,txId,null,{op}),
@@ -1010,6 +1059,7 @@ function openWardrobeMenu() {
   if (!wardrobeMenu) {
     wardrobeMenu = new WardrobeMenu({
       getLook: () => currentLookValue,
+      getCollectionProgress:()=>collectingBag.progress,
       activeContact:()=>companionUi.activeMember?.id,
       sendCompanion:(txId,request)=>net.sendInteriorTransact(COMPANION_WARDROBE_ACTION,txId,null,request),
       send: (txId,playerMesh) => net.sendInteriorTransact(WARDROBE_ACTION,txId,null,{playerMesh}),
@@ -1137,6 +1187,7 @@ function setOutdoorVisible(visible) {
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
+  collectionVenue.close();wildlifeView.closeCamera?.();
   homeTvController.clear();
   homeSeatController.clear();
   worldSpeech.clear();
@@ -1174,6 +1225,7 @@ function enterInteriorLocal(msg) {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
       parkedVehicles,
     });
+    collectionStorageView.sync(msg.collectionDrops??[]);
     visit.cast = interiorWorld.people.cast;
     for(const patch of visit.companionActors??[])syncInteriorCompanionActor(patch);
     visit.companionActors=null;
@@ -1197,6 +1249,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  collectionVenue.close();collectionStorageView.sync([]);
   homeTvController.clear();
   homeSeatController.clear();
   pendingHomeInvite=null;
@@ -1238,6 +1291,7 @@ function exitInteriorLocal(msg) {
   }, msg);
 }
 function restoreExteriorScene() {
+  collectionVenue.close();collectionStorageView.sync([]);
   homeSeatController.clear();
   wardrobeMenu?.close(true);
   fridgeMenu?.close(true);
@@ -1273,6 +1327,12 @@ function interiorPrompt() {
   const stand=homeSeatController.prompt(player,{standOnly:true,touch:isTouchDevice});
   if(stand)return stand;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
+  if(prompt?.kind!=="exit"&&interiorState.propertyAccess!=="tour"){
+    const drop=collectionStorageView.nearest(player);
+    if(drop){const label=collectingPickupLabel(drop.itemId);return {kind:"collectionStorage",drop,text:isTouchDevice?label:"E · "+label};}
+    const sink=collectionIndoorAt(interiorState.type,player);
+    if(sink){const label=sink.label;return {kind:"collectionVenue",sink,text:isTouchDevice?label:"E · "+label};}
+  }
   const wardrobe = prompt?.kind !== "exit" && interiorState.propertyAccess !== "tour" &&
     interiorState.property?.access !== "tour" ? wardrobeAt(interiorState.type, player) : null;
   if (wardrobe) {
@@ -1349,6 +1409,10 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     if (prompt.kind === "exit" && !pendingInteriorExit) {
       pendingInteriorExit = true;
       if (!net.sendInteriorExit()) pendingInteriorExit = false;
+    } else if(prompt.kind==="collectionStorage"){
+      net.sendCollectionAction({op:"storage",dropId:prompt.drop.id,nonce:crypto.randomUUID()});
+    } else if(prompt.kind==="collectionVenue"){
+      openCollectionVenue(prompt.sink);
     } else if (prompt.kind === "wardrobe") {
       npcUi.hideDialogue();
       openWardrobeMenu();
@@ -1734,6 +1798,7 @@ function inviteCompanionHome(contactId) {
 }
 const docksidePhone = createDocksidePhone({
   hudDirector,
+  onCamera:()=>{if(!interiorState&&!player.isInVehicle&&!player.isSwimming)wildlifeView.openCamera();else showPickupToast("Camera available outdoors on foot");},
   onInviteHome:inviteCompanionHome,homeInviteProblem,
   waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
@@ -2277,6 +2342,21 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
+    if(msg.event==="collection_result"){
+      if(msg.ok){
+        if(msg.itemId&&Number.isInteger(msg.itemQuantity))collectingBag.setItemQuantity(msg.itemId,msg.itemQuantity);
+        if(msg.collection){collectingBag.syncProgress(msg.collection);collectionVenue.syncProgress(msg.collection);}
+        collectionVenue.syncInventory(collectingBag.inventory);
+        if(Number.isFinite(msg.money)){profileMoney=msg.money;updateProfilePanel();}
+        if(Number.isFinite(msg.hp)){if(interiorState)interiorState.law.hp=msg.hp;const fill=document.getElementById("hudHpFill");if(fill)fill.style.width=`${Math.max(0,Math.min(100,msg.hp))}%`;}
+        if(msg.dropId)collectionStorageView.remove(msg.dropId);
+      }
+      if(msg.op==="deliver")collectionVenue.handleReceipt(msg);
+      else if(msg.op==="storage")showPickupToast(msg.ok?`+1 ${collectingItemName(msg.itemId)}`:msg.code==="BAG_FULL"?"Bag full":"Unavailable");
+      else if(msg.op==="photo")wildlifeView.photoResult(msg);
+      else if(msg.op==="fishStart"||msg.op==="fishFinish")wildlifeView.fishingResult(msg);
+      return;
+    }
     if (msg.event === "beach_collectibles") { beachCollectibles.sync(msg.items, msg.beachTime); return; }
     if (msg.event===FRUIT_TREE_EVENT) {
       if (!interiorState && Math.hypot(player.x-msg.x,player.z-msg.z)<80) fruitTreeEffects.trigger(msg);
@@ -2414,6 +2494,7 @@ const net = new NetClient({
         fruitTreeEffects.removePickup(msg.pickupId);
         beachCollectibles.remove(msg.pickupId);
         collectingBag.setItemQuantity(msg.itemId, msg.quantity);
+        if(msg.collection)collectingBag.syncProgress(msg.collection);
         if(Number.isFinite(msg.money)){profileMoney=msg.money;updateProfilePanel();}
         if(msg.rewardFlag){collectedFlamingos.add(msg.rewardFlag);updateFlamingoHud();}
         showPickupToast("+1 " + collectingItemName(msg.itemId) + (msg.amount>0?" +$"+msg.amount:""));
@@ -2561,6 +2642,10 @@ const net = new NetClient({
     fruitTreeEffects.sync(msg.fruitTrees, msg.fruitDrops);
     beachCollectibles.sync(msg.beachFinds, msg.beachTime);
     collectingBag.syncInventory(msg.bagInventory);
+    collectingBag.syncProgress(msg.collectionProgress);
+    collectionVenue.syncProgress(msg.collectionProgress);
+    collectionCollectors=msg.collectionCollectors??[];collectorView.sync(collectionCollectors);
+    wildlifeView.sync(msg.collectionWildlife??{});
     worldSpeech.clear();
     pendingStreetTalk = null;
     // Login/reconnect balance sync is not a gain or loss: seed the HUD
@@ -5069,7 +5154,7 @@ if (isTouchDevice) {
     if (interiorState && !interiorPrompt() && tryEnterInteriorVehicle()) return;
     if (worldSpeech.advance() || isStreetTalkPending() || (!atInteriorExit() && companionUi.contextual()) ||
       toggleInteriorInteraction(true))return;
-    if (tryPropertySaleSign() || tryCollectingPickup()) return;
+    if (tryPropertySaleSign() || tryCollectionOutdoor() || tryCollectingPickup()) return;
     if (!player.isInVehicle && openNearestShop()) return;
     if(!player.isInVehicle && !nearestNamedNpc(2.7) && characterMenu.openNearby())return;
     if (!player.isInVehicle && talkToNearestNpc()) return;
@@ -5212,6 +5297,8 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  {open:()=>collectionVenue.open,close:collectionVenue.close},
+  {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
   { open: () => fridgeMenu?.open, close: () => fridgeMenu?.close(), confirm: () => fridgeMenu?.confirm(), cycle: () => fridgeMenu?.cycle() },
   { open: () => collectingBag.open, close: collectingBag.close },
@@ -5268,6 +5355,9 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (handoffLocked && ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift","f","e","r","q","h"].includes(k)) {e.preventDefault();return;}
   if (islandMap.open && k !== "m") return;
+  if(k==="o"&&!e.repeat&&!interiorState&&!player.isInVehicle&&!player.isSwimming){
+    if(wildlifeView.cameraOpen)wildlifeView.closeCamera();else wildlifeView.openCamera();return;
+  }
   if (k === "c" && !e.repeat) {
     sfxUiClick(chat.isVisible ? "menuClose" : "menuOpen");
     chat.toggle();
@@ -5314,7 +5404,7 @@ window.addEventListener("keydown", (e) => {
     const door = nearestDoor();
     if (spot && (!door || spot.dist <= door.dist) && openAuthoredVehicleSpot()) return;
     if((atInteriorExit() || !companionUi.contextual()) && !toggleInteriorInteraction() &&
-      !player.isInVehicle && !tryPropertySaleSign() && !tryCollectingPickup() && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
+      !player.isInVehicle && !tryPropertySaleSign() && !tryCollectionOutdoor() && !tryCollectingPickup() && !openNearestShop() && !(!nearestNamedNpc(2.7) && characterMenu.openNearby()))
       talkToNearestNpc();
     updateWeaponHud();
     return;
@@ -5899,6 +5989,8 @@ function tick(now) {
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
     const saleNear = nearbyPropertySaleSign();
     const fruitNear = nearbyCollectingPickup();
+    const collectorNear=collectionOutdoorPrompt();
+    const fishNear=!homeMenuOpen()&&!interiorState&&!player.isInVehicle&&!player.isSwimming?wildlifeView.nearFishingSpot?.():null;
     const shopNear = !near && !authoredSpot ? nearestShop() : null;
     if (standMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) standMenu.close();
     let text = null;
@@ -5935,7 +6027,7 @@ function tick(now) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
         : prompt.kind==="exit" ? "LEAVE" : prompt.kind==="companion" ? companionText("open_companion_menu")
-          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : prompt.kind==="fridge" ? fridgeText("open")
+          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : prompt.kind==="fridge" ? fridgeText("open") : prompt.kind==="collectionStorage" ? "GET" : prompt.kind==="collectionVenue" ? prompt.sink.label
             : prompt.label??"SHOP";
       if (!isTouchDevice && prompt.kind === "talk" && isSidePromptNpc(prompt.actor)) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
@@ -5952,6 +6044,10 @@ function tick(now) {
       const label=propertySalePrompt(saleNear,GAME_LANGUAGE);
       text=isTouchDevice?label:"[E] "+label;
       mobileLabel=label;
+    } else if(collectorNear){
+      text=isTouchDevice?collectorNear.label:`E · ${collectorNear.label}`;mobileLabel=collectorNear.label;
+    } else if(fishNear){
+      text=isTouchDevice?"Fish":"E · Fish";mobileLabel="FISH";
     } else if (fruitNear) {
       const label = collectingPickupLabel(fruitNear.itemId);
       text = isTouchDevice ? label : "[E] " + label;
@@ -6066,7 +6162,7 @@ function tick(now) {
   hudDirector.setLock("travis-cinematic", HUD_TIER.CUTSCENE, Boolean(travisCinematics?.playing || missionState?.travisScene));
   hudDirector.setLock("handoff", HUD_TIER.CUTSCENE, Boolean(handoffScene));
   hudDirector.setLock("overlay", HUD_TIER.OVERLAY, Boolean(
-    islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open || standMenu.open || paintGarage?.active
+    islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open || collectionVenue.open || standMenu.open || paintGarage?.active
   ));
   hudDirector.setLock("dialogue", HUD_TIER.DIALOGUE, Boolean(npcUi.dialogueOpen || missionChoiceUI?.open));
   docksidePhone?.refreshAvailability();
@@ -6103,7 +6199,7 @@ function tick(now) {
     else if (aimAssist.lastTurn !== player.heading || player.isInVehicle) aimAssist.steering = player.heading;
   }
   const equipped = WEAPONS_BY_ID[loadout.selected];
-  const canFireNow = !handoffScene &&
+  const canFireNow = !wildlifeView.cameraOpen && !handoffScene &&
     !captureUntil && !interiorState && !weaponWheel.isOpen && settingsOverlay.hidden &&
     !characterMenu.open && !characterMenu.waitingForTap &&
     !paintGarage?.active && renderer.mode !== "overview" && !player.isSwimming &&
@@ -6166,6 +6262,9 @@ function tick(now) {
   updateSfx(dt, activeInput);
   fruitTreeEffects.update(dt, !interiorState && world.group.visible, player);
   beachCollectibles.update(player, !interiorState && world.group.visible);
+  collectorView.update(player,!interiorState&&world.group.visible);
+  collectionStorageView.update(player,performance.now(),Boolean(interiorState?.cast));
+  wildlifeView.update({worldTime:dayNight.worldTime,interior:Boolean(interiorState)});
   shootingFx.update(dt, () => buildCombatTargets(player.isInVehicle ? player.vehicle?.id : null));
   const shake = shootingFx.getShakeOffset();
   let expX = 0;

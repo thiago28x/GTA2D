@@ -18229,6 +18229,30 @@
   },
   "objects": [
     {
+      "id": "vk-collection-museum",
+      "source": "added",
+      "name": "Aster Coast Museum",
+      "category": "building",
+      "deleted": false,
+      "pos": [31.28, 0, -20.13],
+      "rotY": -2.842,
+      "scale": 1,
+      "assetType": "house:collectionMuseum",
+      "seed": 927411
+    },
+    {
+      "id": "vk-collection-pawn",
+      "source": "added",
+      "name": "Definitely Yours — Pawn & Trade",
+      "category": "building",
+      "deleted": false,
+      "pos": [-25.17, 0, 9.49],
+      "rotY": 0.345,
+      "scale": 1,
+      "assetType": "house:definitelyYours",
+      "seed": 92039
+    },
+    {
       "id": "parked-car-13",
       "source": "default",
       "name": "BM-Ex Bike",
