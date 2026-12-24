@@ -179,7 +179,7 @@ export class Police {
     this.people = new NpcManager({ map: room.map, colliders: room.colliders });
     this.people.spawnDefaultPopulation({ police: 3, drivers: 0 });
     const beaches = this.people.spawnBeachPopulation();
-    this.people.configureAmbientLife(beaches,room.buildingAnchors,room.doors);
+    this.people.configureAmbientLife(beaches,room.buildingAnchors,room.doors,room.reuseAmbientGeometry);
     this.onAmbientLifeLine = this.people.ambientLife ? createAmbientLifeChatter(room) : undefined;
     this.people.syncNightWorkers(isNightTime(room.getWorldTime?.()));
     this.trafficVoiceEvents = createNpcTrafficVoiceEvents(room);

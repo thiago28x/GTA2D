@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { AMBIENT_ACTIVITIES, AMBIENT_ISLANDS, ambientHourAllowed, ambientRoleWeight } from "../../shared/ambient-life-activities.js";
-import { createAmbientHabitats } from "../../shared/ambient-life-habitats.js";
+import { createAmbientHabitats, roomAmbientHabitats } from "../../shared/ambient-life-habitats.js";
 import { ambientLineText, createAmbientLifeChatter } from "../../shared/ambient-life-lines.js";
 import { createAmbientLife } from "../../shared/ambient-life.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
@@ -10,6 +10,7 @@ import { deriveDoors } from "../../shared/interiors.js";
 import { NpcManager } from "../../shared/npc-manager.js";
 import { packPedestrian, unpackPedestrian } from "../../shared/police-wire.js";
 import { createRoadPavementTest } from "../../shared/road-furniture.js";
+import { registerStaticColliders } from "../../shared/static-collider-index.js";
 import { SpatialGrid } from "../../shared/spatial-grid.js";
 
 const mapFor=id=>JSON.parse(readFileSync(new URL("../../data/island-maps/"+id+".json",import.meta.url),"utf8"));
@@ -342,4 +343,97 @@ test("an empty room leaves local routines idle with no path evaluations",()=>{
   expect(routeCalls).toBe(0);
   expect(resident.pose).toBe("idle");
   expect({x:resident.x,z:resident.z}).toEqual(at);
+});
+
+test("a moderate driver can stage a scene ahead; going past it or speeding does not schedule one behind",()=>{
+  const forward=fakeDirector();
+  const motor={x:0,z:-76,mode:"vehicle",speed:16,vehicle:{heading:0,spec:{category:"road"}}};
+  forward.ticks(.05,2,{observers:[motor]});
+  expect(forward.director.inspect().scenes[0]?.stage).toBe("approach");
+  motor.vehicle.heading=Math.PI;
+  forward.ticks(.05,.2,{observers:[motor]});
+  expect(forward.director.inspect().scenes[0]?.stage).toBe("return");
+  for(const update of [
+    {z:76,vehicle:{heading:0}},{speed:22,vehicle:{heading:0}},
+    {speed:10,vehicle:{heading:0,spec:{category:"watercraft"}}},{ambientQuiet:true,vehicle:{heading:0}},
+  ]){
+    const bypass=fakeDirector();
+    bypass.ticks(.05,5,{observers:[{x:0,z:-76,mode:"vehicle",speed:16,...update}]});
+    expect(bypass.director.inspect().scenes).toHaveLength(0);
+  }
+});
+
+test("a saved rotation or removed fixture produces no stale real-map rest anchor",()=>{
+  for(const [region,kind] of [["vice-key-1","towel"],["rust-harbor-3","bench"]]){
+    const map=mapFor(region);
+    function build(m){
+      const {colliders,buildingAnchors}=buildIslandStaticLayout({map:m});
+      return createAmbientHabitats({map:m,colliders,buildingAnchors,doors:deriveDoors(buildingAnchors)});
+    }
+    const previous=build(map).sites.find(s=>s.kind===kind);
+    expect(previous).toBeTruthy();
+    const key=previous[kind].id;
+    const changed={...map,objects:map.objects.map(o=>o.id===key?{...o,rotY:(o.rotY??0)+Math.PI/2}:o)};
+    const rotated=build(changed).sites.find(s=>s.id===previous.id);
+    // Either the new clear approach fits the new geometry, or it is
+    // skipped. Never retain the prior authored orientation or seat.
+    if(rotated){
+      expect(rotated.heading-previous.heading).toBeCloseTo(Math.PI/2,4);
+      expect(Math.hypot(rotated.x-previous.x,rotated.z-previous.z)).toBeGreaterThan(.15);
+    }
+    const removed={...map,objects:map.objects.map(o=>o.id===key?{...o,deleted:true}:o)};
+    expect(build(removed).sites.some(s=>s.id===previous.id)).toBe(false);
+  }
+},15000);
+
+test("two real Rust bench slots reserve separate fronts, and either blocked slot falls back to solo",()=>{
+  const o={id:"wide-bench",assetType:"house:rh-bench",category:"flat",source:"added",pos:[6,0,0],scale:.84,rotY:0};
+  const map={regionId:"rust-harbor-3",terrain:{authoredOnly:true,polygon:[[-20,-20],[20,-20],[20,20],[-20,20]]},
+    roads:{paths:[]},objects:[o]};
+  const geometry=createAmbientHabitats({map});
+  const site=geometry.sites.find(s=>s.id==="bench:wide-bench");
+  expect(site?.partnerBench).toBeTruthy();
+  expect(site.partnerBench.seat.x-site.bench.seat.x).toBeGreaterThan(.97);
+  const left=makeNpc("left",site.x,site.z+.9,"biker_heavy"),right=makeNpc("right",site.pair.x,site.pair.z+.9,"swimmer_max");
+  const round=fakeDirector({kind:"bench",sites:[site],activities:["benchchat"],people:[left,right]});
+  round.ticks(.05,5,{observers:[{x:6,z:6}]});
+  expect([left.pose,right.pose]).toEqual(["life:benchchat.left","life:benchchat.right"]);
+  expect(left.x).toBeCloseTo(site.bench.seat.x,2);
+  expect(right.x).toBeCloseTo(site.partnerBench.seat.x,2);
+  expect(left.heading).toBeCloseTo(right.heading,2); // Both face out, not into each other's knees.
+  right.companionClaim="another-player";
+  round.ticks(.05,.2,{observers:[{x:6,z:6}]});
+  expect(round.director.inspect().scenes[0]?.stage).toBe("return");
+  expect(left.z).toBeGreaterThan(site.bench.seat.z);
+  expect(right.companionClaim).toBe("another-player");
+  round.ticks(.05,5,{observers:[]});
+  expect(round.director.inspect().scenes).toHaveLength(0);
+
+  const blocked=createAmbientHabitats({map,colliders:[{...site.pair,halfW:.10,halfD:.10}]}).sites
+    .find(s=>s.id===site.id);
+  expect(blocked.bench).toBeTruthy();
+  expect(blocked.partnerBench).toBeNull();
+  o.scale=.76;
+  expect(createAmbientHabitats({map}).sites.find(s=>s.id===site.id).partnerBench).toBeNull();
+  o.assetType="picnic";o.scale=1.05;
+  expect(createAmbientHabitats({map}).sites.find(s=>s.id===site.id).partnerBench).toBeNull();
+});
+
+test("only explicitly immutable canonical rooms share habitats, and an edited map has its own geometry",()=>{
+  const map={regionId:"vice-key-1",terrain:{authoredOnly:true,polygon:[[-20,-20],[20,-20],[20,20],[-20,20]]},
+    roads:{paths:[]},objects:[{id:"deck-picnic",assetType:"picnic",category:"prop",pos:[8,0,0],scale:1}]};
+  const options={map,colliders:registerStaticColliders([])};
+  const cached=roomAmbientHabitats(options,true);
+  expect(cached.sites.some(s=>s.kind==="bench")).toBe(true);
+  expect(roomAmbientHabitats({...options},true)).toBe(cached);
+  expect(roomAmbientHabitats(options,false)).not.toBe(cached);
+  const changed={...map,objects:map.objects.map(o=>({...o,deleted:true}))};
+  expect(roomAmbientHabitats({...options,map:changed},true).sites).toHaveLength(0);
+  const blockers=[{x:8,z:0,halfW:4,halfD:4}];
+  const injected=roomAmbientHabitats({...options,colliders:blockers},true);
+  expect(injected).not.toBe(cached);
+  expect(injected.sites).toHaveLength(0);
+  const registered=roomAmbientHabitats({...options,colliders:registerStaticColliders(blockers)},true);
+  expect(registered).not.toBe(cached);
+  expect(registered.sites).toHaveLength(0);
 });

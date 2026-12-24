@@ -10,7 +10,7 @@ import { getEffectiveParkingSpots, localOffsetToWorldSpot, parkingSpotStyle } fr
 import { createRoadPavementTest, getRoadLayout, isNearJunction } from "./road-furniture.js";
 import { hasHumanOverride } from "./population-authoring.js";
 import { SpatialGrid } from "./spatial-grid.js";
-import { registerStaticColliders } from "./static-collider-index.js";
+import { hasRegisteredStaticColliders, registerStaticColliders } from "./static-collider-index.js";
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const objectPoint = o => ({x:o.pos[0],z:o.pos[2]});
@@ -23,6 +23,7 @@ const EATERY = /diner|donut|cafe|coffee|tiki.?bar|fish.?bar|neon.?bar|gator.?gal
 const WORKPLACE = /rh-drydock|rh-surplus|rh-bond|rh-dockstack|rh-gate|rh-customs|rh-container|rh-parts/;
 const GEAR = /fishcleaningtable|fishing-traps|fishing-gear|mb-net|mb-crate|mb-coop|dockbuoyrope|seagrapebaitcrates|mb-outboard/;
 const SEATS = /(?:^|:)(?:(?:rh-)?bench|picnic|beachumbrellaset|hammock)$/i;
+const canonicalHabitats = new WeakMap();
 const FEW = /beach:|foliage|bench|picnic|trash|poler|crate|rail|container|mb-net|mb-crate|mailbox|planter/;
 
 export function ambientHash(value) {
@@ -57,6 +58,21 @@ function spotContains(x,z,spot,pad=.45) {
  * Compile a few usable pockets from actual map assets. No new actors or map
  * positions are authored. Runtime sees only compact points, never map scans.
  */
+export function roomAmbientHabitats(options,reuseCanonicalGeometry=false){
+  const {map,colliders}=options;
+  // Only the canonical server layout factory opts in. The validated map
+  // and the exact registered collider array identify the same geometry.
+  // Overrides, editor previews, old map editions, and direct fixtures
+  // cannot reuse an entry just because they name the same region.
+  if(!reuseCanonicalGeometry||!map||!hasRegisteredStaticColliders(colliders)){
+    return createAmbientHabitats(options);
+  }
+  let layouts=canonicalHabitats.get(map);
+  if(!layouts)canonicalHabitats.set(map,layouts=new WeakMap());
+  if(!layouts.has(colliders))layouts.set(colliders,createAmbientHabitats(options));
+  return layouts.get(colliders);
+}
+
 export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors=[],beaches=[],population=null,authoredPeople=[]}) {
   const profile=AMBIENT_ISLANDS[map?.regionId], terrain=map?.terrain;
   if(!profile||!terrain?.polygon?.length) return null;
@@ -72,7 +88,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   // Large static shells, walls, railings and gameplay props already come
   // from the level. Include small stylistic props and explicit marked bays
   // which often don't have player collision geometry.
-  const collision=registerStaticColliders(colliders.slice());
+  const collision=hasRegisteredStaticColliders(colliders)?colliders:registerStaticColliders(colliders.slice());
   for(const o of objects) {
     const kind=String(o.assetType??"").toLowerCase(), scale=Math.min(3,Number(o.scale)||1);
     if(o.category==="car"||o.category==="prop"||o.category==="foliage"||o.category==="beach"||FEW.test(kind)) {
@@ -145,7 +161,7 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
   }
 
   const sites=[], perKind={}, candidates=[];
-  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null,towel=null}={}) {
+  function offer(kind,key,x,z,heading,{pair=false,long=false,waterHeading=null,bench=null,towel=null,partnerBench=null}={}) {
     if(!profile[kind]||!canWalk(x,z,{seat:true}))return false;
     const p={x,z,heading};
     if(long&&!towel){
@@ -157,10 +173,11 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
           Math.abs(surfaceHeight(q.x,q.z,map)-surfaceHeight(x,z,map))>.16){long=false;break;}
       }
     }
-    const partner=pair?local(p,1.35,.42):null;
+    const partner=partnerBench?.front??(pair?local(p,1.35,.42):null);
+    const safePartner=partner&&canWalk(partner.x,partner.z,{seat:true})&&clearSegment(p,partner);
     const kindKey=kind+":"+key;
     candidates.push({id:kindKey,kind,...p,long,waterHeading,bench,towel,
-      pair:partner&&canWalk(partner.x,partner.z,{seat:true})&&clearSegment(p,partner)?partner:null,
+      pair:safePartner?partner:null,partnerBench:safePartner?partnerBench:null,
       rank:ambientHash(map.regionId+":"+kindKey)});
     return true;
   }
@@ -190,9 +207,11 @@ export function createAmbientHabitats({map,colliders=[],buildingAnchors=[],doors
       const bench=ambientBenchPlacement(o,map);
       // The final step backs onto this specific bench only. Never ignore
       // another prop, real collision shell, asphalt, paint, or door.
-      if(bench&&Math.abs(surfaceHeight(bench.front.x,bench.front.z,map)-surfaceHeight(bench.seat.x,bench.seat.z,map))<.08&&
-        clearSegment(bench.front,bench.seat,{seat:true,ignoreDecoration:o.id})){
-        offer("bench",o.id,bench.front.x,bench.front.z,bench.heading,{bench});
+      const usable=slot=>slot&&Math.abs(surfaceHeight(slot.front.x,slot.front.z,map)-surfaceHeight(slot.seat.x,slot.seat.z,map))<.08&&
+        canWalk(slot.front.x,slot.front.z,{seat:true})&&clearSegment(slot.front,slot.seat,{seat:true,ignoreDecoration:o.id});
+      if(usable(bench)){
+        const partnerBench=usable(bench.mate)?bench.mate:null;
+        offer("bench",o.id,bench.front.x,bench.front.z,bench.heading,{bench,partnerBench});
       }
     }
     const towel=towels.get(o.id);

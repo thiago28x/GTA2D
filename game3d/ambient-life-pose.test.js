@@ -175,3 +175,26 @@ test("switching the world renderer off clears an existing pose and does not buil
     renderer.sync([]);
   } finally {fixture.restore();}
 });
+
+test("roomy bench pairs leave clearance between broad bodies and held props throughout both gestures",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try {
+    const scale=.8, left={built:buildNpc("biker_heavy",{articulated:true})},
+      right={built:buildNpc("swimmer_max",{articulated:true})};
+    left.built.group.position.set(-.64*scale,.04,.03*scale);
+    right.built.group.position.set(.58*scale,.04,.03*scale);
+    for(let i=0;i<=44;i++){
+      const t=i*.2;
+      applyAmbientLifePose(left,{pose:"life:benchchat.left",animPhase:t},undefined,.531*scale);
+      applyAmbientLifePose(right,{pose:"life:benchchat.right",animPhase:t},undefined,.531*scale);
+      const a=new THREE.Box3().setFromObject(left.built.group);
+      const b=new THREE.Box3().setFromObject(right.built.group);
+      expect(b.min.x-a.max.x).toBeGreaterThan(.018);
+      if(i===10){
+        expect(left.built.parts.headPivot.rotation.y).toBeGreaterThan(.5);
+        expect(right.built.parts.headPivot.rotation.y).toBeLessThan(-.2);
+      }
+    }
+    for(const e of [left,right]){clearAmbientLifePose(e);e.built.dispose();}
+  } finally {fixture.restore();}
+});
