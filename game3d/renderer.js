@@ -78,46 +78,55 @@ const POST_FRAG = /* glsl */ `
     );
   }
 
-  // Stylized low-res SSAO: darkens real corners, under-car gaps, wall foundations, and eaves
-  // with a fixed symmetric kernel (zero checkerboard dithering) and strict range/slope guards.
+  vec3 viewPosFromDepth(vec2 uv, float viewDist) {
+    return vec3((uv * 2.0 - 1.0) * uProjScale * viewDist, -viewDist);
+  }
+
+  // Stylized low-res contact/crevice AO using depth-reconstructed plane normals.
+  // Works identically on Low/Medium/High quality with zero flat-ground bias or foreground halos.
   float computeStylizedAO(vec2 uv, float viewDist) {
-    float aoFade = 1.0 - smoothstep(42.0, 82.0, viewDist);
+    float aoFade = 1.0 - smoothstep(38.0, 74.0, viewDist);
     if (aoFade <= 0.001) return 0.0;
 
-    float worldRadius = mix(1.32, 0.88, uInteriorMode);
+    float worldRadius = mix(0.72, 0.78, uInteriorMode);
     vec2 uvRadius = vec2(0.5 * worldRadius) / max(vec2(viewDist) * uProjScale, vec2(0.01));
-    uvRadius = clamp(uvRadius, uTexelSize * 1.5, uTexelSize * 11.0);
+    uvRadius = clamp(uvRadius, uTexelSize * 1.2, uTexelSize * 6.5);
 
-    vec3 posC = vec3((uv * 2.0 - 1.0) * uProjScale * viewDist, -viewDist);
-    vec3 nC = uNormalEdges ? normalize(readNormal(uv)) : vec3(0.0, 0.0, 1.0);
+    vec3 posC = viewPosFromDepth(uv, viewDist);
+    vec2 uvR = clamp(uv + vec2(uTexelSize.x, 0.0), uTexelSize, vec2(1.0) - uTexelSize);
+    vec2 uvL = clamp(uv - vec2(uTexelSize.x, 0.0), uTexelSize, vec2(1.0) - uTexelSize);
+    vec2 uvU = clamp(uv + vec2(0.0, uTexelSize.y), uTexelSize, vec2(1.0) - uTexelSize);
+    vec2 uvD = clamp(uv - vec2(0.0, uTexelSize.y), uTexelSize, vec2(1.0) - uTexelSize);
+    vec3 posR = viewPosFromDepth(uvR, readDepth(uvR) * uCameraFar);
+    vec3 posL = viewPosFromDepth(uvL, readDepth(uvL) * uCameraFar);
+    vec3 posU = viewPosFromDepth(uvU, readDepth(uvU) * uCameraFar);
+    vec3 posD = viewPosFromDepth(uvD, readDepth(uvD) * uCameraFar);
+    vec3 ddx = abs(posR.z - posC.z) < abs(posL.z - posC.z) ? (posR - posC) : (posC - posL);
+    vec3 ddy = abs(posU.z - posC.z) < abs(posD.z - posC.z) ? (posU - posC) : (posC - posD);
+    vec3 nRaw = cross(ddx, ddy);
+    float nLen = length(nRaw);
+    if (nLen < 1e-6) return 0.0;
+    vec3 nC = nRaw / nLen;
 
-    // Fixed symmetric 8-tap ring (cardinals inner, diagonals outer): zero screen-space stipple.
     float occ = 0.0;
     for (int i = 0; i < 8; i++) {
       float fi = float(i);
       float angle = fi * 0.7853982;
-      float ring = (mod(fi, 2.0) < 0.5) ? 0.48 : 1.0;
+      float ring = (mod(fi, 2.0) < 0.5) ? 0.50 : 1.0;
       vec2 dir = vec2(cos(angle), sin(angle));
       vec2 uvS = clamp(uv + dir * uvRadius * ring, uTexelSize, vec2(1.0) - uTexelSize);
       float zS = readDepth(uvS) * uCameraFar;
-      if (uNormalEdges) {
-        vec3 posS = vec3((uvS * 2.0 - 1.0) * uProjScale * zS, -zS);
-        vec3 diff = posS - posC;
-        float dist = length(diff);
-        float rangeCheck = smoothstep(worldRadius * 1.40, worldRadius * 0.22, dist);
-        // Reject gentle slopes & flat sand/roads (normal quantization noise); keep true crevices.
-        float nd = dot(nC, diff / max(dist, 0.0001));
-        float horizon = smoothstep(0.24, 0.78, nd);
-        occ += horizon * rangeCheck;
-      } else {
-        float dz = viewDist - zS;
-        float rangeCheck = smoothstep(worldRadius * 1.30, worldRadius * 0.20, abs(dz));
-        occ += smoothstep(0.08, worldRadius * 0.45, dz) * rangeCheck * 0.55;
-      }
+      vec3 posS = viewPosFromDepth(uvS, zS);
+      vec3 diff = posS - posC;
+      float dist = length(diff);
+      float rangeCheck = smoothstep(worldRadius * 1.05, worldRadius * 0.15, dist);
+      float nd = dot(nC, diff / max(dist, 0.0001));
+      float horizon = smoothstep(0.22, 0.76, nd);
+      occ += horizon * rangeCheck;
     }
 
-    float rawOcc = (occ / 8.0) * mix(1.42, 1.78, uInteriorMode);
-    float cleanOcc = smoothstep(0.05, 0.68, rawOcc) * 0.62;
+    float rawOcc = (occ / 8.0) * mix(1.35, 1.72, uInteriorMode);
+    float cleanOcc = smoothstep(0.06, 0.65, rawOcc) * 0.58;
     return cleanOcc * aoFade;
   }
 

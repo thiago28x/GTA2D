@@ -288,10 +288,12 @@ export const BLOOM_EXTRACT_FRAG = /* glsl */ `
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
     // Saturated emissives (neon signs, brake lights, string lights, warm torches)
-    // trigger bloom earlier than plain neutral concrete/sidewalks.
-    float baseThresh = mix(0.86, 0.66, uTwilight);
-    baseThresh = mix(baseThresh, 0.52, max(uNightAmount, uInteriorMode));
-    float effectiveThresh = max(0.32, baseThresh - chroma * mix(0.10, 0.22, max(uNightAmount, uInteriorMode)));
+    // trigger bloom earlier at sunset/night/interiors, while midday stays crisp on bright sand.
+    float lowLight = max(uNightAmount, uInteriorMode);
+    float baseThresh = mix(0.95, 0.68, uTwilight);
+    baseThresh = mix(baseThresh, 0.52, lowLight);
+    float chromaBonus = mix(0.02, 0.22, max(lowLight, uTwilight * 0.6));
+    float effectiveThresh = max(0.32, baseThresh - chroma * chromaBonus);
 
     float energy = max(luma, maxC * 0.92);
     float knee = 0.24;
