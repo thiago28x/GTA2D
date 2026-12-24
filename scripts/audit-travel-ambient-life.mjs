@@ -15,7 +15,7 @@ import { PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js";
 
 const regions=["vice-key-1","mangrove-bay-2","rust-harbor-3"];
 const stress=process.argv.includes("--stress");
-const requested=process.argv.slice(2).find(arg=>!arg.startsWith("--"));
+const requested=import.meta.main?process.argv.slice(2).find(arg=>!arg.startsWith("--")):null;
 if(requested&&!regions.includes(requested))throw Error("Unknown island: "+requested);
 const DT=.05;
 const modes=[["foot",1.55],["cruise",10],["brisk",16.1]];
@@ -27,7 +27,7 @@ const categories=[
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const q=(value)=>Math.round(value*100)/100;
 
-function samplesFor(road,foot){
+export function samplesFor(road,foot){
   const points=sampleRoadCurve(road.points,road.smooth,2.8);
   const sidewalk=getRoadTypeSpec(road.type).width*.5+getSidewalkSpec(road.sidewalk).extraWidth*.31;
   let distance=0;
@@ -40,7 +40,7 @@ function samplesFor(road,foot){
   });
 }
 
-function makeMap(region){
+export function makeMap(region){
   const map=normalizeIslandMap(JSON.parse(readFileSync(new URL("../data/island-maps/"+region+".json",import.meta.url),"utf8")));
   registerStaticCoastline(map.terrain,{preserveExisting:true});
   registerStaticPierCollisionMap(map);
@@ -49,13 +49,14 @@ function makeMap(region){
   return {...data,map};
 }
 
-function makeRoom(region,layout){
-  const room=new GameRoom({store:createStore({databaseUrl:""}),trafficCount:0,regionId:region,...layout});
+export function makeRoom(region,layout,trafficCount=0){
+  const room=new GameRoom({store:createStore({databaseUrl:""}),trafficCount,regionId:region,...layout,
+    parkedVehicles:layout.initialParkedVehicles});
   room.getWorldTime=()=>.49;
   return room;
 }
 
-function getHabitat(room){
+export function getHabitat(room){
   const {map,colliders,buildingAnchors,doors}=room;
   const m=room.police.people;
   return createAmbientHabitats({map,colliders,buildingAnchors,doors,
@@ -63,7 +64,7 @@ function getHabitat(room){
     population:m.authoredPopulation,authoredPeople:m.authoredPlan.people});
 }
 
-function getRoutes(habitat,map){
+export function getRoutes(habitat,map){
   const trails=new Map(map.roads.paths.map(road=>[road,samplesFor(road,false)]).filter(([,samples])=>
     samples.length>3&&samples.at(-1).distance>=45));
   const booked=new Set();
@@ -87,7 +88,7 @@ function getRoutes(habitat,map){
   });
 }
 
-function positionAt(points,dist){
+export function positionAt(points,dist){
   let i=1;
   while(i<points.length-1&&points[i].distance<dist)i++;
   const a=points[i-1],b=points[i],t=Math.min(1,Math.max(0,(dist-a.distance)/(b.distance-a.distance||1)));
@@ -185,7 +186,7 @@ async function stressRoom(region,layout,habitat,routes,withRoutines){
     p99:q(data[Math.floor(data.length*.99)]),sends};
 }
 
-for(const region of requested?[requested]:regions){
+if(import.meta.main)for(const region of requested?[requested]:regions){
   const layout=makeMap(region),room=makeRoom(region,layout),habitat=getHabitat(room);
   const routes=getRoutes(habitat,layout.map);
   if(stress){

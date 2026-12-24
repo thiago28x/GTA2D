@@ -168,6 +168,29 @@ Rust, and 10/8/10 unique reserved actors (pairs reserve two), no duplicates.
 The measured whole-tick p95 with routines was .85/.25/1.67 ms on the cloud
 fixture, not a client FPS number or a performance guarantee.
 
+### Longer cadence pass
+
+Run `bun scripts/audit-ambient-cadence.mjs --minutes=3` to spend three
+simulated minutes in each time/speed combination, visiting three real
+streets per island. Unlike the short steering probe, this run uses the
+normal traffic count and authored parked vehicles. It counts an encounter
+only after four consecutive nearby, unobstructed 0.20-second samples.
+The observer's positions are scripted, so this is not an input, vehicle
+handling or FPS test.
+
+| Island | Day (foot / cruise / brisk) | Dusk | Night | After midnight | Peak nearby |
+|---|---:|---:|---:|---:|---:|
+| Vice Key | 3 / 6 / 6 | 4 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 |
+| Mangrove Bay | 5 / 6 / 6 | 4 / 5 / 6 | 0 / 1 / 1 | 0 / 1 / 1 | 2 |
+| Rust Harbor | 5 / 6 / 3 | 5 / 6 / 3 | 2 / 1 / 0 | 2 / 1 / 0 | 2 |
+
+The sample found long ordinary gaps: 32–106 seconds even on some routes
+that did see activity in daylight or at dusk. It caught a Vice receipt
+check from the brisk scripted route even though the shorter browser probe
+did not. Mangrove's late activity was a lantern; Harbor's was coffee and
+breaks. The sampled Vice nighttime roads remained quiet. This is more
+useful than tuning every neighborhood to guarantee a scene on every pass.
+
 **Good places to walk through for a quick visual check:**
 
 - Vice Key: Seagrape Crescent toward the coast and Sundial Lookout for sand,
