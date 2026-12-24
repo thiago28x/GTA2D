@@ -1,7 +1,7 @@
 // Shared, versioned furnishing definitions. Footprints are metres; local +Z
 // faces the room. Keep visual recipes out of this module: server movement and
 // editor tools can consume the same metadata without a renderer.
-export const HOME_PROP_CATALOG_VERSION = 3;
+export const HOME_PROP_CATALOG_VERSION = 4;
 
 const prop = (label, category, w, d, h, extra = {}) =>
   Object.freeze({ label, category, w, d, h, solid: true, ...extra });
@@ -87,6 +87,11 @@ export const HOME_PROP_CATALOG = Object.freeze({
     { solid:false, light:light(.08,3.4,"#cde7f0",.82) }),
   floorDrain: prop("Recessed floor drain", "Industrial", .54, .42, .012, decorative),
   shutterPanel: prop("Ribbed industrial shutter", "Industrial", 2.7, .13, 2.65, decorative),
+  steelColumn: prop("Structural steel I-column", "Architecture", .48, .48, 6.2),
+  steelGirder: prop("Exposed steel roof girder", "Architecture", 8.4, .35, .36, decorative),
+  mezzanineDeck: prop("Steel mezzanine deck and guardrails", "Architecture", 5.30, 4.60, .28, decorative),
+  steelStair: prop("Steel industrial staircase", "Architecture", 1.45, 4.75, 3.05),
+
 
 });
 

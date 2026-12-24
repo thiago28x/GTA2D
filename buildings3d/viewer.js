@@ -937,7 +937,7 @@ function setFollow(enabled) {
 function toggleFollow() {
   if (following) return frameInterior();
   setFollow(true);
-  renderer.setView(Math.max(1.5, renderer.zoom), 0.9, player.x, player.z);
+  renderer.setView(Math.max(1.5, renderer.zoom), 0.9+(player.elevY||0), player.x, player.z);
 }
 
 // Exercise the same shop and dialogue logic with a disposable wallet.
@@ -1039,7 +1039,7 @@ function animateInterior(now) {
   player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
   room.tick(dt, player, renderer.azimuth);
   previewHint(now);
-  if (following) renderer.setView(renderer.zoom, 0.9, player.x, player.z);
+  if (following) renderer.setView(renderer.zoom, 0.9+(player.elevY||0), player.x, player.z);
   renderer.renderNow();
   frameId = requestAnimationFrame(animateInterior);
 }
@@ -1143,7 +1143,7 @@ function fitRoom() {
   const cameraRightZ = -Math.sin(renderer.azimuth);
   renderer.setView(
     fittedZoom,
-    1,
+    wallHeight > 4 ? wallHeight*.38 : 1,
     centerX - cameraRightX * screenOffset * unitsPerPixel,
     centerZ - cameraRightZ * screenOffset * unitsPerPixel
   );

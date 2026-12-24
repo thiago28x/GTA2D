@@ -16,7 +16,7 @@ const tint=(c,v)=>{
 export function buildPalletCartons(b,p){
   const {w=1.28,d=1.18,h=1.78}=p;
   const q=b.box,random=p.random??seeded(p.variant??617);
-  const tiers=Math.max(1,Math.min(4,p.tiers??Math.round((h-.19)/.53)));
+  const tiers=Math.max(1,Math.min(6,p.tiers??Math.round((h-.19)/.53)));
   const sx=w/1.28,sz=d/1.18,sy=(h-.19)/(tiers*.53);
   const part=(a,e,i,x,y,z,c)=>q(a*sx,e,i*sz,x*sx,y,z*sz,c);
   const carton=[0x967c60,0x74665b,0x9a8974,0x706963,0x998265];
@@ -301,6 +301,78 @@ export function buildServiceFurniture(type,b,p){
     case "floorDrain":
       B(0,h*.5,0,w,h,d,ink);
       for(let i=0;i<6;i++)B(-w*.43+i*w*.172,h+.006,0,.037,.012,d*.88,steel);break;
+    case "steelColumn": {
+      // I section with a properly proportioned web/flange and bolted foot.
+      const flange=Math.max(.055,d*.16),web=Math.max(.052,w*.19);
+      for(const side of [-1,1])B(0,h/2,side*(d-flange)/2,w,h,flange,color);
+      B(0,h/2,0,web,h,d-2*flange,tint(color,17));
+      B(0,.073,0,w,.146,d,steelDark);
+      B(0,.170,0,w*.92,.06,d*.92,steelLight);
+      for(const x of [-1,1])for(const z of [-1,1])C(x*w*.43,.205,z*d*.43,.035,.035,ink);
+      for(const y of [Math.min(1.10,h*.34),h-.12])B(0,y,0,w*.98,.07,d*.98,tint(color,-20));
+      break;
+    }
+    case "steelGirder": {
+      // Web and two flanges: structural visual geometry, not a ceiling.
+      for(const k of [-1,1])B(0,h/2+k*h*.36,0,w,h*.26,d,color);
+      B(0,h/2,0,w,h*.50,d*.23,tint(color,18));
+      for(let i=1;i<Math.ceil(w/1.30);i++){
+        const x=-w/2+i*w/Math.ceil(w/1.30);
+        B(x,h/2,0,.07,h*.74,d*.80,tint(color,-9));
+      }break;
+    }
+    case "mezzanineDeck": {
+      // Y=0 is the finished upper floor; the beam/floor thickness hangs
+      // below it. The rail opening is authored over the stair landing.
+      B(0,-h/2,0,w,h,d,steelDark);
+      B(0,-.024,0,w,.048,d,0x84908b);
+      // Sheet-metal decking with visible plate seams, not a tiled house floor.
+      const rows=Math.max(3,Math.ceil(d/.68));
+      for(let i=1;i<rows;i++){
+        const z=-d/2+i*d/rows;
+        B(0,.006,z,w-.04,.012,.031,0x5d6a68);
+        for(let x=-w/2+.22;x<w/2-.18;x+=.55)B(x,.016,z+.052,.043,.022,.024,0x9fa9a1);
+      }
+      for(const side of [-1,1]){
+        B(side*(w/2-.05),-h*.64,0,.13,h*.40,d,color);
+        B(0,-h*.64,side*(d/2-.05),w,h*.40,.13,color);
+      }
+      for(let i=1;i<Math.ceil(w/1.15);i++)B(-w/2+i*w/Math.ceil(w/1.15),-h*.75,0,.10,h*.32,d-.15,steel);
+      const rails=(x1,z1,x2,z2)=>{
+        const len=Math.hypot(x2-x1,z2-z1);if(len<.12)return;
+        const x=(x1+x2)/2,z=(z1+z2)/2,rotY=-Math.atan2(z2-z1,x2-x1);
+        const m=Math.max(1,Math.ceil(len/1.02));
+        for(const y of [.50,1.02])B(x,y,z,len+.02,.055,.055,steelLight,{rotY});
+        B(x,.065,z,len,.13,.07,color,{rotY});
+        for(let i=0;i<=m;i++)B(x1+(x2-x1)*i/m,.52,z1+(z2-z1)*i/m,.065,1.04,.065,color);
+      };
+      const f=d/2-.055,lo=-w/2+.055,hi=w/2-.055;
+      const cx=p.railGapX??w*.25,g=(p.railGapW??1.6)/2;
+      rails(lo,f,Math.max(lo,cx-g),f);rails(Math.min(hi,cx+g),f,hi,f);
+      rails(lo,-d/2+.05,lo,f);
+      rails(hi,-d/2+.05,hi,f);
+      // Stair landing is open; left/front rail framing keeps the deck legible.
+      break;
+    }
+    case "steelStair": {
+      // A real modeled open-tread flight, with top at y=h and rear z=-d/2.
+      const n=Math.max(5,Math.round(h/.175)),rise=h/n,run=d/n,angle=Math.atan2(h,d),length=Math.hypot(h,d);
+      for(let i=0;i<n;i++){
+        const y=rise*(i+1),z=d/2-run*(i+.5);
+        B(0,y-.035,z,w-.10,.07,run+.006,steelLight);
+        B(0,y+.004,z+run*.38,w-.14,.018,.045,0xa38b50);
+        for(let j=0;j<4;j++)B((j-1.5)*w*.20,y+.004,z,.025,.013,run*.69,steelDark);
+      }
+      for(const side of [-1,1]){
+        const x=side*(w/2-.06);
+        B(x,h/2-.04,0,.105,.19,length,color,{rotX:angle});
+        B(x,h/2+.91,0,.062,.062,length,steelLight,{rotX:angle});
+        B(x,h/2+.48,0,.047,.047,length,color,{rotX:angle});
+        for(let i=0;i<n;i+=4)B(x,rise*(i+1)+.49,d/2-run*(i+.5),.06,.99,.06,color);
+        B(x,h+.49,-d/2+.05,.06,.99,.06,color);
+      }
+      break;
+    }
     case "shutterPanel":
       B(0,h*.5,0,w,h,.09,steelDark);
       B(0,h*.50,d*.39,w*.92,h*.93,.035,color);

@@ -163,7 +163,7 @@ export class UserPlayer {
   }
 
   _getTargetY() {
-    if (this.interiorMode) return 0.04;
+    if (this.interiorMode) return 0.04 + Math.max(0,this.elevY || 0);
     if ((this.elevY || 0) > 0.01) {
       const lift = surfaceHeight(this.x, this.z, this.map) || 0;
       return 0.04 + lift + this.elevY;

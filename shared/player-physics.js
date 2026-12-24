@@ -132,6 +132,7 @@ function evaluatePlatformCollider(x, z, radius, curElev, c, isJumpingOverRail = 
     for (let i = 0; i < p.stairs.length; i++) {
       const sy = sampleStairHeight(lx, lz, p.stairs[i], true, stairMargin);
       if (sy !== null) {
+        if (p.strictStairHeight && Math.abs(sy-curElev)>.38) return { handled: true, allowed: false };
         return { handled: true, allowed: true, elevY: sy };
       }
     }
@@ -160,6 +161,7 @@ function evaluatePlatformCollider(x, z, radius, curElev, c, isJumpingOverRail = 
     const s = p.stairs[i];
     const sy = sampleStairHeight(lx, lz, s, false, stairMargin);
     if (sy !== null) {
+      if (p.strictStairHeight && Math.abs(sy-curElev)>.38) return { handled: true, allowed: false };
       return { handled: true, allowed: true, elevY: sy };
     }
   }
@@ -178,7 +180,9 @@ function tryPlayerMoveTo(
 ) {
   const curElev = Number.isFinite(elevY) ? elevY : 0;
   const isElevated = curElev > PLATFORM_STEP_UP;
-  const isJumpingOverRail = jumpY > 0.25;
+  // Private-room movement sends walk inputs, not jump height. Do not let
+  // a local jump bypass a mezzanine rail that the server still considers solid.
+  const isJumpingOverRail = !interior && jumpY > 0.25;
   let platformElev = null;
 
   const candidates = staticColliderCandidates(colliders, x, z, radius);
