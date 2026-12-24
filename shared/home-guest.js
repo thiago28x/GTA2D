@@ -2,7 +2,7 @@ import {HOME_REQUESTS} from "./home-requests.js";
 import { interiorRoom } from "./interiors.js";
 import { makeDateWalk, sampleDateWalk } from "./date-venues.js";
 import {
-  HOME_VISIT_ARRIVAL_MS, HOME_VISIT_DURATION_MS, createHomeRoutineState,
+  HOME_GUEST_RADIUS,HOME_VISIT_ARRIVAL_MS, HOME_VISIT_DURATION_MS, createHomeRoutineState,
   homeCanStand, homeFurnitureSites, homeRoute, homeSiteWeight, homeRoutineDone,homeFollowup,homeMoment,
 } from "./home-routines.js";
 
@@ -33,9 +33,31 @@ function doorSpots(visit) {
     .map(([x,z])=>({x:spawn.x+c*x+s*z,z:spawn.z-s*x+c*z,heading}));
 }
 
-function routeFrom(visit,from,point) {
+function nearExit(visit,actor) {
+  const {spawn,exit}=interiorRoom(visit.type);
+  const h=Math.atan2(spawn.x-exit.x,spawn.z-exit.z);
+  const c=Math.cos(h),s=Math.sin(h);
+  const points=[];
+  // The interaction marker can be closer to a solid wall than a capsule.
+  // Aim at the walkable side of the real exit, not always the center spawn.
+  for(const ahead of [.34,.48,.65,.82]){
+    for(const side of [0,-.33,.33,-.59,.59]){
+      points.push({x:exit.x+c*side+s*ahead,z:exit.z-s*side+c*ahead});
+    }
+  }
+  return [...points,...doorSpots(visit)]
+    .filter(p=>free(visit,p,.67) && homeCanStand(visit,p,HOME_GUEST_RADIUS+.015))
+    .sort((a,b)=>.7*(gap(a,exit)-gap(b,exit))+.3*(gap(a,actor)-gap(b,actor)));
+}
+
+function routeFrom(visit,from,point,avoidHost=false) {
   if(!free(visit,point))return null;
-  const path=homeRoute(visit,from,point);
+  // Replan around the fixed host location rather than repeatedly selecting
+  // the same statically valid route through a player blocking the hallway.
+  // If the host just walked onto the actor, allow the actor to step outward.
+  const host=visit.position;
+  const minGap=Math.min(.64,Math.max(0,gap(host,from)-.012));
+  const path=homeRoute(visit,from,point,avoidHost?p=>gap(host,p)>=minGap:null);
   if(!path)return null;
   const walk=makeDateWalk(from,path,1.78);
   return walk.ms<=MAX_ROUTE ? walk : null;
@@ -126,7 +148,7 @@ function stopUsing(guest,visit,actor,now,complete=true,point=guestStandPoint(vis
     homeRoutineDone(guest.state,action,now,guest.random());
     // A short sequel gives occasional kitchen/sitting sequences a beginning
     // and an end. No need can chain forever or block the player's requests.
-    guest.followup=guest.linked?null:homeFollowup(guest.state,action.id,guest.persona,guest.random());
+    guest.followup=guest.linked?null:homeFollowup(guest.state,action.id,guest.persona,guest.random(),guest.options);
     if(guest.followup)guest.state.nextAt=now+2750+900*guest.random();
   }else{
     guest.followup=null;
@@ -190,10 +212,17 @@ export function homeGuestPause(guest,visit,actor,now) {
 export function homeGuestLeave(guest,now) {
   if(!guest.leaving){
     guest.leaving=true;
+    guest.leavingAt=now;
     guest.queued=null;
     guest.followup=null;
     guest.leaveDeadline=now+13_000;
   }
+}
+
+function exitWaitCue(guest,now){
+  if(!guest.leaving || guest.notedExitWait || now-guest.leavingAt<2000)return null;
+  guest.notedExitWait=true;
+  return "home_exit_wait";
 }
 
 function finishYield(guest,visit,actor,now,ready) {
@@ -251,7 +280,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
   // rather than jumping through an occupied doorway after a background pause.
   if(guest.walk && elapsed>160)guest.walkAt+=elapsed-160;
   if(now>=guest.leaveAt)homeGuestLeave(guest,now);
-  if(guest.leaving && (!actor || now>=guest.leaveDeadline))return {kind:"done"};
+  if(guest.leaving && (!actor || now>=guest.leaveDeadline))return actor?{kind:"done",timedOut:true}:{kind:"done"};
   if(guest.phase==="arriving"){
     if(now<guest.arriveAt)return null;
     const point=doorSpots(visit).find(p=>homeCanStand(visit,p) && free(visit,p));
@@ -275,11 +304,15 @@ export function stepHomeGuest(guest,visit,actor,now) {
     guest.nextExitProbe=now+620;
     clearSite(guest,visit);
     let walk=null;
-    for(const point of doorSpots(visit).sort((a,b)=>gap(a,actor)-gap(b,actor))){
-      walk=routeFrom(visit,actor,point);
+    for(const point of nearExit(visit,actor).slice(0,5)){
+      walk=routeFrom(visit,actor,point,true);
       if(walk)break;
     }
-    if(!walk)return null; // Host can clear the door before the timeout.
+    if(!walk){
+      // Give one quiet clue when the player genuinely blocks every exit.
+      const cue=exitWaitCue(guest,now);
+      return cue?{kind:"actor",cue}:null;
+    }
     guest.phase="departing";guest.walk=walk;guest.walkAt=now;guest.blockedSince=null;
     return {...standing(actor,actor),cue:"home_goodbye"};
   }
@@ -301,14 +334,16 @@ export function stepHomeGuest(guest,visit,actor,now) {
   if(guest.phase==="using")return now>=guest.until?stopUsing(guest,visit,actor,now):null;
   if(guest.phase==="walking" || guest.phase==="departing"){
     const next=sampleDateWalk(guest.walk,now-guest.walkAt);
-    const blocked=next && !free(visit,next,.60) && gap(visit.position,next)<gap(visit.position,actor)+.015;
+    const hostDistance=gap(visit.position,actor);
+    const blocked=next && !free(visit,next,.60) &&
+      (hostDistance>=.60 || gap(visit.position,next)<hostDistance-.005);
     if(blocked){
       guest.walkAt+=Math.min(160,elapsed);
       guest.blockedSince??=now;
-      if(now-guest.blockedSince>1850){
+      if(now-guest.blockedSince>(guest.phase==="departing"?720:1850)){
         guest.phase="idle";guest.walk=null;guest.blockedSince=null;guest.linked=false;
         clearSite(guest,visit);guest.state.nextAt=now+3800;
-        return standing(actor,actor);
+        return {...standing(actor,actor),cue:exitWaitCue(guest,now)};
       }
       return {kind:"pose",moving:false};
     }
@@ -317,7 +352,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
       Object.assign(actor,{x:next.x,z:next.z,heading:next.heading});
       return {kind:"pose",moving:true};
     }
-    if(guest.phase==="departing")return {kind:"done"};
+    if(guest.phase==="departing")return {kind:"done",doorway:true};
     if(!free(visit,guest.point,.63)){
       clearSite(guest,visit);guest.phase="idle";guest.state.nextAt=now+3800;
       return standing(actor,actor);

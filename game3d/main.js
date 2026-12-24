@@ -602,7 +602,7 @@ renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
 // Actual server-authoritative bag UI.
-const collectingBag = createCollectingBag();
+const collectingBag = createCollectingBag({canOpen:()=>!homeMenuOpen() && !docksidePhone.isOpen && !shopMenu.open});
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
 const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
@@ -986,7 +986,8 @@ function openHomeFridge() {
     send:(op,itemId,txId)=>net.sendInteriorTransact(HOME_FRIDGE_ACTION,txId,null,{op,itemId}),
     onFixture:key=>{interiorWorld.localFridge=key;},
   });
-  fridgeMenu.show(interiorState?.visitId);
+  collectingBag.close();
+  fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld.people?.homeActivity?.id==="fridge"});
 }
 const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open);
 function openWardrobeMenu() {
@@ -1278,7 +1279,7 @@ function atInteriorExit() {
   return Math.hypot(player.x-exit.x,player.z-exit.z)<=exit.radius;
 }
 function interiorPrompt() {
-  if (!interiorState?.cast || shopMenu.open || homeMenuOpen()) return null;
+  if (!interiorState?.cast || shopMenu.open || homeMenuOpen() || collectingBag.open) return null;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
   const wardrobe = prompt?.kind !== "exit" && interiorState.propertyAccess !== "tour" &&
     interiorState.property?.access !== "tour" ? wardrobeAt(interiorState.type, player) : null;
@@ -1743,7 +1744,7 @@ const docksidePhone = createDocksidePhone({
     missionHud.updateNotice(null);
     missionHud.update(state);
   },
-  canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
+  canUse: () => settingsOverlay.hidden && !homeMenuOpen() && !collectingBag.open && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
   canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,
   beforeReplay: inLocalStoryPlaytest ? async () => {
@@ -5180,6 +5181,7 @@ worldTimeSelect.addEventListener("change", () => {
 const menuLayers = [
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
   { open: () => fridgeMenu?.open, close: () => fridgeMenu?.close(), confirm: () => fridgeMenu?.confirm(), cycle: () => fridgeMenu?.cycle() },
+  { open: () => collectingBag.open, close: collectingBag.close },
   { open: () => garageUI.isOpen(), close: garageUI.close, confirm: garageUI.confirmMenu },
   { open: () => islandMap.open, close: () => islandMap.setOpen(false), sound: false },
   { open: () => paintGarage?.active, close: () => paintGarage.cancelMenu(), confirm: () => paintGarage.confirmMenu() },

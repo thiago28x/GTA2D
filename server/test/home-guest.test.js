@@ -311,3 +311,71 @@ test("blocked paths do not warp; talking pauses the walk; guest leaves by a real
   expect(Math.hypot(actor.x-interiorRoom(type).spawn.x,actor.z-interiorRoom(type).spawn.z)).toBeLessThan(.86);
   expect(visit.homeGuestFixture).toBeNull();
 });
+
+test("narrow Coral and Jacaranda exits route around a host standing at the spawn marker",()=>{
+  for(const [type,x,z] of [["coral_split_level",-3.82533,.4339],["jacaranda_ranch",-.26846,-.43433]]){
+    const v=createVisit(type,"door");
+    v.propertyAccess="owner";v.property={id:"ours",access:"owner"};
+    const g=createHomeGuest(v,companionProfile(kandy),0,()=>.18,{present:true});
+    const actor={x,z,heading:0,seat:0,routine:"party_follow"};
+    homeGuestLeave(g,1000);
+    let result;
+    for(let t=1050;t<11000;t+=50){
+      result=stepHomeGuest(g,v,actor,t);
+      expect(homeCanStand(v,actor),type).toBe(true);
+      if(result?.kind==="done")break;
+    }
+    expect(result,type).toEqual({kind:"done",doorway:true});
+    const exit=interiorRoom(type).exit;
+    expect(Math.hypot(actor.x-exit.x,actor.z-exit.z),type).toBeLessThan(1);
+  }
+});
+
+test("a truly blocked door gets a single quiet wait line and bounded departure",()=>{
+  const v=createVisit("coral_split_level","door");
+  v.propertyAccess="owner";v.property={id:"ours",access:"owner"};
+  const g=createHomeGuest(v,companionProfile(kandy),0,()=>.35,{present:true});
+  const {exit}=interiorRoom(v.type);
+  v.cast=Array.from({length:12},(_,i)=>({x:exit.x+[-.66,-.22,.22,.66][i%4],z:exit.z-[.20,.58,1.01][Math.floor(i/4)]}));
+  const p=g.options.flatMap(site=>site.approach).find(p=>Math.hypot(p.x-exit.x,p.z-exit.z)>1.8 && homeCanStand(v,p));
+  expect(p).toBeDefined();
+  const actor={...p,heading:0,seat:0,routine:"party_follow"};
+  expect(homeCanStand(v,actor)).toBe(true);
+  homeGuestLeave(g,500);
+  const cues=[];
+  let ended;
+  for(let t=550;t<=13500;t+=50){
+    const result=stepHomeGuest(g,v,actor,t);
+    if(result?.cue)cues.push(result.cue);
+    if(result?.kind==="done"){ended=result;break;}
+    expect(homeCanStand(v,actor)).toBe(true);
+  }
+  expect(cues).toEqual(["home_exit_wait"]);
+  expect(ended).toEqual({kind:"done",timedOut:true});
+  expect(actor.x).toBe(p.x);
+  expect(actor.z).toBe(p.z);
+});
+
+test("safely reachable décor reflects the actual mounted room, not a raw prop heading",async()=>{
+  const {homePropSpec,mountHomeFixture}=await import("../../shared/home-prop-catalog.js");
+  const {homeFollowup}=await import("../../shared/home-routines.js");
+  let roomsWithArt=0,roomsWithPlants=0,roomsWithLight=0;
+  for(const type of types()){
+    const visit=createVisit(type,"fixture"),room=interiorRoom(type);
+    const reachable=homeFurnitureSites(type).filter(site=>site.approach.some(p=>homeRoute(visit,room.spawn,p)));
+    for(const site of reachable.filter(site=>site.action.id==="admire")){
+      const index=Number(site.fixtureId.split(":")[1]),raw=homePropSpec(room.props[index]);
+      const mounted=room.rooms?mountHomeFixture(raw,room.walls):raw;
+      expect(Math.hypot(site.target.x-mounted.x,site.target.z-mounted.z),type).toBeLessThan(.06);
+    }
+    roomsWithArt+=Number(reachable.some(site=>site.action.id==="admire"));
+    roomsWithPlants+=Number(reachable.some(site=>site.action.id==="water"));
+    roomsWithLight+=Number(reachable.some(site=>site.litCorner));
+    const noCook=reachable.filter(site=>site.action.id!=="cook");
+    const follow=homeFollowup({recent:["fridge"]},"fridge","foodie",.2, noCook);
+    expect(follow,null).not.toBe("cook");
+  }
+  expect(roomsWithArt).toBeGreaterThanOrEqual(4);
+  expect(roomsWithPlants).toBeGreaterThanOrEqual(6);
+  expect(roomsWithLight).toBeGreaterThanOrEqual(6);
+});

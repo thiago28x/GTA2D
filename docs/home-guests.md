@@ -4,6 +4,13 @@ Inside a home you own, open **Phone → Messages → Waifus** and choose **Invit
 
 She arrives at the front entrance, then picks short activities from furniture the house actually has. Click her in the room, press **E** nearby, or open her party portrait, then choose **At home**. Ask her to settle in, switch on the TV, cook, look around, or tidy up. Options only appear for plausible authored furniture; a blocked approach may need space. She sits on the original furniture and you can talk to her there. The player is not automatically seated. Her tastes and the time of day influence what she does. She takes breaks, doesn't repeat the same task back to back, and occasionally follows one action with a related one, like cooking then doing the dishes. It’s not a task queue you have to manage. She waits for a clear footpath before getting off a seat or giving way at the fridge. A visitor can leave on her own, you can end the visit from the party card, or leaving the interior ends the visit. No visits during active missions. Passive activity barks are short overhead lines, not a persistent dialogue panel.
 
+## Quick manual check
+
+1. Complete a ride with a dateable NPC, then finish an outing if you need to reach **12 trust**. Enter a home you actually own, not an open-house tour. Open **Phone → Messages → Waifus → her contact → Invite over**. No AI key, texts or paid plan are required.
+2. Leave a little room by the door. After a few seconds her portrait and name should show up. Let her start a routine, or click her in the room and choose **At home**. **E** opens the nearby choices; **Q** cycles a menu. Try a Gulfstream trailer for the kitchen/seat or Palm Bend for the couch/TV. Some layouts intentionally don't offer Cook if their stove approach is blocked.
+3. Bring a mango or other fruit in your bag. Walk up to the fridge and press **E**. **Q** highlights a row; **E** moves one item; **Esc** closes the panel. Put one mango away, then pick it back up from the right column and verify the bag count. Leave one item there and return later to verify persistence in an online save.
+4. End the visit from her portrait or leave the house. Returning to the same home should not restore the visitor. In **NPC Studio → Emote viewer → Home life (visual preview)** you can replay individual poses without unlocking a contact.
+
 ## Authoring
 
 - `shared/home-routines.js` resolves affordances against the same furniture footprints and cutaway floor polygons the interior renderer uses. Use the real prop type and world transform from your home plan, not a second waypoint list. Inaccessible actions are skipped. Garage bays stay reserved for cars.
