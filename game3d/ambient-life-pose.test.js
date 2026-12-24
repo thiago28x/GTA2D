@@ -8,6 +8,7 @@ mock.module("three",()=>THREE);
 const { buildNpc } = await import("../npcs3d/builders.js");
 const { installNpcPixelCanvas } = await import("../scripts/test-fixtures/npc-pixel-canvas.mjs");
 const { applyAmbientLifePose, clearAmbientLifePose } = await import("./ambient-life-pose.js");
+const { ambientColoredBoxes }=await import("./ambient-colored-boxes.js");
 const { NpcRenderer } = await import("./npc-renderer.js");
 
 test("outdoor activities use current NPC rigs, finite silhouettes and disposable cosmetic props",()=>{
@@ -70,6 +71,65 @@ test("new island gestures contact real cheek or latch positions and disappear wh
       expect(swat.ambient).toBeNull();
     }
     rendered.sync([]);
+  }finally{fixture.restore();}
+});
+
+test("rigid paint batching preserves cube positions, normals and color without extra draw groups",()=>{
+  const source=[
+    [.047,.183,.043,.153,.225,.016,"#efc97d"],
+    [-.102,-.009,.269,.072,.039,.028,"#deab66"],
+  ];
+  const batch=ambientColoredBoxes(source);
+  const {position,normal,color}=batch.geometry.attributes;
+  expect(batch.geometry.groups).toHaveLength(0);
+  expect(batch.geometry.index.count).toBe(72);
+  expect(batch.material.vertexColors).toBe(true);
+  expect(batch.material.color.getHex()).toBe(0xffffff);
+  for(const [part,[x,y,z,w,h,d,paint]] of source.entries()){
+    const original=new THREE.BoxGeometry(w,h,d), sample=original.attributes.position;
+    const tint=new THREE.Color(paint);
+    for(let i=0;i<sample.count;i++){
+      const id=part*sample.count+i;
+      expect(position.getX(id)).toBeCloseTo(sample.getX(i)+x,6);
+      expect(position.getY(id)).toBeCloseTo(sample.getY(i)+y,6);
+      expect(position.getZ(id)).toBeCloseTo(sample.getZ(i)+z,6);
+      expect(normal.getX(id)).toBe(original.attributes.normal.getX(i));
+      expect(normal.getY(id)).toBe(original.attributes.normal.getY(i));
+      expect(normal.getZ(id)).toBe(original.attributes.normal.getZ(i));
+      expect(color.getX(id)).toBeCloseTo(tint.r,6);
+      expect(color.getY(id)).toBeCloseTo(tint.g,6);
+      expect(color.getZ(id)).toBeCloseTo(tint.b,6);
+    }
+    original.dispose();
+  }
+  batch.geometry.dispose();
+  batch.material.dispose();
+});
+
+test("six visual routines use seven owned prop meshes in total and retain all original triangles",()=>{
+  const fixture=installNpcPixelCanvas(THREE);
+  try{
+    const built=buildNpc("bikini_coral",{articulated:true}),entry={built};
+    const counts=[
+      ["sunbathe",5,1],["pricecheck",6,1],["clipboard",6,1],
+      ["sunblock",4,1],["lunchbox",10,2],["swat",3,1],
+    ];
+    for(const [id,boxes,draws] of counts){
+      applyAmbientLifePose(entry,{pose:"life:"+id,animPhase:2.14});
+      let meshes=0,triangles=0,geometriesDisposed=0,materialsDisposed=0;
+      entry.ambient.prop.traverse(part=>{
+        if(!part.isMesh)return;
+        meshes++;triangles+=part.geometry.index.count/3;
+        part.geometry.addEventListener("dispose",()=>geometriesDisposed++);
+        part.material.addEventListener("dispose",()=>materialsDisposed++);
+      });
+      expect(meshes).toBe(draws);
+      expect(triangles).toBe(boxes*12);
+      clearAmbientLifePose(entry);
+      expect(geometriesDisposed).toBe(draws);
+      expect(materialsDisposed).toBe(draws);
+    }
+    built.dispose();
   }finally{fixture.restore();}
 });
 
