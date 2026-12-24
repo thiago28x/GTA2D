@@ -70,6 +70,8 @@ function stepContext(step, distance) {
   return [
     distance && Math.round(distance) + " m",
     step.mode === "foot" && "On foot", step.type === "choice" && "Choice",
+    step.type === "interaction" && "Interaction", step.point?.venue && "Inside venue",
+    m.curbsideHandoff && "Curbside handoff", m.driveThrough && "Drive through",
     step.role, m.timeLimitSec && m.timeLimitSec + " s",
     m.latePayoutPercent != null && m.latePayoutPercent + "% late pay",
     m.escort && "Escort", m.repairedEscortCar && "Repaired car",
@@ -174,7 +176,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     return pending;
   }
 
-  const getIssue = id => storyBuildingIssue(raw, id, modelName);
+  const getIssue = id => storyBuildingIssue(raw, id, modelName, places);
   function locateLot(issue) {
     if (!Array.isArray(issue.lot?.pos)) return;
     const [x, y, z] = issue.lot.pos;
@@ -221,13 +223,20 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
         actions.append(issueButton("Restore " + issue.model, () => {
           if (actOnBuildingIssue(issue)) { refresh(); locateLot(issue); }
         }));
-      } else if (issue.kind === "missing-building") {
+      } else if (issue.kind === "missing-building" && issue.model) {
         actions.append(issueButton("Place " + issue.model, () => actOnBuildingIssue(issue)));
       }
       issuePanel.append(actions);
     }
     grid.hidden = rowControls.hidden = siteBound || Boolean(issue?.blocking && !issue.allowsPin);
     if (siteBound) detail.textContent += " · Move the lot in Objects to change this stop.";
+    if (point?.venue) {
+      const room = point.venue;
+      const info = "Indoor target: " + room.type + " · X " + room.x.toFixed(2) + ", Z " + room.z.toFixed(2);
+      shared.textContent = (others.length ? shared.textContent + " · " : "") + info +
+        (Number.isFinite(room.elevY) && room.elevY > 0 ? " · Elevation " + room.elevY.toFixed(2) + " m" : "");
+      shared.hidden = false;
+    }
     xInput.value = point ? point.x.toFixed(2) : "";
     zInput.value = point ? point.z.toFixed(2) : "";
     hInput.value = point ? Math.round(THREE.MathUtils.radToDeg(point.heading || 0)) : 0;
@@ -273,6 +282,10 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   }
 
   function commit(id, point, heading) {
+    if (STORY_POINTS[id]?.siteBound) {
+      status("Move the bound building to change this stop.");
+      return false;
+    }
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z) || !isDry(point.x, point.z)) {
       status("Choose a point on land or a bridge.");
       return false;
@@ -378,9 +391,11 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     if (issue) {
       const label = issue.kind === "wrong-building" ? "! Wrong building · Show lot"
         : issue.kind === "missing-building" ? (issue.blocking ? "! Building missing" : "Building missing · Saved pin in use")
-        : "! Pin away from lot · Show lot";
+        : issue.kind === "venue-door" ? "! Venue door unavailable · Show lot" : "! Pin away from lot · Show lot";
       content.append(element("small", "story-warning", label));
-    } else if (!point) content.append(element("small", "story-warning", pin ? "! No usable pin · Set on map" : "! Unknown location"));
+    } else if (!point) content.append(element("small", "story-warning",
+      pin?.startsWith("vicekey.venue_") ? "! No usable venue door" : STORY_POINTS[pin]?.siteBound
+        ? "! Bound building unavailable" : pin ? "! No usable pin · Set on map" : "! Unknown location"));
     button.append(element("span", "story-list-number", number ? String(number) : "·"), content);
     button.addEventListener("click", () => choose(pin, true));
     section.append(button);

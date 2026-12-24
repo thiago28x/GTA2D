@@ -69,5 +69,5 @@ export const baitRoom = serviceRoom({
     { label: "Bait freezer", x: .51, z: .92 },
     { label: "Stock room", x: .01, z: -1.28 },
   ],
-  exterior: { presetKey: "baitShop", previewOnly: true },
+  exterior: { presetKey: "baitShop", siteId:"vk-lot-198" },
 });

@@ -4,6 +4,7 @@ import { createMissionEscort } from "../../shared/mission-escort.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { PLAYER_MODE, VEHICLE_STATE } from "../../shared/protocol.js";
+import { INTERIOR_ENTER_RADIUS } from "../../shared/interiors.js";
 import { newCase } from "../../shared/police.js";
 import { ESCORT_CAR_MODEL, ESCORT_CAR_PAINT } from "../../shared/room-mission-escort.js";
 import { WAKE_UP_BROKE, WAKE_STEPS, WAKE_CAR_ID, WAKE_CAR_PAINT, wakeText } from "../../shared/wake-up-broke.js";
@@ -19,8 +20,10 @@ export function missionStudioCatalog(room) {
   const cards = runner.catalog.map(mission => ({
     id: mission.id, title: mission.title, briefing: mission.briefing,
     blocked: room.missions.missingAnchor({ missions: { runner } }, mission),
-    steps: mission.steps.map(({ id, label, type, anchor, options, modifiers }) => ({
+    steps: mission.steps.map(({ id, label, type, anchor, options, modifiers, interaction }) => ({
       id, label, type, anchor, options, timeLimitSec: modifiers?.timeLimitSec,
+      ...(runner.anchors[anchor]?.venue ? { venue: runner.anchors[anchor].venue } : {}),
+      ...(interaction ? { interaction } : {}),
     })),
   }));
   if (wakeLayout) cards.unshift({
@@ -97,7 +100,18 @@ function prepare(room, player, request) {
   const carRadius = getVehicleSpec(carModel).radius ?? 1.44;
   const approach = (point, min, max, radius) => clearPoint(room, point, target, min, max, radius, ignored);
   let pose, vehiclePose;
-  if (mods.travisStage === "handoff") {
+  if (target?.venue) {
+    // A venue checkpoint starts at a real exterior entrance rather than
+    // teleporting inside (or silently granting the interaction). The player
+    // must enter the correct room and walk to the actual local target.
+    const door = room.doorsById.get(target.venue.doorId);
+    if (!door || door.type !== target.venue.type) return fail("missing_anchor", step.anchor);
+    const entryRange = door.enterRadius ?? INTERIOR_ENTER_RADIUS;
+    const outside = { x: door.x + Math.sin(door.exitHeading) * 8, z: door.z + Math.cos(door.exitHeading) * 8 };
+    pose = clearPoint(room, door, { x: 2 * door.x - outside.x, z: 2 * door.z - outside.z },
+      0, entryRange, .5, ignored);
+    if (pose) pose.heading = door.heading;
+  } else if (mods.travisStage === "handoff") {
     vehiclePose = approach(target, 0, target.radius, carRadius);
     if (vehiclePose) pose = approach(vehiclePose, carRadius + 1, carRadius + 7, .5);
   } else if (mods.escort) {
@@ -269,11 +283,16 @@ export function missionStudioState(room, player) {
   return {
     run: view.run,
     step: step ? { id: step.id, anchor: step.anchor, type: step.type, mode: step.mode,
-      modifiers: step.modifiers, choices: run.choices, rewardBonus: run.rewardBonus } : null,
-    phase: view.travisScene?.phase ?? view.run?.objective?.dockside?.phase ?? null,
+      modifiers: step.modifiers, choices: run.choices, rewardBonus: run.rewardBonus,
+      ...(step.interaction ? { interaction: step.interaction } : {}),
+      ...(view.run?.objective?.venue ? { venue: view.run.objective.venue } : {}),
+    } : null,
+    phase: view.travisScene?.phase ?? view.run?.objective?.dockside?.phase ?? view.run?.objective?.curbside?.phase ?? null,
     speaker: view.storyReaction?.speaker?.name ?? null,
     player: { mode: player.mode, hp: player.law.hp, money: player.money, wanted: player.law.stars,
-      x: player.x, z: player.z },
+      x: player.x, z: player.z,
+      ...(player.interior ? { interior: { type: player.interior.type, doorId: player.interior.doorId } } : {}),
+    },
     vehicle: vehicle ? { id: vehicle.netId, modelId: vehicle.modelId, hp: vehicle.damage?.hp } : null,
     actions: { wreck: !!vehicle, lose: !!run?.escort?.netId || !!run?.ride, expire: !!step?.modifiers?.timeLimitSec },
   };

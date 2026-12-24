@@ -281,8 +281,8 @@ export async function createGameServer(overrides = {}) {
           ...(liveViceKeyStory ? { live: true } : {}),
           ...(missionStudio ? { studio: true } : {}),
           ...(storyWorkshop || liveViceKeyStory ? { workshop: storyWorkshop ?? liveStory, workshopAnchors: {
-            ...martaLocations(map, { allowUnplaced: true }),
-            ...viceKeyLocations(map),
+            ...martaLocations(map, { allowUnplaced: true, layout }),
+            ...viceKeyLocations(map, layout),
           } } : {}),
         },
       };

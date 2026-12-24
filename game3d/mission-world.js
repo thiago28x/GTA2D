@@ -275,7 +275,7 @@ export class MissionMarker {
   }
 
   _resolveParkBox(objective) {
-    if (!objective) return null;
+    if (!objective || objective.driveThrough || objective.role==="ride") return null;
     if (objective.parkingBox) return objective.parkingBox;
     const dockStage = objective.dockside?.stage;
     if (dockStage === "load" || dockStage === "delivery") {
@@ -300,7 +300,7 @@ export class MissionMarker {
       const px = Number.isFinite(parkBox?.x) ? parkBox.x : objective.x;
       const pz = Number.isFinite(parkBox?.z) ? parkBox.z : objective.z;
       const ground = this.groundHeight?.(px, pz) ?? 0;
-      const zoneVisible = objective.kind !== "talk";
+      const zoneVisible = objective.kind !== "talk" && !objective.venue;
       this.group.position.set(px, ground + (parkBox ? 0.14 : 0.2), pz);
       this.ring.visible = zoneVisible && !parkBox;
       this.disc.visible = zoneVisible && !parkBox;
@@ -471,7 +471,7 @@ const WORKER_CONFIG = {
   hair: "short", hairColor: "#241f29", hat: "cap", hatColor: "#2c6ea8",
 };
 
-function crateMesh(size = 0.72) {
+export function crateMesh(size = 0.72) {
   const group = new THREE.Group();
   const wood = new THREE.MeshLambertMaterial({ color: 0xa9743f });
   const dark = new THREE.MeshLambertMaterial({ color: 0x7d5228 });

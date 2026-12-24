@@ -24,6 +24,10 @@ export function createRoomDockside(room) {
       // loaner at the marina while the player still needs it.
       if (!van && stage !== "meet" && room.docksidePlaytest?.live) {
         van = room.spawnStoryLoaner(player);
+      } else if(!van&&stage!=="meet"&&room.docksidePlaytest?.car){
+        // Isolated Workshop retries must recover a destroyed reserved van
+        // too; resetParkedVehicle refuses to remove a driven vehicle.
+        van=room.vehicles.resetParkedVehicle(room.docksidePlaytest.car,room.tickCount)||null;
       }
       // Generic rooms have no reserved loaner; any cargo van the player
       // is driving counts so the job can never soft-lock on identity.
@@ -32,7 +36,12 @@ export function createRoomDockside(room) {
         if (driven?.modelId === DOCKSIDE_CAR_ID) van = driven;
       }
       const drivingVan = !!van && player.vehicleId === van.netId;
-      return stepDocksideStage(player, run, stage, {
+      // On a retry the reserved van may still be at the previous delivery.
+      // Route to its current location rather than the old marina spawn.
+      const prior=run.docksideVanObjective;
+      const changed=!!van&&(!prior||Math.hypot(prior.x-van.x,prior.z-van.z)>.5);
+      if(changed)run.docksideVanObjective={x:van.x,z:van.z,radius:4};
+      const result=stepDocksideStage(player, run, stage, {
         now: Date.now(),
         dtMs: dt * 1000,
         target,
@@ -42,6 +51,7 @@ export function createRoomDockside(room) {
         timeLimitSec: run.mission.steps[run.stepIndex]?.modifiers?.timeLimitSec,
         elapsedSec: run.elapsed,
       });
+      return changed&&stage==="van"?{...result,changed:true}:result;
     },
     cleanup(player, run) {
       if (run?.dockside) run.dockside.caption = null;

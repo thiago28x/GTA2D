@@ -503,9 +503,16 @@ export class NetClient {
 
   sendMissionAction(action, missionId, choice = null) {
     if (!this.isOnline) return false;
+    const interaction = action === "interact" || action === "choose";
+    if (interaction && this.visitId) this.flushInteriorInput();
     this.ws.send(encodeMessage({
       type: C2S.MISSION_ACTION, action, missionId,
-      ...(choice && action === "choose" ? { stepId: choice.stepId, optionId: choice.optionId } : {}),
+      ...(choice?.requestId && ["phone_resume","phone_restart","phone_start"].includes(action) ? {requestId:choice.requestId} : {}),
+      ...(choice && interaction ? {
+        stepId: choice.stepId,
+        ...(action === "choose" ? { optionId: choice.optionId } : {}),
+        ...(choice.visitId ? { visitId: choice.visitId } : {}),
+      } : {}),
     }));
     return true;
   }

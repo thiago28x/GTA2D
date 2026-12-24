@@ -1,6 +1,6 @@
 # Vice Key: mission locations and physical interactions
 
-Audit of authored Map 1 and the live mission catalog at dev `e86ff99` (2026-12-23). This is a design proposal; no mission, map, price, or gameplay has been changed.
+Audit of authored Map 1 and the live mission catalog at dev `e86ff99` (2026-12-23). The figures below are the original before-redesign audit, not the current mission count. The implementation follow-up is recorded at the end.
 
 ## Diagnosis
 
@@ -66,3 +66,20 @@ The runtime currently supports `reach_zone` and `choice`, with specialized modif
 - Start with **Rosa's Diner Run** (existing diner + new hotel lobby) and **Jake/Redban's pickup** (marina office + existing delivery visuals); they prove the new explicit interaction approach without replacing the mission runner. Then reuse it on Pay Redban and Parole Check. Fix Ray's actual beach site next. Use Dockside as the reference for polished curbside flow, not as a reason to rewrite it.
 - Before moving any site, inspect current map in Story Mode and let the map author select exact placements. Validate dynamic anchors, real dry/walkable paths, vehicle approach clearance, correct room, both Pay Redban choices, intro handoff, timers, failure/retry, reconnect, one payout/deed, and no newly blocked playable Mission Studio card. A green catalog or checkpoint jump alone does not prove a full mission works.
 - Avoid mandatory indoor interactions for repeat fares and the overtime courier loop. Keep the dramatic opening and getaway/escort controls intact. No unrelated map edits, new rewards, or production release in this planning pass.
+
+## Implementation follow-up · December 23
+
+- Existing Redban, Net Loft, hotel, fish packing and bait storefront have real linked entrances. The Redban office is upstairs on the walkable mezzanine. Mission locations follow current placed transforms and author-saved outdoor pins.
+- Rosa collects at the diner counter, loads at the parking approach, drives the timed leg to Laurel Bay, hands off inside reception and returns the empties. Ray meets the surfer in the actual shop, finds the swimmer on dry beach sand, collects them at a road-accessible beach approach and returns to the shop. Bob meets and inspects in his Net Loft workshop, and the original vehicle escort/test drive remains.
+- Jake and optional courier jobs include stopped-car handoffs with the NPC bringing or receiving cargo. Parking uses a green dashed bay; a car/model requirement is visible on foot. The brief handoff scene focuses the camera on the actor, locks movement while the animation plays, then restores control.
+- Parole includes a real porch choice and a diner choice. Pay Redban uses the upstairs office, a selected bait/hotel recipient and the office settlement. Original debt, route bonus, pursuit, payout and deed accounting are carried through the same mission runner. The existing taxi, Dockside loading, opening and getaway driving beats remain.
+- Indoor actions validate the current mission/step, visit ID, door, room, authoritative local position and elevation. Reach-zone steps cannot complete in a private room. Short NPC confirmations share the existing dialogue UI; no new persistent inventory/economy system. Revised active mission versions restart at their offer instead of resuming an incompatible step index; completed receipts are preserved.
+- Mission Studio exposes the new venue and interaction steps; checkpoint jumps begin outside actual entrances. Maps and prices remain unchanged. These are redesigned chapter flows, not new shootout or combat logic.
+
+Validation: both full chapter protocol sweeps (ordinary signed-in and isolated Workshop) complete every authored card and award each receipt once; Redban's skim branch persists through reconnect, refuses stale visit IDs, and settles the same debt/deed. Chrome gameplay checks entered all five new doors; Rosa walked to her counter using ordinary controls and Redban's office was reached by walking up real stairs from a stair-foot QA checkpoint. Mobile Action center tap completed the diner interaction. Jake's actual Studio parking/worker handoff gates input and restores it afterward. Full physical driving of every route on target devices remains a manual playtest.
+
+An integration-wide test run while changes were still landing found 14 failures; ten reproduce unchanged at dev `64541e9` (three traffic separation, four old suburban footprint assertions, two map-pin tests, one vehicle escape). The four integration failures (new passenger binding/site-cache tests loaded mid-edit, Dockside wording, static bundle fingerprint during edits) passed on dedicated final reruns. Do not treat pre-existing failures as caused by the mission refactor.
+
+### Interrupted missions
+
+Phone → Missions → active card offers **Resume mission** (retains the current step, timer, cargo and route choice; focuses the mission again and clears a manual waypoint) and **Restart from beginning** (fresh attempt only; preserves completed receipts and chapter progress). Failed/dropped cards offer **Try again**. All three wait for an authoritative acknowledgement, work from a car or a private interior without teleporting the player, and reject an outstanding reward, locked card or another active job. Repeated request IDs cannot reset a mission twice. A restarted Dockside route follows the actual loaner van; reserved taxi/escort cleanup and checkpoint persistence remain authoritative.

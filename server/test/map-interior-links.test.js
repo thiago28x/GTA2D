@@ -49,3 +49,37 @@ test("placing, saving, and restoring a matching exterior preserves its interior 
     expect(deriveDoors([generic])).toEqual([]);
   }
 }, 15000);
+
+test("authored mission venues use their actual pedestrian doors and a clear approach",async()=>{
+  const { SERVICE_EXTERIOR_LINKS } = await import("../../shared/service-exterior-entries.js");
+  const { roadFurnitureColliders } = await import("../../shared/road-furniture.js");
+  const { isOnLandOrBridge } = await import("../../shared/island-math.js");
+  const {buildingAnchors,colliders}=buildIslandStaticLayout({map});
+  const obstacles=colliders.concat(roadFurnitureColliders(map));
+  const authored=map.objects.filter(o=>!o.deleted&&o.source==="added");
+  const inWorld=deriveDoors(buildingAnchors);
+  const inEditor=deriveDoors(authored.map(o=>authoredBuildingAnchor(o)).filter(Boolean));
+  for(const [type,{siteId,presetKey}] of Object.entries(SERVICE_EXTERIOR_LINKS)){
+    const door=inWorld.find(d=>d.buildingId===siteId&&d.type===type);
+    expect(door).toBeDefined();
+    expect(inEditor.find(d=>d.doorId===door.doorId)).toEqual(door);
+    const anchor=buildingAnchors.find(a=>a.id===siteId);
+    expect(anchor.presetKey).toBe(presetKey);
+    for(let distance=0;distance<=2;distance+=.25){
+      const x=door.x+Math.sin(door.exitHeading)*distance;
+      const z=door.z+Math.cos(door.exitHeading)*distance;
+      expect(isOnLandOrBridge(x,z,0,map)).toBe(true);
+      expect(canPlayerMoveTo(x,z,obstacles,[],undefined,undefined,{map})).toBe(true);
+    }
+    expect(deriveDoors([{...anchor,interior:{enabled:false,type}}])).toEqual([]);
+    expect(canLinkInteriorType({...anchor,presetKey:"trailer_double_wide"},type)).toBe(false);
+    // Explicit link after moving the matching model, but no accidental
+    // mission venue when another decorative copy of the model is placed.
+    const clone={...anchor,id:"unrelated-copy",x:anchor.x+10};
+    expect(interiorTypeForAnchor(clone)).not.toBe(type);
+    const moved=deriveDoors([{...clone,interior:{enabled:true,type}}])[0];
+    expect(moved.type).toBe(type);
+    expect(moved.x-door.x).toBeCloseTo(10);
+    expect(moved.z).toBeCloseTo(door.z);
+  }
+});

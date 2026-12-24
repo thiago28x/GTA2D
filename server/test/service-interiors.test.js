@@ -9,8 +9,9 @@ for(const [type,plan] of Object.entries(SERVICE_INTERIORS)){
   test(type+" uses catalog props and connected, solid room geometry",()=>{
     expect(interiorRoom(type)).toBe(plan);
     expect(interiorColliders(type)).toBe(plan.colliders);
-    expect(INTERIOR_TYPES[type].previewOnly).toBe(true);
-    expect(canLinkInteriorType({presetKey:plan.exterior?.presetKey??plan.exterior?.preset},type)).toBe(false);
+    expect(INTERIOR_TYPES[type].previewOnly).not.toBe(true);
+    expect(canLinkInteriorType({presetKey:plan.exterior.presetKey},type)).toBe(true);
+    expect(canLinkInteriorType({presetKey:"trailer_double_wide"},type)).toBe(false);
     const visit=createVisit(type,"preview");
     expect(visit.cast).toEqual([]);
     expect(INTERIOR_TYPES[type].transactions).toEqual({});

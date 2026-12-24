@@ -3,20 +3,24 @@ import contracts from "../data/missions/contracts.json" with { type: "json" };
 import { PLAYER_MODE } from "./protocol.js";
 import { resolveMissionNpc } from "./npc-registry.js";
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
-import { applyMissionChoice, choiceInRange, validateChoiceStep } from "./mission-choice.js";
+import { applyMissionChoice, choiceInRange, missionActionInRange, validateChoiceStep } from "./mission-choice.js";
 
+function matchesObjectiveMode(step, player) {
+  if (player.interior || (step.mode && player.mode !== step.mode)) return false;
+  // Taxi fares (and any model-locked step) only count in the right car.
+  if (step.vehicleModel && player.vehicleModel !== step.vehicleModel) return false;
+  if (step.vehiclePaint && player.vehiclePaint !== step.vehiclePaint) return false;
+  if (step.vehicleKind === "roadCar" && !isRoadMissionCar(player.vehicleModel)) return false;
+  return true;
+}
 const objectives = {
   choice: () => false,
-  reach_zone: (step, anchor, player) => {
-    if (step.mode && player.mode !== step.mode) return false;
-    // Taxi fares (and any model-locked step) only count in the right car.
-    if (step.vehicleModel && player.vehicleModel !== step.vehicleModel) return false;
-    if (step.vehiclePaint && player.vehiclePaint !== step.vehiclePaint) return false;
-    if (step.vehicleKind === "roadCar" && !isRoadMissionCar(player.vehicleModel)) return false;
-    return Math.hypot(player.x - anchor.x, player.z - anchor.z) <= anchor.radius;
-  },
+  interaction: () => false, // Only an explicit, verified action may advance.
+  reach_zone: (step, anchor, player) => !!anchor && matchesObjectiveMode(step, player) &&
+    Math.hypot(player.x - anchor.x, player.z - anchor.z) <= anchor.radius,
 };
 
+const INTERACTION_ACTIONS = new Set(["talk", "receive", "deliver", "inspect"]);
 const STEP_ROLES = new Set(["pickup", "ride", "dropoff"]);
 const EXCLUDED_ROAD_CATEGORIES = new Set(["watercraft", "aircraft", "motorcycle", "bicycle"]);
 const EXCLUDED_ROAD_MODELS = new Set(["bicycle", "bmxBike", "tractor", "tank", "excavator", "forklift"]);
@@ -39,6 +43,8 @@ export function validateMissionSteps(mission) {
     const travisStage = step?.modifiers?.travisStage;
     const docksideStage = step?.modifiers?.docksideStage;
     const depotCab = step?.modifiers?.depotCab;
+    const curbside = step?.modifiers?.curbsideHandoff;
+    const driveThrough = step?.modifiers?.driveThrough;
     if (typeof step?.id !== "string" || !step.id || stepIds.has(step.id) || typeof step.anchor !== "string" || !step.anchor || !step.label || !Object.hasOwn(objectives, step.type)
         || (step.mode !== undefined && !Object.values(PLAYER_MODE).includes(step.mode))
         || (step.vehicleModel !== undefined && (typeof step.vehicleModel !== "string" || !Object.hasOwn(VEHICLE_SPECS, step.vehicleModel) || step.mode !== PLAYER_MODE.IN_VEHICLE))
@@ -50,6 +56,10 @@ export function validateMissionSteps(mission) {
         || (heat !== undefined && (!Number.isInteger(heat) || heat < 1 || heat > 5))
         || (clear !== undefined && clear !== true)
         || (clean !== undefined && (clean !== true || heat !== undefined))
+        || (driveThrough !== undefined && (driveThrough !== true || step.type !== "reach_zone" ||
+          step.mode !== "vehicle" || curbside || ["pickup","dropoff"].includes(step.role)))
+        || (curbside !== undefined && (curbside !== true || step.type !== "reach_zone" || step.mode !== "vehicle"
+          || !step.interaction || step.role || step.passenger || escort || repaired || travisStage || docksideStage || depotCab))
         || (escort !== undefined && (escort !== true || step.type !== "reach_zone" || step.mode !== "vehicle"))
         || (depotCab !== undefined && (depotCab !== true || index !== 0 || step.anchor !== "TAXI_DEPOT"
           || step.type !== "reach_zone" || step.mode !== "vehicle" || step.vehicleModel !== "yellowTaxiCab"))
@@ -63,13 +73,31 @@ export function validateMissionSteps(mission) {
           || limit === undefined || index !== mission.steps.length - 1))) {
       throw new Error("Invalid step " + mission.id + "/" + (step?.id ?? (index + 1)) + ". Late pay needs a timed final step.");
     }
+    if (step.type === "interaction" && (step.mode !== PLAYER_MODE.ON_FOOT ||
+        step.role || step.passenger || step.vehicleModel || step.vehiclePaint || step.vehicleKind)) {
+      throw new Error("Interaction " + step.id + " must be on foot without driving or passenger settings.");
+    }
+    if (step.interaction !== undefined) {
+      const action = step.interaction;
+      if (!(["interaction","choice"].includes(step.type) || curbside) || !action || Object.getPrototypeOf(action) !== Object.prototype ||
+          !Object.keys(action).every(key => ["action","npcId","line","cargoAfter"].includes(key)) ||
+          !INTERACTION_ACTIONS.has(action.action) ||
+          (action.cargoAfter !== undefined && (action.action !== "deliver" || action.cargoAfter !== true)) ||
+          (action.npcId !== undefined && (typeof action.npcId !== "string" || !resolveMissionNpc({npcId:action.npcId}))) ||
+          (action.line !== undefined && (typeof action.line !== "string" || !action.line.trim() || action.line.length > 140))) {
+        throw new Error("Invalid interaction metadata for " + mission.id + "/" + step.id);
+      }
+    }
     if (step.type === "choice") {
+      if (index === mission.steps.length-1 && mission.reward?.debtCash) {
+        throw new Error("Debt settlement needs a final reach-location or handoff action.");
+      }
       if (step.role || step.passenger || step.vehicleModel || step.vehiclePaint || step.vehicleKind) {
         throw new Error("Choice " + step.id + " must not carry driving or passenger settings.");
       }
       validateChoiceStep(step, index < mission.steps.length - 1);
-      if (step.options.some(({ route }) => route) && mission.steps[index + 1]?.type !== "reach_zone") {
-        throw new Error("Choice " + step.id + " must route to a reach-location step.");
+      if (step.options.some(({ route }) => route) && !["reach_zone", "interaction"].includes(mission.steps[index + 1]?.type)) {
+        throw new Error("Choice " + step.id + " must route to a reach-location or interaction step.");
       }
     } else if (step.options !== undefined) throw new Error("Only choices have options.");
     stepIds.add(step.id);
@@ -168,14 +196,34 @@ function nextStep(run, step) {
 
 export function chooseMissionOption(runner, player, request) {
   const run = runner.run;
-  if (run?.status !== "active" || request.missionId !== run.mission.id) return false;
+  if (run?.status !== "active" || request?.missionId !== run.mission.id) return false;
   const step = effectiveStep(run);
-  if (step?.type !== "choice" || request.stepId !== step.id || !choiceInRange(step, runner.anchors[step.anchor], player)) return false;
+  if (step?.type !== "choice" || request.stepId !== step.id || !choiceInRange(step, runner.anchors[step.anchor], player, request.visitId)) return false;
+  const mods = step.modifiers ?? {};
+  const stars = player.law?.stars ?? 0;
+  const captures = player.law?.respawns ?? 0;
+  if ((mods.requireWantedClear || mods.failIfWanted) && stars > 0 ||
+      (mods.startWantedStars && run.pursuit?.startedAt !== run.stepIndex) ||
+      run.pursuit?.restore || (run.pursuit && captures !== run.pursuit.captures) ||
+      (mods.failIfWanted && run.cleanStep === run.stepIndex && captures !== run.cleanCaptures) ||
+      (mods.timeLimitSec !== undefined && run.elapsed >= mods.timeLimitSec && !run.late)) return false;
   const option = step.options.find(({ id }) => id === request.optionId);
   if (!option || (option.route?.anchor && !runner.anchors[option.route.anchor])) return false;
   if (!applyMissionChoice(run, step, request.optionId)) return false;
   nextStep(run, step);
   return true;
+}
+
+/** A single packet may acknowledge only the current interaction, never a
+ * later step. Reuse the ordinary objective acceptance path (timers, wanted
+ * gates, settlement shortfall, payout), passing no client position at all. */
+export function interactMission(runner, player, request, authority = {}) {
+  const run = runner.run;
+  if (run?.status !== "active" || request?.missionId !== run.mission.id) return false;
+  const step = effectiveStep(run);
+  if (step?.type !== "interaction" || request.stepId !== step.id ||
+      !missionActionInRange(step, runner.anchors[step.anchor], player, request.visitId)) return false;
+  return stepMission(runner, player, 0, { ...authority, interactionRequest: request });
 }
 
 export function getMissionState(runner) {
@@ -184,20 +232,41 @@ export function getMissionState(runner) {
   const { mission, status, stepIndex, elapsed } = run;
   const step = status === "active" ? effectiveStep(run) : null;
   const limit = step?.modifiers?.timeLimitSec;
+  // Mission-local cargo is a projection of completed actions, not another
+  // inventory or economic item. The saved step index is sufficient to
+  // reconstruct its presence after reconnect and Studio checkpoint jumps.
+  let cargo = false;
+  if (status === "active") for (let i=0;i<stepIndex;i++) {
+    const action = mission.steps[i]?.interaction?.action;
+    if (mission.steps[i]?.type !== "interaction" && !mission.steps[i]?.modifiers?.curbsideHandoff) continue;
+    if (action === "receive") cargo=true;
+    if (action === "deliver") cargo=mission.steps[i].interaction.cargoAfter===true;
+  }
   return {
     missionId: mission.id,
     status,
     stepIndex,
     stepCount: mission.steps.length,
+    ...(cargo ? {cargo:true} : {}),
     objective: step ? {
-      ...(run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
+      ...(step.modifiers?.docksideStage==="van"&&run.docksideVanObjective ? run.docksideVanObjective
+        : run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
       label: step.label,
       ...(step.mode ? { mode: step.mode } : {}),
+      ...(step.type === "interaction" ? {kind:"interaction", stepId:step.id} : {}),
+      ...(step.modifiers?.curbsideHandoff ? {curbside: run.curbside?.stepIndex === stepIndex
+        ? {phase:run.curbside.phase,phaseStartedAt:run.curbside.phaseStartedAt,durationMs:run.curbside.durationMs}
+        : {phase:"waiting",phaseStartedAt:0,durationMs:0}} : {}),
+      ...(step.interaction ? {interaction: {
+        ...step.interaction,
+        speaker: resolveMissionNpc(step.interaction.npcId ? {npcId:step.interaction.npcId} : mission.giver),
+      }} : {}),
       ...(step.type === "choice" ? {
         kind: "choice", stepId: step.id, mode: step.mode,
         options: step.options.map(({ id, label }) => ({ id, label })),
       } : {}),
       ...(step.role ? { role: step.role } : {}),
+      ...(step.role === "ride" || step.modifiers?.driveThrough ? {driveThrough:true} : {}),
       ...(step.modifiers?.docksideStage ? {
         dockside: {
           stage: step.modifiers.docksideStage,
@@ -246,10 +315,63 @@ function passengerCanContinue(run, step, player, carStillUsable) {
   return false;
 }
 
-export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort, stepTravis, stepDepotCab, stepDockside } = {}) {
+// Vehicle stop and handoff are authoritative; player stays in the same
+// stopped vehicle within the actual dashed parking rectangle throughout.
+export function curbsideParkingBox(anchor) {
+  const box = anchor?.parkingBox;
+  if (!box) return null;
+  const x = box.x ?? anchor.x, z = box.z ?? anchor.z;
+  if (![x,z,box.width,box.length,box.heading].every(Number.isFinite) || box.width <= 0 || box.length <= 0) return null;
+  return {x,z,width:box.width,length:box.length,heading:box.heading};
+}
+export function missionCurbsideLocked(player) {
+  const run = player?.missions?.runner?.run;
+  const state = run?.curbside;
+  return !!(!player?.interior && !player?.pendingRespawn && run?.status === "active" &&
+    state?.stepIndex === run.stepIndex && ["walking","transferring"].includes(state.phase) &&
+    player.mode === PLAYER_MODE.IN_VEHICLE && player.vehicleId != null && player.vehicleId === state.vehicleId);
+}
+
+function curbsideProgress(run, step, player, anchor, dt, allowed) {
+  const box = curbsideParkingBox(anchor);
+  const prior = run.curbside?.stepIndex === run.stepIndex ? run.curbside : null;
+  const reset = () => {
+    if (prior) delete run.curbside;
+    return {ready:false,changed:!!prior && prior.phase !== "waiting"};
+  };
+  if (!allowed || !box || player.pendingRespawn || player.storyFreeze || !matchesObjectiveMode(step,player) ||
+      player.vehicleId == null || !Number.isFinite(player.speed) || Math.abs(player.speed) > .7) return reset();
+  const dx=player.x-box.x,dz=player.z-box.z,c=Math.cos(box.heading),s=Math.sin(box.heading);
+  if (![dx,dz].every(Number.isFinite) || Math.abs(c*dx-s*dz)>box.width/2 || Math.abs(s*dx+c*dz)>box.length/2) return reset();
+  if (prior && prior.vehicleId !== player.vehicleId) return reset();
+  const state = prior ?? (run.curbside={stepIndex:run.stepIndex,vehicleId:player.vehicleId,phase:"waiting",phaseStartedAt:0,durationMs:350,elapsedMs:0});
+  state.elapsedMs += Math.max(0,dt)*1000;
+  if (state.elapsedMs < state.durationMs) return {ready:false,changed:false};
+  if (state.phase === "waiting") {
+    const from=anchor.handoffFrom ?? anchor.door ?? anchor.passengerCurb;
+    const meters=Number.isFinite(from?.x)&&Number.isFinite(from?.z)?Math.hypot(from.x-player.x,from.z-player.z):3.8;
+    Object.assign(state,{phase:"walking",phaseStartedAt:Date.now(),durationMs:Math.min(5000,Math.max(1700,meters/2*1000)),elapsedMs:0});
+    return {ready:false,changed:true};
+  }
+  if (state.phase === "walking") {
+    Object.assign(state,{phase:"transferring",phaseStartedAt:Date.now(),durationMs:700,elapsedMs:0});
+    return {ready:false,changed:true};
+  }
+  return {ready:true,changed:false};
+}
+
+export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, stepEscort, restoreEscort, stepTravis, stepDepotCab, stepDockside, interactionRequest } = {}) {
   const run = runner.run;
   if (run?.status !== "active") return false;
   const step = effectiveStep(run);
+  if (!step) return false;
+  const anchor = runner.anchors[step.anchor];
+  // Outdoor driving and dedicated scene adapters retain their original
+  // pause while inside. Active indoor actions can tick in the matching
+  // visit, but street or another pocket's position cannot complete them.
+  if (player.interior && (!["interaction","choice"].includes(step.type) ||
+      !anchor?.venue || player.interior.doorId !== anchor.venue.doorId ||
+      player.interior.type !== anchor.venue.type)) return false;
   const limit = step.modifiers?.timeLimitSec;
   const previousSecond = limit === undefined ? null : Math.ceil(limit - run.elapsed);
   const mods = step.modifiers ?? {};
@@ -289,12 +411,16 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
     return failRun(run, "caught");
   }
   if (run.pursuit?.restore) {
+    if (player.interior) return false;
     if (stars() < run.pursuit.minimum) raiseWanted?.(player, run.pursuit.minimum);
     if (stars() < run.pursuit.minimum) return false;
     run.pursuit.captures = captures();
     run.pursuit.restore = false;
   }
   if (mods.startWantedStars && run.pursuit?.startedAt !== run.stepIndex) {
+    // A route chosen in an office starts its pursuit once back outdoors.
+    // Never permit entry to the buyer to bypass an unstarted pursuit.
+    if (player.interior) return false;
     if (stars() < mods.startWantedStars) raiseWanted?.(player, mods.startWantedStars);
     if (stars() < mods.startWantedStars) return false;
     run.pursuit = { startedAt: run.stepIndex, minimum: mods.startWantedStars, captures: captures(), escaped: false };
@@ -323,8 +449,15 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
   const repaired = mods.repairedEscortCar ? restoreEscort?.(player, run) : null;
   if (mods.repairedEscortCar && run.escort?.repaired && !repaired) return failRun(run, "escort_lost");
   const rightEscort = !mods.repairedEscortCar || (repaired && repaired.netId === player.vehicleId);
-  if ((!needsDepotCab || depot?.driving) && rideOK && rightEscort && escort?.arrived
-      && (!mods.requireWantedClear || stars() === 0) && objectives[step.type](step, target, player)) {
+  const allowed = (!needsDepotCab || depot?.driving) && rideOK && rightEscort && escort?.arrived &&
+    (!mods.requireWantedClear || stars() === 0);
+  const curbside = mods.curbsideHandoff ? curbsideProgress(run, step, player, target, dt,
+    allowed && (!carStillUsable || carStillUsable(player.vehicleId))) : null;
+  const satisfied = curbside ? curbside.ready : step.type === "interaction"
+    ? interactionRequest?.missionId === run.mission.id && interactionRequest.stepId === step.id &&
+       missionActionInRange(step, target, player, interactionRequest.visitId)
+    : objectives[step.type](step, target, player);
+  if (allowed && satisfied) {
     const debt = run.mission.reward.debtCash;
     if (debt && run.stepIndex === run.mission.steps.length - 1) {
       const gross = run.mission.reward.cash + (run.rewardBonus ?? 0);
@@ -333,12 +466,14 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
       run.settlementShortfall = shortfall;
       if (shortfall) return changed;
     }
-    if (step.role === "pickup" && run.mission.steps[run.stepIndex + 1]?.role === "ride") {
+    if (step.role === "pickup" && (run.mission.steps[run.stepIndex + 1]?.role === "ride" ||
+        (!needsDepotCab && run.mission.steps[run.stepIndex + 1]?.role === "dropoff"))) {
       if (player.vehicleId == null || !player.vehicleModel || !player.vehiclePaint) return false;
       run.ride = { vehicleId: player.vehicleId, modelId: player.vehicleModel, paint: player.vehiclePaint, rebind: false };
     } else if (step.role === "dropoff") run.ride = null;
+    delete run.curbside;
     nextStep(run, step);
     return true;
   }
-  return Boolean(depot?.changed) || justLate || (!run.late && limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed));
+  return Boolean(curbside?.changed) || Boolean(depot?.changed) || justLate || (!run.late && limit !== undefined && previousSecond !== Math.ceil(limit - run.elapsed));
 }

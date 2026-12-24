@@ -16,6 +16,7 @@ import { getRoadLayout, roadFurnitureColliders } from "../../shared/road-furnitu
 import { MissionNav } from "../../game3d/mission-nav.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
+import { interiorRoom } from "../../shared/interiors.js";
 
 const MARTA = "martas_check_in";
 const OFFER = missionOfferId(materializeWorkshop(catalogSeed).find(({ id }) => id === MARTA));
@@ -402,6 +403,39 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
       const action = (verb, missionId, options = {}) => send(socket, { type: C2S.MISSION_ACTION, action: verb, missionId, ...options });
       const next = (name, match, ms) => receive(socket, (p) => p.type === S2C.MISSION_STATE && match(p), name, ms);
       const paidKeys = [];
+      // Real private-room entry/exit and explicit protocol actions. Moving
+      // the test fixture to the target is not a substitute for walking QA;
+      // reachability and actual movement are covered by separate tests.
+      const exitVenue = async () => {
+        if (!player.interior) return;
+        const { visitId, type } = player.interior;
+        Object.assign(player.interior.position, interiorRoom(type).exit, {elevY:0});
+        const exited = receive(socket, p=>p.type===S2C.INTERIOR_STATE&&!p.inside,"exit mission venue");
+        send(socket,{type:C2S.INTERIOR_EXIT,visitId}); await exited;
+      };
+      const approachAction = async (objective, card) => {
+        if (player.vehicleId) {
+          const exited=receive(socket,p=>p.type===S2C.SNAPSHOT&&!p.self.vehicleId,card.id+" exit to interact");
+          send(socket,{type:C2S.VEHICLE_EXIT}); await exited;
+        }
+        const venue=objective.venue;
+        if(player.interior?.doorId!==venue?.doorId || !venue) await exitVenue();
+        if(!venue) {
+          Object.assign(player,{x:objective.x,z:objective.z});
+          return {};
+        }
+        if(!player.interior){
+          const door=server.room.doorsById.get(venue.doorId);
+          expect(door?.type).toBe(venue.type);
+          Object.assign(player,{x:door.x,z:door.z,elevY:door.elevY??0});
+          const entered=receive(socket,p=>p.type===S2C.INTERIOR_STATE&&p.inside&&p.doorId===door.doorId,"enter "+venue.type);
+          send(socket,{type:C2S.INTERIOR_ENTER,doorId:door.doorId});
+          await entered;
+        }
+        expect(player.interior.type).toBe(venue.type);
+        Object.assign(player.interior.position,{x:venue.x,z:venue.z,elevY:venue.elevY??0});
+        return {visitId:player.interior.visitId};
+      };
       // The normal room loads real ambient parking, unlike the Workshop.
       const nav = new MissionNav();
       nav.setMap(server.room.map, getRoadLayout(server.room.map).sampledRoads, server.room.colliders);
@@ -420,6 +454,7 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
 
       for (const [i, card] of cards.entries()) {
         if (i > 0) {
+          await exitVenue();
           expect(server.room.missions.offerFor(player)).toMatchObject({ id: missionOfferId(card), missionId: card.id });
           if (player.vehicleId) {
             const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, "leave car");
@@ -440,7 +475,7 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
           const last = index === card.steps.length - 1;
           const advanced = next(card.id + "/" + step.id, (state) => state.run?.missionId === card.id &&
             (last ? state.run.status === "succeeded" && state.offer?.missionId === cards[i + 1]?.id : state.run.stepIndex === index + 1),
-          i === 0 ? 18000 : 4500);
+          i === 0 ? 18000 : step.modifiers?.curbsideHandoff ? 9500 : 6500);
           if (i === 0 && step.id === "handoff") {
             // The server owns the player dismount, Travis's driveoff and
             // delayed Redban offer. No player action may skip these stages.
@@ -486,18 +521,23 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
             ({ run } = await advanced);
             continue;
           }
-          if (step.type === "choice") {
-            if (player.vehicleId) {
-              const exited = receive(socket, (p) => p.type === S2C.SNAPSHOT && !p.self.vehicleId, card.id + " exit to choose");
-              send(socket, { type: C2S.VEHICLE_EXIT });
-              await exited;
+          if (step.type === "choice" || step.type === "interaction") {
+            const heat = step.modifiers?.startWantedStars ?? (card.id==="pay_redban" && step.id==="delivery" && deliveryOption==="skim" ? 2 : 0);
+            if(heat){
+              await exitVenue();
+              await waitUntil(()=>player.law.stars>=heat,card.id+" scripted pursuit");
+              expect(player.missions.runner.run.stepIndex).toBe(index);
+              server.room.police.clear(player,"ESCAPED");
             }
-            Object.assign(player, { x, z });
-            const optionId = step.id === "delivery_choice" ? deliveryOption : step.options[0].id;
-            action("choose", card.id, { stepId: step.id, optionId });
-            ({ run } = await advanced);
+            const visit = await approachAction(run.objective,card);
+            if(step.type==="choice"){
+              const optionId=step.id==="delivery_choice"?deliveryOption:step.options[0].id;
+              action("choose",card.id,{stepId:step.id,optionId,...visit});
+            } else action("interact",card.id,{stepId:step.id,...visit});
+            ({ run }=await advanced);
             continue;
           }
+          await exitVenue();
           const repairedCar = step.modifiers?.repairedEscortCar && server.room.vehicles.get(player.missions.runner.run.escort?.netId);
           const depotCab = () => [...server.room.vehicles.vehicles.values()].find(v => v.depotCabOwner === player.id);
           if (card.steps[0].modifiers?.depotCab) await waitUntil(depotCab, "chapter tour taxi");
@@ -591,6 +631,6 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
   });
 }
 
-test("Vice Key chapter unlocks every authored mission in order and settles each exactly once", () => sweepChapter(), 40000);
+test("Vice Key chapter unlocks every authored mission in order and settles each exactly once", () => sweepChapter(), 90000);
 test("a fresh normal account completes Vice Key with ambient parking and crosses to Mangrove Bay",
-  () => sweepChapter({ live: true, deliveryOption: "clean" }), 45000);
+  () => sweepChapter({ live: true, deliveryOption: "clean" }), 90000);

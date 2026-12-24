@@ -66,6 +66,8 @@ import { mountResprayStage } from "./respray-stage.js";
 import { hdCarsEnabled, setHdCarsEnabled } from "./car-detail-setting.js";
 import { isEditingMenuField, isPlainGameKey, routeMenuKey } from "./menu-keys.js";
 import { createMissionChoiceUI } from "./mission-choice-ui.js";
+import { missionInteractionLabel, visibleMissionInteraction, missionHandoffPhase } from "./mission-interaction.js";
+import { MissionInteractionVisual, CurbsideMissionVisual } from "./mission-interaction-visual.js";
 import {
   DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
 } from "../shared/dockside-playtest.js";
@@ -896,6 +898,8 @@ const resolveObjectiveParkingBox = (objective) => resolveDestinationParkingSpot(
 const missionMarker = new MissionMarker(renderer.scene,
   (x, z) => surfaceHeight(x, z, regionMap),
   { resolveParkingBox: resolveObjectiveParkingBox });
+const missionInteractionVisual = new MissionInteractionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
+const curbsideMissionVisual = new CurbsideMissionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
 const waypointMarker = new MissionMarker(renderer.scene,
   (x, z) => surfaceHeight(x, z, regionMap),
   { showChevron: false });
@@ -1124,7 +1128,9 @@ function setOutdoorVisible(visible) {
   doorMarkers.setVisible(visible);
   pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
-    && !["talk", "take_car"].includes(missionState.run.objective.kind);
+    && !["intro", "talk", "take_car"].includes(missionState.run.objective.kind);
+  missionInteractionVisual.group.visible = false;
+  curbsideMissionVisual.group.visible = false;
   waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
   ownedBayMarkers?.setVisible(visible);
   if (nightLights?.group) nightLights.group.visible = visible;
@@ -1237,9 +1243,11 @@ function nearestDoor() {
   if (player.isInVehicle || player.isSwimming || interiorState) return null;
   let best = null;
   let bestDist = INTERIOR_ENTER_RADIUS;
+  const desiredDoor = missionState?.run?.objective?.venue?.doorId;
   for (const door of interiorDoors) {
     const d = Math.hypot(player.x - door.x, player.z - door.z);
-    if (d < bestDist && d < (door.enterRadius ?? INTERIOR_ENTER_RADIUS) && matchesInteriorDoorHeight(door,player.elevY)) {
+    if ((d < bestDist || (door.doorId===desiredDoor && d<INTERIOR_ENTER_RADIUS)) && d < (door.enterRadius ?? INTERIOR_ENTER_RADIUS) && matchesInteriorDoorHeight(door,player.elevY)) {
+      if (door.doorId === desiredDoor) return {door,dist:d};
       best = door;
       bestDist = d;
     }
@@ -1357,8 +1365,61 @@ const missionHud = new MissionHUD({
 });
 
 const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiveViceKeyStory) ? createMissionChoiceUI({
-  send: ({ missionId, stepId, optionId }) => net.sendMissionAction("choose", missionId, { stepId, optionId }),
+  send: ({ missionId, stepId, optionId, visitId }) => net.sendMissionAction("choose", missionId, { stepId, optionId, visitId }),
 }) : null;
+
+let pendingMissionAction = null;
+let handoffPhaseKey = null, handoffPhaseAt = 0, handoffInitialMs = 0, handoffLocked = false;
+let handoffFocusBlend = 0, handoffFocusActive = false, handoffShotAzimuth = 0;
+let handoffOriginalAzimuth = 0,handoffOriginalElevation = 0;
+const handoffFocus = new THREE.Vector3();
+function updateHandoffLock(run, now) {
+  const phase = net.isOnline && !interiorState && player.isInVehicle && missionHandoffPhase(run);
+  if (!phase) {
+    handoffPhaseKey = null;
+    handoffLocked = false;
+    return false;
+  }
+  if (phase.key !== handoffPhaseKey) {
+    handoffPhaseKey = phase.key;
+    handoffPhaseAt = now;
+    handoffInitialMs = Math.max(0,Math.min(phase.durationMs,Date.now()-phase.startedAt));
+  }
+  // A lost state transition or wrong clock cannot strand the controls.
+  const elapsed = now-handoffPhaseAt+handoffInitialMs;
+  handoffLocked = elapsed <= phase.durationMs + 1250;
+  return handoffLocked;
+}
+
+function missionReactionOpen() {
+  return missionState?.storyReaction?.id?.startsWith("venue:") && npcUi.dialogueOpen
+    && !npcUi.storyOpen && !npcUi.conversation;
+}
+function currentMissionInteraction() {
+  if (isCrossingDoor() || (interiorState && !interiorState.cast) || missionReactionOpen()
+      || shopMenu.open || wardrobeMenu?.open || npcUi.dialogueOpen || worldSpeech.talking
+      || !settingsOverlay.hidden || islandMap.open || docksidePhone.isOpen) return null;
+  return visibleMissionInteraction(missionState?.run, player, interiorState);
+}
+function tryMissionInteraction() {
+  if (handoffLocked) return true;
+  if (missionReactionOpen()) {
+    npcUi.hideDialogue();
+    return true;
+  }
+  if (missionChoiceUI?.isOpen) return true;
+  const objective = currentMissionInteraction();
+  if (!objective) return false;
+  const run = missionState.run, visitId = interiorState?.visitId;
+  const key = [run.missionId,run.stepIndex,objective.stepId,visitId].join("/");
+  const now = performance.now();
+  if (pendingMissionAction?.key === key && now < pendingMissionAction.until) return true;
+  if (net.sendMissionAction("interact",run.missionId,{stepId:objective.stepId,visitId})) {
+    pendingMissionAction = { key, until: now + 950 };
+  }
+  return true;
+}
+
 
 let playerCompanionEmote=null,pairedCompanionEmote=null;
 function tickPairedCompanion(now) {
@@ -1613,7 +1674,18 @@ const docksidePhone = createDocksidePhone({
     missionMessageSound.play().catch(() => {});
   },
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
-  missionAction: (action, missionId) => net.sendMissionAction(action, missionId),
+  missionAction: (action, missionId, options) => net.sendMissionAction(action, missionId, options),
+  onMissionNavigate: state => {
+    // A selected mission takes priority over a stale manually chosen map pin.
+    setMapWaypoint(null);
+    missionNav.cached=null;
+    pendingMissionAction=null;
+    missionChoiceUI?.update(null,player);
+    clearTimeout(missionHud.receiptTimer);
+    missionHud.receipt.hidden=true;
+    missionHud.updateNotice(null);
+    missionHud.update(state);
+  },
   canUse: () => settingsOverlay.hidden && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
   canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,
@@ -1659,8 +1731,12 @@ function syncNamedNpcs(now, dt = 0) {
   // Hide a named body while that NPC is the active mission passenger, so
   // Marta never stands at her trailer and rides in your cab at once.
   const passengerId = missionState?.run?.objective?.passenger?.npcId;
+  const objective = missionState?.run?.objective;
+  const missionActorId = !interiorState && !objective?.venue && (["interaction","choice"].includes(objective?.kind) || objective?.curbside)
+    ? (objective.interaction?.speaker?.npcId ?? objective.interaction?.npcId
+      ?? missionState?.catalog?.find(m=>m.id===missionState?.run?.missionId)?.giver?.npcId) : null;
   const hidesTravis = travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
-  const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId && (!hidesTravis || b.npcId !== "travis-philips") &&
+  const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId && b.npcId !== missionActorId && (!hidesTravis || b.npcId !== "travis-philips") &&
     (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
   updateNamedNpcRoutines(bodies, dt, {
     regionMap,
@@ -1681,8 +1757,12 @@ function nearestNamedNpc(maxDist = 4) {
   if (player.isInVehicle) return null;
   let best = null;
   const targetId = inWakeUpBroke ? missionState?.run?.objective?.npcId : null;
+  const objective = missionState?.run?.objective;
+  const missionActorId = !objective?.venue && (["interaction","choice"].includes(objective?.kind) || objective?.curbside)
+    ? (objective.interaction?.speaker?.npcId ?? objective.interaction?.npcId
+      ?? missionState?.catalog?.find(m=>m.id===missionState?.run?.missionId)?.giver?.npcId) : null;
   for (const body of namedNpcBodies) {
-    if (targetId && body.npcId !== targetId) continue;
+    if (body.npcId===missionActorId || (targetId && body.npcId !== targetId)) continue;
     const dist = Math.hypot(player.x - body.x, player.z - body.z);
     if (dist <= maxDist && (!best || dist < best.dist)) best = { ...body, dist };
   }
@@ -1990,14 +2070,27 @@ function applyMissionState(state, notify = false) {
   const paid = notify && currentId && state.run.status === "succeeded"
     && missionState?.run?.status === "reward_pending";
   const rideLine = state?.storyReaction;
-  if (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:")) &&
-      rideLine.id !== missionState?.storyReaction?.id) {
-    npcUi.showRideLine(rideLine, () => getMeshPortrait(
-      namedNpcBodies.find(body => body.npcId === rideLine.speaker?.npcId)?.id ?? rideLine.speaker?.npcId));
+  const venueReaction = rideLine?.id?.startsWith("venue:");
+  if ((venueReaction || (!travisCinematics && (rideLine?.id?.startsWith("marta:") || rideLine?.id?.startsWith("dockside:"))))
+      && rideLine.id !== missionState?.storyReaction?.id) {
+    if (venueReaction) {
+      missionChoiceUI?.close();
+      worldSpeech.clearNpc();
+      if (npcUi.dialogueOpen) npcUi.hideDialogue();
+    }
+    npcUi.showRideLine(rideLine, () => {
+      if (venueReaction && (missionInteractionVisual.actor || curbsideMissionVisual.actor))
+        return renderNpcPortrait(missionInteractionVisual.actor ?? curbsideMissionVisual.actor);
+      return getMeshPortrait(namedNpcBodies.find(body => body.npcId === rideLine.speaker?.npcId)?.id ?? rideLine.speaker?.npcId);
+    });
   }
   if (notify && state?.chapter?.trailer?.id && state.chapter.trailer.id !== missionState?.chapter?.trailer?.id)
     void refreshHomeGarageAccess();
   const enteringMission = missionBlocksSocialMessages(state) && !missionBlocksSocialMessages();
+  if (state?.run?.missionId !== missionState?.run?.missionId ||
+      state?.run?.stepIndex !== missionState?.run?.stepIndex || state?.run?.status !== missionState?.run?.status) {
+    pendingMissionAction = null;
+  }
   missionState = state;
   if (enteringMission) {
     worldSpeech.clearNpc();
@@ -2012,6 +2105,7 @@ function applyMissionState(state, notify = false) {
   if (state?.taxiSms) docksidePhone?.receiveText(state.taxiSms);
   if (inWakeUpBroke) setWakeContacts(wakeContacts);
   missionMarker.update(state?.run);
+  if (interiorState || isCrossingDoor() || islandMap.open) missionMarker.group.visible = false;
   docksideLoader?.update(state?.run);
   if (Number.isFinite(state?.money) && state.money !== profileMoney) {
     profileMoney = state.money;
@@ -2600,6 +2694,7 @@ function clearGameplayInput() {
 }
 
 function getServiceVehicle() {
+  if (handoffLocked) return null;
   const car = player.isInVehicle ? player.vehicle : null;
   if (!car || !car.netId || !net.isOnline || interiorState || !settingsOverlay.hidden ||
       wakeIntro?.playing || missionState?.travisScene || car.engineLocked || car.damage?.exploded ||
@@ -2952,6 +3047,7 @@ function updateDistrictHud(x, z, now) {
 }
 
 function toggleVehicleInteraction() {
+  if (handoffLocked) return;
   if (player.isInVehicle && player.vehicle?.washLeft) return;
   if (captureUntil) return;
   if (player.isInVehicle) {
@@ -4494,7 +4590,7 @@ function fireTankCannon() {
 }
 
 function attemptFire() {
-  if (isCrossingDoor()) return false;
+  if (isCrossingDoor() || handoffLocked) return false;
   if (captureUntil) return;
   if (characterMenu.open || characterMenu.waitingForTap) return false;
   if (interiorState) return false; // holstered indoors
@@ -4674,7 +4770,7 @@ window.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerdown", (e) => {
   if (captureCharacterTap(e)) return;
-  if (interiorState || isCrossingDoor() || isTouchDevice || e.pointerType === "touch" || e.button !== 0) return;
+  if (interiorState || isCrossingDoor() || handoffLocked || isTouchDevice || e.pointerType === "touch" || e.button !== 0) return;
   pointerAim.clientX = e.clientX;
   pointerAim.clientY = e.clientY;
   pointerAim.hasPointer = true;
@@ -4741,7 +4837,7 @@ if (isTouchDevice) {
     renderer.isOrbiting = gyroEnabled;
   });
   mobileStick.addEventListener("pointerdown", (event) => {
-    if (!settingsOverlay.hidden || activeStickPointer !== null) return;
+    if (handoffLocked || !settingsOverlay.hidden || activeStickPointer !== null) return;
     event.preventDefault();
     activeStickPointer = event.pointerId;
     mobileStick.setPointerCapture(event.pointerId);
@@ -4769,7 +4865,7 @@ if (isTouchDevice) {
     };
     mobileReleaseHandlers.add(release);
     button.addEventListener("pointerdown", (event) => {
-      if (!settingsOverlay.hidden || pointerId !== null) return;
+      if (handoffLocked || !settingsOverlay.hidden || pointerId !== null) return;
       event.preventDefault();
       pointerId = event.pointerId;
       button.setPointerCapture(event.pointerId);
@@ -4804,7 +4900,7 @@ if (isTouchDevice) {
   }, () => { input.horn = false; sfxHornStop(); });
 
   mobileAimZone.addEventListener("pointerdown", (event) => {
-    if (!settingsOverlay.hidden || activeAimPointer !== null) return;
+    if (handoffLocked || !settingsOverlay.hidden || activeAimPointer !== null) return;
     if (captureCharacterTap(event)) return;
     event.preventDefault();
     activeAimPointer = event.pointerId;
@@ -4836,10 +4932,11 @@ if (isTouchDevice) {
   mobileAimZone.addEventListener("lostpointercapture", endAim);
 
   mobileActionButton.addEventListener("click", () => {
-    if (isCrossingDoor()) return;
+    if (isCrossingDoor() || handoffLocked) return;
     if (characterMenu.open) {characterMenu.confirm();return;}
     if (companionUi.partyMenuOpen) {companionUi.confirmPartyMenu();return;}
     if (paintGarage?.active) return;
+    if (tryMissionInteraction()) return;
     if (!npcUi.dialogueOpen && worldSpeech.companionTalking && atInteriorExit() && toggleInteriorInteraction(true))return;
     if (interiorState && !interiorPrompt() && tryEnterInteriorVehicle()) return;
     if (worldSpeech.advance() || isStreetTalkPending() || (!atInteriorExit() && companionUi.contextual()) ||
@@ -4856,7 +4953,7 @@ if (isTouchDevice) {
   // Orientation events are ignored while the menu is open. Rebase on the
   // first event after it closes so moving the phone in menus can't jump the camera.
   function handleGyroOrientation(event) {
-    if (!Number.isFinite(event.alpha) || !Number.isFinite(event.beta) || !gyroEnabled) return;
+    if (handoffLocked || !Number.isFinite(event.alpha) || !Number.isFinite(event.beta) || !gyroEnabled) return;
     if (!settingsOverlay.hidden) {
       lastGyroOrientation = null;
       if (gyroAvailabilityTimer !== null) {
@@ -5039,6 +5136,7 @@ window.addEventListener("keydown", (e) => {
   if (!isPlainGameKey(e) || wardrobeMenu?.open || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
 
   const k = e.key.toLowerCase();
+  if (handoffLocked && ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift","f","e","r","q","h"].includes(k)) {e.preventDefault();return;}
   if (islandMap.open && k !== "m") return;
   if (k === "c" && !e.repeat) {
     sfxUiClick(chat.isVisible ? "menuClose" : "menuOpen");
@@ -5075,6 +5173,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (k === "e" && !e.repeat) {
+    if (tryMissionInteraction()) return;
     const foamCar = getFoamVehicle();
     if (foamCar) return requestFoamRepair(foamCar);
     if (getGarageVehicle()) {
@@ -5249,6 +5348,8 @@ const islandMap = new IslandMap({
       doorMarkers.setVisible(false);
       pickupWorld.setVisible(false);
       missionMarker.group.visible = false;
+      missionInteractionVisual.group.visible = false;
+      curbsideMissionVisual.group.visible = false;
       waypointMarker.group.visible = false;
       ownedBayMarkers?.setVisible(false);
       player.group.visible = false;
@@ -5262,7 +5363,8 @@ const islandMap = new IslandMap({
       remotePlayers.group.visible = !interiorState;
       doorMarkers.setVisible(!interiorState);
       pickupWorld.setVisible(!interiorState);
-      missionMarker.group.visible = !interiorState && Boolean(missionState?.run?.objective);
+      missionMarker.group.visible = !interiorState && Boolean(missionState?.run?.objective) &&
+        !["intro", "take_car"].includes(missionState.run.objective.kind);
       waypointMarker.group.visible = !interiorState && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
       ownedBayMarkers?.setVisible(!interiorState);
       player.group.visible = true;
@@ -5438,6 +5540,20 @@ function tick(now) {
   const crossingDoor = isCrossingDoor();
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const run = missionState?.run;
+  const wasHandoffScene=handoffLocked;
+  const handoffScene = updateHandoffLock(run,now);
+  if (handoffScene) {
+    doorMarkers.setVisible(false);
+    pickupWorld.setVisible(false);
+    waypointMarker.group.visible=false;
+    clearGameplayInput();
+    pointerAim.fireHeld=false;
+    sfxHornStop();
+  } else if (wasHandoffScene && !interiorState && !crossingDoor && !islandMap.open) {
+    doorMarkers.setVisible(true);
+    pickupWorld.setVisible(true);
+    waypointMarker.group.visible=Boolean(mapWaypoint?.parkingBox)&&!ownedPropertyIds.has(mapWaypoint?.propertyId);
+  }
   paintGarage?.update({
     storyPhase: missionState?.travisScene?.phase,
     storyEligible: inWakeUpBroke && run?.missionId === TRAVIS_CAR_MISSION &&
@@ -5453,7 +5569,8 @@ function tick(now) {
       ? (aimAssist.steering ?? activeVehicle.heading)
       : (pointerAim.hasPointer ? getPointerAimHeading() : activeVehicle.targetTurretHeading);
   }
-  const baseInput = (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
+  const baseInput = handoffScene ? {brake:true}
+    : (wakeIntro?.playing || missionState?.travisScene || player.isEnteringVehicle)
     ? {}
     : activeVehicle
       ? (paintGarage?.active || activeVehicle.washLeft ? { brake: true } : vehicleControls)
@@ -5580,7 +5697,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const footInput = (wakeIntro?.playing || missionState?.travisScene || shopMenu.open || wardrobeMenu?.open) ? {} : footControls;
+  const footInput = (handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || wardrobeMenu?.open) ? {} : footControls;
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
@@ -5636,8 +5753,16 @@ function tick(now) {
   companionUi.update();
   saleSignWorld?.update(player,!interiorState && !islandMap.open && renderer.mode!=="overview");
   if (interactPrompt) {
+    const missionAction = handoffScene ? null : currentMissionInteraction();
     const prompt = interiorPrompt();
     const near = prompt ? null : nearestDoor();
+    const venueDoor = missionState?.run?.objective?.venue?.doorId;
+    const missionControl = Boolean(missionAction || (near && venueDoor===near.door.doorId) ||
+      missionReactionOpen() || missionChoiceUI?.isOpen || handoffScene);
+    // The collecting-bag icon shares the outside touch Action hit area on
+    // short landscape screens. Essential mission input takes priority only
+    // while approaching or performing the active mission action.
+    collectingBag.setButtonVisible(!isTouchDevice || !missionControl);
     const nearby = playerState?.nearbyVehicle;
     const vehicleDist = nearby ? Math.hypot(player.x - nearby.x, player.z - nearby.z) : Infinity;
     const npc = !interiorState && !player.isInVehicle && (!isTouchDevice || !nearby) ? nearestNamedNpc() : null;
@@ -5651,8 +5776,16 @@ function tick(now) {
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
     let sideNpcId = null;
-    if (crossingDoor) {
+    if (crossingDoor || handoffScene) {
       // Do not display a prompt from one scene over the other scene's fade.
+    } else if (missionReactionOpen()) {
+      mobileLabel = "CLOSE";
+    } else if (missionChoiceUI?.isOpen) {
+      // The choice already owns its single dialogue/prompt; do not show an unrelated shop action.
+    } else if (missionAction) {
+      const action = t(missionInteractionLabel(missionAction));
+      text = isTouchDevice ? action : "E · " + action;
+      mobileLabel = action;
     } else if (worldSpeech.talking && !(worldSpeech.companionTalking && prompt?.kind === "exit")) {
       mobileLabel = worldSpeech.hasNext ? "NEXT" : "CLOSE";
     } else if (player.isInVehicle && player.vehicle?.engineLocked) {
@@ -5725,10 +5858,10 @@ function tick(now) {
       sideNpcId = null;
     }
     let activeSideNpcTagId = null;
-    if (prompt?.kind !== "wardrobe") interactPrompt.classList.remove("interact-prompt--wardrobe");
-    if (text && !(isTouchDevice && vehicleEnterPrompt)) {
+    if (prompt?.kind !== "wardrobe" || missionAction) interactPrompt.classList.remove("interact-prompt--wardrobe");
+    if (text && !(isTouchDevice && (vehicleEnterPrompt || missionAction))) {
       renderInteractPrompt(interactPrompt, text);
-      if (prompt?.kind === "wardrobe") {
+      if (prompt?.kind === "wardrobe" && !missionAction) {
         const positioned=positionInteractPromptAboveWardrobe(prompt.wardrobe);
         interactPrompt.classList.toggle("hidden",!positioned);
       } else if (sideNpcPos && positionInteractPromptBesideNpc(sideNpcPos)) {
@@ -5737,7 +5870,7 @@ function tick(now) {
         interactPrompt.classList.remove("interact-prompt--floating");
         interactPrompt.style.transform = "";
       }
-      if (prompt?.kind !== "wardrobe") interactPrompt.classList.remove("hidden");
+      if (prompt?.kind !== "wardrobe" || missionAction) interactPrompt.classList.remove("hidden");
     } else {
       interactPrompt.classList.add("hidden");
     }
@@ -5766,16 +5899,36 @@ function tick(now) {
   policeView.update(dt, now, renderer.camera, nightLights.lampFactor);
   syncNamedNpcs(now, dt);
   tickPairedCompanion(now);
+  const worldObjective = missionState?.run?.objective;
+  if (worldObjective && missionMarker.parkGroup.visible) {
+    missionMarker.group.visible = !interiorState && !crossingDoor && !islandMap.open &&
+      !handoffScene;
+  }
   missionMarker.tick(dt, player);
+  const actionRun = missionState?.run;
+  const actionGiver = actionRun?.objective?.interaction?.speaker
+    ?? missionState?.catalog?.find(m=>m.id===actionRun?.missionId)?.giver;
+  missionInteractionVisual.tick(dt);
+  missionInteractionVisual.update(actionRun,player,interiorState,{
+    enabled: !crossingDoor && !islandMap.open && settingsOverlay.hidden && !wakeIntro?.playing
+      && !travisCinematics?.playing && (!interiorState || Boolean(interiorState.cast)),
+    giver:actionGiver,interiorActors:interiorWorld.people?.actors,
+  });
+  curbsideMissionVisual.update(actionRun,player,{
+    enabled: !interiorState && !crossingDoor && !islandMap.open && settingsOverlay.hidden &&
+      !wakeIntro?.playing && !travisCinematics?.playing,giver:actionGiver,dt,
+  });
+  missionHud.setVehicleRequirement(actionRun,player);
   if (docksideLoader) {
     const van = player.isInVehicle ? player.vehicle
       : worldVehicles.list.find((v) => v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR);
     docksideLoader.tick(dt, van ? { x: van.x, z: van.z, heading: van.heading } : null);
   }
   if (missionChoiceUI) {
-    const run = settingsOverlay.hidden && !wakeIntro?.playing && !interiorState ? missionState?.run : null;
-    missionChoiceUI.update(run, player, run?.objective?.kind === "choice"
-      ? missionState?.catalog?.find(({ id }) => id === run.missionId)?.giver : null);
+    const run = settingsOverlay.hidden && !wakeIntro?.playing && !crossingDoor && !islandMap.open &&
+      !missionReactionOpen() && !npcUi.dialogueOpen && !shopMenu.open && !wardrobeMenu?.open &&
+      (!interiorState || Boolean(interiorState.cast)) ? missionState?.run : null;
+    missionChoiceUI.update(run, player, run?.objective?.kind === "choice" ? actionGiver : null, interiorState);
   }
   docksidePhone?.refreshAvailability();
   if (docksideCarMarker) {
@@ -5811,7 +5964,7 @@ function tick(now) {
     else if (aimAssist.lastTurn !== player.heading || player.isInVehicle) aimAssist.steering = player.heading;
   }
   const equipped = WEAPONS_BY_ID[loadout.selected];
-  const canFireNow =
+  const canFireNow = !handoffScene &&
     !captureUntil && !interiorState && !weaponWheel.isOpen && settingsOverlay.hidden &&
     !characterMenu.open && !characterMenu.waitingForTap &&
     !paintGarage?.active && renderer.mode !== "overview" && !player.isSwimming &&
@@ -5912,12 +6065,35 @@ function tick(now) {
   const targetY = interiorState ? player.y : hasTerrainGrade(regionMap)
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
-  const cinematic = wakeIntro?.playing || travisCinematics?.playing;
-  renderer.updateCamera(player.x, player.z, dt, player.heading, !player.isInVehicle, vehicleSpeed, targetY, cinematic, {
-    autoFollowWalk: isTouchDevice,
-    isAiming: Boolean(pointerAim.fireHeld),
-    moveSpeed: player.speed || 0,
-  });
+  const storyCinematic = wakeIntro?.playing || travisCinematics?.playing;
+  const worker = handoffScene && !storyCinematic && (run?.objective?.curbside ?
+    curbsideMissionVisual.actor?.group : docksideLoader?.worker?.group);
+  const focusEnabled = Boolean(worker && !islandMap.open && !interiorState);
+  if (focusEnabled) {
+    worker.getWorldPosition(handoffFocus);
+    if (!handoffFocusActive) {
+      // Look back along the NPC's walk toward the parked car, instead of
+      // orbiting behind the building and crushing into the doorway.
+      handoffOriginalAzimuth=renderer.azimuth;
+      handoffOriginalElevation=renderer.elevation;
+      const dx=player.x-handoffFocus.x,dz=player.z-handoffFocus.z;
+      handoffShotAzimuth=Math.hypot(dx,dz)>.3?Math.atan2(dx,dz):renderer.azimuth;
+    }
+  }
+  handoffFocusActive=focusEnabled;
+  handoffFocusBlend += ((focusEnabled?1:0)-handoffFocusBlend)*(1-Math.exp(-5*dt));
+  if (handoffFocusBlend<.005 || storyCinematic) handoffFocusBlend=0;
+  const blend=handoffFocusBlend;
+  const cinematic = storyCinematic || handoffScene;
+  renderer.updateCamera(player.x+(handoffFocus.x-player.x)*blend,player.z+(handoffFocus.z-player.z)*blend,
+    dt,player.heading,!player.isInVehicle,vehicleSpeed,targetY+(handoffFocus.y-targetY)*blend,storyCinematic,{
+      autoFollowWalk:isTouchDevice && !handoffScene,
+      isAiming:Boolean(pointerAim.fireHeld),
+      moveSpeed:player.speed||0,
+      actorFocus:blend,actorAzimuth:handoffShotAzimuth,
+      actorBaseAzimuth:handoffOriginalAzimuth,actorBaseElevation:handoffOriginalElevation,
+    });
+
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
   if (wakeIntro?.finished && missionState?.run?.missionId === WAKE_UP_BROKE
@@ -5956,7 +6132,7 @@ function tick(now) {
     lastDrawAt = now;
     const navDestination = mapWaypoint ?? getEffectiveMissionObjective() ?? companionUi.destination;
     const showRoute = !interiorState && !crossingDoor && !islandMap.open && settingsOverlay.hidden && navDestination &&
-      !cinematic && !document.body.classList.contains("game-ui-hidden");
+      !cinematic && !missionReactionOpen() && !document.body.classList.contains("game-ui-hidden");
     const navRoute = showRoute
       ? missionNav.route(player, navDestination, { connectDestination: true })
       : null;
@@ -6070,7 +6246,9 @@ requestAnimationFrame(tick);
 if (["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.endsWith(".local") || location.hostname.endsWith(".test")) {
   window.__turboDebug = {
     player, net, npcUi, missionHud, namedNpcBodies, talkToNearestNpc, openContacts,
-    ...(inDocksidePlaytest ? { docksideCarMarker, missionMarker } : {}),
+    ...(inDocksidePlaytest ? { docksideCarMarker, missionMarker, missionInteractionVisual, curbsideMissionVisual } : {}),
+    get handoffLocked(){return handoffLocked;},
+    get handoffFocusBlend(){return handoffFocusBlend;},
     teleportToNpc(npcId) {
       const body = namedNpcBodies.find((b) => b.npcId === npcId);
       if (!body) return false;

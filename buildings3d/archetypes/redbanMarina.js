@@ -7,7 +7,8 @@ import {
 } from "../textures.js";
 import { createSignPanel } from "../world-sign.js";
 import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
-import { createWindow, createRoofVent, createBarrel, createTrashCan, createGlowMaterial } from "../props.js";
+import { REDBAN_PERSONNEL_DOOR } from "../../shared/service-exterior-entries.js";
+import { createWindow, createFrontDoor, createRoofVent, createBarrel, createTrashCan, createGlowMaterial } from "../props.js";
 
 /**
  * Compact 5x7 pixel-art bitmap glyphs for 3D extruded rooftop block letters.
@@ -385,14 +386,14 @@ export function buildRedbanMarina(recipe, textures) {
 
   // Warehouse dimensions (ridge along Z so gable faces +Z and main bay faces +X)
   const w = cfg.width || 5.2;      // along X
-  const d = cfg.depth || 7.6;      // along Z
+  const d = cfg.depth || REDBAN_PERSONNEL_DOOR.depth;      // along Z
   const wallH = cfg.wallHeight || 3.1;
   const roofH = cfg.roofHeight || 1.55;
   const slabH = 0.16;
 
   // Center the whole compound (warehouse + attached -Z boat rack) nicely around origin
   const compound = new THREE.Group();
-  compound.position.set(-0.6, 0, 1.5);
+  compound.position.set(REDBAN_PERSONNEL_DOOR.compoundX, 0, REDBAN_PERSONNEL_DOOR.compoundZ);
   root.add(compound);
 
   // Procedural pixel textures
@@ -564,6 +565,22 @@ export function buildRedbanMarina(recipe, textures) {
     rib.position.set(0.3, slabH + ry, d * 0.5 + 0.07);
     compound.add(rib);
   }
+
+  // Signed personnel entry beside the vehicle shutter. The private hangar
+  // visit uses this ordinary pedestrian door rather than its loading bay.
+  const pedestrianDoor=createFrontDoor({
+    width:1.02,height:2.08,doorColor:"#526663",frameColor:"#eceae2",hasAwning:false,
+  });
+  pedestrianDoor.position.set(REDBAN_PERSONNEL_DOOR.x,slabH,d*.5);
+  compound.add(pedestrianDoor);
+  const entryLight=createWorldBox(.65,.13,.14,createGlowMaterial("#ded2b6",{emissive:"#ffd39b",intensity:.65}));
+  entryLight.position.set(REDBAN_PERSONNEL_DOOR.x,slabH+2.32,d*.5+.12);
+  compound.add(entryLight);
+  const entrySign = createFramedSign("OFFICE",1.03,.30,{
+    bgColor:"#eceae2",textColor:"#374c4d",borderColor:"#374c4d",frameColor:"#eceae2",textures,
+  });
+  entrySign.position.set(REDBAN_PERSONNEL_DOOR.x,slabH+2.62,d*.5+.065);
+  compound.add(entrySign);
 
   // 7. Attached Small Terracotta-Roofed Office / Booth on front-right (+X, -Z) corner
   const offW = 1.95;

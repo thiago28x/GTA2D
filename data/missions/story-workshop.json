@@ -16,8 +16,8 @@
       "requires": [
         "wake_up_broke"
       ],
-      "preview": "Take Jake’s Caminbro, pick a new paint color, and hand it over to Travis.",
-      "briefing": "Jake's yellow Caminbro is at the blue stilt house. Take it to Pay 'n Spray, then bring the truck back here. I’ll take it from there.",
+      "preview": "Respray Jake's pickup and hand it over to Travis.",
+      "briefing": "Jake's yellow Caminbro is at the blue stilt house. Take it, respray it, and bring it here.",
       "reward": {
         "cash": 0
       },
@@ -30,7 +30,7 @@
           "vehicleKind": "roadCar",
           "vehicleModel": "elCamino",
           "vehiclePaint": "#ffc52e",
-          "label": "Get in Jake's yellow Caminbro at the stilt house (F).",
+          "label": "Take Jake's yellow Caminbro at the blue stilt house.",
           "modifiers": {
             "travisStage": "take"
           }
@@ -43,7 +43,7 @@
           "vehicleKind": "roadCar",
           "vehicleModel": "elCamino",
           "vehiclePaint": "#ffc52e",
-          "label": "Drive the yellow Caminbro to Pay ’n Spray and stop on the garage approach to choose a paint color.",
+          "label": "Park at Pay ’n Spray and choose a new paint color.",
           "modifiers": {
             "travisStage": "spray"
           }
@@ -55,7 +55,7 @@
           "mode": "vehicle",
           "vehicleKind": "roadCar",
           "vehicleModel": "elCamino",
-          "label": "Bring the repainted Caminbro back to Travis’s motorhome.",
+          "label": "Return the Caminbro to Travis's trailer.",
           "modifiers": {
             "travisStage": "return"
           }
@@ -83,8 +83,8 @@
       "requires": [
         "get_travis_a_car"
       ],
-      "briefing": "Travis says you can drive and keep your mouth shut. Come see me at the marina — in person. I don't hire over text. Pays ${cash} if you're as good as he says. — Redban",
-      "preview": "Meet Redban at the marina. He has work for a driver who doesn't ask questions.",
+      "briefing": "Come see me at Redban Marina. I've got a cold parcel to move. Pays ${cash}.",
+      "preview": "Meet Redban and deliver a refrigerated crate.",
       "reward": {
         "cash": 750
       },
@@ -105,7 +105,7 @@
           "anchor": "MARINA_VAN",
           "mode": "vehicle",
           "vehicleModel": "cargoVan",
-          "label": "Take Redban's van outside the marina (F).",
+          "label": "Get into Redban's van outside the marina.",
           "modifiers": {
             "docksideStage": "van"
           }
@@ -116,7 +116,7 @@
           "anchor": "MARINA_LOAD",
           "mode": "vehicle",
           "vehicleModel": "cargoVan",
-          "label": "Park at the Citrus Fish Packing loading dock and wait for the package.",
+          "label": "Park at Citrus Fish Packing. Wait for the worker.",
           "modifiers": {
             "docksideStage": "load"
           }
@@ -127,7 +127,7 @@
           "anchor": "BAIT_SHOP",
           "mode": "vehicle",
           "vehicleModel": "cargoVan",
-          "label": "Package loaded. Get it to Sundial Bait & Ice and stop out front.",
+          "label": "Park at Sundial Bait & Ice before time runs out.",
           "modifiers": {
             "docksideStage": "delivery",
             "timeLimitSec": 45
@@ -146,8 +146,8 @@
       "requires": [
         "dockside_drop"
       ],
-      "briefing": "Nico here, from the Vice Key Taxi Depot. Take the yellow cab I’ve set aside. Marta lives by Travis, watches Junior, and needs a lift to her night shift at Laurel Bay. ${cash} if you get her there within two minutes of pickup; half if you’re late.",
-      "preview": "Nico’s first fare: give Marta a lift to her night shift.",
+      "briefing": "Take my cab and pick up Marta. Laurel Bay in two minutes: ${cash}, half if you're late.",
+      "preview": "Drive Marta to her night shift at Laurel Bay.",
       "reward": {
         "cash": 350
       },
@@ -158,7 +158,7 @@
           "anchor": "TAXI_DEPOT",
           "mode": "vehicle",
           "vehicleModel": "yellowTaxiCab",
-          "label": "Take the yellow cab Nico set aside at the Vice Key Taxi Depot.",
+          "label": "Take your assigned cab at Nico's depot.",
           "modifiers": {
             "depotCab": true
           }
@@ -172,7 +172,7 @@
           "passenger": {
             "npcId": "marta"
           },
-          "label": "Pick up Marta on Bellflower Bend in Nico’s cab.",
+          "label": "Pick up Marta outside her trailer on Bellflower Bend.",
           "vehicleModel": "yellowTaxiCab"
         },
         {
@@ -184,7 +184,7 @@
           "passenger": {
             "npcId": "marta"
           },
-          "label": "Drive Marta to the Laurel Bay Art Deco Hotel.",
+          "label": "Drop Marta at the Laurel Bay hotel entrance.",
           "modifiers": {
             "timeLimitSec": 120,
             "latePayoutPercent": 50
@@ -195,7 +195,7 @@
     },
     {
       "id": "rosas_diner_run",
-      "version": 1,
+      "version": 2,
       "category": "fetch",
       "title": "Rosa’s Diner Run",
       "giver": {
@@ -204,19 +204,31 @@
       "requires": [
         "martas_check_in"
       ],
-      "preview": "Collect food, make the hotel drop, return the crates.",
-      "briefing": "Pick up the food at Seagrape Diner, get it to the Laurel Bay hotel in 90 seconds, then bring back the empties. Pays ${cash}.",
+      "preview": "Deliver Rosa's food to the hotel reception and return the crates.",
+      "briefing": "Food for Laurel Bay. Collect it here, reach the hotel in 90 seconds, then return the crates. ${cash}.",
       "reward": {
         "cash": 300
       },
       "steps": [
         {
           "id": "food",
+          "type": "interaction",
+          "anchor": "VENUE_DINER",
+          "mode": "foot",
+          "label": "Collect Rosa's food order at the diner counter.",
+          "interaction": {
+            "action": "receive",
+            "npcId": "rosa-waitress",
+            "line": "Three orders for Laurel Bay. Keep them warm!"
+          }
+        },
+        {
+          "id": "load",
           "type": "reach_zone",
           "anchor": "ROSA_DINER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Pick up the food at Seagrape Diner."
+          "label": "Load the order into a car outside the diner."
         },
         {
           "id": "hotel",
@@ -224,24 +236,49 @@
           "anchor": "MARTA_HOTEL",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Deliver the food to the Laurel Bay hotel.",
+          "label": "Reach the Laurel Bay hotel entrance within 90 seconds.",
           "modifiers": {
             "timeLimitSec": 90
           }
         },
         {
-          "id": "return",
+          "id": "handoff",
+          "type": "interaction",
+          "anchor": "VENUE_HOTEL",
+          "mode": "foot",
+          "label": "Hand the food to Marta at hotel reception.",
+          "interaction": {
+            "action": "deliver",
+            "npcId": "marta",
+            "line": "Perfect timing. Take these empty crates back to Rosa.",
+            "cargoAfter": true
+          }
+        },
+        {
+          "id": "return_drive",
           "type": "reach_zone",
           "anchor": "ROSA_DINER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Bring the empty crates back to Seagrape Diner."
+          "label": "Drive the empty crates back to Seagrape Diner."
+        },
+        {
+          "id": "return",
+          "type": "interaction",
+          "anchor": "VENUE_DINER",
+          "mode": "foot",
+          "label": "Return the empty crates to Rosa's counter.",
+          "interaction": {
+            "action": "deliver",
+            "npcId": "rosa-waitress",
+            "line": "Thanks. That's tomorrow's prep sorted."
+          }
         }
       ]
     },
     {
       "id": "rays_beach_rescue",
-      "version": 2,
+      "version": 3,
       "category": "drive_car",
       "title": "Ray’s Beach Pickup",
       "giver": {
@@ -250,43 +287,35 @@
       "requires": [
         "rosas_diner_run"
       ],
-      "preview": "Ray needs a driver to pick up a stranded swimmer on the beach.",
-      "briefing": "Bring a car to Sundial Surf Repair. Drive through the four beach checkpoints, pick up the swimmer on shore at the last one, and bring them back to the shop. Pays ${cash}.",
+      "preview": "Find a stranded swimmer on the beach and give him a lift.",
+      "briefing": "Meet me at the surf shop. Find the stranded swimmer at Pearl Inlet and drive him back. ${cash}.",
       "reward": {
         "cash": 300
       },
       "steps": [
         {
           "id": "start",
-          "type": "reach_zone",
-          "anchor": "RAY_SURF",
-          "mode": "vehicle",
-          "vehicleKind": "roadCar",
-          "label": "Meet Ray at Sundial Surf Repair."
+          "type": "interaction",
+          "anchor": "VENUE_SURF",
+          "mode": "foot",
+          "label": "Speak to Ray inside the surf shop.",
+          "interaction": {
+            "action": "talk",
+            "npcId": "ray-lifeguard",
+            "line": "He's by the lifeguard stand at Pearl Inlet. Go check on him."
+          }
         },
         {
-          "id": "beach_1",
-          "type": "reach_zone",
-          "anchor": "BEACH_CHECKPOINT_1",
-          "mode": "vehicle",
-          "vehicleKind": "roadCar",
-          "label": "Drive through beach checkpoint 1 of 4."
-        },
-        {
-          "id": "beach_2",
-          "type": "reach_zone",
-          "anchor": "BEACH_CHECKPOINT_2",
-          "mode": "vehicle",
-          "vehicleKind": "roadCar",
-          "label": "Drive through beach checkpoint 2 of 4."
-        },
-        {
-          "id": "beach_3",
-          "type": "reach_zone",
-          "anchor": "BEACH_CHECKPOINT_3",
-          "mode": "vehicle",
-          "vehicleKind": "roadCar",
-          "label": "Drive through beach checkpoint 3 of 4."
+          "id": "find_swimmer",
+          "type": "interaction",
+          "anchor": "BEACH_RESCUE",
+          "mode": "foot",
+          "label": "Find the stranded swimmer by the lifeguard stand.",
+          "interaction": {
+            "action": "talk",
+            "npcId": "archetype-swimmer_max",
+            "line": "I'm okay. Can you take me back to Ray?"
+          }
         },
         {
           "id": "beach_4",
@@ -294,7 +323,7 @@
           "anchor": "BEACH_CHECKPOINT_4",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Pick up the swimmer on shore at the fourth beach checkpoint.",
+          "label": "Pick up the swimmer at the Pearl Inlet beach curb.",
           "role": "pickup",
           "passenger": {
             "npcId": "archetype-swimmer_max"
@@ -306,7 +335,7 @@
           "anchor": "RAY_SURF",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drop the swimmer off safely at Sundial Surf Repair.",
+          "label": "Drop the swimmer off outside the surf shop.",
           "role": "dropoff",
           "passenger": {
             "npcId": "archetype-swimmer_max"
@@ -316,7 +345,7 @@
     },
     {
       "id": "bob_fixes_it",
-      "version": 2,
+      "version": 3,
       "category": "composite",
       "title": "Bob Fixes It",
       "giver": {
@@ -325,19 +354,31 @@
       "requires": [
         "rays_beach_rescue"
       ],
-      "preview": "Bring Bob to the Corsa, escort it to the marina, then test-drive it repaired.",
-      "briefing": "Pick me up at the marina and take me to the Corsa at Travis's. I'll get it moving. Drive slowly and give me room to follow you back to the garage. Then take the repaired Corsa through the test ring. Pays ${cash}.",
+      "preview": "Help Bob recover and repair the Corsa.",
+      "briefing": "Come to my garage. Take me to the wreck, lead me back slowly, and test the repaired Corsa. ${cash}.",
       "reward": {
         "cash": 400
       },
       "steps": [
+        {
+          "id": "meet",
+          "type": "interaction",
+          "anchor": "VENUE_BOB",
+          "mode": "foot",
+          "label": "Meet Bob at the workshop bench.",
+          "interaction": {
+            "action": "talk",
+            "npcId": "bob-mechanic",
+            "line": "I'll ride with you. Let's see what's left of that Corsa."
+          }
+        },
         {
           "id": "bob",
           "type": "reach_zone",
           "anchor": "BOB_MARINA",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Pick up Bob by the marina garage.",
+          "label": "Pick up Bob outside his workshop.",
           "role": "pickup",
           "passenger": {
             "npcId": "bob-mechanic"
@@ -349,7 +390,7 @@
           "anchor": "TRAVIS_TRAILER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drop Bob by the wrecked Corsa at Travis’s trailer.",
+          "label": "Drop Bob at the wreck beside Travis's trailer.",
           "role": "dropoff",
           "passenger": {
             "npcId": "bob-mechanic"
@@ -361,10 +402,22 @@
           "anchor": "BOB_MARINA",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Slowly lead Bob's Corsa back to the marina garage. Pull through the ring and wait for him.",
+          "label": "Lead the Corsa to Bob's workshop. Wait for him to arrive.",
           "modifiers": {
             "escort": true,
             "timeLimitSec": 180
+          }
+        },
+        {
+          "id": "inspect",
+          "type": "interaction",
+          "anchor": "VENUE_BOB",
+          "mode": "foot",
+          "label": "Check in with Bob at his workshop bench.",
+          "interaction": {
+            "action": "inspect",
+            "npcId": "bob-mechanic",
+            "line": "It's running again. Take the teal Corsa for a spin."
           }
         },
         {
@@ -373,18 +426,19 @@
           "anchor": "BOB_TEST_DRIVE",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Get into the repaired teal Corsa and drive through Bob's test ring.",
+          "label": "Drive the repaired teal Corsa through Bob's test checkpoint.",
           "vehicleModel": "corsaWind",
           "vehiclePaint": "#299890",
           "modifiers": {
-            "repairedEscortCar": true
+            "repairedEscortCar": true,
+            "driveThrough": true
           }
         }
       ]
     },
     {
       "id": "jakes_boat_run",
-      "version": 2,
+      "version": 3,
       "category": "fetch",
       "title": "Jake’s Marina Run",
       "giver": {
@@ -393,8 +447,8 @@
       "requires": [
         "bob_fixes_it"
       ],
-      "preview": "Jake needs a crate moved by car. Lose the police before the diner.",
-      "briefing": "Grab my crate at Redban Marina. Drive past the bait shop and surf shop, shake the cops, and bring it to the diner. Use a car. Pays ${cash}.",
+      "preview": "Move Jake's crate from the marina to Seagrape Diner.",
+      "briefing": "Meet me outside Redban's. Take my crate past the bait and surf shops, then hand it to Rosa. ${cash}.",
       "reward": {
         "cash": 800
       },
@@ -404,8 +458,16 @@
           "type": "reach_zone",
           "anchor": "JAKE_MARINA",
           "mode": "vehicle",
+          "label": "Park outside Redban Marina. Jake will bring the crate.",
+          "interaction": {
+            "action": "receive",
+            "npcId": "jake-duval",
+            "line": "Here's the crate. Rosa's expecting it."
+          },
           "vehicleKind": "roadCar",
-          "label": "Pick up Jake’s crate at the marina."
+          "modifiers": {
+            "curbsideHandoff": true
+          }
         },
         {
           "id": "bait",
@@ -413,7 +475,10 @@
           "anchor": "BAIT_SHOP",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive past Sundial Bait & Ice."
+          "label": "Drive to the Sundial Bait & Ice frontage.",
+          "modifiers": {
+            "driveThrough": true
+          }
         },
         {
           "id": "surf",
@@ -421,19 +486,28 @@
           "anchor": "RAY_SURF",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive past the surf shop."
+          "label": "Pass the surf shop frontage.",
+          "modifiers": {
+            "driveThrough": true
+          }
         },
         {
           "id": "diner",
           "type": "reach_zone",
-          "anchor": "JAKE_DINER_BACK",
+          "anchor": "ROSA_DINER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Lose the police, then hand off Jake's crate on the road behind Seagrape Diner.",
+          "label": "Lose the police, then park at Seagrape Diner for Rosa.",
           "modifiers": {
             "startWantedStars": 1,
             "requireWantedClear": true,
-            "timeLimitSec": 110
+            "timeLimitSec": 110,
+            "curbsideHandoff": true
+          },
+          "interaction": {
+            "action": "deliver",
+            "npcId": "rosa-waitress",
+            "line": "I've got it. Tell Jake we're even."
           }
         }
       ]
@@ -449,8 +523,8 @@
       "requires": [
         "jakes_boat_run"
       ],
-      "preview": "Take Luana along, run all five checkpoints and lose a two-star pursuit.",
-      "briefing": "Pick me up at Travis's trailer. Run five checkpoints with me in the same car. Lose the police, then drop me off at the marina. Pays ${cash}.",
+      "preview": "Luana's five-checkpoint getaway lesson.",
+      "briefing": "Pick me up, hit five checkpoints, then lose the cops before the marina. ${cash}.",
       "reward": {
         "cash": 800
       },
@@ -473,7 +547,7 @@
           "anchor": "LUANA_CHECKPOINT_1",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 1 of 5.",
+          "label": "Getaway 1/5 · West Coast",
           "passenger": {
             "npcId": "luana-caminos"
           },
@@ -485,7 +559,7 @@
           "anchor": "LUANA_CHECKPOINT_2",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 2 of 5.",
+          "label": "Getaway 2/5 · West Inner",
           "passenger": {
             "npcId": "luana-caminos"
           },
@@ -497,7 +571,7 @@
           "anchor": "LUANA_CHECKPOINT_3",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 3 of 5.",
+          "label": "Getaway 3/5 · West Cross",
           "passenger": {
             "npcId": "luana-caminos"
           },
@@ -509,7 +583,7 @@
           "anchor": "LUANA_CHECKPOINT_4",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 4 of 5.",
+          "label": "Getaway 4/5 · North Long",
           "passenger": {
             "npcId": "luana-caminos"
           },
@@ -521,7 +595,7 @@
           "anchor": "LUANA_CHECKPOINT_5",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive through getaway checkpoint 5 of 5.",
+          "label": "Getaway 5/5 · West Cap",
           "passenger": {
             "npcId": "luana-caminos"
           },
@@ -533,7 +607,7 @@
           "anchor": "MARINA",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Lose the police, then drop Luana off at the marina.",
+          "label": "Lose the police and drop Luana at the marina.",
           "passenger": {
             "npcId": "luana-caminos"
           },
@@ -548,7 +622,7 @@
     },
     {
       "id": "parole_check",
-      "version": 3,
+      "version": 4,
       "category": "story",
       "title": "Parole Check",
       "giver": {
@@ -557,8 +631,8 @@
       "requires": [
         "luanas_getaway_test"
       ],
-      "preview": "Stephanie has questions about parole. Don’t attract the police.",
-      "briefing": "Meet me outside Travis's trailer. Tell me your side, drive me to the diner without drawing the cops, then decide what to do with Raul's flyer.",
+      "preview": "Speak to Stephanie and take her to the diner without drawing police.",
+      "briefing": "Meet me at Travis's porch. Then drive me to Seagrape Diner without any police trouble.",
       "reward": {
         "cash": 0
       },
@@ -566,23 +640,27 @@
         {
           "id": "parole_reply",
           "type": "choice",
-          "anchor": "TRAVIS_TRAILER",
+          "anchor": "TRAVIS_PORCH",
           "mode": "foot",
-          "label": "What do you tell Stephanie?",
+          "label": "Stephanie: What happened at Travis's?",
           "options": [
             {
               "id": "polite",
-              "label": "Be polite. Tell her the truth."
+              "label": "Tell the truth."
             },
             {
               "id": "lie",
-              "label": "Tell her it was just a misunderstanding."
+              "label": "Call it a misunderstanding."
             },
             {
               "id": "flirt",
-              "label": "Flirt and try to change the subject."
+              "label": "Flirt and change the subject."
             }
-          ]
+          ],
+          "interaction": {
+            "action": "talk",
+            "npcId": "stephanie"
+          }
         },
         {
           "id": "stephanie",
@@ -602,7 +680,7 @@
           "anchor": "STEPHANIE_DINER",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Drive Stephanie to the diner without gaining wanted stars.",
+          "label": "Drop Stephanie at Seagrape Diner. No wanted stars.",
           "role": "dropoff",
           "passenger": {
             "npcId": "stephanie"
@@ -614,9 +692,9 @@
         {
           "id": "raul_flyer",
           "type": "choice",
-          "anchor": "STEPHANIE_DINER",
+          "anchor": "VENUE_DINER",
           "mode": "foot",
-          "label": "Raul's buying trailers. What do you do with his flyer?",
+          "label": "Stephanie: Raul's buying trailers. Keep his flyer?",
           "options": [
             {
               "id": "keep",
@@ -626,13 +704,17 @@
               "id": "tear",
               "label": "Tear it up."
             }
-          ]
+          ],
+          "interaction": {
+            "action": "talk",
+            "npcId": "stephanie"
+          }
         }
       ]
     },
     {
       "id": "pay_redban",
-      "version": 2,
+      "version": 3,
       "category": "fetch",
       "title": "Pay Redban",
       "giver": {
@@ -641,8 +723,8 @@
       "requires": [
         "parole_check"
       ],
-      "preview": "Redban has a big delivery and wants his $2,500 settled.",
-      "briefing": "My next run pays $1,500. Deliver straight to the bait shop, or skim $500 more from the hotel buyer and lose the heat. Bring it back to me and settle the $2,500. The trailer's yours when we're even.",
+      "preview": "Complete one final delivery, repay Redban, and earn your trailer.",
+      "briefing": "The bait shop pays ${cash}; the hotel pays $500 extra but draws heat. Settle $2,500 and the trailer is yours.",
       "reward": {
         "cash": 1500,
         "debtCash": 2500
@@ -650,53 +732,69 @@
       "steps": [
         {
           "id": "package",
-          "type": "reach_zone",
-          "anchor": "MARINA",
-          "mode": "vehicle",
-          "vehicleKind": "roadCar",
-          "label": "Collect Redban’s package at the marina."
+          "type": "interaction",
+          "anchor": "VENUE_REDBAN",
+          "mode": "foot",
+          "label": "Collect the package at Redban's mezzanine office.",
+          "interaction": {
+            "action": "receive",
+            "npcId": "redban",
+            "line": "Last package. Finish this and we'll square up."
+          }
         },
         {
           "id": "delivery_choice",
           "type": "choice",
-          "anchor": "MARINA",
+          "anchor": "VENUE_REDBAN",
           "mode": "foot",
-          "label": "Which buyer gets Redban's package?",
+          "label": "Redban: Who gets the parcel?",
           "options": [
             {
               "id": "clean",
-              "label": "Bait shop · straight delivery ($1,500)"
+              "label": "Bait shop · ${cash}"
             },
             {
               "id": "skim",
-              "label": "Hotel · skim $500 extra, two-star pursuit",
+              "label": "Hotel · $500 extra · two-star pursuit",
               "route": {
-                "anchor": "MARTA_HOTEL",
+                "anchor": "VENUE_HOTEL",
                 "bonusCash": 500,
                 "startWantedStars": 2,
                 "requireWantedClear": true
               }
             }
-          ]
+          ],
+          "interaction": {
+            "action": "talk",
+            "npcId": "redban"
+          }
         },
         {
           "id": "delivery",
-          "type": "reach_zone",
-          "anchor": "BAIT_SHOP",
-          "mode": "vehicle",
-          "vehicleKind": "roadCar",
-          "label": "Deliver the package to the chosen buyer. Arrive without wanted stars.",
+          "type": "interaction",
+          "anchor": "VENUE_BAIT",
+          "mode": "foot",
+          "label": "Hand the parcel to the buyer inside. Arrive with no wanted stars.",
+          "interaction": {
+            "action": "deliver",
+            "npcId": "archetype-downtown_exec",
+            "line": "That's everything. Tell Redban the deal is done."
+          },
           "modifiers": {
             "requireWantedClear": true
           }
         },
         {
           "id": "return",
-          "type": "reach_zone",
-          "anchor": "MARINA",
-          "mode": "vehicle",
-          "vehicleKind": "roadCar",
-          "label": "Return to Redban Marina and settle the $2,500."
+          "type": "interaction",
+          "anchor": "VENUE_REDBAN",
+          "mode": "foot",
+          "label": "Settle the $2,500 debt at Redban's office desk.",
+          "interaction": {
+            "action": "talk",
+            "npcId": "redban",
+            "line": "We're even. The Oyster Mill trailer is yours."
+          }
         }
       ]
     },
@@ -711,8 +809,8 @@
       "requires": [
         "pay_redban"
       ],
-      "preview": "Get Luana to the crossing and unlock Mangrove Bay.",
-      "briefing": "Pick me up at Travis's trailer. Get to the marina crossing, but lose Stephanie's police first. Finishing the job unlocks Mangrove Bay.",
+      "preview": "Reach the marina crossing with Luana and unlock Mangrove Bay.",
+      "briefing": "Pick me up at Travis's. Lose the police and get us to the marina crossing. Mangrove Bay is next.",
       "reward": {
         "cash": 1000
       },
@@ -735,7 +833,7 @@
           "anchor": "MARINA_CROSSING",
           "mode": "vehicle",
           "vehicleKind": "roadCar",
-          "label": "Lose the cops and take Luana to the marina crossing.",
+          "label": "Lose the police and drop Luana at the marina crossing.",
           "role": "dropoff",
           "passenger": {
             "npcId": "luana-caminos"

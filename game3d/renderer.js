@@ -633,7 +633,11 @@ export class PixelGameRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
 
-    const constrainCamera = this.mode !== "overview" && !this.interiorCamera && !cinematic;
+    const actorFocus = THREE.MathUtils.clamp(walkOptions?.actorFocus ?? 0,0,1);
+    // The short, deliberately framed handoff follows the open approach at a
+    // higher angle; the ordinary street collision camera would collapse to
+    // a huge close-up beside a door or canopy.
+    const constrainCamera = this.mode !== "overview" && !this.interiorCamera && !cinematic && actorFocus<.08;
     if (!constrainCamera) this.cameraCollision?.reset();
     if (this.mode === "overview") {
       this.camera = this.orthoCamera;
@@ -667,8 +671,14 @@ export class PixelGameRenderer {
       // Keep the desktop walking camera's orbit stable: foot movement is camera-relative,
       // so unconditional auto-rotation would create a spin feedback loop. Touch devices
       // opt into damped auto-follow that pauses on backward movement, aiming, and manual orbit.
-      if (!isWalking && !this.isOrbiting) {
-        const followAzimuth = Math.atan2(-Math.sin(heading), -Math.cos(heading));
+      if (!isWalking && (!this.isOrbiting || actorFocus>0)) {
+        let followAzimuth = this.isOrbiting
+          ? (Number.isFinite(walkOptions?.actorBaseAzimuth)?walkOptions.actorBaseAzimuth:this.azimuth)
+          : Math.atan2(-Math.sin(heading), -Math.cos(heading));
+        if (actorFocus>0 && Number.isFinite(walkOptions?.actorAzimuth)) {
+          const delta=Math.atan2(Math.sin(walkOptions.actorAzimuth-followAzimuth),Math.cos(walkOptions.actorAzimuth-followAzimuth));
+          followAzimuth+=delta*actorFocus;
+        }
         const angleDelta = Math.atan2(
           Math.sin(followAzimuth - this.azimuth),
           Math.cos(followAzimuth - this.azimuth),
@@ -691,10 +701,12 @@ export class PixelGameRenderer {
         });
       }
 
-      if (!this.isOrbiting) {
-        const targetElevation = isWalking || this.interiorCamera
+      if (!this.isOrbiting || actorFocus>0) {
+        const ordinaryElevation = this.isOrbiting && Number.isFinite(walkOptions?.actorBaseElevation)
+          ? walkOptions.actorBaseElevation : isWalking || this.interiorCamera
           ? THREE.MathUtils.degToRad(this.cameraSettings.walkingTilt)
           : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+        const targetElevation = ordinaryElevation+(Math.PI*.285-ordinaryElevation)*actorFocus;
         this.elevation += (targetElevation - this.elevation) * (1 - Math.exp(-4 * dt));
       }
 
@@ -720,7 +732,8 @@ export class PixelGameRenderer {
         ? this.cameraSettings.walkingViewHeight
         : this.cameraSettings.drivingViewHeight;
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
-      const camDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
+      const ordinaryDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
+      const camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
 
       const cosE = Math.cos(this.elevation);
       const sinA = Math.sin(this.azimuth);
@@ -743,8 +756,9 @@ export class PixelGameRenderer {
       // lower third of the frame and the player has a full sightline to the horizon.
       // When elevation goes negative and camY clamps at ground level, pitch the look
       // target upward so the player can orbit up to see signs, rooftops, and sky.
-      const lookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
-      const baseLookY = isWalking ? this.target.y + 0.1 : this.target.y + 1.05;
+      const defaultLookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
+      const lookAhead = defaultLookAhead * (1-actorFocus);
+      const baseLookY = this.target.y + (isWalking ? 0.1 : 1.05)*(1-actorFocus);
       const clampRise = camY - desiredCamY;
       const lookY = baseLookY + clampRise;
       this.lookTarget.set(
