@@ -6,6 +6,7 @@ import { buildServiceInterior, SERVICE_ATMOSPHERE } from "./service-interior.js"
 import { isServiceInterior } from "../shared/service-interiors.js";
 import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
+import {HomeSeatVisual} from "./home-seat-visual.js";
 import { buildHomeInterior, HOME_ATMOSPHERE } from "./home-interior.js";
 import { BAR_LAYOUTS } from "../shared/bar-layouts.js";
 import { InteriorFinishes } from "./interior-finishes.js";
@@ -165,6 +166,7 @@ export class InteriorWorld {
     scene.add(this.group);
     this.type = null;
     this.localFridge = null;
+    this.localSeat = new HomeSeatVisual();
     this.people = null;
     this.vehicles = [];
     this.time = 0;
@@ -210,12 +212,14 @@ export class InteriorWorld {
   hide() {
     this.people?.stopServing();
     this.localFridge=null;
+    this.localSeat.clear();
     this.group.visible = false;
     this.type = null;
     this.atmosphere = null;
   }
 
   _clear() {
+    this.localSeat.clear();
     this.partition = null;
     this.cashRain?.dispose();
     this.cashRain = null;
@@ -734,6 +738,7 @@ export class InteriorWorld {
       }
     }
     this.people?.tick(this.time,player);
+    this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);
   }
 }

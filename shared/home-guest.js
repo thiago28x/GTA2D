@@ -1,9 +1,10 @@
+import {HOME_PAIRED_SEAT_GAP} from "./home-seats.js";
 import {HOME_REQUESTS} from "./home-requests.js";
 import { interiorRoom } from "./interiors.js";
 import { makeDateWalk, sampleDateWalk } from "./date-venues.js";
 import {
   HOME_GUEST_RADIUS,HOME_VISIT_ARRIVAL_MS, HOME_VISIT_DURATION_MS, createHomeRoutineState,
-  homeCanStand, homeFurnitureSites, homeRoute, homeSiteWeight, homeRoutineDone,homeFollowup,homeMoment,
+  homeApproachNear,homeCanStand, homeFurnitureSites, homeRoute, homeSiteWeight, homeRoutineDone,homeFollowup,homeMoment,
 } from "./home-routines.js";
 
 const gap = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -50,17 +51,49 @@ function nearExit(visit,actor) {
     .sort((a,b)=>.7*(gap(a,exit)-gap(b,exit))+.3*(gap(a,actor)-gap(b,actor)));
 }
 
-function routeFrom(visit,from,point,avoidHost=false) {
+const HOST_EXIT_CLEARANCE=.64;
+
+function outwardStarts(visit,from){
+  const host=visit.position,startGap=gap(host,from);
+  if(startGap>=HOST_EXIT_CLEARANCE)return [from];
+  const forward=Math.atan2(from.x-host.x,from.z-host.z),out=[];
+  // If the host walked inside the guest's space, find a short continuous
+  // outward leg first. A smaller radius for an entire A* path can otherwise
+  // create a perpetually retried shortcut back into the host's shoulder.
+  for(const side of [0,.38,-.38,.76,-.76,1.11,-1.11,1.41,-1.41]){
+    const h=forward+side;
+    for(const distance of [.07,.103,.134,.16,.25,.38,.51,.64]){
+      const p={x:from.x+Math.sin(h)*distance,z:from.z+Math.cos(h)*distance};
+      if(gap(host,p)<HOST_EXIT_CLEARANCE+.015)continue;
+      const steps=Math.ceil(distance/.038);
+      let clear=true,lastGap=startGap;
+      for(let i=1;i<=steps;i++){
+        const point={x:from.x+(p.x-from.x)*i/steps,z:from.z+(p.z-from.z)*i/steps},near=gap(host,point);
+        if(near<lastGap-.001 || !homeCanStand(visit,point,HOME_GUEST_RADIUS+.015)){clear=false;break;}
+        lastGap=near;
+      }
+      if(clear){out.push(p);break;}
+    }
+    if(out.length===3)break;
+  }
+  return out;
+}
+
+function routeFrom(visit,from,point,escapeStarts=null) {
   if(!free(visit,point))return null;
-  // Replan around the fixed host location rather than repeatedly selecting
-  // the same statically valid route through a player blocking the hallway.
-  // If the host just walked onto the actor, allow the actor to step outward.
-  const host=visit.position;
-  const minGap=Math.min(.64,Math.max(0,gap(host,from)-.012));
-  const path=homeRoute(visit,from,point,avoidHost?p=>gap(host,p)>=minGap:null);
-  if(!path)return null;
-  const walk=makeDateWalk(from,path,1.78);
-  return walk.ms<=MAX_ROUTE ? walk : null;
+  if(!escapeStarts){
+    const path=homeRoute(visit,from,point);
+    if(!path)return null;
+    const walk=makeDateWalk(from,path,1.78);
+    return walk.ms<=MAX_ROUTE ? walk : null;
+  }
+  for(const start of escapeStarts){
+    const path=homeRoute(visit,start,point,p=>gap(visit.position,p)>=HOST_EXIT_CLEARANCE);
+    if(!path)continue;
+    const walk=makeDateWalk(from,start===from?path:[start,...path],1.78);
+    if(walk.ms<=MAX_ROUTE)return walk;
+  }
+  return null;
 }
 const weight = (random,list) => {
   const total=list.reduce((n,row)=>n+row.weight,0);
@@ -68,6 +101,10 @@ const weight = (random,list) => {
   let pick=random()*total;
   return list.findIndex(row=>(pick-=row.weight)<=0);
 };
+function guestSeatFree(visit,site){
+  return free(visit,site.seat,.82) &&
+    (!visit.hostSeat || visit.hostSeat.fixtureId!==site.fixtureId && gap(visit.hostSeat,site.seat)>=HOME_PAIRED_SEAT_GAP);
+}
 function pickRoutine(guest,visit,actor,request=null) {
   const moment=homeMoment(guest.getWorldTime?.(guest.lastTick));
   // Draw a few plausible destinations, not a route to every fixture.
@@ -79,7 +116,7 @@ function pickRoutine(guest,visit,actor,request=null) {
     const index=weight(guest.random,list);
     if(index<0)return null;
     const {site}=list.splice(index,1)[0];
-    if(site.seat && !free(visit,site.seat,.82))continue;
+    if(site.seat && !guestSeatFree(visit,site))continue;
     for(const point of [...site.approach].sort((a,b)=>gap(a,actor)-gap(b,actor)).slice(0,3)){
       const walk=routeFrom(visit,actor,point);
       if(walk)return {site,point,walk};
@@ -113,7 +150,7 @@ function useFixture(guest,visit,actor,now) {
   const focus=site.seat??{...point,heading:Math.atan2(site.target.x-point.x,site.target.z-point.z),seat:0};
   const handsBusy=site.seat || ["cook","dishes","wipe","water","laundry","tinkering"].includes(site.action.id);
   const bagPoint=handsBusy?homeBagPoint(visit,focus):null;
-  const homeRoutine={id:site.action.id,fixtureId:site.triggers,ms:site.action.ms,...(bagPoint?{bagPoint}:{})};
+  const homeRoutine={id:site.action.id,fixtureId:site.triggers,seatFixtureId:site.seat?site.fixtureId:null,ms:site.action.ms,...(bagPoint?{bagPoint}:{})};
   return {...actorPatch(actor,{...focus,routine:"home_routine",homeRoutine}),cue:speak?site.action.cue:null};
 }
 
@@ -280,6 +317,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
   // rather than jumping through an occupied doorway after a background pause.
   if(guest.walk && elapsed>160)guest.walkAt+=elapsed-160;
   if(now>=guest.leaveAt)homeGuestLeave(guest,now);
+  if(guest.phase==="door_pause" && now>=guest.until)return {kind:"done",doorway:true};
   if(guest.leaving && (!actor || now>=guest.leaveDeadline))return actor?{kind:"done",timedOut:true}:{kind:"done"};
   if(guest.phase==="arriving"){
     if(now<guest.arriveAt)return null;
@@ -293,6 +331,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
     return finishYield(guest,visit,actor,now,false);
   const yieldSpace=guestMakesRoom(guest,visit,actor,now,elapsed);
   if(yieldSpace)return yieldSpace;
+  if(guest.phase==="door_pause")return null;
   if(guest.leaving && guest.phase!=="departing"){
     if(guest.phase==="using"){
       if(now<guest.nextExitProbe)return null;
@@ -304,11 +343,19 @@ export function stepHomeGuest(guest,visit,actor,now) {
     guest.nextExitProbe=now+620;
     clearSite(guest,visit);
     let walk=null;
+    const starts=outwardStarts(visit,actor);
     for(const point of nearExit(visit,actor).slice(0,5)){
-      walk=routeFrom(visit,actor,point,true);
+      walk=routeFrom(visit,actor,point,starts);
       if(walk)break;
     }
     if(!walk){
+      // A guest already standing over the doorway may use it as-is instead
+      // of walking back through the host to reach another approach marker.
+      const exit=interiorRoom(visit.type).exit;
+      if(homeApproachNear(visit.type,actor,exit,Math.min(.62,exit.radius)) && homeCanStand(visit,actor)){
+        guest.phase="door_pause";guest.until=now+460;
+        return {...standing(actor,actor),cue:"home_goodbye"};
+      }
       // Give one quiet clue when the player genuinely blocks every exit.
       const cue=exitWaitCue(guest,now);
       return cue?{kind:"actor",cue}:null;
@@ -326,7 +373,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
     if(guest.queued){
       const next=guest.queued;
       guest.queued=null;
-      if(free(visit,next.point) && (!next.site.seat || free(visit,next.site.seat,.82)))
+      if(free(visit,next.point) && (!next.site.seat || guestSeatFree(visit,next.site)))
         return walkToFixture(guest,visit,actor,next,now);
       return {...standing(actor,actor),cue:"home_request_cancel"};
     }
@@ -353,7 +400,7 @@ export function stepHomeGuest(guest,visit,actor,now) {
       return {kind:"pose",moving:true};
     }
     if(guest.phase==="departing")return {kind:"done",doorway:true};
-    if(!free(visit,guest.point,.63)){
+    if(!free(visit,guest.point,.63) || guest.site.seat && !guestSeatFree(visit,guest.site)){
       clearSite(guest,visit);guest.phase="idle";guest.state.nextAt=now+3800;
       return standing(actor,actor);
     }

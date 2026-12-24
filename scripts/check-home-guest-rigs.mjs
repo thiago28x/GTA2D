@@ -123,3 +123,35 @@ motions.reset();
 assert.equal(fridge.node.rotation.y,heading);
 motions.dispose();
 console.log(`${frames} real home-action rig frames, max hand penetration ${maxDepth.toFixed(3)}m, max fridge sip error ${maxSip.toFixed(3)}m; motion transitions pass.`);
+
+// The real UserPlayer uses the same cushion pose in the home and still
+// owns its valid walking position. Stand restores the normal motion root.
+const [{HomeSeatVisual},{UserPlayer}]=await Promise.all([
+  import("../game3d/home-seat-visual.js"),import("../game3d/player.js"),
+]);
+for(const body of Object.keys(NPC_BODY_TYPES)){
+  const player=new UserPlayer({npcConfig:{body}}),visual=new HomeSeatVisual();
+  player.interiorMode=true;
+  player.setPosition(0,.54,Math.PI*.8);
+  const seat={id:"couch",x:0,z:0,seat:.46,heading:0,approach:{x:0,z:.54}};
+  visual.set(seat);
+  for(let i=0;i<16;i++){
+    player.update(.05,{}, {azimuth:0,colliders:[],vehicles:[],enterable:[]});
+    visual.tick(.05,player);
+  }
+  assert.equal(player.x,0);
+  assert.equal(player.z,.54);
+  assert.equal(player.group.position.z,0);
+  assert.equal(player.group.position.y,.46);
+  assert.ok(player.npc.parts.leftKnee.rotation.x>1);
+  visual.stand();
+  for(let i=0;i<10;i++){
+    player.update(.05,{}, {azimuth:0,colliders:[],vehicles:[],enterable:[]});
+    visual.tick(.05,player);
+  }
+  assert.equal(visual.seat,null);
+  assert.equal(player.group.position.z,player.z);
+  assert.ok(player.npc.parts.leftKnee.rotation.x<.3);
+  player.npc.dispose();
+}
+console.log("Home standing clearance: all four real player body rigs returned to their unchanged walking anchors.");

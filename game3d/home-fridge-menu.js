@@ -9,6 +9,7 @@ const copy={
   stored:["In the fridge","Na geladeira","En la nevera","Nel frigo"],
   emptyBag:["No food to store.","Nenhum alimento pra guardar.","No tienes comida para guardar.","Non hai cibo da riporre."],
   empty:["Empty.","Vazia.","Vacía.","Vuoto."],
+  unavailableStored:["Unavailable slots: {count}. Contents kept.","Espaços indisponíveis: {count}. Itens guardados.","Espacios no disponibles: {count}. Contenido guardado.","Spazi non disponibili: {count}. Contenuto conservato."],
   put:["Store","Guardar","Guardar","Riponi"],
   take:["Take","Pegar","Sacar","Prendi"],
   slots:["slots","espaços","espacios","spazi"],
@@ -157,7 +158,7 @@ export class HomeFridgeMenu {
       heading.append(slots);
       const list=document.createElement("div");
       list.className="fridge-rows";
-      if(!rows.length){
+      if(!rows.length && !(op==="take" && s.unavailableStored>0)){
         const label=document.createElement("small");
         label.textContent=fridgeText(empty);
         list.append(label);
@@ -180,6 +181,11 @@ export class HomeFridgeMenu {
         list.append(button);
       }
       pane.append(heading,list);
+      if(op==="take" && s.unavailableStored>0){
+        const unavailable=document.createElement("small");
+        unavailable.textContent=fridgeText("unavailableStored").replace("{count}",String(s.unavailableStored));
+        pane.append(unavailable);
+      }
       this.grid.append(pane);
     }
     this.paintState();

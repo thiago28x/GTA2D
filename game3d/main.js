@@ -3,6 +3,8 @@ import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import {HomeFridgeMenu,fridgeText} from "./home-fridge-menu.js";
+import {createHomeSeatController} from "./home-seat-controller.js";
+import {HOME_SEAT_ACTION} from "../shared/home-seats.js";
 import {HOME_FRIDGE_ACTION} from "../shared/home-storage.js";
 import {fridgeAt} from "../shared/home-routines.js";
 import { WardrobeMenu } from "./wardrobe-menu.js";
@@ -990,6 +992,10 @@ function openHomeFridge() {
   fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld.people?.homeActivity?.id==="fridge"});
 }
 const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open);
+const homeSeatController=createHomeSeatController({
+  visit:()=>interiorState,visual:interiorWorld.localSeat,notify:showPickupToast,
+  send:(op,txId)=>net.sendInteriorTransact(HOME_SEAT_ACTION,txId,null,{op}),
+});
 function openWardrobeMenu() {
   if (!wardrobeMenu) {
     wardrobeMenu = new WardrobeMenu({
@@ -1152,6 +1158,7 @@ function setOutdoorVisible(visible) {
   if (skyWeather?.group) skyWeather.group.visible = visible;
 }
 function enterInteriorLocal(msg) {
+  homeSeatController.clear();
   worldSpeech.clear();
   pendingStreetTalk = null;
   const visit = {
@@ -1210,6 +1217,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  homeSeatController.clear();
   pendingHomeInvite=null;
   worldSpeech.clear();
   companionUi.closePartyMenu();
@@ -1249,6 +1257,7 @@ function exitInteriorLocal(msg) {
   }, msg);
 }
 function restoreExteriorScene() {
+  homeSeatController.clear();
   wardrobeMenu?.close(true);
   fridgeMenu?.close(true);
   interiorWorld.hide();
@@ -1280,6 +1289,8 @@ function atInteriorExit() {
 }
 function interiorPrompt() {
   if (!interiorState?.cast || shopMenu.open || homeMenuOpen() || collectingBag.open) return null;
+  const stand=homeSeatController.prompt(player,{standOnly:true,touch:isTouchDevice});
+  if(stand)return stand;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
   const wardrobe = prompt?.kind !== "exit" && interiorState.propertyAccess !== "tour" &&
     interiorState.property?.access !== "tour" ? wardrobeAt(interiorState.type, player) : null;
@@ -1294,6 +1305,10 @@ function interiorPrompt() {
     const label=fridgeText("open");
     return {kind:"fridge",placement,text:isTouchDevice?label:"E · "+label};
   }
+  const sit=prompt?.kind!=="exit" && homeSeatController.prompt(player,{touch:isTouchDevice,
+    guestFixture:interiorWorld.people?.homeActivity?.seatFixtureId,
+  });
+  if(sit)return sit;
   if (!prompt) {
     if (isBarInterior(interiorState.type) && !npcUi.conversation) {
       return { kind: "rain", text: isTouchDevice ? "Make it rain!" : "E · Make it rain!" };
@@ -1356,6 +1371,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     } else if(prompt.kind==="fridge"){
       npcUi.hideDialogue();
       openHomeFridge();
+    } else if(prompt.kind==="sitHomeSeat" || prompt.kind==="standHomeSeat"){
+      homeSeatController.request(prompt.kind==="sitHomeSeat"?"sit":"stand");
     } else if (prompt.kind === "companion") {
       if(!characterMenu.openNearby())companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
@@ -2215,6 +2232,7 @@ const net = new NetClient({
     if (status !== "online") {
       wardrobeMenu?.close(true);
       fridgeMenu?.close(true);
+      homeSeatController.clear();
       pendingHomeInvite=null;
       worldSpeech.clear();
       pendingStreetTalk = null;
@@ -2360,7 +2378,7 @@ const net = new NetClient({
     if (msg.inside && msg.visitId === interiorState?.visitId && msg.property &&
         interiorState.property?.access !== msg.property.access) {
       interiorState.property = msg.property;
-      if(msg.property.access === "tour"){wardrobeMenu?.close(true);fridgeMenu?.close(true);}
+      if(msg.property.access === "tour"){wardrobeMenu?.close(true);fridgeMenu?.close(true);homeSeatController.clear();}
       const prefix = t(msg.property.access === "owner" ? "Your home" : "Open house tour");
       if(!maybeShowHomeInviteHint())showPickupToast(prefix + " · " + msg.property.name);
       docksidePhone.refreshHomeInvite();
@@ -2442,6 +2460,7 @@ const net = new NetClient({
   },
   onInteriorResult(msg) {
     if (!interiorState || msg.visitId !== interiorState.visitId) return;
+    if(msg.action===HOME_SEAT_ACTION){homeSeatController.receive(msg);return;}
     if(msg.action===HOME_FRIDGE_ACTION){
       if(msg.ok && msg.itemId)collectingBag.setItemQuantity(msg.itemId,msg.itemQuantity);
       fridgeMenu?.receive(msg);
@@ -5795,6 +5814,10 @@ function tick(now) {
 
   const allVehicles = getAllEnterableVehicles();
   const footInput = (handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || homeMenuOpen()) ? {} : footControls;
+  if(interiorState)homeSeatController.update({
+    moving:Boolean(footInput.up||footInput.down||footInput.left||footInput.right),
+    jumping:player.isJumping,interrupted:missionBlocksSocialMessages(),
+  });
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
   }
@@ -5902,7 +5925,8 @@ function tick(now) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
         : prompt.kind==="exit" ? "LEAVE" : prompt.kind==="companion" ? companionText("open_companion_menu")
-          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : prompt.kind==="fridge" ? fridgeText("open") : "SHOP";
+          : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : prompt.kind==="fridge" ? fridgeText("open")
+            : prompt.label??"SHOP";
       if (!isTouchDevice && prompt.kind === "talk" && isSidePromptNpc(prompt.actor)) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }

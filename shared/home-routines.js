@@ -190,12 +190,16 @@ export function homeRoute(visit,from,to,extraWalkable=null) {
   return dateRoute(visit,from,to,HOME_GUEST_RADIUS,p=>
     homeCanStand(visit,p,HOME_GUEST_RADIUS+.015) && (!extraWalkable || extraWalkable(p)));
 }
+export function homeApproachNear(type,pos,point,radius=.63) {
+  if(!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z) || distance(pos,point)>radius)return false;
+  const walls=interiorRoom(type).walls;
+  return !walls?.some(w=>[.25,.5,.75].some(f=>wallDistance(w,{
+    x:pos.x+f*(point.x-pos.x),z:pos.z+f*(point.z-pos.z),
+  })<.12));
+}
 export function fridgeAt(type,pos) {
-  if(!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z))return null;
-  const room=interiorRoom(type);
   return homeFurnitureSites(type).find(site=>site.action.id==="fridge" &&
-    site.approach.some(p=>distance(p,pos)<=.63 &&
-      !room.walls?.some(w=>[.25,.5,.75].some(f=>wallDistance(w,{x:pos.x+f*(p.x-pos.x),z:pos.z+f*(p.z-pos.z)})<.12))))??null;
+    site.approach.some(point=>homeApproachNear(type,pos,point)))??null;
 }
 
 const interests = Object.freeze({

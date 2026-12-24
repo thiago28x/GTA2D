@@ -379,3 +379,20 @@ test("safely reachable décor reflects the actual mounted room, not a raw prop h
   expect(roomsWithPlants).toBeGreaterThanOrEqual(6);
   expect(roomsWithLight).toBeGreaterThanOrEqual(6);
 });
+
+test("Jacaranda glances outward without a repeat stall; Suncoast can leave from its actual threshold",()=>{
+  for(const [type,x,z] of [["jacaranda_ranch",-.59721912,-.81443824],["suncoast_lanai_court",-.41000017,-1.14956998]]){
+    const v=createVisit(type,"door");
+    v.propertyAccess="owner";v.property={id:"our-home",access:"owner"};
+    const g=createHomeGuest(v,companionProfile(kandy),0,()=>.15,{present:true});
+    const actor={x,z,heading:0,seat:0,routine:"party_follow"};
+    homeGuestLeave(g,1000);
+    let ended;
+    for(let t=1050;t<8000;t+=50){
+      const result=stepHomeGuest(g,v,actor,t);
+      expect(homeCanStand(v,actor),type).toBe(true);
+      if(result?.kind==="done"){ended=result;break;}
+    }
+    expect(ended,type).toEqual({kind:"done",doorway:true});
+  }
+});
