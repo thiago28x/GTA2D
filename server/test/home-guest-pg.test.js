@@ -92,7 +92,8 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     };
     expect((await sendStorage(c,"list")).ok).toBe(false);
     expect((await sendStorage(a,"list",null,crypto.randomUUID(),sc.visitId)).code).toBe("STALE_VISIT");
-    expect((await sendStorage(a,"take","crab-red")).code).toBe("INVALID_TRANSACTION");
+    expect((await sendStorage(a,"take","crab-red")).code).toBe("FRIDGE_MISSING_ITEM");
+    expect((await sendStorage(a,"take","__proto__")).code).toBe("INVALID_TRANSACTION");
     await server.store.applyEconomyTx({playerId:a.p.id,idempotencyKey:"mango-"+a.p.id,itemId:"mango",deltaQty:2,reason:"test_grant"});
     const saved=await sendStorage(a,"put","mango","test-fridge-receipt");
     expect(saved).toMatchObject({ok:true,bag:[{itemId:"mango",quantity:1}],stored:[{itemId:"mango",quantity:1}]});

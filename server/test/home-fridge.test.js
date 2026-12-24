@@ -12,7 +12,7 @@ import {
 const seed={propertyId:"vice-key-1:test-deed",regionId:"vice-key-1",modelId:"trailer_gulfstream",name:"Test home",capacity:1,garageId:"test-deed"};
 const setup=async (store,id)=>{
   await store.loadOrCreatePlayer({id,username:id,spawn:{x:1,z:2,heading:0}});
-  store.sessionHousing.grant(id,{...seed,id:seed.propertyId},"story");
+  return store.sessionHousing.grant(id,{...seed,id:seed.propertyId},"story");
 };
 const request=(playerId,op,itemId=null,txId=crypto.randomUUID())=>({playerId,propertyId:seed.propertyId,op,itemId,txId});
 const row=(itemId,quantity)=>({itemId,quantity});
@@ -142,4 +142,24 @@ test("a detached guest settles a held fixture request without moving an item",as
   expect(interior.homeGuestFixture).toBeNull();
   expect(interior.homeStorageIntent).toBeNull();
   expect(interior.busy).toBe(false);
+});
+
+
+test("stored reclassified stacks can be recovered and retired ids are preserved",async()=>{
+  const store=createStore();
+  const id="owner-old",deed=await setup(store,id);
+  // Emulate a save from a catalog in which sparkPlug was cold-eligible,
+  // without editing any item definition, grant path or production data.
+  store.homeFridges=new Map([[deed.id,new Map([["sparkPlug",2],["retired-test-item",5]])]]);
+  const snapshot=await store.transactHomeFridge(request(id,"list"));
+  expect(snapshot.stored).toEqual([row("sparkPlug",2)]);
+  expect(snapshot.fridgeSlots).toBe(2);
+  expect(snapshot.unavailableStored).toBe(1);
+  expect((await store.transactHomeFridge(request(id,"put","sparkPlug"))).code).toBe("INVALID_TRANSACTION");
+  const receipt=await store.transactHomeFridge(request(id,"take","sparkPlug"));
+  expect(receipt).toMatchObject({ok:true,stored:[row("sparkPlug",1)],itemQuantity:1,unavailableStored:1});
+  expect(await store.getInventory(id)).toEqual([row("sparkPlug",1)]);
+  expect((await store.transactHomeFridge(request(id,"take","crab-red"))).code).toBe("FRIDGE_MISSING_ITEM");
+  expect((await store.transactHomeFridge(request(id,"take","retired-test-item"))).code).toBe("INVALID_TRANSACTION");
+  expect(store.homeFridges.get(deed.id).get("retired-test-item")).toBe(5);
 });

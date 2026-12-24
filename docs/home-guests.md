@@ -29,3 +29,10 @@ Walk up to the refrigerator in a home you own and press **E** (or tap **Open fri
 - The console and protocol cannot access a neighbor's fridge, even at the same exterior address. The server checks the current owned visit, actual fixture reach, and the real holder of the deed. The ordinary bag and home compartments change together in the same database transaction and create one zero-cash receipt. A timed-out move can be rechecked with the same request; it cannot be applied twice.
 - Inventory contents are durable with Postgres, scoped to one deed, and tested across a game-server restart. Solo storage uses the same rules and the active save session's bag/deed lifetime. Tours and mission preview copies never share your storage.
 - The visitor's drink, snack and cooking props are cosmetic. She can't take ingredients or make free items from your inventory. No freshness or decay timers.
+
+
+### Future containers and catalog changes
+
+The fridge is the only durable item container in this pass. Shelves, dressers and displays are furnishing affordances, not extra inventory. Future storage can use the same owner/visit/range checks, deed scope, player-row lock and atomic bag receipt. Add new containers only after the items/RPG stack and entitlement rules are agreed, without duplicating the item catalog or creating a second currency. Any future property sale or deed transfer must explicitly handle the contents before deleting or moving a deed.
+
+A previously stored, still-known stack can be taken out even if its category is no longer fridge-eligible. This does not let players put that item back or withdraw an item they never stored. If an item ID is retired or ceases to be a bag stack, its quantity stays in the database and its row is shown as a reserved, unavailable slot. Restoring the catalog ID makes it recoverable again; this code does not silently delete or convert it.

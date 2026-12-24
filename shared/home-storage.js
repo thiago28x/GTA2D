@@ -13,8 +13,9 @@ export function fridgeStackSize(id) {
   return item && (["fruit","pantry","drink","beverage"].includes(item.family) ||
     item.subtype==="treeFruit" || item.subtype==="drink") ? bagStackSize(id) : 0;
 }
+const storableId=(id,op)=>typeof id==="string" && (op==="put"?fridgeStackSize(id):op==="take"?bagStackSize(id):0)>0;
 export const validFridgeOperation=({op,itemId,txId})=>typeof txId==="string" && /^[\w-]{8,64}$/.test(txId) &&
-  (op==="list" ? itemId==null : (op==="put" || op==="take") && !!fridgeStackSize(itemId));
+  (op==="list" ? itemId==null : storableId(itemId,op));
 export const fridgeReceiptKey=({playerId,txId})=>"home-fridge:"+playerId+":"+txId;
 export const fridgeReason=op=>"home_fridge_"+op;
 export function fridgeReceiptMatches(saved,{playerId,itemId,op},deedId) {
@@ -25,15 +26,19 @@ export function fridgeReceiptMatches(saved,{playerId,itemId,op},deedId) {
 
 const quantity=(rows,id)=>rows.find(r=>r.itemId===id)?.quantity??0;
 const rowsWith=(rows,itemId,q)=>[...rows.filter(r=>r.itemId!==itemId),...(q>0?[{itemId,quantity:q}]:[])];
-const profile=rows=>rows.filter(row=>row.quantity>0 && fridgeStackSize(row.itemId))
+const profile=(rows,eligible)=>rows.filter(row=>row.quantity>0 && eligible(row.itemId))
   .sort((a,b)=>a.itemId.localeCompare(b.itemId));
+// Retired rows are kept so a later restored id can be retrieved. Their
+// former stack max is not known; each row reserves at least one slot.
+const countRetired=rows=>rows.reduce((count,row)=>count+Number(row.quantity>0&&!bagStackSize(row.itemId)),0);
+const coldSlots=rows=>bagSlots(rows)+countRetired(rows);
 export function homeFridgeSnapshot(bag,stored,itemId=null,replay=false) {
-  return {ok:true,bag:profile(bag),stored:profile(stored),bagSlots:bagSlots(bag),bagCapacity:BAG_SLOTS,
-    fridgeSlots:bagSlots(stored),fridgeCapacity:HOME_FRIDGE_SLOTS,
+  return {ok:true,bag:profile(bag,fridgeStackSize),stored:profile(stored,bagStackSize),bagSlots:bagSlots(bag),bagCapacity:BAG_SLOTS,
+    unavailableStored:countRetired(stored),fridgeSlots:coldSlots(stored),fridgeCapacity:HOME_FRIDGE_SLOTS,
     ...(itemId?{itemId,itemQuantity:quantity(bag,itemId),idempotentReplay:replay}:{})};
 }
 export function planFridgeTransfer(bag,stored,{op,itemId}) {
-  if(!fridgeStackSize(itemId) || (op!=="put" && op!=="take"))return deny("INVALID_TRANSACTION");
+  if(!storableId(itemId,op))return deny("INVALID_TRANSACTION");
   const priorBag=quantity(bag,itemId),priorStored=quantity(stored,itemId);
   if(!validInventoryQuantity(priorBag) || !validInventoryQuantity(priorStored))return deny("INVALID_TRANSACTION");
   const deltaQty=op==="put"?-1:1, bagQty=priorBag+deltaQty, storedQty=priorStored-deltaQty;
@@ -41,7 +46,7 @@ export function planFridgeTransfer(bag,stored,{op,itemId}) {
   if(!validInventoryQuantity(bagQty) || !validInventoryQuantity(storedQty))return deny("INVALID_TRANSACTION");
   const nextBag=rowsWith(bag,itemId,bagQty),nextStored=rowsWith(stored,itemId,storedQty);
   if(op==="take" && bagSlots(nextBag)>BAG_SLOTS)return deny("BAG_FULL");
-  if(op==="put" && bagSlots(nextStored)>HOME_FRIDGE_SLOTS)return deny("FRIDGE_FULL");
+  if(op==="put" && coldSlots(nextStored)>HOME_FRIDGE_SLOTS)return deny("FRIDGE_FULL");
   return {ok:true,deltaQty,bagQty,storedQty,nextBag,nextStored};
 }
 
