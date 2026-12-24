@@ -2,11 +2,12 @@ import {serviceRoom, serviceProp as prop, zone} from "./service-room-layout.js";
 
 // Expanded art-only warehouse pocket. The existing exterior on Vice Key is
 // deliberately unchanged until the location author picks a matching shell.
-// Floor 166.1 m² (previously 55.25); double-height 6.3 m. The upper deck is
+// Floor 166.1 m² (previously 55.25); double-height 5.67 m. The upper deck is
 // explicit metadata and model geometry, not an extra ground collision layer.
-const width=11.3,depth=14.7,height=6.3,deckY=3.05;
+const width=11.3,depth=14.7,height=5.67,deckY=2.745;
 const deck={x:2.72,z:-4.78,w:5.30,d:4.60,y:deckY};
-const stair={x:4.50,z:-.105,w:1.45,d:4.75,h:deckY,heading:0};
+const stairDepth=4.275;
+const stair={x:4.50,z:deck.z+deck.d/2+stairDepth/2,w:1.45,d:stairDepth,h:deckY,heading:0};
 const upper=(type,x,z,heading=0,extra={})=>prop(type,x,z,heading,{...extra,y:deckY+(extra.y??0),level:"mezzanine"});
 
 export const redbanRoom = serviceRoom({
@@ -33,9 +34,9 @@ export const redbanRoom = serviceRoom({
     // Full-height exposed steelwork and two girders. The tall clear center
     // reads as a working boat hangar, not a residential cutaway.
     ...[[-3.65,-3.75],[5.33,-3.75],[-3.65,2.70],[3.65,2.70]].map(([x,z])=>
-      prop("steelColumn",x,z,0,{h:6.14,color:"#48595b"})),
-    prop("steelGirder",.84,-3.75,0,{w:9.46,y:5.92,level:"overhead",color:"#425151"}),
-    prop("steelGirder",0,2.70,0,{w:7.78,y:5.92,level:"overhead",color:"#425151"}),
+      prop("steelColumn",x,z,0,{h:height-.16,color:"#48595b"})),
+    prop("steelGirder",.84,-3.75,0,{w:9.46,y:height-.38,level:"overhead",color:"#425151"}),
+    prop("steelGirder",0,2.70,0,{w:7.78,y:height-.38,level:"overhead",color:"#425151"}),
     // Deck front supports and actual staircase. Deck is raised, and its
     // furniture must not affect the shared ground-level movement.
     prop("steelColumn",.27,-2.58,0,{w:.34,d:.34,h:deckY-.25,color:"#536563"}),
@@ -67,13 +68,13 @@ export const redbanRoom = serviceRoom({
     prop("floorDrain",-1.24,.98,0),
     prop("floorDrain",1.28,-3.18,0),
     // Lower and upper wall lighting; no roof geometry masking the open room.
-    prop("serviceStrip",-2.6,-7.19,0,{y:4.9,w:2.1}),
-    prop("serviceStrip",2.14,-7.19,0,{y:5.59,w:1.85}),
-    prop("serviceStrip",-5.49,-.2,Math.PI/2,{y:4.60,w:1.75}),
-    prop("serviceStrip",5.49,2.95,-Math.PI/2,{y:4.6,w:1.65}),
-    prop("serviceStrip",2.1,-7.19,0,{y:2.48,w:1.4}),
-    prop("wallVent",-5.51,-2.22,Math.PI/2,{y:4.99,w:1.1}),
-    prop("wallVent",5.51,4.52,-Math.PI/2,{y:4.98,w:1.1}),
+    prop("serviceStrip",-2.6,-7.19,0,{y:height-1.4,w:2.1}),
+    prop("serviceStrip",2.14,-7.19,0,{y:height-.71,w:1.85}),
+    prop("serviceStrip",-5.49,-.2,Math.PI/2,{y:height-1.70,w:1.75}),
+    prop("serviceStrip",5.49,2.95,-Math.PI/2,{y:height-1.70,w:1.65}),
+    prop("serviceStrip",2.1,-7.19,0,{y:deckY-.63,w:1.4}),
+    prop("wallVent",-5.51,-2.22,Math.PI/2,{y:height-1.31,w:1.1}),
+    prop("wallVent",5.51,4.52,-Math.PI/2,{y:height-1.32,w:1.1}),
     prop("shutterPanel",-2.22,-7.23,0,{w:3.13,h:3.50,color:"#637471"}),
     prop("noticeBoard",5.50,4.30,-Math.PI/2,{y:1.88}),
     // Real office furniture, all sitting on the elevated deck; the rug,
@@ -89,10 +90,10 @@ export const redbanRoom = serviceRoom({
     upper("wallSconce",5.49,-5.47,-Math.PI/2,{y:1.62}),
   ],
   signs:[
-    {text:"REDBAN BOATYARD",x:-1.55,z:-7.20,y:5.37,heading:0,w:3.65,h:.48},
+    {text:"REDBAN BOATYARD",x:-1.55,z:-7.20,y:height-.93,heading:0,w:3.65,h:.48},
     {text:"MARINE SERVICE",x:-5.49,z:-3.4,y:3.55,heading:Math.PI/2,w:2.02,h:.31},
-    {text:"OFFICE",x:3.95,z:-7.19,y:5.27,heading:0,w:1.55,h:.35},
-    {text:"STORE & PARTS",x:2.2,z:-7.20,y:2.15,heading:0,w:1.83,h:.26},
+    {text:"OFFICE",x:3.95,z:-7.19,y:deckY+2.22,heading:0,w:1.55,h:.35},
+    {text:"STORE & PARTS",x:2.2,z:-7.20,y:deckY-.90,heading:0,w:1.83,h:.26},
   ],
   regions:[
     {label:"Loading entrance",x:.15,z:6.05},
@@ -100,6 +101,6 @@ export const redbanRoom = serviceRoom({
     {label:"Boat work area",x:-2.4,z:-.85},
     {label:"Rear storage",x:-.6,z:-5.15},
     {label:"Lower parts room",x:3.35,z:-5.05},
-    {label:"Stair foot",x:4.50,z:2.91},
+    {label:"Stair foot",x:stair.x,z:stair.z+stair.d/2+.64},
   ],
 });

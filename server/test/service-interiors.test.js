@@ -59,10 +59,9 @@ test("industrial pieces are reused between distinct interior plans",()=>{
 
 test("Redban enlarged hangar has a separate elevated mezzanine and continuous stair geometry",()=>{
   const room=SERVICE_INTERIORS.redbanHangar,m=room.mezzanine;
-  expect(room.width*room.depth).toBeGreaterThanOrEqual(3*6.5*8.5);
-  expect(room.wallHeight).toBeGreaterThanOrEqual(2*3.15);
-  expect(m.y).toBeGreaterThan(2.5);
-  expect(m.y).toBeLessThan(room.wallHeight-2);
+  // Maintain usable headroom on both levels without freezing art dimensions.
+  expect(m.y-homePropSpec(room.props.find(p=>p.type==="mezzanineDeck")).h).toBeGreaterThan(2);
+  expect(room.wallHeight-m.y).toBeGreaterThan(2);
   const deck=room.props.find(p=>p.type==="mezzanineDeck"),stair=room.props.find(p=>p.type==="steelStair");
   expect(deck.y).toBe(m.y);
   expect(stair.h).toBe(m.y);
