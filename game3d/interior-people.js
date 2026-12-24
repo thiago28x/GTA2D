@@ -52,7 +52,7 @@ export class InteriorPeople {
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
       const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:actor.seat ? 1.2 : 1.75, maxDist:16}) : null;
       if (tag) built.group.add(tag);
-      return {actor,built,tag,browseSample:actor.routine==="browse"?createBrowseSample(built,this.type,index):null,prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      return {actor,built,tag,browseSample:!actor.companion && actor.routine==="browse"?createBrowseSample(built,this.type,index):null,prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -63,6 +63,7 @@ export class InteriorPeople {
     old.tag?.removeFromParent();
     old.built.group.removeFromParent();
     disposeDateProp(old.prop);
+    disposeDateProp(old.browseSample);
     clearHomeHand(old);
     old.built.dispose();
   }
