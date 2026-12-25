@@ -2257,7 +2257,7 @@
   <div id="mobileControls" class="mobile-controls" hidden aria-label="Touch controls">
     <div class="mobile-aim-zone" aria-hidden="true"><span class="mobile-aim-reticle"></span></div>
     <div id="mobileStick" class="mobile-stick" role="application"
-      aria-label="Movement joystick; push to the edge to sprint">
+      aria-label="Movement joystick">
       <span id="mobileStickKnob" class="mobile-stick-knob"></span>
     </div>
     <div class="mobile-tool-row">
@@ -2271,6 +2271,8 @@
         aria-label="Enter or exit vehicle">ENTER</button>
       <button id="mobileAscend" class="mobile-control-button" type="button" aria-label="Ascend in helicopter" hidden>UP</button>
       <button id="mobileBrake" class="mobile-control-button" type="button" aria-label="Brake">BRAKE</button>
+      <button id="mobileAccelerate" class="mobile-control-button" type="button" aria-label="Accelerate" hidden>GAS</button>
+      <button id="mobileSprint" class="mobile-control-button" type="button" aria-label="Hold to sprint" hidden>RUN</button>
       <button id="mobileHorn" class="mobile-control-button" type="button" aria-label="Horn">HORN</button>
     </div>
   </div>
@@ -2516,6 +2518,14 @@
               <option value="es">Español</option>
               <option value="it">Italiano</option>
             </select>
+          </div>
+          <div id="mobileDrivingSettings" hidden>
+            <h4 class="settings-subheading">Mobile Driving</h4>
+            <label class="settings-toggle" for="mobileRoadAssist">
+              <span>Road Assist</span>
+              <input id="mobileRoadAssist" type="checkbox" checked aria-describedby="mobileRoadAssistHint" />
+            </label>
+            <p class="settings-graphics-hint" id="mobileRoadAssistHint">Gently helps you follow the road. Steer to take over at any time.</p>
           </div>
           <h4 class="settings-subheading">Graphics</h4>
           <div class="settings-control">

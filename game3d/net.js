@@ -419,10 +419,12 @@ export class NetClient {
     if (prev) {
       if (prev.up !== input.up || prev.down !== input.down || prev.left !== input.left ||
           prev.right !== input.right || prev.sprint !== input.sprint || prev.brake !== input.brake ||
+          Boolean(prev.serviceBrake) !== Boolean(input.serviceBrake) ||
+          (prev.moveX === undefined) !== (input.moveX === undefined) ||
           (prev.throttle === undefined) !== (input.throttle === undefined) ||
           Boolean(prev.jump) !== Boolean(input.jump) || Boolean(prev.horn) !== Boolean(input.horn)) {
         this.sendInput(prev, prev.dt);
-      } else if (input.throttle !== undefined) {
+      } else if (input.throttle !== undefined || input.moveX !== undefined) {
         // Blend only the portion of this frame inside the unfinished tick.
         // Direction changes and releases still flush immediately above.
         const used = Math.min(dt, step - prev.dt);
@@ -430,8 +432,14 @@ export class NetClient {
         const weight = used / duration;
         const blended = {
           ...sample, dt: duration,
-          throttle: prev.throttle + (input.throttle - prev.throttle) * weight,
-          steer: prev.steer + (input.steer - prev.steer) * weight,
+          ...(input.throttle !== undefined ? {
+            throttle: prev.throttle + (input.throttle - prev.throttle) * weight,
+            steer: prev.steer + (input.steer - prev.steer) * weight,
+          } : {}),
+          ...(input.moveX !== undefined ? {
+            moveX: prev.moveX + (input.moveX - prev.moveX) * weight,
+            moveY: prev.moveY + (input.moveY - prev.moveY) * weight,
+          } : {}),
         };
         if (duration + 1e-9 < step) {
           this.unsentInput = blended;
@@ -457,6 +465,8 @@ export class NetClient {
       seq,
       dt,
       ...(input.throttle !== undefined ? { throttle: input.throttle, steer: input.steer } : {}),
+      ...(input.moveX !== undefined ? { moveX: input.moveX, moveY: input.moveY } : {}),
+      ...(input.serviceBrake ? { serviceBrake: true } : {}),
       up: Boolean(input.up),
       down: Boolean(input.down),
       left: Boolean(input.left),
@@ -546,7 +556,8 @@ export class NetClient {
     if (!this.visitId || !this.isOnline || dt <= 0) return;
     const keys = (+!!input.up) | (input.down<<1) | (input.left<<2) | (input.right<<3) | (input.sprint<<4);
     if (!(keys & 15) && !moving && !this.indoorSteps.length) return;
-    this.indoorSteps.push([dt,azimuth,keys]);
+    this.indoorSteps.push(input.moveX === undefined ? [dt, azimuth, keys]
+      : [dt, azimuth, keys, input.moveX, input.moveY]);
     this.indoorTime += dt;
     if (this.indoorTime >= .15 || this.indoorSteps.length >= 48 || (!(keys & 15) && !moving)) {
       this.flushInteriorInput();

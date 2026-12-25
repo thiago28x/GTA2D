@@ -38918,8 +38918,32 @@
   },
   "traffic": {
     "spacing": 60,
-    "limit": 58,
-    "roads": {}
+    "limit": 44,
+    "roads": {
+      "blue-north-long": 0.78,
+      "blue-west-cap": 0.42,
+      "blue-west-coast": 0.42,
+      "blue-south-long": 0.78,
+      "blue-north-west-cross": 0.42,
+      "blue-north-slope": 0.42,
+      "blue-south-slope": 0.42,
+      "blue-market-arc": 0.42,
+      "blue-mid-terrace-cut-1": 0.42,
+      "blue-north-neck": 0.42,
+      "blue-central-wing": 0.42,
+      "blue-market-to-east": 0.42,
+      "blue-north-east-spur": 0.42,
+      "blue-eastern-crescent": 0.42,
+      "blue-south-kidney": 0.42,
+      "blue-south-neck": 0.42,
+      "blue-south-er": 0.42,
+      "blue-lower-east": 0.42,
+      "blue-east-long": 0.78,
+      "blue-harbor-hill": 0.42,
+      "blue-east-south-fork": 0.42,
+      "road-lane-mxut04zy-1": 0.42,
+      "road-suburb-mxxf3mrq-1": 0.42
+    }
   },
   "furniture": {
     "movedPoles": {

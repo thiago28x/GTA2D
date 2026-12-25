@@ -147,6 +147,39 @@ body.th-game.touch-device #mobileAction .mobile-action-vehicle-name {
 }
 body.th-game.touch-device #mobileAscend { grid-area: 1 / 1; }
 body.th-game.touch-device #mobileBrake { grid-area: 1 / 2; }
+body.th-game.touch-device #mobileSprint { grid-area: 1 / 1; }
+/* Driving: side-by-side primary pedals, small utility buttons above them.
+   The left thumb remains on a dedicated horizontal steering stick. */
+body.th-game.touch-device #mobileControls[data-mode="road"] .mobile-stick::before { display: none; }
+body.th-game.touch-device #mobileControls[data-mode="road"] .mobile-button-cluster {
+  width: auto;
+  grid-template-columns: 44px var(--touch-control-size) var(--touch-action-size);
+}
+body.th-game.touch-device #mobileControls[data-mode="road"] #mobileHorn { grid-area: 1 / 1; width: 44px; }
+body.th-game.touch-device #mobileControls[data-mode="road"] #mobileFire { grid-area: 1 / 2; }
+body.th-game.touch-device #mobileControls[data-mode="road"] #mobileAction {
+  grid-area: 1 / 3; width: var(--touch-control-size); height: var(--touch-control-size); min-height: 44px;
+}
+body.th-game.touch-device #mobileControls[data-mode="road"] #mobileBrake,
+body.th-game.touch-device #mobileAccelerate {
+  height: var(--touch-action-size);
+  line-height: 1.1;
+  padding: 3px;
+  font-size: 10px;
+}
+body.th-game.touch-device #mobileControls[data-mode="road"] #mobileBrake {
+  grid-area: 2 / 2;
+  background: #f7c7b5;
+  white-space: pre-line;
+  font-size: 9px;
+}
+body.th-game.touch-device #mobileAccelerate {
+  grid-area: 2 / 3;
+  width: var(--touch-action-size);
+  background: #ffd447;
+}
+body.th-game.touch-device #mobileControls[data-mode="road"] #mobileBrake:active { background: #ee9c82; }
+body.th-game.touch-device #mobileAccelerate:active { background: #eca517; }
 body.th-game.touch-device #mobileHorn { grid-area: 1 / 1; }
 body.th-game.touch-device #mobileAscend:not([hidden]) ~ #mobileHorn { grid-area: 2 / 1; }
 body.th-game.touch-device #mobileAction:not([hidden]) + #mobileAscend { align-self: end; }
@@ -343,7 +376,7 @@ body.th-game.touch-device:has(#vice-key-phone:not([hidden]))
 body.th-game.touch-device:is([data-touch-hud="choice"],[data-touch-hud="dialogue"],:has(#npcDialogue:not([hidden])))
   :is(.touch-hud-notices,#weaponHud,.mobile-tool-row,.mobile-aim-reticle,#crimeFx,.vk-rain-hype) { display: none !important; }
 body.th-game.touch-device:is([data-touch-hud="choice"],[data-touch-hud="dialogue"])
-  :is(#mobileFire,#mobileBrake,#mobileHorn,#mobileAscend) { visibility: hidden; }
+  :is(#mobileFire,#mobileBrake,#mobileHorn,#mobileAscend,#mobileAccelerate,#mobileSprint) { visibility: hidden; }
 body.th-game.touch-device[data-touch-hud="choice"] #mobileAction,
 body.th-game.touch-device[data-touch-hud="dialogue"]:has(#npcDialogue:not([hidden])) #mobileAction { visibility: hidden; }
 body.th-game.touch-device[data-touch-hud="cinematic"] :is(#chatWindow,#vice-key-phone) { display: none !important; }

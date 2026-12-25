@@ -1,48 +1,96 @@
 import { describe, expect, test } from "bun:test";
-import { sampleTouchStick, touchDriveInput } from "./touch-joystick.js";
+import { createTouchPedals, sampleTouchPedals, sampleTouchStick, touchDriveInput,
+  touchLegacyInput, touchWalkInput, usesTouchRoadControls } from "./touch-joystick.js";
+import { getCameraRelativeMoveDir, stepPlayerOnFoot } from "../shared/player-physics.js";
+import { stepVehicle } from "../shared/vehicle-physics.js";
+import { getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { sanitizeInput, hasSafeMovementScalars } from "../shared/protocol.js";
+import { moveInside } from "../shared/interior-service.js";
 
-describe("touch joystick", () => {
-  test("center is neutral and lighter motion walks", () => {
-    const center = sampleTouchStick(2, -4, 40, true);
-    expect(center).toMatchObject({ left: false, right: false, up: false, down: false, sprint: false });
-    expect(sampleTouchStick(0, -20, 40)).toMatchObject({ up: true, down: false, sprint: false });
-  });
-  test("sprints at the edge in every direction without overshooting the ring", () => {
-    expect(sampleTouchStick(-100, 0, 40)).toMatchObject({ dx: -40, dy: 0, left: true, sprint: true });
-    expect(sampleTouchStick(25, -25, 40)).toMatchObject({ up: true, right: true, sprint: true });
-    const capped = sampleTouchStick(60, 80, 40);
-    expect(Math.hypot(capped.dx, capped.dy)).toBeCloseTo(40);
-  });
-  test("small edge movement maintains sprint until the stick moves inward", () => {
-    expect(sampleTouchStick(35, 0, 40).sprint).toBe(true);
-    expect(sampleTouchStick(32, 0, 40).sprint).toBe(false);
-    expect(sampleTouchStick(32, 0, 40, true).sprint).toBe(true);
-    expect(sampleTouchStick(26, 0, 40, true)).toMatchObject({ right: true, sprint: false });
-  });
+const car = () => ({ x: 0, z: 0, heading: 0, speed: 0 });
+const person = () => ({ x: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, animPhase: 0 });
+const hatch = getVehicleSpec("redHatchback");
 
-  test("road controls ignore drift and map each axis progressively in both directions", () => {
-    const drive = (x, y) => touchDriveInput({ sprint: false }, sampleTouchStick(x, y, 40), { category: "sports" });
-    expect(drive(5, 6)).toMatchObject({ throttle: 0, steer: 0, up: false, left: false });
-    expect(drive(4, -40)).toMatchObject({ throttle: 1, steer: 0, sprint: false });
-    expect(drive(0, 60)).toMatchObject({ throttle: -1, steer: 0, down: true });
-    expect(drive(-50, 0)).toMatchObject({ throttle: 0, steer: 1, left: true });
-    const half = drive(20, -20);
-    expect(half.throttle).toBeGreaterThan(0);
-    expect(half.throttle).toBeLessThan(0.5);
-    expect(half.steer).toBeLessThan(0);
-    expect(half.steer).toBeGreaterThan(-0.5);
-    expect(drive(-20, 20)).toMatchObject({ throttle: -half.throttle, steer: -half.steer });
-    expect(drive(40, -40).throttle).toBeGreaterThan(half.throttle);
-    expect(drive(40, -40).steer).toBeLessThan(half.steer);
+describe("mobile thumb controls", () => {
+  test("radial walking has a dead zone and no automatic sprint even at full travel", () => {
+    const light = sampleTouchStick(12, -12, 40), full = sampleTouchStick(60, -60, 40);
+    expect(sampleTouchStick(2, -3, 40)).toMatchObject({ moveX: 0, moveY: 0 });
+    expect(light.moveX).toBe(light.moveY);
+    expect(Math.hypot(light.moveX, light.moveY)).toBeGreaterThan(0.2);
+    expect(Math.hypot(light.moveX, light.moveY)).toBeLessThan(0.4);
+    expect(Math.hypot(full.moveX, full.moveY)).toBeCloseTo(1);
+    expect(touchWalkInput({}, full).sprint).toBe(false);
+    expect(touchWalkInput({}, light, true).sprint).toBe(true);
+    expect(getCameraRelativeMoveDir({ up: true }, 0)).toEqual({ x: 0, z: -1, moving: true });
   });
 
-  test("keeps buttons independent and leaves keyboard, boat and flight inputs alone", () => {
-    const input = { up: true, brake: true, horn: true };
-    const stick = sampleTouchStick(0, -20, 40);
-    expect(touchDriveInput(input, stick, { category: "motorcycle" })).toMatchObject({ ...input, throttle: stick.throttle });
-    expect(touchDriveInput(input, null, { category: "sports" })).toBe(input);
-    for (const category of ["aircraft", "watercraft"]) {
-      expect(touchDriveInput(input, stick, { category })).toBe(input);
+  test("same diagonal and light walking speed in client, server and interior packets", () => {
+    const touch = touchWalkInput({}, sampleTouchStick(13, -14, 40));
+    const wire = sanitizeInput({ ...touch, dt: 0.05, azimuth: 0 });
+    expect(wire).toMatchObject({ moveX: touch.moveX, moveY: touch.moveY });
+    const local = person(), server = person(), indoor = { position: person(), obstacles: [],
+      visitId: "test", credit: 1, lastMove: 0 };
+    const steps = Array.from({length: 16}, () => [0.05, 0, 9, touch.moveX, touch.moveY]);
+    for (const _ of steps) {
+      stepPlayerOnFoot(local, touch, 0.05, { azimuth: 0, interior: true });
+      stepPlayerOnFoot(server, wire, 0.05, { azimuth: 0, interior: true });
     }
+    expect(moveInside(indoor, { visitId: "test", steps }, 2000)).toBe(true);
+    expect(local).toEqual(server);
+    expect(local).toEqual(indoor.position);
+    expect(local.speed).toBeGreaterThan(0.9);
+    expect(local.speed).toBeLessThan(2.4);
+    expect(local.animState).toBe("walk");
+    expect(moveInside(indoor, { visitId: "test", steps: [[0.05, 0, 9, 2, 0]] }, 2100)).toBe(false);
+    expect(hasSafeMovementScalars({ moveX: [] })).toBe(false);
+    expect(sanitizeInput({ moveX: 40, moveY: -40 })).toMatchObject({ moveX: 1, moveY: -1 });
+  });
+
+  test("horizontal steering is independent of vertical finger drift and pedals", () => {
+    const steer = sampleTouchStick(30, -2, 40, true);
+    expect(steer).toEqual(sampleTouchStick(30, -200, 40, true));
+    expect(steer.dy).toBe(0);
+    expect(sampleTouchStick(5, 80, 40, true).steer).toBe(0);
+    const pedals = createTouchPedals();
+    expect(touchDriveInput({}, steer, pedals, 0, 0.05)).toMatchObject({ steer: steer.steer, throttle: 0 });
+    pedals.gas = true;
+    expect(touchDriveInput({}, steer, pedals, 0, 0.05)).toMatchObject({ steer: steer.steer, throttle: 0.23 });
+  });
+
+  test("accelerator starts soft then ramps up, brake stops without drifting and only then reverses", () => {
+    const p = createTouchPedals(), s = car(), dt = 0.05;
+    p.gas = true;
+    for (let i = 0; i < 6; i++) stepVehicle(s, touchDriveInput({}, null, p, s.speed, dt), dt, [], hatch);
+    expect(s.speed).toBeGreaterThan(0.7);
+    expect(s.speed).toBeLessThan(1.6);
+    for (let i = 0; i < 24; i++) stepVehicle(s, touchDriveInput({}, null, p, s.speed, dt), dt, [], hatch);
+    expect(s.speed).toBeGreaterThan(7);
+    p.brake = true; // beats the accelerator
+    while (s.speed > 0) {
+      const input = touchDriveInput({}, null, p, s.speed, dt);
+      expect(input).toMatchObject({ throttle: 0, serviceBrake: true });
+      expect(input.brake).not.toBe(true);
+      stepVehicle(s, sanitizeInput({ ...input, dt }), dt, [], hatch);
+      expect(s.speed).toBeGreaterThanOrEqual(0);
+    }
+    for (let i = 0; i < 4; i++) expect(sampleTouchPedals(p, 0, dt)).toEqual({ throttle: 0, serviceBrake: true });
+    const reverse = touchDriveInput({}, null, p, 0, dt);
+    expect(reverse.throttle).toBeLessThan(0);
+    stepVehicle(s, reverse, dt, [], hatch);
+    expect(s.speed).toBeLessThan(0);
+    p.brake = false;
+    expect(touchDriveInput({}, null, p, s.speed, dt)).toMatchObject({ throttle: 0, serviceBrake: true });
+    p.gas = false;
+    expect(touchDriveInput({}, null, p, 0, dt)).toMatchObject({ throttle: 0, serviceBrake: false });
+  });
+
+  test("physical keyboard falls through; water and air retain the old stick mapping", () => {
+    const keyboard = {up: true, right: true, brake: true};
+    expect(touchDriveInput(keyboard, null, createTouchPedals(), 10, 0.05)).toBe(keyboard);
+    for (const spec of [{ category: "aircraft" }, { category: "watercraft" }, { flight: "amphibian" }]) {
+      expect(usesTouchRoadControls(spec)).toBe(false);
+    }
+    expect(usesTouchRoadControls(hatch)).toBe(true);
+    expect(touchLegacyInput({}, sampleTouchStick(36, -15, 40))).toEqual({ up: true, down: false, left: false, right: true });
   });
 });

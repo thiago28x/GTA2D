@@ -463,7 +463,8 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   const sinking = Boolean(state.sinking || state.state === "sinking");
   const startSpeed = state.speed;
   const startHeading = state.heading;
-  const throttle = sinking ? 0 : vehicleThrottle(input);
+  const serviceBrake = !sinking && input?.serviceBrake === true;
+  const throttle = sinking || serviceBrake ? 0 : vehicleThrottle(input);
   const steer = sinking ? 0 : vehicleSteer(input);
 
   const effectiveMaxSpeed = (spec.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * speedMult;
@@ -482,6 +483,9 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     const waterDecay = Math.exp(-3.6 * clampedDt);
     state.speed *= waterDecay;
     if (Math.abs(state.speed) < 0.05) state.speed = 0;
+  } else if (serviceBrake) {
+    // The touch brake pedal stops without turning into a drift handbrake.
+    state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), brakeDecel * clampedDt);
   } else if (throttle === 0 || (Math.abs(throttle) < 1 && reachedTarget)) {
     state.speed += clamp(targetSpeed - state.speed, -drag * clampedDt, drag * clampedDt);
   } else if (throttle > 0) {

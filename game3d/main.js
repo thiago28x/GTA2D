@@ -161,7 +161,8 @@ import { AmbientPlaneSystem } from "./ambient-plane.js";
 // Road traffic & parked cars are server-authoritative via WorldVehiclesManager
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
-import { sampleTouchStick, touchDriveInput } from "./touch-joystick.js";
+import { createTouchPedals, sampleTouchStick, touchDriveInput, touchLegacyInput, touchWalkInput, usesTouchRoadControls } from "./touch-joystick.js";
+import { buildTouchRoadAssist, readRoadAssist, touchRoadSteer, writeRoadAssist } from "./touch-road-assist.js";
 import { gamePage, hasTouchControls } from "./mobile-orientation.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
@@ -270,6 +271,9 @@ const mobileActionButton = document.getElementById("mobileAction");
 const touchActionHud = createTouchActionHud(mobileActionButton, t);
 const mobileAscendButton = document.getElementById("mobileAscend");
 const mobileBrakeButton = document.getElementById("mobileBrake");
+const mobileAccelerateButton = document.getElementById("mobileAccelerate");
+const mobileSprintButton = document.getElementById("mobileSprint");
+const roadAssistToggle = document.getElementById("mobileRoadAssist");
 const mobileHornButton = document.getElementById("mobileHorn");
 const mobileGyroButton = document.getElementById("mobileGyro");
 const mobileGyroCalibrateButton = document.getElementById("mobileGyroCalibrate");
@@ -312,7 +316,14 @@ const hudToggleInputs = {
   weapons: document.getElementById("hudToggleWeapons"),
 };
 
+let roadAssistEnabled = isTouchDevice && readRoadAssist(localStorage);
 if (isTouchDevice) {
+  document.getElementById("mobileDrivingSettings").hidden = false;
+  roadAssistToggle.checked = roadAssistEnabled;
+  roadAssistToggle.addEventListener("change", () => {
+    roadAssistEnabled = roadAssistToggle.checked;
+    writeRoadAssist(localStorage, roadAssistEnabled);
+  });
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
@@ -387,6 +398,7 @@ if (languageSelect) {
     setGameLanguage(languageSelect.value);
     languageSelect.value = GAME_LANGUAGE;
     translateGameMarkup(document.body);
+    updateControlsHud();
     applyDrawDistance(drawDistance.preset);
     applyGraphicsQuality();
     npcUi.updateContacts(npcUi.contacts);
@@ -2942,9 +2954,15 @@ const input = {
   sprint: false,
   horn: false,
 };
-let touchStickSprinting = false;
+let touchSprintHeld = false;
 let touchStick = null;
 let touchHelicopterAscending = false;
+let touchMode = "foot";
+let roadAssistIndex = null;
+let roadAssistOverrideLeft = 0;
+const touchPedals = createTouchPedals();
+const mobileReleaseHandlers = new Set();
+let activeStickPointer = null;
 
 function clearGameplayInput() {
   if (isTouchDevice) clearTouchMovement();
@@ -3223,14 +3241,20 @@ function updateControlsHud() {
     mobileFireButton.hidden = !!interiorState || (inVehicle && !canShootInVeh);
     mobileAscendButton.hidden = !isHelicopter;
     if (!isHelicopter) touchHelicopterAscending = false;
-    if (inVehicle) {
-      touchStickSprinting = false;
-      mobileStick.classList.remove("is-sprinting");
+    const road = inVehicle && usesTouchRoadControls(player.vehicle?.spec);
+    const mode = road ? "road" : inVehicle ? "legacy" : "foot";
+    if (touchMode !== mode) {
+      clearTouchMovement();
+      touchMode = mode;
     }
+    mobileControls.dataset.mode = mode;
+    mobileStick.setAttribute("aria-label", t(road ? "Steering joystick" : "Movement joystick"));
+    mobileAccelerateButton.hidden = !road || !!interiorState;
+    mobileSprintButton.hidden = inVehicle || !!interiorState;
     mobileBrakeButton.hidden = !!interiorState;
-    const spaceLabel = t(!inVehicle ? "JUMP" : isHelicopter ? "DOWN" : "BRAKE");
+    const spaceLabel = road ? t("BRAKE") + "\n" + t("REV") : t(!inVehicle ? "JUMP" : isHelicopter ? "DOWN" : "BRAKE");
     mobileBrakeButton.textContent = spaceLabel;
-    mobileBrakeButton.setAttribute("aria-label", spaceLabel);
+    mobileBrakeButton.setAttribute("aria-label", road ? t("Brake; hold at a stop to reverse") : spaceLabel);
     mobileHornButton.hidden = !inVehicle;
   }
 }
@@ -4391,6 +4415,7 @@ installUiClickSounds(sfxUiClick, {
   skip: (el) =>
     el.id === "mobileFire" || el.id === "mobileBrake" ||
     el.id === "mobileHorn" || el.id === "mobileAscend" ||
+    el.id === "mobileAccelerate" || el.id === "mobileSprint" ||
     ((el.classList?.contains("weapon-hud-slot") ||
       el.classList?.contains("weapon-wheel-slot")) && !el.disabled),
 });
@@ -5027,8 +5052,6 @@ window.addEventListener("pointerup", (e) => {
 
 const mobileAimZone = document.querySelector(".mobile-aim-zone");
 const mobileGyroStatus = document.getElementById("mobileGyroStatus");
-const mobileReleaseHandlers = new Set();
-let activeStickPointer = null;
 let activeAimPointer = null;
 let gyroEnabled = false;
 let lastGyroOrientation = null;
@@ -5040,24 +5063,17 @@ function setTouchJoystick(clientX, clientY) {
     clientX - (rect.left + rect.width * 0.5),
     clientY - (rect.top + rect.height * 0.5),
     Math.max(1, rect.width * 0.34),
-    touchStickSprinting,
+    touchMode === "road",
   );
   mobileStickKnob.style.transform =
     `translate(-50%, -50%) translate(${stick.dx}px, ${stick.dy}px)`;
   touchStick = stick;
-  touchStickSprinting = !player.isInVehicle && stick.sprint;
-  mobileStick.classList.toggle("is-sprinting", touchStickSprinting);
-  input.left = stick.left;
-  input.right = stick.right;
-  input.up = stick.up;
-  input.down = stick.down;
+  if (stick.deliberate) roadAssistOverrideLeft = 0.42;
 }
 
 function resetTouchJoystick() {
   activeStickPointer = null;
   touchStick = null;
-  touchStickSprinting = false;
-  input.up = input.down = input.left = input.right = false;
   mobileStick.classList.remove("is-sprinting");
   mobileStickKnob.style.transform = "translate(-50%, -50%)";
 }
@@ -5065,6 +5081,9 @@ function resetTouchJoystick() {
 function clearTouchMovement() {
   resetTouchJoystick();
   for (const release of mobileReleaseHandlers) release();
+  Object.assign(touchPedals, createTouchPedals());
+  touchSprintHeld = false;
+  roadAssistOverrideLeft = 0;
 }
 
 if (isTouchDevice) {
@@ -5124,7 +5143,7 @@ if (isTouchDevice) {
   bindMobileHold(mobileFireButton, () => {
     if (characterMenu.open || characterMenu.waitingForTap) return;
     if (interiorState || (player.isInVehicle && !player.canDriveBy() && player.vehicle?.carId !== "tank")) return;
-    const move = getCameraRelativeMoveDir(input, renderer.azimuth);
+    const move = getCameraRelativeMoveDir(touchWalkInput(input, touchMode === "foot" ? touchStick : null), renderer.azimuth);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
     else if (aimAssist.lastTurn !== player.heading) aimAssist.steering = player.heading;
     pointerAim.fireHeld = true;
@@ -5133,10 +5152,25 @@ if (isTouchDevice) {
   bindMobileHold(mobileAscendButton, () => {
     touchHelicopterAscending = player.isInVehicle && player.vehicle?.carId === "helicopter";
   }, () => { touchHelicopterAscending = false; });
+  bindMobileHold(mobileAccelerateButton, () => { touchPedals.gas = touchMode === "road"; },
+    () => { touchPedals.gas = false; touchPedals.gasTime = 0; });
+  bindMobileHold(mobileSprintButton, () => {
+    touchSprintHeld = touchMode === "foot" && !interiorState;
+    mobileStick.classList.toggle("is-sprinting", touchSprintHeld);
+  }, () => {
+    touchSprintHeld = false;
+    mobileStick.classList.remove("is-sprinting");
+  });
   bindMobileHold(mobileBrakeButton, () => {
-    if (player.isInVehicle) input.brake = true;
+    if (touchMode === "road") touchPedals.brake = true;
+    else if (player.isInVehicle) input.brake = true;
     else if (player.jump()) sfxJump();
-  }, () => { input.brake = false; });
+  }, () => {
+    input.brake = false;
+    touchPedals.brake = false;
+    touchPedals.reversing = false;
+    touchPedals.stoppedTime = 0;
+  });
   bindMobileHold(mobileHornButton, () => {
     if (player.isInVehicle) { input.horn = true; sfxHornStart(); }
   }, () => { input.horn = false; sfxHornStop(); });
@@ -5478,7 +5512,8 @@ window.addEventListener("blur", () => {
 
 window.addEventListener("resize", () => renderer.resize());
 
-const minimapRoads = getRoadLayout(regionMap).sampledRoads;
+const localRoadLayout = getRoadLayout(regionMap);
+const minimapRoads = localRoadLayout.sampledRoads;
 missionNav.setMap(regionMap, minimapRoads, world.colliders);
 
 const minimapHud = createMinimapHud({
@@ -5805,10 +5840,23 @@ function tick(now) {
       run.status === "active" && run.stepIndex === 1 && activeVehicle?.netId === missionState?.storyVehicleId &&
       !islandMap.open && !chat.isVisible,
   });
-  const footControls = !activeVehicle && touchStickSprinting ? { ...input, sprint: true } : input;
-  const vehicleControls = activeVehicle?.carId === "helicopter" && touchHelicopterAscending
-    ? { ...input, sprint: true }
-    : activeVehicle ? touchDriveInput(input, touchStick, activeVehicle.spec) : input;
+  const footControls = isTouchDevice && !activeVehicle && touchMode === "foot"
+    ? touchWalkInput(input, touchStick, touchSprintHeld) : input;
+  let vehicleControls = input;
+  if (isTouchDevice && activeVehicle) {
+    if (touchMode === "road" && usesTouchRoadControls(activeVehicle.spec)) {
+      roadAssistOverrideLeft = Math.max(0, roadAssistOverrideLeft - movementDt);
+      const intentional = Boolean(touchStick?.deliberate || roadAssistOverrideLeft > 0);
+      const braking = touchPedals.brake || input.brake;
+      const assist = roadAssistEnabled && !intentional && !braking && touchOwner === "game" &&
+        !interiorState && !handoffScene && settingsOverlay.hidden
+        ? touchRoadSteer(roadAssistIndex ??= buildTouchRoadAssist(localRoadLayout), activeVehicle) : 0;
+      vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, assist);
+    } else {
+      vehicleControls = touchLegacyInput(input, touchMode === "legacy" ? touchStick : null);
+      if (activeVehicle.carId === "helicopter" && touchHelicopterAscending) vehicleControls = { ...vehicleControls, sprint: true };
+    }
+  }
   if (activeVehicle?.carId === "tank") {
     activeVehicle.targetTurretHeading = isTouchDevice
       ? (aimAssist.steering ?? activeVehicle.heading)

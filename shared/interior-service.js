@@ -58,8 +58,10 @@ export function moveInside(visit, {visitId, steps}, now = Date.now()) {
   if (!visit || visitId !== visit.visitId || !Array.isArray(steps) || steps.length > 48) return false;
   let total = 0;
   for (const step of steps) {
-    if (!Array.isArray(step) || step.length !== 3) return false;
-    const [dt,azimuth,keys] = step;
+    if (!Array.isArray(step) || (step.length !== 3 && step.length !== 5)) return false;
+    const [dt,azimuth,keys,moveX,moveY] = step;
+    if (step.length === 5 && (!Number.isFinite(moveX) || Math.abs(moveX) > 1 ||
+        !Number.isFinite(moveY) || Math.abs(moveY) > 1)) return false;
     if (!Number.isFinite(dt) || dt <= 0 || dt > NET_DEFAULTS.MAX_CATCHUP_SECONDS ||
         !Number.isFinite(azimuth) || !Number.isInteger(keys) || keys < 0 || keys > 31) return false;
     total += dt;
@@ -69,10 +71,10 @@ export function moveInside(visit, {visitId, steps}, now = Date.now()) {
   visit.credit = available-total;
   visit.lastMove = now;
   const tick = 1/NET_DEFAULTS.TICK_RATE;
-  for (const [dt,azimuth,keys] of steps) {
-    const input = {up:keys&1, down:keys&2, left:keys&4, right:keys&8, sprint:keys&16};
+  for (const [dt,azimuth,keys,moveX,moveY] of steps) {
+    const input = {up:keys&1, down:keys&2, left:keys&4, right:keys&8, sprint:keys&16, moveX, moveY};
     const opts = {interior:true, colliders:visit.obstacles, azimuth};
-    if(keys&15){visit.lastWalkInput=now;visit.hostSeat=null;}
+    if(moveX === undefined ? keys&15 : moveX || moveY){visit.lastWalkInput=now;visit.hostSeat=null;}
     for (let left=dt; left>1e-9; left-=tick) stepPlayerOnFoot(visit.position,input,Math.min(left,tick),opts);
   }
   return true;

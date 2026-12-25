@@ -1,42 +1,92 @@
-const DEAD_ZONE = 0.22;
-const SPRINT_ENTER = 0.86;
-const SPRINT_EXIT = 0.70;
+import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 
-// Leave room for thumb drift on each axis and reach full travel just
-// inside the rim. Soft steering near center makes lane corrections easier.
-function driveAxis(value, deadZone, full, curve) {
-  const travel = Math.min(1, (Math.abs(value) - deadZone) / (full - deadZone));
-  if (travel <= 0) return 0;
-  const strength = travel * (1 - curve + curve * travel);
-  return Math.sign(value) * Math.round(strength * 100) / 100;
+const LEGACY_DEAD_ZONE = 0.22;
+const WALK_DEAD_ZONE = 0.13;
+const STEER_DEAD_ZONE = 0.13;
+const rounded = value => Math.round(value * 100) / 100 || 0;
+const smoothstep = value => {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+};
+
+export function usesTouchRoadControls(spec) {
+  return Boolean(spec && spec.category !== "aircraft" && !isWaterCapableVehicle(spec));
 }
 
-export function touchDriveInput(input, stick, spec) {
-  if (!stick || spec.category === "aircraft" || spec.category === "watercraft") return input;
-  const { throttle, steer } = stick;
-  return {
-    ...input, throttle, steer,
-    up: throttle > 0, down: throttle < 0, left: steer > 0, right: steer < 0,
-  };
-}
-
-// Keep the existing axis dead zone, but use radial pressure for sprint so
-// diagonals take the same effort. The lower release threshold avoids jitter
-// at the edge of the stick; moving back toward the center returns to a walk.
-export function sampleTouchStick(dx, dy, radius, wasSprinting = false) {
+// Road mode projects onto one horizontal axis. Neither pressing a pedal
+// nor drifting vertically with the left thumb can change the other axis.
+export function sampleTouchStick(dx, dy, radius, road = false) {
+  if (road) {
+    const x = Math.max(-1, Math.min(1, dx / radius));
+    const travel = Math.max(0, Math.min(1, (Math.abs(x) - STEER_DEAD_ZONE) / (0.95 - STEER_DEAD_ZONE)));
+    return { dx: x * radius, dy: 0,
+      steer: rounded(-Math.sign(x) * travel * (0.48 + 0.52 * travel)),
+      deliberate: Math.abs(x) > 0.19,
+    };
+  }
   const distance = Math.hypot(dx, dy);
   const scale = 1 / Math.max(distance, radius);
-  const x = dx * scale;
-  const y = dy * scale;
+  const x = dx * scale, y = dy * scale;
+  const travel = Math.max(0, Math.min(1, (distance / radius - WALK_DEAD_ZONE) / (0.95 - WALK_DEAD_ZONE)));
+  const strength = travel * (0.70 + 0.30 * travel);
   return {
-    dx: x * radius,
-    dy: y * radius,
-    left: x < -DEAD_ZONE,
-    right: x > DEAD_ZONE,
-    up: y < -DEAD_ZONE,
-    down: y > DEAD_ZONE,
-    throttle: driveAxis(-y, 0.16, 0.94, 0.25),
-    steer: driveAxis(-x, 0.15, 0.90, 0.60),
-    sprint: distance >= radius * (wasSprinting ? SPRINT_EXIT : SPRINT_ENTER),
+    dx: x * radius, dy: y * radius,
+    moveX: distance ? rounded(dx / distance * strength) : 0,
+    moveY: distance ? rounded(-dy / distance * strength) : 0,
+    // Aircraft and watercraft retain their existing four-way controls.
+    left: x < -LEGACY_DEAD_ZONE, right: x > LEGACY_DEAD_ZONE,
+    up: y < -LEGACY_DEAD_ZONE, down: y > LEGACY_DEAD_ZONE,
   };
+}
+
+export function touchWalkInput(input, stick, sprintHeld = false) {
+  if (!stick) return sprintHeld ? { ...input, sprint: true } : input;
+  const { moveX, moveY } = stick;
+  return { ...input, moveX, moveY, left: moveX < 0, right: moveX > 0,
+    up: moveY > 0, down: moveY < 0, sprint: input.sprint || sprintHeld };
+}
+
+export function touchLegacyInput(input, stick) {
+  if (!stick) return input;
+  const { left, right, up, down } = stick;
+  return { ...input, left, right, up, down };
+}
+
+export function createTouchPedals() {
+  return { gas: false, brake: false, gasTime: 0, stoppedTime: 0, reversing: false };
+}
+
+// A short gas press is useful for parking. A longer hold builds up smoothly.
+// Brake wins if both pedals are down; holding it beyond a short full stop
+// selects reverse, never an immediate brake-to-reverse lurch.
+export function sampleTouchPedals(pedals, speed, dt) {
+  if (pedals.brake) {
+    pedals.gasTime = 0;
+    if (!pedals.reversing) {
+      pedals.stoppedTime = Math.abs(speed) <= 0.12 ? pedals.stoppedTime + dt : 0;
+      if (pedals.stoppedTime >= 0.24) pedals.reversing = true;
+    }
+    if (!pedals.reversing) return { throttle: 0, serviceBrake: true };
+    pedals.stoppedTime += dt;
+    return { throttle: -rounded(0.29 + 0.39 * smoothstep((pedals.stoppedTime - 0.24) / 0.85)),
+      serviceBrake: false };
+  }
+  pedals.stoppedTime = 0;
+  pedals.reversing = false;
+  if (!pedals.gas || speed < -0.12) {
+    pedals.gasTime = 0;
+    return { throttle: 0, serviceBrake: pedals.gas };
+  }
+  pedals.gasTime += dt;
+  return { throttle: rounded(0.23 + 0.77 * smoothstep((pedals.gasTime - 0.26) / 1.12)), serviceBrake: false };
+}
+
+export function touchDriveInput(input, stick, pedals, speed, dt, assist = 0) {
+  // A physical keyboard on a hybrid device can still drive normally.
+  if (!stick && !pedals.gas && !pedals.brake &&
+      (input.up || input.down || input.left || input.right || input.brake || input.sprint)) return input;
+  const { throttle, serviceBrake } = sampleTouchPedals(pedals, speed, dt);
+  const steer = Math.max(-1, Math.min(1, rounded((stick?.steer ?? 0) + assist)));
+  return { ...input, throttle, steer, serviceBrake,
+    up: throttle > 0, down: throttle < 0, left: steer > 0, right: steer < 0 };
 }
