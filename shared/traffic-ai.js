@@ -1,4 +1,5 @@
 import { trafficRoadSegments } from "./traffic-roads.js";
+import { trafficSettings } from "./traffic-settings.js";
 import { canMoveTo } from "./vehicle-physics.js";
 import { NET_DEFAULTS } from "./protocol.js";
 import {
@@ -430,6 +431,9 @@ export function buildRoadLaneGraph(map = null, colliders = [], diagnostics) {
 
   return {
     map,
+    // Vice Key traffic density also biases later route decisions, not just
+    // the initial room population. Other islands retain their current routes.
+    roadWeights: map?.regionId === "vice-key-1" ? trafficSettings(map.traffic, map.roads?.paths).roads : null,
     nodes,
     lanes,
     intersections,
@@ -479,8 +483,9 @@ function chooseTurn(lane, graph, rng) {
   if (options.length === 1) return options[0];
   const weight = t => {
     const exit = graph.lanesById.get(t.toLane);
-    if (graph.nodesById.get(exit.to).lanesOut.length === 1) return 0.12;
-    return t.type === "straight" ? 0.62 : 0.32;
+    const base = graph.nodesById.get(exit.to).lanesOut.length === 1 ? 0.12 : t.type === "straight" ? 0.62 : 0.32;
+    // Still allow passage from any junction, even on zero-spawn streets.
+    return base * Math.max(0.05, graph.roadWeights?.[exit.roadId ?? exit.corridor] ?? 1);
   };
   let roll = rng() * options.reduce((sum, t) => sum + weight(t), 0);
   for (const turn of options) {
@@ -988,7 +993,7 @@ export function trafficFromAbandonedCar(car, graph) {
 // its route is new. A failed search retries later instead of stacking cars.
 export function resetTrafficRoute(v, graph, vehicles, obstacles, rng) {
   if (!graph.lanes.length) return false;
-  const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng, true, getVehicleSpec(v.carId ?? v.modelId));
+  const spot = findOpenLaneSpot(graph, vehicles, obstacles, rng, true, getVehicleSpec(v.carId ?? v.modelId), graph.roadWeights);
   if (!spot) return false;
   const { lane, s } = spot;
   const point = samplePathAt(lane, s);

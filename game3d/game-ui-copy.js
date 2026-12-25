@@ -1,7 +1,17 @@
 // Player-facing game shell and service copy. Source text is not used as a protocol key.
 export const GAME_UI_COPY = [
   ["Touch controls","Controles de toque","Controles táctiles","Controlli touch"],
-  ["Movement joystick; push to the edge to sprint","Controle de movimento; empurre até a borda para correr","Control de movimiento; llévalo al borde para correr","Joystick di movimento; spingilo fino al bordo per correre"],
+  ["Movement joystick","Controle de movimento","Control de movimiento","Joystick di movimento"],
+  ["Steering joystick","Controle de direção","Control de dirección","Joystick di sterzo"],
+  ["Mobile Driving","Direção no celular","Conducción móvil","Guida su mobile"],
+  ["Road Assist","Assistência de direção","Asistencia de conducción","Assistenza alla guida"],
+  ["Gently helps you follow the road. Steer to take over at any time.","Ajuda levemente a seguir a pista. Vire para assumir o controle a qualquer momento.","Ayuda suavemente a seguir la carretera. Gira para tomar el control en cualquier momento.","Ti aiuta a seguire la strada con delicatezza. Sterza per riprendere il controllo in qualsiasi momento."],
+  ["Accelerate","Acelerar","Acelerar","Accelera"],
+  ["GAS","ACEL.","ACEL.","GAS"],
+  ["Brake; hold at a stop to reverse","Freie; segure quando parar para dar ré","Frena; mantén pulsado al parar para dar marcha atrás","Frena; tieni premuto da fermo per la retromarcia"],
+  ["REV","RÉ","REV","RETRO"],
+  ["Hold to sprint","Segure para correr","Mantén pulsado para correr","Tieni premuto per correre"],
+  ["RUN","CORRER","CORRER","CORRI"],
   ["Open chat","Abrir bate-papo","Abrir chat","Apri la chat"],
   ["CHAT","CHAT","CHAT","CHAT"],
   ["Open phone","Abrir celular","Abrir teléfono","Apri il telefono"],

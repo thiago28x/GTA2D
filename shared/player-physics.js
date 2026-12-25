@@ -5,6 +5,7 @@ import { PLAYER_MODE } from "./protocol.js";
 import { isOffshoreDisplacementAllowed } from "./offshore-limit.js";
 
 const deckCache = new WeakMap();
+const unitAxis = value => Math.max(-1, Math.min(1, value));
 
 export const DEFAULT_PLAYER_SPEC = {
   walkSpeed: 5.6,
@@ -266,8 +267,9 @@ export function canPlayerMoveTo(
  * XZ move vector relative to the camera's horizontal azimuth angle.
  */
 export function getCameraRelativeMoveDir(input, azimuth = Math.PI * 0.25) {
-  const moveForward = (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
-  const moveRight = (input?.right ? 1 : 0) - (input?.left ? 1 : 0);
+  const analog = Number.isFinite(input?.moveX) && Number.isFinite(input?.moveY);
+  const moveForward = analog ? unitAxis(input.moveY) : (input?.up ? 1 : 0) - (input?.down ? 1 : 0);
+  const moveRight = analog ? unitAxis(input.moveX) : (input?.right ? 1 : 0) - (input?.left ? 1 : 0);
   if (moveForward === 0 && moveRight === 0) {
     return { x: 0, z: 0, moving: false };
   }
@@ -283,7 +285,7 @@ export function getCameraRelativeMoveDir(input, azimuth = Math.PI * 0.25) {
   if (len < 1e-6) {
     return { x: 0, z: 0, moving: false };
   }
-  return { x: rawX / len, z: rawZ / len, moving: true };
+  return { x: rawX / len, z: rawZ / len, moving: true, ...(analog ? { strength: Math.min(1, len) } : {}) };
 }
 
 /**
@@ -316,8 +318,9 @@ export function stepPlayerOnFoot(
     ? (spec.swimSpeed ?? spec.runSpeed)
     : (sprinting ? spec.runSpeed : spec.walkSpeed);
 
-  const targetVx = dir.moving ? dir.x * maxSpeed : 0;
-  const targetVz = dir.moving ? dir.z * maxSpeed : 0;
+  const targetSpeed = maxSpeed * (dir.strength ?? 1);
+  const targetVx = dir.moving ? dir.x * targetSpeed : 0;
+  const targetVz = dir.moving ? dir.z * targetSpeed : 0;
   const accelRate = dir.moving ? spec.accel : spec.decel;
 
   const startVx = state.vx;
