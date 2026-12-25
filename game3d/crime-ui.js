@@ -171,7 +171,8 @@ function comboSound(count, milestone) {
 }
 
 export class CrimeUI {
-  constructor() {
+  constructor({ onLevelUp = null } = {}) {
+    this.onLevelUp = onLevelUp;
     this.levelEl = document.getElementById("hudLevel");
     this.titleEl = document.getElementById("hudTitle");
     this.textEl = document.getElementById("hudXpText");
@@ -371,6 +372,11 @@ export class CrimeUI {
 
   showLevelUp(event) {
     levelUpSound();
+    if (this.onLevelUp) {
+      const cash = event.cash ? ` · +$${event.cash}` : "";
+      this.onLevelUp(`${t(`LEVEL ${event.level}`)} · ${t(event.title)}${cash}`, TOAST_MS);
+      return;
+    }
     const layer = ensureLayer();
     const el = document.createElement("div");
     el.className = "crime-toast";

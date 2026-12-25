@@ -53,4 +53,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Home safehouse music (OpenCode): `assets/music/safehouse/Safehouse-Lounge.m4a` fades in whenever the player enters any home interior view. Fixed a keydown-unlock path that restarted the beach track while driving on water (missing `onWater` argument). `1be0b9db`; 9 focused tests pass. Not pushed; other agents' edits uncommitted.
 
+- Music rotation sync (OpenCode): added the tracks present on disk but missing from `MUSIC_TRACKS` in `game3d/music-controller.js` — morning `neon-skyline.m4a` (Neon Skyline), night `MagentaDuskRoam.m4a` + `NeonDrift.m4a`, beach `Island Breezes.m4a` + `Seaside Drift.m4a`. Uncommitted (other agents' edits in tree); 8 focused music tests pass. Still outside rotation: `interior/saltyparrot/VelvetTropic.m4a` + `SaltyParrot.m4a` (tikiBar station is single-track, needs array support to rotate).
+
 - Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).

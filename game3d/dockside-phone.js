@@ -29,6 +29,7 @@ const phoneLabels = {
   "Failed": ["Falhou", "Fallida", "Fallita"], "Dropped": ["Abandonada", "Abandonada", "Abbandonata"], "On a job": ["Ocupado", "En otra misión", "In un lavoro"],
   "Available": ["Disponível", "Disponible", "Disponibile"], "Incoming": ["Nova mensagem", "Mensaje entrante", "Nuovo messaggio"],
   "NEW MESSAGE": ["NOVA MENSAGEM", "NUEVO MENSAJE", "NUOVO MESSAGGIO"], "Text message": ["Mensagem de texto", "Mensaje de texto", "Messaggio di testo"],
+  "Read / Accept": ["Ler / Aceitar", "Leer / Aceptar", "Leggi / Accetta"], "Ignore": ["Ignorar", "Ignorar", "Ignora"],
   "Read / Accept · E": ["Ler / Aceitar · E", "Leer / Aceptar · E", "Leggi / Accetta · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc", "Ignora · Esc"],
   "Starting mission…": ["Iniciando missão…", "Iniciando misión…", "Avvio missione…"], "Start mission": ["Iniciar missão", "Iniciar misión", "Inizia missione"],
   "Resume mission": ["Retomar missão", "Continuar misión", "Riprendi missione"], "Restart from beginning": ["Reiniciar do começo", "Reiniciar desde el principio", "Ricomincia da capo"],
@@ -50,7 +51,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, onInviteHome, homeInviteProblem, onCamera, hudDirector = null }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, hudDirector = null, noticeDock = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -97,6 +98,10 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   panel.id = "vice-key-phone";
   panel.hidden = true;
   panel.setAttribute("aria-label", ui("Phone"));
+  if (noticeDock) {
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+  }
   panel.innerHTML = '<div class="dockside-screen"><div class="dockside-status"><span>VICE MOBILE</span><i class="dockside-notch"></i><span>● LTE</span></div><header class="dockside-top"><div><small></small><h2></h2></div></header><nav class="dockside-tabs" aria-label="Phone apps"></nav><div class="dockside-body"></div></div>';
   const header = panel.querySelector("header");
   const kicker = header.querySelector("small");
@@ -138,7 +143,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     hudDirector?.dismissToast("waifu-alert");
     openWaifus(waifuAlertNpc);
   };
-  document.body.append(waifuAlert);
+  (noticeDock ?? document.body).append(waifuAlert);
   const mobilePhone = document.getElementById("mobilePhone");
   if (mobilePhone) {
     mobilePhone.textContent = ui("Phone");
@@ -221,6 +226,13 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     if (state?.run?.missionId === entry.id && ["failed", "abandoned"].includes(state.run.status)) return state.run.status;
     if (state?.run?.status === "active") return "busy";
     return "available";
+  }
+  function contactPortrait(contact) {
+    if (contact?.portrait) return contact.portrait;
+    const presetId = contact?.bodyPreset ?? contact?.presetId;
+    if (!presetId) return null;
+    try { return (getPortrait ?? waifuOptions?.getPortrait)?.(presetId) ?? null; }
+    catch { return null; }
   }
   function portrait(name, src) {
     const wrap = el("span", "dockside-avatar");
@@ -402,7 +414,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           const rating=el("small","","♥".repeat(hearts)+"♡".repeat(5-hearts));
           rating.setAttribute("aria-label",waifuText(locale,"hearts",{n:hearts}));
           details.append(el("strong","",contact.name),rating);
-          card.append(portrait(contact.name,contact.portrait),details);
+          card.append(portrait(contact.name,contactPortrait(contact)),details);
           if(onInviteHome){
             const invite=button("dockside-btn",homeGuestText("invite",locale));
             const blocked=homeInviteProblem?.(contact);
@@ -456,9 +468,9 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         : message?.text || entry?.blocked || entry?.briefing || ""));
       body.append(copy);
       if (stage === "incoming") {
-        const read = button("is-primary", ui("Read / Accept · E"));
+        const read = button("is-primary", ui(noticeDock ? "Read / Accept" : "Read / Accept · E"));
         read.onclick = readIncoming;
-        const ignore = button("", ui("Ignore · Esc"));
+        const ignore = button("", ui(noticeDock ? "Ignore" : "Ignore · Esc"));
         ignore.onclick = close;
         addActions(read, ignore);
         return;
@@ -573,7 +585,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   receiptBody.append(receiptFrom, receiptCopy);
   receiptScreen.append(receiptHeader, receiptBody);
   receipt.append(receiptScreen);
-  document.body.append(receipt);
+  (noticeDock ?? document.body).append(receipt);
   let activeReceiptToastId = null;
   function dismissReceipt() {
     if (receipt.hidden) return false;

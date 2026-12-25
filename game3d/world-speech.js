@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { WORLD_CHAT_RADIUS } from "../shared/protocol.js";
 import { isObjectVisible, projectOverlayPoint } from "./nametag.js";
+import { placeTouchSpeech } from "./mobile-hud.js";
 
 const MAX_LIVE_LINES = 20;
 const MAX_OVERHEAD = 6;
@@ -127,7 +128,7 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
       Math.min(6800, 3600 + (message.text?.length ?? 0)*24));
   }
 
-  function showOverhead(line, width, height) {
+  function showOverhead(line, width, height, touchBounds) {
     if (!layer) {
       layer = document.createElement("div");
       layer.id = "world-speech-overlay";
@@ -140,6 +141,14 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
       // Player chat is verbatim and never parsed as markup or as a locale key.
       line.el.textContent = line.kind === "npc" ? translate(line.text) : line.text.slice(0,140);
       layer.appendChild(line.el);
+    }
+    if (touchBounds) {
+      const spot = placeTouchSpeech(line.screenX, line.screenY, width, height, touchBounds);
+      if (!spot) { line.el.hidden = true; return false; }
+      touchBounds.push(spot.bounds);
+      line.el.hidden = false;
+      line.el.style.transform = `translate3d(${spot.x}px,${spot.y}px,0) translate(-50%,-100%)`;
+      return true;
     }
     const half = Math.min(120,width*.22);
     const x = Math.round(Math.max(half, Math.min(width-half,line.screenX)));
@@ -159,9 +168,10 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     return true;
   }
 
-  function update(camera, origin, {enabled,allowNpc,allowCompanion=true,blockPrimary,blockAmbient}) {
+  function update(camera, origin, {enabled,allowNpc,allowCompanion=true,blockPrimary,blockAmbient,primaryAmbient=true,touchObstacles=null}) {
     if (!enabled) { clear(); return; }
     if (!lines.size && !primary) return;
+    const touchBounds = touchObstacles?.();
     const now = performance.now(), width = window.innerWidth, height = window.innerHeight;
     active.length = 0;
     occupied.length = 0;
@@ -220,13 +230,13 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
       primary.distance<=PRIMARY_EXIT_RADIUS && (!nearby || primary.distance<=nearby.distance+SWITCH_MARGIN);
     let next = null;
     if (!npcChat.focused && !blockPrimary) {
-      next = directInRange ?? (!blockAmbient ? (keep ? primary : nearby) : null);
+      next = directInRange ?? (primaryAmbient && !blockAmbient ? (keep ? primary : nearby) : null);
     }
     if (!next) clearPrimary();
     else if (next !== primary || !npcChat.ambientVisible) {
       const { message } = next;
       if (npcChat.showLine({id:message.speakerId,name:message.name,presetId:message.presetId,portrait:message.portrait},
-        next.text,next.expires-now,true,null,next.direct ? dismiss : null)) {
+        next.text,next.expires-now,true,null,next.direct && (!touchObstacles || next.remaining.length) ? dismiss : null)) {
         next.wasPrimary = true;
         primary = next;
         if (!next.voiced) {
@@ -239,7 +249,7 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     let count = 0;
     for (const line of active) {
       if (line !== primary && count < MAX_OVERHEAD) {
-        if (showOverhead(line,width,height)) count++;
+        if (showOverhead(line,width,height,touchBounds)) count++;
       } else if (line.el) line.el.hidden = true;
     }
   }

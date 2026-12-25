@@ -44,6 +44,14 @@ test("scenery jokes yield to direct talk, mission focus, route prompts, and comp
     routine();draw();
     expect(ambientChildren()).toEqual(["Window joke"]);
     speech.clear();
+    speech.npc({npcId:84,kind:"greet",text:"Quiet mobile chatter"},8);
+    draw({primaryAmbient:false,touchObstacles:()=>[]});
+    expect(ambientChildren()).toEqual(["Quiet mobile chatter"]);
+    expect(focus).toEqual(["Pick up at noon"]);
+    speech.talk({id:"named-npc",name:"Local"},"Player-started conversation");
+    draw({primaryAmbient:false,touchObstacles:()=>[]});
+    expect(focus.at(-1)).toBe("Player-started conversation");
+    speech.clear();
   }finally{
     for(const [key,value] of Object.entries(before)){
       if(value===undefined) delete globalThis[key];
