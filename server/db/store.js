@@ -18,6 +18,7 @@ import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
+import { memoryEmailSuppressionMethods, pgEmailSuppressionMethods } from "./email-suppressions-store.js";
 import { sessionHousing } from "../../shared/session-housing.js";
 import { recordEconomyStats } from "../../shared/player-stats.js";
 import { memoryVehicleMethods, pgVehicleMethods } from "./vehicles-store.js";
@@ -61,6 +62,7 @@ class MemoryStore {
     this._initAccounts();
     this._initAnalytics();
     this._initFeatureRequests();
+    this._initEmailSuppressions();
     this._initVehicles();
     this.sessionHousing=sessionHousing({
       getMoney:id=>this.players.get(id)?.money,
@@ -725,8 +727,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods, memoryFridgeMethods, memoryCollectionDeliveryMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods, pgCompanionWardrobeMethods, pgCollectionDeliveryMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods, memoryFridgeMethods, memoryCollectionDeliveryMethods, memoryEmailSuppressionMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods, pgCompanionWardrobeMethods, pgCollectionDeliveryMethods, pgEmailSuppressionMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

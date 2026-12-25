@@ -36,6 +36,7 @@ import { createFeatureRequestRoutes } from "./http/feature-request-routes.js";
 import { createGarageRoutes } from "./http/garage-routes.js";
 import { createFriendRoutes } from "./http/friend-routes.js";
 import { createPlayerRoutes } from "./http/player-routes.js";
+import { createEmailRoutes } from "./http/email-routes.js";
 import { createVehicleOwnershipService } from "./services/vehicle-ownership-service.js";
 import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
@@ -731,6 +732,7 @@ export async function createGameServer(overrides = {}) {
     auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection,
   });
   const playerRoutes = createPlayerRoutes({ auth, store, getPresence });
+  const emailRoutes = createEmailRoutes({ store });
   const wsMsgLimit = 120; // messages per second per socket
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
@@ -1044,6 +1046,7 @@ export async function createGameServer(overrides = {}) {
           (await propertyRoutes(req, url, cors)) ||
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
+          (await emailRoutes(req, url, cors)) ||
           (await playerRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {
