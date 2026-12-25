@@ -77,6 +77,7 @@ export const GAME_SERVICE_COPY = [
   ["CLOSE","FECHAR","CERRAR","CHIUDI"],
   ["CUSTOMS","TUNAGEM","TUNEO","TUNING"],
   ["AUTO SALES","CONCESSIONÁRIA","CONCESIONARIO","CONCESSIONARIO"],
+  ["STORE CAR","GUARDAR CARRO","GUARDAR AUTO","RIPONI AUTO"],
   ["GARAGE","GARAGEM","GARAJE","GARAGE"],
   ["REPAIR $${amount}","REPARAR $${amount}","REPARAR $${amount}","RIPARA ${amount}"],
   ["Exit vehicle","Sair do veículo","Salir del vehículo","Esci dal veicolo"],

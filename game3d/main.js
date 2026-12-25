@@ -48,7 +48,8 @@ import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "../shared/protocol.js"
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { VEHICLE_SPECS } from "../shared/vehicle-catalog.js";
 import { createVehicleHud, getVehicleShortName } from "./vehicle-hud.js";
-import { createTouchActionHud, setHudLabel } from "./touch-action-hud.js";
+import { createTouchActionHud } from "./touch-action-hud.js";
+import { mountMobileHud, mobileHudOwner, touchSpeechObstacles } from "./mobile-hud.js";
 import { UserPlayer } from "./player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
@@ -123,7 +124,7 @@ import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {highFiveFrame} from "./paired-social-pose.js";
 import {HIGH_FIVE_DURATION} from "../shared/paired-social.js";
 import { RouteChevron } from "./route-chevron.js";
-import { createHudDirector, HUD_TIER } from "./hud-director.js";
+import { createHudDirector, HUD_TIER, TOAST_PRIORITY } from "./hud-director.js";
 import { TurnMarkers } from "./turn-markers.js";
 import { WalkingTrail } from "./walking-trail.js";
 import { padHeight } from "./ground-pads.js";
@@ -316,6 +317,11 @@ if (isTouchDevice) {
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
 }
+
+const touchNoticeDock = isTouchDevice ? mountMobileHud(document) : null;
+const hudDirector = createHudDirector();
+let touchOwner = "game";
+let touchActionHandler = null;
 
 // The loading cover is only lifted once the player has been placed at their
 // final position (restored from the server) and that state has been rendered.
@@ -982,7 +988,7 @@ let raceFinish = null;
 const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
 const docksideLoader = activeRegionId === DOCKSIDE_REGION
   ? new DocksideLoader(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap)) : null;
-const crimeUi = new CrimeUI();
+const crimeUi = new CrimeUI({ onLevelUp: isTouchDevice ? showPickupToast : null });
 
 // Interiors + pickups derive from the same anchors the server uses, so
 // editor move/delete updates doors/spawns identically on both peers.
@@ -1011,12 +1017,26 @@ function updateFlamingoHud() {
 }
 updateFlamingoHud();
 const pickupToast = document.createElement("div");
+pickupToast.className = "pickup-status-toast";
+pickupToast.setAttribute("role", "status");
+pickupToast.hidden = isTouchDevice;
 pickupToast.style.cssText =
   "position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(18,22,34,0.85);color:#ffd166;font:700 16px system-ui,sans-serif;padding:8px 16px;border-radius:6px;border:1px solid rgba(255,209,102,0.5);opacity:0;transition:opacity 180ms ease;pointer-events:none;z-index:55";
-document.body.appendChild(pickupToast);
+(touchNoticeDock ?? document.body).appendChild(pickupToast);
 let pickupToastTimer = 0;
 function showPickupToast(text,duration=1800) {
-  pickupToast.textContent = t(text);
+  const copy = t(text);
+  if (touchNoticeDock) {
+    const expiresAt = performance.now() + 12000;
+    hudDirector.enqueueToast({
+      id: "pickup-feedback", priority: TOAST_PRIORITY.AMBIENT, durationMs: duration,
+      isValid: () => performance.now() < expiresAt,
+      show() { pickupToast.textContent = copy; pickupToast.hidden = false; },
+      hide() { pickupToast.hidden = true; },
+    });
+    return;
+  }
+  pickupToast.textContent = copy;
   pickupToast.style.opacity = "1";
   clearTimeout(pickupToastTimer);
   pickupToastTimer = setTimeout(() => { pickupToast.style.opacity = "0"; }, duration);
@@ -1449,9 +1469,9 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
   if (!net.sendInteriorEnter(near.door.doorId)) pendingInteriorDoor = null;
   return true;
 }
-const hudDirector = createHudDirector();
 const missionNav = new MissionNav();
 const routeChevron = new RouteChevron();
+if (touchNoticeDock) touchNoticeDock.append(routeChevron.el);
 const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
 const walkingTrail = new WalkingTrail(renderer.scene, (x, z) =>
   Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
@@ -1461,6 +1481,7 @@ const missionHud = new MissionHUD({
   current: document.getElementById("currentMission"),
   shortcut: document.getElementById("missionShortcut"),
   hudDirector,
+  noticeDock: touchNoticeDock,
   phoneObjectives: inDocksidePlaytest,
   onObjectiveNotice({ mission, text, requirement, key, silent }) {
     docksidePhone?.receiveMissionUpdate({
@@ -1648,7 +1669,7 @@ const companionUi = createCompanionUi({
     if(interiorState.cast)interiorWorld.people?.setDateScene(scene);
   },
   showLine(msg,text){
-    if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden) return;
+    if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden || (isTouchDevice && touchOwner !== "game")) return;
     if(msg.cue?.startsWith("home_") && msg.visitId!==interiorState?.visitId)return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
     if(actor) interiorWorld.people?.respond(actor.id,player);
@@ -1658,7 +1679,7 @@ const companionUi = createCompanionUi({
     const boardingVisible=msg.stage==="boarding" && !interiorState;
     if(boardingVisible || (!player.isInVehicle && (actor || !interiorState))){
       const primary=["party_chat","warm","neutral","awkward"].includes(msg.cue) || msg.cue?.startsWith("discover_") || msg.cue?.startsWith("home_request_");
-      if(primary)docksidePhone.closeForDialogue();
+      if (primary && (!isTouchDevice || docksidePhone.isOpen)) docksidePhone.closeForDialogue();
       worldSpeech.companion({id:msg.messageId,npcId:msg.npcId,actorId:actor?.id,visitId:msg.visitId,
         name:msg.name,presetId:msg.presetId,text,voice,silent},{primary});
       return;
@@ -1730,9 +1751,16 @@ const npcUi = new NpcUI({
   findOnMap:findCompanionOnMap,
   openText: id => {setSettingsOpen(false);docksidePhone.openWaifus(id);},
   language: () => document.documentElement.lang,
+  touch: isTouchDevice,
   // Starting a conversation closes the phone panel: dialogue and phone
   // never share the screen (Thiago, 2026-12-22).
-  onDialogueOpen: () => docksidePhone.closeForDialogue(),
+  onDialogueOpen: () => {
+    if (isTouchDevice) {
+      hudDirector.setLock("dialogue", HUD_TIER.DIALOGUE, true);
+      if (docksidePhone.isOpen) docksidePhone.closeForDialogue();
+      if (chat.isVisible) chat.setVisible(false);
+    } else docksidePhone.closeForDialogue();
+  },
 });
 function homePurchased({money,heat,deed}) {
   if(deed?.propertyId)applyOwnedProperties([...ownedPropertyIds,deed.propertyId]);
@@ -1814,7 +1842,7 @@ const getPresetPortrait = (presetId) => {
   return src;
 };
 const docksidePhone = createDocksidePhone({
-  hudDirector,
+  hudDirector, noticeDock: touchNoticeDock,
   onCamera:()=>{if(!interiorState&&!player.isInVehicle&&!player.isSwimming)wildlifeView.openCamera();else showPickupToast("Camera available outdoors on foot");},
   onInviteHome:inviteCompanionHome,homeInviteProblem,
   getPortrait:getPresetPortrait,
@@ -1847,7 +1875,8 @@ const docksidePhone = createDocksidePhone({
     missionHud.updateNotice(null);
     missionHud.update(state);
   },
-  canUse: () => settingsOverlay.hidden && !homeMenuOpen() && !collectingBag.open && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active,
+  canUse: () => settingsOverlay.hidden && !homeMenuOpen() && !collectingBag.open && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active &&
+    (!isTouchDevice || touchOwner === "game" || touchOwner === "phone"),
   canAccept: () => !player.isInVehicle,
   profileId: authUser?.id,
   beforeReplay: inLocalStoryPlaytest ? async () => {
@@ -3022,31 +3051,6 @@ function openAuthoredVehicleSpot() {
     drivenVehicleId: player.isInVehicle ? (player.vehicle?.ownedVehicleId ?? null) : undefined,
   });
   return true;
-}
-
-const mobileOwnershipButton = isTouchDevice ? document.createElement("button") : null;
-if (mobileOwnershipButton) {
-  mobileOwnershipButton.type = "button";
-  mobileOwnershipButton.className = "mobile-control-button";
-  mobileOwnershipButton.id = "mobileOwnership";
-  mobileOwnershipButton.hidden = true;
-  mobileOwnershipButton.addEventListener("click", () => openAuthoredVehicleSpot());
-  mobileActionButton.after(mobileOwnershipButton);
-}
-
-const mobilePaintButton = isTouchDevice && (paintGarage || washes.length) ? document.createElement("button") : null;
-if (mobilePaintButton) {
-  mobilePaintButton.type = "button";
-  mobilePaintButton.className = "mobile-control-button";
-  mobilePaintButton.textContent = t("PAINT");
-  mobilePaintButton.setAttribute("aria-label", t("Open Pay ’n Spray"));
-  mobilePaintButton.hidden = true;
-  mobileActionButton.after(mobilePaintButton);
-  mobilePaintButton.addEventListener("click", () => {
-    const car = getFoamVehicle();
-    if (car) requestFoamRepair(car);
-    else if (getGarageVehicle()) paintGarage.open();
-  });
 }
 
 function isLandscapeTouchRail() {
@@ -5168,21 +5172,8 @@ if (isTouchDevice) {
   mobileAimZone.addEventListener("lostpointercapture", endAim);
 
   mobileActionButton.addEventListener("click", () => {
-    if (isCrossingDoor() || handoffLocked) return;
-    if (characterMenu.open) {characterMenu.confirm();return;}
-    if (companionUi.partyMenuOpen) {companionUi.confirmPartyMenu();return;}
-    if (paintGarage?.active) return;
-    if (wildlifeView.fishing) { wildlifeView.fishAtNearest();return; }
-    if (tryMissionInteraction()) return;
-    if (!npcUi.dialogueOpen && worldSpeech.companionTalking && atInteriorExit() && toggleInteriorInteraction(true))return;
-    if (interiorState && !interiorPrompt() && tryEnterInteriorVehicle()) return;
-    if (worldSpeech.advance() || isStreetTalkPending() || (!atInteriorExit() && companionUi.contextual()) ||
-      toggleInteriorInteraction(true))return;
-    if (tryPropertySaleSign() || tryCollectionOutdoor() || tryCollectingPickup()) return;
-    if (!player.isInVehicle && openNearestShop()) return;
-    if(!player.isInVehicle && !nearestNamedNpc(2.7) && characterMenu.openNearby())return;
-    if (!player.isInVehicle && talkToNearestNpc()) return;
-    toggleVehicleInteraction();
+    if (isCrossingDoor() || handoffLocked || (touchOwner !== "game" && touchOwner !== "dialogue")) return;
+    touchActionHandler?.();
   });
   document.getElementById("mobileMenu").addEventListener("click", () => setSettingsOpen(true));
   document.getElementById("mobileChat").addEventListener("click", () => chat.toggle());
@@ -5990,20 +5981,7 @@ function tick(now) {
 
   const garageVehicle = !paintGarage?.active ? getGarageVehicle() : null;
   const foamCar = !paintGarage?.active && getFoamVehicle();
-  if (mobilePaintButton) {
-    mobilePaintButton.hidden = !garageVehicle && !foamCar || !!activeVehicle?.washLeft;
-    const label = t(foamCar ? `REPAIR $${FOAM_PRICE}` : "PAINT");
-    setHudLabel(mobilePaintButton, label);
-  }
   const authoredSpot = !garageVehicle && !foamCar ? nearestAuthoredVehicleSpot() : null;
-  if (mobileOwnershipButton) {
-    if (mobileOwnershipButton.hidden !== !authoredSpot) mobileOwnershipButton.hidden = !authoredSpot;
-    if (authoredSpot) {
-      setHudLabel(mobileOwnershipButton,
-        t(authoredSpot.mode === "customs" ? "CUSTOMS" : authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE"),
-        authoredSpot.spot.label);
-    }
-  }
   const conversation = npcUi.conversation;
   if (conversation) {
     const nearby = conversation.venue
@@ -6031,10 +6009,13 @@ function tick(now) {
     if (standMenu.open && (!shopNear || shopNear.anchor.id !== standMenu.anchorId)) standMenu.close();
     let text = null;
     let mobileLabel = null;
+    let mobileTarget = null;
+    let mobileHandler = null;
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
     let sideNpcId = null;
-    if (crossingDoor || handoffScene) {
+    if (crossingDoor || handoffScene || (isTouchDevice && (npcUi.dialogueOpen || npcChat.focused ||
+        wildlifeView.fishing || (touchOwner !== "game" && touchOwner !== "dialogue")))) {
       // Do not display a prompt from one scene over the other scene's fade.
     } else if (missionReactionOpen()) {
       mobileLabel = "CLOSE";
@@ -6044,27 +6025,39 @@ function tick(now) {
       const action = t(missionInteractionLabel(missionAction));
       text = isTouchDevice ? action : "E · " + action;
       mobileLabel = action;
+      mobileHandler = tryMissionInteraction;
     } else if (worldSpeech.talking && !(worldSpeech.companionTalking && prompt?.kind === "exit")) {
       mobileLabel = worldSpeech.hasNext ? "NEXT" : "CLOSE";
+      mobileHandler = worldSpeech.advance;
     } else if (player.isInVehicle && player.vehicle?.engineLocked) {
       text = viceKeyText(wakeText(isTouchDevice ? "wake.car.deadTouch" : "wake.car.dead"));
       mobileLabel = "EXIT";
+      mobileHandler = toggleVehicleInteraction;
     } else if (activeVehicle?.washLeft) {
       text = activeVehicle.washLeft > 1 ? "Sudden Foam - Washing..." : "Sudden Foam - Rinsing...";
     } else if (foamCar) {
-      text = isTouchDevice ? "SUDDEN FOAM" : `E: Repair car ($${FOAM_PRICE})`;
+      text = isTouchDevice ? null : `E: Repair car ($${FOAM_PRICE})`;
+      mobileLabel = `REPAIR $${FOAM_PRICE}`;
+      mobileHandler = () => { const car = getFoamVehicle(); if (car) requestFoamRepair(car); };
     } else if (garageVehicle) {
-      text = isTouchDevice ? "PAY ’N SPRAY" : "E: Pay ’n Spray";
+      text = isTouchDevice ? null : "E: Pay ’n Spray";
+      mobileLabel = "PAINT";
+      mobileHandler = () => { if (getGarageVehicle()) paintGarage?.open(); };
     } else if (prompt?.kind!=="exit" && companionUi.indoorContextReady) {
       // The date card already shows the price and E/Q. Don't also tell
       // the player to open the unrelated ordinary shop at this counter.
-      if(isTouchDevice)mobileLabel=companionText("date_options");
+      if (isTouchDevice && !companionUi.dismissible) {
+        mobileLabel = companionText("date_options");
+        mobileHandler = companionUi.contextual;
+      }
     } else if (prompt) {
       text = prompt.text;
       mobileLabel = npcUi.conversation ? (npcUi.conversation.remaining?.length ? "NEXT" : "CLOSE")
         : prompt.kind==="exit" ? "LEAVE" : prompt.kind==="companion" ? companionText("open_companion_menu")
           : prompt.kind==="talk" ? "TALK" : prompt.kind==="rain" ? "RAIN" : prompt.kind==="wardrobe" ? "CHANGE OUTFIT" : prompt.kind==="fridge" ? fridgeText("open") : prompt.kind==="collectionStorage" ? "GET" : prompt.kind==="collectionVenue" ? prompt.sink.label
             : prompt.label??"SHOP";
+      mobileTarget = prompt.kind === "talk" || prompt.kind === "counter" ? prompt.actor?.name : null;
+      mobileHandler = () => toggleInteriorInteraction(true);
       if (!isTouchDevice && prompt.kind === "talk" && isSidePromptNpc(prompt.actor)) {
         sideNpcPos = getInteriorActorWorldPos(prompt.actor);
       }
@@ -6073,34 +6066,49 @@ function tick(now) {
       text = isTouchDevice
         ? (canStoreDriven ? "STORE CAR" : authoredSpot.spot.label)
         : (canStoreDriven ? `E: Store vehicle · ${authoredSpot.spot.label}` : `E: ${authoredSpot.spot.label}`);
+      mobileLabel = canStoreDriven ? "STORE CAR" : authoredSpot.mode === "customs" ? "CUSTOMS"
+        : authoredSpot.mode === "dealership" ? "AUTO SALES" : "GARAGE";
+      mobileTarget = authoredSpot.spot.label;
+      mobileHandler = openAuthoredVehicleSpot;
     } else if (near && (!isTouchDevice || near.dist <= vehicleDist)) {
-      text = `Press E to enter ${near.door.label}`;
+      text = isTouchDevice ? null : `Press E to enter ${near.door.label}`;
       mobileLabel = "ENTER";
+      mobileTarget = near.door.label;
+      mobileHandler = () => toggleInteriorInteraction(true);
     } else if (saleNear) {
       const label=propertySalePrompt(saleNear,GAME_LANGUAGE);
       text=isTouchDevice?label:"[E] "+label;
       mobileLabel=label;
+      mobileHandler=tryPropertySaleSign;
     } else if(collectorNear){
       text=isTouchDevice?collectorNear.label:`E · ${collectorNear.label}`;mobileLabel=collectorNear.label;
+      mobileHandler=tryCollectionOutdoor;
     } else if(fishNear || wildlifeView.fishing){
       const label=wildlifeView.fishingPrompt;
       if(label){text=isTouchDevice?label:`E · ${label}`;mobileLabel=label.toUpperCase();}
-      else if(wildlifeView.fishing)mobileLabel="WAIT";
+      mobileHandler=() => wildlifeView.fishAtNearest();
     } else if (fruitNear) {
       const label = collectingPickupLabel(fruitNear.itemId);
       text = isTouchDevice ? label : "[E] " + label;
       mobileLabel = label;
+      mobileHandler = tryCollectingPickup;
     } else if (nearby && !npc) {
       text = isTouchDevice ? `ENTER: ${getVehicleShortName(nearby)}` : `F to enter ${getVehicleShortName(nearby)}`;
-      mobileLabel = `ENTER ${getVehicleShortName(nearby)}`;
+      mobileLabel = "ENTER";
+      mobileTarget = getVehicleShortName(nearby);
+      mobileHandler = () => interiorState ? tryEnterInteriorVehicle() : toggleVehicleInteraction();
       vehicleEnterPrompt = true;
     } else if (shopNear) {
       text = isTouchDevice ? `SHOP: ${shopNear.shop.label}` : `E: Shop at ${shopNear.shop.label}`;
       mobileLabel = "SHOP";
+      mobileTarget = shopNear.shop.label;
+      mobileHandler = openNearestShop;
     } else if (npc) {
       text = isTouchDevice ? `TALK: ${npc.name}` : inWakeUpBroke
         ? viceKeyText(wakeText("wake.talk", { name: npc.name })) : `E to talk: ${npc.name}`;
       mobileLabel = "TALK";
+      mobileTarget = npc.name;
+      mobileHandler = talkToNearestNpc;
       if (!isTouchDevice && isSidePromptNpc(npc)) {
         sideNpcPos = getOutdoorNpcWorldPos(npc);
         sideNpcId = npc.id;
@@ -6108,10 +6116,13 @@ function tick(now) {
     } else if (!characterMenu.open && characterMenu.nearby) {
       mobileLabel=companionText("open_companion_menu");
       text=isTouchDevice?mobileLabel:"E · "+mobileLabel;
+      mobileHandler=() => characterMenu.openNearby();
     } else if (ambient && !near && !authoredSpot) {
       text = isTouchDevice ? `TALK: ${t(npcLabelForPreset(ambient.presetId))}`
         : `E to talk: ${t(npcLabelForPreset(ambient.presetId))}`;
       mobileLabel = "TALK";
+      mobileTarget = t(npcLabelForPreset(ambient.presetId));
+      mobileHandler = talkToNearestNpc;
       if (!isTouchDevice && isSidePromptNpc(ambient)) {
         sideNpcPos = getOutdoorNpcWorldPos(ambient);
       }
@@ -6125,7 +6136,7 @@ function tick(now) {
     }
     let activeSideNpcTagId = null;
     if (!homeFixture || missionAction) interactPrompt.classList.remove("interact-prompt--wardrobe");
-    if (text && !(isTouchDevice && (vehicleEnterPrompt || missionAction))) {
+    if (text && !isTouchDevice) {
       renderInteractPrompt(interactPrompt, text);
       if (homeFixture && !missionAction) {
         const positioned=positionInteractPromptAboveHomeProp(homeFixture);
@@ -6144,9 +6155,13 @@ function tick(now) {
       tag.visible = id !== activeSideNpcTagId;
     }
     if (isTouchDevice) {
-      if (mobileLabel) {
-        touchActionHud.prompt(mobileLabel, text, vehicleEnterPrompt ? getVehicleShortName(nearby) : null, GAME_LANGUAGE);
-      } else touchActionHud.default(player.isInVehicle);
+      const vehicleExit = !crossingDoor && !handoffScene && touchOwner === "game" &&
+        !npcUi.dialogueOpen && !npcChat.focused && !wildlifeView.fishing &&
+        !activeVehicle?.washLeft && player.isInVehicle;
+      touchActionHandler = mobileHandler ?? (vehicleExit ? toggleVehicleInteraction : null);
+      if (mobileLabel && mobileHandler) {
+        touchActionHud.prompt(mobileLabel, null, mobileTarget, GAME_LANGUAGE, { vehicle: vehicleEnterPrompt });
+      } else touchActionHud.default(vehicleExit);
     }
   }
 
@@ -6193,16 +6208,35 @@ function tick(now) {
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !crossingDoor && !islandMap.open &&
       !missionReactionOpen() && !npcUi.dialogueOpen && !shopMenu.open && !homeMenuOpen() &&
+      (!isTouchDevice || (!chat.isVisible && !docksidePhone.isOpen && !collectingBag.open && !wildlifeView.cameraOpen && !garageUI.isOpen())) &&
       (!interiorState || Boolean(interiorState.cast)) ? missionState?.run : null;
     missionChoiceUI.update(run, player, run?.objective?.kind === "choice" ? actionGiver : null, interiorState);
   }
   hudDirector.setLock("wake-intro", HUD_TIER.CUTSCENE, Boolean(wakeIntro?.playing));
   hudDirector.setLock("travis-cinematic", HUD_TIER.CUTSCENE, Boolean(travisCinematics?.playing || missionState?.travisScene));
   hudDirector.setLock("handoff", HUD_TIER.CUTSCENE, Boolean(handoffScene));
-  hudDirector.setLock("overlay", HUD_TIER.OVERLAY, Boolean(
-    islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open || collectionVenue.open || collectingBag.open || wildlifeView.cameraOpen || wildlifeView.fishing || standMenu.open || paintGarage?.active
-  ));
-  hudDirector.setLock("dialogue", HUD_TIER.DIALOGUE, Boolean(npcUi.dialogueOpen || missionChoiceUI?.open));
+  const overlayOpen = Boolean(islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open ||
+    collectionVenue.open || collectingBag.open || wildlifeView.cameraOpen || standMenu.open || paintGarage?.active ||
+    (isTouchDevice && (chat.isVisible || fridgeMenu?.open || garageUI.isOpen() || weaponWheel.isOpen || document.body.classList.contains("game-ui-hidden"))));
+  const choiceOpen = Boolean(missionChoiceUI?.isOpen);
+  const dialogueOpen = npcUi.dialogueOpen || (isTouchDevice && (worldSpeech.talking || npcChat.focused));
+  hudDirector.setLock("overlay", HUD_TIER.OVERLAY, overlayOpen || wildlifeView.fishing);
+  hudDirector.setLock("dialogue", HUD_TIER.DIALOGUE, dialogueOpen || choiceOpen || (isTouchDevice && (characterMenu.open || companionUi.dismissible || companionUi.partyMenuOpen)));
+  if (isTouchDevice) {
+    const nextOwner = mobileHudOwner({
+      cinematic: crossingDoor || wakeIntro?.playing || travisCinematics?.playing || missionState?.travisScene || handoffScene,
+      overlay: overlayOpen, phone: docksidePhone.isOpen, choice: choiceOpen, dialogue: dialogueOpen,
+    });
+    if (touchOwner !== nextOwner || !document.body.dataset.touchHud) {
+      touchOwner = nextOwner;
+      document.body.dataset.touchHud = nextOwner;
+      if (nextOwner !== "game") {
+        clearGameplayInput();
+        pointerAim.fireHeld = false;
+        sfxHornStop();
+      }
+    }
+  }
   docksidePhone?.refreshAvailability();
   if (docksideCarMarker) {
     const run = missionState?.run;
@@ -6498,11 +6532,14 @@ function tick(now) {
     worldSpeech.update(renderer.camera,player,{
       enabled:(!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
         settingsOverlay.hidden && !islandMap.open && renderer.mode!=="overview" && !cinematic &&
-        !paintGarage?.active && !shopMenu.open && !homeMenuOpen() && !standMenu.open && !docksidePhone.isOpen,
+        !paintGarage?.active && !shopMenu.open && !homeMenuOpen() && !standMenu.open && !docksidePhone.isOpen &&
+        (!isTouchDevice || (touchOwner !== "overlay" && touchOwner !== "choice" && touchOwner !== "cinematic")),
       allowNpc:!interiorState && !missionBlocksSocialMessages() && !companionUi.hasParty,
       allowCompanion:!missionBlocksSocialMessages() && companionUi.hasParty,
       blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen,
       blockAmbient:!routeChevron.el.hidden,
+      primaryAmbient: !isTouchDevice,
+      touchObstacles: isTouchDevice ? () => touchSpeechObstacles(document) : null,
     });
   }
 

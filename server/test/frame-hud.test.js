@@ -116,6 +116,12 @@ test("touch action updates once, preserves vehicle children, and labels nonvehic
   expect(button.firstElementChild).toBeNull();
   expect(button.classList.contains("vehicle-available")).toBe(false);
   expect(button.getAttribute("aria-label")).toBe("PT: NEXT");
+  action.prompt("ENTER", null, "Bob’s Garage", language, {vehicle:false});
+  expect(button.classList.contains("vehicle-available")).toBe(false);
+  expect(button.getAttribute("aria-label")).toBe("PT: ENTER · Bob’s Garage");
+  action.default(false);
+  expect(button.hidden).toBe(true);
   action.default(true);
+  expect(button.hidden).toBe(false);
   expect(button.textContent).toBe("PT: EXIT");
 });

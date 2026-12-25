@@ -208,10 +208,11 @@ export function missionVehicleRequirement(run, player, translate = t) {
 }
 
 export class MissionHUD {
-  constructor({ list, banner, current, shortcut, onAction, hudDirector = null, phoneObjectives = false, onObjectiveNotice = null }) {
+  constructor({ list, banner, current, shortcut, onAction, hudDirector = null, noticeDock = null, phoneObjectives = false, onObjectiveNotice = null }) {
     this.list = list;
     this.banner = banner;
     this.hudDirector = hudDirector;
+    this.noticeDock = noticeDock;
     this.phoneObjectives = Boolean(phoneObjectives);
     this.onObjectiveNotice = onObjectiveNotice;
     this.lastObjective = null;
@@ -274,6 +275,22 @@ export class MissionHUD {
       this.shortcut.hidden = !timed;
       return;
     }
+    if (this.noticeDock && this.hudDirector) {
+      if (key !== this.noticeKey) {
+        this.noticeKey = key;
+        this.hudDirector.dismissToast("mission-objective");
+        if (key !== null && this.hasCurrentMission) this.hudDirector.enqueueToast({
+          id: "mission-objective",
+          priority: TOAST_PRIORITY.OBJECTIVE,
+          durationMs: MISSION_NOTICE_MS,
+          isValid: () => this.noticeKey === key,
+          show: () => { this.banner.hidden = false; this.shortcut.hidden = true; },
+          hide: () => { this.banner.hidden = true; this.shortcut.hidden = !this.hasCurrentMission; },
+        });
+      }
+      this.shortcut.hidden = !this.hasCurrentMission || !this.banner.hidden;
+      return;
+    }
     if (key !== this.noticeKey) {
       this.noticeKey = key;
       clearTimeout(this.clearTimer);
@@ -314,7 +331,7 @@ export class MissionHUD {
       el.hidden = true;
       this.hudDirector?.dismissToast("mission-receipt");
     });
-    document.body.append(el);
+    (this.noticeDock ?? document.body).append(el);
     return el;
   }
 
@@ -456,6 +473,8 @@ export class MissionHUD {
   destroy() {
     clearTimeout(this.clearTimer);
     clearTimeout(this.receiptTimer);
+    this.hudDirector?.dismissToast("mission-objective");
+    this.hudDirector?.dismissToast("mission-receipt");
     this.receipt.remove();
     this.list.replaceChildren();
     this.banner.hidden = true;

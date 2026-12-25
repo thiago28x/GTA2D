@@ -138,7 +138,7 @@ export function prettyRole(role) {
 }
 
 export class NpcUI {
-  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, findOnMap, language }) {
+  constructor({ contactsList, onStoryClosed = null, onDialogueOpen = null, canText, openText, findOnMap, language, touch = false }) {
     this.contactsList = contactsList;
     this.onStoryClosed = onStoryClosed;
     this.onDialogueOpen = onDialogueOpen;
@@ -165,6 +165,14 @@ export class NpcUI {
     this.nameEl.className = "npc-dialogue-name";
     this.lineEl = document.createElement("p");
     body.append(this.nameEl, this.lineEl);
+    if (touch) {
+      this.next = document.createElement("button");
+      this.next.type = "button";
+      this.next.className = "npc-dialogue-next";
+      this.next.hidden = true;
+      this.next.addEventListener("click", () => this.advanceDialogue());
+      body.append(this.next);
+    }
     const close = document.createElement("button");
     close.type = "button";
     close.className = "npc-dialogue-close";
@@ -197,6 +205,10 @@ export class NpcUI {
     this.lineEl.textContent = t(talk.line);
     this.storyOpen = Boolean(talk.story);
     this.conversation = this.storyOpen ? null : talk;
+    if (this.next) {
+      this.next.hidden = !this.conversation?.remaining?.length;
+      this.next.textContent = t("NEXT");
+    }
     this._openBox();
     clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => this.hideDialogue(), this.storyOpen ? 9000 : talk.remaining?.length ? 7000 : 3600);
@@ -215,6 +227,7 @@ export class NpcUI {
     if (!speaker || this.storyOpen) return;
     this.conversation = null;
     this.getMeshPortrait = null;
+    if (this.next) this.next.hidden = true;
     this.portraitSlot.replaceChildren(portraitElement(speaker, "", null, getMeshPortrait));
     this.nameEl.textContent = speaker.name;
     this.lineEl.textContent = t(line);
