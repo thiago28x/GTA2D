@@ -2,8 +2,9 @@ import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 
 const LEGACY_DEAD_ZONE = 0.22;
 const WALK_DEAD_ZONE = 0.13;
-const STEER_DEAD_ZONE = 0.13;
+const STEER_DEAD_ZONE = 0.16;
 const rounded = value => Math.round(value * 100) / 100 || 0;
+const roundedSteer = value => Math.round(value * 1000) / 1000 || 0;
 const smoothstep = value => {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);
@@ -20,8 +21,8 @@ export function sampleTouchStick(dx, dy, radius, road = false) {
     const x = Math.max(-1, Math.min(1, dx / radius));
     const travel = Math.max(0, Math.min(1, (Math.abs(x) - STEER_DEAD_ZONE) / (0.95 - STEER_DEAD_ZONE)));
     return { dx: x * radius, dy: 0,
-      steer: rounded(-Math.sign(x) * travel * (0.48 + 0.52 * travel)),
-      deliberate: Math.abs(x) > 0.19,
+      steer: roundedSteer(-Math.sign(x) * travel * travel * (0.5 + 0.5 * travel)),
+      deliberate: Math.abs(x) > 0.18,
     };
   }
   const distance = Math.hypot(dx, dy);
@@ -86,7 +87,10 @@ export function touchDriveInput(input, stick, pedals, speed, dt, assist = 0) {
   if (!stick && !pedals.gas && !pedals.brake &&
       (input.up || input.down || input.left || input.right || input.brake || input.sprint)) return input;
   const { throttle, serviceBrake } = sampleTouchPedals(pedals, speed, dt);
-  const steer = Math.max(-1, Math.min(1, rounded((stick?.steer ?? 0) + assist)));
+  // Apply mobile steering gain only to the driver's thumb, not to Road
+  // Assist. The client and server still receive the same final steer input.
+  const gain = 1 - 0.72 * smoothstep((Math.abs(speed) - 3) / 8);
+  const steer = Math.max(-1, Math.min(1, roundedSteer((stick?.steer ?? 0) * gain + assist)));
   return { ...input, throttle, steer, serviceBrake,
     up: throttle > 0, down: throttle < 0, left: steer > 0, right: steer < 0 };
 }
