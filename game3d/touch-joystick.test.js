@@ -57,6 +57,21 @@ describe("mobile thumb controls", () => {
     expect(touchDriveInput({}, steer, pedals, 0, 0.05)).toMatchObject({ steer: steer.steer, throttle: 0.23 });
   });
 
+  test("gentle thumb corrections and speed-sensitive steering leave tight turns available at a crawl", () => {
+    const input = {}, pedals = createTouchPedals();
+    const quarter = sampleTouchStick(10, 0, 40, true);
+    const full = sampleTouchStick(40, 0, 40, true);
+    const steer = (stick, speed) => touchDriveInput(input, stick, pedals, speed, 0.05).steer;
+    expect(Math.abs(quarter.steer)).toBeLessThan(0.01);
+    expect(Math.abs(steer(quarter, 11))).toBeLessThan(0.003);
+    expect(steer(full, 3)).toBe(-1);
+    expect(steer(full, 7)).toBeCloseTo(-0.64);
+    expect(steer(full, 11)).toBeCloseTo(-0.28);
+    expect(steer(full, -3)).toBe(-1);
+    expect(steer(null, 11)).toBe(0);
+    expect(touchDriveInput(input, null, pedals, 12, 0.05, 0.075).steer).toBe(0.075);
+  });
+
   test("accelerator starts soft then ramps up, brake stops without drifting and only then reverses", () => {
     const p = createTouchPedals(), s = car(), dt = 0.05;
     p.gas = true;

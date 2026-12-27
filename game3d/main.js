@@ -5055,10 +5055,12 @@ let gyroEnabled = false;
 let lastGyroOrientation = null;
 let gyroAvailabilityTimer = null;
 
+let roadStickOriginX = null;
+
 function setTouchJoystick(clientX, clientY) {
   const rect = mobileStick.getBoundingClientRect();
   const stick = sampleTouchStick(
-    clientX - (rect.left + rect.width * 0.5),
+    clientX - (roadStickOriginX ?? (rect.left + rect.width * 0.5)),
     clientY - (rect.top + rect.height * 0.5),
     Math.max(1, rect.width * 0.34),
     touchMode === "road",
@@ -5071,6 +5073,7 @@ function setTouchJoystick(clientX, clientY) {
 
 function resetTouchJoystick() {
   activeStickPointer = null;
+  roadStickOriginX = null;
   touchStick = null;
   mobileStick.classList.remove("is-sprinting");
   mobileStickKnob.style.transform = "translate(-50%, -50%)";
@@ -5099,6 +5102,8 @@ if (isTouchDevice) {
     if (handoffLocked || !settingsOverlay.hidden || activeStickPointer !== null) return;
     event.preventDefault();
     activeStickPointer = event.pointerId;
+    // Contact is neutral; road vehicles only steer on motion after contact.
+    roadStickOriginX = touchMode === "road" ? event.clientX : null;
     mobileStick.setPointerCapture(event.pointerId);
     setTouchJoystick(event.clientX, event.clientY);
   });
