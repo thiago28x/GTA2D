@@ -1,7 +1,7 @@
 import { staticColliderCandidates, staticColliderCursor } from "./static-collider-index.js";
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
-import { isPlaneVehicle, stepPlane } from "./seaplane-physics.js";
+import { isPlaneVehicle, isWaterCapableVehicle, stepPlane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
 import { canDisplaceOffshore } from "./offshore-limit.js";
 
@@ -248,11 +248,88 @@ function computeVehicleStaticOverlap(x, z, radius, c) {
   };
 }
 
+const rearBumpContacts = new WeakMap();
+
+// A rear tap should slide a moving traffic car out of the way, not bounce the
+// player backward. Keep this in the shared contact path so prediction agrees.
+function tryTrafficRearBump(a, b, radB, separation, dx, dz, map, colliders, nearbyVehicles) {
+  if (!nearbyVehicles || !isPlayerDrivenVehicle(a) || isPlayerDrivenVehicle(b) ||
+      (b.state ?? b.netState) !== "traffic" || a.storyScripted || b.storyScripted ||
+      a.damage?.exploded || b.damage?.exploded || a.sinking || b.sinking ||
+      (a.altitude || 0) > 0.2 || (b.altitude || 0) > 0.2 ||
+      isTwoWheeler(a) || isTwoWheeler(b) ||
+      isWaterCapableVehicle(a.spec) || isWaterCapableVehicle(b.spec) ||
+      a.spec?.category === "aircraft" || b.spec?.category === "aircraft" ||
+      (a.modelId ?? a.carId ?? a.spec?.id) === "tank" ||
+      (b.modelId ?? b.carId ?? b.spec?.id) === "tank" ||
+      !(a.speed > 2 && b.speed > 0.25)) return false;
+
+  const afx = Math.sin(a.heading || 0), afz = Math.cos(a.heading || 0);
+  const bfx = Math.sin(b.heading || 0), bfz = Math.cos(b.heading || 0);
+  const alignment = afx * bfx + afz * bfz;
+  const forward = dx * afx + dz * afz;
+  const lateral = dx * afz - dz * afx;
+  const last = rearBumpContacts.get(b);
+  // Continue the same nudge if the player is already alongside the NPC.
+  // A fresh side hit doesn't qualify, nor does a later encounter.
+  const continuing = last?.driver === a && Math.hypot(b.x - last.x, b.z - last.z) < 24;
+  if (alignment < 0.90 || a.speed - b.speed * alignment < 0.5 ||
+      (!continuing && (forward < separation * 0.43 ||
+        dx * bfx + dz * bfz < separation * 0.43 || Math.abs(lateral) > forward * 0.94))) return false;
+
+  const signs = continuing ? [last.side] : lateral < -0.06 ? [-1, 1] : [1, -1];
+  for (const sign of signs) {
+    const side = sign * Math.min(1.45, Math.max(0.22, separation + 0.08 - lateral * sign));
+    const lateralAfter = lateral + side;
+    if (Math.abs(lateralAfter) < Math.abs(lateral) + 0.12) continue;
+    const along = (forward < 0 ? -1 : 1) * Math.max(0,
+      Math.sqrt(Math.max(0, separation ** 2 - lateralAfter ** 2)) - Math.abs(forward));
+    if (Math.abs(along) > 0.90) continue;
+    const moveX = afz * side + afx * along;
+    const moveZ = -afx * side + afz * along;
+    // Do not keep accumulating offsets if the same traffic car is hit repeatedly.
+    if (b.trafficData && Math.hypot(
+      (b.trafficData.knockbackX || 0) + moveX,
+      (b.trafficData.knockbackZ || 0) + moveZ,
+    ) > 3.15) continue;
+
+    const travelSq = moveX ** 2 + moveZ ** 2;
+    let clear = true;
+    for (const other of nearbyVehicles) {
+      if (!other || other === a || other === b || (other.altitude || 0) > 3.5) continue;
+      const ox = other.x - b.x, oz = other.z - b.z;
+      const t = clamp((ox * moveX + oz * moveZ) / travelSq, 0, 1);
+      const clearance = (radB + (other.spec?.radius ?? other.radius ?? 1.4)) * 0.88;
+      if ((ox - t * moveX) ** 2 + (oz - t * moveZ) ** 2 < clearance ** 2) {
+        clear = false;
+        break;
+      }
+    }
+    if (!clear) continue;
+    // Probe the short swept path, not just the end, so a fence/wall cannot
+    // be skipped and a car near the shoreline is not pushed into the water.
+    const samples = Math.ceil(Math.sqrt(travelSq) / 0.2);
+    for (let i = 1; i <= samples; i++) {
+      const x = b.x + moveX * (i / samples), z = b.z + moveZ * (i / samples);
+      if (!canMoveTo(x, z, colliders, radB, 0, map)) {
+        clear = false;
+        break;
+      }
+    }
+    if (!clear) continue;
+    if (!continuing) rearBumpContacts.set(b, { driver: a, x: b.x, z: b.z, side: sign });
+    b.x += moveX;
+    b.z += moveZ;
+    return { first: !continuing };
+  }
+  return false;
+}
+
 /**
  * Resolves a dynamic collision between two vehicles using mass-weighted push-out
  * and momentum transfer so heavy trucks bully compact cars and neither gets stuck.
  */
-export function resolveVehiclePairCollision(a, b, map = null, colliders = [], escapeInput = null) {
+export function resolveVehiclePairCollision(a, b, map = null, colliders = [], escapeInput = null, nearbyVehicles = null) {
   const radA = a.spec?.radius ?? a.radius ?? 1.4;
   const radB = b.spec?.radius ?? b.radius ?? 1.4;
   const minDist = (radA + radB) * 0.88;
@@ -261,6 +338,7 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const dz = b.z - a.z;
   const distSq = dx * dx + dz * dz;
   if (distSq >= minDist * minDist) {
+    if (distSq > 25 && rearBumpContacts.get(b)?.driver === a) rearBumpContacts.delete(b);
     return { collided: false, impactSpeed: 0, nx: 0, nz: 0 };
   }
 
@@ -270,6 +348,9 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const nx = dist < 1e-4 ? 1 : dx / dist;
   const nz = dist < 1e-4 ? 0 : dz / dist;
   const overlap = minDist - dist + 0.04;
+  const rearBump = tryTrafficRearBump(a, b, radB, minDist + 0.04, dx, dz, map, colliders, nearbyVehicles);
+  if (rearBump) return { collided: true, impactSpeed: 0, nx, nz, trafficRearBump: true, firstRearBump: rearBump.first };
+  rearBumpContacts.delete(b);
 
   const rawMassA = Math.max(0.18, a.spec?.mass ?? a.mass ?? 1.2);
   const rawMassB = Math.max(0.18, b.spec?.mass ?? b.mass ?? 1.2);

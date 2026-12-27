@@ -5717,7 +5717,7 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
       if (npcDrivenB) b.npcDriven = true;
       const bIsPlayerBike = isTwoWheeler(b) && isPlayerDrivenVehicle(b);
       const bIsNpcBike = isTwoWheeler(b) && isNpcDrivenVehicle(b);
-      const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap, world.colliders, input);
+      const pair = resolveVehiclePairCollision(activeVehicle, b, regionMap, world.colliders, input, simVehicles);
       b.npcDriven = prevNpcDrivenB;
       if (!pair.collided) continue;
 
@@ -5735,6 +5735,7 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
 
       activeVehicle.syncTransform();
       b.syncTransform?.();
+      if (pair.firstRearBump) playVehicleSound("bump", 0.3);
 
       if (isTwoWheeler(b) && !bIsPlayerBike && pair.impactSpeed > 1.8) {
         npcManager?.ejectRiderFromCrash?.(b.id, pair.nx, pair.nz, pair.impactSpeed);
