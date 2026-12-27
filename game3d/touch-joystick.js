@@ -21,7 +21,7 @@ export function sampleTouchStick(dx, dy, radius, road = false) {
   if (road) {
     const x = Math.max(-1, Math.min(1, dx / radius));
     const travel = Math.max(0, Math.min(1, (Math.abs(x) - STEER_DEAD_ZONE) / (0.95 - STEER_DEAD_ZONE)));
-    return { dx: x * radius, dy: 0,
+    return { dx: x * radius, dy: 0, roadAxis: -x,
       steer: roundedSteer(-Math.sign(x) * travel * travel * (0.5 + 0.5 * travel)),
       deliberate: Math.abs(x) > 0.18,
     };
@@ -87,12 +87,19 @@ export function touchDriveInput(input, stick, pedals, speed, dt, assist = 0, tun
   // A physical keyboard on a hybrid device can still drive normally.
   if (!stick && !pedals.gas && !pedals.brake &&
       (input.up || input.down || input.left || input.right || input.brake || input.sprint)) return input;
-  const { throttle, serviceBrake } = sampleTouchPedals(pedals, speed, dt);
+  let { throttle, serviceBrake } = sampleTouchPedals(pedals, speed, dt);
   // Apply mobile steering gain only to the driver's thumb, not to Road
   // Assist. The client and server still receive the same final steer input.
   const gain = 1 - 0.72 * smoothstep((Math.abs(speed) - 3) / 8);
   const sensitivity = (tuning?.steering ?? MOBILE_DRIVE_TUNING.steering.initial) / 100;
-  const steer = Math.max(-1, Math.min(1, roundedSteer((stick?.steer ?? 0) * gain * sensitivity + assist)));
+  const thumb = (stick?.steer ?? 0) * gain * sensitivity;
+  const assistedSteer = assist && typeof assist === "object"
+    ? thumb * (1 - assist.blend) + assist.steer * assist.blend : thumb + assist;
+  if (throttle > 0 && assist && typeof assist === "object") {
+    throttle = Math.min(throttle, assist.throttleLimit);
+    if (assist.slowDown) { throttle = 0; serviceBrake = true; }
+  }
+  const steer = Math.max(-1, Math.min(1, roundedSteer(assistedSteer)));
   const mobileAccelScale = (tuning?.acceleration ?? MOBILE_DRIVE_TUNING.acceleration.initial) / 100;
   return { ...input, throttle, steer, serviceBrake, mobileAccelScale,
     up: throttle > 0, down: throttle < 0, left: steer > 0, right: steer < 0 };
