@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildTouchRoadAssist, readRoadAssist, touchRoadSteer, writeRoadAssist } from "./touch-road-assist.js";
+import { buildTouchRoadAssist, touchRoadSteer } from "./touch-road-assist.js";
 import { stepVehicle } from "../shared/vehicle-physics.js";
 
 const road = { id: "narrow", width: 4.1, spec: { lanes: 2, surface: "asphalt" },
@@ -22,23 +22,23 @@ test("assist gently corrects drift in either direction without teleporting or cr
 });
 
 test("disengages on deliberate steering, Off, braking, reverse, turns, driveways and junctions", () => {
-  for (const opts of [{ enabled: false }, { intentional: true }, { braking: true }]) {
+  for (const opts of [{ enabled: false, strength: 2 }, { intentional: true, strength: 2 }, { braking: true, strength: 2 }]) {
     expect(touchRoadSteer(index, car, opts)).toBe(0);
   }
   for (const pose of [{ speed: -5 }, { speed: 0 }, { x: 2.35 }, { x: 4 }, { heading: 0.7 }, { z: 23 }]) {
-    expect(touchRoadSteer(index, { ...car, ...pose })).toBe(0);
+    expect(touchRoadSteer(index, { ...car, ...pose }, { strength: 2 })).toBe(0);
   }
   const junction = buildTouchRoadAssist({ sampledRoads: [road], junctions: [{x:0, z:-9, radius:3.1}] });
-  expect(touchRoadSteer(junction, car)).toBe(0);
+  expect(touchRoadSteer(junction, car, { strength: 2 })).toBe(0);
   const divided = buildTouchRoadAssist({ sampledRoads: [{ ...road, spec: { ...road.spec, hasMedian: true } }], junctions: [] });
   expect(touchRoadSteer(divided, car)).toBe(0);
 });
 
-test("Road Assist defaults on and stores the device's choice", () => {
-  const vals = new Map(), storage = {getItem: key => vals.get(key), setItem: (key, val) => vals.set(key, val)};
-  expect(readRoadAssist(storage)).toBe(true);
-  writeRoadAssist(storage, false);
-  expect(readRoadAssist(storage)).toBe(false);
-  writeRoadAssist(storage, true);
-  expect(readRoadAssist(storage)).toBe(true);
+test("Road Assist strength has a true off, original 100%, and a safe 200% cap", () => {
+  const normal = touchRoadSteer(index, car);
+  expect(touchRoadSteer(index, car, { strength: 0 })).toBe(0);
+  expect(touchRoadSteer(index, car, { strength: 0.35 })).toBeCloseTo(normal * 0.35);
+  expect(touchRoadSteer(index, car, { strength: 1 })).toBe(normal);
+  expect(touchRoadSteer(index, car, { strength: 2 })).toBeCloseTo(normal * 2);
+  expect(Math.abs(touchRoadSteer(index, { ...car, heading: 0.3 }, { strength: 9 }))).toBeLessThanOrEqual(0.26);
 });

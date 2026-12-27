@@ -162,7 +162,7 @@ import { AmbientPlaneSystem } from "./ambient-plane.js";
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
 import { createTouchPedals, sampleTouchStick, touchDriveInput, touchLegacyInput, touchWalkInput, usesTouchRoadControls } from "./touch-joystick.js";
-import { buildTouchRoadAssist, readRoadAssist, touchRoadSteer, writeRoadAssist } from "./touch-road-assist.js";
+import { buildTouchRoadAssist, touchRoadSteer } from "./touch-road-assist.js";
 import { mountMobileDrivingSliders } from "./mobile-drive-settings.js";
 import { gamePage, hasTouchControls } from "./mobile-orientation.js";
 import { responderTarget } from "../shared/combat.js";
@@ -274,7 +274,6 @@ const mobileAscendButton = document.getElementById("mobileAscend");
 const mobileBrakeButton = document.getElementById("mobileBrake");
 const mobileAccelerateButton = document.getElementById("mobileAccelerate");
 const mobileSprintButton = document.getElementById("mobileSprint");
-const roadAssistToggle = document.getElementById("mobileRoadAssist");
 const mobileHornButton = document.getElementById("mobileHorn");
 const mobileGyroButton = document.getElementById("mobileGyro");
 const mobileGyroCalibrateButton = document.getElementById("mobileGyroCalibrate");
@@ -319,14 +318,8 @@ const hudToggleInputs = {
 
 const mobileDrivingSettings = document.getElementById("mobileDrivingSettings");
 const mobileDriveTuning = isTouchDevice ? mountMobileDrivingSliders(mobileDrivingSettings) : undefined;
-let roadAssistEnabled = isTouchDevice && readRoadAssist(localStorage);
 if (isTouchDevice) {
   mobileDrivingSettings.hidden = false;
-  roadAssistToggle.checked = roadAssistEnabled;
-  roadAssistToggle.addEventListener("change", () => {
-    roadAssistEnabled = roadAssistToggle.checked;
-    writeRoadAssist(localStorage, roadAssistEnabled);
-  });
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
@@ -5857,9 +5850,10 @@ function tick(now) {
       roadAssistOverrideLeft = Math.max(0, roadAssistOverrideLeft - movementDt);
       const intentional = Boolean(touchStick?.deliberate || roadAssistOverrideLeft > 0);
       const braking = touchPedals.brake || input.brake;
-      const assist = roadAssistEnabled && !intentional && !braking && touchOwner === "game" &&
+      const assist = mobileDriveTuning.roadAssist > 0 && !intentional && !braking && touchOwner === "game" &&
         !interiorState && !handoffScene && settingsOverlay.hidden
-        ? touchRoadSteer(roadAssistIndex ??= buildTouchRoadAssist(localRoadLayout), activeVehicle) : 0;
+        ? touchRoadSteer(roadAssistIndex ??= buildTouchRoadAssist(localRoadLayout), activeVehicle,
+          { strength: mobileDriveTuning.roadAssist / 100 }) : 0;
       vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, assist, mobileDriveTuning);
     } else {
       vehicleControls = touchLegacyInput(input, touchMode === "legacy" ? touchStick : null);

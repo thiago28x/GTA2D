@@ -1,5 +1,6 @@
 // Client-only steering input, not a position correction. The exact applied
 // steer is sent through the normal car simulation and prediction packet.
+import { MOBILE_DRIVE_TUNING } from "../shared/mobile-drive-tuning.js";
 const CELL = 12;
 const KEY = "turboViceRoadAssistV1";
 const angleDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -7,10 +8,6 @@ const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 
 export function readRoadAssist(storage) {
   try { return storage.getItem(KEY) !== "off"; } catch { return true; }
-}
-
-export function writeRoadAssist(storage, enabled) {
-  try { storage.setItem(KEY, enabled ? "on" : "off"); } catch { /* keep this session's setting */ }
 }
 
 export function buildTouchRoadAssist({ sampledRoads, junctions }) {
@@ -53,8 +50,8 @@ function aheadOnRoad(road, arc) {
   return null;
 }
 
-export function touchRoadSteer(index, car, { enabled = true, intentional = false, braking = false } = {}) {
-  if (!index || !enabled || intentional || braking || car.speed < 2.4 || car.speed > 23 ||
+export function touchRoadSteer(index, car, { enabled = true, intentional = false, braking = false, strength = 1 } = {}) {
+  if (!index || !enabled || !Number.isFinite(strength) || strength <= 0 || intentional || braking || car.speed < 2.4 || car.speed > 23 ||
       car.engineLocked || car.sinking || car.damage?.exploded) return 0;
   const { x, z, heading, speed } = car;
   const look = clamp(speed * 0.38, 2.5, 6.5);
@@ -91,5 +88,6 @@ export function touchRoadSteer(index, car, { enabled = true, intentional = false
   // picking a neighbouring lane. A car already near the middle gets no pull.
   const edge = Math.max(0, Math.abs(lateral) - best.width * 0.25);
   const correction = clamp(edge * Math.sign(lateral) * 0.21, -0.13, 0.13);
-  return clamp(angleDelta(tangent - correction, heading) * 0.58, -0.13, 0.13);
+  return clamp(angleDelta(tangent - correction, heading) * 0.58, -0.13, 0.13)
+    * Math.min(MOBILE_DRIVE_TUNING.roadAssist.max / 100, strength);
 }

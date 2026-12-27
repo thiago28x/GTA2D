@@ -1,9 +1,11 @@
 import { MOBILE_DRIVE_TUNING } from "../shared/mobile-drive-tuning.js";
+import { readRoadAssist } from "./touch-road-assist.js";
 
 const STORAGE_KEY = "turboVice.mobileDriving.v1";
 const controls = {
   steering: ["mobileSteeringSensitivity", "mobileSteeringSensitivityValue"],
   acceleration: ["mobileAccelerationResponse", "mobileAccelerationResponseValue"],
+  roadAssist: ["mobileRoadAssistStrength", "mobileRoadAssistStrengthValue"],
 };
 
 export function normalizeMobileDriving(values) {
@@ -16,8 +18,14 @@ export function normalizeMobileDriving(values) {
 }
 
 export function readMobileDriving(storage) {
-  try { return normalizeMobileDriving(JSON.parse((storage ?? globalThis.localStorage).getItem(STORAGE_KEY))); }
-  catch { return normalizeMobileDriving(); }
+  try {
+    const device = storage ?? globalThis.localStorage;
+    let saved;
+    try { saved = JSON.parse(device.getItem(STORAGE_KEY)); } catch { /* recover malformed settings */ }
+    const roadAssist = Number.isFinite(saved?.roadAssist)
+      ? saved.roadAssist : (readRoadAssist(device) ? MOBILE_DRIVE_TUNING.roadAssist.initial : 0);
+    return normalizeMobileDriving({ ...saved, roadAssist });
+  } catch { return normalizeMobileDriving(); }
 }
 
 export function mountMobileDrivingSliders(panel, storage) {

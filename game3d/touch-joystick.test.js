@@ -108,7 +108,7 @@ describe("mobile thumb controls", () => {
       const s = car(), server = car(), p = createTouchPedals();
       p.gas = true;
       let launch;
-      for (let i = 0; i < 400; i++) {
+      for (let i = 0; i < 1000; i++) {
         const input = touchDriveInput({}, null, p, s.speed, dt, 0, { acceleration });
         stepVehicle(s, input, dt, [], hatch);
         stepVehicle(server, sanitizeInput({ ...input, dt }), dt, [], hatch);
@@ -118,27 +118,29 @@ describe("mobile thumb controls", () => {
       expect(s.speed).toBeCloseTo(hatch.maxSpeed);
       return launch;
     };
-    const soft = run(25), normal = run(50), old = run(100);
-    expect(soft).toBeLessThan(normal);
+    const soft = run(10), normal = run(50), old = run(100), fast = run(200);
+    expect(soft / old).toBeCloseTo(0.1, 2);
     expect(normal / old).toBeCloseTo(0.5, 2);
+    expect(fast / old).toBeCloseTo(2, 2);
     for (const input of [{ throttle: 0, serviceBrake: true }, { throttle: -0.4 }]) {
       const a = { ...car(), speed: input.serviceBrake ? 9 : 0 }, b = { ...a };
       stepVehicle(a, { ...input, mobileAccelScale: 0.25 }, dt, [], hatch);
       stepVehicle(b, { ...input, mobileAccelScale: 1 }, dt, [], hatch);
       expect(a).toEqual(b);
     }
-    expect(sanitizeInput({ throttle: 1, steer: 0, mobileAccelScale: 2 }).mobileAccelScale).toBe(1);
-    expect(sanitizeInput({ throttle: 1, steer: 0, mobileAccelScale: 0 }).mobileAccelScale).toBe(0.25);
+    expect(sanitizeInput({ throttle: 1, steer: 0, mobileAccelScale: 40 }).mobileAccelScale).toBe(2);
+    expect(sanitizeInput({ throttle: 1, steer: 0, mobileAccelScale: 0 }).mobileAccelScale).toBe(0.1);
     expect(sanitizeInput({ up: true, mobileAccelScale: 0.25 }).mobileAccelScale).toBeUndefined();
     expect(hasSafeMovementScalars({ mobileAccelScale: [] })).toBe(false);
   });
 
   test("mobile steering setting changes thumb steering without multiplying road assist", () => {
     const stick = sampleTouchStick(25, 0, 40, true);
-    const low = touchDriveInput({}, stick, createTouchPedals(), 8, 0.05, 0, { steering: 50 });
-    const high = touchDriveInput({}, stick, createTouchPedals(), 8, 0.05, 0, { steering: 160 });
+    const low = touchDriveInput({}, stick, createTouchPedals(), 8, 0.05, 0, { steering: 10 });
+    const high = touchDriveInput({}, stick, createTouchPedals(), 8, 0.05, 0, { steering: 300 });
     expect(Math.abs(low.steer)).toBeLessThan(Math.abs(high.steer));
-    expect(touchDriveInput({}, null, createTouchPedals(), 8, 0.05, 0.05, { steering: 160 }).steer).toBe(0.05);
+    expect(touchDriveInput({}, null, createTouchPedals(), 8, 0.05, 0.05, { steering: 300 }).steer).toBe(0.05);
+    expect(touchDriveInput({}, sampleTouchStick(40, 0, 40, true), createTouchPedals(), 3, 0.05, 0, { steering: 300 }).steer).toBe(-1);
   });
 
   test("online inputs preserve the slider value and do not blend across setting changes", () => {
@@ -154,26 +156,31 @@ describe("mobile thumb controls", () => {
     expect(client.pendingInputs.map(input => input.mobileAccelScale)).toEqual([0.5, 0.75]);
   });
 
-  test("slider settings render, persist and reset without editing road assist", () => {
+  test("slider settings migrate legacy Road Assist, persist and reset to defaults", () => {
     const elements = new Map();
     const panel = { querySelector(id) {
       if (!elements.has(id)) elements.set(id, { addEventListener(event, call) { this[event] = call; } });
       return elements.get(id);
     } };
-    const backing = new Map([["roadAssistFixture", "off"]]);
+    const backing = new Map([["turboViceRoadAssistV1", "off"]]);
     const storage = { getItem: key => backing.get(key) ?? null, setItem: (key, value) => backing.set(key, value) };
     const values = mountMobileDrivingSliders(panel, storage);
-    expect(values).toEqual({ steering: 100, acceleration: 50 });
+    expect(values).toEqual({ steering: 100, acceleration: 50, roadAssist: 0 });
     const slider = panel.querySelector("#mobileAccelerationResponse");
     expect(slider.value).toBe("50");
     slider.valueAsNumber = 33;
     slider.input();
     expect(values.acceleration).toBe(35);
     expect(panel.querySelector("#mobileAccelerationResponseValue").value).toBe("35%");
-    expect(readMobileDriving(storage)).toEqual({ steering: 100, acceleration: 35 });
+    expect(readMobileDriving(storage)).toEqual({ steering: 100, acceleration: 35, roadAssist: 0 });
+    const assist = panel.querySelector("#mobileRoadAssistStrength");
+    expect(assist.value).toBe("0");
+    assist.valueAsNumber = 180;
+    assist.input();
+    expect(readMobileDriving(storage).roadAssist).toBe(180);
     panel.querySelector("#resetMobileDrivingTuning").click();
-    expect(readMobileDriving(storage)).toEqual({ steering: 100, acceleration: 50 });
-    expect(backing.get("roadAssistFixture")).toBe("off");
+    expect(readMobileDriving(storage)).toEqual({ steering: 100, acceleration: 50, roadAssist: 100 });
+    expect(backing.get("turboViceRoadAssistV1")).toBe("off");
   });
 
   test("physical keyboard falls through; water and air retain the old stick mapping", () => {
