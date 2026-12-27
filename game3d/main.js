@@ -162,7 +162,7 @@ import { AmbientPlaneSystem } from "./ambient-plane.js";
 import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
 import { createTouchPedals, sampleTouchStick, touchDriveInput, touchLegacyInput, touchWalkInput, usesTouchRoadControls } from "./touch-joystick.js";
-import { buildTouchRoadAssist, touchRoadSteer } from "./touch-road-assist.js";
+import { buildTouchRoadAssist, createTouchRoadState, touchRoadControl } from "./touch-road-assist.js";
 import { mountMobileDrivingSliders } from "./mobile-drive-settings.js";
 import { gamePage, hasTouchControls } from "./mobile-orientation.js";
 import { responderTarget } from "../shared/combat.js";
@@ -2955,7 +2955,7 @@ let touchStick = null;
 let touchHelicopterAscending = false;
 let touchMode = "foot";
 let roadAssistIndex = null;
-let roadAssistOverrideLeft = 0;
+const roadAssistState = createTouchRoadState();
 const touchPedals = createTouchPedals();
 const mobileReleaseHandlers = new Set();
 let activeStickPointer = null;
@@ -5066,7 +5066,6 @@ function setTouchJoystick(clientX, clientY) {
   mobileStickKnob.style.transform =
     `translate(-50%, -50%) translate(${stick.dx}px, ${stick.dy}px)`;
   touchStick = stick;
-  if (stick.deliberate) roadAssistOverrideLeft = 0.42;
 }
 
 function resetTouchJoystick() {
@@ -5082,7 +5081,7 @@ function clearTouchMovement() {
   for (const release of mobileReleaseHandlers) release();
   Object.assign(touchPedals, createTouchPedals());
   touchSprintHeld = false;
-  roadAssistOverrideLeft = 0;
+  Object.assign(roadAssistState, createTouchRoadState());
 }
 
 if (isTouchDevice) {
@@ -5847,13 +5846,17 @@ function tick(now) {
   let vehicleControls = input;
   if (isTouchDevice && activeVehicle) {
     if (touchMode === "road" && usesTouchRoadControls(activeVehicle.spec)) {
-      roadAssistOverrideLeft = Math.max(0, roadAssistOverrideLeft - movementDt);
-      const intentional = Boolean(touchStick?.deliberate || roadAssistOverrideLeft > 0);
       const braking = touchPedals.brake || input.brake;
-      const assist = mobileDriveTuning.roadAssist > 0 && !intentional && !braking && touchOwner === "game" &&
-        !interiorState && !handoffScene && settingsOverlay.hidden
-        ? touchRoadSteer(roadAssistIndex ??= buildTouchRoadAssist(localRoadLayout), activeVehicle,
-          { strength: mobileDriveTuning.roadAssist / 100 }) : 0;
+      const normalDrive = touchOwner === "game" && !interiorState && !handoffScene &&
+        settingsOverlay.hidden && !paintGarage?.active && !activeVehicle.washLeft &&
+        !wakeIntro?.playing && !missionState?.travisScene && !player.isEnteringVehicle;
+      const assist = mobileDriveTuning.roadAssist > 0 && normalDrive && !braking
+        ? touchRoadControl(roadAssistIndex ??= buildTouchRoadAssist(regionMap, world.colliders),
+          roadAssistState, activeVehicle, { axis: touchStick?.roadAxis, dt: movementDt,
+            strength: mobileDriveTuning.roadAssist / 100 }) : 0;
+      if (!normalDrive || braking || mobileDriveTuning.roadAssist === 0) {
+        Object.assign(roadAssistState, createTouchRoadState());
+      }
       vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, assist, mobileDriveTuning);
     } else {
       vehicleControls = touchLegacyInput(input, touchMode === "legacy" ? touchStick : null);

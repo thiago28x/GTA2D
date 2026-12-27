@@ -54,16 +54,16 @@ describe("mobile thumb controls", () => {
     expect(steer.dy).toBe(0);
     expect(sampleTouchStick(5, 80, 40, true).steer).toBe(0);
     const pedals = createTouchPedals();
-    expect(touchDriveInput({}, steer, pedals, 0, 0.05)).toMatchObject({ steer: steer.steer, throttle: 0 });
+    expect(touchDriveInput({}, steer, pedals, 0, 0.05, 0, { steering: 100 })).toMatchObject({ steer: steer.steer, throttle: 0 });
     pedals.gas = true;
-    expect(touchDriveInput({}, steer, pedals, 0, 0.05)).toMatchObject({ steer: steer.steer, throttle: 0.23 });
+    expect(touchDriveInput({}, steer, pedals, 0, 0.05, 0, { steering: 100 })).toMatchObject({ steer: steer.steer, throttle: 0.23 });
   });
 
   test("gentle thumb corrections and speed-sensitive steering leave tight turns available at a crawl", () => {
     const input = {}, pedals = createTouchPedals();
     const quarter = sampleTouchStick(10, 0, 40, true);
     const full = sampleTouchStick(40, 0, 40, true);
-    const steer = (stick, speed) => touchDriveInput(input, stick, pedals, speed, 0.05).steer;
+    const steer = (stick, speed) => touchDriveInput(input, stick, pedals, speed, 0.05, 0, { steering: 100 }).steer;
     expect(Math.abs(quarter.steer)).toBeLessThan(0.01);
     expect(Math.abs(steer(quarter, 11))).toBeLessThan(0.003);
     expect(steer(full, 3)).toBe(-1);
@@ -78,11 +78,11 @@ describe("mobile thumb controls", () => {
     const p = createTouchPedals(), s = car(), dt = 0.05;
     p.gas = true;
     for (let i = 0; i < 6; i++) stepVehicle(s, touchDriveInput({}, null, p, s.speed, dt), dt, [], hatch);
-    expect(s.speed).toBeGreaterThan(0.3);
-    expect(s.speed).toBeLessThan(0.8);
+    expect(s.speed).toBeGreaterThan(0.25);
+    expect(s.speed).toBeLessThan(0.6);
     for (let i = 0; i < 24; i++) stepVehicle(s, touchDriveInput({}, null, p, s.speed, dt), dt, [], hatch);
-    expect(s.speed).toBeGreaterThan(4);
-    expect(s.speed).toBeLessThan(8);
+    expect(s.speed).toBeGreaterThan(3);
+    expect(s.speed).toBeLessThan(6);
     p.brake = true; // beats the accelerator
     while (s.speed > 0) {
       const input = touchDriveInput({}, null, p, s.speed, dt);
@@ -165,21 +165,21 @@ describe("mobile thumb controls", () => {
     const backing = new Map([["turboViceRoadAssistV1", "off"]]);
     const storage = { getItem: key => backing.get(key) ?? null, setItem: (key, value) => backing.set(key, value) };
     const values = mountMobileDrivingSliders(panel, storage);
-    expect(values).toEqual({ steering: 100, acceleration: 50, roadAssist: 0 });
+    expect(values).toEqual({ steering: 240, acceleration: 35, roadAssist: 0 });
     const slider = panel.querySelector("#mobileAccelerationResponse");
-    expect(slider.value).toBe("50");
-    slider.valueAsNumber = 33;
+    expect(slider.value).toBe("35");
+    slider.valueAsNumber = 42;
     slider.input();
-    expect(values.acceleration).toBe(35);
-    expect(panel.querySelector("#mobileAccelerationResponseValue").value).toBe("35%");
-    expect(readMobileDriving(storage)).toEqual({ steering: 100, acceleration: 35, roadAssist: 0 });
+    expect(values.acceleration).toBe(40);
+    expect(panel.querySelector("#mobileAccelerationResponseValue").value).toBe("40%");
+    expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 40, roadAssist: 0 });
     const assist = panel.querySelector("#mobileRoadAssistStrength");
     expect(assist.value).toBe("0");
     assist.valueAsNumber = 180;
     assist.input();
     expect(readMobileDriving(storage).roadAssist).toBe(180);
     panel.querySelector("#resetMobileDrivingTuning").click();
-    expect(readMobileDriving(storage)).toEqual({ steering: 100, acceleration: 50, roadAssist: 100 });
+    expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 35, roadAssist: 100 });
     expect(backing.get("turboViceRoadAssistV1")).toBe("off");
   });
 

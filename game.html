@@ -2522,18 +2522,18 @@
           <div id="mobileDrivingSettings" hidden>
             <h4 class="settings-subheading">Mobile Driving</h4>
             <div class="settings-control">
-              <label for="mobileSteeringSensitivity"><span>Steering sensitivity</span> <output id="mobileSteeringSensitivityValue" for="mobileSteeringSensitivity">100%</output></label>
-              <input id="mobileSteeringSensitivity" type="range" min="10" max="300" step="5" value="100" />
+              <label for="mobileSteeringSensitivity"><span>Steering sensitivity</span> <output id="mobileSteeringSensitivityValue" for="mobileSteeringSensitivity">240%</output></label>
+              <input id="mobileSteeringSensitivity" type="range" min="10" max="300" step="5" value="240" />
             </div>
             <div class="settings-control">
-              <label for="mobileAccelerationResponse"><span>Acceleration response</span> <output id="mobileAccelerationResponseValue" for="mobileAccelerationResponse">50%</output></label>
-              <input id="mobileAccelerationResponse" type="range" min="10" max="200" step="5" value="50" aria-describedby="mobileAccelerationHint" />
+              <label for="mobileAccelerationResponse"><span>Acceleration response</span> <output id="mobileAccelerationResponseValue" for="mobileAccelerationResponse">35%</output></label>
+              <input id="mobileAccelerationResponse" type="range" min="10" max="200" step="5" value="35" aria-describedby="mobileAccelerationHint" />
               <p class="settings-graphics-hint" id="mobileAccelerationHint">Lower values build speed more slowly without lowering top speed.</p>
             </div>
             <div class="settings-control">
               <label for="mobileRoadAssistStrength"><span>Road Assist strength</span> <output id="mobileRoadAssistStrengthValue" for="mobileRoadAssistStrength">100%</output></label>
               <input id="mobileRoadAssistStrength" type="range" min="0" max="200" step="5" value="100" aria-describedby="mobileRoadAssistHint" />
-              <p class="settings-graphics-hint" id="mobileRoadAssistHint">Set to 0% to turn it off. Steer to take over at any time.</p>
+              <p class="settings-graphics-hint" id="mobileRoadAssistHint">At 100% the car follows its lane. Flick left or right to choose a turn. Away from junctions, hold full steering to leave the lane. Set to 0% to turn it off.</p>
             </div>
             <div class="mobile-camera-buttons">
               <button id="resetMobileDrivingTuning" type="button">Reset driving sliders</button>
