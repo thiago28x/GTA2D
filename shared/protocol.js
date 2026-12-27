@@ -1,4 +1,5 @@
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
+import { mobileForwardAccelScale } from "./mobile-drive-tuning.js";
 
 export const PROTOCOL_VERSION = 2;
 // Optional positional overlay for live public chat; the global log is unchanged.
@@ -95,7 +96,7 @@ export function wireNumber(value) {
     ? Number(value) : NaN;
 }
 
-const MOVEMENT_NUMBERS = ["seq", "dt", "azimuth", "throttle", "steer", "turret", "moveX", "moveY"];
+const MOVEMENT_NUMBERS = ["seq", "dt", "azimuth", "throttle", "steer", "turret", "moveX", "moveY", "mobileAccelScale"];
 const MOVEMENT_FLAGS = ["up", "down", "left", "right", "brake", "sprint", "jump", "horn", "serviceBrake"];
 const isWireNumberType = value => typeof value === "number" || typeof value === "string";
 const isWireFlagType = value => typeof value === "boolean" || isWireNumberType(value);
@@ -128,6 +129,7 @@ export function sanitizeInput(raw) {
     ...(Number.isFinite(raw?.throttle) && Number.isFinite(raw?.steer) ? {
       throttle: Math.max(-1, Math.min(1, raw.throttle)),
       steer: Math.max(-1, Math.min(1, raw.steer)),
+      ...(Number.isFinite(raw.mobileAccelScale) ? { mobileAccelScale: mobileForwardAccelScale(raw.mobileAccelScale) } : {}),
     } : {}),
     ...(Number.isFinite(raw?.moveX) && Number.isFinite(raw?.moveY) ? {
       moveX: Math.max(-1, Math.min(1, raw.moveX)),

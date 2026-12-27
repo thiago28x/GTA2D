@@ -422,6 +422,7 @@ export class NetClient {
           Boolean(prev.serviceBrake) !== Boolean(input.serviceBrake) ||
           (prev.moveX === undefined) !== (input.moveX === undefined) ||
           (prev.throttle === undefined) !== (input.throttle === undefined) ||
+          prev.mobileAccelScale !== input.mobileAccelScale ||
           Boolean(prev.jump) !== Boolean(input.jump) || Boolean(prev.horn) !== Boolean(input.horn)) {
         this.sendInput(prev, prev.dt);
       } else if (input.throttle !== undefined || input.moveX !== undefined) {
@@ -464,7 +465,10 @@ export class NetClient {
     const packet = {
       seq,
       dt,
-      ...(input.throttle !== undefined ? { throttle: input.throttle, steer: input.steer } : {}),
+      ...(input.throttle !== undefined ? {
+        throttle: input.throttle, steer: input.steer,
+        ...(Number.isFinite(input.mobileAccelScale) ? { mobileAccelScale: input.mobileAccelScale } : {}),
+      } : {}),
       ...(input.moveX !== undefined ? { moveX: input.moveX, moveY: input.moveY } : {}),
       ...(input.serviceBrake ? { serviceBrake: true } : {}),
       up: Boolean(input.up),
