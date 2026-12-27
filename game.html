@@ -2526,6 +2526,18 @@
               <input id="mobileRoadAssist" type="checkbox" checked aria-describedby="mobileRoadAssistHint" />
             </label>
             <p class="settings-graphics-hint" id="mobileRoadAssistHint">Gently helps you follow the road. Steer to take over at any time.</p>
+            <div class="settings-control">
+              <label for="mobileSteeringSensitivity"><span>Steering sensitivity</span> <output id="mobileSteeringSensitivityValue" for="mobileSteeringSensitivity">100%</output></label>
+              <input id="mobileSteeringSensitivity" type="range" min="50" max="160" step="5" value="100" />
+            </div>
+            <div class="settings-control">
+              <label for="mobileAccelerationResponse"><span>Acceleration response</span> <output id="mobileAccelerationResponseValue" for="mobileAccelerationResponse">50%</output></label>
+              <input id="mobileAccelerationResponse" type="range" min="25" max="100" step="5" value="50" aria-describedby="mobileAccelerationHint" />
+              <p class="settings-graphics-hint" id="mobileAccelerationHint">Lower values build speed more slowly without lowering top speed.</p>
+            </div>
+            <div class="mobile-camera-buttons">
+              <button id="resetMobileDrivingTuning" type="button">Reset driving sliders</button>
+            </div>
           </div>
           <h4 class="settings-subheading">Graphics</h4>
           <div class="settings-control">

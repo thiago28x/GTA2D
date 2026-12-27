@@ -163,6 +163,7 @@ import { PoliceView } from "./police-view.js";
 import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
 import { createTouchPedals, sampleTouchStick, touchDriveInput, touchLegacyInput, touchWalkInput, usesTouchRoadControls } from "./touch-joystick.js";
 import { buildTouchRoadAssist, readRoadAssist, touchRoadSteer, writeRoadAssist } from "./touch-road-assist.js";
+import { mountMobileDrivingSliders } from "./mobile-drive-settings.js";
 import { gamePage, hasTouchControls } from "./mobile-orientation.js";
 import { responderTarget } from "../shared/combat.js";
 import { NpcManager } from "../shared/npc-manager.js";
@@ -316,9 +317,11 @@ const hudToggleInputs = {
   weapons: document.getElementById("hudToggleWeapons"),
 };
 
+const mobileDrivingSettings = document.getElementById("mobileDrivingSettings");
+const mobileDriveTuning = isTouchDevice ? mountMobileDrivingSliders(mobileDrivingSettings) : undefined;
 let roadAssistEnabled = isTouchDevice && readRoadAssist(localStorage);
 if (isTouchDevice) {
-  document.getElementById("mobileDrivingSettings").hidden = false;
+  mobileDrivingSettings.hidden = false;
   roadAssistToggle.checked = roadAssistEnabled;
   roadAssistToggle.addEventListener("change", () => {
     roadAssistEnabled = roadAssistToggle.checked;
@@ -5857,7 +5860,7 @@ function tick(now) {
       const assist = roadAssistEnabled && !intentional && !braking && touchOwner === "game" &&
         !interiorState && !handoffScene && settingsOverlay.hidden
         ? touchRoadSteer(roadAssistIndex ??= buildTouchRoadAssist(localRoadLayout), activeVehicle) : 0;
-      vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, assist);
+      vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, assist, mobileDriveTuning);
     } else {
       vehicleControls = touchLegacyInput(input, touchMode === "legacy" ? touchStick : null);
       if (activeVehicle.carId === "helicopter" && touchHelicopterAscending) vehicleControls = { ...vehicleControls, sprint: true };

@@ -4,6 +4,7 @@ import { stepWaterVehicle } from "./water-vehicle-physics.js";
 import { isPlaneVehicle, isWaterCapableVehicle, stepPlane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
 import { canDisplaceOffshore } from "./offshore-limit.js";
+import { mobileForwardAccelScale } from "./mobile-drive-tuning.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
   maxSpeed: 26,
@@ -570,6 +571,8 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   } else if (throttle === 0 || (Math.abs(throttle) < 1 && reachedTarget)) {
     state.speed += clamp(targetSpeed - state.speed, -drag * clampedDt, drag * clampedDt);
   } else if (throttle > 0) {
+    // Mobile tuning affects forward acceleration, not target speed or braking.
+    const forwardAccel = accel * mobileForwardAccelScale(input?.mobileAccelScale);
     // Accel tapers as speed approaches top speed (launch stays punchy,
     // the last stretch takes a while — no more 0-to-top in one second).
     // Exact integral of dv/dt = accel * (1 - taper * (v/top)^2) so client
@@ -581,10 +584,10 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
         : VEHICLE_ACCEL_TAPER;
       const k = Math.sqrt(taper);
       const u = Math.min(0.999, (state.speed * k) / effectiveMaxSpeed);
-      const next = Math.atanh(u) + (throttle * accel * k * clampedDt) / effectiveMaxSpeed;
+      const next = Math.atanh(u) + (throttle * forwardAccel * k * clampedDt) / effectiveMaxSpeed;
       state.speed = (effectiveMaxSpeed / k) * Math.tanh(next);
     } else {
-      state.speed += throttle * accel * clampedDt;
+      state.speed += throttle * forwardAccel * clampedDt;
     }
     if (throttle < 1) state.speed = Math.min(state.speed, targetSpeed);
   } else {

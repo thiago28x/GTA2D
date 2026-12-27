@@ -1,4 +1,5 @@
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { MOBILE_DRIVE_TUNING } from "../shared/mobile-drive-tuning.js";
 
 const LEGACY_DEAD_ZONE = 0.22;
 const WALK_DEAD_ZONE = 0.13;
@@ -82,7 +83,7 @@ export function sampleTouchPedals(pedals, speed, dt) {
   return { throttle: rounded(0.23 + 0.77 * smoothstep((pedals.gasTime - 0.26) / 1.12)), serviceBrake: false };
 }
 
-export function touchDriveInput(input, stick, pedals, speed, dt, assist = 0) {
+export function touchDriveInput(input, stick, pedals, speed, dt, assist = 0, tuning) {
   // A physical keyboard on a hybrid device can still drive normally.
   if (!stick && !pedals.gas && !pedals.brake &&
       (input.up || input.down || input.left || input.right || input.brake || input.sprint)) return input;
@@ -90,7 +91,9 @@ export function touchDriveInput(input, stick, pedals, speed, dt, assist = 0) {
   // Apply mobile steering gain only to the driver's thumb, not to Road
   // Assist. The client and server still receive the same final steer input.
   const gain = 1 - 0.72 * smoothstep((Math.abs(speed) - 3) / 8);
-  const steer = Math.max(-1, Math.min(1, roundedSteer((stick?.steer ?? 0) * gain + assist)));
-  return { ...input, throttle, steer, serviceBrake,
+  const sensitivity = (tuning?.steering ?? MOBILE_DRIVE_TUNING.steering.initial) / 100;
+  const steer = Math.max(-1, Math.min(1, roundedSteer((stick?.steer ?? 0) * gain * sensitivity + assist)));
+  const mobileAccelScale = (tuning?.acceleration ?? MOBILE_DRIVE_TUNING.acceleration.initial) / 100;
+  return { ...input, throttle, steer, serviceBrake, mobileAccelScale,
     up: throttle > 0, down: throttle < 0, left: steer > 0, right: steer < 0 };
 }
