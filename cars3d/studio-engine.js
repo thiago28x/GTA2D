@@ -214,6 +214,7 @@ export function tireLevels(entry, keys) {
   return {
     scrub: rolling * Math.max(lock, slide) * (0.09 + 0.12 * intensity),
     drift: rolling * slide * 0.30,
+    driftCents: 300 + 150 * slide,
     braking: rolling * (lock ? 0.10 * lock : pedal || keys.brake ? 0.15 * intensity : 0),
     rate: 0.78 + 0.23 * intensity + 0.09 * slide,
   };
@@ -226,7 +227,6 @@ function startTires(context, buffers, level) {
     gain.gain.value = 0;
     source.buffer = buffer;
     source.loop = true;
-    if (name === "drift") source.detune.value = 100; // One semitone above the speed-based pitch.
     source.connect(gain).connect(context.destination);
     source.start();
     return { name, source, gain };
@@ -240,6 +240,7 @@ function startTires(context, buffers, level) {
       audible = active;
       const now = context.currentTime;
       for (const { name, source, gain } of layers) {
+        if (name === "drift") source.detune.setTargetAtTime(levels.driftCents, now, 0.035);
         source.playbackRate.setTargetAtTime(levels.rate, now, 0.05);
         gain.gain.setTargetAtTime(level * levels[name], now, active ? 0.035 : 0.065);
       }
