@@ -62,7 +62,7 @@ export const GAME_UI_COPY = [
   ["Cross to Mangrove Bay","Atravesse para Mangrove Bay","Cruza a Mangrove Bay","Vai a Mangrove Bay"],
   ["Current mission","Missão atual","Misión actual","Missione attuale"],
   ["Island","Ilha","Isla","Isola"],
-  ["< Back to Lobby","< Voltar à sala de espera","< Volver a la sala de espera","< Torna alla lobby"],
+  ["Back to Lobby","Voltar à sala de espera","Volver a la sala de espera","Torna alla lobby"],
   ["Close menu","Fechar menu","Cerrar menú","Chiudi il menu"],
   ["Player menu","Menu do jogador","Menú del jugador","Menu giocatore"],
   ["Profile","Perfil","Perfil","Profilo"],

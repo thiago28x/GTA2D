@@ -708,7 +708,7 @@ export class PixelGameRenderer {
 
   setCameraSettings(settings = {}) {
     if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0.2, 5);
-    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 6, 20);
+    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 1, 30);
     if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 3.5, 16);
     if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
     if (Number.isFinite(settings.walkingTilt)) this.cameraSettings.walkingTilt = THREE.MathUtils.clamp(settings.walkingTilt, 8, 45);
