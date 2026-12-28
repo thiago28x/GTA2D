@@ -226,6 +226,7 @@ function startTires(context, buffers, level) {
     gain.gain.value = 0;
     source.buffer = buffer;
     source.loop = true;
+    if (name === "drift") source.detune.value = 100; // One semitone above the speed-based pitch.
     source.connect(gain).connect(context.destination);
     source.start();
     return { name, source, gain };
