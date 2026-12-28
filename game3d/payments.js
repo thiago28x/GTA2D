@@ -1,3 +1,4 @@
+import { translationRow } from "../shared/translation-overrides.js";
 import { API_URL, getToken } from "./auth.js";
 
 import { ENTRY_LOCALES, entryLanguage, entryTranslator, entryUrl, translateEntryPage } from "../shared/entry-i18n.js";
@@ -8,8 +9,7 @@ import {PAYMENT_ORDER_ID,finishCheckoutOrder,createPaymentReads,paymentPollDelay
 const language = entryLanguage();
 const locale = ENTRY_LOCALES[language];
 const t = entryTranslator("payments", language);
-const col={en:0,pt:1,es:2,it:3}[language]??0;
-const st=(key,values={})=>SHOWROOM_COPY[key][col].replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
+const st=(key,values={})=>translationRow("showroom", key, language, SHOWROOM_COPY[key]).replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
 translateEntryPage(t, language);
 document.querySelector("#backShowroom").href = entryUrl("/showroom.html#heat", language);
 document.querySelector("#backLobby").href = entryUrl("/lobby.html", language);

@@ -1,48 +1,11 @@
+import { PROPERTY_MARKET_COPY as COPY } from "../shared/property-market-copy.js";
+import { translationRow } from "../shared/translation-overrides.js";
 // Live addresses are quoted by the server. Model asking prices must never be used to buy.
 import { homeStorageKind } from "../shared/trailer-parking.js";
 import { HOME_LISTINGS, homeListingImage } from "../shared/home-listings.js";
 import { createAccountRequestScope, createLatestAccountRead } from "./account-request-state.js";
 import { matchingPropertyQuote, indexPropertyMarket, PropertyPurchaseIntents, validPropertyMarketStatus, propertyWalletKnown } from "./property-market-state.js";
 
-const COPY = {
-  addresses:["Addresses","Endereços","Direcciones","Indirizzi"],
-  models:["Model catalog","Modelos","Modelos","Modelli"],
-  backAddresses:["Back to addresses","Voltar aos endereços","Volver a las direcciones","Torna agli indirizzi"],
-  deeds:["My homes","Meus imóveis","Mis viviendas","Le mie case"],
-  available:["For sale","À venda","En venta","In vendita"],
-  owned:["Owned","Seu imóvel","En propiedad","Di proprietà"],
-  story:["Story reward","Recompensa da história","Recompensa de historia","Ricompensa storia"],
-  preview:["Preview only","Só visualização","Solo vista previa","Solo anteprima"],
-  loading:["Loading addresses…","Carregando endereços…","Cargando direcciones…","Caricamento indirizzi…"],
-  offline:["Live listings are unavailable. You can still browse models.","Anúncios ao vivo indisponíveis. Você ainda pode ver os modelos.","Anuncios en vivo no disponibles. Puedes ver los modelos.","Annunci non disponibili. Puoi sfogliare i modelli."],
-  empty:["No homes for sale on this island yet.","Ainda não há imóveis à venda nesta ilha.","Aún no hay viviendas en venta en esta isla.","Nessuna casa in vendita su quest'isola."],
-  noDeeds:["No deeds yet. Browse addresses or earn the Oyster Mill story trailer.","Nenhuma escritura. Veja os endereços ou conquiste o trailer de Oyster Mill.","Aún no tienes escrituras. Mira las direcciones o gana el remolque de Oyster Mill.","Ancora nessun atto. Esplora gli indirizzi o ottieni il rimorchio di Oyster Mill."],
-  garage:["Car storage","Vagas para carros","Plazas para coches","Posti auto"],
-  bay:["parking space","vaga","plaza","posto auto"],
-  bays:["parking spaces","vagas","plazas","posti auto"],
-  outdoorBay:["outdoor parking space","vaga externa","plaza exterior","posto auto scoperto"],
-  outdoorBays:["outdoor parking spaces","vagas externas","plazas exteriores","posti auto scoperti"],
-  enclosedBay:["garage bay","vaga de garagem","plaza de garaje","posto in garage"],
-  enclosedBays:["garage bays","vagas de garagem","plazas de garaje","posti in garage"],
-  public:["public","públicas","públicas","pubblici"], homes:["at home","em casa","en casa","a casa"],
-  free:["free", "livres", "libres", "liberi"],
-  used:["occupied","ocupadas","ocupadas","occupati"], wallet:["Wallet","Carteira","Cartera","Portafoglio"],
-  review:["Review purchase","Revisar compra","Revisar compra","Riepilogo acquisto"],
-  confirm:["Confirm purchase","Confirmar compra","Confirmar compra","Conferma acquisto"],
-  cancel:["Cancel","Cancelar","Cancelar","Annulla"], refresh:["Refresh","Atualizar","Actualizar","Aggiorna"],
-  route:["Set waypoint","Marcar no mapa","Marcar en el mapa","Segna sulla mappa"],
-  balanceAfter:["Balance after purchase","Saldo após a compra","Saldo después de comprar","Saldo dopo l'acquisto"],
-  after:["Storage after purchase","Vagas após a compra","Plazas después de comprar","Posti dopo l'acquisto"],
-  totalPrice:["Total price","Preço total","Precio total","Prezzo totale"],
-  recorded:["Deed recorded. Your car storage is ready.","Escritura registrada. Sua vaga está pronta.","Escritura registrada. Tu plaza está lista.","Atto registrato. Il tuo posto auto è pronto."],
-  verified:["Ownership verified. Your car storage is ready.","Propriedade confirmada. Sua vaga está pronta.","Propiedad confirmada. Tu plaza está lista.","Proprietà verificata. Il tuo posto auto è pronto."],
-  closed:["Purchasing is currently unavailable.","As compras estão indisponíveis no momento.","Las compras no están disponibles ahora.","Gli acquisti non sono al momento disponibili."],
-  funds:["Not enough cash","Dinheiro insuficiente","Efectivo insuficiente","Contanti insufficienti"],
-  heat:["Not enough HEAT","HEAT insuficiente","HEAT insuficiente","HEAT insufficiente"],
-  stale:["Listing changed. Review the updated price.","Anúncio alterado. Confira o novo preço.","El anuncio cambió. Revisa el precio actualizado.","Annuncio aggiornato. Controlla il nuovo prezzo."],
-  failed:["Purchase not confirmed. Refresh your deeds before retrying.","Compra não confirmada. Atualize suas escrituras antes de tentar de novo.","Compra no confirmada. Actualiza tus escrituras antes de reintentar.","Acquisto non confermato. Aggiorna gli atti prima di riprovare."],
-  busy:["Recording deed…","Registrando escritura…","Registrando escritura…","Registrazione atto…"],
-};
 const models = new Map(HOME_LISTINGS.map(x=>[x.id,x]));
 const moneyFormatter = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
 const money = n => moneyFormatter.format(n);
@@ -85,7 +48,7 @@ export function propertyClient({ apiUrl, getToken, regionId, onPurchase, onWaypo
 }
 
 export function createPropertyMarket({ el, button, client, onView, locale }) {
-  const t = k => COPY[k][({pt:1,es:2,it:3})[locale] || 0];
+  const t = k => translationRow("property", k, locale, COPY[k]);
   const nav = el("nav","vice-property-nav");
   const panel = el("section","vice-property-panel");
   const feedback = el("p","vice-property-feedback");

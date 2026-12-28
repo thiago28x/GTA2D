@@ -29,6 +29,9 @@ import { createAuthService, hashToken } from "./auth/auth-service.js";
 import { createSessionTransports, sweepSessionTransports } from "./realtime/session-transports.js";
 import { createRemoteAdmin } from "./auth/remote-admin.js";
 import { createAuthRoutes } from "./http/auth-routes.js";
+import { createTranslationCatalog } from "./translation-catalog.js";
+import { createTranslationStore } from "./translation-store.js";
+import { createTranslationRoutes } from "./http/translation-routes.js";
 import { createAdminRoutes } from "./http/admin-routes.js";
 import { createLobbyRoutes } from "./http/lobby-routes.js";
 import { createLeaderboardRoutes } from "./http/leaderboard-routes.js";
@@ -168,6 +171,12 @@ export async function createGameServer(overrides = {}) {
   if (!localDev) mapSource.load(DEFAULT_REGION_ID, { strict: true });
   const store = overrides.store || createStore({ databaseUrl: config.databaseUrl });
   await store.init();
+  const translations = config.serveStatic && !missionStudio
+    ? await createTranslationRoutes(createTranslationCatalog(ROOT), createTranslationStore({
+      sql: store.sql,
+      path: overrides.translationFile ?? resolve(ROOT, ".translation-overrides.local.json"),
+    }))
+    : null;
   const housingFlags = housingPlaytestFlags(config,store,process.env,activeVersion);
   store.housingPlaytest = housingFlags.purchaseEnabled;
   store.housingPremiumPlaytest = housingFlags.premiumEnabled;
@@ -752,6 +761,7 @@ export async function createGameServer(overrides = {}) {
     storyWorkshop, reviewMap, liveViceKeyStory, docksidePlaytest, wakeUpBroke,
     getStoryError: () => editorStoryError, storyArrivalRegion: STORY_ARRIVAL_REGION,
     isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles, missionStudio, allowLocalPlaytestControls,
+    translationSnapshot: translations?.snapshot,
   }) : null;
 
   const transport = {
@@ -1037,6 +1047,7 @@ export async function createGameServer(overrides = {}) {
         const res =
           (await remoteAdmin.handle(req, url, publicOrigin)) ||
           (await authRoutes(req, url, cors, ip)) ||
+          (await translations?.handle(req, url, { local: isLocalRequest, admin: verifiedAdmin, origin: isLocalRequest ? url.origin : publicOrigin })) ||
           (await adminRoutes(req, url, cors, isLocalRequest, verifiedAdmin)) ||
           (await lobbyRoutes(req, url, cors)) ||
           (await leaderboardRoutes(req, url, cors)) ||

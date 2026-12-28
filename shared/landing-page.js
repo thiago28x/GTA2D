@@ -1,3 +1,4 @@
+import "../landing-i18n.js";
 import { createLandingAutoJoin, createLandingSession } from "./landing-session.js";
 
 (function () {

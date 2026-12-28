@@ -1,3 +1,4 @@
+import { translationRow } from "./translation-overrides.js";
 import { currentLanguage } from "./ui-locale.js";
 import { ENTRY_COPY } from "./entry-copy.js";
 
@@ -13,8 +14,7 @@ export function entryUrl(path, language = entryLanguage()) {
 
 
 export function entryTranslator(section, language = entryLanguage()) {
-  const column = language === "pt" ? 1 : language === "es" ? 2 : language === "it" ? 3 : 0;
-  return (key, values = {}) => (Object.hasOwn(ENTRY_COPY[section], key) ? ENTRY_COPY[section][key][column] : undefined)
+  return (key, values = {}) => (Object.hasOwn(ENTRY_COPY[section], key) ? translationRow("entry:" + section, key, language, ENTRY_COPY[section][key]) : undefined)
     ?.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 

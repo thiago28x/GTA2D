@@ -1,4 +1,5 @@
-const copy={
+import { translationRow } from "../shared/translation-overrides.js";
+export const copy={
   waifus:["Waifus","Waifus","Waifus","Waifu"],
   text:["Text","Mensagem","Mensaje","Messaggio"],
   new:["New","Nova","Nuevo","Nuovo"],
@@ -57,6 +58,6 @@ const copy={
   UNAUTHORIZED:["Sign in again to use Waifu messages.","Entre de novo para usar as mensagens de Waifus.","Vuelve a iniciar sesión para usar los mensajes de Waifus.","Accedi di nuovo per usare i messaggi Waifu."],
 };
 export function waifuText(locale,key,vars={}) {
-  const i=/^pt/i.test(locale) ? 1 : /^es/i.test(locale) ? 2 : /^it/i.test(locale) ? 3 : 0;
-  return (copy[key]?.[i] ?? copy.WAIFU_UNAVAILABLE[i]).replace(/\{(\w+)\}/g,(_,name)=>String(vars[name]??""));
+  const id = Object.hasOwn(copy, key) ? key : "WAIFU_UNAVAILABLE";
+  return translationRow("waifu", id, locale, copy[id]).replace(/\{(\w+)\}/g,(_,name)=>String(vars[name]??""));
 }

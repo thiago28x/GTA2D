@@ -1,46 +1,12 @@
+import { SHOWROOM_ITEMS_COPY as COPY } from "../shared/showroom-items-copy.js";
+import { translationRow } from "../shared/translation-overrides.js";
 import {safeSessionStorage} from "../shared/showroom-client-state.js";
 // Existing inventory only: HEAT cosmetic entitlements and mapped housing deeds.
 // Prices, eligibility, ownership and receipts come from their existing services.
 // This module never changes the server's housing or payment activation gates.
-const COPY={
- get:["Get","Obter","Obtener","Ottieni"],owned:["Owned · View","Comprado · Ver","Comprado · Ver","Acquistato · Vedi"],signIn:["Sign in","Entrar","Iniciar sesión","Accedi"],
- close:["Close","Fechar","Cerrar","Chiudi"],cancel:["Cancel","Cancelar","Cancelar","Annulla"],done:["Done","Concluir","Listo","Fatto"],
- checking:["Checking account and availability…","Verificando conta e disponibilidade…","Comprobando cuenta y disponibilidad…","Verifica account e disponibilità…"],
- confirm:["Get {name}","Obter {name}","Obtener {name}","Ottieni {name}"],busy:["Purchasing…","Comprando…","Comprando…","Acquisto in corso…"],
- account:["Account: {name}","Conta: {name}","Cuenta: {name}","Account: {name}"],
- unavailable:["This item is not available for purchase.","Este item não está disponível para compra.","Este artículo no está disponible para comprar.","Questo articolo non è disponibile per l’acquisto."],
- cannotVerify:["Could not verify your account. Retry before purchasing.","Não foi possível verificar sua conta. Tente novamente antes de comprar.","No se pudo verificar tu cuenta. Reintenta antes de comprar.","Impossibile verificare il tuo account. Riprova prima dell’acquisto."],
- retry:["Retry","Tentar novamente","Reintentar","Riprova"],refresh:["Refresh balance","Atualizar saldo","Actualizar saldo","Aggiorna saldo"],
- heatBalance:["Balance: {heat} HEAT","Saldo: {heat} HEAT","Saldo: {heat} HEAT","Saldo: {heat} HEAT"],
- balances:["Balance: {cash} · {heat} HEAT","Saldo: {cash} · {heat} HEAT","Saldo: {cash} · {heat} HEAT","Saldo: {cash} · {heat} HEAT"],
- cashBalance:["Balance: {cash}","Saldo: {cash}","Saldo: {cash}","Saldo: {cash}"],
- heatRemaining:["Balance after purchase: {heat} HEAT","Saldo após a compra: {heat} HEAT","Saldo después de comprar: {heat} HEAT","Saldo dopo l’acquisto: {heat} HEAT"],
- remaining:["Balance after purchase: {cash} · {heat} HEAT","Saldo após a compra: {cash} · {heat} HEAT","Saldo después de comprar: {cash} · {heat} HEAT","Saldo dopo l’acquisto: {cash} · {heat} HEAT"],
- cashRemaining:["Balance after purchase: {cash}","Saldo após a compra: {cash}","Saldo después de comprar: {cash}","Saldo dopo l’acquisto: {cash}"],
- heatShort:["You need {heat} more HEAT.","Você precisa de mais {heat} HEAT.","Te faltan {heat} HEAT.","Ti servono altri {heat} HEAT."],
- cashShort:["You need {cash} more cash.","Você precisa de mais {cash}.","Te faltan {cash}.","Ti servono altri {cash}."],
- topup:["Get {heat} HEAT · {price}","Obter {heat} HEAT · {price}","Obtener {heat} HEAT · {price}","Ottieni {heat} HEAT · {price}"],
- topupUnavailable:["HEAT packs are unavailable at the moment.","Os pacotes HEAT estão indisponíveis no momento.","Los paquetes HEAT no están disponibles por el momento.","I pacchetti HEAT non sono disponibili al momento."],
- cosmeticTerms:["Permanent unlock for compatible vehicles.","Desbloqueio permanente para veículos compatíveis.","Desbloqueo permanente para vehículos compatibles.","Sblocco permanente per i veicoli compatibili."],
- homeTerms:["Permanent private home and parking access.","Casa particular e acesso à garagem permanentes.","Vivienda privada y acceso al garaje permanentes.","Casa privata e accesso al garage permanenti."],
- garageOne:["1 garage space","1 vaga de garagem","1 plaza de garaje","1 posto auto"],
- garageMany:["{count} garage spaces","{count} vagas de garagem","{count} plazas de garaje","{count} posti auto"],
- outdoorOne:["1 outdoor parking space","1 vaga externa","1 plaza exterior","1 posto auto esterno"],
- outdoorMany:["{count} outdoor parking spaces","{count} vagas externas","{count} plazas exteriores","{count} posti auto esterni"],
- purchased:["Purchased successfully","Compra concluída","Compra completada","Acquisto completato"],
- alreadyOwned:["Already owned","Já é seu","Ya es tuyo","Già acquistato"],
- paid:["Paid: {price}","Pago: {price}","Pagado: {price}","Pagato: {price}"],
- useCosmetic:["In Vice Key, visit Afterhours Customs in a compatible vehicle to install your new style.","Em Vice Key, vá à Afterhours Customs em um veículo compatível para instalar seu novo estilo.","En Vice Key, visita Afterhours Customs en un vehículo compatible para instalar tu nuevo estilo.","A Vice Key, visita Afterhours Customs con un veicolo compatibile per installare il nuovo stile."],
- useHome:["In Vice Key, open Phone → Homes → My homes to find your address and garage.","Em Vice Key, abra Celular → Imóveis → Meus imóveis para localizar seu endereço e garagem.","En Vice Key, abre Teléfono → Viviendas → Mis viviendas para localizar tu dirección y garaje.","A Vice Key, apri Telefono → Case → Le mie case per trovare il tuo indirizzo e garage."],
- play:["Open game","Abrir jogo","Abrir juego","Apri gioco"],
- expired:["Session expired. Sign in to continue.","Sessão expirada. Entre para continuar.","Sesión caducada. Inicia sesión para continuar.","Sessione scaduta. Accedi per continuare."],
- accountRequired:["Sign in to keep purchases on your account.","Entre para vincular as compras à sua conta.","Inicia sesión para guardar compras en tu cuenta.","Accedi per salvare gli acquisti sul tuo account."],
- priceChanged:["Price changed. Review the current price before purchasing.","O preço mudou. Confira o preço atual antes de comprar.","Cambió el precio. Revisa el precio actual antes de comprar.","Il prezzo è cambiato. Controlla il prezzo attuale prima dell’acquisto."],
- uncertain:["Could not confirm the purchase. Check ownership and retry safely if needed.","Não foi possível confirmar a compra. Verifique a propriedade e tente novamente se necessário.","No se pudo confirmar la compra. Comprueba la propiedad y vuelve a intentarlo si es necesario.","Impossibile confermare l’acquisto. Verifica la proprietà e riprova se necessario."],
-};
 const REGION="vice-key-1";
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
-export const directItemText=(lang,key,values={})=>COPY[key][{en:0,pt:1,es:2,it:3}[lang]??0].replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
+export const directItemText=(lang,key,values={})=>translationRow("showroom-items", key, lang, COPY[key]).replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
 export function chooseDirectHeatPack(packs,shortfall){
  return integer(shortfall)&&shortfall>0?(packs??[]).filter(p=>integer(p.heat)&&integer(p.cents)&&p.heat>=shortfall).sort((a,b)=>a.cents-b.cents||a.heat-b.heat)[0]??null:null;
 }

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Translations · Turbo Vice</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.45 system-ui, sans-serif; background: #0b101a; color: #f2f5fa; }
+    * { box-sizing: border-box; }
+    main { max-width: 1000px; margin: auto; padding: 24px 18px 40px; }
+    h1 { margin: 0; font-size: clamp(1.65rem, 5vw, 2.35rem); line-height: 1.15; }
+    header p, .muted { margin: 6px 0; color: #b1bed3; }
+    nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    a { color: #b4d9ff; }
+    .toolbar, .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .toolbar { margin: 20px 0 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    label { display: grid; gap: 4px; min-width: 0; font-size: .8rem; color: #b1bed3; }
+    select, input, textarea, button { width: 100%; border: 1px solid #425371; border-radius: 8px; font: inherit; color: #f2f5fa; }
+    select, input, textarea { padding: 9px; background: #0f1826; min-width: 0; }
+    textarea { resize: vertical; min-height: 44px; field-sizing: content; font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+    textarea[readonly] { background: #111722; color: #bfc9dc; }
+    input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid #82d9b3; outline-offset: 2px; }
+    .list-meta, .row-meta { display: flex; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+    .list-meta { min-height: 24px; color: #b1bed3; margin: 8px 0; font-size: .85rem; }
+    .row-meta { margin-bottom: 6px; font-size: .76rem; color: #b1bed3; }
+    .row { padding: 12px; margin: 0 0 8px; background: #172132; border: 1px solid #283750; border-radius: 10px; }
+    [data-kind=saved] { color: #92edb8; }
+    [data-kind=error] { color: #ffb9bc; }
+    #more { cursor: pointer; padding: 9px 14px; width: auto; background: #1c2d44; }
+    [hidden] { display: none !important; }
+    @media (max-width: 520px) {
+      main { padding: 16px 10px 24px; }
+      .toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px; }
+      select, input { padding: 9px 6px; }
+      .row { padding: 8px; }
+      .columns { gap: 7px; }
+      textarea { padding: 7px; }
+    }
+  </style>
+  <script type="module" src="/translations.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <nav><h1>Translations</h1><a href="/admin.html">Admin</a></nav>
+      <p>Edit the translation on the right. Changes save automatically.</p>
+    </header>
+    <div class="toolbar">
+      <label>Language
+        <select id="language">
+          <option value="pt">Português (Brasil)</option>
+          <option value="es">Español</option>
+          <option value="it">Italiano</option>
+        </select>
+      </label>
+      <label>Search
+        <input id="search" type="search" placeholder="Find text or a section" autocomplete="off">
+      </label>
+    </div>
+    <div class="list-meta">
+      <span id="count" role="status">Loading…</span>
+      <span id="save-status" role="status"></span>
+    </div>
+    <section id="list" aria-label="Translation fields"></section>
+    <button id="more" type="button" hidden>Show more</button>
+  </main>
+</body>
+</html>

@@ -19,6 +19,8 @@ build/
 coverage/
 
 # Runtime data
+.translation-overrides.local.json
+.translation-overrides.local.json.*.tmp
 pids/
 *.pid
 *.seed

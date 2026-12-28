@@ -17,7 +17,7 @@ function acceptLanguage(req) {
 export function createStaticRoutes({
   root, config, activeVersion, productionRelease, gameAssetRoot, localDev,
   storyWorkshop, reviewMap, liveViceKeyStory, docksidePlaytest, wakeUpBroke,
-  getStoryError, storyArrivalRegion, isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles = new Map(), missionStudio = false, allowLocalPlaytestControls = false,
+  getStoryError, storyArrivalRegion, isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles = new Map(), missionStudio = false, allowLocalPlaytestControls = false, translationSnapshot = () => "",
 }) {
   return async function serve(req, url, srv) {
     let relPath;
@@ -80,7 +80,7 @@ export function createStaticRoutes({
     }
     // The remote shell contains no operational data and does not enable
     // the local admin API. Only its static GET/HEAD files are public.
-    if ((relPath === "/admin.html" || ADMIN_ENTRY_FILES.has(relPath)) && req.method !== "GET" && req.method !== "HEAD") {
+    if ((relPath === "/admin.html" || relPath === "/translations.html" || ADMIN_ENTRY_FILES.has(relPath)) && req.method !== "GET" && req.method !== "HEAD") {
       return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
     }
     const customs = relPath.startsWith("/customs/");
@@ -104,7 +104,7 @@ export function createStaticRoutes({
     const file = Bun.file(filePath);
     const ext = extname(filePath).toLowerCase();
     const contentType = MIME[ext] || "application/octet-stream";
-    if (localAutoShop || localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType, { immutable });
+    if (localMissionDashboard || ext !== ".html") return serveStaticAsset(req, file, contentType, { immutable });
     if (await file.exists()) {
       let html = await file.text();
       if (relPath === "/admin.html" && activeVersion.commit) {
@@ -149,15 +149,18 @@ export function createStaticRoutes({
         ...(docksidePlaytest && !getStoryError() && isDirectLocalRequest(req, srv) ? { docksidePlaytest: true, wakeUpBroke } : {}),
       };
       const serialized = JSON.stringify(gameConfig).replace(/</g, "\\u003c");
-      const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};</script>\n`;
+      const translationPages = relPath === "/map-editor.html" || relPath === "/game.html" || relPath === "/landing.html" ||
+        relPath === "/auto-shop/index.html" || PUBLIC_RELEASE_ENTRY_ASSETS.has(relPath);
+      const savedCopy = translationPages ? translationSnapshot() : "";
+      const configScript = `<script>window.__GAME_CONFIG__ = ${serialized};${savedCopy ? "window.__TRANSLATION_OVERRIDES__ = " + savedCopy + ";" : ""}</script>\n`;
       const injected = html.includes("</head>")
-        ? html.replace("</head>", `${configScript}</head>`)
+        ? html.replace("</head>", () => `${configScript}</head>`)
         : configScript + html;
       return new Response(localDev ? localDev.reload.inject(injected, relPath) : injected, {
         headers: {
           "Content-Type": contentType,
           "Cache-Control": "no-store, must-revalidate",
-          ...(relPath === "/admin.html" ? {
+          ...(["/admin.html", "/translations.html"].includes(relPath) ? {
             "Content-Security-Policy": "frame-ancestors 'none'",
             "X-Frame-Options": "DENY",
           } : {}),
