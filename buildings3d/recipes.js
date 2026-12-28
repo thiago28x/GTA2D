@@ -8,6 +8,8 @@ import { FLORIDA_HOME_LAYOUTS } from "../shared/florida-suburban.js";
 import { almostNewAutoSpots } from "../shared/almost-new-auto.js";
 import { TRAVIS_MOTORHOME_PRESET, TRAVIS_MOTORHOME_SCALE } from "../shared/travis-interior-layout.js";
 
+import { LUCKY_TIDE_CASINO } from "../shared/lucky-tide-casino.js";
+
 function makeRng(seed) {
   let s = (Math.floor(Number(seed)) >>> 0) || 1;
   return () => {
@@ -1990,6 +1992,12 @@ export const PRESETS = {
     archetype:"collectionMuseum", category:"commercial", label:"Aster Coast Museum",
     seed:927411, palette:{...PALETTES.policeCivic,wall:"#e3d7b8",roof:"#a8b4a9",roofTrim:"#376e73"},
     signText:"ASTER COAST MUSEUM",roofStyle:"flat",features:{yardBase:false},
+  },
+
+  luckyTideCasino: {
+    archetype: "luckyTideCasino", category: "commercial", label: LUCKY_TIDE_CASINO.label,
+    signText: "LUCKY TIDE", seed: 6523, palette: { ...PALETTES.colonyDeco, wall: "#f5dfbc" },
+    casino: LUCKY_TIDE_CASINO, roofStyle: "flat", features: { yardBase: false },
   },
 
   pelicanBank: {
