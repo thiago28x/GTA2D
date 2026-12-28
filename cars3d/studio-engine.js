@@ -7,14 +7,16 @@ const banks = {
   v12: [["idle", 950], ["low", 2200], ["mid", 4500]],
 };
 const overrun = [["idle", 720], ["coast", 1200], ["lift", 2160]];
-const compact = { bank: "four", idle: 920, top: 4200, gain: 0.24 };
-const sedan = { bank: "four", idle: 830, top: 3650, gain: 0.22 };
-const utility = { bank: "six", idle: 760, top: 2950, gain: 0.24 };
-const touring = { bank: "six", idle: 820, top: 3400, gain: 0.25 };
-const sport = { bank: "six", idle: 900, top: 4350, gain: 0.40, sportShift: true };
+
+// Calibrated on acceleration. Sample loudness varies between banks.
+const compact = { bank: "four", idle: 920, top: 4200, gain: 0.34 };
+const sedan = { bank: "four", idle: 830, top: 3650, gain: 0.36 };
+const utility = { bank: "six", idle: 760, top: 2950, gain: 0.42 };
+const touring = { bank: "six", idle: 820, top: 3400, gain: 0.45 };
+const sport = { bank: "six", idle: 900, top: 4350, gain: 0.53, sportShift: true };
 const muscle = { bank: "v8", idle: 720, top: 3600, gain: 0.45, sportShift: true };
-const heavy = { bank: "v8", idle: 650, top: 2450, gain: 0.27 };
-const exotic = { bank: "v12", idle: 900, top: 4200, gain: 0.33, sportShift: true };
+const heavy = { bank: "v8", idle: 650, top: 2450, gain: 0.32 };
+const exotic = { bank: "v12", idle: 900, top: 4200, gain: 0.60, sportShift: true };
 
 const categories = {
   economy: compact, sedan, utility, offroad: utility, emergency: utility, heavy,
