@@ -479,6 +479,9 @@ function addBridgeJoint(group, joint, mats) {
  * (or auto-seeded legacy roads).
  */
 export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, footprints, {indexPavement=true,reuseDrapeSamples,drapeHeightAt=landHeight,editorPreview=false}={}) {
+  // Index a snapshot for the many terrain probes during road draping.
+  // The editor continues to mutate the original coast and sculpt arrays.
+  if (editorPreview) map = editorPreviewSampleMap(map);
   footprints?.clear();
   const halfLen = getIslandHalfLen(map);
   const { sampledRoads, junctions, lines, poles } = getRoadLayout(map);

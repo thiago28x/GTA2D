@@ -17,6 +17,25 @@ function fixture(){
 const down={button:0,pointerId:31},move={pointerId:31};
 const start=ctrl=>assert.equal(ctrl.handlePointerDown(down,{x:0,z:0},{gridSnap:1}),true);
 const point=(ctrl,x,z)=>assert.equal(ctrl.handlePointerMove(move,{x,z},{gridSnap:1}),true);
+test("off-centre clicks and release jitter select a vertex without snapping or committing",()=>{
+  const {ctrl,original,events}=fixture();
+  const press={...down,clientX:100,clientY:200};
+  ctrl.handlePointerDown(press,{x:.6,z:.2},{gridSnap:1});
+  assert.equal(ctrl.selectedNodeIndex,0);
+  events.length=0;
+  ctrl.handlePointerMove(press,{x:.6,z:.2},{gridSnap:1});
+  ctrl.handlePointerMove({...press,clientX:102},{x:.8,z:.2},{gridSnap:1});
+  ctrl.handlePointerUp(31);
+  assert.deepEqual(original.points[0],[0,0]);
+  assert.deepEqual(events,[]);
+  // A real drag must keep sampling even when it returns inside the threshold.
+  ctrl.handlePointerDown(press,{x:.6,z:.2},{gridSnap:1});
+  ctrl.handlePointerMove({...press,clientX:120},{x:4,z:0},{gridSnap:1});
+  ctrl.handlePointerMove(press,{x:.6,z:.2},{gridSnap:1});
+  ctrl.handlePointerUp(31);
+  assert.deepEqual(original.points[0],[1,0]);
+  assert.deepEqual(events.slice(-2),["final-build","history"]);
+});
 test("many pointer moves update exact spline, flush overlay once and final build before one history operation",()=>{
   const {ctrl,original,events}=fixture();
   start(ctrl);events.length=0;
