@@ -139,28 +139,64 @@ function driveInput(entry, keys, gear, sportShift) {
 
 export function createStudioEngine() {
   const cache = new Map();
-  let context, current, wallSample;
+  let context, current;
+  const wallSamples = new Map();
+  let lastHit, previousHit;
+  const light = ["bumper", "clunk", "impact"];
+  const medium = ["clunk", "impact", "rattle", "crumple"];
+  const hard = ["impact", "rattle", "crumple", "smash"];
+
+  const impacts = new Set([...light, ...medium, ...hard]);
+
+  function loadImpacts() {
+    for (const name of impacts) {
+      if (wallSamples.has(name)) continue;
+      wallSamples.set(name, null);
+      loadSample(context, `./wall-${name}.wav`).then(buffer => {
+        wallSamples.set(name, buffer);
+      }).catch(error => {
+        wallSamples.delete(name);
+        console.warn("Studio impact unavailable", error);
+      });
+    }
+  }
 
   function impact(speed) {
-    if (!current || !wallSample) return;
+    if (!current) return;
     const now = context.currentTime;
     // Continuous pressure against the wall produces repeated small rebounds.
     const gap = now - current.lastContact;
     current.lastContact = now;
     if (speed < 2 || gap < 0.35) return;
 
+    const group = speed < 8 ? light : speed < 18 ? medium : hard;
+    let choices = group.filter(name => wallSamples.get(name));
+    if (!choices.length) choices = [...impacts].filter(name => wallSamples.get(name));
+    if (!choices.length) return;
+    // Avoid repeats, but leave at least two choices for the light hits.
+    if (choices.length > 1) choices = choices.filter(name => name !== lastHit);
+    if (choices.length > 2) choices = choices.filter(name => name !== previousHit);
+    const hit = choices[Math.floor(Math.random() * choices.length)];
+    previousHit = lastHit;
+    lastHit = hit;
+
     const strength = clamp(speed / 25);
     const source = context.createBufferSource();
     const gain = context.createGain();
-    source.buffer = wallSample;
-    source.playbackRate.value = 1.08 - 0.23 * strength;
+    source.buffer = wallSamples.get(hit);
+    source.playbackRate.value = 1.08 - 0.23 * strength + (Math.random() - 0.5) * 0.08;
     gain.gain.value = current.level * (0.19 + 0.58 * strength);
-    source.connect(gain).connect(context.destination);
+    if (!current.impactBus) {
+      current.impactBus = context.createGain();
+      current.impactBus.connect(context.destination);
+    }
+    source.connect(gain).connect(current.impactBus);
     source.onended = () => gain.disconnect();
     source.start();
   }
 
   function stop() {
+    current?.impactBus?.gain.setTargetAtTime(0, context.currentTime, 0.015);
     current?.voice?.stop();
     current?.tires?.stop();
     current = null;
@@ -178,14 +214,7 @@ export function createStudioEngine() {
     try {
       context ??= new AudioContext();
       const ready = context.resume();
-      if (!cache.has("wall")) {
-        cache.set("wall", loadSample(context, "./wall-impact.wav").then(buffer => {
-          wallSample = buffer;
-        }).catch(error => {
-          cache.delete("wall");
-          console.warn("Studio impact unavailable", error);
-        }));
-      }
+      loadImpacts();
       if (!profile) return await ready;
       const { bank } = profile;
       function getLoops(key) {
