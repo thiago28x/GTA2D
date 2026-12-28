@@ -1642,6 +1642,9 @@ function togglePolyBadges() {
 }
 
 studioRenderGate=createStudioRenderGate();
+let canvasPointerDown = false;
+canvas.addEventListener("pointerdown", () => { canvasPointerDown = true; });
+window.addEventListener("pointerup", () => { canvasPointerDown = false; });
 let lastFrameAt = performance.now();
 document.addEventListener("visibilitychange",()=>{clearDriveKeys();studioRenderGate.invalidate();});
 function animateStudio(now) {
@@ -1692,8 +1695,22 @@ function animateStudio(now) {
       wheel.rotation.z -= activeEntry.speed * dt / wheel.position.y;
     }
   }
-  renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 10);
-  renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
+  // Follow camera: while driving, swing the orbit behind the car and lead
+  // the target ahead of it so the road in front stays in frame. Pauses
+  // while the user drag-orbits, and when parked the camera stays put.
+  const driving = Math.abs(activeEntry.speed) > 2 && !canvasPointerDown;
+  const lead = driving ? Math.min(6, Math.abs(activeEntry.speed) * 0.25) : 0;
+  const leadX = activeEntry.x + Math.sin(activeEntry.heading) * lead;
+  const leadZ = activeEntry.z + Math.cos(activeEntry.heading) * lead;
+  renderer.target.x += (leadX - renderer.target.x) * Math.min(1, dt * 10);
+  renderer.target.z += (leadZ - renderer.target.z) * Math.min(1, dt * 10);
+  if (driving) {
+    const behind = activeEntry.heading + Math.PI;
+    let delta = (behind - renderer.azimuth) % (Math.PI * 2);
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
+    renderer.azimuth += delta * Math.min(1, dt * 2.5);
+  }
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
   renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
   const moving=studioNeedsContinuousFrame(activeEntry,{
