@@ -2,7 +2,7 @@ import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar, buildJukebox } from "./bar-interiors.js";
-import { buildServiceInterior, SERVICE_ATMOSPHERE } from "./service-interior.js";
+import { buildServiceInterior, CASINO_ATMOSPHERE, SERVICE_ATMOSPHERE } from "./service-interior.js";
 import { isServiceInterior } from "../shared/service-interiors.js";
 import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
@@ -196,7 +196,7 @@ export class InteriorWorld {
     this.type = type;
     this._build(type, placement);
     const home = isHomeInterior(type);
-    const emissiveLift = type === "tikiBar" ? 0.13 : 0.38;
+    const emissiveLift = type === "luckyTideCasino" ? .10 : type === "tikiBar" ? .13 : .38;
     if (!home) this.group.traverse((node) => {
       const m = node.material;
       // Instanced trim has a white base material and individual tint colors.
@@ -204,7 +204,7 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = home ? HOME_ATMOSPHERE : isServiceInterior(type) ? SERVICE_ATMOSPHERE : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = home ? HOME_ATMOSPHERE : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,

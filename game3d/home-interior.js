@@ -89,7 +89,7 @@ function cylinderShape(top,bottom,height) {
   return [cylinders.get(key),r,height,r];
 }
 export class Batch {
-  constructor(lights,walls){this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;}
+  constructor(lights,walls,ambient=1){this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;this.ambient=ambient;}
   push(geometry,w,h,d,x,y,z,color,o={}){
     if(!geometry||w<=0||h<=0||d<=0)return;
     const base=linear(color),p=geometry.attributes.position,n=geometry.attributes.normal;
@@ -103,7 +103,7 @@ export class Batch {
       local.fromBufferAttribute(p,j).multiply(scale).applyMatrix4(matrix);
       const px=local.x+x,py=local.y+y,pz=local.z+z;
       normal.fromBufferAttribute(n,j).transformDirection(matrix);
-      const f=.43+.49*Math.max(0,normal.y)+.12*Math.max(0,-normal.x)+.16*Math.max(0,normal.z);
+      const f=(.43+.49*Math.max(0,normal.y)+.12*Math.max(0,-normal.x)+.16*Math.max(0,normal.z))*this.ambient;
       if(o.sampleVertices||w>1.45||d>1.45)lightAt(o.sampleVertices?px:px*.88+x*.12,o.sampleVertices?pz:pz*.88+z*.12,py);
       const e=clamp(o.glow??0,0,1);
       const depthTint=normal.y>.6?0:.031;

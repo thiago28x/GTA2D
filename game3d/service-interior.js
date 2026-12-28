@@ -11,6 +11,10 @@ export const SERVICE_ATMOSPHERE=Object.freeze({
   background:new THREE.Color("#20252d"),sunColor:0xffe8c5,
   sunIntensity:.16,hemiIntensity:.72,
 });
+export const CASINO_ATMOSPHERE=Object.freeze({
+  background:new THREE.Color("#161b27"),sunColor:0xffddca,
+  sunIntensity:.09,hemiIntensity:.48,
+});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const noise=(x,z)=>((Math.imul(x+173,1597334677)^Math.imul(z+127,2246822519))>>>0)/4294967296;
 const channels=c=>{const a=new THREE.Color(c);a.convertLinearToSRGB();return [a.r*255,a.g*255,a.b*255];};
@@ -67,6 +71,7 @@ function floorTexture(plan,p,props,lamps){
       const dx=x-o.x,dz=z-o.z,u=o.c*dx-o.s*dz,v=o.s*dx+o.c*dz;
       if(Math.abs(u)<o.w/2+.11&&Math.abs(v)<o.d/2+.11){shade*=.75;break;}
     }
+    if(plan.style==="casino")shade*=.73;
     let r=zone.rgb[0]*shade,g=zone.rgb[1]*shade,b=zone.rgb[2]*shade;
     for(const l of lampColors){
       const a=Math.max(0,1-((x-l.x)**2+(z-l.z)**2)/(l.radius*l.radius))**2*l.strength*.19;
@@ -90,7 +95,28 @@ function wallOrigin(w,plan){
   return {x,z,heading,length:len};
 }
 
-function wallMesh(w,plan,p,lights,group,uppers,lowBatch){
+// Real partitions use the same endpoints as collision. The upper pieces
+// follow the mezzanine when the ground floor is cut away.
+function partitionMesh(w,plan,p,batch){
+  const origin=wallOrigin(w,plan),{length:l}=origin;
+  const upper=w.level==="mezzanine",h=w.height??.78;
+  const b=batch.api({...origin,y:upper?plan.mezzanine.y:0});
+  const stall=w.finish==="stall", bath=w.finish==="bath", poker=w.finish==="poker", staff=w.finish==="service";
+  const panel=stall?"#54777d":bath?"#81b5b6":poker?"#648d91":staff?"#657880":p.wall,
+    lower=stall?"#4f636b":bath?"#5e9299":poker?"#4c596e":staff?"#4c5d63":p.trim;
+  const base=Math.min(h*.54,.91);
+  b.box(l,h,.16,0,h/2,0,panel,{sampleVertices:true});
+  b.box(l,.087,.188,0,.044,0,p.trim);
+  b.box(l,base-.10,.179,0,base/2+.035,0,lower);
+  b.box(l,.045,.19,0,base,0,poker?"#cc9e71":bath?"#bed1c7":"#a3a295");
+  b.box(l,.036,.183,0,h-.019,0,poker?"#c48e73":p.trim);
+  if(stall)for(const x of [-l/2+.035,l/2-.035])
+    b.box(.049,h,.183,x,h/2,0,"#bfd6cc");
+  if(bath)for(let i=1;i<Math.ceil(l/.43);i++)
+    b.box(.016,base-.13,.182,-l/2+i*l/Math.ceil(l/.43),base/2+.025,0,"#7ba4a6");
+}
+
+function wallMesh(w,plan,p,lights,group,uppers,lowBatch,ambient=1){
   const origin=wallOrigin(w,plan),{length:l}=origin;
   const low=lowBatch.api(origin), h=plan.wallHeight,
     isPart=w.side==="partition", isHotel=plan.style==="hotel", corrugated=plan.style==="corrugated";
@@ -100,7 +126,7 @@ function wallMesh(w,plan,p,lights,group,uppers,lowBatch){
   low.box(l,.045,.185,0,base-.025,.012,p.accent);
   if(isPart)return;
   if(w.side==="front")return;
-  const batch=new Batch(lights,plan.walls),b=batch.api(origin);
+  const batch=new Batch(lights,plan.walls,ambient),b=batch.api(origin);
   b.box(l,upperH,.16,0,base+upperH/2,0,p.wall,{sampleVertices:true});
   b.box(l+.018,.10,.20,0,h-.05,0,p.trim);
   if(isHotel){
@@ -180,8 +206,17 @@ export function buildServiceInterior(plan,parent){
   const props=plan.props.map(o=>({...homePropSpec(o),palette:p}));
   const lights=props.flatMap(o=>o.light?[{x:o.x,z:o.z,y:(o.y??0)+o.light.y,radius:o.light.radius,strength:o.light.strength,
     tint:new THREE.Color(o.color??o.light.color).toArray(),tintCss:o.color??o.light.color,level:o.level}]:[]);
-  const uppers=[],base=new Batch(lights,plan.walls);
-  for(const w of plan.walls)wallMesh(w,plan,p,lights,group,uppers,base);
+  const cutawayLevel=plan.mezzanine?.floorCutaway?plan.mezzanine:null;
+  const ambient=plan.style==="casino"?.69:1, uppers=[],upperPieces=[];
+  const groundLights=lights.filter(l=>l.level!=="mezzanine"),upperLights=lights.filter(l=>l.level==="mezzanine");
+  const groundWalls=plan.walls.filter(w=>w.level!=="mezzanine");
+  const upperWalls=plan.walls.filter(w=>w.level==="mezzanine"||w.side!=="partition");
+  const base=new Batch(groundLights,groundWalls,ambient);
+  const upperFurniture=new Batch(upperLights,upperWalls,ambient);
+  for(const w of plan.walls){
+    if(w.side==="partition"&&w.height)partitionMesh(w,plan,p,w.level==="mezzanine"?upperFurniture:base);
+    else wallMesh(w,plan,p,lights,group,uppers,base,ambient);
+  }
   // Door lintels are cut away to show furniture; the bait counter's
   // suspended signage has a real header across the timber partition.
   if(plan.label==="Citrus Fish Packing Warehouse"){
@@ -195,16 +230,15 @@ export function buildServiceInterior(plan,parent){
     for(const x of [-.75,.75])b.box(.10,1.52,.17,x,1.34,0,p.trim);
   }
   base.addTo(group,"Low cutaway partitions");
-  const texture=floorTexture(plan,p,props,lights.filter(l=>l.level!=="mezzanine"));
+  const texture=floorTexture(plan,p,props,groundLights);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(plan.width,plan.depth),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
   floor.rotation.x=-Math.PI/2;floor.position.y=.003;group.add(floor);
-  const cutawayLevel=plan.mezzanine?.floorCutaway?plan.mezzanine:null;
-  const upperPieces=[], furniture=new Batch(lights,plan.walls);
-  const upperFurniture=new Batch(lights,plan.walls),mounts=new Map();
+  const furniture=new Batch(cutawayLevel?groundLights:lights,groundWalls,ambient), mounts=new Map();
   for(const o of props){
     const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
     const key=side?side+":"+upstairs:null;
-    if(side&&!mounts.has(key))mounts.set(key,{side,upstairs,batch:new Batch(lights,plan.walls)});
+    if(side&&!mounts.has(key))mounts.set(key,{side,upstairs,
+      batch:new Batch(upstairs?upperLights:cutawayLevel?groundLights:lights,upstairs?upperWalls:groundWalls,ambient)});
     const batch=side?mounts.get(key).batch:upstairs?upperFurniture:furniture;
     buildServicePropMesh(batch.api(o),o);
   }
