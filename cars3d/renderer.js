@@ -245,7 +245,7 @@ export class PixelCarRenderer {
         panBy(dx, dy);
       } else {
         this.azimuth -= dx * 0.008;
-        this.elevation = Math.max(0.18, Math.min(1.28, this.elevation + dy * 0.006));
+        this.elevation = Math.max(0.03, Math.min(1.28, this.elevation + dy * 0.006));
       }
       this._updateCamera();
       this.render();

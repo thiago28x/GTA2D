@@ -1758,9 +1758,13 @@ function animateStudio(now) {
     const step = delta * Math.min(1, dt * cameraSettings.speed);
     const cap = dt * (0.4 + cameraSettings.speed * 0.6);
     renderer.azimuth += Math.max(-cap, Math.min(cap, step));
-    // Ease zoom to the chosen driving distance.
+    // Ease zoom + tilt to the chosen driving distance/tilt (spawn and
+    // car-select reset tilt to iso; driving restores the setting, down
+    // to near-first-person at 2 degrees).
     const targetZoom = renderer.baseFrustumHalfH / cameraSettings.distance;
     renderer.zoom += (targetZoom - renderer.zoom) * Math.min(1, dt * 2);
+    const targetElevation = cameraSettings.tilt * Math.PI / 180;
+    renderer.elevation += (targetElevation - renderer.elevation) * Math.min(1, dt * 2);
   }
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
   renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
